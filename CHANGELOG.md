@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Musl Test Suite:** `docker compose run --rm build-musl` and `docker compose run --rm test-musl` build the app and run the CTest suite on Alpine 3.25.1 (musl libc, Qt 6.12.1). Packages stay glibc-only; this is a build-and-test check for musl users (#89).
+- **Long Message Split Check:** a new `test_spec` suite checks how long messages are split into several parts on 1,500 random messages per run (Vietnamese with and without precomposed accents, emoji sequences, @mentions, text styles). Every part must stay within Zalo's size limit, keep the text in order with nothing lost, keep every @mention whole and in exactly one part, keep each style on the same characters, and never cut a character in two.
+- **Memory Budget Report:** a new system test fills 40 chats with synthetic messages, opens and searches them, loads avatars and photos, then measures how much memory each cache really holds (text formatting, images, database) and checks that hiding the app keeps only the open chat in memory. The numbers are written to `memory_budget.json` in the build folder so later changes can be compared.
 - **Custom Accent Colour:** click the multicolour swatch next to the accent presets in Appearance to open a colour picker with a hue bar, a saturation and brightness area, and a hex code field. The app derives the buttons, hover and navigation colours from the chosen colour, and lightens it when it would be hard to read on the current background.
 - **Sender Avatars in Notifications:** desktop message notifications show the sender's avatar, or the group's avatar, when it is already loaded. They fall back to the app icon while anti-peeking is on or the app is locked.
 - **Official Account Cards:** template cards from official accounts show their real title, description, image and button, instead of the generic "You have a new message" line.
@@ -35,8 +37,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Optimized
 
+- **Smaller Database Cache:** the offline database keeps at most 4 MB of recently used data in memory instead of 16 MB. Measurements on a 40,000-message history showed no difference in startup, saving messages or search speed, and the app uses up to about 12 MB less memory while it syncs a lot of messages.
 - **Clean WAL on Close:** the offline database runs a WAL checkpoint (`TRUNCATE`) before it closes, so the `-wal` file is written back and emptied on exit; `sqlite3_close` does not always do this on musl builds.
 - **No Orphaned Sync Worker:** shutdown waits for the background sync worker instead of giving up after a 3 s timeout and leaving the thread to clean itself up later, which removes the orphan path.
+- **Chat History Loads Off the Interface Thread:** the cached history of a conversation is read and decoded in the background, so the first page appears without freezing the window when a long chat is opened.
+- **Lighter Animated Stickers & GIFs:** animated stickers and GIFs load only while they play (in view, or under the pointer in the sticker picker), so off-screen animations no longer keep memory.
+- **Lower Memory in Offline Storage:** saved messages reuse their compression buffers instead of allocating new ones for every message.
 
 ## [1.6.3] - 2026-12-18
 

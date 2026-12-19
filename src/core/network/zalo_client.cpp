@@ -437,7 +437,7 @@ void ZaloClient::wireServices() {
         migrateCachedParses();
         if (!m_currentConvId.isEmpty()) {
             m_cacheMerged.remove(m_currentConvId);
-            mergeCachedThread(m_currentConvId);
+            mergeCachedThreadAsync(m_currentConvId);
         }
     });
     {
@@ -748,7 +748,7 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
         item.text = L("Cuộc gọi nhóm đi", "Outgoing group call");
         item.extra = {{"video", isVideo}, {"missed", false}, {"outgoing", true}, {"seconds", 0},
                       {"duration", QString()}, {"group", true}};
-        mergeCachedThread(groupId);
+        mergeCachedThreadAsync(groupId);
         touchResidentThread(groupId);
         m_messageModel->mergeMessages(groupId, {item});
         if (m_offlineStore) m_offlineStore->saveMessage(groupId, item, {}, true);
@@ -776,7 +776,7 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
                 m_pendingUserLookups.insert(callerId);
                 if (m_isLoggedIn) m_userLookupTimer->start();
             }
-            mergeCachedThread(convId);
+            mergeCachedThreadAsync(convId);
             touchResidentThread(convId);
             m_messageModel->mergeMessages(convId, {item});
             if (m_offlineStore) m_offlineStore->saveMessage(convId, item, {}, true);
@@ -845,7 +845,7 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
                     item.senderId = QStringLiteral("system");
                     item.extra.clear();
                 }
-                mergeCachedThread(targetId);
+                mergeCachedThreadAsync(targetId);
                 touchResidentThread(targetId);
                 m_messageModel->mergeMessages(targetId, {item});
                 if (groupCall && m_offlineStore) m_offlineStore->saveMessage(targetId, item, {}, true);
@@ -1382,6 +1382,7 @@ void ZaloClient::logout(bool clearMedia) {
     commitPendingRecall();
     ++m_accountLoadGen;
     ++m_logoutGen;
+    m_cacheMergeWaiters.clear();
     m_pendingDeleteTimer->stop();
     m_pendingDeleteId.clear();
     m_pendingDeleteItem = {};

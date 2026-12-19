@@ -797,7 +797,7 @@ if(BUILD_TESTING)
             ZALOS_CALL_BUILD_PATH="$<TARGET_FILE:zalos-call>")
     endforeach()
 
-    foreach(zalos_test IN ITEMS test_pc_transfer test_e2e test_qr_login test_mpris_bus test_fuzz)
+    foreach(zalos_test IN ITEMS test_pc_transfer test_e2e test_qr_login test_mpris_bus test_fuzz test_spec)
         add_executable(${zalos_test} tests/${zalos_test}.cpp)
         target_link_libraries(${zalos_test} PRIVATE zalos_test_pch)
         target_precompile_headers(${zalos_test} REUSE_FROM zalos_test_pch)
@@ -807,6 +807,7 @@ if(BUILD_TESTING)
     add_test(NAME test_qr_login COMMAND test_qr_login)
     add_test(NAME test_mpris_bus COMMAND dbus-run-session -- $<TARGET_FILE:test_mpris_bus>)
     add_test(NAME test_fuzz COMMAND test_fuzz)
+    add_test(NAME test_spec COMMAND test_spec)
 
     add_executable(test_system
         tests/test_system.cpp

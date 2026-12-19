@@ -48,7 +48,7 @@ Item {
     Loader {
         id: animLoader
         anchors.fill: parent
-        active: root.animatedUrl !== ""
+        active: root.animatedUrl !== "" && root.playing
         sourceComponent: AnimatedImage {
             source: root.animatedUrl
             cache: false

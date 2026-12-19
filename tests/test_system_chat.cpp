@@ -1095,7 +1095,7 @@ private slots:
         ZaloClient restarted;
         restarted.setMyUidForTesting(owner);
         QVERIFY(restarted.openOfflineCacheForTesting(owner));
-        restarted.selectConversation("g-seen", "Fixture Seen Group", "");
+        selectConversationSettled(restarted, "g-seen", "Fixture Seen Group", "");
         auto* m = restarted.messageModel();
         QCOMPARE(m->rowCount(), 1);
         const QStringList seen = m->data(m->index(0), MessageModel::SeenUidsRole).toStringList();
@@ -1643,7 +1643,7 @@ private slots:
         client.openOfflineCacheForTesting(owner);
         QCOMPARE(client.conversationModel()->conversation(peer).unreadCount, 2);
 
-        client.selectConversation(peer, QStringLiteral("Z Business Fixture"), QString());
+        selectConversationSettled(client, peer, QStringLiteral("Z Business Fixture"), QString());
         QCOMPARE(client.conversationModel()->conversation(peer).unreadCount, 0);
 
         const auto persisted = client.offlineStore()->loadConversations();
@@ -2747,7 +2747,7 @@ private slots:
         const QJsonObject msg{{"msgId", "8601"}, {"cliMsgId", "8601"}, {"uidFrom", "u-cs-wrong"}, {"idTo", "g-cs"},
                               {"msgType", "webchat"}, {"content", "fixture"}, {"ts", "1700000000000"}};
         emit client.apiClient()->session()->messagesReceived(QJsonArray{msg}, true, false);
-        client.selectConversation("g-cs", "Group", "");
+        selectConversationSettled(client, "g-cs", "Group", "");
         QCOMPARE(client.messageModel()->message("g-cs", "8601").senderId, QStringLiteral("u-cs-wrong"));
         QCOMPARE(client.applyCorrectedSenders({{"8601", "u-cs-right"}}), 1);
         QCOMPARE(client.messageModel()->message("g-cs", "8601").senderId, QStringLiteral("u-cs-right"));

@@ -3,6 +3,7 @@
 #include "core/network/file_name_policy.h"
 #include <QSqlError>
 #include <QThread>
+#include <QThreadPool>
 
 namespace {
 void feedV2BatchesWithoutSessionInfo(Zalos::Core::Sync::MobileHistorySync& sync) {
@@ -305,6 +306,21 @@ private slots:
         QVERIFY(MHS::classifyTransferError(QJsonObject{{"status", 0}, {"error_code", 0}}) == K::Ignore);
     }
 
+    void testOfflineRawCodecContextReuse() {
+        const QList<int> sizes{0, 1, 64, 1024, 4096};
+        for (int round = 0; round < 3; ++round) {
+            for (const int size : sizes) {
+                QJsonObject raw;
+                raw.insert(QStringLiteral("id"), size);
+                if (size > 0) raw.insert(QStringLiteral("body"), QString(size, QLatin1Char('a' + (size % 7))));
+                const QByteArray packed = ZaloOfflineStore::encodeRaw(raw);
+                QCOMPARE(ZaloOfflineStore::decodeRaw(packed), raw);
+            }
+        }
+        QVERIFY(ZaloOfflineStore::encodeRaw(QJsonObject()).isEmpty());
+        QVERIFY(ZaloOfflineStore::decodeRaw(QVariant(QByteArray("\x28\xB5\x2F\xFD\x00\x00", 6))).isEmpty());
+    }
+
     void testOfflineStoreSqlite() {
         ZaloOfflineStore store;
 
@@ -524,7 +540,7 @@ private slots:
             QVERIFY(client.openOfflineCacheForTesting("u-owner-fixture"));
             QVERIFY(client.conversationModel()->contains("u-fixture-peer"));
             QCOMPARE(client.conversationModel()->conversation("u-fixture-peer").isMuted, true);
-            client.selectConversation("u-fixture-peer", "Fixture Peer", "");
+            selectConversationSettled(client, "u-fixture-peer", "Fixture Peer", "");
             QCOMPARE(client.messageModel()->rowCount(), 2);
             QCOMPARE(client.messageModel()->data(client.messageModel()->index(0), MessageModel::IdRole).toString(),
                      QString("501"));
@@ -1508,13 +1524,13 @@ private slots:
         qInfo("RSS before %lld kB, after 68000 history messages %lld kB (+%lld kB)", before, after, after - before);
         QCOMPARE(client.conversationModel()->rowCount(), 400);
         QVERIFY2(after - before < 70000, "history of closed threads must not stay in RAM");
-        client.selectConversation("u-mem-7", "Fixture", "");
+        selectConversationSettled(client, "u-mem-7", "Fixture", "");
         QCOMPARE(client.messageModel()->rowCount(), 170);
         QCOMPARE(client.messageModel()->data(client.messageModel()->index(0), MessageModel::IdRole).toString(),
                  QString::number(900000 + 7 * 170));
-        for (int t = 0; t < 40; ++t) client.selectConversation(QString("u-mem-%1").arg(t), "Fixture", "");
+        for (int t = 0; t < 40; ++t) selectConversationSettled(client, QString("u-mem-%1").arg(t), "Fixture", "");
         QCOMPARE(client.messageModel()->threadSize("u-mem-0"), 0);
-        client.selectConversation("u-mem-0", "Fixture", "");
+        selectConversationSettled(client, "u-mem-0", "Fixture", "");
         QCOMPARE(client.messageModel()->rowCount(), 170);
         QJsonArray big;
         for (int m = 0; m < 500; ++m) {
@@ -1527,7 +1543,7 @@ private slots:
 #ifdef __GLIBC__
         const size_t heapBefore = mallinfo2().uordblks;
 #endif
-        client.selectConversation("u-mem-big", "Fixture", "");
+        selectConversationSettled(client, "u-mem-big", "Fixture", "");
         QCOMPARE(client.messageModel()->rowCount(), 200);
         QCOMPARE(client.messageModel()->data(client.messageModel()->index(0), MessageModel::IdRole).toString(),
                  QString::number(5000000 + 300));
@@ -1557,9 +1573,9 @@ private slots:
         QSignalSpy revealSpy(&client, &ZaloClient::revealRequested);
         client.openMessageFromSearch("u-mem-big", QString::number(5000000 + 12));
         QTRY_COMPARE(revealSpy.count(), 1);
-        client.selectConversation("u-mem-1", "Fixture", "");
-        for (int t = 2; t < 16; ++t) client.selectConversation(QString("u-mem-%1").arg(t), "Fixture", "");
-        client.selectConversation("u-mem-big", "Fixture", "");
+        selectConversationSettled(client, "u-mem-1", "Fixture", "");
+        for (int t = 2; t < 16; ++t) selectConversationSettled(client, QString("u-mem-%1").arg(t), "Fixture", "");
+        selectConversationSettled(client, "u-mem-big", "Fixture", "");
         QCOMPARE(client.messageModel()->rowCount(), 200);
         client.loadOlderMessages();
         QTRY_VERIFY_WITH_TIMEOUT(!client.isLoadingHistory(), 3000);
@@ -1817,13 +1833,13 @@ private slots:
                                {"ts", QString::number(base + offset)}};
         };
         emit client.apiClient()->session()->messagesReceived(QJsonArray{msg("8801", 10)}, false, false);
-        client.selectConversation("u-pi-a", "Fixture", "");
+        selectConversationSettled(client, "u-pi-a", "Fixture", "");
         QVERIFY(!client.messageModel()->message("u-pi-a", "8801").id.isEmpty());
 
         emit client.historySyncForTesting()->messagesImported(QJsonArray{msg("8800", 0)}, false);
         QVERIFY(client.offlineStore()->existingMessageIds({"8800"}).contains("8800"));
         emit client.historySyncForTesting()->stateChanged(Zalos::Core::Sync::MobileHistorySync::Done, "ok", 100);
-        QVERIFY(!client.messageModel()->message("u-pi-a", "8800").id.isEmpty());
+        QTRY_VERIFY(!client.messageModel()->message("u-pi-a", "8800").id.isEmpty());
         QVERIFY(!client.messageModel()->message("u-pi-a", "8801").id.isEmpty());
     }
 
@@ -1844,7 +1860,7 @@ private slots:
         };
         emit client.apiClient()->session()->messagesReceived(QJsonArray{msg(9000, 1000), msg(9001, 2000)}, false,
                                                              false);
-        client.selectConversation("u-gap-a", "Fixture", "");
+        selectConversationSettled(client, "u-gap-a", "Fixture", "");
         QCOMPARE(client.messageModel()->threadSize("u-gap-a"), 2);
 
         QJsonArray imported;
@@ -1873,7 +1889,7 @@ private slots:
                                {"ts", QString::number(base + offset)}};
         };
         emit client.apiClient()->session()->messagesReceived(QJsonArray{msg("8701", 10)}, false, false);
-        client.selectConversation("u-ku-a", "Fixture", "");
+        selectConversationSettled(client, "u-ku-a", "Fixture", "");
         Zalos::Core::Models::MessageItem unsaved;
         unsaved.id = "8702";
         unsaved.text = "sent, not echoed yet";
@@ -1884,7 +1900,7 @@ private slots:
         emit client.historySyncForTesting()->messagesImported(QJsonArray{msg("8700", 0)}, false);
         emit client.historySyncForTesting()->stateChanged(Zalos::Core::Sync::MobileHistorySync::Done, "ok", 100);
         QVERIFY(!client.messageModel()->message("u-ku-a", "8702").id.isEmpty());
-        QVERIFY(!client.messageModel()->message("u-ku-a", "8700").id.isEmpty());
+        QTRY_VERIFY(!client.messageModel()->message("u-ku-a", "8700").id.isEmpty());
     }
 
     void testCachePagingAfterInactiveTrim() {
@@ -1938,10 +1954,53 @@ private slots:
                                {"ts", QString::number(base + offset)}};
         };
         emit client.apiClient()->session()->messagesReceived(QJsonArray{msg("8901", 10)}, false, false);
-        client.selectConversation("u-pc-a", "Fixture", "");
+        selectConversationSettled(client, "u-pc-a", "Fixture", "");
         emit client.historySyncForTesting()->messagesImported(QJsonArray{msg("8900", 0)}, false);
         emit client.historySyncForTesting()->stateChanged(Zalos::Core::Sync::MobileHistorySync::Idle, "", 0);
-        QVERIFY(!client.messageModel()->message("u-pc-a", "8900").id.isEmpty());
+        QTRY_VERIFY(!client.messageModel()->message("u-pc-a", "8900").id.isEmpty());
+    }
+
+    void testCachedFirstPageLoadsOffTheGuiThread() {
+        {
+            ZaloOfflineStore owner;
+            owner.clearCache();
+            owner.bindOwner("u-fp-owner");
+        }
+        const qint64 base = 1700000000000LL;
+        auto msg = [base](const char* id, int offset) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "u-fp-a"}, {"idTo", "u-fp-owner"},
+                               {"msgType", "webchat"}, {"content", QStringLiteral("fixture %1").arg(id)},
+                               {"ts", QString::number(base + offset)}};
+        };
+        {
+            ZaloClient client;
+            client.openOfflineCacheForTesting("u-fp-owner");
+            emit client.apiClient()->session()->messagesReceived(QJsonArray{msg("8601", 10)}, false, false);
+            selectConversationSettled(client, "u-fp-a", "Fixture", "");
+            QVERIFY(!client.messageModel()->message("u-fp-a", "8601").id.isEmpty());
+            QVERIFY(!client.isLoadingHistory());
+            emit client.historySyncForTesting()->messagesImported(QJsonArray{msg("8600", 0)}, false);
+            emit client.historySyncForTesting()->stateChanged(Zalos::Core::Sync::MobileHistorySync::Done, "ok", 100);
+            QVERIFY(client.isLoadingHistory());
+            QVERIFY(client.messageModel()->message("u-fp-a", "8600").id.isEmpty());
+            QTRY_VERIFY_WITH_TIMEOUT(!client.isLoadingHistory(), 5000);
+            QVERIFY(!client.messageModel()->message("u-fp-a", "8600").id.isEmpty());
+            QVERIFY(!client.messageModel()->message("u-fp-a", "8601").id.isEmpty());
+        }
+        {
+            ZaloClient client;
+            client.openOfflineCacheForTesting("u-fp-owner");
+            emit client.apiClient()->session()->messagesReceived(QJsonArray{msg("8603", 30)}, false, false);
+            selectConversationSettled(client, "u-fp-a", "Fixture", "");
+            emit client.historySyncForTesting()->messagesImported(QJsonArray{msg("8602", 20)}, false);
+            emit client.historySyncForTesting()->stateChanged(Zalos::Core::Sync::MobileHistorySync::Done, "ok", 100);
+            QVERIFY(client.isLoadingHistory());
+            QVERIFY(QThreadPool::globalInstance()->waitForDone(30000));
+            client.logout();
+            QCoreApplication::sendPostedEvents();
+            QVERIFY(client.messageModel()->message("u-fp-a", "8602").id.isEmpty());
+            QVERIFY(!client.isLoadingHistory());
+        }
     }
 
     void testPhoneImportSkipsTheMessageList() {
@@ -2109,7 +2168,7 @@ private slots:
         ZaloClient client;
         QVERIFY(client.openOfflineCacheForTesting(owner));
         client.setMyUidForTesting(owner);
-        client.selectConversation(peer, "Fixture Peer", "");
+        selectConversationSettled(client, peer, "Fixture Peer", "");
         QCOMPARE(client.messageModel()->rowCount(), 200);
         QTRY_COMPARE(client.messageModel()->message(peer, "710299").reaction, QString::fromUtf8("❤️"));
         QCOMPARE(client.messageModel()->message(peer, "710298").reaction, QString());
@@ -2270,6 +2329,7 @@ private slots:
         ZaloOfflineStore store;
         QCOMPARE(store.pragmaForTesting("journal_mode").toLower(), QString("wal"));
         QCOMPARE(store.pragmaForTesting("synchronous"), QString("1"));
+        QCOMPARE(store.pragmaForTesting("cache_size"), QString("-4096"));
     }
 
     void testTdesktopMemoryOptimizations() {
@@ -2448,6 +2508,323 @@ private slots:
 
         ZaloOfflineStore cleanup;
         cleanup.clearCache();
+    }
+
+    void testMemoryBudgetBreakdown() {
+#ifndef __GLIBC__
+        QSKIP("heap accounting needs glibc mallinfo2");
+#else
+        const auto heapInUse = []() -> qint64 {
+            const struct mallinfo2 info = mallinfo2();
+            return qint64(info.uordblks + info.hblkhd);
+        };
+        const auto statusKb = [](const char* key) -> qint64 {
+            QFile f(QStringLiteral("/proc/self/status"));
+            if (!f.open(QIODevice::ReadOnly)) return 0;
+            for (const QByteArray& line : f.readAll().split('\n')) {
+                if (line.startsWith(key)) return line.mid(qstrlen(key)).trimmed().split(' ').first().toLongLong();
+            }
+            return 0;
+        };
+        const auto kib = [](qint64 bytes) { return qMax<qint64>(0, bytes) / 1024; };
+
+        bool scaleOk = false;
+        const int perConv = qEnvironmentVariableIntValue("ZALOS_MEMORY_BUDGET_MESSAGES", &scaleOk);
+        const int messagesPerConv = scaleOk && perConv > 0 ? perConv : 150;
+        const int convCount = 40;
+        const QString owner = QStringLiteral("u-mem-budget");
+        {
+            ZaloOfflineStore reset;
+            reset.bindOwner(owner);
+            reset.clearCache();
+            reset.bindOwner(owner);
+        }
+
+        const qint64 rssStart = statusKb("VmRSS:");
+        ZaloClient client;
+        client.openOfflineCacheForTesting(owner);
+        QVERIFY(client.offlineStore());
+        QCOMPARE(client.offlineStore()->ownerUid(), owner);
+
+        const QStringList bodies{
+            QStringLiteral("Fixture tin nhắn tiếng Việt có dấu số %1, hẹn gặp lúc 9 giờ nhé"),
+            QStringLiteral("Xem tài liệu tại https://example.test/doc/%1 rồi phản hồi giúp mình :)"),
+            QStringLiteral("ok %1"),
+            QStringLiteral("Đoạn dài %1: ") + QStringLiteral("nội dung kiểm thử bộ nhớ ").repeated(24),
+        };
+        const qint64 baseTs = 1764000000000LL;
+        for (int c = 0; c < convCount; ++c) {
+            const QString convId = QStringLiteral("u-budget-%1").arg(c);
+            QJsonArray batch;
+            for (int m = 0; m < messagesPerConv; ++m) {
+                const int id = c * messagesPerConv + m;
+                batch.append(QJsonObject{{"msgId", QString::number(5000000 + id)},
+                                         {"cliMsgId", QString::number(id)},
+                                         {"uidFrom", m % 2 == 0 ? QStringLiteral("0") : convId},
+                                         {"idTo", m % 2 == 0 ? convId : owner},
+                                         {"msgType", "webchat"},
+                                         {"content", bodies.at(m % bodies.size()).arg(id)},
+                                         {"ts", QString::number(baseTs + qint64(id) * 1000)}});
+            }
+            emit client.apiClient()->session()->messagesReceived(batch, false, true);
+        }
+        QCOMPARE(client.conversationModel()->rowCount(), convCount);
+        const qint64 heapIngested = heapInUse();
+
+        MessageModel* model = client.messageModel();
+        qint64 renderedRows = 0;
+        for (int c = 0; c < convCount; ++c) {
+            selectConversationSettled(client, QStringLiteral("u-budget-%1").arg(c), QStringLiteral("Fixture %1").arg(c), {});
+            for (int row = 0; row < model->rowCount(); ++row) {
+                const QModelIndex index = model->index(row);
+                QVERIFY(!model->data(index, MessageModel::RichTextRole).toString().isEmpty());
+                model->data(index, MessageModel::HasRichMarkupRole);
+                ++renderedRows;
+            }
+        }
+        QVERIFY(renderedRows > 0);
+
+        int searchHits = 0;
+        for (const QString& query : {QStringLiteral("hẹn gặp"), QStringLiteral("tài liệu"), QStringLiteral("kiểm thử"),
+                                     QStringLiteral("example"), QStringLiteral("Fixture")}) {
+            searchHits += int(client.offlineStore()->searchMessages(query).size());
+        }
+        QVERIFY(searchHits > 0);
+
+        AvatarImageProvider::clearMemCache();
+        for (int c = 0; c < convCount; ++c) {
+            QImage avatar(96, 96, QImage::Format_ARGB32_Premultiplied);
+            avatar.fill(QColor::fromHsv((c * 9) % 360, 160, 200));
+            AvatarImageProvider::insertMemCache(QStringLiteral("budget@avatar-%1").arg(c), avatar);
+        }
+        for (int p = 0; p < 40; ++p) {
+            QImage photo(640, 480, QImage::Format_ARGB32_Premultiplied);
+            photo.fill(QColor::fromHsv((p * 23) % 360, 120, 180));
+            AvatarImageProvider::insertMemCache(QStringLiteral("budget#photo-%1").arg(p), photo);
+        }
+
+        const qint64 rssLoaded = statusKb("VmRSS:");
+        const qint64 anonLoaded = statusKb("RssAnon:");
+        const qint64 heapLoaded = heapInUse();
+        const qsizetype richCost = model->richTextCacheCostForTesting();
+        const qsizetype richCount = model->richTextCacheCountForTesting();
+
+        qint64 mark = heapInUse();
+        model->clearRichTextCache();
+        const qint64 richHeap = mark - heapInUse();
+
+        mark = heapInUse();
+        AvatarImageProvider::clearMemCache();
+        const qint64 imageHeap = mark - heapInUse();
+
+        mark = heapInUse();
+        client.offlineStore()->shrinkMemory();
+        const qint64 sqliteHeap = mark - heapInUse();
+
+        mark = heapInUse();
+        client.storage()->setAvatarMemoryCleaner([]() { AvatarImageProvider::clearMemCache(); });
+        client.trimMemoryForBackground();
+        const qint64 trimHeap = mark - heapInUse();
+        const qint64 heapAfter = heapInUse();
+        qint64 residentAfterTrim = 0;
+        for (int c = 0; c < convCount; ++c) residentAfterTrim += model->threadSize(QStringLiteral("u-budget-%1").arg(c));
+        malloc_trim(0);
+        const qint64 rssAfter = statusKb("VmRSS:");
+
+        const qint64 imageCapKiB = 8 * 1024 + 12 * 1024;
+        const qint64 sqliteCapKiB = 4 * 1024;
+        const qint64 richCapKiB = MessageModel::kRichTextCacheBytes / 1024;
+        qInfo("[MemoryBudget] workload: %d conversations x %d messages, %lld rows rendered, %d search hits, "
+              "40 avatars 96x96 + 40 photos 640x480",
+              convCount, messagesPerConv, renderedRows, searchHits);
+        qInfo("[MemoryBudget] %-28s %8s %8s", "component", "heap KiB", "cap KiB");
+        qInfo("[MemoryBudget] %-28s %8lld %8lld", "rich text LRU", kib(richHeap), richCapKiB);
+        qInfo("[MemoryBudget] %-28s %8lld %8lld", "avatar + media image cache", kib(imageHeap), imageCapKiB);
+        qInfo("[MemoryBudget] %-28s %8lld %8lld", "SQLite page cache", kib(sqliteHeap), sqliteCapKiB);
+        qInfo("[MemoryBudget] %-28s %8lld %8s", "other background trim", kib(trimHeap), "-");
+        qInfo("[MemoryBudget] rich text entries %lld, logical cost %lld KiB",
+              qint64(richCount), qint64(richCost) / 1024);
+        qInfo("[MemoryBudget] resident messages after trim %lld, current thread rows %d",
+              residentAfterTrim, model->rowCount());
+        qInfo("[MemoryBudget] heap after ingest %lld KiB", kib(heapIngested));
+        qInfo("[MemoryBudget] heap loaded %lld KiB -> after trim %lld KiB; RSS start %lld, loaded %lld (anon %lld), "
+              "after trim %lld kB",
+              kib(heapLoaded), kib(heapAfter), rssStart, rssLoaded, anonLoaded, rssAfter);
+
+        const QString reportPath = QStringLiteral(ZALOS_BUILD_DIR "/memory_budget.json");
+        QFile report(reportPath);
+        if (report.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            report.write(QJsonDocument(QJsonObject{
+                {"conversations", convCount},
+                {"messagesPerConversation", messagesPerConv},
+                {"renderedRows", renderedRows},
+                {"richTextKiB", kib(richHeap)},
+                {"richTextEntries", qint64(richCount)},
+                {"imageCacheKiB", kib(imageHeap)},
+                {"sqlitePageCacheKiB", kib(sqliteHeap)},
+                {"otherTrimKiB", kib(trimHeap)},
+                {"heapIngestedKiB", kib(heapIngested)},
+                {"heapLoadedKiB", kib(heapLoaded)},
+                {"heapAfterTrimKiB", kib(heapAfter)},
+                {"residentMessagesAfterTrim", residentAfterTrim},
+                {"rssStartKb", rssStart},
+                {"rssLoadedKb", rssLoaded},
+                {"rssAnonLoadedKb", anonLoaded},
+                {"rssAfterTrimKb", rssAfter},
+            }).toJson());
+        }
+
+        QVERIFY2(qint64(richCost) <= MessageModel::kRichTextCacheBytes, "rich text LRU exceeded its byte budget");
+        QVERIFY2(kib(imageHeap) <= imageCapKiB + 1024, "image caches exceeded their combined budget");
+        QVERIFY2(kib(sqliteHeap) <= sqliteCapKiB + 1024, "SQLite released more than its page cache budget");
+        QImage probe;
+        QVERIFY(!AvatarImageProvider::lookupMemCache(QStringLiteral("budget@avatar-0"), &probe));
+        QCOMPARE(model->richTextCacheCountForTesting(), 0);
+        QCOMPARE(client.residentThreadCountForTesting(), 1);
+        QCOMPARE(residentAfterTrim, qint64(model->rowCount()));
+
+        ZaloOfflineStore cleanup;
+        cleanup.bindOwner(owner);
+        cleanup.clearCache();
+#endif
+    }
+
+    void testSqliteCacheSizeBenchmark() {
+        if (qEnvironmentVariableIntValue("ZALOS_SQLITE_CACHE_BENCH") != 1) QSKIP("set ZALOS_SQLITE_CACHE_BENCH=1 to run");
+#ifndef __GLIBC__
+        QSKIP("heap accounting needs glibc mallinfo2");
+#else
+        const auto heapInUse = []() -> qint64 {
+            const struct mallinfo2 info = mallinfo2();
+            return qint64(info.uordblks + info.hblkhd);
+        };
+        const int convCount = 200;
+        const int seedPerConv = 200;
+        const int newPerConv = 10;
+        const QString owner = QStringLiteral("u-cache-bench");
+        const QStringList bodies{
+            QStringLiteral("Fixture tin nhắn tiếng Việt có dấu số %1, hẹn gặp lúc 9 giờ nhé"),
+            QStringLiteral("Xem tài liệu tại https://example.test/doc/%1 rồi phản hồi giúp mình :)"),
+            QStringLiteral("ok %1"),
+            QStringLiteral("Đoạn dài %1: ") + QStringLiteral("nội dung kiểm thử bộ nhớ ").repeated(24),
+        };
+        const auto batchFor = [&](int conv, int from, int count) {
+            const QString convId = QStringLiteral("u-bench-%1").arg(conv);
+            QJsonArray batch;
+            for (int m = from; m < from + count; ++m) {
+                const qint64 id = qint64(conv) * 100000 + m;
+                batch.append(QJsonObject{{"msgId", QString::number(7000000000LL + id)},
+                                         {"cliMsgId", QString::number(id)},
+                                         {"uidFrom", m % 2 == 0 ? QStringLiteral("0") : convId},
+                                         {"idTo", m % 2 == 0 ? convId : owner},
+                                         {"msgType", "webchat"},
+                                         {"content", bodies.at(m % bodies.size()).arg(id)},
+                                         {"ts", QString::number(1764000000000LL + qint64(m) * 60000 + conv)}});
+            }
+            return batch;
+        };
+        const auto resetOwner = [&]() {
+            ZaloOfflineStore reset;
+            reset.bindOwner(owner);
+            reset.clearCache();
+            reset.bindOwner(owner);
+        };
+
+        resetOwner();
+        QString dbPath;
+        {
+            ZaloClient seed;
+            seed.openOfflineCacheForTesting(owner);
+            QCOMPARE(seed.offlineStore()->ownerUid(), owner);
+            dbPath = seed.offlineStore()->databasePath();
+            for (int c = 0; c < convCount; ++c)
+                emit seed.apiClient()->session()->messagesReceived(batchFor(c, 0, seedPerConv), false, true);
+        }
+        QVERIFY(!dbPath.isEmpty());
+        const QString snapshot = dbPath + QStringLiteral(".bench");
+        QFile::remove(snapshot);
+        QVERIFY(QFile::copy(dbPath, snapshot));
+        const qint64 dbKiB = QFileInfo(dbPath).size() / 1024;
+
+        const QList<int> sizesKiB{2048, 4096, 8192, 16384};
+        const QStringList queries{QStringLiteral("hẹn gặp"), QStringLiteral("tài liệu"), QStringLiteral("kiểm thử"),
+                                  QStringLiteral("example"), QStringLiteral("Fixture")};
+        struct Sample {
+            double startupMs = 1e18;
+            double writeMs = 1e18;
+            double searchMs = 1e18;
+            qint64 cacheKiB = 0;
+        };
+        QHash<int, Sample> best;
+        for (int round = 0; round < 3; ++round) {
+            for (const int sizeKiB : sizesKiB) {
+                for (const QString& suffix : {QStringLiteral("-wal"), QStringLiteral("-shm")}) QFile::remove(dbPath + suffix);
+                QFile::remove(dbPath);
+                QVERIFY(QFile::copy(snapshot, dbPath));
+
+                ZaloClient client;
+                client.openOfflineCacheForTesting(owner);
+                ZaloOfflineStore* store = client.offlineStore();
+                QCOMPARE(store->ownerUid(), owner);
+                store->shrinkMemory();
+                QSqlQuery pragma(QSqlDatabase::database(store->connectionNameForTesting(), false));
+                QVERIFY(pragma.exec(QStringLiteral("PRAGMA cache_size=-%1;").arg(sizeKiB)));
+                QCOMPARE(store->pragmaForTesting(QStringLiteral("cache_size")), QString::number(-sizeKiB));
+
+                QElapsedTimer timer;
+                timer.start();
+                const auto convs = store->loadConversations();
+                QStringList ids;
+                for (const auto& conv : convs) ids << conv.id;
+                const auto latest = store->loadLatestMessages(ids);
+                const double startupMs = double(timer.nsecsElapsed()) / 1e6;
+                QCOMPARE(int(convs.size()), convCount);
+                QCOMPARE(int(latest.size()), convCount);
+
+                timer.restart();
+                for (int c = 0; c < convCount; ++c)
+                    emit client.apiClient()->session()->messagesReceived(batchFor(c, seedPerConv, newPerConv), false, true);
+                const double writeMs = double(timer.nsecsElapsed()) / 1e6;
+
+                timer.restart();
+                int hits = 0;
+                for (const QString& q : queries) hits += int(ZaloOfflineStore::searchMessagesAt(dbPath, q, {}, 80, true).size());
+                const double searchMs = double(timer.nsecsElapsed()) / 1e6;
+                QVERIFY(hits > 0);
+
+                const qint64 mark = heapInUse();
+                store->shrinkMemory();
+                const qint64 cacheKiB = qMax<qint64>(0, mark - heapInUse()) / 1024;
+
+                Sample& s = best[sizeKiB];
+                s.startupMs = qMin(s.startupMs, startupMs);
+                s.writeMs = qMin(s.writeMs, writeMs);
+                s.searchMs = qMin(s.searchMs, searchMs);
+                s.cacheKiB = qMax(s.cacheKiB, cacheKiB);
+            }
+        }
+
+        qInfo("[CacheBench] db %lld KiB, %d conversations x %d messages; per run: startup list load, %d new messages, "
+              "%d searches (best of 3)",
+              dbKiB, convCount, seedPerConv, convCount * newPerConv, int(queries.size()));
+        qInfo("[CacheBench] %10s %12s %12s %12s %12s", "cache KiB", "startup ms", "write ms", "search ms", "used KiB");
+        QJsonArray rows;
+        for (const int sizeKiB : sizesKiB) {
+            const Sample& s = best.value(sizeKiB);
+            qInfo("[CacheBench] %10d %12.1f %12.1f %12.1f %12lld", sizeKiB, s.startupMs, s.writeMs, s.searchMs, s.cacheKiB);
+            rows.append(QJsonObject{{"cacheKiB", sizeKiB}, {"startupMs", s.startupMs}, {"writeMs", s.writeMs},
+                                    {"searchMs", s.searchMs}, {"usedKiB", s.cacheKiB}});
+        }
+        QFile report(QStringLiteral(ZALOS_BUILD_DIR "/sqlite_cache_bench.json"));
+        if (report.open(QIODevice::WriteOnly | QIODevice::Truncate))
+            report.write(QJsonDocument(QJsonObject{{"dbKiB", dbKiB}, {"conversations", convCount},
+                                                   {"messagesPerConversation", seedPerConv},
+                                                   {"newMessagesPerRun", convCount * newPerConv},
+                                                   {"rows", rows}}).toJson());
+
+        QFile::remove(snapshot);
+        resetOwner();
+#endif
     }
 
     void testSystemThemePaletteSnapshot() {
@@ -2764,7 +3141,7 @@ private slots:
         emit session->messagesReceived(QJsonArray{QJsonObject{{"msgId", "9301"}, {"uidFrom", "u-stk"}, {"idTo", "0"},
             {"msgType", "chat.sticker"}, {"content", QJsonObject{{"id", 12345}, {"catId", 10}, {"type", 7}}}, {"ts", ts}}},
             false, false);
-        client.selectConversation("u-stk", "Sticker", "");
+        selectConversationSettled(client, "u-stk", "Sticker", "");
         QCOMPARE(client.messageModel()->rowCount(), 1);
         const QModelIndex i = client.messageModel()->index(0);
         QCOMPARE(client.messageModel()->data(i, MessageModel::MessageTypeRole).toString(), QString("sticker"));
@@ -4011,7 +4388,7 @@ private slots:
         QCOMPARE(item.extra.value(QStringLiteral("styles")).toList().size(), 1);
         QVERIFY(client.offlineStore()->saveMessage(convId, item, raw, false));
 
-        client.selectConversation(convId, QStringLiteral("Styled Peer"), QString());
+        selectConversationSettled(client, convId, QStringLiteral("Styled Peer"), QString());
         const MessageItem reloaded = client.messageModel()->message(convId, QStringLiteral("88001"));
         QCOMPARE(reloaded.extra.value(QStringLiteral("styles")).toList().size(), 1);
         QVERIFY(client.messageModel()->data(client.messageModel()->index(0, 0), MessageModel::RichTextRole)

@@ -244,7 +244,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         m_offlineStore->saveConversation(m_conversationModel->conversation(it.key()));
     }
     for (auto it = byThread.begin(); it != byThread.end(); ++it) {
-        mergeCachedThread(it.key());
+        mergeCachedThreadAsync(it.key());
         touchResidentThread(it.key());
         m_messageModel->mergeMessages(it.key(), it.value());
         QStringList ids;
@@ -390,13 +390,22 @@ void ZaloClient::selectConversation(const QString& id, const QString& name, cons
     const Profile known = isGroupThread(id) ? m_groups.value(id) : m_users.value(id);
     m_currentConvName = !name.isEmpty() ? name : (!existing.name.isEmpty() ? existing.name : known.name);
     m_currentConvAvatar = !avatar.isEmpty() ? avatar : (!existing.avatarUrl.isEmpty() ? existing.avatarUrl : known.avatar);
-    mergeCachedThread(id);
     touchResidentThread(id);
     evictColdThreads();
     pruneReactionCache();
     trimMessageCaches();
     m_messageModel->loadConversation(id);
     m_messageModel->setUnreadMarker(id, m_conversationModel->conversation(id).unreadCount);
+    const quint64 selection = ++m_selectionSeq;
+    const quint64 gen = m_logoutGen;
+    QPointer<ZaloClient> guard(this);
+    mergeCachedThreadAsync(id, [guard, this, id, selection, gen]() {
+        if (!guard || guard->m_selectionSeq != selection || gen != guard->m_logoutGen) return;
+        guard->finishSelectConversation(id);
+    });
+}
+
+void ZaloClient::finishSelectConversation(const QString& id) {
     collectCurrentMentions(id, m_conversationModel->conversation(id).hasUnreadMention
                                    ? m_conversationModel->conversation(id).unreadCount : 0);
     qulonglong newestRead = 0;

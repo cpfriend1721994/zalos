@@ -149,7 +149,7 @@ Item {
     Loader {
         id: animLoader
         anchors.fill: parent
-        active: TextUtils.urlText(root.animatedSource) !== ""
+        active: root.animate && TextUtils.urlText(root.animatedSource) !== ""
         sourceComponent: AnimatedImage {
             source: root.animatedSource
             cache: false

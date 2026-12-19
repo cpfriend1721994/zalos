@@ -709,6 +709,7 @@ public:
     void applyAliasesForTesting(const QHash<QString, QString>& aliases) { applyAliases(aliases); }
     void applyGroupInfoForTesting(const QJsonObject& gridInfoMap) { applyGroupInfo(gridInfoMap); }
     void setProfileRelatedGroupsForTesting(const QVariantList& groups) { m_profileRelatedGroups = groups; emit currentProfileChanged(); }
+    bool isCacheMergePendingForTesting(const QString& convId) const { return m_cacheMergeWaiters.contains(convId); }
     Models::MessageItem toMessageItemForTesting(const QJsonObject& msg, bool isGroup) const {
         QString thread, preview;
         return toMessageItem(msg, isGroup, &thread, &preview);
@@ -1281,6 +1282,11 @@ private:
     void hydrateProfilesFromStore();
     bool hydrateConversations();
     void mergeCachedThread(const QString& convId);
+    void mergeCachedThreadAsync(const QString& convId, std::function<void()> done = {});
+    void finishSelectConversation(const QString& id);
+    bool claimCacheMerge(const QString& convId);
+    void applyCachedFirstPage(const QString& convId, QVector<Models::MessageItem> rows,
+                              const QHash<QString, QJsonObject>& raws);
     void mergeCacheRows(const QString& convId, QVector<Models::MessageItem> rows, const QHash<QString, QJsonObject>& raws);
     bool loadOlderFromCache(const QString& convId);
     static constexpr int kCachePageRows = 200;
@@ -1509,6 +1515,8 @@ private:
     };
     QHash<QString, CachePagingKey> m_cachePagingInFlight;
     quint64 m_cachePagingSeq{0};
+    quint64 m_selectionSeq{0};
+    QHash<QString, QVector<std::function<void()>>> m_cacheMergeWaiters;
     QStringList m_residentThreads;
     QSet<QString> m_recentIds;
     QSet<QString> m_preloadPendingIds;

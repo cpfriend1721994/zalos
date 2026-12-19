@@ -28,6 +28,7 @@
 #include <QUuid>
 
 #include <functional>
+#include <limits>
 
 namespace Zalos::Core::Network {
 
@@ -303,25 +304,167 @@ void ZaloClient::refreshPhoneImportedThreads() {
     for (const QString& thread : threads) {
         m_cacheMerged.remove(thread);
         if (thread != m_currentConvId) continue;
-        mergeCachedThread(thread);
+        mergeCachedThreadAsync(thread);
         m_messageModel->loadConversation(thread);
     }
 }
 
-void ZaloClient::mergeCachedThread(const QString& convId) {
-    if (!m_offlineStore || convId.isEmpty() || m_cacheMerged.contains(convId)) return;
+namespace {
+
+struct CachePage {
+    QVector<Models::MessageItem> rows;
+    QHash<QString, QJsonObject> raws;
+    bool ok{false};
+};
+
+CachePage readCachePage(const QString& dbPath, const QString& convId, qint64 beforeTs, int limit) {
+    CachePage page;
+    const QString connName = QStringLiteral("cache_page_") + QUuid::createUuid().toString(QUuid::WithoutBraces);
+    {
+        QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connName);
+        db.setDatabaseName(dbPath);
+        db.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY;QSQLITE_BUSY_TIMEOUT=5000"));
+        if (db.open()) {
+            QSqlQuery q(db);
+            q.setForwardOnly(true);
+            q.prepare(QStringLiteral(
+                "SELECT * FROM (SELECT id, sender_name, text, time_str, is_mine, is_e2ee, reaction, "
+                "message_type, media_url, ts, sender_id, sender_avatar, status, is_recalled, cli_msg_id, "
+                "quote_msg_id, quote_sender, quote_text, raw, href, file_size, rowid AS r, seen_uids "
+                "FROM messages WHERE conv_id = :conv_id AND ts <= :before "
+                "AND (expire_on = 0 OR expire_on > :now) ORDER BY ts DESC, r DESC LIMIT :limit) "
+                "ORDER BY ts ASC, r ASC;"));
+            q.bindValue(QStringLiteral(":conv_id"), convId);
+            q.bindValue(QStringLiteral(":before"), beforeTs);
+            q.bindValue(QStringLiteral(":limit"), limit);
+            q.bindValue(QStringLiteral(":now"), QDateTime::currentMSecsSinceEpoch());
+            if (q.exec()) {
+                page.ok = true;
+                page.rows.reserve(limit);
+                while (q.next()) {
+                    Models::MessageItem item;
+                    item.id = q.value(0).toString();
+                    item.senderName = q.value(1).toString();
+                    item.text = q.value(2).toString();
+                    item.timeStr = q.value(3).toString();
+                    item.isMine = q.value(4).toInt() == 1;
+                    item.isE2EE = q.value(5).toInt() == 1;
+                    item.reaction = q.value(6).toString();
+                    item.messageType = Models::MessageModel::internMessageType(q.value(7).toString());
+                    item.mediaUrl = q.value(8).toString();
+                    item.ts = q.value(9).toLongLong();
+                    if (item.ts < 946684800000LL) item.timeStr.clear();
+                    item.senderId = q.value(10).toString();
+                    item.senderAvatar = q.value(11).toString();
+                    item.status = Models::MessageModel::internStatus(q.value(12).toString());
+                    item.isRecalled = q.value(13).toInt() == 1;
+                    item.cliMsgId = q.value(14).toString();
+                    item.quoteMsgId = q.value(15).toString();
+                    item.quoteSender = q.value(16).toString();
+                    item.quoteText = q.value(17).toString();
+                    item.href = q.value(19).toString();
+                    item.fileSize = q.value(20).toLongLong();
+                    const QString seenColumn = q.value(22).toString();
+                    if (!seenColumn.isEmpty()) item.seenUids = seenColumn.split(QLatin1Char(','), Qt::SkipEmptyParts);
+                    const QJsonObject raw = Offline::ZaloOfflineStore::decodeRaw(q.value(18));
+                    if (item.messageType == QLatin1String("image")
+                        && Offline::ZaloOfflineStore::isAnimatedImageHref(
+                            raw.value(QLatin1String("msgType")).toString(), item.href)) {
+                        item.extra.insert(QStringLiteral("animatedUrl"), item.href);
+                    }
+                    if (!item.isMine) UrlPolicy::sanitizeRemoteReferences(&item.mediaUrl, &item.href, &item.extra);
+                    if (!raw.isEmpty()) page.raws.insert(item.id, raw);
+                    page.rows.append(std::move(item));
+                }
+            }
+            db.close();
+        }
+    }
+    QSqlDatabase::removeDatabase(connName);
+    return page;
+}
+
+}
+
+bool ZaloClient::claimCacheMerge(const QString& convId) {
+    if (!m_offlineStore || convId.isEmpty() || m_cacheMerged.contains(convId)) return false;
     if (m_offlineStore->ownerUid().isEmpty() || m_offlineStore->ownerUid() != (m_myUid.isEmpty() ? m_cachedUid : m_myUid)) {
-        return;
+        return false;
     }
     m_cacheMerged.insert(convId);
-    QHash<QString, QJsonObject> raws;
-    const auto cached = m_offlineStore->loadMessages(convId, &raws, kCachePageRows);
-    if (cached.isEmpty()) {
+    return true;
+}
+
+void ZaloClient::applyCachedFirstPage(const QString& convId, QVector<Models::MessageItem> rows,
+                                      const QHash<QString, QJsonObject>& raws) {
+    if (rows.isEmpty()) {
         m_cacheFloor.remove(convId);
     } else {
-        m_cacheFloor.insert(convId, cached.first().ts);
+        m_cacheFloor.insert(convId, rows.first().ts);
     }
-    mergeCacheRows(convId, cached, raws);
+    mergeCacheRows(convId, std::move(rows), raws);
+}
+
+void ZaloClient::mergeCachedThread(const QString& convId) {
+    if (!claimCacheMerge(convId)) return;
+    QHash<QString, QJsonObject> raws;
+    QVector<Models::MessageItem> cached = m_offlineStore->loadMessages(convId, &raws, kCachePageRows);
+    applyCachedFirstPage(convId, std::move(cached), raws);
+}
+
+void ZaloClient::mergeCachedThreadAsync(const QString& convId, std::function<void()> done) {
+    if (m_cacheMergeWaiters.contains(convId)) {
+        if (done) m_cacheMergeWaiters[convId].append(std::move(done));
+        return;
+    }
+    if (!claimCacheMerge(convId)) {
+        if (done) done();
+        return;
+    }
+    const QString dbPath = m_offlineStore->databasePath();
+    if (dbPath.isEmpty()) {
+        QHash<QString, QJsonObject> raws;
+        QVector<Models::MessageItem> cached = m_offlineStore->loadMessages(convId, &raws, kCachePageRows);
+        applyCachedFirstPage(convId, std::move(cached), raws);
+        if (done) done();
+        return;
+    }
+    const quint64 gen = m_logoutGen;
+    const quint64 seq = ++m_cachePagingSeq;
+    m_cachePagingInFlight.insert(convId, {gen, seq});
+    QVector<std::function<void()>> waiters;
+    if (done) waiters.append(std::move(done));
+    m_cacheMergeWaiters.insert(convId, std::move(waiters));
+    const bool ownsLoading = convId == m_currentConvId && !m_loadingHistory;
+    if (ownsLoading) {
+        m_loadingHistory = true;
+        emit historyLoadingChanged();
+    }
+    QPointer<ZaloClient> guard(this);
+    QThreadPool::globalInstance()->start([guard, this, dbPath, convId, gen, seq, ownsLoading]() {
+        CachePage page = readCachePage(dbPath, convId, std::numeric_limits<qint64>::max(), kCachePageRows);
+        QObject* app = QCoreApplication::instance();
+        if (!app) return;
+        QMetaObject::invokeMethod(
+            app,
+            [guard, this, convId, gen, seq, ownsLoading, page = std::move(page)]() mutable {
+                if (!guard) return;
+                const auto it = m_cachePagingInFlight.constFind(convId);
+                const bool latest = it != m_cachePagingInFlight.cend() && it->logoutGen == gen && it->seq == seq;
+                if (latest) m_cachePagingInFlight.remove(convId);
+                if (latest && gen == m_logoutGen && cacheUsable() && m_cacheMerged.contains(convId)) {
+                    applyCachedFirstPage(convId, std::move(page.rows), page.raws);
+                }
+                if (ownsLoading && gen == m_logoutGen && convId == m_currentConvId && m_loadingHistory) {
+                    m_loadingHistory = false;
+                    emit historyLoadingChanged();
+                }
+                if (gen != m_logoutGen) return;
+                const QVector<std::function<void()>> waiters = m_cacheMergeWaiters.take(convId);
+                for (const auto& waiter : waiters) waiter();
+            },
+            Qt::QueuedConnection);
+    });
 }
 
 bool ZaloClient::loadOlderFromCache(const QString& convId) {
@@ -343,77 +486,12 @@ bool ZaloClient::loadOlderFromCache(const QString& convId) {
     }
     QPointer<ZaloClient> guard(this);
     QThreadPool::globalInstance()->start([guard, this, dbPath, convId, floor, gen, seq]() {
-        QVector<Models::MessageItem> rows;
-        QHash<QString, QJsonObject> raws;
-        bool queryOk = false;
-        const QString connName = QStringLiteral("cache_page_") + QUuid::createUuid().toString(QUuid::WithoutBraces);
-        {
-            QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connName);
-            db.setDatabaseName(dbPath);
-            db.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY;QSQLITE_BUSY_TIMEOUT=5000"));
-            if (db.open()) {
-                QSqlQuery q(db);
-                q.setForwardOnly(true);
-                q.prepare(QStringLiteral(
-                    "SELECT * FROM (SELECT id, sender_name, text, time_str, is_mine, is_e2ee, reaction, "
-                    "message_type, media_url, ts, sender_id, sender_avatar, status, is_recalled, cli_msg_id, "
-                    "quote_msg_id, quote_sender, quote_text, raw, href, file_size, rowid AS r, seen_uids "
-                    "FROM messages WHERE conv_id = :conv_id AND ts <= :before "
-                    "AND (expire_on = 0 OR expire_on > :now) ORDER BY ts DESC, r DESC LIMIT :limit) "
-                    "ORDER BY ts ASC, r ASC;"));
-                q.bindValue(QStringLiteral(":conv_id"), convId);
-                q.bindValue(QStringLiteral(":before"), floor);
-                q.bindValue(QStringLiteral(":limit"), kCachePageRows + 1);
-                q.bindValue(QStringLiteral(":now"), QDateTime::currentMSecsSinceEpoch());
-                if (q.exec()) {
-                    queryOk = true;
-                    rows.reserve(kCachePageRows + 1);
-                    while (q.next()) {
-                        Models::MessageItem item;
-                        item.id = q.value(0).toString();
-                        item.senderName = q.value(1).toString();
-                        item.text = q.value(2).toString();
-                        item.timeStr = q.value(3).toString();
-                        item.isMine = q.value(4).toInt() == 1;
-                        item.isE2EE = q.value(5).toInt() == 1;
-                        item.reaction = q.value(6).toString();
-                        item.messageType = Models::MessageModel::internMessageType(q.value(7).toString());
-                        item.mediaUrl = q.value(8).toString();
-                        item.ts = q.value(9).toLongLong();
-                        if (item.ts < 946684800000LL) item.timeStr.clear();
-                        item.senderId = q.value(10).toString();
-                        item.senderAvatar = q.value(11).toString();
-                        item.status = Models::MessageModel::internStatus(q.value(12).toString());
-                        item.isRecalled = q.value(13).toInt() == 1;
-                        item.cliMsgId = q.value(14).toString();
-                        item.quoteMsgId = q.value(15).toString();
-                        item.quoteSender = q.value(16).toString();
-                        item.quoteText = q.value(17).toString();
-                        item.href = q.value(19).toString();
-                        item.fileSize = q.value(20).toLongLong();
-                        const QString seenColumn = q.value(22).toString();
-                        if (!seenColumn.isEmpty()) item.seenUids = seenColumn.split(QLatin1Char(','), Qt::SkipEmptyParts);
-                        const QJsonObject raw = Offline::ZaloOfflineStore::decodeRaw(q.value(18));
-                        if (item.messageType == QLatin1String("image")
-                            && Offline::ZaloOfflineStore::isAnimatedImageHref(
-                                raw.value(QLatin1String("msgType")).toString(), item.href)) {
-                            item.extra.insert(QStringLiteral("animatedUrl"), item.href);
-                        }
-                        if (!item.isMine) UrlPolicy::sanitizeRemoteReferences(&item.mediaUrl, &item.href, &item.extra);
-                        if (!raw.isEmpty()) raws.insert(item.id, raw);
-                        rows.append(std::move(item));
-                    }
-                }
-                db.close();
-            }
-        }
-        QSqlDatabase::removeDatabase(connName);
-
+        CachePage page = readCachePage(dbPath, convId, floor, kCachePageRows + 1);
         QObject* app = QCoreApplication::instance();
         if (!app) return;
         QMetaObject::invokeMethod(
             app,
-            [guard, this, convId, floor, gen, seq, queryOk, rows = std::move(rows), raws = std::move(raws)]() mutable {
+            [guard, this, convId, floor, gen, seq, page = std::move(page)]() mutable {
                 if (!guard) return;
                 const auto it = m_cachePagingInFlight.constFind(convId);
                 if (it != m_cachePagingInFlight.cend() && it->logoutGen == gen && it->seq == seq) {
@@ -428,11 +506,11 @@ bool ZaloClient::loadOlderFromCache(const QString& convId) {
                 }
                 const int before = m_messageModel->threadSize(convId);
                 bool needMore = false;
-                if (queryOk && !rows.isEmpty()) {
-                    const qint64 next = rows.first().ts;
-                    const bool stuck = next >= floor || rows.size() <= kCachePageRows;
+                if (page.ok && !page.rows.isEmpty()) {
+                    const qint64 next = page.rows.first().ts;
+                    const bool stuck = next >= floor || page.rows.size() <= kCachePageRows;
                     const qint64 nextFloor = qMin(floor, next);
-                    mergeCacheRows(convId, std::move(rows), raws);
+                    mergeCacheRows(convId, std::move(page.rows), page.raws);
                     m_cacheFloor.insert(convId, nextFloor);
                     needMore = !stuck && m_messageModel->threadSize(convId) == before;
                 } else {

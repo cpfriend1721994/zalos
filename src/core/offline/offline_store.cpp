@@ -203,7 +203,7 @@ bool ZaloOfflineStore::initializeDatabase(const QString& customPath) {
     QSqlQuery q(m_db);
     q.exec("PRAGMA journal_mode=WAL;");
     q.exec("PRAGMA synchronous=NORMAL;");
-    q.exec("PRAGMA cache_size=-16384;");
+    q.exec("PRAGMA cache_size=-4096;");
     q.exec("PRAGMA busy_timeout=5000;");
     q.exec("PRAGMA temp_store=MEMORY;");
     q.exec("PRAGMA mmap_size=0;");
@@ -364,12 +364,34 @@ void ZaloOfflineStore::scrubRecalled(const QString& msgId) {
     w.exec();
 }
 
+namespace {
+struct ZstdContexts {
+    ZSTD_CCtx* cctx = ZSTD_createCCtx();
+    ZSTD_DCtx* dctx = ZSTD_createDCtx();
+    ZstdContexts() = default;
+    ZstdContexts(const ZstdContexts&) = delete;
+    ZstdContexts& operator=(const ZstdContexts&) = delete;
+    ~ZstdContexts() {
+        ZSTD_freeCCtx(cctx);
+        ZSTD_freeDCtx(dctx);
+    }
+};
+
+ZstdContexts& zstdContexts() {
+    thread_local ZstdContexts contexts;
+    return contexts;
+}
+}
+
 QByteArray ZaloOfflineStore::encodeRaw(const QJsonObject& raw) {
     if (raw.isEmpty()) return {};
     const QByteArray json = QJsonDocument(raw).toJson(QJsonDocument::Compact);
     const size_t bound = ZSTD_compressBound(static_cast<size_t>(json.size()));
     QByteArray out(static_cast<qsizetype>(bound), Qt::Uninitialized);
-    const size_t written = ZSTD_compress(out.data(), bound, json.constData(), static_cast<size_t>(json.size()), 3);
+    ZSTD_CCtx* cctx = zstdContexts().cctx;
+    if (!cctx) return {};
+    const size_t written =
+        ZSTD_compressCCtx(cctx, out.data(), bound, json.constData(), static_cast<size_t>(json.size()), 3);
     if (ZSTD_isError(written)) return {};
     out.resize(static_cast<qsizetype>(written));
     return out;
@@ -394,8 +416,10 @@ QJsonObject ZaloOfflineStore::decodeRaw(const QVariant& stored) {
                 if (contentSize != ZSTD_CONTENTSIZE_UNKNOWN) {
                     if (contentSize == 0 || contentSize > kMaxRawSize) return {};
                     QByteArray decompressed(static_cast<qsizetype>(contentSize), Qt::Uninitialized);
-                    const size_t res = ZSTD_decompress(decompressed.data(), static_cast<size_t>(contentSize),
-                                                       bytes.constData(), static_cast<size_t>(bytes.size()));
+                    ZSTD_DCtx* dctx = zstdContexts().dctx;
+                    if (!dctx) return {};
+                    const size_t res = ZSTD_decompressDCtx(dctx, decompressed.data(), static_cast<size_t>(contentSize),
+                                                           bytes.constData(), static_cast<size_t>(bytes.size()));
                     if (ZSTD_isError(res)) return {};
                     decompressed.resize(static_cast<qsizetype>(res));
                     bytes = std::move(decompressed);

@@ -135,6 +135,11 @@
 #include <openssl/x509.h>
 #include "test_support_loopback.h"
 
+inline void selectConversationSettled(Zalos::Core::Network::ZaloClient& client, const QString& id, const QString& name, const QString& avatar) {
+    client.selectConversation(id, name, avatar);
+    QTRY_VERIFY_WITH_TIMEOUT(!client.isCacheMergePendingForTesting(id), 5000);
+}
+
 using namespace Zalos::Core::Network;
 using namespace Zalos::Core::Platform;
 using namespace Zalos::Core::Models;
