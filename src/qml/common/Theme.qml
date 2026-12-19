@@ -25,7 +25,7 @@ QtObject {
     readonly property color warningColor: "#F59E0B"
     readonly property color logoPlate: "#FFFFFF"
     readonly property color linkColor: ThemeManager.uiLinkColor
-    readonly property string linkStyle: "<style>a{color:" + ThemeManager.uiLinkColorHex() + ";text-decoration:none}</style>"
+    readonly property string linkStyle: "<style>a{color:" + ThemeManager.linkColorHex + ";text-decoration:none}</style>"
     readonly property color mediaPlaceholder: ThemeManager.mediaPlaceholderColor
     readonly property color mediaHover: "#33000000"
     readonly property color timestampPill: ThemeManager.timestampColor

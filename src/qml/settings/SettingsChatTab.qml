@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Templates as T
 import Zalos
 
 ColumnLayout {
@@ -295,6 +296,74 @@ ColumnLayout {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: ZaloClient.defaultReaction = reactionOption.reactionKey
+                }
+            }
+            Rectangle {
+                id: moreReactionTile
+                objectName: "defaultReactionMoreTile"
+                width: Theme.dp(36)
+                height: Theme.dp(36)
+                radius: width / 2
+                color: moreReactionMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.cardBackgroundColor
+                border.width: 1
+                border.color: ThemeManager.borderColor
+
+                ZIcon {
+                    anchors.centerIn: parent
+                    name: "plus"
+                    size: 16
+                    color: ThemeManager.secondaryTextColor
+                }
+
+                MouseArea {
+                    id: moreReactionMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: moreReactionPopup.open()
+                }
+
+                ZPopup {
+                    id: moreReactionPopup
+                    parent: moreReactionTile
+                    x: 0
+                    y: moreReactionTile.height + Theme.dp(6)
+                    closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+
+                    Flow {
+                        width: Theme.dp(6 * 38)
+                        spacing: Theme.dp(4)
+
+                        Repeater {
+                            model: VariantRowModel { rows: ZaloClient.reactionList() }
+                            delegate: Rectangle {
+                                id: allReactionOption
+                                required property string key
+                                required property string emoji
+                                width: Theme.dp(34)
+                                height: Theme.dp(34)
+                                radius: width / 2
+                                color: allReactionMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.cardBackgroundColor
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: allReactionOption.emoji
+                                    textFormat: Text.PlainText
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontTitleLarge
+                                    renderType: Text.NativeRendering
+                                }
+
+                                MouseArea {
+                                    id: allReactionMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: { ZaloClient.defaultReaction = allReactionOption.key; moreReactionPopup.close(); }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
