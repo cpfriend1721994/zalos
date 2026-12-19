@@ -211,7 +211,7 @@ Tệp AppImage được ghi vào `dist/`. Các gói `.deb`, `.rpm`, `.pkg.tar.zs
 * OpenH264 ([BSD 2-Clause](https://github.com/cisco/openh264/blob/master/LICENSE)): video cuộc gọi; không đóng gói trong `.deb`, `.rpm`, `.pkg.tar.zst` hay AppImage (dùng bản của hệ thống), còn Snap có sẵn `libopenh264-8`
 * libpulse ([LGPL 2.1 trở lên](https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/blob/master/LICENSE)): thu và phát âm thanh, nạp lúc chạy
 * Noto Sans ([SIL Open Font License 1.1](https://openfontlicense.org/)): font giao diện, `assets/fonts/`
-* Noto Color Emoji ([SIL Open Font License 1.1](https://openfontlicense.org/)): nguồn của font emoji màu dự phòng `assets/fonts/ZalosEmoji-CBDT.ttf`, dựng lại bằng `scripts/build-emoji-font.py`
+* Twemoji ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)): hình emoji của font emoji màu dự phòng `assets/fonts/TwemojiMozilla.ttf` (bản Mozilla của Twemoji, COLR v0)
 * ICU 73 (`libicu*.so.73`, do Qt 6.12.1 đóng gói): [Unicode-3.0 / giấy phép ICU](https://www.unicode.org/license.txt)
 * libva 2.20 và libva-drm (MIT): Qt Multimedia dùng, đã đóng gói; libdrm lấy từ hệ thống
 * libxcb, xcb-util và libXext (MIT), GLib gthread (LGPL-2.1 trở lên): đi kèm Qt

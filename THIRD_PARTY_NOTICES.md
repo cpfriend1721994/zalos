@@ -24,7 +24,7 @@ Zalos is released under the MIT License (see `LICENSE`). The packages (`.deb`, `
 | Opus (static in `zalos-call-audio`) | 1.6.1 | BSD-3-Clause | `usr/libexec/zalos/zalos-call-audio` | Copyright 2001-2023 Xiph.Org, Skype Limited, Octasic, Jean-Marc Valin, Timothy B. Terriberry, and others (`licenses/opus-COPYING.txt`) |
 | Zalos call engine (`zcall-cpp`) | in this repository | BSD-3-Clause | `usr/libexec/zalos/zalos-call`, `zalos-call-audio` | Copyright (c) 2024-now doandat943 and Việt Nam Linux Family (`zcall-cpp.LICENSE`) |
 | Noto Sans (variable font) | 2.015 | OFL-1.1 | `usr/share/zalos/fonts/NotoSans-VF.ttf` | Copyright 2022 The Noto Project Authors |
-| Zalos Color Emoji (CBDT subset derived from Noto Color Emoji) | build from `scripts/build-emoji-font.py` | OFL-1.1 | `usr/share/zalos/fonts/ZalosEmoji-CBDT.ttf` | Copyright Google LLC (Noto Color Emoji) |
+| Twemoji Mozilla (COLR v0 emoji font, Twemoji emoji art) | 2018 Twemoji | CC-BY-4.0 | `usr/share/zalos/fonts/TwemojiMozilla.ttf`, `usr/share/zalos/fonts/TwemojiMozilla-CC-BY-4.0.txt` | Copyright Google LLC (Noto Color Emoji) |
 | mimalloc | 3.7.2 | MIT | `usr/bin/zalos` (static, bundled in `third_party/mimalloc/`) | Copyright (c) 2018-2026 Microsoft Corporation, Daan Leijen (`third_party/mimalloc/LICENSE`) |
 | yyjson | 0.13.0 | MIT | `usr/bin/zalos` (static, bundled in `third_party/yyjson/`) | Copyright (c) 2020 YaoYuan `<ibireme@gmail.com>` (`third_party/yyjson/LICENSE`) |
 | ankerl::unordered_dense | 5.4.0 | MIT | `usr/bin/zalos` (header-only, bundled in `third_party/unordered_dense/`) | Copyright (c) 2022 Martin Leitner-Ankerl (`third_party/unordered_dense/LICENSE`) |

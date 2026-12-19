@@ -729,7 +729,7 @@ install(FILES assets/icons/zalos.svg
     DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
 )
 
-install(FILES assets/fonts/ZalosEmoji-CBDT.ttf assets/fonts/NotoSans-VF.ttf assets/fonts/NotoSans-OFL.txt
+install(FILES assets/fonts/TwemojiMozilla.ttf assets/fonts/TwemojiMozilla-CC-BY-4.0.txt assets/fonts/NotoSans-VF.ttf assets/fonts/NotoSans-OFL.txt
     DESTINATION ${CMAKE_INSTALL_DATADIR}/zalos/fonts
 )
 

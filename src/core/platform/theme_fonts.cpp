@@ -43,7 +43,7 @@ QString findBundledFontPath(const QString& fileName) {
 }
 
 QString findBundledEmojiFontPath() {
-    return findBundledFontPath(QStringLiteral("ZalosEmoji-CBDT.ttf"));
+    return findBundledFontPath(QStringLiteral("TwemojiMozilla.ttf"));
 }
 
 }

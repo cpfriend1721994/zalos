@@ -54,8 +54,9 @@ cp -a %{zalos_stage}/. %{buildroot}/
 %license /usr/share/licenses/zalos/THIRD_PARTY_NOTICES.md
 %license /usr/share/licenses/zalos/licenses/*
 %license /usr/share/zalos/fonts/NotoSans-OFL.txt
+%license /usr/share/zalos/fonts/TwemojiMozilla-CC-BY-4.0.txt
 /usr/share/applications/zalos.desktop
 /usr/share/icons/hicolor/scalable/apps/zalos.svg
 /usr/share/metainfo/io.github.cpfriend1721994.zalos.metainfo.xml
-/usr/share/zalos/fonts/ZalosEmoji-CBDT.ttf
+/usr/share/zalos/fonts/TwemojiMozilla.ttf
 /usr/share/zalos/fonts/NotoSans-VF.ttf

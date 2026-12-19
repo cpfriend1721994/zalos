@@ -214,7 +214,7 @@ The AppImage is written to `dist/`. The `.deb`, `.rpm`, `.pkg.tar.zst`, Snap and
 * OpenH264 ([BSD 2-Clause](https://github.com/cisco/openh264/blob/master/LICENSE)): video calls; not bundled in the `.deb`, `.rpm`, `.pkg.tar.zst` or AppImage (the system copy is used), while the Snap ships `libopenh264-8`
 * libpulse ([LGPL 2.1 or later](https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/blob/master/LICENSE)): audio I/O, loaded at runtime
 * Noto Sans ([SIL Open Font License 1.1](https://openfontlicense.org/)): interface font, `assets/fonts/`
-* Noto Color Emoji ([SIL Open Font License 1.1](https://openfontlicense.org/)): source of the colour emoji fallback `assets/fonts/ZalosEmoji-CBDT.ttf`, rebuilt by `scripts/build-emoji-font.py`
+* Twemoji ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)): emoji art of the colour emoji fallback `assets/fonts/TwemojiMozilla.ttf` (Mozilla build of Twemoji, COLR v0)
 * ICU 73 (`libicu*.so.73`, shipped by Qt 6.12.1): [Unicode-3.0 / ICU license](https://www.unicode.org/license.txt)
 * libva 2.20 and libva-drm (MIT): used by Qt Multimedia, bundled; libdrm is required from the system
 * libxcb, xcb-util and libXext modules (MIT), GLib gthread (LGPL-2.1 or later): bundled with Qt

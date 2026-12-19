@@ -91,9 +91,10 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %{_datadir}/applications/%{name}.desktop
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 %{_datadir}/metainfo/io.github.cpfriend1721994.zalos.metainfo.xml
-%{_datadir}/%{name}/fonts/ZalosEmoji-CBDT.ttf
+%{_datadir}/%{name}/fonts/TwemojiMozilla.ttf
 %{_datadir}/%{name}/fonts/NotoSans-VF.ttf
 %license %{_datadir}/%{name}/fonts/NotoSans-OFL.txt
+%license %{_datadir}/%{name}/fonts/TwemojiMozilla-CC-BY-4.0.txt
 
 %changelog
 * Sat Dec 19 2026 Zalos Team <dev@zalos.local> - 1.6.4-1
