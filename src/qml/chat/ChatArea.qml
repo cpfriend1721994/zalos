@@ -855,42 +855,7 @@ Rectangle {
                 onCloseRequested: root.closeSearch()
             }
 
-        Rectangle {
-            visible: ZaloClient.antiPeeking
-            Layout.fillWidth: true
-            implicitHeight: Theme.dp(32)
-            color: Theme.zaloBlueLight
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: Theme.dp(16)
-                anchors.rightMargin: Theme.dp(12)
-                spacing: Theme.dp(8)
-                ZIcon { name: "eye_off"; size: 16; color: Theme.zaloBlueTonalText }
-                ZText {
-                    Layout.fillWidth: true
-                    readonly property string shortcutKey: ZaloClient.primaryShortcutKey("privacy.antiPeeking") || "Ctrl+Shift+H"
-                    text: I18n.t("Đang bật chống nhìn lén · rê chuột vào tin nhắn để xem (%1 để tắt)",
-                                 "Anti-peeking is on · hover a message to read it (%1 to turn off)").arg(shortcutKey)
-                    elide: Text.ElideRight
-                    font.pixelSize: Theme.fontSmall
-                    color: Theme.zaloBlueTonalText
-                }
-                ZText {
-                    text: I18n.t("Tắt", "Turn off")
-                    font.pixelSize: Theme.fontSmall
-                    font.weight: Font.DemiBold
-                    font.underline: offMouse.containsMouse
-                    color: Theme.zaloBlueTonalText
-                    MouseArea {
-                        id: offMouse
-                        anchors.fill: parent
-                        anchors.margins: -6
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: ZaloClient.setAntiPeeking(false)
-                    }
-                }
-            }
+        ChatAntiPeekingBar {
         }
 
         ChatPendingJoinBanner {
@@ -934,118 +899,31 @@ Rectangle {
                 onHelloRequested: ZaloClient.sendMessage("👋 Xin chào!")
             }
 
-            DropArea {
-                id: dropArea
-                anchors.fill: parent
-                z: 50
-                keys: ["text/uri-list", "text/plain"]
-                onDropped: function(drop: DropEvent): void {
-                    if (drop.hasUrls && drop.urls.length > 0) {
-                        draftAttachments.addFiles(drop.urls);
-                    } else if (drop.hasText && drop.text !== "") {
-                        msgInput.insert(msgInput.cursorPosition, drop.text);
-                    }
+            ChatDropArea {
+                onFilesDropped: function(urls: var): void {
+                    draftAttachments.addFiles(urls);
+                }
+                onTextDropped: function(content: string): void {
+                    msgInput.insert(msgInput.cursorPosition, content);
+                }
+                onDropFinished: {
                     msgInput.forceActiveFocus();
-                    drop.acceptProposedAction();
-                }
-                Rectangle {
-                    visible: dropArea.containsDrag
-                    anchors.fill: parent
-                    anchors.margins: 8
-                    radius: 8
-                    color: Theme.dropOverlay
-                    opacity: 0.95
-                    border.width: 2
-                    border.color: Theme.zaloBlue
-                    ZText {
-                        anchors.centerIn: parent
-                        text: I18n.t("Thả tệp, ảnh hoặc chữ vào đây để thêm vào tin nhắn", "Drop files, photos or text here to add them to your message")
-                        font.pixelSize: Theme.fontTitleLarge
-                        font.weight: Font.DemiBold
-                        color: Theme.zaloBlue
-                    }
                 }
             }
 
-            Image {
-                id: bgImage
-                parent: messageList.parent
-                z: -1
-                anchors.fill: messageList
-                clip: true
-                visible: status === Image.Ready && ZaloClient.chatBackgroundMode === "custom" && ZaloClient.currentConversationBackground !== ""
-                opacity: ZaloClient.chatBackgroundOpacity
-                source: ZaloClient.chatBackgroundMode === "custom" && ZaloClient.currentConversationBackground !== ""
-                        ? "image://cover/" + TextUtils.urlEncode(ZaloClient.currentConversationBackground) : ""
-                sourceSize.width: 96
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                smooth: true
+            ChatBackgroundLayers {
             }
 
-            ZRoundedImage {
-                id: avatarBgImage
-                parent: messageList.parent
-                z: -1
-                anchors.fill: messageList
-                clip: true
-                visible: status === Image.Ready && ZaloClient.chatBackgroundMode === "avatar" && ZaloClient.currentConversationBackground !== ""
-                opacity: ZaloClient.chatBackgroundOpacity
-                source: ZaloClient.chatBackgroundMode === "avatar" ? ZaloClient.currentConversationBackground : ""
-                radius: 0
-                blur: Theme.glassBlur
-                tint: Theme.glassTint
-                tintContrast: 45
-                errorGlyph: false
-                fillMode: Image.PreserveAspectCrop
-            }
-
-            ChatJumpDownButton {
-                id: jumpDownButton
-                parent: messageList.parent
-                z: 10
-                anchors.right: messageList.right
-                anchors.bottom: messageList.bottom
-                anchors.rightMargin: 16
-                anchors.bottomMargin: 14
-                newCount: root.newBelow
-                shown: messageList.count > 0 && messageList.distanceToEnd > Math.max(160, messageList.height * 0.35)
-                onClicked: root.jumpToBottom()
-            }
-
-            ChatReactionJumpButton {
-                id: mentionJumpButton
-                objectName: "mentionJumpButton"
-                parent: messageList.parent
-                z: 10
-                anchors.right: messageList.right
-                anchors.bottom: messageList.bottom
-                anchors.rightMargin: 16
-                anchors.bottomMargin: (jumpDownButton.shown ? 14 + jumpDownButton.height + 18 : 14)
-                                      + (reactionJumpButton.shown ? reactionJumpButton.height + 12 : 0)
-                count: ZaloClient.currentMentionIds.length
-                emoji: "@"
-                tipText: I18n.t("Tới tin nhắn nhắc đến bạn", "Go to messages that mention you")
-                shown: messageList.count > 0 && ZaloClient.currentMentionIds.length > 0
-                onClicked: {
-                    const id = ZaloClient.currentMentionIds[0];
-                    root.jumpToMessage(id, "", "");
-                    ZaloClient.consumeMention(id);
+            ChatJumpButtons {
+                messageCount: messageList.count
+                listHeight: messageList.height
+                distanceToEnd: messageList.distanceToEnd
+                newBelow: root.newBelow
+                onJumpToBottomRequested: root.jumpToBottom()
+                onMentionJumpRequested: function(msgId: string): void {
+                    root.jumpToMessage(msgId, "", "");
                 }
-            }
-
-            ChatReactionJumpButton {
-                id: reactionJumpButton
-                parent: messageList.parent
-                z: 10
-                anchors.right: messageList.right
-                anchors.bottom: messageList.bottom
-                anchors.rightMargin: 16
-                anchors.bottomMargin: jumpDownButton.shown ? 14 + jumpDownButton.height + 18 : 14
-                count: ZaloClient.currentUnreadReactionCount
-                emoji: ZaloClient.currentUnreadReactionIcon
-                shown: messageList.count > 0 && ZaloClient.currentUnreadReactionCount > 0
-                onClicked: root.goToNextUnreadReaction()
+                onReactionJumpRequested: root.goToNextUnreadReaction()
             }
 
             ChatPinBar {
@@ -1367,45 +1245,11 @@ Rectangle {
             }
         }
 
-        Rectangle {
-            id: phoneCardSuggest
-            objectName: "phoneCardSuggest"
-            Layout.fillWidth: true
-            visible: ZaloClient.phoneCardUid !== "" && ZaloClient.composerLockReason === "" && !selection.selectionMode
-            Layout.preferredHeight: visible ? Theme.dp(48) : 0
-            radius: Theme.dp(8)
-            color: ThemeManager.inputFillColor
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: Theme.dp(10)
-                anchors.rightMargin: Theme.dp(6)
-                spacing: Theme.dp(8)
-                ZAvatar {
-                    size: 32
-                    avatarUrl: ZaloClient.phoneCardAvatar
-                    name: ZaloClient.phoneCardName
-                }
-                ZText {
-                    Layout.fillWidth: true
-                    text: I18n.t("Gửi danh thiếp của ", "Send the contact card of ") + ZaloClient.phoneCardName
-                    elide: Text.ElideRight
-                }
-                ZButton {
-                    objectName: "phoneCardSend"
-                    variant: "primary"
-                    iconName: "contact_card"
-                    text: I18n.t("Gửi", "Send")
-                    onClicked: {
-                        if (ZaloClient.sendPhoneCardSuggestion()) msgInput.clear();
-                        msgInput.forceActiveFocus();
-                    }
-                }
-                ZIconButton {
-                    objectName: "phoneCardDismiss"
-                    iconName: "close"
-                    tooltip: I18n.t("Bỏ qua", "Dismiss")
-                    onClicked: ZaloClient.dismissPhoneCardSuggestion()
-                }
+        ChatPhoneCardSuggest {
+            selectionMode: selection.selectionMode
+            onSendRequested: {
+                if (ZaloClient.sendPhoneCardSuggestion()) msgInput.clear();
+                msgInput.forceActiveFocus();
             }
         }
 
@@ -1793,34 +1637,12 @@ Rectangle {
                         color: ThemeManager.dividerColor
                     }
 
-                    Rectangle {
-                        Layout.fillWidth: true
-                        visible: !root.composerCompact
-                        Layout.preferredHeight: Theme.dp(32)
-                        color: "transparent"
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: Theme.dp(12)
-                            anchors.rightMargin: Theme.dp(12)
-                            spacing: Theme.dp(8)
-
-                            ZText {
-                                Layout.fillWidth: true
-                                text: I18n.t("Nhấn Enter để gửi, Shift + Enter để xuống dòng", "Press Enter to send, Shift + Enter for new line")
-                                elide: Text.ElideRight
-                                font.pixelSize: Theme.fontCaption
-                                color: ThemeManager.secondaryTextColor
-                                visible: root.width >= Theme.dp(420) && (msgInput.activeFocus || msgInput.text !== "" || msgInput.preeditText !== "")
-                            }
-
-                            Item { Layout.fillWidth: true }
-
-                            ComposerSendButtons {
-                                hasDraft: root.hasComposerDraft
-                                onSendRequested: root.sendComposer()
-                            }
-                        }
+                    ChatComposerFooter {
+                        composerCompact: root.composerCompact
+                        hostWidth: root.width
+                        inputEngaged: msgInput.activeFocus || msgInput.text !== "" || msgInput.preeditText !== ""
+                        hasDraft: root.hasComposerDraft
+                        onSendRequested: root.sendComposer()
                     }
             }
         }
