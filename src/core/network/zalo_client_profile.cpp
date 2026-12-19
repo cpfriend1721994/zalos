@@ -23,6 +23,7 @@
 #include "platform/app_settings.h"
 #include "platform/print_portal.h"
 #include "platform/qr_image_provider.h"
+#include "core/platform/memory_tuning.h"
 
 #include <QClipboard>
 #include <QCollator>
@@ -1003,6 +1004,7 @@ bool ZaloClient::pasteClipboardToDraft() {
             QPointer<ZaloClient> self(this);
             const QString convId = m_currentConvId;
             QThreadPool::globalInstance()->start([self, img, tempPath, convId]() {
+                const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
                 if (!img.save(tempPath, "PNG")) return;
                 QObject* app = QCoreApplication::instance();
                 if (!app) {
@@ -1056,6 +1058,7 @@ bool ZaloClient::tryPasteClipboardImage() {
             QPointer<ZaloClient> self(this);
             const QString convId = m_currentConvId;
             QThreadPool::globalInstance()->start([self, img, tempPath, convId]() {
+                const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
                 if (!img.save(tempPath, "PNG")) return;
                 QObject* app = QCoreApplication::instance();
                 if (!app) {

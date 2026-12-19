@@ -442,6 +442,7 @@ void ZaloClient::mergeCachedThreadAsync(const QString& convId, std::function<voi
     }
     QPointer<ZaloClient> guard(this);
     QThreadPool::globalInstance()->start([guard, this, dbPath, convId, gen, seq, ownsLoading]() {
+        const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
         CachePage page = readCachePage(dbPath, convId, std::numeric_limits<qint64>::max(), kCachePageRows);
         QObject* app = QCoreApplication::instance();
         if (!app) return;
@@ -486,6 +487,7 @@ bool ZaloClient::loadOlderFromCache(const QString& convId) {
     }
     QPointer<ZaloClient> guard(this);
     QThreadPool::globalInstance()->start([guard, this, dbPath, convId, floor, gen, seq]() {
+        const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
         CachePage page = readCachePage(dbPath, convId, floor, kCachePageRows + 1);
         QObject* app = QCoreApplication::instance();
         if (!app) return;

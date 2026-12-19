@@ -573,6 +573,9 @@ void setupWindowLifecycle(QQuickWindow* window, QQmlApplicationEngine& engine, Z
         window->releaseResources();
         Zalos::Core::Platform::trimProcessHeap();
         markColdAnonymousMappings();
+        if (const QString usage = Zalos::Core::Platform::allocatorUsage(); !usage.isEmpty()) {
+            std::cerr << "[zalos] heap after background trim: " << usage.toStdString() << std::endl;
+        }
     });
     zaloClient->setWindowVisible(window->isVisible());
     const auto updateViewing = [window, zaloClient, bgTrimTimer, isWindowInactive]() {
@@ -607,11 +610,11 @@ void setupWindowLifecycle(QQuickWindow* window, QQmlApplicationEngine& engine, Z
 }
 
 int main(int argc, char* argv[]) {
+    Zalos::Core::Platform::configureAllocator();
     QElapsedTimer startupClock;
     startupClock.start();
     const QProcessEnvironment launchEnvironment = QProcessEnvironment::systemEnvironment();
     ::umask(077);
-    Zalos::Core::Platform::configureAllocator();
 #ifdef __linux__
     constexpr int kPrSetMemoryMerge = 67;
     ::prctl(kPrSetMemoryMerge, 1, 0, 0, 0);
@@ -691,6 +694,9 @@ int main(int argc, char* argv[]) {
     if (!userQuickBackend.isEmpty()) std::cerr << " [overridden by QT_QUICK_BACKEND=" << userQuickBackend.constData() << "]";
     else if (!userRhiBackend.isEmpty()) std::cerr << " [overridden by QSG_RHI_BACKEND=" << userRhiBackend.constData() << "]";
     std::cerr << std::endl;
+    if (const QString allocator = Zalos::Core::Platform::allocatorReport(); !allocator.isEmpty()) {
+        std::cerr << "[zalos] allocator: " << allocator.toStdString() << std::endl;
+    }
     if (renderProfile.guarded() && userRhiBackend.isEmpty() && userQuickBackend.isEmpty()) {
         Zalos::Core::Platform::RenderGuard::armRenderCrashMarker(Zalos::Core::Platform::RenderGuard::crashMarkerPath(),
                                                                  renderProfile.backend);

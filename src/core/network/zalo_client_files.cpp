@@ -19,6 +19,7 @@
 #include "json_view.h"
 #include "guarded_network_access_manager.h"
 #include "file_name_policy.h"
+#include "core/platform/memory_tuning.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -55,6 +56,7 @@ void copyLocalFileTo(const QString& source, const QString& path, const std::func
 void readLocalFileOffThread(const QPointer<ZaloClient>& guard, const QString& path, qint64 maxBytes,
                             std::function<void(const QByteArray&, const QString&)> done) {
     QThreadPool::globalInstance()->start([guard, path, maxBytes, done = std::move(done)]() {
+        const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
         QByteArray bytes;
         QString error;
         QFile f(path);
@@ -250,6 +252,7 @@ void ZaloClient::copyImage(const QString& url) {
             return;
         }
         QThreadPool::globalInstance()->start([guard, data]() {
+            const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
             QImage image;
             image.loadFromData(data);
             QObject* app = QCoreApplication::instance();

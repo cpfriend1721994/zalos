@@ -6,6 +6,7 @@
 #include "network/safe_network_access_manager.h"
 #include "network/timeouts.h"
 #include "network/url_policy.h"
+#include "core/platform/memory_tuning.h"
 
 #include <QBuffer>
 #include <QCoreApplication>
@@ -429,6 +430,7 @@ void AnnotationCanvasItem::exportAnnotatedImage(const QString& action,
 
     QThreadPool::globalInstance()->start(
         [self, gen, action, sourceUrl, outputPath, destinationUrl, snapshot, itemSize, rotationAngle]() {
+            const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
             bool isRemoteHttp = false;
             const QString localPath = resolveLocalSourcePath(sourceUrl, &isRemoteHttp);
             if (!localPath.isEmpty()) {
@@ -536,6 +538,7 @@ void AnnotationCanvasItem::fetchRemoteAndExport(quint64 gen,
                 }
                 QThreadPool::globalInstance()->start(
                     [self, gen, action, outputPath, destinationUrl, snapshot, itemSize, rotationAngle, bytes]() {
+                        const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
                         QBuffer buf;
                         buf.setData(bytes);
                         bool ok = false;

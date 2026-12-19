@@ -2,6 +2,7 @@
 #include "avatar_image_provider.h"
 #include "../media/media_utils.h"
 #include "../network/guarded_network_access_manager.h"
+#include "memory_tuning.h"
 
 #include <QDateTime>
 #include <QFileInfo>
@@ -30,7 +31,9 @@
 #include <QUrl>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -200,7 +203,7 @@ public:
         const QString memKey = m_memKey;
         const QString urlStr = url.toString();
         const std::weak_ptr<State> weak = m_state;
-        decodePool().start([weak, url, urlStr, cachePath, targetSize, circularFlag, roundSpec, memKey]() {
+        startDecode([weak, url, urlStr, cachePath, targetSize, circularFlag, roundSpec, memKey]() {
             const auto s = weak.lock();
             if (!s) return;
             {
@@ -430,7 +433,7 @@ public:
                 }
                 return;
             }
-            decodePool().start([bytes, cachePath, specs, key]() {
+            startDecode([bytes, cachePath, specs, key]() {
                 const bool decodable = Media::MediaUtils::isAllowedImageBytes(bytes);
                 if (decodable) {
                     QSaveFile out(cachePath);
@@ -493,6 +496,17 @@ public:
         }();
         Q_UNUSED(configured);
         return pool;
+    }
+
+    static void startDecode(std::function<void()> task) {
+        static std::atomic<int> pending{0};
+        pending.fetch_add(1, std::memory_order_relaxed);
+        decodePool().start([task = std::move(task)]() {
+            task();
+            if (pending.fetch_sub(1, std::memory_order_acq_rel) - 1 < decodePool().maxThreadCount()) {
+                releaseThreadHeap();
+            }
+        });
     }
 
     static QImage shape(const QImage& source, const QSize& targetSize, bool circular, const RoundSpec& round) {

@@ -1,13 +1,19 @@
 #include "core/platform/memory_tuning.h"
 
 #include <QByteArray>
+#include <QFile>
+#include <QStringList>
 #include <QtEnvironmentVariables>
 
+#include <iterator>
+
 #if defined(__linux__) && defined(__ELF__)
-extern "C" {
-void mi_option_set_default(int option, long value) __attribute__((weak));
-void mi_collect(bool force) __attribute__((weak));
-}
+#include <mimalloc.h>
+
+#pragma weak mi_option_set_default
+#pragma weak mi_option_get
+#pragma weak mi_collect
+#pragma weak mi_process_info
 #endif
 
 namespace Zalos::Core::Platform {
@@ -15,31 +21,79 @@ namespace Zalos::Core::Platform {
 #if defined(__linux__) && defined(__ELF__)
 namespace {
 
-constexpr int kMiOptionArenaEagerCommit = 4;
-constexpr int kMiOptionPurgeDecommits = 5;
-constexpr int kMiOptionAllowLargeOsPages = 6;
-constexpr int kMiOptionPurgeDelay = 15;
-constexpr int kMiOptionArenaReserve = 23;
-constexpr int kMiOptionArenaPurgeMult = 24;
-constexpr int kMiOptionPageFullRetain = 35;
-constexpr int kMiOptionPageCommitOnDemand = 39;
-constexpr int kMiOptionAllowThp = 42;
+bool allocatorLinked() {
+    return mi_option_set_default != nullptr && mi_option_get != nullptr;
+}
+
+QString mebibytes(size_t bytes) {
+    return QString::number(static_cast<double>(bytes) / (1024.0 * 1024.0), 'f', 1);
+}
+
+QString transparentHugePagesState() {
+    QFile status(QStringLiteral("/proc/self/status"));
+    if (!status.open(QIODevice::ReadOnly)) return QStringLiteral("?");
+    const QByteArray key("THP_enabled:");
+    for (const QByteArray& line : status.readAll().split('\n')) {
+        if (line.startsWith(key)) return QString::fromLatin1(line.mid(key.size()).trimmed());
+    }
+    return QStringLiteral("?");
+}
 
 }
 #endif
 
 void configureAllocator() {
 #if defined(__linux__) && defined(__ELF__)
-    if (!mi_option_set_default) return;
-    mi_option_set_default(kMiOptionArenaEagerCommit, 0);
-    mi_option_set_default(kMiOptionPurgeDecommits, 1);
-    mi_option_set_default(kMiOptionAllowLargeOsPages, 0);
-    mi_option_set_default(kMiOptionPurgeDelay, 0);
-    mi_option_set_default(kMiOptionArenaReserve, 32768);
-    mi_option_set_default(kMiOptionArenaPurgeMult, 1);
-    mi_option_set_default(kMiOptionPageFullRetain, 0);
-    mi_option_set_default(kMiOptionPageCommitOnDemand, 1);
-    mi_option_set_default(kMiOptionAllowThp, 0);
+    if (!allocatorLinked()) return;
+    mi_option_set_default(mi_option_purge_delay, 0);
+    mi_option_set_default(mi_option_arena_purge_mult, 1);
+    mi_option_set_default(mi_option_page_commit_on_demand, 1);
+#endif
+}
+
+QString allocatorReport() {
+#if defined(__linux__) && defined(__ELF__)
+    if (!allocatorLinked()) return {};
+    struct Entry {
+        const char* name;
+        mi_option_t option;
+    };
+    static constexpr Entry kEntries[] = {
+        {"arena_eager_commit", mi_option_arena_eager_commit},
+        {"allow_large_os_pages", mi_option_allow_large_os_pages},
+        {"arena_reserve", mi_option_arena_reserve},
+        {"page_full_retain", mi_option_page_full_retain},
+        {"allow_thp", mi_option_allow_thp},
+        {"pagemap_commit", mi_option_pagemap_commit},
+        {"purge_decommits", mi_option_purge_decommits},
+        {"purge_delay", mi_option_purge_delay},
+        {"arena_purge_mult", mi_option_arena_purge_mult},
+        {"page_commit_on_demand", mi_option_page_commit_on_demand},
+    };
+    QStringList parts;
+    parts.reserve(static_cast<qsizetype>(std::size(kEntries)) + 1);
+    for (const Entry& entry : kEntries) {
+        parts.append(QStringLiteral("%1=%2").arg(QLatin1String(entry.name)).arg(mi_option_get(entry.option)));
+    }
+    parts.append(QStringLiteral("thp_enabled=%1").arg(transparentHugePagesState()));
+    return parts.join(QLatin1Char(' '));
+#else
+    return {};
+#endif
+}
+
+QString allocatorUsage() {
+#if defined(__linux__) && defined(__ELF__)
+    if (!mi_process_info) return {};
+    size_t currentRss = 0;
+    size_t peakRss = 0;
+    size_t currentCommit = 0;
+    size_t peakCommit = 0;
+    mi_process_info(nullptr, nullptr, nullptr, &currentRss, &peakRss, &currentCommit, &peakCommit, nullptr);
+    return QStringLiteral("rss=%1MiB peak_rss=%2MiB commit=%3MiB peak_commit=%4MiB")
+        .arg(mebibytes(currentRss), mebibytes(peakRss), mebibytes(currentCommit), mebibytes(peakCommit));
+#else
+    return {};
 #endif
 }
 
@@ -50,6 +104,12 @@ void configureJsHeapLimit() {
 }
 
 void decayProcessHeap() {
+#if defined(__linux__) && defined(__ELF__)
+    if (mi_collect) mi_collect(false);
+#endif
+}
+
+void releaseThreadHeap() {
 #if defined(__linux__) && defined(__ELF__)
     if (mi_collect) mi_collect(false);
 #endif

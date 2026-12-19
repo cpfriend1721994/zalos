@@ -5,6 +5,7 @@
 #include "error_catalog.h"
 #include "url_policy.h"
 #include "zalo_crypto.h"
+#include "core/platform/memory_tuning.h"
 
 #include <QDateTime>
 #include <QStandardPaths>
@@ -842,6 +843,7 @@ void ZaloSession::sendGif(const QString& threadId, bool isGroup, const QString& 
     const quint64 gen = m_sessionGen;
     QThreadPool::globalInstance()->start([self, gen, threadId, isGroup, filePath, fileName, width, height, caption, cb,
                                           sendClientId, ttl]() {
+        const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
         auto prepared = std::make_shared<GifUpload>(prepareGifUpload(filePath));
         QObject* app = QCoreApplication::instance();
         if (!app) return;
@@ -1229,6 +1231,7 @@ bool avatarJpeg(const QString& path, QByteArray* jpeg, QSize* size) {
 
 void avatarJpegAsync(const QString& path, std::function<void(bool, const QByteArray&, const QSize&)> done) {
     QThreadPool::globalInstance()->start([path, done = std::move(done)]() {
+        const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
         QByteArray jpeg;
         QSize size;
         const bool ok = avatarJpeg(path, &jpeg, &size);

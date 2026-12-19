@@ -290,6 +290,7 @@ target_include_directories(zalos_core_common PUBLIC
     third_party/unordered_dense
     ${LZMA_INCLUDE_DIRS}
 )
+target_include_directories(zalos_core_common PRIVATE third_party/mimalloc/include)
 target_compile_definitions(zalos_core_common PRIVATE ZALOS_APP_VERSION="${PROJECT_VERSION}")
 target_precompile_headers(zalos_core_common PRIVATE src/core/pch.h)
 qt_extract_metatypes(zalos_core_common)
@@ -646,7 +647,11 @@ if(ZALOS_USE_MIMALLOC AND NOT ZALOS_SANITIZE)
         INTERPROCEDURAL_OPTIMIZATION OFF
     )
     target_include_directories(zalos_mimalloc PRIVATE third_party/mimalloc/include)
-    target_compile_definitions(zalos_mimalloc PRIVATE MI_MALLOC_OVERRIDE=1 MI_STATIC_LIB=1 MI_DEBUG=0 NDEBUG)
+    target_compile_definitions(zalos_mimalloc PRIVATE MI_MALLOC_OVERRIDE=1 MI_STATIC_LIB=1 MI_DEBUG=0 NDEBUG
+        MI_DEFAULT_ARENA_EAGER_COMMIT=0
+        MI_DEFAULT_ARENA_RESERVE=32768L
+        MI_DEFAULT_PAGE_FULL_RETAIN=0
+        MI_DEFAULT_ALLOW_THP=0)
     target_compile_options(zalos_mimalloc PRIVATE -O2 -fno-builtin-malloc -Wno-unused-function -Wno-unused-parameter)
     target_sources(zalos PRIVATE $<TARGET_OBJECTS:zalos_mimalloc>)
     target_compile_definitions(zalos PRIVATE ZALOS_HAS_MIMALLOC=1)
@@ -808,6 +813,11 @@ if(BUILD_TESTING)
     add_test(NAME test_mpris_bus COMMAND dbus-run-session -- $<TARGET_FILE:test_mpris_bus>)
     add_test(NAME test_fuzz COMMAND test_fuzz)
     add_test(NAME test_spec COMMAND test_spec)
+    if(TARGET zalos_mimalloc)
+        add_executable(test_allocator tests/test_allocator.cpp $<TARGET_OBJECTS:zalos_mimalloc>)
+        target_link_libraries(test_allocator PRIVATE zalos_core_common Qt6::Core Qt6::Test Threads::Threads ${CMAKE_DL_LIBS})
+        add_test(NAME test_allocator COMMAND test_allocator)
+    endif()
 
     add_executable(test_system
         tests/test_system.cpp

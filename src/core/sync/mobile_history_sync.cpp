@@ -9,6 +9,7 @@
 #include "sync/v2/sync_v2_crypto.h"
 #include "sync/v2/sync_v2_fallback.h"
 #include "sync/v2/sync_v2_frames.h"
+#include "core/platform/memory_tuning.h"
 
 #include <algorithm>
 #include <utility>
@@ -2394,6 +2395,7 @@ void MobileHistorySync::startV2Parse() {
     const bool tryConv = m_v2Phase == V2Phase::Conversation;
     const QPointer<MobileHistorySync> self(this);
     QThreadPool::globalInstance()->start([self, gen, path, session, myNoisedUid, tryConv]() {
+        const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
         const QByteArray bytes = takeV2Batch(path);
         if (bytes.isEmpty()) {
             QMetaObject::invokeMethod(QCoreApplication::instance(), [self, gen]() {
@@ -2460,6 +2462,7 @@ void MobileHistorySync::startV2MetadataDecode(const QByteArray& bytes) {
     const QString ownGlobalId = m_v2OwnGlobalId;
     const QPointer<MobileHistorySync> self(this);
     QThreadPool::globalInstance()->start([self, gen, bytes, ik, ek, conversationPhase, ownGlobalId]() {
+        const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
         V2::SessionRecord session;
         bool hasSession = false;
         V2MessageParseResult res = parseV2MetadataBatch(bytes, ik, ek, conversationPhase, ownGlobalId, &session, &hasSession);

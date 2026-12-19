@@ -21,6 +21,7 @@
 #include <QScopeGuard>
 #include <QSet>
 #include "yyjson.h"
+#include "core/platform/memory_tuning.h"
 #include <QStorageInfo>
 #include <QTemporaryDir>
 #include <algorithm>
@@ -693,6 +694,7 @@ void DataTransfer::startExport(const QString& destPath, bool includeMessages, bo
 
     QThreadPool::globalInstance()->start(
         [self, cancelFlag, tempDir, items, resolved, accHash, appVer, msgCount, convCount, mediaCount, hidden]() {
+        const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
         const QString partPath = resolved + QStringLiteral(".part");
         QDir().mkpath(QFileInfo(resolved).absolutePath());
         QFile::remove(partPath);
@@ -887,6 +889,7 @@ void DataTransfer::importArchive(const QString& resolved, const QString& accHash
     const QString owner = m_offlineStore ? m_offlineStore->ownerUid() : QString();
     QPointer<DataTransfer> self(this);
     QThreadPool::globalInstance()->start([self, cancelFlag, tempDir, resolved, accHash, owner, pcKey = std::move(pcKey)]() mutable {
+        const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
         const bool pc = bool(pcKey);
         bool ok = false;
         QString failMsg;
@@ -1166,6 +1169,7 @@ void DataTransfer::startPcExport(const QString& path, bool messages, bool photos
     const auto cancelled = m_cancelled;
     const QSet<QString> hidden = m_hiddenThreads ? m_hiddenThreads() : QSet<QString>();
     QThreadPool::globalInstance()->start([self, temp, snapshot, index, mediaRoot, owner, key = std::move(key), path, cancelled, messages, photos, videos, files, voice, hidden]() mutable {
+        const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
         QString error;
         auto filter = [&](const QString& dbPath, const QString& sql) {
             const QString name = "pc_filter_" + QString::number(quintptr(QThread::currentThreadId()));

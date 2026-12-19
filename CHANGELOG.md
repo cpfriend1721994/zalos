@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Custom Accent Colour:** click the multicolour swatch next to the accent presets in Appearance to open a colour picker with a hue bar, a saturation and brightness area, and a hex code field. The app derives the buttons, hover and navigation colours from the chosen colour, and lightens it when it would be hard to read on the current background.
 - **Sender Avatars in Notifications:** desktop message notifications show the sender's avatar, or the group's avatar, when it is already loaded. They fall back to the app icon while anti-peeking is on or the app is locked.
 - **Official Account Cards:** template cards from official accounts show their real title, description, image and button, instead of the generic "You have a new message" line.
+- **Memory Allocator Check:** a new `test_allocator` suite checks that the low-memory settings of the built-in memory allocator are active, that transparent huge pages are off, that `MIMALLOC_*` environment variables set by the user still take priority, and that a background thread gives memory back after a heavy task.
 
 ### Changed
 
@@ -43,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Chat History Loads Off the Interface Thread:** the cached history of a conversation is read and decoded in the background, so the first page appears without freezing the window when a long chat is opened.
 - **Lighter Animated Stickers & GIFs:** animated stickers and GIFs load only while they play (in view, or under the pointer in the sticker picker), so off-screen animations no longer keep memory.
 - **Lower Memory in Offline Storage:** saved messages reuse their compression buffers instead of allocating new ones for every message.
+- **Low-Memory Allocator Settings in Every Package:** the memory settings of the built-in allocator are now part of the app itself, so the RPM, DEB, Arch, Nix, Flatpak and Snap packages get them too; before, only the AppImage set them at launch. Three of these settings were applied to the wrong option and are now correct, and transparent huge pages are turned off for the app process. The log shows the active settings at startup and the memory in use after the app is hidden.
+- **Memory Returned After Heavy Background Work:** background threads give their free memory back to the system when they finish heavy work, such as loading chat history, backing up or restoring data, syncing history from the phone, decoding or saving images, and reading files to send. Avatar loading does this once a batch of avatars is done.
 
 ## [1.6.3] - 2026-12-18
 
