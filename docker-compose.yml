@@ -209,6 +209,32 @@ services:
         cd build-ubuntu && ctest --output-on-failure
       "
 
+  build-musl:
+    image: localhost/zalos-alpine:3.25.1
+    build:
+      context: .
+      dockerfile: Dockerfile.musl
+    volumes:
+      - .:/workspace:z
+    working_dir: /workspace
+    command: >
+      sh -c "
+        cmake -B build-musl -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON &&
+        cmake --build build-musl --parallel $$(nproc)
+      "
+
+  test-musl:
+    image: localhost/zalos-alpine:3.25.1
+    build:
+      context: .
+      dockerfile: Dockerfile.musl
+    volumes:
+      - .:/workspace:z
+    working_dir: /workspace/build-musl
+    environment:
+      - QT_QPA_PLATFORM=offscreen
+    command: sh -c "ctest --output-on-failure"
+
   package-deb:
     image: localhost/zalos-ubuntu:24.04
     build:

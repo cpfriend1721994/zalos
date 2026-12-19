@@ -2,6 +2,7 @@ build/
 build-appimage/
 build-ubuntu/
 build-deb/
+build-musl/
 dist/
 dist-*/
 _site/

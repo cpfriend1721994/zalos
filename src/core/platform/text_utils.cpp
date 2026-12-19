@@ -133,8 +133,8 @@ double TextUtils::nowMs() const {
 double TextUtils::nextHourMs(int hour) const {
     if (hour < 0 || hour > 23) return -1;
     const QDateTime now = QDateTime::currentDateTime();
-    QDateTime when(now.date(), QTime(hour, 0), QTimeZone::systemTimeZone());
-    if (when <= now) when = QDateTime(now.date().addDays(1), QTime(hour, 0), QTimeZone::systemTimeZone());
+    QDateTime when(now.date(), QTime(hour, 0), QTimeZone(QTimeZone::LocalTime));
+    if (when <= now) when = QDateTime(now.date().addDays(1), QTime(hour, 0), QTimeZone(QTimeZone::LocalTime));
     return double(when.toMSecsSinceEpoch());
 }
 
@@ -223,7 +223,7 @@ double TextUtils::reminderMs(const QString& dateText, const QString& timeText) c
     const int hour = tm.captured(1).toInt();
     const int minute = tm.captured(2).toInt();
     if (month < 1 || month > 12 || hour > 23 || minute > 59) return -1;
-    const QDateTime when(QDate(year, month, day), QTime(hour, minute), QTimeZone::systemTimeZone());
+    const QDateTime when(QDate(year, month, day), QTime(hour, minute), QTimeZone(QTimeZone::LocalTime));
     if (!when.isValid() || when.date().day() != day || when.date().month() != month) return -1;
     const double ms = double(when.toMSecsSinceEpoch());
     return ms > double(QDateTime::currentMSecsSinceEpoch()) ? ms : -1;

@@ -1,0 +1,42 @@
+# syntax=docker/dockerfile:1
+FROM docker.io/library/alpine:3.25.1
+
+LABEL maintainer="Zalos Developers"
+LABEL description="Alpine 3.25.1 (musl libc) + Qt 6.12.1 build and CTest environment for Zalos"
+
+ENV QT_QPA_PLATFORM=offscreen
+
+RUN apk add --no-cache \
+    alpine-sdk \
+    cmake \
+    samurai \
+    git \
+    curl \
+    curl-dev \
+    openssl-dev \
+    zlib-dev \
+    xz-dev \
+    zstd-dev \
+    linux-headers \
+    dbus \
+    dbus-dev \
+    tzdata \
+    mesa-dev \
+    sqlite-dev \
+    qt6-qtbase-dev \
+    qt6-qtbase-private-dev \
+    qt6-qtbase-sqlite \
+    qt6-qtdeclarative-dev \
+    qt6-qtdeclarative-private-dev \
+    qt6-qtsvg-dev \
+    qt6-qtshadertools-dev \
+    qt6-qtmultimedia-dev \
+    qt6-qtwebsockets-dev \
+    qt6-qtimageformats-dev \
+    font-dejavu
+
+ENV LANG=C.UTF-8
+
+WORKDIR /workspace
+
+CMD ["/bin/sh"]

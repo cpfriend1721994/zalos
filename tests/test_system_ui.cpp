@@ -1562,9 +1562,14 @@ private slots:
             reader.ui()->requestLogoutConfirm();
             QCOMPARE(logoutSpy.count(), 1);
 
+            QTemporaryDir noLaunchers;
+            QVERIFY(noLaunchers.isValid());
+            const QByteArray oldPath = qgetenv("PATH");
+            qputenv("PATH", QFile::encodeName(noLaunchers.path()));
             QSignalSpy noticeSpy(&reader, &Zalos::Core::Network::ZaloClient::notice);
             reader.openExternalUrl(QStringLiteral("javascript:alert(1)"));
             reader.openExternalUrl(QStringLiteral("file:///etc/passwd"));
+            qputenv("PATH", oldPath);
             QCOMPARE(noticeSpy.count(), 2);
         }
     }
