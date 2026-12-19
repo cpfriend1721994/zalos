@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Call Screen Background:** the ringing call screen uses the chat background (colour or image, with the same opacity and theme colours) instead of always showing the caller's avatar.
 - **Quick Reaction Strip:** hovering the quick reaction emoji in a chat shows the same scrollable strip of reactions as the message menu. The message menu no longer has that strip.
-- **Default Quick Emoji Picker:** the default quick emoji setting has a + tile that opens every reaction Zalo supports, so any of them can be picked.
+- **Default Quick Emoji Picker:** the default quick emoji setting has a multicolour tile at the right end of the row that opens every reaction Zalo supports, so any of them can be picked.
 - **Conversation Menu Icons:** rows in the conversation right-click menu no longer show icons.
 
 ### Fixed

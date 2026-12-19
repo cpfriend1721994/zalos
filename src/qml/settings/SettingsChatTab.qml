@@ -308,11 +308,21 @@ ColumnLayout {
                 border.width: 1
                 border.color: ThemeManager.borderColor
 
-                ZIcon {
+                Rectangle {
                     anchors.centerIn: parent
-                    name: "plus"
-                    size: 16
-                    color: ThemeManager.secondaryTextColor
+                    width: Theme.dp(26)
+                    height: Theme.dp(26)
+                    radius: width / 2
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0.0; color: "#FF0000" }
+                        GradientStop { position: 0.167; color: "#FFFF00" }
+                        GradientStop { position: 0.333; color: "#00FF00" }
+                        GradientStop { position: 0.5; color: "#00FFFF" }
+                        GradientStop { position: 0.667; color: "#0000FF" }
+                        GradientStop { position: 0.833; color: "#FF00FF" }
+                        GradientStop { position: 1.0; color: "#FF0000" }
+                    }
                 }
 
                 MouseArea {
