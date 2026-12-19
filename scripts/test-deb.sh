@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 set -eo pipefail
 
+. /workspace/packaging/common/shell-lib.sh
+
 . /etc/os-release
-echo "=========================================================="
+zalos_banner
 echo "🧪 Testing Zalos .deb on clean ${PRETTY_NAME}"
-echo "=========================================================="
+zalos_banner
 
 DEB_FILE=$(ls -v /workspace/dist/zalos_*.ubuntu24.04_amd64.deb 2>/dev/null | tail -n 1)
 if [ -z "${DEB_FILE}" ]; then

@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 set -eo pipefail
 
-echo "=========================================================="
-echo "📦 Packaging Zalos RPM from the .deb staging tree (no recompile)"
-echo "=========================================================="
-
 WORKSPACE_DIR="${WORKSPACE_DIR:-/workspace}"
+. "${WORKSPACE_DIR}/packaging/common/shell-lib.sh"
+
+zalos_banner
+echo "📦 Packaging Zalos RPM from the .deb staging tree (no recompile)"
+zalos_banner
+
 PKG_DIR="${WORKSPACE_DIR}/build-deb/pkg"
 OUTPUT_DIR="${WORKSPACE_DIR}/dist"
 RPM_DIST="${ZALOS_RPM_DIST:-.fc43}"
@@ -19,7 +21,7 @@ if [ ! -x "${PKG_DIR}/usr/bin/zalos" ] || [ ! -d "${PKG_DIR}/usr/lib/zalos/qt6" 
 fi
 command -v rpmbuild >/dev/null || { echo "❌ rpmbuild not found (install the 'rpm' package)" >&2; exit 1; }
 
-VERSION=$(grep -m1 'project(zalos VERSION' "${WORKSPACE_DIR}/CMakeLists.txt" | sed -E 's/.*VERSION ([0-9.]+).*/\1/')
+VERSION=$(zalos_version)
 case "${ZALOS_TARGET_ARCH:-$(uname -m)}" in
     x86_64|amd64) RPM_ARCH=x86_64 ;;
     aarch64|arm64) RPM_ARCH=aarch64 ;;

@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 set -eo pipefail
 
-echo "=========================================================="
-echo "❄️ Building Zalos for NixOS / Nix"
-echo "=========================================================="
-
 WORKSPACE_DIR="${WORKSPACE_DIR:-/workspace}"
+. "${WORKSPACE_DIR}/packaging/common/shell-lib.sh"
+
+zalos_banner
+echo "❄️ Building Zalos for NixOS / Nix"
+zalos_banner
+
 OUTPUT_DIR="${WORKSPACE_DIR}/dist"
 VERSION=""
 if [ -f "${WORKSPACE_DIR}/CMakeLists.txt" ]; then

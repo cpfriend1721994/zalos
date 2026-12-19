@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 set -eo pipefail
 
-echo "=========================================================="
-echo "📦 Building Zalos AppImage"
-echo "=========================================================="
-
 WORKSPACE_DIR="${WORKSPACE_DIR:-/workspace}"
+. "${WORKSPACE_DIR}/packaging/common/shell-lib.sh"
+
+zalos_banner
+echo "📦 Building Zalos AppImage"
+zalos_banner
+
 HOST_ARCH="$(uname -m)"
 case "${ZALOS_TARGET_ARCH:-${HOST_ARCH}}" in
     aarch64|arm64) ARCH="aarch64"; MULTIARCH="aarch64-linux-gnu" ;;
@@ -21,15 +23,12 @@ MULTIARCH="${TARGET_MULTIARCH:-${MULTIARCH}}"
 BUILD_DIR="${WORKSPACE_DIR}/build-appimage"
 APP_DIR="${BUILD_DIR}/AppDir"
 OUTPUT_DIR="${WORKSPACE_DIR}/dist"
-VERSION=$(grep -m1 'project(zalos VERSION' "${WORKSPACE_DIR}/CMakeLists.txt" | sed -E 's/.*VERSION ([0-9.]+).*/\1/')
+VERSION=$(zalos_version)
 
 mkdir -p "${BUILD_DIR}" "${APP_DIR}" "${OUTPUT_DIR}"
 
 DISTRO_STAMP="$(. /etc/os-release && echo "${ID}-${VERSION_ID}-${ARCH}")"
-BUILD_JOBS="$(nproc)"
-if [ "${ZALOS_EMULATED:-0}" = "1" ] && [ "${BUILD_JOBS}" -gt 5 ]; then
-    BUILD_JOBS=5
-fi
+zalos_build_jobs
 CMAKE_BUILD_DIR="${BUILD_DIR}"
 if [ -x "${WORKSPACE_DIR}/build-deb/zalos" ] && [ -f "${WORKSPACE_DIR}/build-deb/CMakeCache.txt" ] \
    && [ ! "${WORKSPACE_DIR}/CMakeLists.txt" -nt "${WORKSPACE_DIR}/build-deb/CMakeCache.txt" ]; then

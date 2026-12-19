@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 set -eo pipefail
 
-echo "=========================================================="
+. /workspace/packaging/common/shell-lib.sh
+
+zalos_banner
 echo "🧪 Testing Zalos RPM on Clean Fedora Container"
-echo "=========================================================="
+zalos_banner
 
 RPM_FILE=$(ls -v /workspace/dist/zalos-*.x86_64.rpm 2>/dev/null | tail -n 1)
 if [ -z "${RPM_FILE}" ]; then
@@ -39,7 +41,7 @@ sleep 1
 DISPLAY=:99 QT_QPA_PLATFORM=xcb /usr/bin/zalos --test-gui
 kill ${XVFB_PID}
 
-echo "=========================================================="
+zalos_banner
 echo "✅ Clean Fedora RPM Installation & Execution Passed!"
-echo "=========================================================="
+zalos_banner
 

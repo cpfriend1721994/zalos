@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 set -eo pipefail
 
-echo "=========================================================="
-echo "📦 Packaging Zalos .pkg.tar.zst from the .deb staging tree (no recompile)"
-echo "=========================================================="
-
 WORKSPACE_DIR="${WORKSPACE_DIR:-/workspace}"
+. "${WORKSPACE_DIR}/packaging/common/shell-lib.sh"
+
+zalos_banner
+echo "📦 Packaging Zalos .pkg.tar.zst from the .deb staging tree (no recompile)"
+zalos_banner
+
 PKG_DIR="${WORKSPACE_DIR}/build-deb/pkg"
 OUTPUT_DIR="${WORKSPACE_DIR}/dist"
 STAGE_ROOT="$(mktemp -d /tmp/zalos-archpkg.XXXXXX)"
@@ -18,7 +20,7 @@ if [ ! -x "${PKG_DIR}/usr/bin/zalos" ] || [ ! -d "${PKG_DIR}/usr/lib/zalos/qt6" 
 fi
 command -v python3 >/dev/null || { echo "❌ python3 not found" >&2; exit 1; }
 
-VERSION=$(grep -m1 'project(zalos VERSION' "${WORKSPACE_DIR}/CMakeLists.txt" | sed -E 's/.*VERSION ([0-9.]+).*/\1/')
+VERSION=$(zalos_version)
 case "${ZALOS_TARGET_ARCH:-$(uname -m)}" in
     x86_64|amd64) ARCH_PKG=x86_64; ARCH_TRIPLET=x86_64-linux-gnu ;;
     aarch64|arm64) ARCH_PKG=aarch64; ARCH_TRIPLET=aarch64-linux-gnu ;;

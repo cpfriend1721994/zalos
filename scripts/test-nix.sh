@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 set -eo pipefail
 
-echo "=========================================================="
-echo "❄️ Testing Zalos on Nix / NixOS Container"
-echo "=========================================================="
-
 WORKSPACE_DIR="${WORKSPACE_DIR:-/workspace}"
+. "${WORKSPACE_DIR}/packaging/common/shell-lib.sh"
+
+zalos_banner
+echo "❄️ Testing Zalos on Nix / NixOS Container"
+zalos_banner
+
 cd "${WORKSPACE_DIR}"
 
 git config --global --add safe.directory "*" || true
@@ -37,6 +39,6 @@ head -n 20 /tmp/nix-result/bin/zalos
 echo "==> Running command line parser check (--help)..."
 QT_QPA_PLATFORM=offscreen /tmp/nix-result/bin/zalos --help
 
-echo "=========================================================="
+zalos_banner
 echo "✅ Nix / NixOS Package Build & Verification Passed!"
-echo "=========================================================="
+zalos_banner

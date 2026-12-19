@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 set -eo pipefail
 
-echo "=========================================================="
-echo "📦 Building Zalos .deb (Qt 6.12.1 + QML AOT)"
-echo "=========================================================="
-
 WORKSPACE_DIR="${WORKSPACE_DIR:-/workspace}"
+. "${WORKSPACE_DIR}/packaging/common/shell-lib.sh"
+
+zalos_banner
+echo "📦 Building Zalos .deb (Qt 6.12.1 + QML AOT)"
+zalos_banner
+
 BUILD_DIR="${WORKSPACE_DIR}/build-deb"
 PKG_DIR="${BUILD_DIR}/pkg"
 OUTPUT_DIR="${WORKSPACE_DIR}/dist"
@@ -22,10 +24,7 @@ QT_ROOT="${QT_ROOT:-/opt/qt6}"
 
 mkdir -p "${OUTPUT_DIR}"
 
-BUILD_JOBS="$(nproc)"
-if [ "${ZALOS_EMULATED:-0}" = "1" ] && [ "${BUILD_JOBS}" -gt 5 ]; then
-    BUILD_JOBS=5
-fi
+zalos_build_jobs
 
 if [ "${ZALOS_DEB_PACK_ONLY:-0}" != "1" ]; then
     echo "==> Configuring and compiling Zalos (Qt 6.12.1 + QML AOT)..."

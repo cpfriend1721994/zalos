@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 set -eo pipefail
 
+. /workspace/packaging/common/shell-lib.sh
+
 TARGET="${TARGET:?set TARGET=deb|rpm|appimage}"
 . /etc/os-release
-echo "=========================================================="
+zalos_banner
 echo "🧪 Dependency check: ${TARGET} on ${PRETTY_NAME}"
-echo "=========================================================="
+zalos_banner
 
 DEBIAN_BASELINE="xvfb xauth libgl1 libegl1 libopengl0 libfontconfig1 libfreetype6 libdbus-1-3 libglib2.0-0 \
 libx11-6 libx11-xcb1 libxcb1 libxkbcommon0 libxkbcommon-x11-0 libxrandr2 libwayland-client0 libwayland-cursor0 libwayland-egl1 \

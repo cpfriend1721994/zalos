@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 set -eo pipefail
 
-echo "=========================================================="
+. /workspace/packaging/common/shell-lib.sh
+
+zalos_banner
 echo "🧪 Testing Zalos AppImage"
-echo "=========================================================="
+zalos_banner
 
 APPIMAGE_FILE=$(ls -v /workspace/dist/Zalos-*-x86_64.AppImage 2>/dev/null | tail -n 1)
 if [ -z "${APPIMAGE_FILE}" ]; then
@@ -50,7 +52,7 @@ sleep 1
 DISPLAY=:99 QT_QPA_PLATFORM=xcb ./squashfs-root/AppRun --test-gui
 kill ${XVFB_PID}
 
-echo "=========================================================="
+zalos_banner
 echo "✅ AppImage Verification & Headless Execution Passed!"
-echo "=========================================================="
+zalos_banner
 

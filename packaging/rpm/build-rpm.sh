@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
 set -eo pipefail
 
-echo "=========================================================="
-echo "📦 Building Zalos RPM Package"
-echo "=========================================================="
-
 WORKSPACE_DIR="${WORKSPACE_DIR:-/workspace}"
+. "${WORKSPACE_DIR}/packaging/common/shell-lib.sh"
+
+zalos_banner
+echo "📦 Building Zalos RPM Package"
+zalos_banner
+
 RPMBUILD_DIR="/tmp/rpmbuild"
 OUTPUT_DIR="${WORKSPACE_DIR}/dist"
 
 mkdir -p "${RPMBUILD_DIR}/"{BUILD,RPMS,SOURCES,SPECS,SRPMS} "${OUTPUT_DIR}"
 
-VERSION=$(grep -m1 'project(zalos VERSION' "${WORKSPACE_DIR}/CMakeLists.txt" | sed -E 's/.*VERSION ([0-9.]+).*/\1/')
+VERSION=$(zalos_version)
 TARBALL_NAME="zalos-${VERSION}.tar.gz"
 echo "==> Creating source tarball ${TARBALL_NAME}..."
 ( cd "${WORKSPACE_DIR}" &&
