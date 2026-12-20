@@ -40,6 +40,7 @@
 #include "platform/window_frame.h"
 #include "sync/mobile_history_sync.h"
 #include "views/bank_views.h"
+#include "views/chat_controller_views.h"
 #include "views/chat_pin_views.h"
 #include "views/label_views.h"
 #include "views/social_views.h"
@@ -182,6 +183,7 @@ void ZaloClient::wireUiAndLogin() {
         return qMakePair(displayNameOf(uid), m_users.value(uid).avatar);
     });
     m_messageModel->setAvatarResolver([this](const QString& uid) { return avatarOf(uid); });
+    m_messageModel->setUnreadReactionResolver([this](const QString& msgId) { return hasUnreadReaction(msgId); });
     connect(this, &ZaloClient::mediaTooLargeChanged, m_messageModel, &Models::MessageModel::refreshMediaTooLarge);
     connect(m_messageModel, &QAbstractItemModel::rowsInserted, this,
             [this](const QModelIndex&, int first, int last) { queueUnknownSenders(first, last); });
@@ -487,6 +489,7 @@ void ZaloClient::wireSocialServices() {
     }
     m_composer = new Models::RichComposer(this);
     connect(m_composer, &Models::RichComposer::limitExceeded, this, &ZaloClient::noticeTextTooLong);
+    m_chatController = new Views::ChatController(this);
     {
         LabelManager::Hooks hooks{baseHooks()};
         hooks.isGroup = [this](const QString& id) { return isGroupThread(id); };

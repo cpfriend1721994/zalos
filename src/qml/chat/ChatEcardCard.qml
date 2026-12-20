@@ -10,6 +10,7 @@ Rectangle {
     required property string senderAvatar
     required property string senderName
     required property string text
+    required property string linkifiedDesc
     required property real listWidth
     readonly property bool suggest: ecardCard.extra.suggestStickers
     readonly property var stickers: ecardCard.extra.stickers
@@ -61,7 +62,7 @@ Rectangle {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
-            text: ZaloClient.linkifyText(ecardCard.desc)
+            text: ecardCard.linkifiedDesc
             textFormat: Text.StyledText
             linkColor: Theme.linkColor
             onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }

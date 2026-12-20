@@ -5,6 +5,10 @@ import Zalos
 
 Item {
 
+    enum RowKind { RowBubble = 0, RowSystem = 1, RowEcard = 2, RowPoll = 3 }
+    enum CardKind { CardNone = 0, CardFile = 1, CardLink = 2, CardVoice = 3, CardCall = 4, CardContact = 5, CardLocation = 6, CardBank = 7 }
+    enum LayoutFlag { FlagPhoto = 1, FlagSticker = 2, FlagBubbleless = 4, FlagJumbo = 8, FlagHasCard = 16 }
+
     required property real listWidth
     required property string searchFocusId
     required property string flashMsgId
@@ -49,7 +53,7 @@ Item {
         return !lv || (msgRow.y + msgRow.height >= lv.contentY && msgRow.y <= lv.contentY + lv.height);
     }
     readonly property bool unseenReactionShown: msgRow.isMine && ZaloClient.currentUnreadReactionCount > 0
-                                               && ZaloClient.hasUnreadReaction(msgRow.msgId)
+                                               && msgRow.hasUnreadReaction
                                                && msgRow.visible && msgRow.inViewport && msgRow.Window.active
     onUnseenReactionShownChanged: {
         if (msgRow.unseenReactionShown) {
@@ -74,6 +78,12 @@ Item {
     }
 
     required property string messageType
+    required property int rowKind
+    required property int cardKind
+    required property int layoutFlags
+    required property string linkifiedText
+    required property string linkifiedDesc
+    required property bool hasUnreadReaction
     required property bool isMine
     required property string text
     required property string quoteText
@@ -144,26 +154,42 @@ Item {
 
     readonly property bool mine: isMine
     readonly property bool bubbleRight: ZaloClient.ownMessageSide === "right" && msgRow.mine
-    readonly property bool isPhoto: messageType === "image" || messageType === "video"
-    readonly property bool isSticker: messageType === "sticker"
+    readonly property bool isPhoto: (msgRow.layoutFlags & ChatMessageRow.FlagPhoto) !== 0
+    readonly property bool isSticker: (msgRow.layoutFlags & ChatMessageRow.FlagSticker) !== 0
     readonly property bool runHead: runView.count > 1
-    readonly property bool isFile: messageType === "file"
-    readonly property bool isSystem: messageType === "system"
-    readonly property bool isEcard: messageType === "ecard"
-    readonly property bool isLink: messageType === "link"
-    readonly property bool isVoice: messageType === "voice"
-    readonly property bool isCall: messageType === "call"
-    readonly property bool isPoll: messageType === "poll"
-    readonly property bool isContactCard: messageType === "card"
-    readonly property bool isLocation: messageType === "location"
-    readonly property bool isBankCard: messageType === "bankcard"
-    readonly property bool hasCard: isFile || isLink || isVoice || isCall || isContactCard || isLocation
-                                    || isBankCard
-    readonly property bool bubbleless: (isPhoto && text === "" && quoteText === "") || isSticker
-    readonly property bool contactBubbleless: isContactCard && !isRecalled
-    readonly property bool isJumboEmoji: jumboEmojiSize > 0 && !hasCard && !isRecalled && quoteMsgId === "" && quoteText === ""
+    readonly property bool isSystem: msgRow.rowKind === ChatMessageRow.RowSystem
+    readonly property bool isEcard: msgRow.rowKind === ChatMessageRow.RowEcard
+    readonly property bool isPoll: msgRow.rowKind === ChatMessageRow.RowPoll
+    readonly property bool isCall: msgRow.cardKind === ChatMessageRow.CardCall
+    readonly property bool hasCard: (msgRow.layoutFlags & ChatMessageRow.FlagHasCard) !== 0
+    readonly property bool cardShown: msgRow.cardKind !== ChatMessageRow.CardNone
+                                      && (!msgRow.isRecalled || msgRow.cardKind === ChatMessageRow.CardFile || msgRow.isCall)
+    readonly property bool bubbleless: (msgRow.layoutFlags & ChatMessageRow.FlagBubbleless) !== 0
+    readonly property bool contactBubbleless: msgRow.cardKind === ChatMessageRow.CardContact && !msgRow.isRecalled
+    readonly property bool isJumboEmoji: (msgRow.layoutFlags & ChatMessageRow.FlagJumbo) !== 0
     readonly property real maxBubble: Math.min(Theme.dp(560), Math.max(Theme.dp(120), msgRow.listWidth - Theme.dp(72)), Math.max(msgRow.listWidth * 0.7, Math.min(msgRow.listWidth - Theme.dp(112), Theme.dp(420))))
     readonly property bool isSearchHit: msgRow.searchFocusId !== "" && msgId === msgRow.searchFocusId
+    function cardComponentFor(): Component {
+        switch (msgRow.cardKind) {
+        case ChatMessageRow.CardFile: return fileCardComponent;
+        case ChatMessageRow.CardContact: return contactCardComponent;
+        case ChatMessageRow.CardLink: return linkCardComponent;
+        case ChatMessageRow.CardBank: return bankCardComponent;
+        case ChatMessageRow.CardLocation: return locationCardComponent;
+        case ChatMessageRow.CardVoice: return voiceCardComponent;
+        case ChatMessageRow.CardCall: return callCardComponent;
+        default: return null;
+        }
+    }
+    function cardPreferredWidth(): real {
+        switch (msgRow.cardKind) {
+        case ChatMessageRow.CardContact: return Math.min(Theme.dp(280), bubbleRect.innerMax);
+        case ChatMessageRow.CardLink: return Math.min(320, bubbleRect.innerMax);
+        case ChatMessageRow.CardBank: return Math.min(bubbleRect.innerMax, Math.max(Theme.dp(300), cardLoader.item ? (cardLoader.item as Item).implicitWidth : Theme.dp(300)));
+        case ChatMessageRow.CardLocation: return Math.min(300, bubbleRect.innerMax);
+        default: return -1;
+        }
+    }
     function menuInfo(): var {
         return { id: msgRow.msgId, text: msgRow.text, isMine: msgRow.isMine,
                                        messageType: msgRow.messageType,
@@ -268,6 +294,85 @@ Item {
         }
     }
 
+    Component {
+        id: fileCardComponent
+        ChatFileCard {
+            href: msgRow.href
+            mediaUrl: msgRow.mediaUrl
+            text: msgRow.text
+            fileSize: msgRow.fileSize
+            innerMax: bubbleRect.innerMax
+            onViewerRequested: msgRow.openViewerRequested(msgRow.msgId)
+        }
+    }
+
+    Component {
+        id: contactCardComponent
+        ChatContactCard {
+            extra: extraView
+            mediaUrl: msgRow.mediaUrl
+            text: msgRow.text
+        }
+    }
+
+    Component {
+        id: linkCardComponent
+        ChatLinkCard {
+            extra: extraView
+            href: msgRow.href
+            mediaUrl: msgRow.mediaUrl
+            text: msgRow.text
+            linkifiedText: msgRow.linkifiedText
+            linkifiedDesc: msgRow.linkifiedDesc
+        }
+    }
+
+    Component {
+        id: bankCardComponent
+        ChatBankCard {
+            extra: extraView
+            isBankCard: msgRow.cardKind === ChatMessageRow.CardBank
+            text: msgRow.text
+        }
+    }
+
+    Component {
+        id: locationCardComponent
+        ChatLocationCard {
+            extra: extraView
+            href: msgRow.href
+            isLocation: msgRow.cardKind === ChatMessageRow.CardLocation
+            mediaUrl: msgRow.mediaUrl
+            mine: msgRow.mine
+            senderAvatar: msgRow.senderAvatar
+            senderName: msgRow.senderName
+            text: msgRow.text
+            onMapPickerRequested: function(anchor: Item, lat: real, lng: real, label: string, fallbackHref: string): void {
+                msgRow.openMapPickerRequested(anchor, lat, lng, label, fallbackHref);
+            }
+        }
+    }
+
+    Component {
+        id: voiceCardComponent
+        ChatVoiceCard {
+            extra: extraView
+            href: msgRow.href
+            isVoice: msgRow.cardKind === ChatMessageRow.CardVoice
+            msgId: msgRow.msgId
+        }
+    }
+
+    Component {
+        id: callCardComponent
+        ChatCallCard {
+            extra: extraView
+            isCall: msgRow.isCall
+            text: msgRow.text
+            time: msgRow.time
+        }
+    }
+
     ColumnLayout {
         id: rowCol
         width: msgRow.width
@@ -321,7 +426,7 @@ Item {
                     Layout.rightMargin: 40
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
-                    text: systemLinkMouse.enabled ? msgRow.text : ZaloClient.linkifyText(msgRow.text)
+                    text: systemLinkMouse.enabled ? msgRow.text : msgRow.linkifiedText
                     textFormat: systemLinkMouse.enabled ? Text.PlainText : Text.StyledText
                     linkColor: Theme.linkColor
                     onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
@@ -409,6 +514,7 @@ Item {
                 senderName: msgRow.senderName
                 text: msgRow.text
                 listWidth: msgRow.listWidth
+                linkifiedDesc: msgRow.linkifiedDesc
             }
         }
 
@@ -772,94 +878,12 @@ Item {
                         }
 
                         Loader {
-                            active: msgRow.isFile
+                            id: cardLoader
+                            active: msgRow.cardShown
                             visible: active
-                            sourceComponent: ChatFileCard {
-                                href: msgRow.href
-                                mediaUrl: msgRow.mediaUrl
-                                text: msgRow.text
-                                fileSize: msgRow.fileSize
-                                innerMax: bubbleRect.innerMax
-                                onViewerRequested: msgRow.openViewerRequested(msgRow.msgId)
-                            }
-                        }
-
-                        Loader {
-                            active: msgRow.isContactCard && !msgRow.isRecalled
-                            visible: active
-                            Layout.preferredWidth: Math.min(Theme.dp(280), bubbleRect.innerMax)
-                            sourceComponent: ChatContactCard {
-                                extra: extraView
-                                mediaUrl: msgRow.mediaUrl
-                                text: msgRow.text
-                            }
-                        }
-
-                        Loader {
-                            active: msgRow.isLink && !msgRow.isRecalled
-                            visible: active
-                            Layout.preferredWidth: Math.min(320, bubbleRect.innerMax)
-                            sourceComponent: ChatLinkCard {
-                                extra: extraView
-                                href: msgRow.href
-                                isLink: msgRow.isLink
-                                mediaUrl: msgRow.mediaUrl
-                                text: msgRow.text
-                            }
-                        }
-
-                        Loader {
-                            id: bankCardLoader
-                            active: msgRow.isBankCard && !msgRow.isRecalled
-                            visible: active
-                            Layout.preferredWidth: Math.min(bubbleRect.innerMax, Math.max(Theme.dp(300), bankCardLoader.item ? (bankCardLoader.item as Item).implicitWidth : Theme.dp(300)))
-                            sourceComponent: ChatBankCard {
-                                extra: extraView
-                                isBankCard: msgRow.isBankCard
-                                text: msgRow.text
-                            }
-                        }
-
-                        Loader {
-                            active: msgRow.isLocation && !msgRow.isRecalled
-                            visible: active
-                            Layout.preferredWidth: Math.min(300, bubbleRect.innerMax)
-                            sourceComponent: ChatLocationCard {
-                                extra: extraView
-                                href: msgRow.href
-                                isLocation: msgRow.isLocation
-                                mediaUrl: msgRow.mediaUrl
-                                mine: msgRow.mine
-                                senderAvatar: msgRow.senderAvatar
-                                senderName: msgRow.senderName
-                                text: msgRow.text
-                                onMapPickerRequested: function(anchor: Item, lat: real, lng: real, label: string, fallbackHref: string): void {
-                                    msgRow.openMapPickerRequested(anchor, lat, lng, label, fallbackHref);
-                                }
-                            }
-                        }
-
-                        Loader {
-                            active: msgRow.isVoice && !msgRow.isRecalled
-                            visible: active
-                            sourceComponent: ChatVoiceCard {
-                                extra: extraView
-                                href: msgRow.href
-                                isVoice: msgRow.isVoice
-                                msgId: msgRow.msgId
-                            }
-                        }
-
-                        Loader {
-                            active: msgRow.isCall
-                            visible: active
-                            Layout.maximumWidth: bubbleRect.innerMax
-                            sourceComponent: ChatCallCard {
-                                extra: extraView
-                                isCall: msgRow.isCall
-                                text: msgRow.text
-                                time: msgRow.time
-                            }
+                            Layout.preferredWidth: msgRow.cardPreferredWidth()
+                            Layout.maximumWidth: msgRow.isCall ? bubbleRect.innerMax : -1
+                            sourceComponent: msgRow.cardComponentFor()
                         }
 
                         Text {

@@ -79,7 +79,7 @@ with a lean, purpose-built architecture:
 
 ## 📥 Installation
 
-Current release: **v1.6.4**.
+Current release: **v1.6.5**.
 
 Pick the package for your distribution. Every release is built on the **oldest** release it supports. Before a
 release, clean-install checks run locally in containers on the oldest and newest supported release, including

@@ -57,6 +57,7 @@ Q_MOC_INCLUDE("platform/shortcut_map.h")
 Q_MOC_INCLUDE("platform/storage_manager.h")
 Q_MOC_INCLUDE("platform/ui_state.h")
 Q_MOC_INCLUDE("views/bank_views.h")
+Q_MOC_INCLUDE("views/chat_controller_views.h")
 Q_MOC_INCLUDE("views/chat_pin_views.h")
 Q_MOC_INCLUDE("views/chat_reaction_views.h")
 Q_MOC_INCLUDE("views/file_state_views.h")
@@ -74,7 +75,7 @@ class AppLock; class ShortcutMap; class StorageManager; class ScreenshotService;
 namespace Zalos::Core::Views {
 class LabelRowsView; class ShortcutKeysView; class ConversationMenuState; class BankAccountListView; class QrCodeView;
 class SocialViews; class SocialUserView; class PinDetailView; class ReminderDetailView; class ReactionDetailView;
-class FileStateView;
+class FileStateView; class ChatController;
 }
 namespace Zalos::Core::Sync { class MobileHistorySync; }
 namespace Zalos::Core::Network {
@@ -126,6 +127,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool sidebarLookupHasResult READ sidebarLookupHasResult NOTIFY sidebarLookupChanged FINAL)
     Q_PROPERTY(Zalos::Core::Network::HiddenChats* hiddenChats READ hiddenChats CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::RichComposer* composer READ composer CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Views::ChatController* chatController READ chatController CONSTANT FINAL)
     Q_PROPERTY(bool showSyncPrompt READ showSyncPrompt NOTIFY syncPromptChanged FINAL)
 
     Q_PROPERTY(bool isLoggedIn READ isLoggedIn NOTIFY loginStateChanged FINAL)
@@ -414,6 +416,7 @@ public:
     static bool storeOnlyIngest(bool resident, bool cacheUsable, bool phoneImport);
     QString myUid() const { return m_myUid; }
     Models::RichComposer* composer() const { return m_composer; }
+    Zalos::Core::Views::ChatController* chatController() const { return m_chatController; }
     bool showSyncPrompt() const { return m_showSyncPrompt; }
     Q_INVOKABLE void acceptSyncPrompt();
     Q_INVOKABLE void dismissSyncPrompt(bool permanently);
@@ -1661,6 +1664,7 @@ private:
     QString m_sidebarLookupError;
     quint64 m_sidebarLookupGen{0};
     Models::RichComposer* m_composer{nullptr};
+    Zalos::Core::Views::ChatController* m_chatController{nullptr};
     bool m_showSyncPrompt{false};
     bool m_syncPromptDismissedThisSession{false};
     QString m_voiceTarget;

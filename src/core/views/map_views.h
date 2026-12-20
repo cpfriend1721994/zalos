@@ -148,6 +148,22 @@ signals:
     void changed();
 };
 
+class ConversationSwitchView : public MapView {
+    Q_OBJECT
+    Q_PROPERTY(int scrollRow READ scrollRow NOTIFY changed FINAL)
+    Q_PROPERTY(bool stickToBottom READ stickToBottom NOTIFY changed FINAL)
+
+public:
+    explicit ConversationSwitchView(QObject* parent = nullptr) : MapView(parent) {
+        connect(this, &MapView::sourceChanged, this, &ConversationSwitchView::changed);
+    }
+    int scrollRow() const { return integer("scrollRow"); }
+    bool stickToBottom() const { return flag("stickToBottom"); }
+
+signals:
+    void changed();
+};
+
 class MessageMenuMessageView : public MapView {
     Q_OBJECT
     Q_PROPERTY(QString messageId READ messageId NOTIFY changed FINAL)

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(zalos VERSION 1.6.4 LANGUAGES C CXX)
+project(zalos VERSION 1.6.5 LANGUAGES C CXX)
 option(BUILD_TESTING "Build unit tests" ON)
 option(ZALOS_USE_MIMALLOC "Embed static mimalloc allocator in zalos" ON)
 set(ZALOS_SANITIZE "" CACHE STRING "Sanitizers for every target (for example address;undefined or thread)")
@@ -237,6 +237,10 @@ set(ZALOS_COMMON_SOURCES
     src/core/views/file_state_views.cpp
     src/core/views/chat_composer_views.h
     src/core/views/chat_composer_views.cpp
+    src/core/views/chat_scroll_views.h
+    src/core/views/chat_scroll_views.cpp
+    src/core/views/chat_controller_views.h
+    src/core/views/chat_controller_views.cpp
     src/core/platform/browser_session_reader.h
     src/core/platform/browser_session_reader.cpp
     src/core/platform/system_tray.h
@@ -792,6 +796,12 @@ if(BUILD_TESTING)
     target_precompile_headers(test_models REUSE_FROM zalos_test_pch)
     add_test(NAME test_models COMMAND test_models)
 
+    add_executable(test_chat_scroll_policy tests/test_chat_scroll_policy.cpp)
+    target_include_directories(test_chat_scroll_policy PRIVATE src src/core)
+    target_link_libraries(test_chat_scroll_policy PRIVATE zalos_core_common Qt6::Core Qt6::Test)
+    target_precompile_headers(test_chat_scroll_policy REUSE_FROM zalos_test_pch)
+    add_test(NAME test_chat_scroll_policy COMMAND test_chat_scroll_policy)
+
     add_executable(test_protocol
         tests/test_protocol.cpp
     )
@@ -884,6 +894,7 @@ if(BUILD_TESTING)
         tests/test_system_chat_messages.cpp
         tests/test_system_chat_network.cpp
         tests/test_system_chat_composer.cpp
+        tests/test_system_chat_controller.cpp
         tests/test_system_chat_reactions.cpp
         tests/test_system_social.cpp
         tests/test_system_data.cpp

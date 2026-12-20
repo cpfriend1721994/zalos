@@ -5,7 +5,7 @@
 %global _find_debuginfo_dwz_opts %{nil}
 
 Name:           zalos
-Version:        1.6.4
+Version:        1.6.5
 Release:        1%{?dist}
 Summary:        Native Qt6 (C++/QML) messaging client for Zalo on Linux
 License:        MIT AND BSD-3-Clause AND BSD-2-Clause AND Apache-2.0 AND OFL-1.1 AND LGPL-2.1-or-later AND LGPL-3.0-only AND Unicode-3.0
@@ -97,6 +97,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %license %{_datadir}/%{name}/fonts/TwemojiMozilla-CC-BY-4.0.txt
 
 %changelog
+* Sun Dec 20 2026 Zalos Team <dev@zalos.local> - 1.6.5-1
+- Chat scroll state, message row layout data, link text and extra data cached per message; composer send, message menu and conversation switch moved to the core.
+
 * Sat Dec 19 2026 Zalos Team <dev@zalos.local> - 1.6.4-1
 - Offline data is fully written when the app closes; shutdown always waits for the sync worker (PR #91).
 

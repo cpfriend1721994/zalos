@@ -1,0 +1,207 @@
+#include "views/chat_scroll_views.h"
+
+#include <algorithm>
+
+namespace Zalos::Core::Views {
+
+namespace {
+
+constexpr qreal kEndSlack = 2.0;
+constexpr qreal kFollowNear = 48.0;
+constexpr qreal kScrollSlack = 0.5;
+constexpr qreal kOlderViewports = 1.5;
+constexpr int kRevealSettles = 2;
+
+}
+
+ChatScrollPolicy::ChatScrollPolicy(QObject* parent) : QObject(parent) {}
+
+qreal ChatScrollPolicy::endY() const {
+    return m_originY + m_contentHeight + m_bottomMargin - m_viewHeight;
+}
+
+qreal ChatScrollPolicy::scrollMaxY() const {
+    return m_originY + std::max(0.0, m_contentHeight + m_bottomMargin - m_viewHeight);
+}
+
+qreal ChatScrollPolicy::distanceToEnd() const {
+    return std::max(0.0, endY() - m_contentY);
+}
+
+qreal ChatScrollPolicy::minRevealY() const {
+    return m_originY - m_topMargin;
+}
+
+qreal ChatScrollPolicy::maxRevealY() const {
+    return std::max(minRevealY(), endY());
+}
+
+void ChatScrollPolicy::setStick(bool value) {
+    if (value == m_stickToBottom) return;
+    m_stickToBottom = value;
+    emit stickToBottomChanged();
+}
+
+void ChatScrollPolicy::setNewBelow(int value) {
+    if (value == m_newBelow) return;
+    m_newBelow = value;
+    emit newBelowChanged();
+}
+
+void ChatScrollPolicy::checkAtEnd() {
+    if (distanceToEnd() <= kEndSlack) setNewBelow(0);
+}
+
+void ChatScrollPolicy::settleReveal() {
+    if (m_revealSettles <= 0 || m_moving) return;
+    --m_revealSettles;
+    emit revealSettleRequested(m_revealRow);
+}
+
+void ChatScrollPolicy::cancelReveal() {
+    m_revealSettles = 0;
+}
+
+void ChatScrollPolicy::setContentY(qreal value) {
+    if (value == m_contentY) return;
+    const qreal previous = m_contentY;
+    m_contentY = value;
+    checkAtEnd();
+    if (m_autoScrolling || m_resetting || m_count == 0) return;
+
+    const qreal distance = distanceToEnd();
+    if (distance <= kEndSlack) m_endReached = true;
+    const bool scrolledUp = value < previous - kScrollSlack;
+    if (scrolledUp && distance > kEndSlack && m_endReached) {
+        setStick(false);
+    } else if (distance <= kEndSlack || (value > previous + kScrollSlack && distance < kFollowNear)) {
+        setStick(true);
+    }
+    if (scrolledUp && (value - m_originY) < m_viewHeight * kOlderViewports && !m_stickToBottom
+        && !m_loadingHistory && !m_historyExhausted) {
+        emit loadOlderRequested();
+    }
+}
+
+void ChatScrollPolicy::setContentHeight(qreal value) {
+    if (value == m_contentHeight) return;
+    m_contentHeight = value;
+    checkAtEnd();
+    if (m_stickToBottom && !m_moving) emit followEndRequested(true);
+    settleReveal();
+}
+
+void ChatScrollPolicy::setViewHeight(qreal value) {
+    if (value == m_viewHeight) return;
+    m_viewHeight = value;
+    checkAtEnd();
+    if (m_stickToBottom || distanceToEnd() < kFollowNear) emit followEndRequested(false);
+}
+
+void ChatScrollPolicy::setCount(int value) {
+    if (value == m_count) return;
+    m_count = value;
+    checkAtEnd();
+    if (m_stickToBottom) emit followEndRequested(true);
+}
+
+void ChatScrollPolicy::setMoving(bool value) {
+    if (value == m_moving) return;
+    m_moving = value;
+    if (value) cancelReveal();
+}
+
+void ChatScrollPolicy::setFlicking(bool value) {
+    if (value == m_flicking) return;
+    m_flicking = value;
+    if (value) cancelReveal();
+}
+
+void ChatScrollPolicy::setAtYBeginning(bool value) {
+    if (value == m_atYBeginning) return;
+    m_atYBeginning = value;
+    if (value && m_count > 0 && !m_stickToBottom && !m_loadingHistory && !m_historyExhausted) {
+        emit loadOlderRequested();
+    }
+}
+
+void ChatScrollPolicy::beginAutoScroll() {
+    m_autoScrolling = true;
+}
+
+void ChatScrollPolicy::endAutoScroll() {
+    m_autoScrolling = false;
+    setStick(true);
+    m_endReached = true;
+}
+
+bool ChatScrollPolicy::scrollIdle() const {
+    return !m_autoScrolling && !m_resetting;
+}
+
+qreal ChatScrollPolicy::endTargetY(qreal current) const {
+    return std::max(current, endY());
+}
+
+qreal ChatScrollPolicy::scrolledY(qreal delta) const {
+    return std::max(m_originY, std::min(scrollMaxY(), m_contentY + delta));
+}
+
+void ChatScrollPolicy::noteUserScroll(qreal y) {
+    cancelReveal();
+    setStick((scrollMaxY() - y) < kFollowNear);
+}
+
+void ChatScrollPolicy::stopFollowing() {
+    setStick(false);
+}
+
+void ChatScrollPolicy::beginConversation(bool stick) {
+    cancelReveal();
+    m_endReached = false;
+    setNewBelow(0);
+    setStick(stick);
+}
+
+void ChatScrollPolicy::beginReveal(int row) {
+    setStick(false);
+    m_revealRow = row;
+    m_revealSettles = row >= 0 ? kRevealSettles : 0;
+}
+
+qreal ChatScrollPolicy::revealContentY(qreal itemY, qreal itemHeight, qreal overlayTop) const {
+    const qreal visibleHeight = std::max(0.0, m_viewHeight - overlayTop - m_bottomMargin);
+    const qreal offset = std::min(std::max(0.0, (visibleHeight - itemHeight) / 2), visibleHeight / 3);
+    return std::max(minRevealY(), std::min(maxRevealY(), itemY - overlayTop - offset));
+}
+
+int ChatScrollPolicy::markerScrollRow(int row) {
+    if (row < 0) return -1;
+    setStick(false);
+    return row;
+}
+
+void ChatScrollPolicy::noteIncoming(int added) {
+    if (added > 0 && !m_stickToBottom) setNewBelow(m_newBelow + added);
+}
+
+void ChatScrollPolicy::clearNewBelow() {
+    setNewBelow(0);
+}
+
+void ChatScrollPolicy::beginReset() {
+    m_countBeforeReset = m_count;
+    m_resetting = true;
+}
+
+void ChatScrollPolicy::endReset() {
+    m_resetting = false;
+}
+
+int ChatScrollPolicy::rowAfterReset() const {
+    const int added = m_count - m_countBeforeReset;
+    if (m_stickToBottom || m_countBeforeReset <= 0 || added <= 0) return -1;
+    return added;
+}
+
+}

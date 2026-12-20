@@ -22,6 +22,31 @@ Rectangle {
     property bool isEditorExpanded: false
     MessageMenuMessageView { id: menuSource }
     MessageMenuInfoView { id: menuInfoSource }
+    ConversationSwitchView { id: switchSource }
+    ChatScrollPolicy {
+        id: scrollPolicy
+        contentY: messageList.contentY
+        originY: messageList.originY
+        contentHeight: messageList.contentHeight
+        topMargin: messageList.topMargin
+        bottomMargin: messageList.bottomMargin
+        viewHeight: messageList.height
+        count: messageList.count
+        moving: messageList.moving
+        flicking: messageList.flicking
+        atYBeginning: messageList.atYBeginning
+        loadingHistory: ZaloClient.isLoadingHistory
+        historyExhausted: ZaloClient.historyExhausted
+        onLoadOlderRequested: ZaloClient.loadOlderMessages()
+        onFollowEndRequested: function(deferred: bool): void {
+            if (deferred) stickyFollowTimer.restart();
+            else messageList.scrollToEnd();
+        }
+        onRevealSettleRequested: function(row: int): void {
+            revealSettleTimer.row = row;
+            revealSettleTimer.restart();
+        }
+    }
     onIsFormattingActiveChanged: {
         if (messageList.stickToBottom || messageList.distanceToEnd < 48) followEndTimer.restart();
     }
@@ -50,7 +75,7 @@ Rectangle {
         floatingDateTimer.restart();
     }
 
-    Timer { id: resettingClearTimer; interval: 0; onTriggered: messageList.resetting = false }
+    Timer { id: resettingClearTimer; interval: 0; onTriggered: scrollPolicy.endReset() }
     component DeferredRowScroll: Timer {
         property int row: 0
         interval: 0
@@ -64,6 +89,7 @@ Rectangle {
         if (messageList.stickToBottom) messageList.scrollToEnd();
     }
     Timer { id: stickyFollowTimer; interval: 0; onTriggered: root.followEndIfSticky() }
+    Timer { id: revealSettleTimer; property int row: -1; interval: 0; onTriggered: root.placeRevealedRow(row) }
     readonly property int infoPanelWidth: root.compactWindow ? width : Math.min(Theme.dp(280), width)
     readonly property bool infoOverlay: ZaloClient.ui.showConversationInfo && (root.compactWindow || width < Theme.dp(620))
     readonly property real chatColumnWidth: width - (ZaloClient.ui.showConversationInfo && !root.infoOverlay ? root.infoPanelWidth : 0)
@@ -318,7 +344,7 @@ Rectangle {
 
     function openMessageMenu(item: Item, msg: var, mx: real, my: real): void {
         menuSource.source = msg;
-        menuInfoSource.source = ZaloClient.messageModel.getMessageById(menuSource.messageId);
+        menuInfoSource.source = ZaloClient.chatController.menuInfoFor(menuSource.messageId);
         if (!menuInfoSource.hasMenu) return;
         const menu = root.messageMenuPopup();
         menu.canReact = menuInfoSource.canReact;
@@ -376,13 +402,12 @@ Rectangle {
         target: messageList
         function onMovementEnded(): void { scrollAnchorTimer.restart(); }
         function onViewportYChanged(): void {
-            if (!messageList.moving && !messageList.flicking && !messageList.autoScrolling && !messageList.resetting) {
+            if (!messageList.moving && !messageList.flicking && scrollPolicy.scrollIdle()) {
                 scrollAnchorTimer.restart();
             }
         }
     }
     property bool loadingDraft: false
-    property int newBelow: 0
 
     Timer {
         id: draftSaveTimer
@@ -392,7 +417,6 @@ Rectangle {
 
     function swapDraft(): void {
         draftSaveTimer.stop();
-        if (root.draftConvId !== "") ZaloClient.setDraft(root.draftConvId, msgInput.text);
         root.draftConvId = ZaloClient.currentConversationId;
         root.loadingDraft = true;
         ZaloClient.composer.resetPreedit();
@@ -411,8 +435,6 @@ Rectangle {
     property string revealFlashId: ""
     property int revealDoneRow: -1
     property var viewerMediaItems: null
-    property string composeTrimmed: ""
-    property list<var> composeStyles: []
     function jumpToMessage(msgId: string, cliMsgId: string, action: string): void {
         root.startReveal("jump", msgId, cliMsgId, action);
     }
@@ -426,7 +448,6 @@ Rectangle {
     function showRevealedRow(row: int, msgId: string): void {
         const rowMsgId = ZaloClient.messageModel.messageIdAt(row);
         root.revealFlashId = rowMsgId !== "" ? rowMsgId : msgId;
-        messageList.stickToBottom = false;
         root.revealMessageAtRow(row);
         root.flashMessage(root.revealFlashId);
     }
@@ -482,34 +503,21 @@ Rectangle {
     property string foundMsgId: ""
     Timer { id: revealSearchTimer; property string msgId: ""; interval: 0; onTriggered: root.startReveal("found", msgId, "", "") }
 
+    function revealOverlayTop(): real {
+        return (pinBar.visible ? pinBar.height : 0) + (root.showInChatSearch ? 42 + 12 : 0) + 12;
+    }
     function revealMessageAtRow(row: int): void {
-        root.revealMessageAttempt(row, 0);
+        const valid = row >= 0 && row < messageList.count;
+        scrollPolicy.beginReveal(valid ? row : -1);
+        if (!valid) return;
+        if (!messageList.itemAtIndex(row)) messageList.positionViewAtIndex(row, ListView.Center);
+        root.placeRevealedRow(row);
     }
-    function revealMessageAttempt(row: int, attempt: int): void {
-        if (row < 0 || row >= messageList.count) return;
+    function placeRevealedRow(row: int): void {
         const item = messageList.itemAtIndex(row);
-        if (!item) {
-            if (attempt >= 5) return;
-            messageList.positionViewAtIndex(row, ListView.Center);
-            revealRetryTimer.row = row;
-            revealRetryTimer.attempt = attempt + 1;
-            revealRetryTimer.restart();
-            return;
-        }
-        const overlayTop = (pinBar.visible ? pinBar.height : 0) + (root.showInChatSearch ? 42 + 12 : 0) + 12;
-        const visibleHeight = Math.max(0, messageList.height - overlayTop - messageList.bottomMargin);
-        const offset = Math.min(Math.max(0, (visibleHeight - item.height) / 2), visibleHeight / 3);
-        const minY = messageList.originY - messageList.topMargin;
-        const maxY = Math.max(minY, messageList.originY + messageList.contentHeight + messageList.bottomMargin
-                                    - messageList.height);
-        messageList.contentY = Math.max(minY, Math.min(item.y - overlayTop - offset, maxY));
-        if (attempt < 2) {
-            revealRetryTimer.row = row;
-            revealRetryTimer.attempt = attempt + 1;
-            revealRetryTimer.restart();
-        }
+        if (!item) return;
+        messageList.contentY = scrollPolicy.revealContentY(item.y, item.height, root.revealOverlayTop());
     }
-    Timer { id: revealRetryTimer; property int row: 0; property int attempt: 0; interval: 0; onTriggered: root.revealMessageAttempt(row, attempt) }
 
     function goToNextUnreadReaction(): void {
         root.reactionBudget = 20;
@@ -536,9 +544,8 @@ Rectangle {
     }
 
     function jumpToBottom(): void {
-        messageList.stickToBottom = true;
         messageList.scrollToEnd();
-        root.newBelow = 0;
+        scrollPolicy.clearNewBelow();
     }
 
     Component.onCompleted: {
@@ -606,39 +613,14 @@ Rectangle {
 
     readonly property list<var> emptyMentions: []
     property list<var> composeMentions: []
-    function sendComposerText(): bool {
-        if (ZaloClient.currentConversationIsGroup) {
-            root.composeMentions = root.suggestSource.collectMentions(msgInput.text);
-            return ZaloClient.sendComposedMessage(msgInput.text, root.composeMentions, root.composeStyles);
-        }
-        return ZaloClient.sendComposedMessage(msgInput.text, root.emptyMentions, root.composeStyles);
-    }
     function sendComposer(): void {
         ZaloClient.composer.flushPreedit();
-        const text = msgInput.text;
-        const trimmed = TextUtils.trimmed(text);
-        const attCount = draftAttachments.count;
-        if (trimmed === "" && attCount === 0) return;
-        root.composeTrimmed = trimmed;
-        root.composeStyles = ZaloClient.composer.styles();
-
-        if (draftAttachments.count > 0) {
-            const singleImage = draftAttachments.count === 1 && root.composeTrimmed !== "" && draftAttachments.rows.isImageAt(0);
-            if (singleImage && ZaloClient.textFitsOneMessage(root.composeTrimmed, root.composeStyles)) {
-                ZaloClient.sendFile(draftAttachments.rows.urlAt(0), root.composeTrimmed);
-            } else {
-                if (root.composeTrimmed !== "") {
-                    if (!root.sendComposerText()) return;
-                }
-                ZaloClient.sendPhotoAlbum(draftAttachments.rows.urls());
-            }
-            draftAttachments.clear();
-        } else {
-            if (!root.sendComposerText()) return;
-        }
-        ZaloClient.composer.resetPreedit();
+        if (ZaloClient.currentConversationIsGroup) root.composeMentions = root.suggestSource.collectMentions(msgInput.text);
+        else root.composeMentions = root.emptyMentions;
+        const attachmentUrls = draftAttachments.rows.urls();
+        if (!ZaloClient.chatController.submitComposer(msgInput.text, root.composeMentions, attachmentUrls)) return;
+        if (draftAttachments.count > 0) draftAttachments.clear();
         msgInput.text = "";
-        ZaloClient.composer.clearFormatting(0, 0);
         root.suggestSource.clearMentionPicks();
         suggest.close();
     }
@@ -703,7 +685,6 @@ Rectangle {
         onActivated: root.openSearch()
     }
     function revealAndFlash(row: int, msgId: string): void {
-        messageList.stickToBottom = false;
         root.revealMessageAtRow(row);
         root.flashMessage(msgId);
     }
@@ -749,19 +730,15 @@ Rectangle {
             root.suggestSource.clearMentionPicks();
             suggest.close();
             draftAttachments.clear();
+            switchSource.source = ZaloClient.chatController.switchConversation(root.draftConvId, msgInput.text);
             root.swapDraft();
-            root.newBelow = 0;
             pinBar.expanded = false;
-            const markerRow = ZaloClient.messageModel.unreadMarkerRow();
             root.convSwitchAt = TextUtils.nowMs();
-            const anchorId = markerRow < 0 ? ZaloClient.scrollAnchor(ZaloClient.currentConversationId) : "";
-            const anchorRow = anchorId !== "" ? ZaloClient.messageModel.rowOfMessage(anchorId) : -1;
-            messageList.stickToBottom = markerRow < 0 && anchorRow < 0;
-            messageList.endReached = false;
+            scrollPolicy.beginConversation(switchSource.stickToBottom);
             root.floatingDateTs = -1;
             floatingDatePill.shown = false;
             root.updateFloatingDate(messageList.distanceToEnd);
-            const scrollRow = markerRow >= 0 ? markerRow : anchorRow;
+            const scrollRow = switchSource.scrollRow;
             if (scrollRow >= 0) {
                 convScrollTimer.row = scrollRow;
                 convScrollTimer.restart();
@@ -918,7 +895,7 @@ Rectangle {
                 messageCount: messageList.count
                 listHeight: messageList.height
                 distanceToEnd: messageList.distanceToEnd
-                newBelow: root.newBelow
+                newBelow: scrollPolicy.newBelow
                 onJumpToBottomRequested: root.jumpToBottom()
                 onMentionJumpRequested: function(msgId: string): void {
                     root.jumpToMessage(msgId, "", "");
@@ -1001,12 +978,10 @@ Rectangle {
 
                 function scrollMessagesBy(deltaY: real): void {
                     if (messageList.count <= 0) return;
-                    const minY = messageList.originY;
-                    const maxY = messageList.originY + Math.max(0, messageList.contentHeight + messageList.bottomMargin - messageList.height);
-                    const nextY = Math.max(minY, Math.min(maxY, messageList.contentY + deltaY));
+                    const nextY = scrollPolicy.scrolledY(deltaY);
                     messageList.contentY = nextY;
-                    messageList.stickToBottom = (maxY - nextY) < 48;
-                    if (deltaY < 0 && nextY <= minY + Theme.dp(80)) ZaloClient.loadOlderMessages();
+                    scrollPolicy.noteUserScroll(nextY);
+                    if (deltaY < 0 && nextY <= messageList.originY + Theme.dp(80)) ZaloClient.loadOlderMessages();
                 }
                 Keys.onUpPressed: function(event: KeyEvent): void { messageList.scrollMessagesBy(-Theme.dp(64)); event.accepted = true; }
                 Keys.onDownPressed: function(event: KeyEvent): void { messageList.scrollMessagesBy(Theme.dp(64)); event.accepted = true; }
@@ -1051,84 +1026,43 @@ Rectangle {
                     NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 150; easing.type: Easing.OutQuad }
                 }
 
-                property bool autoScrolling: false
                 function scrollToEnd(): void {
-                    messageList.autoScrolling = true;
+                    scrollPolicy.beginAutoScroll();
                     messageList.positionViewAtEnd();
-                    const end = messageList.originY + messageList.contentHeight + messageList.bottomMargin - messageList.height;
-                    if (end > messageList.contentY) messageList.contentY = end;
-                    messageList.autoScrolling = false;
-                    messageList.stickToBottom = true;
-                    messageList.endReached = true;
+                    messageList.contentY = scrollPolicy.endTargetY(messageList.contentY);
+                    scrollPolicy.endAutoScroll();
                 }
 
-                property bool stickToBottom: true
-                property bool endReached: false
-                property int countBeforeReset: 0
+                readonly property bool stickToBottom: scrollPolicy.stickToBottom
                 readonly property real distanceToEnd: Math.max(0, originY + contentHeight + bottomMargin - height - contentY)
-                property real lastContentY: 0
-                property bool resetting: false
-                onContentYChanged: {
-                    const previous = lastContentY;
-                    lastContentY = contentY;
-                    if (autoScrolling || resetting || count === 0) return;
-                    const distance = Math.max(0, originY + contentHeight + bottomMargin - height - contentY);
-                    if (distance <= 2) endReached = true;
-                    if (contentY < previous - 0.5 && distance > 2 && endReached) stickToBottom = false;
-                    else if (distance <= 2 || (contentY > previous + 0.5 && distance < 48)) stickToBottom = true;
-                    if (contentY < previous - 0.5 && (contentY - originY) < height * 1.5
-                            && !stickToBottom && !ZaloClient.isLoadingHistory && !ZaloClient.historyExhausted) {
-                        ZaloClient.loadOlderMessages();
-                    }
-                }
                 onViewportYChanged: {
-                    if (autoScrolling || resetting || count === 0) return;
+                    if (!scrollPolicy.scrollIdle() || count === 0) return;
                     root.updateFloatingDate(distanceToEnd);
                 }
                 onMovementEnded: {
-                    if (autoScrolling || resetting || count === 0) return;
+                    if (!scrollPolicy.scrollIdle() || count === 0) return;
                     root.updateFloatingDate(distanceToEnd);
-                }
-                onAtYEndChanged: if (atYEnd) root.newBelow = 0
-                onCountChanged: {
-                    if (stickToBottom) stickyFollowTimer.restart();
-                }
-                onContentHeightChanged: {
-                    if (stickToBottom && !moving) stickyFollowTimer.restart();
-                }
-                onHeightChanged: {
-                    if (stickToBottom || distanceToEnd < 48) {
-                        messageList.scrollToEnd();
-                    }
-                }
-                onAtYBeginningChanged: {
-                    if (atYBeginning && count > 0 && !stickToBottom && !ZaloClient.isLoadingHistory
-                            && !ZaloClient.historyExhausted) {
-                        ZaloClient.loadOlderMessages();
-                    }
                 }
                 Connections {
                     target: ZaloClient.messageModel
                     function onIncomingAppended(count: int): void {
-                        if (!messageList.stickToBottom) root.newBelow += count;
+                        scrollPolicy.noteIncoming(count);
                     }
                     function onUnreadMarkerChanged(row: int): void {
-                        if (row < 0) return;
-                        messageList.stickToBottom = false;
-                        markerScrollTimer.row = row;
+                        const scrollRow = scrollPolicy.markerScrollRow(row);
+                        if (scrollRow < 0) return;
+                        markerScrollTimer.row = scrollRow;
                         markerScrollTimer.restart();
                     }
                     function onModelAboutToBeReset(): void {
-                        messageList.countBeforeReset = messageList.count;
-                        messageList.resetting = true;
+                        scrollPolicy.beginReset();
                     }
                     function onModelReset(): void {
                         resettingClearTimer.restart();
-                        const added = messageList.count - messageList.countBeforeReset;
-                        if (!messageList.stickToBottom && added > 0 && messageList.countBeforeReset > 0) {
-                            resetScrollTimer.row = added;
-                            resetScrollTimer.restart();
-                        }
+                        const added = scrollPolicy.rowAfterReset();
+                        if (added < 0) return;
+                        resetScrollTimer.row = added;
+                        resetScrollTimer.restart();
                     }
                 }
 

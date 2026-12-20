@@ -1,0 +1,64 @@
+#include "views/chat_controller_views.h"
+
+#include "models/message_model.h"
+#include "models/rich_composer.h"
+#include "network/zalo_client.h"
+
+namespace Zalos::Core::Views {
+
+ChatController::ChatController(Network::ZaloClient* client) : QObject(client), m_client(client) {}
+
+bool ChatController::submitComposer(const QString& text, const QVariantList& mentions, const QStringList& attachmentUrls) {
+    Models::RichComposer* composer = m_client->composer();
+    composer->flushPreedit();
+    const QString trimmed = text.trimmed();
+    if (trimmed.isEmpty() && attachmentUrls.isEmpty()) return false;
+    const QVariantList styles = composer->styles();
+    if (attachmentUrls.isEmpty()) {
+        if (!m_client->sendComposedMessage(text, mentions, styles)) return false;
+    } else {
+        const bool singleImage = attachmentUrls.size() == 1 && !trimmed.isEmpty()
+                                 && m_client->fileInfoForUrl(attachmentUrls.first()).value(QStringLiteral("isImage")).toBool();
+        if (singleImage && m_client->textFitsOneMessage(trimmed, styles)) {
+            m_client->sendFile(attachmentUrls.first(), trimmed);
+        } else {
+            if (!trimmed.isEmpty() && !m_client->sendComposedMessage(text, mentions, styles)) return false;
+            m_client->sendPhotoAlbum(attachmentUrls);
+        }
+    }
+    composer->resetPreedit();
+    composer->clearFormatting(0, 0);
+    return true;
+}
+
+QVariantMap ChatController::menuInfoFor(const QString& msgId) const {
+    const QVariantMap item = m_client->messageModel()->getMessageById(msgId);
+    return {
+        {QStringLiteral("hasMenu"), item.value(QStringLiteral("hasMenu")).toBool()},
+        {QStringLiteral("canReact"), item.value(QStringLiteral("canReact")).toBool()},
+        {QStringLiteral("canReply"), item.value(QStringLiteral("canReply")).toBool()},
+        {QStringLiteral("canForward"), item.value(QStringLiteral("canForward")).toBool()},
+        {QStringLiteral("canCopy"), item.value(QStringLiteral("canCopy")).toBool()},
+        {QStringLiteral("hasCoords"), item.value(QStringLiteral("hasCoords")).toBool()},
+        {QStringLiteral("lat"), item.value(QStringLiteral("lat")).toDouble()},
+        {QStringLiteral("lng"), item.value(QStringLiteral("lng")).toDouble()},
+        {QStringLiteral("bankBin"), qRound(item.value(QStringLiteral("bankBin")).toDouble())},
+        {QStringLiteral("bankName"), item.value(QStringLiteral("bankName")).toString()},
+        {QStringLiteral("bankAccount"), item.value(QStringLiteral("bankAccount")).toString()},
+        {QStringLiteral("bankHolder"), item.value(QStringLiteral("bankHolder")).toString()},
+    };
+}
+
+QVariantMap ChatController::switchConversation(const QString& previousConvId, const QString& previousDraft) {
+    if (!previousConvId.isEmpty()) m_client->setDraft(previousConvId, previousDraft);
+    const int markerRow = m_client->messageModel()->unreadMarkerRow();
+    const QString anchorId = markerRow < 0 ? m_client->scrollAnchor(m_client->currentConversationId()) : QString();
+    const int anchorRow = anchorId.isEmpty() ? -1 : m_client->messageModel()->rowOfMessage(anchorId);
+    const int scrollRow = markerRow >= 0 ? markerRow : anchorRow;
+    return {
+        {QStringLiteral("scrollRow"), scrollRow},
+        {QStringLiteral("stickToBottom"), markerRow < 0 && anchorRow < 0},
+    };
+}
+
+}

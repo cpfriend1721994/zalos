@@ -41,6 +41,11 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.6.5" date="2026-12-20">
+      <description>
+        <p>Chat scrolling, message layout, link text and message menus are handled in the app core instead of the interface, so long chats and conversation switching respond with less work.</p>
+      </description>
+    </release>
     <release version="1.6.4" date="2026-12-19">
       <description>
         <p>Offline data is fully written to disk when the app closes, and shutdown always waits for the background sync worker to finish instead of leaving it running in the background.</p>

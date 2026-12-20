@@ -6,6 +6,7 @@
 #include <QAbstractListModel>
 #include <QCache>
 #include <QPair>
+#include <atomic>
 #include <functional>
 #include <QString>
 #include <QStringView>
@@ -53,11 +54,29 @@ struct MessageItem {
     bool isRecalled{false};
     bool pollCard{true};
     mutable bool layoutIdCached{false};
+    static quint64 nextDerivedRevision() {
+        static std::atomic<quint64> seq{0};
+        return seq.fetch_add(1, std::memory_order_relaxed) + 1;
+    }
     void invalidateDerived() const {
         jumboCache = -1;
         layoutIdCached = false;
         layoutIdCache.clear();
+        derivedRevision = nextDerivedRevision();
     }
+    mutable quint64 derivedRevision{nextDerivedRevision()};
+};
+
+class MessageKinds {
+    Q_GADGET
+public:
+    enum RowKind { RowBubble = 0, RowSystem = 1, RowEcard = 2, RowPoll = 3 };
+    Q_ENUM(RowKind)
+    enum CardKind { CardNone = 0, CardFile = 1, CardLink = 2, CardVoice = 3, CardCall = 4, CardContact = 5,
+                    CardLocation = 6, CardBank = 7 };
+    Q_ENUM(CardKind)
+    enum LayoutFlag { FlagPhoto = 1, FlagSticker = 2, FlagBubbleless = 4, FlagJumbo = 8, FlagHasCard = 16 };
+    Q_ENUM(LayoutFlag)
 };
 
 class MessageModel : public QAbstractListModel {
@@ -109,7 +128,13 @@ public:
         DisplayTextRole,
         QuoteDisplayTextRole,
         MediaTooLargeRole,
-        SeenAvatarsRole
+        SeenAvatarsRole,
+        RowKindRole,
+        CardKindRole,
+        LayoutFlagsRole,
+        LinkifiedTextRole,
+        LinkifiedDescRole,
+        HasUnreadReactionRole
     };
     enum Action {
         ActionReact = 0x1,
@@ -128,6 +153,9 @@ public:
     void setSenderResolver(SenderResolver resolver) { m_senderResolver = std::move(resolver); }
     using AvatarResolver = std::function<QString(const QString& uid)>;
     void setAvatarResolver(AvatarResolver resolver) { m_avatarResolver = std::move(resolver); }
+    using UnreadReactionResolver = std::function<bool(const QString& msgId)>;
+    void setUnreadReactionResolver(UnreadReactionResolver resolver) { m_unreadReactionResolver = std::move(resolver); }
+    void refreshUnreadReactions();
     void setEnglish(bool english);
     void refreshMediaTooLarge(const QString& url);
     void refreshSenders();
@@ -242,6 +270,20 @@ private:
     int runStartOf(int row) const;
     static bool drawsBubble(const MessageItem& item);
 
+    struct DerivedEntry {
+        quint64 revision{0};
+        int rowKind{0};
+        int cardKind{0};
+        int layoutFlags{0};
+        QString linkifiedText;
+        QString linkifiedDesc;
+        QVariantMap extra;
+    };
+    DerivedEntry derivedOf(const MessageItem& item) const;
+    DerivedEntry buildDerived(const MessageItem& item) const;
+    static constexpr qsizetype kDerivedCacheBytes = 2 * 1024 * 1024;
+    mutable QCache<QString, DerivedEntry> m_derivedLru{kDerivedCacheBytes};
+
     QVector<MessageItem> m_items;
     mutable QVector<int> m_runStarts;
     StringMap<int> m_activeRowById;
@@ -249,6 +291,7 @@ private:
     StringMap<int> m_activeRowByCliId;
     SenderResolver m_senderResolver;
     AvatarResolver m_avatarResolver;
+    UnreadReactionResolver m_unreadReactionResolver;
     bool m_english{true};
     QHash<QString, QVector<MessageItem>> m_store;
     QString m_currentConvId;

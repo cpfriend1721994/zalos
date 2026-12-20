@@ -1502,7 +1502,7 @@ private slots:
 
     void testMessageItemPackingAndStringInterning() {
         const size_t expectedSize = 16 * sizeof(QString) + 4 * sizeof(qint64) + 2 * sizeof(QVariantMap)
-                                  + sizeof(QVector<MessageMention>) + sizeof(QStringList) + 8;
+                                  + sizeof(QVector<MessageMention>) + sizeof(QStringList) + 16;
         QCOMPARE(sizeof(MessageItem), expectedSize);
         const QString t1 = MessageModel::internMessageType(QStringLiteral("image"));
         const QString t2 = MessageModel::internMessageType(QStringLiteral("image"));
@@ -2308,6 +2308,207 @@ private slots:
         QCOMPARE(model.latestOwnMessageIdAtOrBefore(convId, 2000), QStringLiteral("102"));
         QCOMPARE(model.latestOwnMessageIdAtOrBefore(convId, 4000), QStringLiteral("102"));
         QCOMPARE(model.latestOwnMessageIdAtOrBefore(QStringLiteral("missing"), 4000), QString());
+    }
+
+    void testMessageKindRolesForPlainAndSystemRows() {
+        MessageItem plain;
+        plain.id = QStringLiteral("fx-kind-text");
+        plain.cliMsgId = QStringLiteral("cli-fx-kind-text");
+        plain.senderId = QStringLiteral("u-fx-a");
+        plain.text = QStringLiteral("Fixture plain line");
+        plain.ts = 1000;
+        MessageItem notice;
+        notice.id = QStringLiteral("fx-kind-system");
+        notice.cliMsgId = QStringLiteral("cli-fx-kind-system");
+        notice.senderId = QStringLiteral("system");
+        notice.messageType = QStringLiteral("system");
+        notice.text = QStringLiteral("Fixture notice");
+        notice.ts = 2000;
+        MessageModel model;
+        model.loadConversation(QStringLiteral("fx-kind"));
+        model.mergeMessages(QStringLiteral("fx-kind"), {plain, notice});
+        QCOMPARE(model.rowCount(), 2);
+
+        const QModelIndex textIdx = model.index(0);
+        QCOMPARE(model.data(textIdx, MessageModel::RowKindRole).toInt(), int(MessageKinds::RowBubble));
+        QCOMPARE(model.data(textIdx, MessageModel::CardKindRole).toInt(), int(MessageKinds::CardNone));
+        QCOMPARE(model.data(textIdx, MessageModel::LayoutFlagsRole).toInt(), 0);
+        QCOMPARE(model.data(textIdx, MessageModel::LinkifiedTextRole).toString(), QStringLiteral("Fixture plain line"));
+        QCOMPARE(model.data(textIdx, MessageModel::HasUnreadReactionRole).toBool(), false);
+
+        const QModelIndex noticeIdx = model.index(1);
+        QCOMPARE(model.data(noticeIdx, MessageModel::RowKindRole).toInt(), int(MessageKinds::RowSystem));
+        QCOMPARE(model.data(noticeIdx, MessageModel::CardKindRole).toInt(), int(MessageKinds::CardNone));
+    }
+
+    void testMessageKindRolesForLinkCards() {
+        MessageItem bare;
+        bare.id = QStringLiteral("fx-kind-link");
+        bare.cliMsgId = QStringLiteral("cli-fx-kind-link");
+        bare.senderId = QStringLiteral("u-fx-b");
+        bare.messageType = QStringLiteral("link");
+        bare.text = QStringLiteral("Fixture guide https://example.com/a");
+        bare.extra.insert(QStringLiteral("desc"), QStringLiteral("Fixture see example.com/x"));
+        bare.ts = 1000;
+        MessageItem hrefCard;
+        hrefCard.id = QStringLiteral("fx-kind-link-href");
+        hrefCard.cliMsgId = QStringLiteral("cli-fx-kind-link-href");
+        hrefCard.senderId = QStringLiteral("u-fx-b");
+        hrefCard.messageType = QStringLiteral("link");
+        hrefCard.text = QStringLiteral("Fixture <b>title</b>");
+        hrefCard.href = QStringLiteral("https://example.com/b");
+        hrefCard.extra.insert(QStringLiteral("desc"), QStringLiteral("Fixture <i>desc</i>"));
+        hrefCard.ts = 2000;
+        MessageModel model;
+        model.loadConversation(QStringLiteral("fx-link"));
+        model.mergeMessages(QStringLiteral("fx-link"), {bare, hrefCard});
+        QCOMPARE(model.rowCount(), 2);
+
+        const QModelIndex bareIdx = model.index(0);
+        QCOMPARE(model.data(bareIdx, MessageModel::RowKindRole).toInt(), int(MessageKinds::RowBubble));
+        QCOMPARE(model.data(bareIdx, MessageModel::CardKindRole).toInt(), int(MessageKinds::CardLink));
+        QCOMPARE(model.data(bareIdx, MessageModel::LayoutFlagsRole).toInt(), int(MessageKinds::FlagHasCard));
+        QVERIFY(model.data(bareIdx, MessageModel::LinkifiedTextRole).toString()
+                    .contains(QStringLiteral("<a href=\"https://example.com/a\">")));
+        QVERIFY(model.data(bareIdx, MessageModel::LinkifiedDescRole).toString()
+                    .contains(QStringLiteral("<a href=\"https://example.com/x\">")));
+
+        const QModelIndex hrefIdx = model.index(1);
+        QCOMPARE(model.data(hrefIdx, MessageModel::CardKindRole).toInt(), int(MessageKinds::CardLink));
+        QCOMPARE(model.data(hrefIdx, MessageModel::LinkifiedTextRole).toString(),
+                 QStringLiteral("Fixture &lt;b&gt;title&lt;/b&gt;"));
+        QCOMPARE(model.data(hrefIdx, MessageModel::LinkifiedDescRole).toString(),
+                 QStringLiteral("Fixture &lt;i&gt;desc&lt;/i&gt;"));
+    }
+
+    void testMessageKindRolesForPhotos() {
+        MessageItem bare;
+        bare.id = QStringLiteral("fx-kind-photo");
+        bare.cliMsgId = QStringLiteral("cli-fx-kind-photo");
+        bare.senderId = QStringLiteral("u-fx-c");
+        bare.messageType = QStringLiteral("image");
+        bare.mediaUrl = QStringLiteral("https://cdn.example/fx-photo.jpg");
+        bare.ts = 1000;
+        MessageItem captioned;
+        captioned.id = QStringLiteral("fx-kind-photo-cap");
+        captioned.cliMsgId = QStringLiteral("cli-fx-kind-photo-cap");
+        captioned.senderId = QStringLiteral("u-fx-c");
+        captioned.messageType = QStringLiteral("image");
+        captioned.mediaUrl = QStringLiteral("https://cdn.example/fx-photo-cap.jpg");
+        captioned.text = QStringLiteral("Fixture caption");
+        captioned.ts = 2000;
+        MessageModel model;
+        model.loadConversation(QStringLiteral("fx-photo"));
+        model.mergeMessages(QStringLiteral("fx-photo"), {bare, captioned});
+        QCOMPARE(model.rowCount(), 2);
+
+        const int photoFlag = int(MessageKinds::FlagPhoto);
+        const int bubblelessFlag = int(MessageKinds::FlagBubbleless);
+        QCOMPARE(model.data(model.index(0), MessageModel::RowKindRole).toInt(), int(MessageKinds::RowBubble));
+        QCOMPARE(model.data(model.index(0), MessageModel::CardKindRole).toInt(), int(MessageKinds::CardNone));
+        QCOMPARE(model.data(model.index(0), MessageModel::LayoutFlagsRole).toInt(), photoFlag | bubblelessFlag);
+        QCOMPARE(model.data(model.index(1), MessageModel::LayoutFlagsRole).toInt(), photoFlag);
+    }
+
+    void testHasUnreadReactionRoleFollowsResolver() {
+        MessageItem reacted;
+        reacted.id = QStringLiteral("fx-react-a");
+        reacted.cliMsgId = QStringLiteral("cli-fx-react-a");
+        reacted.senderId = QStringLiteral("u-fx-me");
+        reacted.isMine = true;
+        reacted.text = QStringLiteral("Fixture reacted");
+        reacted.ts = 1000;
+        MessageItem quiet;
+        quiet.id = QStringLiteral("fx-react-b");
+        quiet.cliMsgId = QStringLiteral("cli-fx-react-b");
+        quiet.senderId = QStringLiteral("u-fx-d");
+        quiet.text = QStringLiteral("Fixture quiet");
+        quiet.ts = 2000;
+        MessageModel model;
+        model.loadConversation(QStringLiteral("fx-react"));
+        model.mergeMessages(QStringLiteral("fx-react"), {reacted, quiet});
+        model.setUnreadReactionResolver([](const QString& msgId) { return msgId == QStringLiteral("fx-react-a"); });
+        QCOMPARE(model.data(model.index(0), MessageModel::HasUnreadReactionRole).toBool(), true);
+        QCOMPARE(model.data(model.index(1), MessageModel::HasUnreadReactionRole).toBool(), false);
+
+        QSignalSpy spy(&model, &QAbstractItemModel::dataChanged);
+        model.refreshUnreadReactions();
+        QCOMPARE(spy.count(), 1);
+        QVERIFY(spy.first().at(2).value<QList<int>>().contains(MessageModel::HasUnreadReactionRole));
+    }
+
+    void testDerivedRolesFollowItemAndSharedOriginChanges() {
+        MessageItem card;
+        card.id = QStringLiteral("fx-derive-link");
+        card.cliMsgId = QStringLiteral("cli-fx-derive-link");
+        card.senderId = QStringLiteral("u-fx-e");
+        card.messageType = QStringLiteral("link");
+        card.text = QStringLiteral("Fixture card");
+        card.extra.insert(QStringLiteral("desc"), QStringLiteral("Fixture plain desc"));
+        card.ts = 1000;
+        MessageModel model;
+        model.loadConversation(QStringLiteral("fx-derive"));
+        model.mergeMessages(QStringLiteral("fx-derive"), {card});
+        const QModelIndex idx = model.index(0);
+        QCOMPARE(model.data(idx, MessageModel::LinkifiedDescRole).toString(), QStringLiteral("Fixture plain desc"));
+        QCOMPARE(model.data(idx, MessageModel::ExtraRole).toMap().value(QStringLiteral("desc")).toString(),
+                 QStringLiteral("Fixture plain desc"));
+
+        model.setMessageExtra(QStringLiteral("fx-derive"), QStringLiteral("fx-derive-link"), QString(),
+                              QVariantMap{{QStringLiteral("desc"), QStringLiteral("Fixture edited desc")}});
+        QCOMPARE(model.data(idx, MessageModel::LinkifiedDescRole).toString(), QStringLiteral("Fixture edited desc"));
+
+        model.setSharedOrigin(QStringLiteral("fx-derive-link"),
+                              QVariantMap{{QStringLiteral("desc"), QStringLiteral("Fixture shared desc")}});
+        QCOMPARE(model.data(idx, MessageModel::LinkifiedDescRole).toString(), QStringLiteral("Fixture shared desc"));
+        QCOMPARE(model.data(idx, MessageModel::ExtraRole).toMap().value(QStringLiteral("desc")).toString(),
+                 QStringLiteral("Fixture shared desc"));
+
+        model.setSharedOrigin(QStringLiteral("fx-derive-link"), QVariantMap{});
+        QCOMPARE(model.data(idx, MessageModel::LinkifiedDescRole).toString(), QStringLiteral("Fixture edited desc"));
+    }
+
+    void testRecallAndExtraUpdatesEmitDerivedRoles() {
+        MessageItem photo;
+        photo.id = QStringLiteral("fx-recall-photo");
+        photo.cliMsgId = QStringLiteral("cli-fx-recall-photo");
+        photo.senderId = QStringLiteral("u-fx-r");
+        photo.messageType = QStringLiteral("image");
+        photo.ts = 1000;
+        MessageModel model;
+        model.loadConversation(QStringLiteral("fx-recall"));
+        model.mergeMessages(QStringLiteral("fx-recall"), {photo});
+        const QModelIndex idx = model.index(0);
+        QVERIFY(model.data(idx, MessageModel::LayoutFlagsRole).toInt() & MessageKinds::FlagBubbleless);
+
+        QSignalSpy changed(&model, &QAbstractItemModel::dataChanged);
+        auto rowRoles = [&changed]() {
+            QList<int> roles;
+            for (const QList<QVariant>& args : changed) {
+                if (args.at(0).value<QModelIndex>().row() == 0) roles += args.at(2).value<QList<int>>();
+            }
+            return roles;
+        };
+        model.markRecalled(QStringLiteral("fx-recall"), QStringLiteral("fx-recall-photo"),
+                           QStringLiteral("Fixture recalled"), QStringLiteral("undo"));
+        QVERIFY(!(model.data(idx, MessageModel::LayoutFlagsRole).toInt() & MessageKinds::FlagBubbleless));
+        QCOMPARE(model.data(idx, MessageModel::RowKindRole).toInt(), int(MessageKinds::RowBubble));
+        const QList<int> recallRoles = rowRoles();
+        QVERIFY(!recallRoles.isEmpty());
+        for (int role : {MessageModel::RowKindRole, MessageModel::CardKindRole, MessageModel::LayoutFlagsRole,
+                         MessageModel::LinkifiedTextRole, MessageModel::LinkifiedDescRole}) {
+            QVERIFY(recallRoles.contains(role));
+        }
+
+        changed.clear();
+        model.setMessageExtra(QStringLiteral("fx-recall"), QStringLiteral("fx-recall-photo"), QString(),
+                              QVariantMap{{QStringLiteral("desc"), QStringLiteral("Fixture extra desc")}});
+        QVERIFY(rowRoles().contains(MessageModel::LinkifiedDescRole));
+
+        changed.clear();
+        model.setSharedOrigin(QStringLiteral("fx-recall-photo"),
+                              QVariantMap{{QStringLiteral("sharedName"), QStringLiteral("Fixture origin")}});
+        QVERIFY(rowRoles().contains(MessageModel::LayoutFlagsRole));
     }
 };
 

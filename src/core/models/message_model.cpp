@@ -79,11 +79,50 @@ QString displayMessageType(const MessageItem& item) {
         return QStringLiteral("system");
     return item.messageType;
 }
+
+int rowKindOf(const QString& type) {
+    if (type == QLatin1String("system")) return MessageKinds::RowSystem;
+    if (type == QLatin1String("ecard")) return MessageKinds::RowEcard;
+    if (type == QLatin1String("poll")) return MessageKinds::RowPoll;
+    return MessageKinds::RowBubble;
+}
+
+int cardKindOf(const QString& type) {
+    if (type == QLatin1String("file")) return MessageKinds::CardFile;
+    if (type == QLatin1String("link")) return MessageKinds::CardLink;
+    if (type == QLatin1String("voice")) return MessageKinds::CardVoice;
+    if (type == QLatin1String("call")) return MessageKinds::CardCall;
+    if (type == QLatin1String("card")) return MessageKinds::CardContact;
+    if (type == QLatin1String("location")) return MessageKinds::CardLocation;
+    if (type == QLatin1String("bankcard")) return MessageKinds::CardBank;
+    return MessageKinds::CardNone;
+}
+
+int layoutFlagsOf(const MessageItem& item, const QString& type, const QString& text, int cardKind) {
+    int flags = 0;
+    const bool photo = type == QLatin1String("image") || type == QLatin1String("video");
+    const bool sticker = type == QLatin1String("sticker");
+    if (photo) flags |= MessageKinds::FlagPhoto;
+    if (sticker) flags |= MessageKinds::FlagSticker;
+    if ((photo && text.isEmpty() && item.quoteText.isEmpty()) || sticker) flags |= MessageKinds::FlagBubbleless;
+    if (cardKind != MessageKinds::CardNone) flags |= MessageKinds::FlagHasCard;
+    if (itemJumboEmojiSize(item) > 0) flags |= MessageKinds::FlagJumbo;
+    return flags;
+}
+
+QString escapedHtml(const QString& text) {
+    return text.toHtmlEscaped().replace(QLatin1Char('\n'), QStringLiteral("<br>"));
+}
 }
 
 void MessageModel::refreshSenders() {
     if (m_items.isEmpty()) return;
     emit dataChanged(index(0), index(int(m_items.size()) - 1), {SenderNameRole, SenderAvatarRole, SeenAvatarsRole});
+}
+
+void MessageModel::refreshUnreadReactions() {
+    if (m_items.isEmpty()) return;
+    emit dataChanged(index(0), index(int(m_items.size()) - 1), {HasUnreadReactionRole});
 }
 
 void MessageModel::setEnglish(bool english) {
@@ -178,7 +217,13 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
                 avatars.append(m_avatarResolver ? m_avatarResolver(uid) : QString());
             return avatars;
         }
-        case ExtraRole: return displayExtra(item);
+        case ExtraRole: return derivedOf(item).extra;
+        case RowKindRole: return derivedOf(item).rowKind;
+        case CardKindRole: return derivedOf(item).cardKind;
+        case LayoutFlagsRole: return derivedOf(item).layoutFlags;
+        case LinkifiedTextRole: return derivedOf(item).linkifiedText;
+        case LinkifiedDescRole: return derivedOf(item).linkifiedDesc;
+        case HasUnreadReactionRole: return m_unreadReactionResolver ? m_unreadReactionResolver(item.id) : false;
         case SeenUidsRole: return item.seenUids;
         case InMediaRunRole: return joinsPrevious(index.row());
         case MediaRunRole: {
@@ -275,7 +320,13 @@ QHash<int, QByteArray> MessageModel::roleNames() const {
         {DisplayTextRole, "displayText"},
         {QuoteDisplayTextRole, "quoteDisplayText"},
         {MediaTooLargeRole, "mediaTooLarge"},
-        {SeenAvatarsRole, "seenAvatars"}
+        {SeenAvatarsRole, "seenAvatars"},
+        {RowKindRole, "rowKind"},
+        {CardKindRole, "cardKind"},
+        {LayoutFlagsRole, "layoutFlags"},
+        {LinkifiedTextRole, "linkifiedText"},
+        {LinkifiedDescRole, "linkifiedDesc"},
+        {HasUnreadReactionRole, "hasUnreadReaction"}
     };
     return kRoles;
 }
@@ -880,6 +931,7 @@ void MessageModel::removeMessage(const QString& convId, const QString& msgId) {
         if (denseValue(m_activeRowById, removedId, -1) == row) m_activeRowById.erase(removedId);
         if (!removedCli.isEmpty() && denseValue(m_activeRowByCliId, removedCli, -1) == row) m_activeRowByCliId.erase(removedCli);
         m_richTextLru.remove(removedId);
+        m_derivedLru.remove(removedId);
         reindexActiveRows(row, int(m_items.size()) - 1);
         endRemoveRows();
         if (wasUnreadMarker) {
@@ -950,7 +1002,8 @@ void MessageModel::markRecalled(const QString& convId, const QString& msgId, con
         m.reaction.clear();
     }, this, {IsRecalledRole, TextRole, DisplayTextRole, RichTextRole, HasRichMarkupRole, JumboEmojiSizeRole,
               MessageTypeRole, MediaUrlRole, HrefRole, ExtraRole, ReactionRole,
-              CanReactRole, CanReplyRole, CanForwardRole, HasMenuRole});
+              CanReactRole, CanReplyRole, CanForwardRole, HasMenuRole,
+              RowKindRole, CardKindRole, LayoutFlagsRole, LinkifiedTextRole, LinkifiedDescRole});
 }
 
 void MessageModel::setMedia(const QString& convId, const QString& msgId, const QString& mediaUrl) {
@@ -967,7 +1020,8 @@ void MessageModel::setAttachment(const QString& convId, const QString& msgId, co
             if (m.extra.contains(QStringLiteral("animatedUrl"))) m.extra.insert(QStringLiteral("animatedUrl"), href);
         }
         if (fileSize > 0) m.fileSize = fileSize;
-    }, this, {MediaUrlRole, HrefRole, FileSizeRole, ExtraRole, MediaRunRole});
+    }, this, {MediaUrlRole, HrefRole, FileSizeRole, ExtraRole, MediaRunRole,
+              RowKindRole, CardKindRole, LayoutFlagsRole, LinkifiedTextRole, LinkifiedDescRole});
 }
 
 void MessageModel::setSticker(const QString& convId, const QString& msgId, const QVariantMap& info) {
@@ -983,7 +1037,8 @@ void MessageModel::setMessageExtra(const QString& convId, const QString& msgId, 
         for (auto it = extra.cbegin(); it != extra.cend(); ++it) {
             m.extra.insert(it.key(), it.value());
         }
-    }, this, {TextRole, RichTextRole, HasRichMarkupRole, JumboEmojiSizeRole, ExtraRole});
+    }, this, {TextRole, RichTextRole, HasRichMarkupRole, JumboEmojiSizeRole, ExtraRole,
+              RowKindRole, CardKindRole, LayoutFlagsRole, LinkifiedTextRole, LinkifiedDescRole});
 }
 
 void MessageModel::setStatus(const QString& convId, const QString& msgId, const QString& status) {
@@ -1209,6 +1264,7 @@ void MessageModel::clearThread(const QString& convId) {
     m_activeRowByCliId.clear();
     m_lastMineRow = -1;
     m_richTextLru.clear();
+    m_derivedLru.clear();
     endResetModel();
 }
 
@@ -1233,6 +1289,7 @@ void MessageModel::clearAll() {
     m_lastMineRow = -1;
     m_sharedOrigins.clear();
     invalidateRichText();
+    m_derivedLru.clear();
     endResetModel();
 }
 
@@ -1242,6 +1299,7 @@ void MessageModel::loadConversation(const QString& conversationId) {
     m_unreadMarkerId.clear();
     m_pendingUnread = 0;
     m_richTextLru.clear();
+    m_derivedLru.clear();
     if (conversationId != m_currentConvId) {
         if (!m_currentConvId.isEmpty()) {
             if (!m_items.isEmpty()) m_store.insert(m_currentConvId, std::move(m_items));
@@ -1263,10 +1321,11 @@ void MessageModel::setSharedOrigin(const QString& msgId, const QVariantMap& orig
     if (msgId.isEmpty()) return;
     if (origin.isEmpty()) m_sharedOrigins.remove(msgId);
     else m_sharedOrigins.insert(msgId, origin);
+    m_derivedLru.remove(msgId);
     const int row = denseValue(m_activeRowById, msgId, -1);
     if (row >= 0 && row < m_items.size()) {
         const QModelIndex idx = index(row, 0);
-        emit dataChanged(idx, idx, {ExtraRole});
+        emit dataChanged(idx, idx, {ExtraRole, RowKindRole, CardKindRole, LayoutFlagsRole, LinkifiedTextRole, LinkifiedDescRole});
     }
 }
 
@@ -1277,6 +1336,35 @@ QVariantMap MessageModel::displayExtra(const MessageItem& item) const {
     QVariantMap extra = item.extra;
     for (auto it = origin->cbegin(); it != origin->cend(); ++it) extra.insert(it.key(), it.value());
     return extra;
+}
+
+MessageModel::DerivedEntry MessageModel::derivedOf(const MessageItem& item) const {
+    if (item.id.isEmpty()) return buildDerived(item);
+    if (const DerivedEntry* cached = m_derivedLru.object(item.id); cached && cached->revision == item.derivedRevision)
+        return *cached;
+    DerivedEntry entry = buildDerived(item);
+    const qsizetype cost = (item.id.size() + entry.linkifiedText.size() + entry.linkifiedDesc.size())
+                               * qsizetype(sizeof(QChar)) + 256;
+    m_derivedLru.insert(item.id, new DerivedEntry(entry), cost);
+    return entry;
+}
+
+MessageModel::DerivedEntry MessageModel::buildDerived(const MessageItem& item) const {
+    DerivedEntry entry;
+    entry.revision = item.derivedRevision;
+    entry.extra = displayExtra(item);
+    const QString type = displayMessageType(item);
+    const QString text = displayText(item);
+    entry.rowKind = rowKindOf(type);
+    entry.cardKind = cardKindOf(type);
+    entry.layoutFlags = layoutFlagsOf(item, type, text, entry.cardKind);
+    const bool plainLinkCard = type == QLatin1String("link") && !item.href.isEmpty();
+    entry.linkifiedText = plainLinkCard ? escapedHtml(text) : linkifyPlain(text);
+    if (type == QLatin1String("link") || type == QLatin1String("ecard")) {
+        const QString desc = entry.extra.value(QStringLiteral("desc")).toString();
+        entry.linkifiedDesc = plainLinkCard ? escapedHtml(desc) : linkifyPlain(desc);
+    }
+    return entry;
 }
 
 int MessageModel::actionsFor(const MessageItem& item) {

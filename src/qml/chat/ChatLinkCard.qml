@@ -7,7 +7,8 @@ ColumnLayout {
     id: card
     property MessageExtraView extra
     property string href
-    property bool isLink
+    property string linkifiedDesc
+    property string linkifiedText
     property string mediaUrl
     property string text
     spacing: 4
@@ -27,7 +28,7 @@ ColumnLayout {
         Image {
             id: linkPreviewImg
             anchors.fill: parent
-            source: card.isLink ? MediaSource.toSource(card.mediaUrl) : ""
+            source: MediaSource.toSource(card.mediaUrl)
             asynchronous: true
             fillMode: Image.PreserveAspectCrop
             sourceSize.width: 320
@@ -37,7 +38,7 @@ ColumnLayout {
     Text {
         id: linkCardTitle
         Layout.fillWidth: true
-        text: card.href !== "" ? card.text : ZaloClient.linkifyText(card.text)
+        text: card.href !== "" ? card.text : card.linkifiedText
         textFormat: card.href !== "" ? Text.PlainText : Text.StyledText
         linkColor: Theme.linkColor
         onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
@@ -52,9 +53,9 @@ ColumnLayout {
     }
     Text {
         id: linkCardDesc
-        visible: card.isLink && card.extra.linkDesc !== ""
+        visible: card.extra.linkDesc !== ""
         Layout.fillWidth: true
-        text: !card.isLink ? "" : (card.href !== "" ? card.extra.linkDesc : ZaloClient.linkifyText(card.extra.linkDesc))
+        text: card.href !== "" ? card.extra.linkDesc : card.linkifiedDesc
         textFormat: card.href !== "" ? Text.PlainText : Text.StyledText
         linkColor: Theme.linkColor
         onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
@@ -69,7 +70,7 @@ ColumnLayout {
     ZText {
         visible: card.href !== ""
         Layout.fillWidth: true
-        text: card.isLink ? (card.extra.linkDomain || card.href) : ""
+        text: card.extra.linkDomain || card.href
         elide: Text.ElideRight
         font.pixelSize: Theme.fontSmall
         color: Theme.linkColor

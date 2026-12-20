@@ -34,6 +34,8 @@
 #include "views/chat_suggest_views.h"
 #include "views/file_state_views.h"
 #include "views/chat_composer_views.h"
+#include "views/chat_scroll_views.h"
+#include "views/chat_controller_views.h"
 #include "views/message_extra_views.h"
 #include "platform/input_method_control.h"
 #include "platform/input_activity.h"
@@ -573,6 +575,11 @@ struct ChatComposerViewForeign {
     QML_FOREIGN(Zalos::Core::Views::ChatComposerView)
     QML_NAMED_ELEMENT(ChatComposerView)
 };
+struct ChatScrollPolicyForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ChatScrollPolicy)
+    QML_NAMED_ELEMENT(ChatScrollPolicy)
+};
 struct DraftAttachmentModelForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::DraftAttachmentModel)
@@ -603,6 +610,13 @@ struct MessageModelForeign {
     QML_ANONYMOUS
 };
 
+struct MessageKindsForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Models::MessageKinds)
+    QML_NAMED_ELEMENT(MessageKinds)
+    QML_UNCREATABLE("Read the enum values directly")
+};
+
 struct MessageSearchModelForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Models::MessageSearchModel)
@@ -631,6 +645,12 @@ struct MessageMenuInfoViewForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::MessageMenuInfoView)
     QML_NAMED_ELEMENT(MessageMenuInfoView)
+};
+
+struct ConversationSwitchViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ConversationSwitchView)
+    QML_NAMED_ELEMENT(ConversationSwitchView)
 };
 
 struct MessageMenuMessageViewForeign {
@@ -714,6 +734,12 @@ struct VariantRowModelForeign {
 struct RichComposerForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Models::RichComposer)
+    QML_ANONYMOUS
+};
+
+struct ChatControllerForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ChatController)
     QML_ANONYMOUS
 };
 

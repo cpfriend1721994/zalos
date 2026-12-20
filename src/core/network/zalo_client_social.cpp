@@ -974,6 +974,7 @@ void ZaloClient::refreshUnreadReactions() {
     if (ids == m_currentUnreadReactionIds && emoji == m_currentUnreadReactionIcon) return;
     m_currentUnreadReactionIds = ids;
     m_currentUnreadReactionIcon = emoji;
+    m_messageModel->refreshUnreadReactions();
     emit unreadReactionsChanged();
 }
 
