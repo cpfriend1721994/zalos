@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.6.5] - 2026-12-20
 
+### Fixed
+
+- **Wide Photo Previews in My Documents:** photo and video previews in the My Documents list stay square, so a very wide photo is cropped to the square instead of stretching its preview over the file name and time.
+
 ### Optimized
 
 - **Chat Scrolling in the Core:** the scroll position, following the newest message, the new-messages counter, loading older history and jumping to a message moved from the interface into a C++ scroll policy, so the message list only applies its results.

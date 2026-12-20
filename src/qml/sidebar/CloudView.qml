@@ -326,8 +326,10 @@ Rectangle {
                         spacing: Theme.dp(12)
 
                         Rectangle {
-                            width: ((itemCard.itemType === "media" || itemCard.itemType === "video") && cloudThumb.shown && cloudThumb.implicitWidth > cloudThumb.implicitHeight * 1.2)
-                                   ? Theme.dp(64) : (itemCard.itemType === "file" ? Theme.dp(40) : Theme.dp(42))
+                            readonly property real thumbWidth: itemCard.itemType === "file" ? Theme.dp(40) : Theme.dp(42)
+                            Layout.preferredWidth: thumbWidth
+                            Layout.minimumWidth: thumbWidth
+                            Layout.maximumWidth: thumbWidth
                             height: itemCard.itemType === "file" ? Theme.dp(48) : Theme.dp(42)
                             radius: Theme.dp(8)
                             color: itemCard.itemType === "file" || itemCard.itemType === "bank" ? ThemeManager.hoverClearColor : ThemeManager.hoverColor
