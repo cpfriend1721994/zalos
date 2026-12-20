@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Deleted Account Name:** a conversation with a deleted account shows the name "Zalo user" in conversation info, and its alias button is hidden.
 - **Sign-In Layout:** the browser-session sign-in button sits directly under the QR code. The phone number tab is gone, since phone sign-in was removed.
 - **Larger Sign-In QR:** the QR code on the sign-in screen is larger (up to 320 dp), and it no longer opens a zoomed view when clicked.
+- **Profile Editing:** Edit profile turns name, status, birthday and gender into inputs in place, with a Save button. Photo edit icons appear in the same mode. Escape leaves edit mode without saving.
 
 ### Removed
 

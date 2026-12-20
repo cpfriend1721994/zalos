@@ -55,9 +55,33 @@ Item {
         }
     }
     id: root
+    function beginEditing(): void {
+        root.syncDrafts(true);
+        root.isEditing = true;
+    }
+    function syncDrafts(force: bool): void {
+        if (force || !nameField.activeFocus) nameField.text = ZaloClient.profileDisplayName;
+        if (force || !statusField.activeFocus) statusField.text = ZaloClient.profileBio;
+        infoRows.syncDrafts(force);
+    }
+    function saveProfile(): void {
+        if (root.profileSaving) return;
+        const name = TextUtils.trimmed(nameField.text);
+        const bio = TextUtils.trimmed(statusField.text);
+        const typedDob = TextUtils.trimmed(infoRows.birthdayText);
+        const dob = typedDob === "" ? ZaloClient.profileDob : typedDob;
+        const gender = infoRows.genderValue;
+        if (name === ZaloClient.profileDisplayName && gender === ZaloClient.profileGender
+                && dob === ZaloClient.profileDob && bio === ZaloClient.profileBio) {
+            root.isEditing = false;
+            return;
+        }
+        root.profileSaving = true;
+        ZaloClient.updateMyProfile(name, gender, dob, bio);
+    }
     function cancelEditing(): bool {
-        if (!statusCard.editingStatus) return false;
-        statusCard.editingStatus = false;
+        if (!root.isEditing) return false;
+        root.isEditing = false;
         return true;
     }
     anchors.fill: parent
@@ -74,7 +98,6 @@ Item {
             if (ok) root.isEditing = false;
         }
     }
-    property int editGender: ZaloClient.profileGender
     property bool myQrSharePending: false
     Connections {
         target: ZaloClient.myQr
@@ -118,10 +141,7 @@ Item {
         if (!visible) {
             isEditing = false;
         } else {
-            editGender = ZaloClient.profileGender;
-            if (nameEdit) nameEdit.text = ZaloClient.profileDisplayName;
-            if (dobEdit) dobEdit.text = ZaloClient.profileDob;
-            if (bioEdit) bioEdit.text = ZaloClient.profileBio;
+            root.syncDrafts(true);
             if (ZaloClient.profileIsSelf) ZaloClient.loadMyAvatarHistory();
         }
     }
@@ -129,12 +149,7 @@ Item {
     Connections {
         target: ZaloClient
         function onCurrentProfileChanged(): void {
-            if (!root.isEditing) {
-                root.editGender = ZaloClient.profileGender;
-                if (nameEdit) nameEdit.text = ZaloClient.profileDisplayName;
-                if (dobEdit) dobEdit.text = ZaloClient.profileDob;
-                if (bioEdit) bioEdit.text = ZaloClient.profileBio;
-            }
+            if (!root.isEditing) root.syncDrafts(false);
         }
     }
 
@@ -316,7 +331,7 @@ Item {
         }
 
         Rectangle {
-            visible: ZaloClient.profileIsSelf
+            visible: ZaloClient.profileIsSelf && root.isEditing
             anchors.right: coverArea.right
             anchors.bottom: coverArea.bottom
             anchors.margins: Theme.dp(10)
@@ -384,7 +399,7 @@ Item {
             }
 
             Rectangle {
-                visible: ZaloClient.profileIsSelf
+                visible: ZaloClient.profileIsSelf && root.isEditing
                 anchors.right: avatarBorder.right
                 anchors.bottom: avatarBorder.bottom
                 width: Theme.dp(28)
@@ -443,6 +458,7 @@ Item {
 
                         TextEdit {
                             id: profileNameField
+                            visible: !root.isEditing
                             textFormat: TextEdit.PlainText
                             Layout.fillWidth: true
                             readOnly: true
@@ -495,6 +511,13 @@ Item {
                             }
                         }
 
+                        ZTextField {
+                            id: nameField
+                            visible: root.isEditing
+                            Layout.fillWidth: true
+                            placeholderText: I18n.t("Tên hiển thị", "Display name")
+                        }
+
                         Rectangle {
                             Layout.preferredHeight: 22
                             Layout.preferredWidth: badgeTxt.implicitWidth + 12
@@ -521,31 +544,15 @@ Item {
 
                     Rectangle {
                         id: statusCard
-                        property bool editingStatus: false
                         readonly property bool hasStatus: ZaloClient.profileBio !== ""
-                        visible: !root.isEditing && (ZaloClient.profileIsSelf || statusCard.hasStatus)
+                        visible: ZaloClient.profileIsSelf || statusCard.hasStatus
                         Layout.fillWidth: true
                         Layout.topMargin: 4
                         implicitHeight: statusRow.implicitHeight + 16
                         radius: 8
-                        color: statusCard.editingStatus ? ThemeManager.surfaceAlpha90Color : ThemeManager.surfaceAlpha55Color
+                        color: root.isEditing ? ThemeManager.surfaceAlpha90Color : ThemeManager.surfaceAlpha55Color
                         border.width: 1
                         border.color: ThemeManager.textAlpha10Color
-
-                        function startEdit(): void {
-                            statusField.text = ZaloClient.profileBio;
-                            statusCard.editingStatus = true;
-                            statusField.forceActiveFocus();
-                        }
-                        function save(): void {
-                            ZaloClient.updateMyStatus(statusField.text);
-                            statusCard.editingStatus = false;
-                        }
-
-                        Connections {
-                            target: ZaloClient
-                            function onCurrentProfileChanged(): void { statusCard.editingStatus = false; }
-                        }
 
                         RowLayout {
                             id: statusRow
@@ -566,7 +573,7 @@ Item {
 
                             TextEdit {
                                 id: profileBioText
-                                visible: !statusCard.editingStatus
+                                visible: !root.isEditing
                                 Layout.fillWidth: true
                                 readOnly: true
                                 selectByMouse: statusCard.hasStatus
@@ -584,76 +591,14 @@ Item {
                                 selectionColor: ThemeManager.accentColor
                                 selectedTextColor: ThemeManager.selectionTextColor
                                 wrapMode: TextEdit.Wrap
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    enabled: ZaloClient.profileIsSelf && !statusCard.hasStatus
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: statusCard.startEdit()
-                                }
                             }
 
                             ZTextField {
                                 id: statusField
-                                visible: statusCard.editingStatus
+                                visible: root.isEditing
                                 Layout.fillWidth: true
                                 maximumLength: 140
                                 placeholderText: I18n.t("Trạng thái của bạn", "Your status")
-                                onAccepted: statusCard.save()
-                                Keys.onEscapePressed: statusCard.editingStatus = false
-                            }
-
-                            Rectangle {
-                                visible: ZaloClient.profileIsSelf && !statusCard.editingStatus
-                                Layout.alignment: Qt.AlignTop
-                                Layout.preferredWidth: Theme.dp(24)
-                                Layout.preferredHeight: Theme.dp(24)
-                                radius: width / 2
-                                color: statusEditMouse.containsMouse ? ThemeManager.surfaceAlpha95Color : ThemeManager.surfaceAlpha60Color
-                                ZIcon { anchors.centerIn: parent; name: "edit"; size: 13; color: ThemeManager.secondaryTextColor }
-                                MouseArea {
-                                    id: statusEditMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: statusCard.startEdit()
-                                    ZTip {
-                                        shown: statusEditMouse.containsMouse
-                                        text: I18n.t("Sửa trạng thái", "Edit status")
-                                    }
-                                }
-                            }
-
-                            Rectangle {
-                                visible: statusCard.editingStatus
-                                Layout.preferredWidth: Theme.dp(28)
-                                Layout.preferredHeight: Theme.dp(28)
-                                radius: width / 2
-                                color: statusSaveMouse.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlue
-                                ZIcon { anchors.centerIn: parent; name: "check"; size: 14; color: "#FFFFFF" }
-                                MouseArea {
-                                    id: statusSaveMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: statusCard.save()
-                                }
-                            }
-
-                            Rectangle {
-                                visible: statusCard.editingStatus
-                                Layout.preferredWidth: Theme.dp(28)
-                                Layout.preferredHeight: Theme.dp(28)
-                                radius: width / 2
-                                color: statusCancelMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
-                                ZIcon { anchors.centerIn: parent; name: "close"; size: 12; color: ThemeManager.secondaryTextColor }
-                                MouseArea {
-                                    id: statusCancelMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: statusCard.editingStatus = false
-                                }
                             }
                         }
                     }
@@ -661,7 +606,7 @@ Item {
 
                 RowLayout {
                     id: selfActionRow
-                    visible: !root.isEditing && ZaloClient.profileIsSelf
+                    visible: ZaloClient.profileIsSelf
                     Layout.fillWidth: true
                     spacing: Theme.dp(6)
 
@@ -669,15 +614,11 @@ Item {
                         Layout.fillWidth: true
                         Layout.preferredHeight: Theme.dp(36)
                         variant: "primary"
-                        iconName: "edit"
-                        text: I18n.t("Chỉnh sửa thông tin", "Edit profile")
-                        onClicked: {
-                            nameEdit.text = ZaloClient.profileDisplayName;
-                            dobEdit.text = ZaloClient.profileDob;
-                            bioEdit.text = ZaloClient.profileBio;
-                            root.editGender = ZaloClient.profileGender;
-                            root.isEditing = true;
-                        }
+                        iconName: root.isEditing ? "check" : "edit"
+                        text: root.profileSaving ? I18n.t("Đang lưu...", "Saving...")
+                              : root.isEditing ? I18n.t("Lưu", "Save") : I18n.t("Chỉnh sửa thông tin", "Edit profile")
+                        enabled: !root.profileSaving
+                        onClicked: root.isEditing ? root.saveProfile() : root.beginEditing()
                     }
 
                     ProfileIconButton {
@@ -728,7 +669,7 @@ Item {
 
                 RowLayout {
                     id: otherActionRow
-                    visible: !root.isEditing && !ZaloClient.profileIsSelf
+                    visible: !ZaloClient.profileIsSelf
                     Layout.fillWidth: true
                     spacing: Theme.dp(6)
 
@@ -820,16 +761,19 @@ Item {
                 }
 
                 ColumnLayout {
-                    visible: !root.isEditing
                     Layout.fillWidth: true
                     Layout.topMargin: Theme.dp(20)
                     spacing: 12
 
-                    UserProfileInfoRows {}
+                    UserProfileInfoRows {
+                        id: infoRows
+                        editing: root.isEditing
+                    }
 
                     Item { Layout.preferredHeight: Theme.dp(8) }
 
                     UserProfileAvatarHistory {
+                        editing: root.isEditing
                         historyModel: root.avatarHistoryModel
                         onDeleteRequested: function(photoId: string): void {
                             avatarDeleteConfirm.pendingPhotoId = photoId;
@@ -858,142 +802,6 @@ Item {
                             onReportRequested: reportConfirm.open()
                             onBlockRequested: blockConfirm.open()
                             onUnfriendRequested: unfriendConfirm.open()
-                        }
-                    }
-                }
-
-                ColumnLayout {
-                    visible: root.isEditing
-                    Layout.fillWidth: true
-                    spacing: 10
-
-                    ZText {
-                        text: I18n.t("Chỉnh sửa thông tin tài khoản", "Edit Profile")
-                        font.weight: Font.DemiBold
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 4
-                        ZText {
-                            text: I18n.t("Tên hiển thị", "Display name")
-                            font.pixelSize: Theme.fontSmall
-                            color: ThemeManager.secondaryTextColor
-                        }
-                        ZTextField {
-                            id: nameEdit
-                            Layout.fillWidth: true
-                        }
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 4
-                        ZText {
-                            text: I18n.t("Giới tính", "Gender")
-                            font.pixelSize: Theme.fontSmall
-                            color: ThemeManager.secondaryTextColor
-                        }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 12
-
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: Theme.dp(34)
-                                radius: Theme.radiusSmall
-                                color: root.editGender === 0 ? Theme.zaloBlueLight : ThemeManager.inputFillColor
-                                border.color: root.editGender === 0 ? Theme.zaloBlue : ThemeManager.controlBorderColor
-                                border.width: 1
-
-                                ZText {
-                                    anchors.centerIn: parent
-                                    text: I18n.t("Nam", "Male")
-                                    font.weight: (root.editGender === 0) ? Font.DemiBold : Font.Normal
-                                    color: root.editGender === 0 ? Theme.zaloBlueTonalText : ThemeManager.textColor
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.editGender = 0
-                                }
-                            }
-
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: Theme.dp(34)
-                                radius: Theme.radiusSmall
-                                color: root.editGender === 1 ? Theme.zaloBlueLight : ThemeManager.inputFillColor
-                                border.color: root.editGender === 1 ? Theme.zaloBlue : ThemeManager.controlBorderColor
-                                border.width: 1
-
-                                ZText {
-                                    anchors.centerIn: parent
-                                    text: I18n.t("Nữ", "Female")
-                                    font.weight: (root.editGender === 1) ? Font.DemiBold : Font.Normal
-                                    color: root.editGender === 1 ? Theme.zaloBlueTonalText : ThemeManager.textColor
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.editGender = 1
-                                }
-                            }
-                        }
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 4
-                        ZText {
-                            text: I18n.t("Ngày sinh (dd/MM/yyyy)", "Birthday (dd/MM/yyyy)")
-                            font.pixelSize: Theme.fontSmall
-                            color: ThemeManager.secondaryTextColor
-                        }
-                        ZTextField {
-                            id: dobEdit
-                            Layout.fillWidth: true
-                            placeholderText: "dd/MM/yyyy"
-                        }
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 4
-                        ZText {
-                            text: I18n.t("Tiểu sử / Giới thiệu", "Bio / Status")
-                            font.pixelSize: Theme.fontSmall
-                            color: ThemeManager.secondaryTextColor
-                        }
-                        ZTextField {
-                            id: bioEdit
-                            Layout.fillWidth: true
-                            placeholderText: I18n.t("Nhập trạng thái hoặc câu nói yêu thích…", "Enter bio or status…")
-                        }
-                    }
-
-                    Item { Layout.preferredHeight: 6 }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 10
-
-                        ZButton {
-                            Layout.fillWidth: true
-                            variant: "secondary"
-                            text: I18n.t("Hủy", "Cancel")
-                            onClicked: root.isEditing = false
-                        }
-
-                        ZButton {
-                            Layout.fillWidth: true
-                            variant: "primary"
-                            enabled: !root.profileSaving
-                            text: root.profileSaving ? I18n.t("Đang lưu...", "Saving...") : I18n.t("Lưu thay đổi", "Save")
-                            onClicked: {
-                                root.profileSaving = true;
-                                ZaloClient.updateMyProfile(nameEdit.text, root.editGender, dobEdit.text, bioEdit.text);
-                            }
                         }
                     }
                 }

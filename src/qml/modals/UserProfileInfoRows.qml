@@ -4,8 +4,44 @@ import QtQuick.Layouts
 import Zalos
 
 ColumnLayout {
+    id: infoRows
     Layout.fillWidth: true
     spacing: 12
+    property bool editing: false
+    property int genderValue: 0
+    readonly property alias birthdayText: birthdayField.text
+
+    function syncDrafts(force: bool): void {
+        infoRows.genderValue = ZaloClient.profileGender;
+        if (force || !birthdayField.activeFocus) birthdayField.text = ZaloClient.profileDob;
+    }
+
+    component GenderOption: Rectangle {
+        id: genderOption
+        property int optionValue: 0
+        property string optionLabel: ""
+        readonly property bool selected: infoRows.genderValue === genderOption.optionValue
+
+        Layout.fillWidth: true
+        Layout.preferredHeight: Theme.dp(34)
+        radius: Theme.radiusSmall
+        color: genderOption.selected ? Theme.zaloBlueLight : ThemeManager.inputFillColor
+        border.color: genderOption.selected ? Theme.zaloBlue : ThemeManager.controlBorderColor
+        border.width: 1
+
+        ZText {
+            anchors.centerIn: parent
+            text: genderOption.optionLabel
+            font.weight: genderOption.selected ? Font.DemiBold : Font.Normal
+            color: genderOption.selected ? Theme.zaloBlueTonalText : ThemeManager.textColor
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: infoRows.genderValue = genderOption.optionValue
+        }
+    }
 
     ZText {
         text: I18n.t("Thông tin cá nhân", "Personal Information")
@@ -135,6 +171,7 @@ ColumnLayout {
         }
 
         TextEdit {
+            visible: !infoRows.editing
             textFormat: TextEdit.PlainText
             Layout.fillWidth: true
             readOnly: true
@@ -148,6 +185,22 @@ ColumnLayout {
             selectionColor: ThemeManager.accentColor
             selectedTextColor: ThemeManager.selectionTextColor
             wrapMode: TextEdit.Wrap
+        }
+
+        RowLayout {
+            visible: infoRows.editing
+            Layout.fillWidth: true
+            spacing: Theme.dp(8)
+
+            GenderOption {
+                optionValue: 0
+                optionLabel: I18n.t("Nam", "Male")
+            }
+
+            GenderOption {
+                optionValue: 1
+                optionLabel: I18n.t("Nữ", "Female")
+            }
         }
     }
 
@@ -165,6 +218,7 @@ ColumnLayout {
         }
 
         TextEdit {
+            visible: !infoRows.editing
             textFormat: TextEdit.PlainText
             Layout.fillWidth: true
             readOnly: true
@@ -178,6 +232,13 @@ ColumnLayout {
             selectionColor: ThemeManager.accentColor
             selectedTextColor: ThemeManager.selectionTextColor
             wrapMode: TextEdit.Wrap
+        }
+
+        ZTextField {
+            id: birthdayField
+            visible: infoRows.editing
+            Layout.fillWidth: true
+            placeholderText: "dd/MM/yyyy"
         }
     }
 }

@@ -6,6 +6,7 @@ import Zalos
 ColumnLayout {
     id: avatarHistorySection
     required property AvatarHistoryModel historyModel
+    required property bool editing
     signal deleteRequested(photoId: string)
     visible: ZaloClient.profileIsSelf && historyModel.count > 0
     Layout.fillWidth: true
@@ -51,6 +52,7 @@ ColumnLayout {
                 }
             }
             Rectangle {
+                visible: avatarHistorySection.editing
                 anchors.top: avatarCell.top
                 anchors.right: avatarCell.right
                 width: Theme.dp(18)
