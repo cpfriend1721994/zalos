@@ -1181,19 +1181,6 @@ void ZaloClient::setPref(const QString& key, const QVariant& value, void (ZaloCl
     emit (this->*notify)();
 }
 
-void ZaloClient::loginWithPhone(const QString& phone, const QString& password, bool remember) {
-    Q_UNUSED(remember);
-    if (phone.trimmed().isEmpty() || password.isEmpty()) {
-        setLoginStatus(L("Vui lòng nhập số điện thoại và mật khẩu.", "Please enter your phone number and password."), true);
-        return;
-    }
-    setLoginStatus(L("Zalo Web hiện không cho phép đăng nhập bằng mật khẩu từ ứng dụng bên ngoài. "
-                     "Vui lòng quét mã QR hoặc dùng phiên trình duyệt.",
-                     "Zalo Web doesn't allow password sign-in from third-party apps. "
-                     "Please scan the QR code or use your browser session."),
-                   true);
-}
-
 void ZaloClient::syncFromBrowserSession() {
     m_isLoggingIn = true;
     emit loginStateChanged();

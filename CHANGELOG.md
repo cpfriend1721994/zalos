@@ -29,6 +29,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Conversation Tabs:** when Priority is split, the Other tab sits next to Priority instead of after Unread.
 - **Contacts Width:** the contacts list keeps the same width as the chat list, so switching tabs no longer resizes the bar.
 - **Contacts Detail Header:** the top bar of each contacts section is 56 dp, the same height as the chat header.
+- **Deleted Account Name:** a conversation with a deleted account shows the name "Zalo user" in conversation info, and its alias button is hidden.
+
+### Removed
+
+- **Phone Sign-In Form:** the phone number and password form on the login screen is removed. Zalo Web does not accept password sign-in from third-party apps, so sign in with the QR code or the browser-session button, which is now the only other option. Its "Other sign-in methods" heading is removed too.
 
 ### Fixed
 

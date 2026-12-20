@@ -281,15 +281,6 @@ private slots:
         client.logout();
         QCOMPARE(client.isLoggedIn(), false);
 
-        client.loginWithPhone("", "", true);
-        QCOMPARE(client.isLoggedIn(), false);
-        QVERIFY(client.hasLoginError());
-
-        client.loginWithPhone("0900000011", "ValidPassword123", true);
-        QTest::qWait(100);
-        QCOMPARE(client.isLoggedIn(), false);
-        QVERIFY(client.hasLoginError());
-
         client.refreshQrCode();
         QVERIFY(client.qrSecondsRemaining() > 0);
         QCOMPARE(client.qrMatrix().size(), client.qrSize() * client.qrSize());

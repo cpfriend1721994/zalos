@@ -2139,6 +2139,13 @@ bool ZaloClient::currentConversationIsOfficial() const {
     return isOfficialOrSystemAccount(m_currentConvId, name);
 }
 
+bool ZaloClient::currentConversationIsDeleted() const {
+    if (m_currentConvId.isEmpty() || isGroupThread(m_currentConvId) || m_friendIds.contains(m_currentConvId)) return false;
+    const Models::ConversationItem conv = m_conversationModel->conversation(m_currentConvId);
+    if (conv.id.isEmpty()) return false;
+    return m_currentConvName.trimmed().isEmpty() && conv.name.trimmed().isEmpty();
+}
+
 bool ZaloClient::currentConversationCanCall() const {
     if (m_currentConvId.isEmpty()) return false;
     if (currentConversationIsCloud() || currentConversationIsOfficial()) return false;

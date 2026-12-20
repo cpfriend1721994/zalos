@@ -913,7 +913,7 @@ Rectangle {
                         ZText {
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
-                            text: ZaloClient.currentConversationName
+                            text: ZaloClient.currentConversationIsDeleted ? I18n.t("Người dùng Zalo", "Zalo user") : ZaloClient.currentConversationName
                             font.weight: Font.DemiBold
                             font.pixelSize: Theme.fontTitle
                             wrapMode: Text.WordWrap
@@ -925,6 +925,7 @@ Rectangle {
                             id: renameButton
                             visible: root.hasConversation && !ZaloClient.currentConversationIsCloud && !ZaloClient.currentConversationIsOfficial
                                      && (!ZaloClient.currentConversationIsGroup || root.canEditGroupInfo)
+                                     && !ZaloClient.currentConversationIsDeleted
                             Layout.preferredWidth: Theme.dp(24)
                             Layout.preferredHeight: Theme.dp(24)
                             radius: width / 2

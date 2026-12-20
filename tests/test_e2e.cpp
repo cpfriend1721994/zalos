@@ -169,11 +169,6 @@ private slots:
         ZaloClient client;
         QCOMPARE(client.isLoggedIn(), false);
 
-        client.loginWithPhone("0988123456", "SecurePass123", true);
-        QCOMPARE(client.isLoggedIn(), false);
-        QVERIFY(client.hasLoginError());
-        QVERIFY(!client.loginStatusMessage().isEmpty());
-
         client.clearLoginError();
         QCOMPARE(client.hasLoginError(), false);
 

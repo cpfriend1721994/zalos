@@ -10,8 +10,6 @@ Rectangle {
     color: ThemeManager.chatBackgroundColor
 
     property int activeTab: 0
-    property bool showPassword: false
-    property bool rememberLogin: true
     property bool qrZoomOpen: false
     property bool loginNoticeVisible: false
 
@@ -57,16 +55,11 @@ Rectangle {
     readonly property bool isWide: root.width >= 680
     readonly property int requiredContentHeight: Math.ceil(mainContainer.implicitHeight + 48)
     readonly property bool qrReady: ((ZaloClient.qrImageUrl !== "") || ZaloClient.qrSize > 0) && ZaloClient.qrSecondsRemaining > 0
-    readonly property bool phoneFormValid: root.trimmedText(phoneInput.text).length >= 8 && passInput.length >= 6
 
     onQrReadyChanged: if (!qrReady) qrZoomOpen = false
     onQrZoomOpenChanged: {
         if (qrZoomOpen) qrZoomPopup.open();
         else qrZoomPopup.close();
-    }
-
-    function trimmedText(value: string): string {
-        return TextUtils.trimmed(value);
     }
 
     function switchTab(tab: int): void {
@@ -531,13 +524,6 @@ Rectangle {
                                 Layout.alignment: Qt.AlignTop
                                 spacing: 14
 
-                                ZText {
-                                    Layout.fillWidth: true
-                                    text: I18n.t("Phương thức khác", "Other sign-in methods")
-                                    font.weight: Font.DemiBold
-                                    font.pixelSize: Theme.fontSubtitle
-                                }
-
                                 ZButton {
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 40
@@ -546,166 +532,6 @@ Rectangle {
                                     onClicked: {
                                         ZaloClient.clearLoginError();
                                         ZaloClient.syncFromBrowserSession();
-                                    }
-                                }
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 10
-
-                                    Rectangle {
-                                        Layout.fillWidth: true
-                                        Layout.preferredHeight: 1
-                                        color: ThemeManager.borderColor
-                                    }
-
-                                    ZText {
-                                        text: I18n.t("hoặc số điện thoại", "or phone number")
-                                        font.pixelSize: Theme.fontCaption
-                                        color: ThemeManager.secondaryTextColor
-                                    }
-
-                                    Rectangle {
-                                        Layout.fillWidth: true
-                                        Layout.preferredHeight: 1
-                                        color: ThemeManager.borderColor
-                                    }
-                                }
-
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 10
-
-                                    Rectangle {
-                                        Layout.fillWidth: true
-                                        Layout.preferredHeight: Theme.dp(42)
-                                        radius: Theme.dp(8)
-                                        color: ThemeManager.hoverColor
-                                        border.color: phoneInput.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
-                                        border.width: 1
-
-                                        RowLayout {
-                                            anchors.fill: parent
-                                            anchors.leftMargin: 12
-                                            anchors.rightMargin: 12
-                                            spacing: 8
-
-                                            ZText {
-                                                text: "+84"
-                                                font.weight: Font.DemiBold
-                                            }
-
-                                            Rectangle {
-                                                Layout.preferredWidth: 1
-                                                Layout.preferredHeight: 18
-                                                color: ThemeManager.borderColor
-                                            }
-
-                                            TextInput {
-                                                id: phoneInput
-                                                selectionColor: ThemeManager.accentColor
-                                                selectedTextColor: ThemeManager.selectionTextColor
-                                                Layout.fillWidth: true
-                                                text: ""
-                                                color: ThemeManager.textColor
-                                                font.family: Theme.fontFamily
-                                                font.pixelSize: Theme.fontBody
-                                                inputMethodHints: Qt.ImhDialableCharactersOnly
-                                                clip: true
-                                                Keys.onReturnPressed: passInput.forceActiveFocus()
-
-                                                ZText {
-                                                    text: I18n.t("Số điện thoại", "Phone number")
-                                                    color: ThemeManager.secondaryTextColor
-                                                    visible: !phoneInput.text && !phoneInput.activeFocus
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    Rectangle {
-                                        Layout.fillWidth: true
-                                        Layout.preferredHeight: Theme.dp(42)
-                                        radius: Theme.dp(8)
-                                        color: ThemeManager.hoverColor
-                                        border.color: passInput.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
-                                        border.width: 1
-
-                                        RowLayout {
-                                            anchors.fill: parent
-                                            anchors.leftMargin: 12
-                                            anchors.rightMargin: 12
-                                            spacing: 8
-
-                                            TextInput {
-                                                id: passInput
-                                                selectionColor: ThemeManager.accentColor
-                                                selectedTextColor: ThemeManager.selectionTextColor
-                                                Layout.fillWidth: true
-                                                text: ""
-                                                echoMode: root.showPassword ? TextInput.Normal : TextInput.Password
-                                                color: ThemeManager.textColor
-                                                font.family: Theme.fontFamily
-                                                font.pixelSize: Theme.fontBody
-                                                clip: true
-
-                                                ZText {
-                                                    text: I18n.t("Mật khẩu", "Password")
-                                                    color: ThemeManager.secondaryTextColor
-                                                    visible: !passInput.text && !passInput.activeFocus
-                                                }
-
-                                                Keys.onReturnPressed: btnSubmitPhone.clicked()
-                                            }
-
-                                            Item {
-                                                Layout.preferredWidth: Theme.dp(24)
-                                                Layout.preferredHeight: Theme.dp(24)
-
-                                                ZIcon {
-                                                    anchors.centerIn: parent
-                                                    name: root.showPassword ? "eye" : "eye_off"
-                                                    size: 16
-                                                    color: ThemeManager.secondaryTextColor
-                                                }
-
-                                                MouseArea {
-                                                    id: eyeMouse
-                                                    anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onClicked: root.showPassword = !root.showPassword
-                                                    ZTip {
-                                                        shown: eyeMouse.containsMouse
-                                                        text: root.showPassword ? I18n.t("Ẩn mật khẩu", "Hide password") : I18n.t("Hiện mật khẩu", "Show password")
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    ZCheckBox {
-                                        Layout.fillWidth: true
-                                        checked: root.rememberLogin
-                                        text: I18n.t("Ghi nhớ đăng nhập trên thiết bị này", "Remember me on this device")
-                                        onToggled: function(val: bool): void { root.rememberLogin = val; }
-                                    }
-
-                                    ZButton {
-                                        id: btnSubmitPhone
-                                        Layout.fillWidth: true
-                                        Layout.preferredHeight: 40
-                                        variant: "primary"
-                                        enabled: root.phoneFormValid && !ZaloClient.isLoggingIn
-                                        text: ZaloClient.isLoggingIn
-                                              ? I18n.t("Đang xác thực thông tin...", "Verifying...")
-                                              : I18n.t("Đăng nhập với mật khẩu", "Sign in with password")
-                                        onClicked: {
-                                            if (!root.phoneFormValid || ZaloClient.isLoggingIn) {
-                                                return;
-                                            }
-                                            ZaloClient.loginWithPhone(TextUtils.trimmed(phoneInput.text), passInput.text, root.rememberLogin);
-                                        }
                                     }
                                 }
                             }

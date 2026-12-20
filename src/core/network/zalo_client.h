@@ -156,6 +156,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool currentConversationIsGroup READ currentConversationIsGroup NOTIFY currentConversationChanged FINAL)
     Q_PROPERTY(bool currentConversationIsCloud READ currentConversationIsCloud NOTIFY currentConversationChanged FINAL)
     Q_PROPERTY(bool currentConversationIsOfficial READ currentConversationIsOfficial NOTIFY currentConversationChanged FINAL)
+    Q_PROPERTY(bool currentConversationIsDeleted READ currentConversationIsDeleted NOTIFY currentConversationChanged FINAL)
     Q_PROPERTY(bool currentConversationCanCall READ currentConversationCanCall NOTIFY currentConversationChanged FINAL)
     Q_PROPERTY(bool currentConversationCanCreateGroup READ currentConversationCanCreateGroup NOTIFY currentConversationChanged FINAL)
     Q_PROPERTY(bool currentConversationCanShareContact READ currentConversationCanShareContact NOTIFY currentConversationChanged FINAL)
@@ -368,6 +369,7 @@ public:
     bool currentConversationIsGroup() const;
     bool currentConversationIsCloud() const;
     bool currentConversationIsOfficial() const;
+    bool currentConversationIsDeleted() const;
     bool currentConversationCanCall() const;
     bool currentConversationCanCreateGroup() const;
     bool currentConversationCanShareContact() const;
@@ -710,7 +712,6 @@ public:
     Q_INVOKABLE void playSoundPreview(const QString& soundType, const QString& soundKey);
     Q_INVOKABLE void stopSoundPreview();
 
-    Q_INVOKABLE void loginWithPhone(const QString& phone, const QString& password, bool remember = true);
     Q_INVOKABLE void syncFromBrowserSession();
     Q_INVOKABLE void cancelQrScan();
     Q_INVOKABLE void refreshQrCode();
