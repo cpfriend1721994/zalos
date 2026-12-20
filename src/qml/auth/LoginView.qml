@@ -9,8 +9,6 @@ Rectangle {
     objectName: "loginViewRoot"
     color: ThemeManager.chatBackgroundColor
 
-    property int activeTab: 0
-    property bool qrZoomOpen: false
     property bool loginNoticeVisible: false
 
     Component.onCompleted: ZaloClient.clearLoginError()
@@ -52,20 +50,8 @@ Rectangle {
         }
     }
 
-    readonly property bool isWide: root.width >= 680
     readonly property int requiredContentHeight: Math.ceil(mainContainer.implicitHeight + 48)
-    readonly property bool qrReady: ((ZaloClient.qrImageUrl !== "") || ZaloClient.qrSize > 0) && ZaloClient.qrSecondsRemaining > 0
-
-    onQrReadyChanged: if (!qrReady) qrZoomOpen = false
-    onQrZoomOpenChanged: {
-        if (qrZoomOpen) qrZoomPopup.open();
-        else qrZoomPopup.close();
-    }
-
-    function switchTab(tab: int): void {
-        root.activeTab = tab;
-        ZaloClient.clearLoginError();
-    }
+    readonly property real qrSide: Math.min(Theme.dp(320), loginCard.width - Theme.dp(60))
 
     component LinkText: ZText {
         id: linkText
@@ -104,7 +90,7 @@ Rectangle {
 
             ColumnLayout {
                 id: mainContainer
-                width: Math.max(0, Math.min(scrollContent.width - 32, root.isWide ? 760 : 420))
+                width: Math.max(0, Math.min(scrollContent.width - 32, 420))
                 x: Math.floor((scrollContent.width - width) / 2)
                 y: Math.max(24, Math.floor((scrollContent.height - implicitHeight) / 2))
                 spacing: 12
@@ -185,65 +171,13 @@ Rectangle {
                         anchors.margins: 20
                         spacing: 16
 
-                        RowLayout {
-                            visible: !root.isWide
+                        ColumnLayout {
                             Layout.fillWidth: true
-                            spacing: 8
-
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 34
-                                radius: 8
-                                color: root.activeTab === 0 ? Theme.zaloBlue : ThemeManager.hoverColor
-
-                                ZText {
-                                    anchors.centerIn: parent
-                                    text: I18n.t("Mã QR", "QR Code")
-                                    font.pixelSize: Theme.fontSmall
-                                    font.weight: Font.DemiBold
-                                    color: root.activeTab === 0 ? Theme.textOnColor : ThemeManager.textColor
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.switchTab(0)
-                                }
-                            }
-
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 34
-                                radius: 8
-                                color: root.activeTab === 1 ? Theme.zaloBlue : ThemeManager.hoverColor
-
-                                ZText {
-                                    anchors.centerIn: parent
-                                    text: I18n.t("Số điện thoại", "Phone number")
-                                    font.pixelSize: Theme.fontSmall
-                                    font.weight: Font.DemiBold
-                                    color: root.activeTab === 1 ? Theme.textOnColor : ThemeManager.textColor
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.switchTab(1)
-                                }
-                            }
-                        }
-
-                        GridLayout {
-                            Layout.fillWidth: true
-                            columns: root.isWide ? 3 : 1
-                            columnSpacing: 24
-                            rowSpacing: 16
+                            spacing: 16
 
                             ColumnLayout {
                                 id: qrColumn
-                                visible: root.isWide || root.activeTab === 0
                                 Layout.fillWidth: true
-                                Layout.preferredWidth: root.isWide ? 280 : -1
                                 Layout.alignment: Qt.AlignTop
                                 spacing: 12
 
@@ -264,26 +198,26 @@ Rectangle {
 
                                     Rectangle {
                                         Layout.alignment: Qt.AlignHCenter
-                                        Layout.preferredWidth: 224
+                                        Layout.preferredWidth: root.qrSide + Theme.dp(20)
                                         id: qrCardFrame
-                                        Layout.preferredHeight: qrCardColumn.implicitHeight + 20
+                                        Layout.preferredHeight: qrCardColumn.implicitHeight + Theme.dp(20)
                                         radius: 12
                                         color: "#FFFFFF"
-                                        border.color: qrHoverArea.containsMouse ? Theme.zaloBlue : ThemeManager.borderColor
-                                        border.width: qrHoverArea.containsMouse ? 2 : 1
+                                        border.color: ThemeManager.borderColor
+                                        border.width: 1
 
                                         ColumnLayout {
                                             id: qrCardColumn
                                             anchors.top: qrCardFrame.top
                                             anchors.left: qrCardFrame.left
                                             anchors.right: qrCardFrame.right
-                                            anchors.margins: 10
+                                            anchors.margins: Theme.dp(10)
                                             spacing: 6
 
                                             Item {
                                                 Layout.alignment: Qt.AlignHCenter
-                                                Layout.preferredWidth: 204
-                                                Layout.preferredHeight: 204
+                                                Layout.preferredWidth: root.qrSide
+                                                Layout.preferredHeight: root.qrSide
 
                                                 Image {
                                                     id: qrServerImage
@@ -292,8 +226,8 @@ Rectangle {
                                                     source: ZaloClient.qrImageUrl
                                                     fillMode: Image.PreserveAspectFit
                                                     asynchronous: true
-                                                    sourceSize.width: 408
-                                                    sourceSize.height: 408
+                                                    sourceSize.width: 640
+                                                    sourceSize.height: 640
                                                     smooth: true
                                                     antialiasing: true
                                                 }
@@ -355,14 +289,10 @@ Rectangle {
                                                     id: qrHoverArea
                                                     anchors.fill: parent
                                                     hoverEnabled: true
-                                                    acceptedButtons: root.qrReady ? Qt.LeftButton : Qt.NoButton
-                                                    cursorShape: root.qrReady ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                                    onClicked: if (root.qrReady) root.qrZoomOpen = true
+                                                    acceptedButtons: Qt.NoButton
                                                     ZTip {
                                                         shown: qrHoverArea.containsMouse && ZaloClient.qrSecondsRemaining > 0
-                                                        text: root.qrReady
-                                                                  ? I18n.t("Bấm để phóng to mã QR", "Click to zoom QR code")
-                                                                  : I18n.t("Mở Zalo trên điện thoại và quét mã này", "Open Zalo on your phone and scan this code")
+                                                        text: I18n.t("Mở Zalo trên điện thoại và quét mã này", "Open Zalo on your phone and scan this code")
                                                     }
                                                 }
 
@@ -422,22 +352,6 @@ Rectangle {
                                                     }
                                                 }
                                             }
-
-                                            ZText {
-                                                Layout.fillWidth: true
-                                                horizontalAlignment: Text.AlignHCenter
-                                                wrapMode: Text.WordWrap
-                                                text: I18n.t("Bấm để phóng to mã QR", "Click to zoom QR code")
-                                                font.pixelSize: Theme.fontSmall
-                                                font.weight: Font.DemiBold
-                                                color: Theme.zaloBlue
-
-                                                MouseArea {
-                                                    anchors.fill: parent
-                                                    cursorShape: root.qrReady ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                                    onClicked: if (root.qrReady) root.qrZoomOpen = true
-                                                }
-                                            }
                                         }
                                     }
 
@@ -461,7 +375,7 @@ Rectangle {
 
                                     Rectangle {
                                         Layout.alignment: Qt.AlignHCenter
-                                        Layout.preferredWidth: 224
+                                        Layout.preferredWidth: root.qrSide + Theme.dp(20)
                                         id: scannedCard
                                         Layout.preferredHeight: scannedColumn.implicitHeight + 36
                                         radius: 12
@@ -508,21 +422,6 @@ Rectangle {
                                         onActivated: ZaloClient.cancelQrScan()
                                     }
                                 }
-                            }
-
-                            Rectangle {
-                                visible: root.isWide
-                                Layout.preferredWidth: 1
-                                Layout.fillHeight: true
-                                color: ThemeManager.borderColor
-                            }
-
-                            ColumnLayout {
-                                id: directAuthColumn
-                                visible: root.isWide || root.activeTab === 1
-                                Layout.fillWidth: true
-                                Layout.alignment: Qt.AlignTop
-                                spacing: 14
 
                                 ZButton {
                                     Layout.fillWidth: true
@@ -593,104 +492,5 @@ Rectangle {
                 color: ZaloClient.hasLoginError ? Theme.badgeRed : Theme.zaloBlueTonalText
             }
         }
-    }
-
-    ZPopup {
-        id: qrZoomPopup
-        parent: T.Overlay.overlay
-        anchors.centerIn: parent
-        modal: true
-        padding: 20
-        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
-        onClosed: root.qrZoomOpen = false
-        background: Rectangle {
-            radius: 16
-            color: ThemeManager.surfaceColor
-            border.color: ThemeManager.borderColor
-            border.width: 1
-        }
-        contentItem: ColumnLayout {
-                spacing: 12
-
-                RowLayout {
-                    Layout.fillWidth: true
-
-                    ZText {
-                        Layout.fillWidth: true
-                        text: I18n.t("Quét mã QR để đăng nhập", "Scan QR code to sign in")
-                        font.pixelSize: Theme.fontSubtitle
-                        font.weight: Font.DemiBold
-                    }
-
-                    Rectangle {
-                        width: 28
-                        height: 28
-                        radius: 14
-                        color: qrCloseMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-
-                        ZText {
-                            anchors.centerIn: parent
-                            text: "✕"
-                            font.pixelSize: Theme.fontBodyLarge
-                            color: ThemeManager.secondaryTextColor
-                        }
-
-                        MouseArea {
-                            id: qrCloseMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.qrZoomOpen = false
-                        }
-                    }
-                }
-
-                Rectangle {
-                    id: qrZoomBox
-                    readonly property int qrBoxSize: Math.max(240, Math.min(root.width - 80, root.height - 180, 380))
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: qrBoxSize + 24
-                    Layout.preferredHeight: qrBoxSize + 24
-                    radius: 14
-                    color: "#FFFFFF"
-                    border.color: ThemeManager.borderColor
-                    border.width: 1
-
-                    Image {
-                        id: qrZoomServerImage
-                        anchors.centerIn: parent
-                        width: qrZoomBox.width - 24
-                        height: qrZoomBox.height - 24
-                        visible: ZaloClient.qrImageUrl !== "" && status === Image.Ready
-                        source: ZaloClient.qrImageUrl
-                        fillMode: Image.PreserveAspectFit
-                        asynchronous: true
-                        sourceSize.width: 760
-                        sourceSize.height: 760
-                        smooth: true
-                        antialiasing: true
-                    }
-
-                    Image {
-                        id: qrZoomImage
-                        anchors.centerIn: parent
-                        width: qrZoomBox.width - 24
-                        height: qrZoomBox.height - 24
-                        source: ZaloClient.qrRenderedUrl
-                        smooth: false
-                        fillMode: Image.PreserveAspectFit
-                    }
-                }
-
-                ZText {
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    text: ZaloClient.qrSecondsRemaining > 0
-                          ? I18n.t("Mã có hiệu lực trong ", "Code valid for ") + ZaloClient.qrSecondsRemaining + I18n.t(" giây", " s")
-                          : I18n.t("Mã đã hết hạn", "Code expired")
-                    font.pixelSize: Theme.fontSmall
-                    color: ZaloClient.qrSecondsRemaining > 0 ? ThemeManager.secondaryTextColor : Theme.badgeRed
-                }
-            }
     }
 }

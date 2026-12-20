@@ -167,16 +167,6 @@ private slots:
         QImage quarterImg = window->grabWindow();
         quarterImg.save(ZALOS_BUILD_DIR "/test_quarter_screen.png");
 
-        auto loginView = window->findChild<QQuickItem*>("loginViewRoot");
-        if (loginView) {
-            loginView->setProperty("activeTab", 1);
-            QTest::qWait(100);
-            QImage phoneImg = window->grabWindow();
-            phoneImg.save(ZALOS_BUILD_DIR "/test_quarter_phone.png");
-            loginView->setProperty("activeTab", 0);
-            QTest::qWait(50);
-        }
-
         window->resize(360, 420);
         QTest::qWait(100);
         QCOMPARE(window->size(), QSize(360, 420));
