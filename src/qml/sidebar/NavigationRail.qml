@@ -688,7 +688,7 @@ Rectangle {
 
                 ZMenuRow {
                     icon: "crop"
-                    label: I18n.t("Chụp vùng màn hình kèm Zalos", "Capture region with Zalos")
+                    label: I18n.t("Chụp màn hình kèm Zalos", "Capture screen with Zalos")
                     onTriggered: {
                         snipMenu.close();
                         ZaloClient.screenshot.captureRegion(false);
@@ -697,7 +697,7 @@ Rectangle {
 
                 ZMenuRow {
                     icon: "crop"
-                    label: I18n.t("Chụp vùng màn hình ẩn Zalos", "Capture region hiding Zalos")
+                    label: I18n.t("Chụp màn hình ẩn Zalos", "Capture screen hiding Zalos")
                     onTriggered: {
                         snipMenu.close();
                         ZaloClient.screenshot.captureRegion(true);

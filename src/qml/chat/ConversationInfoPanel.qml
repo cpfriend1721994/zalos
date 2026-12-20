@@ -47,8 +47,10 @@ Rectangle {
     readonly property bool showDisband: ZaloClient.currentConversationIsGroup && root.myRole === "owner"
     readonly property bool showLeave: ZaloClient.currentConversationIsGroup
     readonly property bool showDeleteHistory: root.hasConversation && !ZaloClient.currentConversationIsCloud
+    readonly property bool showBlockReport: root.hasConversation && !ZaloClient.currentConversationIsGroup
+        && !ZaloClient.currentConversationIsCloud && !ZaloClient.currentConversationIsOfficial
     readonly property int actionCount: 2 + (root.showHide ? 1 : 0) + (root.showManage ? 1 : 0) + (root.showAdd ? 1 : 0)
-        + (root.showDeleteHistory ? 1 : 0) + (root.showDisband ? 1 : 0) + (root.showLeave ? 1 : 0)
+        + (root.showDeleteHistory ? 1 : 0) + (root.showBlockReport ? 2 : 0) + (root.showDisband ? 1 : 0) + (root.showLeave ? 1 : 0)
     readonly property int actionRows: Math.max(1, Math.ceil(root.actionCount / 3))
     readonly property int actionCols: Math.max(1, Math.ceil(root.actionCount / root.actionRows))
     readonly property int quickActionCount: root.actionCols
@@ -417,6 +419,67 @@ Rectangle {
 
     function reminderMs(): real {
         return TextUtils.reminderMs(remDate.text, remTime.text);
+    }
+
+    ZConfirmDialog {
+        id: blockUserConfirm
+        objectName: "blockUserConfirmDialog"
+        maxWidth: Theme.dp(360)
+        danger: true
+        title: I18n.t("Chặn người này?", "Block this person?")
+        okText: I18n.t("Chặn", "Block")
+        onAccepted: ZaloClient.blockUser(ZaloClient.currentConversationId)
+        ZText {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: I18n.t("Người này sẽ không gửi được tin nhắn hay gọi cho bạn. Bạn có thể bỏ chặn bất cứ lúc nào.",
+                         "This person will not be able to message or call you. You can unblock at any time.")
+        }
+    }
+
+    ZPopupMenu {
+        id: reportMenu
+        objectName: "reportAbuseMenu"
+        contentItem: ColumnLayout {
+            spacing: Theme.dp(2)
+            ZMenuRow {
+                objectName: "reportReasonSensitive"
+                label: I18n.t("Nội dung nhạy cảm", "Sensitive content")
+                onTriggered: { reportMenu.close(); ZaloClient.reportAbuse(ZaloClient.currentConversationId, false, 1, ""); }
+            }
+            ZMenuRow {
+                objectName: "reportReasonAnnoy"
+                label: I18n.t("Làm phiền", "Harassment")
+                onTriggered: { reportMenu.close(); ZaloClient.reportAbuse(ZaloClient.currentConversationId, false, 2, ""); }
+            }
+            ZMenuRow {
+                objectName: "reportReasonFraud"
+                label: I18n.t("Lừa đảo", "Fraud")
+                onTriggered: { reportMenu.close(); ZaloClient.reportAbuse(ZaloClient.currentConversationId, false, 3, ""); }
+            }
+            ZMenuRow {
+                objectName: "reportReasonOther"
+                label: I18n.t("Lý do khác…", "Other reason…")
+                onTriggered: { reportMenu.close(); reportOtherConfirm.open(); }
+            }
+        }
+    }
+
+    ZConfirmDialog {
+        id: reportOtherConfirm
+        objectName: "reportOtherConfirmDialog"
+        maxWidth: Theme.dp(360)
+        danger: true
+        title: I18n.t("Báo xấu: lý do khác", "Report: other reason")
+        okText: I18n.t("Báo xấu", "Report")
+        okEnabled: TextUtils.trimmed(reportOtherInput.text) !== ""
+        onAboutToShow: reportOtherInput.text = ""
+        onAccepted: ZaloClient.reportAbuse(ZaloClient.currentConversationId, false, 0, TextUtils.trimmed(reportOtherInput.text))
+        ZTextField {
+            id: reportOtherInput
+            Layout.fillWidth: true
+            placeholderText: I18n.t("Mô tả ngắn lý do", "Briefly describe the reason")
+        }
     }
 
     ZConfirmDialog {
@@ -1042,6 +1105,21 @@ Rectangle {
                     }
 
                     QuickAction {
+                        id: blockAction
+                        objectName: "infoBlockAction"
+                        Layout.preferredWidth: root.quickActionWidth
+                        visible: root.showBlockReport
+                        actionEnabled: root.hasConversation
+                        active: ZaloClient.currentConversationBlocked
+                        iconName: "block"
+                        caption: ZaloClient.currentConversationBlocked ? I18n.t("Bỏ chặn", "Unblock") : I18n.t("Chặn", "Block")
+                        onTriggered: {
+                            if (ZaloClient.currentConversationBlocked) ZaloClient.unblockUser(ZaloClient.currentConversationId);
+                            else blockUserConfirm.open();
+                        }
+                    }
+
+                    QuickAction {
                         objectName: "infoDeleteHistoryAction"
                         Layout.preferredWidth: root.quickActionWidth
                         visible: root.showDeleteHistory
@@ -1050,6 +1128,21 @@ Rectangle {
                         iconName: "trash"
                         caption: I18n.t("Xóa hội thoại", "Delete conversation")
                         onTriggered: deleteHistoryConfirm.open()
+                    }
+
+                    QuickAction {
+                        id: reportAction
+                        objectName: "infoReportAction"
+                        Layout.preferredWidth: root.quickActionWidth
+                        visible: root.showBlockReport
+                        actionEnabled: root.hasConversation
+                        danger: true
+                        iconName: "flag"
+                        caption: I18n.t("Báo xấu", "Report")
+                        onTriggered: {
+                            PopupPlacement.placeMenuAtItem(reportMenu, reportAction, root, reportAction.width / 2, reportAction.height);
+                            reportMenu.open();
+                        }
                     }
 
                     QuickAction {
@@ -1090,7 +1183,7 @@ Rectangle {
                     Layout.rightMargin: Theme.dp(16)
                     spacing: Theme.dp(8)
 
-                    ZIcon { name: "timer"; size: 16; color: ThemeManager.iconColor }
+                    ZIcon { name: "timer"; size: 16; color: Theme.zaloBlue }
                     ZText {
                         Layout.fillWidth: true
                         text: I18n.t("Tin nhắn tự xóa", "Disappearing messages")

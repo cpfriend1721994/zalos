@@ -227,6 +227,15 @@ ColumnLayout {
         onToggled: function(value: bool): void { ZaloClient.showLabelFolders = value; }
     }
 
+    SettingsToggleRow {
+        objectName: "labelFolderCountRow"
+        visible: ZaloClient.showLabelFolders
+        Layout.fillWidth: true
+        title: I18n.t("Hiện số hội thoại trên mỗi thẻ", "Show chat count on each label")
+        checked: ZaloClient.labelFolderShowCount
+        onToggled: function(value: bool): void { ZaloClient.labelFolderShowCount = value; }
+    }
+
     Rectangle {
         visible: ZaloClient.showLabelFolders
         Layout.fillWidth: true
@@ -326,14 +335,5 @@ ColumnLayout {
                 }
             }
         }
-    }
-
-    SettingsToggleRow {
-        objectName: "labelFolderCountRow"
-        visible: ZaloClient.showLabelFolders
-        Layout.fillWidth: true
-        title: I18n.t("Hiện số hội thoại trên mỗi thẻ", "Show chat count on each label")
-        checked: ZaloClient.labelFolderShowCount
-        onToggled: function(value: bool): void { ZaloClient.labelFolderShowCount = value; }
     }
 }

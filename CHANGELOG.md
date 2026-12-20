@@ -18,17 +18,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Notification Center:** the bell in the sidebar header lists reminders in the open chat, friend requests, missed calls and unseen reactions. It has filter tabs for reminders, friend requests, missed calls and reactions (tap a tab to filter, tap again to clear), and Mark all as seen. Missed video calls have a video icon. Seen state is saved on this computer. Reminders whose time has passed are left out, and friend requests show no time because the server does not send one.
 - **Notifications While Zalos Is Open:** a new option raises notifications even while the window is focused or the open chat gets new messages. It is off by default.
 - **Encrypted Sign-In Session:** the saved sign-in session is encrypted with a key kept in your desktop keyring. Without a keyring the session is still saved with owner-only file access, and Security shows a notice.
+- **Block and Report in One-to-One Chats:** the conversation info of a one-to-one chat has Block/Unblock and Report buttons next to Delete conversation, with Block before Delete. Blocking stops messages and calls from that person. Report asks for a reason, and Other needs a short description.
 - **Screenshot Delay and Annotations:** The screenshot menu on the navigation rail can delay a capture by 0, 3 or 5 seconds. Before saving, copying or sending a capture you can draw arrows, boxes, text and pen strokes on it.
 
 ### Changed
 
 - **Sidebar Header:** the separate Create group button is gone. The Add friend button now shows a plus icon and opens a menu with Find & add friend, Create group and Join group via link.
 - **Contacts Header:** the search field and the add-friend button use the same style and height as the chat list header.
-- **Screenshot Menu:** the delay is one row on the navigation rail that cycles through 0, 3 and 5 seconds, and the region captures are named "Capture region with Zalos" and "Capture region hiding Zalos".
+- **Screenshot Menu:** the delay is one row on the navigation rail that cycles through 0, 3 and 5 seconds, and the capture rows are named "Capture screen with Zalos" and "Capture screen hiding Zalos".
 - **Notification Settings:** the extra line under the Notifications title is removed.
 - **Conversation Tabs:** when Priority is split, the Other tab sits next to Priority instead of after Unread.
 - **Contacts Width:** the contacts list keeps the same width as the chat list, so switching tabs no longer resizes the bar.
+- **Conversation Bar Settings Icon:** the Conversation bar tab in Settings uses a list icon instead of a filter icon.
 - **Contacts Detail Header:** the top bar of each contacts section is 56 dp, the same height as the chat header.
+- **Security Settings Order:** the sign-in session encryption card sits at the top of the Security tab.
+- **Stranger Settings:** the stranger message and stranger call toggles in Privacy no longer show a description line.
+- **Label Count Setting:** the "Show chat count on each label" toggle sits right below "Show labels on navigation bar".
 - **Deleted Account Name:** a conversation with a deleted account shows the name "Zalo user" in conversation info, and its alias button is hidden.
 
 ### Removed
@@ -38,7 +43,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Notification Panel Hover:** moving the pointer over the right side of the notification panel no longer opens the sidebar's filter menus behind it.
-- **Disappearing Messages Icon:** the timer icon in conversation info uses the same colour as the other icons in the panel.
+- **Disappearing Messages Icon:** the timer icon in conversation info uses the same blue as the section icons in the panel.
+- **Linked Device Icons:** the device icons in Security settings are shown bare, without a round background.
 - **Wide Photo Previews in My Documents:** photo and video previews in the My Documents list stay square, so a very wide photo is cropped to the square instead of stretching its preview over the file name and time.
 
 ### Optimized

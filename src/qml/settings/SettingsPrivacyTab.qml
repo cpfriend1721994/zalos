@@ -62,13 +62,11 @@ ColumnLayout {
     }
     SettingsToggleRow {
         title: I18n.t("Nhận tin nhắn từ người lạ", "Receive messages from strangers")
-        subtitle: I18n.t("Tắt để chỉ bạn bè mới nhắn được cho bạn", "Off: only friends can message you")
         checked: ZaloClient.receiveStrangerMessage
         onToggled: function(value: bool): void { ZaloClient.setServerSetting("receive_message", value ? 1 : 2); }
     }
     SettingsToggleRow {
         title: I18n.t("Nhận cuộc gọi từ người lạ", "Accept calls from strangers")
-        subtitle: I18n.t("Tắt để chỉ bạn bè mới gọi được cho bạn", "Off: only friends can call you")
         checked: ZaloClient.acceptStrangerCall
         onToggled: function(value: bool): void { ZaloClient.setServerSetting("accept_stranger_call", value ? 3 : 2); }
     }
