@@ -546,7 +546,7 @@ T.ApplicationWindow {
     Shortcut {
         sequences: ZaloClient.shortcuts.keySequences("app.screenshotWindow")
         enabled: mainWindow.shortcutsLive
-        onActivated: ZaloClient.screenshot.captureZalosWindow(0)
+        onActivated: ZaloClient.screenshot.captureZalosWindow()
     }
     Shortcut {
         sequences: ZaloClient.shortcuts.keySequences("app.shortcuts")

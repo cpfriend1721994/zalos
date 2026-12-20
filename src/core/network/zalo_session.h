@@ -78,7 +78,14 @@ public:
     QString send2meId() const { return m_send2meId; }
     QJsonObject loginInfo() const { return m_loginInfo; }
 
+    struct SavedCredentials {
+        QString imei;
+        QString userAgent;
+        QJsonArray cookies;
+    };
+
     bool saveCredentials(const QString& path) const;
+    static bool readCredentials(const QString& path, SavedCredentials* out);
     static bool loadCredentials(const QString& path, SessionCookieJar* jar, QString* imei, QString* userAgent);
     static void importCookies(SessionCookieJar* jar, const QJsonArray& cookies);
 

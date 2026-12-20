@@ -59,7 +59,7 @@ Item {
                 ZIcon { name: "link"; size: 20; color: Theme.zaloBlue }
                 ZText {
                     Layout.fillWidth: true
-                    text: I18n.t("Tham gia nhóm bằng link", "Join a group by link")
+                    text: I18n.t("Vào nhóm qua link", "Join group via link")
                     font.pixelSize: Theme.fontTitle
                     font.weight: Font.DemiBold
                 }

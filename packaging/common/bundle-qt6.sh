@@ -69,7 +69,7 @@ mkdir -p "${DEST_QT}/qml/QtQuick"
 for f in qmldir libqtquick2plugin.so; do
     [ -f "${QT_QML_SRC}/QtQuick/${f}" ] && cp -L "${QT_QML_SRC}/QtQuick/${f}" "${DEST_QT}/qml/QtQuick/"
 done
-for sub in Layouts Window Templates; do
+for sub in Layouts Window Templates Shapes; do
     [ -d "${QT_QML_SRC}/QtQuick/${sub}" ] && cp -a "${QT_QML_SRC}/QtQuick/${sub}" "${DEST_QT}/qml/QtQuick/"
 done
 find "${DEST_QT}/qml" -type d -name designer -prune -exec rm -rf {} +

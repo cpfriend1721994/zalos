@@ -213,6 +213,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/models/poll_view.cpp
     src/core/views/label_views.h
     src/core/views/label_views.cpp
+    src/core/views/notification_center_views.h
+    src/core/views/notification_center_views.cpp
     src/core/views/bank_views.h
     src/core/views/bank_views.cpp
     src/core/views/business_views.h
@@ -363,6 +365,8 @@ set(ZALOS_APP_SOURCES
     src/core/platform/ui_state.cpp
     src/core/platform/screenshot_service.h
     src/core/platform/screenshot_service.cpp
+    src/core/platform/screenshot_annotations.h
+    src/core/platform/screenshot_annotations.cpp
     src/core/network/sticker_store.h
     src/core/network/sticker_store.cpp
     src/core/network/pin_board.h
@@ -383,6 +387,8 @@ set(ZALOS_APP_SOURCES
     src/core/network/zalo_session.cpp
     src/core/network/zalo_session_api.cpp
     src/core/network/zalo_session_realtime.cpp
+    src/core/network/session_vault.h
+    src/core/network/session_vault.cpp
     src/core/network/protocol_health_check.h
     src/core/network/protocol_health_check.cpp
     src/core/network/zalo_client.h
@@ -636,6 +642,8 @@ qt_add_qml_module(zalos_app
         src/qml/chat/PinDetailPopup.qml
         src/qml/chat/PinMoreButton.qml
         src/qml/sidebar/CloudView.qml
+        src/qml/sidebar/NotificationCenterPane.qml
+        src/qml/sidebar/LayerTab.qml
         src/qml/modals/KikiView.qml
         src/qml/modals/BankAccountsModal.qml
         src/qml/modals/BusinessToolsModal.qml

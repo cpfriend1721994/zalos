@@ -962,6 +962,7 @@ void ZaloClient::showReactionNotification(const QString& convId, const QString& 
 }
 
 void ZaloClient::refreshUnreadReactions() {
+    emit notificationSourcesChanged();
     QStringList ids;
     QString icon;
     if (m_offlineStore && !m_currentConvId.isEmpty()) {
@@ -1956,6 +1957,7 @@ void ZaloClient::refreshFriendRequests() {
         }
         if (pruned) saveSeenFriendRequests();
         recomputeUnreadFriendRequests();
+        emit notificationSourcesChanged();
         rebuildContacts();
     });
 }

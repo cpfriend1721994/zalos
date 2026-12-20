@@ -1,6 +1,7 @@
 #include "platform/screenshot_service.h"
 
 #include "fs/file_utils.h"
+#include "platform/app_settings.h"
 #include "platform/portal_request.h"
 #include "platform/storage_manager.h"
 
@@ -33,7 +34,19 @@
 
 namespace Zalos::Core::Platform {
 
-ScreenshotService::ScreenshotService(QObject* parent) : QObject(parent) {
+namespace {
+
+int normalizedCaptureDelay(int seconds) {
+    return seconds == 3 || seconds == 5 ? seconds : 0;
+}
+
+}
+
+ScreenshotService::ScreenshotService(QObject* parent)
+    : QObject(parent), m_annotations(new ScreenshotAnnotationModel(this)) {
+    m_captureDelaySeconds = normalizedCaptureDelay(
+        AppSettings::readInt(QStringLiteral("screenshot/captureDelaySeconds"), 0));
+    connect(m_annotations, &ScreenshotAnnotationModel::stateChanged, this, &ScreenshotService::previewChanged);
     m_countdownTimer.setInterval(1000);
     connect(&m_countdownTimer, &QTimer::timeout, this, [this]() {
         if (!m_busy) {
@@ -68,6 +81,14 @@ QString ScreenshotService::L(const QString& vi, const QString& en) const {
 
 void ScreenshotService::setLanguage(const QString& language) {
     m_language = language;
+}
+
+void ScreenshotService::setCaptureDelaySeconds(int seconds) {
+    const int normalized = normalizedCaptureDelay(seconds);
+    if (normalized == m_captureDelaySeconds) return;
+    m_captureDelaySeconds = normalized;
+    AppSettings::writeInt(QStringLiteral("screenshot/captureDelaySeconds"), normalized);
+    emit captureDelayChanged();
 }
 
 void ScreenshotService::registerWindow(QQuickWindow* window) {
@@ -139,10 +160,12 @@ void ScreenshotService::startCountdown(PendingTarget target, bool hideWindow, in
     m_pendingTarget = target;
     m_pendingHideWindow = hideWindow;
     m_windowHiddenForCapture = false;
-    m_countdownSeconds = std::max(0, delaySeconds);
+    m_countdownSeconds = std::max(0, delaySeconds < 0 ? m_captureDelaySeconds : delaySeconds);
     emit stateChanged();
 
     if (m_countdownSeconds > 0) {
+        emit noticeRequested(L(QStringLiteral("Ảnh sẽ được chụp sau %1 giây"),
+                               QStringLiteral("Screenshot in %1 seconds")).arg(m_countdownSeconds));
         m_countdownTimer.start();
         return;
     }
@@ -419,6 +442,7 @@ void ScreenshotService::finishCaptureWithImage(const QImage& img, const QString&
     m_captureMode = mode;
     m_baseImage = img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     m_edits.clear();
+    m_annotations->reset();
     m_previewOpen = true;
     renderPreview();
 }
@@ -455,7 +479,7 @@ void ScreenshotService::addMosaicRect(qreal nx, qreal ny, qreal nw, qreal nh) {
     if (!m_previewOpen || m_baseImage.isNull()) return;
     const QRectF mapped = mapFromRenderedToContent(nx, ny, nw, nh);
     if (mapped.width() < 0.005 || mapped.height() < 0.005) return;
-    m_edits.append(EditOp{EditOp::Type::Mosaic, mapped});
+    m_edits.append(EditOp{EditOp::Type::Mosaic, mapped, ScreenshotAnnotationModel::nextStamp()});
     renderPreview();
 }
 
@@ -466,26 +490,34 @@ void ScreenshotService::applyCrop(qreal nx, qreal ny, qreal nw, qreal nh) {
     const QImage current = buildEditedImage();
     const QRect r = normalizedToPixelRect(mapped, current.size());
     if (r.width() < 8 || r.height() < 8) return;
-    m_edits.append(EditOp{EditOp::Type::Crop, mapped});
+    m_edits.append(EditOp{EditOp::Type::Crop, mapped, ScreenshotAnnotationModel::nextStamp()});
     renderPreview();
 }
 
 void ScreenshotService::undoEdit() {
-    if (m_edits.isEmpty()) return;
+    if (m_annotations->drafting()) return;
+    const bool hasAnnotation = m_annotations->canUndo();
+    const bool hasEdit = !m_edits.isEmpty();
+    if (!hasAnnotation && !hasEdit) return;
+    if (hasAnnotation && (!hasEdit || m_annotations->topStamp() > m_edits.constLast().stamp)) {
+        m_annotations->undo();
+        return;
+    }
     m_edits.removeLast();
     renderPreview();
 }
 
 void ScreenshotService::resetEdits() {
-    if (m_edits.isEmpty() && !m_styledFrame) return;
+    if (m_edits.isEmpty() && !m_styledFrame && !m_annotations->hasShapes()) return;
     m_edits.clear();
     m_styledFrame = false;
+    m_annotations->reset();
     renderPreview();
 }
 
 bool ScreenshotService::copyToClipboard() {
     if (m_renderedImage.isNull()) return false;
-    QGuiApplication::clipboard()->setImage(m_renderedImage);
+    QGuiApplication::clipboard()->setImage(flattenedImage());
     emit noticeRequested(L(QStringLiteral("Đã sao chép ảnh chụp vào bảng nhớ tạm"),
                            QStringLiteral("Screenshot copied to clipboard")));
     return true;
@@ -493,7 +525,7 @@ bool ScreenshotService::copyToClipboard() {
 
 void ScreenshotService::sendToChat() {
     if (m_renderedImage.isNull()) return;
-    const QString path = writeTempPng(m_renderedImage, QStringLiteral("zalos_shot_send"));
+    const QString path = writeTempPng(flattenedImage(), QStringLiteral("zalos_shot_send"));
     if (path.isEmpty()) {
         emit noticeRequested(L(QStringLiteral("Không thể lưu ảnh chụp để gửi"), QStringLiteral("Unable to save screenshot for sending")));
         return;
@@ -504,7 +536,7 @@ void ScreenshotService::sendToChat() {
 
 void ScreenshotService::addToDraft() {
     if (m_renderedImage.isNull()) return;
-    const QString path = writeTempPng(m_renderedImage, QStringLiteral("zalos_shot_draft"));
+    const QString path = writeTempPng(flattenedImage(), QStringLiteral("zalos_shot_draft"));
     if (path.isEmpty()) {
         emit noticeRequested(L(QStringLiteral("Không thể lưu ảnh chụp vào ô soạn thảo"), QStringLiteral("Unable to save screenshot to composer")));
         return;
@@ -532,7 +564,7 @@ bool ScreenshotService::saveToFile(const QString& destinationFileUrl) {
         dest += QStringLiteral(".png");
     }
     QDir().mkpath(QFileInfo(dest).absolutePath());
-    if (!m_renderedImage.save(dest)) {
+    if (!flattenedImage().save(dest)) {
         emit noticeRequested(L(QStringLiteral("Không lưu được ảnh chụp màn hình"), QStringLiteral("Couldn't save the screenshot")));
         return false;
     }
@@ -551,6 +583,7 @@ void ScreenshotService::closePreview() {
     m_renderedImage = QImage();
     m_contentNormRect = QRectF(0.0, 0.0, 1.0, 1.0);
     m_edits.clear();
+    m_annotations->reset();
     cleanupPreviewTempFiles();
     if (wasOpen) emit previewChanged();
 }
@@ -562,6 +595,7 @@ void ScreenshotService::captureFromImageForTesting(const QImage& img, const QStr
     m_captureMode = mode.isEmpty() ? QStringLiteral("window") : mode;
     m_baseImage = img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     m_edits.clear();
+    m_annotations->reset();
     m_previewOpen = true;
     renderPreview();
 }
@@ -593,6 +627,7 @@ void ScreenshotService::renderPreview() {
         m_contentNormRect = QRectF(0.0, 0.0, 1.0, 1.0);
         m_renderedImage = edited;
     }
+    m_annotations->setPlacement(m_contentNormRect, contentInBase(), m_renderedImage.size());
     const QString path = writeTempPng(m_renderedImage, QStringLiteral("zalos_shot_preview_%1").arg(++m_previewSeq));
     cleanupPreviewTempFiles();
     if (!path.isEmpty()) {
@@ -604,6 +639,30 @@ void ScreenshotService::renderPreview() {
         m_previewUrl.clear();
     }
     emit previewChanged();
+}
+
+QRectF ScreenshotService::contentInBase() const {
+    QRectF region(0.0, 0.0, 1.0, 1.0);
+    for (const EditOp& op : m_edits) {
+        if (op.type != EditOp::Type::Crop) continue;
+        region = QRectF(region.x() + op.rect.x() * region.width(),
+                        region.y() + op.rect.y() * region.height(),
+                        op.rect.width() * region.width(),
+                        op.rect.height() * region.height());
+    }
+    return region;
+}
+
+QImage ScreenshotService::flattenedImage() const {
+    if (m_renderedImage.isNull() || !m_annotations->hasShapes()) return m_renderedImage;
+    QImage out = m_renderedImage.copy();
+    const qreal dpr = m_renderedImage.devicePixelRatio();
+    out.setDevicePixelRatio(1.0);
+    QPainter painter(&out);
+    m_annotations->paintOnto(painter);
+    painter.end();
+    out.setDevicePixelRatio(dpr);
+    return out;
 }
 
 QImage ScreenshotService::buildEditedImage() const {

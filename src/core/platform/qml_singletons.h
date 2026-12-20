@@ -23,6 +23,7 @@
 #include "models/conversation_shared_model.h"
 #include "views/map_views.h"
 #include "views/label_views.h"
+#include "views/notification_center_views.h"
 #include "views/bank_views.h"
 #include "views/business_views.h"
 #include "views/settings_views.h"
@@ -595,6 +596,12 @@ struct ContactModelForeign {
 struct ConversationModelForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Models::ConversationModel)
+    QML_ANONYMOUS
+};
+
+struct NotificationCenterModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::NotificationCenterModel)
     QML_ANONYMOUS
 };
 

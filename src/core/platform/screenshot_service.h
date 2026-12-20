@@ -13,6 +13,8 @@
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
+#include "platform/screenshot_annotations.h"
+
 class QProcess;
 
 namespace Zalos::Core::Platform {
@@ -22,6 +24,7 @@ class ScreenshotService : public QObject {
     QML_ANONYMOUS
     Q_PROPERTY(bool busy READ busy NOTIFY stateChanged FINAL)
     Q_PROPERTY(int countdownSeconds READ countdownSeconds NOTIFY stateChanged FINAL)
+    Q_PROPERTY(int captureDelaySeconds READ captureDelaySeconds WRITE setCaptureDelaySeconds NOTIFY captureDelayChanged FINAL)
     Q_PROPERTY(bool previewOpen READ previewOpen NOTIFY previewChanged FINAL)
     Q_PROPERTY(QString previewUrl READ previewUrl NOTIFY previewChanged FINAL)
     Q_PROPERTY(QString previewPath READ previewPath NOTIFY previewChanged FINAL)
@@ -35,6 +38,7 @@ class ScreenshotService : public QObject {
     Q_PROPERTY(QString captureMode READ captureMode NOTIFY previewChanged FINAL)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY previewChanged FINAL)
     Q_PROPERTY(bool canReset READ canReset NOTIFY previewChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Platform::ScreenshotAnnotationModel* annotations READ annotations CONSTANT FINAL)
 
 public:
     explicit ScreenshotService(QObject* parent = nullptr);
@@ -42,6 +46,8 @@ public:
 
     bool busy() const { return m_busy; }
     int countdownSeconds() const { return m_countdownSeconds; }
+    int captureDelaySeconds() const { return m_captureDelaySeconds; }
+    void setCaptureDelaySeconds(int seconds);
     bool previewOpen() const { return m_previewOpen; }
     QString previewUrl() const { return m_previewUrl; }
     QString previewPath() const { return m_previewPath; }
@@ -55,16 +61,17 @@ public:
     int mosaicCount() const;
     bool hasCrop() const;
     QString captureMode() const { return m_captureMode; }
-    bool canUndo() const { return !m_edits.isEmpty(); }
-    bool canReset() const { return !m_edits.isEmpty() || m_styledFrame; }
+    bool canUndo() const { return !m_edits.isEmpty() || m_annotations->canUndo(); }
+    bool canReset() const { return !m_edits.isEmpty() || m_styledFrame || m_annotations->hasShapes(); }
+    ScreenshotAnnotationModel* annotations() const { return m_annotations; }
 
     void setLanguage(const QString& language);
 
     Q_INVOKABLE void registerWindow(QQuickWindow* window);
     Q_INVOKABLE void registerChatItem(QQuickItem* item);
-    Q_INVOKABLE void captureZalosWindow(int delaySeconds = 0);
-    Q_INVOKABLE void captureChatArea(int delaySeconds = 0);
-    Q_INVOKABLE void captureRegion(bool hideWindow = false, int delaySeconds = 0);
+    Q_INVOKABLE void captureZalosWindow(int delaySeconds = -1);
+    Q_INVOKABLE void captureChatArea(int delaySeconds = -1);
+    Q_INVOKABLE void captureRegion(bool hideWindow = false, int delaySeconds = -1);
     Q_INVOKABLE void addMosaicRect(qreal nx, qreal ny, qreal nw, qreal nh);
     Q_INVOKABLE void applyCrop(qreal nx, qreal ny, qreal nw, qreal nh);
     Q_INVOKABLE void undoEdit();
@@ -82,6 +89,7 @@ public slots:
 
 signals:
     void stateChanged();
+    void captureDelayChanged();
     void previewChanged();
     void hideWindowRequested();
     void restoreWindowRequested();
@@ -94,6 +102,7 @@ private:
         enum class Type { Crop, Mosaic };
         Type type;
         QRectF rect;
+        quint64 stamp{0};
     };
 
     enum class PendingTarget { None, Window, ChatArea, Region };
@@ -112,8 +121,10 @@ private:
     void cleanupPreviewTempFiles();
     void renderPreview();
     QRectF mapFromRenderedToContent(qreal nx, qreal ny, qreal nw, qreal nh) const;
+    QRectF contentInBase() const;
     QImage buildEditedImage() const;
     QImage applyStyledFrame(const QImage& source) const;
+    QImage flattenedImage() const;
     QString writeTempPng(const QImage& img, const QString& prefix) const;
 
     static QRect normalizedToPixelRect(const QRectF& norm, const QSize& size);
@@ -128,9 +139,11 @@ private:
     QString m_pendingTempFile;
     quint64 m_captureToken{0};
     quint64 m_previewSeq{0};
+    ScreenshotAnnotationModel* m_annotations{nullptr};
 
     bool m_busy{false};
     int m_countdownSeconds{0};
+    int m_captureDelaySeconds{0};
     PendingTarget m_pendingTarget{PendingTarget::None};
     bool m_pendingHideWindow{false};
     bool m_windowHiddenForCapture{false};

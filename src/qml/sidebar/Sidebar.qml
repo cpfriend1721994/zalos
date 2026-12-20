@@ -20,6 +20,7 @@ Rectangle {
     }
 
     property string filterMode: "type"
+    property bool notificationCenterOpen: false
 
     function placeFilterMenu(menu: ZPopupMenu, anchor: Item): void {
         PopupPlacement.placeDropdownMenu(menu, anchor, root, true, Theme.menuGap);
@@ -120,39 +121,14 @@ Rectangle {
         function onCountChanged(): void { pickSearchTabTimer.restart(); }
     }
 
-    component ViewCategoryTab: Item {
+    component ViewCategoryTab: LayerTab {
         id: ctab
         property string categoryKey: ""
-        property string title: ""
-        property int fontPx: Theme.fontBody
-        readonly property bool selected: ZaloClient.conversationModel.viewMode === "normal"
-                                         && ZaloClient.conversationModel.activeCategory === ctab.categoryKey
-        height: tabRow.height
-        width: ctabLabel.implicitWidth
-
-        ZText {
-            id: ctabLabel
-            anchors.centerIn: parent
-            text: ctab.title
-            font.weight: ctab.selected ? Font.DemiBold : Font.Normal
-            font.pixelSize: ctab.fontPx
-            color: ctab.selected ? Theme.zaloBlue : ThemeManager.secondaryTextColor
-        }
-
-        Rectangle {
-            anchors.bottom: ctab.bottom
-            width: ctab.width
-            height: 2
-            color: ctab.selected ? Theme.zaloBlue : "transparent"
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                ZaloClient.conversationModel.setViewMode("normal");
-                ZaloClient.conversationModel.setCategoryFilter(ctab.categoryKey);
-            }
+        selected: ZaloClient.conversationModel.viewMode === "normal"
+                  && ZaloClient.conversationModel.activeCategory === ctab.categoryKey
+        onClicked: {
+            ZaloClient.conversationModel.setViewMode("normal");
+            ZaloClient.conversationModel.setCategoryFilter(ctab.categoryKey);
         }
     }
 
@@ -222,55 +198,10 @@ Rectangle {
         opacity: 0.85
     }
 
-    component ViewTab: Item {
+    component ViewTab: LayerTab {
         id: vtab
         property string viewKey: ""
-        property string title: ""
-        property int badgeCount: 0
-        property int fontPx: Theme.fontBody
-        readonly property bool selected: ZaloClient.conversationModel.viewMode === vtab.viewKey
-        signal clicked()
-        height: tabRow.height
-        width: vtabRow.implicitWidth
-        Row {
-            id: vtabRow
-            anchors.centerIn: parent
-            spacing: Theme.dp(4)
-            ZText {
-                anchors.verticalCenter: vtabRow.verticalCenter
-                text: vtab.title
-                font.weight: vtab.selected ? Font.DemiBold : Font.Normal
-                font.pixelSize: vtab.fontPx
-                color: vtab.selected ? Theme.zaloBlue : ThemeManager.secondaryTextColor
-            }
-            Rectangle {
-                visible: vtab.badgeCount > 0
-                anchors.verticalCenter: vtabRow.verticalCenter
-                width: Math.max(Theme.dp(16), vtabBadgeText.implicitWidth + Theme.dp(8))
-                height: Theme.dp(15)
-                radius: height / 2
-                color: Theme.badgeRed
-                ZText {
-                    id: vtabBadgeText
-                    anchors.centerIn: parent
-                    text: TextUtils.numberText(vtab.badgeCount)
-                    font.weight: Font.DemiBold
-                    font.pixelSize: Theme.fontMicro
-                    color: Theme.textOnColor
-                }
-            }
-        }
-        Rectangle {
-            anchors.bottom: vtab.bottom
-            width: vtab.width
-            height: 2
-            color: vtab.selected ? Theme.zaloBlue : "transparent"
-        }
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: vtab.clicked()
-        }
+        selected: ZaloClient.conversationModel.viewMode === vtab.viewKey
     }
 
     Shortcut {
@@ -385,6 +316,49 @@ Rectangle {
                 }
 
                 Rectangle {
+                    id: notificationsButton
+                    objectName: "sidebarNotificationsButton"
+                    Layout.preferredWidth: Theme.dp(32)
+                    Layout.preferredHeight: Theme.dp(32)
+                    radius: width / 2
+                    color: notificationsMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor
+                    Behavior on color { ColorAnimation { duration: 140 } }
+                    scale: notificationsMouse.pressed ? 0.92 : (notificationsMouse.containsMouse ? 1.08 : 1.0)
+                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+                    ZIcon {
+                        anchors.centerIn: parent
+                        name: "bell"
+                        size: 18
+                        color: ThemeManager.textColor
+                    }
+                    Rectangle {
+                        id: notificationsUnseenDot
+                        objectName: "sidebarNotificationsUnseenDot"
+                        visible: ZaloClient.notificationCenter.unseenCount > 0
+                        anchors.top: notificationsButton.top
+                        anchors.right: notificationsButton.right
+                        anchors.topMargin: Theme.dp(4)
+                        anchors.rightMargin: Theme.dp(4)
+                        width: Theme.dp(8)
+                        height: Theme.dp(8)
+                        radius: width / 2
+                        color: Theme.badgeRed
+                    }
+                    MouseArea {
+                        id: notificationsMouse
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        hoverEnabled: true
+                        onClicked: root.notificationCenterOpen = true
+                        ZTip {
+                            shown: notificationsMouse.containsMouse
+                            text: I18n.t("Thông báo", "Notifications")
+                        }
+                    }
+                }
+
+                Rectangle {
+                    id: addFriendButton
                     Layout.preferredWidth: Theme.dp(32)
                     Layout.preferredHeight: Theme.dp(32)
                     radius: width / 2
@@ -395,8 +369,8 @@ Rectangle {
 
                     ZIcon {
                         anchors.centerIn: parent
-                        name: "user_add"
-                        size: 18
+                        name: "plus"
+                        size: 20
                         color: ThemeManager.textColor
                     }
 
@@ -405,58 +379,33 @@ Rectangle {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
                         hoverEnabled: true
-                        onClicked: ZaloClient.ui.openAddFriend()
+                        onClicked: friendMenu.open()
                         ZTip {
-                            shown: addFriendMouse.containsMouse
-                            text: I18n.t("Thêm bạn", "Add friend")
-                        }
-                    }
-                }
-
-                Rectangle {
-                    id: addGroupButton
-                    Layout.preferredWidth: Theme.dp(32)
-                    Layout.preferredHeight: Theme.dp(32)
-                    radius: width / 2
-                    color: addGroupMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor
-                    Behavior on color { ColorAnimation { duration: 140 } }
-                    scale: addGroupMouse.pressed ? 0.92 : (addGroupMouse.containsMouse ? 1.08 : 1.0)
-                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-
-                    ZIcon {
-                        anchors.centerIn: parent
-                        name: "group_add"
-                        size: 18
-                        color: ThemeManager.textColor
-                    }
-
-                    MouseArea {
-                        id: addGroupMouse
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        hoverEnabled: true
-                        onClicked: groupMenu.open()
-                        ZTip {
-                            shown: addGroupMouse.containsMouse && !groupMenu.opened
-                            text: I18n.t("Nhóm", "Groups")
+                            shown: addFriendMouse.containsMouse && !friendMenu.opened
+                            text: I18n.t("Thêm bạn hoặc nhóm", "Add friend or group")
                         }
                     }
 
                     ZPopupMenu {
-                        id: groupMenu
-                        y: addGroupButton.height + Theme.dp(4)
-                        x: addGroupButton.width - width
+                        id: friendMenu
+                        y: addFriendButton.height + Theme.dp(4)
+                        x: addFriendButton.width - width
                         contentItem: ColumnLayout {
                             spacing: Theme.dp(2)
                             ZMenuRow {
+                                icon: "user_add"
+                                label: I18n.t("Tìm & thêm bạn", "Find & add friend")
+                                onTriggered: { friendMenu.close(); ZaloClient.ui.openAddFriend(); }
+                            }
+                            ZMenuRow {
                                 icon: "group_add"
                                 label: I18n.t("Tạo nhóm", "Create group")
-                                onTriggered: { groupMenu.close(); ZaloClient.ui.openCreateGroup(); }
+                                onTriggered: { friendMenu.close(); ZaloClient.ui.openCreateGroup(); }
                             }
                             ZMenuRow {
                                 icon: "link"
-                                label: I18n.t("Tham gia nhóm bằng link", "Join a group by link")
-                                onTriggered: { groupMenu.close(); ZaloClient.groupAdmin.openJoin(""); }
+                                label: I18n.t("Vào nhóm qua link", "Join group via link")
+                                onTriggered: { friendMenu.close(); ZaloClient.groupAdmin.openJoin(""); }
                             }
                         }
                     }
@@ -704,19 +653,19 @@ Rectangle {
 
                     TabDivider {}
 
-                    ViewCategoryTab {
-                        categoryKey: "unread"
-                        title: tabBar.tabTitles[1]
-                    }
-
-                    TabDivider { visible: ZaloClient.splitPriorityInbox }
-
                     ViewTab {
                         visible: ZaloClient.splitPriorityInbox
                         viewKey: "archived"
                         title: tabBar.tabTitles[2]
                         badgeCount: ZaloClient.conversationModel.archivedUnreadCount
                         onClicked: ZaloClient.conversationModel.setViewMode("archived")
+                    }
+
+                    TabDivider { visible: ZaloClient.splitPriorityInbox }
+
+                    ViewCategoryTab {
+                        categoryKey: "unread"
+                        title: tabBar.tabTitles[1]
                     }
 
                     TabDivider {}
@@ -1153,5 +1102,13 @@ Rectangle {
                          "All messages in the conversations shown will be marked as read.")
         }
         onAccepted: ZaloClient.markAllConversationsRead()
+    }
+
+    NotificationCenterPane {
+        id: notificationCenterPane
+        anchors.fill: root
+        z: 4
+        visible: root.notificationCenterOpen
+        onCloseRequested: root.notificationCenterOpen = false
     }
 }

@@ -60,6 +60,7 @@ Q_MOC_INCLUDE("views/bank_views.h")
 Q_MOC_INCLUDE("views/chat_controller_views.h")
 Q_MOC_INCLUDE("views/chat_pin_views.h")
 Q_MOC_INCLUDE("views/chat_reaction_views.h")
+Q_MOC_INCLUDE("views/notification_center_views.h")
 Q_MOC_INCLUDE("views/file_state_views.h")
 Q_MOC_INCLUDE("views/label_views.h")
 Q_MOC_INCLUDE("views/social_views.h")
@@ -75,7 +76,7 @@ class AppLock; class ShortcutMap; class StorageManager; class ScreenshotService;
 namespace Zalos::Core::Views {
 class LabelRowsView; class ShortcutKeysView; class ConversationMenuState; class BankAccountListView; class QrCodeView;
 class SocialViews; class SocialUserView; class PinDetailView; class ReminderDetailView; class ReactionDetailView;
-class FileStateView; class ChatController;
+class FileStateView; class ChatController; class NotificationCenterModel;
 }
 namespace Zalos::Core::Sync { class MobileHistorySync; }
 namespace Zalos::Core::Network {
@@ -237,6 +238,8 @@ class ZaloClient : public QObject {
     Q_PROPERTY(int currentUnreadReactionCount READ currentUnreadReactionCount NOTIFY unreadReactionsChanged FINAL)
     Q_PROPERTY(QString currentUnreadReactionIcon READ currentUnreadReactionIcon NOTIFY unreadReactionsChanged FINAL)
     Q_PROPERTY(bool notifySound READ notifySound WRITE setNotifySound NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool notifyWhileOpen READ notifyWhileOpen WRITE setNotifyWhileOpen NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Views::NotificationCenterModel* notificationCenter READ notificationCenter CONSTANT FINAL)
     Q_PROPERTY(bool antiPeeking READ antiPeeking WRITE setAntiPeeking NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool hideStrangers READ hideStrangers WRITE setHideStrangers NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString defaultReaction READ defaultReaction WRITE setDefaultReaction NOTIFY settingsChanged FINAL)
@@ -260,6 +263,8 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QString conversationLabelStyle READ conversationLabelStyle WRITE setConversationLabelStyle NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString currentDeviceSummary READ currentDeviceSummary CONSTANT FINAL)
     Q_PROPERTY(bool composerCompact READ composerCompact WRITE setComposerCompact NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(QString sendKey READ sendKey WRITE setSendKey NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(QString composerSendHint READ composerSendHint NOTIFY composerSendHintChanged FINAL)
     Q_PROPERTY(QString mapProvider READ mapProvider WRITE setMapProvider NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool showBusinessButton READ showBusinessButton WRITE setShowBusinessButton NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool showKikiButton READ showKikiButton WRITE setShowKikiButton NOTIFY settingsChanged FINAL)
@@ -590,6 +595,9 @@ public:
     QVariantList scheduledMessages() const;
     bool historyExhausted() const { return m_historyExhausted.contains(m_currentConvId); }
     void setNotifySound(bool val);
+    bool notifyWhileOpen() const { return m_notifyWhileOpen; }
+    void setNotifyWhileOpen(bool val);
+    Zalos::Core::Views::NotificationCenterModel* notificationCenter() const { return m_notificationCenter; }
 
     QString ownMessageSide() const { return m_ownMessageSide; }
     void setOwnMessageSide(const QString& side);
@@ -613,6 +621,9 @@ public:
     QString currentDeviceSummary() const;
     bool composerCompact() const { return m_composerCompact; }
     Q_INVOKABLE void setComposerCompact(bool val);
+    QString sendKey() const { return m_sendKey; }
+    void setSendKey(const QString& key);
+    QString composerSendHint() const;
     QString mapProvider() const { return m_mapProvider; }
     Q_INVOKABLE void setMapProvider(const QString& provider);
     void setShowLabelFolders(bool val);
@@ -807,6 +818,8 @@ public:
     QVariantList reminders() const { return m_reminders; }
     Q_INVOKABLE void loadReminders();
     Q_INVOKABLE void createReminder(const QString& title, qint64 startTimeMs, const QString& emoji, int repeat);
+    Q_INVOKABLE void remindMessage(const QString& msgId, const QString& preset);
+    Q_INVOKABLE bool reminderPresetAvailable(const QString& preset) const;
     Q_INVOKABLE void removeReminder(const QString& reminderId);
     Q_INVOKABLE void editReminder(const QString& reminderId, const QString& title, qint64 startTimeMs, const QString& emoji, int repeat);
     Q_INVOKABLE void openReminderDetail(const QString& reminderId);
@@ -1108,6 +1121,7 @@ signals:
     void hiddenFlowRequested(const QString& flow, const QString& convId, const QString& convName, bool bypass);
     void remindersChanged();
     void reminderDetailChanged();
+    void notificationSourcesChanged();
     void loginStateChanged();
     void restoringSessionChanged();
     void userProfileChanged();
@@ -1126,6 +1140,7 @@ signals:
     void reactionJumpRequested(const QString& msgId);
     void composerStateChanged();
     void appLanguageChanged();
+    void composerSendHintChanged();
     void connectionStateChanged(bool connected);
     void stickerRevisionChanged();
     void brokenMediaChanged();
@@ -1190,6 +1205,7 @@ private Q_SLOTS:
 
 private:
     friend class MessageParser;
+    friend class Views::NotificationCenterModel;
 
     struct Profile {
         QString name;
@@ -1246,6 +1262,8 @@ private:
     void onSessionLoggedIn();
     void onSessionLoginFailed(const QString& reason);
     void onSessionLoginUnavailable(const QString& reason);
+    void onSavedSessionUnavailable();
+    void leaveOfflineCache();
     void watchConnectivity();
     void scheduleReconnectProbe();
     void loadAccountData(bool silent = false);
@@ -1571,6 +1589,7 @@ private:
     QString m_remindersConvId;
     QVariantMap m_reminderDetail;
     Zalos::Core::Views::ReminderDetailView* m_reminderDetailView{nullptr};
+    Zalos::Core::Views::NotificationCenterModel* m_notificationCenter{nullptr};
     void mergeReminderDetail(const QVariantMap& fields);
     void loadReminderResponses(const QString& reminderId);
     QHash<QString, QString> m_aliases;
@@ -1741,6 +1760,7 @@ private:
     QString m_currentUnreadReactionIcon;
     static constexpr qint64 kReactionNotifyWindowMs = 120000;
     bool m_notifySound{false};
+    bool m_notifyWhileOpen{false};
     bool m_antiPeeking{false};
     bool m_hideStrangers{false};
     QString m_ownMessageSide{QStringLiteral("right")};
@@ -1753,6 +1773,7 @@ private:
     QString m_conversationLabelStyle{QStringLiteral("icon")};
     bool m_labelFolderShowCount{false};
     bool m_composerCompact{true};
+    QString m_sendKey{QStringLiteral("enter")};
     QString m_mapProvider{QStringLiteral("google")};
     bool m_showBusinessButton{true};
     bool m_showKikiButton{true};

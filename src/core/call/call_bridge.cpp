@@ -103,6 +103,10 @@ QProcessEnvironment CallBridge::engineEnvironment(QProcessEnvironment base, cons
 
 namespace {
 
+constexpr qint64 kSpeakerHoldMs = 2000;
+constexpr qint64 kSpeakerSwitchGapMs = 3000;
+constexpr qsizetype kQuickReplyChoiceLimit = 5;
+
 QVector<int> diffGroupTileRoles(const GroupCallTileItem& a, const GroupCallTileItem& b) {
     QVector<int> roles;
     if (a.sid != b.sid) roles << GroupCallTileModel::SidRole;
@@ -114,12 +118,19 @@ QVector<int> diffGroupTileRoles(const GroupCallTileItem& a, const GroupCallTileI
     if (a.memberState != b.memberState) roles << GroupCallTileModel::MemberStateRole;
     if (a.muted != b.muted) roles << GroupCallTileModel::MutedRole;
     if (a.stripIndex != b.stripIndex) roles << GroupCallTileModel::StripIndexRole;
+    if (a.speaking != b.speaking) roles << GroupCallTileModel::SpeakingRole;
     return roles;
 }
 
 }
 
-GroupCallTileModel::GroupCallTileModel(QObject* parent) : QAbstractListModel(parent) {}
+GroupCallTileModel::GroupCallTileModel(QObject* parent) : QAbstractListModel(parent) {
+    m_clock.start();
+    m_speakerChangeMs = -kSpeakerSwitchGapMs;
+    m_speakerTimer = new QTimer(this);
+    m_speakerTimer->setSingleShot(true);
+    connect(m_speakerTimer, &QTimer::timeout, this, [this] { maybeSwitchSpeaker(); });
+}
 
 int GroupCallTileModel::rowCount(const QModelIndex& parent) const {
     return parent.isValid() ? 0 : static_cast<int>(m_items.size());
@@ -138,6 +149,7 @@ QVariant GroupCallTileModel::data(const QModelIndex& index, int role) const {
     case MemberStateRole: return item.memberState;
     case MutedRole: return item.muted;
     case StripIndexRole: return item.stripIndex;
+    case SpeakingRole: return item.speaking;
     default: return {};
     }
 }
@@ -152,7 +164,8 @@ QHash<int, QByteArray> GroupCallTileModel::roleNames() const {
         {SharedRole, "shared"},
         {MemberStateRole, "memberState"},
         {MutedRole, "muted"},
-        {StripIndexRole, "stripIndex"}
+        {StripIndexRole, "stripIndex"},
+        {SpeakingRole, "speaking"}
     };
     return kRoles;
 }
@@ -160,7 +173,72 @@ QHash<int, QByteArray> GroupCallTileModel::roleNames() const {
 int GroupCallTileModel::focusSid() const {
     if (m_viewMode == QLatin1String("spotlight")) return m_pinnedSid;
     if (m_viewMode == QLatin1String("auto")) return m_presenterSid;
+    if (m_viewMode == QLatin1String("speaker")) return m_speakerFocusSid;
     return 0;
+}
+
+void GroupCallTileModel::setLayoutMode(const QString& mode) {
+    if (mode == QLatin1String("grid")) {
+        showAll();
+        return;
+    }
+    if (mode != QLatin1String("auto") && mode != QLatin1String("speaker")) return;
+    if (m_viewMode == mode && m_pinnedSid == 0) return;
+    m_viewMode = mode;
+    m_pinnedSid = 0;
+    m_speakerFocusSid = 0;
+    applyStripAndLayout();
+    maybeSwitchSpeaker();
+}
+
+void GroupCallTileModel::noteSpeaking(int sid, bool on) {
+    if (sid <= 0) return;
+    if (m_speakingSids.contains(sid) == on) return;
+    if (on) {
+        m_speakingSids.insert(sid);
+        m_latestSpeakerSid = sid;
+        m_latestSpeakStartMs = nowMs();
+    } else {
+        m_speakingSids.remove(sid);
+    }
+    setSpeakingFlag(sid, on);
+    if (on) maybeSwitchSpeaker();
+}
+
+void GroupCallTileModel::setSpeakingFlag(int sid, bool on) {
+    for (int row = 0; row < m_items.size(); ++row) {
+        if (m_items.at(row).sid != sid) continue;
+        if (m_items.at(row).speaking == on) return;
+        m_items[row].speaking = on;
+        emit dataChanged(index(row), index(row), {SpeakingRole});
+        return;
+    }
+}
+
+bool GroupCallTileModel::hasTile(int sid) const {
+    for (const GroupCallTileItem& item : m_items) {
+        if (item.sid == sid) return true;
+    }
+    return false;
+}
+
+void GroupCallTileModel::maybeSwitchSpeaker() {
+    if (m_viewMode != QLatin1String("speaker")) return;
+    const int target = m_latestSpeakerSid;
+    if (target <= 0 || target == m_speakerFocusSid || !m_speakingSids.contains(target) || !hasTile(target)) {
+        m_speakerTimer->stop();
+        return;
+    }
+    const qint64 now = nowMs();
+    const qint64 readyAt = qMax(m_latestSpeakStartMs + kSpeakerHoldMs, m_speakerChangeMs + kSpeakerSwitchGapMs);
+    if (now < readyAt) {
+        m_speakerTimer->start(static_cast<int>(readyAt - now));
+        return;
+    }
+    m_speakerTimer->stop();
+    m_speakerFocusSid = target;
+    m_speakerChangeMs = now;
+    applyStripAndLayout();
 }
 
 void GroupCallTileModel::pinTile(int sid) {
@@ -263,6 +341,7 @@ void GroupCallTileModel::setTiles(QVector<GroupCallTileItem> next) {
         m_pinnedSid = 0;
         m_viewMode = QStringLiteral("auto");
         m_presenterSid = 0;
+        m_speakerTimer->stop();
     } else {
         if (presenter != 0 && presenter != m_presenterSid) {
             m_pinnedSid = 0;
@@ -274,6 +353,17 @@ void GroupCallTileModel::setTiles(QVector<GroupCallTileItem> next) {
             m_viewMode = QStringLiteral("auto");
         }
     }
+
+    QSet<int> present;
+    for (const GroupCallTileItem& item : std::as_const(next)) present.insert(item.sid);
+    QSet<int> speaking;
+    for (const int sid : std::as_const(m_speakingSids)) {
+        if (present.contains(sid)) speaking.insert(sid);
+    }
+    m_speakingSids = std::move(speaking);
+    if (!present.contains(m_latestSpeakerSid)) m_latestSpeakerSid = 0;
+    if (!present.contains(m_speakerFocusSid)) m_speakerFocusSid = 0;
+    for (GroupCallTileItem& item : next) item.speaking = m_speakingSids.contains(item.sid);
 
     const int curFocusSid = focusSid();
     const bool curSpotlight = (curFocusSid != 0);
@@ -316,6 +406,7 @@ void GroupCallTileModel::setTiles(QVector<GroupCallTileItem> next) {
         || prevPresenterSid != m_presenterSid || prevFocusSid != curFocusSid) {
         emit layoutChanged();
     }
+    maybeSwitchSpeaker();
     updateFeatured();
 }
 
@@ -652,6 +743,12 @@ void CallBridge::setLocalUser(const QString& uid, const QString& name, const QSt
 
 void CallBridge::setProfileResolver(std::function<QPair<QString, QString>(const QString&)> resolver) {
     m_resolver = std::move(resolver);
+}
+
+void CallBridge::setQuickReplyPort(std::function<QVariantList()> quickMessages,
+                                   std::function<bool(const QString& convId, const QString& text)> sendText) {
+    m_quickMessagesSource = std::move(quickMessages);
+    m_quickReplySender = std::move(sendText);
 }
 
 void CallBridge::setGroupInfoResolver(std::function<QVariantMap(const QString& convId)> resolver) {
@@ -1935,6 +2032,8 @@ void CallBridge::onUiMessage(const QJsonObject& msg) {
             m_micLevel = lvl;
             emit micStateChanged();
         }
+    } else if (type == "speaking") {
+        m_groupTileModel->noteSpeaking(msg.value("src").toInt(), msg.value("on").toBool());
     } else if (type == "keyframe") {
         if (m_cameraSender) m_cameraSender->requestKeyFrame();
     } else if (type == "close") {
@@ -2164,6 +2263,36 @@ void CallBridge::accept(bool camStartOff) {
     emit cameraStateChanged();
 }
 void CallBridge::reject() { sendUi({{"action", "reject"}}); }
+
+QVariantList CallBridge::quickReplyChoices() const {
+    QVariantList choices;
+    if (!m_quickMessagesSource) return choices;
+    for (const QVariant& item : m_quickMessagesSource()) {
+        if (choices.size() >= kQuickReplyChoiceLimit) break;
+        choices.append(item);
+    }
+    return choices;
+}
+
+void CallBridge::rejectWithQuickReply(qint64 quickMessageId) {
+    if (phase() != QLatin1String("incoming") || isGroup()) return;
+    const QString convId = peerUid();
+    QString text;
+    if (m_quickMessagesSource) {
+        for (const QVariant& item : m_quickMessagesSource()) {
+            const QVariantMap entry = item.toMap();
+            if (entry.value(QStringLiteral("id")).toLongLong() != quickMessageId) continue;
+            text = entry.value(QStringLiteral("text")).toString();
+            break;
+        }
+    }
+    if (convId.isEmpty() || text.isEmpty() || !m_quickReplySender) {
+        emit quickReplyFailed();
+        return;
+    }
+    if (!m_quickReplySender(convId, text)) return;
+    reject();
+}
 
 void CallBridge::hangup() {
     if (phase() == QLatin1String("ended")) {

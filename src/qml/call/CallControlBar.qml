@@ -1,5 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Layouts
+import QtQuick.Templates as T
 import Zalos
 
 Rectangle {
@@ -8,6 +10,8 @@ Rectangle {
     required property bool deviceMenuOpen
     required property bool screenShareOn
     required property bool screenSharePending
+    property list<var> quickReplies: []
+    property Item quickReplyAnchor: null
     signal deviceMenuToggleRequested()
 
     readonly property bool active: bar.phase === "connected" || bar.phase === "connecting" || bar.phase === "outgoing"
@@ -15,6 +19,20 @@ Rectangle {
     gradient: Gradient {
         GradientStop { position: 0.0; color: "#00000000" }
         GradientStop { position: 1.0; color: "#73000000" }
+    }
+
+    onPhaseChanged: quickReplyMenu.close()
+
+    function openQuickReplyMenu(anchor: Item): void {
+        bar.quickReplyAnchor = anchor;
+        bar.quickReplies = ZaloClient.calls.quickReplyChoices();
+        bar.placeQuickReplyMenu();
+        quickReplyMenu.open();
+    }
+
+    function placeQuickReplyMenu(): void {
+        if (bar.quickReplyAnchor === null) return;
+        PopupPlacement.placeMenuAtItem(quickReplyMenu, bar.quickReplyAnchor, T.Overlay.overlay, 0, -Theme.dp(6));
     }
 
     component PillButton: Item {
@@ -119,6 +137,14 @@ Rectangle {
             tip: I18n.t("Từ chối", "Decline")
             onClicked: ZaloClient.calls.reject()
         }
+        PillButton {
+            id: quickReplyBtn
+            objectName: "callQuickReplyBtn"
+            visible: bar.phase === "incoming" && !ZaloClient.calls.isGroup
+            icon: "arrow_up"
+            tip: I18n.t("Từ chối và gửi tin nhắn nhanh", "Decline and send a quick message")
+            onClicked: bar.openQuickReplyMenu(quickReplyBtn)
+        }
         CircleButton {
             visible: bar.phase === "incoming" && ZaloClient.calls.canAnswer && ZaloClient.calls.isVideo
             icon: "phone"
@@ -205,6 +231,44 @@ Rectangle {
             icon: bar.phase === "ended" ? "close" : "call_end"
             tip: bar.phase === "ended" ? I18n.t("Đóng", "Close") : I18n.t("Kết thúc", "End call")
             onClicked: ZaloClient.calls.hangup()
+        }
+    }
+
+    ZPopupMenu {
+        id: quickReplyMenu
+        objectName: "callQuickReplyMenu"
+        parent: T.Overlay.overlay
+        onWidthChanged: bar.placeQuickReplyMenu()
+        onHeightChanged: bar.placeQuickReplyMenu()
+        contentItem: ColumnLayout {
+            spacing: 0
+
+            ZText {
+                Layout.fillWidth: true
+                Layout.margins: Theme.dp(8)
+                visible: bar.quickReplies.length === 0
+                wrapMode: Text.Wrap
+                color: ThemeManager.secondaryTextColor
+                text: I18n.t("Chưa có tin nhắn nhanh", "No quick messages yet")
+            }
+
+            Repeater {
+                model: bar.quickReplies
+                delegate: ZMenuRow {
+                    id: replyRow
+                    required property var modelData
+                    QuickMessageView {
+                        id: replyView
+                        source: replyRow.modelData
+                    }
+                    Layout.fillWidth: true
+                    label: replyView.text
+                    onTriggered: {
+                        ZaloClient.calls.rejectWithQuickReply(replyView.quickId);
+                        quickReplyMenu.close();
+                    }
+                }
+            }
         }
     }
 }

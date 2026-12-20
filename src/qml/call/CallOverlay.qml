@@ -811,6 +811,15 @@ Item {
             }
 
             OverlayActionButton {
+                id: callGroupLayoutBtn
+                objectName: "callGroupLayoutBtn"
+                visible: root.groupVideoShown
+                iconName: "sidebar_panel"
+                text: I18n.t("Bố cục", "Layout")
+                onClicked: groupVideoGrid.openLayoutMenu(callGroupLayoutBtn)
+            }
+
+            OverlayActionButton {
                 id: callHideTrayBtn
                 objectName: "callHideTrayBtn"
                 iconName: "window_minimize"

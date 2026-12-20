@@ -65,10 +65,6 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 4
         SettingsSectionTitle { text: I18n.t("Thông báo", "Notifications") }
-        SettingsSectionHint {
-            text: I18n.t("Nhận thông báo mỗi khi có tin nhắn mới",
-                         "Get notified whenever a new message arrives")
-        }
     }
 
     RowLayout {
@@ -168,6 +164,15 @@ ColumnLayout {
         }
 
         Item { Layout.fillWidth: true }
+    }
+
+    SettingsToggleRow {
+        objectName: "notifyWhileOpenToggle"
+        title: I18n.t("Thông báo cả khi đang mở Zalos", "Notify even while Zalos is open")
+        subtitle: I18n.t("Báo tin nhắn mới kể cả khi Zalos đang hiển thị trên màn hình",
+                         "Show new messages even while Zalos is on screen")
+        checked: ZaloClient.notifyWhileOpen
+        onToggled: function(value: bool): void { ZaloClient.notifyWhileOpen = value; }
     }
 
     SettingsToggleRow {

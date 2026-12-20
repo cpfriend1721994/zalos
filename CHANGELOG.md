@@ -9,8 +9,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.6.5] - 2026-12-20
 
+### Added
+
+- **Quick Reply When Declining Calls:** decline a one-to-one incoming call with one of your quick messages from the arrow beside Decline. The message goes to the caller; if it can't be sent, the call keeps ringing.
+- **Speaker Layout in Group Calls:** a Speaker layout puts the person who is talking in the main tile, and the speaker's tile gets a green border. Choose Auto, Speaker or Grid from the Layout menu.
+- **Remind Me from a Message:** text messages in the open chat have a Remind me menu with +10 minutes, +1 hour, tonight at 21:00 and tomorrow at 08:00.
+- **Send With Ctrl+Enter:** Settings › Chat can send with Ctrl+Enter, so Enter starts a new line. Enter stays the default.
+- **Notification Center:** the bell in the sidebar header lists reminders in the open chat, friend requests, missed calls and unseen reactions. It has filter tabs for reminders, friend requests, missed calls and reactions (tap a tab to filter, tap again to clear), and Mark all as seen. Missed video calls have a video icon. Seen state is saved on this computer. Reminders whose time has passed are left out, and friend requests show no time because the server does not send one.
+- **Notifications While Zalos Is Open:** a new option raises notifications even while the window is focused or the open chat gets new messages. It is off by default.
+- **Encrypted Sign-In Session:** the saved sign-in session is encrypted with a key kept in your desktop keyring. Without a keyring the session is still saved with owner-only file access, and Security shows a notice.
+- **Screenshot Delay and Annotations:** The screenshot menu on the navigation rail can delay a capture by 0, 3 or 5 seconds. Before saving, copying or sending a capture you can draw arrows, boxes, text and pen strokes on it.
+
+### Changed
+
+- **Sidebar Header:** the separate Create group button is gone. The Add friend button now shows a plus icon and opens a menu with Find & add friend, Create group and Join group via link.
+- **Contacts Header:** the search field and the add-friend button use the same style and height as the chat list header.
+- **Screenshot Menu:** the delay is one row on the navigation rail that cycles through 0, 3 and 5 seconds, and the region captures are named "Capture region with Zalos" and "Capture region hiding Zalos".
+- **Notification Settings:** the extra line under the Notifications title is removed.
+- **Conversation Tabs:** when Priority is split, the Other tab sits next to Priority instead of after Unread.
+- **Contacts Width:** the contacts list keeps the same width as the chat list, so switching tabs no longer resizes the bar.
+- **Contacts Detail Header:** the top bar of each contacts section is 56 dp, the same height as the chat header.
+
 ### Fixed
 
+- **Notification Panel Hover:** moving the pointer over the right side of the notification panel no longer opens the sidebar's filter menus behind it.
+- **Disappearing Messages Icon:** the timer icon in conversation info uses the same colour as the other icons in the panel.
 - **Wide Photo Previews in My Documents:** photo and video previews in the My Documents list stay square, so a very wide photo is cropped to the square instead of stretching its preview over the file name and time.
 
 ### Optimized

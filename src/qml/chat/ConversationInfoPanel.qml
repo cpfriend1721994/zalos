@@ -1089,7 +1089,7 @@ Rectangle {
                     Layout.rightMargin: Theme.dp(16)
                     spacing: Theme.dp(8)
 
-                    ZIcon { name: "timer"; size: 16; color: ThemeManager.accentTonalTextColor }
+                    ZIcon { name: "timer"; size: 16; color: ThemeManager.iconColor }
                     ZText {
                         Layout.fillWidth: true
                         text: I18n.t("Tin nhắn tự xóa", "Disappearing messages")

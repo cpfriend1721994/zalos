@@ -10,6 +10,7 @@ Rectangle {
 
     readonly property string activeCategory: ZaloClient.contactModel.activeCategory
     readonly property bool compact: width < 620
+    readonly property real listWidth: Math.max(Theme.dp(260), Math.min(Theme.sidebarWidth, Math.round((Window.window ? Window.window.width : 1000) * 0.34)))
     readonly property bool showSections: root.activeCategory !== "invites" && root.activeCategory !== "deleted"
     property string invitesTab: "received"
     readonly property bool showingSentRequests: root.activeCategory === "invites" && root.invitesTab === "sent"
@@ -154,9 +155,9 @@ Rectangle {
         Rectangle {
             id: listPane
             visible: !root.compact
-            Layout.preferredWidth: Theme.sidebarWidth
-            Layout.minimumWidth: 260
-            Layout.maximumWidth: 360
+            Layout.preferredWidth: root.listWidth
+            Layout.minimumWidth: Theme.dp(260)
+            Layout.maximumWidth: Theme.dp(390)
             Layout.fillHeight: true
             color: ThemeManager.surfaceColor
 
@@ -174,22 +175,24 @@ Rectangle {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Theme.dp(60)
-                    Layout.leftMargin: Theme.dp(12)
+                    Layout.preferredHeight: Theme.dp(64)
+                    Layout.leftMargin: Theme.dp(16)
                     Layout.rightMargin: Theme.dp(12)
-                    spacing: Theme.dp(8)
+                    spacing: Theme.dp(4)
 
                     ZSearchField {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: Theme.dp(36)
+                        Layout.preferredHeight: Theme.dp(32)
                         cornerRadius: Theme.dp(8)
-                        fillColor: ThemeManager.hoverColor
-                        borderWidth: 0
+                        fillColor: ThemeManager.inputFillColor
+                        focusFillColor: ThemeManager.surfaceColor
+                        idleBorderColor: "transparent"
                         iconSize: 14
-                        iconGap: Theme.dp(16)
-                        endInset: Theme.dp(20)
+                        iconGap: Theme.dp(6)
+                        font.pixelSize: Theme.fontSmall
                         placeholderText: I18n.t("Tìm kiếm", "Search")
                         placeholderTextColor: ThemeManager.secondaryTextColor
+                        placeholderOnFocus: false
                         onSearchRequested: function(query: string): void { ZaloClient.contactModel.setSearchFilter(query); }
                     }
 
@@ -197,19 +200,23 @@ Rectangle {
                         Layout.preferredWidth: Theme.dp(32)
                         Layout.preferredHeight: Theme.dp(32)
                         radius: width / 2
-                        color: addMouse.containsMouse ? root.hoverColor() : ThemeManager.hoverClearColor
-                        ZIcon { anchors.centerIn: parent; name: "user_add"; size: 18; color: ThemeManager.textColor }
+                        color: addMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor
+                        Behavior on color { ColorAnimation { duration: 140 } }
+                        scale: addMouse.pressed ? 0.92 : (addMouse.containsMouse ? 1.08 : 1.0)
+                        Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+
+                        ZIcon { anchors.centerIn: parent; name: "user_add"; size: 20; color: ThemeManager.textColor }
+
                         MouseArea {
                             id: addMouse
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: ZaloClient.ui.openAddFriend()
-                        }
-                        ZTip {
-                            shown: addMouse.containsMouse
-                            openDelay: 400
-                            text: I18n.t("Thêm bạn", "Add friend")
+                            ZTip {
+                                shown: addMouse.containsMouse
+                                text: I18n.t("Thêm bạn", "Add friend")
+                            }
                         }
                     }
                 }
@@ -275,7 +282,7 @@ Rectangle {
                 Rectangle {
                     id: detailHeader
                     Layout.fillWidth: true
-                    implicitHeight: Math.max(Theme.dp(64), headerRow.implicitHeight + Theme.dp(12))
+                    implicitHeight: Math.max(Theme.dp(56), headerRow.implicitHeight + Theme.dp(12))
                     color: ThemeManager.surfaceColor
 
                     Rectangle {

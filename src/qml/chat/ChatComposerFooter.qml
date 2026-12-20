@@ -23,7 +23,7 @@ Rectangle {
 
         ZText {
             Layout.fillWidth: true
-            text: I18n.t("Nhấn Enter để gửi, Shift + Enter để xuống dòng", "Press Enter to send, Shift + Enter for new line")
+            text: ZaloClient.composerSendHint
             elide: Text.ElideRight
             font.pixelSize: Theme.fontCaption
             color: ThemeManager.secondaryTextColor

@@ -6,13 +6,13 @@
 #include "realtime_socket.h"
 #include "url_policy.h"
 #include "zalo_crypto.h"
+#include "session_vault.h"
 #include "core/platform/memory_tuning.h"
 
 #include <QDateTime>
 #include <QStandardPaths>
 #include <QDir>
 #include <QFile>
-#include <QFileDevice>
 #include <QFileInfo>
 #include <QHttpMultiPart>
 #include <QImageReader>
@@ -26,7 +26,6 @@
 #include <QPointer>
 #include <QScopeGuard>
 #include <QSslConfiguration>
-#include <QSaveFile>
 #include <QRegularExpression>
 #include <QThreadPool>
 #include <QUrl>
@@ -226,22 +225,27 @@ bool ZaloSession::saveCredentials(const QString& path) const {
         cookies.append(obj);
     }
     const QJsonObject root{{"imei", m_imei}, {"userAgent", m_userAgent}, {"cookies", cookies}};
+    return SessionVault::writeFile(path, QJsonDocument(root).toJson(QJsonDocument::Compact));
+}
 
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly)) return false;
-    file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-    file.write(QJsonDocument(root).toJson(QJsonDocument::Compact));
-    return file.commit();
+bool ZaloSession::readCredentials(const QString& path, SavedCredentials* out) {
+    bool ok = false;
+    const QJsonObject root = QJsonDocument::fromJson(SessionVault::readFile(path, &ok)).object();
+    if (!ok || root.value("imei").toString().isEmpty() || root.value("cookies").toArray().isEmpty()) return false;
+    if (out) {
+        out->imei = root.value("imei").toString();
+        out->userAgent = root.value("userAgent").toString(kDefaultUserAgent);
+        out->cookies = root.value("cookies").toArray();
+    }
+    return true;
 }
 
 bool ZaloSession::loadCredentials(const QString& path, SessionCookieJar* jar, QString* imei, QString* userAgent) {
-    QFile file(path);
-    if (!jar || !file.open(QIODevice::ReadOnly)) return false;
-    const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
-    if (root.value("imei").toString().isEmpty() || root.value("cookies").toArray().isEmpty()) return false;
-    importCookies(jar, root.value("cookies").toArray());
-    if (imei) *imei = root.value("imei").toString();
-    if (userAgent) *userAgent = root.value("userAgent").toString(kDefaultUserAgent);
+    SavedCredentials saved;
+    if (!jar || !readCredentials(path, &saved)) return false;
+    importCookies(jar, saved.cookies);
+    if (imei) *imei = saved.imei;
+    if (userAgent) *userAgent = saved.userAgent;
     return true;
 }
 

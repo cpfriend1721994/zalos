@@ -181,6 +181,66 @@ ColumnLayout {
     }
 
     Rectangle {
+        id: sessionCard
+        visible: ZaloClient.isLoggedIn
+        Layout.fillWidth: true
+        implicitHeight: sessionRow.implicitHeight + Theme.dp(28)
+        radius: Theme.radiusMedium
+        color: ThemeManager.cardBackgroundColor
+
+        readonly property bool sessionProtected: ZaloClient.apiClient.sessionProtection === "protected"
+
+        RowLayout {
+            id: sessionRow
+            anchors.left: sessionCard.left
+            anchors.right: sessionCard.right
+            anchors.verticalCenter: sessionCard.verticalCenter
+            anchors.margins: Theme.dp(14)
+            spacing: Theme.dp(12)
+
+            SectionBadge {
+                iconName: "shield"
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Theme.dp(3)
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.dp(8)
+
+                    ZText {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        text: I18n.t("Mã hoá phiên đăng nhập", "Sign-in session encryption")
+                        font.weight: Font.DemiBold
+                    }
+
+                    StatusPill {
+                        active: sessionCard.sessionProtected
+                        label: sessionCard.sessionProtected
+                               ? I18n.t("Đã mã hoá", "Encrypted")
+                               : I18n.t("Chưa mã hoá", "Not encrypted")
+                    }
+                }
+
+                ZText {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: sessionCard.sessionProtected
+                          ? I18n.t("Phiên đăng nhập được mã hoá bằng kho khoá của máy.",
+                                   "The sign-in session is encrypted with this computer's key store.")
+                          : I18n.t("Máy này chưa có kho khoá, phiên đăng nhập được lưu với quyền chỉ bạn đọc.",
+                                   "This computer has no key store yet, so the sign-in session is saved with owner-only read access.")
+                    font.pixelSize: Theme.fontSmall
+                    color: ThemeManager.secondaryTextColor
+                }
+            }
+        }
+    }
+
+    Rectangle {
         id: hiddenCard
         Layout.fillWidth: true
         implicitHeight: hiddenCol.implicitHeight + Theme.dp(28)

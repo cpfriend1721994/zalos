@@ -38,6 +38,8 @@ public:
     Q_INVOKABLE void clearFormatting(int start, int end);
     Q_INVOKABLE void refresh(int start, int end);
     Q_INVOKABLE QVariantList styles() const;
+    Q_INVOKABLE bool sendsOnKey(int key, int modifiers) const;
+    void setCtrlEnterSends(bool enabled);
 
     static QVariantList exportStyles(const QTextDocument* document);
     static void applyStyles(QTextDocument* document, const QVariantList& styles);
@@ -59,6 +61,7 @@ private:
     QString m_flushedPreedit;
     QElapsedTimer m_flushedTimer;
     bool m_inFilter{false};
+    bool m_ctrlEnterSends{false};
 };
 
 }

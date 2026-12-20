@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 import Zalos
 
 Item {
@@ -16,6 +17,14 @@ Item {
     property real dragStartY: 0
     property real dragEndX: 0
     property real dragEndY: 0
+    property bool annotating: false
+    property bool textEditing: false
+    property real textAnchorX: 0
+    property real textAnchorY: 0
+
+    readonly property bool regionMode: root.mode === "mosaic" || root.mode === "crop"
+    readonly property bool annotationMode: root.mode === "arrow" || root.mode === "rect"
+        || root.mode === "pen" || root.mode === "text"
 
     readonly property bool canSendOrDraft: ZaloClient.isLoggedIn
         && (ZaloClient.currentConversationId !== ""
@@ -52,9 +61,81 @@ Item {
         return Math.max(minY, Math.min(maxY, y));
     }
 
+    function normX(x: real): real {
+        return (x - root.paintedX) / previewImage.paintedWidth;
+    }
+
+    function normY(y: real): real {
+        return (y - root.paintedY) / previewImage.paintedHeight;
+    }
+
+    function toggleMode(name: string): void {
+        root.finishText(true);
+        root.mode = root.mode === name ? "none" : name;
+    }
+
+    function pressAnnotation(x: real, y: real): void {
+        root.finishText(true);
+        if (root.mode === "text") {
+            root.beginText(x, y);
+            return;
+        }
+        root.annotating = true;
+        ZaloClient.screenshot.annotations.beginShape(root.mode, root.normX(x), root.normY(y));
+    }
+
+    function releaseAnnotation(): void {
+        if (!root.annotating) return;
+        root.annotating = false;
+        ZaloClient.screenshot.annotations.endShape("");
+    }
+
+    function beginText(x: real, y: real): void {
+        root.textAnchorX = x;
+        root.textAnchorY = y;
+        root.textEditing = true;
+        annotationText.text = "";
+        ZaloClient.screenshot.annotations.beginShape("text", root.normX(x), root.normY(y));
+        annotationText.forceActiveFocus();
+    }
+
+    function finishText(commit: bool): void {
+        if (!root.textEditing) return;
+        root.textEditing = false;
+        const typed = annotationText.text;
+        annotationText.text = "";
+        ZaloClient.screenshot.annotations.endShape(commit ? typed : "");
+        card.forceActiveFocus();
+    }
+
+    function hintText(current: string): string {
+        if (current === "mosaic") {
+            return I18n.t("Kéo chuột trên ảnh để che mờ thông tin nhạy cảm", "Drag across the image to blur sensitive details");
+        }
+        if (current === "arrow") {
+            return I18n.t("Kéo chuột trên ảnh để vẽ mũi tên", "Drag across the image to draw an arrow");
+        }
+        if (current === "rect") {
+            return I18n.t("Kéo chuột trên ảnh để vẽ khung", "Drag across the image to draw a rectangle");
+        }
+        if (current === "pen") {
+            return I18n.t("Kéo chuột trên ảnh để vẽ bằng bút", "Drag across the image to draw freehand");
+        }
+        if (current === "text") {
+            return I18n.t("Bấm vào ảnh để nhập chữ, Enter để xong", "Click the image to type, Enter to finish");
+        }
+        if (ZaloClient.screenshot.captureMode === "window_region" && !ZaloClient.screenshot.hasCrop) {
+            return I18n.t("Kéo chuột trên ảnh để chọn vùng cửa sổ Zalos cần chụp", "Drag across the image to select a region of the Zalos window");
+        }
+        return I18n.t("Kéo chuột trên ảnh để cắt vùng mong muốn", "Drag across the image to crop the selected region");
+    }
+
     function syncInitialState(): void {
         ZaloClient.screenshot.darkBackdrop = ThemeManager.isDarkMode;
         root.mode = ZaloClient.screenshot.captureMode === "window_region" ? "crop" : "none";
+        root.annotating = false;
+        root.textEditing = false;
+        annotationText.text = "";
         root.resetDrag();
         card.forceActiveFocus();
     }
@@ -73,6 +154,8 @@ Item {
             root.syncInitialState();
         } else {
             root.mode = "none";
+            root.annotating = false;
+            root.textEditing = false;
             root.resetDrag();
         }
     }
@@ -89,7 +172,7 @@ Item {
     }
 
     Shortcut {
-        enabled: root.visible
+        enabled: root.visible && !root.textEditing
         sequences: ["Escape"]
         onActivated: ZaloClient.screenshot.closePreview()
     }
@@ -107,7 +190,7 @@ Item {
     }
 
     Shortcut {
-        enabled: root.visible && ZaloClient.screenshot.canUndo
+        enabled: root.visible && ZaloClient.screenshot.canUndo && !root.textEditing
         sequences: ["Ctrl+Z"]
         onActivated: ZaloClient.screenshot.undoEdit()
     }
@@ -190,11 +273,7 @@ Item {
                 anchors.leftMargin: Theme.dp(12)
                 anchors.rightMargin: Theme.dp(12)
                 wrapMode: Text.WordWrap
-                text: root.mode === "mosaic"
-                      ? I18n.t("Kéo chuột trên ảnh để che mờ thông tin nhạy cảm", "Drag across the image to blur sensitive details")
-                      : (ZaloClient.screenshot.captureMode === "window_region" && !ZaloClient.screenshot.hasCrop
-                         ? I18n.t("Kéo chuột trên ảnh để chọn vùng cửa sổ Zalos cần chụp", "Drag across the image to select a region of the Zalos window")
-                         : I18n.t("Kéo chuột trên ảnh để cắt vùng mong muốn", "Drag across the image to crop the selected region"))
+                text: root.hintText(root.mode)
                 font.pixelSize: Theme.fontSmall
                 font.weight: Font.Medium
                 color: Theme.zaloBlueTonalText
@@ -230,6 +309,58 @@ Item {
                 smooth: true
                 mipmap: true
                 cache: false
+            }
+
+            Item {
+                id: annotationLayer
+                objectName: "screenshotAnnotationLayer"
+                x: previewImage.x + root.paintedX
+                y: previewImage.y + root.paintedY
+                width: ZaloClient.screenshot.imageWidth
+                height: ZaloClient.screenshot.imageHeight
+                transformOrigin: Item.TopLeft
+                scale: previewImage.paintedWidth > 4 && ZaloClient.screenshot.imageWidth > 0
+                    ? previewImage.paintedWidth / ZaloClient.screenshot.imageWidth : 1
+                clip: true
+
+                Shape {
+                    anchors.fill: parent
+
+                    Repeater {
+                        model: ZaloClient.screenshot.annotations
+
+                        delegate: ShapePath {
+                            id: strokePath
+                            required property color shapeColor
+                            required property var shapePoints
+
+                            strokeColor: strokePath.shapeColor
+                            strokeWidth: ZaloClient.screenshot.annotations.strokeWidth
+                            fillColor: "transparent"
+                            capStyle: ShapePath.RoundCap
+                            joinStyle: ShapePath.RoundJoin
+
+                            PathPolyline { path: strokePath.shapePoints }
+                        }
+                    }
+                }
+
+                Repeater {
+                    model: ZaloClient.screenshot.annotations
+
+                    delegate: ZText {
+                        required property color shapeColor
+                        required property string shapeText
+                        required property point shapeAnchor
+
+                        x: shapeAnchor.x
+                        y: shapeAnchor.y
+                        text: shapeText
+                        color: shapeColor
+                        font.weight: Font.DemiBold
+                        font.pixelSize: ZaloClient.screenshot.annotations.fontPixelSize
+                    }
+                }
             }
 
             Item {
@@ -285,8 +416,8 @@ Item {
             MouseArea {
                 id: dragArea
                 anchors.fill: previewImage
-                enabled: root.mode !== "none" && previewImage.paintedWidth > 4 && previewImage.paintedHeight > 4
-                cursorShape: root.mode !== "none" ? Qt.CrossCursor : Qt.ArrowCursor
+                enabled: root.regionMode && previewImage.paintedWidth > 4 && previewImage.paintedHeight > 4
+                cursorShape: root.regionMode ? Qt.CrossCursor : Qt.ArrowCursor
 
                 onPressed: function(mouse: MouseEvent): void {
                     const cx = root.clampX(mouse.x);
@@ -325,6 +456,40 @@ Item {
 
                 onCanceled: root.resetDrag()
             }
+
+            MouseArea {
+                id: annotationArea
+                objectName: "screenshotAnnotationArea"
+                anchors.fill: previewImage
+                enabled: root.annotationMode && previewImage.paintedWidth > 4 && previewImage.paintedHeight > 4
+                cursorShape: root.mode === "text" ? Qt.IBeamCursor : Qt.CrossCursor
+
+                onPressed: function(mouse: MouseEvent): void {
+                    root.pressAnnotation(mouse.x, mouse.y);
+                }
+
+                onPositionChanged: function(mouse: MouseEvent): void {
+                    if (!root.annotating) return;
+                    ZaloClient.screenshot.annotations.extendShape(root.normX(mouse.x), root.normY(mouse.y));
+                }
+
+                onReleased: root.releaseAnnotation()
+                onCanceled: root.releaseAnnotation()
+            }
+
+            ZTextField {
+                id: annotationText
+                objectName: "screenshotAnnotationText"
+                visible: root.textEditing
+                x: Math.min(stage.width - width - Theme.dp(8), Math.max(Theme.dp(8), previewImage.x + root.textAnchorX))
+                y: previewImage.y + root.textAnchorY
+                width: Theme.dp(220)
+                maximumLength: 200
+                placeholderText: I18n.t("Nhập chữ", "Type text")
+                onAccepted: root.finishText(true)
+                onEditingFinished: root.finishText(true)
+                Keys.onEscapePressed: root.finishText(false)
+            }
         }
 
         Rectangle {
@@ -350,7 +515,7 @@ Item {
                     active: root.mode === "mosaic"
                     iconName: "eye_off"
                     text: I18n.t("Che mờ", "Blur")
-                    onClicked: root.mode = root.mode === "mosaic" ? "none" : "mosaic"
+                    onClicked: root.toggleMode("mosaic")
                 }
 
                 ZButton {
@@ -359,7 +524,7 @@ Item {
                     active: root.mode === "crop"
                     iconName: "crop"
                     text: I18n.t("Cắt ảnh", "Crop")
-                    onClicked: root.mode = root.mode === "crop" ? "none" : "crop"
+                    onClicked: root.toggleMode("crop")
                 }
 
                 ZButton {
@@ -369,6 +534,41 @@ Item {
                     iconName: "palette"
                     text: I18n.t("Khung đẹp", "Styled frame")
                     onClicked: ZaloClient.screenshot.styledFrame = !ZaloClient.screenshot.styledFrame
+                }
+
+                ZButton {
+                    objectName: "screenshotArrowButton"
+                    variant: root.mode === "arrow" ? "tonal" : "secondary"
+                    active: root.mode === "arrow"
+                    iconName: "call_made"
+                    text: I18n.t("Mũi tên", "Arrow")
+                    onClicked: root.toggleMode("arrow")
+                }
+
+                ZButton {
+                    objectName: "screenshotRectButton"
+                    variant: root.mode === "rect" ? "tonal" : "secondary"
+                    active: root.mode === "rect"
+                    text: I18n.t("Khung", "Rectangle")
+                    onClicked: root.toggleMode("rect")
+                }
+
+                ZButton {
+                    objectName: "screenshotTextButton"
+                    variant: root.mode === "text" ? "tonal" : "secondary"
+                    active: root.mode === "text"
+                    iconName: "format_text"
+                    text: I18n.t("Chữ", "Text")
+                    onClicked: root.toggleMode("text")
+                }
+
+                ZButton {
+                    objectName: "screenshotPenButton"
+                    variant: root.mode === "pen" ? "tonal" : "secondary"
+                    active: root.mode === "pen"
+                    iconName: "edit"
+                    text: I18n.t("Bút", "Pen")
+                    onClicked: root.toggleMode("pen")
                 }
 
                 ZButton {
@@ -387,6 +587,7 @@ Item {
                     text: I18n.t("Đặt lại", "Reset")
                     enabled: ZaloClient.screenshot.canReset
                     onClicked: {
+                        root.finishText(false);
                         root.mode = "none";
                         ZaloClient.screenshot.resetEdits();
                     }

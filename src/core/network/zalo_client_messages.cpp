@@ -68,6 +68,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
     };
     QHash<QString, PendingNotice> pendingNotices;
     bool pendingSound = false;
+    bool sawFreshCall = false;
     if (m_offlineStore) m_offlineStore->beginBatch();
     if (m_mediaArchive) m_mediaArchive->beginBatch();
     QVector<bool> undoAt(messages.size(), false);
@@ -209,6 +210,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
             }
         }
         m_conversationModel->recordMessage(threadId, preview, prefix, item.ts, unread, hasMention);
+        if (fresh && item.messageType == QLatin1String("call")) sawFreshCall = true;
         if (fresh && quiet) {
         } else if (fresh && m_hiddenChats->contains(threadId)) {
             if (threadId != m_currentConvId && !isThreadMuted(threadId)) m_hiddenChats->markUnread(item.ts);
@@ -217,9 +219,9 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
             const bool focused = app && app->focusWindow();
             const bool callRinging = m_calls
                 && (m_calls->phase() == QLatin1String("incoming") || m_calls->phase() == QLatin1String("outgoing"));
-            if (threadId != m_currentConvId || !focused) {
+            if (m_notifyWhileOpen || threadId != m_currentConvId || !focused) {
                 if (m_notifySound && !callRinging) pendingSound = true;
-                if (m_notifyNewMessage && !focused) {
+                if (m_notifyNewMessage && (m_notifyWhileOpen || !focused)) {
                     const QString title = isGroup ? m_groups.value(threadId).name : senderDisplay;
                     const QString body = (isGroup && item.messageType != QLatin1String("system") && !senderDisplay.isEmpty())
                                              ? (senderDisplay + QStringLiteral(": ") + preview)
@@ -229,6 +231,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
             }
         }
     }
+    if (sawFreshCall) emit notificationSourcesChanged();
     if (pendingSound) m_sound->play("notification", m_selectedNotiSound);
     for (auto it = pendingNotices.cbegin(); it != pendingNotices.cend(); ++it) {
         showMessageNotification(it.key(), it->title, it->body);

@@ -4,6 +4,7 @@
 
 #include <QAbstractListModel>
 #include <QByteArray>
+#include <QElapsedTimer>
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -13,6 +14,7 @@
 #include <QPointer>
 #include <QProcessEnvironment>
 #include <QRect>
+#include <QSet>
 #include <QString>
 #include <QTemporaryFile>
 #include <QVariantMap>
@@ -68,6 +70,7 @@ struct GroupCallTileItem {
     QString memberState;
     bool muted{false};
     int stripIndex{0};
+    bool speaking{false};
 };
 
 class GroupCallTileModel : public QAbstractListModel {
@@ -93,7 +96,8 @@ public:
         SharedRole,
         MemberStateRole,
         MutedRole,
-        StripIndexRole
+        StripIndexRole,
+        SpeakingRole
     };
 
     explicit GroupCallTileModel(QObject* parent = nullptr);
@@ -114,8 +118,10 @@ public:
 
     Q_INVOKABLE void pinTile(int sid);
     Q_INVOKABLE void showAll();
+    Q_INVOKABLE void setLayoutMode(const QString& mode);
 
     void setTiles(QVector<GroupCallTileItem> next);
+    void noteSpeaking(int sid, bool on);
 
 signals:
     void countChanged();
@@ -125,6 +131,10 @@ signals:
 private:
     void updateFeatured();
     void applyStripAndLayout();
+    void maybeSwitchSpeaker();
+    void setSpeakingFlag(int sid, bool on);
+    bool hasTile(int sid) const;
+    qint64 nowMs() const { return m_clock.elapsed(); }
 
     QVector<GroupCallTileItem> m_items;
     QString m_viewMode{QStringLiteral("auto")};
@@ -133,6 +143,13 @@ private:
     int m_featuredIndex{0};
     int m_featuredSid{0};
     bool m_featuredHasVideo{false};
+    QSet<int> m_speakingSids;
+    int m_latestSpeakerSid{0};
+    qint64 m_latestSpeakStartMs{0};
+    int m_speakerFocusSid{0};
+    qint64 m_speakerChangeMs{0};
+    QElapsedTimer m_clock;
+    QTimer* m_speakerTimer{nullptr};
 };
 
 class CallBridge : public QObject {
@@ -285,6 +302,8 @@ public:
     void setLocalUser(const QString& uid, const QString& name, const QString& avatar);
     void setProfileResolver(std::function<QPair<QString, QString>(const QString& uid)> resolver);
     void setGroupInfoResolver(std::function<QVariantMap(const QString& convId)> resolver);
+    void setQuickReplyPort(std::function<QVariantList()> quickMessages,
+                           std::function<bool(const QString& convId, const QString& text)> sendText);
 
     Q_INVOKABLE void startVoiceCall(const QString& peerId, const QString& peerName, const QString& peerAvatar);
     Q_INVOKABLE void startVideoCall(const QString& peerId, const QString& peerName, const QString& peerAvatar);
@@ -311,6 +330,8 @@ public:
     static QVariantList buildScreenSourcesFromDescriptors(const QList<ScreenSourceDesc>& screens, const QString& allPreview);
     Q_INVOKABLE void accept(bool camStartOff = false);
     Q_INVOKABLE void reject();
+    Q_INVOKABLE QVariantList quickReplyChoices() const;
+    Q_INVOKABLE void rejectWithQuickReply(qint64 quickMessageId);
     Q_INVOKABLE void hangup();
     Q_INVOKABLE void setMuted(bool muted);
     bool recording() const { return m_ui.value(QStringLiteral("recording")).toBool(); }
@@ -364,6 +385,7 @@ signals:
     void peerVideoResetRequested();
     void screenSourcesChanged();
     void screenPickerChanged();
+    void quickReplyFailed();
 
 private:
     bool ensureEngine();
@@ -385,6 +407,8 @@ private:
     Network::ZaloSession* m_session{nullptr};
     std::function<QPair<QString, QString>(const QString&)> m_resolver;
     std::function<QVariantMap(const QString&)> m_groupInfoResolver;
+    std::function<QVariantList()> m_quickMessagesSource;
+    std::function<bool(const QString&, const QString&)> m_quickReplySender;
     QString m_unavailableReason;
     QString m_enginePath;
     QString m_keyFilePath;

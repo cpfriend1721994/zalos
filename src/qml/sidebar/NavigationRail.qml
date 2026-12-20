@@ -672,7 +672,7 @@ Rectangle {
                     shortcut: ZaloClient.shortcuts.primaryText("app.screenshotWindow")
                     onTriggered: {
                         snipMenu.close();
-                        ZaloClient.screenshot.captureZalosWindow(0);
+                        ZaloClient.screenshot.captureZalosWindow();
                     }
                 }
 
@@ -682,28 +682,41 @@ Rectangle {
                     label: I18n.t("Chụp khung trò chuyện", "Capture chat area")
                     onTriggered: {
                         snipMenu.close();
-                        ZaloClient.screenshot.captureChatArea(0);
+                        ZaloClient.screenshot.captureChatArea();
+                    }
+                }
+
+                ZMenuRow {
+                    icon: "crop"
+                    label: I18n.t("Chụp vùng màn hình kèm Zalos", "Capture region with Zalos")
+                    onTriggered: {
+                        snipMenu.close();
+                        ZaloClient.screenshot.captureRegion(false);
+                    }
+                }
+
+                ZMenuRow {
+                    icon: "crop"
+                    label: I18n.t("Chụp vùng màn hình ẩn Zalos", "Capture region hiding Zalos")
+                    onTriggered: {
+                        snipMenu.close();
+                        ZaloClient.screenshot.captureRegion(true);
                     }
                 }
 
                 ZMenuDivider {}
 
                 ZMenuRow {
-                    icon: "crop"
-                    label: I18n.t("Chụp vùng màn hình (kèm Zalos)", "Capture region (with Zalos)")
-                    onTriggered: {
-                        snipMenu.close();
-                        ZaloClient.screenshot.captureRegion(false, 0);
-                    }
-                }
-
-                ZMenuRow {
-                    icon: "crop"
-                    label: I18n.t("Chụp vùng màn hình (ẩn Zalos)", "Capture region (hide Zalos)")
-                    onTriggered: {
-                        snipMenu.close();
-                        ZaloClient.screenshot.captureRegion(true, 0);
-                    }
+                    objectName: "snipDelayRow"
+                    icon: "timer"
+                    label: ZaloClient.screenshot.captureDelaySeconds === 3
+                           ? I18n.t("Độ trễ: 3 giây", "Delay: 3 seconds")
+                           : (ZaloClient.screenshot.captureDelaySeconds === 5
+                              ? I18n.t("Độ trễ: 5 giây", "Delay: 5 seconds")
+                              : I18n.t("Độ trễ: chụp ngay", "Delay: immediately"))
+                    onTriggered: ZaloClient.screenshot.captureDelaySeconds = ZaloClient.screenshot.captureDelaySeconds === 0
+                                 ? 3
+                                 : (ZaloClient.screenshot.captureDelaySeconds === 3 ? 5 : 0)
                 }
         }
     }

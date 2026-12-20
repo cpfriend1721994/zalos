@@ -106,7 +106,7 @@ Rectangle {
         id: composerHintMetrics
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSubtitle
-        text: I18n.t("Nhấn Enter để gửi, Shift + Enter để xuống dòng", "Press Enter to send, Shift + Enter for new line")
+        text: ZaloClient.composerSendHint
     }
     FontMetrics { id: composerMetrics; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSubtitle }
     property alias searchHits: chatSearchBar.hits
@@ -604,11 +604,11 @@ Rectangle {
     function handleComposerReturn(event: KeyEvent): void {
         event.accepted = true;
         ZaloClient.composer.flushPreedit();
-        if (event.modifiers & Qt.ShiftModifier) {
-            msgInput.insert(msgInput.cursorPosition, "\n");
+        if (ZaloClient.composer.sendsOnKey(event.key, event.modifiers)) {
+            root.handleComposerSubmit();
             return;
         }
-        root.handleComposerSubmit();
+        msgInput.insert(msgInput.cursorPosition, "\n");
     }
 
     readonly property list<var> emptyMentions: []

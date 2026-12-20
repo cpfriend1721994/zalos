@@ -1,6 +1,7 @@
 #include "browser_session_reader.h"
 #include "zalo_api_client.h"
 #include "safe_network_access_manager.h"
+#include "session_vault.h"
 #include "zalo_crypto.h"
 
 #include <QCoreApplication>
@@ -155,15 +156,47 @@ void ZaloApiClient::startSessionLogin(const QString& imei, const QString& userAg
     m_session->login(imei, userAgent, language);
 }
 
+QString ZaloApiClient::sessionProtection() const {
+    return SessionVault::protectionOf(credentialsPath()) == SessionVault::Protection::Protected
+        ? QStringLiteral("protected")
+        : QStringLiteral("plainWithNotice");
+}
+
 bool ZaloApiClient::restoreSavedSession(const QString& language) {
-    QString imei;
-    QString userAgent;
-    if (!ZaloSession::loadCredentials(credentialsPath(), m_jar, &imei, &userAgent)) return false;
-    startSessionLogin(imei, userAgent, language);
+    const QString path = credentialsPath();
+    if (!QFile::exists(path)) return false;
+    const quint64 gen = ++m_restoreGen;
+    QPointer<ZaloApiClient> self(this);
+    QThreadPool::globalInstance()->start([self, gen, path, language]() {
+        ZaloSession::SavedCredentials saved;
+        const bool ok = ZaloSession::readCredentials(path, &saved);
+        QObject* target = QCoreApplication::instance();
+        if (!target || !self) return;
+        QMetaObject::invokeMethod(
+            target,
+            [self, gen, ok, saved, language]() {
+                if (!self || gen != self->m_restoreGen) return;
+                if (!ok) {
+                    emit self->savedSessionUnavailable();
+                    return;
+                }
+                ZaloSession::importCookies(self->m_jar, saved.cookies);
+                emit self->sessionProtectionChanged();
+                self->startSessionLogin(saved.imei, saved.userAgent, language);
+            },
+            Qt::QueuedConnection);
+    });
     return true;
 }
 
+bool ZaloApiClient::persistSession() {
+    const bool saved = m_session->saveCredentials(credentialsPath());
+    emit sessionProtectionChanged();
+    return saved;
+}
+
 void ZaloApiClient::forgetSession() {
+    ++m_restoreGen;
     cancelQrLogin();
     m_session->reset();
     m_jar->replaceCookies({});

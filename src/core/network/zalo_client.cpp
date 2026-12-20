@@ -20,6 +20,7 @@
 #include "network/message_scheduler.h"
 #include "network/pin_board.h"
 #include "network/qr_encoder.h"
+#include "network/reminder_presets.h"
 #include "network/service_hooks.h"
 #include "network/sticker_store.h"
 #include "network/update_controller.h"
@@ -43,6 +44,7 @@
 #include "views/chat_controller_views.h"
 #include "views/chat_pin_views.h"
 #include "views/label_views.h"
+#include "views/notification_center_views.h"
 #include "views/social_views.h"
 #include <QDBusConnection>
 #include <QDesktopServices>
@@ -89,6 +91,7 @@ ZaloClient::ZaloClient(QObject* parent)
     wireSocialServices();
     wireMediaAndCalls(session);
     wireRealtimeTimers(session);
+    connect(this, &ZaloClient::appLanguageChanged, this, &ZaloClient::composerSendHintChanged);
     startLogin();
 }
 
@@ -169,6 +172,7 @@ void ZaloClient::wireUiAndLogin() {
     m_messageModel = new Models::MessageModel(this);
     m_contactModel = new Models::ContactModel(this);
     m_offlineStore = new Offline::ZaloOfflineStore(this);
+    m_notificationCenter = new Views::NotificationCenterModel(this, this);
     m_apiClient = new ZaloApiClient(this);
 
     m_userLookupTimer = new QTimer(this);
@@ -226,6 +230,7 @@ void ZaloClient::wireUiAndLogin() {
                          "Couldn't load the QR code. Check your connection and press \"Get new code\"."), true);
     });
 
+    connect(m_apiClient, &ZaloApiClient::savedSessionUnavailable, this, &ZaloClient::onSavedSessionUnavailable);
     connect(m_apiClient, &ZaloApiClient::credentialsUnavailable, this, [this](const QString& reason) {
         m_isLoggingIn = false;
         emit loginStateChanged();
@@ -709,6 +714,22 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
                            {QStringLiteral("memberAvatars"), m_conversationModel->memberAvatars(convId)},
                            {QStringLiteral("memberCount"), conv.memberCount}};
     });
+    m_calls->setQuickReplyPort([this]() { return m_quickMessages; },
+                               [this](const QString& convId, const QString& text) {
+                                   if (!m_conversationModel->contains(convId)) {
+                                       emit notice(L("Không tìm thấy cuộc trò chuyện để gửi tin nhắn nhanh.",
+                                                     "Couldn't find the conversation to send the quick message to."));
+                                       return false;
+                                   }
+                                   const QString draft = draftFor(convId);
+                                   const bool sent = sendTextTo(convId, isGroupThread(convId), text.trimmed(), {}, {}, {}, {}, 0);
+                                   setDraft(convId, draft);
+                                   return sent;
+                               });
+    connect(m_calls, &Call::CallBridge::quickReplyFailed, this, [this]() {
+        emit notice(L("Chưa gửi được tin nhắn nhanh. Cuộc gọi vẫn đang đổ chuông.",
+                      "The quick message wasn't sent. The call is still ringing."));
+    });
     connect(session, &ZaloSession::voipControlReceived, m_calls, &Call::CallBridge::handleVoipControl);
     connect(m_calls, &Call::CallBridge::stateChanged, this, [this]() {
         if (m_chatBackgroundMode == QLatin1String("avatar") && !m_calls->peerAvatar().isEmpty()) requestFullAvatar(m_calls->peerUid());
@@ -1019,6 +1040,7 @@ void ZaloClient::loadSession() {
     m_notifyReactions = settings.value("settings/notifyReactions", true).toBool();
     m_notifyFriendRequests = settings.value("settings/notifyFriendRequests", true).toBool();
     m_notifySound = settings.value("settings/notifySound", false).toBool();
+    m_notifyWhileOpen = settings.value("settings/notifyWhileOpen", false).toBool();
     m_ownMessageSide = settings.value(QLatin1String("settings/ownMessageSide"), QStringLiteral("right")).toString() == QLatin1String("left")
                            ? QStringLiteral("left") : QStringLiteral("right");
     if (settings.contains(QLatin1String("settings/chatBackgroundMode"))) {
@@ -1059,6 +1081,9 @@ void ZaloClient::loadSession() {
     const QString conversationLabelStyle = settings.value("settings/conversationLabelStyle", QStringLiteral("icon")).toString();
     m_conversationLabelStyle = conversationLabelStyle == QLatin1String("pill") ? conversationLabelStyle : QStringLiteral("icon");
     m_composerCompact = settings.value("settings/composerCompact", true).toBool();
+    m_sendKey = settings.value("settings/sendKey", QStringLiteral("enter")).toString() == QLatin1String("ctrlEnter")
+                    ? QStringLiteral("ctrlEnter") : QStringLiteral("enter");
+    m_composer->setCtrlEnterSends(m_sendKey == QLatin1String("ctrlEnter"));
     const QString savedMap = settings.value("settings/mapProvider", "google").toString();
     m_mapProvider = (savedMap == QLatin1String("google") || savedMap == QLatin1String("apple")
                      || savedMap == QLatin1String("osm") || savedMap == QLatin1String("here")
@@ -1119,6 +1144,7 @@ void ZaloClient::saveSession() {
     settings.setValue("settings/notifyReactions", m_notifyReactions);
     settings.setValue("settings/notifyFriendRequests", m_notifyFriendRequests);
     settings.setValue("settings/notifySound", m_notifySound);
+    settings.setValue("settings/notifyWhileOpen", m_notifyWhileOpen);
     settings.setValue("settings/antiPeeking", m_antiPeeking);
     settings.setValue("settings/hideStrangers", m_hideStrangers);
     settings.setValue("settings/defaultReaction", m_defaultReaction);
@@ -1256,7 +1282,7 @@ void ZaloClient::onSessionLoggedIn() {
     m_hasLoginError = false;
     m_loginStatusMessage = L("Đăng nhập thành công!", "Signed in successfully!");
     m_apiClient->cancelQrLogin();
-    session->saveCredentials(ZaloApiClient::credentialsPath());
+    m_apiClient->persistSession();
     saveSession();
 
     emit loginStateChanged();
@@ -1347,21 +1373,38 @@ void ZaloClient::scheduleReconnectProbe() {
     m_reconnectProbeTimer->start();
 }
 
+void ZaloClient::leaveOfflineCache() {
+    if (!m_isOfflineMode) return;
+    m_isOfflineMode = false;
+    m_conversationModel->clearAll();
+    m_messageModel->clearAll();
+    m_rawMessages.clear();
+    m_messageThread.clear();
+    m_cacheMerged.clear();
+    resetReadPoints();
+    loadDrafts();
+    openWelcomeScreen();
+    emit offlineModeChanged();
+}
+
+void ZaloClient::onSavedSessionUnavailable() {
+    if (!m_restoringSession) return;
+    m_restoreRetryTimer->stop();
+    m_restoreAttempts = 0;
+    leaveOfflineCache();
+    m_restoringSession = false;
+    emit restoringSessionChanged();
+    m_isLoggingIn = false;
+    emit loginStateChanged();
+    setLoginStatus(L("Không đọc được phiên đăng nhập đã lưu. Vui lòng đăng nhập lại.",
+                     "The saved sign-in session couldn't be read. Please sign in again."), true);
+    refreshQrCode();
+}
+
 void ZaloClient::onSessionLoginFailed(const QString& reason) {
     m_restoreRetryTimer->stop();
     m_restoreAttempts = 0;
-    if (m_isOfflineMode) {
-        m_isOfflineMode = false;
-        m_conversationModel->clearAll();
-        m_messageModel->clearAll();
-        m_rawMessages.clear();
-        m_messageThread.clear();
-        m_cacheMerged.clear();
-        resetReadPoints();
-        loadDrafts();
-        openWelcomeScreen();
-        emit offlineModeChanged();
-    }
+    leaveOfflineCache();
     const bool wasRestoring = m_restoringSession;
     m_restoringSession = false;
     emit restoringSessionChanged();
@@ -2882,6 +2925,24 @@ void ZaloClient::createReminder(const QString& title, qint64 startTimeMs, const 
             emit notice(L("Đã tạo nhắc hẹn", "Reminder created"));
             if (conv == m_currentConvId) loadReminders();
         });
+}
+
+void ZaloClient::remindMessage(const QString& msgId, const QString& preset) {
+    const QDateTime now = QDateTime::currentDateTime();
+    if (!m_isLoggedIn) return;
+    if (!ReminderPresets::available(preset, now)) {
+        emit notice(L("Mốc nhắc này đã qua, hãy chọn mốc khác.", "That reminder time has passed. Choose another one."));
+        return;
+    }
+    const QVariantMap msg = m_messageModel->getMessageById(msgId);
+    if (msg.value("messageType").toString() != QLatin1String("text")) return;
+    const QString title = ReminderPresets::titleFrom(msg.value("text").toString());
+    if (title.isEmpty()) return;
+    createReminder(title, ReminderPresets::startMs(preset, now), ReminderPresets::defaultEmoji(), 0);
+}
+
+bool ZaloClient::reminderPresetAvailable(const QString& preset) const {
+    return ReminderPresets::available(preset, QDateTime::currentDateTime());
 }
 
 void ZaloClient::removeReminder(const QString& reminderId) {

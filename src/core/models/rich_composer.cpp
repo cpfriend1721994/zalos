@@ -207,6 +207,17 @@ void RichComposer::resetPreedit() {
     }
 }
 
+void RichComposer::setCtrlEnterSends(bool enabled) {
+    m_ctrlEnterSends = enabled;
+}
+
+bool RichComposer::sendsOnKey(int key, int modifiers) const {
+    if (key != Qt::Key_Return && key != Qt::Key_Enter) return false;
+    if ((modifiers & Qt::ShiftModifier) != 0) return false;
+    if ((modifiers & Qt::ControlModifier) != 0) return true;
+    return !m_ctrlEnterSends;
+}
+
 bool RichComposer::eventFilter(QObject* watched, QEvent* event) {
     if (!m_inFilter && watched == m_item && event && event->type() == QEvent::InputMethod) {
         auto* imEv = static_cast<QInputMethodEvent*>(event);
@@ -218,8 +229,8 @@ bool RichComposer::eventFilter(QObject* watched, QEvent* event) {
             m_flushedPreedit.clear();
             return true;
         }
-        const bool shiftHeld = (QGuiApplication::keyboardModifiers() & Qt::ShiftModifier) != 0;
-        if (!shiftHeld && (commit.endsWith(QLatin1Char('\n')) || commit.endsWith(QLatin1Char('\r')))) {
+        const bool sendsOnCommit = sendsOnKey(Qt::Key_Return, static_cast<int>(QGuiApplication::keyboardModifiers()));
+        if (sendsOnCommit && (commit.endsWith(QLatin1Char('\n')) || commit.endsWith(QLatin1Char('\r')))) {
             QString stripped = commit;
             while (stripped.endsWith(QLatin1Char('\n')) || stripped.endsWith(QLatin1Char('\r'))) {
                 stripped.chop(1);

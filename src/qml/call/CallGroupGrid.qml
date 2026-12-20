@@ -1,5 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Layouts
+import QtQuick.Templates as T
 import Zalos
 
 Item {
@@ -34,6 +36,60 @@ Item {
         ZaloClient.calls.groupTiles.showAll();
     }
 
+    function setLayout(mode: string): void {
+        ZaloClient.calls.groupTiles.setLayoutMode(mode);
+    }
+
+    function openLayoutMenu(anchor: Item): void {
+        PopupPlacement.placeDropdownMenu(layoutMenu, anchor, T.Overlay.overlay, true, Theme.menuGap);
+        layoutMenu.open();
+    }
+
+    ZPopupMenu {
+        id: layoutMenu
+        objectName: "callLayoutMenu"
+        parent: T.Overlay.overlay
+        contentItem: ColumnLayout {
+            spacing: 0
+
+            ZMenuRow {
+                objectName: "callLayoutAuto"
+                Layout.fillWidth: true
+                label: I18n.t("Tự động", "Auto")
+                checkable: true
+                checked: groupVideoGrid.viewMode === "auto"
+                onTriggered: {
+                    groupVideoGrid.setLayout("auto");
+                    layoutMenu.close();
+                }
+            }
+
+            ZMenuRow {
+                objectName: "callLayoutSpeaker"
+                Layout.fillWidth: true
+                label: I18n.t("Người nói", "Speaker")
+                checkable: true
+                checked: groupVideoGrid.viewMode === "speaker"
+                onTriggered: {
+                    groupVideoGrid.setLayout("speaker");
+                    layoutMenu.close();
+                }
+            }
+
+            ZMenuRow {
+                objectName: "callLayoutGrid"
+                Layout.fillWidth: true
+                label: I18n.t("Lưới", "Grid")
+                checkable: true
+                checked: groupVideoGrid.viewMode === "grid"
+                onTriggered: {
+                    groupVideoGrid.setLayout("grid");
+                    layoutMenu.close();
+                }
+            }
+        }
+    }
+
     Repeater {
         model: ZaloClient.calls.groupTiles
         delegate: Item {
@@ -48,6 +104,7 @@ Item {
             required property string memberState
             required property bool muted
             required property int stripIndex
+            required property bool speaking
             readonly property bool isPinned: groupVideoGrid.spotlight && memberTile.sid === groupVideoGrid.focusSid
             readonly property int src: memberTile.sid
             property int boundSid: 0
@@ -130,8 +187,8 @@ Item {
                 anchors.fill: memberTile
                 radius: Theme.dp(8)
                 color: "#00000000"
-                border.width: memberTile.isPinned ? Theme.dp(2) : 0
-                border.color: Theme.zaloBlue
+                border.width: memberTile.isPinned || memberTile.speaking ? Theme.dp(2) : 0
+                border.color: memberTile.speaking ? Theme.onlineGreen : Theme.zaloBlue
             }
 
             MouseArea {

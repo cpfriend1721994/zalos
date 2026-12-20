@@ -1,6 +1,7 @@
 #include "zalo_client_internal.h"
 #include "call/call_bridge.h"
 #include "fs/file_utils.h"
+#include "models/rich_composer.h"
 #include "platform/app_settings.h"
 #include "platform/background_portal.h"
 #include "platform/desktop_entry.h"
@@ -53,6 +54,13 @@ void ZaloClient::setNotifySound(bool val) {
     if (m_notifySound != val) {
         m_notifySound = val;
         setPref(QStringLiteral("settings/notifySound"), m_notifySound, &ZaloClient::settingsChanged);
+    }
+}
+
+void ZaloClient::setNotifyWhileOpen(bool val) {
+    if (m_notifyWhileOpen != val) {
+        m_notifyWhileOpen = val;
+        setPref(QStringLiteral("settings/notifyWhileOpen"), m_notifyWhileOpen, &ZaloClient::settingsChanged);
     }
 }
 
@@ -206,6 +214,22 @@ void ZaloClient::setComposerCompact(bool val) {
         m_composerCompact = val;
         setPref(QStringLiteral("settings/composerCompact"), m_composerCompact, &ZaloClient::settingsChanged);
     }
+}
+
+void ZaloClient::setSendKey(const QString& key) {
+    const QString normalized = key == QLatin1String("ctrlEnter") ? key : QStringLiteral("enter");
+    if (m_sendKey == normalized) return;
+    m_sendKey = normalized;
+    m_composer->setCtrlEnterSends(m_sendKey == QLatin1String("ctrlEnter"));
+    setPref(QStringLiteral("settings/sendKey"), m_sendKey, &ZaloClient::settingsChanged);
+    emit composerSendHintChanged();
+}
+
+QString ZaloClient::composerSendHint() const {
+    if (m_sendKey == QLatin1String("ctrlEnter")) {
+        return L("Nhấn Ctrl+Enter để gửi, Enter để xuống dòng", "Press Ctrl+Enter to send, Enter for new line");
+    }
+    return L("Nhấn Enter để gửi, Shift + Enter để xuống dòng", "Press Enter to send, Shift + Enter for new line");
 }
 
 void ZaloClient::setMapProvider(const QString& provider) {

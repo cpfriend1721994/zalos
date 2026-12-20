@@ -162,6 +162,26 @@ private slots:
         QVERIFY(!ok);
     }
 
+    void aesGcmSealRoundTrip() {
+        const QByteArray key(32, '\x07');
+        const QByteArray iv(12, '\x09');
+        const QByteArray aad = QByteArrayLiteral("aad-fixture");
+        const QByteArray plain = QByteArrayLiteral("{\"cookies\":[]}");
+        bool ok = false;
+        const QByteArray sealed = ZaloCrypto::aesGcmEncrypt(key, iv, aad, plain, &ok);
+        QVERIFY(ok);
+        QCOMPARE(sealed.size(), plain.size() + 16);
+        QCOMPARE(ZaloCrypto::aesGcmDecrypt(key, iv, aad, sealed, &ok), plain);
+        QVERIFY(ok);
+
+        QByteArray tampered = sealed;
+        tampered[0] ^= 0x01;
+        ZaloCrypto::aesGcmDecrypt(key, iv, aad, tampered, &ok);
+        QVERIFY(!ok);
+        ZaloCrypto::aesGcmDecrypt(key, iv, QByteArrayLiteral("other"), sealed, &ok);
+        QVERIFY(!ok);
+    }
+
     void plainEventPassesThrough() {
         bool ok = false;
         QCOMPARE(ZaloCrypto::decodeEventData(R"({"x":1})", 0, QString(), &ok), QByteArray(R"({"x":1})"));

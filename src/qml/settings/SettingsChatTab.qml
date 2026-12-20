@@ -601,6 +601,43 @@ ColumnLayout {
     }
 
     SettingsRow {
+        objectName: "sendKeyRow"
+        title: I18n.t("Phím gửi", "Send key")
+        subtitle: ZaloClient.sendKey === "ctrlEnter"
+            ? I18n.t("Ctrl+Enter gửi tin nhắn, Enter xuống dòng.", "Ctrl+Enter sends the message, Enter starts a new line.")
+            : I18n.t("Enter gửi tin nhắn, Shift + Enter xuống dòng.", "Enter sends the message, Shift + Enter starts a new line.")
+
+        Row {
+            objectName: "sendKeyOptions"
+            spacing: Theme.dp(6)
+
+            SettingsSegmentedOption {
+                objectName: "sendKeyEnterOption"
+                plain: true
+                width: Theme.dp(120)
+                label: I18n.t("Enter", "Enter")
+                selected: ZaloClient.sendKey === "enter"
+                onChosen: ZaloClient.sendKey = "enter"
+            }
+
+            SettingsSegmentedOption {
+                objectName: "sendKeyCtrlEnterOption"
+                plain: true
+                width: Theme.dp(120)
+                label: I18n.t("Ctrl+Enter", "Ctrl+Enter")
+                selected: ZaloClient.sendKey === "ctrlEnter"
+                onChosen: ZaloClient.sendKey = "ctrlEnter"
+            }
+        }
+    }
+
+    Rectangle {
+        Layout.fillWidth: true
+        Layout.preferredHeight: 1
+        color: ThemeManager.borderColor
+    }
+
+    SettingsRow {
         title: I18n.t("Bản đồ mặc định", "Default map")
         subtitle: I18n.t("Dịch vụ mở khi nhấn vào tin nhắn vị trí",
                          "Service opened when clicking a shared location")

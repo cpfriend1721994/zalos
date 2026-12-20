@@ -1017,6 +1017,39 @@ QVector<ZaloOfflineStore::UnreadReaction> ZaloOfflineStore::unreadReactionsOf(co
     return out;
 }
 
+QVector<ZaloOfflineStore::UnreadReactionRow> ZaloOfflineStore::recentUnreadReactions(int limit) const {
+    QVector<UnreadReactionRow> out;
+    if (!m_db.isOpen() || limit <= 0) return out;
+    Db::Query q(m_db);
+    q.prepare(QStringLiteral("SELECT u.conv_id, u.msg_id, u.event_id, u.uid, u.icon, u.ts, COALESCE(m.ts, u.ts) AS msg_ts "
+              "FROM unread_reactions u LEFT JOIN messages m ON m.id = u.msg_id "
+              "ORDER BY u.ts DESC LIMIT :limit;"));
+    q.bindValue(QStringLiteral(":limit"), limit);
+    if (q.exec()) {
+        while (q.next()) {
+            out.append({q.textAt(0), {q.textAt(1), q.textAt(2), q.textAt(3), q.textAt(4), q.int64At(5), q.int64At(6)}});
+        }
+    }
+    return out;
+}
+
+QVector<ZaloOfflineStore::MissedCallRow> ZaloOfflineStore::recentMissedCalls(int limit) const {
+    QVector<MissedCallRow> out;
+    if (!m_db.isOpen() || limit <= 0) return out;
+    Db::Query q(m_db);
+    q.prepare(QStringLiteral("SELECT id, conv_id, sender_id, sender_name, text, ts, is_group FROM messages "
+              "WHERE message_type = 'call' AND is_mine = 0 AND is_recalled = 0 "
+              "AND (text LIKE 'Cuộc gọi % nhỡ' OR text LIKE 'Missed % call') "
+              "ORDER BY ts DESC LIMIT :limit;"));
+    q.bindValue(QStringLiteral(":limit"), limit);
+    if (q.exec()) {
+        while (q.next()) {
+            out.append({q.textAt(0), q.textAt(1), q.textAt(2), q.textAt(3), q.textAt(4), q.int64At(5), q.int64At(6) != 0});
+        }
+    }
+    return out;
+}
+
 int ZaloOfflineStore::isMineMessage(const QString& msgId) const {
     if (!m_db.isOpen() || msgId.isEmpty()) return -1;
     Db::Query q(m_db);

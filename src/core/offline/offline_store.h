@@ -226,6 +226,21 @@ public:
                            const QString& icon, qint64 ts);
     bool removeUnreadReactions(const QString& msgId, const QString& uid = QString());
     QVector<UnreadReaction> unreadReactionsOf(const QString& convId) const;
+    struct UnreadReactionRow {
+        QString convId;
+        UnreadReaction reaction;
+    };
+    QVector<UnreadReactionRow> recentUnreadReactions(int limit) const;
+    struct MissedCallRow {
+        QString msgId;
+        QString convId;
+        QString senderId;
+        QString senderName;
+        QString text;
+        qint64 ts{0};
+        bool isGroup{false};
+    };
+    QVector<MissedCallRow> recentMissedCalls(int limit) const;
     int isMineMessage(const QString& msgId) const;
     QString resolveMessageIdByCliId(const QString& convId, const QString& cliMsgId) const;
     QString messageText(const QString& msgId) const;

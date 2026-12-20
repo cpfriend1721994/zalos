@@ -1597,7 +1597,7 @@ void ZaloClient::notifyIncomingCallDbus(const QString& callerName) {
 }
 
 void ZaloClient::requestScreenshot(bool hideWindow) {
-    if (m_screenshot) m_screenshot->captureRegion(hideWindow, 0);
+    if (m_screenshot) m_screenshot->captureRegion(hideWindow);
 }
 
 void ZaloClient::sendProductToCurrentChat(const QString& name, const QString& price, const QString& description, const QString& imageUrl) {

@@ -10,6 +10,8 @@ namespace Zalos::Core::Network::ZaloCrypto {
 QByteArray aesCbcEncrypt(const QByteArray& key, const QByteArray& plain);
 QByteArray aesCbcDecrypt(const QByteArray& key, const QByteArray& cipher, bool* ok = nullptr);
 
+QByteArray aesGcmEncrypt(const QByteArray& key, const QByteArray& iv, const QByteArray& aad,
+                         const QByteArray& plain, bool* ok = nullptr);
 QByteArray aesGcmDecrypt(const QByteArray& key, const QByteArray& iv, const QByteArray& aad,
                          const QByteArray& cipherWithTag, bool* ok = nullptr);
 
