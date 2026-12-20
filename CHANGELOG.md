@@ -56,6 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Message Layout Data in the Core:** each message's row kind, card kind and layout flags are model roles computed in C++, so message rows choose their layout from typed values instead of checking strings in QML.
 - **Cached Link Text per Message:** linkified text, link card descriptions and extra card data are built once per message and kept in a 2 MB cache, instead of being rebuilt every time a row is shown.
 - **Composer, Message Menu and Conversation Switch in the Core:** sending a composed message, building the message menu and switching conversations (draft saving and the scroll target) moved from the interface into the `ChatController`.
+- **Smaller Nix Build Image:** the Nix build image no longer pre-builds aarch64 native build tools, clears the Nix cache within each pre-build step, and turns on store deduplication, so it is smaller to push and pull.
 
 ## [1.6.4] - 2026-12-19
 

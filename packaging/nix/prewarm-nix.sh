@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+trap 'rm -rf "${HOME}/.cache/nix"' EXIT
 
 system="$1"
 shift
