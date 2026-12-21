@@ -176,14 +176,16 @@ void ThemeManager::initSystemThemeDetection() {
     detectKdeTheme();
     detectSystemAccentColor();
 
-    QDBusConnection::sessionBus().connect(
-        "org.freedesktop.portal.Desktop",
-        "/org/freedesktop/portal/desktop",
-        "org.freedesktop.portal.Settings",
-        "SettingChanged",
-        this,
-        SLOT(onPortalSettingChanged(QString, QString, QDBusVariant))
-    );
+    QTimer::singleShot(0, this, [this]() {
+        QDBusConnection::sessionBus().connect(
+            "org.freedesktop.portal.Desktop",
+            "/org/freedesktop/portal/desktop",
+            "org.freedesktop.portal.Settings",
+            "SettingChanged",
+            this,
+            SLOT(onPortalSettingChanged(QString, QString, QDBusVariant))
+        );
+    });
 
     watchKdeGlobals();
     if (m_isGtkEnv && !isKdeSession()) watchGtkConfigs();
