@@ -324,7 +324,7 @@ private:
     QAction* m_separator2{nullptr};
     QAction* m_quitAction{nullptr};
     bool m_windowVisible{true};
-    QString m_language{QStringLiteral("vi")};
+    QString m_language{QStringLiteral("en")};
     QImage m_baseImage;
     bool m_monochromeIcon{false};
     bool m_panelDark{false};

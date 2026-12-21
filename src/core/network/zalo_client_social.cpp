@@ -19,6 +19,7 @@
 #include "platform/shortcut_map.h"
 #include "platform/sound_engine.h"
 #include "platform/ui_state.h"
+#include "sync/mobile_history_sync.h"
 #include "views/bank_views.h"
 #include "views/chat_pin_views.h"
 #include "views/chat_reaction_views.h"
@@ -2267,6 +2268,7 @@ void ZaloClient::setAppLanguage(const QString& lang) {
         m_conversationModel->setEnglish(lang == QLatin1String("en"));
         m_apiClient->setLanguage(lang);
         Offline::DataTransfer::setLanguage(lang);
+        if (m_historySync) m_historySync->setLanguage(lang);
         saveSession();
         emit appLanguageChanged();
         emit m_updates->updateCheckChanged();

@@ -98,6 +98,9 @@ ZaloClient::ZaloClient(QObject* parent)
 void ZaloClient::wireUiAndLogin() {
     m_ui = new Platform::UiState(this);
     m_screenshot = new Platform::ScreenshotService(this);
+    connect(this, &ZaloClient::appLanguageChanged, this, [this]() {
+        if (m_screenshot) m_screenshot->setLanguage(m_appLanguage);
+    });
     connect(m_screenshot, &Platform::ScreenshotService::hideWindowRequested, this, &ZaloClient::requestHideForScreenshot);
     connect(m_screenshot, &Platform::ScreenshotService::restoreWindowRequested, this, &ZaloClient::requestRestoreAfterScreenshot);
     connect(m_screenshot, &Platform::ScreenshotService::noticeRequested, this, &ZaloClient::notice);
@@ -1039,6 +1042,7 @@ void ZaloClient::loadSession() {
     m_isLoggedIn = false;
 
     m_appLanguage = settings.value("settings/language", "en").toString();
+    if (m_screenshot) m_screenshot->setLanguage(m_appLanguage);
     m_messageModel->setEnglish(m_appLanguage == QLatin1String("en"));
     m_conversationModel->setEnglish(m_appLanguage == QLatin1String("en"));
 

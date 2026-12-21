@@ -559,8 +559,11 @@ bool ScreenshotService::saveToFile(const QString& destinationFileUrl) {
         return false;
     }
     const QString ext = QFileInfo(dest).suffix().toLower();
-    if (ext != QLatin1String("png") && ext != QLatin1String("jpg")
-        && ext != QLatin1String("jpeg") && ext != QLatin1String("webp")) {
+    if (ext == QLatin1String("gif") || ext == QLatin1String("bmp")) {
+        dest.chop(ext.size() + 1);
+        dest += QStringLiteral(".png");
+    } else if (ext != QLatin1String("png") && ext != QLatin1String("jpg")
+               && ext != QLatin1String("jpeg") && ext != QLatin1String("webp")) {
         dest += QStringLiteral(".png");
     }
     QDir().mkpath(QFileInfo(dest).absolutePath());

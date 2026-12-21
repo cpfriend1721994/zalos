@@ -201,7 +201,7 @@ private:
     void cleanup();
 
     QPointer<Network::ZaloSession> m_session;
-    QString m_lang{"vi"};
+    QString m_lang{"en"};
     int m_state{Idle};
     int m_lastProgress{-1};
     QString m_lastStatus;

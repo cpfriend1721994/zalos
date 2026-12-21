@@ -130,7 +130,7 @@ private:
     static QRect normalizedToPixelRect(const QRectF& norm, const QSize& size);
     static void pixelateRegion(QImage& img, const QRect& rect);
 
-    QString m_language{QStringLiteral("vi")};
+    QString m_language{QStringLiteral("en")};
     QPointer<QQuickWindow> m_window;
     QPointer<QQuickItem> m_chatItem;
     QTimer m_countdownTimer;
