@@ -535,6 +535,13 @@ private slots:
 
         auto chatArea = window->findChild<QQuickItem*>("chatArea");
         if (chatArea) {
+            chatArea->setProperty("docsView", true);
+            QVERIFY(QMetaObject::invokeMethod(chatArea, "openSearch"));
+            QCOMPARE(chatArea->property("docsView").toBool(), false);
+            QCOMPARE(chatArea->property("showInChatSearch").toBool(), true);
+            QVERIFY(QMetaObject::invokeMethod(chatArea, "closeSearch"));
+            QCOMPARE(chatArea->property("showInChatSearch").toBool(), false);
+
             QCOMPARE(chatArea->property("isFormattingActive").toBool(), false);
             QCOMPARE(chatArea->property("isEditorExpanded").toBool(), false);
 

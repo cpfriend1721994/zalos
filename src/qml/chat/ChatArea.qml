@@ -124,6 +124,7 @@ Rectangle {
     property string menuMessageUrl: ""
 
     function openSearch(): void {
+        root.docsView = false;
         root.foundMsgId = "";
         root.showInChatSearch = true;
         chatSearchBar.focusInput();
@@ -806,13 +807,16 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.dp(56)
                 docsOpen: root.docsMode
-                onDocsToggleRequested: root.docsView = !root.docsView
+                onDocsToggleRequested: {
+                    if (!root.docsView && root.showInChatSearch) root.closeSearch();
+                    root.docsView = !root.docsView;
+                }
                 compactWindow: root.compactWindow
                 headerOverflow: root.headerOverflow
                 headerSearchOverflow: root.headerSearchOverflow
                 searchOpen: root.showInChatSearch
                 onHeaderTargetRequested: root.openHeaderTarget()
-                onSearchToggled: root.showInChatSearch ? root.closeSearch() : root.openSearch()
+                onSearchToggled: root.showInChatSearch && !root.docsMode ? root.closeSearch() : root.openSearch()
                 onMoreRequested: function(anchor: Item): void {
                     const menu = root.headerMorePopup();
                     const p = root.mapFromItem(anchor, anchor.width, anchor.height);

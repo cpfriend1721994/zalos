@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Search in My Documents File View:** pressing message search while My Documents shows its files now leaves the file view and opens the search bar, instead of opening it hidden behind the file list. Switching to the file view closes an open search.
 - **Conversation Info Photos/Videos:** the full Photos/Videos list shows 4 items per row again instead of 3.
 - **Conversation Info Files:** each file in the full Files list shows a coloured tile with its type (PDF, DOCX, XLSX…), plus its size and date, like file cards in the chat.
 - **Sign-In Device Shown as Windows:** Zalo no longer reports a new Zalos sign-in as coming from Windows. Zalos now identifies itself as Chrome on Linux, with a Chrome version that keeps up with current releases. Sessions you are already signed in to keep working as before; sign out and scan the QR code again to see Linux in Zalo ([#93](https://github.com/cpfriend1721994/zalos/issues/93)).
