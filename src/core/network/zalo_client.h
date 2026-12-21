@@ -74,7 +74,7 @@ class DesktopNotifications; class SystemTrayController; class BackgroundPortal; 
 class AppLock; class ShortcutMap; class StorageManager; class ScreenshotService; class UiState;
 }
 namespace Zalos::Core::Views {
-class LabelRowsView; class ShortcutKeysView; class ConversationMenuState; class BankAccountListView; class QrCodeView;
+class LabelRowsView; class ShortcutKeysView; class ConversationMenuState; class ConversationBulkState; class BankAccountListView; class QrCodeView;
 class SocialViews; class SocialUserView; class PinDetailView; class ReminderDetailView; class ReactionDetailView;
 class FileStateView; class ChatController; class NotificationCenterModel;
 }
@@ -178,6 +178,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool isConnected READ isConnected NOTIFY connectionStateChanged FINAL)
     Q_PROPERTY(QStringList currentMentionIds READ currentMentionIds NOTIFY currentMentionsChanged FINAL)
     Q_PROPERTY(QString pendingDeleteConversation READ pendingDeleteConversation NOTIFY pendingDeleteChanged FINAL)
+    Q_PROPERTY(int pendingDeleteCount READ pendingDeleteCount NOTIFY pendingDeleteChanged FINAL)
     Q_PROPERTY(QString pendingRecallMessage READ pendingRecallMessage NOTIFY pendingRecallChanged FINAL)
     Q_PROPERTY(int composerUrgency READ composerUrgency WRITE setComposerUrgency NOTIFY composerUrgencyChanged FINAL)
     Q_PROPERTY(QVariantList gifResults READ gifResults NOTIFY gifResultsChanged FINAL)
@@ -407,6 +408,8 @@ public:
     bool bankAccountsLoading() const { return m_bankAccountsRequestsInFlight > 0; }
     Zalos::Core::Views::SocialViews* social() const { return m_social; }
     Q_INVOKABLE Zalos::Core::Views::ConversationMenuState* menuStateOf(const QString& convId);
+    Q_INVOKABLE Zalos::Core::Views::ConversationBulkState* bulkStateOf(const QStringList& ids);
+    Q_INVOKABLE QStringList selectableConversationIds(const QStringList& ids) const;
     Platform::UiState* ui() const { return m_ui; }
     Platform::ScreenshotService* screenshot() const { return m_screenshot; }
     BusinessTools* business() const { return m_business; }
@@ -734,6 +737,7 @@ public:
         return deliveredCandidates(msgs, isGroup);
     }
     void setMyUidForTesting(const QString& uid) { m_myUid = uid; }
+    void stageConversationDeletesForTesting(const QStringList& ids) { stageConversationDeletes(ids); }
     void setHiddenThreadsForTesting(const QSet<QString>& ids);
     void setHiddenPinHashForTesting(const QString& hash);
     void handleGroupControlForTesting(const QString& act, const QJsonObject& data) { handleGroupControl(act, data); }
@@ -1020,12 +1024,20 @@ public:
     Q_INVOKABLE bool isMarkedUnread(const QString& id) const { return m_markedUnread.contains(id); }
     Q_INVOKABLE void deleteConversation(const QString& id);
     Q_INVOKABLE void deleteConversationWithUndo(const QString& id);
+    Q_INVOKABLE void pinConversations(const QStringList& ids, bool pin);
+    Q_INVOKABLE void markConversationsRead(const QStringList& ids);
+    Q_INVOKABLE void markConversationsUnread(const QStringList& ids);
+    Q_INVOKABLE void muteConversationsFor(const QStringList& ids, int seconds);
+    Q_INVOKABLE void archiveConversations(const QStringList& ids, bool archive);
+    Q_INVOKABLE void labelConversations(const QStringList& ids, int labelId);
+    Q_INVOKABLE void deleteConversationsWithUndo(const QStringList& ids);
     Q_INVOKABLE void undoDeleteConversation();
     Q_INVOKABLE void commitPendingDelete();
     Q_INVOKABLE void undoRecallMessage();
     Q_INVOKABLE void commitPendingRecall();
     QString pendingRecallMessage() const { return m_pendingRecallId; }
-    QString pendingDeleteConversation() const { return m_pendingDeleteId; }
+    QString pendingDeleteConversation() const { return m_pendingDeleteItems.isEmpty() ? QString() : m_pendingDeleteItems.constFirst().id; }
+    int pendingDeleteCount() const { return static_cast<int>(m_pendingDeleteItems.size()); }
     Q_INVOKABLE void hideConversation(const QString& id, bool hide);
     Q_INVOKABLE bool isConversationHidden(const QString& id) const;
     Q_INVOKABLE void archiveConversation(const QString& id, bool archive);
@@ -1422,6 +1434,14 @@ private:
     void resolveDeferredContent(const QString& convId, const Models::MessageItem& item, const QJsonObject& raw);
     QString threadOfMessage(const QString& msgId) const;
     bool isGroupThread(const QString& threadId) const;
+    using BulkStepDone = std::function<void(bool ok, const QString& error, int code)>;
+    BulkStepDone bulkTally(int total, const QString& vi, const QString& en);
+    bool requireOnlineForBulk();
+    void setMuteWithResult(const QString& id, int seconds, BulkStepDone done);
+    void setUnreadMarkWithResult(const QString& id, bool unread, BulkStepDone done);
+    void archiveConversationWithResult(const QString& id, bool archive, BulkStepDone done);
+    void stageConversationDeletes(const QStringList& ids);
+    void pumpDeleteQueue();
     void handleMobileSyncControl(const QJsonObject& content);
     void setMobileSyncState(int state, const QString& status, int progress = 0);
     void trimMessageCaches();
@@ -1575,6 +1595,7 @@ private:
     Zalos::Core::Views::ShortcutKeysView* m_screenshotShortcut{nullptr};
     Zalos::Core::Views::ShortcutKeysView* m_chatSearchShortcut{nullptr};
     Zalos::Core::Views::ConversationMenuState* m_menuState{nullptr};
+    Zalos::Core::Views::ConversationBulkState* m_bulkState{nullptr};
     Zalos::Core::Views::BankAccountListView* m_bankAccountList{nullptr};
     Zalos::Core::Views::SocialViews* m_social{nullptr};
     Zalos::Core::Views::PinDetailView* m_pinDetailView{nullptr};
@@ -1647,10 +1668,11 @@ private:
     void refreshFileState(const QString& url, bool recheckPath);
     void resetFileStates();
     QSet<QString> m_staleFileStates;
-    QString m_pendingDeleteId;
-    Models::ConversationItem m_pendingDeleteItem;
+    QVector<Models::ConversationItem> m_pendingDeleteItems;
     QHash<QString, Models::ConversationItem> m_deleteRestore;
     QTimer* m_pendingDeleteTimer{nullptr};
+    QTimer* m_deleteQueueTimer{nullptr};
+    QStringList m_deleteQueue;
     QString m_pendingRecallId;
     QString m_pendingRecallConvId;
     QTimer* m_pendingRecallTimer{nullptr};

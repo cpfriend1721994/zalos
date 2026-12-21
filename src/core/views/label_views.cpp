@@ -98,6 +98,13 @@ void ConversationMenuState::apply(const QVariantMap& map) {
     emit changed();
 }
 
+ConversationBulkState::ConversationBulkState(QObject* parent) : QObject(parent) {}
+
+void ConversationBulkState::apply(const Snapshot& snapshot) {
+    m_state = snapshot;
+    emit changed();
+}
+
 ShortcutKeysView::ShortcutKeysView(QObject* parent) : QObject(parent) {}
 
 void ShortcutKeysView::apply(const QStringList& keys) {

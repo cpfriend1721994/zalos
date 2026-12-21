@@ -348,6 +348,55 @@ private slots:
         QVERIFY(client.pendingDeleteConversation().isEmpty());
 
         {
+            const QStringList picked{"u-old", "u-new", "g-pin", "u-old", "missing", ""};
+            QCOMPARE(client.selectableConversationIds(picked), (QStringList{"u-old", "u-new", "g-pin"}));
+            auto* bulk = client.bulkStateOf(picked);
+            QCOMPARE(bulk->count(), 3);
+            QVERIFY(!bulk->allPinned());
+            QVERIFY(client.bulkStateOf({"g-pin"})->allPinned());
+            QCOMPARE(client.bulkStateOf({"missing"})->count(), 0);
+            QVERIFY(!client.bulkStateOf({"missing"})->allPinned());
+            convModel->setUnreadCount("u-new", 2);
+            QVERIFY(client.bulkStateOf({"u-new", "g-pin"})->anyUnread());
+            convModel->clearUnread("u-new");
+            QVERIFY(!client.bulkStateOf({"u-new", "g-pin"})->anyUnread());
+
+            client.setHiddenThreadsForTesting({"u-new"});
+            QCOMPARE(client.selectableConversationIds(picked), (QStringList{"u-old", "g-pin"}));
+            client.setHiddenThreadsForTesting({});
+
+            QSignalSpy bulkNotices(&client, &ZaloClient::notice);
+            client.pinConversations({"u-old", "u-new"}, true);
+            QCOMPARE(bulkNotices.count(), 1);
+            QVERIFY(!convModel->conversation("u-old").isPinned);
+            client.pinConversations({"g-pin"}, true);
+            client.muteConversationsFor({"u-old"}, 0);
+            QCOMPARE(bulkNotices.count(), 1);
+            client.deleteConversationsWithUndo({"u-old", "u-new"});
+            QCOMPARE(bulkNotices.count(), 2);
+            QVERIFY(convModel->contains("u-old"));
+            QVERIFY(convModel->contains("u-new"));
+
+            convModel->upsertConversation(makeConv("u-bulk-a", "Fixture Bulk A", false, now - 7200000, false, 0));
+            convModel->upsertConversation(makeConv("u-bulk-b", "Fixture Bulk B", false, now - 7300000, false, 0));
+            const QString openBefore = client.currentConversationId();
+            client.stageConversationDeletesForTesting({"u-bulk-a", "u-bulk-b", "missing"});
+            QVERIFY(!convModel->contains("u-bulk-a"));
+            QVERIFY(!convModel->contains("u-bulk-b"));
+            QCOMPARE(client.pendingDeleteCount(), 2);
+            QCOMPARE(client.currentConversationId(), openBefore);
+            QTest::qWait(50);
+            QVERIFY(visibleItem("undoDeleteBar"));
+            client.undoDeleteConversation();
+            QVERIFY(convModel->contains("u-bulk-a"));
+            QVERIFY(convModel->contains("u-bulk-b"));
+            QCOMPARE(client.pendingDeleteCount(), 0);
+            QVERIFY(client.pendingDeleteConversation().isEmpty());
+            convModel->removeConversation("u-bulk-a");
+            convModel->removeConversation("u-bulk-b");
+        }
+
+        {
             Zalos::Core::Platform::SwipeBack swipe;
             QObject target;
             target.installEventFilter(&swipe);

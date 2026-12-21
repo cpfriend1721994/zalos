@@ -488,6 +488,19 @@ private slots:
         QCOMPARE(labels.lastSubmittedForTesting().at(0).toObject().value("conversations").toArray().size(), 2);
         QVERIFY(!notices.isEmpty());
 
+        labels.assignMany({"101", "102", "101", "9003"}, 1);
+        QCOMPARE(labels.lastSubmittedForTesting().at(0).toObject().value("conversations").toArray(),
+                 (QJsonArray{"101", "102", "g9003"}));
+        QCOMPARE(labels.lastSubmittedForTesting().at(1).toObject().value("conversations").toArray(), QJsonArray{"g9001"});
+        labels.assignMany({"102"}, 1);
+        QCOMPARE(labels.lastSubmittedForTesting().at(0).toObject().value("conversations").toArray(), QJsonArray{});
+        QCOMPARE(labels.lastSubmittedForTesting().at(1).toObject().value("conversations").toArray(), (QJsonArray{"g9001", "101"}));
+        const QJsonArray beforeMissing = labels.lastSubmittedForTesting();
+        const qsizetype noticesBeforeMissing = notices.size();
+        labels.assignMany({"101"}, 99);
+        QCOMPARE(labels.lastSubmittedForTesting(), beforeMissing);
+        QCOMPARE(notices.size(), noticesBeforeMissing + 1);
+
         QVERIFY(!labels.create("  ", "#4BC377").isEmpty());
         QVERIFY(!labels.create(QString(31, 'x'), "#4BC377").isEmpty());
         QVERIFY(!labels.create("khách hàng", "#4BC377").isEmpty());

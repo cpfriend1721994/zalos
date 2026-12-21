@@ -1,5 +1,7 @@
 #include "epoch_time.h"
 #include "network/group_admin.h"
+#include "network/label_manager.h"
+#include "views/label_views.h"
 #include "network/zalo_api_client.h"
 #include "offline/media_archive.h"
 #include "zalo_client_internal.h"
@@ -18,6 +20,8 @@
 #include <QUuid>
 
 #include <functional>
+#include <memory>
+#include <utility>
 
 namespace Zalos::Core::Network {
 
@@ -371,6 +375,12 @@ void ZaloClient::muteConversation(const QString& id) {
 
 void ZaloClient::muteConversationFor(const QString& id, int seconds) {
     if (id.isEmpty()) return;
+    setMuteWithResult(id, seconds, [this](bool ok, const QString& error, int code) {
+        failNoticeIf(ok, "Không thể thay đổi thông báo của hội thoại: ", "Couldn't change notifications for this chat: ", error, code);
+    });
+}
+
+void ZaloClient::setMuteWithResult(const QString& id, int seconds, BulkStepDone done) {
     qint64 duration = seconds;
     if (seconds == -2) {
         const QDateTime now = QDateTime::currentDateTime();
@@ -379,20 +389,24 @@ void ZaloClient::muteConversationFor(const QString& id, int seconds) {
         duration = qMax<qint64>(60, now.secsTo(next));
     }
     const bool mute = duration != 0;
+    const quint64 gen = m_logoutGen;
     m_apiClient->session()->setMute(id, isGroupThread(id), duration,
-        [this, id, mute, duration](bool ok, const QJsonValue&, const QString& error, int code) {
-            if (failNoticeIf(ok, "Không thể thay đổi thông báo của hội thoại: ", "Couldn't change notifications for this chat: ", error, code)) return;
-            ++m_muteSyncEpoch;
-            if (mute) {
-                m_mutedIds.insert(id);
-                m_muteUntil.insert(id, duration > 0 ? QDateTime::currentMSecsSinceEpoch() + duration * 1000 : 0);
-            } else {
-                m_mutedIds.remove(id);
-                m_muteUntil.remove(id);
+        [this, id, mute, duration, gen, done](bool ok, const QJsonValue&, const QString& error, int code) {
+            if (gen != m_logoutGen) return;
+            if (ok) {
+                ++m_muteSyncEpoch;
+                if (mute) {
+                    m_mutedIds.insert(id);
+                    m_muteUntil.insert(id, duration > 0 ? QDateTime::currentMSecsSinceEpoch() + duration * 1000 : 0);
+                } else {
+                    m_mutedIds.remove(id);
+                    m_muteUntil.remove(id);
+                }
+                m_conversationModel->setMuted(id, mute);
+                if (m_offlineStore && m_conversationModel->contains(id)) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
+                emit currentConversationChanged();
             }
-            m_conversationModel->setMuted(id, mute);
-            if (m_offlineStore && m_conversationModel->contains(id)) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
-            emit currentConversationChanged();
+            done(ok, error, code);
         });
 }
 
@@ -411,18 +425,27 @@ bool ZaloClient::isThreadMuted(const QString& threadId) {
 
 void ZaloClient::toggleUnreadMark(const QString& id) {
     if (id.isEmpty() || !m_isLoggedIn) return;
-    const bool unread = !m_markedUnread.contains(id);
+    setUnreadMarkWithResult(id, !m_markedUnread.contains(id), [this](bool ok, const QString& error, int code) {
+        failNoticeIf(ok, "Không thể đánh dấu hội thoại: ", "Couldn't mark the conversation: ", error, code);
+    });
+}
+
+void ZaloClient::setUnreadMarkWithResult(const QString& id, bool unread, BulkStepDone done) {
+    const quint64 gen = m_logoutGen;
     m_apiClient->session()->setUnreadMark(id, isGroupThread(id), unread,
-        [this, id, unread](bool ok, const QJsonValue&, const QString& error, int code) {
-            if (failNoticeIf(ok, "Không thể đánh dấu hội thoại: ", "Couldn't mark the conversation: ", error, code)) return;
-            if (unread) {
-                m_markedUnread.insert(id);
-                if (m_conversationModel->conversation(id).unreadCount == 0) m_conversationModel->setUnreadCount(id, 1);
-            } else {
-                m_markedUnread.remove(id);
-                m_conversationModel->clearUnread(id);
+        [this, id, unread, gen, done](bool ok, const QJsonValue&, const QString& error, int code) {
+            if (gen != m_logoutGen) return;
+            if (ok) {
+                if (unread) {
+                    m_markedUnread.insert(id);
+                    if (m_conversationModel->conversation(id).unreadCount == 0) m_conversationModel->setUnreadCount(id, 1);
+                } else {
+                    m_markedUnread.remove(id);
+                    m_conversationModel->clearUnread(id);
+                }
+                if (m_offlineStore && m_conversationModel->contains(id)) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
             }
-            if (m_offlineStore && m_conversationModel->contains(id)) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
+            done(ok, error, code);
         });
 }
 
@@ -515,33 +538,231 @@ void ZaloClient::deleteLocalHistoryAsync(const QString& convId, const QString& l
 
 void ZaloClient::deleteConversationWithUndo(const QString& id) {
     if (id.isEmpty() || !m_conversationModel->contains(id)) return;
+    stageConversationDeletes({id});
+}
+
+void ZaloClient::stageConversationDeletes(const QStringList& ids) {
     commitPendingDelete();
-    m_pendingDeleteItem = m_conversationModel->conversation(id);
-    m_pendingDeleteId = id;
-    if (id == m_currentConvId) openWelcomeScreen();
-    m_conversationModel->removeConversation(id);
+    m_conversationModel->beginBatch();
+    for (const QString& id : ids) {
+        if (!m_conversationModel->contains(id)) continue;
+        m_pendingDeleteItems.append(m_conversationModel->conversation(id));
+        if (id == m_currentConvId) openWelcomeScreen();
+        m_conversationModel->removeConversation(id);
+    }
+    m_conversationModel->endBatch();
+    if (m_pendingDeleteItems.isEmpty()) return;
     m_pendingDeleteTimer->start();
     emit pendingDeleteChanged();
 }
 
 void ZaloClient::undoDeleteConversation() {
-    if (m_pendingDeleteId.isEmpty()) return;
+    if (m_pendingDeleteItems.isEmpty()) return;
     m_pendingDeleteTimer->stop();
-    m_conversationModel->upsertConversation(m_pendingDeleteItem);
-    m_pendingDeleteId.clear();
-    m_pendingDeleteItem = {};
+    m_conversationModel->beginBatch();
+    for (const Models::ConversationItem& item : std::as_const(m_pendingDeleteItems)) m_conversationModel->upsertConversation(item);
+    m_conversationModel->endBatch();
+    m_pendingDeleteItems.clear();
     emit pendingDeleteChanged();
 }
 
 void ZaloClient::commitPendingDelete() {
-    if (m_pendingDeleteId.isEmpty()) return;
+    if (m_pendingDeleteItems.isEmpty()) return;
     m_pendingDeleteTimer->stop();
-    const QString id = m_pendingDeleteId;
-    m_deleteRestore.insert(id, m_pendingDeleteItem);
-    m_pendingDeleteId.clear();
-    m_pendingDeleteItem = {};
+    const QVector<Models::ConversationItem> items = std::exchange(m_pendingDeleteItems, {});
+    for (const Models::ConversationItem& item : items) m_deleteRestore.insert(item.id, item);
     emit pendingDeleteChanged();
-    deleteConversation(id);
+    for (const Models::ConversationItem& item : items) m_deleteQueue.append(item.id);
+    pumpDeleteQueue();
+}
+
+void ZaloClient::pumpDeleteQueue() {
+    if (m_deleteQueue.isEmpty() || m_deleteQueueTimer->isActive()) return;
+    deleteConversation(m_deleteQueue.takeFirst());
+    m_deleteQueueTimer->start();
+}
+
+
+QStringList ZaloClient::selectableConversationIds(const QStringList& ids) const {
+    QStringList out;
+    out.reserve(ids.size());
+    const bool revealHidden = m_conversationModel->hiddenPinReveal();
+    for (const QString& id : ids) {
+        if (id.isEmpty() || out.contains(id) || !m_conversationModel->contains(id)) continue;
+        if (!revealHidden && isConversationHidden(id)) continue;
+        out.append(id);
+    }
+    return out;
+}
+
+Views::ConversationBulkState* ZaloClient::bulkStateOf(const QStringList& ids) {
+    Views::ConversationBulkState::Snapshot snap;
+    const QStringList live = selectableConversationIds(ids);
+    snap.ids = live;
+    snap.count = static_cast<int>(live.size());
+    if (snap.count > 0) {
+        snap.allPinned = true;
+        snap.allMuted = true;
+        snap.allArchived = true;
+        snap.commonLabelId = m_conversationModel->conversation(live.constFirst()).labelId;
+    }
+    for (const QString& id : live) {
+        const Models::ConversationItem item = m_conversationModel->conversation(id);
+        snap.allPinned = snap.allPinned && item.isPinned;
+        snap.allMuted = snap.allMuted && item.isMuted;
+        snap.allArchived = snap.allArchived && m_archivedThreads.contains(id);
+        snap.anyUnread = snap.anyUnread || item.unreadCount > 0 || m_markedUnread.contains(id);
+        if (item.labelId != snap.commonLabelId) snap.commonLabelId = 0;
+    }
+    m_bulkState->apply(snap);
+    return m_bulkState;
+}
+
+bool ZaloClient::requireOnlineForBulk() {
+    if (m_isLoggedIn && m_apiClient->session()) return true;
+    emit notice(L("Cần kết nối tới Zalo để thực hiện thao tác này.", "Connect to Zalo to do this."));
+    return false;
+}
+
+ZaloClient::BulkStepDone ZaloClient::bulkTally(int total, const QString& vi, const QString& en) {
+    struct Tally {
+        int pending{0};
+        int failed{0};
+        QString error;
+        int code{0};
+    };
+    auto tally = std::make_shared<Tally>();
+    tally->pending = total;
+    QPointer<ZaloClient> self(this);
+    return [self, tally, total, vi, en](bool ok, const QString& error, int code) {
+        if (!ok) {
+            ++tally->failed;
+            tally->error = error;
+            tally->code = code;
+        }
+        if (--tally->pending > 0 || !self || tally->failed == 0) return;
+        self->failNotice(vi.arg(tally->failed).arg(total), en.arg(tally->failed).arg(total), tally->error, tally->code);
+    };
+}
+
+void ZaloClient::pinConversations(const QStringList& ids, bool pin) {
+    QStringList targets;
+    for (const QString& id : selectableConversationIds(ids)) {
+        if (m_conversationModel->conversation(id).isPinned != pin) targets.append(id);
+    }
+    if (targets.isEmpty() || !requireOnlineForBulk()) return;
+    QJsonArray convs;
+    for (const QString& id : std::as_const(targets)) convs.append((isGroupThread(id) ? "g" : "u") + id);
+    const quint64 gen = m_logoutGen;
+    m_apiClient->session()->apiPost("conversation", "/api/pinconvers/updatev2",
+        {{"actionType", pin ? 1 : 2}, {"conversations", convs}},
+        [this, targets, pin, gen](bool ok, const QJsonValue&, const QString& error, int code) {
+            if (gen != m_logoutGen) return;
+            if (!ok) {
+                if (pin) failNotice("Không thể ghim hội thoại: ", "Couldn't pin the conversations: ", error, code);
+                else failNotice("Không thể bỏ ghim hội thoại: ", "Couldn't unpin the conversations: ", error, code);
+                return;
+            }
+            m_conversationModel->beginBatch();
+            if (m_offlineStore) m_offlineStore->beginBatch();
+            for (const QString& id : targets) {
+                m_conversationModel->setPinned(id, pin);
+                if (m_offlineStore && m_conversationModel->contains(id)) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
+            }
+            if (m_offlineStore) m_offlineStore->endBatch();
+            m_conversationModel->endBatch();
+            if (targets.contains(m_currentConvId)) emit currentConversationChanged();
+            const QString n = QString::number(targets.size());
+            emit notice(pin ? L("Đã ghim %1 hội thoại", "Pinned %1 conversations").arg(n)
+                            : L("Đã bỏ ghim %1 hội thoại", "Unpinned %1 conversations").arg(n));
+        });
+}
+
+void ZaloClient::markConversationsRead(const QStringList& ids) {
+    QStringList marked;
+    QStringList unread;
+    for (const QString& id : selectableConversationIds(ids)) {
+        if (m_markedUnread.contains(id)) marked.append(id);
+        else if (m_conversationModel->conversation(id).unreadCount > 0) unread.append(id);
+    }
+    if (!unread.isEmpty()) {
+        m_conversationModel->beginBatch();
+        if (m_offlineStore) m_offlineStore->beginBatch();
+        for (const QString& id : std::as_const(unread)) markConversationRead(id);
+        if (m_offlineStore) m_offlineStore->endBatch();
+        m_conversationModel->endBatch();
+    }
+    if (marked.isEmpty() || !requireOnlineForBulk()) return;
+    const BulkStepDone done = bulkTally(static_cast<int>(marked.size()),
+                                        QStringLiteral("Không thể đánh dấu đã đọc %1/%2 hội thoại: "),
+                                        QStringLiteral("Couldn't mark %1/%2 conversations as read: "));
+    for (const QString& id : std::as_const(marked)) setUnreadMarkWithResult(id, false, done);
+}
+
+void ZaloClient::markConversationsUnread(const QStringList& ids) {
+    QStringList targets;
+    for (const QString& id : selectableConversationIds(ids)) {
+        if (!m_markedUnread.contains(id) && m_conversationModel->conversation(id).unreadCount == 0) targets.append(id);
+    }
+    if (targets.isEmpty() || !requireOnlineForBulk()) return;
+    const BulkStepDone done = bulkTally(static_cast<int>(targets.size()),
+                                        QStringLiteral("Không thể đánh dấu chưa đọc %1/%2 hội thoại: "),
+                                        QStringLiteral("Couldn't mark %1/%2 conversations as unread: "));
+    for (const QString& id : std::as_const(targets)) setUnreadMarkWithResult(id, true, done);
+}
+
+void ZaloClient::muteConversationsFor(const QStringList& ids, int seconds) {
+    QStringList targets;
+    for (const QString& id : selectableConversationIds(ids)) {
+        if (seconds != 0 || m_conversationModel->conversation(id).isMuted) targets.append(id);
+    }
+    if (targets.isEmpty() || !requireOnlineForBulk()) return;
+    const BulkStepDone done = bulkTally(static_cast<int>(targets.size()),
+                                        QStringLiteral("Không thể thay đổi thông báo của %1/%2 hội thoại: "),
+                                        QStringLiteral("Couldn't change notifications for %1/%2 chats: "));
+    for (const QString& id : std::as_const(targets)) setMuteWithResult(id, seconds, done);
+}
+
+void ZaloClient::archiveConversations(const QStringList& ids, bool archive) {
+    QStringList targets;
+    for (const QString& id : selectableConversationIds(ids)) {
+        if (m_archivedThreads.contains(id) != archive) targets.append(id);
+    }
+    if (targets.isEmpty() || !requireOnlineForBulk()) return;
+    const BulkStepDone done = bulkTally(static_cast<int>(targets.size()),
+                                        QStringLiteral("Không thể chuyển %1/%2 hội thoại: "),
+                                        QStringLiteral("Couldn't move %1/%2 conversations: "));
+    for (const QString& id : std::as_const(targets)) archiveConversationWithResult(id, archive, done);
+}
+
+void ZaloClient::labelConversations(const QStringList& ids, int labelId) {
+    const QStringList targets = selectableConversationIds(ids);
+    if (targets.isEmpty() || labelId <= 0 || !requireOnlineForBulk()) return;
+    m_labelManager->assignMany(targets, labelId);
+}
+
+void ZaloClient::deleteConversationsWithUndo(const QStringList& ids) {
+    const QStringList live = selectableConversationIds(ids);
+    if (live.isEmpty()) return;
+    QStringList ready;
+    int notLoaded = 0;
+    int needsOnline = 0;
+    for (const QString& id : live) {
+        if (m_readOnlyThreads.contains(id)) ready.append(id);
+        else if (!m_isLoggedIn) ++needsOnline;
+        else if (rawMessage(m_messageModel->latestMessageId(id)).isEmpty()) ++notLoaded;
+        else ready.append(id);
+    }
+    if (needsOnline > 0) {
+        requireOnlineForBulk();
+        return;
+    }
+    if (notLoaded > 0) {
+        emit notice(L("%1/%2 hội thoại chưa tải được tin nhắn mới nhất nên chưa xóa. Hãy mở hội thoại đó rồi thử lại.",
+                      "%1/%2 chats haven't loaded their latest message, so they weren't deleted. Open them and try again.")
+                        .arg(notLoaded).arg(live.size()));
+    }
+    if (!ready.isEmpty()) stageConversationDeletes(ready);
 }
 
 }

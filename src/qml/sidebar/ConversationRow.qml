@@ -36,10 +36,13 @@ Rectangle {
     required property bool shortWindow
     required property double now
     required property double initialNow
+    required property bool selectionMode
+    required property bool picked
     readonly property bool needsRelativeTick: (conversationRow.initialNow - conversationRow.lastTs) < 604800000
 
     signal openRequested(string convId, string convName, string convAvatar)
     signal contextMenuRequested(real x, real y)
+    signal pickToggled(string convId)
 
     property bool reusing: false
     property real swipeX: 0
@@ -59,7 +62,8 @@ Rectangle {
 
     Item {
         id: rowBackground
-        readonly property bool selected: ZaloClient.currentConversationId === conversationRow.id
+        readonly property bool selected: conversationRow.selectionMode ? conversationRow.picked
+                                                                       : ZaloClient.currentConversationId === conversationRow.id
         anchors.fill: parent
         anchors.leftMargin: 6
         anchors.rightMargin: 6
@@ -244,6 +248,10 @@ Rectangle {
                 conversationRow.swipeX = 0;
                 return;
             }
+            if (conversationRow.selectionMode || (mouse.modifiers & Qt.ControlModifier)) {
+                conversationRow.pickToggled(conversationRow.id);
+                return;
+            }
             conversationRow.openRequested(conversationRow.id, conversationRow.name, conversationRow.avatarUrl);
         }
         transform: Translate { x: conversationRow.swipeX }
@@ -252,6 +260,7 @@ Rectangle {
     DragHandler {
         id: swipeHandler
         acceptedDevices: PointerDevice.TouchScreen
+        enabled: !conversationRow.selectionMode
         xAxis.enabled: true
         yAxis.enabled: false
         onActiveChanged: {
@@ -278,6 +287,25 @@ Rectangle {
         anchors.rightMargin: 12
         spacing: 12
         transform: Translate { x: conversationRow.swipeX }
+
+        Rectangle {
+            objectName: "convPickMark"
+            visible: conversationRow.selectionMode
+            Layout.alignment: Qt.AlignVCenter
+            Layout.preferredWidth: Theme.dp(20)
+            Layout.preferredHeight: Theme.dp(20)
+            radius: Theme.dp(10)
+            color: conversationRow.picked ? Theme.zaloBlue : ThemeManager.surfaceColor
+            border.color: conversationRow.picked ? Theme.zaloBlue : ThemeManager.borderColor
+            border.width: 1
+            ZIcon {
+                anchors.centerIn: parent
+                visible: conversationRow.picked
+                name: "check"
+                size: 13
+                color: "#FFFFFF"
+            }
+        }
 
         ZAvatar {
             Layout.alignment: Qt.AlignVCenter

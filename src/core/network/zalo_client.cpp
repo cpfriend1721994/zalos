@@ -171,6 +171,7 @@ void ZaloClient::wireUiAndLogin() {
     });
     m_conversationModel = new Models::ConversationModel(this);
     m_menuState = new Views::ConversationMenuState(this);
+    m_bulkState = new Views::ConversationBulkState(this);
     m_conversationModel->setCategoryFilter(QString());
     m_messageModel = new Models::MessageModel(this);
     m_contactModel = new Models::ContactModel(this);
@@ -420,6 +421,10 @@ void ZaloClient::wireServices() {
     m_pendingDeleteTimer->setSingleShot(true);
     m_pendingDeleteTimer->setInterval(5000);
     connect(m_pendingDeleteTimer, &QTimer::timeout, this, &ZaloClient::commitPendingDelete);
+    m_deleteQueueTimer = new QTimer(this);
+    m_deleteQueueTimer->setSingleShot(true);
+    m_deleteQueueTimer->setInterval(1500);
+    connect(m_deleteQueueTimer, &QTimer::timeout, this, &ZaloClient::pumpDeleteQueue);
     m_pendingRecallTimer = new QTimer(this);
     m_pendingRecallTimer->setSingleShot(true);
     m_pendingRecallTimer->setInterval(3000);
@@ -1427,8 +1432,9 @@ void ZaloClient::logout(bool clearMedia) {
     ++m_logoutGen;
     m_cacheMergeWaiters.clear();
     m_pendingDeleteTimer->stop();
-    m_pendingDeleteId.clear();
-    m_pendingDeleteItem = {};
+    m_pendingDeleteItems.clear();
+    m_deleteQueueTimer->stop();
+    m_deleteQueue.clear();
     m_deleteRestore.clear();
     m_pendingDraftAttachments.clear();
     m_seenFriendRequestIds.clear();

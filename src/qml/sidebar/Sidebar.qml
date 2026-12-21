@@ -55,6 +55,10 @@ Rectangle {
         PopupPlacement.mapItemToOverlay(source, root, x, y);
         convMenus.openConvMenuForId(id, revealed, PopupPlacement.mappedX, PopupPlacement.mappedY);
     }
+    ConversationSelection {
+        id: convSelection
+    }
+
     readonly property string trimmedSearchQuery: TextUtils.trimmed(ZaloClient.conversationModel.searchQuery)
     readonly property bool searching: root.trimmedSearchQuery !== ""
     readonly property bool lookupEligible: root.searching && (ZaloClient.social.looksLikePhone(root.trimmedSearchQuery)
@@ -606,6 +610,55 @@ Rectangle {
             }
         }
 
+        Rectangle {
+            id: selectionBar
+            objectName: "conversationSelectionBar"
+            visible: convSelection.selectionMode
+            Layout.fillWidth: true
+            Layout.preferredHeight: Theme.dp(44)
+            Layout.leftMargin: Theme.dp(10)
+            Layout.rightMargin: Theme.dp(10)
+            Layout.bottomMargin: Theme.dp(4)
+            radius: Theme.dp(8)
+            color: Theme.zaloBlueLight
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: Theme.dp(12)
+                anchors.rightMargin: Theme.dp(6)
+                spacing: Theme.dp(6)
+
+                ZText {
+                    objectName: "conversationSelectionCount"
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    text: convSelection.count > 0
+                          ? I18n.t("Đã chọn %1/%2", "Selected %1/%2").arg(convSelection.count).arg(convSelection.limit)
+                          : I18n.t("Bấm vào hội thoại để chọn", "Click conversations to select")
+                    font.weight: Font.DemiBold
+                    color: Theme.zaloBlueTonalText
+                }
+
+                ZButton {
+                    id: selectionActionsButton
+                    objectName: "conversationSelectionActions"
+                    variant: "primary"
+                    implicitHeight: Theme.dp(30)
+                    enabled: convSelection.count > 0
+                    text: I18n.t("Thao tác", "Actions")
+                    onClicked: convMenus.openBulkMenuAt(convSelection.selectedIds, selectionActionsButton)
+                }
+
+                ZButton {
+                    objectName: "conversationSelectionCancel"
+                    variant: "tonal"
+                    implicitHeight: Theme.dp(30)
+                    text: I18n.t("Hủy", "Cancel")
+                    onClicked: convSelection.exit()
+                }
+            }
+        }
+
         Item {
             id: tabBar
             visible: !root.searching
@@ -910,8 +963,12 @@ Rectangle {
             focus: true
             pageRowHeight: root.rowHeight
             pageOverlap: 1
-            onRowRequested: function(row: int) { convList.selectRow(row); }
-            onActivated: function(index: int) { if (ZaloClient.currentConversationId !== "") root.focusChatRequested(); }
+            onRowRequested: function(row: int) { if (!convSelection.selectionMode) convList.selectRow(row); }
+            onActivated: function(index: int) { if (!convSelection.selectionMode && ZaloClient.currentConversationId !== "") root.focusChatRequested(); }
+            Keys.onEscapePressed: function(event: KeyEvent) {
+                event.accepted = convSelection.selectionMode;
+                if (convSelection.selectionMode) convSelection.exit();
+            }
             T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
             visible: convList.count > 0 && (!root.searching || root.searchTab === "chats")
             Layout.fillWidth: true
@@ -988,6 +1045,8 @@ Rectangle {
                 shortWindow: root.shortWindow
                 now: convList.initialNow
                 initialNow: convList.initialNow
+                selectionMode: convSelection.selectionMode
+                picked: convSelection.selectionMode && convSelection.contains(convRow.id)
                 Binding {
                     target: convRow
                     property: "now"
@@ -999,8 +1058,18 @@ Rectangle {
                     if (ZaloClient.needsHiddenPin(convId)) ZaloClient.requestHiddenFlow("open", convId, false);
                     else ZaloClient.selectConversation(convId, convName, convAvatar);
                 }
+                onPickToggled: function(convId: string): void {
+                    convList.forceActiveFocus();
+                    if (convSelection.selectionMode) convSelection.toggle(convId);
+                    else convSelection.enter(convId);
+                }
                 onContextMenuRequested: function(x: real, y: real): void {
                     PopupPlacement.mapItemToOverlay(convRow, root, x, y);
+                    if (convSelection.selectionMode) {
+                        if (convSelection.count === 0) convSelection.toggle(convRow.id);
+                        convMenus.openBulkMenu(convSelection.selectedIds, PopupPlacement.mappedX, PopupPlacement.mappedY);
+                        return;
+                    }
                     convMenus.openConvMenu(convRow.id, convRow.isPinned, convRow.isMuted,
                                            convRow.unreadCount > 0, convRow.labelId, false,
                                            PopupPlacement.mappedX, PopupPlacement.mappedY);
@@ -1080,6 +1149,9 @@ Rectangle {
     ConversationContextMenus {
         id: convMenus
         anchors.fill: root
+        onSelectRequested: function(convId: string): void { convSelection.enter(convId); }
+        onBulkFinished: convSelection.exit()
+        onBulkExitRequested: convSelection.exit()
     }
 
     ZConfirmDialog {

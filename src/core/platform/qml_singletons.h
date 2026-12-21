@@ -241,6 +241,13 @@ struct ConversationMenuStateForeign {
     QML_UNCREATABLE("Read it from ZaloClient.menuStateOf")
 };
 
+struct ConversationBulkStateForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ConversationBulkState)
+    QML_NAMED_ELEMENT(ConversationBulkState)
+    QML_UNCREATABLE("Read it from ZaloClient.bulkStateOf")
+};
+
 struct ShortcutKeysViewForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::ShortcutKeysView)

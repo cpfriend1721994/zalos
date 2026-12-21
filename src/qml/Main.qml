@@ -695,7 +695,9 @@ T.ApplicationWindow {
             spacing: Theme.dp(12)
             ZText {
                 Layout.fillWidth: true
-                text: I18n.t("Đã xóa hội thoại", "Conversation deleted")
+                text: ZaloClient.pendingDeleteCount > 1
+                      ? I18n.t("Đã xóa %1 hội thoại", "%1 conversations deleted").arg(ZaloClient.pendingDeleteCount)
+                      : I18n.t("Đã xóa hội thoại", "Conversation deleted")
                 elide: Text.ElideRight
             }
             ZButton {

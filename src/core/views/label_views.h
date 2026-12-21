@@ -122,6 +122,44 @@ private:
     int m_labelId{0};
 };
 
+class ConversationBulkState : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(int count READ count NOTIFY changed FINAL)
+    Q_PROPERTY(bool allPinned READ allPinned NOTIFY changed FINAL)
+    Q_PROPERTY(bool anyUnread READ anyUnread NOTIFY changed FINAL)
+    Q_PROPERTY(bool allMuted READ allMuted NOTIFY changed FINAL)
+    Q_PROPERTY(bool allArchived READ allArchived NOTIFY changed FINAL)
+    Q_PROPERTY(int commonLabelId READ commonLabelId NOTIFY changed FINAL)
+    Q_PROPERTY(QStringList ids READ ids NOTIFY changed FINAL)
+
+public:
+    struct Snapshot {
+        QStringList ids;
+        int count{0};
+        bool allPinned{false};
+        bool anyUnread{false};
+        bool allMuted{false};
+        bool allArchived{false};
+        int commonLabelId{0};
+    };
+
+    explicit ConversationBulkState(QObject* parent = nullptr);
+    void apply(const Snapshot& snapshot);
+    int count() const { return m_state.count; }
+    bool allPinned() const { return m_state.allPinned; }
+    bool anyUnread() const { return m_state.anyUnread; }
+    bool allMuted() const { return m_state.allMuted; }
+    bool allArchived() const { return m_state.allArchived; }
+    int commonLabelId() const { return m_state.commonLabelId; }
+    QStringList ids() const { return m_state.ids; }
+
+signals:
+    void changed();
+
+private:
+    Snapshot m_state;
+};
+
 class ShortcutKeysView : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList sequences READ sequences NOTIFY changed FINAL)
