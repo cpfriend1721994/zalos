@@ -16,7 +16,11 @@ Rectangle {
 
     readonly property bool active: bar.phase === "connected" || bar.phase === "connecting" || bar.phase === "outgoing"
     height: 120
-    gradient: Gradient {
+    color: "transparent"
+    gradient: bar.phase === "ended" ? null : barShade
+
+    Gradient {
+        id: barShade
         GradientStop { position: 0.0; color: "#00000000" }
         GradientStop { position: 1.0; color: "#73000000" }
     }
@@ -113,7 +117,7 @@ Rectangle {
     }
 
     Rectangle {
-        visible: controlRow.visible
+        visible: controlRow.visible && bar.phase !== "ended"
         anchors.horizontalCenter: bar.horizontalCenter
         anchors.bottom: bar.bottom
         anchors.bottomMargin: 18

@@ -2093,6 +2093,16 @@ private slots:
         });
         BusinessTools* business = client.business();
 
+        const QString savedLanguage = client.appLanguage();
+        client.setAppLanguage(QStringLiteral("vi"));
+        QSignalSpy packageSpy(business, &BusinessTools::packageChanged);
+        client.setAppLanguage(QStringLiteral("en"));
+        QCOMPARE(packageSpy.count(), 1);
+        QCOMPARE(business->packageTitle(), QStringLiteral("Standard Zalo Account"));
+        client.setAppLanguage(QStringLiteral("vi"));
+        QCOMPARE(business->packageTitle(), QStringLiteral("Tài khoản Zalo Cá nhân (Tiêu chuẩn)"));
+        if (savedLanguage == QLatin1String("en") || savedLanguage == QLatin1String("vi")) client.setAppLanguage(savedLanguage);
+
         QCOMPARE(business->autoReplyScopeLabels().size(), 2);
         const QStringList times = business->autoReplyTimeLabels();
         QCOMPARE(times.size(), 48);
@@ -2181,6 +2191,11 @@ private slots:
         });
 
         ZaloClient client;
+        const QString savedLanguage = client.appLanguage();
+        auto restoreLanguage = qScopeGuard([&client, savedLanguage]() {
+            if (savedLanguage == QLatin1String("en") || savedLanguage == QLatin1String("vi")) client.setAppLanguage(savedLanguage);
+        });
+        client.setAppLanguage(QStringLiteral("vi"));
         client.setLoggedInForTesting(true);
         client.setMyUidForTesting(QStringLiteral("u-me"));
         ZaloSession& session = *client.apiClient()->session();
@@ -2269,6 +2284,11 @@ private slots:
         });
 
         ZaloClient client;
+        const QString savedLanguage = client.appLanguage();
+        auto restoreLanguage = qScopeGuard([&client, savedLanguage]() {
+            if (savedLanguage == QLatin1String("en") || savedLanguage == QLatin1String("vi")) client.setAppLanguage(savedLanguage);
+        });
+        client.setAppLanguage(QStringLiteral("vi"));
         client.setLoggedInForTesting(true);
         client.setMyUidForTesting(QStringLiteral("u-me"));
         ZaloSession& session = *client.apiClient()->session();

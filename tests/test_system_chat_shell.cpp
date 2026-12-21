@@ -557,6 +557,8 @@ private slots:
         window->grabWindow().save(ZALOS_BUILD_DIR "/test_call_connected.png");
         calls->injectUiLineForTesting(R"({"type":"close","text":""})");
         QCOMPARE(calls->phase(), QString("ended"));
+        TestSupport::waitForUiSettled(window, 300);
+        window->grabWindow().save(ZALOS_BUILD_DIR "/test_call_ended.png");
         calls->hangup();
         QCOMPARE(calls->phase(), QString(""));
 

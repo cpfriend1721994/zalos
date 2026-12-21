@@ -58,7 +58,7 @@ Item {
             }
             ZButton {
                 variant: "secondary"
-                visible: ZaloClient.business.limitTotalCatalogs > 1
+                visible: ZaloClient.business.limitTotalCatalogs > 1 || ZaloClient.business.catalogCount === 0
                 text: "+ " + I18n.t("Danh mục", "Catalog")
                 enabled: !ZaloClient.business.catalogUnavailable
                 onClicked: {

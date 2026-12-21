@@ -4,6 +4,7 @@
 #include "models/message_search_model.h"
 #include "models/text_fold.h"
 #include "network/bank_directory.h"
+#include "network/business_tools.h"
 #include "network/hidden_chats.h"
 #include "network/label_manager.h"
 #include "network/pin_board.h"
@@ -2269,6 +2270,7 @@ void ZaloClient::setAppLanguage(const QString& lang) {
         m_apiClient->setLanguage(lang);
         Offline::DataTransfer::setLanguage(lang);
         if (m_historySync) m_historySync->setLanguage(lang);
+        if (m_business) m_business->retranslate();
         saveSession();
         emit appLanguageChanged();
         emit m_updates->updateCheckChanged();

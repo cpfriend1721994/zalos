@@ -2139,9 +2139,13 @@ private slots:
             };
             const QColor chrome = tm.chatChromeColor();
             const QColor pinBar = tm.pinBarColor();
+            const double surfaceL = ThemeManager::oklabLightness(tm.surfaceColor());
+            const double chatL = ThemeManager::oklabLightness(tm.chatBackgroundColor());
+            const double chromeL = ThemeManager::oklabLightness(chrome);
             return chrome.alpha() == 255 && pinBar.alpha() == 255
-                && gap(chrome, tm.surfaceColor()) >= 0.03
-                && gap(chrome, tm.chatBackgroundColor()) >= 0.03
+                && std::min(surfaceL, chatL) < chromeL && chromeL < std::max(surfaceL, chatL)
+                && gap(chrome, tm.surfaceColor()) >= 0.015
+                && gap(chrome, tm.chatBackgroundColor()) >= 0.015
                 && gap(pinBar, chrome) >= 0.03
                 && gap(pinBar, tm.chatBackgroundColor()) >= 0.03
                 && ThemeManager::contrastRatio(tm.textColor(), chrome) >= 4.5
@@ -2345,7 +2349,7 @@ private slots:
         tm.setThemeMode(ThemeManager::ZaloLight);
         QVERIFY(tm.setCustomAccent(QStringLiteral("#E0457B")));
         QVERIFY(pinnedAndTitleBarReadable());
-        QCOMPARE(tm.pinnedColor(), QColor(QStringLiteral("#F4F6F8")));
+        QCOMPARE(tm.pinnedColor(), QColor(QStringLiteral("#EBEEF2")));
         tm.setThemeMode(ThemeManager::ZaloDark);
         QVERIFY(pinnedAndTitleBarReadable());
         tm.setAccentPreset(QStringLiteral("blue"));

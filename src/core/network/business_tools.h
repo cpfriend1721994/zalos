@@ -146,6 +146,7 @@ public:
     Q_INVOKABLE void deleteAutoReply(qint64 id);
 
     void reset();
+    void retranslate();
 
 signals:
     void tabChanged();
@@ -160,7 +161,7 @@ private:
     QString myUid() const;
     QString language() const;
     bool english() const;
-    QString tr(const QString& vi, const QString& en) const;
+    QString L(const QString& vi, const QString& en) const;
     void notice(const QString& text) const;
     void showTab(const QString& tab);
     void loadForTab(const QString& tab);
@@ -191,6 +192,7 @@ private:
     Hooks m_hooks;
     Platform::UiState* m_ui{nullptr};
     QString m_tab{QStringLiteral("profile")};
+    QVariantMap m_profileData;
     bool m_hasPackage{false};
     QString m_packageName;
     bool m_loading{false};
