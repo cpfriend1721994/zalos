@@ -84,6 +84,8 @@ void ZaloOfflineStore::resetCachedQueries() {
     m_setMessageReactionQuery.reset();
     m_isMineMessageQuery.reset();
     m_messageTextQuery.reset();
+    m_idByCliIdQuery.reset();
+    m_idByConvAndCliIdQuery.reset();
 }
 
 namespace {
@@ -1064,13 +1066,10 @@ int ZaloOfflineStore::isMineMessage(const QString& msgId) const {
 
 QString ZaloOfflineStore::resolveMessageIdByCliId(const QString& convId, const QString& cliMsgId) const {
     if (!m_db.isOpen() || cliMsgId.isEmpty() || cliMsgId == QLatin1String("0")) return {};
-    Db::Query q(m_db);
-    if (convId.isEmpty()) {
-        q.prepare(QString::fromLatin1(kSqlIdByCliId));
-    } else {
-        q.prepare(QString::fromLatin1(kSqlIdByConvAndCliId));
-        q.bindValue(QStringLiteral(":c"), convId);
-    }
+    Db::Query& q = convId.isEmpty()
+        ? cached(m_idByCliIdQuery, m_db, QString::fromLatin1(kSqlIdByCliId))
+        : cached(m_idByConvAndCliIdQuery, m_db, QString::fromLatin1(kSqlIdByConvAndCliId));
+    if (!convId.isEmpty()) q.bindValue(QStringLiteral(":c"), convId);
     q.bindValue(QStringLiteral(":cli"), cliMsgId);
     if (!q.exec() || !q.next()) return {};
     return q.textAt(0);

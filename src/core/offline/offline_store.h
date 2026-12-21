@@ -278,6 +278,8 @@ private:
     std::unique_ptr<Db::Query> m_ftsDeleteQuery;
     std::unique_ptr<Db::Query> m_ftsInsertQuery;
     std::unique_ptr<Db::Query> m_addReactionEventQuery;
+    mutable std::unique_ptr<Db::Query> m_idByCliIdQuery;
+    mutable std::unique_ptr<Db::Query> m_idByConvAndCliIdQuery;
     std::unique_ptr<Db::Query> m_addUnreadReactionQuery;
     std::unique_ptr<Db::Query> m_setMessageReactionQuery;
     mutable std::unique_ptr<Db::Query> m_isMineMessageQuery;

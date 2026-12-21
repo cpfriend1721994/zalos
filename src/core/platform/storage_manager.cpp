@@ -1,5 +1,6 @@
 #include "storage_manager.h"
 #include "fs/file_utils.h"
+#include "../models/byte_format.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -153,10 +154,8 @@ void StorageManager::refreshUsageAsync() {
 }
 
 QString StorageManager::formatBytes(qint64 bytes) const {
-    if (bytes >= 1073741824LL) return QString::number(double(bytes) / 1073741824.0, 'f', 1) + QStringLiteral(" GB");
-    if (bytes >= 1048576LL) return QString::number(double(bytes) / 1048576.0, 'f', 1) + QStringLiteral(" MB");
-    if (bytes >= 1024LL) return QString::number(qRound(double(bytes) / 1024.0)) + QStringLiteral(" KB");
-    return QString::number(qMax(qint64(0), bytes)) + QStringLiteral(" B");
+    if (bytes < 1024LL) return QString::number(qMax(qint64(0), bytes)) + QStringLiteral(" B");
+    return Zalos::Core::Models::formatByteCount(double(bytes));
 }
 
 void StorageManager::clear(const QString& key) {
