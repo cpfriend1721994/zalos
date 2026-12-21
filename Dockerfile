@@ -76,8 +76,8 @@ RUN pip3 install --no-cache-dir aqtinstall==3.3.0 \
        fi \
     && ln -sfn /opt/qt/6.12.1/gcc_* /opt/qt6
 
-RUN curl -fsSL https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz -o /tmp/ffmpeg.tar.xz \
-    && echo "8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e  /tmp/ffmpeg.tar.xz" | sha256sum -c - \
+RUN curl -fsSL https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz -o /tmp/ffmpeg.tar.xz \
+    && echo "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433  /tmp/ffmpeg.tar.xz" | sha256sum -c - \
     && mkdir -p /tmp/ff-src && tar -xf /tmp/ffmpeg.tar.xz -C /tmp/ff-src --strip-components=1 \
     && cd /tmp/ff-src \
     && ./configure --prefix=/tmp/ff-out \
@@ -119,17 +119,22 @@ RUN cmake -G Ninja -S /tmp/opus-src -B /tmp/opus-build \
 
 COPY packaging/common/build-libjxl.sh /tmp/build-libjxl.sh
 COPY packaging/common/kimageformats-jxl-decode-only.patch /tmp/kimageformats-jxl-decode-only.patch
+RUN curl -fsSL https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-linux-x86_64.tar.gz -o /tmp/cmake.tar.gz \
+    && echo "5a1133ff103c71eb5120e2cc3de922733e7d8a26a98ae716397e8676adb367bf  /tmp/cmake.tar.gz" | sha256sum -c - \
+    && mkdir -p /opt/cmake331 && tar -xzf /tmp/cmake.tar.gz -C /opt/cmake331 --strip-components=1 \
+    && rm -f /tmp/cmake.tar.gz
 RUN bash /tmp/build-libjxl.sh \
-    && curl -fsSL https://download.kde.org/stable/frameworks/6.24/extra-cmake-modules-6.24.0.tar.xz -o /tmp/ecm.tar.xz \
-    && echo "8ef3f7e176588e099c02559d20ddf4fed0590f92c168f0bcc60a7e638ba1e6a3  /tmp/ecm.tar.xz" | sha256sum -c - \
+    && export PATH=/opt/cmake331/bin:$PATH \
+    && curl -fsSL https://download.kde.org/stable/frameworks/6.33/extra-cmake-modules-6.33.0.tar.xz -o /tmp/ecm.tar.xz \
+    && echo "fac715dbed88a9faa8ca0c43d7c2fc83d748707a5038178c472ed469cef6fd12  /tmp/ecm.tar.xz" | sha256sum -c - \
     && tar -xJf /tmp/ecm.tar.xz -C /tmp \
-    && cmake -G Ninja -S /tmp/extra-cmake-modules-6.24.0 -B /tmp/ecm-build -DCMAKE_INSTALL_PREFIX=/opt/kde6 -DBUILD_TESTING=OFF -DBUILD_HTML_DOCS=OFF -DBUILD_MAN_DOCS=OFF -DBUILD_QTHELP_DOCS=OFF \
+    && cmake -G Ninja -S /tmp/extra-cmake-modules-6.33.0 -B /tmp/ecm-build -DCMAKE_INSTALL_PREFIX=/opt/kde6 -DBUILD_TESTING=OFF -DBUILD_HTML_DOCS=OFF -DBUILD_MAN_DOCS=OFF -DBUILD_QTHELP_DOCS=OFF \
     && cmake --install /tmp/ecm-build \
-    && curl -fsSL https://download.kde.org/stable/frameworks/6.24/kimageformats-6.24.0.tar.xz -o /tmp/kimageformats.tar.xz \
-    && echo "7e9d35863e2227e37623f390f0e53a216931cd17920582cfc8282a42e04f16e2  /tmp/kimageformats.tar.xz" | sha256sum -c - \
+    && curl -fsSL https://download.kde.org/stable/frameworks/6.33/kimageformats-6.33.0.tar.xz -o /tmp/kimageformats.tar.xz \
+    && echo "e6d25e98bf638b709671d1668daf117b6217ea653147f863954edef1f93a1f03  /tmp/kimageformats.tar.xz" | sha256sum -c - \
     && tar -xJf /tmp/kimageformats.tar.xz -C /tmp \
-    && patch -d /tmp/kimageformats-6.24.0 -p1 < /tmp/kimageformats-jxl-decode-only.patch \
-    && PKG_CONFIG_PATH=/opt/jxl/lib/pkgconfig:/opt/jxl-deps/lib/pkgconfig cmake -G Ninja -S /tmp/kimageformats-6.24.0 -B /tmp/kif-build -DCMAKE_PREFIX_PATH="/opt/qt6;/opt/kde6" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DKIMAGEFORMATS_JXL=ON -DCMAKE_MODULE_LINKER_FLAGS="-Wl,--gc-sections -Wl,--as-needed" -DCMAKE_SHARED_LINKER_FLAGS="-Wl,--gc-sections -Wl,--as-needed" \
+    && patch -d /tmp/kimageformats-6.33.0 -p1 < /tmp/kimageformats-jxl-decode-only.patch \
+    && PKG_CONFIG_PATH=/opt/jxl/lib/pkgconfig:/opt/jxl-deps/lib/pkgconfig cmake -G Ninja -S /tmp/kimageformats-6.33.0 -B /tmp/kif-build -DCMAKE_PREFIX_PATH="/opt/qt6;/opt/kde6" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DKIMAGEFORMATS_JXL=ON -DCMAKE_MODULE_LINKER_FLAGS="-Wl,--gc-sections -Wl,--as-needed" -DCMAKE_SHARED_LINKER_FLAGS="-Wl,--gc-sections -Wl,--as-needed" \
     && cmake --build /tmp/kif-build --target kimg_jxl --parallel "$(nproc)" \
     && JXL_PLUGIN="$(find /tmp/kif-build -name kimg_jxl.so -type f | head -n 1)" \
     && test -n "${JXL_PLUGIN}" \
@@ -137,7 +142,7 @@ RUN bash /tmp/build-libjxl.sh \
     && install -m 0755 "${JXL_PLUGIN}" /opt/qt6/plugins/imageformats/kimg_jxl.so \
     && ! LD_LIBRARY_PATH=/opt/qt6/lib ldd "${JXL_PLUGIN}" | grep -q 'libjxl\|lcms' \
     && ! nm -C "${JXL_PLUGIN}" | grep -q 'JxlEncoder' \
-    && rm -rf /tmp/build-libjxl.sh /opt/jxl /opt/jxl-deps /tmp/ecm.tar.xz /tmp/extra-cmake-modules-6.24.0 /tmp/ecm-build /tmp/kimageformats.tar.xz /tmp/kimageformats-6.24.0 /tmp/kif-build
+    && rm -rf /tmp/build-libjxl.sh /opt/jxl /opt/jxl-deps /tmp/ecm.tar.xz /tmp/extra-cmake-modules-6.33.0 /tmp/ecm-build /tmp/kimageformats.tar.xz /tmp/kimageformats-6.33.0 /tmp/kif-build
 
 ENV QT_ROOT=/opt/qt6
 ENV Qt6_DIR=/opt/qt6/lib/cmake/Qt6
