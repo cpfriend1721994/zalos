@@ -18,11 +18,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Bundled FFmpeg 9.1:** the video and audio libraries in the packages move from FFmpeg 9.0.2 to 9.1.
 - **Bundled kimageformats 6.33:** the JPEG XL image plugin moves from kimageformats 6.24.0 to 6.33.0.
 - **Bundled GLib 2.90.3 (x86_64):** x86_64 packages ship GLib 2.90.3 instead of the system GLib, which includes upstream security fixes. The bundle is built on Ubuntu 22.04, so it needs no newer glibc than 2.35. aarch64 packages keep the system GLib.
+- **Video Files:** `.avi` files are treated as video in chat, the media viewer and the file card, matching how they are sent.
+- **Image Files:** `.bmp` files are sent and shown as files, not as photos.
+- **Storage Sizes:** storage usage shows KB and MB with one decimal and GB with two decimals.
 - **Bundled Emoji Font Twemoji 17.0.3:** the colour emoji font moves from Twemoji 14 to Twemoji 17.0.3, so newer emoji get colour artwork, the family emoji uses its redesigned artwork, and the three hearts 🩵 🩶 🩷 render in colour instead of as blank boxes.
 - **Faster Media Viewer Open:** opening a photo or video from the chat builds the media list once instead of twice.
 
 ### Fixed
 
+- **Call Timer:** the call duration no longer wraps after 99 minutes.
+- **Screenshot Language:** screenshot notices follow the app language instead of always using Vietnamese.
+- **Screenshot File Name:** a screenshot saved as `.gif` or `.bmp` is written as `.png` with the extension replaced, not `name.gif.png`.
 - **RPM Source List:** the RPM build writes its file list to a unique temporary file instead of a fixed `/tmp` path, so two builds at the same time no longer overwrite each other.
 
 ## [1.6.5] - 2026-12-20
