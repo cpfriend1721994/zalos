@@ -6,6 +6,7 @@
 #include "bank_catalog.h"
 #include "json_view.h"
 #include "../models/encrypted_payload.h"
+#include "../models/text_fold.h"
 
 #include <QDateTime>
 #include <QDebug>
@@ -1000,12 +1001,7 @@ void MessageParser::finalize(QString* preview) {
     if (preview) {
         constexpr qsizetype kPreviewChars = 200;
         QString compact = label.simplified();
-        if (compact.size() > kPreviewChars) {
-            qsizetype keep = kPreviewChars;
-            if (compact.at(keep - 1).isHighSurrogate()) --keep;
-            compact.truncate(keep);
-        }
-        *preview = compact;
+        *preview = Models::leftWhole(compact, kPreviewChars);
     }
     if (const qint64 expireOn = Offline::ZaloOfflineStore::expiryOf(msg, item.ts); expireOn > 0) {
         item.extra.insert(QStringLiteral("expireOn"), expireOn);

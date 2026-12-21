@@ -132,6 +132,25 @@ private slots:
         QVERIFY(model.message(QStringLiteral("c-run"), QStringLiteral("named")).senderAvatar.isEmpty());
     }
 
+    void testLeftWholeKeepsSurrogatePairs() {
+        const QString emoji = QStringLiteral("😀");
+        QCOMPARE(emoji.size(), 2);
+        const QString text = QStringLiteral("ab") + emoji + QStringLiteral("cd");
+        QCOMPARE(leftWhole(text, 3), QStringLiteral("ab"));
+        QCOMPARE(leftWhole(text, 4), QStringLiteral("ab") + emoji);
+        QCOMPARE(leftWhole(text, 2), QStringLiteral("ab"));
+        QCOMPARE(leftWhole(text, 100), text);
+        QCOMPARE(leftWhole(text, 0), QString());
+        QCOMPARE(leftWhole(QString(), 5), QString());
+        const QString lone = QStringLiteral("ab") + QChar(0xD83D) + QStringLiteral("cd");
+        QCOMPARE(leftWhole(lone, 3), QStringLiteral("ab") + QChar(0xD83D));
+        for (qsizetype n = 1; n <= text.size(); ++n) {
+            const QString cut = leftWhole(text, n);
+            QVERIFY(cut.size() <= n);
+            QVERIFY(!cut.endsWith(QChar(0xD83D)));
+        }
+    }
+
     void testAccentInsensitiveSearch() {
         QCOMPARE(foldForSearch(QStringLiteral("Nguyễn Đức Thắng")), QStringLiteral("nguyen duc thang"));
 

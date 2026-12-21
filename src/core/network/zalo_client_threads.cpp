@@ -14,6 +14,7 @@
 #include "platform/app_settings.h"
 #include "json_view.h"
 #include "guarded_network_access_manager.h"
+#include "models/text_fold.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -279,7 +280,7 @@ void ZaloClient::showMessageNotification(const QString& threadId, const QString&
     Platform::DesktopNotifications::Request request;
     const bool hide = m_antiPeeking || m_appLock->locked();
     request.title = hide || title.isEmpty() ? QStringLiteral("Zalos") : title;
-    request.body = hide ? L("Bạn có tin nhắn mới", "You have a new message") : body.left(200);
+    request.body = hide ? L("Bạn có tin nhắn mới", "You have a new message") : Models::leftWhole(body, 200);
     request.category = QStringLiteral("im.received");
     request.actions = {{QStringLiteral("default"), L("Mở", "Open")},
                        {QStringLiteral("mark-read"), L("Đánh dấu đã đọc", "Mark as read")}};

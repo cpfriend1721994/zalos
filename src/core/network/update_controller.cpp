@@ -5,6 +5,7 @@
 #include "url_policy.h"
 #include "platform/app_settings.h"
 #include "platform/app_updater.h"
+#include "models/text_fold.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -379,7 +380,7 @@ QString UpdateController::releaseNotesText(const QString& markdown) {
     while (!lines.isEmpty() && lines.last().isEmpty()) lines.removeLast();
     QString text = lines.join(QLatin1Char('\n'));
     constexpr int kMaxChars = 4000;
-    if (text.size() > kMaxChars) text = text.left(kMaxChars).trimmed() + QStringLiteral("…");
+    if (text.size() > kMaxChars) text = Models::leftWhole(text, kMaxChars).trimmed() + QStringLiteral("…");
     return text;
 }
 

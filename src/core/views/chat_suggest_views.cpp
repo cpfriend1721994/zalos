@@ -1,4 +1,5 @@
 #include "views/chat_suggest_views.h"
+#include "models/text_fold.h"
 
 namespace Zalos::Core::Views {
 
@@ -45,7 +46,7 @@ bool ChatSuggestView::gifMatch(const QString& before) const {
 
 QString ChatSuggestView::gifQuery(const QString& before) const {
     if (!gifMatch(before)) return {};
-    return before.mid(4).simplified().left(100);
+    return Models::leftWhole(before.mid(4).simplified(), 100);
 }
 
 }

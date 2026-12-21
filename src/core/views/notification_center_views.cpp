@@ -7,6 +7,7 @@
 #include "network/zalo_client_internal.h"
 #include "offline/offline_store.h"
 #include "platform/app_settings.h"
+#include "models/text_fold.h"
 
 #include <QDateTime>
 #include <QTimer>
@@ -266,7 +267,7 @@ QVector<NotificationCenterModel::Entry> NotificationCenterModel::collect() {
             entry.title = m_client->displayNameOf(reaction.uid);
             if (entry.title.isEmpty()) entry.title = m_client->L(QStringLiteral("Có người"), QStringLiteral("Someone"));
             QString snippet = store->messageText(reaction.msgId).simplified();
-            if (snippet.length() > 80) snippet = snippet.left(80);
+            snippet = Models::leftWhole(snippet, 80);
             const QString emoji = Network::Detail::reactionEmoji(reaction.icon);
             QString preview = snippet.isEmpty() ? m_client->L(QStringLiteral("Tin nhắn của bạn"), QStringLiteral("Your message")) : snippet;
             if (hideContent) preview = hiddenText;
