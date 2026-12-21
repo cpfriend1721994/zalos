@@ -65,14 +65,9 @@ Rectangle {
         readonly property bool selected: conversationRow.selectionMode ? conversationRow.picked
                                                                        : ZaloClient.currentConversationId === conversationRow.id
         anchors.fill: parent
-        anchors.leftMargin: 6
-        anchors.rightMargin: 6
-        anchors.topMargin: 2
-        anchors.bottomMargin: 2
 
         Rectangle {
             anchors.fill: parent
-            radius: 8
             color: ThemeManager.pinnedColor
             opacity: conversationRow.isPinned && !rowBackground.selected && !mouseArea.containsMouse ? 1 : 0
             visible: opacity > 0
@@ -83,7 +78,6 @@ Rectangle {
         }
         Rectangle {
             anchors.fill: parent
-            radius: 8
             color: ThemeManager.hoverColor
             opacity: mouseArea.containsMouse && !rowBackground.selected ? 1 : 0
             visible: opacity > 0
@@ -94,7 +88,6 @@ Rectangle {
         }
         Rectangle {
             anchors.fill: parent
-            radius: 8
             color: ThemeManager.selectedColor
             opacity: rowBackground.selected ? 1 : 0
             visible: opacity > 0

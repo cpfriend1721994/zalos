@@ -66,12 +66,10 @@ Rectangle {
 
         Layout.fillWidth: true
         implicitHeight: Math.max(Theme.dp(48), categoryRow.implicitHeight + Theme.dp(12))
-        radius: Theme.dp(8)
         color: "transparent"
 
         Rectangle {
             anchors.fill: parent
-            radius: cat.radius
             color: root.hoverColor()
             opacity: catMouse.containsMouse && !cat.selected ? 1 : 0
             visible: opacity > 0
@@ -79,7 +77,6 @@ Rectangle {
         }
         Rectangle {
             anchors.fill: parent
-            radius: cat.radius
             color: ThemeManager.selectedColor
             opacity: cat.selected ? 1 : 0
             visible: opacity > 0
@@ -91,8 +88,8 @@ Rectangle {
             anchors.left: cat.left
             anchors.right: cat.right
             anchors.verticalCenter: cat.verticalCenter
-            anchors.leftMargin: Theme.dp(12)
-            anchors.rightMargin: Theme.dp(12)
+            anchors.leftMargin: Theme.dp(20)
+            anchors.rightMargin: Theme.dp(20)
             spacing: Theme.dp(12)
 
             ZIcon {
@@ -163,7 +160,6 @@ Rectangle {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.rightMargin: 1
                 spacing: 0
 
                 RowLayout {
@@ -216,9 +212,7 @@ Rectangle {
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 8
-                    Layout.rightMargin: 8
-                    spacing: 2
+                    spacing: 0
 
                     CategoryItem {
                         key: "friends"
@@ -541,8 +535,6 @@ Rectangle {
                         id: sentList
                         visible: root.showingSentRequests
                         anchors.fill: parent
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 12
                         clip: true
                         reuseItems: true
                         spacing: 4
@@ -554,7 +546,6 @@ Rectangle {
                             required property SocialUserView modelData
                             width: sentList.width
                             height: Theme.dp(60)
-                            radius: Theme.dp(8)
                             color: sentRowMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                             MouseArea {
                                 id: sentRowMouse
@@ -568,8 +559,8 @@ Rectangle {
                             }
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: Theme.dp(10)
-                                anchors.rightMargin: Theme.dp(10)
+                                anchors.leftMargin: Theme.dp(22)
+                                anchors.rightMargin: Theme.dp(22)
                                 spacing: Theme.dp(10)
                                 ZAvatar {
                                     size: 40
@@ -643,8 +634,6 @@ Rectangle {
                         objectName: "contactsList"
                         visible: !root.showingSentRequests && !(root.activeCategory === "invites" && (root.invitesTab === "group_invites" || root.invitesTab === "recommended"))
                         anchors.fill: parent
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 12
                         clip: true
                         model: ZaloClient.contactModel
                         boundsBehavior: Flickable.StopAtBounds
@@ -669,7 +658,7 @@ Rectangle {
                                 visible: root.showSections
                                 width: sectionHost.width
                                 height: visible ? Theme.dp(32) : 0
-                                leftPadding: Theme.dp(8)
+                                leftPadding: Theme.dp(20)
                                 verticalAlignment: Text.AlignVCenter
                                 text: visible ? TextUtils.upper(sectionHost.section) : ""
                                 font.weight: Font.DemiBold
@@ -693,7 +682,6 @@ Rectangle {
                             ListView.onReused: contactRow.reusing = false
 
                             width: contactsList.width
-                            radius: 8
                             color: (rowMouse.containsMouse || (ListView.isCurrentItem && contactsList.activeFocus)) ? root.hoverColor() : ThemeManager.hoverClearColor
                             Behavior on color { enabled: !contactRow.reusing; ColorAnimation { duration: 140 } }
 
@@ -712,8 +700,8 @@ Rectangle {
                                 anchors.left: contactRow.left
                                 anchors.right: contactRow.right
                                 anchors.verticalCenter: contactRow.verticalCenter
-                                anchors.leftMargin: Theme.dp(8)
-                                anchors.rightMargin: Theme.dp(8)
+                                anchors.leftMargin: Theme.dp(20)
+                                anchors.rightMargin: Theme.dp(20)
                                 spacing: Theme.dp(12)
 
                                 Item {
