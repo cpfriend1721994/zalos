@@ -504,7 +504,7 @@ Rectangle {
     ZConfirmDialog {
         id: labelRemoveConfirm
         objectName: "labelRemoveConfirm"
-        maxWidth: Theme.dp(340)
+        maxWidth: 340
         danger: true
         title: I18n.t("Xóa thẻ phân loại?", "Remove label?")
         okText: I18n.t("Xóa", "Remove")

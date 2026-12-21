@@ -107,6 +107,9 @@ ZaloSession::ZaloSession(QNetworkAccessManager* nam, SessionCookieJar* jar, QObj
     m_queueCursorSaveTimer.setSingleShot(true);
     m_queueCursorSaveTimer.setInterval(15000);
     connect(&m_queueCursorSaveTimer, &QTimer::timeout, this, &ZaloSession::saveQueueCursors);
+    if (auto* app = QCoreApplication::instance()) {
+        connect(app, &QCoreApplication::aboutToQuit, this, &ZaloSession::flushQueueCursors);
+    }
 }
 
 void ZaloSession::reset() {
@@ -121,10 +124,7 @@ void ZaloSession::reset() {
     m_earlyFileDone.clear();
     m_pullPages.clear();
     m_pullRequested.clear();
-    if (m_queueCursorSaveTimer.isActive()) {
-        m_queueCursorSaveTimer.stop();
-        saveQueueCursors();
-    }
+    flushQueueCursors();
     m_queueCursors.clear();
     m_queueCursorsLoaded = false;
     m_preferredHost.clear();

@@ -185,7 +185,6 @@ ZDialog {
     ZConfirmDialog {
         id: clearConfirm
         objectName: "conversationStorageConfirm"
-        maxWidth: Theme.dp(360)
         danger: true
         title: I18n.t("Dọn dữ liệu đã lưu?", "Clear saved data?")
         okText: I18n.t("Dọn dữ liệu", "Clear data")

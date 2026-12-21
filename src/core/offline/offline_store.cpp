@@ -89,14 +89,6 @@ void ZaloOfflineStore::resetCachedQueries() {
 }
 
 namespace {
-Db::Query& cached(std::unique_ptr<Db::Query>& slot, const Db::Database& db, QStringView sql) {
-    if (!slot || !slot->isPrepared()) {
-        slot = std::make_unique<Db::Query>(db);
-        slot->prepare(sql, Db::Persistence::Persistent);
-    }
-    return *slot;
-}
-
 void bindNullableText(Db::Query& q, int index, const QString& value) {
     q.bindText(index, value);
 }
@@ -280,6 +272,8 @@ bool ZaloOfflineStore::initializeDatabase(const QString& customPath) {
     q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_messages_conv_cli ON messages(conv_id, cli_msg_id) WHERE cli_msg_id <> '';"));
     q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_messages_cli ON messages(cli_msg_id) WHERE cli_msg_id <> '';"));
     q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_messages_expire ON messages(expire_on) WHERE expire_on > 0;"));
+    q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_messages_missed_call ON messages(ts) "
+           "WHERE message_type = 'call' AND is_mine = 0 AND is_recalled = 0;"));
     q.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS sync_checkpoints (partition TEXT PRIMARY KEY, synced_to INTEGER NOT NULL DEFAULT 0);"));
 
     q.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS reactions (msg_id TEXT, uid TEXT, icon TEXT, ts INTEGER DEFAULT 0, "
@@ -519,12 +513,12 @@ void ZaloOfflineStore::indexMessage(const QString& msgId, const Models::MessageI
     if (!m_ftsAvailable) return;
     if (newRowid > 0) {
         if (item.isRecalled || item.text.trimmed().isEmpty() || item.messageType == QLatin1String("system")) return;
-        cached(m_ftsInsertQuery, m_db, QStringLiteral("INSERT INTO messages_fts (rowid, body) VALUES (?1, ?2);"));
+        Db::cached(m_ftsInsertQuery, m_db, QStringLiteral("INSERT INTO messages_fts (rowid, body) VALUES (?1, ?2);"));
         m_ftsInsertQuery->bindInt64(1, newRowid);
         bindNullableText(*m_ftsInsertQuery, 2, Models::foldForSearch(item.text));
         if (m_ftsInsertQuery->exec()) return;
     }
-    cached(m_ftsRowidQuery, m_db, QStringLiteral("SELECT rowid, is_recalled FROM messages WHERE id = ?1;"));
+    Db::cached(m_ftsRowidQuery, m_db, QStringLiteral("SELECT rowid, is_recalled FROM messages WHERE id = ?1;"));
     bindNullableText(*m_ftsRowidQuery, 1, msgId);
     if (!m_ftsRowidQuery->exec() || !m_ftsRowidQuery->next()) {
         m_ftsRowidQuery->finish();
@@ -537,7 +531,7 @@ void ZaloOfflineStore::indexMessage(const QString& msgId, const Models::MessageI
     const bool shouldIndex = !(recalled || item.text.trimmed().isEmpty() || item.messageType == QLatin1String("system"));
     const QString body = shouldIndex ? Models::foldForSearch(item.text) : QString();
 
-    cached(m_ftsCheckQuery, m_db, QStringLiteral("SELECT body FROM messages_fts WHERE rowid = ?1 LIMIT 1;"));
+    Db::cached(m_ftsCheckQuery, m_db, QStringLiteral("SELECT body FROM messages_fts WHERE rowid = ?1 LIMIT 1;"));
     m_ftsCheckQuery->bindInt64(1, rowid);
     const bool hasExisting = m_ftsCheckQuery->exec() && m_ftsCheckQuery->next();
     const QString existingBody = hasExisting ? m_ftsCheckQuery->textAt(0) : QString();
@@ -547,13 +541,13 @@ void ZaloOfflineStore::indexMessage(const QString& msgId, const Models::MessageI
     if (!hasExisting && !shouldIndex) return;
 
     if (hasExisting) {
-        cached(m_ftsDeleteQuery, m_db, QStringLiteral("DELETE FROM messages_fts WHERE rowid = ?1;"));
+        Db::cached(m_ftsDeleteQuery, m_db, QStringLiteral("DELETE FROM messages_fts WHERE rowid = ?1;"));
         m_ftsDeleteQuery->bindInt64(1, rowid);
         m_ftsDeleteQuery->exec();
     }
     if (!shouldIndex) return;
 
-    cached(m_ftsInsertQuery, m_db, QStringLiteral("INSERT INTO messages_fts (rowid, body) VALUES (?1, ?2);"));
+    Db::cached(m_ftsInsertQuery, m_db, QStringLiteral("INSERT INTO messages_fts (rowid, body) VALUES (?1, ?2);"));
     m_ftsInsertQuery->bindInt64(1, rowid);
     bindNullableText(*m_ftsInsertQuery, 2, body);
     m_ftsInsertQuery->exec();
@@ -939,7 +933,7 @@ int ZaloOfflineStore::countMessagesUpTo(int limit) const {
 bool ZaloOfflineStore::addReactionEvent(const QString& msgId, const QString& uid, const QString& icon,
                                          const QString& eventId, qint64 ts) {
     if (!m_db.isOpen() || msgId.isEmpty() || uid.isEmpty() || icon.isEmpty() || eventId.isEmpty()) return false;
-    Db::Query& q = cached(m_addReactionEventQuery, m_db, QStringLiteral("INSERT OR IGNORE INTO reaction_events (msg_id, uid, icon, event_id, ts) VALUES (:m, :u, :i, :e, :t);"));
+    Db::Query& q = Db::cached(m_addReactionEventQuery, m_db, QStringLiteral("INSERT OR IGNORE INTO reaction_events (msg_id, uid, icon, event_id, ts) VALUES (:m, :u, :i, :e, :t);"));
     q.bindValue(QStringLiteral(":m"), msgId);
     q.bindValue(QStringLiteral(":u"), uid);
     q.bindValue(QStringLiteral(":i"), icon);
@@ -982,7 +976,7 @@ QVector<ZaloOfflineStore::ReactionEvent> ZaloOfflineStore::reactionEventsOf(cons
 bool ZaloOfflineStore::addUnreadReaction(const QString& convId, const QString& msgId, const QString& eventId,
                                          const QString& uid, const QString& icon, qint64 ts) {
     if (!m_db.isOpen() || convId.isEmpty() || msgId.isEmpty() || eventId.isEmpty()) return false;
-    Db::Query& q = cached(m_addUnreadReactionQuery, m_db, QStringLiteral("INSERT OR IGNORE INTO unread_reactions (conv_id, msg_id, event_id, uid, icon, ts) "
+    Db::Query& q = Db::cached(m_addUnreadReactionQuery, m_db, QStringLiteral("INSERT OR IGNORE INTO unread_reactions (conv_id, msg_id, event_id, uid, icon, ts) "
               "VALUES (:c, :m, :e, :u, :i, :t);"));
     q.bindValue(QStringLiteral(":c"), convId);
     q.bindValue(QStringLiteral(":m"), msgId);
@@ -1043,10 +1037,7 @@ QVector<ZaloOfflineStore::MissedCallRow> ZaloOfflineStore::recentMissedCalls(int
     QVector<MissedCallRow> out;
     if (!m_db.isOpen() || limit <= 0) return out;
     Db::Query q(m_db);
-    q.prepare(QStringLiteral("SELECT id, conv_id, sender_id, sender_name, text, ts, is_group FROM messages "
-              "WHERE message_type = 'call' AND is_mine = 0 AND is_recalled = 0 "
-              "AND (text LIKE 'Cuộc gọi % nhỡ' OR text LIKE 'Missed % call') "
-              "ORDER BY ts DESC LIMIT :limit;"));
+    q.prepare(QString::fromUtf8(kSqlRecentMissedCalls));
     q.bindValue(QStringLiteral(":limit"), limit);
     if (q.exec()) {
         while (q.next()) {
@@ -1058,7 +1049,7 @@ QVector<ZaloOfflineStore::MissedCallRow> ZaloOfflineStore::recentMissedCalls(int
 
 int ZaloOfflineStore::isMineMessage(const QString& msgId) const {
     if (!m_db.isOpen() || msgId.isEmpty()) return -1;
-    Db::Query& q = cached(m_isMineMessageQuery, m_db, QStringLiteral("SELECT is_mine FROM messages WHERE id = :id;"));
+    Db::Query& q = Db::cached(m_isMineMessageQuery, m_db, QStringLiteral("SELECT is_mine FROM messages WHERE id = :id;"));
     q.bindValue(QStringLiteral(":id"), msgId);
     if (!q.exec() || !q.next()) return -1;
     return static_cast<int>(q.int64At(0)) != 0 ? 1 : 0;
@@ -1067,8 +1058,8 @@ int ZaloOfflineStore::isMineMessage(const QString& msgId) const {
 QString ZaloOfflineStore::resolveMessageIdByCliId(const QString& convId, const QString& cliMsgId) const {
     if (!m_db.isOpen() || cliMsgId.isEmpty() || cliMsgId == QLatin1String("0")) return {};
     Db::Query& q = convId.isEmpty()
-        ? cached(m_idByCliIdQuery, m_db, QString::fromLatin1(kSqlIdByCliId))
-        : cached(m_idByConvAndCliIdQuery, m_db, QString::fromLatin1(kSqlIdByConvAndCliId));
+        ? Db::cached(m_idByCliIdQuery, m_db, QString::fromLatin1(kSqlIdByCliId))
+        : Db::cached(m_idByConvAndCliIdQuery, m_db, QString::fromLatin1(kSqlIdByConvAndCliId));
     if (!convId.isEmpty()) q.bindValue(QStringLiteral(":c"), convId);
     q.bindValue(QStringLiteral(":cli"), cliMsgId);
     if (!q.exec() || !q.next()) return {};
@@ -1077,7 +1068,7 @@ QString ZaloOfflineStore::resolveMessageIdByCliId(const QString& convId, const Q
 
 QString ZaloOfflineStore::messageText(const QString& msgId) const {
     if (!m_db.isOpen() || msgId.isEmpty()) return {};
-    Db::Query& q = cached(m_messageTextQuery, m_db, QStringLiteral("SELECT text FROM messages WHERE id = :id;"));
+    Db::Query& q = Db::cached(m_messageTextQuery, m_db, QStringLiteral("SELECT text FROM messages WHERE id = :id;"));
     q.bindValue(QStringLiteral(":id"), msgId);
     if (!q.exec() || !q.next()) return {};
     return q.textAt(0);
@@ -1180,7 +1171,7 @@ int ZaloOfflineStore::correctMessageSenders(const QHash<QString, QString>& sende
 
 bool ZaloOfflineStore::setMessageReaction(const QString& msgId, const QString& summary) {
     if (!m_db.isOpen() || msgId.isEmpty()) return false;
-    Db::Query& q = cached(m_setMessageReactionQuery, m_db, QStringLiteral("UPDATE messages SET reaction = :r WHERE id = :id;"));
+    Db::Query& q = Db::cached(m_setMessageReactionQuery, m_db, QStringLiteral("UPDATE messages SET reaction = :r WHERE id = :id;"));
     q.bindValue(QStringLiteral(":r"), summary);
     q.bindValue(QStringLiteral(":id"), msgId);
     return q.exec();
@@ -1299,7 +1290,7 @@ bool ZaloOfflineStore::saveReadPoint(const QString& convId, const QString& msgId
 
 bool ZaloOfflineStore::saveConversation(const Models::ConversationItem& item) {
     if (!m_db.isOpen() || item.id.isEmpty()) return false;
-    cached(m_saveConversationQuery, m_db, QStringLiteral(
+    Db::cached(m_saveConversationQuery, m_db, QStringLiteral(
         "INSERT OR REPLACE INTO conversations (id, name, last_message, timestamp_str, unread_count, is_online, "
         "is_pinned, avatar_url, category, sender_prefix, last_ts, is_group, is_muted, member_count) "
         "VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14);"));
@@ -1367,7 +1358,7 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
     BatchScope batch(this);
 
     if (!item.cliMsgId.isEmpty() && item.cliMsgId != QLatin1String("0")) {
-        cached(m_checkCliMsgQuery, m_db, QString::fromLatin1(kSqlFindCliDuplicates));
+        Db::cached(m_checkCliMsgQuery, m_db, QString::fromLatin1(kSqlFindCliDuplicates));
         m_checkCliMsgQuery->bindValue(QStringLiteral(":conv"), convId);
         m_checkCliMsgQuery->bindValue(QStringLiteral(":cli"), item.cliMsgId);
         m_checkCliMsgQuery->bindValue(QStringLiteral(":id"), item.id);
@@ -1380,13 +1371,13 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
         }
         m_checkCliMsgQuery->finish();
         for (const QString& oldId : stale) {
-            cached(m_deleteMessageByIdQuery, m_db, QStringLiteral("DELETE FROM messages WHERE id = :oldId;"));
+            Db::cached(m_deleteMessageByIdQuery, m_db, QStringLiteral("DELETE FROM messages WHERE id = :oldId;"));
             m_deleteMessageByIdQuery->bindValue(QStringLiteral(":oldId"), oldId);
             if (m_deleteMessageByIdQuery->exec() && m_deleteMessageByIdQuery->numRowsAffected() > 0) ++m_saveStats.deduped;
         }
     }
 
-    cached(m_messageExistsQuery, m_db, QStringLiteral("SELECT media_url, href, file_size, is_recalled, sender_id, seen_uids FROM messages WHERE id = ?1;"));
+    Db::cached(m_messageExistsQuery, m_db, QStringLiteral("SELECT media_url, href, file_size, is_recalled, sender_id, seen_uids FROM messages WHERE id = ?1;"));
     bindNullableText(*m_messageExistsQuery, 1, item.id);
     const bool found = m_messageExistsQuery->exec() && m_messageExistsQuery->next();
     Models::MessageItem stored;
@@ -1405,7 +1396,7 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
     const bool replacePlaceholder = storedRecalled && !item.isRecalled && !storedSender.isEmpty()
                                     && !item.senderId.isEmpty() && storedSender != item.senderId;
     if (replacePlaceholder) {
-        cached(m_deleteMessageByIdQuery, m_db, QStringLiteral("DELETE FROM messages WHERE id = :oldId;"));
+        Db::cached(m_deleteMessageByIdQuery, m_db, QStringLiteral("DELETE FROM messages WHERE id = :oldId;"));
         m_deleteMessageByIdQuery->bindValue(QStringLiteral(":oldId"), item.id);
         m_deleteMessageByIdQuery->exec();
     }
@@ -1423,7 +1414,7 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
     }
     const Models::MessageItem& out = kept ? *kept : item;
 
-    cached(m_saveMessageQuery, m_db, QStringLiteral(
+    Db::cached(m_saveMessageQuery, m_db, QStringLiteral(
         "INSERT INTO messages (id, conv_id, sender_name, text, time_str, is_mine, is_e2ee, reaction, message_type, "
         "media_url, ts, sender_id, sender_avatar, status, is_recalled, cli_msg_id, quote_msg_id, quote_sender, "
         "quote_text, is_group, raw, href, file_size, expire_on, seen_uids) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, "
@@ -1500,8 +1491,8 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
 
 bool ZaloOfflineStore::recordGroupSeen(const QString& msgId, const QString& userId) {
     if (!m_db.isOpen() || msgId.isEmpty() || userId.isEmpty()) return false;
-    Db::Query& r = cached(m_groupSeenSelectQuery, m_db, QStringLiteral("SELECT seen_uids FROM messages WHERE id = :id LIMIT 1;"));
-    cached(m_groupSeenUpdateQuery, m_db, QStringLiteral("UPDATE messages SET status = 'seen', seen_uids = :seen WHERE id = :id;"));
+    Db::Query& r = Db::cached(m_groupSeenSelectQuery, m_db, QStringLiteral("SELECT seen_uids FROM messages WHERE id = :id LIMIT 1;"));
+    Db::cached(m_groupSeenUpdateQuery, m_db, QStringLiteral("UPDATE messages SET status = 'seen', seen_uids = :seen WHERE id = :id;"));
     r.bindValue(QStringLiteral(":id"), msgId);
     QStringList seen;
     if (r.exec() && r.next()) seen = r.textAt(0).split(QLatin1Char(','), Qt::SkipEmptyParts);
@@ -1808,7 +1799,7 @@ ZaloOfflineStore::Tombstone ZaloOfflineStore::tombstoneFor(const QString& convId
                                                           const QString& senderId) const {
     Tombstone out;
     if (!m_db.isOpen() || convId.isEmpty() || msgId.isEmpty()) return out;
-    cached(m_tombstoneQuery, m_db, QStringLiteral("SELECT kind, actor, text FROM message_tombstones WHERE conv_id = ?1 AND msg_id = ?2;"));
+    Db::cached(m_tombstoneQuery, m_db, QStringLiteral("SELECT kind, actor, text FROM message_tombstones WHERE conv_id = ?1 AND msg_id = ?2;"));
     bindNullableText(*m_tombstoneQuery, 1, convId);
     bindNullableText(*m_tombstoneQuery, 2, msgId);
     if (!m_tombstoneQuery->exec() || !m_tombstoneQuery->next()) {
@@ -1935,7 +1926,7 @@ int ZaloOfflineStore::countIncomingAfter(const QString& convId, qulonglong readP
 
 bool ZaloOfflineStore::saveProfile(const CachedProfile& p) {
     if (!m_db.isOpen() || p.id.isEmpty()) return false;
-    cached(m_saveProfileQuery, m_db, QStringLiteral(
+    Db::cached(m_saveProfileQuery, m_db, QStringLiteral(
         "INSERT OR REPLACE INTO profiles (id, name, avatar, is_group, member_count, is_friend, is_oa) "
         "VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7);"));
     Db::Query& q = *m_saveProfileQuery;

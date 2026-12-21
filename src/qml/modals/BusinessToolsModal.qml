@@ -7,7 +7,6 @@ Item {
     ZConfirmDialog {
         id: catalogLimitDialog
         property string message: ""
-        maxWidth: Theme.dp(360)
         showCancel: false
         okText: I18n.t("Đóng", "Close")
         ZText {
@@ -34,13 +33,10 @@ Item {
     ZConfirmDialog {
         id: deleteCatalogConfirm
         property string targetId: ""
-        property string catId: ""
-        property string productId: ""
         function confirmFor(targetValue: string): void {
             targetId = targetValue;
             open();
         }
-        maxWidth: Theme.dp(360)
         danger: true
         title: I18n.t("Xóa danh mục này?", "Delete this catalog?")
         okText: I18n.t("Xóa", "Delete")
@@ -53,7 +49,6 @@ Item {
     }
     ZConfirmDialog {
         id: deleteProductConfirm
-        property string targetId: ""
         property string catId: ""
         property string productId: ""
         function confirmFor(catIdValue: string, productIdValue: string): void {
@@ -61,7 +56,6 @@ Item {
             productId = productIdValue;
             open();
         }
-        maxWidth: Theme.dp(360)
         danger: true
         title: I18n.t("Xóa sản phẩm này?", "Delete this product?")
         okText: I18n.t("Xóa", "Delete")
@@ -74,7 +68,6 @@ Item {
     }
     ZConfirmDialog {
         id: deleteProductsConfirm
-        maxWidth: Theme.dp(360)
         danger: true
         title: I18n.t("Xóa %1 sản phẩm?", "Delete %1 products?").arg(ZaloClient.business.selectedProductCount)
         okText: I18n.t("Xóa", "Delete")
@@ -88,13 +81,10 @@ Item {
     ZConfirmDialog {
         id: deleteAutoReplyConfirm
         property string targetId: ""
-        property string catId: ""
-        property string productId: ""
         function confirmFor(targetValue: string): void {
             targetId = targetValue;
             open();
         }
-        maxWidth: Theme.dp(360)
         danger: true
         title: I18n.t("Xóa tin trả lời tự động này?", "Delete this auto-reply?")
         okText: I18n.t("Xóa", "Delete")

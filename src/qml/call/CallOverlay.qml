@@ -363,6 +363,7 @@ Item {
                 asynchronous: true
                 smooth: true
                 source: stage.callBackgroundSource
+                sourceSize.width: 1280
                 opacity: ZaloClient.chatBackgroundOpacity
                 visible: !root.minimized && !root.peerVideoShown && status === Image.Ready
             }

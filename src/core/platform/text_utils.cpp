@@ -87,6 +87,7 @@ QString TextUtils::localizeNotice(const QString& text, bool english) const {
     if (bracketed && out != body) out = QStringLiteral("[") + out + QStringLiteral("]");
     const QString localizedPrefix = prefix.isEmpty() ? QString()
                                     : (english ? QStringLiteral("You: ") : QStringLiteral("Bạn: "));
+    if (out == body && localizedPrefix == prefix) return text;
     return localizedPrefix + out;
 }
 

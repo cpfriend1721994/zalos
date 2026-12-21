@@ -446,11 +446,12 @@ private slots:
             {ZaloOfflineStore::kSqlIdByCliId, "idx_messages_cli"},
             {ZaloOfflineStore::kSqlTsByCliId, "idx_messages_cli"},
             {ZaloOfflineStore::kSqlNextExpiry, "idx_messages_expire"},
+            {ZaloOfflineStore::kSqlRecentMissedCalls, "idx_messages_missed_call"},
         };
         for (const auto& c : cases) {
             Db::Query q(db);
-            QVERIFY2(q.prepare(QStringLiteral("EXPLAIN QUERY PLAN ") + QLatin1String(c.sql)), c.sql);
-            for (const char* name : {":conv", ":c", ":cli", ":id", ":now"}) {
+            QVERIFY2(q.prepare(QStringLiteral("EXPLAIN QUERY PLAN ") + QString::fromUtf8(c.sql)), c.sql);
+            for (const char* name : {":conv", ":c", ":cli", ":id", ":now", ":limit"}) {
                 if (QByteArray(c.sql).contains(QByteArray(name) + ' ') || QByteArray(c.sql).contains(QByteArray(name) + ';')) {
                     q.bindValue(QString::fromLatin1(name), QStringLiteral("x"));
                 }

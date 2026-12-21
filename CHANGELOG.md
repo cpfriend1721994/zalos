@@ -30,19 +30,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **My Documents Filter Bar:** the filter bar under the My Documents header uses the same background as the pinned message bar.
 - **Faster Media Viewer Open:** opening a photo or video from the chat builds the media list once instead of twice.
 - **Wider Conversation Info Panel:** widened the conversation info panel from 280 dp to 320 dp (overlay threshold raised from 620 dp to 660 dp) so media grids, file names and member rows have more breathing room.
+- **Smoother Conversation Switching:** the missed-call list in the notification center now has its own index, so switching conversations no longer scans every stored message, which kept large histories slow to switch.
+- **Faster Media Auto-Save During Sync:** saving each message to the media archive reuses its prepared database queries instead of preparing them again, so phone sync with media auto-save spends less time on the main thread.
+- **Lighter Call Background:** a custom chat background behind a call is decoded at most 1280 px wide instead of at full photo size.
 
 ### Fixed
 
 - **Search in My Documents File View:** pressing message search while My Documents shows its files now leaves the file view and opens the search bar, instead of opening it hidden behind the file list. Switching to the file view closes an open search.
 - **Conversation Info Photos/Videos:** the full Photos/Videos list shows 4 items per row again instead of 3.
 - **Conversation Info Files:** each file in the full Files list shows a coloured tile with its type (PDF, DOCX, XLSX…), plus its size and date, like file cards in the chat.
-- **Sign-In Device Shown as Windows:** Zalo no longer reports a new Zalos sign-in as coming from Windows. Zalos now identifies itself as Chrome on Linux, with a Chrome version that keeps up with current releases. Sessions you are already signed in to keep working as before; sign out and scan the QR code again to see Linux in Zalo ([#93](https://github.com/cpfriend1721994/zalos/issues/93)).
+- **Sign-In Device Shown as Windows:** Zalo no longer reports a new Zalos sign-in as coming from Windows. Zalos now identifies itself as Chrome on Linux, with a Chrome version that keeps up with current releases. Sessions you are already signed in to keep working as before; sign out and scan the QR code again to see Linux in Zalo (#93).
 - **Custom Accent Colour Popup:** the popup sizes itself to its content and stays inside the window instead of running past the right edge.
 - **Call Screen in Light Themes:** on a call without video, the caller name, call status and corner buttons use the theme's text and button colours, so they stay readable on a light background. When a call ends, the dark shade and button bar at the bottom are hidden.
 - **zBusiness Package Card:** an inactive package no longer shows white text on a light card, and the benefit check marks are no longer white circles in dark themes. The package name follows the app language right after you switch it.
 - **First zBusiness Catalog:** the add-catalog button appears when you have no catalog yet, even if your package allows only one.
 - **Drafts in Locked Groups:** in a group where only admins can send messages, or one you were removed from or that was disbanded, typing while the message list has focus no longer creates a hidden "[Draft]" that can't be removed. A draft saved before the group was locked is cleared when the lock is detected (#94).
 - **Emoji in Shortened Text:** desktop notifications, reaction previews, label names, send-failure notices, update notes, GIF searches and screenshot text no longer cut an emoji in half when they shorten long text, so they no longer end in a broken character.
+- **Screen Share Frame Rate:** sharing your screen through the desktop portal sends the intended 10 frames per second instead of about 7.
+- **Confirmation Dialog Width:** at 125–150 % interface scale, confirmation dialogs (unfriend, leave group, delete catalog, clear storage…) are no longer much wider than intended.
+- **Link and Location Cards:** link and location cards in the chat grow with the interface scale, like contact cards.
+- **Old Changes Received Again After Quitting:** quitting Zalos soon after a group or conversation change arrived no longer makes the server send that change again on the next start.
+- **My Documents in English:** items without a title show "Photo", "File", "Link", "Shared location" or "Bank transfer details" when the app language is English.
 - **Call Timer:** the call duration no longer wraps after 99 minutes.
 - **Screenshot Language:** screenshot notices follow the app language instead of always using Vietnamese.
 - **Screenshot File Name:** a screenshot saved as `.gif` or `.bmp` is written as `.png` with the extension replaced, not `name.gif.png`.

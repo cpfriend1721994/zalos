@@ -6,7 +6,6 @@ import Zalos
 Item {
     ZConfirmDialog {
         id: unfriendConfirm
-        maxWidth: Theme.dp(360)
         danger: true
         title: I18n.t("Xóa bạn này?", "Unfriend this person?")
         okText: I18n.t("Xóa bạn", "Unfriend")
@@ -21,7 +20,6 @@ Item {
         id: avatarDeleteConfirm
         objectName: "avatarDeleteConfirmDialog"
         property string pendingPhotoId: ""
-        maxWidth: Theme.dp(360)
         danger: true
         title: I18n.t("Xóa ảnh đại diện này?", "Delete this profile picture?")
         okText: I18n.t("Xóa", "Delete")
@@ -30,7 +28,6 @@ Item {
     ZConfirmDialog {
         id: blockConfirm
         objectName: "blockConfirmDialog"
-        maxWidth: Theme.dp(360)
         danger: true
         title: I18n.t("Chặn người này?", "Block this person?")
         okText: I18n.t("Chặn", "Block")
@@ -43,7 +40,6 @@ Item {
     }
     ZConfirmDialog {
         id: reportConfirm
-        maxWidth: Theme.dp(360)
         danger: true
         title: I18n.t("Báo cáo người này?", "Report this person?")
         okText: I18n.t("Báo cáo", "Report")

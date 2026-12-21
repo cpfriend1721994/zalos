@@ -364,7 +364,7 @@ ColumnLayout {
             pcKeyDialog.file = nextFile
             pcKeyDialog.open()
         }
-        maxWidth: Theme.dp(380)
+        maxWidth: 380
         title: I18n.t("Dùng bản sao lưu Zalo PC?", "Use a Zalo PC backup?")
         okText: I18n.t("Tiếp tục", "Continue")
         ZText {

@@ -6,7 +6,6 @@ import Zalos
 Item {
     ZConfirmDialog {
         id: upgradeConfirm
-        maxWidth: Theme.dp(360)
         danger: true
         title: I18n.t("Nâng cấp thành Cộng đồng?", "Upgrade to a Community?")
         okText: I18n.t("Nâng cấp", "Upgrade")

@@ -127,10 +127,7 @@ void ZaloSession::connectRealtime() {
 }
 
 void ZaloSession::disconnectRealtime() {
-    if (m_queueCursorSaveTimer.isActive()) {
-        m_queueCursorSaveTimer.stop();
-        saveQueueCursors();
-    }
+    flushQueueCursors();
     m_wsReconnectTimer.stop();
     m_pingTimer.stop();
     m_pongWatchdog.stop();
@@ -310,6 +307,12 @@ void ZaloSession::saveQueueCursors() {
     }
     Platform::AppSettings::setQueueCursorsJson(
         m_uid, QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
+}
+
+void ZaloSession::flushQueueCursors() {
+    if (!m_queueCursorSaveTimer.isActive()) return;
+    m_queueCursorSaveTimer.stop();
+    saveQueueCursors();
 }
 
 void ZaloSession::scheduleQueueCursorSave() {

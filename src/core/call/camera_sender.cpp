@@ -510,8 +510,9 @@ void CameraSender::dispatchScreenImage(const QImage& img) {
         QMutexLocker lock(&m_stateMutex);
         fps = m_screenFps;
     }
-    if (m_lastFrameMs >= 0 && now - m_lastFrameMs < 1000 / qBound(1, fps, 30) - 2) return;
+    if (!frameDue(now, m_nextScreenDueMs, qBound(1, fps, 30))) return;
     if (m_encodeBusy.exchange(true)) return;
+    m_nextScreenDueMs = nextFrameDue(now, m_nextScreenDueMs, qBound(1, fps, 30));
     m_lastFrameMs = now;
     if (!m_encodeWorker) {
         m_encodeBusy.store(false);
@@ -581,6 +582,7 @@ bool CameraSender::startScreen(QString* error) {
     m_lastScreenImage = QImage();
     m_forceKey.store(true);
     m_lastFrameMs = -1;
+    m_nextScreenDueMs = -1;
 
     m_screenTimer = new QTimer(this);
     m_screenTimer->setTimerType(Qt::PreciseTimer);
@@ -628,6 +630,7 @@ bool CameraSender::startPortalScreen(QString* error) {
         }
         m_forceKey.store(true);
         m_lastFrameMs = -1;
+        m_nextScreenDueMs = -1;
         emit portalScreenStarted();
     });
 
@@ -849,7 +852,8 @@ void CameraSender::processScreenImage(const QImage& image) {
         fps = m_screenFps;
         m_screenContent = true;
     }
-    if (m_lastFrameMs >= 0 && now - m_lastFrameMs < 1000 / qBound(1, fps, 30) - 2) return;
+    if (!frameDue(now, m_nextScreenDueMs, qBound(1, fps, 30))) return;
+    m_nextScreenDueMs = nextFrameDue(now, m_nextScreenDueMs, qBound(1, fps, 30));
     m_lastFrameMs = now;
     encodeImage(image, now);
 }

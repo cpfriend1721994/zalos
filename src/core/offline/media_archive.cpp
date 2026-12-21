@@ -247,6 +247,7 @@ void MediaArchive::unbindAccount() {
 bool MediaArchive::openIndexDatabase() {
     const QString path = indexDatabasePath();
     if (path.isEmpty()) return false;
+    resetCachedQueries();
     m_db = Db::Database::open(path, Db::OpenMode::ReadWriteCreate);
     if (!m_db.isOpen()) return false;
     QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
@@ -298,9 +299,17 @@ bool MediaArchive::openIndexDatabase() {
     return true;
 }
 
+void MediaArchive::resetCachedQueries() {
+    for (auto& q : m_rekeyQueries) q.reset();
+    m_pathByHashQuery.reset();
+    m_deleteByHashQuery.reset();
+    m_upsertQueueQuery.reset();
+}
+
 void MediaArchive::closeIndexDatabase() {
     m_batchDepth = 0;
     m_batchOpen = false;
+    resetCachedQueries();
     m_db.close();
 }
 
@@ -409,9 +418,9 @@ void MediaArchive::rekeyMessage(const QString& convId, const QString& cliMsgId, 
     if (!m_db.isOpen() || convId.isEmpty() || newMsgId.isEmpty()) return;
     if (cliMsgId.isEmpty() || cliMsgId == QLatin1String("0") || cliMsgId == newMsgId) return;
     static const QStringList statements = rekeyStatements();
-    Db::Query q(m_db);
-    for (const QString& sql : statements) {
-        q.prepare(sql);
+    Q_ASSERT(statements.size() == kRekeyStatementCount);
+    for (int i = 0; i < kRekeyStatementCount && i < statements.size(); ++i) {
+        Db::Query& q = Db::cached(m_rekeyQueries[i], m_db, statements.at(i));
         q.bindValue(QStringLiteral(":new_id"), newMsgId);
         q.bindValue(QStringLiteral(":conv"), convId);
         q.bindValue(QStringLiteral(":cli"), cliMsgId);
@@ -501,18 +510,20 @@ void MediaArchive::queueUrl(const QString& convId, const QString& msgId, const Q
     if (!isAllowedCdnUrl(parsed, m_allowLoopbackForTesting)) return;
     const QString uHash = urlHashOf(url);
 
-    Db::Query check(m_db);
-    check.prepare(QStringLiteral("SELECT local_path FROM media_items WHERE url_hash = :h LIMIT 1;"));
+    Db::Query& check = Db::cached(m_pathByHashQuery, m_db,
+                                  QStringLiteral("SELECT local_path FROM media_items WHERE url_hash = :h LIMIT 1;"));
     check.bindValue(QStringLiteral(":h"), uHash);
     if (check.exec() && check.next()) {
         const QString rel = check.textAt(0);
+        check.finish();
         const QString full = QFileInfo(rel).isAbsolute() ? rel : QDir(m_accountDir).filePath(rel);
         if (QFileInfo::exists(full)) return;
-        Db::Query del(m_db);
-        del.prepare(QStringLiteral("DELETE FROM media_items WHERE url_hash = :h;"));
+        Db::Query& del = Db::cached(m_deleteByHashQuery, m_db, QStringLiteral("DELETE FROM media_items WHERE url_hash = :h;"));
         del.bindValue(QStringLiteral(":h"), uHash);
         del.exec();
         forgetLookups({url});
+    } else {
+        check.finish();
     }
 
     if (m_rescuing.contains(uHash)) return;
@@ -529,8 +540,7 @@ void MediaArchive::queueUrl(const QString& convId, const QString& msgId, const Q
     const bool sized = (kind == QLatin1String("videos") || kind == QLatin1String("files"));
     const QString initState = (sized && hasCap && expectedBytes > limitBytes) ? QStringLiteral("skipped_size") : QStringLiteral("pending");
 
-    Db::Query q(m_db);
-    q.prepare(QStringLiteral(
+    Db::Query& q = Db::cached(m_upsertQueueQuery, m_db, QStringLiteral(
         "INSERT INTO media_queue (url_hash, url, msg_id, cli_msg_id, conv_id, kind, file_name, expected_bytes, msg_ts, attempts, next_retry_ms, state) "
         "VALUES (:h, :url, :msg, :cli, :conv, :kind, :fname, :exp, :ts, 0, 0, :state) "
         "ON CONFLICT(url_hash) DO UPDATE SET msg_id = excluded.msg_id, conv_id = excluded.conv_id, "

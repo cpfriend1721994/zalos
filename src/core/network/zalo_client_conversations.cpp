@@ -111,19 +111,19 @@ QVariantList ZaloClient::cloudSharedItemsUnkeyed(const QString& kind) const {
             const QString itemType = type == QLatin1String("media") && isVideo ? QStringLiteral("video") : type;
             m[QStringLiteral("itemType")] = itemType;
             if (m.value(QStringLiteral("title")).toString().isEmpty()) {
-                QString fallback = QStringLiteral("Liên kết");
+                QString fallback = L("Liên kết", "Link");
                 if (itemType == QLatin1String("media")) {
-                    fallback = QStringLiteral("Hình ảnh");
+                    fallback = L("Hình ảnh", "Photo");
                 } else if (itemType == QLatin1String("video")) {
                     fallback = QStringLiteral("Video");
                 } else if (itemType == QLatin1String("file")) {
-                    fallback = QStringLiteral("Tập tin");
+                    fallback = L("Tập tin", "File");
                 } else if (itemType == QLatin1String("voice")) {
                     fallback = L("Tin nhắn thoại", "Voice message");
                 } else if (itemType == QLatin1String("map")) {
-                    fallback = QStringLiteral("Vị trí được chia sẻ");
+                    fallback = L("Vị trí được chia sẻ", "Shared location");
                 } else if (itemType == QLatin1String("bank")) {
-                    fallback = QStringLiteral("Thông tin chuyển khoản");
+                    fallback = L("Thông tin chuyển khoản", "Bank transfer details");
                 }
                 m[QStringLiteral("title")] = fallback;
             }
@@ -185,7 +185,7 @@ QVariantList ZaloClient::cloudSharedItemsUnkeyed(const QString& kind) const {
             e[QStringLiteral("thumb")] = m.mediaUrl;
             e[QStringLiteral("url")] = m.href.isEmpty() ? m.mediaUrl : m.href;
             e[QStringLiteral("isVideo")] = isVid;
-            e[QStringLiteral("title")] = m.text.isEmpty() ? (isVid ? QStringLiteral("Video") : QStringLiteral("Hình ảnh")) : m.text;
+            e[QStringLiteral("title")] = m.text.isEmpty() ? (isVid ? QStringLiteral("Video") : L("Hình ảnh", "Photo")) : m.text;
             if (isVid) {
                 e[QStringLiteral("fileSize")] = m.fileSize;
                 videoList.append(e);
@@ -194,7 +194,7 @@ QVariantList ZaloClient::cloudSharedItemsUnkeyed(const QString& kind) const {
             }
         } else if (m.messageType == QLatin1String("file")) {
             e[QStringLiteral("itemType")] = QStringLiteral("file");
-            e[QStringLiteral("title")] = m.text.isEmpty() ? QStringLiteral("Tập tin") : m.text;
+            e[QStringLiteral("title")] = m.text.isEmpty() ? L("Tập tin", "File") : m.text;
             e[QStringLiteral("url")] = m.href.isEmpty() ? m.mediaUrl : m.href;
             e[QStringLiteral("fileSize")] = m.fileSize;
             fileList.append(e);
@@ -214,12 +214,12 @@ QVariantList ZaloClient::cloudSharedItemsUnkeyed(const QString& kind) const {
         } else if (m.messageType == QLatin1String("location")) {
             e[QStringLiteral("itemType")] = QStringLiteral("map");
             e[QStringLiteral("url")] = m.href;
-            e[QStringLiteral("title")] = m.text.isEmpty() ? QStringLiteral("Vị trí được chia sẻ") : m.text;
+            e[QStringLiteral("title")] = m.text.isEmpty() ? L("Vị trí được chia sẻ", "Shared location") : m.text;
             e[QStringLiteral("thumb")] = m.mediaUrl;
             mapList.append(e);
         } else if (m.messageType == QLatin1String("bankcard")) {
             e[QStringLiteral("itemType")] = QStringLiteral("bank");
-            e[QStringLiteral("title")] = m.text.isEmpty() ? QStringLiteral("Thông tin chuyển khoản") : m.text;
+            e[QStringLiteral("title")] = m.text.isEmpty() ? L("Thông tin chuyển khoản", "Bank transfer details") : m.text;
             e[QStringLiteral("binBank")] = m.extra.value(QStringLiteral("binBank")).toInt();
             bankList.append(e);
         } else {

@@ -10,6 +10,14 @@ namespace Zalos::Core::Models {
 
 inline QString flattenLineBreaks(const QString& text) {
     static const QRegularExpression lineBreaks(QStringLiteral("[\\r\\n\\x{2028}\\x{2029}]+"));
+    bool hasBreak = false;
+    for (const QChar c : text) {
+        if (c == u'\n' || c == u'\r' || c == u'\u2028' || c == u'\u2029') {
+            hasBreak = true;
+            break;
+        }
+    }
+    if (!hasBreak) return text;
     QString out = text;
     out.replace(lineBreaks, QStringLiteral(" "));
     return out;

@@ -414,7 +414,6 @@ Rectangle {
     ZConfirmDialog {
         id: blockUserConfirm
         objectName: "blockUserConfirmDialog"
-        maxWidth: Theme.dp(360)
         danger: true
         title: I18n.t("Chặn người này?", "Block this person?")
         okText: I18n.t("Chặn", "Block")
@@ -458,7 +457,6 @@ Rectangle {
     ZConfirmDialog {
         id: reportOtherConfirm
         objectName: "reportOtherConfirmDialog"
-        maxWidth: Theme.dp(360)
         danger: true
         title: I18n.t("Báo xấu: lý do khác", "Report: other reason")
         okText: I18n.t("Báo xấu", "Report")

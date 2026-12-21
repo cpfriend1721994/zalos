@@ -307,7 +307,6 @@ ColumnLayout {
 
     ZConfirmDialog {
         id: clearArchiveDialog
-        maxWidth: Theme.dp(360)
         danger: true
         title: I18n.t("Xóa kho media đã tự lưu?", "Clear auto-saved media archive?")
         okText: I18n.t("Xóa kho", "Clear")

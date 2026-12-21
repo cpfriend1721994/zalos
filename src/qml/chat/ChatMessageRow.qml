@@ -183,9 +183,9 @@ Item {
     function cardPreferredWidth(): real {
         switch (msgRow.cardKind) {
         case ChatMessageRow.CardContact: return Math.min(Theme.dp(280), bubbleRect.innerMax);
-        case ChatMessageRow.CardLink: return Math.min(320, bubbleRect.innerMax);
+        case ChatMessageRow.CardLink: return Math.min(Theme.dp(320), bubbleRect.innerMax);
         case ChatMessageRow.CardBank: return Math.min(bubbleRect.innerMax, Math.max(Theme.dp(300), cardLoader.item ? (cardLoader.item as Item).implicitWidth : Theme.dp(300)));
-        case ChatMessageRow.CardLocation: return Math.min(300, bubbleRect.innerMax);
+        case ChatMessageRow.CardLocation: return Math.min(Theme.dp(300), bubbleRect.innerMax);
         default: return -1;
         }
     }

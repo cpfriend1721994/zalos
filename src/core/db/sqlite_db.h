@@ -114,6 +114,15 @@ private:
     bool m_open{false};
 };
 
+inline Query& cached(std::unique_ptr<Query>& slot, const Database& db, QStringView sql)
+{
+    if (!slot || !slot->isPrepared()) {
+        slot = std::make_unique<Query>(db);
+        slot->prepare(sql, Persistence::Persistent);
+    }
+    return *slot;
+}
+
 QString sqliteVersion();
 bool hasFts5();
 

@@ -100,6 +100,11 @@ public:
     static constexpr const char* kSqlIdByCliId =
         "SELECT id FROM messages WHERE cli_msg_id = :cli AND cli_msg_id <> '' LIMIT 1;";
     static constexpr const char* kSqlNextExpiry = "SELECT MIN(expire_on) FROM messages WHERE expire_on > 0 AND expire_on > :now;";
+    static constexpr const char* kSqlRecentMissedCalls =
+        "SELECT id, conv_id, sender_id, sender_name, text, ts, is_group FROM messages "
+        "WHERE message_type = 'call' AND is_mine = 0 AND is_recalled = 0 "
+        "AND (text LIKE 'Cuộc gọi % nhỡ' OR text LIKE 'Missed % call') "
+        "ORDER BY ts DESC LIMIT :limit;";
     static constexpr const char* kSqlIdByConvAndCliId =
         "SELECT id FROM messages WHERE conv_id = :c AND cli_msg_id = :cli AND cli_msg_id <> '' LIMIT 1;";
     QString ownerUid() const;

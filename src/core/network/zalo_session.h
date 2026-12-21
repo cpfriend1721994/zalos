@@ -531,6 +531,7 @@ private:
     QHash<QString, QJsonObject> m_earlyFileDone;
     void restoreQueueCursors();
     void saveQueueCursors();
+    void flushQueueCursors();
     void scheduleQueueCursorSave();
 };
 

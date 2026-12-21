@@ -895,7 +895,7 @@ T.ApplicationWindow {
     ZConfirmDialog {
         id: logoutConfirmDialog
         objectName: "logoutConfirmDialog"
-        maxWidth: Theme.dp(380)
+        maxWidth: 380
         danger: true
         title: I18n.t("Đăng xuất khỏi Zalos?", "Sign out of Zalos?")
         okText: I18n.t("Đăng xuất", "Log out")

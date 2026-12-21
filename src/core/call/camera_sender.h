@@ -148,6 +148,7 @@ private:
     QElapsedTimer m_clock;
     qint64 m_lastFrameMs{-1};
     qint64 m_nextDueMs{-1};
+    qint64 m_nextScreenDueMs{-1};
     qint64 m_lastDispatchedKey{0};
     size_t m_lastScreenSignature{0};
     qint64 m_lastKeyMs{-1};

@@ -19,6 +19,7 @@
 #include "models/message_model.h"
 
 #include <atomic>
+#include <memory>
 
 class QNetworkAccessManager;
 class QNetworkReply;
@@ -199,6 +200,12 @@ private:
     QVariantMap m_kindStats;
 
     Db::Database m_db;
+    static constexpr int kRekeyStatementCount = 4;
+    std::unique_ptr<Db::Query> m_rekeyQueries[kRekeyStatementCount];
+    std::unique_ptr<Db::Query> m_pathByHashQuery;
+    std::unique_ptr<Db::Query> m_deleteByHashQuery;
+    std::unique_ptr<Db::Query> m_upsertQueueQuery;
+    void resetCachedQueries();
     mutable QMutex m_lookupMutex;
     struct LookupEntry {
         QString rel;

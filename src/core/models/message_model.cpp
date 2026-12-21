@@ -70,6 +70,7 @@ QString localizedNotice(const QString& text, bool english) {
 }
 
 QString displayMessageType(const MessageItem& item) {
+    if (item.messageType != QLatin1String("text") && item.messageType != QLatin1String("call")) return item.messageType;
     const QString text = item.text.trimmed();
     const bool groupEnded = text == QStringLiteral("Cuộc gọi nhóm đã kết thúc")
         || text.compare(QStringLiteral("Group call ended"), Qt::CaseInsensitive) == 0
