@@ -4353,24 +4353,10 @@ private slots:
 
 };
 
-int runDataTests(int argc, char** argv) {
+int runDataTests(int argc, char** argv, int shard, int shards) {
     TestSystemData test;
     if (!systemClassSelected(test.metaObject(), argc, argv)) return 0;
-    int shard = 0;
-    int shards = 1;
-    const QString shardEnv = qEnvironmentVariable("ZALOS_TEST_SHARD");
-    const QStringList parts = shardEnv.split(QLatin1Char('/'));
-    if (parts.size() == 2) {
-        bool ok0 = false;
-        bool ok1 = false;
-        const int s = parts.at(0).toInt(&ok0);
-        const int n = parts.at(1).toInt(&ok1);
-        if (ok0 && ok1 && n > 1 && s >= 0 && s < n) {
-            shard = s;
-            shards = n;
-        }
-    }
-    if (shards <= 1) return QTest::qExec(&test, argc, argv);
+    if (shards <= 1 || shard < 0 || shard >= shards) return QTest::qExec(&test, argc, argv);
     const QMetaObject* meta = test.metaObject();
     const QList<QByteArray> heavy{"testReadPointSyncRunsUnderSteadyTraffic", "testHistoryImportMemoryFootprint"};
     QList<QByteArray> selected;

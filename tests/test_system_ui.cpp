@@ -1951,6 +1951,7 @@ private slots:
         tray.setUnreadCount(5, true, true);
         QVERIFY(tray.sniOverlayPixmaps().isEmpty());
 
+        tray.setLanguage(QStringLiteral("vi"));
         const uint revStart = tray.menuRevision();
         tray.setLanguage(QStringLiteral("en"));
         QVERIFY(tray.menuRevision() > revStart);

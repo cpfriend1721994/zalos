@@ -764,101 +764,39 @@ if(BUILD_TESTING)
     target_link_libraries(zalos_test_pch PUBLIC zalos_app Qt6::Test)
     target_precompile_headers(zalos_test_pch PRIVATE src/core/pch.h)
 
-    add_executable(test_pc_backup tests/test_pc_backup.cpp)
-    target_include_directories(test_pc_backup PRIVATE src src/core)
-    target_link_libraries(test_pc_backup PRIVATE zalos_core_common Qt6::Core Qt6::Test OpenSSL::Crypto)
-    target_precompile_headers(test_pc_backup REUSE_FROM zalos_test_pch)
-    add_test(NAME test_pc_backup COMMAND test_pc_backup)
-    
-    add_executable(test_crypto
-        tests/test_crypto.cpp
-    )
-    target_include_directories(test_crypto PRIVATE src src/core ${LZMA_INCLUDE_DIRS})
-    target_link_libraries(test_crypto PRIVATE
-        zalos_core_common
-        Qt6::Core
-        Qt6::Test
-        OpenSSL::Crypto
-        ${LZMA_LIBRARIES}
-        PkgConfig::ZSTD
-        ${CMAKE_DL_LIBS}
-    )
-    target_precompile_headers(test_crypto REUSE_FROM zalos_test_pch)
-    add_test(NAME test_crypto COMMAND test_crypto)
+    function(zalos_add_unit_test name)
+        cmake_parse_arguments(PARSE_ARGV 1 ARG "NO_PCH;APP_DEFINES" "" "INCLUDE_DIRS;LIBS")
+        if(ARG_UNPARSED_ARGUMENTS)
+            message(FATAL_ERROR "zalos_add_unit_test(${name}): unexpected arguments: ${ARG_UNPARSED_ARGUMENTS}")
+        endif()
+        add_executable(${name} tests/${name}.cpp)
+        target_include_directories(${name} PRIVATE src src/core ${ARG_INCLUDE_DIRS})
+        target_link_libraries(${name} PRIVATE zalos_core_common Qt6::Core Qt6::Test ${ARG_LIBS})
+        if(NOT ARG_NO_PCH)
+            target_precompile_headers(${name} REUSE_FROM zalos_test_pch)
+        endif()
+        if(ARG_APP_DEFINES)
+            target_compile_definitions(${name} PRIVATE
+                ZALOS_BUILD_DIR="${CMAKE_CURRENT_BINARY_DIR}"
+                ZALOS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+                ZALOS_APP_VERSION="${PROJECT_VERSION}"
+                ZALOS_CALL_BUILD_PATH="$<TARGET_FILE:zalos-call>")
+        endif()
+        add_test(NAME ${name} COMMAND ${name})
+    endfunction()
 
-    add_executable(test_qr_encoder tests/test_qr_encoder.cpp)
-    target_include_directories(test_qr_encoder PRIVATE src src/core)
-    target_link_libraries(test_qr_encoder PRIVATE zalos_core_common Qt6::Core Qt6::Test)
-    target_precompile_headers(test_qr_encoder REUSE_FROM zalos_test_pch)
-    add_test(NAME test_qr_encoder COMMAND test_qr_encoder)
+    zalos_add_unit_test(test_pc_backup APP_DEFINES LIBS OpenSSL::Crypto)
+    zalos_add_unit_test(test_crypto APP_DEFINES
+        INCLUDE_DIRS ${LZMA_INCLUDE_DIRS}
+        LIBS OpenSSL::Crypto ${LZMA_LIBRARIES} PkgConfig::ZSTD ${CMAKE_DL_LIBS})
 
-    add_executable(test_models
-        tests/test_models.cpp
-    )
-    target_include_directories(test_models PRIVATE src src/core)
-    target_link_libraries(test_models PRIVATE
-        zalos_core_common
-        Qt6::Core
-        Qt6::Qml
-        Qt6::Test
-    )
-    target_precompile_headers(test_models REUSE_FROM zalos_test_pch)
-    add_test(NAME test_models COMMAND test_models)
+    zalos_add_unit_test(test_qr_encoder APP_DEFINES)
+    zalos_add_unit_test(test_models APP_DEFINES LIBS Qt6::Qml)
+    zalos_add_unit_test(test_chat_scroll_policy)
 
-    add_executable(test_chat_scroll_policy tests/test_chat_scroll_policy.cpp)
-    target_include_directories(test_chat_scroll_policy PRIVATE src src/core)
-    target_link_libraries(test_chat_scroll_policy PRIVATE zalos_core_common Qt6::Core Qt6::Test)
-    target_precompile_headers(test_chat_scroll_policy REUSE_FROM zalos_test_pch)
-    add_test(NAME test_chat_scroll_policy COMMAND test_chat_scroll_policy)
-
-    add_executable(test_protocol
-        tests/test_protocol.cpp
-    )
-    target_include_directories(test_protocol PRIVATE src src/core)
-    target_link_libraries(test_protocol PRIVATE
-        zalos_core_common
-        Qt6::Core
-        Qt6::Test
-        OpenSSL::Crypto
-        ZLIB::ZLIB
-    )
-    target_precompile_headers(test_protocol REUSE_FROM zalos_test_pch)
-    add_test(NAME test_protocol COMMAND test_protocol)
-
-    add_executable(test_errors
-        tests/test_errors.cpp
-    )
-    target_include_directories(test_errors PRIVATE src src/core)
-    target_link_libraries(test_errors PRIVATE
-        zalos_core_common
-        Qt6::Core
-        Qt6::Test
-    )
-    target_precompile_headers(test_errors REUSE_FROM zalos_test_pch)
-    add_test(NAME test_errors COMMAND test_errors)
-
-    add_executable(test_sync_v2
-        tests/test_sync_v2.cpp
-    )
-    target_compile_definitions(test_sync_v2 PRIVATE ZALOS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
-    target_include_directories(test_sync_v2 PRIVATE src src/core)
-    target_link_libraries(test_sync_v2 PRIVATE
-        zalos_core_common
-        Qt6::Core
-        Qt6::Test
-        OpenSSL::Crypto
-        PkgConfig::ZSTD
-    )
-    target_precompile_headers(test_sync_v2 REUSE_FROM zalos_test_pch)
-    add_test(NAME test_sync_v2 COMMAND test_sync_v2)
-
-    foreach(zalos_unit_test IN ITEMS test_pc_backup test_crypto test_qr_encoder test_models test_protocol test_errors test_sync_v2)
-        target_compile_definitions(${zalos_unit_test} PRIVATE
-            ZALOS_BUILD_DIR="${CMAKE_CURRENT_BINARY_DIR}"
-            ZALOS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
-            ZALOS_APP_VERSION="${PROJECT_VERSION}"
-            ZALOS_CALL_BUILD_PATH="$<TARGET_FILE:zalos-call>")
-    endforeach()
+    zalos_add_unit_test(test_protocol APP_DEFINES LIBS OpenSSL::Crypto ZLIB::ZLIB)
+    zalos_add_unit_test(test_errors APP_DEFINES)
+    zalos_add_unit_test(test_sync_v2 APP_DEFINES LIBS OpenSSL::Crypto PkgConfig::ZSTD)
 
     foreach(zalos_test IN ITEMS test_pc_transfer test_e2e test_qr_login test_mpris_bus test_fuzz test_spec)
         add_executable(${zalos_test} tests/${zalos_test}.cpp)
@@ -871,14 +809,8 @@ if(BUILD_TESTING)
     add_test(NAME test_mpris_bus COMMAND dbus-run-session -- $<TARGET_FILE:test_mpris_bus>)
     add_test(NAME test_fuzz COMMAND test_fuzz)
     add_test(NAME test_spec COMMAND test_spec)
-    add_executable(test_ws_codec tests/test_ws_codec.cpp)
-    target_link_libraries(test_ws_codec PRIVATE zalos_core_common Qt6::Core Qt6::Network Qt6::Test OpenSSL::Crypto)
-    target_include_directories(test_ws_codec PRIVATE src src/core tests)
-    add_test(NAME test_ws_codec COMMAND test_ws_codec)
-    add_executable(test_realtime_socket tests/test_realtime_socket.cpp)
-    target_link_libraries(test_realtime_socket PRIVATE zalos_core_common Qt6::Core Qt6::Network Qt6::Test OpenSSL::Crypto)
-    target_include_directories(test_realtime_socket PRIVATE src src/core tests)
-    add_test(NAME test_realtime_socket COMMAND test_realtime_socket)
+    zalos_add_unit_test(test_ws_codec NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network OpenSSL::Crypto)
+    zalos_add_unit_test(test_realtime_socket NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network OpenSSL::Crypto)
     add_executable(test_sqlite_db tests/test_sqlite_db.cpp)
     target_link_libraries(test_sqlite_db PRIVATE zalos_core_common Qt6::Core Qt6::Test)
     target_include_directories(test_sqlite_db PRIVATE third_party/sqlite)
@@ -919,10 +851,8 @@ if(BUILD_TESTING)
     add_test(NAME test_system_ui_3 COMMAND test_system --suite=ui --shard=3/4)
     add_test(NAME test_system_chat COMMAND test_system --suite=chat)
     add_test(NAME test_system_social COMMAND test_system --suite=social)
-    add_test(NAME test_system_data_0 COMMAND test_system --suite=data)
-    add_test(NAME test_system_data_1 COMMAND test_system --suite=data)
-    set_tests_properties(test_system_data_0 PROPERTIES ENVIRONMENT "ZALOS_TEST_SHARD=0/2")
-    set_tests_properties(test_system_data_1 PROPERTIES ENVIRONMENT "ZALOS_TEST_SHARD=1/2")
+    add_test(NAME test_system_data_0 COMMAND test_system --suite=data --shard=0/2)
+    add_test(NAME test_system_data_1 COMMAND test_system --suite=data --shard=1/2)
     add_test(NAME test_system_call COMMAND test_system --suite=call)
     add_test(NAME test_system_platform COMMAND test_system --suite=platform)
     add_executable(test_qml_gates "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_qml_gates.cpp")
