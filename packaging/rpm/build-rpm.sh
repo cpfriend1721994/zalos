@@ -8,7 +8,7 @@ zalos_banner
 echo "📦 Building Zalos RPM Package"
 zalos_banner
 
-RPMBUILD_DIR="/tmp/rpmbuild"
+RPMBUILD_DIR="$(mktemp -d /tmp/zalos-rpmbuild.XXXXXX)"
 OUTPUT_DIR="${WORKSPACE_DIR}/dist"
 SRC_LIST="$(mktemp /tmp/zalos-src-files.XXXXXX)"
 trap 'rm -f "${SRC_LIST}"' EXIT
@@ -44,6 +44,7 @@ rpmbuild --define "_topdir ${RPMBUILD_DIR}" -bb "${RPMBUILD_DIR}/SPECS/zalos.spe
 
 cp -v "${RPMBUILD_DIR}/RPMS/"*/*.rpm "${OUTPUT_DIR}/" || true
 cp -v "${RPMBUILD_DIR}/SRPMS/"*.src.rpm "${OUTPUT_DIR}/" || true
+rm -rf "${RPMBUILD_DIR}"
 
 echo "✅ RPM build step completed. RPMs saved in dist/"
 
