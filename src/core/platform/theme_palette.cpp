@@ -14,7 +14,7 @@ constexpr ZaloPalette kLightStandard{
     .accent = 0xFF0068FF, .accentHover = 0xFF0045AD, .accentTonal = 0xFFE5F1FF, .accentTonalText = 0xFF0045AD,
     .rail = 0xFF005AE0, .chat = 0xFFE9ECEF, .surface = 0xFFF8F9FB, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFFFFFFF,
     .text = 0xFF081B3A, .secondaryText = 0xFF56657D, .border = 0x1A000000, .bubbleMine = 0xFFF2F7FF,
-    .bubbleTheir = 0xFFFFFFFF, .hover = 0x0F000000, .selected = 0xFFD6E8FF, .pinned = 0xFFEBEEF2,
+    .bubbleTheir = 0xFFFFFFFF, .hover = 0x0F000000, .selected = 0xFFD6E8FF, .pinned = 0xFFE2E5E9,
     .inputFill = 0xFFE1E6EC, .inputFillHover = 0xFFD8DFE7, .controlFill = 0xFFF1F3F6, .controlFillHover = 0xFFE6E9EF,
     .controlBorder = 0x2E000000, .mediaPlaceholder = 0xFFDCDFE4, .divider = 0x18000000, .placeholder = 0xFF515E72,
     .icon = 0xFF5A6981, .link = 0xFF005AE0, .focusRing = 0xFF0068FF, .railHover = 0x26000000, .railSelected = 0x40000000,
@@ -28,7 +28,7 @@ constexpr ZaloPalette kLightSoft{
     .accent = 0xFF0A64E8, .accentHover = 0xFF0047B0, .accentTonal = 0xFFE1EAF7, .accentTonalText = 0xFF0B4AA6,
     .rail = 0xFF1E5CC0, .chat = 0xFFE8E1D5, .surface = 0xFFFFFDF9, .elevatedSurface = 0xFFFDFCF9, .card = 0xFFF7F3EC,
     .text = 0xFF2A2621, .secondaryText = 0xFF665E53, .border = 0x1A3A2A10, .bubbleMine = 0xFFEAF2FE,
-    .bubbleTheir = 0xFFFBF9F5, .hover = 0x0F3A2A10, .selected = 0xFFDDE8F6, .pinned = 0xFFF3EEE5,
+    .bubbleTheir = 0xFFFBF9F5, .hover = 0x0F3A2A10, .selected = 0xFFDDE8F6, .pinned = 0xFFEDE8DF,
     .inputFill = 0xFFE5DDD0, .inputFillHover = 0xFFDCD3C4, .controlFill = 0xFFECE5DA, .controlFillHover = 0xFFE1D9CC,
     .controlBorder = 0x2E3A2A10, .mediaPlaceholder = 0xFFDFD7C8, .divider = 0x183A2A10, .placeholder = 0xFF5E564C,
     .icon = 0xFF6A6257, .link = 0xFF0B4AA6, .focusRing = 0xFF0A64E8, .railHover = 0x26000000, .railSelected = 0x40000000,
@@ -42,7 +42,7 @@ constexpr ZaloPalette kLightHighContrast{
     .accent = 0xFF0050C8, .accentHover = 0xFF003A94, .accentTonal = 0xFFD6E6FF, .accentTonalText = 0xFF002A6B,
     .rail = 0xFF003C99, .chat = 0xFFE2E5EA, .surface = 0xFFF8F9FB, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFFFFFFF,
     .text = 0xFF000000, .secondaryText = 0xFF2E3A48, .border = 0x73000000, .bubbleMine = 0xFFE8F1FF,
-    .bubbleTheir = 0xFFFFFFFF, .hover = 0xFFE2E5EA, .selected = 0xFFD6E6FF, .pinned = 0xFFE8EBEF,
+    .bubbleTheir = 0xFFFFFFFF, .hover = 0xFFE2E5EA, .selected = 0xFFD6E6FF, .pinned = 0xFFDDE0E4,
     .inputFill = 0xFFE2E5EA, .inputFillHover = 0xFFD5D9E0, .controlFill = 0xFFEEF0F3, .controlFillHover = 0xFFE2E5EA,
     .controlBorder = 0x99000000, .mediaPlaceholder = 0xFFC8CDD5, .divider = 0x59000000, .placeholder = 0xFF36424F,
     .icon = 0xFF1F2A37, .link = 0xFF0040A8, .focusRing = 0xFF0050C8, .railHover = 0x40000000, .railSelected = 0x66000000,
@@ -56,7 +56,7 @@ constexpr ZaloPalette kLightAtmosphere{
     .accent = 0xFF0068FF, .accentHover = 0xFF0045AD, .accentTonal = 0xFFE5F1FF, .accentTonalText = 0xFF0045AD,
     .rail = 0xFF005AE0, .chat = 0xFFE0E6EE, .surface = 0xFFF8F9FB, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFFFFFFF,
     .text = 0xFF081B3A, .secondaryText = 0xFF4F5D72, .border = 0x1A000000, .bubbleMine = 0xFFE5F1FF,
-    .bubbleTheir = 0xFFFFFFFF, .hover = 0x0F000000, .selected = 0xFFD9E9FF, .pinned = 0xFFF0F3F7,
+    .bubbleTheir = 0xFFFFFFFF, .hover = 0x0F000000, .selected = 0xFFD9E9FF, .pinned = 0xFFE3E6EA,
     .inputFill = 0xFFE1E6EE, .inputFillHover = 0xFFD5DCE7, .controlFill = 0xFFEAEEF4, .controlFillHover = 0xFFDFE5EE,
     .controlBorder = 0x2E000000, .mediaPlaceholder = 0xFFD2DAE5, .divider = 0x18000000, .placeholder = 0xFF4F5D72,
     .icon = 0xFF536278, .link = 0xFF005AE0, .focusRing = 0xFF0068FF, .railHover = 0x26000000, .railSelected = 0x40000000,
@@ -790,7 +790,11 @@ QColor ThemeManager::pinnedColor() const {
         }
         return QColor::fromRgba(p->pinned);
     }
-    return compositeOver(m_isDarkMode ? QColor(0, 0, 0, 45) : QColor(0, 0, 0, 15), surfaceColor());
+    return compositeOver(m_isDarkMode ? QColor(0, 0, 0, 45) : QColor(0, 0, 0, 24), surfaceColor());
+}
+
+QColor ThemeManager::pinnedHoverColor() const {
+    return liftLightness(pinnedColor(), m_isDarkMode ? 0.03 : -0.02);
 }
 
 QColor ThemeManager::titleBarColor() const {

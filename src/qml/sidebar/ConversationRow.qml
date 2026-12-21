@@ -69,7 +69,7 @@ Rectangle {
         Rectangle {
             anchors.fill: parent
             color: ThemeManager.pinnedColor
-            opacity: conversationRow.isPinned && !rowBackground.selected && !mouseArea.containsMouse ? 1 : 0
+            opacity: conversationRow.isPinned && !rowBackground.selected ? 1 : 0
             visible: opacity > 0
             Behavior on opacity {
                 enabled: !conversationRow.reusing
@@ -78,7 +78,7 @@ Rectangle {
         }
         Rectangle {
             anchors.fill: parent
-            color: ThemeManager.hoverColor
+            color: conversationRow.isPinned ? ThemeManager.pinnedHoverColor : ThemeManager.hoverColor
             opacity: mouseArea.containsMouse && !rowBackground.selected ? 1 : 0
             visible: opacity > 0
             Behavior on opacity {

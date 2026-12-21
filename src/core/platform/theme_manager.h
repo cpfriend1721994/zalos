@@ -67,6 +67,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor railHoverClearColor READ railHoverClearColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor selectedColor READ selectedColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor pinnedColor READ pinnedColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor pinnedHoverColor READ pinnedHoverColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor pinBarColor READ pinBarColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor inputFillColor READ inputFillColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor inputFillHoverColor READ inputFillHoverColor NOTIFY themeColorsChanged FINAL)
@@ -272,6 +273,7 @@ public:
     QColor railHoverClearColor() const { QColor c = railHoverColor(); c.setAlpha(0); return c; }
     QColor selectedColor() const;
     QColor pinnedColor() const;
+    QColor pinnedHoverColor() const;
     QColor pinBarColor() const;
     QColor inputFillColor() const;
     QColor inputFillHoverColor() const;

@@ -2174,7 +2174,17 @@ private slots:
             const bool tinted = tm.themeMode() == ThemeManager::ZaloLight && tm.lightVariant() == ThemeManager::LightAtmosphere;
             const bool pinnedApart = pinned != surface
                 && (tinted || std::abs((pinned.blue() - pinned.red()) - (surface.blue() - surface.red())) <= 8);
-            return pinned.alpha() == 255 && pinnedApart
+            const auto lightGap = [](const QColor& a, const QColor& b) {
+                return ThemeManager::oklabLightness(a) - ThemeManager::oklabLightness(b);
+            };
+            const QColor hover = tm.hoverColor();
+            const double a = hover.alphaF();
+            const QColor hoverOnSurface = QColor::fromRgbF(hover.redF() * a + surface.redF() * (1.0 - a),
+                hover.greenF() * a + surface.greenF() * (1.0 - a), hover.blueF() * a + surface.blueF() * (1.0 - a));
+            const bool pinnedStandsOut = tm.isDarkMode()
+                || (lightGap(surface, pinned) >= 0.05 && lightGap(surface, hoverOnSurface) < lightGap(surface, pinned));
+            const bool pinnedHoverApart = std::abs(lightGap(tm.pinnedHoverColor(), pinned)) >= 0.015;
+            return pinned.alpha() == 255 && pinnedApart && pinnedStandsOut && pinnedHoverApart
                 && ThemeManager::contrastRatio(tm.textColor(), pinned) >= 4.5
                 && ThemeManager::contrastRatio(tm.secondaryTextColor(), pinned) >= 4.5
                 && ThemeManager::contrastRatio(tm.textColor(), tm.chatBackgroundColor()) >= 4.5
@@ -2375,7 +2385,7 @@ private slots:
         tm.setThemeMode(ThemeManager::ZaloLight);
         QVERIFY(tm.setCustomAccent(QStringLiteral("#E0457B")));
         QVERIFY(pinnedAndTitleBarReadable());
-        QCOMPARE(tm.pinnedColor(), QColor(QStringLiteral("#EBEEF2")));
+        QCOMPARE(tm.pinnedColor(), QColor(QStringLiteral("#E2E5E9")));
         tm.setThemeMode(ThemeManager::ZaloDark);
         QVERIFY(pinnedAndTitleBarReadable());
         tm.setAccentPreset(QStringLiteral("blue"));
