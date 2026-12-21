@@ -20,8 +20,7 @@ RowLayout {
     signal seenDetailsRequested(var uids)
 
     function fullTimestamp(ts: real, fallback: string): string {
-        if (ts >= 946684800000) return TextUtils.formatLocalTime(ts, "HH:mm:ss dd/MM/yyyy");
-        return fallback;
+        return TextUtils.fullTimestamp(ts, fallback);
     }
 
     function statusLabel(status: string): string {

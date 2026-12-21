@@ -39,7 +39,7 @@ T.TextField {
     }
     TapHandler {
         acceptedButtons: Qt.RightButton
-        onTapped: function(point) {
+        onTapped: function(point: QEventPoint): void {
             if (editMenuLoader.item) {
                 const menu = editMenuLoader.item as ZEditMenu;
                 menu.openAt(point.position);

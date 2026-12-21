@@ -52,14 +52,9 @@ Item {
 
     Component.onCompleted: root.refreshCounts()
 
-    Rectangle {
-        anchors.fill: parent
-        color: "#66000000"
-
-        MouseArea {
-            anchors.fill: parent
-            onClicked: root.closeModal()
-        }
+    ZModalScrim {
+        shade: 0.4
+        onDismissed: root.closeModal()
     }
 
     Rectangle {

@@ -530,8 +530,8 @@ ColumnLayout {
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.CrossCursor
-                                    onPressed: function(mouse) { svField.pick(mouse.x, mouse.y); }
-                                    onPositionChanged: function(mouse) { if (pressed) svField.pick(mouse.x, mouse.y); }
+                                    onPressed: function(mouse: MouseEvent): void { svField.pick(mouse.x, mouse.y); }
+                                    onPositionChanged: function(mouse: MouseEvent): void { if (pressed) svField.pick(mouse.x, mouse.y); }
                                 }
                             }
 
@@ -571,8 +571,8 @@ ColumnLayout {
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
-                                    onPressed: function(mouse) { hueBar.pickHueAt(mouse.x); }
-                                    onPositionChanged: function(mouse) { if (pressed) hueBar.pickHueAt(mouse.x); }
+                                    onPressed: function(mouse: MouseEvent): void { hueBar.pickHueAt(mouse.x); }
+                                    onPositionChanged: function(mouse: MouseEvent): void { if (pressed) hueBar.pickHueAt(mouse.x); }
                                 }
                             }
 

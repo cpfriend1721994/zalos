@@ -27,8 +27,7 @@ Item {
     property var pendingMenuInfo: null
 
     function fullTimestamp(ts: real, fallback: string): string {
-        if (ts && ts >= 946684800000) return TextUtils.formatLocalTime(ts, "HH:mm:ss dd/MM/yyyy");
-        return fallback || "";
+        return TextUtils.fullTimestamp(ts, fallback);
     }
 
     id: msgRow
