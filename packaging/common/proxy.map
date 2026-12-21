@@ -1,0 +1,3 @@
+LIBPROXY_0.4.16 {
+    global: *;
+};

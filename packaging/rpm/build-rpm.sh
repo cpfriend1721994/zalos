@@ -10,6 +10,8 @@ zalos_banner
 
 RPMBUILD_DIR="/tmp/rpmbuild"
 OUTPUT_DIR="${WORKSPACE_DIR}/dist"
+SRC_LIST="$(mktemp /tmp/zalos-src-files.XXXXXX)"
+trap 'rm -f "${SRC_LIST}"' EXIT
 
 mkdir -p "${RPMBUILD_DIR}/"{BUILD,RPMS,SOURCES,SPECS,SRPMS} "${OUTPUT_DIR}"
 
@@ -27,13 +29,13 @@ echo "==> Creating source tarball ${TARBALL_NAME}..."
       ! -name 'zsess.json' ! -name '*.session.json' ! -name 'zalos_*.png' \
       ! -name '*.AppImage' ! -name '*.rpm' ! -name '*.deb' ! -name '*.flatpak' ! -name '*.tar.gz' \
       ! -name 'CMakeLists.txt.user' ! -name '*.autosave' ! -name '*.pyc' \
-      -printf '%P\0' ) > /tmp/zalos-src-files
-if [ ! -s /tmp/zalos-src-files ] || ! tr '\0' '\n' < /tmp/zalos-src-files | grep -qx 'CMakeLists.txt'; then
+      -printf '%P\0' ) > "${SRC_LIST}"
+if [ ! -s "${SRC_LIST}" ] || ! tr '\0' '\n' < "${SRC_LIST}" | grep -qx 'CMakeLists.txt'; then
     echo "❌ Source list is empty or has no CMakeLists.txt: refusing to tar ${WORKSPACE_DIR}" >&2
     exit 1
 fi
 tar -C "${WORKSPACE_DIR}" --transform "s,^,zalos-${VERSION}/," \
-    -czf "${RPMBUILD_DIR}/SOURCES/${TARBALL_NAME}" --null -T /tmp/zalos-src-files
+    -czf "${RPMBUILD_DIR}/SOURCES/${TARBALL_NAME}" --null -T "${SRC_LIST}"
 
 cp "${WORKSPACE_DIR}/packaging/rpm/zalos.spec" "${RPMBUILD_DIR}/SPECS/"
 
