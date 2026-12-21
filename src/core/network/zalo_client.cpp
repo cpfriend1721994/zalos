@@ -1926,6 +1926,7 @@ void ZaloClient::applyGroupInfo(const QJsonObject& map) {
             m_groupRosters.insert(it.key(), roster);
             m_groupMembersCache.remove(it.key());
             emit groupMembersChanged(it.key());
+            dropLockedDraft(it.key());
             if (it.key() == m_currentConvId) emit composerStateChanged();
         }
         updateGroupComposite(it.key());

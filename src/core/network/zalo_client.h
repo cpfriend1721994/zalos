@@ -375,6 +375,7 @@ public:
     bool currentConversationCanShareContact() const;
     bool isOfficialOrSystemAccount(const QString& id, const QString& name) const;
     QString composerLockReason() const;
+    QString composerLockReasonFor(const QString& convId) const;
     bool composerLockDeletable() const { return m_readOnlyThreads.contains(m_currentConvId); }
     int strangerRank() const { return m_strangerRanks.value(m_currentConvId).rank; }
     bool isThreadReadOnly(const QString& id) const { return m_readOnlyThreads.contains(id); }
@@ -1351,6 +1352,7 @@ private:
     void markThreadRead(const QString& convId);
     void collectCurrentMentions(const QString& convId, int unreadCount);
     void loadDrafts();
+    void dropLockedDraft(const QString& convId);
     void sendSeenFor(const QString& convId, bool isGroup);
     Models::MessageItem newLocalOutgoingItem(qint64 now);
     struct PendingText {

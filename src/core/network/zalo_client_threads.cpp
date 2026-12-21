@@ -374,13 +374,17 @@ void ZaloClient::setDraft(const QString& convId, const QString& text) {
         noticeTextTooLong();
         return;
     }
-    const QString clean = text.trimmed().isEmpty() ? QString() : text;
+    const QString clean = text.trimmed().isEmpty() || !composerLockReasonFor(convId).isEmpty() ? QString() : text;
     if (m_conversationModel->draft(convId) == clean) return;
     m_conversationModel->setDraft(convId, clean);
     if (m_myUid.isEmpty()) return;
     Platform::AppSettings::Scope settings(QStringLiteral("drafts/") + m_myUid);
     if (clean.isEmpty()) settings.remove(convId);
     else settings.setValue(convId, clean);
+}
+
+void ZaloClient::dropLockedDraft(const QString& convId) {
+    if (!draftFor(convId).isEmpty() && !composerLockReasonFor(convId).isEmpty()) setDraft(convId, QString());
 }
 
 QString ZaloClient::draftFor(const QString& convId) const {

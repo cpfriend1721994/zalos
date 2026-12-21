@@ -25,6 +25,51 @@ private slots:
     void init() { systemTestPerTest(); }
     void cleanupTestCase() { systemTestTeardown(); }
 
+    void testLockedGroupKeepsNoDraft() {
+        ZaloClient client;
+        client.setAppLanguage("vi");
+        client.setMyUidForTesting("u-dl-me");
+        client.applyGroupInfoForTesting(QJsonObject{
+            {"g-dl-lock", QJsonObject{{"name", "Fixture Locked"}, {"totalMember", 3}, {"creatorId", "u-dl-owner"},
+                                      {"setting", QJsonObject{{"lockSendMsg", 1}}}}},
+            {"g-dl-own", QJsonObject{{"name", "Fixture Own"}, {"totalMember", 3}, {"creatorId", "u-dl-me"},
+                                     {"setting", QJsonObject{{"lockSendMsg", 1}}}}},
+            {"g-dl-late", QJsonObject{{"name", "Fixture Late"}, {"totalMember", 3}, {"creatorId", "u-dl-owner"}}},
+            {"g-dl-ro", QJsonObject{{"name", "Fixture Removed"}, {"totalMember", 3}, {"creatorId", "u-dl-owner"}}}});
+        auto* model = client.conversationModel();
+        for (const char* id : {"g-dl-lock", "g-dl-own", "g-dl-late", "g-dl-ro"})
+            model->addConversation({.id = QString::fromLatin1(id), .name = "Fixture", .lastMessage = "fixture", .timestampStr = "10:00"});
+        auto previewOf = [model](const QString& id) {
+            return model->data(model->index(model->rowOfConversation(id)), ConversationModel::PreviewTextRole).toString();
+        };
+
+        client.setDraft("g-dl-lock", "u");
+        QVERIFY(client.draftFor("g-dl-lock").isEmpty());
+        QVERIFY(!previewOf("g-dl-lock").contains(QString::fromUtf8("Bản nháp")));
+        client.reloadDraftsForTesting();
+        QVERIFY(client.draftFor("g-dl-lock").isEmpty());
+
+        client.setDraft("g-dl-own", "fixture own draft");
+        QCOMPARE(client.draftFor("g-dl-own"), QStringLiteral("fixture own draft"));
+
+        client.setDraft("g-dl-late", "fixture late draft");
+        QCOMPARE(client.draftFor("g-dl-late"), QStringLiteral("fixture late draft"));
+        client.applyGroupInfoForTesting(QJsonObject{
+            {"g-dl-late", QJsonObject{{"name", "Fixture Late"}, {"totalMember", 3}, {"creatorId", "u-dl-owner"},
+                                      {"setting", QJsonObject{{"lockSendMsg", 1}}}}}});
+        QVERIFY(client.draftFor("g-dl-late").isEmpty());
+        QVERIFY(!previewOf("g-dl-late").contains(QString::fromUtf8("Bản nháp")));
+        client.reloadDraftsForTesting();
+        QVERIFY(client.draftFor("g-dl-late").isEmpty());
+
+        client.setDraft("g-dl-ro", "fixture removed draft");
+        client.handleGroupControlForTesting("remove_member", QJsonObject{
+            {"groupId", "g-dl-ro"}, {"sourceId", "u-dl-owner"},
+            {"updateMembers", QJsonArray{QJsonObject{{"id", "u-dl-me"}, {"dName", "Fixture Me"}}}}});
+        QVERIFY(client.draftFor("g-dl-ro").isEmpty());
+        client.setDraft("g-dl-own", QString());
+    }
+
     void testGroupRemovalKeepsHistoryReadOnly() {
         ZaloClient client;
         client.setAppLanguage("vi");

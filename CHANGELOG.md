@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Drafts in Locked Groups:** in a group where only admins can send messages, or one you were removed from or that was disbanded, typing while the message list has focus no longer creates a hidden "[Draft]" that can't be removed. A draft saved before the group was locked is cleared when the lock is detected (#94).
 - **Call Timer:** the call duration no longer wraps after 99 minutes.
 - **Screenshot Language:** screenshot notices follow the app language instead of always using Vietnamese.
 - **Screenshot File Name:** a screenshot saved as `.gif` or `.bmp` is written as `.png` with the extension replaced, not `name.gif.png`.

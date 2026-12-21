@@ -275,6 +275,7 @@ void ZaloClient::markThreadReadOnly(const QString& id, const QString& reason, qi
     const bool fresh = m_readOnlyThreads.value(id) != reason;
     m_readOnlyThreads.insert(id, reason);
     saveReadOnlyThreads();
+    dropLockedDraft(id);
     if (fresh) {
         addSystemNotice(id, true, reason == QLatin1String("disbanded")
                                       ? L("Trưởng nhóm đã giải tán nhóm", "The owner disbanded the group")
@@ -332,16 +333,20 @@ void ZaloClient::syncFriendContext() {
 }
 
 QString ZaloClient::composerLockReason() const {
-    if (m_currentConvId.isEmpty()) return {};
-    if (m_readOnlyThreads.contains(m_currentConvId)) {
-        if (m_readOnlyThreads.value(m_currentConvId) == QLatin1String("disbanded")) {
+    return composerLockReasonFor(m_currentConvId);
+}
+
+QString ZaloClient::composerLockReasonFor(const QString& convId) const {
+    if (convId.isEmpty()) return {};
+    if (m_readOnlyThreads.contains(convId)) {
+        if (m_readOnlyThreads.value(convId) == QLatin1String("disbanded")) {
             return L("Trưởng nhóm đã giải tán nhóm", "The owner disbanded the group");
         }
         return L("Bạn đã bị xóa khỏi nhóm", "You were removed from the group");
     }
-    if (!isGroupThread(m_currentConvId)) return {};
-    if (m_groupAdmin->settingsOf(m_currentConvId).value("lockSendMsg").toVariant().toInt() != 1) return {};
-    const auto roster = m_groupRosters.constFind(m_currentConvId);
+    if (!isGroupThread(convId)) return {};
+    if (m_groupAdmin->settingsOf(convId).value("lockSendMsg").toVariant().toInt() != 1) return {};
+    const auto roster = m_groupRosters.constFind(convId);
     if (roster != m_groupRosters.cend() && (roster->creator == m_myUid || roster->admins.contains(m_myUid))) return {};
     return L("Nhóm không cho phép thành viên gửi tin nhắn", "Only admins can send messages in this group");
 }

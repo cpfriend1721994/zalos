@@ -999,7 +999,7 @@ Rectangle {
                     } else if (event.key === Qt.Key_End) {
                         root.jumpToBottom();
                         event.accepted = true;
-                    } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                    } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && composerBox.visible) {
                         msgInput.forceActiveFocus();
                         event.accepted = true;
                     } else if (event.key === Qt.Key_Left && event.modifiers === Qt.NoModifier && !UiWindow.isChatFocused) {
@@ -1008,7 +1008,7 @@ Rectangle {
                     } else if (event.key === Qt.Key_Escape && !UiWindow.isChatFocused) {
                         if (!root.handleEscape()) root.focusSidebarRequested();
                         event.accepted = true;
-                    } else if (event.text !== "" && event.text >= " "
+                    } else if (composerBox.visible && event.text !== "" && event.text >= " "
                                && (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) === 0) {
                         msgInput.forceActiveFocus();
                         msgInput.insert(msgInput.cursorPosition, event.text);
