@@ -9,6 +9,7 @@
 #include "network/bank_catalog.h"
 #include "network/bank_directory.h"
 #include "network/vietqr.h"
+#include "network/user_agent.h"
 #include "network/zalo_crypto.h"
 
 using namespace Zalos::Core::Network;
@@ -260,6 +261,35 @@ private slots:
         const QString imei = ZaloCrypto::generateImei(ua);
         QVERIFY(imei.endsWith("-" + ZaloCrypto::md5Hex(ua.toUtf8())));
         QCOMPARE(imei.size(), 36 + 1 + 32);
+    }
+
+    void userAgentFollowsReleaseCadence() {
+        namespace UA = Zalos::Core::Network::UserAgent;
+        const QDate anchor(UA::kAnchorYear, UA::kAnchorMonth, UA::kAnchorDay);
+        const int floor = UA::kAnchorChromeMajor - UA::kSafetyLag;
+        QCOMPARE(UA::estimatedChromeMajor(anchor), floor);
+        QCOMPARE(UA::estimatedChromeMajor(anchor.addDays(-400)), floor);
+        QCOMPARE(UA::estimatedChromeMajor(QDate()), floor);
+        QCOMPARE(UA::estimatedChromeMajor(anchor.addDays(UA::kReleaseIntervalDays - 1)), floor);
+        QCOMPARE(UA::estimatedChromeMajor(anchor.addDays(UA::kReleaseIntervalDays)), floor + 1);
+        QCOMPARE(UA::estimatedChromeMajor(anchor.addDays(UA::kReleaseIntervalDays * 10)), floor + 10);
+
+        const QString ua = UA::forDate(anchor.addDays(UA::kReleaseIntervalDays));
+        QCOMPARE(ua, QStringLiteral("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/%1.0.0.0 "
+                                    "Safari/537.36")
+                         .arg(floor + 1));
+        QVERIFY(!ua.contains(QLatin1String("Windows")));
+        QVERIFY(UA::secChUa(floor).contains("v=\"" + QByteArray::number(floor) + "\""));
+    }
+
+    void userAgentReadsBrowserVersionFile() {
+        namespace UA = Zalos::Core::Network::UserAgent;
+        const QDate anchor(UA::kAnchorYear, UA::kAnchorMonth, UA::kAnchorDay);
+        QCOMPARE(UA::chromeMajorFromVersionFile("150.0.1234.56\n", anchor), 150);
+        QCOMPARE(UA::chromeMajorFromVersionFile("7.6.3797.52", anchor), 0);
+        QCOMPARE(UA::chromeMajorFromVersionFile("999.0.0.0", anchor), 0);
+        QCOMPARE(UA::chromeMajorFromVersionFile("", anchor), 0);
+        QCOMPARE(UA::chromeMajorFromVersionFile("abc", anchor), 0);
     }
 };
 

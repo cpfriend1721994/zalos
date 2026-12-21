@@ -79,6 +79,7 @@ private:
     QString m_qrCode;
     QString m_qrImageUrl;
     int m_qrGeneration{0};
+    int m_qrChromeMajor;
     quint64 m_browserSyncGen{0};
     int m_qrPollRetries{0};
     bool m_isPollingScan{false};

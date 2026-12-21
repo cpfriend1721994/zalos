@@ -34,7 +34,7 @@ int run() {
     nam.setCookieJar(jar);
 
     QNetworkRequest request(QUrl(QStringLiteral("https://id.zalo.me/account/checksession?continue=https%3A%2F%2Fchat.zalo.me%2Findex.html")));
-    request.setHeader(QNetworkRequest::UserAgentHeader, userAgent.isEmpty() ? ZaloSession::kDefaultUserAgent : userAgent);
+    request.setHeader(QNetworkRequest::UserAgentHeader, userAgent.isEmpty() ? ZaloSession::defaultUserAgent() : userAgent);
     request.setRawHeader("Referer", "https://chat.zalo.me/");
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setTransferTimeout(kTransferTimeoutMs);

@@ -2,9 +2,11 @@
 #include "zalo_api_client.h"
 #include "safe_network_access_manager.h"
 #include "session_vault.h"
+#include "user_agent.h"
 #include "zalo_crypto.h"
 
 #include <QCoreApplication>
+#include <QDate>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -33,13 +35,13 @@ QString qrImageDataUrl(const QString& image) {
     return image.startsWith(QLatin1String("data:")) ? image : QStringLiteral("data:image/png;base64,") + image;
 }
 
-void applyIdHeaders(QNetworkRequest& req, const QString& referer, bool navigate = false) {
-    req.setHeader(QNetworkRequest::UserAgentHeader, ZaloSession::kDefaultUserAgent);
+void applyIdHeaders(QNetworkRequest& req, const QString& referer, int chromeMajor, bool navigate = false) {
+    req.setHeader(QNetworkRequest::UserAgentHeader, UserAgent::chromeLinux(chromeMajor));
     req.setRawHeader("Accept", navigate ? "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" : "*/*");
     req.setRawHeader("Accept-Language", "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7");
-    req.setRawHeader("sec-ch-ua", "\"Chromium\";v=\"130\", \"Google Chrome\";v=\"130\", \"Not?A_Brand\";v=\"99\"");
+    req.setRawHeader("sec-ch-ua", UserAgent::secChUa(chromeMajor));
     req.setRawHeader("sec-ch-ua-mobile", "?0");
-    req.setRawHeader("sec-ch-ua-platform", "\"Windows\"");
+    req.setRawHeader("sec-ch-ua-platform", "\"Linux\"");
     req.setRawHeader("sec-fetch-dest", navigate ? "document" : "empty");
     req.setRawHeader("sec-fetch-mode", navigate ? "navigate" : "cors");
     req.setRawHeader("sec-fetch-site", "same-origin");
@@ -49,7 +51,8 @@ void applyIdHeaders(QNetworkRequest& req, const QString& referer, bool navigate 
 }
 
 ZaloApiClient::ZaloApiClient(QObject* parent)
-    : QObject(parent) {
+    : QObject(parent)
+    , m_qrChromeMajor(UserAgent::estimatedChromeMajor(QDate::currentDate())) {
     m_netManager = new SafeNetworkAccessManager(this);
     m_netManager->setTransferTimeout(kTransferTimeoutMs);
     m_jar = new SessionCookieJar(this);
@@ -75,7 +78,7 @@ void ZaloApiClient::pingConnectivity() {
     emit networkStatusChanged(m_networkStatus);
 
     QNetworkRequest request(QUrl("https://chat.zalo.me"));
-    request.setHeader(QNetworkRequest::UserAgentHeader, ZaloSession::kDefaultUserAgent);
+    request.setHeader(QNetworkRequest::UserAgentHeader, ZaloSession::defaultUserAgent());
     request.setAttribute(kTagAttr, "ping");
     m_netManager->head(request);
 }
@@ -83,9 +86,10 @@ void ZaloApiClient::pingConnectivity() {
 void ZaloApiClient::generateQrToken() {
     cancelQrLogin();
     ++m_qrGeneration;
+    m_qrChromeMajor = UserAgent::estimatedChromeMajor(QDate::currentDate());
 
     QNetworkRequest request(QUrl(m_idBase + "/account?continue=https%3A%2F%2Fchat.zalo.me%2F"));
-    applyIdHeaders(request, "https://chat.zalo.me/", true);
+    applyIdHeaders(request, "https://chat.zalo.me/", m_qrChromeMajor, true);
     request.setRawHeader("sec-fetch-site", "same-site");
     request.setAttribute(kTagAttr, "qr_step1_load_page");
     request.setAttribute(kGenAttr, m_qrGeneration);
@@ -116,7 +120,7 @@ void ZaloApiClient::postIdForm(const QString& url, const QList<QPair<QString, QS
     }
     QNetworkRequest req{QUrl(url)};
     req.setHeader(QNetworkRequest::ContentTypeHeader, "application/x-www-form-urlencoded");
-    applyIdHeaders(req, referer);
+    applyIdHeaders(req, referer, m_qrChromeMajor);
     req.setAttribute(kTagAttr, tag);
     req.setAttribute(kGenAttr, m_qrGeneration);
     if (tag == QLatin1String("qr_step5_waiting_scan") || tag == QLatin1String("qr_step6_waiting_confirm"))
@@ -144,7 +148,7 @@ void ZaloApiClient::checkSession() {
         ? m_idBase + QStringLiteral("/account/checksession?continue=https%3A%2F%2Fchat.zalo.me%2Findex.html")
         : m_checkSessionUrl;
     QNetworkRequest req{QUrl(url)};
-    applyIdHeaders(req, kRefererChat, true);
+    applyIdHeaders(req, kRefererChat, m_qrChromeMajor, true);
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     req.setAttribute(kTagAttr, "qr_step7_check_session");
     req.setAttribute(kGenAttr, m_qrGeneration);
@@ -227,7 +231,7 @@ void ZaloApiClient::syncFromBrowserSession() {
                 self->m_jar->replaceCookies({});
                 ZaloSession::importCookies(self->m_jar, res.cookies);
                 self->startSessionLogin(
-                    res.imei, res.userAgent.isEmpty() ? ZaloSession::kDefaultUserAgent : res.userAgent,
+                    res.imei, res.userAgent.isEmpty() ? ZaloSession::defaultUserAgent() : res.userAgent,
                     self->m_language);
             },
             Qt::QueuedConnection);
@@ -250,8 +254,8 @@ void ZaloApiClient::onReplyFinished(QNetworkReply* reply) {
 
     if (tag == "qr_step7_check_session") {
         if (reply->error() == QNetworkReply::NoError || reply->error() == QNetworkReply::UnknownContentError) {
-            startSessionLogin(ZaloCrypto::generateImei(ZaloSession::kDefaultUserAgent), ZaloSession::kDefaultUserAgent,
-                              m_language);
+            const QString userAgent = UserAgent::chromeLinux(m_qrChromeMajor);
+            startSessionLogin(ZaloCrypto::generateImei(userAgent), userAgent, m_language);
         } else {
             emit qrFailed(reply->errorString());
         }

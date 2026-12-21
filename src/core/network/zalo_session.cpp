@@ -6,6 +6,7 @@
 #include "file_name_policy.h"
 #include "realtime_socket.h"
 #include "url_policy.h"
+#include "user_agent.h"
 #include "zalo_crypto.h"
 #include "session_vault.h"
 #include "core/platform/memory_tuning.h"
@@ -39,9 +40,9 @@
 
 namespace Zalos::Core::Network {
 
-const QString ZaloSession::kDefaultUserAgent =
-    QStringLiteral("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-                   "Chrome/130.0.0.0 Safari/537.36");
+QString ZaloSession::defaultUserAgent() {
+    return UserAgent::current();
+}
 
 namespace {
 
@@ -235,7 +236,7 @@ bool ZaloSession::readCredentials(const QString& path, SavedCredentials* out) {
     if (!ok || root.value("imei").toString().isEmpty() || root.value("cookies").toArray().isEmpty()) return false;
     if (out) {
         out->imei = root.value("imei").toString();
-        out->userAgent = root.value("userAgent").toString(kDefaultUserAgent);
+        out->userAgent = root.value("userAgent").toString(defaultUserAgent());
         out->cookies = root.value("cookies").toArray();
     }
     return true;
@@ -273,7 +274,7 @@ void ZaloSession::login(const QString& imei, const QString& userAgent, const QSt
     reset();
     const quint64 gen = ++m_sessionGen;
     m_imei = imei;
-    m_userAgent = userAgent.isEmpty() ? kDefaultUserAgent : userAgent;
+    m_userAgent = userAgent.isEmpty() ? defaultUserAgent() : userAgent;
     m_language = language.isEmpty() ? QStringLiteral("vi") : language;
     resolveApiBuild([this, gen]() {
         if (gen == m_sessionGen) requestLoginInfo(gen);
@@ -597,7 +598,7 @@ QUrl ZaloSession::makeUrl(const QString& base, const QList<QPair<QString, QStrin
 }
 
 void ZaloSession::applyHeaders(QNetworkRequest& req, bool isPost) const {
-    req.setHeader(QNetworkRequest::UserAgentHeader, m_userAgent.isEmpty() ? kDefaultUserAgent : m_userAgent);
+    req.setHeader(QNetworkRequest::UserAgentHeader, m_userAgent.isEmpty() ? defaultUserAgent() : m_userAgent);
     if (isPost) {
         req.setHeader(QNetworkRequest::ContentTypeHeader, "application/x-www-form-urlencoded");
     }

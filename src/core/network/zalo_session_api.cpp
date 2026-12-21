@@ -839,7 +839,7 @@ bool ZaloSession::sendsSessionCookies(const QUrl& url) {
 QNetworkReply* ZaloSession::getWithCookies(const QUrl& requested, bool manualRedirects) {
     const QUrl url = isZaloHost(requested.host()) ? UrlPolicy::upgradeToHttps(requested) : requested;
     QNetworkRequest req(url);
-    req.setHeader(QNetworkRequest::UserAgentHeader, m_userAgent.isEmpty() ? kDefaultUserAgent : m_userAgent);
+    req.setHeader(QNetworkRequest::UserAgentHeader, m_userAgent.isEmpty() ? defaultUserAgent() : m_userAgent);
     req.setRawHeader("Accept", "*/*");
     req.setRawHeader("Accept-Language", "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7");
 

@@ -91,7 +91,7 @@ void ZaloSession::connectRealtime() {
     QUrl wsUrl = makeUrl(base, {{"t", QString::number(QDateTime::currentMSecsSinceEpoch())}});
     if (wsUrl.path().isEmpty()) wsUrl.setPath(QStringLiteral("/"));
     QNetworkRequest req(wsUrl);
-    req.setHeader(QNetworkRequest::UserAgentHeader, m_userAgent.isEmpty() ? kDefaultUserAgent : m_userAgent);
+    req.setHeader(QNetworkRequest::UserAgentHeader, m_userAgent.isEmpty() ? defaultUserAgent() : m_userAgent);
     req.setRawHeader("Accept-Language", "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7");
     req.setRawHeader("Cache-Control", "no-cache");
     QStringList cookieParts;

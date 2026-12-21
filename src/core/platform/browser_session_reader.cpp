@@ -1,6 +1,7 @@
 #include "browser_session_reader.h"
 #include "db/sqlite_db.h"
 #include "fs/file_utils.h"
+#include "network/user_agent.h"
 
 #include <QDBusArgument>
 #include <QDBusConnection>
@@ -10,6 +11,7 @@
 #include <QDBusObjectPath>
 #include <QDBusReply>
 #include <QDBusVariant>
+#include <QDate>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -108,8 +110,15 @@ const BrowserDef kBrowsers[] = {
     {"Vivaldi", "vivaldi", "chrome", "Chrome"},
 };
 
-const char* kDefaultUserAgent =
-    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+QString browserUserAgent(const QString& browserRoot) {
+    namespace UserAgent = Zalos::Core::Network::UserAgent;
+    const QDate today = QDate::currentDate();
+    QFile versionFile(browserRoot + QStringLiteral("/Last Version"));
+    const int major = versionFile.open(QIODevice::ReadOnly)
+        ? UserAgent::chromeMajorFromVersionFile(versionFile.read(64), today)
+        : 0;
+    return major > 0 ? UserAgent::chromeLinux(major) : UserAgent::forDate(today);
+}
 
 }
 
@@ -362,7 +371,7 @@ BrowserSessionResult BrowserSessionReader::readSession() {
             result.browser = b.displayName;
             result.cookies = cookieArray;
             result.imei = imei;
-            result.userAgent = kDefaultUserAgent;
+            result.userAgent = browserUserAgent(browserRoot);
             return result;
         }
     }

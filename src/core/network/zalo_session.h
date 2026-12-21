@@ -55,7 +55,7 @@ public:
                                                           int apiType = kDefaultApiType, int apiVersion = kDefaultApiVersion);
     void setNextUrgency(int urgency) { m_nextUrgency = urgency; }
     void setPhotoSendExtras(const QString& clientId, const QJsonObject& extras) { m_photoSendExtras.insert(clientId, extras); }
-    static const QString kDefaultUserAgent;
+    static QString defaultUserAgent();
 
     using Callback = std::function<void(bool ok, const QJsonValue& data, const QString& error, int errorCode)>;
     void fetchGifs(const QString& keyword, int offset, Callback cb);

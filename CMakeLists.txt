@@ -201,6 +201,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/sync/v2/sync_v2_frames.cpp
     src/core/network/zalo_crypto.h
     src/core/network/zalo_crypto.cpp
+    src/core/network/user_agent.h
+    src/core/network/user_agent.cpp
     src/core/network/qr_encoder.h
     src/core/network/qr_encoder.cpp
     src/core/models/list_diff.h
