@@ -199,7 +199,7 @@ private slots:
                 if (spread > 40) ++colorEmojiPixels;
             }
         }
-        QVERIFY2(colorEmojiPixels > 40, "CBDT emoji fallback should draw colored emoji pixels");
+        QVERIFY2(colorEmojiPixels > 40, "Twemoji fallback should draw colored emoji pixels");
     }
 
     void testDefaultReactionAndInterfaceScale() {
