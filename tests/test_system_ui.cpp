@@ -1253,9 +1253,10 @@ private slots:
         QVERIFY(!SoundEngine::isValidKey("ringtone", "pop"));
 
         QTemporaryDir config;
-        const QByteArray oldConfig = qgetenv("XDG_CONFIG_HOME");
-        qputenv("XDG_CONFIG_HOME", config.path().toUtf8());
         {
+            const QByteArray oldConfig = qgetenv("XDG_CONFIG_HOME");
+            auto restoreConfig = qScopeGuard([&] { if (oldConfig.isEmpty()) qunsetenv("XDG_CONFIG_HOME"); else qputenv("XDG_CONFIG_HOME", oldConfig); });
+            qputenv("XDG_CONFIG_HOME", config.path().toUtf8());
             ZaloClient client;
             QCOMPARE(ZaloClient::autostartFilePath(), config.path() + "/autostart/zalos.desktop");
             QVERIFY(!client.startWithSystem());
@@ -1270,7 +1271,6 @@ private slots:
             QVERIFY(!QFile::exists(ZaloClient::autostartFilePath()));
             QVERIFY(client.closeToTray());
         }
-        if (oldConfig.isEmpty()) qunsetenv("XDG_CONFIG_HOME"); else qputenv("XDG_CONFIG_HOME", oldConfig);
 
         QTemporaryDir snapData;
         qputenv("SNAP", "/snap/zalos/1");
@@ -3022,17 +3022,6 @@ private slots:
     }
 
     void testCustomWindowFrameIsOptIn() {
-        auto findVisible = [](QQuickItem* root, const QString& name) {
-            std::function<QQuickItem*(QQuickItem*)> walk = [&](QQuickItem* node) -> QQuickItem* {
-                if (!node) return nullptr;
-                if (node->objectName() == name && node->isVisible()) return node;
-                for (QQuickItem* child : node->childItems()) {
-                    if (QQuickItem* hit = walk(child)) return hit;
-                }
-                return nullptr;
-            };
-            return walk(root);
-        };
         const bool saved = WindowFrame::customFrameEnabled();
         for (const bool custom : {false, true}) {
             WindowFrame::setCustomFrameEnabled(custom);
@@ -3177,18 +3166,6 @@ private slots:
         const auto fallback = ThemeManager::parseWindowButtonLayout(QStringLiteral("appmenu:"));
         QVERIFY(fallback.left.isEmpty());
         QCOMPARE(fallback.right, QStringList({QStringLiteral("minimize"), QStringLiteral("maximize"), QStringLiteral("close")}));
-
-        auto findVisible = [](QQuickItem* root, const QString& name) {
-            std::function<QQuickItem*(QQuickItem*)> walk = [&](QQuickItem* node) -> QQuickItem* {
-                if (!node) return nullptr;
-                if (node->objectName() == name && node->isVisible()) return node;
-                for (QQuickItem* child : node->childItems()) {
-                    if (QQuickItem* hit = walk(child)) return hit;
-                }
-                return nullptr;
-            };
-            return walk(root);
-        };
 
         const bool savedFrame = WindowFrame::customFrameEnabled();
         WindowFrame::setCustomFrameEnabled(true);

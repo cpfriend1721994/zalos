@@ -1544,13 +1544,6 @@ private slots:
         if (!client.ui()->showConversationInfo()) client.ui()->toggleConversationInfo();
         QCOMPARE(client.ui()->showConversationInfo(), true);
 
-        std::function<void(QQuickItem*, const QString&, QList<QQuickItem*>&)> findVisual =
-            [&](QQuickItem* node, const QString& name, QList<QQuickItem*>& out) {
-                if (!node) return;
-                if (node->objectName() == name && node->isVisible()) out.append(node);
-                for (QQuickItem* child : node->childItems()) findVisual(child, name, out);
-            };
-
         auto sceneRect = [](QQuickItem* item) {
             return QRectF(item->mapToScene(QPointF(0, 0)), QSizeF(item->width(), item->height()));
         };
@@ -1704,13 +1697,6 @@ private slots:
         QVERIFY(window != nullptr);
         window->resize(1040, 680);
         QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1040, 1000);
-
-        std::function<void(QQuickItem*, const QString&, QList<QQuickItem*>&)> findVisual =
-            [&](QQuickItem* node, const QString& name, QList<QQuickItem*>& out) {
-                if (!node) return;
-                if (node->objectName() == name && node->isVisible()) out.append(node);
-                for (QQuickItem* child : node->childItems()) findVisual(child, name, out);
-            };
 
         QQuickItem* box = nullptr;
         QQuickItem* list = nullptr;
@@ -2223,10 +2209,6 @@ private slots:
     }
 };
 
-int runSocialTests(int argc, char** argv) {
-    TestSystemSocial test;
-    if (!systemClassSelected(test.metaObject(), argc, argv)) return 0;
-    return QTest::qExec(&test, argc, argv);
-}
+int runSocialTests(int argc, char** argv) { return runSuite<TestSystemSocial>(argc, argv); }
 
 #include "test_system_social.moc"

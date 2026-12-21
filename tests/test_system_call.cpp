@@ -1591,10 +1591,6 @@ private slots:
 
 };
 
-int runCallTests(int argc, char** argv) {
-    TestSystemCall test;
-    if (!systemClassSelected(test.metaObject(), argc, argv)) return 0;
-    return QTest::qExec(&test, argc, argv);
-}
+int runCallTests(int argc, char** argv) { return runSuite<TestSystemCall>(argc, argv); }
 
 #include "test_system_call.moc"

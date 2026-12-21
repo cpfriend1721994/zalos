@@ -601,13 +601,6 @@ private slots:
 
         client.ui()->setProperty("showSettingsModal", true);
 
-        std::function<void(QQuickItem*, const QString&, QList<QQuickItem*>&)> findVisual =
-            [&](QQuickItem* node, const QString& name, QList<QQuickItem*>& out) {
-                if (!node) return;
-                if (node->objectName() == name && node->isVisible()) out.append(node);
-                for (QQuickItem* child : node->childItems()) findVisual(child, name, out);
-            };
-
         QList<QQuickItem*> icons;
         QList<QQuickItem*> labels;
         QTRY_COMPARE_WITH_TIMEOUT(([&]() {
@@ -681,10 +674,6 @@ private slots:
     }
 };
 
-int runChatRenderTests(int argc, char** argv) {
-    TestSystemChatRender test;
-    if (!systemClassSelected(test.metaObject(), argc, argv)) return 0;
-    return QTest::qExec(&test, argc, argv);
-}
+int runChatRenderTests(int argc, char** argv) { return runSuite<TestSystemChatRender>(argc, argv); }
 
 #include "test_system_chat_render.moc"

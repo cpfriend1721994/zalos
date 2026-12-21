@@ -1486,14 +1486,6 @@ private slots:
     }
 
     void testHistoryImportMemoryFootprint() {
-        auto rssKb = []() -> qint64 {
-            QFile f("/proc/self/status");
-            if (!f.open(QIODevice::ReadOnly)) return 0;
-            for (const QByteArray& line : f.readAll().split('\n')) {
-                if (line.startsWith("VmRSS:")) return line.mid(6).trimmed().split(' ').first().toLongLong();
-            }
-            return 0;
-        };
         {
             ZaloOfflineStore owner;
             owner.bindOwner("u-mem-owner");
@@ -1502,7 +1494,7 @@ private slots:
         }
         ZaloClient client;
         client.openOfflineCacheForTesting("u-mem-owner");
-        const qint64 before = rssKb();
+        const qint64 before = vmRssKb();
         const qint64 base = 1700000000000LL;
         for (int t = 0; t < 400; ++t) {
             QJsonArray batch;
@@ -1517,7 +1509,7 @@ private slots:
             }
             emit client.apiClient()->session()->messagesReceived(batch, false, true);
         }
-        const qint64 after = rssKb();
+        const qint64 after = vmRssKb();
         qInfo("RSS before %lld kB, after 68000 history messages %lld kB (+%lld kB)", before, after, after - before);
         QCOMPARE(client.conversationModel()->rowCount(), 400);
         QVERIFY2(after - before < 70000, "history of closed threads must not stay in RAM");
@@ -2308,8 +2300,11 @@ private slots:
     void testMemoryAndStorageTuning() {
         const QByteArray saved = qgetenv("VK_LOADER_DRIVERS_DISABLE");
         const QByteArray savedRhi = qgetenv("QSG_RHI_BACKEND");
+        auto restoreEnv = qScopeGuard([&] {
+            if (saved.isEmpty()) qunsetenv("VK_LOADER_DRIVERS_DISABLE"); else qputenv("VK_LOADER_DRIVERS_DISABLE", saved);
+            if (savedRhi.isEmpty()) qunsetenv("QSG_RHI_BACKEND"); else qputenv("QSG_RHI_BACKEND", savedRhi);
+        });
         qunsetenv("VK_LOADER_DRIVERS_DISABLE");
-        using RenderProfile = Zalos::Core::Platform::RenderProfile;
         using RenderProfile = Zalos::Core::Platform::RenderProfile;
         RenderProfile vk;
         vk.backend = RenderProfile::Backend::Vulkan;
@@ -2320,8 +2315,6 @@ private slots:
         gl.backend = RenderProfile::Backend::OpenGL;
         gl.apply();
         QVERIFY(qgetenv("VK_LOADER_DRIVERS_DISABLE").isEmpty());
-        if (!saved.isEmpty()) qputenv("VK_LOADER_DRIVERS_DISABLE", saved);
-        if (savedRhi.isEmpty()) qunsetenv("QSG_RHI_BACKEND"); else qputenv("QSG_RHI_BACKEND", savedRhi);
 
         ZaloOfflineStore store;
         QCOMPARE(store.pragmaForTesting("journal_mode").toLower(), QString("wal"));
@@ -2400,18 +2393,7 @@ private slots:
     }
 
     void testComprehensiveMemoryLifecycle() {
-        auto getVmRssKb = []() -> qint64 {
-            QFile f("/proc/self/status");
-            if (!f.open(QIODevice::ReadOnly)) return 0;
-            for (const QByteArray& line : f.readAll().split('\n')) {
-                if (line.startsWith("VmRSS:")) {
-                    return line.mid(6).trimmed().split(' ').first().toLongLong();
-                }
-            }
-            return 0;
-        };
-
-        const qint64 initialRss = getVmRssKb();
+        const qint64 initialRss = vmRssKb();
 
         {
             ZaloOfflineStore owner;
@@ -2445,7 +2427,7 @@ private slots:
         QCOMPARE(client.conversationModel()->rowCount(), 30);
         QCOMPARE(client.rawMessageCountForTesting(), 0);
 
-        const qint64 rssAfterIngestion = getVmRssKb();
+        const qint64 rssAfterIngestion = vmRssKb();
         qInfo("[MemoryAudit] Ingestion (3,000 msgs): Initial RSS = %lld kB, Post-Ingestion = %lld kB (+%lld kB)",
               initialRss, rssAfterIngestion, rssAfterIngestion - initialRss);
         QVERIFY2(rssAfterIngestion - initialRss < 65000, "Cold message ingestion exceeded bounded RSS limit!");
@@ -2511,18 +2493,6 @@ private slots:
 #ifndef __GLIBC__
         QSKIP("heap accounting needs glibc mallinfo2");
 #else
-        const auto heapInUse = []() -> qint64 {
-            const struct mallinfo2 info = mallinfo2();
-            return qint64(info.uordblks + info.hblkhd);
-        };
-        const auto statusKb = [](const char* key) -> qint64 {
-            QFile f(QStringLiteral("/proc/self/status"));
-            if (!f.open(QIODevice::ReadOnly)) return 0;
-            for (const QByteArray& line : f.readAll().split('\n')) {
-                if (line.startsWith(key)) return line.mid(qstrlen(key)).trimmed().split(' ').first().toLongLong();
-            }
-            return 0;
-        };
         const auto kib = [](qint64 bytes) { return qMax<qint64>(0, bytes) / 1024; };
 
         bool scaleOk = false;
@@ -2691,10 +2661,6 @@ private slots:
 #ifndef __GLIBC__
         QSKIP("heap accounting needs glibc mallinfo2");
 #else
-        const auto heapInUse = []() -> qint64 {
-            const struct mallinfo2 info = mallinfo2();
-            return qint64(info.uordblks + info.hblkhd);
-        };
         const int convCount = 200;
         const int seedPerConv = 200;
         const int newPerConv = 10;
@@ -3583,6 +3549,7 @@ private slots:
     void testStorageUsageReadyAndVoiceClear() {
         QTemporaryDir cacheRoot;
         const QByteArray oldCache = qgetenv("XDG_CACHE_HOME");
+        auto restoreCache = qScopeGuard([&] { if (oldCache.isEmpty()) qunsetenv("XDG_CACHE_HOME"); else qputenv("XDG_CACHE_HOME", oldCache); });
         qputenv("XDG_CACHE_HOME", cacheRoot.path().toUtf8());
         {
             StorageManager storage;
@@ -3610,8 +3577,6 @@ private slots:
             QTRY_COMPARE_WITH_TIMEOUT(cleared.count(), 1, 5000);
             QVERIFY(QDir(voiceDir).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).isEmpty());
         }
-        if (oldCache.isEmpty()) qunsetenv("XDG_CACHE_HOME");
-        else qputenv("XDG_CACHE_HOME", oldCache);
     }
 
     void testReadPointSyncRunsUnderSteadyTraffic() {

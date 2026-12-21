@@ -567,10 +567,6 @@ private slots:
     }
 };
 
-int runChatShellTests(int argc, char** argv) {
-    TestSystemChatShell test;
-    if (!systemClassSelected(test.metaObject(), argc, argv)) return 0;
-    return QTest::qExec(&test, argc, argv);
-}
+int runChatShellTests(int argc, char** argv) { return runSuite<TestSystemChatShell>(argc, argv); }
 
 #include "test_system_chat_shell.moc"

@@ -777,10 +777,6 @@ private slots:
     }
 };
 
-int runChatComposerTests(int argc, char** argv) {
-    TestSystemChatComposer test;
-    if (!systemClassSelected(test.metaObject(), argc, argv)) return 0;
-    return QTest::qExec(&test, argc, argv);
-}
+int runChatComposerTests(int argc, char** argv) { return runSuite<TestSystemChatComposer>(argc, argv); }
 
 #include "test_system_chat_composer.moc"

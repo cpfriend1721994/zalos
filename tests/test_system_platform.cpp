@@ -2693,10 +2693,6 @@ private slots:
     }
 };
 
-int runPlatformTests(int argc, char** argv) {
-    TestSystemPlatform test;
-    if (!systemClassSelected(test.metaObject(), argc, argv)) return 0;
-    return QTest::qExec(&test, argc, argv);
-}
+int runPlatformTests(int argc, char** argv) { return runSuite<TestSystemPlatform>(argc, argv); }
 
 #include "test_system_platform.moc"

@@ -438,12 +438,6 @@ private slots:
         client.conversationModel()->setConversations({shortTag, longTag});
         TestSupport::waitForUiSettled(window, 200);
 
-        std::function<void(QQuickItem*, const QString&, QList<QQuickItem*>&)> findVisual =
-            [&](QQuickItem* node, const QString& name, QList<QQuickItem*>& out) {
-                if (!node) return;
-                if (node->objectName() == name && node->isVisible()) out.append(node);
-                for (QQuickItem* child : node->childItems()) findVisual(child, name, out);
-            };
         QList<QQuickItem*> pills;
         findVisual(window->contentItem(), QStringLiteral("convTagPill"), pills);
         QCOMPARE(pills.size(), 2);
@@ -489,10 +483,6 @@ private slots:
     }
 };
 
-int runChatSidebarTests(int argc, char** argv) {
-    TestSystemChatSidebar test;
-    if (!systemClassSelected(test.metaObject(), argc, argv)) return 0;
-    return QTest::qExec(&test, argc, argv);
-}
+int runChatSidebarTests(int argc, char** argv) { return runSuite<TestSystemChatSidebar>(argc, argv); }
 
 #include "test_system_chat_sidebar.moc"

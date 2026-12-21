@@ -46,10 +46,6 @@ private slots:
     }
 };
 
-int runChatControllerTests(int argc, char** argv) {
-    TestSystemChatController test;
-    if (!systemClassSelected(test.metaObject(), argc, argv)) return 0;
-    return QTest::qExec(&test, argc, argv);
-}
+int runChatControllerTests(int argc, char** argv) { return runSuite<TestSystemChatController>(argc, argv); }
 
 #include "test_system_chat_controller.moc"

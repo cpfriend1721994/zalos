@@ -1,5 +1,19 @@
 #include "test_system_chat_support.h"
 
+static QJsonObject incomingWebchat(const char* id, const char* from, int countUnread) {
+    QJsonObject m{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", from}, {"idTo", "u-me"},
+                  {"msgType", "webchat"}, {"content", QStringLiteral("Fixture text")},
+                  {"ts", QString::number(1700000000000LL + QByteArray(id).toLongLong())}};
+    if (countUnread > 0) m.insert(QStringLiteral("paramsExt"), QJsonObject{{"countUnread", countUnread}});
+    return m;
+}
+
+static QJsonObject ownWebchat(const char* id, const char* to) {
+    return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "u-me"}, {"idTo", to},
+                       {"msgType", "webchat"}, {"content", QStringLiteral("Fixture text")},
+                       {"ts", QString::number(1700000000000LL + QByteArray(id).toLongLong())}};
+}
+
 class TestSystemChatUnread : public QObject {
     Q_OBJECT
 
@@ -104,18 +118,6 @@ private slots:
             store.clearCache();
             store.bindOwner(owner);
         }
-        auto incoming = [](const char* id, const char* from, int countUnread) {
-            QJsonObject m{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", from}, {"idTo", "u-me"},
-                          {"msgType", "webchat"}, {"content", QStringLiteral("Fixture text")},
-                          {"ts", QString::number(1700000000000LL + QByteArray(id).toLongLong())}};
-            if (countUnread > 0) m.insert(QStringLiteral("paramsExt"), QJsonObject{{"countUnread", countUnread}});
-            return m;
-        };
-        auto mine = [](const char* id, const char* to) {
-            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "u-me"}, {"idTo", to},
-                               {"msgType", "webchat"}, {"content", QStringLiteral("Fixture text")},
-                               {"ts", QString::number(1700000000000LL + QByteArray(id).toLongLong())}};
-        };
         ZaloClient client;
         client.setMyUidForTesting(QStringLiteral("u-me"));
         client.openOfflineCacheForTesting(owner);
@@ -124,31 +126,31 @@ private slots:
             return client.conversationModel()->conversation(QString::fromLatin1(id)).unreadCount;
         };
 
-        client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("4101", "u-cold-a", 3)}}});
+        client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incomingWebchat("4101", "u-cold-a", 3)}}});
         QTRY_COMPARE(unread("u-cold-a"), 3);
 
         emit session->readPointsReceived(QJsonArray{QJsonObject{{"idTo", "u-cold-b"}, {"lastMsgId", "4201"}}});
-        client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("4201", "u-cold-b", 3)}}});
+        client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incomingWebchat("4201", "u-cold-b", 3)}}});
         QTRY_COMPARE(unread("u-cold-b"), 0);
 
-        client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("4301", "u-cold-c", 0),
-                                                                        incoming("4302", "u-cold-c", 0)}}});
+        client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incomingWebchat("4301", "u-cold-c", 0),
+                                                                        incomingWebchat("4302", "u-cold-c", 0)}}});
         QTRY_COMPARE(unread("u-cold-c"), 0);
         emit session->readPointsReceived(QJsonArray{QJsonObject{{"idTo", "u-cold-c"}, {"lastMsgId", "4300"}}});
-        client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("4303", "u-cold-c", 0)}}});
+        client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incomingWebchat("4303", "u-cold-c", 0)}}});
         QTRY_COMPARE(unread("u-cold-c"), 3);
 
-        emit session->messagesReceived(QJsonArray{incoming("4401", "u-cold-d", 0), incoming("4402", "u-cold-d", 0)}, false, false);
+        emit session->messagesReceived(QJsonArray{incomingWebchat("4401", "u-cold-d", 0), incomingWebchat("4402", "u-cold-d", 0)}, false, false);
         QTRY_COMPARE(unread("u-cold-d"), 2);
-        emit session->messagesReceived(QJsonArray{mine("4403", "u-cold-d")}, false, false);
+        emit session->messagesReceived(QJsonArray{ownWebchat("4403", "u-cold-d")}, false, false);
         QTRY_COMPARE(unread("u-cold-d"), 0);
         QCOMPARE(client.readPointForTesting("u-cold-d"), 4403ULL);
-        emit session->messagesReceived(QJsonArray{incoming("4402", "u-cold-d", 0)}, false, false);
+        emit session->messagesReceived(QJsonArray{incomingWebchat("4402", "u-cold-d", 0)}, false, false);
         QTRY_COMPARE(unread("u-cold-d"), 0);
 
-        emit session->messagesReceived(QJsonArray{incoming("4601", "u-cold-e", 0)}, false, false);
+        emit session->messagesReceived(QJsonArray{incomingWebchat("4601", "u-cold-e", 0)}, false, false);
         QTRY_COMPARE(unread("u-cold-e"), 1);
-        emit session->messagesReceived(QJsonArray{mine("4600", "u-cold-e")}, false, false);
+        emit session->messagesReceived(QJsonArray{ownWebchat("4600", "u-cold-e")}, false, false);
         QTRY_COMPARE(unread("u-cold-e"), 1);
         QCOMPARE(client.readPointForTesting("u-cold-e"), 4600ULL);
     }
@@ -163,11 +165,6 @@ private slots:
         }
         auto incoming = [](const char* id, const char* from) {
             return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", from}, {"idTo", "u-me"},
-                               {"msgType", "webchat"}, {"content", QStringLiteral("Fixture text")},
-                               {"ts", QString::number(1700000000000LL + QByteArray(id).toLongLong())}};
-        };
-        auto mine = [](const char* id, const char* to) {
-            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "u-me"}, {"idTo", to},
                                {"msgType", "webchat"}, {"content", QStringLiteral("Fixture text")},
                                {"ts", QString::number(1700000000000LL + QByteArray(id).toLongLong())}};
         };
@@ -200,7 +197,7 @@ private slots:
 
         emit session->messagesReceived(QJsonArray{incoming("5401", "u-cs-d"), incoming("5402", "u-cs-d")}, false, false);
         QTRY_COMPARE(unread("u-cs-d"), 2);
-        emit session->messagesReceived(QJsonArray{mine("5403", "u-cs-d")}, false, false);
+        emit session->messagesReceived(QJsonArray{ownWebchat("5403", "u-cs-d")}, false, false);
         QTRY_COMPARE(unread("u-cs-d"), 0);
         QCOMPARE(client.readPointForTesting("u-cs-d"), 5403ULL);
         emit session->messagesReceived(QJsonArray{incoming("5402", "u-cs-d")}, false, false);
@@ -215,18 +212,6 @@ private slots:
             store.clearCache();
             store.bindOwner(owner);
         }
-        auto incoming = [](const char* id, const char* from, int countUnread) {
-            QJsonObject m{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", from}, {"idTo", "u-me"},
-                          {"msgType", "webchat"}, {"content", QStringLiteral("Fixture text")},
-                          {"ts", QString::number(1700000000000LL + QByteArray(id).toLongLong())}};
-            if (countUnread > 0) m.insert(QStringLiteral("paramsExt"), QJsonObject{{"countUnread", countUnread}});
-            return m;
-        };
-        auto mine = [](const char* id, const char* to) {
-            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "u-me"}, {"idTo", to},
-                               {"msgType", "webchat"}, {"content", QStringLiteral("Fixture text")},
-                               {"ts", QString::number(1700000000000LL + QByteArray(id).toLongLong())}};
-        };
         auto unreadOf = [](ZaloClient& client, const char* id) {
             return client.conversationModel()->conversation(QString::fromLatin1(id)).unreadCount;
         };
@@ -237,8 +222,8 @@ private slots:
             ZS* session = client.apiClient()->session();
             emit session->readPointsReceived(QJsonArray{QJsonObject{{"idTo", "u-rs-a"}, {"lastMsgId", "9100"}},
                                                         QJsonObject{{"idTo", "u-rs-b"}, {"lastMsgId", "9200"}}});
-            emit session->messagesReceived(QJsonArray{incoming("9101", "u-rs-a", 0)}, false, false);
-            emit session->messagesReceived(QJsonArray{incoming("9201", "u-rs-b", 0)}, false, false);
+            emit session->messagesReceived(QJsonArray{incomingWebchat("9101", "u-rs-a", 0)}, false, false);
+            emit session->messagesReceived(QJsonArray{incomingWebchat("9201", "u-rs-b", 0)}, false, false);
             QTRY_COMPARE(unreadOf(client, "u-rs-a"), 1);
             QTRY_COMPARE(unreadOf(client, "u-rs-b"), 1);
         }
@@ -247,11 +232,11 @@ private slots:
             client.setMyUidForTesting(QStringLiteral("u-me"));
             client.openOfflineCacheForTesting(owner);
             QTRY_COMPARE(unreadOf(client, "u-rs-a"), 1);
-            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("9102", "u-rs-a", 0)}}});
+            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incomingWebchat("9102", "u-rs-a", 0)}}});
             QTRY_COMPARE(unreadOf(client, "u-rs-a"), 2);
-            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("9202", "u-rs-b", 2)}}});
+            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incomingWebchat("9202", "u-rs-b", 2)}}});
             QTRY_COMPARE(unreadOf(client, "u-rs-b"), 2);
-            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("9202", "u-rs-b", 2)}}});
+            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incomingWebchat("9202", "u-rs-b", 2)}}});
             QTRY_COMPARE(unreadOf(client, "u-rs-b"), 2);
         }
         {
@@ -259,23 +244,23 @@ private slots:
             client.setMyUidForTesting(QStringLiteral("u-me"));
             client.openOfflineCacheForTesting(owner);
             ZS* session = client.apiClient()->session();
-            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("9302", "u-rs-c", 0)}}});
+            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incomingWebchat("9302", "u-rs-c", 0)}}});
             QTRY_COMPARE(unreadOf(client, "u-rs-c"), 0);
-            emit session->messagesReceived(QJsonArray{incoming("9301", "u-rs-c", 0), incoming("9302", "u-rs-c", 0)}, false, false);
+            emit session->messagesReceived(QJsonArray{incomingWebchat("9301", "u-rs-c", 0), incomingWebchat("9302", "u-rs-c", 0)}, false, false);
             QTRY_COMPARE(unreadOf(client, "u-rs-c"), 2);
-            emit session->messagesReceived(QJsonArray{incoming("9302", "u-rs-c", 0)}, false, false);
+            emit session->messagesReceived(QJsonArray{incomingWebchat("9302", "u-rs-c", 0)}, false, false);
             QTRY_COMPARE(unreadOf(client, "u-rs-c"), 2);
 
-            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("9402", "u-rs-d", 0)}}});
+            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incomingWebchat("9402", "u-rs-d", 0)}}});
             QTRY_COMPARE(unreadOf(client, "u-rs-d"), 0);
-            emit session->messagesReceived(QJsonArray{incoming("9401", "u-rs-d", 0), incoming("9402", "u-rs-d", 0)}, false, false);
+            emit session->messagesReceived(QJsonArray{incomingWebchat("9401", "u-rs-d", 0), incomingWebchat("9402", "u-rs-d", 0)}, false, false);
             QTRY_COMPARE(unreadOf(client, "u-rs-d"), 2);
 
-            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("9502", "u-rs-e", 0)}}});
+            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incomingWebchat("9502", "u-rs-e", 0)}}});
             QTRY_COMPARE(unreadOf(client, "u-rs-e"), 0);
-            emit session->messagesReceived(QJsonArray{mine("9503", "u-rs-e")}, false, false);
+            emit session->messagesReceived(QJsonArray{ownWebchat("9503", "u-rs-e")}, false, false);
             QTRY_COMPARE(unreadOf(client, "u-rs-e"), 0);
-            emit session->messagesReceived(QJsonArray{incoming("9502", "u-rs-e", 0)}, false, false);
+            emit session->messagesReceived(QJsonArray{incomingWebchat("9502", "u-rs-e", 0)}, false, false);
             QTRY_COMPARE(unreadOf(client, "u-rs-e"), 0);
         }
     }
@@ -595,10 +580,6 @@ private slots:
     }
 };
 
-int runChatUnreadTests(int argc, char** argv) {
-    TestSystemChatUnread test;
-    if (!systemClassSelected(test.metaObject(), argc, argv)) return 0;
-    return QTest::qExec(&test, argc, argv);
-}
+int runChatUnreadTests(int argc, char** argv) { return runSuite<TestSystemChatUnread>(argc, argv); }
 
 #include "test_system_chat_unread.moc"

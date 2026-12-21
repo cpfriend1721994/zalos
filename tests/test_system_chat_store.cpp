@@ -500,10 +500,6 @@ private slots:
     }
 };
 
-int runChatStoreTests(int argc, char** argv) {
-    TestSystemChatStore test;
-    if (!systemClassSelected(test.metaObject(), argc, argv)) return 0;
-    return QTest::qExec(&test, argc, argv);
-}
+int runChatStoreTests(int argc, char** argv) { return runSuite<TestSystemChatStore>(argc, argv); }
 
 #include "test_system_chat_store.moc"

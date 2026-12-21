@@ -189,3 +189,48 @@ inline bool systemClassSelected(const QMetaObject* meta, int argc, char** argv) 
     }
     return true;
 }
+
+template <typename T>
+int runSuite(int argc, char** argv) {
+    T test;
+    if (!systemClassSelected(test.metaObject(), argc, argv)) return 0;
+    return QTest::qExec(&test, argc, argv);
+}
+
+inline QQuickItem* findVisible(QQuickItem* root, const QString& name) {
+    std::function<QQuickItem*(QQuickItem*)> walk = [&](QQuickItem* node) -> QQuickItem* {
+        if (!node) return nullptr;
+        if (node->objectName() == name && node->isVisible()) return node;
+        for (QQuickItem* child : node->childItems()) {
+            if (QQuickItem* hit = walk(child)) return hit;
+        }
+        return nullptr;
+    };
+    return walk(root);
+}
+
+inline void findVisual(QQuickItem* node, const QString& name, QList<QQuickItem*>& out) {
+    if (!node) return;
+    if (node->objectName() == name && node->isVisible()) out.append(node);
+    for (QQuickItem* child : node->childItems()) findVisual(child, name, out);
+}
+
+inline qint64 statusKb(const char* key) {
+    QFile f(QStringLiteral("/proc/self/status"));
+    if (!f.open(QIODevice::ReadOnly)) return 0;
+    for (const QByteArray& line : f.readAll().split('\n')) {
+        if (line.startsWith(key)) return line.mid(qstrlen(key)).trimmed().split(' ').first().toLongLong();
+    }
+    return 0;
+}
+
+inline qint64 vmRssKb() {
+    return statusKb("VmRSS:");
+}
+
+#ifdef __GLIBC__
+inline qint64 heapInUse() {
+    const struct mallinfo2 info = mallinfo2();
+    return qint64(info.uordblks + info.hblkhd);
+}
+#endif
