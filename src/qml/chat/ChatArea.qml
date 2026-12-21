@@ -2021,7 +2021,7 @@ Rectangle {
         id: imageFileDialog
         title: I18n.t("Chọn hình ảnh để gửi", "Select photo to send")
         fileMode: ZFilePicker.OpenFiles
-        nameFilters: [I18n.t("Hình ảnh (*.png *.jpg *.jpeg *.gif *.webp *.bmp)", "Images (*.png *.jpg *.jpeg *.gif *.webp *.bmp)"), I18n.t("Tất cả các tệp (*.*)", "All files (*.*)")]
+        nameFilters: [I18n.t("Hình ảnh (*.png *.jpg *.jpeg *.gif *.webp)", "Images (*.png *.jpg *.jpeg *.gif *.webp)"), I18n.t("Tất cả các tệp (*.*)", "All files (*.*)")]
         onAccepted: draftAttachments.addFiles(selectedFiles)
     }
 

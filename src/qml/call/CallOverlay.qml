@@ -75,7 +75,7 @@ Item {
     }
 
     function twoDigits(n: real): string {
-        const v = n % 100;
+        const v = Math.floor(n);
         return v < 10 ? "0" + v : "" + v;
     }
 

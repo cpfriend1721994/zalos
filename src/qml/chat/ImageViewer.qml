@@ -947,7 +947,7 @@ Rectangle {
         fileMode: ZFilePicker.SaveFile
         currentFile: ZaloClient.suggestedMediaSaveUrl(root.currentUrl)
         nameFilters: root.isVideo
-            ? [I18n.t("Video (*.mp4 *.mov *.webm *.mkv)", "Videos (*.mp4 *.mov *.webm *.mkv)"),
+            ? [I18n.t("Video (*.mp4 *.mov *.webm *.mkv *.m4v *.avi)", "Videos (*.mp4 *.mov *.webm *.mkv *.m4v *.avi)"),
                I18n.t("Tất cả tệp (*)", "All files (*)")]
             : [I18n.t("Hình ảnh (*.jpg *.jpeg *.png *.webp *.gif)", "Images (*.jpg *.jpeg *.png *.webp *.gif)"),
                I18n.t("Tất cả tệp (*)", "All files (*)")]
