@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Video Files:** `.avi` files are treated as video in chat, the media viewer and the file card, matching how they are sent.
 - **Image Files:** `.bmp` files are sent and shown as files, not as photos.
 - **Storage Sizes:** storage usage shows KB and MB with one decimal and GB with two decimals.
+- **Profile Cover:** the camera button on the cover photo is removed. While editing your profile, a note explains that the cover photo can only be changed in the Zalo app on your phone.
 - **Bundled Emoji Font Twemoji 17.0.3:** the colour emoji font moves from Twemoji 14 to Twemoji 17.0.3, so newer emoji get colour artwork, the family emoji uses its redesigned artwork, and the three hearts 🩵 🩶 🩷 render in colour instead of as blank boxes.
 - **Faster Media Viewer Open:** opening a photo or video from the chat builds the media list once instead of twice.
 
