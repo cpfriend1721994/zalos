@@ -74,16 +74,7 @@ Rectangle {
         bar.cursor = (bar.cursor + delta + bar.hits.length) % bar.hits.length;
         bar.hitRequested();
     }
-    color: ThemeManager.surfaceColor
-
-    Rectangle {
-        anchors.left: bar.left
-        anchors.right: bar.right
-        anchors.bottom: bar.bottom
-        height: 1
-        color: ThemeManager.borderColor
-        z: 2
-    }
+    color: ThemeManager.chatChromeColor
 
     RowLayout {
         anchors.fill: parent
@@ -221,6 +212,7 @@ Rectangle {
         padding: 0
         closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent
         background: ZSurface {
+            border.width: 0
         }
         onOpened: searchResultsList.positionViewAtIndex(Math.max(0, bar.hits.length - 1 - bar.cursor),
                                                          ListView.Contain)

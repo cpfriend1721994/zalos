@@ -41,12 +41,7 @@ ColumnLayout {
         }
     }
 
-    SettingsSectionTitle { text: I18n.t("Dữ liệu & bộ nhớ", "Data & storage") }
-    SettingsSectionHint {
-        text: I18n.t("Quản lý dung lượng Zalos trên máy này.",
-                     "Manage Zalos storage on this computer.")
-    }
-
+    SettingsSectionTitle { text: I18n.t("Media đã lưu", "Saved media") }
     SettingsSectionHint {
         text: I18n.t("Lưu ảnh, video, tệp và tin thoại lâu dài; không bị xóa khi dọn bộ nhớ tạm.",
                      "Keeps media long-term; untouched when clearing temporary cache.")
@@ -107,6 +102,13 @@ ColumnLayout {
             onClicked: conversationStorageDialog.open()
         }
     }
+    Rectangle {
+        Layout.fillWidth: true
+        Layout.preferredHeight: 1
+        color: ThemeManager.borderColor
+    }
+
+    SettingsSectionTitle { text: I18n.t("Tải xuống & ghi âm", "Downloads & recordings") }
     SettingsSectionHint {
         text: I18n.t("Tệp đã tải về nằm tại đây và không bị xóa khi dọn bộ nhớ.",
                      "Downloaded files stay here and are never cleared.")
@@ -167,6 +169,13 @@ ColumnLayout {
             }
         }
     }
+    Rectangle {
+        Layout.fillWidth: true
+        Layout.preferredHeight: 1
+        color: ThemeManager.borderColor
+    }
+
+    SettingsSectionTitle { text: I18n.t("Bộ nhớ tạm & dọn dẹp", "Cache & cleanup") }
     SettingsSectionHint {
         text: I18n.t("Giúp tải ảnh, video nhanh hơn và tự dọn định kỳ; xóa không ảnh hưởng tin nhắn hay kho media.",
                      "Speeds up loading and auto-prunes; clearing won't affect messages or saved media.")

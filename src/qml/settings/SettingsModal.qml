@@ -142,7 +142,7 @@ Item {
         readonly property bool fullWindow: root.compactWindow || root.shortWindow
         width: fullWindow ? root.width : Math.max(0, Math.min(root.width - Theme.dp(32), Theme.dp(820)))
         height: fullWindow ? root.height : Math.max(0, Math.min(root.height - Theme.dp(32),
-                                     Math.max(Theme.dp(520), Theme.dp(53) + contentContainer.implicitHeight + Theme.dp(8),
+                                     Math.max(Theme.dp(520), Theme.dp(52) + contentContainer.implicitHeight + Theme.dp(8),
                                               Theme.dp(78) + tabColumn.implicitHeight)))
         Behavior on height { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
         radius: fullWindow ? 0 : Theme.radiusLarge
@@ -193,12 +193,6 @@ Item {
                 }
             }
 
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 1
-                color: ThemeManager.borderColor
-            }
-
             RowLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -217,38 +211,12 @@ Item {
                     color: "transparent"
 
                     Rectangle {
-                        anchors.fill: parent
-                        radius: dialogCard.fullWindow ? 0 : Math.max(0, dialogCard.radius - 1)
-                        color: ThemeManager.cardBackgroundColor
-                        z: -2
-                    }
-
-                    Rectangle {
-                        visible: !dialogCard.fullWindow
-                        anchors.left: navRail.left
-                        anchors.right: navRail.right
-                        anchors.top: navRail.top
-                        height: Math.max(0, dialogCard.radius - 1)
-                        color: ThemeManager.cardBackgroundColor
-                        z: -1
-                    }
-
-                    Rectangle {
-                        visible: !dialogCard.fullWindow
-                        anchors.right: navRail.right
-                        anchors.top: navRail.top
-                        anchors.bottom: navRail.bottom
-                        width: Math.max(0, dialogCard.radius - 1)
-                        color: ThemeManager.cardBackgroundColor
-                        z: -1
-                    }
-
-                    Rectangle {
-                        anchors.right: navRail.right
-                        anchors.top: navRail.top
-                        anchors.bottom: navRail.bottom
+                        objectName: "settingsNavDivider"
+                        x: navRail.width - 1
+                        y: tabFlick.y
                         width: 1
-                        color: ThemeManager.borderColor
+                        height: Math.min(tabColumn.implicitHeight, tabFlick.height)
+                        color: ThemeManager.dividerColor
                     }
 
                     Flickable {

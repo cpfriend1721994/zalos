@@ -6,7 +6,7 @@ import Zalos
 Rectangle {
     id: recordingBar
     required property bool animate
-    color: ThemeManager.surfaceColor
+    color: ThemeManager.chatChromeColor
     MouseArea { anchors.fill: recordingBar }
     RowLayout {
         anchors.fill: recordingBar

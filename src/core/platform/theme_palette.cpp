@@ -12,11 +12,11 @@ namespace {
 
 constexpr ZaloPalette kLightStandard{
     .accent = 0xFF0068FF, .accentHover = 0xFF0045AD, .accentTonal = 0xFFE5F1FF, .accentTonalText = 0xFF0045AD,
-    .rail = 0xFF005AE0, .chat = 0xFFE9ECEF, .surface = 0xFFF8F9FB, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFFFFFFF,
+    .rail = 0xFF005AE0, .chat = 0xFFE4E8ED, .surface = 0xFFFFFFFF, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFFFFFFF,
     .text = 0xFF081B3A, .secondaryText = 0xFF5A6981, .border = 0x1A000000, .bubbleMine = 0xFFE5F1FF,
-    .bubbleTheir = 0xFFFFFFFF, .hover = 0x0F000000, .selected = 0xFFE5F1FF, .pinned = 0xFFF4F6F8,
+    .bubbleTheir = 0xFFFFFFFF, .hover = 0x0F000000, .selected = 0xFFD6E8FF, .pinned = 0xFFF4F6F8,
     .inputFill = 0xFFE1E6EC, .inputFillHover = 0xFFD8DFE7, .controlFill = 0xFFF1F3F6, .controlFillHover = 0xFFE6E9EF,
-    .controlBorder = 0x2E000000, .mediaPlaceholder = 0xFFDCDFE4, .divider = 0x18000000, .placeholder = 0xFF515E72,
+    .controlBorder = 0x2E000000, .mediaPlaceholder = 0xFFD8DCE1, .divider = 0x18000000, .placeholder = 0xFF515E72,
     .icon = 0xFF5A6981, .link = 0xFF005AE0, .focusRing = 0xFF0068FF, .railHover = 0x26000000, .railSelected = 0x40000000,
     .timestamp = 0x80000000, .uiAccent = 0xFF0068FF, .activeness = 0xFF0068FF, .uiLink = 0xFF0068FF,
     .reactionSurface = 0xFFFFFFFF, .inactiveSubtle = 0xFF7D8690, .inactiveDisabled = 0xFFDBDBDB, .activeDisabled = 0xFFADD1FF,
@@ -26,7 +26,7 @@ constexpr ZaloPalette kLightStandard{
 
 constexpr ZaloPalette kLightSoft{
     .accent = 0xFF0A64E8, .accentHover = 0xFF0047B0, .accentTonal = 0xFFE1EAF7, .accentTonalText = 0xFF0B4AA6,
-    .rail = 0xFF1E5CC0, .chat = 0xFFEDE7DC, .surface = 0xFFFAF7F1, .elevatedSurface = 0xFFFDFCF9, .card = 0xFFFBF9F5,
+    .rail = 0xFF1E5CC0, .chat = 0xFFE8E1D5, .surface = 0xFFFFFDF9, .elevatedSurface = 0xFFFDFCF9, .card = 0xFFFBF9F5,
     .text = 0xFF2A2621, .secondaryText = 0xFF6A6257, .border = 0x1A3A2A10, .bubbleMine = 0xFFDDE8F6,
     .bubbleTheir = 0xFFFBF9F5, .hover = 0x0F3A2A10, .selected = 0xFFDDE8F6, .pinned = 0xFFF3EEE5,
     .inputFill = 0xFFE5DDD0, .inputFillHover = 0xFFDCD3C4, .controlFill = 0xFFF0EAE0, .controlFillHover = 0xFFE6DFD2,
@@ -40,10 +40,10 @@ constexpr ZaloPalette kLightSoft{
 
 constexpr ZaloPalette kLightHighContrast{
     .accent = 0xFF0050C8, .accentHover = 0xFF003A94, .accentTonal = 0xFFD6E6FF, .accentTonalText = 0xFF002A6B,
-    .rail = 0xFF003C99, .chat = 0xFFE2E5EA, .surface = 0xFFFFFFFF, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFE2E5EA,
+    .rail = 0xFF003C99, .chat = 0xFFE2E5EA, .surface = 0xFFFFFFFF, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFFFFFFF,
     .text = 0xFF000000, .secondaryText = 0xFF2E3A48, .border = 0x73000000, .bubbleMine = 0xFFD6E6FF,
     .bubbleTheir = 0xFFFFFFFF, .hover = 0xFFE2E5EA, .selected = 0xFFD6E6FF, .pinned = 0xFFF0F2F5,
-    .inputFill = 0xFFE2E5EA, .inputFillHover = 0xFFD5D9E0, .controlFill = 0xFFFFFFFF, .controlFillHover = 0xFFEEF0F3,
+    .inputFill = 0xFFE2E5EA, .inputFillHover = 0xFFD5D9E0, .controlFill = 0xFFEEF0F3, .controlFillHover = 0xFFE2E5EA,
     .controlBorder = 0x99000000, .mediaPlaceholder = 0xFFC8CDD5, .divider = 0x59000000, .placeholder = 0xFF36424F,
     .icon = 0xFF1F2A37, .link = 0xFF0040A8, .focusRing = 0xFF0050C8, .railHover = 0x40000000, .railSelected = 0x66000000,
     .timestamp = 0x80000000, .uiAccent = 0xFF0050C8, .activeness = 0xFF0050C8, .uiLink = 0xFF0040A8,
@@ -54,11 +54,11 @@ constexpr ZaloPalette kLightHighContrast{
 
 constexpr ZaloPalette kLightAtmosphere{
     .accent = 0xFF0068FF, .accentHover = 0xFF0045AD, .accentTonal = 0xFFE5F1FF, .accentTonalText = 0xFF0045AD,
-    .rail = 0xFF005AE0, .chat = 0xFFE6EAF0, .surface = 0xFFF8F9FB, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFFFFFFF,
-    .text = 0xFF081B3A, .secondaryText = 0xFF536278, .border = 0x1A000000, .bubbleMine = 0xFFE5F1FF,
-    .bubbleTheir = 0xFFFFFFFF, .hover = 0x0F000000, .selected = 0xFFE5F1FF, .pinned = 0xFFF0F3F7,
+    .rail = 0xFF005AE0, .chat = 0xFFE0E6EE, .surface = 0xFFFFFFFF, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFFFFFFF,
+    .text = 0xFF081B3A, .secondaryText = 0xFF4F5D72, .border = 0x1A000000, .bubbleMine = 0xFFE5F1FF,
+    .bubbleTheir = 0xFFFFFFFF, .hover = 0x0F000000, .selected = 0xFFD9E9FF, .pinned = 0xFFF0F3F7,
     .inputFill = 0xFFE1E6EE, .inputFillHover = 0xFFD5DCE7, .controlFill = 0xFFEAEEF4, .controlFillHover = 0xFFDFE5EE,
-    .controlBorder = 0x2E000000, .mediaPlaceholder = 0xFFD4DCE6, .divider = 0x18000000, .placeholder = 0xFF4F5D72,
+    .controlBorder = 0x2E000000, .mediaPlaceholder = 0xFFD2DAE5, .divider = 0x18000000, .placeholder = 0xFF4F5D72,
     .icon = 0xFF536278, .link = 0xFF005AE0, .focusRing = 0xFF0068FF, .railHover = 0x26000000, .railSelected = 0x40000000,
     .timestamp = 0x80000000, .uiAccent = 0xFF0068FF, .activeness = 0xFF0068FF, .uiLink = 0xFF0068FF,
     .reactionSurface = 0xFFFFFFFF, .inactiveSubtle = 0xFF737D8A, .inactiveDisabled = 0xFFDBDBDB, .activeDisabled = 0xFFADD1FF,
@@ -78,38 +78,38 @@ QColor tintLightBase(QRgb baseRgba, const QColor& accent, double ratio) {
 
 constexpr ZaloPalette kDarkStandard{
     .accent = 0xFF005AE0, .accentHover = 0xFF3384FF, .accentTonal = 0xFF00378A, .accentTonalText = 0xFF8FBFFF,
-    .rail = 0xFF111317, .chat = 0xFF15181C, .surface = 0xFF1C2026, .elevatedSurface = 0xFF2C323C, .card = 0xFF242931,
+    .rail = 0xFF111317, .chat = 0xFF0E1115, .surface = 0xFF1F252C, .elevatedSurface = 0xFF2C323C, .card = 0xFF272D36,
     .text = 0xFFDFE2E7, .secondaryText = 0xFF9FACBC, .border = 0x1AFFFFFF, .bubbleMine = 0xFF1F344D,
-    .bubbleTheir = 0xFF242931, .hover = 0x14FFFFFF, .selected = 0xFF1F344D, .pinned = 0x26000000,
-    .inputFill = 0xFF15181C, .inputFillHover = 0xFF1E232A, .controlFill = 0xFF1A1E24, .controlFillHover = 0xFF2C323C,
+    .bubbleTheir = 0xFF272D36, .hover = 0x14FFFFFF, .selected = 0xFF1F344D, .pinned = 0xFF1A1F25,
+    .inputFill = 0xFF0E1115, .inputFillHover = 0xFF1E232A, .controlFill = 0xFF1A1E24, .controlFillHover = 0xFF2C323C,
     .controlBorder = 0x1AFFFFFF, .mediaPlaceholder = 0xFF242931, .divider = 0x1AFFFFFF, .placeholder = 0xFF8B98A8,
     .icon = 0xFF9FACBC, .link = 0xFF66A6FF, .focusRing = 0xFF3384FF, .railHover = 0x1AFFFFFF, .railSelected = 0x0DFFFFFF,
     .timestamp = 0x0DFFFFFF, .uiAccent = 0xFF0068FF, .activeness = 0xFF66A6FF, .uiLink = 0xFF66A6FF,
-    .reactionSurface = 0xFF242931, .inactiveSubtle = 0xFF6F7883, .inactiveDisabled = 0xFF333333, .activeDisabled = 0xFF00378A,
+    .reactionSurface = 0xFF272D36, .inactiveSubtle = 0xFF6F7883, .inactiveDisabled = 0xFF333333, .activeDisabled = 0xFF00378A,
     .dropOverlay = 0xFF001029, .badge = 0xFFD63636, .success = 0xFF6ACD8B, .errorBackground = 0xFF3D1515,
     .warningBackground = 0xFF3A2F0A
 };
 
 constexpr ZaloPalette kDarkBlack{
     .accent = 0xFF005AE0, .accentHover = 0xFF3384FF, .accentTonal = 0xFF002C6E, .accentTonalText = 0xFF8FBFFF,
-    .rail = 0xFF000000, .chat = 0xFF000000, .surface = 0xFF0B0D10, .elevatedSurface = 0xFF1C2027, .card = 0xFF13161B,
+    .rail = 0xFF000000, .chat = 0xFF000000, .surface = 0xFF0E1014, .elevatedSurface = 0xFF1C2027, .card = 0xFF1A1E25,
     .text = 0xFFE4E6EB, .secondaryText = 0xFF9AA4B1, .border = 0x1FFFFFFF, .bubbleMine = 0xFF10294A,
-    .bubbleTheir = 0xFF16191E, .hover = 0x14FFFFFF, .selected = 0xFF10294A, .pinned = 0x0AFFFFFF,
-    .inputFill = 0xFF13161B, .inputFillHover = 0xFF1C2027, .controlFill = 0xFF0A0C0F, .controlFillHover = 0xFF1C2027,
+    .bubbleTheir = 0xFF1A1E25, .hover = 0x14FFFFFF, .selected = 0xFF10294A, .pinned = 0xFF171A1F,
+    .inputFill = 0xFF000000, .inputFillHover = 0xFF1C2027, .controlFill = 0xFF050607, .controlFillHover = 0xFF1C2027,
     .controlBorder = 0x1FFFFFFF, .mediaPlaceholder = 0xFF13161B, .divider = 0x1AFFFFFF, .placeholder = 0xFF8D97A5,
     .icon = 0xFF9AA4B1, .link = 0xFF66A6FF, .focusRing = 0xFF3384FF, .railHover = 0x1AFFFFFF, .railSelected = 0x0DFFFFFF,
     .timestamp = 0x14FFFFFF, .uiAccent = 0xFF0068FF, .activeness = 0xFF66A6FF, .uiLink = 0xFF66A6FF,
-    .reactionSurface = 0xFF13161B, .inactiveSubtle = 0xFF6B7480, .inactiveDisabled = 0xFF2A2D31, .activeDisabled = 0xFF00306F,
+    .reactionSurface = 0xFF1A1E25, .inactiveSubtle = 0xFF6B7480, .inactiveDisabled = 0xFF2A2D31, .activeDisabled = 0xFF00306F,
     .dropOverlay = 0xFF000C20, .badge = 0xFFD63636, .success = 0xFF6ACD8B, .errorBackground = 0xFF2E0D0D,
     .warningBackground = 0xFF2B2306
 };
 
 constexpr ZaloPalette kDarkHighContrast{
     .accent = 0xFF0A5FE8, .accentHover = 0xFF3D85FF, .accentTonal = 0xFF0B3A80, .accentTonalText = 0xFFCFE2FF,
-    .rail = 0xFF0A0B0D, .chat = 0xFF0E1013, .surface = 0xFF1A1D21, .elevatedSurface = 0xFF2D333B, .card = 0xFF22262C,
+    .rail = 0xFF0A0B0D, .chat = 0xFF0A0C0F, .surface = 0xFF1F2328, .elevatedSurface = 0xFF2D333B, .card = 0xFF2A2F36,
     .text = 0xFFFFFFFF, .secondaryText = 0xFFD0D7E0, .border = 0x59FFFFFF, .bubbleMine = 0xFF173A66,
-    .bubbleTheir = 0xFF262B31, .hover = 0x1AFFFFFF, .selected = 0xFF173A66, .pinned = 0x14FFFFFF,
-    .inputFill = 0xFF22262C, .inputFillHover = 0xFF2D333B, .controlFill = 0xFF191C21, .controlFillHover = 0xFF2D333B,
+    .bubbleTheir = 0xFF262B31, .hover = 0x1AFFFFFF, .selected = 0xFF173A66, .pinned = 0xFF313439,
+    .inputFill = 0xFF0A0C0F, .inputFillHover = 0xFF2D333B, .controlFill = 0xFF191C21, .controlFillHover = 0xFF2D333B,
     .controlBorder = 0x80FFFFFF, .mediaPlaceholder = 0xFF2A2F35, .divider = 0x40FFFFFF, .placeholder = 0xFFBAC4D0,
     .icon = 0xFFD8DEE6, .link = 0xFF9CC7FF, .focusRing = 0xFF3D85FF, .railHover = 0x26FFFFFF, .railSelected = 0x1AFFFFFF,
     .timestamp = 0x1AFFFFFF, .uiAccent = 0xFF2F7BFF, .activeness = 0xFF9CC7FF, .uiLink = 0xFF9CC7FF,
@@ -120,14 +120,14 @@ constexpr ZaloPalette kDarkHighContrast{
 
 constexpr ZaloPalette kDarkMidnight{
     .accent = 0xFF2F7BFF, .accentHover = 0xFF5294FF, .accentTonal = 0xFF18365A, .accentTonalText = 0xFF9AC5FF,
-    .rail = 0xFF0B121B, .chat = 0xFF0E1621, .surface = 0xFF17212B, .elevatedSurface = 0xFF263340, .card = 0xFF202B36,
+    .rail = 0xFF0B121B, .chat = 0xFF0B1420, .surface = 0xFF1B2736, .elevatedSurface = 0xFF263340, .card = 0xFF233244,
     .text = 0xFFF5F7FA, .secondaryText = 0xFF8B9BAE, .border = 0x1AFFFFFF, .bubbleMine = 0xFF2B5278,
-    .bubbleTheir = 0xFF202B36, .hover = 0x14FFFFFF, .selected = 0xFF2B5278, .pinned = 0xFF131C27,
-    .inputFill = 0xFF0E1621, .inputFillHover = 0xFF131D2B, .controlFill = 0xFF161F29, .controlFillHover = 0xFF283644,
+    .bubbleTheir = 0xFF233244, .hover = 0x14FFFFFF, .selected = 0xFF2B5278, .pinned = 0xFF131C27,
+    .inputFill = 0xFF0B1420, .inputFillHover = 0xFF131D2B, .controlFill = 0xFF161F29, .controlFillHover = 0xFF283644,
     .controlBorder = 0x1FFFFFFF, .mediaPlaceholder = 0xFF202B36, .divider = 0x1AFFFFFF, .placeholder = 0xFF7F91A4,
     .icon = 0xFF8B9BAE, .link = 0xFF6BB1FF, .focusRing = 0xFF5294FF, .railHover = 0x1AFFFFFF, .railSelected = 0x14FFFFFF,
     .timestamp = 0x14FFFFFF, .uiAccent = 0xFF2F7BFF, .activeness = 0xFF6BB1FF, .uiLink = 0xFF6BB1FF,
-    .reactionSurface = 0xFF202B36, .inactiveSubtle = 0xFF6C7D90, .inactiveDisabled = 0xFF2A3644, .activeDisabled = 0xFF18365A,
+    .reactionSurface = 0xFF233244, .inactiveSubtle = 0xFF6C7D90, .inactiveDisabled = 0xFF2A3644, .activeDisabled = 0xFF18365A,
     .dropOverlay = 0xFF0B1C33, .badge = 0xFFD63636, .success = 0xFF6ACD8B, .errorBackground = 0xFF3D1820,
     .warningBackground = 0xFF3A2F12
 };
@@ -656,9 +656,9 @@ QColor ThemeManager::chatBackgroundColor() const {
     }
     const QColor surf = surfaceColor();
     QColor win = systemPaletteColor(QPalette::AlternateBase);
-    if (!win.isValid()) win = systemPaletteColor(QPalette::Window);
-    if (win.isValid() && oklabLightness(surf) - oklabLightness(win) >= 0.035) return win;
-    return liftLightness(surf, -0.045);
+    if (!win.isValid() || oklabLightness(win) <= 0.5) win = systemPaletteColor(QPalette::Window);
+    if (win.isValid() && oklabLightness(win) > 0.5 && oklabLightness(surf) - oklabLightness(win) >= 0.07) return win;
+    return liftLightness(surf, -0.07);
 }
 
 QColor ThemeManager::backgroundColor() const {
@@ -676,11 +676,18 @@ QColor ThemeManager::surfaceColor() const {
     if (!win.isValid()) return m_isDarkMode ? QColor("#22262B") : QColor("#FFFFFF");
     if (m_isDarkMode) {
         const QColor chat = chatBackgroundColor();
-        if (oklabLightness(win) - oklabLightness(chat) < 0.055) {
-            return liftLightness(chat, 0.06);
+        if (oklabLightness(win) - oklabLightness(chat) < 0.065) {
+            return liftLightness(chat, 0.068);
         }
     }
     return win;
+}
+
+QColor ThemeManager::chatChromeColor() const {
+    const QColor surf = surfaceColor();
+    const QColor chat = chatBackgroundColor();
+    return QColor::fromRgbF((surf.redF() + chat.redF()) * 0.5, (surf.greenF() + chat.greenF()) * 0.5,
+                            (surf.blueF() + chat.blueF()) * 0.5, 1.0);
 }
 
 QColor ThemeManager::elevatedSurfaceColor() const {
@@ -783,7 +790,21 @@ QColor ThemeManager::pinnedColor() const {
         }
         return QColor::fromRgba(p->pinned);
     }
-    return m_isDarkMode ? QColor(0, 0, 0, 45) : QColor(0, 0, 0, 15);
+    return compositeOver(m_isDarkMode ? QColor(0, 0, 0, 45) : QColor(0, 0, 0, 15), surfaceColor());
+}
+
+QColor ThemeManager::titleBarColor() const {
+    if (!m_isDarkMode) return liftLightness(chatBackgroundColor(), -0.035);
+    if (m_themeMode == ZaloDark && m_darkVariant == DarkBlack) return liftLightness(chatBackgroundColor(), 0.07);
+    return liftLightness(surfaceColor(), 0.035);
+}
+
+QColor ThemeManager::titleBarInactiveTextColor() const {
+    return ensureContrast(secondaryTextColor(), titleBarColor(), 4.5, m_isDarkMode);
+}
+
+QColor ThemeManager::pinBarColor() const {
+    return titleBarColor();
 }
 
 QColor ThemeManager::inputFillColor() const {

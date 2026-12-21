@@ -48,6 +48,9 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor chatBackgroundColor READ chatBackgroundColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor backgroundColor READ backgroundColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor surfaceColor READ surfaceColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor chatChromeColor READ chatChromeColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor titleBarColor READ titleBarColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor titleBarInactiveTextColor READ titleBarInactiveTextColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor elevatedSurfaceColor READ elevatedSurfaceColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor cardBackgroundColor READ cardBackgroundColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor textColor READ textColor NOTIFY themeColorsChanged FINAL)
@@ -64,6 +67,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor railHoverClearColor READ railHoverClearColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor selectedColor READ selectedColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor pinnedColor READ pinnedColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor pinBarColor READ pinBarColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor inputFillColor READ inputFillColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor inputFillHoverColor READ inputFillHoverColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor dividerColor READ dividerColor NOTIFY themeColorsChanged FINAL)
@@ -253,6 +257,9 @@ public:
     QColor chatBackgroundColor() const;
     QColor backgroundColor() const;
     QColor surfaceColor() const;
+    QColor chatChromeColor() const;
+    QColor titleBarColor() const;
+    QColor titleBarInactiveTextColor() const;
     QColor elevatedSurfaceColor() const;
     QColor cardBackgroundColor() const;
     QColor textColor() const;
@@ -265,6 +272,7 @@ public:
     QColor railHoverClearColor() const { QColor c = railHoverColor(); c.setAlpha(0); return c; }
     QColor selectedColor() const;
     QColor pinnedColor() const;
+    QColor pinBarColor() const;
     QColor inputFillColor() const;
     QColor inputFillHoverColor() const;
     QColor controlFillColor() const;

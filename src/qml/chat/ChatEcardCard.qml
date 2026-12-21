@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Zalos
 
 ZSurface {
+    border.width: 0
     id: ecardCard
     required property MessageExtraView extra
     required property string msgId

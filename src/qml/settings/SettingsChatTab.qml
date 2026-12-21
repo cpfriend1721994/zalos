@@ -79,15 +79,7 @@ ColumnLayout {
                     anchors.right: compactPreviewBody.right
                     anchors.bottom: compactPreviewBody.bottom
                     height: Theme.dp(26)
-                    color: ThemeManager.surfaceColor
-
-                    Rectangle {
-                        anchors.top: compactComposerBar.top
-                        anchors.left: compactComposerBar.left
-                        anchors.right: compactComposerBar.right
-                        height: 1
-                        color: ThemeManager.borderColor
-                    }
+                    color: ThemeManager.chatChromeColor
 
                     RowLayout {
                         anchors.fill: parent
@@ -180,15 +172,7 @@ ColumnLayout {
                     anchors.right: classicPreviewBody.right
                     anchors.bottom: classicPreviewBody.bottom
                     height: Theme.dp(44)
-                    color: ThemeManager.surfaceColor
-
-                    Rectangle {
-                        anchors.top: classicComposerBar.top
-                        anchors.left: classicComposerBar.left
-                        anchors.right: classicComposerBar.right
-                        height: 1
-                        color: ThemeManager.borderColor
-                    }
+                    color: ThemeManager.chatChromeColor
 
                     Row {
                         id: classicIconRow
@@ -203,15 +187,6 @@ ColumnLayout {
                         ZIcon { anchors.verticalCenter: classicIconRow.verticalCenter; name: "clip"; size: 10; color: ThemeManager.secondaryTextColor }
                         ZIcon { anchors.verticalCenter: classicIconRow.verticalCenter; name: "poll"; size: 10; color: ThemeManager.secondaryTextColor }
                         ZIcon { anchors.verticalCenter: classicIconRow.verticalCenter; name: "format_text"; size: 10; color: ThemeManager.secondaryTextColor }
-                    }
-
-                    Rectangle {
-                        anchors.top: classicComposerBar.top
-                        anchors.topMargin: Theme.dp(17)
-                        anchors.left: classicComposerBar.left
-                        anchors.right: classicComposerBar.right
-                        height: 1
-                        color: ThemeManager.dividerColor
                     }
 
                     RowLayout {

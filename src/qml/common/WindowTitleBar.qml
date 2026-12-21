@@ -9,7 +9,7 @@ Rectangle {
 
     required property Window window
     readonly property bool maximized: root.window && root.window.visibility === Window.Maximized
-    readonly property color glyphColor: root.window && root.window.active ? ThemeManager.textColor : ThemeManager.secondaryTextColor
+    readonly property color glyphColor: root.window && root.window.active ? ThemeManager.textColor : ThemeManager.titleBarInactiveTextColor
     readonly property bool iconOnRight: leftRepeater.count > 0 && rightRepeater.count === 0
 
     function toggleMaximized(): void {
@@ -26,15 +26,7 @@ Rectangle {
     }
 
     implicitHeight: Theme.dp(36)
-    color: ThemeManager.surfaceColor
-
-    Rectangle {
-        anchors.left: root.left
-        anchors.right: root.right
-        anchors.bottom: root.bottom
-        height: 1
-        color: ThemeManager.borderColor
-    }
+    color: ThemeManager.titleBarColor
 
     Item {
         anchors.left: leftRepeater.count > 0 ? leftButtonsRow.right : root.left

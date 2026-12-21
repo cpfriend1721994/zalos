@@ -810,8 +810,8 @@ Item {
                     topLeftRadius: msgRow.isPhoto ? 0 : Theme.dp(8)
                     topRightRadius: msgRow.isPhoto ? 0 : Theme.dp(8)
                     color: (msgRow.isJumboEmoji || msgRow.contactBubbleless) ? "transparent" : (msgRow.mine ? ThemeManager.chatBubbleMine : ThemeManager.chatBubbleTheir)
-                    border.color: msgRow.isSearchHit ? Theme.zaloBlue : ((msgRow.mine || msgRow.isJumboEmoji || msgRow.contactBubbleless) ? "transparent" : ThemeManager.borderColor)
-                    border.width: msgRow.isSearchHit ? 2 : ((msgRow.isJumboEmoji || msgRow.contactBubbleless) ? 0 : 1)
+                    border.color: msgRow.isSearchHit ? Theme.zaloBlue : "transparent"
+                    border.width: msgRow.isSearchHit ? 2 : 0
 
                     MouseArea {
                         anchors.fill: parent

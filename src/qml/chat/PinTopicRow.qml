@@ -8,6 +8,7 @@ Rectangle {
     property var topic: ({})
     property bool hoverable: true
     property bool showMore: true
+    property color subtleColor: ThemeManager.secondaryTextColor
     signal activated()
     signal moreClicked(Item anchorItem)
 
@@ -87,7 +88,7 @@ Rectangle {
                     text: topicRow.senderName !== "" ? topicRow.senderName + ":" : ""
                     elide: Text.ElideRight
                     font.pixelSize: Theme.fontSmall
-                    color: ThemeManager.secondaryTextColor
+                    color: topicRow.subtleColor
                 }
                 Rectangle {
                     objectName: "pinTopicThumb"
@@ -103,7 +104,7 @@ Rectangle {
                         visible: !topicRow.thumbShown
                         name: "image"
                         size: 12
-                        color: ThemeManager.secondaryTextColor
+                        color: topicRow.subtleColor
                     }
                     Image {
                         id: topicThumb
@@ -123,7 +124,7 @@ Rectangle {
                     maximumLineCount: 1
                     elide: Text.ElideRight
                     font.pixelSize: Theme.fontSmall
-                    color: ThemeManager.secondaryTextColor
+                    color: topicRow.subtleColor
                 }
             }
         }

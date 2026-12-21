@@ -10,15 +10,7 @@ Rectangle {
     signal reviewRequested()
     visible: pendingBanner.count > 0
     implicitHeight: Theme.dp(36)
-    color: ThemeManager.surfaceColor
-
-    Rectangle {
-        anchors.left: pendingBanner.left
-        anchors.right: pendingBanner.right
-        anchors.bottom: pendingBanner.bottom
-        height: 1
-        color: ThemeManager.borderColor
-    }
+    color: ThemeManager.chatChromeColor
 
     RowLayout {
         anchors.fill: pendingBanner

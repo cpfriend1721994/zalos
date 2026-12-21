@@ -513,11 +513,11 @@ private slots:
         themeMgr.setThemeMode(ThemeManager::ZaloDark);
         QTRY_VERIFY(section->isVisible());
         QCOMPARE(themeMgr.darkVariant(), int(ThemeManager::DarkStandard));
-        QCOMPARE(frameColor("darkThemeOption"), QColor(QStringLiteral("#1C2026")));
+        QCOMPARE(frameColor("darkThemeOption"), QColor(QStringLiteral("#1F252C")));
         click("themeVariantAlternate");
         QTRY_COMPARE(themeMgr.darkVariant(), int(ThemeManager::DarkBlack));
         QCOMPARE(themeMgr.chatBackgroundColor(), QColor(QStringLiteral("#000000")));
-        QTRY_COMPARE(frameColor("darkThemeOption"), QColor(QStringLiteral("#0B0D10")));
+        QTRY_COMPARE(frameColor("darkThemeOption"), QColor(QStringLiteral("#0E1014")));
         QCOMPARE(settings.value("appearance/darkVariant").toInt(), int(ThemeManager::DarkBlack));
         QTest::qWait(150);
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_theme_variant_dark.png"));
@@ -530,7 +530,7 @@ private slots:
         QCOMPARE(themeMgr.darkVariant(), int(ThemeManager::DarkBlack));
         click("themeVariantAlternate");
         QTRY_COMPARE(themeMgr.lightVariant(), int(ThemeManager::LightSoft));
-        QTRY_COMPARE(frameColor("lightThemeOption"), QColor(QStringLiteral("#FAF7F1")));
+        QTRY_COMPARE(frameColor("lightThemeOption"), QColor(QStringLiteral("#FFFDF9")));
         QTest::qWait(150);
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_theme_variant_light.png"));
 
@@ -2107,6 +2107,47 @@ private slots:
         variantSettings.remove("appearance/lightVariant");
         variantSettings.remove("appearance/darkVariant");
         ThemeManager tm;
+        const auto chromeLayersApart = [&tm]() {
+            const auto gap = [](const QColor& a, const QColor& b) {
+                return std::abs(ThemeManager::oklabLightness(a) - ThemeManager::oklabLightness(b));
+            };
+            const QColor chrome = tm.chatChromeColor();
+            const QColor pinBar = tm.pinBarColor();
+            return chrome.alpha() == 255 && pinBar.alpha() == 255
+                && gap(chrome, tm.surfaceColor()) >= 0.03
+                && gap(chrome, tm.chatBackgroundColor()) >= 0.03
+                && gap(pinBar, chrome) >= 0.03
+                && gap(pinBar, tm.chatBackgroundColor()) >= 0.03
+                && ThemeManager::contrastRatio(tm.textColor(), chrome) >= 4.5
+                && ThemeManager::contrastRatio(tm.secondaryTextColor(), chrome) >= 4.5
+                && pinBar == tm.titleBarColor()
+                && ThemeManager::contrastRatio(tm.textColor(), pinBar) >= 4.5
+                && ThemeManager::contrastRatio(tm.titleBarInactiveTextColor(), pinBar) >= 4.5;
+        };
+        const auto titleBarApart = [&tm]() {
+            const auto gap = [](const QColor& a, const QColor& b) {
+                return std::abs(ThemeManager::oklabLightness(a) - ThemeManager::oklabLightness(b));
+            };
+            const QColor bar = tm.titleBarColor();
+            return gap(bar, tm.surfaceColor()) >= 0.03 && gap(bar, tm.chatChromeColor()) >= 0.03
+                && gap(bar, tm.chatBackgroundColor()) >= 0.03 && gap(bar, tm.railBackgroundColor()) >= 0.03;
+        };
+        const auto pinnedAndTitleBarReadable = [&tm, &chromeLayersApart, &titleBarApart]() {
+            const QColor pinned = tm.pinnedColor();
+            const QColor surface = tm.surfaceColor();
+            const bool tinted = tm.themeMode() == ThemeManager::ZaloLight && tm.lightVariant() == ThemeManager::LightAtmosphere;
+            const bool pinnedApart = pinned != surface
+                && (tinted || std::abs((pinned.blue() - pinned.red()) - (surface.blue() - surface.red())) <= 8);
+            return pinned.alpha() == 255 && pinnedApart
+                && ThemeManager::contrastRatio(tm.textColor(), pinned) >= 4.5
+                && ThemeManager::contrastRatio(tm.secondaryTextColor(), pinned) >= 4.5
+                && ThemeManager::contrastRatio(tm.textColor(), tm.chatBackgroundColor()) >= 4.5
+                && ThemeManager::contrastRatio(tm.secondaryTextColor(), tm.chatBackgroundColor()) >= 4.5
+                && ThemeManager::contrastRatio(tm.titleBarInactiveTextColor(), tm.titleBarColor()) >= 4.5
+                && ThemeManager::contrastRatio(tm.textColor(), tm.titleBarColor()) >= 7.0
+                && titleBarApart()
+                && chromeLayersApart();
+        };
         for (const int combo : {0, 1, 2, 3, 4, 5, 6}) {
             const int mode = combo >= 4 ? 1 : 0;
             const int variant = mode == 0 ? combo : combo - 4;
@@ -2132,6 +2173,8 @@ private slots:
             QVERIFY(ThemeManager::contrastRatio(tm.railForegroundColor(), tm.railBackgroundColor()) >= 4.5);
             QVERIFY(apart(tm.surfaceColor(), tm.chatBackgroundColor()));
             QVERIFY(apart(tm.chatBubbleTheir(), tm.chatBackgroundColor()));
+            QVERIFY2(chromeLayersApart(), qPrintable(QString::number(combo)));
+            QVERIFY2(pinnedAndTitleBarReadable(), qPrintable(QString::number(combo)));
             if (variant == 2) {
                 QVERIFY(ThemeManager::contrastRatio(tm.textColor(), tm.surfaceColor()) >= 12.0);
                 QVERIFY(ThemeManager::contrastRatio(tm.secondaryTextColor(), tm.surfaceColor()) >= 7.0);
@@ -2157,10 +2200,10 @@ private slots:
 
         tm.setThemeMode(1);
         QCOMPARE(tm.railBackgroundColor(), QColor(QStringLiteral("#111317")));
-        QCOMPARE(tm.chatBackgroundColor(), QColor(QStringLiteral("#15181C")));
-        QCOMPARE(tm.surfaceColor(), QColor(QStringLiteral("#1C2026")));
-        QCOMPARE(tm.chatBubbleTheir(), QColor(QStringLiteral("#242931")));
-        QCOMPARE(tm.cardBackgroundColor(), QColor(QStringLiteral("#242931")));
+        QCOMPARE(tm.chatBackgroundColor(), QColor(QStringLiteral("#0E1115")));
+        QCOMPARE(tm.surfaceColor(), QColor(QStringLiteral("#1F252C")));
+        QCOMPARE(tm.chatBubbleTheir(), QColor(QStringLiteral("#272D36")));
+        QCOMPARE(tm.cardBackgroundColor(), QColor(QStringLiteral("#272D36")));
 
         tm.setThemeMode(2);
         {
@@ -2193,6 +2236,7 @@ private slots:
             QVERIFY(ThemeManager::contrastRatio(tm.linkColor(), tm.surfaceColor()) >= 4.5);
             QVERIFY(ThemeManager::contrastRatio(tm.uiLinkColor(), tm.surfaceColor()) >= 4.5);
             QVERIFY(ThemeManager::contrastRatio(tm.selectionTextColor(), tm.accentColor()) >= 4.5);
+            QVERIFY(pinnedAndTitleBarReadable());
         }
 
         for (int mode : {0, 1}) {
@@ -2245,6 +2289,7 @@ private slots:
             QVERIFY(ThemeManager::contrastRatio(tm.placeholderColor(), tm.surfaceColor()) >= 4.5);
             QVERIFY(ThemeManager::contrastRatio(tm.placeholderColor(), tm.inputFillColor()) >= 4.5);
             QVERIFY(ThemeManager::contrastRatio(tm.secondaryTextColor(), tm.surfaceColor()) >= 4.5);
+            QVERIFY(pinnedAndTitleBarReadable());
         }
 
         {
@@ -2264,7 +2309,20 @@ private slots:
             QVERIFY(ThemeManager::contrastRatio(tm.placeholderColor(), tm.surfaceColor()) >= 4.5);
             QVERIFY(ThemeManager::contrastRatio(tm.placeholderColor(), tm.inputFillColor()) >= 4.5);
             QVERIFY(ThemeManager::contrastRatio(tm.secondaryTextColor(), tm.surfaceColor()) >= 4.5);
+            QVERIFY(pinnedAndTitleBarReadable());
+
+            pureWhite.setColor(QPalette::Highlight, QColor(QStringLiteral("#FFF3A0")));
+            tm.setSystemPaletteForTesting(pureWhite);
+            QVERIFY(pinnedAndTitleBarReadable());
         }
+
+        tm.setThemeMode(ThemeManager::ZaloLight);
+        QVERIFY(tm.setCustomAccent(QStringLiteral("#E0457B")));
+        QVERIFY(pinnedAndTitleBarReadable());
+        QCOMPARE(tm.pinnedColor(), QColor(QStringLiteral("#F4F6F8")));
+        tm.setThemeMode(ThemeManager::ZaloDark);
+        QVERIFY(pinnedAndTitleBarReadable());
+        tm.setAccentPreset(QStringLiteral("blue"));
     }
 
     void testCustomAccentFollowsColorAndStaysReadable() {

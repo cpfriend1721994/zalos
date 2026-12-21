@@ -138,8 +138,8 @@ ColumnLayout {
         implicitHeight: cardCol.implicitHeight + 28
         radius: 12
         color: ThemeManager.surfaceColor
-        border.color: cardMouse.containsMouse ? Theme.zaloBlue : ThemeManager.borderColor
-        border.width: 1
+        border.color: Theme.zaloBlue
+        border.width: cardMouse.containsMouse ? 1 : 0
 
         MouseArea {
             id: cardMouse

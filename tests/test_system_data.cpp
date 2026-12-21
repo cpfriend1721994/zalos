@@ -2805,7 +2805,7 @@ private slots:
             ThemeManager theme;
             theme.setThemeMode(ThemeManager::SystemTheme);
             QVERIFY(ThemeManager::oklabLightness(theme.backgroundColor())
-                    - ThemeManager::oklabLightness(theme.chatBackgroundColor()) >= 0.055);
+                    - ThemeManager::oklabLightness(theme.chatBackgroundColor()) >= 0.065);
             QCOMPARE(theme.chatBackgroundColor(), QColor("#0A0A0A"));
             QCOMPARE(theme.cardBackgroundColor(), QColor("#202020"));
             QCOMPARE(theme.textColor(), QColor("#EAEAEA"));
@@ -2830,8 +2830,8 @@ private slots:
             theme.setThemeMode(ThemeManager::ZaloDark);
             QCOMPARE(theme.activenessColor(), QColor("#66A6FF"));
             QCOMPARE(theme.uiLinkColor(), QColor("#66A6FF"));
-            QCOMPARE(theme.cardBackgroundColor(), QColor("#242931"));
-            QCOMPARE(theme.reactionSurfaceColor(), QColor("#242931"));
+            QCOMPARE(theme.cardBackgroundColor(), QColor("#272D36"));
+            QCOMPARE(theme.reactionSurfaceColor(), QColor("#272D36"));
             QCOMPARE(theme.inactiveSubtleColor(), QColor("#6F7883"));
             QCOMPARE(theme.inactiveDisabledColor(), QColor("#333333"));
             QCOMPARE(theme.activeDisabledColor(), QColor("#00378A"));

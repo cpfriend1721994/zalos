@@ -49,8 +49,6 @@ ColumnLayout {
         radius: 8
         clip: true
         color: ThemeManager.cardBackgroundColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
 
         ZRoundedImage {
             visible: locCard.thumbOk

@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Zalos
 
 ZSurface {
+    border.width: 0
     id: replyBar
     signal jumpRequested()
     signal cancelRequested()

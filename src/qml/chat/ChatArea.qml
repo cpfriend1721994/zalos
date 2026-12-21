@@ -1205,16 +1205,7 @@ Rectangle {
             Behavior on Layout.preferredHeight {
                 NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
             }
-            color: ThemeManager.surfaceColor
-
-            Rectangle {
-                anchors.left: composerBox.left
-                anchors.right: composerBox.right
-                anchors.top: composerBox.top
-                height: 1
-                z: 60
-                color: ThemeManager.dividerColor
-            }
+            color: ThemeManager.chatChromeColor
 
             ComposerRecordingBar {
                 anchors.fill: composerBox
@@ -1568,7 +1559,7 @@ Rectangle {
                         Layout.fillWidth: true
                         visible: !root.composerCompact
                         Layout.preferredHeight: 1
-                        color: ThemeManager.dividerColor
+                        color: "transparent"
                     }
 
                     ChatComposerFooter {

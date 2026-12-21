@@ -12,28 +12,21 @@ Rectangle {
     signal menuRequested(var topic, Item anchor)
     visible: ZaloClient.pins.pins.length > 0
     height: Theme.dp(56)
-    color: ThemeManager.surfaceColor
+    color: ThemeManager.pinBarColor
     onVisibleChanged: if (!pinBar.visible) pinBar.expanded = false
     PinTopicView {
         id: pinTopPin
         source: pinBar.topPin
-    }
-    Rectangle {
-        anchors.left: pinBar.left
-        anchors.right: pinBar.right
-        anchors.bottom: pinBar.bottom
-        height: 1
-        color: ThemeManager.borderColor
     }
     PinTopicRow {
         anchors.left: pinBar.left
         anchors.right: pinBarActions.left
         anchors.top: pinBar.top
         anchors.bottom: pinBar.bottom
-        anchors.bottomMargin: 1
         topic: pinBar.topPin
         hoverable: false
         showMore: false
+        subtleColor: ThemeManager.titleBarInactiveTextColor
         onActivated: pinBar.detailRequested(pinTopPin.topicId)
     }
     RowLayout {

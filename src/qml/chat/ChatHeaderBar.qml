@@ -24,16 +24,7 @@ Rectangle {
     signal headerTargetRequested()
     signal searchToggled()
     signal moreRequested(Item anchor)
-    color: ThemeManager.surfaceColor
-
-    Rectangle {
-        anchors.left: bar.left
-        anchors.right: bar.right
-        anchors.bottom: bar.bottom
-        height: 1
-        color: ThemeManager.borderColor
-        z: 2
-    }
+    color: ThemeManager.chatChromeColor
 
     RowLayout {
         anchors.fill: parent

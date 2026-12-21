@@ -15,8 +15,6 @@ Rectangle {
     visible: rtfToolbar.active || Layout.preferredHeight > 0
     clip: true
     color: ThemeManager.cardBackgroundColor
-    border.color: ThemeManager.borderColor
-    border.width: 1
 
     Behavior on Layout.preferredHeight {
         NumberAnimation { duration: 160; easing.type: Easing.OutCubic }

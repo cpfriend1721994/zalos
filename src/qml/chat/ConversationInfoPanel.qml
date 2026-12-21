@@ -11,16 +11,6 @@ Rectangle {
     clip: true
     color: ThemeManager.surfaceColor
 
-    Rectangle {
-        visible: !root.compactWindow
-        anchors.left: root.left
-        anchors.top: root.top
-        anchors.bottom: root.bottom
-        width: 1
-        color: ThemeManager.borderColor
-        z: 5
-    }
-
     readonly property bool isPinned: ZaloClient.currentConversationPinned
     readonly property bool isMuted: ZaloClient.currentConversationMuted
     readonly property bool hasConversation: ZaloClient.currentConversationId !== ""

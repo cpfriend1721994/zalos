@@ -9,15 +9,7 @@ Rectangle {
     required property string reason
     required property bool deletable
     signal deleteRequested()
-    color: ThemeManager.surfaceColor
-
-    Rectangle {
-        anchors.left: composerLockBar.left
-        anchors.right: composerLockBar.right
-        anchors.top: composerLockBar.top
-        height: 1
-        color: ThemeManager.dividerColor
-    }
+    color: ThemeManager.chatChromeColor
 
     RowLayout {
         anchors.fill: composerLockBar

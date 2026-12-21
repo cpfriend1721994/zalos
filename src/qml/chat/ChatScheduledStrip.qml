@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Zalos
 
 ZSurface {
+    border.width: 0
     id: scheduledStrip
     implicitHeight: schedCol.implicitHeight + 12
     ColumnLayout {

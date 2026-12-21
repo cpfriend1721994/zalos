@@ -210,14 +210,6 @@ Rectangle {
         onActivated: { searchInput.forceActiveFocus(); searchInput.selectAll(); }
     }
 
-    Rectangle {
-        anchors.right: root.right
-        width: 1
-        height: root.height
-        color: ThemeManager.borderColor
-        z: 5
-    }
-
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
@@ -462,7 +454,7 @@ Rectangle {
             implicitHeight: lookupCardCol.implicitHeight + Theme.dp(20)
             radius: Theme.radiusMedium
             color: ThemeManager.cardBackgroundColor
-            border.color: ZaloClient.sidebarLookupHasResult ? Theme.zaloBlue : ThemeManager.borderColor
+            border.color: ZaloClient.sidebarLookupHasResult ? Theme.zaloBlue : "transparent"
             border.width: 1
 
             readonly property bool phoneQuery: ZaloClient.social.looksLikePhone(root.trimmedSearchQuery)
@@ -827,7 +819,7 @@ Rectangle {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 1
-            color: ThemeManager.borderColor
+            color: "transparent"
         }
 
         Rectangle {

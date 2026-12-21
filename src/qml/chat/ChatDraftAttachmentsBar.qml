@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Zalos
 
 ZSurface {
+    border.width: 0
     id: draftAttachmentsBar
     required property DraftAttachmentModel rows
     required property int count

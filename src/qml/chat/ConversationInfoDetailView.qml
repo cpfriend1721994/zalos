@@ -166,14 +166,6 @@ Item {
                     }
                 }
             }
-
-            Rectangle {
-                anchors.left: detailHeader.left
-                anchors.right: detailHeader.right
-                anchors.bottom: detailHeader.bottom
-                height: 1
-                color: ThemeManager.borderColor
-            }
         }
 
         Item {

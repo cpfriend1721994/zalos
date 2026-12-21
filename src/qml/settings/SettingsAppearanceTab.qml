@@ -260,7 +260,7 @@ ColumnLayout {
             wrapMode: Text.WordWrap
         }
 
-        ColumnLayout {
+        Rectangle {
             id: variantSection
             objectName: "themeVariantSection"
             readonly property bool dark: ThemeManager.themeMode === 1
@@ -272,350 +272,379 @@ ColumnLayout {
             visible: ThemeManager.themeMode === 0 || ThemeManager.themeMode === 1
             Layout.fillWidth: true
             Layout.topMargin: Theme.dp(4)
-            spacing: Theme.dp(8)
+            implicitHeight: variantColumn.implicitHeight + Theme.dp(24)
+            radius: Theme.radiusMedium
+            color: ThemeManager.cardBackgroundColor
 
-            ZText {
-                Layout.fillWidth: true
-                text: variantSection.dark ? I18n.t("Kiểu Zalo Tối", "Zalo Dark style")
-                                          : I18n.t("Kiểu Zalo Sáng", "Zalo Light style")
-                font.weight: Font.DemiBold
-            }
+            ColumnLayout {
+                id: variantColumn
+                anchors.left: variantSection.left
+                anchors.right: variantSection.right
+                anchors.verticalCenter: variantSection.verticalCenter
+                anchors.leftMargin: Theme.dp(16)
+                anchors.rightMargin: Theme.dp(12)
+                spacing: Theme.dp(8)
 
-            GridLayout {
-                Layout.fillWidth: true
-                columns: appearanceTab.compact ? 1 : 4
-                columnSpacing: Theme.dp(6)
-                rowSpacing: Theme.dp(6)
-
-                SettingsSegmentedOption {
-                    objectName: "themeVariantStandard"
-                    label: I18n.t("Chuẩn", "Standard")
-                    selected: variantSection.current === 0
-                    onChosen: variantSection.choose(0)
+                ZText {
+                    Layout.fillWidth: true
+                    text: variantSection.dark ? I18n.t("Kiểu Zalo Tối", "Zalo Dark style")
+                                              : I18n.t("Kiểu Zalo Sáng", "Zalo Light style")
+                    font.weight: Font.DemiBold
                 }
 
-                SettingsSegmentedOption {
-                    objectName: "themeVariantAlternate"
-                    label: variantSection.dark ? I18n.t("Siêu tối", "Pitch black")
-                                               : I18n.t("Dịu mắt", "Soft")
-                    selected: variantSection.current === 1
-                    onChosen: variantSection.choose(1)
+                ZText {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Theme.dp(-6)
+                    font.pixelSize: Theme.fontCaption
+                    color: ThemeManager.secondaryTextColor
+                    wrapMode: Text.WordWrap
+                    textFormat: Text.PlainText
+                    text: variantSection.current === 3
+                          ? (variantSection.dark
+                             ? I18n.t("Nền xanh đêm dịu mắt khi dùng ban đêm.",
+                                      "Deep midnight blue, easy on the eyes at night.")
+                             : I18n.t("Pha nhẹ màu nhấn vào nền giao diện.",
+                                      "Lightly tints surfaces with your accent colour."))
+                          : (variantSection.current === 2
+                             ? I18n.t("Chữ và đường viền đậm hơn, dễ đọc hơn.",
+                                      "Bolder text and borders for readability.")
+                             : (variantSection.current === 1
+                                ? (variantSection.dark
+                                   ? I18n.t("Nền đen tuyệt đối, dịu mắt ban đêm.",
+                                            "True black background for night use.")
+                                   : I18n.t("Nền trắng ngà ấm áp, đỡ chói mắt.",
+                                            "Warm ivory background, gentler on the eyes."))
+                                : (variantSection.dark
+                                   ? I18n.t("Màu Zalo Tối nguyên bản.", "The original Zalo Dark colors.")
+                                   : I18n.t("Màu Zalo Sáng nguyên bản.", "The original Zalo Light colors."))))
                 }
 
-                SettingsSegmentedOption {
-                    objectName: "themeVariantMidnight"
-                    visible: variantSection.dark
-                    label: I18n.t("Xanh đêm", "Midnight Blue")
-                    selected: variantSection.current === 3
-                    onChosen: variantSection.choose(3)
-                }
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: appearanceTab.compact ? 1 : 4
+                    columnSpacing: Theme.dp(6)
+                    rowSpacing: Theme.dp(6)
 
-                SettingsSegmentedOption {
-                    objectName: "themeVariantAtmosphere"
-                    visible: !variantSection.dark
-                    label: I18n.t("Ánh màu", "Tinted")
-                    selected: variantSection.current === 3
-                    onChosen: variantSection.choose(3)
-                }
+                    SettingsSegmentedOption {
+                        objectName: "themeVariantStandard"
+                        label: I18n.t("Chuẩn", "Standard")
+                        selected: variantSection.current === 0
+                        onChosen: variantSection.choose(0)
+                    }
 
-                SettingsSegmentedOption {
-                    objectName: "themeVariantHighContrast"
-                    label: I18n.t("Tương phản cao", "High contrast")
-                    selected: variantSection.current === 2
-                    onChosen: variantSection.choose(2)
-                }
-            }
+                    SettingsSegmentedOption {
+                        objectName: "themeVariantAlternate"
+                        label: variantSection.dark ? I18n.t("Siêu tối", "Pitch black")
+                                                   : I18n.t("Dịu mắt", "Soft")
+                        selected: variantSection.current === 1
+                        onChosen: variantSection.choose(1)
+                    }
 
-            SettingsSectionHint {
-                textFormat: Text.PlainText
-                text: variantSection.current === 3
-                      ? (variantSection.dark
-                         ? I18n.t("Nền xanh đêm dịu mắt khi dùng ban đêm.",
-                                  "Deep midnight blue, easy on the eyes at night.")
-                         : I18n.t("Pha nhẹ màu nhấn vào nền giao diện.",
-                                  "Lightly tints surfaces with your accent colour."))
-                      : (variantSection.current === 2
-                         ? I18n.t("Chữ và đường viền đậm hơn, dễ đọc hơn.",
-                                  "Bolder text and borders for readability.")
-                         : (variantSection.current === 1
-                            ? (variantSection.dark
-                               ? I18n.t("Nền đen tuyệt đối, dịu mắt ban đêm.",
-                                        "True black background for night use.")
-                               : I18n.t("Nền trắng ngà ấm áp, đỡ chói mắt.",
-                                        "Warm ivory background, gentler on the eyes."))
-                            : (variantSection.dark
-                               ? I18n.t("Màu Zalo Tối nguyên bản.", "The original Zalo Dark colors.")
-                               : I18n.t("Màu Zalo Sáng nguyên bản.", "The original Zalo Light colors."))))
+                    SettingsSegmentedOption {
+                        objectName: "themeVariantMidnight"
+                        visible: variantSection.dark
+                        label: I18n.t("Xanh đêm", "Midnight Blue")
+                        selected: variantSection.current === 3
+                        onChosen: variantSection.choose(3)
+                    }
+
+                    SettingsSegmentedOption {
+                        objectName: "themeVariantAtmosphere"
+                        visible: !variantSection.dark
+                        label: I18n.t("Ánh màu", "Tinted")
+                        selected: variantSection.current === 3
+                        onChosen: variantSection.choose(3)
+                    }
+
+                    SettingsSegmentedOption {
+                        objectName: "themeVariantHighContrast"
+                        label: I18n.t("Tương phản cao", "High contrast")
+                        selected: variantSection.current === 2
+                        onChosen: variantSection.choose(2)
+                    }
+                }
             }
         }
 
-        ColumnLayout {
+        Rectangle {
             id: accentSection
             objectName: "accentPresetSection"
             visible: ThemeManager.themeMode === 0 || ThemeManager.themeMode === 1
             Layout.fillWidth: true
             Layout.topMargin: Theme.dp(4)
-            spacing: Theme.dp(8)
+            implicitHeight: accentColumn.implicitHeight + Theme.dp(24)
+            radius: Theme.radiusMedium
+            color: ThemeManager.cardBackgroundColor
 
-            ZText {
-                Layout.fillWidth: true
-                text: I18n.t("Màu nhấn", "Accent color")
-                font.weight: Font.DemiBold
-            }
+            ColumnLayout {
+                id: accentColumn
+                anchors.left: accentSection.left
+                anchors.right: accentSection.right
+                anchors.verticalCenter: accentSection.verticalCenter
+                anchors.leftMargin: Theme.dp(16)
+                anchors.rightMargin: Theme.dp(12)
+                spacing: Theme.dp(8)
 
-            Flow {
-                Layout.fillWidth: true
-                spacing: Theme.dp(10)
+                ZText {
+                    Layout.fillWidth: true
+                    text: I18n.t("Màu nhấn", "Accent color")
+                    font.weight: Font.DemiBold
+                }
 
-                Repeater {
-                    model: appearanceTab.accentPresets
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: Theme.dp(8)
 
+                    Repeater {
+                        model: appearanceTab.accentPresets
+
+                        Item {
+                            id: accentSwatchItem
+                            required property string modelData
+                            readonly property bool isSelected: ThemeManager.accentPreset === accentSwatchItem.modelData
+                            readonly property color swatchColor: appearanceTab.accentSwatch(accentSwatchItem.modelData)
+
+                            width: Theme.dp(34)
+                            height: Theme.dp(34)
+                            Accessible.role: Accessible.RadioButton
+                            Accessible.name: appearanceTab.accentLabel(accentSwatchItem.modelData)
+                            Accessible.checkable: true
+                            Accessible.checked: accentSwatchItem.isSelected
+                            Accessible.onPressAction: ThemeManager.setAccentPreset(accentSwatchItem.modelData)
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: width / 2
+                                color: ThemeManager.hoverClearColor
+                                border.width: accentSwatchItem.isSelected ? 2 : (swatchMouse.containsMouse ? 1 : 0)
+                                border.color: accentSwatchItem.isSelected ? ThemeManager.focusRingColor : ThemeManager.borderColor
+                            }
+
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: Theme.dp(26)
+                                height: Theme.dp(26)
+                                radius: width / 2
+                                color: accentSwatchItem.swatchColor
+
+                                ZIcon {
+                                    anchors.centerIn: parent
+                                    visible: accentSwatchItem.isSelected
+                                    name: "check"
+                                    size: 15
+                                    color: Theme.textOnColor
+                                }
+                            }
+
+                            MouseArea {
+                                id: swatchMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: ThemeManager.setAccentPreset(accentSwatchItem.modelData)
+                            }
+                        }
+                    }
                     Item {
-                        id: accentSwatchItem
-                        required property string modelData
-                        readonly property bool isSelected: ThemeManager.accentPreset === accentSwatchItem.modelData
-                        readonly property color swatchColor: appearanceTab.accentSwatch(accentSwatchItem.modelData)
-
+                        id: customSwatchItem
+                        objectName: "accentCustomSwatch"
+                        readonly property bool isSelected: ThemeManager.accentPreset === "custom"
                         width: Theme.dp(34)
                         height: Theme.dp(34)
-                        Accessible.role: Accessible.RadioButton
-                        Accessible.name: appearanceTab.accentLabel(accentSwatchItem.modelData)
+                        Accessible.role: Accessible.Button
+                        Accessible.name: appearanceTab.accentLabel("custom")
                         Accessible.checkable: true
-                        Accessible.checked: accentSwatchItem.isSelected
-                        Accessible.onPressAction: ThemeManager.setAccentPreset(accentSwatchItem.modelData)
+                        Accessible.checked: customSwatchItem.isSelected
+                        Accessible.onPressAction: customAccentPopup.open()
 
                         Rectangle {
                             anchors.fill: parent
                             radius: width / 2
                             color: ThemeManager.hoverClearColor
-                            border.width: accentSwatchItem.isSelected ? 2 : (swatchMouse.containsMouse ? 1 : 0)
-                            border.color: accentSwatchItem.isSelected ? ThemeManager.focusRingColor : ThemeManager.borderColor
+                            border.width: customSwatchItem.isSelected ? 2 : 0
+                            border.color: ThemeManager.focusRingColor
                         }
 
                         Rectangle {
+                            id: multiSwatch
                             anchors.centerIn: parent
                             width: Theme.dp(26)
                             height: Theme.dp(26)
                             radius: width / 2
-                            color: accentSwatchItem.swatchColor
-
-                            ZIcon {
-                                anchors.centerIn: parent
-                                visible: accentSwatchItem.isSelected
-                                name: "check"
-                                size: 15
-                                color: Theme.textOnColor
+                            gradient: Gradient {
+                                orientation: Gradient.Horizontal
+                                GradientStop { position: 0.0; color: "#FF0000" }
+                                GradientStop { position: 0.167; color: "#FFFF00" }
+                                GradientStop { position: 0.333; color: "#00FF00" }
+                                GradientStop { position: 0.5; color: "#00FFFF" }
+                                GradientStop { position: 0.667; color: "#0000FF" }
+                                GradientStop { position: 0.833; color: "#FF00FF" }
+                                GradientStop { position: 1.0; color: "#FF0000" }
                             }
                         }
 
                         MouseArea {
-                            id: swatchMouse
                             anchors.fill: parent
-                            hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: ThemeManager.setAccentPreset(accentSwatchItem.modelData)
-                        }
-                    }
-                }
-                Item {
-                    id: customSwatchItem
-                    objectName: "accentCustomSwatch"
-                    readonly property bool isSelected: ThemeManager.accentPreset === "custom"
-                    width: Theme.dp(34)
-                    height: Theme.dp(34)
-                    Accessible.role: Accessible.Button
-                    Accessible.name: appearanceTab.accentLabel("custom")
-                    Accessible.checkable: true
-                    Accessible.checked: customSwatchItem.isSelected
-                    Accessible.onPressAction: customAccentPopup.open()
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: width / 2
-                        color: ThemeManager.hoverClearColor
-                        border.width: customSwatchItem.isSelected ? 2 : 0
-                        border.color: ThemeManager.focusRingColor
-                    }
-
-                    Rectangle {
-                        id: multiSwatch
-                        anchors.centerIn: parent
-                        width: Theme.dp(26)
-                        height: Theme.dp(26)
-                        radius: width / 2
-                        gradient: Gradient {
-                            orientation: Gradient.Horizontal
-                            GradientStop { position: 0.0; color: "#FF0000" }
-                            GradientStop { position: 0.167; color: "#FFFF00" }
-                            GradientStop { position: 0.333; color: "#00FF00" }
-                            GradientStop { position: 0.5; color: "#00FFFF" }
-                            GradientStop { position: 0.667; color: "#0000FF" }
-                            GradientStop { position: 0.833; color: "#FF00FF" }
-                            GradientStop { position: 1.0; color: "#FF0000" }
-                        }
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: customAccentPopup.open()
-                    }
-
-                    ZPopup {
-                        id: customAccentPopup
-                        parent: customSwatchItem
-                        x: 0
-                        y: customSwatchItem.height + Theme.dp(6)
-                        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
-                        property real pickHue: 0.0
-                        property real pickSat: 1.0
-                        property real pickVal: 1.0
-                        readonly property string pickedHex: ThemeManager.hexFromHsv(pickHue, pickSat, pickVal)
-                        readonly property color pickedColor: pickedHex
-                        readonly property string hueHex: ThemeManager.hexFromHsv(pickHue, 1, 1)
-                        onOpened: {
-                            customAccentPopup.pickHue = ThemeManager.hueOfHex(ThemeManager.customAccentHex);
-                            customAccentPopup.pickSat = ThemeManager.saturationOfHex(ThemeManager.customAccentHex);
-                            customAccentPopup.pickVal = ThemeManager.valueOfHex(ThemeManager.customAccentHex);
-                            hexField.text = customAccentPopup.pickedHex;
-                            hexField.forceActiveFocus();
+                            onClicked: customAccentPopup.open()
                         }
 
-                        ColumnLayout {
-                            width: Theme.dp(220)
-                            spacing: Theme.dp(10)
+                        ZPopup {
+                            id: customAccentPopup
+                            parent: customSwatchItem
+                            x: 0
+                            y: customSwatchItem.height + Theme.dp(6)
+                            closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+                            property real pickHue: 0.0
+                            property real pickSat: 1.0
+                            property real pickVal: 1.0
+                            readonly property string pickedHex: ThemeManager.hexFromHsv(pickHue, pickSat, pickVal)
+                            readonly property color pickedColor: pickedHex
+                            readonly property string hueHex: ThemeManager.hexFromHsv(pickHue, 1, 1)
+                            onOpened: {
+                                customAccentPopup.pickHue = ThemeManager.hueOfHex(ThemeManager.customAccentHex);
+                                customAccentPopup.pickSat = ThemeManager.saturationOfHex(ThemeManager.customAccentHex);
+                                customAccentPopup.pickVal = ThemeManager.valueOfHex(ThemeManager.customAccentHex);
+                                hexField.text = customAccentPopup.pickedHex;
+                                hexField.forceActiveFocus();
+                            }
 
-                            Rectangle {
-                                id: svField
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: Theme.dp(140)
-                                radius: Theme.dp(6)
-                                clip: true
-                                color: customAccentPopup.hueHex
+                            ColumnLayout {
+                                width: Theme.dp(220)
+                                spacing: Theme.dp(10)
 
-                                function pick(mx: real, my: real): void {
-                                    customAccentPopup.pickSat = Math.max(0, Math.min(1, mx / svField.width));
-                                    customAccentPopup.pickVal = Math.max(0, Math.min(1, 1 - my / svField.height));
-                                    hexField.text = customAccentPopup.pickedHex;
+                                Rectangle {
+                                    id: svField
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: Theme.dp(140)
+                                    radius: Theme.dp(6)
+                                    clip: true
+                                    color: customAccentPopup.hueHex
+
+                                    function pick(mx: real, my: real): void {
+                                        customAccentPopup.pickSat = Math.max(0, Math.min(1, mx / svField.width));
+                                        customAccentPopup.pickVal = Math.max(0, Math.min(1, 1 - my / svField.height));
+                                        hexField.text = customAccentPopup.pickedHex;
+                                    }
+
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        gradient: Gradient {
+                                            orientation: Gradient.Horizontal
+                                            GradientStop { position: 0.0; color: "#FFFFFFFF" }
+                                            GradientStop { position: 1.0; color: "#00FFFFFF" }
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        gradient: Gradient {
+                                            GradientStop { position: 0.0; color: "#00000000" }
+                                            GradientStop { position: 1.0; color: "#FF000000" }
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        width: Theme.dp(14)
+                                        height: width
+                                        radius: width / 2
+                                        x: customAccentPopup.pickSat * svField.width - width / 2
+                                        y: (1 - customAccentPopup.pickVal) * svField.height - height / 2
+                                        color: customAccentPopup.pickedColor
+                                        border.width: 2
+                                        border.color: "#FFFFFF"
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.CrossCursor
+                                        onPressed: function(mouse: MouseEvent): void { svField.pick(mouse.x, mouse.y); }
+                                        onPositionChanged: function(mouse: MouseEvent): void { if (pressed) svField.pick(mouse.x, mouse.y); }
+                                    }
                                 }
 
                                 Rectangle {
-                                    anchors.fill: parent
+                                    id: hueBar
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: Theme.dp(14)
+                                    radius: height / 2
+
+                                    function pickHueAt(mx: real): void {
+                                        customAccentPopup.pickHue = Math.max(0, Math.min(1, mx / hueBar.width));
+                                        hexField.text = customAccentPopup.pickedHex;
+                                    }
+
                                     gradient: Gradient {
                                         orientation: Gradient.Horizontal
-                                        GradientStop { position: 0.0; color: "#FFFFFFFF" }
-                                        GradientStop { position: 1.0; color: "#00FFFFFF" }
+                                        GradientStop { position: 0.0; color: "#FF0000" }
+                                        GradientStop { position: 0.167; color: "#FFFF00" }
+                                        GradientStop { position: 0.333; color: "#00FF00" }
+                                        GradientStop { position: 0.5; color: "#00FFFF" }
+                                        GradientStop { position: 0.667; color: "#0000FF" }
+                                        GradientStop { position: 0.833; color: "#FF00FF" }
+                                        GradientStop { position: 1.0; color: "#FF0000" }
+                                    }
+
+                                    Rectangle {
+                                        width: Theme.dp(16)
+                                        height: width
+                                        radius: width / 2
+                                        x: customAccentPopup.pickHue * hueBar.width - width / 2
+                                        y: (hueBar.height - height) / 2
+                                        color: customAccentPopup.hueHex
+                                        border.width: 2
+                                        border.color: "#FFFFFF"
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onPressed: function(mouse: MouseEvent): void { hueBar.pickHueAt(mouse.x); }
+                                        onPositionChanged: function(mouse: MouseEvent): void { if (pressed) hueBar.pickHueAt(mouse.x); }
                                     }
                                 }
 
-                                Rectangle {
-                                    anchors.fill: parent
-                                    gradient: Gradient {
-                                        GradientStop { position: 0.0; color: "#00000000" }
-                                        GradientStop { position: 1.0; color: "#FF000000" }
-                                    }
-                                }
-
-                                Rectangle {
-                                    width: Theme.dp(14)
-                                    height: width
-                                    radius: width / 2
-                                    x: customAccentPopup.pickSat * svField.width - width / 2
-                                    y: (1 - customAccentPopup.pickVal) * svField.height - height / 2
-                                    color: customAccentPopup.pickedColor
-                                    border.width: 2
-                                    border.color: "#FFFFFF"
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.CrossCursor
-                                    onPressed: function(mouse: MouseEvent): void { svField.pick(mouse.x, mouse.y); }
-                                    onPositionChanged: function(mouse: MouseEvent): void { if (pressed) svField.pick(mouse.x, mouse.y); }
-                                }
-                            }
-
-                            Rectangle {
-                                id: hueBar
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: Theme.dp(14)
-                                radius: height / 2
-
-                                function pickHueAt(mx: real): void {
-                                    customAccentPopup.pickHue = Math.max(0, Math.min(1, mx / hueBar.width));
-                                    hexField.text = customAccentPopup.pickedHex;
-                                }
-
-                                gradient: Gradient {
-                                    orientation: Gradient.Horizontal
-                                    GradientStop { position: 0.0; color: "#FF0000" }
-                                    GradientStop { position: 0.167; color: "#FFFF00" }
-                                    GradientStop { position: 0.333; color: "#00FF00" }
-                                    GradientStop { position: 0.5; color: "#00FFFF" }
-                                    GradientStop { position: 0.667; color: "#0000FF" }
-                                    GradientStop { position: 0.833; color: "#FF00FF" }
-                                    GradientStop { position: 1.0; color: "#FF0000" }
-                                }
-
-                                Rectangle {
-                                    width: Theme.dp(16)
-                                    height: width
-                                    radius: width / 2
-                                    x: customAccentPopup.pickHue * hueBar.width - width / 2
-                                    y: (hueBar.height - height) / 2
-                                    color: customAccentPopup.hueHex
-                                    border.width: 2
-                                    border.color: "#FFFFFF"
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onPressed: function(mouse: MouseEvent): void { hueBar.pickHueAt(mouse.x); }
-                                    onPositionChanged: function(mouse: MouseEvent): void { if (pressed) hueBar.pickHueAt(mouse.x); }
-                                }
-                            }
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: Theme.dp(8)
-
-                                Rectangle {
-                                    Layout.preferredWidth: Theme.dp(28)
-                                    Layout.preferredHeight: Theme.dp(28)
-                                    radius: width / 2
-                                    color: customAccentPopup.pickedColor
-                                    border.width: 1
-                                    border.color: ThemeManager.borderColor
-                                }
-
-                                ZTextField {
-                                    id: hexField
-                                    objectName: "accentCustomInput"
+                                RowLayout {
                                     Layout.fillWidth: true
-                                    placeholderText: "#RRGGBB"
-                                    onAccepted: appearanceTab.applyCustomInput()
+                                    spacing: Theme.dp(8)
+
+                                    Rectangle {
+                                        Layout.preferredWidth: Theme.dp(28)
+                                        Layout.preferredHeight: Theme.dp(28)
+                                        radius: width / 2
+                                        color: customAccentPopup.pickedColor
+                                        border.width: 1
+                                        border.color: ThemeManager.borderColor
+                                    }
+
+                                    ZTextField {
+                                        id: hexField
+                                        objectName: "accentCustomInput"
+                                        Layout.fillWidth: true
+                                        placeholderText: "#RRGGBB"
+                                        onAccepted: appearanceTab.applyCustomInput()
+                                    }
                                 }
-                            }
 
-                            ZButton {
-                                objectName: "accentCustomApply"
-                                Layout.alignment: Qt.AlignRight
-                                text: I18n.t("Áp dụng", "Apply")
-                                onClicked: appearanceTab.applyCustomInput()
-                            }
+                                ZButton {
+                                    objectName: "accentCustomApply"
+                                    Layout.alignment: Qt.AlignRight
+                                    text: I18n.t("Áp dụng", "Apply")
+                                    onClicked: appearanceTab.applyCustomInput()
+                                }
 
-                            ZText {
-                                objectName: "accentCustomStatus"
-                                Layout.fillWidth: true
-                                wrapMode: Text.WordWrap
-                                visible: text !== ""
-                                color: appearanceTab.customAccentError ? ThemeManager.dangerHoverColor : ThemeManager.secondaryTextColor
-                                text: appearanceTab.customAccentError
-                                      ? I18n.t("Mã màu không hợp lệ. Nhập dạng #RRGGBB.", "Invalid color. Enter the form #RRGGBB.")
-                                      : (ThemeManager.customAccentAdjusted
-                                         ? I18n.t("Màu đã được tăng độ sáng để dễ đọc trên nền này.", "Color was lightened to stay readable on this background.")
-                                         : "")
+                                ZText {
+                                    objectName: "accentCustomStatus"
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    visible: text !== ""
+                                    color: appearanceTab.customAccentError ? ThemeManager.dangerHoverColor : ThemeManager.secondaryTextColor
+                                    text: appearanceTab.customAccentError
+                                          ? I18n.t("Mã màu không hợp lệ. Nhập dạng #RRGGBB.", "Invalid color. Enter the form #RRGGBB.")
+                                          : (ThemeManager.customAccentAdjusted
+                                             ? I18n.t("Màu đã được tăng độ sáng để dễ đọc trên nền này.", "Color was lightened to stay readable on this background.")
+                                             : "")
+                                }
                             }
                         }
                     }
@@ -671,12 +700,6 @@ ColumnLayout {
                 }
             }
         }
-    }
-
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
-        color: ThemeManager.borderColor
     }
 
     Rectangle {
@@ -941,12 +964,6 @@ ColumnLayout {
                 color: ThemeManager.secondaryTextColor
             }
         }
-    }
-
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
-        color: ThemeManager.borderColor
     }
 
     SettingsRow {

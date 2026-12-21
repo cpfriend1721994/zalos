@@ -42,6 +42,12 @@ ColumnLayout {
         onToggled: function(value: bool): void { ZaloClient.setAntiPeeking(value); }
     }
 
+    Rectangle {
+        Layout.fillWidth: true
+        Layout.preferredHeight: 1
+        color: ThemeManager.borderColor
+    }
+
     SettingsSectionTitle { text: I18n.t("Quyền riêng tư (đồng bộ máy chủ)", "Privacy (synced with server)") }
     SettingsSectionHint {
         text: I18n.t("Đồng bộ trên máy chủ Zalo và áp dụng cho mọi thiết bị.",

@@ -161,13 +161,6 @@ Rectangle {
             Layout.fillHeight: true
             color: ThemeManager.surfaceColor
 
-            Rectangle {
-                anchors.right: listPane.right
-                width: 1
-                height: listPane.height
-                color: ThemeManager.borderColor
-            }
-
             ColumnLayout {
                 anchors.fill: parent
                 anchors.rightMargin: 1
@@ -283,14 +276,7 @@ Rectangle {
                     id: detailHeader
                     Layout.fillWidth: true
                     implicitHeight: Math.max(Theme.dp(56), headerRow.implicitHeight + Theme.dp(12))
-                    color: ThemeManager.surfaceColor
-
-                    Rectangle {
-                        anchors.bottom: detailHeader.bottom
-                        width: detailHeader.width
-                        height: 1
-                        color: ThemeManager.borderColor
-                    }
+                    color: ThemeManager.chatChromeColor
 
                     RowLayout {
                         id: headerRow

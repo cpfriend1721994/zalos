@@ -47,13 +47,13 @@ private slots:
         QCOMPARE(theme.themeMode(), 0);
         QCOMPARE(theme.isDarkMode(), false);
         QCOMPARE(theme.railBackgroundColor(), QColor("#005AE0"));
-        QCOMPARE(theme.backgroundColor(), QColor("#F8F9FB"));
+        QCOMPARE(theme.backgroundColor(), QColor("#FFFFFF"));
 
         theme.setThemeMode(1);
         QCOMPARE(theme.themeMode(), 1);
         QCOMPARE(theme.isDarkMode(), true);
         QCOMPARE(theme.railBackgroundColor(), QColor("#111317"));
-        QCOMPARE(theme.backgroundColor(), QColor("#1C2026"));
+        QCOMPARE(theme.backgroundColor(), QColor("#1F252C"));
         QCOMPARE(theme.chatBubbleMine(), QColor("#1F344D"));
 
         theme.toggleTheme();
@@ -105,12 +105,12 @@ private slots:
 
             theme.toggleTheme();
             QCOMPARE(theme.isDarkMode(), false);
-            QCOMPARE(theme.backgroundColor(), QColor("#FAF7F1"));
+            QCOMPARE(theme.backgroundColor(), QColor("#FFFDF9"));
             theme.toggleTheme();
             QCOMPARE(theme.chatBackgroundColor(), QColor("#000000"));
 
-            QCOMPARE(theme.previewColor(ThemeManager::ZaloLight, ThemeManager::LightStandard, "surface"), QColor("#F8F9FB"));
-            QCOMPARE(theme.previewColor(ThemeManager::ZaloDark, ThemeManager::DarkStandard, "chat"), QColor("#15181C"));
+            QCOMPARE(theme.previewColor(ThemeManager::ZaloLight, ThemeManager::LightStandard, "surface"), QColor("#FFFFFF"));
+            QCOMPARE(theme.previewColor(ThemeManager::ZaloDark, ThemeManager::DarkStandard, "chat"), QColor("#0E1115"));
             QCOMPARE(theme.previewColor(ThemeManager::ZaloDark, ThemeManager::DarkBlack, "rail"), QColor("#000000"));
             QVERIFY(!theme.previewColor(ThemeManager::SystemTheme, 0, "chat").isValid());
             QVERIFY(!theme.previewColor(ThemeManager::ZaloDark, 0, "unknown").isValid());
