@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Sign-In Device Shown as Windows:** Zalo no longer reports a new Zalos sign-in as coming from Windows. Zalos now identifies itself as Chrome on Linux, with a Chrome version that keeps up with current releases. Sessions you are already signed in to keep working as before; sign out and scan the QR code again to see Linux in Zalo ([#93](https://github.com/cpfriend1721994/zalos/issues/93)).
 - **Drafts in Locked Groups:** in a group where only admins can send messages, or one you were removed from or that was disbanded, typing while the message list has focus no longer creates a hidden "[Draft]" that can't be removed. A draft saved before the group was locked is cleared when the lock is detected (#94).
 - **Call Timer:** the call duration no longer wraps after 99 minutes.
 - **Screenshot Language:** screenshot notices follow the app language instead of always using Vietnamese.
