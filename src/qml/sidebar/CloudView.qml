@@ -129,10 +129,12 @@ Rectangle {
         anchors.fill: parent
         spacing: 0
 
-        ZSurface {
+        Rectangle {
             id: tabBarFrame
+            objectName: "cloudSubTabsFrame"
             Layout.fillWidth: true
             Layout.preferredHeight: tabFlick.height + Theme.dp(20)
+            color: ThemeManager.pinBarColor
 
             Flickable {
                 id: tabFlick
