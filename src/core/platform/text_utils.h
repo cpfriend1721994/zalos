@@ -44,6 +44,7 @@ public:
     Q_INVOKABLE QString dueLabel(double ms, bool english) const;
     Q_INVOKABLE QString lower(const QString& text) const;
     Q_INVOKABLE QString formatLocalTime(double ts, const QString& format) const;
+    Q_INVOKABLE QString fullTimestamp(double ts, const QString& fallback) const;
     Q_INVOKABLE QString fileExtension(const QString& name) const;
     Q_INVOKABLE QStringList keysOf(const QVariantMap& map) const;
     Q_INVOKABLE QString localDateText(qint64 ms) const;

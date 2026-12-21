@@ -229,12 +229,10 @@ public:
 
     QAction* callStatusAction() const { return m_callStatusAction; }
     QAction* callAcceptAction() const { return m_callAcceptAction; }
-    QAction* callAcceptNoCamAction() const { return m_callAcceptNoCamAction; }
     QAction* callRejectAction() const { return m_callRejectAction; }
     QAction* callMuteAction() const { return m_callMuteAction; }
     QAction* callSpeakerAction() const { return m_callSpeakerAction; }
     QAction* callCameraAction() const { return m_callCameraAction; }
-    QAction* callScreenShareAction() const { return m_callScreenShareAction; }
     QAction* callHangupAction() const { return m_callHangupAction; }
 
 signals:

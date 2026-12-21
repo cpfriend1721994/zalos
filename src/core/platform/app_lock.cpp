@@ -6,6 +6,7 @@
 #include <QEvent>
 #include <QPasswordDigestor>
 #include <QRandomGenerator>
+#include "app_settings.h"
 #include <QSettings>
 
 namespace Zalos::Core::Platform {
@@ -66,7 +67,7 @@ void AppLock::setAutoLockMinutes(int minutes) {
     minutes = qBound(0, minutes, 24 * 60);
     if (minutes == m_autoLockMinutes) return;
     m_autoLockMinutes = minutes;
-    QSettings().setValue("lock/autoMinutes", minutes);
+    AppSettings::writeInt("lock/autoMinutes", minutes);
     restartIdle();
     emit autoLockChanged();
 }

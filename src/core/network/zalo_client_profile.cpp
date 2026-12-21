@@ -352,10 +352,7 @@ void ZaloClient::setProfileFeedBlocked(bool blocked) {
     m_apiClient->session()->setFeedBlocked(userId, blocked,
         [this, userId, blocked, gen](bool ok, const QJsonValue&, const QString& err, int code) {
             if (gen != m_logoutGen) return;
-            if (!ok) {
-                failNotice("Chưa đổi được quyền xem nhật ký: ", "Could not change diary visibility: ", err, code);
-                return;
-            }
+            if (failNoticeIf(ok, "Chưa đổi được quyền xem nhật ký: ", "Could not change diary visibility: ", err, code)) return;
             if (blocked) m_feedBlockedIds.insert(userId);
             else m_feedBlockedIds.remove(userId);
             emit currentProfileChanged();
@@ -565,30 +562,6 @@ void ZaloClient::updateMyProfile(const QString& name, int gender, const QString&
     }
 }
 
-void ZaloClient::updateMyStatus(const QString& status) {
-    const QString clean = status.trimmed();
-    if (clean == m_myProfile.status) return;
-    const QString previous = m_myProfile.status;
-    m_myProfile.status = clean;
-    if (m_activeProfile.userId == m_myUid || m_activeProfile.userId.isEmpty()) m_activeProfile.status = clean;
-    emit userProfileChanged();
-    emit currentProfileChanged();
-    saveSession();
-    if (!m_isLoggedIn || !m_apiClient->session()) return;
-    m_apiClient->session()->updateProfileBio(clean, [this, previous](bool ok, const QJsonValue&, const QString& err, int code) {
-        if (!m_isLoggedIn) return;
-        if (ok) {
-            emit notice(L("Đã cập nhật trạng thái", "Status updated"));
-            return;
-        }
-        m_myProfile.status = previous;
-        if (m_activeProfile.userId == m_myUid || m_activeProfile.userId.isEmpty()) m_activeProfile.status = previous;
-        emit userProfileChanged();
-        emit currentProfileChanged();
-        failNotice("Không thể cập nhật trạng thái: ", "Failed to update status: ", err, code);
-    });
-}
-
 void ZaloClient::blockUser(const QString& userId) {
     setUserBlocked(userId, true);
 }
@@ -695,10 +668,7 @@ void ZaloClient::removeFriend(const QString& userId) {
     }
     m_apiClient->session()->removeFriend(userId, [this, userId](bool ok, const QJsonValue&, const QString& err, int code) {
         if (!m_isLoggedIn) return;
-        if (!ok) {
-            failNotice("Không thể xóa bạn bè: ", "Failed to remove friend: ", err, code);
-            return;
-        }
+        if (failNoticeIf(ok, "Không thể xóa bạn bè: ", "Failed to remove friend: ", err, code)) return;
         m_friendIds.remove(userId);
         persistProfile(userId, false);
         if (m_activeProfile.userId == userId) m_activeProfile.isFriend = false;
@@ -836,10 +806,7 @@ void ZaloClient::changeGroupDescription(const QString& groupId, const QString& d
     const QString name = m_groups.value(groupId).name;
     m_apiClient->session()->updateGroupInfo(groupId, name, clean, [this, groupId, clean](bool ok, const QJsonValue&, const QString& err, int code) {
         if (!m_isLoggedIn) return;
-        if (!ok) {
-            failNotice("Không đổi được mô tả nhóm: ", "Failed to change the group description: ", err, code);
-            return;
-        }
+        if (failNoticeIf(ok, "Không đổi được mô tả nhóm: ", "Failed to change the group description: ", err, code)) return;
         m_groupDescs.insert(groupId, clean);
         emit groupDescriptionChanged(groupId);
         emit notice(L("Đã cập nhật mô tả nhóm", "Group description updated"));
@@ -855,10 +822,7 @@ void ZaloClient::changeGroupName(const QString& groupId, const QString& newName)
     }
     m_apiClient->session()->changeGroupName(groupId, cleanName, [this, groupId, cleanName](bool ok, const QJsonValue&, const QString& err, int code) {
         if (!m_isLoggedIn) return;
-        if (!ok) {
-            failNotice("Không đổi được tên nhóm: ", "Failed to rename group: ", err, code);
-            return;
-        }
+        if (failNoticeIf(ok, "Không đổi được tên nhóm: ", "Failed to rename group: ", err, code)) return;
         if (m_currentConvId == groupId) {
             m_currentConvName = cleanName;
             emit currentConversationChanged();
@@ -907,10 +871,7 @@ void ZaloClient::removeMemberFromGroup(const QString& groupId, const QString& me
     if (groupId.isEmpty() || memberId.isEmpty()) return;
     if (m_isLoggedIn && m_apiClient->session()) {
         m_apiClient->session()->removeUserFromGroup(groupId, memberId, [this, groupId](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!ok) {
-                failNotice("Xóa thành viên thất bại: ", "Failed to remove member: ", err, code);
-                return;
-            }
+            if (failNoticeIf(ok, "Xóa thành viên thất bại: ", "Failed to remove member: ", err, code)) return;
             loadGroupInfo({groupId});
             emit notice(L("Đã xóa thành viên khỏi nhóm", "Member removed from group"));
         });
@@ -1120,10 +1081,7 @@ void ZaloClient::changeFriendAlias(const QString& friendId, const QString& newAl
         if (!m_aliases.contains(friendId)) return;
         m_apiClient->session()->removeFriendAlias(friendId, [this, friendId](bool ok, const QJsonValue&,
                                                                              const QString& err, int code) {
-            if (!ok) {
-                failNotice("Không xóa được biệt danh: ", "Failed to remove alias: ", err, code);
-                return;
-            }
+            if (failNoticeIf(ok, "Không xóa được biệt danh: ", "Failed to remove alias: ", err, code)) return;
             QHash<QString, QString> next = m_aliases;
             next.remove(friendId);
             m_groupMembersCache.clear();
@@ -1134,10 +1092,7 @@ void ZaloClient::changeFriendAlias(const QString& friendId, const QString& newAl
     }
     m_apiClient->session()->changeFriendAlias(friendId, clean, [this, friendId, clean](bool ok, const QJsonValue&,
                                                                                        const QString& err, int code) {
-        if (!ok) {
-            failNotice("Không đổi được biệt danh: ", "Failed to change alias: ", err, code);
-            return;
-        }
+        if (failNoticeIf(ok, "Không đổi được biệt danh: ", "Failed to change alias: ", err, code)) return;
         QHash<QString, QString> next = m_aliases;
         next.insert(friendId, clean);
         m_groupMembersCache.clear();

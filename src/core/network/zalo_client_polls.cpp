@@ -152,10 +152,7 @@ void ZaloClient::submitPollChoices(qint64 pollId, const QVariantList& selectedId
 void ZaloClient::sharePoll(qint64 pollId) {
     if (pollId <= 0 || !m_isLoggedIn) return;
     m_apiClient->session()->sharePoll(pollId, [this](bool ok, const QJsonValue&, const QString& err, int code) {
-        if (!ok) {
-            failNotice("Không chia sẻ được bình chọn: ", "Failed to share poll: ", err, code);
-            return;
-        }
+        if (failNoticeIf(ok, "Không chia sẻ được bình chọn: ", "Failed to share poll: ", err, code)) return;
         emit notice(L("Đã chia sẻ bình chọn vào nhóm", "Poll shared to the group"));
     });
 }

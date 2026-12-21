@@ -55,10 +55,7 @@ public:
     bool startPortalScreen(QString* error = nullptr);
     void stop();
     bool running() const { return m_camera != nullptr; }
-    bool screenRunning() const { return m_screenTimer != nullptr || m_portalStreaming; }
-    bool portalPending() const { return m_portalPending; }
     void setScreenTarget(const QString& target) { m_screenTarget = target; }
-    QString screenTarget() const { return m_screenTarget; }
 
     static QImage stitchScreenCaptures(const QList<QPair<QRect, QImage>>& parts);
     static int pickCameraFormat(const QList<CameraFormatChoice>& formats, bool wantBig);
@@ -74,7 +71,6 @@ public:
     void requestKeyFrame() { m_forceKey = true; }
     void setPreviewSink(QVideoSink* sink) { m_preview = sink; }
     void setPreferredCameraId(const QString& id);
-    QString preferredCameraId() const { return m_preferredCameraId; }
     void setEncodingEnabled(bool enabled);
     bool encodingEnabled() const { return m_encodingEnabled.load(); }
 

@@ -1012,6 +1012,12 @@ void ZaloClient::failNotice(const QString& vi, const QString& en, const QString&
     emit notice(L(vi, en) + friendlyError(error, code));
 }
 
+bool ZaloClient::failNoticeIf(bool ok, const QString& vi, const QString& en, const QString& error, int code) {
+    if (ok) return false;
+    failNotice(vi, en, error, code);
+    return true;
+}
+
 void ZaloClient::setLoginStatus(const QString& message, bool isError) {
     m_loginStatusMessage = message;
     m_hasLoginError = isError;
@@ -2119,10 +2125,7 @@ void ZaloClient::transferGroupOwner(const QString& groupId, const QString& membe
     if (!m_isLoggedIn || groupId.isEmpty() || memberId.isEmpty()) return;
     m_apiClient->session()->changeGroupOwner(groupId, memberId,
         [this, groupId, memberId](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!ok) {
-                failNotice("Không chuyển được quyền trưởng nhóm: ", "Could not transfer ownership: ", err, code);
-                return;
-            }
+            if (failNoticeIf(ok, "Không chuyển được quyền trưởng nhóm: ", "Could not transfer ownership: ", err, code)) return;
             m_groupRosters[groupId].creator = memberId;
             m_groupRosters[groupId].admins.remove(memberId);
             m_groupMembersCache.remove(groupId);
@@ -2136,10 +2139,7 @@ void ZaloClient::transferGroupOwner(const QString& groupId, const QString& membe
 void ZaloClient::disperseGroup(const QString& groupId) {
     if (!m_isLoggedIn || groupId.isEmpty()) return;
     m_apiClient->session()->disperseGroup(groupId, [this, groupId](bool ok, const QJsonValue&, const QString& err, int code) {
-        if (!ok) {
-            failNotice("Không giải tán được nhóm: ", "Could not disband the group: ", err, code);
-            return;
-        }
+        if (failNoticeIf(ok, "Không giải tán được nhóm: ", "Could not disband the group: ", err, code)) return;
         if (groupId == m_currentConvId) openWelcomeScreen();
         m_conversationModel->removeConversation(groupId);
         m_groupIds.remove(groupId);

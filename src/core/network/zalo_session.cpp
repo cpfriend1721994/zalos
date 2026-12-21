@@ -325,7 +325,7 @@ void ZaloSession::resolveApiBuild(const std::function<void()>& done) {
         const QRegularExpressionMatch nameMatch = nameRe.match(html);
         const QString bundleName = nameMatch.hasMatch() ? nameMatch.captured(1) : QStringLiteral("WEB");
         const QStringList urls = chatBundleUrls(html);
-        const QString cachedUrl = QSettings().value(QStringLiteral("api/bundleUrl")).toString();
+        const QString cachedUrl = Zalos::Core::Platform::AppSettings::readString(QStringLiteral("api/bundleUrl"));
         if (!cachedUrl.isEmpty() && urls.contains(cachedUrl)) {
             useStoredApiBuild();
             done();

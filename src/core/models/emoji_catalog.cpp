@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "models/emoji_catalog.h"
+#include "models/text_fold.h"
 
 #include <QSet>
 #include <QVariantMap>
@@ -850,21 +851,6 @@ constexpr EmojiDef kEmojis[] = {
     {CatFlags, "🏳️‍🌈", "", "co cau vong rainbow flag"},
 };
 
-QString stripAccents(const QString& input) {
-    const QString norm = input.normalized(QString::NormalizationForm_D);
-    QString out;
-    out.reserve(norm.size());
-    for (const QChar ch : norm) {
-        if (ch.unicode() == 0x0111 || ch.unicode() == 0x0110) {
-            out.append(QLatin1Char('d'));
-            continue;
-        }
-        if (ch.category() != QChar::Mark_NonSpacing && ch.category() != QChar::Mark_SpacingCombining)
-            out.append(ch.toLower());
-    }
-    return out;
-}
-
 int findCategoryPos(const QString& id) {
     const int n = static_cast<int>(sizeof(kCategories) / sizeof(kCategories[0]));
     for (int i = 0; i < n; ++i) {
@@ -945,7 +931,7 @@ QVariantList buildRecentItems(const QStringList& recent) {
 QVariantList buildSearchItems(const QString& rawQuery) {
     QVariantList out;
     const QString trimmed = rawQuery.trimmed();
-    const QString q = stripAccents(trimmed);
+    const QString q = foldForSearch(trimmed);
     if (q.isEmpty()) return out;
     QSet<QString> seen;
     for (const EmojiDef& e : kEmojis) {

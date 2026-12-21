@@ -16,7 +16,7 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QPointer>
-#include <QSettings>
+#include "../platform/app_settings.h"
 #include <QSslError>
 #include <QStandardPaths>
 #include <QThread>
@@ -61,12 +61,11 @@ QString nonNull(const QString& s) {
 }
 
 MediaArchive::MediaArchive(QObject* parent) : QObject(parent) {
-    QSettings settings;
-    m_autoSavePhotos = settings.value(QStringLiteral("mediaArchive/autoSavePhotos"), true).toBool();
-    m_autoSaveVoice = settings.value(QStringLiteral("mediaArchive/autoSaveVoice"), true).toBool();
-    m_autoSaveVideos = settings.value(QStringLiteral("mediaArchive/autoSaveVideos"), true).toBool();
-    m_autoSaveFiles = settings.value(QStringLiteral("mediaArchive/autoSaveFiles"), true).toBool();
-    m_maxAutoSaveMb = qBound(0, settings.value(QStringLiteral("mediaArchive/maxAutoSaveMb"), 25).toInt(), 500);
+    m_autoSavePhotos = Zalos::Core::Platform::AppSettings::readBool(QStringLiteral("mediaArchive/autoSavePhotos"), true);
+    m_autoSaveVoice = Zalos::Core::Platform::AppSettings::readBool(QStringLiteral("mediaArchive/autoSaveVoice"), true);
+    m_autoSaveVideos = Zalos::Core::Platform::AppSettings::readBool(QStringLiteral("mediaArchive/autoSaveVideos"), true);
+    m_autoSaveFiles = Zalos::Core::Platform::AppSettings::readBool(QStringLiteral("mediaArchive/autoSaveFiles"), true);
+    m_maxAutoSaveMb = qBound(0, Zalos::Core::Platform::AppSettings::readInt(QStringLiteral("mediaArchive/maxAutoSaveMb"), 25), 500);
 
     m_nam = new Zalos::Core::Network::SafeNetworkAccessManager(this);
     m_nam->setTransferTimeout(Zalos::Core::Network::Timeouts::kMediaTransferMs);
@@ -87,7 +86,7 @@ MediaArchive::~MediaArchive() {
 void MediaArchive::setAutoSavePhotos(bool enabled) {
     if (m_autoSavePhotos == enabled) return;
     m_autoSavePhotos = enabled;
-    QSettings().setValue(QStringLiteral("mediaArchive/autoSavePhotos"), enabled);
+    Zalos::Core::Platform::AppSettings::writeBool(QStringLiteral("mediaArchive/autoSavePhotos"), enabled);
     emit settingsChanged();
     if (enabled) schedulePump();
 }
@@ -95,7 +94,7 @@ void MediaArchive::setAutoSavePhotos(bool enabled) {
 void MediaArchive::setAutoSaveVoice(bool enabled) {
     if (m_autoSaveVoice == enabled) return;
     m_autoSaveVoice = enabled;
-    QSettings().setValue(QStringLiteral("mediaArchive/autoSaveVoice"), enabled);
+    Zalos::Core::Platform::AppSettings::writeBool(QStringLiteral("mediaArchive/autoSaveVoice"), enabled);
     emit settingsChanged();
     if (enabled) schedulePump();
 }
@@ -103,7 +102,7 @@ void MediaArchive::setAutoSaveVoice(bool enabled) {
 void MediaArchive::setAutoSaveVideos(bool enabled) {
     if (m_autoSaveVideos == enabled) return;
     m_autoSaveVideos = enabled;
-    QSettings().setValue(QStringLiteral("mediaArchive/autoSaveVideos"), enabled);
+    Zalos::Core::Platform::AppSettings::writeBool(QStringLiteral("mediaArchive/autoSaveVideos"), enabled);
     emit settingsChanged();
     if (enabled) schedulePump();
 }
@@ -111,7 +110,7 @@ void MediaArchive::setAutoSaveVideos(bool enabled) {
 void MediaArchive::setAutoSaveFiles(bool enabled) {
     if (m_autoSaveFiles == enabled) return;
     m_autoSaveFiles = enabled;
-    QSettings().setValue(QStringLiteral("mediaArchive/autoSaveFiles"), enabled);
+    Zalos::Core::Platform::AppSettings::writeBool(QStringLiteral("mediaArchive/autoSaveFiles"), enabled);
     emit settingsChanged();
     if (enabled) schedulePump();
 }
@@ -121,7 +120,7 @@ void MediaArchive::setMaxAutoSaveMb(int mb) {
     if (m_maxAutoSaveMb == mb) return;
     const int prev = m_maxAutoSaveMb;
     m_maxAutoSaveMb = mb;
-    QSettings().setValue(QStringLiteral("mediaArchive/maxAutoSaveMb"), mb);
+    Zalos::Core::Platform::AppSettings::writeInt(QStringLiteral("mediaArchive/maxAutoSaveMb"), mb);
     emit settingsChanged();
     if (isBound() && (mb == 0 || (prev > 0 && mb > prev))) {
         Db::Query q(m_db);

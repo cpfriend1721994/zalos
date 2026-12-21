@@ -1,6 +1,7 @@
 #include "text_utils.h"
 
 #include "../models/message_model.h"
+#include "../models/byte_format.h"
 #include "../models/text_fold.h"
 
 #include <QAbstractItemModel>
@@ -247,6 +248,11 @@ QString TextUtils::formatLocalTime(double ts, const QString& format) const {
     return QDateTime::fromMSecsSinceEpoch(qint64(ts)).toString(format);
 }
 
+QString TextUtils::fullTimestamp(double ts, const QString& fallback) const {
+    if (!(ts >= 946684800000.0)) return fallback;
+    return formatLocalTime(ts, QStringLiteral("HH:mm:ss dd/MM/yyyy"));
+}
+
 QString TextUtils::fileExtension(const QString& name) const {
     const qsizetype dot = name.lastIndexOf(QLatin1Char('.'));
     if (dot <= 0) return {};
@@ -349,10 +355,7 @@ QString TextUtils::roundedMediaSourceUrl(const QVariant& url, int radiusPx, bool
 
 QString TextUtils::fileSize(double bytes, bool english) const {
     if (bytes <= 0) return english ? QStringLiteral("Attachment") : QStringLiteral("Tệp đính kèm");
-    if (bytes < 1024) return QString::number(qint64(bytes)) + QStringLiteral(" B");
-    if (bytes < 1048576) return QString::number(bytes / 1024, 'f', 1) + QStringLiteral(" KB");
-    if (bytes < 1073741824) return QString::number(bytes / 1048576, 'f', 1) + QStringLiteral(" MB");
-    return QString::number(bytes / 1073741824, 'f', 2) + QStringLiteral(" GB");
+    return Zalos::Core::Models::formatByteCount(bytes);
 }
 
 int TextUtils::fileTypeIndex(const QString& ext) const {

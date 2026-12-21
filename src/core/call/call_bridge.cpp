@@ -417,10 +417,9 @@ CallBridge::CallBridge(Network::ZaloSession* session, QObject* parent)
     connect(this, &CallBridge::cameraStateChanged, this, &CallBridge::syncGroupTiles);
     connect(this, &CallBridge::screenSourcesChanged, this, &CallBridge::syncScreenSourceViews);
     connect(this, &CallBridge::devicesChanged, this, &CallBridge::syncDeviceViews);
-    QSettings settings;
-    m_selectedMicId = settings.value(QStringLiteral("call/micDevice")).toString();
-    m_selectedSpeakerId = settings.value(QStringLiteral("call/speakerDevice")).toString();
-    m_selectedCameraId = settings.value(QStringLiteral("call/cameraDevice")).toString();
+    m_selectedMicId = AppSettings::readString(QStringLiteral("call/micDevice"));
+    m_selectedSpeakerId = AppSettings::readString(QStringLiteral("call/speakerDevice"));
+    m_selectedCameraId = AppSettings::readString(QStringLiteral("call/cameraDevice"));
 
     m_idleShutdownTimer = new QTimer(this);
     m_idleShutdownTimer->setSingleShot(true);
@@ -2204,13 +2203,12 @@ void CallBridge::setDevicesForTesting(const QVariantList& mics, const QVariantLi
 
 void CallBridge::selectAudioDevice(const QString& kind, const QString& id) {
     if (kind != QLatin1String("mic") && kind != QLatin1String("speaker")) return;
-    QSettings settings;
     if (kind == QLatin1String("mic")) {
         m_selectedMicId = id;
-        settings.setValue(QStringLiteral("call/micDevice"), id);
+        AppSettings::writeString(QStringLiteral("call/micDevice"), id);
     } else {
         m_selectedSpeakerId = id;
-        settings.setValue(QStringLiteral("call/speakerDevice"), id);
+        AppSettings::writeString(QStringLiteral("call/speakerDevice"), id);
     }
     emit devicesChanged();
     sendUi({{"action", "device"}, {"kind", kind}, {"id", id}});
@@ -2218,8 +2216,7 @@ void CallBridge::selectAudioDevice(const QString& kind, const QString& id) {
 
 void CallBridge::selectCameraDevice(const QString& id) {
     m_selectedCameraId = id;
-    QSettings settings;
-    settings.setValue(QStringLiteral("call/cameraDevice"), id);
+    AppSettings::writeString(QStringLiteral("call/cameraDevice"), id);
     emit devicesChanged();
     if (m_cameraSender) m_cameraSender->setPreferredCameraId(id);
 }

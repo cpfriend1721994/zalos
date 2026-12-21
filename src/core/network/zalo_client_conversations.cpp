@@ -381,10 +381,7 @@ void ZaloClient::muteConversationFor(const QString& id, int seconds) {
     const bool mute = duration != 0;
     m_apiClient->session()->setMute(id, isGroupThread(id), duration,
         [this, id, mute, duration](bool ok, const QJsonValue&, const QString& error, int code) {
-            if (!ok) {
-                failNotice("Không thể thay đổi thông báo của hội thoại: ", "Couldn't change notifications for this chat: ", error, code);
-                return;
-            }
+            if (failNoticeIf(ok, "Không thể thay đổi thông báo của hội thoại: ", "Couldn't change notifications for this chat: ", error, code)) return;
             ++m_muteSyncEpoch;
             if (mute) {
                 m_mutedIds.insert(id);
@@ -417,10 +414,7 @@ void ZaloClient::toggleUnreadMark(const QString& id) {
     const bool unread = !m_markedUnread.contains(id);
     m_apiClient->session()->setUnreadMark(id, isGroupThread(id), unread,
         [this, id, unread](bool ok, const QJsonValue&, const QString& error, int code) {
-            if (!ok) {
-                failNotice("Không thể đánh dấu hội thoại: ", "Couldn't mark the conversation: ", error, code);
-                return;
-            }
+            if (failNoticeIf(ok, "Không thể đánh dấu hội thoại: ", "Couldn't mark the conversation: ", error, code)) return;
             if (unread) {
                 m_markedUnread.insert(id);
                 if (m_conversationModel->conversation(id).unreadCount == 0) m_conversationModel->setUnreadCount(id, 1);

@@ -240,12 +240,10 @@ public:
     double statusCount() const { return paramValue("statusParams", "count").toDouble(); }
     double statusDuration() const { return paramValue("statusParams", "duration").toDouble(); }
     int statusNameCount() const { return static_cast<int>(paramValue("statusParams", "names").toArray().size()); }
-    Q_INVOKABLE QString statusNameAt(int index) const { return nameAt("statusParams", index); }
     QString noticeInviter() const { return paramValue("noticeParams", "inviter").toString(); }
     double noticeCount() const { return paramValue("noticeParams", "count").toDouble(); }
     double noticeDuration() const { return paramValue("noticeParams", "duration").toDouble(); }
     int noticeNameCount() const { return static_cast<int>(paramValue("noticeParams", "names").toArray().size()); }
-    Q_INVOKABLE QString noticeNameAt(int index) const { return nameAt("noticeParams", index); }
     Q_INVOKABLE QString joinNames(int count, bool notice, bool english) const {
         return joinedNames(notice ? "noticeParams" : "statusParams", count, english);
     }

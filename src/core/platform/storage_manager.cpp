@@ -7,6 +7,7 @@
 #include <QDirIterator>
 #include <QFileInfo>
 #include <QPointer>
+#include "app_settings.h"
 #include <QSettings>
 #include <QStandardPaths>
 #include <QThreadPool>
@@ -56,9 +57,8 @@ QVariantList collectUsage() {
 }
 
 StorageManager::StorageManager(QObject* parent) : QObject(parent) {
-    QSettings settings;
-    m_avatarLimitMb = qBound(50, settings.value("storage/avatarLimitMb", 300).toInt(), 10240);
-    m_maxAgeDays = qBound(1, settings.value("storage/maxAgeDays", 31).toInt(), 3650);
+    m_avatarLimitMb = qBound(50, Zalos::Core::Platform::AppSettings::readInt("storage/avatarLimitMb", 300), 10240);
+    m_maxAgeDays = qBound(1, Zalos::Core::Platform::AppSettings::readInt("storage/maxAgeDays", 31), 3650);
     QTimer::singleShot(30000, this, [this]() { pruneAsync(); });
     m_daily.setInterval(int(kDayMs));
     connect(&m_daily, &QTimer::timeout, this, [this]() { pruneAsync(); });
@@ -83,7 +83,7 @@ void StorageManager::setAvatarLimitMb(int mb) {
     mb = qBound(50, mb, 10240);
     if (mb == m_avatarLimitMb) return;
     m_avatarLimitMb = mb;
-    QSettings().setValue("storage/avatarLimitMb", mb);
+    Zalos::Core::Platform::AppSettings::writeInt("storage/avatarLimitMb", mb);
     emit settingsChanged();
     pruneAsync();
 }
@@ -92,7 +92,7 @@ void StorageManager::setMaxAgeDays(int days) {
     days = qBound(1, days, 3650);
     if (days == m_maxAgeDays) return;
     m_maxAgeDays = days;
-    QSettings().setValue("storage/maxAgeDays", days);
+    Zalos::Core::Platform::AppSettings::writeInt("storage/maxAgeDays", days);
     emit settingsChanged();
     pruneAsync();
 }
@@ -105,7 +105,7 @@ QString StorageManager::directory(const QString& key) {
     if (key == "sounds") return cache + "/sounds";
     if (key == "qmlcache") return cache + "/qmlcache";
     if (key == "downloads") {
-        const QString chosen = QSettings().value(QStringLiteral("settings/downloadDir")).toString();
+        const QString chosen = Zalos::Core::Platform::AppSettings::readString(QStringLiteral("settings/downloadDir"));
         if (!chosen.isEmpty() && QFileInfo(chosen).isDir()) return chosen;
         return QDir(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)).filePath("Zalos");
     }

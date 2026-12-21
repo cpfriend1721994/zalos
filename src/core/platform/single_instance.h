@@ -21,7 +21,6 @@ public:
     bool isPrimary() const { return m_primary; }
 
     static QString defaultId();
-    QString serverName() const { return m_serverName; }
 
 signals:
     void activationRequested(const QString& activationToken);

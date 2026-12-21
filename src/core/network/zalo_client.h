@@ -828,7 +828,6 @@ public:
     Q_INVOKABLE void respondReminder(int response);
     Q_INVOKABLE void editNote(const QString& topicId, const QString& title);
     Zalos::Core::Views::ReminderDetailView* reminderDetail() const { return m_reminderDetailView; }
-    QVariantMap reminderDetailForTesting() const { return m_reminderDetail; }
     static QVariantMap reminderFromJson(const QJsonObject& reminder);
     Q_INVOKABLE void createNote(const QString& title);
     Media::VoicePlayback* voicePlayback() const { return m_voicePlayback; }
@@ -855,7 +854,6 @@ public:
     QImage myQrImage();
     Q_PROPERTY(Zalos::Core::Views::QrCodeView* myQr READ myQr CONSTANT FINAL)
     Zalos::Core::Views::QrCodeView* myQr();
-    Q_INVOKABLE void updateMyStatus(const QString& status);
     Q_INVOKABLE void blockUser(const QString& userId);
     Q_INVOKABLE void unblockUser(const QString& userId);
     Q_INVOKABLE void removeFriend(const QString& userId);
@@ -1248,6 +1246,7 @@ private:
     void setLoginStatus(const QString& message, bool isError);
     QString friendlyError(const QString& error, int code = 0) const;
     void failNotice(const QString& vi, const QString& en, const QString& error, int code = 0);
+    bool failNoticeIf(bool ok, const QString& vi, const QString& en, const QString& error, int code = 0);
     void setUserBlocked(const QString& userId, bool block);
     void applyLocalBlocked(const QString& userId, bool blocked);
     void wireUiAndLogin();
