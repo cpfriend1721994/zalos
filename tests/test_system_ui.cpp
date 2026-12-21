@@ -875,6 +875,7 @@ private slots:
             }
             client.ui()->closeBusinessTools();
             client.business()->setTab(QStringLiteral("profile"));
+            if (auto* notice = window->findChild<QQuickItem*>("noticeBox")) notice->setVisible(false);
         }
         themeMgr.setThemeMode(1);
         client.setCurrentNavigationTab("messages");
@@ -2183,7 +2184,7 @@ private slots:
                 && titleBarApart()
                 && chromeLayersApart();
         };
-        for (const int combo : {0, 1, 2, 3, 4, 5, 6}) {
+        for (const int combo : {0, 1, 2, 3, 4, 5, 6, 7}) {
             const int mode = combo >= 4 ? 1 : 0;
             const int variant = mode == 0 ? combo : combo - 4;
             tm.setThemeMode(mode);
@@ -2208,6 +2209,26 @@ private slots:
             QVERIFY(ThemeManager::contrastRatio(tm.railForegroundColor(), tm.railBackgroundColor()) >= 4.5);
             QVERIFY(apart(tm.surfaceColor(), tm.chatBackgroundColor()));
             QVERIFY(apart(tm.chatBubbleTheir(), tm.chatBackgroundColor()));
+            const auto readable = [&tm, combo](const char* what, const QColor& fg, const QColor& bg, double min) {
+                const double ratio = ThemeManager::contrastRatio(fg, bg);
+                if (ratio < min) qWarning("combo %d: %s %.2f < %.2f", combo, what, ratio, min);
+                return ratio >= min;
+            };
+            const auto layered = [combo](const char* what, const QColor& a, const QColor& b, double min) {
+                const double gap = std::abs(ThemeManager::oklabLightness(a) - ThemeManager::oklabLightness(b));
+                if (gap < min) qWarning("combo %d: %s %.3f < %.3f", combo, what, gap, min);
+                return gap >= min;
+            };
+            bool legible = readable("secondary on selected", tm.secondaryTextColor(), tm.selectedColor(), 4.5);
+            legible &= readable("icon on selected", tm.iconColor(), tm.selectedColor(), 3.0);
+            legible &= readable("secondary on input", tm.secondaryTextColor(), tm.inputFillColor(), 4.5);
+            legible &= readable("link on own bubble", tm.linkColor(), tm.chatBubbleMine(), 4.5);
+            legible &= readable("secondary on own bubble", tm.secondaryTextColor(), tm.chatBubbleMine(), 4.5);
+            legible &= readable("placeholder on popup", tm.placeholderColor(), tm.elevatedSurfaceColor(), 4.5);
+            legible &= readable("success on surface", tm.successColor(), tm.surfaceColor(), 3.0);
+            legible &= layered("card on surface", tm.cardBackgroundColor(), tm.surfaceColor(), 0.015);
+            legible &= layered("own bubble on chat", tm.chatBubbleMine(), tm.chatBackgroundColor(), 0.03);
+            QVERIFY2(legible, qPrintable(QString::number(combo)));
             QVERIFY2(chromeLayersApart(), qPrintable(QString::number(combo)));
             QVERIFY2(pinnedAndTitleBarReadable(), qPrintable(QString::number(combo)));
             if (variant == 2) {
