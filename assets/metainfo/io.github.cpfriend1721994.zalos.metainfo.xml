@@ -41,9 +41,10 @@
     </screenshot>
   </screenshots>
   <releases>
-    <release version="1.7.0" date="2026-12-20">
+    <release version="1.7.0" date="2026-12-21">
       <description>
         <p>Optional system SQLite: build with ZALOS_SYSTEM_SQLITE=ON to link the distribution SQLite instead of the bundled copy. Off by default.</p>
+        <p>New flat design: areas of the main window and Settings are told apart by colour instead of separator lines, and the pinned message bar is solid in every theme.</p>
       </description>
     </release>
     <release version="1.6.5" date="2026-12-20">

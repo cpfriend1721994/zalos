@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **New Flat Design:** areas are now set apart by colour and spacing instead of lines, so the window looks calmer and content stands out. The conversation list, chat, info panel and Settings no longer draw borders between them, message bubbles and cards lose their outlines, and the pinned message bar stays solid in every theme. Settings is regrouped into clearer sections. Popup outlines and the dividers between rows and menu items stay.
 - **Bundled FFmpeg 9.1:** the video and audio libraries in the packages move from FFmpeg 9.0.2 to 9.1.
 - **Bundled kimageformats 6.33:** the JPEG XL image plugin moves from kimageformats 6.24.0 to 6.33.0.
 - **Bundled GLib 2.90.3 (x86_64):** x86_64 packages ship GLib 2.90.3 instead of the system GLib, which includes upstream security fixes. The bundle is built on Ubuntu 22.04, so it needs no newer glibc than 2.35. aarch64 packages keep the system GLib.
