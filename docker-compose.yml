@@ -67,6 +67,16 @@ services:
       - HOME=/tmp
     command: bash /workspace/packaging/appimage/build-appimage.sh
 
+  glib-compat:
+    image: docker.io/library/ubuntu:22.04
+    user: "0:0"
+    volumes:
+      - .:/workspace:z
+    working_dir: /workspace
+    environment:
+      - HOME=/tmp
+    command: bash /workspace/packaging/common/build-glib-compat.sh
+
   package-nix:
     image: docker.io/nixos/nix:latest
     volumes:

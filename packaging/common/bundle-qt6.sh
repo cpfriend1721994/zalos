@@ -77,11 +77,19 @@ find "${DEST_QT}/qml" -type f \( -name '*.qmltypes' -o -name '*.a' -o -name '*.p
 
 EXCLUDED_PATTERNS='linux-vdso.so*|ld-linux-*.so*|libc.so*|libm.so*|libdl.so*|libpthread.so*|librt.so*|libresolv.so*|libutil.so*|libnsl.so*|libanl.so*|libcrypt.so*|libstdc++.so*|libgcc_s.so*|libGL.so*|libGLX.so*|libGLdispatch.so*|libOpenGL.so*|libEGL.so*|libvulkan.so*|libdrm*.so*|libgbm.so*|libwayland-*.so*|libX11.so*|libX11-xcb.so*|libXau.so*|libXdmcp.so*|libXfixes.so*|libXrender.so*|libXrandr.so*|libXi.so*|libXcursor.so*|libXinerama.so*|libICE.so*|libSM.so*|libxcb.so*|libxcb-dri*.so*|libxcb-present.so*|libxcb-glx.so*|libxcb-xkb.so*|libglib-2.0.so*|libgobject-2.0.so*|libgio-2.0.so*|libgmodule-2.0.so*|libgthread-2.0.so*|libdbus-1.so*|libsystemd.so*|libudev.so*|libcap.so*|libuuid.so*|libselinux.so*|libmount.so*|libblkid.so*|libapparmor.so*|libffi.so*|libpcre2-8.so*|libfontconfig.so*|libfreetype.so*|libexpat.so*|libfribidi.so*|libz.so*|libzstd.so*|liblzma.so*|liblz4.so*|libbz2.so*|libbrotli*.so*|libpng16.so*|libxkbcommon.so*|libxkbcommon-x11.so*|libgssapi_krb5.so*|libkrb5*.so*|libk5crypto.so*|libcom_err.so*|libkeyutils.so*|libssl.so*|libcrypto.so*|libpulse*.so*|libasound.so*|libsndfile.so*|libFLAC.so*|libvorbis*.so*|libogg.so*|libopus.so*|libmp3lame.so*|libmpg123.so*|libasyncns.so*|libpipewire-*.so*|libjack*.so*|libgst*.so*|liborc-*.so*|libproxy.so*|libpxbackend-*.so*|libcurl*.so*|libduktape.so*|libunistring.so*|libidn2.so*|libpsl.so*|libssh.so*|librtmp.so*|libnghttp2.so*|libldap*.so*|liblber*.so*|libsasl2.so*|libgnutls.so*|libnettle.so*|libhogweed.so*|libtasn1.so*|libp11-kit.so*|libgcrypt.so*|libgpg-error.so*|libgmp.so*|libbsd.so*|libmd.so*|libzalos-glibc-compat.so'
 
-python3 - "${BIN_DIR}" "${LIBEXEC_DIR}" "${DEST_QT}" "${QT_LIB_SRC}" "${TARGET_MULTIARCH}" "${READELF_BIN}" "${BUILD_ICU_SHIM}" "${EXCLUDED_PATTERNS}" <<'PY'
+GLIB_LIB_DIR="${ZALOS_GLIB_LIB_DIR:-/workspace/build-glib/lib}"
+if [ "${TARGET_MULTIARCH}" != "x86_64-linux-gnu" ] || [ ! -d "${GLIB_LIB_DIR}" ]; then
+    GLIB_LIB_DIR=""
+fi
+python3 - "${BIN_DIR}" "${LIBEXEC_DIR}" "${DEST_QT}" "${QT_LIB_SRC}" "${TARGET_MULTIARCH}" "${READELF_BIN}" "${BUILD_ICU_SHIM}" "${EXCLUDED_PATTERNS}" "${GLIB_LIB_DIR}" <<'PY'
 import collections, fnmatch, os, re, shutil, subprocess, sys
 
-bin_dir, libexec_dir, dest_qt, qt_lib_src, multiarch, readelf_bin, build_icu_shim, excl_raw = sys.argv[1:9]
+bin_dir, libexec_dir, dest_qt, qt_lib_src, multiarch, readelf_bin, build_icu_shim, excl_raw, glib_lib_dir = sys.argv[1:10]
 excl_pats = excl_raw.split("|")
+GLIB_PATS = {"libglib-2.0.so*", "libgobject-2.0.so*", "libgio-2.0.so*", "libgmodule-2.0.so*", "libgthread-2.0.so*"}
+glib_bundled = bool(glib_lib_dir)
+if glib_bundled:
+    excl_pats = [pat for pat in excl_pats if pat not in GLIB_PATS]
 if build_icu_shim == "1":
     excl_pats.append("libicu*.so*")
 
@@ -89,6 +97,7 @@ def is_excluded(name):
     return any(fnmatch.fnmatchcase(name, p) for p in excl_pats)
 
 search_dirs = [
+    *([glib_lib_dir] if glib_bundled else []),
     qt_lib_src,
     f"/usr/lib/{multiarch}",
     f"/lib/{multiarch}",
