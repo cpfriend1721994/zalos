@@ -42,6 +42,7 @@ Item {
     readonly property bool peerVideoShown: root.groupVideoShown
                                            || !!(ZaloClient.calls.peerVideoActive
                                                  && (ZaloClient.calls.peerSharing || !ZaloClient.calls.peerCamOff))
+    readonly property bool lightStage: !ThemeManager.isDarkMode && !root.peerVideoShown && !root.minimized
     readonly property bool hasLocalVideo: !!(ZaloClient.calls.cameraOn || ZaloClient.calls.screenShareOn)
     readonly property bool hasAnyVideo: root.peerVideoShown || root.hasLocalVideo
     readonly property bool miniHasVideo: root.groupVideoShown ? (groupVideoGrid.featuredHasVideo && groupVideoGrid.featuredSid !== 0) : root.hasAnyVideo
@@ -249,6 +250,7 @@ Item {
     component OverlayActionButton: T.Button {
         id: oab
         property string iconName: ""
+        property bool onLight: false
         hoverEnabled: true
         focusPolicy: Qt.StrongFocus
         implicitHeight: Theme.dp(34)
@@ -265,8 +267,9 @@ Item {
         Accessible.name: oab.text
         background: Rectangle {
             radius: height / 2
-            color: oab.hovered ? "#45FFFFFF" : "#29FFFFFF"
-            border.color: oab.activeFocus ? Theme.zaloBlue : "#35FFFFFF"
+            color: oab.onLight ? (oab.hovered ? ThemeManager.controlFillHoverColor : ThemeManager.controlFillColor)
+                               : (oab.hovered ? "#45FFFFFF" : "#29FFFFFF")
+            border.color: oab.activeFocus ? Theme.zaloBlue : (oab.onLight ? ThemeManager.controlBorderColor : "#35FFFFFF")
             border.width: oab.activeFocus ? 2 : 1
         }
         contentItem: Item {
@@ -280,12 +283,12 @@ Item {
                 ZIcon {
                     name: oab.iconName
                     size: 16
-                    color: "#FFFFFF"
+                    color: oab.onLight ? ThemeManager.textColor : "#FFFFFF"
                 }
                 Text {
                     textFormat: Text.PlainText
                     text: oab.text
-                    color: "#FFFFFF"
+                    color: oab.onLight ? ThemeManager.textColor : "#FFFFFF"
                     font: oab.font
                 }
             }
@@ -626,7 +629,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 text: ZaloClient.calls.peerName
                 elide: Text.ElideRight
-                color: "#FFFFFF"
+                color: root.lightStage ? ThemeManager.textColor : "#FFFFFF"
                 font.pixelSize: Theme.fontHeadline
                 font.weight: Font.DemiBold
             }
@@ -636,7 +639,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
                 text: root.phaseText()
-                color: "#CFD3D8"
+                color: root.lightStage ? ThemeManager.secondaryTextColor : "#CFD3D8"
                 font.pixelSize: Theme.fontTitle
             }
             Rectangle {
@@ -804,6 +807,7 @@ Item {
             OverlayActionButton {
                 id: callLayoutBtn
                 objectName: "callLayoutBtn"
+                onLight: root.lightStage
                 visible: root.peerVideoShown && root.hasLocalVideo && !root.groupVideoShown
                 iconName: "sidebar_panel"
                 text: root.splitView ? I18n.t("Khung chuẩn", "Standard") : I18n.t("Chia đôi", "Split")
@@ -813,6 +817,7 @@ Item {
             OverlayActionButton {
                 id: callGroupLayoutBtn
                 objectName: "callGroupLayoutBtn"
+                onLight: root.lightStage
                 visible: root.groupVideoShown
                 iconName: "sidebar_panel"
                 text: I18n.t("Bố cục", "Layout")
@@ -822,6 +827,7 @@ Item {
             OverlayActionButton {
                 id: callHideTrayBtn
                 objectName: "callHideTrayBtn"
+                onLight: root.lightStage
                 iconName: "window_minimize"
                 text: ZaloClient.trayAvailable ? I18n.t("Ẩn xuống khay", "To tray")
                                                : I18n.t("Ẩn cửa sổ", "Hide window")
@@ -831,6 +837,7 @@ Item {
             OverlayActionButton {
                 id: callMinimizeBtn
                 objectName: "callMinimizeBtn"
+                onLight: root.lightStage
                 iconName: "pip"
                 text: I18n.t("Cửa sổ nhỏ", "Mini window")
                 onClicked: root.minimized = true
@@ -838,6 +845,7 @@ Item {
 
             OverlayActionButton {
                 objectName: "callGridViewBtn"
+                onLight: root.lightStage
                 visible: root.groupVideoShown && groupVideoGrid.spotlight
                 iconName: "grid_view"
                 text: I18n.t("Dạng lưới", "Grid view")

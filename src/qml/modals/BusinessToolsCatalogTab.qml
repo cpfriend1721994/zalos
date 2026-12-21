@@ -190,7 +190,7 @@ Item {
             height: catFormRow.implicitHeight + 16
             radius: 8
             color: ThemeManager.cardBackgroundColor
-            border.color: ThemeManager.borderColor
+            border.width: 0
             RowLayout {
                 id: catFormRow
                 anchors.fill: parent
@@ -220,7 +220,7 @@ Item {
             height: formCol.implicitHeight + 20
             radius: 8
             color: ThemeManager.cardBackgroundColor
-            border.color: ThemeManager.borderColor
+            border.width: 0
 
             ColumnLayout {
                 id: formCol
@@ -429,8 +429,9 @@ Item {
                     width: prodList.width
                     height: Theme.dp(74)
                     radius: Theme.dp(8)
-                    color: ThemeManager.surfaceColor
-                    border.color: prodRow.pSelected ? Theme.zaloBlue : ThemeManager.borderColor
+                    color: ThemeManager.cardBackgroundColor
+                    border.color: Theme.zaloBlue
+                    border.width: prodRow.pSelected ? 1 : 0
 
                     RowLayout {
                         anchors.fill: parent
@@ -448,7 +449,7 @@ Item {
                             width: Theme.dp(52)
                             height: Theme.dp(52)
                             radius: Theme.dp(6)
-                            color: ThemeManager.cardBackgroundColor
+                            color: ThemeManager.mediaPlaceholderColor
                             clip: true
                             ZRoundedImage {
                                 visible: prodRow.pImg !== ""

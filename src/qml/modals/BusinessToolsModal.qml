@@ -182,13 +182,6 @@ Item {
                     onClicked: root.close()
                 }
             }
-
-            Rectangle {
-                anchors.bottom: tabBarTop.bottom
-                width: tabBarTop.width
-                height: 1
-                color: ThemeManager.borderColor
-            }
         }
 
         Rectangle {

@@ -26,10 +26,11 @@ Rectangle {
         anchors.fill: root
         spacing: 0
 
-        ZSurface {
+        Rectangle {
             id: header
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.dp(56)
+            color: ThemeManager.chatChromeColor
 
             RowLayout {
                 anchors.fill: header
@@ -68,9 +69,10 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
-            ZSurface {
+            Rectangle {
                 id: previewFrame
                 objectName: "kikiPreview"
+                color: ThemeManager.surfaceColor
                 anchors.centerIn: body
                 width: Math.min(body.width - Theme.dp(40), Theme.dp(640))
                 height: Math.min(body.height - Theme.dp(40), Theme.dp(460))

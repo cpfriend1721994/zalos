@@ -1018,7 +1018,7 @@ private slots:
         ThemeManager theme;
         theme.setThemeMode(0);
         QCOMPARE(theme.isDarkMode(), false);
-        QCOMPARE(QGuiApplication::palette().color(QPalette::Window), QColor("#FFFFFF"));
+        QCOMPARE(QGuiApplication::palette().color(QPalette::Window), QColor("#F8F9FB"));
         QCOMPARE(QGuiApplication::palette().color(QPalette::Base), QColor("#E1E6EC"));
         QCOMPARE(QGuiApplication::palette().color(QPalette::WindowText), QColor("#081B3A"));
 

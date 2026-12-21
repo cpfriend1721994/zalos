@@ -106,7 +106,7 @@ Item {
             height: autoFormCol.implicitHeight + 20
             radius: 8
             color: ThemeManager.cardBackgroundColor
-            border.color: ThemeManager.borderColor
+            border.width: 0
 
             ColumnLayout {
                 id: autoFormCol
@@ -249,8 +249,8 @@ Item {
                     width: autoList.width
                     height: ruleInner.implicitHeight + 20
                     radius: 8
-                    color: ThemeManager.surfaceColor
-                    border.color: ThemeManager.borderColor
+                    color: ThemeManager.cardBackgroundColor
+                    border.width: 0
 
                     RowLayout {
                         id: ruleInner

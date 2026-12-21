@@ -534,6 +534,21 @@ private slots:
         QTest::qWait(150);
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_theme_variant_light.png"));
 
+        click("accentCustomSwatch");
+        QQuickItem* customInput = nullptr;
+        QTRY_VERIFY((customInput = window->findChild<QQuickItem*>(QStringLiteral("accentCustomInput"))) != nullptr
+                    && customInput->isVisible());
+        QQuickItem* customApply = window->findChild<QQuickItem*>(QStringLiteral("accentCustomApply"));
+        QVERIFY(customApply != nullptr);
+        QTest::qWait(250);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_accent_custom_popup.png"));
+        for (QQuickItem* item : {customInput, customApply}) {
+            const QRectF r = item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
+            QVERIFY2(r.left() >= 0 && r.top() >= 0 && r.right() <= window->width() && r.bottom() <= window->height(),
+                     qPrintable(QStringLiteral("%1,%2 %3x%4").arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height())));
+        }
+        QTest::keyClick(window, Qt::Key_Escape);
+
         themeMgr.setThemeMode(ThemeManager::SystemTheme);
         QTRY_VERIFY(!section->isVisible());
         client.ui()->setShowSettingsModal(false);
@@ -844,6 +859,17 @@ private slots:
             shot("viewer_" + suffix);
             QTest::keyClick(window, Qt::Key_Escape);
             QTest::qWait(100);
+            client.setCurrentNavigationTab("kiki");
+            QTRY_VERIFY(window->findChild<QQuickItem*>("kikiView") != nullptr);
+            shot("kiki_" + suffix);
+            client.setCurrentNavigationTab("messages");
+            for (const char* tab : {"profile", "catalog", "autoreply", "package"}) {
+                client.business()->setTab(QString::fromLatin1(tab));
+                client.ui()->setShowBusinessToolsModal(true);
+                shot(QStringLiteral("business_%1_").arg(QLatin1String(tab)) + suffix);
+            }
+            client.ui()->closeBusinessTools();
+            client.business()->setTab(QStringLiteral("profile"));
         }
         themeMgr.setThemeMode(1);
         client.setCurrentNavigationTab("messages");

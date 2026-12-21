@@ -492,8 +492,11 @@ ColumnLayout {
                         ZPopup {
                             id: customAccentPopup
                             parent: customSwatchItem
-                            x: 0
+                            x: customSwatchItem.width - customAccentPopup.width
                             y: customSwatchItem.height + Theme.dp(6)
+                            margins: Theme.dp(8)
+                            width: Theme.dp(220) + customAccentPopup.leftPadding + customAccentPopup.rightPadding
+                            height: customAccentBody.implicitHeight + customAccentPopup.topPadding + customAccentPopup.bottomPadding
                             closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
                             property real pickHue: 0.0
                             property real pickSat: 1.0
@@ -510,6 +513,7 @@ ColumnLayout {
                             }
 
                             ColumnLayout {
+                                id: customAccentBody
                                 width: Theme.dp(220)
                                 spacing: Theme.dp(10)
 

@@ -45,7 +45,7 @@ Flickable {
             implicitHeight: infoInner.implicitHeight + 16
             radius: 8
             color: ThemeManager.cardBackgroundColor
-            border.color: ThemeManager.borderColor
+            border.width: 0
             ColumnLayout {
                 id: infoInner
                 anchors.fill: parent
