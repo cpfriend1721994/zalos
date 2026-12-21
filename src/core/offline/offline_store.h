@@ -277,6 +277,11 @@ private:
     std::unique_ptr<Db::Query> m_ftsCheckQuery;
     std::unique_ptr<Db::Query> m_ftsDeleteQuery;
     std::unique_ptr<Db::Query> m_ftsInsertQuery;
+    std::unique_ptr<Db::Query> m_addReactionEventQuery;
+    std::unique_ptr<Db::Query> m_addUnreadReactionQuery;
+    std::unique_ptr<Db::Query> m_setMessageReactionQuery;
+    mutable std::unique_ptr<Db::Query> m_isMineMessageQuery;
+    mutable std::unique_ptr<Db::Query> m_messageTextQuery;
     mutable QString m_ownerUid;
     mutable bool m_ownerUidLoaded{false};
     bool m_ftsAvailable{false};

@@ -3,6 +3,7 @@
 #include "offline_backfill.h"
 #include "search_query.h"
 #include "../models/text_fold.h"
+#include "../network/json_view.h"
 #include "../network/url_policy.h"
 #include "../db/sqlite_db.h"
 
@@ -78,6 +79,11 @@ void ZaloOfflineStore::resetCachedQueries() {
     m_ftsCheckQuery.reset();
     m_ftsDeleteQuery.reset();
     m_ftsInsertQuery.reset();
+    m_addReactionEventQuery.reset();
+    m_addUnreadReactionQuery.reset();
+    m_setMessageReactionQuery.reset();
+    m_isMineMessageQuery.reset();
+    m_messageTextQuery.reset();
 }
 
 namespace {
@@ -931,8 +937,7 @@ int ZaloOfflineStore::countMessagesUpTo(int limit) const {
 bool ZaloOfflineStore::addReactionEvent(const QString& msgId, const QString& uid, const QString& icon,
                                          const QString& eventId, qint64 ts) {
     if (!m_db.isOpen() || msgId.isEmpty() || uid.isEmpty() || icon.isEmpty() || eventId.isEmpty()) return false;
-    Db::Query q(m_db);
-    q.prepare(QStringLiteral("INSERT OR IGNORE INTO reaction_events (msg_id, uid, icon, event_id, ts) VALUES (:m, :u, :i, :e, :t);"));
+    Db::Query& q = cached(m_addReactionEventQuery, m_db, QStringLiteral("INSERT OR IGNORE INTO reaction_events (msg_id, uid, icon, event_id, ts) VALUES (:m, :u, :i, :e, :t);"));
     q.bindValue(QStringLiteral(":m"), msgId);
     q.bindValue(QStringLiteral(":u"), uid);
     q.bindValue(QStringLiteral(":i"), icon);
@@ -975,8 +980,7 @@ QVector<ZaloOfflineStore::ReactionEvent> ZaloOfflineStore::reactionEventsOf(cons
 bool ZaloOfflineStore::addUnreadReaction(const QString& convId, const QString& msgId, const QString& eventId,
                                          const QString& uid, const QString& icon, qint64 ts) {
     if (!m_db.isOpen() || convId.isEmpty() || msgId.isEmpty() || eventId.isEmpty()) return false;
-    Db::Query q(m_db);
-    q.prepare(QStringLiteral("INSERT OR IGNORE INTO unread_reactions (conv_id, msg_id, event_id, uid, icon, ts) "
+    Db::Query& q = cached(m_addUnreadReactionQuery, m_db, QStringLiteral("INSERT OR IGNORE INTO unread_reactions (conv_id, msg_id, event_id, uid, icon, ts) "
               "VALUES (:c, :m, :e, :u, :i, :t);"));
     q.bindValue(QStringLiteral(":c"), convId);
     q.bindValue(QStringLiteral(":m"), msgId);
@@ -1052,8 +1056,7 @@ QVector<ZaloOfflineStore::MissedCallRow> ZaloOfflineStore::recentMissedCalls(int
 
 int ZaloOfflineStore::isMineMessage(const QString& msgId) const {
     if (!m_db.isOpen() || msgId.isEmpty()) return -1;
-    Db::Query q(m_db);
-    q.prepare(QStringLiteral("SELECT is_mine FROM messages WHERE id = :id;"));
+    Db::Query& q = cached(m_isMineMessageQuery, m_db, QStringLiteral("SELECT is_mine FROM messages WHERE id = :id;"));
     q.bindValue(QStringLiteral(":id"), msgId);
     if (!q.exec() || !q.next()) return -1;
     return static_cast<int>(q.int64At(0)) != 0 ? 1 : 0;
@@ -1075,8 +1078,7 @@ QString ZaloOfflineStore::resolveMessageIdByCliId(const QString& convId, const Q
 
 QString ZaloOfflineStore::messageText(const QString& msgId) const {
     if (!m_db.isOpen() || msgId.isEmpty()) return {};
-    Db::Query q(m_db);
-    q.prepare(QStringLiteral("SELECT text FROM messages WHERE id = :id;"));
+    Db::Query& q = cached(m_messageTextQuery, m_db, QStringLiteral("SELECT text FROM messages WHERE id = :id;"));
     q.bindValue(QStringLiteral(":id"), msgId);
     if (!q.exec() || !q.next()) return {};
     return q.textAt(0);
@@ -1179,8 +1181,7 @@ int ZaloOfflineStore::correctMessageSenders(const QHash<QString, QString>& sende
 
 bool ZaloOfflineStore::setMessageReaction(const QString& msgId, const QString& summary) {
     if (!m_db.isOpen() || msgId.isEmpty()) return false;
-    Db::Query q(m_db);
-    q.prepare(QStringLiteral("UPDATE messages SET reaction = :r WHERE id = :id;"));
+    Db::Query& q = cached(m_setMessageReactionQuery, m_db, QStringLiteral("UPDATE messages SET reaction = :r WHERE id = :id;"));
     q.bindValue(QStringLiteral(":r"), summary);
     q.bindValue(QStringLiteral(":id"), msgId);
     return q.exec();
@@ -2248,9 +2249,7 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergePcSnapshot(const QString& s
                 if (!keptIds.isEmpty() && !forcedRecall) {
                     QJsonObject raw = decodeRaw(rows.value(20));
                     QJsonObject quote = raw.value(QStringLiteral("quote")).toObject();
-                    auto idText = [](const QJsonValue& value) {
-                        return value.isString() ? value.toString() : value.isDouble() ? QString::number(value.toInteger()) : QString();
-                    };
+                    auto idText = [](const QJsonValue& value) { return Zalos::Core::Network::jsonIdText(value); };
                     QString skipped = rows.textAt(16);
                     for (const auto& field : {QStringLiteral("globalMsgId"), QStringLiteral("msgId")}) {
                         if (!skipped.isEmpty() && skipped != QLatin1String("0")) break;

@@ -1905,12 +1905,24 @@ bool isPlayableVideoFile(const MessageItem& m) {
     return hasVideoExt(urlPath);
 }
 
+bool isMediaEntry(const MessageItem& m) {
+    const bool isVideoFile = isPlayableVideoFile(m);
+    if ((m.messageType != QLatin1String("image") && m.messageType != QLatin1String("video") && !isVideoFile)
+        || m.isRecalled) {
+        return false;
+    }
+    const QString animUrl = m.extra.value(QStringLiteral("animatedUrl")).toString();
+    return !(!animUrl.isEmpty() ? animUrl : (m.href.isEmpty() ? m.mediaUrl : m.href)).isEmpty();
+}
+
 }
 
 int MessageModel::mediaIndexOf(const QString& msgId) const {
-    const QVariantList list = mediaItems();
-    for (qsizetype i = 0; i < list.size(); ++i) {
-        if (list.at(i).toMap().value(QStringLiteral("msgId")).toString() == msgId) return int(i);
+    int idx = 0;
+    for (const auto& m : m_items) {
+        if (!isMediaEntry(m)) continue;
+        if (m.id == msgId) return idx;
+        ++idx;
     }
     return -1;
 }
@@ -1918,14 +1930,10 @@ int MessageModel::mediaIndexOf(const QString& msgId) const {
 QVariantList MessageModel::mediaItems() const {
     QVariantList out;
     for (const auto& m : m_items) {
+        if (!isMediaEntry(m)) continue;
         const bool isVideoFile = isPlayableVideoFile(m);
-        if ((m.messageType != QLatin1String("image") && m.messageType != QLatin1String("video") && !isVideoFile)
-            || m.isRecalled) {
-            continue;
-        }
         const QString animUrl = m.extra.value(QStringLiteral("animatedUrl")).toString();
         const QString full = !animUrl.isEmpty() ? animUrl : (m.href.isEmpty() ? m.mediaUrl : m.href);
-        if (full.isEmpty()) continue;
         QString sName = m.senderName;
         if (sName.isEmpty() && !m.isMine && m_senderResolver && !m.senderId.isEmpty()
             && m.senderId != QLatin1String("0") && m.senderId != QLatin1String("system")) {
