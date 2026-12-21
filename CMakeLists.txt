@@ -630,6 +630,7 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZBusyIndicator.qml
         src/qml/common/ZSkeletonRows.qml
         src/qml/common/ZSlider.qml
+        src/qml/common/ZSurface.qml
         src/qml/common/ZProgressBar.qml
         src/qml/common/ZTextArea.qml
         src/qml/common/ZTip.qml
@@ -640,7 +641,6 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZSwitch.qml
         src/qml/common/ZCheckBox.qml
         src/qml/common/ZRadio.qml
-        src/qml/common/ZSurface.qml
         src/qml/common/ZRoundedImage.qml
         src/qml/common/MediaSource.qml
         src/qml/common/ZSticker.qml
