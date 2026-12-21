@@ -738,6 +738,7 @@ public:
     }
     void setMyUidForTesting(const QString& uid) { m_myUid = uid; }
     void stageConversationDeletesForTesting(const QStringList& ids) { stageConversationDeletes(ids); }
+    void setMobileSyncStateForTesting(int state, const QString& status, int progress) { setMobileSyncState(state, status, progress); }
     void setHiddenThreadsForTesting(const QSet<QString>& ids);
     void setHiddenPinHashForTesting(const QString& hash);
     void handleGroupControlForTesting(const QString& act, const QJsonObject& data) { handleGroupControl(act, data); }

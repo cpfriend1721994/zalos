@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Select Several Conversations:** right-click a conversation and choose "Chọn nhiều hội thoại", or Ctrl+click it, to select up to 5 conversations. Your selection stays while you switch tabs, filters or search. Right-click a selected row or press "Thao tác" to pin or unpin, mark as read or unread, mute or unmute, add or remove a label, move to or from Other conversations, or delete them all at once. The menu only offers what applies to the selection: when every selected conversation is pinned it offers only unpin, and when they are all muted it offers only unmute. Deleting asks for confirmation first, and one Undo brings back every deleted conversation. If some conversations can't be changed, one notice says how many.
+- **Sync Progress in the Chat List:** while history syncs from your phone, or while a backup is being exported or imported, a small card under the conversation search shows what is happening and how far it has got, even after you close Settings. It tells you when to confirm on your phone, and clicking it opens the sync settings again.
 - **Optional System SQLite:** build with `-DZALOS_SYSTEM_SQLITE=ON` to link the system SQLite (3.45.0 or newer, built with FTS5) instead of the bundled 3.55.0. It is off by default, so AppImage, deb and rpm packages stay self-contained.
 
 ### Changed

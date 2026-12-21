@@ -471,6 +471,7 @@ qt_add_qml_module(zalos_app
         src/qml/sidebar/Sidebar.qml
         src/qml/sidebar/ConversationContextMenus.qml
         src/qml/sidebar/ConversationSelection.qml
+        src/qml/sidebar/BackgroundTaskBanner.qml
         src/qml/sidebar/SidebarFilterMenus.qml
         src/qml/sidebar/SidebarSearchHitDelegate.qml
         src/qml/sidebar/SidebarSearchResults.qml

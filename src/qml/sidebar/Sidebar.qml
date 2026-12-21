@@ -899,6 +899,15 @@ Rectangle {
             }
         }
 
+        BackgroundTaskBanner {
+            Layout.fillWidth: true
+            Layout.preferredHeight: visible ? implicitHeight : 0
+            Layout.leftMargin: Theme.dp(10)
+            Layout.rightMargin: Theme.dp(10)
+            Layout.topMargin: visible ? Theme.dp(4) : 0
+            Layout.bottomMargin: visible ? Theme.dp(4) : 0
+        }
+
         UpdateBanner {
             Layout.fillWidth: true
             Layout.preferredHeight: implicitHeight

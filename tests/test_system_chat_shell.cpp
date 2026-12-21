@@ -397,6 +397,28 @@ private slots:
         }
 
         {
+            auto findItem = [&](const char* name) { return window->findChild<QQuickItem*>(QString::fromLatin1(name)); };
+            const QSize sizeBefore = window->size();
+            window->resize(QSize(1280, 720));
+            TestSupport::waitForUiSettled(window, 250);
+            QVERIFY(!visibleItem("backgroundTaskBanner"));
+            client.setMobileSyncStateForTesting(1, QString(), 0);
+            QTest::qWait(50);
+            QVERIFY(visibleItem("backgroundTaskBanner"));
+            QVERIFY(!visibleItem("backgroundTaskProgress"));
+            client.setMobileSyncStateForTesting(3, QString(), 40);
+            QTest::qWait(50);
+            QVERIFY(visibleItem("backgroundTaskProgress"));
+            QCOMPARE(findItem("backgroundTaskPercent")->property("text").toString(), QString("40%"));
+            client.setMobileSyncStateForTesting(4, QString(), 100);
+            QTest::qWait(50);
+            QVERIFY(!visibleItem("backgroundTaskBanner"));
+            client.setMobileSyncStateForTesting(0, QString(), 0);
+            window->resize(sizeBefore);
+            TestSupport::waitForUiSettled(window, 250);
+        }
+
+        {
             Zalos::Core::Platform::SwipeBack swipe;
             QObject target;
             target.installEventFilter(&swipe);
