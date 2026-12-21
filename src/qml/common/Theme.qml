@@ -42,8 +42,7 @@ QtObject {
     readonly property int menuGap: root.dp(10)
 
     function emojiPx(px: int): int {
-        const v = Math.max(12, Math.round(px * root.uiScale));
-        return v === 30 ? 31 : v;
+        return Math.max(12, Math.round(px * root.uiScale));
     }
 
     readonly property int fontMicro: Math.max(8, Math.round(9 * root.uiScale))

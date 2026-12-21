@@ -396,12 +396,7 @@ private slots:
         QVERIFY(scaledSmall.contains(QStringLiteral("<span style=\"font-size:20px;\">😄</span>")));
         QVERIFY(scaledSmall.contains(QStringLiteral("image://icon/pacman/18")));
 
-        const QString cbdtGuardHtml = MessageModel::styledHtml(
-            QStringLiteral("hi 😄 :v"), {},
-            QVariantList{QVariantMap{{"start", 0}, {"len", 8}, {"st", "f_18"}}}, 1.304);
-        QVERIFY(!cbdtGuardHtml.contains(QStringLiteral("font-size:30px;")));
-        QVERIFY(cbdtGuardHtml.contains(QStringLiteral("font-size:31px;")));
-        QCOMPARE(MessageModel::jumboEmojiSizeFor(QStringLiteral("😄 ❤️ :v"), 0.94), 31);
+        QCOMPARE(MessageModel::jumboEmojiSizeFor(QStringLiteral("😄 ❤️ :v"), 0.94), 30);
 
         MessageModel scaledModel;
         scaledModel.loadConversation(QStringLiteral("c-scale"));

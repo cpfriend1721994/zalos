@@ -44,7 +44,6 @@ QString emoticonHtml(const QString& text, int emojiPx, int pacmanPx);
 int pacmanPxForJumbo(int emojiPx);
 int itemJumboEmojiSize(const MessageItem& item);
 int scaledPx(int base, qreal scale);
-int scaledEmojiPx(int base, qreal scale);
 
 const QString& groupLayoutIdOf(const MessageItem& m) {
     if (!m.layoutIdCached) {
@@ -201,7 +200,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
             return buildRichTextEntry(item).hasRichMarkup;
         case JumboEmojiSizeRole: {
             const int baseJumboPx = itemJumboEmojiSize(item);
-            return baseJumboPx > 0 ? scaledEmojiPx(baseJumboPx, m_uiScale) : 0;
+            return baseJumboPx > 0 ? scaledPx(baseJumboPx, m_uiScale) : 0;
         }
         case CanReactRole: return (actionsFor(item) & ActionReact) != 0;
         case CanReplyRole: return (actionsFor(item) & ActionReply) != 0;
@@ -266,7 +265,7 @@ MessageModel::RichTextEntry MessageModel::buildRichTextEntry(const MessageItem& 
     }
     QString html;
     if (baseJumboPx > 0) {
-        html = emoticonHtml(text, scaledEmojiPx(baseJumboPx, m_uiScale),
+        html = emoticonHtml(text, scaledPx(baseJumboPx, m_uiScale),
                             scaledPx(pacmanPxForJumbo(baseJumboPx), m_uiScale));
     } else {
         const QVariantList styles = item.extra.value("styles").toList();
@@ -1598,11 +1597,6 @@ int scaledPx(int base, qreal scale) {
     return qMax(8, int(std::lround(base * scale)));
 }
 
-int scaledEmojiPx(int base, qreal scale) {
-    const int px = scaledPx(base, scale);
-    return px == 30 ? 31 : px;
-}
-
 int pacmanPxForJumbo(int emojiPx) {
     if (emojiPx == 44) return 40;
     if (emojiPx == 36) return 33;
@@ -1823,9 +1817,9 @@ int MessageModel::jumboEmojiSizeFor(const QString& text, qreal uiScale) {
         }
         if (count > 3) return 0;
     }
-    if (count == 1) return scaledEmojiPx(44, uiScale);
-    if (count == 2) return scaledEmojiPx(36, uiScale);
-    if (count == 3) return scaledEmojiPx(32, uiScale);
+    if (count == 1) return scaledPx(44, uiScale);
+    if (count == 2) return scaledPx(36, uiScale);
+    if (count == 3) return scaledPx(32, uiScale);
     return 0;
 }
 
@@ -1854,7 +1848,7 @@ QString MessageModel::linkifyPlain(const QString& text) {
 QString MessageModel::linkify(const QString& text, qreal uiScale) {
     QString out;
     int last = 0;
-    const int emojiPx = scaledEmojiPx(kNormalEmojiPx, uiScale);
+    const int emojiPx = scaledPx(kNormalEmojiPx, uiScale);
     const int pacmanPx = scaledPx(kNormalPacmanPx, uiScale);
     for (const LinkSpan& span : findLinks(text)) {
         out += emoticonHtml(text.mid(last, span.start - last), emojiPx, pacmanPx);
@@ -2032,7 +2026,7 @@ QString MessageModel::styledHtml(const QString& text, const QVector<MessageMenti
             }
         }
         const QString size = active(from, QStringLiteral("f_"));
-        const int emojiPx = scaledEmojiPx(
+        const int emojiPx = scaledPx(
             size == QLatin1String("f_13") ? kSmallEmojiPx : (size == QLatin1String("f_18") ? kLargeEmojiPx : kNormalEmojiPx),
             uiScale);
         const int pacmanPx = scaledPx(
