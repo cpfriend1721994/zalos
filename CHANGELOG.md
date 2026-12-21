@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **zBusiness Package Card:** an inactive package no longer shows white text on a light card, and the benefit check marks are no longer white circles in dark themes. The package name follows the app language right after you switch it.
 - **First zBusiness Catalog:** the add-catalog button appears when you have no catalog yet, even if your package allows only one.
 - **Drafts in Locked Groups:** in a group where only admins can send messages, or one you were removed from or that was disbanded, typing while the message list has focus no longer creates a hidden "[Draft]" that can't be removed. A draft saved before the group was locked is cleared when the lock is detected (#94).
+- **Emoji in Shortened Text:** desktop notifications, reaction previews, label names, send-failure notices, update notes, GIF searches and screenshot text no longer cut an emoji in half when they shorten long text, so they no longer end in a broken character.
 - **Call Timer:** the call duration no longer wraps after 99 minutes.
 - **Screenshot Language:** screenshot notices follow the app language instead of always using Vietnamese.
 - **Screenshot File Name:** a screenshot saved as `.gif` or `.bmp` is written as `.png` with the extension replaced, not `name.gif.png`.
