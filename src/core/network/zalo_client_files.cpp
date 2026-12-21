@@ -152,8 +152,7 @@ QString ZaloClient::suggestedMediaFileName(const QString& url) const {
     QString name = FileNamePolicy::sanitize(u.fileName());
     if (name.isEmpty() || !name.contains('.') || name.compare(QLatin1String("renewMedia"), Qt::CaseInsensitive) == 0) {
         const QString lower = url.toLower();
-        const bool isVid = lower.contains(QLatin1String("video")) || lower.contains(QLatin1String(".mp4"))
-                           || lower.contains(QLatin1String(".mov")) || lower.contains(QLatin1String(".webm"));
+        const bool isVid = lower.contains(QLatin1String("video")) || FileNamePolicy::isVideoName(u.path());
         name = QStringLiteral("zalo-%1.%2")
                    .arg(QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss"),
                         isVid ? QStringLiteral("mp4") : QStringLiteral("jpg"));
@@ -279,18 +278,7 @@ void ZaloClient::downloadFileMessage(const QString& url, const QString& fileName
 }
 
 bool ZaloClient::isVideoFileName(const QString& nameOrUrl) {
-    auto hasExt = [](const QString& s) {
-        static const QStringList kExts{
-            QStringLiteral(".mp4"), QStringLiteral(".mov"), QStringLiteral(".webm"),
-            QStringLiteral(".mkv"), QStringLiteral(".m4v")
-        };
-        const QString trimmed = s.trimmed();
-        for (const QString& ext : kExts) {
-            if (trimmed.endsWith(ext, Qt::CaseInsensitive)) return true;
-        }
-        return false;
-    };
-    return hasExt(nameOrUrl) || hasExt(QUrl(nameOrUrl).path());
+    return FileNamePolicy::isVideoName(nameOrUrl) || FileNamePolicy::isVideoName(QUrl(nameOrUrl).path());
 }
 
 void ZaloClient::prepareVideoPlayback(const QString& url) {
@@ -316,9 +304,7 @@ void ZaloClient::prepareVideoPlayback(const QString& url) {
     const QString cacheDir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/videos");
     QDir().mkpath(cacheDir);
     QString suffix = QFileInfo(parsed.path()).suffix().toLower();
-    static const QStringList kVideoExts{QStringLiteral("mp4"), QStringLiteral("mov"), QStringLiteral("webm"),
-                                        QStringLiteral("mkv"), QStringLiteral("m4v")};
-    if (!kVideoExts.contains(suffix)) suffix = QStringLiteral("mp4");
+    if (!FileNamePolicy::isVideoExt(suffix)) suffix = QStringLiteral("mp4");
     const QString hash = QString::fromLatin1(QCryptographicHash::hash(url.toUtf8(), QCryptographicHash::Sha1).toHex());
     const QString cachePath = cacheDir + QLatin1Char('/') + hash + QLatin1Char('.') + suffix;
     const QFileInfo existing(cachePath);

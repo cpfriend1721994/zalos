@@ -168,7 +168,7 @@ bool isWebUrl(const QString& s) {
 bool isVideoUrl(const QString& s) {
     if (!isWebUrl(s)) return false;
     const QString l = s.trimmed().toLower();
-    for (const char* ext : {".mp4", ".mov", ".webm", ".mkv", ".avi"}) if (l.endsWith(QLatin1String(ext))) return true;
+    for (const char* ext : {".mp4", ".mov", ".webm", ".mkv", ".m4v", ".avi"}) if (l.endsWith(QLatin1String(ext))) return true;
     return l.contains(QLatin1String("/video/")) || l.contains(QLatin1String("videomedia")) || l.contains(QLatin1String(".dlmd.me"));
 }
 
@@ -179,7 +179,7 @@ bool isImageUrlOrName(const QString& s) {
         path = QUrl(l).path();
         if (l.contains(QLatin1String("zdn.vn")) || l.contains(QLatin1String("zadn.vn"))) return !isVideoUrl(l);
     }
-    for (const char* ext : {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".jfif", ".heic", ".avif"})
+    for (const char* ext : {".png", ".jpg", ".jpeg", ".webp", ".gif", ".jfif", ".heic", ".avif"})
         if (path.endsWith(QLatin1String(ext))) return true;
     return false;
 }

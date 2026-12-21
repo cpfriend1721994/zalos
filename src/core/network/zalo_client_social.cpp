@@ -98,8 +98,8 @@ void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const 
 
     const QString ext = info.suffix().toLower();
     const bool isGif = ext == "gif";
-    const bool isImage = isGif || ext == "jpg" || ext == "jpeg" || ext == "png" || ext == "webp";
-    const bool isVideo = ext == "mp4" || ext == "mov" || ext == "webm" || ext == "mkv" || ext == "avi";
+    const bool isImage = FileNamePolicy::isImageExt(ext);
+    const bool isVideo = FileNamePolicy::isVideoExt(ext);
 
     if (!caption.trimmed().isEmpty() && !isImage) sendMessage(caption);
 

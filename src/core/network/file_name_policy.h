@@ -16,10 +16,26 @@ inline bool isReservedDeviceStem(const QString& stem) {
            && upper.at(3) >= QChar(u'1') && upper.at(3) <= QChar(u'9');
 }
 
-inline QString localAttachmentType(const QString& lowerExt) {
+inline bool isImageExt(const QString& lowerExt) {
     static const QStringList kImageExts{QStringLiteral("gif"), QStringLiteral("jpg"), QStringLiteral("jpeg"),
                                         QStringLiteral("png"), QStringLiteral("webp")};
-    return kImageExts.contains(lowerExt) ? QStringLiteral("image") : QStringLiteral("file");
+    return kImageExts.contains(lowerExt);
+}
+
+inline bool isVideoExt(const QString& lowerExt) {
+    static const QStringList kVideoExts{QStringLiteral("mp4"), QStringLiteral("mov"), QStringLiteral("webm"),
+                                        QStringLiteral("mkv"), QStringLiteral("m4v"), QStringLiteral("avi")};
+    return kVideoExts.contains(lowerExt);
+}
+
+inline bool isVideoName(const QString& nameOrPath) {
+    const QString clean = nameOrPath.trimmed();
+    const qsizetype dot = clean.lastIndexOf(QLatin1Char('.'));
+    return dot >= 0 && isVideoExt(clean.mid(dot + 1).toLower());
+}
+
+inline QString localAttachmentType(const QString& lowerExt) {
+    return isImageExt(lowerExt) ? QStringLiteral("image") : QStringLiteral("file");
 }
 
 inline QString sanitize(const QString& raw) {

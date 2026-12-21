@@ -4,6 +4,7 @@
 #include "fs/file_utils.h"
 #include "media/media_utils.h"
 #include "models/text_fold.h"
+#include "network/file_name_policy.h"
 #include "network/hidden_chats.h"
 #include "network/pin_board.h"
 #include "network/url_policy.h"
@@ -922,8 +923,8 @@ QVariantMap ZaloClient::fileInfoForUrl(const QString& fileUrlOrPath) {
     const QString path = url.isLocalFile() ? url.toLocalFile() : fileUrlOrPath;
     const QFileInfo fi(path);
     const QString ext = fi.suffix().toLower();
-    const bool isImg = (ext == "jpg" || ext == "jpeg" || ext == "png" || ext == "webp" || ext == "gif" || ext == "bmp");
-    const bool isVid = (ext == "mp4" || ext == "mov" || ext == "webm" || ext == "mkv" || ext == "avi");
+    const bool isImg = FileNamePolicy::isImageExt(ext);
+    const bool isVid = FileNamePolicy::isVideoExt(ext);
     QVariantMap item;
     item["url"] = url.isLocalFile() ? url.toString() : QUrl::fromLocalFile(path).toString();
     item["path"] = path;

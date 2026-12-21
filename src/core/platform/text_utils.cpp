@@ -365,7 +365,7 @@ int TextUtils::fileTypeIndex(const QString& ext) const {
             "xls xlsx xlsm xlsb csv tsv ods numbers",
             "ppt pptx odp key",
             "pdf epub mobi djvu",
-            "gif jpg jpeg png svg webp bmp ico tif tiff heic heif avif psd ai fig xd sketch raw cr2 nef",
+            "gif jpg jpeg png svg webp ico tif tiff heic heif avif psd ai fig xd sketch raw cr2 nef",
             "zip rar 7z tar gz tgz bz2 xz zst iso dmg cab",
             "mp4 mov avi mkv webm m4v mpg mpeg wmv flv 3gp ogv",
             "mp3 wav flac aac ogg oga opus m4a wma mid midi aiff",

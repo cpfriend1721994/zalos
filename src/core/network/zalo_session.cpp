@@ -3,6 +3,7 @@
 #include "json_view.h"
 #include "core/platform/app_settings.h"
 #include "error_catalog.h"
+#include "file_name_policy.h"
 #include "realtime_socket.h"
 #include "url_policy.h"
 #include "zalo_crypto.h"
@@ -797,9 +798,9 @@ void ZaloSession::sendAttachment(const QString& threadId, bool isGroup, const QS
         return;
     }
 
-    const bool isImage = (ext == "jpg" || ext == "jpeg" || ext == "png" || ext == "webp");
     const bool isGif = (ext == "gif");
-    const bool isVideo = (ext == "mp4" || ext == "mov" || ext == "webm" || ext == "mkv" || ext == "avi");
+    const bool isImage = FileNamePolicy::isImageExt(ext) && !isGif;
+    const bool isVideo = FileNamePolicy::isVideoExt(ext);
     QSize size;
     if (isImage || isGif) size = QImageReader(filePath).size();
     file.close();

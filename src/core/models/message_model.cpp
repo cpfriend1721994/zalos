@@ -2,6 +2,7 @@
 
 #include <QScopeGuard>
 #include "text_fold.h"
+#include "network/file_name_policy.h"
 #include "network/media_caption.h"
 #include "platform/avatar_image_provider.h"
 #include "platform/text_utils.h"
@@ -1889,20 +1890,9 @@ namespace {
 
 bool isPlayableVideoFile(const MessageItem& m) {
     if (m.messageType != QLatin1String("file")) return false;
-    auto hasVideoExt = [](const QString& nameOrPath) {
-        static const QStringList kExts{
-            QStringLiteral(".mp4"), QStringLiteral(".mov"), QStringLiteral(".webm"),
-            QStringLiteral(".mkv"), QStringLiteral(".m4v")
-        };
-        const QString clean = nameOrPath.trimmed();
-        for (const QString& ext : kExts) {
-            if (clean.endsWith(ext, Qt::CaseInsensitive)) return true;
-        }
-        return false;
-    };
-    if (hasVideoExt(m.text)) return true;
+    if (Zalos::Core::Network::FileNamePolicy::isVideoName(m.text)) return true;
     const QString urlPath = QUrl(m.href.isEmpty() ? m.mediaUrl : m.href).path();
-    return hasVideoExt(urlPath);
+    return Zalos::Core::Network::FileNamePolicy::isVideoName(urlPath);
 }
 
 bool isMediaEntry(const MessageItem& m) {
