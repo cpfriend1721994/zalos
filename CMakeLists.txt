@@ -294,27 +294,37 @@ endif()
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(zalos_core_common PRIVATE $<$<CONFIG:Release>:-Os>)
 endif()
-add_library(zalos_sqlite OBJECT third_party/sqlite/sqlite3.c)
-set_target_properties(zalos_sqlite PROPERTIES
-    POSITION_INDEPENDENT_CODE ON
-    INTERPROCEDURAL_OPTIMIZATION OFF
-)
-target_compile_definitions(zalos_sqlite PRIVATE
-    SQLITE_THREADSAFE=2
-    SQLITE_ENABLE_FTS5
-    SQLITE_OMIT_LOAD_EXTENSION
-    SQLITE_OMIT_SHARED_CACHE
-    SQLITE_OMIT_DEPRECATED
-    SQLITE_OMIT_COMPLETE
-    SQLITE_DEFAULT_MEMSTATUS=0
-    SQLITE_DEFAULT_WAL_SYNCHRONOUS=1
-    SQLITE_DEFAULT_FOREIGN_KEYS=0
-    SQLITE_LIKE_DOESNT_MATCH_BLOBS
-    SQLITE_MAX_EXPR_DEPTH=0
-    SQLITE_USE_URI=0)
-target_compile_options(zalos_sqlite PRIVATE -O2 -fvisibility=hidden -ffunction-sections -fdata-sections -Wno-unused-parameter)
-target_sources(zalos_core_common PRIVATE $<TARGET_OBJECTS:zalos_sqlite>)
-target_include_directories(zalos_core_common PRIVATE third_party/sqlite)
+option(ZALOS_SYSTEM_SQLITE "Link against the system SQLite (3.45.0 or newer, built with FTS5) instead of the bundled 3.55.0" OFF)
+if(ZALOS_SYSTEM_SQLITE)
+    pkg_check_modules(ZALOS_SQLITE3 REQUIRED IMPORTED_TARGET sqlite3>=3.45.0)
+    target_link_libraries(zalos_core_common PUBLIC PkgConfig::ZALOS_SQLITE3)
+    set(ZALOS_SQLITE_INCLUDE_DIR)
+    message(STATUS "SQLite: system ${ZALOS_SQLITE3_VERSION} (pkg-config)")
+else()
+    add_library(zalos_sqlite OBJECT third_party/sqlite/sqlite3.c)
+    set_target_properties(zalos_sqlite PROPERTIES
+        POSITION_INDEPENDENT_CODE ON
+        INTERPROCEDURAL_OPTIMIZATION OFF
+    )
+    target_compile_definitions(zalos_sqlite PRIVATE
+        SQLITE_THREADSAFE=2
+        SQLITE_ENABLE_FTS5
+        SQLITE_OMIT_LOAD_EXTENSION
+        SQLITE_OMIT_SHARED_CACHE
+        SQLITE_OMIT_DEPRECATED
+        SQLITE_OMIT_COMPLETE
+        SQLITE_DEFAULT_MEMSTATUS=0
+        SQLITE_DEFAULT_WAL_SYNCHRONOUS=1
+        SQLITE_DEFAULT_FOREIGN_KEYS=0
+        SQLITE_LIKE_DOESNT_MATCH_BLOBS
+        SQLITE_MAX_EXPR_DEPTH=0
+        SQLITE_USE_URI=0)
+    target_compile_options(zalos_sqlite PRIVATE -O2 -fvisibility=hidden -ffunction-sections -fdata-sections -Wno-unused-parameter)
+    target_sources(zalos_core_common PRIVATE $<TARGET_OBJECTS:zalos_sqlite>)
+    target_include_directories(zalos_core_common PRIVATE third_party/sqlite)
+    set(ZALOS_SQLITE_INCLUDE_DIR third_party/sqlite)
+    message(STATUS "SQLite: bundled 3.55.0")
+endif()
 target_include_directories(zalos_core_common PUBLIC
     src/core/models src/core/call src/core/offline src/core/network src/core/platform src/core/media
     src
@@ -813,7 +823,11 @@ if(BUILD_TESTING)
     zalos_add_unit_test(test_realtime_socket NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network OpenSSL::Crypto)
     add_executable(test_sqlite_db tests/test_sqlite_db.cpp)
     target_link_libraries(test_sqlite_db PRIVATE zalos_core_common Qt6::Core Qt6::Test)
-    target_include_directories(test_sqlite_db PRIVATE third_party/sqlite)
+    if(ZALOS_SQLITE_INCLUDE_DIR)
+        target_include_directories(test_sqlite_db PRIVATE ${ZALOS_SQLITE_INCLUDE_DIR})
+    else()
+        target_compile_definitions(test_sqlite_db PRIVATE ZALOS_SYSTEM_SQLITE=1)
+    endif()
     target_compile_definitions(test_sqlite_db PRIVATE ZALOS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME test_sqlite_db COMMAND test_sqlite_db)
     if(TARGET zalos_mimalloc)

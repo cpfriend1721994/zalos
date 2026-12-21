@@ -96,7 +96,9 @@ private slots:
 
 void TestSqliteDb::versionAndFts5()
 {
+#ifndef ZALOS_SYSTEM_SQLITE
     QCOMPARE(sqliteVersion(), QStringLiteral("3.55.0"));
+#endif
     QVERIFY(hasFts5());
 }
 
