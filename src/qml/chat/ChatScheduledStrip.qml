@@ -3,12 +3,9 @@ import QtQuick
 import QtQuick.Layouts
 import Zalos
 
-Rectangle {
+ZSurface {
     id: scheduledStrip
     implicitHeight: schedCol.implicitHeight + 12
-    color: ThemeManager.surfaceColor
-    border.color: ThemeManager.borderColor
-    border.width: 1
     ColumnLayout {
         id: schedCol
         anchors.fill: scheduledStrip

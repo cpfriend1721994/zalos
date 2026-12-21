@@ -144,11 +144,8 @@ Rectangle {
                         currentIndex: soundCombo.highlightedIndex
                         T.ScrollBar.vertical: ZScrollBar {}
                     }
-                    background: Rectangle {
+                    background: ZSurface {
                         radius: Theme.radiusSmall
-                        color: ThemeManager.surfaceColor
-                        border.color: ThemeManager.borderColor
-                        border.width: 1
                     }
                 }
                 delegate: T.ItemDelegate {

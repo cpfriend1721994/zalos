@@ -27,7 +27,7 @@ ZPopup {
         if (menu.opened) menu.close();
         else if (TextUtils.nowMs() - menu.hiddenAt > 300) menu.open();
     }
-    background: Rectangle {
+    background: ZSurface {
         Binding {
         target: menu
         property: "x"
@@ -40,9 +40,6 @@ ZPopup {
         when: menu.sheet && T.Overlay.overlay !== null
         value: T.Overlay.overlay ? T.Overlay.overlay.height - menu.height - Theme.dp(8) : 0
     }
-        color: ThemeManager.surfaceColor
         radius: menu.cornerRadius
-        border.color: ThemeManager.borderColor
-        border.width: 1
     }
 }

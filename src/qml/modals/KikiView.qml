@@ -26,13 +26,10 @@ Rectangle {
         anchors.fill: root
         spacing: 0
 
-        Rectangle {
+        ZSurface {
             id: header
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.dp(56)
-            color: ThemeManager.surfaceColor
-            border.color: ThemeManager.borderColor
-            border.width: 1
 
             RowLayout {
                 anchors.fill: header
@@ -71,16 +68,13 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
-            Rectangle {
+            ZSurface {
                 id: previewFrame
                 objectName: "kikiPreview"
                 anchors.centerIn: body
                 width: Math.min(body.width - Theme.dp(40), Theme.dp(640))
                 height: Math.min(body.height - Theme.dp(40), Theme.dp(460))
                 radius: Theme.dp(12)
-                color: ThemeManager.surfaceColor
-                border.color: ThemeManager.borderColor
-                border.width: 1
                 clip: true
 
                 Column {

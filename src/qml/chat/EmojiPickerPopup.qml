@@ -4,15 +4,12 @@ import QtQuick.Templates as T
 import QtQuick.Layouts
 import Zalos
 
-Rectangle {
+ZSurface {
     id: root
     readonly property bool searchFocused: emojiSearch.activeFocus || gifSearch.activeFocus || stickerSearch.activeFocus
     width: parent ? Math.min(Theme.dp(380), parent.width - Theme.dp(32)) : Theme.dp(380)
     height: Math.min(parent ? parent.height - Theme.dp(32) : Theme.dp(420), Theme.dp(420))
     radius: Theme.dp(12)
-    color: ThemeManager.surfaceColor
-    border.color: ThemeManager.borderColor
-    border.width: 1
     clip: true
 
     signal emojiSelected(string emoji)

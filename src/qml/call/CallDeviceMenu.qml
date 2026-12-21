@@ -4,7 +4,7 @@ import QtQuick.Templates as T
 import QtQuick.Layouts
 import Zalos
 
-Rectangle {
+ZSurface {
     id: menu
     objectName: "callDeviceMenu"
     readonly property string systemDeviceLabel: I18n.t("Mặc định hệ thống", "System default")
@@ -14,9 +14,6 @@ Rectangle {
     readonly property bool cameraShown: !!(ZaloClient.calls.isVideo && !ZaloClient.calls.screenShareOn)
     implicitHeight: devCol.implicitHeight + Theme.dp(24)
     radius: Theme.dp(8)
-    color: ThemeManager.surfaceColor
-    border.color: ThemeManager.borderColor
-    border.width: 1
     clip: true
 
     component DeviceSection: RowLayout {

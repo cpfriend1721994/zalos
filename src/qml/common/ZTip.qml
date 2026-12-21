@@ -14,11 +14,8 @@ T.ToolTip {
     y: -height - Theme.dp(6)
     closePolicy: T.Popup.NoAutoClose
     padding: Theme.dp(8)
-    background: Rectangle {
-        color: ThemeManager.surfaceColor
+    background: ZSurface {
         radius: Theme.dp(6)
-        border.color: ThemeManager.borderColor
-        border.width: 1
     }
     contentItem: ZText {
         text: pop.text

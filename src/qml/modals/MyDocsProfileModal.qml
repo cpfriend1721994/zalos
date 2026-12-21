@@ -57,15 +57,12 @@ Item {
         onDismissed: root.closeModal()
     }
 
-    Rectangle {
+    ZSurface {
         id: card
         anchors.centerIn: parent
         width: Math.max(0, Math.min(root.width - Theme.dp(32), Theme.dp(396)))
         height: Math.min(root.height - Theme.dp(40), bodyColumn.implicitHeight + Theme.dp(24))
         radius: Theme.radiusLarge
-        color: ThemeManager.surfaceColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
         clip: true
 
         MouseArea { anchors.fill: parent }

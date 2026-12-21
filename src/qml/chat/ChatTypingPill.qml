@@ -3,7 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import Zalos
 
-Rectangle {
+ZSurface {
     id: typingIndicatorPill
     objectName: "typingPill"
     readonly property bool isPartnerTyping: ZaloClient.currentConversationIsTyping
@@ -11,9 +11,6 @@ Rectangle {
     width: implicitWidth
     height: Theme.dp(22)
     radius: Theme.dp(11)
-    color: ThemeManager.surfaceColor
-    border.color: ThemeManager.borderColor
-    border.width: 1
     visible: opacity > 0
     opacity: typingIndicatorPill.isPartnerTyping ? 1.0 : 0.0
     Behavior on opacity { NumberAnimation { duration: 180 } }

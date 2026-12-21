@@ -24,14 +24,11 @@ T.Slider {
         }
     }
 
-    handle: Rectangle {
+    handle: ZSurface {
         x: control.leftPadding + control.visualPosition * (control.availableWidth - width)
         y: control.topPadding + control.availableHeight / 2 - height / 2
         implicitWidth: Theme.dp(16)
         implicitHeight: Theme.dp(16)
         radius: width / 2
-        color: ThemeManager.surfaceColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
     }
 }

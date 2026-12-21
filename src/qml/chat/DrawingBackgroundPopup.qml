@@ -72,10 +72,7 @@ ZPopup {
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
     anchors.centerIn: T.Overlay.overlay
 
-    background: Rectangle {
-        color: ThemeManager.surfaceColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
+    background: ZSurface {
         radius: Theme.radiusMedium
     }
 

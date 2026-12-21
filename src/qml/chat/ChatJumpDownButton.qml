@@ -1,7 +1,7 @@
 import QtQuick
 import Zalos
 
-Rectangle {
+ZSurface {
     id: root
     property int newCount: 0
     property bool shown: false
@@ -10,9 +10,6 @@ Rectangle {
     width: Theme.dp(38)
     height: Theme.dp(38)
     radius: Theme.dp(19)
-    color: ThemeManager.surfaceColor
-    border.color: ThemeManager.borderColor
-    border.width: 1
     visible: opacity > 0
     opacity: shown ? 1.0 : 0.0
     scale: shown ? (mouse.pressed ? 0.92 : (mouse.containsMouse ? 1.08 : 1.0)) : 0.6

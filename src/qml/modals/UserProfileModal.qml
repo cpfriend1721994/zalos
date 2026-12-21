@@ -202,7 +202,7 @@ Item {
         }
     }
 
-    Rectangle {
+    ZSurface {
         id: card
         anchors.centerIn: parent
         width: Math.max(0, Math.min(root.width - Theme.dp(32), Math.max(Theme.dp(396), footerRow.implicitWidth + 48)))
@@ -210,9 +210,6 @@ Item {
                 avatarBorder.y + avatarBorder.height + bodyScroll.anchors.topMargin + bodyColumn.implicitHeight + bodyScroll.anchors.bottomMargin))
         Behavior on height { NumberAnimation { duration: 200; easing.type: Easing.OutQuad } }
         radius: Theme.radiusLarge
-        color: ThemeManager.surfaceColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
         clip: true
 
         MouseArea { anchors.fill: parent }

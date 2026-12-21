@@ -675,7 +675,7 @@ T.ApplicationWindow {
         }
     }
 
-    Rectangle {
+    ZSurface {
         id: undoDeleteBar
         objectName: "undoDeleteBar"
         visible: ZaloClient.pendingDeleteConversation !== ""
@@ -686,9 +686,6 @@ T.ApplicationWindow {
         width: Math.min(mainWindow.contentItem.width - Theme.dp(32), undoRow.implicitWidth + Theme.dp(24))
         height: Theme.dp(44)
         radius: Theme.dp(8)
-        color: ThemeManager.surfaceColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
 
         RowLayout {
             id: undoRow
@@ -710,7 +707,7 @@ T.ApplicationWindow {
         }
     }
 
-    Rectangle {
+    ZSurface {
         id: undoRecallBar
         objectName: "undoRecallBar"
         visible: ZaloClient.pendingRecallMessage !== ""
@@ -734,9 +731,6 @@ T.ApplicationWindow {
         width: Math.min(mainWindow.contentItem.width - Theme.dp(32), undoRecallRow.implicitWidth + Theme.dp(24))
         height: Theme.dp(44)
         radius: Theme.dp(8)
-        color: ThemeManager.surfaceColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
 
         RowLayout {
             id: undoRecallRow
@@ -758,7 +752,7 @@ T.ApplicationWindow {
         }
     }
 
-    Rectangle {
+    ZSurface {
         id: noticeBox
         objectName: "noticeBox"
         visible: false
@@ -769,9 +763,6 @@ T.ApplicationWindow {
         width: Math.min(mainWindow.contentItem.width - Theme.dp(32), noticeText.implicitWidth + Theme.dp(32))
         height: noticeText.implicitHeight + Theme.dp(20)
         radius: Theme.dp(8)
-        color: ThemeManager.surfaceColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
 
         ZText {
             id: noticeText

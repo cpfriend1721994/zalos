@@ -46,11 +46,8 @@ Rectangle {
                 onClosed: zoomLoader.active = false
                 Component.onCompleted: zoom.open()
 
-                background: Rectangle {
+                background: ZSurface {
                     radius: Theme.dp(16)
-                    color: ThemeManager.surfaceColor
-                    border.color: ThemeManager.borderColor
-                    border.width: 1
                 }
 
                 contentItem: ColumnLayout {

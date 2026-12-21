@@ -220,10 +220,7 @@ Rectangle {
                          Math.max(160, bar.availableHeight * 0.55))
         padding: 0
         closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent
-        background: Rectangle {
-            color: ThemeManager.surfaceColor
-            border.color: ThemeManager.borderColor
-            border.width: 1
+        background: ZSurface {
         }
         onOpened: searchResultsList.positionViewAtIndex(Math.max(0, bar.hits.length - 1 - bar.cursor),
                                                          ListView.Contain)

@@ -393,15 +393,12 @@ ColumnLayout {
                 }
             }
 
-            Rectangle {
+            ZSurface {
                 id: currentDeviceCard
                 objectName: "currentZalosDeviceRow"
                 Layout.fillWidth: true
                 implicitHeight: currentDevRow.implicitHeight + Theme.dp(16)
                 radius: Theme.radiusSmall
-                color: ThemeManager.surfaceColor
-                border.color: ThemeManager.borderColor
-                border.width: 1
 
                 RowLayout {
                     id: currentDevRow
@@ -494,7 +491,7 @@ ColumnLayout {
             Repeater {
                 id: devicesRepeater
                 model: VariantRowModel { rows: ZaloClient.otherLinkedDeviceRows }
-                delegate: Rectangle {
+                delegate: ZSurface {
                     id: devRow
                     objectName: "linkedDeviceRow"
                     required property bool isCompanion
@@ -536,9 +533,6 @@ ColumnLayout {
                     Layout.fillWidth: true
                     implicitHeight: devRowLayout.implicitHeight + Theme.dp(16)
                     radius: Theme.radiusSmall
-                    color: ThemeManager.surfaceColor
-                    border.color: ThemeManager.borderColor
-                    border.width: 1
 
                     RowLayout {
                         id: devRowLayout

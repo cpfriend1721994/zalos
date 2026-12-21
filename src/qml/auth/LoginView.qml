@@ -154,14 +154,11 @@ Rectangle {
                     }
                 }
 
-                Rectangle {
+                ZSurface {
                     Layout.fillWidth: true
                     Layout.preferredHeight: cardContent.implicitHeight + 40
                     radius: 16
                     id: loginCard
-                    color: ThemeManager.surfaceColor
-                    border.color: ThemeManager.borderColor
-                    border.width: 1
 
                     ColumnLayout {
                         id: cardContent

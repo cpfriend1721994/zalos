@@ -233,7 +233,7 @@ Rectangle {
                             radius: Theme.dp(16)
                         }
 
-                        Rectangle {
+                        ZSurface {
                             anchors.right: slide0Layer.right
                             anchors.rightMargin: Theme.dp(12)
                             anchors.verticalCenter: slide0Layer.verticalCenter
@@ -241,9 +241,6 @@ Rectangle {
                             width: Theme.dp(110)
                             height: Theme.dp(130)
                             radius: Theme.dp(10)
-                            color: ThemeManager.surfaceColor
-                            border.color: ThemeManager.borderColor
-                            border.width: 1
 
                             ColumnLayout {
                                 anchors.fill: parent
@@ -660,14 +657,11 @@ Rectangle {
                         visible: root.currentSlide === 8
                         anchors.fill: parent
 
-                        Rectangle {
+                        ZSurface {
                             anchors.centerIn: parent
                             width: Theme.dp(250)
                             height: Theme.dp(110)
                             radius: Theme.dp(14)
-                            color: ThemeManager.surfaceColor
-                            border.color: ThemeManager.borderColor
-                            border.width: 1
                             id: wlScheduleCard
 
                             ZIcon {

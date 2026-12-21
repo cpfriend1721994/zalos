@@ -3,7 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import Zalos
 
-Rectangle {
+ZSurface {
     id: ecardCard
     required property MessageExtraView extra
     required property string msgId
@@ -19,9 +19,6 @@ Rectangle {
     implicitWidth: Math.min(340, ecardCard.listWidth - 48)
     implicitHeight: ecardCol.implicitHeight + 24
     radius: 12
-    color: ThemeManager.surfaceColor
-    border.color: ThemeManager.borderColor
-    border.width: 1
     function prefetch(): void {
         if (ecardCard.suggest) ZaloClient.stickers.loadBirthdayStickers();
         else if (ecardCard.stickerCount > 0) ZaloClient.prefetchStickers(ecardCard.stickers);

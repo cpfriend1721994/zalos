@@ -3,7 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import Zalos
 
-Rectangle {
+ZSurface {
     id: card
 
     property string title: ""
@@ -29,9 +29,6 @@ Rectangle {
 
     anchors.centerIn: parent
     radius: Theme.dp(12)
-    color: ThemeManager.surfaceColor
-    border.color: ThemeManager.borderColor
-    border.width: 1
 
     MouseArea { anchors.fill: card }
 

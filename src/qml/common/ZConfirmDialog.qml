@@ -35,11 +35,8 @@ ZPopup {
     padding: Theme.spacingLarge
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
 
-    background: Rectangle {
+    background: ZSurface {
         radius: Theme.dp(12)
-        color: ThemeManager.surfaceColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
     }
 
     contentItem: ColumnLayout {

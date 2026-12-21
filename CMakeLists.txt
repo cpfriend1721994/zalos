@@ -630,6 +630,7 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZSwitch.qml
         src/qml/common/ZCheckBox.qml
         src/qml/common/ZRadio.qml
+        src/qml/common/ZSurface.qml
         src/qml/common/ZRoundedImage.qml
         src/qml/common/MediaSource.qml
         src/qml/common/ZSticker.qml

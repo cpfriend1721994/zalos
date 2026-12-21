@@ -3,16 +3,13 @@ import QtQuick
 import QtQuick.Layouts
 import Zalos
 
-Rectangle {
+ZSurface {
     id: draftAttachmentsBar
     required property DraftAttachmentModel rows
     required property int count
     signal removeRequested(int index)
     signal clearRequested()
     implicitHeight: Theme.dp(76)
-    color: ThemeManager.surfaceColor
-    border.color: ThemeManager.borderColor
-    border.width: 1
 
     RowLayout {
         anchors.fill: draftAttachmentsBar

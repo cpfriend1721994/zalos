@@ -3,14 +3,11 @@ import QtQuick
 import QtQuick.Layouts
 import Zalos
 
-Rectangle {
+ZSurface {
     id: replyBar
     signal jumpRequested()
     signal cancelRequested()
     implicitHeight: Theme.dp(48)
-    color: ThemeManager.surfaceColor
-    border.color: ThemeManager.borderColor
-    border.width: 1
     RowLayout {
         anchors.fill: replyBar
         anchors.leftMargin: Theme.dp(14)

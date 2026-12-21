@@ -7,10 +7,7 @@ T.Popup {
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset, implicitContentWidth + leftPadding + rightPadding)
     implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset, implicitContentHeight + topPadding + bottomPadding)
     padding: Theme.dp(12)
-    background: Rectangle {
-        color: ThemeManager.surfaceColor
+    background: ZSurface {
         radius: Theme.dp(8)
-        border.color: ThemeManager.borderColor
-        border.width: 1
     }
 }

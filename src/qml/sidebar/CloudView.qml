@@ -129,13 +129,10 @@ Rectangle {
         anchors.fill: parent
         spacing: 0
 
-        Rectangle {
+        ZSurface {
             id: tabBarFrame
             Layout.fillWidth: true
             Layout.preferredHeight: tabFlick.height + Theme.dp(20)
-            color: ThemeManager.surfaceColor
-            border.color: ThemeManager.borderColor
-            border.width: 1
 
             Flickable {
                 id: tabFlick
