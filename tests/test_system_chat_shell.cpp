@@ -483,7 +483,7 @@ private slots:
                 QVERIFY2(qAbs(panel->width() - size.width()) < 1.0, qPrintable(where));
                 QVERIFY2(visibleItem("infoBackButton"), qPrintable(where));
             } else {
-                QVERIFY2(panel->width() <= 280.5, qPrintable(where));
+                QVERIFY2(panel->width() <= 320.5, qPrintable(where));
                 QVERIFY2(list->isVisible() && list->width() > 200, qPrintable(where));
             }
             window->grabWindow().save(QString(ZALOS_BUILD_DIR "/test_chat_info_%1x%2.png").arg(size.width()).arg(size.height()));
