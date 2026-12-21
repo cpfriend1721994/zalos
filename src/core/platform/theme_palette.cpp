@@ -122,7 +122,7 @@ constexpr ZaloPalette kDarkMidnight{
     .accent = 0xFF2F7BFF, .accentHover = 0xFF5294FF, .accentTonal = 0xFF18365A, .accentTonalText = 0xFF9AC5FF,
     .rail = 0xFF0B121B, .chat = 0xFF0B1420, .surface = 0xFF1B2736, .elevatedSurface = 0xFF263340, .card = 0xFF233244,
     .text = 0xFFF5F7FA, .secondaryText = 0xFF8B9BAE, .border = 0x1AFFFFFF, .bubbleMine = 0xFF2B5278,
-    .bubbleTheir = 0xFF233244, .hover = 0x14FFFFFF, .selected = 0xFF2B5278, .pinned = 0xFF131C27,
+    .bubbleTheir = 0xFF233244, .hover = 0x14FFFFFF, .selected = 0xFF2B5278, .pinned = 0xFF172230,
     .inputFill = 0xFF0B1420, .inputFillHover = 0xFF131D2B, .controlFill = 0xFF161F29, .controlFillHover = 0xFF283644,
     .controlBorder = 0x1FFFFFFF, .mediaPlaceholder = 0xFF202B36, .divider = 0x1AFFFFFF, .placeholder = 0xFF7F91A4,
     .icon = 0xFF8B9BAE, .link = 0xFF6BB1FF, .focusRing = 0xFF5294FF, .railHover = 0x1AFFFFFF, .railSelected = 0x14FFFFFF,

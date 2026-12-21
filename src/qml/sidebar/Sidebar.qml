@@ -233,7 +233,7 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: Theme.dp(32)
                     cornerRadius: Theme.dp(8)
-                    fillColor: ThemeManager.inputFillColor
+                    fillColor: ThemeManager.pinnedColor
                     focusFillColor: ThemeManager.surfaceColor
                     idleBorderColor: "transparent"
                     iconSize: 14

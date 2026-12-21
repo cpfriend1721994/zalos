@@ -636,6 +636,11 @@ private slots:
             client.pins()->applyListForTesting("u-gallery", initialPins, false);
             client.setCurrentNavigationTab("messages");
             shot("chat_" + suffix);
+            if (auto* search = window->findChild<QQuickItem*>("sidebarSearchInput")) {
+                QCOMPARE(search->property("fillColor").value<QColor>(), themeMgr.pinnedColor());
+            } else {
+                QFAIL("sidebarSearchInput missing");
+            }
             if (auto* ml = window->findChild<QQuickItem*>("messageList")) {
                 QVERIFY2(ml->property("atYEnd").toBool(), "the chat must open at its end, bottom margin included");
                 QCOMPARE(ml->property("bottomMargin").toDouble(), 5.0);
