@@ -66,10 +66,9 @@ Item {
     }
     function saveProfile(): void {
         if (root.profileSaving) return;
-        const name = TextUtils.trimmed(nameField.text);
-        const bio = TextUtils.trimmed(statusField.text);
-        const typedDob = TextUtils.trimmed(infoRows.birthdayText);
-        const dob = typedDob === "" ? ZaloClient.profileDob : typedDob;
+        const name = nameField.text;
+        const bio = statusField.text;
+        const dob = infoRows.birthdayText === "" ? ZaloClient.profileDob : infoRows.birthdayText;
         const gender = infoRows.genderValue;
         if (name === ZaloClient.profileDisplayName && gender === ZaloClient.profileGender
                 && dob === ZaloClient.profileDob && bio === ZaloClient.profileBio) {
