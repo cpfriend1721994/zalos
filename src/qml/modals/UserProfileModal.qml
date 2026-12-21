@@ -327,32 +327,6 @@ Item {
         }
 
         Rectangle {
-            visible: ZaloClient.profileIsSelf && root.isEditing
-            anchors.right: coverArea.right
-            anchors.bottom: coverArea.bottom
-            anchors.margins: Theme.dp(10)
-            z: 3
-            width: Theme.dp(28)
-            height: Theme.dp(28)
-            radius: width / 2
-            color: coverInfoMouse.containsMouse ? "#8C000000" : "#66000000"
-            ZIcon { anchors.centerIn: parent; name: "photo_camera"; size: 15; color: "#FFFFFF" }
-            MouseArea {
-                id: coverInfoMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: coverTip.show(3000)
-                ZTip {
-                    id: coverTip
-                    shown: coverInfoMouse.containsMouse
-                    text: I18n.t("Ảnh bìa chỉ đổi được trong ứng dụng Zalo trên điện thoại",
-                                     "The cover photo can only be changed in the Zalo phone app")
-                }
-            }
-        }
-
-        Rectangle {
             id: avatarBorder
             anchors.left: card.left
             anchors.leftMargin: Theme.dp(20)
@@ -598,6 +572,16 @@ Item {
                             }
                         }
                     }
+                }
+
+                ZText {
+                    visible: ZaloClient.profileIsSelf && root.isEditing
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Theme.fontCaption
+                    color: ThemeManager.secondaryTextColor
+                    text: I18n.t("Ảnh bìa chỉ đổi được trong ứng dụng Zalo trên điện thoại.",
+                                 "The cover photo can only be changed in the Zalo app on your phone.")
                 }
 
                 RowLayout {
