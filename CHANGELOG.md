@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **New Flat Design:** areas are now set apart by colour and spacing instead of lines, so the window looks calmer and content stands out. The conversation list, chat, info panel and Settings no longer draw borders between them, message bubbles and cards lose their outlines, and the pinned message bar stays solid in every theme. Settings is regrouped into clearer sections. Popup outlines and the dividers between rows and menu items stay.
+- **New Flat Design:** areas are now set apart by colour and spacing instead of lines, so the window looks calmer and content stands out. The conversation list, chat, info panel and Settings no longer draw borders between them, message bubbles and cards lose their outlines, and the pinned message bar stays solid in every theme. Settings is regrouped into clearer sections. The light Standard and High contrast themes put white cards on an off-white background, so Settings rows stand out again and the conversation list and info panel are less glaring. The call screen, Kiki and zBusiness follow the same look. Popup outlines and the dividers between rows and menu items stay.
 - **Bundled FFmpeg 9.1:** the video and audio libraries in the packages move from FFmpeg 9.0.2 to 9.1.
 - **Bundled kimageformats 6.33:** the JPEG XL image plugin moves from kimageformats 6.24.0 to 6.33.0.
 - **Bundled GLib 2.90.3 (x86_64):** x86_64 packages ship GLib 2.90.3 instead of the system GLib, which includes upstream security fixes. The bundle is built on Ubuntu 22.04, so it needs no newer glibc than 2.35. aarch64 packages keep the system GLib.
@@ -29,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Sign-In Device Shown as Windows:** Zalo no longer reports a new Zalos sign-in as coming from Windows. Zalos now identifies itself as Chrome on Linux, with a Chrome version that keeps up with current releases. Sessions you are already signed in to keep working as before; sign out and scan the QR code again to see Linux in Zalo ([#93](https://github.com/cpfriend1721994/zalos/issues/93)).
+- **Custom Accent Colour Popup:** the popup sizes itself to its content and stays inside the window instead of running past the right edge.
+- **Call Screen in Light Themes:** on a call without video, the caller name, call status and corner buttons use the theme's text and button colours, so they stay readable on a light background. When a call ends, the dark shade and button bar at the bottom are hidden.
+- **zBusiness Package Card:** an inactive package no longer shows white text on a light card, and the benefit check marks are no longer white circles in dark themes. The package name follows the app language right after you switch it.
+- **First zBusiness Catalog:** the add-catalog button appears when you have no catalog yet, even if your package allows only one.
 - **Drafts in Locked Groups:** in a group where only admins can send messages, or one you were removed from or that was disbanded, typing while the message list has focus no longer creates a hidden "[Draft]" that can't be removed. A draft saved before the group was locked is cleared when the lock is detected (#94).
 - **Call Timer:** the call duration no longer wraps after 99 minutes.
 - **Screenshot Language:** screenshot notices follow the app language instead of always using Vietnamese.
