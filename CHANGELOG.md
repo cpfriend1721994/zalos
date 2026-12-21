@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Select Several Conversations:** right-click a conversation and choose "Chọn nhiều hội thoại", or Ctrl+click it, to select up to 5 conversations. Your selection stays while you switch tabs, filters or search. Right-click a selected row or press "Thao tác" to pin or unpin, mark as read or unread, mute or unmute, add or remove a label, move to or from Other conversations, or delete them all at once. The menu only offers what applies to the selection: when every selected conversation is pinned it offers only unpin, and when they are all muted it offers only unmute. Deleting asks for confirmation first, and one Undo brings back every deleted conversation. If some conversations can't be changed, one notice says how many.
 - **Sync Progress in the Chat List:** while history syncs from your phone, or while a backup is being exported or imported, a small card under the conversation search shows what is happening and how far it has got, even after you close Settings. It tells you when to confirm on your phone, and clicking it opens the sync settings again.
+- **Link Previews in Conversation Info:** the full Links list has a button in its top corner that shows or hides a preview image for every link that has one.
 - **Optional System SQLite:** build with `-DZALOS_SYSTEM_SQLITE=ON` to link the system SQLite (3.45.0 or newer, built with FTS5) instead of the bundled 3.55.0. It is off by default, so AppImage, deb and rpm packages stay self-contained.
 
 ### Changed
@@ -31,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Conversation Info Photos/Videos:** the full Photos/Videos list shows 4 items per row again instead of 3.
+- **Conversation Info Files:** each file in the full Files list shows a coloured tile with its type (PDF, DOCX, XLSX…), plus its size and date, like file cards in the chat.
 - **Sign-In Device Shown as Windows:** Zalo no longer reports a new Zalos sign-in as coming from Windows. Zalos now identifies itself as Chrome on Linux, with a Chrome version that keeps up with current releases. Sessions you are already signed in to keep working as before; sign out and scan the QR code again to see Linux in Zalo ([#93](https://github.com/cpfriend1721994/zalos/issues/93)).
 - **Custom Accent Colour Popup:** the popup sizes itself to its content and stays inside the window instead of running past the right edge.
 - **Call Screen in Light Themes:** on a call without video, the caller name, call status and corner buttons use the theme's text and button colours, so they stay readable on a light background. When a call ends, the dark shade and button bar at the bottom are hidden.

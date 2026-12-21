@@ -18,6 +18,7 @@ Item {
 
     property bool searchOpen: false
     property string searchQuery: ""
+    property bool linkPreviews: false
 
     signal backRequested()
     signal addReminderRequested()
@@ -148,6 +149,18 @@ Item {
                     iconSize: 18
                     tooltip: I18n.t("Thêm nhắc hẹn", "Add reminder")
                     onClicked: detail.addReminderRequested()
+                }
+
+                ZIconButton {
+                    objectName: "infoDetailLinkPreviews"
+                    visible: detail.section === "links" && !detail.searchOpen && detail.sharedStore.hasLinkPreviews
+                    iconName: "image"
+                    iconSize: 18
+                    highlighted: detail.linkPreviews
+                    iconColor: detail.linkPreviews ? Theme.zaloBlue : ThemeManager.textColor
+                    tooltip: detail.linkPreviews ? I18n.t("Ẩn xem trước link", "Hide link previews")
+                                                 : I18n.t("Xem trước tất cả link", "Show link previews")
+                    onClicked: detail.linkPreviews = !detail.linkPreviews
                 }
 
                 ZIconButton {
@@ -349,9 +362,10 @@ Item {
                 visible: detail.section === "media" && detail.filteredModel.count > 0
                 anchors.fill: parent
                 anchors.margins: Theme.dp(12)
+                anchors.rightMargin: Theme.dp(12) - mediaGrid.gap
                 readonly property int cols: 4
                 readonly property int gap: Theme.dp(4)
-                cellWidth: Math.floor((width + gap) / cols)
+                cellWidth: Math.floor(width / cols)
                 cellHeight: cellWidth
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -416,21 +430,56 @@ Item {
                     id: fileItem
                     required property string title
                     required property string url
+                    required property string ext
+                    required property string fileSizeText
+                    required property string timeText
+                    readonly property string metaText: fileItem.fileSizeText !== "" && fileItem.timeText !== ""
+                                                       ? fileItem.fileSizeText + " · " + fileItem.timeText
+                                                       : fileItem.fileSizeText + fileItem.timeText
                     width: filesList.width
-                    height: Theme.dp(44)
+                    height: Theme.dp(52)
                     radius: Theme.dp(6)
                     color: fileMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: Theme.dp(10)
+                        anchors.leftMargin: Theme.dp(8)
                         anchors.rightMargin: Theme.dp(10)
                         spacing: Theme.dp(10)
-                        ZIcon { name: "file"; size: 16; color: Theme.zaloBlue }
-                        ZText {
+                        Rectangle {
+                            id: fileTypeTile
+                            objectName: "infoFileTypeTile"
+                            Layout.preferredWidth: Theme.dp(32)
+                            Layout.preferredHeight: Theme.dp(38)
+                            radius: Theme.dp(5)
+                            color: Theme.fileTypeColor(fileItem.ext)
+                            ZText {
+                                anchors.centerIn: parent
+                                width: fileTypeTile.width - Theme.dp(4)
+                                horizontalAlignment: Text.AlignHCenter
+                                text: TextUtils.substring(TextUtils.upper(fileItem.ext !== "" ? fileItem.ext : "file"), 0, 4)
+                                color: "#FFFFFF"
+                                font.pixelSize: Theme.fontTiny
+                                font.weight: Font.DemiBold
+                                elide: Text.ElideRight
+                            }
+                        }
+                        ColumnLayout {
                             Layout.fillWidth: true
-                            text: fileItem.title
-                            elide: Text.ElideMiddle
-                            font.pixelSize: Theme.fontBody
+                            spacing: 1
+                            ZText {
+                                Layout.fillWidth: true
+                                text: fileItem.title
+                                elide: Text.ElideMiddle
+                                font.pixelSize: Theme.fontBody
+                            }
+                            ZText {
+                                Layout.fillWidth: true
+                                visible: fileItem.metaText !== ""
+                                text: fileItem.metaText
+                                elide: Text.ElideRight
+                                font.pixelSize: Theme.fontCaption
+                                color: ThemeManager.secondaryTextColor
+                            }
                         }
                     }
                     MouseArea {
@@ -458,12 +507,41 @@ Item {
                     id: linkItem
                     required property string title
                     required property string url
+                    required property string thumb
+                    readonly property bool showPreview: detail.linkPreviews && linkItem.thumb !== "" && linkPreviewImg.status !== Image.Error
                     width: linksList.width
-                    height: Math.max(Theme.dp(46), linkCol.implicitHeight + Theme.dp(10))
+                    height: (linkItem.showPreview ? linkPreviewBox.height + Theme.dp(6) : 0)
+                            + Math.max(Theme.dp(46), linkCol.implicitHeight + Theme.dp(10))
                     radius: Theme.dp(6)
                     color: linkMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                    Rectangle {
+                        id: linkPreviewBox
+                        objectName: "infoLinkPreview"
+                        visible: linkItem.showPreview
+                        anchors.top: linkItem.top
+                        anchors.left: linkItem.left
+                        anchors.right: linkItem.right
+                        anchors.topMargin: Theme.dp(6)
+                        anchors.leftMargin: Theme.dp(6)
+                        anchors.rightMargin: Theme.dp(6)
+                        height: Math.round(width * 9 / 16)
+                        radius: Theme.dp(6)
+                        color: Theme.mediaPlaceholder
+                        clip: true
+                        Image {
+                            id: linkPreviewImg
+                            anchors.fill: parent
+                            source: detail.linkPreviews && linkItem.thumb !== "" ? MediaSource.toSource(linkItem.thumb) : ""
+                            asynchronous: true
+                            fillMode: Image.PreserveAspectCrop
+                            sourceSize.width: 480
+                        }
+                    }
                     RowLayout {
-                        anchors.fill: parent
+                        anchors.left: linkItem.left
+                        anchors.right: linkItem.right
+                        anchors.bottom: linkItem.bottom
+                        height: Math.max(Theme.dp(46), linkCol.implicitHeight + Theme.dp(10))
                         anchors.leftMargin: Theme.dp(10)
                         anchors.rightMargin: Theme.dp(10)
                         spacing: Theme.dp(10)

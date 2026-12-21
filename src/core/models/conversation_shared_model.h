@@ -45,6 +45,7 @@ class ConversationSharedModel : public QAbstractListModel {
     Q_OBJECT
     Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
     Q_PROPERTY(bool english READ english WRITE setEnglish NOTIFY englishChanged FINAL)
+    Q_PROPERTY(bool hasLinkPreviews READ hasLinkPreviews NOTIFY linkPreviewsChanged FINAL)
 
 public:
     enum Roles {
@@ -81,6 +82,7 @@ public:
     int count() const { return int(m_items.size()); }
     bool english() const { return m_english; }
     void setEnglish(bool english);
+    bool hasLinkPreviews() const { return m_hasLinkPreviews; }
 
     Q_INVOKABLE void setCategoryItems(const QString& category, const QVariantList& items);
     Q_INVOKABLE void clear();
@@ -104,6 +106,7 @@ signals:
     void countChanged();
     void englishChanged();
     void categoryCountsChanged();
+    void linkPreviewsChanged();
 
 private:
     void publishAll(QVector<ConversationSharedItem> next);
@@ -112,6 +115,7 @@ private:
     QVector<ConversationSharedItem> m_items;
     QHash<QString, int> m_categoryCounts;
     bool m_english{false};
+    bool m_hasLinkPreviews{false};
 };
 
 class ConversationSharedFilterModel : public QSortFilterProxyModel {

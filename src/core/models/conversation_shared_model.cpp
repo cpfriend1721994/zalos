@@ -330,6 +330,10 @@ void ConversationSharedModel::clear() {
     endResetModel();
     emit countChanged();
     emit categoryCountsChanged();
+    if (m_hasLinkPreviews) {
+        m_hasLinkPreviews = false;
+        emit linkPreviewsChanged();
+    }
 }
 
 int ConversationSharedModel::countForCategory(const QString& category) const {
@@ -621,8 +625,14 @@ void ConversationSharedModel::publishAll(QVector<ConversationSharedItem> next) {
 
 void ConversationSharedModel::updateCategoryCounts() {
     m_categoryCounts.clear();
+    bool previews = false;
     for (const ConversationSharedItem& item : std::as_const(m_items)) {
         if (!item.category.isEmpty()) ++m_categoryCounts[item.category];
+        if (!previews && item.category == QLatin1String("links") && !item.thumb.isEmpty()) previews = true;
+    }
+    if (previews != m_hasLinkPreviews) {
+        m_hasLinkPreviews = previews;
+        emit linkPreviewsChanged();
     }
 }
 

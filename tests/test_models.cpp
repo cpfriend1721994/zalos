@@ -14,6 +14,7 @@
 #include "models/emoji_catalog.h"
 #include "models/cloud_items_model.h"
 #include "models/variant_row_model.h"
+#include "models/conversation_shared_model.h"
 #include "models/message_splitter.h"
 #include "views/chat_suggest_views.h"
 #include "views/message_extra_views.h"
@@ -108,6 +109,38 @@ class TestModels : public QObject {
     Q_OBJECT
 
 private slots:
+    void testSharedModelLinkPreviewsAndFileExtension() {
+        ConversationSharedModel shared;
+        QSignalSpy previews(&shared, &ConversationSharedModel::linkPreviewsChanged);
+        QVERIFY(!shared.hasLinkPreviews());
+        shared.setCategoryItems("links", {QVariantMap{{"msgId", "l1"}, {"url", "https://example.org/a"}, {"title", "A"}}});
+        QVERIFY(!shared.hasLinkPreviews());
+        QCOMPARE(previews.count(), 0);
+        shared.setCategoryItems("links", {QVariantMap{{"msgId", "l1"}, {"url", "https://example.org/a"}, {"title", "A"}},
+                                          QVariantMap{{"msgId", "l2"}, {"url", "https://example.org/b"}, {"title", "B"},
+                                                      {"thumb", "https://example.org/b.jpg"}}});
+        QVERIFY(shared.hasLinkPreviews());
+        QCOMPARE(previews.count(), 1);
+        shared.setCategoryItems("media", {QVariantMap{{"msgId", "m1"}, {"thumb", "https://example.org/m.jpg"}, {"isVideo", false}}});
+        QVERIFY(shared.hasLinkPreviews());
+        QCOMPARE(previews.count(), 1);
+        shared.setCategoryItems("links", {});
+        QVERIFY(!shared.hasLinkPreviews());
+        QCOMPARE(previews.count(), 2);
+
+        shared.setCategoryItems("files", {QVariantMap{{"msgId", "f1"}, {"title", "report.PDF"}, {"url", "https://example.org/f"},
+                                                      {"fileSize", 2048}}});
+        int row = -1;
+        for (int i = 0; i < shared.rowCount(); ++i) {
+            if (shared.msgIdAt(i) == QLatin1String("f1")) row = i;
+        }
+        QVERIFY(row >= 0);
+        QCOMPARE(shared.data(shared.index(row), ConversationSharedModel::ExtRole).toString().toLower(), QString("pdf"));
+        QVERIFY(!shared.data(shared.index(row), ConversationSharedModel::FileSizeTextRole).toString().isEmpty());
+        shared.clear();
+        QVERIFY(!shared.hasLinkPreviews());
+    }
+
     void testSetSenderRefreshesPresentationAndRuns() {
         MessageModel model;
         loadImageRun(model, QStringLiteral("c-run"), 6);

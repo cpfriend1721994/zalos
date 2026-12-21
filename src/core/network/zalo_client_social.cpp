@@ -2983,6 +2983,7 @@ void ZaloClient::fetchConversationSharedMedia(const QString& convId) {
                     if (srcUrl.isEmpty()) continue;
                     entry["title"] = title.isEmpty() ? srcUrl : title;
                     entry["url"] = srcUrl;
+                    if (!thumb.isEmpty()) entry["thumb"] = thumb;
                     linkList.append(entry);
                 }
             }
