@@ -1,4 +1,4 @@
-#include <QtTest>
+#include <QTest>
 #include "network/qr_encoder.h"
 
 #include <array>

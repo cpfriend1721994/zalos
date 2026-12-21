@@ -4,7 +4,7 @@
 #include "serial_worker.h"
 
 #include <QElapsedTimer>
-#include <QtTest>
+#include <QTest>
 
 #include <atomic>
 #include <chrono>

@@ -1,4 +1,4 @@
-#include <QtTest>
+#include <QTest>
 
 #include "network/ws_frame_codec.h"
 #include "network/ws_handshake.h"

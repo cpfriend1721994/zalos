@@ -3,7 +3,7 @@
 #include "jitter.h"
 #include "playout.h"
 
-#include <QtTest>
+#include <QTest>
 
 using namespace zcall::audio;
 using namespace zcall::audio::test;

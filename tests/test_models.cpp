@@ -1,4 +1,4 @@
-#include <QtTest>
+#include <QTest>
 #include <QDateTime>
 #include <QSignalSpy>
 #include <QStandardPaths>

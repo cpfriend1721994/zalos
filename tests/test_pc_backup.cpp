@@ -1,4 +1,4 @@
-#include <QtTest>
+#include <QTest>
 #include <QProcess>
 #include <QTemporaryDir>
 #include <QFile>

@@ -6,7 +6,7 @@
 #include "log.h"
 
 #include <QTemporaryDir>
-#include <QtTest>
+#include <QTest>
 #include <cmath>
 
 using namespace zcall::audio;

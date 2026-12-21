@@ -6,7 +6,7 @@
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QThreadPool>
-#include <QtTest>
+#include <QTest>
 
 #include <cstdio>
 #include <cstdlib>

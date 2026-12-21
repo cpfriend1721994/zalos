@@ -1,4 +1,4 @@
-#include <QtTest>
+#include <QTest>
 #include <QDBusArgument>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>

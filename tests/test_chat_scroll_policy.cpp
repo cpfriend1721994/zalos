@@ -1,5 +1,5 @@
 #include <QSignalSpy>
-#include <QtTest>
+#include <QTest>
 #include "views/chat_scroll_views.h"
 
 using Zalos::Core::Views::ChatScrollPolicy;

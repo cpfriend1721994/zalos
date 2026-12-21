@@ -2,7 +2,7 @@
 #include "options.h"
 #include "wire.h"
 
-#include <QtTest>
+#include <QTest>
 
 using namespace zcall::audio;
 

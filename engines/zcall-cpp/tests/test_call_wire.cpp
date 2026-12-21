@@ -17,7 +17,7 @@
 #include "wire/video.h"
 #include "wire/zrtp_packet.h"
 
-#include <QtTest>
+#include <QTest>
 
 using namespace zcall;
 using namespace zcall::test;

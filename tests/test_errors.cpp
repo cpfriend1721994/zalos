@@ -1,4 +1,4 @@
-#include <QtTest>
+#include <QTest>
 
 #include "network/error_catalog.h"
 #include "network/in_flight_keys.h"

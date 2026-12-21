@@ -1,4 +1,4 @@
-#include <QtTest>
+#include <QTest>
 
 #include "network/realtime_socket.h"
 #include "network/ws_frame_codec.h"
