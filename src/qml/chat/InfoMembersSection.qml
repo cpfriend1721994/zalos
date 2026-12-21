@@ -25,6 +25,8 @@ ColumnLayout {
         id: membersLoadingRow
         visible: section.membersCount === 0
         Layout.fillWidth: true
+        Layout.leftMargin: Theme.dp(4)
+        Layout.rightMargin: Theme.dp(4)
         spacing: Theme.dp(8)
         ZBusyIndicator {
             visible: ZaloClient.isLoggedIn && ZaloClient.currentConversationMemberCount > 0

@@ -17,6 +17,8 @@ ColumnLayout {
 
     InfoSectionHeader {
         objectName: "infoSectionMedia"
+        Layout.leftMargin: Theme.dp(12)
+        Layout.rightMargin: Theme.dp(12)
         iconName: "image"
         title: I18n.t("Ảnh/Video", "Photos/Videos")
         count: previews.sharedMediaCount
@@ -25,6 +27,8 @@ ColumnLayout {
     GridLayout {
         visible: previews.sharedMediaCount > 0
         Layout.fillWidth: true
+        Layout.leftMargin: Theme.dp(16)
+        Layout.rightMargin: Theme.dp(16)
         columns: 4
         columnSpacing: 4
         rowSpacing: 4
@@ -79,6 +83,8 @@ ColumnLayout {
     }
 
     Rectangle {
+        Layout.leftMargin: Theme.dp(8)
+        Layout.rightMargin: Theme.dp(8)
         Layout.fillWidth: true
         Layout.topMargin: 8
         Layout.bottomMargin: 8
@@ -88,6 +94,8 @@ ColumnLayout {
 
     InfoSectionHeader {
         objectName: "infoSectionFiles"
+        Layout.leftMargin: Theme.dp(12)
+        Layout.rightMargin: Theme.dp(12)
         iconName: "file"
         title: I18n.t("File", "Files")
         count: previews.sharedFilesCount
@@ -103,6 +111,8 @@ ColumnLayout {
                 source: previews.sharedFiles[fileLine.index] || ({})
             }
             Layout.fillWidth: true
+            Layout.leftMargin: Theme.dp(16)
+            Layout.rightMargin: Theme.dp(16)
             text: fileView.title
             elide: Text.ElideMiddle
             font.pixelSize: Theme.fontSmall
@@ -115,6 +125,8 @@ ColumnLayout {
     }
 
     Rectangle {
+        Layout.leftMargin: Theme.dp(8)
+        Layout.rightMargin: Theme.dp(8)
         Layout.fillWidth: true
         Layout.topMargin: 8
         Layout.bottomMargin: 8
@@ -124,6 +136,8 @@ ColumnLayout {
 
     InfoSectionHeader {
         objectName: "infoSectionLinks"
+        Layout.leftMargin: Theme.dp(12)
+        Layout.rightMargin: Theme.dp(12)
         iconName: "link"
         title: I18n.t("Link", "Links")
         count: previews.sharedLinksCount
@@ -139,6 +153,8 @@ ColumnLayout {
                 source: previews.sharedLinks[linkLine.index] || ({})
             }
             Layout.fillWidth: true
+            Layout.leftMargin: Theme.dp(16)
+            Layout.rightMargin: Theme.dp(16)
             text: linkView.title
             elide: Text.ElideRight
             font.pixelSize: Theme.fontSmall

@@ -849,7 +849,6 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.leftMargin: root.compactWindow ? 0 : 1
         spacing: 0
 
         ZScrollView {
@@ -859,8 +858,6 @@ Rectangle {
             visible: root.detailSection === ""
             Layout.fillWidth: true
             Layout.fillHeight: true
-            leftPadding: Theme.dp(8)
-            rightPadding: Theme.dp(8)
             clip: true
             contentWidth: availableWidth
 
@@ -1158,6 +1155,8 @@ Rectangle {
 
                 Rectangle {
                     visible: root.hasConversation && !ZaloClient.currentConversationIsCloud && !ZaloClient.currentConversationIsOfficial
+                    Layout.leftMargin: Theme.dp(8)
+                    Layout.rightMargin: Theme.dp(8)
                     Layout.fillWidth: true
                     Layout.preferredHeight: 1
                     color: ThemeManager.borderColor
@@ -1167,7 +1166,7 @@ Rectangle {
                     objectName: "autoDeleteSection"
                     visible: root.hasConversation && !ZaloClient.currentConversationIsCloud && !ZaloClient.currentConversationIsOfficial
                     Layout.fillWidth: true
-                    Layout.leftMargin: Theme.dp(20)
+                    Layout.leftMargin: Theme.dp(16)
                     Layout.rightMargin: Theme.dp(16)
                     spacing: Theme.dp(8)
 
@@ -1190,6 +1189,8 @@ Rectangle {
 
                 Rectangle {
                     visible: root.hasConversation
+                    Layout.leftMargin: Theme.dp(8)
+                    Layout.rightMargin: Theme.dp(8)
                     Layout.fillWidth: true
                     Layout.preferredHeight: 1
                     color: ThemeManager.borderColor
@@ -1198,8 +1199,8 @@ Rectangle {
                 ColumnLayout {
                     visible: root.hasConversation
                     Layout.fillWidth: true
-                    Layout.leftMargin: Theme.dp(16)
-                    Layout.rightMargin: Theme.dp(16)
+                    Layout.leftMargin: Theme.dp(12)
+                    Layout.rightMargin: Theme.dp(12)
                     spacing: Theme.dp(6)
 
                     InfoSectionHeader {
@@ -1296,6 +1297,8 @@ Rectangle {
 
                 Rectangle {
                     visible: ZaloClient.currentConversationIsGroup && root.hasConversation
+                    Layout.leftMargin: Theme.dp(8)
+                    Layout.rightMargin: Theme.dp(8)
                     Layout.fillWidth: true
                     Layout.preferredHeight: 1
                     color: ThemeManager.borderColor
@@ -1304,8 +1307,8 @@ Rectangle {
                 InfoMembersSection {
                     visible: ZaloClient.currentConversationIsGroup && root.hasConversation
                     Layout.fillWidth: true
-                    Layout.leftMargin: Theme.dp(16)
-                    Layout.rightMargin: Theme.dp(16)
+                    Layout.leftMargin: Theme.dp(12)
+                    Layout.rightMargin: Theme.dp(12)
                     memberPreview: root.memberPreview
                     membersCount: root.membersCount
                     myRole: root.myRole
@@ -1317,6 +1320,8 @@ Rectangle {
                 }
 
                 Rectangle {
+                    Layout.leftMargin: Theme.dp(8)
+                    Layout.rightMargin: Theme.dp(8)
                     Layout.fillWidth: true
                     Layout.preferredHeight: 1
                     color: ThemeManager.borderColor
@@ -1325,8 +1330,6 @@ Rectangle {
                 InfoSharedPreviews {
                     visible: root.hasConversation
                     Layout.fillWidth: true
-                    Layout.leftMargin: Theme.dp(16)
-                    Layout.rightMargin: Theme.dp(16)
                     sharedMedia: root.sharedMedia
                     sharedFiles: root.sharedFiles
                     sharedLinks: root.sharedLinks
