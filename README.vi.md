@@ -27,7 +27,7 @@
 **Zalos** là ứng dụng mã nguồn mở dành cho Zalo trên Linux, được xây dựng bằng C++20 và Qt 6 QML, kết hợp giữa **hiệu năng cao** (high performance) và **dung lượng siêu nhẹ** (ultra-lightweight):
 
 - **Độc lập & Gọn nhẹ:** Gói cài đặt nhỏ (`~27 MB` `.deb` / `.rpm` / `.pkg.tar.zst`, `~41 MB` `AppImage`) kèm sẵn runtime Qt 6.12.1 LTS biên dịch QML AOT, không cần Qt hệ thống trên mọi distro, cùng mức RAM tối giản chỉ **~40–65 MB** (tiết kiệm hơn 90% bộ nhớ so với 450–1.800+ MB của bản Electron).
-- **Hiệu năng cao (High performance):** Khởi động tức thì dưới 0,5 giây, giao diện QML biên dịch trước thành mã máy C++ (`-DZALOS_QML_AOT=ON`), hiển thị đủ emoji màu (font fallback CBDT tích hợp) và hiệu ứng bo góc/làm mờ `MultiEffect`, giải mã mã hóa đa luồng C++ và phát đa phương tiện FFmpeg 9.0.2 LGPL tối giản (H.264/AAC/MP3) tích hợp sẵn.
+- **Hiệu năng cao (High performance):** Khởi động tức thì dưới 0,5 giây, giao diện QML biên dịch trước thành mã máy C++ (`-DZALOS_QML_AOT=ON`), hiển thị đủ emoji màu (font Twemoji màu tích hợp) và hiệu ứng bo góc/làm mờ `MultiEffect`, giải mã mã hóa đa luồng C++ và phát đa phương tiện FFmpeg 9.1 LGPL tối giản (H.264/AAC/MP3) tích hợp sẵn.
 - **Tự nhiên trên Linux:** Chạy mượt mà trên cả Wayland và X11, tự động đồng bộ giao diện sáng/tối theo hệ thống (kể cả các loại nút, cả trạng thái vô hiệu hóa), tích hợp khay hệ thống và hỗ trợ bộ gõ tiếng Việt Fcitx5 / IBus.
 
 ### ⚡ So sánh hiệu năng & tài nguyên thực tế
@@ -78,7 +78,7 @@
 
 ## 📥 Cài đặt
 
-Phiên bản hiện tại: **v1.6.5**.
+Phiên bản hiện tại: **v1.7.0**.
 
 Chọn gói theo bản phân phối của bạn. Mỗi bản phát hành được build trên bản phân phối **cũ nhất** mà nó hỗ trợ.
 Trước mỗi bản phát hành, kiểm tra cài đặt sạch được chạy cục bộ trong container trên bản cũ nhất và mới nhất (kể cả cài tối giản không kèm gói tùy chọn). CI build và phát hành các gói.
@@ -166,7 +166,7 @@ wget -O Zalos.AppImage "$URL"
 chmod +x Zalos.AppImage
 ./Zalos.AppImage
 ```
-AppImage (~41 MB) đóng gói sẵn runtime Qt 6.12.1 LTS biên dịch QML AOT, font emoji màu fallback và FFmpeg 9.0.2 LGPL tối giản — hoàn toàn không cần Qt hệ thống (chạy trơn tru trên Ubuntu 22.04+, Debian 12+, Fedora, openSUSE, Arch với `glibc ≥ 2.35`).
+AppImage (~41 MB) đóng gói sẵn runtime Qt 6.12.1 LTS biên dịch QML AOT, font emoji màu fallback và FFmpeg 9.1 LGPL tối giản — hoàn toàn không cần Qt hệ thống (chạy trơn tru trên Ubuntu 22.04+, Debian 12+, Fedora, openSUSE, Arch với `glibc ≥ 2.35`).
 
 Ghi chú thêm về cách dùng AppImage (sandbox Firejail, cập nhật bằng AppImageUpdate, tích hợp menu qua appimaged) có tại trang AppImage hub: https://appimage.github.io/Zalos/
 
@@ -194,7 +194,7 @@ Tệp AppImage được ghi vào `dist/`. Các gói `.deb`, `.rpm`, `.pkg.tar.zs
 ## 🧩 Thành phần bên thứ ba
 
 * Qt 6.12.1 LTS ([LGPLv3](https://www.gnu.org/licenses/lgpl-3.0.html)): đóng gói sẵn trong AppImage, `.deb`, `.rpm` và `.pkg.tar.zst`; mã nguồn tại https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/ (xem [Qt và FFmpeg: thay thế thư viện](#qt-và-ffmpeg-thay-thế-thư-viện))
-* FFmpeg 9.0.2 bản rút gọn ([LGPL](https://ffmpeg.org/legal.html)): phát đa phương tiện, đi cùng Qt Multimedia; mã nguồn tại https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
+* FFmpeg 9.1 bản rút gọn ([LGPL](https://ffmpeg.org/legal.html)): phát đa phương tiện, đi cùng Qt Multimedia; mã nguồn tại https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
 * OpenSSL 3 ([Apache License 2.0](https://www.openssl.org/source/license.html)): thư viện hệ thống, nạp lúc chạy
 * zlib ([zlib License](https://zlib.net/zlib_license.html)): thư viện hệ thống
 * libcurl ([curl License](https://curl.se/docs/copyright.html)): tải ảnh, tệp và bản xem trước liên kết; thư viện hệ thống, nạp lúc chạy (Snap có sẵn)
@@ -211,7 +211,7 @@ Tệp AppImage được ghi vào `dist/`. Các gói `.deb`, `.rpm`, `.pkg.tar.zs
 * OpenH264 ([BSD 2-Clause](https://github.com/cisco/openh264/blob/master/LICENSE)): video cuộc gọi; không đóng gói trong `.deb`, `.rpm`, `.pkg.tar.zst` hay AppImage (dùng bản của hệ thống), còn Snap có sẵn `libopenh264-8`
 * libpulse ([LGPL 2.1 trở lên](https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/blob/master/LICENSE)): thu và phát âm thanh, nạp lúc chạy
 * Noto Sans ([SIL Open Font License 1.1](https://openfontlicense.org/)): font giao diện, `assets/fonts/`
-* Twemoji ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)): hình emoji của font emoji màu dự phòng `assets/fonts/TwemojiMozilla.ttf` (bản Mozilla của Twemoji, COLR v0)
+* Twemoji ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)): hình emoji của font emoji màu dự phòng `assets/fonts/TwemojiMozilla.ttf` (Twemoji 17.0.3 từ jdecked/twemoji, COLR v0 dựng bằng công cụ twemoji-colr của Mozilla)
 * ICU 73 (`libicu*.so.73`, do Qt 6.12.1 đóng gói): [Unicode-3.0 / giấy phép ICU](https://www.unicode.org/license.txt)
 * libva 2.20 và libva-drm (MIT): Qt Multimedia dùng, đã đóng gói; libdrm lấy từ hệ thống
 * libxcb, xcb-util và libXext (MIT), GLib gthread (LGPL-2.1 trở lên): đi kèm Qt
@@ -219,14 +219,14 @@ Tệp AppImage được ghi vào `dist/`. Các gói `.deb`, `.rpm`, `.pkg.tar.zs
 
 ### Qt và FFmpeg: thay thế thư viện
 
-Qt 6.12.1 và FFmpeg 9.0.2 là thư viện LGPL. Đây là các file thư viện dùng chung riêng biệt, nên bạn có thể thay bằng bản tự build của đúng phiên bản (Qt 6.12.x, FFmpeg ABI 9). Mã QML biên dịch AOT phụ thuộc phiên bản minor của Qt, nên bản thay thế phải là Qt 6.12.x.
+Qt 6.12.1 và FFmpeg 9.1 là thư viện LGPL. Đây là các file thư viện dùng chung riêng biệt, nên bạn có thể thay bằng bản tự build của đúng phiên bản (Qt 6.12.x, FFmpeg ABI 9). Mã QML biên dịch AOT phụ thuộc phiên bản minor của Qt, nên bản thay thế phải là Qt 6.12.x.
 
 * `.deb`: thư viện nằm ở `/usr/lib/zalos/qt6/lib/`, plugin ở `/usr/lib/zalos/qt6/plugins/` (cần quyền root để ghi)
 * `.rpm`: thư viện nằm ở `/usr/lib64/zalos/qt6/lib/`
 * `.pkg.tar.zst` (Arch): thư viện nằm ở `/usr/lib/zalos/qt6/lib/`
 * AppImage: chạy `./Zalos-<phiên-bản>-x86_64.AppImage --appimage-extract`, thay các file trong `squashfs-root/usr/lib/qt6-fallback/lib/`, rồi khởi động bằng `squashfs-root/AppRun`
 
-Mã nguồn: [Qt 6.12.1](https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/) và [FFmpeg 9.0.2](https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz).
+Mã nguồn: [Qt 6.12.1](https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/) và [FFmpeg 9.1](https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz).
 
 ## 🤝 Đóng góp
 

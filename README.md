@@ -28,7 +28,7 @@
 with a lean, purpose-built architecture:
 
 - **Self-contained & lightweight:** Compact packages (`~27 MB` `.deb` / `.rpm` / `.pkg.tar.zst`, `~41 MB` `AppImage`) bundling their own Qt 6.12.1 LTS runtime with QML AOT compilation, so no system Qt is needed on any distribution, plus minimal memory footprint (~40–65 MB RAM, saving over 90% compared to 450–1,800+ MB on Electron wrappers).
-- **High performance:** Instant startup (<0.5s), C++ AOT-compiled Qt Quick UI (`-DZALOS_QML_AOT=ON`), full color emojis (bundled CBDT fallback) & `MultiEffect` rounded masks/blur, software renderer by default with optional GPU acceleration, multi-threaded C++ cryptographic decoding, and built-in slim FFmpeg 9.0.2 LGPL playback (H.264/AAC/MP3).
+- **High performance:** Instant startup (<0.5s), C++ AOT-compiled Qt Quick UI (`-DZALOS_QML_AOT=ON`), full color emojis (bundled Twemoji fallback) & `MultiEffect` rounded masks/blur, software renderer by default with optional GPU acceleration, multi-threaded C++ cryptographic decoding, and built-in slim FFmpeg 9.1 LGPL playback (H.264/AAC/MP3).
 - **Linux native:** Wayland & X11 support with system theme synchronization (light/dark), native desktop notifications, and Fcitx5 / IBus Vietnamese input.
 
 ### ⚡ Performance & Resource Benchmark
@@ -79,7 +79,7 @@ with a lean, purpose-built architecture:
 
 ## 📥 Installation
 
-Current release: **v1.6.5**.
+Current release: **v1.7.0**.
 
 Pick the package for your distribution. Every release is built on the **oldest** release it supports. Before a
 release, clean-install checks run locally in containers on the oldest and newest supported release, including
@@ -169,7 +169,7 @@ wget -O Zalos.AppImage "$URL"
 chmod +x Zalos.AppImage
 ./Zalos.AppImage
 ```
-The AppImage (~41 MB) bundles its own Qt 6.12.1 LTS runtime with QML AOT compilation, color emoji fallback, and slim FFmpeg 9.0.2 LGPL playback — zero system Qt packages required (works cleanly across Ubuntu 22.04+, Debian 12+, Fedora, openSUSE, and Arch; requires `glibc ≥ 2.35`).
+The AppImage (~41 MB) bundles its own Qt 6.12.1 LTS runtime with QML AOT compilation, color emoji fallback, and slim FFmpeg 9.1 LGPL playback — zero system Qt packages required (works cleanly across Ubuntu 22.04+, Debian 12+, Fedora, openSUSE, and Arch; requires `glibc ≥ 2.35`).
 
 More AppImage usage notes (Firejail sandboxing, updating with AppImageUpdate, menu integration with appimaged) are on the AppImage hub page: https://appimage.github.io/Zalos/
 
@@ -197,7 +197,7 @@ The AppImage is written to `dist/`. The `.deb`, `.rpm`, `.pkg.tar.zst`, Snap and
 ## 🧩 Third-party
 
 * Qt 6.12.1 LTS ([LGPLv3](https://www.gnu.org/licenses/lgpl-3.0.html)): bundled in the AppImage, `.deb`, `.rpm` and `.pkg.tar.zst`; source at https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/ (see [Qt and FFmpeg: replace the libraries](#qt-and-ffmpeg-replace-the-libraries))
-* FFmpeg 9.0.2, slim LGPL build ([LGPL](https://ffmpeg.org/legal.html)): media playback, bundled with Qt Multimedia; source at https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
+* FFmpeg 9.1, slim LGPL build ([LGPL](https://ffmpeg.org/legal.html)): media playback, bundled with Qt Multimedia; source at https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
 * OpenSSL 3 ([Apache License 2.0](https://www.openssl.org/source/license.html)): system library, loaded at runtime
 * zlib ([zlib License](https://zlib.net/zlib_license.html)): system library
 * libcurl ([curl License](https://curl.se/docs/copyright.html)): downloads pictures, files and link previews; system library, loaded at runtime (the Snap ships it)
@@ -214,7 +214,7 @@ The AppImage is written to `dist/`. The `.deb`, `.rpm`, `.pkg.tar.zst`, Snap and
 * OpenH264 ([BSD 2-Clause](https://github.com/cisco/openh264/blob/master/LICENSE)): video calls; not bundled in the `.deb`, `.rpm`, `.pkg.tar.zst` or AppImage (the system copy is used), while the Snap ships `libopenh264-8`
 * libpulse ([LGPL 2.1 or later](https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/blob/master/LICENSE)): audio I/O, loaded at runtime
 * Noto Sans ([SIL Open Font License 1.1](https://openfontlicense.org/)): interface font, `assets/fonts/`
-* Twemoji ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)): emoji art of the colour emoji fallback `assets/fonts/TwemojiMozilla.ttf` (Mozilla build of Twemoji, COLR v0)
+* Twemoji ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)): emoji art of the colour emoji fallback `assets/fonts/TwemojiMozilla.ttf` (Twemoji 17.0.3 from jdecked/twemoji, COLR v0 built with Mozilla's twemoji-colr tooling)
 * ICU 73 (`libicu*.so.73`, shipped by Qt 6.12.1): [Unicode-3.0 / ICU license](https://www.unicode.org/license.txt)
 * libva 2.20 and libva-drm (MIT): used by Qt Multimedia, bundled; libdrm is required from the system
 * libxcb, xcb-util and libXext modules (MIT), GLib gthread (LGPL-2.1 or later): bundled with Qt
@@ -222,14 +222,14 @@ The AppImage is written to `dist/`. The `.deb`, `.rpm`, `.pkg.tar.zst`, Snap and
 
 ### Qt and FFmpeg: replace the libraries
 
-Qt 6.12.1 and FFmpeg 9.0.2 are LGPL libraries. They are separate shared-library files, so you can replace them with your own builds of the same versions (Qt 6.12.x, FFmpeg 9 ABI). QML AOT code depends on the Qt minor version, so a replacement must be Qt 6.12.x.
+Qt 6.12.1 and FFmpeg 9.1 are LGPL libraries. They are separate shared-library files, so you can replace them with your own builds of the same versions (Qt 6.12.x, FFmpeg 9 ABI). QML AOT code depends on the Qt minor version, so a replacement must be Qt 6.12.x.
 
 * `.deb`: libraries in `/usr/lib/zalos/qt6/lib/`, plugins in `/usr/lib/zalos/qt6/plugins/` (root needed to write)
 * `.rpm`: libraries in `/usr/lib64/zalos/qt6/lib/`
 * `.pkg.tar.zst` (Arch): libraries in `/usr/lib/zalos/qt6/lib/`
 * AppImage: run `./Zalos-<version>-x86_64.AppImage --appimage-extract`, replace the files in `squashfs-root/usr/lib/qt6-fallback/lib/`, then start the app with `squashfs-root/AppRun`
 
-Sources: [Qt 6.12.1](https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/) and [FFmpeg 9.0.2](https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz).
+Sources: [Qt 6.12.1](https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/) and [FFmpeg 9.1](https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz).
 
 ## 🤝 Contributing
 

@@ -41,6 +41,11 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.7.0" date="2026-12-20">
+      <description>
+        <p>Optional system SQLite: build with ZALOS_SYSTEM_SQLITE=ON to link the distribution SQLite instead of the bundled copy. Off by default.</p>
+      </description>
+    </release>
     <release version="1.6.5" date="2026-12-20">
       <description>
         <p>Chat scrolling, message layout, link text and message menus are handled in the app core instead of the interface, so long chats and conversation switching respond with less work.</p>
