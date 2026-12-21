@@ -220,7 +220,7 @@ Rectangle {
 
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.dp(64)
+            Layout.preferredHeight: Theme.dp(56)
             color: "transparent"
 
             RowLayout {
@@ -235,14 +235,14 @@ Rectangle {
                     boxObjectName: "sidebarSearchBox"
                     focusOnBoxPress: true
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Theme.dp(32)
+                    Layout.preferredHeight: Theme.dp(36)
                     cornerRadius: Theme.dp(8)
                     fillColor: ThemeManager.pinnedColor
                     focusFillColor: ThemeManager.surfaceColor
                     idleBorderColor: "transparent"
-                    iconSize: 14
+                    iconSize: 16
                     iconGap: Theme.dp(6)
-                    font.pixelSize: Theme.fontSmall
+                    font.pixelSize: Theme.fontBody
                     placeholderText: I18n.t("Tìm kiếm", "Search")
                     placeholderTextColor: ThemeManager.secondaryTextColor
                     placeholderOnFocus: false
@@ -324,7 +324,7 @@ Rectangle {
                     ZIcon {
                         anchors.centerIn: parent
                         name: "bell"
-                        size: 18
+                        size: 20
                         color: ThemeManager.textColor
                     }
                     Rectangle {

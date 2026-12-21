@@ -61,7 +61,7 @@ Rectangle {
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.dp(64)
+            Layout.preferredHeight: Theme.dp(56)
             Layout.leftMargin: Theme.dp(12)
             Layout.rightMargin: Theme.dp(12)
             spacing: Theme.dp(8)

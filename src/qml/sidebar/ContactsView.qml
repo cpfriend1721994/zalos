@@ -168,21 +168,21 @@ Rectangle {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Theme.dp(64)
+                    Layout.preferredHeight: Theme.dp(56)
                     Layout.leftMargin: Theme.dp(16)
                     Layout.rightMargin: Theme.dp(12)
                     spacing: Theme.dp(4)
 
                     ZSearchField {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: Theme.dp(32)
+                        Layout.preferredHeight: Theme.dp(36)
                         cornerRadius: Theme.dp(8)
                         fillColor: ThemeManager.pinnedColor
                         focusFillColor: ThemeManager.surfaceColor
                         idleBorderColor: "transparent"
-                        iconSize: 14
+                        iconSize: 16
                         iconGap: Theme.dp(6)
-                        font.pixelSize: Theme.fontSmall
+                        font.pixelSize: Theme.fontBody
                         placeholderText: I18n.t("Tìm kiếm", "Search")
                         placeholderTextColor: ThemeManager.secondaryTextColor
                         placeholderOnFocus: false
