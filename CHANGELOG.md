@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.7.0] - 2026-12-21
+
+### Added
+
+- **Optional System SQLite:** build with `-DZALOS_SYSTEM_SQLITE=ON` to link the system SQLite (3.45.0 or newer, built with FTS5) instead of the bundled 3.55.0. It is off by default, so AppImage, deb and rpm packages stay self-contained.
+
+### Changed
+
+- **Bundled FFmpeg 9.1:** the video and audio libraries in the packages move from FFmpeg 9.0.2 to 9.1.
+- **Bundled kimageformats 6.33:** the JPEG XL image plugin moves from kimageformats 6.24.0 to 6.33.0.
+- **Bundled GLib 2.90.3 (x86_64):** x86_64 packages ship GLib 2.90.3 instead of the system GLib, which includes upstream security fixes. The bundle is built on Ubuntu 22.04, so it needs no newer glibc than 2.35. aarch64 packages keep the system GLib.
+- **Bundled Emoji Font Twemoji 17.0.3:** the colour emoji font moves from Twemoji 14 to Twemoji 17.0.3, so newer emoji get colour artwork, the family emoji uses its redesigned artwork, and the three hearts 🩵 🩶 🩷 render in colour instead of as blank boxes.
+- **Faster Media Viewer Open:** opening a photo or video from the chat builds the media list once instead of twice.
+
+### Fixed
+
+- **RPM Source List:** the RPM build writes its file list to a unique temporary file instead of a fixed `/tmp` path, so two builds at the same time no longer overwrite each other.
+
 ## [1.6.5] - 2026-12-20
 
 ### Added
