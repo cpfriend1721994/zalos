@@ -131,4 +131,27 @@ bool MediaUtils::isIrCamera(const QString& deviceLabel) {
         || s.contains("windows hello") || s.contains("ir-camera") || s.contains("ir_camera");
 }
 
+QString MediaUtils::timestampedFileName(const QString& fileName, const QDateTime& when) {
+    const QString name = fileName.trimmed().isEmpty() ? QStringLiteral("zalos") : fileName.trimmed();
+    const QString suffix = QFileInfo(name).suffix();
+    const QString base = suffix.isEmpty() ? name : name.left(name.size() - suffix.size() - 1);
+    const QString stamped = base + QLatin1Char('_') + when.toString(QStringLiteral("yyyyMMdd_HHmmss"));
+    return suffix.isEmpty() ? stamped : stamped + QLatin1Char('.') + suffix;
+}
+
+QString MediaUtils::availableTimestampedPath(const QString& dir, const QString& fileName, const QDateTime& when) {
+    const QDir target(dir);
+    const QString stamped = timestampedFileName(fileName, when);
+    QString candidate = target.filePath(stamped);
+    if (!QFileInfo::exists(candidate)) return candidate;
+    const QString suffix = QFileInfo(stamped).suffix();
+    const QString base = suffix.isEmpty() ? stamped : stamped.left(stamped.size() - suffix.size() - 1);
+    for (int n = 2; n < 1000; ++n) {
+        const QString name = base + QLatin1Char('-') + QString::number(n) + (suffix.isEmpty() ? QString() : QLatin1Char('.') + suffix);
+        candidate = target.filePath(name);
+        if (!QFileInfo::exists(candidate)) return candidate;
+    }
+    return candidate;
+}
+
 }

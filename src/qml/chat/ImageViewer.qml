@@ -36,6 +36,12 @@ Rectangle {
 
     readonly property string copyShortcut: ZaloClient.shortcuts.primaryText("edit.copy")
     readonly property string undoShortcut: ZaloClient.shortcuts.primaryText("edit.undo")
+    function openSaveDialog(): void {
+        saveDialog.currentFile = root.strokeCount > 0 && !root.isVideo
+            ? ZaloClient.editedMediaSaveUrl(root.currentUrl)
+            : ZaloClient.suggestedMediaSaveUrl(root.currentUrl);
+        saveDialog.open();
+    }
     function copyCurrentImage(): void {
         if (root.strokeCount > 0 && !root.isVideo) {
             annotationCanvas.exportAnnotatedImage("copy", root.currentUrl, ZaloClient.annotatedImageTempPath(), "", root.angle);
@@ -248,7 +254,7 @@ Rectangle {
         else if (event.key === Qt.Key_R && !root.isVideo) { angle += (event.modifiers & Qt.ShiftModifier) ? -90 : 90; event.accepted = true; }
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_C && !root.isVideo) { root.copyCurrentImage(); event.accepted = true; }
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_P && !root.isVideo) { root.printCurrentImage(); event.accepted = true; }
-        else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_S) { saveDialog.open(); event.accepted = true; }
+        else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_S) { root.openSaveDialog(); event.accepted = true; }
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Z && root.annotating) {
             if (root.strokeCount > 0) {
                 root.strokes.removeLast();
@@ -811,7 +817,7 @@ Rectangle {
                         icon: "download"
                         tip: root.isVideo ? I18n.t("Lưu video (Ctrl+S)", "Save video (Ctrl+S)")
                                           : I18n.t("Lưu ảnh (Ctrl+S)", "Save picture (Ctrl+S)")
-                        onClicked: saveDialog.open()
+                        onClicked: root.openSaveDialog()
                     }
                 }
             }
@@ -945,7 +951,6 @@ Rectangle {
         id: saveDialog
         title: root.isVideo ? I18n.t("Lưu video", "Save video") : I18n.t("Lưu ảnh", "Save picture")
         fileMode: ZFilePicker.SaveFile
-        currentFile: ZaloClient.suggestedMediaSaveUrl(root.currentUrl)
         nameFilters: root.isVideo
             ? [I18n.t("Video (*.mp4 *.mov *.webm *.mkv *.m4v *.avi)", "Videos (*.mp4 *.mov *.webm *.mkv *.m4v *.avi)"),
                I18n.t("Tất cả tệp (*)", "All files (*)")]

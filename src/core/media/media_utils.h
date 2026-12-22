@@ -2,6 +2,7 @@
 
 #include <QString>
 #include <QByteArray>
+#include <QDateTime>
 
 namespace Zalos::Core::Media {
 
@@ -20,6 +21,8 @@ public:
     static bool isAllowedImageBytes(const QByteArray& bytes);
 
     static bool isIrCamera(const QString& deviceLabel);
+    static QString timestampedFileName(const QString& fileName, const QDateTime& when);
+    static QString availableTimestampedPath(const QString& dir, const QString& fileName, const QDateTime& when);
 
 };
 

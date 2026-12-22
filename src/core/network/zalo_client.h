@@ -993,6 +993,8 @@ public:
     Q_INVOKABLE QString suggestedMediaFileName(const QString& url) const;
     Q_INVOKABLE QString suggestedMediaSaveUrl(const QString& url) const;
     Q_INVOKABLE QString downloadFileUrl(const QString& fileName) const;
+    Q_INVOKABLE QString timestampedDownloadFileUrl(const QString& fileName) const;
+    Q_INVOKABLE QString editedMediaSaveUrl(const QString& url) const;
     Q_INVOKABLE QString annotatedImageTempPath() const;
     Q_INVOKABLE QString doodleTempPath() const;
     Q_INVOKABLE QString blankDrawingUrl(const QString& colorHex = QStringLiteral("#FFFFFF")) const;

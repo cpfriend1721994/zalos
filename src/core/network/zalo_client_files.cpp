@@ -160,15 +160,33 @@ QString ZaloClient::suggestedMediaFileName(const QString& url) const {
     return name;
 }
 
-QString ZaloClient::suggestedMediaSaveUrl(const QString& url) const {
+namespace {
+
+QString mediaSaveDirectory() {
     QString dir = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
     if (dir.isEmpty() || !QDir(dir).exists()) dir = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
     if (dir.isEmpty()) dir = QDir::homePath();
-    return QUrl::fromLocalFile(QDir(dir).filePath(suggestedMediaFileName(url))).toString();
+    return dir;
+}
+
+}
+
+QString ZaloClient::suggestedMediaSaveUrl(const QString& url) const {
+    return QUrl::fromLocalFile(QDir(mediaSaveDirectory()).filePath(suggestedMediaFileName(url))).toString();
+}
+
+QString ZaloClient::editedMediaSaveUrl(const QString& url) const {
+    return QUrl::fromLocalFile(Media::MediaUtils::availableTimestampedPath(
+        mediaSaveDirectory(), suggestedMediaFileName(url), QDateTime::currentDateTime())).toString();
 }
 
 QString ZaloClient::downloadFileUrl(const QString& fileName) const {
     return QUrl::fromLocalFile(QDir(downloadDirectory()).filePath(fileName)).toString();
+}
+
+QString ZaloClient::timestampedDownloadFileUrl(const QString& fileName) const {
+    return QUrl::fromLocalFile(Media::MediaUtils::availableTimestampedPath(
+        downloadDirectory(), fileName, QDateTime::currentDateTime())).toString();
 }
 
 QString ZaloClient::annotatedImageTempPath() const {

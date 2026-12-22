@@ -341,6 +341,31 @@ private slots:
         QVERIFY(!MediaUtils::isAllowedImageBytes(QByteArray()));
     }
 
+    void testTimestampedSaveNamesNeverCollide() {
+        const QDateTime when(QDate(2026, 3, 4), QTime(5, 6, 7));
+        QCOMPARE(MediaUtils::timestampedFileName(QStringLiteral("zalos-screenshot.png"), when),
+                 QStringLiteral("zalos-screenshot_20260304_050607.png"));
+        QCOMPARE(MediaUtils::timestampedFileName(QStringLiteral("photo.sample.jpg"), when),
+                 QStringLiteral("photo.sample_20260304_050607.jpg"));
+        QCOMPARE(MediaUtils::timestampedFileName(QStringLiteral("noext"), when), QStringLiteral("noext_20260304_050607"));
+        QCOMPARE(MediaUtils::timestampedFileName(QStringLiteral("  "), when), QStringLiteral("zalos_20260304_050607"));
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString first = MediaUtils::availableTimestampedPath(dir.path(), QStringLiteral("shot.png"), when);
+        QCOMPARE(QFileInfo(first).fileName(), QStringLiteral("shot_20260304_050607.png"));
+        QFile f1(first);
+        QVERIFY(f1.open(QIODevice::WriteOnly));
+        f1.close();
+        const QString second = MediaUtils::availableTimestampedPath(dir.path(), QStringLiteral("shot.png"), when);
+        QCOMPARE(QFileInfo(second).fileName(), QStringLiteral("shot_20260304_050607-2.png"));
+        QFile f2(second);
+        QVERIFY(f2.open(QIODevice::WriteOnly));
+        f2.close();
+        QCOMPARE(QFileInfo(MediaUtils::availableTimestampedPath(dir.path(), QStringLiteral("shot.png"), when)).fileName(),
+                 QStringLiteral("shot_20260304_050607-3.png"));
+    }
+
     void testRenderGuardFallsBackToSoftware() {
         namespace RG = Zalos::Core::Platform::RenderGuard;
         using RP = Zalos::Core::Platform::RenderProfile;
