@@ -334,7 +334,6 @@ Item {
         sourceSize.width: Math.max(1, root.scaledSize)
         sourceSize.height: Math.max(1, root.scaledSize)
         smooth: true
-        mipmap: true
         cache: true
     }
 }

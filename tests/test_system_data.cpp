@@ -2345,21 +2345,40 @@ private slots:
     void testMemoryAndStorageTuning() {
         const QByteArray saved = qgetenv("VK_LOADER_DRIVERS_DISABLE");
         const QByteArray savedRhi = qgetenv("QSG_RHI_BACKEND");
+        const QByteArray savedAtlasW = qgetenv("QSG_ATLAS_WIDTH");
+        const QByteArray savedAtlasH = qgetenv("QSG_ATLAS_HEIGHT");
+        const QByteArray savedQuick = qgetenv("QT_QUICK_BACKEND");
         auto restoreEnv = qScopeGuard([&] {
+            if (savedQuick.isEmpty()) qunsetenv("QT_QUICK_BACKEND"); else qputenv("QT_QUICK_BACKEND", savedQuick);
+            if (savedAtlasW.isEmpty()) qunsetenv("QSG_ATLAS_WIDTH"); else qputenv("QSG_ATLAS_WIDTH", savedAtlasW);
+            if (savedAtlasH.isEmpty()) qunsetenv("QSG_ATLAS_HEIGHT"); else qputenv("QSG_ATLAS_HEIGHT", savedAtlasH);
             if (saved.isEmpty()) qunsetenv("VK_LOADER_DRIVERS_DISABLE"); else qputenv("VK_LOADER_DRIVERS_DISABLE", saved);
             if (savedRhi.isEmpty()) qunsetenv("QSG_RHI_BACKEND"); else qputenv("QSG_RHI_BACKEND", savedRhi);
         });
         qunsetenv("VK_LOADER_DRIVERS_DISABLE");
+        qunsetenv("QSG_ATLAS_WIDTH");
+        qunsetenv("QSG_ATLAS_HEIGHT");
         using RenderProfile = Zalos::Core::Platform::RenderProfile;
         RenderProfile vk;
         vk.backend = RenderProfile::Backend::Vulkan;
         vk.apply();
         QCOMPARE(qgetenv("VK_LOADER_DRIVERS_DISABLE"), QByteArray("*lvp_icd*,*dzn_icd*"));
+        QCOMPARE(qgetenv("QSG_ATLAS_WIDTH"), QByteArray("2048"));
+        QCOMPARE(qgetenv("QSG_ATLAS_HEIGHT"), QByteArray("1024"));
         qunsetenv("VK_LOADER_DRIVERS_DISABLE");
+        qputenv("QSG_ATLAS_WIDTH", "512");
+        qunsetenv("QSG_ATLAS_HEIGHT");
         RenderProfile gl;
         gl.backend = RenderProfile::Backend::OpenGL;
         gl.apply();
         QVERIFY(qgetenv("VK_LOADER_DRIVERS_DISABLE").isEmpty());
+        QCOMPARE(qgetenv("QSG_ATLAS_WIDTH"), QByteArray("512"));
+        QVERIFY(qgetenv("QSG_ATLAS_HEIGHT").isEmpty());
+        qunsetenv("QSG_ATLAS_WIDTH");
+        RenderProfile sw;
+        sw.backend = RenderProfile::Backend::Software;
+        sw.apply();
+        QVERIFY(qgetenv("QSG_ATLAS_WIDTH").isEmpty());
 
         ZaloOfflineStore store;
         QCOMPARE(store.pragmaForTesting("journal_mode").toLower(), QString("wal"));

@@ -32,6 +32,9 @@ struct RenderProfile {
     static QString backendName(Backend b);
     static Backend backendFromName(const QString& name);
 
+    static constexpr int kAtlasWidth = 2048;
+    static constexpr int kAtlasHeight = 1024;
+
     bool guarded() const { return backend != Backend::Software && !fromOverride; }
     void apply() const;
 };

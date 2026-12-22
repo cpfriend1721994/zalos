@@ -141,6 +141,10 @@ void RenderProfile::apply() const {
         qputenv("VK_LOADER_DRIVERS_DISABLE", "*lvp_icd*,*dzn_icd*");
     }
     if (basicRenderLoop && !envSet("QSG_RENDER_LOOP")) qputenv("QSG_RENDER_LOOP", "basic");
+    if (backend != Backend::Software && !envSet("QSG_ATLAS_WIDTH") && !envSet("QSG_ATLAS_HEIGHT")) {
+        qputenv("QSG_ATLAS_WIDTH", QByteArray::number(kAtlasWidth));
+        qputenv("QSG_ATLAS_HEIGHT", QByteArray::number(kAtlasHeight));
+    }
 }
 
 namespace RenderGuard {

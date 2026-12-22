@@ -13,6 +13,7 @@
 #include <QCommandLineParser>
 #include <QElapsedTimer>
 #include <QTimer>
+#include <QEvent>
 #include <QFile>
 #include <QDir>
 #include <QFileInfo>
@@ -516,6 +517,23 @@ void restartApplication(QQmlApplicationEngine& engine, Zalos::Core::Platform::Si
     QCoreApplication::exit(0);
 }
 
+class ExposeWatcher : public QObject {
+public:
+    ExposeWatcher(QWindow* window, std::function<void()> onChange)
+        : QObject(window), m_onChange(std::move(onChange)) {
+        window->installEventFilter(this);
+    }
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override {
+        if (event->type() == QEvent::Expose) QTimer::singleShot(0, this, m_onChange);
+        return QObject::eventFilter(watched, event);
+    }
+
+private:
+    std::function<void()> m_onChange;
+};
+
 bool callInProgress(Zalos::Core::Network::ZaloClient* zaloClient) {
     auto* calls = zaloClient->calls();
     return calls && !calls->phase().isEmpty() && calls->phase() != QLatin1String("ended");
@@ -539,6 +557,13 @@ void setupWindowLifecycle(QQuickWindow* window, QQmlApplicationEngine& engine, Z
                           const std::function<void()>& performRestart) {
     auto attemptMarked = std::make_shared<bool>(false);
     auto firstFrameSwapped = std::make_shared<bool>(false);
+    if (renderProfile.backend != Zalos::Core::Platform::RenderProfile::Backend::Software) {
+        window->setPersistentGraphics(false);
+        window->setPersistentSceneGraph(false);
+    }
+    const auto isWindowInactive = [window]() {
+        return !window->isVisible() || window->visibility() == QWindow::Minimized || !window->isExposed();
+    };
     if (window->isVisible() && renderProfile.guarded()) {
         *attemptMarked = true;
         Zalos::Core::Platform::RenderGuard::markAttempt(renderProfile.backend);
@@ -560,9 +585,6 @@ void setupWindowLifecycle(QQuickWindow* window, QQmlApplicationEngine& engine, Z
     auto* bgTrimTimer = new QTimer(window);
     bgTrimTimer->setSingleShot(true);
     bgTrimTimer->setInterval(15000);
-    const auto isWindowInactive = [window]() {
-        return !window->isVisible() || window->visibility() == QWindow::Minimized;
-    };
     QObject::connect(bgTrimTimer, &QTimer::timeout, window, [window, &engine, zaloClient, isWindowInactive]() {
         if (!isWindowInactive() || callInProgress(zaloClient)) return;
         zaloClient->trimMemoryForBackground();
@@ -587,6 +609,7 @@ void setupWindowLifecycle(QQuickWindow* window, QQmlApplicationEngine& engine, Z
     updateViewing();
     QObject::connect(window, &QWindow::activeChanged, zaloClient, updateViewing);
     QObject::connect(window, &QWindow::visibilityChanged, zaloClient, updateViewing);
+    new ExposeWatcher(window, updateViewing);
     QObject::connect(window, &QWindow::visibleChanged, bgTrimTimer,
                      [bgTrimTimer, zaloClient, attemptMarked, firstFrameSwapped, renderProfile, isWindowInactive](bool visible) {
         if (visible && !*attemptMarked && !*firstFrameSwapped && renderProfile.guarded()) {

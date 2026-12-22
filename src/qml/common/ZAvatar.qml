@@ -124,7 +124,6 @@ Item {
         asynchronous: true
         cache: true
         smooth: true
-        mipmap: true
         fillMode: Image.PreserveAspectFit
         sourceSize.width: root.scaledSize
         sourceSize.height: root.scaledSize
@@ -178,7 +177,6 @@ Item {
         sourceSize.width: width
         sourceSize.height: height
         smooth: true
-        mipmap: true
         cache: true
     }
 
@@ -285,7 +283,6 @@ Item {
                     asynchronous: true
                     cache: true
                     smooth: true
-                    mipmap: true
                     sourceSize.width: compositeBox.cell
                     sourceSize.height: compositeBox.cell
                     source: memberCell.modelData.hasAvatar

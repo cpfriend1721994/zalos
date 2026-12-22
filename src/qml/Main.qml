@@ -310,7 +310,6 @@ T.ApplicationWindow {
                 width: 80
                 height: 80
                 smooth: true
-                mipmap: true
 
                 SequentialAnimation on scale {
                     running: startupSplash.visible && mainWindow.visible && mainWindow.visibility !== Window.Minimized

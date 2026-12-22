@@ -2922,9 +2922,14 @@ private slots:
         QQuickItem* avImg = findImageBySource(avItem, QStringLiteral("image://avatar/"));
         QQuickItem* riImg = findImageBySource(riItem, QStringLiteral("image://media/"));
         QVERIFY(iconImg && avImg && riImg);
-        QCOMPARE(iconImg->property("mipmap").toBool(), true);
-        QCOMPARE(avImg->property("mipmap").toBool(), true);
+        QCOMPARE(iconImg->property("mipmap").toBool(), false);
+        QCOMPARE(avImg->property("mipmap").toBool(), false);
+        QCOMPARE(riItem->property("needsMipmap").toBool(), false);
+        QCOMPARE(riImg->property("mipmap").toBool(), false);
+        riItem->setWidth(40);
+        QCOMPARE(riItem->property("needsMipmap").toBool(), riItem->property("gpu").toBool());
         QCOMPARE(riImg->property("mipmap").toBool(), riItem->property("gpu").toBool());
+        riItem->setWidth(120);
         QCOMPARE(iconImg->property("sourceSize").toSize(), QSize(20, 20));
         QCOMPARE(avImg->property("sourceSize").toSize(), QSize(40, 40));
         QCOMPARE(iconItem->width(), 20.0);
@@ -2966,7 +2971,7 @@ private slots:
         QVERIFY(statusDot != nullptr);
         QVERIFY(statusDot->inherits("QQuickImage"));
         QVERIFY(statusDot->property("source").toUrl().toString().contains(QStringLiteral("image://icon/dot/")));
-        QCOMPARE(statusDot->property("mipmap").toBool(), true);
+        QCOMPARE(statusDot->property("mipmap").toBool(), false);
         QCOMPARE(statusDot->property("smooth").toBool(), true);
 
         Zalos::Core::Platform::IconImageProvider iconProvider;

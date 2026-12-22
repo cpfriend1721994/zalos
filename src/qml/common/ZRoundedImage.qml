@@ -32,6 +32,7 @@ Item {
     readonly property bool gpu: GraphicsInfo.api !== GraphicsInfo.Software
     readonly property bool ready: (img.status === Image.Ready && TextUtils.urlText(img.source) !== "") || root.animReady
     readonly property real screenDpr: Screen.devicePixelRatio || 1
+    readonly property bool needsMipmap: root.gpu && root.decodeEdge(root.width) >= 2 * root.width
     readonly property int roundedRadius: Math.max(0, Math.round(root.radius))
     readonly property bool cropMode: img.fillMode === Image.PreserveAspectCrop
     readonly property int roundedBoxW: Math.max(0, Math.ceil(root.width / 16) * 16)
@@ -119,7 +120,7 @@ Item {
         asynchronous: true
         cache: root.cache
         smooth: true
-        mipmap: root.gpu
+        mipmap: root.needsMipmap
         fillMode: Image.PreserveAspectCrop
         sourceSize.width: root.decodeEdge(root.width)
         sourceSize.height: root.decodeEdge(root.height)
