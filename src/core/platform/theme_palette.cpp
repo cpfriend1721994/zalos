@@ -808,7 +808,7 @@ QColor ThemeManager::titleBarInactiveTextColor() const {
 }
 
 QColor ThemeManager::pinBarColor() const {
-    return titleBarColor();
+    return chatBubbleTheir();
 }
 
 QColor ThemeManager::inputFillColor() const {

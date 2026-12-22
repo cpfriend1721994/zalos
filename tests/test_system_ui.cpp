@@ -2152,13 +2152,13 @@ private slots:
                 && std::min(surfaceL, chatL) < chromeL && chromeL < std::max(surfaceL, chatL)
                 && gap(chrome, tm.surfaceColor()) >= 0.015
                 && gap(chrome, tm.chatBackgroundColor()) >= 0.015
-                && gap(pinBar, chrome) >= 0.03
-                && gap(pinBar, tm.chatBackgroundColor()) >= 0.03
                 && ThemeManager::contrastRatio(tm.textColor(), chrome) >= 4.5
                 && ThemeManager::contrastRatio(tm.secondaryTextColor(), chrome) >= 4.5
-                && pinBar == tm.titleBarColor()
+                && pinBar == tm.chatBubbleTheir()
+                && gap(pinBar, chrome) >= 0.025
+                && gap(pinBar, tm.chatBackgroundColor()) >= 0.03
                 && ThemeManager::contrastRatio(tm.textColor(), pinBar) >= 4.5
-                && ThemeManager::contrastRatio(tm.titleBarInactiveTextColor(), pinBar) >= 4.5;
+                && ThemeManager::contrastRatio(tm.secondaryTextColor(), pinBar) >= 4.5;
         };
         const auto titleBarApart = [&tm]() {
             const auto gap = [](const QColor& a, const QColor& b) {

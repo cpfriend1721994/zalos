@@ -26,7 +26,7 @@ Rectangle {
         topic: pinBar.topPin
         hoverable: false
         showMore: false
-        subtleColor: ThemeManager.titleBarInactiveTextColor
+        subtleColor: ThemeManager.secondaryTextColor
         onActivated: pinBar.detailRequested(pinTopPin.topicId)
     }
     RowLayout {
