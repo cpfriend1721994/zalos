@@ -63,6 +63,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor controlFillColor READ controlFillColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor controlFillHoverColor READ controlFillHoverColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor controlBorderColor READ controlBorderColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor popupBorderColor READ popupBorderColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor mediaPlaceholderColor READ mediaPlaceholderColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor railHoverClearColor READ railHoverClearColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor selectedColor READ selectedColor NOTIFY themeColorsChanged FINAL)
@@ -280,6 +281,7 @@ public:
     QColor controlFillColor() const;
     QColor controlFillHoverColor() const;
     QColor controlBorderColor() const;
+    QColor popupBorderColor() const;
     QColor mediaPlaceholderColor() const;
     QColor dividerColor() const;
     QColor placeholderColor() const;

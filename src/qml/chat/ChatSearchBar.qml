@@ -205,14 +205,17 @@ Rectangle {
     ZPopup {
         id: searchResultsPopup
         objectName: "searchResultsPopup"
-        y: bar.height
-        width: bar.width
-        height: Math.min(resultsHeader.implicitHeight + searchResultsList.contentHeight + 12,
+        x: Theme.dp(8)
+        y: bar.height + Theme.dp(4)
+        width: bar.width - Theme.dp(16)
+        height: Math.min(resultsHeader.implicitHeight + searchResultsList.contentHeight + 24,
                          Math.max(160, bar.availableHeight * 0.55))
-        padding: 0
+        padding: 1
         closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent
         background: ZSurface {
-            border.width: 0
+            radius: Theme.dp(8)
+            color: ThemeManager.elevatedSurfaceColor
+            border.color: ThemeManager.popupBorderColor
         }
         onOpened: searchResultsList.positionViewAtIndex(Math.max(0, bar.hits.length - 1 - bar.cursor),
                                                          ListView.Contain)
@@ -225,8 +228,8 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.leftMargin: 16
                 Layout.rightMargin: 16
-                Layout.topMargin: 8
-                Layout.bottomMargin: 4
+                Layout.topMargin: 12
+                Layout.bottomMargin: 10
                 text: I18n.t("%1 kết quả trong cuộc trò chuyện", "%1 results in this conversation").arg(bar.hits.length)
                 font.pixelSize: Theme.fontSmall
                 font.weight: Font.DemiBold
@@ -253,6 +256,8 @@ Rectangle {
                     readonly property bool current: bar.hits.length - 1 - bar.cursor === resultRow.index
                     width: searchResultsList.width
                     height: Theme.dp(60)
+                    bottomLeftRadius: resultRow.index === searchResultsList.count - 1 ? Theme.dp(7) : 0
+                    bottomRightRadius: resultRow.index === searchResultsList.count - 1 ? Theme.dp(7) : 0
                     color: resultRow.current ? ThemeManager.selectedColor
                            : (resultHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
                     HoverHandler { id: resultHover; cursorShape: Qt.PointingHandCursor }

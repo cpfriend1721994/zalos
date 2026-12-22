@@ -2155,6 +2155,7 @@ private slots:
                 && ThemeManager::contrastRatio(tm.textColor(), chrome) >= 4.5
                 && ThemeManager::contrastRatio(tm.secondaryTextColor(), chrome) >= 4.5
                 && pinBar == tm.chatBubbleTheir()
+                && tm.popupBorderColor().alpha() >= 46
                 && gap(pinBar, chrome) >= 0.025
                 && gap(pinBar, tm.chatBackgroundColor()) >= 0.03
                 && ThemeManager::contrastRatio(tm.textColor(), pinBar) >= 4.5

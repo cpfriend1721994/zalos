@@ -867,6 +867,12 @@ QColor ThemeManager::controlBorderColor() const {
     return QColor(0, 0, 0, 46);
 }
 
+QColor ThemeManager::popupBorderColor() const {
+    QColor c = controlBorderColor();
+    if (c.alpha() < 46) c.setAlpha(46);
+    return c;
+}
+
 QColor ThemeManager::mediaPlaceholderColor() const {
     if (const ZaloPalette* p = zaloPalette()) {
         if (m_themeMode == ZaloLight && m_lightVariant == LightAtmosphere) {
