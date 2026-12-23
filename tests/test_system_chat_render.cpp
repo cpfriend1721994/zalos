@@ -8,6 +8,70 @@ private slots:
     void init() { systemTestPerTest(); }
     void cleanupTestCase() { systemTestTeardown(); }
 
+    void testChatBackgroundTiles() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("SettingsBackgroundTile|SettingsChatTab")));
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setAppLanguage(QStringLiteral("vi"));
+        client.setLoggedInForTesting(true);
+        client.clearChatBackgroundImage();
+        client.setChatBackgroundMode(QStringLiteral("none"));
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("fixture.png"));
+        QImage image(320, 200, QImage::Format_RGB32);
+        for (int y = 0; y < image.height(); ++y)
+            for (int x = 0; x < image.width(); ++x) image.setPixel(x, y, qRgb(x * 255 / 320, 140, y * 255 / 200));
+        QVERIFY(image.save(path));
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        client.openSettings(QStringLiteral("chat"));
+        TestSupport::waitForUiSettled(window, 1000);
+        auto find = [window](const QString& name) -> QQuickItem* {
+            QList<QQuickItem*> queue{window->contentItem()};
+            while (!queue.isEmpty()) {
+                QQuickItem* item = queue.takeFirst();
+                if (item->objectName() == name) return item;
+                queue.append(item->childItems());
+            }
+            return nullptr;
+        };
+        QQuickItem* none = find(QStringLiteral("backgroundNoneTile"));
+        QQuickItem* avatar = find(QStringLiteral("backgroundAvatarTile"));
+        QQuickItem* custom = find(QStringLiteral("backgroundCustomTile"));
+        QVERIFY(none != nullptr && avatar != nullptr && custom != nullptr);
+        QVERIFY(none->property("selected").toBool());
+        QVERIFY(!custom->property("removable").toBool());
+        window->grabWindow().save(QStringLiteral("test_background_none.png"));
+
+        QMetaObject::invokeMethod(avatar, "chosen");
+        QCOMPARE(client.chatBackgroundMode(), QStringLiteral("avatar"));
+        client.setChatBackgroundImage(path);
+        QVERIFY(custom->property("selected").toBool());
+        QVERIFY(custom->property("removable").toBool());
+        TestSupport::waitForUiSettled(window, 1000);
+        window->grabWindow().save(QStringLiteral("test_background_custom.png"));
+
+        QMetaObject::invokeMethod(none, "chosen");
+        QCOMPARE(client.chatBackgroundMode(), QStringLiteral("none"));
+        QVERIFY(!client.chatBackgroundImage().isEmpty());
+        QMetaObject::invokeMethod(custom, "chosen");
+        QCOMPARE(client.chatBackgroundMode(), QStringLiteral("custom"));
+        QMetaObject::invokeMethod(custom, "removeRequested");
+        QCOMPARE(client.chatBackgroundMode(), QStringLiteral("none"));
+        QVERIFY(client.chatBackgroundImage().isEmpty());
+        QVERIFY(!custom->property("removable").toBool());
+    }
+
     void testUiFontNeverFallsBackToEmojiFamily() {
         using Zalos::Core::Platform::ThemeManager;
         const QString emojiFamily = ThemeManager::registerEmojiFallbackFont();

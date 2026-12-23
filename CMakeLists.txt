@@ -562,6 +562,7 @@ qt_add_qml_module(zalos_app
         src/qml/settings/SettingsRow.qml
         src/qml/settings/SettingsToggleRow.qml
         src/qml/settings/SettingsSegmentedOption.qml
+        src/qml/settings/SettingsBackgroundTile.qml
         src/qml/settings/SettingsPreviewOption.qml
         src/qml/settings/SettingsSoundPicker.qml
         src/qml/modals/UserProfileModal.qml

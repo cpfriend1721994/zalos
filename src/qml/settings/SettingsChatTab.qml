@@ -380,42 +380,113 @@ ColumnLayout {
         color: ThemeManager.borderColor
     }
 
-    SettingsSectionTitle {
-        text: I18n.t("Hình nền trò chuyện", "Chat background")
-    }
-
-    SettingsSectionHint {
-        text: ZaloClient.chatBackgroundMode === "custom"
-            ? I18n.t("Ảnh tùy chọn được làm mờ phía sau tin nhắn.",
-                     "Custom image dimmed behind messages.")
-            : (ZaloClient.chatBackgroundMode === "avatar"
-               ? I18n.t("Ảnh đại diện được làm mờ phía sau tin nhắn.",
-                        "The avatar is dimmed behind the messages.")
-               : I18n.t("Dùng màu nền mặc định của giao diện.",
-                        "Uses the theme's default background."))
-    }
-
-    RowLayout {
+    Flow {
+        id: backgroundRow
+        objectName: "chatBackgroundRow"
         Layout.fillWidth: true
-        spacing: 6
+        spacing: Theme.dp(12)
 
-        SettingsSegmentedOption {
-            label: I18n.t("Không", "None")
-            selected: ZaloClient.chatBackgroundMode === "none"
-            onChosen: ZaloClient.chatBackgroundMode = "none"
+        ColumnLayout {
+            width: Math.max(Theme.dp(150), backgroundRow.width - backgroundTiles.width - backgroundRow.spacing)
+            spacing: Theme.dp(4)
+
+            SettingsSectionTitle {
+                text: I18n.t("Hình nền trò chuyện", "Chat background")
+            }
+
+            SettingsSectionHint {
+                text: ZaloClient.chatBackgroundMode === "custom"
+                    ? I18n.t("Dùng ảnh của bạn. Nhấn lại vào ảnh để đổi ảnh khác.",
+                             "Uses your image. Click it again to change it.")
+                    : (ZaloClient.chatBackgroundMode === "avatar"
+                       ? I18n.t("Dùng ảnh đại diện của từng cuộc trò chuyện.",
+                                "Uses the avatar of each conversation.")
+                       : I18n.t("Dùng màu nền mặc định của giao diện.",
+                                "Uses the theme's default background."))
+            }
         }
 
-        SettingsSegmentedOption {
-            label: I18n.t("Ảnh đại diện", "Avatar")
-            selected: ZaloClient.chatBackgroundMode === "avatar"
-            onChosen: ZaloClient.chatBackgroundMode = "avatar"
-        }
+        Row {
+            id: backgroundTiles
+            topPadding: Theme.dp(6)
+            rightPadding: Theme.dp(6)
+            spacing: Theme.dp(10)
 
-        SettingsSegmentedOption {
-            label: I18n.t("Ảnh tùy chọn", "Custom image")
-            selected: ZaloClient.chatBackgroundMode === "custom"
-            onChosen: ZaloClient.chatBackgroundMode = "custom"
+            SettingsBackgroundTile {
+                objectName: "backgroundNoneTile"
+                label: I18n.t("Không dùng ảnh nền", "No background image")
+                selected: ZaloClient.chatBackgroundMode === "none"
+                onChosen: ZaloClient.chatBackgroundMode = "none"
+            }
+
+            SettingsBackgroundTile {
+                id: avatarTile
+                objectName: "backgroundAvatarTile"
+                label: I18n.t("Ảnh đại diện", "Avatar")
+                selected: ZaloClient.chatBackgroundMode === "avatar"
+                showBubbles: avatarTileImage.status === Image.Ready
+                onChosen: ZaloClient.chatBackgroundMode = "avatar"
+
+                ZRoundedImage {
+                    id: avatarTileImage
+                    anchors.fill: parent
+                    visible: avatarTileImage.status === Image.Ready
+                    source: ZaloClient.currentConversationAvatar
+                    radius: avatarTile.radius
+                    opacity: ZaloClient.chatBackgroundOpacity
+                    blur: Theme.glassBlur
+                    tint: Theme.glassTint
+                    tintContrast: 45
+                    errorGlyph: false
+                }
+                ZIcon {
+                    anchors.centerIn: parent
+                    visible: avatarTileImage.status !== Image.Ready
+                    name: "contacts"
+                    size: 22
+                    color: ThemeManager.secondaryTextColor
+                }
+            }
+
+            SettingsBackgroundTile {
+                id: customTile
+                objectName: "backgroundCustomTile"
+                readonly property bool hasImage: ZaloClient.chatBackgroundImage !== ""
+                label: !customTile.hasImage ? I18n.t("Chọn ảnh từ máy", "Choose an image")
+                       : (customTile.selected ? I18n.t("Đổi ảnh khác", "Change image") : I18n.t("Ảnh của bạn", "Your image"))
+                selected: ZaloClient.chatBackgroundMode === "custom"
+                removable: customTile.hasImage
+                showBubbles: customTile.hasImage
+                onChosen: {
+                    if (customTile.hasImage && !customTile.selected) ZaloClient.chatBackgroundMode = "custom";
+                    else chatBackgroundDialog.open();
+                }
+                onRemoveRequested: ZaloClient.clearChatBackgroundImage()
+
+                ZRoundedImage {
+                    anchors.fill: parent
+                    visible: customTile.hasImage
+                    source: customTile.hasImage ? "file://" + ZaloClient.chatBackgroundImage : ""
+                    radius: customTile.radius
+                    opacity: ZaloClient.chatBackgroundOpacity
+                }
+                ZIcon {
+                    anchors.centerIn: parent
+                    visible: !customTile.hasImage
+                    name: "plus"
+                    size: 22
+                    color: ThemeManager.secondaryTextColor
+                }
+            }
         }
+    }
+
+    ZFilePicker {
+        id: chatBackgroundDialog
+        objectName: "chatBackgroundDialog"
+        title: I18n.t("Chọn ảnh nền trò chuyện", "Choose chat background image")
+        nameFilters: [I18n.t("Hình ảnh (*.jpg *.jpeg *.png *.webp)", "Images (*.jpg *.jpeg *.png *.webp)")]
+        onAccepted: ZaloClient.setChatBackgroundImage(TextUtils.urlText(selectedFile))
     }
 
     ColumnLayout {
@@ -460,77 +531,6 @@ ColumnLayout {
                     radius: height / 2
                 }
             }
-        }
-    }
-
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: 10
-        visible: ZaloClient.chatBackgroundMode === "custom"
-
-        Rectangle {
-            Layout.preferredWidth: 60
-            Layout.preferredHeight: 60
-            Layout.alignment: Qt.AlignVCenter
-            visible: ZaloClient.chatBackgroundImage !== ""
-            radius: Theme.radiusSmall
-            color: ThemeManager.hoverColor
-            clip: true
-            Image {
-                anchors.fill: parent
-                anchors.margins: 2
-                source: ZaloClient.currentConversationBackground !== ""
-                        ? "image://cover/" + TextUtils.urlEncode(ZaloClient.currentConversationBackground) : ""
-                sourceSize.width: 160
-                fillMode: Image.PreserveAspectCrop
-                smooth: true
-                mipmap: true
-                asynchronous: true
-            }
-            MouseArea {
-                id: mouseAreaTip1
-                anchors.fill: parent
-                hoverEnabled: true
-                readonly property list<var> viewerItems: [{
-                    url: ZaloClient.currentConversationBackground,
-                    thumb: ZaloClient.currentConversationBackground,
-                    senderName: I18n.t("Hình nền trò chuyện", "Chat background"),
-                    isVideo: false
-                }]
-                cursorShape: ZaloClient.currentConversationBackground !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onClicked: {
-                    if (ZaloClient.currentConversationBackground !== "")
-                        ImageViewerState.show(mouseAreaTip1.viewerItems, 0);
-                }
-                ZTip {
-                    shown: mouseAreaTip1.containsMouse && ZaloClient.currentConversationBackground !== ""
-                    openDelay: 600
-                    text: I18n.t("Xem hình nền", "View background")
-                }
-            }
-        }
-
-        ZButton {
-            text: ZaloClient.chatBackgroundImage !== ""
-                  ? I18n.t("Đổi ảnh…", "Change image…")
-                  : I18n.t("Chọn ảnh…", "Choose image…")
-            onClicked: chatBackgroundDialog.open()
-        }
-
-        ZButton {
-            visible: ZaloClient.chatBackgroundImage !== ""
-            variant: "danger"
-            text: I18n.t("Bỏ ảnh", "Remove image")
-            onClicked: ZaloClient.clearChatBackgroundImage()
-        }
-
-        Item { Layout.fillWidth: true }
-
-        ZFilePicker {
-            id: chatBackgroundDialog
-            title: I18n.t("Chọn ảnh nền trò chuyện", "Choose chat background image")
-            nameFilters: [I18n.t("Hình ảnh (*.jpg *.jpeg *.png *.webp)", "Images (*.jpg *.jpeg *.png *.webp)")]
-            onAccepted: ZaloClient.setChatBackgroundImage(TextUtils.urlText(selectedFile))
         }
     }
 
