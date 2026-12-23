@@ -375,11 +375,23 @@ Rectangle {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
                         hoverEnabled: true
+                        onContainsMouseChanged: {
+                            if (containsMouse) {
+                                if (!friendMenu.opened) friendMenu.open();
+                            } else friendLeaveTimer.restart();
+                        }
                         onClicked: friendMenu.open()
                         ZTip {
                             shown: addFriendMouse.containsMouse && !friendMenu.opened
                             text: I18n.t("Thêm bạn hoặc nhóm", "Add friend or group")
                         }
+                    }
+
+                    ZHoverCloseTimer {
+                        id: friendLeaveTimer
+                        triggerHovered: addFriendMouse.containsMouse
+                        menuHovered: friendMenuHover.hovered
+                        onCloseRequested: friendMenu.close()
                     }
 
                     ZPopupMenu {
@@ -388,6 +400,10 @@ Rectangle {
                         x: addFriendButton.width - width
                         contentItem: ColumnLayout {
                             spacing: Theme.dp(2)
+                            HoverHandler {
+                                id: friendMenuHover
+                                onHoveredChanged: if (!hovered) friendLeaveTimer.restart()
+                            }
                             ZMenuRow {
                                 icon: "user_add"
                                 label: I18n.t("Tìm & thêm bạn", "Find & add friend")

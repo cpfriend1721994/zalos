@@ -61,7 +61,7 @@ QtObject {
     readonly property int fontEmojiStrike: emojiPx(36)
 
     readonly property int railWidth: dp(64)
-    readonly property int sidebarWidth: dp(368)
+    readonly property int sidebarWidth: dp(358)
 
     readonly property int spacingTiny: dp(4)
     readonly property int spacingSmall: dp(8)

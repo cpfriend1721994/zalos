@@ -62,7 +62,7 @@ ZPopupMenu {
         ColumnLayout {
             spacing: Theme.dp(2)
             ZMenuRow {
-                showDot: true
+                icon: "chat"
                 checkable: true
                 label: I18n.t("Tất cả hội thoại", "All conversations")
                 checked: ZaloClient.conversationModel.labelFilter === 0
@@ -95,14 +95,14 @@ ZPopupMenu {
         ColumnLayout {
             spacing: Theme.dp(2)
             ZMenuRow {
-                showDot: true
+                icon: "chat"
                 checkable: true
                 label: I18n.t("Tất cả hội thoại", "All conversations")
                 checked: typeFilterMenu.currentType === "all"
                 onTriggered: { ZaloClient.conversationModel.setTypeFilter("all"); typeFilterMenu.close(); }
             }
             ZMenuRow {
-                showDot: true
+                icon: "group"
                 checkable: true
                 objectName: "typeFilterGroup"
                 label: I18n.t("Chỉ hội thoại nhóm", "Groups only")
@@ -110,14 +110,14 @@ ZPopupMenu {
                 onTriggered: { ZaloClient.conversationModel.setTypeFilter("group"); typeFilterMenu.close(); }
             }
             ZMenuRow {
-                showDot: true
+                icon: "user"
                 checkable: true
                 label: I18n.t("Chỉ hội thoại cá nhân", "Direct chats only")
                 checked: typeFilterMenu.currentType === "direct"
                 onTriggered: { ZaloClient.conversationModel.setTypeFilter("direct"); typeFilterMenu.close(); }
             }
             ZMenuRow {
-                showDot: true
+                icon: "user_check"
                 checkable: true
                 objectName: "typeFilterFriend"
                 label: I18n.t("Chỉ hội thoại bạn bè", "Friends only")
@@ -125,7 +125,7 @@ ZPopupMenu {
                 onTriggered: { ZaloClient.conversationModel.setTypeFilter("friend"); typeFilterMenu.close(); }
             }
             ZMenuRow {
-                showDot: true
+                icon: "person_search"
                 checkable: true
                 objectName: "typeFilterStranger"
                 label: I18n.t("Chỉ hội thoại người lạ", "Strangers only")

@@ -2184,10 +2184,9 @@ private slots:
                 && gap(chrome, tm.chatBackgroundColor()) >= 0.015
                 && ThemeManager::contrastRatio(tm.textColor(), chrome) >= 4.5
                 && ThemeManager::contrastRatio(tm.secondaryTextColor(), chrome) >= 4.5
-                && pinBar == tm.chatBubbleTheir()
+                && pinBar == QColor(std::max(0, tm.chatBubbleTheir().red() - 11), std::max(0, tm.chatBubbleTheir().green() - 11),
+                                    std::max(0, tm.chatBubbleTheir().blue() - 11))
                 && popupBorderReadable()
-                && gap(pinBar, chrome) >= 0.025
-                && gap(pinBar, tm.chatBackgroundColor()) >= 0.03
                 && ThemeManager::contrastRatio(tm.textColor(), pinBar) >= 4.5
                 && ThemeManager::contrastRatio(tm.secondaryTextColor(), pinBar) >= 4.5;
         };

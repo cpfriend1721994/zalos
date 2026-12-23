@@ -90,7 +90,7 @@ Rectangle {
     }
     Timer { id: stickyFollowTimer; interval: 0; onTriggered: root.followEndIfSticky() }
     Timer { id: revealSettleTimer; property int row: -1; interval: 0; onTriggered: root.placeRevealedRow(row) }
-    readonly property int infoPanelWidth: root.compactWindow ? width : Math.min(Theme.dp(320), width)
+    readonly property int infoPanelWidth: root.compactWindow ? width : Math.min(Theme.dp(310), width)
     readonly property bool infoOverlay: ZaloClient.ui.showConversationInfo && (root.compactWindow || width < Theme.dp(660))
     readonly property real chatColumnWidth: width - (ZaloClient.ui.showConversationInfo && !root.infoOverlay ? root.infoPanelWidth : 0)
     readonly property bool headerSearchOverflow: root.chatColumnWidth < Theme.dp(420)

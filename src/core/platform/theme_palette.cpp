@@ -834,7 +834,9 @@ QColor ThemeManager::titleBarInactiveTextColor() const {
 }
 
 QColor ThemeManager::pinBarColor() const {
-    return chatBubbleTheir();
+    const QColor bubble = chatBubbleTheir();
+    const auto shift = [](int channel) { return std::max(0, channel - 11); };
+    return QColor(shift(bubble.red()), shift(bubble.green()), shift(bubble.blue()));
 }
 
 QColor ThemeManager::inputFillColor() const {

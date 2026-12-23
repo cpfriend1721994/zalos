@@ -1724,6 +1724,8 @@ private slots:
             Q_ARG(QString, QStringLiteral("u-peer")), Q_ARG(bool, false), Q_ARG(bool, false), Q_ARG(bool, false),
             Q_ARG(int, 0), Q_ARG(bool, false), Q_ARG(double, 120.0), Q_ARG(double, 120.0)));
 
+        QObject* selectManyRow = window->findChild<QObject*>(QStringLiteral("selectManyRow"));
+        QVERIFY(selectManyRow != nullptr && selectManyRow->property("visible").toBool());
         QObject* parentRow = window->findChild<QObject*>(QStringLiteral("muteParentRow"));
         QObject* subMenu = window->findChild<QObject*>(QStringLiteral("muteSubMenu"));
         QObject* labelSub = window->findChild<QObject*>(QStringLiteral("labelSubMenu"));
@@ -1800,7 +1802,7 @@ private slots:
 
         for (const int pct : {125, 150}) {
             themeMgr.setInterfaceScalePercent(pct);
-            const qreal expectedAvatarBox = std::round(96.0 * pct / 100.0);
+            const qreal expectedAvatarBox = std::round(88.0 * pct / 100.0);
             QTRY_VERIFY_WITH_TIMEOUT(qAbs(avatarBoxes.first()->width() - expectedAvatarBox) <= 1.5, 2000);
             QTest::qWait(30);
 

@@ -115,6 +115,14 @@ ZPopupMenu {
         spacing: Theme.dp(2)
 
         ZMenuRow {
+            objectName: "selectMessagesRow"
+            visible: messageMenu.isServerMessage
+            icon: "check"
+            label: I18n.t("Chọn nhiều tin nhắn", "Select messages")
+            onTriggered: { messageMenu.selectionRequested(messageMenu.msgId); messageMenu.close(); }
+        }
+
+        ZMenuRow {
             visible: messageMenu.messageType === "image" && messageMenu.messageUrl !== ""
             icon: "zoom_in"
             label: I18n.t("Xem ảnh", "View picture")
@@ -147,13 +155,6 @@ ZPopupMenu {
             icon: "quick_message"
             label: I18n.t("Tạo tin nhắn nhanh", "Create quick message")
             onTriggered: { messageMenu.quickMessageRequested(messageMenu.messageText); messageMenu.close(); }
-        }
-        ZMenuRow {
-            objectName: "selectMessagesRow"
-            visible: messageMenu.isServerMessage
-            icon: "check"
-            label: I18n.t("Chọn nhiều tin nhắn", "Select messages")
-            onTriggered: { messageMenu.selectionRequested(messageMenu.msgId); messageMenu.close(); }
         }
         ZMenuRow {
             objectName: "saveFileAsRow"
@@ -217,7 +218,7 @@ ZPopupMenu {
         ZMenuRow {
             objectName: "menuShareRow"
             visible: messageMenu.canForward && messageMenu.isServerMessage
-            icon: "forward"
+            icon: "share"
             label: I18n.t("Chia sẻ", "Share")
             onTriggered: { ZaloClient.openShareModal(messageMenu.msgId, messageMenu.messageText); messageMenu.close(); }
         }

@@ -88,6 +88,31 @@ Item {
         }
     }
 
+    readonly property string emptyTitle: {
+        switch (detail.section) {
+        case "reminders": return I18n.t("Chưa có nhắc hẹn nào", "No reminders yet");
+        case "members": return I18n.t("Chưa có thành viên nào", "No members yet");
+        case "media": return I18n.t("Chưa có ảnh hoặc video nào", "No photos or videos yet");
+        case "files": return I18n.t("Chưa có tệp nào", "No files yet");
+        case "links": return I18n.t("Chưa có liên kết nào", "No links yet");
+        default: return I18n.t("Chưa có mục nào", "Nothing here yet");
+        }
+    }
+
+    readonly property string emptySubtitle: {
+        switch (detail.section) {
+        case "reminders": return I18n.t("Chọn Nhắc tôi trên một tin nhắn để đặt lịch nhắc.",
+                                        "Choose Remind me on a message to set a reminder.");
+        case "media": return I18n.t("Ảnh và video đã gửi trong cuộc trò chuyện sẽ hiện ở đây.",
+                                    "Photos and videos shared in this chat appear here.");
+        case "files": return I18n.t("Tệp đã gửi trong cuộc trò chuyện sẽ hiện ở đây.",
+                                    "Files shared in this chat appear here.");
+        case "links": return I18n.t("Liên kết đã gửi trong cuộc trò chuyện sẽ hiện ở đây.",
+                                    "Links shared in this chat appear here.");
+        default: return "";
+        }
+    }
+
     onSectionChanged: {
         detail.searchOpen = false;
         detail.searchQuery = "";
@@ -193,10 +218,10 @@ Item {
                 iconName: detail.searchQuery !== "" ? "search" : detail.emptyIcon
                 title: detail.searchQuery !== ""
                        ? I18n.t("Không tìm thấy kết quả", "No matching results")
-                       : I18n.t("Chưa có mục nào", "Nothing here yet")
+                       : detail.emptyTitle
                 subtitle: detail.searchQuery !== ""
                           ? I18n.t("Thử từ khóa khác để tìm kiếm.", "Try a different search keyword.")
-                          : ""
+                          : detail.emptySubtitle
             }
 
             ListView {

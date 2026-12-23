@@ -856,10 +856,10 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            contentWidth: availableWidth
+            contentWidth: width
 
             ColumnLayout {
-                width: bodyScroll.availableWidth
+                width: bodyScroll.width
                 spacing: Theme.dp(16)
 
                 RowLayout {
@@ -889,12 +889,12 @@ Rectangle {
                     Item {
                         objectName: "infoAvatarBox"
                         Layout.alignment: Qt.AlignHCenter
-                        Layout.preferredWidth: Theme.dp(96)
-                        Layout.preferredHeight: Theme.dp(96)
+                        Layout.preferredWidth: Theme.dp(88)
+                        Layout.preferredHeight: Theme.dp(88)
 
                         ZAvatar {
                             anchors.fill: parent
-                            size: 96
+                            size: 88
                             avatarUrl: ZaloClient.currentConversationAvatar
                             name: ZaloClient.currentConversationName
                             isGroup: ZaloClient.currentConversationIsGroup

@@ -384,6 +384,17 @@ ColumnLayout {
         text: I18n.t("Hình nền trò chuyện", "Chat background")
     }
 
+    SettingsSectionHint {
+        text: ZaloClient.chatBackgroundMode === "custom"
+            ? I18n.t("Ảnh tùy chọn được làm mờ phía sau tin nhắn.",
+                     "Custom image dimmed behind messages.")
+            : (ZaloClient.chatBackgroundMode === "avatar"
+               ? I18n.t("Ảnh đại diện được làm mờ phía sau tin nhắn.",
+                        "The avatar is dimmed behind the messages.")
+               : I18n.t("Dùng màu nền mặc định của giao diện.",
+                        "Uses the theme's default background."))
+    }
+
     RowLayout {
         Layout.fillWidth: true
         spacing: 6
@@ -405,17 +416,6 @@ ColumnLayout {
             selected: ZaloClient.chatBackgroundMode === "custom"
             onChosen: ZaloClient.chatBackgroundMode = "custom"
         }
-    }
-
-    SettingsSectionHint {
-        text: ZaloClient.chatBackgroundMode === "custom"
-            ? I18n.t("Ảnh tùy chọn được làm mờ phía sau tin nhắn.",
-                     "Custom image dimmed behind messages.")
-            : (ZaloClient.chatBackgroundMode === "avatar"
-               ? I18n.t("Ảnh đại diện được làm mờ phía sau tin nhắn.",
-                        "The avatar is dimmed behind the messages.")
-               : I18n.t("Dùng màu nền mặc định của giao diện.",
-                        "Uses the theme's default background."))
     }
 
     ColumnLayout {
@@ -554,7 +554,6 @@ ColumnLayout {
 
             SettingsSegmentedOption {
                 objectName: "ownSideRightOption"
-                plain: true
                 width: Theme.dp(120)
                 label: I18n.t("2 hàng", "2 rows")
                 selected: ZaloClient.ownMessageSide === "right"
@@ -563,7 +562,6 @@ ColumnLayout {
 
             SettingsSegmentedOption {
                 objectName: "ownSideLeftOption"
-                plain: true
                 width: Theme.dp(120)
                 label: I18n.t("1 hàng", "1 row")
                 selected: ZaloClient.ownMessageSide === "left"
@@ -592,7 +590,6 @@ ColumnLayout {
 
             SettingsSegmentedOption {
                 objectName: "sendKeyEnterOption"
-                plain: true
                 width: Theme.dp(120)
                 label: I18n.t("Enter", "Enter")
                 selected: ZaloClient.sendKey === "enter"
@@ -601,7 +598,6 @@ ColumnLayout {
 
             SettingsSegmentedOption {
                 objectName: "sendKeyCtrlEnterOption"
-                plain: true
                 width: Theme.dp(120)
                 label: I18n.t("Ctrl+Enter", "Ctrl+Enter")
                 selected: ZaloClient.sendKey === "ctrlEnter"

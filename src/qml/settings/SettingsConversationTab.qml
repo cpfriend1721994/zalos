@@ -59,8 +59,8 @@ ColumnLayout {
     SettingsToggleRow {
         objectName: "rememberScrollToggle"
         title: I18n.t("Nhớ vị trí đang đọc khi chuyển hội thoại", "Remember reading position when switching chats")
-        subtitle: I18n.t("Mở lại về đúng chỗ đang xem, nhớ 30 hội thoại gần nhất đến khi thoát ứng dụng",
-                         "Reopen where you left off, for the 30 most recent chats until you quit")
+        subtitle: I18n.t("Mở lại đúng chỗ đang xem khi quay lại hội thoại, đến khi thoát ứng dụng",
+                         "Reopen where you left off when you return to a chat, until you quit the app")
         checked: ZaloClient.rememberScrollPosition
         onToggled: function(value: bool): void { ZaloClient.setRememberScrollPosition(value); }
     }

@@ -195,37 +195,66 @@ ColumnLayout {
             objectName: "showKikiButtonRow"
             Layout.fillWidth: true
             title: I18n.t("Trợ lý Kiki", "Kiki assistant")
-            subtitle: I18n.t("Hiện ở cuối thanh điều hướng khi Zalo bật Kiki cho tài khoản.",
-                             "Shown at the bottom of the navigation bar when Zalo enables Kiki.")
+            subtitle: I18n.t("Nút mở trợ lý Kiki ở cuối thanh điều hướng.",
+                             "Button to open the Kiki assistant at the bottom of the navigation bar.")
             checked: ZaloClient.showKikiButton
             onToggled: function(value: bool): void { ZaloClient.showKikiButton = value; }
+        }
+
+        SettingsToggleRow {
+            objectName: "showLabelFoldersRow"
+            Layout.fillWidth: true
+            title: I18n.t("Thẻ phân loại", "Labels")
+            subtitle: I18n.t("Ghim thẻ phân loại lên thanh điều hướng để lọc nhanh hội thoại.",
+                             "Pin labels to the navigation bar to filter chats quickly.")
+            checked: ZaloClient.showLabelFolders
+            onToggled: function(value: bool): void { ZaloClient.showLabelFolders = value; }
         }
     }
 
     Rectangle {
+        visible: ZaloClient.showLabelFolders
         antialiasing: true
         Layout.fillWidth: true
         Layout.preferredHeight: 1
         color: ThemeManager.borderColor
     }
 
-    ColumnLayout {
-        Layout.fillWidth: true
-        spacing: Theme.dp(4)
-
-        SettingsSectionTitle { text: I18n.t("Thẻ phân loại", "Labels") }
-        SettingsSectionHint {
-            text: I18n.t("Ghim thẻ phân loại lên thanh điều hướng để lọc nhanh hội thoại.",
-                         "Pin labels to the navigation bar to filter chats quickly.")
-        }
+    SettingsSectionTitle {
+        visible: ZaloClient.showLabelFolders
+        text: I18n.t("Giao diện thẻ phân loại", "Label style")
     }
 
-    SettingsToggleRow {
-        objectName: "showLabelFoldersRow"
+    GridLayout {
+        visible: ZaloClient.showLabelFolders
         Layout.fillWidth: true
-        title: I18n.t("Hiển thị thẻ phân loại", "Show labels on navigation bar")
-        checked: ZaloClient.showLabelFolders
-        onToggled: function(value: bool): void { ZaloClient.showLabelFolders = value; }
+        columns: navTab.compact ? 2 : 4
+        columnSpacing: Theme.dp(8)
+        rowSpacing: Theme.dp(8)
+
+        LabelStyleTile {
+            objectName: "folderStyleClassicOption"
+            styleMode: "classic"
+            label: I18n.t("Cổ điển", "Classic")
+        }
+
+        LabelStyleTile {
+            objectName: "folderStyleSquircleOption"
+            styleMode: "squircle"
+            label: I18n.t("Bo góc", "Squircle")
+        }
+
+        LabelStyleTile {
+            objectName: "folderStyleOutlineOption"
+            styleMode: "outline"
+            label: I18n.t("Viền màu", "Ring")
+        }
+
+        LabelStyleTile {
+            objectName: "folderStyleGlassOption"
+            styleMode: "glass"
+            label: I18n.t("Kính mờ", "Frosted")
+        }
     }
 
     SettingsToggleRow {
@@ -238,67 +267,20 @@ ColumnLayout {
     }
 
     Rectangle {
+        id: insideCard
         visible: ZaloClient.showLabelFolders
         Layout.fillWidth: true
-        implicitHeight: labelThemeCol.implicitHeight + Theme.dp(28)
-        id: labelThemeCard
+        implicitHeight: insideCol.implicitHeight + Theme.dp(28)
         radius: Theme.radiusMedium
         color: ThemeManager.cardBackgroundColor
 
         ColumnLayout {
-            id: labelThemeCol
-            anchors.left: labelThemeCard.left
-            anchors.right: labelThemeCard.right
-            anchors.verticalCenter: labelThemeCard.verticalCenter
+            id: insideCol
+            anchors.left: insideCard.left
+            anchors.right: insideCard.right
+            anchors.verticalCenter: insideCard.verticalCenter
             anchors.margins: Theme.dp(14)
             spacing: Theme.dp(12)
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: Theme.dp(2)
-
-                ZText {
-                    Layout.fillWidth: true
-                    text: I18n.t("Giao diện thẻ phân loại", "Label style")
-                    font.weight: Font.DemiBold
-                }
-
-                SettingsSectionHint {
-                    text: I18n.t("Tự cân chỉnh tương phản theo giao diện hiện tại.",
-                                 "Adapts contrast automatically to the current theme.")
-                }
-            }
-
-            GridLayout {
-                Layout.fillWidth: true
-                columns: navTab.compact ? 2 : 4
-                columnSpacing: Theme.dp(8)
-                rowSpacing: Theme.dp(8)
-
-                LabelStyleTile {
-                    objectName: "folderStyleClassicOption"
-                    styleMode: "classic"
-                    label: I18n.t("Cổ điển", "Classic")
-                }
-
-                LabelStyleTile {
-                    objectName: "folderStyleSquircleOption"
-                    styleMode: "squircle"
-                    label: I18n.t("Bo góc", "Squircle")
-                }
-
-                LabelStyleTile {
-                    objectName: "folderStyleOutlineOption"
-                    styleMode: "outline"
-                    label: I18n.t("Viền màu", "Ring")
-                }
-
-                LabelStyleTile {
-                    objectName: "folderStyleGlassOption"
-                    styleMode: "glass"
-                    label: I18n.t("Kính mờ", "Frosted")
-                }
-            }
 
             ZText {
                 Layout.fillWidth: true

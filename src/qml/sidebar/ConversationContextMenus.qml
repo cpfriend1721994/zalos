@@ -198,6 +198,7 @@ Item {
     ZPopupMenu {
         id: muteSubMenu
         objectName: "muteSubMenu"
+        minMenuWidth: Theme.dp(120)
         parent: T.Overlay.overlay
         onWidthChanged: if (muteSubMenu.opened) menus.positionMuteSubMenu()
         onHeightChanged: if (muteSubMenu.opened) menus.positionMuteSubMenu()
@@ -244,6 +245,7 @@ Item {
     ZPopupMenu {
         id: labelSubMenu
         objectName: "labelSubMenu"
+        minMenuWidth: Theme.dp(120)
         parent: T.Overlay.overlay
         onWidthChanged: if (labelSubMenu.opened) menus.positionLabelSubMenu()
         onHeightChanged: if (labelSubMenu.opened) menus.positionLabelSubMenu()
@@ -316,22 +318,26 @@ Item {
                 ZMenuRow {
                     objectName: "selectManyRow"
                     visible: menus.menuConvSelectable
+                    icon: "grid_view"
                     label: I18n.t("Chọn nhiều hội thoại", "Select conversations")
                     onTriggered: { convMenu.close(); menus.selectRequested(menus.menuConvId); }
                 }
                 ZMenuDivider { visible: menus.menuConvSelectable }
                 ZMenuRow {
+                    icon: "pin"
                     label: menus.menuConvPinned ? I18n.t("Bỏ ghim hội thoại", "Unpin conversation")
                                                 : I18n.t("Ghim hội thoại", "Pin conversation")
                     onTriggered: { ZaloClient.pinConversation(menus.menuConvId); convMenu.close(); }
                 }
                 ZMenuRow {
+                    icon: "check"
                     objectName: "markReadRow"
                     visible: menus.menuConvUnread === true && menus.menuConvMarked !== true
                     label: I18n.t("Đánh dấu đã đọc", "Mark as read")
                     onTriggered: { ZaloClient.markConversationRead(menus.menuConvId); convMenu.close(); }
                 }
                 ZMenuRow {
+                    icon: "mark_unread"
                     readonly property bool marked: menus.menuConvMarked === true
                     visible: marked || !menus.menuConvUnread
                     label: marked ? I18n.t("Bỏ đánh dấu chưa đọc", "Remove unread mark")
@@ -339,11 +345,13 @@ Item {
                     onTriggered: { ZaloClient.toggleUnreadMark(menus.menuConvId); convMenu.close(); }
                 }
                 ZMenuRow {
+                    icon: "bell"
                     visible: menus.menuConvMuted === true
                     label: I18n.t("Bật thông báo", "Unmute")
                     onTriggered: { ZaloClient.muteConversationFor(menus.menuConvId, 0); convMenu.close(); }
                 }
                 ZMenuRow {
+                    icon: "bell_off"
                     id: muteParentRow
                     objectName: "muteParentRow"
                     visible: menus.menuConvMuted !== true
@@ -359,6 +367,7 @@ Item {
                     }
                 }
                 ZMenuRow {
+                    icon: "label"
                     id: labelParentRow
                     visible: ZaloClient.labels.loaded
                     label: I18n.t("Phân loại", "Label")
@@ -374,12 +383,14 @@ Item {
                 }
                 ZMenuRow {
                     visible: ZaloClient.splitPriorityInbox
+                    icon: "archive"
                     readonly property bool archived: (menus.menuRevision >= 0 && ZaloClient.isConversationArchived(menus.menuConvId))
                     label: archived ? I18n.t("Đưa về hội thoại chính", "Move back to main chats")
-                                    : I18n.t("Chuyển vào Hội thoại khác", "Move to Other conversations")
+                                    : I18n.t("Chuyển sang mục Khác", "Move to Other chats")
                     onTriggered: { ZaloClient.archiveConversation(menus.menuConvId, !archived); convMenu.close(); }
                 }
                 ZMenuRow {
+                    icon: hidden ? "eye" : "eye_off"
                     readonly property bool hidden: (menus.menuRevision >= 0 && ZaloClient.isConversationHidden(menus.menuConvId))
                     visible: hidden || (menus.menuRevision >= 0 && ZaloClient.canHideConversation(menus.menuConvId))
                     label: hidden ? I18n.t("Bỏ ẩn trò chuyện", "Unhide conversation")
@@ -392,6 +403,7 @@ Item {
                     }
                 }
                 ZMenuRow {
+                    icon: "trash"
                     danger: true
                     label: I18n.t("Xóa hội thoại", "Delete conversation")
                     onTriggered: { convMenu.close(); deleteConfirm.open(); }
@@ -500,7 +512,7 @@ Item {
                     objectName: "bulkArchiveRow"
                     visible: ZaloClient.splitPriorityInbox
                     label: menus.bulkAllArchived ? I18n.t("Đưa về hội thoại chính", "Move back to main chats")
-                                                 : I18n.t("Chuyển vào Hội thoại khác", "Move to Other conversations")
+                                                 : I18n.t("Chuyển sang mục Khác", "Move to Other chats")
                     onTriggered: { ZaloClient.archiveConversations(menus.bulkIds, !menus.bulkAllArchived); menus.finishBulk(); }
                 }
                 ZMenuRow {
