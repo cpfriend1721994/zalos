@@ -806,6 +806,15 @@ QString ConversationModel::idAtRow(int row) const {
     return m_allItems.at(m_filteredIndices.at(row)).id;
 }
 
+QStringList ConversationModel::idsInRowRange(int firstRow, int lastRow) const {
+    const int count = static_cast<int>(m_filteredIndices.size());
+    const int lo = std::max(0, std::min(firstRow, lastRow));
+    const int hi = std::min(count - 1, std::max(firstRow, lastRow));
+    QStringList ids;
+    for (int row = lo; row <= hi; ++row) ids << idAtRow(row);
+    return ids;
+}
+
 QStringList ConversationModel::visibleUnreadIds() const {
     QStringList ids;
     for (int idx : m_filteredIndices) {

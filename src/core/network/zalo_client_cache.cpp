@@ -59,12 +59,25 @@ void ZaloClient::hydrateProfilesFromStore() {
     }
 }
 
+namespace {
+bool mentionsSelfOrAll(const QJsonObject& raw, const QString& myUid) {
+    for (const QJsonValue& v : raw.value(QLatin1String("mentions")).toArray()) {
+        const QString uid = idOf(v.toObject().value(QLatin1String("uid")));
+        if (!uid.isEmpty() && (uid == myUid || uid == QLatin1String("-1"))) return true;
+    }
+    return false;
+}
+}
+
 bool ZaloClient::hydrateConversations() {
     const auto convs = m_offlineStore->loadConversations();
     QStringList needPrefix;
     for (const auto& c : convs)
         if (c.isGroup && c.senderPrefix.isEmpty() && !c.lastMessage.isEmpty()) needPrefix.append(c.id);
     const auto latestByConv = m_offlineStore->loadLatestMessages(needPrefix);
+    const QString myUid = m_myUid;
+    const QSet<QString> mentioned = m_offlineStore->conversationsWithUnreadMatching(
+        [&myUid](const QJsonObject& raw) { return mentionsSelfOrAll(raw, myUid); });
     m_conversationModel->beginBatch();
     struct BatchGuard {
         Models::ConversationModel* model;
@@ -79,6 +92,7 @@ bool ZaloClient::hydrateConversations() {
             item.name = L("My Documents", "My Documents");
         }
         item.isOnline = false;
+        item.hasUnreadMention = item.unreadCount > 0 && mentioned.contains(item.id);
         if (item.isMuted) m_mutedIds.insert(item.id);
         if (item.isGroup) m_groupIds.insert(item.id);
         if (item.isGroup && item.senderPrefix.isEmpty() && !item.lastMessage.isEmpty()) {

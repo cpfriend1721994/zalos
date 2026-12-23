@@ -37,6 +37,22 @@ bool SelectionSet::add(const QString& id) {
     return true;
 }
 
+bool SelectionSet::addAll(const QStringList& ids) {
+    bool inserted = false;
+    bool complete = true;
+    for (const QString& id : ids) {
+        if (id.isEmpty() || m_ids.contains(id)) continue;
+        if (m_maxCount > 0 && static_cast<int>(m_ids.size()) >= m_maxCount) {
+            complete = false;
+            break;
+        }
+        m_ids.insert(id);
+        inserted = true;
+    }
+    if (inserted) emit changed();
+    return complete;
+}
+
 bool SelectionSet::remove(const QString& id) {
     if (id.isEmpty() || m_ids.erase(id) == 0) return false;
     emit changed();

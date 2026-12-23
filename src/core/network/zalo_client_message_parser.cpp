@@ -208,6 +208,7 @@ private:
     void finalize(QString* preview);
 
     bool applyStyles(const QJsonObject& props);
+    void applyPropertyExtStyle();
     bool handleText();
     bool handleRtf();
     bool handleActionList();
@@ -389,6 +390,24 @@ bool MessageParser::applyStyles(const QJsonObject& props) {
     return true;
 }
 
+void MessageParser::applyPropertyExtStyle() {
+    if (item.text.isEmpty()) return;
+    QStringList tokens;
+    const qint64 size = propertyExt.value(QLatin1String("size")).toVariant().toLongLong();
+    if (size > 180) tokens << QStringLiteral("f_20");
+    else if (size >= 120) tokens << QStringLiteral("f_18");
+    else if (size > 0 && size <= 85 && size != 50) tokens << QStringLiteral("f_13");
+    const qint64 color = propertyExt.value(QLatin1String("color")).toVariant().toLongLong();
+    if (color != 0 && color != -1) {
+        const quint32 rgb = static_cast<quint32>(color) & 0xFFFFFFu;
+        if (rgb != 0x050a19u) tokens << QStringLiteral("c_%1").arg(rgb, 6, 16, QLatin1Char('0'));
+    }
+    if (tokens.isEmpty()) return;
+    const QVariantList styles{QVariantMap{{"start", 0}, {"len", int(item.text.size())},
+                                          {"st", tokens.join(QStringLiteral(","))}}};
+    item.extra.insert(QStringLiteral("styles"), styles);
+}
+
 bool MessageParser::handleText() {
     if (!content.isString()) return false;
     item.text = content.toString();
@@ -397,8 +416,9 @@ bool MessageParser::handleText() {
         item.messageType = QStringLiteral("system");
     }
     if (!applyStyles(parseNestedJsonObject(msg.value(QLatin1String("textProperties"))))
-        && !applyStyles(parseNestedJsonObject(msg.value(QLatin1String("params")))))
-        applyStyles(propertyExt);
+        && !applyStyles(parseNestedJsonObject(msg.value(QLatin1String("params"))))
+        && !applyStyles(propertyExt))
+        applyPropertyExtStyle();
     return true;
 }
 
@@ -419,8 +439,9 @@ bool MessageParser::handleRtf() {
         && !applyStyles(objTextProps)
         && !applyStyles(obj)
         && !applyStyles(parseNestedJsonObject(msg.value(QLatin1String("textProperties"))))
-        && !applyStyles(parseNestedJsonObject(msg.value(QLatin1String("params")))))
-        applyStyles(propertyExt);
+        && !applyStyles(parseNestedJsonObject(msg.value(QLatin1String("params"))))
+        && !applyStyles(propertyExt))
+        applyPropertyExtStyle();
     return true;
 }
 

@@ -17,6 +17,7 @@ ZPopupMenu {
             ListElement { vi: "Chữ nhỏ"; en: "Small text"; st: "f_13" }
             ListElement { vi: "Chữ thường"; en: "Normal text"; st: "f_" }
             ListElement { vi: "Chữ lớn"; en: "Large text"; st: "f_18" }
+            ListElement { vi: "Chữ rất lớn"; en: "Giant text"; st: "f_20" }
         }
         Repeater {
             model: fontSizeModel

@@ -685,7 +685,22 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
         if (m_voiceRecorder->recording()) m_voiceTarget = m_currentConvId;
     });
     connect(m_voiceRecorder, &Media::VoiceRecorder::finished, this, [this](const QString& path, int durationMs) {
+        if (Media::voiceClipAction(durationMs, m_voiceTarget, m_currentConvId) == Media::VoiceClipAction::Discard) {
+            QFile::remove(path);
+            emit notice(L("Đã đạt giới hạn 5 phút. Tin nhắn thoại chưa được gửi vì bạn đã chuyển cuộc trò chuyện.",
+                          "The 5-minute limit was reached. The voice message wasn't sent because you switched conversations."));
+            return;
+        }
         sendVoiceMessage(m_voiceTarget, path, durationMs);
+    });
+    connect(this, &ZaloClient::currentConversationChanged, this, [this]() {
+        if (m_voiceRecorder->recording() && m_currentConvId != m_voiceTarget) m_voiceRecorder->cancel();
+    });
+    connect(m_appLock, &Platform::AppLock::lockedChanged, this, [this]() {
+        if (m_appLock->locked()) m_voiceRecorder->cancel();
+    });
+    connect(this, &ZaloClient::loginStateChanged, this, [this]() {
+        if (!m_isLoggedIn) m_voiceRecorder->cancel();
     });
     connect(m_voiceRecorder, &Media::VoiceRecorder::failed, this, [this](const QString& reason) {
         if (reason == QLatin1String("no_microphone")) emit notice(L("Không tìm thấy micro.", "No microphone found."));
@@ -962,6 +977,10 @@ void ZaloClient::wireRealtimeTimers(ZaloSession* session) {
     connect(session, &ZaloSession::realtimeReplaced, this, [this]() {
         emit notice(L("Zalo đang được mở ở một trình duyệt hoặc máy tính khác nên kết nối tại đây đã tạm dừng.",
                       "Zalo was opened in another browser or computer, so this connection was paused."));
+    });
+    connect(session, &ZaloSession::realtimeAuthRefused, this, [this](int) {
+        emit notice(L("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+                      "Your session has expired. Please sign in again."));
     });
 }
 
@@ -1540,6 +1559,7 @@ void ZaloClient::logout(bool clearMedia) {
     m_memberLookupInFlight.clear();
     m_unresolvedMembers.clear();
     m_downloadsInFlight.clear();
+    m_downloadCancels.clear();
     m_messageOps.clear();
     m_officialIds.clear();
     m_inactiveIds.clear();

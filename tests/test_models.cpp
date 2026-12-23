@@ -6,6 +6,7 @@
 #include <QJsonObject>
 #include <memory>
 #include "models/conversation_model.h"
+#include "models/selection_set.h"
 #include "models/message_model.h"
 #include "models/contact_model.h"
 #include "models/dense_hash.h"
@@ -211,6 +212,30 @@ private slots:
         QCOMPARE(msgs.searchMessages("khong co").size(), 0);
     }
 
+    void testConversationRangeSelection() {
+        ConversationModel convs;
+        ConversationItem a; a.id = "c1"; a.name = QStringLiteral("Fixture One");
+        ConversationItem b; b.id = "c2"; b.name = QStringLiteral("Fixture Two");
+        ConversationItem c; c.id = "c3"; c.name = QStringLiteral("Fixture Three");
+        ConversationItem d; d.id = "c4"; d.name = QStringLiteral("Fixture Four");
+        convs.setConversations({a, b, c, d});
+        QCOMPARE(convs.idsInRowRange(1, 2), (QStringList{QStringLiteral("c2"), QStringLiteral("c3")}));
+        QCOMPARE(convs.idsInRowRange(2, 1), (QStringList{QStringLiteral("c2"), QStringLiteral("c3")}));
+        QCOMPARE(convs.idsInRowRange(-3, 99), (QStringList{QStringLiteral("c1"), QStringLiteral("c2"),
+                                                           QStringLiteral("c3"), QStringLiteral("c4")}));
+        QVERIFY(convs.idsInRowRange(7, 9).isEmpty());
+
+        SelectionSet picks;
+        picks.setMaxCount(3);
+        QVERIFY(picks.add(QStringLiteral("c1")));
+        QVERIFY(picks.addAll({QStringLiteral("c1"), QStringLiteral("c2")}));
+        QCOMPARE(picks.count(), 2);
+        QVERIFY(!picks.addAll(convs.idsInRowRange(0, 3)));
+        QCOMPARE(picks.count(), 3);
+        QVERIFY(picks.contains(QStringLiteral("c3")));
+        QVERIFY(!picks.contains(QStringLiteral("c4")));
+    }
+
     void testLocalEchoBridgedByCliMsgId() {
         MessageModel model;
         model.loadConversation("t");
@@ -400,6 +425,14 @@ private slots:
         QVERIFY(largeStyled.contains(QStringLiteral("<span style=\"font-size:23px;\">😄</span>")));
         QVERIFY(largeStyled.contains(QStringLiteral("image://icon/pacman/20")));
         QVERIFY(largeStyled.contains(QStringLiteral("width=\"20\" height=\"20\"")));
+
+        const QString giantStyled = MessageModel::styledHtml(
+            QStringLiteral("hi 😄 :v"), {},
+            QVariantList{QVariantMap{{"start", 0}, {"len", 8}, {"st", "f_20"}}});
+        QVERIFY(giantStyled.contains(QStringLiteral("<span style=\"font-size:24px;\">")));
+        QVERIFY(giantStyled.contains(QStringLiteral("<span style=\"font-size:30px;\">😄</span>")));
+        QVERIFY(giantStyled.contains(QStringLiteral("image://icon/pacman/25")));
+        QVERIFY(giantStyled.contains(QStringLiteral("width=\"25\" height=\"25\"")));
 
         QCOMPARE(MessageModel::jumboEmojiSizeFor(QStringLiteral("😄")), 44);
         QCOMPARE(MessageModel::jumboEmojiSizeFor(QStringLiteral(":v")), 44);

@@ -167,6 +167,12 @@ ZPopupMenu {
                 ZMenuDivider {}
                 ZMenuRow {
                     icon: "format_size"
+                    label: I18n.t("Chữ rất lớn", "Giant text")
+                    enabled: menu.hasSelection
+                    onTriggered: menu.applyFormatStyle("f_20")
+                }
+                ZMenuRow {
+                    icon: "format_size"
                     label: I18n.t("Chữ lớn", "Large text")
                     enabled: menu.hasSelection
                     onTriggered: menu.applyFormatStyle("f_18")

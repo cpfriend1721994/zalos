@@ -3,6 +3,36 @@
 #include "views/avatar_views.h"
 #include "models/poll_view.h"
 
+namespace {
+
+QJsonObject pinFixtureTopic() {
+    return QJsonObject{{"id", 501}, {"type", 2},
+                       {"params", QJsonObject{{"global_msg_id", "9001"}, {"client_msg_id", "1700"}, {"senderUid", "u-a"},
+                                              {"senderName", "Fixture A"}, {"title", "Fixture pinned text"}, {"msg_type", 1}}}};
+}
+
+QJsonObject pinFixtureBoard(const QJsonArray& topics, int version) {
+    return QJsonObject{{"data", topics}, {"version", version}};
+}
+
+PinBoard::Hooks pinFixtureHooks(ZaloSession* session, QStringList* notices) {
+    PinBoard::Hooks hooks;
+    hooks.session = [session]() { return session; };
+    hooks.notice = [notices](const QString& text) { notices->append(text); };
+    hooks.isGroup = [](const QString&) { return false; };
+    hooks.rawMessage = [](const QString& msgId) {
+        if (msgId != QStringLiteral("9002")) return QJsonObject();
+        return QJsonObject{{"msgId", "9002"}, {"cliMsgId", "1702"}, {"uidFrom", "u-a"}, {"dName", "Fixture A"},
+                           {"msgType", "webchat"}, {"content", "Fixture new pin"}};
+    };
+    hooks.myUid = []() { return QStringLiteral("u-me"); };
+    hooks.myName = []() { return QStringLiteral("Fixture Me"); };
+    hooks.displayName = [](const QString&) { return QStringLiteral("Fixture A"); };
+    return hooks;
+}
+
+}
+
 class TestSystemSocial : public QObject {
     Q_OBJECT
 
@@ -890,6 +920,155 @@ private slots:
         QVERIFY(!client.pins()->handleControl("join", QJsonObject{}));
         client.selectConversation("u-b", "Fixture B", "");
         QVERIFY(!client.hasPinnedMessage());
+    }
+
+    void testUnpinRetriesOnceAfterStaleBoardVersion() {
+        QStringList log;
+        int unpinCalls = 0;
+        TestSupport::LoopbackApi api([&log, &unpinCalls](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/friendboard/list"))) {
+                log.append(QStringLiteral("list"));
+                return TestSupport::jsonEnvelope(0, pinFixtureBoard(QJsonArray{pinFixtureTopic()}, 8));
+            }
+            if (r.target.contains(QStringLiteral("/api/friendboard/multi_unpin"))) {
+                log.append(QStringLiteral("unpin"));
+                ++unpinCalls;
+                return unpinCalls == 1 ? TestSupport::jsonEnvelope(183) : TestSupport::jsonEnvelope(0, QJsonObject{});
+            }
+            return TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        QStringList notices;
+        PinBoard board(pinFixtureHooks(client.apiClient()->session(), &notices));
+        board.setCurrent(QStringLiteral("u-a"));
+        QTRY_VERIFY_WITH_TIMEOUT(board.loaded(), 5000);
+        log.clear();
+
+        board.unpin(QStringLiteral("501"));
+        QTRY_COMPARE_WITH_TIMEOUT(unpinCalls, 2, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(int(notices.size()), 1, 5000);
+        QCOMPARE(notices.first(), QStringLiteral("Đã bỏ ghim"));
+        QCOMPARE(log.mid(0, 3), QStringList({QStringLiteral("unpin"), QStringLiteral("list"), QStringLiteral("unpin")}));
+    }
+
+    void testUnpinGivesUpAfterOneRetry() {
+        int unpinCalls = 0;
+        TestSupport::LoopbackApi api([&unpinCalls](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/friendboard/list"))) {
+                return TestSupport::jsonEnvelope(0, pinFixtureBoard(QJsonArray{pinFixtureTopic()}, 8));
+            }
+            if (r.target.contains(QStringLiteral("/api/friendboard/multi_unpin"))) {
+                ++unpinCalls;
+                return TestSupport::jsonEnvelope(183);
+            }
+            return TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        QStringList notices;
+        PinBoard board(pinFixtureHooks(client.apiClient()->session(), &notices));
+        board.setCurrent(QStringLiteral("u-a"));
+        QTRY_VERIFY_WITH_TIMEOUT(board.loaded(), 5000);
+
+        board.unpin(QStringLiteral("501"));
+        QTRY_COMPARE_WITH_TIMEOUT(int(notices.size()), 1, 5000);
+        QTest::qWait(300);
+        QCOMPARE(unpinCalls, 2);
+        QVERIFY(notices.first().startsWith(QStringLiteral("Không bỏ ghim được")));
+    }
+
+    void testUnpinOfTopicMissingOnServerClearsLocally() {
+        int lists = 0;
+        int unpinCalls = 0;
+        TestSupport::LoopbackApi api([&lists, &unpinCalls](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/friendboard/list"))) {
+                ++lists;
+                const QJsonArray topics = lists == 1 ? QJsonArray{pinFixtureTopic()} : QJsonArray{};
+                return TestSupport::jsonEnvelope(0, pinFixtureBoard(topics, 8 + lists));
+            }
+            if (r.target.contains(QStringLiteral("/api/friendboard/multi_unpin"))) {
+                ++unpinCalls;
+                return TestSupport::jsonEnvelope(183);
+            }
+            return TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        QStringList notices;
+        PinBoard board(pinFixtureHooks(client.apiClient()->session(), &notices));
+        board.setCurrent(QStringLiteral("u-a"));
+        QTRY_VERIFY_WITH_TIMEOUT(board.loaded(), 5000);
+        QVERIFY(board.isPinned(QStringLiteral("9001")));
+
+        board.unpin(QStringLiteral("501"));
+        QTRY_COMPARE_WITH_TIMEOUT(int(notices.size()), 1, 5000);
+        QCOMPARE(notices.first(), QStringLiteral("Đã bỏ ghim"));
+        QTest::qWait(300);
+        QCOMPARE(unpinCalls, 1);
+        QVERIFY(board.pins().isEmpty());
+        QVERIFY(!board.isPinned(QStringLiteral("9001")));
+    }
+
+    void testPinRetriesOnceAfterStaleBoardVersion() {
+        QStringList log;
+        int createCalls = 0;
+        TestSupport::LoopbackApi api([&log, &createCalls](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/friendboard/list"))) {
+                log.append(QStringLiteral("list"));
+                return TestSupport::jsonEnvelope(0, pinFixtureBoard(QJsonArray{}, 9));
+            }
+            if (r.target.contains(QStringLiteral("/api/friendboard/create"))) {
+                log.append(QStringLiteral("create"));
+                ++createCalls;
+                return createCalls == 1 ? TestSupport::jsonEnvelope(183) : TestSupport::jsonEnvelope(0, QJsonObject{});
+            }
+            return TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        QStringList notices;
+        PinBoard board(pinFixtureHooks(client.apiClient()->session(), &notices));
+        board.setCurrent(QStringLiteral("u-a"));
+        QTRY_VERIFY_WITH_TIMEOUT(board.loaded(), 5000);
+        log.clear();
+
+        board.pinMessage(QStringLiteral("9002"));
+        QTRY_COMPARE_WITH_TIMEOUT(int(notices.size()), 1, 5000);
+        QCOMPARE(notices.first(), QStringLiteral("Đã ghim tin nhắn"));
+        QCOMPARE(createCalls, 2);
+        QCOMPARE(log.mid(0, 3), QStringList({QStringLiteral("create"), QStringLiteral("list"), QStringLiteral("create")}));
+    }
+
+    void testPinGivesUpAfterOneRetry() {
+        int createCalls = 0;
+        TestSupport::LoopbackApi api([&createCalls](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/friendboard/list"))) {
+                return TestSupport::jsonEnvelope(0, pinFixtureBoard(QJsonArray{}, 9));
+            }
+            if (r.target.contains(QStringLiteral("/api/friendboard/create"))) {
+                ++createCalls;
+                return TestSupport::jsonEnvelope(183);
+            }
+            return TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        QStringList notices;
+        PinBoard board(pinFixtureHooks(client.apiClient()->session(), &notices));
+        board.setCurrent(QStringLiteral("u-a"));
+        QTRY_VERIFY_WITH_TIMEOUT(board.loaded(), 5000);
+
+        board.pinMessage(QStringLiteral("9002"));
+        QTRY_COMPARE_WITH_TIMEOUT(int(notices.size()), 1, 5000);
+        QTest::qWait(300);
+        QCOMPARE(createCalls, 2);
+        QVERIFY(notices.first().startsWith(QStringLiteral("Không ghim được tin nhắn")));
     }
 
     void testFullProfileSuite() {

@@ -1,4 +1,5 @@
 #include "epoch_time.h"
+#include "message_copy_format.h"
 #include "call/call_bridge.h"
 #include "models/cloud_items_model.h"
 #include "models/message_search_model.h"
@@ -1178,7 +1179,7 @@ QString ZaloClient::copyMessages(const QStringList& msgIds) {
         if (!msgIds.contains(m.id) || !(Models::MessageModel::actionsFor(m) & Models::MessageModel::ActionCopy)) continue;
         const QString text = m.text.trimmed();
         if (text.isEmpty()) continue;
-        lines << (currentConversationIsGroup() && !m.senderName.isEmpty() ? m.senderName + QStringLiteral(": ") + text : text);
+        lines << messageCopyLine(m.ts, m.senderName, text);
     }
     const QString joined = lines.join(QLatin1Char('\n'));
     if (!joined.isEmpty()) copyText(joined);
@@ -1344,7 +1345,7 @@ void ZaloClient::sendGifFromUrl(const QString& url) {
         send();
         return;
     }
-    downloadToFile(url, path, [this, send](const QString& error) {
+    downloadToFile(url, path, DownloadOrigin::Internal, [this, send](const QString& error) {
         if (!error.isEmpty()) {
             failNotice("Không tải được ảnh GIF: ", "Couldn't load the GIF: ", error);
             return;

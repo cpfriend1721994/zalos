@@ -38,6 +38,8 @@ using namespace Detail;
 
 namespace {
 
+const QString kDownloadCancelled = QStringLiteral("cancelled");
+
 QString downloadIndexKeyOf(const QString& url) {
     if (url.isEmpty()) return {};
     return QStringLiteral("downloadIndex/")
@@ -251,7 +253,7 @@ void ZaloClient::saveMediaTo(const QString& url, const QString& destinationFileU
         emit notice(L("Không lưu được tệp đa phương tiện", "Couldn't save the media file"));
         return;
     }
-    downloadToFile(url, dest, [this, dest](const QString& error) {
+    downloadToFile(url, dest, DownloadOrigin::Message, [this, dest](const QString& error) {
         if (!error.isEmpty()) {
             emit notice(L("Không lưu được tệp đa phương tiện", "Couldn't save the media file")
                         + (error.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(friendlyError(error))));
@@ -333,7 +335,7 @@ void ZaloClient::prepareVideoPlayback(const QString& url) {
     const QString key = QStringLiteral("video:") + hash;
     if (m_downloadsInFlight.contains(key)) return;
     m_downloadsInFlight.insert(key);
-    downloadToFile(url, cachePath, [this, url, cachePath, key](const QString& error) {
+    downloadToFile(url, cachePath, DownloadOrigin::Message, [this, url, cachePath, key](const QString& error) {
         m_downloadsInFlight.remove(key);
         if (!error.isEmpty()) {
             emit videoPlaybackReady(url, QString(), error);
@@ -382,10 +384,15 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
         m_downloadProgress.insert(url, 0.0);
         refreshFileState(url, false);
         emit notice(L("Đang tải ", "Downloading ") + QFileInfo(path).fileName() + "...");
-        downloadToFile(url, path, [this, url, path, key, goneText, openAfter](const QString& error) {
+        const DownloadCanceller canceller = downloadToFile(url, path, DownloadOrigin::Message, [this, url, path, key, goneText, openAfter](const QString& error) {
             m_downloadsInFlight.remove(key);
             m_downloadProgress.remove(url);
+            m_downloadCancels.remove(url);
             refreshFileState(url, true);
+            if (error == kDownloadCancelled) {
+                emit notice(L("Đã hủy tải tệp", "Download cancelled"));
+                return;
+            }
             if (isGoneError(error)) {
                 emit notice(goneText);
                 return;
@@ -405,6 +412,7 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
             m_downloadProgress.insert(url, ratio);
             refreshFileState(url, false);
         });
+        if (canceller && m_downloadsInFlight.contains(key)) m_downloadCancels.insert(url, canceller);
     };
     if (!hasArchived) {
         startDownload();
@@ -534,42 +542,77 @@ void ZaloClient::revealFile(const QString& path) {
     });
 }
 
-void ZaloClient::downloadToFile(const QString& url, const QString& path, std::function<void(const QString& error)> done,
-                                std::function<void(qint64, qint64)> progress) {
+bool ZaloClient::pathWithinRoots(const QString& path, const QStringList& roots) {
+    const QString file = QFileInfo(path).canonicalFilePath();
+    if (file.isEmpty()) return false;
+    for (const QString& root : roots) {
+        const QString base = QFileInfo(root).canonicalFilePath();
+        if (!base.isEmpty() && file.startsWith(base + QLatin1Char('/'))) return true;
+    }
+    return false;
+}
+
+bool ZaloClient::isOwnLocalFile(const QString& path, const QString& url) const {
+    const QStringList roots{
+        m_mediaArchive ? m_mediaArchive->accountDirectory() : QString(),
+        Platform::StorageManager::privateTempDir(),
+        QStandardPaths::writableLocation(QStandardPaths::CacheLocation),
+    };
+    return pathWithinRoots(path, roots) || (m_messageModel && m_messageModel->hasLocalEchoMediaUrl(url));
+}
+
+ZaloClient::DownloadCanceller ZaloClient::downloadToFile(const QString& url, const QString& path, DownloadOrigin origin,
+                                                         std::function<void(const QString& error)> done,
+                                                         std::function<void(qint64, qint64)> progress) {
     if (m_mediaArchive) {
         const QString archived = m_mediaArchive->localPathForUrl(url);
         if (!archived.isEmpty() && QFile::exists(archived)) {
             copyLocalFileTo(archived, path, done);
-            return;
+            return {};
         }
     }
     const QUrl u(url);
     if (u.isLocalFile()) {
+        if (origin == DownloadOrigin::Message && !isOwnLocalFile(u.toLocalFile(), url)) {
+            done(QStringLiteral("unsupported_url"));
+            return {};
+        }
         copyLocalFileTo(u.toLocalFile(), path, done);
-        return;
+        return {};
     }
-    if (!UrlPolicy::isWebUrl(u)) {
+    if (!UrlPolicy::isWebUrl(u) || (origin == DownloadOrigin::Message && !Offline::MediaArchive::isAllowedCdnUrl(u))) {
         done(QStringLiteral("unsupported_url"));
-        return;
+        return {};
     }
     auto out = std::make_shared<QSaveFile>(path);
     if (!out->open(QIODevice::WriteOnly)) {
         done(QStringLiteral("local_file_error"));
-        return;
+        return {};
     }
     auto writeFailed = std::make_shared<bool>(false);
+    auto cancelled = std::make_shared<bool>(false);
+    auto replyRef = std::make_shared<QPointer<QNetworkReply>>();
     QPointer<ZaloClient> guard(this);
     startGuardedGet(
-        [guard](const QUrl& target) -> QNetworkReply* {
+        [guard, origin](const QUrl& target) -> QNetworkReply* {
             if (!guard || !guard->m_apiClient || !guard->m_apiClient->session()) return nullptr;
+            if (origin == DownloadOrigin::Message && !Offline::MediaArchive::isAllowedCdnUrl(target)) return nullptr;
             return guard->m_apiClient->session()->getWithCookies(target, true);
         },
         u, 0,
-        [guard, out, writeFailed, done, progress](QNetworkReply* reply) {
+        [guard, out, writeFailed, cancelled, replyRef, done, progress](QNetworkReply* reply) {
             if (!guard) {
                 reply->abort();
                 reply->deleteLater();
                 out->cancelWriting();
+                return;
+            }
+            *replyRef = reply;
+            if (*cancelled) {
+                reply->abort();
+                reply->deleteLater();
+                out->cancelWriting();
+                done(kDownloadCancelled);
                 return;
             }
             if (progress) connect(reply, &QNetworkReply::downloadProgress, guard, progress);
@@ -581,8 +624,13 @@ void ZaloClient::downloadToFile(const QString& url, const QString& path, std::fu
                     reply->abort();
                 }
             });
-            connect(reply, &QNetworkReply::finished, reply, [guard, reply, out, writeFailed, done]() {
+            connect(reply, &QNetworkReply::finished, reply, [guard, reply, out, writeFailed, cancelled, done]() {
                 reply->deleteLater();
+                if (*cancelled) {
+                    out->cancelWriting();
+                    if (guard) done(kDownloadCancelled);
+                    return;
+                }
                 if (!guard) {
                     out->cancelWriting();
                     return;
@@ -603,10 +651,23 @@ void ZaloClient::downloadToFile(const QString& url, const QString& path, std::fu
                 done(out->commit() ? QString() : QStringLiteral("local_file_error"));
             });
         },
-        [guard, out, done](const QString& error) {
+        [guard, out, cancelled, done](const QString& error) {
             out->cancelWriting();
-            if (guard) done(error);
+            if (guard) done(*cancelled ? kDownloadCancelled : error);
         });
+    return [cancelled, replyRef]() {
+        if (*cancelled) return;
+        *cancelled = true;
+        if (*replyRef) (*replyRef)->abort();
+    };
+}
+
+void ZaloClient::cancelFileDownload(const QString& url) {
+    const auto it = m_downloadCancels.find(url);
+    if (it == m_downloadCancels.end()) return;
+    const DownloadCanceller cancel = it.value();
+    m_downloadCancels.erase(it);
+    if (cancel) cancel();
 }
 
 }

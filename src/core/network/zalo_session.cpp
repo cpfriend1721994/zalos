@@ -135,6 +135,7 @@ void ZaloSession::reset() {
     m_serverSettings = {};
     m_extraVer = {};
     m_wsReconnectAttempts = 0;
+    m_wsAuthRefusals = 0;
 }
 
 QNetworkReply* ZaloSession::startPcLoginInfo(int clientVersion, bool manualCookieSave, QByteArray* requestKey) {

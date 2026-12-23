@@ -600,6 +600,103 @@ private slots:
         }
     }
 
+    void testUnreadMentionRestoredFromStore() {
+        const QString owner = QStringLiteral("u-mention-owner");
+        {
+            ZaloOfflineStore store;
+            store.clearCache();
+            store.bindOwner(owner);
+            const auto mentionOf = [](const QString& uid) {
+                return QJsonArray{QJsonObject{{"uid", uid}, {"pos", 0}, {"len", 4}, {"type", 0}}};
+            };
+            const auto addConv = [&store](const QString& id, int unread) {
+                ConversationItem conv;
+                conv.id = id;
+                conv.name = id;
+                conv.unreadCount = unread;
+                conv.isGroup = id.startsWith(QStringLiteral("g-"));
+                conv.lastTs = 1700000000000LL;
+                QVERIFY(store.saveConversation(conv));
+            };
+            const auto addIncoming = [&store, &owner](const QString& convId, const QString& msgId, const QJsonArray& mentions,
+                                                      bool isMine, bool isRecalled) {
+                MessageItem item;
+                item.id = msgId;
+                item.text = QStringLiteral("Fixture");
+                item.ts = 1700000000000LL + msgId.toLongLong();
+                item.senderId = isMine ? owner : QStringLiteral("u-mention-peer");
+                item.isMine = isMine;
+                item.isRecalled = isRecalled;
+                item.messageType = QStringLiteral("text");
+                QJsonObject raw{{"msgId", msgId}, {"uidFrom", item.senderId}, {"idTo", convId}, {"msgType", "webchat"},
+                                {"content", "Fixture"}, {"ts", QString::number(item.ts)}};
+                if (!mentions.isEmpty()) raw.insert(QStringLiteral("mentions"), mentions);
+                QVERIFY(store.saveMessage(convId, item, raw, convId.startsWith(QStringLiteral("g-"))));
+            };
+            const QJsonArray none;
+
+            addConv(QStringLiteral("u-mm-hit"), 2);
+            QVERIFY(store.saveReadPoint(QStringLiteral("u-mm-hit"), QStringLiteral("100")));
+            addIncoming(QStringLiteral("u-mm-hit"), QStringLiteral("101"), none, false, false);
+            addIncoming(QStringLiteral("u-mm-hit"), QStringLiteral("102"), mentionOf(owner), false, false);
+
+            addConv(QStringLiteral("g-mm-all"), 1);
+            QVERIFY(store.saveReadPoint(QStringLiteral("g-mm-all"), QStringLiteral("200")));
+            addIncoming(QStringLiteral("g-mm-all"), QStringLiteral("201"), mentionOf(QStringLiteral("-1")), false, false);
+
+            addConv(QStringLiteral("g-mm-other"), 2);
+            QVERIFY(store.saveReadPoint(QStringLiteral("g-mm-other"), QStringLiteral("300")));
+            addIncoming(QStringLiteral("g-mm-other"), QStringLiteral("301"), mentionOf(owner + QStringLiteral("-2")), false, false);
+            addIncoming(QStringLiteral("g-mm-other"), QStringLiteral("302"), mentionOf(QStringLiteral("-10")), false, false);
+
+            addConv(QStringLiteral("u-mm-before"), 1);
+            QVERIFY(store.saveReadPoint(QStringLiteral("u-mm-before"), QStringLiteral("500")));
+            addIncoming(QStringLiteral("u-mm-before"), QStringLiteral("400"), mentionOf(owner), false, false);
+            addIncoming(QStringLiteral("u-mm-before"), QStringLiteral("501"), none, false, false);
+
+            addConv(QStringLiteral("u-mm-mine"), 1);
+            QVERIFY(store.saveReadPoint(QStringLiteral("u-mm-mine"), QStringLiteral("600")));
+            addIncoming(QStringLiteral("u-mm-mine"), QStringLiteral("601"), mentionOf(owner), true, false);
+
+            addConv(QStringLiteral("u-mm-recalled"), 1);
+            QVERIFY(store.saveReadPoint(QStringLiteral("u-mm-recalled"), QStringLiteral("700")));
+            addIncoming(QStringLiteral("u-mm-recalled"), QStringLiteral("701"), mentionOf(owner), false, true);
+
+            addConv(QStringLiteral("u-mm-noread"), 1);
+            addIncoming(QStringLiteral("u-mm-noread"), QStringLiteral("801"), mentionOf(owner), false, false);
+
+            addConv(QStringLiteral("u-mm-zero"), 0);
+            QVERIFY(store.saveReadPoint(QStringLiteral("u-mm-zero"), QStringLiteral("900")));
+            addIncoming(QStringLiteral("u-mm-zero"), QStringLiteral("901"), mentionOf(owner), false, false);
+        }
+        {
+            ZaloClient client;
+            client.setMyUidForTesting(owner);
+            QVERIFY(client.openOfflineCacheForTesting(owner));
+            auto* model = client.conversationModel();
+            QVERIFY(model->conversation(QStringLiteral("u-mm-hit")).hasUnreadMention);
+            QVERIFY(model->conversation(QStringLiteral("g-mm-all")).hasUnreadMention);
+            QVERIFY(!model->conversation(QStringLiteral("g-mm-other")).hasUnreadMention);
+            QVERIFY(!model->conversation(QStringLiteral("u-mm-before")).hasUnreadMention);
+            QVERIFY(!model->conversation(QStringLiteral("u-mm-mine")).hasUnreadMention);
+            QVERIFY(!model->conversation(QStringLiteral("u-mm-recalled")).hasUnreadMention);
+            QVERIFY(!model->conversation(QStringLiteral("u-mm-noread")).hasUnreadMention);
+            QVERIFY(!model->conversation(QStringLiteral("u-mm-zero")).hasUnreadMention);
+            QVERIFY(model->hasAnyUnreadMention());
+            model->clearUnread(QStringLiteral("u-mm-hit"));
+            QVERIFY(!model->conversation(QStringLiteral("u-mm-hit")).hasUnreadMention);
+            QVERIFY(model->hasAnyUnreadMention());
+            model->setUnreadCount(QStringLiteral("g-mm-all"), 0);
+            QVERIFY(!model->conversation(QStringLiteral("g-mm-all")).hasUnreadMention);
+            QVERIFY(!model->hasAnyUnreadMention());
+        }
+        {
+            ZaloOfflineStore store;
+            store.bindOwner(owner);
+            store.clearCache();
+        }
+    }
+
     void testMobileHistoryBackupPipeline() {
         using Zalos::Core::Sync::MobileHistorySync;
 
@@ -3899,6 +3996,51 @@ private slots:
         archive.unbindAccount();
         QCOMPARE(archive.lookupCacheCountForTesting(), 0);
         QVERIFY(archive.localPathForUrl(urlOf(0)).isEmpty());
+    }
+
+    void testMessageDownloadUrlPolicy() {
+        using Zalos::Core::Models::MessageItem;
+        using Zalos::Core::Models::MessageModel;
+        using Zalos::Core::Network::ZaloClient;
+        using Zalos::Core::Offline::MediaArchive;
+
+        QVERIFY(MediaArchive::isAllowedCdnUrl(QUrl(QStringLiteral("https://f9-zpcloud.zdn.vn/fixture/a.pdf"))));
+        QVERIFY(!MediaArchive::isAllowedCdnUrl(QUrl(QStringLiteral("https://fixture.example.invalid/a.pdf"))));
+        QVERIFY(!MediaArchive::isAllowedCdnUrl(QUrl(QStringLiteral("https://notzdn.vn/a.pdf"))));
+        QVERIFY(!MediaArchive::isAllowedCdnUrl(QUrl(QStringLiteral("https://zdn.vn.example.invalid/a.pdf"))));
+        QVERIFY(!MediaArchive::isAllowedCdnUrl(QUrl(QStringLiteral("file:///fixture/a.pdf"))));
+
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        QVERIFY(QDir().mkpath(root.path() + QStringLiteral("/archive")));
+        QVERIFY(QDir().mkpath(root.path() + QStringLiteral("/archive2")));
+        const auto touch = [](const QString& path) {
+            QFile file(path);
+            return file.open(QIODevice::WriteOnly) && file.write("fixture") == 7;
+        };
+        QVERIFY(touch(root.path() + QStringLiteral("/archive/item.bin")));
+        QVERIFY(touch(root.path() + QStringLiteral("/archive2/item.bin")));
+        QVERIFY(touch(root.path() + QStringLiteral("/outside.bin")));
+        const QStringList roots{root.path() + QStringLiteral("/archive"), QString()};
+        QVERIFY(ZaloClient::pathWithinRoots(root.path() + QStringLiteral("/archive/item.bin"), roots));
+        QVERIFY(!ZaloClient::pathWithinRoots(root.path() + QStringLiteral("/archive2/item.bin"), roots));
+        QVERIFY(!ZaloClient::pathWithinRoots(root.path() + QStringLiteral("/outside.bin"), roots));
+        QVERIFY(!ZaloClient::pathWithinRoots(root.path() + QStringLiteral("/archive/missing.bin"), roots));
+        QVERIFY(!ZaloClient::pathWithinRoots(root.path() + QStringLiteral("/archive/../outside.bin"), roots));
+        QVERIFY(!ZaloClient::pathWithinRoots(root.path() + QStringLiteral("/archive/item.bin"), QStringList()));
+
+        MessageModel model;
+        MessageItem echo;
+        echo.id = QStringLiteral("local-fixture-1");
+        echo.mediaUrl = QStringLiteral("file:///fixture/local-photo.png");
+        MessageItem remote;
+        remote.id = QStringLiteral("fixture-2");
+        remote.mediaUrl = QStringLiteral("https://f9-zpcloud.zdn.vn/fixture/photo.jpg");
+        model.mergeMessages(QStringLiteral("c-fixture"), {echo, remote});
+        QVERIFY(model.hasLocalEchoMediaUrl(QStringLiteral("file:///fixture/local-photo.png")));
+        QVERIFY(!model.hasLocalEchoMediaUrl(QStringLiteral("https://f9-zpcloud.zdn.vn/fixture/photo.jpg")));
+        QVERIFY(!model.hasLocalEchoMediaUrl(QStringLiteral("file:///fixture/other.png")));
+        QVERIFY(!model.hasLocalEchoMediaUrl(QString()));
     }
 
     void testMediaArchiveLifecycleAndPolicy() {

@@ -166,6 +166,8 @@ public:
     QString latestOwnMessageIdAtOrBefore(const QString& convId, qint64 ts) const;
     int countMessagesBetween(const QString& convId, qint64 fromTs, qint64 toTs) const;
     int countIncomingAfter(const QString& convId, qulonglong readPoint) const;
+    using RawMatcher = std::function<bool(const QJsonObject& raw)>;
+    QSet<QString> conversationsWithUnreadMatching(const RawMatcher& matches) const;
     bool hasAnyMessages() const;
     int countMessagesUpTo(int limit) const;
     static QByteArray encodeRaw(const QJsonObject& raw);

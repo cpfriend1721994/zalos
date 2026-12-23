@@ -425,6 +425,7 @@ public:
     static bool isReparsedOnLoad(const QString& msgType);
     Offline::ZaloOfflineStore::ArchivedFn archivedUrl() const;
     static bool isGoneError(const QString& error);
+    static bool pathWithinRoots(const QString& path, const QStringList& roots);
     static bool storeOnlyIngest(bool resident, bool cacheUsable, bool phoneImport);
     QString myUid() const { return m_myUid; }
     Models::RichComposer* composer() const { return m_composer; }
@@ -985,6 +986,7 @@ public:
     Q_INVOKABLE void copyImage(const QString& url);
     Q_INVOKABLE void openFileMessage(const QString& url, const QString& fileName);
     Q_INVOKABLE void downloadFileMessage(const QString& url, const QString& fileName);
+    Q_INVOKABLE void cancelFileDownload(const QString& url);
     Q_INVOKABLE Zalos::Core::Views::FileStateView* fileStateView(const QString& url);
     Q_INVOKABLE void revealFile(const QString& path);
     Q_INVOKABLE void setDownloadDirectory(const QString& urlOrPath);
@@ -1296,8 +1298,12 @@ private:
     void migrateCachedParses();
     void noteAccountFlags(const QString& uid, const QJsonObject& profile);
     void openRemoteFile(const QString& url, const QString& fileName, const QString& goneText, bool openAfter);
-    void downloadToFile(const QString& url, const QString& path, std::function<void(const QString& error)> done,
-                        std::function<void(qint64, qint64)> progress = {});
+    enum class DownloadOrigin { Message, Internal };
+    using DownloadCanceller = std::function<void()>;
+    DownloadCanceller downloadToFile(const QString& url, const QString& path, DownloadOrigin origin,
+                                     std::function<void(const QString& error)> done,
+                                     std::function<void(qint64, qint64)> progress = {});
+    bool isOwnLocalFile(const QString& path, const QString& url) const;
     void queueUnknownSenders(int first, int last);
     void scheduleExpiry();
     void loadReadOnlyThreads();
@@ -1666,6 +1672,7 @@ private:
     QHash<QString, QString> m_scrollAnchors;
     QStringList m_scrollAnchorOrder;
     QHash<QString, double> m_downloadProgress;
+    QHash<QString, DownloadCanceller> m_downloadCancels;
     mutable QHash<QString, QString> m_downloadIndex;
     mutable bool m_downloadIndexLoaded{false};
     void ensureDownloadIndex() const;

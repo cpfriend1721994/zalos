@@ -8,6 +8,45 @@ private slots:
     void init() { systemTestPerTest(); }
     void cleanupTestCase() { systemTestTeardown(); }
 
+    void testPropertyExtSizeAndColorStyles() {
+        ZaloClient client;
+        client.setMyUidForTesting("u-pe-me");
+        auto styleOf = [&client](const QJsonObject& propertyExt, const QJsonObject& props) {
+            QJsonObject msg{{"msgId", "pe1"}, {"uidFrom", "u-pe-peer"}, {"idTo", "u-pe-me"}, {"msgType", "chat.text"},
+                            {"ts", "1700000000000"}, {"content", "Fixture"}, {"propertyExt", propertyExt}};
+            for (auto it = props.constBegin(); it != props.constEnd(); ++it) msg.insert(it.key(), it.value());
+            QStringList out;
+            for (const QVariant& v : client.toMessageItemForTesting(msg, false).extra.value("styles").toList()) {
+                const QVariantMap m = v.toMap();
+                out << QStringLiteral("%1+%2 %3").arg(m.value("start").toInt()).arg(m.value("len").toInt()).arg(m.value("st").toString());
+            }
+            return out.join(QStringLiteral(" | "));
+        };
+        const QJsonObject none;
+        QCOMPARE(styleOf(QJsonObject{{"size", 256}}, none), QStringLiteral("0+7 f_20"));
+        QCOMPARE(styleOf(QJsonObject{{"size", 181}}, none), QStringLiteral("0+7 f_20"));
+        QCOMPARE(styleOf(QJsonObject{{"size", 180}}, none), QStringLiteral("0+7 f_18"));
+        QCOMPARE(styleOf(QJsonObject{{"size", 120}}, none), QStringLiteral("0+7 f_18"));
+        QCOMPARE(styleOf(QJsonObject{{"size", 119}}, none), QString());
+        QCOMPARE(styleOf(QJsonObject{{"size", 86}}, none), QString());
+        QCOMPARE(styleOf(QJsonObject{{"size", 85}}, none), QStringLiteral("0+7 f_13"));
+        QCOMPARE(styleOf(QJsonObject{{"size", 1}}, none), QStringLiteral("0+7 f_13"));
+        QCOMPARE(styleOf(QJsonObject{{"size", 50}}, none), QString());
+        QCOMPARE(styleOf(QJsonObject{{"size", -1}}, none), QString());
+        QCOMPARE(styleOf(QJsonObject{{"size", 0}}, none), QString());
+        QCOMPARE(styleOf(QJsonObject{{"color", 0xf7b503}}, none), QStringLiteral("0+7 c_f7b503"));
+        QCOMPARE(styleOf(QJsonObject{{"color", 0}}, none), QString());
+        QCOMPARE(styleOf(QJsonObject{{"color", -1}}, none), QString());
+        QCOMPARE(styleOf(QJsonObject{{"color", 0x050a19}}, none), QString());
+        QCOMPARE(styleOf(QJsonObject{{"size", 256}, {"color", 0xf7b503}}, none), QStringLiteral("0+7 f_20,c_f7b503"));
+        QCOMPARE(styleOf(QJsonObject{{"size", 100}, {"color", 0xf7b503}}, none), QStringLiteral("0+7 c_f7b503"));
+        QCOMPARE(styleOf(QJsonObject{{"size", 256}, {"color", 0x050a19}}, none), QStringLiteral("0+7 f_20"));
+        QCOMPARE(styleOf(QJsonObject{{"size", 50}, {"color", -1}}, none), QString());
+        QCOMPARE(styleOf(QJsonObject{{"size", 256}},
+                         QJsonObject{{"textProperties", QJsonObject{{"styles", QJsonArray{QJsonObject{{"start", 0}, {"len", 3}, {"st", "b"}}}}}}}),
+                 QStringLiteral("0+3 b"));
+    }
+
     void testGroupSenderNamesResolveAtDisplayTime() {
         ZaloClient client;
         client.setMyUidForTesting("u-gs-me");

@@ -974,6 +974,7 @@ Rectangle {
             pageRowHeight: root.rowHeight
             pageOverlap: 1
             onRowRequested: function(row: int) { if (!convSelection.selectionMode) convList.selectRow(row); }
+            onExtendRequested: function(delta: int): void { convSelection.extendBy(delta, convList.count); }
             onActivated: function(index: int) { if (!convSelection.selectionMode && ZaloClient.currentConversationId !== "") root.focusChatRequested(); }
             Keys.onEscapePressed: function(event: KeyEvent) {
                 event.accepted = convSelection.selectionMode;
@@ -1072,6 +1073,10 @@ Rectangle {
                     convList.forceActiveFocus();
                     if (convSelection.selectionMode) convSelection.toggle(convId);
                     else convSelection.enter(convId);
+                }
+                onRangePickRequested: function(convId: string): void {
+                    convList.forceActiveFocus();
+                    convSelection.selectRangeTo(convId);
                 }
                 onContextMenuRequested: function(x: real, y: real): void {
                     PopupPlacement.mapItemToOverlay(convRow, root, x, y);

@@ -43,6 +43,7 @@ Rectangle {
     signal openRequested(string convId, string convName, string convAvatar)
     signal contextMenuRequested(real x, real y)
     signal pickToggled(string convId)
+    signal rangePickRequested(string convId)
 
     property bool reusing: false
     property real swipeX: 0
@@ -239,6 +240,10 @@ Rectangle {
             }
             if (conversationRow.swipeX < 0) {
                 conversationRow.swipeX = 0;
+                return;
+            }
+            if (conversationRow.selectionMode && (mouse.modifiers & Qt.ShiftModifier)) {
+                conversationRow.rangePickRequested(conversationRow.id);
                 return;
             }
             if (conversationRow.selectionMode || (mouse.modifiers & Qt.ControlModifier)) {

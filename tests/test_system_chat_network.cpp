@@ -341,6 +341,84 @@ private slots:
             }
         }
     }
+
+    void testVoiceClipActionDiscardsOnlyAtLimitAfterSwitch() {
+        using Zalos::Core::Media::VoiceClipAction;
+        using Zalos::Core::Media::VoiceRecorder;
+        using Zalos::Core::Media::voiceClipAction;
+        const QString chatA = QStringLiteral("u-a");
+        const QString chatB = QStringLiteral("u-b");
+        QCOMPARE(int(voiceClipAction(VoiceRecorder::kMaxDurationMs, chatA, chatB)), int(VoiceClipAction::Discard));
+        QCOMPARE(int(voiceClipAction(VoiceRecorder::kMaxDurationMs, chatA, chatA)), int(VoiceClipAction::Send));
+        QCOMPARE(int(voiceClipAction(VoiceRecorder::kMaxDurationMs - 1, chatA, chatB)), int(VoiceClipAction::Send));
+        QCOMPARE(int(voiceClipAction(3200, chatA, chatB)), int(VoiceClipAction::Send));
+    }
+
+    void testVoiceRecordingCancelsOnConversationSwitch() {
+        QTemporaryDir takes;
+        QVERIFY(takes.isValid());
+        const QString take = takes.path() + QStringLiteral("/take.aac");
+        QFile f(take);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(QByteArray(2048, '\0'));
+        f.close();
+
+        ZaloClient client;
+        client.selectConversation(QStringLiteral("u-voice"), QStringLiteral("Fixture Voice"), QString());
+        Zalos::Core::Media::VoiceRecorder* recorder = client.voiceRecorder();
+        QSignalSpy finished(recorder, &Zalos::Core::Media::VoiceRecorder::finished);
+        recorder->beginForTesting(take);
+        QVERIFY(recorder->recording());
+
+        client.selectConversation(QStringLiteral("u-other"), QStringLiteral("Fixture Other"), QString());
+        QTRY_VERIFY_WITH_TIMEOUT(!recorder->recording(), 3000);
+        QCOMPARE(finished.count(), 0);
+        QVERIFY(!QFile::exists(take));
+    }
+
+    void testVoiceRecordingCancelsOnLogout() {
+        QTemporaryDir takes;
+        QVERIFY(takes.isValid());
+        const QString take = takes.path() + QStringLiteral("/take.aac");
+        QFile f(take);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(QByteArray(2048, '\0'));
+        f.close();
+
+        ZaloClient client;
+        client.selectConversation(QStringLiteral("u-voice"), QStringLiteral("Fixture Voice"), QString());
+        client.setLoggedInForTesting(true);
+        Zalos::Core::Media::VoiceRecorder* recorder = client.voiceRecorder();
+        QSignalSpy finished(recorder, &Zalos::Core::Media::VoiceRecorder::finished);
+        recorder->beginForTesting(take);
+        QVERIFY(recorder->recording());
+
+        client.setLoggedInForTesting(false);
+        QVERIFY(!recorder->recording());
+        QCOMPARE(finished.count(), 0);
+        QVERIFY(!QFile::exists(take));
+    }
+
+    void testVoiceRecordingAtLimitSendsWhileInSameConversation() {
+        QTemporaryDir takes;
+        QVERIFY(takes.isValid());
+        const QString take = takes.path() + QStringLiteral("/take.aac");
+        QFile f(take);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(QByteArray(2048, '\0'));
+        f.close();
+
+        ZaloClient client;
+        client.selectConversation(QStringLiteral("u-voice"), QStringLiteral("Fixture Voice"), QString());
+        Zalos::Core::Media::VoiceRecorder* recorder = client.voiceRecorder();
+        recorder->beginForTesting(take, Zalos::Core::Media::VoiceRecorder::kMaxDurationMs);
+        recorder->stop();
+        QCOMPARE(client.messageModel()->rowCount(), 1);
+        const QModelIndex i = client.messageModel()->index(0);
+        QCOMPARE(client.messageModel()->data(i, MessageModel::MessageTypeRole).toString(), QString("voice"));
+        QVERIFY(client.messageModel()->data(i, MessageModel::ExtraRole).toMap().value("durationMs").toInt()
+                >= Zalos::Core::Media::VoiceRecorder::kMaxDurationMs);
+    }
 };
 
 int runChatNetworkTests(int argc, char** argv) { return runSuite<TestSystemChatNetwork>(argc, argv); }

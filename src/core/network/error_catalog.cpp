@@ -93,6 +93,7 @@ Message apiError(int code) {
     case 164: return make("Bạn không còn là thành viên trong nhóm này", "You are no longer a member of this group");
     case 166: return make("Chỉ có trưởng/phó nhóm thực hiện được tính năng này.",
                           "Only the group owner or deputies can do this.");
+    case 183: return make("Danh sách ghim vừa thay đổi. Hãy thử lại.", "The pinned list just changed. Try again.");
     case 185: return make("Bạn đã đạt giới hạn số cộng đồng có thể tạo hoặc quản lý.",
                           "You have reached the limit of communities you can own.");
     case 204: return make("Hiện tại Zalo chưa hỗ trợ chia sẻ tập tin định dạng này.",

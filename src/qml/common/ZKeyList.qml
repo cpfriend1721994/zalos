@@ -7,6 +7,7 @@ ListView {
 
     signal activated(int index)
     signal rowRequested(int row)
+    signal extendRequested(int delta)
 
     property int anchorRow: -1
     property real pageRowHeight: Theme.dp(56)
@@ -33,8 +34,16 @@ ListView {
         root.activated(root.currentIndex);
     }
 
-    Keys.onUpPressed: function(event: KeyEvent) { root.moveCurrent(-1); event.accepted = true; }
-    Keys.onDownPressed: function(event: KeyEvent) { root.moveCurrent(1); event.accepted = true; }
+    Keys.onUpPressed: function(event: KeyEvent) {
+        root.moveCurrent(-1);
+        if ((event.modifiers & Qt.ShiftModifier) !== 0) root.extendRequested(-1);
+        event.accepted = true;
+    }
+    Keys.onDownPressed: function(event: KeyEvent) {
+        root.moveCurrent(1);
+        if ((event.modifiers & Qt.ShiftModifier) !== 0) root.extendRequested(1);
+        event.accepted = true;
+    }
     Keys.onReturnPressed: function(event: KeyEvent) { root.activateCurrent(); event.accepted = true; }
     Keys.onEnterPressed: function(event: KeyEvent) { root.activateCurrent(); event.accepted = true; }
     Keys.onPressed: function(event: KeyEvent) {

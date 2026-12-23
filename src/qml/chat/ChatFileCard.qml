@@ -193,20 +193,25 @@ Item {
                 Layout.preferredHeight: Theme.dp(32)
                 radius: Theme.dp(4)
                 color: fileDownloadMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                ZIcon { anchors.centerIn: parent; name: "download"; size: 20; color: ThemeManager.secondaryTextColor }
+                ZIcon { anchors.centerIn: parent; name: fileCard.fileState.downloading ? "close" : "download"; size: 20; color: ThemeManager.secondaryTextColor }
                 MouseArea {
                     id: fileDownloadMouse
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: ZaloClient.downloadFileMessage(fileCardBox.fileUrl, fileCardBox.text)
+                    onClicked: {
+                        if (fileCard.fileState.downloading) ZaloClient.cancelFileDownload(fileCardBox.fileUrl);
+                        else ZaloClient.downloadFileMessage(fileCardBox.fileUrl, fileCardBox.text);
+                    }
                     ZLazyTip {
                         host: fileDownloadMouse
                         shown: fileDownloadMouse.containsMouse
                         openDelay: 400
-                        text: fileCardBox.isVideoFile
-                            ? I18n.t("Tải video về (lưu trong Tải xuống/Zalos)", "Download video (saved in Downloads/Zalos)")
-                            : I18n.t("Tải tệp về (lưu trong Tải xuống/Zalos)", "Download file (saved in Downloads/Zalos)")
+                        text: fileCard.fileState.downloading
+                            ? I18n.t("Hủy", "Cancel")
+                            : fileCardBox.isVideoFile
+                                ? I18n.t("Tải video về (lưu trong Tải xuống/Zalos)", "Download video (saved in Downloads/Zalos)")
+                                : I18n.t("Tải tệp về (lưu trong Tải xuống/Zalos)", "Download file (saved in Downloads/Zalos)")
                     }
                 }
             }

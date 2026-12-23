@@ -27,6 +27,7 @@ constexpr int kColorProp = QTextFormat::UserProperty + 1;
 constexpr int kSizeProp = QTextFormat::UserProperty + 2;
 constexpr int kSmallPx = 12;
 constexpr int kBigPx = 18;
+constexpr int kGiantPx = 24;
 constexpr int kMaxIndentLevel = 5;
 
 int parseIndentLevel(const QString& st) {
@@ -70,9 +71,10 @@ void setKey(QTextCharFormat& f, const QString& st, bool on) {
             f.clearForeground();
         }
     } else if (st.startsWith(QLatin1String("f_"))) {
-        if (on && (st == QLatin1String("f_13") || st == QLatin1String("f_18"))) {
+        if (on && (st == QLatin1String("f_13") || st == QLatin1String("f_18") || st == QLatin1String("f_20"))) {
             f.setProperty(kSizeProp, st);
-            f.setProperty(QTextFormat::FontPixelSize, st == QLatin1String("f_13") ? kSmallPx : kBigPx);
+            f.setProperty(QTextFormat::FontPixelSize,
+                          st == QLatin1String("f_13") ? kSmallPx : (st == QLatin1String("f_20") ? kGiantPx : kBigPx));
         } else {
             f.clearProperty(kSizeProp);
             f.clearProperty(QTextFormat::FontPixelSize);
@@ -131,7 +133,7 @@ const QStringList& RichComposer::colorStyles() {
 }
 
 bool RichComposer::isKnownStyle(const QString& st) {
-    static const QStringList simple{"b", "i", "u", "s", "f_13", "f_18", "lst_1", "lst_2"};
+    static const QStringList simple{"b", "i", "u", "s", "f_13", "f_18", "f_20", "lst_1", "lst_2"};
     return simple.contains(st) || colorStyles().contains(st) || parseIndentLevel(st) > 0;
 }
 
@@ -408,7 +410,7 @@ void RichComposer::refresh(int start, int end) {
                 state.insert(key, shared.contains(key));
             for (const QString& color : colorStyles())
                 if (shared.contains(color)) state.insert("color", color);
-            for (const QString& size : {QStringLiteral("f_13"), QStringLiteral("f_18")})
+            for (const QString& size : {QStringLiteral("f_13"), QStringLiteral("f_18"), QStringLiteral("f_20")})
                 if (shared.contains(size)) state.insert("size", size);
         }
         const QTextBlock blk = doc->findBlock(qBound(0, start, max));

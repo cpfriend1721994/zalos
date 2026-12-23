@@ -1,5 +1,6 @@
 #include "test_system_support.h"
 #include "network/error_catalog.h"
+#include <QRandomGenerator>
 
 class TestSystemCall : public QObject {
     Q_OBJECT
@@ -303,6 +304,68 @@ private slots:
         QCOMPARE(sess->queueCursorForTesting(603, 1).toString(), QString("9001"));
         client.logout();
         QVERIFY(sess->queueCursorForTesting(603, 1).isNull());
+    }
+
+    void testWsReconnectJitterStaysInEqualHalfRange() {
+        const int bases[] = {5000, 10000, 20000, 30000, 30000, 30000};
+        QRandomGenerator* rng = QRandomGenerator::global();
+        for (int attempt = 0; attempt < 6; ++attempt) {
+            const int base = bases[attempt];
+            QCOMPARE(ZaloSession::wsReconnectBaseMs(attempt), base);
+            QCOMPARE(ZaloSession::wsReconnectDelayMs(attempt, 0), base / 2);
+            QCOMPARE(ZaloSession::wsReconnectDelayMs(attempt, base / 2), base);
+            QCOMPARE(ZaloSession::wsReconnectDelayMs(attempt, base * 4), base);
+            QCOMPARE(ZaloSession::wsReconnectDelayMs(attempt, -1), base / 2);
+            for (int i = 0; i < 500; ++i) {
+                const int jitter = int(rng->bounded(quint32(base / 2) + 1U));
+                const int delay = ZaloSession::wsReconnectDelayMs(attempt, jitter);
+                QVERIFY2(delay >= base / 2 && delay <= base, qPrintable(QString::number(delay)));
+            }
+        }
+        QCOMPARE(ZaloSession::wsReconnectBaseMs(-2), 5000);
+        QCOMPARE(ZaloSession::wsReconnectBaseMs(40), 30000);
+    }
+
+    void testWsAuthRefusalCoolsDownWithoutReconnectLoop() {
+        QVERIFY(ZaloSession::isWsAuthRefusalCode(600));
+        QVERIFY(ZaloSession::isWsAuthRefusalCode(-102));
+        QVERIFY(!ZaloSession::isWsAuthRefusalCode(601));
+        QVERIFY(!ZaloSession::isWsAuthRefusalCode(0));
+        QCOMPARE(ZaloSession::wsFrameErrorCode(QJsonObject{{"error_code", 600}}), 600);
+        QCOMPARE(ZaloSession::wsFrameErrorCode(QJsonObject{{"error_code", "-102"}}), -102);
+        QCOMPARE(ZaloSession::wsFrameErrorCode(QJsonObject{{"error_code", "x"}}), 0);
+        QCOMPARE(ZaloSession::wsFrameErrorCode(QJsonObject()), 0);
+        const int cooldowns[] = {30000, 60000, 120000, 240000, 300000, 300000};
+        for (int refusals = 1; refusals <= 6; ++refusals) {
+            QCOMPARE(ZaloSession::wsAuthCooldownMs(refusals), cooldowns[refusals - 1]);
+        }
+
+        ZaloClient client;
+        auto* sess = client.apiClient()->session();
+        QSignalSpy refused(sess, &ZaloSession::realtimeAuthRefused);
+        auto refusalFrame = [](int code) {
+            QByteArray hdr(4, '\0');
+            hdr[0] = 1;
+            hdr[1] = 1;
+            hdr[2] = 0;
+            hdr[3] = 1;
+            return hdr + QJsonDocument(QJsonObject{{"error_code", code}}).toJson(QJsonDocument::Compact);
+        };
+        sess->injectWsBinaryForTesting(refusalFrame(600));
+        QCOMPARE(refused.count(), qsizetype(1));
+        QCOMPARE(sess->wsAuthRefusalsForTesting(), 1);
+        QVERIFY(sess->wsReconnectRemainingMsForTesting() > 29000);
+        QVERIFY(sess->wsReconnectRemainingMsForTesting() <= 31500);
+        sess->injectWsBinaryForTesting(refusalFrame(-102));
+        QCOMPARE(refused.count(), qsizetype(1));
+        QCOMPARE(sess->wsAuthRefusalsForTesting(), 2);
+        QVERIFY(sess->wsReconnectRemainingMsForTesting() > 59000);
+        QVERIFY(sess->wsReconnectRemainingMsForTesting() <= 63000);
+        sess->injectWsBinaryForTesting(refusalFrame(601));
+        QCOMPARE(sess->wsAuthRefusalsForTesting(), 2);
+        client.logout();
+        QCOMPARE(sess->wsAuthRefusalsForTesting(), 0);
+        QCOMPARE(sess->wsReconnectRemainingMsForTesting(), -1);
     }
 
     void testCallTransportKeyFile() {

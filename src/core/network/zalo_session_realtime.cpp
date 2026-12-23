@@ -12,26 +12,70 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRandomGenerator>
 #include <QThreadPool>
 #include <QtEndian>
 
 namespace Zalos::Core::Network {
 
 namespace {
+constexpr int kWsReconnectFirstMs = 5000;
+constexpr int kWsReconnectMaxMs = 30000;
+constexpr int kWsAuthCooldownFirstMs = 30000;
+constexpr int kWsAuthCooldownMaxMs = 300000;
+constexpr int kWsReconnectMaxShift = 3;
+constexpr int kWsAuthCooldownMaxShift = 4;
+}
 
+bool ZaloSession::isWsAuthRefusalCode(int code) {
+    return code == 600 || code == -102;
+}
+
+int ZaloSession::wsFrameErrorCode(const QJsonObject& frame) {
+    const QJsonValue raw = frame.value(QStringLiteral("error_code"));
+    if (raw.isDouble()) return int(raw.toInteger());
+    if (raw.isString()) {
+        bool ok = false;
+        const int code = raw.toString().trimmed().toInt(&ok);
+        return ok ? code : 0;
+    }
+    return 0;
+}
+
+int ZaloSession::wsReconnectBaseMs(int attempt) {
+    const int shift = qBound(0, attempt, kWsReconnectMaxShift);
+    return qMin(kWsReconnectMaxMs, kWsReconnectFirstMs * (1 << shift));
+}
+
+int ZaloSession::wsReconnectDelayMs(int attempt, int jitterMs) {
+    const int half = wsReconnectBaseMs(attempt) / 2;
+    return half + qBound(0, jitterMs, half);
+}
+
+int ZaloSession::wsAuthCooldownMs(int refusals) {
+    const int shift = qBound(0, refusals - 1, kWsAuthCooldownMaxShift);
+    return qMin(kWsAuthCooldownMaxMs, kWsAuthCooldownFirstMs * (1 << shift));
 }
 
 void ZaloSession::scheduleWsReconnect() {
     if (m_secretKey.isEmpty() || m_wsReconnectTimer.isActive()) return;
     if (m_wsAuthedAt.isValid() && m_wsAuthedAt.elapsed() >= Timeouts::kWsHealthyResetMs) m_wsReconnectAttempts = 0;
     m_wsAuthedAt.invalidate();
-    const int shift = qMin(m_wsReconnectAttempts++, 3);
-    const int delayMs = qMin(30000, 5000 * (1 << shift));
-    m_wsReconnectTimer.start(delayMs);
+    const int attempt = m_wsReconnectAttempts++;
+    const int jitterMs = int(QRandomGenerator::global()->bounded(quint32(wsReconnectBaseMs(attempt) / 2) + 1U));
+    m_wsReconnectTimer.start(wsReconnectDelayMs(attempt, jitterMs));
+}
+
+void ZaloSession::onWsAuthRefused(int code) {
+    const int refusals = ++m_wsAuthRefusals;
+    disconnectRealtime();
+    m_wsReconnectTimer.start(wsAuthCooldownMs(refusals));
+    if (refusals == 1) emit realtimeAuthRefused(code);
 }
 
 void ZaloSession::probeRealtime() {
     if (m_secretKey.isEmpty() || m_replacedByOtherClient) return;
+    if (m_wsAuthRefusals > 0 && m_wsReconnectTimer.isActive()) return;
     m_wsReconnectAttempts = 0;
     m_wsReconnectTimer.stop();
     if (!m_ws) {
@@ -542,11 +586,16 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
                                  .value("ping_interval").toInt(60000);
         m_pingTimer.start(qMax(10000, interval));
         m_wsAuthedAt.start();
+        m_wsAuthRefusals = 0;
         m_realtimeReady = true;
         emit realtimeStateChanged(true);
         pullServerQueues();
         const auto queued = std::exchange(m_pendingWsFrames, {});
         for (const auto& f : queued) sendWs(f.cmd, f.subCmd, f.data, f.reqIdKey);
+        return;
+    }
+    if (cmd == 1 && subCmd == 1 && isWsAuthRefusalCode(wsFrameErrorCode(parsed))) {
+        onWsAuthRefused(wsFrameErrorCode(parsed));
         return;
     }
     if (cmd == 3000) {

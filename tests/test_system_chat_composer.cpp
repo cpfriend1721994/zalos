@@ -196,6 +196,13 @@ private slots:
         QVERIFY(composer.apply("f_18", 0, 5));
         QVERIFY(composer.apply("f_", 0, 5));
         for (const QVariant& v : composer.styles()) QVERIFY(v.toMap().value("st").toString() != "f_18");
+        QVERIFY(RichComposer::isKnownStyle(QStringLiteral("f_20")));
+        QVERIFY(composer.apply("f_20", 0, 5));
+        composer.refresh(0, 5);
+        QCOMPARE(composer.active().value("size").toString(), QString("f_20"));
+        QVERIFY(composer.apply("f_20", 0, 5));
+        composer.refresh(0, 5);
+        QCOMPARE(composer.active().value("size").toString(), QString());
         composer.clearFormatting(0, 0);
         QVERIFY(composer.styles().isEmpty());
         QVERIFY(!composer.apply("b", 5, 5) || true);

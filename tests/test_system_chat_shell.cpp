@@ -1,4 +1,5 @@
 #include "test_system_chat_support.h"
+#include "core/network/message_copy_format.h"
 
 class TestSystemChatShell : public QObject {
     Q_OBJECT
@@ -7,6 +8,19 @@ private slots:
     void initTestCase() { systemTestSetup(); }
     void init() { systemTestPerTest(); }
     void cleanupTestCase() { systemTestTeardown(); }
+
+    void testMessageCopyLineFormat() {
+        using Zalos::Core::Network::messageCopyLine;
+        const qint64 morning = QDateTime(QDate(2026, 12, 23), QTime(9, 5)).toMSecsSinceEpoch();
+        const QString peer = QStringLiteral("Fixture Peer");
+        const QString hello = QStringLiteral("hello");
+        QCOMPARE(messageCopyLine(morning, peer, hello), QStringLiteral("[23/12/2026 09:05] Fixture Peer: hello"));
+        QCOMPARE(messageCopyLine(morning, QString(), hello), QStringLiteral("[23/12/2026 09:05] hello"));
+        QCOMPARE(messageCopyLine(morning / 1000, peer, hello), QStringLiteral("[23/12/2026 09:05] Fixture Peer: hello"));
+        QCOMPARE(messageCopyLine(0, peer, hello), QStringLiteral("Fixture Peer: hello"));
+        QCOMPARE(messageCopyLine(0, QStringLiteral("  "), hello), hello);
+        QCOMPARE(messageCopyLine(-5, QString(), hello), hello);
+    }
 
     void testFilePickerHelpersWithoutQtQuickDialogs() {
         using Zalos::Core::Platform::FilePicker;
@@ -246,7 +260,11 @@ private slots:
         QVERIFY(client.markAllConversationsRead() >= 1);
         QCOMPARE(convModel->totalUnreadCount(), 0);
 
-        QCOMPARE(client.copyMessages({"1", "3"}), QString("first\nmine"));
+        const auto stamp = [](qint64 ms) {
+            return QStringLiteral("[%1]").arg(QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy HH:mm")));
+        };
+        QCOMPARE(client.copyMessages({"1", "3"}),
+                 stamp(now - 1000) + QStringLiteral(" first\n") + stamp(now + 1000) + QStringLiteral(" mine"));
         QVERIFY(!client.canModerateCurrent());
         client.openForwardModalMulti({"3", "1"});
         QCOMPARE(client.ui()->forwardMode(), QString("messages"));
@@ -258,7 +276,7 @@ private slots:
             sticker.mediaUrl = "https://example.invalid/s.png";
             client.messageModel()->mergeMessages("u-new", {call, sticker});
             QSignalSpy notices(&client, &ZaloClient::notice);
-            QCOMPARE(client.copyMessages({"1", "9960"}), QString("first"));
+            QCOMPARE(client.copyMessages({"1", "9960"}), stamp(now - 1000) + QStringLiteral(" first"));
             client.openForwardModal("9960", "Fixture call");
             QVERIFY(!client.ui()->showForwardModal());
             client.openForwardModal("9961", QString());

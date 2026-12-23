@@ -355,6 +355,11 @@ public:
     enum class LoginStep { Unavailable, Failed, Proceed };
     static LoginStep classifyLoginHttp(int httpStatus, bool transportError);
     static LoginStep classifyLoginBody(bool outerEmpty, bool decrypted, int errorCode, bool hasSessionKey);
+    static bool isWsAuthRefusalCode(int code);
+    static int wsFrameErrorCode(const QJsonObject& frame);
+    static int wsReconnectBaseMs(int attempt);
+    static int wsReconnectDelayMs(int attempt, int jitterMs);
+    static int wsAuthCooldownMs(int refusals);
 
 signals:
     void loggedIn();
@@ -362,6 +367,7 @@ signals:
     void loginUnavailable(const QString& reason);
     void realtimeStateChanged(bool connected);
     void realtimeReplaced();
+    void realtimeAuthRefused(int code);
     void messagesReceived(const QJsonArray& messages, bool isGroup, bool isOld);
     void reactionsReceived(const QJsonArray& reactions, bool isGroup, bool live);
     void typingReceived(const QString& threadId, const QString& userId, bool isGroup);
@@ -435,6 +441,7 @@ private:
     void sendWs(int cmd, int subCmd, QJsonObject data, const QString& reqIdKey = QStringLiteral("req_id"));
     void enqueuePendingWsFrame(int cmd, int subCmd, QJsonObject data, const QString& reqIdKey);
     void scheduleWsReconnect();
+    void onWsAuthRefused(int code);
     void onWsBinary(const QByteArray& frame);
     struct WsInboxEntry {
         QByteArray frame;
@@ -459,6 +466,8 @@ public:
 private:
 public:
     void injectWsBinaryForTesting(const QByteArray& frame) { onWsBinary(frame); }
+    int wsAuthRefusalsForTesting() const { return m_wsAuthRefusals; }
+    int wsReconnectRemainingMsForTesting() const { return m_wsReconnectTimer.remainingTime(); }
     void handleControlsForTesting(const QJsonArray& controls, bool replayed = false) { handleControls(controls, replayed); }
     QJsonObject earlyFileDoneForTesting(const QString& fileId) const { return m_earlyFileDone.value(fileId); }
     void applyHeadersForTesting(QNetworkRequest& req, bool isPost = false) const { applyHeaders(req, isPost); }
@@ -514,6 +523,7 @@ private:
     quint64 m_sessionGen{0};
     int m_wsUrlIndex{0};
     int m_wsReconnectAttempts{0};
+    int m_wsAuthRefusals{0};
     QElapsedTimer m_wsAuthedAt;
     int m_wsRequestId{0};
     QString m_syncV2ReqId;

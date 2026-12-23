@@ -1329,7 +1329,7 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
                                         .filePath(QStringLiteral("zalos_fwd_%1_%2").arg(now).arg(++m_localSeq));
             QDir().mkpath(tempDir);
             const QString tempPath = QDir(tempDir).filePath(name);
-            downloadToFile(sourceUrl, tempPath, [this, targetThreadId, isGroup, cleanCaption, tempDir, tempPath, cliId, finish](const QString& err) {
+            downloadToFile(sourceUrl, tempPath, DownloadOrigin::Message, [this, targetThreadId, isGroup, cleanCaption, tempDir, tempPath, cliId, finish](const QString& err) {
                 if (!err.isEmpty()) {
                     QDir(tempDir).removeRecursively();
                     finish(false, {}, err, 0);

@@ -125,6 +125,7 @@ public:
     QString adjacentId(const QString& convId, int delta) const;
     Q_INVOKABLE int rowOfConversation(const QString& convId) const;
     Q_INVOKABLE QString idAtRow(int row) const;
+    Q_INVOKABLE QStringList idsInRowRange(int firstRow, int lastRow) const;
     QStringList pinnedIds() const;
     QStringList visibleUnreadIds() const;
     bool updateProfile(const QString& convId, const QString& name, const QString& avatarUrl, int memberCount = -1);
