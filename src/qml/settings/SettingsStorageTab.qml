@@ -43,8 +43,8 @@ ColumnLayout {
 
     SettingsSectionTitle { text: I18n.t("Media đã lưu", "Saved media") }
     SettingsSectionHint {
-        text: I18n.t("Lưu ảnh, video, tệp và tin thoại lâu dài; không bị xóa khi dọn bộ nhớ tạm.",
-                     "Keeps media long-term; untouched when clearing temporary cache.")
+        text: I18n.t("Lưu ảnh, video, tệp và tin thoại lâu dài; không bị xóa khi dọn bộ nhớ tạm",
+                     "Keeps media long-term; untouched when clearing temporary cache")
     }
 
     Rectangle {
@@ -92,8 +92,8 @@ ColumnLayout {
     SettingsRow {
         objectName: "conversationStorageRow"
         title: I18n.t("Dữ liệu theo hội thoại", "Data by chat")
-        subtitle: I18n.t("Xem hội thoại nào chiếm nhiều dung lượng và dọn nhiều hội thoại cùng lúc.",
-                         "See which chats use the most space and clear several at once.")
+        subtitle: I18n.t("Xem hội thoại nào chiếm nhiều dung lượng và dọn nhiều hội thoại cùng lúc",
+                         "See which chats use the most space and clear several at once")
         ZButton {
             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
             variant: "secondary"
@@ -111,8 +111,8 @@ ColumnLayout {
 
     SettingsSectionTitle { text: I18n.t("Tải xuống & ghi âm", "Downloads & recordings") }
     SettingsSectionHint {
-        text: I18n.t("Tệp đã tải về nằm tại đây và không bị xóa khi dọn bộ nhớ.",
-                     "Downloaded files stay here and are never cleared.")
+        text: I18n.t("Tệp đã tải về nằm tại đây và không bị xóa khi dọn bộ nhớ",
+                     "Downloaded files stay here and are never cleared")
     }
 
     Rectangle {
@@ -159,7 +159,7 @@ ColumnLayout {
 
     SettingsRow {
         title: I18n.t("Ghi âm cuộc gọi", "Call recordings")
-        subtitle: I18n.t("Lưu cục bộ trên máy này; mở thư mục để nghe lại hoặc xóa.", "Saved locally on this computer; open folder to listen or delete.")
+        subtitle: I18n.t("Lưu cục bộ trên máy này; mở thư mục để nghe lại hoặc xóa", "Saved locally on this computer; open folder to listen or delete")
         ZButton {
             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
             variant: "secondary"
@@ -179,8 +179,8 @@ ColumnLayout {
 
     SettingsSectionTitle { text: I18n.t("Bộ nhớ tạm & dọn dẹp", "Cache & cleanup") }
     SettingsSectionHint {
-        text: I18n.t("Giúp tải ảnh, video nhanh hơn và tự dọn định kỳ; xóa không ảnh hưởng tin nhắn hay kho media.",
-                     "Speeds up loading and auto-prunes; clearing won't affect messages or saved media.")
+        text: I18n.t("Giúp tải ảnh, video nhanh hơn và tự dọn định kỳ; xóa không ảnh hưởng tin nhắn hay kho media",
+                     "Speeds up loading and auto-prunes; clearing won't affect messages or saved media")
     }
 
     Rectangle {

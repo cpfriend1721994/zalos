@@ -23,7 +23,7 @@ Item {
     ListModel {
         id: navTabsModel
         ListElement { key: "general"; iconName: "settings"; vi: "Cài đặt chung"; en: "General" }
-        ListElement { key: "appearance"; iconName: "palette"; vi: "Giao diện"; en: "Appearance" }
+        ListElement { key: "appearance"; iconName: "palette"; vi: "Giao diện chung"; en: "Appearance" }
         ListElement { key: "navigation"; iconName: "sidebar_panel"; vi: "Thanh điều hướng"; en: "Navigation bar" }
         ListElement { key: "conversations"; iconName: "format_list_bulleted"; vi: "Thanh hội thoại"; en: "Conversation bar" }
         ListElement { key: "chat"; iconName: "chat"; vi: "Trò chuyện"; en: "Chat Settings" }

@@ -42,8 +42,8 @@ ZDialog {
         wrapMode: Text.Wrap
         font.pixelSize: Theme.fontCaption
         color: ThemeManager.secondaryTextColor
-        text: I18n.t("Chỉ xóa ảnh, video, tệp và tin thoại đã tự lưu trên máy này. Tin nhắn vẫn còn trong hội thoại và trên tài khoản Zalo.",
-                     "Only removes photos, videos, files and voice messages saved on this computer. Messages stay in the chat and on your Zalo account.")
+        text: I18n.t("Chỉ xóa ảnh, video, tệp và tin thoại đã tự lưu trên máy này, tin nhắn vẫn còn trong hội thoại và trên tài khoản Zalo",
+                     "Only removes photos, videos, files and voice messages saved on this computer; messages stay in the chat and on your Zalo account")
     }
 
     RowLayout {

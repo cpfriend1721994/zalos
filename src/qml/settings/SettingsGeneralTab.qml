@@ -113,14 +113,14 @@ ColumnLayout {
             if (ZaloClient.vulkanSupport === 1) return "";
             if (ZaloClient.vulkanSupport === 0) return I18n.t("Đang kiểm tra Vulkan…", "Checking for Vulkan…");
             switch (ZaloClient.vulkanIssue) {
-            case 1: return I18n.t("Máy thiếu thư viện Vulkan (libvulkan.so.1). Hãy cài gói vulkan-loader hoặc libvulkan1, rồi mở lại Cài đặt.",
-                                  "The Vulkan library (libvulkan.so.1) is missing. Install vulkan-loader or libvulkan1, then reopen Settings.");
-            case 2: return I18n.t("Máy thiếu driver Vulkan cho card đồ họa. Hãy cài driver, ví dụ gói mesa-vulkan-drivers, rồi mở lại Cài đặt.",
-                                  "The Vulkan driver for your graphics card is missing. Install it, for example mesa-vulkan-drivers, then reopen Settings.");
-            case 3: return I18n.t("Card đồ họa của máy không hỗ trợ Vulkan.", "Your graphics card doesn't support Vulkan.");
-            case 5: return I18n.t("Bản Zalos này không hỗ trợ Vulkan.", "This build of Zalos doesn't support Vulkan.");
-            default: return I18n.t("Không kiểm tra được Vulkan trên máy này. Hãy mở lại Cài đặt để thử lại.",
-                                   "Couldn't check for Vulkan on this computer. Reopen Settings to try again.");
+            case 1: return I18n.t("Máy thiếu thư viện Vulkan (libvulkan.so.1), hãy cài gói vulkan-loader hoặc libvulkan1 rồi mở lại Cài đặt",
+                                  "The Vulkan library (libvulkan.so.1) is missing; install vulkan-loader or libvulkan1, then reopen Settings");
+            case 2: return I18n.t("Máy thiếu driver Vulkan cho card đồ họa, hãy cài driver (ví dụ gói mesa-vulkan-drivers) rồi mở lại Cài đặt",
+                                  "The Vulkan driver for your graphics card is missing; install it (for example mesa-vulkan-drivers), then reopen Settings");
+            case 3: return I18n.t("Card đồ họa của máy không hỗ trợ Vulkan", "Your graphics card doesn't support Vulkan");
+            case 5: return I18n.t("Bản Zalos này không hỗ trợ Vulkan", "This build of Zalos doesn't support Vulkan");
+            default: return I18n.t("Không kiểm tra được Vulkan trên máy này, hãy mở lại Cài đặt để thử lại",
+                                   "Couldn't check for Vulkan on this computer; reopen Settings to try again");
             }
         }
         visible: ZaloClient.hardwareAcceleration
@@ -165,8 +165,8 @@ ColumnLayout {
             anchors.verticalCenter: gpuFailedCard.verticalCenter
             anchors.margins: 12
             wrapMode: Text.WordWrap
-            text: I18n.t("Tăng tốc phần cứng gặp lỗi ở lần mở trước nên đã tự tắt. Bạn có thể bật lại để thử.",
-                         "Hardware acceleration failed last launch and was turned off. You can re-enable it to retry.")
+            text: I18n.t("Tăng tốc phần cứng gặp lỗi ở lần mở trước nên đã tự tắt, bạn có thể bật lại để thử",
+                         "Hardware acceleration failed last launch and was turned off; you can re-enable it to retry")
             font.pixelSize: Theme.fontSmall
         }
     }
@@ -192,8 +192,8 @@ ColumnLayout {
             ZText {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: I18n.t("Cần khởi động lại Zalos để áp dụng thay đổi về đồ họa.",
-                             "Restart Zalos to apply the graphics change.")
+                text: I18n.t("Cần khởi động lại Zalos để áp dụng thay đổi về đồ họa",
+                             "Restart Zalos to apply the graphics change")
                 font.pixelSize: Theme.fontSmall
             }
 
@@ -209,8 +209,8 @@ ColumnLayout {
         visible: !ZaloClient.trayAvailable
         Layout.fillWidth: true
         wrapMode: Text.Wrap
-        text: I18n.t("Hệ thống không có khay hệ thống nên không thể thu nhỏ vào khay.",
-                     "No system tray available on this desktop.")
+        text: I18n.t("Hệ thống không có khay hệ thống nên không thể thu nhỏ vào khay",
+                     "No system tray available on this desktop")
         font.pixelSize: Theme.fontSmall
         color: ThemeManager.secondaryTextColor
     }

@@ -3,6 +3,7 @@
 #include <QColor>
 #include <QCoreApplication>
 #include <QGuiApplication>
+#include <QLinearGradient>
 #include <QCache>
 #include <QMutex>
 #include <QMutexLocker>
@@ -140,6 +141,22 @@ QImage IconImageProvider::requestImage(const QString& id, QSize* size, const QSi
         painter.drawEllipse(center, innerR, innerR);
         QMutexLocker lock(&cacheMutex());
         dotCache().insert(cacheKey, new QImage(image));
+        return image;
+    }
+
+    if (id == QLatin1String("hue")) {
+        const QSize target = requestedSize.isValid() && !requestedSize.isEmpty() ? requestedSize : QSize(24, 24);
+        if (size) *size = target;
+        QImage image(target, QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        QLinearGradient gradient(0, 0, target.width(), 0);
+        for (int stop = 0; stop <= 6; ++stop) gradient.setColorAt(stop / 6.0, QColor::fromHsv((stop * 60) % 360, 255, 255));
+        QPainter painter(&image);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(gradient);
+        const qreal radius = qMin(target.width(), target.height()) / 2.0;
+        painter.drawRoundedRect(QRectF(QPointF(0, 0), QSizeF(target)), radius, radius);
         return image;
     }
 

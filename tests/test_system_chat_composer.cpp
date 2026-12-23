@@ -86,8 +86,13 @@ private slots:
         QCOMPARE(compactOpt->property("selected").toBool(), true);
         QCOMPARE(classicOpt->property("selected").toBool(), false);
 
+        auto* styleHint = tabItem->findChild<QQuickItem*>(QStringLiteral("composerStyleHint"));
+        QVERIFY(styleHint != nullptr);
+        const QString compactHint = styleHint->property("text").toString();
+
         QMetaObject::invokeMethod(classicOpt, "chosen");
         QCOMPARE(client.composerCompact(), false);
+        QVERIFY(styleHint->property("text").toString() != compactHint);
         QCOMPARE(compactOpt->property("selected").toBool(), false);
         QCOMPARE(classicOpt->property("selected").toBool(), true);
 
@@ -116,29 +121,21 @@ private slots:
         QCOMPARE(mapCombo->property("currentIndex").toInt(), 5);
         client.setMapProvider(QStringLiteral("google"));
 
-        auto* translateOff = tabItem->findChild<QQuickItem*>(QStringLiteral("translationOffOption"));
-        auto* translateEn = tabItem->findChild<QQuickItem*>(QStringLiteral("translationEnOption"));
-        auto* translateVi = tabItem->findChild<QQuickItem*>(QStringLiteral("translationViOption"));
-        QVERIFY(translateOff != nullptr && translateEn != nullptr && translateVi != nullptr);
-        auto selectedOption = [&]() {
-            QStringList names;
-            for (QQuickItem* option : {translateOff, translateEn, translateVi}) {
-                if (option->property("selected").toBool()) names << option->objectName();
-            }
-            return names.join(QLatin1Char(','));
-        };
+        auto* translateCombo = tabItem->findChild<QQuickItem*>(QStringLiteral("translationCombo"));
+        QVERIFY(translateCombo != nullptr);
+        QCOMPARE(translateCombo->property("count").toInt(), 3);
         client.translator()->restore(QStringLiteral("on"), QStringLiteral("vi"));
-        QCOMPARE(selectedOption(), QStringLiteral("translationViOption"));
-        QMetaObject::invokeMethod(translateEn, "chosen");
+        QCOMPARE(translateCombo->property("currentIndex").toInt(), 2);
+        QMetaObject::invokeMethod(translateCombo, "activated", Q_ARG(int, 1));
         QCOMPARE(client.translator()->targetLanguage(), QStringLiteral("en"));
         QCOMPARE(client.translator()->mode(), QStringLiteral("on"));
-        QCOMPARE(selectedOption(), QStringLiteral("translationEnOption"));
-        QMetaObject::invokeMethod(translateOff, "chosen");
+        QCOMPARE(translateCombo->property("currentIndex").toInt(), 1);
+        QMetaObject::invokeMethod(translateCombo, "activated", Q_ARG(int, 0));
         QCOMPARE(client.translator()->mode(), QStringLiteral("off"));
-        QCOMPARE(selectedOption(), QStringLiteral("translationOffOption"));
-        QMetaObject::invokeMethod(translateVi, "chosen");
+        QCOMPARE(translateCombo->property("currentIndex").toInt(), 0);
+        QMetaObject::invokeMethod(translateCombo, "activated", Q_ARG(int, 2));
         QCOMPARE(client.translator()->mode(), QStringLiteral("ask"));
-        QCOMPARE(selectedOption(), QStringLiteral("translationViOption"));
+        QCOMPARE(translateCombo->property("currentIndex").toInt(), 2);
 
         QCOMPARE(client.conversationModel()->rowCount(), 0);
         auto* convs = client.conversationModel();

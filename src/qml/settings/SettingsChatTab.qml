@@ -10,228 +10,15 @@ ColumnLayout {
     ColumnLayout {
         Layout.fillWidth: true
         spacing: Theme.dp(4)
-        SettingsSectionTitle { text: I18n.t("Ô soạn tin", "Message box") }
+
+        SettingsSectionTitle {
+            text: I18n.t("Biểu tượng cảm xúc mặc định", "Default quick emoji")
+        }
+
         SettingsSectionHint {
-            text: I18n.t("Kiểu hiển thị ô nhập tin nhắn",
-                         "Message input bar layout")
+            text: I18n.t("Dùng cho nút gửi nhanh và thả cảm xúc nhanh",
+                         "Used for quick-send and quick-react")
         }
-    }
-
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: Theme.dp(12)
-
-        SettingsPreviewOption {
-            objectName: "composerCompactOption"
-            label: I18n.t("Gọn (1 hàng)", "Compact (1 row)")
-            selected: ZaloClient.composerCompact
-            previewColor: ThemeManager.chatBackgroundColor
-            onChosen: ZaloClient.composerCompact = true
-
-            Item {
-                id: compactPreviewBody
-                anchors.fill: parent
-
-                Rectangle {
-                    id: compactBubbleTheir
-                    x: Theme.dp(10)
-                    y: Theme.dp(10)
-                    width: Theme.dp(62)
-                    height: Theme.dp(16)
-                    radius: Theme.dp(6)
-                    color: ThemeManager.chatBubbleTheir
-                    Rectangle {
-                        anchors.verticalCenter: compactBubbleTheir.verticalCenter
-                        anchors.left: compactBubbleTheir.left
-                        anchors.leftMargin: Theme.dp(6)
-                        width: Theme.dp(38)
-                        height: Theme.dp(4)
-                        radius: Theme.dp(2)
-                        color: ThemeManager.secondaryTextColor
-                        opacity: 0.45
-                    }
-                }
-
-                Rectangle {
-                    id: compactBubbleMine
-                    anchors.right: compactPreviewBody.right
-                    anchors.rightMargin: Theme.dp(10)
-                    y: Theme.dp(30)
-                    width: Theme.dp(56)
-                    height: Theme.dp(16)
-                    radius: Theme.dp(6)
-                    color: ThemeManager.chatBubbleMine
-                    Rectangle {
-                        anchors.verticalCenter: compactBubbleMine.verticalCenter
-                        anchors.left: compactBubbleMine.left
-                        anchors.leftMargin: Theme.dp(6)
-                        width: Theme.dp(34)
-                        height: Theme.dp(4)
-                        radius: Theme.dp(2)
-                        color: Theme.zaloBlue
-                        opacity: 0.45
-                    }
-                }
-
-                Rectangle {
-                    id: compactComposerBar
-                    anchors.left: compactPreviewBody.left
-                    anchors.right: compactPreviewBody.right
-                    anchors.bottom: compactPreviewBody.bottom
-                    height: Theme.dp(26)
-                    color: ThemeManager.chatChromeColor
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.dp(6)
-                        anchors.rightMargin: Theme.dp(6)
-                        spacing: Theme.dp(4)
-
-                        ZIcon { name: "more_horiz"; size: 11; color: ThemeManager.secondaryTextColor }
-
-                        Rectangle {
-                            id: compactComposerInput
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: Theme.dp(14)
-                            radius: Theme.dp(7)
-                            color: ThemeManager.inputFillColor
-                            Rectangle {
-                                anchors.verticalCenter: compactComposerInput.verticalCenter
-                                anchors.left: compactComposerInput.left
-                                anchors.leftMargin: Theme.dp(6)
-                                width: Theme.dp(32)
-                                height: Theme.dp(3)
-                                radius: height / 2
-                                color: ThemeManager.placeholderColor
-                                opacity: 0.55
-                            }
-                        }
-
-                        ZIcon { name: "sticker"; size: 11; color: ThemeManager.secondaryTextColor }
-                        ZIcon { name: "send"; size: 11; color: Theme.zaloBlue }
-                    }
-                }
-            }
-        }
-
-        SettingsPreviewOption {
-            objectName: "composerClassicOption"
-            label: I18n.t("Cổ điển (thanh công cụ)", "Classic (toolbar)")
-            selected: !ZaloClient.composerCompact
-            previewColor: ThemeManager.chatBackgroundColor
-            onChosen: ZaloClient.composerCompact = false
-
-            Item {
-                id: classicPreviewBody
-                anchors.fill: parent
-
-                Rectangle {
-                    id: classicBubbleTheir
-                    x: Theme.dp(10)
-                    y: Theme.dp(8)
-                    width: Theme.dp(58)
-                    height: Theme.dp(13)
-                    radius: Theme.dp(5)
-                    color: ThemeManager.chatBubbleTheir
-                    Rectangle {
-                        anchors.verticalCenter: classicBubbleTheir.verticalCenter
-                        anchors.left: classicBubbleTheir.left
-                        anchors.leftMargin: Theme.dp(6)
-                        width: Theme.dp(34)
-                        height: Theme.dp(3)
-                        radius: height / 2
-                        color: ThemeManager.secondaryTextColor
-                        opacity: 0.45
-                    }
-                }
-
-                Rectangle {
-                    id: classicBubbleMine
-                    anchors.right: classicPreviewBody.right
-                    anchors.rightMargin: Theme.dp(10)
-                    y: Theme.dp(24)
-                    width: Theme.dp(50)
-                    height: Theme.dp(13)
-                    radius: Theme.dp(5)
-                    color: ThemeManager.chatBubbleMine
-                    Rectangle {
-                        anchors.verticalCenter: classicBubbleMine.verticalCenter
-                        anchors.left: classicBubbleMine.left
-                        anchors.leftMargin: Theme.dp(6)
-                        width: Theme.dp(28)
-                        height: Theme.dp(3)
-                        radius: height / 2
-                        color: Theme.zaloBlue
-                        opacity: 0.45
-                    }
-                }
-
-                Rectangle {
-                    id: classicComposerBar
-                    anchors.left: classicPreviewBody.left
-                    anchors.right: classicPreviewBody.right
-                    anchors.bottom: classicPreviewBody.bottom
-                    height: Theme.dp(44)
-                    color: ThemeManager.chatChromeColor
-
-                    Row {
-                        id: classicIconRow
-                        anchors.top: classicComposerBar.top
-                        anchors.left: classicComposerBar.left
-                        anchors.leftMargin: Theme.dp(6)
-                        height: Theme.dp(17)
-                        spacing: Theme.dp(5)
-
-                        ZIcon { anchors.verticalCenter: classicIconRow.verticalCenter; name: "sticker"; size: 10; color: ThemeManager.secondaryTextColor }
-                        ZIcon { anchors.verticalCenter: classicIconRow.verticalCenter; name: "image"; size: 10; color: ThemeManager.secondaryTextColor }
-                        ZIcon { anchors.verticalCenter: classicIconRow.verticalCenter; name: "clip"; size: 10; color: ThemeManager.secondaryTextColor }
-                        ZIcon { anchors.verticalCenter: classicIconRow.verticalCenter; name: "poll"; size: 10; color: ThemeManager.secondaryTextColor }
-                        ZIcon { anchors.verticalCenter: classicIconRow.verticalCenter; name: "format_text"; size: 10; color: ThemeManager.secondaryTextColor }
-                    }
-
-                    RowLayout {
-                        anchors.left: classicComposerBar.left
-                        anchors.right: classicComposerBar.right
-                        anchors.bottom: classicComposerBar.bottom
-                        anchors.top: classicComposerBar.top
-                        anchors.topMargin: Theme.dp(18)
-                        anchors.leftMargin: Theme.dp(6)
-                        anchors.rightMargin: Theme.dp(6)
-                        spacing: Theme.dp(4)
-
-                        Rectangle {
-                            Layout.preferredWidth: Theme.dp(46)
-                            Layout.preferredHeight: Theme.dp(3)
-                            radius: height / 2
-                            color: ThemeManager.placeholderColor
-                            opacity: 0.55
-                        }
-
-                        Item { Layout.fillWidth: true }
-
-                        ZIcon { name: "send"; size: 11; color: Theme.zaloBlue }
-                    }
-                }
-            }
-        }
-
-        Item { Layout.fillWidth: true }
-    }
-
-    Rectangle {
-        antialiasing: true
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
-        color: ThemeManager.borderColor
-    }
-
-    SettingsSectionTitle {
-        text: I18n.t("Biểu tượng cảm xúc mặc định", "Default quick emoji")
-    }
-
-    SettingsSectionHint {
-        text: I18n.t("Dùng cho nút gửi nhanh và thả cảm xúc nhanh",
-                     "Used for quick-send and quick-react")
     }
 
     Flickable {
@@ -240,24 +27,29 @@ ColumnLayout {
         implicitWidth: 0
         implicitHeight: Theme.dp(36)
         readonly property real slotSize: Math.max(Theme.dp(16), Math.min(Theme.dp(36), (width - Theme.dp(6) * emojiRepeater.count) / (emojiRepeater.count + 1)))
+        readonly property real slotStep: Math.max(emojiStrip.slotSize + Theme.dp(6), (width - emojiStrip.slotSize) / Math.max(1, emojiRepeater.count))
         contentWidth: defaultEmojiRow.width
         contentHeight: defaultEmojiRow.height
         clip: true
         interactive: contentWidth > width
         boundsBehavior: Flickable.StopAtBounds
 
-        Row {
+        Item {
             id: defaultEmojiRow
-            spacing: Theme.dp(6)
+            objectName: "defaultEmojiRow"
+            width: Math.floor(emojiRepeater.count * emojiStrip.slotStep) + emojiStrip.slotSize
+            height: emojiStrip.slotSize
 
             Repeater {
                 id: emojiRepeater
                 model: VariantRowModel { rows: ZaloClient.defaultReactionPickerRows }
                 delegate: Rectangle {
                     id: reactionOption
+                    required property int index
                     required property string reactionKey
                     required property string reactionEmoji
                     readonly property bool selected: ZaloClient.defaultReaction === reactionKey
+                    x: Math.floor(reactionOption.index * emojiStrip.slotStep)
                     width: emojiStrip.slotSize
                     height: emojiStrip.slotSize
                     radius: width / 2
@@ -293,6 +85,7 @@ ColumnLayout {
             Rectangle {
                 id: moreReactionTile
                 objectName: "defaultReactionMoreTile"
+                x: Math.floor(emojiRepeater.count * emojiStrip.slotStep)
                 width: emojiStrip.slotSize
                 height: emojiStrip.slotSize
                 radius: width / 2
@@ -372,6 +165,163 @@ ColumnLayout {
         }
     }
 
+    Rectangle {
+        antialiasing: true
+        Layout.fillWidth: true
+        Layout.preferredHeight: 1
+        color: ThemeManager.borderColor
+    }
+
+    Flow {
+        id: composerRow
+        objectName: "composerStyleRow"
+        Layout.fillWidth: true
+        spacing: Theme.dp(12)
+
+        ColumnLayout {
+            width: Math.max(Theme.dp(150), composerRow.width - composerTiles.width - composerRow.spacing)
+            spacing: Theme.dp(4)
+
+            SettingsSectionTitle {
+                text: I18n.t("Ô soạn tin", "Message box")
+            }
+
+            SettingsSectionHint {
+                objectName: "composerStyleHint"
+                text: ZaloClient.composerCompact
+                    ? I18n.t("Gọn: ô nhập và các nút nằm chung một hàng",
+                             "Compact: the input and buttons share one row")
+                    : I18n.t("Cổ điển: thanh công cụ nằm phía trên ô nhập",
+                             "Classic: the toolbar sits above the input")
+            }
+        }
+
+        Row {
+            id: composerTiles
+            topPadding: Theme.dp(6)
+            rightPadding: Theme.dp(6)
+            spacing: Theme.dp(10)
+
+            SettingsBackgroundTile {
+                id: compactTile
+                objectName: "composerCompactOption"
+                label: I18n.t("Gọn", "Compact")
+                selected: ZaloClient.composerCompact
+                showBubbles: false
+                onChosen: ZaloClient.composerCompact = true
+
+                Rectangle {
+                    x: Theme.dp(8)
+                    y: Theme.dp(8)
+                    width: Theme.dp(30)
+                    height: Theme.dp(8)
+                    radius: Theme.dp(4)
+                    color: ThemeManager.chatBubbleTheir
+                }
+
+                Rectangle {
+                    x: compactTile.width - width - Theme.dp(8)
+                    y: Theme.dp(20)
+                    width: Theme.dp(26)
+                    height: Theme.dp(8)
+                    radius: Theme.dp(4)
+                    color: ThemeManager.chatBubbleMine
+                }
+
+                Rectangle {
+                    id: compactBar
+                    y: compactTile.height - height
+                    width: compactTile.width
+                    height: Theme.dp(18)
+                    bottomLeftRadius: compactTile.radius
+                    bottomRightRadius: compactTile.radius
+                    color: ThemeManager.chatChromeColor
+
+                    ZIcon {
+                        x: Theme.dp(6)
+                        anchors.verticalCenter: compactBar.verticalCenter
+                        name: "more_horiz"
+                        size: 9
+                        color: ThemeManager.secondaryTextColor
+                    }
+
+                    Rectangle {
+                        x: Theme.dp(18)
+                        anchors.verticalCenter: compactBar.verticalCenter
+                        width: compactBar.width - Theme.dp(36)
+                        height: Theme.dp(8)
+                        radius: Theme.dp(4)
+                        color: ThemeManager.inputFillColor
+                    }
+
+                    ZIcon {
+                        x: compactBar.width - width - Theme.dp(6)
+                        anchors.verticalCenter: compactBar.verticalCenter
+                        name: "send"
+                        size: 9
+                        color: Theme.zaloBlue
+                    }
+                }
+            }
+
+            SettingsBackgroundTile {
+                id: classicTile
+                objectName: "composerClassicOption"
+                label: I18n.t("Cổ điển", "Classic")
+                selected: !ZaloClient.composerCompact
+                showBubbles: false
+                onChosen: ZaloClient.composerCompact = false
+
+                Rectangle {
+                    x: Theme.dp(8)
+                    y: Theme.dp(8)
+                    width: Theme.dp(30)
+                    height: Theme.dp(8)
+                    radius: Theme.dp(4)
+                    color: ThemeManager.chatBubbleTheir
+                }
+
+                Rectangle {
+                    id: classicBar
+                    y: classicTile.height - height
+                    width: classicTile.width
+                    height: Theme.dp(30)
+                    bottomLeftRadius: classicTile.radius
+                    bottomRightRadius: classicTile.radius
+                    color: ThemeManager.chatChromeColor
+
+                    Row {
+                        x: Theme.dp(6)
+                        y: Theme.dp(4)
+                        spacing: Theme.dp(4)
+
+                        ZIcon { name: "sticker"; size: 9; color: ThemeManager.secondaryTextColor }
+                        ZIcon { name: "image"; size: 9; color: ThemeManager.secondaryTextColor }
+                        ZIcon { name: "clip"; size: 9; color: ThemeManager.secondaryTextColor }
+                        ZIcon { name: "poll"; size: 9; color: ThemeManager.secondaryTextColor }
+                    }
+
+                    Rectangle {
+                        x: Theme.dp(6)
+                        y: Theme.dp(21)
+                        width: Theme.dp(34)
+                        height: Theme.dp(3)
+                        radius: height / 2
+                        color: ThemeManager.placeholderColor
+                        opacity: 0.55
+                    }
+
+                    ZIcon {
+                        x: classicBar.width - width - Theme.dp(6)
+                        y: Theme.dp(18)
+                        name: "send"
+                        size: 9
+                        color: Theme.zaloBlue
+                    }
+                }
+            }
+        }
+    }
 
     Rectangle {
         antialiasing: true
@@ -396,13 +346,13 @@ ColumnLayout {
 
             SettingsSectionHint {
                 text: ZaloClient.chatBackgroundMode === "custom"
-                    ? I18n.t("Dùng ảnh của bạn. Nhấn lại vào ảnh để đổi ảnh khác.",
-                             "Uses your image. Click it again to change it.")
+                    ? I18n.t("Dùng ảnh của bạn, nhấn lại vào ảnh để đổi ảnh khác",
+                             "Uses your image, click it again to change it")
                     : (ZaloClient.chatBackgroundMode === "avatar"
-                       ? I18n.t("Dùng ảnh đại diện của từng cuộc trò chuyện.",
-                                "Uses the avatar of each conversation.")
-                       : I18n.t("Dùng màu nền mặc định của giao diện.",
-                                "Uses the theme's default background."))
+                       ? I18n.t("Dùng ảnh đại diện của từng cuộc trò chuyện",
+                                "Uses the avatar of each conversation")
+                       : I18n.t("Dùng màu nền mặc định của giao diện",
+                                "Uses the theme's default background"))
             }
         }
 
@@ -545,8 +495,8 @@ ColumnLayout {
         objectName: "messageLayoutRow"
         title: I18n.t("Giao diện nhắn tin", "Message layout")
         subtitle: ZaloClient.ownMessageSide === "right"
-            ? I18n.t("Tin của bạn bên phải, tin của người khác bên trái.", "Your messages on the right, others' messages on the left.")
-            : I18n.t("Tất cả tin nhắn nằm một hàng bên trái.", "All messages sit in one column on the left.")
+            ? I18n.t("Tin của bạn bên phải, tin của người khác bên trái", "Your messages on the right, others' messages on the left")
+            : I18n.t("Tất cả tin nhắn nằm một hàng bên trái", "All messages sit in one column on the left")
 
         Row {
             objectName: "messageLayoutOptions"
@@ -581,8 +531,8 @@ ColumnLayout {
         objectName: "sendKeyRow"
         title: I18n.t("Phím gửi", "Send key")
         subtitle: ZaloClient.sendKey === "ctrlEnter"
-            ? I18n.t("Ctrl+Enter gửi tin nhắn, Enter xuống dòng.", "Ctrl+Enter sends the message, Enter starts a new line.")
-            : I18n.t("Enter gửi tin nhắn, Shift + Enter xuống dòng.", "Enter sends the message, Shift + Enter starts a new line.")
+            ? I18n.t("Ctrl+Enter gửi tin nhắn, Enter xuống dòng", "Ctrl+Enter sends the message, Enter starts a new line")
+            : I18n.t("Enter gửi tin nhắn, Shift + Enter xuống dòng", "Enter sends the message, Shift + Enter starts a new line")
 
         Row {
             objectName: "sendKeyOptions"
@@ -662,50 +612,36 @@ ColumnLayout {
     }
 
     SettingsRow {
-        id: translationRow
         objectName: "translationRow"
         title: I18n.t("Dịch tin nhắn", "Translate messages")
         subtitle: ZaloClient.translator.enabled
-            ? I18n.t("Nhấn chuột phải vào tin nhắn để dịch. Tin bạn chọn dịch được gửi tới Google.",
-                     "Right-click a message to translate it. Messages you choose to translate are sent to Google.")
-            : I18n.t("Mục Dịch không hiện khi nhấn chuột phải vào tin nhắn.",
-                     "Translate is hidden from the message right-click menu.")
+            ? I18n.t("Nhấn chuột phải vào tin nhắn để dịch bằng Google",
+                     "Right-click a message to translate it with Google")
+            : I18n.t("Mục Dịch đang ẩn trong menu chuột phải",
+                     "Translate is hidden from the right-click menu")
 
-        Flow {
-            objectName: "translationOptions"
-            Layout.preferredWidth: Math.min(Theme.dp(110) * 3 + Theme.dp(6) * 2, translationRow.width - Theme.dp(28))
-            spacing: Theme.dp(6)
-
-            SettingsSegmentedOption {
-                objectName: "translationOffOption"
-                width: Theme.dp(110)
-                label: I18n.t("Không dịch", "Off")
-                selected: !ZaloClient.translator.enabled
-                onChosen: ZaloClient.translator.enabled = false
-            }
-
-            SettingsSegmentedOption {
-                objectName: "translationEnOption"
-                width: Theme.dp(110)
-                label: I18n.t("Tiếng Anh", "English")
-                selected: ZaloClient.translator.enabled && ZaloClient.translator.targetLanguage === "en"
-                onChosen: {
-                    ZaloClient.translator.targetLanguage = "en";
-                    ZaloClient.translator.enabled = true;
+        ZComboBox {
+            id: translationCombo
+            objectName: "translationCombo"
+            Layout.alignment: Qt.AlignVCenter
+            chromeMinimumWidth: Theme.dp(180)
+            readonly property list<var> options: [
+                { title: I18n.t("Không dịch", "Off"), iconName: "block" },
+                { title: I18n.t("Tiếng Anh", "English"), iconName: "translate" },
+                { title: I18n.t("Tiếng Việt", "Vietnamese"), iconName: "translate" }
+            ]
+            model: translationCombo.options
+            textRole: "title"
+            iconRole: "iconName"
+            currentIndex: !ZaloClient.translator.enabled ? 0 : (ZaloClient.translator.targetLanguage === "en" ? 1 : 2)
+            onActivated: function(idx: int): void {
+                if (idx === 0) {
+                    ZaloClient.translator.enabled = false;
+                    return;
                 }
-            }
-
-            SettingsSegmentedOption {
-                objectName: "translationViOption"
-                width: Theme.dp(110)
-                label: I18n.t("Tiếng Việt", "Vietnamese")
-                selected: ZaloClient.translator.enabled && ZaloClient.translator.targetLanguage === "vi"
-                onChosen: {
-                    ZaloClient.translator.targetLanguage = "vi";
-                    ZaloClient.translator.enabled = true;
-                }
+                ZaloClient.translator.targetLanguage = idx === 1 ? "en" : "vi";
+                ZaloClient.translator.enabled = true;
             }
         }
     }
-
 }

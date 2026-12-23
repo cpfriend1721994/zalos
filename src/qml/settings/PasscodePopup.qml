@@ -42,7 +42,7 @@ ZDialog {
             ? ZaloClient.appLock.removePasscode(currentField.text)
             : ZaloClient.appLock.setPasscode(currentField.text, newField.text);
         if (!ok) {
-            root.error = I18n.t("Mã hiện tại không đúng.", "The current passcode is wrong.");
+            root.error = I18n.t("Mã hiện tại không đúng", "The current passcode is wrong");
             return;
         }
         ZaloClient.showNotice(root.action === "remove" ? I18n.t("Đã xóa mã khóa.", "Passcode removed.")
@@ -58,13 +58,13 @@ ZDialog {
 
     function stepBody(): string {
         if (root.action === "remove") {
-            return I18n.t("Nhập mã hiện tại để xóa mã khóa ứng dụng.", "Enter the current passcode to remove the app passcode.");
+            return I18n.t("Nhập mã hiện tại để xóa mã khóa ứng dụng", "Enter the current passcode to remove the app passcode");
         }
         if (newField.length > 0 && confirmField.length > 0 && confirmField.text !== newField.text) {
-            return I18n.t("Hai lần nhập chưa khớp.", "The two entries do not match.");
+            return I18n.t("Hai lần nhập chưa khớp", "The two entries do not match");
         }
-        return I18n.t("Ít nhất 4 ký tự. Mã chỉ khóa giao diện trên máy này.",
-                      "At least 4 characters. The passcode only locks the app window on this computer.");
+        return I18n.t("Ít nhất 4 ký tự, mã chỉ khóa giao diện trên máy này",
+                      "At least 4 characters; the passcode only locks the app window on this computer");
     }
 
     ZText {

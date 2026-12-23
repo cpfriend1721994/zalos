@@ -52,6 +52,20 @@ private slots:
         QVERIFY(none->property("selected").toBool());
         QVERIFY(!custom->property("removable").toBool());
         window->grabWindow().save(QStringLiteral("test_background_none.png"));
+        auto sceneY = [&find](const QString& name) {
+            QQuickItem* item = find(name);
+            return item != nullptr ? item->mapToScene(QPointF(0, 0)).y() : -1.0;
+        };
+        QVERIFY(sceneY(QStringLiteral("composerStyleRow")) > 0);
+        QVERIFY(sceneY(QStringLiteral("composerStyleRow")) < sceneY(QStringLiteral("chatBackgroundRow")));
+        QCOMPARE(find(QStringLiteral("composerCompactOption"))->width(), none->width());
+        QQuickItem* moreTile = find(QStringLiteral("defaultReactionMoreTile"));
+        QQuickItem* backgroundRow = find(QStringLiteral("chatBackgroundRow"));
+        QVERIFY(moreTile != nullptr);
+        const qreal emojiRight = moreTile->mapToScene(QPointF(moreTile->width(), 0)).x();
+        const qreal contentRight = backgroundRow->mapToScene(QPointF(backgroundRow->width(), 0)).x();
+        QVERIFY2(qAbs(emojiRight - contentRight) <= 1.0,
+                 qPrintable(QStringLiteral("emoji right %1 vs content right %2").arg(emojiRight).arg(contentRight)));
 
         QMetaObject::invokeMethod(avatar, "chosen");
         QCOMPARE(client.chatBackgroundMode(), QStringLiteral("avatar"));

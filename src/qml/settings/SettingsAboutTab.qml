@@ -45,8 +45,8 @@ ColumnLayout {
                 ZText {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: I18n.t("Ứng dụng Zalo không chính thức cho Linux, viết bằng C++/Qt6 (mã nguồn mở MIT).",
-                                 "An unofficial Zalo client for Linux, built with C++/Qt6 (MIT open source).")
+                    text: I18n.t("Ứng dụng Zalo không chính thức cho Linux, viết bằng C++/Qt6 (mã nguồn mở MIT)",
+                                 "An unofficial Zalo client for Linux, built with C++/Qt6 (MIT open source)")
                     font.pixelSize: Theme.fontSmall
                     color: ThemeManager.secondaryTextColor
                 }
@@ -231,8 +231,8 @@ ColumnLayout {
             visible: ZaloClient.updates.updateManagedByStore
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: I18n.t("Bản cài từ Snap Store hoặc Flathub sẽ tự cập nhật qua cửa hàng.",
-                         "Snap Store and Flathub builds update via the store.")
+            text: I18n.t("Bản cài từ Snap Store hoặc Flathub sẽ tự cập nhật qua cửa hàng",
+                         "Snap Store and Flathub builds update via the store")
             font.pixelSize: Theme.fontSmall
             color: ThemeManager.secondaryTextColor
         }
@@ -241,8 +241,8 @@ ColumnLayout {
             visible: ZaloClient.updates.updateAvailable && ZaloClient.updates.packageKind === "nix"
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: I18n.t("Cập nhật bản Nix bằng nix flake update.",
-                         "Update Nix builds with nix flake update.")
+            text: I18n.t("Cập nhật bản Nix bằng nix flake update",
+                         "Update Nix builds with nix flake update")
             font.pixelSize: Theme.fontCaption
             color: ThemeManager.secondaryTextColor
         }

@@ -3195,6 +3195,22 @@ private slots:
             }
         }
 
+        for (const QSize& hueTarget : {QSize(26, 26), QSize(220, 14)}) {
+            QSize outSize;
+            const QImage hueImg = iconProvider.requestImage(QStringLiteral("hue"), &outSize, hueTarget);
+            QCOMPARE(outSize, hueTarget);
+            QCOMPARE(hueImg.pixelColor(0, 0).alpha(), 0);
+            QCOMPARE(hueImg.pixelColor(hueTarget.width() / 2, hueTarget.height() / 2).alpha(), 255);
+            int softEdgePixels = 0;
+            for (int y = 0; y < hueImg.height(); ++y) {
+                for (int x = 0; x < hueImg.width(); ++x) {
+                    const int alpha = qAlpha(hueImg.pixel(x, y));
+                    if (alpha > 0 && alpha < 255) ++softEdgePixels;
+                }
+            }
+            QVERIFY(softEdgePixels >= hueTarget.height());
+        }
+
         QSvgRenderer pacmanSvg(QStringLiteral(":/Zalos/assets/icons/pacman.svg"));
         QVERIFY(pacmanSvg.isValid());
         for (const int px : {18, 44, 66}) {

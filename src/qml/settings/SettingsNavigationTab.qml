@@ -185,8 +185,8 @@ ColumnLayout {
             objectName: "showBusinessButtonRow"
             Layout.fillWidth: true
             title: I18n.t("Công cụ zBusiness", "zBusiness tools")
-            subtitle: I18n.t("Lối tắt danh mục sản phẩm và trả lời tự động.",
-                             "Shortcut to product catalog and auto-reply.")
+            subtitle: I18n.t("Lối tắt danh mục sản phẩm và trả lời tự động",
+                             "Shortcut to product catalog and auto-reply")
             checked: ZaloClient.showBusinessButton
             onToggled: function(value: bool): void { ZaloClient.showBusinessButton = value; }
         }
@@ -195,8 +195,8 @@ ColumnLayout {
             objectName: "showKikiButtonRow"
             Layout.fillWidth: true
             title: I18n.t("Trợ lý Kiki", "Kiki assistant")
-            subtitle: I18n.t("Nút mở trợ lý Kiki ở cuối thanh điều hướng.",
-                             "Button to open the Kiki assistant at the bottom of the navigation bar.")
+            subtitle: I18n.t("Nút mở trợ lý Kiki ở cuối thanh điều hướng",
+                             "Button to open the Kiki assistant at the bottom of the navigation bar")
             checked: ZaloClient.showKikiButton
             onToggled: function(value: bool): void { ZaloClient.showKikiButton = value; }
         }
@@ -205,8 +205,8 @@ ColumnLayout {
             objectName: "showLabelFoldersRow"
             Layout.fillWidth: true
             title: I18n.t("Thẻ phân loại", "Labels")
-            subtitle: I18n.t("Ghim thẻ phân loại lên thanh điều hướng để lọc nhanh hội thoại.",
-                             "Pin labels to the navigation bar to filter chats quickly.")
+            subtitle: I18n.t("Ghim thẻ phân loại lên thanh điều hướng để lọc nhanh hội thoại",
+                             "Pin labels to the navigation bar to filter chats quickly")
             checked: ZaloClient.showLabelFolders
             onToggled: function(value: bool): void { ZaloClient.showLabelFolders = value; }
         }

@@ -210,8 +210,8 @@ Item {
             id: noteText
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            text: I18n.t("Có thể đổi phím tắt trong tệp shortcuts-custom.json ở thư mục cấu hình Zalos.",
-                         "Shortcuts can be changed in shortcuts-custom.json in the Zalos config folder.")
+            text: I18n.t("Có thể đổi phím tắt trong tệp shortcuts-custom.json ở thư mục cấu hình Zalos",
+                         "Shortcuts can be changed in shortcuts-custom.json in the Zalos config folder")
             font.pixelSize: Theme.fontSmall
             color: ThemeManager.secondaryTextColor
         }
