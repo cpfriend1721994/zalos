@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(zalos VERSION 1.7.0 LANGUAGES C CXX)
+project(zalos VERSION 1.7.1 LANGUAGES C CXX)
 option(BUILD_TESTING "Build unit tests" ON)
 option(ZALOS_USE_MIMALLOC "Embed static mimalloc allocator in zalos" ON)
 set(ZALOS_SANITIZE "" CACHE STRING "Sanitizers for every target (for example address;undefined or thread)")

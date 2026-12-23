@@ -41,6 +41,12 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.7.1" date="2026-12-23">
+      <description>
+        <p>The button that jumps to the newest message stands out more, the pinned message bar is calmer, in-conversation search results stand apart, and saved screenshots and drawn-on photos get the date and time in their file name.</p>
+        <p>With hardware acceleration on, graphics memory is released while the window is hidden or minimized, and less video memory is used while it is open.</p>
+      </description>
+    </release>
     <release version="1.7.0" date="2026-12-21">
       <description>
         <p>Optional system SQLite: build with ZALOS_SYSTEM_SQLITE=ON to link the distribution SQLite instead of the bundled copy. Off by default.</p>

@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.7.1] - 2026-12-23
+
+### Changed
+
+- **Stronger High Contrast Themes:** in both high contrast themes, secondary text, hints, links, icons and dimmed labels are darker (or brighter on dark) so every label reads at least as clearly as the WCAG AAA level, and the chat, input and side areas are set further apart from each other.
+- **Easier-to-Spot Latest Messages Button:** the round button that jumps back to the newest message is now filled with the main button colour and carries a larger arrow, so it stands out over the conversation.
+- **Calmer Pinned Message Bar:** the pinned message bar now uses the same background as messages from other people instead of a darker band, so it draws less attention while still standing apart from the chat title bar without a line. The My Documents filter bar follows the same colour.
+- **Mute Options in a Submenu:** right-clicking a conversation, or several selected ones, now shows a single "Tắt thông báo" row that opens a small submenu with the four mute durations, the same way "Phân loại" works, so the menu is shorter.
+- **Fewer Lines in Menus and Conversation Info:** menus no longer draw a line before Log out, Report, Delete and other destructive actions, the conversation right-click menu keeps only the line under "Select conversations", and the conversation info panel separates its sections with space instead of lines. The screenshot menu drops its title, since each option already says what it does.
+- **View Profile Pictures From Conversation Info:** the picture at the top of the conversation info panel is larger and easier to see, the name sits a little further from its edit button, and in a one-to-one conversation clicking it now opens it in the media viewer, the same as for groups. If the person has no picture, it still opens their profile.
+- **No More Overwritten Screenshots:** saving a screenshot, or a photo you drew on in the media viewer, now suggests a file name with the date and time, such as `zalos-screenshot_20261223_153045.png`, so a new save never replaces an earlier one.
+
+### Optimized
+
+- **Graphics Memory Freed While Hidden:** with hardware acceleration on (Vulkan or OpenGL), Zalos now releases its graphics memory 15 seconds after the window is hidden to the tray or minimized, so it holds almost no video memory while it waits in the background. Opening the window again rebuilds it, which can take a moment longer for the first frame. On low-end machines that use the simpler render mode, graphics memory is still kept.
+- **Less Video Memory With the Window Open:** with hardware acceleration on, the shared texture area that holds small images such as avatars, icons and emoji is limited to 8 MB instead of growing with the window. Measured with Vulkan and a maximized window on a 2560×1600 screen, Zalos now uses about 134 MB of video memory instead of about 198 MB. Avatars and icons no longer keep extra scaled-down copies that they never used, and chat photos keep them only when shown at less than half their loaded size.
+
+### Fixed
+
+- **Menus Behind Settings and the Media Viewer:** opening Settings or another dialog, or the photo and video viewer, now closes any open menu, and moving the mouse over the left navigation bar behind them no longer pops up its menus over the window in front.
+- **Clean Exit on Log Out or Shut Down:** when the desktop asks Zalos to close, for example when you log out or shut down, it now quits the same way as choosing Quit from the tray, so the latest messages and settings are saved first.
+- **Clearer Outlines on Menus and Popups:** menus, drop-down lists, tooltips, dialogs and other popups now draw their outline, and the separator lines inside menus, in one soft colour picked for each theme: it blends with the menu background yet stays easy to see whatever is behind it, from the conversation list to the chat and message bubbles. High contrast themes get a stronger line. Every other outline and separator in the app now uses the same colour, except the line on the left navigation bar. Menu and popup edges are also drawn on whole screen pixels, so no edge looks thicker or darker than the others at scales such as 125 %, and separator lines across the app no longer flicker darker when you move the mouse over them. The line between folders on the left navigation bar uses its own lighter shade of the bar colour instead of a line that almost disappeared.
+- **Search Results in a Conversation:** the list of matches under the in-conversation search bar now has its own raised background, rounded corners and a clearly visible outline, with more room around the result count, and sits slightly inside the chat area, so it no longer blends into the conversation list and the info panel next to it.
+- **Memory Trim When Minimized on Wayland:** minimizing the window on Wayland desktops such as KDE Plasma now frees memory after 15 seconds, the same as hiding it to the tray. Before, only hiding to the tray did.
+
+---
+
 ## [1.7.0] - 2026-12-21
 
 ### Added
