@@ -12,11 +12,11 @@ namespace {
 
 constexpr ZaloPalette kLightStandard{
     .accent = 0xFF0068FF, .accentHover = 0xFF0045AD, .accentTonal = 0xFFE5F1FF, .accentTonalText = 0xFF0045AD,
-    .rail = 0xFF005AE0, .chat = 0xFFE9ECEF, .surface = 0xFFF8F9FB, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFFFFFFF,
-    .text = 0xFF081B3A, .secondaryText = 0xFF56657D, .border = 0x1A000000, .bubbleMine = 0xFFF2F7FF,
+    .rail = 0xFF005AE0, .chat = 0xFFD6D9DE, .surface = 0xFFF8F9FB, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFFFFFFF,
+    .text = 0xFF081B3A, .secondaryText = 0xFF4A5569, .border = 0x1A000000, .bubbleMine = 0xFFF2F7FF,
     .bubbleTheir = 0xFFFFFFFF, .hover = 0x0F000000, .selected = 0xFFD6E8FF, .pinned = 0xFFE2E5E9,
     .inputFill = 0xFFE1E6EC, .inputFillHover = 0xFFD8DFE7, .controlFill = 0xFFF1F3F6, .controlFillHover = 0xFFE6E9EF,
-    .controlBorder = 0x2E000000, .mediaPlaceholder = 0xFFDCDFE4, .divider = 0x18000000, .placeholder = 0xFF515E72,
+    .controlBorder = 0x2E000000, .mediaPlaceholder = 0xFFC9CCD3, .divider = 0x18000000, .placeholder = 0xFF515E72,
     .icon = 0xFF5A6981, .link = 0xFF005AE0, .focusRing = 0xFF0068FF, .railHover = 0x26000000, .railSelected = 0x40000000,
     .timestamp = 0x80000000, .uiAccent = 0xFF0068FF, .activeness = 0xFF0068FF, .uiLink = 0xFF0068FF,
     .reactionSurface = 0xFFFFFFFF, .inactiveSubtle = 0xFF7D8690, .inactiveDisabled = 0xFFDBDBDB, .activeDisabled = 0xFFADD1FF,
@@ -767,7 +767,8 @@ QColor ThemeManager::borderColor() const {
 QColor ThemeManager::chatBubbleMine() const {
     if (hasCustomAccent()) {
         const QColor acc = accentColor();
-        return compositeOver(QColor(acc.red(), acc.green(), acc.blue(), m_isDarkMode ? 75 : 42), chatBackgroundColor());
+        return compositeOver(QColor(acc.red(), acc.green(), acc.blue(), m_isDarkMode ? 75 : 42),
+                             m_isDarkMode ? chatBackgroundColor() : surfaceColor());
     }
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->bubbleMine);
     QColor acc = accentColor();
@@ -834,9 +835,23 @@ QColor ThemeManager::titleBarInactiveTextColor() const {
 }
 
 QColor ThemeManager::pinBarColor() const {
-    const QColor bubble = chatBubbleTheir();
-    const auto shift = [](int channel) { return std::max(0, channel - 11); };
-    return QColor(shift(bubble.red()), shift(bubble.green()), shift(bubble.blue()));
+    if (m_isDarkMode) {
+        const QColor base = pinnedColor();
+        const auto shift = [](int channel) { return std::min(255, channel + 11); };
+        return QColor(shift(base.red()), shift(base.green()), shift(base.blue()));
+    }
+    const bool highContrast = m_lightVariant == LightHighContrast;
+    QColor chrome = chatChromeColor();
+    if (highContrast) {
+        const ZaloPalette* standard = paletteFor(ZaloLight, LightStandard);
+        const QColor surface = QColor::fromRgba(standard->surface);
+        const QColor chat = QColor::fromRgba(standard->chat);
+        chrome = QColor::fromRgbF((surface.redF() + chat.redF()) * 0.5, (surface.greenF() + chat.greenF()) * 0.5,
+                                  (surface.blueF() + chat.blueF()) * 0.5, 1.0);
+    }
+    const int offset = highContrast ? 11 : 7;
+    const auto shift = [offset](int channel) { return std::max(0, channel - offset); };
+    return QColor(shift(chrome.red()), shift(chrome.green()), shift(chrome.blue()));
 }
 
 QColor ThemeManager::inputFillColor() const {

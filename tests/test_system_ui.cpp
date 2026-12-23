@@ -2184,8 +2184,16 @@ private slots:
                 && gap(chrome, tm.chatBackgroundColor()) >= 0.015
                 && ThemeManager::contrastRatio(tm.textColor(), chrome) >= 4.5
                 && ThemeManager::contrastRatio(tm.secondaryTextColor(), chrome) >= 4.5
-                && pinBar == QColor(std::max(0, tm.chatBubbleTheir().red() - 11), std::max(0, tm.chatBubbleTheir().green() - 11),
-                                    std::max(0, tm.chatBubbleTheir().blue() - 11))
+                && pinBar == (tm.isDarkMode()
+                    ? QColor(std::min(255, tm.pinnedColor().red() + 11), std::min(255, tm.pinnedColor().green() + 11),
+                             std::min(255, tm.pinnedColor().blue() + 11))
+                    : [&tm]() {
+                          const bool hc = tm.lightVariant() == ThemeManager::LightHighContrast;
+                          const auto avg = [](int a, int b) { return (a / 255.0 + b / 255.0) * 0.5; };
+                          const QColor ref = hc ? QColor::fromRgbF(avg(0xF8, 0xD6), avg(0xF9, 0xD9), avg(0xFB, 0xDE), 1.0) : tm.chatChromeColor();
+                          const int offset = hc ? 11 : 7;
+                          return QColor(std::max(0, ref.red() - offset), std::max(0, ref.green() - offset), std::max(0, ref.blue() - offset));
+                      }())
                 && popupBorderReadable()
                 && ThemeManager::contrastRatio(tm.textColor(), pinBar) >= 4.5
                 && ThemeManager::contrastRatio(tm.secondaryTextColor(), pinBar) >= 4.5;

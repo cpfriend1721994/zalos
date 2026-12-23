@@ -217,7 +217,7 @@ Item {
                         y: tabFlick.y
                         width: 1
                         height: Math.min(tabColumn.implicitHeight, tabFlick.height)
-                        color: ThemeManager.dividerColor
+                        color: ThemeManager.borderColor
                     }
 
                     Flickable {
