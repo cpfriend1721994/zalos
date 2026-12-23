@@ -1,4 +1,5 @@
 #include <vector>
+#include "models/zalo_icon_emoticons.h"
 #include "test_system_support.h"
 #include "test_settle.h"
 #include "platform/text_utils.h"
@@ -3174,6 +3175,14 @@ private slots:
             }
             QVERIFY2(yellowPx > px, qPrintable(QStringLiteral("icon/cool-laugh/%1 missing face").arg(px)));
             QVERIFY2(lensPx > 0, qPrintable(QStringLiteral("icon/cool-laugh/%1 missing sunglasses").arg(px)));
+            for (const Zalos::Core::Models::ZaloIconEmoticon& emoticon : Zalos::Core::Models::kZaloIconEmoticons) {
+                const QImage art = iconProvider.requestImage(QStringLiteral("%1/%2").arg(emoticon.icon).arg(px), nullptr, QSize());
+                int painted = 0;
+                for (int y = 0; y < art.height(); ++y) {
+                    for (int x = 0; x < art.width(); ++x) painted += art.pixelColor(x, y).alpha() > 128 ? 1 : 0;
+                }
+                QVERIFY2(painted > art.width() * art.height() / 2, emoticon.code);
+            }
         }
 
         for (const QSize& dotTarget : {QSize(14, 14), QSize(19, 19)}) {
@@ -3211,7 +3220,7 @@ private slots:
             QVERIFY(softEdgePixels >= hueTarget.height());
         }
 
-        QSvgRenderer pacmanSvg(QStringLiteral(":/Zalos/assets/icons/pacman.svg"));
+        QSvgRenderer pacmanSvg(QStringLiteral(":/Zalos/assets/emoticons/pacman.svg"));
         QVERIFY(pacmanSvg.isValid());
         for (const int px : {18, 44, 66}) {
             QImage rendered(px, px, QImage::Format_ARGB32_Premultiplied);
@@ -3271,6 +3280,78 @@ private slots:
         QVERIFY(dlg != nullptr);
         QVERIFY(dlg->property("width").toReal() <= 276.0);
         QVERIFY(dlg->property("width").toReal() >= 240.0);
+    }
+
+    void testOwnEmoticonsMatchEmojiSize() {
+        Zalos::Core::Platform::ThemeManager::registerEmojiFallbackFont();
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        QQmlComponent component(&engine);
+        component.setData("import QtQuick\n"
+                          "Window { width: 420; height: 90; color: '#232152'; property alias html: label.text;"
+                          " property alias textPx: label.font.pixelSize; property alias family: label.font.family\n"
+                          "  Text { id: label; x: 10; y: 10; textFormat: Text.RichText;"
+                          " color: 'white'; renderType: Text.NativeRendering } }", QUrl());
+        std::unique_ptr<QObject> object(component.create());
+        QVERIFY2(object != nullptr, qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(object.get());
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->setProperty("family", Zalos::Core::Platform::ThemeManager::fallbackUiFamily());
+        struct Case {
+            QString html;
+            int textPx;
+            int faces;
+        };
+        QVector<Case> cases;
+        for (const qreal scale : {0.8, 1.0, 1.2, 1.5}) {
+            cases.append({MessageModel::linkify(QStringLiteral(":d :v :| :)) :o :+ :( --b"), scale), qRound(14 * scale), 8});
+            MessageModel jumbo;
+            jumbo.setUiScale(scale);
+            jumbo.loadConversation(QStringLiteral("fixture"));
+            MessageItem item;
+            item.id = QStringLiteral("1");
+            item.text = QStringLiteral(":d :v :))");
+            item.ts = 1700000000000LL;
+            jumbo.mergeMessages(QStringLiteral("fixture"), {item});
+            const QModelIndex row = jumbo.index(0);
+            cases.append({jumbo.data(row, MessageModel::RichTextRole).toString(),
+                          jumbo.data(row, MessageModel::JumboEmojiSizeRole).toInt(), 3});
+        }
+        for (const Case& sample : std::as_const(cases)) {
+            window->setProperty("textPx", sample.textPx);
+            window->setProperty("html", sample.html);
+            QTest::qWait(100);
+            const QImage shot = window->grabWindow();
+            QVector<QRect> faces;
+            bool inside = false;
+            for (int x = 0; x < shot.width(); ++x) {
+                int top = -1;
+                int bottom = -1;
+                for (int y = 0; y < shot.height(); ++y) {
+                    const QColor c = shot.pixelColor(x, y);
+                    if (c.red() < 200 || c.green() < 150 || c.blue() > 130) continue;
+                    if (top < 0) top = y;
+                    bottom = y;
+                }
+                if (top < 0) {
+                    inside = false;
+                    continue;
+                }
+                const QRect column(QPoint(x, top), QPoint(x, bottom));
+                if (inside) faces.last() = faces.last().united(column);
+                else faces.append(column);
+                inside = true;
+            }
+            QCOMPARE(faces.size(), sample.faces);
+            for (const QRect& face : std::as_const(faces)) {
+                const QString detail = QStringLiteral("text %1 x %2 top %3 height %4, expected top %5 height %6")
+                                           .arg(sample.textPx).arg(face.x()).arg(face.top()).arg(face.height())
+                                           .arg(faces.first().top()).arg(faces.first().height());
+                QVERIFY2(qAbs(face.top() - faces.first().top()) <= 1, qPrintable(detail));
+                QVERIFY2(qAbs(face.height() - faces.first().height()) <= 1, qPrintable(detail));
+            }
+        }
     }
 
     void testServerSettingsParsing() {

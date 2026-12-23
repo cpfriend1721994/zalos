@@ -258,7 +258,7 @@ ZSurface {
                                     font.pixelSize: Theme.fontEmojiPicker
                                 }
                                 Image {
-                                    readonly property int iconPx: Math.round(Theme.fontEmojiPicker * 0.9)
+                                    readonly property int iconPx: Math.round(Theme.fontEmojiPicker)
                                     visible: emojiCell.icon !== ""
                                     anchors.centerIn: parent
                                     width: iconPx

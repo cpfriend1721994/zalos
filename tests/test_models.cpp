@@ -373,8 +373,8 @@ private slots:
     }
 
     void testEmoticonShortcodes() {
-        QVERIFY(MessageModel::linkify(QStringLiteral("hay :v")).contains(QStringLiteral("width=\"17\" height=\"17\"")));
-        QVERIFY(MessageModel::linkify(QStringLiteral("hay :V")).contains(QStringLiteral("image://icon/pacman/17")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("hay :v")).contains(QStringLiteral("width=\"19\" height=\"19\"")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("hay :V")).contains(QStringLiteral("image://icon/pacman/19")));
         QVERIFY(MessageModel::linkify(QStringLiteral("peace :v:")).contains(QString::fromUtf8("✌️")));
         QVERIFY(MessageModel::linkify(QStringLiteral("haha =))")).contains(QString::fromUtf8("🤣")));
         QVERIFY(MessageModel::linkify(QStringLiteral("gui /-loveu")).contains(QString::fromUtf8("🤟")));
@@ -382,18 +382,36 @@ private slots:
         QVERIFY(MessageModel::linkify(QStringLiteral("ngau 8-) va b-)")).contains(QString::fromUtf8("😀")));
         QVERIFY(MessageModel::linkify(QStringLiteral("dep :b")).contains(QString::fromUtf8("😍")));
         QVERIFY(MessageModel::linkify(QStringLiteral("tuc :-h")).contains(QString::fromUtf8("😡")));
-        QVERIFY(MessageModel::linkify(QStringLiteral("vo tay :handclap")).contains(QString::fromUtf8("👏")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("vo tay :handclap")).contains(QStringLiteral("image://icon/clapping/19")));
         QVERIFY(MessageModel::linkify(QStringLiteral("tang /-rose va /-coffee")).contains(QString::fromUtf8("🌹")));
         QVERIFY(MessageModel::linkify(QStringLiteral("tang /-rose va /-coffee")).contains(QString::fromUtf8("☕")));
         QVERIFY(MessageModel::linkify(QStringLiteral("ok /-strong")).contains(QString::fromUtf8("👍")));
-        QVERIFY(MessageModel::linkify(QStringLiteral("cam on /-thanks /-showlove")).contains(QString::fromUtf8("🙏")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("cam on /-thanks _()_")).contains(QString::fromUtf8("🙏")));
         QVERIFY(MessageModel::linkify(QStringLiteral("12:30")).contains(QStringLiteral("12:30")));
         QVERIFY(MessageModel::linkify(QStringLiteral("https://a.b:8080/v")).contains(QStringLiteral("8080/v")));
         QVERIFY(!MessageModel::linkify(QStringLiteral(":))))")).contains(QString::fromUtf8("😆")));
         QVERIFY(!MessageModel::linkify(QStringLiteral("=))))")).contains(QString::fromUtf8("🤣")));
         QVERIFY(!MessageModel::linkify(QStringLiteral("(:))")).contains(QStringLiteral("image://icon/cool-laugh")));
         QVERIFY(!MessageModel::linkify(QStringLiteral(":))!")).contains(QStringLiteral("image://icon/cool-laugh")));
-        QVERIFY(MessageModel::linkify(QStringLiteral("hi :)) ok")).contains(QStringLiteral("image://icon/cool-laugh/17")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("hi :)) ok")).contains(QStringLiteral("image://icon/cool-laugh/19")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("hi :+ ok")).contains(QStringLiteral("image://icon/bandit/19")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("hi --b ok")).contains(QString::fromUtf8("😓")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("hi :-| ok")).contains(QStringLiteral("image://icon/embarrassed/19")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("hi :-BYE /-HEART")).contains(QStringLiteral("image://icon/bye/19")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("hi :-BYE /-HEART")).contains(QString::fromUtf8("❤️")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("hi :-BYEBYE")).contains(QStringLiteral(":-BYEBYE")));
+        {
+            const auto store = std::make_shared<QStringList>();
+            EmojiCatalog catalog(EmojiCatalog::RecentStore{[store]() { return *store; },
+                                                            [store](const QStringList& list) { *store = list; }});
+            for (const QVariant& section : catalog.sections()) {
+                if (section.toMap().value(QStringLiteral("id")).toString() != QLatin1String("zalo")) continue;
+                for (const QVariant& item : section.toMap().value(QStringLiteral("items")).toList()) {
+                    const QString code = item.toMap().value(QStringLiteral("insert")).toString();
+                    QVERIFY2(MessageModel::jumboEmojiSizeFor(code) == 44, qPrintable(code));
+                }
+            }
+        }
         QCOMPARE(MessageModel::jumboEmojiSizeFor(QStringLiteral(":))")), 44);
         QCOMPARE(MessageModel::jumboEmojiSizeFor(QStringLiteral(":)) :v")), 36);
         QVERIFY(MessageModel::linkify(QStringLiteral("hi :))) ok")).contains(QString::fromUtf8("😆")));
@@ -413,30 +431,30 @@ private slots:
             QStringLiteral("hi 😄 :v"), {},
             QVariantList{QVariantMap{{"start", 0}, {"len", 8}, {"st", "f_13"}}});
         QVERIFY(smallStyled.contains(QStringLiteral("<span style=\"font-size:16px;\">😄</span>")));
-        QVERIFY(smallStyled.contains(QStringLiteral("image://icon/pacman/14")));
-        QVERIFY(smallStyled.contains(QStringLiteral("width=\"14\" height=\"14\"")));
+        QVERIFY(smallStyled.contains(QStringLiteral("image://icon/pacman/16")));
+        QVERIFY(smallStyled.contains(QStringLiteral("width=\"16\" height=\"16\"")));
 
         const QString normalStyled = MessageModel::styledHtml(
             QStringLiteral("hi 😄 :v"), {},
             QVariantList{QVariantMap{{"start", 0}, {"len", 8}, {"st", "b"}}});
         QVERIFY(normalStyled.contains(QStringLiteral("<span style=\"font-size:19px;\">😄</span>")));
-        QVERIFY(normalStyled.contains(QStringLiteral("image://icon/pacman/17")));
-        QVERIFY(normalStyled.contains(QStringLiteral("width=\"17\" height=\"17\"")));
+        QVERIFY(normalStyled.contains(QStringLiteral("image://icon/pacman/19")));
+        QVERIFY(normalStyled.contains(QStringLiteral("width=\"19\" height=\"19\"")));
 
         const QString largeStyled = MessageModel::styledHtml(
             QStringLiteral("hi 😄 :v"), {},
             QVariantList{QVariantMap{{"start", 0}, {"len", 8}, {"st", "f_18"}}});
         QVERIFY(largeStyled.contains(QStringLiteral("<span style=\"font-size:23px;\">😄</span>")));
-        QVERIFY(largeStyled.contains(QStringLiteral("image://icon/pacman/20")));
-        QVERIFY(largeStyled.contains(QStringLiteral("width=\"20\" height=\"20\"")));
+        QVERIFY(largeStyled.contains(QStringLiteral("image://icon/pacman/23")));
+        QVERIFY(largeStyled.contains(QStringLiteral("width=\"23\" height=\"23\"")));
 
         const QString giantStyled = MessageModel::styledHtml(
             QStringLiteral("hi 😄 :v"), {},
             QVariantList{QVariantMap{{"start", 0}, {"len", 8}, {"st", "f_20"}}});
         QVERIFY(giantStyled.contains(QStringLiteral("<span style=\"font-size:24px;\">")));
         QVERIFY(giantStyled.contains(QStringLiteral("<span style=\"font-size:30px;\">😄</span>")));
-        QVERIFY(giantStyled.contains(QStringLiteral("image://icon/pacman/25")));
-        QVERIFY(giantStyled.contains(QStringLiteral("width=\"25\" height=\"25\"")));
+        QVERIFY(giantStyled.contains(QStringLiteral("image://icon/pacman/30")));
+        QVERIFY(giantStyled.contains(QStringLiteral("width=\"30\" height=\"30\"")));
 
         QCOMPARE(MessageModel::jumboEmojiSizeFor(QStringLiteral("😄")), 44);
         QCOMPARE(MessageModel::jumboEmojiSizeFor(QStringLiteral(":v")), 44);
@@ -460,13 +478,13 @@ private slots:
         jm.mergeMessages(QStringLiteral("c-jumbo"), {j1, j2, j3, jQuoted, jMent, jStyled});
 
         QCOMPARE(jm.data(jm.index(0), MessageModel::JumboEmojiSizeRole).toInt(), 44);
-        QVERIFY(jm.data(jm.index(0), MessageModel::RichTextRole).toString().contains(QStringLiteral("image://icon/pacman/40")));
-        QVERIFY(jm.data(jm.index(0), MessageModel::RichTextRole).toString().contains(QStringLiteral("width=\"40\" height=\"40\"")));
+        QVERIFY(jm.data(jm.index(0), MessageModel::RichTextRole).toString().contains(QStringLiteral("image://icon/pacman/44")));
+        QVERIFY(jm.data(jm.index(0), MessageModel::RichTextRole).toString().contains(QStringLiteral("width=\"44\" height=\"44\"")));
         QCOMPARE(jm.data(jm.index(1), MessageModel::JumboEmojiSizeRole).toInt(), 36);
         QVERIFY(jm.data(jm.index(1), MessageModel::RichTextRole).toString().contains(QStringLiteral("font-size:36px;")));
         QCOMPARE(jm.data(jm.index(2), MessageModel::JumboEmojiSizeRole).toInt(), 32);
-        QVERIFY(jm.data(jm.index(2), MessageModel::RichTextRole).toString().contains(QStringLiteral("image://icon/pacman/29")));
-        QVERIFY(jm.data(jm.index(2), MessageModel::RichTextRole).toString().contains(QStringLiteral("width=\"29\" height=\"29\"")));
+        QVERIFY(jm.data(jm.index(2), MessageModel::RichTextRole).toString().contains(QStringLiteral("image://icon/pacman/32")));
+        QVERIFY(jm.data(jm.index(2), MessageModel::RichTextRole).toString().contains(QStringLiteral("width=\"32\" height=\"32\"")));
         QCOMPARE(jm.data(jm.index(3), MessageModel::JumboEmojiSizeRole).toInt(), 0);
         QCOMPARE(jm.data(jm.index(4), MessageModel::JumboEmojiSizeRole).toInt(), 0);
         QCOMPARE(jm.data(jm.index(5), MessageModel::JumboEmojiSizeRole).toInt(), 0);
@@ -476,14 +494,14 @@ private slots:
 
         const QString scaledLink = MessageModel::linkify(QStringLiteral("hi 😄 :v"), 1.25);
         QVERIFY(scaledLink.contains(QStringLiteral("<span style=\"font-size:24px;\">😄</span>")));
-        QVERIFY(scaledLink.contains(QStringLiteral("image://icon/pacman/21")));
-        QVERIFY(scaledLink.contains(QStringLiteral("width=\"21\" height=\"21\"")));
+        QVERIFY(scaledLink.contains(QStringLiteral("image://icon/pacman/24")));
+        QVERIFY(scaledLink.contains(QStringLiteral("width=\"24\" height=\"24\"")));
 
         const QString scaledSmall = MessageModel::styledHtml(
             QStringLiteral("hi 😄 :v"), {},
             QVariantList{QVariantMap{{"start", 0}, {"len", 8}, {"st", "f_13"}}}, 1.25);
         QVERIFY(scaledSmall.contains(QStringLiteral("<span style=\"font-size:20px;\">😄</span>")));
-        QVERIFY(scaledSmall.contains(QStringLiteral("image://icon/pacman/18")));
+        QVERIFY(scaledSmall.contains(QStringLiteral("image://icon/pacman/20")));
 
         QCOMPARE(MessageModel::jumboEmojiSizeFor(QStringLiteral("😄 ❤️ :v"), 0.94), 30);
 
@@ -494,7 +512,7 @@ private slots:
         scaledModel.mergeMessages(QStringLiteral("c-scale"), {sj1, sj2});
         QCOMPARE(scaledModel.data(scaledModel.index(0), MessageModel::JumboEmojiSizeRole).toInt(), 44);
         QCOMPARE(scaledModel.data(scaledModel.index(1), MessageModel::JumboEmojiSizeRole).toInt(), 44);
-        QVERIFY(scaledModel.data(scaledModel.index(0), MessageModel::RichTextRole).toString().contains(QStringLiteral("image://icon/pacman/40")));
+        QVERIFY(scaledModel.data(scaledModel.index(0), MessageModel::RichTextRole).toString().contains(QStringLiteral("image://icon/pacman/44")));
 
         QSignalSpy scaleSpy(&scaledModel, &QAbstractItemModel::dataChanged);
         scaledModel.setUiScale(1.25);
@@ -503,12 +521,12 @@ private slots:
         QVERIFY(roles.contains(MessageModel::RichTextRole));
         QVERIFY(roles.contains(MessageModel::JumboEmojiSizeRole));
         QCOMPARE(scaledModel.data(scaledModel.index(1), MessageModel::JumboEmojiSizeRole).toInt(), 55);
-        QVERIFY(scaledModel.data(scaledModel.index(0), MessageModel::RichTextRole).toString().contains(QStringLiteral("image://icon/pacman/50")));
-        QVERIFY(scaledModel.data(scaledModel.index(0), MessageModel::RichTextRole).toString().contains(QStringLiteral("width=\"50\" height=\"50\"")));
+        QVERIFY(scaledModel.data(scaledModel.index(0), MessageModel::RichTextRole).toString().contains(QStringLiteral("image://icon/pacman/55")));
+        QVERIFY(scaledModel.data(scaledModel.index(0), MessageModel::RichTextRole).toString().contains(QStringLiteral("width=\"55\" height=\"55\"")));
 
         scaledModel.setUiScale(1.0);
         QCOMPARE(scaledModel.data(scaledModel.index(1), MessageModel::JumboEmojiSizeRole).toInt(), 44);
-        QVERIFY(scaledModel.data(scaledModel.index(0), MessageModel::RichTextRole).toString().contains(QStringLiteral("image://icon/pacman/40")));
+        QVERIFY(scaledModel.data(scaledModel.index(0), MessageModel::RichTextRole).toString().contains(QStringLiteral("image://icon/pacman/44")));
     }
 
     void testSharedOriginReachesExtraAndSurvivesConfirm() {
@@ -1422,7 +1440,7 @@ private slots:
 
         QCOMPARE(MessageModel::linkify(QStringLiteral("plain text")), QStringLiteral("plain text"));
         QVERIFY(MessageModel::linkify(QStringLiteral("hi :-) :v")).contains(QStringLiteral("🙂")));
-        QVERIFY(MessageModel::linkify(QStringLiteral("hi :v")).contains(QStringLiteral("image://icon/pacman/17")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("hi :v")).contains(QStringLiteral("image://icon/pacman/19")));
         QCOMPARE(MessageModel::linkify(QStringLiteral("https://example.com/path?q=:)&x=1")),
                  QStringLiteral("<a href=\"https://example.com/path?q=:)&amp;x=1\">https://example.com/path?q=:)&amp;x=1</a>"));
 

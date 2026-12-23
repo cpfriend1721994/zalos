@@ -5,14 +5,15 @@
 #include <QGuiApplication>
 #include <QLinearGradient>
 #include <QCache>
+#include <QDir>
 #include <QMutex>
 #include <QMutexLocker>
 #include <QPainter>
+#include <QSet>
 #include <QSvgRenderer>
 #include <QUrl>
 
 #include <cmath>
-#include <iterator>
 
 namespace Zalos::Core::Platform {
 
@@ -33,20 +34,20 @@ QMutex& cacheMutex() {
     return mutex;
 }
 
-QCache<quint64, QImage>& emoticonCache() {
-    static QCache<quint64, QImage> cache(32);
+QCache<QString, QImage>& emoticonCache() {
+    static QCache<QString, QImage> cache(96);
     return cache;
 }
 
-struct EmoticonIcon {
-    QLatin1StringView prefix;
-    QLatin1StringView resource;
-};
-
-constexpr EmoticonIcon kEmoticonIcons[] = {
-    {QLatin1StringView("pacman/"), QLatin1StringView(":/Zalos/assets/icons/pacman.svg")},
-    {QLatin1StringView("cool-laugh/"), QLatin1StringView(":/Zalos/assets/icons/cool-laugh.svg")},
-};
+const QSet<QString>& emoticonNames() {
+    static const QSet<QString> names = [] {
+        QSet<QString> found;
+        const QStringList files = QDir(QStringLiteral(":/Zalos/assets/emoticons")).entryList({QStringLiteral("*.svg")}, QDir::Files);
+        for (const QString& file : files) found.insert(file.chopped(4));
+        return found;
+    }();
+    return names;
+}
 
 QCache<QString, QImage>& dotCache() {
     static QCache<QString, QImage> cache(64);
@@ -83,21 +84,22 @@ QByteArray IconImageProvider::svgFor(bool filled, const QColor& color, const QSt
 }
 
 QImage IconImageProvider::requestImage(const QString& id, QSize* size, const QSize& requestedSize) {
-    for (int iconIndex = 0; iconIndex < int(std::size(kEmoticonIcons)); ++iconIndex) {
-        const EmoticonIcon& icon = kEmoticonIcons[iconIndex];
-        if (!id.startsWith(icon.prefix)) continue;
-        const int logicalPx = qBound(8, id.mid(icon.prefix.size()).toInt(), 128);
+    const qsizetype nameEnd = id.indexOf(QLatin1Char('/'));
+    if (nameEnd > 1 && emoticonNames().contains(id.left(nameEnd))) {
+        const QString name = id.left(nameEnd);
+        const int logicalPx = qBound(8, id.mid(nameEnd + 1).toInt(), 128);
         const int phys = qMax(8, int(std::lround(logicalPx * activeDevicePixelRatio())));
         const QSize target = requestedSize.isValid() && !requestedSize.isEmpty() ? requestedSize : QSize(phys, phys);
         if (size) *size = target;
-        const quint64 key = (quint64(iconIndex) << 32) | (quint64(target.width()) << 16) | quint64(target.height());
+        const QString key = name + QLatin1Char('@') + QString::number(target.width()) + QLatin1Char('x')
+                            + QString::number(target.height());
         {
             QMutexLocker lock(&cacheMutex());
             if (const QImage* cached = emoticonCache().object(key)) return *cached;
         }
         QImage image(target, QImage::Format_ARGB32_Premultiplied);
         image.fill(Qt::transparent);
-        QSvgRenderer renderer(QString(icon.resource));
+        QSvgRenderer renderer(QStringLiteral(":/Zalos/assets/emoticons/%1.svg").arg(name));
         if (renderer.isValid()) {
             QPainter painter(&image);
             painter.setRenderHint(QPainter::Antialiasing, true);

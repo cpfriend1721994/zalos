@@ -4,6 +4,7 @@
 #include "text_fold.h"
 #include "network/file_name_policy.h"
 #include "network/media_caption.h"
+#include "models/zalo_icon_emoticons.h"
 #include "platform/avatar_image_provider.h"
 #include "platform/text_utils.h"
 #include <QDateTime>
@@ -40,8 +41,7 @@ const QVector<MessageItem>& MessageModel::threadOf(const QString& convId) const 
 namespace {
 constexpr qint64 kGroupBreakMs = 30 * 60 * 1000;
 
-QString emoticonHtml(const QString& text, int emojiPx, int pacmanPx);
-int pacmanPxForJumbo(int emojiPx);
+QString emoticonHtml(const QString& text, int emojiPx);
 int itemJumboEmojiSize(const MessageItem& item);
 int scaledPx(int base, qreal scale);
 
@@ -266,8 +266,10 @@ MessageModel::RichTextEntry MessageModel::buildRichTextEntry(const MessageItem& 
     }
     QString html;
     if (baseJumboPx > 0) {
-        html = emoticonHtml(text, scaledPx(baseJumboPx, m_uiScale),
-                            scaledPx(pacmanPxForJumbo(baseJumboPx), m_uiScale));
+        const int jumboPx = scaledPx(baseJumboPx, m_uiScale);
+        html = QStringLiteral("<span style=\"font-size:%1px;\">%2</span>")
+                   .arg(jumboPx * 3 / 4)
+                   .arg(emoticonHtml(text, jumboPx));
     } else {
         const QVariantList styles = item.extra.value("styles").toList();
         html = !styles.isEmpty()
@@ -1481,58 +1483,62 @@ QString convertEmoticons(const QString& text) {
         const char* emoji;
     };
     static constexpr EmoticonRule rules[] = {
-        {"/-showlove", "🥰"}, {"/-thanks", "🙏"},   {":handclap", "👏"},
-        {"/-coffee", "☕"},   {"/-heart", "❤️"},    {"/-strong", "👍"},
-        {"/-break", "💔"},    {"/-punch", "👊"},    {"/-share", "🤝"},
-        {"/-loveu", "🤟"},    {"/-rose", "🌹"},     {"/-fade", "🥀"},
-        {"/-bome", "💣"},     {"/-cake", "🎂"},     {"/-shit", "💩"},
-        {"/-weak", "👎"},     {"/-flag", "🇻🇳"},     {"/-beer", "🍺"},
-        {":-bye", "👋"},      {":-dig", "😏"},      {":wipe", "😅"},
-        {":-((", "😭"},       {":)))", "😆"},       {"=)))", "🤣"},
-        {"$ -)", "🤑"},       {"$-)", "🤑"},        {"/--|", "😐"},
-        {":--|", "😟"},       {"/-bd", "🔪"},       {"/-li", "⚡"},
-        {"/-ok", "👌"},       {"/-no", "☝️"},       {"/-bad", "🤙"},
-        {"/-jj", "🎉"},       {"_()_", "🙇"},       {"8*)", "😯"},
-        {":-D", "😀"},        {":-P", "😛"},        {":-p", "😛"},
-        {":-O", "😮"},        {":-o", "🥱"},        {";-)", "😉"},
-        {":-)", "🙂"},        {":-(", "🙁"},        {":-*", "😘"},
-        {":-|", "😐"},        {":-/", "😕"},        {":-h", "😡"},
-        {":-f", "😵‍💫"},        {":-l", "🙄"},        {":-r", "😳"},
-        {":-<", "🫤"},        {";-d", "😌"},        {";-/", "😖"},
-        {";-x", "🤫"},        {";-s", "😤"},        {";-a", "😬"},
-        {";-!", "💀"},        {";xx", "😵"},        {"x-)", "😆"},
-        {"8-)", "😎"},        {"B-)", "😀"},        {"b-)", "😀"},
-        {"p-(", "😞"},        {"&-(", "😧"},        {">-|", "😠"},
-        {"|-)", "😪"},        {":v:", "✌️"},        {"=))", "🤣"},
-        {":))", "ICON_COOL_LAUGH_PLACEHOLDER"},        {":((", "😢"},        {":')", "😂"},
-        {":D", "😀"},         {":d", "😁"},         {":P", "😛"},
-        {":p", "😜"},         {":O", "😮"},         {":o", "😲"},
-        {";)", "😉"},         {":)", "😊"},         {":(", "🙁"},
-        {":*", "😚"},         {":|", "😑"},         {":/", "😕"},
-        {":3", "😙"},         {":b", "😍"},         {";d", "🤔"},
-        {":~", "🥹"},         {":>", "😄"},         {";p", "🤭"},
-        {";o", "😮"},         {":$", "☺️"},         {":q", "😫"},
-        {":z", "😴"},         {":Z", "😴"},         {":l", "😒"},
-        {":x", "🤐"},         {":!", "😱"},         {"8*", "🥺"},
-        {":t", "🤮"},         {";?", "🤨"},         {";g", "😋"},
-        {";!", "😰"},         {";f", "💪"},         {":;", "🚬"},
-        {"/-v", "✌️"},        {"<3", "❤️"},         {":v", "ICON_PACMAN_PLACEHOLDER"},
-        {":V", "ICON_PACMAN_PLACEHOLDER"},
+        {"/-thanks", "👏"}, {"/-coffee", "☕"}, {"/-heart", "❤️"},
+        {"/-strong", "👍"}, {"/-break", "💔"}, {"/-punch", "✊"},
+        {"/-share", "🤝"}, {"/-loveu", "🤟"}, {"/-rose", "🌹"},
+        {"/-fade", "🥀"}, {"/-bome", "💣"}, {"/-cake", "🎂"},
+        {"/-shit", "💩"}, {"/-weak", "👎"}, {"/-flag", "🇻🇳"},
+        {"/-beer", "🍺"}, {":-((", "😭"}, {":)))", "😆"},
+        {"=)))", "🤣"}, {"$ -)", "🤑"}, {"$-)", "🤑"},
+        {"/--|", "😐"}, {":--|", "😟"}, {"/-bd", "🔪"},
+        {"/-li", "⚡"}, {"/-ok", "👌"}, {"/-no", "☝️"},
+        {"/-bad", "🤙"}, {"/-jj", "🎉"}, {"_()_", "🙏"},
+        {":-D", "😀"}, {":-P", "😛"}, {":-p", "😛"},
+        {":-o", "🥱"}, {";-)", "😏"}, {":-)", "🙂"},
+        {":-(", "🙁"}, {":-*", "😘"}, {":-/", "😕"},
+        {":-h", "😡"}, {":-f", "😵‍💫"}, {":-<", "😒"},
+        {";-d", "😌"}, {";-x", "🤫"}, {";-!", "💀"},
+        {"8-)", "😎"}, {"b-)", "😀"}, {"p-(", "😞"},
+        {"&-(", "😰"}, {">-|", "😠"}, {"|-)", "🫩"},
+        {":v:", "✌️"}, {"=))", "🤣"}, {":((", "😢"},
+        {":')", "😂"}, {":d", "😁"}, {":p", "😜"},
+        {":o", "😲"}, {";)", "😉"}, {":)", "🙂"},
+        {":(", "🙁"}, {":*", "😚"}, {":|", "😑"},
+        {":/", "😕"}, {":b", "😍"}, {";d", "🤔"},
+        {":>", "🤣"}, {";p", "🤭"}, {";o", "🙄"},
+        {":$", "☺️"}, {":q", "😫"}, {":z", "😴"},
+        {":x", "🤐"}, {"8*", "🥺"}, {":t", "🤮"},
+        {";g", "😋"}, {"/-v", "✌️"}, {"<3", "❤️"},
+        {"--b", "😓"}, {";8", "😫"},
     };
     struct CompiledRule {
-        QLatin1String code;
+        QString code;
         QString emoji;
         int len;
     };
     struct LookupTable {
         bool hasTrigger[128]{};
         QVector<CompiledRule> buckets[128];
+        void add(QByteArrayView code, const QString& emoji) {
+            const auto u = static_cast<unsigned char>(code.front());
+            hasTrigger[u] = true;
+            buckets[u].append({QString::fromLatin1(code), emoji, int(code.size())});
+        }
+        bool contains(const QString& code) const {
+            const auto& bucket = buckets[code.front().unicode()];
+            return std::any_of(bucket.cbegin(), bucket.cend(), [&code](const CompiledRule& r) { return r.code == code; });
+        }
         LookupTable() {
-            for (const auto& r : rules) {
-                const auto u = static_cast<unsigned char>(r.code[0]);
-                const int len = int(std::strlen(r.code));
-                hasTrigger[u] = true;
-                buckets[u].append({QLatin1String(r.code, len), QString::fromUtf8(r.emoji), len});
+            for (int k = 0; k < kZaloIconEmoticonCount; ++k)
+                add(kZaloIconEmoticons[k].code, QString(QChar(char16_t(kZaloIconMarkerBase + k))));
+            for (const auto& r : rules) add(r.code, QString::fromUtf8(r.emoji));
+            for (int u = 0; u < 128; ++u) {
+                const QVector<CompiledRule> bucket = buckets[u];
+                for (const CompiledRule& r : bucket) {
+                    const QString upper = r.code.toUpper();
+                    if (contains(upper)) continue;
+                    add(upper.toLatin1(), r.emoji);
+                }
             }
         }
     };
@@ -1603,13 +1609,9 @@ QVector<MessageModel::LinkSpan> MessageModel::findLinks(const QString& text) {
 
 namespace {
 constexpr int kSmallEmojiPx = 16;
-constexpr int kSmallPacmanPx = 14;
 constexpr int kNormalEmojiPx = 19;
-constexpr int kNormalPacmanPx = 17;
 constexpr int kLargeEmojiPx = 23;
-constexpr int kLargePacmanPx = 20;
 constexpr int kGiantEmojiPx = 30;
-constexpr int kGiantPacmanPx = 25;
 
 int scaledPx(int base, qreal scale) {
     return qMax(8, int(std::lround(base * scale)));
@@ -1620,19 +1622,6 @@ int emojiBaseFor(const QString& size) {
     if (size == QLatin1String("f_18")) return kLargeEmojiPx;
     if (size == QLatin1String("f_20")) return kGiantEmojiPx;
     return kNormalEmojiPx;
-}
-
-int pacmanBaseFor(const QString& size) {
-    if (size == QLatin1String("f_13")) return kSmallPacmanPx;
-    if (size == QLatin1String("f_18")) return kLargePacmanPx;
-    if (size == QLatin1String("f_20")) return kGiantPacmanPx;
-    return kNormalPacmanPx;
-}
-
-int pacmanPxForJumbo(int emojiPx) {
-    if (emojiPx == 44) return 40;
-    if (emojiPx == 36) return 33;
-    return 29;
 }
 
 char32_t readCodePoint(const QString& s, int pos, int* step) {
@@ -1749,26 +1738,12 @@ QString anchorHtml(const QString& href, const QString& label) {
     return QStringLiteral("<a href=\"%1\">%2</a>").arg(href.toHtmlEscaped(), label.toHtmlEscaped());
 }
 
-struct IconEmoticon {
-    QLatin1StringView placeholder;
-    QLatin1StringView icon;
-};
-
-constexpr IconEmoticon kIconEmoticons[] = {
-    {QLatin1StringView("ICON_PACMAN_PLACEHOLDER"), QLatin1StringView("pacman")},
-    {QLatin1StringView("ICON_COOL_LAUGH_PLACEHOLDER"), QLatin1StringView("cool-laugh")},
-};
-
-const IconEmoticon* iconEmoticonAt(QStringView view, int i) {
-    if (view.at(i) != u'I') return nullptr;
-    const QStringView rest = view.sliced(i);
-    for (const IconEmoticon& e : kIconEmoticons) {
-        if (rest.startsWith(e.placeholder)) return &e;
-    }
-    return nullptr;
+const ZaloIconEmoticon* iconEmoticonAt(QStringView view, int i) {
+    const int slot = view.at(i).unicode() - kZaloIconMarkerBase;
+    return slot >= 0 && slot < kZaloIconEmoticonCount ? &kZaloIconEmoticons[slot] : nullptr;
 }
 
-QString emoticonHtml(const QString& text, int emojiPx, int pacmanPx) {
+QString emoticonHtml(const QString& text, int emojiPx) {
     const QString converted = convertEmoticons(text);
     const QStringView view(converted);
     const int n = converted.size();
@@ -1776,11 +1751,12 @@ QString emoticonHtml(const QString& text, int emojiPx, int pacmanPx) {
     out.reserve(n + 32);
     int i = 0;
     while (i < n) {
-        if (const IconEmoticon* icon = iconEmoticonAt(view, i)) {
-            out += QStringLiteral("<img src=\"image://icon/%1/%2\" width=\"%2\" height=\"%2\" align=\"middle\"/>")
+        if (const ZaloIconEmoticon* icon = iconEmoticonAt(view, i)) {
+            out += QStringLiteral("<img src=\"image://icon/%1/%2\" width=\"%2\" height=\"%2\" align=\"top\"/>"
+                                  "<span style=\"font-family:'Twemoji Mozilla';font-size:%2px;\">&#65039;</span>")
                        .arg(QString(icon->icon))
-                       .arg(pacmanPx);
-            i += icon->placeholder.size();
+                       .arg(emojiPx);
+            ++i;
             continue;
         }
         int nextEmoji = 0;
@@ -1838,9 +1814,9 @@ int MessageModel::jumboEmojiSizeFor(const QString& text, qreal uiScale) {
             ++i;
             continue;
         }
-        if (const IconEmoticon* icon = iconEmoticonAt(view, i)) {
+        if (const ZaloIconEmoticon* icon = iconEmoticonAt(view, i)) {
             ++count;
-            i += icon->placeholder.size();
+            ++i;
         } else {
             int nextPos = 0;
             if (!isEmojiClusterAt(converted, i, &nextPos)) return 0;
@@ -1881,13 +1857,12 @@ QString MessageModel::linkify(const QString& text, qreal uiScale) {
     QString out;
     int last = 0;
     const int emojiPx = scaledPx(kNormalEmojiPx, uiScale);
-    const int pacmanPx = scaledPx(kNormalPacmanPx, uiScale);
     for (const LinkSpan& span : findLinks(text)) {
-        out += emoticonHtml(text.mid(last, span.start - last), emojiPx, pacmanPx);
+        out += emoticonHtml(text.mid(last, span.start - last), emojiPx);
         out += anchorHtml(span.href, text.mid(span.start, span.length));
         last = span.start + span.length;
     }
-    out += emoticonHtml(text.mid(last), emojiPx, pacmanPx);
+    out += emoticonHtml(text.mid(last), emojiPx);
     return out;
 }
 
@@ -2088,7 +2063,6 @@ QString MessageModel::styledHtml(const QString& text, const QVector<MessageMenti
         }
         const QString size = active(from, QStringLiteral("f_"));
         const int emojiPx = scaledPx(emojiBaseFor(size), uiScale);
-        const int pacmanPx = scaledPx(pacmanBaseFor(size), uiScale);
         const QString piece = text.mid(from, to - from);
         QString html;
         const MessageMention* mention = nullptr;
@@ -2103,7 +2077,7 @@ QString MessageModel::styledHtml(const QString& text, const QVector<MessageMenti
             for (const LinkSpan& span : links) {
                 if (from >= span.start && to <= span.start + span.length) { link = &span; break; }
             }
-            html = link ? anchorHtml(link->href, piece) : emoticonHtml(piece, emojiPx, pacmanPx);
+            html = link ? anchorHtml(link->href, piece) : emoticonHtml(piece, emojiPx);
         }
         QString open, close;
         QString css;
