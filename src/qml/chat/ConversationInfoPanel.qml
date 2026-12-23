@@ -892,12 +892,12 @@ Rectangle {
                     Item {
                         objectName: "infoAvatarBox"
                         Layout.alignment: Qt.AlignHCenter
-                        Layout.preferredWidth: Theme.dp(64)
-                        Layout.preferredHeight: Theme.dp(64)
+                        Layout.preferredWidth: Theme.dp(96)
+                        Layout.preferredHeight: Theme.dp(96)
 
                         ZAvatar {
                             anchors.fill: parent
-                            size: 64
+                            size: 96
                             avatarUrl: ZaloClient.currentConversationAvatar
                             name: ZaloClient.currentConversationName
                             isGroup: ZaloClient.currentConversationIsGroup
@@ -913,9 +913,7 @@ Rectangle {
                             cursorShape: (!ZaloClient.currentConversationIsGroup || ZaloClient.currentConversationAvatar !== "")
                                          ? Qt.PointingHandCursor : Qt.ArrowCursor
                             onClicked: {
-                                if (!ZaloClient.currentConversationIsGroup) {
-                                    ZaloClient.viewProfile(ZaloClient.currentConversationId);
-                                } else if (ZaloClient.currentConversationAvatar !== "") {
+                                if (ZaloClient.currentConversationAvatar !== "") {
                                     root.avatarViewerItems = [{
                                         url: ZaloClient.currentConversationAvatar,
                                         thumb: ZaloClient.currentConversationAvatar,
@@ -923,13 +921,17 @@ Rectangle {
                                         isVideo: false
                                     }];
                                     ImageViewerState.show(root.avatarViewerItems, 0);
+                                } else if (!ZaloClient.currentConversationIsGroup) {
+                                    ZaloClient.viewProfile(ZaloClient.currentConversationId);
                                 }
                             }
                             ZTip {
                                 shown: mouseAreaTip1.containsMouse && (!ZaloClient.currentConversationIsGroup || ZaloClient.currentConversationAvatar !== "")
-                                text: !ZaloClient.currentConversationIsGroup
+                                text: ZaloClient.currentConversationAvatar === ""
                                           ? I18n.t("Xem thông tin cá nhân", "View profile")
-                                          : I18n.t("Xem ảnh đại diện nhóm", "View group avatar")
+                                          : (ZaloClient.currentConversationIsGroup
+                                                 ? I18n.t("Xem ảnh đại diện nhóm", "View group avatar")
+                                                 : I18n.t("Xem ảnh đại diện", "View profile picture"))
                             }
                         }
 
@@ -950,7 +952,8 @@ Rectangle {
                         id: nameEditRow
                         Layout.alignment: Qt.AlignHCenter
                         Layout.fillWidth: true
-                        spacing: 6
+                        Layout.topMargin: Theme.dp(4)
+                        spacing: Theme.dp(8)
 
                         Item {
                             visible: renameButton.visible

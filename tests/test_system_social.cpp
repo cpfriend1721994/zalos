@@ -1570,7 +1570,7 @@ private slots:
 
         for (const int pct : {125, 150}) {
             themeMgr.setInterfaceScalePercent(pct);
-            const qreal expectedAvatarBox = std::round(64.0 * pct / 100.0);
+            const qreal expectedAvatarBox = std::round(96.0 * pct / 100.0);
             QTRY_VERIFY_WITH_TIMEOUT(qAbs(avatarBoxes.first()->width() - expectedAvatarBox) <= 1.5, 2000);
             QTest::qWait(30);
 
