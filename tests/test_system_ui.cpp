@@ -2865,6 +2865,54 @@ private slots:
         QCOMPARE(tooLong.count(), 1);
     }
 
+    void testPopupEdgesSnapToDevicePixels() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        themeMgr.setInterfaceScalePercent(100);
+        QQmlEngine engine;
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        const QByteArray qml =
+            "import QtQuick\n"
+            "import QtQuick.Templates as T\n"
+            "import Zalos\n"
+            "T.ApplicationWindow {\n"
+            "    width: 400\n"
+            "    height: 300\n"
+            "    visible: true\n"
+            "    ZPopupMenu {\n"
+            "        objectName: 'snapMenu'\n"
+            "        x: 10.4\n"
+            "        y: 20.6\n"
+            "        contentItem: Item { implicitWidth: 150.3; implicitHeight: 61.7 }\n"
+            "    }\n"
+            "}\n";
+        QQmlComponent comp(&engine);
+        comp.setData(qml, QUrl(QStringLiteral("qrc:/Zalos/TestPopupSnap.qml")));
+        std::unique_ptr<QObject> root(comp.create());
+        QVERIFY2(root != nullptr, qPrintable(comp.errorString()));
+        QObject* menu = root->findChild<QObject*>(QStringLiteral("snapMenu"));
+        QVERIFY(menu != nullptr);
+        QMetaObject::invokeMethod(menu, "open");
+        QTRY_VERIFY(menu->property("opened").toBool());
+        auto* background = menu->property("background").value<QQuickItem*>();
+        QVERIFY(background != nullptr);
+        const auto fractional = [](qreal v) { return std::abs(v - std::round(v)); };
+        QTRY_VERIFY(fractional(background->mapToScene(QPointF(0, 0)).x()) < 0.01);
+        const QPointF topLeft = background->mapToScene(QPointF(0, 0));
+        const QPointF bottomRight = background->mapToScene(QPointF(background->width(), background->height()));
+        QVERIFY2(fractional(topLeft.y()) < 0.01, qPrintable(QString::number(topLeft.y())));
+        QVERIFY2(fractional(bottomRight.x()) < 0.01, qPrintable(QString::number(bottomRight.x())));
+        QVERIFY2(fractional(bottomRight.y()) < 0.01, qPrintable(QString::number(bottomRight.y())));
+        auto* content = menu->property("contentItem").value<QQuickItem*>();
+        QVERIFY(content != nullptr);
+        const QPointF contentTopLeft = content->mapToScene(QPointF(0, 0));
+        QVERIFY2(fractional(contentTopLeft.x()) < 0.01, qPrintable(QString::number(contentTopLeft.x())));
+        QVERIFY2(fractional(contentTopLeft.y()) < 0.01, qPrintable(QString::number(contentTopLeft.y())));
+        QCOMPARE(menu->property("leftPadding").toReal() + menu->property("rightPadding").toReal(),
+                 2.0 * menu->property("padding").toReal());
+    }
+
     void testScaleCrispRenderingAndDialogClamp() {
         ZaloClient client;
         ThemeManager themeMgr;

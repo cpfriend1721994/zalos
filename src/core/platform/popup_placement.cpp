@@ -2,6 +2,9 @@
 
 #include <QPointF>
 #include <algorithm>
+#include <cmath>
+
+#include <QQuickWindow>
 
 namespace Zalos::Core::Platform {
 
@@ -133,6 +136,39 @@ void PopupPlacement::placeSubMenuAt(QObject* subMenu, QQuickItem* parentMenu, QQ
     const QPointF pos = placeSubMenuPoint(parentMenu, triggerItem, overlay, subW, subH, overlap);
     subMenu->setProperty("x", pos.x());
     subMenu->setProperty("y", pos.y());
+}
+
+void PopupPlacement::snapPopupBackground(QObject* popup) const {
+    if (popup == nullptr) return;
+    auto* content = popup->property("contentItem").value<QQuickItem*>();
+    QQuickItem* frame = content != nullptr ? content->parentItem() : nullptr;
+    if (frame == nullptr || frame->window() == nullptr || frame->width() <= 0 || frame->height() <= 0) return;
+    const qreal dpr = std::max<qreal>(1.0, frame->window()->effectiveDevicePixelRatio());
+    const auto snap = [dpr](qreal v) { return std::round(v * dpr) / dpr; };
+    const QPointF topLeft = frame->mapToScene(QPointF(0, 0));
+    const QPointF bottomRight = frame->mapToScene(QPointF(frame->width(), frame->height()));
+    const auto apply = [popup](const char* name, qreal value) {
+        if (std::abs(popup->property(name).toReal() - value) > 0.001) popup->setProperty(name, value);
+    };
+    apply("leftInset", snap(topLeft.x()) - topLeft.x());
+    apply("topInset", snap(topLeft.y()) - topLeft.y());
+    apply("rightInset", bottomRight.x() - snap(bottomRight.x()));
+    apply("bottomInset", bottomRight.y() - snap(bottomRight.y()));
+    const auto shiftPadding = [popup, &apply](const char* side, const char* baseKey, const char* appliedKey, qreal delta) {
+        const qreal current = popup->property(side).toReal();
+        const QVariant applied = popup->property(appliedKey);
+        const qreal base = applied.isValid() && std::abs(applied.toReal() - current) < 0.001
+            ? popup->property(baseKey).toReal() : current;
+        popup->setProperty(baseKey, base);
+        apply(side, base + delta);
+        popup->setProperty(appliedKey, base + delta);
+    };
+    const qreal dx = snap(topLeft.x()) - topLeft.x();
+    const qreal dy = snap(topLeft.y()) - topLeft.y();
+    shiftPadding("leftPadding", "_zSnapBaseLeft", "_zSnapAppliedLeft", dx);
+    shiftPadding("rightPadding", "_zSnapBaseRight", "_zSnapAppliedRight", -dx);
+    shiftPadding("topPadding", "_zSnapBaseTop", "_zSnapAppliedTop", dy);
+    shiftPadding("bottomPadding", "_zSnapBaseBottom", "_zSnapAppliedBottom", -dy);
 }
 
 }
