@@ -82,18 +82,8 @@ ColumnLayout {
         }
     }
 
-    Rectangle {
-        antialiasing: true
-        Layout.leftMargin: Theme.dp(8)
-        Layout.rightMargin: Theme.dp(8)
-        Layout.fillWidth: true
-        Layout.topMargin: 8
-        Layout.bottomMargin: 8
-        Layout.preferredHeight: 1
-        color: ThemeManager.borderColor
-    }
-
     InfoSectionHeader {
+        Layout.topMargin: 8
         objectName: "infoSectionFiles"
         Layout.leftMargin: Theme.dp(12)
         Layout.rightMargin: Theme.dp(12)
@@ -125,18 +115,8 @@ ColumnLayout {
         }
     }
 
-    Rectangle {
-        antialiasing: true
-        Layout.leftMargin: Theme.dp(8)
-        Layout.rightMargin: Theme.dp(8)
-        Layout.fillWidth: true
-        Layout.topMargin: 8
-        Layout.bottomMargin: 8
-        Layout.preferredHeight: 1
-        color: ThemeManager.borderColor
-    }
-
     InfoSectionHeader {
+        Layout.topMargin: 8
         objectName: "infoSectionLinks"
         Layout.leftMargin: Theme.dp(12)
         Layout.rightMargin: Theme.dp(12)

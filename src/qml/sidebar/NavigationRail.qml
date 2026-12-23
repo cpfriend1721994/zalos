@@ -624,7 +624,6 @@ Rectangle {
                     onTriggered: { accountMenu.close(); root.shortcutsRequested(); }
                 }
 
-                ZMenuDivider {}
 
                 ZMenuRow {
                     objectName: "accountMenuLogout"
@@ -659,12 +658,6 @@ Rectangle {
                 id: snipMenuHover
                 onHoveredChanged: if (!hovered && !root.clickOnlyMenus) snipLeaveTimer.restart()
             }
-
-                ZMenuHeader {
-                    text: I18n.t("Chụp màn hình", "Capture Screenshot")
-                }
-
-                ZMenuDivider {}
 
                 ZMenuRow {
                     icon: "screenshot"

@@ -285,9 +285,6 @@ Item {
                         onTriggered: { ZaloClient.muteConversationFor(menus.menuConvId, seconds); convMenu.close(); }
                     }
                 }
-                ZMenuDivider {
-                    visible: ZaloClient.labels.loaded
-                }
                 ZMenuRow {
                     id: labelParentRow
                     visible: ZaloClient.labels.loaded
@@ -302,7 +299,6 @@ Item {
                         }
                     }
                 }
-                ZMenuDivider { visible: ZaloClient.splitPriorityInbox }
                 ZMenuRow {
                     visible: ZaloClient.splitPriorityInbox
                     readonly property bool archived: (menus.menuRevision >= 0 && ZaloClient.isConversationArchived(menus.menuConvId))
@@ -322,7 +318,6 @@ Item {
                         ZaloClient.requestHiddenFlow(hidden ? "unhide" : "hide", id, bypass);
                     }
                 }
-                ZMenuDivider {}
                 ZMenuRow {
                     danger: true
                     label: I18n.t("Xóa hội thoại", "Delete conversation")
@@ -427,7 +422,6 @@ Item {
                                                  : I18n.t("Chuyển vào Hội thoại khác", "Move to Other conversations")
                     onTriggered: { ZaloClient.archiveConversations(menus.bulkIds, !menus.bulkAllArchived); menus.finishBulk(); }
                 }
-                ZMenuDivider {}
                 ZMenuRow {
                     objectName: "bulkDeleteRow"
                     danger: true

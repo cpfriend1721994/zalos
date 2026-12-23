@@ -823,9 +823,6 @@ Rectangle {
                     root.askConfirm("owner", memberMenu.targetMemberId, memberMenu.targetMemberName);
                 }
             }
-            ZMenuDivider {
-                visible: root.myRole === "owner"
-            }
             ZMenuRow {
                 icon: "group_remove"
                 danger: true
@@ -1156,15 +1153,6 @@ Rectangle {
                     }
                 }
 
-                Rectangle {
-                    antialiasing: true
-                    visible: root.hasConversation && !ZaloClient.currentConversationIsCloud && !ZaloClient.currentConversationIsOfficial
-                    Layout.leftMargin: Theme.dp(8)
-                    Layout.rightMargin: Theme.dp(8)
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: ThemeManager.borderColor
-                }
 
                 RowLayout {
                     objectName: "autoDeleteSection"
@@ -1191,15 +1179,6 @@ Rectangle {
                     }
                 }
 
-                Rectangle {
-                    antialiasing: true
-                    visible: root.hasConversation
-                    Layout.leftMargin: Theme.dp(8)
-                    Layout.rightMargin: Theme.dp(8)
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: ThemeManager.borderColor
-                }
 
                 ColumnLayout {
                     visible: root.hasConversation
@@ -1300,15 +1279,6 @@ Rectangle {
                     }
                 }
 
-                Rectangle {
-                    antialiasing: true
-                    visible: ZaloClient.currentConversationIsGroup && root.hasConversation
-                    Layout.leftMargin: Theme.dp(8)
-                    Layout.rightMargin: Theme.dp(8)
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: ThemeManager.borderColor
-                }
 
                 InfoMembersSection {
                     visible: ZaloClient.currentConversationIsGroup && root.hasConversation
@@ -1325,14 +1295,6 @@ Rectangle {
                     }
                 }
 
-                Rectangle {
-                    antialiasing: true
-                    Layout.leftMargin: Theme.dp(8)
-                    Layout.rightMargin: Theme.dp(8)
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: ThemeManager.borderColor
-                }
 
                 InfoSharedPreviews {
                     visible: root.hasConversation

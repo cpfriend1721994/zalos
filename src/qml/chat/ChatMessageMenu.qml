@@ -247,9 +247,6 @@ ZPopupMenu {
                 }
             }
         }
-        ZMenuDivider {
-            visible: messageMenu.isServerMessage
-        }
         ZMenuRow {
             visible: messageMenu.isServerMessage && messageMenu.messageIsMine === true && !messageMenu.inMyDocs
                      && messageMenu.messageType !== "call" && ZaloClient.canRecall(messageMenu.msgId)
