@@ -1,4 +1,6 @@
 #include <functional>
+#include <csignal>
+#include <sys/socket.h>
 #include <optional>
 #include <QAbstractEventDispatcher>
 #include <QGuiApplication>
@@ -14,6 +16,7 @@
 #include <QElapsedTimer>
 #include <QTimer>
 #include <QEvent>
+#include <QSocketNotifier>
 #include <QFile>
 #include <QDir>
 #include <QFileInfo>
@@ -517,6 +520,30 @@ void restartApplication(QQmlApplicationEngine& engine, Zalos::Core::Platform::Si
     QCoreApplication::exit(0);
 }
 
+int g_quitSignalFds[2] = {-1, -1};
+
+void onQuitSignal(int) {
+    const char byte = 1;
+    [[maybe_unused]] const ssize_t written = ::write(g_quitSignalFds[0], &byte, 1);
+}
+
+void installGracefulQuitOnTerm(QCoreApplication& app, const std::function<void()>& quitApp) {
+    if (::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, g_quitSignalFds) != 0) return;
+    auto* notifier = new QSocketNotifier(g_quitSignalFds[1], QSocketNotifier::Read, &app);
+    QObject::connect(notifier, &QSocketNotifier::activated, &app, [notifier, quitApp]() {
+        char byte = 0;
+        [[maybe_unused]] const ssize_t got = ::read(g_quitSignalFds[1], &byte, 1);
+        notifier->setEnabled(false);
+        std::cerr << "[zalos] quit requested by SIGTERM" << std::endl;
+        quitApp();
+    });
+    struct sigaction action {};
+    action.sa_handler = onQuitSignal;
+    sigemptyset(&action.sa_mask);
+    action.sa_flags = SA_RESTART;
+    ::sigaction(SIGTERM, &action, nullptr);
+}
+
 class ExposeWatcher : public QObject {
 public:
     ExposeWatcher(QWindow* window, std::function<void()> onChange)
@@ -844,6 +871,17 @@ int main(int argc, char* argv[]) {
     engine.loadFromModule("Zalos", "Main");
     for (const QString& url : std::as_const(launchUrls)) zaloClient->openDeepLink(url);
 
+    installGracefulQuitOnTerm(app, [&engine, zaloClient, trayController]() {
+        for (QObject* obj : engine.rootObjects()) {
+            if (obj) obj->setProperty("forceQuit", true);
+        }
+        if (zaloClient->calls()) {
+            zaloClient->calls()->hangup();
+            zaloClient->calls()->shutdown();
+        }
+        trayController->shutdown();
+        QGuiApplication::quit();
+    });
     QObject::connect(&app, &QCoreApplication::aboutToQuit, zaloClient, [zaloClient, trayController]() {
         Zalos::Core::Platform::RenderGuard::markFirstFrame();
         if (zaloClient->calls()) zaloClient->calls()->shutdown();
