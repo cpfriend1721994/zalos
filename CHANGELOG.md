@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Remember Reading Position Setting:** a new "Nhớ vị trí đang đọc khi chuyển hội thoại" switch in Settings → Conversations, on by default, controls whether a conversation reopens where you left off when you switch back to it. Zalos forgets it when you quit; turning the switch off forgets it right away.
 - **Select a Range of Conversations:** while selecting several conversations, Shift+click selects everything up to the clicked row, and Shift+Up/Down extends or shrinks the selection.
 - **Cancel a File Download:** the download button on a file card turns into a cancel button while the file is downloading.
+- **Save All Pictures of an Album:** right-click a group of pictures and choose "Lưu tất cả N ảnh" to save them together. They go into a new folder inside your download folder, named after the conversation and the time and numbered in the order they were sent (#97).
 - **Giant Text Size:** the text size menu has a new "Chữ rất lớn" option, and text sizes and colours set in the Zalo phone app now show in the chat.
 
 ### Changed
@@ -27,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **More Room for the Chat:** the conversation list and the conversation info panel are 10 dp narrower, and the info panel no longer leaves a gap for its scroll bar.
 - **Standard Light Theme Contrast:** the chat background of the Standard light theme is now as dark as in the High contrast theme, with darker secondary text, so messages stand out more. With a custom accent colour, your own messages are lighter in light themes.
 - **Window Outline:** the thin line around the window takes the colour of the title bar, and is hidden when Zalos draws its own window frame.
+- **Pictures Save as JPG:** `.jxl` pictures from Zalo are now saved as `.jpg`, so they open in other apps, documents and websites. Zalos takes the JPG version from the Zalo servers, and converts the picture itself when that version is not available. Type a name ending in `.png` to get a PNG. Pictures shown in the chat, the media archive and backups keep their original format (#97).
+- **Downloading Several Pictures From the Media Viewer:** the selected pictures and videos are now saved one after another into one new folder, with a single message at the end that tells you how many were saved.
 - **Copied Messages Include the Time:** copying several selected messages now puts the date, time and sender in front of each one.
 - **Stronger High Contrast Themes:** in both high contrast themes, secondary text, hints, links, icons and dimmed labels are darker (or brighter on dark) so every label reads at least as clearly as the WCAG AAA level, and the chat, input and side areas are set further apart from each other.
 - **Easier-to-Spot Latest Messages Button:** the round button that jumps back to the newest message is now filled with the main button colour and carries a larger arrow, so it stands out over the conversation.
@@ -43,6 +46,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Forwarded Pictures Arriving as Files:** forwarding a `.jxl` picture now sends it as a picture. Before, it was sent as a file attachment.
+- **Pictures Saved With the Wrong Format:** saving a `.jxl` picture under a name ending in `.jpg` or `.png` now writes a real JPG or PNG. Before, the file kept its original format and many apps could not open it.
 - **Voice Messages Sent to the Wrong Conversation:** switching conversations, locking Zalos or signing out while recording now cancels the recording. Before, the recording bar stayed on screen in the new conversation, but sending it went to the previous one.
 - **Mentions Badge After Restart:** the @ badge and the mentions filter now come back after you restart Zalos, instead of disappearing until someone mentions you again.
 - **Pinning in Busy Groups:** pinning or unpinning a message right after someone else changed the pinned list now retries once by itself instead of failing.

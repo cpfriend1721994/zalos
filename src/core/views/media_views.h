@@ -207,6 +207,7 @@ public:
     QVariantList items() const;
     int count() const { return static_cast<int>(m_items.size()); }
     Q_INVOKABLE Zalos::Core::Views::ImageViewerEntry* at(int index) const;
+    Q_INVOKABLE QVariantList saveItems(const QList<int>& indexes) const;
     Q_INVOKABLE void assign(const QVariant& list);
     Q_INVOKABLE void assignDrawing(const QString& url);
     Q_INVOKABLE void clear();

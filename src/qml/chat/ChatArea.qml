@@ -352,6 +352,7 @@ Rectangle {
         menu.canReply = menuInfoSource.canReply;
         menu.canForward = menuInfoSource.canForward;
         menu.canCopy = menuInfoSource.canCopy;
+        menu.albumCount = menuInfoSource.albumCount;
         menu.messageHasCoords = menuInfoSource.hasCoords;
         menu.messageLat = menuInfoSource.lat;
         menu.messageLng = menuInfoSource.lng;
@@ -1944,8 +1945,8 @@ Rectangle {
         id: saveImageDialog
         title: I18n.t("Lưu ảnh", "Save picture")
         fileMode: ZFilePicker.SaveFile
-        currentFile: ZaloClient.suggestedMediaSaveUrl(root.menuMessageUrl || "")
-        onAccepted: ZaloClient.saveMediaTo(root.menuMessageUrl, root.fileUrlText(selectedFile))
+        currentFile: ZaloClient.suggestedPhotoSaveUrl(root.menuMessageUrl || "")
+        onAccepted: ZaloClient.savePhotoTo(root.menuMessageUrl, root.fileUrlText(selectedFile))
     }
 
     Component {

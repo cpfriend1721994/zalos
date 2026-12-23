@@ -22,6 +22,7 @@ public:
     static void sanitizeRemoteReferences(QString* mediaUrl, QString* href, QVariantMap* extra);
 
     static QUrl upgradeToHttps(const QUrl& url);
+    static QString jpegVariant(const QString& url);
 
     static bool isPublicAddress(const QHostAddress& address);
     static bool isAllowedRemoteLiteral(const QUrl& url);

@@ -39,6 +39,7 @@ QVariantMap ChatController::menuInfoFor(const QString& msgId) const {
         {QStringLiteral("canReply"), item.value(QStringLiteral("canReply")).toBool()},
         {QStringLiteral("canForward"), item.value(QStringLiteral("canForward")).toBool()},
         {QStringLiteral("canCopy"), item.value(QStringLiteral("canCopy")).toBool()},
+        {QStringLiteral("albumCount"), int(m_client->messageModel()->albumUrls(msgId).size())},
         {QStringLiteral("hasCoords"), item.value(QStringLiteral("hasCoords")).toBool()},
         {QStringLiteral("lat"), item.value(QStringLiteral("lat")).toDouble()},
         {QStringLiteral("lng"), item.value(QStringLiteral("lng")).toDouble()},

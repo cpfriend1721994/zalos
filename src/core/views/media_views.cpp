@@ -1,5 +1,6 @@
 #include "views/media_views.h"
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -186,6 +187,19 @@ QVariantList ImageViewerEntries::items() const {
 ImageViewerEntry* ImageViewerEntries::at(int index) const {
     if (index < 0 || index >= m_items.size()) return nullptr;
     return m_items.at(index);
+}
+
+QVariantList ImageViewerEntries::saveItems(const QList<int>& indexes) const {
+    QVariantList out;
+    out.reserve(indexes.size());
+    QList<int> ordered = indexes;
+    std::sort(ordered.begin(), ordered.end());
+    for (const int index : std::as_const(ordered)) {
+        const ImageViewerEntry* entry = at(index);
+        if (!entry || entry->url().isEmpty()) continue;
+        out.append(QVariantMap{{QStringLiteral("url"), entry->url()}, {QStringLiteral("isVideo"), entry->isVideo()}});
+    }
+    return out;
 }
 
 void ImageViewerEntries::assign(const QVariant& list) {

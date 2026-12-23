@@ -1,6 +1,7 @@
 #include "epoch_time.h"
 #include "fs/file_utils.h"
 #include "media/media_utils.h"
+#include "models/text_fold.h"
 #include "network/url_policy.h"
 #include "network/zalo_api_client.h"
 #include "offline/media_archive.h"
@@ -28,6 +29,7 @@
 #include <QImage>
 #include <QImageReader>
 #include <QThreadPool>
+#include <QTimer>
 #include <QUuid>
 
 #include <functional>
@@ -177,9 +179,19 @@ QString ZaloClient::suggestedMediaSaveUrl(const QString& url) const {
     return QUrl::fromLocalFile(QDir(mediaSaveDirectory()).filePath(suggestedMediaFileName(url))).toString();
 }
 
+QString ZaloClient::suggestedPhotoFileName(const QString& url) const {
+    const QFileInfo name(suggestedMediaFileName(url));
+    if (name.suffix().compare(QLatin1String("jxl"), Qt::CaseInsensitive) != 0) return name.fileName();
+    return name.completeBaseName() + QStringLiteral(".jpg");
+}
+
+QString ZaloClient::suggestedPhotoSaveUrl(const QString& url) const {
+    return QUrl::fromLocalFile(QDir(mediaSaveDirectory()).filePath(suggestedPhotoFileName(url))).toString();
+}
+
 QString ZaloClient::editedMediaSaveUrl(const QString& url) const {
     return QUrl::fromLocalFile(Media::MediaUtils::availableTimestampedPath(
-        mediaSaveDirectory(), suggestedMediaFileName(url), QDateTime::currentDateTime())).toString();
+        mediaSaveDirectory(), suggestedPhotoFileName(url), QDateTime::currentDateTime())).toString();
 }
 
 QString ZaloClient::downloadFileUrl(const QString& fileName) const {
@@ -261,6 +273,181 @@ void ZaloClient::saveMediaTo(const QString& url, const QString& destinationFileU
         }
         emit notice(L("Đã lưu vào ", "Saved to ") + dest);
     });
+}
+
+void ZaloClient::exportPhoto(const QString& url, const QString& path, std::function<void(const PhotoExport&)> done) {
+    const QPointer<ZaloClient> guard(this);
+    const auto saveOriginal = [guard, url, path, done]() {
+        if (!guard) return;
+        guard->downloadToFile(url, path, DownloadOrigin::Message, [path, done](const QString& error) {
+            if (!error.isEmpty()) {
+                done(PhotoExport{error, QString(), false});
+                return;
+            }
+            auto finalPath = std::make_shared<QString>(path);
+            runOffThread(
+                [path, finalPath]() {
+                    const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
+                    *finalPath = Media::MediaUtils::matchPhotoToSuffix(path);
+                    return true;
+                },
+                [path, finalPath, done](bool) { done(PhotoExport{QString(), *finalPath, *finalPath != path}); });
+        });
+    };
+    const QString suffix = QFileInfo(path).suffix().toLower();
+    const bool wantsJpeg = suffix == QLatin1String("jpg") || suffix == QLatin1String("jpeg");
+    const QString jpegUrl = wantsJpeg ? UrlPolicy::jpegVariant(url) : QString();
+    if (jpegUrl.isEmpty()) {
+        saveOriginal();
+        return;
+    }
+    downloadToFile(jpegUrl, path, DownloadOrigin::Message, [path, done, saveOriginal](const QString& error) {
+        if (error.isEmpty()) {
+            if (Media::MediaUtils::imageFormatOf(path) == "jpeg") {
+                done(PhotoExport{QString(), path, false});
+                return;
+            }
+            QFile::remove(path);
+        }
+        saveOriginal();
+    });
+}
+
+void ZaloClient::savePhotoTo(const QString& url, const QString& destinationFileUrl) {
+    QString dest = QUrl(destinationFileUrl).isLocalFile() ? QUrl(destinationFileUrl).toLocalFile() : destinationFileUrl;
+    if (url.isEmpty() || dest.isEmpty()) {
+        emit notice(L("Không lưu được ảnh", "Couldn't save the picture"));
+        return;
+    }
+    const QFileInfo info(dest);
+    if (info.suffix().isEmpty()) {
+        dest = Fs::FileUtils::uniqueFilePath(info.absolutePath(),
+                                             info.fileName() + QLatin1Char('.') + QFileInfo(suggestedPhotoFileName(url)).suffix());
+    }
+    const QPointer<ZaloClient> guard(this);
+    exportPhoto(url, dest, [guard](const PhotoExport& result) {
+        if (!guard) return;
+        if (!result.error.isEmpty()) {
+            emit guard->notice(guard->L("Không lưu được ảnh", "Couldn't save the picture")
+                               + QStringLiteral(" (%1)").arg(guard->friendlyError(result.error)));
+            return;
+        }
+        emit guard->notice((result.keptOriginal
+                                ? guard->L("Không đổi được định dạng, đã lưu ảnh gốc vào ",
+                                           "Couldn't convert the picture, saved the original to ")
+                                : guard->L("Đã lưu vào ", "Saved to "))
+                           + result.path);
+    });
+}
+
+struct ZaloClient::MediaBatch {
+    struct Item {
+        QString url;
+        bool isVideo{false};
+    };
+    QList<Item> items;
+    QString dir;
+    int next{0};
+    int saved{0};
+    int keptOriginal{0};
+    bool hasVideo{false};
+    QString lastError;
+};
+
+void ZaloClient::saveAlbum(const QString& msgId) {
+    QVariantList items;
+    for (const QString& url : m_messageModel->albumUrls(msgId)) items.append(QVariantMap{{QStringLiteral("url"), url}});
+    saveMediaBatch(items);
+}
+
+void ZaloClient::saveMediaBatch(const QVariantList& items) {
+    auto batch = std::make_shared<MediaBatch>();
+    for (const QVariant& entry : items) {
+        const QVariantMap map = entry.toMap();
+        const QString url = map.value(QStringLiteral("url")).toString();
+        if (url.isEmpty()) continue;
+        const bool isVideo = map.value(QStringLiteral("isVideo")).toBool();
+        batch->items.append({url, isVideo});
+        batch->hasVideo = batch->hasVideo || isVideo;
+    }
+    if (batch->items.isEmpty()) return;
+    if (m_mediaBatchActive) {
+        emit notice(L("Đang lưu ảnh, vui lòng chờ...", "Pictures are still being saved..."));
+        return;
+    }
+    QString label = FileNamePolicy::sanitize(Models::leftWhole(m_currentConvName, 60));
+    while (label.startsWith(QLatin1Char('.'))) label.remove(0, 1);
+    if (label.isEmpty()) label = QStringLiteral("Zalo");
+    const QString root = downloadDirectory();
+    const QString name = label + QLatin1Char(' ') + QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HHmmss"));
+    QString dir = QDir(root).filePath(name);
+    for (int n = 2; QFileInfo::exists(dir); ++n) dir = QDir(root).filePath(QStringLiteral("%1 (%2)").arg(name, QString::number(n)));
+    if (!QDir().mkpath(dir)) {
+        emit notice(L("Không tạo được thư mục lưu ảnh", "Couldn't create a folder for the pictures"));
+        return;
+    }
+    batch->dir = dir;
+    m_mediaBatchActive = true;
+    emit notice(L("Đang lưu ", "Saving ") + QString::number(batch->items.size())
+                + (batch->hasVideo ? L(" mục...", " items...") : L(" ảnh...", " pictures...")));
+    runMediaBatch(batch);
+}
+
+void ZaloClient::runMediaBatch(const std::shared_ptr<MediaBatch>& batch) {
+    if (batch->next >= batch->items.size()) {
+        m_mediaBatchActive = false;
+        finishMediaBatch(*batch);
+        return;
+    }
+    const MediaBatch::Item item = batch->items.at(batch->next++);
+    const int digits = qMax(2, int(QString::number(batch->items.size()).size()));
+    QString suffix = QFileInfo(item.isVideo ? suggestedMediaFileName(item.url) : suggestedPhotoFileName(item.url)).suffix().toLower();
+    if (item.isVideo && !FileNamePolicy::isVideoExt(suffix)) suffix = QStringLiteral("mp4");
+    if (!item.isVideo && !FileNamePolicy::isImageExt(suffix)) suffix = QStringLiteral("jpg");
+    const QString path = QDir(batch->dir).filePath(
+        QStringLiteral("%1.%2").arg(QString::number(batch->next).rightJustified(digits, QLatin1Char('0')), suffix));
+    const QPointer<ZaloClient> guard(this);
+    const auto finished = [guard, batch](const PhotoExport& result) {
+        if (!guard) return;
+        if (result.error.isEmpty()) {
+            ++batch->saved;
+            if (result.keptOriginal) ++batch->keptOriginal;
+        } else {
+            batch->lastError = result.error;
+        }
+        QTimer::singleShot(0, guard.data(), [guard, batch]() {
+            if (guard) guard->runMediaBatch(batch);
+        });
+    };
+    if (!item.isVideo) {
+        exportPhoto(item.url, path, finished);
+        return;
+    }
+    downloadToFile(item.url, path, DownloadOrigin::Message,
+                   [path, finished](const QString& error) { finished(PhotoExport{error, path, false}); });
+}
+
+void ZaloClient::finishMediaBatch(const MediaBatch& batch) {
+    if (batch.saved == 0) {
+        QDir().rmdir(batch.dir);
+        emit notice((batch.hasVideo ? L("Không lưu được mục nào", "Couldn't save any item")
+                                    : L("Không lưu được ảnh nào", "Couldn't save any picture"))
+                    + QStringLiteral(" (%1)").arg(friendlyError(batch.lastError)));
+        return;
+    }
+    const int total = int(batch.items.size());
+    const QString count = batch.saved == total ? QString::number(total)
+                                               : QStringLiteral("%1/%2").arg(QString::number(batch.saved), QString::number(total));
+    QString text = L("Đã lưu ", "Saved ") + count
+                   + (batch.hasVideo ? L(" mục vào ", total == 1 ? " item to " : " items to ")
+                                     : L(" ảnh vào ", total == 1 ? " picture to " : " pictures to "))
+                   + batch.dir;
+    if (batch.keptOriginal > 0) {
+        text += QStringLiteral(" (")
+                + L("giữ định dạng gốc: ", "kept in the original format: ") + QString::number(batch.keptOriginal)
+                + QLatin1Char(')');
+    }
+    emit notice(text);
 }
 
 void ZaloClient::copyImage(const QString& url) {

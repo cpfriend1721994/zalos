@@ -1313,13 +1313,17 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
             m_apiClient->session()->sendAttachment(targetThreadId, isGroup, localPath, cleanCaption,
                 [finish](bool ok, const QJsonValue& data, const QString& err, int code) { finish(ok, data, err, code); },
                 cliId);
-        } else if (!archivedPath.isEmpty()) {
+        } else if (!archivedPath.isEmpty()
+                   && !(msgType == QLatin1String("image") && UrlPolicy::isWebUrl(sourceUrl)
+                        && Media::MediaUtils::imageFormatOf(archivedPath) == "jxl")) {
             m_apiClient->session()->sendAttachment(targetThreadId, isGroup, archivedPath, cleanCaption,
                 [finish](bool ok, const QJsonValue& data, const QString& err, int code) { finish(ok, data, err, code); },
                 cliId);
         } else if (!sourceUrl.isEmpty() && (sourceUrl.startsWith("http://") || sourceUrl.startsWith("https://"))) {
             QString name = msgType == QLatin1String("file") ? QFileInfo(text.trimmed()).fileName() : QString();
-            if (name.isEmpty()) name = suggestedMediaFileName(sourceUrl);
+            if (name.isEmpty()) {
+                name = msgType == QLatin1String("image") ? suggestedPhotoFileName(sourceUrl) : suggestedMediaFileName(sourceUrl);
+            }
             if (QFileInfo(name).suffix().isEmpty()) {
                 name += msgType == QLatin1String("image") ? QStringLiteral(".jpg")
                       : msgType == QLatin1String("video") ? QStringLiteral(".mp4")
@@ -1329,7 +1333,7 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
                                         .filePath(QStringLiteral("zalos_fwd_%1_%2").arg(now).arg(++m_localSeq));
             QDir().mkpath(tempDir);
             const QString tempPath = QDir(tempDir).filePath(name);
-            downloadToFile(sourceUrl, tempPath, DownloadOrigin::Message, [this, targetThreadId, isGroup, cleanCaption, tempDir, tempPath, cliId, finish](const QString& err) {
+            const auto sendFile = [this, targetThreadId, isGroup, cleanCaption, tempDir, cliId, finish](const QString& err, const QString& readyPath) {
                 if (!err.isEmpty()) {
                     QDir(tempDir).removeRecursively();
                     finish(false, {}, err, 0);
@@ -1340,13 +1344,27 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
                     finish(false, {}, QStringLiteral("not_logged_in"), 0);
                     return;
                 }
-                m_apiClient->session()->sendAttachment(targetThreadId, isGroup, tempPath, cleanCaption,
+                m_apiClient->session()->sendAttachment(targetThreadId, isGroup, readyPath, cleanCaption,
                     [finish, tempDir](bool ok, const QJsonValue& res, const QString& sErr, int code) {
                         QDir(tempDir).removeRecursively();
                         finish(ok, res, sErr, code);
                     },
                     cliId);
-            });
+            };
+            if (msgType == QLatin1String("image")) {
+                exportPhoto(sourceUrl, tempPath, [this, guard, archivedPath, tempPath, sendFile](const PhotoExport& result) {
+                    if (!guard) return;
+                    if (result.error.isEmpty() || archivedPath.isEmpty()) {
+                        sendFile(result.error, result.path);
+                        return;
+                    }
+                    exportPhoto(QUrl::fromLocalFile(archivedPath).toString(), tempPath,
+                                [guard, sendFile](const PhotoExport& local) { if (guard) sendFile(local.error, local.path); });
+                });
+            } else {
+                downloadToFile(sourceUrl, tempPath, DownloadOrigin::Message,
+                               [sendFile, tempPath](const QString& err) { sendFile(err, tempPath); });
+            }
         } else if (msgType == QLatin1String("file") && !text.trimmed().isEmpty()
                    && !isBareMediaUrl(text.trimmed()) && !isBareLocalMediaPath(text.trimmed())) {
             m_apiClient->session()->sendText(targetThreadId, isGroup, text.trimmed(),

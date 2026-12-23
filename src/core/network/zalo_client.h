@@ -983,6 +983,9 @@ public:
         return m_conversationModel->memberAvatars(groupId);
     }
     Q_INVOKABLE void saveMediaTo(const QString& url, const QString& destinationFileUrl);
+    Q_INVOKABLE void savePhotoTo(const QString& url, const QString& destinationFileUrl);
+    Q_INVOKABLE void saveAlbum(const QString& msgId);
+    Q_INVOKABLE void saveMediaBatch(const QVariantList& items);
     Q_INVOKABLE void copyImage(const QString& url);
     Q_INVOKABLE void openFileMessage(const QString& url, const QString& fileName);
     Q_INVOKABLE void downloadFileMessage(const QString& url, const QString& fileName);
@@ -997,7 +1000,9 @@ public:
     Q_INVOKABLE void prepareVideoPlayback(const QString& url);
     Q_INVOKABLE static bool isVideoFileName(const QString& nameOrUrl);
     Q_INVOKABLE QString suggestedMediaFileName(const QString& url) const;
+    QString suggestedPhotoFileName(const QString& url) const;
     Q_INVOKABLE QString suggestedMediaSaveUrl(const QString& url) const;
+    Q_INVOKABLE QString suggestedPhotoSaveUrl(const QString& url) const;
     Q_INVOKABLE QString downloadFileUrl(const QString& fileName) const;
     Q_INVOKABLE QString timestampedDownloadFileUrl(const QString& fileName) const;
     Q_INVOKABLE QString editedMediaSaveUrl(const QString& url) const;
@@ -1303,6 +1308,15 @@ private:
     DownloadCanceller downloadToFile(const QString& url, const QString& path, DownloadOrigin origin,
                                      std::function<void(const QString& error)> done,
                                      std::function<void(qint64, qint64)> progress = {});
+    struct PhotoExport {
+        QString error;
+        QString path;
+        bool keptOriginal{false};
+    };
+    void exportPhoto(const QString& url, const QString& path, std::function<void(const PhotoExport&)> done);
+    struct MediaBatch;
+    void runMediaBatch(const std::shared_ptr<MediaBatch>& batch);
+    void finishMediaBatch(const MediaBatch& batch);
     bool isOwnLocalFile(const QString& path, const QString& url) const;
     void queueUnknownSenders(int first, int last);
     void scheduleExpiry();
@@ -1761,6 +1775,7 @@ private:
     QString m_currentConvId{""};
     QString m_lastChatId;
     QString m_currentConvName;
+    bool m_mediaBatchActive{false};
     QString m_currentConvAvatar;
     bool m_isConnected{false};
 

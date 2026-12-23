@@ -1,6 +1,8 @@
 #include "test_system_support.h"
 #include <vector>
 #include "core/network/file_name_policy.h"
+#include "core/views/chat_controller_views.h"
+#include "test_support_loopback.h"
 #include <QThread>
 #include <QThreadPool>
 
@@ -15,6 +17,54 @@ void feedV2BatchesWithoutSessionInfo(Zalos::Core::Sync::MobileHistorySync& sync)
                                  {"msgUrl", QStringLiteral("https://example.invalid/batch-%1").arg(idx)}});
     }
 }
+
+QByteArray jxlFixture() {
+    return QByteArray::fromBase64("/wrBQUBxIQgCAQBcAEsYixUA1IoxiFEXiABAlqSLARJw+EcG");
+}
+
+QByteArray encodedFixture(const char* format, const QColor& color) {
+    QImage image(16, 8, QImage::Format_RGB32);
+    image.fill(color);
+    QByteArray bytes;
+    QBuffer buffer(&bytes);
+    buffer.open(QIODevice::WriteOnly);
+    image.save(&buffer, format);
+    return bytes;
+}
+
+bool writeFixture(const QString& path, const QByteArray& bytes) {
+    QFile file(path);
+    return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size();
+}
+
+class PhotoArchiveFixture {
+public:
+    explicit PhotoArchiveFixture(ZaloClient& client) : m_archive(client.mediaArchive()) {
+        m_archive->setBaseDirectoryForTesting(m_base.path());
+        m_archive->setCacheDirectoryForTesting(m_cache.path());
+        m_archive->setAutoSavePhotos(true);
+        m_archive->bindAccount(QStringLiteral("u-photo-fixture"));
+    }
+    bool add(const QString& url, const QByteArray& bytes) {
+        const QString key = QString::fromLatin1(QCryptographicHash::hash(QUrl(url).toEncoded(), QCryptographicHash::Md5).toHex());
+        QDir().mkpath(m_cache.path() + QStringLiteral("/avatars"));
+        if (!writeFixture(m_cache.path() + QStringLiteral("/avatars/") + key, bytes)) return false;
+        Zalos::Core::Models::MessageItem item;
+        item.id = QStringLiteral("m-photo-fixture-%1").arg(++m_seq);
+        item.messageType = QStringLiteral("image");
+        item.mediaUrl = url;
+        item.href = url;
+        item.ts = 1700000000000LL + m_seq;
+        m_archive->enqueueMessage(QStringLiteral("c-photo-fixture"), item);
+        return QTest::qWaitFor([&]() { return !m_archive->localPathForUrl(url).isEmpty(); }, 5000);
+    }
+
+private:
+    QTemporaryDir m_base;
+    QTemporaryDir m_cache;
+    Zalos::Core::Offline::MediaArchive* m_archive;
+    int m_seq{0};
+};
 }
 
 class TestSystemData : public QObject {
@@ -4041,6 +4091,196 @@ private slots:
         QVERIFY(!model.hasLocalEchoMediaUrl(QStringLiteral("https://f9-zpcloud.zdn.vn/fixture/photo.jpg")));
         QVERIFY(!model.hasLocalEchoMediaUrl(QStringLiteral("file:///fixture/other.png")));
         QVERIFY(!model.hasLocalEchoMediaUrl(QString()));
+    }
+
+    void testJpegVariantOfPhotoUrl() {
+        using Zalos::Core::Network::UrlPolicy;
+        QCOMPARE(UrlPolicy::jpegVariant(QStringLiteral("https://f9-zpcloud.zdn.vn/jxl/12/ab.jxl")),
+                 QStringLiteral("https://f9-zpcloud.zdn.vn/jpg/12/ab.jpg"));
+        QCOMPARE(UrlPolicy::jpegVariant(QStringLiteral("https://f9-zpcloud.zdn.vn/gr/jxl/ab.jxl?jxlstatus=1")),
+                 QStringLiteral("https://f9-zpcloud.zdn.vn/gr/jpg/ab.jpg"));
+        QCOMPARE(UrlPolicy::jpegVariant(QStringLiteral("https://f9-zpcloud.zdn.vn/gr/jxl/ab.jxl?jxlstatus=1&k=v%2B1")),
+                 QStringLiteral("https://f9-zpcloud.zdn.vn/gr/jpg/ab.jpg?k=v%2B1"));
+        for (const char* url : {"https://f9-zpcloud.zdn.vn/gr/jxl/ab.jxl?e2esession=1", "https://f9-zpcloud.zdn.vn/jpg/ab.jpg",
+                                "https://f9-zpcloud.zdn.vn/other/ab.jxl", "file:///fixture/jxl/ab.jxl", ""}) {
+            QVERIFY2(UrlPolicy::jpegVariant(QString::fromLatin1(url)).isEmpty(), url);
+        }
+    }
+
+    void testPhotoFileMatchesItsSuffix() {
+        QTemporaryDir dir;
+        const auto at = [&dir](const char* name) { return dir.filePath(QString::fromLatin1(name)); };
+        QVERIFY(writeFixture(at("plain.jpg"), encodedFixture("PNG", Qt::green)));
+        QCOMPARE(MediaUtils::matchPhotoToSuffix(at("plain.jpg")), at("plain.jpg"));
+        QCOMPARE(MediaUtils::imageFormatOf(at("plain.jpg")), QByteArray("jpeg"));
+
+        const QByteArray png = encodedFixture("PNG", Qt::green);
+        QVERIFY(writeFixture(at("same.png"), png));
+        QCOMPARE(MediaUtils::matchPhotoToSuffix(at("same.png")), at("same.png"));
+        QFile same(at("same.png"));
+        QVERIFY(same.open(QIODevice::ReadOnly));
+        QCOMPARE(same.readAll(), png);
+
+        const QByteArray gif = QByteArray::fromBase64("R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs=");
+        QVERIFY(writeFixture(at("moving.jpg"), gif));
+        QCOMPARE(MediaUtils::matchPhotoToSuffix(at("moving.jpg")), at("moving.gif"));
+        QVERIFY(!QFileInfo::exists(at("moving.jpg")));
+
+        QImage clear(4, 4, QImage::Format_ARGB32);
+        clear.fill(Qt::transparent);
+        QVERIFY(clear.save(at("clear.png")));
+        QVERIFY(MediaUtils::transcodeImage(at("clear.png"), at("clear.jpg")));
+        QVERIFY(QImage(at("clear.jpg")).pixelColor(1, 1).lightness() > 250);
+
+        QVERIFY(writeFixture(at("broken.jpg"), QByteArray::fromHex("ff0a0000")));
+        QCOMPARE(MediaUtils::matchPhotoToSuffix(at("broken.jpg")), at("broken.jxl"));
+
+        if (!MediaUtils::isJxlSupported()) QSKIP("no JPEG XL reader in this Qt");
+        for (const char* name : {"photo.jpg", "photo.png"}) {
+            QVERIFY(writeFixture(at(name), jxlFixture()));
+            QCOMPARE(MediaUtils::imageFormatOf(at(name)), QByteArray("jxl"));
+            QCOMPARE(MediaUtils::matchPhotoToSuffix(at(name)), at(name));
+            QCOMPARE(MediaUtils::imageFormatOf(at(name)), QByteArray(name).endsWith("png") ? QByteArray("png") : QByteArray("jpeg"));
+            const QImage image(at(name));
+            QCOMPARE(image.size(), QSize(16, 8));
+            QVERIFY(qAbs(image.pixelColor(8, 4).red() - 200) < 6);
+        }
+        QVERIFY(writeFixture(at("raw.jxl"), jxlFixture()));
+        QCOMPARE(MediaUtils::matchPhotoToSuffix(at("raw.jxl")), at("raw.jxl"));
+        QCOMPARE(MediaUtils::imageFormatOf(at("raw.jxl")), QByteArray("jxl"));
+    }
+
+    void testSavePhotoPrefersServerJpegThenDecodes() {
+        if (!MediaUtils::isJxlSupported()) QSKIP("no JPEG XL reader in this Qt");
+        ZaloClient client;
+        PhotoArchiveFixture archive(client);
+        QTemporaryDir out;
+        const QString url = QStringLiteral("https://f9-zpcloud.zdn.vn/gr/jxl/fixture-a.jxl?jxlstatus=1");
+        QCOMPARE(QFileInfo(QUrl(client.suggestedPhotoSaveUrl(url)).toLocalFile()).fileName(), QStringLiteral("fixture-a.jpg"));
+        QCOMPARE(QFileInfo(QUrl(client.suggestedMediaSaveUrl(url)).toLocalFile()).fileName(), QStringLiteral("fixture-a.jxl"));
+        const QByteArray serverJpeg = encodedFixture("JPG", Qt::blue);
+        QVERIFY(archive.add(url, jxlFixture()));
+        QVERIFY(archive.add(QStringLiteral("https://f9-zpcloud.zdn.vn/gr/jpg/fixture-a.jpg"), serverJpeg));
+
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        client.savePhotoTo(url, QUrl::fromLocalFile(out.filePath("a.jpg")).toString());
+        QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 1, 5000);
+        QFile saved(out.filePath("a.jpg"));
+        QVERIFY(saved.open(QIODevice::ReadOnly));
+        QCOMPARE(saved.readAll(), serverJpeg);
+
+        const QString second = QStringLiteral("https://f9-zpcloud.zdn.vn/gr/jxl/fixture-b.jxl");
+        QVERIFY(archive.add(second, jxlFixture()));
+        QVERIFY(archive.add(QStringLiteral("https://f9-zpcloud.zdn.vn/gr/jpg/fixture-b.jpg"), QByteArray("not a picture")));
+        client.savePhotoTo(second, QUrl::fromLocalFile(out.filePath("b.jpg")).toString());
+        QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 2, 5000);
+        QCOMPARE(MediaUtils::imageFormatOf(out.filePath("b.jpg")), QByteArray("jpeg"));
+        QVERIFY(QImage(out.filePath("b.jpg")).pixelColor(8, 4).red() > 190);
+
+        client.savePhotoTo(url, QUrl::fromLocalFile(out.filePath("c.png")).toString());
+        QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 3, 5000);
+        QCOMPARE(MediaUtils::imageFormatOf(out.filePath("c.png")), QByteArray("png"));
+
+        client.saveMediaTo(url, QUrl::fromLocalFile(out.filePath("d.jxl")).toString());
+        QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 4, 5000);
+        QFile raw(out.filePath("d.jxl"));
+        QVERIFY(raw.open(QIODevice::ReadOnly));
+        QCOMPARE(raw.readAll(), jxlFixture());
+    }
+
+    void testSaveAlbumIntoNumberedFolder() {
+        using Zalos::Core::Models::MessageItem;
+        ZaloClient client;
+        client.setAppLanguage(QStringLiteral("vi"));
+        PhotoArchiveFixture archive(client);
+        QTemporaryDir downloads;
+        client.setDownloadDirectory(QUrl::fromLocalFile(downloads.path()).toString());
+        const auto restore = qScopeGuard([&client]() { client.setDownloadDirectory(QString()); });
+        client.selectConversation(QStringLiteral("u-album-fixture"), QStringLiteral("../Fixture: Album"), QString());
+
+        QVector<MessageItem> photos;
+        for (int i = 0; i < 4; ++i) {
+            MessageItem photo;
+            photo.id = QStringLiteral("81%1").arg(i);
+            photo.senderId = QStringLiteral("u-album-fixture");
+            photo.messageType = QStringLiteral("image");
+            photo.mediaUrl = QStringLiteral("https://f9-zpcloud.zdn.vn/fixture/album-%1.png").arg(i);
+            photo.href = photo.mediaUrl;
+            photo.ts = 1700000000000LL + i * 1000;
+            photo.extra.insert(QStringLiteral("groupLayoutId"), i < 3 ? QStringLiteral("L1") : QStringLiteral("L2"));
+            if (i == 1) photo.text = QStringLiteral("Fixture caption");
+            if (i != 2) QVERIFY(archive.add(photo.href, encodedFixture("PNG", QColor(10 * i, 0, 0))));
+            photos.append(photo);
+        }
+        photos[2].mediaUrl = QStringLiteral("https://fixture.example.invalid/blocked.png");
+        photos[2].href = photos[2].mediaUrl;
+        client.messageModel()->mergeMessages(QStringLiteral("u-album-fixture"), photos);
+        QCOMPARE(client.messageModel()->albumUrls(QStringLiteral("811")).size(), 3);
+        QCOMPARE(client.messageModel()->albumUrls(QStringLiteral("813")).size(), 1);
+        QVERIFY(client.messageModel()->albumUrls(QStringLiteral("missing")).isEmpty());
+        QCOMPARE(client.chatController()->menuInfoFor(QStringLiteral("811")).value(QStringLiteral("albumCount")).toInt(), 3);
+
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        client.saveAlbum(QStringLiteral("811"));
+        client.saveAlbum(QStringLiteral("811"));
+        QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 3, 5000);
+        QVERIFY(notices.at(2).first().toString().startsWith(QStringLiteral("Đã lưu 2/3 ảnh vào ")));
+        const QFileInfoList folders = QDir(downloads.path()).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot);
+        QCOMPARE(folders.size(), 1);
+        QVERIFY2(folders.first().fileName().startsWith(QStringLiteral("_Fixture_ Album ")), qPrintable(folders.first().fileName()));
+        QCOMPARE(QDir(folders.first().filePath()).entryList(QDir::Files, QDir::Name),
+                 QStringList({QStringLiteral("01.png"), QStringLiteral("02.png")}));
+
+        client.saveMediaBatch({QVariantMap{{"url", photos[2].href}}});
+        QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 5, 5000);
+        QVERIFY(notices.last().first().toString().startsWith(QStringLiteral("Không lưu được ảnh nào")));
+        QCOMPARE(QDir(downloads.path()).entryList(QDir::Dirs | QDir::NoDotAndDotDot).size(), 1);
+    }
+
+    void testAlbumWithoutLayoutIdFollowsVisibleGrid() {
+        using Zalos::Core::Models::MessageItem;
+        using Zalos::Core::Models::MessageModel;
+        MessageModel model;
+        model.loadConversation(QStringLiteral("c-grid"));
+        QVector<MessageItem> photos;
+        for (int i = 0; i < 20; ++i) {
+            MessageItem photo;
+            photo.id = QStringLiteral("82%1").arg(i, 2, 10, QLatin1Char('0'));
+            photo.senderId = QStringLiteral("u-grid");
+            photo.messageType = QStringLiteral("image");
+            photo.mediaUrl = QStringLiteral("https://example.invalid/%1.jpg").arg(i);
+            photo.ts = 1700000000000LL + i * 1000;
+            photos.append(photo);
+        }
+        model.mergeMessages(QStringLiteral("c-grid"), photos);
+        QCOMPARE(model.albumUrls(QStringLiteral("8205")).size(), 16);
+        QCOMPARE(model.albumUrls(QStringLiteral("8218")).size(), 4);
+        QCOMPARE(model.albumUrls(QStringLiteral("8218")).first(), QStringLiteral("https://example.invalid/16.jpg"));
+    }
+
+    void testForwardedJxlPhotoIsUploadedAsPhoto() {
+        using Zalos::Core::Models::MessageItem;
+        if (!MediaUtils::isJxlSupported()) QSKIP("no JPEG XL reader in this Qt");
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request&) { return TestSupport::jsonEnvelope(1); });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        PhotoArchiveFixture archive(client);
+        const QString url = QStringLiteral("https://f9-zpcloud.zdn.vn/gr/jxl/fixture-f.jxl");
+        QVERIFY(archive.add(url, jxlFixture()));
+        QVERIFY(archive.add(QStringLiteral("https://f9-zpcloud.zdn.vn/gr/jpg/fixture-f.jpg"), encodedFixture("JPG", Qt::blue)));
+        MessageItem photo;
+        photo.id = QStringLiteral("8301");
+        photo.senderId = QStringLiteral("u-peer");
+        photo.messageType = QStringLiteral("image");
+        photo.mediaUrl = url;
+        photo.href = url;
+        photo.ts = 1700000000000LL;
+        client.messageModel()->mergeMessages(QStringLiteral("u-peer"), {photo});
+        client.forwardMessage(QStringLiteral("u-target"), QStringLiteral("8301"));
+        QTRY_VERIFY_WITH_TIMEOUT(api.count(QStringLiteral("photo_original/upload")) > 0, 5000);
+        QCOMPARE(api.count(QStringLiteral("asyncfile/upload")), 0);
     }
 
     void testMediaArchiveLifecycleAndPolicy() {

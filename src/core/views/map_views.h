@@ -119,6 +119,7 @@ class MessageMenuInfoView : public MapView {
     Q_PROPERTY(bool canReply READ canReply NOTIFY changed FINAL)
     Q_PROPERTY(bool canForward READ canForward NOTIFY changed FINAL)
     Q_PROPERTY(bool canCopy READ canCopy NOTIFY changed FINAL)
+    Q_PROPERTY(int albumCount READ albumCount NOTIFY changed FINAL)
     Q_PROPERTY(bool hasCoords READ hasCoords NOTIFY changed FINAL)
     Q_PROPERTY(qreal lat READ lat NOTIFY changed FINAL)
     Q_PROPERTY(qreal lng READ lng NOTIFY changed FINAL)
@@ -136,6 +137,7 @@ public:
     bool canReply() const { return flag("canReply"); }
     bool canForward() const { return flag("canForward"); }
     bool canCopy() const { return flag("canCopy"); }
+    int albumCount() const { return integer("albumCount"); }
     bool hasCoords() const { return flag("hasCoords"); }
     qreal lat() const { return num("lat"); }
     qreal lng() const { return num("lng"); }

@@ -13,6 +13,7 @@ ZPopupMenu {
     readonly property int bankHintCount: TextUtils.hasSixDigits(messageText) ? ZaloClient.bankHintCount(messageText) : 0
     property string messageType: ""
     property string messageUrl: ""
+    property int albumCount: 0
     property bool messageHasCoords: false
     property real messageLat: 0
     property real messageLng: 0
@@ -148,6 +149,13 @@ ZPopupMenu {
             icon: "download"
             label: I18n.t("Lưu ảnh về máy", "Save picture")
             onTriggered: { messageMenu.saveImageRequested(); messageMenu.close(); }
+        }
+        ZMenuRow {
+            objectName: "saveAlbumRow"
+            visible: messageMenu.messageType === "image" && messageMenu.albumCount > 1
+            icon: "download"
+            label: I18n.t("Lưu tất cả " + messageMenu.albumCount + " ảnh", "Save all " + messageMenu.albumCount + " pictures")
+            onTriggered: { ZaloClient.saveAlbum(messageMenu.msgId); messageMenu.close(); }
         }
         ZMenuRow {
             objectName: "menuQuickMessageRow"

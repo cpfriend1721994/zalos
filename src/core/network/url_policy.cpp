@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QHostInfo>
+#include <QUrlQuery>
 
 #include <algorithm>
 
@@ -92,6 +93,22 @@ QUrl UrlPolicy::upgradeToHttps(const QUrl& url) {
     out.setScheme(QStringLiteral("https"));
     if (out.port() == 80) out.setPort(-1);
     return out;
+}
+
+QString UrlPolicy::jpegVariant(const QString& url) {
+    const QUrl source(url.trimmed());
+    if (!isWebUrl(source) || url.contains(QLatin1String("e2esession"), Qt::CaseInsensitive)) return {};
+    QString path = source.path(QUrl::FullyEncoded);
+    const QLatin1String suffix(".jxl");
+    if (!path.contains(QLatin1String("/jxl/")) || !path.endsWith(suffix, Qt::CaseInsensitive)) return {};
+    path.chop(suffix.size());
+    path.replace(QLatin1String("/jxl/"), QLatin1String("/jpg/"));
+    QUrl out(source);
+    out.setPath(path + QLatin1String(".jpg"), QUrl::TolerantMode);
+    QUrlQuery query(source);
+    query.removeAllQueryItems(QStringLiteral("jxlstatus"));
+    out.setQuery(query.isEmpty() ? QString() : query.toString(QUrl::FullyEncoded));
+    return out.toString(QUrl::FullyEncoded);
 }
 
 bool UrlPolicy::isPublicAddress(const QHostAddress& address) {

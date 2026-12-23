@@ -1921,14 +1921,19 @@ bool isPlayableVideoFile(const MessageItem& m) {
     return Zalos::Core::Network::FileNamePolicy::isVideoName(urlPath);
 }
 
+QString fullMediaUrlOf(const MessageItem& m) {
+    const QString animUrl = m.extra.value(QStringLiteral("animatedUrl")).toString();
+    if (!animUrl.isEmpty()) return animUrl;
+    return m.href.isEmpty() ? m.mediaUrl : m.href;
+}
+
 bool isMediaEntry(const MessageItem& m) {
     const bool isVideoFile = isPlayableVideoFile(m);
     if ((m.messageType != QLatin1String("image") && m.messageType != QLatin1String("video") && !isVideoFile)
         || m.isRecalled) {
         return false;
     }
-    const QString animUrl = m.extra.value(QStringLiteral("animatedUrl")).toString();
-    return !(!animUrl.isEmpty() ? animUrl : (m.href.isEmpty() ? m.mediaUrl : m.href)).isEmpty();
+    return !fullMediaUrlOf(m).isEmpty();
 }
 
 }
@@ -1943,13 +1948,37 @@ int MessageModel::mediaIndexOf(const QString& msgId) const {
     return -1;
 }
 
+QStringList MessageModel::albumUrls(const QString& msgId) const {
+    const int row = rowOfMessage(msgId);
+    if (row < 0) return {};
+    QStringList urls;
+    const auto add = [&urls](const MessageItem& m) {
+        if (m.messageType != QLatin1String("image") || m.isRecalled) return;
+        const QString url = fullMediaUrlOf(m);
+        if (!url.isEmpty()) urls.append(url);
+    };
+    const MessageItem& anchor = m_items.at(row);
+    const QString layout = groupLayoutIdOf(anchor);
+    if (!layout.isEmpty()) {
+        for (const auto& m : m_items) {
+            if (m.senderId == anchor.senderId && groupLayoutIdOf(m) == layout) add(m);
+        }
+        return urls;
+    }
+    int first = row;
+    while (first > 0 && joinsPrevious(first)) --first;
+    add(m_items.at(first));
+    for (int r = first + 1; r < m_items.size() && joinsPrevious(r); ++r) add(m_items.at(r));
+    return urls;
+}
+
 QVariantList MessageModel::mediaItems() const {
     QVariantList out;
     for (const auto& m : m_items) {
         if (!isMediaEntry(m)) continue;
         const bool isVideoFile = isPlayableVideoFile(m);
         const QString animUrl = m.extra.value(QStringLiteral("animatedUrl")).toString();
-        const QString full = !animUrl.isEmpty() ? animUrl : (m.href.isEmpty() ? m.mediaUrl : m.href);
+        const QString full = fullMediaUrlOf(m);
         QString sName = m.senderName;
         if (sName.isEmpty() && !m.isMine && m_senderResolver && !m.senderId.isEmpty()
             && m.senderId != QLatin1String("0") && m.senderId != QLatin1String("system")) {

@@ -39,7 +39,8 @@ Rectangle {
     function openSaveDialog(): void {
         saveDialog.currentFile = root.strokeCount > 0 && !root.isVideo
             ? ZaloClient.editedMediaSaveUrl(root.currentUrl)
-            : ZaloClient.suggestedMediaSaveUrl(root.currentUrl);
+            : root.isVideo ? ZaloClient.suggestedMediaSaveUrl(root.currentUrl)
+                           : ZaloClient.suggestedPhotoSaveUrl(root.currentUrl);
         saveDialog.open();
     }
     function copyCurrentImage(): void {
@@ -100,10 +101,7 @@ Rectangle {
         root.resetView();
     }
     function downloadSelected(): void {
-        for (let i = 0; i < ImageViewerState.selectedCount; ++i) {
-            const entry = ImageViewerState.entries.at(ImageViewerState.selectedIndexes[i]) as ImageViewerEntry;
-            if (entry && entry.url !== "") ZaloClient.downloadFileMessage(entry.url, "");
-        }
+        ZaloClient.saveMediaBatch(ImageViewerState.entries.saveItems(ImageViewerState.selectedIndexes));
     }
     property MediaPlayer videoPlayer: null
     property bool videoFetching: false
@@ -378,8 +376,8 @@ Rectangle {
                         if (ok) ZaloClient.printMedia("file://" + filePath);
                         else ZaloClient.showNotice(I18n.t("Không tải được hình ảnh để in.", "Couldn't load picture for printing."));
                     } else if (action === "save") {
-                        if (ok) ZaloClient.saveMediaTo("file://" + filePath, destinationUrl);
-                        else ZaloClient.saveMediaTo(root.currentUrl, destinationUrl);
+                        if (ok) ZaloClient.savePhotoTo("file://" + filePath, destinationUrl);
+                        else ZaloClient.savePhotoTo(root.currentUrl, destinationUrl);
                     } else if (action === "compose") {
                         if (ok) {
                             ImageViewerState.drawingReady(filePath);
@@ -963,6 +961,8 @@ Rectangle {
                 root.pendingSaveDest = destUrl;
                 const tempPath = ZaloClient.annotatedImageTempPath();
                 annotationCanvas.exportAnnotatedImage("save", root.currentUrl, tempPath, root.pendingSaveDest, root.angle);
+            } else if (!root.isVideo) {
+                ZaloClient.savePhotoTo(root.currentUrl, destUrl);
             } else {
                 ZaloClient.saveMediaTo(root.currentUrl, destUrl);
             }
