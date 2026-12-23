@@ -23,8 +23,8 @@ Rectangle {
         anchors.top: overlay.top
         anchors.left: overlay.left
         anchors.right: overlay.right
-        height: Math.min(44 + pinPanelList.contentHeight + 8, overlay.height * 0.7)
-        color: ThemeManager.surfaceColor
+        height: Math.min(Theme.dp(56) + pinPanelList.contentHeight + 8, overlay.height * 0.7)
+        color: ThemeManager.pinBarColor
         MouseArea { anchors.fill: parent }
         ColumnLayout {
             anchors.fill: parent
@@ -32,9 +32,9 @@ Rectangle {
             spacing: 0
             RowLayout {
                 Layout.fillWidth: true
-                Layout.preferredHeight: Theme.dp(44)
+                Layout.preferredHeight: Theme.dp(56)
                 Layout.leftMargin: Theme.dp(16)
-                Layout.rightMargin: Theme.dp(10)
+                Layout.rightMargin: 10 + Theme.dp(28) + 6
                 ZText {
                     Layout.fillWidth: true
                     text: I18n.t("Danh sách ghim (%1)", "Pinboard (%1)").arg(ZaloClient.pins.pins.length)
@@ -43,9 +43,10 @@ Rectangle {
                 }
                 Rectangle {
                     id: pinCollapseButton
-                    Layout.preferredHeight: Theme.dp(28)
-                    Layout.preferredWidth: pinCollapseLabel.implicitWidth + Theme.dp(36)
-                    radius: Theme.dp(4)
+                    Layout.preferredHeight: 26
+                    Layout.preferredWidth: pinCollapseLabel.implicitWidth + 34
+                    radius: 4
+                    border.color: ThemeManager.borderColor
                     color: pinCollapseMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     ZText {
                         id: pinCollapseLabel
@@ -53,6 +54,7 @@ Rectangle {
                         anchors.leftMargin: 10
                         anchors.verticalCenter: pinCollapseButton.verticalCenter
                         text: I18n.t("Thu gọn", "Collapse")
+                        font.pixelSize: Theme.fontSmall
                         font.weight: Font.Normal
                     }
                     ZIcon {
