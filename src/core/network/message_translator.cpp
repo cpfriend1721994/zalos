@@ -8,8 +8,11 @@
 #include <QJsonObject>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QRegularExpression>
+#include <QSet>
 #include <QUrlQuery>
 
+#include <algorithm>
 #include <array>
 #include <utility>
 
@@ -45,10 +48,31 @@ constexpr std::array kLanguageNames{
     LanguageName{"th", "tiếng Thái", "Thai"},
     LanguageName{"vi", "tiếng Việt", "Vietnamese"},
     LanguageName{"zh", "tiếng Trung", "Chinese"},
+    LanguageName{"zh-CN", "tiếng Trung (giản thể)", "Chinese (Simplified)"},
+    LanguageName{"zh-TW", "tiếng Trung (phồn thể)", "Chinese (Traditional)"},
 };
+
+constexpr std::array kTargetLanguages{"vi", "en", "zh-CN", "zh-TW", "ja", "ko", "th", "lo", "km", "fr", "de", "ru"};
+
+QString knownTarget(const QString& code) {
+    for (const char* target : kTargetLanguages) {
+        if (code == QLatin1String(target)) return code;
+    }
+    return QStringLiteral("vi");
+}
+
+bool hasLatinLetter(const QString& text) {
+    return std::any_of(text.cbegin(), text.cend(), [](QChar c) { return c.isLetter() && c.script() == QChar::Script_Latin; });
+}
 
 QString baseLanguage(const QString& code) {
     return code.section(QLatin1Char('-'), 0, 0).toLower();
+}
+
+bool writesInLatin(const QString& target) {
+    static const QSet<QString> kLatinTargets{QStringLiteral("vi"), QStringLiteral("en"), QStringLiteral("fr"),
+                                             QStringLiteral("de")};
+    return kLatinTargets.contains(baseLanguage(target));
 }
 
 QUrl withTarget(const QUrl& endpoint, const QString& target) {
@@ -69,7 +93,7 @@ MessageTranslator::MessageTranslator(SaveFn save, QObject* parent)
 
 void MessageTranslator::restore(const QString& mode, const QString& target) {
     m_mode = mode == QLatin1String("on") || mode == QLatin1String("off") ? mode : QStringLiteral("ask");
-    m_target = target == QLatin1String("en") ? target : QStringLiteral("vi");
+    m_target = knownTarget(target);
     emit settingsChanged();
 }
 
@@ -91,12 +115,19 @@ void MessageTranslator::acceptConsent() {
 }
 
 void MessageTranslator::setTargetLanguage(const QString& language) {
-    const QString normalized = language == QLatin1String("en") ? language : QStringLiteral("vi");
+    const QString normalized = knownTarget(language);
     if (m_target == normalized) return;
     m_target = normalized;
     if (m_save) m_save(QStringLiteral("settings/messageTranslationTarget"), m_target);
     reset();
     emit settingsChanged();
+}
+
+QStringList MessageTranslator::targetLanguages() {
+    QStringList codes;
+    codes.reserve(qsizetype(kTargetLanguages.size()));
+    for (const char* target : kTargetLanguages) codes.append(QLatin1String(target));
+    return codes;
 }
 
 void MessageTranslator::reset() {
@@ -145,9 +176,10 @@ QString MessageTranslator::sourceOf(const QString& msgId) const {
 }
 
 QString MessageTranslator::languageName(const QString& code, bool english) const {
-    const QString base = baseLanguage(code);
-    for (const LanguageName& name : kLanguageNames) {
-        if (base == QLatin1String(name.code)) return QString::fromUtf8(english ? name.en : name.vi);
+    for (const QString& wanted : {code, baseLanguage(code)}) {
+        for (const LanguageName& name : kLanguageNames) {
+            if (wanted == QLatin1String(name.code)) return QString::fromUtf8(english ? name.en : name.vi);
+        }
     }
     return {};
 }
@@ -185,12 +217,48 @@ std::optional<MessageTranslator::Translation> MessageTranslator::parseFallback(c
     return result;
 }
 
+int MessageTranslator::leftoverEnglish(const QString& source, const QString& translated, const QString& target) {
+    if (baseLanguage(target) == QLatin1String("en")) return 0;
+    static const QRegularExpression kLatinRun(
+        QStringLiteral(R"re((?<![\p{L}\p{M}])[A-Za-z'’]+(?:[ ,;:()"-]+[A-Za-z'’]+){4,}(?![\p{L}\p{M}]))re"));
+    static const QRegularExpression kWord(QStringLiteral("[a-z]+"));
+    static const QSet<QString> kEnglishOnly{
+        QStringLiteral("the"),  QStringLiteral("and"),   QStringLiteral("are"),  QStringLiteral("is"),
+        QStringLiteral("of"),   QStringLiteral("to"),    QStringLiteral("with"), QStringLiteral("that"),
+        QStringLiteral("this"), QStringLiteral("should"), QStringLiteral("have"), QStringLiteral("has"),
+        QStringLiteral("you"),  QStringLiteral("your"),  QStringLiteral("from"), QStringLiteral("be"),
+        QStringLiteral("it"),   QStringLiteral("we"),    QStringLiteral("for"),  QStringLiteral("they"),
+        QStringLiteral("our"),  QStringLiteral("my"),    QStringLiteral("can")};
+    static const QSet<QString> kSharedWithLatin{
+        QStringLiteral("a"),  QStringLiteral("an"), QStringLiteral("i"),  QStringLiteral("am"),   QStringLiteral("in"),
+        QStringLiteral("on"), QStringLiteral("at"), QStringLiteral("or"), QStringLiteral("will"), QStringLiteral("was"),
+        QStringLiteral("he"), QStringLiteral("me"), QStringLiteral("not")};
+    const bool latinTarget = writesInLatin(target);
+    const QString original = source.simplified();
+    int leftover = 0;
+    for (auto runs = kLatinRun.globalMatch(translated); runs.hasNext();) {
+        const QString run = runs.next().captured().simplified();
+        if (original.contains(run, Qt::CaseInsensitive)) continue;
+        int words = 0;
+        int english = 0;
+        const QString lowered = run.toLower();
+        for (auto matches = kWord.globalMatch(lowered); matches.hasNext();) {
+            const QString word = matches.next().captured();
+            ++words;
+            if (kEnglishOnly.contains(word) || (!latinTarget && kSharedWithLatin.contains(word))) ++english;
+        }
+        if (english >= 2) leftover += words;
+    }
+    return leftover;
+}
+
 void MessageTranslator::setEndpointsForTesting(const QUrl& primary, const QUrl& fallback) {
     m_primaryUrl = primary;
     m_fallbackUrl = fallback;
 }
 
-void MessageTranslator::request(const QString& msgId, quint64 token, const QString& text, Endpoint endpoint) {
+void MessageTranslator::request(const QString& msgId, quint64 token, const QString& text, Endpoint endpoint,
+                                const std::optional<Translation>& draft) {
     if (!m_network) m_network = new SafeNetworkAccessManager(this);
     QNetworkRequest request(withTarget(endpoint == Endpoint::Primary ? m_primaryUrl : m_fallbackUrl, m_target));
     request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/x-www-form-urlencoded;charset=UTF-8"));
@@ -202,18 +270,18 @@ void MessageTranslator::request(const QString& msgId, quint64 token, const QStri
     connect(reply, &QNetworkReply::readyRead, reply, [reply]() {
         if (reply->bytesAvailable() > kMaxReplyBytes) reply->abort();
     });
-    connect(reply, &QNetworkReply::finished, this, [this, reply, msgId, token, text, endpoint]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, msgId, token, text, endpoint, draft]() {
         reply->deleteLater();
-        handleReply(reply, msgId, token, text, endpoint);
+        handleReply(reply, msgId, token, text, endpoint, draft);
     });
 }
 
 void MessageTranslator::handleReply(QNetworkReply* reply, const QString& msgId, quint64 token, const QString& text,
-                                    Endpoint endpoint) {
+                                    Endpoint endpoint, const std::optional<Translation>& draft) {
     if (m_entries.value(msgId).token != token) return;
     const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     Entry result;
-    if (status == 429 || (status >= 300 && status < 400)) {
+    if (!draft && (status == 429 || (status >= 300 && status < 400))) {
         result.state = QStringLiteral("limited");
         finish(msgId, token, result);
         return;
@@ -222,6 +290,14 @@ void MessageTranslator::handleReply(QNetworkReply* reply, const QString& msgId, 
     if (reply->error() == QNetworkReply::NoError) {
         const QByteArray body = reply->readAll();
         parsed = endpoint == Endpoint::Primary ? parsePrimary(body) : parseFallback(body);
+    }
+    if (parsed && endpoint == Endpoint::Primary && leftoverEnglish(text, parsed->text, m_target) > 0) {
+        request(msgId, token, text, Endpoint::Fallback, parsed);
+        return;
+    }
+    if (draft
+        && (!parsed || leftoverEnglish(text, parsed->text, m_target) >= leftoverEnglish(text, draft->text, m_target))) {
+        parsed = draft;
     }
     if (!parsed) {
         if (endpoint == Endpoint::Primary && status > 0) {
@@ -232,8 +308,9 @@ void MessageTranslator::handleReply(QNetworkReply* reply, const QString& msgId, 
         finish(msgId, token, result);
         return;
     }
+    if (parsed->source == QLatin1String("en") && !hasLatinLetter(text)) parsed->source.clear();
     if (parsed->text.trimmed() == text.trimmed()) {
-        result.state = baseLanguage(parsed->source) == m_target ? QStringLiteral("same") : QStringLiteral("nothing");
+        result.state = baseLanguage(parsed->source) == baseLanguage(m_target) ? QStringLiteral("same") : QStringLiteral("nothing");
     } else {
         result.state = QStringLiteral("done");
         result.text = parsed->text.trimmed();

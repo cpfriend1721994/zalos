@@ -1,4 +1,5 @@
 #include "test_system_chat_support.h"
+#include "core/network/message_translator.h"
 
 class TestSystemChatRender : public QObject {
     Q_OBJECT
@@ -79,6 +80,31 @@ private slots:
         TestSupport::waitForUiSettled(window, 300);
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_chat_one_column.png"));
         client.setOwnMessageSide(savedSide);
+
+        QQuickItem* languages = find(QStringLiteral("translationCombo"));
+        for (QQuickItem* item = languages->parentItem(); item != nullptr; item = item->parentItem()) {
+            if (!item->inherits("QQuickFlickable")) continue;
+            item->setProperty("contentY", qMax(0.0, item->property("contentHeight").toDouble() - item->height()));
+            break;
+        }
+        auto* languagePopup = languages->property("popup").value<QObject*>();
+        QVERIFY(languagePopup != nullptr);
+        const QVariantList languageOptions = languages->property("options").toList();
+        QCOMPARE(languageOptions.size(), client.translator()->targetLanguages().size() + 1);
+        QSet<QString> languageIcons;
+        for (const QVariant& option : languageOptions) languageIcons.insert(option.toMap().value(QStringLiteral("iconName")).toString());
+        QCOMPARE(languageIcons.size(), languageOptions.size());
+        QMetaObject::invokeMethod(languagePopup, "open");
+        QTRY_VERIFY(languagePopup->property("opened").toBool());
+        TestSupport::waitForUiSettled(window, 300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_chat_languages.png"));
+        auto* languageList = languagePopup->property("contentItem").value<QQuickItem*>();
+        QVERIFY(languageList != nullptr);
+        languageList->setProperty("contentY", languageList->property("contentHeight").toDouble() - languageList->height());
+        TestSupport::waitForUiSettled(window, 300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_chat_languages_end.png"));
+        QMetaObject::invokeMethod(languagePopup, "close");
+        QTRY_VERIFY(!languagePopup->property("visible").toBool());
 
         QMetaObject::invokeMethod(avatar, "chosen");
         QCOMPARE(client.chatBackgroundMode(), QStringLiteral("avatar"));

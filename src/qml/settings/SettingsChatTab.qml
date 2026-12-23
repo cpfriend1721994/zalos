@@ -576,14 +576,13 @@ ColumnLayout {
     }
 
     SettingsPlainRow {
+        id: translationRow
         objectName: "translationRow"
+        readonly property string targetName: ZaloClient.translator.languageName(ZaloClient.translator.targetLanguage, I18n.currentLanguage === "en")
         title: I18n.t("Dịch tin nhắn", "Translate messages")
         hint: ZaloClient.translator.enabled
-            ? (ZaloClient.translator.targetLanguage === "en"
-               ? I18n.t("Nhấn chuột phải để dịch mọi ngôn ngữ sang tiếng Anh",
-                        "Right-click a message to translate any language to English")
-               : I18n.t("Nhấn chuột phải để dịch mọi ngôn ngữ sang tiếng Việt",
-                        "Right-click a message to translate any language to Vietnamese"))
+            ? I18n.t("Nhấn chuột phải để dịch mọi ngôn ngữ sang " + translationRow.targetName,
+                     "Right-click a message to translate any language to " + translationRow.targetName)
             : I18n.t("Mục Dịch đang ẩn trong menu chuột phải",
                      "Translate is hidden from the right-click menu")
 
@@ -593,19 +592,29 @@ ColumnLayout {
             chromeMinimumWidth: Theme.dp(180)
             readonly property list<var> options: [
                 { title: I18n.t("Không dịch", "Off"), iconName: "block" },
-                { title: I18n.t("Tiếng Anh", "English"), iconName: "translate" },
-                { title: I18n.t("Tiếng Việt", "Vietnamese"), iconName: "translate" }
+                { title: I18n.t("Tiếng Việt", "Vietnamese"), iconName: "lang_vi" },
+                { title: I18n.t("Tiếng Anh", "English"), iconName: "lang_en" },
+                { title: I18n.t("Tiếng Trung (giản thể)", "Chinese (Simplified)"), iconName: "lang_zh_cn" },
+                { title: I18n.t("Tiếng Trung (phồn thể)", "Chinese (Traditional)"), iconName: "lang_zh_tw" },
+                { title: I18n.t("Tiếng Nhật", "Japanese"), iconName: "lang_ja" },
+                { title: I18n.t("Tiếng Hàn", "Korean"), iconName: "lang_ko" },
+                { title: I18n.t("Tiếng Thái", "Thai"), iconName: "lang_th" },
+                { title: I18n.t("Tiếng Lào", "Lao"), iconName: "lang_lo" },
+                { title: I18n.t("Tiếng Khmer", "Khmer"), iconName: "lang_km" },
+                { title: I18n.t("Tiếng Pháp", "French"), iconName: "lang_fr" },
+                { title: I18n.t("Tiếng Đức", "German"), iconName: "lang_de" },
+                { title: I18n.t("Tiếng Nga", "Russian"), iconName: "lang_ru" }
             ]
             model: translationCombo.options
             textRole: "title"
             iconRole: "iconName"
-            currentIndex: !ZaloClient.translator.enabled ? 0 : (ZaloClient.translator.targetLanguage === "en" ? 1 : 2)
+            currentIndex: !ZaloClient.translator.enabled ? 0 : ZaloClient.translator.targetLanguages.indexOf(ZaloClient.translator.targetLanguage) + 1
             onActivated: function(idx: int): void {
                 if (idx === 0) {
                     ZaloClient.translator.enabled = false;
                     return;
                 }
-                ZaloClient.translator.targetLanguage = idx === 1 ? "en" : "vi";
+                ZaloClient.translator.targetLanguage = ZaloClient.translator.targetLanguages[idx - 1];
                 ZaloClient.translator.enabled = true;
             }
         }

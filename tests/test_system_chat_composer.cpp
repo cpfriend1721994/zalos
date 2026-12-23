@@ -151,19 +151,26 @@ private slots:
 
         auto* translateCombo = tabItem->findChild<QQuickItem*>(QStringLiteral("translationCombo"));
         QVERIFY(translateCombo != nullptr);
-        QCOMPARE(translateCombo->property("count").toInt(), 3);
+        const QStringList targets = client.translator()->targetLanguages();
+        QCOMPARE(translateCombo->property("count").toInt(), targets.size() + 1);
         client.translator()->restore(QStringLiteral("on"), QStringLiteral("vi"));
-        QCOMPARE(translateCombo->property("currentIndex").toInt(), 2);
-        QMetaObject::invokeMethod(translateCombo, "activated", Q_ARG(int, 1));
-        QCOMPARE(client.translator()->targetLanguage(), QStringLiteral("en"));
-        QCOMPARE(client.translator()->mode(), QStringLiteral("on"));
-        QCOMPARE(translateCombo->property("currentIndex").toInt(), 1);
+        for (int i = 0; i < targets.size(); ++i) {
+            QMetaObject::invokeMethod(translateCombo, "activated", Q_ARG(int, i + 1));
+            QCOMPARE(client.translator()->targetLanguage(), targets.at(i));
+            QCOMPARE(client.translator()->mode(), QStringLiteral("on"));
+            QCOMPARE(translateCombo->property("currentIndex").toInt(), i + 1);
+            QString title;
+            QMetaObject::invokeMethod(translateCombo, "textAt", Q_RETURN_ARG(QString, title), Q_ARG(int, i + 1));
+            const auto* translator = client.translator();
+            QVERIFY2(title.toLower() == translator->languageName(targets.at(i), true).toLower()
+                         || title.toLower() == translator->languageName(targets.at(i), false).toLower(), qPrintable(title));
+        }
         QMetaObject::invokeMethod(translateCombo, "activated", Q_ARG(int, 0));
         QCOMPARE(client.translator()->mode(), QStringLiteral("off"));
         QCOMPARE(translateCombo->property("currentIndex").toInt(), 0);
-        QMetaObject::invokeMethod(translateCombo, "activated", Q_ARG(int, 2));
+        QMetaObject::invokeMethod(translateCombo, "activated", Q_ARG(int, 1));
         QCOMPARE(client.translator()->mode(), QStringLiteral("ask"));
-        QCOMPARE(translateCombo->property("currentIndex").toInt(), 2);
+        QCOMPARE(translateCombo->property("currentIndex").toInt(), 1);
 
         QCOMPARE(client.conversationModel()->rowCount(), 0);
         auto* convs = client.conversationModel();

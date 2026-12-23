@@ -5,6 +5,7 @@
 #include <QByteArray>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QUrl>
 
 #include <functional>
@@ -23,6 +24,7 @@ class MessageTranslator : public QObject {
     Q_PROPERTY(QString mode READ mode NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString targetLanguage READ targetLanguage WRITE setTargetLanguage NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(QStringList targetLanguages READ targetLanguages CONSTANT FINAL)
     Q_PROPERTY(int revision READ revision NOTIFY changed FINAL)
 
 public:
@@ -42,6 +44,7 @@ public:
     void setEnabled(bool enabled);
     QString targetLanguage() const { return m_target; }
     void setTargetLanguage(const QString& language);
+    static QStringList targetLanguages();
     int revision() const { return m_revision; }
 
     void restore(const QString& mode, const QString& target);
@@ -58,6 +61,7 @@ public:
 
     static std::optional<Translation> parsePrimary(const QByteArray& body);
     static std::optional<Translation> parseFallback(const QByteArray& body);
+    static int leftoverEnglish(const QString& source, const QString& translated, const QString& target);
 
     void setEndpointsForTesting(const QUrl& primary, const QUrl& fallback);
 
@@ -75,8 +79,10 @@ private:
         quint64 token = 0;
     };
 
-    void request(const QString& msgId, quint64 token, const QString& text, Endpoint endpoint);
-    void handleReply(QNetworkReply* reply, const QString& msgId, quint64 token, const QString& text, Endpoint endpoint);
+    void request(const QString& msgId, quint64 token, const QString& text, Endpoint endpoint,
+                 const std::optional<Translation>& draft = std::nullopt);
+    void handleReply(QNetworkReply* reply, const QString& msgId, quint64 token, const QString& text, Endpoint endpoint,
+                     const std::optional<Translation>& draft);
     void finish(const QString& msgId, quint64 token, const Entry& result);
     void setMode(const QString& mode);
     void touch();

@@ -18,6 +18,7 @@ ColumnLayout {
     readonly property string translatedText: block.isDone ? ZaloClient.translator.textOf(block.msgId) : ""
     readonly property string sourceName: block.isDone
         ? ZaloClient.translator.languageName(ZaloClient.translator.sourceOf(block.msgId), I18n.currentLanguage === "en") : ""
+    readonly property string targetName: ZaloClient.translator.languageName(ZaloClient.translator.targetLanguage, I18n.currentLanguage === "en")
 
     function noteText(): string {
         switch (block.translationState) {
@@ -25,9 +26,7 @@ ColumnLayout {
         case "done": return block.sourceName !== ""
                 ? I18n.t("Dịch từ " + block.sourceName + " · Google", "Translated from " + block.sourceName + " · Google")
                 : I18n.t("Dịch bởi Google", "Translated by Google");
-        case "same": return ZaloClient.translator.targetLanguage === "en"
-                ? I18n.t("Tin này đã là tiếng Anh", "This message is already in English")
-                : I18n.t("Tin này đã là tiếng Việt", "This message is already in Vietnamese");
+        case "same": return I18n.t("Tin này đã là " + block.targetName, "This message is already in " + block.targetName);
         case "nothing": return I18n.t("Tin này không có gì để dịch", "Nothing to translate in this message");
         case "toolong": return I18n.t("Tin này quá dài để dịch", "This message is too long to translate");
         case "limited": return I18n.t("Google đang giới hạn lượt dịch, vui lòng thử lại sau", "Google is limiting translations, please try again later");

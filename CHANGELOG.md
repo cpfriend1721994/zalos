@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Translate Messages:** right-click a text message and choose "Dịch" to see its translation right under it, only on your screen. The text is sent to Google, so Zalos asks for your permission the first time. In Settings → Chat, pick Off, English or Vietnamese as the language to translate into; the original language is detected automatically (#96).
+- **Translate Messages:** right-click a text message and choose "Dịch" to see its translation right under it, only on your screen. The text is sent to Google, so Zalos asks for your permission the first time. In Settings → Chat, turn it off or pick the language to translate into: Vietnamese, English, Chinese (Simplified or Traditional), Japanese, Korean, Thai, Lao, Khmer, French, German or Russian, each with its own icon. The original language is detected automatically (#96).
 - **Add to Groups and Share Contact From Contacts:** pointing at a person in Contacts now also shows "Thêm vào nhóm" and "Chia sẻ danh thiếp" next to the call and chat buttons, so you no longer have to open the chat or the profile first.
 - **Remember Reading Position Setting:** a new "Nhớ vị trí đang đọc khi chuyển hội thoại" switch in Settings → Conversation bar, on by default, controls whether a conversation reopens where you left off when you switch back to it. Zalos forgets it when you quit; turning the switch off forgets it right away.
 - **Select a Range of Conversations:** while selecting several conversations, Shift+click selects everything up to the clicked row, and Shift+Up/Down extends or shrinks the selection.
