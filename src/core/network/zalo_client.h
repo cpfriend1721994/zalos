@@ -244,6 +244,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(Zalos::Core::Views::NotificationCenterModel* notificationCenter READ notificationCenter CONSTANT FINAL)
     Q_PROPERTY(bool antiPeeking READ antiPeeking WRITE setAntiPeeking NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool hideStrangers READ hideStrangers WRITE setHideStrangers NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool rememberScrollPosition READ rememberScrollPosition WRITE setRememberScrollPosition NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString defaultReaction READ defaultReaction WRITE setDefaultReaction NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString defaultReactionEmoji READ defaultReactionEmoji NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool defaultReactionIsCustom READ defaultReactionIsCustom NOTIFY settingsChanged FINAL)
@@ -595,6 +596,9 @@ public:
     Q_INVOKABLE void setAntiPeeking(bool val);
     bool hideStrangers() const { return m_hideStrangers; }
     Q_INVOKABLE void setHideStrangers(bool val);
+    bool rememberScrollPosition() const { return m_rememberScrollPosition; }
+    Q_INVOKABLE void setRememberScrollPosition(bool val);
+    static constexpr int kMaxScrollAnchors = 30;
     bool splitPriorityInbox() const { return m_serverSettings.value(QStringLiteral("archivedChatStatus"), 1) != 0; }
     void setSplitPriorityInbox(bool enabled);
     QVariantMap replyTarget() const { return m_replyTarget; }
@@ -1660,6 +1664,7 @@ private:
     bool m_gifLoading{false};
     quint64 m_gifSeq{0};
     QHash<QString, QString> m_scrollAnchors;
+    QStringList m_scrollAnchorOrder;
     QHash<QString, double> m_downloadProgress;
     mutable QHash<QString, QString> m_downloadIndex;
     mutable bool m_downloadIndexLoaded{false};
@@ -1790,6 +1795,7 @@ private:
     bool m_notifyWhileOpen{false};
     bool m_antiPeeking{false};
     bool m_hideStrangers{false};
+    bool m_rememberScrollPosition{true};
     QString m_ownMessageSide{QStringLiteral("right")};
     QString m_chatBackgroundMode{QStringLiteral("none")};
     qreal m_chatBackgroundOpacity{0.90};

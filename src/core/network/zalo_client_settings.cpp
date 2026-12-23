@@ -50,6 +50,16 @@ void ZaloClient::setHideStrangers(bool val) {
     rebuildContacts();
 }
 
+void ZaloClient::setRememberScrollPosition(bool val) {
+    if (m_rememberScrollPosition == val) return;
+    m_rememberScrollPosition = val;
+    if (!val) {
+        m_scrollAnchors.clear();
+        m_scrollAnchorOrder.clear();
+    }
+    setPref(QStringLiteral("settings/rememberScrollPosition"), m_rememberScrollPosition, &ZaloClient::settingsChanged);
+}
+
 void ZaloClient::setNotifySound(bool val) {
     if (m_notifySound != val) {
         m_notifySound = val;

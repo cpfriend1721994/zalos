@@ -1131,6 +1131,7 @@ void ZaloClient::loadSession() {
     m_antiPeeking = settings.value("settings/antiPeeking", false).toBool();
     m_hideStrangers = settings.value("settings/hideStrangers", false).toBool();
     m_conversationModel->setHideStrangers(m_hideStrangers);
+    m_rememberScrollPosition = settings.value("settings/rememberScrollPosition", true).toBool();
 
     m_blockTyping = settings.value("privacy/blockTyping", false).toBool();
     m_blockDelivered = settings.value("privacy/blockDelivered", false).toBool();
@@ -1162,6 +1163,7 @@ void ZaloClient::saveSession() {
     settings.setValue("settings/notifyWhileOpen", m_notifyWhileOpen);
     settings.setValue("settings/antiPeeking", m_antiPeeking);
     settings.setValue("settings/hideStrangers", m_hideStrangers);
+    settings.setValue("settings/rememberScrollPosition", m_rememberScrollPosition);
     settings.setValue("settings/defaultReaction", m_defaultReaction);
     settings.setValue("appearance/interfaceScale", m_interfaceScale);
     settings.setValue("settings/chatBackgroundMode", m_chatBackgroundMode);
@@ -1449,6 +1451,7 @@ void ZaloClient::logout(bool clearMedia) {
     m_brokenMedia.clear();
     ++m_brokenMediaRevision;
     m_scrollAnchors.clear();
+    m_scrollAnchorOrder.clear();
     m_downloadProgress.clear();
     resetFileStates();
     m_bankAccountList->apply(QVariantList{});
@@ -2514,12 +2517,18 @@ QVariantMap ZaloClient::nextVoiceAfter(const QString& msgId) const {
 
 void ZaloClient::setScrollAnchor(const QString& convId, const QString& msgId) {
     if (convId.isEmpty()) return;
-    if (msgId.isEmpty()) m_scrollAnchors.remove(convId);
-    else m_scrollAnchors.insert(convId, msgId);
+    m_scrollAnchorOrder.removeOne(convId);
+    if (msgId.isEmpty() || !m_rememberScrollPosition) {
+        m_scrollAnchors.remove(convId);
+        return;
+    }
+    m_scrollAnchors.insert(convId, msgId);
+    m_scrollAnchorOrder.append(convId);
+    while (m_scrollAnchorOrder.size() > kMaxScrollAnchors) m_scrollAnchors.remove(m_scrollAnchorOrder.takeFirst());
 }
 
 QString ZaloClient::scrollAnchor(const QString& convId) const {
-    return m_scrollAnchors.value(convId);
+    return m_rememberScrollPosition ? m_scrollAnchors.value(convId) : QString();
 }
 
 void ZaloClient::loadQuickMessages() {

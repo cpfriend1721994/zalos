@@ -189,6 +189,25 @@ private slots:
         QCOMPARE(client.hideStrangers(), false);
     }
 
+    void testScrollAnchorsBoundedAndToggle() {
+        ZaloClient client;
+        client.setRememberScrollPosition(true);
+        for (int i = 0; i <= ZaloClient::kMaxScrollAnchors; ++i)
+            client.setScrollAnchor(QStringLiteral("c%1").arg(i), QStringLiteral("m%1").arg(i));
+        QCOMPARE(client.scrollAnchor(QStringLiteral("c0")), QString());
+        QCOMPARE(client.scrollAnchor(QStringLiteral("c1")), QStringLiteral("m1"));
+        client.setScrollAnchor(QStringLiteral("c1"), QStringLiteral("m1b"));
+        client.setScrollAnchor(QStringLiteral("cx"), QStringLiteral("mx"));
+        QCOMPARE(client.scrollAnchor(QStringLiteral("c1")), QStringLiteral("m1b"));
+        QCOMPARE(client.scrollAnchor(QStringLiteral("c2")), QString());
+        client.setRememberScrollPosition(false);
+        QCOMPARE(client.scrollAnchor(QStringLiteral("c1")), QString());
+        client.setScrollAnchor(QStringLiteral("c1"), QStringLiteral("m1c"));
+        client.setRememberScrollPosition(true);
+        QCOMPARE(client.scrollAnchor(QStringLiteral("c1")), QString());
+        QCOMPARE(client.scrollAnchor(QStringLiteral("cx")), QString());
+    }
+
     void testConversationBarSettingsOrderAndStrangers() {
         ZaloClient client;
         client.setLoggedInForTesting(true);
@@ -215,6 +234,14 @@ private slots:
         QTRY_COMPARE(strangers->property("checked").toBool(), true);
         QVERIFY(QMetaObject::invokeMethod(strangers, "toggled", Q_ARG(bool, false)));
         QCOMPARE(client.hideStrangers(), false);
+        auto* remember = tab->findChild<QQuickItem*>(QStringLiteral("rememberScrollToggle"));
+        QVERIFY(remember);
+        QTRY_VERIFY(strangers->y() < remember->y());
+        client.setRememberScrollPosition(true);
+        QVERIFY(QMetaObject::invokeMethod(remember, "toggled", Q_ARG(bool, false)));
+        QCOMPARE(client.rememberScrollPosition(), false);
+        QTRY_COMPARE(remember->property("checked").toBool(), false);
+        client.setRememberScrollPosition(true);
     }
 
     void testSidebarTypeFilterStranger() {

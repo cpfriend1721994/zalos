@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.7.1] - 2026-12-23
 
+### Added
+
+- **Remember Reading Position Setting:** a new "Nhớ vị trí đang đọc khi chuyển hội thoại" switch in Settings → Conversations, on by default, controls whether a conversation reopens where you left off when you switch back to it. Zalos remembers this for the 30 most recently opened conversations and forgets it when you quit; turning the switch off forgets it right away.
+
 ### Changed
 
 - **Stronger High Contrast Themes:** in both high contrast themes, secondary text, hints, links, icons and dimmed labels are darker (or brighter on dark) so every label reads at least as clearly as the WCAG AAA level, and the chat, input and side areas are set further apart from each other.
