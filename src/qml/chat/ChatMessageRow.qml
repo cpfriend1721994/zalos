@@ -168,6 +168,8 @@ Item {
     readonly property bool isJumboEmoji: (msgRow.layoutFlags & ChatMessageRow.FlagJumbo) !== 0
     readonly property real maxBubble: Math.min(Theme.dp(560), Math.max(Theme.dp(120), msgRow.listWidth - Theme.dp(72)), Math.max(msgRow.listWidth * 0.7, Math.min(msgRow.listWidth - Theme.dp(112), Theme.dp(420))))
     readonly property bool isSearchHit: msgRow.searchFocusId !== "" && msgId === msgRow.searchFocusId
+    readonly property string translationState: ZaloClient.translator.revision >= 0 && msgRow.messageType === "text" && !msgRow.isRecalled
+                                              ? ZaloClient.translator.stateOf(msgRow.msgId) : ""
     function cardComponentFor(): Component {
         switch (msgRow.cardKind) {
         case ChatMessageRow.CardFile: return fileCardComponent;
@@ -924,6 +926,19 @@ Item {
                                 onLongPressed: {
                                     if (!msgRow.isRecalled && msgText.hoveredLink === "") msgRow.selectingText = true;
                                 }
+                            }
+                        }
+
+                        Loader {
+                            active: msgRow.translationState !== "" && msgText.visible
+                            visible: active
+                            Layout.fillWidth: true
+                            Layout.maximumWidth: bubbleRect.innerMax
+                            sourceComponent: ChatTranslationBlock {
+                                msgId: msgRow.msgId
+                                sourceText: msgRow.text
+                                translationState: msgRow.translationState
+                                maxWidth: bubbleRect.innerMax
                             }
                         }
                     }

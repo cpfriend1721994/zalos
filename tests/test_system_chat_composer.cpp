@@ -1,4 +1,5 @@
 #include "test_system_chat_support.h"
+#include "core/network/message_translator.h"
 
 class TestSystemChatComposer : public QObject {
     Q_OBJECT
@@ -114,6 +115,30 @@ private slots:
         QCOMPARE(client.mapProvider(), QStringLiteral("vietmap"));
         QCOMPARE(mapCombo->property("currentIndex").toInt(), 5);
         client.setMapProvider(QStringLiteral("google"));
+
+        auto* translateOff = tabItem->findChild<QQuickItem*>(QStringLiteral("translationOffOption"));
+        auto* translateEn = tabItem->findChild<QQuickItem*>(QStringLiteral("translationEnOption"));
+        auto* translateVi = tabItem->findChild<QQuickItem*>(QStringLiteral("translationViOption"));
+        QVERIFY(translateOff != nullptr && translateEn != nullptr && translateVi != nullptr);
+        auto selectedOption = [&]() {
+            QStringList names;
+            for (QQuickItem* option : {translateOff, translateEn, translateVi}) {
+                if (option->property("selected").toBool()) names << option->objectName();
+            }
+            return names.join(QLatin1Char(','));
+        };
+        client.translator()->restore(QStringLiteral("on"), QStringLiteral("vi"));
+        QCOMPARE(selectedOption(), QStringLiteral("translationViOption"));
+        QMetaObject::invokeMethod(translateEn, "chosen");
+        QCOMPARE(client.translator()->targetLanguage(), QStringLiteral("en"));
+        QCOMPARE(client.translator()->mode(), QStringLiteral("on"));
+        QCOMPARE(selectedOption(), QStringLiteral("translationEnOption"));
+        QMetaObject::invokeMethod(translateOff, "chosen");
+        QCOMPARE(client.translator()->mode(), QStringLiteral("off"));
+        QCOMPARE(selectedOption(), QStringLiteral("translationOffOption"));
+        QMetaObject::invokeMethod(translateVi, "chosen");
+        QCOMPARE(client.translator()->mode(), QStringLiteral("ask"));
+        QCOMPARE(selectedOption(), QStringLiteral("translationViOption"));
 
         QCOMPARE(client.conversationModel()->rowCount(), 0);
         auto* convs = client.conversationModel();

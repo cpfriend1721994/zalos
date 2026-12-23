@@ -25,6 +25,7 @@ public:
     struct Request {
         QString target;
         int sequence{0};
+        QByteArray body{};
     };
     using Responder = std::function<QByteArray(const Request&)>;
 
@@ -62,6 +63,8 @@ public:
     void setResponder(Responder responder) { m_responder = std::move(responder); }
 
     int total() const { return m_requests.size(); }
+
+    Request lastRequest() const { return m_requests.isEmpty() ? Request{} : m_requests.last(); }
 
     int count(const QString& needle) const {
         int n = 0;
@@ -101,6 +104,11 @@ private:
     }
 
     static void reply(QTcpSocket* socket, const QByteArray& body) {
+        if (body.startsWith("HTTP/1.1 ")) {
+            socket->write(body);
+            socket->disconnectFromHost();
+            return;
+        }
         socket->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "
                       + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body);
         socket->disconnectFromHost();
@@ -113,11 +121,12 @@ private:
         if (headerEnd < 0) return;
         const QByteArray headers = buffer.left(headerEnd);
         if (buffer.size() < headerEnd + 4 + contentLength(headers)) return;
-        m_buffers.remove(socket);
+        const QByteArray payload = m_buffers.take(socket);
         const int lineEnd = headers.indexOf("\r\n");
         const QByteArray firstLine = lineEnd < 0 ? headers : headers.left(lineEnd);
         const QList<QByteArray> parts = firstLine.split(' ');
-        const Request request{parts.size() > 1 ? QString::fromUtf8(parts.at(1)) : QString(), int(m_requests.size()) + 1};
+        const Request request{parts.size() > 1 ? QString::fromUtf8(parts.at(1)) : QString(), int(m_requests.size()) + 1,
+                              payload.mid(headerEnd + 4)};
         m_requests.append(request);
         const QByteArray body = m_responder ? m_responder(request) : jsonEnvelope(1);
         if (body.isNull()) {

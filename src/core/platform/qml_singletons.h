@@ -16,6 +16,7 @@
 #include "platform/shortcut_map.h"
 #include "platform/storage_manager.h"
 #include "network/bank_directory.h"
+#include "network/message_translator.h"
 #include "network/hidden_chats.h"
 #include "models/poll_view.h"
 #include "models/variant_row_model.h"
@@ -148,6 +149,12 @@ public:
 struct HiddenChatsForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Network::HiddenChats)
+    QML_ANONYMOUS
+};
+
+struct MessageTranslatorForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Network::MessageTranslator)
     QML_ANONYMOUS
 };
 

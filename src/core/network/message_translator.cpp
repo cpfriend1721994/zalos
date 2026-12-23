@@ -1,0 +1,252 @@
+#include "message_translator.h"
+
+#include "safe_network_access_manager.h"
+#include "timeouts.h"
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QUrlQuery>
+
+#include <array>
+#include <utility>
+
+namespace Zalos::Core::Network {
+
+namespace {
+
+constexpr qint64 kMaxReplyBytes = 1024 * 1024;
+constexpr int kMaxWebChars = 5000;
+
+struct LanguageName {
+    const char* code;
+    const char* vi;
+    const char* en;
+};
+
+constexpr std::array kLanguageNames{
+    LanguageName{"ar", "tiếng Ả Rập", "Arabic"},
+    LanguageName{"de", "tiếng Đức", "German"},
+    LanguageName{"en", "tiếng Anh", "English"},
+    LanguageName{"es", "tiếng Tây Ban Nha", "Spanish"},
+    LanguageName{"fr", "tiếng Pháp", "French"},
+    LanguageName{"hi", "tiếng Hindi", "Hindi"},
+    LanguageName{"id", "tiếng Indonesia", "Indonesian"},
+    LanguageName{"it", "tiếng Ý", "Italian"},
+    LanguageName{"ja", "tiếng Nhật", "Japanese"},
+    LanguageName{"km", "tiếng Khmer", "Khmer"},
+    LanguageName{"ko", "tiếng Hàn", "Korean"},
+    LanguageName{"lo", "tiếng Lào", "Lao"},
+    LanguageName{"ms", "tiếng Mã Lai", "Malay"},
+    LanguageName{"pt", "tiếng Bồ Đào Nha", "Portuguese"},
+    LanguageName{"ru", "tiếng Nga", "Russian"},
+    LanguageName{"th", "tiếng Thái", "Thai"},
+    LanguageName{"vi", "tiếng Việt", "Vietnamese"},
+    LanguageName{"zh", "tiếng Trung", "Chinese"},
+};
+
+QString baseLanguage(const QString& code) {
+    return code.section(QLatin1Char('-'), 0, 0).toLower();
+}
+
+QUrl withTarget(const QUrl& endpoint, const QString& target) {
+    QUrl url = endpoint;
+    QUrlQuery query(url);
+    query.addQueryItem(QStringLiteral("sl"), QStringLiteral("auto"));
+    query.addQueryItem(QStringLiteral("tl"), target);
+    url.setQuery(query);
+    return url;
+}
+
+}
+
+MessageTranslator::MessageTranslator(SaveFn save, QObject* parent)
+    : QObject(parent), m_save(std::move(save)),
+      m_primaryUrl(QStringLiteral("https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&dj=1")),
+      m_fallbackUrl(QStringLiteral("https://clients5.google.com/translate_a/t?client=dict-chrome-ex")) {}
+
+void MessageTranslator::restore(const QString& mode, const QString& target) {
+    m_mode = mode == QLatin1String("on") || mode == QLatin1String("off") ? mode : QStringLiteral("ask");
+    m_target = target == QLatin1String("en") ? target : QStringLiteral("vi");
+    emit settingsChanged();
+}
+
+void MessageTranslator::setMode(const QString& mode) {
+    if (m_mode == mode) return;
+    m_mode = mode;
+    if (m_save) m_save(QStringLiteral("settings/messageTranslation"), m_mode);
+    if (!enabled()) reset();
+    emit settingsChanged();
+}
+
+void MessageTranslator::setEnabled(bool enabled) {
+    if (enabled == this->enabled()) return;
+    setMode(enabled ? QStringLiteral("ask") : QStringLiteral("off"));
+}
+
+void MessageTranslator::acceptConsent() {
+    if (m_mode == QLatin1String("ask")) setMode(QStringLiteral("on"));
+}
+
+void MessageTranslator::setTargetLanguage(const QString& language) {
+    const QString normalized = language == QLatin1String("en") ? language : QStringLiteral("vi");
+    if (m_target == normalized) return;
+    m_target = normalized;
+    if (m_save) m_save(QStringLiteral("settings/messageTranslationTarget"), m_target);
+    reset();
+    emit settingsChanged();
+}
+
+void MessageTranslator::reset() {
+    const bool hadEntries = !m_entries.isEmpty();
+    m_entries.clear();
+    if (m_network) {
+        const QList<QNetworkReply*> replies = m_network->findChildren<QNetworkReply*>();
+        for (QNetworkReply* reply : replies) reply->abort();
+    }
+    if (hadEntries) touch();
+}
+
+void MessageTranslator::touch() {
+    ++m_revision;
+    emit changed();
+}
+
+void MessageTranslator::translate(const QString& msgId, const QString& text) {
+    if (m_mode != QLatin1String("on") || msgId.isEmpty() || text.trimmed().isEmpty()) return;
+    const QString state = stateOf(msgId);
+    if (state == QLatin1String("loading") || state == QLatin1String("done")) return;
+    Entry entry;
+    entry.token = ++m_nextToken;
+    const bool tooLong = text.size() > kMaxChars;
+    entry.state = tooLong ? QStringLiteral("toolong") : QStringLiteral("loading");
+    m_entries.remove(msgId);
+    m_entries.insert(msgId, entry);
+    touch();
+    if (!tooLong) request(msgId, entry.token, text, Endpoint::Primary);
+}
+
+void MessageTranslator::hide(const QString& msgId) {
+    if (m_entries.remove(msgId) > 0) touch();
+}
+
+QString MessageTranslator::stateOf(const QString& msgId) const {
+    return m_entries.value(msgId).state;
+}
+
+QString MessageTranslator::textOf(const QString& msgId) const {
+    return m_entries.value(msgId).text;
+}
+
+QString MessageTranslator::sourceOf(const QString& msgId) const {
+    return m_entries.value(msgId).source;
+}
+
+QString MessageTranslator::languageName(const QString& code, bool english) const {
+    const QString base = baseLanguage(code);
+    for (const LanguageName& name : kLanguageNames) {
+        if (base == QLatin1String(name.code)) return QString::fromUtf8(english ? name.en : name.vi);
+    }
+    return {};
+}
+
+QString MessageTranslator::webUrl(const QString& text) const {
+    QString shortened = text.left(kMaxWebChars);
+    if (!shortened.isEmpty() && shortened.back().isHighSurrogate()) shortened.chop(1);
+    return QStringLiteral("https://translate.google.com/?sl=auto&tl=") + m_target + QStringLiteral("&op=translate&text=")
+           + QString::fromLatin1(QUrl::toPercentEncoding(shortened));
+}
+
+std::optional<MessageTranslator::Translation> MessageTranslator::parsePrimary(const QByteArray& body) {
+    const QJsonObject root = QJsonDocument::fromJson(body).object();
+    Translation result;
+    const QJsonArray sentences = root.value(QLatin1String("sentences")).toArray();
+    for (const QJsonValue& sentence : sentences) {
+        result.text += sentence.toObject().value(QLatin1String("trans")).toString();
+    }
+    if (result.text.trimmed().isEmpty()) return std::nullopt;
+    result.source = root.value(QLatin1String("src")).toString();
+    return result;
+}
+
+std::optional<MessageTranslator::Translation> MessageTranslator::parseFallback(const QByteArray& body) {
+    const QJsonValue first = QJsonDocument::fromJson(body).array().at(0);
+    Translation result;
+    if (first.isArray()) {
+        const QJsonArray pair = first.toArray();
+        result.text = pair.at(0).toString();
+        result.source = pair.at(1).toString();
+    } else {
+        result.text = first.toString();
+    }
+    if (result.text.trimmed().isEmpty()) return std::nullopt;
+    return result;
+}
+
+void MessageTranslator::setEndpointsForTesting(const QUrl& primary, const QUrl& fallback) {
+    m_primaryUrl = primary;
+    m_fallbackUrl = fallback;
+}
+
+void MessageTranslator::request(const QString& msgId, quint64 token, const QString& text, Endpoint endpoint) {
+    if (!m_network) m_network = new SafeNetworkAccessManager(this);
+    QNetworkRequest request(withTarget(endpoint == Endpoint::Primary ? m_primaryUrl : m_fallbackUrl, m_target));
+    request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/x-www-form-urlencoded;charset=UTF-8"));
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+    request.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
+    request.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
+    request.setTransferTimeout(Timeouts::kRequestMs);
+    QNetworkReply* reply = m_network->post(request, QByteArrayLiteral("q=") + QUrl::toPercentEncoding(text));
+    connect(reply, &QNetworkReply::readyRead, reply, [reply]() {
+        if (reply->bytesAvailable() > kMaxReplyBytes) reply->abort();
+    });
+    connect(reply, &QNetworkReply::finished, this, [this, reply, msgId, token, text, endpoint]() {
+        reply->deleteLater();
+        handleReply(reply, msgId, token, text, endpoint);
+    });
+}
+
+void MessageTranslator::handleReply(QNetworkReply* reply, const QString& msgId, quint64 token, const QString& text,
+                                    Endpoint endpoint) {
+    if (m_entries.value(msgId).token != token) return;
+    const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    Entry result;
+    if (status == 429 || (status >= 300 && status < 400)) {
+        result.state = QStringLiteral("limited");
+        finish(msgId, token, result);
+        return;
+    }
+    std::optional<Translation> parsed;
+    if (reply->error() == QNetworkReply::NoError) {
+        const QByteArray body = reply->readAll();
+        parsed = endpoint == Endpoint::Primary ? parsePrimary(body) : parseFallback(body);
+    }
+    if (!parsed) {
+        if (endpoint == Endpoint::Primary && status > 0) {
+            request(msgId, token, text, Endpoint::Fallback);
+            return;
+        }
+        result.state = status > 0 ? QStringLiteral("failed") : QStringLiteral("offline");
+        finish(msgId, token, result);
+        return;
+    }
+    if (parsed->text.trimmed() == text.trimmed()) {
+        result.state = baseLanguage(parsed->source) == m_target ? QStringLiteral("same") : QStringLiteral("nothing");
+    } else {
+        result.state = QStringLiteral("done");
+        result.text = parsed->text.trimmed();
+        result.source = parsed->source;
+    }
+    finish(msgId, token, result);
+}
+
+void MessageTranslator::finish(const QString& msgId, quint64 token, const Entry& result) {
+    Entry entry = result;
+    entry.token = token;
+    m_entries.insert(msgId, entry);
+    touch();
+}
+
+}

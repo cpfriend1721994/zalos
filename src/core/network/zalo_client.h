@@ -45,6 +45,7 @@ Q_MOC_INCLUDE("network/business_tools.h")
 Q_MOC_INCLUDE("network/group_admin.h")
 Q_MOC_INCLUDE("network/hidden_chats.h")
 Q_MOC_INCLUDE("network/label_manager.h")
+Q_MOC_INCLUDE("network/message_translator.h")
 Q_MOC_INCLUDE("network/pin_board.h")
 Q_MOC_INCLUDE("network/sticker_store.h")
 Q_MOC_INCLUDE("network/update_controller.h")
@@ -81,7 +82,7 @@ class FileStateView; class ChatController; class NotificationCenterModel;
 namespace Zalos::Core::Sync { class MobileHistorySync; }
 namespace Zalos::Core::Network {
 class ZaloApiClient; class GroupAdmin; class LabelManager; class StickerStore; class PinBoard; class HiddenChats;
-class BusinessTools; class BankDirectory; class UpdateController;
+class BusinessTools; class BankDirectory; class MessageTranslator; class UpdateController;
 class ZaloSession;
 struct DeepLink;
 struct ServiceHooks;
@@ -115,6 +116,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(Zalos::Core::Platform::ScreenshotService* screenshot READ screenshot CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::BusinessTools* business READ business CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::BankDirectory* bankDirectory READ bankDirectory CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Network::MessageTranslator* translator READ translator CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::StickerStore* stickers READ stickers CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::EmojiCatalog* emojis READ emojis CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::PinBoard* pins READ pins CONSTANT FINAL)
@@ -1119,6 +1121,7 @@ public:
     Q_INVOKABLE void deleteBankAccount(int accountId, bool isDefault);
     Q_INVOKABLE int bankHintCount(const QString& text) const;
     BankDirectory* bankDirectory() const { return m_bankDirectory; }
+    MessageTranslator* translator() const { return m_translator; }
     Q_INVOKABLE void fetchConversationSharedMedia(const QString& convId);
     Q_INVOKABLE QVariantList sharedItemsForConversation(const QString& convId, const QString& kind, int limit = 60);
     static QString bankShortNameForBin(int bin);
@@ -1853,6 +1856,7 @@ private:
     qint64 m_linkedDevicesFetchedMs{0};
     bool m_linkedDevicesLoading{false};
     BankDirectory* m_bankDirectory{nullptr};
+    MessageTranslator* m_translator{nullptr};
     UpdateController* m_updates{nullptr};
     QVariantList m_blockedUsers;
     quint64 m_blockedFetchGen{0};

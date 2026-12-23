@@ -176,6 +176,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/network/bank_catalog.cpp
     src/core/network/bank_directory.h
     src/core/network/bank_directory.cpp
+    src/core/network/message_translator.h
+    src/core/network/message_translator.cpp
     src/core/network/bounded_hash.h
     src/core/network/hidden_chats.h
     src/core/network/hidden_chats.cpp
@@ -499,6 +501,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/DrawingBackgroundPopup.qml
         src/qml/chat/ChatReminderPopup.qml
         src/qml/chat/ChatMessageMenu.qml
+        src/qml/chat/ChatTranslationBlock.qml
         src/qml/chat/ChatContactCard.qml
         src/qml/chat/ChatLinkCard.qml
         src/qml/chat/ChatBankCard.qml
@@ -810,6 +813,7 @@ if(BUILD_TESTING)
 
     zalos_add_unit_test(test_protocol APP_DEFINES LIBS OpenSSL::Crypto ZLIB::ZLIB)
     zalos_add_unit_test(test_errors APP_DEFINES)
+    zalos_add_unit_test(test_message_translator NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network Qt6::Qml)
     zalos_add_unit_test(test_sync_v2 APP_DEFINES LIBS OpenSSL::Crypto PkgConfig::ZSTD)
 
     foreach(zalos_test IN ITEMS test_pc_transfer test_e2e test_qr_login test_mpris_bus test_fuzz test_spec)

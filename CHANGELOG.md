@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Translate Messages:** right-click a text message and choose "Dịch" to see its translation right under it, only on your screen. The text is sent to Google, so Zalos asks for your permission the first time. In Settings → Chat, choose Off, English or Vietnamese (#96).
 - **Remember Reading Position Setting:** a new "Nhớ vị trí đang đọc khi chuyển hội thoại" switch in Settings → Conversations, on by default, controls whether a conversation reopens where you left off when you switch back to it. Zalos forgets it when you quit; turning the switch off forgets it right away.
 - **Select a Range of Conversations:** while selecting several conversations, Shift+click selects everything up to the clicked row, and Shift+Up/Down extends or shrinks the selection.
 - **Cancel a File Download:** the download button on a file card turns into a cancel button while the file is downloading.

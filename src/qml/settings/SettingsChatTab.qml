@@ -654,4 +654,58 @@ ColumnLayout {
         }
     }
 
+    Rectangle {
+        antialiasing: true
+        Layout.fillWidth: true
+        Layout.preferredHeight: 1
+        color: ThemeManager.borderColor
+    }
+
+    SettingsRow {
+        id: translationRow
+        objectName: "translationRow"
+        title: I18n.t("Dịch tin nhắn", "Translate messages")
+        subtitle: ZaloClient.translator.enabled
+            ? I18n.t("Nhấn chuột phải vào tin nhắn để dịch. Tin bạn chọn dịch được gửi tới Google.",
+                     "Right-click a message to translate it. Messages you choose to translate are sent to Google.")
+            : I18n.t("Mục Dịch không hiện khi nhấn chuột phải vào tin nhắn.",
+                     "Translate is hidden from the message right-click menu.")
+
+        Flow {
+            objectName: "translationOptions"
+            Layout.preferredWidth: Math.min(Theme.dp(110) * 3 + Theme.dp(6) * 2, translationRow.width - Theme.dp(28))
+            spacing: Theme.dp(6)
+
+            SettingsSegmentedOption {
+                objectName: "translationOffOption"
+                width: Theme.dp(110)
+                label: I18n.t("Không dịch", "Off")
+                selected: !ZaloClient.translator.enabled
+                onChosen: ZaloClient.translator.enabled = false
+            }
+
+            SettingsSegmentedOption {
+                objectName: "translationEnOption"
+                width: Theme.dp(110)
+                label: I18n.t("Tiếng Anh", "English")
+                selected: ZaloClient.translator.enabled && ZaloClient.translator.targetLanguage === "en"
+                onChosen: {
+                    ZaloClient.translator.targetLanguage = "en";
+                    ZaloClient.translator.enabled = true;
+                }
+            }
+
+            SettingsSegmentedOption {
+                objectName: "translationViOption"
+                width: Theme.dp(110)
+                label: I18n.t("Tiếng Việt", "Vietnamese")
+                selected: ZaloClient.translator.enabled && ZaloClient.translator.targetLanguage === "vi"
+                onChosen: {
+                    ZaloClient.translator.targetLanguage = "vi";
+                    ZaloClient.translator.enabled = true;
+                }
+            }
+        }
+    }
+
 }

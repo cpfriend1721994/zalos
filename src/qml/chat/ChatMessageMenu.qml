@@ -24,6 +24,7 @@ ZPopupMenu {
     signal viewerRequested(string msgId)
     signal selectionRequested(string msgId)
     signal quickMessageRequested(string text)
+    signal translateRequested(string msgId, string text)
     signal saveImageRequested()
     signal saveFileRequested()
     signal deleteForEveryoneRequested(string msgId)
@@ -39,6 +40,10 @@ ZPopupMenu {
     readonly property bool inMyDocs: ZaloClient.currentConversationId === ZaloClient.myCloudId
     readonly property bool isBankCardSavable: messageMenu.messageType === "bankcard"
                                               && (messageMenu.messageBankAccount !== "" || messageMenu.messageBankBin > 0)
+    readonly property bool canTranslate: ZaloClient.translator.enabled && messageMenu.canCopy
+                                         && messageMenu.messageType === "text" && messageMenu.messageText !== ""
+    readonly property bool isTranslated: ZaloClient.translator.revision >= 0
+                                         && ZaloClient.translator.stateOf(messageMenu.msgId) === "done"
     readonly property bool hasMapSubmenu: messageMenu.messageType === "location" && messageMenu.messageHasCoords
 
     function buildBankPrefill(): string {
@@ -184,6 +189,17 @@ ZPopupMenu {
             icon: "copy"
             label: I18n.t("Sao chép", "Copy")
             onTriggered: { ZaloClient.copyText(messageMenu.messageText); messageMenu.close(); }
+        }
+        ZMenuRow {
+            objectName: "menuTranslateRow"
+            visible: messageMenu.canTranslate
+            icon: "translate"
+            label: messageMenu.isTranslated ? I18n.t("Ẩn bản dịch", "Hide translation") : I18n.t("Dịch", "Translate")
+            onTriggered: {
+                if (messageMenu.isTranslated) ZaloClient.translator.hide(messageMenu.msgId);
+                else messageMenu.translateRequested(messageMenu.msgId, messageMenu.messageText);
+                messageMenu.close();
+            }
         }
         ZMenuRow {
             objectName: "menuSaveBankRow"

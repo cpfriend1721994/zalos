@@ -240,6 +240,9 @@ Rectangle {
     property ZPopupMenu fontSizePopupItem: null
     property ZPopupMenu textColorPopupItem: null
     property ZConfirmDialog deleteEveryoneDialogItem: null
+    property ZConfirmDialog translateConsentDialogItem: null
+    property string translateMsgId: ""
+    property string translateText: ""
     property ZPopup quickMsgPopupItem: null
     property ZPopup reminderPopupItem: null
     property ZConfirmDialog createNoteDialogItem: null
@@ -322,6 +325,16 @@ Rectangle {
     function deleteEveryonePopup(): ZConfirmDialog {
         if (!root.deleteEveryoneDialogItem) root.deleteEveryoneDialogItem = deleteEveryoneDialogComponent.createObject(root, { parent: root }) as ZConfirmDialog;
         return root.deleteEveryoneDialogItem;
+    }
+    function requestTranslation(msgId: string, text: string): void {
+        if (ZaloClient.translator.mode !== "ask") {
+            ZaloClient.translator.translate(msgId, text);
+            return;
+        }
+        root.translateMsgId = msgId;
+        root.translateText = text;
+        if (!root.translateConsentDialogItem) root.translateConsentDialogItem = translateConsentDialogComponent.createObject(root, { parent: root }) as ZConfirmDialog;
+        root.translateConsentDialogItem.open();
     }
     function deleteSelectedPopup(): ZConfirmDialog {
         if (!root.deleteSelectedDialogItem) root.deleteSelectedDialogItem = deleteSelectedDialogComponent.createObject(root, { parent: root }) as ZConfirmDialog;
@@ -1903,6 +1916,7 @@ Rectangle {
             onViewerRequested: function(msgId: string): void { root.openViewer(msgId); }
             onSelectionRequested: function(msgId: string): void { selection.enter(msgId); }
             onQuickMessageRequested: function(text: string): void { root.openQuickMessageWithText(text); }
+            onTranslateRequested: function(msgId: string, text: string): void { root.requestTranslation(msgId, text); }
             onSaveImageRequested: saveImageDialog.open()
             onSaveFileRequested: saveFileDialog.open()
             onDeleteForEveryoneRequested: function(msgId: string): void {
@@ -1962,6 +1976,25 @@ Rectangle {
                 text: I18n.t("Tin nhắn sẽ bị xóa khỏi nhóm với tất cả thành viên.", "The message is removed from the group for every member.")
             }
             onAccepted: ZaloClient.deleteMessageForEveryone(root.deleteEveryoneMsgId)
+        }
+    }
+
+    Component {
+        id: translateConsentDialogComponent
+        ZConfirmDialog {
+            objectName: "translateConsentDialog"
+            title: I18n.t("Dịch tin nhắn bằng Google?", "Translate messages with Google?")
+            okText: I18n.t("Đồng ý và dịch", "Agree and translate")
+            ZText {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: I18n.t("Nội dung tin bạn chọn dịch sẽ được gửi tới Google. Zalos không gửi tin nào khác. Bạn có thể tắt trong Cài đặt → Trò chuyện.",
+                             "The text of messages you choose to translate is sent to Google. Zalos sends no other messages. You can turn this off in Settings → Chat.")
+            }
+            onAccepted: {
+                ZaloClient.translator.acceptConsent();
+                ZaloClient.translator.translate(root.translateMsgId, root.translateText);
+            }
         }
     }
 

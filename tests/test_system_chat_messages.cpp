@@ -1,4 +1,6 @@
 #include "test_system_chat_support.h"
+#include "core/network/message_translator.h"
+#include "test_support_loopback.h"
 
 class TestSystemChatMessages : public QObject {
     Q_OBJECT
@@ -88,6 +90,119 @@ private slots:
         const MessageItem c = parse(QJsonObject{{"latitude", "abc"}}, "");
         QVERIFY(c.href.isEmpty());
         QVERIFY(ZaloClient::isReparsedOnLoad("chat.location.new"));
+    }
+
+    void testMessageTranslationFlow() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("ChatTranslationBlock|ChatMessageMenu|ChatMessageRow|bound component")));
+        TestSupport::LoopbackApi api([](const auto&) {
+            return QByteArray(R"({"sentences":[{"trans":"Cuộc họp mẫu bắt đầu lúc chín giờ ngày mai."}],"src":"en"})");
+        });
+        Zalos::Core::Platform::AppSettings::removeKey(QStringLiteral("settings/messageTranslation"));
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setAppLanguage(QStringLiteral("vi"));
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setUserForTesting(QStringLiteral("u-tr"), QStringLiteral("Fixture Sender"), QString());
+        auto* translator = client.translator();
+        translator->setEndpointsForTesting(QUrl(api.baseUrl()), QUrl(api.baseUrl()));
+        const QString text = QStringLiteral("The fixture meeting starts at nine tomorrow.");
+        emit client.apiClient()->session()->messagesReceived(QJsonArray{QJsonObject{
+            {"msgId", "99710"}, {"cliMsgId", "99710"}, {"uidFrom", "u-tr"}, {"idTo", "u-me"}, {"msgType", "webchat"},
+            {"content", text}, {"ts", QString::number(QDateTime::currentMSecsSinceEpoch())}}}, false, true);
+        client.selectConversation(QStringLiteral("u-tr"), QStringLiteral("Fixture Sender"), QString());
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1100, 700);
+        TestSupport::waitForUiSettled(window, 800);
+        QCOMPARE(client.messageModel()->rowCount(), 1);
+        auto visibleItem = [window](const QString& name) -> QQuickItem* {
+            const auto items = window->findChildren<QQuickItem*>(name);
+            for (QQuickItem* item : items) if (item->isVisible()) return item;
+            QList<QQuickItem*> queue{window->contentItem()};
+            while (!queue.isEmpty()) {
+                QQuickItem* item = queue.takeFirst();
+                if (item->objectName() == name && item->isVisible()) return item;
+                queue.append(item->childItems());
+            }
+            return nullptr;
+        };
+        QQuickItem* row = visibleItem(QStringLiteral("messageRow"));
+        QVERIFY(row != nullptr);
+        const qreal plainHeight = row->height();
+        auto openMenu = [&]() {
+            QVariant info;
+            QMetaObject::invokeMethod(row, "menuInfo", Q_RETURN_ARG(QVariant, info));
+            QMetaObject::invokeMethod(row, "openMessageMenuRequested", Q_ARG(QQuickItem*, row), Q_ARG(QVariant, info),
+                                      Q_ARG(double, 80.0), Q_ARG(double, 10.0));
+            TestSupport::waitForUiSettled(window, 400);
+        };
+
+        openMenu();
+        QQuickItem* menuRow = visibleItem(QStringLiteral("menuTranslateRow"));
+        QVERIFY(menuRow != nullptr);
+        QCOMPARE(menuRow->property("label").toString(), QStringLiteral("Dịch"));
+        window->grabWindow().save(QStringLiteral("test_translate_menu.png"));
+        QMetaObject::invokeMethod(menuRow, "triggered");
+        TestSupport::waitForUiSettled(window, 400);
+        auto* dialog = window->findChild<QObject*>(QStringLiteral("translateConsentDialog"));
+        QVERIFY(dialog != nullptr);
+        QVERIFY(dialog->property("opened").toBool());
+        QCOMPARE(api.total(), 0);
+        window->grabWindow().save(QStringLiteral("test_translate_consent.png"));
+        QMetaObject::invokeMethod(dialog, "reject");
+        QCOMPARE(translator->mode(), QStringLiteral("ask"));
+        TestSupport::waitForUiSettled(window, 400);
+
+        openMenu();
+        menuRow = visibleItem(QStringLiteral("menuTranslateRow"));
+        QVERIFY(menuRow != nullptr);
+        QMetaObject::invokeMethod(menuRow, "triggered");
+        QMetaObject::invokeMethod(dialog, "accept");
+        QTRY_COMPARE(translator->stateOf(QStringLiteral("99710")), QStringLiteral("done"));
+        QCOMPARE(api.total(), 1);
+        TestSupport::waitForUiSettled(window, 600);
+        QQuickItem* translated = visibleItem(QStringLiteral("translationText"));
+        QVERIFY(translated != nullptr);
+        QCOMPARE(translated->property("text").toString(), QStringLiteral("Cuộc họp mẫu bắt đầu lúc chín giờ ngày mai."));
+        QCOMPARE(visibleItem(QStringLiteral("translationNote"))->property("text").toString(),
+                 QStringLiteral("Dịch từ tiếng Anh · Google"));
+        QVERIFY(row->height() > plainHeight);
+        window->grabWindow().save(QStringLiteral("test_translate_done.png"));
+
+        openMenu();
+        menuRow = visibleItem(QStringLiteral("menuTranslateRow"));
+        QVERIFY(menuRow != nullptr);
+        QCOMPARE(menuRow->property("label").toString(), QStringLiteral("Ẩn bản dịch"));
+        QMetaObject::invokeMethod(menuRow, "triggered");
+        QVERIFY(translator->stateOf(QStringLiteral("99710")).isEmpty());
+        TestSupport::waitForUiSettled(window, 400);
+        QVERIFY(visibleItem(QStringLiteral("translationText")) == nullptr);
+        QCOMPARE(row->height(), plainHeight);
+
+        translator->setEndpointsForTesting(QUrl(QStringLiteral("http://127.0.0.1:1")), QUrl(QStringLiteral("http://127.0.0.1:1")));
+        translator->translate(QStringLiteral("99710"), text);
+        QTRY_COMPARE(translator->stateOf(QStringLiteral("99710")), QStringLiteral("offline"));
+        TestSupport::waitForUiSettled(window, 400);
+        QVERIFY(visibleItem(QStringLiteral("translationRetry")) != nullptr);
+        QVERIFY(visibleItem(QStringLiteral("translationOpenWeb")) != nullptr);
+        window->grabWindow().save(QStringLiteral("test_translate_error.png"));
+
+        translator->setEnabled(false);
+        openMenu();
+        QVERIFY(visibleItem(QStringLiteral("translationNote")) == nullptr);
+        QVERIFY(visibleItem(QStringLiteral("menuTranslateRow")) == nullptr);
+        QVERIFY(visibleItem(QStringLiteral("menuReplyRow")) != nullptr);
+        Zalos::Core::Platform::AppSettings::removeKey(QStringLiteral("settings/messageTranslation"));
     }
 
     void testPollMessageRendersInChat() {

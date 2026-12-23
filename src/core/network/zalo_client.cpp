@@ -11,6 +11,7 @@
 #include "models/rich_composer.h"
 #include "models/text_fold.h"
 #include "network/bank_directory.h"
+#include "network/message_translator.h"
 #include "network/business_tools.h"
 #include "network/deep_link.h"
 #include "network/error_catalog.h"
@@ -518,6 +519,8 @@ void ZaloClient::wireSocialServices() {
     m_labelRows = new Views::LabelRowsView(m_labelManager, this);
     }
     m_bankDirectory = new BankDirectory(this);
+    m_translator = new MessageTranslator(
+        [](const QString& key, const QString& value) { Platform::AppSettings::setValue(key, value); }, this);
     m_bankAccountList = new Views::BankAccountListView(this);
     {
         BusinessTools::Hooks hooks{baseHooks()};
@@ -1123,6 +1126,8 @@ void ZaloClient::loadSession() {
                      || savedMap == QLatin1String("osm") || savedMap == QLatin1String("here")
                      || savedMap == QLatin1String("waze") || savedMap == QLatin1String("vietmap"))
                     ? savedMap : QStringLiteral("google");
+    m_translator->restore(settings.value("settings/messageTranslation").toString(),
+                          settings.value("settings/messageTranslationTarget").toString());
     m_showBusinessButton = settings.value("settings/showBusinessButton", true).toBool();
     m_showKikiButton = settings.value("settings/showKikiButton", true).toBool();
     m_hardwareAcceleration = Platform::RenderGuard::hardwareAccelerationEnabled();
@@ -1487,6 +1492,7 @@ void ZaloClient::logout(bool clearMedia) {
     m_voicePlayback->reset();
     m_groupAdmin->reset();
     m_pinBoard->reset();
+    m_translator->reset();
     m_labelManager->reset();
     m_compositeLookups.clear();
     m_compositeAsked.clear();
