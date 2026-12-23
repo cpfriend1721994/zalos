@@ -1360,7 +1360,8 @@ MessageModel::DerivedEntry MessageModel::buildDerived(const MessageItem& item) c
     entry.cardKind = cardKindOf(type);
     entry.layoutFlags = layoutFlagsOf(item, type, text, entry.cardKind);
     const bool plainLinkCard = type == QLatin1String("link") && !item.href.isEmpty();
-    entry.linkifiedText = plainLinkCard ? escapedHtml(text) : linkifyPlain(text);
+    const bool linkNote = plainLinkCard && !entry.extra.value(QStringLiteral("linkTitle")).toString().isEmpty();
+    entry.linkifiedText = plainLinkCard && !linkNote ? escapedHtml(text) : linkifyPlain(text);
     if (type == QLatin1String("link") || type == QLatin1String("ecard")) {
         const QString desc = entry.extra.value(QStringLiteral("desc")).toString();
         entry.linkifiedDesc = plainLinkCard ? escapedHtml(desc) : linkifyPlain(desc);

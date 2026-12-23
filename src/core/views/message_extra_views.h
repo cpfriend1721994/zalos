@@ -235,6 +235,7 @@ class MessageExtraView : public QObject {
     Q_PROPERTY(bool contactOfficial READ contactOfficial NOTIFY changed FINAL)
     Q_PROPERTY(QString linkDesc READ linkDesc NOTIFY changed FINAL)
     Q_PROPERTY(QString linkDomain READ linkDomain NOTIFY changed FINAL)
+    Q_PROPERTY(QString linkTitle READ linkTitle NOTIFY changed FINAL)
     Q_PROPERTY(bool hasCoords READ hasCoords NOTIFY changed FINAL)
     Q_PROPERTY(qreal lat READ lat NOTIFY changed FINAL)
     Q_PROPERTY(qreal lng READ lng NOTIFY changed FINAL)
@@ -283,6 +284,7 @@ public:
     bool contactOfficial() const { return m_map.value(QStringLiteral("official")).toBool(); }
     QString linkDesc() const { return m_map.value(QStringLiteral("desc")).toString(); }
     QString linkDomain() const { return m_map.value(QStringLiteral("domain")).toString(); }
+    QString linkTitle() const { return m_map.value(QStringLiteral("linkTitle")).toString(); }
     bool hasCoords() const { return m_map.value(QStringLiteral("hasCoords")).toBool(); }
     qreal lat() const { return m_map.value(QStringLiteral("lat")).toDouble(); }
     qreal lng() const { return m_map.value(QStringLiteral("lng")).toDouble(); }

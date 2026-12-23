@@ -12,6 +12,22 @@ ColumnLayout {
     property string mediaUrl
     property string text
     spacing: 4
+    readonly property bool hasNote: card.href !== "" && card.extra.linkTitle !== ""
+    Text {
+        id: linkCardNote
+        visible: card.hasNote
+        Layout.fillWidth: true
+        Layout.bottomMargin: 4
+        text: card.hasNote ? card.linkifiedText : ""
+        textFormat: Text.StyledText
+        linkColor: Theme.linkColor
+        onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
+        HoverHandler { cursorShape: linkCardNote.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
+        wrapMode: Text.Wrap
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontBody
+        color: ThemeManager.textColor
+    }
     Rectangle {
         id: linkPreviewBox
         visible: card.mediaUrl !== "" && linkPreviewImg.status !== Image.Error
@@ -38,7 +54,7 @@ ColumnLayout {
     Text {
         id: linkCardTitle
         Layout.fillWidth: true
-        text: card.href !== "" ? card.text : card.linkifiedText
+        text: card.hasNote ? card.extra.linkTitle : (card.href !== "" ? card.text : card.linkifiedText)
         textFormat: card.href !== "" ? Text.PlainText : Text.StyledText
         linkColor: Theme.linkColor
         onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
@@ -76,8 +92,8 @@ ColumnLayout {
         color: Theme.linkColor
     }
     TapHandler {
-        enabled: card.href !== ""
-        onTapped: ZaloClient.openLink(card.href, card.text, card.mediaUrl)
+        enabled: card.href !== "" && linkCardNote.hoveredLink === ""
+        onTapped: ZaloClient.openLink(card.href, card.hasNote ? card.extra.linkTitle : card.text, card.mediaUrl)
     }
     HoverHandler { cursorShape: card.href !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
 }

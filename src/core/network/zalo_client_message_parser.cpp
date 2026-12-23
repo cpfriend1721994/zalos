@@ -903,12 +903,17 @@ QString MessageParser::linkSummary(const QString& title) const {
 void MessageParser::recommendedLink() {
     const QString title = displayServerText(localizedServerNotice(obj.value("title").toString(), english));
     const QString href = ZaloClient::linkHrefOf(obj, objParams);
+    const QString mediaTitle = objParams.value(QLatin1String("mediaTitle")).toString().trimmed();
+    const QString src = objParams.value(QLatin1String("src")).toString().trimmed();
     item.messageType = QStringLiteral("link");
     item.href = href;
     item.mediaUrl = linkThumb();
-    item.text = title.isEmpty() ? href : title;
-    item.extra = {{"desc", linkSummary(title)}, {"domain", QUrl(href).host()}};
-    label = L("[Liên kết] ", "[Link] ") + item.text;
+    item.text = title.isEmpty() ? (mediaTitle.isEmpty() ? href : mediaTitle) : title;
+    const QString cardTitle = mediaTitle.isEmpty() ? item.text : mediaTitle;
+    item.extra = {{"desc", linkSummary(cardTitle)},
+                  {"domain", src.isEmpty() || src.contains(QLatin1Char('/')) ? QUrl(href).host() : src}};
+    if (cardTitle != item.text) item.extra.insert(QStringLiteral("linkTitle"), cardTitle);
+    label = L("[Liên kết] ", "[Link] ") + cardTitle;
 }
 
 bool MessageParser::handlePoll() {

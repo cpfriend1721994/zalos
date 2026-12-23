@@ -465,6 +465,17 @@ private slots:
         QCOMPARE(link.mediaUrl, QString("https://example.org/t.jpg"));
         QCOMPARE(link.extra.value("domain").toString(), QString("example.org"));
         QCOMPARE(link.extra.value("desc").toString(), QString("About the fixture"));
+        QVERIFY(!link.extra.contains("linkTitle"));
+
+        auto shared = client.toMessageItemForTesting(base("chat.recommended", QJsonObject{
+            {"action", "recommened.link"}, {"title", "https://short.example.org/x1"},
+            {"description", "1 Fixture Street, Fixture City"}, {"href", "https://short.example.org/x1"}, {"thumb", ""},
+            {"params", params({{"mediaTitle", "Fixture Place · Hotel"}, {"src", "www.example.org"}})}}), false);
+        QCOMPARE(shared.messageType, QString("link"));
+        QCOMPARE(shared.text, QString("https://short.example.org/x1"));
+        QCOMPARE(shared.extra.value("linkTitle").toString(), QString("Fixture Place · Hotel"));
+        QCOMPARE(shared.extra.value("desc").toString(), QString("1 Fixture Street, Fixture City"));
+        QCOMPARE(shared.extra.value("domain").toString(), QString("www.example.org"));
 
         auto call = client.toMessageItemForTesting(base("chat.recommended", QJsonObject{
             {"action", "recommened.calltime"}, {"title", "sendBubbleMessage"}, {"description", ""}, {"href", ""},
