@@ -1158,6 +1158,7 @@ Rectangle {
 
     ConversationContextMenus {
         id: convMenus
+        objectName: "conversationContextMenus"
         anchors.fill: root
         onSelectRequested: function(convId: string): void { convSelection.enter(convId); }
         onBulkFinished: convSelection.exit()

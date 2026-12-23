@@ -1519,6 +1519,57 @@ private slots:
         QCOMPARE(api.count(QStringLiteral("/api/social/group/members")), 4);
     }
 
+    void testConversationMuteOptionsLiveInASubmenu() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setInterfaceScalePercent(100);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 680);
+
+        QObject* menus = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((menus = window->findChild<QObject*>(QStringLiteral("conversationContextMenus"))) != nullptr, 3000);
+        QVERIFY(QMetaObject::invokeMethod(menus, "openConvMenu",
+            Q_ARG(QString, QStringLiteral("u-peer")), Q_ARG(bool, false), Q_ARG(bool, false), Q_ARG(bool, false),
+            Q_ARG(int, 0), Q_ARG(bool, false), Q_ARG(double, 120.0), Q_ARG(double, 120.0)));
+
+        QObject* parentRow = window->findChild<QObject*>(QStringLiteral("muteParentRow"));
+        QObject* subMenu = window->findChild<QObject*>(QStringLiteral("muteSubMenu"));
+        QObject* labelSub = window->findChild<QObject*>(QStringLiteral("labelSubMenu"));
+        QVERIFY(parentRow != nullptr && subMenu != nullptr && labelSub != nullptr);
+        QTRY_VERIFY(parentRow->property("visible").toBool());
+        QVERIFY(parentRow->property("hasSubmenu").toBool());
+        QVERIFY(!subMenu->property("visible").toBool());
+
+        QVERIFY(QMetaObject::invokeMethod(parentRow, "triggered"));
+        QTRY_VERIFY(subMenu->property("opened").toBool());
+        QVERIFY(!labelSub->property("visible").toBool());
+        auto* content = subMenu->property("contentItem").value<QQuickItem*>();
+        QVERIFY(content != nullptr);
+        QStringList labels;
+        QTRY_COMPARE_WITH_TIMEOUT(([&]() {
+            labels.clear();
+            for (QQuickItem* child : content->childItems()) {
+                const QString label = child->property("label").toString();
+                if (child->isVisible() && !label.isEmpty()) labels << label;
+            }
+            return labels.size();
+        }()), 4, 2000);
+        QVERIFY2(labels.contains(QStringLiteral("1 giờ")) || labels.contains(QStringLiteral("For 1 hour")), qPrintable(labels.join(u'|')));
+    }
+
     void testConversationInfoPanelNoOverlapAtHighScales() {
         ZaloClient client;
         ThemeManager themeMgr;

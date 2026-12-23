@@ -26,6 +26,7 @@ Item {
     property bool bulkAllArchived: false
     property int bulkLabelId: 0
     property bool labelForBulk: false
+    property bool muteForBulk: false
 
     signal selectRequested(string convId)
     signal bulkFinished()
@@ -86,6 +87,7 @@ Item {
     }
     function finishBulk(): void {
         labelSubMenu.close();
+        muteSubMenu.close();
         bulkMenu.close();
         menus.bulkFinished();
     }
@@ -146,6 +148,25 @@ Item {
         else PopupPlacement.placeSubMenuAt(labelSubMenu, convMenu.background, labelParentRow, overlay, overlap);
     }
 
+    function positionMuteSubMenu(): void {
+        const overlay = T.Overlay.overlay;
+        if (overlay === null) return;
+        const overlap = -Theme.dp(4);
+        if (menus.muteForBulk) PopupPlacement.placeSubMenuAt(muteSubMenu, bulkMenu.background, bulkMuteParentRow, overlay, overlap);
+        else PopupPlacement.placeSubMenuAt(muteSubMenu, convMenu.background, muteParentRow, overlay, overlap);
+    }
+
+    function openMuteSubMenu(forBulk: bool): void {
+        menus.muteForBulk = forBulk;
+        labelSubMenu.close();
+        const subOpened = muteSubMenu.opened;
+        menus.positionMuteSubMenu();
+        if (!subOpened) {
+            muteSubMenu.open();
+            menus.positionMuteSubMenu();
+        }
+    }
+
     function openLabelSubMenu(): void {
         menus.labelForBulk = false;
         menus.showLabelSubMenu();
@@ -157,11 +178,66 @@ Item {
     }
 
     function showLabelSubMenu(): void {
+        muteSubMenu.close();
         const subOpened = labelSubMenu.opened;
         menus.positionLabelSubMenu();
         if (!subOpened) {
             labelSubMenu.open();
             menus.positionLabelSubMenu();
+        }
+    }
+
+    ListModel {
+        id: muteOptionModel
+        ListElement { vi: "1 giờ"; en: "For 1 hour"; seconds: 3600 }
+        ListElement { vi: "4 giờ"; en: "For 4 hours"; seconds: 14400 }
+        ListElement { vi: "Đến 8 giờ sáng"; en: "Until 8 AM"; seconds: -2 }
+        ListElement { vi: "Cho đến khi mở lại"; en: "Until I turn it back on"; seconds: -1 }
+    }
+
+    ZPopupMenu {
+        id: muteSubMenu
+        objectName: "muteSubMenu"
+        parent: T.Overlay.overlay
+        onWidthChanged: if (muteSubMenu.opened) menus.positionMuteSubMenu()
+        onHeightChanged: if (muteSubMenu.opened) menus.positionMuteSubMenu()
+
+        ZHoverCloseTimer {
+            id: muteSubLeaveTimer
+            triggerHovered: menus.muteForBulk ? bulkMuteParentHover.hovered : muteParentHover.hovered
+            menuHovered: muteSubHover.hovered
+            onCloseRequested: muteSubMenu.close()
+        }
+        function scheduleClose(): void {
+            muteSubLeaveTimer.restart();
+        }
+
+        contentItem: ColumnLayout {
+            spacing: Theme.dp(2)
+            HoverHandler {
+                id: muteSubHover
+                onHoveredChanged: if (!muteSubHover.hovered) muteSubLeaveTimer.restart()
+            }
+            Repeater {
+                model: muteSubMenu.opened ? muteOptionModel : null
+                ZMenuRow {
+                    id: muteChoice
+                    required property string vi
+                    required property string en
+                    required property int seconds
+                    label: I18n.t(muteChoice.vi, muteChoice.en)
+                    onTriggered: {
+                        if (menus.muteForBulk) {
+                            ZaloClient.muteConversationsFor(menus.bulkIds, muteChoice.seconds);
+                            menus.finishBulk();
+                            return;
+                        }
+                        ZaloClient.muteConversationFor(menus.menuConvId, muteChoice.seconds);
+                        muteSubMenu.close();
+                        convMenu.close();
+                    }
+                }
+            }
         }
     }
 
@@ -222,7 +298,7 @@ Item {
 
     ZPopupMenu {
         id: convMenu
-        onClosed: labelSubMenu.close()
+        onClosed: { labelSubMenu.close(); muteSubMenu.close(); }
         height: Math.min(convMenuCol.implicitHeight + topPadding + bottomPadding, Math.max(Theme.dp(140), menus.height - Theme.dp(24)))
 
         contentItem: Flickable {
@@ -267,22 +343,19 @@ Item {
                     label: I18n.t("Bật thông báo", "Unmute")
                     onTriggered: { ZaloClient.muteConversationFor(menus.menuConvId, 0); convMenu.close(); }
                 }
-                ListModel {
-                    id: muteOptionModel
-                    ListElement { vi: "Tắt thông báo 1 giờ"; en: "Mute for 1 hour"; seconds: 3600 }
-                    ListElement { vi: "Tắt thông báo 4 giờ"; en: "Mute for 4 hours"; seconds: 14400 }
-                    ListElement { vi: "Tắt đến 8 giờ sáng"; en: "Mute until 8 AM"; seconds: -2 }
-                    ListElement { vi: "Tắt cho đến khi mở lại"; en: "Mute until I turn it back on"; seconds: -1 }
-                }
-                Repeater {
-                    model: convMenu.opened ? muteOptionModel : null
-                    ZMenuRow {
-                        required property string vi
-                        required property string en
-                        required property int seconds
-                        visible: menus.menuConvMuted !== true
-                        label: I18n.t(vi, en)
-                        onTriggered: { ZaloClient.muteConversationFor(menus.menuConvId, seconds); convMenu.close(); }
+                ZMenuRow {
+                    id: muteParentRow
+                    objectName: "muteParentRow"
+                    visible: menus.menuConvMuted !== true
+                    label: I18n.t("Tắt thông báo", "Mute")
+                    hasSubmenu: true
+                    onTriggered: menus.openMuteSubMenu(false)
+                    HoverHandler {
+                        id: muteParentHover
+                        onHoveredChanged: {
+                            if (muteParentHover.hovered) menus.openMuteSubMenu(false);
+                            else muteSubMenu.scheduleClose();
+                        }
                     }
                 }
                 ZMenuRow {
@@ -345,7 +418,10 @@ Item {
     ZPopupMenu {
         id: bulkMenu
         objectName: "bulkConversationMenu"
-        onClosed: if (menus.labelForBulk) labelSubMenu.close()
+        onClosed: {
+            if (menus.labelForBulk) labelSubMenu.close();
+            if (menus.muteForBulk) muteSubMenu.close();
+        }
         height: Math.min(bulkMenuCol.implicitHeight + topPadding + bottomPadding, Math.max(Theme.dp(140), menus.height - Theme.dp(24)))
 
         contentItem: Flickable {
@@ -387,14 +463,19 @@ Item {
                     label: I18n.t("Bật thông báo", "Unmute")
                     onTriggered: { ZaloClient.muteConversationsFor(menus.bulkIds, 0); menus.finishBulk(); }
                 }
-                Repeater {
-                    model: bulkMenu.opened && !menus.bulkAllMuted ? muteOptionModel : null
-                    ZMenuRow {
-                        required property string vi
-                        required property string en
-                        required property int seconds
-                        label: I18n.t(vi, en)
-                        onTriggered: { ZaloClient.muteConversationsFor(menus.bulkIds, seconds); menus.finishBulk(); }
+                ZMenuRow {
+                    id: bulkMuteParentRow
+                    objectName: "bulkMuteParentRow"
+                    visible: !menus.bulkAllMuted
+                    label: I18n.t("Tắt thông báo", "Mute")
+                    hasSubmenu: true
+                    onTriggered: menus.openMuteSubMenu(true)
+                    HoverHandler {
+                        id: bulkMuteParentHover
+                        onHoveredChanged: {
+                            if (bulkMuteParentHover.hovered) menus.openMuteSubMenu(true);
+                            else muteSubMenu.scheduleClose();
+                        }
                     }
                 }
                 ZMenuDivider {
