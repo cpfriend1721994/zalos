@@ -44,7 +44,7 @@
     <release version="1.7.1" date="2026-12-23">
       <description>
         <p>The button that jumps to the newest message stands out more, the pinned message bar is calmer, in-conversation search results stand apart, and saved screenshots and drawn-on photos get the date and time in their file name.</p>
-        <p>Text messages can be translated into Vietnamese or English from the right-click menu, using Google after you agree.</p>
+        <p>Text messages can be translated into 12 languages from the right-click menu, using Google after you agree.</p>
         <p>All pictures of an album can be saved at once, and saved pictures are JPG files that open in other apps.</p>
         <p>With hardware acceleration on, graphics memory is released while the window is hidden or minimized, and less video memory is used while it is open.</p>
       </description>
