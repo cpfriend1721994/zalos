@@ -13,6 +13,14 @@ Rectangle {
     readonly property real listWidth: Math.max(Theme.dp(260), Math.min(Theme.sidebarWidth, Math.round((Window.window ? Window.window.width : 1000) * 0.34)))
     readonly property bool showSections: root.activeCategory !== "invites" && root.activeCategory !== "deleted"
     property string invitesTab: "received"
+    property string inviteUserId: ""
+    property string inviteUserName: ""
+    function openAddToGroups(uid: string, name: string): void {
+        root.inviteUserId = uid;
+        root.inviteUserName = name;
+        addToGroupsLoader.wanted = true;
+        if (addToGroupsLoader.item) (addToGroupsLoader.item as AddToGroupsPopup).openFor(uid, name);
+    }
     readonly property bool showingSentRequests: root.activeCategory === "invites" && root.invitesTab === "sent"
     function subTabCount(k: string): int {
         if (k === "received") return ZaloClient.contactModel.inviteCount;
@@ -693,6 +701,9 @@ Rectangle {
                                 onClicked: ZaloClient.openConversationWithContact(contactRow.id, contactRow.name, contactRow.avatarUrl)
                             }
                             readonly property bool isInvite: contactRow.category === "invites"
+                            readonly property bool canShareCard: !contactRow.isGroup && !contactRow.isInvite
+                                                                 && contactRow.category !== "deleted" && contactRow.id !== ZaloClient.myCloudId
+                            readonly property bool canInvite: contactRow.canShareCard && contactRow.category !== "oa"
                             height: isInvite ? Math.max(Theme.dp(76), contactRowLayout.implicitHeight + Theme.dp(16)) : Theme.dp(64)
 
                             RowLayout {
@@ -791,6 +802,24 @@ Rectangle {
                                     visible: active
                                     sourceComponent: Row {
                                         spacing: Theme.dp(4)
+
+                                        ContactActionButton {
+                                            objectName: "contactAddToGroups"
+                                            visible: contactRow.canInvite
+                                            iconName: "add_to_group"
+                                            tipText: I18n.t("Thêm vào nhóm", "Add to groups")
+                                            reusing: contactRow.reusing
+                                            onActivated: root.openAddToGroups(contactRow.id, contactRow.name)
+                                        }
+
+                                        ContactActionButton {
+                                            objectName: "contactShareCard"
+                                            visible: contactRow.canShareCard
+                                            iconName: "contact_card"
+                                            tipText: I18n.t("Chia sẻ danh thiếp", "Share contact card")
+                                            reusing: contactRow.reusing
+                                            onActivated: ZaloClient.openShareCard(contactRow.id, contactRow.name)
+                                        }
 
                                         ContactActionButton {
                                             visible: contactRow.id !== ZaloClient.myCloudId && !contactRow.isGroup
@@ -999,5 +1028,13 @@ Rectangle {
                 }
             }
         }
+    }
+
+    Loader {
+        id: addToGroupsLoader
+        property bool wanted: false
+        active: wanted
+        source: active ? Qt.resolvedUrl("../modals/AddToGroupsPopup.qml") : ""
+        onLoaded: (item as AddToGroupsPopup).openFor(root.inviteUserId, root.inviteUserName)
     }
 }

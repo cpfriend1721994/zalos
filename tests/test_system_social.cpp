@@ -2408,6 +2408,104 @@ private slots:
         checkChildren(contentItem);
     }
 
+    void testContactRowInviteAndShareActions() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        const auto contact = [](const QString& id, const QString& name, const QString& category) {
+            Zalos::Core::Models::ContactItem c;
+            c.id = id;
+            c.name = name;
+            c.category = category;
+            c.isGroup = category == QLatin1String("groups");
+            c.memberCount = c.isGroup ? 5 : 0;
+            return c;
+        };
+        client.contactModel()->setContacts({
+            contact(QStringLiteral("u-friend"), QStringLiteral("Fixture Friend With A Longer Name"), QStringLiteral("friends")),
+            contact(QStringLiteral("u-stranger"), QStringLiteral("Fixture Stranger"), QStringLiteral("strangers")),
+            contact(QStringLiteral("u-oa"), QStringLiteral("Fixture Official"), QStringLiteral("oa")),
+            contact(QStringLiteral("u-deleted"), QStringLiteral("Fixture Deleted"), QStringLiteral("deleted")),
+            contact(QStringLiteral("g-one"), QStringLiteral("Fixture Group"), QStringLiteral("groups")),
+        });
+
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
+        QQmlComponent comp(&engine);
+        comp.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("ContactsView"));
+        QVERIFY2(comp.isReady(), qPrintable(comp.errorString()));
+
+        QQuickWindow win;
+        win.resize(960, 640);
+        std::unique_ptr<QObject> viewObj(comp.create());
+        auto* viewItem = qobject_cast<QQuickItem*>(viewObj.get());
+        QVERIFY(viewItem != nullptr);
+        viewItem->setParentItem(win.contentItem());
+        viewItem->setSize(win.size());
+        win.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&win));
+
+        std::function<QQuickItem*(QQuickItem*, const QString&)> findShown = [&](QQuickItem* item, const QString& name) -> QQuickItem* {
+            if (!item || !item->isVisible()) return nullptr;
+            if (item->objectName() == name) return item;
+            for (QQuickItem* child : item->childItems()) {
+                if (auto* found = findShown(child, name)) return found;
+            }
+            return nullptr;
+        };
+        const auto centerOf = [](QQuickItem* item) {
+            return item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
+        };
+        const auto hoverRow = [&](const QString& category) {
+            QTest::mouseMove(&win, QPoint(2, 2));
+            client.contactModel()->setCategoryFilter(category);
+            QTest::qWait(50);
+            QQuickItem* row = findShown(viewItem, QStringLiteral("contactListRow"));
+            if (row) QTest::mouseMove(&win, centerOf(row));
+            QTest::qWait(50);
+            return row;
+        };
+        const auto shows = [&](const QString& name) { return findShown(viewItem, name) != nullptr; };
+        const QString invite = QStringLiteral("contactAddToGroups");
+        const QString share = QStringLiteral("contactShareCard");
+
+        QVERIFY(hoverRow(QStringLiteral("groups")) != nullptr);
+        QVERIFY(!shows(invite) && !shows(share));
+        QVERIFY(hoverRow(QStringLiteral("deleted")) != nullptr);
+        QVERIFY(!shows(invite) && !shows(share));
+        QVERIFY(hoverRow(QStringLiteral("oa")) != nullptr);
+        QVERIFY(!shows(invite) && shows(share));
+        QVERIFY(hoverRow(QStringLiteral("strangers")) != nullptr);
+        QVERIFY(shows(invite) && shows(share));
+        QVERIFY(hoverRow(QStringLiteral("friends")) != nullptr);
+        QVERIFY(shows(invite) && shows(share));
+        win.grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_contact_row_actions.png"));
+
+        QTest::mouseClick(&win, Qt::LeftButton, Qt::NoModifier, centerOf(findShown(viewItem, share)));
+        QCOMPARE(client.ui()->forwardMode(), QStringLiteral("card"));
+        QCOMPARE(client.ui()->forwardCardUid(), QStringLiteral("u-friend"));
+        QVERIFY(client.currentConversationId().isEmpty());
+
+        win.resize(360, 640);
+        viewItem->setSize(win.size());
+        QQuickItem* row = hoverRow(QStringLiteral("friends"));
+        QVERIFY(row != nullptr);
+        QQuickItem* inviteButton = findShown(viewItem, invite);
+        QVERIFY(inviteButton != nullptr);
+        QVERIFY(inviteButton->mapToItem(row, QPointF(0, 0)).x() >= 100.0);
+        win.grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_contact_row_actions_small.png"));
+
+        QTest::mouseClick(&win, Qt::LeftButton, Qt::NoModifier, centerOf(inviteButton));
+        QObject* popup = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((popup = viewItem->findChild<QObject*>(QStringLiteral("addToGroupsPopup"))) != nullptr, 3000);
+        QTRY_VERIFY_WITH_TIMEOUT(popup->property("opened").toBool(), 3000);
+        QCOMPARE(popup->property("userId").toString(), QStringLiteral("u-friend"));
+        QVERIFY(client.currentConversationId().isEmpty());
+    }
+
     void testLinkedDevicesParsingAndAextFallback() {
         TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request& r) {
             if (!r.target.contains(QStringLiteral("/api/devices/linked"))) return TestSupport::jsonEnvelope(1);
