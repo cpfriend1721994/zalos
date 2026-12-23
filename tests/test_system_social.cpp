@@ -1,4 +1,5 @@
 #include "test_system_support.h"
+#include "test_settle.h"
 #include "media/media_utils.h"
 #include "views/avatar_views.h"
 #include "models/poll_view.h"
@@ -1911,6 +1912,185 @@ private slots:
         QTest::qWait(300);
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/test_group_info_long_roster_bottom.png"));
         if (client.ui()->showConversationInfo()) client.ui()->toggleConversationInfo();
+    }
+
+    void testReminderDetailAndFlatInfoSections() {
+        const double due = double(QDateTime(QDate(2024, 3, 5), QTime(12, 0)).toMSecsSinceEpoch());
+        const QJsonObject reminder{{"id", "rem-1"}, {"creatorId", "u-m00"}, {"emoji", QStringLiteral("⏰")}, {"startTime", due},
+            {"params", QJsonObject{{"title", "Fixture reminder with a long title that wraps over several lines inside the narrow dialog card"}}},
+            {"responseMem", QJsonObject{{"acceptMember", 12}, {"rejectMember", 0}, {"myResp", 0}}}};
+        QJsonArray joined;
+        for (int i = 0; i < 12; ++i) joined.append(QStringLiteral("u-m%1").arg(i, 2, 10, QLatin1Char('0')));
+        TestSupport::LoopbackApi api([reminder, joined](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("listResponseEvent")))
+                return TestSupport::jsonEnvelope(0, QJsonObject{{"acceptMember", joined}, {"rejectMember", QJsonArray{}}});
+            if (r.target.contains(QStringLiteral("getReminder"))) return TestSupport::jsonEnvelope(0, reminder);
+            if (r.target.contains(QStringLiteral("listReminder"))) return TestSupport::jsonEnvelope(0, QJsonArray{reminder});
+            return TestSupport::jsonEnvelope(0, QJsonArray{});
+        });
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setInterfaceScalePercent(100);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        QJsonArray memVer;
+        for (int i = 0; i < 14; ++i) memVer.append(QStringLiteral("u-m%1_0").arg(i, 2, 10, QLatin1Char('0')));
+        memVer.append(QStringLiteral("u-me_2"));
+        client.applyGroupInfoForTesting(QJsonObject{{"g-flat", QJsonObject{
+            {"name", "Fixture Flat Group"}, {"totalMember", 15}, {"creatorId", "u-m00"},
+            {"adminIds", QJsonArray{"u-me"}}, {"memVerList", memVer}}}});
+        const QString conv = QStringLiteral("g-flat");
+        client.selectConversation(conv, QStringLiteral("Fixture Flat Group"), QString());
+        QTRY_COMPARE_WITH_TIMEOUT(client.reminders().size(), 1, 3000);
+        QVector<MessageItem> items;
+        for (int i = 0; i < 9; ++i) {
+            MessageItem item;
+            item.id = QString::number(73000 + i);
+            item.cliMsgId = item.id;
+            item.senderId = QStringLiteral("u-m01");
+            item.ts = QDateTime(QDate(2024, i < 4 ? 2 : 3, 10 + i), QTime(9, 30)).toMSecsSinceEpoch();
+            if (i % 3 == 0) {
+                item.messageType = QStringLiteral("file");
+                item.text = QStringLiteral("fixture-report-%1.pdf").arg(i);
+                item.href = QStringLiteral("https://files.example.invalid/%1.pdf").arg(i);
+                item.fileSize = 48000 + i;
+            } else if (i % 3 == 1) {
+                item.messageType = QStringLiteral("image");
+                item.mediaUrl = QStringLiteral("https://media.example.invalid/%1.jpg").arg(i);
+            } else {
+                item.messageType = QStringLiteral("text");
+                item.text = QStringLiteral("https://link.example.invalid/page/%1").arg(i);
+            }
+            items.append(item);
+        }
+        client.messageModel()->mergeMessages(conv, items);
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 680);
+        QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1040, 1000);
+        if (!client.ui()->showConversationInfo()) client.ui()->toggleConversationInfo();
+        TestSupport::waitForUiSettled(window, 400);
+        for (const char* section : {"reminders", "members", "media", "files", "links"}) {
+            client.ui()->openConversationInfoSection(QString::fromLatin1(section));
+            TestSupport::waitForUiSettled(window, 400);
+            QVERIFY(window->findChild<QQuickItem*>(QStringLiteral("infoDetailBack")) != nullptr);
+            window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_info_detail_%1.png").arg(QString::fromLatin1(section)));
+        }
+
+        client.openReminderDetail(QStringLiteral("rem-1"));
+        QObject* dialog = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((dialog = window->findChild<QObject*>(QStringLiteral("reminderDetailDialog"))) != nullptr
+                                 && dialog->property("opened").toBool(), 3000);
+        auto* content = dialog->property("contentItem").value<QQuickItem*>();
+        QVERIFY(content != nullptr);
+        const auto item = [window](const char* name) { return window->findChild<QQuickItem*>(QString::fromLatin1(name)); };
+        QTRY_VERIFY_WITH_TIMEOUT(item("reminderMore") != nullptr && item("reminderMore")->isVisible(), 3000);
+        TestSupport::waitForUiSettled(window, 400);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_reminder_detail.png"));
+        auto* accept = item("reminderAccept");
+        auto* reject = item("reminderReject");
+        QVERIFY(accept != nullptr && reject != nullptr);
+        QVERIFY(qAbs(accept->width() - reject->width()) <= 1.0);
+        auto* emoji = item("reminderDetailEmoji");
+        auto* title = item("reminderDetailTitle");
+        QVERIFY(emoji != nullptr && title != nullptr);
+        QVERIFY(title->height() > emoji->height());
+        QVERIFY(qAbs(emoji->mapToItem(content, QPointF()).y() - title->mapToItem(content, QPointF()).y()) <= 4.0);
+        QCOMPARE(dialog->property("visiblePeople").toInt(), 7);
+        QCOMPARE(dialog->property("acceptedShown").toInt(), 7);
+        QCOMPARE(dialog->property("hiddenPeople").toInt(), 5);
+        QVERIFY(!item("reminderPeople")->property("overflowing").toBool());
+        dialog->setProperty("peopleExpanded", true);
+        TestSupport::waitForUiSettled(window, 200);
+        QCOMPARE(dialog->property("acceptedShown").toInt(), 12);
+        QVERIFY(item("reminderPeople")->property("overflowing").toBool());
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_reminder_detail_all.png"));
+        dialog->setProperty("peopleExpanded", false);
+        for (const char* name : {"reminderEdit", "reminderDelete"}) QVERIFY(item(name) != nullptr);
+        window->resize(360, 480);
+        TestSupport::waitForUiSettled(window, 400);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_reminder_detail_small.png"));
+        QVERIFY(dialog->property("height").toDouble() <= 480.0);
+        QVERIFY(dialog->property("visiblePeople").toInt() >= 3);
+        client.closeReminderDetail();
+        if (client.ui()->showConversationInfo()) client.ui()->toggleConversationInfo();
+    }
+
+    void testPollDialogFitsContent() {
+        const auto option = [](int id, const char* text, const QJsonArray& voters) {
+            return QJsonObject{{"option_id", id}, {"content", text}, {"votes", voters.size()}, {"voted", false}, {"voters", voters}};
+        };
+        const QJsonObject poll{{"poll_id", 9901}, {"question", "Fixture poll question"}, {"creator", "u-a"}, {"num_vote", 3},
+                               {"options", QJsonArray{option(1, "Option A", {"u-a", "u-b"}), option(2, "Option B", {"u-c"})}}};
+        QJsonObject closedPoll = poll;
+        closedPoll["poll_id"] = 9902;
+        closedPoll["closed"] = true;
+        bool serveClosed = false;
+        TestSupport::LoopbackApi api([poll, closedPoll, &serveClosed](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/poll/detail"))) return TestSupport::jsonEnvelope(0, serveClosed ? closedPoll : poll);
+            return TestSupport::jsonEnvelope(0, QJsonArray{});
+        });
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setInterfaceScalePercent(100);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        client.setGroupForTesting(QStringLiteral("g-poll-fit"), QStringLiteral("Fixture Poll Group"), QString());
+        client.selectConversation(QStringLiteral("g-poll-fit"), QStringLiteral("Fixture Poll Group"), QString());
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 680);
+        for (const bool voters : {false, true}) {
+            client.openPollDialog(9901, QStringLiteral("g-poll-fit"), voters);
+            QQuickItem* card = nullptr;
+            QTRY_VERIFY_WITH_TIMEOUT((card = window->findChild<QQuickItem*>(QStringLiteral("pollVoteCard"))) != nullptr, 3000);
+            QTRY_VERIFY_WITH_TIMEOUT(client.pollObject(9901)->property("loaded").toBool(), 3000);
+            TestSupport::waitForUiSettled(window, 400);
+            window->grabWindow().save(voters ? QStringLiteral(ZALOS_BUILD_DIR "/ui_poll_voters.png") : QStringLiteral(ZALOS_BUILD_DIR "/ui_poll_dialog.png"));
+            QVERIFY2(card->height() > 150 && card->height() < 460, qPrintable(QString::number(card->height())));
+            if (!voters) {
+                auto* actions = window->findChild<QQuickItem*>(QStringLiteral("pollActions"));
+                QVERIFY(actions != nullptr && actions->isVisible());
+                auto* share = window->findChild<QQuickItem*>(QStringLiteral("pollShareButton"));
+                QVERIFY(share != nullptr && share->isVisible());
+                QVERIFY(share->mapToItem(card, QPointF()).y() < 50);
+                QVERIFY(qAbs(actions->mapToItem(card, QPointF(actions->width() / 2, 0)).x() - card->width() / 2) <= 1.5);
+            }
+            auto* openBadge = window->findChild<QQuickItem*>(QStringLiteral("modalTitleBadge"));
+            QVERIFY(openBadge != nullptr && !openBadge->isVisible());
+            client.closePollDialog();
+            QTest::qWait(100);
+        }
+        serveClosed = true;
+        client.openPollDialog(9902, QStringLiteral("g-poll-fit"));
+        QTRY_VERIFY_WITH_TIMEOUT(client.pollObject(9902)->property("loaded").toBool(), 3000);
+        QCOMPARE(client.pollObject(9902)->property("lockReason").toString(), QStringLiteral("closed"));
+        QQuickItem* badge = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((badge = window->findChild<QQuickItem*>(QStringLiteral("modalTitleBadge"))) != nullptr && badge->isVisible(), 3000);
+        TestSupport::waitForUiSettled(window, 400);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_poll_closed.png"));
+        client.closePollDialog();
+        QTest::qWait(100);
     }
 
     void testMutualGroupsFitAtScales() {

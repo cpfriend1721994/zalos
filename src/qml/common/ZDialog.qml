@@ -7,6 +7,8 @@ import Zalos
 ZPopup {
     id: root
     property string title: ""
+    property string headerIcon: ""
+    property bool headerDivider: false
     property bool titleCentered: false
     property real titlePixelSize: Theme.fontTitle
     property bool showClose: true
@@ -14,6 +16,7 @@ ZPopup {
     property real cornerRadius: Theme.radiusLarge
     property real contentSpacing: Theme.dp(14)
     default property alias content: body.data
+    property alias headerTrailing: trailingSlot.data
 
     modal: true
     padding: Theme.dp(22)
@@ -39,6 +42,13 @@ ZPopup {
                 Layout.preferredHeight: Theme.dp(32)
             }
 
+            ZIcon {
+                visible: root.headerIcon !== ""
+                name: root.headerIcon
+                size: 20
+                color: Theme.zaloBlue
+            }
+
             ZText {
                 Layout.fillWidth: true
                 visible: root.title !== ""
@@ -47,6 +57,12 @@ ZPopup {
                 horizontalAlignment: root.titleCentered ? Text.AlignHCenter : Text.AlignLeft
                 font.pixelSize: root.titlePixelSize
                 font.weight: Font.DemiBold
+            }
+
+            RowLayout {
+                id: trailingSlot
+                visible: trailingSlot.children.length > 0
+                spacing: Theme.dp(4)
             }
 
             ZIconButton {
@@ -59,6 +75,14 @@ ZPopup {
                 tooltip: I18n.t("Đóng", "Close")
                 onClicked: root.close()
             }
+        }
+
+        Rectangle {
+            antialiasing: true
+            visible: root.headerDivider
+            Layout.fillWidth: true
+            Layout.preferredHeight: 1
+            color: ThemeManager.dividerColor
         }
     }
 }

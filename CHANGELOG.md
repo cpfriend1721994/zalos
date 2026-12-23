@@ -11,13 +11,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Remember Reading Position Setting:** a new "Nhớ vị trí đang đọc khi chuyển hội thoại" switch in Settings → Conversations, on by default, controls whether a conversation reopens where you left off when you switch back to it. Zalos remembers this for the 30 most recently opened conversations and forgets it when you quit; turning the switch off forgets it right away.
+- **Remember Reading Position Setting:** a new "Nhớ vị trí đang đọc khi chuyển hội thoại" switch in Settings → Conversations, on by default, controls whether a conversation reopens where you left off when you switch back to it. Zalos forgets it when you quit; turning the switch off forgets it right away.
+- **Select a Range of Conversations:** while selecting several conversations, Shift+click selects everything up to the clicked row, and Shift+Up/Down extends or shrinks the selection.
+- **Cancel a File Download:** the download button on a file card turns into a cancel button while the file is downloading.
+- **Giant Text Size:** the text size menu has a new "Chữ rất lớn" option, and text sizes and colours set in the Zalo phone app now show in the chat.
 
 ### Changed
 
+- **Redesigned Reminder Window:** opening a reminder now shows a window in the same style as polls, sized to its content, with edit, delete and close as icons at the top. Join and Decline have equal width and the one you chose is highlighted. Up to 7 people are listed, and "Xem thêm" shows the rest in a scrolling list.
+- **Tidier Poll Window:** the poll window now fits its content instead of always being tall, sharing to the group is an icon next to the close button, and the separate Close button is gone. A closed or expired poll shows a small badge next to the title instead of a line of text.
+- **Flatter Conversation Details:** the full lists of reminders, members, photos, files and links use the same spacing, icons and text sizes as the conversation info panel, and files and links are grouped by month. Reminder delete buttons appear when you point at a row, and each empty list explains what will show up there.
+- **Icons in Conversation and Filter Menus:** every action in the conversation right-click menu, the conversation filter menu and the label menu now has an icon, the mute and label submenus are only as wide as their text, "Chọn nhiều tin nhắn" moves to the top of the message menu, and Share has its own icon. "Chuyển vào Hội thoại khác" is now "Chuyển sang mục Khác".
+- **Menu Opens on Hover:** pointing at the + button next to the search box opens its menu, the same as the filter button.
+- **Clearer Settings for Navigation and Chat:** the label switch now sits under Kiki, its style choices appear only when it is on, options you have not chosen no longer draw a border, and the line beside the Settings menu matches the other lines.
+- **More Room for the Chat:** the conversation list and the conversation info panel are 10 dp narrower, and the info panel no longer leaves a gap for its scroll bar.
+- **Standard Light Theme Contrast:** the chat background of the Standard light theme is now as dark as in the High contrast theme, with darker secondary text, so messages stand out more. With a custom accent colour, your own messages are lighter in light themes.
+- **Window Outline:** the thin line around the window takes the colour of the title bar, and is hidden when Zalos draws its own window frame.
+- **Copied Messages Include the Time:** copying several selected messages now puts the date, time and sender in front of each one.
 - **Stronger High Contrast Themes:** in both high contrast themes, secondary text, hints, links, icons and dimmed labels are darker (or brighter on dark) so every label reads at least as clearly as the WCAG AAA level, and the chat, input and side areas are set further apart from each other.
 - **Easier-to-Spot Latest Messages Button:** the round button that jumps back to the newest message is now filled with the main button colour and carries a larger arrow, so it stands out over the conversation.
-- **Calmer Pinned Message Bar:** the pinned message bar now uses the same background as messages from other people instead of a darker band, so it draws less attention while still standing apart from the chat title bar without a line. The expanded list of pinned messages and the My Documents filter bar follow the same colour, and the list's "Thu gọn" button now has the same size, look and place as the "+n ghim" button that opens it.
+- **Calmer Pinned Message Bar:** the pinned message bar now uses a quiet background close to the chat title bar in every theme, so it draws less attention while still standing apart from the chat title bar without a line. The expanded list of pinned messages and the My Documents filter bar follow the same colour, and the list's "Thu gọn" button now has the same size, look and place as the "+n ghim" button that opens it.
 - **Mute Options in a Submenu:** right-clicking a conversation, or several selected ones, now shows a single "Tắt thông báo" row that opens a small submenu with the four mute durations, the same way "Phân loại" works, so the menu is shorter.
 - **Fewer Lines in Menus and Conversation Info:** menus no longer draw a line before Log out, Report, Delete and other destructive actions, the conversation right-click menu keeps only the line under "Select conversations", and the conversation info panel separates its sections with space instead of lines. The screenshot menu drops its title, since each option already says what it does.
 - **View Profile Pictures From Conversation Info:** the picture at the top of the conversation info panel is larger and easier to see, the name sits a little further from its edit button, and in a one-to-one conversation clicking it now opens it in the media viewer, the same as for groups. If the person has no picture, it still opens their profile.
@@ -30,6 +43,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Voice Messages Sent to the Wrong Conversation:** switching conversations, locking Zalos or signing out while recording now cancels the recording. Before, the recording bar stayed on screen in the new conversation, but sending it went to the previous one.
+- **Mentions Badge After Restart:** the @ badge and the mentions filter now come back after you restart Zalos, instead of disappearing until someone mentions you again.
+- **Pinning in Busy Groups:** pinning or unpinning a message right after someone else changed the pinned list now retries once by itself instead of failing.
+- **Endless Reconnecting:** when Zalo refuses the current session, Zalos now waits longer between tries and tells you to sign in again, instead of reconnecting over and over.
+- **Safer File Downloads:** files in messages are only downloaded from Zalo servers, and a message can no longer make Zalos copy a file from your own computer.
 - **Link Previews Show the Page Title:** links shared from the Zalo phone app, such as a Google Maps place, now show the page title under the message, for example the place name, rating and type, followed by its address and site name, the same as on the phone. Before, the card repeated the raw link as its title and left the page title out. Copying, searching and replying still use the message text as sent.
 - **Menus Behind Settings and the Media Viewer:** opening Settings or another dialog, or the photo and video viewer, now closes any open menu, and moving the mouse over the left navigation bar behind them no longer pops up its menus over the window in front.
 - **Clean Exit on Log Out or Shut Down:** when the desktop asks Zalos to close, for example when you log out or shut down, it now quits the same way as choosing Quit from the tray, so the latest messages and settings are saved first.

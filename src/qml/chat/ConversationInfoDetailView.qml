@@ -113,6 +113,19 @@ Item {
         }
     }
 
+    component MonthHeader: ZText {
+        id: monthHeader
+        required property string section
+        objectName: "infoMonthHeader"
+        height: monthHeader.section !== "" ? Theme.dp(28) : 0
+        leftPadding: Theme.dp(4)
+        verticalAlignment: Text.AlignVCenter
+        text: monthHeader.section
+        font.pixelSize: Theme.fontCaption
+        font.weight: Font.DemiBold
+        color: ThemeManager.secondaryTextColor
+    }
+
     onSectionChanged: {
         detail.searchOpen = false;
         detail.searchQuery = "";
@@ -126,7 +139,7 @@ Item {
         Rectangle {
             id: detailHeader
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.dp(52)
+            Layout.preferredHeight: Theme.dp(48)
             color: ThemeManager.surfaceColor
 
             RowLayout {
@@ -143,11 +156,17 @@ Item {
                     onClicked: detail.backRequested()
                 }
 
+                ZIcon {
+                    visible: !detail.searchOpen
+                    name: detail.emptyIcon
+                    size: 16
+                    color: Theme.zaloBlue
+                }
+
                 ZText {
                     visible: !detail.searchOpen
                     Layout.fillWidth: true
                     text: detail.sectionTitle + " (" + detail.displayCount + ")"
-                    font.pixelSize: Theme.fontSubtitle
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
@@ -228,8 +247,8 @@ Item {
                 id: remindersList
                 visible: detail.section === "reminders" && detail.filteredModel.count > 0
                 anchors.fill: parent
-                anchors.margins: Theme.dp(10)
-                spacing: Theme.dp(4)
+                anchors.leftMargin: Theme.dp(12)
+                spacing: Theme.dp(2)
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 reuseItems: true
@@ -240,17 +259,21 @@ Item {
                     required property string title
                     required property real startTime
                     required property string id
-                    width: remindersList.width
+                    width: remindersList.width - Theme.dp(12)
                     height: Math.max(Theme.dp(44), remCol.implicitHeight + Theme.dp(10))
                     radius: Theme.dp(6)
                     color: remHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                    HoverHandler { id: remHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: ZaloClient.openReminderDetail(remItem.id) }
+                    HoverHandler { id: remHover }
+                    MouseArea {
+                        anchors.fill: remItem
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: ZaloClient.openReminderDetail(remItem.id)
+                    }
                     RowLayout {
                         id: remCol
                         anchors.fill: parent
-                        anchors.leftMargin: Theme.dp(10)
-                        anchors.rightMargin: Theme.dp(6)
+                        anchors.leftMargin: Theme.dp(4)
+                        anchors.rightMargin: Theme.dp(4)
                         spacing: Theme.dp(8)
                         ZIcon { name: "reminder"; size: 16; color: ThemeManager.iconColor }
                         ColumnLayout {
@@ -265,6 +288,8 @@ Item {
                                 onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
                                 HoverHandler { cursorShape: remDetailTitle.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
                                 wrapMode: Text.WordWrap
+                                maximumLineCount: 3
+                                elide: Text.ElideRight
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontBody
                                 color: ThemeManager.textColor
@@ -281,6 +306,7 @@ Item {
                             Layout.preferredWidth: Theme.dp(26)
                             Layout.preferredHeight: Theme.dp(26)
                             radius: width / 2
+                            opacity: remHover.hovered || InputActivity.touchActive ? 1 : 0
                             color: remDelMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                             ZIcon { anchors.centerIn: parent; name: "trash"; size: 14; color: Theme.badgeRed }
                             MouseArea {
@@ -299,7 +325,7 @@ Item {
                 id: membersList
                 visible: detail.section === "members" && detail.filteredModel.count > 0
                 anchors.fill: parent
-                anchors.margins: Theme.dp(10)
+                anchors.leftMargin: Theme.dp(12)
                 spacing: Theme.dp(2)
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -320,8 +346,8 @@ Item {
                     readonly property bool memberIsMe: memberItem.isMe
                     readonly property bool canManage: !memberItem.memberIsMe
                         && (detail.myRole === "owner" || (detail.myRole === "admin" && memberItem.memberRole === "member"))
-                    width: membersList.width
-                    height: Math.max(Theme.dp(46), memberRow.implicitHeight + Theme.dp(8))
+                    width: membersList.width - Theme.dp(12)
+                    height: Math.max(Theme.dp(44), memberRow.implicitHeight + Theme.dp(8))
                     radius: Theme.dp(6)
                     color: memberHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     HoverHandler { id: memberHover }
@@ -329,11 +355,11 @@ Item {
                     RowLayout {
                         id: memberRow
                         anchors.fill: parent
-                        anchors.leftMargin: Theme.dp(6)
-                        anchors.rightMargin: Theme.dp(6)
-                        spacing: Theme.dp(10)
+                        anchors.leftMargin: Theme.dp(4)
+                        anchors.rightMargin: Theme.dp(4)
+                        spacing: Theme.dp(8)
                         ZAvatar {
-                            size: 34
+                            size: 32
                             avatarUrl: memberItem.memberAvatar
                             name: memberItem.memberName
                             showStatusDot: false
@@ -386,8 +412,8 @@ Item {
                 id: mediaGrid
                 visible: detail.section === "media" && detail.filteredModel.count > 0
                 anchors.fill: parent
-                anchors.margins: Theme.dp(12)
-                anchors.rightMargin: Theme.dp(12) - mediaGrid.gap
+                anchors.leftMargin: Theme.dp(16)
+                anchors.rightMargin: Theme.dp(16) - mediaGrid.gap
                 readonly property int cols: 4
                 readonly property int gap: Theme.dp(4)
                 cellWidth: Math.floor(width / cols)
@@ -444,13 +470,15 @@ Item {
                 id: filesList
                 visible: detail.section === "files" && detail.filteredModel.count > 0
                 anchors.fill: parent
-                anchors.margins: Theme.dp(10)
-                spacing: Theme.dp(4)
+                anchors.leftMargin: Theme.dp(12)
+                spacing: Theme.dp(2)
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 reuseItems: true
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                 model: detail.section === "files" ? detail.filteredModel : null
+                section.property: "monthText"
+                section.delegate: MonthHeader {}
                 delegate: Rectangle {
                     id: fileItem
                     required property string title
@@ -461,21 +489,21 @@ Item {
                     readonly property string metaText: fileItem.fileSizeText !== "" && fileItem.timeText !== ""
                                                        ? fileItem.fileSizeText + " · " + fileItem.timeText
                                                        : fileItem.fileSizeText + fileItem.timeText
-                    width: filesList.width
-                    height: Theme.dp(52)
+                    width: filesList.width - Theme.dp(12)
+                    height: Theme.dp(48)
                     radius: Theme.dp(6)
                     color: fileMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: Theme.dp(8)
-                        anchors.rightMargin: Theme.dp(10)
-                        spacing: Theme.dp(10)
+                        anchors.leftMargin: Theme.dp(4)
+                        anchors.rightMargin: Theme.dp(4)
+                        spacing: Theme.dp(8)
                         Rectangle {
                             id: fileTypeTile
                             objectName: "infoFileTypeTile"
                             Layout.preferredWidth: Theme.dp(32)
-                            Layout.preferredHeight: Theme.dp(38)
-                            radius: Theme.dp(5)
+                            Layout.preferredHeight: Theme.dp(32)
+                            radius: Theme.dp(4)
                             color: Theme.fileTypeColor(fileItem.ext)
                             ZText {
                                 anchors.centerIn: parent
@@ -521,22 +549,24 @@ Item {
                 id: linksList
                 visible: detail.section === "links" && detail.filteredModel.count > 0
                 anchors.fill: parent
-                anchors.margins: Theme.dp(10)
-                spacing: Theme.dp(4)
+                anchors.leftMargin: Theme.dp(12)
+                spacing: Theme.dp(2)
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 reuseItems: true
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                 model: detail.section === "links" ? detail.filteredModel : null
+                section.property: "monthText"
+                section.delegate: MonthHeader {}
                 delegate: Rectangle {
                     id: linkItem
                     required property string title
                     required property string url
                     required property string thumb
                     readonly property bool showPreview: detail.linkPreviews && linkItem.thumb !== "" && linkPreviewImg.status !== Image.Error
-                    width: linksList.width
+                    width: linksList.width - Theme.dp(12)
                     height: (linkItem.showPreview ? linkPreviewBox.height + Theme.dp(6) : 0)
-                            + Math.max(Theme.dp(46), linkCol.implicitHeight + Theme.dp(10))
+                            + Math.max(Theme.dp(44), linkCol.implicitHeight + Theme.dp(10))
                     radius: Theme.dp(6)
                     color: linkMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     Rectangle {
@@ -546,9 +576,9 @@ Item {
                         anchors.top: linkItem.top
                         anchors.left: linkItem.left
                         anchors.right: linkItem.right
-                        anchors.topMargin: Theme.dp(6)
-                        anchors.leftMargin: Theme.dp(6)
-                        anchors.rightMargin: Theme.dp(6)
+                        anchors.topMargin: Theme.dp(4)
+                        anchors.leftMargin: Theme.dp(4)
+                        anchors.rightMargin: Theme.dp(4)
                         height: Math.round(width * 9 / 16)
                         radius: Theme.dp(6)
                         color: Theme.mediaPlaceholder
@@ -566,11 +596,11 @@ Item {
                         anchors.left: linkItem.left
                         anchors.right: linkItem.right
                         anchors.bottom: linkItem.bottom
-                        height: Math.max(Theme.dp(46), linkCol.implicitHeight + Theme.dp(10))
-                        anchors.leftMargin: Theme.dp(10)
-                        anchors.rightMargin: Theme.dp(10)
-                        spacing: Theme.dp(10)
-                        ZIcon { name: "link"; size: 16; color: Theme.zaloBlue }
+                        height: Math.max(Theme.dp(44), linkCol.implicitHeight + Theme.dp(10))
+                        anchors.leftMargin: Theme.dp(4)
+                        anchors.rightMargin: Theme.dp(4)
+                        spacing: Theme.dp(8)
+                        ZIcon { name: "link"; size: 16; color: ThemeManager.iconColor }
                         ColumnLayout {
                             id: linkCol
                             Layout.fillWidth: true

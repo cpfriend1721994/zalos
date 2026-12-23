@@ -5,6 +5,7 @@
 #include "text_fold.h"
 
 #include <QDateTime>
+#include <QLocale>
 #include <QUrl>
 
 #include <algorithm>
@@ -215,7 +216,7 @@ QVector<int> diffItemRoles(const ConversationSharedItem& a, const ConversationSh
     if (a.fileSize != b.fileSize) roles << ConversationSharedModel::FileSizeRole;
     if (a.fileSizeText != b.fileSizeText) roles << ConversationSharedModel::FileSizeTextRole;
     if (a.timestamp != b.timestamp) {
-        roles << ConversationSharedModel::TimestampRole << ConversationSharedModel::StartTimeRole;
+        roles << ConversationSharedModel::TimestampRole << ConversationSharedModel::StartTimeRole << ConversationSharedModel::MonthTextRole;
     }
     if (a.repeat != b.repeat) roles << ConversationSharedModel::RepeatRole;
     if (a.isVideo != b.isVideo) roles << ConversationSharedModel::IsVideoRole;
@@ -271,6 +272,7 @@ QVariant ConversationSharedModel::data(const QModelIndex& index, int role) const
     case RepeatRole: return item.repeat;
     case IsVideoRole: return item.isVideo;
     case IsMeRole: return item.isMe;
+    case MonthTextRole: return formatMonthText(item.timestamp, m_english);
     default: return {};
     }
 }
@@ -298,7 +300,8 @@ QHash<int, QByteArray> ConversationSharedModel::roleNames() const {
         {StartTimeRole, "startTime"},
         {RepeatRole, "repeat"},
         {IsVideoRole, "isVideo"},
-        {IsMeRole, "isMe"}
+        {IsMeRole, "isMe"},
+        {MonthTextRole, "monthText"}
     };
     return kRoles;
 }
@@ -308,7 +311,7 @@ void ConversationSharedModel::setEnglish(bool english) {
     m_english = english;
     emit englishChanged();
     if (!m_items.isEmpty()) {
-        emit dataChanged(index(0), index(int(m_items.size()) - 1), {TimeTextRole});
+        emit dataChanged(index(0), index(int(m_items.size()) - 1), {TimeTextRole, MonthTextRole});
     }
 }
 
@@ -539,6 +542,13 @@ QString ConversationSharedModel::formatDueText(double timestampMs, bool english)
     const bool overdue = timestampMs < double(QDateTime::currentMSecsSinceEpoch());
     if (english) return (overdue ? QStringLiteral("Overdue ") : QStringLiteral("Due ")) + text;
     return (overdue ? QStringLiteral("Quá hạn ") : QStringLiteral("Hạn ")) + text;
+}
+
+QString ConversationSharedModel::formatMonthText(double timestampMs, bool english) {
+    if (timestampMs < kEpochFloorMs) return {};
+    const QDate date = QDateTime::fromMSecsSinceEpoch(qint64(timestampMs)).date();
+    if (english) return QLocale(QLocale::English).toString(date, QStringLiteral("MMMM yyyy"));
+    return QStringLiteral("Tháng %1, %2").arg(date.month()).arg(date.year());
 }
 
 QString ConversationSharedModel::extractExtension(const QString& title, const QString& url) {

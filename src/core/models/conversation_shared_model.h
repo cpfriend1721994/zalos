@@ -70,7 +70,8 @@ public:
         StartTimeRole,
         RepeatRole,
         IsVideoRole,
-        IsMeRole
+        IsMeRole,
+        MonthTextRole
     };
 
     explicit ConversationSharedModel(QObject* parent = nullptr);
@@ -100,6 +101,7 @@ public:
     static QString formatFileSizeText(double bytes);
     static QString formatTimestampText(double timestampMs);
     static QString formatDueText(double timestampMs, bool english);
+    static QString formatMonthText(double timestampMs, bool english);
     static QString extractExtension(const QString& title, const QString& url);
 
 signals:

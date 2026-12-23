@@ -8,6 +8,7 @@ ZSurface {
 
     property string title: ""
     property string headerIcon: ""
+    property string titleBadge: ""
     property bool showHeader: true
     property bool showClose: true
     property bool headerDivider: false
@@ -58,11 +59,36 @@ ZSurface {
             }
 
             ZText {
+                id: titleText
                 Layout.fillWidth: true
+                Layout.maximumWidth: card.titleBadge !== "" ? Math.ceil(titleText.implicitWidth) : card.width
                 text: card.title
                 font.pixelSize: Theme.fontTitle
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
+            }
+
+            Rectangle {
+                id: badgePill
+                objectName: "modalTitleBadge"
+                visible: card.titleBadge !== ""
+                Layout.preferredWidth: badgeText.implicitWidth + Theme.dp(16)
+                Layout.preferredHeight: Theme.dp(20)
+                radius: Theme.dp(10)
+                color: ThemeManager.inputFillColor
+                ZText {
+                    id: badgeText
+                    anchors.centerIn: badgePill
+                    text: card.titleBadge
+                    font.pixelSize: Theme.fontCaption
+                    font.weight: Font.DemiBold
+                    color: ThemeManager.secondaryTextColor
+                }
+            }
+
+            Item {
+                visible: badgePill.visible
+                Layout.fillWidth: true
             }
 
             RowLayout {

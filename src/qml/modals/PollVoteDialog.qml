@@ -62,9 +62,9 @@ Item {
         if (root.hasChange && root.canVote) discardConfirm.open();
         else ZaloClient.closePollDialog();
     }
+    readonly property string statusBadge: root.lockReason === "closed" ? I18n.t("Đã đóng", "Closed")
+        : (root.lockReason === "expired" ? I18n.t("Đã hết hạn", "Ended") : "")
     function reasonText(): string {
-        if (root.lockReason === "closed") return I18n.t("Bình chọn đã đóng", "This poll is closed");
-        if (root.lockReason === "expired") return I18n.t("Bình chọn đã hết hạn", "This poll has ended");
         if (root.lockReason === "after_vote") return I18n.t("Không thể thay đổi bình chọn", "You can't change your vote");
         return "";
     }
@@ -82,15 +82,30 @@ Item {
     ZModalCard {
         id: card
         width: Math.min(root.width - Theme.dp(32), Theme.dp(480))
-        height: Math.min(root.height - Theme.dp(40), Theme.dp(640))
+        height: Math.min(root.height - Theme.dp(40), card.contentImplicitHeight + card.contentMargins * 2)
+        objectName: "pollVoteCard"
         title: root.votersPage
                ? I18n.t(root.voterCount + " người bình chọn", root.voterCount + " voters")
                : I18n.t("Bình chọn", "Poll")
+        titleBadge: root.votersPage ? "" : root.statusBadge
         contentMargins: 18
         closeLayoutSize: Theme.dp(28)
         headerDivider: true
         headerDividerColor: ThemeManager.dividerColor
         onCloseRequested: root.requestClose()
+        headerTrailing: [
+            ZIconButton {
+                objectName: "pollShareButton"
+                visible: root.loaded && !root.votersPage
+                Layout.preferredWidth: Theme.dp(28)
+                Layout.preferredHeight: Theme.dp(28)
+                iconName: "share"
+                iconSize: 16
+                iconColor: ThemeManager.secondaryTextColor
+                tooltip: I18n.t("Gửi vào nhóm", "Share to group")
+                onClicked: ZaloClient.sharePoll(root.pollId)
+            }
+        ]
         headerLeading: [
             Rectangle {
                 visible: root.votersPage
@@ -125,6 +140,7 @@ Item {
             visible: !root.loaded
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.preferredHeight: Theme.dp(140)
             ColumnLayout {
                 anchors.centerIn: parent
                 spacing: Theme.dp(10)
@@ -144,6 +160,8 @@ Item {
             visible: root.loaded
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.preferredHeight: !root.votersPage ? voteColumn.implicitHeight
+                                    : (root.canViewVoters ? Math.max(Theme.dp(160), votersList.contentHeight) : votersHiddenText.implicitHeight)
             currentIndex: root.votersPage ? 1 : 0
 
             ZScrollView {
@@ -152,6 +170,7 @@ Item {
                 contentWidth: availableWidth
 
                 ColumnLayout {
+                    id: voteColumn
                     width: voteScroll.availableWidth
                     spacing: 10
 
@@ -211,7 +230,7 @@ Item {
                     Rectangle {
                         id: reasonBox
                         readonly property string message: root.reasonText().length > 0 ? root.reasonText()
-                            : (root.hidePreview && !root.joined
+                            : (root.hidePreview && !root.joined && root.statusBadge === ""
                                ? I18n.t("Bạn chỉ thấy kết quả sau khi bình chọn và không thể thay đổi lựa chọn.",
                                         "You'll see the results after voting, and you can't change your vote.")
                                : "")
@@ -393,6 +412,7 @@ Item {
                 id: votersPagePane
 
                 ZText {
+                    id: votersHiddenText
                     visible: !root.canViewVoters
                     anchors.top: votersPagePane.top
                     anchors.left: votersPagePane.left
@@ -527,29 +547,31 @@ Item {
         }
 
         Flow {
-            visible: root.loaded && !root.votersPage
-            Layout.fillWidth: true
-            spacing: 8
+            id: pollActions
+            objectName: "pollActions"
+            readonly property bool showLock: root.canManage && !root.closed
+            readonly property real naturalWidth: (pollActions.showLock ? pollLockButton.implicitWidth : 0)
+                + (root.canVote ? pollSubmitButton.implicitWidth : 0)
+                + (pollActions.showLock && root.canVote ? pollActions.spacing : 0)
+            visible: root.loaded && !root.votersPage && (pollActions.showLock || root.canVote)
+            Layout.alignment: Qt.AlignHCenter
+            Layout.preferredWidth: Math.min(card.width - card.contentMargins * 2, Math.ceil(pollActions.naturalWidth))
+            spacing: Theme.dp(8)
 
             ZButton {
-                visible: root.canManage && !root.closed
+                id: pollLockButton
+                visible: pollActions.showLock
                 variant: "secondary"
+                iconName: "lock"
                 text: I18n.t("Khóa bình chọn", "Close poll")
                 onClicked: lockConfirm.open()
             }
             ZButton {
-                variant: "secondary"
-                text: I18n.t("Gửi vào nhóm", "Share to group")
-                onClicked: ZaloClient.sharePoll(root.pollId)
-            }
-            ZButton {
-                variant: "secondary"
-                text: root.canVote ? I18n.t("Hủy", "Cancel") : I18n.t("Đóng", "Close")
-                onClicked: root.requestClose()
-            }
-            ZButton {
+                id: pollSubmitButton
+                objectName: "pollSubmitButton"
                 visible: root.canVote
                 variant: "primary"
+                iconName: "check"
                 text: I18n.t("Bình chọn", "Vote")
                 enabled: root.hasChange
                 onClicked: root.submit()

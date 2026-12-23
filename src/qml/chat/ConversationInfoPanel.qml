@@ -575,134 +575,207 @@ Rectangle {
         }
     }
 
-    ZConfirmDialog {
+    ZDialog {
         id: reminderDetailDialog
         objectName: "reminderDetailDialog"
-        maxWidth: 360
+        readonly property real overlayHeight: T.Overlay.overlay !== null ? T.Overlay.overlay.height : root.height
+        readonly property int visiblePeople: Math.max(3, Math.min(7, Math.floor((reminderDetailDialog.overlayHeight - Theme.dp(330)) / Theme.dp(36))))
+        readonly property int acceptedTotal: root.reminderDetail.accepted.length
+        readonly property int rejectedTotal: root.reminderDetail.rejected.length
+        readonly property int hiddenPeople: Math.max(0, reminderDetailDialog.acceptedTotal + reminderDetailDialog.rejectedTotal
+                                                        - reminderDetailDialog.visiblePeople)
+        property bool peopleExpanded: false
+        readonly property int acceptedShown: reminderDetailDialog.peopleExpanded ? reminderDetailDialog.acceptedTotal
+            : Math.min(reminderDetailDialog.acceptedTotal, reminderDetailDialog.visiblePeople)
+        readonly property int rejectedShown: reminderDetailDialog.peopleExpanded ? reminderDetailDialog.rejectedTotal
+            : Math.min(reminderDetailDialog.rejectedTotal, reminderDetailDialog.visiblePeople - reminderDetailDialog.acceptedShown)
+        parent: T.Overlay.overlay
+        anchors.centerIn: T.Overlay.overlay
+        focus: true
+        width: Math.min((T.Overlay.overlay !== null ? T.Overlay.overlay.width : root.width) - Theme.dp(32), Theme.dp(480))
+        property real fitHeight: Theme.dp(200)
+        height: Math.min(reminderDetailDialog.overlayHeight - Theme.dp(24), reminderDetailDialog.fitHeight)
+        onImplicitContentHeightChanged: reminderDetailDialog.fitHeight = reminderDetailDialog.implicitContentHeight + Theme.dp(36)
+        padding: Theme.dp(18)
+        cornerRadius: Theme.dp(12)
+        contentSpacing: Theme.dp(12)
         title: I18n.t("Nhắc hẹn", "Reminder")
-        showCancel: false
-        okText: I18n.t("Đóng", "Close")
-        onClosed: ZaloClient.closeReminderDetail()
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Theme.dp(8)
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Theme.dp(8)
-                ZText {
-                    visible: root.reminderDetail.emoji !== ""
-                    text: root.reminderDetail.emoji
-                    font.pixelSize: Theme.fontTitle
+        headerIcon: "reminder"
+        headerDivider: true
+        headerTrailing: [
+            ZIconButton {
+                objectName: "reminderEdit"
+                iconName: "edit"
+                iconColor: ThemeManager.secondaryTextColor
+                tooltip: I18n.t("Sửa nhắc hẹn", "Edit reminder")
+                onClicked: {
+                    const rd = root.reminderDetail;
+                    root.openReminderEditor(rd.reminderId, rd.title, rd.emoji, rd.startTime, rd.repeat);
+                    reminderDetailDialog.close();
                 }
+            },
+            ZIconButton {
+                objectName: "reminderDelete"
+                iconName: "trash"
+                iconColor: ThemeManager.secondaryTextColor
+                tooltip: I18n.t("Xóa nhắc hẹn", "Delete reminder")
+                onClicked: {
+                    removeReminderConfirm.pendingId = root.reminderDetail.reminderId;
+                    reminderDetailDialog.close();
+                    removeReminderConfirm.open();
+                }
+            }
+        ]
+        onAboutToShow: reminderDetailDialog.peopleExpanded = false
+        onClosed: ZaloClient.closeReminderDetail()
+
+        Item {
+            id: reminderHeading
+            Layout.fillWidth: true
+            implicitHeight: reminderHeadingText.height
+            ZText {
+                id: reminderEmoji
+                objectName: "reminderDetailEmoji"
+                anchors.left: reminderHeading.left
+                anchors.top: reminderHeading.top
+                visible: root.reminderDetail.emoji !== ""
+                text: root.reminderDetail.emoji
+                font.pixelSize: Theme.fontTitle
+            }
+            Column {
+                id: reminderHeadingText
+                x: reminderEmoji.visible ? Math.ceil(reminderEmoji.implicitWidth) + Theme.dp(10) : 0
+                width: reminderHeading.width - reminderHeadingText.x
+                spacing: Theme.dp(4)
                 ZText {
                     objectName: "reminderDetailTitle"
-                    Layout.fillWidth: true
+                    width: reminderHeadingText.width
                     text: root.reminderDetail.title
                     wrapMode: Text.Wrap
-                    font.pixelSize: Theme.fontSubtitle
+                    maximumLineCount: 6
+                    elide: Text.ElideRight
+                    font.pixelSize: Theme.fontTitle
                     font.weight: Font.DemiBold
                 }
-            }
-            ZText {
-                Layout.fillWidth: true
-                visible: text !== ""
-                text: root.reminderDetail.startTime > 0
-                      ? root.dueLabel(root.reminderDetail.startTime)
-                        + (root.repeatLabel(root.reminderDetail.repeat) !== "" ? " · " + root.repeatLabel(root.reminderDetail.repeat) : "")
-                      : ""
-                wrapMode: Text.Wrap
-                color: ThemeManager.secondaryTextColor
-            }
-            ZText {
-                Layout.fillWidth: true
-                visible: root.reminderDetail.loading
-                text: I18n.t("Đang tải…", "Loading…")
-                font.pixelSize: Theme.fontCaption
-                color: ThemeManager.secondaryTextColor
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                visible: root.reminderDetail.isGroup
-                spacing: Theme.dp(8)
-                ZButton {
-                    objectName: "reminderAccept"
-                    Layout.fillWidth: true
-                    variant: root.reminderDetail.myResponse === 1 ? "primary" : "secondary"
-                    text: I18n.t("Tham gia", "Join") + " (" + root.reminderDetail.acceptCount + ")"
-                    onClicked: if (root.reminderDetail.myResponse !== 1) ZaloClient.respondReminder(1)
+                ZText {
+                    objectName: "reminderDetailDue"
+                    width: reminderHeadingText.width
+                    visible: root.reminderDetail.startTime > 0
+                    text: root.dueLabel(root.reminderDetail.startTime)
+                          + (root.repeatLabel(root.reminderDetail.repeat) !== "" ? " · " + root.repeatLabel(root.reminderDetail.repeat) : "")
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Theme.fontSmall
+                    color: ThemeManager.secondaryTextColor
                 }
-                ZButton {
-                    objectName: "reminderReject"
-                    Layout.fillWidth: true
-                    variant: root.reminderDetail.myResponse === 2 ? "primary" : "secondary"
-                    text: I18n.t("Từ chối", "Decline") + " (" + root.reminderDetail.rejectCount + ")"
-                    onClicked: if (root.reminderDetail.myResponse !== 2) ZaloClient.respondReminder(2)
-                }
-            }
-            Flickable {
-                id: reminderPeopleFlick
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(reminderPeopleCol.implicitHeight, Theme.dp(180))
-                visible: root.reminderDetail.isGroup && reminderPeopleCol.implicitHeight > 0
-                contentHeight: reminderPeopleCol.implicitHeight
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
-                ColumnLayout {
-                    id: reminderPeopleCol
-                    width: reminderPeopleFlick.width
-                    spacing: Theme.dp(4)
-                    ZText {
-                        visible: root.reminderDetail.accepted.length > 0
-                        text: I18n.t("Tham gia", "Joining")
-                        font.pixelSize: Theme.fontCaption
-                        font.weight: Font.DemiBold
-                        color: ThemeManager.secondaryTextColor
-                    }
-                    Repeater {
-                        model: VariantRowModel { rows: root.reminderDetail.accepted }
-                        delegate: ReminderPersonRow {}
-                    }
-                    ZText {
-                        visible: root.reminderDetail.rejected.length > 0
-                        text: I18n.t("Từ chối", "Declined")
-                        font.pixelSize: Theme.fontCaption
-                        font.weight: Font.DemiBold
-                        color: ThemeManager.secondaryTextColor
-                    }
-                    Repeater {
-                        model: VariantRowModel { rows: root.reminderDetail.rejected }
-                        delegate: ReminderPersonRow {}
-                    }
-                }
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Theme.dp(8)
-                ZButton {
-                    objectName: "reminderEdit"
-                    variant: "secondary"
-                    iconName: "edit"
-                    text: I18n.t("Sửa", "Edit")
-                    onClicked: {
-                        const rd = root.reminderDetail;
-                        root.openReminderEditor(rd.reminderId, rd.title, rd.emoji, rd.startTime, rd.repeat);
-                        reminderDetailDialog.close();
-                    }
-                }
-                ZButton {
-                    objectName: "reminderDelete"
-                    variant: "secondary"
-                    iconName: "trash"
-                    text: I18n.t("Xóa", "Delete")
-                    onClicked: {
-                        removeReminderConfirm.pendingId = root.reminderDetail.reminderId;
-                        reminderDetailDialog.close();
-                        removeReminderConfirm.open();
-                    }
-                }
-                Item { Layout.fillWidth: true }
             }
         }
+
+        RowLayout {
+            Layout.fillWidth: true
+            visible: root.reminderDetail.isGroup
+            spacing: Theme.dp(8)
+            ZButton {
+                objectName: "reminderAccept"
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                variant: active ? "tonal" : "secondary"
+                active: root.reminderDetail.myResponse === 1
+                text: I18n.t("Tham gia", "Join") + " (" + root.reminderDetail.acceptCount + ")"
+                onClicked: if (root.reminderDetail.myResponse !== 1) ZaloClient.respondReminder(1)
+            }
+            ZButton {
+                objectName: "reminderReject"
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                variant: active ? "tonal" : "secondary"
+                active: root.reminderDetail.myResponse === 2
+                text: I18n.t("Từ chối", "Decline") + " (" + root.reminderDetail.rejectCount + ")"
+                onClicked: if (root.reminderDetail.myResponse !== 2) ZaloClient.respondReminder(2)
+            }
+        }
+
+        ZText {
+            Layout.fillWidth: true
+            visible: root.reminderDetail.loading
+            text: I18n.t("Đang tải…", "Loading…")
+            font.pixelSize: Theme.fontCaption
+            color: ThemeManager.secondaryTextColor
+        }
+
+        Flickable {
+            id: reminderPeopleFlick
+            objectName: "reminderPeople"
+            readonly property int labelCount: (reminderDetailDialog.rejectedShown > 0 ? 1 : 0)
+                + (reminderDetailDialog.acceptedTotal > 0 && reminderDetailDialog.rejectedTotal > 0 ? 1 : 0)
+            readonly property real listHeight: (reminderDetailDialog.acceptedShown + reminderDetailDialog.rejectedShown) * Theme.dp(36)
+                + reminderPeopleFlick.labelCount * Theme.dp(26)
+            readonly property bool overflowing: reminderPeopleFlick.listHeight > reminderPeopleFlick.height + 1
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(reminderPeopleFlick.listHeight,
+                reminderDetailDialog.visiblePeople * Theme.dp(36) + reminderPeopleFlick.labelCount * Theme.dp(26))
+            visible: root.reminderDetail.isGroup && reminderDetailDialog.acceptedTotal + reminderDetailDialog.rejectedTotal > 0
+            contentHeight: reminderPeopleFlick.listHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            T.ScrollBar.vertical: ZScrollBar {
+                visible: reminderPeopleFlick.overflowing
+                policy: T.ScrollBar.AlwaysOn
+            }
+            ColumnLayout {
+                id: reminderPeopleCol
+                width: reminderPeopleFlick.width - Theme.dp(12)
+                height: reminderPeopleFlick.listHeight
+                spacing: 0
+                ReminderGroupLabel {
+                    visible: reminderDetailDialog.acceptedTotal > 0 && reminderDetailDialog.rejectedTotal > 0
+                    text: I18n.t("Tham gia", "Joining")
+                }
+                Repeater {
+                    model: VariantRowModel { rows: TextUtils.sliceList(root.reminderDetail.accepted, 0, reminderDetailDialog.acceptedShown) }
+                    delegate: ReminderPersonRow {}
+                }
+                ReminderGroupLabel {
+                    visible: reminderDetailDialog.rejectedShown > 0
+                    text: I18n.t("Từ chối", "Declined")
+                }
+                Repeater {
+                    model: VariantRowModel { rows: TextUtils.sliceList(root.reminderDetail.rejected, 0, reminderDetailDialog.rejectedShown) }
+                    delegate: ReminderPersonRow {}
+                }
+            }
+        }
+
+        ZText {
+            id: reminderMoreLink
+            objectName: "reminderMore"
+            Layout.alignment: Qt.AlignRight
+            visible: reminderPeopleFlick.visible && reminderDetailDialog.hiddenPeople > 0
+            text: reminderDetailDialog.peopleExpanded ? I18n.t("Thu gọn", "Show less")
+                  : I18n.t("Xem thêm", "Show more") + " (" + reminderDetailDialog.hiddenPeople + ")"
+            font.pixelSize: Theme.fontSmall
+            font.underline: reminderMoreMouse.containsMouse
+            color: Theme.linkColor
+            MouseArea {
+                id: reminderMoreMouse
+                anchors.fill: reminderMoreLink
+                anchors.margins: -Theme.dp(4)
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    reminderPeopleFlick.contentY = 0;
+                    reminderDetailDialog.peopleExpanded = !reminderDetailDialog.peopleExpanded;
+                }
+            }
+        }
+    }
+
+    component ReminderGroupLabel: ZText {
+        Layout.fillWidth: true
+        Layout.preferredHeight: Theme.dp(26)
+        verticalAlignment: Text.AlignVCenter
+        font.pixelSize: Theme.fontCaption
+        font.weight: Font.DemiBold
+        color: ThemeManager.secondaryTextColor
     }
 
     component ReminderPersonRow: RowLayout {
@@ -711,15 +784,18 @@ Rectangle {
         required property string name
         required property string avatar
         Layout.fillWidth: true
-        spacing: Theme.dp(8)
+        Layout.preferredHeight: Theme.dp(36)
+        spacing: Theme.dp(10)
         ZAvatar {
-            size: 24
+            size: 28
             avatarUrl: personRow.avatar
             name: personRow.name
+            showStatusDot: false
         }
         ZText {
             Layout.fillWidth: true
-            text: personRow.name
+            text: personRow.name !== "" ? personRow.name : I18n.t("Thành viên", "Member")
+            color: personRow.name !== "" ? ThemeManager.textColor : ThemeManager.secondaryTextColor
             elide: Text.ElideRight
         }
     }
@@ -1240,6 +1316,8 @@ Rectangle {
                                         onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
                                         HoverHandler { cursorShape: remTitleText.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
                                         wrapMode: Text.WordWrap
+                                        maximumLineCount: 2
+                                        elide: Text.ElideRight
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontBody
                                         color: ThemeManager.textColor
@@ -1256,6 +1334,7 @@ Rectangle {
                                     Layout.preferredWidth: Theme.dp(26)
                                     Layout.preferredHeight: Theme.dp(26)
                                     radius: width / 2
+                                    opacity: remRowMouse.containsMouse || remDelMouse.containsMouse || InputActivity.touchActive ? 1 : 0
                                     color: remDelMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                                     ZIcon { anchors.centerIn: parent; name: "trash"; size: 14; color: Theme.badgeRed }
                                     MouseArea {

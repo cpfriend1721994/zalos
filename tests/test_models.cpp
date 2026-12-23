@@ -113,6 +113,10 @@ private slots:
     void testSharedModelLinkPreviewsAndFileExtension() {
         ConversationSharedModel shared;
         QSignalSpy previews(&shared, &ConversationSharedModel::linkPreviewsChanged);
+        const double march = double(QDateTime(QDate(2024, 3, 5), QTime(12, 0)).toMSecsSinceEpoch());
+        QCOMPARE(ConversationSharedModel::formatMonthText(march, false), QStringLiteral("Tháng 3, 2024"));
+        QCOMPARE(ConversationSharedModel::formatMonthText(march, true), QStringLiteral("March 2024"));
+        QVERIFY(ConversationSharedModel::formatMonthText(0, false).isEmpty());
         QVERIFY(!shared.hasLinkPreviews());
         shared.setCategoryItems("links", {QVariantMap{{"msgId", "l1"}, {"url", "https://example.org/a"}, {"title", "A"}}});
         QVERIFY(!shared.hasLinkPreviews());
