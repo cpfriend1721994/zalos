@@ -778,7 +778,7 @@ private slots:
             QCOMPARE(otherRows.at(1).toMap().value("expireText").toString(), QStringLiteral("08/03/2027"));
             QCOMPARE(otherRows.at(2).toMap().value("statusKind").toString(), QStringLiteral("stale"));
             QCOMPARE(client.currentLinkedDeviceTimeText(), QString());
-            for (const char* tab : {"general", "appearance", "navigation", "chat", "notifications", "privacy", "security", "storage", "sync"}) {
+            for (const char* tab : {"general", "appearance", "navigation", "chat", "notifications", "privacy", "security", "data", "cache"}) {
                 const bool restoreLabelFolders = QLatin1String(tab) == QLatin1String("navigation");
                 if (restoreLabelFolders) client.setShowLabelFolders(true);
                 client.openSettings(tab);
@@ -1669,9 +1669,34 @@ private slots:
         QQuickItem* target = areas.last();
         QTRY_VERIFY_WITH_TIMEOUT(target->isVisible() && target->width() > 0 && target->height() > 0, 1000);
         const QPoint center = target->mapToScene(QPointF(target->width() / 2.0, target->height() / 2.0)).toPoint();
+        const auto openMenus = [&]() {
+            int open = 0;
+            const auto objects = window->findChildren<QObject*>();
+            for (QObject* object : objects) {
+                if (object->inherits("QQuickPopup") && object->property("visible").toBool()
+                    && QByteArray(object->metaObject()->className()).contains("Menu"))
+                    ++open;
+            }
+            return open;
+        };
+        const auto rightClicksOpenNothing = [&]() {
+            for (int x = 20; x < window->width(); x += 90) {
+                for (int y = 20; y < window->height(); y += 60) {
+                    QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, QPoint(x, y));
+                    if (openMenus() > 0) {
+                        qWarning() << "menu opened behind the viewer at" << x << y;
+                        return false;
+                    }
+                }
+            }
+            QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, center);
+            QTest::qWait(50);
+            return openMenus() == 0 && !findItems(QStringLiteral("imageViewerRoot")).isEmpty();
+        };
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, center);
 
         QTRY_VERIFY_WITH_TIMEOUT(!findItems(QStringLiteral("imageViewerRoot")).isEmpty(), 2000);
+        QVERIFY(rightClicksOpenNothing());
         QQuickItem* viewer = findItems(QStringLiteral("imageViewerRoot")).first();
         QTRY_VERIFY_WITH_TIMEOUT(viewer->isVisible(), 1000);
         QCOMPARE(viewer->property("count").toInt(), 2);
@@ -1740,6 +1765,12 @@ private slots:
         auto* videoViewer = findItems(QStringLiteral("imageViewerRoot")).first();
         QCOMPARE(videoViewer->property("currentUrl").toString(), video.href);
         QVERIFY(videoViewer->property("isVideo").toBool());
+        QVERIFY(rightClicksOpenNothing());
+
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY_WITH_TIMEOUT(findItems(QStringLiteral("imageViewerRoot")).isEmpty(), 1000);
+        QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, videoCenter);
+        QTRY_VERIFY_WITH_TIMEOUT(openMenus() > 0, 1500);
     }
 
     void testRoundedImageReloadKeepsMaskChildrenStable() {
@@ -2941,8 +2972,11 @@ private slots:
             "    visible: true\n"
             "    property bool behindHovered: behindHover.hovered\n"
             "    property alias scrimShown: scrim.visible\n"
+            "    property int behindClicks: 0\n"
+            "    property int dismissals: 0\n"
             "    Rectangle { anchors.fill: parent; HoverHandler { id: behindHover } }\n"
-            "    ZModalScrim { id: scrim; visible: false }\n"
+            "    MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; onClicked: behindClicks++ }\n"
+            "    ZModalScrim { id: scrim; visible: false; onDismissed: dismissals++ }\n"
             "}\n";
         QQmlComponent comp(&engine);
         comp.setData(qml, QUrl(QStringLiteral("qrc:/Zalos/TestScrimHover.qml")));
@@ -2958,6 +2992,11 @@ private slots:
         QTest::mouseMove(window, QPoint(120, 110));
         QTest::qWait(50);
         QVERIFY(!root->property("behindHovered").toBool());
+        QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, QPoint(120, 110));
+        QCOMPARE(root->property("behindClicks").toInt(), 0);
+        QCOMPARE(root->property("dismissals").toInt(), 0);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, QPoint(120, 110));
+        QCOMPARE(root->property("dismissals").toInt(), 1);
     }
 
     void testPopupEdgesSnapToDevicePixels() {
@@ -4314,11 +4353,21 @@ private:
                 audit(QStringLiteral("chat-info"), pct, size);
                 client.ui()->setShowConversationInfo(false);
                 for (const char* tab : {"general", "appearance", "navigation", "chat", "notifications", "privacy",
-                                        "security", "storage", "sync", "about"}) {
+                                        "security", "data", "cache", "about"}) {
                     const bool restoreLabelFolders = QLatin1String(tab) == QLatin1String("navigation");
                     if (restoreLabelFolders) client.setShowLabelFolders(true);
                     client.openSettings(QString::fromLatin1(tab));
                     audit(QStringLiteral("settings-%1").arg(QString::fromLatin1(tab)), pct, size, false);
+                    if (QLatin1String(tab) == QLatin1String("data")) {
+                        QObject* backup = window->findChild<QObject*>(QStringLiteral("backupDialog"));
+                        QVERIFY(backup != nullptr);
+                        QMetaObject::invokeMethod(backup, "open");
+                        for (const int step : {1, 2, 3}) {
+                            backup->setProperty("step", step);
+                            audit(QStringLiteral("backup-step-%1").arg(step), pct, size, false);
+                        }
+                        QMetaObject::invokeMethod(backup, "close");
+                    }
                     if (restoreLabelFolders) client.setShowLabelFolders(false);
                 }
                 client.ui()->setShowSettingsModal(false);

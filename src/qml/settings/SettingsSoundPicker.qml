@@ -7,8 +7,6 @@ import Zalos
 Rectangle {
     id: soundPicker
     property string title: ""
-    property string subtitle: ""
-    property string iconName: ""
     property string soundType: ""
     property bool allowCustomFile: true
     property OptionListModel options: OptionListModel {}
@@ -29,65 +27,35 @@ Rectangle {
                                        && ZaloClient.currentPreviewSound === soundPicker.selectedKey
 
     Layout.fillWidth: true
-    implicitHeight: soundLayout.implicitHeight + Theme.dp(24)
-    radius: Theme.radiusMedium
-    color: ThemeManager.cardBackgroundColor
+    implicitHeight: soundLayout.implicitHeight + Theme.dp(16)
+    color: ThemeManager.hoverClearColor
+
+    Rectangle {
+        antialiasing: true
+        visible: soundPicker.y > 0
+        x: Theme.dp(16)
+        width: Math.max(0, soundPicker.width - Theme.dp(28))
+        height: 1
+        color: ThemeManager.dividerColor
+    }
 
     GridLayout {
         id: soundLayout
         anchors.left: soundPicker.left
         anchors.right: soundPicker.right
         anchors.verticalCenter: soundPicker.verticalCenter
-        anchors.leftMargin: Theme.dp(14)
-        anchors.rightMargin: Theme.dp(14)
+        anchors.leftMargin: Theme.dp(16)
+        anchors.rightMargin: Theme.dp(12)
         columns: soundPicker.wideRow ? 2 : 1
         columnSpacing: Theme.dp(12)
-        rowSpacing: Theme.dp(10)
+        rowSpacing: Theme.dp(6)
 
-        RowLayout {
+        ZText {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             Layout.alignment: Qt.AlignVCenter
-            spacing: Theme.dp(10)
-
-            Rectangle {
-                visible: soundPicker.iconName.length > 0
-                Layout.preferredWidth: Theme.dp(32)
-                Layout.preferredHeight: Theme.dp(32)
-                Layout.alignment: Qt.AlignVCenter
-                radius: Theme.dp(16)
-                color: Theme.zaloBlueLight
-                ZIcon {
-                    anchors.centerIn: parent
-                    name: soundPicker.iconName
-                    size: 16
-                    color: Theme.zaloBlueTonalText
-                }
-            }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                spacing: 2
-
-                ZText {
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    text: soundPicker.title
-                    font.weight: Font.DemiBold
-                    wrapMode: Text.WordWrap
-                }
-
-                ZText {
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    visible: soundPicker.subtitle.length > 0
-                    text: soundPicker.subtitle
-                    font.pixelSize: Theme.fontCaption
-                    color: ThemeManager.secondaryTextColor
-                    wrapMode: Text.WordWrap
-                }
-            }
+            text: soundPicker.title
+            wrapMode: Text.WordWrap
         }
 
         RowLayout {

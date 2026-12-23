@@ -515,11 +515,10 @@ void TestQmlGates::uiVisualDiff() {
             failures << QStringLiteral("FAIL: %1 dimensions too small: %2x%3").arg(filename).arg(image.width()).arg(image.height());
             continue;
         }
-        const uchar* bits = image.constBits();
-        const qsizetype size = image.sizeInBytes();
-        const qsizetype step = qMax<qsizetype>(1, size / 1000);
-        QSet<uchar> unique;
-        for (qsizetype i = 0; i < size; i += step) unique.insert(bits[i]);
+        QSet<QRgb> unique;
+        for (int row = 0; row < 32; ++row)
+            for (int column = 0; column < 32; ++column)
+                unique.insert(image.pixel((image.width() - 1) * column / 31, (image.height() - 1) * row / 31));
         if (unique.size() < 2)
             failures << QStringLiteral("FAIL: %1 has zero visual entropy (completely dead canvas)").arg(filename);
     }

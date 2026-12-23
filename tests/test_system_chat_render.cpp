@@ -59,6 +59,13 @@ private slots:
         QVERIFY(sceneY(QStringLiteral("composerStyleRow")) > 0);
         QVERIFY(sceneY(QStringLiteral("composerStyleRow")) < sceneY(QStringLiteral("chatBackgroundRow")));
         QCOMPARE(find(QStringLiteral("composerCompactOption"))->width(), none->width());
+        const auto rightEdge = [&find](const QString& name) {
+            QQuickItem* item = find(name);
+            return item != nullptr ? item->mapToScene(QPointF(item->width(), 0)).x() : -1.0;
+        };
+        const qreal tileRight = rightEdge(QStringLiteral("backgroundCustomTile"));
+        for (const auto* name : {"composerClassicOption", "ownSideLeftOption", "sendKeyCtrlEnterOption", "mapProviderCombo", "translationCombo"})
+            QVERIFY2(qAbs(rightEdge(QString::fromLatin1(name)) - tileRight) <= 1.0, name);
         QQuickItem* moreTile = find(QStringLiteral("defaultReactionMoreTile"));
         QQuickItem* backgroundRow = find(QStringLiteral("chatBackgroundRow"));
         QVERIFY(moreTile != nullptr);
@@ -66,6 +73,12 @@ private slots:
         const qreal contentRight = backgroundRow->mapToScene(QPointF(backgroundRow->width(), 0)).x();
         QVERIFY2(qAbs(emojiRight - contentRight) <= 1.0,
                  qPrintable(QStringLiteral("emoji right %1 vs content right %2").arg(emojiRight).arg(contentRight)));
+
+        const QString savedSide = client.ownMessageSide();
+        client.setOwnMessageSide(QStringLiteral("left"));
+        TestSupport::waitForUiSettled(window, 300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_chat_one_column.png"));
+        client.setOwnMessageSide(savedSide);
 
         QMetaObject::invokeMethod(avatar, "chosen");
         QCOMPARE(client.chatBackgroundMode(), QStringLiteral("avatar"));
@@ -84,6 +97,348 @@ private slots:
         QCOMPARE(client.chatBackgroundMode(), QStringLiteral("none"));
         QVERIFY(client.chatBackgroundImage().isEmpty());
         QVERIFY(!custom->property("removable").toBool());
+    }
+
+    void testStorageSettingsSections() {
+        using Zalos::Core::Platform::StorageManager;
+        const auto writeFixture = [](const QString& key, int bytes) {
+            const QString dir = StorageManager::directory(key);
+            QDir().mkpath(dir);
+            const QString path = dir + QStringLiteral("/fixture-overview.bin");
+            QFile file(path);
+            if (file.open(QIODevice::WriteOnly)) file.write(QByteArray(bytes, 'x'));
+            return path;
+        };
+        const QString videoPath = writeFixture(QStringLiteral("videos"), 200 * 1024);
+        const QString avatarPath = writeFixture(QStringLiteral("avatars"), 320 * 1024);
+        const QString soundPath = writeFixture(QStringLiteral("sounds"), 90 * 1024);
+        const auto cleanup = qScopeGuard([&]() {
+            for (const QString& path : {videoPath, avatarPath, soundPath}) QFile::remove(path);
+        });
+
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 900);
+        client.openSettings(QStringLiteral("data"));
+        TestSupport::waitForUiSettled(window, 1000);
+        const auto find = [window](const char* name) { return window->findChild<QQuickItem*>(QString::fromLatin1(name)); };
+        const auto toggle = [](QQuickItem* tile, bool on) { QMetaObject::invokeMethod(tile, "toggled", Q_ARG(bool, on)); };
+
+        QVERIFY(find("tempCacheSummaryCard") == nullptr);
+        auto* archive = client.mediaArchive();
+        const bool savedVideos = archive->autoSaveVideos();
+        const int savedCap = archive->maxAutoSaveMb();
+        QQuickItem* videos = find("autoSaveVideosTile");
+        QQuickItem* photos = find("autoSavePhotosTile");
+        QVERIFY(videos != nullptr && photos != nullptr);
+        archive->setMaxAutoSaveMb(50);
+        toggle(videos, true);
+        QVERIFY(archive->autoSaveVideos());
+        QVERIFY(videos->property("caption").toString().contains(QStringLiteral("50 MB")));
+        archive->setMaxAutoSaveMb(0);
+        QCOMPARE(videos->property("caption").toString(), photos->property("caption").toString());
+        const QString savedCaption = videos->property("caption").toString();
+        toggle(videos, false);
+        QVERIFY(!archive->autoSaveVideos());
+        QVERIFY(!videos->property("checked").toBool());
+        QVERIFY(videos->property("caption").toString() != savedCaption);
+        archive->setMaxAutoSaveMb(25);
+        TestSupport::waitForUiSettled(window, 300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_storage_sections.png"));
+
+        client.openSettings(QStringLiteral("cache"));
+        TestSupport::waitForUiSettled(window, 600);
+        QTRY_VERIFY(client.storage()->cacheTotalBytes() >= 200 * 1024);
+        QQuickItem* bar = find("cacheUsageBar");
+        QVERIFY(bar != nullptr && bar->isVisible());
+        const auto shown = [window](const char* name) {
+            QList<QQuickItem*> found;
+            QList<QQuickItem*> pending{window->contentItem()};
+            while (!pending.isEmpty()) {
+                QQuickItem* item = pending.takeLast();
+                if (!item->isVisible()) continue;
+                if (item->objectName() == QLatin1String(name)) found << item;
+                pending << item->childItems();
+            }
+            return found;
+        };
+        QTRY_COMPARE(shown("cacheKindRow").size(), client.storage()->cacheItemRows().size());
+        QTRY_COMPARE(shown("cacheUsageSegment").size(), client.storage()->cacheUsedKinds());
+        TestSupport::waitForUiSettled(window, 300);
+        double drawn = 2.0 * (client.storage()->cacheUsedKinds() - 1);
+        for (QQuickItem* segment : shown("cacheUsageSegment")) drawn += segment->width();
+        QVERIFY2(qAbs(drawn - bar->width()) <= 1.0, qPrintable(QStringLiteral("%1 vs %2").arg(drawn).arg(bar->width())));
+        int clearable = 0;
+        for (QQuickItem* button : shown("cacheKindClear")) clearable += button->isEnabled() ? 1 : 0;
+        QCOMPARE(clearable, client.storage()->cacheUsedKinds());
+        QVERIFY(find("cacheAgeRow") != nullptr && find("cacheLimitRow") != nullptr);
+        QVERIFY(find("autoSaveVideosTile") == nullptr);
+        TestSupport::waitForUiSettled(window, 300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_cache_sections.png"));
+
+        client.openSettings(QStringLiteral("general"));
+        TestSupport::waitForUiSettled(window, 400);
+        QVERIFY(find("downloadFolderRow") != nullptr && find("recordingsFolderRow") != nullptr);
+        QVERIFY(find("openDownloadsButton") != nullptr);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_general_folders.png"));
+
+        archive->setAutoSaveVideos(savedVideos);
+        archive->setMaxAutoSaveMb(savedCap);
+    }
+
+    void testNotificationAndPrivacyTabsStayCompact() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        const auto find = [window](const char* name) { return window->findChild<QQuickItem*>(QString::fromLatin1(name)); };
+        const auto flip = [&find](const char* name, bool on) { QMetaObject::invokeMethod(find(name), "toggled", Q_ARG(bool, on)); };
+        const auto fits = [&find]() {
+            QObject* flick = find("settingsScroll")->property("contentItem").value<QObject*>();
+            return flick->property("contentHeight").toDouble() <= flick->property("height").toDouble() + 1.0;
+        };
+        const bool savedMessages = client.notifyNewMessage();
+        const bool savedSound = client.notifySound();
+        client.openSettings(QStringLiteral("notifications"));
+        TestSupport::waitForUiSettled(window, 600);
+        QVERIFY(find("notificationSwitches") != nullptr);
+        flip("notifyNewMessageToggle", false);
+        QVERIFY(!client.notifyNewMessage());
+        flip("notifyNewMessageToggle", true);
+        QVERIFY(client.notifyNewMessage());
+        flip("notifySoundToggle", false);
+        QTRY_VERIFY(!find("messageSoundPicker")->isVisible());
+        QVERIFY(find("outgoingRingbackPicker")->isVisible());
+        flip("notifySoundToggle", true);
+        QTRY_VERIFY(find("messageSoundPicker")->isVisible());
+        TestSupport::waitForUiSettled(window, 300);
+        QTRY_VERIFY(fits());
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_notifications_compact.png"));
+        client.openSettings(QStringLiteral("privacy"));
+        TestSupport::waitForUiSettled(window, 600);
+        QVERIFY(find("privacyLocalSwitches") != nullptr && find("privacyAccountSwitches") != nullptr);
+        QTRY_VERIFY(fits());
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_privacy_compact.png"));
+        client.setNotifyNewMessage(savedMessages);
+        client.setNotifySound(savedSound);
+    }
+
+    void testSecurityCardStatusPlacement() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        if (client.appLock()->hasPasscode() || client.hiddenChats()->hasHiddenPin()) QSKIP("a code from another run is set in this profile");
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 900);
+        client.openSettings(QStringLiteral("security"));
+        TestSupport::waitForUiSettled(window, 600);
+        const auto find = [window](const char* name) { return window->findChild<QQuickItem*>(QString::fromLatin1(name)); };
+        const auto centered = [](QQuickItem* item) {
+            QQuickItem* header = item->parentItem()->parentItem();
+            return qAbs(item->mapToItem(header, QPointF(0, item->height() / 2)).y() - header->height() / 2) <= 1.0;
+        };
+        QVERIFY(find("sessionStatusPill")->isVisible() && centered(find("sessionStatusPill")));
+        QVERIFY(!find("passcodeStatusPill")->isVisible() && !find("hiddenPinStatusPill")->isVisible());
+        QVERIFY(find("setPasscodeButton")->isVisible() && centered(find("setPasscodeButton")));
+        QVERIFY(find("setHiddenPinButton")->isVisible() && centered(find("setHiddenPinButton")));
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_security_unset.png"));
+        QVERIFY(client.appLock()->setPasscode("", "2468"));
+        const auto clearPasscode = qScopeGuard([&]() { client.appLock()->removePasscode("2468"); });
+        TestSupport::waitForUiSettled(window, 300);
+        QVERIFY(find("passcodeStatusPill")->isVisible() && centered(find("passcodeStatusPill")));
+        QVERIFY(!find("setPasscodeButton")->isVisible());
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_security_set.png"));
+        client.appLock()->removePasscode("2468");
+        window->resize(400, 720);
+        TestSupport::waitForUiSettled(window, 400);
+        QQuickItem* button = find("setPasscodeButton");
+        QQuickItem* header = button->parentItem()->parentItem();
+        QVERIFY(button->mapToItem(header, QPointF(0, 0)).y() > header->height() / 2);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_security_small.png"));
+    }
+
+    void testLabelBadgeOptionsShareOneLine() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        const bool savedFolders = client.showLabelFolders();
+        const QString savedBadge = client.labelFolderBadge();
+        client.setShowLabelFolders(true);
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        const auto find = [window](const char* name) { return window->findChild<QQuickItem*>(QString::fromLatin1(name)); };
+        for (const QSize size : {QSize(1280, 800), QSize(360, 640)}) {
+            client.ui()->setShowSettingsModal(false);
+            window->resize(size);
+            client.openSettings(QStringLiteral("navigation"));
+            TestSupport::waitForUiSettled(window, 600);
+            QQuickItem* row = find("labelFolderBadgeRow");
+            QQuickItem* first = find("folderBadgeInitialsOption");
+            QQuickItem* second = find("folderBadgeTagOption");
+            QQuickItem* third = find("folderBadgeFolderOption");
+            QVERIFY(row != nullptr && first != nullptr && second != nullptr && third != nullptr);
+            const auto centerY = [](QQuickItem* item) { return item->mapToScene(QPointF(0, item->height() / 2)).y(); };
+            QVERIFY(qAbs(centerY(first) - centerY(second)) <= 1.0);
+            QVERIFY(qAbs(centerY(second) - centerY(third)) <= 1.0);
+            QVERIFY(third->mapToItem(row, QPointF(third->width(), 0)).x() <= row->width());
+            QMetaObject::invokeMethod(third, "chosen");
+            QCOMPARE(client.labelFolderBadge(), QStringLiteral("folder"));
+            QMetaObject::invokeMethod(second, "chosen");
+            QCOMPARE(client.labelFolderBadge(), QStringLiteral("tag"));
+            window->grabWindow().save(size.width() > 1000 ? QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_label_badge.png")
+                                                          : QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_label_badge_small.png"));
+        }
+        client.setLabelFolderBadge(savedBadge);
+        client.setShowLabelFolders(savedFolders);
+    }
+
+    void testDataSettingsSyncAndBackup() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 1000);
+        client.openSettings(QStringLiteral("data"));
+        TestSupport::waitForUiSettled(window, 1000);
+        const auto find = [window](const char* name) { return window->findChild<QQuickItem*>(QString::fromLatin1(name)); };
+        const auto toggle = [](QQuickItem* tile, bool on) { QMetaObject::invokeMethod(tile, "toggled", Q_ARG(bool, on)); };
+        const auto shot = [window](const char* name) {
+            TestSupport::waitForUiSettled(window, 300);
+            window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_%1.png").arg(QString::fromLatin1(name)));
+        };
+        const auto sceneTop = [&find](const char* name) { return find(name)->mapToScene(QPointF(0, 0)).y(); };
+
+        QQuickItem* syncButton = find("phoneSyncButton");
+        QVERIFY(find("phoneSyncCard") != nullptr && syncButton != nullptr && find("backupRow") != nullptr);
+        QVERIFY(sceneTop("phoneSyncCard") < sceneTop("autoSaveTiles"));
+        QVERIFY(sceneTop("autoSaveTiles") < sceneTop("backupRow"));
+        QVERIFY(!find("transferStatusCard")->isVisible());
+        const QString idleText = syncButton->property("text").toString();
+        shot("data_idle");
+        client.setMobileSyncStateForTesting(1, QStringLiteral("Fixture waiting"), 10);
+        QVERIFY(syncButton->isVisible());
+        QVERIFY(syncButton->property("text").toString() != idleText);
+        client.setMobileSyncStateForTesting(3, QStringLiteral("Fixture progress"), 60);
+        QTRY_VERIFY(!syncButton->isVisible());
+        shot("data_syncing");
+        client.setMobileSyncStateForTesting(4, QStringLiteral("Fixture done"), 100);
+        QTRY_VERIFY(syncButton->isVisible());
+        shot("data_synced");
+        client.setMobileSyncStateForTesting(0, QString(), 0);
+        QCOMPARE(syncButton->property("text").toString(), idleText);
+
+        auto* dialog = window->findChild<QObject*>(QStringLiteral("backupDialog"));
+        QVERIFY(dialog != nullptr);
+        const auto click = [&find](const char* name) { QMetaObject::invokeMethod(find(name), "clicked"); };
+        click("openBackupButton");
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QCOMPARE(dialog->property("step").toInt(), 1);
+        QVERIFY(!find("backupBackButton")->isVisible());
+        const QList<const char*> tiles{"expMessagesTile", "expPhotosTile", "expVideosTile", "expFilesTile", "expVoiceTile"};
+        for (const char* tile : tiles) toggle(find(tile), false);
+        QVERIFY(!find("backupNextButton")->isEnabled());
+        for (const char* tile : tiles) toggle(find(tile), true);
+        QVERIFY(find("backupNextButton")->isEnabled());
+        shot("backup_step1");
+
+        click("backupNextButton");
+        QCOMPARE(dialog->property("step").toInt(), 2);
+        QMetaObject::invokeMethod(find("backupTargetPc"), "chosen");
+        QVERIFY(dialog->property("toPc").toBool());
+        QVERIFY(find("backupTargetPc")->property("selected").toBool());
+        QVERIFY(!find("backupTargetZalos")->property("selected").toBool());
+        shot("backup_step2");
+        click("backupBackButton");
+        toggle(find("expMessagesTile"), false);
+        click("backupNextButton");
+        QVERIFY(!find("backupTargetPc")->property("available").toBool());
+        QVERIFY(find("backupTargetZalos")->property("selected").toBool());
+
+        click("backupNextButton");
+        QCOMPARE(dialog->property("step").toInt(), 3);
+        QCOMPARE(find("backupSummaryTarget")->property("value").toString(), QStringLiteral("Zalos (.zbak)"));
+        QVERIFY(!find("backupSummaryContent")->property("value").toString().contains(
+            find("expMessagesTile")->property("label").toString()));
+        QVERIFY(!find("backupResultRow")->isVisible());
+        shot("backup_step3");
+        emit client.dataTransfer()->exportFinished(true, QString(), QStringLiteral("Fixture stray"));
+        QVERIFY(!find("backupResultRow")->isVisible());
+        QMetaObject::invokeMethod(dialog, "beginTransfer");
+        QVERIFY(!find("backupBackButton")->isVisible());
+        emit client.dataTransfer()->exportFinished(false, QString(), QStringLiteral("Fixture failure"));
+        QTRY_VERIFY(find("backupResultRow")->isVisible());
+        QCOMPARE(find("backupResultText")->property("text").toString(), QStringLiteral("Fixture failure"));
+        QVERIFY(find("backupBackButton")->isVisible());
+        QMetaObject::invokeMethod(dialog, "beginTransfer");
+        QVERIFY(!find("backupResultRow")->isVisible());
+        emit client.dataTransfer()->exportFinished(true, QString(), QStringLiteral("Fixture success"));
+        QVERIFY(dialog->property("done").toBool());
+        shot("backup_done");
+        click("backupNextButton");
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        click("openBackupButton");
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QCOMPARE(dialog->property("step").toInt(), 1);
+        QVERIFY(!dialog->property("done").toBool());
+
+        client.ui()->setShowSettingsModal(false);
+        window->resize(400, 600);
+        TestSupport::waitForUiSettled(window, 300);
+        client.openSettings(QStringLiteral("data:backup"));
+        TestSupport::waitForUiSettled(window, 600);
+        const auto viewBottom = [&]() { return sceneTop("settingsScroll") + find("settingsScroll")->height(); };
+        QTRY_VERIFY2(sceneTop("backupRow") >= sceneTop("settingsScroll") - 1.0
+                         && sceneTop("backupRow") + find("backupRow")->height() <= viewBottom() + 1.0,
+                     qPrintable(QStringLiteral("%1 vs %2").arg(sceneTop("backupRow")).arg(viewBottom())));
+        shot("data_backup_small");
+        click("openBackupButton");
+        QTRY_VERIFY(window->findChild<QObject*>(QStringLiteral("backupDialog"))->property("opened").toBool());
+        QTRY_VERIFY(find("expVoiceTile")->y() > find("expMessagesTile")->y());
+        QVERIFY(find("expVoiceTile")->x() + find("expVoiceTile")->width() <= find("exportTiles")->width() + 1.0);
+        shot("backup_step1_small");
+        QMetaObject::invokeMethod(window->findChild<QObject*>(QStringLiteral("backupDialog")), "close");
+
+        client.openSettings(QStringLiteral("cache"));
+        TestSupport::waitForUiSettled(window, 400);
+        QVERIFY(find("tempCacheSummaryCard") != nullptr);
+        QCOMPARE(find("settingsScroll")->property("contentItem").value<QObject*>()->property("contentY").toDouble(), 0.0);
     }
 
     void testUiFontNeverFallsBackToEmojiFamily() {
@@ -492,8 +847,8 @@ private slots:
         dragsPanel("settingsScrollBar", "settingsScroll");
         client.ui()->setShowSettingsModal(false);
         QTest::qWait(100);
-        client.openSettings(QStringLiteral("sync:backup"));
-        QTRY_VERIFY(window->findChild<QQuickItem*>("backupSectionTitle") != nullptr);
+        client.openSettings(QStringLiteral("data:backup"));
+        QTRY_VERIFY(window->findChild<QQuickItem*>("backupRow") != nullptr);
         {
             auto* scroll = window->findChild<QQuickItem*>("settingsScroll");
             QVERIFY(scroll != nullptr);

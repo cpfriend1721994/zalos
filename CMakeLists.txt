@@ -544,14 +544,19 @@ qt_add_qml_module(zalos_app
         src/qml/common/UiWindow.qml
         src/qml/auth/LoginView.qml
         src/qml/settings/SettingsModal.qml
-        src/qml/settings/SettingsStorageTab.qml
+        src/qml/settings/SettingsDataTab.qml
+        src/qml/settings/SettingsBackupDialog.qml
+        src/qml/settings/SettingsPhoneSyncCard.qml
+        src/qml/settings/SettingsPcBackupConsent.qml
+        src/qml/settings/SettingsTransferStatus.qml
         src/qml/settings/ConversationStorageDialog.qml
-        src/qml/settings/SettingsSyncTab.qml
         src/qml/settings/SettingsAboutTab.qml
         src/qml/settings/SettingsGeneralTab.qml
         src/qml/settings/SettingsAppearanceTab.qml
         src/qml/settings/SettingsNavigationTab.qml
         src/qml/settings/SettingsConversationTab.qml
+        src/qml/settings/SettingsCacheTab.qml
+        src/qml/settings/SettingsCacheUsageCard.qml
         src/qml/settings/SettingsChatTab.qml
         src/qml/settings/SettingsNotificationsTab.qml
         src/qml/settings/SettingsPrivacyTab.qml
@@ -559,8 +564,12 @@ qt_add_qml_module(zalos_app
         src/qml/settings/PasscodePopup.qml
         src/qml/settings/SettingsSectionTitle.qml
         src/qml/settings/SettingsSectionHint.qml
+        src/qml/settings/SettingsMediaTile.qml
+        src/qml/settings/SettingsPlainRow.qml
+        src/qml/settings/SettingsTileFlow.qml
         src/qml/settings/SettingsRow.qml
         src/qml/settings/SettingsToggleRow.qml
+        src/qml/settings/SettingsGroupCard.qml
         src/qml/settings/SettingsSegmentedOption.qml
         src/qml/settings/SettingsBackgroundTile.qml
         src/qml/settings/SettingsPreviewOption.qml

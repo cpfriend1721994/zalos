@@ -165,7 +165,7 @@ private slots:
         QVERIFY2(openItems > closedItems + 50, "settings must be created on open");
         QVERIFY2(itemCount() < openItems, "settings must be destroyed on close");
         window->resize(1040, 760);
-        for (const QString& tab : {QStringLiteral("general"), QStringLiteral("storage"), QStringLiteral("about"), QStringLiteral("chat")}) {
+        for (const QString& tab : {QStringLiteral("general"), QStringLiteral("data"), QStringLiteral("about"), QStringLiteral("chat")}) {
             client.openSettings(tab);
             TestSupport::waitForUiSettled(window, 400);
             window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_%1.png").arg(tab));
@@ -561,7 +561,6 @@ private slots:
             QCOMPARE(chatArea->property("showInChatSearch").toBool(), false);
 
             QCOMPARE(chatArea->property("isFormattingActive").toBool(), false);
-            QCOMPARE(chatArea->property("isEditorExpanded").toBool(), false);
 
             chatArea->setProperty("isFormattingActive", true);
             TestSupport::waitForUiSettled(window, 200);
@@ -575,12 +574,6 @@ private slots:
             QVERIFY2(composer->height() >= 32 + 1 + 34 + 2 * 18 + 32, qPrintable(QString::number(composer->height())));
             window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_rtf_toolbar.png");
 
-            chatArea->setProperty("isEditorExpanded", true);
-            TestSupport::waitForUiSettled(window, 200);
-            QCOMPARE(chatArea->property("isEditorExpanded").toBool(), true);
-            window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_expanded_editor.png");
-
-            chatArea->setProperty("isEditorExpanded", false);
             chatArea->setProperty("isFormattingActive", false);
             QTest::qWait(100);
 

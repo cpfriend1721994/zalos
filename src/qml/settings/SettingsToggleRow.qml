@@ -9,12 +9,23 @@ Rectangle {
     property string subtitle: ""
     property bool checked: false
     property bool singleLine: false
+    property bool grouped: false
     signal toggled(bool value)
 
     Layout.fillWidth: true
-    implicitHeight: Math.max(Theme.dp(48), toggleLayout.implicitHeight + Theme.dp(20))
-    radius: Theme.radiusMedium
-    color: ThemeManager.cardBackgroundColor
+    implicitHeight: toggleRow.grouped ? Math.max(Theme.dp(42), toggleLayout.implicitHeight + Theme.dp(16))
+                                      : Math.max(Theme.dp(48), toggleLayout.implicitHeight + Theme.dp(20))
+    radius: toggleRow.grouped ? 0 : Theme.radiusMedium
+    color: toggleRow.grouped ? ThemeManager.hoverClearColor : ThemeManager.cardBackgroundColor
+
+    Rectangle {
+        antialiasing: true
+        visible: toggleRow.grouped && toggleRow.y > 0
+        x: Theme.dp(16)
+        width: Math.max(0, toggleRow.width - Theme.dp(28))
+        height: 1
+        color: ThemeManager.dividerColor
+    }
 
     RowLayout {
         id: toggleLayout
@@ -32,7 +43,7 @@ Rectangle {
             ZText {
                 Layout.fillWidth: true
                 text: toggleRow.title
-                font.weight: (toggleRow.subtitle.length > 0) ? Font.DemiBold : Font.Normal
+                font.weight: toggleRow.subtitle.length > 0 && !toggleRow.grouped ? Font.DemiBold : Font.Normal
                 wrapMode: toggleRow.singleLine ? Text.NoWrap : Text.WordWrap
                 elide: toggleRow.singleLine ? Text.ElideRight : Text.ElideNone
             }

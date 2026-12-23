@@ -86,12 +86,35 @@ ColumnLayout {
             text: I18n.t("Đổi…", "Change…")
             onClicked: downloadFolderPicker.open()
         }
+        ZButton {
+            objectName: "openDownloadsButton"
+            variant: "secondary"
+            text: I18n.t("Mở thư mục", "Open folder")
+            onClicked: {
+                if (!ZaloClient.storage.openDownloadsFolder())
+                    ZaloClient.showNotice(I18n.t("Không mở được thư mục tải về.", "Couldn't open the downloads folder."));
+            }
+        }
         ZFilePicker {
             id: downloadFolderPicker
             title: I18n.t("Chọn thư mục lưu tệp", "Choose a folder for downloads")
             fileMode: ZFilePicker.SelectFolder
             currentFile: "file://" + ZaloClient.downloadDirectory
             onAccepted: ZaloClient.setDownloadDirectory(TextUtils.urlText(selectedFile))
+        }
+    }
+
+    SettingsRow {
+        objectName: "recordingsFolderRow"
+        title: I18n.t("Ghi âm cuộc gọi", "Call recordings")
+        subtitle: I18n.t("Mở thư mục để nghe lại hoặc xóa", "Open the folder to listen or delete")
+        ZButton {
+            variant: "secondary"
+            text: I18n.t("Mở thư mục", "Open folder")
+            onClicked: {
+                if (!ZaloClient.calls.openRecordingsFolder())
+                    ZaloClient.showNotice(I18n.t("Không mở được thư mục ghi âm.", "Couldn't open the recordings folder."));
+            }
         }
     }
 

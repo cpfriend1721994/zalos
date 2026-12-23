@@ -11,19 +11,16 @@ ZPopupMenu {
     required property real composerTop
     required property Item composerBox
     required property bool attachHovered
-    required property bool isEditorExpanded
     required property bool isFormattingActive
 
     signal repositionRequested()
     signal imageRequested()
     signal fileRequested()
     signal drawingRequested()
-    signal mentionRequested()
     signal reminderRequested()
     signal noteRequested()
     signal quickMessageRequested()
     signal formattingToggleRequested()
-    signal editorToggleRequested()
 
     id: composerMoreMenu
     objectName: "composerMoreMenu"
@@ -119,15 +116,6 @@ ZPopupMenu {
         }
         ZMenuRow {
             visible: ZaloClient.currentConversationIsGroup
-            icon: "mention"
-            label: I18n.t("Nhắc tên thành viên (@)", "Mention a member (@)")
-            onTriggered: {
-                composerMoreMenu.close();
-                composerMoreMenu.mentionRequested();
-            }
-        }
-        ZMenuRow {
-            visible: ZaloClient.currentConversationIsGroup
             icon: "poll"
             label: I18n.t("Tạo cuộc bình chọn", "Create poll")
             onTriggered: {
@@ -188,15 +176,6 @@ ZPopupMenu {
             onTriggered: {
                 composerMoreMenu.close();
                 composerMoreMenu.formattingToggleRequested();
-            }
-        }
-        ZMenuRow {
-            icon: composerMoreMenu.isEditorExpanded ? "collapse" : "expand"
-            label: composerMoreMenu.isEditorExpanded ? I18n.t("Thu gọn ô soạn thảo", "Collapse editor")
-                                         : I18n.t("Mở rộng ô soạn thảo", "Expand editor")
-            onTriggered: {
-                composerMoreMenu.close();
-                composerMoreMenu.editorToggleRequested();
             }
         }
     }

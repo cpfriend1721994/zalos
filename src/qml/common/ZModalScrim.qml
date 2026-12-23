@@ -15,6 +15,10 @@ Rectangle {
     MouseArea {
         anchors.fill: root
         hoverEnabled: true
-        onClicked: root.dismissed()
+        acceptedButtons: Qt.AllButtons
+        onWheel: function(wheel: WheelEvent): void { wheel.accepted = true; }
+        onClicked: function(mouse: MouseEvent): void {
+            if (mouse.button === Qt.LeftButton) root.dismissed();
+        }
     }
 }

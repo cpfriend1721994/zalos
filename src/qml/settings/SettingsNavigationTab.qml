@@ -212,14 +212,6 @@ ColumnLayout {
         }
     }
 
-    Rectangle {
-        visible: ZaloClient.showLabelFolders
-        antialiasing: true
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
-        color: ThemeManager.borderColor
-    }
-
     SettingsSectionTitle {
         visible: ZaloClient.showLabelFolders
         text: I18n.t("Giao diện thẻ phân loại", "Label style")
@@ -266,57 +258,35 @@ ColumnLayout {
         onToggled: function(value: bool): void { ZaloClient.labelFolderShowCount = value; }
     }
 
-    Rectangle {
-        id: insideCard
+    SettingsRow {
+        id: insideRow
+        objectName: "labelFolderBadgeRow"
         visible: ZaloClient.showLabelFolders
-        Layout.fillWidth: true
-        implicitHeight: insideCol.implicitHeight + Theme.dp(28)
-        radius: Theme.radiusMedium
-        color: ThemeManager.cardBackgroundColor
+        title: I18n.t("Hiển thị bên trong thẻ", "Inside each label")
+        readonly property real optionWidth: Math.min(Theme.dp(112), (insideRow.width - Theme.dp(28) - 16) / 3)
 
-        ColumnLayout {
-            id: insideCol
-            anchors.left: insideCard.left
-            anchors.right: insideCard.right
-            anchors.verticalCenter: insideCard.verticalCenter
-            anchors.margins: Theme.dp(14)
-            spacing: Theme.dp(12)
+        SettingsSegmentedOption {
+            objectName: "folderBadgeInitialsOption"
+            Layout.preferredWidth: insideRow.optionWidth
+            label: I18n.t("Chữ viết tắt", "Initials")
+            selected: ZaloClient.labelFolderBadge === "initials"
+            onChosen: ZaloClient.labelFolderBadge = "initials"
+        }
 
-            ZText {
-                Layout.fillWidth: true
-                Layout.topMargin: Theme.dp(2)
-                text: I18n.t("Hiển thị bên trong thẻ", "Inside each label")
-                font.weight: Font.DemiBold
-                font.pixelSize: Theme.fontSmall
-            }
+        SettingsSegmentedOption {
+            objectName: "folderBadgeTagOption"
+            Layout.preferredWidth: insideRow.optionWidth
+            label: I18n.t("Biểu tượng thẻ", "Tag icon")
+            selected: ZaloClient.labelFolderBadge === "tag"
+            onChosen: ZaloClient.labelFolderBadge = "tag"
+        }
 
-            GridLayout {
-                Layout.fillWidth: true
-                columns: navTab.compact ? 1 : 3
-                columnSpacing: Theme.dp(6)
-                rowSpacing: Theme.dp(6)
-
-                SettingsSegmentedOption {
-                    objectName: "folderBadgeInitialsOption"
-                    label: I18n.t("Chữ viết tắt", "Initials")
-                    selected: ZaloClient.labelFolderBadge === "initials"
-                    onChosen: ZaloClient.labelFolderBadge = "initials"
-                }
-
-                SettingsSegmentedOption {
-                    objectName: "folderBadgeTagOption"
-                    label: I18n.t("Biểu tượng thẻ", "Tag icon")
-                    selected: ZaloClient.labelFolderBadge === "tag"
-                    onChosen: ZaloClient.labelFolderBadge = "tag"
-                }
-
-                SettingsSegmentedOption {
-                    objectName: "folderBadgeFolderOption"
-                    label: I18n.t("Biểu tượng ngăn", "Category icon")
-                    selected: ZaloClient.labelFolderBadge === "folder"
-                    onChosen: ZaloClient.labelFolderBadge = "folder"
-                }
-            }
+        SettingsSegmentedOption {
+            objectName: "folderBadgeFolderOption"
+            Layout.preferredWidth: insideRow.optionWidth
+            label: I18n.t("Biểu tượng ngăn", "Category icon")
+            selected: ZaloClient.labelFolderBadge === "folder"
+            onChosen: ZaloClient.labelFolderBadge = "folder"
         }
     }
 }

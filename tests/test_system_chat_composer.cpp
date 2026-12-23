@@ -86,13 +86,13 @@ private slots:
         QCOMPARE(compactOpt->property("selected").toBool(), true);
         QCOMPARE(classicOpt->property("selected").toBool(), false);
 
-        auto* styleHint = tabItem->findChild<QQuickItem*>(QStringLiteral("composerStyleHint"));
-        QVERIFY(styleHint != nullptr);
-        const QString compactHint = styleHint->property("text").toString();
+        auto* styleRow = tabItem->findChild<QQuickItem*>(QStringLiteral("composerStyleRow"));
+        QVERIFY(styleRow != nullptr);
+        const QString compactHint = styleRow->property("hint").toString();
 
         QMetaObject::invokeMethod(classicOpt, "chosen");
         QCOMPARE(client.composerCompact(), false);
-        QVERIFY(styleHint->property("text").toString() != compactHint);
+        QVERIFY(styleRow->property("hint").toString() != compactHint);
         QCOMPARE(compactOpt->property("selected").toBool(), false);
         QCOMPARE(classicOpt->property("selected").toBool(), true);
 
@@ -100,6 +100,34 @@ private slots:
         QCOMPARE(client.composerCompact(), true);
         QCOMPARE(compactOpt->property("selected").toBool(), true);
         QCOMPARE(classicOpt->property("selected").toBool(), false);
+
+        const auto checkTilePair = [tabItem](const QString& firstName, const QString& secondName, const QString& rowName) {
+            auto* first = tabItem->findChild<QQuickItem*>(firstName);
+            auto* second = tabItem->findChild<QQuickItem*>(secondName);
+            auto* row = tabItem->findChild<QQuickItem*>(rowName);
+            QVERIFY(first != nullptr && second != nullptr && row != nullptr);
+            QMetaObject::invokeMethod(second, "chosen");
+            QCOMPARE(first->property("selected").toBool(), false);
+            QCOMPARE(second->property("selected").toBool(), true);
+            const QString secondHint = row->property("hint").toString();
+            QMetaObject::invokeMethod(first, "chosen");
+            QCOMPARE(first->property("selected").toBool(), true);
+            QCOMPARE(second->property("selected").toBool(), false);
+            QVERIFY(row->property("hint").toString() != secondHint);
+        };
+        checkTilePair(QStringLiteral("ownSideRightOption"), QStringLiteral("ownSideLeftOption"), QStringLiteral("messageLayoutRow"));
+        QCOMPARE(client.ownMessageSide(), QStringLiteral("right"));
+        for (const char* tileName : {"compactOwnBubble", "classicOwnBubble", "tileOwnBubble"}) {
+            auto* bubble = tabItem->findChild<QQuickItem*>(QString::fromLatin1(tileName));
+            QVERIFY2(bubble != nullptr, tileName);
+            const qreal rightX = bubble->x();
+            client.setOwnMessageSide(QStringLiteral("left"));
+            QVERIFY2(bubble->x() < rightX, tileName);
+            client.setOwnMessageSide(QStringLiteral("right"));
+            QCOMPARE(bubble->x(), rightX);
+        }
+        checkTilePair(QStringLiteral("sendKeyEnterOption"), QStringLiteral("sendKeyCtrlEnterOption"), QStringLiteral("sendKeyRow"));
+        QCOMPARE(client.sendKey(), QStringLiteral("enter"));
 
         {
             QSettings settings;
@@ -624,6 +652,78 @@ private slots:
         drafts.clear();
         QCOMPARE(drafts.count(), 0);
         QCOMPARE(countSpy.count(), 4);
+    }
+
+    void testComposerCapsAtNineLinesAndScrolls() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setGroupForTesting(QStringLiteral("g-lines"), QStringLiteral("Fixture Lines Group"), QString());
+        client.selectConversation(QStringLiteral("g-lines"), QStringLiteral("Fixture Lines Group"), QString());
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        QQuickItem* input = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((input = window->findChild<QQuickItem*>(QStringLiteral("msgInput"))) != nullptr, 3000);
+        auto* flick = window->findChild<QQuickItem*>(QStringLiteral("composerFlick"));
+        QObject* bar = window->findChild<QObject*>(QStringLiteral("composerScrollBar"));
+        QVERIFY(flick != nullptr && bar != nullptr);
+
+        const auto lines = [](int count) {
+            QStringList out;
+            for (int i = 1; i <= count; ++i) out << QStringLiteral("line %1").arg(i);
+            return out.join(QLatin1Char('\n'));
+        };
+        const bool initialCompact = client.composerCompact();
+        ulong stamp = 5000;
+        for (const bool compact : {true, false}) {
+            client.setComposerCompact(compact);
+            input->setProperty("text", lines(9));
+            TestSupport::waitForUiSettled(window, 300);
+            const double content = input->property("contentHeight").toDouble();
+            const double nineLines = flick->height();
+            QVERIFY2(nineLines >= content - 0.5 && nineLines < content + content / 18,
+                     qPrintable(QStringLiteral("compact %1: view %2, nine lines %3").arg(compact).arg(nineLines).arg(content)));
+            QVERIFY(!bar->property("visible").toBool());
+
+            input->setProperty("text", lines(30));
+            TestSupport::waitForUiSettled(window, 300);
+            QVERIFY2(qAbs(flick->height() - nineLines) < 1.5, qPrintable(QString::number(flick->height())));
+            QVERIFY(bar->property("visible").toBool());
+            QVERIFY2(bar->property("size").toDouble() < 0.5,
+                     qPrintable(QStringLiteral("size %1, view %2, flick content %3, text %4, input height %5, lines %6")
+                                    .arg(bar->property("size").toDouble()).arg(flick->height())
+                                    .arg(flick->property("contentHeight").toDouble()).arg(input->property("contentHeight").toDouble())
+                                    .arg(input->height()).arg(input->property("lineCount").toInt())));
+            window->grabWindow().save(compact ? ZALOS_BUILD_DIR "/test_chat_composer_scroll_compact.png"
+                                              : ZALOS_BUILD_DIR "/test_chat_composer_scroll_classic.png");
+
+            input->setProperty("cursorPosition", 0);
+            QTRY_VERIFY_WITH_TIMEOUT(flick->property("contentY").toDouble() < 1.0, 1000);
+            const QPointF local = flick->mapToScene(QPointF(flick->width() / 2, flick->height() / 2));
+            QWheelEvent wheel(local, window->mapToGlobal(local), QPoint(), QPoint(0, -240), Qt::NoButton, Qt::NoModifier,
+                              Qt::NoScrollPhase, false);
+            wheel.setTimestamp(stamp += 1000);
+            QCoreApplication::sendEvent(window, &wheel);
+            QTRY_VERIFY_WITH_TIMEOUT(flick->property("contentY").toDouble() > 10.0, 1500);
+
+            input->setProperty("cursorPosition", input->property("length").toInt());
+            QTRY_VERIFY_WITH_TIMEOUT(flick->property("contentY").toDouble() + flick->height()
+                                         >= input->property("contentHeight").toDouble() - 1.5, 1000);
+            input->setProperty("text", QString());
+            TestSupport::waitForUiSettled(window, 300);
+            QVERIFY(flick->property("contentY").toDouble() < 1.0);
+        }
+        client.setComposerCompact(initialCompact);
     }
 
     void testCreateNoteFromComposerMenu() {

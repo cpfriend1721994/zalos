@@ -13,6 +13,7 @@ ColumnLayout {
         property string label: ""
         Layout.preferredWidth: pillText.implicitWidth + Theme.dp(16)
         Layout.preferredHeight: Theme.dp(24)
+        Layout.alignment: Qt.AlignVCenter
         radius: Theme.radiusRound
         color: pill.active ? Theme.zaloBlueLight : ThemeManager.hoverColor
 
@@ -31,7 +32,7 @@ ColumnLayout {
         property string iconName: "shield"
         Layout.preferredWidth: Theme.dp(36)
         Layout.preferredHeight: Theme.dp(36)
-        Layout.alignment: Qt.AlignTop
+        Layout.alignment: Qt.AlignVCenter
         radius: width / 2
         color: Theme.zaloBlueLight
 
@@ -43,9 +44,63 @@ ColumnLayout {
         }
     }
 
-    PasscodePopup { id: passcodePopup }
+    component CardHeader: Flow {
+        id: cardHeader
+        property string iconName: ""
+        property string title: ""
+        property string hint: ""
+        default property alias trailing: headerTrailing.data
+        readonly property real textSpace: cardHeader.width - headerBadge.width - cardHeader.spacing
+        readonly property bool sideBySide: cardHeader.textSpace - cardHeader.spacing - headerTrailing.implicitWidth >= Theme.dp(170)
 
-    SettingsSectionTitle { text: I18n.t("Bảo mật & thiết bị", "Security & devices") }
+        Layout.fillWidth: true
+        spacing: Theme.dp(12)
+
+        Item {
+            id: badgeSlot
+            width: headerBadge.width
+            height: Math.max(headerBadge.height, headerTexts.implicitHeight)
+
+            SectionBadge {
+                id: headerBadge
+                width: Theme.dp(36)
+                height: Theme.dp(36)
+                anchors.verticalCenter: badgeSlot.verticalCenter
+                iconName: cardHeader.iconName
+            }
+        }
+
+        ColumnLayout {
+            id: headerTexts
+            width: Math.max(0, cardHeader.sideBySide
+                            ? cardHeader.textSpace - cardHeader.spacing - headerTrailing.implicitWidth
+                            : cardHeader.textSpace)
+            spacing: Theme.dp(3)
+
+            ZText {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: cardHeader.title
+                font.weight: Font.DemiBold
+            }
+
+            ZText {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: cardHeader.hint
+                font.pixelSize: Theme.fontSmall
+                color: ThemeManager.secondaryTextColor
+            }
+        }
+
+        RowLayout {
+            id: headerTrailing
+            height: cardHeader.sideBySide ? Math.max(headerBadge.height, headerTexts.implicitHeight) : implicitHeight
+            spacing: Theme.dp(8)
+        }
+    }
+
+    PasscodePopup { id: passcodePopup }
 
     Rectangle {
         id: sessionCard
@@ -57,52 +112,27 @@ ColumnLayout {
 
         readonly property bool sessionProtected: ZaloClient.apiClient.sessionProtection === "protected"
 
-        RowLayout {
+        CardHeader {
             id: sessionRow
             anchors.left: sessionCard.left
             anchors.right: sessionCard.right
             anchors.verticalCenter: sessionCard.verticalCenter
-            anchors.margins: Theme.dp(14)
-            spacing: Theme.dp(12)
+            anchors.leftMargin: Theme.dp(14)
+            anchors.rightMargin: Theme.dp(14)
+            iconName: "shield"
+            title: I18n.t("Mã hoá phiên đăng nhập", "Sign-in session encryption")
+            hint: sessionCard.sessionProtected
+                  ? I18n.t("Phiên đăng nhập được mã hoá bằng kho khoá của máy",
+                           "The sign-in session is encrypted with this computer's key store")
+                  : I18n.t("Máy này chưa có kho khoá, phiên đăng nhập được lưu với quyền chỉ bạn đọc",
+                           "This computer has no key store yet, so the sign-in session is saved with owner-only read access")
 
-            SectionBadge {
-                iconName: "shield"
-            }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: Theme.dp(3)
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.dp(8)
-
-                    ZText {
-                        Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        text: I18n.t("Mã hoá phiên đăng nhập", "Sign-in session encryption")
-                        font.weight: Font.DemiBold
-                    }
-
-                    StatusPill {
-                        active: sessionCard.sessionProtected
-                        label: sessionCard.sessionProtected
-                               ? I18n.t("Đã mã hoá", "Encrypted")
-                               : I18n.t("Chưa mã hoá", "Not encrypted")
-                    }
-                }
-
-                ZText {
-                    Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    text: sessionCard.sessionProtected
-                          ? I18n.t("Phiên đăng nhập được mã hoá bằng kho khoá của máy",
-                                   "The sign-in session is encrypted with this computer's key store")
-                          : I18n.t("Máy này chưa có kho khoá, phiên đăng nhập được lưu với quyền chỉ bạn đọc",
-                                   "This computer has no key store yet, so the sign-in session is saved with owner-only read access")
-                    font.pixelSize: Theme.fontSmall
-                    color: ThemeManager.secondaryTextColor
-                }
+            StatusPill {
+                objectName: "sessionStatusPill"
+                active: sessionCard.sessionProtected
+                label: sessionCard.sessionProtected
+                       ? I18n.t("Đã mã hoá", "Encrypted")
+                       : I18n.t("Chưa mã hoá", "Not encrypted")
             }
         }
     }
@@ -124,59 +154,27 @@ ColumnLayout {
             anchors.margins: Theme.dp(14)
             spacing: Theme.dp(12)
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Theme.dp(12)
+            CardHeader {
+                iconName: "lock"
+                title: I18n.t("Khóa ứng dụng bằng mã", "App passcode lock")
+                hint: I18n.t("Tự khóa khi mở app, nhấn %1 hoặc lúc rảnh; ẩn nội dung thông báo; chỉ khóa giao diện, không mã hóa thêm dữ liệu cục bộ",
+                             "Locks on launch, %1, or idle and hides notification previews; locks the UI only, local data is not encrypted further")
+                      .arg(lockCard.lockShortcut)
 
-                SectionBadge {
-                    iconName: "lock"
+                StatusPill {
+                    objectName: "passcodeStatusPill"
+                    visible: ZaloClient.appLock.hasPasscode
+                    active: true
+                    label: I18n.t("Đang bật", "Enabled")
                 }
 
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.dp(3)
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Theme.dp(8)
-
-                        ZText {
-                            Layout.fillWidth: true
-                            wrapMode: Text.WordWrap
-                            text: I18n.t("Khóa ứng dụng bằng mã", "App passcode lock")
-                            font.weight: Font.DemiBold
-                        }
-
-                        StatusPill {
-                            active: ZaloClient.appLock.hasPasscode
-                            label: ZaloClient.appLock.hasPasscode
-                                   ? I18n.t("Đang bật", "Enabled")
-                                   : I18n.t("Chưa bật", "Off")
-                        }
-
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Theme.dp(12)
-                        ZText {
-                            Layout.fillWidth: true
-                            wrapMode: Text.WordWrap
-                            text: I18n.t("Tự khóa khi mở app, nhấn %1 hoặc lúc rảnh; ẩn nội dung thông báo; chỉ khóa giao diện, không mã hóa thêm dữ liệu cục bộ",
-                                         "Locks on launch, %1, or idle and hides notification previews; locks the UI only, local data is not encrypted further")
-                                  .arg(lockCard.lockShortcut)
-                            font.pixelSize: Theme.fontSmall
-                            color: ThemeManager.secondaryTextColor
-                        }
-                        ZButton {
-                            objectName: "setPasscodeButton"
-                            Layout.alignment: Qt.AlignVCenter
-                            visible: !ZaloClient.appLock.hasPasscode
-                            variant: "accent"
-                            text: I18n.t("Đặt mã khóa", "Set passcode")
-                            onClicked: passcodePopup.start("set")
-                        }
-                    }
+                ZButton {
+                    objectName: "setPasscodeButton"
+                    Layout.alignment: Qt.AlignVCenter
+                    visible: !ZaloClient.appLock.hasPasscode
+                    variant: "accent"
+                    text: I18n.t("Đặt mã khóa", "Set passcode")
+                    onClicked: passcodePopup.start("set")
                 }
             }
 
@@ -209,10 +207,10 @@ ColumnLayout {
 
             Flow {
                 Layout.fillWidth: true
+                visible: ZaloClient.appLock.hasPasscode
                 spacing: Theme.dp(8)
 
                 ZButton {
-                    visible: ZaloClient.appLock.hasPasscode
                     variant: "tonal"
                     iconName: "lock"
                     text: I18n.t("Khóa ngay", "Lock now")
@@ -223,14 +221,12 @@ ColumnLayout {
                 }
 
                 ZButton {
-                    visible: ZaloClient.appLock.hasPasscode
                     variant: "secondary"
                     text: I18n.t("Đổi mã", "Change passcode")
                     onClicked: passcodePopup.start("change")
                 }
 
                 ZButton {
-                    visible: ZaloClient.appLock.hasPasscode
                     variant: "danger"
                     text: I18n.t("Xóa mã", "Remove passcode")
                     onClicked: passcodePopup.start("remove")
@@ -255,78 +251,45 @@ ColumnLayout {
             anchors.margins: Theme.dp(14)
             spacing: Theme.dp(12)
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Theme.dp(12)
+            CardHeader {
+                iconName: "eye_off"
+                title: I18n.t("Trò chuyện ẩn", "Hidden conversations")
+                hint: ZaloClient.hiddenChats.hasHiddenPin
+                      ? I18n.t("Chuột phải vào hội thoại → Ẩn trò chuyện, mở lại bằng cách nhập mã PIN hoặc tên vào ô tìm kiếm",
+                               "Right-click a chat → Hide conversation; reopen by typing your PIN or chat name in Search")
+                      : I18n.t("Đặt mã PIN rồi chuột phải vào hội thoại → Ẩn trò chuyện, mở lại bằng mã PIN trong ô tìm kiếm",
+                               "Set a PIN, then right-click a chat → Hide conversation; reopen with your PIN in Search")
 
-                SectionBadge {
-                    iconName: "eye_off"
+                StatusPill {
+                    objectName: "hiddenPinStatusPill"
+                    visible: ZaloClient.hiddenChats.hasHiddenPin
+                    active: true
+                    label: I18n.t("Đã đặt PIN", "PIN set")
                 }
 
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.dp(3)
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Theme.dp(8)
-
-                        ZText {
-                            Layout.fillWidth: true
-                            wrapMode: Text.WordWrap
-                            text: I18n.t("Trò chuyện ẩn", "Hidden conversations")
-                            font.weight: Font.DemiBold
-                        }
-
-                        StatusPill {
-                            active: ZaloClient.hiddenChats.hasHiddenPin
-                            label: ZaloClient.hiddenChats.hasHiddenPin
-                                   ? I18n.t("Đã đặt PIN", "PIN set")
-                                   : I18n.t("Chưa đặt", "Not set")
-                        }
-
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Theme.dp(12)
-                        ZText {
-                            Layout.fillWidth: true
-                            wrapMode: Text.WordWrap
-                              text: ZaloClient.hiddenChats.hasHiddenPin
-                                  ? I18n.t("Chuột phải vào hội thoại → Ẩn trò chuyện, mở lại bằng cách nhập mã PIN hoặc tên vào ô tìm kiếm",
-                                           "Right-click a chat → Hide conversation; reopen by typing your PIN or chat name in Search")
-                                  : I18n.t("Đặt mã PIN rồi chuột phải vào hội thoại → Ẩn trò chuyện, mở lại bằng mã PIN trong ô tìm kiếm",
-                                           "Set a PIN, then right-click a chat → Hide conversation; reopen with your PIN in Search")
-                            font.pixelSize: Theme.fontSmall
-                            color: ThemeManager.secondaryTextColor
-                        }
-                        ZButton {
-                            objectName: "setHiddenPinButton"
-                            Layout.alignment: Qt.AlignVCenter
-                            visible: !ZaloClient.hiddenChats.hasHiddenPin
-                            variant: "accent"
-                            text: I18n.t("Đặt mã PIN", "Set PIN")
-                            onClicked: ZaloClient.requestHiddenFlow("setPin", "", false)
-                        }
-                    }
+                ZButton {
+                    objectName: "setHiddenPinButton"
+                    Layout.alignment: Qt.AlignVCenter
+                    visible: !ZaloClient.hiddenChats.hasHiddenPin
+                    variant: "accent"
+                    text: I18n.t("Đặt mã PIN", "Set PIN")
+                    onClicked: ZaloClient.requestHiddenFlow("setPin", "", false)
                 }
             }
 
             Flow {
                 objectName: "hiddenPinSettings"
                 Layout.fillWidth: true
+                visible: ZaloClient.hiddenChats.hasHiddenPin
                 spacing: Theme.dp(8)
 
                 ZButton {
-                    visible: ZaloClient.hiddenChats.hasHiddenPin
                     variant: "secondary"
                     text: I18n.t("Đổi mã PIN", "Change PIN")
                     onClicked: ZaloClient.requestHiddenFlow("changePin", "", false)
                 }
 
                 ZButton {
-                    visible: ZaloClient.hiddenChats.hasHiddenPin
                     variant: "danger"
                     text: I18n.t("Xóa mã PIN", "Remove PIN")
                     onClicked: ZaloClient.requestHiddenFlow("resetPin", "", false)

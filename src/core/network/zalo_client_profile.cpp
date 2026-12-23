@@ -1425,7 +1425,7 @@ void ZaloClient::maybeOfferMobileSync() {
 void ZaloClient::acceptSyncPrompt() {
     m_showSyncPrompt = false;
     emit syncPromptChanged();
-    openSettings(QStringLiteral("sync"));
+    openSettings(QStringLiteral("data"));
     requestMobileSync();
 }
 

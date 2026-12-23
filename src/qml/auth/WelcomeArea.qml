@@ -59,9 +59,9 @@ Rectangle {
         switch (root.currentSlide) {
         case 0: return slot === 0 ? I18n.t("Nhạc chuông cuộc gọi", "Call ringtones") : "";
         case 1: return slot === 0 ? I18n.t("Đồng bộ từ điện thoại", "Sync from your phone")
-                     : (slot === 1 ? I18n.t("Dữ liệu & bộ nhớ", "Data & storage") : "");
+                     : (slot === 1 ? I18n.t("Tự lưu media", "Auto-save media") : "");
         case 2: return slot === 0 ? I18n.t("Mở kho tệp", "Open my files")
-                     : (slot === 1 ? I18n.t("Dung lượng tệp đã tải", "Downloaded file space") : "");
+                     : (slot === 1 ? I18n.t("Thư mục tải về", "Downloads folder") : "");
         case 3: return slot === 0 ? I18n.t("Cài đặt trò chuyện", "Chat settings") : "";
         case 4: return slot === 0 ? (ZaloClient.antiPeeking ? I18n.t("Tắt chống nhìn trộm", "Turn off anti-peeking")
                                                            : I18n.t("Bật chống nhìn trộm", "Turn on anti-peeking"))
@@ -84,8 +84,8 @@ Rectangle {
     function runSlideButton(slot: int): void {
         switch (root.currentSlide) {
         case 0: ZaloClient.openSettings("notifications"); return;
-        case 1: ZaloClient.openSettings(slot === 0 ? "sync" : "storage"); return;
-        case 2: if (slot === 0) ZaloClient.openMyCloud(); else ZaloClient.openSettings("storage"); return;
+        case 1: ZaloClient.openSettings(slot === 0 ? "data" : "data:autosave"); return;
+        case 2: if (slot === 0) ZaloClient.openMyCloud(); else ZaloClient.openSettings("general"); return;
         case 3: ZaloClient.openSettings("chat"); return;
         case 4:
             if (slot === 0) ZaloClient.setAntiPeeking(!ZaloClient.antiPeeking);
@@ -1019,8 +1019,8 @@ Rectangle {
                     switch (root.currentSlide) {
                         case 0: return I18n.t("Gọi thoại, gọi video 1-1 và chia sẻ màn hình ngay trên máy tính; gọi video nhóm có lưới thành viên và chia sẻ màn hình",
                                               "Voice calls, 1-on-1 video calls and screen sharing right from your desktop; group video calls with a member grid and screen sharing");
-                        case 1: return I18n.t("Tin nhắn mới, trạng thái đã đọc, ghim và thẻ phân loại luôn khớp với điện thoại. Tin nhắn cũ có thể chuyển sang máy tính trong Cài đặt › Đồng bộ & sao lưu",
-                                              "New messages, read status, pins and labels stay in step with your phone. Older history can be moved over in Settings › Sync & backup");
+                        case 1: return I18n.t("Tin nhắn mới, trạng thái đã đọc, ghim và thẻ phân loại luôn khớp với điện thoại. Tin nhắn cũ có thể chuyển sang máy tính trong Cài đặt › Dữ liệu",
+                                              "New messages, read status, pins and labels stay in step with your phone. Older history can be moved over in Settings › Data");
                         case 2: return I18n.t("Chia sẻ tập tin, tài liệu dung lượng lên đến 1 GB — kéo thả vào khung chat để đính kèm nhanh",
                                               "Share files and documents up to 1 GB — drag them into the chat to attach quickly");
                         case 3: return I18n.t("Lưu các tin nhắn thường dùng, rồi gõ / trong ô nhập để gửi lại chỉ trong một chạm",

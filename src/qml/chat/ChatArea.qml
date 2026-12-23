@@ -19,7 +19,6 @@ Rectangle {
 
     property bool showInChatSearch: false
     property bool isFormattingActive: false
-    property bool isEditorExpanded: false
     MessageMenuMessageView { id: menuSource }
     MessageMenuInfoView { id: menuInfoSource }
     ConversationSwitchView { id: switchSource }
@@ -48,9 +47,6 @@ Rectangle {
         }
     }
     onIsFormattingActiveChanged: {
-        if (messageList.stickToBottom || messageList.distanceToEnd < 48) followEndTimer.restart();
-    }
-    onIsEditorExpandedChanged: {
         if (messageList.stickToBottom || messageList.distanceToEnd < 48) followEndTimer.restart();
     }
     Timer { id: followEndTimer; interval: 0; onTriggered: messageList.scrollToEnd() }
@@ -101,7 +97,7 @@ Rectangle {
     readonly property real composerOneLineHeight: Math.round((composerLineHeight + Theme.dp(16)) * 1.1)
     readonly property bool composerCompact: ZaloClient.composerCompact
     readonly property bool hasComposerDraft: !TextUtils.isBlank(msgInput.text) || !TextUtils.isBlank(msgInput.preeditText) || draftAttachments.count > 0
-    readonly property real composerMaxTextHeight: composerLineHeight * (root.shortWindow ? 4 : 8) + Theme.dp(16)
+    readonly property real composerMaxTextHeight: composerLineHeight * (root.shortWindow ? 4 : 9) + Theme.dp(16)
     TextMetrics {
         id: composerHintMetrics
         font.family: Theme.fontFamily
@@ -1210,10 +1206,8 @@ Rectangle {
             objectName: "composerBox"
             visible: ZaloClient.composerLockReason === "" && !selection.selectionMode
             Layout.fillWidth: true
-            readonly property real textAreaHeight: root.isEditorExpanded
-                ? Math.min(Theme.dp(230), Math.max(Theme.dp(110), Math.floor(root.height * 0.38)))
-                : Math.max(root.composerCompact ? root.composerOneLineHeight : root.composerMinTextHeight,
-                           Math.min(root.composerMaxTextHeight, msgInput.contentHeight + Theme.dp(16)))
+            readonly property real textAreaHeight: Math.max(root.composerCompact ? root.composerOneLineHeight : root.composerMinTextHeight,
+                                                            Math.min(root.composerMaxTextHeight, msgInput.contentHeight + Theme.dp(16)))
             readonly property real barsHeight: (root.isFormattingActive ? Theme.dp(34) : 0) + (ZaloClient.composerUrgency > 0 ? Theme.dp(26) : 0) + (bankChipBar.visible ? bankChipBar.implicitHeight + Theme.dp(4) : 0)
             readonly property real calculatedHeight: root.composerCompact ? barsHeight + textAreaHeight + Theme.dp(4) : Theme.dp(32) + 1 + barsHeight + textAreaHeight + Theme.dp(32)
             height: calculatedHeight
@@ -1244,7 +1238,6 @@ Rectangle {
                     emojiPickerOpen: root.emojiPickerOpen
                     emojiPickerTab: root.emojiPickerTab
                     formattingActive: root.isFormattingActive
-                    editorExpanded: root.isEditorExpanded
                     moreMenuOpen: root.composerMoreMenuItem !== null && root.composerMoreMenuItem.opened
                     onEmojiPickerRequested: function(tab: int): void { root.openEmojiPicker(tab); }
                     onImageRequested: imageFileDialog.open()
@@ -1257,7 +1250,6 @@ Rectangle {
                     onQuickMessageRequested: root.openQuickMessage()
                     onDoodleRequested: root.openDrawing()
                     onFormattingToggled: root.isFormattingActive = !root.isFormattingActive
-                    onExpandToggled: root.isEditorExpanded = !root.isEditorExpanded
                     onMoreRequested: function(anchor: Item): void { root.openComposerMore(anchor); }
                 }
 
@@ -1372,14 +1364,27 @@ Rectangle {
                                 NumberAnimation { target: composerShift; property: "x"; to: -Theme.dp(4); duration: 70 }
                                 NumberAnimation { target: composerShift; property: "x"; to: 0; duration: 60 }
                             }
-                            anchors.topMargin: root.composerCompact ? Math.max(0, (composerLayer.height - msgInput.contentHeight) / 2) : Theme.dp(6)
-                            anchors.bottomMargin: root.composerCompact ? Math.max(0, (composerLayer.height - msgInput.contentHeight) / 2) : Theme.dp(4)
+                            anchors.topMargin: root.composerCompact ? Math.max(Theme.dp(10), (composerLayer.height - msgInput.contentHeight) / 2) : Theme.dp(6)
+                            anchors.bottomMargin: root.composerCompact ? Math.max(Theme.dp(10), (composerLayer.height - msgInput.contentHeight) / 2) : Theme.dp(10)
                             contentWidth: width
-                            contentHeight: msgInput.contentHeight
                             clip: true
+                            contentHeight: msgInput.contentHeight
+                            objectName: "composerFlick"
+                            boundsBehavior: Flickable.StopAtBounds
+                            T.ScrollBar.vertical: ZScrollBar {
+                                objectName: "composerScrollBar"
+                                parent: composerLayer
+                                x: composerLayer.width - width
+                                y: flickArea.y
+                                height: flickArea.height
+                                visible: flickArea.contentHeight > flickArea.height + 1
+                                policy: T.ScrollBar.AlwaysOn
+                            }
 
-                            T.TextArea.flickable: ZTextArea {
+                            ZTextArea {
                                 id: msgInput
+                                width: flickArea.width
+                                height: Math.max(flickArea.height, msgInput.contentHeight)
                                 ZEditMenu {
                                     id: msgInputEditMenu
                                     target: msgInput
@@ -1787,21 +1792,15 @@ Rectangle {
             composerTop: root.itemTopInRoot(composerBox)
             composerBox: composerBox
             attachHovered: attachButton.hovered
-            isEditorExpanded: root.isEditorExpanded
             isFormattingActive: root.isFormattingActive
             onRepositionRequested: root.repositionComposerMore()
             onImageRequested: imageFileDialog.open()
             onFileRequested: documentFileDialog.open()
             onDrawingRequested: root.openDrawing()
-            onMentionRequested: {
-                msgInput.forceActiveFocus();
-                msgInput.insert(msgInput.cursorPosition, "@");
-            }
             onReminderRequested: root.openReminder()
             onNoteRequested: root.openCreateNote()
             onQuickMessageRequested: root.openQuickMessage()
             onFormattingToggleRequested: root.isFormattingActive = !root.isFormattingActive
-            onEditorToggleRequested: root.isEditorExpanded = !root.isEditorExpanded
         }
     }
 

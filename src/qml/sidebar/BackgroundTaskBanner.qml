@@ -90,6 +90,6 @@ Rectangle {
         anchors.fill: banner
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: ZaloClient.openSettings(banner.phoneActive ? "sync" : "sync:backup")
+        onClicked: ZaloClient.openSettings(banner.phoneActive ? "data" : "data:backup")
     }
 }

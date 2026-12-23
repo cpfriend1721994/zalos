@@ -322,7 +322,6 @@ Item {
                     label: I18n.t("Chọn nhiều hội thoại", "Select conversations")
                     onTriggered: { convMenu.close(); menus.selectRequested(menus.menuConvId); }
                 }
-                ZMenuDivider { visible: menus.menuConvSelectable }
                 ZMenuRow {
                     icon: "pin"
                     label: menus.menuConvPinned ? I18n.t("Bỏ ghim hội thoại", "Unpin conversation")

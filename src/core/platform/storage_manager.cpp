@@ -74,10 +74,18 @@ QVariantList StorageManager::cacheItemRows() const {
         rows.append(QVariantMap{
             {QStringLiteral("itemKey"), item.value(QStringLiteral("key")).toString()},
             {QStringLiteral("itemBytes"), item.value(QStringLiteral("bytes")).toDouble()},
-            {QStringLiteral("itemFiles"), item.value(QStringLiteral("files")).toInt()}
+            {QStringLiteral("itemFiles"), item.value(QStringLiteral("files")).toInt()},
+            {QStringLiteral("itemShare"), m_cacheTotalBytes > 0
+                ? item.value(QStringLiteral("bytes")).toDouble() / double(m_cacheTotalBytes) : 0.0}
         });
     }
     return rows;
+}
+
+int StorageManager::cacheUsedKinds() const {
+    return int(std::count_if(m_cacheItems.cbegin(), m_cacheItems.cend(), [](const QVariant& value) {
+        return value.toMap().value(QStringLiteral("bytes")).toLongLong() > 0;
+    }));
 }
 
 void StorageManager::setAvatarLimitMb(int mb) {

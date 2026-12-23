@@ -19,6 +19,7 @@ class StorageManager : public QObject {
     Q_PROPERTY(QVariantList cacheItemRows READ cacheItemRows NOTIFY usageSummaryChanged FINAL)
     Q_PROPERTY(qint64 downloadsBytes READ downloadsBytes NOTIFY usageSummaryChanged FINAL)
     Q_PROPERTY(int downloadsFiles READ downloadsFiles NOTIFY usageSummaryChanged FINAL)
+    Q_PROPERTY(int cacheUsedKinds READ cacheUsedKinds NOTIFY usageSummaryChanged FINAL)
     Q_PROPERTY(qint64 cacheTotalBytes READ cacheTotalBytes NOTIFY usageSummaryChanged FINAL)
     Q_PROPERTY(int cacheTotalFiles READ cacheTotalFiles NOTIFY usageSummaryChanged FINAL)
     Q_PROPERTY(QVariantList cacheItems READ cacheItems NOTIFY usageSummaryChanged FINAL)
@@ -36,6 +37,7 @@ public:
     int cacheTotalFiles() const { return m_cacheTotalFiles; }
     QVariantList cacheItems() const { return m_cacheItems; }
     QVariantList cacheItemRows() const;
+    int cacheUsedKinds() const;
 
     Q_INVOKABLE QVariantList usage() const;
     Q_INVOKABLE void refreshUsageAsync();

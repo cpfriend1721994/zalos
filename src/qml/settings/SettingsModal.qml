@@ -13,7 +13,7 @@ Item {
     z: 998
 
     readonly property var systemSounds: ZaloClient.cachedSystemSounds
-    readonly property list<string> tabKeys: ["general", "appearance", "navigation", "conversations", "chat", "notifications", "privacy", "security", "storage", "sync", "about"]
+    readonly property list<string> tabKeys: ["general", "appearance", "navigation", "conversations", "chat", "notifications", "privacy", "security", "data", "cache", "about"]
     property string currentTab: normalizeTab(ZaloClient.ui.settingsInitialTab)
 
     readonly property bool compact: dialogCard.width < Math.max(Theme.dp(500), navRail.naturalWidth + Theme.dp(260))
@@ -30,8 +30,8 @@ Item {
         ListElement { key: "notifications"; iconName: "bell"; vi: "Thông báo"; en: "Notifications" }
         ListElement { key: "privacy"; iconName: "lock"; vi: "Quyền riêng tư"; en: "Privacy" }
         ListElement { key: "security"; iconName: "shield"; vi: "Bảo mật"; en: "Security" }
-        ListElement { key: "storage"; iconName: "download"; vi: "Dữ liệu & bộ nhớ"; en: "Data & storage" }
-        ListElement { key: "sync"; iconName: "refresh"; vi: "Đồng bộ & sao lưu"; en: "Sync & backup" }
+        ListElement { key: "data"; iconName: "archive"; vi: "Dữ liệu"; en: "Data" }
+        ListElement { key: "cache"; iconName: "trash"; vi: "Bộ nhớ tạm"; en: "Temporary cache" }
         ListElement { key: "about"; iconName: "info"; vi: "Về ứng dụng"; en: "About" }
     }
 
@@ -76,21 +76,27 @@ Item {
         const key = ZaloClient.ui.settingsInitialTab;
         currentTab = normalizeTab(key);
         pendingSection = sectionOf(key);
+        pendingScrollY = -1;
         scrollToPendingSection(0);
     }
 
+    onCurrentTabChanged: (settingsScroll.contentItem as Flickable).contentY = 0
+
     property int pendingScrollAttempt: 0
+    property real pendingScrollY: -1
     Timer {
         id: pendingScrollTimer
-        interval: 0
+        interval: 16
         onTriggered: root.scrollToPendingSection(root.pendingScrollAttempt)
     }
 
     function scrollToPendingSection(attempt: int): void {
         if (pendingSection === "") return;
-        const page = currentTab === "sync" ? (syncTabLoader.item as SettingsSyncTab) : null;
-        const target = page && pendingSection === "backup" ? page.backupSectionItem : null;
-        if (!target || target.height <= 0) {
+        const page = currentTab === "data" ? (dataTabLoader.item as SettingsDataTab) : null;
+        const target = !page ? null
+            : (pendingSection === "backup" ? page.backupSectionItem
+               : (pendingSection === "autosave" ? page.autoSaveSectionItem : null));
+        if (!target || target.height <= 0 || target.y <= 0) {
             if (attempt < 8) {
                 root.pendingScrollAttempt = attempt + 1;
                 pendingScrollTimer.restart();
@@ -102,7 +108,9 @@ Item {
         const maxY = flick.contentHeight - flick.height;
         const y = PopupPlacement.mapY(target, contentContainer, 0, 0) - pad;
         flick.contentY = Math.max(0, Math.min(y, maxY));
-        if (y > maxY && attempt < 8) {
+        const settled = Math.abs(y - pendingScrollY) < 1;
+        pendingScrollY = y;
+        if ((y > maxY || !settled) && attempt < 8) {
             root.pendingScrollAttempt = attempt + 1;
             pendingScrollTimer.restart();
             return;
@@ -343,8 +351,8 @@ Item {
                             case "notifications": return notificationsTabLoader.implicitHeight;
                             case "privacy": return privacyTabLoader.implicitHeight;
                             case "security": return securityTabLoader.implicitHeight;
-                            case "storage": return storageTabLoader.implicitHeight;
-                            case "sync": return syncTabLoader.implicitHeight;
+                            case "data": return dataTabLoader.implicitHeight;
+                            case "cache": return cacheTabLoader.implicitHeight;
                             case "about": return aboutTabLoader.implicitHeight;
                             default: return generalTabLoader.implicitHeight;
                             }
@@ -423,22 +431,22 @@ Item {
                         }
 
                         Loader {
-                            id: storageTabLoader
-                            active: root.currentTab === "storage"
+                            id: dataTabLoader
+                            active: root.currentTab === "data"
                             x: contentContainer.contentPadding
                             y: contentContainer.contentPadding
                             width: contentContainer.width - 2 * contentContainer.contentPadding
-                            source: active ? Qt.resolvedUrl("SettingsStorageTab.qml") : ""
+                            source: active ? Qt.resolvedUrl("SettingsDataTab.qml") : ""
+                            onLoaded: root.scrollToPendingSection(0)
                         }
 
                         Loader {
-                            id: syncTabLoader
-                            active: root.currentTab === "sync"
+                            id: cacheTabLoader
+                            active: root.currentTab === "cache"
                             x: contentContainer.contentPadding
                             y: contentContainer.contentPadding
                             width: contentContainer.width - 2 * contentContainer.contentPadding
-                            source: active ? Qt.resolvedUrl("SettingsSyncTab.qml") : ""
-                            onLoaded: root.scrollToPendingSection(0)
+                            source: active ? Qt.resolvedUrl("SettingsCacheTab.qml") : ""
                         }
 
                         Loader {

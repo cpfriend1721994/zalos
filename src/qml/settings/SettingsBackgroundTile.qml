@@ -41,7 +41,8 @@ Rectangle {
 
     Rectangle {
         visible: tile.showBubbles
-        x: tile.width - width - Theme.dp(8)
+        objectName: "tileOwnBubble"
+        x: ZaloClient.ownMessageSide === "left" ? Theme.dp(8) : tile.width - width - Theme.dp(8)
         y: Theme.dp(29)
         width: Theme.dp(28)
         height: Theme.dp(10)

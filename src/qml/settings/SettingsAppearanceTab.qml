@@ -743,10 +743,26 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Theme.dp(8)
 
-                ZText {
+                ColumnLayout {
                     Layout.fillWidth: true
-                    text: I18n.t("Tỉ lệ giao diện", "Interface scale")
-                    font.weight: Font.DemiBold
+                    spacing: Theme.dp(2)
+
+                    ZText {
+                        objectName: "interfaceScaleTitle"
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        text: I18n.t("Tỉ lệ giao diện", "Interface scale")
+                        font.weight: Font.DemiBold
+                    }
+                    ZText {
+                        objectName: "interfaceScaleHint"
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        text: I18n.t("Phóng to hoặc thu nhỏ chữ, biểu tượng và giao diện",
+                                     "Scale text, icons, and layout")
+                        font.pixelSize: Theme.fontCaption
+                        color: ThemeManager.secondaryTextColor
+                    }
                 }
 
                 TextMetrics {
@@ -940,17 +956,6 @@ ColumnLayout {
                         ZaloClient.stepInterfaceScale(1);
                     }
                 }
-            }
-
-            ZText {
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                text: I18n.t(
-                    "Phóng to hoặc thu nhỏ chữ, biểu tượng và giao diện",
-                    "Scale text, icons, and layout"
-                )
-                font.pixelSize: Theme.fontCaption
-                color: ThemeManager.secondaryTextColor
             }
         }
     }

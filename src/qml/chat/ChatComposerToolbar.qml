@@ -9,7 +9,6 @@ Rectangle {
     property bool emojiPickerOpen: false
     property int emojiPickerTab: 0
     property bool formattingActive: false
-    property bool editorExpanded: false
     property bool moreMenuOpen: false
     signal emojiPickerRequested(int tab)
     signal imageRequested()
@@ -19,7 +18,6 @@ Rectangle {
     signal reminderRequested()
     signal quickMessageRequested()
     signal formattingToggled()
-    signal expandToggled()
     signal moreRequested(Item anchor)
     color: "transparent"
 
@@ -170,12 +168,5 @@ Rectangle {
         }
 
         Item { Layout.fillWidth: true }
-
-        ComposerButton {
-            visible: !bar.overflow
-            iconName: bar.editorExpanded ? "collapse" : "expand"
-            tooltip: bar.editorExpanded ? I18n.t("Thu gọn ô soạn thảo", "Collapse editor") : I18n.t("Mở rộng ô soạn thảo", "Expand editor")
-            onClicked: bar.expandToggled()
-        }
     }
 }

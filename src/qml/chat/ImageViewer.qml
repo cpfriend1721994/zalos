@@ -289,7 +289,13 @@ Rectangle {
     MouseArea {
         anchors.fill: root
         hoverEnabled: true
-        onClicked: { root.stopVideo(); ImageViewerState.close(); }
+        acceptedButtons: Qt.AllButtons
+        onWheel: function(wheel: WheelEvent): void { wheel.accepted = true; }
+        onClicked: function(mouse: MouseEvent): void {
+            if (mouse.button !== Qt.LeftButton) return;
+            root.stopVideo();
+            ImageViewerState.close();
+        }
     }
 
     Item {

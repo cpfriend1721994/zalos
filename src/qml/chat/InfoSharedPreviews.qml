@@ -82,8 +82,18 @@ ColumnLayout {
         }
     }
 
-    InfoSectionHeader {
+    Rectangle {
+        antialiasing: true
+        Layout.leftMargin: Theme.dp(8)
+        Layout.rightMargin: Theme.dp(8)
+        Layout.fillWidth: true
         Layout.topMargin: 8
+        Layout.bottomMargin: 8
+        Layout.preferredHeight: 1
+        color: ThemeManager.borderColor
+    }
+
+    InfoSectionHeader {
         objectName: "infoSectionFiles"
         Layout.leftMargin: Theme.dp(12)
         Layout.rightMargin: Theme.dp(12)
@@ -115,8 +125,18 @@ ColumnLayout {
         }
     }
 
-    InfoSectionHeader {
+    Rectangle {
+        antialiasing: true
+        Layout.leftMargin: Theme.dp(8)
+        Layout.rightMargin: Theme.dp(8)
+        Layout.fillWidth: true
         Layout.topMargin: 8
+        Layout.bottomMargin: 8
+        Layout.preferredHeight: 1
+        color: ThemeManager.borderColor
+    }
+
+    InfoSectionHeader {
         objectName: "infoSectionLinks"
         Layout.leftMargin: Theme.dp(12)
         Layout.rightMargin: Theme.dp(12)
