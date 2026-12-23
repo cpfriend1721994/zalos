@@ -2151,6 +2151,13 @@ private slots:
                                         c.blueF() * a + fill.blueF() * (1.0 - a));
             };
             if (border.alpha() != 255) return false;
+            if (highContrast) {
+                for (const QColor& bg : {tm.surfaceColor(), tm.chatBackgroundColor()}) {
+                    if (ThemeManager::contrastRatio(tm.textColor(), bg) < 14.0
+                        || ThemeManager::contrastRatio(tm.secondaryTextColor(), bg) < 8.5
+                        || ThemeManager::contrastRatio(tm.placeholderColor(), bg) < 8.0) return false;
+                }
+            }
             if (!highContrast && ThemeManager::contrastRatio(border, fill) > 2.2) return false;
             const QColor railDivider = tm.railDividerColor();
             const double railTarget = highContrast ? ThemeManager::kRailDividerContrastHigh : ThemeManager::kRailDividerContrast;

@@ -40,14 +40,14 @@ constexpr ZaloPalette kLightSoft{
 
 constexpr ZaloPalette kLightHighContrast{
     .accent = 0xFF0050C8, .accentHover = 0xFF003A94, .accentTonal = 0xFFD6E6FF, .accentTonalText = 0xFF002A6B,
-    .rail = 0xFF003C99, .chat = 0xFFE2E5EA, .surface = 0xFFF8F9FB, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFFFFFFF,
-    .text = 0xFF000000, .secondaryText = 0xFF2E3A48, .border = 0x73000000, .bubbleMine = 0xFFE8F1FF,
+    .rail = 0xFF003C99, .chat = 0xFFD6D9DE, .surface = 0xFFF8F9FB, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFFFFFFF,
+    .text = 0xFF000000, .secondaryText = 0xFF202C39, .border = 0x73000000, .bubbleMine = 0xFFE8F1FF,
     .bubbleTheir = 0xFFFFFFFF, .hover = 0xFFE2E5EA, .selected = 0xFFD6E6FF, .pinned = 0xFFDDE0E4,
-    .inputFill = 0xFFE2E5EA, .inputFillHover = 0xFFD5D9E0, .controlFill = 0xFFEEF0F3, .controlFillHover = 0xFFE2E5EA,
-    .controlBorder = 0x99000000, .mediaPlaceholder = 0xFFC8CDD5, .divider = 0x59000000, .placeholder = 0xFF36424F,
-    .icon = 0xFF1F2A37, .link = 0xFF0040A8, .focusRing = 0xFF0050C8, .railHover = 0x40000000, .railSelected = 0x66000000,
-    .timestamp = 0x80000000, .uiAccent = 0xFF0050C8, .activeness = 0xFF0050C8, .uiLink = 0xFF0040A8,
-    .reactionSurface = 0xFFFFFFFF, .inactiveSubtle = 0xFF56606C, .inactiveDisabled = 0xFFC2C7CE, .activeDisabled = 0xFF8FB2E8,
+    .inputFill = 0xFFD6D9DE, .inputFillHover = 0xFFCACED4, .controlFill = 0xFFEEF0F3, .controlFillHover = 0xFFE2E5EA,
+    .controlBorder = 0x99000000, .mediaPlaceholder = 0xFFC3C8D0, .divider = 0x59000000, .placeholder = 0xFF303B48,
+    .icon = 0xFF1F2A37, .link = 0xFF002F97, .focusRing = 0xFF0050C8, .railHover = 0x40000000, .railSelected = 0x66000000,
+    .timestamp = 0x80000000, .uiAccent = 0xFF0050C8, .activeness = 0xFF002AA2, .uiLink = 0xFF002F97,
+    .reactionSurface = 0xFFFFFFFF, .inactiveSubtle = 0xFF444D59, .inactiveDisabled = 0xFFC2C7CE, .activeDisabled = 0xFF8FB2E8,
     .dropOverlay = 0xFFE0ECFF, .badge = 0xFFA80F0F, .success = 0xFF1E7A3D, .errorBackground = 0xFFF9D4D4,
     .warningBackground = 0xFFFCEDC2
 };
@@ -106,14 +106,14 @@ constexpr ZaloPalette kDarkBlack{
 
 constexpr ZaloPalette kDarkHighContrast{
     .accent = 0xFF0A5FE8, .accentHover = 0xFF3D85FF, .accentTonal = 0xFF0B3A80, .accentTonalText = 0xFFCFE2FF,
-    .rail = 0xFF0A0B0D, .chat = 0xFF0A0C0F, .surface = 0xFF1F2328, .elevatedSurface = 0xFF2D333B, .card = 0xFF2A2F36,
-    .text = 0xFFFFFFFF, .secondaryText = 0xFFD0D7E0, .border = 0x59FFFFFF, .bubbleMine = 0xFF173A66,
-    .bubbleTheir = 0xFF262B31, .hover = 0x1AFFFFFF, .selected = 0xFF173A66, .pinned = 0xFF313439,
+    .rail = 0xFF0A0B0D, .chat = 0xFF0A0C0F, .surface = 0xFF262A2F, .elevatedSurface = 0xFF3A4048, .card = 0xFF343940,
+    .text = 0xFFFFFFFF, .secondaryText = 0xFFE2E9F2, .border = 0x59FFFFFF, .bubbleMine = 0xFF173A66,
+    .bubbleTheir = 0xFF2D3339, .hover = 0x1AFFFFFF, .selected = 0xFF173A66, .pinned = 0xFF313439,
     .inputFill = 0xFF0A0C0F, .inputFillHover = 0xFF2D333B, .controlFill = 0xFF191C21, .controlFillHover = 0xFF2D333B,
-    .controlBorder = 0x80FFFFFF, .mediaPlaceholder = 0xFF2A2F35, .divider = 0x40FFFFFF, .placeholder = 0xFFBAC4D0,
-    .icon = 0xFFD8DEE6, .link = 0xFF9CC7FF, .focusRing = 0xFF3D85FF, .railHover = 0x26FFFFFF, .railSelected = 0x1AFFFFFF,
-    .timestamp = 0x1AFFFFFF, .uiAccent = 0xFF2F7BFF, .activeness = 0xFF9CC7FF, .uiLink = 0xFF9CC7FF,
-    .reactionSurface = 0xFF262A30, .inactiveSubtle = 0xFF98A3B0, .inactiveDisabled = 0xFF3D434A, .activeDisabled = 0xFF0B3A80,
+    .controlBorder = 0x80FFFFFF, .mediaPlaceholder = 0xFF2A2F35, .divider = 0x40FFFFFF, .placeholder = 0xFFD9E3EF,
+    .icon = 0xFFE3E9F1, .link = 0xFFBCE8FF, .focusRing = 0xFF3D85FF, .railHover = 0x26FFFFFF, .railSelected = 0x1AFFFFFF,
+    .timestamp = 0x1AFFFFFF, .uiAccent = 0xFF2F7BFF, .activeness = 0xFFBCE8FF, .uiLink = 0xFFBCE8FF,
+    .reactionSurface = 0xFF2D3339, .inactiveSubtle = 0xFFBAC6D3, .inactiveDisabled = 0xFF3D434A, .activeDisabled = 0xFF0B3A80,
     .dropOverlay = 0xFF04193D, .badge = 0xFFC92A2A, .success = 0xFF7DDB9C, .errorBackground = 0xFF4A1717,
     .warningBackground = 0xFF47390C
 };
