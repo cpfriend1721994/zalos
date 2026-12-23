@@ -137,6 +137,7 @@ ColumnLayout {
     }
 
     Rectangle {
+        antialiasing: true
         Layout.fillWidth: true
         Layout.preferredHeight: 1
         color: ThemeManager.borderColor
@@ -200,6 +201,7 @@ ColumnLayout {
     }
 
     Rectangle {
+        antialiasing: true
         Layout.fillWidth: true
         Layout.preferredHeight: 1
         color: ThemeManager.borderColor

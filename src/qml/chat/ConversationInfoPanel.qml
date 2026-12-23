@@ -1157,6 +1157,7 @@ Rectangle {
                 }
 
                 Rectangle {
+                    antialiasing: true
                     visible: root.hasConversation && !ZaloClient.currentConversationIsCloud && !ZaloClient.currentConversationIsOfficial
                     Layout.leftMargin: Theme.dp(8)
                     Layout.rightMargin: Theme.dp(8)
@@ -1191,6 +1192,7 @@ Rectangle {
                 }
 
                 Rectangle {
+                    antialiasing: true
                     visible: root.hasConversation
                     Layout.leftMargin: Theme.dp(8)
                     Layout.rightMargin: Theme.dp(8)
@@ -1299,6 +1301,7 @@ Rectangle {
                 }
 
                 Rectangle {
+                    antialiasing: true
                     visible: ZaloClient.currentConversationIsGroup && root.hasConversation
                     Layout.leftMargin: Theme.dp(8)
                     Layout.rightMargin: Theme.dp(8)
@@ -1323,6 +1326,7 @@ Rectangle {
                 }
 
                 Rectangle {
+                    antialiasing: true
                     Layout.leftMargin: Theme.dp(8)
                     Layout.rightMargin: Theme.dp(8)
                     Layout.fillWidth: true

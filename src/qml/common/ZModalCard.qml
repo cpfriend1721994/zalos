@@ -86,6 +86,7 @@ ZSurface {
         }
 
         Rectangle {
+            antialiasing: true
             visible: card.showHeader && card.headerDivider
             Layout.fillWidth: true
             Layout.preferredHeight: 1

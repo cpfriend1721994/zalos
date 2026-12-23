@@ -83,6 +83,7 @@ ColumnLayout {
     }
 
     Rectangle {
+        antialiasing: true
         Layout.leftMargin: Theme.dp(8)
         Layout.rightMargin: Theme.dp(8)
         Layout.fillWidth: true
@@ -125,6 +126,7 @@ ColumnLayout {
     }
 
     Rectangle {
+        antialiasing: true
         Layout.leftMargin: Theme.dp(8)
         Layout.rightMargin: Theme.dp(8)
         Layout.fillWidth: true

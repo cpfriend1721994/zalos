@@ -211,6 +211,7 @@ Item {
                     color: "transparent"
 
                     Rectangle {
+                        antialiasing: true
                         objectName: "settingsNavDivider"
                         x: navRail.width - 1
                         y: tabFlick.y

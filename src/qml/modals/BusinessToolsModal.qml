@@ -181,6 +181,7 @@ Item {
             color: "transparent"
 
             Rectangle {
+                antialiasing: true
                 anchors.bottom: tabBarBottom.bottom
                 width: tabBarBottom.width
                 height: 1

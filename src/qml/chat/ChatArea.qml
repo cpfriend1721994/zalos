@@ -1560,6 +1560,7 @@ Rectangle {
                     }
 
                     Rectangle {
+                        antialiasing: true
                         Layout.fillWidth: true
                         visible: !root.composerCompact
                         Layout.preferredHeight: 1

@@ -35,6 +35,7 @@ Item {
         implicitHeight: Theme.dp(40)
         opacity: settingRow.available ? 1.0 : 0.5
         Rectangle {
+            antialiasing: true
             visible: settingRow.divider
             anchors.top: settingRow.top
             anchors.left: settingRow.left
@@ -277,6 +278,7 @@ Item {
                             Layout.fillWidth: true
                             implicitHeight: Theme.dp(44)
                             Rectangle {
+                                antialiasing: true
                                 anchors.top: deadlineRow.top
                                 anchors.left: deadlineRow.left
                                 anchors.right: deadlineRow.right

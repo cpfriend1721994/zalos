@@ -37,6 +37,7 @@ Rectangle {
         height: tabRow.height
 
         Rectangle {
+            antialiasing: true
             anchors.centerIn: parent
             width: 1
             height: Theme.dp(12)

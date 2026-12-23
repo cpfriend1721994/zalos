@@ -24,6 +24,7 @@ ZSurface {
         spacing: Theme.dp(8)
         ZIcon { anchors.verticalCenter: content.verticalCenter; name: "arrow_up"; size: 16; color: Theme.zaloBlue }
         Rectangle {
+            antialiasing: true
             anchors.verticalCenter: content.verticalCenter
             width: 1
             height: Theme.dp(18)

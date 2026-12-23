@@ -6,6 +6,7 @@ Item {
     implicitHeight: visible ? Theme.dp(28) : 0
 
     Rectangle {
+        antialiasing: true
         anchors.verticalCenter: unreadBar.verticalCenter
         width: unreadBar.width
         height: 1

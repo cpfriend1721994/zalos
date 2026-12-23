@@ -765,6 +765,7 @@ Item {
                         UserProfileMutualGroups {}
 
                         Rectangle {
+                            antialiasing: true
                             visible: !root.isEditing && !ZaloClient.profileIsSelf
                             Layout.fillWidth: true
                             Layout.preferredHeight: 1

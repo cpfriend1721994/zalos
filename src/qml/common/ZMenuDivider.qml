@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import Zalos
 
 Rectangle {
+    antialiasing: true
     Layout.fillWidth: true
     Layout.preferredHeight: 1
     Layout.topMargin: Theme.dp(3)

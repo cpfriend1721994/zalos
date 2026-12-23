@@ -191,6 +191,7 @@ ColumnLayout {
     }
 
     Rectangle {
+        antialiasing: true
         visible: picker.showFooter && picker.showFooterDivider
         Layout.fillWidth: true
         Layout.preferredHeight: 1
