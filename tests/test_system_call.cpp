@@ -1,4 +1,5 @@
 #include "test_system_support.h"
+#include "core/platform/vulkan_probe.h"
 #include "network/error_catalog.h"
 #include <QRandomGenerator>
 
@@ -72,11 +73,9 @@ private slots:
         QVERIFY(!QFile::exists(marker));
         QVERIFY(!RG::hardwareAccelerationEnabled());
         QCOMPARE(RG::lastFailure(), QStringLiteral("vulkan"));
-        QCOMPARE(RG::backendChoice(), QStringLiteral("auto"));
+        QCOMPARE(RG::backendChoice(), QStringLiteral("opengl"));
         RP::Inputs in = RP::probeSystem();
         in.hasRenderNode = true;
-        in.gpuVendor = "0x1002";
-        in.mesaVulkanIcd = true;
         in.qtHasVulkan = true;
         QCOMPARE(RP::decide(in).backend, RP::Backend::Software);
         QCOMPARE(RG::takeVulkanNotice(), QStringLiteral("crash"));
@@ -102,7 +101,7 @@ private slots:
         QVERIFY(!RG::vulkanFailedBefore());
         RG::recordVulkanUnavailable();
         QVERIFY(!RG::hardwareAccelerationEnabled());
-        QCOMPARE(RG::backendChoice(), QStringLiteral("auto"));
+        QCOMPARE(RG::backendChoice(), QStringLiteral("opengl"));
         QCOMPARE(RG::takeVulkanNotice(), QStringLiteral("unavailable"));
         RG::setHardwareAccelerationEnabled(true);
         RG::setBackendChoice(QStringLiteral("vulkan"));
@@ -112,11 +111,25 @@ private slots:
             QCOMPARE(client.renderBackendChoice(), QStringLiteral("vulkan"));
             QVERIFY(!client.hardwareAccelerationRestartRequired());
             client.setRenderBackendChoice(QStringLiteral("bogus"));
-            QCOMPARE(client.renderBackendChoice(), QStringLiteral("auto"));
+            QCOMPARE(client.renderBackendChoice(), QStringLiteral("opengl"));
             QVERIFY(client.hardwareAccelerationRestartRequired());
             QCOMPARE(client.vulkanSupport(), 0);
             client.probeVulkanSupport();
             QCOMPARE(client.vulkanSupport(), -1);
+            QCOMPARE(client.vulkanIssue(), 4);
+            client.setRenderBackendChoice(QStringLiteral("vulkan"));
+            client.finishVulkanProbeForTesting(4);
+            QCOMPARE(client.renderBackendChoice(), QStringLiteral("vulkan"));
+            client.finishVulkanProbeForTesting(1);
+            QCOMPARE(client.vulkanIssue(), 1);
+            QCOMPARE(client.renderBackendChoice(), QStringLiteral("opengl"));
+            client.finishVulkanProbeForTesting(0);
+            QCOMPARE(client.vulkanSupport(), 1);
+            using Zalos::Core::Platform::VulkanProbe::Issue;
+            for (const Issue issue : {Issue::None, Issue::LoaderMissing, Issue::DriverMissing, Issue::NoCapableGpu}) {
+                QCOMPARE(Zalos::Core::Platform::VulkanProbe::issueFromExitCode(Zalos::Core::Platform::VulkanProbe::exitCodeFor(issue)), issue);
+            }
+            QCOMPARE(Zalos::Core::Platform::VulkanProbe::issueFromExitCode(139), Issue::CheckFailed);
         }
         for (const char* k : {"render/hardwareAcceleration", "render/hardwareFailed", "render/vulkanBroken",
                               "render/vulkanNotice", "render/pending", "render/backend"}) s.remove(k);

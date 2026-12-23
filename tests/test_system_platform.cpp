@@ -410,10 +410,8 @@ private slots:
         RG::setHardwareAccelerationEnabled(true);
         RP::Inputs retry = RP::probeSystem();
         retry.hasRenderNode = true;
-        retry.gpuVendor = "0x8086";
-        retry.mesaVulkanIcd = true;
         retry.qtHasVulkan = true;
-        QCOMPARE(RP::decide(retry).backend, RP::Backend::Default);
+        QCOMPARE(RP::decide(retry).backend, RP::Backend::OpenGL);
 
         RG::recordFailure(RP::Backend::Software);
         QVERIFY(RG::hardwareAccelerationEnabled());

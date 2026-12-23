@@ -278,6 +278,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool hardwareAccelerationFailed READ hardwareAccelerationFailed NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString renderBackendChoice READ renderBackendChoice WRITE setRenderBackendChoice NOTIFY settingsChanged FINAL)
     Q_PROPERTY(int vulkanSupport READ vulkanSupport NOTIFY vulkanSupportChanged FINAL)
+    Q_PROPERTY(int vulkanIssue READ vulkanIssue NOTIFY vulkanSupportChanged FINAL)
     Q_PROPERTY(QString appVersion READ appVersion CONSTANT FINAL)
     Q_PROPERTY(QString qtRuntimeVersion READ qtRuntimeVersion CONSTANT FINAL)
     Q_PROPERTY(QString rendererBackend READ rendererBackend NOTIFY appLanguageChanged FINAL)
@@ -653,8 +654,10 @@ public:
     QString renderBackendChoice() const { return m_renderBackendChoice; }
     void setRenderBackendChoice(const QString& choice);
     int vulkanSupport() const { return m_vulkanSupport; }
+    int vulkanIssue() const { return m_vulkanIssue; }
     Q_INVOKABLE void probeVulkanSupport();
     static void disableVulkanProbeForTesting();
+    void finishVulkanProbeForTesting(int issue) { finishVulkanProbe(issue); }
     void showRendererFallbackNotice(const QString& kind);
     Q_INVOKABLE void restartApp();
     QString defaultReaction() const { return m_defaultReaction; }
@@ -1840,11 +1843,13 @@ private:
     bool m_hardwareAcceleration{false};
     bool m_startupHardwareAcceleration{false};
     bool m_hardwareAccelerationFailed{false};
-    QString m_renderBackendChoice{QStringLiteral("auto")};
-    QString m_startupRenderBackendChoice{QStringLiteral("auto")};
+    QString m_renderBackendChoice{QStringLiteral("opengl")};
+    QString m_startupRenderBackendChoice{QStringLiteral("opengl")};
+    void finishVulkanProbe(int issue);
     int m_vulkanSupport{0};
+    int m_vulkanIssue{0};
     static bool s_vulkanProbeDisabled;
-    bool m_vulkanProbeStarted{false};
+    bool m_vulkanProbeRunning{false};
     QString m_defaultReaction{QStringLiteral("like")};
     int m_interfaceScale{100};
     bool m_customWindowFrame{false};

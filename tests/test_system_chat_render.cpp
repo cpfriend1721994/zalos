@@ -193,8 +193,6 @@ private slots:
         using RP = Zalos::Core::Platform::RenderProfile;
         RP::Inputs fresh;
         fresh.hasRenderNode = true;
-        fresh.gpuVendor = "0x1002";
-        fresh.mesaVulkanIcd = true;
         fresh.qtHasVulkan = true;
         QCOMPARE(RP::decide(fresh).backend, RP::Backend::Software);
         QVERIFY(!RP::decide(fresh).guarded());
@@ -208,18 +206,17 @@ private slots:
 
         RP::Inputs amd = vm;
         amd.hasRenderNode = true;
-        amd.gpuVendor = "0x1002";
-        amd.mesaVulkanIcd = true;
         amd.qtHasVulkan = true;
+        QCOMPARE(RP::decide(amd).backend, RP::Backend::OpenGL);
+        QVERIFY(RP::decide(amd).guarded());
+        amd.backendChoice = "vulkan";
         QCOMPARE(RP::decide(amd).backend, RP::Backend::Vulkan);
         QVERIFY(RP::decide(amd).guarded());
-        amd.vulkanFailedBefore = true;
-        QCOMPARE(RP::decide(amd).backend, RP::Backend::Default);
+        amd.backendChoice = "opengl";
 
         RP::Inputs nvidia = vm;
         nvidia.hasRenderNode = true;
-        nvidia.gpuVendor = "0x10de";
-        QCOMPARE(RP::decide(nvidia).backend, RP::Backend::Default);
+        QCOMPARE(RP::decide(nvidia).backend, RP::Backend::OpenGL);
 
         RP::Inputs small = amd;
         small.vulkanFailedBefore = false;
@@ -243,8 +240,7 @@ private slots:
         RP::Inputs wl = amd;
         wl.vulkanFailedBefore = false;
         wl.wayland = true;
-        QCOMPARE(RP::decide(wl).backend, RP::Backend::Default);
-        QVERIFY(RP::decide(wl).reason.contains("Wayland"));
+        QCOMPARE(RP::decide(wl).backend, RP::Backend::OpenGL);
         wl.backendChoice = "vulkan";
         QCOMPARE(RP::decide(wl).backend, RP::Backend::Vulkan);
         QVERIFY(RP::decide(wl).guarded());
@@ -260,8 +256,7 @@ private slots:
         RP::Inputs probeFailed = amd;
         probeFailed.vulkanFailedBefore = false;
         probeFailed.vulkanProbeFailed = true;
-        QCOMPARE(RP::decide(probeFailed).backend, RP::Backend::Default);
-        QVERIFY(RP::decide(probeFailed).reason.contains("check failed"));
+        QCOMPARE(RP::decide(probeFailed).backend, RP::Backend::OpenGL);
         RP::Inputs gl = amd;
         gl.vulkanFailedBefore = false;
         gl.backendChoice = "opengl";
@@ -270,6 +265,64 @@ private slots:
         nv.qtHasVulkan = true;
         nv.backendChoice = "vulkan";
         QCOMPARE(RP::decide(nv).backend, RP::Backend::Vulkan);
+    }
+
+    void testVulkanOptionExplainsWhyItIsDisabled() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        const auto restore = qScopeGuard([&client]() {
+            client.setRenderBackendChoice(QStringLiteral("opengl"));
+            client.setHardwareAcceleration(false);
+        });
+        client.setLoggedInForTesting(true);
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 760);
+        client.openSettings(QStringLiteral("general"));
+        TestSupport::waitForUiSettled(window, 600);
+        QQuickItem* row = nullptr;
+        QTRY_VERIFY((row = window->findChild<QQuickItem*>(QStringLiteral("renderBackendRow"))) != nullptr);
+        QVERIFY(!row->isVisible());
+        client.setHardwareAcceleration(true);
+        QTRY_VERIFY(row->isVisible());
+        QCOMPARE(client.vulkanSupport(), -1);
+        client.finishVulkanProbeForTesting(1);
+        auto* vulkan = window->findChild<QQuickItem*>(QStringLiteral("renderVulkanOption"));
+        auto* openGl = window->findChild<QQuickItem*>(QStringLiteral("renderOpenGlOption"));
+        QVERIFY(vulkan != nullptr && openGl != nullptr);
+        QVERIFY(openGl->property("selected").toBool());
+        QVERIFY(!vulkan->property("available").toBool());
+        QVERIFY(vulkan->property("tip").toString().contains(QStringLiteral("libvulkan.so.1")));
+        TestSupport::waitForUiSettled(window, 500);
+        const QPoint centre = vulkan->mapToScene(QPointF(vulkan->width() / 2, vulkan->height() / 2)).toPoint();
+        QTest::mouseMove(window, QPoint(2, 2));
+        QTest::qWait(50);
+        QTest::mouseMove(window, centre);
+        auto* tip = vulkan->findChild<QObject*>(QStringLiteral("optionTip"));
+        QVERIFY(tip != nullptr);
+        QTRY_VERIFY_WITH_TIMEOUT(tip->property("opened").toBool(), 3000);
+        TestSupport::waitForUiSettled(window, 300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_vulkan_missing.png"));
+        auto* tipContent = tip->property("contentItem").value<QQuickItem*>();
+        QVERIFY(tipContent != nullptr);
+        const QRectF tipRect = tipContent->mapRectToScene(QRectF(0, 0, tipContent->width(), tipContent->height()));
+        QVERIFY2(tipRect.left() >= 0 && tipRect.right() <= window->width(), qPrintable(QStringLiteral("%1..%2").arg(tipRect.left()).arg(tipRect.right())));
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre);
+        QCOMPARE(client.renderBackendChoice(), QStringLiteral("opengl"));
+        client.finishVulkanProbeForTesting(0);
+        QTRY_VERIFY(vulkan->property("available").toBool());
+        QVERIFY(vulkan->property("tip").toString().isEmpty());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre);
+        QCOMPARE(client.renderBackendChoice(), QStringLiteral("vulkan"));
+        client.ui()->closeSettings();
     }
 
     void testChatScrollbarDragIsNotPulledBack() {

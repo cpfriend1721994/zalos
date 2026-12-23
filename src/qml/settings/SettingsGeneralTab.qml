@@ -104,22 +104,49 @@ ColumnLayout {
     }
 
     SettingsRow {
+        id: renderBackendRow
         objectName: "renderBackendRow"
         readonly property bool wantProbe: ZaloClient.hardwareAcceleration
-        onWantProbeChanged: if (wantProbe) ZaloClient.probeVulkanSupport()
-        Component.onCompleted: if (wantProbe) ZaloClient.probeVulkanSupport()
-        visible: ZaloClient.hardwareAcceleration && ZaloClient.vulkanSupport === 1
+        onWantProbeChanged: if (renderBackendRow.wantProbe) ZaloClient.probeVulkanSupport()
+        Component.onCompleted: if (renderBackendRow.wantProbe) ZaloClient.probeVulkanSupport()
+        readonly property string vulkanTip: {
+            if (ZaloClient.vulkanSupport === 1) return "";
+            if (ZaloClient.vulkanSupport === 0) return I18n.t("Đang kiểm tra Vulkan…", "Checking for Vulkan…");
+            switch (ZaloClient.vulkanIssue) {
+            case 1: return I18n.t("Máy thiếu thư viện Vulkan (libvulkan.so.1). Hãy cài gói vulkan-loader hoặc libvulkan1, rồi mở lại Cài đặt.",
+                                  "The Vulkan library (libvulkan.so.1) is missing. Install vulkan-loader or libvulkan1, then reopen Settings.");
+            case 2: return I18n.t("Máy thiếu driver Vulkan cho card đồ họa. Hãy cài driver, ví dụ gói mesa-vulkan-drivers, rồi mở lại Cài đặt.",
+                                  "The Vulkan driver for your graphics card is missing. Install it, for example mesa-vulkan-drivers, then reopen Settings.");
+            case 3: return I18n.t("Card đồ họa của máy không hỗ trợ Vulkan.", "Your graphics card doesn't support Vulkan.");
+            case 5: return I18n.t("Bản Zalos này không hỗ trợ Vulkan.", "This build of Zalos doesn't support Vulkan.");
+            default: return I18n.t("Không kiểm tra được Vulkan trên máy này. Hãy mở lại Cài đặt để thử lại.",
+                                   "Couldn't check for Vulkan on this computer. Reopen Settings to try again.");
+            }
+        }
+        visible: ZaloClient.hardwareAcceleration
         title: I18n.t("Cách vẽ giao diện", "Rendering method")
-        subtitle: I18n.t("Nên để Tự động; nếu Vulkan gặp lỗi sẽ tự quay về OpenGL",
-                         "Automatic is recommended; falls back to OpenGL if Vulkan fails")
-        ZComboBox {
-            id: renderBackendBox
-            objectName: "renderBackendBox"
-            readonly property list<string> keys: ["auto", "opengl", "vulkan"]
-            readonly property list<var> labels: [I18n.t("Tự động", "Automatic"), "OpenGL", "Vulkan"]
-            model: labels
-            currentIndex: Math.max(0, keys.indexOf(ZaloClient.renderBackendChoice))
-            onActivated: function(index: int): void { ZaloClient.renderBackendChoice = renderBackendBox.keys[index]; }
+        subtitle: I18n.t("OpenGL hợp với hầu hết máy", "OpenGL suits most computers")
+        Row {
+            objectName: "renderBackendOptions"
+            spacing: Theme.dp(6)
+
+            SettingsSegmentedOption {
+                objectName: "renderOpenGlOption"
+                width: Theme.dp(100)
+                label: "OpenGL"
+                selected: ZaloClient.renderBackendChoice !== "vulkan"
+                onChosen: ZaloClient.renderBackendChoice = "opengl"
+            }
+
+            SettingsSegmentedOption {
+                objectName: "renderVulkanOption"
+                width: Theme.dp(100)
+                label: "Vulkan"
+                available: ZaloClient.vulkanSupport === 1
+                tip: renderBackendRow.vulkanTip
+                selected: ZaloClient.renderBackendChoice === "vulkan"
+                onChosen: ZaloClient.renderBackendChoice = "vulkan"
+            }
         }
     }
 

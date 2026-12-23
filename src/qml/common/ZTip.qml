@@ -30,7 +30,7 @@ T.ToolTip {
         hideTimer.restart();
     }
 
-    onShownChanged: {
+    onWantsOpenChanged: {
         openTimer.stop();
         if (pop.wantsOpen) openTimer.restart();
         else close();

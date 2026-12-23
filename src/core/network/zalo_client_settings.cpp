@@ -280,8 +280,7 @@ void ZaloClient::setHardwareAcceleration(bool val) {
 }
 
 void ZaloClient::setRenderBackendChoice(const QString& choice) {
-    const QString normalized = choice == QLatin1String("opengl") || choice == QLatin1String("vulkan") ? choice
-                                                                                                       : QStringLiteral("auto");
+    const QString normalized = choice == QLatin1String("vulkan") ? choice : QStringLiteral("opengl");
     if (m_renderBackendChoice == normalized) return;
     m_renderBackendChoice = normalized;
     Platform::RenderGuard::setBackendChoice(normalized);
@@ -294,40 +293,47 @@ void ZaloClient::disableVulkanProbeForTesting() {
     s_vulkanProbeDisabled = true;
 }
 
+void ZaloClient::finishVulkanProbe(int issue) {
+    using Platform::VulkanProbe::Issue;
+    m_vulkanProbeRunning = false;
+    const int support = issue == static_cast<int>(Issue::None) ? 1 : -1;
+    if (support < 0 && issue != static_cast<int>(Issue::CheckFailed)) setRenderBackendChoice(QStringLiteral("opengl"));
+    if (m_vulkanSupport == support && m_vulkanIssue == issue) return;
+    m_vulkanSupport = support;
+    m_vulkanIssue = issue;
+    emit vulkanSupportChanged();
+}
+
 void ZaloClient::probeVulkanSupport() {
-    if (m_vulkanProbeStarted) return;
-    m_vulkanProbeStarted = true;
-    auto finish = [this](int state) {
-        if (m_vulkanSupport == state) return;
-        m_vulkanSupport = state;
-        emit vulkanSupportChanged();
-    };
+    using Platform::VulkanProbe::Issue;
+    if (m_vulkanProbeRunning || m_vulkanSupport > 0) return;
 #if !QT_CONFIG(vulkan)
-    finish(-1);
+    finishVulkanProbe(static_cast<int>(Issue::NotBuilt));
 #else
     if (s_vulkanProbeDisabled) {
-        finish(-1);
+        finishVulkanProbe(static_cast<int>(Issue::CheckFailed));
         return;
     }
     const QString platform = QGuiApplication::platformName();
-    if (const int cached = Platform::VulkanProbe::cachedVerdict(platform)) {
-        finish(cached);
+    if (Platform::VulkanProbe::cachedVerdict(platform) > 0) {
+        finishVulkanProbe(static_cast<int>(Issue::None));
         return;
     }
+    m_vulkanProbeRunning = true;
     auto* proc = new QProcess(this);
     proc->setProcessChannelMode(QProcess::MergedChannels);
     auto* timer = new QTimer(proc);
     timer->setSingleShot(true);
     connect(timer, &QTimer::timeout, proc, [proc]() { proc->kill(); });
-    connect(proc, &QProcess::finished, this, [proc, finish, platform](int code, QProcess::ExitStatus status) {
-        const bool ok = status == QProcess::NormalExit && code == 0;
-        Platform::VulkanProbe::storeVerdict(platform, ok);
-        finish(ok ? 1 : -1);
+    connect(proc, &QProcess::finished, this, [this, proc, platform](int code, QProcess::ExitStatus status) {
+        const Issue issue = status == QProcess::NormalExit ? Platform::VulkanProbe::issueFromExitCode(code) : Issue::CheckFailed;
+        Platform::VulkanProbe::storeVerdict(platform, issue == Issue::None);
+        finishVulkanProbe(static_cast<int>(issue));
         proc->deleteLater();
     });
-    connect(proc, &QProcess::errorOccurred, this, [proc, finish](QProcess::ProcessError error) {
+    connect(proc, &QProcess::errorOccurred, this, [this, proc](QProcess::ProcessError error) {
         if (error != QProcess::FailedToStart) return;
-        finish(-1);
+        finishVulkanProbe(static_cast<int>(Issue::CheckFailed));
         proc->deleteLater();
     });
     timer->start(8000);

@@ -111,11 +111,13 @@ Result probe(const QString& platform) {
     void* lib = dlopen("libvulkan.so.1", RTLD_NOW | RTLD_LOCAL);
     if (!lib) {
         r.detail = QStringLiteral("no Vulkan loader");
+        r.issue = Issue::LoaderMissing;
         return r;
     }
     auto gipa = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(lib, "vkGetInstanceProcAddr"));
     if (!gipa) {
         r.detail = QStringLiteral("loader without vkGetInstanceProcAddr");
+        r.issue = Issue::LoaderMissing;
         dlclose(lib);
         return r;
     }
@@ -132,6 +134,7 @@ Result probe(const QString& platform) {
     }
     if (!createInstance || !hasExtension(instExts, "VK_KHR_surface") || !hasExtension(instExts, surfaceExt)) {
         r.detail = QStringLiteral("missing VK_KHR_surface or %1").arg(QLatin1String(surfaceExt));
+        r.issue = Issue::DriverMissing;
         dlclose(lib);
         return r;
     }
@@ -142,6 +145,7 @@ Result probe(const QString& platform) {
     VkInstance instance = nullptr;
     if (createInstance(&info, nullptr, &instance) != kVkSuccess || !instance) {
         r.detail = QStringLiteral("vkCreateInstance failed");
+        r.issue = Issue::DriverMissing;
         dlclose(lib);
         return r;
     }
@@ -153,6 +157,7 @@ Result probe(const QString& platform) {
     auto enumDevExt = resolve<PFN_EnumerateDeviceExtensions>(gipa, instance, "vkEnumerateDeviceExtensionProperties");
 
     r.detail = QStringLiteral("no GPU with graphics queue and swapchain");
+    r.issue = Issue::NoCapableGpu;
     uint32_t deviceCount = 0;
     if (enumDevices && getProps && getQueues && enumDevExt && enumDevices(instance, &deviceCount, nullptr) == kVkSuccess
         && deviceCount > 0) {
@@ -183,6 +188,7 @@ Result probe(const QString& platform) {
             if (graphics && hasExtension(devExts, "VK_KHR_swapchain")) {
                 props.deviceName[sizeof(props.deviceName) - 1] = '\0';
                 r.ok = true;
+                r.issue = Issue::None;
                 r.detail = QString::fromUtf8(props.deviceName);
                 break;
             }
@@ -260,7 +266,19 @@ int runCli(const char* platform) {
     const Result r = probe(QString::fromLocal8Bit(platform ? platform : ""));
     std::printf("vulkan: %s (%s)\n", r.ok ? "ok" : "unavailable", r.detail.toLocal8Bit().constData());
     std::fflush(stdout);
-    return r.ok ? 0 : 2;
+    return exitCodeFor(r.issue);
+}
+
+int exitCodeFor(Issue issue) {
+    return issue == Issue::None ? 0 : 1 + static_cast<int>(issue);
+}
+
+Issue issueFromExitCode(int code) {
+    if (code == 0) return Issue::None;
+    for (const Issue issue : {Issue::LoaderMissing, Issue::DriverMissing, Issue::NoCapableGpu}) {
+        if (code == exitCodeFor(issue)) return issue;
+    }
+    return Issue::CheckFailed;
 }
 
 }

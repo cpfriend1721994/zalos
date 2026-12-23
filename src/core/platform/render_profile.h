@@ -13,8 +13,6 @@ struct RenderProfile {
 
     struct Inputs {
         bool hasRenderNode{false};
-        QString gpuVendor;
-        bool mesaVulkanIcd{false};
         bool qtHasVulkan{false};
         bool vulkanFailedBefore{false};
         bool hardwareAcceleration{false};

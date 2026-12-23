@@ -61,24 +61,14 @@ RenderProfile RenderProfile::decide(const Inputs& in) {
     } else if (!in.hasRenderNode) {
         p.backend = Backend::Software;
         p.reason = QStringLiteral("no GPU render node: software renderer instead of llvmpipe");
-    } else if (in.backendChoice == QLatin1String("opengl")) {
-        p.backend = Backend::OpenGL;
-        p.reason = QStringLiteral("OpenGL chosen in settings");
     } else if (in.backendChoice == QLatin1String("vulkan")) {
         const bool usable = in.qtHasVulkan && !in.vulkanFailedBefore && !in.vulkanProbeFailed;
         p.backend = usable ? Backend::Vulkan : Backend::Software;
         p.reason = usable ? QStringLiteral("Vulkan chosen in settings")
                           : QStringLiteral("Vulkan chosen in settings but unavailable: software");
-    } else if (!in.wayland && (in.gpuVendor == "0x1002" || in.gpuVendor == "0x8086") && in.mesaVulkanIcd
-               && in.qtHasVulkan && !in.vulkanFailedBefore && !in.vulkanProbeFailed) {
-        p.backend = Backend::Vulkan;
-        p.reason = QStringLiteral("GPU %1 with Mesa Vulkan driver").arg(in.gpuVendor);
     } else {
-        p.backend = Backend::Default;
-        p.reason = in.vulkanFailedBefore ? QStringLiteral("Vulkan failed in an earlier launch: OpenGL")
-                 : in.vulkanProbeFailed ? QStringLiteral("Vulkan check failed: OpenGL")
-                 : in.wayland ? QStringLiteral("GPU %1 on Wayland: OpenGL").arg(in.gpuVendor)
-                              : QStringLiteral("GPU %1: Qt default").arg(in.gpuVendor);
+        p.backend = Backend::OpenGL;
+        p.reason = QStringLiteral("OpenGL chosen in settings (default)");
     }
     const bool smallMachine = (in.memTotalKb > 0 && in.memTotalKb < 4LL * 1024 * 1024)
                               || (in.cpuCores > 0 && in.cpuCores < 4);
@@ -95,19 +85,7 @@ RenderProfile::Inputs RenderProfile::probeSystem() {
         const QString path = QStringLiteral("/dev/dri/") + node;
         if (::access(path.toLocal8Bit().constData(), R_OK | W_OK) != 0) continue;
         in.hasRenderNode = true;
-        in.gpuVendor = readTrimmed(QStringLiteral("/sys/class/drm/%1/device/vendor").arg(node));
         break;
-    }
-    const QString icdPrefix = in.gpuVendor == "0x1002" ? QStringLiteral("radeon_icd")
-                            : in.gpuVendor == "0x8086" ? QStringLiteral("intel_icd") : QString();
-    if (!icdPrefix.isEmpty()) {
-        for (const QString& dir : {QStringLiteral("/usr/share/vulkan/icd.d"), QStringLiteral("/etc/vulkan/icd.d"),
-                                   QStringLiteral("/usr/local/share/vulkan/icd.d")}) {
-            if (!QDir(dir).entryList({icdPrefix + "*.json"}, QDir::Files).isEmpty()) {
-                in.mesaVulkanIcd = true;
-                break;
-            }
-        }
     }
 #if QT_CONFIG(vulkan)
     in.qtHasVulkan = true;
@@ -224,15 +202,16 @@ bool vulkanFailedBefore() {
 }
 
 QString backendChoice() {
-    const QString choice = QSettings().value("render/backend").toString();
-    return choice == QLatin1String("opengl") || choice == QLatin1String("vulkan") ? choice : QStringLiteral("auto");
+    return QSettings().value("render/backend").toString() == QLatin1String("vulkan") ? QStringLiteral("vulkan")
+                                                                                      : QStringLiteral("opengl");
 }
 
 void setBackendChoice(const QString& choice) {
     QSettings s;
-    if (choice == QLatin1String("opengl") || choice == QLatin1String("vulkan")) s.setValue("render/backend", choice);
-    else s.remove("render/backend");
-    if (choice == QLatin1String("vulkan")) {
+    if (choice != QLatin1String("vulkan")) {
+        s.remove("render/backend");
+    } else {
+        s.setValue("render/backend", choice);
         s.remove("render/vulkanBroken");
         s.remove("render/vulkanNotice");
     }

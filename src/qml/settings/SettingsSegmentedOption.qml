@@ -8,6 +8,8 @@ Rectangle {
     property string label: ""
     property bool selected: false
     property bool plain: false
+    property bool available: true
+    property string tip: ""
     signal chosen()
 
     Layout.fillWidth: true
@@ -17,10 +19,12 @@ Rectangle {
     Accessible.name: segmentedOption.label
     Accessible.checkable: true
     Accessible.checked: segmentedOption.selected
-    Accessible.onPressAction: segmentedOption.chosen()
+    Accessible.description: segmentedOption.tip
+    Accessible.onPressAction: if (segmentedOption.available) segmentedOption.chosen()
+    opacity: segmentedOption.available ? 1 : 0.5
     readonly property color idleColor: segmentedOption.plain ? "#00000000" : ThemeManager.hoverClearColor
     color: selected ? Theme.zaloBlueLight
-                    : (segmentMouse.containsMouse ? ThemeManager.hoverColor : segmentedOption.idleColor)
+                    : (segmentMouse.containsMouse && segmentedOption.available ? ThemeManager.hoverColor : segmentedOption.idleColor)
     border.width: segmentedOption.plain && !segmentedOption.selected ? 1 : 0
     border.color: ThemeManager.borderColor
 
@@ -39,7 +43,15 @@ Rectangle {
         id: segmentMouse
         anchors.fill: parent
         hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: segmentedOption.chosen()
+        cursorShape: segmentedOption.available ? Qt.PointingHandCursor : Qt.ForbiddenCursor
+        onClicked: if (segmentedOption.available) segmentedOption.chosen()
+        ZTip {
+            id: optionTip
+            objectName: "optionTip"
+            width: Math.min(optionTip.implicitWidth, Theme.dp(300))
+            margins: Theme.dp(6)
+            shown: segmentMouse.containsMouse
+            text: segmentedOption.tip
+        }
     }
 }
