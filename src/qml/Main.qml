@@ -37,6 +37,13 @@ T.ApplicationWindow {
                                       || ZaloClient.ui.showBankAccountsModal
                                       || ZaloClient.showSyncPrompt
                                       || ZaloClient.screenshot.previewOpen
+    onAnyModalOpenChanged: if (mainWindow.anyModalOpen) UiWindow.dismissMenusRequested()
+    Connections {
+        target: ImageViewerState
+        function onOpenChanged(): void {
+            if (ImageViewerState.open) UiWindow.dismissMenusRequested();
+        }
+    }
     readonly property CallOverlay callOverlay: callOverlayLoader.item as CallOverlay
     readonly property real callBarInset: callOverlay && !callOverlay.minimized ? callOverlay.controlBarHeight : 0
     function paneHasFocus(pane: Item): bool {

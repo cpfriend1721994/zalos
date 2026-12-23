@@ -11,6 +11,12 @@ T.Popup {
     function snapEdges(): void {
         PopupPlacement.snapPopupBackground(popup);
     }
+    Connections {
+        target: UiWindow
+        function onDismissMenusRequested(): void {
+            if (!popup.modal && popup.visible) popup.close();
+        }
+    }
     onOpened: popup.snapEdges()
     onXChanged: if (popup.opened) popup.snapEdges()
     onYChanged: if (popup.opened) popup.snapEdges()

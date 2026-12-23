@@ -289,7 +289,8 @@ Rectangle {
     }
 
     MouseArea {
-        anchors.fill: parent
+        anchors.fill: root
+        hoverEnabled: true
         onClicked: { root.stopVideo(); ImageViewerState.close(); }
     }
 

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick.Templates as T
 import QtQuick
 import Zalos

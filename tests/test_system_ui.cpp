@@ -2872,6 +2872,86 @@ private slots:
         QCOMPARE(tooLong.count(), 1);
     }
 
+    void testMenusCloseWhenDismissRequested() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        QQmlEngine engine;
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        const QByteArray qml =
+            "import QtQuick\n"
+            "import QtQuick.Templates as T\n"
+            "import Zalos\n"
+            "T.ApplicationWindow {\n"
+            "    width: 400\n"
+            "    height: 300\n"
+            "    visible: true\n"
+            "    function dismiss(): void { UiWindow.dismissMenusRequested(); }\n"
+            "    ZPopupMenu {\n"
+            "        objectName: 'dismissMenu'\n"
+            "        contentItem: Item { implicitWidth: 120; implicitHeight: 40 }\n"
+            "    }\n"
+            "    ZPopup {\n"
+            "        objectName: 'dismissPopup'\n"
+            "        contentItem: Item { implicitWidth: 120; implicitHeight: 40 }\n"
+            "    }\n"
+            "    ZPopup {\n"
+            "        objectName: 'keepModal'\n"
+            "        modal: true\n"
+            "        contentItem: Item { implicitWidth: 120; implicitHeight: 40 }\n"
+            "    }\n"
+            "}\n";
+        QQmlComponent comp(&engine);
+        comp.setData(qml, QUrl(QStringLiteral("qrc:/Zalos/TestMenuDismiss.qml")));
+        std::unique_ptr<QObject> root(comp.create());
+        QVERIFY2(root != nullptr, qPrintable(comp.errorString()));
+        QObject* menu = root->findChild<QObject*>(QStringLiteral("dismissMenu"));
+        QVERIFY(menu != nullptr);
+        QObject* popup = root->findChild<QObject*>(QStringLiteral("dismissPopup"));
+        QObject* modal = root->findChild<QObject*>(QStringLiteral("keepModal"));
+        QVERIFY(popup != nullptr && modal != nullptr);
+        for (QObject* p : {menu, popup, modal}) QMetaObject::invokeMethod(p, "open");
+        QTRY_VERIFY(menu->property("opened").toBool() && popup->property("opened").toBool()
+                    && modal->property("opened").toBool());
+        QMetaObject::invokeMethod(root.get(), "dismiss");
+        QTRY_VERIFY(!menu->property("visible").toBool() && !popup->property("visible").toBool());
+        QVERIFY(modal->property("visible").toBool());
+    }
+
+    void testModalScrimBlocksHoverBehindIt() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        QQmlEngine engine;
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        const QByteArray qml =
+            "import QtQuick\n"
+            "import Zalos\n"
+            "Window {\n"
+            "    width: 300\n"
+            "    height: 200\n"
+            "    visible: true\n"
+            "    property bool behindHovered: behindHover.hovered\n"
+            "    property alias scrimShown: scrim.visible\n"
+            "    Rectangle { anchors.fill: parent; HoverHandler { id: behindHover } }\n"
+            "    ZModalScrim { id: scrim; visible: false }\n"
+            "}\n";
+        QQmlComponent comp(&engine);
+        comp.setData(qml, QUrl(QStringLiteral("qrc:/Zalos/TestScrimHover.qml")));
+        std::unique_ptr<QObject> root(comp.create());
+        QVERIFY2(root != nullptr, qPrintable(comp.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(root.get());
+        QVERIFY(window != nullptr);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QTest::mouseMove(window, QPoint(100, 100));
+        QTRY_VERIFY(root->property("behindHovered").toBool());
+        QTest::mouseMove(window, QPoint(10, 10));
+        root->setProperty("scrimShown", true);
+        QTest::mouseMove(window, QPoint(120, 110));
+        QTest::qWait(50);
+        QVERIFY(!root->property("behindHovered").toBool());
+    }
+
     void testPopupEdgesSnapToDevicePixels() {
         ZaloClient client;
         ThemeManager themeMgr;

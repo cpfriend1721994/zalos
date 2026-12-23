@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import Zalos
 
@@ -12,7 +13,8 @@ Rectangle {
     opacity: root.shade
 
     MouseArea {
-        anchors.fill: parent
+        anchors.fill: root
+        hoverEnabled: true
         onClicked: root.dismissed()
     }
 }
