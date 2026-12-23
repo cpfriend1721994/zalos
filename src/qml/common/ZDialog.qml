@@ -20,6 +20,7 @@ ZPopup {
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
 
     background: ZSurface {
+        border.color: ThemeManager.popupBorderColor
         radius: root.cornerRadius
     }
 

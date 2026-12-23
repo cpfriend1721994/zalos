@@ -47,6 +47,7 @@ Rectangle {
                 Component.onCompleted: zoom.open()
 
                 background: ZSurface {
+                    border.color: ThemeManager.popupBorderColor
                     radius: Theme.dp(16)
                 }
 

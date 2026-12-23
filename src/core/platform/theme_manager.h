@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <initializer_list>
 
 #include <QtQml/qqmlregistration.h>
 
@@ -64,6 +65,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor controlFillHoverColor READ controlFillHoverColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor controlBorderColor READ controlBorderColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor popupBorderColor READ popupBorderColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor railDividerColor READ railDividerColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor mediaPlaceholderColor READ mediaPlaceholderColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor railHoverClearColor READ railHoverClearColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor selectedColor READ selectedColor NOTIFY themeColorsChanged FINAL)
@@ -241,6 +243,10 @@ public:
     QStringList titleBarRightButtons() const { return m_titleBarRightButtons; }
 
     static double contrastRatio(const QColor& fg, const QColor& bg);
+    static constexpr double kPopupBorderContrast = 1.4;
+    static constexpr double kPopupBorderContrastHigh = 3.0;
+    static constexpr double kRailDividerContrast = 1.6;
+    static constexpr double kRailDividerContrastHigh = 3.0;
     static double oklabLightness(const QColor& color);
     static QColor liftLightness(const QColor& color, double deltaL);
     static QColor ensureContrast(const QColor& fg, const QColor& bg, double minRatio, bool preferLighter);
@@ -281,7 +287,8 @@ public:
     QColor controlFillColor() const;
     QColor controlFillHoverColor() const;
     QColor controlBorderColor() const;
-    QColor popupBorderColor() const;
+    QColor popupBorderColor() const { return m_popupBorderColor; }
+    QColor railDividerColor() const { return m_railDividerColor; }
     QColor mediaPlaceholderColor() const;
     QColor dividerColor() const;
     QColor placeholderColor() const;
@@ -434,6 +441,7 @@ private:
     QVariantMap computeSystemPreview() const;
     void refreshSystemPreview();
     void refreshThemeTokens();
+    static QColor mixUntilContrast(const QColor& base, const QColor& ink, std::initializer_list<QColor> regions, double target);
     void notifyThemeColorsChanged();
     void refreshPreviewColors();
     void recomputeUiScale();
@@ -450,6 +458,8 @@ private:
     bool m_systemIsDark{false};
     mutable QVariantMap m_systemPreview;
     QColor m_dangerHoverColor;
+    QColor m_popupBorderColor;
+    QColor m_railDividerColor;
     QColor m_successTintColor;
     QColor m_dangerTintColor;
     QColor m_railActiveButtonColor;

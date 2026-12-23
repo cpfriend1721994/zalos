@@ -8,5 +8,5 @@ Rectangle {
     Layout.topMargin: Theme.dp(3)
     Layout.bottomMargin: Theme.dp(3)
     implicitHeight: 1
-    color: ThemeManager.borderColor
+    color: ThemeManager.popupBorderColor
 }

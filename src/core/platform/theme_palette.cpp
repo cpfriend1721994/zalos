@@ -355,6 +355,31 @@ void ThemeManager::refreshThemeTokens() {
     QColor warning(0xF5, 0x9E, 0x0B);
     warning.setAlphaF(0.2f);
     m_warningTintColor = warning;
+    const bool highContrast = (m_themeMode == ZaloLight && m_lightVariant == LightHighContrast)
+                              || (m_themeMode == ZaloDark && m_darkVariant == DarkHighContrast);
+    const QColor fill = surfaceColor();
+    const auto opaque = [&fill](const QColor& c) { return c.alpha() < 255 ? compositeOver(c, fill) : c; };
+    m_popupBorderColor = mixUntilContrast(fill, textColor(),
+        {fill, opaque(elevatedSurfaceColor()), opaque(chatBackgroundColor()), opaque(chatChromeColor()), opaque(chatBubbleTheir()),
+         opaque(chatBubbleMine()), opaque(inputFillColor()), opaque(selectedColor())},
+        highContrast ? kPopupBorderContrastHigh : kPopupBorderContrast);
+    const QColor rail = railBackgroundColor();
+    m_railDividerColor = mixUntilContrast(rail, railForegroundColor(), {rail},
+                                          highContrast ? kRailDividerContrastHigh : kRailDividerContrast);
+}
+
+QColor ThemeManager::mixUntilContrast(const QColor& base, const QColor& ink, std::initializer_list<QColor> regions,
+                                      double target) {
+    for (int step = 0; step <= 100; ++step) {
+        const double t = step / 100.0;
+        const QColor candidate = QColor::fromRgbF(base.redF() * (1.0 - t) + ink.redF() * t,
+                                                  base.greenF() * (1.0 - t) + ink.greenF() * t,
+                                                  base.blueF() * (1.0 - t) + ink.blueF() * t, 1.0);
+        double worst = 21.0;
+        for (const QColor& region : regions) worst = std::min(worst, contrastRatio(candidate, region));
+        if (worst >= target) return candidate;
+    }
+    return QColor::fromRgbF(ink.redF(), ink.greenF(), ink.blueF(), 1.0);
 }
 
 void ThemeManager::refreshPreviewColors() {
@@ -734,6 +759,7 @@ QColor ThemeManager::secondaryTextColor() const {
 }
 
 QColor ThemeManager::borderColor() const {
+    if (m_popupBorderColor.isValid()) return m_popupBorderColor;
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->border);
     return m_isDarkMode ? QColor(255, 255, 255, 28) : QColor(0, 0, 0, 28);
 }
@@ -865,12 +891,6 @@ QColor ThemeManager::controlBorderColor() const {
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->controlBorder);
     if (m_isDarkMode) return borderColor();
     return QColor(0, 0, 0, 46);
-}
-
-QColor ThemeManager::popupBorderColor() const {
-    QColor c = controlBorderColor();
-    if (c.alpha() < 46) c.setAlpha(46);
-    return c;
 }
 
 QColor ThemeManager::mediaPlaceholderColor() const {

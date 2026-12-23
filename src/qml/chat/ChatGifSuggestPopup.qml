@@ -25,6 +25,7 @@ ZPopup {
     focus: false
     closePolicy: T.Popup.NoAutoClose
     background: ZSurface {
+        border.color: ThemeManager.popupBorderColor
         radius: Theme.dp(8)
     }
     GridView {

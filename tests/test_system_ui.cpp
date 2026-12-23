@@ -2139,7 +2139,30 @@ private slots:
         variantSettings.remove("appearance/lightVariant");
         variantSettings.remove("appearance/darkVariant");
         ThemeManager tm;
-        const auto chromeLayersApart = [&tm]() {
+        const auto popupBorderReadable = [&tm]() {
+            const bool highContrast = (tm.themeMode() == ThemeManager::ZaloLight && tm.lightVariant() == ThemeManager::LightHighContrast)
+                                      || (tm.themeMode() == ThemeManager::ZaloDark && tm.darkVariant() == ThemeManager::DarkHighContrast);
+            const double target = highContrast ? ThemeManager::kPopupBorderContrastHigh : ThemeManager::kPopupBorderContrast;
+            const QColor border = tm.popupBorderColor();
+            const QColor fill = tm.surfaceColor();
+            const auto opaque = [&fill](const QColor& c) {
+                const double a = c.alphaF();
+                return QColor::fromRgbF(c.redF() * a + fill.redF() * (1.0 - a), c.greenF() * a + fill.greenF() * (1.0 - a),
+                                        c.blueF() * a + fill.blueF() * (1.0 - a));
+            };
+            if (border.alpha() != 255) return false;
+            if (!highContrast && ThemeManager::contrastRatio(border, fill) > 2.2) return false;
+            const QColor railDivider = tm.railDividerColor();
+            const double railTarget = highContrast ? ThemeManager::kRailDividerContrastHigh : ThemeManager::kRailDividerContrast;
+            if (railDivider.alpha() != 255
+                || ThemeManager::contrastRatio(railDivider, tm.railBackgroundColor()) < railTarget - 0.005) return false;
+            for (const QColor& region : {fill, tm.elevatedSurfaceColor(), tm.chatBackgroundColor(), tm.chatChromeColor(),
+                                         tm.chatBubbleTheir(), tm.chatBubbleMine(), tm.inputFillColor(), tm.selectedColor()}) {
+                if (ThemeManager::contrastRatio(border, opaque(region)) < target - 0.005) return false;
+            }
+            return true;
+        };
+        const auto chromeLayersApart = [&tm, &popupBorderReadable]() {
             const auto gap = [](const QColor& a, const QColor& b) {
                 return std::abs(ThemeManager::oklabLightness(a) - ThemeManager::oklabLightness(b));
             };
@@ -2155,7 +2178,7 @@ private slots:
                 && ThemeManager::contrastRatio(tm.textColor(), chrome) >= 4.5
                 && ThemeManager::contrastRatio(tm.secondaryTextColor(), chrome) >= 4.5
                 && pinBar == tm.chatBubbleTheir()
-                && tm.popupBorderColor().alpha() >= 46
+                && popupBorderReadable()
                 && gap(pinBar, chrome) >= 0.025
                 && gap(pinBar, tm.chatBackgroundColor()) >= 0.03
                 && ThemeManager::contrastRatio(tm.textColor(), pinBar) >= 4.5

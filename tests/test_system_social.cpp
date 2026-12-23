@@ -1550,7 +1550,7 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1040, 1000);
         const int origThemeMode = themeMgr.themeMode();
         themeMgr.setThemeMode(0);
-        QVERIFY(themeMgr.borderColor().alpha() <= 0x1A);
+        QCOMPARE(themeMgr.borderColor(), themeMgr.popupBorderColor());
         QVERIFY(themeMgr.dividerColor().alpha() <= 0x18);
         themeMgr.setThemeMode(origThemeMode);
 

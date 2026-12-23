@@ -631,6 +631,7 @@ Item {
                 Component.onCompleted: accountQrPopup.open()
 
                 background: ZSurface {
+                    border.color: ThemeManager.popupBorderColor
                     radius: Theme.dp(16)
                 }
 

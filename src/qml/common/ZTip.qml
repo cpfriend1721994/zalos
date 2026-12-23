@@ -15,6 +15,7 @@ T.ToolTip {
     closePolicy: T.Popup.NoAutoClose
     padding: Theme.dp(8)
     background: ZSurface {
+        border.color: ThemeManager.popupBorderColor
         radius: Theme.dp(6)
     }
     contentItem: ZText {

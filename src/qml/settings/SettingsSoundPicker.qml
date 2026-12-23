@@ -145,6 +145,7 @@ Rectangle {
                         T.ScrollBar.vertical: ZScrollBar {}
                     }
                     background: ZSurface {
+                        border.color: ThemeManager.popupBorderColor
                         radius: Theme.radiusSmall
                     }
                 }

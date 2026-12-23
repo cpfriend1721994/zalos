@@ -18,6 +18,7 @@ ZPopup {
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
     anchors.centerIn: parent
     background: ZSurface {
+        border.color: ThemeManager.popupBorderColor
         radius: Theme.radiusMedium
     }
 

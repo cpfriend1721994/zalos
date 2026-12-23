@@ -73,6 +73,7 @@ ZPopup {
     anchors.centerIn: T.Overlay.overlay
 
     background: ZSurface {
+        border.color: ThemeManager.popupBorderColor
         radius: Theme.radiusMedium
     }
 

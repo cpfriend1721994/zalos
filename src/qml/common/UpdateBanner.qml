@@ -163,7 +163,7 @@ Rectangle {
         background: Rectangle {
             color: ThemeManager.surfaceColor
             radius: 12
-            border.color: ThemeManager.borderColor
+            border.color: ThemeManager.popupBorderColor
         }
         contentItem: ColumnLayout {
             spacing: 12

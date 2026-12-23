@@ -28,6 +28,7 @@ ZPopup {
         else if (TextUtils.nowMs() - menu.hiddenAt > 300) menu.open();
     }
     background: ZSurface {
+        border.color: ThemeManager.popupBorderColor
         Binding {
         target: menu
         property: "x"

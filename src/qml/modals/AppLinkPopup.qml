@@ -34,7 +34,7 @@ ZPopup {
     background: Rectangle {
         color: ThemeManager.surfaceColor
         radius: Theme.radiusLarge
-        border.color: ThemeManager.borderColor
+        border.color: ThemeManager.popupBorderColor
     }
 
     contentItem: Flickable {
