@@ -129,6 +129,7 @@ private slots:
             return out.join(' ');
         };
         QCOMPARE(namesOf(Zalos::Core::Views::LabelCandidateModel()), QByteArray("convId convName convAvatar convIsGroup labelId foldedName"));
+        QCOMPARE(namesOf(Zalos::Core::Views::ForwardTargetModel()), QByteArray("convId convName convAvatar convIsGroup convMemberCount convMemberAvatars convLastMessage foldedName"));
         QCOMPARE(namesOf(Zalos::Core::Views::GroupInviteModel()), QByteArray("groupId groupName groupAvatar groupMemberCount groupIsMember foldedName"));
         QCOMPARE(namesOf(Zalos::Core::Views::LocalPeopleModel()), QByteArray("uid name avatar isFriend subtitle"));
         QCOMPARE(namesOf(Zalos::Core::Views::ProfileGroupModel()), QByteArray("groupId groupName groupAvatar groupMemberCount"));

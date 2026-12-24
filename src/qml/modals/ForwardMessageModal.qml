@@ -13,6 +13,7 @@ Item {
     property string filterText: ""
     readonly property string mode: ZaloClient.ui.forwardMode
     readonly property IdSet sentIds: IdSet {}
+    readonly property ForwardTargetModel targetModel: ForwardTargetModel {}
     MemberRoster {
         id: friendRoster
     }
@@ -72,8 +73,11 @@ Item {
     }
 
     onModeChanged: root.refreshAll()
-    onFilterTextChanged: root.refreshAll()
-    Component.onCompleted: visibleChanged()
+    onFilterTextChanged: root.applyFilter()
+    Component.onCompleted: {
+        root.targetModel.watch(ZaloClient.conversationModel);
+        visibleChanged();
+    }
     onVisibleChanged: {
         if (visible) {
             picker.clearSearch()
@@ -85,9 +89,27 @@ Item {
         root.refreshAll()
     }
 
-    function refreshAll(): void {
-        ZaloClient.social.setForwardTargets(root.visible && root.mode !== "pickContact" ? ZaloClient.conversationsForForward(root.filterText) : ZaloClient.social.noMembers);
+    function loadTargets(): void {
+        if (root.visible && root.mode !== "pickContact") root.targetModel.setRows(ZaloClient.conversationsForForward());
+        else root.targetModel.clear();
+    }
+
+    function loadFriends(): void {
         friendRoster.setShown(root.visible && root.mode === "pickContact" ? ZaloClient.friendsForCard(root.filterText) : ZaloClient.social.noMembers);
+    }
+
+    function refreshAll(): void {
+        root.loadTargets();
+        root.targetModel.filtered.query = root.filterText;
+        root.loadFriends();
+    }
+
+    function applyFilter(): void {
+        if (root.targetModel.stale()) root.loadTargets();
+        root.targetModel.filtered.query = root.filterText;
+        picker.listView.currentIndex = -1;
+        picker.listView.positionViewAtBeginning();
+        root.loadFriends();
     }
 
     ZModalScrim {
@@ -155,6 +177,8 @@ Item {
             id: picker
             Layout.fillWidth: true
             Layout.fillHeight: true
+            searchObjectName: "forwardSearch"
+            listObjectName: "forwardTargetList"
             searchCornerRadius: Theme.dp(6)
             searchIconSize: 16
             searchIdleBorderColor: ThemeManager.borderColor
@@ -175,7 +199,7 @@ Item {
             countFontWeight: Font.DemiBold
             listVisible: root.mode !== "pickContact"
             listSpacing: 4
-            model: ZaloClient.social.forwardTargets
+            model: root.targetModel.filtered
             emptyVisible: root.mode !== "pickContact" && picker.count === 0
             emptyWidth: picker.listView.width - 32
             emptyBusy: ZaloClient.isSyncing && root.filterText === ""
@@ -197,15 +221,22 @@ Item {
                 event.accepted = true;
             }
             delegate: TargetRow {
-                required property ForwardTargetView modelData
+                id: targetRow
+                required property string convId
+                required property string convName
+                required property string convAvatar
+                required property bool convIsGroup
+                required property int convMemberCount
+                required property var convMemberAvatars
+                required property string convLastMessage
                 width: picker.listView.width
-                rowId: modelData.id
-                rowName: modelData.name !== "" ? modelData.name : (modelData.isGroup ? I18n.t("Nhóm", "Group") : I18n.t("Người dùng Zalo", "Zalo user"))
-                rowAvatar: modelData.avatarUrl
-                rowIsGroup: modelData.isGroup
-                rowMemberCount: modelData.memberCount
-                rowMembers: modelData.memberAvatars
-                rowSub: modelData.lastMessage !== "" ? modelData.lastMessage : (modelData.isGroup ? I18n.t("Nhóm", "Group") : I18n.t("Cá nhân", "Direct"))
+                rowId: targetRow.convId
+                rowName: targetRow.convName !== "" ? targetRow.convName : (targetRow.convIsGroup ? I18n.t("Nhóm", "Group") : I18n.t("Người dùng Zalo", "Zalo user"))
+                rowAvatar: targetRow.convAvatar
+                rowIsGroup: targetRow.convIsGroup
+                rowMemberCount: targetRow.convMemberCount
+                rowMembers: targetRow.convMemberAvatars
+                rowSub: targetRow.convLastMessage !== "" ? targetRow.convLastMessage : (targetRow.convIsGroup ? I18n.t("Nhóm", "Group") : I18n.t("Cá nhân", "Direct"))
             }
             listOverlay: [
                 ZKeyList {

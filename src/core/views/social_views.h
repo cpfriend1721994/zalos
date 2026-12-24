@@ -109,40 +109,6 @@ private:
     int m_memberCount{0};
 };
 
-class ForwardTargetView : public QObject {
-    Q_OBJECT
-    Q_PROPERTY(QString id READ id NOTIFY changed FINAL)
-    Q_PROPERTY(QString name READ name NOTIFY changed FINAL)
-    Q_PROPERTY(QString avatarUrl READ avatarUrl NOTIFY changed FINAL)
-    Q_PROPERTY(bool isGroup READ isGroup NOTIFY changed FINAL)
-    Q_PROPERTY(int memberCount READ memberCount NOTIFY changed FINAL)
-    Q_PROPERTY(QString lastMessage READ lastMessage NOTIFY changed FINAL)
-    Q_PROPERTY(QVariantList memberAvatars READ memberAvatars NOTIFY changed FINAL)
-
-public:
-    explicit ForwardTargetView(QObject* parent = nullptr);
-    void apply(const QVariantMap& map);
-    QString id() const { return m_id; }
-    QString name() const { return m_name; }
-    QString avatarUrl() const { return m_avatarUrl; }
-    bool isGroup() const { return m_isGroup; }
-    int memberCount() const { return m_memberCount; }
-    QString lastMessage() const { return m_lastMessage; }
-    QVariantList memberAvatars() const { return m_memberAvatars; }
-
-signals:
-    void changed();
-
-private:
-    QString m_id;
-    QString m_name;
-    QString m_avatarUrl;
-    bool m_isGroup{false};
-    int m_memberCount{0};
-    QString m_lastMessage;
-    QVariantList m_memberAvatars;
-};
-
 class GroupPreviewView : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString groupId READ groupId NOTIFY changed FINAL)
@@ -267,7 +233,6 @@ class SocialViews : public QObject {
     Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::SocialUserView> friendRecommendations READ friendRecommendations NOTIFY friendRecommendationsChanged FINAL)
     Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::SocialMemberView> groupPending READ groupPending NOTIFY groupPendingChanged FINAL)
     Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::SocialMemberView> groupBlocked READ groupBlocked NOTIFY groupBlockedChanged FINAL)
-    Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::ForwardTargetView> forwardTargets READ forwardTargets NOTIFY forwardTargetsChanged FINAL)
     Q_PROPERTY(Zalos::Core::Views::GroupPreviewView* groupPreview READ groupPreview CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Views::GroupSettingsView* groupSettings READ groupSettings CONSTANT FINAL)
     Q_PROPERTY(QVariantList noMembers READ noMembers CONSTANT FINAL)
@@ -279,7 +244,6 @@ public:
     QQmlListProperty<SocialUserView> friendRecommendations();
     QQmlListProperty<SocialMemberView> groupPending();
     QQmlListProperty<SocialMemberView> groupBlocked();
-    QQmlListProperty<ForwardTargetView> forwardTargets();
     GroupPreviewView* groupPreview() const { return m_groupPreview; }
     GroupSettingsView* groupSettings() const { return m_groupSettings; }
     QVariantList noMembers() const { return {}; }
@@ -296,7 +260,6 @@ public:
     void setGroupBlocked(const QVariantList& rows);
     void setGroupPreview(const QVariantMap& map);
     void setGroupSettings(const QVariantMap& map);
-    Q_INVOKABLE void setForwardTargets(const QVariantList& rows);
 
 signals:
     void sentRequestsChanged();
@@ -304,7 +267,6 @@ signals:
     void friendRecommendationsChanged();
     void groupPendingChanged();
     void groupBlockedChanged();
-    void forwardTargetsChanged();
 
 private:
     PooledList<SocialUserView> m_sentRequests;
@@ -312,7 +274,6 @@ private:
     PooledList<SocialUserView> m_friendRecommendations;
     PooledList<SocialMemberView> m_groupPending;
     PooledList<SocialMemberView> m_groupBlocked;
-    PooledList<ForwardTargetView> m_forwardTargets;
     GroupPreviewView* m_groupPreview{nullptr};
     GroupSettingsView* m_groupSettings{nullptr};
 };
@@ -327,6 +288,7 @@ public:
 
     QString query() const { return m_query; }
     void setQuery(const QString& query);
+    void setMatchAllTerms(bool matchAll) { m_matchAllTerms = matchAll; }
     int count() const { return rowCount(); }
 
 signals:
@@ -342,6 +304,8 @@ private:
 
     QString m_query;
     QString m_foldedQuery;
+    QStringList m_terms;
+    bool m_matchAllTerms{false};
     int m_foldedNameRole{-1};
     int m_nameRole{Qt::DisplayRole};
     int m_count{0};
@@ -413,6 +377,53 @@ private:
 
     QList<Entry> m_rows;
     NameFilterProxyModel* m_filtered{nullptr};
+};
+
+class ForwardTargetModel : public Models::RowListModel {
+    Q_OBJECT
+    Q_PROPERTY(Zalos::Core::Views::NameFilterProxyModel* filtered READ filtered CONSTANT FINAL)
+
+public:
+    enum Role {
+        ConvIdRole = Qt::UserRole + 1,
+        ConvNameRole,
+        ConvAvatarRole,
+        ConvIsGroupRole,
+        ConvMemberCountRole,
+        ConvMemberAvatarsRole,
+        ConvLastMessageRole,
+        FoldedNameRole,
+    };
+
+    explicit ForwardTargetModel(QObject* parent = nullptr);
+
+    NameFilterProxyModel* filtered() const { return m_filtered; }
+
+    Q_INVOKABLE void setRows(const QVariantList& rows);
+    Q_INVOKABLE void clear();
+    Q_INVOKABLE void watch(QAbstractItemModel* source);
+    Q_INVOKABLE bool stale() const { return m_stale; }
+
+private:
+    int rowTotal() const override { return int(m_rows.size()); }
+    const void* rowAt(int row) const override { return &m_rows.at(row); }
+    std::span<const Models::RowColumn> columns() const override;
+    void markStale() { m_stale = true; }
+
+    struct Entry {
+        QString id;
+        QString name;
+        QString avatar;
+        bool isGroup{false};
+        int memberCount{0};
+        QVariantList memberAvatars;
+        QString lastMessage;
+        QString foldedName;
+    };
+
+    QList<Entry> m_rows;
+    NameFilterProxyModel* m_filtered{nullptr};
+    bool m_stale{false};
 };
 
 class GroupInviteModel : public Models::RowListModel {

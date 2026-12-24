@@ -400,13 +400,6 @@ struct GroupInviteViewForeign {
     QML_UNCREATABLE("Read it from ZaloClient.social.groupInvites")
 };
 
-struct ForwardTargetViewForeign {
-    Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::ForwardTargetView)
-    QML_NAMED_ELEMENT(ForwardTargetView)
-    QML_UNCREATABLE("Read it from ZaloClient.social.forwardTargets")
-};
-
 struct GroupPreviewViewForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::GroupPreviewView)
@@ -835,6 +828,12 @@ struct LabelCandidateModelForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::LabelCandidateModel)
     QML_NAMED_ELEMENT(LabelCandidateModel)
+};
+
+struct ForwardTargetModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ForwardTargetModel)
+    QML_NAMED_ELEMENT(ForwardTargetModel)
 };
 
 struct GroupInviteModelForeign {

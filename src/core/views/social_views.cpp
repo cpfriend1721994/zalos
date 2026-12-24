@@ -81,19 +81,6 @@ void GroupInviteView::apply(const QVariantMap& map) {
     emit changed();
 }
 
-ForwardTargetView::ForwardTargetView(QObject* parent) : QObject(parent) {}
-
-void ForwardTargetView::apply(const QVariantMap& map) {
-    m_id = map.value(QStringLiteral("id")).toString();
-    m_name = map.value(QStringLiteral("name")).toString();
-    m_avatarUrl = map.value(QStringLiteral("avatarUrl")).toString();
-    m_isGroup = map.value(QStringLiteral("isGroup")).toBool();
-    m_memberCount = map.value(QStringLiteral("memberCount")).toInt();
-    m_lastMessage = map.value(QStringLiteral("lastMessage")).toString();
-    m_memberAvatars = map.value(QStringLiteral("memberAvatars")).toList();
-    emit changed();
-}
-
 GroupPreviewView::GroupPreviewView(QObject* parent) : QObject(parent) {}
 
 void GroupPreviewView::apply(const QVariantMap& map) {
@@ -239,10 +226,6 @@ QQmlListProperty<SocialMemberView> SocialViews::groupBlocked() {
     return m_groupBlocked.qmlProperty(this);
 }
 
-QQmlListProperty<ForwardTargetView> SocialViews::forwardTargets() {
-    return m_forwardTargets.qmlProperty(this);
-}
-
 void SocialViews::setSentRequests(const QVariantList& rows) {
     syncRows(m_sentRequests, this, rows);
     emit sentRequestsChanged();
@@ -342,11 +325,6 @@ void SocialViews::setGroupSettings(const QVariantMap& map) {
     m_groupSettings->apply(map);
 }
 
-void SocialViews::setForwardTargets(const QVariantList& rows) {
-    syncRows(m_forwardTargets, this, rows);
-    emit forwardTargetsChanged();
-}
-
 NameFilterProxyModel::NameFilterProxyModel(QObject* parent) : QSortFilterProxyModel(parent) {
     setDynamicSortFilter(true);
     connect(this, &QAbstractItemModel::rowsInserted, this, &NameFilterProxyModel::syncCount);
@@ -368,9 +346,11 @@ void NameFilterProxyModel::setQuery(const QString& query) {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
         beginFilterChange();
         m_foldedQuery = folded;
+        m_terms = Models::foldTerms(query.trimmed());
         endFilterChange(QSortFilterProxyModel::Direction::Rows);
 #else
         m_foldedQuery = folded;
+        m_terms = Models::foldTerms(query.trimmed());
         invalidateFilter();
 #endif
         syncCount();
@@ -383,11 +363,11 @@ bool NameFilterProxyModel::filterAcceptsRow(int sourceRow, const QModelIndex& so
     if (m_foldedQuery.isEmpty()) return true;
     if (!sourceModel()) return false;
     const QModelIndex idx = sourceModel()->index(sourceRow, 0, sourceParent);
-    if (m_foldedNameRole >= 0) {
-        return sourceModel()->data(idx, m_foldedNameRole).toString().contains(m_foldedQuery);
-    }
-    const QString raw = sourceModel()->data(idx, m_nameRole).toString();
-    return Models::foldForSearch(raw).contains(m_foldedQuery);
+    const QString name = m_foldedNameRole >= 0
+                             ? sourceModel()->data(idx, m_foldedNameRole).toString()
+                             : Models::foldForSearch(sourceModel()->data(idx, m_nameRole).toString());
+    if (!m_matchAllTerms) return name.contains(m_foldedQuery);
+    return m_terms.isEmpty() || Models::containsAllTerms(name, m_terms);
 }
 
 void NameFilterProxyModel::refreshRoleIds() {
@@ -502,6 +482,63 @@ QStringList LabelCandidateModel::idsForLabel(int labelId) const {
         if (row.labelId == labelId && !row.id.isEmpty()) out.append(row.id);
     }
     return out;
+}
+
+ForwardTargetModel::ForwardTargetModel(QObject* parent)
+    : RowListModel(parent),
+      m_filtered(new NameFilterProxyModel(this)) {
+    m_filtered->setMatchAllTerms(true);
+    m_filtered->setSourceModel(this);
+}
+
+std::span<const Models::RowColumn> ForwardTargetModel::columns() const {
+    static constexpr Models::RowColumn kColumns[] = {
+        Models::column<&Entry::id>("convId"),
+        Models::column<&Entry::name>("convName"),
+        Models::column<&Entry::avatar>("convAvatar"),
+        Models::column<&Entry::isGroup>("convIsGroup"),
+        Models::column<&Entry::memberCount>("convMemberCount"),
+        Models::column<&Entry::memberAvatars>("convMemberAvatars"),
+        Models::column<&Entry::lastMessage>("convLastMessage"),
+        Models::column<&Entry::foldedName>("foldedName"),
+    };
+    return kColumns;
+}
+
+void ForwardTargetModel::setRows(const QVariantList& rows) {
+    m_stale = false;
+    QList<Entry> next;
+    next.reserve(rows.size());
+    for (const QVariant& item : rows) {
+        const QVariantMap map = item.toMap();
+        Entry entry;
+        entry.id = map.value(QStringLiteral("id")).toString();
+        entry.name = map.value(QStringLiteral("name")).toString();
+        entry.avatar = map.value(QStringLiteral("avatarUrl")).toString();
+        entry.isGroup = map.value(QStringLiteral("isGroup")).toBool();
+        entry.memberCount = map.value(QStringLiteral("memberCount")).toInt();
+        entry.memberAvatars = map.value(QStringLiteral("memberAvatars")).toList();
+        entry.lastMessage = map.value(QStringLiteral("lastMessage")).toString();
+        entry.foldedName = map.contains(QStringLiteral("foldedName"))
+                               ? map.value(QStringLiteral("foldedName")).toString()
+                               : Models::foldForSearch(entry.name);
+        next.append(std::move(entry));
+    }
+    applyRows(m_rows, std::move(next));
+}
+
+void ForwardTargetModel::clear() {
+    setRows({});
+}
+
+void ForwardTargetModel::watch(QAbstractItemModel* source) {
+    if (!source) return;
+    connect(source, &QAbstractItemModel::rowsInserted, this, &ForwardTargetModel::markStale, Qt::UniqueConnection);
+    connect(source, &QAbstractItemModel::rowsRemoved, this, &ForwardTargetModel::markStale, Qt::UniqueConnection);
+    connect(source, &QAbstractItemModel::rowsMoved, this, &ForwardTargetModel::markStale, Qt::UniqueConnection);
+    connect(source, &QAbstractItemModel::dataChanged, this, &ForwardTargetModel::markStale, Qt::UniqueConnection);
+    connect(source, &QAbstractItemModel::layoutChanged, this, &ForwardTargetModel::markStale, Qt::UniqueConnection);
+    connect(source, &QAbstractItemModel::modelReset, this, &ForwardTargetModel::markStale, Qt::UniqueConnection);
 }
 
 GroupInviteModel::GroupInviteModel(QObject* parent)

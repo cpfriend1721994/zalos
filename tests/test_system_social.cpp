@@ -610,6 +610,134 @@ private slots:
     }
 
 
+    void testForwardTargetsFilterWithoutRebuilding() {
+        using Zalos::Core::Views::ForwardTargetModel;
+        ZaloClient client;
+        QVector<ConversationItem> items;
+        constexpr int kTotal = 400;
+        for (int i = 0; i < kTotal; ++i) {
+            ConversationItem item;
+            item.id = QStringLiteral("u-many-%1").arg(i);
+            item.name = QStringLiteral("Fixture %1").arg(i);
+            item.lastTs = 1000 + i;
+            items.append(item);
+        }
+        items[5].name = QStringLiteral("Đặng Thị Mẫu");
+        items[6].name = QStringLiteral("Mẫu Đặng");
+        items[7].isPinned = true;
+        client.conversationModel()->setCategoryFilter(QString());
+        client.conversationModel()->setConversations(items);
+        client.hiddenChats()->setThreads({QStringLiteral("u-many-399")});
+
+        ForwardTargetModel targets;
+        targets.watch(client.conversationModel());
+        targets.setRows(client.conversationsForForward());
+        auto* shown = targets.filtered();
+        const auto idAt = [shown](int row) { return shown->index(row, 0).data(ForwardTargetModel::ConvIdRole).toString(); };
+        QCOMPARE(shown->count(), kTotal - 1);
+        QCOMPARE(idAt(0), QStringLiteral("u-many-7"));
+        QCOMPARE(idAt(1), QStringLiteral("u-many-398"));
+
+        const auto childCount = [&targets]() { return targets.findChildren<QObject*>(QString(), Qt::FindDirectChildrenOnly).size(); };
+        const qsizetype objects = childCount();
+        QSignalSpy resets(&targets, &QAbstractItemModel::modelReset);
+        QSignalSpy inserts(&targets, &QAbstractItemModel::rowsInserted);
+        QSignalSpy changes(&targets, &QAbstractItemModel::dataChanged);
+        const QStringList queries{QStringLiteral("f"), QStringLiteral("fix"), QStringLiteral("fixture 1"), QStringLiteral("dang"),
+                                  QStringLiteral("mau dang"), QStringLiteral("  ĐẶNG   mẫu "), QStringLiteral("absent"), QString()};
+        QElapsedTimer timer;
+        timer.start();
+        for (const QString& query : queries) shown->setQuery(query);
+        qInfo("forward targets: %d conversations, %d queries, %d QObjects under the model, %d source resets, %lld us",
+              kTotal, int(queries.size()), int(childCount()), int(resets.size()), static_cast<long long>(timer.nsecsElapsed() / 1000));
+        QCOMPARE(childCount(), objects);
+        QCOMPARE(objects, qsizetype(1));
+        QCOMPARE(resets.size() + inserts.size() + changes.size(), 0);
+        QVERIFY(!targets.stale());
+        QCOMPARE(shown->count(), kTotal - 1);
+
+        shown->setQuery(QStringLiteral("  ĐẶNG   mẫu "));
+        QCOMPARE(shown->count(), 2);
+        QCOMPARE(idAt(0), QStringLiteral("u-many-6"));
+        QCOMPARE(idAt(1), QStringLiteral("u-many-5"));
+        shown->setQuery(QStringLiteral("fixture 399"));
+        QCOMPARE(shown->count(), 0);
+        shown->setQuery(QString());
+
+        ConversationItem late;
+        late.id = QStringLiteral("u-late");
+        late.name = QStringLiteral("Late Fixture");
+        late.lastTs = 9000;
+        client.conversationModel()->upsertConversation(late);
+        QVERIFY(targets.stale());
+        targets.setRows(client.conversationsForForward());
+        QCOMPARE(idAt(1), QStringLiteral("u-late"));
+        QCOMPARE(resets.size(), 0);
+    }
+
+    void testForwardModalKeepsPicksAcrossQueries() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setInterfaceScalePercent(100);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        ConversationItem first;
+        first.id = QStringLiteral("u-first");
+        first.name = QStringLiteral("Đặng Fixture");
+        first.lastTs = 2000;
+        ConversationItem second;
+        second.id = QStringLiteral("u-second");
+        second.name = QStringLiteral("Other Fixture");
+        second.lastTs = 1000;
+        client.conversationModel()->setConversations({first, second});
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 680);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+
+        client.openShareCard(QStringLiteral("u-card"), QStringLiteral("Fixture Person"));
+        QQuickItem* list = nullptr;
+        QTRY_VERIFY((list = window->findChild<QQuickItem*>(QStringLiteral("forwardTargetList"))) != nullptr);
+        auto* search = window->findChild<QQuickItem*>(QStringLiteral("forwardSearch"));
+        QVERIFY(search != nullptr);
+        QTRY_COMPARE(list->property("count").toInt(), 2);
+        const auto rowButton = [&]() { return findVisible(window->contentItem(), QStringLiteral("forwardPickMark")); };
+        QTRY_VERIFY(rowButton() != nullptr);
+        QTest::qWait(250);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, rowButton()->mapToScene(QPointF(10, 10)).toPoint());
+        QQuickItem* send = nullptr;
+        QTRY_VERIFY((send = findVisible(window->contentItem(), QStringLiteral("forwardSendPicked"))) != nullptr);
+        const QString picked = send->property("text").toString();
+
+        auto* model = qobject_cast<QAbstractItemModel*>(list->property("model").value<QObject*>());
+        QVERIFY(model != nullptr);
+        const auto firstId = [model]() {
+            return model->index(0, 0).data(Zalos::Core::Views::ForwardTargetModel::ConvIdRole).toString();
+        };
+        search->setProperty("text", QStringLiteral("other"));
+        QTRY_COMPARE(firstId(), QStringLiteral("u-second"));
+        QCOMPARE(list->property("count").toInt(), 1);
+        QCOMPARE(send->property("text").toString(), picked);
+        search->setProperty("text", QStringLiteral("dang"));
+        QTRY_COMPARE(firstId(), QStringLiteral("u-first"));
+        QCOMPARE(list->property("count").toInt(), 1);
+        search->setProperty("text", QString());
+        QTRY_COMPARE(list->property("count").toInt(), 2);
+        QCOMPARE(send->property("text").toString(), picked);
+        client.ui()->closeForwardModal();
+    }
+
     void testGroupInfoCarriesDescription() {
         ZaloClient client;
         client.applyGroupInfoForTesting(QJsonObject{{QStringLiteral("g-desc"), QJsonObject{{QStringLiteral("name"), QStringLiteral("Nhóm")},

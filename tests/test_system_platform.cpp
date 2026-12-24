@@ -1711,7 +1711,10 @@ private slots:
             client.conversationModel()->setCategoryFilter(QStringLiteral("unread"));
             QCOMPARE(client.conversationModel()->rowCount(), 1);
             QCOMPARE(client.conversationsForForward().size(), 2);
-            QCOMPARE(client.conversationsForForward(QStringLiteral("alice")).size(), 1);
+            Zalos::Core::Views::ForwardTargetModel targets;
+            targets.setRows(client.conversationsForForward());
+            targets.filtered()->setQuery(QStringLiteral("alice"));
+            QCOMPARE(targets.filtered()->count(), 1);
         }
 
         {

@@ -717,19 +717,13 @@ QVariantList ZaloClient::friendsForCard(const QString& query, const QString& exc
     return out;
 }
 
-QVariantList ZaloClient::conversationsForForward(const QString& query) const {
-    const QString trimmed = query.trimmed();
-    const QStringList terms = Models::foldTerms(trimmed);
+QVariantList ZaloClient::conversationsForForward() const {
     const bool revealHidden = m_conversationModel->hiddenPinReveal();
     QVector<const Models::ConversationItem*> matched;
     const auto& items = m_conversationModel->conversations();
     matched.reserve(items.size());
     for (const auto& c : items) {
         if (!revealHidden && m_hiddenChats->contains(c.id)) continue;
-        if (!terms.isEmpty()) {
-            const QString foldedName = c.foldedName.isEmpty() ? Models::foldForSearch(c.name) : c.foldedName;
-            if (!Models::containsAllTerms(foldedName, terms)) continue;
-        }
         matched.append(&c);
     }
     std::sort(matched.begin(), matched.end(), [](const Models::ConversationItem* a, const Models::ConversationItem* b) {
@@ -747,6 +741,7 @@ QVariantList ZaloClient::conversationsForForward(const QString& query) const {
             {QStringLiteral("memberCount"), c->memberCount},
             {QStringLiteral("memberAvatars"), m_conversationModel->memberAvatars(c->id)},
             {QStringLiteral("lastMessage"), c->lastMessage},
+            {QStringLiteral("foldedName"), c->foldedName.isEmpty() ? Models::foldForSearch(c->name) : c->foldedName},
         });
     }
     return out;

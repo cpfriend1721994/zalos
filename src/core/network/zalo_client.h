@@ -479,7 +479,7 @@ public:
     Q_INVOKABLE void openShareCard(const QString& userId, const QString& name);
     Q_INVOKABLE void openSendCardPicker();
     Q_INVOKABLE QVariantList friendsForCard(const QString& query = QString(), const QString& excludeGroupId = QString()) const;
-    Q_INVOKABLE QVariantList conversationsForForward(const QString& query = QString()) const;
+    Q_INVOKABLE QVariantList conversationsForForward() const;
     Q_INVOKABLE void forwardMessage(const QString& targetThreadId, const QString& msgId);
 
 
