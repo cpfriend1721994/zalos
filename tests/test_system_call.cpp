@@ -1,4 +1,5 @@
 #include "test_system_support.h"
+#include "test_settle.h"
 #include "core/platform/vulkan_probe.h"
 #include "network/error_catalog.h"
 #include <QRandomGenerator>
@@ -1467,6 +1468,70 @@ private slots:
             emit client.apiClient()->session()->messagesReceived(QJsonArray{msg}, false, false);
             QCOMPARE(client.notificationsForTesting()->shownForTesting(QStringLiteral("thread:u-peer-after")), 1);
         }
+    }
+
+    void testCallEndedStageIsUniform() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(960, 680);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto* calls = client.calls();
+        QTemporaryDir dir;
+        QImage flat(64, 64, QImage::Format_RGB32);
+        flat.fill(QColor(90, 120, 150));
+        const QString flatPath = dir.filePath(QStringLiteral("flat.png"));
+        QVERIFY(flat.save(flatPath));
+        QStringList bad;
+        for (const bool custom : {false, true}) {
+            if (custom) client.setChatBackgroundImage(flatPath);
+            client.setChatBackgroundMode(custom ? QStringLiteral("custom") : QStringLiteral("none"));
+            for (int theme = 0; theme < 9; ++theme) {
+                const int mode = theme < 4 ? 0 : (theme < 8 ? 1 : 2);
+                themeMgr.setThemeMode(mode);
+                if (mode == 0) themeMgr.setLightVariant(theme);
+                if (mode == 1) themeMgr.setDarkVariant(theme - 4);
+                for (const char* phase : {"incoming", "outgoing", "connected"}) {
+                    const QJsonObject state{{"type", "state"}, {"phase", phase}, {"name", "Fixture Caller"}, {"avatar", ""}, {"since", 0}};
+                    calls->injectUiLineForTesting(QJsonDocument(state).toJson(QJsonDocument::Compact));
+                    TestSupport::waitForUiSettled(window, 120);
+                    window->grabWindow();
+                    const QJsonObject close{{"type", "close"}, {"statusCode", "ended"}};
+                    calls->injectUiLineForTesting(QJsonDocument(close).toJson(QJsonDocument::Compact));
+                    QCOMPARE(calls->phase(), QStringLiteral("ended"));
+                    TestSupport::waitForUiSettled(window, 120);
+                    const QImage shot = window->grabWindow();
+                    const qreal dpr = shot.devicePixelRatio();
+                    const int x = qRound(24 * dpr);
+                    const QColor ref = shot.pixelColor(x, shot.height() / 2);
+                    int worst = 0;
+                    for (int y = shot.height() / 2; y < shot.height() - 1; ++y) {
+                        const QColor c = shot.pixelColor(x, y);
+                        worst = qMax(worst, qAbs(c.red() - ref.red()) + qAbs(c.green() - ref.green()) + qAbs(c.blue() - ref.blue()));
+                    }
+                    if (worst > 6) {
+                        const QString name = QStringLiteral("call_ended_%1_%2_%3").arg(custom ? 1 : 0).arg(theme).arg(QLatin1String(phase));
+                        bad << QStringLiteral("%1:%2").arg(name).arg(worst);
+                        if (bad.size() <= 4) shot.save(QStringLiteral(ZALOS_BUILD_DIR "/") + name + QStringLiteral(".png"));
+                    }
+                    calls->hangup();
+                }
+            }
+        }
+        QVERIFY2(bad.isEmpty(), qPrintable(bad.join(QLatin1Char(' '))));
     }
 
     void testScreenShareStitchAndPicker() {

@@ -1498,10 +1498,10 @@ void CallBridge::startGroupCall(const QString& groupId, const QString& groupName
         })) {
         return;
     }
+    if (!ensureEngine()) return;
     m_groupName = groupName;
     m_groupAvatar = groupAvatar;
     m_groupConvId = groupId;
-    if (!ensureEngine()) return;
     if (isVideo) startVideoPipeline();
     m_activePeer = groupId;
     m_activeCallId = QJsonValue();

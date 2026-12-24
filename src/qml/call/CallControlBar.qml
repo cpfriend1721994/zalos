@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import QtQuick.Templates as T
 import Zalos
 
-Rectangle {
+Item {
     id: bar
     required property string phase
     required property bool deviceMenuOpen
@@ -16,13 +16,14 @@ Rectangle {
 
     readonly property bool active: bar.phase === "connected" || bar.phase === "connecting" || bar.phase === "outgoing"
     height: 120
-    color: "transparent"
-    gradient: bar.phase === "ended" ? null : barShade
 
-    Gradient {
-        id: barShade
-        GradientStop { position: 0.0; color: "#00000000" }
-        GradientStop { position: 1.0; color: "#73000000" }
+    Rectangle {
+        anchors.fill: parent
+        visible: bar.phase !== "ended"
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: "#00000000" }
+            GradientStop { position: 1.0; color: "#73000000" }
+        }
     }
 
     onPhaseChanged: quickReplyMenu.close()

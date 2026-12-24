@@ -182,14 +182,6 @@ Item {
         }
     }
 
-    Timer {
-        interval: 4500
-        running: root.phase === "ended"
-        onTriggered: {
-            ZaloClient.calls.hangup();
-        }
-    }
-
     component MiniButton: Rectangle {
         id: mb
         property string icon: ""
