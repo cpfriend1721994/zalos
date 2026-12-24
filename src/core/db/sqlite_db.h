@@ -43,6 +43,7 @@ public:
     int lastErrorCode() const;
     QString path() const;
     void close();
+    void adoptCurrentThread();
 
     sqlite3* handle() const;
 

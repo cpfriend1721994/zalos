@@ -60,6 +60,7 @@ constexpr int kSessionInfoMaxMs = 3 * 60 * 1000;
 constexpr int kMaxSessionRetries = 1;
 const QString kMetaPhoneSynced = QStringLiteral("phone_history_synced");
 const QString kMetaIncrementalFailed = QStringLiteral("phone_incremental_failed");
+constexpr int kBackupPageRows = 500;
 constexpr int kMaxDownloadAttempts = 5;
 constexpr int kDownloadRetryBaseMs = 1000;
 constexpr int kDownloadRetryMaxMs = 8000;
@@ -106,40 +107,6 @@ QString str(const std::string& s) {
 bool isPlaceholderCaption(const QString& s) {
     static const QRegularExpression re(QStringLiteral("^\\[[^\\]]{1,24}\\]$"));
     return re.match(s.trimmed()).hasMatch();
-}
-
-bool isDigits(const QString& s) {
-    if (s.isEmpty()) return false;
-    for (const QChar c : s) {
-        if (!c.isDigit()) return false;
-    }
-    return true;
-}
-
-int columnIndexOf(const Db::Query& q, QLatin1String name) {
-    for (int c = 0; c < q.columnCount(); ++c) {
-        if (q.columnName(c).compare(name, Qt::CaseInsensitive) == 0) return c;
-    }
-    return -1;
-}
-
-bool hasChatContentTable(const Db::Database& db) {
-    Db::Query q(db);
-    return q.exec(QStringLiteral("SELECT name FROM sqlite_master WHERE type='table' AND name='ChatContent'")) && q.next();
-}
-
-QVector<int> resolveColumns(const Db::Query& q, std::initializer_list<const char*> names) {
-    QVector<int> indexes;
-    indexes.reserve(static_cast<qsizetype>(names.size()));
-    for (const char* n : names) indexes.append(columnIndexOf(q, QLatin1String(n)));
-    return indexes;
-}
-
-QString firstColumn(const Db::Query& q, const QVector<int>& indexes) {
-    for (const int i : indexes) {
-        if (i >= 0 && !q.isNullAt(i)) return q.textAt(i);
-    }
-    return {};
 }
 
 }
@@ -398,6 +365,7 @@ void MobileHistorySync::fail(const QString& reason) {
     m_v2SeenUrls.clear();
     m_v2DownloadQueue.clear();
     m_v2Conversations.clear();
+    m_conversations.clear();
     cleanup();
     log("failed: " + reason);
     setState(Failed, reason, 0);
@@ -454,88 +422,6 @@ QByteArray MobileHistorySync::rsaDecrypt(const QByteArray& privateKeyPem, const 
 
 QString MobileHistorySync::backupKeyText(const QByteArray& plainKey, int format) {
     return format ? QString::fromLatin1(plainKey.toHex()) : QString::fromLatin1(plainKey.toBase64());
-}
-
-QVector<MobileHistorySync::BackupConversation> MobileHistorySync::readBackupDirectory(const QString& dir,
-                                                                                    QString* error,
-                                                                                    BackupDirStats* stats) {
-    QVector<BackupConversation> out;
-    const QStringList files = QDir(dir).entryList({QStringLiteral("*.db")}, QDir::Files, QDir::Name);
-    if (stats) stats->files = int(files.size());
-    for (const QString& file : files) {
-        QString id = file.chopped(3);
-        bool isGroup = false;
-        if (id.startsWith(QLatin1String("group_"))) {
-            id = id.mid(6);
-            isGroup = true;
-        } else if (id.startsWith('g') && isDigits(id.mid(1))) {
-            id = id.mid(1);
-            isGroup = true;
-        }
-        if (!isDigits(id)) {
-            if (stats) {
-                ++stats->badName;
-                const QString base = file.chopped(3);
-                const QChar first = base.isEmpty() ? QLatin1Char('_') : base.at(0);
-                const QString kind = first.isDigit() ? QStringLiteral("d") : first.isLetter() ? QString(first.toLower()) : QStringLiteral("_");
-                ++stats->badNameShapes[kind + QString::number(base.size())];
-            }
-            continue;
-        }
-
-        BackupConversation conv;
-        conv.plainId = id;
-        conv.isGroup = isGroup;
-        {
-            Db::Database db = Db::Database::open(QDir(dir).filePath(file), Db::OpenMode::ReadOnly);
-            if (db.isOpen() && hasChatContentTable(db)) {
-                Db::Query countQ(db);
-                if (countQ.exec(QStringLiteral("SELECT COUNT(*) FROM ChatContent")) && countQ.next()) {
-                    conv.sourceRows += static_cast<int>(countQ.int64At(0));
-                }
-                Db::Query q(db);
-                if (!q.exec(QStringLiteral("SELECT * FROM ChatContent WHERE MsgStatus > 0 AND CliMsgId NOT NULL "
-                                           "ORDER BY TimeStamp ASC"))) {
-                    q.exec(QStringLiteral("SELECT * FROM ChatContent"));
-                }
-                const QVector<int> globalMsgIdCols = resolveColumns(q, {"GlbMsgId", "GlobalMsgId", "MsgId"});
-                const QVector<int> cliMsgIdCols = resolveColumns(q, {"CliMsgId", "cliMsgId"});
-                const QVector<int> msgTypeCols = resolveColumns(q, {"MsgType"});
-                const QVector<int> tsCols = resolveColumns(q, {"TimeStamp", "Ts"});
-                const QVector<int> senderCols = resolveColumns(q, {"SenderId", "FromId", "FromUid"});
-                const QVector<int> textCols = resolveColumns(q, {"MsgContent", "Message"});
-                const QVector<int> ttlCols = resolveColumns(q, {"TTL"});
-                const int bin = columnIndexOf(q, QLatin1String("BinNet"));
-                while (q.next()) {
-                    BackupRow row;
-                    row.globalMsgId = firstColumn(q, globalMsgIdCols);
-                    row.cliMsgId = firstColumn(q, cliMsgIdCols);
-                    row.msgType = firstColumn(q, msgTypeCols).toInt();
-                    row.ts = firstColumn(q, tsCols).toLongLong();
-                    row.senderId = firstColumn(q, senderCols);
-                    row.text = firstColumn(q, textCols);
-                    row.ttl = firstColumn(q, ttlCols).toLongLong();
-                    if (bin >= 0) {
-                        const QByteArray rawBin = q.blobAt(bin);
-                        if (!rawBin.isEmpty()) {
-                            row.parsedBin = Crypto::DbCross::parseBinNet(
-                                reinterpret_cast<const uint8_t*>(rawBin.constData()),
-                                static_cast<size_t>(rawBin.size()));
-                            row.hasParsedBin = true;
-                        }
-                    }
-                    if (row.globalMsgId.isEmpty() && row.cliMsgId.isEmpty()) continue;
-                    conv.rows.append(std::move(row));
-                }
-            } else if (error && error->isEmpty() && !db.isOpen()) {
-                *error = db.lastErrorText();
-            }
-            db.close();
-        }
-        if (!conv.rows.isEmpty()) out.append(std::move(conv));
-        else if (stats) ++stats->noRows;
-    }
-    return out;
 }
 
 QString MobileHistorySync::phoneLocalId(const QString& cliMsgId, const QString& sender, const QString& thread) {
@@ -1122,6 +1008,7 @@ void MobileHistorySync::cancel() {
     m_ids.clear();
     m_importIndex = 0;
     m_importRowOffset = 0;
+    m_importedRowsOfConv = 0;
     m_currentConvImported = false;
     if (m_state != Idle) setState(Idle, QString(), 0);
 }
@@ -1417,9 +1304,8 @@ void MobileHistorySync::decryptAndRead() {
     setState(Importing, L("Đang giải mã bản sao lưu...", "Decrypting the backup..."), 55);
 
     struct Result {
-        QString error;
-        QVector<BackupConversation> conversations;
-        BackupDirStats stats;
+        PhoneBackup::Scan scan;
+        bool keepFiles{false};
     };
     auto result = std::make_shared<Result>();
     const QString workDir = m_workDir;
@@ -1427,86 +1313,56 @@ void MobileHistorySync::decryptAndRead() {
     const QString input = QDir(workDir).filePath(QStringLiteral("backup.zdb"));
     const QString output = QDir(workDir).filePath(QStringLiteral("db"));
     const quint64 gen = m_generation;
-    QThread* worker = QThread::create([result, input, output, keyText]() {
+    QThread* worker = QThread::create([result, input, output, keyText, ownUid = m_myPlainUid]() {
         std::string err;
         if (!Crypto::DbCross::decompressAndDecryptZdb4(input.toStdString(), output.toStdString(), keyText.toStdString(),
                                                       &err)) {
-            result->error = QString::fromStdString(err);
+            result->scan.error = QString::fromStdString(err);
             return;
         }
         QFile::remove(input);
-        result->conversations = readBackupDirectory(output, &result->error, &result->stats);
+        result->scan = PhoneBackup::scan(output, ownUid);
     });
-    connect(worker, &QThread::finished, worker, [worker, workDir]() {
-        QDir(workDir).removeRecursively();
-        worker->deleteLater();
-    });
-    connect(worker, &QThread::finished, this, [this, result, gen]() {
+    connect(worker, &QThread::finished, this, [this, result, gen, workDir]() {
         if (gen != m_generation) return;
+        PhoneBackup::Scan& scan = result->scan;
         int rows = 0;
         int sourceRows = 0;
-        for (const auto& c : std::as_const(result->conversations)) {
-            rows += c.rows.size();
+        for (const auto& c : std::as_const(scan.conversations)) {
+            rows += c.rowCount;
             sourceRows += c.sourceRows;
         }
         log(QStringLiteral("decrypt/read: conversations=%1 source_rows=%2 rows=%3 error=%4")
-                .arg(result->conversations.size()).arg(sourceRows).arg(rows).arg(result->error));
+                .arg(scan.conversations.size()).arg(sourceRows).arg(rows).arg(scan.error));
         QStringList shapes;
-        for (auto it = result->stats.badNameShapes.cbegin(); it != result->stats.badNameShapes.cend(); ++it) {
+        for (auto it = scan.badNameShapes.cbegin(); it != scan.badNameShapes.cend(); ++it) {
             shapes << QStringLiteral("%1=%2").arg(it.key()).arg(it.value());
         }
         log(QStringLiteral("backup files: total=%1 bad_name=%2 no_rows=%3 bad_shapes=[%4]")
-                .arg(result->stats.files).arg(result->stats.badName).arg(result->stats.noRows)
-                .arg(shapes.join(QStringLiteral(", "))));
-        if (result->conversations.isEmpty()) {
-            if (!result->error.isEmpty()) Network::ErrorCatalog::trace("phone-sync", "backup read failed raw=" + result->error);
+                .arg(scan.files).arg(scan.badName).arg(scan.noRows).arg(shapes.join(QStringLiteral(", "))));
+        if (scan.conversations.isEmpty()) {
+            if (!scan.error.isEmpty()) Network::ErrorCatalog::trace("phone-sync", "backup read failed raw=" + scan.error);
             fail(L("Không đọc được tin nhắn trong bản sao lưu: ", "Couldn't read messages from the backup: ")
-                 + (result->error.isEmpty() ? L("bản sao lưu trống", "the backup is empty")
-                                            : L("dữ liệu bị lỗi hoặc sai định dạng", "the data is damaged or in an unexpected format")));
+                 + (scan.error.isEmpty() ? L("bản sao lưu trống", "the backup is empty")
+                                         : L("dữ liệu bị lỗi hoặc sai định dạng", "the data is damaged or in an unexpected format")));
             return;
         }
-        m_conversations = std::move(result->conversations);
-        cleanup();
+        result->keepFiles = true;
+        m_workDir = workDir;
+        m_conversations = std::move(scan.conversations);
         if (m_session && !m_keys.publicKeyBase64.isEmpty()) {
             m_session->cleanMobileSync(m_keys.publicKeyBase64, [](bool, const QJsonValue&, const QString&, int) {});
         }
-        resolveIdsAndImport();
+        resolveIdsAndImport(scan.users, scan.groups);
+    });
+    connect(worker, &QThread::finished, worker, [worker, workDir, result]() {
+        if (!result->keepFiles) QDir(workDir).removeRecursively();
+        worker->deleteLater();
     });
     worker->start();
 }
 
-void MobileHistorySync::resolveIdsAndImport() {
-    QSet<QString> users;
-    QSet<QString> groups;
-    for (const auto& conv : std::as_const(m_conversations)) {
-        (conv.isGroup ? groups : users).insert(conv.plainId);
-        for (const auto& row : conv.rows) {
-            if (!row.senderId.isEmpty() && row.senderId != QLatin1String("0") && row.senderId != m_myPlainUid
-                && isDigits(row.senderId)) {
-                users.insert(row.senderId);
-            }
-            const auto collectBinRefs = [&](const Crypto::BinNetMessage& bin) {
-                if (bin.quote.ownerId > 0) {
-                    const QString qOwner = QString::number(bin.quote.ownerId);
-                    if (qOwner != m_myPlainUid) users.insert(qOwner);
-                }
-                for (const auto& m : bin.mentions) {
-                    if (m.uid > 0) {
-                        const QString mUid = QString::number(m.uid);
-                        if (mUid != m_myPlainUid) users.insert(mUid);
-                    }
-                }
-            };
-            if (row.hasParsedBin) {
-                collectBinRefs(row.parsedBin);
-            } else if (!row.binNet.isEmpty()) {
-                collectBinRefs(Crypto::DbCross::parseBinNet(
-                    reinterpret_cast<const uint8_t*>(row.binNet.constData()),
-                    static_cast<size_t>(row.binNet.size())));
-            }
-        }
-    }
-    users.remove(m_myPlainUid);
+void MobileHistorySync::resolveIdsAndImport(const QSet<QString>& users, const QSet<QString>& groups) {
     setState(Importing, L("Đang đối chiếu danh bạ...", "Matching contacts..."), 65);
 
     struct Pending {
@@ -1552,21 +1408,7 @@ void MobileHistorySync::resolveIdsAndImport() {
             fail(L("Không đối chiếu được danh bạ với máy chủ Zalo.", "Couldn't match contacts with Zalo's servers."));
             return;
         }
-        m_importIndex = 0;
-        m_importRowOffset = 0;
-        m_currentConvImported = false;
-        m_importedMessages = 0;
-        m_importedConversations = 0;
-        m_importedConvKeys.clear();
-        m_importV2Rows = false;
-        m_rowsPerTick = 50;
-        m_importTicks = 0;
-        m_importConvertMs = m_importSaveMs = 0;
-        m_skipped = 0;
-        m_skipReasons.clear();
-        m_storeInserted = m_storeUpdated = m_storeDeduped = m_storeFailed = 0;
-        m_ingestReasons.clear();
-        importNextChunk();
+        startBackupImport();
     };
 
     QList<QPair<QStringList, QStringList>> batches;
@@ -1586,6 +1428,35 @@ void MobileHistorySync::resolveIdsAndImport() {
         });
     });
     if (pending->outstanding == 0) fail(L("Bản sao lưu không có hội thoại hợp lệ.", "The backup has no valid conversations."));
+}
+
+void MobileHistorySync::startBackupImport() {
+    m_importIndex = 0;
+    m_importRowOffset = 0;
+    m_importedRowsOfConv = 0;
+    m_currentConvImported = false;
+    m_importedMessages = 0;
+    m_importedConversations = 0;
+    m_importedConvKeys.clear();
+    m_importV2Rows = false;
+    m_rowsPerTick = 50;
+    m_importTicks = 0;
+    m_importConvertMs = m_importSaveMs = 0;
+    m_skipped = 0;
+    m_skipReasons.clear();
+    m_storeInserted = m_storeUpdated = m_storeDeduped = m_storeFailed = 0;
+    m_ingestReasons.clear();
+    importNextChunk();
+}
+
+void MobileHistorySync::importBackupForTesting(const QString& workDir, const QString& ownPlainUid, const QString& ownUid,
+                                const QHash<QString, QString>& ids) {
+    m_workDir = workDir;
+    m_myPlainUid = ownPlainUid;
+    m_myNoisedUid = ownUid;
+    m_ids = ids;
+    m_conversations = PhoneBackup::scan(workDir, ownPlainUid).conversations;
+    startBackupImport();
 }
 
 void MobileHistorySync::runInSequence(int count, SequenceStep step) {
@@ -1621,7 +1492,33 @@ void MobileHistorySync::importNextChunk() {
         finishImport();
         return;
     }
-    importRows();
+    const BackupConversation& conv = m_conversations.at(m_importIndex);
+    if (conv.rows.isEmpty() && !conv.sourceFile.isEmpty()) readNextPage();
+    else importRows();
+}
+
+void MobileHistorySync::readNextPage() {
+    const quint64 gen = m_generation;
+    const QString path = m_conversations.at(m_importIndex).sourceFile;
+    auto page = std::make_shared<QVector<BackupRow>>();
+    auto reader = m_reader;
+    QPointer<MobileHistorySync> self(this);
+    QThreadPool::globalInstance()->start([self, gen, path, page, reader]() mutable {
+        if (!reader) reader = std::make_shared<PhoneBackup::Reader>(path);
+        *page = reader->next(kBackupPageRows);
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, gen, page, reader = std::move(reader)]() mutable {
+            if (!self || gen != self->m_generation) return;
+            BackupConversation& conv = self->m_conversations[self->m_importIndex];
+            conv.rows = std::move(*page);
+            if (conv.rows.isEmpty()) {
+                self->m_reader.reset();
+                conv.sourceFile.clear();
+            } else {
+                self->m_reader = std::move(reader);
+            }
+            self->importRows();
+        }, Qt::QueuedConnection);
+    });
 }
 
 void MobileHistorySync::finishImport() {
@@ -1684,16 +1581,23 @@ void MobileHistorySync::importRows() {
     ++m_importTicks;
     m_rowsPerTick = nextRowsPerTick(rowsThisTick, tickMs);
     m_importRowOffset = qMin(totalRows, m_importRowOffset + rowsThisTick);
-    const double convFrac = totalRows > 0 ? double(m_importRowOffset) / double(totalRows) : 1.0;
+    const double convFrac = conv.rowCount > 0 ? qMin(1.0, double(m_importedRowsOfConv + m_importRowOffset) / conv.rowCount)
+                            : totalRows > 0   ? double(m_importRowOffset) / double(totalRows)
+                                              : 1.0;
     const int displayConv = qMin<int>(m_importIndex + 1, m_conversations.size());
     if (m_importRowOffset >= totalRows) {
         conv.rows.clear();
         conv.rows.squeeze();
-        m_importIndex++;
         m_importRowOffset = 0;
-        m_currentConvImported = false;
+        if (conv.sourceFile.isEmpty()) {
+            m_importIndex++;
+            m_importedRowsOfConv = 0;
+            m_currentConvImported = false;
+        } else {
+            m_importedRowsOfConv += totalRows;
+        }
     }
-    const double doneRatio = (double(m_importIndex) + (m_importRowOffset > 0 ? convFrac : 0.0))
+    const double doneRatio = (double(m_importIndex) + (m_importRowOffset > 0 || m_importedRowsOfConv > 0 ? convFrac : 0.0))
                              / double(qMax(1, int(m_conversations.size())));
     const int progress = m_v2Active ? m_lastProgress : 70 + int(29.0 * doneRatio);
     setState(Importing, L("Đang nhập tin nhắn (%1/%2 hội thoại)...", "Importing messages (%1/%2 conversations)...")
@@ -1705,6 +1609,7 @@ void MobileHistorySync::importRows() {
 }
 
 void MobileHistorySync::cleanup() {
+    m_reader.reset();
     if (!m_workDir.isEmpty()) {
         QDir(m_workDir).removeRecursively();
         m_workDir.clear();

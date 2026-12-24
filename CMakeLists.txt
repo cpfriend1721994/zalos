@@ -422,6 +422,8 @@ set(ZALOS_APP_SOURCES
     src/core/offline/offline_store_recall.cpp
     src/core/offline/offline_store_search.cpp
     src/core/offline/offline_backfill.h
+    src/core/sync/phone_backup_reader.h
+    src/core/sync/phone_backup_reader.cpp
     src/core/offline/offline_backfill.cpp
     src/core/offline/media_archive.h
     src/core/offline/media_archive.cpp

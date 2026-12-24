@@ -24,6 +24,7 @@
 #include "crypto/db_cross.h"
 #include "sync/v2/sync_v2_crypto.h"
 #include "sync/v2/sync_v2_frames.h"
+#include "phone_backup_reader.h"
 
 class QNetworkReply;
 
@@ -46,27 +47,8 @@ public:
         QByteArray privateKeyPem;
     };
 
-    struct BackupRow {
-        QString globalMsgId;
-        QString cliMsgId;
-        int msgType{0};
-        qint64 ts{0};
-        QString senderId;
-        QString text;
-        QByteArray binNet;
-        Crypto::BinNetMessage parsedBin;
-        bool hasParsedBin{false};
-        qint64 ttl{0};
-        std::optional<V2::ParsedSyncV2Quote> v2Quote;
-        QVector<V2::ParsedSyncV2Mention> v2Mentions;
-    };
-
-    struct BackupConversation {
-        QString plainId;
-        bool isGroup{false};
-        QVector<BackupRow> rows;
-        int sourceRows{0};
-    };
+    using BackupRow = PhoneBackup::Row;
+    using BackupConversation = PhoneBackup::Conversation;
 
     explicit MobileHistorySync(Network::ZaloSession* session, QObject* parent = nullptr);
     ~MobileHistorySync() override;
@@ -83,6 +65,8 @@ public:
         m_saveCheckpoints = std::move(save);
     }
     int state() const { return m_state; }
+    void importBackupForTesting(const QString& workDir, const QString& ownPlainUid, const QString& ownUid,
+                                const QHash<QString, QString>& ids);
 
     void start(const QString& myNoisedUid, const QString& pcName);
     void cancel();
@@ -94,14 +78,6 @@ public:
     static KeyPair generateKeyPair();
     static QByteArray rsaDecrypt(const QByteArray& privateKeyPem, const QString& cipherBase64, bool* ok);
     static QString backupKeyText(const QByteArray& plainKey, int format);
-    struct BackupDirStats {
-        int files{0};
-        int badName{0};
-        int noRows{0};
-        QMap<QString, int> badNameShapes;
-    };
-    static QVector<BackupConversation> readBackupDirectory(const QString& dir, QString* error,
-                                                           BackupDirStats* stats = nullptr);
     static QString phoneLocalId(const QString& cliMsgId, const QString& sender, const QString& thread);
     static bool isPhoneLocalId(const QString& msgId);
     static QJsonArray toMessages(const BackupConversation& conv, const QHash<QString, QString>& ids,
@@ -196,7 +172,7 @@ private:
     void onBackupReady(const QJsonObject& data);
     void download();
     void decryptAndRead();
-    void resolveIdsAndImport();
+    void resolveIdsAndImport(const QSet<QString>& users, const QSet<QString>& groups);
     void importNextChunk();
     void cleanup();
 
@@ -229,9 +205,13 @@ private:
     int m_expectedMessages{0};
 
     QVector<BackupConversation> m_conversations;
+    void readNextPage();
+    void startBackupImport();
     QHash<QString, QString> m_ids;
     int m_importIndex{0};
     int m_importRowOffset{0};
+    int m_importedRowsOfConv{0};
+    std::shared_ptr<PhoneBackup::Reader> m_reader;
     bool m_currentConvImported{false};
     int m_importedMessages{0};
     int m_importedConversations{0};

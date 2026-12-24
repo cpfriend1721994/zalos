@@ -849,13 +849,24 @@ private slots:
         QVERIFY(Zalos::Core::Crypto::DbCross::decompressAndDecryptZdb4(work.filePath("backup.zdb").toStdString(),
                                                                       work.filePath("out").toStdString(),
                                                                       keyText.toStdString(), &err));
-        QString readErr;
         {
             QFile odd(QDir(work.filePath("out")).filePath("u-odd.db"));
             QVERIFY(odd.open(QIODevice::WriteOnly));
         }
-        MobileHistorySync::BackupDirStats stats;
-        const auto convs = MobileHistorySync::readBackupDirectory(work.filePath("out"), &readErr, &stats);
+        const auto stats = Zalos::Core::Sync::PhoneBackup::scan(work.filePath("out"), "1111");
+        auto convs = stats.conversations;
+        QCOMPARE(stats.groups, QSet<QString>{"2002"});
+        QVERIFY(stats.users.contains("1001"));
+        QVERIFY(!stats.users.contains("1111"));
+        for (auto& c : convs) {
+            QVERIFY(c.rows.isEmpty());
+            Zalos::Core::Sync::PhoneBackup::Reader reader(c.sourceFile);
+            for (auto page = reader.next(2); !page.isEmpty(); page = reader.next(2)) {
+                QVERIFY(page.size() <= 2);
+                c.rows += page;
+            }
+            QCOMPARE(int(c.rows.size()), c.rowCount);
+        }
         QCOMPARE(convs.size(), 2);
         QCOMPARE(stats.files, 3);
         QCOMPARE(stats.badName, 1);
@@ -1535,6 +1546,68 @@ private slots:
         emit client.apiClient()->session()->messagesReceived(QJsonArray{own("6003_u-pl-a", "6003"), own("7003", "6004")}, false, false);
         QVERIFY(client.canRecall("7003"));
         QVERIFY(!client.canRecall("6003_u-pl-a"));
+    }
+
+    void testPhoneBackupImportsPageByPage() {
+        using Zalos::Core::Sync::MobileHistorySync;
+        QTemporaryDir root;
+        const QString work = root.filePath("work");
+        QVERIFY(QDir().mkpath(work));
+        auto makeDb = [&](const QString& name, const QString& sender, int first, int count) {
+            auto db = Db::Database::open(QDir(work).filePath(name), Db::OpenMode::ReadWriteCreate);
+            QVERIFY(db.isOpen());
+            QVERIFY(db.exec(QStringLiteral("CREATE TABLE ChatContent (MsgType INTEGER, TimeStamp INTEGER, MsgStatus INTEGER, "
+                                           "CliMsgId TEXT, SenderId TEXT, GlbMsgId TEXT, MsgContent TEXT)")));
+            QVERIFY(db.transaction());
+            Db::Query q(db);
+            q.prepare(QStringLiteral("INSERT INTO ChatContent VALUES (0,?,1,?,?,?,?)"));
+            for (int i = 0; i < count; ++i) {
+                q.addBindValue(1700000000000LL + i);
+                q.addBindValue(QString::number(first + 500000 + i));
+                q.addBindValue(sender);
+                q.addBindValue(QString::number(first + i));
+                q.addBindValue(QStringLiteral("fixture %1").arg(i));
+                QVERIFY(q.exec());
+                q.finish();
+            }
+            QVERIFY(db.commit());
+        };
+        makeDb("1001.db", "1001", 100000, 1203);
+        makeDb("group_2002.db", "1003", 200000, 2);
+        makeDb("3003.db", "3003", 300000, 0);
+
+        MobileHistorySync sync(nullptr);
+        QStringList direct;
+        int grouped = 0;
+        int lastProgress = 0;
+        bool backwards = false;
+        connect(&sync, &MobileHistorySync::messagesImported, &sync, [&](const QJsonArray& messages, bool isGroup) {
+            if (isGroup) grouped += int(messages.size());
+            else for (const QJsonValue& m : messages) direct.append(m.toObject().value("msgId").toString());
+        });
+        connect(&sync, &MobileHistorySync::stateChanged, &sync, [&](int, const QString&, int progress) {
+            backwards = backwards || progress < lastProgress;
+            lastProgress = progress;
+        });
+        sync.importBackupForTesting(work, "1111", "9000", {{"1001", "9001"}, {"1003", "9003"}, {"2002", "9002"}});
+        QTRY_COMPARE_WITH_TIMEOUT(sync.state(), int(MobileHistorySync::Done), 10000);
+        QCOMPARE(direct.size(), 1203);
+        QCOMPARE(QSet<QString>(direct.cbegin(), direct.cend()).size(), 1203);
+        QCOMPARE(direct.first(), QStringLiteral("100000"));
+        QCOMPARE(direct.last(), QStringLiteral("101202"));
+        QCOMPARE(grouped, 2);
+        QVERIFY(!backwards);
+        QVERIFY(!QDir(work).exists());
+
+        QVERIFY(QDir().mkpath(work));
+        makeDb("1001.db", "1001", 100000, 1203);
+        direct.clear();
+        sync.importBackupForTesting(work, "1111", "9000", {{"1001", "9001"}});
+        sync.cancel();
+        QCOMPARE(sync.state(), int(MobileHistorySync::Idle));
+        QVERIFY(!QDir(work).exists());
+        QTest::qWait(100);
+        QVERIFY(direct.isEmpty());
     }
 
     void testPhoneSyncV2IdsToResolve() {

@@ -342,6 +342,11 @@ void Database::close()
     m_shared->handle = nullptr;
 }
 
+void Database::adoptCurrentThread()
+{
+    if (m_shared) m_shared->owner = QThread::currentThread();
+}
+
 sqlite3* Database::handle() const
 {
     return m_shared ? m_shared->handle : nullptr;
