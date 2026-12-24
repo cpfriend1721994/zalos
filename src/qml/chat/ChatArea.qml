@@ -393,16 +393,19 @@ Rectangle {
         id: scrollAnchorTimer
         interval: 400
         onTriggered: {
-            const convId = ZaloClient.currentConversationId;
-            if (convId === "" || TextUtils.nowMs() - root.convSwitchAt < 1000) return;
-            if (messageList.stickToBottom || messageList.distanceToEnd < 48) {
-                ZaloClient.setScrollAnchor(convId, "");
-                return;
-            }
-            const idx = messageList.indexAt(20, messageList.contentY + messageList.topMargin + 4);
-            const item = idx >= 0 ? (messageList.itemAtIndex(idx) as ChatMessageRow) : null;
-            if (item && item.msgId) ZaloClient.setScrollAnchor(convId, item.msgId);
+            if (TextUtils.nowMs() - root.convSwitchAt < 1000) return;
+            root.saveScrollAnchor(ZaloClient.currentConversationId);
         }
+    }
+    function saveScrollAnchor(convId: string): void {
+        if (convId === "") return;
+        if (messageList.stickToBottom || messageList.distanceToEnd < 48) {
+            ZaloClient.setScrollAnchor(convId, "");
+            return;
+        }
+        const idx = messageList.indexAt(20, messageList.contentY + messageList.topMargin + 4);
+        const item = idx >= 0 ? (messageList.itemAtIndex(idx) as ChatMessageRow) : null;
+        if (item && item.msgId) ZaloClient.setScrollAnchor(convId, item.msgId);
     }
     Connections {
         target: ZaloClient
@@ -746,6 +749,7 @@ Rectangle {
             pinBar.expanded = false;
             root.convSwitchAt = TextUtils.nowMs();
             scrollPolicy.beginConversation(switchSource.stickToBottom);
+            if (switchSource.stickToBottom) stickyFollowTimer.restart();
             root.floatingDateTs = -1;
             floatingDatePill.shown = false;
             root.updateFloatingDate(messageList.distanceToEnd);
@@ -1069,6 +1073,7 @@ Rectangle {
                         markerScrollTimer.restart();
                     }
                     function onModelAboutToBeReset(): void {
+                        root.saveScrollAnchor(root.draftConvId);
                         scrollPolicy.beginReset();
                     }
                     function onModelReset(): void {

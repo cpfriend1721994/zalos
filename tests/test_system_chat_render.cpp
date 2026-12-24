@@ -973,6 +973,67 @@ private slots:
         QMetaObject::invokeMethod(chatArea, "closeSearch");
     }
 
+    void testConversationSwitchKeepsNewestMessage() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setComposerCompact(false);
+        client.setLoggedInForTesting(true);
+        const qint64 base = QDateTime::currentMSecsSinceEpoch() - 200LL * 60000;
+        const auto threadMessages = [base](int firstId, const QString& peer) {
+            QJsonArray msgs;
+            for (int i = 0; i < 120; ++i) {
+                const bool mine = i % 3 == 0;
+                const QString id = QString::number(firstId + i);
+                const QJsonValue content = QString::fromUtf8("Fixture line %1 ").arg(i).repeated(1 + (i * 7) % 9);
+                msgs.append(QJsonObject{{"msgId", id}, {"cliMsgId", id},
+                                        {"uidFrom", mine ? QStringLiteral("0") : peer},
+                                        {"idTo", mine ? peer : QStringLiteral("u-me")}, {"msgType", "webchat"},
+                                        {"content", content}, {"ts", QString::number(base + qint64(i) * 60000)}});
+            }
+            return msgs;
+        };
+        auto* session = client.apiClient()->session();
+        client.setUserForTesting("u-left", "Fixture Left", "");
+        client.setUserForTesting("u-right", "Fixture Right", "");
+        emit session->messagesReceived(threadMessages(61000, QStringLiteral("u-left")), false, true);
+        emit session->messagesReceived(threadMessages(62000, QStringLiteral("u-right")), false, true);
+        client.selectConversation("u-left", "Fixture Left", "");
+        client.setMyUidForTesting("u-me");
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        TestSupport::waitForUiSettled(window, 600);
+        auto* list = window->findChild<QQuickItem*>("messageList");
+        QVERIFY(list != nullptr);
+        const auto atEnd = [list]() { return list->property("atYEnd").toBool(); };
+        const auto scrollAway = [list]() { list->setProperty("contentY", list->property("contentY").toDouble() - 300); };
+        QTRY_VERIFY(atEnd());
+
+        scrollAway();
+        QVERIFY(!list->property("stickToBottom").toBool());
+        QTest::qWait(1200);
+        QMetaObject::invokeMethod(list, "scrollToEnd");
+        QTRY_VERIFY(atEnd());
+        client.selectConversation("u-right", "Fixture Right", "");
+        QTRY_VERIFY(atEnd());
+        scrollAway();
+        QVERIFY(!list->property("stickToBottom").toBool());
+        QTest::qWait(1200);
+
+        client.selectConversation("u-left", "Fixture Left", "");
+        QTRY_VERIFY2(atEnd(), "a conversation left at the newest message must reopen at the newest message");
+        QVERIFY(list->property("stickToBottom").toBool());
+    }
+
     void testChatBackgroundModes() {
         {
             QSettings settings;
