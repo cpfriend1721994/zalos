@@ -658,12 +658,11 @@ void ZaloClient::wireSocialServices() {
         m_reminderDetailView = new Views::ReminderDetailView(this);
         connect(this, &ZaloClient::reminderDetailChanged, this, [this]() { m_reminderDetailView->apply(m_reminderDetail); });
         connect(this, &ZaloClient::currentConversationChanged, this, [this]() {
-            if (m_loadingHistory) { m_loadingHistory = false; emit historyLoadingChanged(); }
             m_pinBoard->setCurrent(currentConversationIsCloud() ? QString() : m_currentConvId);
+            if (m_currentConvId == m_remindersConvId) return;
             if (m_phoneCardTimer) m_phoneCardTimer->stop();
             m_phoneCardDraftPhone.clear();
             setPhoneCard({});
-            if (m_currentConvId == m_remindersConvId) return;
             m_remindersConvId = m_currentConvId;
             closeReminderDetail();
             loadReminders();

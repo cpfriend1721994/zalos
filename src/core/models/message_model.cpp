@@ -907,7 +907,7 @@ void MessageModel::confirmMessage(const QString& convId, const QString& localId,
         resetRunStarts(row);
         m_activeRowById.erase(localId);
         m_activeRowById.insert_or_assign(serverId, row);
-        emit dataChanged(index(row), index(row), {IdRole, CanReactRole, CanReplyRole, CanForwardRole});
+        emit dataChanged(index(row), index(row), {IdRole, IsLocalRole, CanReactRole, CanReplyRole, CanForwardRole});
         refreshRunsAround(row);
     }
 }

@@ -1753,6 +1753,7 @@ private:
     QSet<QString> m_downloadsInFlight;
     InFlightKeys m_messageOps;
     bool m_loadingHistory{false};
+    void resetHistoryLoading();
     bool m_syncing{false};
     quint64 m_accountLoadGen{0};
     quint64 m_logoutGen{0};

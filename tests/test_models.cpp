@@ -1582,7 +1582,12 @@ private slots:
         model.mergeMessages("g1", {temp});
         const QString localId = model.data(model.index(3), MessageModel::IdRole).toString();
         QCOMPARE(model.rowOfMessage(localId), 3);
+        QCOMPARE(model.data(model.index(3), MessageModel::IsLocalRole).toBool(), true);
+        QSignalSpy confirmSpy(&model, &QAbstractItemModel::dataChanged);
         model.confirmMessage("g1", localId, "40");
+        QVERIFY(!confirmSpy.isEmpty());
+        QVERIFY(confirmSpy.first().at(2).value<QList<int>>().contains(int(MessageModel::IsLocalRole)));
+        QCOMPARE(model.data(model.index(3), MessageModel::IsLocalRole).toBool(), false);
         QCOMPARE(model.rowOfMessage(localId), -1);
         QCOMPARE(model.rowOfMessage("40"), 3);
 

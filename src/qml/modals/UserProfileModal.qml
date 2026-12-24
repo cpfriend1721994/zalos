@@ -189,12 +189,6 @@ Item {
             openDelay: 400
             text: iconBtn.tooltipText
         }
-
-        ZTip {
-            shown: iconBtnMouse.containsMouse && iconBtn.tooltipText !== ""
-            openDelay: 300
-            text: iconBtn.tooltipText
-        }
     }
 
     ZSurface {

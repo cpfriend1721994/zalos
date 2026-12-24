@@ -376,7 +376,14 @@ void ZaloClient::settleOwnReplies(const QHash<QString, qulonglong>& newest) {
     });
 }
 
+void ZaloClient::resetHistoryLoading() {
+    if (!m_loadingHistory) return;
+    m_loadingHistory = false;
+    emit historyLoadingChanged();
+}
+
 void ZaloClient::openWelcomeScreen() {
+    resetHistoryLoading();
     m_currentConvId.clear();
     m_currentConvName.clear();
     m_currentConvAvatar.clear();
@@ -387,6 +394,7 @@ void ZaloClient::openWelcomeScreen() {
 }
 
 void ZaloClient::selectConversation(const QString& id, const QString& name, const QString& avatar) {
+    if (id != m_currentConvId) resetHistoryLoading();
     m_currentConvId = id;
     m_conversationModel->setCurrentConversationId(id);
     if (!id.isEmpty() && id != myCloudId()) m_lastChatId = id;
