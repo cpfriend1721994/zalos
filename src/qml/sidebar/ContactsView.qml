@@ -29,15 +29,6 @@ Rectangle {
         if (k === "recommended") return ZaloClient.friendRecommendations.length;
         return 0;
     }
-    function listCount(): int {
-        if (root.activeCategory === "invites") {
-            if (root.invitesTab === "sent") return ZaloClient.sentFriendRequests.length;
-            if (root.invitesTab === "group_invites") return ZaloClient.groupInvites.length;
-            if (root.invitesTab === "recommended") return ZaloClient.friendRecommendations.length;
-        }
-        return ZaloClient.contactModel.count;
-    }
-
     function hoverColor(): color {
         return (ThemeManager.hoverColor);
     }

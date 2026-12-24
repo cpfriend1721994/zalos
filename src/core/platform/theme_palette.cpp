@@ -329,10 +329,6 @@ void ThemeManager::refreshSystemPreview() {
 
 void ThemeManager::refreshThemeTokens() {
     m_dangerHoverColor = badgeColor().darker(110);
-    m_successTintColor = successColor();
-    m_successTintColor.setAlphaF(0.16f);
-    m_dangerTintColor = badgeColor();
-    m_dangerTintColor.setAlphaF(0.16f);
     if (m_isDarkMode) {
         const QColor rail = railBackgroundColor();
         const auto tint = [&rail](const QColor& base, float alpha) {
@@ -494,14 +490,6 @@ QColor ThemeManager::tonalButtonHoverColor() const {
     QColor fill = m_systemPalette.color(QPalette::Highlight);
     fill.setAlpha(80);
     return fill;
-}
-
-QColor ThemeManager::primaryColor() const {
-    if (m_themeMode == 2 && m_systemAccentColor.isValid()) {
-        return m_systemAccentColor;
-    }
-    if (hasCustomAccent()) return accentColor();
-    return QColor("#0068FF");
 }
 
 QColor ThemeManager::presetBaseColor() const {
@@ -998,18 +986,9 @@ QColor ThemeManager::railHoverColor() const {
     return m_isDarkMode ? QColor(255, 255, 255, 25) : QColor(0, 0, 0, 35);
 }
 
-QColor ThemeManager::railSelectedColor() const {
-    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->railSelected);
-    return m_isDarkMode ? QColor(255, 255, 255, 40) : QColor(0, 0, 0, 60);
-}
-
 QColor ThemeManager::timestampColor() const {
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->timestamp);
     return m_isDarkMode ? QColor(255, 255, 255, 25) : QColor(0, 0, 0, 50);
-}
-
-QColor ThemeManager::reactionBackgroundColor() const {
-    return cardBackgroundColor();
 }
 
 QColor ThemeManager::uiAccentColor() const {

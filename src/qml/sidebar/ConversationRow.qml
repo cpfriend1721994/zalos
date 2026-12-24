@@ -25,7 +25,6 @@ Rectangle {
     required property string typingName
     required property string draft
     required property string lastMessage
-    required property string senderPrefix
     required property string tag
     required property string tagColor
     required property double lastTs

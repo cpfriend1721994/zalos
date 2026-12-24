@@ -146,7 +146,6 @@ public:
     ~EngineCore() override;
 
     void setClock(const EngineClock& clock);
-    void setRandom(std::function<double()> random) { m_random = std::move(random); }
 
     void start();
     void onZaloFrame(const QJsonObject& f);

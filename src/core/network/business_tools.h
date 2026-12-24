@@ -118,7 +118,6 @@ public:
     Q_INVOKABLE void loadCatalogs();
     Q_INVOKABLE void selectCatalog(const QString& catalogId);
     Q_INVOKABLE void createCatalog(const QString& name);
-    Q_INVOKABLE void updateCatalog(const QString& catalogId, const QString& name);
     Q_INVOKABLE void deleteCatalog(const QString& catalogId);
     Q_INVOKABLE bool createProduct(const QString& catalogId, const QString& name,
                                    const QString& price, const QString& description);

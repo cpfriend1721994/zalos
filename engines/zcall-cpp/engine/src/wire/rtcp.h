@@ -39,7 +39,6 @@ public:
     void add(uint32_t seq, double nowMs);
     bool pending() const;
     QVector<QByteArray> build(uint32_t senderSsrc, uint32_t mediaSsrc);
-    bool seenAny() const { return m_top.has_value(); }
     int sent() const { return m_sent; }
 
 private:
@@ -190,7 +189,6 @@ public:
     QByteArray pli();
 
     uint32_t localSsrc() const { return m_localSsrc; }
-    uint32_t peerSsrc() const { return m_peerSsrc; }
     RtcpCounters& counters() { return m_counters; }
     RxStats& audio() { return primaryStats(false); }
     RxStats& video() { return primaryStats(true); }

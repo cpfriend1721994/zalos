@@ -40,7 +40,6 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor systemAccentColor READ systemAccentColor NOTIFY systemAccentColorChanged FINAL)
     Q_PROPERTY(bool isWayland READ isWayland CONSTANT FINAL)
     Q_PROPERTY(bool isGtkEnvironment READ isGtkEnvironment CONSTANT FINAL)
-    Q_PROPERTY(QColor primaryColor READ primaryColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor railBackgroundColor READ railBackgroundColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(bool railIsLight READ railIsLight NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor railForegroundColor READ railForegroundColor NOTIFY themeColorsChanged FINAL)
@@ -102,11 +101,8 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor errorBackgroundColor READ errorBackgroundColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor warningBackgroundColor READ warningBackgroundColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor infoBackgroundColor READ infoBackgroundColor NOTIFY themeColorsChanged FINAL)
-    Q_PROPERTY(QColor railHoverColor READ railHoverColor NOTIFY themeColorsChanged FINAL)
-    Q_PROPERTY(QColor railSelectedColor READ railSelectedColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QVariantMap systemPreview READ systemPreview NOTIFY systemPreviewChanged FINAL)
     Q_PROPERTY(QColor timestampColor READ timestampColor NOTIFY themeColorsChanged FINAL)
-    Q_PROPERTY(QColor reactionBackgroundColor READ reactionBackgroundColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QString emojiFontFamily READ emojiFontFamily CONSTANT FINAL)
     Q_PROPERTY(QColor uiAccentColor READ uiAccentColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor activenessColor READ activenessColor NOTIFY themeColorsChanged FINAL)
@@ -118,8 +114,6 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor activeDisabledColor READ activeDisabledColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor dropOverlayColor READ dropOverlayColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor dangerHoverColor READ dangerHoverColor NOTIFY themeColorsChanged FINAL)
-    Q_PROPERTY(QColor successTintColor READ successTintColor NOTIFY themeColorsChanged FINAL)
-    Q_PROPERTY(QColor dangerTintColor READ dangerTintColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor railActiveButtonColor READ railActiveButtonColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor railActiveHoverColor READ railActiveHoverColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor railButtonHoverColor READ railButtonHoverColor NOTIFY themeColorsChanged FINAL)
@@ -127,9 +121,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor warningTintColor READ warningTintColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor glassTintColor READ glassTintColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor surfaceAlpha55Color READ surfaceAlpha55Color NOTIFY themeColorsChanged FINAL)
-    Q_PROPERTY(QColor surfaceAlpha60Color READ surfaceAlpha60Color NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor surfaceAlpha90Color READ surfaceAlpha90Color NOTIFY themeColorsChanged FINAL)
-    Q_PROPERTY(QColor surfaceAlpha95Color READ surfaceAlpha95Color NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor surfaceAlpha96Color READ surfaceAlpha96Color NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor textAlpha10Color READ textAlpha10Color NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor accentLighterColor READ accentLighterColor NOTIFY themeColorsChanged FINAL)
@@ -202,7 +194,6 @@ public:
     Q_INVOKABLE qreal valueOfHex(const QString& hex) const;
     QColor presetBaseColor() const;
     static QString normalizeAccentPreset(const QString& preset);
-    static int normalizeVariant(int variant);
     static int normalizeLightVariant(int variant);
     static int normalizeDarkVariant(int variant);
     Q_INVOKABLE QColor previewColor(int mode, int variant, const QString& role) const;
@@ -256,7 +247,6 @@ public:
     bool isWayland() const;
     bool isGtkEnvironment() const;
 
-    QColor primaryColor() const;
     QColor railBackgroundColor() const;
     bool railIsLight() const;
     QColor railForegroundColor() const;
@@ -319,9 +309,7 @@ public:
     QColor warningBackgroundColor() const;
     QColor infoBackgroundColor() const;
     QColor railHoverColor() const;
-    QColor railSelectedColor() const;
     QColor timestampColor() const;
-    QColor reactionBackgroundColor() const;
 
     QColor uiAccentColor() const;
     QColor activenessColor() const;
@@ -332,8 +320,6 @@ public:
     QColor activeDisabledColor() const;
     QColor dropOverlayColor() const;
     QColor dangerHoverColor() const { return m_dangerHoverColor; }
-    QColor successTintColor() const { return m_successTintColor; }
-    QColor dangerTintColor() const { return m_dangerTintColor; }
     QColor railActiveButtonColor() const { return m_railActiveButtonColor; }
     QColor railActiveHoverColor() const { return m_railActiveHoverColor; }
     QColor railButtonHoverColor() const { return m_railButtonHoverColor; }
@@ -341,9 +327,7 @@ public:
     QColor warningTintColor() const { return m_warningTintColor; }
     QColor glassTintColor() const;
     QColor surfaceAlpha55Color() const;
-    QColor surfaceAlpha60Color() const;
     QColor surfaceAlpha90Color() const;
-    QColor surfaceAlpha95Color() const;
     QColor surfaceAlpha96Color() const;
     QColor textAlpha10Color() const;
     QColor accentLighterColor() const;
@@ -460,8 +444,6 @@ private:
     QColor m_dangerHoverColor;
     QColor m_popupBorderColor;
     QColor m_railDividerColor;
-    QColor m_successTintColor;
-    QColor m_dangerTintColor;
     QColor m_railActiveButtonColor;
     QColor m_railActiveHoverColor;
     QColor m_railButtonHoverColor;

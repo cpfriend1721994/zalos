@@ -105,7 +105,6 @@ public:
     virtual void setClock(const EngineClock&) {}
     virtual bool hasLocalCandidates() const { return false; }
     virtual QJsonArray localCandidates(const std::optional<QByteArray>&) const { return {}; }
-    virtual bool hasDeviceControl() const { return false; }
     virtual void setDevice(const QString&, const QString&) {}
     virtual void setMicVolume(double) {}
     virtual void setMicAutoGain(bool) {}

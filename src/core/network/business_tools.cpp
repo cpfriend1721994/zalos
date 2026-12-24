@@ -669,26 +669,6 @@ void BusinessTools::createCatalog(const QString& name) {
     });
 }
 
-void BusinessTools::updateCatalog(const QString& catalogId, const QString& name) {
-    const QString trimmed = name.trimmed();
-    if (catalogId.isEmpty() || trimmed.isEmpty() || !session()) return;
-    if (trimmed.size() > limitCatalogName()) {
-        notice(L("Bạn đã nhập quá số kí tự cho phép", "Exceed character limit"));
-        return;
-    }
-    QPointer<BusinessTools> self(this);
-    const quint64 sessionGen = m_generation;
-    session()->updateCatalog(catalogId, trimmed, [self, sessionGen](bool ok, const QJsonValue&, const QString& err, int code) {
-        if (!self || self->m_generation != sessionGen) return;
-        if (!ok) {
-            self->notice(self->m_hooks.friendlyError(err, code));
-            return;
-        }
-        self->notice(self->L("Đã cập nhật danh mục", "Catalog updated"));
-        self->loadCatalogs();
-    });
-}
-
 void BusinessTools::deleteCatalog(const QString& catalogId) {
     if (catalogId.isEmpty() || !session()) return;
     if (!checkCanDeleteCatalog()) return;

@@ -20,7 +20,6 @@ bool runSubprocess(const QString& platform, int timeoutMs);
 QString cacheKey(const QString& platform);
 int cachedVerdict(const QString& platform);
 void storeVerdict(const QString& platform, bool ok);
-void clearVerdict();
 bool checkCached(const QString& platform, int timeoutMs);
 
 }

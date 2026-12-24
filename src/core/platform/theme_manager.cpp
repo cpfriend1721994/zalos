@@ -94,10 +94,6 @@ void ThemeManager::setThemeMode(int mode) {
     notifyThemeColorsChanged();
 }
 
-int ThemeManager::normalizeVariant(int variant) {
-    return variant >= 0 && variant <= 2 ? variant : 0;
-}
-
 int ThemeManager::normalizeLightVariant(int variant) {
     return variant >= 0 && variant <= 3 ? variant : 0;
 }
@@ -359,16 +355,8 @@ QColor ThemeManager::surfaceAlpha55Color() const {
     return withAlpha(surfaceColor(), 0.55);
 }
 
-QColor ThemeManager::surfaceAlpha60Color() const {
-    return withAlpha(surfaceColor(), 0.6);
-}
-
 QColor ThemeManager::surfaceAlpha90Color() const {
     return withAlpha(surfaceColor(), 0.9);
-}
-
-QColor ThemeManager::surfaceAlpha95Color() const {
-    return withAlpha(surfaceColor(), 0.95);
 }
 
 QColor ThemeManager::surfaceAlpha96Color() const {

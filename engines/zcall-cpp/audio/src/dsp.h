@@ -40,7 +40,6 @@ public:
     MicLeveler(std::function<bool()> farActive, std::optional<std::string> statePath);
     bool process(const int16_t* in, int16_t* out, size_t n);
     double gainDb() const { return m_gainDb; }
-    double noiseDb() const { return m_noiseDb; }
     static double levelDb(const int16_t* pcm, size_t n);
 
 private:

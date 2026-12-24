@@ -247,13 +247,6 @@ void storeVerdict(const QString& platform, bool ok) {
     s.sync();
 }
 
-void clearVerdict() {
-    QSettings s;
-    s.remove(QStringLiteral("render/vulkanProbeKey"));
-    s.remove(QStringLiteral("render/vulkanProbeOk"));
-    s.sync();
-}
-
 bool checkCached(const QString& platform, int timeoutMs) {
     const int cached = cachedVerdict(platform);
     if (cached != 0) return cached > 0;

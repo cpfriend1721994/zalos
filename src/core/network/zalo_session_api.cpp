@@ -1021,12 +1021,6 @@ void ZaloSession::createCatalog(const QString& name, Callback cb) {
             {{"catalog_name", name}, {"catalog_photo", QString()}}, std::move(cb));
 }
 
-void ZaloSession::updateCatalog(const QString& catalogId, const QString& name, Callback cb) {
-    apiPost("catalog", "/api/prodcatalog/catalog/update",
-            {{"catalog_id", catalogId}, {"catalog_name", name}, {"catalog_photo", QString()}},
-            std::move(cb));
-}
-
 void ZaloSession::deleteCatalog(const QString& catalogId, Callback cb) {
     apiPost("catalog", "/api/prodcatalog/catalog/delete", {{"catalog_id", catalogId}}, std::move(cb));
 }

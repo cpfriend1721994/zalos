@@ -260,7 +260,6 @@ public:
     void fetchBizAccount(const QString& fid, Callback cb);
     void fetchCatalogList(int page, int limit, Callback cb);
     void createCatalog(const QString& name, Callback cb);
-    void updateCatalog(const QString& catalogId, const QString& name, Callback cb);
     void deleteCatalog(const QString& catalogId, Callback cb);
     void registerCatalog(bool enable, Callback cb);
     void fetchProductCatalogList(const QString& catalogId, int page, int limit, const QString& lastProductId, Callback cb);

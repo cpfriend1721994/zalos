@@ -100,18 +100,6 @@ QByteArray buildGroupAudioRtpHeader(const RtpHeaderArgs& a) {
     return h;
 }
 
-std::optional<AudioRtpFields> readAudioRtpHeader(const QByteArray& rtp) {
-    if (rtp.size() < 20 || u8at(rtp, 0) != 0x90 || rd16be(rtp, 12) != 0xbede) return std::nullopt;
-    AudioRtpFields f;
-    f.marker = (u8at(rtp, 1) & 0x80) != 0;
-    f.pt = u8at(rtp, 1) & 0x7f;
-    f.seq = rd16be(rtp, 2);
-    f.ts = rd32be(rtp, 4);
-    f.ssrc = rd32be(rtp, 8);
-    if ((u8at(rtp, 16) >> 4) == kTwccExtId) f.twSeq = rd16be(rtp, 17);
-    return f;
-}
-
 std::optional<int> rtpAudioLevel(const QByteArray& rtp) {
     if (rtp.size() < 16 || !(u8at(rtp, 0) & 0x10)) return std::nullopt;
     int o = 12 + 4 * (u8at(rtp, 0) & 0x0f);

@@ -18,7 +18,6 @@ ColumnLayout {
     property alias searchShowIcon: searchInput.showIcon
     property alias searchClearable: searchInput.clearable
     property alias searchClearObjectName: searchInput.clearObjectName
-    property alias searchDebounceInterval: searchInput.debounceInterval
     property alias searchCornerRadius: searchInput.cornerRadius
     property alias searchFillColor: searchInput.fillColor
     property alias searchIdleBorderColor: searchInput.idleBorderColor
@@ -26,7 +25,6 @@ ColumnLayout {
     property alias searchIconSize: searchInput.iconSize
     property alias searchFontPixelSize: searchInput.font.pixelSize
     property alias searchPlaceholderTextColor: searchInput.placeholderTextColor
-    property alias searchPlaceholderOnFocus: searchInput.placeholderOnFocus
     property alias searchClearSize: searchInput.clearSize
     property alias searchClearInset: searchInput.clearInset
     property alias searchClearGap: searchInput.clearGap
@@ -39,7 +37,6 @@ ColumnLayout {
     property string countObjectName: ""
     property alias countFontPixelSize: countLabel.font.pixelSize
     property alias countFontWeight: countLabel.font.weight
-    property alias countColor: countLabel.color
 
     readonly property alias listView: list
     property string listObjectName: ""
