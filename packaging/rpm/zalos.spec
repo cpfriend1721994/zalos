@@ -101,6 +101,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 - Translate photo captions, video captions and link messages.
 - Switching back to a conversation left at the bottom returns to its newest message.
 - Notice a lost network sooner while a VPN stays up; less memory for hidden interface parts and viewed pictures.
+- Lighter chat scrolling; no black band on the ended call screen; actions on just-sent messages.
 
 * Wed Dec 23 2026 Zalos Team <dev@zalos.local> - 1.7.1-1
 - Release graphics memory while the window is hidden (hardware acceleration), smaller texture atlas and fewer mipmaps.

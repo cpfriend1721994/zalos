@@ -46,6 +46,7 @@
         <p>Photo captions, video captions and link messages can be translated from the right-click menu, the same as text messages.</p>
         <p>Switching back to a conversation you left at the bottom brings you to its newest message.</p>
         <p>A lost network is noticed sooner while a VPN is on, and the chat list and chats use less memory.</p>
+        <p>Scrolling in chats takes less work, and just-sent messages show their actions right away.</p>
       </description>
     </release>
     <release version="1.7.1" date="2026-12-23">

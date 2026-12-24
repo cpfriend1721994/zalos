@@ -18,16 +18,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Translation Fallback:** when Google's main translation service fails or limits requests, Zalos now tries the backup service right away and keeps using it until that one fails too.
 - **Icons for Label Badges:** in Settings → Navigation bar, "Hiển thị bên trong thẻ" shows the tag and category options as icons instead of text.
 - **Status Icon Colour:** the icon in front of a profile's status now has the same colour as the status text.
+- **More Consistent Small Buttons:** the small icon buttons on file cards, in the in-chat search bar and in several windows now react to a press the same way and can be reached with the Tab key.
 
 ### Optimized
 
 - **Less Memory in the Chat List and Chats:** swipe buttons, the notification panel and the text formatting bar are now created only when you use them, and Zalos keeps fewer viewed pictures in memory. Pictures you scroll back to are read again from disk.
 - **AppImage Uses About 50 MB Less Memory:** the helper process that runs beside Zalos in the AppImage now takes about 16 MB instead of 67 MB. The download is about 2 MB larger.
+- **Lighter Scrolling in Chats:** Zalos now builds only the parts of a message that you can see. In our measurements, text messages take about 28% less processor time and 35% less memory while scrolling, and photo albums and group notices save more.
+- **Less Waiting With a Large History:** marking a chat as seen, finding unread mentions at start and opening My Documents read much less from disk, and storage figures are now counted in the background.
 
 ### Fixed
 
 - **Chat Not at the Bottom After Switching:** switching to another conversation right after scrolling to the newest message, or scrolling up in another conversation before coming back, could leave a conversation away from its newest message or at an old position. A conversation you left at the bottom now reopens at the bottom.
 - **Lost Network Not Noticed With a VPN On:** when Wi-Fi or the cable dropped while a VPN stayed on, Zalos could keep showing as connected for over a minute. It now checks the connection as soon as the network changes, and reconnects sooner when the network returns.
+- **Black Band on the Ended Call Screen:** a black strip no longer appears behind the red button when a call ends.
+- **Missing Actions on a Message You Just Sent:** reply, react and forward now appear as soon as the message is sent.
+- **Older Messages Loading Twice or Not at All:** pinning or muting a chat while older messages were loading could lose track of the loading.
+- **Wrong Group Name After a Failed Group Call:** a group call that could not start no longer leaves its group name behind for the next call.
 
 ## [1.7.1] - 2026-12-23
 
