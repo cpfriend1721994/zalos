@@ -95,6 +95,7 @@ private:
     QUrl m_primaryUrl;
     QUrl m_fallbackUrl;
     quint64 m_nextToken = 0;
+    Endpoint m_preferred = Endpoint::Primary;
     int m_revision = 0;
 };
 

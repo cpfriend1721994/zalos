@@ -156,7 +156,7 @@ void MessageTranslator::translate(const QString& msgId, const QString& text) {
     m_entries.remove(msgId);
     m_entries.insert(msgId, entry);
     touch();
-    if (!tooLong) request(msgId, entry.token, text, Endpoint::Primary);
+    if (!tooLong) request(msgId, entry.token, text, m_preferred);
 }
 
 void MessageTranslator::hide(const QString& msgId) {
@@ -282,6 +282,11 @@ void MessageTranslator::handleReply(QNetworkReply* reply, const QString& msgId, 
     const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     Entry result;
     if (!draft && (status == 429 || (status >= 300 && status < 400))) {
+        if (endpoint == Endpoint::Primary) {
+            request(msgId, token, text, Endpoint::Fallback);
+            return;
+        }
+        m_preferred = Endpoint::Primary;
         result.state = QStringLiteral("limited");
         finish(msgId, token, result);
         return;
@@ -295,12 +300,14 @@ void MessageTranslator::handleReply(QNetworkReply* reply, const QString& msgId, 
         request(msgId, token, text, Endpoint::Fallback, parsed);
         return;
     }
+    const bool replyParsed = parsed.has_value();
     if (draft
         && (!parsed || leftoverEnglish(text, parsed->text, m_target) >= leftoverEnglish(text, draft->text, m_target))) {
         parsed = draft;
     }
+    if (endpoint == Endpoint::Fallback) m_preferred = replyParsed ? Endpoint::Fallback : Endpoint::Primary;
     if (!parsed) {
-        if (endpoint == Endpoint::Primary && status > 0) {
+        if (endpoint == Endpoint::Primary) {
             request(msgId, token, text, Endpoint::Fallback);
             return;
         }

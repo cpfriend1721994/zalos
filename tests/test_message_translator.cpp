@@ -6,6 +6,8 @@
 #include <QTest>
 #include <QUrlQuery>
 
+#include <atomic>
+
 using Zalos::Core::Network::MessageTranslator;
 
 namespace {
@@ -97,8 +99,8 @@ private slots:
         QTest::newRow("broken primary") << QByteArray("<html>") << kFallbackReply << "done" << 2;
         QTest::newRow("rejected primary") << httpStatus("403 Forbidden") << kFallbackReply << "done" << 2;
         QTest::newRow("both broken") << httpStatus("500 Error") << QByteArray("{}") << "failed" << 2;
-        QTest::newRow("limited") << httpStatus("429 Too Many Requests") << kFallbackReply << "limited" << 1;
-        QTest::newRow("captcha redirect") << httpStatus("302 Found", "Location: /sorry\r\n") << kFallbackReply << "limited" << 1;
+        QTest::newRow("limited") << httpStatus("429 Too Many Requests") << kFallbackReply << "done" << 2;
+        QTest::newRow("captcha redirect") << httpStatus("302 Found", "Location: /sorry\r\n") << kFallbackReply << "done" << 2;
         QTest::newRow("fallback limited") << QByteArray("{}") << httpStatus("429 Too Many Requests") << "limited" << 2;
         QTest::newRow("same language") << QByteArray(R"({"sentences":[{"trans":"Hello"}],"src":"vi"})") << QByteArray() << "same" << 1;
         QTest::newRow("nothing to do") << QByteArray(R"({"sentences":[{"trans":"Hello"}],"src":"en"})") << QByteArray() << "nothing" << 1;
@@ -118,6 +120,31 @@ private slots:
         QTRY_COMPARE(translator.stateOf(QStringLiteral("m1")), state);
         QTest::qWait(30);
         QCOMPARE(api.total(), requests);
+    }
+
+    void remembersFallbackUntilItFails() {
+        std::atomic<bool> fallbackBroken{false};
+        TestSupport::LoopbackApi api([&](const auto& request) -> QByteArray {
+            if (request.target.startsWith(QLatin1String("/primary"))) return httpStatus("429 Too Many Requests");
+            return fallbackBroken ? httpStatus("500 Error") : kFallbackReply;
+        });
+        MessageTranslator translator({});
+        attach(translator, api);
+        translator.translate(QStringLiteral("m1"), QStringLiteral("Hello"));
+        QTRY_COMPARE(translator.stateOf(QStringLiteral("m1")), QStringLiteral("done"));
+        QCOMPARE(api.total(), 2);
+        translator.translate(QStringLiteral("m2"), QStringLiteral("Hello"));
+        QTRY_COMPARE(translator.stateOf(QStringLiteral("m2")), QStringLiteral("done"));
+        QCOMPARE(api.total(), 3);
+        QVERIFY(api.lastRequest().target.startsWith(QLatin1String("/fallback")));
+        fallbackBroken = true;
+        translator.translate(QStringLiteral("m3"), QStringLiteral("Hello"));
+        QTRY_COMPARE(translator.stateOf(QStringLiteral("m3")), QStringLiteral("failed"));
+        QCOMPARE(api.total(), 4);
+        translator.translate(QStringLiteral("m4"), QStringLiteral("Hello"));
+        QTRY_COMPARE(translator.stateOf(QStringLiteral("m4")), QStringLiteral("failed"));
+        QTest::qWait(30);
+        QCOMPARE(api.total(), 6);
     }
 
     void retriesAfterConnectionFailure() {
