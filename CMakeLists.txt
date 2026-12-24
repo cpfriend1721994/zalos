@@ -388,6 +388,12 @@ set(ZALOS_APP_SOURCES
     src/core/sync/mobile_history_sync.cpp
     src/core/offline/offline_store.h
     src/core/offline/offline_store.cpp
+    src/core/offline/offline_store_merge.cpp
+    src/core/offline/offline_store_messages.cpp
+    src/core/offline/offline_store_raw.cpp
+    src/core/offline/offline_store_reactions.cpp
+    src/core/offline/offline_store_recall.cpp
+    src/core/offline/offline_store_search.cpp
     src/core/offline/offline_backfill.h
     src/core/offline/offline_backfill.cpp
     src/core/offline/media_archive.h

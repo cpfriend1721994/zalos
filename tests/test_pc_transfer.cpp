@@ -1,4 +1,5 @@
 #include <QTest>
+#include <QThread>
 #include <QSignalSpy>
 #include <algorithm>
 #include <QStandardPaths>
@@ -26,6 +27,119 @@ class TestPcTransfer : public QObject {
         return f.open(QIODevice::WriteOnly) && f.write(data) == data.size();
     }
 private slots:
+    void backgroundMergeRunsInSlices() {
+        QTemporaryDir tmp;
+        auto text = [](const QString& id, const QString& sender, qint64 ts) {
+            Zalos::Core::Models::MessageItem item;
+            item.id = id;
+            item.senderId = sender;
+            item.messageType = "text";
+            item.text = "fixture " + id;
+            item.ts = ts;
+            return item;
+        };
+        const QString snapshot = tmp.filePath("snapshot.db");
+        {
+            ZaloOfflineStore source(tmp.filePath("source.db"));
+            source.bindOwner("7");
+            for (int i = 0; i < 60; ++i) QVERIFY(source.saveMessage("42", text(QString::number(100 + i), "42", 1796100000000 + i)));
+            QVERIFY(source.addReactionEvent("101", "42", "/-heart", "e1", 1));
+            QVERIFY(ZaloOfflineStore::snapshotAt(source.databasePath(), snapshot, "7"));
+            QVERIFY(!ZaloOfflineStore::snapshotAt(source.databasePath(), tmp.filePath("other.db"), "8"));
+        }
+        const QString live = tmp.filePath("live.db");
+        ZaloOfflineStore store(live);
+        store.bindOwner("7");
+        QVERIFY(store.recordRecall("42", "110", "undo", "42", "placeholder", 1796100000010));
+        const auto worker = ZaloOfflineStore::openWorker(live, store.ftsAvailable());
+        QVERIFY(worker);
+        QVERIFY(!ZaloOfflineStore::openWorker(tmp.filePath("missing.db"), true));
+
+        ZaloOfflineStore::MergeOptions options;
+        options.background = true;
+        options.chunkRows = 7;
+        options.owner = "8";
+        auto merged = worker->mergeFromSnapshot(snapshot, options);
+        QVERIFY(!merged.ok && merged.cancelled);
+        QCOMPARE(store.loadMessages("42").size(), 1);
+
+        std::atomic<bool> cancel{false};
+        int liveSaves = 0;
+        options.owner = "7";
+        options.cancel = &cancel;
+        options.progress = [&](qreal) {
+            cancel = true;
+        };
+        merged = worker->mergeFromSnapshot(snapshot, options);
+        QVERIFY(!merged.ok && merged.cancelled);
+        QCOMPARE(merged.messagesAdded, 7);
+
+        cancel = false;
+        qreal last = 0;
+        options.progress = [&](qreal value) { last = value; };
+        std::atomic<bool> done{false};
+        std::unique_ptr<QThread> thread(QThread::create([&] {
+            const auto own = ZaloOfflineStore::openWorker(live, true);
+            merged = own->mergeFromSnapshot(snapshot, options);
+            done = true;
+        }));
+        thread->start();
+        while (!done) {
+            if (store.saveMessage("43", text(QString::number(9000 + liveSaves), "43", 1796200000000 + liveSaves))) ++liveSaves;
+            else QFAIL("a live message must be saved while an import runs");
+            QThread::msleep(1);
+        }
+        QVERIFY(thread->wait(10000));
+        QVERIFY2(merged.ok, qPrintable(merged.error));
+        QCOMPARE(merged.messagesAdded, 52);
+        QCOMPARE(last, 1.0);
+        QVERIFY(liveSaves > 0);
+        QCOMPARE(store.loadMessages("43").size(), liveSaves);
+        const auto rows = store.loadMessages("42");
+        QCOMPARE(rows.size(), 60);
+        for (const auto& row : rows) QCOMPARE(row.isRecalled, row.id == "110");
+        QCOMPARE(store.reactionEventsOf("101").size(), 1);
+        if (store.ftsReady()) {
+            QCOMPARE(store.searchMessages("fixture 159").size(), 1);
+            QVERIFY(store.searchMessages("fixture 110").isEmpty());
+        }
+        const auto again = worker->mergeFromSnapshot(snapshot, options);
+        QVERIFY(again.ok);
+        QCOMPARE(again.messagesAdded, 0);
+    }
+    void exportDropsHiddenTextFromTheSearchIndex() {
+        QTemporaryDir tmp;
+        ZaloOfflineStore store(tmp.filePath("live.db"));
+        if (!store.ftsAvailable()) QSKIP("no FTS5");
+        store.bindOwner("7");
+        for (const QString& conv : {QStringLiteral("42"), QStringLiteral("43")}) {
+            Zalos::Core::Models::MessageItem item;
+            item.id = "1" + conv;
+            item.senderId = conv;
+            item.messageType = "text";
+            item.text = conv == "42" ? "visiblefixture" : "hiddenfixture";
+            item.ts = 1796100000000;
+            QVERIFY(store.saveMessage(conv, item));
+        }
+        DataTransfer transfer(&store, nullptr);
+        transfer.setHiddenThreadsProvider([] { return QSet<QString>{"43"}; });
+        QSignalSpy exported(&transfer, &DataTransfer::exportFinished);
+        const QString path = tmp.filePath("b.zbak");
+        transfer.startExport(path, true, false, false, false, false);
+        QVERIFY(transfer.busy());
+        QTRY_COMPARE_WITH_TIMEOUT(exported.size(), 1, 10000);
+        QVERIFY2(exported.first().at(0).toBool(), qPrintable(exported.first().at(2).toString()));
+        ZaloOfflineStore target(tmp.filePath("target.db"));
+        target.bindOwner("7");
+        DataTransfer importer(&target, nullptr);
+        QSignalSpy imported(&importer, &DataTransfer::importFinished);
+        importer.startImport(path);
+        QTRY_COMPARE_WITH_TIMEOUT(imported.size(), 1, 10000);
+        QVERIFY2(imported.first().at(0).toBool(), qPrintable(imported.first().at(3).toString()));
+        QCOMPARE(imported.first().at(1).toInt(), 1);
+        QCOMPARE(target.loadMessages("42").size(), 1);
+        QVERIFY(target.loadMessages("43").isEmpty());
+    }
     void videoDoesNotUsePlaybackBytesAsThumbnail() {
         QTemporaryDir tmp;
         const QString playback = "https://example.test/clip.mp4";

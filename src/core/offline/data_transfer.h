@@ -2,7 +2,9 @@
 
 #include <QtQml/qqmlregistration.h>
 
+#include <QMutex>
 #include <QObject>
+#include <QPointer>
 #include <QSet>
 #include <QString>
 #include <QVariantMap>
@@ -60,10 +62,12 @@ public:
                                         bool includeVideos, bool includeFiles, bool includeVoice);
     Q_INVOKABLE void startImport(const QString& srcPath);
     Q_INVOKABLE void cancel();
+    void cancelAndWait();
 
     static QString normalizeLocalPath(const QString& pathOrUrl);
     static QVector<ZaloOfflineStore::AttachmentCandidate> restoreAttachments(
-        ZaloOfflineStore* store, MediaArchive* archive, const QVector<ZaloOfflineStore::AttachmentCandidate>& candidates);
+        ZaloOfflineStore* store, MediaArchive* archive, const QVector<ZaloOfflineStore::AttachmentCandidate>& candidates,
+        const std::atomic<bool>* cancel = nullptr);
 
 signals:
     void stateChanged();
@@ -73,6 +77,29 @@ signals:
     void importFinished(bool ok, int messagesAdded, int mediaAdded, const QString& message);
 
 private:
+    struct Source {
+        QString owner;
+        QString storePath;
+        QString mediaDir;
+        bool ftsAvailable{false};
+    };
+    struct ImportOutcome {
+        bool ok{false};
+        bool cancelled{false};
+        int messagesAdded{0};
+        int conversationsAdded{0};
+        int mediaAdded{0};
+        QString error;
+        QVector<ZaloOfflineStore::AttachmentCandidate> restored;
+    };
+    using Progress = std::function<void(qreal)>;
+    Source currentSource() const;
+    static ImportOutcome applyImport(const Source& target, const QString& extractedDir, bool pc,
+                                     const std::atomic<bool>& cancel, const Progress& progress);
+    void finishImport(const ImportOutcome& outcome, const QString& owner);
+    void finishExport(bool ok, const QString& path, const QString& message);
+    void beginState(bool exporting, const QString& status);
+    static Progress progressReporter(const QPointer<DataTransfer>& self, qreal from, qreal span);
     void resolvePcKey(const QString& owner, bool exporting, std::function<void(PcBackup::KeyPtr, QString)> done);
     void importArchive(const QString& path, const QString& accountHash, PcBackup::KeyPtr key);
     void startPcExport(const QString& path, bool messages, bool photos, bool videos, bool files, bool voice,
@@ -98,6 +125,7 @@ private:
     quint64 m_estimateSeq{0};
     void applyEstimate(const ZaloOfflineStore::ExportSummary& dbSum, const QVariantMap& kStats);
     std::shared_ptr<std::atomic<bool>> m_cancelled{std::make_shared<std::atomic<bool>>(false)};
+    std::shared_ptr<QMutex> m_applying{std::make_shared<QMutex>()};
 };
 
 }

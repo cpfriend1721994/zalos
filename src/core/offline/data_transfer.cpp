@@ -13,6 +13,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QHash>
+#include <QMutexLocker>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -108,6 +109,13 @@ bool dropHiddenThreads(const QString& messagesDb, const QString& mediaIndex, con
         && dropThreads(mediaIndex, ids, {QStringLiteral("DELETE FROM media_items WHERE conv_id IN (SELECT id FROM dropped)")});
 }
 
+constexpr qreal kExtractShare = 0.6;
+
+struct ExportItem {
+    QString relPath;
+    QString srcPath;
+};
+
 QByteArray u32be(quint32 v) {
     QByteArray out(4, Qt::Uninitialized);
     qToBigEndian(v, reinterpret_cast<uchar*>(out.data()));
@@ -143,6 +151,18 @@ bool isSafeRelativePath(const QString& rel) {
         if (seg.isEmpty() || seg == QLatin1String(".") || seg == QLatin1String("..")) return false;
     }
     return true;
+}
+
+int collectMedia(const QVector<MediaArchive::MediaEntry>& entries, const QString& root, const QSet<QString>& hidden,
+                 QVector<ExportItem>* items) {
+    int count = 0;
+    for (const auto& entry : entries) {
+        const QString full = QFileInfo(entry.localPath).isAbsolute() ? entry.localPath : QDir(root).filePath(entry.localPath);
+        if (hidden.contains(entry.convId) || !isSafeRelativePath(entry.localPath) || !QFileInfo::exists(full)) continue;
+        items->append({QStringLiteral("media/") + entry.localPath, full});
+        ++count;
+    }
+    return count;
 }
 
 struct StreamOut {
@@ -634,82 +654,68 @@ void DataTransfer::startExport(const QString& destPath, bool includeMessages, bo
         return;
     }
 
-    struct ExportItem {
-        QString relPath;
-        QString srcPath;
-    };
-    QVector<ExportItem> items;
-    auto tempDir = std::make_shared<QTemporaryDir>(Platform::StorageManager::privateTempDir() + QStringLiteral("/zbak-XXXXXX"));
-    if (!tempDir->isValid()) {
-        emit exportFinished(false, resolved,
-                            trText("Không tạo được thư mục tạm để xuất dữ liệu.",
-                                   "Couldn't create temporary directory for export."));
-        return;
-    }
-
-    int msgCount = 0;
-    int convCount = 0;
-    if (includeMessages && m_offlineStore && m_offlineStore->isDatabaseOpen()) {
-        const ZaloOfflineStore::ExportSummary sum = m_offlineStore->exportSummary();
-        msgCount = sum.messageCount;
-        convCount = sum.conversationCount;
-        const QString snapDb = tempDir->filePath(QStringLiteral("offline.db"));
-        if (!m_offlineStore->snapshotTo(snapDb)) {
-            emit exportFinished(false, resolved,
-                                trText("Không chụp được cơ sở dữ liệu tin nhắn.",
-                                       "Couldn't snapshot the message database."));
-            return;
-        }
-        items.append({QStringLiteral("offline.db"), snapDb});
-    }
-
+    const Source source = currentSource();
+    const bool withMessages = includeMessages && !source.storePath.isEmpty() && m_offlineStore->flushBatch();
     QSet<QString> kinds;
     if (includePhotos) kinds.insert(QStringLiteral("photos"));
     if (includeVideos) kinds.insert(QStringLiteral("videos"));
     if (includeFiles) kinds.insert(QStringLiteral("files"));
     if (includeVoice) kinds.insert(QStringLiteral("voice"));
-
     const QSet<QString> hidden = m_hiddenThreads ? m_hiddenThreads() : QSet<QString>();
-    int mediaCount = 0;
-    if (!kinds.isEmpty() && m_mediaArchive && m_mediaArchive->isBound()) {
-        const QString snapIdx = tempDir->filePath(QStringLiteral("media_index.db"));
-        if (m_mediaArchive->snapshotIndexTo(snapIdx)) {
-            items.append({QStringLiteral("media_index.db"), snapIdx});
-        }
-        const QString accDir = m_mediaArchive->accountDirectory();
-        for (const auto& entry : m_mediaArchive->listEntries(kinds)) {
-            const QString full = QFileInfo(entry.localPath).isAbsolute()
-                                     ? entry.localPath
-                                     : QDir(accDir).filePath(entry.localPath);
-            if (hidden.contains(entry.convId) || !QFileInfo::exists(full)) continue;
-            if (!isSafeRelativePath(entry.localPath)) continue;
-            items.append({QStringLiteral("media/") + entry.localPath, full});
-            ++mediaCount;
-        }
-    }
-
-    if (items.isEmpty()) {
-        emit exportFinished(false, resolved,
-                            trText("Không có dữ liệu phù hợp để xuất.",
-                                   "There is no selected data to export."));
-        return;
-    }
-
-    m_cancelled->store(false);
-    m_busy = true;
-    m_exporting = true;
-    m_progress = 0.0;
-    m_statusText = trText("Đang xuất dữ liệu…", "Exporting data…");
-    emit stateChanged();
-    emit progressChanged();
+    beginState(true, trText("Đang xuất dữ liệu…", "Exporting data…"));
 
     const QString appVer = m_appVersion;
     const auto cancelFlag = m_cancelled;
     QPointer<DataTransfer> self(this);
 
     QThreadPool::globalInstance()->start(
-        [self, cancelFlag, tempDir, items, resolved, accHash, appVer, msgCount, convCount, mediaCount, hidden]() {
+        [self, cancelFlag, source, withMessages, includeMessages, kinds, resolved, accHash, appVer, hidden]() {
         const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
+        const auto finish = [&self, &resolved](bool ok, const QString& message) {
+            if (QObject* app = QCoreApplication::instance()) {
+                QMetaObject::invokeMethod(app, [self, resolved, ok, message]() {
+                    if (self) self->finishExport(ok, resolved, message);
+                }, Qt::QueuedConnection);
+            }
+        };
+        QTemporaryDir tempDir(Platform::StorageManager::privateTempDir() + QStringLiteral("/zbak-XXXXXX"));
+        const QString snapDb = tempDir.filePath(QStringLiteral("offline.db"));
+        const QString snapIdx = tempDir.filePath(QStringLiteral("media_index.db"));
+        if (!tempDir.isValid()) {
+            finish(false, trText("Không tạo được thư mục tạm để xuất dữ liệu.",
+                                 "Couldn't create temporary directory for export."));
+            return;
+        }
+        QVector<ExportItem> items;
+        ZaloOfflineStore::ExportSummary summary;
+        if (withMessages) {
+            if (!ZaloOfflineStore::snapshotAt(source.storePath, snapDb, source.owner)) {
+                finish(false, trText("Không chụp được cơ sở dữ liệu tin nhắn.", "Couldn't snapshot the message database."));
+                return;
+            }
+            items.append({QStringLiteral("offline.db"), snapDb});
+        } else if (includeMessages && !source.storePath.isEmpty()) {
+            finish(false, trText("Không chụp được cơ sở dữ liệu tin nhắn.", "Couldn't snapshot the message database."));
+            return;
+        }
+        int mediaCount = 0;
+        if (!kinds.isEmpty()) {
+            if (const auto archive = MediaArchive::openWorker(source.mediaDir)) {
+                if (archive->snapshotIndexTo(snapIdx)) items.append({QStringLiteral("media_index.db"), snapIdx});
+                mediaCount = collectMedia(archive->listEntries(kinds), source.mediaDir, hidden, &items);
+            }
+        }
+        if (items.isEmpty()) {
+            finish(false, trText("Không có dữ liệu phù hợp để xuất.", "There is no selected data to export."));
+            return;
+        }
+        if (!dropHiddenThreads(snapDb, snapIdx, hidden)) {
+            finish(false, trText("Không chuẩn bị được dữ liệu để xuất.", "Couldn't prepare the data for export."));
+            return;
+        }
+        if (withMessages) summary = ZaloOfflineStore::exportSummaryAt(snapDb);
+        const auto report = progressReporter(self, 0.0, 1.0);
+
         const QString partPath = resolved + QStringLiteral(".part");
         QDir().mkpath(QFileInfo(resolved).absolutePath());
         QFile::remove(partPath);
@@ -718,9 +724,7 @@ void DataTransfer::startExport(const QString& destPath, bool includeMessages, bo
         bool ok = false;
 
         QFile out(partPath);
-        if (!dropHiddenThreads(tempDir->filePath(QStringLiteral("offline.db")), tempDir->filePath(QStringLiteral("media_index.db")), hidden)) {
-            failMsg = trText("Không chuẩn bị được dữ liệu để xuất.", "Couldn't prepare the data for export.");
-        } else if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
             failMsg = trText("Không mở được tệp đích để ghi.", "Couldn't open destination file for writing.");
         } else {
             QFile::setPermissions(partPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
@@ -759,14 +763,7 @@ void DataTransfer::startExport(const QString& destPath, bool includeMessages, bo
                         {QStringLiteral("size"), qint64(sr.rawSize)},
                         {QStringLiteral("sha256"), QString::fromLatin1(sr.sha256.toHex())}
                     });
-                    if (self) {
-                        const qreal p = qreal(i + 1) / qreal(items.size() + 1);
-                        if (QObject* app = QCoreApplication::instance()) {
-                            QMetaObject::invokeMethod(app, [self, p]() {
-                                if (self && self->m_busy) self->setProgressValue(p);
-                            }, Qt::QueuedConnection);
-                        }
-                    }
+                    report(qreal(i + 1) / qreal(items.size() + 1));
                 }
 
                 if (!failed) {
@@ -775,8 +772,8 @@ void DataTransfer::startExport(const QString& destPath, bool includeMessages, bo
                         {QStringLiteral("appVersion"), appVer},
                         {QStringLiteral("accountHash"), accHash},
                         {QStringLiteral("exportedAt"), QDateTime::currentMSecsSinceEpoch()},
-                        {QStringLiteral("messageCount"), msgCount},
-                        {QStringLiteral("conversationCount"), convCount},
+                        {QStringLiteral("messageCount"), summary.messageCount},
+                        {QStringLiteral("conversationCount"), summary.conversationCount},
                         {QStringLiteral("mediaCount"), mediaCount},
                         {QStringLiteral("totalBytes"), totalBytes},
                         {QStringLiteral("entries"), manifestEntries}
@@ -827,17 +824,7 @@ void DataTransfer::startExport(const QString& destPath, bool includeMessages, bo
         }
         if (!ok) QFile::remove(partPath);
 
-        if (QObject* app = QCoreApplication::instance(); app && self) {
-            QMetaObject::invokeMethod(app, [self, ok, resolved, failMsg]() {
-                if (!self) return;
-                self->setProgressValue(ok ? 1.0 : 0.0);
-                const QString summary = ok
-                                            ? trText("Đã xuất dữ liệu thành công.", "Export completed successfully.")
-                                            : failMsg;
-                self->finishState(summary);
-                emit self->exportFinished(ok, resolved, summary);
-            }, Qt::QueuedConnection);
-        }
+        finish(ok, ok ? trText("Đã xuất dữ liệu thành công.", "Export completed successfully.") : failMsg);
     });
 }
 
@@ -892,19 +879,16 @@ void DataTransfer::importArchive(const QString& resolved, const QString& accHash
         return;
     }
 
-    m_cancelled->store(false);
-    m_busy = true;
-    m_exporting = false;
-    m_progress = 0.0;
-    m_statusText = trText("Đang kiểm tra và nhập dữ liệu…", "Verifying and importing backup…");
-    emit stateChanged();
-    emit progressChanged();
+    beginState(false, trText("Đang kiểm tra và nhập dữ liệu…", "Verifying and importing backup…"));
 
     const auto cancelFlag = m_cancelled;
-    const QString owner = m_offlineStore ? m_offlineStore->ownerUid() : QString();
+    const auto applying = m_applying;
+    const Source target = currentSource();
+    const QString owner = target.owner;
     QPointer<DataTransfer> self(this);
-    QThreadPool::globalInstance()->start([self, cancelFlag, tempDir, resolved, accHash, owner, pcKey = std::move(pcKey)]() mutable {
+    QThreadPool::globalInstance()->start([self, cancelFlag, applying, target, tempDir, resolved, accHash, owner, pcKey = std::move(pcKey)]() mutable {
         const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
+        const auto report = progressReporter(self, 0.0, 1.0);
         const bool pc = bool(pcKey);
         bool ok = false;
         QString failMsg;
@@ -1053,14 +1037,8 @@ void DataTransfer::importArchive(const QString& resolved, const QString& accHash
                                         break;
                                     }
                                     ++extractedCount;
-                                    if (self && !expectedEntries.isEmpty()) {
-                                        const qreal p = 0.85 * (qreal(extractedCount) / qreal(expectedEntries.size()));
-                                        if (QObject* app = QCoreApplication::instance()) {
-                                            QMetaObject::invokeMethod(app, [self, p]() {
-                                                if (self && self->m_busy) self->setProgressValue(p);
-                                            }, Qt::QueuedConnection);
-                                        }
-                                    }
+                                    if (!expectedEntries.isEmpty())
+                                        report(kExtractShare * qreal(extractedCount) / qreal(expectedEntries.size()));
                                 }
                                 if (!failed && extractedCount != expectedEntries.size()) {
                                     failMsg = trText("Bản sao lưu thiếu tệp dữ liệu.", "Backup is missing expected entries.");
@@ -1076,67 +1054,151 @@ void DataTransfer::importArchive(const QString& resolved, const QString& accHash
         }
         }
 
-        if (QObject* app = QCoreApplication::instance(); app && self) {
-            QMetaObject::invokeMethod(app, [self, tempDir, ok, failMsg, owner, cancelFlag, pc]() {
-                if (!self) return;
-                if (cancelFlag->load() || !self->m_offlineStore || self->m_offlineStore->ownerUid() != owner) {
-                    const QString error = trText("Đã hủy nhập dữ liệu hoặc tài khoản đã thay đổi.", "Import cancelled or account changed.");
-                    self->finishState(error);
-                    emit self->importFinished(false, 0, 0, error);
-                    return;
-                }
-                if (!ok) {
-                    self->setProgressValue(0.0);
-                    self->finishState(failMsg);
-                    emit self->importFinished(false, 0, 0, failMsg);
-                    return;
-                }
-                int msgsAdded = 0;
-                int mediaAdded = 0;
-                QVector<ZaloOfflineStore::AttachmentCandidate> attachments;
-                const QString snapDb = tempDir->filePath(QStringLiteral("offline.db"));
-                if (QFileInfo::exists(snapDb) && self->m_offlineStore) {
-                    const auto mr = pc ? self->m_offlineStore->mergePcSnapshot(snapDb)
-                                       : self->m_offlineStore->mergeFromSnapshot(snapDb);
-                    if (!mr.ok) {
-                        if (!mr.busy) qWarning("Import merge failed: %s", qPrintable(mr.error));
-                        const QString err = mr.busy
-                            ? trText("Zalos đang lưu tin nhắn mới. Hãy thử nhập lại sau ít phút.",
-                                     "Zalos is still saving new messages. Try importing again in a few minutes.")
-                            : trText("Không gộp được dữ liệu tin nhắn. Hãy thử lại.", "Couldn't merge messages. Please try again.");
-                        self->setProgressValue(0.0);
-                        self->finishState(err);
-                        emit self->importFinished(false, 0, 0, err);
-                        return;
-                    }
-                    msgsAdded = mr.messagesAdded;
-                    attachments = mr.attachments;
-                }
-                const QString snapIdx = tempDir->filePath(QStringLiteral("media_index.db"));
-                if (QFileInfo::exists(snapIdx) && self->m_mediaArchive) {
-                    mediaAdded = self->m_mediaArchive->mergeImportedMedia(tempDir->path(), snapIdx);
-                }
-                const auto restored = restoreAttachments(self->m_offlineStore, self->m_mediaArchive, attachments);
-                if (self->m_importRefreshHook) self->m_importRefreshHook();
-                if (self->m_attachmentsRestoredHook && !restored.isEmpty()) self->m_attachmentsRestoredHook(restored);
-                self->refreshEstimateAsync();
-                self->setProgressValue(1.0);
-                const QString msg = trText("Đã nhập %1 tin nhắn và %2 tệp media.",
-                                           "Imported %1 messages and %2 media files.")
-                                        .arg(msgsAdded).arg(mediaAdded);
-                self->finishState(msg);
-                emit self->importFinished(true, msgsAdded, mediaAdded, msg);
+        ImportOutcome outcome;
+        if (ok) {
+            const QMutexLocker locker(applying.get());
+            outcome = applyImport(target, tempDir->path(), pc, *cancelFlag, progressReporter(self, kExtractShare, 1.0 - kExtractShare));
+        } else {
+            outcome.cancelled = cancelFlag->load();
+            outcome.error = failMsg;
+        }
+        tempDir.reset();
+        if (QObject* app = QCoreApplication::instance()) {
+            QMetaObject::invokeMethod(app, [self, outcome, owner]() {
+                if (self) self->finishImport(outcome, owner);
             }, Qt::QueuedConnection);
         }
     });
 }
 
+DataTransfer::Source DataTransfer::currentSource() const {
+    Source out;
+    if (m_offlineStore && m_offlineStore->isDatabaseOpen()) {
+        out.owner = m_offlineStore->ownerUid();
+        out.storePath = m_offlineStore->databasePath();
+        out.ftsAvailable = m_offlineStore->ftsAvailable();
+    }
+    if (m_mediaArchive && m_mediaArchive->isBound()) out.mediaDir = m_mediaArchive->accountDirectory();
+    return out;
+}
+
+DataTransfer::ImportOutcome DataTransfer::applyImport(const Source& target, const QString& extractedDir, bool pc,
+                                                      const std::atomic<bool>& cancel, const Progress& progress) {
+    ImportOutcome out;
+    const auto scaled = [&progress](qreal from, qreal span) {
+        return [&progress, from, span](qreal value) { progress(from + span * value); };
+    };
+    const auto cancelled = [&]() {
+        out.cancelled = cancel.load();
+        return out.cancelled;
+    };
+    if (cancelled()) return out;
+    const QString failed = trText("Không gộp được dữ liệu tin nhắn. Hãy thử lại.", "Couldn't merge messages. Please try again.");
+    const auto store = ZaloOfflineStore::openWorker(target.storePath, target.ftsAvailable);
+    const auto archive = MediaArchive::openWorker(target.mediaDir);
+    const QDir extracted(extractedDir);
+    const QString snapDb = extracted.filePath(QStringLiteral("offline.db"));
+    QVector<ZaloOfflineStore::AttachmentCandidate> attachments;
+    if (QFileInfo::exists(snapDb)) {
+        if (!store) {
+            out.error = failed;
+            return out;
+        }
+        ZaloOfflineStore::MergeOptions options;
+        options.owner = target.owner;
+        options.cancel = &cancel;
+        options.background = true;
+        options.progress = scaled(0.0, 0.7);
+        const auto merged = pc ? store->mergePcSnapshot(snapDb, options) : store->mergeFromSnapshot(snapDb, options);
+        out.messagesAdded = merged.messagesAdded;
+        out.conversationsAdded = merged.conversationsAdded;
+        out.cancelled = merged.cancelled;
+        if (merged.cancelled) return out;
+        if (!merged.ok) {
+            if (!merged.busy) qWarning("Import merge failed: %s", qPrintable(merged.error));
+            out.error = merged.busy ? trText("Zalos đang lưu tin nhắn mới. Hãy thử nhập lại sau ít phút.",
+                                             "Zalos is still saving new messages. Try importing again in a few minutes.")
+                                    : failed;
+            return out;
+        }
+        attachments = merged.attachments;
+    }
+    const QString snapIdx = extracted.filePath(QStringLiteral("media_index.db"));
+    if (archive && QFileInfo::exists(snapIdx))
+        out.mediaAdded = archive->mergeImportedMedia(extractedDir, snapIdx, &cancel, scaled(0.7, 0.25));
+    out.restored = restoreAttachments(store.get(), archive.get(), attachments, &cancel);
+    out.ok = !cancelled();
+    return out;
+}
+
+void DataTransfer::finishImport(const ImportOutcome& outcome, const QString& owner) {
+    const bool sameAccount = m_offlineStore && m_offlineStore->ownerUid() == owner;
+    if (sameAccount) {
+        if (outcome.mediaAdded > 0 && m_mediaArchive) m_mediaArchive->reloadAfterImport();
+        const bool changed = outcome.messagesAdded > 0 || outcome.conversationsAdded > 0 || !outcome.restored.isEmpty();
+        if ((outcome.ok || changed) && m_importRefreshHook) m_importRefreshHook();
+        if (m_attachmentsRestoredHook && !outcome.restored.isEmpty()) m_attachmentsRestoredHook(outcome.restored);
+        if (outcome.ok || changed || outcome.mediaAdded > 0) refreshEstimateAsync();
+    }
+    const bool ok = outcome.ok && sameAccount;
+    const int messages = sameAccount ? outcome.messagesAdded : 0;
+    const int media = sameAccount ? outcome.mediaAdded : 0;
+    QString message;
+    if (ok) {
+        message = trText("Đã nhập %1 tin nhắn và %2 tệp media.", "Imported %1 messages and %2 media files.").arg(messages).arg(media);
+    } else if (messages > 0 || media > 0) {
+        message = trText("Chưa nhập xong: đã có thêm %1 tin nhắn và %2 tệp media. Nhập lại tệp này để lấy phần còn thiếu.",
+                         "Import is incomplete: %1 messages and %2 media files were added. Import this file again to get the rest.")
+                      .arg(messages).arg(media);
+    } else if (outcome.cancelled || !sameAccount) {
+        message = trText("Đã hủy nhập dữ liệu hoặc tài khoản đã thay đổi.", "Import cancelled or account changed.");
+    } else {
+        message = outcome.error;
+    }
+    setProgressValue(ok ? 1.0 : 0.0);
+    finishState(message);
+    emit importFinished(ok, messages, media, message);
+}
+
+void DataTransfer::finishExport(bool ok, const QString& path, const QString& message) {
+    setProgressValue(ok ? 1.0 : 0.0);
+    finishState(message);
+    emit exportFinished(ok, path, message);
+}
+
+void DataTransfer::beginState(bool exporting, const QString& status) {
+    m_cancelled->store(false);
+    m_busy = true;
+    m_exporting = exporting;
+    m_progress = 0.0;
+    m_statusText = status;
+    emit stateChanged();
+    emit progressChanged();
+}
+
+DataTransfer::Progress DataTransfer::progressReporter(const QPointer<DataTransfer>& self, qreal from, qreal span) {
+    auto lastPercent = std::make_shared<int>(-1);
+    return [self, from, span, lastPercent](qreal value) {
+        const qreal p = from + span * value;
+        const int percent = int(p * 100);
+        if (percent == *lastPercent) return;
+        *lastPercent = percent;
+        if (QObject* app = QCoreApplication::instance()) {
+            QMetaObject::invokeMethod(app, [self, p]() {
+                if (self && self->m_busy) self->setProgressValue(p);
+            }, Qt::QueuedConnection);
+        }
+    };
+}
+
 QVector<ZaloOfflineStore::AttachmentCandidate> DataTransfer::restoreAttachments(
-    ZaloOfflineStore* store, MediaArchive* archive, const QVector<ZaloOfflineStore::AttachmentCandidate>& candidates) {
+    ZaloOfflineStore* store, MediaArchive* archive, const QVector<ZaloOfflineStore::AttachmentCandidate>& candidates,
+    const std::atomic<bool>* cancel) {
     QVector<ZaloOfflineStore::AttachmentCandidate> restored;
     if (!store || !archive) return restored;
     auto archived = [archive](const QString& url) { return !url.isEmpty() && !archive->localPathForUrl(url).isEmpty(); };
     for (const auto& candidate : candidates) {
+        if (cancel && cancel->load()) break;
         const bool image = candidate.messageType == QLatin1String("image");
         auto effective = candidate;
         effective.href = archived(candidate.href) ? candidate.href
@@ -1153,38 +1215,41 @@ QVector<ZaloOfflineStore::AttachmentCandidate> DataTransfer::restoreAttachments(
 
 void DataTransfer::startPcExport(const QString& path, bool messages, bool photos, bool videos, bool files, bool voice,
                                  PcBackup::KeyPtr key) {
-    const QString owner = m_offlineStore ? m_offlineStore->ownerUid() : QString();
-    auto temp = std::make_shared<QTemporaryDir>(Platform::StorageManager::privateTempDir() + "/zlzip-XXXXXX");
-    const QString snapshot = temp->filePath("offline.db");
-    if (!temp->isValid() || !m_offlineStore->snapshotTo(snapshot)) {
-        const auto error = trText("Không chụp được dữ liệu để xuất.", "Cannot snapshot export data.");
-        finishState(error);
-        emit exportFinished(false, path, error);
+    const Source source = currentSource();
+    if (source.storePath.isEmpty() || !m_offlineStore->flushBatch()) {
+        finishExport(false, path, trText("Không chụp được dữ liệu để xuất.", "Cannot snapshot export data."));
         return;
     }
-    QString index;
-    QString mediaRoot;
-    if ((photos || videos || files || voice) && m_mediaArchive && m_mediaArchive->isBound()) {
-        index = temp->filePath("media_index.db");
-        mediaRoot = m_mediaArchive->accountDirectory();
-        if (!m_mediaArchive->snapshotIndexTo(index)) {
-            const auto error = trText("Không chụp được danh mục media.", "Cannot snapshot media index.");
-            finishState(error);
-            emit exportFinished(false, path, error);
-            return;
-        }
-    }
-    m_cancelled->store(false);
-    m_busy = true;
-    m_exporting = true;
-    m_progress = 0;
-    m_statusText = trText("Đang xuất dữ liệu Zalo PC…", "Exporting Zalo PC data…");
-    emit stateChanged(); emit progressChanged();
+    beginState(true, trText("Đang xuất dữ liệu Zalo PC…", "Exporting Zalo PC data…"));
     QPointer<DataTransfer> self(this);
     const auto cancelled = m_cancelled;
     const QSet<QString> hidden = m_hiddenThreads ? m_hiddenThreads() : QSet<QString>();
-    QThreadPool::globalInstance()->start([self, temp, snapshot, index, mediaRoot, owner, key = std::move(key), path, cancelled, messages, photos, videos, files, voice, hidden]() mutable {
+    QThreadPool::globalInstance()->start([self, source, key = std::move(key), path, cancelled, messages, photos, videos, files, voice, hidden]() mutable {
         const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
+        const auto finish = [&self, &path](bool ok, const QString& message) {
+            if (QObject* app = QCoreApplication::instance()) {
+                QMetaObject::invokeMethod(app, [self, path, ok, message]() {
+                    if (self) self->finishExport(ok, path, message);
+                }, Qt::QueuedConnection);
+            }
+        };
+        const QString& owner = source.owner;
+        QTemporaryDir temp(Platform::StorageManager::privateTempDir() + "/zlzip-XXXXXX");
+        const QString snapshot = temp.filePath("offline.db");
+        if (!temp.isValid() || !ZaloOfflineStore::snapshotAt(source.storePath, snapshot, owner)) {
+            finish(false, trText("Không chụp được dữ liệu để xuất.", "Cannot snapshot export data."));
+            return;
+        }
+        QString index;
+        if ((photos || videos || files || voice) && !source.mediaDir.isEmpty()) {
+            index = temp.filePath("media_index.db");
+            const auto archive = MediaArchive::openWorker(source.mediaDir);
+            if (!archive || !archive->snapshotIndexTo(index)) {
+                finish(false, trText("Không chụp được danh mục media.", "Cannot snapshot media index."));
+                return;
+            }
+        }
+        const QString mediaRoot = index.isEmpty() ? QString() : source.mediaDir;
         QString error;
         auto filter = [&](const QString& dbPath, const QString& sql) {
             bool ok = false;
@@ -1204,23 +1269,13 @@ void DataTransfer::startPcExport(const QString& path, bool messages, bool photos
             if (voice) kinds << "'voice'";
             ok = filter(index, "DELETE FROM media_items WHERE kind NOT IN (" + kinds.join(',') + ')');
         }
-        const QString content = temp->filePath("content");
-        auto phase = [self](qreal from, qreal span) {
-            return [self, from, span](qreal value) {
-                const qreal p = from + span * value;
-                if (QObject* app = QCoreApplication::instance()) {
-                    QMetaObject::invokeMethod(app, [self, p]() {
-                        if (self && self->m_busy) self->setProgressValue(p);
-                    }, Qt::QueuedConnection);
-                }
-            };
-        };
+        const QString content = temp.filePath("content");
         PcBackup::ExportCounts counts;
         ok = ok && PcBackup::stageExport(snapshot, index, mediaRoot, content, owner, *cancelled, &error, &counts,
-                                         phase(0.0, 0.4));
+                                         progressReporter(self, 0.0, 0.4));
         const int skipped = counts.unsupportedMessages + counts.missingMedia + counts.unsupportedMedia;
         const bool keepExisting = ok && skipped > 0 && QFileInfo::exists(path);
-        ok = ok && !keepExisting && PcBackup::pack(content, path, std::move(key), *cancelled, &error, phase(0.4, 0.6));
+        ok = ok && !keepExisting && PcBackup::pack(content, path, std::move(key), *cancelled, &error, progressReporter(self, 0.4, 0.6));
         key.reset();
         if (!ok) {
             if (cancelled->load()) {
@@ -1234,40 +1289,38 @@ void DataTransfer::startPcExport(const QString& path, bool messages, bool photos
                                "Cannot export Zalo PC backup. Check available space and write permissions, or export as .zbak.");
             }
         }
-        if (auto* app = QCoreApplication::instance(); app && self) {
-            QMetaObject::invokeMethod(app, [self, ok, path, error, counts]() {
-                if (!self) return;
-                auto status = error;
-                if (ok) {
-                    status = trText("Đã xuất dữ liệu Zalo PC.", "Zalo PC export complete.");
-                    if (counts.localNotices > 0) {
-                        status += QLatin1Char(' ') + trText("Bỏ qua %1 thông báo chỉ có trong Zalos.",
-                                                           "Skipped %1 Zalos-only notices.").arg(counts.localNotices);
-                    }
-                    if (counts.unsupportedMessages > 0) {
-                        status += QLatin1Char(' ') + trText("Bỏ qua %1 tin nhắn Zalo PC chưa đọc được; định dạng .zbak vẫn giữ được các tin này.",
-                                                           "Skipped %1 messages Zalo PC cannot read; a .zbak export keeps them.").arg(counts.unsupportedMessages);
-                    }
-                    if (counts.missingMedia > 0) {
-                        status += QLatin1Char(' ') + trText("Bỏ qua %1 tệp đính kèm không còn trên máy.",
-                                                           "Skipped %1 attachments no longer on this computer.").arg(counts.missingMedia);
-                    }
-                    if (counts.unsupportedMedia > 0) {
-                        status += QLatin1Char(' ') + trText("Bỏ qua %1 tệp đính kèm Zalo PC không nhận được; định dạng .zbak vẫn giữ được các tệp này.",
-                                                           "Skipped %1 attachments Zalo PC cannot hold; a .zbak export keeps them.").arg(counts.unsupportedMedia);
-                    }
-                }
-                self->setProgressValue(ok ? 1.0 : 0.0);
-                self->finishState(status);
-                emit self->exportFinished(ok, path, status);
-            }, Qt::QueuedConnection);
+        auto status = error;
+        if (ok) {
+            status = trText("Đã xuất dữ liệu Zalo PC.", "Zalo PC export complete.");
+            if (counts.localNotices > 0) {
+                status += QLatin1Char(' ') + trText("Bỏ qua %1 thông báo chỉ có trong Zalos.",
+                                                   "Skipped %1 Zalos-only notices.").arg(counts.localNotices);
+            }
+            if (counts.unsupportedMessages > 0) {
+                status += QLatin1Char(' ') + trText("Bỏ qua %1 tin nhắn Zalo PC chưa đọc được; định dạng .zbak vẫn giữ được các tin này.",
+                                                   "Skipped %1 messages Zalo PC cannot read; a .zbak export keeps them.").arg(counts.unsupportedMessages);
+            }
+            if (counts.missingMedia > 0) {
+                status += QLatin1Char(' ') + trText("Bỏ qua %1 tệp đính kèm không còn trên máy.",
+                                                   "Skipped %1 attachments no longer on this computer.").arg(counts.missingMedia);
+            }
+            if (counts.unsupportedMedia > 0) {
+                status += QLatin1Char(' ') + trText("Bỏ qua %1 tệp đính kèm Zalo PC không nhận được; định dạng .zbak vẫn giữ được các tệp này.",
+                                                   "Skipped %1 attachments Zalo PC cannot hold; a .zbak export keeps them.").arg(counts.unsupportedMedia);
+            }
         }
+        finish(ok, status);
     });
 }
 
 void DataTransfer::cancel() {
     if (!m_busy) return;
     m_cancelled->store(true);
+}
+
+void DataTransfer::cancelAndWait() {
+    cancel();
+    const QMutexLocker locker(m_applying.get());
 }
 
 }

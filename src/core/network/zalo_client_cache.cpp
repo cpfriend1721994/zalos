@@ -321,77 +321,6 @@ void ZaloClient::refreshPhoneImportedThreads() {
     }
 }
 
-namespace {
-
-struct CachePage {
-    QVector<Models::MessageItem> rows;
-    QHash<QString, QJsonObject> raws;
-    bool ok{false};
-};
-
-CachePage readCachePage(const QString& dbPath, const QString& convId, qint64 beforeTs, int limit) {
-    CachePage page;
-    {
-        Db::Database db = Db::Database::open(dbPath, Db::OpenMode::ReadOnly);
-        if (db.isOpen()) {
-            Db::Query q(db);
-            q.prepare(QStringLiteral(
-                "SELECT * FROM (SELECT id, sender_name, text, time_str, is_mine, is_e2ee, reaction, "
-                "message_type, media_url, ts, sender_id, sender_avatar, status, is_recalled, cli_msg_id, "
-                "quote_msg_id, quote_sender, quote_text, raw, href, file_size, rowid AS r, seen_uids "
-                "FROM messages WHERE conv_id = ?1 AND ts <= ?2 "
-                "AND (expire_on = 0 OR expire_on > ?3) ORDER BY ts DESC, r DESC LIMIT ?4) "
-                "ORDER BY ts ASC, r ASC;"));
-            q.bindText(1, convId);
-            q.bindInt64(2, beforeTs);
-            q.bindInt64(3, QDateTime::currentMSecsSinceEpoch());
-            q.bindInt64(4, limit);
-            if (q.exec()) {
-                page.ok = true;
-                page.rows.reserve(limit);
-                while (q.next()) {
-                    Models::MessageItem item;
-                    item.id = q.textAt(0);
-                    item.senderName = q.textAt(1);
-                    item.text = q.textAt(2);
-                    item.timeStr = q.textAt(3);
-                    item.isMine = static_cast<int>(q.int64At(4)) == 1;
-                    item.isE2EE = static_cast<int>(q.int64At(5)) == 1;
-                    item.reaction = q.textAt(6);
-                    item.messageType = Models::MessageModel::internMessageType(q.textAt(7));
-                    item.mediaUrl = q.textAt(8);
-                    item.ts = q.int64At(9);
-                    if (item.ts < 946684800000LL) item.timeStr.clear();
-                    item.senderId = q.textAt(10);
-                    item.senderAvatar = q.textAt(11);
-                    item.status = Models::MessageModel::internStatus(q.textAt(12));
-                    item.isRecalled = static_cast<int>(q.int64At(13)) == 1;
-                    item.cliMsgId = q.textAt(14);
-                    item.quoteMsgId = q.textAt(15);
-                    item.quoteSender = q.textAt(16);
-                    item.quoteText = q.textAt(17);
-                    item.href = q.textAt(19);
-                    item.fileSize = q.int64At(20);
-                    const QString seenColumn = q.textAt(22);
-                    if (!seenColumn.isEmpty()) item.seenUids = seenColumn.split(QLatin1Char(','), Qt::SkipEmptyParts);
-                    const QJsonObject raw = Offline::ZaloOfflineStore::decodeRaw(q.value(18));
-                    if (item.messageType == QLatin1String("image")
-                        && Offline::ZaloOfflineStore::isAnimatedImageHref(
-                            raw.value(QLatin1String("msgType")).toString(), item.href)) {
-                        item.extra.insert(QStringLiteral("animatedUrl"), item.href);
-                    }
-                    if (!item.isMine) UrlPolicy::sanitizeRemoteReferences(&item.mediaUrl, &item.href, &item.extra);
-                    if (!raw.isEmpty()) page.raws.insert(item.id, raw);
-                    page.rows.append(std::move(item));
-                }
-            }
-        }
-    }
-    return page;
-}
-
-}
-
 bool ZaloClient::claimCacheMerge(const QString& convId) {
     if (!m_offlineStore || convId.isEmpty() || m_cacheMerged.contains(convId)) return false;
     if (m_offlineStore->ownerUid().isEmpty() || m_offlineStore->ownerUid() != (m_myUid.isEmpty() ? m_cachedUid : m_myUid)) {
@@ -449,7 +378,7 @@ void ZaloClient::mergeCachedThreadAsync(const QString& convId, std::function<voi
     QPointer<ZaloClient> guard(this);
     QThreadPool::globalInstance()->start([guard, this, dbPath, convId, gen, seq, ownsLoading]() {
         const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
-        CachePage page = readCachePage(dbPath, convId, std::numeric_limits<qint64>::max(), kCachePageRows);
+        auto page = Offline::ZaloOfflineStore::readPageAt(dbPath, convId, 0, kCachePageRows);
         QObject* app = QCoreApplication::instance();
         if (!app) return;
         QMetaObject::invokeMethod(
@@ -494,7 +423,7 @@ bool ZaloClient::loadOlderFromCache(const QString& convId) {
     QPointer<ZaloClient> guard(this);
     QThreadPool::globalInstance()->start([guard, this, dbPath, convId, floor, gen, seq]() {
         const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
-        CachePage page = readCachePage(dbPath, convId, floor, kCachePageRows + 1);
+        auto page = Offline::ZaloOfflineStore::readPageAt(dbPath, convId, floor, kCachePageRows + 1);
         QObject* app = QCoreApplication::instance();
         if (!app) return;
         QMetaObject::invokeMethod(

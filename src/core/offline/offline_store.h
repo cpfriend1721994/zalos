@@ -10,6 +10,7 @@
 #include <QJsonObject>
 #include <QPair>
 #include <QVariantList>
+#include <atomic>
 #include <functional>
 #include <QVector>
 
@@ -54,6 +55,9 @@ public:
     bool isDatabaseOpen() const { return m_db.isOpen(); }
     QString databasePath() const { return m_dbPath; }
     bool snapshotTo(const QString& destPath);
+    bool flushBatch();
+    static bool snapshotAt(const QString& dbPath, const QString& destPath, const QString& owner = QString());
+    static std::unique_ptr<ZaloOfflineStore> openWorker(const QString& dbPath, bool ftsAvailable);
     struct ExportSummary {
         qint64 dbBytes{0};
         int messageCount{0};
@@ -75,18 +79,28 @@ public:
     struct MergeResult {
         bool ok{false};
         bool busy{false};
+        bool cancelled{false};
         int messagesAdded{0};
         int conversationsAdded{0};
         QString error;
         QVector<AttachmentCandidate> attachments;
+    };
+    struct MergeOptions {
+        QString owner;
+        const std::atomic<bool>* cancel{nullptr};
+        bool background{false};
+        int chunkRows{200};
+        std::function<void(qreal)> progress;
     };
     bool restoreAttachment(const AttachmentCandidate& candidate);
     using ArchivedFn = std::function<bool(const QString& url)>;
     static void keepArchivedAttachment(const Models::MessageItem& stored, Models::MessageItem* rebuilt,
                                        const ArchivedFn& archived);
     void setArchivedLookup(ArchivedFn archived) { m_archived = std::move(archived); }
-    MergeResult mergeFromSnapshot(const QString& snapshotPath);
-    MergeResult mergePcSnapshot(const QString& snapshotPath);
+    MergeResult mergeFromSnapshot(const QString& snapshotPath) { return mergeFromSnapshot(snapshotPath, MergeOptions()); }
+    MergeResult mergeFromSnapshot(const QString& snapshotPath, const MergeOptions& options);
+    MergeResult mergePcSnapshot(const QString& snapshotPath) { return mergePcSnapshot(snapshotPath, MergeOptions()); }
+    MergeResult mergePcSnapshot(const QString& snapshotPath, const MergeOptions& options);
     Db::Database& databaseForTesting() { return m_db; }
 
     static constexpr int kReparseChunkRows = 500;
@@ -143,6 +157,12 @@ public:
     bool markDirectSeenUpTo(const QString& convId, const QString& msgId);
     QVector<Models::MessageItem> loadMessages(const QString& convId, QHash<QString, QJsonObject>* raws = nullptr,
                                               int limit = 2000, qint64 beforeTs = 0);
+    struct MessagePage {
+        QVector<Models::MessageItem> rows;
+        QHash<QString, QJsonObject> raws;
+        bool ok{false};
+    };
+    static MessagePage readPageAt(const QString& dbPath, const QString& convId, qint64 beforeTs, int limit);
     QHash<QString, Models::MessageItem> loadLatestMessages(const QStringList& convIds);
     QJsonObject rawMessage(const QString& msgId) const;
 
@@ -280,6 +300,11 @@ signals:
     void syncStateChanged(const QString& state);
 
 private:
+    struct WorkerTag {};
+    class MergeRun;
+    ZaloOfflineStore(WorkerTag, const QString& dbPath, bool ftsAvailable);
+
+    bool m_worker{false};
     bool m_isOfflineActive{false};
     QString m_syncState{"CONNECTED"};
     QString m_dbPath;
@@ -315,8 +340,8 @@ private:
     std::unique_ptr<OfflineBackfillThread> m_backfill;
     void resetCachedQueries();
     bool claimMerge(MergeResult& result);
-    bool beginMerge(MergeResult& result);
-    void commitMerge(MergeResult& result);
+    bool mergeByRowid(MergeRun& run, const QString& table, const std::function<bool(const QString& range)>& work);
+    bool mergeMessageChunk(MergeRun& run, const QString& range, bool hasSeenUids, bool hasExpireOn);
     void closeDatabase();
     bool beginWriteTransaction();
     void startBackfill();

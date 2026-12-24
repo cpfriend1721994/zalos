@@ -36,6 +36,8 @@ public:
     qint64 lastInsertRowId() const;
     int changes() const;
     void releaseMemory();
+    void pollWhenBusy(int timeoutMs);
+    static void waitForWriteTurn(int maxMs);
     QString pragma(QStringView name) const;
     QString lastErrorText() const;
     int lastErrorCode() const;

@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Less Memory in the Chat List and Chats:** swipe buttons, the notification panel and the text formatting bar are now created only when you use them, and Zalos keeps fewer viewed pictures in memory. Pictures you scroll back to are read again from disk.
 - **AppImage Uses About 50 MB Less Memory:** the helper process that runs beside Zalos in the AppImage now takes about 16 MB instead of 67 MB. The download is about 2 MB larger.
 - **Lighter Scrolling in Chats:** Zalos now builds only the parts of a message that you can see. In our measurements, text messages take about 28% less processor time and 35% less memory while scrolling, and photo albums and group notices save more.
+- **Backup and Restore No Longer Freeze the Window:** exporting and importing a backup now run in the background. You can keep chatting while they run, and new messages are saved as usual. You can also cancel an import part-way: what was already added stays, and importing the same file again adds the rest.
 - **Less Waiting With a Large History:** marking a chat as seen, finding unread mentions at start and opening My Documents read much less from disk, and storage figures are now counted in the background.
 
 ### Fixed

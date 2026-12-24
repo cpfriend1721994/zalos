@@ -19,6 +19,7 @@
 #include "models/message_model.h"
 
 #include <atomic>
+#include <functional>
 #include <memory>
 
 class QNetworkAccessManager;
@@ -124,7 +125,10 @@ public:
 
     bool snapshotIndexTo(const QString& destPath);
     QVector<MediaEntry> listEntries(const QSet<QString>& kinds) const;
-    int mergeImportedMedia(const QString& extractedDir, const QString& importedIndexPath);
+    int mergeImportedMedia(const QString& extractedDir, const QString& importedIndexPath,
+                           const std::atomic<bool>* cancel = nullptr, const std::function<void(qreal)>& progress = {});
+    static std::unique_ptr<MediaArchive> openWorker(const QString& accountDir);
+    void reloadAfterImport();
 
     static QByteArray lookupKey(const QString& url);
     void beginBatch();
@@ -146,6 +150,9 @@ signals:
     void mediaArchived(const QString& url, const QString& localPath);
 
 private:
+    struct WorkerTag {};
+    MediaArchive(WorkerTag, const QString& accountDir);
+
     struct PendingTask {
         QString urlHash;
         QString url;

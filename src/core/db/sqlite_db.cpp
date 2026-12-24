@@ -4,7 +4,9 @@
 
 #include <QDebug>
 #include <QMetaType>
+#include <QMutex>
 #include <QThread>
+#include <QWaitCondition>
 
 #include <unordered_map>
 #include <utility>
@@ -24,6 +26,17 @@ struct Database::Shared {
 };
 
 namespace {
+
+struct WriteTurn {
+    QMutex mutex;
+    QWaitCondition released;
+};
+
+WriteTurn& writeTurn()
+{
+    static WriteTurn turn;
+    return turn;
+}
 
 constexpr char kMultiStatementError[] = "Unable to execute multiple statements at a time";
 
@@ -200,6 +213,26 @@ Database Database::open(const QString& path, OpenMode mode, int busyTimeoutMs)
     return result;
 }
 
+void Database::pollWhenBusy(int timeoutMs)
+{
+    if (!isOpen()) return;
+    sqlite3_busy_handler(
+        m_shared->handle,
+        [](void* limit, int waitedMs) -> int {
+            if (waitedMs >= static_cast<int>(reinterpret_cast<qintptr>(limit))) return 0;
+            waitForWriteTurn(1);
+            return 1;
+        },
+        reinterpret_cast<void*>(static_cast<qintptr>(timeoutMs)));
+}
+
+void Database::waitForWriteTurn(int maxMs)
+{
+    WriteTurn& turn = writeTurn();
+    const QMutexLocker lock(&turn.mutex);
+    turn.released.wait(&turn.mutex, static_cast<unsigned long>(qMax(1, maxMs)));
+}
+
 bool Database::isOpen() const
 {
     return m_shared && m_shared->handle;
@@ -250,12 +283,16 @@ bool Database::transaction()
 
 bool Database::commit()
 {
-    return exec(u"COMMIT");
+    const bool done = exec(u"COMMIT");
+    if (done) writeTurn().released.wakeAll();
+    return done;
 }
 
 bool Database::rollback()
 {
-    return exec(u"ROLLBACK");
+    const bool done = exec(u"ROLLBACK");
+    writeTurn().released.wakeAll();
+    return done;
 }
 
 qint64 Database::lastInsertRowId() const

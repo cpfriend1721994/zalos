@@ -34,6 +34,7 @@ namespace {
 
 constexpr qint64 kMb = 1024LL * 1024LL;
 constexpr int kMaxRedirects = 3;
+constexpr int kIndexBusyMs = 5000;
 constexpr int kQueueVersionCurlRetry = 1;
 
 bool hostMatchesDomain(const QString& host, const QString& domain) {
@@ -78,6 +79,23 @@ MediaArchive::MediaArchive(QObject* parent) : QObject(parent) {
     m_statsTimer->setSingleShot(true);
     m_statsTimer->setInterval(3000);
     connect(m_statsTimer, &QTimer::timeout, this, &MediaArchive::refreshStatsAsync);
+}
+
+MediaArchive::MediaArchive(WorkerTag, const QString& accountDir) : m_accountDir(accountDir) {
+    const QString path = indexDatabasePath();
+    if (path.isEmpty() || !QFileInfo::exists(path)) return;
+    m_db = Db::Database::open(path, Db::OpenMode::ReadWrite);
+    if (!m_db.isOpen()) return;
+    Db::Query q(m_db);
+    q.exec(QStringLiteral("PRAGMA synchronous=NORMAL;"));
+    q.exec(QStringLiteral("PRAGMA temp_store=MEMORY;"));
+    m_db.pollWhenBusy(kIndexBusyMs);
+    resetLookupCache();
+}
+
+std::unique_ptr<MediaArchive> MediaArchive::openWorker(const QString& accountDir) {
+    std::unique_ptr<MediaArchive> archive(new MediaArchive(WorkerTag{}, accountDir));
+    return archive->isBound() ? std::move(archive) : nullptr;
 }
 
 MediaArchive::~MediaArchive() {
@@ -256,7 +274,7 @@ bool MediaArchive::openIndexDatabase() {
     Db::Query q(m_db);
     q.exec(QStringLiteral("PRAGMA journal_mode=WAL;"));
     q.exec(QStringLiteral("PRAGMA synchronous=NORMAL;"));
-    q.exec(QStringLiteral("PRAGMA busy_timeout=5000;"));
+    m_db.pollWhenBusy(kIndexBusyMs);
     q.exec(QStringLiteral("PRAGMA temp_store=MEMORY;"));
     q.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS media_items ("
                           "url_hash TEXT PRIMARY KEY, "
@@ -1125,7 +1143,14 @@ QVector<MediaArchive::MediaEntry> MediaArchive::listEntries(const QSet<QString>&
     return out;
 }
 
-int MediaArchive::mergeImportedMedia(const QString& extractedDir, const QString& importedIndexPath) {
+void MediaArchive::reloadAfterImport() {
+    if (!isBound()) return;
+    resetLookupCache();
+    refreshStatsAsync();
+}
+
+int MediaArchive::mergeImportedMedia(const QString& extractedDir, const QString& importedIndexPath,
+                                     const std::atomic<bool>* cancel, const std::function<void(qreal)>& progress) {
     if (!isBound() || !QFileInfo::exists(importedIndexPath)) return 0;
     int merged = 0;
     {
@@ -1135,10 +1160,15 @@ int MediaArchive::mergeImportedMedia(const QString& extractedDir, const QString&
             q.exec(QStringLiteral("PRAGMA trusted_schema=OFF;"));
             const bool intact = q.exec(QStringLiteral("PRAGMA quick_check;")) && q.next()
                                 && q.textAt(0) == QLatin1String("ok");
+            const qint64 total = intact && progress && q.exec(QStringLiteral("SELECT COUNT(*) FROM media_items;")) && q.next()
+                                     ? q.int64At(0) : 0;
+            qint64 done = 0;
             if (intact && q.exec(QStringLiteral(
                     "SELECT url_hash, url, msg_id, cli_msg_id, conv_id, kind, local_path, file_name, msg_ts "
                     "FROM media_items;"))) {
                 while (q.next()) {
+                    if (cancel && cancel->load()) break;
+                    if (total > 0) progress(qMin(1.0, qreal(++done) / qreal(total)));
                     const QString uHash = q.textAt(0);
                     const QString url = q.textAt(1);
                     const QString msgId = q.textAt(2);

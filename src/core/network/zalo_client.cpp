@@ -466,7 +466,8 @@ void ZaloClient::wireServices() {
     connect(m_dataTransfer, &Offline::DataTransfer::exportFinished, this, [this](bool, const QString&, const QString& msg) {
         if (!msg.isEmpty()) emit notice(msg);
     });
-    connect(m_dataTransfer, &Offline::DataTransfer::importFinished, this, [this](bool, int, int, const QString& msg) {
+    connect(m_dataTransfer, &Offline::DataTransfer::importFinished, this, [this](bool, int, int mediaAdded, const QString& msg) {
+        if (mediaAdded > 0) emit m_storage->usageChanged();
         if (!msg.isEmpty()) emit notice(msg);
     });
 }
@@ -1460,7 +1461,7 @@ void ZaloClient::onSessionLoginFailed(const QString& reason) {
 }
 
 void ZaloClient::logout(bool clearMedia) {
-    if (m_dataTransfer) m_dataTransfer->cancel();
+    if (m_dataTransfer) m_dataTransfer->cancelAndWait();
     if (clearMedia && m_mediaArchive) m_mediaArchive->clearArchive();
     if (m_mediaArchive) m_mediaArchive->unbindAccount();
     commitPendingRecall();
