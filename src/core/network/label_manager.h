@@ -12,13 +12,13 @@
 
 #include <functional>
 
-#include "service_hooks.h"
+#include "session_service.h"
 
 namespace Zalos::Core::Network {
 
 class ZaloSession;
 
-class LabelManager : public QObject {
+class LabelManager : public SessionService {
     Q_OBJECT
     QML_ANONYMOUS
     Q_PROPERTY(QVariantList labels READ labels NOTIFY labelsChanged FINAL)
@@ -79,9 +79,6 @@ signals:
     void manageOpenChanged();
 
 private:
-    QString t(const QString& vi, const QString& en) const { return m_hooks.tr ? m_hooks.tr(vi, en) : vi; }
-    void notice(const QString& text) const { if (m_hooks.notice) m_hooks.notice(text); }
-    ZaloSession* session() const { return m_hooks.session ? m_hooks.session() : nullptr; }
     QString validateName(const QString& text, int ignoreId) const;
     QJsonArray withAssignment(const QString& convId, int labelId) const;
     void submit(const QJsonArray& next, const QString& okNotice);

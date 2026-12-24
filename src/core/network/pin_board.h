@@ -12,13 +12,13 @@
 
 #include <functional>
 
-#include "service_hooks.h"
+#include "session_service.h"
 
 namespace Zalos::Core::Network {
 
 class ZaloSession;
 
-class PinBoard : public QObject {
+class PinBoard : public SessionService {
     Q_OBJECT
     QML_ANONYMOUS
     Q_PROPERTY(QVariantList pins READ pins NOTIFY pinsChanged FINAL)
@@ -74,10 +74,6 @@ private:
         int limit{0};
         bool loaded{false};
     };
-    QString t(const QString& vi, const QString& en) const { return m_hooks.tr ? m_hooks.tr(vi, en) : vi; }
-    void notice(const QString& text) const { if (m_hooks.notice) m_hooks.notice(text); }
-    QString err(const QString& e, int code) const { return m_hooks.friendlyError ? m_hooks.friendlyError(e, code) : e; }
-    ZaloSession* session() const { return m_hooks.session ? m_hooks.session() : nullptr; }
     bool isGroup(const QString& convId) const { return m_hooks.isGroup && m_hooks.isGroup(convId); }
     void load(const QString& convId, const std::function<void(bool)>& after = {});
     void applyList(const QString& convId, const QJsonObject& data, bool isGroup);

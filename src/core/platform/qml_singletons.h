@@ -19,6 +19,7 @@
 #include "network/message_translator.h"
 #include "network/hidden_chats.h"
 #include "models/poll_view.h"
+#include "models/row_list_model.h"
 #include "models/variant_row_model.h"
 #include "models/selection_set.h"
 #include "models/conversation_shared_model.h"
@@ -279,6 +280,12 @@ struct ShortcutCommandViewForeign {
     QML_FOREIGN(Zalos::Core::Views::ShortcutCommandView)
     QML_NAMED_ELEMENT(ShortcutCommandView)
     QML_UNCREATABLE("Read it from ShortcutGroupView.commands")
+};
+
+struct RowListModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Models::RowListModel)
+    QML_ANONYMOUS
 };
 
 struct OptionListModelForeign {

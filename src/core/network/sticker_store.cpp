@@ -62,7 +62,7 @@ QJsonArray StickerStore::stickerArray(const QJsonValue& data) {
     return {};
 }
 
-StickerStore::StickerStore(Hooks hooks, QObject* parent) : QObject(parent), m_hooks(std::move(hooks)) {
+StickerStore::StickerStore(Hooks hooks, QObject* parent) : SessionService(hooks, parent), m_hooks(std::move(hooks)) {
     m_saveTimer.setSingleShot(true);
     m_saveTimer.setInterval(2000);
     connect(&m_saveTimer, &QTimer::timeout, this, &StickerStore::saveCache);

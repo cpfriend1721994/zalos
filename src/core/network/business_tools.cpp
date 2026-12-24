@@ -17,9 +17,7 @@ namespace Zalos::Core::Network {
 using namespace Detail;
 
 BusinessTools::BusinessTools(Hooks hooks, Platform::UiState* ui, QObject* parent)
-    : QObject(parent), m_hooks(std::move(hooks)), m_ui(ui), m_profileView(new Views::BusinessProfileView(this)) {}
-
-ZaloSession* BusinessTools::session() const { return m_hooks.session ? m_hooks.session() : nullptr; }
+    : SessionService(hooks, parent), m_hooks(std::move(hooks)), m_ui(ui), m_profileView(new Views::BusinessProfileView(this)) {}
 
 QString BusinessTools::myUid() const { return m_hooks.myUid ? m_hooks.myUid() : QString(); }
 
@@ -27,23 +25,17 @@ QString BusinessTools::language() const { return m_hooks.language ? m_hooks.lang
 
 bool BusinessTools::english() const { return language() == QLatin1String("en"); }
 
-QString BusinessTools::L(const QString& vi, const QString& en) const { return m_hooks.tr ? m_hooks.tr(vi, en) : en; }
-
-void BusinessTools::notice(const QString& text) const {
-    if (m_hooks.notice) m_hooks.notice(text);
-}
-
 bool BusinessTools::packageActive() const { return m_hasPackage || m_profileView->pkgId() > 0; }
 
 QString BusinessTools::packageTitle() const {
-    if (!packageActive()) return L("Tài khoản Zalo Cá nhân (Tiêu chuẩn)", "Standard Zalo Account");
-    if (m_packageName.isEmpty()) return L("Tài Khoản zBusiness Chuyên Nghiệp", "zBusiness Pro Account");
+    if (!packageActive()) return t("Tài khoản Zalo Cá nhân (Tiêu chuẩn)", "Standard Zalo Account");
+    if (m_packageName.isEmpty()) return t("Tài Khoản zBusiness Chuyên Nghiệp", "zBusiness Pro Account");
     return m_packageName;
 }
 
 QString BusinessTools::packageSubtitle() const {
-    if (packageActive()) return L("Đang hoạt động • Bộ công cụ bán hàng & chăm sóc khách hàng tối ưu", "Active • Full sales and CRM toolkit");
-    return L("Chưa đăng ký gói zBusiness • Nâng cấp để mở rộng tính năng kinh doanh", "No active zBusiness package • Upgrade for business tools");
+    if (packageActive()) return t("Đang hoạt động • Bộ công cụ bán hàng & chăm sóc khách hàng tối ưu", "Active • Full sales and CRM toolkit");
+    return t("Chưa đăng ký gói zBusiness • Nâng cấp để mở rộng tính năng kinh doanh", "No active zBusiness package • Upgrade for business tools");
 }
 
 QStringList BusinessTools::autoReplyScopeLabels() const {
@@ -76,7 +68,7 @@ QPair<qint64, qint64> BusinessTools::autoReplyWindow(bool allDay, int startMinut
 bool BusinessTools::autoReplyRangeValid(bool allDay, int startMinute, int endMinute) const {
     if (allDay) return true;
     if (startMinute < 0 || endMinute < 0 || startMinute >= 24 * 60 || endMinute >= 24 * 60 || startMinute == endMinute) {
-        notice(L("Thời gian kết thúc phải khác thời gian bắt đầu.", "End time must be different from start time."));
+        notice(t("Thời gian kết thúc phải khác thời gian bắt đầu.", "End time must be different from start time."));
         return false;
     }
     return true;
@@ -181,15 +173,15 @@ int BusinessTools::totalProductCount() const {
 bool BusinessTools::checkCanCreateCatalog() {
     const int limit = limitTotalCatalogs();
     if (catalogCount() < limit) return true;
-    emit limitReached(L("Không thể tạo danh mục", "Unable to create new catalog"),
-                      L("Đã đạt giới hạn %1 danh mục. Vui lòng xóa danh mục không sử dụng và thử lại.",
+    emit limitReached(t("Không thể tạo danh mục", "Unable to create new catalog"),
+                      t("Đã đạt giới hạn %1 danh mục. Vui lòng xóa danh mục không sử dụng và thử lại.",
                          "Exceed the limit of %1 catalogs. Please remove the unnecessary ones, then try again.").arg(limit));
     return false;
 }
 
 bool BusinessTools::checkCanDeleteCatalog() {
     if (catalogCount() > 1) return true;
-    notice(L("Không thể xóa. Vui lòng giữ lại ít nhất 1 danh mục.", "Unable to delete. Please keep at least 1 catalog."));
+    notice(t("Không thể xóa. Vui lòng giữ lại ít nhất 1 danh mục.", "Unable to delete. Please keep at least 1 catalog."));
     return false;
 }
 
@@ -198,8 +190,8 @@ bool BusinessTools::checkCanCreateProduct(const QString& catalogId) {
     const int total = totalProductCount();
     const int totalLimit = limitTotalProducts();
     if (total > 0 && total >= totalLimit) {
-        emit limitReached(L("Không thể thêm sản phẩm", "Unable to add new product"),
-                          L("Đã đạt giới hạn %1 sản phẩm. Vui lòng xóa sản phẩm không sử dụng và thử lại.",
+        emit limitReached(t("Không thể thêm sản phẩm", "Unable to add new product"),
+                          t("Đã đạt giới hạn %1 sản phẩm. Vui lòng xóa sản phẩm không sử dụng và thử lại.",
                              "Exceed the limit of %1 products. Please remove the unnecessary ones, then try again.").arg(totalLimit));
         return false;
     }
@@ -213,8 +205,8 @@ bool BusinessTools::checkCanCreateProduct(const QString& catalogId) {
     }
     const int perCatalog = limitProductsPerCatalog();
     if (inCatalog >= perCatalog) {
-        emit limitReached(L("Không thể thêm sản phẩm", "Unable to add new product"),
-                          L("Đã đạt giới hạn %1 sản phẩm mỗi danh mục. Vui lòng xóa sản phẩm không sử dụng và thử lại.",
+        emit limitReached(t("Không thể thêm sản phẩm", "Unable to add new product"),
+                          t("Đã đạt giới hạn %1 sản phẩm mỗi danh mục. Vui lòng xóa sản phẩm không sử dụng và thử lại.",
                              "Exceed the limit of %1 products per catalog. Please remove the unnecessary ones, then try again.").arg(perCatalog));
         return false;
     }
@@ -227,7 +219,7 @@ bool BusinessTools::productFieldsValid(const QString& name, const QString& price
         if (ch.isDigit()) ++digits;
     }
     if (name.size() > limitProductName() || description.size() > limitDescription() || digits > limitPriceDigits()) {
-        notice(L("Bạn đã nhập quá số kí tự cho phép", "Exceed character limit"));
+        notice(t("Bạn đã nhập quá số kí tự cho phép", "Exceed character limit"));
         return false;
     }
     return true;
@@ -267,12 +259,12 @@ bool BusinessTools::addProductPhoto(const QString& fileUrl) {
     const QFileInfo info(path);
     static const QStringList kExts{QStringLiteral("png"), QStringLiteral("jpg"), QStringLiteral("jpeg"), QStringLiteral("gif")};
     if (path.isEmpty() || !info.isFile() || !kExts.contains(info.suffix().toLower())) {
-        notice(L("Vui lòng chọn ảnh PNG, JPG hoặc GIF.", "Please choose a PNG, JPG or GIF photo."));
+        notice(t("Vui lòng chọn ảnh PNG, JPG hoặc GIF.", "Please choose a PNG, JPG or GIF photo."));
         return false;
     }
     const qint64 limit = limitPhotoSize();
     if (info.size() <= 0 || info.size() > limit) {
-        notice(L("Ảnh vượt quá dung lượng cho phép (%1mb).", "Photo size exceeds the uploading limit (%1mb).")
+        notice(t("Ảnh vượt quá dung lượng cho phép (%1mb).", "Photo size exceeds the uploading limit (%1mb).")
                    .arg(qMax<qint64>(1, limit / (1024 * 1024))));
         return false;
     }
@@ -346,11 +338,11 @@ QString BusinessTools::catalogShareLink(const QString& catalogId) const {
 void BusinessTools::copyCatalogLink(const QString& catalogId) {
     const QString link = catalogShareLink(catalogId);
     if (link.isEmpty()) {
-        notice(L("Danh mục này chưa có liên kết chia sẻ.", "This catalog has no share link yet."));
+        notice(t("Danh mục này chưa có liên kết chia sẻ.", "This catalog has no share link yet."));
         return;
     }
     if (m_hooks.copyText) m_hooks.copyText(link);
-    notice(L("Đã sao chép", "Copied"));
+    notice(t("Đã sao chép", "Copied"));
 }
 
 void BusinessTools::loadForTab(const QString& tab) {
@@ -419,7 +411,7 @@ void BusinessTools::loadProfile() {
         if (!self || self->m_generation != sessionGen) return;
         self->m_loading = false;
         if (!ok) {
-            if (code != 0) self->notice(self->m_hooks.friendlyError(err, code));
+            if (code != 0) self->notice(self->err(err, code));
             emit self->dataChanged();
             return;
         }
@@ -485,10 +477,10 @@ void BusinessTools::registerCatalogThenLoad(quint64 gen) {
         if (!self || gen != self->m_catalogLoadGen || self->m_generation != sessionGen) return;
         if (!ok) {
             if (code == kCatalogRegisterUnavailableErr) {
-                self->failCatalogLoad(self->L("Tính năng hiện đang không khả dụng, vui lòng thử lại sau.",
+                self->failCatalogLoad(self->t("Tính năng hiện đang không khả dụng, vui lòng thử lại sau.",
                                                "This feature is not available right now, please retry later."));
             } else {
-                self->failCatalogLoad(self->m_hooks.friendlyError(err, code));
+                self->failCatalogLoad(self->err(err, code));
             }
             return;
         }
@@ -518,7 +510,7 @@ void BusinessTools::fetchCatalogPage(int page, QVariantList collected, quint64 g
                 self->fetchCatalogPage(0, {}, gen);
                 return;
             }
-            self->failCatalogLoad(self->m_hooks.friendlyError(err, code));
+            self->failCatalogLoad(self->err(err, code));
             return;
         }
         const QJsonObject obj = data.toObject();
@@ -600,7 +592,7 @@ void BusinessTools::fetchProductPage(const QString& catalogId, int page, const Q
         if (!ok) {
             self->m_loading = false;
             if (page > 0) self->applyProducts(collected, catalogId);
-            else self->notice(self->m_hooks.friendlyError(err, code));
+            else self->notice(self->err(err, code));
             emit self->dataChanged();
             return;
         }
@@ -651,7 +643,7 @@ void BusinessTools::createCatalog(const QString& name) {
     if (trimmed.isEmpty() || !session()) return;
     if (!checkCanCreateCatalog()) return;
     if (trimmed.size() > limitCatalogName()) {
-        notice(L("Bạn đã nhập quá số kí tự cho phép", "Exceed character limit"));
+        notice(t("Bạn đã nhập quá số kí tự cho phép", "Exceed character limit"));
         return;
     }
     QPointer<BusinessTools> self(this);
@@ -659,12 +651,12 @@ void BusinessTools::createCatalog(const QString& name) {
     session()->createCatalog(trimmed, [self, sessionGen](bool ok, const QJsonValue& data, const QString& err, int code) {
         if (!self || self->m_generation != sessionGen) return;
         if (!ok) {
-            self->notice(self->m_hooks.friendlyError(err, code));
+            self->notice(self->err(err, code));
             return;
         }
         const QString createdId = idOf(data.toObject().value(QLatin1String("item")).toObject().value(QLatin1String("id")));
         if (!createdId.isEmpty()) self->m_selectedCatalogId = createdId;
-        self->notice(self->L("Đã tạo danh mục sản phẩm", "Catalog created"));
+        self->notice(self->t("Đã tạo danh mục sản phẩm", "Catalog created"));
         self->loadCatalogs();
     });
 }
@@ -677,11 +669,11 @@ void BusinessTools::deleteCatalog(const QString& catalogId) {
     session()->deleteCatalog(catalogId, [self, sessionGen, catalogId](bool ok, const QJsonValue&, const QString& err, int code) {
         if (!self || self->m_generation != sessionGen) return;
         if (!ok) {
-            self->notice(self->m_hooks.friendlyError(err, code));
+            self->notice(self->err(err, code));
             return;
         }
         if (self->m_selectedCatalogId == catalogId) self->m_selectedCatalogId.clear();
-        self->notice(self->L("Đã xóa danh mục", "Catalog deleted"));
+        self->notice(self->t("Đã xóa danh mục", "Catalog deleted"));
         self->loadCatalogs();
     });
 }
@@ -704,7 +696,7 @@ bool BusinessTools::createProduct(const QString& catalogId, const QString& name,
         if (!self || self->m_generation != sessionGen) return;
         if (!ok || !self->session()) {
             self->setSavingProduct(false);
-            self->notice(self->m_hooks.friendlyError(err, code));
+            self->notice(self->err(err, code));
             return;
         }
         self->session()->createProductCatalog(
@@ -713,10 +705,10 @@ bool BusinessTools::createProduct(const QString& catalogId, const QString& name,
                 if (!self || self->m_generation != sessionGen) return;
                 self->setSavingProduct(false);
                 if (!saved) {
-                    self->notice(self->m_hooks.friendlyError(saveErr, saveCode));
+                    self->notice(self->err(saveErr, saveCode));
                     return;
                 }
-                self->notice(self->L("Đã thêm sản phẩm vào danh mục", "Product added to catalog"));
+                self->notice(self->t("Đã thêm sản phẩm vào danh mục", "Product added to catalog"));
                 self->selectCatalog(cid);
             });
     });
@@ -752,7 +744,7 @@ bool BusinessTools::updateProduct(const QString& catalogId, const QString& produ
         if (!self || self->m_generation != sessionGen) return;
         if (!ok || !self->session()) {
             self->setSavingProduct(false);
-            self->notice(self->m_hooks.friendlyError(err, code));
+            self->notice(self->err(err, code));
             return;
         }
         self->session()->updateProductCatalog(
@@ -761,10 +753,10 @@ bool BusinessTools::updateProduct(const QString& catalogId, const QString& produ
                 if (!self || self->m_generation != sessionGen) return;
                 self->setSavingProduct(false);
                 if (!saved) {
-                    self->notice(self->m_hooks.friendlyError(saveErr, saveCode));
+                    self->notice(self->err(saveErr, saveCode));
                     return;
                 }
-                self->notice(self->L("Đã cập nhật sản phẩm", "Product updated"));
+                self->notice(self->t("Đã cập nhật sản phẩm", "Product updated"));
                 self->selectCatalog(cid);
             });
     });
@@ -790,11 +782,11 @@ void BusinessTools::deleteProducts(const QString& catalogId, const QStringList& 
         [self, sessionGen, cid, count](bool ok, const QJsonValue&, const QString& err, int code) {
             if (!self || self->m_generation != sessionGen) return;
             if (!ok) {
-                self->notice(self->m_hooks.friendlyError(err, code));
+                self->notice(self->err(err, code));
                 return;
             }
-            self->notice(count == 1 ? self->L("Đã xóa sản phẩm", "Product deleted")
-                                    : self->L("Đã xóa %1 sản phẩm", "Deleted %1 products").arg(count));
+            self->notice(count == 1 ? self->t("Đã xóa sản phẩm", "Product deleted")
+                                    : self->t("Đã xóa %1 sản phẩm", "Deleted %1 products").arg(count));
             self->selectCatalog(cid);
         });
 }
@@ -817,7 +809,7 @@ void BusinessTools::loadAutoReplies() {
         if (!self || self->m_generation != sessionGen) return;
         self->m_loading = false;
         if (!ok) {
-            self->notice(self->m_hooks.friendlyError(err, code));
+            self->notice(self->err(err, code));
             emit self->dataChanged();
             return;
         }
@@ -860,10 +852,10 @@ void BusinessTools::createAutoReply(const QString& content, bool enable, int sco
         [self, sessionGen](bool ok, const QJsonValue&, const QString& err, int code) {
             if (!self || self->m_generation != sessionGen) return;
             if (!ok) {
-                self->notice(self->m_hooks.friendlyError(err, code));
+                self->notice(self->err(err, code));
                 return;
             }
-            self->notice(self->L("Đã tạo cấu hình trả lời tự động", "Auto reply created"));
+            self->notice(self->t("Đã tạo cấu hình trả lời tự động", "Auto reply created"));
             self->loadAutoReplies();
         });
 }
@@ -892,10 +884,10 @@ void BusinessTools::updateAutoReply(qint64 id, const QString& content, bool enab
         [self, sessionGen](bool ok, const QJsonValue&, const QString& err, int code) {
             if (!self || self->m_generation != sessionGen) return;
             if (!ok) {
-                self->notice(self->m_hooks.friendlyError(err, code));
+                self->notice(self->err(err, code));
                 return;
             }
-            self->notice(self->L("Đã cập nhật cấu hình trả lời tự động", "Auto reply updated"));
+            self->notice(self->t("Đã cập nhật cấu hình trả lời tự động", "Auto reply updated"));
             self->loadAutoReplies();
         });
 }
@@ -907,10 +899,10 @@ void BusinessTools::deleteAutoReply(qint64 id) {
     session()->deleteAutoReply(language(), id, [self, sessionGen](bool ok, const QJsonValue&, const QString& err, int code) {
         if (!self || self->m_generation != sessionGen) return;
         if (!ok) {
-            self->notice(self->m_hooks.friendlyError(err, code));
+            self->notice(self->err(err, code));
             return;
         }
-        self->notice(self->L("Đã xóa cấu hình trả lời tự động", "Auto reply deleted"));
+        self->notice(self->t("Đã xóa cấu hình trả lời tự động", "Auto reply deleted"));
         self->loadAutoReplies();
     });
 }

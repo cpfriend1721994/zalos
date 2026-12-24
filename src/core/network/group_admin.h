@@ -12,13 +12,13 @@
 
 #include <functional>
 
-#include "service_hooks.h"
+#include "session_service.h"
 
 namespace Zalos::Core::Network {
 
 class ZaloSession;
 
-class GroupAdmin : public QObject {
+class GroupAdmin : public SessionService {
     Q_OBJECT
     QML_ANONYMOUS
     Q_PROPERTY(QString groupId READ groupId NOTIFY manageChanged FINAL)
@@ -122,10 +122,6 @@ signals:
     void joinChanged();
 
 private:
-    QString t(const QString& vi, const QString& en) const { return m_hooks.tr ? m_hooks.tr(vi, en) : vi; }
-    QString err(const QString& e, int code) const { return m_hooks.friendlyError ? m_hooks.friendlyError(e, code) : e; }
-    void notice(const QString& text) const { if (m_hooks.notice) m_hooks.notice(text); }
-    ZaloSession* session() const { return m_hooks.session ? m_hooks.session() : nullptr; }
 
     void loadLink();
     bool isAdminOf(const QString& groupId) const;

@@ -317,31 +317,17 @@ void AnnotationStrokes::clear() {
     emit changed();
 }
 
-GifGridModel::GifGridModel(QObject* parent) : QAbstractListModel(parent) {}
+GifGridModel::GifGridModel(QObject* parent) : RowListModel(parent) {}
 
-int GifGridModel::rowCount(const QModelIndex& parent) const {
-    return parent.isValid() || !m_active ? 0 : static_cast<int>(m_items.size());
-}
-
-QVariant GifGridModel::data(const QModelIndex& index, int role) const {
-    if (!m_active || !index.isValid() || index.row() < 0 || index.row() >= m_items.size()) return {};
-    const Entry& entry = m_items.at(index.row());
-    switch (role) {
-    case GifIdRole: return entry.gifId;
-    case PreviewRole: return entry.preview;
-    case UrlRole: return entry.url;
-    case GifWidthRole: return entry.width;
-    case GifHeightRole: return entry.height;
-    default: return {};
-    }
-}
-
-QHash<int, QByteArray> GifGridModel::roleNames() const {
-    return {{GifIdRole, QByteArrayLiteral("gifId")},
-            {PreviewRole, QByteArrayLiteral("preview")},
-            {UrlRole, QByteArrayLiteral("url")},
-            {GifWidthRole, QByteArrayLiteral("gifWidth")},
-            {GifHeightRole, QByteArrayLiteral("gifHeight")}};
+std::span<const Models::RowColumn> GifGridModel::columns() const {
+    static constexpr Models::RowColumn kColumns[] = {
+        Models::column<&Entry::gifId>("gifId"),
+        Models::column<&Entry::preview>("preview"),
+        Models::column<&Entry::url>("url"),
+        Models::column<&Entry::width>("gifWidth"),
+        Models::column<&Entry::height>("gifHeight"),
+    };
+    return kColumns;
 }
 
 void GifGridModel::setSource(const QVariantList& value) {
@@ -375,41 +361,22 @@ void GifGridModel::setActive(bool active) {
     if (prevCount != count()) emit countChanged();
 }
 
-StickerGridModel::StickerGridModel(QObject* parent) : QAbstractListModel(parent) {}
+StickerGridModel::StickerGridModel(QObject* parent) : RowListModel(parent) {}
 
-int StickerGridModel::rowCount(const QModelIndex& parent) const {
-    return parent.isValid() || !m_active ? 0 : static_cast<int>(m_items.size());
-}
-
-QVariant StickerGridModel::data(const QModelIndex& index, int role) const {
-    if (!m_active || !index.isValid() || index.row() < 0 || index.row() >= m_items.size()) return {};
-    const Entry& entry = m_items.at(index.row());
-    switch (role) {
-    case StickerIdRole: return entry.stickerId;
-    case CateIdRole: return entry.cateId;
-    case StickerTypeRole: return entry.stickerType;
-    case UrlRole: return entry.url;
-    case AnimatedUrlRole: return entry.animatedUrl;
-    case SpriteUrlRole: return entry.spriteUrl;
-    case FramesRole: return entry.frames;
-    case DurationRole: return entry.duration;
-    case StickerTextRole: return entry.stickerText;
-    case StickerDataRole: return QVariant::fromValue(entry.raw);
-    default: return {};
-    }
-}
-
-QHash<int, QByteArray> StickerGridModel::roleNames() const {
-    return {{StickerIdRole, QByteArrayLiteral("stickerId")},
-            {CateIdRole, QByteArrayLiteral("cateId")},
-            {StickerTypeRole, QByteArrayLiteral("stickerType")},
-            {UrlRole, QByteArrayLiteral("url")},
-            {AnimatedUrlRole, QByteArrayLiteral("animatedUrl")},
-            {SpriteUrlRole, QByteArrayLiteral("spriteUrl")},
-            {FramesRole, QByteArrayLiteral("frames")},
-            {DurationRole, QByteArrayLiteral("duration")},
-            {StickerTextRole, QByteArrayLiteral("stickerText")},
-            {StickerDataRole, QByteArrayLiteral("stickerData")}};
+std::span<const Models::RowColumn> StickerGridModel::columns() const {
+    static constexpr Models::RowColumn kColumns[] = {
+        Models::column<&Entry::stickerId>("stickerId"),
+        Models::column<&Entry::cateId>("cateId"),
+        Models::column<&Entry::stickerType>("stickerType"),
+        Models::column<&Entry::url>("url"),
+        Models::column<&Entry::animatedUrl>("animatedUrl"),
+        Models::column<&Entry::spriteUrl>("spriteUrl"),
+        Models::column<&Entry::frames>("frames"),
+        Models::column<&Entry::duration>("duration"),
+        Models::column<&Entry::stickerText>("stickerText"),
+        Models::column<&Entry::raw>("stickerData"),
+    };
+    return kColumns;
 }
 
 void StickerGridModel::setSource(const QVariantList& value) {
@@ -448,29 +415,16 @@ void StickerGridModel::setActive(bool active) {
     if (prevCount != count()) emit countChanged();
 }
 
-KikiChatModel::KikiChatModel(QObject* parent) : QAbstractListModel(parent) {}
+KikiChatModel::KikiChatModel(QObject* parent) : RowListModel(parent) {}
 
-int KikiChatModel::rowCount(const QModelIndex& parent) const {
-    return parent.isValid() ? 0 : static_cast<int>(m_entries.size());
-}
-
-QVariant KikiChatModel::data(const QModelIndex& index, int role) const {
-    if (!index.isValid() || index.row() < 0 || index.row() >= m_entries.size()) return {};
-    const Entry& entry = m_entries.at(index.row());
-    switch (role) {
-    case IsUserRole: return entry.isUser;
-    case TextRole: return entry.text;
-    case IsNoticeRole: return entry.isNotice;
-    case TemplateTitleRole: return entry.templateTitle;
-    default: return {};
-    }
-}
-
-QHash<int, QByteArray> KikiChatModel::roleNames() const {
-    return {{IsUserRole, QByteArrayLiteral("isUser")},
-            {TextRole, QByteArrayLiteral("text")},
-            {IsNoticeRole, QByteArrayLiteral("isNotice")},
-            {TemplateTitleRole, QByteArrayLiteral("templateTitle")}};
+std::span<const Models::RowColumn> KikiChatModel::columns() const {
+    static constexpr Models::RowColumn kColumns[] = {
+        Models::column<&Entry::isUser>("isUser"),
+        Models::column<&Entry::text>("text"),
+        Models::column<&Entry::isNotice>("isNotice"),
+        Models::column<&Entry::templateTitle>("templateTitle"),
+    };
+    return kColumns;
 }
 
 void KikiChatModel::clear() {
@@ -481,31 +435,17 @@ void KikiChatModel::clear() {
     emit countChanged();
 }
 
-ChatSearchHitModel::ChatSearchHitModel(QObject* parent) : QAbstractListModel(parent) {}
+ChatSearchHitModel::ChatSearchHitModel(QObject* parent) : RowListModel(parent) {}
 
-int ChatSearchHitModel::rowCount(const QModelIndex& parent) const {
-    return parent.isValid() || !m_active ? 0 : static_cast<int>(m_hits.size());
-}
-
-QVariant ChatSearchHitModel::data(const QModelIndex& index, int role) const {
-    if (!m_active || !index.isValid() || index.row() < 0 || index.row() >= m_hits.size()) return {};
-    const Entry& entry = m_hits.at(index.row());
-    switch (role) {
-    case MsgIdRole: return entry.msgId;
-    case AvatarRole: return entry.avatar;
-    case SenderNameRole: return entry.senderName;
-    case TextRole: return entry.text;
-    case TsRole: return entry.ts;
-    default: return {};
-    }
-}
-
-QHash<int, QByteArray> ChatSearchHitModel::roleNames() const {
-    return {{MsgIdRole, QByteArrayLiteral("msgId")},
-            {AvatarRole, QByteArrayLiteral("avatar")},
-            {SenderNameRole, QByteArrayLiteral("senderName")},
-            {TextRole, QByteArrayLiteral("text")},
-            {TsRole, QByteArrayLiteral("ts")}};
+std::span<const Models::RowColumn> ChatSearchHitModel::columns() const {
+    static constexpr Models::RowColumn kColumns[] = {
+        Models::column<&Entry::msgId>("msgId"),
+        Models::column<&Entry::avatar>("avatar"),
+        Models::column<&Entry::senderName>("senderName"),
+        Models::column<&Entry::text>("text"),
+        Models::column<&Entry::ts>("ts"),
+    };
+    return kColumns;
 }
 
 void ChatSearchHitModel::setActive(bool active) {

@@ -124,7 +124,7 @@ QVector<int> diffGroupTileRoles(const GroupCallTileItem& a, const GroupCallTileI
 
 }
 
-GroupCallTileModel::GroupCallTileModel(QObject* parent) : QAbstractListModel(parent) {
+GroupCallTileModel::GroupCallTileModel(QObject* parent) : RowListModel(parent) {
     m_clock.start();
     m_speakerChangeMs = -kSpeakerSwitchGapMs;
     m_speakerTimer = new QTimer(this);
@@ -132,42 +132,20 @@ GroupCallTileModel::GroupCallTileModel(QObject* parent) : QAbstractListModel(par
     connect(m_speakerTimer, &QTimer::timeout, this, [this] { maybeSwitchSpeaker(); });
 }
 
-int GroupCallTileModel::rowCount(const QModelIndex& parent) const {
-    return parent.isValid() ? 0 : static_cast<int>(m_items.size());
-}
-
-QVariant GroupCallTileModel::data(const QModelIndex& index, int role) const {
-    if (!index.isValid() || index.row() < 0 || index.row() >= m_items.size()) return {};
-    const GroupCallTileItem& item = m_items.at(index.row());
-    switch (role) {
-    case SidRole: return item.sid;
-    case NameRole: return item.name;
-    case AvatarRole: return item.avatar;
-    case HasVideoRole: return item.hasVideo;
-    case CamOffRole: return item.camOff;
-    case SharedRole: return item.shared;
-    case MemberStateRole: return item.memberState;
-    case MutedRole: return item.muted;
-    case StripIndexRole: return item.stripIndex;
-    case SpeakingRole: return item.speaking;
-    default: return {};
-    }
-}
-
-QHash<int, QByteArray> GroupCallTileModel::roleNames() const {
-    static const QHash<int, QByteArray> kRoles{
-        {SidRole, "sid"},
-        {NameRole, "name"},
-        {AvatarRole, "avatar"},
-        {HasVideoRole, "hasVideo"},
-        {CamOffRole, "camOff"},
-        {SharedRole, "shared"},
-        {MemberStateRole, "memberState"},
-        {MutedRole, "muted"},
-        {StripIndexRole, "stripIndex"},
-        {SpeakingRole, "speaking"}
+std::span<const Models::RowColumn> GroupCallTileModel::columns() const {
+    static constexpr Models::RowColumn kColumns[] = {
+        Models::column<&GroupCallTileItem::sid>("sid"),
+        Models::column<&GroupCallTileItem::name>("name"),
+        Models::column<&GroupCallTileItem::avatar>("avatar"),
+        Models::column<&GroupCallTileItem::hasVideo>("hasVideo"),
+        Models::column<&GroupCallTileItem::camOff>("camOff"),
+        Models::column<&GroupCallTileItem::shared>("shared"),
+        Models::column<&GroupCallTileItem::memberState>("memberState"),
+        Models::column<&GroupCallTileItem::muted>("muted"),
+        Models::column<&GroupCallTileItem::stripIndex>("stripIndex"),
+        Models::column<&GroupCallTileItem::speaking>("speaking"),
     };
-    return kRoles;
+    return kColumns;
 }
 
 int GroupCallTileModel::focusSid() const {

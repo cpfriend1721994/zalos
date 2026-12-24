@@ -13,7 +13,7 @@
 
 #include <functional>
 
-#include "service_hooks.h"
+#include "session_service.h"
 #include "views/business_views.h"
 #include "views/view_list_pool.h"
 
@@ -25,7 +25,7 @@ namespace Zalos::Core::Network {
 
 class ZaloSession;
 
-class BusinessTools : public QObject {
+class BusinessTools : public SessionService {
     Q_OBJECT
     QML_ANONYMOUS
     Q_PROPERTY(QString tab READ tab WRITE setTab NOTIFY tabChanged FINAL)
@@ -156,12 +156,9 @@ signals:
     void limitReached(const QString& title, const QString& message);
 
 private:
-    ZaloSession* session() const;
     QString myUid() const;
     QString language() const;
     bool english() const;
-    QString L(const QString& vi, const QString& en) const;
-    void notice(const QString& text) const;
     void showTab(const QString& tab);
     void loadForTab(const QString& tab);
     void fetchCatalogPage(int page, QVariantList collected, quint64 gen);

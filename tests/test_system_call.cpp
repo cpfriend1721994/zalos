@@ -160,6 +160,15 @@ private slots:
         s.remove("render/hardwareFailed");
     }
 
+    void testGroupCallTilesKeepTheirRoles() {
+        const Zalos::Core::Call::GroupCallTileModel tiles;
+        const QHash<int, QByteArray> names = tiles.roleNames();
+        QByteArrayList ordered;
+        for (int role = Qt::UserRole + 1; names.contains(role); ++role) ordered.append(names.value(role));
+        QCOMPARE(ordered.size(), names.size());
+        QCOMPARE(ordered.join(' '), QByteArray("sid name avatar hasVideo camOff shared memberState muted stripIndex speaking"));
+    }
+
     void testCallBridgeDefersMediaDevices() {
         using Zalos::Core::Call::CallBridge;
         CallBridge bridge(nullptr);

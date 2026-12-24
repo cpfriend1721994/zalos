@@ -347,43 +347,6 @@ void SocialViews::setForwardTargets(const QVariantList& rows) {
     emit forwardTargetsChanged();
 }
 
-struct ModelDiff {
-    template <typename Model, typename Entry, typename DiffFn>
-    static bool apply(Model* model, QList<Entry>& cur, QList<Entry> next, DiffFn diffRoles) {
-        if (cur.isEmpty() && next.isEmpty()) return false;
-        const qsizetype prevCount = cur.size();
-        bool usedReset = false;
-        Models::ListDiffOps<Entry> ops;
-        ops.reset = [model, &cur, &usedReset](QList<Entry>&& value) {
-            usedReset = true;
-            model->beginResetModel();
-            cur = std::move(value);
-            model->endResetModel();
-        };
-        ops.removeRows = [model](int first, int last, const std::function<void()>& mutate) {
-            model->beginRemoveRows(QModelIndex(), first, last);
-            mutate();
-            model->endRemoveRows();
-        };
-        ops.moveRow = [model](int from, int to, const std::function<void()>& mutate) {
-            model->beginMoveRows(QModelIndex(), from, from, QModelIndex(), to);
-            mutate();
-            model->endMoveRows();
-        };
-        ops.insertRows = [model](int first, int last, const std::function<void()>& mutate) {
-            model->beginInsertRows(QModelIndex(), first, last);
-            mutate();
-            model->endInsertRows();
-        };
-        ops.changed = [model](int row, const QList<int>& roles) {
-            emit model->dataChanged(model->index(row), model->index(row), roles);
-        };
-        Models::applyKeyedListDiff(cur, std::move(next), diffRoles, ops);
-        if (cur.size() != prevCount) emit model->countChanged();
-        return !usedReset;
-    }
-};
-
 NameFilterProxyModel::NameFilterProxyModel(QObject* parent) : QSortFilterProxyModel(parent) {
     setDynamicSortFilter(true);
     connect(this, &QAbstractItemModel::rowsInserted, this, &NameFilterProxyModel::syncCount);
@@ -494,36 +457,21 @@ void RowLimitProxyModel::syncCount() {
 }
 
 LabelCandidateModel::LabelCandidateModel(QObject* parent)
-    : QAbstractListModel(parent),
+    : RowListModel(parent),
       m_filtered(new NameFilterProxyModel(this)) {
     m_filtered->setSourceModel(this);
 }
 
-int LabelCandidateModel::rowCount(const QModelIndex& parent) const {
-    return parent.isValid() ? 0 : static_cast<int>(m_rows.size());
-}
-
-QVariant LabelCandidateModel::data(const QModelIndex& index, int role) const {
-    if (!index.isValid() || index.row() < 0 || index.row() >= m_rows.size()) return {};
-    const Entry& row = m_rows.at(index.row());
-    switch (role) {
-    case ConvIdRole: return row.id;
-    case ConvNameRole: return row.name;
-    case ConvAvatarRole: return row.avatar;
-    case ConvIsGroupRole: return row.isGroup;
-    case LabelIdRole: return row.labelId;
-    case FoldedNameRole: return row.foldedName;
-    default: return {};
-    }
-}
-
-QHash<int, QByteArray> LabelCandidateModel::roleNames() const {
-    return {{ConvIdRole, QByteArrayLiteral("convId")},
-            {ConvNameRole, QByteArrayLiteral("convName")},
-            {ConvAvatarRole, QByteArrayLiteral("convAvatar")},
-            {ConvIsGroupRole, QByteArrayLiteral("convIsGroup")},
-            {LabelIdRole, QByteArrayLiteral("labelId")},
-            {FoldedNameRole, QByteArrayLiteral("foldedName")}};
+std::span<const Models::RowColumn> LabelCandidateModel::columns() const {
+    static constexpr Models::RowColumn kColumns[] = {
+        Models::column<&Entry::id>("convId"),
+        Models::column<&Entry::name>("convName"),
+        Models::column<&Entry::avatar>("convAvatar"),
+        Models::column<&Entry::isGroup>("convIsGroup"),
+        Models::column<&Entry::labelId>("labelId"),
+        Models::column<&Entry::foldedName>("foldedName"),
+    };
+    return kColumns;
 }
 
 void LabelCandidateModel::setRows(const QVariantList& rows) {
@@ -540,14 +488,7 @@ void LabelCandidateModel::setRows(const QVariantList& rows) {
         entry.foldedName = Models::foldForSearch(entry.name);
         next.append(std::move(entry));
     }
-    ModelDiff::apply(this, m_rows, std::move(next), [](const Entry& a, const Entry& b) {
-        QList<int> roles;
-        if (a.name != b.name) roles << ConvNameRole << FoldedNameRole;
-        if (a.avatar != b.avatar) roles << ConvAvatarRole;
-        if (a.isGroup != b.isGroup) roles << ConvIsGroupRole;
-        if (a.labelId != b.labelId) roles << LabelIdRole;
-        return roles;
-    });
+    applyRows(m_rows, std::move(next));
 }
 
 void LabelCandidateModel::clear() {
@@ -564,36 +505,21 @@ QStringList LabelCandidateModel::idsForLabel(int labelId) const {
 }
 
 GroupInviteModel::GroupInviteModel(QObject* parent)
-    : QAbstractListModel(parent),
+    : RowListModel(parent),
       m_filtered(new NameFilterProxyModel(this)) {
     m_filtered->setSourceModel(this);
 }
 
-int GroupInviteModel::rowCount(const QModelIndex& parent) const {
-    return parent.isValid() ? 0 : static_cast<int>(m_rows.size());
-}
-
-QVariant GroupInviteModel::data(const QModelIndex& index, int role) const {
-    if (!index.isValid() || index.row() < 0 || index.row() >= m_rows.size()) return {};
-    const Entry& row = m_rows.at(index.row());
-    switch (role) {
-    case GroupIdRole: return row.id;
-    case GroupNameRole: return row.name;
-    case GroupAvatarRole: return row.avatar;
-    case GroupMemberCountRole: return row.memberCount;
-    case GroupIsMemberRole: return row.isMember;
-    case FoldedNameRole: return row.foldedName;
-    default: return {};
-    }
-}
-
-QHash<int, QByteArray> GroupInviteModel::roleNames() const {
-    return {{GroupIdRole, QByteArrayLiteral("groupId")},
-            {GroupNameRole, QByteArrayLiteral("groupName")},
-            {GroupAvatarRole, QByteArrayLiteral("groupAvatar")},
-            {GroupMemberCountRole, QByteArrayLiteral("groupMemberCount")},
-            {GroupIsMemberRole, QByteArrayLiteral("groupIsMember")},
-            {FoldedNameRole, QByteArrayLiteral("foldedName")}};
+std::span<const Models::RowColumn> GroupInviteModel::columns() const {
+    static constexpr Models::RowColumn kColumns[] = {
+        Models::column<&Entry::id>("groupId"),
+        Models::column<&Entry::name>("groupName"),
+        Models::column<&Entry::avatar>("groupAvatar"),
+        Models::column<&Entry::memberCount>("groupMemberCount"),
+        Models::column<&Entry::isMember>("groupIsMember"),
+        Models::column<&Entry::foldedName>("foldedName"),
+    };
+    return kColumns;
 }
 
 void GroupInviteModel::setRows(const QVariantList& rows) {
@@ -610,45 +536,24 @@ void GroupInviteModel::setRows(const QVariantList& rows) {
         entry.foldedName = Models::foldForSearch(entry.name);
         next.append(std::move(entry));
     }
-    ModelDiff::apply(this, m_rows, std::move(next), [](const Entry& a, const Entry& b) {
-        QList<int> roles;
-        if (a.name != b.name) roles << GroupNameRole << FoldedNameRole;
-        if (a.avatar != b.avatar) roles << GroupAvatarRole;
-        if (a.memberCount != b.memberCount) roles << GroupMemberCountRole;
-        if (a.isMember != b.isMember) roles << GroupIsMemberRole;
-        return roles;
-    });
+    applyRows(m_rows, std::move(next));
 }
 
 void GroupInviteModel::clear() {
     setRows({});
 }
 
-LocalPeopleModel::LocalPeopleModel(QObject* parent) : QAbstractListModel(parent) {}
+LocalPeopleModel::LocalPeopleModel(QObject* parent) : RowListModel(parent) {}
 
-int LocalPeopleModel::rowCount(const QModelIndex& parent) const {
-    return parent.isValid() ? 0 : static_cast<int>(m_rows.size());
-}
-
-QVariant LocalPeopleModel::data(const QModelIndex& index, int role) const {
-    if (!index.isValid() || index.row() < 0 || index.row() >= m_rows.size()) return {};
-    const Entry& row = m_rows.at(index.row());
-    switch (role) {
-    case UidRole: return row.id;
-    case NameRole: return row.name;
-    case AvatarRole: return row.avatar;
-    case IsFriendRole: return row.isFriend;
-    case SubtitleRole: return row.subtitle;
-    default: return {};
-    }
-}
-
-QHash<int, QByteArray> LocalPeopleModel::roleNames() const {
-    return {{UidRole, QByteArrayLiteral("uid")},
-            {NameRole, QByteArrayLiteral("name")},
-            {AvatarRole, QByteArrayLiteral("avatar")},
-            {IsFriendRole, QByteArrayLiteral("isFriend")},
-            {SubtitleRole, QByteArrayLiteral("subtitle")}};
+std::span<const Models::RowColumn> LocalPeopleModel::columns() const {
+    static constexpr Models::RowColumn kColumns[] = {
+        Models::column<&Entry::id>("uid"),
+        Models::column<&Entry::name>("name"),
+        Models::column<&Entry::avatar>("avatar"),
+        Models::column<&Entry::isFriend>("isFriend"),
+        Models::column<&Entry::subtitle>("subtitle"),
+    };
+    return kColumns;
 }
 
 void LocalPeopleModel::setRows(const QVariantList& rows) {
@@ -666,14 +571,7 @@ void LocalPeopleModel::setRows(const QVariantList& rows) {
         entry.subtitle = map.value(QStringLiteral("subtitle")).toString();
         next.append(std::move(entry));
     }
-    ModelDiff::apply(this, m_rows, std::move(next), [](const Entry& a, const Entry& b) {
-        QList<int> roles;
-        if (a.name != b.name) roles << NameRole;
-        if (a.avatar != b.avatar) roles << AvatarRole;
-        if (a.isFriend != b.isFriend) roles << IsFriendRole;
-        if (a.subtitle != b.subtitle) roles << SubtitleRole;
-        return roles;
-    });
+    applyRows(m_rows, std::move(next));
 }
 
 void LocalPeopleModel::clear() {
@@ -681,33 +579,20 @@ void LocalPeopleModel::clear() {
 }
 
 ProfileGroupModel::ProfileGroupModel(QObject* parent)
-    : QAbstractListModel(parent),
+    : RowListModel(parent),
       m_limited(new RowLimitProxyModel(this)) {
     m_limited->setSourceModel(this);
     connect(m_limited, &RowLimitProxyModel::maxRowsChanged, this, &ProfileGroupModel::maxRowsChanged);
 }
 
-int ProfileGroupModel::rowCount(const QModelIndex& parent) const {
-    return parent.isValid() ? 0 : static_cast<int>(m_rows.size());
-}
-
-QVariant ProfileGroupModel::data(const QModelIndex& index, int role) const {
-    if (!index.isValid() || index.row() < 0 || index.row() >= m_rows.size()) return {};
-    const Entry& row = m_rows.at(index.row());
-    switch (role) {
-    case GroupIdRole: return row.id;
-    case GroupNameRole: return row.name;
-    case GroupAvatarRole: return row.avatar;
-    case GroupMemberCountRole: return row.memberCount;
-    default: return {};
-    }
-}
-
-QHash<int, QByteArray> ProfileGroupModel::roleNames() const {
-    return {{GroupIdRole, QByteArrayLiteral("groupId")},
-            {GroupNameRole, QByteArrayLiteral("groupName")},
-            {GroupAvatarRole, QByteArrayLiteral("groupAvatar")},
-            {GroupMemberCountRole, QByteArrayLiteral("groupMemberCount")}};
+std::span<const Models::RowColumn> ProfileGroupModel::columns() const {
+    static constexpr Models::RowColumn kColumns[] = {
+        Models::column<&Entry::id>("groupId"),
+        Models::column<&Entry::name>("groupName"),
+        Models::column<&Entry::avatar>("groupAvatar"),
+        Models::column<&Entry::memberCount>("groupMemberCount"),
+    };
+    return kColumns;
 }
 
 void ProfileGroupModel::setRows(const QVariantList& rows) {
@@ -724,13 +609,7 @@ void ProfileGroupModel::setRows(const QVariantList& rows) {
         entry.memberCount = map.value(QStringLiteral("memberCount")).toInt();
         next.append(std::move(entry));
     }
-    const bool incremental = ModelDiff::apply(this, m_rows, std::move(next), [](const Entry& a, const Entry& b) {
-        QList<int> roles;
-        if (a.name != b.name) roles << GroupNameRole;
-        if (a.avatar != b.avatar) roles << GroupAvatarRole;
-        if (a.memberCount != b.memberCount) roles << GroupMemberCountRole;
-        return roles;
-    });
+    const bool incremental = applyRows(m_rows, std::move(next));
     if (incremental && m_limited->maxRows() > 0) m_limited->refilter();
     emit rowsChanged();
 }
@@ -743,27 +622,15 @@ void ProfileGroupModel::setMaxRows(int maxRows) {
     m_limited->setMaxRows(maxRows);
 }
 
-AvatarHistoryModel::AvatarHistoryModel(QObject* parent) : QAbstractListModel(parent) {}
+AvatarHistoryModel::AvatarHistoryModel(QObject* parent) : RowListModel(parent) {}
 
-int AvatarHistoryModel::rowCount(const QModelIndex& parent) const {
-    return parent.isValid() ? 0 : static_cast<int>(m_rows.size());
-}
-
-QVariant AvatarHistoryModel::data(const QModelIndex& index, int role) const {
-    if (!index.isValid() || index.row() < 0 || index.row() >= m_rows.size()) return {};
-    const Entry& row = m_rows.at(index.row());
-    switch (role) {
-    case PhotoIdRole: return row.id;
-    case ThumbRole: return row.thumb;
-    case UrlRole: return row.url;
-    default: return {};
-    }
-}
-
-QHash<int, QByteArray> AvatarHistoryModel::roleNames() const {
-    return {{PhotoIdRole, QByteArrayLiteral("photoId")},
-            {ThumbRole, QByteArrayLiteral("thumb")},
-            {UrlRole, QByteArrayLiteral("url")}};
+std::span<const Models::RowColumn> AvatarHistoryModel::columns() const {
+    static constexpr Models::RowColumn kColumns[] = {
+        Models::column<&Entry::id>("photoId"),
+        Models::column<&Entry::thumb>("thumb"),
+        Models::column<&Entry::url>("url"),
+    };
+    return kColumns;
 }
 
 void AvatarHistoryModel::setRows(const QVariantList& rows) {
@@ -779,12 +646,7 @@ void AvatarHistoryModel::setRows(const QVariantList& rows) {
         entry.url = map.value(QStringLiteral("url")).toString();
         next.append(std::move(entry));
     }
-    ModelDiff::apply(this, m_rows, std::move(next), [](const Entry& a, const Entry& b) {
-        QList<int> roles;
-        if (a.thumb != b.thumb) roles << ThumbRole;
-        if (a.url != b.url) roles << UrlRole;
-        return roles;
-    });
+    applyRows(m_rows, std::move(next));
     emit rowsChanged();
 }
 

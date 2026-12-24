@@ -43,7 +43,7 @@ QString GroupAdmin::normalizeGroupLink(const QString& url) {
     return m.hasMatch() ? QStringLiteral("https://zalo.me/g/") + m.captured(1) : QString();
 }
 
-GroupAdmin::GroupAdmin(Hooks hooks, QObject* parent) : QObject(parent), m_hooks(std::move(hooks)) {}
+GroupAdmin::GroupAdmin(Hooks hooks, QObject* parent) : SessionService(hooks, parent), m_hooks(std::move(hooks)) {}
 
 bool GroupAdmin::isAdminOf(const QString& groupId) const {
     if (groupId.isEmpty() || !m_hooks.myRole) return false;

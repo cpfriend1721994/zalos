@@ -8,6 +8,8 @@
 #include <QStringList>
 #include <QVariantList>
 
+#include "models/row_list_model.h"
+
 namespace Zalos::Core::Platform {
 class ShortcutMap;
 }
@@ -80,17 +82,12 @@ private:
     QList<ShortcutGroupView*> m_groups;
 };
 
-class OptionListModel : public QAbstractListModel {
+class OptionListModel : public Models::RowListModel {
     Q_OBJECT
-    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
 
 public:
     enum Role { ValueRole = Qt::UserRole + 1, LabelRole, FamilyRole };
     explicit OptionListModel(QObject* parent = nullptr);
-    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
-    QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
-    QHash<int, QByteArray> roleNames() const override;
-    int count() const { return static_cast<int>(m_rows.size()); }
 
     Q_INVOKABLE void clear();
     Q_INVOKABLE void append(const QString& value, const QString& label, const QString& family = QString());
@@ -99,10 +96,11 @@ public:
     Q_INVOKABLE int indexOfValue(const QString& value) const;
     Q_INVOKABLE QString valueAt(int index) const;
 
-signals:
-    void countChanged();
-
 private:
+    int rowTotal() const override { return int(m_rows.size()); }
+    const void* rowAt(int row) const override { return &m_rows.at(row); }
+    std::span<const Models::RowColumn> columns() const override;
+
     struct Row {
         QString value;
         QString label;

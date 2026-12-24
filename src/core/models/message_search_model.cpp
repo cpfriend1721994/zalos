@@ -12,37 +12,24 @@ MessageSearchModel::MessageSearchModel(Provider provider, QObject* parent, int m
                          parent, minLength) {}
 
 MessageSearchModel::MessageSearchModel(Async, AsyncProvider provider, QObject* parent, int minLength)
-    : QAbstractListModel(parent), m_provider(std::move(provider)), m_minLength(qMax(1, minLength)) {
+    : RowListModel(parent), m_provider(std::move(provider)), m_minLength(qMax(1, minLength)) {
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(250);
     connect(&m_debounce, &QTimer::timeout, this, [this]() { run(); });
 }
 
-int MessageSearchModel::rowCount(const QModelIndex& parent) const {
-    return parent.isValid() ? 0 : int(m_hits.size());
-}
-
-QVariant MessageSearchModel::data(const QModelIndex& index, int role) const {
-    if (!index.isValid() || index.row() >= m_hits.size()) return {};
-    const Hit& h = m_hits.at(index.row());
-    switch (role) {
-    case MsgIdRole: return h.msgId;
-    case ConvIdRole: return h.convId;
-    case ConvNameRole: return h.convName;
-    case AvatarRole: return h.avatar;
-    case IsGroupRole: return h.isGroup;
-    case SenderNameRole: return h.senderName;
-    case TextRole: return h.text;
-    case TsRole: return h.ts;
-    default: return {};
-    }
-}
-
-QHash<int, QByteArray> MessageSearchModel::roleNames() const {
-    static const QHash<int, QByteArray> kRoles{
-        {MsgIdRole, "msgId"}, {ConvIdRole, "convId"}, {ConvNameRole, "convName"}, {AvatarRole, "avatar"},
-        {IsGroupRole, "isGroup"}, {SenderNameRole, "senderName"}, {TextRole, "text"}, {TsRole, "ts"}};
-    return kRoles;
+std::span<const RowColumn> MessageSearchModel::columns() const {
+    static constexpr RowColumn kColumns[] = {
+        column<&Hit::msgId>("msgId"),
+        column<&Hit::convId>("convId"),
+        column<&Hit::convName>("convName"),
+        column<&Hit::avatar>("avatar"),
+        column<&Hit::isGroup>("isGroup"),
+        column<&Hit::senderName>("senderName"),
+        column<&Hit::text>("text"),
+        column<&Hit::ts>("ts"),
+    };
+    return kColumns;
 }
 
 void MessageSearchModel::setQuery(const QString& query) {

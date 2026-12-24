@@ -10,21 +10,18 @@
 
 #include "views/chat_suggest_views.h"
 
+#include "models/row_list_model.h"
+
 namespace Zalos::Core::Views {
 
-class DraftAttachmentModel : public QAbstractListModel {
+class DraftAttachmentModel : public Models::RowListModel {
     Q_OBJECT
-    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
 
 public:
     enum Role { UrlRole = Qt::UserRole + 1, NameRole, IsImageRole, IsVideoRole, FileSizeRole };
 
     explicit DraftAttachmentModel(QObject* parent = nullptr);
-    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
-    QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
-    QHash<int, QByteArray> roleNames() const override;
 
-    int count() const { return int(m_items.size()); }
     Q_INVOKABLE void addRow(const QVariantMap& row);
     Q_INVOKABLE void addRows(const QVariantList& rows);
     Q_INVOKABLE void removeAt(int index);
@@ -33,10 +30,11 @@ public:
     Q_INVOKABLE QStringList urls() const;
     Q_INVOKABLE bool isImageAt(int index) const;
 
-signals:
-    void countChanged();
-
 private:
+    int rowTotal() const override { return int(m_items.size()); }
+    const void* rowAt(int row) const override { return &m_items.at(row); }
+    std::span<const Models::RowColumn> columns() const override;
+
     struct Entry {
         QString url;
         QString name;

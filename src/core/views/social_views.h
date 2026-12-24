@@ -13,6 +13,8 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+#include "models/row_list_model.h"
+
 namespace Zalos::Core::Views {
 
 class SocialMemberView : public QObject {
@@ -372,9 +374,8 @@ private:
     int m_count{0};
 };
 
-class LabelCandidateModel : public QAbstractListModel {
+class LabelCandidateModel : public Models::RowListModel {
     Q_OBJECT
-    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
     Q_PROPERTY(Zalos::Core::Views::NameFilterProxyModel* filtered READ filtered CONSTANT FINAL)
 
 public:
@@ -389,21 +390,18 @@ public:
 
     explicit LabelCandidateModel(QObject* parent = nullptr);
 
-    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
-    QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
-    QHash<int, QByteArray> roleNames() const override;
 
-    int count() const { return static_cast<int>(m_rows.size()); }
     NameFilterProxyModel* filtered() const { return m_filtered; }
 
     Q_INVOKABLE void setRows(const QVariantList& rows);
     Q_INVOKABLE void clear();
     Q_INVOKABLE QStringList idsForLabel(int labelId) const;
 
-signals:
-    void countChanged();
-
 private:
+    int rowTotal() const override { return int(m_rows.size()); }
+    const void* rowAt(int row) const override { return &m_rows.at(row); }
+    std::span<const Models::RowColumn> columns() const override;
+
     struct Entry {
         QString id;
         QString name;
@@ -413,14 +411,12 @@ private:
         QString foldedName;
     };
 
-    friend struct ModelDiff;
     QList<Entry> m_rows;
     NameFilterProxyModel* m_filtered{nullptr};
 };
 
-class GroupInviteModel : public QAbstractListModel {
+class GroupInviteModel : public Models::RowListModel {
     Q_OBJECT
-    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
     Q_PROPERTY(Zalos::Core::Views::NameFilterProxyModel* filtered READ filtered CONSTANT FINAL)
 
 public:
@@ -435,20 +431,17 @@ public:
 
     explicit GroupInviteModel(QObject* parent = nullptr);
 
-    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
-    QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
-    QHash<int, QByteArray> roleNames() const override;
 
-    int count() const { return static_cast<int>(m_rows.size()); }
     NameFilterProxyModel* filtered() const { return m_filtered; }
 
     Q_INVOKABLE void setRows(const QVariantList& rows);
     Q_INVOKABLE void clear();
 
-signals:
-    void countChanged();
-
 private:
+    int rowTotal() const override { return int(m_rows.size()); }
+    const void* rowAt(int row) const override { return &m_rows.at(row); }
+    std::span<const Models::RowColumn> columns() const override;
+
     struct Entry {
         QString id;
         QString name;
@@ -458,14 +451,12 @@ private:
         QString foldedName;
     };
 
-    friend struct ModelDiff;
     QList<Entry> m_rows;
     NameFilterProxyModel* m_filtered{nullptr};
 };
 
-class LocalPeopleModel : public QAbstractListModel {
+class LocalPeopleModel : public Models::RowListModel {
     Q_OBJECT
-    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
 
 public:
     enum Role {
@@ -478,19 +469,16 @@ public:
 
     explicit LocalPeopleModel(QObject* parent = nullptr);
 
-    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
-    QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
-    QHash<int, QByteArray> roleNames() const override;
 
-    int count() const { return static_cast<int>(m_rows.size()); }
 
     Q_INVOKABLE void setRows(const QVariantList& rows);
     Q_INVOKABLE void clear();
 
-signals:
-    void countChanged();
-
 private:
+    int rowTotal() const override { return int(m_rows.size()); }
+    const void* rowAt(int row) const override { return &m_rows.at(row); }
+    std::span<const Models::RowColumn> columns() const override;
+
     struct Entry {
         QString id;
         QString name;
@@ -499,14 +487,12 @@ private:
         QString subtitle;
     };
 
-    friend struct ModelDiff;
     QList<Entry> m_rows;
 };
 
-class ProfileGroupModel : public QAbstractListModel {
+class ProfileGroupModel : public Models::RowListModel {
     Q_OBJECT
     Q_PROPERTY(QVariantList rows READ rows WRITE setRows NOTIFY rowsChanged FINAL)
-    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
     Q_PROPERTY(int maxRows READ maxRows WRITE setMaxRows NOTIFY maxRowsChanged FINAL)
     Q_PROPERTY(Zalos::Core::Views::RowLimitProxyModel* limited READ limited CONSTANT FINAL)
 
@@ -520,23 +506,22 @@ public:
 
     explicit ProfileGroupModel(QObject* parent = nullptr);
 
-    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
-    QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
-    QHash<int, QByteArray> roleNames() const override;
 
     QVariantList rows() const { return m_rawRows; }
     void setRows(const QVariantList& rows);
-    int count() const { return static_cast<int>(m_rows.size()); }
     int maxRows() const;
     void setMaxRows(int maxRows);
     RowLimitProxyModel* limited() const { return m_limited; }
 
 signals:
     void rowsChanged();
-    void countChanged();
     void maxRowsChanged();
 
 private:
+    int rowTotal() const override { return int(m_rows.size()); }
+    const void* rowAt(int row) const override { return &m_rows.at(row); }
+    std::span<const Models::RowColumn> columns() const override;
+
     struct Entry {
         QString id;
         QString name;
@@ -544,16 +529,14 @@ private:
         int memberCount{0};
     };
 
-    friend struct ModelDiff;
     QVariantList m_rawRows;
     QList<Entry> m_rows;
     RowLimitProxyModel* m_limited{nullptr};
 };
 
-class AvatarHistoryModel : public QAbstractListModel {
+class AvatarHistoryModel : public Models::RowListModel {
     Q_OBJECT
     Q_PROPERTY(QVariantList rows READ rows WRITE setRows NOTIFY rowsChanged FINAL)
-    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
 
 public:
     enum Role {
@@ -564,26 +547,24 @@ public:
 
     explicit AvatarHistoryModel(QObject* parent = nullptr);
 
-    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
-    QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
-    QHash<int, QByteArray> roleNames() const override;
 
     QVariantList rows() const { return m_rawRows; }
     void setRows(const QVariantList& rows);
-    int count() const { return static_cast<int>(m_rows.size()); }
 
 signals:
     void rowsChanged();
-    void countChanged();
 
 private:
+    int rowTotal() const override { return int(m_rows.size()); }
+    const void* rowAt(int row) const override { return &m_rows.at(row); }
+    std::span<const Models::RowColumn> columns() const override;
+
     struct Entry {
         QString id;
         QString thumb;
         QString url;
     };
 
-    friend struct ModelDiff;
     QVariantList m_rawRows;
     QList<Entry> m_rows;
 };

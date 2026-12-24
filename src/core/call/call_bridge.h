@@ -29,6 +29,8 @@
 #include <functional>
 #include <memory>
 
+#include "models/row_list_model.h"
+
 class QMediaDevices;
 class QProcess;
 class QTcpServer;
@@ -73,10 +75,9 @@ struct GroupCallTileItem {
     bool speaking{false};
 };
 
-class GroupCallTileModel : public QAbstractListModel {
+class GroupCallTileModel : public Models::RowListModel {
     Q_OBJECT
     QML_ANONYMOUS
-    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
     Q_PROPERTY(int featuredIndex READ featuredIndex NOTIFY featuredChanged FINAL)
     Q_PROPERTY(int featuredSid READ featuredSid NOTIFY featuredChanged FINAL)
     Q_PROPERTY(bool featuredHasVideo READ featuredHasVideo NOTIFY featuredChanged FINAL)
@@ -102,11 +103,7 @@ public:
 
     explicit GroupCallTileModel(QObject* parent = nullptr);
 
-    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
-    QVariant data(const QModelIndex& index, int role) const override;
-    QHash<int, QByteArray> roleNames() const override;
 
-    int count() const { return static_cast<int>(m_items.size()); }
     int featuredIndex() const { return m_featuredIndex; }
     int featuredSid() const { return m_featuredSid; }
     bool featuredHasVideo() const { return m_featuredHasVideo; }
@@ -124,11 +121,14 @@ public:
     void noteSpeaking(int sid, bool on);
 
 signals:
-    void countChanged();
     void featuredChanged();
     void layoutChanged();
 
 private:
+    int rowTotal() const override { return int(m_items.size()); }
+    const void* rowAt(int row) const override { return &m_items.at(row); }
+    std::span<const Models::RowColumn> columns() const override;
+
     void updateFeatured();
     void applyStripAndLayout();
     void maybeSwitchSpeaker();

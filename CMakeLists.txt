@@ -189,6 +189,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/models/cloud_items_model.cpp
     src/core/models/variant_row_model.h
     src/core/models/variant_row_model.cpp
+    src/core/models/row_list_model.h
+    src/core/models/row_list_model.cpp
     src/core/models/selection_set.h
     src/core/models/selection_set.cpp
     src/core/models/conversation_shared_model.h
@@ -383,6 +385,7 @@ set(ZALOS_APP_SOURCES
     src/core/platform/screenshot_annotations.cpp
     src/core/network/sticker_store.h
     src/core/network/sticker_store.cpp
+    src/core/network/session_service.h
     src/core/network/pin_board.h
     src/core/network/pin_board.cpp
     src/core/sync/mobile_history_sync.cpp

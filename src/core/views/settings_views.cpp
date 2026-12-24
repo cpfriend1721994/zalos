@@ -121,27 +121,15 @@ void ShortcutLayout::rebuild() {
     emit changed();
 }
 
-OptionListModel::OptionListModel(QObject* parent) : QAbstractListModel(parent) {}
+OptionListModel::OptionListModel(QObject* parent) : RowListModel(parent) {}
 
-int OptionListModel::rowCount(const QModelIndex& parent) const {
-    return parent.isValid() ? 0 : static_cast<int>(m_rows.size());
-}
-
-QVariant OptionListModel::data(const QModelIndex& index, int role) const {
-    if (!index.isValid() || index.row() < 0 || index.row() >= m_rows.size()) return {};
-    const Row& row = m_rows.at(index.row());
-    switch (role) {
-    case ValueRole: return row.value;
-    case LabelRole: return row.label;
-    case FamilyRole: return row.family;
-    }
-    return {};
-}
-
-QHash<int, QByteArray> OptionListModel::roleNames() const {
-    return {{ValueRole, QByteArrayLiteral("value")},
-            {LabelRole, QByteArrayLiteral("label")},
-            {FamilyRole, QByteArrayLiteral("family")}};
+std::span<const Models::RowColumn> OptionListModel::columns() const {
+    static constexpr Models::RowColumn kColumns[] = {
+        Models::column<&Row::value>("value"),
+        Models::column<&Row::label>("label"),
+        Models::column<&Row::family>("family"),
+    };
+    return kColumns;
 }
 
 void OptionListModel::clear() {

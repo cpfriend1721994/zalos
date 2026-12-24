@@ -8,12 +8,13 @@
 
 #include <functional>
 
+#include "row_list_model.h"
+
 namespace Zalos::Core::Models {
 
-class MessageSearchModel : public QAbstractListModel {
+class MessageSearchModel : public RowListModel {
     Q_OBJECT
     QML_ANONYMOUS
-    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
 
 public:
     struct Hit {
@@ -35,20 +36,17 @@ public:
     explicit MessageSearchModel(Provider provider, QObject* parent = nullptr, int minLength = 2);
     MessageSearchModel(Async, AsyncProvider provider, QObject* parent = nullptr, int minLength = 2);
 
-    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
-    QVariant data(const QModelIndex& index, int role) const override;
-    QHash<int, QByteArray> roleNames() const override;
-    int count() const { return int(m_hits.size()); }
 
     Q_INVOKABLE void setQuery(const QString& query);
     Q_INVOKABLE void clear();
     QVariantMap firstHitSummary() const;
     void runNow();
 
-signals:
-    void countChanged();
-
 private:
+    int rowTotal() const override { return int(m_hits.size()); }
+    const void* rowAt(int row) const override { return &m_hits.at(row); }
+    std::span<const RowColumn> columns() const override;
+
     void run(std::function<void()> onDone = {});
     void apply(QVector<Hit>&& hits);
     AsyncProvider m_provider;

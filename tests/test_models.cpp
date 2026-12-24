@@ -19,6 +19,12 @@
 #include "models/message_splitter.h"
 #include "views/chat_suggest_views.h"
 #include "views/message_extra_views.h"
+#include "views/chat_composer_views.h"
+#include "views/media_views.h"
+#include "views/settings_views.h"
+#include "views/social_views.h"
+#include "models/message_search_model.h"
+#include <algorithm>
 
 using namespace Zalos::Core::Models;
 
@@ -110,6 +116,69 @@ class TestModels : public QObject {
     Q_OBJECT
 
 private slots:
+    void testRowListModelsKeepTheirRoles() {
+        const auto namesOf = [](const QAbstractListModel& model) {
+            const QHash<int, QByteArray> names = model.roleNames();
+            QList<int> roles = names.keys();
+            std::sort(roles.begin(), roles.end());
+            QByteArrayList out;
+            for (int i = 0; i < roles.size(); ++i) {
+                if (roles.at(i) != Qt::UserRole + 1 + i) return QByteArray("gap");
+                out.append(names.value(roles.at(i)));
+            }
+            return out.join(' ');
+        };
+        QCOMPARE(namesOf(Zalos::Core::Views::LabelCandidateModel()), QByteArray("convId convName convAvatar convIsGroup labelId foldedName"));
+        QCOMPARE(namesOf(Zalos::Core::Views::GroupInviteModel()), QByteArray("groupId groupName groupAvatar groupMemberCount groupIsMember foldedName"));
+        QCOMPARE(namesOf(Zalos::Core::Views::LocalPeopleModel()), QByteArray("uid name avatar isFriend subtitle"));
+        QCOMPARE(namesOf(Zalos::Core::Views::ProfileGroupModel()), QByteArray("groupId groupName groupAvatar groupMemberCount"));
+        QCOMPARE(namesOf(Zalos::Core::Views::AvatarHistoryModel()), QByteArray("photoId thumb url"));
+        QCOMPARE(namesOf(Zalos::Core::Views::OptionListModel()), QByteArray("value label family"));
+        QCOMPARE(namesOf(Zalos::Core::Views::GifGridModel()), QByteArray("gifId preview url gifWidth gifHeight"));
+        QCOMPARE(namesOf(Zalos::Core::Views::StickerGridModel()), QByteArray("stickerId cateId stickerType url animatedUrl spriteUrl frames duration stickerText stickerData"));
+        QCOMPARE(namesOf(Zalos::Core::Views::KikiChatModel()), QByteArray("isUser text isNotice templateTitle"));
+        QCOMPARE(namesOf(Zalos::Core::Views::ChatSearchHitModel()), QByteArray("msgId avatar senderName text ts"));
+        QCOMPARE(namesOf(Zalos::Core::Views::DraftAttachmentModel()), QByteArray("url name isImage isVideo fileSize"));
+        QCOMPARE(namesOf(MessageSearchModel([](const QString&) { return QVector<MessageSearchModel::Hit>(); })), QByteArray("msgId convId convName avatar isGroup senderName text ts"));
+    }
+
+    void testRowListModelReadsAndDiffsRows() {
+        using Zalos::Core::Views::LocalPeopleModel;
+        LocalPeopleModel people;
+        const auto person = [](const QString& id, const QString& name, bool isFriend) {
+            return QVariant(QVariantMap{{"uid", id}, {"name", name}, {"avatar", "a" + id}, {"isFriend", isFriend}, {"subtitle", "s" + id}});
+        };
+        QSignalSpy counts(&people, &LocalPeopleModel::countChanged);
+        QSignalSpy resets(&people, &QAbstractItemModel::modelReset);
+        QSignalSpy changes(&people, &QAbstractItemModel::dataChanged);
+        people.setRows({person("1", "An", true), person("2", "Binh", false)});
+        QCOMPARE(people.property("count").toInt(), 2);
+        QCOMPARE(people.rowCount(people.index(0)), 0);
+        QCOMPARE(people.data(people.index(0), LocalPeopleModel::UidRole), QVariant(QString("1")));
+        QCOMPARE(people.data(people.index(0), LocalPeopleModel::IsFriendRole), QVariant(true));
+        QCOMPARE(people.data(people.index(1), LocalPeopleModel::SubtitleRole), QVariant(QString("s2")));
+        QVERIFY(!people.data(people.index(0), Qt::DisplayRole).isValid());
+        QVERIFY(!people.data(people.index(0), LocalPeopleModel::SubtitleRole + 1).isValid());
+        QVERIFY(!people.data(QModelIndex(), LocalPeopleModel::UidRole).isValid());
+        people.setRows({person("1", "An", true), person("2", "Binh", true)});
+        QCOMPARE(changes.size(), 1);
+        QCOMPARE(changes.first().at(2).value<QList<int>>(), QList<int>{LocalPeopleModel::IsFriendRole});
+        QCOMPARE(counts.size(), 1);
+        people.setRows({person("2", "Binh", true)});
+        QCOMPARE(counts.size(), 2);
+        QCOMPARE(resets.size(), 1);
+
+        Zalos::Core::Views::StickerGridModel stickers;
+        stickers.setSource({QVariantMap{{"id", "7"}, {"cateId", 3}, {"type", 2}}});
+        QCOMPARE(stickers.count(), 1);
+        QCOMPARE(stickers.data(stickers.index(0), Zalos::Core::Views::StickerGridModel::CateIdRole), QVariant(3));
+        QCOMPARE(stickers.data(stickers.index(0), Zalos::Core::Views::StickerGridModel::StickerDataRole).toMap().value("id").toString(),
+                 QString("7"));
+        stickers.setActive(false);
+        QCOMPARE(stickers.rowCount(), 0);
+        QVERIFY(!stickers.data(stickers.index(0), Zalos::Core::Views::StickerGridModel::CateIdRole).isValid());
+    }
+
     void testSharedModelLinkPreviewsAndFileExtension() {
         ConversationSharedModel shared;
         QSignalSpy previews(&shared, &ConversationSharedModel::linkPreviewsChanged);

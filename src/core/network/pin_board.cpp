@@ -21,7 +21,7 @@ const QSet<QString>& pinActs() {
 
 }
 
-PinBoard::PinBoard(Hooks hooks, QObject* parent) : QObject(parent), m_hooks(std::move(hooks)) {}
+PinBoard::PinBoard(Hooks hooks, QObject* parent) : SessionService(hooks, parent), m_hooks(std::move(hooks)) {}
 
 QVariantMap PinBoard::normalizeTopic(const QJsonValue& raw) {
     QJsonObject o = jsonObjectOf(raw);

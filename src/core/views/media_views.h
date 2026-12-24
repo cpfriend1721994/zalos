@@ -15,6 +15,8 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+#include "models/row_list_model.h"
+
 namespace Zalos::Core::Views {
 
 class EmojiCellView : public QObject {
@@ -297,11 +299,10 @@ private:
     PooledList<AnnotationStroke> m_strokes;
 };
 
-class GifGridModel : public QAbstractListModel {
+class GifGridModel : public Models::RowListModel {
     Q_OBJECT
     Q_PROPERTY(QVariantList source READ source WRITE setSource NOTIFY sourceChanged FINAL)
     Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged FINAL)
-    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
 
 public:
     enum Role {
@@ -313,22 +314,21 @@ public:
     };
 
     explicit GifGridModel(QObject* parent = nullptr);
-    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
-    QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
-    QHash<int, QByteArray> roleNames() const override;
 
     QVariantList source() const { return m_source; }
     void setSource(const QVariantList& value);
     bool active() const { return m_active; }
     void setActive(bool active);
-    int count() const { return m_active ? static_cast<int>(m_items.size()) : 0; }
 
 signals:
     void sourceChanged();
     void activeChanged();
-    void countChanged();
 
 private:
+    int rowTotal() const override { return m_active ? int(m_items.size()) : 0; }
+    const void* rowAt(int row) const override { return &m_items.at(row); }
+    std::span<const Models::RowColumn> columns() const override;
+
     struct Entry {
         QString gifId;
         QString preview;
@@ -342,11 +342,10 @@ private:
     bool m_active{true};
 };
 
-class StickerGridModel : public QAbstractListModel {
+class StickerGridModel : public Models::RowListModel {
     Q_OBJECT
     Q_PROPERTY(QVariantList source READ source WRITE setSource NOTIFY sourceChanged FINAL)
     Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged FINAL)
-    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
 
 public:
     enum Role {
@@ -363,22 +362,21 @@ public:
     };
 
     explicit StickerGridModel(QObject* parent = nullptr);
-    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
-    QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
-    QHash<int, QByteArray> roleNames() const override;
 
     QVariantList source() const { return m_source; }
     void setSource(const QVariantList& value);
     bool active() const { return m_active; }
     void setActive(bool active);
-    int count() const { return m_active ? static_cast<int>(m_items.size()) : 0; }
 
 signals:
     void sourceChanged();
     void activeChanged();
-    void countChanged();
 
 private:
+    int rowTotal() const override { return m_active ? int(m_items.size()) : 0; }
+    const void* rowAt(int row) const override { return &m_items.at(row); }
+    std::span<const Models::RowColumn> columns() const override;
+
     struct Entry {
         QString stickerId;
         int cateId{0};
@@ -397,9 +395,8 @@ private:
     bool m_active{true};
 };
 
-class KikiChatModel : public QAbstractListModel {
+class KikiChatModel : public Models::RowListModel {
     Q_OBJECT
-    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
 
 public:
     enum Role {
@@ -410,17 +407,14 @@ public:
     };
 
     explicit KikiChatModel(QObject* parent = nullptr);
-    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
-    QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
-    QHash<int, QByteArray> roleNames() const override;
 
-    int count() const { return static_cast<int>(m_entries.size()); }
     Q_INVOKABLE void clear();
 
-signals:
-    void countChanged();
-
 private:
+    int rowTotal() const override { return int(m_entries.size()); }
+    const void* rowAt(int row) const override { return &m_entries.at(row); }
+    std::span<const Models::RowColumn> columns() const override;
+
     struct Entry {
         bool isUser{false};
         QString text;
@@ -431,10 +425,9 @@ private:
     QList<Entry> m_entries;
 };
 
-class ChatSearchHitModel : public QAbstractListModel {
+class ChatSearchHitModel : public Models::RowListModel {
     Q_OBJECT
     Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged FINAL)
-    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
     Q_PROPERTY(QStringList msgIds READ msgIds NOTIFY hitsChanged FINAL)
 
 public:
@@ -447,23 +440,22 @@ public:
     };
 
     explicit ChatSearchHitModel(QObject* parent = nullptr);
-    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
-    QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
-    QHash<int, QByteArray> roleNames() const override;
 
     bool active() const { return m_active; }
     void setActive(bool active);
-    int count() const { return m_active ? static_cast<int>(m_hits.size()) : 0; }
     QStringList msgIds() const { return m_msgIds; }
     Q_INVOKABLE void setHitsReversed(const QVariantList& hits);
     Q_INVOKABLE void clear();
 
 signals:
     void activeChanged();
-    void countChanged();
     void hitsChanged();
 
 private:
+    int rowTotal() const override { return m_active ? int(m_hits.size()) : 0; }
+    const void* rowAt(int row) const override { return &m_hits.at(row); }
+    std::span<const Models::RowColumn> columns() const override;
+
     struct Entry {
         QString msgId;
         QString avatar;

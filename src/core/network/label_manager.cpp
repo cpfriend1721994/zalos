@@ -34,7 +34,7 @@ const QStringList& LabelManager::defaultPalette() {
     return palette;
 }
 
-LabelManager::LabelManager(Hooks hooks, QObject* parent) : QObject(parent), m_hooks(std::move(hooks)) {}
+LabelManager::LabelManager(Hooks hooks, QObject* parent) : SessionService(hooks, parent), m_hooks(std::move(hooks)) {}
 
 QString LabelManager::decodeConvId(const QString& raw) {
     if (raw.size() > 1 && (raw.startsWith('g') || raw.startsWith('u'))) {
@@ -363,7 +363,7 @@ void LabelManager::submit(const QJsonArray& next, const QString& okNotice) {
                 self->reload();
                 return;
             }
-            const QString why = self->m_hooks.friendlyError ? self->m_hooks.friendlyError(e, code) : e;
+            const QString why = self->err(e, code);
             self->notice(self->t("Không cập nhật được thẻ: ", "Could not update labels: ") + why);
             return;
         }

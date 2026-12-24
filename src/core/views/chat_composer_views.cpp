@@ -24,28 +24,17 @@ QVariantList quickMessagesOf(QObject* client) {
 
 }
 
-DraftAttachmentModel::DraftAttachmentModel(QObject* parent) : QAbstractListModel(parent) {}
+DraftAttachmentModel::DraftAttachmentModel(QObject* parent) : RowListModel(parent) {}
 
-int DraftAttachmentModel::rowCount(const QModelIndex& parent) const {
-    return parent.isValid() ? 0 : int(m_items.size());
-}
-
-QVariant DraftAttachmentModel::data(const QModelIndex& index, int role) const {
-    if (!index.isValid() || index.row() < 0 || index.row() >= m_items.size()) return {};
-    const Entry& entry = m_items.at(index.row());
-    switch (role) {
-    case UrlRole: return entry.url;
-    case NameRole: return entry.name;
-    case IsImageRole: return entry.isImage;
-    case IsVideoRole: return entry.isVideo;
-    case FileSizeRole: return entry.size;
-    default: return {};
-    }
-}
-
-QHash<int, QByteArray> DraftAttachmentModel::roleNames() const {
-    return {{UrlRole, "url"}, {NameRole, "name"}, {IsImageRole, "isImage"}, {IsVideoRole, "isVideo"},
-            {FileSizeRole, "fileSize"}};
+std::span<const Models::RowColumn> DraftAttachmentModel::columns() const {
+    static constexpr Models::RowColumn kColumns[] = {
+        Models::column<&Entry::url>("url"),
+        Models::column<&Entry::name>("name"),
+        Models::column<&Entry::isImage>("isImage"),
+        Models::column<&Entry::isVideo>("isVideo"),
+        Models::column<&Entry::size>("fileSize"),
+    };
+    return kColumns;
 }
 
 void DraftAttachmentModel::addRow(const QVariantMap& row) {

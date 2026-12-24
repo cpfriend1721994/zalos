@@ -14,13 +14,13 @@
 
 #include <functional>
 
-#include "service_hooks.h"
+#include "session_service.h"
 
 namespace Zalos::Core::Network {
 
 class ZaloSession;
 
-class StickerStore : public QObject {
+class StickerStore : public SessionService {
     Q_OBJECT
     QML_ANONYMOUS
     Q_PROPERTY(QVariantList categories READ categories NOTIFY categoriesChanged FINAL)
@@ -93,7 +93,6 @@ signals:
     void helloStickersChanged();
 
 private:
-    ZaloSession* session() const { return m_hooks.session ? m_hooks.session() : nullptr; }
     void applyPersonal(const QJsonObject& data);
     void applyCatalog(const QJsonArray& cates);
     void applyCategory(int cateId, const QJsonValue& data);
