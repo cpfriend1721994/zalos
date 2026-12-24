@@ -447,7 +447,16 @@ private slots:
             {ZaloOfflineStore::kSqlTsByCliId, "idx_messages_cli"},
             {ZaloOfflineStore::kSqlNextExpiry, "idx_messages_expire"},
             {ZaloOfflineStore::kSqlRecentMissedCalls, "idx_messages_missed_call"},
+            {ZaloOfflineStore::kSqlMarkDirectSeen, "idx_messages_own_unseen"},
+            {ZaloOfflineStore::kSqlUnreadRaws, "idx_messages_conv_ts"},
         };
+        QTRY_COMPARE_WITH_TIMEOUT(fixtureRows(store.databasePath(), QStringLiteral(
+            "SELECT name FROM sqlite_master WHERE name = 'idx_messages_own_unseen';")).size(), 1, 5000);
+        {
+            Db::Query reloadSchema(db);
+            QVERIFY(reloadSchema.exec(QStringLiteral("SELECT COUNT(*) FROM sqlite_master;")));
+            QVERIFY(reloadSchema.next());
+        }
         for (const auto& c : cases) {
             Db::Query q(db);
             QVERIFY2(q.prepare(QStringLiteral("EXPLAIN QUERY PLAN ") + QString::fromUtf8(c.sql)), c.sql);

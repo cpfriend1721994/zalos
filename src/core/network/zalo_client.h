@@ -257,7 +257,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool windowFrameRestartRequired READ windowFrameRestartRequired NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString ownMessageSide READ ownMessageSide WRITE setOwnMessageSide NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString chatBackgroundMode READ chatBackgroundMode WRITE setChatBackgroundMode NOTIFY settingsChanged FINAL)
-    Q_PROPERTY(qreal chatBackgroundOpacity READ chatBackgroundOpacity WRITE setChatBackgroundOpacity NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(qreal chatBackgroundOpacity READ chatBackgroundOpacity WRITE setChatBackgroundOpacity NOTIFY chatBackgroundOpacityChanged FINAL)
     Q_PROPERTY(QString chatBackgroundImage READ chatBackgroundImage NOTIFY chatBackgroundImageChanged FINAL)
     Q_PROPERTY(QString currentConversationBackground READ currentConversationBackground NOTIFY currentConversationBackgroundChanged FINAL)
     Q_PROPERTY(QString callBackgroundAvatar READ callBackgroundAvatar NOTIFY callBackgroundAvatarChanged FINAL)
@@ -942,8 +942,7 @@ public:
     Q_INVOKABLE void copyText(const QString& text);
     Q_INVOKABLE void requestConversationHits(const QString& query);
     Q_INVOKABLE int msgIndexIn(const QVariantList& rows, const QString& msgId) const;
-    Q_INVOKABLE int cloudSharedCount(const QString& kind) const;
-    Q_INVOKABLE qreal cloudSharedFileBytes() const;
+    Q_INVOKABLE QVariantMap cloudSharedSummary() const;
     Q_INVOKABLE void requestReveal(const QString& msgId);
     Q_INVOKABLE QString quoteFallbackId(const QString& replyId, const QString& quoteId) const;
     enum class RevealResult { Shown, Missing, TooFar };
@@ -1195,6 +1194,7 @@ signals:
     void mobileSyncProgressChanged();
     void navigationTabChanged();
     void settingsChanged();
+    void chatBackgroundOpacityChanged();
     void vulkanSupportChanged();
     void trayAvailableChanged();
     void restartRequested();
@@ -1829,6 +1829,8 @@ private:
     QString m_ownMessageSide{QStringLiteral("right")};
     QString m_chatBackgroundMode{QStringLiteral("none")};
     qreal m_chatBackgroundOpacity{0.90};
+    QTimer* m_opacitySaveTimer{nullptr};
+    void saveChatBackgroundOpacity();
     QString m_chatBackgroundImage;
     bool m_showLabelFolders{false};
     QString m_labelFolderStyle{QStringLiteral("classic")};

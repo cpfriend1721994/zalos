@@ -1,4 +1,5 @@
 #include "data_transfer.h"
+#include "network/background_job.h"
 #include "platform/storage_manager.h"
 
 #include "media_archive.h"
@@ -520,11 +521,27 @@ void DataTransfer::resolvePcKey(const QString& owner, bool exporting, std::funct
 }
 
 void DataTransfer::refreshEstimateAsync() {
+    struct Reading {
+        ZaloOfflineStore::ExportSummary messages;
+        MediaArchive::Stats media;
+    };
+    const quint64 seq = ++m_estimateSeq;
+    const quint64 statsSeq = m_mediaArchive ? m_mediaArchive->beginStatsRead() : 0;
+    const QString dbPath = m_offlineStore ? m_offlineStore->databasePath() : QString();
+    const QString indexPath = m_mediaArchive ? m_mediaArchive->indexDatabasePath() : QString();
+    Network::runInBackground<Reading>(
+        this,
+        [dbPath, indexPath]() {
+            return Reading{ZaloOfflineStore::exportSummaryAt(dbPath), MediaArchive::statsAt(indexPath)};
+        },
+        [this, seq, statsSeq](const Reading& reading) {
+            if (m_mediaArchive) m_mediaArchive->applyStatsRead(statsSeq, reading.media);
+            if (seq == m_estimateSeq) applyEstimate(reading.messages, reading.media.kinds);
+        });
+}
+
+void DataTransfer::applyEstimate(const ZaloOfflineStore::ExportSummary& dbSum, const QVariantMap& kStats) {
     QVariantMap next;
-    ZaloOfflineStore::ExportSummary dbSum;
-    if (m_offlineStore) dbSum = m_offlineStore->exportSummary();
-    if (m_mediaArchive) m_mediaArchive->refreshStatsNow();
-    const QVariantMap kStats = m_mediaArchive ? m_mediaArchive->kindStats() : QVariantMap();
 
     auto kindBytes = [&](const QString& k) {
         return kStats.value(k).toMap().value(QStringLiteral("bytes")).toLongLong();

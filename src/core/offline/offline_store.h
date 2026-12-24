@@ -60,6 +60,7 @@ public:
         int conversationCount{0};
     };
     ExportSummary exportSummary() const;
+    static ExportSummary exportSummaryAt(const QString& dbPath);
     struct AttachmentCandidate {
         QString convId;
         QString messageType;
@@ -105,6 +106,21 @@ public:
         "WHERE message_type = 'call' AND is_mine = 0 AND is_recalled = 0 "
         "AND (text LIKE 'Cuộc gọi % nhỡ' OR text LIKE 'Missed % call') "
         "ORDER BY ts DESC LIMIT :limit;";
+    static constexpr const char* kSqlMarkDirectSeen =
+        "UPDATE messages SET status = 'seen' "
+        "WHERE conv_id = :conv AND is_mine = 1 "
+        "AND ts <= (SELECT ts FROM messages WHERE id = :id AND conv_id = :conv) "
+        "AND status IN ('', 'sent', 'delivered');";
+    static constexpr const char* kSqlUnreadRaws =
+        "SELECT m.conv_id, m.raw FROM conversations c "
+        "CROSS JOIN read_points r ON r.conv_id = c.id "
+        "CROSS JOIN messages m ON m.conv_id = c.id "
+        "WHERE c.unread_count > 0 "
+        "AND m.ts >= COALESCE((SELECT p.ts FROM messages p WHERE p.id = r.msg_id AND p.conv_id = r.conv_id), 0) - 60000 "
+        "AND m.is_mine = 0 AND m.is_recalled = 0 AND m.raw IS NOT NULL "
+        "AND m.id <> '' AND m.id NOT GLOB '*[^0-9]*' "
+        "AND CAST(r.msg_id AS INTEGER) > 0 "
+        "AND CAST(m.id AS INTEGER) > CAST(r.msg_id AS INTEGER);";
     static constexpr const char* kSqlIdByConvAndCliId =
         "SELECT id FROM messages WHERE conv_id = :c AND cli_msg_id = :cli AND cli_msg_id <> '' LIMIT 1;";
     QString ownerUid() const;
@@ -262,7 +278,6 @@ public:
 signals:
     void offlineStateChanged(bool active);
     void syncStateChanged(const QString& state);
-    void recoveryCompleted(bool success);
 
 private:
     bool m_isOfflineActive{false};

@@ -218,6 +218,17 @@ void ContactModel::setOnlineIds(const QSet<QString>& ids) {
     }
 }
 
+void ContactModel::setOnline(const QString& id, bool online) {
+    for (auto& item : m_allItems) {
+        if (item.id == id) item.isOnline = online;
+    }
+    for (int row = 0; row < m_filteredItems.size(); ++row) {
+        if (m_filteredItems[row].id != id || m_filteredItems[row].isOnline == online) continue;
+        m_filteredItems[row].isOnline = online;
+        emit dataChanged(index(row), index(row), {IsOnlineRole});
+    }
+}
+
 void ContactModel::clearAll() {
     beginResetModel();
     m_allItems.clear();

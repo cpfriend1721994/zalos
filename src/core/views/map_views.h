@@ -62,28 +62,6 @@ signals:
     void changed();
 };
 
-class SearchHitView : public MapView {
-    Q_OBJECT
-    Q_PROPERTY(QString msgId READ msgId NOTIFY changed FINAL)
-    Q_PROPERTY(QString avatar READ avatar NOTIFY changed FINAL)
-    Q_PROPERTY(QString senderName READ senderName NOTIFY changed FINAL)
-    Q_PROPERTY(QString text READ text NOTIFY changed FINAL)
-    Q_PROPERTY(qreal ts READ ts NOTIFY changed FINAL)
-
-public:
-    explicit SearchHitView(QObject* parent = nullptr) : MapView(parent) {
-        connect(this, &MapView::sourceChanged, this, &SearchHitView::changed);
-    }
-    QString msgId() const { return str("msgId"); }
-    QString avatar() const { return str("avatar"); }
-    QString senderName() const { return str("senderName"); }
-    QString text() const { return str("text"); }
-    qreal ts() const { return num("ts"); }
-
-signals:
-    void changed();
-};
-
 class ChatItemView : public MapView {
     Q_OBJECT
     Q_PROPERTY(QString uid READ uid NOTIFY changed FINAL)
@@ -321,23 +299,25 @@ signals:
     void changed();
 };
 
-class GroupRowView : public MapView {
+class CloudSummaryView : public MapView {
     Q_OBJECT
-    Q_PROPERTY(QString groupId READ groupId NOTIFY changed FINAL)
-    Q_PROPERTY(QString name READ name NOTIFY changed FINAL)
-    Q_PROPERTY(QString avatar READ avatar NOTIFY changed FINAL)
-    Q_PROPERTY(qreal memberCount READ memberCount NOTIFY changed FINAL)
-    Q_PROPERTY(bool isMember READ isMember NOTIFY changed FINAL)
+    Q_PROPERTY(int mediaCount READ mediaCount NOTIFY changed FINAL)
+    Q_PROPERTY(int fileCount READ fileCount NOTIFY changed FINAL)
+    Q_PROPERTY(int linkCount READ linkCount NOTIFY changed FINAL)
+    Q_PROPERTY(int mapCount READ mapCount NOTIFY changed FINAL)
+    Q_PROPERTY(int bankCount READ bankCount NOTIFY changed FINAL)
+    Q_PROPERTY(qreal fileBytes READ fileBytes NOTIFY changed FINAL)
 
 public:
-    explicit GroupRowView(QObject* parent = nullptr) : MapView(parent) {
-        connect(this, &MapView::sourceChanged, this, &GroupRowView::changed);
+    explicit CloudSummaryView(QObject* parent = nullptr) : MapView(parent) {
+        connect(this, &MapView::sourceChanged, this, &CloudSummaryView::changed);
     }
-    QString groupId() const { return str("id"); }
-    QString name() const { return str("name"); }
-    QString avatar() const { return str("avatar"); }
-    qreal memberCount() const { return num("memberCount"); }
-    bool isMember() const { return flag("isMember"); }
+    int mediaCount() const { return integer("mediaCount"); }
+    int fileCount() const { return integer("fileCount"); }
+    int linkCount() const { return integer("linkCount"); }
+    int mapCount() const { return integer("mapCount"); }
+    int bankCount() const { return integer("bankCount"); }
+    qreal fileBytes() const { return num("fileBytes"); }
 
 signals:
     void changed();

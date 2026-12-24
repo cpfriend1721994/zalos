@@ -1759,6 +1759,16 @@ private slots:
         selectConversationSettled(client, "u-mem-big", "Fixture", "");
         QCOMPARE(client.messageModel()->rowCount(), 200);
         client.loadOlderMessages();
+        QVERIFY(client.isLoadingHistory());
+        emit client.currentConversationChanged();
+        QVERIFY(client.isLoadingHistory());
+        QSignalSpy settingsSpy(&client, &ZaloClient::settingsChanged);
+        QSignalSpy opacitySpy(&client, &ZaloClient::chatBackgroundOpacityChanged);
+        client.setChatBackgroundOpacity(0.35);
+        client.setChatBackgroundOpacity(0.45);
+        QCOMPARE(settingsSpy.count(), 0);
+        QCOMPARE(opacitySpy.count(), 2);
+        QTRY_COMPARE_WITH_TIMEOUT(QSettings().value(QStringLiteral("settings/chatBackgroundOpacity")).toReal(), 0.45, 3000);
         QTRY_VERIFY_WITH_TIMEOUT(!client.isLoadingHistory(), 3000);
         QCOMPARE(client.messageModel()->rowCount(), 400);
         client.loadOlderMessages();
@@ -4611,6 +4621,7 @@ private slots:
         auto* xfer = client.dataTransfer();
         QVERIFY(xfer != nullptr);
         xfer->refreshEstimateAsync();
+        QTRY_COMPARE_WITH_TIMEOUT(xfer->estimate().value(QStringLiteral("messagesCount")).toInt(), 1, 5000);
         const QVariantMap est = xfer->estimate();
         QCOMPARE(est.value(QStringLiteral("messagesCount")).toInt(), 1);
         QCOMPARE(est.value(QStringLiteral("photosCount")).toInt(), 1);

@@ -119,6 +119,14 @@ private slots:
         convModel->setTyping("u-old", true);
         convModel->setTag("g-pin", "Fixture Tag", "#2563EB");
         convModel->setOnlineIds({"u-new"});
+        QSignalSpy onlineSpy(convModel, &QAbstractItemModel::dataChanged);
+        convModel->setOnline("u-new", true);
+        QCOMPARE(onlineSpy.count(), 0);
+        convModel->setOnline("u-new", false);
+        QCOMPARE(onlineSpy.count(), 1);
+        QCOMPARE(convModel->conversation("u-new").isOnline, false);
+        convModel->setOnline("u-new", true);
+        QCOMPARE(convModel->conversation("u-new").isOnline, true);
         QCOMPARE(convModel->data(convModel->index(0), ConversationModel::TagRole).toString(), QString("Fixture Tag"));
 
         ContactItem invite; invite.id = "inv-1"; invite.name = "Fixture Request"; invite.category = "invites";

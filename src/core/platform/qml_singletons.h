@@ -656,12 +656,6 @@ struct PinTopicViewForeign {
     QML_NAMED_ELEMENT(PinTopicView)
 };
 
-struct SearchHitViewForeign {
-    Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::SearchHitView)
-    QML_NAMED_ELEMENT(SearchHitView)
-};
-
 struct MessageMenuInfoViewForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::MessageMenuInfoView)
@@ -728,10 +722,10 @@ struct SharedLinkViewForeign {
     QML_NAMED_ELEMENT(SharedLinkView)
 };
 
-struct GroupRowViewForeign {
+struct CloudSummaryViewForeign {
     Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::GroupRowView)
-    QML_NAMED_ELEMENT(GroupRowView)
+    QML_FOREIGN(Zalos::Core::Views::CloudSummaryView)
+    QML_NAMED_ELEMENT(CloudSummaryView)
 };
 
 struct CloudItemViewForeign {

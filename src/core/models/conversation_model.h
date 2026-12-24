@@ -135,6 +135,7 @@ public:
     void setMuted(const QString& convId, bool muted);
     void setTag(const QString& convId, const QString& tag, const QString& color);
     void setOnlineIds(const QSet<QString>& ids);
+    void setOnline(const QString& convId, bool online);
     void setTyping(const QString& convId, bool typing, const QString& typingName = {});
     void setDraft(const QString& convId, const QString& text);
     QString draft(const QString& convId) const { return denseValue(m_drafts, convId); }

@@ -6,12 +6,7 @@ import Zalos
 Item {
     id: root
 
-    property int mediaCount: 0
-    property int fileCount: 0
-    property int linkCount: 0
-    property int mapCount: 0
-    property int bankCount: 0
-    property real fileBytes: 0
+    CloudSummaryView { id: summary }
 
     component OverviewRow: RowLayout {
         id: overviewRow
@@ -33,15 +28,6 @@ Item {
         }
     }
 
-    function refreshCounts(): void {
-        root.mediaCount = ZaloClient.cloudSharedCount("media");
-        root.fileCount = ZaloClient.cloudSharedCount("file");
-        root.linkCount = ZaloClient.cloudSharedCount("link");
-        root.mapCount = ZaloClient.cloudSharedCount("map");
-        root.bankCount = ZaloClient.cloudSharedCount("bank");
-        root.fileBytes = ZaloClient.cloudSharedFileBytes();
-    }
-
     function formatBytes(bytes: real): string {
         return TextUtils.fileSize(bytes, I18n.currentLanguage === "en");
     }
@@ -50,7 +36,7 @@ Item {
         ZaloClient.ui.showMyDocsProfileModal = false;
     }
 
-    Component.onCompleted: root.refreshCounts()
+    Component.onCompleted: summary.source = ZaloClient.cloudSharedSummary()
 
     ZModalScrim {
         shade: 0.4
@@ -156,33 +142,33 @@ Item {
 
                         OverviewRow {
                             label: I18n.t("Ảnh & video", "Photos & videos")
-                            value: root.mediaCount
+                            value: summary.mediaCount
                         }
 
                         OverviewRow {
                             label: I18n.t("File", "Files")
-                            value: root.fileCount
+                            value: summary.fileCount
                         }
 
                         OverviewRow {
                             label: I18n.t("Liên kết", "Links")
-                            value: root.linkCount
+                            value: summary.linkCount
                         }
 
                         OverviewRow {
                             label: I18n.t("Bản đồ", "Map")
-                            value: root.mapCount
+                            value: summary.mapCount
                         }
 
                         OverviewRow {
                             label: I18n.t("Ngân hàng", "Bank")
-                            value: root.bankCount
+                            value: summary.bankCount
                         }
 
                         ZText {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
-                            text: I18n.t("Dung lượng file đã tải: ", "Downloaded file size: ") + root.formatBytes(root.fileBytes)
+                            text: I18n.t("Dung lượng file đã tải: ", "Downloaded file size: ") + root.formatBytes(summary.fileBytes)
                             font.pixelSize: Theme.fontCaption
                             color: ThemeManager.secondaryTextColor
                         }

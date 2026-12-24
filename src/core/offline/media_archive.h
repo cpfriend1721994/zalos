@@ -110,6 +110,15 @@ public:
     Q_INVOKABLE void refreshStatsAsync();
     void refreshStatsNow();
     void scheduleStatsRefresh();
+    struct Stats {
+        qint64 bytes{0};
+        int files{0};
+        int pending{0};
+        QVariantMap kinds;
+    };
+    static Stats statsAt(const QString& indexPath);
+    quint64 beginStatsRead() { return ++m_statsSeq; }
+    void applyStatsRead(quint64 seq, const Stats& stats);
 
     QString localPathForUrl(const QString& url) const;
 
@@ -198,6 +207,7 @@ private:
     int m_totalFiles{0};
     int m_pendingCount{0};
     QVariantMap m_kindStats;
+    quint64 m_statsSeq{0};
 
     Db::Database m_db;
     static constexpr int kRekeyStatementCount = 4;

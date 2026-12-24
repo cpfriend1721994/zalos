@@ -307,6 +307,14 @@ bool tsIndexStep(Db::Database& db) {
     return finishTransaction(db, ok);
 }
 
+bool unseenIndexStep(Db::Database& db) {
+    if (!runStatement(db, "BEGIN IMMEDIATE;")) return false;
+    const bool ok = runStatement(db, "CREATE INDEX IF NOT EXISTS idx_messages_own_unseen ON messages(conv_id, ts) "
+                                     "WHERE is_mine = 1 AND status IN ('', 'sent', 'delivered');")
+                    && writeMeta(db, "unseen_index_version", QStringLiteral("1"));
+    return finishTransaction(db, ok);
+}
+
 BackfillOutcome outcomeOf(StepStatus status) {
     return status == StepStatus::Failed ? BackfillOutcome::Failed : BackfillOutcome::Pending;
 }
@@ -335,6 +343,12 @@ BackfillOutcome runSteps(Db::Database& db, const BackfillOptions& options) {
     if (tsIndexed != QLatin1String("1")) {
         if (stopRequested(options)) return BackfillOutcome::Pending;
         if (!tsIndexStep(db)) return BackfillOutcome::Failed;
+    }
+    QString unseenIndexed;
+    if (!readMeta(db, "unseen_index_version", &unseenIndexed)) return BackfillOutcome::Failed;
+    if (unseenIndexed != QLatin1String("1")) {
+        if (stopRequested(options)) return BackfillOutcome::Pending;
+        if (!unseenIndexStep(db)) return BackfillOutcome::Failed;
     }
     if (!options.includeFts) return BackfillOutcome::Complete;
     if (stopRequested(options)) return BackfillOutcome::Pending;

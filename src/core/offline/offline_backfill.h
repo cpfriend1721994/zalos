@@ -7,8 +7,6 @@
 
 namespace Zalos::Core::Offline {
 
-inline constexpr int kBackfillStopWaitMs = 3000;
-
 enum class BackfillOutcome { Pending, Complete, Failed };
 
 struct BackfillOptions {

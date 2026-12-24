@@ -22,12 +22,17 @@
 #include <QScreen>
 #include <QStandardPaths>
 #include <QSysInfo>
+#include <QTimer>
 #include <QUrl>
 #include <algorithm>
 
 namespace Zalos::Core::Network {
 
 using namespace Detail;
+
+namespace {
+constexpr int kOpacitySaveDelayMs = 300;
+}
 
 void ZaloClient::setNotifyNewMessage(bool val) {
     if (m_notifyNewMessage != val) {
@@ -97,8 +102,23 @@ void ZaloClient::setChatBackgroundOpacity(qreal opacity) {
     const qreal bounded = qBound(0.05, opacity, 0.90);
     if (!qFuzzyCompare(m_chatBackgroundOpacity, bounded)) {
         m_chatBackgroundOpacity = bounded;
-        setPref(QStringLiteral("settings/chatBackgroundOpacity"), m_chatBackgroundOpacity, &ZaloClient::settingsChanged);
+        if (!m_opacitySaveTimer) {
+            m_opacitySaveTimer = new QTimer(this);
+            m_opacitySaveTimer->setSingleShot(true);
+            m_opacitySaveTimer->setInterval(kOpacitySaveDelayMs);
+            connect(m_opacitySaveTimer, &QTimer::timeout, this, &ZaloClient::saveChatBackgroundOpacity);
+            connect(qApp, &QCoreApplication::aboutToQuit, this, [this]() {
+                if (m_opacitySaveTimer->isActive()) saveChatBackgroundOpacity();
+            });
+        }
+        m_opacitySaveTimer->start();
+        emit chatBackgroundOpacityChanged();
     }
+}
+
+void ZaloClient::saveChatBackgroundOpacity() {
+    m_opacitySaveTimer->stop();
+    Platform::AppSettings::setValue(QStringLiteral("settings/chatBackgroundOpacity"), m_chatBackgroundOpacity);
 }
 
 QString ZaloClient::currentConversationBackground() const {

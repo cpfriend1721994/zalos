@@ -329,6 +329,7 @@ bool ZaloOfflineStore::backfillPending() const {
     if (metaValue(QStringLiteral("ttl_version")) != QLatin1String("2")) return true;
     if (metaValue(QStringLiteral("recall_scrub_version")) != QLatin1String("1")) return true;
     if (metaValue(QStringLiteral("ts_index_version")) != QLatin1String("1")) return true;
+    if (metaValue(QStringLiteral("unseen_index_version")) != QLatin1String("1")) return true;
     return m_ftsAvailable && metaValue(QStringLiteral("fts_version")) != QLatin1String("2");
 }
 
@@ -1267,7 +1268,7 @@ void ZaloOfflineStore::clearCache() {
     }
     q.exec(QStringLiteral("DELETE FROM meta WHERE key NOT IN "
            "('fts_version', 'ttl_version', 'media_label_cleanup', 'dedup_cli_version', 'raw_codec', "
-           "'recall_scrub_version', 'ts_index_version');"));
+           "'recall_scrub_version', 'ts_index_version', 'unseen_index_version');"));
 }
 
 QHash<QString, QString> ZaloOfflineStore::loadReadPoints() {
@@ -1508,11 +1509,7 @@ bool ZaloOfflineStore::recordGroupSeen(const QString& msgId, const QString& user
 bool ZaloOfflineStore::markDirectSeenUpTo(const QString& convId, const QString& msgId) {
     if (!m_db.isOpen() || convId.isEmpty() || msgId.isEmpty()) return false;
     Db::Query q(m_db);
-    q.prepare(QStringLiteral(
-        "UPDATE messages SET status = 'seen' "
-        "WHERE conv_id = :conv AND is_mine = 1 "
-        "AND ts <= (SELECT ts FROM messages WHERE id = :id AND conv_id = :conv) "
-        "AND status IN ('', 'sent', 'delivered');"));
+    q.prepare(QString::fromLatin1(kSqlMarkDirectSeen));
     q.bindValue(QStringLiteral(":conv"), convId);
     q.bindValue(QStringLiteral(":id"), msgId);
     return q.exec();
@@ -1928,14 +1925,7 @@ QSet<QString> ZaloOfflineStore::conversationsWithUnreadMatching(const RawMatcher
     QSet<QString> out;
     if (!m_db.isOpen() || !matches) return out;
     Db::Query q(m_db);
-    if (!q.exec(QStringLiteral("SELECT m.conv_id, m.raw FROM conversations c "
-                               "JOIN read_points r ON r.conv_id = c.id "
-                               "JOIN messages m ON m.conv_id = c.id "
-                               "WHERE c.unread_count > 0 "
-                               "AND m.is_mine = 0 AND m.is_recalled = 0 AND m.raw IS NOT NULL "
-                               "AND m.id <> '' AND m.id NOT GLOB '*[^0-9]*' "
-                               "AND CAST(r.msg_id AS INTEGER) > 0 "
-                               "AND CAST(m.id AS INTEGER) > CAST(r.msg_id AS INTEGER);"))) {
+    if (!q.exec(QString::fromLatin1(kSqlUnreadRaws))) {
         return out;
     }
     while (q.next()) {
@@ -1990,7 +1980,6 @@ bool ZaloOfflineStore::endBatch() {
 
 void ZaloOfflineStore::setOfflineActive(bool active) {
     const QString state = active ? QStringLiteral("DISCONNECTED") : QStringLiteral("CONNECTED");
-    const bool recovered = !active && m_syncState == "CHECKING";
     if (m_isOfflineActive != active) {
         m_isOfflineActive = active;
         emit offlineStateChanged(m_isOfflineActive);
@@ -1999,7 +1988,6 @@ void ZaloOfflineStore::setOfflineActive(bool active) {
         m_syncState = state;
         emit syncStateChanged(m_syncState);
     }
-    if (recovered) emit recoveryCompleted(true);
 }
 
 void ZaloOfflineStore::startSyncRecovery() {
@@ -2024,15 +2012,26 @@ bool ZaloOfflineStore::snapshotTo(const QString& destPath) {
     return ok;
 }
 
-ZaloOfflineStore::ExportSummary ZaloOfflineStore::exportSummary() const {
-    ExportSummary out;
-    if (!m_db.isOpen()) return out;
-    if (!m_dbPath.isEmpty()) out.dbBytes = QFileInfo(m_dbPath).size();
-    Db::Query mc(m_db);
+namespace {
+ZaloOfflineStore::ExportSummary readExportSummary(const Db::Database& db, const QString& dbPath) {
+    ZaloOfflineStore::ExportSummary out;
+    if (!dbPath.isEmpty()) out.dbBytes = QFileInfo(dbPath).size();
+    Db::Query mc(db);
     if (mc.exec(QStringLiteral("SELECT COUNT(*) FROM messages;")) && mc.next()) out.messageCount = static_cast<int>(mc.int64At(0));
-    Db::Query cc(m_db);
+    Db::Query cc(db);
     if (cc.exec(QStringLiteral("SELECT COUNT(*) FROM conversations;")) && cc.next()) out.conversationCount = static_cast<int>(cc.int64At(0));
     return out;
+}
+}
+
+ZaloOfflineStore::ExportSummary ZaloOfflineStore::exportSummary() const {
+    return m_db.isOpen() ? readExportSummary(m_db, m_dbPath) : ExportSummary{};
+}
+
+ZaloOfflineStore::ExportSummary ZaloOfflineStore::exportSummaryAt(const QString& dbPath) {
+    if (dbPath.isEmpty() || !QFileInfo::exists(dbPath)) return {};
+    Db::Database db = Db::Database::open(dbPath, Db::OpenMode::ReadOnly);
+    return db.isOpen() ? readExportSummary(db, dbPath) : ExportSummary{};
 }
 
 void ZaloOfflineStore::keepArchivedAttachment(const Models::MessageItem& stored, Models::MessageItem* rebuilt,

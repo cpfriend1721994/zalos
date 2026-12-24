@@ -777,6 +777,14 @@ void ConversationModel::setOnlineIds(const QSet<QString>& ids) {
     });
 }
 
+void ConversationModel::setOnline(const QString& convId, bool online) {
+    const int i = indexOf(convId);
+    if (i < 0 || m_allItems[i].isGroup || m_allItems[i].isOnline == online) return;
+    m_allItems[i].isOnline = online;
+    const int row = filteredRow(convId);
+    if (row >= 0) emit dataChanged(index(row), index(row), {IsOnlineRole});
+}
+
 void ConversationModel::setTyping(const QString& convId, bool typing, const QString& typingName) {
     const int i = indexOf(convId);
     const QString name = typing ? typingName : QString();

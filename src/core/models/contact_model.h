@@ -72,6 +72,7 @@ public:
 
     void setContacts(const QVector<ContactItem>& items);
     void setOnlineIds(const QSet<QString>& ids);
+    void setOnline(const QString& id, bool online);
 
 signals:
     void filterChanged();

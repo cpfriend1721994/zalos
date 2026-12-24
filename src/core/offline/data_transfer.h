@@ -95,6 +95,8 @@ private:
     QString m_statusText;
     QVariantMap m_estimate;
     int m_estimateRevision{0};
+    quint64 m_estimateSeq{0};
+    void applyEstimate(const ZaloOfflineStore::ExportSummary& dbSum, const QVariantMap& kStats);
     std::shared_ptr<std::atomic<bool>> m_cancelled{std::make_shared<std::atomic<bool>>(false)};
 };
 

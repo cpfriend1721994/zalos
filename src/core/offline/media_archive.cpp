@@ -1,3 +1,4 @@
+#include "network/background_job.h"
 #include "network/curl_runtime.h"
 #include "network/safe_network_access_manager.h"
 #include "network/timeouts.h"
@@ -76,7 +77,7 @@ MediaArchive::MediaArchive(QObject* parent) : QObject(parent) {
     m_statsTimer = new QTimer(this);
     m_statsTimer->setSingleShot(true);
     m_statsTimer->setInterval(3000);
-    connect(m_statsTimer, &QTimer::timeout, this, &MediaArchive::refreshStatsNow);
+    connect(m_statsTimer, &QTimer::timeout, this, &MediaArchive::refreshStatsAsync);
 }
 
 MediaArchive::~MediaArchive() {
@@ -237,6 +238,7 @@ void MediaArchive::unbindAccount() {
     m_uid.clear();
     m_accountHash.clear();
     m_accountDir.clear();
+    ++m_statsSeq;
     m_totalBytes = 0;
     m_totalFiles = 0;
     m_pendingCount = 0;
@@ -1032,41 +1034,57 @@ void MediaArchive::clearArchive() {
     scheduleStatsRefresh();
 }
 
-void MediaArchive::refreshStatsNow() {
-    qint64 bytes = 0;
-    int files = 0;
-    int pending = 0;
-    QVariantMap kinds;
+namespace {
+MediaArchive::Stats readStats(const Db::Database& db) {
+    MediaArchive::Stats out;
     for (const QString& k : {QStringLiteral("photos"), QStringLiteral("videos"), QStringLiteral("files"), QStringLiteral("voice")}) {
-        kinds.insert(k, QVariantMap{{QStringLiteral("bytes"), qint64(0)}, {QStringLiteral("count"), 0}});
+        out.kinds.insert(k, QVariantMap{{QStringLiteral("bytes"), qint64(0)}, {QStringLiteral("count"), 0}});
     }
-    if (m_db.isOpen()) {
-        Db::Query q(m_db);
-        if (q.exec(QStringLiteral("SELECT kind, COUNT(*), COALESCE(SUM(size_bytes), 0) FROM media_items GROUP BY kind;"))) {
-            while (q.next()) {
-                const QString kind = q.textAt(0);
-                const int cnt = static_cast<int>(q.int64At(1));
-                const qint64 sz = q.int64At(2);
-                files += cnt;
-                bytes += sz;
-                kinds.insert(kind, QVariantMap{{QStringLiteral("bytes"), sz}, {QStringLiteral("count"), cnt}});
-            }
-        }
-        Db::Query pq(m_db);
-        if (pq.exec(QStringLiteral("SELECT COUNT(*) FROM media_queue WHERE state = 'pending';")) && pq.next()) {
-            pending = static_cast<int>(pq.int64At(0));
+    if (!db.isOpen()) return out;
+    Db::Query q(db);
+    if (q.exec(QStringLiteral("SELECT kind, COUNT(*), COALESCE(SUM(size_bytes), 0) FROM media_items GROUP BY kind;"))) {
+        while (q.next()) {
+            const int count = static_cast<int>(q.int64At(1));
+            const qint64 bytes = q.int64At(2);
+            out.files += count;
+            out.bytes += bytes;
+            out.kinds.insert(q.textAt(0), QVariantMap{{QStringLiteral("bytes"), bytes}, {QStringLiteral("count"), count}});
         }
     }
-    const bool changed = (m_totalBytes != bytes || m_totalFiles != files || m_pendingCount != pending || m_kindStats != kinds);
-    m_totalBytes = bytes;
-    m_totalFiles = files;
-    m_pendingCount = pending;
-    m_kindStats = kinds;
+    Db::Query pending(db);
+    if (pending.exec(QStringLiteral("SELECT COUNT(*) FROM media_queue WHERE state = 'pending';")) && pending.next()) {
+        out.pending = static_cast<int>(pending.int64At(0));
+    }
+    return out;
+}
+}
+
+MediaArchive::Stats MediaArchive::statsAt(const QString& indexPath) {
+    if (indexPath.isEmpty() || !QFileInfo::exists(indexPath)) return readStats(Db::Database());
+    return readStats(Db::Database::open(indexPath, Db::OpenMode::ReadOnly));
+}
+
+void MediaArchive::applyStatsRead(quint64 seq, const Stats& stats) {
+    if (seq != m_statsSeq) return;
+    const bool changed = m_totalBytes != stats.bytes || m_totalFiles != stats.files || m_pendingCount != stats.pending
+                         || m_kindStats != stats.kinds;
+    m_totalBytes = stats.bytes;
+    m_totalFiles = stats.files;
+    m_pendingCount = stats.pending;
+    m_kindStats = stats.kinds;
     if (changed) emit statsChanged();
 }
 
+void MediaArchive::refreshStatsNow() {
+    const quint64 seq = beginStatsRead();
+    applyStatsRead(seq, readStats(m_db));
+}
+
 void MediaArchive::refreshStatsAsync() {
-    refreshStatsNow();
+    const quint64 seq = beginStatsRead();
+    Network::runInBackground<Stats>(
+        this, [path = indexDatabasePath()]() { return statsAt(path); },
+        [this, seq](const Stats& stats) { applyStatsRead(seq, stats); });
 }
 
 bool MediaArchive::snapshotIndexTo(const QString& destPath) {

@@ -1396,22 +1396,33 @@ int ZaloClient::msgIndexIn(const QVariantList& rows, const QString& msgId) const
     return -1;
 }
 
-int ZaloClient::cloudSharedCount(const QString& kind) const {
-    int n = 0;
-    for (const QVariant& item : cloudSharedItems(QStringLiteral("all"))) {
-        const QString type = item.toMap().value(QStringLiteral("itemType")).toString();
-        if (type == kind || (kind == QLatin1String("media") && type == QLatin1String("video"))) ++n;
-    }
-    return n;
-}
-
-qreal ZaloClient::cloudSharedFileBytes() const {
-    qreal total = 0;
-    for (const QVariant& item : cloudSharedItems(QStringLiteral("all"))) {
+QVariantMap ZaloClient::cloudSharedSummary() const {
+    int media = 0;
+    int files = 0;
+    int links = 0;
+    int maps = 0;
+    int banks = 0;
+    qreal fileBytes = 0;
+    const QVariantList items = cloudSharedItemsUnkeyed(QStringLiteral("all"));
+    for (const QVariant& item : items) {
         const QVariantMap map = item.toMap();
-        if (map.value(QStringLiteral("itemType")).toString() == QStringLiteral("file")) total += map.value(QStringLiteral("fileSize")).toDouble();
+        const QString type = map.value(QStringLiteral("itemType")).toString();
+        if (type == QLatin1String("media") || type == QLatin1String("video")) {
+            ++media;
+        } else if (type == QLatin1String("file")) {
+            ++files;
+            fileBytes += map.value(QStringLiteral("fileSize")).toDouble();
+        } else if (type == QLatin1String("link")) {
+            ++links;
+        } else if (type == QLatin1String("map")) {
+            ++maps;
+        } else if (type == QLatin1String("bank")) {
+            ++banks;
+        }
     }
-    return total;
+    return {{QStringLiteral("mediaCount"), media}, {QStringLiteral("fileCount"), files},
+            {QStringLiteral("linkCount"), links}, {QStringLiteral("mapCount"), maps},
+            {QStringLiteral("bankCount"), banks}, {QStringLiteral("fileBytes"), fileBytes}};
 }
 
 QString ZaloClient::searchHitText(const Offline::ZaloOfflineStore::SearchHit& hit) const {
@@ -1743,8 +1754,8 @@ void ZaloClient::handlePresencePush(const QString& userId, qint64 lastOnline, in
         if (isOnline != m_onlineIds.contains(userId)) {
             if (isOnline) m_onlineIds.insert(userId);
             else m_onlineIds.remove(userId);
-            m_conversationModel->setOnlineIds(m_onlineIds);
-            m_contactModel->setOnlineIds(m_onlineIds);
+            m_conversationModel->setOnline(userId, isOnline);
+            m_contactModel->setOnline(userId, isOnline);
             emit conversationStatusChanged();
         }
     }
