@@ -534,7 +534,7 @@ Item {
                                 Layout.topMargin: 2
                                 name: "chat"
                                 size: 14
-                                color: Theme.zaloBlue
+                                color: profileBioText.color
                             }
 
                             TextEdit {
