@@ -1,46 +1,29 @@
 #include "network/epoch_time.h"
 #include "call_bridge.h"
-#include "platform/multimedia_support.h"
 
 #include "h264_codec.h"
 #include "peer_video.h"
-#include "portal_screen_cast.h"
-#include "core/media/media_utils.h"
-#include "network/zalo_crypto.h"
 #include "network/zalo_session.h"
 
-#include <QAudioDevice>
-#include <QCameraDevice>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
-#include <QFile>
-#include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
-#include <QMediaDevices>
-#include <QPixmap>
 #include <QProcess>
 #include <QRandomGenerator>
-#include <QRegularExpression>
-#include <QScreen>
 #include <QSet>
-#include <QSettings>
-#include <QUrl>
-#include <QVersionNumber>
 #include <QFileInfo>
 #include <QStandardPaths>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QThread>
-#include <QThreadPool>
 #include <QTimer>
 #include <QUuid>
 #include <QVideoFrame>
 #include <QVideoSink>
 
 #include "fs/file_utils.h"
-#include "models/list_diff.h"
 #include "platform/app_settings.h"
 
 #include <algorithm>
@@ -52,12 +35,8 @@ namespace AppSettings = Zalos::Core::Platform::AppSettings;
 
 namespace {
 
-}
-
-namespace {
-
-constexpr int kMaxHexPerFrame = 4000;
 constexpr qint64 kMaxUiFrameBytes = 4 * 1024 * 1024;
+constexpr qsizetype kQuickReplyChoiceLimit = 5;
 
 QString randomToken() {
     return "zcall-" + QUuid::createUuid().toString(QUuid::Id128);
@@ -65,339 +44,24 @@ QString randomToken() {
 
 }
 
-bool CallBridge::tokenMatches(const QByteArray& got, const QByteArray& expected) {
-    if (expected.isEmpty() || got.size() != expected.size()) return false;
-    unsigned char diff = 0;
-    for (qsizetype i = 0; i < expected.size(); ++i)
-        diff |= static_cast<unsigned char>(got.at(i) ^ expected.at(i));
-    return diff == 0;
-}
-
-QStringList CallBridge::engineArguments(quint16 recvPort, quint16 sendPort, quint16 uiPort, const QString& keyFile) {
-    QStringList args{QStringLiteral("--recv"), QString::number(recvPort),
-                     QStringLiteral("--send"), QString::number(sendPort),
-                     QStringLiteral("--media"), QStringLiteral("zrtc"), QStringLiteral("--send-udp"), QStringLiteral("--group"),
-                     QStringLiteral("--key-file"), keyFile,
-                     QStringLiteral("--ui-port"), QString::number(uiPort)};
-    const QString logDir = qEnvironmentVariable("ZALOS_CALL_LOG_DIR");
-    if (!logDir.isEmpty()) args << QStringLiteral("--log-dir") << logDir;
-    return args;
-}
-
-QString CallBridge::recordingFolder() {
-    return QStandardPaths::writableLocation(QStandardPaths::MusicLocation) + QStringLiteral("/Zalos/CallRecordings");
-}
-
 bool CallBridge::openRecordingsFolder() const {
-    const QString dir = recordingFolder();
+    const QString dir = CallWire::recordingFolder();
     QDir().mkpath(dir);
     return Fs::FileUtils::openLocalPath(dir);
-}
-
-QProcessEnvironment CallBridge::engineEnvironment(QProcessEnvironment base, const QString& token, const QString& uiToken) {
-    base.insert(QStringLiteral("ZCALL_TOKEN"), token);
-    base.insert(QStringLiteral("ZCALL_UI_TOKEN"), uiToken);
-    base.insert(QStringLiteral("ZCALL_RECORD_DIR"), recordingFolder());
-    return base;
-}
-
-namespace {
-
-constexpr qint64 kSpeakerHoldMs = 2000;
-constexpr qint64 kSpeakerSwitchGapMs = 3000;
-constexpr qsizetype kQuickReplyChoiceLimit = 5;
-
-QVector<int> diffGroupTileRoles(const GroupCallTileItem& a, const GroupCallTileItem& b) {
-    QVector<int> roles;
-    if (a.sid != b.sid) roles << GroupCallTileModel::SidRole;
-    if (a.name != b.name) roles << GroupCallTileModel::NameRole;
-    if (a.avatar != b.avatar) roles << GroupCallTileModel::AvatarRole;
-    if (a.hasVideo != b.hasVideo) roles << GroupCallTileModel::HasVideoRole;
-    if (a.camOff != b.camOff) roles << GroupCallTileModel::CamOffRole;
-    if (a.shared != b.shared) roles << GroupCallTileModel::SharedRole;
-    if (a.memberState != b.memberState) roles << GroupCallTileModel::MemberStateRole;
-    if (a.muted != b.muted) roles << GroupCallTileModel::MutedRole;
-    if (a.stripIndex != b.stripIndex) roles << GroupCallTileModel::StripIndexRole;
-    if (a.speaking != b.speaking) roles << GroupCallTileModel::SpeakingRole;
-    return roles;
-}
-
-}
-
-GroupCallTileModel::GroupCallTileModel(QObject* parent) : RowListModel(parent) {
-    m_clock.start();
-    m_speakerChangeMs = -kSpeakerSwitchGapMs;
-    m_speakerTimer = new QTimer(this);
-    m_speakerTimer->setSingleShot(true);
-    connect(m_speakerTimer, &QTimer::timeout, this, [this] { maybeSwitchSpeaker(); });
-}
-
-std::span<const Models::RowColumn> GroupCallTileModel::columns() const {
-    static constexpr Models::RowColumn kColumns[] = {
-        Models::column<&GroupCallTileItem::sid>("sid"),
-        Models::column<&GroupCallTileItem::name>("name"),
-        Models::column<&GroupCallTileItem::avatar>("avatar"),
-        Models::column<&GroupCallTileItem::hasVideo>("hasVideo"),
-        Models::column<&GroupCallTileItem::camOff>("camOff"),
-        Models::column<&GroupCallTileItem::shared>("shared"),
-        Models::column<&GroupCallTileItem::memberState>("memberState"),
-        Models::column<&GroupCallTileItem::muted>("muted"),
-        Models::column<&GroupCallTileItem::stripIndex>("stripIndex"),
-        Models::column<&GroupCallTileItem::speaking>("speaking"),
-    };
-    return kColumns;
-}
-
-int GroupCallTileModel::focusSid() const {
-    if (m_viewMode == QLatin1String("spotlight")) return m_pinnedSid;
-    if (m_viewMode == QLatin1String("auto")) return m_presenterSid;
-    if (m_viewMode == QLatin1String("speaker")) return m_speakerFocusSid;
-    return 0;
-}
-
-void GroupCallTileModel::setLayoutMode(const QString& mode) {
-    if (mode == QLatin1String("grid")) {
-        showAll();
-        return;
-    }
-    if (mode != QLatin1String("auto") && mode != QLatin1String("speaker")) return;
-    if (m_viewMode == mode && m_pinnedSid == 0) return;
-    m_viewMode = mode;
-    m_pinnedSid = 0;
-    m_speakerFocusSid = 0;
-    applyStripAndLayout();
-    maybeSwitchSpeaker();
-}
-
-void GroupCallTileModel::noteSpeaking(int sid, bool on) {
-    if (sid <= 0) return;
-    if (m_speakingSids.contains(sid) == on) return;
-    if (on) {
-        m_speakingSids.insert(sid);
-        m_latestSpeakerSid = sid;
-        m_latestSpeakStartMs = nowMs();
-    } else {
-        m_speakingSids.remove(sid);
-    }
-    setSpeakingFlag(sid, on);
-    if (on) maybeSwitchSpeaker();
-}
-
-void GroupCallTileModel::setSpeakingFlag(int sid, bool on) {
-    for (int row = 0; row < m_items.size(); ++row) {
-        if (m_items.at(row).sid != sid) continue;
-        if (m_items.at(row).speaking == on) return;
-        m_items[row].speaking = on;
-        emit dataChanged(index(row), index(row), {SpeakingRole});
-        return;
-    }
-}
-
-bool GroupCallTileModel::hasTile(int sid) const {
-    for (const GroupCallTileItem& item : m_items) {
-        if (item.sid == sid) return true;
-    }
-    return false;
-}
-
-void GroupCallTileModel::maybeSwitchSpeaker() {
-    if (m_viewMode != QLatin1String("speaker")) return;
-    const int target = m_latestSpeakerSid;
-    if (target <= 0 || target == m_speakerFocusSid || !m_speakingSids.contains(target) || !hasTile(target)) {
-        m_speakerTimer->stop();
-        return;
-    }
-    const qint64 now = nowMs();
-    const qint64 readyAt = qMax(m_latestSpeakStartMs + kSpeakerHoldMs, m_speakerChangeMs + kSpeakerSwitchGapMs);
-    if (now < readyAt) {
-        m_speakerTimer->start(static_cast<int>(readyAt - now));
-        return;
-    }
-    m_speakerTimer->stop();
-    m_speakerFocusSid = target;
-    m_speakerChangeMs = now;
-    applyStripAndLayout();
-}
-
-void GroupCallTileModel::pinTile(int sid) {
-    if (sid == 0) return;
-    bool found = false;
-    for (const GroupCallTileItem& item : std::as_const(m_items)) {
-        if (item.sid == sid) {
-            found = true;
-            break;
-        }
-    }
-    if (!found) return;
-    if (m_viewMode == QLatin1String("spotlight") && m_pinnedSid == sid) return;
-    m_pinnedSid = sid;
-    m_viewMode = QStringLiteral("spotlight");
-    applyStripAndLayout();
-}
-
-void GroupCallTileModel::showAll() {
-    if (m_viewMode == QLatin1String("grid") && m_pinnedSid == 0) return;
-    m_viewMode = QStringLiteral("grid");
-    m_pinnedSid = 0;
-    applyStripAndLayout();
-}
-
-void GroupCallTileModel::applyStripAndLayout() {
-    const int curFocusSid = focusSid();
-    const bool curSpotlight = (curFocusSid != 0);
-    int stripCounter = 0;
-    for (int row = 0; row < m_items.size(); ++row) {
-        const bool isStrip = curSpotlight && m_items.at(row).sid != curFocusSid;
-        const int nextStrip = isStrip ? stripCounter++ : 0;
-        if (m_items.at(row).stripIndex != nextStrip) {
-            m_items[row].stripIndex = nextStrip;
-            emit dataChanged(index(row), index(row), {StripIndexRole});
-        }
-    }
-    emit layoutChanged();
-    updateFeatured();
-}
-
-void GroupCallTileModel::updateFeatured() {
-    int nextIndex = 0;
-    int nextSid = 0;
-    bool nextHasVideo = false;
-    if (!m_items.isEmpty()) {
-        const int curFocusSid = focusSid();
-        int picked = -1;
-        if (curFocusSid != 0) {
-            for (int i = 0; i < m_items.size(); ++i) {
-                if (m_items.at(i).sid == curFocusSid) {
-                    picked = i;
-                    break;
-                }
-            }
-        }
-        if (picked < 0) {
-            for (int i = 0; i < m_items.size(); ++i) {
-                if (m_items.at(i).shared) {
-                    picked = i;
-                    break;
-                }
-            }
-        }
-        if (picked < 0) {
-            for (int i = 0; i < m_items.size(); ++i) {
-                if (m_items.at(i).hasVideo) {
-                    picked = i;
-                    break;
-                }
-            }
-        }
-        if (picked < 0) picked = 0;
-        nextIndex = picked;
-        nextSid = m_items.at(picked).sid;
-        nextHasVideo = m_items.at(picked).hasVideo;
-    }
-    if (m_featuredIndex == nextIndex && m_featuredSid == nextSid && m_featuredHasVideo == nextHasVideo) return;
-    m_featuredIndex = nextIndex;
-    m_featuredSid = nextSid;
-    m_featuredHasVideo = nextHasVideo;
-    emit featuredChanged();
-}
-
-void GroupCallTileModel::setTiles(QVector<GroupCallTileItem> next) {
-    const int prevCount = static_cast<int>(m_items.size());
-    const QString prevViewMode = m_viewMode;
-    const int prevPinnedSid = m_pinnedSid;
-    const int prevPresenterSid = m_presenterSid;
-    const int prevFocusSid = focusSid();
-
-    int presenter = 0;
-    bool pinnedFound = false;
-    for (const GroupCallTileItem& item : std::as_const(next)) {
-        if (item.shared && presenter == 0) presenter = item.sid;
-        if (item.sid == m_pinnedSid) pinnedFound = true;
-    }
-
-    if (next.isEmpty()) {
-        m_pinnedSid = 0;
-        m_viewMode = QStringLiteral("auto");
-        m_presenterSid = 0;
-        m_speakerTimer->stop();
-    } else {
-        if (presenter != 0 && presenter != m_presenterSid) {
-            m_pinnedSid = 0;
-            m_viewMode = QStringLiteral("auto");
-        }
-        m_presenterSid = presenter;
-        if (!pinnedFound && m_pinnedSid != 0) {
-            m_pinnedSid = 0;
-            m_viewMode = QStringLiteral("auto");
-        }
-    }
-
-    QSet<int> present;
-    for (const GroupCallTileItem& item : std::as_const(next)) present.insert(item.sid);
-    QSet<int> speaking;
-    for (const int sid : std::as_const(m_speakingSids)) {
-        if (present.contains(sid)) speaking.insert(sid);
-    }
-    m_speakingSids = std::move(speaking);
-    if (!present.contains(m_latestSpeakerSid)) m_latestSpeakerSid = 0;
-    if (!present.contains(m_speakerFocusSid)) m_speakerFocusSid = 0;
-    for (GroupCallTileItem& item : next) item.speaking = m_speakingSids.contains(item.sid);
-
-    const int curFocusSid = focusSid();
-    const bool curSpotlight = (curFocusSid != 0);
-    int stripCounter = 0;
-    for (GroupCallTileItem& item : next) {
-        const bool isStrip = curSpotlight && item.sid != curFocusSid;
-        item.stripIndex = isStrip ? stripCounter++ : 0;
-    }
-
-    if (!m_items.isEmpty() || !next.isEmpty()) {
-        Models::ListDiffOps<GroupCallTileItem> ops;
-        ops.reset = [this](QVector<GroupCallTileItem>&& value) {
-            beginResetModel();
-            m_items = std::move(value);
-            endResetModel();
-        };
-        ops.removeRows = [this](int first, int last, const std::function<void()>& mutate) {
-            beginRemoveRows(QModelIndex(), first, last);
-            mutate();
-            endRemoveRows();
-        };
-        ops.moveRow = [this](int from, int to, const std::function<void()>& mutate) {
-            beginMoveRows(QModelIndex(), from, from, QModelIndex(), to);
-            mutate();
-            endMoveRows();
-        };
-        ops.insertRows = [this](int first, int last, const std::function<void()>& mutate) {
-            beginInsertRows(QModelIndex(), first, last);
-            mutate();
-            endInsertRows();
-        };
-        ops.changed = [this](int row, const QVector<int>& roles) {
-            emit dataChanged(index(row), index(row), roles);
-        };
-        Models::applyKeyedListDiff(m_items, std::move(next), diffGroupTileRoles, ops);
-    }
-
-    if (prevCount != static_cast<int>(m_items.size())) emit countChanged();
-    if (prevViewMode != m_viewMode || prevPinnedSid != m_pinnedSid
-        || prevPresenterSid != m_presenterSid || prevFocusSid != curFocusSid) {
-        emit layoutChanged();
-    }
-    maybeSwitchSpeaker();
-    updateFeatured();
 }
 
 CallBridge::CallBridge(Network::ZaloSession* session, QObject* parent)
     : QObject(parent), m_session(session), m_groupTileModel(new GroupCallTileModel(this)) {
     connect(this, &CallBridge::stateChanged, this, &CallBridge::syncStateViews);
     connect(this, &CallBridge::groupVideoChanged, this, &CallBridge::syncGroupVideoViews);
-    connect(this, &CallBridge::cameraStateChanged, this, &CallBridge::syncGroupTiles);
-    connect(this, &CallBridge::screenSourcesChanged, this, &CallBridge::syncScreenSourceViews);
-    connect(this, &CallBridge::devicesChanged, this, &CallBridge::syncDeviceViews);
-    m_selectedMicId = AppSettings::readString(QStringLiteral("call/micDevice"));
-    m_selectedSpeakerId = AppSettings::readString(QStringLiteral("call/speakerDevice"));
-    m_selectedCameraId = AppSettings::readString(QStringLiteral("call/cameraDevice"));
+
+    m_devices = new CallDevices(this);
+    connect(m_devices, &CallDevices::engineAction, this, &CallBridge::sendUi);
+
+    m_capture = new CallCapture(captureLink(), this);
+    m_capture->setPreferredCamera(m_devices->selectedCameraId());
+    connect(m_capture, &CallCapture::stateChanged, this, &CallBridge::syncGroupTiles);
+    connect(m_devices, &CallDevices::cameraSelected, m_capture, &CallCapture::setPreferredCamera);
 
     m_idleShutdownTimer = new QTimer(this);
     m_idleShutdownTimer->setSingleShot(true);
@@ -429,18 +93,32 @@ CallBridge::CallBridge(Network::ZaloSession* session, QObject* parent)
         m_ui = QJsonObject{{"phase", "ended"}, {"name", savedName}, {"avatar", savedAvatar},
                            {"group", savedGroup}, {"statusCode", "ended"}};
         emit stateChanged();
-        emit cameraStateChanged();
+        emit m_capture->stateChanged();
         if (!savedPeer.isEmpty() && !savedBubble) {
             m_bubbleEmitted = true;
             emit callFinished(savedGroup && !m_groupConvId.isEmpty() ? m_groupConvId : savedPeer, savedOutgoing, savedGroup ? savedSeconds : 0, savedVideo, savedGroup);
         }
     });
-    m_micVolumeTimer = new QTimer(this);
-    m_micVolumeTimer->setSingleShot(true);
-    m_micVolumeTimer->setInterval(50);
-    connect(m_micVolumeTimer, &QTimer::timeout, this, &CallBridge::flushMicVolume);
     refreshAvailability();
     QTimer::singleShot(4000, this, [this] { recoverPendingGroupEnd(); });
+}
+
+CallCapture::Link CallBridge::captureLink() {
+    CallCapture::Link link;
+    link.connected = [this] { return phase() == QLatin1String("connected"); };
+    link.isVideo = [this] { return isVideo(); };
+    link.isGroup = [this] { return isGroup(); };
+    link.prepareVideo = [this] { startVideoPipeline(); };
+    link.sendAction = [this](const QJsonObject& action) { sendUi(action); };
+    link.unsentBytes = [this]() -> qint64 {
+        const bool open = m_uiSocket && m_uiSocket->state() == QAbstractSocket::ConnectedState;
+        return open ? m_uiSocket->bytesToWrite() : -1;
+    };
+    link.sendVideo = [this](const QJsonObject& head, const QByteArray& data) {
+        m_uiSocket->write(QJsonDocument(head).toJson(QJsonDocument::Compact) + '\n');
+        m_uiSocket->write(data);
+    };
+    return link;
 }
 
 CallBridge::~CallBridge() {
@@ -523,17 +201,6 @@ void CallBridge::syncGroupTiles() {
     if (m_groupTileModel) m_groupTileModel->setTiles(buildGroupTiles());
 }
 
-void CallBridge::syncScreenSourceViews() {
-    syncViews(m_screenViews, this, m_screenSources);
-}
-
-void CallBridge::syncDeviceViews() {
-    syncViews(m_audioInputViews, this, m_cachedAudioInputs);
-    syncViews(m_audioOutputViews, this, m_cachedAudioOutputs);
-    syncViews(m_cameraViews, this, m_cachedCameras);
-    ++m_deviceRevision;
-}
-
 void CallBridge::noteGroupVideo(int src) {
     const bool added = !m_groupVideoSeen.contains(src);
     m_groupVideoSeen.insert(src, QDateTime::currentMSecsSinceEpoch());
@@ -592,27 +259,9 @@ void CallBridge::requestKeyFrame(const QString& why, int src) {
     sendUi(action);
 }
 
-QString CallBridge::findEngine() {
-    const QString app = QCoreApplication::applicationDirPath();
-    QStringList candidates{app + QStringLiteral("/../libexec/zalos/zalos-call")};
-#ifdef ZALOS_CALL_BUILD_PATH
-    candidates << QStringLiteral(ZALOS_CALL_BUILD_PATH);
-#endif
-    for (const QString& candidate : candidates) {
-        if (QFileInfo(candidate).isExecutable()) return QDir::cleanPath(candidate);
-    }
-    return {};
-}
-
-QString CallBridge::audioEngineFor(const QString& callEnginePath) {
-    if (callEnginePath.isEmpty()) return {};
-    const QString candidate = QFileInfo(callEnginePath).absolutePath() + QStringLiteral("/zalos-call-audio");
-    return QFileInfo(candidate).isExecutable() ? candidate : QString();
-}
-
 void CallBridge::refreshAvailability() {
     QString reason;
-    m_enginePath = findEngine();
+    m_enginePath = CallWire::findEngine();
     if (!m_keyFile) {
         QByteArray key(16, '\0');
         QRandomGenerator::system()->generate(reinterpret_cast<quint32*>(key.data()),
@@ -620,96 +269,17 @@ void CallBridge::refreshAvailability() {
         const QString dir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
         m_keyFile = std::make_unique<QTemporaryFile>((dir.isEmpty() ? QDir::tempPath() : dir)
                                                      + "/zalos-callv2-XXXXXX.key");
-        if (writeKeyFile(m_keyFile.get(), key)) {
+        if (CallWire::writeKeyFile(m_keyFile.get(), key)) {
             m_key = key;
             m_keyFilePath = m_keyFile->fileName();
         }
     }
-    if (m_enginePath.isEmpty() || audioEngineFor(m_enginePath).isEmpty()) reason = "engine_missing";
+    if (m_enginePath.isEmpty() || CallWire::audioEngineFor(m_enginePath).isEmpty()) reason = "engine_missing";
     else if (m_key.size() != 16) reason = "key_missing";
     if (reason != m_unavailableReason) {
         m_unavailableReason = reason;
         emit availabilityChanged();
     }
-}
-
-bool CallBridge::writeKeyFile(QTemporaryFile* file, const QByteArray& key) {
-    if (!file || key.size() != 16) return false;
-    if (!file->isOpen() && !file->open()) return false;
-    file->setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-    file->resize(0);
-    file->seek(0);
-    const QByteArray line = key.toBase64() + "\n";
-    return file->write(line) == line.size() && file->flush();
-}
-
-QByteArray CallBridge::encodeFrame(const QJsonObject& frame, const QByteArray& key) {
-    const QByteArray hex = Network::ZaloCrypto::aesCbcEncrypt(key, QJsonDocument(frame).toJson(QJsonDocument::Compact)).toHex();
-    if (hex.size() <= kMaxHexPerFrame) return hex + '$';
-    const int total = int((hex.size() + kMaxHexPerFrame - 1) / kMaxHexPerFrame);
-    static std::atomic<quint64> nextChunkId{0};
-    const QByteArray id = QByteArray::number(++nextChunkId);
-    const QByteArray totalText = QByteArray::number(total);
-    QByteArray out;
-    out.reserve(hex.size() + qint64(total) * (id.size() + totalText.size() + 16));
-    for (int i = 0; i < total; ++i) {
-        out.append(hex.mid(qint64(i) * kMaxHexPerFrame, kMaxHexPerFrame));
-        out.append('#').append(id).append('#').append(totalText).append('#').append(QByteArray::number(i)).append("#$");
-    }
-    return out;
-}
-
-QList<QJsonObject> CallBridge::decodeFrames(QByteArray& buffer, const QByteArray& key, FrameChunks* chunks) {
-    QList<QJsonObject> frames;
-    qsizetype pos = 0;
-    qsizetype end;
-    while ((end = buffer.indexOf('$', pos)) >= 0) {
-        const QByteArray token = buffer.mid(pos, end - pos);
-        pos = end + 1;
-        if (token.isEmpty()) continue;
-
-        QByteArray hex;
-        if (token.contains('#')) {
-            const QList<QByteArray> f = token.split('#');
-            if (f.size() < 4 || !chunks) continue;
-            const QByteArray& id = f.at(1);
-            const int total = f.at(2).toInt();
-            const int index = f.at(3).toInt();
-            if (total <= 0 || total > 4096 || index < 0 || index >= total) continue;
-            auto it = chunks->pending.find(id);
-            if (it == chunks->pending.end()) {
-                while (chunks->pending.size() >= 64 && !chunks->order.isEmpty())
-                    chunks->pending.remove(chunks->order.takeFirst());
-                chunks->order.append(id);
-                it = chunks->pending.insert(id, FrameChunks::Pending{});
-            }
-            FrameChunks::Pending& p = it.value();
-            if (p.parts.size() < total) {
-                p.parts.resize(total);
-                p.have.resize(total, false);
-            }
-            if (!p.have.at(index)) {
-                p.have[index] = true;
-                ++p.received;
-            }
-            p.parts[index] = f.at(0);
-            if (p.received < p.parts.size()) continue;
-            qsizetype size = 0;
-            for (const QByteArray& part : std::as_const(p.parts)) size += part.size();
-            hex.reserve(size);
-            for (const QByteArray& part : std::as_const(p.parts)) hex += part;
-            chunks->pending.erase(it);
-            chunks->order.removeOne(id);
-        } else {
-            hex = token;
-        }
-        bool ok = false;
-        const QByteArray plain = Network::ZaloCrypto::aesCbcDecrypt(key, QByteArray::fromHex(hex), &ok);
-        const QJsonObject obj = QJsonDocument::fromJson(plain).object();
-        if (ok && !obj.isEmpty()) frames.append(obj);
-    }
-    if (pos > 0) buffer.remove(0, pos);
-    return frames;
 }
 
 void CallBridge::setLocalUser(const QString& uid, const QString& name, const QString& avatar) {
@@ -778,7 +348,7 @@ bool CallBridge::ensureEngine() {
                         const QByteArray rest = pending->mid(nl + 1);
                         const QByteArray expected = (role == 2 ? m_uiToken : m_token).toLatin1();
                         const QPointer<QTcpSocket>& bound = role == 0 ? m_recvSocket : role == 1 ? m_sendSocket : m_uiSocket;
-                        if (!tokenMatches(tok, expected)
+                        if (!CallWire::tokenMatches(tok, expected)
                             || (bound && bound != sock && bound->state() == QAbstractSocket::ConnectedState)) {
                             sock->abort();
                             return;
@@ -789,10 +359,7 @@ bool CallBridge::ensureEngine() {
                         else {
                             m_uiSocket = sock;
                             m_uiBuffer = rest;
-                            if (!m_selectedMicId.isEmpty())
-                                sendUi({{"action", "device"}, {"kind", "mic"}, {"id", m_selectedMicId}});
-                            if (!m_selectedSpeakerId.isEmpty())
-                                sendUi({{"action", "device"}, {"kind", "speaker"}, {"id", m_selectedSpeakerId}});
+                            m_devices->sendSelection();
                             sendTileWidths();
                         }
                     } else if (role == 0) {
@@ -806,7 +373,7 @@ bool CallBridge::ensureEngine() {
                         sock->readAll();
                     }
                     if (role == 0) {
-                        for (const QJsonObject& f : decodeFrames(m_recvBuffer, m_key, &m_chunks)) {
+                        for (const QJsonObject& f : CallWire::decodeFrames(m_recvBuffer, m_key, &m_chunks)) {
                             if (!self || gen != m_engineGen) return;
                             onEngineFrame(f);
                         }
@@ -872,8 +439,8 @@ bool CallBridge::ensureEngine() {
         m_ui = QJsonObject{{"phase", "ended"}, {"name", peerName()}, {"avatar", peerAvatar()}, {"statusCode", "disconnected"}};
         emit stateChanged();
     });
-    m_process->setProcessEnvironment(engineEnvironment(QProcessEnvironment::systemEnvironment(), m_token, m_uiToken));
-    m_process->start(m_enginePath, engineArguments(m_recvServer->serverPort(), m_sendServer->serverPort(),
+    m_process->setProcessEnvironment(CallWire::engineEnvironment(QProcessEnvironment::systemEnvironment(), m_token, m_uiToken));
+    m_process->start(m_enginePath, CallWire::engineArguments(m_recvServer->serverPort(), m_sendServer->serverPort(),
                                                    m_uiServer->serverPort(), m_keyFilePath));
     return true;
 }
@@ -954,8 +521,7 @@ void CallBridge::shutdown() {
     if (m_idleShutdownTimer) m_idleShutdownTimer->stop();
     if (m_hangupWatchdog) m_hangupWatchdog->stop();
     if (m_peerVideoIdle) m_peerVideoIdle->stop();
-    if (m_micVolumeTimer) m_micVolumeTimer->stop();
-    m_micVolumeRequested = -1;
+    m_devices->cancelPendingVolume();
     if (m_process) {
         QProcess* p = m_process;
         m_process = nullptr;
@@ -992,15 +558,7 @@ void CallBridge::shutdown() {
     m_isVideoMode = false;
     m_isGroupMode = false;
     clearGroupVideo();
-    if (m_cameraSender) m_cameraSender->stop();
-    m_cameraOn = false;
-    m_prevCameraOn = false;
-    m_screenShareOn = false;
-    m_screenSharePending = false;
-    if (m_screenPickerOpen) {
-        m_screenPickerOpen = false;
-        emit screenPickerChanged();
-    }
+    m_capture->stop();
     m_cameraOffAnnounced = false;
     m_uiSkipBytes = 0;
     m_uiDiscardBytes = 0;
@@ -1018,14 +576,14 @@ void CallBridge::sendToEngine(const QJsonObject& frame) {
         m_pending.append(frame);
         return;
     }
-    m_sendSocket->write(encodeFrame(frame, m_key));
+    m_sendSocket->write(CallWire::encodeFrame(frame, m_key));
 }
 
 void CallBridge::flushPending() {
     if (!m_sendSocket || !m_engineReady) return;
     const QList<QJsonObject> pending = m_pending;
     m_pending.clear();
-    for (const QJsonObject& f : pending) m_sendSocket->write(encodeFrame(f, m_key));
+    for (const QJsonObject& f : pending) m_sendSocket->write(CallWire::encodeFrame(f, m_key));
 }
 
 void CallBridge::onEngineFrame(const QJsonObject& frame) {
@@ -1048,12 +606,9 @@ void CallBridge::onEngineFrame(const QJsonObject& frame) {
                 m_ui = QJsonObject{{"phase", "ended"}, {"name", peerName()}, {"avatar", peerAvatar()},
                                    {"group", isGroup()}, {"statusCode", "ended"}};
                 m_isVideoMode = false;
-                if (m_cameraSender) m_cameraSender->stop();
-                m_cameraOn = false;
-                m_prevCameraOn = false;
-                m_screenShareOn = false;
+                m_capture->stop();
                 emit stateChanged();
-                emit cameraStateChanged();
+                emit m_capture->stateChanged();
                 if (m_process && m_idleShutdownTimer) m_idleShutdownTimer->start();
             }
         } else if (command == "bubble") {
@@ -1272,44 +827,11 @@ void CallBridge::onSendSignal(int command, const QJsonObject& d) {
                       {"data", d.value("data")}};
             break;
         default:
-            if (!peerSignalRequest(command, d, imei, path, params)) return;
+            if (!CallWire::peerSignalRequest(command, d, imei, path, params)) return;
             break;
     }
 
     sendSignalRequest(command, path, params, d.value("callId"), m_engineGen, command == 12433);
-}
-
-bool CallBridge::peerSignalRequest(int command, const QJsonObject& d, const QString& imei, QString& path, QJsonObject& params) {
-    switch (command) {
-        case 411:
-        case 413:
-            path = command == 411 ? QStringLiteral("/api/voicecall/holdreq") : QStringLiteral("/api/voicecall/unholdreq");
-            params = {{"toId", d.value("toId")}, {"callId", d.value("callId")}};
-            return true;
-        case 412:
-        case 414:
-            path = command == 412 ? QStringLiteral("/api/voicecall/holdresp") : QStringLiteral("/api/voicecall/unholdresp");
-            params = {{"toId", d.value("toId")}, {"callId", d.value("callId")}, {"status", d.value("status").toInt(0)}};
-            return true;
-        case 12043:
-            path = QStringLiteral("/api/voicecall/group/join");
-            params = QJsonObject();
-            for (const char* key : {"userId", "callId", "hostCall", "status", "srcJoinCall", "audioState", "videoState", "data"}) {
-                params.insert(QLatin1String(key), d.value(QLatin1String(key)));
-            }
-            return true;
-        case 12056:
-            path = QStringLiteral("/api/voicecall/requestaudio2video");
-            break;
-        case 12065:
-            path = QStringLiteral("/api/voicecall/sharescreen");
-            break;
-        default:
-            return false;
-    }
-    params = {{"callId", d.value("callId")}, {"calleeId", d.value("calleeId")}, {"toId", d.value("toId")},
-              {"uidTo", d.value("uidTo")}, {"status", d.value("status")}, {"imei", imei}};
-    return true;
 }
 
 void CallBridge::sendSignalRequest(int command, const QString& path, const QJsonObject& params, const QJsonValue& callId,
@@ -1402,11 +924,10 @@ void CallBridge::startVideoCall(const QString& peerId, const QString& peerName, 
     m_lastCallVideo = true;
     m_groupMemberAvatars.clear();
     m_groupMemberCount = 0;
-    m_cameraError.clear();
-    m_cameraOn = cameraAvailable();
+    m_capture->prepareCall(m_capture->cameraAvailable());
     m_ui = QJsonObject{{"phase", "outgoing"}, {"name", peerName}, {"avatar", peerAvatar}, {"video", true}};
     emit stateChanged();
-    emit cameraStateChanged();
+    emit m_capture->stateChanged();
     sendToEngine({{"type", "request"}, {"command", "makeCall"},
                   {"data", QJsonObject{{"partner", QJsonArray{QJsonObject{{"id", peerId}, {"name", peerName},
                                                                          {"avatar", peerAvatar}}}},
@@ -1433,8 +954,7 @@ void CallBridge::joinGroupCall(const QString& callId, const QString& groupId, co
         m_bubbleEmitted = false;
         m_isVideoMode = isVideo;
         m_isGroupMode = true;
-        m_cameraError.clear();
-        m_cameraOn = false;
+        m_capture->prepareCall(false);
         m_ui = QJsonObject{
             {"phase", "outgoing"},
             {"name", name.isEmpty() ? QStringLiteral("Cuộc gọi nhóm") : name},
@@ -1443,7 +963,7 @@ void CallBridge::joinGroupCall(const QString& callId, const QString& groupId, co
             {"group", true}
         };
         emit stateChanged();
-        emit cameraStateChanged();
+        emit m_capture->stateChanged();
     }
     sendToEngine({
         {"type", "request"},
@@ -1510,8 +1030,7 @@ void CallBridge::startGroupCall(const QString& groupId, const QString& groupName
     m_groupMemberCount = groupMemberCount > 0
         ? groupMemberCount
         : qMax(static_cast<int>(members.size()), static_cast<int>(m_groupMemberAvatars.size()));
-    m_cameraError.clear();
-    m_cameraOn = isVideo && cameraAvailable();
+    m_capture->prepareCall(isVideo && m_capture->cameraAvailable());
 
     QJsonArray partners;
     for (const QVariant& item : members) {
@@ -1533,7 +1052,7 @@ void CallBridge::startGroupCall(const QString& groupId, const QString& groupName
         {"group", true}
     };
     emit stateChanged();
-    if (isVideo) emit cameraStateChanged();
+    if (isVideo) emit m_capture->stateChanged();
     emit groupCallStarted(groupId, isVideo);
 
     sendToEngine({
@@ -1550,280 +1069,6 @@ void CallBridge::startGroupCall(const QString& groupId, const QString& groupName
             }}
         }}
     });
-}
-
-bool CallBridge::cameraAvailable() const {
-    return CameraSender::encoderAvailable() && CameraSender::cameraAvailable();
-}
-
-bool CallBridge::screenShareAvailable() const {
-    return CameraSender::encoderAvailable() && CameraSender::screenAvailable();
-}
-
-CameraSender* CallBridge::cameraSender() {
-    if (!m_cameraSender) {
-        m_cameraSender = new CameraSender(this);
-        m_cameraSender->setPreviewSink(m_localSink);
-        m_cameraSender->setPreferredCameraId(m_selectedCameraId);
-        connect(m_cameraSender, &CameraSender::frameEncoded, this, [this](bool key, const QByteArray& au, int w, int h) {
-            if (phase() != QLatin1String("connected") || (!m_cameraOn && !m_screenShareOn)) return;
-            if (!m_uiSocket || m_uiSocket->state() != QAbstractSocket::ConnectedState) return;
-            if (au.isEmpty() || au.size() > 4 * 1024 * 1024) return;
-            if (!key && m_uiSocket->bytesToWrite() > 2 * au.size()) {
-                m_cameraSender->requestKeyFrame();
-                return;
-            }
-            const QJsonObject head{{"action", "videoFrame"}, {"key", key}, {"screen", m_screenShareOn},
-                                   {"w", w}, {"h", h}, {"bin", au.size()}};
-            QByteArray line = QJsonDocument(head).toJson(QJsonDocument::Compact);
-            line.append('\n');
-            m_uiSocket->write(line);
-            m_uiSocket->write(au);
-        });
-        connect(m_cameraSender, &CameraSender::failed, this, [this](const QString& reason) {
-            m_cameraError = reason;
-            if (m_cameraOn) applyCamera(false);
-            if (m_screenShareOn || m_screenSharePending) applyScreenShare(false);
-            emit cameraStateChanged();
-        });
-        connect(m_cameraSender, &CameraSender::portalScreenStarted, this, [this]() {
-            m_screenSharePending = false;
-            m_prevCameraOn = m_cameraOn;
-            m_cameraOn = false;
-            m_cameraError.clear();
-            m_screenShareOn = true;
-            emit cameraStateChanged();
-            sendUi({{"action", "screen"}, {"on", true}});
-            sendUi({{"action", "camera"}, {"on", !isGroup()}});
-        });
-        connect(m_cameraSender, &CameraSender::portalScreenCancelled, this, [this]() {
-            if (!m_screenSharePending) return;
-            m_screenSharePending = false;
-            emit cameraStateChanged();
-        });
-        connect(m_cameraSender, &CameraSender::portalScreenUnavailable, this, [this]() {
-            if (!m_screenSharePending) return;
-            m_screenSharePending = false;
-            emit cameraStateChanged();
-            applyScreenShareTarget(QString());
-        });
-        connect(m_cameraSender, &CameraSender::portalScreenStopped, this, [this]() {
-            if (m_screenShareOn || m_screenSharePending) applyScreenShare(false);
-        });
-    }
-    return m_cameraSender;
-}
-
-void CallBridge::setLocalVideoSink(QVideoSink* sink) {
-    m_localSink = sink;
-    if (m_cameraSender) m_cameraSender->setPreviewSink(sink);
-}
-
-void CallBridge::applyCamera(bool on) {
-    if (on) {
-        if (m_screenPickerOpen) closeScreenPicker();
-        if (m_screenShareOn || m_screenSharePending) {
-            m_screenShareOn = false;
-            m_screenSharePending = false;
-            m_prevCameraOn = false;
-            sendUi({{"action", "screen"}, {"on", false}});
-        }
-        startVideoPipeline();
-        QString error;
-        cameraSender()->setEncodingEnabled(phase() == QLatin1String("connected"));
-        if (!cameraSender()->start(&error)) {
-            m_cameraError = error;
-            on = false;
-        } else {
-            m_cameraError.clear();
-            m_cameraSender->requestKeyFrame();
-        }
-    } else if (m_cameraSender && !m_screenShareOn) {
-        m_cameraSender->stop();
-    }
-    m_cameraOn = on;
-    emit cameraStateChanged();
-    sendUi({{"action", "camera"}, {"on", on}});
-}
-
-void CallBridge::setCamera(bool on) {
-    applyCamera(on);
-}
-
-void CallBridge::applyScreenShare(bool on) {
-    if (on) {
-        if (phase() != QLatin1String("connected") || !isVideo()) return;
-        const bool wasCameraOn = m_cameraOn;
-        if (!m_screenShareOn) m_prevCameraOn = wasCameraOn;
-        m_cameraOn = false;
-        startVideoPipeline();
-        QString error;
-        cameraSender()->setEncodingEnabled(true);
-        if (!cameraSender()->startScreen(&error)) {
-            m_cameraError = error;
-            m_screenShareOn = false;
-            emit cameraStateChanged();
-            if (m_prevCameraOn && isVideo() && cameraAvailable()) {
-                m_prevCameraOn = false;
-                applyCamera(true);
-            }
-            return;
-        }
-        m_cameraError.clear();
-        m_cameraSender->requestKeyFrame();
-        m_screenShareOn = true;
-        emit cameraStateChanged();
-        sendUi({{"action", "screen"}, {"on", true}});
-        sendUi({{"action", "camera"}, {"on", !isGroup()}});
-        return;
-    }
-
-    if (!m_screenShareOn && !m_screenSharePending) return;
-    const bool wasSharing = m_screenShareOn;
-    m_screenSharePending = false;
-    if (m_cameraSender) m_cameraSender->stop();
-    m_screenShareOn = false;
-    emit cameraStateChanged();
-    if (!wasSharing) return;
-    sendUi({{"action", "screen"}, {"on", false}});
-    const bool restoreCam = m_prevCameraOn && isVideo() && cameraAvailable() && phase() == QLatin1String("connected");
-    m_prevCameraOn = false;
-    if (restoreCam) {
-        applyCamera(true);
-    } else {
-        sendUi({{"action", "camera"}, {"on", false}});
-    }
-}
-
-void CallBridge::setScreenShare(bool on) {
-    applyScreenShare(on);
-}
-
-QVariantList CallBridge::buildScreenSourcesFromDescriptors(const QList<ScreenSourceDesc>& screens, const QString& allPreview) {
-    QVariantList out;
-    QRect unionRect;
-    for (int i = 0; i < screens.size(); ++i) {
-        const ScreenSourceDesc& s = screens.at(i);
-        unionRect = unionRect.united(s.geometry);
-        out.append(QVariantMap{
-            {QStringLiteral("id"), QStringLiteral("screen:%1").arg(i)},
-            {QStringLiteral("index"), i},
-            {QStringLiteral("name"), s.name},
-            {QStringLiteral("width"), s.geometry.width()},
-            {QStringLiteral("height"), s.geometry.height()},
-            {QStringLiteral("isPrimary"), s.isPrimary},
-            {QStringLiteral("isAll"), false},
-            {QStringLiteral("screenCount"), screens.size()},
-            {QStringLiteral("preview"), s.preview}
-        });
-    }
-    if (screens.size() > 1) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), QStringLiteral("all")},
-            {QStringLiteral("index"), -1},
-            {QStringLiteral("name"), QString()},
-            {QStringLiteral("width"), unionRect.width()},
-            {QStringLiteral("height"), unionRect.height()},
-            {QStringLiteral("isPrimary"), false},
-            {QStringLiteral("isAll"), true},
-            {QStringLiteral("screenCount"), screens.size()},
-            {QStringLiteral("preview"), allPreview}
-        });
-    }
-    return out;
-}
-
-void CallBridge::requestScreenShare() {
-    if (m_screenShareOn || m_screenSharePending) {
-        applyScreenShare(false);
-        return;
-    }
-    if (phase() != QLatin1String("connected") || !isVideo()) return;
-    closeScreenPicker();
-
-    const bool isWayland = QGuiApplication::platformName().contains(QLatin1String("wayland"));
-    if (isWayland && PortalScreenCast::available()) {
-        applyScreenShareTarget(QStringLiteral("portal"));
-        return;
-    }
-
-    const QList<QScreen*> screens = QGuiApplication::screens();
-    if (screens.size() <= 1) {
-        applyScreenShareTarget(QString());
-        return;
-    }
-    if (isWayland && QStandardPaths::findExecutable(QStringLiteral("grim")).isEmpty()) {
-        applyScreenShareTarget(QString());
-        return;
-    }
-
-    QScreen* primary = QGuiApplication::primaryScreen();
-    QList<ScreenSourceDesc> descs;
-    QList<QPair<QRect, QImage>> stitchParts;
-    descs.reserve(screens.size());
-    for (QScreen* s : screens) {
-        if (!s) continue;
-        QString preview;
-        if (!isWayland) {
-            const QPixmap pix = s->grabWindow(0);
-            if (!pix.isNull()) {
-                const QImage img = pix.toImage();
-                preview = CameraSender::encodePreviewDataUrl(img);
-                stitchParts.append(qMakePair(s->geometry(), img));
-            }
-        }
-        descs.append(ScreenSourceDesc{s->name(), s->geometry(), s == primary, preview});
-    }
-    const QString allPreview = isWayland ? QString() : CameraSender::encodePreviewDataUrl(CameraSender::stitchScreenCaptures(stitchParts));
-    m_screenSources = buildScreenSourcesFromDescriptors(descs, allPreview);
-    emit screenSourcesChanged();
-    m_screenPickerOpen = true;
-    emit screenPickerChanged();
-}
-
-void CallBridge::startScreenShareTarget(const QString& targetId) {
-    closeScreenPicker();
-    applyScreenShareTarget(targetId);
-}
-
-void CallBridge::closeScreenPicker() {
-    if (!m_screenPickerOpen) return;
-    m_screenPickerOpen = false;
-    emit screenPickerChanged();
-}
-
-void CallBridge::applyScreenShareTarget(const QString& targetId) {
-    if (targetId == QLatin1String("portal")) {
-        if (phase() != QLatin1String("connected") || !isVideo()) return;
-        startVideoPipeline();
-        QString error;
-        cameraSender()->setEncodingEnabled(true);
-        if (cameraSender()->startPortalScreen(&error)) {
-            m_screenSharePending = true;
-            m_cameraError.clear();
-            emit cameraStateChanged();
-            return;
-        }
-        if (error == QLatin1String("no_encoder")) {
-            m_cameraError = error;
-            emit cameraStateChanged();
-            return;
-        }
-        cameraSender()->setScreenTarget(QString());
-        applyScreenShare(true);
-        return;
-    }
-    cameraSender()->setScreenTarget(targetId);
-    applyScreenShare(true);
-}
-
-void CallBridge::openScreenPickerForTesting(const QVariantList& sources) {
-    m_screenSources = sources;
-    emit screenSourcesChanged();
-    if (!m_screenPickerOpen) {
-        m_screenPickerOpen = true;
-        emit screenPickerChanged();
-    }
 }
 
 void CallBridge::handleVoipControl(const QJsonObject& rawContent) {
@@ -1952,32 +1197,16 @@ void CallBridge::onUiMessage(const QJsonObject& msg) {
             m_connectedAtMs = QDateTime::currentMSecsSinceEpoch();
             sendTileWidths();
         }
-        if (m_cameraSender) {
-            const bool connected = phase() == QLatin1String("connected");
-            m_cameraSender->setEncodingEnabled(connected);
-            if (connected && previous != QLatin1String("connected") && (m_cameraOn || m_screenShareOn)) {
-                m_cameraSender->requestKeyFrame();
-            }
-        }
+        const bool connected = phase() == QLatin1String("connected");
+        m_capture->setCallConnected(connected, connected && previous != QLatin1String("connected"));
         if (msg.contains("video")) {
             m_isVideoMode = msg.value("video").toBool();
             if (m_isVideoMode && !m_cameraOffAnnounced && msg.value("phase").toString() != QLatin1String("incoming")) {
                 m_cameraOffAnnounced = true;
-                applyCamera(m_cameraOn);
+                m_capture->setCamera(m_capture->cameraOn());
             }
         }
-        const QJsonObject enc = msg.value("cameraEncode").toObject();
-        if (!enc.isEmpty() && m_cameraSender) {
-            m_cameraSender->setProfile(QSize(enc.value("width").toInt(), enc.value("height").toInt()),
-                                       enc.value("fps").toInt(15), enc.value("bitrate").toInt(300000),
-                                       qRound(enc.value("keyMs").toDouble()));
-        }
-        const QJsonObject scrEnc = msg.value("screenEncode").toObject();
-        if (!scrEnc.isEmpty() && m_cameraSender) {
-            m_cameraSender->setScreenProfile(1280, scrEnc.value("maxShort").toInt(720),
-                                             scrEnc.value("fps").toInt(10),
-                                             scrEnc.value("bitrate").toInt(1500000));
-        }
+        m_capture->applyEngineState(msg);
         if (msg.value("group").toBool()) m_isGroupMode = true;
         if (msg.value("phase").toString() == "incoming" && previous != "incoming") {
             if (!msg.value("group").toBool()) {
@@ -1986,33 +1215,14 @@ void CallBridge::onUiMessage(const QJsonObject& msg) {
             }
             emit incomingCall(msg.value("name").toString());
         }
-        bool micChanged = false;
-        if (msg.contains("micVolume") && msg.value("micVolume").isDouble()) {
-            const int vol = std::clamp(msg.value("micVolume").toInt(100), 0, 100);
-            if (m_micVolume != vol) {
-                m_micVolume = vol;
-                micChanged = true;
-            }
-        }
-        if (msg.contains("micAutoGain") && msg.value("micAutoGain").isBool()) {
-            const bool ag = msg.value("micAutoGain").toBool(true);
-            if (m_micAutoGain != ag) {
-                m_micAutoGain = ag;
-                micChanged = true;
-            }
-        }
-        if (micChanged) emit micStateChanged();
+        m_devices->applyEngineState(msg);
         emit stateChanged();
     } else if (type == "micLevel") {
-        const int lvl = std::clamp(msg.value("level").toInt(60), 0, 127);
-        if (m_micLevel != lvl) {
-            m_micLevel = lvl;
-            emit micStateChanged();
-        }
+        m_devices->applyMicLevel(msg.value("level").toInt(60));
     } else if (type == "speaking") {
         m_groupTileModel->noteSpeaking(msg.value("src").toInt(), msg.value("on").toBool());
     } else if (type == "keyframe") {
-        if (m_cameraSender) m_cameraSender->requestKeyFrame();
+        m_capture->requestKeyFrame();
     } else if (type == "close") {
         if (m_hangupWatchdog) m_hangupWatchdog->stop();
         m_activePeer.clear();
@@ -2020,21 +1230,10 @@ void CallBridge::onUiMessage(const QJsonObject& msg) {
                            {"text", msg.value("text")}, {"statusCode", msg.value("statusCode")},
                            {"statusParams", msg.value("statusParams")}};
         m_isVideoMode = false;
-        if (m_cameraSender) m_cameraSender->stop();
-        m_cameraOn = false;
-        m_prevCameraOn = false;
-        m_screenShareOn = false;
-        m_screenSharePending = false;
-        if (m_screenPickerOpen) {
-            m_screenPickerOpen = false;
-            emit screenPickerChanged();
-        }
-        m_micLevel = 60;
-        m_micVolume = 100;
-        m_micAutoGain = true;
-        emit micStateChanged();
+        m_capture->stop();
+        m_devices->resetMic();
         emit stateChanged();
-        emit cameraStateChanged();
+        emit m_capture->stateChanged();
         if (m_process && m_idleShutdownTimer) m_idleShutdownTimer->start();
     }
 }
@@ -2063,179 +1262,21 @@ void CallBridge::resetUi() {
     m_lastCallVideo = false;
     m_groupMemberAvatars.clear();
     m_groupMemberCount = 0;
-    if (m_cameraSender) m_cameraSender->stop();
-    m_cameraOn = false;
-    m_prevCameraOn = false;
-    m_screenShareOn = false;
-    m_screenSharePending = false;
-    if (m_screenPickerOpen) {
-        m_screenPickerOpen = false;
-        emit screenPickerChanged();
-    }
-    m_micLevel = 60;
-    m_micVolume = 100;
-    m_micAutoGain = true;
+    m_capture->stop();
     m_uiDiscardBytes += m_uiSkipBytes;
     m_uiSkipBytes = 0;
-    emit micStateChanged();
+    m_devices->resetMic();
     emit stateChanged();
-    emit cameraStateChanged();
-}
-
-void CallBridge::refreshDevicesAsync() {
-    if (!Platform::MultimediaSupport::available()) return;
-    if (!m_mediaDevices) {
-        m_mediaDevices = new QMediaDevices(this);
-        connect(m_mediaDevices, &QMediaDevices::audioInputsChanged, this, &CallBridge::refreshDevicesAsync);
-        connect(m_mediaDevices, &QMediaDevices::audioOutputsChanged, this, &CallBridge::refreshDevicesAsync);
-    }
-    if (m_devicesScanning.exchange(true)) return;
-    const QPointer<CallBridge> self(this);
-    QMetaObject::invokeMethod(this, [self]() {
-        if (!self) return;
-        QVariantList ins;
-        for (const QAudioDevice& dev : QMediaDevices::audioInputs()) {
-            const QString id = QString::fromUtf8(dev.id());
-            if (id.isEmpty() || id.endsWith(QLatin1String(".monitor")) || id.startsWith(QLatin1String("zcall_ec_"))
-                || id.startsWith(QLatin1String("raop_sink."))) {
-                continue;
-            }
-            const QString name = dev.description().isEmpty() ? id : dev.description();
-            ins.append(QVariantMap{{"id", id}, {"name", name}});
-        }
-        QVariantList outs;
-        for (const QAudioDevice& dev : QMediaDevices::audioOutputs()) {
-            const QString id = QString::fromUtf8(dev.id());
-            if (id.isEmpty() || id.endsWith(QLatin1String(".monitor")) || id.startsWith(QLatin1String("zcall_ec_"))
-                || id.startsWith(QLatin1String("raop_sink."))) {
-                continue;
-            }
-            const QString name = dev.description().isEmpty() ? id : dev.description();
-            outs.append(QVariantMap{{"id", id}, {"name", name}});
-        }
-        QVariantList nonIr;
-        QVariantList allCams;
-        for (const QCameraDevice& dev : QMediaDevices::videoInputs()) {
-            const QString id = QString::fromUtf8(dev.id());
-            const QString name = dev.description().isEmpty() ? id : dev.description();
-            const QVariantMap item{{"id", id}, {"name", name}};
-            allCams.append(item);
-            if (!Media::MediaUtils::isIrCamera(name)) nonIr.append(item);
-        }
-        const QVariantList cams = nonIr.isEmpty() ? allCams : nonIr;
-
-        const bool changed = !self->m_devicesCached
-                             || self->m_cachedAudioInputs != ins
-                             || self->m_cachedAudioOutputs != outs
-                             || self->m_cachedCameras != cams;
-        self->m_cachedAudioInputs = ins;
-        self->m_cachedAudioOutputs = outs;
-        self->m_cachedCameras = cams;
-        self->m_devicesCached = true;
-        self->m_devicesScanning.store(false);
-        if (changed) emit self->devicesChanged();
-    }, Qt::QueuedConnection);
-}
-
-void CallBridge::requestDevicesIfNeeded() {
-    if (!Platform::MultimediaSupport::available() || m_devicesCached) return;
-    refreshDevicesAsync();
-}
-
-QList<CallDeviceView*> CallBridge::deviceViews(const QString& kind) {
-    requestDevicesIfNeeded();
-    if (kind == QLatin1String("mic")) return m_audioInputViews;
-    if (kind == QLatin1String("speaker")) return m_audioOutputViews;
-    if (kind == QLatin1String("camera")) return m_cameraViews;
-    return {};
-}
-
-QStringList CallBridge::deviceLabels(const QString& kind, const QString& defaultLabel) {
-    QStringList labels{defaultLabel};
-    for (const CallDeviceView* device : deviceViews(kind)) labels.append(device->name());
-    return labels;
-}
-
-int CallBridge::deviceIndexOf(const QString& kind, const QString& selectedId) {
-    if (selectedId.isEmpty()) return 0;
-    const QList<CallDeviceView*> views = deviceViews(kind);
-    for (qsizetype i = 0; i < views.size(); ++i) {
-        if (views.at(i)->deviceId() == selectedId) return static_cast<int>(i) + 1;
-    }
-    return 0;
-}
-
-QString CallBridge::deviceIdAt(const QString& kind, int index) {
-    const QList<CallDeviceView*> views = deviceViews(kind);
-    if (index <= 0 || index > views.size()) return {};
-    return views.at(index - 1)->deviceId();
-}
-
-void CallBridge::setDevicesForTesting(const QVariantList& mics, const QVariantList& speakers, const QVariantList& cameras) {
-    m_cachedAudioInputs = mics;
-    m_cachedAudioOutputs = speakers;
-    m_cachedCameras = cameras;
-    m_devicesCached = true;
-    emit devicesChanged();
-}
-
-void CallBridge::selectAudioDevice(const QString& kind, const QString& id) {
-    if (kind != QLatin1String("mic") && kind != QLatin1String("speaker")) return;
-    if (kind == QLatin1String("mic")) {
-        m_selectedMicId = id;
-        AppSettings::writeString(QStringLiteral("call/micDevice"), id);
-    } else {
-        m_selectedSpeakerId = id;
-        AppSettings::writeString(QStringLiteral("call/speakerDevice"), id);
-    }
-    emit devicesChanged();
-    sendUi({{"action", "device"}, {"kind", kind}, {"id", id}});
-}
-
-void CallBridge::selectCameraDevice(const QString& id) {
-    m_selectedCameraId = id;
-    AppSettings::writeString(QStringLiteral("call/cameraDevice"), id);
-    emit devicesChanged();
-    if (m_cameraSender) m_cameraSender->setPreferredCameraId(id);
-}
-
-void CallBridge::setMicVolume(int pct) {
-    const int clamped = std::clamp(pct, 0, 100);
-    const bool autoGainWasOn = m_micAutoGain;
-    bool changed = false;
-    if (m_micVolume != clamped) {
-        m_micVolume = clamped;
-        changed = true;
-    }
-    if (m_micAutoGain) {
-        m_micAutoGain = false;
-        changed = true;
-    }
-    if (changed) emit micStateChanged();
-    if (clamped == m_micVolumeRequested && !autoGainWasOn) return;
-    m_micVolumeRequested = clamped;
-    if (!m_micVolumeTimer->isActive()) m_micVolumeTimer->start();
-}
-
-void CallBridge::flushMicVolume() {
-    sendUi({{"action", "micVolume"}, {"value", m_micVolumeRequested}});
-}
-
-void CallBridge::setMicAutoGain(bool on) {
-    if (m_micAutoGain != on) {
-        m_micAutoGain = on;
-        emit micStateChanged();
-    }
-    sendUi({{"action", "micAutoGain"}, {"on", on}});
+    emit m_capture->stateChanged();
 }
 
 void CallBridge::accept(bool camStartOff) {
-    const bool cam = !camStartOff && m_isVideoMode && cameraAvailable();
+    const bool cam = !camStartOff && m_isVideoMode && m_capture->cameraAvailable();
     if (m_isVideoMode) startVideoPipeline();
-    m_cameraOn = cam;
+    m_capture->planCamera(cam);
     m_cameraOffAnnounced = false;
     sendUi({{"action", "accept"}, {"camStartOff", camStartOff || !cam}});
-    emit cameraStateChanged();
+    emit m_capture->stateChanged();
 }
 void CallBridge::reject() { sendUi({{"action", "reject"}}); }
 
@@ -2312,10 +1353,6 @@ void CallBridge::setSpeakerOff(bool off) {
     emit stateChanged();
 }
 
-}
-
-namespace Zalos::Core::Call {
-
 QVariantList CallBridge::peerMemberAvatars() const {
     if (!isGroup()) return {};
     if (!m_groupConvId.isEmpty() && m_groupInfoResolver) {
@@ -2366,9 +1403,9 @@ QVector<GroupCallTileItem> CallBridge::buildGroupTiles() const {
         usedIds.insert(self.id);
         self.sid = -1;
         self.avatar = m_local.value(QStringLiteral("avatar")).toString();
-        self.hasVideo = m_cameraOn || m_screenShareOn;
-        self.camOff = !m_cameraOn && !m_screenShareOn;
-        self.shared = m_screenShareOn;
+        self.hasVideo = m_capture->cameraOn() || m_capture->screenShareOn();
+        self.camOff = !m_capture->cameraOn() && !m_capture->screenShareOn();
+        self.shared = m_capture->screenShareOn();
         self.memberState = QStringLiteral("incall");
         self.muted = muted();
         items.append(std::move(self));

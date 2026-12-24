@@ -1,0 +1,105 @@
+#pragma once
+
+#include <QByteArray>
+#include <QJsonObject>
+#include <QList>
+#include <QObject>
+#include <QPointer>
+#include <QRect>
+#include <QString>
+#include <QVariantList>
+#include <QVideoSink>
+#include <QtQml/qqmlregistration.h>
+
+#include <functional>
+
+#include "call_views.h"
+
+namespace Zalos::Core::Call {
+
+class CameraSender;
+
+class CallCapture : public QObject {
+    Q_OBJECT
+    QML_ANONYMOUS
+    Q_PROPERTY(bool cameraOn READ cameraOn NOTIFY stateChanged FINAL)
+    Q_PROPERTY(bool cameraAvailable READ cameraAvailable NOTIFY stateChanged FINAL)
+    Q_PROPERTY(bool screenShareOn READ screenShareOn NOTIFY stateChanged FINAL)
+    Q_PROPERTY(bool screenSharePending READ screenSharePending NOTIFY stateChanged FINAL)
+    Q_PROPERTY(bool screenShareAvailable READ screenShareAvailable NOTIFY stateChanged FINAL)
+    Q_PROPERTY(QString cameraError READ cameraError NOTIFY stateChanged FINAL)
+    Q_PROPERTY(QQmlListProperty<Zalos::Core::Call::CallScreenSourceView> screenSources READ screenSources NOTIFY screenSourcesChanged FINAL)
+    Q_PROPERTY(bool screenPickerOpen READ screenPickerOpen NOTIFY screenPickerChanged FINAL)
+
+public:
+    struct Link {
+        std::function<bool()> connected;
+        std::function<bool()> isVideo;
+        std::function<bool()> isGroup;
+        std::function<void()> prepareVideo;
+        std::function<void(const QJsonObject&)> sendAction;
+        std::function<qint64()> unsentBytes;
+        std::function<void(const QJsonObject&, const QByteArray&)> sendVideo;
+    };
+
+    struct ScreenSourceDesc {
+        QString name;
+        QRect geometry;
+        bool isPrimary{false};
+        QString preview;
+    };
+
+    explicit CallCapture(Link link, QObject* parent = nullptr);
+
+    bool cameraOn() const { return m_cameraOn; }
+    bool cameraAvailable() const;
+    bool screenShareOn() const { return m_screenShareOn; }
+    bool screenSharePending() const { return m_screenSharePending; }
+    bool screenShareAvailable() const;
+    QString cameraError() const { return m_cameraError; }
+    QQmlListProperty<CallScreenSourceView> screenSources() { return viewList(this, &m_screenViews); }
+    bool screenPickerOpen() const { return m_screenPickerOpen; }
+
+    Q_INVOKABLE void setLocalVideoSink(QVideoSink* sink);
+    Q_INVOKABLE void setCamera(bool on);
+    Q_INVOKABLE void setScreenShare(bool on);
+    Q_INVOKABLE void requestScreenShare();
+    Q_INVOKABLE void startScreenShareTarget(const QString& targetId);
+    Q_INVOKABLE void closeScreenPicker();
+
+    void prepareCall(bool cameraOn);
+    void planCamera(bool on) { m_cameraOn = on; }
+    void setPreferredCamera(const QString& id);
+    void setCallConnected(bool connected, bool justConnected);
+    void applyEngineState(const QJsonObject& state);
+    void requestKeyFrame();
+    void stop();
+    void openScreenPickerForTesting(const QVariantList& sources);
+
+    static QVariantList buildScreenSourcesFromDescriptors(const QList<ScreenSourceDesc>& screens, const QString& allPreview);
+
+signals:
+    void stateChanged();
+    void screenSourcesChanged();
+    void screenPickerChanged();
+
+private:
+    CameraSender* sender();
+    void applyScreenShareTarget(const QString& targetId);
+    void syncScreenSourceViews();
+
+    Link m_link;
+    CameraSender* m_sender{nullptr};
+    QPointer<QVideoSink> m_localSink;
+    QString m_preferredCameraId;
+    QString m_cameraError;
+    bool m_cameraOn{false};
+    bool m_prevCameraOn{false};
+    bool m_screenShareOn{false};
+    bool m_screenSharePending{false};
+    bool m_screenPickerOpen{false};
+    QVariantList m_screenSources;
+    QList<CallScreenSourceView*> m_screenViews;
+};
+
+}

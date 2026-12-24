@@ -202,19 +202,19 @@ Item {
         }
         PillButton {
             visible: !!(ZaloClient.calls.isVideo) && bar.active
-            enabled: !!(ZaloClient.calls.cameraAvailable || ZaloClient.calls.cameraOn)
-            icon: ZaloClient.calls.cameraOn ? "camera" : "camera_off"
-            on: !(ZaloClient.calls.cameraOn)
-            tip: ZaloClient.calls.cameraOn ? I18n.t("Tắt camera", "Turn off camera") : I18n.t("Bật camera", "Turn on camera")
-            onClicked: ZaloClient.calls.setCamera(!ZaloClient.calls.cameraOn)
+            enabled: !!(ZaloClient.calls.capture.cameraAvailable || ZaloClient.calls.capture.cameraOn)
+            icon: ZaloClient.calls.capture.cameraOn ? "camera" : "camera_off"
+            on: !(ZaloClient.calls.capture.cameraOn)
+            tip: ZaloClient.calls.capture.cameraOn ? I18n.t("Tắt camera", "Turn off camera") : I18n.t("Bật camera", "Turn on camera")
+            onClicked: ZaloClient.calls.capture.setCamera(!ZaloClient.calls.capture.cameraOn)
         }
         PillButton {
             visible: !!(ZaloClient.calls.isVideo && ZaloClient.calls.videoSupported) && bar.phase === "connected"
-            enabled: !!(ZaloClient.calls.screenShareAvailable || ZaloClient.calls.screenShareOn || ZaloClient.calls.screenSharePending)
+            enabled: !!(ZaloClient.calls.capture.screenShareAvailable || ZaloClient.calls.capture.screenShareOn || ZaloClient.calls.capture.screenSharePending)
             icon: (bar.screenShareOn || bar.screenSharePending) ? "stop_screen_share" : "screen_share"
             on: bar.screenShareOn || bar.screenSharePending
             tip: (bar.screenShareOn || bar.screenSharePending) ? I18n.t("Dừng chia sẻ màn hình", "Stop sharing screen") : I18n.t("Chia sẻ màn hình", "Share screen")
-            onClicked: ZaloClient.calls.requestScreenShare()
+            onClicked: ZaloClient.calls.capture.requestScreenShare()
         }
         PillButton {
             objectName: "callSettingsBtn"

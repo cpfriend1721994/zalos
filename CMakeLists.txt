@@ -364,12 +364,22 @@ target_link_libraries(zalos_core_common PUBLIC
 set(ZALOS_APP_SOURCES
     src/core/call/call_bridge.h
     src/core/call/call_bridge.cpp
+    src/core/call/call_capture.h
+    src/core/call/call_capture.cpp
+    src/core/call/call_devices.h
+    src/core/call/call_devices.cpp
+    src/core/call/call_wire.h
+    src/core/call/call_wire.cpp
+    src/core/call/group_call_tiles.h
+    src/core/call/group_call_tiles.cpp
     src/core/call/call_views.h
     src/core/call/call_views.cpp
     src/core/platform/desktop_notifications.h
     src/core/platform/desktop_notifications.cpp
     src/core/media/software_video_item.h
     src/core/media/software_video_item.cpp
+    src/core/media/video_frame_image.h
+    src/core/media/video_frame_image.cpp
     src/core/network/service_hooks.h
     src/core/network/group_admin.h
     src/core/network/group_admin.cpp
@@ -378,8 +388,6 @@ set(ZALOS_APP_SOURCES
     src/core/network/business_tools.h
     src/core/network/business_tools.cpp
     src/core/platform/ui_state.h
-    src/core/media/video_frame_image.h
-    src/core/media/video_frame_image.cpp
     src/core/platform/ui_state.cpp
     src/core/platform/screenshot_service.h
     src/core/platform/screenshot_service.cpp
@@ -414,6 +422,8 @@ set(ZALOS_APP_SOURCES
     src/core/network/reminder_board.cpp
     src/core/network/pin_board.h
     src/core/network/pin_board.cpp
+    src/core/sync/phone_backup_reader.h
+    src/core/sync/phone_backup_reader.cpp
     src/core/sync/mobile_history_sync.cpp
     src/core/offline/offline_store.h
     src/core/offline/offline_store.cpp
@@ -424,8 +434,6 @@ set(ZALOS_APP_SOURCES
     src/core/offline/offline_store_recall.cpp
     src/core/offline/offline_store_search.cpp
     src/core/offline/offline_backfill.h
-    src/core/sync/phone_backup_reader.h
-    src/core/sync/phone_backup_reader.cpp
     src/core/offline/offline_backfill.cpp
     src/core/offline/media_archive.h
     src/core/offline/media_archive.cpp

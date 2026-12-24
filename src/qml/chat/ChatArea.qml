@@ -671,7 +671,7 @@ Rectangle {
     Shortcut {
         sequence: "Esc"
         enabled: root.visible && !UiWindow.anyModalOpen && !ImageViewerState.open
-                 && !(ZaloClient.calls.screenPickerOpen)
+                 && !(ZaloClient.calls.capture.screenPickerOpen)
                  && (selection.selectionMode || root.showInChatSearch || ZaloClient.replyTarget.id !== undefined)
         onActivated: root.handleEscape()
     }

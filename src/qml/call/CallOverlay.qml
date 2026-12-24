@@ -12,19 +12,19 @@ Item {
     property bool splitView: false
     property bool deviceMenuOpen: false
     property string selectedScreenId: ""
-    onDeviceMenuOpenChanged: if (deviceMenuOpen) ZaloClient.calls.refreshDevicesAsync()
+    onDeviceMenuOpenChanged: if (deviceMenuOpen) ZaloClient.calls.devices.refresh()
     property real pipX: -1
     property real pipY: 56
     readonly property string phase: ZaloClient.calls.phase
-    readonly property bool screenShareOn: !!(ZaloClient.calls.screenShareOn)
-    readonly property bool screenSharePending: !!(ZaloClient.calls.screenSharePending)
-    readonly property bool screenPickerOpen: !!(ZaloClient.calls.screenPickerOpen)
+    readonly property bool screenShareOn: !!(ZaloClient.calls.capture.screenShareOn)
+    readonly property bool screenSharePending: !!(ZaloClient.calls.capture.screenSharePending)
+    readonly property bool screenPickerOpen: !!(ZaloClient.calls.capture.screenPickerOpen)
     readonly property bool weakNetwork: !!(ZaloClient.calls.weakNetwork)
     readonly property ZVideoView peerVideoView: peerVideo.item as ZVideoView
     readonly property ZVideoView localVideoView: selfVideo.item as ZVideoView
 
     function firstScreenSourceId(): string {
-        const list = ZaloClient.calls.screenSources;
+        const list = ZaloClient.calls.capture.screenSources;
         if (list.length > 0 && list[0].sourceId !== "") return list[0].sourceId;
         return "";
     }
@@ -43,7 +43,7 @@ Item {
                                            || !!(ZaloClient.calls.peerVideoActive
                                                  && (ZaloClient.calls.peerSharing || !ZaloClient.calls.peerCamOff))
     readonly property bool lightStage: !ThemeManager.isDarkMode && !root.peerVideoShown && !root.minimized
-    readonly property bool hasLocalVideo: !!(ZaloClient.calls.cameraOn || ZaloClient.calls.screenShareOn)
+    readonly property bool hasLocalVideo: !!(ZaloClient.calls.capture.cameraOn || ZaloClient.calls.capture.screenShareOn)
     readonly property bool hasAnyVideo: root.peerVideoShown || root.hasLocalVideo
     readonly property bool miniHasVideo: root.groupVideoShown ? (groupVideoGrid.featuredHasVideo && groupVideoGrid.featuredSid !== 0) : root.hasAnyVideo
     readonly property bool isSplitActive: !root.minimized && root.splitView && root.peerVideoShown && root.hasLocalVideo
@@ -62,7 +62,7 @@ Item {
         }
     }
     onScreenShareOnChanged: {
-        if (!screenShareOn && !!(ZaloClient.calls.cameraError !== "")) root.minimized = false;
+        if (!screenShareOn && !!(ZaloClient.calls.capture.cameraError !== "")) root.minimized = false;
     }
     onMinimizedChanged: if (minimized) root.deviceMenuOpen = false
 
@@ -435,7 +435,7 @@ Item {
                 property int boundSid: 0
 
                 function unbindSink(): void {
-                    if (boundSid === -1) ZaloClient.calls.setLocalVideoSink(null);
+                    if (boundSid === -1) ZaloClient.calls.capture.setLocalVideoSink(null);
                     else if (boundSid !== 0) ZaloClient.calls.setMemberVideoSink(boundSid, null);
                     boundSid = 0;
                 }
@@ -444,7 +444,7 @@ Item {
                     if (boundSid !== sid) unbindSink();
                     if (sid === 0 || !featuredView) return;
                     boundSid = sid;
-                    if (sid === -1) ZaloClient.calls.setLocalVideoSink(featuredView.videoSink);
+                    if (sid === -1) ZaloClient.calls.capture.setLocalVideoSink(featuredView.videoSink);
                     else ZaloClient.calls.setMemberVideoSink(sid, featuredView.videoSink);
                 }
 
@@ -479,7 +479,7 @@ Item {
                     anchors.fill: parent
                     active: miniFeatured.visible
                     source: "../common/ZVideoView.qml"
-                    transform: Scale { origin.x: miniFeaturedVideo.width / 2; xScale: (miniFeatured.sid === -1 && !ZaloClient.calls.screenShareOn) ? -1 : 1 }
+                    transform: Scale { origin.x: miniFeaturedVideo.width / 2; xScale: (miniFeatured.sid === -1 && !ZaloClient.calls.capture.screenShareOn) ? -1 : 1 }
                     onLoaded: bindMiniSinkTimer.restart()
                     onActiveChanged: if (!active) miniFeatured.unbindSink()
                 }
@@ -753,26 +753,26 @@ Item {
             color: "#000000"
             border.width: (root.isSplitActive || (root.minimized && !root.peerVideoShown)) ? 0 : 1
             border.color: "#40FFFFFF"
-            visible: !!(!ZaloClient.calls.isGroup && (ZaloClient.calls.cameraOn || ZaloClient.calls.screenShareOn) && root.phase !== "ended")
+            visible: !!(!ZaloClient.calls.isGroup && (ZaloClient.calls.capture.cameraOn || ZaloClient.calls.capture.screenShareOn) && root.phase !== "ended")
             clip: true
             Loader {
                 id: selfVideo
                 anchors.fill: parent
                 active: ZaloClient.multimediaAvailable && root.hasLocalVideo && !(ZaloClient.calls.isGroup)
-                onActiveChanged: if (!active && !ZaloClient.calls.isGroup) ZaloClient.calls.setLocalVideoSink(null)
+                onActiveChanged: if (!active && !ZaloClient.calls.isGroup) ZaloClient.calls.capture.setLocalVideoSink(null)
                 source: active ? "../common/ZVideoView.qml" : ""
-                transform: Scale { origin.x: selfVideo.width / 2; xScale: ZaloClient.calls.screenShareOn ? 1 : -1 }
+                transform: Scale { origin.x: selfVideo.width / 2; xScale: ZaloClient.calls.capture.screenShareOn ? 1 : -1 }
                 Binding {
                     target: selfVideo.item
                     property: "fillMode"
-                    value: ZaloClient.calls.screenShareOn ? VideoOutput.PreserveAspectFit : VideoOutput.PreserveAspectCrop
+                    value: ZaloClient.calls.capture.screenShareOn ? VideoOutput.PreserveAspectFit : VideoOutput.PreserveAspectCrop
                 }
-                onLoaded: ZaloClient.calls.setLocalVideoSink(root.localVideoView.videoSink);
+                onLoaded: ZaloClient.calls.capture.setLocalVideoSink(root.localVideoView.videoSink);
             }
             Connections {
                 target: selfVideo.item
                 function onVideoSinkChanged(): void {
-                    if (root.localVideoView) ZaloClient.calls.setLocalVideoSink(root.localVideoView.videoSink);
+                    if (root.localVideoView) ZaloClient.calls.capture.setLocalVideoSink(root.localVideoView.videoSink);
                 }
             }
         }
@@ -856,7 +856,7 @@ Item {
             height: videoNote.implicitHeight + 20
             radius: 8
             color: "#B2000000"
-            visible: !root.minimized && !!((ZaloClient.calls.isVideo || ZaloClient.calls.screenShareOn || ZaloClient.calls.cameraError !== "")
+            visible: !root.minimized && !!((ZaloClient.calls.isVideo || ZaloClient.calls.capture.screenShareOn || ZaloClient.calls.capture.cameraError !== "")
                         && root.phase !== "ended" && videoNote.text !== "")
 
             ZText {
@@ -870,14 +870,14 @@ Item {
                     if (!c.videoSupported)
                         return I18n.t("Máy chưa có OpenH264 nên không gửi và xem được hình. Cài gói openh264 (Fedora) hoặc libopenh264 (Ubuntu/Debian) rồi mở lại Zalos. Cuộc gọi này chỉ có âm thanh.",
                                       "OpenH264 is not installed, so no pictures are sent or shown. Install openh264 (Fedora) or libopenh264 (Ubuntu/Debian) and restart Zalos. This call is audio only.");
-                    if (c.cameraError === "no_screen")
+                    if (c.capture.cameraError === "no_screen")
                         return I18n.t("Không tìm thấy màn hình để chia sẻ.", "No screen found to share.");
-                    if (c.isVideo && (c.cameraError === "no_camera" || (!c.cameraAvailable && !c.cameraOn && !c.screenShareOn)))
+                    if (c.isVideo && (c.capture.cameraError === "no_camera" || (!c.capture.cameraAvailable && !c.capture.cameraOn && !c.capture.screenShareOn)))
                         return I18n.t("Không tìm thấy camera: người kia chỉ nghe thấy tiếng.", "No camera found: the other person only hears you.");
-                    if (c.cameraError === "screen_capture_unavailable")
+                    if (c.capture.cameraError === "screen_capture_unavailable")
                         return I18n.t("Máy này chưa chia sẻ được màn hình, nên không có gì được chia sẻ.",
                                       "Screen sharing isn't available on this computer, so nothing is shared.");
-                    if (c.cameraError !== "" && c.cameraError !== "no_encoder" && c.cameraError !== "no_camera")
+                    if (c.capture.cameraError !== "" && c.capture.cameraError !== "no_encoder" && c.capture.cameraError !== "no_camera")
                         return I18n.t("Không mở được camera. Camera có thể đang được ứng dụng khác dùng.",
                                       "Couldn't open the camera. Another app may be using it.");
                     return "";
@@ -952,19 +952,19 @@ Item {
             }
             MiniButton {
                 visible: !!(ZaloClient.calls.isVideo) && (root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing")
-                enabled: !!(ZaloClient.calls.cameraAvailable || ZaloClient.calls.cameraOn)
-                icon: ZaloClient.calls.cameraOn ? "camera" : "camera_off"
-                on: !(ZaloClient.calls.cameraOn)
-                tip: ZaloClient.calls.cameraOn ? I18n.t("Tắt camera", "Turn off camera") : I18n.t("Bật camera", "Turn on camera")
-                onClicked: ZaloClient.calls.setCamera(!ZaloClient.calls.cameraOn)
+                enabled: !!(ZaloClient.calls.capture.cameraAvailable || ZaloClient.calls.capture.cameraOn)
+                icon: ZaloClient.calls.capture.cameraOn ? "camera" : "camera_off"
+                on: !(ZaloClient.calls.capture.cameraOn)
+                tip: ZaloClient.calls.capture.cameraOn ? I18n.t("Tắt camera", "Turn off camera") : I18n.t("Bật camera", "Turn on camera")
+                onClicked: ZaloClient.calls.capture.setCamera(!ZaloClient.calls.capture.cameraOn)
             }
             MiniButton {
                 visible: !!(ZaloClient.calls.isVideo && ZaloClient.calls.videoSupported) && root.phase === "connected"
-                enabled: !!(ZaloClient.calls.screenShareAvailable || ZaloClient.calls.screenShareOn || ZaloClient.calls.screenSharePending)
+                enabled: !!(ZaloClient.calls.capture.screenShareAvailable || ZaloClient.calls.capture.screenShareOn || ZaloClient.calls.capture.screenSharePending)
                 icon: (root.screenShareOn || root.screenSharePending) ? "stop_screen_share" : "screen_share"
                 on: root.screenShareOn || root.screenSharePending
                 tip: (root.screenShareOn || root.screenSharePending) ? I18n.t("Dừng chia sẻ màn hình", "Stop sharing screen") : I18n.t("Chia sẻ màn hình", "Share screen")
-                onClicked: ZaloClient.calls.requestScreenShare()
+                onClicked: ZaloClient.calls.capture.requestScreenShare()
             }
             MiniButton {
                 objectName: "callExpandBtn"
@@ -985,7 +985,7 @@ Item {
     Shortcut {
         sequence: "Esc"
         enabled: root.screenPickerOpen && root.phase === "connected"
-        onActivated: ZaloClient.calls.closeScreenPicker()
+        onActivated: ZaloClient.calls.capture.closeScreenPicker()
     }
     Shortcut {
         sequences: ZaloClient.shortcuts.keySequences("call.answer")
@@ -1004,8 +1004,8 @@ Item {
     }
     Shortcut {
         sequences: ZaloClient.shortcuts.keySequences("call.toggleCamera")
-        enabled: root.phase === "connected" && !!(ZaloClient.calls.cameraAvailable)
-        onActivated: ZaloClient.calls.setCamera(!ZaloClient.calls.cameraOn)
+        enabled: root.phase === "connected" && !!(ZaloClient.calls.capture.cameraAvailable)
+        onActivated: ZaloClient.calls.capture.setCamera(!ZaloClient.calls.capture.cameraOn)
     }
     Shortcut {
         sequences: ZaloClient.shortcuts.keySequences("call.hangup")
@@ -1018,7 +1018,7 @@ Item {
         anchors.fill: parent
         enabled: root.screenPickerOpen && root.phase === "connected"
         visible: enabled
-        onClicked: ZaloClient.calls.closeScreenPicker()
+        onClicked: ZaloClient.calls.capture.closeScreenPicker()
 
         Rectangle {
             anchors.fill: parent

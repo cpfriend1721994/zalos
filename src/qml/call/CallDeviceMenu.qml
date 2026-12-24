@@ -11,7 +11,7 @@ ZSurface {
     readonly property string autoCameraLabel: I18n.t("Tự động (bỏ camera hồng ngoại)", "Automatic (skip IR camera)")
     readonly property list<string> systemDeviceOnly: [menu.systemDeviceLabel]
     readonly property list<string> autoCameraOnly: [menu.autoCameraLabel]
-    readonly property bool cameraShown: !!(ZaloClient.calls.isVideo && !ZaloClient.calls.screenShareOn)
+    readonly property bool cameraShown: !!(ZaloClient.calls.isVideo && !ZaloClient.calls.capture.screenShareOn)
     implicitHeight: devCol.implicitHeight + Theme.dp(24)
     radius: Theme.dp(8)
     clip: true
@@ -55,9 +55,9 @@ ZSurface {
                 objectName: "callMicSelect"
                 Layout.fillWidth: true
                 measureLabels: false
-                model: ZaloClient.calls.deviceRevision >= 0 ? ZaloClient.calls.deviceLabels("mic", menu.systemDeviceLabel) : menu.systemDeviceOnly
-                currentIndex: ZaloClient.calls.deviceIndexOf("mic", ZaloClient.calls.selectedMicId)
-                onActivated: function(index: int) { ZaloClient.calls.selectAudioDevice("mic", ZaloClient.calls.deviceIdAt("mic", index)); }
+                model: ZaloClient.calls.devices.revision >= 0 ? ZaloClient.calls.devices.labels("mic", menu.systemDeviceLabel) : menu.systemDeviceOnly
+                currentIndex: ZaloClient.calls.devices.indexOf("mic", ZaloClient.calls.devices.selectedMicId)
+                onActivated: function(index: int) { ZaloClient.calls.devices.selectAudioDevice("mic", ZaloClient.calls.devices.idAt("mic", index)); }
             }
 
             RowLayout {
@@ -71,8 +71,8 @@ ZSurface {
                 }
                 ZSwitch {
                     objectName: "callMicModeToggle"
-                    checked: ZaloClient.calls.micAutoGain
-                    onToggled: function(value: bool) { ZaloClient.calls.setMicAutoGain(value); }
+                    checked: ZaloClient.calls.devices.micAutoGain
+                    onToggled: function(value: bool) { ZaloClient.calls.devices.setMicAutoGain(value); }
                 }
             }
 
@@ -87,7 +87,7 @@ ZSurface {
                     font.pixelSize: Theme.fontCaption
                 }
                 ZText {
-                    text: TextUtils.numberText(ZaloClient.calls.micVolume) + "%"
+                    text: TextUtils.numberText(ZaloClient.calls.devices.micVolume) + "%"
                     font.pixelSize: Theme.fontCaption
                     font.weight: Font.DemiBold
                 }
@@ -100,8 +100,8 @@ ZSurface {
                 from: 0
                 to: 1
                 stepSize: 0.01
-                value: ZaloClient.calls.micVolume / 100.0
-                onMoved: { ZaloClient.calls.setMicVolume(Math.round(micVolumeSlider.value * 100)); }
+                value: ZaloClient.calls.devices.micVolume / 100.0
+                onMoved: { ZaloClient.calls.devices.setMicVolume(Math.round(micVolumeSlider.value * 100)); }
             }
 
             Rectangle {
@@ -116,7 +116,7 @@ ZSurface {
                     id: micMeterFill
                     objectName: "callMicMeterFill"
                     height: micMeterTrack.height
-                    readonly property int dbov: Math.max(0, Math.min(60, ZaloClient.calls.micLevel))
+                    readonly property int dbov: Math.max(0, Math.min(60, ZaloClient.calls.devices.micLevel))
                     width: Math.max(0, Math.min(1, (60 - micMeterFill.dbov) / 60.0)) * micMeterTrack.width
                     radius: height / 2
                     color: micMeterFill.dbov <= 9 ? ThemeManager.badgeColor : ThemeManager.successColor
@@ -132,9 +132,9 @@ ZSurface {
                 objectName: "callSpeakerSelect"
                 Layout.fillWidth: true
                 measureLabels: false
-                model: ZaloClient.calls.deviceRevision >= 0 ? ZaloClient.calls.deviceLabels("speaker", menu.systemDeviceLabel) : menu.systemDeviceOnly
-                currentIndex: ZaloClient.calls.deviceIndexOf("speaker", ZaloClient.calls.selectedSpeakerId)
-                onActivated: function(index: int) { ZaloClient.calls.selectAudioDevice("speaker", ZaloClient.calls.deviceIdAt("speaker", index)); }
+                model: ZaloClient.calls.devices.revision >= 0 ? ZaloClient.calls.devices.labels("speaker", menu.systemDeviceLabel) : menu.systemDeviceOnly
+                currentIndex: ZaloClient.calls.devices.indexOf("speaker", ZaloClient.calls.devices.selectedSpeakerId)
+                onActivated: function(index: int) { ZaloClient.calls.devices.selectAudioDevice("speaker", ZaloClient.calls.devices.idAt("speaker", index)); }
             }
 
             DeviceSection {
@@ -148,9 +148,9 @@ ZSurface {
                 visible: menu.cameraShown
                 Layout.fillWidth: true
                 measureLabels: false
-                model: ZaloClient.calls.deviceRevision >= 0 ? ZaloClient.calls.deviceLabels("camera", menu.autoCameraLabel) : menu.autoCameraOnly
-                currentIndex: ZaloClient.calls.deviceIndexOf("camera", ZaloClient.calls.selectedCameraId)
-                onActivated: function(index: int) { ZaloClient.calls.selectCameraDevice(ZaloClient.calls.deviceIdAt("camera", index)); }
+                model: ZaloClient.calls.devices.revision >= 0 ? ZaloClient.calls.devices.labels("camera", menu.autoCameraLabel) : menu.autoCameraOnly
+                currentIndex: ZaloClient.calls.devices.indexOf("camera", ZaloClient.calls.devices.selectedCameraId)
+                onActivated: function(index: int) { ZaloClient.calls.devices.selectCameraDevice(ZaloClient.calls.devices.idAt("camera", index)); }
             }
         }
     }

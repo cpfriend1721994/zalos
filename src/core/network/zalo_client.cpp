@@ -795,7 +795,7 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
         if (phase != "incoming") m_notifications->close(QStringLiteral("call"));
         syncCallTrayState();
     });
-    connect(m_calls, &Call::CallBridge::cameraStateChanged, this, &ZaloClient::syncCallTrayState);
+    connect(m_calls->capture(), &Call::CallCapture::stateChanged, this, &ZaloClient::syncCallTrayState);
     connect(m_calls, &Call::CallBridge::incomingCall, this, [this](const QString& name) {
         notifyIncomingCallDbus(name);
     });

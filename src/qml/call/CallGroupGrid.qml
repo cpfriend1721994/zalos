@@ -111,16 +111,16 @@ Item {
             function bindVideoSink(): void {
                 if (!memberTile.memberVideoView) return;
                 if (memberTile.boundSid !== 0 && memberTile.boundSid !== memberTile.sid) {
-                    if (memberTile.boundSid === -1) ZaloClient.calls.setLocalVideoSink(null);
+                    if (memberTile.boundSid === -1) ZaloClient.calls.capture.setLocalVideoSink(null);
                     else ZaloClient.calls.setMemberVideoSink(memberTile.boundSid, null);
                 }
                 memberTile.boundSid = memberTile.sid;
-                if (memberTile.sid === -1) ZaloClient.calls.setLocalVideoSink(memberTile.memberVideoView.videoSink);
+                if (memberTile.sid === -1) ZaloClient.calls.capture.setLocalVideoSink(memberTile.memberVideoView.videoSink);
                 else ZaloClient.calls.setMemberVideoSink(memberTile.src, memberTile.memberVideoView.videoSink);
             }
             function unbindVideoSink(): void {
                 if (memberTile.boundSid === 0) return;
-                if (memberTile.boundSid === -1) ZaloClient.calls.setLocalVideoSink(null);
+                if (memberTile.boundSid === -1) ZaloClient.calls.capture.setLocalVideoSink(null);
                 else ZaloClient.calls.setMemberVideoSink(memberTile.boundSid, null);
                 memberTile.boundSid = 0;
             }

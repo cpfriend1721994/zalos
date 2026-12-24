@@ -50,7 +50,7 @@ Rectangle {
                 tooltip: I18n.t("Đóng", "Close")
                 pressTint: false
                 color: pickerClose.hovered ? "#28FFFFFF" : "#14FFFFFF"
-                onClicked: ZaloClient.calls.closeScreenPicker()
+                onClicked: ZaloClient.calls.capture.closeScreenPicker()
             }
         }
 
@@ -70,7 +70,7 @@ Rectangle {
                 spacing: 12
 
                 Repeater {
-                    model: picker.open ? ZaloClient.calls.screenSources : 0
+                    model: picker.open ? ZaloClient.calls.capture.screenSources : 0
                     delegate: Rectangle {
                         id: srcCard
                         required property CallScreenSourceView modelData
@@ -173,7 +173,7 @@ Rectangle {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: picker.screenSelected(srcCard.sourceId)
-                            onDoubleClicked: ZaloClient.calls.startScreenShareTarget(srcCard.sourceId)
+                            onDoubleClicked: ZaloClient.calls.capture.startScreenShareTarget(srcCard.sourceId)
                         }
                     }
                 }
@@ -190,7 +190,7 @@ Rectangle {
             ZButton {
                 variant: "secondary"
                 text: I18n.t("Hủy", "Cancel")
-                onClicked: ZaloClient.calls.closeScreenPicker()
+                onClicked: ZaloClient.calls.capture.closeScreenPicker()
             }
 
             ZButton {
@@ -198,7 +198,7 @@ Rectangle {
                 variant: "primary"
                 enabled: picker.selectedScreenId !== ""
                 text: I18n.t("Chia sẻ", "Share")
-                onClicked: if (picker.selectedScreenId !== "") ZaloClient.calls.startScreenShareTarget(picker.selectedScreenId)
+                onClicked: if (picker.selectedScreenId !== "") ZaloClient.calls.capture.startScreenShareTarget(picker.selectedScreenId)
             }
         }
     }

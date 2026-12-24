@@ -822,15 +822,15 @@ private slots:
         QCOMPARE(session.serviceUrls("group_poll"), QStringList{"https://grouppoll.example"});
 
         Zalos::Core::Call::CallBridge bridge(nullptr);
-        QVERIFY(bridge.micAutoGain());
+        QVERIFY(bridge.devices()->micAutoGain());
         bridge.injectUiLineForTesting(QByteArray(R"({"type":"state","phase":"connected","micVolume":65,"micAutoGain":false})"));
-        QCOMPARE(bridge.micVolume(), 65);
-        QVERIFY(!bridge.micAutoGain());
-        bridge.setMicAutoGain(true);
-        QVERIFY(bridge.micAutoGain());
-        bridge.setMicVolume(45);
-        QCOMPARE(bridge.micVolume(), 45);
-        QVERIFY(!bridge.micAutoGain());
+        QCOMPARE(bridge.devices()->micVolume(), 65);
+        QVERIFY(!bridge.devices()->micAutoGain());
+        bridge.devices()->setMicAutoGain(true);
+        QVERIFY(bridge.devices()->micAutoGain());
+        bridge.devices()->setMicVolume(45);
+        QCOMPARE(bridge.devices()->micVolume(), 45);
+        QVERIFY(!bridge.devices()->micAutoGain());
     }
 
     void testPinMediaCandidatesPreferLiveMessageUrls() {

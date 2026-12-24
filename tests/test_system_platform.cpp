@@ -270,8 +270,8 @@ private slots:
             client.voiceRecorder()->refreshAvailability();
             QCOMPARE(client.voiceRecorder()->unavailableReason(), QStringLiteral("no_multimedia"));
             QVERIFY(!Zalos::Core::Call::CameraSender::cameraAvailable());
-            QCOMPARE(client.calls()->deviceLabels(QStringLiteral("cam"), QString()), QStringList{QString()});
-            QCOMPARE(client.calls()->deviceLabels(QStringLiteral("mic"), QString()), QStringList{QString()});
+            QCOMPARE(client.calls()->devices()->labels(QStringLiteral("cam"), QString()), QStringList{QString()});
+            QCOMPARE(client.calls()->devices()->labels(QStringLiteral("mic"), QString()), QStringList{QString()});
         }
         qunsetenv("ZALOS_NO_MULTIMEDIA");
     }
@@ -2112,9 +2112,9 @@ private slots:
 
         {
             ZaloClient client;
-            client.calls()->refreshDevicesAsync();
+            client.calls()->devices()->refresh();
             QTest::qWait(50);
-            QVERIFY(client.calls()->deviceLabels(QStringLiteral("mic"), QString()).size() >= 0);
+            QVERIFY(client.calls()->devices()->labels(QStringLiteral("mic"), QString()).size() >= 0);
         }
     }
 

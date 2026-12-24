@@ -1,6 +1,6 @@
 #include "dependency_report.h"
 
-#include "call/call_bridge.h"
+#include "call/call_wire.h"
 #include "call/h264_codec.h"
 #include "db/sqlite_db.h"
 #include "multimedia_support.h"
@@ -120,9 +120,9 @@ QList<Line> collect() {
 
     out.append({"dbus-session", yesNo(QDBusConnection::sessionBus().isConnected())});
 
-    const QString engine = Call::CallBridge::findEngine();
+    const QString engine = Call::CallWire::findEngine();
     out.append({"call-engine", engine.isEmpty() ? QStringLiteral("missing") : engine});
-    const QString audioEngine = Call::CallBridge::audioEngineFor(engine);
+    const QString audioEngine = Call::CallWire::audioEngineFor(engine);
     if (audioEngine.isEmpty()) {
         out.append({"audio-engine", QStringLiteral("missing")});
     } else {

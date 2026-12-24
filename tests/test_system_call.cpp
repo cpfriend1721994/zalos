@@ -173,29 +173,29 @@ private slots:
         using Zalos::Core::Call::CallBridge;
         CallBridge bridge(nullptr);
         QVERIFY(bridge.findChild<QMediaDevices*>() == nullptr);
-        bridge.refreshDevicesAsync();
+        bridge.devices()->refresh();
         QCOMPARE(bridge.findChild<QMediaDevices*>() != nullptr, Zalos::Core::Platform::MultimediaSupport::available());
     }
 
     void testCallDeviceHelpersMapSelection() {
         using Zalos::Core::Call::CallBridge;
         CallBridge bridge(nullptr);
-        bridge.setDevicesForTesting(
+        bridge.devices()->setForTesting(
             QVariantList{QVariantMap{{"id", "mic-a"}, {"name", "Mic A"}}, QVariantMap{{"id", "mic-b"}, {"name", "Mic B"}}},
             QVariantList{QVariantMap{{"id", "spk-a"}, {"name", "Speaker A"}}}, QVariantList{});
-        const QStringList mics = bridge.deviceLabels(QStringLiteral("mic"), QStringLiteral("Default"));
+        const QStringList mics = bridge.devices()->labels(QStringLiteral("mic"), QStringLiteral("Default"));
         QCOMPARE(mics.size(), qsizetype(3));
         QCOMPARE(mics.at(0), QStringLiteral("Default"));
         QCOMPARE(mics.at(2), QStringLiteral("Mic B"));
-        QCOMPARE(bridge.deviceLabels(QStringLiteral("camera"), QStringLiteral("Auto")).size(), qsizetype(1));
-        QCOMPARE(bridge.deviceIndexOf(QStringLiteral("mic"), QStringLiteral("mic-b")), 2);
-        QCOMPARE(bridge.deviceIndexOf(QStringLiteral("mic"), QStringLiteral("missing")), 0);
-        QCOMPARE(bridge.deviceIndexOf(QStringLiteral("mic"), QString()), 0);
-        QCOMPARE(bridge.deviceIdAt(QStringLiteral("mic"), 1), QStringLiteral("mic-a"));
-        QCOMPARE(bridge.deviceIdAt(QStringLiteral("mic"), 0), QString());
-        QCOMPARE(bridge.deviceIdAt(QStringLiteral("mic"), 3), QString());
-        QCOMPARE(bridge.deviceIdAt(QStringLiteral("speaker"), 1), QStringLiteral("spk-a"));
-        QVERIFY(bridge.deviceRevision() > 0);
+        QCOMPARE(bridge.devices()->labels(QStringLiteral("camera"), QStringLiteral("Auto")).size(), qsizetype(1));
+        QCOMPARE(bridge.devices()->indexOf(QStringLiteral("mic"), QStringLiteral("mic-b")), 2);
+        QCOMPARE(bridge.devices()->indexOf(QStringLiteral("mic"), QStringLiteral("missing")), 0);
+        QCOMPARE(bridge.devices()->indexOf(QStringLiteral("mic"), QString()), 0);
+        QCOMPARE(bridge.devices()->idAt(QStringLiteral("mic"), 1), QStringLiteral("mic-a"));
+        QCOMPARE(bridge.devices()->idAt(QStringLiteral("mic"), 0), QString());
+        QCOMPARE(bridge.devices()->idAt(QStringLiteral("mic"), 3), QString());
+        QCOMPARE(bridge.devices()->idAt(QStringLiteral("speaker"), 1), QStringLiteral("spk-a"));
+        QVERIFY(bridge.devices()->revision() > 0);
     }
 
     void testCallBridgeFraming() {
@@ -206,21 +206,21 @@ private slots:
             "d9e6546bc743083349e9f8ad291c38$";
         QJsonObject frame{{"type", "update"}, {"command", "native-ready"}, {"data", QJsonObject()}};
         QByteArray jsFrame = expected;
-        Zalos::Core::Call::FrameChunks none;
-        const QList<QJsonObject> fromJs = CallBridge::decodeFrames(jsFrame, key, &none);
+        Zalos::Core::Call::CallWire::FrameChunks none;
+        const QList<QJsonObject> fromJs = CallWire::decodeFrames(jsFrame, key, &none);
         QCOMPARE(fromJs.size(), 1);
         QCOMPARE(fromJs.first(), frame);
-        QByteArray ours = CallBridge::encodeFrame(frame, key);
-        QCOMPARE(CallBridge::decodeFrames(ours, key, &none).value(0), frame);
+        QByteArray ours = CallWire::encodeFrame(frame, key);
+        QCOMPARE(CallWire::decodeFrames(ours, key, &none).value(0), frame);
 
         QJsonObject big{{"type", "control"}, {"data", QJsonObject{{"blob", QString(6000, QChar('x'))}}}};
-        QByteArray buffer = CallBridge::encodeFrame(big, key) + expected.left(20);
-        Zalos::Core::Call::FrameChunks chunks;
-        QList<QJsonObject> frames = CallBridge::decodeFrames(buffer, key, &chunks);
+        QByteArray buffer = CallWire::encodeFrame(big, key) + expected.left(20);
+        Zalos::Core::Call::CallWire::FrameChunks chunks;
+        QList<QJsonObject> frames = CallWire::decodeFrames(buffer, key, &chunks);
         QCOMPARE(frames.size(), 1);
         QCOMPARE(frames.first().value("data").toObject().value("blob").toString().size(), 6000);
         buffer += expected.mid(20);
-        frames = CallBridge::decodeFrames(buffer, key, &chunks);
+        frames = CallWire::decodeFrames(buffer, key, &chunks);
         QCOMPARE(frames.size(), 1);
         QCOMPARE(frames.first().value("command").toString(), QString("native-ready"));
     }
@@ -394,7 +394,7 @@ private slots:
     void testCallTransportKeyFile() {
         const QByteArray key = QByteArray::fromHex("00112233445566778899aabbccddeeff");
         QTemporaryFile file(QDir::tempPath() + "/zalos-test-XXXXXX.key");
-        QVERIFY(CallBridge::writeKeyFile(&file, key));
+        QVERIFY(CallWire::writeKeyFile(&file, key));
         QCOMPARE(file.permissions() & (QFileDevice::ReadGroup | QFileDevice::ReadOther), QFileDevice::Permissions());
         file.close();
         QFile readBack(file.fileName());
@@ -413,14 +413,14 @@ private slots:
     }
 
     void testCallEngineDiscovery() {
-        const QString engine = CallBridge::findEngine();
+        const QString engine = CallWire::findEngine();
         QVERIFY(!engine.isEmpty());
         QCOMPARE(QFileInfo(engine).fileName(), QStringLiteral("zalos-call"));
-        const QString audio = CallBridge::audioEngineFor(engine);
+        const QString audio = CallWire::audioEngineFor(engine);
         QVERIFY(!audio.isEmpty());
         QCOMPARE(QFileInfo(audio).fileName(), QStringLiteral("zalos-call-audio"));
-        QVERIFY(CallBridge::audioEngineFor(QString()).isEmpty());
-        QVERIFY(CallBridge::audioEngineFor(QStringLiteral("/nonexistent/zalos-call")).isEmpty());
+        QVERIFY(CallWire::audioEngineFor(QString()).isEmpty());
+        QVERIFY(CallWire::audioEngineFor(QStringLiteral("/nonexistent/zalos-call")).isEmpty());
     }
 
     void testCameraFormatPrefersFullFrameRate() {
@@ -594,10 +594,10 @@ private slots:
 
         CallBridge bridge(nullptr);
         if (!CameraSender::cameraAvailable()) {
-            QVERIFY(!bridge.cameraAvailable());
-            bridge.setCamera(true);
-            QVERIFY(!bridge.cameraOn());
-            QCOMPARE(bridge.cameraError(), QString("no_camera"));
+            QVERIFY(!bridge.capture()->cameraAvailable());
+            bridge.capture()->setCamera(true);
+            QVERIFY(!bridge.capture()->cameraOn());
+            QCOMPARE(bridge.capture()->cameraError(), QString("no_camera"));
         }
     }
 
@@ -775,15 +775,15 @@ private slots:
         calls->injectUiLineForTesting(R"({"type":"close"})");
         calls->hangup();
 
-        QVERIFY(CallBridge::tokenMatches("zcall-abc", "zcall-abc"));
-        QVERIFY(!CallBridge::tokenMatches("zcall-abd", "zcall-abc"));
-        QVERIFY(!CallBridge::tokenMatches("zcall-ab", "zcall-abc"));
-        QVERIFY(!CallBridge::tokenMatches(QByteArray(), QByteArray()));
-        const QStringList args = CallBridge::engineArguments(1, 2, 3, QStringLiteral("/run/fixture.key"));
+        QVERIFY(CallWire::tokenMatches("zcall-abc", "zcall-abc"));
+        QVERIFY(!CallWire::tokenMatches("zcall-abd", "zcall-abc"));
+        QVERIFY(!CallWire::tokenMatches("zcall-ab", "zcall-abc"));
+        QVERIFY(!CallWire::tokenMatches(QByteArray(), QByteArray()));
+        const QStringList args = CallWire::engineArguments(1, 2, 3, QStringLiteral("/run/fixture.key"));
         QVERIFY(!args.contains(QStringLiteral("--token")));
         QVERIFY(!args.contains(QStringLiteral("--ui-token")));
         QVERIFY(args.contains(QStringLiteral("--key-file")));
-        const QProcessEnvironment env = CallBridge::engineEnvironment(QProcessEnvironment(), QStringLiteral("zcall-a"),
+        const QProcessEnvironment env = CallWire::engineEnvironment(QProcessEnvironment(), QStringLiteral("zcall-a"),
                                                                       QStringLiteral("zcall-b"));
         QCOMPARE(env.value(QStringLiteral("ZCALL_TOKEN")), QStringLiteral("zcall-a"));
         QCOMPARE(env.value(QStringLiteral("ZCALL_UI_TOKEN")), QStringLiteral("zcall-b"));
@@ -1070,11 +1070,11 @@ private slots:
         calls->injectUiLineForTesting(R"({"type":"state","phase":"connected","video":true,"peerSharing":true,"name":"Peer","since":10})");
         QCOMPARE(calls->peerSharing(), true);
         if (Zalos::Core::Call::CameraSender::encoderAvailable() && Zalos::Core::Call::CameraSender::screenAvailable()) {
-            calls->setScreenShare(true);
-            QCOMPARE(calls->screenShareOn(), true);
-            QCOMPARE(calls->cameraOn(), false);
-            calls->setScreenShare(false);
-            QCOMPARE(calls->screenShareOn(), false);
+            calls->capture()->setScreenShare(true);
+            QCOMPARE(calls->capture()->screenShareOn(), true);
+            QCOMPARE(calls->capture()->cameraOn(), false);
+            calls->capture()->setScreenShare(false);
+            QCOMPARE(calls->capture()->screenShareOn(), false);
         }
         calls->injectUiLineForTesting(R"({"type":"close"})");
         calls->hangup();
@@ -1162,12 +1162,12 @@ private slots:
         }
 
         if (Zalos::Core::Call::CameraSender::encoderAvailable() && Zalos::Core::Call::CameraSender::screenAvailable()) {
-            calls->setScreenShare(true);
-            QTRY_VERIFY_WITH_TIMEOUT(calls->screenShareOn(), 1000);
+            calls->capture()->setScreenShare(true);
+            QTRY_VERIFY_WITH_TIMEOUT(calls->capture()->screenShareOn(), 1000);
             QTest::qWait(100);
             QVERIFY(!overlay->property("minimized").toBool());
-            calls->setScreenShare(false);
-            QTRY_VERIFY_WITH_TIMEOUT(!calls->screenShareOn(), 1000);
+            calls->capture()->setScreenShare(false);
+            QTRY_VERIFY_WITH_TIMEOUT(!calls->capture()->screenShareOn(), 1000);
             QVERIFY(!overlay->property("minimized").toBool());
         }
 
@@ -1189,8 +1189,8 @@ private slots:
         trayCtrl.callSpeakerAction()->trigger();
         QCOMPARE(calls->speakerOff(), true);
 
-        QCOMPARE(calls->micVolume(), 82);
-        QCOMPARE(calls->micLevel(), 6);
+        QCOMPARE(calls->devices()->micVolume(), 82);
+        QCOMPARE(calls->devices()->micLevel(), 6);
         auto* settingsBtn = window->findChild<QQuickItem*>(QStringLiteral("callSettingsBtn"));
         auto* deviceMenu = window->findChild<QQuickItem*>(QStringLiteral("callDeviceMenu"));
         QVERIFY(settingsBtn && deviceMenu);
@@ -1199,12 +1199,12 @@ private slots:
         const QPoint settingsCenter = settingsBtn->mapToScene(QPointF(settingsBtn->width() / 2.0, settingsBtn->height() / 2.0)).toPoint();
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, settingsCenter);
         QTRY_VERIFY_WITH_TIMEOUT(deviceMenu->isVisible(), 1000);
-        calls->setMicVolume(65);
-        QCOMPARE(calls->micVolume(), 65);
-        calls->selectAudioDevice(QStringLiteral("mic"), QStringLiteral("test_mic_id"));
-        calls->selectAudioDevice(QStringLiteral("speaker"), QStringLiteral("test_spk_id"));
-        QCOMPARE(calls->selectedMicId(), QStringLiteral("test_mic_id"));
-        QCOMPARE(calls->selectedSpeakerId(), QStringLiteral("test_spk_id"));
+        calls->devices()->setMicVolume(65);
+        QCOMPARE(calls->devices()->micVolume(), 65);
+        calls->devices()->selectAudioDevice(QStringLiteral("mic"), QStringLiteral("test_mic_id"));
+        calls->devices()->selectAudioDevice(QStringLiteral("speaker"), QStringLiteral("test_spk_id"));
+        QCOMPARE(calls->devices()->selectedMicId(), QStringLiteral("test_mic_id"));
+        QCOMPARE(calls->devices()->selectedSpeakerId(), QStringLiteral("test_spk_id"));
 
         const bool prevCloseToTray = client.settings()->closeToTray();
         client.setTrayAvailableForTesting(1);
@@ -1245,8 +1245,8 @@ private slots:
         client.setTrayAvailableForTesting(-1);
         client.settings()->setCloseToTray(prevCloseToTray);
         QSettings().remove(QStringLiteral("settings/closeToTray"));
-        calls->selectAudioDevice(QStringLiteral("mic"), QString());
-        calls->selectAudioDevice(QStringLiteral("speaker"), QString());
+        calls->devices()->selectAudioDevice(QStringLiteral("mic"), QString());
+        calls->devices()->selectAudioDevice(QStringLiteral("speaker"), QString());
 
         QTcpServer server;
         QVERIFY(server.listen(QHostAddress::LocalHost, 0));
@@ -1295,39 +1295,39 @@ private slots:
         using namespace Zalos::Core::Call;
         QString path;
         QJsonObject params;
-        QVERIFY(CallBridge::peerSignalRequest(411, QJsonObject{{"toId", "peer-1"}, {"callId", 42}}, "imei-1", path, params));
+        QVERIFY(CallWire::peerSignalRequest(411, QJsonObject{{"toId", "peer-1"}, {"callId", 42}}, "imei-1", path, params));
         QCOMPARE(path, QStringLiteral("/api/voicecall/holdreq"));
         QCOMPARE(params.value("toId").toString(), QStringLiteral("peer-1"));
         QCOMPARE(params.value("callId").toInt(), 42);
         QVERIFY(!params.contains(QStringLiteral("imei")));
-        QVERIFY(CallBridge::peerSignalRequest(413, QJsonObject{{"toId", "peer-1"}, {"callId", 42}}, "imei-1", path, params));
+        QVERIFY(CallWire::peerSignalRequest(413, QJsonObject{{"toId", "peer-1"}, {"callId", 42}}, "imei-1", path, params));
         QCOMPARE(path, QStringLiteral("/api/voicecall/unholdreq"));
-        QVERIFY(CallBridge::peerSignalRequest(412, QJsonObject{{"toId", "peer-1"}, {"callId", 42}}, "imei-1", path, params));
+        QVERIFY(CallWire::peerSignalRequest(412, QJsonObject{{"toId", "peer-1"}, {"callId", 42}}, "imei-1", path, params));
         QCOMPARE(path, QStringLiteral("/api/voicecall/holdresp"));
         QCOMPARE(params.value("toId").toString(), QStringLiteral("peer-1"));
         QCOMPARE(params.value("callId").toInt(), 42);
         QCOMPARE(params.value("status").toInt(-1), 0);
         QVERIFY(!params.contains(QStringLiteral("imei")));
-        QVERIFY(CallBridge::peerSignalRequest(414, QJsonObject{{"toId", "peer-1"}, {"callId", 42}, {"status", 1}}, "imei-1", path, params));
+        QVERIFY(CallWire::peerSignalRequest(414, QJsonObject{{"toId", "peer-1"}, {"callId", 42}, {"status", 1}}, "imei-1", path, params));
         QCOMPARE(path, QStringLiteral("/api/voicecall/unholdresp"));
         QCOMPARE(params.value("toId").toString(), QStringLiteral("peer-1"));
         QCOMPARE(params.value("callId").toInt(), 42);
         QCOMPARE(params.value("status").toInt(-1), 1);
         QVERIFY(!params.contains(QStringLiteral("imei")));
-        QVERIFY(CallBridge::peerSignalRequest(12056,
+        QVERIFY(CallWire::peerSignalRequest(12056,
                                               QJsonObject{{"callId", 42}, {"calleeId", "peer-1"}, {"toId", "peer-1"},
                                                           {"uidTo", "peer-1"}, {"status", 1}},
                                               "imei-1", path, params));
         QCOMPARE(path, QStringLiteral("/api/voicecall/requestaudio2video"));
         QCOMPARE(params.value("imei").toString(), QStringLiteral("imei-1"));
         QCOMPARE(params.value("status").toInt(), 1);
-        QVERIFY(CallBridge::peerSignalRequest(12065,
+        QVERIFY(CallWire::peerSignalRequest(12065,
                                               QJsonObject{{"callId", 42}, {"calleeId", "peer-1"}, {"toId", "peer-1"},
                                                           {"uidTo", "peer-1"}, {"status", 0}},
                                               "imei-1", path, params));
         QCOMPARE(path, QStringLiteral("/api/voicecall/sharescreen"));
         QCOMPARE(params.value("status").toInt(), 0);
-        QVERIFY(CallBridge::peerSignalRequest(12043,
+        QVERIFY(CallWire::peerSignalRequest(12043,
                                               QJsonObject{{"userId", 7}, {"callId", 42}, {"hostCall", 9}, {"status", 1},
                                                           {"srcJoinCall", 1}, {"audioState", 0}, {"videoState", 1},
                                                           {"data", ""}},
@@ -1336,7 +1336,7 @@ private slots:
         QCOMPARE(params.value("hostCall").toInt(), 9);
         QCOMPARE(params.value("srcJoinCall").toInt(), 1);
         QVERIFY(!params.contains(QStringLiteral("imei")));
-        QVERIFY(!CallBridge::peerSignalRequest(12097, QJsonObject(), "imei-1", path, params));
+        QVERIFY(!CallWire::peerSignalRequest(12097, QJsonObject(), "imei-1", path, params));
 
         ZaloClient client;
         auto* calls = client.calls();
@@ -1569,16 +1569,16 @@ private slots:
         QVERIFY(!decodedThumb.isNull());
         QVERIFY(decodedThumb.width() <= 320 && decodedThumb.height() <= 180);
 
-        const QVariantList single = CallBridge::buildScreenSourcesFromDescriptors(
-            {CallBridge::ScreenSourceDesc{QStringLiteral("HDMI-1"), QRect(0, 0, 1920, 1080), true, previewUrl}},
+        const QVariantList single = CallCapture::buildScreenSourcesFromDescriptors(
+            {CallCapture::ScreenSourceDesc{QStringLiteral("HDMI-1"), QRect(0, 0, 1920, 1080), true, previewUrl}},
             QString());
         QCOMPARE(single.size(), 1);
         QCOMPARE(single.at(0).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("screen:0"));
 
-        const QVariantList multi = CallBridge::buildScreenSourcesFromDescriptors(
+        const QVariantList multi = CallCapture::buildScreenSourcesFromDescriptors(
             {
-                CallBridge::ScreenSourceDesc{QStringLiteral("DP-1"), QRect(-1920, 0, 1920, 1080), true, previewUrl},
-                CallBridge::ScreenSourceDesc{QStringLiteral("HDMI-1"), QRect(0, 0, 1920, 1200), false, previewUrl},
+                CallCapture::ScreenSourceDesc{QStringLiteral("DP-1"), QRect(-1920, 0, 1920, 1080), true, previewUrl},
+                CallCapture::ScreenSourceDesc{QStringLiteral("HDMI-1"), QRect(0, 0, 1920, 1200), false, previewUrl},
             },
             previewUrl);
         QCOMPARE(multi.size(), 3);
@@ -1669,7 +1669,7 @@ private slots:
         auto* overlay = window->findChild<QQuickItem*>(QStringLiteral("callOverlayRoot"));
         QVERIFY(overlay != nullptr);
 
-        calls->openScreenPickerForTesting(multi);
+        calls->capture()->openScreenPickerForTesting(multi);
         auto* picker = window->findChild<QQuickItem*>(QStringLiteral("callScreenPicker"));
         QVERIFY(picker != nullptr);
         QTRY_VERIFY_WITH_TIMEOUT(picker->isVisible(), 1000);
@@ -1695,7 +1695,7 @@ private slots:
 
         const QPoint shareCenter = shareBtn->mapToScene(QPointF(shareBtn->width() / 2.0, shareBtn->height() / 2.0)).toPoint();
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, shareCenter);
-        QTRY_VERIFY_WITH_TIMEOUT(!calls->screenPickerOpen(), 1000);
+        QTRY_VERIFY_WITH_TIMEOUT(!calls->capture()->screenPickerOpen(), 1000);
         calls->hangup();
     }
 

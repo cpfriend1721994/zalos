@@ -1654,15 +1654,15 @@ void ZaloClient::syncCallTrayState() {
             if (m_calls) m_calls->setSpeakerOff(!m_calls->speakerOff());
         });
         connect(tray, &Platform::SystemTrayController::toggleCallCameraRequested, this, [this]() {
-            if (m_calls) m_calls->setCamera(!m_calls->cameraOn());
+            if (m_calls) m_calls->capture()->setCamera(!m_calls->capture()->cameraOn());
         });
         connect(tray, &Platform::SystemTrayController::toggleCallScreenShareRequested, this, [this]() {
-            if (m_calls) m_calls->setScreenShare(!m_calls->screenShareOn());
+            if (m_calls) m_calls->capture()->setScreenShare(!m_calls->capture()->screenShareOn());
         });
     }
     if (m_calls) {
         tray->setCallState(m_calls->phase(), m_calls->peerName(), m_calls->isVideo(), m_calls->muted(),
-                           m_calls->speakerOff(), m_calls->cameraOn(), m_calls->screenShareOn());
+                           m_calls->speakerOff(), m_calls->capture()->cameraOn(), m_calls->capture()->screenShareOn());
     }
 }
 
