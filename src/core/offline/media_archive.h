@@ -95,6 +95,7 @@ public:
     void enqueueMessage(const QString& convId, const Models::MessageItem& item);
     void rekeyMessage(const QString& convId, const QString& cliMsgId, const QString& newMsgId);
     static QStringList rekeyStatements();
+    static QString pickStatement(const QStringList& quotedKinds, int excludedCount);
     void removeForMessage(const QString& convId, const QString& msgId, const QString& cliMsgId = QString());
     bool reassignMessage(const QString& fromMsgId, const QString& toMsgId);
     void removeForConversation(const QString& convId);

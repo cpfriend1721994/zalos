@@ -1,6 +1,8 @@
 #include "test_system_support.h"
+#include <tuple>
 #include <vector>
 #include "core/network/file_name_policy.h"
+#include "core/network/media_caption.h"
 #include "core/views/chat_controller_views.h"
 #include "test_support_loopback.h"
 #include <QThread>
@@ -1902,6 +1904,16 @@ private slots:
         QVERIFY(ZaloSession::sendsSessionCookies(QUrl("https://chat.zalo.me/x")));
         QVERIFY(!ZaloSession::sendsSessionCookies(QUrl("https://f21-zpc.zdn.vn/x")));
         QVERIFY(!ZaloSession::sendsSessionCookies(QUrl("https://s1.dlmd.me/x")));
+        for (const char* url : {"http://f1.dlfl.vn/fixture.bin", "http://f1.dlfl.me/fixture.bin"}) {
+            QVERIFY(!ZaloSession::sendsSessionCookies(QUrl(QString::fromLatin1(url))));
+            QNetworkReply* replyFile = session->getWithCookies(QUrl(QString::fromLatin1(url)));
+            QVERIFY(replyFile != nullptr);
+            QCOMPARE(replyFile->request().url().scheme(), QStringLiteral("https"));
+            QVERIFY(!ZaloSession::sendsSessionCookies(replyFile->request().url()));
+            QVERIFY(!replyFile->request().hasRawHeader("Cookie"));
+            replyFile->abort();
+            replyFile->deleteLater();
+        }
         QNetworkReply* replyCdn = session->getWithCookies(QUrl("http://f21-zpc.zdn.vn/fixture.jpg"));
         QVERIFY(replyCdn != nullptr);
         QCOMPARE(replyCdn->request().url().scheme(), QStringLiteral("https"));
@@ -4055,6 +4067,79 @@ private slots:
         archive.unbindAccount();
     }
 
+    void testMediaQueuePickUsesOrderedIndex() {
+        using Zalos::Core::Offline::MediaArchive;
+        QTemporaryDir baseDir;
+        QTemporaryDir cacheDir;
+        MediaArchive archive;
+        archive.setBaseDirectoryForTesting(baseDir.path());
+        archive.setCacheDirectoryForTesting(cacheDir.path());
+        QVERIFY(archive.bindAccount(QStringLiteral("u-pick-plan")));
+        const QString dbPath = archive.indexDatabasePath();
+        archive.unbindAccount();
+        {
+            auto db = Db::Database::open(dbPath, Db::OpenMode::ReadWriteCreate);
+            QVERIFY(db.isOpen());
+            Db::Query legacy(db);
+            QVERIFY2(legacy.exec(QStringLiteral("CREATE INDEX idx_media_queue_due ON media_queue(state, next_retry_ms, msg_ts);")),
+                     qPrintable(legacy.lastErrorText()));
+        }
+        QVERIFY(archive.bindAccount(QStringLiteral("u-pick-plan")));
+
+        {
+            auto db = Db::Database::open(dbPath, Db::OpenMode::ReadWriteCreate);
+            QVERIFY(db.isOpen());
+            Db::Query legacy(db);
+            QVERIFY(legacy.exec(QStringLiteral("SELECT COUNT(*) FROM sqlite_master WHERE name = 'idx_media_queue_due';")));
+            QVERIFY(legacy.next());
+            QCOMPARE(legacy.int64At(0), qint64(0));
+
+            const QStringList kinds{QStringLiteral("'photos'"), QStringLiteral("'files'")};
+            for (const int excluded : {0, 2}) {
+                Db::Query plan(db);
+                QVERIFY2(plan.prepare(QStringLiteral("EXPLAIN QUERY PLAN ") + MediaArchive::pickStatement(kinds, excluded)),
+                         qPrintable(plan.lastErrorText()));
+                plan.addBindValue(qint64(1000));
+                for (int i = 0; i < excluded; ++i) plan.addBindValue(QStringLiteral("h-excluded-%1").arg(i));
+                QVERIFY2(plan.exec(), qPrintable(plan.lastErrorText()));
+                QStringList steps;
+                while (plan.next()) steps << plan.textAt(3);
+                const QString detail = steps.join(QStringLiteral(" | "));
+                QVERIFY2(detail.contains(QStringLiteral("idx_media_queue_pick")), qPrintable(detail));
+                QVERIFY2(!detail.contains(QStringLiteral("TEMP B-TREE")), qPrintable(detail));
+            }
+
+            Db::Query seed(db);
+            QVERIFY(seed.prepare(QStringLiteral(
+                "INSERT INTO media_queue (url_hash, url, msg_id, conv_id, kind, msg_ts, next_retry_ms) "
+                "VALUES (:h, :u, :h, 'conv-1', 'photos', :ts, :retry);")));
+            const QList<std::tuple<QString, qint64, qint64>> rows{
+                {QStringLiteral("h-undated"), 0, 0}, {QStringLiteral("h-old"), 10, 0},
+                {QStringLiteral("h-new"), 30, 0}, {QStringLiteral("h-mid"), 20, 0},
+                {QStringLiteral("h-later"), 40, 5000}};
+            for (const auto& [hash, ts, retry] : rows) {
+                seed.bindValue(QStringLiteral(":h"), hash);
+                seed.bindValue(QStringLiteral(":u"), QStringLiteral("https://example.invalid/") + hash);
+                seed.bindValue(QStringLiteral(":ts"), ts);
+                seed.bindValue(QStringLiteral(":retry"), retry);
+                QVERIFY2(seed.exec(), qPrintable(seed.lastErrorText()));
+            }
+            QStringList picked;
+            while (picked.size() < 5) {
+                Db::Query pick(db);
+                QVERIFY2(pick.prepare(MediaArchive::pickStatement(kinds, int(picked.size()))), qPrintable(pick.lastErrorText()));
+                pick.addBindValue(qint64(1000));
+                for (const QString& hash : std::as_const(picked)) pick.addBindValue(hash);
+                QVERIFY2(pick.exec(), qPrintable(pick.lastErrorText()));
+                if (!pick.next()) break;
+                picked << pick.textAt(0);
+            }
+            QCOMPARE(picked, QStringList({QStringLiteral("h-new"), QStringLiteral("h-mid"), QStringLiteral("h-old"),
+                                          QStringLiteral("h-undated")}));
+        }
+        archive.unbindAccount();
+    }
+
     void testMediaLookupIsBoundedLru() {
         using Zalos::Core::Offline::MediaArchive;
         QTemporaryDir baseDir;
@@ -4155,6 +4240,15 @@ private slots:
         QVERIFY(!MediaArchive::isAllowedCdnUrl(QUrl(QStringLiteral("https://notzdn.vn/a.pdf"))));
         QVERIFY(!MediaArchive::isAllowedCdnUrl(QUrl(QStringLiteral("https://zdn.vn.example.invalid/a.pdf"))));
         QVERIFY(!MediaArchive::isAllowedCdnUrl(QUrl(QStringLiteral("file:///fixture/a.pdf"))));
+        for (const QString& domain : {QStringLiteral("dlfl.vn"), QStringLiteral("dlfl.me")}) {
+            const auto allowed = [](const QString& url) { return MediaArchive::isAllowedCdnUrl(QUrl(url)); };
+            QVERIFY(allowed(QStringLiteral("https://%1/fixture/a.pdf").arg(domain)));
+            QVERIFY(allowed(QStringLiteral("https://f1.file.%1/fixture/a.pdf").arg(domain)));
+            QVERIFY(!allowed(QStringLiteral("http://f1.file.%1/fixture/a.pdf").arg(domain)));
+            QVERIFY(!allowed(QStringLiteral("https://not%1/fixture/a.pdf").arg(domain)));
+            QVERIFY(!allowed(QStringLiteral("https://%1.example.invalid/fixture/a.pdf").arg(domain)));
+            QVERIFY(Zalos::Core::Network::isBareMediaUrl(QStringLiteral("f1.file.") + domain));
+        }
 
         QTemporaryDir root;
         QVERIFY(root.isValid());

@@ -185,6 +185,8 @@ bool MediaArchive::isAllowedCdnUrl(const QUrl& url, bool allowLoopback) {
     return hostMatchesDomain(host, QStringLiteral("zdn.vn"))
         || hostMatchesDomain(host, QStringLiteral("zadn.vn"))
         || hostMatchesDomain(host, QStringLiteral("dlmd.me"))
+        || hostMatchesDomain(host, QStringLiteral("dlfl.vn"))
+        || hostMatchesDomain(host, QStringLiteral("dlfl.me"))
         || hostMatchesDomain(host, QStringLiteral("zaloapp.com"))
         || hostMatchesDomain(host, QStringLiteral("zalo.me"));
 }
@@ -305,7 +307,8 @@ bool MediaArchive::openIndexDatabase() {
                           "attempts INTEGER NOT NULL DEFAULT 0, "
                           "next_retry_ms INTEGER NOT NULL DEFAULT 0, "
                           "state TEXT NOT NULL DEFAULT 'pending');"));
-    q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_media_queue_due ON media_queue(state, next_retry_ms, msg_ts);"));
+    q.exec(QStringLiteral("DROP INDEX IF EXISTS idx_media_queue_due;"));
+    q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_media_queue_pick ON media_queue(state, msg_ts DESC, next_retry_ms, kind);"));
     q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_media_queue_msg ON media_queue(msg_id);"));
     q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_media_queue_cli ON media_queue(cli_msg_id) WHERE cli_msg_id <> '';"));
     q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_media_queue_conv ON media_queue(conv_id);"));
@@ -646,6 +649,19 @@ void MediaArchive::schedulePump(int delayMs) {
     if (!m_pumpTimer->isActive() || m_pumpTimer->remainingTime() > delayMs) m_pumpTimer->start(delayMs);
 }
 
+QString MediaArchive::pickStatement(const QStringList& quotedKinds, int excludedCount) {
+    QString sql = QStringLiteral(
+        "SELECT url_hash, url, msg_id, cli_msg_id, conv_id, kind, file_name, expected_bytes, msg_ts, attempts "
+        "FROM media_queue WHERE state = 'pending' AND next_retry_ms <= ? AND kind IN (%1) ")
+        .arg(quotedKinds.join(QLatin1Char(',')));
+    if (excludedCount > 0) {
+        sql += QStringLiteral("AND url_hash NOT IN (%1) ")
+                   .arg(QStringList(excludedCount, QStringLiteral("?")).join(QLatin1Char(',')));
+    }
+    sql += QStringLiteral("ORDER BY msg_ts DESC LIMIT 1;");
+    return sql;
+}
+
 void MediaArchive::pumpQueue() {
     if (!isBound()) return;
     while (m_inFlight.size() < kMaxConcurrentDownloads) {
@@ -656,28 +672,13 @@ void MediaArchive::pumpQueue() {
         if (m_autoSaveFiles) enabledKinds << QStringLiteral("'files'");
         if (enabledKinds.isEmpty()) break;
 
-        QStringList excludeSql;
         QVariantList binds;
-        for (const QString& h : std::as_const(m_inFlight)) {
-            excludeSql << QStringLiteral("?");
-            binds << h;
-        }
-        for (const QString& h : std::as_const(m_rescuing)) {
-            excludeSql << QStringLiteral("?");
-            binds << h;
-        }
+        for (const QString& h : std::as_const(m_inFlight)) binds << h;
+        for (const QString& h : std::as_const(m_rescuing)) binds << h;
         const qint64 now = QDateTime::currentMSecsSinceEpoch();
-        QString sql = QStringLiteral(
-            "SELECT url_hash, url, msg_id, cli_msg_id, conv_id, kind, file_name, expected_bytes, msg_ts, attempts "
-            "FROM media_queue WHERE state = 'pending' AND next_retry_ms <= ? AND kind IN (%1) ")
-            .arg(enabledKinds.join(QLatin1Char(',')));
-        if (!excludeSql.isEmpty()) {
-            sql += QStringLiteral("AND url_hash NOT IN (%1) ").arg(excludeSql.join(QLatin1Char(',')));
-        }
-        sql += QStringLiteral("ORDER BY CASE WHEN msg_ts > 0 THEN 0 ELSE 1 END, msg_ts DESC LIMIT 1;");
 
         Db::Query q(m_db);
-        q.prepare(sql);
+        q.prepare(pickStatement(enabledKinds, int(binds.size())));
         q.addBindValue(now);
         for (const QVariant& b : binds) q.addBindValue(b);
         if (!q.exec() || !q.next()) break;
