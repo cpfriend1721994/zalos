@@ -1132,7 +1132,7 @@ private slots:
         const QString check = "M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z";
         QSize size;
         const QImage img = provider.requestImage(
-            "f/" + QString::fromLatin1(QUrl::toPercentEncoding("#0068ff")) + "/" + QString::fromLatin1(QUrl::toPercentEncoding(check)),
+            "f/" + QString::fromLatin1(QUrl::toPercentEncoding("#0068ff")) + "/check",
             &size, QSize(36, 36));
         QCOMPARE(size, QSize(36, 36));
         int opaque = 0, partial = 0;
@@ -1145,6 +1145,18 @@ private slots:
         QVERIFY(opaque > 20);
         QVERIFY(partial > 10);
         QVERIFY(Zalos::Core::Platform::IconImageProvider::svgFor(false, QColor("#123456"), check).contains("stroke=\"#123456\""));
+        Zalos::Core::Platform::IconImageProvider icons;
+        auto painted = [&icons](const QString& id) {
+            const QImage image = icons.requestImage(id, nullptr, QSize(24, 24));
+            for (int y = 0; y < image.height(); ++y)
+                for (int x = 0; x < image.width(); ++x)
+                    if (image.pixelColor(x, y).alpha() > 0) return true;
+            return false;
+        };
+        QVERIFY(painted(QStringLiteral("f/%23ffffff/share")));
+        QVERIFY(painted(QStringLiteral("f/%23ffffff/add_to_group")));
+        QVERIFY(painted(QStringLiteral("s/%23ffffff/zalos")));
+        QVERIFY(!painted(QStringLiteral("f/%23ffffff/fixture_unknown")));
         QVERIFY(!provider.requestImage("f/x/", &size, QSize(16, 16)).isNull());
     }
 

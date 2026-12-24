@@ -1,4 +1,5 @@
 #include "icon_image_provider.h"
+#include "icon_paths.h"
 
 #include <QColor>
 #include <QCoreApplication>
@@ -181,7 +182,7 @@ QImage IconImageProvider::requestImage(const QString& id, QSize* size, const QSi
     image.fill(Qt::transparent);
     const bool filled = id.left(first) != QLatin1String("s");
     const QColor color(QUrl::fromPercentEncoding(id.mid(first + 1, second - first - 1).toUtf8()));
-    const QString path = QUrl::fromPercentEncoding(id.mid(second + 1).toUtf8());
+    const QString path = iconPath(QStringView(id).sliced(second + 1));
     if (path.isEmpty()) return image;
     QSvgRenderer renderer(svgFor(filled, color.isValid() ? color : QColor(Qt::black), path));
     QPainter painter(&image);

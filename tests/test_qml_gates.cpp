@@ -64,11 +64,11 @@ private slots:
 
 void TestQmlGates::qmlStyle() {
     const QString qmlDir = QStringLiteral(ZALOS_SOURCE_DIR) + QStringLiteral("/src/qml");
-    const QStringList iconLines = readLines(qmlDir + QStringLiteral("/common/ZIcon.qml"));
-    QVERIFY2(!iconLines.isEmpty(), "src/qml/ZIcon.qml not readable");
+    const QStringList iconLines = readLines(QStringLiteral(ZALOS_SOURCE_DIR "/src/core/platform/icon_paths.cpp"));
+    QVERIFY2(!iconLines.isEmpty(), "src/core/platform/icon_paths.cpp not readable");
 
-    QSet<QString> icons;
-    const QRegularExpression caseRe(QStringLiteral(R"re(case "([a-z_0-9]+)")re"));
+    QSet<QString> icons{QStringLiteral("dot")};
+    const QRegularExpression caseRe(QStringLiteral(R"re(^\s*\{"([a-z_0-9]+)", )re"));
     for (const QString& line : iconLines) {
         for (auto it = caseRe.globalMatch(line); it.hasNext();) icons.insert(it.next().captured(1));
     }

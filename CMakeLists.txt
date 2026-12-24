@@ -434,6 +434,7 @@ set(ZALOS_APP_SOURCES
     src/core/platform/qr_image_provider.h
     src/core/platform/qr_image_provider.cpp
     src/core/platform/icon_image_provider.cpp
+    src/core/platform/icon_paths.cpp
     src/core/platform/dependency_report.cpp
     src/core/platform/file_picker.h
     src/core/platform/file_picker.cpp
