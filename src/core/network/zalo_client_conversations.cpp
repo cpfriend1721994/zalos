@@ -446,23 +446,11 @@ void ZaloClient::setUnreadMarkWithResult(const QString& id, bool unread, BulkSte
 void ZaloClient::deleteConversation(const QString& id) {
     if (id.isEmpty()) return;
     if (m_readOnlyThreads.contains(id)) {
-        if (id == m_currentConvId) openWelcomeScreen();
-        m_messageModel->clearThread(id);
-        m_conversationModel->removeConversation(id);
-        m_historyLoaded.remove(id);
-        m_historyExhausted.remove(id);
-        m_cloudPageState.remove(id);
-        m_markedUnread.remove(id);
-        m_groupIds.remove(id);
-        m_groups.remove(id);
-        m_groupVersions.remove(id);
-        m_groupRosters.remove(id);
-        m_groupMembersCache.remove(id);
-        deleteLocalHistoryAsync(id, QString(), true, [](bool) {});
-        if (m_mediaArchive) m_mediaArchive->removeForConversation(id);
-        m_readOnlyThreads.remove(id);
-        saveReadOnlyThreads();
-        rebuildContacts();
+        purgeConversation(id, [](bool) {});
+        if (!isGroupChatDeleted(id)) {
+            m_readOnlyThreads.remove(id);
+            saveReadOnlyThreads();
+        }
         emit notice(L("Đã xóa hội thoại.", "Conversation deleted."));
         return;
     }
@@ -513,6 +501,41 @@ void ZaloClient::deleteConversation(const QString& id) {
                 }
             });
         });
+}
+
+void ZaloClient::purgeConversation(const QString& id, std::function<void(bool)> done) {
+    if (id == m_currentConvId) openWelcomeScreen();
+    m_messageModel->clearThread(id);
+    m_conversationModel->removeConversation(id);
+    m_historyLoaded.remove(id);
+    m_historyExhausted.remove(id);
+    m_cloudPageState.remove(id);
+    m_markedUnread.remove(id);
+    m_groupIds.remove(id);
+    m_groups.remove(id);
+    m_groupVersions.remove(id);
+    m_groupRosters.remove(id);
+    m_groupMembersCache.remove(id);
+    deleteLocalHistoryAsync(id, QString(), true, std::move(done));
+    if (m_mediaArchive) m_mediaArchive->removeForConversation(id);
+    rebuildContacts();
+}
+
+void ZaloClient::deleteLeftGroupChat(const QString& groupId) {
+    m_readOnlyThreads.insert(groupId, QStringLiteral("deleted"));
+    saveReadOnlyThreads();
+    dropLockedDraft(groupId);
+    purgeConversation(groupId, [this](bool localOk) {
+        emit notice(localOk ? L("Đã rời nhóm và xóa cuộc trò chuyện", "Left the group and deleted the chat")
+                            : L("Đã rời nhóm nhưng chưa xóa được lịch sử trên máy.",
+                                "Left the group, but its local history couldn't be cleared."));
+    });
+}
+
+void ZaloClient::restoreDeletedGroupChat(const QString& groupId) {
+    if (!isGroupChatDeleted(groupId)) return;
+    m_readOnlyThreads.remove(groupId);
+    saveReadOnlyThreads();
 }
 
 void ZaloClient::deleteLocalHistoryAsync(const QString& convId, const QString& lastMsgId, bool wholeConversation,

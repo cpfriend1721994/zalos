@@ -21,9 +21,7 @@ struct Row {
     qint64 ts{0};
     QString senderId;
     QString text;
-    QByteArray binNet;
     Crypto::BinNetMessage parsedBin;
-    bool hasParsedBin{false};
     qint64 ttl{0};
     std::optional<V2::ParsedSyncV2Quote> v2Quote;
     QVector<V2::ParsedSyncV2Mention> v2Mentions;

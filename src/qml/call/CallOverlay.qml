@@ -75,22 +75,10 @@ Item {
         onTriggered: root.now = TextUtils.nowMs()
     }
 
-    function twoDigits(n: real): string {
-        const v = Math.floor(n);
-        return v < 10 ? "0" + v : "" + v;
-    }
-
     function durationText(): string {
         if (ZaloClient.calls.since <= 0) return "";
-        const s = Math.max(0, Math.floor((root.now - ZaloClient.calls.since) / 1000));
-        const m = Math.floor(s / 60);
-        return root.twoDigits(m) + ":" + root.twoDigits(s % 60);
-    }
-
-    function clockText(seconds: int): string {
-        const s = Math.max(0, seconds);
-        const m = Math.floor(s / 60);
-        return root.twoDigits(m) + ":" + root.twoDigits(s % 60);
+        const elapsed = (root.now - ZaloClient.calls.since) / 1000;
+        return TextUtils.clockText(elapsed);
     }
 
     function statusLabel(code: string, notice: bool): string {
@@ -102,7 +90,7 @@ Item {
         switch (code) {
         case "ringing":
         case "groupRinging": return I18n.t("Đang đổ chuông...", "Ringing...");
-        case "endedWithDuration": return I18n.t("Cuộc gọi đã kết thúc", "Call ended") + " · " + clockText(duration);
+        case "endedWithDuration": return I18n.t("Cuộc gọi đã kết thúc", "Call ended") + " · " + TextUtils.clockText(duration);
         case "disconnected": return I18n.t("Mất kết nối với bộ gọi điện", "Lost connection to the call engine");
         case "recipientUnreachable": return I18n.t("Người nhận không liên lạc được", "The recipient can't be reached");
         case "recipientNoAnswer": return I18n.t("Người nhận không trả lời", "No answer");

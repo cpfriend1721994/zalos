@@ -583,6 +583,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ComposerUrgencyChip.qml
         src/qml/chat/ConversationInfoEditDialog.qml
         src/qml/chat/InfoMembersSection.qml
+        src/qml/chat/InfoMemberRow.qml
         src/qml/chat/InfoSectionHeader.qml
         src/qml/chat/InfoSharedPreviews.qml
         src/qml/chat/ReactionDetailsPopup.qml
@@ -620,9 +621,11 @@ qt_add_qml_module(zalos_app
         src/qml/settings/SettingsRow.qml
         src/qml/settings/SettingsToggleRow.qml
         src/qml/settings/SettingsGroupCard.qml
+        src/qml/settings/SettingsRestartCard.qml
         src/qml/settings/SettingsSegmentedOption.qml
         src/qml/settings/SettingsBackgroundTile.qml
         src/qml/settings/SettingsPreviewOption.qml
+        src/qml/settings/SettingsThemeThumbnail.qml
         src/qml/settings/SettingsSoundPicker.qml
         src/qml/modals/UserProfileModal.qml
         src/qml/modals/UserProfileInfoRows.qml
@@ -660,6 +663,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ComposerMoreMenu.qml
         src/qml/auth/LockScreen.qml
         src/qml/common/ZButton.qml
+        src/qml/common/ZDivider.qml
         src/qml/common/ZIconButton.qml
         src/qml/common/ZBadge.qml
         src/qml/common/ZLinkText.qml

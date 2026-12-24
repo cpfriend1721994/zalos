@@ -34,6 +34,8 @@ class ZaloSession;
 
 namespace Zalos::Core::Sync {
 
+class V2BatchStream;
+
 class MobileHistorySync : public QObject {
     Q_OBJECT
 
@@ -96,7 +98,6 @@ public:
     static Wait drainedQueueWait(bool v2Active, bool fulfilled, bool startedNextSession, bool seenAnyBatch);
     static bool v2SessionFulfilled(bool sawLastBatch, int expectedBatches, int seenBatches);
     static bool spoolV2Batch(const QString& path, const QByteArray& bytes);
-    static QByteArray takeV2Batch(const QString& path);
     static bool v2SessionDrained(bool queueEmpty, bool downloading, int spooled, bool parsing, bool importing);
     static QString v2PartitionOf(const V2::ParsedSyncV2Conversation& conv);
     static bool v2QueryRange(quint64 phoneLastTs, qint64 checkpoint, qint64* from, qint64* to);
@@ -125,6 +126,11 @@ public:
     void onV2RequestAcked(int err);
     void onV2RequestSent();
     void beginV2MessageSessionForTesting(int conversations, int sessionStart, int retries);
+    void beginV2ImportForTesting(const QVector<V2::ParsedSyncV2Conversation>& convs, const V2::SessionRecord& session,
+                                 const QString& ownGlobalId, const QString& ownUid,
+                                 const QHash<QString, QString>& ids);
+    QString receiveV2BatchForTesting(const QByteArray& bytes, bool last);
+    qsizetype peakV2RowsHeldForTesting() const { return m_v2PeakRows; }
     void expireTimeoutForTesting() { onTimeout(); }
     int queuedV2BatchesForTesting() const { return int(m_v2DownloadQueue.size()); }
     int v2SessionRetriesForTesting() const { return m_v2SessionRetries; }
@@ -155,9 +161,14 @@ private:
     void releaseV2Sessions(int reason);
     void releaseV2ConversationSession();
     void sendV2ConversationRequest();
+    void resetV2Run();
     void importV2Batch();
     void pumpV2();
     void startV2Parse();
+    void readNextV2Chunk();
+    void failV2Stream(const V2BatchStream& stream);
+    void appendV2Conversations(const QVector<V2::ParsedSyncV2Conversation>& convs);
+    void noteV2RowsHeld();
     QString v2WorkDir();
     void resolveV2Ids(const QStringList& ids, int attempt);
     void finishImport();
@@ -241,6 +252,10 @@ private:
     int m_v2PartialSessions{0};
     int m_v2SessionRetries{0};
     QStringList m_v2Spooled;
+    std::shared_ptr<V2BatchStream> m_v2Stream;
+    int m_v2BatchPartitions{0};
+    int m_v2ChunkFirstPartition{0};
+    qsizetype m_v2PeakRows{0};
     bool m_v2Parsing{false};
     bool m_v2MetaDecoding{false};
     int m_v2SpoolSeq{0};

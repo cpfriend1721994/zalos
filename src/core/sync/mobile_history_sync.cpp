@@ -31,6 +31,7 @@
 #include <QThread>
 #include <QThreadPool>
 #include <QUuid>
+#include <QtEndian>
 
 #include <openssl/bio.h>
 #include <openssl/evp.h>
@@ -67,6 +68,8 @@ constexpr int kDownloadRetryMaxMs = 8000;
 constexpr int kRetryAfterMaxMs = 30000;
 constexpr qint64 kMaxV2BatchBytes = 64LL * 1024 * 1024;
 constexpr qint64 kV2StreamChunkBytes = 1024 * 1024;
+constexpr qsizetype kMaxV2FramesPerBatch = 4096;
+constexpr qsizetype kMaxV2RowsPerBatch = 500000;
 constexpr qint64 kMaxSyncLogBytes = 2LL * 1024 * 1024;
 
 QString typeName(int t) {
@@ -279,6 +282,36 @@ void MobileHistorySync::onV2SessionInfoMissing() {
                    "The phone did not send the details needed to read the messages. Open Zalo on your phone and choose Sync again."));
 }
 
+void MobileHistorySync::beginV2ImportForTesting(const QVector<V2::ParsedSyncV2Conversation>& convs,
+                                                const V2::SessionRecord& session, const QString& ownGlobalId,
+                                                const QString& ownUid, const QHash<QString, QString>& ids) {
+    cancel();
+    resetV2Run();
+    m_myNoisedUid = ownUid;
+    m_myPlainUid = ownGlobalId;
+    m_v2OwnGlobalId = ownGlobalId;
+    m_ids = ids;
+    m_v2Session = session;
+    m_v2HasSession = true;
+    m_v2Phase = V2Phase::Message;
+    m_v2PendingConvs = convs;
+    m_v2ConvCursor = int(convs.size());
+    m_state = PhonePreparing;
+}
+
+QString MobileHistorySync::receiveV2BatchForTesting(const QByteArray& bytes, bool last) {
+    const QString path = QDir(v2WorkDir()).filePath(QStringLiteral("v2-%1.bin").arg(++m_v2SpoolSeq));
+    if (!spoolV2Batch(path, bytes)) return {};
+    m_v2SeenBatchIdxs.insert(int(m_v2SeenBatchIdxs.size()));
+    if (last) {
+        m_v2SawLastBatch = true;
+        m_v2ExpectedBatches = int(m_v2SeenBatchIdxs.size());
+    }
+    m_v2Spooled.append(path);
+    pumpV2();
+    return path;
+}
+
 void MobileHistorySync::beginV2MessageSessionForTesting(int conversations, int sessionStart, int retries) {
     m_v2Active = true;
     m_v2Phase = V2Phase::Message;
@@ -349,6 +382,9 @@ void MobileHistorySync::fail(const QString& reason) {
     m_v2Parsing = false;
     m_v2MetaDecoding = false;
     m_v2Spooled.clear();
+    m_v2Stream.reset();
+    m_v2BatchPartitions = 0;
+    m_v2ChunkFirstPartition = 0;
     m_v2Active = false;
     m_v2SyncId.clear();
     m_v2HasSession = false;
@@ -483,12 +519,7 @@ QJsonArray MobileHistorySync::toMessages(const BackupConversation& conv, const Q
             continue;
         }
 
-        Crypto::BinNetMessage fallbackBin;
-        if (!row.hasParsedBin && !row.binNet.isEmpty()) {
-            fallbackBin = Crypto::DbCross::parseBinNet(reinterpret_cast<const uint8_t*>(row.binNet.constData()),
-                                                       static_cast<size_t>(row.binNet.size()));
-        }
-        const Crypto::BinNetMessage& bin = row.hasParsedBin ? row.parsedBin : fallbackBin;
+        const Crypto::BinNetMessage& bin = row.parsedBin;
         const QString type = typeName(row.msgType);
         const bool noGlobalId = row.globalMsgId.isEmpty() || row.globalMsgId == "0";
         const bool noCliId = row.cliMsgId.isEmpty() || row.cliMsgId == QLatin1String("0");
@@ -756,6 +787,27 @@ void MobileHistorySync::startV2Fallback(const QString& why) {
         return;
     }
 
+    resetV2Run();
+
+    setState(WaitingConfirm,
+             L("Đã gửi yêu cầu. Mở Zalo trên điện thoại và bấm Đồng ý để chuyển tin nhắn.",
+               "Request sent. Open Zalo on your phone and tap Allow to transfer messages."),
+             10);
+
+    const quint64 gen = m_generation;
+    m_session->encryptToGlobalIds({m_myNoisedUid}, [this, gen](bool ok, const QJsonValue& data, const QString&, int) {
+        if (gen != m_generation || !m_v2Active) return;
+        m_v2OwnGlobalId = ok ? Network::ZaloSession::globalIdMapOf(data).value(m_myNoisedUid) : QString();
+        if (m_v2OwnGlobalId.isEmpty()) {
+            fail(L("Không đối chiếu được tài khoản với máy chủ Zalo.", "Couldn't match your account with Zalo's servers."));
+            return;
+        }
+        m_myPlainUid = m_v2OwnGlobalId;
+        sendV2ConversationRequest();
+    });
+}
+
+void MobileHistorySync::resetV2Run() {
     m_v2Active = true;
     m_v2Phase = V2Phase::Conversation;
     m_v2ConvCursor = 0;
@@ -778,6 +830,10 @@ void MobileHistorySync::startV2Fallback(const QString& why) {
     m_v2MetaDecoding = false;
     m_v2Spooled.clear();
     m_v2SpoolSeq = 0;
+    m_v2Stream.reset();
+    m_v2BatchPartitions = 0;
+    m_v2ChunkFirstPartition = 0;
+    m_v2PeakRows = 0;
     m_sessionTicks0 = 0;
     m_sessionConvert0 = m_sessionSave0 = 0;
     m_sessionFailed0 = 0;
@@ -795,23 +851,6 @@ void MobileHistorySync::startV2Fallback(const QString& why) {
     m_skipReasons.clear();
     m_storeInserted = m_storeUpdated = m_storeDeduped = m_storeFailed = 0;
     m_ingestReasons.clear();
-
-    setState(WaitingConfirm,
-             L("Đã gửi yêu cầu. Mở Zalo trên điện thoại và bấm Đồng ý để chuyển tin nhắn.",
-               "Request sent. Open Zalo on your phone and tap Allow to transfer messages."),
-             10);
-
-    const quint64 gen = m_generation;
-    m_session->encryptToGlobalIds({m_myNoisedUid}, [this, gen](bool ok, const QJsonValue& data, const QString&, int) {
-        if (gen != m_generation || !m_v2Active) return;
-        m_v2OwnGlobalId = ok ? Network::ZaloSession::globalIdMapOf(data).value(m_myNoisedUid) : QString();
-        if (m_v2OwnGlobalId.isEmpty()) {
-            fail(L("Không đối chiếu được tài khoản với máy chủ Zalo.", "Couldn't match your account with Zalo's servers."));
-            return;
-        }
-        m_myPlainUid = m_v2OwnGlobalId;
-        sendV2ConversationRequest();
-    });
 }
 
 void MobileHistorySync::sendV2ConversationRequest() {
@@ -980,6 +1019,9 @@ void MobileHistorySync::cancel() {
     m_v2Parsing = false;
     m_v2MetaDecoding = false;
     m_v2Spooled.clear();
+    m_v2Stream.reset();
+    m_v2BatchPartitions = 0;
+    m_v2ChunkFirstPartition = 0;
     m_v2Active = false;
     m_v2Phase = V2Phase::Conversation;
     m_v2SyncId.clear();
@@ -1485,6 +1527,10 @@ void MobileHistorySync::importNextChunk() {
     if (m_importIndex >= m_conversations.size()) {
         m_conversations.clear();
         if (m_v2Active && m_v2Importing) {
+            if (m_v2Stream) {
+                readNextV2Chunk();
+                return;
+            }
             m_v2Importing = false;
             pumpV2();
             return;
@@ -1584,7 +1630,9 @@ void MobileHistorySync::importRows() {
     const double convFrac = conv.rowCount > 0 ? qMin(1.0, double(m_importedRowsOfConv + m_importRowOffset) / conv.rowCount)
                             : totalRows > 0   ? double(m_importRowOffset) / double(totalRows)
                                               : 1.0;
-    const int displayConv = qMin<int>(m_importIndex + 1, m_conversations.size());
+    const int displayConv = m_v2Stream ? m_v2ChunkFirstPartition + m_importIndex + 1
+                                       : qMin<int>(m_importIndex + 1, m_conversations.size());
+    const int displayTotal = m_v2Stream ? m_v2BatchPartitions : int(m_conversations.size());
     if (m_importRowOffset >= totalRows) {
         conv.rows.clear();
         conv.rows.squeeze();
@@ -1601,7 +1649,7 @@ void MobileHistorySync::importRows() {
                              / double(qMax(1, int(m_conversations.size())));
     const int progress = m_v2Active ? m_lastProgress : 70 + int(29.0 * doneRatio);
     setState(Importing, L("Đang nhập tin nhắn (%1/%2 hội thoại)...", "Importing messages (%1/%2 conversations)...")
-                            .arg(displayConv).arg(m_conversations.size()), progress);
+                            .arg(displayConv).arg(displayTotal), progress);
     const quint64 gen = m_generation;
     QTimer::singleShot(10, this, [this, gen]() {
         if (gen == m_generation) importNextChunk();
@@ -1732,7 +1780,7 @@ void MobileHistorySync::handleV2Control(const QString& act, const QJsonObject& d
 }
 
     struct V2MessageParseResult {
-        enum ErrorKind { None, InvalidFraming, DecryptFailed, ZstdFailed, ParseFailed };
+        enum ErrorKind { None, ReadFailed, InvalidFraming, DecryptFailed, ZstdFailed, ParseFailed };
         ErrorKind errorKind{None};
         V2::CryptoStatus cryptoStatus{V2::CryptoStatus::Ok};
         QVector<MobileHistorySync::BackupConversation> conversations;
@@ -1745,20 +1793,75 @@ void MobileHistorySync::handleV2Control(const QString& act, const QJsonObject& d
         return id;
     }
 
+    bool inflateV2Payload(const QByteArray& payload, QByteArray* proto) {
+        if (payload.size() >= 4 &&
+            static_cast<unsigned char>(payload.at(0)) == 0x28 &&
+            static_cast<unsigned char>(payload.at(1)) == 0xb5 &&
+            static_cast<unsigned char>(payload.at(2)) == 0x2f &&
+            static_cast<unsigned char>(payload.at(3)) == 0xfd) {
+            QByteArray zstdErr;
+            return V2::zstdDecompress(payload, proto, &zstdErr) == V2::ZstdStatus::Ok;
+        }
+        *proto = payload;
+        return true;
+    }
+
+    MobileHistorySync::BackupConversation backupConversationOf(const QString& partitionId) {
+        MobileHistorySync::BackupConversation conv;
+        conv.isGroup = partitionId.startsWith(QLatin1String("group/"));
+        conv.plainId = stripV2PartitionPrefix(partitionId);
+        return conv;
+    }
+
+    MobileHistorySync::BackupRow backupRowOf(const V2::ParsedSyncV2Message& pm, const QString& myNoisedUid) {
+        MobileHistorySync::BackupRow row;
+        row.globalMsgId = pm.globalId;
+        row.cliMsgId = QString::number(pm.clientId);
+        row.msgType = pm.msgType;
+        row.ts = static_cast<qint64>(pm.timestamp);
+        row.ttl = static_cast<qint64>(pm.ttl);
+        const QString sender = stripV2PartitionPrefix(pm.senderId);
+        if (!myNoisedUid.isEmpty() && sender == myNoisedUid) {
+            row.senderId = QStringLiteral("0");
+        } else {
+            row.senderId = sender;
+        }
+        row.text = pm.content;
+        for (const V2::ParsedSyncV2Attach& pa : pm.attaches) {
+            decltype(row.parsedBin.attachs)::value_type ba;
+            ba.type = pa.attachType.toUtf8().toStdString();
+            ba.action = pa.action.toUtf8().toStdString();
+            ba.params = pa.params.toUtf8().toStdString();
+            ba.title = pa.title.toUtf8().toStdString();
+            ba.href = pa.href.toUtf8().toStdString();
+            ba.thumb = pa.thumb.toUtf8().toStdString();
+            ba.description = pa.description.toUtf8().toStdString();
+            ba.catId = pa.catId;
+            ba.id = pa.id;
+            row.parsedBin.attachs.push_back(std::move(ba));
+        }
+        if (pm.quote.has_value()) {
+            V2::ParsedSyncV2Quote q = *pm.quote;
+            q.ownerId = stripV2PartitionPrefix(q.ownerId);
+            row.v2Quote = std::move(q);
+        }
+        if (!pm.mentions.isEmpty()) {
+            row.v2Mentions.reserve(pm.mentions.size());
+            for (const V2::ParsedSyncV2Mention& pmMention : pm.mentions) {
+                V2::ParsedSyncV2Mention m = pmMention;
+                m.uid = stripV2PartitionPrefix(m.uid);
+                row.v2Mentions.append(std::move(m));
+            }
+        }
+        return row;
+    }
+
     void decodeV2PlaintextChunk(const QByteArray& compressed, bool tryConversationChunk, const QString& myNoisedUid,
                                 V2MessageParseResult* out) {
-        QByteArray proto = compressed;
-        if (compressed.size() >= 4 &&
-            static_cast<unsigned char>(compressed.at(0)) == 0x28 &&
-            static_cast<unsigned char>(compressed.at(1)) == 0xb5 &&
-            static_cast<unsigned char>(compressed.at(2)) == 0x2f &&
-            static_cast<unsigned char>(compressed.at(3)) == 0xfd) {
-            QByteArray zstdErr;
-            const V2::ZstdStatus zs = V2::zstdDecompress(compressed, &proto, &zstdErr);
-            if (zs != V2::ZstdStatus::Ok) {
-                out->errorKind = V2MessageParseResult::ZstdFailed;
-                return;
-            }
+        QByteArray proto;
+        if (!inflateV2Payload(compressed, &proto)) {
+            out->errorKind = V2MessageParseResult::ZstdFailed;
+            return;
         }
         if (tryConversationChunk) {
             QVector<V2::ParsedSyncV2Conversation> convs;
@@ -1773,100 +1876,170 @@ void MobileHistorySync::handleV2Control(const QString& act, const QJsonObject& d
             return;
         }
         for (const V2::ParsedSyncV2Partition& part : parts) {
-            MobileHistorySync::BackupConversation conv;
-            if (part.id.startsWith(QLatin1String("group/"))) {
-                conv.isGroup = true;
-                conv.plainId = part.id.mid(6);
-            } else if (part.id.startsWith(QLatin1String("oneone/"))) {
-                conv.isGroup = false;
-                conv.plainId = part.id.mid(7);
-            } else {
-                conv.plainId = part.id;
-            }
+            MobileHistorySync::BackupConversation conv = backupConversationOf(part.id);
             if (conv.plainId.isEmpty()) continue;
-
             conv.rows.reserve(part.messages.size());
-            for (const V2::ParsedSyncV2Message& pm : part.messages) {
-                MobileHistorySync::BackupRow row;
-                row.globalMsgId = pm.globalId;
-                row.cliMsgId = QString::number(pm.clientId);
-                row.msgType = pm.msgType;
-                row.ts = static_cast<qint64>(pm.timestamp);
-                row.ttl = static_cast<qint64>(pm.ttl);
-                const QString sender = stripV2PartitionPrefix(pm.senderId);
-                if (!myNoisedUid.isEmpty() && sender == myNoisedUid) {
-                    row.senderId = QStringLiteral("0");
-                } else {
-                    row.senderId = sender;
-                }
-                row.text = pm.content;
-                if (!pm.attaches.isEmpty()) {
-                    row.hasParsedBin = true;
-                    for (const V2::ParsedSyncV2Attach& pa : pm.attaches) {
-                        decltype(row.parsedBin.attachs)::value_type ba;
-                        ba.type = pa.attachType.toUtf8().toStdString();
-                        ba.action = pa.action.toUtf8().toStdString();
-                        ba.params = pa.params.toUtf8().toStdString();
-                        ba.title = pa.title.toUtf8().toStdString();
-                        ba.href = pa.href.toUtf8().toStdString();
-                        ba.thumb = pa.thumb.toUtf8().toStdString();
-                        ba.description = pa.description.toUtf8().toStdString();
-                        ba.catId = pa.catId;
-                        ba.id = pa.id;
-                        row.parsedBin.attachs.push_back(std::move(ba));
-                    }
-                }
-                if (pm.quote.has_value()) {
-                    V2::ParsedSyncV2Quote q = *pm.quote;
-                    q.ownerId = stripV2PartitionPrefix(q.ownerId);
-                    row.v2Quote = std::move(q);
-                }
-                if (!pm.mentions.isEmpty()) {
-                    row.v2Mentions.reserve(pm.mentions.size());
-                    for (const V2::ParsedSyncV2Mention& pmMention : pm.mentions) {
-                        V2::ParsedSyncV2Mention m = pmMention;
-                        m.uid = stripV2PartitionPrefix(m.uid);
-                        row.v2Mentions.append(std::move(m));
-                    }
-                }
-                conv.rows.append(std::move(row));
-            }
+            for (const V2::ParsedSyncV2Message& pm : part.messages) conv.rows.append(backupRowOf(pm, myNoisedUid));
             if (!conv.rows.isEmpty()) out->conversations.append(std::move(conv));
         }
     }
 
-    V2MessageParseResult parseV2MessageBatch(const QByteArray& bytes, const V2::SessionRecord& session,
-                                             const QString& myNoisedUid, bool tryConversationChunk) {
-        V2MessageParseResult out;
-        QVector<QByteArrayView> frames;
-        if (!V2::splitFrames(bytes, &frames) || frames.isEmpty()) {
-            out.errorKind = V2MessageParseResult::InvalidFraming;
+    class V2BatchStream {
+    public:
+        V2BatchStream(const QString& path, const V2::SessionRecord& session, const QString& ownGlobalId,
+                      bool conversationPhase)
+            : m_path(path), m_session(session), m_ownGlobalId(ownGlobalId), m_conversationPhase(conversationPhase) {}
+        ~V2BatchStream() { QFile::remove(m_path); }
+        V2BatchStream(const V2BatchStream&) = delete;
+        V2BatchStream& operator=(const V2BatchStream&) = delete;
+
+        V2MessageParseResult::ErrorKind error() const { return m_error; }
+        V2::CryptoStatus cryptoStatus() const { return m_cryptoStatus; }
+        int partitionsSeen() const { return m_partitionsSeen; }
+        int chunkFirstPartition() const { return m_chunkFirstPartition; }
+        bool reject(V2MessageParseResult::ErrorKind kind) {
+            m_error = kind;
+            return false;
+        }
+
+        bool indexFrames() {
+            QFile file(m_path);
+            if (!file.open(QIODevice::ReadOnly) || file.size() <= 0) return reject(V2MessageParseResult::ReadFailed);
+            const qint64 size = file.size();
+            qint64 pos = 0;
+            while (pos < size) {
+                if (size - pos < 4 || m_frames.size() >= kMaxV2FramesPerBatch) {
+                    return reject(V2MessageParseResult::InvalidFraming);
+                }
+                uchar prefix[4];
+                if (!file.seek(pos) || file.read(reinterpret_cast<char*>(prefix), 4) != 4) {
+                    return reject(V2MessageParseResult::ReadFailed);
+                }
+                const qint64 length = qFromLittleEndian<quint32>(prefix);
+                pos += 4;
+                if (size - pos < length) return reject(V2MessageParseResult::InvalidFraming);
+                m_frames.append(qMakePair(pos, length));
+                pos += length;
+            }
+            return true;
+        }
+
+        void rewind() {
+            m_partitions.clear();
+            m_proto = QByteArray();
+            m_frame = 0;
+            m_partition = 0;
+            m_message = 0;
+            m_partitionOrdinal = -1;
+            m_partitionsSeen = 0;
+            m_chunkFirstPartition = 0;
+        }
+
+        QVector<MobileHistorySync::BackupConversation> next(int maxRows,
+                                                            QVector<V2::ParsedSyncV2Conversation>* meta) {
+            QVector<MobileHistorySync::BackupConversation> out;
+            int rows = 0;
+            while (rows < maxRows && m_error == V2MessageParseResult::None) {
+                if (m_partition >= m_partitions.size()) {
+                    if (!loadFrame(meta)) break;
+                    continue;
+                }
+                const V2::SyncV2PartitionView& part = m_partitions.at(m_partition);
+                MobileHistorySync::BackupConversation conv = backupConversationOf(part.id);
+                const bool usable = !conv.plainId.isEmpty();
+                while (usable && rows < maxRows && m_message < part.messages.size()) {
+                    if (const auto pm = V2::parseSyncV2Message(part.messages.at(m_message++))) {
+                        conv.rows.append(backupRowOf(*pm, m_ownGlobalId));
+                        ++rows;
+                    }
+                }
+                if (!conv.rows.isEmpty()) {
+                    if (m_partitionOrdinal < 0) m_partitionOrdinal = m_partitionsSeen++;
+                    if (out.isEmpty()) m_chunkFirstPartition = m_partitionOrdinal;
+                    out.append(std::move(conv));
+                }
+                if (!usable || m_message >= part.messages.size()) {
+                    ++m_partition;
+                    m_message = 0;
+                    m_partitionOrdinal = -1;
+                }
+            }
+            if (m_error != V2MessageParseResult::None) return {};
             return out;
         }
-        constexpr qsizetype kMaxFramesPerBatch = 4096;
-        constexpr qsizetype kMaxRowsPerBatch = 500000;
-        if (frames.size() > kMaxFramesPerBatch) {
-            out.errorKind = V2MessageParseResult::InvalidFraming;
-            return out;
-        }
-        for (const QByteArrayView frame : frames) {
-            qsizetype rows = 0;
-            for (const auto& c : out.conversations) rows += c.rows.size();
-            if (rows > kMaxRowsPerBatch) {
-                out.errorKind = V2MessageParseResult::ParseFailed;
-                return out;
+
+    private:
+        bool loadFrame(QVector<V2::ParsedSyncV2Conversation>* meta) {
+            if (m_frame >= m_frames.size()) return false;
+            m_partitions.clear();
+            m_proto = QByteArray();
+            m_partition = 0;
+            m_message = 0;
+            const auto [offset, length] = m_frames.at(m_frame++);
+            QByteArray payload;
+            {
+                QFile file(m_path);
+                if (!file.open(QIODevice::ReadOnly) || !file.seek(offset)) {
+                    return reject(V2MessageParseResult::ReadFailed);
+                }
+                const QByteArray sealed = file.read(length);
+                if (sealed.size() != length) return reject(V2MessageParseResult::ReadFailed);
+                m_cryptoStatus = V2::openMessage(m_session, sealed, &payload);
+                if (m_cryptoStatus != V2::CryptoStatus::Ok) return reject(V2MessageParseResult::DecryptFailed);
             }
-            QByteArray compressed;
-            const V2::CryptoStatus st = V2::openMessage(session, frame, &compressed);
-            if (st != V2::CryptoStatus::Ok) {
-                out.errorKind = V2MessageParseResult::DecryptFailed;
-                out.cryptoStatus = st;
-                return out;
+            if (!inflateV2Payload(payload, &m_proto)) return reject(V2MessageParseResult::ZstdFailed);
+            if (m_conversationPhase) {
+                QVector<V2::ParsedSyncV2Conversation> convs;
+                if (V2::parseSyncV2ConversationChunk(m_proto, &convs) && !convs.isEmpty()) {
+                    if (meta) meta->append(convs);
+                    return true;
+                }
             }
-            decodeV2PlaintextChunk(compressed, tryConversationChunk, myNoisedUid, &out);
-            if (out.errorKind != V2MessageParseResult::None) return out;
+            if (!V2::splitSyncV2Chunk(m_proto, &m_partitions)) return reject(V2MessageParseResult::ParseFailed);
+            return true;
         }
-        return out;
+
+        const QString m_path;
+        const V2::SessionRecord m_session;
+        const QString m_ownGlobalId;
+        const bool m_conversationPhase;
+        V2MessageParseResult::ErrorKind m_error{V2MessageParseResult::None};
+        V2::CryptoStatus m_cryptoStatus{V2::CryptoStatus::Ok};
+        QVector<QPair<qint64, qint64>> m_frames;
+        QByteArray m_proto;
+        QVector<V2::SyncV2PartitionView> m_partitions;
+        qsizetype m_frame{0};
+        qsizetype m_partition{0};
+        qsizetype m_message{0};
+        int m_partitionOrdinal{-1};
+        int m_partitionsSeen{0};
+        int m_chunkFirstPartition{0};
+    };
+
+    struct V2BatchScan {
+        QSet<QString> ids;
+        QVector<V2::ParsedSyncV2Conversation> metaConversations;
+        qsizetype rows{0};
+        int partitions{0};
+    };
+
+    V2BatchScan scanV2Batch(V2BatchStream& stream, const QString& ownGlobalId) {
+        V2BatchScan scan;
+        if (!stream.indexFrames()) return scan;
+        for (;;) {
+            const auto page = stream.next(kBackupPageRows, &scan.metaConversations);
+            if (page.isEmpty()) break;
+            for (const auto& conv : page) scan.rows += conv.rows.size();
+            if (scan.rows > kMaxV2RowsPerBatch) {
+                stream.reject(V2MessageParseResult::ParseFailed);
+                break;
+            }
+            const QStringList ids = MobileHistorySync::v2IdsToResolve(page, {}, {}, ownGlobalId);
+            for (const QString& id : ids) scan.ids.insert(id);
+        }
+        scan.partitions = stream.partitionsSeen();
+        stream.rewind();
+        return scan;
     }
 
     V2MessageParseResult parseV2MetadataBatch(const QByteArray& bytes, const V2::KeyPair& ik, const V2::KeyPair& ek,
@@ -1932,15 +2105,6 @@ bool MobileHistorySync::spoolV2Batch(const QString& path, const QByteArray& byte
     f.close();
     if (!ok) QFile::remove(path);
     return ok;
-}
-
-QByteArray MobileHistorySync::takeV2Batch(const QString& path) {
-    QFile f(path);
-    if (!f.open(QIODevice::ReadOnly)) return {};
-    const QByteArray bytes = f.readAll();
-    f.close();
-    QFile::remove(path);
-    return bytes;
 }
 
 bool MobileHistorySync::v2SessionDrained(bool queueEmpty, bool downloading, int spooled, bool parsing, bool importing) {
@@ -2044,6 +2208,7 @@ void MobileHistorySync::endV2OnStall(const QString& failure) {
     m_v2StopNote = v2PartialStatus(m_lang == "en", m_v2SessionStart, int(m_v2PendingConvs.size()));
     releaseV2Sessions(1);
     m_v2Active = false;
+    m_v2Stream.reset();
     m_conversations.clear();
     finishImport();
 }
@@ -2297,70 +2462,111 @@ void MobileHistorySync::pumpV2() {
 }
 
 void MobileHistorySync::startV2Parse() {
-    const QString path = m_v2Spooled.takeFirst();
+    const auto stream = std::make_shared<V2BatchStream>(m_v2Spooled.takeFirst(), m_v2Session, m_v2OwnGlobalId,
+                                                        m_v2Phase == V2Phase::Conversation);
     m_v2Parsing = true;
     const quint64 gen = m_generation;
-    const V2::SessionRecord session = m_v2Session;
-    const QString myNoisedUid = m_v2OwnGlobalId;
-    const bool tryConv = m_v2Phase == V2Phase::Conversation;
+    const QString ownGlobalId = m_v2OwnGlobalId;
     const QPointer<MobileHistorySync> self(this);
-    QThreadPool::globalInstance()->start([self, gen, path, session, myNoisedUid, tryConv]() {
+    QThreadPool::globalInstance()->start([self, gen, stream, ownGlobalId]() {
         const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
-        const QByteArray bytes = takeV2Batch(path);
-        if (bytes.isEmpty()) {
-            QMetaObject::invokeMethod(QCoreApplication::instance(), [self, gen]() {
-                if (!self || gen != self->m_generation || !self->m_v2Active) return;
-                self->m_v2Parsing = false;
-                self->releaseV2Sessions(2);
-                self->m_v2Active = false;
-                self->fail(self->L("Không đọc lại được tin nhắn đã lưu tạm. Vui lòng thử lại.",
-                                   "Couldn't read back the saved messages. Please try again."));
-            }, Qt::QueuedConnection);
-            return;
-        }
-        V2MessageParseResult res = parseV2MessageBatch(bytes, session, myNoisedUid, tryConv);
-        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, gen, res = std::move(res)]() mutable {
+        auto scan = std::make_shared<V2BatchScan>(scanV2Batch(*stream, ownGlobalId));
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, gen, stream, scan]() {
             if (!self || gen != self->m_generation || !self->m_v2Active) return;
             self->m_v2Parsing = false;
-            if (res.errorKind != V2MessageParseResult::None) {
-                QString err;
-                switch (res.errorKind) {
-                case V2MessageParseResult::InvalidFraming:
-                    err = self->L("Dữ liệu điện thoại gửi không hợp lệ. Vui lòng thử lại.", "The data sent by the phone is invalid. Please try again.");
-                    break;
-                case V2MessageParseResult::DecryptFailed:
-                    Network::ErrorCatalog::trace("phone-sync", QStringLiteral("v2 message decrypt failed status=%1")
-                                                                   .arg(V2::cryptoStatusName(res.cryptoStatus)));
-                    err = self->L("Không đọc được tin nhắn điện thoại gửi. Vui lòng thử lại.",
-                                  "Couldn't read the messages sent by the phone. Please try again.");
-                    break;
-                case V2MessageParseResult::ZstdFailed:
-                    err = self->L("Không đọc được tin nhắn điện thoại gửi. Vui lòng thử lại.",
-                                  "Couldn't read the messages sent by the phone. Please try again.");
-                    break;
-                case V2MessageParseResult::ParseFailed:
-                case V2MessageParseResult::None:
-                    err = self->L("Không đọc được tin nhắn điện thoại gửi. Vui lòng thử lại.", "Couldn't read the messages sent by the phone. Please try again.");
-                    break;
-                }
-                self->releaseV2Sessions(2);
-                self->m_v2Active = false;
-                self->fail(err);
+            if (stream->error() != V2MessageParseResult::None) {
+                self->failV2Stream(*stream);
                 return;
             }
-            for (const auto& mc : std::as_const(res.metaConversations)) {
-                const QString key = QStringLiteral("%1:%2").arg(mc.convType).arg(mc.convId);
-                if (!self->m_v2PendingConvKeys.contains(key)) {
-                    self->m_v2PendingConvKeys.insert(key);
-                    self->m_v2PendingConvs.append(mc);
+            self->appendV2Conversations(scan->metaConversations);
+            if (scan->rows > 0) {
+                self->m_v2Stream = stream;
+                self->m_v2BatchPartitions = scan->partitions;
+                self->m_v2ChunkFirstPartition = 0;
+                self->m_v2Importing = true;
+                self->m_conversations.clear();
+                QStringList ids;
+                for (const QString& id : std::as_const(scan->ids)) {
+                    if (!self->m_ids.contains(id) && !self->m_v2UnresolvedIds.contains(id)) ids.append(id);
                 }
-            }
-            for (auto& conv : res.conversations) {
-                self->m_v2Conversations.append(std::move(conv));
+                self->resolveV2Ids(ids, 0);
             }
             self->pumpV2();
         }, Qt::QueuedConnection);
     });
+}
+
+void MobileHistorySync::readNextV2Chunk() {
+    const quint64 gen = m_generation;
+    const auto stream = m_v2Stream;
+    const QPointer<MobileHistorySync> self(this);
+    QThreadPool::globalInstance()->start([self, gen, stream]() {
+        const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
+        auto page = std::make_shared<QVector<BackupConversation>>(stream->next(kBackupPageRows, nullptr));
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, gen, stream, page]() {
+            if (!self || gen != self->m_generation || !self->m_v2Active || self->m_v2Stream != stream) return;
+            if (stream->error() != V2MessageParseResult::None) {
+                self->failV2Stream(*stream);
+                return;
+            }
+            if (page->isEmpty()) {
+                self->m_v2Stream.reset();
+                self->m_v2Importing = false;
+                self->pumpV2();
+                return;
+            }
+            self->m_conversations = std::move(*page);
+            self->m_v2ChunkFirstPartition = stream->chunkFirstPartition();
+            self->m_importIndex = 0;
+            self->m_importRowOffset = 0;
+            self->m_currentConvImported = false;
+            self->noteV2RowsHeld();
+            self->importNextChunk();
+        }, Qt::QueuedConnection);
+    });
+}
+
+void MobileHistorySync::failV2Stream(const V2BatchStream& stream) {
+    QString err;
+    switch (stream.error()) {
+    case V2MessageParseResult::ReadFailed:
+        err = L("Không đọc lại được tin nhắn đã lưu tạm. Vui lòng thử lại.",
+                "Couldn't read back the saved messages. Please try again.");
+        break;
+    case V2MessageParseResult::InvalidFraming:
+        err = L("Dữ liệu điện thoại gửi không hợp lệ. Vui lòng thử lại.", "The data sent by the phone is invalid. Please try again.");
+        break;
+    case V2MessageParseResult::DecryptFailed:
+        Network::ErrorCatalog::trace("phone-sync", QStringLiteral("v2 message decrypt failed status=%1")
+                                                       .arg(V2::cryptoStatusName(stream.cryptoStatus())));
+        [[fallthrough]];
+    case V2MessageParseResult::ZstdFailed:
+    case V2MessageParseResult::ParseFailed:
+    case V2MessageParseResult::None:
+        err = L("Không đọc được tin nhắn điện thoại gửi. Vui lòng thử lại.",
+                "Couldn't read the messages sent by the phone. Please try again.");
+        break;
+    }
+    releaseV2Sessions(2);
+    m_v2Active = false;
+    fail(err);
+}
+
+void MobileHistorySync::appendV2Conversations(const QVector<V2::ParsedSyncV2Conversation>& convs) {
+    for (const auto& mc : convs) {
+        const QString key = QStringLiteral("%1:%2").arg(mc.convType).arg(mc.convId);
+        if (!m_v2PendingConvKeys.contains(key)) {
+            m_v2PendingConvKeys.insert(key);
+            m_v2PendingConvs.append(mc);
+        }
+    }
+}
+
+void MobileHistorySync::noteV2RowsHeld() {
+    qsizetype rows = 0;
+    for (const auto& conv : std::as_const(m_conversations)) rows += conv.rows.size();
+    for (const auto& conv : std::as_const(m_v2Conversations)) rows += conv.rows.size();
+    m_v2PeakRows = qMax(m_v2PeakRows, rows);
 }
 
 void MobileHistorySync::startV2MetadataDecode(const QByteArray& bytes) {
@@ -2399,13 +2605,7 @@ void MobileHistorySync::startV2MetadataDecode(const QByteArray& bytes) {
                 self->m_v2Session = session;
                 self->m_v2HasSession = true;
             }
-            for (const auto& mc : std::as_const(res.metaConversations)) {
-                const QString key = QStringLiteral("%1:%2").arg(mc.convType).arg(mc.convId);
-                if (!self->m_v2PendingConvKeys.contains(key)) {
-                    self->m_v2PendingConvKeys.insert(key);
-                    self->m_v2PendingConvs.append(mc);
-                }
-            }
+            self->appendV2Conversations(res.metaConversations);
             for (auto& conv : res.conversations) {
                 self->m_v2Conversations.append(std::move(conv));
             }
@@ -2471,6 +2671,7 @@ void MobileHistorySync::importV2Batch() {
     m_v2Importing = true;
     m_conversations = std::move(m_v2Conversations);
     m_v2Conversations.clear();
+    noteV2RowsHeld();
     resolveV2Ids(v2IdsToResolve(m_conversations, m_ids, m_v2UnresolvedIds, m_v2OwnGlobalId), 0);
 }
 

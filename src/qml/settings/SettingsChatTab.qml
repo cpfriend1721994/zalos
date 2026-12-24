@@ -165,12 +165,7 @@ ColumnLayout {
         }
     }
 
-    Rectangle {
-        antialiasing: true
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
-        color: ThemeManager.borderColor
-    }
+    ZDivider {}
 
     SettingsPlainRow {
         objectName: "composerStyleRow"
@@ -312,12 +307,7 @@ ColumnLayout {
         }
     }
 
-    Rectangle {
-        antialiasing: true
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
-        color: ThemeManager.borderColor
-    }
+    ZDivider {}
 
     SettingsPlainRow {
         objectName: "chatBackgroundRow"
@@ -452,12 +442,7 @@ ColumnLayout {
         }
     }
 
-    Rectangle {
-        antialiasing: true
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
-        color: ThemeManager.borderColor
-    }
+    ZDivider {}
 
     SettingsPlainRow {
         id: messageLayoutRow
@@ -486,12 +471,7 @@ ColumnLayout {
         }
     }
 
-    Rectangle {
-        antialiasing: true
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
-        color: ThemeManager.borderColor
-    }
+    ZDivider {}
 
     SettingsPlainRow {
         id: sendKeyRow
@@ -520,12 +500,7 @@ ColumnLayout {
         }
     }
 
-    Rectangle {
-        antialiasing: true
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
-        color: ThemeManager.borderColor
-    }
+    ZDivider {}
 
     SettingsPlainRow {
         objectName: "mapProviderRow"
@@ -568,12 +543,7 @@ ColumnLayout {
         }
     }
 
-    Rectangle {
-        antialiasing: true
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
-        color: ThemeManager.borderColor
-    }
+    ZDivider {}
 
     SettingsPlainRow {
         id: translationRow

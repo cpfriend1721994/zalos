@@ -332,78 +332,22 @@ Item {
                 reuseItems: true
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                 model: detail.section === "members" ? detail.filteredModel : null
-                delegate: Rectangle {
+                delegate: InfoMemberRow {
                     id: memberItem
                     required property string id
                     required property string name
                     required property string avatar
                     required property string role
                     required property bool isMe
-                    readonly property string memberId: memberItem.id
-                    readonly property string memberName: memberItem.name
-                    readonly property string memberAvatar: memberItem.avatar
-                    readonly property string memberRole: memberItem.role !== "" ? memberItem.role : "member"
-                    readonly property bool memberIsMe: memberItem.isMe
-                    readonly property bool canManage: !memberItem.memberIsMe
-                        && (detail.myRole === "owner" || (detail.myRole === "admin" && memberItem.memberRole === "member"))
+                    memberId: memberItem.id
+                    memberName: memberItem.name
+                    memberAvatar: memberItem.avatar
+                    memberRole: memberItem.role !== "" ? memberItem.role : "member"
+                    memberIsMe: memberItem.isMe
+                    myRole: detail.myRole
                     width: membersList.width - Theme.dp(12)
-                    height: Math.max(Theme.dp(44), memberRow.implicitHeight + Theme.dp(8))
-                    radius: Theme.dp(6)
-                    color: memberHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                    HoverHandler { id: memberHover }
-
-                    RowLayout {
-                        id: memberRow
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.dp(4)
-                        anchors.rightMargin: Theme.dp(4)
-                        spacing: Theme.dp(8)
-                        ZAvatar {
-                            size: 32
-                            avatarUrl: memberItem.memberAvatar
-                            name: memberItem.memberName
-                            showStatusDot: false
-                        }
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 0
-                            ZText {
-                                Layout.fillWidth: true
-                                text: (memberItem.memberName !== "" ? memberItem.memberName : I18n.t("Đang tải tên…", "Loading name…"))
-                                      + (memberItem.memberIsMe ? I18n.t(" (Bạn)", " (You)") : "")
-                                elide: Text.ElideRight
-                                color: memberItem.memberName !== "" ? ThemeManager.textColor : ThemeManager.secondaryTextColor
-                            }
-                            ZText {
-                                visible: memberItem.memberRole !== "member"
-                                text: memberItem.memberRole === "owner" ? I18n.t("Trưởng nhóm", "Owner") : I18n.t("Phó nhóm", "Deputy")
-                                font.pixelSize: Theme.fontCaption
-                                color: Theme.zaloBlue
-                            }
-                        }
-                        Rectangle {
-                            id: detailMoreBtn
-                            visible: memberItem.canManage && memberHover.hovered
-                            Layout.preferredWidth: Theme.dp(26)
-                            Layout.preferredHeight: Theme.dp(26)
-                            radius: width / 2
-                            color: detailMoreMouse.containsMouse ? ThemeManager.selectedColor : ThemeManager.hoverClearColor
-                            ZIcon { anchors.centerIn: parent; name: "more_horiz"; size: 16; color: ThemeManager.secondaryTextColor }
-                            MouseArea {
-                                id: detailMoreMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: detail.memberMenuRequested(detailMoreBtn, memberItem.memberId, memberItem.memberName, memberItem.memberRole)
-                            }
-                        }
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        z: -1
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: if (!memberItem.memberIsMe) ZaloClient.viewProfile(memberItem.memberId)
+                    onMenuRequested: function(anchor: Item): void {
+                        detail.memberMenuRequested(anchor, memberItem.memberId, memberItem.memberName, memberItem.memberRole);
                     }
                 }
             }

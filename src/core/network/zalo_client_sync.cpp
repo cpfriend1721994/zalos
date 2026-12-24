@@ -84,7 +84,7 @@ void ZaloClient::refreshMyCloud() {
 
 void ZaloClient::addSystemNotice(const QString& threadId, bool isGroup, const QString& text, qint64 ts,
                                  const QVariantMap& extra) {
-    if (threadId.isEmpty() || text.isEmpty()) return;
+    if (threadId.isEmpty() || text.isEmpty() || isGroupChatDeleted(threadId)) return;
     if (ts < kMinPlausibleEpochMs) ts = QDateTime::currentMSecsSinceEpoch();
     Models::MessageItem notice;
     notice.id = QStringLiteral("sys-%1-%2-%3").arg(threadId).arg(ts).arg(qHash(text), 0, 16);
@@ -154,6 +154,7 @@ void ZaloClient::handleGroupControl(const QString& act, const QJsonObject& data)
             waveNames << n;
         }
     }
+    if (isGroupChatDeleted(gid) && !(act == QLatin1String("join") && meAffected)) return;
     const qint64 ts = data.value("time").toVariant().toLongLong() > 0 ? data.value("time").toVariant().toLongLong()
                                                                         : QDateTime::currentMSecsSinceEpoch();
     const QString who = names.join(", ");
@@ -192,11 +193,10 @@ void ZaloClient::handleGroupControl(const QString& act, const QJsonObject& data)
         addSystemNotice(gid, true, L("%1 đã đổi ảnh đại diện nhóm", "%1 changed the group photo").arg(actorName), ts);
     } else if (act == "join") {
         if (meAffected) {
+            const bool unlocked = m_readOnlyThreads.remove(gid) > 0;
+            if (unlocked) saveReadOnlyThreads();
             ensureConversation(gid, true);
-            if (m_readOnlyThreads.remove(gid) > 0) {
-                saveReadOnlyThreads();
-                if (gid == m_currentConvId) emit composerStateChanged();
-            }
+            if (unlocked && gid == m_currentConvId) emit composerStateChanged();
         }
         loadGroupInfo({gid});
         if (m_groupAdmin->pendingCountFor(gid) > 0) m_groupAdmin->refreshPendingCount(gid);
@@ -266,7 +266,7 @@ void ZaloClient::handleGroupControl(const QString& act, const QJsonObject& data)
 }
 
 void ZaloClient::markThreadReadOnly(const QString& id, const QString& reason, qint64 ts) {
-    if (id.isEmpty()) return;
+    if (id.isEmpty() || isGroupChatDeleted(id)) return;
     const bool fresh = m_readOnlyThreads.value(id) != reason;
     m_readOnlyThreads.insert(id, reason);
     saveReadOnlyThreads();
@@ -337,6 +337,7 @@ QString ZaloClient::composerLockReasonFor(const QString& convId) const {
         if (m_readOnlyThreads.value(convId) == QLatin1String("disbanded")) {
             return L("Trưởng nhóm đã giải tán nhóm", "The owner disbanded the group");
         }
+        if (isGroupChatDeleted(convId)) return L("Bạn đã rời nhóm", "You left the group");
         return L("Bạn đã bị xóa khỏi nhóm", "You were removed from the group");
     }
     if (!isGroupThread(convId)) return {};

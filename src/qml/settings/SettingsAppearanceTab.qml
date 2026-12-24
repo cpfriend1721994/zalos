@@ -98,47 +98,11 @@ ColumnLayout {
                 previewColor: lightFrameColor
                 onChosen: ThemeManager.setThemeMode(0)
 
-                Item {
-                    id: lightPreview
-                    anchors.fill: parent
-
-                    Rectangle {
-                        id: lightRail
-                        x: 4; y: 4
-                        width: 22
-                        height: lightPreview.height - 8
-                        radius: Theme.radiusSmall
-                        readonly property color lightRailColor: ThemeManager.lightPreviewRailColor
-                        color: lightRailColor
-
-                        Rectangle {
-                            width: 10; height: 10; radius: width / 2
-                            color: ThemeManager.lightPreviewSurfaceColor
-                            anchors.top: lightRail.top
-                            anchors.topMargin: 4
-                            anchors.horizontalCenter: lightRail.horizontalCenter
-                        }
-                    }
-
-                    Rectangle {
-                        id: lightChat
-                        x: 30; y: 4
-                        width: lightPreview.width - 34
-                        height: lightPreview.height - 8
-                        radius: Theme.radiusSmall
-                        readonly property color lightChatColor: ThemeManager.lightPreviewChatColor
-                        color: lightChatColor
-
-                        Rectangle {
-                            width: Math.min(44, lightChat.width - 16); height: 18; radius: Theme.radiusSmall
-                            readonly property color lightBubbleColor: ThemeManager.lightPreviewBubbleMineColor
-                            color: lightBubbleColor
-                            anchors.bottom: lightChat.bottom
-                            anchors.bottomMargin: 8
-                            anchors.right: lightChat.right
-                            anchors.rightMargin: 8
-                        }
-                    }
+                SettingsThemeThumbnail {
+                    railColor: ThemeManager.lightPreviewRailColor
+                    dotColor: ThemeManager.lightPreviewSurfaceColor
+                    chatColor: ThemeManager.lightPreviewChatColor
+                    bubbleColor: ThemeManager.lightPreviewBubbleMineColor
                 }
             }
 
@@ -150,47 +114,11 @@ ColumnLayout {
                 previewColor: darkFrameColor
                 onChosen: ThemeManager.setThemeMode(1)
 
-                Item {
-                    id: darkPreview
-                    anchors.fill: parent
-
-                    Rectangle {
-                        id: darkRail
-                        x: 4; y: 4
-                        width: 22
-                        height: darkPreview.height - 8
-                        radius: Theme.radiusSmall
-                        readonly property color darkRailColor: ThemeManager.darkPreviewRailColor
-                        color: darkRailColor
-
-                        Rectangle {
-                            width: 10; height: 10; radius: width / 2
-                            color: ThemeManager.darkPreviewSurfaceColor
-                            anchors.top: darkRail.top
-                            anchors.topMargin: 4
-                            anchors.horizontalCenter: darkRail.horizontalCenter
-                        }
-                    }
-
-                    Rectangle {
-                        id: darkChat
-                        x: 30; y: 4
-                        width: darkPreview.width - 34
-                        height: darkPreview.height - 8
-                        radius: Theme.radiusSmall
-                        readonly property color darkChatColor: ThemeManager.darkPreviewChatColor
-                        color: darkChatColor
-
-                        Rectangle {
-                            width: Math.min(44, darkChat.width - 16); height: 18; radius: Theme.radiusSmall
-                            readonly property color darkBubbleColor: ThemeManager.darkPreviewBubbleMineColor
-                            color: darkBubbleColor
-                            anchors.bottom: darkChat.bottom
-                            anchors.bottomMargin: 8
-                            anchors.right: darkChat.right
-                            anchors.rightMargin: 8
-                        }
-                    }
+                SettingsThemeThumbnail {
+                    railColor: ThemeManager.darkPreviewRailColor
+                    dotColor: ThemeManager.darkPreviewSurfaceColor
+                    chatColor: ThemeManager.darkPreviewChatColor
+                    bubbleColor: ThemeManager.darkPreviewBubbleMineColor
                 }
             }
 
@@ -203,47 +131,11 @@ ColumnLayout {
                 previewColor: systemFrameColor
                 onChosen: ThemeManager.setThemeMode(2)
 
-                Item {
-                    id: systemPreview
-                    anchors.fill: parent
-
-                    Rectangle {
-                        id: systemRail
-                        x: 4; y: 4
-                        width: 22
-                        height: systemPreview.height - 8
-                        radius: Theme.radiusSmall
-                        readonly property color systemRailColor: ThemeManager.systemPreviewRailColor
-                        color: systemRailColor
-
-                        Rectangle {
-                            width: 10; height: 10; radius: width / 2
-                            color: ThemeManager.systemPreviewDark() ? "#64748B" : "#FFFFFF"
-                            anchors.top: systemRail.top
-                            anchors.topMargin: 4
-                            anchors.horizontalCenter: systemRail.horizontalCenter
-                        }
-                    }
-
-                    Rectangle {
-                        id: systemChat
-                        x: 30; y: 4
-                        width: systemPreview.width - 34
-                        height: systemPreview.height - 8
-                        radius: Theme.radiusSmall
-                        readonly property color systemChatColor: ThemeManager.systemPreviewChatColor
-                        color: systemChatColor
-
-                        Rectangle {
-                            width: Math.min(44, systemChat.width - 16); height: 18; radius: Theme.radiusSmall
-                            readonly property color systemBubbleColor: ThemeManager.systemPreviewBubbleMineColor
-                            color: systemBubbleColor
-                            anchors.bottom: systemChat.bottom
-                            anchors.bottomMargin: 8
-                            anchors.right: systemChat.right
-                            anchors.rightMargin: 8
-                        }
-                    }
+                SettingsThemeThumbnail {
+                    railColor: ThemeManager.systemPreviewRailColor
+                    dotColor: ThemeManager.systemPreviewDark() ? "#64748B" : "#FFFFFF"
+                    chatColor: ThemeManager.systemPreviewChatColor
+                    bubbleColor: ThemeManager.systemPreviewBubbleMineColor
                 }
             }
 
@@ -656,38 +548,10 @@ ColumnLayout {
             onToggled: function(value: bool): void { ZaloClient.settings.customWindowFrame = value; }
         }
 
-        Rectangle {
-            id: frameRestartCard
+        SettingsRestartCard {
             visible: ZaloClient.settings.windowFrameRestartRequired
-            Layout.fillWidth: true
-            implicitHeight: frameRestartRow.implicitHeight + 16
-            radius: Theme.radiusMedium
-            color: Theme.zaloBlueLight
-            border.color: Theme.zaloBlue
-            border.width: 1
-
-            RowLayout {
-                id: frameRestartRow
-                anchors.left: frameRestartCard.left
-                anchors.right: frameRestartCard.right
-                anchors.verticalCenter: frameRestartCard.verticalCenter
-                anchors.margins: 12
-                spacing: 10
-
-                ZText {
-                    Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    text: I18n.t("Cần khởi động lại Zalos để đổi khung cửa sổ",
-                                 "Restart Zalos to change the window frame")
-                    font.pixelSize: Theme.fontSmall
-                }
-
-                ZButton {
-                    variant: "primary"
-                    text: I18n.t("Khởi động lại ngay", "Restart now")
-                    onClicked: ZaloClient.restartApp()
-                }
-            }
+            message: I18n.t("Cần khởi động lại Zalos để đổi khung cửa sổ",
+                            "Restart Zalos to change the window frame")
         }
     }
 

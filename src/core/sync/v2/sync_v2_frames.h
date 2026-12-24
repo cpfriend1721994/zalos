@@ -66,6 +66,11 @@ struct ParsedSyncV2Partition {
     QVector<ParsedSyncV2Message> messages;
 };
 
+struct SyncV2PartitionView {
+    QString id;
+    QVector<QByteArrayView> messages;
+};
+
 struct ParsedSyncV2Conversation {
     QString convId;
     int convType{0};
@@ -78,6 +83,10 @@ struct ParsedSyncV2Conversation {
 bool splitFrames(const QByteArray& data, QVector<QByteArrayView>* frames);
 
 std::optional<QVector<ProtoField>> parseProto(QByteArrayView data);
+
+bool splitSyncV2Chunk(QByteArrayView data, QVector<SyncV2PartitionView>* partitions);
+
+std::optional<ParsedSyncV2Message> parseSyncV2Message(QByteArrayView data);
 
 bool parseSyncV2Chunk(const QByteArray& data, QVector<ParsedSyncV2Partition>* partitions);
 

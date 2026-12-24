@@ -143,6 +143,10 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
             ++m_ingestDrops[QStringLiteral("no_thread_or_id")];
             continue;
         }
+        if (isGroup && isGroupChatDeleted(threadId)) {
+            ++m_ingestDrops[QStringLiteral("deleted_group")];
+            continue;
+        }
         if (cacheUsable() && m_offlineStore) {
             if (!tombstonesByThread.contains(threadId)) {
                 tombstonesByThread.insert(threadId, m_offlineStore->tombstonesForConversation(threadId));

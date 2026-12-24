@@ -161,6 +161,16 @@ private slots:
         QCOMPARE(utils.reversedTail({QStringLiteral("a")}, 9), QStringList{QStringLiteral("a")});
     }
 
+    void testTextUtilsClockText() {
+        Zalos::Core::Platform::TextUtils utils;
+        QCOMPARE(utils.clockText(0.0), QStringLiteral("00:00"));
+        QCOMPARE(utils.clockText(-5.0), QStringLiteral("00:00"));
+        QCOMPARE(utils.clockText(qQNaN()), QStringLiteral("00:00"));
+        QCOMPARE(utils.clockText(9.999), QStringLiteral("00:09"));
+        QCOMPARE(utils.clockText(65.0), QStringLiteral("01:05"));
+        QCOMPARE(utils.clockText(6000.0), QStringLiteral("100:00"));
+    }
+
     void testPopupPlacementAndVariantRoles() {
         Zalos::Core::Platform::PopupPlacement placement;
         QCOMPARE(placement.contextLeft(100, 50, 300), 100.0);

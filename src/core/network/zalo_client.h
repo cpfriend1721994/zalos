@@ -489,8 +489,9 @@ public:
     Q_INVOKABLE void addMemberToGroup(const QString& groupId, const QString& memberId);
     Q_INVOKABLE void addMembersToGroup(const QString& groupId, const QStringList& memberIds);
     Q_INVOKABLE void removeMemberFromGroup(const QString& groupId, const QString& memberId);
-    Q_INVOKABLE void leaveGroup(const QString& groupId, bool silent = false);
-    Q_INVOKABLE void leaveGroupWithOwner(const QString& groupId, const QString& newOwnerId, bool silent = false);
+    Q_INVOKABLE void leaveGroup(const QString& groupId, bool silent = false, bool deleteChat = false);
+    Q_INVOKABLE void leaveGroupWithOwner(const QString& groupId, const QString& newOwnerId, bool silent = false,
+                                         bool deleteChat = false);
 
     Q_INVOKABLE bool tryPasteClipboardImage();
     Q_INVOKABLE bool pasteClipboardToDraft();
@@ -1040,6 +1041,10 @@ private:
     void requestMuteSnapshot(int attempt = 0);
     void handleGroupControl(const QString& act, const QJsonObject& data);
     void markThreadReadOnly(const QString& id, const QString& reason, qint64 ts);
+    bool isGroupChatDeleted(const QString& id) const { return m_readOnlyThreads.value(id) == QLatin1String("deleted"); }
+    void purgeConversation(const QString& id, std::function<void(bool)> done);
+    void deleteLeftGroupChat(const QString& groupId);
+    void restoreDeletedGroupChat(const QString& groupId);
     void purgeExpiredMessages();
     void migrateCachedParses();
     void noteAccountFlags(const QString& uid, const QJsonObject& profile);

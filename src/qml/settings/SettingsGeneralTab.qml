@@ -194,38 +194,10 @@ ColumnLayout {
         }
     }
 
-    Rectangle {
-        id: gpuRestartCard
+    SettingsRestartCard {
         visible: ZaloClient.render.restartRequired
-        Layout.fillWidth: true
-        implicitHeight: gpuRestartRow.implicitHeight + 16
-        radius: Theme.radiusMedium
-        color: Theme.zaloBlueLight
-        border.color: Theme.zaloBlue
-        border.width: 1
-
-        RowLayout {
-            id: gpuRestartRow
-            anchors.left: gpuRestartCard.left
-            anchors.right: gpuRestartCard.right
-            anchors.verticalCenter: gpuRestartCard.verticalCenter
-            anchors.margins: 12
-            spacing: 10
-
-            ZText {
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                text: I18n.t("Cần khởi động lại Zalos để áp dụng thay đổi về đồ họa",
-                             "Restart Zalos to apply the graphics change")
-                font.pixelSize: Theme.fontSmall
-            }
-
-            ZButton {
-                variant: "primary"
-                text: I18n.t("Khởi động lại ngay", "Restart now")
-                onClicked: ZaloClient.restartApp()
-            }
-        }
+        message: I18n.t("Cần khởi động lại Zalos để áp dụng thay đổi về đồ họa",
+                        "Restart Zalos to apply the graphics change")
     }
 
     ZText {

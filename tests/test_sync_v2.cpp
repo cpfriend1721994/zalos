@@ -84,6 +84,7 @@ private slots:
     void keyPairAndAgreementRoundTrip();
     void protoSyncV2ChunkParsesPartitionAndMessage();
     void protoSyncV2ConversationAndMetaFields();
+    void protoSyncV2SplitChunkParsesMessagesLazily();
     void protoSyncV2ChunkPinsDecodedFieldDefaults();
     void protoUtf8NameFieldsRoundTrip();
     void fallbackDecisions();
@@ -333,6 +334,20 @@ void TestSyncV2::protoSyncV2ChunkParsesPartitionAndMessage() {
     QCOMPARE(m.attaches.size(), 1);
     QCOMPARE(m.attaches.at(0).title, QStringLiteral("photo.jpg"));
     QCOMPARE(m.attaches.at(0).href, QStringLiteral("https://example/p.jpg"));
+}
+
+void TestSyncV2::protoSyncV2SplitChunkParsesMessagesLazily() {
+    const QByteArray chunk = singleMessageChunk();
+    QVector<SyncV2PartitionView> views;
+    QVERIFY(splitSyncV2Chunk(chunk, &views));
+    QCOMPARE(views.size(), 1);
+    QCOMPARE(views.at(0).id, QStringLiteral("oneone/peer1"));
+    QCOMPARE(views.at(0).messages.size(), 1);
+    const auto message = parseSyncV2Message(views.at(0).messages.at(0));
+    QVERIFY(message.has_value());
+    QCOMPARE(message->globalId, QStringLiteral("9007199254740993"));
+    QCOMPARE(message->content, QStringLiteral("xin chao"));
+    QVERIFY(!splitSyncV2Chunk(bytesOf({0x12, 0x05, 'a'}), &views));
 }
 
 void TestSyncV2::protoSyncV2ConversationAndMetaFields() {

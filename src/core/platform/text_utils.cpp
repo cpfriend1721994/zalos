@@ -133,6 +133,11 @@ QString TextUtils::padTwo(int value) const {
     return QStringLiteral("%1").arg(value, 2, 10, QLatin1Char('0'));
 }
 
+QString TextUtils::clockText(double seconds) const {
+    const qint64 total = std::isfinite(seconds) && seconds > 0 ? qint64(std::floor(seconds)) : 0;
+    return QStringLiteral("%1:%2").arg(total / 60, 2, 10, QLatin1Char('0')).arg(total % 60, 2, 10, QLatin1Char('0'));
+}
+
 double TextUtils::nowMs() const {
     return double(QDateTime::currentMSecsSinceEpoch());
 }

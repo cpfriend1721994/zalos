@@ -55,79 +55,24 @@ ColumnLayout {
         cacheBuffer: 160
         reuseItems: true
         model: section.memberPreview
-        delegate: Rectangle {
-            id: memberRow
+        delegate: InfoMemberRow {
+            id: memberItem
+            required property var modelData
             MemberView {
                 id: memberView
-                source: memberRow.modelData
+                source: memberItem.modelData
             }
             objectName: "infoMemberRow"
-            required property var modelData
-            readonly property string memberId: memberView.memberId
-            readonly property string memberName: memberView.memberName
-            readonly property string memberAvatar: memberView.memberAvatar
-            readonly property string memberRole: memberView.memberRole || "member"
-            readonly property bool memberIsMe: memberView.memberIsMe
-            readonly property bool canManage: !memberRow.memberIsMe
-                && (section.myRole === "owner" || (section.myRole === "admin" && memberRow.memberRole === "member"))
+            memberId: memberView.memberId
+            memberName: memberView.memberName
+            memberAvatar: memberView.memberAvatar
+            memberRole: memberView.memberRole || "member"
+            memberIsMe: memberView.memberIsMe
+            myRole: section.myRole
+            menuOpenFor: section.menuOpenFor
             width: membersList.width
-            height: Math.max(Theme.dp(44), memberRowLayout.implicitHeight + Theme.dp(8))
-            radius: Theme.dp(6)
-            color: memberHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-            HoverHandler { id: memberHover }
-
-            RowLayout {
-                id: memberRowLayout
-                anchors.fill: parent
-                anchors.leftMargin: Theme.dp(4)
-                anchors.rightMargin: Theme.dp(4)
-                spacing: Theme.dp(8)
-                ZAvatar {
-                    objectName: "infoMemberAvatar"
-                    size: 32
-                    avatarUrl: memberRow.memberAvatar
-                    name: memberRow.memberName
-                    showStatusDot: false
-                }
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-                    ZText {
-                        Layout.fillWidth: true
-                        text: (memberRow.memberName !== "" ? memberRow.memberName : I18n.t("Đang tải tên…", "Loading name…"))
-                              + (memberRow.memberIsMe ? I18n.t(" (Bạn)", " (You)") : "")
-                        elide: Text.ElideRight
-                        color: memberRow.memberName !== "" ? ThemeManager.textColor : ThemeManager.secondaryTextColor
-                    }
-                    ZText {
-                        visible: memberRow.memberRole !== "member"
-                        text: memberRow.memberRole === "owner" ? I18n.t("Trưởng nhóm", "Owner") : I18n.t("Phó nhóm", "Deputy")
-                        font.pixelSize: Theme.fontCaption
-                        color: Theme.zaloBlue
-                    }
-                }
-                Rectangle {
-                    id: moreBtn
-                    visible: memberRow.canManage && (memberHover.hovered || (section.menuOpenFor !== "" && section.menuOpenFor === memberRow.memberId))
-                    Layout.preferredWidth: Theme.dp(26)
-                    Layout.preferredHeight: Theme.dp(26)
-                    radius: width / 2
-                    color: moreMouse.containsMouse ? ThemeManager.selectedColor : ThemeManager.hoverClearColor
-                    ZIcon { anchors.centerIn: parent; name: "more_horiz"; size: 16; color: ThemeManager.secondaryTextColor }
-                    MouseArea {
-                        id: moreMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: section.memberMenuRequested(moreBtn, memberRow.memberId, memberRow.memberName, memberRow.memberRole)
-                    }
-                }
-            }
-            MouseArea {
-                anchors.fill: parent
-                z: -1
-                cursorShape: Qt.PointingHandCursor
-                onClicked: if (!memberRow.memberIsMe) ZaloClient.viewProfile(memberRow.memberId)
+            onMenuRequested: function(anchor: Item): void {
+                section.memberMenuRequested(anchor, memberItem.memberId, memberItem.memberName, memberItem.memberRole);
             }
         }
     }

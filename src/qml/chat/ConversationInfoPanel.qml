@@ -72,6 +72,7 @@ Rectangle {
               : I18n.t("Xóa khỏi nhóm", "Remove")
         onAboutToShow: {
             leaveSilentCheck.checked = false;
+            leaveDeleteCheck.checked = false;
             leaveOwnerSearch.text = "";
         }
         title: root.confirmAction === "disperse" ? I18n.t("Giải tán nhóm?", "Disband group?")
@@ -121,7 +122,9 @@ Rectangle {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.min(Theme.dp(200), Math.max(Theme.dp(44), leaveOwnerList.contentHeight + Theme.dp(8)))
+                    Layout.preferredHeight: Math.min(Theme.dp(200), Math.max(Theme.dp(44),
+                        Math.min(leaveOwnerList.contentHeight + Theme.dp(8),
+                                 (root.Window.window ? root.Window.window.height : 800) - Theme.dp(332))))
                     radius: Theme.radiusSmall
                     color: ThemeManager.cardBackgroundColor
                     border.color: ThemeManager.borderColor
@@ -194,6 +197,16 @@ Rectangle {
                              "Leave quietly (don't notify other members)")
                 onToggled: function(value: bool): void { leaveSilentCheck.checked = value; }
             }
+
+            ZCheckBox {
+                id: leaveDeleteCheck
+                objectName: "leaveDeleteChatCheck"
+                visible: root.confirmAction === "leave"
+                Layout.fillWidth: true
+                checked: false
+                text: I18n.t("Xóa cả cuộc trò chuyện", "Also delete this chat")
+                onToggled: function(value: bool): void { leaveDeleteCheck.checked = value; }
+            }
         }
 
         onAccepted: {
@@ -204,9 +217,10 @@ Rectangle {
             else if (root.confirmAction === "block") ZaloClient.groupAdmin.setBlocked(gid, root.confirmTarget, true);
             else if (root.confirmAction === "leave") {
                 if (confirmDialog.ownerMustPickSuccessor) {
-                    ZaloClient.leaveGroupWithOwner(gid, root.selectedNewOwnerId, leaveSilentCheck.checked);
+                    ZaloClient.leaveGroupWithOwner(gid, root.selectedNewOwnerId, leaveSilentCheck.checked,
+                                                   leaveDeleteCheck.checked);
                 } else {
-                    ZaloClient.leaveGroup(gid, leaveSilentCheck.checked);
+                    ZaloClient.leaveGroup(gid, leaveSilentCheck.checked, leaveDeleteCheck.checked);
                 }
             }
         }
@@ -1034,14 +1048,10 @@ Rectangle {
                     }
                 }
 
-                Rectangle {
-                    antialiasing: true
+                ZDivider {
                     visible: infoView.hasConversation && !ZaloClient.currentConversationIsCloud && !ZaloClient.currentConversationIsOfficial
                     Layout.leftMargin: Theme.dp(8)
                     Layout.rightMargin: Theme.dp(8)
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: ThemeManager.borderColor
                 }
 
                 RowLayout {
@@ -1069,14 +1079,10 @@ Rectangle {
                     }
                 }
 
-                Rectangle {
-                    antialiasing: true
+                ZDivider {
                     visible: infoView.hasConversation
                     Layout.leftMargin: Theme.dp(8)
                     Layout.rightMargin: Theme.dp(8)
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: ThemeManager.borderColor
                 }
 
                 ColumnLayout {
@@ -1178,14 +1184,10 @@ Rectangle {
                     }
                 }
 
-                Rectangle {
-                    antialiasing: true
+                ZDivider {
                     visible: ZaloClient.currentConversationIsGroup && infoView.hasConversation
                     Layout.leftMargin: Theme.dp(8)
                     Layout.rightMargin: Theme.dp(8)
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: ThemeManager.borderColor
                 }
 
                 InfoMembersSection {
@@ -1203,14 +1205,10 @@ Rectangle {
                     }
                 }
 
-                Rectangle {
-                    antialiasing: true
+                ZDivider {
                     visible: infoView.hasConversation
                     Layout.leftMargin: Theme.dp(8)
                     Layout.rightMargin: Theme.dp(8)
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: ThemeManager.borderColor
                 }
 
                 InfoSharedPreviews {

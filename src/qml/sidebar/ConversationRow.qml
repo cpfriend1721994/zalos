@@ -50,6 +50,39 @@ Rectangle {
     readonly property real swipeActionWidth: Theme.dp(72)
     readonly property real swipeRevealWidth: swipeActionWidth * (ZaloClient.splitPriorityInbox ? 3 : 2)
 
+    component SwipeAction: Rectangle {
+        id: swipeAction
+        property string iconName: ""
+        property string label: ""
+        signal activated()
+
+        ZIcon {
+            anchors.horizontalCenter: swipeAction.horizontalCenter
+            anchors.top: swipeAction.top
+            anchors.topMargin: Theme.dp(10)
+            name: swipeAction.iconName
+            size: 20
+            color: "#FFFFFF"
+        }
+        ZText {
+            anchors.left: swipeAction.left
+            anchors.right: swipeAction.right
+            anchors.bottom: swipeAction.bottom
+            anchors.bottomMargin: Theme.dp(8)
+            anchors.leftMargin: Theme.dp(4)
+            anchors.rightMargin: Theme.dp(4)
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            text: swipeAction.label
+            color: "#FFFFFF"
+            font.pixelSize: Theme.fontSmall
+        }
+        MouseArea {
+            anchors.fill: parent
+            onClicked: swipeAction.activated()
+        }
+    }
+
     ListView.onPooled: {
         conversationRow.reusing = true;
         conversationRow.swipeX = 0;
@@ -110,119 +143,51 @@ Rectangle {
         sourceComponent: Row {
             objectName: "conversationSwipeActions"
 
-            Rectangle {
-                id: swipePinAction
+            SwipeAction {
                 objectName: "swipePinAction"
                 width: conversationRow.swipeActionWidth
                 height: conversationRow.height - Theme.dp(8)
                 color: Theme.zaloBlue
-                ZIcon {
-                    anchors.horizontalCenter: swipePinAction.horizontalCenter
-                    anchors.top: swipePinAction.top
-                    anchors.topMargin: Theme.dp(10)
-                    name: "pin"
-                    size: 20
-                    color: "#FFFFFF"
-                }
-                ZText {
-                    anchors.left: swipePinAction.left
-                    anchors.right: swipePinAction.right
-                    anchors.bottom: swipePinAction.bottom
-                    anchors.bottomMargin: Theme.dp(8)
-                    anchors.leftMargin: Theme.dp(4)
-                    anchors.rightMargin: Theme.dp(4)
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.WordWrap
-                    text: conversationRow.isPinned ? I18n.t("Bỏ ghim", "Unpin") : I18n.t("Ghim", "Pin")
-                    color: "#FFFFFF"
-                    font.pixelSize: Theme.fontSmall
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: {
-                        conversationRow.swipeX = 0;
-                        ZaloClient.pinConversation(conversationRow.id);
-                    }
+                iconName: "pin"
+                label: conversationRow.isPinned ? I18n.t("Bỏ ghim", "Unpin") : I18n.t("Ghim", "Pin")
+                onActivated: {
+                    conversationRow.swipeX = 0;
+                    ZaloClient.pinConversation(conversationRow.id);
                 }
             }
 
-            Rectangle {
+            SwipeAction {
                 id: swipeMuteAction
                 objectName: "swipeMuteAction"
                 width: conversationRow.swipeActionWidth
                 height: conversationRow.height - Theme.dp(8)
                 color: Theme.badgeRed
-                ZIcon {
-                    anchors.horizontalCenter: swipeMuteAction.horizontalCenter
-                    anchors.top: swipeMuteAction.top
-                    anchors.topMargin: Theme.dp(10)
-                    name: conversationRow.isMuted ? "bell" : "bell_off"
-                    size: 20
-                    color: "#FFFFFF"
-                }
-                ZText {
-                    anchors.left: swipeMuteAction.left
-                    anchors.right: swipeMuteAction.right
-                    anchors.bottom: swipeMuteAction.bottom
-                    anchors.bottomMargin: Theme.dp(8)
-                    anchors.leftMargin: Theme.dp(4)
-                    anchors.rightMargin: Theme.dp(4)
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.WordWrap
-                    text: conversationRow.isMuted ? I18n.t("Bật thông báo", "Unmute") : I18n.t("Tắt thông báo", "Mute")
-                    color: "#FFFFFF"
-                    font.pixelSize: Theme.fontSmall
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: {
-                        conversationRow.swipeX = 0;
-                        if (conversationRow.isMuted) {
-                            ZaloClient.muteConversationFor(conversationRow.id, 0);
-                            return;
-                        }
-                        const p = swipeMuteAction.mapToItem(conversationRow, swipeMuteAction.width / 2, swipeMuteAction.height / 2);
-                        conversationRow.contextMenuRequested(p.x, p.y);
+                iconName: conversationRow.isMuted ? "bell" : "bell_off"
+                label: conversationRow.isMuted ? I18n.t("Bật thông báo", "Unmute") : I18n.t("Tắt thông báo", "Mute")
+                onActivated: {
+                    conversationRow.swipeX = 0;
+                    if (conversationRow.isMuted) {
+                        ZaloClient.muteConversationFor(conversationRow.id, 0);
+                        return;
                     }
+                    const p = swipeMuteAction.mapToItem(conversationRow, swipeMuteAction.width / 2, swipeMuteAction.height / 2);
+                    conversationRow.contextMenuRequested(p.x, p.y);
                 }
             }
 
-            Rectangle {
-                id: swipeArchiveAction
+            SwipeAction {
                 objectName: "swipeArchiveAction"
                 visible: ZaloClient.splitPriorityInbox
                 width: conversationRow.swipeActionWidth
                 height: conversationRow.height - Theme.dp(8)
                 color: ThemeManager.secondaryTextColor
-                ZIcon {
-                    anchors.horizontalCenter: swipeArchiveAction.horizontalCenter
-                    anchors.top: swipeArchiveAction.top
-                    anchors.topMargin: Theme.dp(10)
-                    name: "archive"
-                    size: 20
-                    color: "#FFFFFF"
-                }
-                ZText {
-                    anchors.left: swipeArchiveAction.left
-                    anchors.right: swipeArchiveAction.right
-                    anchors.bottom: swipeArchiveAction.bottom
-                    anchors.bottomMargin: Theme.dp(8)
-                    anchors.leftMargin: Theme.dp(4)
-                    anchors.rightMargin: Theme.dp(4)
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.WordWrap
-                    text: conversationRow.isArchived
-                          ? I18n.t("Hội thoại chính", "Main chats")
-                          : I18n.t("Hội thoại khác", "Other chats")
-                    color: "#FFFFFF"
-                    font.pixelSize: Theme.fontSmall
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: {
-                        conversationRow.swipeX = 0;
-                        ZaloClient.archiveConversation(conversationRow.id, !conversationRow.isArchived);
-                    }
+                iconName: "archive"
+                label: conversationRow.isArchived
+                       ? I18n.t("Hội thoại chính", "Main chats")
+                       : I18n.t("Hội thoại khác", "Other chats")
+                onActivated: {
+                    conversationRow.swipeX = 0;
+                    ZaloClient.archiveConversation(conversationRow.id, !conversationRow.isArchived);
                 }
             }
         }

@@ -139,7 +139,6 @@ QVector<Row> Reader::next(int maxRows) {
         const QByteArray bin = d->bin >= 0 ? q.blobAt(d->bin) : QByteArray();
         if (!bin.isEmpty()) {
             row.parsedBin = Crypto::DbCross::parseBinNet(reinterpret_cast<const uint8_t*>(bin.constData()), size_t(bin.size()));
-            row.hasParsedBin = true;
         }
         out.append(std::move(row));
     }

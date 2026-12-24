@@ -170,13 +170,6 @@ Rectangle {
         if (!ts) return "";
         return TextUtils.formatLocalTime(ts, "HH:mm dd/MM/yyyy");
     }
-    function formatDuration(ms: real): string {
-        if (!ms || ms < 0) return "00:00";
-        const totalSec = Math.floor(ms / 1000);
-        const m = Math.floor(totalSec / 60);
-        const s = totalSec % 60;
-        return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
-    }
     function toggleVideoPlayback(): void {
         if (!root.isVideo || !videoPlayer) return;
         if (videoPlayer.playbackState === MediaPlayer.PlayingState) videoPlayer.pause();
@@ -605,7 +598,7 @@ Rectangle {
             }
 
             ZText {
-                text: root.formatDuration(root.videoPosition) + " / " + root.formatDuration(root.videoDuration)
+                text: TextUtils.clockText(root.videoPosition / 1000) + " / " + TextUtils.clockText(root.videoDuration / 1000)
                 color: "#E5E7EB"
                 font.pixelSize: Theme.fontSmall
             }

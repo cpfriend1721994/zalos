@@ -876,14 +876,18 @@ void ZaloClient::removeMemberFromGroup(const QString& groupId, const QString& me
     }
 }
 
-void ZaloClient::leaveGroup(const QString& groupId, bool silent) {
+void ZaloClient::leaveGroup(const QString& groupId, bool silent, bool deleteChat) {
     if (groupId.isEmpty()) return;
     if (m_isLoggedIn && m_apiClient->session()) {
         QPointer<ZaloClient> self(this);
-        m_apiClient->session()->leaveGroup(groupId, silent, [self, groupId](bool ok, const QJsonValue&, const QString& err, int code) {
+        const quint64 gen = m_logoutGen;
+        m_apiClient->session()->leaveGroup(groupId, silent, [self, groupId, deleteChat, gen](bool ok, const QJsonValue& data, const QString& err, int code) {
             if (!self) return;
             if (!ok) {
                 self->failNotice("Rời nhóm thất bại: ", "Failed to leave group: ", err, code);
+            } else if (deleteChat && gen == self->m_logoutGen
+                       && data.toObject().value("memberError").toArray().isEmpty()) {
+                self->deleteLeftGroupChat(groupId);
             } else {
                 emit self->notice(self->L("Đã rời nhóm thành công", "Left group successfully"));
                 self->markThreadReadOnly(groupId, QStringLiteral("removed"), QDateTime::currentMSecsSinceEpoch());
@@ -892,16 +896,16 @@ void ZaloClient::leaveGroup(const QString& groupId, bool silent) {
     }
 }
 
-void ZaloClient::leaveGroupWithOwner(const QString& groupId, const QString& newOwnerId, bool silent) {
+void ZaloClient::leaveGroupWithOwner(const QString& groupId, const QString& newOwnerId, bool silent, bool deleteChat) {
     if (groupId.isEmpty()) return;
     if (newOwnerId.trimmed().isEmpty()) {
-        leaveGroup(groupId, silent);
+        leaveGroup(groupId, silent, deleteChat);
         return;
     }
     if (!m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return;
     QPointer<ZaloClient> self(this);
     m_apiClient->session()->changeGroupOwner(groupId, newOwnerId,
-        [self, groupId, newOwnerId, silent](bool ok, const QJsonValue&, const QString& err, int code) {
+        [self, groupId, newOwnerId, silent, deleteChat](bool ok, const QJsonValue&, const QString& err, int code) {
             if (!self || !self->m_isLoggedIn) return;
             if (!ok) {
                 self->failNotice("Không chuyển được quyền trưởng nhóm: ", "Could not transfer ownership: ", err, code);
@@ -911,7 +915,7 @@ void ZaloClient::leaveGroupWithOwner(const QString& groupId, const QString& newO
             self->m_groupRosters[groupId].admins.remove(newOwnerId);
             self->m_groupMembersCache.remove(groupId);
             emit self->groupMembersChanged(groupId);
-            self->leaveGroup(groupId, silent);
+            self->leaveGroup(groupId, silent, deleteChat);
         });
 }
 

@@ -488,6 +488,7 @@ void ZaloClient::wireSocialServices() {
         hooks.myRole = [this](const QString& id) { return myGroupRole(id); };
         hooks.isMember = [this](const QString& id) { return m_groupIds.contains(id); };
         hooks.groupChanged = [this](const QString& id) {
+            restoreDeletedGroupChat(id);
             if (m_isLoggedIn) loadGroupInfo({id});
         };
         hooks.openGroup = [this](const QString& id, const QString& name, const QString& avatar) {
@@ -1724,6 +1725,7 @@ void ZaloClient::loadAccountData(bool silent) {
             QStringList changedIds;
             for (auto it = gridMap.constBegin(); it != gridMap.constEnd(); ++it) {
                 const QString id = it.key();
+                restoreDeletedGroupChat(id);
                 m_groupIds.insert(id);
                 const QString ver = it.value().toVariant().toString();
                 if (ver.isEmpty() || !m_groups.contains(id) || !m_groupRosters.contains(id)
@@ -1815,6 +1817,7 @@ void ZaloClient::applyGroupInfo(const QJsonObject& map) {
     if (m_offlineStore) m_offlineStore->beginBatch();
     m_conversationModel->beginBatch();
     for (auto it = map.begin(); it != map.end(); ++it) {
+        if (isGroupChatDeleted(it.key())) continue;
         const QJsonObject g = it.value().toObject();
         QString avatar = g.value("avt").toString();
         if (avatar.isEmpty()) avatar = g.value("fullAvt").toString();
@@ -2868,7 +2871,7 @@ void ZaloClient::refreshContacts() {
 }
 
 void ZaloClient::ensureConversation(const QString& threadId, bool isGroup) {
-    if (threadId.isEmpty() || m_conversationModel->contains(threadId)) return;
+    if (threadId.isEmpty() || m_conversationModel->contains(threadId) || isGroupChatDeleted(threadId)) return;
     Models::ConversationItem item;
     item.id = threadId;
     item.isGroup = isGroup;

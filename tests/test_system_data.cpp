@@ -5,6 +5,7 @@
 #include "core/network/media_caption.h"
 #include "core/views/chat_controller_views.h"
 #include "test_support_loopback.h"
+#include <QMessageAuthenticationCode>
 #include <QThread>
 #include <QThreadPool>
 
@@ -66,6 +67,128 @@ private:
     QTemporaryDir m_cache;
     Zalos::Core::Offline::MediaArchive* m_archive;
     int m_seq{0};
+};
+
+constexpr qint64 kV2FixtureTs = 1700000000000LL;
+constexpr qint64 kV2FixtureLastTs = kV2FixtureTs + 100000;
+
+QByteArray protoVarint(quint64 value) {
+    QByteArray out;
+    while (value >= 0x80) {
+        out.append(static_cast<char>((value & 0x7f) | 0x80));
+        value >>= 7;
+    }
+    out.append(static_cast<char>(value));
+    return out;
+}
+
+QByteArray protoNumber(int field, quint64 value) {
+    return protoVarint(static_cast<quint64>(field) << 3) + protoVarint(value);
+}
+
+QByteArray protoBytes(int field, const QByteArray& body) {
+    return protoVarint((static_cast<quint64>(field) << 3) | 2) + protoVarint(static_cast<quint64>(body.size())) + body;
+}
+
+Zalos::Core::Sync::V2::SessionRecord v2FixtureSession() {
+    Zalos::Core::Sync::V2::SessionRecord record;
+    record.sessionId = QByteArray(32, 'i');
+    record.key = QByteArray(32, 'k');
+    record.recordId = 7;
+    return record;
+}
+
+QByteArray sealedV2Frame(const QByteArray& plain) {
+    const auto record = v2FixtureSession();
+    const QByteArray salt(32, 's');
+    const QByteArray nonce(12, 'n');
+    const QByteArray prk = QMessageAuthenticationCode::hash(record.key, salt, QCryptographicHash::Sha256);
+    const QByteArray key = QMessageAuthenticationCode::hash(QByteArray("ZaloSyncMsgSecure") + '\x01', prk,
+                                                            QCryptographicHash::Sha256);
+    QByteArray aad = record.sessionId;
+    for (int i = 0; i < 8; ++i) aad.append(static_cast<char>((record.recordId >> (8 * i)) & 0xff));
+    aad.append('\x01');
+    aad.append(salt);
+
+    QByteArray body(plain.size(), '\0');
+    QByteArray tag(16, '\0');
+    auto* out = reinterpret_cast<unsigned char*>(body.data());
+    int length = 0;
+    std::unique_ptr<EVP_CIPHER_CTX, decltype(&EVP_CIPHER_CTX_free)> ctx(EVP_CIPHER_CTX_new(), &EVP_CIPHER_CTX_free);
+    const bool ok = ctx
+        && EVP_EncryptInit_ex(ctx.get(), EVP_chacha20_poly1305(), nullptr,
+                              reinterpret_cast<const unsigned char*>(key.constData()),
+                              reinterpret_cast<const unsigned char*>(nonce.constData())) == 1
+        && EVP_EncryptUpdate(ctx.get(), nullptr, &length, reinterpret_cast<const unsigned char*>(aad.constData()),
+                             static_cast<int>(aad.size())) == 1
+        && EVP_EncryptUpdate(ctx.get(), out, &length, reinterpret_cast<const unsigned char*>(plain.constData()),
+                             static_cast<int>(plain.size())) == 1
+        && EVP_EncryptFinal_ex(ctx.get(), out + length, &length) == 1
+        && EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_AEAD_GET_TAG, 16, tag.data()) == 1;
+    if (!ok) return {};
+    return salt + nonce + body + tag;
+}
+
+QByteArray v2Frame(const QByteArray& partition, const QByteArray& sender, int first, int count) {
+    QByteArray part = protoBytes(1, partition);
+    for (int i = first; i < first + count; ++i) {
+        part += protoBytes(2, protoBytes(1, sender) + protoNumber(2, 100000 + i) + protoNumber(5, kV2FixtureTs + i)
+                                  + protoNumber(6, 700000 + i) + protoBytes(7, "fixture " + QByteArray::number(i)));
+    }
+    const QByteArray sealed = sealedV2Frame(protoBytes(2, part));
+    QByteArray framed;
+    for (int i = 0; i < 4; ++i) framed.append(static_cast<char>((sealed.size() >> (8 * i)) & 0xff));
+    return framed + sealed;
+}
+
+QByteArray v2GroupFrame(int first, int count) { return v2Frame("group/enc-g", "oneone/enc-s", first, count); }
+
+QByteArray v2PeerFrame(int first, int count) { return v2Frame("oneone/enc-u", "oneone/enc-u", first, count); }
+
+class V2ImportFixture {
+public:
+    explicit V2ImportFixture(const QString& owner) : m_owner(owner) {
+        {
+            ZaloOfflineStore store;
+            store.clearCache();
+            store.bindOwner(owner);
+        }
+        m_client = std::make_unique<ZaloClient>();
+        m_client->openOfflineCacheForTesting(owner);
+    }
+
+    Zalos::Core::Sync::MobileHistorySync* sync() const { return m_client->historySyncForTesting(); }
+
+    void begin() {
+        QVector<Zalos::Core::Sync::V2::ParsedSyncV2Conversation> convs(2);
+        convs[0].convId = QStringLiteral("enc-g");
+        convs[0].convType = 2;
+        convs[0].lastTs = kV2FixtureLastTs;
+        convs[1].convId = QStringLiteral("enc-u");
+        convs[1].convType = 1;
+        convs[1].lastTs = kV2FixtureLastTs;
+        sync()->setLanguage(QStringLiteral("en"));
+        sync()->beginV2ImportForTesting(convs, v2FixtureSession(), QStringLiteral("enc-me"), m_owner,
+                                        {{QStringLiteral("enc-g"), QStringLiteral("g-v2-fixture")},
+                                         {QStringLiteral("enc-u"), QStringLiteral("u-v2-peer")},
+                                         {QStringLiteral("enc-s"), QStringLiteral("u-v2-sender")}});
+    }
+
+    int storedGroup() const { return stored(QStringLiteral("g-v2-fixture")); }
+    int storedPeer() const { return stored(QStringLiteral("u-v2-peer")); }
+    QHash<QString, qint64> checkpoints() const { return m_client->offlineStore()->syncCheckpoints(); }
+    QString syncedMarker() const { return m_client->offlineStore()->metaValue(QStringLiteral("phone_history_synced")); }
+
+private:
+    int stored(const QString& thread) const {
+        Db::Query q(m_client->offlineStore()->databaseForTesting());
+        if (!q.prepare(QStringLiteral("SELECT COUNT(*) FROM messages WHERE conv_id = ?"))) return -1;
+        q.addBindValue(thread);
+        return q.exec() && q.next() ? q.value(0).toInt() : -1;
+    }
+
+    QString m_owner;
+    std::unique_ptr<ZaloClient> m_client;
 };
 }
 
@@ -188,6 +311,119 @@ private slots:
         QVERIFY(!client.isThreadReadOnly("g-ro"));
         QVERIFY(!client.isThreadReadOnly("g-dis"));
         QVERIFY(!client.isThreadReadOnly("g-left"));
+    }
+
+    void testLeaveGroupOptionallyDeletesChat() {
+        const QString me = QStringLiteral("u-lv-me");
+        {
+            ZaloOfflineStore owner;
+            owner.bindOwner(me);
+            owner.clearCache();
+        }
+        bool failLeave = false;
+        TestSupport::LoopbackApi api([&failLeave](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/group/leave")))
+                return failLeave ? TestSupport::jsonEnvelope(1)
+                                 : TestSupport::jsonEnvelope(0, QJsonObject{{"memberError", QJsonArray{}}});
+            if (r.target.contains(QStringLiteral("/api/group/change-owner")))
+                return TestSupport::jsonEnvelope(0, QJsonObject{});
+            return TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setAppLanguage("vi");
+        client.openOfflineCacheForTesting(me);
+        client.setMyUidForTesting(me);
+        client.setLoggedInForTesting(true);
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(me));
+        auto* session = client.apiClient()->session();
+        auto* model = client.conversationModel();
+        auto* store = client.offlineStore();
+        const QStringList groups{"g-lv-keep", "g-lv-fail", "g-lv-del", "g-lv-own"};
+        QJsonObject info;
+        for (const QString& gid : groups)
+            info.insert(gid, QJsonObject{{"name", "Fixture Leave Group"}, {"totalMember", 3}, {"creatorId", "u-lv-peer"}});
+        client.applyGroupInfoForTesting(info);
+        auto message = [](const QString& gid, const QString& id) {
+            return QJsonArray{QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "u-lv-peer"}, {"idTo", gid},
+                                          {"msgType", "webchat"}, {"content", "fixture leave words"},
+                                          {"ts", QString::number(QDateTime::currentMSecsSinceEpoch())}}};
+        };
+        for (int i = 0; i < groups.size(); ++i) {
+            emit session->messagesReceived(message(groups.at(i), QString::number(88001 + i)), true, true);
+            QVERIFY(model->contains(groups.at(i)));
+            QCOMPARE(store->loadMessages(groups.at(i)).size(), 1);
+        }
+        auto stored = [store](const QString& gid) {
+            for (const auto& c : store->loadConversations()) {
+                if (c.id == gid) return true;
+            }
+            return false;
+        };
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        auto said = [&notices](const QString& prefix) {
+            for (const auto& call : notices) {
+                if (call.first().toString().startsWith(prefix)) return true;
+            }
+            return false;
+        };
+
+        client.leaveGroup("g-lv-keep", false, false);
+        QTRY_VERIFY_WITH_TIMEOUT(client.isThreadReadOnly("g-lv-keep"), 3000);
+        QVERIFY(model->contains("g-lv-keep"));
+        QVERIFY(stored("g-lv-keep"));
+        QVERIFY(!store->loadMessages("g-lv-keep").isEmpty());
+
+        failLeave = true;
+        notices.clear();
+        client.leaveGroup("g-lv-fail", false, true);
+        QTRY_VERIFY_WITH_TIMEOUT(said(QString::fromUtf8("Rời nhóm thất bại")), 3000);
+        client.leaveGroupWithOwner("g-lv-own", "u-lv-peer", false, true);
+        QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/group/leave")), 3, 3000);
+        QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 2, 3000);
+        for (const char* gid : {"g-lv-fail", "g-lv-own"}) {
+            QVERIFY(model->contains(gid));
+            QVERIFY(!client.isThreadReadOnly(gid));
+            QVERIFY(stored(gid));
+            QCOMPARE(store->loadMessages(gid).size(), 1);
+        }
+
+        failLeave = false;
+        notices.clear();
+        client.leaveGroup("g-lv-del", true, true);
+        QVERIFY(model->contains("g-lv-del"));
+        client.leaveGroupWithOwner("g-lv-own", "u-lv-peer", true, true);
+        QTRY_VERIFY_WITH_TIMEOUT(!model->contains("g-lv-del") && !model->contains("g-lv-own"), 3000);
+        QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 2, 5000);
+        QVERIFY(said(QString::fromUtf8("Đã rời nhóm và xóa cuộc trò chuyện")));
+        QCOMPARE(api.count(QStringLiteral("/api/group/change-owner")), 2);
+        QCOMPARE(api.count(QStringLiteral("deleteconver")), 0);
+        for (const char* gid : {"g-lv-del", "g-lv-own"}) {
+            QVERIFY(!stored(gid));
+            QVERIFY(store->loadMessages(gid).isEmpty());
+        }
+
+        const QJsonObject leftEvent{{"groupId", "g-lv-del"}, {"sourceId", me},
+                                    {"updateMembers", QJsonArray{QJsonObject{{"id", me}}}}};
+        client.handleGroupControlForTesting("leave", leftEvent);
+        emit session->messagesReceived(message("g-lv-del", "88101"), true, false);
+        client.handleSyncControlForTesting("pinned_convers", "update",
+                                           QJsonObject{{"action", 1}, {"pinIds", QJsonArray{"gg-lv-del"}}});
+        client.applyGroupInfoForTesting(QJsonObject{{"g-lv-del", info.value("g-lv-del")}});
+        QVERIFY(!model->contains("g-lv-del"));
+        QVERIFY(!stored("g-lv-del"));
+        QVERIFY(store->loadMessages("g-lv-del").isEmpty());
+
+        ZaloClient restarted;
+        restarted.setMyUidForTesting(me);
+        restarted.reloadReadOnlyForTesting();
+        emit restarted.apiClient()->session()->messagesReceived(message("g-lv-del", "88102"), true, false);
+        QVERIFY(!restarted.conversationModel()->contains("g-lv-del"));
+
+        client.handleGroupControlForTesting("join", leftEvent);
+        QVERIFY(model->contains("g-lv-del"));
+        QVERIFY(!client.isThreadReadOnly("g-lv-del"));
+        emit session->messagesReceived(message("g-lv-del", "88103"), true, false);
+        QVERIFY(!store->rawMessage("88103").isEmpty());
     }
 
     void testUndoEventsAndAccountStates() {
@@ -962,6 +1198,122 @@ private slots:
         QCOMPARE(v2Obj.value("mentions").toArray().at(1).toObject().value("uid").toString(), QStringLiteral("u-v2-ment"));
     }
 
+    void testPhoneSyncV2BatchImportsInBoundedChunks() {
+        using MHS = Zalos::Core::Sync::MobileHistorySync;
+        V2ImportFixture fixture(QStringLiteral("u-v2b-owner"));
+        fixture.begin();
+        QByteArray batch;
+        for (int i = 0; i < 4; ++i) batch += v2GroupFrame(i * 600, 600);
+        for (int i = 4; i < 8; ++i) batch += v2PeerFrame(i * 600, 600);
+
+        QStringList statuses;
+        QObject context;
+        connect(fixture.sync(), &MHS::stateChanged, &context,
+                [&statuses](int, const QString& status) { statuses << status; });
+        QVERIFY(!fixture.sync()->receiveV2BatchForTesting(batch, true).isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.sync()->state(), int(MHS::Done), 60000);
+
+        QCOMPARE(fixture.storedGroup(), 2400);
+        QCOMPARE(fixture.storedPeer(), 2400);
+        QVERIFY2(statuses.last().contains("4800 messages from 2 conversations"), qPrintable(statuses.last()));
+        QVERIFY(!statuses.filter("(8/8 conversations)").isEmpty());
+        QCOMPARE(fixture.checkpoints().value("group/enc-g"), kV2FixtureLastTs);
+        QCOMPARE(fixture.checkpoints().value("oneone/enc-u"), kV2FixtureLastTs);
+
+        const qsizetype peak = fixture.sync()->peakV2RowsHeldForTesting();
+        QVERIFY(peak > 0);
+        QVERIFY(peak <= 500);
+        qInfo("v2 batch of 4800 rows: rows held at once with whole-batch expansion 4800, with chunked import %lld",
+              static_cast<long long>(peak));
+    }
+
+    void testPhoneSyncV2CorruptFrameKeepsCheckpointAndRetryCompletes() {
+        using MHS = Zalos::Core::Sync::MobileHistorySync;
+        V2ImportFixture fixture(QStringLiteral("u-v2x-owner"));
+        const QByteArray first = v2GroupFrame(0, 700);
+        const QByteArray second = v2PeerFrame(1000, 300) + v2PeerFrame(1300, 300) + v2PeerFrame(1600, 300);
+        QByteArray corrupt = second;
+        corrupt[corrupt.size() - 1] = static_cast<char>(corrupt.at(corrupt.size() - 1) ^ 0x01);
+
+        fixture.begin();
+        fixture.sync()->receiveV2BatchForTesting(first, false);
+        fixture.sync()->receiveV2BatchForTesting(corrupt, true);
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.sync()->state(), int(MHS::Failed), 60000);
+        QCOMPARE(fixture.storedGroup(), 700);
+        QCOMPARE(fixture.storedPeer(), 0);
+        QVERIFY(fixture.checkpoints().isEmpty());
+        QVERIFY(fixture.syncedMarker() != QLatin1String("1"));
+
+        fixture.begin();
+        fixture.sync()->receiveV2BatchForTesting(first, false);
+        fixture.sync()->receiveV2BatchForTesting(second, true);
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.sync()->state(), int(MHS::Done), 60000);
+        QCOMPARE(fixture.storedGroup(), 700);
+        QCOMPARE(fixture.storedPeer(), 900);
+        QCOMPARE(fixture.checkpoints().size(), 2);
+    }
+
+    void testPhoneSyncV2ReadFailureAfterFirstChunkKeepsCheckpoint() {
+        using MHS = Zalos::Core::Sync::MobileHistorySync;
+        V2ImportFixture fixture(QStringLiteral("u-v2r-owner"));
+        QByteArray batch;
+        for (int i = 0; i < 4; ++i) batch += v2GroupFrame(i * 750, 750);
+
+        fixture.begin();
+        QString path;
+        QStringList statuses;
+        QObject context;
+        connect(fixture.sync(), &MHS::messagesImported, &context, [&path]() { QFile::remove(path); });
+        connect(fixture.sync(), &MHS::stateChanged, &context,
+                [&statuses](int, const QString& status) { statuses << status; });
+        path = fixture.sync()->receiveV2BatchForTesting(batch, true);
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.sync()->state(), int(MHS::Failed), 60000);
+        QVERIFY2(statuses.last().contains("read back"), qPrintable(statuses.last()));
+        QCOMPARE(fixture.storedGroup(), 500);
+        QVERIFY(fixture.checkpoints().isEmpty());
+        QVERIFY(fixture.syncedMarker() != QLatin1String("1"));
+
+        disconnect(fixture.sync(), nullptr, &context, nullptr);
+        fixture.begin();
+        fixture.sync()->receiveV2BatchForTesting(batch, true);
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.sync()->state(), int(MHS::Done), 60000);
+        QCOMPARE(fixture.storedGroup(), 3000);
+        QCOMPARE(fixture.checkpoints().value("group/enc-g"), kV2FixtureLastTs);
+    }
+
+    void testPhoneSyncV2CancelMidBatchStopsAndRetries() {
+        using MHS = Zalos::Core::Sync::MobileHistorySync;
+        V2ImportFixture fixture(QStringLiteral("u-v2k-owner"));
+        QByteArray batch;
+        for (int i = 0; i < 4; ++i) batch += v2GroupFrame(i * 750, 750);
+
+        fixture.begin();
+        MHS* sync = fixture.sync();
+        int imports = 0;
+        QString path;
+        {
+            QObject context;
+            connect(sync, &MHS::messagesImported, &context, [sync, &imports]() {
+                if (++imports == 1) QMetaObject::invokeMethod(sync, [sync]() { sync->cancel(); }, Qt::QueuedConnection);
+            });
+            path = sync->receiveV2BatchForTesting(batch, true);
+            QTRY_COMPARE_WITH_TIMEOUT(sync->state(), int(MHS::Idle), 60000);
+            QTest::qWait(300);
+        }
+        QCOMPARE(imports, 1);
+        const int saved = fixture.storedGroup();
+        QVERIFY(saved > 0);
+        QVERIFY(saved <= 500);
+        QVERIFY(fixture.checkpoints().isEmpty());
+        QVERIFY(!QFile::exists(path));
+
+        fixture.begin();
+        sync->receiveV2BatchForTesting(batch, true);
+        QTRY_COMPARE_WITH_TIMEOUT(sync->state(), int(MHS::Done), 60000);
+        QCOMPARE(fixture.storedGroup(), 3000);
+        QCOMPARE(fixture.checkpoints().value("group/enc-g"), kV2FixtureLastTs);
+    }
+
     void testPhoneSyncV2BatchSpool() {
         using MHS = Zalos::Core::Sync::MobileHistorySync;
         QTemporaryDir dir;
@@ -970,9 +1322,9 @@ private slots:
         const QByteArray bytes("\x00\x01payload", 9);
         QVERIFY(MHS::spoolV2Batch(path, bytes));
         QVERIFY(QFile::exists(path));
-        QCOMPARE(MHS::takeV2Batch(path), bytes);
-        QVERIFY(!QFile::exists(path));
-        QVERIFY(MHS::takeV2Batch(path).isEmpty());
+        QFile spooled(path);
+        QVERIFY(spooled.open(QIODevice::ReadOnly));
+        QCOMPARE(spooled.readAll(), bytes);
 
         QVERIFY(MHS::v2SessionDrained(true, false, 0, false, false));
         QVERIFY(!MHS::v2SessionDrained(false, false, 0, false, false));

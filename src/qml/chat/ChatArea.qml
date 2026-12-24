@@ -877,7 +877,6 @@ Rectangle {
             }
 
             ChatPinOverlay {
-                id: pinOverlay
                 parent: messageList.parent
                 z: 12
                 anchors.fill: messageList
@@ -979,7 +978,6 @@ Rectangle {
                 }
 
                 T.ScrollBar.vertical: ZScrollBar {
-                    id: verticalScrollBar
                     objectName: "messageScrollBar"
                     policy: T.ScrollBar.AsNeeded
                 }
@@ -997,14 +995,12 @@ Rectangle {
 
                 readonly property bool stickToBottom: scrollPolicy.stickToBottom
                 readonly property real distanceToEnd: Math.max(0, originY + contentHeight + bottomMargin - height - contentY)
-                onViewportYChanged: {
-                    if (!scrollPolicy.scrollIdle() || count === 0) return;
-                    root.updateFloatingDate(distanceToEnd);
+                function refreshFloatingDate(): void {
+                    if (!scrollPolicy.scrollIdle() || messageList.count === 0) return;
+                    root.updateFloatingDate(messageList.distanceToEnd);
                 }
-                onMovementEnded: {
-                    if (!scrollPolicy.scrollIdle() || count === 0) return;
-                    root.updateFloatingDate(distanceToEnd);
-                }
+                onViewportYChanged: messageList.refreshFloatingDate()
+                onMovementEnded: messageList.refreshFloatingDate()
                 Connections {
                     target: ZaloClient.messageModel
                     function onIncomingAppended(count: int): void {
@@ -1132,7 +1128,6 @@ Rectangle {
         }
 
         ChatStickerSuggestStrip {
-            id: stickerSuggestStrip
             Layout.fillWidth: true
             suggestions: ZaloClient.stickerSuggestions
             active: ZaloClient.composerLockReason === "" && !selection.selectionMode
@@ -1231,7 +1226,6 @@ Rectangle {
                     }
 
                     ComposerFormatToolbar {
-                        id: rtfToolbar
                         Layout.fillWidth: true
                         active: root.isFormattingActive
                         undoShortcut: root.undoShortcut
@@ -1287,7 +1281,6 @@ Rectangle {
                         }
 
                         Text {
-                            id: composerHintLabel
                             visible: root.composerCompact && msgInput.length === 0 && msgInput.preeditText === ""
                                 && composerLayer.width > composerHintMetrics.advanceWidth + Theme.dp(24)
                             x: flickArea.x
@@ -1854,7 +1847,6 @@ Rectangle {
     Component {
         id: messageMenuComponent
         ChatMessageMenu {
-            id: messageMenu
             input: msgInput
             messageId: root.menuMessageId
             messageText: root.menuMessageText
