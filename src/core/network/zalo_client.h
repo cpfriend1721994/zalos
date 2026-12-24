@@ -593,6 +593,7 @@ public:
     QString currentUnreadReactionIcon() const { return m_currentUnreadReactionIcon; }
     Q_INVOKABLE QString nextUnreadReactionMsgId() const;
     Q_INVOKABLE void markReactionsSeen(const QString& msgId);
+    Q_INVOKABLE void markReactionsSeenLater(const QString& msgId);
     void setNotifyNewMessage(bool val);
 
     bool notifySound() const { return m_notifySound; }

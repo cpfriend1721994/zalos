@@ -13,7 +13,6 @@ Item {
     required property real ts
     required property real maxBubble
     required property real listWidth
-    required property bool reusing
     required property bool inViewport
     required property bool bubbleless
 
@@ -51,7 +50,6 @@ Item {
         id: mediaImg
         anchors.fill: parent
         cache: false
-        pooled: mediaBox.reusing
         autoRetryRecent: mediaBox.ts > 0 && (TextUtils.nowMs() - mediaBox.ts) < 300000
         errorGlyph: false
         animate: mediaBox.inViewport

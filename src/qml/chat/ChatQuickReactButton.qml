@@ -5,7 +5,6 @@ import Zalos
 Rectangle {
     id: quickLikeButton
     required property string msgId
-    required property bool reusing
 
     signal barOpened()
     signal barClosed()

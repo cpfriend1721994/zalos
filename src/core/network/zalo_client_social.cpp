@@ -991,6 +991,10 @@ void ZaloClient::markReactionsSeen(const QString& msgId) {
     }
 }
 
+void ZaloClient::markReactionsSeenLater(const QString& msgId) {
+    QMetaObject::invokeMethod(this, [this, msgId] { markReactionsSeen(msgId); }, Qt::QueuedConnection);
+}
+
 void ZaloClient::setNotifyReactions(bool on) {
     if (on == m_notifyReactions) return;
     m_notifyReactions = on;

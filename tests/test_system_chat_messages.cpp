@@ -49,6 +49,99 @@ private slots:
                  QStringLiteral("0+3 b"));
     }
 
+    void testRowsBuildOnlyTheirParts() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setUserForTesting(QStringLiteral("u-parts"), QStringLiteral("Fixture Parts"), QString());
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        QVector<MessageItem> items;
+        auto add = [&](const QString& id, const QString& type, const QString& text) -> MessageItem& {
+            MessageItem m;
+            m.id = id;
+            m.cliMsgId = id;
+            m.ts = now - 60000 + items.size() * 1000;
+            m.messageType = type;
+            m.text = text;
+            m.senderId = QStringLiteral("u-parts");
+            items.append(m);
+            return items.last();
+        };
+        add(QStringLiteral("99801"), QStringLiteral("text"), QStringLiteral("Fixture first"));
+        add(QStringLiteral("99802"), QStringLiteral("text"), QStringLiteral("Fixture second"));
+        add(QStringLiteral("99803"), QStringLiteral("system"), QStringLiteral("Fixture notice"));
+        for (int i = 0; i < 3; ++i) {
+            MessageItem& photo = add(QString::number(99804 + i), QStringLiteral("image"), QString());
+            photo.mediaUrl = QStringLiteral("https://example.invalid/%1.jpg").arg(i);
+            photo.extra.insert(QStringLiteral("groupLayoutId"), QStringLiteral("L1"));
+        }
+        MessageItem& sending = add(QStringLiteral("99809"), QStringLiteral("text"), QStringLiteral("Fixture sending"));
+        sending.isMine = true;
+        sending.senderId = QStringLiteral("u-me");
+        sending.status = QStringLiteral("sending");
+        client.messageModel()->mergeMessages(QStringLiteral("u-parts"), items);
+        client.selectConversation(QStringLiteral("u-parts"), QStringLiteral("Fixture Parts"), QString());
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1100, 900);
+        TestSupport::waitForUiSettled(window, 800);
+        auto* list = window->findChild<QQuickItem*>(QStringLiteral("messageList"));
+        QVERIFY(list != nullptr);
+        auto rowOf = [list](const QString& id) -> QQuickItem* {
+            for (QQuickItem* row : list->property("contentItem").value<QQuickItem*>()->childItems())
+                if (row->objectName() == QLatin1String("messageRow") && row->property("msgId").toString() == id) return row;
+            return nullptr;
+        };
+        auto objectsIn = [&](const QString& id) {
+            QQuickItem* row = rowOf(id);
+            return row ? int(row->findChildren<QObject*>().size()) : -1;
+        };
+        std::function<QQuickItem*(QQuickItem*, const QString&)> shown = [&](QQuickItem* item, const QString& name) -> QQuickItem* {
+            if (item->objectName() == name && item->isVisible()) return item;
+            for (QQuickItem* child : item->childItems())
+                if (QQuickItem* hit = shown(child, name)) return hit;
+            return nullptr;
+        };
+        QTRY_VERIFY(rowOf(QStringLiteral("99801")) != nullptr && rowOf(QStringLiteral("99806")) != nullptr);
+        QVERIFY2(objectsIn(QStringLiteral("99802")) < 110, qPrintable(QString::number(objectsIn(QStringLiteral("99802")))));
+        QVERIFY2(objectsIn(QStringLiteral("99803")) < 65, qPrintable(QString::number(objectsIn(QStringLiteral("99803")))));
+        QCOMPARE(rowOf(QStringLiteral("99805"))->height(), 0.0);
+        QVERIFY2(objectsIn(QStringLiteral("99805")) < 40, qPrintable(QString::number(objectsIn(QStringLiteral("99805")))));
+
+        client.messageModel()->removeMessage(QStringLiteral("u-parts"), QStringLiteral("99804"));
+        QTRY_VERIFY(rowOf(QStringLiteral("99805")) != nullptr && rowOf(QStringLiteral("99805"))->height() > 60);
+
+        QQuickItem* sent = rowOf(QStringLiteral("99809"));
+        QVERIFY(sent != nullptr);
+        QTRY_COMPARE(sent->property("sendOpacity").toDouble(), 1.0);
+        QTRY_COMPARE(sent->property("sendRise").toDouble(), 0.0);
+
+        QQuickItem* row = rowOf(QStringLiteral("99802"));
+        QVERIFY(shown(row, QStringLiteral("selectionOverlay")) == nullptr);
+        row->setProperty("swipeOffset", 40.0);
+        row->setProperty("swipeReturning", true);
+        QTRY_COMPARE(row->property("swipeOffset").toDouble(), 0.0);
+        const qreal plainHeight = row->height();
+        row->setProperty("selectionMode", true);
+        row->setProperty("selected", true);
+        QQuickItem* overlay = nullptr;
+        QTRY_VERIFY((overlay = shown(row, QStringLiteral("selectionOverlay"))) != nullptr);
+        QCOMPARE(overlay->size(), row->size());
+        QCOMPARE(row->height(), plainHeight);
+        row->setProperty("selectionMode", false);
+        QTRY_VERIFY(shown(row, QStringLiteral("selectionOverlay")) == nullptr);
+    }
+
     void testGroupSenderNamesResolveAtDisplayTime() {
         ZaloClient client;
         client.setMyUidForTesting("u-gs-me");

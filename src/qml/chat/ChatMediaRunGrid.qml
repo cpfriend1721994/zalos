@@ -9,7 +9,6 @@ Item {
     required property real maxBubble
     required property real listWidth
     required property bool bubbleRight
-    required property bool reusing
     required property bool inViewport
 
     signal menuRequested(Item item, var info, real mx, real my)
@@ -45,7 +44,6 @@ Item {
                 visible: !tile.sticker
                 anchors.fill: tile
                 cache: false
-                pooled: runItem.reusing
                 autoRetryRecent: tile.media.ts > 0 && (TextUtils.nowMs() - tile.media.ts) < 300000
                 animate: runItem.inViewport
                 source: tile.sticker ? "" : tile.media.mediaUrl

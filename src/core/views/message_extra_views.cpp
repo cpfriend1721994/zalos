@@ -277,6 +277,7 @@ MediaRunView::MediaRunView(QObject* parent) : QObject(parent) {}
 void MediaRunView::setSource(const QVariant& value) {
     m_source = value;
     const QVariantList entries = value.toList();
+    if (entries.isEmpty() && m_tiles.size() == 0) return;
     m_tiles.resize(this, entries.size());
     for (qsizetype i = 0; i < entries.size(); ++i) m_tiles[i]->setSource(entries.at(i));
     ++m_revision;
@@ -360,14 +361,16 @@ void MediaRunLayoutBox::recompute() {
 MessageExtraView::MessageExtraView(QObject* parent) : QObject(parent) {}
 
 void MessageExtraView::setSource(const QVariant& value) {
+    const bool wasEmpty = m_map.isEmpty();
     m_source = value;
     m_map = value.toMap();
+    if (wasEmpty && m_map.isEmpty()) return;
     refresh();
 }
 
 void MessageExtraView::setFallbackStickers(const QVariantList& value) {
     m_fallbackStickers = value;
-    refresh();
+    if (m_suggestStickers) refresh();
 }
 
 QVariantList MessageExtraView::stickerViews() const {
@@ -403,7 +406,7 @@ void MessageExtraView::buildWave(QString& text, QVariantList& mentions) const {
 }
 
 void MessageExtraView::refresh() {
-    const QVariantMap map = m_source.toMap();
+    const QVariantMap& map = m_map;
     m_animatedUrl = textOf(map, QStringLiteral("animatedUrl"));
     m_hasAnimatedUrl = flagOf(map, QStringLiteral("animatedUrl"));
     m_hasReminderEvent = flagOf(map, QStringLiteral("reminderEventId"));

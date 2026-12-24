@@ -23,7 +23,6 @@ Item {
     property int tintContrast: 0
     property bool cache: true
     property bool errorGlyph: true
-    property bool pooled: false
     property bool autoRetryRecent: false
     property int retryCount: 0
     property int autoRetryAttempt: 0
@@ -80,7 +79,7 @@ Item {
         id: autoRetryTimer
         repeat: false
         onTriggered: {
-            if (!root.visible || root.pooled || !UiWindow.showing || img.status !== Image.Error) return;
+            if (!root.visible || !UiWindow.showing || img.status !== Image.Error) return;
             if (root.sourceText === "" || ZaloClient.isMediaTooLarge(root.sourceText)) return;
             ZaloClient.retryMedia(root.sourceText);
             root.autoRetryAttempt = root.autoRetryAttempt + 1;
@@ -100,7 +99,7 @@ Item {
             height: Theme.dp(20)
             active: img.status === Image.Loading && root.loadSlow
                     && !root.animReady && root.width >= 48 && root.height >= 48
-                    && root.visible && UiWindow.showing && !root.pooled
+                    && root.visible && UiWindow.showing
             source: active ? Qt.resolvedUrl("ZBusyIndicator.qml") : ""
         }
         ZIcon {
@@ -139,7 +138,7 @@ Item {
                 root.autoRetryAttempt = 0;
             } else if (status === Image.Error && !root.animReady) {
                 const raw = TextUtils.urlText(root.source);
-                if (root.autoRetryRecent && root.visible && !root.pooled && UiWindow.showing
+                if (root.autoRetryRecent && root.visible && UiWindow.showing
                         && root.autoRetryAttempt < 3 && raw !== "" && !ZaloClient.isMediaTooLarge(raw)) {
                     autoRetryTimer.interval = root.autoRetryAttempt === 0 ? 2000 : (root.autoRetryAttempt === 1 ? 5000 : 10000);
                     autoRetryTimer.restart();
