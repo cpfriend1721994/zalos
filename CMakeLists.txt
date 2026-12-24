@@ -378,6 +378,8 @@ set(ZALOS_APP_SOURCES
     src/core/network/business_tools.h
     src/core/network/business_tools.cpp
     src/core/platform/ui_state.h
+    src/core/media/video_frame_image.h
+    src/core/media/video_frame_image.cpp
     src/core/platform/ui_state.cpp
     src/core/platform/screenshot_service.h
     src/core/platform/screenshot_service.cpp

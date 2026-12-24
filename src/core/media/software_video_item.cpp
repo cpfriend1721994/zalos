@@ -1,14 +1,35 @@
 #include "software_video_item.h"
 
 #include "platform/multimedia_support.h"
+#include "video_frame_image.h"
 
+#include <QCoreApplication>
 #include <QMutexLocker>
+#include <QPointer>
 #include <QQuickWindow>
 #include <QSGImageNode>
 #include <QSGTexture>
+#include <QThreadPool>
 #include <QVideoFrame>
 
 namespace Zalos::Core::Media {
+
+namespace {
+
+constexpr int kConvertThreads = 2;
+
+QThreadPool& convertPool() {
+    static QThreadPool pool;
+    static const bool configured = [] {
+        pool.setMaxThreadCount(kConvertThreads);
+        pool.setObjectName(QStringLiteral("zalos-video-image"));
+        return true;
+    }();
+    Q_UNUSED(configured)
+    return pool;
+}
+
+}
 
 SoftwareVideoItem::SoftwareVideoItem(QQuickItem* parent) : QQuickItem(parent) {
     setFlag(ItemHasContents, true);
@@ -46,6 +67,7 @@ QSize SoftwareVideoItem::frameSize() const {
 
 void SoftwareVideoItem::onVideoFrameChanged(const QVideoFrame& frame) {
     if (!frame.isValid()) {
+        ++m_generation;
         {
             QMutexLocker lock(&m_mutex);
             m_image = QImage();
@@ -82,6 +104,7 @@ void SoftwareVideoItem::onVideoFrameChanged(const QVideoFrame& frame) {
 }
 
 void SoftwareVideoItem::convertPendingFrame() {
+    if (m_converting) return;
     QVideoFrame frame;
     {
         QMutexLocker lock(&m_mutex);
@@ -89,7 +112,23 @@ void SoftwareVideoItem::convertPendingFrame() {
         frame = m_pendingFrame;
         m_hasPendingFrame = false;
     }
-    const QImage img = frame.toImage();
+    if (!canConvertVideoFrame(frame)) {
+        showImage(frame.toImage());
+        return;
+    }
+    m_converting = true;
+    convertPool().start([self = QPointer<SoftwareVideoItem>(this), frame, generation = m_generation]() {
+        const QImage image = convertVideoFrame(frame);
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, image, generation]() {
+            if (!self) return;
+            self->m_converting = false;
+            if (generation == self->m_generation) self->showImage(image);
+            if (self->isVisible()) self->convertPendingFrame();
+        }, Qt::QueuedConnection);
+    });
+}
+
+void SoftwareVideoItem::showImage(const QImage& img) {
     if (img.isNull()) return;
     {
         QMutexLocker lock(&m_mutex);

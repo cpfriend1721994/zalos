@@ -40,6 +40,7 @@
 #include <QVideoFrame>
 #include <QVideoFrameFormat>
 #include "core/media/software_video_item.h"
+#include "core/media/video_frame_image.h"
 #include "core/call/portal_screen_cast.h"
 #include <QPainter>
 #include <QSvgRenderer>
@@ -82,8 +83,8 @@
 #include "core/network/file_transfers.h"
 #include "core/network/gif_library.h"
 #include "core/network/media_saver.h"
-#include "core/network/poll_board.h"
 #include "core/network/message_parser.h"
+#include "core/network/poll_board.h"
 #include "core/network/linked_devices.h"
 #include "core/network/pin_board.h"
 #include "core/network/reminder_board.h"

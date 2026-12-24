@@ -45,12 +45,15 @@ private slots:
 
 private:
     void convertPendingFrame();
+    void showImage(const QImage& image);
 
     QVideoSink* m_sink{nullptr};
     mutable QMutex m_mutex;
     QImage m_image;
     QVideoFrame m_pendingFrame;
     bool m_hasPendingFrame{false};
+    bool m_converting{false};
+    quint64 m_generation{0};
     int m_fillMode{Qt::KeepAspectRatio};
     bool m_dirty{false};
     bool m_hasFrame{false};

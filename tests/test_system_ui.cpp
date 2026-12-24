@@ -2628,6 +2628,73 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(window->visibility(), QWindow::Windowed, 1000);
     }
 
+    void testVideoFramesConvertLikeQt() {
+        using namespace Zalos::Core::Media;
+        if (!Zalos::Core::Platform::MultimediaSupport::available()) QSKIP("Qt Multimedia backend is not available");
+        using Format = QVideoFrameFormat;
+        auto fill = [](QVideoFrame& frame) {
+            if (!frame.map(QVideoFrame::WriteOnly)) return false;
+            for (int plane = 0; plane < frame.planeCount(); ++plane) {
+                uchar* bits = frame.bits(plane);
+                const int stride = frame.bytesPerLine(plane);
+                for (int i = 0; i < frame.mappedBytes(plane); ++i) bits[i] = uchar(40 + ((i / stride) / 4 * 3 + (i % stride) / 8 * 5 + plane * 60) % 170);
+            }
+            frame.unmap();
+            return true;
+        };
+        const QList<Format::PixelFormat> formats{Format::Format_YUV420P, Format::Format_NV12, Format::Format_YUYV,
+                                                 Format::Format_UYVY, Format::Format_BGRX8888};
+        for (const auto pixelFormat : formats) {
+            QVideoFrame frame(Format(QSize(320, 240), pixelFormat));
+            QVERIFY(fill(frame));
+            QVERIFY2(canConvertVideoFrame(frame), qPrintable(Format::pixelFormatToString(pixelFormat)));
+            const QImage expected = frame.toImage().convertToFormat(QImage::Format_RGB32);
+            const QImage actual = convertVideoFrame(frame).convertToFormat(QImage::Format_RGB32);
+            QCOMPARE(actual.size(), expected.size());
+            int worst = 0;
+            for (int y = 4; y < 236; y += 3) {
+                for (int x = 4; x < 316; x += 3) {
+                    const QRgb a = actual.pixel(x, y);
+                    const QRgb b = expected.pixel(x, y);
+                    worst = std::max({worst, qAbs(qRed(a) - qRed(b)), qAbs(qGreen(a) - qGreen(b)), qAbs(qBlue(a) - qBlue(b))});
+                }
+            }
+            QVERIFY2(worst <= 4, qPrintable(QStringLiteral("%1 differs from Qt by %2").arg(Format::pixelFormatToString(pixelFormat)).arg(worst)));
+        }
+
+        QVideoFrame mirrored(Format(QSize(64, 64), Format::Format_YUV420P));
+        mirrored.setMirrored(true);
+        QVERIFY(!canConvertVideoFrame(mirrored));
+        QVERIFY(!canConvertVideoFrame(QVideoFrame()));
+
+        QVideoFrame large(Format(QSize(1280, 720), Format::Format_YUV420P));
+        QVERIFY(fill(large));
+        QElapsedTimer clock;
+        clock.start();
+        for (int i = 0; i < 20; ++i) QVERIFY(!convertVideoFrame(large).isNull());
+        qInfo() << "convert 1280x720 ms" << double(clock.nsecsElapsed()) / 20e6;
+        clock.restart();
+        for (int i = 0; i < 20; ++i) QVERIFY(!large.toImage().isNull());
+        qInfo() << "Qt toImage 1280x720 ms" << double(clock.nsecsElapsed()) / 20e6;
+    }
+
+    void testSoftwareVideoItemDropsLateFrames() {
+        using Zalos::Core::Media::SoftwareVideoItem;
+        if (!Zalos::Core::Platform::MultimediaSupport::available()) QSKIP("Qt Multimedia backend is not available");
+        QVideoFrame frame(QVideoFrameFormat(QSize(640, 480), QVideoFrameFormat::Format_YUV420P));
+        QQuickWindow window;
+        auto* item = new SoftwareVideoItem(window.contentItem());
+        item->videoSink()->setVideoFrame(frame);
+        QVERIFY(item->hasFrame());
+        item->videoSink()->setVideoFrame(QVideoFrame());
+        QTest::qWait(50);
+        QVERIFY(!item->hasFrame());
+        QVERIFY(item->frameSize().isEmpty());
+        item->videoSink()->setVideoFrame(frame);
+        delete item;
+        QTest::qWait(50);
+    }
+
     void testSoftwareVideoItemRendersFrames() {
         using Zalos::Core::Media::SoftwareVideoItem;
 
