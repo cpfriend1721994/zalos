@@ -259,13 +259,14 @@ if [ "${ZALOS_EMULATED:-0}" = "1" ]; then
     echo "==> Emulated arch detected: skipping appimagetool in QEMU; CI host will wrap AppDir..."
 else
     ZSTD_LEVEL="${ZALOS_APPIMAGE_ZSTD_LEVEL:-22}"
+    BLOCK_SIZE="${ZALOS_APPIMAGE_BLOCK_SIZE:-128K}"
     UPDATE_INFO="gh-releases-zsync|cpfriend1721994|zalos|latest|Zalos-*-${ARCH}.AppImage.zsync"
-    RUNTIME_ARGS=(-n -u "${UPDATE_INFO}" --comp zstd --mksquashfs-opt -Xcompression-level --mksquashfs-opt "${ZSTD_LEVEL}" --mksquashfs-opt -b --mksquashfs-opt 1M)
+    RUNTIME_ARGS=(-n -u "${UPDATE_INFO}" --comp zstd --mksquashfs-opt -Xcompression-level --mksquashfs-opt "${ZSTD_LEVEL}" --mksquashfs-opt -b --mksquashfs-opt "${BLOCK_SIZE}")
 
     PREINSTALLED_APPRUN="/opt/appimagetool/squashfs-root/AppRun"
     PREINSTALLED_RUNTIME="/opt/appimagetool/runtime-${ARCH}"
     if [ -x "${PREINSTALLED_APPRUN}" ] && [ -s "${PREINSTALLED_RUNTIME}" ]; then
-        echo "==> Generating AppImage via pre-extracted appimagetool (zstd -${ZSTD_LEVEL} + 1M blocks)..."
+        echo "==> Generating AppImage via pre-extracted appimagetool (zstd -${ZSTD_LEVEL} + ${BLOCK_SIZE} blocks)..."
         if ARCH="${ARCH}" "${PREINSTALLED_APPRUN}" "${RUNTIME_ARGS[@]}" --runtime-file "${PREINSTALLED_RUNTIME}" "${APP_DIR}" "${OUTPUT_DIR}/Zalos-${VERSION}-${ARCH}.AppImage" >>"${LOG}" 2>&1; then
             BUILT=1
         fi
@@ -303,7 +304,7 @@ else
             fi
             [ -s "${RUNTIME_FILE}" ] && RUNTIME_ARGS+=(--runtime-file "${RUNTIME_FILE}")
 
-            echo "==> Generating AppImage via appimagetool (zstd -${ZSTD_LEVEL} + 1M blocks)..."
+            echo "==> Generating AppImage via appimagetool (zstd -${ZSTD_LEVEL} + ${BLOCK_SIZE} blocks)..."
             if ARCH="${ARCH}" "${TOOL}" --appimage-extract-and-run "${RUNTIME_ARGS[@]}" "${APP_DIR}" "${OUTPUT_DIR}/Zalos-${VERSION}-${ARCH}.AppImage" >>"${LOG}" 2>&1; then
                 BUILT=1
             else

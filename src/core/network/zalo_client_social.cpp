@@ -2893,12 +2893,6 @@ void ZaloClient::resolveZInstantBankCard(const QString& convId, const QString& m
             card.binBank = named.bin;
             if (card.bankName.isEmpty()) card.bankName = named.bankName;
         }
-        if (card.binBank <= 0) {
-            QStringList paths;
-            collectJsonKeyPaths(doc.isObject() ? QJsonValue(doc.object()) : QJsonValue(doc.array()), QString(), &paths);
-            qInfo().noquote() << "[zalos] bank card has no recognised bank; payload keys (names and types only):"
-                              << paths.join(QStringLiteral(", "));
-        }
         QString bankName = card.bankName;
         if (bankName.isEmpty() && card.binBank > 0) bankName = bankShortNameForBin(card.binBank);
         if (card.accountHolder.isEmpty()) {

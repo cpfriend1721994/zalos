@@ -37,72 +37,75 @@ Rectangle {
         ListElement { st: "clear"; icon: "format_clear"; vi: "Xóa định dạng"; en: "Clear formatting" }
     }
 
-    RowLayout {
+    Loader {
         anchors.fill: rtfToolbar
         anchors.leftMargin: Theme.dp(10)
         anchors.rightMargin: Theme.dp(10)
-        spacing: Theme.dp(4)
+        active: rtfToolbar.active || rtfToolbar.Layout.preferredHeight > 0
+        sourceComponent: RowLayout {
+            spacing: Theme.dp(4)
 
-        Repeater {
-            model: fmtToolbarModel
-            delegate: Rectangle {
-                id: fmtButton
-                required property string st
-                required property string icon
-                required property string vi
-                required property string en
-                FormatStateView {
-                    id: fmtView
-                    source: ZaloClient.composer.active
-                }
-                readonly property string fmtColor: fmtView.color
-                readonly property bool on: fmtButton.st === "lst_1" || fmtButton.st === "lst_2"
-                                           ? fmtView.list === fmtButton.st
-                                           : fmtButton.st === "ind_inc" ? fmtView.indent > 0
-                                           : fmtButton.st === "size" ? fmtView.size !== ""
-                                           : fmtButton.st === "color" ? fmtButton.fmtColor !== ""
-                                           : fmtView.isOn(fmtButton.st)
-                Layout.preferredWidth: Theme.dp(26)
-                Layout.preferredHeight: Theme.dp(26)
-                radius: Theme.dp(4)
-                color: fmtButton.on ? ThemeManager.selectedColor
-                       : fmtMouse.pressed ? ThemeManager.selectedColor
-                       : fmtMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                ZIcon {
-                    anchors.centerIn: fmtButton
-                    name: fmtButton.icon
-                    size: 16
-                    color: fmtButton.st === "color" && fmtButton.fmtColor.length > 2
-                           ? "#" + TextUtils.substring(fmtButton.fmtColor, 2, fmtButton.fmtColor.length)
-                           : (fmtButton.on ? ThemeManager.textColor : ThemeManager.secondaryTextColor)
-                }
-                MouseArea {
-                    id: fmtMouse
-                    anchors.fill: fmtButton
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: rtfToolbar.actionTriggered(fmtButton.st, fmtButton)
-                    ZTip {
-                        shown: fmtMouse.containsMouse
-                        openDelay: 300
-                        text: I18n.t(fmtButton.vi, fmtButton.en)
-                              + (fmtButton.st === "undo" ? " (" + rtfToolbar.undoShortcut + ")"
-                                 : fmtButton.st === "redo" ? " (" + rtfToolbar.redoShortcut + ")" : "")
+            Repeater {
+                model: fmtToolbarModel
+                delegate: Rectangle {
+                    id: fmtButton
+                    required property string st
+                    required property string icon
+                    required property string vi
+                    required property string en
+                    FormatStateView {
+                        id: fmtView
+                        source: ZaloClient.composer.active
+                    }
+                    readonly property string fmtColor: fmtView.color
+                    readonly property bool on: fmtButton.st === "lst_1" || fmtButton.st === "lst_2"
+                                               ? fmtView.list === fmtButton.st
+                                               : fmtButton.st === "ind_inc" ? fmtView.indent > 0
+                                               : fmtButton.st === "size" ? fmtView.size !== ""
+                                               : fmtButton.st === "color" ? fmtButton.fmtColor !== ""
+                                               : fmtView.isOn(fmtButton.st)
+                    Layout.preferredWidth: Theme.dp(26)
+                    Layout.preferredHeight: Theme.dp(26)
+                    radius: Theme.dp(4)
+                    color: fmtButton.on ? ThemeManager.selectedColor
+                           : fmtMouse.pressed ? ThemeManager.selectedColor
+                           : fmtMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                    ZIcon {
+                        anchors.centerIn: fmtButton
+                        name: fmtButton.icon
+                        size: 16
+                        color: fmtButton.st === "color" && fmtButton.fmtColor.length > 2
+                               ? "#" + TextUtils.substring(fmtButton.fmtColor, 2, fmtButton.fmtColor.length)
+                               : (fmtButton.on ? ThemeManager.textColor : ThemeManager.secondaryTextColor)
+                    }
+                    MouseArea {
+                        id: fmtMouse
+                        anchors.fill: fmtButton
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: rtfToolbar.actionTriggered(fmtButton.st, fmtButton)
+                        ZTip {
+                            shown: fmtMouse.containsMouse
+                            openDelay: 300
+                            text: I18n.t(fmtButton.vi, fmtButton.en)
+                                  + (fmtButton.st === "undo" ? " (" + rtfToolbar.undoShortcut + ")"
+                                     : fmtButton.st === "redo" ? " (" + rtfToolbar.redoShortcut + ")" : "")
+                        }
                     }
                 }
             }
-        }
 
-        Item { Layout.fillWidth: true }
+            Item { Layout.fillWidth: true }
 
-        ZIconButton {
-            objectName: "formatToolbarClose"
-            iconName: "close"
-            iconSize: 14
-            width: Theme.dp(24)
-            height: Theme.dp(24)
-            tooltip: I18n.t("Tắt định dạng tin nhắn", "Hide message formatting")
-            onClicked: rtfToolbar.closeRequested()
+            ZIconButton {
+                objectName: "formatToolbarClose"
+                iconName: "close"
+                iconSize: 14
+                width: Theme.dp(24)
+                height: Theme.dp(24)
+                tooltip: I18n.t("Tắt định dạng tin nhắn", "Hide message formatting")
+                onClicked: rtfToolbar.closeRequested()
+            }
         }
     }
 }

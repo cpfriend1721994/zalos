@@ -192,7 +192,7 @@ jobs:
               UPDATE_INFO="gh-releases-zsync|cpfriend1721994|zalos|latest|Zalos-*-${TARGET_ARCH}.AppImage.zsync"
               ARCH="${TARGET_ARCH}" "${TOOL}" --appimage-extract-and-run -n \
                 -u "${UPDATE_INFO}" \
-                --comp zstd --mksquashfs-opt -Xcompression-level --mksquashfs-opt 22 --mksquashfs-opt -b --mksquashfs-opt 1M \
+                --comp zstd --mksquashfs-opt -Xcompression-level --mksquashfs-opt 22 --mksquashfs-opt -b --mksquashfs-opt 128K \
                 "${APPDIR}" "${OUT}"
               ZSYNC_LOCAL="$(basename "${OUT}").zsync"
               [ -f "${ZSYNC_LOCAL}" ] && mv -f "${ZSYNC_LOCAL}" "$(dirname "${OUT}")/"

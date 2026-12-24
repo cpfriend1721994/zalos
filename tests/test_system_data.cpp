@@ -2809,7 +2809,7 @@ private slots:
         malloc_trim(0);
         const qint64 rssAfter = statusKb("VmRSS:");
 
-        const qint64 imageCapKiB = 8 * 1024 + 12 * 1024;
+        const qint64 imageCapKiB = 8 * 1024 + 4 * 1024;
         const qint64 sqliteCapKiB = 4 * 1024;
         const qint64 richCapKiB = MessageModel::kRichTextCacheBytes / 1024;
         qInfo("[MemoryBudget] workload: %d conversations x %d messages, %lld rows rendered, %d search hits, "

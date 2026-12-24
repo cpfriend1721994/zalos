@@ -73,7 +73,7 @@ void ZaloSession::onWsAuthRefused(int code) {
     if (refusals == 1) emit realtimeAuthRefused(code);
 }
 
-void ZaloSession::probeRealtime() {
+void ZaloSession::probeRealtime(int pongTimeoutMs) {
     if (m_secretKey.isEmpty() || m_replacedByOtherClient) return;
     if (m_wsAuthRefusals > 0 && m_wsReconnectTimer.isActive()) return;
     m_wsReconnectAttempts = 0;
@@ -89,7 +89,7 @@ void ZaloSession::probeRealtime() {
         return;
     }
     sendWs(2, 1, QJsonObject{{"eventId", QDateTime::currentMSecsSinceEpoch()}}, QString());
-    m_pongWatchdog.start(Timeouts::kPongWatchdogMs);
+    m_pongWatchdog.start(pongTimeoutMs);
 }
 
 void ZaloSession::connectRealtime() {

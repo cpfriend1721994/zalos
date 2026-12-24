@@ -10,6 +10,70 @@ private slots:
     void init() { systemTestPerTest(); }
     void cleanupTestCase() { systemTestTeardown(); }
 
+    void testHiddenBlocksLoadOnDemand() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setUserForTesting(QStringLiteral("u-lazy"), QStringLiteral("Fixture Lazy"), QString());
+        emit client.apiClient()->session()->messagesReceived(QJsonArray{QJsonObject{
+            {"msgId", "99810"}, {"cliMsgId", "99810"}, {"uidFrom", "u-lazy"}, {"idTo", "u-me"}, {"msgType", "webchat"},
+            {"content", "Fixture line"}, {"ts", QString::number(QDateTime::currentMSecsSinceEpoch())}}}, false, true);
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        TestSupport::waitForUiSettled(window, 600);
+        const auto find = [window](const QString& name) -> QQuickItem* {
+            QList<QQuickItem*> queue{window->contentItem()};
+            while (!queue.isEmpty()) {
+                QQuickItem* item = queue.takeFirst();
+                if (item->objectName() == name) return item;
+                queue.append(item->childItems());
+            }
+            return nullptr;
+        };
+
+        QQuickItem* sidebar = find(QStringLiteral("sidebar"));
+        QVERIFY(sidebar != nullptr);
+        QVERIFY(find(QStringLiteral("notificationCenterPane")) == nullptr);
+        sidebar->setProperty("notificationCenterOpen", true);
+        QQuickItem* pane = find(QStringLiteral("notificationCenterPane"));
+        QVERIFY(pane != nullptr);
+        QVERIFY(pane->isVisible());
+        QCOMPARE(pane->size(), sidebar->size());
+        QMetaObject::invokeMethod(pane, "closeRequested");
+        QVERIFY(!sidebar->property("notificationCenterOpen").toBool());
+        QTRY_VERIFY(find(QStringLiteral("notificationCenterPane")) == nullptr);
+
+        QQuickItem* row = nullptr;
+        QList<QQuickItem*> queue{window->contentItem()};
+        while (!queue.isEmpty() && !row) {
+            QQuickItem* item = queue.takeFirst();
+            if (item->property("swipeRevealWidth").isValid()) row = item;
+            queue.append(item->childItems());
+        }
+        QVERIFY(row != nullptr);
+        QVERIFY(find(QStringLiteral("swipePinAction")) == nullptr);
+        const double reveal = row->property("swipeRevealWidth").toDouble();
+        row->setProperty("swipeX", -reveal);
+        QTRY_COMPARE(row->property("swipeX").toDouble(), -reveal);
+        QQuickItem* actions = find(QStringLiteral("conversationSwipeActions"));
+        QVERIFY(actions != nullptr);
+        QVERIFY(find(QStringLiteral("swipePinAction"))->isVisible());
+        QCOMPARE(actions->mapToItem(row, QPointF(actions->width(), 0)).x(), row->width());
+        QCOMPARE(actions->width(), reveal);
+        row->setProperty("swipeX", 0);
+        QTRY_VERIFY(find(QStringLiteral("swipePinAction")) == nullptr);
+    }
+
     void testHiddenPinAttemptsAreThrottled() {
         const auto clearPersisted = []() {
             AppSettings::Scope settings;

@@ -13,13 +13,13 @@ VERSION=""
 if [ -f "${WORKSPACE_DIR}/CMakeLists.txt" ]; then
     while IFS= read -r line; do
         if [[ "$line" =~ project\(zalos\ VERSION\ ([0-9.]+) ]]; then
-            VERSION="1.7.1"
+            VERSION="1.7.2"
             break
         fi
     done < "${WORKSPACE_DIR}/CMakeLists.txt"
 fi
 if [ -z "${VERSION}" ]; then
-    VERSION="1.7.1"
+    VERSION="1.7.2"
 fi
 mkdir -p "${OUTPUT_DIR}"
 

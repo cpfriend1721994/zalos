@@ -11,7 +11,7 @@ zalos_banner
 BUILD_DIR="${WORKSPACE_DIR}/build-deb"
 PKG_DIR="${BUILD_DIR}/pkg"
 OUTPUT_DIR="${WORKSPACE_DIR}/dist"
-ZALOS_VERSION="1.7.1"
+ZALOS_VERSION="1.7.2"
 REVISION="1"
 case "${ZALOS_TARGET_ARCH:-$(dpkg --print-architecture)}" in
     aarch64|arm64) ARCH="arm64" ;;

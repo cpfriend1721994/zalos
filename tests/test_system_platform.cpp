@@ -1991,6 +1991,43 @@ private slots:
         QCOMPARE(peer.accepted(), 1);
     }
 
+    void testNetworkChangeDetectsDeadRealtime() {
+        using namespace TestSupport::Ws;
+        RawWsPeer peer([](RawWsPeer& p, const QByteArray& request) { p.write(acceptResponse(request)); });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        ZaloSession& session = *client.apiClient()->session();
+        session.setLoginInfoForTesting(QJsonObject{
+            {"uid", "u-me"},
+            {"zpw_sek", QString::fromLatin1(QByteArray(32, 'S').toBase64())},
+            {"zpw_enk", QString::fromLatin1(QByteArray(32, 'E').toBase64())},
+            {"zpw_ws", QJsonArray{QStringLiteral("ws://127.0.0.1:%1/").arg(peer.port())}}
+        });
+        const auto notify = [&client](const QString& interface, const QString& key) {
+            return QMetaObject::invokeMethod(&client, "onNetworkManagerChanged", Qt::DirectConnection,
+                                             Q_ARG(QString, interface), Q_ARG(QVariantMap, (QVariantMap{{key, 1}})),
+                                             Q_ARG(QStringList, QStringList()));
+        };
+        const QString manager = QStringLiteral("org.freedesktop.NetworkManager");
+
+        QVERIFY(notify(manager, QStringLiteral("WirelessEnabled")));
+        QVERIFY(notify(QStringLiteral("org.example.Other"), QStringLiteral("ActiveConnections")));
+        QTest::qWait(2500);
+        QCOMPARE(peer.accepted(), 0);
+
+        QVERIFY(notify(manager, QStringLiteral("ActiveConnections")));
+        QTRY_VERIFY_WITH_TIMEOUT(peer.accepted() == 1 && !peer.lastRequest().isEmpty(), 5000);
+        const QByteArray authHeader("\x01\x01\x00\x01", 4);
+        const QByteArray authBody = QJsonDocument(QJsonObject{{"key", QStringLiteral("a2V5")}}).toJson(QJsonDocument::Compact);
+        peer.write(serverFrame(0x82, authHeader + authBody));
+        QTRY_VERIFY_WITH_TIMEOUT(client.isConnected(), 4000);
+
+        QVERIFY(notify(manager, QStringLiteral("ActiveConnections")));
+        QTRY_VERIFY_WITH_TIMEOUT(!client.isConnected(), 10000);
+        QVERIFY(!session.isRealtimeConnected());
+        session.disconnectRealtime();
+    }
+
     void testUpstreamAdaptations() {
         {
             QNetworkAccessManager nam;

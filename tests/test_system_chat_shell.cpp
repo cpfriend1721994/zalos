@@ -574,8 +574,10 @@ private slots:
             QVERIFY2(composer->height() >= 32 + 1 + 34 + 2 * 18 + 32, qPrintable(QString::number(composer->height())));
             window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_rtf_toolbar.png");
 
+            QVERIFY(window->findChild<QQuickItem*>("formatToolbarClose") != nullptr);
+
             chatArea->setProperty("isFormattingActive", false);
-            QTest::qWait(100);
+            QTRY_VERIFY(window->findChild<QQuickItem*>("formatToolbarClose") == nullptr);
 
             client.setComposerCompact(true);
             TestSupport::waitForUiSettled(window, 250);

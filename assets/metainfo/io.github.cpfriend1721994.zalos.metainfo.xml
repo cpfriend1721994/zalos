@@ -41,6 +41,13 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.7.2" date="2026-12-24">
+      <description>
+        <p>Photo captions, video captions and link messages can be translated from the right-click menu, the same as text messages.</p>
+        <p>Switching back to a conversation you left at the bottom brings you to its newest message.</p>
+        <p>A lost network is noticed sooner while a VPN is on, and the chat list and chats use less memory.</p>
+      </description>
+    </release>
     <release version="1.7.1" date="2026-12-23">
       <description>
         <p>The button that jumps to the newest message stands out more, the pinned message bar is calmer, in-conversation search results stand apart, and saved screenshots and drawn-on photos get the date and time in their file name.</p>
