@@ -1,5 +1,7 @@
 #include "portal_screen_cast.h"
 
+#include "camera_sender.h"
+
 #include <QDateTime>
 #include <QDBusArgument>
 #include <QDBusConnection>
@@ -464,6 +466,17 @@ void PortalScreenCast::setMaxFrameSize(int maxSide, int maxShort) {
     m_maxShort.store(maxShort);
 }
 
+void PortalScreenCast::setMaxFrameRate(int fps) {
+    m_maxFps.store(fps);
+}
+
+bool PortalScreenCast::admitFrame(qint64 nowMs) {
+    const int fps = m_maxFps.load();
+    if (!CameraSender::frameDue(nowMs, m_nextDueMs, fps)) return false;
+    m_nextDueMs = CameraSender::nextFrameDue(nowMs, m_nextDueMs, fps);
+    return true;
+}
+
 QImage PortalScreenCast::convertVideoBuffer(quint32 spaFormat, int width, int height,
                                             const uchar* data, int stride, int size, int maxSide, int maxShort) {
     if (!data || width <= 0 || height <= 0 || size <= 0) return {};
@@ -545,7 +558,7 @@ void PortalScreenCast::stop() {
     m_videoFormat = 0;
     m_videoWidth = 0;
     m_videoHeight = 0;
-    m_lastFrameNs = 0;
+    m_nextDueMs = -1;
 }
 
 void PortalScreenCast::bindPortalRequest(const QString& path) {
@@ -924,9 +937,9 @@ void PortalScreenCast::handleStreamProcess() {
         const SpaChunk* chunk = d.chunk;
         const bool corrupted = chunk && (chunk->flags & kSpaChunkFlagCorrupted);
         if (!corrupted) {
-            const qint64 nowNs = std::chrono::duration_cast<std::chrono::nanoseconds>(
+            const qint64 nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::steady_clock::now().time_since_epoch()).count();
-            if (m_lastFrameNs == 0 || nowNs - m_lastFrameNs >= 60000000LL) {
+            if (admitFrame(nowMs)) {
                 const uchar* base = static_cast<const uchar*>(d.data);
                 void* mapped = nullptr;
                 size_t mappedLen = 0;
@@ -946,7 +959,6 @@ void PortalScreenCast::handleStreamProcess() {
                     const int stride = chunk ? int(chunk->stride) : (m_videoWidth * 4);
                     frame = convertVideoBuffer(m_videoFormat, m_videoWidth, m_videoHeight,
                                                base + offset, stride, int(dataSize), m_maxSide.load(), m_maxShort.load());
-                    if (!frame.isNull()) m_lastFrameNs = nowNs;
                 }
                 if (mapped) ::munmap(mapped, mappedLen);
             }

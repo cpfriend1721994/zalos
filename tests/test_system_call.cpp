@@ -468,6 +468,26 @@ private slots:
         QVERIFY2(capped >= 70 && capped <= 80, qPrintable(QString::number(capped)));
     }
 
+    void testPortalShareDropsSurplusFrames() {
+        using Zalos::Core::Call::PortalScreenCast;
+        const auto taken = [](const QList<int>& gaps) {
+            PortalScreenCast cast;
+            cast.setMaxFrameRate(10);
+            int count = 0;
+            int index = 0;
+            for (qint64 now = 1000; now < 11000; now += gaps.at(index++ % gaps.size())) {
+                if (cast.admitFrame(now)) ++count;
+            }
+            return count;
+        };
+        for (const QList<int>& gaps : {QList<int>{16, 17, 17}, QList<int>{5, 40, 11, 28, 16}, QList<int>{20, 47},
+                                       QList<int>{66, 67, 67}, QList<int>{70, 130}}) {
+            const int count = taken(gaps);
+            qInfo() << "portal frames taken in 10 s" << gaps << count;
+            QVERIFY2(count >= 100 && count <= 102, qPrintable(QString::number(count)));
+        }
+    }
+
     void testEncoderRetuneAcrossRungs() {
         using namespace Zalos::Core::Call;
         if (!OpenH264::instance().available())

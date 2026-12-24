@@ -4,9 +4,8 @@
 #include "video_frame_image.h"
 
 #include <QCoreApplication>
+#include <QEvent>
 #include <QMutexLocker>
-#include <QPointer>
-#include <QQuickWindow>
 #include <QSGImageNode>
 #include <QSGTexture>
 #include <QThreadPool>
@@ -37,9 +36,13 @@ SoftwareVideoItem::SoftwareVideoItem(QQuickItem* parent) : QQuickItem(parent) {
         m_sink = new QVideoSink(this);
         connect(m_sink, &QVideoSink::videoFrameChanged, this, &SoftwareVideoItem::onVideoFrameChanged);
     }
-    connect(this, &QQuickItem::visibleChanged, this, [this]() {
-        if (isVisible()) convertPendingFrame();
-    });
+    m_visibleConnection = connect(this, &QQuickItem::visibleChanged, this, &SoftwareVideoItem::convertPendingFrame);
+    watchWindow(window());
+}
+
+SoftwareVideoItem::~SoftwareVideoItem() {
+    disconnect(m_visibleConnection);
+    watchWindow(nullptr);
 }
 
 int SoftwareVideoItem::fillMode() const {
@@ -63,6 +66,35 @@ bool SoftwareVideoItem::hasFrame() const {
 
 QSize SoftwareVideoItem::frameSize() const {
     return m_frameSize;
+}
+
+void SoftwareVideoItem::watchWindow(QQuickWindow* next) {
+    if (m_window.data() == next) return;
+    if (m_window) m_window->removeEventFilter(this);
+    disconnect(m_windowConnection);
+    m_window = next;
+    if (!next) return;
+    next->installEventFilter(this);
+    m_windowConnection = connect(next, &QWindow::visibilityChanged, this, &SoftwareVideoItem::convertPendingFrame);
+}
+
+bool SoftwareVideoItem::eventFilter(QObject* watched, QEvent* event) {
+    if (event->type() == QEvent::Expose && watched == m_window.data()) convertPendingFrame();
+    return QQuickItem::eventFilter(watched, event);
+}
+
+void SoftwareVideoItem::itemChange(ItemChange change, const ItemChangeData& value) {
+    QQuickItem::itemChange(change, value);
+    if (change == ItemSceneChange) {
+        watchWindow(value.window);
+        convertPendingFrame();
+    }
+}
+
+bool SoftwareVideoItem::canBeSeen() const {
+    const QQuickWindow* shownIn = window();
+    return shownIn && isVisible() && width() > 0.0 && height() > 0.0 && shownIn->isVisible() && shownIn->isExposed()
+           && shownIn->visibility() != QWindow::Minimized;
 }
 
 void SoftwareVideoItem::onVideoFrameChanged(const QVideoFrame& frame) {
@@ -96,15 +128,11 @@ void SoftwareVideoItem::onVideoFrameChanged(const QVideoFrame& frame) {
     m_frameSize = frame.size();
     if (!hadFrame) emit hasFrameChanged();
     if (prevSize != m_frameSize) emit frameSizeChanged();
-    if (isVisible()) {
-        convertPendingFrame();
-    } else {
-        update();
-    }
+    convertPendingFrame();
 }
 
 void SoftwareVideoItem::convertPendingFrame() {
-    if (m_converting) return;
+    if (m_converting || !canBeSeen()) return;
     QVideoFrame frame;
     {
         QMutexLocker lock(&m_mutex);
@@ -112,6 +140,7 @@ void SoftwareVideoItem::convertPendingFrame() {
         frame = m_pendingFrame;
         m_hasPendingFrame = false;
     }
+    ++m_conversionCount;
     if (!canConvertVideoFrame(frame)) {
         showImage(frame.toImage());
         return;
@@ -123,7 +152,7 @@ void SoftwareVideoItem::convertPendingFrame() {
             if (!self) return;
             self->m_converting = false;
             if (generation == self->m_generation) self->showImage(image);
-            if (self->isVisible()) self->convertPendingFrame();
+            self->convertPendingFrame();
         }, Qt::QueuedConnection);
     });
 }
@@ -144,6 +173,7 @@ void SoftwareVideoItem::showImage(const QImage& img) {
 
 void SoftwareVideoItem::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) {
     QQuickItem::geometryChange(newGeometry, oldGeometry);
+    convertPendingFrame();
     update();
 }
 

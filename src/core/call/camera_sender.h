@@ -96,7 +96,7 @@ private:
     bool screenCaptureExhausted() const;
     void captureScreenFrame();
     void showPreview(const QImage& image);
-    void dispatchScreenImage(const QImage& image);
+    void dispatchScreenImage(const QImage& image, bool paced = false);
     void encodeFrame(const QVideoFrame& frame, qint64 now);
     void encodeImage(const QImage& image, qint64 now);
     void encodeI420Buffer(const QByteArray& i420, QSize targetSize, int fps, int bitrate,

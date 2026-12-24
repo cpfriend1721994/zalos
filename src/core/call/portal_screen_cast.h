@@ -38,6 +38,8 @@ public:
                                      const uchar* data, int stride, int size, int maxSide, int maxShort);
     static int downscaleFactor(int width, int height, int maxSide, int maxShort);
     void setMaxFrameSize(int maxSide, int maxShort);
+    void setMaxFrameRate(int fps);
+    bool admitFrame(qint64 nowMs);
 
     void handleStreamParamChanged(quint32 id, const void* param);
     void handleStreamStateChanged(int state, const char* error);
@@ -87,7 +89,8 @@ private:
     quint32 m_videoFormat{0};
     int m_videoWidth{0};
     int m_videoHeight{0};
-    qint64 m_lastFrameNs{0};
+    qint64 m_nextDueMs{-1};
+    std::atomic<int> m_maxFps{10};
     std::atomic<int> m_maxSide{0};
     std::atomic<int> m_maxShort{0};
 };

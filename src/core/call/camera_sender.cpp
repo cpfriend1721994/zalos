@@ -500,7 +500,7 @@ void CameraSender::showPreview(const QImage& image) {
     }, Qt::QueuedConnection);
 }
 
-void CameraSender::dispatchScreenImage(const QImage& img) {
+void CameraSender::dispatchScreenImage(const QImage& img, bool paced) {
     if (img.isNull()) return;
     showPreview(img);
     if (!m_encodingEnabled.load()) return;
@@ -510,7 +510,7 @@ void CameraSender::dispatchScreenImage(const QImage& img) {
         QMutexLocker lock(&m_stateMutex);
         fps = m_screenFps;
     }
-    if (!frameDue(now, m_nextScreenDueMs, qBound(1, fps, 30))) return;
+    if (!paced && !frameDue(now, m_nextScreenDueMs, qBound(1, fps, 30))) return;
     if (m_encodeBusy.exchange(true)) return;
     m_nextScreenDueMs = nextFrameDue(now, m_nextScreenDueMs, qBound(1, fps, 30));
     m_lastFrameMs = now;
@@ -610,6 +610,7 @@ bool CameraSender::startPortalScreen(QString* error) {
     {
         QMutexLocker lock(&m_stateMutex);
         cast->setMaxFrameSize(m_screenMaxSide, m_screenMaxShort);
+        cast->setMaxFrameRate(m_screenFps);
     }
     m_portalCast = cast;
     m_portalPending = true;
@@ -636,7 +637,7 @@ bool CameraSender::startPortalScreen(QString* error) {
 
     connect(cast, &PortalScreenCast::frameReady, this, [this, self, cast](const QImage& img) {
         if (!self || m_portalCast != cast || !m_portalStreaming) return;
-        dispatchScreenImage(img);
+        dispatchScreenImage(img, true);
     });
 
     connect(cast, &PortalScreenCast::cancelled, this, [this, self, cast]() {
@@ -792,7 +793,10 @@ void CameraSender::setScreenProfile(int maxSide, int maxShort, int fps, int bitr
     m_screenMaxShort = maxShort;
     m_screenFps = fps;
     m_screenBitrate = bitrate;
-    if (m_portalCast) m_portalCast->setMaxFrameSize(maxSide, maxShort);
+    if (m_portalCast) {
+        m_portalCast->setMaxFrameSize(maxSide, maxShort);
+        m_portalCast->setMaxFrameRate(fps);
+    }
     if (m_screenContent) {
         if (sameBounds) m_retune = true;
         else m_reopen = true;

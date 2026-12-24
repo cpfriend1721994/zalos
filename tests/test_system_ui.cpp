@@ -2722,12 +2722,59 @@ private slots:
         qInfo() << "Qt toImage 1280x720 ms" << double(clock.nsecsElapsed()) / 20e6;
     }
 
+    void testSoftwareVideoItemSkipsUnseenFrames() {
+        using Zalos::Core::Media::SoftwareVideoItem;
+        if (!Zalos::Core::Platform::MultimediaSupport::available()) QSKIP("Qt Multimedia backend is not available");
+        const auto grayFrame = [](int level) {
+            QVideoFrame frame(QVideoFrameFormat(QSize(160, 160), QVideoFrameFormat::Format_YUV420P));
+            if (!frame.map(QVideoFrame::WriteOnly)) return QVideoFrame();
+            std::memset(frame.bits(0), level, size_t(frame.bytesPerLine(0) * 160));
+            std::memset(frame.bits(1), 128, size_t(frame.bytesPerLine(1) * 80));
+            std::memset(frame.bits(2), 128, size_t(frame.bytesPerLine(2) * 80));
+            frame.unmap();
+            return frame;
+        };
+        QQuickWindow window;
+        window.setColor(Qt::black);
+        window.resize(160, 160);
+        auto* item = new SoftwareVideoItem(window.contentItem());
+        item->setSize(QSizeF(160, 160));
+        item->videoSink()->setVideoFrame(grayFrame(40));
+        QTest::qWait(50);
+        QCOMPARE(item->conversionCount(), quint64(0));
+
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QTRY_COMPARE_WITH_TIMEOUT(item->conversionCount(), quint64(1), 2000);
+
+        item->setVisible(false);
+        for (const int level : {70, 100, 200}) item->videoSink()->setVideoFrame(grayFrame(level));
+        QTest::qWait(50);
+        QCOMPARE(item->conversionCount(), quint64(1));
+        item->setVisible(true);
+        QTRY_VERIFY_WITH_TIMEOUT(qGreen(window.grabWindow().pixel(80, 80)) > 180, 2000);
+        QCOMPARE(item->conversionCount(), quint64(2));
+
+        window.hide();
+        for (const int level : {150, 100, 40}) item->videoSink()->setVideoFrame(grayFrame(level));
+        QTest::qWait(50);
+        QCOMPARE(item->conversionCount(), quint64(2));
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QTRY_COMPARE_WITH_TIMEOUT(item->conversionCount(), quint64(3), 2000);
+        QTRY_VERIFY_WITH_TIMEOUT(qGreen(window.grabWindow().pixel(80, 80)) < 60, 2000);
+    }
+
     void testSoftwareVideoItemDropsLateFrames() {
         using Zalos::Core::Media::SoftwareVideoItem;
         if (!Zalos::Core::Platform::MultimediaSupport::available()) QSKIP("Qt Multimedia backend is not available");
         QVideoFrame frame(QVideoFrameFormat(QSize(640, 480), QVideoFrameFormat::Format_YUV420P));
         QQuickWindow window;
+        window.resize(640, 480);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
         auto* item = new SoftwareVideoItem(window.contentItem());
+        item->setSize(QSizeF(640, 480));
         item->videoSink()->setVideoFrame(frame);
         QVERIFY(item->hasFrame());
         item->videoSink()->setVideoFrame(QVideoFrame());
