@@ -11,11 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Delete a Chat When Leaving a Group:** the leave group window has a new checkbox "Xóa cả cuộc trò chuyện", off by default. When it is on, the chat is removed from this computer after the group is left. Your phone and other devices keep their copy.
 - **Noise Suppression in Calls:** the call device menu has a new "Khử tiếng ồn" switch under "Tự động điều chỉnh". It is off by default and can be changed during a call.
 - **Translate Captions and Links:** "Dịch" in the right-click menu now also works on the caption of a photo or video and on link messages. The translation appears under the message, the same as for text messages.
 
 ### Changed
 
+- **Leave Group Window Fits Small Screens:** the list of members to pick as the new owner shrinks to fit the window, so the leave group window stays inside small windows.
 - **Marking Many Chats as Read:** "mark all as read", marking a label as read and the notification button now also tell the other side you have seen chats you had not opened yet, unless you turned that off.
 - **Translation Fallback:** when Google's main translation service fails or limits requests, Zalos now tries the backup service right away and keeps using it until that one fails too.
 - **Icons for Label Badges:** in Settings → Navigation bar, "Hiển thị bên trong thẻ" shows the tag and category options as icons instead of text.
