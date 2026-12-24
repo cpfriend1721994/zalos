@@ -338,7 +338,7 @@ private slots:
         client.setAppLanguage("vi");
         client.openOfflineCacheForTesting("u-mig-owner");
         auto* store = client.offlineStore();
-        QTRY_COMPARE_WITH_TIMEOUT(store->metaValue("parse_version"), QString::number(ZaloClient::kCacheParseVersion), 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(store->metaValue("parse_version"), QString::number(kMessageParseVersion), 5000);
         const auto rows = store->loadMessages("u-mig-peer");
         QCOMPARE(rows.size(), 1);
         QCOMPARE(rows.first().messageType, QString("system"));
@@ -3548,7 +3548,7 @@ private slots:
             ZaloClient repClient;
             repClient.openOfflineCacheForTesting("u-photo-rep");
             auto* store = repClient.offlineStore();
-            QTRY_COMPARE_WITH_TIMEOUT(store->metaValue("parse_version"), QString::number(ZaloClient::kCacheParseVersion), 5000);
+            QTRY_COMPARE_WITH_TIMEOUT(store->metaValue("parse_version"), QString::number(kMessageParseVersion), 5000);
             const auto rows = store->loadMessages("g-photo");
             QCOMPARE(rows.size(), 1);
             QCOMPARE(rows.first().messageType, QStringLiteral("image"));

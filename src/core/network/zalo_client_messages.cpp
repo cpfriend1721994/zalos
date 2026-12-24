@@ -11,6 +11,9 @@
 #include "platform/sound_engine.h"
 #include <QGuiApplication>
 #include "zalo_client_internal.h"
+#include "bank_directory.h"
+#include "message_parser.h"
+#include "sticker_store.h"
 #include "bank_accounts.h"
 #include "poll_board.h"
 #include "app_preferences.h"
@@ -30,6 +33,36 @@
 namespace Zalos::Core::Network {
 
 using namespace Detail;
+
+class ClientMessageContext final : public MessageContext {
+public:
+    explicit ClientMessageContext(const ZaloClient& client)
+        : MessageContext(client.m_myUid, client.m_appLanguage == QLatin1String("en")), c(client) {}
+
+    QString displayName(const QString& uid) const override { return c.displayNameOf(uid); }
+    QString alias(const QString& uid) const override { return c.m_aliases.value(uid); }
+    std::optional<QString> knownName(const QString& uid) const override {
+        const auto user = c.m_users.constFind(uid);
+        return user == c.m_users.cend() ? std::nullopt : std::optional<QString>(user->name);
+    }
+    QString avatar(const QString& uid) const override { return c.m_users.value(uid).avatar; }
+    QString senderName(const Models::MessageItem& item) const override { return c.resolvedSenderName(item); }
+    Models::MessageItem storedMessage(const QString& threadId, const QString& msgId) const override {
+        return c.m_messageModel->message(threadId, msgId);
+    }
+    QVariantMap stickerInfo(const QString& id) const override { return c.m_stickerStore->info(id); }
+    QVariantMap pollView(qint64 pollId) const override {
+        return c.m_polls->contains(pollId) ? c.m_polls->view(pollId) : QVariantMap();
+    }
+    QVariantList banks() const override { return c.m_bankDirectory->banks(); }
+
+private:
+    const ZaloClient& c;
+};
+
+Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGroup, QString* threadId, QString* preview) const {
+    return MessageParser(ClientMessageContext(*this), msg, isGroup).run(threadId, preview);
+}
 
 namespace {
 
@@ -933,27 +966,6 @@ QString ZaloClient::undoTargetOf(const QJsonObject& msg) {
     return id;
 }
 
-QString ZaloClient::linkHrefOf(const QJsonObject& obj, const QJsonObject& params) {
-    static const QRegularExpression url(QStringLiteral(R"((?:https?://|www\.)[^\s<>"']+)"),
-                                        QRegularExpression::CaseInsensitiveOption);
-    QString href = pickString(obj, {"href", "url", "link"});
-    if (href.isEmpty()) href = pickString(params, {"href", "url", "link", "src", "mediaUrl"});
-    if (href.isEmpty()) {
-        for (const QString& text : {obj.value(QLatin1String("title")).toString(),
-                                    obj.value(QLatin1String("description")).toString(),
-                                    params.value(QLatin1String("mediaTitle")).toString()}) {
-            const QRegularExpressionMatch m = url.match(text);
-            if (m.hasMatch()) {
-                href = m.captured(0);
-                break;
-            }
-        }
-    }
-    while (!href.isEmpty() && QStringLiteral(".,;:!?)]}").contains(href.back())) href.chop(1);
-    if (href.startsWith(QLatin1String("www."), Qt::CaseInsensitive)) href.prepend(QStringLiteral("https://"));
-    return href;
-}
-
 Offline::ZaloOfflineStore::ArchivedFn ZaloClient::archivedUrl() const {
     return [archive = QPointer<Offline::MediaArchive>(m_mediaArchive)](const QString& url) {
         return archive && !archive->localPathForUrl(url).isEmpty();
@@ -976,30 +988,6 @@ bool ZaloClient::isQuietMessageType(const QString& msgType) {
                                      QStringLiteral("chat.livelocation"), QStringLiteral("chat.video.live.msg"),
                                      QStringLiteral("chat.list.action")};
     return quiet.contains(msgType);
-}
-
-QString ZaloClient::fillHighlights(const QString& text, const QJsonArray& highlights) const {
-    static const QRegularExpression placeholder(QStringLiteral("%(\\d+)\\$s"));
-    if (!text.contains(QLatin1Char('%'))) return text;
-    QString out;
-    qsizetype last = 0;
-    auto it = placeholder.globalMatch(text);
-    while (it.hasNext()) {
-        const QRegularExpressionMatch m = it.next();
-        out += text.mid(last, m.capturedStart() - last);
-        last = m.capturedEnd();
-        const int index = m.captured(1).toInt() - 1;
-        if (index < 0 || index >= highlights.size()) continue;
-        const QJsonObject h = highlights.at(index).toObject();
-        const QString uid = idOf(h.value("uid"));
-        QString name;
-        if (!uid.isEmpty() && uid == m_myUid) name = L("Bạn", "You");
-        if (name.isEmpty() && !uid.isEmpty()) name = displayNameOf(uid);
-        if (name.isEmpty()) name = h.value("dpn").toString();
-        out += name;
-    }
-    out += text.mid(last);
-    return out.simplified();
 }
 
 QString ZaloClient::displayNameOf(const QString& uid) const {

@@ -9,6 +9,7 @@
 #include "platform/storage_manager.h"
 #include "sync/mobile_history_sync.h"
 #include "zalo_client_internal.h"
+#include "message_parser.h"
 #include "bank_accounts.h"
 #include "bank_catalog.h"
 #include "platform/app_settings.h"
@@ -145,7 +146,7 @@ bool rawHasRtfContent(const QJsonObject& raw) {
 
 void ZaloClient::migrateCachedParses() {
     if (!m_offlineStore) return;
-    const QString version = QString::number(kCacheParseVersion);
+    const QString version = QString::number(kMessageParseVersion);
     if (m_offlineStore->metaValue(QStringLiteral("parse_version")) == version) return;
     const QString migrationName = QStringLiteral("cachedParseMigration");
     if (findChild<QTimer*>(migrationName)) return;

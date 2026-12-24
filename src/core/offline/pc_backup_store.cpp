@@ -4,6 +4,7 @@
 #include "core/network/json_view.h"
 #include "core/network/url_policy.h"
 #include "core/network/media_caption.h"
+#include "core/network/message_parser.h"
 #include "core/db/sqlite_db.h"
 #include "core/fs/file_utils.h"
 #include <QDateTime>
@@ -24,6 +25,8 @@ namespace Zalos::Core::Offline::PcBackup {
 
 using Zalos::Core::Network::jsonObjectOf;
 namespace {
+constexpr int kPcUndoType = 20;
+constexpr int kPcDeletedType = -27;
 QString id(const QJsonValue& v) { return v.toVariant().toString(); }
 bool fail(QString* error, const QString& message) { if (error) *error = message; return false; }
 bool hasId(const QJsonObject& row, const char* field) {
@@ -98,56 +101,20 @@ bool yyLines(const QString& path, const Cancel& cancel, const std::function<bool
     }
     return !cancel.load();
 }
-QString first(const QJsonObject& object, std::initializer_list<const char*> keys) {
-    for (const char* key : keys) { const auto v = object.value(QLatin1String(key)).toString(); if (!v.isEmpty()) return v; }
-    return {};
-}
-Models::MessageItem stored(const QJsonObject& wire, const QString& uid, bool english) {
-    Models::MessageItem item;
-    item.id = id(wire.value("msgId"));
-    item.cliMsgId = id(wire.value("cliMsgId"));
-    item.senderId = id(wire.value("uidFrom"));
-    item.isMine = item.senderId == uid || item.senderId == "0";
-    if (item.isMine) item.senderId = uid;
-    item.senderName = wire.value("dName").toString();
-    item.ts = wire.value("ts").toVariant().toLongLong();
-    item.timeStr = QDateTime::fromMSecsSinceEpoch(item.ts).toString("HH:mm");
-    item.status = item.isMine ? QStringLiteral("sent") : QString();
-    const auto content = wire.value("content");
-    const auto body = jsonObjectOf(content);
-    const auto params = jsonObjectOf(body.value("params"));
-    const auto type = wire.value("msgType").toString();
-    item.text = content.isString() ? content.toString() : first(body, {"title", "description"});
-    item.href = first(body, {"href", "oriUrl", "hdUrl", "normalUrl", "url"});
-    item.mediaUrl = first(body, {"thumb", "thumbUrl", "normalUrl"});
-    if (item.mediaUrl.isEmpty()) item.mediaUrl = item.href;
-    if (item.href.isEmpty()) item.href = item.mediaUrl;
-    if (type == "chat.photo" || type == "chat.gif" || type == "chat.doodle") item.messageType = "image";
-    else if (type == "share.file") item.messageType = "file";
-    else if (type == "chat.voice") { item.messageType = "voice"; if (item.href.isEmpty()) item.href = params.value("m4a").toString(); }
-    else if (type == "chat.video.msg") item.messageType = "video";
-    else if (type == "chat.sticker") item.messageType = "sticker";
-    item.fileSize = params.value("fileSize").toVariant().toLongLong();
-    const auto quote = wire.value("quote").toObject();
-    item.quoteMsgId = first(quote, {"globalMsgId", "msgId", "cliMsgId"});
-    item.quoteSender = quote.value("fromD").toString();
-    item.quoteText = quote.value("msg").toString();
-    item.expireOn = ZaloOfflineStore::expiryOf(wire, item.ts);
-    Network::UrlPolicy::sanitizeRemoteReferences(&item.mediaUrl, &item.href, &item.extra);
-    if (type == "chat.photo" || type == "chat.gif" || type == "chat.doodle" || type == "chat.video.msg"
-        || item.messageType == "image" || item.messageType == "video") {
-        const QString rawCaption = content.isString() ? content.toString() : first(body, {"title", "description", "caption"});
-        item.text = Network::sanitizeMediaCaption(rawCaption, {item.mediaUrl, item.href});
-    }
+Models::MessageItem stored(const QJsonObject& wire, bool group, const Network::MessageContext& context, QString* preview) {
+    QString thread;
+    Models::MessageItem item = Network::MessageParser(context, wire, group).run(&thread, preview);
     const int pcType = wire.value("_zaloPcRecord").toObject().value("msgType").toInt();
-    if (type == "chat.undo" || type == "chat.delete.everyone" || pcType == 20 || pcType == -27) {
-        item.isRecalled = true;
-        const bool deleted = type == "chat.delete.everyone" || pcType == -27;
-        item.text = english ? QString::fromUtf8(deleted ? "Message deleted" : "Message recalled")
-                            : QString::fromUtf8(deleted ? "Tin nhắn đã bị xóa" : "Tin nhắn đã thu hồi");
-        item.messageType = QStringLiteral("text");
-        item.mediaUrl.clear(); item.href.clear(); item.fileSize = 0;
+    if (!item.isRecalled && (pcType == kPcUndoType || pcType == kPcDeletedType)) {
+        const bool deleted = pcType == kPcDeletedType;
+        Network::Detail::applyRecalled(&item, Network::recalledText(deleted, context.english()),
+                                       deleted ? QStringLiteral("delete") : QStringLiteral("undo"), true);
+        *preview = item.text;
     }
+    if (item.isRecalled) item.fileSize = 0;
+    Network::UrlPolicy::sanitizeRemoteReferences(&item.mediaUrl, &item.href, &item.extra);
+    if (item.messageType == "image" || item.messageType == "video")
+        item.text = Network::sanitizeMediaCaption(item.text, {item.mediaUrl, item.href});
     return item;
 }
 bool writeLine(QFile& file, const QJsonObject& row) {
@@ -212,6 +179,7 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
         return fail(error, QStringLiteral("Cannot create import database."));
     staging.bindOwner(uid);
     if (staging.ownerUid() != uid) return fail(error, QStringLiteral("Cannot bind import account."));
+    staging.setMetaValue(QStringLiteral("parse_version"), QString::number(Network::kMessageParseVersion));
     QHash<QString, Models::ConversationItem> conversations;
     if (!yyLines(extractedPath(directory, databasePath({}, uid, "zconversation")), cancel, [&](yyjson_val* row) {
         Models::ConversationItem c;
@@ -240,6 +208,7 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
         || !known.prepare(QStringLiteral("SELECT 1 FROM media_items WHERE url_hash = ? LIMIT 1")))
         return fail(error, QStringLiteral("Cannot prepare media staging."));
     if (!staging.beginBatch()) return fail(error, QStringLiteral("Cannot begin import batch."));
+    const Network::MessageContext context(uid, english);
     qint64 stagedMediaBytes = 0;
     int stagedMediaCount = 0;
     const bool imported = lines(extractedPath(directory, databasePath({}, uid, "zmessage")), cancel, validMessage, [&](const QJsonObject& source) {
@@ -252,7 +221,8 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
         if (group && conv.startsWith('g')) conv.remove(0, 1);
         if (conv.isEmpty()) return false;
         wire["idTo"] = group ? conv : recipient;
-        auto item = stored(wire, uid, english);
+        QString parsedPreview;
+        auto item = stored(wire, group, context, &parsedPreview);
         if (item.id.isEmpty()) return false;
         auto save = [&] { return staging.saveMessage(conv, item, wire, group); };
         const QString convKey = (group ? "g" : "") + conv;
@@ -264,10 +234,7 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
             static const QRegularExpression breaks(QStringLiteral("[\\r\\n\\x{2028}\\x{2029}]+"));
             c.lastTs = item.ts;
             QString preview = QString(item.text).replace(breaks, QStringLiteral(" "));
-            if (preview.isEmpty()) {
-                if (item.messageType == QLatin1String("image")) preview = QStringLiteral("[Hình ảnh]");
-                else if (item.messageType == QLatin1String("video")) preview = QStringLiteral("[Video]");
-            }
+            if (preview.isEmpty()) preview = parsedPreview;
             c.lastMessage = preview;
             c.timestampStr = item.timeStr;
         }

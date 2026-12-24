@@ -10,6 +10,7 @@
 #include <QJsonDocument>
 #include <QScopeGuard>
 #include "core/offline/pc_backup.h"
+#include "core/network/message_parser.h"
 #include "core/offline/offline_store.h"
 #include "core/offline/media_archive.h"
 #include "core/offline/data_transfer.h"
@@ -27,6 +28,59 @@ class TestPcTransfer : public QObject {
         return f.open(QIODevice::WriteOnly) && f.write(data) == data.size();
     }
 private slots:
+    void testImportedMessagesNeedNoSecondParse() {
+        using namespace Zalos::Core;
+        QTemporaryDir dir;
+        const QString root = dir.path();
+        auto record = [n = 7181097192000LL](const QString& type, const QJsonValue& message) mutable {
+            const QString id = QString::number(++n) + "_000";
+            return QJsonDocument(QJsonObject{{"msgId", id}, {"cliMsgId", QString::number(n)}, {"fromUid", "42"}, {"toUid", "42"},
+                {"msgType", 1}, {"originMsgType", type}, {"message", message}, {"dName", "Friend"},
+                {"sendDttm", QString::number(1700000000000LL + n % 1000)}}).toJson(QJsonDocument::Compact) + '\n';
+        };
+        QByteArray rows;
+        rows += record("webchat", "plain text");
+        rows += record("chat.voice", QJsonObject{{"href", "https://example.test/v.m4a"}, {"params", "{\"duration\":1200}"}});
+        rows += record("chat.recommended", QJsonObject{{"title", "Fixture link"}, {"href", "https://example.test/page"},
+                                                       {"action", "recommened.link"}, {"params", "{\"mediaTitle\":\"Page\"}"}});
+        rows += record("chat.recommended", QJsonObject{{"title", ""}, {"action", "recommened.misscall"}, {"params", "{\"calltype\":1}"}});
+        rows += record("chat.location.new", QJsonObject{{"title", ""}, {"params", "{\"latitude\":10.5,\"longitude\":106.5}"}});
+        rows += record("share.file", QJsonObject{{"title", "report"}, {"href", "https://example.test/f"},
+                                                 {"params", "{\"fileExt\":\"pdf\",\"fileSize\":\"9\"}"}});
+        rows += record("chat.webcontent", QJsonObject{{"title", "Fixture notice"}, {"href", ""}, {"params", "{\"type\":6}"}});
+        auto put = [](const QString& path, const QByteArray& bytes) {
+            QDir().mkpath(QFileInfo(path).absolutePath());
+            QFile f(path);
+            return f.open(QIODevice::WriteOnly) && f.write(bytes) == bytes.size();
+        };
+        QVERIFY(put(PcBackup::extractedPath(root, PcBackup::databasePath({}, "7", "zmessage")), rows));
+        QVERIFY(put(PcBackup::extractedPath(root, PcBackup::databasePath({}, "7", "zconversation")), "{\"userId\":\"42\",\"isGroup\":0}\n"));
+        std::atomic<bool> cancel{false};
+        QString error;
+        QVERIFY2(PcBackup::stageImport(root, "7", cancel, &error), qPrintable(error));
+        ZaloOfflineStore staged(QDir(root).filePath("offline.db"));
+        QCOMPARE(staged.metaValue("parse_version"), QString::number(Network::kMessageParseVersion));
+        const Network::MessageContext context("7", false);
+        qint64 after = 0;
+        QSet<QString> touched;
+        int parsed = 0;
+        staged.reparseStoredChunk([&](const QJsonObject& raw, bool group, Models::MessageItem* out) {
+            QString thread, preview;
+            *out = Network::MessageParser(context, raw, group).run(&thread, &preview);
+            ++parsed;
+            return true;
+        }, after, 100, touched);
+        QCOMPARE(parsed, 7);
+        QVERIFY2(touched.isEmpty(), "importing must store what the live parser shows");
+        QHash<QString, QString> types;
+        for (const auto& item : staged.loadMessages("42")) types.insert(item.messageType, item.text);
+        QCOMPARE(types.value("location"), QString::fromUtf8("Vị trí được chia sẻ"));
+        QCOMPARE(types.value("call"), QString::fromUtf8("Cuộc gọi video nhỡ"));
+        QCOMPARE(types.value("file"), QStringLiteral("report.pdf"));
+        QVERIFY(types.contains("link"));
+        QVERIFY(types.contains("system"));
+    }
+
     void backgroundMergeRunsInSlices() {
         QTemporaryDir tmp;
         auto text = [](const QString& id, const QString& sender, qint64 ts) {

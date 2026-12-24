@@ -443,7 +443,8 @@ set(ZALOS_APP_SOURCES
     src/core/network/zalo_client.h
     src/core/network/zalo_client.cpp
     src/core/network/zalo_client_messages.cpp
-    src/core/network/zalo_client_message_parser.cpp
+    src/core/network/message_parser.h
+    src/core/network/message_parser.cpp
     src/core/network/zalo_client_message_helpers.cpp
     src/core/network/zalo_client_threads.cpp
     src/core/network/zalo_client_sync.cpp

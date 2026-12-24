@@ -44,7 +44,7 @@ public:
 
     void setAppVersion(const QString& version) { m_appVersion = version; }
     static void setLanguage(const QString& language);
-    void setImportRefreshHook(std::function<void()> hook) { m_importRefreshHook = std::move(hook); }
+    void setImportRefreshHook(std::function<void(bool outdatedParses)> hook) { m_importRefreshHook = std::move(hook); }
     using AttachmentsRestoredHook = std::function<void(const QVector<ZaloOfflineStore::AttachmentCandidate>&)>;
     void setAttachmentsRestoredHook(AttachmentsRestoredHook hook) { m_attachmentsRestoredHook = std::move(hook); }
     using PcKeyResult = std::function<void(PcBackup::KeyPtr)>;
@@ -89,6 +89,7 @@ private:
         int messagesAdded{0};
         int conversationsAdded{0};
         int mediaAdded{0};
+        bool outdatedParses{false};
         QString error;
         QVector<ZaloOfflineStore::AttachmentCandidate> restored;
     };
@@ -111,7 +112,7 @@ private:
     ZaloOfflineStore* m_offlineStore{nullptr};
     MediaArchive* m_mediaArchive{nullptr};
     QString m_appVersion{QStringLiteral("1.7.2")};
-    std::function<void()> m_importRefreshHook;
+    std::function<void(bool)> m_importRefreshHook;
     AttachmentsRestoredHook m_attachmentsRestoredHook;
     PcKeyProvider m_pcKeyProvider;
     HiddenThreadsProvider m_hiddenThreads;

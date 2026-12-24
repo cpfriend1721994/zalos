@@ -417,7 +417,6 @@ public:
     Q_INVOKABLE void openContactAtRow(int row);
     Q_INVOKABLE void openConversationAtRow(int row);
     Offline::ZaloOfflineStore* offlineStore() const { return m_offlineStore; }
-    static constexpr int kCacheParseVersion = 9;
     ZaloApiClient* apiClient() const { return m_apiClient; }
 
 
@@ -787,7 +786,6 @@ public:
     Q_INVOKABLE QString linkifyText(const QString& text) const;
     static QUrl externalUrl(const QString& url);
     static QString forwardableLocalPath(const QString& mediaUrl);
-    static QString linkHrefOf(const QJsonObject& obj, const QJsonObject& params);
     Q_INVOKABLE QVariantMap qrModules(const QString& text) const;
     static bool isAppOnlyLink(const QString& url);
     Q_INVOKABLE QVariantList groupsForInvite(const QString& userId) const;
@@ -974,7 +972,7 @@ private Q_SLOTS:
     void onNetworkManagerChanged(const QString& interface, const QVariantMap& changed, const QStringList& invalidated);
 
 private:
-    friend class MessageParser;
+    friend class ClientMessageContext;
     friend class Views::NotificationCenterModel;
 
     struct Profile {
@@ -1058,7 +1056,6 @@ private:
     void loadAliases(int page = 1, QHash<QString, QString> collected = {});
     void applyAliases(const QHash<QString, QString>& complete);
     void applyGroupInfo(const QJsonObject& gridInfoMap);
-    void callLogItem(const QJsonObject& obj, bool missed, Models::MessageItem* item, QString* label) const;
     void resolveGroupMembers(const QString& groupId);
     QHash<QString, QJsonArray> deliveredCandidates(const QJsonArray& msgs, bool isGroup) const;
     void sendDeliveredReceipts(const QJsonArray& msgs, bool isGroup);
@@ -1151,8 +1148,6 @@ private:
     QSet<QString> ingestMiniProfiles(const QJsonValue& data);
     void handleIncomingMessages(const QJsonArray& messages, bool isGroup, bool isOld);
     Models::MessageItem toMessageItem(const QJsonObject& msg, bool isGroup, QString* threadId, QString* preview) const;
-    QString quotePreviewText(const QJsonObject& quote) const;
-    QString fillHighlights(const QString& text, const QJsonArray& highlights) const;
     static bool isQuietMessageType(const QString& msgType);
     void ensureConversation(const QString& threadId, bool isGroup);
     void applyProfileToConversation(const QString& id);
@@ -1236,7 +1231,6 @@ private:
     void runPhoneCardLookup();
     void setPhoneCard(const QVariantMap& card);
     void runStickerSuggestions();
-    static constexpr qint64 kMinPlausibleEpochMs = 946684800000LL;
     QSet<QString> m_seenSent;
     QSet<QString> m_seenInFlight;
     QHash<QString, qint64> m_typingUntil;

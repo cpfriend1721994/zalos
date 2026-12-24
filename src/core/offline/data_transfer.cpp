@@ -1,4 +1,5 @@
 #include "data_transfer.h"
+#include "core/network/message_parser.h"
 #include "network/background_job.h"
 #include "platform/storage_manager.h"
 
@@ -1071,6 +1072,17 @@ void DataTransfer::importArchive(const QString& resolved, const QString& accHash
     });
 }
 
+namespace {
+
+QString snapshotParseVersion(const QString& path) {
+    Db::Database db = Db::Database::open(path, Db::OpenMode::ReadOnly);
+    if (!db.isOpen()) return {};
+    Db::Query q(db);
+    return q.exec(QStringLiteral("SELECT value FROM meta WHERE key = 'parse_version';")) && q.next() ? q.textAt(0) : QString();
+}
+
+}
+
 DataTransfer::Source DataTransfer::currentSource() const {
     Source out;
     if (m_offlineStore && m_offlineStore->isDatabaseOpen()) {
@@ -1109,6 +1121,7 @@ DataTransfer::ImportOutcome DataTransfer::applyImport(const Source& target, cons
         options.cancel = &cancel;
         options.background = true;
         options.progress = scaled(0.0, 0.7);
+        out.outdatedParses = snapshotParseVersion(snapDb) != QString::number(Network::kMessageParseVersion);
         const auto merged = pc ? store->mergePcSnapshot(snapDb, options) : store->mergeFromSnapshot(snapDb, options);
         out.messagesAdded = merged.messagesAdded;
         out.conversationsAdded = merged.conversationsAdded;
@@ -1136,7 +1149,7 @@ void DataTransfer::finishImport(const ImportOutcome& outcome, const QString& own
     if (sameAccount) {
         if (outcome.mediaAdded > 0 && m_mediaArchive) m_mediaArchive->reloadAfterImport();
         const bool changed = outcome.messagesAdded > 0 || outcome.conversationsAdded > 0 || !outcome.restored.isEmpty();
-        if ((outcome.ok || changed) && m_importRefreshHook) m_importRefreshHook();
+        if ((outcome.ok || changed) && m_importRefreshHook) m_importRefreshHook(outcome.outdatedParses);
         if (m_attachmentsRestoredHook && !outcome.restored.isEmpty()) m_attachmentsRestoredHook(outcome.restored);
         if (outcome.ok || changed || outcome.mediaAdded > 0) refreshEstimateAsync();
     }

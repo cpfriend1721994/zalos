@@ -475,14 +475,14 @@ private slots:
     }
 
     void testLinkCardHrefFallbacks() {
-        QCOMPARE(ZaloClient::linkHrefOf(QJsonObject{{"href", "https://example.com/a"}}, {}), QStringLiteral("https://example.com/a"));
-        QCOMPARE(ZaloClient::linkHrefOf(QJsonObject{{"href", ""}}, QJsonObject{{"href", "https://vt.example.com/x"}}),
+        QCOMPARE(MessageParser::linkHrefOf(QJsonObject{{"href", "https://example.com/a"}}, {}), QStringLiteral("https://example.com/a"));
+        QCOMPARE(MessageParser::linkHrefOf(QJsonObject{{"href", ""}}, QJsonObject{{"href", "https://vt.example.com/x"}}),
                  QStringLiteral("https://vt.example.com/x"));
-        QCOMPARE(ZaloClient::linkHrefOf(QJsonObject{{"title", "Xem https://m.example.com/watch?v=1."}}, {}),
+        QCOMPARE(MessageParser::linkHrefOf(QJsonObject{{"title", "Xem https://m.example.com/watch?v=1."}}, {}),
                  QStringLiteral("https://m.example.com/watch?v=1"));
-        QCOMPARE(ZaloClient::linkHrefOf(QJsonObject{{"description", "www.example.com/p"}}, {}),
+        QCOMPARE(MessageParser::linkHrefOf(QJsonObject{{"description", "www.example.com/p"}}, {}),
                  QStringLiteral("https://www.example.com/p"));
-        QVERIFY(ZaloClient::linkHrefOf(QJsonObject{{"title", "Fixture"}}, {}).isEmpty());
+        QVERIFY(MessageParser::linkHrefOf(QJsonObject{{"title", "Fixture"}}, {}).isEmpty());
     }
 
     void testExternalLaunchEnvironmentDropsBundledRuntime() {

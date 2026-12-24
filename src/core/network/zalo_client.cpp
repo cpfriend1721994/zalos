@@ -451,11 +451,11 @@ void ZaloClient::wireServices() {
         for (const auto& item : restored)
             m_messageModel->setAttachment(item.convId, item.messageId, item.mediaUrl, item.href, item.fileSize);
     });
-    m_dataTransfer->setImportRefreshHook([this]() {
+    m_dataTransfer->setImportRefreshHook([this](bool outdatedParses) {
         if (!m_offlineStore || !m_offlineStore->isDatabaseOpen()) return;
         hydrateProfilesFromStore();
         hydrateConversations();
-        m_offlineStore->setMetaValue(QStringLiteral("parse_version"), QStringLiteral("0"));
+        if (outdatedParses) m_offlineStore->setMetaValue(QStringLiteral("parse_version"), QStringLiteral("0"));
         migrateCachedParses();
         if (!m_currentConvId.isEmpty()) {
             m_cacheMerged.remove(m_currentConvId);

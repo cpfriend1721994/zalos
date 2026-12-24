@@ -1,6 +1,6 @@
+#include "message_parser.h"
+
 #include "epoch_time.h"
-#include "network/bank_directory.h"
-#include "network/sticker_store.h"
 #include "network/url_policy.h"
 #include "zalo_client_internal.h"
 #include "poll_board.h"
@@ -69,7 +69,12 @@ QString firstStringOf(const QJsonObject& o, std::initializer_list<const char*> k
 
 }
 
-QString ZaloClient::quotePreviewText(const QJsonObject& quote) const {
+QString recalledText(bool deleted, bool english) {
+    if (english) return deleted ? QStringLiteral("Message deleted") : QStringLiteral("Message recalled");
+    return deleted ? QStringLiteral("Tin nhắn đã bị xóa") : QStringLiteral("Tin nhắn đã thu hồi");
+}
+
+QString MessageParser::quotePreviewText(const QJsonObject& quote) const {
     const QString type = quoteTypeOf(quote);
     const QJsonValue msgVal = quote.value(QLatin1String("msg"));
     const QString msgRaw = msgVal.isString() ? msgVal.toString().trimmed() : QString();
@@ -132,8 +137,8 @@ QString ZaloClient::quotePreviewText(const QJsonObject& quote) const {
                                                                                      : L("[Tệp đính kèm]", "[Attachment]");
 }
 
-void ZaloClient::callLogItem(const QJsonObject& obj, bool missed, Models::MessageItem* item, QString* label) const {
-    const QJsonObject params = parseNestedJsonObject(obj.value(QLatin1String("params")));
+void MessageParser::callLogItem(bool missed) {
+    const QJsonObject& params = objParams;
     const int ct = params.contains("calltype") ? params.value("calltype").toInt() : params.value("callType").toInt();
     const bool video = (ct == 1 || ct == 3 || ct == 6 || params.value("video").toBool() || params.value("isVideo").toBool());
     const bool hasCallerFlag = params.contains("isCaller") || params.contains("is_caller");
@@ -142,20 +147,20 @@ void ZaloClient::callLogItem(const QJsonObject& obj, bool missed, Models::Messag
         : (jsonStringIs(obj.value("action"), QLatin1StringView("recommened.calling")));
     const int seconds = params.contains("duration") ? params.value("duration").toInt()
                                                     : obj.value("duration").toInt();
-    item->messageType = QStringLiteral("call");
+    item.messageType = QStringLiteral("call");
     if (missed) {
         if (outgoing) {
-            item->text = seconds == 0
+            item.text = seconds == 0
                 ? (video ? L("Cuộc gọi video đi đã hủy", "Canceled outgoing video call")
                          : L("Cuộc gọi thoại đi đã hủy", "Canceled outgoing voice call"))
                 : (video ? L("Cuộc gọi video đi không được trả lời", "Unanswered outgoing video call")
                          : L("Cuộc gọi thoại đi không được trả lời", "Unanswered outgoing voice call"));
         } else {
-            item->text = video ? L("Cuộc gọi video nhỡ", "Missed video call")
+            item.text = video ? L("Cuộc gọi video nhỡ", "Missed video call")
                                : L("Cuộc gọi thoại nhỡ", "Missed voice call");
         }
     } else {
-        item->text = outgoing ? (video ? L("Cuộc gọi video đi", "Outgoing video call") : L("Cuộc gọi thoại đi", "Outgoing voice call"))
+        item.text = outgoing ? (video ? L("Cuộc gọi video đi", "Outgoing video call") : L("Cuộc gọi thoại đi", "Outgoing voice call"))
                               : (video ? L("Cuộc gọi video đến", "Incoming video call") : L("Cuộc gọi thoại đến", "Incoming voice call"));
     }
     QString duration;
@@ -163,107 +168,73 @@ void ZaloClient::callLogItem(const QJsonObject& obj, bool missed, Models::Messag
         duration = seconds >= 60 ? L("%1 phút %2 giây", "%1 min %2 s").arg(seconds / 60).arg(seconds % 60)
                                  : L("%1 giây", "%1 s").arg(seconds);
     }
-    item->extra = {{"video", video}, {"missed", missed}, {"outgoing", outgoing}, {"seconds", seconds},
+    item.extra = {{"video", video}, {"missed", missed}, {"outgoing", outgoing}, {"seconds", seconds},
                    {"duration", duration}};
-    *label = "[" + item->text + "]";
+    label = "[" + item.text + "]";
 }
 
-class MessageParser {
-public:
-    MessageParser(const ZaloClient& client, const QJsonObject& msg, bool isGroup)
-        : c(client), msg(msg), isGroup(isGroup), english(client.m_appLanguage == QLatin1String("en")) {}
+QString MessageParser::unsupportedText() const {
+    return L("Tin nhắn chưa hỗ trợ hiển thị trên phiên bản hiện tại", "This message isn't supported in the current version");
+}
 
-    Models::MessageItem run(QString* threadIdOut, QString* preview) {
-        parseHeader();
-        *threadIdOut = threadId;
-        decodeContent();
-        dispatch();
-        finalize(preview);
-        return std::move(item);
+QString MessageParser::linkHrefOf(const QJsonObject& obj, const QJsonObject& params) {
+    static const QRegularExpression url(QStringLiteral(R"((?:https?://|www\.)[^\s<>"']+)"),
+                                        QRegularExpression::CaseInsensitiveOption);
+    QString href = pickString(obj, {"href", "url", "link"});
+    if (href.isEmpty()) href = pickString(params, {"href", "url", "link", "src", "mediaUrl"});
+    if (href.isEmpty()) {
+        for (const QString& text : {obj.value(QLatin1String("title")).toString(),
+                                    obj.value(QLatin1String("description")).toString(),
+                                    params.value(QLatin1String("mediaTitle")).toString()}) {
+            const QRegularExpressionMatch m = url.match(text);
+            if (m.hasMatch()) {
+                href = m.captured(0);
+                break;
+            }
+        }
     }
+    while (!href.isEmpty() && QStringLiteral(".,;:!?)]}").contains(href.back())) href.chop(1);
+    if (href.startsWith(QLatin1String("www."), Qt::CaseInsensitive)) href.prepend(QStringLiteral("https://"));
+    return href;
+}
 
-private:
-    using Handler = bool (MessageParser::*)();
-
-    struct WebContent {
-        QString title;
-        QString href;
-        QString localized;
-        QString templateId;
-        QJsonObject custom;
-        int webType{0};
-        QString mainTitle;
-        QString mainDesc;
-        QString mainImg;
-        QString mainButtonLabel;
-        QString mainButtonUrl;
-    };
-
-    void parseHeader();
-    void parseQuote();
-    void parseUrgency();
-    void parseSender();
-    void decodeContent();
-    void dispatch();
-    void finalize(QString* preview);
-
-    bool applyStyles(const QJsonObject& props);
-    void applyPropertyExtStyle();
-    bool handleText();
-    bool handleRtf();
-    bool handleActionList();
-    bool handlePhoto();
-    bool handleSharedFile();
-    bool handleSticker();
-    bool handleVoice();
-    bool handleVideo();
-    bool handleLocation();
-    bool handleEcard();
-    bool handleListAction();
-    bool handleWebContent();
-    void webBankCard(const WebContent& w);
-    void webBirthday(const WebContent& w);
-    void webLinkTemplate(const WebContent& w);
-    void webMainContentCard(const WebContent& w);
-    QJsonObject mainContentOf() const;
-    void webLocalizedNotice(const WebContent& w);
-    void webFallback(const WebContent& w);
-    bool handleTodo();
-    bool handleRecommended();
-    void recommendedCard();
-    void recommendedLink();
-    QString linkThumb() const;
-    QString linkSummary(const QString& title) const;
-    bool handlePoll();
-    bool handleContact();
-    void handleUnknown();
-    bool isRecommendedType() const {
-        return type == QLatin1String("chat.recommended") || type == QLatin1String("chat.link");
+QString MessageParser::fillHighlights(const QString& text, const QJsonArray& highlights) const {
+    static const QRegularExpression placeholder(QStringLiteral("%(\\d+)\\$s"));
+    if (!text.contains(QLatin1Char('%'))) return text;
+    QString out;
+    qsizetype last = 0;
+    auto it = placeholder.globalMatch(text);
+    while (it.hasNext()) {
+        const QRegularExpressionMatch m = it.next();
+        out += text.mid(last, m.capturedStart() - last);
+        last = m.capturedEnd();
+        const int index = m.captured(1).toInt() - 1;
+        if (index < 0 || index >= highlights.size()) continue;
+        const QJsonObject h = highlights.at(index).toObject();
+        const QString uid = idOf(h.value("uid"));
+        QString name;
+        if (!uid.isEmpty() && uid == c.myUid()) name = L("Bạn", "You");
+        if (name.isEmpty() && !uid.isEmpty()) name = c.displayName(uid);
+        if (name.isEmpty()) name = h.value("dpn").toString();
+        out += name;
     }
-    QString L(const QString& vi, const QString& en) const { return c.L(vi, en); }
-    QString unsupportedText() const {
-        return L("Tin nhắn chưa hỗ trợ hiển thị trên phiên bản hiện tại", "This message isn't supported in the current version");
-    }
+    out += text.mid(last);
+    return out.simplified();
+}
 
-    const ZaloClient& c;
-    const QJsonObject& msg;
-    const bool isGroup;
-    const bool english;
-    Models::MessageItem item;
-    QString threadId;
-    QString uidFrom;
-    QString type;
-    QJsonValue content;
-    QJsonObject obj;
-    QJsonObject objParams;
-    QJsonObject propertyExt;
-    QString label;
-};
+Models::MessageItem MessageParser::run(QString* threadIdOut, QString* preview) {
+    parseHeader();
+    *threadIdOut = threadId;
+    decodeContent();
+    dispatch();
+    finalize(preview);
+    return std::move(item);
+}
 
 void MessageParser::parseHeader() {
     uidFrom = idOf(msg.value("uidFrom"));
     const QString idTo = idOf(msg.value("idTo"));
-    const bool isSelf = uidFrom == "0" || (!c.m_myUid.isEmpty() && uidFrom == c.m_myUid);
+    const bool isSelf = uidFrom == "0" || (!c.myUid().isEmpty() && uidFrom == c.myUid());
     threadId = isGroup ? idTo : (isSelf ? idTo : uidFrom);
 
     item.id = idOf(msg.value("msgId"));
@@ -273,10 +244,10 @@ void MessageParser::parseHeader() {
     propertyExt = parseNestedJsonObject(msg.value("propertyExt"));
     parseUrgency();
     item.ts = msg.value("ts").toVariant().toLongLong();
-    item.timeStr = item.ts >= ZaloClient::kMinPlausibleEpochMs ? QDateTime::fromMSecsSinceEpoch(item.ts).toString("HH:mm") : QString();
+    item.timeStr = item.ts >= kMinPlausibleEpochMs ? QDateTime::fromMSecsSinceEpoch(item.ts).toString("HH:mm") : QString();
     item.isMine = isSelf;
     item.status = isSelf ? QStringLiteral("sent") : QString();
-    item.senderId = isSelf ? c.m_myUid : uidFrom;
+    item.senderId = isSelf ? c.myUid() : uidFrom;
     parseSender();
 }
 
@@ -292,17 +263,17 @@ void MessageParser::parseQuote() {
     }
     const QString owner = idOf(quote.value("ownerId"));
     QString qSender;
-    if (!c.m_myUid.isEmpty() && owner == c.m_myUid) {
+    if (!c.myUid().isEmpty() && owner == c.myUid()) {
         qSender = L("Bạn", "You");
     } else {
-        qSender = c.displayNameOf(owner);
+        qSender = c.displayName(owner);
         if (qSender.isEmpty()) qSender = quote.value("fromD").toString();
     }
     item.quoteSender = qSender;
-    item.quoteText = c.quotePreviewText(quote);
+    item.quoteText = quotePreviewText(quote);
     if ((item.quoteText == L("[Tin nhắn]", "[Message]") || item.quoteText == L("[Tệp đính kèm]", "[Attachment]"))
         && !item.quoteMsgId.isEmpty()) {
-        const Models::MessageItem original = c.m_messageModel->message(threadId, item.quoteMsgId);
+        const Models::MessageItem original = c.storedMessage(threadId, item.quoteMsgId);
         if (!original.id.isEmpty() && !original.isRecalled) {
             if (original.messageType == QLatin1String("image")) item.quoteText = L("[Hình ảnh]", "[Photo]");
             else if (original.messageType == QLatin1String("video")) item.quoteText = L("[Video]", "[Video]");
@@ -323,13 +294,12 @@ void MessageParser::parseUrgency() {
 
 void MessageParser::parseSender() {
     if (item.isMine) return;
-    const auto known = c.m_users.constFind(item.senderId);
-    const bool isKnown = known != c.m_users.cend();
-    const QString senderName = isKnown ? known->name : QString();
-    const QString alias = c.m_aliases.value(item.senderId);
+    const std::optional<QString> known = c.knownName(item.senderId);
+    const QString senderName = known.value_or(QString());
+    const QString alias = c.alias(item.senderId);
     const QString dName = msg.value("dName").toString();
     if (!alias.isEmpty()) item.senderName = alias;
-    else if (!isKnown || (!dName.isEmpty() && dName != senderName)) item.senderName = dName.isEmpty() ? senderName : dName;
+    else if (!known || (!dName.isEmpty() && dName != senderName)) item.senderName = dName.isEmpty() ? senderName : dName;
 }
 
 void MessageParser::decodeContent() {
@@ -460,7 +430,7 @@ bool MessageParser::handleActionList() {
             : (!objParams.value(QLatin1String("highLights")).toArray().isEmpty()
                    ? objParams.value(QLatin1String("highLights")).toArray()
                    : objParams.value(QLatin1String("customMsg")).toObject().value(QLatin1String("highLightsV2")).toArray());
-        localized = c.fillHighlights(localized, hl);
+        localized = fillHighlights(localized, hl);
     }
     QString text = localized.trimmed();
     if (text.isEmpty()) text = obj.value(QLatin1String("title")).toString().trimmed();
@@ -516,7 +486,7 @@ bool MessageParser::handleSharedFile() {
 bool MessageParser::handleSticker() {
     if (type != QLatin1String("chat.sticker")) return false;
     item.messageType = QStringLiteral("sticker");
-    const QVariantMap info = c.m_stickerStore->info(idOf(obj.value("id")));
+    const QVariantMap info = c.stickerInfo(idOf(obj.value("id")));
     if (!info.isEmpty()) {
         item.mediaUrl = info.value("url").toString();
         item.extra.insert("sticker", info);
@@ -598,7 +568,7 @@ bool MessageParser::handleEcard() {
         }
     }
     const QString title = obj.value("title").toString();
-    const QString who = c.resolvedSenderName(item);
+    const QString who = c.senderName(item);
     if (ecardType == QLatin1String("1") && !who.isEmpty()) {
         item.text = L("Hôm nay là sinh nhật của %1", "Today is %1's birthday").arg(who);
     } else {
@@ -659,7 +629,7 @@ bool MessageParser::handleWebContent() {
     QString localized = customMsg.value(english ? "en" : "vi").toString();
     if (localized.isEmpty()) localized = customMsg.value("en").toString();
     if (localized.isEmpty()) localized = customMsg.value("vi").toString();
-    w.localized = localizedServerNotice(c.fillHighlights(localized, w.custom.value("highLightsV2").toArray()), english);
+    w.localized = localizedServerNotice(fillHighlights(localized, w.custom.value("highLightsV2").toArray()), english);
     w.templateId = objParams.value("item").toObject().value("zinstantdata_id").toString();
     w.webType = objParams.value("type").toVariant().toInt();
     const QJsonObject mainBody = mainContentOf();
@@ -708,7 +678,7 @@ void MessageParser::webBankCard(const WebContent& w) {
     BankCardFields card = extractBankCardFields(rootObj, item.text);
     if (card.binBank <= 0) {
         const BankCatalog::BankHint named = BankCatalog::bankInText(
-            QString::fromUtf8(QJsonDocument(rootObj).toJson(QJsonDocument::Compact)), c.m_bankDirectory->banks());
+            QString::fromUtf8(QJsonDocument(rootObj).toJson(QJsonDocument::Compact)), c.banks());
         card.binBank = named.bin;
         if (card.bankName.isEmpty()) card.bankName = named.bankName;
     }
@@ -730,7 +700,7 @@ void MessageParser::webBankCard(const WebContent& w) {
 
 void MessageParser::webBirthday(const WebContent& w) {
     item.messageType = QStringLiteral("ecard");
-    const QString who = c.resolvedSenderName(item);
+    const QString who = c.senderName(item);
     item.text = !w.localized.isEmpty() ? w.localized
               : (!who.isEmpty() ? L("Hôm nay là sinh nhật của %1", "Today is %1's birthday").arg(who)
                                 : (w.title.isEmpty() ? L("Sinh nhật", "Birthday") : w.title));
@@ -867,17 +837,17 @@ bool MessageParser::handleRecommended() {
     if (!isRecommendedType()) return false;
     const QJsonValue action = obj.value("action");
     if (jsonStringIs(action, QLatin1StringView("recommened.misscall"))) {
-        c.callLogItem(obj, true, &item, &label);
+        callLogItem(true);
     } else if (jsonStringIs(action, QLatin1StringView("recommened.calltime"))
                || jsonStringIs(action, QLatin1StringView("recommened.calling"))
                || jsonStringIs(action, QLatin1StringView("recommened.receivecall"))) {
-        c.callLogItem(obj, false, &item, &label);
+        callLogItem(false);
     } else if (jsonStringIs(action, QLatin1StringView("recommened.user"))
                || jsonStringIs(action, QLatin1StringView("recommened.vip"))) {
         recommendedCard();
     } else if (isGroupCallStartTitle(obj.value("title").toString())) {
         applyGroupCallCard(item, label, false, english, idOf(objParams.value(QLatin1String("callId"))),
-                           item.isMine ? c.m_myUid : uidFrom,
+                           item.isMine ? c.myUid() : uidFrom,
                            objParams.value(QLatin1String("type")).toInt() == 1);
     } else {
         recommendedLink();
@@ -920,7 +890,7 @@ QString MessageParser::linkSummary(const QString& title) const {
 
 void MessageParser::recommendedLink() {
     const QString title = displayServerText(localizedServerNotice(obj.value("title").toString(), english));
-    const QString href = ZaloClient::linkHrefOf(obj, objParams);
+    const QString href = linkHrefOf(obj, objParams);
     const QString mediaTitle = objParams.value(QLatin1String("mediaTitle")).toString().trimmed();
     const QString src = objParams.value(QLatin1String("src")).toString().trimmed();
     item.messageType = QStringLiteral("link");
@@ -945,7 +915,7 @@ bool MessageParser::handlePoll() {
     if (pollId <= 0) pollId = objParams.value("pollId").toVariant().toLongLong();
     if (pollId <= 0) pollId = objParams.value("poll_id").toVariant().toLongLong();
     item.pollData = QVariantMap{{"poll_id", pollId}, {"question", item.text}, {"loaded", false}};
-    if (pollId > 0 && c.m_polls->contains(pollId)) item.pollData = c.m_polls->view(pollId);
+    if (const QVariantMap view = pollId > 0 ? c.pollView(pollId) : QVariantMap(); !view.isEmpty()) item.pollData = view;
     const bool created = action.isEmpty() || action == QLatin1String("create");
     const QJsonObject templates = objParams.value("msg").toObject();
     QString vi = templates.value("vi").toString();
@@ -972,9 +942,9 @@ bool MessageParser::handleContact() {
     item.messageType = QStringLiteral("card");
     const QString uid = idOf(obj.value("contactUid"));
     QString cName = obj.value("contactName").toString();
-    if (cName.isEmpty()) cName = c.displayNameOf(uid);
+    if (cName.isEmpty()) cName = c.displayName(uid);
     item.text = cName.isEmpty() ? L("Danh thiếp", "Contact card") : cName;
-    item.mediaUrl = c.m_users.value(uid).avatar;
+    item.mediaUrl = c.avatar(uid);
     item.extra = {{"uid", uid}, {"phone", obj.value("phone").toVariant().toString()},
                   {"qrCodeUrl", obj.value("qrCodeUrl").toString()}};
     label = L("[Danh thiếp] ", "[Contact Card] ") + item.text;
@@ -992,7 +962,7 @@ void MessageParser::handleUnknown() {
 void MessageParser::finalize(QString* preview) {
     if (type == QLatin1String("chat.undo") || type == QLatin1String("chat.delete.everyone")) {
         const bool undo = type == QLatin1String("chat.undo");
-        applyRecalled(&item, undo ? L("Tin nhắn đã thu hồi", "Message recalled") : L("Tin nhắn đã bị xóa", "Message deleted"),
+        applyRecalled(&item, recalledText(!undo, english),
                       undo ? QStringLiteral("undo") : QStringLiteral("delete"), true);
         label = item.text;
     }
@@ -1045,10 +1015,6 @@ void MessageParser::finalize(QString* preview) {
     if (!item.seenUids.isEmpty() && item.isMine && item.status.isEmpty()) item.status = QStringLiteral("seen");
 
     if (!item.isMine) UrlPolicy::sanitizeRemoteReferences(&item.mediaUrl, &item.href, &item.extra);
-}
-
-Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGroup, QString* threadId, QString* preview) const {
-    return MessageParser(*this, msg, isGroup).run(threadId, preview);
 }
 
 }
