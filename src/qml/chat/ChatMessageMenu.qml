@@ -41,7 +41,9 @@ ZPopupMenu {
     readonly property bool isBankCardSavable: messageMenu.messageType === "bankcard"
                                               && (messageMenu.messageBankAccount !== "" || messageMenu.messageBankBin > 0)
     readonly property bool canTranslate: ZaloClient.translator.enabled && messageMenu.canCopy
-                                         && messageMenu.messageType === "text" && messageMenu.messageText !== ""
+                                         && (messageMenu.messageType === "text" || messageMenu.messageType === "image"
+                                             || messageMenu.messageType === "video" || messageMenu.messageType === "link")
+                                         && messageMenu.messageText !== ""
     readonly property bool isTranslated: ZaloClient.translator.revision >= 0
                                          && ZaloClient.translator.stateOf(messageMenu.msgId) === "done"
     readonly property bool hasMapSubmenu: messageMenu.messageType === "location" && messageMenu.messageHasCoords
