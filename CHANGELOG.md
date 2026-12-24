@@ -11,10 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Noise Suppression in Calls:** the call device menu has a new "Khử tiếng ồn" switch under "Tự động điều chỉnh". It is off by default and can be changed during a call.
 - **Translate Captions and Links:** "Dịch" in the right-click menu now also works on the caption of a photo or video and on link messages. The translation appears under the message, the same as for text messages.
 
 ### Changed
 
+- **Marking Many Chats as Read:** "mark all as read", marking a label as read and the notification button now also tell the other side you have seen chats you had not opened yet, unless you turned that off.
 - **Translation Fallback:** when Google's main translation service fails or limits requests, Zalos now tries the backup service right away and keeps using it until that one fails too.
 - **Icons for Label Badges:** in Settings → Navigation bar, "Hiển thị bên trong thẻ" shows the tag and category options as icons instead of text.
 - **Status Icon Colour:** the icon in front of a profile's status now has the same colour as the status text.
@@ -22,6 +24,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Optimized
 
+- **Lighter Startup:** the right-click menus, the side bar menus and the welcome slides are now created only when you first use them, which roughly halves what Zalos builds at start.
+- **Faster Search and Lists:** searching in the forward window now filters the list instead of rebuilding it, and contacts, mentions, shared files and people search do less repeated work.
+- **Less Work During Video Calls:** without graphics acceleration, video is no longer prepared while the window is hidden or minimized. Your screen share preview now updates at the same 10 frames per second that is sent.
+- **Quieter Calls in the Background:** the audio troubleshooting tools now run only when the call actually has a sound problem, not every few seconds.
+- **Faster Automatic Media Saving:** picking the next file to save no longer goes through the whole waiting list.
 - **Less Memory in the Chat List and Chats:** swipe buttons, the notification panel and the text formatting bar are now created only when you use them, and Zalos keeps fewer viewed pictures in memory. Pictures you scroll back to are read again from disk.
 - **AppImage Uses About 50 MB Less Memory:** the helper process that runs beside Zalos in the AppImage now takes about 16 MB instead of 67 MB. The download is about 2 MB larger.
 - **Lighter Scrolling in Chats:** Zalos now builds only the parts of a message that you can see. In our measurements, text messages take about 28% less processor time and 35% less memory while scrolling, and photo albums and group notices save more.
@@ -33,6 +40,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Mark as Read Skipped Unopened Chats:** chats you had not opened since starting Zalos could show as unread again, or on your other devices, after you marked them as read.
+- **Esc Not Closing Some Windows:** Esc now closes dialogs such as the label members window.
+- **Some Photos and Files Not Saved Automatically:** items stored on two more Zalo download servers are now saved.
 - **Chat Not at the Bottom After Switching:** switching to another conversation right after scrolling to the newest message, or scrolling up in another conversation before coming back, could leave a conversation away from its newest message or at an old position. A conversation you left at the bottom now reopens at the bottom.
 - **Lost Network Not Noticed With a VPN On:** when Wi-Fi or the cable dropped while a VPN stayed on, Zalos could keep showing as connected for over a minute. It now checks the connection as soon as the network changes, and reconnects sooner when the network returns.
 - **Black Band on the Ended Call Screen:** a black strip no longer appears behind the red button when a call ends.
