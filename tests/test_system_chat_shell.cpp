@@ -526,8 +526,12 @@ private slots:
         client.contactModel()->setCategoryFilter("friends");
 
         client.setCurrentNavigationTab("messages");
+        QObject* rail = window->findChild<QObject*>("navigationRail");
+        QVERIFY(rail != nullptr);
+        QVERIFY(QMetaObject::invokeMethod(rail, "accountMenuPopup"));
         auto accountMenu = window->findChild<QObject*>("accountMenu");
-        if (accountMenu) {
+        QVERIFY(accountMenu != nullptr);
+        {
             QMetaObject::invokeMethod(accountMenu, "open");
             TestSupport::waitForUiSettled(window, 200);
             window->grabWindow().save(ZALOS_BUILD_DIR "/test_settings_popup.png");

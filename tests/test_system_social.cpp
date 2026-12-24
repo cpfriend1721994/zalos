@@ -1699,6 +1699,39 @@ private slots:
         QCOMPARE(api.count(QStringLiteral("/api/social/group/members")), 4);
     }
 
+    void testEscapeClosesLabelMembersDialog() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setInterfaceScalePercent(100);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.labels()->applyServer(QJsonObject{{"version", 1}, {"labelData", QJsonArray{
+            QJsonObject{{"id", 1}, {"text", "Fixture A"}, {"color", "#D91B1B"}, {"offset", 0}, {"conversations", QJsonArray{}}}}}});
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 680);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+
+        client.ui()->setLabelMembers(1);
+        QTRY_VERIFY(window->findChild<QObject*>(QStringLiteral("labelMembersDialog")) != nullptr);
+        QObject* dialog = window->findChild<QObject*>(QStringLiteral("labelMembersDialog"));
+        QTRY_VERIFY(dialog->property("activeFocus").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(client.ui()->labelMembersId(), 0);
+    }
+
     void testConversationMuteOptionsLiveInASubmenu() {
         ZaloClient client;
         ThemeManager themeMgr;
@@ -1721,6 +1754,7 @@ private slots:
 
         QObject* menus = nullptr;
         QTRY_VERIFY_WITH_TIMEOUT((menus = window->findChild<QObject*>(QStringLiteral("conversationContextMenus"))) != nullptr, 3000);
+        QVERIFY(window->findChild<QObject*>(QStringLiteral("selectManyRow")) == nullptr);
         QVERIFY(QMetaObject::invokeMethod(menus, "openConvMenu",
             Q_ARG(QString, QStringLiteral("u-peer")), Q_ARG(bool, false), Q_ARG(bool, false), Q_ARG(bool, false),
             Q_ARG(int, 0), Q_ARG(bool, false), Q_ARG(double, 120.0), Q_ARG(double, 120.0)));
@@ -1728,16 +1762,17 @@ private slots:
         QObject* selectManyRow = window->findChild<QObject*>(QStringLiteral("selectManyRow"));
         QVERIFY(selectManyRow != nullptr && selectManyRow->property("visible").toBool());
         QObject* parentRow = window->findChild<QObject*>(QStringLiteral("muteParentRow"));
-        QObject* subMenu = window->findChild<QObject*>(QStringLiteral("muteSubMenu"));
-        QObject* labelSub = window->findChild<QObject*>(QStringLiteral("labelSubMenu"));
-        QVERIFY(parentRow != nullptr && subMenu != nullptr && labelSub != nullptr);
+        QVERIFY(parentRow != nullptr);
         QTRY_VERIFY(parentRow->property("visible").toBool());
         QVERIFY(parentRow->property("hasSubmenu").toBool());
-        QVERIFY(!subMenu->property("visible").toBool());
+        QVERIFY(window->findChild<QObject*>(QStringLiteral("muteSubMenu")) == nullptr);
 
         QVERIFY(QMetaObject::invokeMethod(parentRow, "triggered"));
+        QObject* subMenu = window->findChild<QObject*>(QStringLiteral("muteSubMenu"));
+        QVERIFY(subMenu != nullptr);
         QTRY_VERIFY(subMenu->property("opened").toBool());
-        QVERIFY(!labelSub->property("visible").toBool());
+        QObject* labelSub = window->findChild<QObject*>(QStringLiteral("labelSubMenu"));
+        QVERIFY(labelSub == nullptr || !labelSub->property("visible").toBool());
         auto* content = subMenu->property("contentItem").value<QQuickItem*>();
         QVERIFY(content != nullptr);
         QStringList labels;

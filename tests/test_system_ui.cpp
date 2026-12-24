@@ -26,6 +26,50 @@ private slots:
     void init() { systemTestPerTest(); }
     void cleanupTestCase() { systemTestTeardown(); }
 
+    void testStartupObjectCount() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setInterfaceScalePercent(100);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        const qint64 heapBefore = heapInUse();
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 680);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        TestSupport::waitForUiSettled(window, 500);
+        std::function<int(QQuickItem*)> visual = [&](QQuickItem* item) {
+            int n = 1;
+            for (QQuickItem* c : item->childItems()) n += visual(c);
+            return n;
+        };
+        const int objects = int(window->findChildren<QObject*>().size());
+        qInfo("[startup] visual items %d, QObjects %d, heap +%lld KiB", visual(window->contentItem()),
+              objects, (heapInUse() - heapBefore) / 1024);
+        QVERIFY2(objects < 2000, qPrintable(QStringLiteral("startup builds too many objects: %1").arg(objects)));
+
+        auto* art = window->findChild<QQuickItem*>(QStringLiteral("welcomeIllustration"));
+        QVERIFY(art != nullptr);
+        QCOMPARE(art->childItems().size(), qsizetype(1));
+        auto* splash = window->findChild<QObject*>(QStringLiteral("startupSplashLoader"));
+        QVERIFY(splash != nullptr);
+        QVERIFY(splash->property("item").value<QObject*>() == nullptr);
+        for (const char* name : {"selectManyRow", "bulkExitRow", "muteSubMenu", "labelSubMenu", "bulkDeleteConfirm",
+                                 "accountMenu", "snipMenu", "bizMenu", "labelFolderMenu", "labelRemoveConfirm"})
+            QVERIFY2(window->findChild<QObject*>(QLatin1String(name)) == nullptr, name);
+    }
+
     void testSystemFontFamilyFromSpec() {
         using Zalos::Core::Platform::ThemeManager;
         QCOMPARE(ThemeManager::familyFromFontSpec("Ubuntu Medium 12"), QString("Ubuntu"));

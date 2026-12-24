@@ -298,83 +298,86 @@ T.ApplicationWindow {
         mainWindow.requestActivate();
     }
 
-    Rectangle {
-        id: startupSplash
+    Loader {
+        objectName: "startupSplashLoader"
         anchors.fill: parent
-        color: ThemeManager.backgroundColor
-        visible: ZaloClient.isRestoringSession && !ZaloClient.isLoggedIn && !ZaloClient.isOfflineMode
         z: 999
+        active: ZaloClient.isRestoringSession && !ZaloClient.isLoggedIn && !ZaloClient.isOfflineMode
+        sourceComponent: Rectangle {
+            id: startupSplash
+            color: ThemeManager.backgroundColor
 
-        ColumnLayout {
-            anchors.centerIn: parent
-            spacing: 16
+            ColumnLayout {
+                anchors.centerIn: parent
+                spacing: 16
 
-            Image {
-                Layout.alignment: Qt.AlignHCenter
-                source: "qrc:/Zalos/assets/icons/zalos.svg"
-                sourceSize.width: Math.ceil(80 * Screen.devicePixelRatio)
-                sourceSize.height: Math.ceil(80 * Screen.devicePixelRatio)
-                width: 80
-                height: 80
-                smooth: true
+                Image {
+                    Layout.alignment: Qt.AlignHCenter
+                    source: "qrc:/Zalos/assets/icons/zalos.svg"
+                    sourceSize.width: Math.ceil(80 * Screen.devicePixelRatio)
+                    sourceSize.height: Math.ceil(80 * Screen.devicePixelRatio)
+                    width: 80
+                    height: 80
+                    smooth: true
 
-                SequentialAnimation on scale {
-                    running: startupSplash.visible && mainWindow.visible && mainWindow.visibility !== Window.Minimized
-                    loops: Animation.Infinite
-                    PropertyAnimation { to: 1.05; duration: 800; easing.type: Easing.InOutQuad }
-                    PropertyAnimation { to: 1.0; duration: 800; easing.type: Easing.InOutQuad }
-                }
-            }
-
-            ZText {
-                Layout.alignment: Qt.AlignHCenter
-                text: "Zalos"
-                font.pixelSize: Theme.fontDisplay
-                font.weight: Font.DemiBold
-                color: Theme.zaloBlue
-            }
-
-            RowLayout {
-                Layout.alignment: Qt.AlignHCenter
-                spacing: 8
-
-                Row {
-                    spacing: 4
-                    Repeater {
-                        model: 3
-                        Rectangle {
-                            id: splashDot
-                            required property int index
-                            width: 6
-                            height: 6
-                            radius: 3
-                            color: Theme.zaloBlue
-                            SequentialAnimation on y {
-                                running: startupSplash.visible && mainWindow.visible && mainWindow.visibility !== Window.Minimized
-                                loops: Animation.Infinite
-                                PauseAnimation { duration: splashDot.index * 140 }
-                                PropertyAnimation { to: -5; duration: 280; easing.type: Easing.OutQuad }
-                                PropertyAnimation { to: 0; duration: 280; easing.type: Easing.InQuad }
-                                PauseAnimation { duration: (2 - splashDot.index) * 140 }
-                            }
-                        }
+                    SequentialAnimation on scale {
+                        running: startupSplash.visible && mainWindow.visible && mainWindow.visibility !== Window.Minimized
+                        loops: Animation.Infinite
+                        PropertyAnimation { to: 1.05; duration: 800; easing.type: Easing.InOutQuad }
+                        PropertyAnimation { to: 1.0; duration: 800; easing.type: Easing.InOutQuad }
                     }
                 }
 
                 ZText {
-                    text: ZaloClient.loginStatusMessage !== "" ? ZaloClient.loginStatusMessage
-                                                                 : I18n.t("Đang kết nối tới máy chủ...", "Connecting to server...")
-                    color: ThemeManager.secondaryTextColor
+                    Layout.alignment: Qt.AlignHCenter
+                    text: "Zalos"
+                    font.pixelSize: Theme.fontDisplay
+                    font.weight: Font.DemiBold
+                    color: Theme.zaloBlue
                 }
-            }
 
-            ZLinkText {
-                Layout.alignment: Qt.AlignHCenter
-                visible: ZaloClient.hasLoginError
-                text: I18n.t("Đăng nhập bằng tài khoản khác", "Sign in with another account")
-                font.pixelSize: Theme.fontBody
-                color: Theme.zaloBlue
-                onClicked: ZaloClient.logout()
+                RowLayout {
+                    Layout.alignment: Qt.AlignHCenter
+                    spacing: 8
+
+                    Row {
+                        spacing: 4
+                        Repeater {
+                            model: 3
+                            Rectangle {
+                                id: splashDot
+                                required property int index
+                                width: 6
+                                height: 6
+                                radius: 3
+                                color: Theme.zaloBlue
+                                SequentialAnimation on y {
+                                    running: startupSplash.visible && mainWindow.visible && mainWindow.visibility !== Window.Minimized
+                                    loops: Animation.Infinite
+                                    PauseAnimation { duration: splashDot.index * 140 }
+                                    PropertyAnimation { to: -5; duration: 280; easing.type: Easing.OutQuad }
+                                    PropertyAnimation { to: 0; duration: 280; easing.type: Easing.InQuad }
+                                    PauseAnimation { duration: (2 - splashDot.index) * 140 }
+                                }
+                            }
+                        }
+                    }
+
+                    ZText {
+                        text: ZaloClient.loginStatusMessage !== "" ? ZaloClient.loginStatusMessage
+                                                                     : I18n.t("Đang kết nối tới máy chủ...", "Connecting to server...")
+                        color: ThemeManager.secondaryTextColor
+                    }
+                }
+
+                ZLinkText {
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: ZaloClient.hasLoginError
+                    text: I18n.t("Đăng nhập bằng tài khoản khác", "Sign in with another account")
+                    font.pixelSize: Theme.fontBody
+                    color: Theme.zaloBlue
+                    onClicked: ZaloClient.logout()
+                }
             }
         }
     }

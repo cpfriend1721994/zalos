@@ -215,7 +215,7 @@ void ZaloClient::purgeExpiredMessages() {
         touched.insert(convId);
     }
     revalidateReplyTarget();
-    if (touched.contains(m_currentConvId)) refreshUnreadReactions();
+    if (!touched.isEmpty()) refreshUnreadReactions();
     for (const QString& convId : std::as_const(touched)) {
         const auto latest = m_offlineStore->loadMessages(convId, nullptr, 1, 0);
         const QString prefix = latest.isEmpty() ? QString() : previewPrefixFor(latest.first(), isGroupThread(convId));
@@ -337,13 +337,6 @@ void ZaloClient::applyCachedFirstPage(const QString& convId, QVector<Models::Mes
         m_cacheFloor.insert(convId, rows.first().ts);
     }
     mergeCacheRows(convId, std::move(rows), raws);
-}
-
-void ZaloClient::mergeCachedThread(const QString& convId) {
-    if (!claimCacheMerge(convId)) return;
-    QHash<QString, QJsonObject> raws;
-    QVector<Models::MessageItem> cached = m_offlineStore->loadMessages(convId, &raws, kCachePageRows);
-    applyCachedFirstPage(convId, std::move(cached), raws);
 }
 
 void ZaloClient::mergeCachedThreadAsync(const QString& convId, std::function<void()> done) {

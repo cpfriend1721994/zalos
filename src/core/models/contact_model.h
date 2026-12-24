@@ -79,13 +79,23 @@ signals:
     void countChanged();
 
 private:
+    struct RankedName {
+        QString name;
+        QString folded;
+        int rank{0};
+        bool tiedWithPrevious{false};
+    };
+
     bool sameContacts(const QVector<ContactItem>& items) const;
+    void rankNames(const QVector<ContactItem>& items);
+    QVector<ContactItem> sortedByName(const QVector<ContactItem>& items);
     void applyFilter();
     void publishFiltered(QVector<ContactItem> next);
     void recomputeCounts();
 
     QVector<ContactItem> m_allItems;
     QVector<ContactItem> m_filteredItems;
+    QVector<RankedName> m_nameOrder;
     QString m_activeCategory{"friends"};
     QString m_searchQuery{""};
     int m_friendCount{0};

@@ -527,7 +527,10 @@ void ZaloClient::deleteLocalHistoryAsync(const QString& convId, const QString& l
         [path, convId, lastMsgId, wholeConversation]() {
             return Offline::ZaloOfflineStore::deleteMessagesUpToAt(path, convId, lastMsgId, wholeConversation);
         },
-        [done](bool ok) { done(ok); });
+        [this, done](bool ok) {
+            emit notificationSourcesChanged();
+            done(ok);
+        });
 }
 
 void ZaloClient::deleteConversationWithUndo(const QString& id) {
@@ -679,13 +682,7 @@ void ZaloClient::markConversationsRead(const QStringList& ids) {
         if (m_markedUnread.contains(id)) marked.append(id);
         else if (m_conversationModel->conversation(id).unreadCount > 0) unread.append(id);
     }
-    if (!unread.isEmpty()) {
-        m_conversationModel->beginBatch();
-        if (m_offlineStore) m_offlineStore->beginBatch();
-        for (const QString& id : std::as_const(unread)) markConversationRead(id);
-        if (m_offlineStore) m_offlineStore->endBatch();
-        m_conversationModel->endBatch();
-    }
+    markReadAndDismiss(unread);
     if (marked.isEmpty() || !requireOnlineForBulk()) return;
     const BulkStepDone done = bulkTally(static_cast<int>(marked.size()),
                                         QStringLiteral("Không thể đánh dấu đã đọc %1/%2 hội thoại: "),

@@ -898,6 +898,10 @@ void ZaloClient::showReactionNotification(const QString& convId, const QString& 
 
 void ZaloClient::refreshUnreadReactions() {
     emit notificationSourcesChanged();
+    syncCurrentUnreadReactions();
+}
+
+void ZaloClient::syncCurrentUnreadReactions() {
     QStringList ids;
     QString icon;
     if (m_offlineStore && !m_currentConvId.isEmpty()) {
@@ -1530,20 +1534,24 @@ void ZaloClient::sendSeenForCurrent() {
 }
 
 void ZaloClient::sendSeenFor(const QString& convId, bool isGroup) {
+    sendSeenRows(convId, isGroup, m_messageModel->threadOf(convId), m_rawMessages);
+}
+
+void ZaloClient::sendSeenRows(const QString& convId, bool isGroup, const QVector<Models::MessageItem>& rows,
+                              const QHash<QString, QJsonObject>& raws) {
     if (!m_isLoggedIn || m_settings->blockSeen() || convId.isEmpty()) return;
     if (m_seenSent.size() > 5000) m_seenSent.clear();
     QJsonArray unseen;
     QStringList batchIds;
-    const auto& thread = m_messageModel->threadOf(convId);
-    for (auto it = thread.crbegin(); it != thread.crend(); ++it) {
-        if (unseen.size() >= 50) break;
+    for (auto it = rows.crbegin(); it != rows.crend(); ++it) {
+        if (unseen.size() >= kSeenBatchRows) break;
         if (it->isMine || it->isRecalled || m_seenSent.contains(it->id) || m_seenInFlight.contains(it->id)) continue;
         if (it->senderId == QLatin1String("0") || it->senderId == m_myUid) continue;
         bool ok = false;
         const qulonglong idNum = it->id.toULongLong(&ok);
         if (!ok || idNum == 0) continue;
-        if (!m_rawMessages.isEmpty()) {
-            const QJsonObject raw = m_rawMessages.value(it->id);
+        if (!raws.isEmpty()) {
+            const QJsonObject raw = raws.value(it->id);
             if (!raw.isEmpty()) {
                 unseen.append(raw);
                 batchIds.append(it->id);
@@ -1567,11 +1575,40 @@ void ZaloClient::sendSeenFor(const QString& convId, bool isGroup) {
         m_seenInFlight.insert(it->id);
     }
     if (unseen.isEmpty()) return;
+    const PendingSeen pending{convId, isGroup, unseen, batchIds};
+    if (convId == m_currentConvId) m_seenQueue.prepend(pending);
+    else m_seenQueue.append(pending);
+    pumpSeenQueue();
+}
+
+void ZaloClient::pumpSeenQueue() {
+    while (m_seenBudget > 0 && !m_seenQueue.isEmpty()) {
+        --m_seenBudget;
+        postSeen(m_seenQueue.takeFirst());
+    }
+    if (m_seenBudget >= kSeenBurst) return;
+    if (!m_seenPaceTimer) {
+        m_seenPaceTimer = new QTimer(this);
+        m_seenPaceTimer->setSingleShot(true);
+        m_seenPaceTimer->setInterval(kSeenPaceMs);
+        connect(m_seenPaceTimer, &QTimer::timeout, this, [this]() {
+            m_seenBudget = kSeenBurst;
+            pumpSeenQueue();
+        });
+    }
+    if (!m_seenPaceTimer->isActive()) m_seenPaceTimer->start();
+}
+
+void ZaloClient::postSeen(const PendingSeen& pending) {
+    if (!m_isLoggedIn || m_settings->blockSeen()) {
+        for (const QString& id : pending.ids) m_seenInFlight.remove(id);
+        return;
+    }
     const QPointer<ZaloClient> self(this);
     const QString owner = m_myUid;
     const quint64 gen = m_logoutGen;
-    m_apiClient->session()->sendSeen(convId, isGroup, unseen,
-        [self, owner, gen, batchIds](bool ok, const QJsonValue&, const QString&, int) {
+    m_apiClient->session()->sendSeen(pending.convId, pending.isGroup, pending.msgs,
+        [self, owner, gen, batchIds = pending.ids](bool ok, const QJsonValue&, const QString&, int) {
             if (!self || owner != self->m_myUid || gen != self->m_logoutGen) return;
             for (const QString& id : batchIds) {
                 self->m_seenInFlight.remove(id);
@@ -2334,9 +2371,12 @@ QVariantList ZaloClient::sharedItemsForConversation(const QString& convId, const
         if (!u.isEmpty()) seenUrls.insert(u);
         out.append(m);
     }
-    std::stable_sort(out.begin(), out.end(), [](const QVariant& a, const QVariant& b) {
-        return a.toMap().value("ts").toLongLong() > b.toMap().value("ts").toLongLong();
-    });
+    QVector<std::pair<qint64, QVariant>> stamped;
+    stamped.reserve(out.size());
+    for (const QVariant& v : std::as_const(out)) stamped.emplaceBack(v.toMap().value("ts").toLongLong(), v);
+    std::stable_sort(stamped.begin(), stamped.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    out.clear();
+    for (const auto& entry : std::as_const(stamped)) out.append(entry.second);
     if (out.size() > limit) out.resize(limit);
     return out;
 }

@@ -3,6 +3,7 @@
 #include "list_diff.h"
 #include "text_fold.h"
 #include <algorithm>
+#include <iterator>
 
 namespace Zalos::Core::Models {
 
@@ -187,15 +188,79 @@ bool ContactModel::sameContacts(const QVector<ContactItem>& items) const {
     return true;
 }
 
+void ContactModel::rankNames(const QVector<ContactItem>& items) {
+    const auto collatesBefore = [](const RankedName& a, const RankedName& b) {
+        return a.name.localeAwareCompare(b.name) < 0;
+    };
+    StringSet unseen;
+    unseen.reserve(items.size());
+    for (const ContactItem& item : items) unseen.insert(item.name);
+
+    QVector<RankedName> kept;
+    kept.reserve(m_nameOrder.size());
+    bool tieKept = false;
+    for (RankedName& entry : m_nameOrder) {
+        if (!entry.tiedWithPrevious) tieKept = false;
+        if (!unseen.erase(entry.name)) continue;
+        entry.tiedWithPrevious = tieKept;
+        tieKept = true;
+        kept.append(std::move(entry));
+    }
+
+    QVector<RankedName> added;
+    added.reserve(qsizetype(unseen.size()));
+    for (const QString& name : unseen) added.append(RankedName{name, foldForSearch(name)});
+    std::sort(added.begin(), added.end(), collatesBefore);
+
+    QVector<RankedName> merged;
+    merged.reserve(kept.size() + added.size());
+    auto next = kept.begin();
+    for (RankedName& entry : added) {
+        const auto at = std::lower_bound(next, kept.end(), entry, collatesBefore);
+        std::move(next, at, std::back_inserter(merged));
+        next = at;
+        entry.tiedWithPrevious = !merged.isEmpty() && !collatesBefore(merged.constLast(), entry);
+        if (next != kept.end() && !collatesBefore(entry, *next)) next->tiedWithPrevious = true;
+        merged.append(std::move(entry));
+    }
+    std::move(next, kept.end(), std::back_inserter(merged));
+
+    int rank = 0;
+    for (RankedName& entry : merged) {
+        if (!entry.tiedWithPrevious) ++rank;
+        entry.rank = rank;
+    }
+    m_nameOrder = std::move(merged);
+}
+
+QVector<ContactItem> ContactModel::sortedByName(const QVector<ContactItem>& items) {
+    rankNames(items);
+    StringMap<const RankedName*> byName;
+    byName.reserve(m_nameOrder.size());
+    for (const RankedName& entry : std::as_const(m_nameOrder)) byName.insert_or_assign(entry.name, &entry);
+
+    QVector<std::pair<int, int>> order;
+    order.reserve(items.size());
+    for (int i = 0; i < items.size(); ++i) {
+        order.emplaceBack(denseValue(byName, items.at(i).name, static_cast<const RankedName*>(nullptr))->rank, i);
+    }
+    std::sort(order.begin(), order.end());
+
+    QVector<ContactItem> sorted;
+    sorted.reserve(items.size());
+    for (const auto& slot : std::as_const(order)) {
+        ContactItem item = items.at(slot.second);
+        if (item.foldedName.isEmpty()) {
+            item.foldedName = denseValue(byName, item.name, static_cast<const RankedName*>(nullptr))->folded;
+        }
+        sorted.append(std::move(item));
+    }
+    return sorted;
+}
+
 void ContactModel::setContacts(const QVector<ContactItem>& items) {
     if (sameContacts(items)) return;
-    m_allItems = items;
-    for (auto& item : m_allItems) {
-        if (item.foldedName.isEmpty()) item.foldedName = foldForSearch(item.name);
-    }
-    std::stable_sort(m_allItems.begin(), m_allItems.end(), [](const ContactItem& a, const ContactItem& b) {
-        return a.name.localeAwareCompare(b.name) < 0;
-    });
+    m_allItems = sortedByName(items);
     recomputeCounts();
     applyFilter();
 }
@@ -233,6 +298,7 @@ void ContactModel::clearAll() {
     beginResetModel();
     m_allItems.clear();
     m_filteredItems.clear();
+    m_nameOrder.clear();
     m_friendCount = 0;
     m_groupCount = 0;
     m_inviteCount = 0;

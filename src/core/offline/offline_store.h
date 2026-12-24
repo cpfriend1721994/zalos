@@ -187,6 +187,14 @@ public:
     static RevealPlan planRevealAt(const QString& dbPath, const QString& convId, const QString& msgId, qint64 oldest,
                                    int maxGap);
     static QVector<int> countIncomingAfterAt(const QString& dbPath, const QVector<QPair<QString, qulonglong>>& queries);
+    struct ReadTail {
+        QString convId;
+        qulonglong newest{0};
+        QVector<Models::MessageItem> incoming;
+        QHash<QString, QJsonObject> raws;
+    };
+    static QVector<ReadTail> readTailsAt(const QString& dbPath, const QVector<QPair<QString, qint64>>& queries,
+                                         int incomingLimit);
     static bool deleteMessagesUpToAt(const QString& dbPath, const QString& convId, const QString& lastMsgId,
                                      bool wholeConversation);
     static bool deleteConversationAt(const QString& dbPath, const QString& convId);

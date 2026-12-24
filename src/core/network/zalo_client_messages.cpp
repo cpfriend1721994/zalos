@@ -100,7 +100,6 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
     };
     QHash<QString, PendingNotice> pendingNotices;
     bool pendingSound = false;
-    bool sawFreshCall = false;
     if (m_offlineStore) m_offlineStore->beginBatch();
     if (m_mediaArchive) m_mediaArchive->beginBatch();
     QVector<bool> undoAt(messages.size(), false);
@@ -120,6 +119,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         recallers.insert(target, senderKey(uidFrom));
         recallTs.insert(target, msg.value("ts").toVariant().toLongLong());
     }
+    bool notificationSourcesDirty = !recalls.isEmpty();
 
     for (qsizetype i = 0; i < messages.size(); ++i) {
         const QJsonObject msg = messages.at(i).toObject();
@@ -171,6 +171,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
             if (m_offlineStore) m_offlineStore->deleteMessage(item.id);
             if (m_mediaArchive) m_mediaArchive->removeForMessage(threadId, item.id, item.cliMsgId);
             ++m_ingestDrops[QStringLiteral("expired_ttl")];
+            notificationSourcesDirty = true;
             continue;
         }
         if (item.messageType == QLatin1String("poll")) {
@@ -242,7 +243,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
             }
         }
         m_conversationModel->recordMessage(threadId, preview, prefix, item.ts, unread, hasMention);
-        if (fresh && item.messageType == QLatin1String("call")) sawFreshCall = true;
+        if (!item.isMine && item.messageType == QLatin1String("call")) notificationSourcesDirty = true;
         if (fresh && quiet) {
         } else if (fresh && m_hiddenChats->contains(threadId)) {
             if (threadId != m_currentConvId && !isThreadMuted(threadId)) m_hiddenChats->markUnread(item.ts);
@@ -263,7 +264,6 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
             }
         }
     }
-    if (sawFreshCall) emit notificationSourcesChanged();
     if (pendingSound) m_sound->play("notification", m_settings->selectedNotiSound());
     for (auto it = pendingNotices.cbegin(); it != pendingNotices.cend(); ++it) {
         showMessageNotification(it.key(), it->title, it->body);
@@ -380,7 +380,8 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
     if (m_mediaArchive) m_mediaArchive->endBatch();
     if (m_offlineStore) m_offlineStore->endBatch();
     settleOwnReplies(ownNewest);
-    refreshUnreadReactions();
+    syncCurrentUnreadReactions();
+    if (notificationSourcesDirty) emit notificationSourcesChanged();
     scheduleExpiry();
     if (!byThread.isEmpty()) evictColdThreads();
     trimMessageCaches();

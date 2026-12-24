@@ -155,6 +155,131 @@ private slots:
         QCOMPARE(client.readPointForTesting("u-cold-e"), 4600ULL);
     }
 
+    void testMarkAllReadAdvancesReadPointOfUnloadedThreads() {
+        const QString owner = QStringLiteral("u-markall-owner");
+        {
+            ZaloOfflineStore store;
+            store.clearCache();
+            store.bindOwner(owner);
+        }
+        {
+            ZaloClient client;
+            client.setMyUidForTesting(QStringLiteral("u-me"));
+            client.openOfflineCacheForTesting(owner);
+            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incomingWebchat("6101", "u-markall-a", 2),
+                                                                            incomingWebchat("6102", "u-markall-a", 2)}}});
+            QTRY_COMPARE(client.conversationModel()->conversation("u-markall-a").unreadCount, 2);
+        }
+        ZaloClient restarted;
+        restarted.setMyUidForTesting(QStringLiteral("u-me"));
+        QVERIFY(restarted.openOfflineCacheForTesting(owner));
+        QTRY_COMPARE(restarted.conversationModel()->conversation("u-markall-a").unreadCount, 2);
+        QCOMPARE(restarted.markAllConversationsRead(), 1);
+        QTRY_COMPARE(restarted.readPointForTesting("u-markall-a"), 6102ULL);
+    }
+
+    void testMarkReadSendsSeenReceiptsForUnloadedThreads() {
+        const QString owner = QStringLiteral("u-me");
+        {
+            ZaloOfflineStore store;
+            store.clearCache();
+            store.bindOwner(owner);
+        }
+        {
+            ZaloClient client;
+            client.setMyUidForTesting(owner);
+            client.openOfflineCacheForTesting(owner);
+            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incomingWebchat("6201", "u-seenread-a", 2),
+                                                                            incomingWebchat("6202", "u-seenread-a", 2),
+                                                                            incomingWebchat("6301", "u-seenread-b", 1)}}});
+            QTRY_COMPARE(client.conversationModel()->conversation("u-seenread-a").unreadCount, 2);
+            QTRY_COMPARE(client.conversationModel()->conversation("u-seenread-b").unreadCount, 1);
+        }
+        QHash<QString, QStringList> receipts;
+        QList<int> commandFlags;
+        int requests = 0;
+        ZaloClient restarted;
+        restarted.setMyUidForTesting(owner);
+        QVERIFY(restarted.openOfflineCacheForTesting(owner));
+        restarted.setLoggedInForTesting(true);
+        restarted.apiClient()->session()->setApiPostObserverForTesting(
+            [&receipts, &commandFlags, &requests](const QString& path, const QJsonObject& params) {
+                if (path != QLatin1String("/api/message/seenv2")) return;
+                ++requests;
+                const QJsonObject infos = QJsonDocument::fromJson(params.value("msgInfos").toString().toUtf8()).object();
+                QStringList& ids = receipts[infos.value("senderId").toString()];
+                for (const QJsonValue& v : infos.value("data").toArray()) {
+                    ids.append(v.toObject().value("gmi").toString());
+                    commandFlags.append(v.toObject().value("cmd").toInt());
+                }
+            });
+        QTRY_COMPARE(restarted.conversationModel()->conversation("u-seenread-a").unreadCount, 2);
+        QCOMPARE(restarted.markAllConversationsRead(), 2);
+        QCOMPARE(restarted.conversationModel()->totalUnreadCount(), 0);
+        QTRY_COMPARE(requests, 2);
+        QStringList first = receipts.value("u-seenread-a");
+        first.sort();
+        QCOMPARE(first, QStringList({"6201", "6202"}));
+        QCOMPARE(receipts.value("u-seenread-b"), QStringList({"6301"}));
+        QCOMPARE(commandFlags, QList<int>({-1, -1, -1}));
+        QCOMPARE(restarted.readPointForTesting("u-seenread-a"), 6202ULL);
+        QCOMPARE(restarted.readPointForTesting("u-seenread-b"), 6301ULL);
+        QCOMPARE(restarted.messageModel()->threadSize("u-seenread-a"), 0);
+    }
+
+    void testMarkLabelReadOnlyTouchesLabelledThreads() {
+        const QString owner = QStringLiteral("u-me");
+        {
+            ZaloOfflineStore store;
+            store.clearCache();
+            store.bindOwner(owner);
+        }
+        {
+            ZaloClient client;
+            client.setMyUidForTesting(owner);
+            client.openOfflineCacheForTesting(owner);
+            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incomingWebchat("6401", "710001", 1),
+                                                                            incomingWebchat("6501", "710002", 1),
+                                                                            incomingWebchat("6601", "710003", 1)}}});
+            QTRY_COMPARE(client.conversationModel()->totalUnreadCount(), 3);
+        }
+        ZaloClient restarted;
+        restarted.setMyUidForTesting(owner);
+        QVERIFY(restarted.openOfflineCacheForTesting(owner));
+        auto* model = restarted.conversationModel();
+        QTRY_COMPARE(model->totalUnreadCount(), 3);
+        restarted.labels()->applyServer(QJsonObject{{"version", 1}, {"labelData", QJsonArray{
+            QJsonObject{{"id", 1}, {"text", "Fixture label"}, {"color", "#D91B1B"}, {"offset", 0},
+                        {"conversations", QJsonArray{"710001", "710002"}}}}}});
+        QSignalSpy unreadSpy(model, &ConversationModel::unreadCountChanged);
+        restarted.markLabelConversationsRead(1);
+        QCOMPARE(unreadSpy.count(), 1);
+        QCOMPARE(model->conversation("710001").unreadCount, 0);
+        QCOMPARE(model->conversation("710002").unreadCount, 0);
+        QCOMPARE(model->conversation("710003").unreadCount, 1);
+        QTRY_COMPARE(restarted.readPointForTesting("710002"), 6501ULL);
+        QCOMPARE(restarted.readPointForTesting("710001"), 6401ULL);
+        QCOMPARE(restarted.readPointForTesting("710003"), 0ULL);
+    }
+
+    void testIncomingBatchRefreshesNotificationSourcesOnlyWhenTheyChange() {
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        auto* session = client.apiClient()->session();
+        QSignalSpy sources(&client, &ZaloClient::notificationSourcesChanged);
+
+        emit session->messagesReceived(QJsonArray{incomingWebchat("6701", "u-sources", 0)}, false, false);
+        QCOMPARE(sources.count(), 0);
+        emit session->messagesReceived(QJsonArray{ownWebchat("6702", "u-sources")}, false, false);
+        QCOMPARE(sources.count(), 0);
+
+        emit session->messagesReceived(QJsonArray{QJsonObject{
+            {"msgId", "6703"}, {"cliMsgId", "6703"}, {"uidFrom", "u-sources"}, {"idTo", "u-me"},
+            {"msgType", "chat.undo"}, {"content", QJsonObject{{"globalMsgId", "6701"}, {"deleteMsg", 1}}},
+            {"ts", QString::number(1700000006703LL)}}}, false, false);
+        QCOMPARE(sources.count(), 1);
+    }
+
     void testColdStartClearUnreadsInSameResponseCountsStoredRows() {
         using ZS = Zalos::Core::Network::ZaloSession;
         const QString owner = QStringLiteral("u-cs2-owner");

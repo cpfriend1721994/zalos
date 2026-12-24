@@ -1066,7 +1066,6 @@ private:
     bool loadOfflineCache();
     void hydrateProfilesFromStore();
     bool hydrateConversations();
-    void mergeCachedThread(const QString& convId);
     void mergeCachedThreadAsync(const QString& convId, std::function<void()> done = {});
     void finishSelectConversation(const QString& id);
     bool claimCacheMerge(const QString& convId);
@@ -1111,10 +1110,26 @@ private:
     void onNotificationAction(const QString& key, const QString& action, const QString& activationToken);
     void openConversationById(const QString& id);
     void markThreadRead(const QString& convId);
+    void markThreadsRead(const QStringList& ids);
+    void markReadAndDismiss(const QStringList& ids);
+    void readColdThreadTails(const QVector<QPair<QString, qint64>>& queries);
     void collectCurrentMentions(const QString& convId, int unreadCount);
     void loadDrafts();
     void dropLockedDraft(const QString& convId);
     void sendSeenFor(const QString& convId, bool isGroup);
+    static constexpr int kSeenBatchRows = 50;
+    static constexpr int kSeenBurst = 4;
+    static constexpr int kSeenPaceMs = 250;
+    struct PendingSeen {
+        QString convId;
+        bool isGroup{false};
+        QJsonArray msgs;
+        QStringList ids;
+    };
+    void pumpSeenQueue();
+    void postSeen(const PendingSeen& pending);
+    void sendSeenRows(const QString& convId, bool isGroup, const QVector<Models::MessageItem>& rows,
+                      const QHash<QString, QJsonObject>& raws);
     Models::MessageItem newLocalOutgoingItem(qint64 now);
     struct PendingText {
         QString localId;
@@ -1162,6 +1177,7 @@ private:
     QString messageSnippet(const QString& convId, const QString& msgId) const;
     void showReactionNotification(const QString& convId, const QString& msgId, const QString& uid, const QString& icon);
     void refreshUnreadReactions();
+    void syncCurrentUnreadReactions();
     void refreshReactionSummary(const QString& convId, const QString& msgId);
     void handleTyping(const QString& threadId, const QString& userId, bool isGroup);
     void handleSeen(const QString& threadId, const QString& msgId, const QString& userId, bool isGroup);
@@ -1233,6 +1249,9 @@ private:
     void runStickerSuggestions();
     QSet<QString> m_seenSent;
     QSet<QString> m_seenInFlight;
+    QVector<PendingSeen> m_seenQueue;
+    QTimer* m_seenPaceTimer{nullptr};
+    int m_seenBudget{kSeenBurst};
     QHash<QString, qint64> m_typingUntil;
     QHash<QString, QString> m_typingUser;
     bool m_userLookupInFlight{false};

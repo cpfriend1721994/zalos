@@ -1,6 +1,14 @@
 #include "test_system_chat_support.h"
 #include "core/network/message_translator.h"
 
+class MentionRosterStub : public QObject {
+    Q_OBJECT
+
+public:
+    QVariantList rows;
+    Q_INVOKABLE QVariantList groupMembers(const QString&) const { return rows; }
+};
+
 class TestSystemChatComposer : public QObject {
     Q_OBJECT
 
@@ -599,6 +607,45 @@ private slots:
 
         client.forwardMessage(QStringLiteral("u-target"), QStringLiteral("fwd-guard-1"));
         QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/message/sms")), 2, 3000);
+    }
+
+    void testComposerMentionFiltersAccentedMembers() {
+        using Zalos::Core::Views::ChatComposerView;
+
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setUserForTesting(QStringLiteral("u-mention-a"), QStringLiteral("Đặng Thị Ánh"), QString());
+        client.setUserForTesting(QStringLiteral("u-mention-b"), QStringLiteral("Trần Bê"), QString());
+        client.applyGroupInfoForTesting(QJsonObject{{"g-mention", QJsonObject{
+            {"name", "Fixture Group"}, {"totalMember", 3}, {"creatorId", "u-mention-a"},
+            {"memVerList", QJsonArray{"u-mention-b_0", "u-me_0", "u-mention-a_0"}}}}});
+        QCOMPARE(client.groupMembers(QStringLiteral("g-mention")).at(0).toMap().value(QStringLiteral("foldedName")).toString(),
+                 QStringLiteral("dang thi anh"));
+
+        ChatComposerView composer;
+        composer.setClient(&client);
+        composer.setGroupId(QStringLiteral("g-mention"));
+        const auto uids = [&composer](const QString& query) {
+            QStringList out;
+            for (const QVariant& row : composer.mentionCandidates(query, QStringLiteral("hint")))
+                out << row.toMap().value(QStringLiteral("uid")).toString();
+            return out;
+        };
+        const QStringList everyone{"-1", "u-mention-a", "u-mention-b"};
+        QCOMPARE(uids(QString()), everyone);
+        QCOMPARE(uids(QStringLiteral("t")), everyone);
+        QCOMPARE(uids(QStringLiteral("dang")), QStringList{"u-mention-a"});
+        QCOMPARE(uids(QStringLiteral("ĐẶNG")), QStringList{"u-mention-a"});
+        QCOMPARE(uids(QStringLiteral("anh")), QStringList{"u-mention-a"});
+        QCOMPARE(uids(QStringLiteral("bê")), QStringList{"u-mention-b"});
+        QVERIFY(uids(QStringLiteral("zz")).isEmpty());
+        QCOMPARE(composer.mentionCandidates(QStringLiteral("dang"), QString()).at(0).toMap().value(QStringLiteral("name")).toString(),
+                 QStringLiteral("Đặng Thị Ánh"));
+
+        MentionRosterStub stub;
+        stub.rows = {QVariantMap{{"id", "u-mention-c"}, {"name", "Lê Đình Ơn"}}};
+        composer.setClient(&stub);
+        QCOMPARE(uids(QStringLiteral("dinh on")), QStringList{"u-mention-c"});
     }
 
     void testComposerMentionQuickAndDraftModels() {

@@ -130,7 +130,11 @@ QVariantList ChatComposerView::mentionCandidates(const QString& query, const QSt
         const QVariantMap member = row.toMap();
         const QString name = member.value(QStringLiteral("name")).toString();
         if (member.value(QStringLiteral("isMe")).toBool() || name.isEmpty()) continue;
-        if (!folded.isEmpty() && !Models::foldForSearch(name).contains(folded)) continue;
+        if (!folded.isEmpty()) {
+            QString foldedName = member.value(QStringLiteral("foldedName")).toString();
+            if (foldedName.isEmpty()) foldedName = Models::foldForSearch(name);
+            if (!foldedName.contains(folded)) continue;
+        }
         out.append(QVariantMap{{QStringLiteral("uid"), member.value(QStringLiteral("id")).toString()},
                                {QStringLiteral("name"), name},
                                {QStringLiteral("avatar"), member.value(QStringLiteral("avatar")).toString()},

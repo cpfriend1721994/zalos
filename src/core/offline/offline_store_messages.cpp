@@ -5,6 +5,9 @@
 
 #include <QDateTime>
 
+#include <algorithm>
+#include <limits>
+
 namespace Zalos::Core::Offline {
 
 using namespace StoreInternal;
@@ -32,6 +35,65 @@ QVector<int> ZaloOfflineStore::countIncomingAfterAt(const QString& dbPath, const
     WorkerConnection conn(dbPath, false);
     if (!conn.db().isOpen()) return out;
     for (int i = 0; i < queries.size(); ++i) out[i] = countIncomingAfterOn(conn.db(), queries[i].first, queries[i].second);
+    return out;
+}
+
+QVector<ZaloOfflineStore::ReadTail> ZaloOfflineStore::readTailsAt(const QString& dbPath,
+                                                                const QVector<QPair<QString, qint64>>& queries,
+                                                                int incomingLimit) {
+    constexpr int kWindowRows = 200;
+    QVector<ReadTail> out;
+    WorkerConnection conn(dbPath, false);
+    if (!conn.db().isOpen()) return out;
+    const QString window = QStringLiteral(
+        "(SELECT id, cli_msg_id, sender_id, message_type, ts, is_mine, is_recalled, raw, rowid AS r FROM messages "
+        "WHERE conv_id = ?1 AND ts <= ?2 AND (expire_on = 0 OR expire_on > ?3) ORDER BY ts DESC, rowid DESC LIMIT ?4) "
+        "WHERE id <> '' AND id NOT GLOB '*[^0-9]*'");
+    Db::Query newest(conn.db());
+    Db::Query incoming(conn.db());
+    if (!newest.prepare(QStringLiteral("SELECT COALESCE(MAX(CAST(id AS INTEGER)), 0) FROM %1;").arg(window))
+        || !incoming.prepare(QStringLiteral("SELECT id, cli_msg_id, sender_id, message_type, ts, raw FROM %1 "
+                                            "AND is_mine = 0 AND is_recalled = 0 ORDER BY ts DESC, r DESC LIMIT ?5;")
+                                 .arg(window))) {
+        return out;
+    }
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    out.reserve(queries.size());
+    for (const auto& query : queries) {
+        const QString& convId = query.first;
+        const qint64 upTo = query.second > 0 ? query.second : std::numeric_limits<qint64>::max();
+        const auto bindWindow = [&](Db::Query& q) {
+            bindNullableText(q, 1, convId);
+            q.bindInt64(2, upTo);
+            q.bindInt64(3, now);
+            q.bindInt64(4, kWindowRows);
+        };
+        ReadTail tail;
+        tail.convId = convId;
+        bindWindow(newest);
+        if (newest.exec() && newest.next()) tail.newest = static_cast<qulonglong>(newest.int64At(0));
+        newest.finish();
+        if (incomingLimit > 0) {
+            bindWindow(incoming);
+            incoming.bindInt64(5, incomingLimit);
+            if (incoming.exec()) {
+                while (incoming.next()) {
+                    Models::MessageItem item;
+                    item.id = incoming.textAt(0);
+                    item.cliMsgId = incoming.textAt(1);
+                    item.senderId = incoming.textAt(2);
+                    item.messageType = incoming.textAt(3);
+                    item.ts = incoming.int64At(4);
+                    const QJsonObject raw = decodeRaw(incoming.value(5));
+                    if (!raw.isEmpty()) tail.raws.insert(item.id, raw);
+                    tail.incoming.append(item);
+                }
+            }
+            incoming.finish();
+            std::reverse(tail.incoming.begin(), tail.incoming.end());
+        }
+        out.append(tail);
+    }
     return out;
 }
 

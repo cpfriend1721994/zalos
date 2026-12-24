@@ -19,6 +19,7 @@ ZPopup {
     property alias headerTrailing: trailingSlot.data
 
     modal: true
+    focus: true
     padding: Theme.dp(22)
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
 

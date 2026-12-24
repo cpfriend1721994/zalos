@@ -1243,6 +1243,63 @@ private slots:
         QCOMPARE(model.data(model.index(0), ContactModel::NameRole).toString(), "Người Lạ");
     }
 
+    void testContactModelOrderStaysCollated() {
+        ContactModel model;
+        const auto contact = [](const char* id, const QString& name) {
+            ContactItem item;
+            item.id = QString::fromLatin1(id);
+            item.name = name;
+            return item;
+        };
+        const auto expected = [](QVector<ContactItem> items) {
+            std::stable_sort(items.begin(), items.end(), [](const ContactItem& a, const ContactItem& b) {
+                return a.name.localeAwareCompare(b.name) < 0;
+            });
+            QStringList ids;
+            for (const ContactItem& item : std::as_const(items)) ids << item.id;
+            return ids;
+        };
+        const auto shown = [&model]() {
+            QStringList ids;
+            for (int row = 0; row < model.rowCount(); ++row) ids << model.idAtRow(row);
+            return ids;
+        };
+        const QString composed = QStringLiteral("\u00C9n");
+        const QString decomposed = composed.normalized(QString::NormalizationForm_D);
+
+        QVector<ContactItem> items{contact("c1", "Đào"), contact("c2", "An"), contact("c3", composed),
+                                   contact("c4", "bình"), contact("c5", "An"), contact("c6", QString()),
+                                   contact("c7", decomposed)};
+        model.setContacts(items);
+        QCOMPARE(shown(), expected(items));
+
+        items[0].name = "Cường";
+        model.setContacts(items);
+        QCOMPARE(shown(), expected(items));
+
+        items.insert(2, contact("c8", "Bảo"));
+        items.append(contact("c9", "An"));
+        items.prepend(contact("c10", decomposed));
+        model.setContacts(items);
+        QCOMPARE(shown(), expected(items));
+
+        items.removeIf([](const ContactItem& item) { return item.id == "c2" || item.id == "c10"; });
+        std::reverse(items.begin(), items.end());
+        items.append(contact("c11", composed));
+        model.setContacts(items);
+        QCOMPARE(shown(), expected(items));
+
+        model.setSearchFilter("cuong");
+        QCOMPARE(shown(), QStringList{"c1"});
+        model.setSearchFilter("dao");
+        QVERIFY(shown().isEmpty());
+        model.setSearchFilter("");
+
+        model.clearAll();
+        model.setContacts(items);
+        QCOMPARE(shown(), expected(items));
+    }
+
     void testPollMessageAndVoting() {
         MessageModel model;
         MessageItem pollItem;

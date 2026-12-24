@@ -1,6 +1,7 @@
 #include "test_system_chat_support.h"
 #include "core/network/message_translator.h"
 #include "test_support_loopback.h"
+#include "core/models/message_search_model.h"
 
 class TestSystemChatMessages : public QObject {
     Q_OBJECT
@@ -893,6 +894,142 @@ private slots:
         const auto receipts = client.deliveredCandidatesForTesting(QJsonArray{base("webchat", QString("y")), own, deleted}, false);
         QCOMPARE(receipts.size(), 1);
         QCOMPARE(receipts.value("u-peer").size(), 1);
+    }
+
+    void testSharedItemsPerKind() {
+        MessageModel model;
+        model.setSenderResolver([](const QString& uid) {
+            const QString name = QStringLiteral("Name ") + uid;
+            return qMakePair(name, QString());
+        });
+        QVector<MessageItem> items;
+        auto add = [&items](const QString& id, const QString& type, const QString& text, const QString& href) -> MessageItem& {
+            MessageItem m;
+            m.id = id;
+            m.messageType = type;
+            m.text = text;
+            m.href = href;
+            m.senderId = QStringLiteral("u-kind");
+            m.ts = 1700000000000LL + items.size();
+            items.append(m);
+            return items.last();
+        };
+        add("k1", "video", QString(), "https://example.org/v.mp4").mediaUrl = "https://example.org/v.jpg";
+        add("k2", "image", QString(), QString()).mediaUrl = "https://example.org/i.jpg";
+        add("k3", "image", QString(), QString());
+        add("k4", "location", "Fixture Place", "https://example.org/map");
+        add("k5", "bankcard", "Fixture Card", QString()).extra.insert("binBank", 970400);
+        add("k6", "voice", "Fixture Voice", "https://example.org/a.m4a");
+        add("k7", "voice", "Fixture Silent", QString());
+        add("k8", "link", QString(), "https://example.org/page");
+        add("k9", "text", "no address here", QString());
+        add("k10", "text", "HTTP://EXAMPLE.ORG/UPPER", QString());
+        add("k11", "text", "http only as a word", QString());
+        add("k12", "text", "(http://example.org/y)", QString());
+        add("k13", "file", "gone.pdf", "https://example.org/gone.pdf").isRecalled = true;
+        model.mergeMessages("c-kind", items);
+        model.loadConversation("c-kind");
+
+        auto ids = [&model](const QString& kind, int limit = 60) {
+            QStringList out;
+            for (const QVariant& v : model.sharedItems(kind, limit)) out << v.toMap().value("msgId").toString();
+            return out;
+        };
+        QCOMPARE(ids("media"), (QStringList{"k2", "k1"}));
+        QCOMPARE(ids("media", 1), QStringList{"k2"});
+        QCOMPARE(ids("map"), QStringList{"k4"});
+        QCOMPARE(ids("bank"), QStringList{"k5"});
+        QCOMPARE(ids("voice"), QStringList{"k6"});
+        QCOMPARE(ids("link"), (QStringList{"k12", "k8"}));
+        QVERIFY(ids("file").isEmpty());
+        QVERIFY(ids("other").isEmpty());
+
+        const QVariantMap video = model.sharedItems("media").value(1).toMap();
+        QCOMPARE(video.keys(), (QStringList{"fileSize", "isVideo", "msgId", "senderName", "thumb", "ts", "url"}));
+        QCOMPARE(video.value("senderName").toString(), QString("Name u-kind"));
+        QCOMPARE(video.value("ts").toLongLong(), 1700000000000LL);
+        QCOMPARE(model.sharedItems("bank").value(0).toMap().value("binBank").toInt(), 970400);
+        QCOMPARE(model.sharedItems("link").value(0).toMap().value("url").toString(), QString("http://example.org/y"));
+    }
+
+    void testSharedItemsMergeServerMedia() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request& r) {
+            if (!r.target.contains(QStringLiteral("/api/mediastore/preview"))) return TestSupport::jsonEnvelope(1);
+            auto entry = [](const char* id, const char* url, qint64 ts) {
+                return QJsonObject{{"type", "file"}, {"msgId", id}, {"url", url}, {"file_name", id}, {"created_time", ts}};
+            };
+            return TestSupport::jsonEnvelope(0, QJsonObject{{"items", QJsonArray{
+                entry("s-old", "https://example.org/old", 1700000001000LL),
+                entry("l-2", "https://example.org/other", 1700000009000LL),
+                entry("s-copy", "https://example.org/local-1", 1700000009000LL),
+                entry("s-new", "https://example.org/new", 1700000005000LL),
+                entry("s-tie", "https://example.org/tie", 1700000004000LL)}}});
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        QJsonObject info = api.loginInfo(QStringLiteral("u-me"));
+        QJsonObject services = info.value("zpw_service_map_v3").toObject();
+        services.insert("media_store", QJsonArray{api.baseUrl()});
+        info.insert("zpw_service_map_v3", services);
+        client.apiClient()->session()->setLoginInfoForTesting(info);
+        client.selectConversation(QStringLiteral("u-shared"), QStringLiteral("Fixture Shared"), QString());
+
+        QVector<MessageItem> local;
+        for (int i = 1; i <= 2; ++i) {
+            MessageItem file;
+            file.id = QStringLiteral("l-%1").arg(i);
+            file.messageType = QStringLiteral("file");
+            file.href = QStringLiteral("https://example.org/local-%1").arg(i);
+            file.ts = 1700000000000LL + i * 2000;
+            local.append(file);
+        }
+        client.messageModel()->mergeMessages(QStringLiteral("u-shared"), local);
+
+        QSignalSpy updated(&client, &ZaloClient::sharedMediaUpdated);
+        client.fetchConversationSharedMedia(QStringLiteral("u-shared"));
+        QTRY_COMPARE_WITH_TIMEOUT(updated.count(), 1, 3000);
+
+        auto ids = [&client](int limit) {
+            QStringList out;
+            for (const QVariant& v : client.sharedItemsForConversation(QStringLiteral("u-shared"), QStringLiteral("file"), limit))
+                out << v.toMap().value("msgId").toString();
+            return out;
+        };
+        QCOMPARE(ids(60), (QStringList{"s-new", "l-2", "s-tie", "l-1", "s-old"}));
+        QCOMPARE(ids(3), (QStringList{"l-2", "l-1", "s-old"}));
+    }
+
+    void testPeopleSearchKeepsCollatedTopHits() {
+        using Zalos::Core::Models::MessageSearchModel;
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        QSet<QString> friends;
+        for (int i = 0; i < 40; ++i) {
+            const QString uid = QStringLiteral("u-people-%1").arg(i);
+            client.setUserForTesting(uid, QStringLiteral("Fixture Bạn %1").arg((i * 7) % 40, 2, 10, QLatin1Char('0')), QString());
+            friends.insert(uid);
+        }
+        client.setFriendsForTesting(friends);
+        client.setGroupForTesting(QStringLiteral("g-people"), QStringLiteral("Fixture Bạn Nhóm"), QString());
+
+        auto* people = client.peopleSearch();
+        auto search = [people](const QString& query) {
+            people->setQuery(query);
+            people->runNow();
+            QStringList out;
+            for (int row = 0; row < people->count(); ++row)
+                out << people->data(people->index(row), MessageSearchModel::ConvNameRole).toString();
+            return out;
+        };
+        QStringList expected{QStringLiteral("Fixture Bạn Nhóm")};
+        for (int i = 0; i < 29; ++i) expected << QStringLiteral("Fixture Bạn %1").arg(i, 2, 10, QLatin1Char('0'));
+        QCOMPARE(search(QStringLiteral("ban")), expected);
+        QCOMPARE(search(QStringLiteral("ban")), expected);
+
+        client.setUserForTesting(QStringLiteral("u-people-0"), QStringLiteral("Fixture Đổi Tên"), QString());
+        QCOMPARE(search(QStringLiteral("doi ten")), QStringList{QStringLiteral("Fixture Đổi Tên")});
+        QVERIFY(search(QStringLiteral("ban 00")).isEmpty());
     }
 
     void testSharedItemsAndPollDetail() {

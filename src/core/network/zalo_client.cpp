@@ -71,7 +71,9 @@
 #include <QThreadPool>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <algorithm>
 #include <cmath>
+#include <numeric>
 #include <utility>
 
 namespace Zalos::Core::Network {
@@ -474,6 +476,7 @@ void ZaloClient::wireServices() {
     });
     connect(m_dataTransfer, &Offline::DataTransfer::importFinished, this, [this](bool, int, int mediaAdded, const QString& msg) {
         if (mediaAdded > 0) emit m_storage->usageChanged();
+        emit notificationSourcesChanged();
         if (!msg.isEmpty()) emit notice(msg);
     });
 }
@@ -596,14 +599,18 @@ void ZaloClient::wireSocialServices() {
                 });
             },
             this, 2);
-        m_peopleSearch = new Models::MessageSearchModel([this](const QString& query) {
+        m_peopleSearch = new Models::MessageSearchModel([this, foldedNames = QHash<QString, QString>()](
+                                                            const QString& query) mutable {
             QVector<Models::MessageSearchModel::Hit> out;
             const QStringList terms = Models::foldTerms(query);
             if (terms.isEmpty()) return out;
+            if (foldedNames.size() > m_users.size() + m_groups.size()) foldedNames.clear();
             auto add = [&](const QString& id, const Profile& p, bool isGroup, const QString& label) {
                 if (id.isEmpty() || p.name.isEmpty() || id == m_myUid || m_hiddenChats->contains(id)) return;
-                if (!m_conversationModel->conversation(id).id.isEmpty()) return;
-                if (!Models::containsAllTerms(Models::foldForSearch(p.name), terms)) return;
+                if (m_conversationModel->contains(id)) return;
+                auto folded = foldedNames.constFind(p.name);
+                if (folded == foldedNames.cend()) folded = foldedNames.insert(p.name, Models::foldForSearch(p.name));
+                if (!Models::containsAllTerms(folded.value(), terms)) return;
                 const QString sub = isGroup ? (p.memberCount > 0 ? L("Nhóm · %1 thành viên", "Group · %1 members").arg(p.memberCount)
                                                                  : L("Nhóm", "Group"))
                                             : label;
@@ -622,12 +629,20 @@ void ZaloClient::wireSocialServices() {
                 if (seen.contains(it.key())) continue;
                 add(it.key(), it.value(), false, L("Người dùng đã biết", "Known user"));
             }
-            std::stable_sort(out.begin(), out.end(), [](const auto& a, const auto& b) {
-                if (a.isGroup != b.isGroup) return a.isGroup;
-                return QString::localeAwareCompare(a.convName, b.convName) < 0;
+            QVector<int> order(out.size());
+            std::iota(order.begin(), order.end(), 0);
+            const auto shownEnd = order.begin() + std::min<qsizetype>(order.size(), 30);
+            std::partial_sort(order.begin(), shownEnd, order.end(), [&out](int a, int b) {
+                const auto& x = out.at(a);
+                const auto& y = out.at(b);
+                if (x.isGroup != y.isGroup) return x.isGroup;
+                const int byName = QString::localeAwareCompare(x.convName, y.convName);
+                return byName != 0 ? byName < 0 : a < b;
             });
-            if (out.size() > 30) out.resize(30);
-            return out;
+            QVector<Models::MessageSearchModel::Hit> shown;
+            shown.reserve(shownEnd - order.begin());
+            for (auto it = order.begin(); it != shownEnd; ++it) shown.append(std::move(out[*it]));
+            return shown;
         }, this, 1);
         m_hiddenChats = new HiddenChats(m_apiClient, this);
         m_hiddenChats->setHooks({[this]() { return m_isLoggedIn; },
@@ -636,6 +651,7 @@ void ZaloClient::wireSocialServices() {
         connect(m_hiddenChats, &HiddenChats::threadsChanged, this, [this]() {
             m_conversationModel->setHiddenThreads(m_hiddenChats->threads());
             emit conversationFlagsChanged();
+            emit notificationSourcesChanged();
         });
         connect(m_hiddenChats, &HiddenChats::dropRequested, this, &ZaloClient::dropHiddenConversationsLocally);
         connect(m_hiddenChats, &HiddenChats::notice, this, &ZaloClient::notice);
@@ -1530,6 +1546,7 @@ void ZaloClient::logout(bool clearMedia) {
     m_bankCardResolved.clear();
     m_seenSent.clear();
     m_seenInFlight.clear();
+    m_seenQueue.clear();
     m_typingUser.clear();
     m_typingUntil.clear();
     emit blockedUsersChanged();
