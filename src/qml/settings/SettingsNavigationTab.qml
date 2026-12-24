@@ -277,6 +277,8 @@ ColumnLayout {
             objectName: "folderBadgeTagOption"
             Layout.preferredWidth: insideRow.optionWidth
             label: I18n.t("Biểu tượng thẻ", "Tag icon")
+            tip: label
+            icon: "tag"
             selected: ZaloClient.labelFolderBadge === "tag"
             onChosen: ZaloClient.labelFolderBadge = "tag"
         }
@@ -285,6 +287,8 @@ ColumnLayout {
             objectName: "folderBadgeFolderOption"
             Layout.preferredWidth: insideRow.optionWidth
             label: I18n.t("Biểu tượng ngăn", "Category icon")
+            tip: label
+            icon: "folder"
             selected: ZaloClient.labelFolderBadge === "folder"
             onChosen: ZaloClient.labelFolderBadge = "folder"
         }

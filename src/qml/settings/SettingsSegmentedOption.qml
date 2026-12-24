@@ -10,6 +10,7 @@ Rectangle {
     property bool plain: false
     property bool available: true
     property string tip: ""
+    property string icon: ""
     signal chosen()
 
     Layout.fillWidth: true
@@ -31,12 +32,21 @@ Rectangle {
     ZText {
         id: segmentLabel
         anchors.centerIn: parent
+        visible: segmentedOption.icon === ""
         width: Math.max(0, segmentedOption.width - Theme.dp(8))
         horizontalAlignment: Text.AlignHCenter
         text: segmentedOption.label
         font.weight: segmentedOption.selected ? Font.DemiBold : Font.Normal
         color: segmentedOption.selected ? Theme.zaloBlueTonalText : ThemeManager.textColor
         wrapMode: Text.WordWrap
+    }
+
+    ZIcon {
+        anchors.centerIn: parent
+        visible: segmentedOption.icon !== ""
+        name: segmentedOption.icon
+        size: 16
+        color: segmentedOption.selected ? Theme.zaloBlueTonalText : ThemeManager.textColor
     }
 
     MouseArea {
