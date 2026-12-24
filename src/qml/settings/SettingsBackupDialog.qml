@@ -435,7 +435,7 @@ ZDialog {
         fileMode: ZFilePicker.SaveFile
         title: I18n.t("Lưu tệp sao lưu Zalos", "Save Zalos backup")
         nameFilters: [I18n.t("Tệp sao lưu Zalos (*.zbak)", "Zalos backups (*.zbak)")]
-        currentFile: ZaloClient.downloadFileUrl("zalos-backup.zbak")
+        currentFile: ZaloClient.files.fileUrl("zalos-backup.zbak")
         onAccepted: {
             root.beginTransfer();
             ZaloClient.dataTransfer.startExport(
@@ -460,7 +460,7 @@ ZDialog {
     SettingsPcBackupConsent {
         id: pcConsent
         onAccepted: {
-            exportPcBackupPicker.currentFile = ZaloClient.downloadFileUrl(
+            exportPcBackupPicker.currentFile = ZaloClient.files.fileUrl(
                 "backup_zalo_" + TextUtils.formatLocalTime(TextUtils.nowMs(), "dd_MM_yyyy") + ".zl.zip");
             exportPcBackupPicker.open();
         }

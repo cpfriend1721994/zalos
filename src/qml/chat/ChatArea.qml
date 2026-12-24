@@ -95,7 +95,7 @@ Rectangle {
     readonly property int composerLineHeight: Math.ceil(composerMetrics.height)
     readonly property real composerMinTextHeight: composerLineHeight * 2 + Theme.dp(16)
     readonly property real composerOneLineHeight: Math.round((composerLineHeight + Theme.dp(16)) * 1.1)
-    readonly property bool composerCompact: ZaloClient.composerCompact
+    readonly property bool composerCompact: ZaloClient.settings.composerCompact
     readonly property bool hasComposerDraft: !TextUtils.isBlank(msgInput.text) || !TextUtils.isBlank(msgInput.preeditText) || draftAttachments.count > 0
     readonly property real composerMaxTextHeight: composerLineHeight * (root.shortWindow ? 4 : 9) + Theme.dp(16)
     TextMetrics {
@@ -303,7 +303,7 @@ Rectangle {
         (root.quickMsgPopupItem as ChatQuickMessagePopup).openQuickForm(0, "", text);
     }
     function openDrawing(): void {
-        const blank = ZaloClient.blankDrawingUrl();
+        const blank = ZaloClient.mediaSaver.blankDrawing();
         if (blank === "") {
             ZaloClient.showNotice(I18n.t("Không tạo được khung vẽ.", "Couldn't create a drawing canvas."));
             return;
@@ -1618,7 +1618,7 @@ Rectangle {
     }
     function preparePickerTab(tab: int): void {
         if (tab === 1) ZaloClient.stickers.load();
-        else if (tab === 2 && ZaloClient.gifResults.length === 0) ZaloClient.loadGifs("");
+        else if (tab === 2 && ZaloClient.gifs.results.length === 0) ZaloClient.gifs.search("");
     }
     onEmojiPickerOpenChanged: {
         if (emojiPickerOpen) emojiPopup.open();
@@ -1907,8 +1907,8 @@ Rectangle {
         id: saveImageDialog
         title: I18n.t("Lưu ảnh", "Save picture")
         fileMode: ZFilePicker.SaveFile
-        currentFile: ZaloClient.suggestedPhotoSaveUrl(root.menuMessageUrl || "")
-        onAccepted: ZaloClient.savePhotoTo(root.menuMessageUrl, root.fileUrlText(selectedFile))
+        currentFile: ZaloClient.mediaSaver.photoSaveUrl(root.menuMessageUrl || "")
+        onAccepted: ZaloClient.mediaSaver.savePhoto(root.menuMessageUrl, root.fileUrlText(selectedFile))
     }
 
     Component {
@@ -1948,7 +1948,7 @@ Rectangle {
             okEnabled: TextUtils.trimmed(createNoteInput.text) !== ""
             onAboutToShow: createNoteInput.text = ""
             onOpened: createNoteInput.forceActiveFocus()
-            onAccepted: ZaloClient.createNote(TextUtils.trimmed(createNoteInput.text))
+            onAccepted: ZaloClient.pins.createNote(TextUtils.trimmed(createNoteInput.text))
             ZTextField {
                 id: createNoteInput
                 objectName: "createNoteInput"
@@ -1978,9 +1978,9 @@ Rectangle {
         title: I18n.t("Lưu tệp", "Save file")
         fileMode: ZFilePicker.SaveFile
         currentFile: root.menuMessageType === "file" && root.menuMessageText !== ""
-                     ? ZaloClient.downloadFileUrl(root.menuMessageText)
-                     : ZaloClient.suggestedMediaSaveUrl(root.menuMessageUrl || "")
-        onAccepted: ZaloClient.saveMediaTo(root.menuMessageUrl, root.fileUrlText(selectedFile))
+                     ? ZaloClient.files.fileUrl(root.menuMessageText)
+                     : ZaloClient.mediaSaver.mediaSaveUrl(root.menuMessageUrl || "")
+        onAccepted: ZaloClient.mediaSaver.saveMedia(root.menuMessageUrl, root.fileUrlText(selectedFile))
     }
 
     ZFilePicker {

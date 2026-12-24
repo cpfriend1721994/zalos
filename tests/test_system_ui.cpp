@@ -191,9 +191,9 @@ private slots:
         QCOMPARE(window->width(), 1920);
         QCOMPARE(window->height(), 1080);
 
-        const bool prevCloseToTray = zaloClient->closeToTray();
+        const bool prevCloseToTray = zaloClient->settings()->closeToTray();
         zaloClient->setTrayAvailableForTesting(1);
-        zaloClient->setCloseToTray(true);
+        zaloClient->settings()->setCloseToTray(true);
         QCOMPARE(window->close(), false);
         QTRY_VERIFY_WITH_TIMEOUT(!window->isVisible(), 1000);
         window->show();
@@ -201,22 +201,22 @@ private slots:
         window->setProperty("forceQuit", true);
         QCOMPARE(window->close(), true);
         zaloClient->setTrayAvailableForTesting(-1);
-        zaloClient->setCloseToTray(prevCloseToTray);
+        zaloClient->settings()->setCloseToTray(prevCloseToTray);
         QSettings().remove(QStringLiteral("settings/closeToTray"));
     }
 
     void testSoundPreviewLifecycle() {
         ZaloClient client;
 
-        QSignalSpy previewSpy(&client, &ZaloClient::previewPlayingChanged);
-        client.playSoundPreview("notification", "pop");
-        QCOMPARE(client.isPreviewPlaying(), true);
-        QCOMPARE(client.currentPreviewSound(), QString("pop"));
+        QSignalSpy previewSpy(client.soundPreview(), &Zalos::Core::Platform::SoundPreview::changed);
+        client.soundPreview()->play("notification", "pop");
+        QCOMPARE(client.soundPreview()->playing(), true);
+        QCOMPARE(client.soundPreview()->sound(), QString("pop"));
         QCOMPARE(previewSpy.count(), 1);
 
-        client.playSoundPreview("ringtone", "classic");
-        QCOMPARE(client.isPreviewPlaying(), true);
-        QCOMPARE(client.currentPreviewSound(), QString("classic"));
+        client.soundPreview()->play("ringtone", "classic");
+        QCOMPARE(client.soundPreview()->playing(), true);
+        QCOMPARE(client.soundPreview()->sound(), QString("classic"));
 
         for (const QString& key : Zalos::Core::Platform::SoundEngine::notificationKeys()
                                   + Zalos::Core::Platform::SoundEngine::ringtoneKeys()) {
@@ -228,9 +228,9 @@ private slots:
             QVERIFY(wav.size() > 1000);
         }
 
-        client.stopSoundPreview();
-        QCOMPARE(client.isPreviewPlaying(), false);
-        QCOMPARE(client.currentPreviewSound(), QString(""));
+        client.soundPreview()->stop();
+        QCOMPARE(client.soundPreview()->playing(), false);
+        QCOMPARE(client.soundPreview()->sound(), QString(""));
         QVERIFY(previewSpy.count() >= 3);
     }
 
@@ -630,7 +630,7 @@ private slots:
             TestSupport::waitForUiSettled(window, 300);
             window->grabWindow().save(QString(ZALOS_BUILD_DIR "/ui_%1.png").arg(name));
         };
-        client.setNotifySound(true);
+        client.settings()->setNotifySound(true);
         for (int mode : {0, 1}) {
             themeMgr.setThemeMode(mode);
             const QString suffix = mode ? "dark" : "light";
@@ -685,9 +685,9 @@ private slots:
                 QVERIFY2(perRow < 260, "message rows must create only the parts of their type (Loaders)");
                 QVERIFY(!rows.isEmpty());
             }
-            client.setAntiPeeking(true);
+            client.settings()->setAntiPeeking(true);
             shot("chat_antipeek_" + suffix);
-            client.setAntiPeeking(false);
+            client.settings()->setAntiPeeking(false);
             {
                 const QString conv = client.currentConversationId();
                 auto topic = [](const QString& id, int type, const QString& title, int msgType) {
@@ -741,7 +741,7 @@ private slots:
                 client.pins()->applyListForTesting(conv, QJsonObject{{"version", 4}, {"data", QJsonArray{}}}, false);
                 QVERIFY(!bar->property("visible").toBool());
             }
-            client.setLinkedDevicesForTesting(QVariantList{
+            client.devices()->setItemsForTesting(QVariantList{
                 QVariantMap{
                     {"id", "master-phone-1"},
                     {"isCompanion", false},
@@ -772,19 +772,19 @@ private slots:
                     {"expireText", "01/02/2027"},
                 },
             });
-            const QVariantList otherRows = client.otherLinkedDeviceRows();
+            const QVariantList otherRows = client.devices()->otherRows();
             QCOMPARE(otherRows.size(), 3);
             QCOMPARE(otherRows.at(0).toMap().value("platformKind").toString(), QStringLiteral("mobile"));
             QCOMPARE(otherRows.at(1).toMap().value("expireText").toString(), QStringLiteral("08/03/2027"));
             QCOMPARE(otherRows.at(2).toMap().value("statusKind").toString(), QStringLiteral("stale"));
-            QCOMPARE(client.currentLinkedDeviceTimeText(), QString());
+            QCOMPARE(client.devices()->currentTimeText(), QString());
             for (const char* tab : {"general", "appearance", "navigation", "chat", "notifications", "privacy", "security", "data", "cache"}) {
                 const bool restoreLabelFolders = QLatin1String(tab) == QLatin1String("navigation");
-                if (restoreLabelFolders) client.setShowLabelFolders(true);
+                if (restoreLabelFolders) client.settings()->setShowLabelFolders(true);
                 client.openSettings(tab);
                 shot(QString("settings_%1_%2").arg(tab, suffix));
                 client.ui()->setShowSettingsModal(false);
-                if (restoreLabelFolders) client.setShowLabelFolders(false);
+                if (restoreLabelFolders) client.settings()->setShowLabelFolders(false);
             }
             client.ui()->openAddFriend();
             shot("add_friend_" + suffix);
@@ -972,27 +972,27 @@ private slots:
             client.selectConversation("u-gallery", "Fixture Gallery", "");
         }
 
-        client.setShowLabelFolders(true);
-        client.setLabelFolderShowCount(true);
+        client.settings()->setShowLabelFolders(true);
+        client.settings()->setLabelFolderShowCount(true);
         client.setCurrentNavigationTab("messages");
         window->resize(1100, 760);
         themeMgr.setThemeMode(1);
         shot("rail_dark");
-        client.setLabelFolderStyle(QStringLiteral("squircle"));
+        client.settings()->setLabelFolderStyle(QStringLiteral("squircle"));
         shot("rail_squircle_dark");
-        client.setLabelFolderStyle(QStringLiteral("glass"));
+        client.settings()->setLabelFolderStyle(QStringLiteral("glass"));
         shot("rail_glass_dark");
         themeMgr.setThemeMode(0);
-        client.setLabelFolderStyle(QStringLiteral("classic"));
+        client.settings()->setLabelFolderStyle(QStringLiteral("classic"));
         shot("rail_light");
-        client.setLabelFolderStyle(QStringLiteral("outline"));
+        client.settings()->setLabelFolderStyle(QStringLiteral("outline"));
         shot("rail_outline_light");
-        client.setLabelFolderStyle(QStringLiteral("classic"));
-        client.setLabelFolderShowCount(false);
-        client.setShowLabelFolders(false);
+        client.settings()->setLabelFolderStyle(QStringLiteral("classic"));
+        client.settings()->setLabelFolderShowCount(false);
+        client.settings()->setShowLabelFolders(false);
 
         themeMgr.setThemeMode(0);
-        client.setNotifySound(false);
+        client.settings()->setNotifySound(false);
         QFile::remove(picPath);
     }
 
@@ -1291,18 +1291,18 @@ private slots:
             auto restoreConfig = qScopeGuard([&] { if (oldConfig.isEmpty()) qunsetenv("XDG_CONFIG_HOME"); else qputenv("XDG_CONFIG_HOME", oldConfig); });
             qputenv("XDG_CONFIG_HOME", config.path().toUtf8());
             ZaloClient client;
-            QCOMPARE(ZaloClient::autostartFilePath(), config.path() + "/autostart/zalos.desktop");
-            QVERIFY(!client.startWithSystem());
-            client.setStartWithSystem(true);
-            QVERIFY(client.startWithSystem());
-            QFile entry(ZaloClient::autostartFilePath());
+            QCOMPARE(Zalos::Core::Platform::Autostart::filePath(), config.path() + "/autostart/zalos.desktop");
+            QVERIFY(!client.autostart()->enabled());
+            client.autostart()->setEnabled(true);
+            QVERIFY(client.autostart()->enabled());
+            QFile entry(Zalos::Core::Platform::Autostart::filePath());
             QVERIFY(entry.open(QIODevice::ReadOnly));
             const QByteArray text = entry.readAll();
             QVERIFY(text.contains("Exec=\""));
             QVERIFY(text.contains("--autostart"));
-            client.setStartWithSystem(false);
-            QVERIFY(!QFile::exists(ZaloClient::autostartFilePath()));
-            QVERIFY(client.closeToTray());
+            client.autostart()->setEnabled(false);
+            QVERIFY(!QFile::exists(Zalos::Core::Platform::Autostart::filePath()));
+            QVERIFY(client.settings()->closeToTray());
         }
 
         QTemporaryDir snapData;
@@ -1311,15 +1311,15 @@ private slots:
         qputenv("SNAP_USER_DATA", snapData.path().toUtf8());
         {
             ZaloClient client;
-            QCOMPARE(ZaloClient::autostartFilePath(), snapData.path() + "/.config/autostart/zalos.desktop");
-            client.setStartWithSystem(true);
-            QFile entry(ZaloClient::autostartFilePath());
+            QCOMPARE(Zalos::Core::Platform::Autostart::filePath(), snapData.path() + "/.config/autostart/zalos.desktop");
+            client.autostart()->setEnabled(true);
+            QFile entry(Zalos::Core::Platform::Autostart::filePath());
             QVERIFY(entry.open(QIODevice::ReadOnly));
             const QByteArray text = entry.readAll();
             QVERIFY(text.contains("Exec=\"zalos\" --autostart"));
             QVERIFY(!text.contains("/snap/zalos/1"));
-            client.setStartWithSystem(false);
-            QVERIFY(!QFile::exists(ZaloClient::autostartFilePath()));
+            client.autostart()->setEnabled(false);
+            QVERIFY(!QFile::exists(Zalos::Core::Platform::Autostart::filePath()));
         }
         qunsetenv("SNAP");
         qunsetenv("SNAP_NAME");
@@ -1382,35 +1382,35 @@ private slots:
         settings.remove("render/hardwareAcceleration");
 
         Zalos::Core::Network::ZaloClient client;
-        QCOMPARE(client.showBusinessButton(), true);
-        QCOMPARE(client.showKikiButton(), true);
-        QCOMPARE(client.hardwareAcceleration(), false);
+        QCOMPARE(client.settings()->showBusinessButton(), true);
+        QCOMPARE(client.settings()->showKikiButton(), true);
+        QCOMPARE(client.render()->hardwareAcceleration(), false);
 
         client.setCurrentNavigationTab(QStringLiteral("kiki"));
         QCOMPARE(client.currentNavigationTab(), QStringLiteral("kiki"));
-        client.setShowKikiButton(false);
-        QCOMPARE(client.showKikiButton(), false);
+        client.settings()->setShowKikiButton(false);
+        QCOMPARE(client.settings()->showKikiButton(), false);
         QCOMPARE(client.currentNavigationTab(), QStringLiteral("messages"));
 
         client.ui()->setShowBusinessToolsModal(true);
         QVERIFY(client.ui()->showBusinessToolsModal());
-        client.setShowBusinessButton(false);
-        QCOMPARE(client.showBusinessButton(), false);
+        client.settings()->setShowBusinessButton(false);
+        QCOMPARE(client.settings()->showBusinessButton(), false);
         QCOMPARE(client.ui()->showBusinessToolsModal(), false);
 
-        client.setHardwareAcceleration(true);
-        QCOMPARE(client.hardwareAcceleration(), true);
+        client.render()->setHardwareAcceleration(true);
+        QCOMPARE(client.render()->hardwareAcceleration(), true);
         settings.sync();
         QCOMPARE(settings.value("render/hardwareAcceleration").toBool(), true);
         QCOMPARE(Zalos::Core::Platform::RenderProfile::probeSystem().hardwareAcceleration, true);
-        client.setHardwareAcceleration(false);
-        QCOMPARE(client.hardwareAcceleration(), false);
+        client.render()->setHardwareAcceleration(false);
+        QCOMPARE(client.render()->hardwareAcceleration(), false);
         settings.sync();
         QCOMPARE(settings.value("render/hardwareAcceleration").toBool(), false);
         QCOMPARE(Zalos::Core::Platform::RenderProfile::probeSystem().hardwareAcceleration, false);
 
-        client.setShowBusinessButton(true);
-        client.setShowKikiButton(true);
+        client.settings()->setShowBusinessButton(true);
+        client.settings()->setShowKikiButton(true);
     }
 
     void testKikiAvailabilityAndInAppLink() {
@@ -1552,34 +1552,34 @@ private slots:
 
         {
             Zalos::Core::Network::ZaloClient writer;
-            writer.setShowBusinessButton(false);
-            writer.setShowKikiButton(false);
-            writer.setShowLabelFolders(true);
-            writer.setLabelFolderStyle(QStringLiteral("squircle"));
-            writer.setLabelFolderStyle(QStringLiteral("invalid-style"));
-            writer.setLabelFolderBadge(QStringLiteral("folder"));
-            writer.setLabelFolderBadge(QStringLiteral("invalid-badge"));
-            writer.setLabelFolderShowCount(true);
-            writer.setHardwareAcceleration(true);
+            writer.settings()->setShowBusinessButton(false);
+            writer.settings()->setShowKikiButton(false);
+            writer.settings()->setShowLabelFolders(true);
+            writer.settings()->setLabelFolderStyle(QStringLiteral("squircle"));
+            writer.settings()->setLabelFolderStyle(QStringLiteral("invalid-style"));
+            writer.settings()->setLabelFolderBadge(QStringLiteral("folder"));
+            writer.settings()->setLabelFolderBadge(QStringLiteral("invalid-badge"));
+            writer.settings()->setLabelFolderShowCount(true);
+            writer.render()->setHardwareAcceleration(true);
         }
 
         {
             Zalos::Core::Network::ZaloClient reader;
-            QCOMPARE(reader.showBusinessButton(), false);
-            QCOMPARE(reader.showKikiButton(), false);
-            QCOMPARE(reader.showLabelFolders(), true);
-            QCOMPARE(reader.labelFolderStyle(), QStringLiteral("squircle"));
-            QCOMPARE(reader.labelFolderBadge(), QStringLiteral("folder"));
-            QCOMPARE(reader.labelFolderShowCount(), true);
+            QCOMPARE(reader.settings()->showBusinessButton(), false);
+            QCOMPARE(reader.settings()->showKikiButton(), false);
+            QCOMPARE(reader.settings()->showLabelFolders(), true);
+            QCOMPARE(reader.settings()->labelFolderStyle(), QStringLiteral("squircle"));
+            QCOMPARE(reader.settings()->labelFolderBadge(), QStringLiteral("folder"));
+            QCOMPARE(reader.settings()->labelFolderShowCount(), true);
             QVERIFY(!reader.currentDeviceSummary().isEmpty());
-            QCOMPARE(reader.hardwareAcceleration(), true);
-            reader.setShowBusinessButton(true);
-            reader.setShowKikiButton(true);
-            reader.setShowLabelFolders(false);
-            reader.setLabelFolderStyle(QStringLiteral("classic"));
-            reader.setLabelFolderBadge(QStringLiteral("initials"));
-            reader.setLabelFolderShowCount(false);
-            reader.setHardwareAcceleration(false);
+            QCOMPARE(reader.render()->hardwareAcceleration(), true);
+            reader.settings()->setShowBusinessButton(true);
+            reader.settings()->setShowKikiButton(true);
+            reader.settings()->setShowLabelFolders(false);
+            reader.settings()->setLabelFolderStyle(QStringLiteral("classic"));
+            reader.settings()->setLabelFolderBadge(QStringLiteral("initials"));
+            reader.settings()->setLabelFolderShowCount(false);
+            reader.render()->setHardwareAcceleration(false);
 
             QSignalSpy logoutSpy(reader.ui(), &Zalos::Core::Platform::UiState::logoutConfirmRequested);
             reader.ui()->requestLogoutConfirm();
@@ -3460,7 +3460,7 @@ private slots:
             ZaloClient client;
             ThemeManager themeMgr;
             SystemTrayController trayCtrl;
-            QCOMPARE(client.customWindowFrameActive(), custom);
+            QCOMPARE(client.settings()->customWindowFrameActive(), custom);
             client.setLoggedInForTesting(true);
             client.setMyUidForTesting(QStringLiteral("u-me"));
             QQmlApplicationEngine engine;
@@ -4355,7 +4355,7 @@ private:
                 for (const char* tab : {"general", "appearance", "navigation", "chat", "notifications", "privacy",
                                         "security", "data", "cache", "about"}) {
                     const bool restoreLabelFolders = QLatin1String(tab) == QLatin1String("navigation");
-                    if (restoreLabelFolders) client.setShowLabelFolders(true);
+                    if (restoreLabelFolders) client.settings()->setShowLabelFolders(true);
                     client.openSettings(QString::fromLatin1(tab));
                     audit(QStringLiteral("settings-%1").arg(QString::fromLatin1(tab)), pct, size, false);
                     if (QLatin1String(tab) == QLatin1String("data")) {
@@ -4368,7 +4368,7 @@ private:
                         }
                         QMetaObject::invokeMethod(backup, "close");
                     }
-                    if (restoreLabelFolders) client.setShowLabelFolders(false);
+                    if (restoreLabelFolders) client.settings()->setShowLabelFolders(false);
                 }
                 client.ui()->setShowSettingsModal(false);
             }
@@ -4478,18 +4478,18 @@ private slots:
         ZaloClient client;
         ThemeManager themeMgr;
         SystemTrayController trayCtrl;
-        client.setInterfaceScale(100);
+        client.settings()->setInterfaceScale(100);
         client.setLoggedInForTesting(true);
 
         for (int expected = 105; expected <= 150; expected += 5) {
-            QCOMPARE(client.stepInterfaceScale(1), expected);
+            QCOMPARE(client.settings()->stepInterfaceScale(1), expected);
         }
-        QCOMPARE(client.stepInterfaceScale(1), 150);
+        QCOMPARE(client.settings()->stepInterfaceScale(1), 150);
         for (int expected = 145; expected >= 80; expected -= 5) {
-            QCOMPARE(client.stepInterfaceScale(-1), expected);
+            QCOMPARE(client.settings()->stepInterfaceScale(-1), expected);
         }
-        QCOMPARE(client.stepInterfaceScale(-1), 80);
-        QCOMPARE(client.resetInterfaceScale(), 100);
+        QCOMPARE(client.settings()->stepInterfaceScale(-1), 80);
+        QCOMPARE(client.settings()->resetInterfaceScale(), 100);
 
         QQmlApplicationEngine engine;
         engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
@@ -4516,22 +4516,22 @@ private slots:
         QWheelEvent zoomInWheel(QPointF(200, 200), QPointF(200, 200), {}, {0, 120},
                                 Qt::NoButton, Qt::ControlModifier, Qt::NoScrollPhase, false);
         QCoreApplication::sendEvent(window, &zoomInWheel);
-        QCOMPARE(client.interfaceScale(), 105);
+        QCOMPARE(client.settings()->interfaceScale(), 105);
         QCOMPARE(themeMgr.effectiveInterfaceScale(), 105);
         QTRY_VERIFY_WITH_TIMEOUT(noticeBox->isVisible(), 1000);
         QVERIFY(noticeText->property("text").toString().contains(QStringLiteral("105%")));
 
         QTest::keyClick(window, Qt::Key_Equal, Qt::ControlModifier);
-        QTRY_COMPARE_WITH_TIMEOUT(client.interfaceScale(), 110, 1000);
+        QTRY_COMPARE_WITH_TIMEOUT(client.settings()->interfaceScale(), 110, 1000);
         QCOMPARE(themeMgr.effectiveInterfaceScale(), 110);
         QVERIFY(noticeText->property("text").toString().contains(QStringLiteral("110%")));
 
         QTest::keyClick(window, Qt::Key_Minus, Qt::ControlModifier);
-        QTRY_COMPARE_WITH_TIMEOUT(client.interfaceScale(), 105, 1000);
+        QTRY_COMPARE_WITH_TIMEOUT(client.settings()->interfaceScale(), 105, 1000);
         QCOMPARE(themeMgr.effectiveInterfaceScale(), 105);
 
         QTest::keyClick(window, Qt::Key_0, Qt::ControlModifier);
-        QTRY_COMPARE_WITH_TIMEOUT(client.interfaceScale(), 100, 1000);
+        QTRY_COMPARE_WITH_TIMEOUT(client.settings()->interfaceScale(), 100, 1000);
         QCOMPARE(themeMgr.effectiveInterfaceScale(), 100);
         QVERIFY(noticeText->property("text").toString().contains(QStringLiteral("100%")));
 
@@ -4555,9 +4555,9 @@ private slots:
         scaleSlider->forceActiveFocus();
         QTRY_VERIFY_WITH_TIMEOUT(scaleSlider->hasActiveFocus(), 1000);
         QTest::keyClick(window, Qt::Key_Up);
-        QTRY_COMPARE_WITH_TIMEOUT(client.interfaceScale(), 105, 1000);
+        QTRY_COMPARE_WITH_TIMEOUT(client.settings()->interfaceScale(), 105, 1000);
         QTest::keyClick(window, Qt::Key_Down);
-        QTRY_COMPARE_WITH_TIMEOUT(client.interfaceScale(), 100, 1000);
+        QTRY_COMPARE_WITH_TIMEOUT(client.settings()->interfaceScale(), 100, 1000);
         client.ui()->closeSettings();
 
         QVERIFY(client.appLock()->setPasscode(QString(), QStringLiteral("4321")));
@@ -4566,11 +4566,11 @@ private slots:
         QWheelEvent suppressedWheel(QPointF(200, 200), QPointF(200, 200), {}, {0, 120},
                                     Qt::NoButton, Qt::ControlModifier, Qt::NoScrollPhase, false);
         QCoreApplication::sendEvent(window, &suppressedWheel);
-        QCOMPARE(client.interfaceScale(), 100);
+        QCOMPARE(client.settings()->interfaceScale(), 100);
         QVERIFY(client.appLock()->unlock(QStringLiteral("4321")));
         QVERIFY(client.appLock()->removePasscode(QStringLiteral("4321")));
 
-        client.setInterfaceScale(100);
+        client.settings()->setInterfaceScale(100);
     }
 
 };

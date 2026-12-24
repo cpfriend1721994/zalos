@@ -12,7 +12,7 @@ Item {
     visible: ZaloClient.ui.showSettingsModal
     z: 998
 
-    readonly property var systemSounds: ZaloClient.cachedSystemSounds
+    readonly property var systemSounds: ZaloClient.soundPreview.systemSounds
     readonly property list<string> tabKeys: ["general", "appearance", "navigation", "conversations", "chat", "notifications", "privacy", "security", "data", "cache", "about"]
     property string currentTab: normalizeTab(ZaloClient.ui.settingsInitialTab)
 
@@ -121,7 +121,7 @@ Item {
     function onShown(): void {
         applyInitialTab();
         tabFlick.forceActiveFocus();
-        ZaloClient.loadSystemSoundsAsync();
+        ZaloClient.soundPreview.loadSystemSounds();
     }
 
     Component.onCompleted: {

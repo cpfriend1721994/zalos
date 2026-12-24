@@ -35,7 +35,7 @@ Item {
             if (fileCardBox.isVideoFile && fileCardBox.fileUrl !== "") {
                 fileCardBox.viewerRequested();
             } else {
-                ZaloClient.openFileMessage(fileCardBox.fileUrl, fileCardBox.text);
+                ZaloClient.files.open(fileCardBox.fileUrl, fileCardBox.text);
             }
         }
         ZLazyTip {
@@ -50,7 +50,7 @@ Item {
         anchors.fill: parent
         spacing: Theme.dp(12)
         property bool actionHovered: false
-        readonly property FileStateView fileState: ZaloClient.fileStateView(fileCardBox.fileUrl)
+        readonly property FileStateView fileState: ZaloClient.files.stateOf(fileCardBox.fileUrl)
         readonly property bool hasLocalPath: fileCard.fileState.hasLocalPath
         readonly property string ext: TextUtils.fileExtension(fileCardBox.text || "")
         Rectangle {
@@ -123,7 +123,7 @@ Item {
                     iconColor: ThemeManager.secondaryTextColor
                     tooltip: I18n.t("Mở tệp", "Open file")
                     onHoveredChanged: fileCard.actionHovered = openButton.hovered
-                    onClicked: ZaloClient.openFileMessage(fileCardBox.fileUrl, fileCardBox.text)
+                    onClicked: ZaloClient.files.open(fileCardBox.fileUrl, fileCardBox.text)
                 }
             }
             Loader {
@@ -139,7 +139,7 @@ Item {
                     iconColor: ThemeManager.secondaryTextColor
                     tooltip: I18n.t("Mở thư mục chứa tệp", "Show in folder")
                     onHoveredChanged: fileCard.actionHovered = revealButton.hovered
-                    onClicked: ZaloClient.revealFile(fileCard.fileState.path)
+                    onClicked: ZaloClient.files.reveal(fileCard.fileState.path)
                 }
             }
             Loader {
@@ -173,8 +173,8 @@ Item {
                            ? I18n.t("Tải video về (lưu trong Tải xuống/Zalos)", "Download video (saved in Downloads/Zalos)")
                            : I18n.t("Tải tệp về (lưu trong Tải xuống/Zalos)", "Download file (saved in Downloads/Zalos)")
                 onClicked: {
-                    if (fileCard.fileState.downloading) ZaloClient.cancelFileDownload(fileCardBox.fileUrl);
-                    else ZaloClient.downloadFileMessage(fileCardBox.fileUrl, fileCardBox.text);
+                    if (fileCard.fileState.downloading) ZaloClient.files.cancel(fileCardBox.fileUrl);
+                    else ZaloClient.files.save(fileCardBox.fileUrl, fileCardBox.text);
                 }
             }
         }

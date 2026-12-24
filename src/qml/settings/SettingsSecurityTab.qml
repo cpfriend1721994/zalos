@@ -305,8 +305,8 @@ ColumnLayout {
         implicitHeight: devicesCol.implicitHeight + Theme.dp(28)
         radius: Theme.radiusMedium
         color: ThemeManager.cardBackgroundColor
-        Component.onCompleted: if (visible) ZaloClient.refreshLinkedDevices(false)
-        onVisibleChanged: if (visible) ZaloClient.refreshLinkedDevices(false)
+        Component.onCompleted: if (visible) ZaloClient.devices.refresh(false)
+        onVisibleChanged: if (visible) ZaloClient.devices.refresh(false)
 
         ColumnLayout {
             id: devicesCol
@@ -349,10 +349,10 @@ ColumnLayout {
                     objectName: "refreshLinkedDevicesButton"
                     iconName: "refresh"
                     iconSize: 18
-                    enabled: !ZaloClient.linkedDevicesLoading
+                    enabled: !ZaloClient.devices.loading
                     opacity: enabled ? 1.0 : 0.45
                     tooltip: I18n.t("Làm mới danh sách", "Refresh list")
-                    onClicked: ZaloClient.refreshLinkedDevices(true)
+                    onClicked: ZaloClient.devices.refresh(true)
                 }
             }
 
@@ -398,7 +398,7 @@ ColumnLayout {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
                             text: ZaloClient.currentDeviceSummary
-                                  + (ZaloClient.currentLinkedDeviceTimeText !== "" ? " · " + ZaloClient.currentLinkedDeviceTimeText : "")
+                                  + (ZaloClient.devices.currentTimeText !== "" ? " · " + ZaloClient.devices.currentTimeText : "")
                             font.pixelSize: Theme.fontCaption
                             color: ThemeManager.secondaryTextColor
                         }
@@ -425,7 +425,7 @@ ColumnLayout {
 
             RowLayout {
                 id: linkedDevicesLoadingRow
-                visible: devicesRepeater.count === 0 && ZaloClient.linkedDevicesLoading
+                visible: devicesRepeater.count === 0 && ZaloClient.devices.loading
                 Layout.fillWidth: true
                 spacing: Theme.dp(8)
                 ZBusyIndicator {
@@ -443,7 +443,7 @@ ColumnLayout {
             }
 
             ZText {
-                visible: devicesRepeater.count === 0 && !ZaloClient.linkedDevicesLoading
+                visible: devicesRepeater.count === 0 && !ZaloClient.devices.loading
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 text: I18n.t("Chưa có thiết bị liên kết nào khác", "No other linked devices")
@@ -453,7 +453,7 @@ ColumnLayout {
 
             Repeater {
                 id: devicesRepeater
-                model: VariantRowModel { rows: ZaloClient.otherLinkedDeviceRows }
+                model: VariantRowModel { rows: ZaloClient.devices.otherRows }
                 delegate: ZSurface {
                     id: devRow
                     objectName: "linkedDeviceRow"

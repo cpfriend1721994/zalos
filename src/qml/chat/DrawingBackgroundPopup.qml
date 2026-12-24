@@ -21,7 +21,7 @@ ZPopup {
     readonly property real paintH: cropImage.paintedHeight
 
     function chooseColor(hex: string): void {
-        ImageViewerState.setComposingBackground(ZaloClient.blankDrawingUrl(hex));
+        ImageViewerState.setComposingBackground(ZaloClient.mediaSaver.blankDrawing(hex));
         bgPopup.close();
     }
     function fitFrame(): void {
@@ -55,7 +55,7 @@ ZPopup {
     }
     function applyCrop(): void {
         if (!bgPopup.pictureReady) return;
-        ZaloClient.cropDrawingBackground(bgPopup.sourceUrl,
+        ZaloClient.mediaSaver.cropDrawing(bgPopup.sourceUrl,
             (cropFrame.x - bgPopup.paintX) / bgPopup.paintW,
             (cropFrame.y - bgPopup.paintY) / bgPopup.paintH,
             cropFrame.width / bgPopup.paintW,

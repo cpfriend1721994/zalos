@@ -16,28 +16,28 @@ ColumnLayout {
         SettingsToggleRow {
             grouped: true
             title: I18n.t("Ẩn trạng thái đang soạn tin", "Hide typing status")
-            checked: ZaloClient.blockTyping
-            onToggled: function(value: bool): void { ZaloClient.blockTyping = value; }
+            checked: ZaloClient.settings.blockTyping
+            onToggled: function(value: bool): void { ZaloClient.settings.blockTyping = value; }
         }
         SettingsToggleRow {
             grouped: true
             title: I18n.t("Ẩn trạng thái đã nhận", "Hide delivered status")
-            checked: ZaloClient.blockDelivered
-            onToggled: function(value: bool): void { ZaloClient.blockDelivered = value; }
+            checked: ZaloClient.settings.blockDelivered
+            onToggled: function(value: bool): void { ZaloClient.settings.blockDelivered = value; }
         }
         SettingsToggleRow {
             grouped: true
             title: I18n.t("Ẩn trạng thái đã xem", "Hide seen status")
-            checked: ZaloClient.blockSeen
-            onToggled: function(value: bool): void { ZaloClient.blockSeen = value; }
+            checked: ZaloClient.settings.blockSeen
+            onToggled: function(value: bool): void { ZaloClient.settings.blockSeen = value; }
         }
         SettingsToggleRow {
             grouped: true
             title: I18n.t("Chống nhìn lén", "Anti-peeking")
             subtitle: I18n.t("Làm mờ tin nhắn, ẩn nội dung thông báo, bật tắt nhanh bằng %1",
                              "Blurs messages, hides notification previews, toggle with %1").arg(privacyTab.hideShortcut)
-            checked: ZaloClient.antiPeeking
-            onToggled: function(value: bool): void { ZaloClient.setAntiPeeking(value); }
+            checked: ZaloClient.settings.antiPeeking
+            onToggled: function(value: bool): void { ZaloClient.settings.antiPeeking = value; }
         }
     }
 

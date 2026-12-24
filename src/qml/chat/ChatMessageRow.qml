@@ -60,10 +60,6 @@ Item {
         source: msgRow.extra
         fallbackStickers: ZaloClient.stickers.birthdayStickers
     }
-    MediaRunView {
-        id: runView
-        source: msgRow.mediaRun
-    }
 
     required property string messageType
     required property int rowKind
@@ -130,7 +126,7 @@ Item {
     property real sendRise: 0
     property real sendOpacity: 1
     readonly property bool mine: isMine
-    readonly property bool bubbleRight: ZaloClient.ownMessageSide === "right" && msgRow.mine
+    readonly property bool bubbleRight: ZaloClient.settings.ownMessageSide === "right" && msgRow.mine
     readonly property bool isPhoto: (msgRow.layoutFlags & ChatMessageRow.FlagPhoto) !== 0
     readonly property bool isSticker: (msgRow.layoutFlags & ChatMessageRow.FlagSticker) !== 0
     readonly property bool runHead: runView.count > 1
@@ -376,7 +372,7 @@ Item {
                                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                                 onClicked: {
                                     ZaloClient.ui.showConversationInfo = true;
-                                    if (extraView.reminderEventId !== "") ZaloClient.openReminderDetail(extraView.reminderEventId);
+                                    if (extraView.reminderEventId !== "") ZaloClient.reminderBoard.openDetail(extraView.reminderEventId);
                                 }
                             }
                         }
@@ -526,7 +522,7 @@ Item {
                         id: contentCol
                         Layout.maximumWidth: msgRow.maxBubble
                         Layout.rightMargin: msgRow.mine ? 24 : 0
-                        opacity: (ZaloClient.antiPeeking && !rowHover.hovered) ? 0.08 : 1.0
+                        opacity: (ZaloClient.settings.antiPeeking && !rowHover.hovered) ? 0.08 : 1.0
                         Behavior on opacity { NumberAnimation { duration: 150 } }
                         spacing: 0
 
@@ -1166,5 +1162,10 @@ Item {
                 }
             }
         }
+    }
+
+    MediaRunView {
+        id: runView
+        source: msgRow.mediaRun
     }
 }

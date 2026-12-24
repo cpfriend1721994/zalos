@@ -14,7 +14,7 @@ private slots:
         ZaloClient client;
         ThemeManager themeMgr;
         SystemTrayController trayCtrl;
-        client.setComposerCompact(true);
+        client.settings()->setComposerCompact(true);
         client.setLoggedInForTesting(true);
         client.setMyUidForTesting("u-me");
         client.setUserForTesting("u-hint", "Fixture Hint", "");
@@ -59,11 +59,11 @@ private slots:
             settings.remove(QStringLiteral("settings/composerCompact"));
         }
         ZaloClient client;
-        QCOMPARE(client.composerCompact(), true);
-        client.setComposerCompact(false);
-        QCOMPARE(client.composerCompact(), false);
-        client.setComposerCompact(true);
-        QCOMPARE(client.composerCompact(), true);
+        QCOMPARE(client.settings()->composerCompact(), true);
+        client.settings()->setComposerCompact(false);
+        QCOMPARE(client.settings()->composerCompact(), false);
+        client.settings()->setComposerCompact(true);
+        QCOMPARE(client.settings()->composerCompact(), true);
 
         QQmlEngine engine;
         engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
@@ -91,13 +91,13 @@ private slots:
         const QString compactHint = styleRow->property("hint").toString();
 
         QMetaObject::invokeMethod(classicOpt, "chosen");
-        QCOMPARE(client.composerCompact(), false);
+        QCOMPARE(client.settings()->composerCompact(), false);
         QVERIFY(styleRow->property("hint").toString() != compactHint);
         QCOMPARE(compactOpt->property("selected").toBool(), false);
         QCOMPARE(classicOpt->property("selected").toBool(), true);
 
         QMetaObject::invokeMethod(compactOpt, "chosen");
-        QCOMPARE(client.composerCompact(), true);
+        QCOMPARE(client.settings()->composerCompact(), true);
         QCOMPARE(compactOpt->property("selected").toBool(), true);
         QCOMPARE(classicOpt->property("selected").toBool(), false);
 
@@ -116,25 +116,25 @@ private slots:
             QVERIFY(row->property("hint").toString() != secondHint);
         };
         checkTilePair(QStringLiteral("ownSideRightOption"), QStringLiteral("ownSideLeftOption"), QStringLiteral("messageLayoutRow"));
-        QCOMPARE(client.ownMessageSide(), QStringLiteral("right"));
+        QCOMPARE(client.settings()->ownMessageSide(), QStringLiteral("right"));
         for (const char* tileName : {"compactOwnBubble", "classicOwnBubble", "tileOwnBubble"}) {
             auto* bubble = tabItem->findChild<QQuickItem*>(QString::fromLatin1(tileName));
             QVERIFY2(bubble != nullptr, tileName);
             const qreal rightX = bubble->x();
-            client.setOwnMessageSide(QStringLiteral("left"));
+            client.settings()->setOwnMessageSide(QStringLiteral("left"));
             QVERIFY2(bubble->x() < rightX, tileName);
-            client.setOwnMessageSide(QStringLiteral("right"));
+            client.settings()->setOwnMessageSide(QStringLiteral("right"));
             QCOMPARE(bubble->x(), rightX);
         }
         checkTilePair(QStringLiteral("sendKeyEnterOption"), QStringLiteral("sendKeyCtrlEnterOption"), QStringLiteral("sendKeyRow"));
-        QCOMPARE(client.sendKey(), QStringLiteral("enter"));
+        QCOMPARE(client.settings()->sendKey(), QStringLiteral("enter"));
 
         {
             QSettings settings;
             settings.remove(QStringLiteral("settings/mapProvider"));
         }
-        client.setMapProvider(QStringLiteral("invalid"));
-        QCOMPARE(client.mapProvider(), QStringLiteral("google"));
+        client.settings()->setMapProvider(QStringLiteral("invalid"));
+        QCOMPARE(client.settings()->mapProvider(), QStringLiteral("google"));
         QVERIFY(client.mapUrlFor(QStringLiteral("google"), 10.776889, 106.700806).contains(QStringLiteral("google.com/maps")));
         QVERIFY(client.mapUrlFor(QStringLiteral("apple"), 10.776889, 106.700806, QStringLiteral("Saigon")).contains(QStringLiteral("maps.apple.com")));
         QVERIFY(client.mapUrlFor(QStringLiteral("osm"), 10.776889, 106.700806).contains(QStringLiteral("openstreetmap.org")));
@@ -144,10 +144,10 @@ private slots:
         auto* mapCombo = tabItem->findChild<QQuickItem*>(QStringLiteral("mapProviderCombo"));
         QVERIFY(mapCombo != nullptr);
         QCOMPARE(mapCombo->property("currentIndex").toInt(), 0);
-        client.setMapProvider(QStringLiteral("vietmap"));
-        QCOMPARE(client.mapProvider(), QStringLiteral("vietmap"));
+        client.settings()->setMapProvider(QStringLiteral("vietmap"));
+        QCOMPARE(client.settings()->mapProvider(), QStringLiteral("vietmap"));
         QCOMPARE(mapCombo->property("currentIndex").toInt(), 5);
-        client.setMapProvider(QStringLiteral("google"));
+        client.settings()->setMapProvider(QStringLiteral("google"));
 
         auto* translateCombo = tabItem->findChild<QQuickItem*>(QStringLiteral("translationCombo"));
         QVERIFY(translateCombo != nullptr);
@@ -690,10 +690,10 @@ private slots:
             for (int i = 1; i <= count; ++i) out << QStringLiteral("line %1").arg(i);
             return out.join(QLatin1Char('\n'));
         };
-        const bool initialCompact = client.composerCompact();
+        const bool initialCompact = client.settings()->composerCompact();
         ulong stamp = 5000;
         for (const bool compact : {true, false}) {
-            client.setComposerCompact(compact);
+            client.settings()->setComposerCompact(compact);
             input->setProperty("text", lines(9));
             TestSupport::waitForUiSettled(window, 300);
             const double content = input->property("contentHeight").toDouble();
@@ -730,7 +730,7 @@ private slots:
             TestSupport::waitForUiSettled(window, 300);
             QVERIFY(flick->property("contentY").toDouble() < 1.0);
         }
-        client.setComposerCompact(initialCompact);
+        client.settings()->setComposerCompact(initialCompact);
     }
 
     void testCreateNoteFromComposerMenu() {

@@ -10,7 +10,7 @@ ZPopupMenu {
     property string messageId: ""
     property string messageText: ""
     property bool messageIsMine: false
-    readonly property int bankHintCount: TextUtils.hasSixDigits(messageText) ? ZaloClient.bankHintCount(messageText) : 0
+    readonly property int bankHintCount: TextUtils.hasSixDigits(messageText) ? ZaloClient.bankAccounts.hintCount(messageText) : 0
     property string messageType: ""
     property string messageUrl: ""
     property int albumCount: 0
@@ -79,7 +79,7 @@ ZPopupMenu {
     }
 
     function openReminderSubMenu(): void {
-        messageMenu.tonightReminderOk = ZaloClient.reminderPresetAvailable("tonight");
+        messageMenu.tonightReminderOk = ZaloClient.reminderBoard.presetAvailable("tonight");
         reminderSubMenuLoader.active = true;
         const sub = reminderSubMenuLoader.item as ZPopupMenu;
         if (sub === null) return;
@@ -139,7 +139,7 @@ ZPopupMenu {
         ZMenuRow {
             visible: (messageMenu.messageType === "video"
                       || (messageMenu.messageType === "file"
-                          && ZaloClient.isVideoFileName(messageMenu.messageText || messageMenu.messageUrl)))
+                          && ZaloClient.files.isVideoName(messageMenu.messageText || messageMenu.messageUrl)))
                      && messageMenu.messageUrl !== ""
             icon: "play"
             label: I18n.t("Xem video", "Watch video")
@@ -149,7 +149,7 @@ ZPopupMenu {
             visible: messageMenu.messageType === "image" && messageMenu.messageUrl !== ""
             icon: "copy"
             label: I18n.t("Sao chép ảnh", "Copy picture")
-            onTriggered: { ZaloClient.copyImage(messageMenu.messageUrl); messageMenu.close(); }
+            onTriggered: { ZaloClient.mediaSaver.copyImage(messageMenu.messageUrl); messageMenu.close(); }
         }
         ZMenuRow {
             visible: messageMenu.messageType === "image" && messageMenu.messageUrl !== ""
@@ -162,7 +162,7 @@ ZPopupMenu {
             visible: messageMenu.messageType === "image" && messageMenu.albumCount > 1
             icon: "download"
             label: I18n.t("Lưu tất cả " + messageMenu.albumCount + " ảnh", "Save all " + messageMenu.albumCount + " pictures")
-            onTriggered: { ZaloClient.saveAlbum(messageMenu.msgId); messageMenu.close(); }
+            onTriggered: { ZaloClient.mediaSaver.saveAlbum(messageMenu.msgId); messageMenu.close(); }
         }
         ZMenuRow {
             objectName: "menuQuickMessageRow"
@@ -388,23 +388,23 @@ ZPopupMenu {
                 ZMenuRow {
                     objectName: "reminderPresetTenMinutesRow"
                     label: I18n.t("+10 phút", "In 10 minutes")
-                    onTriggered: { ZaloClient.remindMessage(messageMenu.msgId, "tenMinutes"); reminderSubMenu.close(); messageMenu.close(); }
+                    onTriggered: { ZaloClient.reminderBoard.remindMessage(messageMenu.msgId, "tenMinutes"); reminderSubMenu.close(); messageMenu.close(); }
                 }
                 ZMenuRow {
                     objectName: "reminderPresetOneHourRow"
                     label: I18n.t("+1 giờ", "In 1 hour")
-                    onTriggered: { ZaloClient.remindMessage(messageMenu.msgId, "oneHour"); reminderSubMenu.close(); messageMenu.close(); }
+                    onTriggered: { ZaloClient.reminderBoard.remindMessage(messageMenu.msgId, "oneHour"); reminderSubMenu.close(); messageMenu.close(); }
                 }
                 ZMenuRow {
                     objectName: "reminderPresetTonightRow"
                     visible: messageMenu.tonightReminderOk
                     label: I18n.t("Tối nay 21:00", "Tonight at 21:00")
-                    onTriggered: { ZaloClient.remindMessage(messageMenu.msgId, "tonight"); reminderSubMenu.close(); messageMenu.close(); }
+                    onTriggered: { ZaloClient.reminderBoard.remindMessage(messageMenu.msgId, "tonight"); reminderSubMenu.close(); messageMenu.close(); }
                 }
                 ZMenuRow {
                     objectName: "reminderPresetTomorrowRow"
                     label: I18n.t("Ngày mai 08:00", "Tomorrow at 08:00")
-                    onTriggered: { ZaloClient.remindMessage(messageMenu.msgId, "tomorrow"); reminderSubMenu.close(); messageMenu.close(); }
+                    onTriggered: { ZaloClient.reminderBoard.remindMessage(messageMenu.msgId, "tomorrow"); reminderSubMenu.close(); messageMenu.close(); }
                 }
             }
         }

@@ -386,6 +386,30 @@ set(ZALOS_APP_SOURCES
     src/core/network/sticker_store.h
     src/core/network/sticker_store.cpp
     src/core/network/session_service.h
+    src/core/network/app_preferences.h
+    src/core/network/app_preferences.cpp
+    src/core/platform/render_settings.h
+    src/core/platform/render_settings.cpp
+    src/core/platform/sound_preview.h
+    src/core/platform/sound_preview.cpp
+    src/core/platform/autostart.h
+    src/core/platform/autostart.cpp
+    src/core/network/bank_accounts.h
+    src/core/network/bank_accounts.cpp
+    src/core/network/friend_requests.h
+    src/core/network/friend_requests.cpp
+    src/core/network/poll_board.h
+    src/core/network/poll_board.cpp
+    src/core/network/file_transfers.h
+    src/core/network/file_transfers.cpp
+    src/core/network/media_saver.h
+    src/core/network/media_saver.cpp
+    src/core/network/gif_library.h
+    src/core/network/gif_library.cpp
+    src/core/network/linked_devices.h
+    src/core/network/linked_devices.cpp
+    src/core/network/reminder_board.h
+    src/core/network/reminder_board.cpp
     src/core/network/pin_board.h
     src/core/network/pin_board.cpp
     src/core/sync/mobile_history_sync.cpp
@@ -418,7 +442,6 @@ set(ZALOS_APP_SOURCES
     src/core/network/zalo_client.cpp
     src/core/network/zalo_client_messages.cpp
     src/core/network/zalo_client_message_parser.cpp
-    src/core/network/zalo_client_files.cpp
     src/core/network/zalo_client_message_helpers.cpp
     src/core/network/zalo_client_threads.cpp
     src/core/network/zalo_client_sync.cpp
@@ -429,7 +452,7 @@ set(ZALOS_APP_SOURCES
     src/core/network/update_controller.h
     src/core/network/update_controller.cpp
     src/core/network/zalo_client_social.cpp
-    src/core/network/zalo_client_polls.cpp
+    src/core/network/zalo_client_services.cpp
     src/core/platform/theme_manager.h
     src/core/platform/theme_manager.cpp
     src/core/platform/theme_manager_p.h

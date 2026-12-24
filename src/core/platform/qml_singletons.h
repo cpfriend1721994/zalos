@@ -181,7 +181,7 @@ struct PollViewForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Models::PollView)
     QML_NAMED_ELEMENT(PollView)
-    QML_UNCREATABLE("Use ZaloClient.pollObject")
+    QML_UNCREATABLE("Use ZaloClient.polls.object")
 };
 struct PollOptionViewForeign {
     Q_GADGET
@@ -563,7 +563,7 @@ struct FileStateViewForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::FileStateView)
     QML_NAMED_ELEMENT(FileStateView)
-    QML_UNCREATABLE("Use ZaloClient.fileStateView")
+    QML_UNCREATABLE("Use ZaloClient.files.stateOf")
 };
 
 struct MessageExtraViewForeign {

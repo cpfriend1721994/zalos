@@ -61,7 +61,7 @@ private slots:
 
     void testAuthenticUserAccountSessionAndResponsiveLayout() {
         ZaloClient client;
-        client.setComposerCompact(false);
+        client.settings()->setComposerCompact(false);
 
         client.logout();
         QCOMPARE(client.isLoggedIn(), false);
@@ -315,10 +315,10 @@ private slots:
         client.setScrollAnchor("u-old", "");
         QVERIFY(client.scrollAnchor("u-old").isEmpty());
         QTemporaryDir downloadsDir;
-        client.setDownloadDirectory(QUrl::fromLocalFile(downloadsDir.path()).toString());
-        QCOMPARE(client.downloadDirectory(), downloadsDir.path());
-        client.setDownloadDirectory(QString());
-        QVERIFY(client.downloadDirectory().endsWith(QStringLiteral("Zalos")));
+        client.files()->setDirectory(QUrl::fromLocalFile(downloadsDir.path()).toString());
+        QCOMPARE(client.files()->directory(), downloadsDir.path());
+        client.files()->setDirectory(QString());
+        QVERIFY(client.files()->directory().endsWith(QStringLiteral("Zalos")));
         QVERIFY(!UpdateController::updateCheckDue(100000, 0, 0, true));
         QVERIFY(UpdateController::updateCheckDue(100000, 0, 1, true));
         QVERIFY(!UpdateController::updateCheckDue(100000, 0, 1, false));
@@ -344,12 +344,12 @@ private slots:
         QCOMPARE(WindowFrame::platformFor({}, false, true), QByteArray("xcb"));
         QVERIFY(WindowFrame::platformFor({}, false, false).isEmpty());
         QCOMPARE(WindowFrame::platformFor(QByteArray("wayland"), true, true), QByteArray("wayland"));
-        const bool previousFrame = client.customWindowFrame();
-        client.setCustomWindowFrame(!previousFrame);
-        QVERIFY(client.windowFrameRestartRequired());
+        const bool previousFrame = client.settings()->customWindowFrame();
+        client.settings()->setCustomWindowFrame(!previousFrame);
+        QVERIFY(client.settings()->windowFrameRestartRequired());
         QCOMPARE(WindowFrame::customFrameEnabled(), !previousFrame);
-        client.setCustomWindowFrame(previousFrame);
-        QVERIFY(!client.windowFrameRestartRequired());
+        client.settings()->setCustomWindowFrame(previousFrame);
+        QVERIFY(!client.settings()->windowFrameRestartRequired());
         UpdateController* updates = client.updates();
         const int previousHours = updates->updateCheckHours();
         updates->setUpdateCheckHours(5);
@@ -357,12 +357,12 @@ private slots:
         updates->setUpdateCheckHours(0);
         QCOMPARE(updates->updateCheckHours(), 0);
         updates->setUpdateCheckHours(previousHours);
-        auto* noFile = client.fileStateView(QStringLiteral("https://example.invalid/none.bin"));
+        auto* noFile = client.files()->stateOf(QStringLiteral("https://example.invalid/none.bin"));
         QVERIFY(!noFile->downloading());
         QVERIFY(noFile->path().isEmpty());
         QVERIFY(!noFile->hasLocalPath());
         QCOMPARE(noFile->size(), qint64(0));
-        QCOMPARE(client.fileStateView(QStringLiteral("https://example.invalid/none.bin")), noFile);
+        QCOMPARE(client.files()->stateOf(QStringLiteral("https://example.invalid/none.bin")), noFile);
 
         client.deleteConversationWithUndo("u-old");
         QVERIFY(!convModel->contains("u-old"));
@@ -533,16 +533,16 @@ private slots:
             window->grabWindow().save(ZALOS_BUILD_DIR "/test_settings_popup.png");
             QMetaObject::invokeMethod(accountMenu, "close");
         }
-        QCOMPARE(client.showLabelFolders(), false);
+        QCOMPARE(client.settings()->showLabelFolders(), false);
         client.labels()->applyServer(QJsonObject{{"version", 1}, {"labelData", QJsonArray{
             QJsonObject{{"id", 1}, {"text", "Công việc"}, {"color", "#D91B1B"}, {"offset", 0}, {"conversations", QJsonArray{}}},
             QJsonObject{{"id", 2}, {"text", "Gia đình"}, {"color", "#4BC377"}, {"offset", 1}, {"conversations", QJsonArray{}}},
             QJsonObject{{"id", 3}, {"text", "Bạn bè"}, {"color", "#2F80ED"}, {"offset", 2}, {"conversations", QJsonArray{}}}}}});
-        client.setShowLabelFolders(true);
-        QCOMPARE(client.showLabelFolders(), true);
+        client.settings()->setShowLabelFolders(true);
+        QCOMPARE(client.settings()->showLabelFolders(), true);
         QTest::qWait(150);
         window->grabWindow().save(ZALOS_BUILD_DIR "/test_rail_label_folders.png");
-        client.setShowLabelFolders(false);
+        client.settings()->setShowLabelFolders(false);
 
         client.setAppLanguage("en");
         QCOMPARE(client.appLanguage(), QString("en"));
@@ -587,7 +587,7 @@ private slots:
             chatArea->setProperty("isFormattingActive", false);
             QTRY_VERIFY(window->findChild<QQuickItem*>("formatToolbarClose") == nullptr);
 
-            client.setComposerCompact(true);
+            client.settings()->setComposerCompact(true);
             TestSupport::waitForUiSettled(window, 250);
             auto compactBox = window->findChild<QQuickItem*>("composerBox");
             QVERIFY(compactBox != nullptr);
@@ -617,7 +617,7 @@ private slots:
             QTest::qWait(100);
             themeMgr.setThemeMode(0);
             QTest::qWait(150);
-            client.setComposerCompact(false);
+            client.settings()->setComposerCompact(false);
             QTest::qWait(100);
 
             themeMgr.setThemeMode(0);

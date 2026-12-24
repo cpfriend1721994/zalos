@@ -5,13 +5,6 @@
 #include "json_view.h"
 #include "guarded_network_access_manager.h"
 
-#include <QCoreApplication>
-#include <QFile>
-#include <QPointer>
-#include <QImage>
-#include <QImageReader>
-#include <QThreadPool>
-#include <QUuid>
 
 #include <functional>
 

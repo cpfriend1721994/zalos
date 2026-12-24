@@ -25,7 +25,7 @@ Item {
     property string qrAccount: ""
     property string qrHolder: ""
     readonly property bool inConversation: ZaloClient.currentConversationId !== ""
-    readonly property int listVisibleRows: Math.max(5, Math.min(7, ZaloClient.bankAccountList.count))
+    readonly property int listVisibleRows: Math.max(5, Math.min(7, ZaloClient.bankAccounts.list.count))
     readonly property real listPreferredHeight: root.listVisibleRows * Theme.dp(74) + (root.listVisibleRows - 1) * Theme.dp(10) + Theme.dp(128)
     BankQrView {
         id: bankQr
@@ -49,9 +49,9 @@ Item {
         query: bankSearch.text
         limit: 6
     }
-    readonly property bool isDuplicate: ZaloClient.bankAccountList.count > 0 && root.selectedBin > 0
+    readonly property bool isDuplicate: ZaloClient.bankAccounts.list.count > 0 && root.selectedBin > 0
                                         && root.numberText.length >= 6
-                                        && ZaloClient.hasBankAccount(root.selectedBin, root.numberText, root.editingId)
+                                        && ZaloClient.bankAccounts.contains(root.selectedBin, root.numberText, root.editingId)
     readonly property bool canSave: root.selectedBin > 0 && root.numberText.length >= 6 && root.numberText.length <= 19
                                     && root.holderText.length > 0 && !root.isDuplicate
 
@@ -78,7 +78,7 @@ Item {
     }
 
     function initOnOpen(): void {
-        ZaloClient.refreshBankAccounts();
+        ZaloClient.bankAccounts.refresh();
         root.resetForm();
         const prefill = ZaloClient.ui.bankPrefillText;
         if (prefill !== "") {
@@ -143,9 +143,9 @@ Item {
     function submit(): void {
         if (!root.canSave) return;
         if (root.editingId > 0) {
-            ZaloClient.updateBankAccount(root.editingId, root.selectedBin, root.numberText, root.holderText);
+            ZaloClient.bankAccounts.update(root.editingId, root.selectedBin, root.numberText, root.holderText);
         } else {
-            ZaloClient.createBankAccount(root.selectedBin, root.numberText, root.holderText);
+            ZaloClient.bankAccounts.create(root.selectedBin, root.numberText, root.holderText);
         }
         root.showList();
     }
@@ -319,7 +319,7 @@ Item {
                     visible: root.selectedBin === 0
                     placeholderText: I18n.t("Tìm ngân hàng hoặc gõ: ACB 9489627", "Search bank or type e.g. ACB 9489627")
                     onTextChanged: {
-                        if (TextUtils.hasSixDigits(text) && ZaloClient.bankHintCount(text) > 0) {
+                        if (TextUtils.hasSixDigits(text) && ZaloClient.bankAccounts.hintCount(text) > 0) {
                             root.applyHints(text);
                             bankSearch.text = "";
                         }
@@ -436,7 +436,7 @@ Item {
                 Item {
                     id: bankLoadingState
                     objectName: "bankLoadingState"
-                    visible: ZaloClient.bankAccountList.count === 0 && ZaloClient.bankAccountsLoading
+                    visible: ZaloClient.bankAccounts.list.count === 0 && ZaloClient.bankAccounts.loading
                     Layout.fillWidth: true
                     Layout.preferredHeight: Theme.dp(320)
 
@@ -486,7 +486,7 @@ Item {
                 ZEmptyState {
                     objectName: "bankEmptyState"
                     Layout.fillWidth: true
-                    visible: ZaloClient.bankAccountList.count === 0 && !ZaloClient.bankAccountsLoading
+                    visible: ZaloClient.bankAccounts.list.count === 0 && !ZaloClient.bankAccounts.loading
                     iconName: "bank"
                     title: I18n.t("Chưa có tài khoản nào", "No saved accounts yet")
                     subtitle: I18n.t("Thêm tài khoản để gửi nhanh cho người khác trong cuộc trò chuyện.",
@@ -494,11 +494,11 @@ Item {
                 }
 
                 Repeater {
-                    model: ZaloClient.bankAccountList.count
+                    model: ZaloClient.bankAccounts.list.count
                     delegate: Rectangle {
                         id: accountRow
                         required property int index
-                        readonly property BankAccountView account: ZaloClient.bankAccountList.at(accountRow.index)
+                        readonly property BankAccountView account: ZaloClient.bankAccounts.list.at(accountRow.index)
                         Layout.fillWidth: true
                         implicitHeight: accountContent.implicitHeight + Theme.dp(16)
                         radius: Theme.radiusSmall
@@ -612,7 +612,7 @@ Item {
         danger: true
         title: I18n.t("Xóa tài khoản ngân hàng?", "Delete this bank account?")
         okText: I18n.t("Xóa", "Delete")
-        onAccepted: ZaloClient.deleteBankAccount(root.pendingDeleteId, root.pendingDeleteDefault)
+        onAccepted: ZaloClient.bankAccounts.remove(root.pendingDeleteId, root.pendingDeleteDefault)
     }
 
     Loader {

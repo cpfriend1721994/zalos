@@ -131,7 +131,7 @@ private slots:
     }
 
     void testGifCategoriesFromJson() {
-        const QVariantList cats = ZaloClient::gifCategoriesFromJson(QJsonObject{{"data_list", QJsonArray{
+        const QVariantList cats = GifLibrary::categoriesFromJson(QJsonObject{{"data_list", QJsonArray{
             QJsonObject{{"id", 1}, {"name", "Vui vẻ"}, {"enName", "Happy"}, {"keywords", QJsonArray{"", "happy"}}},
             QJsonObject{{"id", 2}, {"name", "Buồn"}, {"enName", ""}},
             QJsonObject{{"id", 3}, {"name", "vui vẻ"}, {"enName", "Joy"}},
@@ -158,7 +158,7 @@ private slots:
     }
 
     void testReminderFromJson() {
-        const QVariantMap group = ZaloClient::reminderFromJson(QJsonObject{
+        const QVariantMap group = ReminderBoard::reminderFromJson(QJsonObject{
             {"id", "rem-1"}, {"creatorId", "u-creator"}, {"emoji", "⏰"}, {"startTime", 1700000000000.0}, {"repeat", 2},
             {"params", QJsonObject{{"title", "Fixture meeting"}}},
             {"responseMem", QJsonObject{{"acceptMember", 3}, {"rejectMember", 1}, {"myResp", 1}}}});
@@ -170,13 +170,13 @@ private slots:
         QCOMPARE(group.value("rejectCount").toInt(), 1);
         QCOMPARE(group.value("myResponse").toInt(), 1);
 
-        const QVariantMap direct = ZaloClient::reminderFromJson(QJsonObject{
+        const QVariantMap direct = ReminderBoard::reminderFromJson(QJsonObject{
             {"reminderId", "rem-2"}, {"creatorUid", "u-me"}, {"params", QStringLiteral("{\"title\":\"Fixture call\"}")}});
         QCOMPARE(direct.value("id").toString(), QStringLiteral("rem-2"));
         QCOMPARE(direct.value("title").toString(), QStringLiteral("Fixture call"));
         QVERIFY(!direct.contains("acceptCount"));
 
-        QVERIFY(ZaloClient::reminderFromJson(QJsonObject{{"emoji", "⏰"}}).isEmpty());
+        QVERIFY(ReminderBoard::reminderFromJson(QJsonObject{{"emoji", "⏰"}}).isEmpty());
     }
 
     void testOfficialAccountDetectionPersists() {
@@ -312,10 +312,10 @@ private slots:
         QCOMPARE(client.ui()->showCreatePollModal(), true);
 
         QSignalSpy noticeSpy(&client, &ZaloClient::notice);
-        client.createPoll("grp-100", QString::fromUtf8("Ăn gì?"), {QString::fromUtf8("Cơm")}, {});
+        client.polls()->create("grp-100", QString::fromUtf8("Ăn gì?"), {QString::fromUtf8("Cơm")}, {});
         QVERIFY(noticeSpy.count() >= 1);
         const int beforeOffline = noticeSpy.count();
-        client.createPoll("grp-100", QString::fromUtf8("Họp vào mấy giờ?"), {"9h", "10h", "14h"},
+        client.polls()->create("grp-100", QString::fromUtf8("Họp vào mấy giờ?"), {"9h", "10h", "14h"},
                           QVariantMap{{"allowMultiChoices", true}});
         QVERIFY(noticeSpy.count() > beforeOffline);
         QCOMPARE(client.ui()->showCreatePollModal(), true);
@@ -323,9 +323,9 @@ private slots:
         client.ui()->closeCreatePollModal();
 
         const int noticesBefore = noticeSpy.count();
-        client.submitPollChoices(4242, {2}, {}, {});
+        client.polls()->submitChoices(4242, {2}, {}, {});
         QVERIFY(noticeSpy.count() > noticesBefore);
-        QCOMPARE(client.pollView(4242).value("loaded").toBool(), false);
+        QCOMPARE(client.polls()->view(4242).value("loaded").toBool(), false);
 
         const QString groupNameBeforeRename = client.currentConversationName();
         const int noticesBeforeRename = noticeSpy.count();
@@ -1943,7 +1943,7 @@ private slots:
             {"adminIds", QJsonArray{"u-me"}}, {"memVerList", memVer}}}});
         const QString conv = QStringLiteral("g-flat");
         client.selectConversation(conv, QStringLiteral("Fixture Flat Group"), QString());
-        QTRY_COMPARE_WITH_TIMEOUT(client.reminders().size(), 1, 3000);
+        QTRY_COMPARE_WITH_TIMEOUT(client.reminderBoard()->items().size(), 1, 3000);
         QVector<MessageItem> items;
         for (int i = 0; i < 9; ++i) {
             MessageItem item;
@@ -1988,7 +1988,7 @@ private slots:
             window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_info_detail_%1.png").arg(QString::fromLatin1(section)));
         }
 
-        client.openReminderDetail(QStringLiteral("rem-1"));
+        client.reminderBoard()->openDetail(QStringLiteral("rem-1"));
         QObject* dialog = nullptr;
         QTRY_VERIFY_WITH_TIMEOUT((dialog = window->findChild<QObject*>(QStringLiteral("reminderDetailDialog"))) != nullptr
                                  && dialog->property("opened").toBool(), 3000);
@@ -2023,7 +2023,7 @@ private slots:
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_reminder_detail_small.png"));
         QVERIFY(dialog->property("height").toDouble() <= 480.0);
         QVERIFY(dialog->property("visiblePeople").toInt() >= 3);
-        client.closeReminderDetail();
+        client.reminderBoard()->closeDetail();
         if (client.ui()->showConversationInfo()) client.ui()->toggleConversationInfo();
     }
 
@@ -2061,10 +2061,10 @@ private slots:
         QVERIFY(window != nullptr);
         window->resize(1040, 680);
         for (const bool voters : {false, true}) {
-            client.openPollDialog(9901, QStringLiteral("g-poll-fit"), voters);
+            client.polls()->openDialog(9901, QStringLiteral("g-poll-fit"), voters);
             QQuickItem* card = nullptr;
             QTRY_VERIFY_WITH_TIMEOUT((card = window->findChild<QQuickItem*>(QStringLiteral("pollVoteCard"))) != nullptr, 3000);
-            QTRY_VERIFY_WITH_TIMEOUT(client.pollObject(9901)->property("loaded").toBool(), 3000);
+            QTRY_VERIFY_WITH_TIMEOUT(client.polls()->object(9901)->property("loaded").toBool(), 3000);
             TestSupport::waitForUiSettled(window, 400);
             window->grabWindow().save(voters ? QStringLiteral(ZALOS_BUILD_DIR "/ui_poll_voters.png") : QStringLiteral(ZALOS_BUILD_DIR "/ui_poll_dialog.png"));
             QVERIFY2(card->height() > 150 && card->height() < 460, qPrintable(QString::number(card->height())));
@@ -2078,18 +2078,18 @@ private slots:
             }
             auto* openBadge = window->findChild<QQuickItem*>(QStringLiteral("modalTitleBadge"));
             QVERIFY(openBadge != nullptr && !openBadge->isVisible());
-            client.closePollDialog();
+            client.polls()->closeDialog();
             QTest::qWait(100);
         }
         serveClosed = true;
-        client.openPollDialog(9902, QStringLiteral("g-poll-fit"));
-        QTRY_VERIFY_WITH_TIMEOUT(client.pollObject(9902)->property("loaded").toBool(), 3000);
-        QCOMPARE(client.pollObject(9902)->property("lockReason").toString(), QStringLiteral("closed"));
+        client.polls()->openDialog(9902, QStringLiteral("g-poll-fit"));
+        QTRY_VERIFY_WITH_TIMEOUT(client.polls()->object(9902)->property("loaded").toBool(), 3000);
+        QCOMPARE(client.polls()->object(9902)->property("lockReason").toString(), QStringLiteral("closed"));
         QQuickItem* badge = nullptr;
         QTRY_VERIFY_WITH_TIMEOUT((badge = window->findChild<QQuickItem*>(QStringLiteral("modalTitleBadge"))) != nullptr && badge->isVisible(), 3000);
         TestSupport::waitForUiSettled(window, 400);
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_poll_closed.png"));
-        client.closePollDialog();
+        client.polls()->closeDialog();
         QTest::qWait(100);
     }
 
@@ -2187,7 +2187,7 @@ private slots:
         client.setMyUidForTesting(QStringLiteral("u-me"));
         client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
         QSettings().remove(QStringLiteral("friendRequests/seen/u-me"));
-        client.setNotifyFriendRequests(true);
+        client.settings()->setNotifyFriendRequests(true);
 
         QSignalSpy arrivedSpy(&client, &ZaloClient::friendRequestArrived);
         QSignalSpy openedSpy(&client, &ZaloClient::friendRequestsOpened);
@@ -2203,12 +2203,12 @@ private slots:
                 }}
             }
         };
-        client.refreshFriendRequests();
+        client.friendRequests()->refresh();
         QTRY_COMPARE_WITH_TIMEOUT(client.contactModel()->inviteCount(), 1, 3000);
         QCOMPARE(arrivedSpy.count(), 0);
-        QCOMPARE(client.unreadFriendRequestCount(), 1);
-        client.markFriendRequestsSeen();
-        QCOMPARE(client.unreadFriendRequestCount(), 0);
+        QCOMPARE(client.friendRequests()->unreadCount(), 1);
+        client.friendRequests()->markSeen();
+        QCOMPARE(client.friendRequests()->unreadCount(), 0);
         QCOMPARE(client.contactModel()->inviteCount(), 1);
 
         items.append(QJsonObject{
@@ -2220,10 +2220,10 @@ private slots:
                 {QStringLiteral("recommInfo"), QJsonObject{{QStringLiteral("message"), QStringLiteral("Kết bạn nhé")}}}
             }}
         });
-        client.refreshFriendRequests();
+        client.friendRequests()->refresh();
         QTRY_COMPARE_WITH_TIMEOUT(arrivedSpy.count(), 1, 3000);
         QCOMPARE(client.contactModel()->inviteCount(), 2);
-        QCOMPARE(client.unreadFriendRequestCount(), 1);
+        QCOMPARE(client.friendRequests()->unreadCount(), 1);
         QCOMPARE(arrivedSpy.last().at(0).toString(), QStringLiteral("u-req"));
         QCOMPARE(arrivedSpy.last().at(1).toString(), QStringLiteral("Fixture Requester"));
 
@@ -2231,7 +2231,7 @@ private slots:
         QCOMPARE(client.currentNavigationTab(), QStringLiteral("contacts"));
         QCOMPARE(client.contactModel()->activeCategory(), QStringLiteral("invites"));
         QCOMPARE(openedSpy.count(), 1);
-        QCOMPARE(client.unreadFriendRequestCount(), 0);
+        QCOMPARE(client.friendRequests()->unreadCount(), 0);
         QCOMPARE(client.contactModel()->inviteCount(), 2);
 
         QQmlEngine engine;
@@ -2537,11 +2537,11 @@ private slots:
         QCOMPARE(aextFallback, QStringList{QStringLiteral("https://aextra-wpa.chat.zalo.me")});
 
         client.apiClient()->session()->setLoginInfoForTesting(info);
-        client.refreshLinkedDevices(false);
+        client.devices()->refresh(false);
         QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/devices/linked")), 1, 3000);
-        QTRY_COMPARE_WITH_TIMEOUT(client.linkedDevices().size(), 4, 3000);
+        QTRY_COMPARE_WITH_TIMEOUT(client.devices()->items().size(), 4, 3000);
 
-        const QVariantList devs = client.linkedDevices();
+        const QVariantList devs = client.devices()->items();
         QCOMPARE(devs.at(0).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("master-1"));
         QCOMPARE(devs.at(0).toMap().value(QStringLiteral("isCompanion")).toBool(), false);
         QCOMPARE(devs.at(0).toMap().value(QStringLiteral("platformKind")).toString(), QStringLiteral("mobile"));
@@ -2558,11 +2558,11 @@ private slots:
         QCOMPARE(devs.at(3).toMap().value(QStringLiteral("platformKind")).toString(), QStringLiteral("mobile"));
         QCOMPARE(devs.at(3).toMap().value(QStringLiteral("statusKind")).toString(), QStringLiteral("deactivated"));
 
-        client.refreshLinkedDevices(false);
+        client.devices()->refresh(false);
         QTest::qWait(50);
         QCOMPARE(api.count(QStringLiteral("/api/devices/linked")), 1);
 
-        client.refreshLinkedDevices(true);
+        client.devices()->refresh(true);
         QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/devices/linked")), 2, 3000);
     }
 

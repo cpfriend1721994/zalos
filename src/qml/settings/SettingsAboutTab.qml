@@ -79,11 +79,11 @@ ColumnLayout {
                     color: ThemeManager.secondaryTextColor
                 }
                 ZText {
-                    text: ZaloClient.hardwareAcceleration
+                    text: ZaloClient.render.hardwareAcceleration
                           ? I18n.t("Đang bật", "Enabled")
                           : I18n.t("Đang tắt", "Disabled")
                     font.weight: Font.DemiBold
-                    color: ZaloClient.hardwareAcceleration ? Theme.linkColor : ThemeManager.textColor
+                    color: ZaloClient.render.hardwareAcceleration ? Theme.linkColor : ThemeManager.textColor
                 }
             }
 

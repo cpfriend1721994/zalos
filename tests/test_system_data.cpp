@@ -293,8 +293,8 @@ private slots:
         QCOMPARE(client.friendlyErrorForTesting("x", 126), QString::fromUtf8("Tài khoản đã ngừng hoạt động."));
         QCOMPARE(client.friendlyErrorForTesting("x", 164), QString::fromUtf8("Bạn không còn là thành viên trong nhóm này"));
         QVERIFY(client.friendlyErrorForTesting("x", 301).contains(QString::fromUtf8("24 giờ")));
-        QVERIFY(ZaloClient::isGoneError("HTTP 404"));
-        QVERIFY(!ZaloClient::isGoneError("HTTP 500"));
+        QVERIFY(FileTransfers::isGoneError("HTTP 404"));
+        QVERIFY(!FileTransfers::isGoneError("HTTP 500"));
 
         client.selectConversation("u-undo-peer", "Fixture Peer", "");
         QVERIFY(!client.currentConversationBlocked());
@@ -1762,11 +1762,11 @@ private slots:
         QVERIFY(client.isLoadingHistory());
         emit client.currentConversationChanged();
         QVERIFY(client.isLoadingHistory());
-        QSignalSpy settingsSpy(&client, &ZaloClient::settingsChanged);
-        QSignalSpy opacitySpy(&client, &ZaloClient::chatBackgroundOpacityChanged);
-        client.setChatBackgroundOpacity(0.35);
-        client.setChatBackgroundOpacity(0.45);
-        QCOMPARE(settingsSpy.count(), 0);
+        QSignalSpy modeSpy(client.settings(), &AppPreferences::chatBackgroundModeChanged);
+        QSignalSpy opacitySpy(client.settings(), &AppPreferences::chatBackgroundOpacityChanged);
+        client.settings()->setChatBackgroundOpacity(0.35);
+        client.settings()->setChatBackgroundOpacity(0.45);
+        QCOMPARE(modeSpy.count(), 0);
         QCOMPARE(opacitySpy.count(), 2);
         QTRY_COMPARE_WITH_TIMEOUT(QSettings().value(QStringLiteral("settings/chatBackgroundOpacity")).toReal(), 0.45, 3000);
         QTRY_VERIFY_WITH_TIMEOUT(!client.isLoadingHistory(), 3000);
@@ -1987,6 +1987,19 @@ private slots:
             notice |= client.messageModel()->data(i, MessageModel::MessageTypeRole).toString() == "system";
         }
         QVERIFY(notice);
+
+        QSignalSpy switched(&client, &ZaloClient::currentConversationChanged);
+        QSignalSpy details(&client, &ZaloClient::currentConversationDetailsChanged);
+        QSignalSpy flags(&client, &ZaloClient::currentConversationFlagsChanged);
+        emit session->controlReceived("mute", "set", QJsonObject{{"toId", "g-sync"}, {"duration", -1}, {"muteType", 1}}, false);
+        QVERIFY(client.currentConversationMuted());
+        QCOMPARE(flags.count(), 1);
+        emit session->controlReceived("group", "update", QJsonObject{{"groupId", "g-sync"}, {"groupName", "Fixture Renamed"},
+                                                                     {"sourceId", "u-sync"}}, false);
+        QCOMPARE(client.currentConversationName(), QString("Fixture Renamed"));
+        QVERIFY(details.count() >= 1);
+        QCOMPARE(flags.count(), 1);
+        QCOMPARE(switched.count(), 0);
 
         emit session->controlReceived("mute", "set", QJsonObject{{"toId", "u-sync"}, {"duration", -1}, {"muteType", 1}}, false);
         QVERIFY(convs->conversation("u-sync").isMuted);
@@ -4082,12 +4095,12 @@ private slots:
         QVERIFY(touch(root.path() + QStringLiteral("/archive2/item.bin")));
         QVERIFY(touch(root.path() + QStringLiteral("/outside.bin")));
         const QStringList roots{root.path() + QStringLiteral("/archive"), QString()};
-        QVERIFY(ZaloClient::pathWithinRoots(root.path() + QStringLiteral("/archive/item.bin"), roots));
-        QVERIFY(!ZaloClient::pathWithinRoots(root.path() + QStringLiteral("/archive2/item.bin"), roots));
-        QVERIFY(!ZaloClient::pathWithinRoots(root.path() + QStringLiteral("/outside.bin"), roots));
-        QVERIFY(!ZaloClient::pathWithinRoots(root.path() + QStringLiteral("/archive/missing.bin"), roots));
-        QVERIFY(!ZaloClient::pathWithinRoots(root.path() + QStringLiteral("/archive/../outside.bin"), roots));
-        QVERIFY(!ZaloClient::pathWithinRoots(root.path() + QStringLiteral("/archive/item.bin"), QStringList()));
+        QVERIFY(FileTransfers::pathWithinRoots(root.path() + QStringLiteral("/archive/item.bin"), roots));
+        QVERIFY(!FileTransfers::pathWithinRoots(root.path() + QStringLiteral("/archive2/item.bin"), roots));
+        QVERIFY(!FileTransfers::pathWithinRoots(root.path() + QStringLiteral("/outside.bin"), roots));
+        QVERIFY(!FileTransfers::pathWithinRoots(root.path() + QStringLiteral("/archive/missing.bin"), roots));
+        QVERIFY(!FileTransfers::pathWithinRoots(root.path() + QStringLiteral("/archive/../outside.bin"), roots));
+        QVERIFY(!FileTransfers::pathWithinRoots(root.path() + QStringLiteral("/archive/item.bin"), QStringList()));
 
         MessageModel model;
         MessageItem echo;
@@ -4166,14 +4179,14 @@ private slots:
         PhotoArchiveFixture archive(client);
         QTemporaryDir out;
         const QString url = QStringLiteral("https://f9-zpcloud.zdn.vn/gr/jxl/fixture-a.jxl?jxlstatus=1");
-        QCOMPARE(QFileInfo(QUrl(client.suggestedPhotoSaveUrl(url)).toLocalFile()).fileName(), QStringLiteral("fixture-a.jpg"));
-        QCOMPARE(QFileInfo(QUrl(client.suggestedMediaSaveUrl(url)).toLocalFile()).fileName(), QStringLiteral("fixture-a.jxl"));
+        QCOMPARE(QFileInfo(QUrl(client.mediaSaver()->photoSaveUrl(url)).toLocalFile()).fileName(), QStringLiteral("fixture-a.jpg"));
+        QCOMPARE(QFileInfo(QUrl(client.mediaSaver()->mediaSaveUrl(url)).toLocalFile()).fileName(), QStringLiteral("fixture-a.jxl"));
         const QByteArray serverJpeg = encodedFixture("JPG", Qt::blue);
         QVERIFY(archive.add(url, jxlFixture()));
         QVERIFY(archive.add(QStringLiteral("https://f9-zpcloud.zdn.vn/gr/jpg/fixture-a.jpg"), serverJpeg));
 
         QSignalSpy notices(&client, &ZaloClient::notice);
-        client.savePhotoTo(url, QUrl::fromLocalFile(out.filePath("a.jpg")).toString());
+        client.mediaSaver()->savePhoto(url, QUrl::fromLocalFile(out.filePath("a.jpg")).toString());
         QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 1, 5000);
         QFile saved(out.filePath("a.jpg"));
         QVERIFY(saved.open(QIODevice::ReadOnly));
@@ -4182,16 +4195,16 @@ private slots:
         const QString second = QStringLiteral("https://f9-zpcloud.zdn.vn/gr/jxl/fixture-b.jxl");
         QVERIFY(archive.add(second, jxlFixture()));
         QVERIFY(archive.add(QStringLiteral("https://f9-zpcloud.zdn.vn/gr/jpg/fixture-b.jpg"), QByteArray("not a picture")));
-        client.savePhotoTo(second, QUrl::fromLocalFile(out.filePath("b.jpg")).toString());
+        client.mediaSaver()->savePhoto(second, QUrl::fromLocalFile(out.filePath("b.jpg")).toString());
         QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 2, 5000);
         QCOMPARE(MediaUtils::imageFormatOf(out.filePath("b.jpg")), QByteArray("jpeg"));
         QVERIFY(QImage(out.filePath("b.jpg")).pixelColor(8, 4).red() > 190);
 
-        client.savePhotoTo(url, QUrl::fromLocalFile(out.filePath("c.png")).toString());
+        client.mediaSaver()->savePhoto(url, QUrl::fromLocalFile(out.filePath("c.png")).toString());
         QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 3, 5000);
         QCOMPARE(MediaUtils::imageFormatOf(out.filePath("c.png")), QByteArray("png"));
 
-        client.saveMediaTo(url, QUrl::fromLocalFile(out.filePath("d.jxl")).toString());
+        client.mediaSaver()->saveMedia(url, QUrl::fromLocalFile(out.filePath("d.jxl")).toString());
         QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 4, 5000);
         QFile raw(out.filePath("d.jxl"));
         QVERIFY(raw.open(QIODevice::ReadOnly));
@@ -4204,8 +4217,8 @@ private slots:
         client.setAppLanguage(QStringLiteral("vi"));
         PhotoArchiveFixture archive(client);
         QTemporaryDir downloads;
-        client.setDownloadDirectory(QUrl::fromLocalFile(downloads.path()).toString());
-        const auto restore = qScopeGuard([&client]() { client.setDownloadDirectory(QString()); });
+        client.files()->setDirectory(QUrl::fromLocalFile(downloads.path()).toString());
+        const auto restore = qScopeGuard([&client]() { client.files()->setDirectory(QString()); });
         client.selectConversation(QStringLiteral("u-album-fixture"), QStringLiteral("../Fixture: Album"), QString());
 
         QVector<MessageItem> photos;
@@ -4231,8 +4244,8 @@ private slots:
         QCOMPARE(client.chatController()->menuInfoFor(QStringLiteral("811")).value(QStringLiteral("albumCount")).toInt(), 3);
 
         QSignalSpy notices(&client, &ZaloClient::notice);
-        client.saveAlbum(QStringLiteral("811"));
-        client.saveAlbum(QStringLiteral("811"));
+        client.mediaSaver()->saveAlbum(QStringLiteral("811"));
+        client.mediaSaver()->saveAlbum(QStringLiteral("811"));
         QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 3, 5000);
         QVERIFY(notices.at(2).first().toString().startsWith(QStringLiteral("Đã lưu 2/3 ảnh vào ")));
         const QFileInfoList folders = QDir(downloads.path()).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot);
@@ -4241,7 +4254,7 @@ private slots:
         QCOMPARE(QDir(folders.first().filePath()).entryList(QDir::Files, QDir::Name),
                  QStringList({QStringLiteral("01.png"), QStringLiteral("02.png")}));
 
-        client.saveMediaBatch({QVariantMap{{"url", photos[2].href}}});
+        client.mediaSaver()->saveBatch({QVariantMap{{"url", photos[2].href}}});
         QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 5, 5000);
         QVERIFY(notices.last().first().toString().startsWith(QStringLiteral("Không lưu được ảnh nào")));
         QCOMPARE(QDir(downloads.path()).entryList(QDir::Dirs | QDir::NoDotAndDotDot).size(), 1);

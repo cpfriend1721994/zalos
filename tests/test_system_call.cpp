@@ -109,23 +109,23 @@ private slots:
         QVERIFY(!RG::vulkanFailedBefore());
         {
             Zalos::Core::Network::ZaloClient client;
-            QCOMPARE(client.renderBackendChoice(), QStringLiteral("vulkan"));
-            QVERIFY(!client.hardwareAccelerationRestartRequired());
-            client.setRenderBackendChoice(QStringLiteral("bogus"));
-            QCOMPARE(client.renderBackendChoice(), QStringLiteral("opengl"));
-            QVERIFY(client.hardwareAccelerationRestartRequired());
-            QCOMPARE(client.vulkanSupport(), 0);
-            client.probeVulkanSupport();
-            QCOMPARE(client.vulkanSupport(), -1);
-            QCOMPARE(client.vulkanIssue(), 4);
-            client.setRenderBackendChoice(QStringLiteral("vulkan"));
-            client.finishVulkanProbeForTesting(4);
-            QCOMPARE(client.renderBackendChoice(), QStringLiteral("vulkan"));
-            client.finishVulkanProbeForTesting(1);
-            QCOMPARE(client.vulkanIssue(), 1);
-            QCOMPARE(client.renderBackendChoice(), QStringLiteral("opengl"));
-            client.finishVulkanProbeForTesting(0);
-            QCOMPARE(client.vulkanSupport(), 1);
+            QCOMPARE(client.render()->backendChoice(), QStringLiteral("vulkan"));
+            QVERIFY(!client.render()->restartRequired());
+            client.render()->setBackendChoice(QStringLiteral("bogus"));
+            QCOMPARE(client.render()->backendChoice(), QStringLiteral("opengl"));
+            QVERIFY(client.render()->restartRequired());
+            QCOMPARE(client.render()->vulkanSupport(), 0);
+            client.render()->probeVulkanSupport();
+            QCOMPARE(client.render()->vulkanSupport(), -1);
+            QCOMPARE(client.render()->vulkanIssue(), 4);
+            client.render()->setBackendChoice(QStringLiteral("vulkan"));
+            client.render()->finishVulkanProbeForTesting(4);
+            QCOMPARE(client.render()->backendChoice(), QStringLiteral("vulkan"));
+            client.render()->finishVulkanProbeForTesting(1);
+            QCOMPARE(client.render()->vulkanIssue(), 1);
+            QCOMPARE(client.render()->backendChoice(), QStringLiteral("opengl"));
+            client.render()->finishVulkanProbeForTesting(0);
+            QCOMPARE(client.render()->vulkanSupport(), 1);
             using Zalos::Core::Platform::VulkanProbe::Issue;
             for (const Issue issue : {Issue::None, Issue::LoaderMissing, Issue::DriverMissing, Issue::NoCapableGpu}) {
                 QCOMPARE(Zalos::Core::Platform::VulkanProbe::issueFromExitCode(Zalos::Core::Platform::VulkanProbe::exitCodeFor(issue)), issue);
@@ -990,7 +990,7 @@ private slots:
             QCOMPARE(client.messageModel()->message(QStringLiteral("u-bank-peer"), QStringLiteral("77004"))
                          .extra.value(QStringLiteral("accountHolder")).toString(), QString());
 
-            client.setBankAccountsForTesting({QVariantMap{
+            client.bankAccounts()->setAccountsForTesting({QVariantMap{
                 {QStringLiteral("accountId"), 11},
                 {QStringLiteral("bin"), 970422},
                 {QStringLiteral("bankName"), QStringLiteral("MB Bank")},
@@ -1008,12 +1008,12 @@ private slots:
                          .toObject().value(QStringLiteral("accountHolder")).toString(),
                      QStringLiteral("PHAM VAN E"));
 
-            QVERIFY(client.hasBankAccount(970422, QStringLiteral("1234 5678 90")));
-            QVERIFY(!client.hasBankAccount(970422, QStringLiteral("1234567890"), 11));
+            QVERIFY(client.bankAccounts()->contains(970422, QStringLiteral("1234 5678 90")));
+            QVERIFY(!client.bankAccounts()->contains(970422, QStringLiteral("1234567890"), 11));
             QSignalSpy bankNoticeSpy(&client, &ZaloClient::notice);
-            client.createBankAccount(970422, QStringLiteral("1234567890"), QStringLiteral("PHAM VAN E"));
+            client.bankAccounts()->create(970422, QStringLiteral("1234567890"), QStringLiteral("PHAM VAN E"));
             QCOMPARE(bankNoticeSpy.count(), 1);
-            QVERIFY(!client.bankAccountsLoading());
+            QVERIFY(!client.bankAccounts()->loading());
             QVERIFY(!Zalos::Core::Network::ErrorCatalog::apiError(-263).vi.isEmpty());
             QVERIFY(!Zalos::Core::Network::ErrorCatalog::apiError(-263).en.isEmpty());
         }
@@ -1206,9 +1206,9 @@ private slots:
         QCOMPARE(calls->selectedMicId(), QStringLiteral("test_mic_id"));
         QCOMPARE(calls->selectedSpeakerId(), QStringLiteral("test_spk_id"));
 
-        const bool prevCloseToTray = client.closeToTray();
+        const bool prevCloseToTray = client.settings()->closeToTray();
         client.setTrayAvailableForTesting(1);
-        client.setCloseToTray(false);
+        client.settings()->setCloseToTray(false);
         window->close();
         QTRY_VERIFY_WITH_TIMEOUT(!window->isVisible(), 1000);
         QCOMPARE(calls->phase(), QStringLiteral("connected"));
@@ -1243,7 +1243,7 @@ private slots:
         trayCtrl.callRejectAction()->trigger();
         calls->hangup();
         client.setTrayAvailableForTesting(-1);
-        client.setCloseToTray(prevCloseToTray);
+        client.settings()->setCloseToTray(prevCloseToTray);
         QSettings().remove(QStringLiteral("settings/closeToTray"));
         calls->selectAudioDevice(QStringLiteral("mic"), QString());
         calls->selectAudioDevice(QStringLiteral("speaker"), QString());
@@ -1457,7 +1457,7 @@ private slots:
             ZaloClient client;
             client.setLoggedInForTesting(true);
             client.setMyUidForTesting(QStringLiteral("u-me"));
-            client.setNotifyNewMessage(true);
+            client.settings()->setNotifyNewMessage(true);
             auto* calls = client.calls();
             calls->injectUiLineForTesting(R"({"type":"state","phase":"outgoing","name":"Peer","avatar":"","since":0})");
             calls->injectUiLineForTesting(R"({"type":"close","statusCode":"ended"})");
@@ -1506,8 +1506,8 @@ private slots:
         QVERIFY(flat.save(flatPath));
         QStringList bad;
         for (const bool custom : {false, true}) {
-            if (custom) client.setChatBackgroundImage(flatPath);
-            client.setChatBackgroundMode(custom ? QStringLiteral("custom") : QStringLiteral("none"));
+            if (custom) client.settings()->setChatBackgroundImage(flatPath);
+            client.settings()->setChatBackgroundMode(custom ? QStringLiteral("custom") : QStringLiteral("none"));
             for (int theme = 0; theme < 9; ++theme) {
                 const int mode = theme < 4 ? 0 : (theme < 8 ? 1 : 2);
                 themeMgr.setThemeMode(mode);

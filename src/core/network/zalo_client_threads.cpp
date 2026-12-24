@@ -9,6 +9,8 @@
 #include "platform/desktop_notifications.h"
 #include "platform/notification_icon.h"
 #include "zalo_client_internal.h"
+#include "friend_requests.h"
+#include "app_preferences.h"
 #include "background_job.h"
 #include "bank_catalog.h"
 #include "platform/app_settings.h"
@@ -16,13 +18,7 @@
 #include "guarded_network_access_manager.h"
 #include "models/text_fold.h"
 
-#include <QCoreApplication>
-#include <QFile>
 #include <QPointer>
-#include <QImage>
-#include <QImageReader>
-#include <QThreadPool>
-#include <QUuid>
 
 #include <functional>
 
@@ -278,7 +274,7 @@ void ZaloClient::syncReadPoints() {
 
 void ZaloClient::showMessageNotification(const QString& threadId, const QString& title, const QString& body) {
     Platform::DesktopNotifications::Request request;
-    const bool hide = m_antiPeeking || m_appLock->locked();
+    const bool hide = m_settings->antiPeeking() || m_appLock->locked();
     request.title = hide || title.isEmpty() ? QStringLiteral("Zalos") : title;
     request.body = hide ? L("Bạn có tin nhắn mới", "You have a new message") : Models::leftWhole(body, 200);
     request.category = QStringLiteral("im.received");
@@ -292,7 +288,7 @@ void ZaloClient::showMessageNotification(const QString& threadId, const QString&
     const quint64 gen = m_logoutGen;
     Platform::NotificationIcon::resolveAsync(avatarUrl, this, [this, gen, key, request](const QString& imagePath) mutable {
         if (gen != m_logoutGen || !m_notifications) return;
-        request.imagePath = m_antiPeeking || m_appLock->locked() ? QString() : imagePath;
+        request.imagePath = m_settings->antiPeeking() || m_appLock->locked() ? QString() : imagePath;
         m_notifications->show(key, request);
     });
 }
@@ -323,7 +319,7 @@ void ZaloClient::onNotificationAction(const QString& key, const QString& action,
     if (key.startsWith(QLatin1String("friend_request:"))) {
         const QString uid = key.mid(15);
         if (action == QLatin1String("accept") && !locked && !uid.isEmpty()) {
-            acceptFriendRequest(uid);
+            m_friendRequests->accept(uid);
         }
         openFriendRequests();
         emit windowActivationRequested(activationToken);

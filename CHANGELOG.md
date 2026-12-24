@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Black Band on the Ended Call Screen:** a black strip no longer appears behind the red button when a call ends.
 - **Missing Actions on a Message You Just Sent:** reply, react and forward now appear as soon as the message is sent.
 - **Older Messages Loading Twice or Not at All:** pinning or muting a chat while older messages were loading could lose track of the loading.
+- **Chat List Jumping When You Pin or Mute:** pinning or muting a chat no longer scrolls the list back to the open conversation, and no longer closes the file view of My Documents.
 - **Wrong Group Name After a Failed Group Call:** a group call that could not start no longer leaves its group name behind for the next call.
 
 ## [1.7.1] - 2026-12-23

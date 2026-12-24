@@ -20,16 +20,16 @@ ColumnLayout {
                 objectName: "convLabelIconOption"
                 width: Theme.dp(120)
                 label: I18n.t("Biểu tượng", "Icon")
-                selected: ZaloClient.conversationLabelStyle === "icon"
-                onChosen: ZaloClient.conversationLabelStyle = "icon"
+                selected: ZaloClient.settings.conversationLabelStyle === "icon"
+                onChosen: ZaloClient.settings.conversationLabelStyle = "icon"
             }
 
             SettingsSegmentedOption {
                 objectName: "convLabelPillOption"
                 width: Theme.dp(120)
                 label: I18n.t("Thẻ chữ", "Text tag")
-                selected: ZaloClient.conversationLabelStyle === "pill"
-                onChosen: ZaloClient.conversationLabelStyle = "pill"
+                selected: ZaloClient.settings.conversationLabelStyle === "pill"
+                onChosen: ZaloClient.settings.conversationLabelStyle = "pill"
             }
         }
     }
@@ -53,15 +53,15 @@ ColumnLayout {
         title: I18n.t("Ẩn người lạ khỏi danh sách chính", "Hide strangers from the main list")
         subtitle: I18n.t("Ẩn người chưa kết bạn khỏi danh sách chính; vẫn thấy khi tìm kiếm hoặc lọc Người lạ",
                          "Keep non-friends out of the main list; still visible in search and Strangers filter")
-        checked: ZaloClient.hideStrangers
-        onToggled: function(value: bool): void { ZaloClient.setHideStrangers(value); }
+        checked: ZaloClient.settings.hideStrangers
+        onToggled: function(value: bool): void { ZaloClient.settings.hideStrangers = value; }
     }
     SettingsToggleRow {
         objectName: "rememberScrollToggle"
         title: I18n.t("Nhớ vị trí đang đọc khi chuyển hội thoại", "Remember reading position when switching chats")
         subtitle: I18n.t("Mở lại đúng chỗ đang xem khi quay lại hội thoại, đến khi thoát ứng dụng",
                          "Reopen where you left off when you return to a chat, until you quit the app")
-        checked: ZaloClient.rememberScrollPosition
-        onToggled: function(value: bool): void { ZaloClient.setRememberScrollPosition(value); }
+        checked: ZaloClient.settings.rememberScrollPosition
+        onToggled: function(value: bool): void { ZaloClient.settings.rememberScrollPosition = value; }
     }
 }

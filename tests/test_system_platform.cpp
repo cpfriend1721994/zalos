@@ -393,12 +393,12 @@ private slots:
         QCOMPARE(RP::decide(afterCrash).backend, RP::Backend::Software);
         {
             Zalos::Core::Network::ZaloClient client;
-            QVERIFY(!client.hardwareAcceleration());
-            QVERIFY(client.hardwareAccelerationFailed());
-            QVERIFY(!client.hardwareAccelerationRestartRequired());
-            client.setHardwareAcceleration(true);
-            QVERIFY(!client.hardwareAccelerationFailed());
-            QVERIFY(client.hardwareAccelerationRestartRequired());
+            QVERIFY(!client.render()->hardwareAcceleration());
+            QVERIFY(client.render()->accelerationFailed());
+            QVERIFY(!client.render()->restartRequired());
+            client.render()->setHardwareAcceleration(true);
+            QVERIFY(!client.render()->accelerationFailed());
+            QVERIFY(client.render()->restartRequired());
         }
         QVERIFY(RG::lastFailure().isEmpty());
         QVERIFY(RG::hardwareAccelerationEnabled());
@@ -1682,7 +1682,7 @@ private slots:
             s.setValue(QStringLiteral("window/height"), 99999);
 
             ZaloClient client;
-            const QVariantMap geom = client.windowGeometry();
+            const QVariantMap geom = client.settings()->windowGeometry();
             if (QScreen* primary = QGuiApplication::primaryScreen()) {
                 const QRect avail = primary->availableGeometry();
                 if (avail.isValid()) {

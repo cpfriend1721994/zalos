@@ -10,8 +10,8 @@ Item {
     z: 230
     focus: true
 
-    readonly property real pollId: ZaloClient.pollDialogId
-    readonly property PollView poll: ZaloClient.pollObject(root.pollId)
+    readonly property real pollId: ZaloClient.polls.dialogId
+    readonly property PollView poll: ZaloClient.polls.object(root.pollId)
     readonly property bool loaded: root.poll.loaded
     readonly property bool multi: root.poll.allowMultiChoices
     readonly property bool canVote: root.poll.canVote
@@ -45,7 +45,7 @@ Item {
     }
     readonly property bool hasChange: draft.hasChange
     property int votersPageMode: -1
-    readonly property bool votersPage: votersPageMode < 0 ? ZaloClient.pollDialogVoters : votersPageMode === 1
+    readonly property bool votersPage: votersPageMode < 0 ? ZaloClient.polls.dialogVoters : votersPageMode === 1
     function showVotersPage(on: bool): void { root.votersPageMode = on ? 1 : 0; }
 
     function addOption(text: string): void {
@@ -56,11 +56,11 @@ Item {
         draft.addOption(text);
     }
     function submit(): void {
-        ZaloClient.submitPollDraft(root.pollId, draft);
+        ZaloClient.polls.submitDraft(root.pollId, draft);
     }
     function requestClose(): void {
         if (root.hasChange && root.canVote) discardConfirm.open();
-        else ZaloClient.closePollDialog();
+        else ZaloClient.polls.closeDialog();
     }
     readonly property string statusBadge: root.lockReason === "closed" ? I18n.t("Đã đóng", "Closed")
         : (root.lockReason === "expired" ? I18n.t("Đã hết hạn", "Ended") : "")
@@ -103,7 +103,7 @@ Item {
                 iconSize: 16
                 iconColor: ThemeManager.secondaryTextColor
                 tooltip: I18n.t("Gửi vào nhóm", "Share to group")
-                onClicked: ZaloClient.sharePoll(root.pollId)
+                onClicked: ZaloClient.polls.share(root.pollId)
             }
         ]
         headerLeading: [
@@ -566,7 +566,7 @@ Item {
         message: I18n.t("Sau khi khóa, mọi người sẽ không thể bình chọn nữa.", "Once closed, nobody can vote anymore.")
         okText: I18n.t("Khóa bình chọn", "Close poll")
         danger: true
-        onAccepted: ZaloClient.lockPoll(root.pollId)
+        onAccepted: ZaloClient.polls.lock(root.pollId)
     }
 
     ZConfirmDialog {
@@ -576,7 +576,7 @@ Item {
         okText: I18n.t("Thoát", "Leave")
         onAccepted: {
             draft.markClean();
-            ZaloClient.closePollDialog();
+            ZaloClient.polls.closeDialog();
         }
     }
 }

@@ -232,30 +232,30 @@ private slots:
     void testAntiPeekingQuickSwitch() {
         ZaloClient client;
         SystemTrayController tray;
-        QObject::connect(&tray, &SystemTrayController::antiPeekingToggled, &client, &ZaloClient::setAntiPeeking);
-        QObject::connect(&client, &ZaloClient::settingsChanged, &tray, [&]() { tray.setAntiPeeking(client.antiPeeking()); });
-        client.setAntiPeeking(false);
+        QObject::connect(&tray, &SystemTrayController::antiPeekingToggled, client.settings(), &AppPreferences::setAntiPeeking);
+        QObject::connect(client.settings(), &AppPreferences::antiPeekingChanged, &tray, [&]() { tray.setAntiPeeking(client.settings()->antiPeeking()); });
+        client.settings()->setAntiPeeking(false);
         emit tray.antiPeekingToggled(true);
-        QCOMPARE(client.antiPeeking(), true);
-        client.setAntiPeeking(false);
-        QCOMPARE(client.antiPeeking(), false);
+        QCOMPARE(client.settings()->antiPeeking(), true);
+        client.settings()->setAntiPeeking(false);
+        QCOMPARE(client.settings()->antiPeeking(), false);
     }
 
     void testHideStrangersQuickSwitch() {
         ZaloClient client;
         SystemTrayController tray;
-        QObject::connect(&tray, &SystemTrayController::hideStrangersToggled, &client, &ZaloClient::setHideStrangers);
-        QObject::connect(&client, &ZaloClient::settingsChanged, &tray, [&]() { tray.setHideStrangers(client.hideStrangers()); });
-        QCOMPARE(client.hideStrangers(), false);
+        QObject::connect(&tray, &SystemTrayController::hideStrangersToggled, client.settings(), &AppPreferences::setHideStrangers);
+        QObject::connect(client.settings(), &AppPreferences::hideStrangersChanged, &tray, [&]() { tray.setHideStrangers(client.settings()->hideStrangers()); });
+        QCOMPARE(client.settings()->hideStrangers(), false);
         emit tray.hideStrangersToggled(true);
-        QCOMPARE(client.hideStrangers(), true);
-        client.setHideStrangers(false);
-        QCOMPARE(client.hideStrangers(), false);
+        QCOMPARE(client.settings()->hideStrangers(), true);
+        client.settings()->setHideStrangers(false);
+        QCOMPARE(client.settings()->hideStrangers(), false);
     }
 
     void testScrollAnchorsBoundedAndToggle() {
         ZaloClient client;
-        client.setRememberScrollPosition(true);
+        client.settings()->setRememberScrollPosition(true);
         for (int i = 0; i <= ZaloClient::kMaxScrollAnchors; ++i)
             client.setScrollAnchor(QStringLiteral("c%1").arg(i), QStringLiteral("m%1").arg(i));
         QCOMPARE(client.scrollAnchor(QStringLiteral("c0")), QString());
@@ -264,10 +264,10 @@ private slots:
         client.setScrollAnchor(QStringLiteral("cx"), QStringLiteral("mx"));
         QCOMPARE(client.scrollAnchor(QStringLiteral("c1")), QStringLiteral("m1b"));
         QCOMPARE(client.scrollAnchor(QStringLiteral("c2")), QString());
-        client.setRememberScrollPosition(false);
+        client.settings()->setRememberScrollPosition(false);
         QCOMPARE(client.scrollAnchor(QStringLiteral("c1")), QString());
         client.setScrollAnchor(QStringLiteral("c1"), QStringLiteral("m1c"));
-        client.setRememberScrollPosition(true);
+        client.settings()->setRememberScrollPosition(true);
         QCOMPARE(client.scrollAnchor(QStringLiteral("c1")), QString());
         QCOMPARE(client.scrollAnchor(QStringLiteral("cx")), QString());
     }
@@ -275,7 +275,7 @@ private slots:
     void testConversationBarSettingsOrderAndStrangers() {
         ZaloClient client;
         client.setLoggedInForTesting(true);
-        client.setHideStrangers(false);
+        client.settings()->setHideStrangers(false);
         QQmlEngine engine;
         engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
         engine.addImportPath(QStringLiteral("qrc:/"));
@@ -294,18 +294,18 @@ private slots:
         QVERIFY(labels && split && strangers);
         QTRY_VERIFY(labels->y() < split->y() && split->y() < strangers->y());
         QVERIFY(QMetaObject::invokeMethod(strangers, "toggled", Q_ARG(bool, true)));
-        QCOMPARE(client.hideStrangers(), true);
+        QCOMPARE(client.settings()->hideStrangers(), true);
         QTRY_COMPARE(strangers->property("checked").toBool(), true);
         QVERIFY(QMetaObject::invokeMethod(strangers, "toggled", Q_ARG(bool, false)));
-        QCOMPARE(client.hideStrangers(), false);
+        QCOMPARE(client.settings()->hideStrangers(), false);
         auto* remember = tab->findChild<QQuickItem*>(QStringLiteral("rememberScrollToggle"));
         QVERIFY(remember);
         QTRY_VERIFY(strangers->y() < remember->y());
-        client.setRememberScrollPosition(true);
+        client.settings()->setRememberScrollPosition(true);
         QVERIFY(QMetaObject::invokeMethod(remember, "toggled", Q_ARG(bool, false)));
-        QCOMPARE(client.rememberScrollPosition(), false);
+        QCOMPARE(client.settings()->rememberScrollPosition(), false);
         QTRY_COMPARE(remember->property("checked").toBool(), false);
-        client.setRememberScrollPosition(true);
+        client.settings()->setRememberScrollPosition(true);
     }
 
     void testSidebarTypeFilterStranger() {
@@ -493,7 +493,7 @@ private slots:
         SystemTrayController trayCtrl;
         client.setLoggedInForTesting(true);
         client.setMyUidForTesting(QStringLiteral("u-me"));
-        client.setConversationLabelStyle(QStringLiteral("pill"));
+        client.settings()->setConversationLabelStyle(QStringLiteral("pill"));
 
         QQmlApplicationEngine engine;
         engine.addImageProvider("avatar", new AvatarImageProvider);
@@ -552,14 +552,14 @@ private slots:
             }
         }
 
-        client.setConversationLabelStyle(QStringLiteral("icon"));
+        client.settings()->setConversationLabelStyle(QStringLiteral("icon"));
         QTest::qWait(50);
         QList<QQuickItem*> iconsNow, pillsNow;
         findVisual(window->contentItem(), QStringLiteral("convLabelIcon"), iconsNow);
         findVisual(window->contentItem(), QStringLiteral("convTagPill"), pillsNow);
         QCOMPARE(iconsNow.size(), 2);
         QCOMPARE(pillsNow.size(), 0);
-        client.setConversationLabelStyle(QStringLiteral("pill"));
+        client.settings()->setConversationLabelStyle(QStringLiteral("pill"));
         QTest::qWait(50);
 
         QList<QQuickItem*> mentions, unread;

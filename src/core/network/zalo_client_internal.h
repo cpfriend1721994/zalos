@@ -148,6 +148,15 @@ inline QJsonObject unwrapCloudHistoryPayload(const QJsonValue& raw, QJsonArray* 
     return obj;
 }
 
+inline QString keepDigits(const QString& raw) {
+    QString out;
+    out.reserve(raw.size());
+    for (const QChar ch : raw) {
+        if (ch.isDigit()) out.append(ch);
+    }
+    return out;
+}
+
 inline QString pickName(const QJsonObject& obj) {
     for (const char* key : {"displayName", "display_name", "zaloName", "zalo_name", "name", "username"}) {
         const QString v = obj.value(key).toString().trimmed();

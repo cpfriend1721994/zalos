@@ -212,7 +212,7 @@ ColumnLayout {
         onTapped: {
             if (chooseMapLink.hovered) return;
             if (locCard.hasCoords)
-                ZaloClient.openLocationInMap(ZaloClient.mapProvider, locCard.lat, locCard.lng, locCard.text, locCard.href);
+                ZaloClient.openLocationInMap(ZaloClient.settings.mapProvider, locCard.lat, locCard.lng, locCard.text, locCard.href);
             else if (locCard.href !== "")
                 ZaloClient.openLink(locCard.href);
         }

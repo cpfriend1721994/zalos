@@ -336,9 +336,9 @@ Item {
             anchors.bottomMargin: root.minimized ? 44 : 0
             clip: true
 
-            readonly property string callBackgroundSource: ZaloClient.chatBackgroundMode === "custom"
+            readonly property string callBackgroundSource: ZaloClient.settings.chatBackgroundMode === "custom"
                 ? ZaloClient.currentConversationBackground : ""
-            readonly property string callAvatarSource: ZaloClient.chatBackgroundMode === "avatar"
+            readonly property string callAvatarSource: ZaloClient.settings.chatBackgroundMode === "avatar"
                 ? ZaloClient.callBackgroundAvatar : ""
 
             Rectangle {
@@ -356,7 +356,7 @@ Item {
                 smooth: true
                 source: stage.callBackgroundSource
                 sourceSize.width: 1280
-                opacity: ZaloClient.chatBackgroundOpacity
+                opacity: ZaloClient.settings.chatBackgroundOpacity
                 visible: !root.minimized && !root.peerVideoShown && status === Image.Ready
             }
 
@@ -370,7 +370,7 @@ Item {
                 errorGlyph: false
                 fillMode: Image.PreserveAspectCrop
                 source: stage.callAvatarSource
-                opacity: ZaloClient.chatBackgroundOpacity
+                opacity: ZaloClient.settings.chatBackgroundOpacity
                 visible: !root.minimized && !root.peerVideoShown && status === Image.Ready
             }
 

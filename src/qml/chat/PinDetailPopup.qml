@@ -84,7 +84,7 @@ ZPopup {
             variant: "tonal"
             text: I18n.t("Xem bình chọn", "View poll")
             onClicked: {
-                ZaloClient.openPollDialog(pinDetailPopup.pinView.pollId, ZaloClient.currentConversationId, false);
+                ZaloClient.polls.openDialog(pinDetailPopup.pinView.pollId, ZaloClient.currentConversationId, false);
                 pinDetailPopup.close();
             }
         }
@@ -243,7 +243,7 @@ ZPopup {
             okEnabled: TextUtils.trimmed(noteField.text) !== "" && TextUtils.trimmed(noteField.text) !== pinDetailPopup.fullText
             onAboutToShow: noteField.text = pinDetailPopup.fullText
             onAccepted: {
-                ZaloClient.editNote(pinDetailPopup.pinView.topicId, noteField.text);
+                ZaloClient.pins.editNote(pinDetailPopup.pinView.topicId, noteField.text);
                 pinDetailPopup.close();
             }
             ZTextField {

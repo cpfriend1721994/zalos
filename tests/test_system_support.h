@@ -76,7 +76,19 @@
 #include "core/network/group_admin.h"
 #include "core/network/hidden_chats.h"
 #include "core/network/label_manager.h"
+#include "core/network/app_preferences.h"
+#include "core/network/bank_accounts.h"
+#include "core/network/friend_requests.h"
+#include "core/network/file_transfers.h"
+#include "core/network/gif_library.h"
+#include "core/network/media_saver.h"
+#include "core/network/poll_board.h"
+#include "core/network/linked_devices.h"
 #include "core/network/pin_board.h"
+#include "core/network/reminder_board.h"
+#include "core/platform/autostart.h"
+#include "core/platform/render_settings.h"
+#include "core/platform/sound_preview.h"
 #include "core/network/update_controller.h"
 #include "core/network/service_hooks.h"
 #include "core/network/deep_link.h"
@@ -155,7 +167,7 @@ void loadMainWindow(QQmlApplicationEngine& engine) {
 }
 
 inline void systemTestSetup() {
-    Zalos::Core::Network::ZaloClient::disableVulkanProbeForTesting();
+    Zalos::Core::Platform::RenderSettings::disableVulkanProbeForTesting();
     QCoreApplication::setOrganizationName("Zalos");
     QCoreApplication::setApplicationName("ZalosApp");
     QSettings settings;

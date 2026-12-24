@@ -21,7 +21,7 @@ Item {
     property int deadlineIndex: 0
     property bool submitting: false
     readonly property list<real> deadlineMs: [0, 3600000, 86400000, 259200000, 604800000]
-    readonly property string problem: ZaloClient.pollDraftError(questionInput.text, draft.options)
+    readonly property string problem: ZaloClient.polls.draftError(questionInput.text, draft.options)
     readonly property bool touched: questionInput.length > 0
 
     component SettingRow: Item {
@@ -108,7 +108,7 @@ Item {
         const hideVotes = root.hideResults;
         const anonymous = root.hideVoters;
         const pinAct = root.pinToTop;
-        ZaloClient.createPoll(conversationId, question, options, {
+        ZaloClient.polls.create(conversationId, question, options, {
             allowMultiChoices: allowMulti,
             allowAddNewOption: allowNew,
             hideVotePreview: hideVotes,

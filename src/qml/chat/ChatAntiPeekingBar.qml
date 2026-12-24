@@ -5,7 +5,7 @@ import Zalos
 
 Rectangle {
     id: antiPeekingBar
-    visible: ZaloClient.antiPeeking
+    visible: ZaloClient.settings.antiPeeking
     Layout.fillWidth: true
     implicitHeight: Theme.dp(32)
     color: Theme.zaloBlueLight
@@ -29,7 +29,7 @@ Rectangle {
             font.weight: Font.DemiBold
             color: Theme.zaloBlueTonalText
             hitMargin: 6
-            onClicked: ZaloClient.setAntiPeeking(false)
+            onClicked: ZaloClient.settings.antiPeeking = false
         }
     }
 }

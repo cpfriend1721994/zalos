@@ -9,6 +9,7 @@
 #include "platform/storage_manager.h"
 #include "sync/mobile_history_sync.h"
 #include "zalo_client_internal.h"
+#include "bank_accounts.h"
 #include "bank_catalog.h"
 #include "platform/app_settings.h"
 #include "core/platform/memory_tuning.h"
@@ -17,10 +18,7 @@
 
 #include <QCoreApplication>
 #include <QDateTime>
-#include <QFile>
 #include <QPointer>
-#include <QImage>
-#include <QImageReader>
 #include <QPixmapCache>
 #include <QThreadPool>
 #include <QTimer>
@@ -565,7 +563,7 @@ void ZaloClient::mergeCacheRows(const QString& convId, QVector<Models::MessageIt
             && row.extra.value(QStringLiteral("accountHolder")).toString().isEmpty()) {
             const int bin = row.extra.value(QStringLiteral("binBank")).toInt();
             const QString accNum = row.extra.value(QStringLiteral("accountNumber")).toString();
-            const QString savedHolder = lookupSavedBankHolder(bin, accNum);
+            const QString savedHolder = m_bankAccounts->holderOf(bin, accNum);
             if (!savedHolder.isEmpty()) {
                 row.extra.insert(QStringLiteral("accountHolder"), savedHolder);
                 row.extra.insert(QStringLiteral("desc"), savedHolder);

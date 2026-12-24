@@ -402,9 +402,9 @@ private slots:
         TestSupport::waitForUiSettled(window, 800);
         QCOMPARE(client.messageModel()->rowCount(), 2);
         window->grabWindow().save(QStringLiteral("test_poll_chat.png"));
-        client.openPollDialog(8801, QStringLiteral("g-poll-ui"));
+        client.polls()->openDialog(8801, QStringLiteral("g-poll-ui"));
         TestSupport::waitForUiSettled(window, 300);
-        client.closePollDialog();
+        client.polls()->closeDialog();
         QTest::qWait(100);
     }
 
@@ -420,7 +420,7 @@ private slots:
                             {"voters", QJsonArray{"u1", "u2", "u3"}}},
                 QJsonObject{{"option_id", 2}, {"content", "B"}, {"votes", 1}, {"voted", false},
                             {"voters", QJsonArray{"u1"}}}}}};
-        QVariantMap v = ZC::buildPollView(detail, "u-me", false, 1000, person);
+        QVariantMap v = PollBoard::buildView(detail, "u-me", false, 1000, person);
         QCOMPARE(v.value("total_votes").toInt(), 4);
         QCOMPARE(v.value("voter_count").toInt(), 3);
         QCOMPARE(v.value("action").toString(), QStringLiteral("vote"));
@@ -436,9 +436,9 @@ private slots:
 
         QJsonObject joined = detail;
         joined["joined"] = true;
-        QCOMPARE(ZC::buildPollView(joined, "u-me", false, 1000, person).value("action").toString(), QStringLiteral("change"));
+        QCOMPARE(PollBoard::buildView(joined, "u-me", false, 1000, person).value("action").toString(), QStringLiteral("change"));
         joined["is_hide_vote_preview"] = true;
-        v = ZC::buildPollView(joined, "u-me", true, 1000, person);
+        v = PollBoard::buildView(joined, "u-me", true, 1000, person);
         QCOMPARE(v.value("action").toString(), QStringLiteral("view"));
         QCOMPARE(v.value("lock_reason").toString(), QStringLiteral("after_vote"));
         QVERIFY(!v.value("can_vote").toBool());
@@ -446,35 +446,35 @@ private slots:
 
         QJsonObject hidden = detail;
         hidden["is_hide_vote_preview"] = true;
-        v = ZC::buildPollView(hidden, "u-me", false, 1000, person);
+        v = PollBoard::buildView(hidden, "u-me", false, 1000, person);
         QVERIFY(v.value("hide_results").toBool());
         QVERIFY(!v.value("can_view_voters").toBool());
         QVERIFY(v.value("can_vote").toBool());
 
         QJsonObject anonymous = detail;
         anonymous["is_anonymous"] = true;
-        QVERIFY(!ZC::buildPollView(anonymous, "u-me", false, 1000, person).value("can_view_voters").toBool());
+        QVERIFY(!PollBoard::buildView(anonymous, "u-me", false, 1000, person).value("can_view_voters").toBool());
 
         QJsonObject expired = detail;
         expired["expired_time"] = 999;
-        v = ZC::buildPollView(expired, "u-me", false, 1000, person);
+        v = PollBoard::buildView(expired, "u-me", false, 1000, person);
         QVERIFY(v.value("expired").toBool());
         QCOMPARE(v.value("lock_reason").toString(), QStringLiteral("expired"));
         QCOMPARE(v.value("action").toString(), QStringLiteral("view"));
         QJsonObject closed = detail;
         closed["closed"] = true;
-        QCOMPARE(ZC::buildPollView(closed, "u-me", false, 1000, person).value("lock_reason").toString(), QStringLiteral("closed"));
+        QCOMPARE(PollBoard::buildView(closed, "u-me", false, 1000, person).value("lock_reason").toString(), QStringLiteral("closed"));
 
-        QCOMPARE(ZC::pollDraftCode("", {"A", "B"}), QStringLiteral("question"));
-        QCOMPARE(ZC::pollDraftCode(QString(201, 'q'), {"A", "B"}), QStringLiteral("question_length"));
-        QCOMPARE(ZC::pollDraftCode("Q", {"A", ""}), QStringLiteral("min_options"));
-        QCOMPARE(ZC::pollDraftCode("Q", {"A", " a "}), QStringLiteral("duplicate"));
-        QCOMPARE(ZC::pollDraftCode("Q", {"A", QString(121, 'x')}), QStringLiteral("option_length"));
+        QCOMPARE(PollBoard::draftCode("", {"A", "B"}), QStringLiteral("question"));
+        QCOMPARE(PollBoard::draftCode(QString(201, 'q'), {"A", "B"}), QStringLiteral("question_length"));
+        QCOMPARE(PollBoard::draftCode("Q", {"A", ""}), QStringLiteral("min_options"));
+        QCOMPARE(PollBoard::draftCode("Q", {"A", " a "}), QStringLiteral("duplicate"));
+        QCOMPARE(PollBoard::draftCode("Q", {"A", QString(121, 'x')}), QStringLiteral("option_length"));
         QStringList many;
         for (int i = 0; i < 31; ++i) many << QString::number(i);
-        QCOMPARE(ZC::pollDraftCode("Q", many), QStringLiteral("max_options"));
-        QVERIFY(ZC::pollDraftCode("Q", {"A", "B"}).isEmpty());
-        QCOMPARE(ZC::pollTemplateText(QStringLiteral("%1$s tham gia cuộc bình chọn %2$s")),
+        QCOMPARE(PollBoard::draftCode("Q", many), QStringLiteral("max_options"));
+        QVERIFY(PollBoard::draftCode("Q", {"A", "B"}).isEmpty());
+        QCOMPARE(PollBoard::templateText(QStringLiteral("%1$s tham gia cuộc bình chọn %2$s")),
                  QStringLiteral("tham gia cuộc bình chọn"));
 
         ZC client;

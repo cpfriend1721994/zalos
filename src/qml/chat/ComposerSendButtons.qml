@@ -23,7 +23,7 @@ Item {
         Text {
             textFormat: Text.PlainText
             anchors.centerIn: parent
-            text: ZaloClient.defaultReactionEmoji
+            text: ZaloClient.settings.defaultReactionEmoji
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontTitleLarge
             renderType: Text.NativeRendering
@@ -34,11 +34,11 @@ Item {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
             hoverEnabled: true
-            onClicked: ZaloClient.sendMessage(ZaloClient.defaultReactionEmoji)
+            onClicked: ZaloClient.sendMessage(ZaloClient.settings.defaultReactionEmoji)
             ZTip {
                 shown: likeMouse.containsMouse
                 openDelay: 350
-                text: I18n.t("Gửi nhanh", "Quick send") + " " + ZaloClient.defaultReactionEmoji
+                text: I18n.t("Gửi nhanh", "Quick send") + " " + ZaloClient.settings.defaultReactionEmoji
             }
         }
     }

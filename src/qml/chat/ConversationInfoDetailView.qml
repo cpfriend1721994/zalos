@@ -267,7 +267,7 @@ Item {
                     MouseArea {
                         anchors.fill: remItem
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: ZaloClient.openReminderDetail(remItem.id)
+                        onClicked: ZaloClient.reminderBoard.openDetail(remItem.id)
                     }
                     RowLayout {
                         id: remCol
@@ -540,7 +540,7 @@ Item {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: ZaloClient.openFileMessage(fileItem.url, fileItem.title)
+                        onClicked: ZaloClient.files.open(fileItem.url, fileItem.title)
                     }
                 }
             }

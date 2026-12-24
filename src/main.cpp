@@ -34,6 +34,7 @@
 #include <string>
 
 #include "core/network/zalo_client.h"
+#include "core/network/app_preferences.h"
 #include "core/call/call_bridge.h"
 #include "core/network/update_controller.h"
 #include "core/platform/storage_manager.h"
@@ -408,25 +409,26 @@ void migrateLegacySettings() {
 void wireTrayController(Zalos::Core::Platform::SystemTrayController* trayController,
                         Zalos::Core::Network::ZaloClient* zaloClient,
                         Zalos::Core::Platform::ThemeManager* themeManager) {
+    auto* preferences = zaloClient->settings();
     QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::antiPeekingToggled,
-                     zaloClient, &Zalos::Core::Network::ZaloClient::setAntiPeeking);
+                     preferences, &Zalos::Core::Network::AppPreferences::setAntiPeeking);
     QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::hideStrangersToggled,
-                     zaloClient, &Zalos::Core::Network::ZaloClient::setHideStrangers);
+                     preferences, &Zalos::Core::Network::AppPreferences::setHideStrangers);
     QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::notificationsToggled,
-                     zaloClient, &Zalos::Core::Network::ZaloClient::setNotifyNewMessage);
-    QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::settingsChanged, trayController,
-                     [zaloClient, trayController]() {
-        trayController->setAntiPeeking(zaloClient->antiPeeking());
-        trayController->setHideStrangers(zaloClient->hideStrangers());
-        trayController->setNotificationsEnabled(zaloClient->notifyNewMessage());
-    });
-    trayController->setAntiPeeking(zaloClient->antiPeeking());
-    trayController->setHideStrangers(zaloClient->hideStrangers());
-    trayController->setNotificationsEnabled(zaloClient->notifyNewMessage());
-    const auto applyTrayIconAppearance = [zaloClient, themeManager, trayController]() {
-        trayController->setIconAppearance(zaloClient->trayMonochrome(), themeManager->isDarkMode());
+                     preferences, &Zalos::Core::Network::AppPreferences::setNotifyNewMessage);
+    using Preferences = Zalos::Core::Network::AppPreferences;
+    const auto applyTrayToggles = [preferences, trayController]() {
+        trayController->setAntiPeeking(preferences->antiPeeking());
+        trayController->setHideStrangers(preferences->hideStrangers());
+        trayController->setNotificationsEnabled(preferences->notifyNewMessage());
     };
-    QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::settingsChanged, trayController, applyTrayIconAppearance);
+    for (const auto changed : {&Preferences::antiPeekingChanged, &Preferences::hideStrangersChanged, &Preferences::notifyNewMessageChanged})
+        QObject::connect(preferences, changed, trayController, applyTrayToggles);
+    applyTrayToggles();
+    const auto applyTrayIconAppearance = [zaloClient, themeManager, trayController]() {
+        trayController->setIconAppearance(zaloClient->settings()->trayMonochrome(), themeManager->isDarkMode());
+    };
+    QObject::connect(preferences, &Preferences::trayMonochromeChanged, trayController, applyTrayIconAppearance);
     QObject::connect(themeManager, &Zalos::Core::Platform::ThemeManager::darkModeChanged, trayController, applyTrayIconAppearance);
     applyTrayIconAppearance();
     QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::appLanguageChanged, trayController,
@@ -818,7 +820,7 @@ int main(int argc, char* argv[]) {
     auto* zaloClient = zaloClientOwner.get();
     QObject::connect(&inputActivity, &Zalos::Core::Platform::InputActivity::activity, zaloClient,
                      &Zalos::Core::Network::ZaloClient::userInputReceived);
-    themeManager->setInterfaceScalePercent(zaloClient->interfaceScale());
+    themeManager->setInterfaceScalePercent(zaloClient->settings()->interfaceScale());
     zaloClient->messageModel()->setUiScale(themeManager->uiScale());
     QObject::connect(themeManager, &Zalos::Core::Platform::ThemeManager::uiScaleChanged, zaloClient,
                      [zaloClient, themeManager]() {
@@ -830,7 +832,7 @@ int main(int argc, char* argv[]) {
                      &Zalos::Core::Network::ZaloClient::trayAvailableChanged);
     zaloClient->setLaunchHidden(zaloClient->trayAvailable()
                                 && (parser.isSet(hiddenOption)
-                                    || (parser.isSet(autostartOption) && zaloClient->startHiddenInTray())));
+                                    || (parser.isSet(autostartOption) && zaloClient->settings()->startHiddenInTray())));
     zaloClient->storage()->setAvatarMemoryCleaner([]() { Zalos::Core::Platform::AvatarImageProvider::clearMemCache(); });
 
     wireTrayController(trayController, zaloClient, themeManager);

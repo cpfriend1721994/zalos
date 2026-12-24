@@ -63,7 +63,7 @@ Rectangle {
         case 2: return slot === 0 ? I18n.t("Mở kho tệp", "Open my files")
                      : (slot === 1 ? I18n.t("Thư mục tải về", "Downloads folder") : "");
         case 3: return slot === 0 ? I18n.t("Cài đặt trò chuyện", "Chat settings") : "";
-        case 4: return slot === 0 ? (ZaloClient.antiPeeking ? I18n.t("Tắt chống nhìn trộm", "Turn off anti-peeking")
+        case 4: return slot === 0 ? (ZaloClient.settings.antiPeeking ? I18n.t("Tắt chống nhìn trộm", "Turn off anti-peeking")
                                                            : I18n.t("Bật chống nhìn trộm", "Turn on anti-peeking"))
                      : (slot === 1 ? I18n.t("Khóa Zalos", "Lock Zalos") : (slot === 2 ? I18n.t("Quyền riêng tư", "Privacy settings") : ""));
         case 5: return slot === 0 ? I18n.t("Xem phím tắt", "Keyboard shortcuts") : "";
@@ -88,7 +88,7 @@ Rectangle {
         case 2: if (slot === 0) ZaloClient.openMyCloud(); else ZaloClient.openSettings("general"); return;
         case 3: ZaloClient.openSettings("chat"); return;
         case 4:
-            if (slot === 0) ZaloClient.setAntiPeeking(!ZaloClient.antiPeeking);
+            if (slot === 0) ZaloClient.settings.antiPeeking = !ZaloClient.settings.antiPeeking;
             else if (slot === 1) ZaloClient.appLock.lock();
             else ZaloClient.openSettings("privacy");
             return;

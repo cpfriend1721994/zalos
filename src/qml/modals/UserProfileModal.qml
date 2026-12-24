@@ -649,9 +649,9 @@ Item {
                         onClicked: {
                             const uid = ZaloClient.profileUserId;
                             if (ZaloClient.profileFriendRequestState === 2) {
-                                ZaloClient.acceptFriendRequest(uid);
+                                ZaloClient.friendRequests.accept(uid);
                             } else if (ZaloClient.profileFriendRequestState === 1) {
-                                ZaloClient.cancelSentFriendRequest(uid);
+                                ZaloClient.friendRequests.cancelSent(uid);
                             } else {
                                 root.friendRequestPending = true;
                                 ZaloClient.sendFriendRequest(uid,

@@ -16,8 +16,8 @@ private slots:
         SystemTrayController trayCtrl;
         client.setAppLanguage(QStringLiteral("vi"));
         client.setLoggedInForTesting(true);
-        client.clearChatBackgroundImage();
-        client.setChatBackgroundMode(QStringLiteral("none"));
+        client.settings()->clearChatBackgroundImage();
+        client.settings()->setChatBackgroundMode(QStringLiteral("none"));
         QTemporaryDir dir;
         const QString path = dir.filePath(QStringLiteral("fixture.png"));
         QImage image(320, 200, QImage::Format_RGB32);
@@ -75,11 +75,11 @@ private slots:
         QVERIFY2(qAbs(emojiRight - contentRight) <= 1.0,
                  qPrintable(QStringLiteral("emoji right %1 vs content right %2").arg(emojiRight).arg(contentRight)));
 
-        const QString savedSide = client.ownMessageSide();
-        client.setOwnMessageSide(QStringLiteral("left"));
+        const QString savedSide = client.settings()->ownMessageSide();
+        client.settings()->setOwnMessageSide(QStringLiteral("left"));
         TestSupport::waitForUiSettled(window, 300);
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_chat_one_column.png"));
-        client.setOwnMessageSide(savedSide);
+        client.settings()->setOwnMessageSide(savedSide);
 
         QQuickItem* languages = find(QStringLiteral("translationCombo"));
         for (QQuickItem* item = languages->parentItem(); item != nullptr; item = item->parentItem()) {
@@ -107,21 +107,21 @@ private slots:
         QTRY_VERIFY(!languagePopup->property("visible").toBool());
 
         QMetaObject::invokeMethod(avatar, "chosen");
-        QCOMPARE(client.chatBackgroundMode(), QStringLiteral("avatar"));
-        client.setChatBackgroundImage(path);
+        QCOMPARE(client.settings()->chatBackgroundMode(), QStringLiteral("avatar"));
+        client.settings()->setChatBackgroundImage(path);
         QVERIFY(custom->property("selected").toBool());
         QVERIFY(custom->property("removable").toBool());
         TestSupport::waitForUiSettled(window, 1000);
         window->grabWindow().save(QStringLiteral("test_background_custom.png"));
 
         QMetaObject::invokeMethod(none, "chosen");
-        QCOMPARE(client.chatBackgroundMode(), QStringLiteral("none"));
-        QVERIFY(!client.chatBackgroundImage().isEmpty());
+        QCOMPARE(client.settings()->chatBackgroundMode(), QStringLiteral("none"));
+        QVERIFY(!client.settings()->chatBackgroundImage().isEmpty());
         QMetaObject::invokeMethod(custom, "chosen");
-        QCOMPARE(client.chatBackgroundMode(), QStringLiteral("custom"));
+        QCOMPARE(client.settings()->chatBackgroundMode(), QStringLiteral("custom"));
         QMetaObject::invokeMethod(custom, "removeRequested");
-        QCOMPARE(client.chatBackgroundMode(), QStringLiteral("none"));
-        QVERIFY(client.chatBackgroundImage().isEmpty());
+        QCOMPARE(client.settings()->chatBackgroundMode(), QStringLiteral("none"));
+        QVERIFY(client.settings()->chatBackgroundImage().isEmpty());
         QVERIFY(!custom->property("removable").toBool());
     }
 
@@ -240,15 +240,15 @@ private slots:
             QObject* flick = find("settingsScroll")->property("contentItem").value<QObject*>();
             return flick->property("contentHeight").toDouble() <= flick->property("height").toDouble() + 1.0;
         };
-        const bool savedMessages = client.notifyNewMessage();
-        const bool savedSound = client.notifySound();
+        const bool savedMessages = client.settings()->notifyNewMessage();
+        const bool savedSound = client.settings()->notifySound();
         client.openSettings(QStringLiteral("notifications"));
         TestSupport::waitForUiSettled(window, 600);
         QVERIFY(find("notificationSwitches") != nullptr);
         flip("notifyNewMessageToggle", false);
-        QVERIFY(!client.notifyNewMessage());
+        QVERIFY(!client.settings()->notifyNewMessage());
         flip("notifyNewMessageToggle", true);
-        QVERIFY(client.notifyNewMessage());
+        QVERIFY(client.settings()->notifyNewMessage());
         flip("notifySoundToggle", false);
         QTRY_VERIFY(!find("messageSoundPicker")->isVisible());
         QVERIFY(find("outgoingRingbackPicker")->isVisible());
@@ -262,8 +262,8 @@ private slots:
         QVERIFY(find("privacyLocalSwitches") != nullptr && find("privacyAccountSwitches") != nullptr);
         QTRY_VERIFY(fits());
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_privacy_compact.png"));
-        client.setNotifyNewMessage(savedMessages);
-        client.setNotifySound(savedSound);
+        client.settings()->setNotifyNewMessage(savedMessages);
+        client.settings()->setNotifySound(savedSound);
     }
 
     void testSecurityCardStatusPlacement() {
@@ -310,9 +310,9 @@ private slots:
     void testLabelBadgeOptionsShareOneLine() {
         ZaloClient client;
         client.setLoggedInForTesting(true);
-        const bool savedFolders = client.showLabelFolders();
-        const QString savedBadge = client.labelFolderBadge();
-        client.setShowLabelFolders(true);
+        const bool savedFolders = client.settings()->showLabelFolders();
+        const QString savedBadge = client.settings()->labelFolderBadge();
+        client.settings()->setShowLabelFolders(true);
         QQmlApplicationEngine engine;
         engine.addImageProvider("avatar", new AvatarImageProvider);
         engine.addImageProvider("media", new AvatarImageProvider(false));
@@ -338,14 +338,14 @@ private slots:
             QVERIFY(qAbs(centerY(second) - centerY(third)) <= 1.0);
             QVERIFY(third->mapToItem(row, QPointF(third->width(), 0)).x() <= row->width());
             QMetaObject::invokeMethod(third, "chosen");
-            QCOMPARE(client.labelFolderBadge(), QStringLiteral("folder"));
+            QCOMPARE(client.settings()->labelFolderBadge(), QStringLiteral("folder"));
             QMetaObject::invokeMethod(second, "chosen");
-            QCOMPARE(client.labelFolderBadge(), QStringLiteral("tag"));
+            QCOMPARE(client.settings()->labelFolderBadge(), QStringLiteral("tag"));
             window->grabWindow().save(size.width() > 1000 ? QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_label_badge.png")
                                                           : QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_label_badge_small.png"));
         }
-        client.setLabelFolderBadge(savedBadge);
-        client.setShowLabelFolders(savedFolders);
+        client.settings()->setLabelFolderBadge(savedBadge);
+        client.settings()->setShowLabelFolders(savedFolders);
     }
 
     void testDataSettingsSyncAndBackup() {
@@ -667,8 +667,8 @@ private slots:
         ThemeManager themeMgr;
         SystemTrayController trayCtrl;
         const auto restore = qScopeGuard([&client]() {
-            client.setRenderBackendChoice(QStringLiteral("opengl"));
-            client.setHardwareAcceleration(false);
+            client.render()->setBackendChoice(QStringLiteral("opengl"));
+            client.render()->setHardwareAcceleration(false);
         });
         client.setLoggedInForTesting(true);
         QQmlApplicationEngine engine;
@@ -686,10 +686,10 @@ private slots:
         QQuickItem* row = nullptr;
         QTRY_VERIFY((row = window->findChild<QQuickItem*>(QStringLiteral("renderBackendRow"))) != nullptr);
         QVERIFY(!row->isVisible());
-        client.setHardwareAcceleration(true);
+        client.render()->setHardwareAcceleration(true);
         QTRY_VERIFY(row->isVisible());
-        QCOMPARE(client.vulkanSupport(), -1);
-        client.finishVulkanProbeForTesting(1);
+        QCOMPARE(client.render()->vulkanSupport(), -1);
+        client.render()->finishVulkanProbeForTesting(1);
         auto* vulkan = window->findChild<QQuickItem*>(QStringLiteral("renderVulkanOption"));
         auto* openGl = window->findChild<QQuickItem*>(QStringLiteral("renderOpenGlOption"));
         QVERIFY(vulkan != nullptr && openGl != nullptr);
@@ -711,12 +711,12 @@ private slots:
         const QRectF tipRect = tipContent->mapRectToScene(QRectF(0, 0, tipContent->width(), tipContent->height()));
         QVERIFY2(tipRect.left() >= 0 && tipRect.right() <= window->width(), qPrintable(QStringLiteral("%1..%2").arg(tipRect.left()).arg(tipRect.right())));
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre);
-        QCOMPARE(client.renderBackendChoice(), QStringLiteral("opengl"));
-        client.finishVulkanProbeForTesting(0);
+        QCOMPARE(client.render()->backendChoice(), QStringLiteral("opengl"));
+        client.render()->finishVulkanProbeForTesting(0);
         QTRY_VERIFY(vulkan->property("available").toBool());
         QVERIFY(vulkan->property("tip").toString().isEmpty());
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre);
-        QCOMPARE(client.renderBackendChoice(), QStringLiteral("vulkan"));
+        QCOMPARE(client.render()->backendChoice(), QStringLiteral("vulkan"));
         client.ui()->closeSettings();
     }
 
@@ -724,7 +724,7 @@ private slots:
         ZaloClient client;
         ThemeManager themeMgr;
         SystemTrayController trayCtrl;
-        client.setComposerCompact(false);
+        client.settings()->setComposerCompact(false);
         client.setLoggedInForTesting(true);
         QImage pic(480, 640, QImage::Format_RGB32);
         pic.fill(qRgb(90, 120, 160));
@@ -977,7 +977,7 @@ private slots:
         ZaloClient client;
         ThemeManager themeMgr;
         SystemTrayController trayCtrl;
-        client.setComposerCompact(false);
+        client.settings()->setComposerCompact(false);
         client.setLoggedInForTesting(true);
         const qint64 base = QDateTime::currentMSecsSinceEpoch() - 200LL * 60000;
         const auto threadMessages = [base](int firstId, const QString& peer) {
@@ -1043,7 +1043,7 @@ private slots:
             settings.setValue("settings/chatBackgroundMode", "background");
         }
         ZaloClient client;
-        QCOMPARE(client.chatBackgroundMode(), QString("none"));
+        QCOMPARE(client.settings()->chatBackgroundMode(), QString("none"));
         QCOMPARE(client.currentConversationBackground(), QString());
 
         QCOMPARE(ZaloClient::backgroundOf({{"cover", "https://x/cover.jpg"},
@@ -1064,8 +1064,8 @@ private slots:
         client.selectConversation("grp-1", "Nh\u1ee9m th\u1eed", "https://x/group_av.jpg");
         QCOMPARE(client.currentConversationBackground(), QString());
         const int spyBeforeMode = bgSpy.count();
-        client.setChatBackgroundMode("avatar");
-        QCOMPARE(client.chatBackgroundMode(), QString("avatar"));
+        client.settings()->setChatBackgroundMode("avatar");
+        QCOMPARE(client.settings()->chatBackgroundMode(), QString("avatar"));
         QCOMPARE(client.currentConversationBackground(), QString("https://x/group_av.jpg"));
         QCOMPARE(bgSpy.count(), spyBeforeMode + 1);
 
@@ -1081,8 +1081,8 @@ private slots:
         QCOMPARE(client.currentConversationBackground(), QString("https://x/group_av.jpg"));
         QCOMPARE(bgSpy.count(), spyBeforeMode + 4);
 
-        client.setChatBackgroundMode("wallpaper");
-        QCOMPARE(client.chatBackgroundMode(), QString("none"));
+        client.settings()->setChatBackgroundMode("wallpaper");
+        QCOMPARE(client.settings()->chatBackgroundMode(), QString("none"));
         QCOMPARE(client.currentConversationBackground(), QString());
 
         QTemporaryFile source;
@@ -1091,22 +1091,22 @@ private slots:
         source.write("fake-image-bytes");
         source.flush();
 
-        client.setChatBackgroundImage(QUrl::fromLocalFile(source.fileName()).toString());
-        QCOMPARE(client.chatBackgroundMode(), QString("custom"));
-        QVERIFY(!client.chatBackgroundImage().isEmpty());
-        QVERIFY(QFileInfo::exists(client.chatBackgroundImage()));
+        client.settings()->setChatBackgroundImage(QUrl::fromLocalFile(source.fileName()).toString());
+        QCOMPARE(client.settings()->chatBackgroundMode(), QString("custom"));
+        QVERIFY(!client.settings()->chatBackgroundImage().isEmpty());
+        QVERIFY(QFileInfo::exists(client.settings()->chatBackgroundImage()));
         QVERIFY(client.currentConversationBackground().startsWith(QStringLiteral("file://")));
-        const QString firstCopy = client.chatBackgroundImage();
+        const QString firstCopy = client.settings()->chatBackgroundImage();
         const QString firstUrl = client.currentConversationBackground();
         QTest::qWait(2);
-        client.setChatBackgroundImage(QUrl::fromLocalFile(source.fileName()).toString());
+        client.settings()->setChatBackgroundImage(QUrl::fromLocalFile(source.fileName()).toString());
         QVERIFY(client.currentConversationBackground() != firstUrl);
         QVERIFY(!QFileInfo::exists(firstCopy));
-        QVERIFY(QFileInfo::exists(client.chatBackgroundImage()));
+        QVERIFY(QFileInfo::exists(client.settings()->chatBackgroundImage()));
 
-        client.clearChatBackgroundImage();
-        QCOMPARE(client.chatBackgroundMode(), QString("none"));
-        QVERIFY(client.chatBackgroundImage().isEmpty());
+        client.settings()->clearChatBackgroundImage();
+        QCOMPARE(client.settings()->chatBackgroundMode(), QString("none"));
+        QVERIFY(client.settings()->chatBackgroundImage().isEmpty());
         QCOMPARE(client.currentConversationBackground(), QString());
 
         {
@@ -1116,7 +1116,7 @@ private slots:
         }
         {
             ZaloClient clientNone;
-            QCOMPARE(clientNone.chatBackgroundMode(), QString("none"));
+            QCOMPARE(clientNone.settings()->chatBackgroundMode(), QString("none"));
             QSettings legacySettings;
             QVERIFY(!legacySettings.contains("settings/useAvatarAsChatBackground"));
         }

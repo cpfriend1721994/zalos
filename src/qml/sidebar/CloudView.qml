@@ -64,7 +64,7 @@ Rectangle {
         } else if (kind === "bank") {
             root.openItemMessage(cloudPick.msgId);
         } else {
-            ZaloClient.openFileMessage(url, title);
+            ZaloClient.files.open(url, title);
         }
     }
 

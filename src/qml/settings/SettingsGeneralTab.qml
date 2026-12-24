@@ -46,8 +46,8 @@ ColumnLayout {
         title: I18n.t("Khởi động cùng hệ thống", "Start with the system")
         subtitle: I18n.t("Tự mở Zalos khi đăng nhập máy tính",
                          "Open Zalos automatically at sign-in")
-        checked: ZaloClient.startWithSystem
-        onToggled: function(value: bool): void { ZaloClient.startWithSystem = value; }
+        checked: ZaloClient.autostart.enabled
+        onToggled: function(value: bool): void { ZaloClient.autostart.enabled = value; }
     }
 
     SettingsToggleRow {
@@ -55,8 +55,8 @@ ColumnLayout {
         title: I18n.t("Khởi động thu nhỏ vào khay hệ thống", "Start minimized to the system tray")
         subtitle: I18n.t("Chạy nền ở khay hệ thống, không hiện cửa sổ khi tự khởi động",
                          "Run in the tray without showing the window on auto-start")
-        checked: ZaloClient.startHiddenInTray
-        onToggled: function(value: bool): void { ZaloClient.startHiddenInTray = value; }
+        checked: ZaloClient.settings.startHiddenInTray
+        onToggled: function(value: bool): void { ZaloClient.settings.startHiddenInTray = value; }
     }
 
     SettingsToggleRow {
@@ -64,8 +64,8 @@ ColumnLayout {
         title: I18n.t("Đóng cửa sổ thì thu nhỏ vào khay", "Closing the window keeps it in the tray")
         subtitle: I18n.t("Ẩn cửa sổ thay vì thoát; thoát hẳn bằng " + generalTab.quitShortcut + " hoặc khay hệ thống",
                          "Hide window instead of quitting; quit via " + generalTab.quitShortcut + " or tray menu")
-        checked: ZaloClient.closeToTray
-        onToggled: function(value: bool): void { ZaloClient.closeToTray = value; }
+        checked: ZaloClient.settings.closeToTray
+        onToggled: function(value: bool): void { ZaloClient.settings.closeToTray = value; }
     }
 
     SettingsToggleRow {
@@ -73,14 +73,14 @@ ColumnLayout {
         title: I18n.t("Biểu tượng khay đơn sắc", "Monochrome tray icon")
         subtitle: I18n.t("Biểu tượng khay một màu theo thanh trạng thái (trắng/đen)",
                          "Single-color tray icon matching the panel (white/black)")
-        checked: ZaloClient.trayMonochrome
-        onToggled: function(value: bool): void { ZaloClient.trayMonochrome = value; }
+        checked: ZaloClient.settings.trayMonochrome
+        onToggled: function(value: bool): void { ZaloClient.settings.trayMonochrome = value; }
     }
 
     SettingsRow {
         objectName: "downloadFolderRow"
         title: I18n.t("Thư mục lưu tệp tải về", "Folder for downloaded files")
-        subtitle: ZaloClient.downloadDirectory
+        subtitle: ZaloClient.files.directory
         ZButton {
             variant: "secondary"
             text: I18n.t("Đổi…", "Change…")
@@ -99,8 +99,8 @@ ColumnLayout {
             id: downloadFolderPicker
             title: I18n.t("Chọn thư mục lưu tệp", "Choose a folder for downloads")
             fileMode: ZFilePicker.SelectFolder
-            currentFile: "file://" + ZaloClient.downloadDirectory
-            onAccepted: ZaloClient.setDownloadDirectory(TextUtils.urlText(selectedFile))
+            currentFile: "file://" + ZaloClient.files.directory
+            onAccepted: ZaloClient.files.setDirectory(TextUtils.urlText(selectedFile))
         }
     }
 
@@ -122,20 +122,20 @@ ColumnLayout {
         title: I18n.t("Tăng tốc phần cứng (GPU)", "Hardware acceleration (GPU)")
         subtitle: I18n.t("Tự quay về chế độ thường nếu card đồ họa gặp lỗi",
                          "Falls back to normal mode automatically if graphics fail")
-        checked: ZaloClient.hardwareAcceleration
-        onToggled: function(value: bool): void { ZaloClient.hardwareAcceleration = value; }
+        checked: ZaloClient.render.hardwareAcceleration
+        onToggled: function(value: bool): void { ZaloClient.render.hardwareAcceleration = value; }
     }
 
     SettingsRow {
         id: renderBackendRow
         objectName: "renderBackendRow"
-        readonly property bool wantProbe: ZaloClient.hardwareAcceleration
-        onWantProbeChanged: if (renderBackendRow.wantProbe) ZaloClient.probeVulkanSupport()
-        Component.onCompleted: if (renderBackendRow.wantProbe) ZaloClient.probeVulkanSupport()
+        readonly property bool wantProbe: ZaloClient.render.hardwareAcceleration
+        onWantProbeChanged: if (renderBackendRow.wantProbe) ZaloClient.render.probeVulkanSupport()
+        Component.onCompleted: if (renderBackendRow.wantProbe) ZaloClient.render.probeVulkanSupport()
         readonly property string vulkanTip: {
-            if (ZaloClient.vulkanSupport === 1) return "";
-            if (ZaloClient.vulkanSupport === 0) return I18n.t("Đang kiểm tra Vulkan…", "Checking for Vulkan…");
-            switch (ZaloClient.vulkanIssue) {
+            if (ZaloClient.render.vulkanSupport === 1) return "";
+            if (ZaloClient.render.vulkanSupport === 0) return I18n.t("Đang kiểm tra Vulkan…", "Checking for Vulkan…");
+            switch (ZaloClient.render.vulkanIssue) {
             case 1: return I18n.t("Máy thiếu thư viện Vulkan (libvulkan.so.1), hãy cài gói vulkan-loader hoặc libvulkan1 rồi mở lại Cài đặt",
                                   "The Vulkan library (libvulkan.so.1) is missing; install vulkan-loader or libvulkan1, then reopen Settings");
             case 2: return I18n.t("Máy thiếu driver Vulkan cho card đồ họa, hãy cài driver (ví dụ gói mesa-vulkan-drivers) rồi mở lại Cài đặt",
@@ -146,7 +146,7 @@ ColumnLayout {
                                    "Couldn't check for Vulkan on this computer; reopen Settings to try again");
             }
         }
-        visible: ZaloClient.hardwareAcceleration
+        visible: ZaloClient.render.hardwareAcceleration
         title: I18n.t("Cách vẽ giao diện", "Rendering method")
         subtitle: I18n.t("OpenGL hợp với hầu hết máy", "OpenGL suits most computers")
         Row {
@@ -157,24 +157,24 @@ ColumnLayout {
                 objectName: "renderOpenGlOption"
                 width: Theme.dp(100)
                 label: "OpenGL"
-                selected: ZaloClient.renderBackendChoice !== "vulkan"
-                onChosen: ZaloClient.renderBackendChoice = "opengl"
+                selected: ZaloClient.render.backendChoice !== "vulkan"
+                onChosen: ZaloClient.render.backendChoice = "opengl"
             }
 
             SettingsSegmentedOption {
                 objectName: "renderVulkanOption"
                 width: Theme.dp(100)
                 label: "Vulkan"
-                available: ZaloClient.vulkanSupport === 1
+                available: ZaloClient.render.vulkanSupport === 1
                 tip: renderBackendRow.vulkanTip
-                selected: ZaloClient.renderBackendChoice === "vulkan"
-                onChosen: ZaloClient.renderBackendChoice = "vulkan"
+                selected: ZaloClient.render.backendChoice === "vulkan"
+                onChosen: ZaloClient.render.backendChoice = "vulkan"
             }
         }
     }
 
     Rectangle {
-        visible: ZaloClient.hardwareAccelerationFailed
+        visible: ZaloClient.render.accelerationFailed
         Layout.fillWidth: true
         id: gpuFailedCard
         implicitHeight: gpuFailedText.implicitHeight + 16
@@ -196,7 +196,7 @@ ColumnLayout {
 
     Rectangle {
         id: gpuRestartCard
-        visible: ZaloClient.hardwareAccelerationRestartRequired
+        visible: ZaloClient.render.restartRequired
         Layout.fillWidth: true
         implicitHeight: gpuRestartRow.implicitHeight + 16
         radius: Theme.radiusMedium

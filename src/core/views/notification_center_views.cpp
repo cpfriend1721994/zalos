@@ -2,7 +2,10 @@
 
 #include "models/contact_model.h"
 #include "models/conversation_model.h"
+#include "network/friend_requests.h"
 #include "network/hidden_chats.h"
+#include "network/app_preferences.h"
+#include "network/reminder_board.h"
 #include "network/zalo_client.h"
 #include "network/zalo_client_internal.h"
 #include "offline/offline_store.h"
@@ -44,12 +47,13 @@ NotificationCenterModel::NotificationCenterModel(Network::ZaloClient* client, QO
     m_dueTimer->setSingleShot(true);
     connect(m_dueTimer, &QTimer::timeout, this, &NotificationCenterModel::refresh);
     if (m_client) {
-        connect(m_client, &Network::ZaloClient::remindersChanged, this, &NotificationCenterModel::scheduleRefresh);
-        connect(m_client, &Network::ZaloClient::currentConversationChanged, this, &NotificationCenterModel::scheduleRefresh);
-        connect(m_client, &Network::ZaloClient::unreadFriendRequestCountChanged, this, &NotificationCenterModel::scheduleRefresh);
+        connect(m_client->reminderBoard(), &Network::ReminderBoard::changed, this, &NotificationCenterModel::scheduleRefresh);
+        connect(m_client, &Network::ZaloClient::currentConversationDetailsChanged, this, &NotificationCenterModel::scheduleRefresh);
+        connect(m_client, &Network::ZaloClient::currentConversationFlagsChanged, this, &NotificationCenterModel::scheduleRefresh);
+        connect(m_client->friendRequests(), &Network::FriendRequests::unreadCountChanged, this, &NotificationCenterModel::scheduleRefresh);
         connect(m_client, &Network::ZaloClient::notificationSourcesChanged, this, &NotificationCenterModel::scheduleRefresh);
         connect(m_client, &Network::ZaloClient::loginStateChanged, this, &NotificationCenterModel::scheduleRefresh);
-        connect(m_client, &Network::ZaloClient::settingsChanged, this, &NotificationCenterModel::scheduleRefresh);
+        connect(m_client->settings(), &Network::AppPreferences::antiPeekingChanged, this, &NotificationCenterModel::scheduleRefresh);
     }
     scheduleRefresh();
 }
@@ -175,7 +179,7 @@ void NotificationCenterModel::activate(int row) {
     } else if (entry.kind == kReminder) {
         m_client->setCurrentNavigationTab(QStringLiteral("messages"));
         m_client->openConversationById(entry.convId);
-        if (m_client->currentConversationId() == entry.convId) m_client->openReminderDetail(entry.itemId);
+        if (m_client->currentConversationId() == entry.convId) m_client->reminderBoard()->openDetail(entry.itemId);
     } else if (entry.kind == kMissedCall) {
         m_client->setCurrentNavigationTab(QStringLiteral("messages"));
         m_client->openConversationById(entry.convId);
@@ -190,13 +194,13 @@ QVector<NotificationCenterModel::Entry> NotificationCenterModel::collect() {
     QVector<Entry> out;
     const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
     m_nextDueMs = 0;
-    const bool hideContent = m_client->antiPeeking();
+    const bool hideContent = m_client->settings()->antiPeeking();
     const QString hiddenText = m_client->L(QStringLiteral("Nội dung đang được ẩn"), QStringLiteral("Content hidden"));
 
     const QString conv = m_client->currentConversationId();
     if (!conv.isEmpty() && !isHidden(conv)) {
         const QString chat = chatName(conv, QString());
-        for (const QVariant& value : m_client->reminders()) {
+        for (const QVariant& value : m_client->reminderBoard()->items()) {
             const QVariantMap reminder = value.toMap();
             const QString id = reminder.value(QStringLiteral("id")).toString();
             if (id.isEmpty()) continue;
@@ -220,7 +224,7 @@ QVector<NotificationCenterModel::Entry> NotificationCenterModel::collect() {
         }
     }
 
-    for (const Models::ContactItem& request : m_client->m_friendRequests) {
+    for (const Models::ContactItem& request : m_client->friendRequests()->incoming()) {
         if (request.id.isEmpty()) continue;
         Entry entry;
         entry.kind = kFriendRequest;

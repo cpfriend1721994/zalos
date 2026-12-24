@@ -20,7 +20,7 @@ Rectangle {
         objectName: "quickReactEmoji"
         anchors.centerIn: parent
         opacity: quickLikeMouse.containsMouse ? 1.0 : 0.45
-        text: ZaloClient.defaultReactionEmoji
+        text: ZaloClient.settings.defaultReactionEmoji
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontCaption
         renderType: Text.NativeRendering
@@ -31,7 +31,7 @@ Rectangle {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: {
-            ZaloClient.reactToMessage(quickLikeButton.msgId, ZaloClient.defaultReaction);
+            ZaloClient.reactToMessage(quickLikeButton.msgId, ZaloClient.settings.defaultReaction);
             quickReactBar.close();
         }
     }

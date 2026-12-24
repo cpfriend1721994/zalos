@@ -18,7 +18,7 @@ ColumnLayout {
         source: root.pollData
     }
     readonly property real pollId: pollRef.pollId
-    readonly property PollView poll: ZaloClient.pollObject(root.pollId)
+    readonly property PollView poll: ZaloClient.polls.object(root.pollId)
     readonly property bool loaded: root.poll.loaded
     readonly property bool hideResults: root.poll.hideResults
     readonly property bool canViewVoters: root.poll.canViewVoters
@@ -53,10 +53,10 @@ ColumnLayout {
     spacing: 8
 
     function openDialog(voters: bool): void {
-        if (root.pollId > 0) ZaloClient.openPollDialog(root.pollId, ZaloClient.currentConversationId, voters);
+        if (root.pollId > 0) ZaloClient.polls.openDialog(root.pollId, ZaloClient.currentConversationId, voters);
     }
     function refresh(): void {
-        if (root.showCard && root.pollId > 0 && !root.loaded) ZaloClient.refreshPoll(root.pollId, false);
+        if (root.showCard && root.pollId > 0 && !root.loaded) ZaloClient.polls.refresh(root.pollId, false);
     }
     function actionLabel(): string {
         if (root.action === "change") return I18n.t("Đổi lựa chọn", "Change vote");
@@ -70,7 +70,7 @@ ColumnLayout {
         }
         if (!draft.canSubmit()) return;
         const ids = draft.selectedIds();
-        ZaloClient.submitPollChoices(root.pollId, ids, root.noOptions, root.noVoted);
+        ZaloClient.polls.submitChoices(root.pollId, ids, root.noOptions, root.noVoted);
         draft.markClean();
     }
 

@@ -5,18 +5,13 @@
 #include "network/zalo_api_client.h"
 #include "offline/media_archive.h"
 #include "zalo_client_internal.h"
+#include "poll_board.h"
 #include "bank_catalog.h"
 #include "platform/app_settings.h"
 #include "json_view.h"
 #include "guarded_network_access_manager.h"
 
-#include <QCoreApplication>
-#include <QFile>
 #include <QPointer>
-#include <QImage>
-#include <QImageReader>
-#include <QThreadPool>
-#include <QUuid>
 
 #include <algorithm>
 #include <functional>
@@ -236,7 +231,7 @@ void ZaloClient::handleGroupControl(const QString& act, const QJsonObject& data)
                                        ? L("%1 đã thêm %2 làm phó nhóm", "%1 made %2 a deputy").arg(actorName, who)
                                        : L("%1 đã xóa quyền phó nhóm của %2", "%1 removed %2 as deputy").arg(actorName, who), ts);
     } else if (act == "update_board" || act == "new_pin_topic") {
-        if (const qint64 pollId = groupTopicPollId(data); pollId > 0) refreshPoll(pollId, true);
+        if (const qint64 pollId = groupTopicPollId(data); pollId > 0) m_polls->refresh(pollId, true);
     } else if (act == "disperse" || act == "disband") {
         if (actor != m_myUid) markThreadReadOnly(gid, QStringLiteral("disbanded"), ts);
     } else if (act == "update_ttl") {
@@ -382,7 +377,7 @@ void ZaloClient::handleSyncControl(const QString& actType, const QString& act, c
         return;
     }
     if (actType == "group" && act == "update_pin_topic") {
-        if (const qint64 pollId = groupTopicPollId(obj); pollId > 0) refreshPoll(pollId, true);
+        if (const qint64 pollId = groupTopicPollId(obj); pollId > 0) m_polls->refresh(pollId, true);
     }
     if (m_pinBoard->handleControl(act, data)) return;
     if (actType == "group") {
@@ -417,7 +412,7 @@ void ZaloClient::handleSyncControl(const QString& actType, const QString& act, c
         }
         m_conversationModel->setMuted(id, !clears);
         if (m_offlineStore && m_conversationModel->contains(id)) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
-        if (id == m_currentConvId) emit currentConversationChanged();
+        if (id == m_currentConvId) emit currentConversationFlagsChanged();
     } else if (actType == "pinned_convers") {
         const bool pin = obj.value("action").toInt() == 1;
         for (const QJsonValue& v : obj.value("pinIds").toArray()) {
@@ -429,7 +424,7 @@ void ZaloClient::handleSyncControl(const QString& actType, const QString& act, c
             m_conversationModel->setPinned(raw, pin);
             if (m_offlineStore && m_conversationModel->contains(raw)) m_offlineStore->saveConversation(m_conversationModel->conversation(raw));
         }
-        emit currentConversationChanged();
+        emit currentConversationFlagsChanged();
     } else if (actType == "label_convers") {
         m_labelDebounce->start();
     } else if (actType == "mark_unread") {

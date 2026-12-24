@@ -22,7 +22,7 @@ T.ApplicationWindow {
     readonly property bool anyModalOpen: mainWindow.shortcutsHelpOpen
                                       || ZaloClient.ui.showUserProfileModal
                                       || ZaloClient.ui.showMyDocsProfileModal
-                                      || ZaloClient.pollDialogId > 0
+                                      || ZaloClient.polls.dialogId > 0
                                       || ZaloClient.ui.showSettingsModal
                                       || ZaloClient.ui.showAddFriendModal
                                       || ZaloClient.ui.showCreateGroupModal
@@ -68,9 +68,9 @@ T.ApplicationWindow {
             if (!(profileOverlay.item && (profileOverlay.item as UserProfileModal).cancelEditing())) ZaloClient.closeUserProfile();
         }
         else if (ZaloClient.ui.showMyDocsProfileModal) ZaloClient.ui.showMyDocsProfileModal = false;
-        else if (ZaloClient.pollDialogId > 0) {
+        else if (ZaloClient.polls.dialogId > 0) {
             if (pollOverlay.item) (pollOverlay.item as PollVoteDialog).requestClose();
-            else ZaloClient.closePollDialog();
+            else ZaloClient.polls.closeDialog();
         }
         else if (ZaloClient.ui.showBankAccountsModal) ZaloClient.ui.closeBankAccounts();
         else if (ZaloClient.ui.showBusinessToolsModal) ZaloClient.ui.closeBusinessTools();
@@ -93,7 +93,7 @@ T.ApplicationWindow {
     }
     function applyZoomStep(delta: int): void {
         if (mainWindow.wheelZoomSuppressed) return;
-        const pct = delta === 0 ? ZaloClient.resetInterfaceScale() : ZaloClient.stepInterfaceScale(delta);
+        const pct = delta === 0 ? ZaloClient.settings.resetInterfaceScale() : ZaloClient.settings.stepInterfaceScale(delta);
         mainWindow.showScaleNotice(pct);
     }
     readonly property bool inActiveCall: !!(ZaloClient.calls.phase !== "" && ZaloClient.calls.phase !== "ended")
@@ -103,18 +103,18 @@ T.ApplicationWindow {
     property int lastShownVisibility: Window.Windowed
     property var startupGeometry: null
 
-    flags: ZaloClient.customWindowFrameActive ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
+    flags: ZaloClient.settings.customWindowFrameActive ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
 
     header: WindowTitleBar {
         window: mainWindow
-        visible: ZaloClient.customWindowFrameActive && mainWindow.visibility !== Window.FullScreen
+        visible: ZaloClient.settings.customWindowFrameActive && mainWindow.visibility !== Window.FullScreen
         height: visible ? implicitHeight : 0
     }
 
     WindowResizeFrame {
         parent: T.Overlay.overlay
         window: mainWindow
-        visible: ZaloClient.customWindowFrameActive
+        visible: ZaloClient.settings.customWindowFrameActive
     }
 
     Binding {
@@ -132,7 +132,7 @@ T.ApplicationWindow {
         UiWindow.window = mainWindow
         ZaloClient.screenshot.registerWindow(mainWindow)
         I18n.setLanguage(ZaloClient.appLanguage)
-        mainWindow.startupGeometry = ZaloClient.windowGeometry()
+        mainWindow.startupGeometry = ZaloClient.settings.windowGeometry()
         if (VariantRoles.roleNumber(mainWindow.startupGeometry, "width") >= mainWindow.minimumWidth)
             mainWindow.width = Math.round(VariantRoles.roleNumber(mainWindow.startupGeometry, "width"))
         if (VariantRoles.roleNumber(mainWindow.startupGeometry, "height") >= mainWindow.minimumHeight)
@@ -161,9 +161,9 @@ T.ApplicationWindow {
 
     function recordGeometry(): void {
         if (mainWindow.visibility === Window.Maximized) {
-            ZaloClient.saveWindowGeometry(mainWindow.x, mainWindow.y, mainWindow.width, mainWindow.height, true)
+            ZaloClient.settings.saveWindowGeometry(mainWindow.x, mainWindow.y, mainWindow.width, mainWindow.height, true)
         } else if (mainWindow.visibility === Window.Windowed || mainWindow.visibility === Window.AutomaticVisibility) {
-            ZaloClient.saveWindowGeometry(mainWindow.x, mainWindow.y, mainWindow.width, mainWindow.height, false)
+            ZaloClient.settings.saveWindowGeometry(mainWindow.x, mainWindow.y, mainWindow.width, mainWindow.height, false)
         }
     }
 
@@ -272,7 +272,7 @@ T.ApplicationWindow {
         if (mainWindow.inActiveCall) {
             close.accepted = false;
             mainWindow.minimizeOrHideForCall();
-        } else if (ZaloClient.closeToTray && ZaloClient.trayAvailable) {
+        } else if (ZaloClient.settings.closeToTray && ZaloClient.trayAvailable) {
             close.accepted = false;
             mainWindow.hideToTray();
         }
@@ -484,7 +484,7 @@ T.ApplicationWindow {
     Shortcut {
         sequences: ZaloClient.shortcuts.keySequences("privacy.antiPeeking")
         enabled: mainWindow.shortcutsLive
-        onActivated: ZaloClient.setAntiPeeking(!ZaloClient.antiPeeking)
+        onActivated: ZaloClient.settings.antiPeeking = !ZaloClient.settings.antiPeeking
     }
     Shortcut {
         sequences: ZaloClient.shortcuts.keySequences("chat.next")
@@ -795,7 +795,7 @@ T.ApplicationWindow {
     LazyOverlay { active: ZaloClient.ui.showForwardModal; source: active ? Qt.resolvedUrl("modals/ForwardMessageModal.qml") : "" }
     LazyOverlay { active: ZaloClient.ui.showCreatePollModal; source: active ? Qt.resolvedUrl("modals/CreatePollModal.qml") : "" }
     LazyOverlay { active: ZaloClient.ui.groupCallPickerId !== ""; source: active ? Qt.resolvedUrl("modals/GroupCallPickerModal.qml") : "" }
-    LazyOverlay { id: pollOverlay; z: 905; active: ZaloClient.pollDialogId > 0; source: active ? Qt.resolvedUrl("modals/PollVoteDialog.qml") : "" }
+    LazyOverlay { id: pollOverlay; z: 905; active: ZaloClient.polls.dialogId > 0; source: active ? Qt.resolvedUrl("modals/PollVoteDialog.qml") : "" }
     LazyOverlay { active: ZaloClient.groupAdmin.manageOpen; source: active ? Qt.resolvedUrl("modals/GroupManageModal.qml") : "" }
     LazyOverlay { active: ZaloClient.groupAdmin.joinOpen; source: active ? Qt.resolvedUrl("modals/GroupJoinModal.qml") : "" }
     LazyOverlay { active: ZaloClient.labels.manageOpen; source: active ? Qt.resolvedUrl("modals/LabelManageModal.qml") : "" }

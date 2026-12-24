@@ -1,4 +1,8 @@
 #include "zalo_client_internal.h"
+#include "file_transfers.h"
+#include "media_saver.h"
+#include "friend_requests.h"
+#include "app_preferences.h"
 #include "call/call_bridge.h"
 #include "crypto/db_cross.h"
 #include "fs/file_utils.h"
@@ -28,14 +32,12 @@
 
 #include <QClipboard>
 #include <QCollator>
-#include <QColor>
 #include <QFile>
 #include <QFileInfo>
 #include <QUrl>
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QImage>
-#include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QPointer>
@@ -222,13 +224,13 @@ void ZaloClient::viewProfile(const QString& userId) {
     m_activeProfile.isFriend = m_friendIds.contains(userId);
     m_activeProfile.isBlocked = false;
     if (!m_activeProfile.isFriend) {
-        for (const Models::ContactItem& c : std::as_const(m_friendRequests)) {
+        for (const Models::ContactItem& c : m_friendRequests->incoming()) {
             if (c.id == userId) {
                 m_activeProfile.friendRequestState = 2;
                 break;
             }
         }
-        for (const QVariant& v : std::as_const(m_sentFriendRequests)) {
+        for (const QVariant& v : m_friendRequests->sent()) {
             if (m_activeProfile.friendRequestState == 0 && v.toMap().value("uid").toString() == userId)
                 m_activeProfile.friendRequestState = 1;
         }
@@ -439,7 +441,7 @@ bool ZaloClient::saveMyQrPng() {
         emit notice(L("Chưa có mã QR để tải về", "No QR code to save yet"));
         return false;
     }
-    const QString path = Fs::FileUtils::uniqueFilePath(downloadDirectory(), QStringLiteral("zalo-qr.png"));
+    const QString path = Fs::FileUtils::uniqueFilePath(m_files->directory(), QStringLiteral("zalo-qr.png"));
     if (!image.save(path, "PNG")) {
         emit notice(L("Không lưu được mã QR", "Couldn't save the QR code"));
         return false;
@@ -826,7 +828,7 @@ void ZaloClient::changeGroupName(const QString& groupId, const QString& newName)
         if (failNoticeIf(ok, "Không đổi được tên nhóm: ", "Failed to rename group: ", err, code)) return;
         if (m_currentConvId == groupId) {
             m_currentConvName = cleanName;
-            emit currentConversationChanged();
+            emit currentConversationDetailsChanged();
         }
         m_conversationModel->updateProfile(groupId, cleanName, QString());
         if (m_groups.contains(groupId)) {
@@ -1322,7 +1324,7 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
         } else if (!sourceUrl.isEmpty() && (sourceUrl.startsWith("http://") || sourceUrl.startsWith("https://"))) {
             QString name = msgType == QLatin1String("file") ? QFileInfo(text.trimmed()).fileName() : QString();
             if (name.isEmpty()) {
-                name = msgType == QLatin1String("image") ? suggestedPhotoFileName(sourceUrl) : suggestedMediaFileName(sourceUrl);
+                name = msgType == QLatin1String("image") ? MediaSaver::photoFileName(sourceUrl) : FileTransfers::mediaFileName(sourceUrl);
             }
             if (QFileInfo(name).suffix().isEmpty()) {
                 name += msgType == QLatin1String("image") ? QStringLiteral(".jpg")
@@ -1352,17 +1354,17 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
                     cliId);
             };
             if (msgType == QLatin1String("image")) {
-                exportPhoto(sourceUrl, tempPath, [this, guard, archivedPath, tempPath, sendFile](const PhotoExport& result) {
+                m_mediaSaver->exportPhoto(sourceUrl, tempPath, [this, guard, archivedPath, tempPath, sendFile](const MediaSaver::PhotoExport& result) {
                     if (!guard) return;
                     if (result.error.isEmpty() || archivedPath.isEmpty()) {
                         sendFile(result.error, result.path);
                         return;
                     }
-                    exportPhoto(QUrl::fromLocalFile(archivedPath).toString(), tempPath,
-                                [guard, sendFile](const PhotoExport& local) { if (guard) sendFile(local.error, local.path); });
+                    m_mediaSaver->exportPhoto(QUrl::fromLocalFile(archivedPath).toString(), tempPath,
+                                [guard, sendFile](const MediaSaver::PhotoExport& local) { if (guard) sendFile(local.error, local.path); });
                 });
             } else {
-                downloadToFile(sourceUrl, tempPath, DownloadOrigin::Message,
+                m_files->download(sourceUrl, tempPath, FileTransfers::Origin::Message,
                                [sendFile, tempPath](const QString& err) { sendFile(err, tempPath); });
             }
         } else if (msgType == QLatin1String("file") && !text.trimmed().isEmpty()
@@ -1557,7 +1559,7 @@ QVariantMap ZaloClient::parseBinNetPayload(const QByteArray& payload) {
 
 void ZaloClient::notifyIncomingCallDbus(const QString& callerName) {
     Platform::DesktopNotifications::Request request;
-    request.title = m_antiPeeking || m_appLock->locked() ? L("Cuộc gọi đến", "Incoming call")
+    request.title = m_settings->antiPeeking() || m_appLock->locked() ? L("Cuộc gọi đến", "Incoming call")
                                   : L("Cuộc gọi đến từ %1", "Incoming call from %1").arg(callerName);
     request.body = L("Đang đổ chuông...", "Ringing...");
     request.icon = QStringLiteral("call-start");
@@ -1597,7 +1599,7 @@ void ZaloClient::printMedia(const QString& url) {
         emit notice(L("Đang chuẩn bị in, vui lòng đợi.", "Printing is already being prepared."));
         return;
     }
-    fetchBytes(url, [this](const QByteArray& data, const QString& error) {
+    m_files->fetchBytes(url, [this](const QByteArray& data, const QString& error) {
         const QImage image = error.isEmpty() ? QImage::fromData(data) : QImage();
         if (image.isNull()) {
             emit notice(L("Không tải được hình ảnh để in.", "Couldn't load picture for printing."));

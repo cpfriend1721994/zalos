@@ -141,7 +141,7 @@ Item {
     }
 
     function openSaveDialog(): void {
-        savePicker.currentFile = ZaloClient.timestampedDownloadFileUrl("zalos-screenshot.png");
+        savePicker.currentFile = ZaloClient.files.timestampedFileUrl("zalos-screenshot.png");
         savePicker.open();
     }
 

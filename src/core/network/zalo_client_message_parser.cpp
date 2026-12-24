@@ -3,6 +3,7 @@
 #include "network/sticker_store.h"
 #include "network/url_policy.h"
 #include "zalo_client_internal.h"
+#include "poll_board.h"
 #include "bank_catalog.h"
 #include "json_view.h"
 #include "../models/encrypted_payload.h"
@@ -944,7 +945,7 @@ bool MessageParser::handlePoll() {
     if (pollId <= 0) pollId = objParams.value("pollId").toVariant().toLongLong();
     if (pollId <= 0) pollId = objParams.value("poll_id").toVariant().toLongLong();
     item.pollData = QVariantMap{{"poll_id", pollId}, {"question", item.text}, {"loaded", false}};
-    if (pollId > 0 && c.m_pollDetails.contains(pollId)) item.pollData = c.pollView(pollId);
+    if (pollId > 0 && c.m_polls->contains(pollId)) item.pollData = c.m_polls->view(pollId);
     const bool created = action.isEmpty() || action == QLatin1String("create");
     const QJsonObject templates = objParams.value("msg").toObject();
     QString vi = templates.value("vi").toString();
@@ -953,8 +954,8 @@ bool MessageParser::handlePoll() {
     if (en.isEmpty()) en = vi;
     const bool anonymousActor = objParams.value("isAnonymous").toBool() && !vi.contains(QStringLiteral("%1$s"))
                                 && !en.contains(QStringLiteral("%1$s"));
-    QString viText = ZaloClient::pollTemplateText(vi);
-    QString enText = ZaloClient::pollTemplateText(en);
+    QString viText = PollBoard::templateText(vi);
+    QString enText = PollBoard::templateText(en);
     viText.remove(QStringLiteral("Có thành viên"));
     enText.remove(QStringLiteral("A member"));
     if (viText.trimmed().isEmpty()) viText = created ? QStringLiteral("tạo cuộc bình chọn mới") : QStringLiteral("cập nhật cuộc bình chọn");

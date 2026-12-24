@@ -24,9 +24,9 @@ Rectangle {
     readonly property bool showingSentRequests: root.activeCategory === "invites" && root.invitesTab === "sent"
     function subTabCount(k: string): int {
         if (k === "received") return ZaloClient.contactModel.inviteCount;
-        if (k === "sent") return ZaloClient.sentFriendRequests.length;
-        if (k === "group_invites") return ZaloClient.groupInvites.length;
-        if (k === "recommended") return ZaloClient.friendRecommendations.length;
+        if (k === "sent") return ZaloClient.friendRequests.sent.length;
+        if (k === "group_invites") return ZaloClient.friendRequests.groupInvites.length;
+        if (k === "recommended") return ZaloClient.friendRequests.recommendations.length;
         return 0;
     }
     function hoverColor(): color {
@@ -37,19 +37,19 @@ Rectangle {
         target: ZaloClient
         function onFriendRequestsOpened(): void {
             root.invitesTab = "received";
-            ZaloClient.markFriendRequestsSeen();
+            ZaloClient.friendRequests.markSeen();
         }
     }
 
     Component.onCompleted: {
         if (root.visible && root.activeCategory === "invites" && root.invitesTab === "received") {
-            ZaloClient.markFriendRequestsSeen();
+            ZaloClient.friendRequests.markSeen();
         }
     }
 
     onVisibleChanged: {
         if (root.visible && root.activeCategory === "invites" && root.invitesTab === "received") {
-            ZaloClient.markFriendRequestsSeen();
+            ZaloClient.friendRequests.markSeen();
         }
     }
 
@@ -129,8 +129,8 @@ Rectangle {
             onClicked: {
                 ZaloClient.contactModel.setCategoryFilter(cat.selected ? "friends" : cat.key);
                 if (cat.key === "invites") {
-                    ZaloClient.markFriendRequestsSeen();
-                    ZaloClient.refreshFriendRequests();
+                    ZaloClient.friendRequests.markSeen();
+                    ZaloClient.friendRequests.refresh();
                 }
             }
         }
@@ -240,7 +240,7 @@ Rectangle {
                         icon: "user_check"
                         label: I18n.t("Lời mời kết bạn", "Friend requests")
                         count: ZaloClient.contactModel.inviteCount
-                        highlightBadge: ZaloClient.unreadFriendRequestCount > 0
+                        highlightBadge: ZaloClient.friendRequests.unreadCount > 0
                     }
                 }
 
@@ -314,7 +314,7 @@ Rectangle {
                                     required property string vi
                                     required property string en
                                     readonly property bool selected: root.activeCategory === chipItem.key
-                                    readonly property bool showBadge: chipItem.key === "invites" && ZaloClient.unreadFriendRequestCount > 0
+                                    readonly property bool showBadge: chipItem.key === "invites" && ZaloClient.friendRequests.unreadCount > 0
                                     width: chipRow.implicitWidth + Theme.dp(20)
                                     height: Math.max(Theme.dp(28), chipRow.implicitHeight + Theme.dp(10))
                                     radius: height / 2
@@ -346,8 +346,8 @@ Rectangle {
                                         onClicked: {
                                             ZaloClient.contactModel.setCategoryFilter(chipItem.key);
                                             if (chipItem.key === "invites") {
-                                                ZaloClient.markFriendRequestsSeen();
-                                                ZaloClient.refreshFriendRequests();
+                                                ZaloClient.friendRequests.markSeen();
+                                                ZaloClient.friendRequests.refresh();
                                             }
                                         }
                                     }
@@ -415,11 +415,11 @@ Rectangle {
                                         onClicked: {
                                             root.invitesTab = subTabChip.k;
                                             if (subTabChip.k === "received") {
-                                                ZaloClient.markFriendRequestsSeen();
-                                                ZaloClient.refreshFriendRequests();
-                                            } else if (subTabChip.k === "sent") ZaloClient.refreshSentFriendRequests();
-                                            else if (subTabChip.k === "group_invites") ZaloClient.refreshGroupInvites();
-                                            else if (subTabChip.k === "recommended") ZaloClient.refreshFriendRecommendations();
+                                                ZaloClient.friendRequests.markSeen();
+                                                ZaloClient.friendRequests.refresh();
+                                            } else if (subTabChip.k === "sent") ZaloClient.friendRequests.refreshSent();
+                                            else if (subTabChip.k === "group_invites") ZaloClient.friendRequests.refreshGroupInvites();
+                                            else if (subTabChip.k === "recommended") ZaloClient.friendRequests.refreshRecommendations();
                                         }
                                     }
                                 }
@@ -447,7 +447,7 @@ Rectangle {
                 Rectangle {
                     id: pendingInvitesBanner
                     objectName: "pendingInvitesBanner"
-                    visible: root.activeCategory === "friends" && ZaloClient.unreadFriendRequestCount > 0
+                    visible: root.activeCategory === "friends" && ZaloClient.friendRequests.unreadCount > 0
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.dp(20)
                     Layout.rightMargin: Theme.dp(20)
@@ -482,9 +482,9 @@ Rectangle {
                             text: I18n.t("Xem lời mời", "View requests")
                             onClicked: {
                                 root.invitesTab = "received";
-                                ZaloClient.markFriendRequestsSeen();
+                                ZaloClient.friendRequests.markSeen();
                                 ZaloClient.contactModel.setCategoryFilter("invites");
-                                ZaloClient.refreshFriendRequests();
+                                ZaloClient.friendRequests.refresh();
                             }
                         }
                     }
@@ -495,9 +495,9 @@ Rectangle {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             root.invitesTab = "received";
-                            ZaloClient.markFriendRequestsSeen();
+                            ZaloClient.friendRequests.markSeen();
                             ZaloClient.contactModel.setCategoryFilter("invites");
-                            ZaloClient.refreshFriendRequests();
+                            ZaloClient.friendRequests.refresh();
                         }
                     }
                 }
@@ -591,7 +591,7 @@ Rectangle {
                                     MouseArea {
                                         anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: ZaloClient.cancelSentFriendRequest(sentRow.modelData.uid)
+                                        onClicked: ZaloClient.friendRequests.cancelSent(sentRow.modelData.uid)
                                     }
                                 }
                             }
@@ -604,9 +604,9 @@ Rectangle {
                         anchors.centerIn: parent
                         width: Math.min(sentList.width - 48, 360)
                         visible: root.showingSentRequests && sentList.count === 0
-                        busy: ZaloClient.sentRequestsLoading
+                        busy: ZaloClient.friendRequests.sentLoading
                         iconName: "user_add"
-                        title: ZaloClient.sentRequestsLoading
+                        title: ZaloClient.friendRequests.sentLoading
                                ? I18n.t("Đang tải lời mời đã gửi…", "Loading sent requests…")
                                : I18n.t("Bạn chưa gửi lời mời kết bạn nào", "You haven't sent any friend requests")
                     }
@@ -761,12 +761,12 @@ Rectangle {
                                         ZButton {
                                             variant: "secondary"
                                             text: I18n.t("Từ chối", "Decline")
-                                            onClicked: ZaloClient.rejectFriendRequest(contactRow.id)
+                                            onClicked: ZaloClient.friendRequests.reject(contactRow.id)
                                         }
                                         ZButton {
                                             variant: "primary"
                                             text: I18n.t("Chấp nhận", "Accept")
-                                            onClicked: ZaloClient.acceptFriendRequest(contactRow.id)
+                                            onClicked: ZaloClient.friendRequests.accept(contactRow.id)
                                         }
                                     }
                                 }
@@ -882,12 +882,12 @@ Rectangle {
                                 ZButton {
                                     variant: "primary"
                                     text: I18n.t("Tham gia", "Join")
-                                    onClicked: ZaloClient.joinGroupInvite(grpInvRow.grpId)
+                                    onClicked: ZaloClient.friendRequests.joinGroup(grpInvRow.grpId)
                                 }
                                 ZButton {
                                     variant: "danger"
                                     text: I18n.t("Xóa", "Delete")
-                                    onClicked: ZaloClient.deleteGroupInvite(grpInvRow.grpId, false)
+                                    onClicked: ZaloClient.friendRequests.deleteGroupInvite(grpInvRow.grpId, false)
                                 }
                             }
                         }
@@ -972,7 +972,7 @@ Rectangle {
                         actionText: !ZaloClient.isSyncing && ZaloClient.isLoggedIn && root.activeCategory !== "invites" ? I18n.t("Tải lại", "Reload") : ""
                         onActionTriggered: {
                             ZaloClient.refreshContacts();
-                            ZaloClient.refreshFriendRequests();
+                            ZaloClient.friendRequests.refresh();
                         }
                     }
 
@@ -980,12 +980,12 @@ Rectangle {
                         id: inviteEmpty
                         objectName: "inviteListsEmptyState"
                         readonly property bool groupTab: root.invitesTab === "group_invites"
-                        readonly property bool loadingNow: inviteEmpty.groupTab ? ZaloClient.groupInvitesLoading : ZaloClient.recommendationsLoading
+                        readonly property bool loadingNow: inviteEmpty.groupTab ? ZaloClient.friendRequests.groupInvitesLoading : ZaloClient.friendRequests.recommendationsLoading
                         anchors.centerIn: parent
                         width: Math.min(contactsList.width - 48, 360)
                         visible: root.activeCategory === "invites"
-                                 && ((inviteEmpty.groupTab && ZaloClient.groupInvites.length === 0)
-                                     || (root.invitesTab === "recommended" && ZaloClient.friendRecommendations.length === 0))
+                                 && ((inviteEmpty.groupTab && ZaloClient.friendRequests.groupInvites.length === 0)
+                                     || (root.invitesTab === "recommended" && ZaloClient.friendRequests.recommendations.length === 0))
                         busy: inviteEmpty.loadingNow
                         iconName: inviteEmpty.groupTab ? "group_add" : "user_add"
                         title: inviteEmpty.loadingNow
@@ -995,8 +995,8 @@ Rectangle {
                                                        : I18n.t("Chưa có gợi ý kết bạn", "No friend suggestions yet"))
                         actionText: !inviteEmpty.loadingNow && ZaloClient.isLoggedIn ? I18n.t("Tải lại", "Reload") : ""
                         onActionTriggered: {
-                            if (inviteEmpty.groupTab) ZaloClient.refreshGroupInvites();
-                            else ZaloClient.refreshFriendRecommendations();
+                            if (inviteEmpty.groupTab) ZaloClient.friendRequests.refreshGroupInvites();
+                            else ZaloClient.friendRequests.refreshRecommendations();
                         }
                     }
                 }

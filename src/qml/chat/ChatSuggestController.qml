@@ -21,14 +21,14 @@ QtObject {
 
     readonly property Timer gifQueryTimer: Timer {
         interval: 250
-        onTriggered: ZaloClient.loadGifs(suggest.gifPendingQuery)
+        onTriggered: ZaloClient.gifs.search(suggest.gifPendingQuery)
     }
 
     readonly property Connections gifResultsConnections: Connections {
-        target: ZaloClient
-        function onGifResultsChanged(): void {
+        target: ZaloClient.gifs
+        function onResultsChanged(): void {
             if (suggest.mode !== "gif") return;
-            suggest.items = ZaloClient.gifResults;
+            suggest.items = ZaloClient.gifs.results;
             suggest.index = 0;
         }
     }
@@ -54,7 +54,7 @@ QtObject {
             suggest.mode = "gif";
             suggest.start = 0;
             suggest.index = 0;
-            suggest.items = ZaloClient.gifResults;
+            suggest.items = ZaloClient.gifs.results;
             gifQueryTimer.restart();
             return;
         }

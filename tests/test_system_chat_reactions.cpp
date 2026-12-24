@@ -208,50 +208,45 @@ private slots:
         settings.remove(QStringLiteral("appearance/interfaceScale"));
 
         ZaloClient client;
-        QCOMPARE(client.defaultReaction(), QStringLiteral("like"));
-        QCOMPARE(client.defaultReactionEmoji(), QStringLiteral("👍"));
-        QCOMPARE(client.defaultReactionOptions().size(), 12);
+        QCOMPARE(client.settings()->defaultReaction(), QStringLiteral("like"));
+        QCOMPARE(client.settings()->defaultReactionEmoji(), QStringLiteral("👍"));
+        QCOMPARE(client.settings()->defaultReactionOptions().size(), 12);
 
-        QSignalSpy spy(&client, &ZaloClient::settingsChanged);
-        client.setDefaultReaction(QStringLiteral("heart"));
-        QCOMPARE(client.defaultReaction(), QStringLiteral("heart"));
-        QCOMPARE(client.defaultReactionEmoji(), QStringLiteral("❤️"));
+        QSignalSpy spy(client.settings(), &AppPreferences::defaultReactionChanged);
+        client.settings()->setDefaultReaction(QStringLiteral("heart"));
+        QCOMPARE(client.settings()->defaultReaction(), QStringLiteral("heart"));
+        QCOMPARE(client.settings()->defaultReactionEmoji(), QStringLiteral("❤️"));
         QCOMPARE(spy.count(), 1);
 
-        client.setDefaultReaction(QStringLiteral("not_a_real_key"));
-        QCOMPARE(client.defaultReaction(), QStringLiteral("heart"));
+        client.settings()->setDefaultReaction(QStringLiteral("not_a_real_key"));
+        QCOMPARE(client.settings()->defaultReaction(), QStringLiteral("heart"));
         QCOMPARE(spy.count(), 1);
 
-        QCOMPARE(client.interfaceScale(), 100);
-        QCOMPARE(client.interfaceScaleRestartRequired(), false);
-        client.setInterfaceScale(0);
-        QCOMPARE(client.interfaceScale(), 100);
-        QCOMPARE(client.interfaceScaleRestartRequired(), false);
-        client.setInterfaceScale(150);
-        QCOMPARE(client.interfaceScale(), 150);
-        QCOMPARE(client.interfaceScaleRestartRequired(), false);
+        QCOMPARE(client.settings()->interfaceScale(), 100);
+        client.settings()->setInterfaceScale(0);
+        QCOMPARE(client.settings()->interfaceScale(), 100);
+        client.settings()->setInterfaceScale(150);
+        QCOMPARE(client.settings()->interfaceScale(), 150);
         QCOMPARE(settings.value(QStringLiteral("appearance/interfaceScale")).toInt(), 150);
 
-        client.setInterfaceScale(110);
-        QCOMPARE(client.interfaceScale(), 110);
-        QCOMPARE(client.interfaceScaleRestartRequired(), false);
+        client.settings()->setInterfaceScale(110);
+        QCOMPARE(client.settings()->interfaceScale(), 110);
 
-        client.setInterfaceScale(115);
-        QCOMPARE(client.interfaceScale(), 115);
-        QCOMPARE(client.interfaceScaleRestartRequired(), false);
+        client.settings()->setInterfaceScale(115);
+        QCOMPARE(client.settings()->interfaceScale(), 115);
 
-        QCOMPARE(ZaloClient::normalizeInterfaceScale(0), 100);
-        QCOMPARE(ZaloClient::normalizeInterfaceScale(50), 100);
-        QCOMPARE(ZaloClient::normalizeInterfaceScale(80), 80);
-        QCOMPARE(ZaloClient::normalizeInterfaceScale(85), 85);
-        QCOMPARE(ZaloClient::normalizeInterfaceScale(90), 90);
-        QCOMPARE(ZaloClient::normalizeInterfaceScale(100), 100);
-        QCOMPARE(ZaloClient::normalizeInterfaceScale(110), 110);
-        QCOMPARE(ZaloClient::normalizeInterfaceScale(113), 115);
-        QCOMPARE(ZaloClient::normalizeInterfaceScale(115), 115);
-        QCOMPARE(ZaloClient::normalizeInterfaceScale(125), 125);
-        QCOMPARE(ZaloClient::normalizeInterfaceScale(150), 150);
-        QCOMPARE(ZaloClient::normalizeInterfaceScale(200), 100);
+        QCOMPARE(AppPreferences::normalizeInterfaceScale(0), 100);
+        QCOMPARE(AppPreferences::normalizeInterfaceScale(50), 100);
+        QCOMPARE(AppPreferences::normalizeInterfaceScale(80), 80);
+        QCOMPARE(AppPreferences::normalizeInterfaceScale(85), 85);
+        QCOMPARE(AppPreferences::normalizeInterfaceScale(90), 90);
+        QCOMPARE(AppPreferences::normalizeInterfaceScale(100), 100);
+        QCOMPARE(AppPreferences::normalizeInterfaceScale(110), 110);
+        QCOMPARE(AppPreferences::normalizeInterfaceScale(113), 115);
+        QCOMPARE(AppPreferences::normalizeInterfaceScale(115), 115);
+        QCOMPARE(AppPreferences::normalizeInterfaceScale(125), 125);
+        QCOMPARE(AppPreferences::normalizeInterfaceScale(150), 150);
+        QCOMPARE(AppPreferences::normalizeInterfaceScale(200), 100);
 
         settings.remove(QStringLiteral("settings/defaultReaction"));
         settings.remove(QStringLiteral("appearance/interfaceScale"));

@@ -29,7 +29,7 @@ ZSurface {
     Component.onCompleted: {
         if (ZaloClient.emojis.searchQuery !== "") ZaloClient.emojis.search("");
         if (ZaloClient.stickers.searchQuery !== "") ZaloClient.stickers.search("");
-        if (ZaloClient.gifKeyword() !== "") ZaloClient.loadGifs("");
+        if (ZaloClient.gifs.keyword() !== "") ZaloClient.gifs.search("");
     }
 
     onVisibleChanged: {
@@ -87,7 +87,7 @@ ZSurface {
                                 ZaloClient.stickers.load();
                                 stickerSearch.forceActiveFocus();
                             } else if (tabItem.index === 2) {
-                                if (ZaloClient.gifResults.length === 0) ZaloClient.loadGifs(TextUtils.trimmed(gifSearch.text));
+                                if (ZaloClient.gifs.results.length === 0) ZaloClient.gifs.search(TextUtils.trimmed(gifSearch.text));
                                 gifSearch.forceActiveFocus();
                             }
                         }
@@ -306,12 +306,12 @@ ZSurface {
             onTextChanged: gifSearchTimer.restart()
             onAccepted: {
                 gifSearchTimer.stop();
-                ZaloClient.loadGifs(TextUtils.trimmed(text));
+                ZaloClient.gifs.search(TextUtils.trimmed(text));
             }
             Timer {
                 id: gifSearchTimer
                 interval: 400
-                onTriggered: ZaloClient.loadGifs(TextUtils.trimmed(gifSearch.text))
+                onTriggered: ZaloClient.gifs.search(TextUtils.trimmed(gifSearch.text))
             }
         }
 
@@ -325,7 +325,7 @@ ZSurface {
             spacing: Theme.dp(6)
             clip: true
             boundsBehavior: Flickable.StopAtBounds
-            model: VariantRowModel { rows: ZaloClient.gifCategories }
+            model: VariantRowModel { rows: ZaloClient.gifs.categories }
             delegate: Rectangle {
                 id: gifCatChip
                 required property string name
@@ -352,7 +352,7 @@ ZSurface {
                         const next = gifCatChip.selected ? "" : gifCatChip.query;
                         gifSearch.text = next;
                         gifSearchTimer.stop();
-                        ZaloClient.loadGifs(next);
+                        ZaloClient.gifs.search(next);
                     }
                 }
             }
@@ -361,15 +361,15 @@ ZSurface {
         Item {
             id: gifPane
             visible: root.tab === 2
-            onVisibleChanged: if (gifPane.visible) ZaloClient.loadGifCategories()
-            Component.onCompleted: if (gifPane.visible) ZaloClient.loadGifCategories()
+            onVisibleChanged: if (gifPane.visible) ZaloClient.gifs.loadCategories()
+            Component.onCompleted: if (gifPane.visible) ZaloClient.gifs.loadCategories()
             Layout.fillWidth: true
             Layout.fillHeight: true
 
             GifGridModel {
                 id: gifModel
                 active: root.tab === 2
-                source: ZaloClient.gifResults
+                source: ZaloClient.gifs.results
             }
 
             GridView {
@@ -414,10 +414,10 @@ ZSurface {
             ZEmptyState {
                 anchors.centerIn: parent
                 width: gifPane.width - 24
-                visible: ZaloClient.gifResults.length === 0
-                busy: ZaloClient.gifLoading
+                visible: ZaloClient.gifs.results.length === 0
+                busy: ZaloClient.gifs.loading
                 iconName: "gif"
-                title: ZaloClient.gifLoading ? ""
+                title: ZaloClient.gifs.loading ? ""
                        : !ZaloClient.isLoggedIn ? I18n.t("Cần kết nối tới Zalo để dùng ảnh GIF.", "Connect to Zalo to use GIFs.")
                        : I18n.t("Không tìm thấy ảnh GIF phù hợp.", "No matching GIFs.")
             }

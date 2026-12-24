@@ -11,6 +11,9 @@
 #include "platform/sound_engine.h"
 #include <QGuiApplication>
 #include "zalo_client_internal.h"
+#include "bank_accounts.h"
+#include "poll_board.h"
+#include "app_preferences.h"
 #include "bank_catalog.h"
 #include "platform/app_settings.h"
 #include "json_view.h"
@@ -19,13 +22,8 @@
 #include "models/text_fold.h"
 
 #include <QCoreApplication>
-#include <QFile>
 #include <QPointer>
 #include <QSet>
-#include <QImage>
-#include <QImageReader>
-#include <QThreadPool>
-#include <QUuid>
 
 #include <functional>
 
@@ -145,9 +143,9 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         if (item.messageType == QLatin1String("poll")) {
             const qint64 pollId = item.pollData.value(QStringLiteral("poll_id")).toLongLong();
             if (pollId > 0) {
-                m_pollGroups.insert(pollId, threadId);
-                if (m_pollDetails.contains(pollId)) item.pollData = pollView(pollId);
-                if (item.extra.contains(QStringLiteral("pollEvent")) && !isOld) refreshPoll(pollId, true);
+                m_polls->setGroup(pollId, threadId);
+                if (m_polls->contains(pollId)) item.pollData = m_polls->view(pollId);
+                if (item.extra.contains(QStringLiteral("pollEvent")) && !isOld) m_polls->refresh(pollId, true);
             }
         }
         const bool replayOfPreloaded = !isOld && m_preloadPendingIds.remove(item.id) > 0 && readPointOf(threadId) == 0;
@@ -220,9 +218,9 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
             const bool focused = app && app->focusWindow();
             const bool callRinging = m_calls
                 && (m_calls->phase() == QLatin1String("incoming") || m_calls->phase() == QLatin1String("outgoing"));
-            if (m_notifyWhileOpen || threadId != m_currentConvId || !focused) {
-                if (m_notifySound && !callRinging) pendingSound = true;
-                if (m_notifyNewMessage && (m_notifyWhileOpen || !focused)) {
+            if (m_settings->notifyWhileOpen() || threadId != m_currentConvId || !focused) {
+                if (m_settings->notifySound() && !callRinging) pendingSound = true;
+                if (m_settings->notifyNewMessage() && (m_settings->notifyWhileOpen() || !focused)) {
                     const QString title = isGroup ? m_groups.value(threadId).name : senderDisplay;
                     const QString body = (isGroup && item.messageType != QLatin1String("system") && !senderDisplay.isEmpty())
                                              ? (senderDisplay + QStringLiteral(": ") + preview)
@@ -233,7 +231,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         }
     }
     if (sawFreshCall) emit notificationSourcesChanged();
-    if (pendingSound) m_sound->play("notification", m_selectedNotiSound);
+    if (pendingSound) m_sound->play("notification", m_settings->selectedNotiSound());
     for (auto it = pendingNotices.cbegin(); it != pendingNotices.cend(); ++it) {
         showMessageNotification(it.key(), it->title, it->body);
         m_notifiedMsgIds.insert(it.key(), it->msgId);
@@ -263,7 +261,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
                     const QString accNum = merged.extra.value(QStringLiteral("accountNumber")).toString();
                     QString holder = merged.extra.value(QStringLiteral("accountHolder")).toString();
                     if (holder.isEmpty() && !accNum.isEmpty()) {
-                        holder = lookupSavedBankHolder(binBank, accNum);
+                        holder = m_bankAccounts->holderOf(binBank, accNum);
                         if (!holder.isEmpty()) {
                             QVariantMap extra = merged.extra;
                             extra.insert(QStringLiteral("accountHolder"), holder);

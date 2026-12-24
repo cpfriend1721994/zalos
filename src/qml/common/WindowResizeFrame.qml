@@ -15,7 +15,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        visible: root.resizable && !ZaloClient.customWindowFrameActive
+        visible: root.resizable && !ZaloClient.settings.customWindowFrameActive
         color: "transparent"
         border.color: ThemeManager.titleBarColor
         border.width: 1

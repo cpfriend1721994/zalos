@@ -42,13 +42,13 @@ ColumnLayout {
 
             Repeater {
                 id: emojiRepeater
-                model: VariantRowModel { rows: ZaloClient.defaultReactionPickerRows }
+                model: VariantRowModel { rows: ZaloClient.settings.defaultReactionPickerRows }
                 delegate: Rectangle {
                     id: reactionOption
                     required property int index
                     required property string reactionKey
                     required property string reactionEmoji
-                    readonly property bool selected: ZaloClient.defaultReaction === reactionKey
+                    readonly property bool selected: ZaloClient.settings.defaultReaction === reactionKey
                     x: Math.floor(reactionOption.index * emojiStrip.slotStep)
                     width: emojiStrip.slotSize
                     height: emojiStrip.slotSize
@@ -76,7 +76,7 @@ ColumnLayout {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: ZaloClient.defaultReaction = reactionOption.reactionKey
+                        onClicked: ZaloClient.settings.defaultReaction = reactionOption.reactionKey
                     }
                 }
 
@@ -89,22 +89,22 @@ ColumnLayout {
                 width: emojiStrip.slotSize
                 height: emojiStrip.slotSize
                 radius: width / 2
-                color: ZaloClient.defaultReactionIsCustom ? Theme.zaloBlueLight
+                color: ZaloClient.settings.defaultReactionIsCustom ? Theme.zaloBlueLight
                                 : (moreReactionMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.cardBackgroundColor)
-                border.width: ZaloClient.defaultReactionIsCustom ? 2 : 1
-                border.color: ZaloClient.defaultReactionIsCustom ? Theme.zaloBlue : ThemeManager.borderColor
+                border.width: ZaloClient.settings.defaultReactionIsCustom ? 2 : 1
+                border.color: ZaloClient.settings.defaultReactionIsCustom ? Theme.zaloBlue : ThemeManager.borderColor
 
                 ZIcon {
                     anchors.centerIn: parent
-                    visible: !ZaloClient.defaultReactionIsCustom
+                    visible: !ZaloClient.settings.defaultReactionIsCustom
                     name: "sticker"
                     size: Math.round(emojiStrip.slotSize * 0.5)
                     color: ThemeManager.iconColor
                 }
                 Text {
                     anchors.centerIn: parent
-                    visible: ZaloClient.defaultReactionIsCustom
-                    text: ZaloClient.defaultReactionEmoji
+                    visible: ZaloClient.settings.defaultReactionIsCustom
+                    text: ZaloClient.settings.defaultReactionEmoji
                     textFormat: Text.PlainText
                     font.family: Theme.fontFamily
                     font.pixelSize: Math.round(emojiStrip.slotSize * 0.6)
@@ -155,7 +155,7 @@ ColumnLayout {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: { ZaloClient.defaultReaction = allReactionOption.key; moreReactionPopup.close(); }
+                                    onClicked: { ZaloClient.settings.defaultReaction = allReactionOption.key; moreReactionPopup.close(); }
                                 }
                             }
                         }
@@ -175,7 +175,7 @@ ColumnLayout {
     SettingsPlainRow {
         objectName: "composerStyleRow"
         title: I18n.t("Ô soạn tin", "Message box")
-        hint: ZaloClient.composerCompact
+        hint: ZaloClient.settings.composerCompact
             ? I18n.t("Gọn: ô nhập và các nút nằm chung một hàng",
                      "Compact: the input and buttons share one row")
             : I18n.t("Cổ điển: thanh công cụ nằm phía trên ô nhập",
@@ -185,9 +185,9 @@ ColumnLayout {
             id: compactTile
             objectName: "composerCompactOption"
             label: I18n.t("Gọn", "Compact")
-            selected: ZaloClient.composerCompact
+            selected: ZaloClient.settings.composerCompact
             showBubbles: false
-            onChosen: ZaloClient.composerCompact = true
+            onChosen: ZaloClient.settings.composerCompact = true
 
             Rectangle {
                 x: Theme.dp(8)
@@ -200,7 +200,7 @@ ColumnLayout {
 
             Rectangle {
                 objectName: "compactOwnBubble"
-                x: ZaloClient.ownMessageSide === "left" ? Theme.dp(8) : compactTile.width - width - Theme.dp(8)
+                x: ZaloClient.settings.ownMessageSide === "left" ? Theme.dp(8) : compactTile.width - width - Theme.dp(8)
                 y: Theme.dp(20)
                 width: Theme.dp(26)
                 height: Theme.dp(8)
@@ -248,9 +248,9 @@ ColumnLayout {
             id: classicTile
             objectName: "composerClassicOption"
             label: I18n.t("Cổ điển", "Classic")
-            selected: !ZaloClient.composerCompact
+            selected: !ZaloClient.settings.composerCompact
             showBubbles: false
-            onChosen: ZaloClient.composerCompact = false
+            onChosen: ZaloClient.settings.composerCompact = false
 
             Rectangle {
                 x: Theme.dp(8)
@@ -263,7 +263,7 @@ ColumnLayout {
 
             Rectangle {
                 objectName: "classicOwnBubble"
-                x: ZaloClient.ownMessageSide === "left" ? Theme.dp(8) : classicTile.width - width - Theme.dp(8)
+                x: ZaloClient.settings.ownMessageSide === "left" ? Theme.dp(8) : classicTile.width - width - Theme.dp(8)
                 y: Theme.dp(13)
                 width: Theme.dp(26)
                 height: Theme.dp(6)
@@ -322,10 +322,10 @@ ColumnLayout {
     SettingsPlainRow {
         objectName: "chatBackgroundRow"
         title: I18n.t("Hình nền trò chuyện", "Chat background")
-        hint: ZaloClient.chatBackgroundMode === "custom"
+        hint: ZaloClient.settings.chatBackgroundMode === "custom"
             ? I18n.t("Dùng ảnh của bạn, nhấn lại vào ảnh để đổi ảnh khác",
                      "Uses your image, click it again to change it")
-            : (ZaloClient.chatBackgroundMode === "avatar"
+            : (ZaloClient.settings.chatBackgroundMode === "avatar"
                ? I18n.t("Dùng ảnh đại diện của từng cuộc trò chuyện",
                         "Uses the avatar of each conversation")
                : I18n.t("Dùng màu nền mặc định của giao diện",
@@ -334,17 +334,17 @@ ColumnLayout {
         SettingsBackgroundTile {
             objectName: "backgroundNoneTile"
             label: I18n.t("Không dùng ảnh nền", "No background image")
-            selected: ZaloClient.chatBackgroundMode === "none"
-            onChosen: ZaloClient.chatBackgroundMode = "none"
+            selected: ZaloClient.settings.chatBackgroundMode === "none"
+            onChosen: ZaloClient.settings.chatBackgroundMode = "none"
         }
 
         SettingsBackgroundTile {
             id: avatarTile
             objectName: "backgroundAvatarTile"
             label: I18n.t("Ảnh đại diện", "Avatar")
-            selected: ZaloClient.chatBackgroundMode === "avatar"
+            selected: ZaloClient.settings.chatBackgroundMode === "avatar"
             showBubbles: avatarTileImage.status === Image.Ready
-            onChosen: ZaloClient.chatBackgroundMode = "avatar"
+            onChosen: ZaloClient.settings.chatBackgroundMode = "avatar"
 
             ZRoundedImage {
                 id: avatarTileImage
@@ -352,7 +352,7 @@ ColumnLayout {
                 visible: avatarTileImage.status === Image.Ready
                 source: ZaloClient.currentConversationAvatar
                 radius: avatarTile.radius
-                opacity: ZaloClient.chatBackgroundOpacity
+                opacity: ZaloClient.settings.chatBackgroundOpacity
                 blur: Theme.glassBlur
                 tint: Theme.glassTint
                 tintContrast: 45
@@ -370,24 +370,24 @@ ColumnLayout {
         SettingsBackgroundTile {
             id: customTile
             objectName: "backgroundCustomTile"
-            readonly property bool hasImage: ZaloClient.chatBackgroundImage !== ""
+            readonly property bool hasImage: ZaloClient.settings.chatBackgroundImage !== ""
             label: !customTile.hasImage ? I18n.t("Chọn ảnh từ máy", "Choose an image")
                    : (customTile.selected ? I18n.t("Đổi ảnh khác", "Change image") : I18n.t("Ảnh của bạn", "Your image"))
-            selected: ZaloClient.chatBackgroundMode === "custom"
+            selected: ZaloClient.settings.chatBackgroundMode === "custom"
             removable: customTile.hasImage
             showBubbles: customTile.hasImage
             onChosen: {
-                if (customTile.hasImage && !customTile.selected) ZaloClient.chatBackgroundMode = "custom";
+                if (customTile.hasImage && !customTile.selected) ZaloClient.settings.chatBackgroundMode = "custom";
                 else chatBackgroundDialog.open();
             }
-            onRemoveRequested: ZaloClient.clearChatBackgroundImage()
+            onRemoveRequested: ZaloClient.settings.clearChatBackgroundImage()
 
             ZRoundedImage {
                 anchors.fill: parent
                 visible: customTile.hasImage
-                source: customTile.hasImage ? "file://" + ZaloClient.chatBackgroundImage : ""
+                source: customTile.hasImage ? "file://" + ZaloClient.settings.chatBackgroundImage : ""
                 radius: customTile.radius
-                opacity: ZaloClient.chatBackgroundOpacity
+                opacity: ZaloClient.settings.chatBackgroundOpacity
             }
             ZIcon {
                 anchors.centerIn: parent
@@ -404,13 +404,13 @@ ColumnLayout {
         objectName: "chatBackgroundDialog"
         title: I18n.t("Chọn ảnh nền trò chuyện", "Choose chat background image")
         nameFilters: [I18n.t("Hình ảnh (*.jpg *.jpeg *.png *.webp)", "Images (*.jpg *.jpeg *.png *.webp)")]
-        onAccepted: ZaloClient.setChatBackgroundImage(TextUtils.urlText(selectedFile))
+        onAccepted: ZaloClient.settings.chatBackgroundImage = TextUtils.urlText(selectedFile)
     }
 
     ColumnLayout {
         Layout.fillWidth: true
         spacing: 4
-        visible: ZaloClient.chatBackgroundMode !== "none"
+        visible: ZaloClient.settings.chatBackgroundMode !== "none"
 
         RowLayout {
             Layout.fillWidth: true
@@ -419,7 +419,7 @@ ColumnLayout {
             }
             Item { Layout.fillWidth: true }
             ZText {
-                text: Math.round(ZaloClient.chatBackgroundOpacity * 100) + "%"
+                text: Math.round(ZaloClient.settings.chatBackgroundOpacity * 100) + "%"
                 color: ThemeManager.secondaryTextColor
             }
         }
@@ -430,8 +430,8 @@ ColumnLayout {
             from: 0.05
             to: 0.90
             stepSize: 0.05
-            value: ZaloClient.chatBackgroundOpacity
-            onMoved: ZaloClient.chatBackgroundOpacity = value
+            value: ZaloClient.settings.chatBackgroundOpacity
+            onMoved: ZaloClient.settings.chatBackgroundOpacity = value
             background: Rectangle {
                 id: opacityTrack
                 x: opacitySlider.leftPadding
@@ -463,7 +463,7 @@ ColumnLayout {
         id: messageLayoutRow
         objectName: "messageLayoutRow"
         title: I18n.t("Giao diện nhắn tin", "Message layout")
-        hint: ZaloClient.ownMessageSide === "right"
+        hint: ZaloClient.settings.ownMessageSide === "right"
             ? I18n.t("Tin của bạn bên phải, tin của người khác bên trái", "Your messages on the right, others' messages on the left")
             : I18n.t("Tất cả tin nhắn nằm một hàng bên trái", "All messages sit in one column on the left")
 
@@ -473,16 +473,16 @@ ColumnLayout {
             objectName: "ownSideRightOption"
             width: messageLayoutRow.optionWidth
             label: I18n.t("2 hàng", "2 rows")
-            selected: ZaloClient.ownMessageSide === "right"
-            onChosen: ZaloClient.ownMessageSide = "right"
+            selected: ZaloClient.settings.ownMessageSide === "right"
+            onChosen: ZaloClient.settings.ownMessageSide = "right"
         }
 
         SettingsSegmentedOption {
             objectName: "ownSideLeftOption"
             width: messageLayoutRow.optionWidth
             label: I18n.t("1 hàng", "1 row")
-            selected: ZaloClient.ownMessageSide === "left"
-            onChosen: ZaloClient.ownMessageSide = "left"
+            selected: ZaloClient.settings.ownMessageSide === "left"
+            onChosen: ZaloClient.settings.ownMessageSide = "left"
         }
     }
 
@@ -497,7 +497,7 @@ ColumnLayout {
         id: sendKeyRow
         objectName: "sendKeyRow"
         title: I18n.t("Phím gửi", "Send key")
-        hint: ZaloClient.sendKey === "ctrlEnter"
+        hint: ZaloClient.settings.sendKey === "ctrlEnter"
             ? I18n.t("Ctrl+Enter gửi tin nhắn, Enter xuống dòng", "Ctrl+Enter sends the message, Enter starts a new line")
             : I18n.t("Enter gửi tin nhắn, Shift+Enter xuống dòng", "Enter sends the message, Shift+Enter starts a new line")
 
@@ -507,16 +507,16 @@ ColumnLayout {
             objectName: "sendKeyEnterOption"
             width: sendKeyRow.optionWidth
             label: "Enter"
-            selected: ZaloClient.sendKey === "enter"
-            onChosen: ZaloClient.sendKey = "enter"
+            selected: ZaloClient.settings.sendKey === "enter"
+            onChosen: ZaloClient.settings.sendKey = "enter"
         }
 
         SettingsSegmentedOption {
             objectName: "sendKeyCtrlEnterOption"
             width: sendKeyRow.optionWidth
             label: "Ctrl+Enter"
-            selected: ZaloClient.sendKey === "ctrlEnter"
-            onChosen: ZaloClient.sendKey = "ctrlEnter"
+            selected: ZaloClient.settings.sendKey === "ctrlEnter"
+            onChosen: ZaloClient.settings.sendKey = "ctrlEnter"
         }
     }
 
@@ -549,7 +549,7 @@ ColumnLayout {
             textRole: "title"
             iconRole: "iconName"
             currentIndex: {
-                const cur = ZaloClient.mapProvider;
+                const cur = ZaloClient.settings.mapProvider;
                 if (cur === "apple") return 1;
                 if (cur === "osm") return 2;
                 if (cur === "here") return 3;
@@ -558,12 +558,12 @@ ColumnLayout {
                 return 0;
             }
             onActivated: function(idx: int): void {
-                if (idx === 1) ZaloClient.mapProvider = "apple";
-                else if (idx === 2) ZaloClient.mapProvider = "osm";
-                else if (idx === 3) ZaloClient.mapProvider = "here";
-                else if (idx === 4) ZaloClient.mapProvider = "waze";
-                else if (idx === 5) ZaloClient.mapProvider = "vietmap";
-                else ZaloClient.mapProvider = "google";
+                if (idx === 1) ZaloClient.settings.mapProvider = "apple";
+                else if (idx === 2) ZaloClient.settings.mapProvider = "osm";
+                else if (idx === 3) ZaloClient.settings.mapProvider = "here";
+                else if (idx === 4) ZaloClient.settings.mapProvider = "waze";
+                else if (idx === 5) ZaloClient.settings.mapProvider = "vietmap";
+                else ZaloClient.settings.mapProvider = "google";
             }
         }
     }

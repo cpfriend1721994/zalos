@@ -38,21 +38,21 @@ Rectangle {
     readonly property string undoShortcut: ZaloClient.shortcuts.primaryText("edit.undo")
     function openSaveDialog(): void {
         saveDialog.currentFile = root.strokeCount > 0 && !root.isVideo
-            ? ZaloClient.editedMediaSaveUrl(root.currentUrl)
-            : root.isVideo ? ZaloClient.suggestedMediaSaveUrl(root.currentUrl)
-                           : ZaloClient.suggestedPhotoSaveUrl(root.currentUrl);
+            ? ZaloClient.mediaSaver.editedPhotoSaveUrl(root.currentUrl)
+            : root.isVideo ? ZaloClient.mediaSaver.mediaSaveUrl(root.currentUrl)
+                           : ZaloClient.mediaSaver.photoSaveUrl(root.currentUrl);
         saveDialog.open();
     }
     function copyCurrentImage(): void {
         if (root.strokeCount > 0 && !root.isVideo) {
-            annotationCanvas.exportAnnotatedImage("copy", root.currentUrl, ZaloClient.annotatedImageTempPath(), "", root.angle);
+            annotationCanvas.exportAnnotatedImage("copy", root.currentUrl, ZaloClient.mediaSaver.annotatedImagePath(), "", root.angle);
         } else {
-            ZaloClient.copyImage(root.currentUrl);
+            ZaloClient.mediaSaver.copyImage(root.currentUrl);
         }
     }
     function printCurrentImage(): void {
         if (root.strokeCount > 0 && !root.isVideo) {
-            annotationCanvas.exportAnnotatedImage("print", root.currentUrl, ZaloClient.annotatedImageTempPath(), "", root.angle);
+            annotationCanvas.exportAnnotatedImage("print", root.currentUrl, ZaloClient.mediaSaver.annotatedImagePath(), "", root.angle);
         } else {
             ZaloClient.printMedia(root.currentUrl);
         }
@@ -62,7 +62,7 @@ Rectangle {
             ZaloClient.showNotice(I18n.t("Hãy vẽ gì đó trước khi thêm vào tin nhắn.", "Draw something before adding it to the message."));
             return;
         }
-        annotationCanvas.exportAnnotatedImage("compose", root.currentUrl, ZaloClient.doodleTempPath(), "", root.angle);
+        annotationCanvas.exportAnnotatedImage("compose", root.currentUrl, ZaloClient.mediaSaver.doodlePath(), "", root.angle);
     }
     property bool backgroundPopupOpen: false
     Loader {
@@ -79,8 +79,8 @@ Rectangle {
         }
     }
     Connections {
-        target: ZaloClient
-        function onDrawingBackgroundReady(url: string): void {
+        target: ZaloClient.mediaSaver
+        function onDrawingReady(url: string): void {
             root.backgroundPopupOpen = false;
             ImageViewerState.setComposingBackground(url);
         }
@@ -101,7 +101,7 @@ Rectangle {
         root.resetView();
     }
     function downloadSelected(): void {
-        ZaloClient.saveMediaBatch(ImageViewerState.entries.saveItems(ImageViewerState.selectedIndexes));
+        ZaloClient.mediaSaver.saveBatch(ImageViewerState.entries.saveItems(ImageViewerState.selectedIndexes));
     }
     property MediaPlayer videoPlayer: null
     property bool videoFetching: false
@@ -213,7 +213,7 @@ Rectangle {
         videoFetchError = false;
         if (root.videoRemoteSource) {
             videoFetching = true;
-            ZaloClient.prepareVideoPlayback(sourceUrl);
+            ZaloClient.files.prepareVideo(sourceUrl);
             return;
         }
         videoFetching = false;
@@ -270,8 +270,8 @@ Rectangle {
     }
 
     Connections {
-        target: ZaloClient
-        function onVideoPlaybackReady(originalUrl: string, localFileUrl: string, error: string): void {
+        target: ZaloClient.files
+        function onVideoReady(originalUrl: string, localFileUrl: string, error: string): void {
             if (!root.isVideo || originalUrl !== root.currentUrl) return;
             root.videoFetching = false;
             if (error !== "" || localFileUrl === "") {
@@ -376,14 +376,14 @@ Rectangle {
                 activeStroke: root.currentStroke
                 onExportFinished: function(action: string, filePath: string, destinationUrl: string, ok: bool): void {
                     if (action === "copy") {
-                        if (ok) ZaloClient.copyImage("file://" + filePath);
+                        if (ok) ZaloClient.mediaSaver.copyImage("file://" + filePath);
                         else ZaloClient.showNotice(I18n.t("Không sao chép được ảnh.", "Couldn't copy the picture."));
                     } else if (action === "print") {
                         if (ok) ZaloClient.printMedia("file://" + filePath);
                         else ZaloClient.showNotice(I18n.t("Không tải được hình ảnh để in.", "Couldn't load picture for printing."));
                     } else if (action === "save") {
-                        if (ok) ZaloClient.savePhotoTo("file://" + filePath, destinationUrl);
-                        else ZaloClient.savePhotoTo(root.currentUrl, destinationUrl);
+                        if (ok) ZaloClient.mediaSaver.savePhoto("file://" + filePath, destinationUrl);
+                        else ZaloClient.mediaSaver.savePhoto(root.currentUrl, destinationUrl);
                     } else if (action === "compose") {
                         if (ok) {
                             ImageViewerState.drawingReady(filePath);
@@ -965,12 +965,12 @@ Rectangle {
             const destUrl = TextUtils.urlText(saveDialog.selectedFile);
             if (root.strokeCount > 0 && !root.isVideo) {
                 root.pendingSaveDest = destUrl;
-                const tempPath = ZaloClient.annotatedImageTempPath();
+                const tempPath = ZaloClient.mediaSaver.annotatedImagePath();
                 annotationCanvas.exportAnnotatedImage("save", root.currentUrl, tempPath, root.pendingSaveDest, root.angle);
             } else if (!root.isVideo) {
-                ZaloClient.savePhotoTo(root.currentUrl, destUrl);
+                ZaloClient.mediaSaver.savePhoto(root.currentUrl, destUrl);
             } else {
-                ZaloClient.saveMediaTo(root.currentUrl, destUrl);
+                ZaloClient.mediaSaver.saveMedia(root.currentUrl, destUrl);
             }
         }
     }

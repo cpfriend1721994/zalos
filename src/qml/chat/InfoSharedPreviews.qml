@@ -120,7 +120,7 @@ ColumnLayout {
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
-                onClicked: ZaloClient.openFileMessage(fileView.url, fileView.title)
+                onClicked: ZaloClient.files.open(fileView.url, fileView.title)
             }
         }
     }

@@ -32,6 +32,10 @@
 #include <QGuiApplication>
 #include "file_name_policy.h"
 #include "zalo_client_internal.h"
+#include "file_transfers.h"
+#include "friend_requests.h"
+#include "bank_accounts.h"
+#include "app_preferences.h"
 #include "background_job.h"
 #include "platform/app_settings.h"
 #include "bank_catalog.h"
@@ -584,45 +588,6 @@ void ZaloClient::forwardMessageSequentially(const QStringList& targets, const QS
     }
 }
 
-void ZaloClient::refreshSentFriendRequests() {
-    if (!m_isLoggedIn || !m_apiClient->session()) return;
-    m_sentRequestsLoading = true;
-    emit sentFriendRequestsChanged();
-    QPointer<ZaloClient> self(this);
-    m_apiClient->session()->fetchSentFriendRequests([self](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!self) return;
-        self->m_sentRequestsLoading = false;
-        if (!ok) {
-            emit self->sentFriendRequestsChanged();
-            return;
-        }
-        self->m_sentFriendRequests.clear();
-        const QJsonObject obj = data.toObject();
-        for (auto it = obj.begin(); it != obj.end(); ++it) {
-            const QJsonObject r = it.value().toObject();
-            const QString uid = idOf(r.value("userId"));
-            if (uid.isEmpty()) continue;
-            QVariantMap m;
-            m["uid"] = uid;
-            m["name"] = pickName(r);
-            m["avatar"] = r.value("avatar").toString();
-            m["message"] = r.value("fReqInfo").toObject().value("message").toString();
-            self->m_sentFriendRequests.append(m);
-        }
-        emit self->sentFriendRequestsChanged();
-    });
-}
-
-void ZaloClient::cancelSentFriendRequest(const QString& uid) {
-    if (uid.isEmpty() || !m_apiClient->session()) return;
-    m_apiClient->session()->undoFriendRequest(uid, [this, uid](bool ok, const QJsonValue&, const QString& error, int code) {
-        if (failNoticeIf(ok, "Không thể thu hồi lời mời: ", "Couldn't cancel the request: ", error, code)) return;
-        setProfileFriendRequestState(uid, 0);
-        emit notice(L("Đã thu hồi lời mời kết bạn", "Friend request cancelled"));
-        refreshSentFriendRequests();
-    });
-}
-
 void ZaloClient::loadMyAvatarHistory() {
     if (!m_isLoggedIn || !m_apiClient->session()) return;
     m_apiClient->session()->fetchAvatarList([this](bool ok, const QJsonValue& data, const QString&, int) {
@@ -682,24 +647,6 @@ void ZaloClient::changeGroupAvatar(const QString& groupId, const QString& fileUr
         if (failNoticeIf(ok, "Không đổi được ảnh nhóm: ", "Couldn't change the group photo: ", error, code)) return;
         loadGroupInfo({groupId});
         emit notice(L("Đã đổi ảnh nhóm.", "Group photo changed."));
-    });
-}
-
-void ZaloClient::loadSystemSoundsAsync() {
-    if (m_systemSoundsLoaded || m_systemSoundsLoading) return;
-    m_systemSoundsLoading = true;
-    QPointer<ZaloClient> self(this);
-    QThreadPool::globalInstance()->start([self]() {
-        const QVariantList sounds = Platform::SoundEngine::systemSounds();
-        QObject* app = QCoreApplication::instance();
-        if (!app) return;
-        QMetaObject::invokeMethod(app, [self, sounds]() {
-            if (!self) return;
-            self->m_cachedSystemSounds = sounds;
-            self->m_systemSoundsLoaded = true;
-            self->m_systemSoundsLoading = false;
-            emit self->systemSoundsChanged();
-        }, Qt::QueuedConnection);
     });
 }
 
@@ -919,15 +866,15 @@ QString ZaloClient::messageSnippet(const QString& convId, const QString& msgId) 
 
 void ZaloClient::showReactionNotification(const QString& convId, const QString& msgId, const QString& uid,
                                           const QString& icon) {
-    if (!m_notifyReactions || convId.isEmpty() || isThreadMuted(convId) || m_hiddenChats->contains(convId)) return;
+    if (!m_settings->notifyReactions() || convId.isEmpty() || isThreadMuted(convId) || m_hiddenChats->contains(convId)) return;
     const auto* app = qobject_cast<QGuiApplication*>(QCoreApplication::instance());
     const bool focused = app && app->focusWindow();
     const bool activeHere = focused && convId == m_currentConvId;
     if (activeHere) return;
     const bool callRinging = m_calls
         && (m_calls->phase() == QLatin1String("incoming") || m_calls->phase() == QLatin1String("outgoing"));
-    if (m_notifySound && !callRinging) m_sound->play("notification", m_selectedNotiSound);
-    const bool hide = m_antiPeeking || m_appLock->locked();
+    if (m_settings->notifySound() && !callRinging) m_sound->play("notification", m_settings->selectedNotiSound());
+    const bool hide = m_settings->antiPeeking() || m_appLock->locked();
     const bool group = isGroupThread(convId);
     const QString who = displayNameOf(uid);
     Platform::DesktopNotifications::Request request;
@@ -993,20 +940,6 @@ void ZaloClient::markReactionsSeen(const QString& msgId) {
 
 void ZaloClient::markReactionsSeenLater(const QString& msgId) {
     QMetaObject::invokeMethod(this, [this, msgId] { markReactionsSeen(msgId); }, Qt::QueuedConnection);
-}
-
-void ZaloClient::setNotifyReactions(bool on) {
-    if (on == m_notifyReactions) return;
-    m_notifyReactions = on;
-    saveSession();
-    emit settingsChanged();
-}
-
-void ZaloClient::setNotifyFriendRequests(bool on) {
-    if (on == m_notifyFriendRequests) return;
-    m_notifyFriendRequests = on;
-    saveSession();
-    emit settingsChanged();
 }
 
 QVector<Offline::ZaloOfflineStore::ReactionEvent>& ZaloClient::eventsOf(const QString& msgId) {
@@ -1261,78 +1194,6 @@ void ZaloClient::forwardMessageIdsTo(const QString& targetThreadId, const QStrin
     (*step)();
 }
 
-void ZaloClient::loadGifs(const QString& keyword) {
-    if (!m_isLoggedIn) return;
-    m_gifKeyword = keyword;
-    const quint64 seq = ++m_gifSeq;
-    m_gifLoading = true;
-    emit gifResultsChanged();
-    m_apiClient->session()->fetchGifs(keyword, 0, [this, seq](bool ok, const QJsonValue& data, const QString&, int) {
-        if (seq != m_gifSeq) return;
-        m_gifLoading = false;
-        QVariantList items;
-        if (ok) {
-            const QJsonObject obj = data.toObject();
-            const QJsonArray list = obj.value("data_list").toArray();
-            for (const QJsonValue& v : list) {
-                const QJsonObject g = v.toObject();
-                auto media = [&g](const char* key) { return g.value(QLatin1String(key)).toObject(); };
-                const QJsonObject preview = !media("normal").isEmpty() ? media("normal") : media("original");
-                const QJsonObject full = !media("hd").isEmpty() ? media("hd") : (!media("original").isEmpty() ? media("original") : preview);
-                const QString previewUrl = preview.value("url").toString();
-                const QString fullUrl = full.value("url").toString();
-                if (!UrlPolicy::isWebUrl(QUrl(previewUrl)) || !UrlPolicy::isWebUrl(QUrl(fullUrl))) continue;
-                items.append(QVariantMap{{"id", g.value("id").toVariant().toString()},
-                                         {"preview", previewUrl},
-                                         {"url", fullUrl},
-                                         {"width", preview.value("width").toInt()},
-                                         {"height", preview.value("height").toInt()}});
-            }
-        }
-        m_gifResults = items;
-        emit gifResultsChanged();
-    });
-}
-
-QVariantList ZaloClient::gifCategoriesFromJson(const QJsonObject& data) {
-    QVariantList out;
-    QSet<QString> seen;
-    for (const QJsonValue& v : data.value("data_list").toArray()) {
-        const QJsonObject c = v.toObject();
-        const QString en = c.value("enName").toString().trimmed();
-        QString vi = c.value("name").toString().trimmed();
-        if (vi.isEmpty()) vi = en;
-        QString query;
-        for (const QJsonValue& k : c.value("keywords").toArray()) {
-            query = k.toString().trimmed();
-            if (!query.isEmpty()) break;
-        }
-        if (query.isEmpty()) query = vi;
-        if (vi.isEmpty() || seen.contains(vi.toLower())) continue;
-        seen.insert(vi.toLower());
-        out.append(QVariantMap{{"id", c.value("id").toVariant().toString()},
-                               {"name", vi},
-                               {"enName", en.isEmpty() ? vi : en},
-                               {"query", query}});
-    }
-    return out;
-}
-
-void ZaloClient::loadGifCategories() {
-    if (!m_isLoggedIn || m_gifCategoriesRequested || !m_apiClient->session()) return;
-    m_gifCategoriesRequested = true;
-    QPointer<ZaloClient> self(this);
-    m_apiClient->session()->fetchGiphyCategories([self](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!self) return;
-        if (!ok) {
-            self->m_gifCategoriesRequested = false;
-            return;
-        }
-        self->m_gifCategories = gifCategoriesFromJson(data.toObject());
-        emit self->gifCategoriesChanged();
-    });
-}
-
 void ZaloClient::sendGifFromUrl(const QString& url) {
     if (!UrlPolicy::isWebUrl(QUrl(url)) || m_currentConvId.isEmpty()) return;
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/gifs");
@@ -1349,7 +1210,7 @@ void ZaloClient::sendGifFromUrl(const QString& url) {
         send();
         return;
     }
-    downloadToFile(url, path, DownloadOrigin::Internal, [this, send](const QString& error) {
+    m_files->download(url, path, FileTransfers::Origin::Internal, [this, send](const QString& error) {
         if (!error.isEmpty()) {
             failNotice("Không tải được ảnh GIF: ", "Couldn't load the GIF: ", error);
             return;
@@ -1610,7 +1471,7 @@ void ZaloClient::copyText(const QString& text) {
 }
 
 void ZaloClient::notifyTyping() {
-    if (!m_isLoggedIn || m_blockTyping || m_currentConvId.isEmpty() || m_currentConvId == myCloudId()) return;
+    if (!m_isLoggedIn || m_settings->blockTyping() || m_currentConvId.isEmpty() || m_currentConvId == myCloudId()) return;
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     if (now - m_lastTypingSent < 4000) return;
     m_lastTypingSent = now;
@@ -1669,7 +1530,7 @@ void ZaloClient::sendSeenForCurrent() {
 }
 
 void ZaloClient::sendSeenFor(const QString& convId, bool isGroup) {
-    if (!m_isLoggedIn || m_blockSeen || convId.isEmpty()) return;
+    if (!m_isLoggedIn || m_settings->blockSeen() || convId.isEmpty()) return;
     if (m_seenSent.size() > 5000) m_seenSent.clear();
     QJsonArray unseen;
     QStringList batchIds;
@@ -1904,141 +1765,18 @@ void ZaloClient::setConversationAutoDelete(const QString& id, qint64 ttl) {
     });
 }
 
-void ZaloClient::refreshFriendRequests() {
-    if (!m_isLoggedIn) return;
-    const quint64 gen = m_logoutGen;
-    m_apiClient->session()->fetchFriendRecommendations([this, gen](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok || gen != m_logoutGen || !m_isLoggedIn) return;
-        m_friendRequests.clear();
-        QSet<QString> currentIds;
-        for (const QJsonValue& v : data.toObject().value("recommItems").toArray()) {
-            const QJsonObject info = v.toObject().value("dataInfo").toObject();
-            if (info.value("recommType").toInt() != 2) continue;
-            Models::ContactItem c;
-            c.id = idOf(info.value("userId"));
-            c.name = pickName(info);
-            c.avatarUrl = info.value("avatar").toString();
-            c.category = "invites";
-            c.subtitle = info.value("recommInfo").toObject().value("message").toString();
-            m_friendRequests.append(c);
-            m_users[c.id] = {c.name, c.avatarUrl, 0};
-            if (!c.id.isEmpty()) currentIds.insert(c.id);
-        }
-        if (!m_friendRequestsSeeded) {
-            for (const auto& c : std::as_const(m_friendRequests)) {
-                if (c.id.isEmpty()) continue;
-                if (m_pendingFriendRequestNotifyUids.remove(c.id)) {
-                    notifyIncomingFriendRequest(c.id, c.name, c.avatarUrl, c.subtitle);
-                } else {
-                    m_knownFriendRequestIds.insert(c.id);
-                }
-            }
-            m_friendRequestsSeeded = true;
-        } else {
-            for (auto it = m_knownFriendRequestIds.begin(); it != m_knownFriendRequestIds.end();) {
-                if (!currentIds.contains(*it)) it = m_knownFriendRequestIds.erase(it);
-                else ++it;
-            }
-            for (const auto& c : std::as_const(m_friendRequests)) {
-                if (c.id.isEmpty()) continue;
-                m_pendingFriendRequestNotifyUids.remove(c.id);
-                if (!m_knownFriendRequestIds.contains(c.id)) {
-                    notifyIncomingFriendRequest(c.id, c.name, c.avatarUrl, c.subtitle);
-                }
-            }
-        }
-        m_pendingFriendRequestNotifyUids.clear();
-        loadSeenFriendRequests();
-        bool pruned = false;
-        for (auto it = m_seenFriendRequestIds.begin(); it != m_seenFriendRequestIds.end();) {
-            if (!currentIds.contains(*it)) {
-                it = m_seenFriendRequestIds.erase(it);
-                pruned = true;
-            } else {
-                ++it;
-            }
-        }
-        if (pruned) saveSeenFriendRequests();
-        recomputeUnreadFriendRequests();
-        emit notificationSourcesChanged();
-        rebuildContacts();
-    });
-}
-
-void ZaloClient::loadSeenFriendRequests() {
-    if (m_seenFriendRequestsLoaded) return;
-    const QString uid = !m_cachedUid.isEmpty() ? m_cachedUid
-        : (m_apiClient && m_apiClient->session() ? m_apiClient->session()->uid() : QString());
-    if (uid.isEmpty()) return;
-    m_seenFriendRequestsLoaded = true;
-    const QStringList list = Platform::AppSettings::value(QStringLiteral("friendRequests/seen/") + uid).toStringList();
-    m_seenFriendRequestIds = QSet<QString>(list.cbegin(), list.cend());
-}
-
-void ZaloClient::saveSeenFriendRequests() const {
-    const QString uid = !m_cachedUid.isEmpty() ? m_cachedUid
-        : (m_apiClient && m_apiClient->session() ? m_apiClient->session()->uid() : QString());
-    if (uid.isEmpty()) return;
-    QStringList list(m_seenFriendRequestIds.cbegin(), m_seenFriendRequestIds.cend());
-    list.sort();
-    Platform::AppSettings::setValue(QStringLiteral("friendRequests/seen/") + uid, list);
-}
-
-void ZaloClient::recomputeUnreadFriendRequests() {
-    loadSeenFriendRequests();
-    const bool viewingInvites = m_currentNavigationTab == QLatin1String("contacts")
-        && m_contactModel && m_contactModel->activeCategory() == QLatin1String("invites");
-    if (viewingInvites) {
-        bool added = false;
-        for (const auto& c : std::as_const(m_friendRequests)) {
-            if (!c.id.isEmpty() && !m_seenFriendRequestIds.contains(c.id)) {
-                m_seenFriendRequestIds.insert(c.id);
-                added = true;
-            }
-        }
-        if (added) saveSeenFriendRequests();
-    }
-    int unseen = 0;
-    for (const auto& c : std::as_const(m_friendRequests)) {
-        if (!c.id.isEmpty() && !m_seenFriendRequestIds.contains(c.id)) ++unseen;
-    }
-    if (unseen != m_unreadFriendRequestCount) {
-        m_unreadFriendRequestCount = unseen;
-        emit unreadFriendRequestCountChanged();
-    }
-}
-
-void ZaloClient::markFriendRequestsSeen() {
-    loadSeenFriendRequests();
-    bool added = false;
-    for (const auto& c : std::as_const(m_friendRequests)) {
-        if (!c.id.isEmpty() && !m_seenFriendRequestIds.contains(c.id)) {
-            m_seenFriendRequestIds.insert(c.id);
-            added = true;
-        }
-    }
-    if (added) saveSeenFriendRequests();
-    if (m_unreadFriendRequestCount != 0) {
-        m_unreadFriendRequestCount = 0;
-        emit unreadFriendRequestCountChanged();
-    }
-}
-
-void ZaloClient::notifyIncomingFriendRequest(const QString& uid, const QString& name, const QString& avatar, const QString& message) {
-    if (!m_isLoggedIn || uid.isEmpty()) return;
-    if (m_knownFriendRequestIds.contains(uid)) return;
-    m_knownFriendRequestIds.insert(uid);
-    if (!m_notifyFriendRequests) return;
+void ZaloClient::showFriendRequestNotification(const QString& uid, const QString& name, const QString& avatar, const QString& message) {
+    if (!m_isLoggedIn || !m_settings->notifyFriendRequests()) return;
 
     const auto* app = qobject_cast<QGuiApplication*>(QCoreApplication::instance());
     const bool focused = app && app->focusWindow();
     const bool callRinging = m_calls
         && (m_calls->phase() == QLatin1String("incoming") || m_calls->phase() == QLatin1String("outgoing"));
-    if (m_notifySound && !focused && !callRinging && m_sound) {
-        m_sound->play("notification", m_selectedNotiSound);
+    if (m_settings->notifySound() && !focused && !callRinging && m_sound) {
+        m_sound->play("notification", m_settings->selectedNotiSound());
     }
 
-    const bool hide = m_antiPeeking || (m_appLock && m_appLock->locked());
+    const bool hide = m_settings->antiPeeking() || (m_appLock && m_appLock->locked());
     const QString sender = name.trimmed().isEmpty() ? displayNameOf(uid) : name.trimmed();
     const QString displaySender = hide ? L("Có lời mời kết bạn mới", "New friend request")
                                        : (sender.isEmpty() ? uid : sender);
@@ -2065,45 +1803,9 @@ void ZaloClient::notifyIncomingFriendRequest(const QString& uid, const QString& 
 void ZaloClient::openFriendRequests() {
     setCurrentNavigationTab(QStringLiteral("contacts"));
     if (m_contactModel) m_contactModel->setCategoryFilter(QStringLiteral("invites"));
-    markFriendRequestsSeen();
-    refreshFriendRequests();
+    m_friendRequests->markSeen();
+    m_friendRequests->refresh();
     emit friendRequestsOpened();
-}
-
-void ZaloClient::acceptFriendRequest(const QString& uid) {
-    m_apiClient->session()->acceptFriendRequest(uid, [this, uid](bool ok, const QJsonValue&, const QString& error, int code) {
-        if (failNoticeIf(ok, "Không đồng ý kết bạn được: ", "Couldn't accept the request: ", error, code)) return;
-        emit notice(L("Đã trở thành bạn bè.", "You are now friends."));
-        if (m_activeProfile.userId == uid) {
-            m_activeProfile.isFriend = true;
-            m_activeProfile.friendRequestState = 0;
-            emit currentProfileChanged();
-        }
-        if (m_notifications) m_notifications->close(QStringLiteral("friend_request:") + uid);
-        m_knownFriendRequestIds.remove(uid);
-        if (m_seenFriendRequestIds.remove(uid)) saveSeenFriendRequests();
-        m_friendIds.insert(uid);
-        m_friendRequests.erase(std::remove_if(m_friendRequests.begin(), m_friendRequests.end(),
-                                              [&](const Models::ContactItem& c) { return c.id == uid; }),
-                               m_friendRequests.end());
-        recomputeUnreadFriendRequests();
-        rebuildContacts();
-    });
-}
-
-void ZaloClient::rejectFriendRequest(const QString& uid) {
-    m_apiClient->session()->rejectFriendRequest(uid, [this, uid](bool ok, const QJsonValue&, const QString& error, int code) {
-        if (failNoticeIf(ok, "Không từ chối được lời mời: ", "Couldn't decline the request: ", error, code)) return;
-        setProfileFriendRequestState(uid, 0);
-        if (m_notifications) m_notifications->close(QStringLiteral("friend_request:") + uid);
-        m_knownFriendRequestIds.remove(uid);
-        if (m_seenFriendRequestIds.remove(uid)) saveSeenFriendRequests();
-        m_friendRequests.erase(std::remove_if(m_friendRequests.begin(), m_friendRequests.end(),
-                                              [&](const Models::ContactItem& c) { return c.id == uid; }),
-                               m_friendRequests.end());
-        recomputeUnreadFriendRequests();
-        rebuildContacts();
-    });
 }
 
 bool ZaloClient::isOfficialOrSystemAccount(const QString& id, const QString& name) const {
@@ -2307,241 +2009,6 @@ void ZaloClient::setAppLanguage(const QString& lang) {
     }
 }
 
-void ZaloClient::refreshGroupInvites() {
-    if (!m_isLoggedIn || !m_apiClient->session()) return;
-    m_groupInvitesLoading = true;
-    emit groupInvitesChanged();
-    QPointer<ZaloClient> self(this);
-    m_apiClient->session()->fetchGroupInviteBoxList(0, 20, [self](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!self) return;
-        self->m_groupInvitesLoading = false;
-        if (!ok) {
-            emit self->groupInvitesChanged();
-            return;
-        }
-        const QJsonArray arr = data.toObject().value("invitations").toArray();
-        QVariantList out;
-        for (const QJsonValue& v : arr) {
-            const QJsonObject inv = v.toObject();
-            const QJsonObject g = inv.value("groupInfo").toObject();
-            const QJsonObject inviter = inv.value("inviterInfo").toObject();
-            const QString gid = g.value("groupId").toString(inv.value("grid").toString());
-            if (gid.isEmpty()) continue;
-            out.append(QVariantMap{
-                {"groupId", gid},
-                {"name", g.value("name").toString(gid)},
-                {"avatar", g.value("avt").toString()},
-                {"memberCount", g.value("totalMember").toInt()},
-                {"inviterName", pickName(inviter)},
-                {"expiredTs", inv.value("expiredTs").toString()},
-            });
-        }
-        self->m_groupInvites = out;
-        emit self->groupInvitesChanged();
-    });
-}
-
-void ZaloClient::joinGroupInvite(const QString& groupId) {
-    if (!m_isLoggedIn || !m_apiClient->session() || groupId.isEmpty()) return;
-    m_apiClient->session()->joinGroupInviteBox(groupId, [this, groupId](bool ok, const QJsonValue&, const QString& err, int code) {
-        if (failNoticeIf(ok, "Không thể tham gia nhóm: ", "Could not join group: ", err, code)) return;
-        for (int i = m_groupInvites.size() - 1; i >= 0; --i) {
-            if (m_groupInvites.at(i).toMap().value("groupId").toString() == groupId) {
-                m_groupInvites.removeAt(i);
-            }
-        }
-        emit groupInvitesChanged();
-        loadAccountData();
-        emit notice(L("Đã tham gia nhóm", "Joined group"));
-    });
-}
-
-void ZaloClient::deleteGroupInvite(const QString& groupId, bool blockFuture) {
-    if (!m_isLoggedIn || !m_apiClient->session() || groupId.isEmpty()) return;
-    m_apiClient->session()->deleteGroupInviteBox({groupId}, blockFuture, [this, groupId](bool ok, const QJsonValue&, const QString& err, int code) {
-        if (failNoticeIf(ok, "Không thể xóa lời mời nhóm: ", "Could not delete group invite: ", err, code)) return;
-        for (int i = m_groupInvites.size() - 1; i >= 0; --i) {
-            if (m_groupInvites.at(i).toMap().value("groupId").toString() == groupId) {
-                m_groupInvites.removeAt(i);
-            }
-        }
-        emit groupInvitesChanged();
-        emit notice(L("Đã xóa lời mời nhóm", "Group invite removed"));
-    });
-}
-
-void ZaloClient::refreshFriendRecommendations() {
-    if (!m_isLoggedIn || !m_apiClient->session()) return;
-    m_recommendationsLoading = true;
-    emit friendRecommendationsChanged();
-    QPointer<ZaloClient> self(this);
-    m_apiClient->session()->fetchFriendRecommendations([self](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!self) return;
-        self->m_recommendationsLoading = false;
-        if (!ok) {
-            emit self->friendRecommendationsChanged();
-            return;
-        }
-        const QJsonArray arr = data.toObject().value("recommItems").toArray();
-        QVariantList out;
-        for (const QJsonValue& v : arr) {
-            const QJsonObject item = v.toObject();
-            const QJsonObject info = item.value("dataInfo").toObject();
-            const QString uid = info.value("userId").toString();
-            if (uid.isEmpty() || uid == self->m_myUid || self->m_friendIds.contains(uid)) continue;
-            out.append(QVariantMap{
-                {"id", uid},
-                {"name", pickName(info)},
-                {"avatar", info.value("avatar").toString()},
-                {"message", item.value("recommInfo").toObject().value("message").toString()},
-                {"isSent", info.value("isSeenFriendReq").toBool()},
-            });
-        }
-        self->m_friendRecommendations = out;
-        emit self->friendRecommendationsChanged();
-    });
-}
-
-void ZaloClient::setLinkedDevicesForTesting(const QVariantList& devices) {
-    m_linkedDevices = devices;
-    m_linkedDevicesFetchedMs = QDateTime::currentMSecsSinceEpoch();
-    m_linkedDevicesLoading = false;
-    emit linkedDevicesChanged();
-}
-
-QVariantList ZaloClient::otherLinkedDeviceRows() const {
-    QVariantList rows;
-    for (const QVariant& value : m_linkedDevices) {
-        const QVariantMap dev = value.toMap();
-        if (dev.value(QStringLiteral("isCurrent")).toBool()) continue;
-        const QString platform = dev.value(QStringLiteral("platformKind")).toString();
-        const QString status = dev.value(QStringLiteral("statusKind")).toString();
-        rows.append(QVariantMap{
-            {QStringLiteral("isCompanion"), dev.value(QStringLiteral("isCompanion")).toBool()},
-            {QStringLiteral("platformKind"), platform.isEmpty() ? QStringLiteral("unknown") : platform},
-            {QStringLiteral("statusKind"), status.isEmpty() ? QStringLiteral("active") : status},
-            {QStringLiteral("deviceName"), dev.value(QStringLiteral("deviceName")).toString()},
-            {QStringLiteral("timeText"), dev.value(QStringLiteral("timeText")).toString()},
-            {QStringLiteral("expireText"), dev.value(QStringLiteral("expireText")).toString()}
-        });
-    }
-    return rows;
-}
-
-QString ZaloClient::currentLinkedDeviceTimeText() const {
-    QString text;
-    for (const QVariant& value : m_linkedDevices) {
-        const QVariantMap dev = value.toMap();
-        if (dev.value(QStringLiteral("isCurrent")).toBool()) text = dev.value(QStringLiteral("timeText")).toString();
-    }
-    return text;
-}
-
-void ZaloClient::refreshLinkedDevices(bool force) {
-    constexpr qint64 kLinkedDevicesTtlMs = 2 * 60 * 1000;
-    if (!m_isLoggedIn || !m_apiClient->session() || m_linkedDevicesLoading) return;
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    if (!force && m_linkedDevicesFetchedMs > 0 && now - m_linkedDevicesFetchedMs < kLinkedDevicesTtlMs) return;
-    m_linkedDevicesLoading = true;
-    emit linkedDevicesChanged();
-    const quint64 gen = m_logoutGen;
-    const QString currentImei = m_apiClient->session()->imei();
-    m_apiClient->session()->fetchLinkedDevices([this, gen, currentImei](bool ok, const QJsonValue& data, const QString& err, int code) {
-        if (gen != m_logoutGen) return;
-        m_linkedDevicesLoading = false;
-        if (!ok) {
-            emit linkedDevicesChanged();
-            failNotice("Không lấy được danh sách thiết bị: ", "Could not load linked devices: ", err, code);
-            return;
-        }
-        m_linkedDevicesFetchedMs = QDateTime::currentMSecsSinceEpoch();
-        const QJsonValue devsVal = data.toObject().value("devices");
-        QVariantList out;
-        auto normalizePlatform = [](const QJsonValue& v, bool isCompanion) -> QString {
-            if (!isCompanion) return QStringLiteral("mobile");
-            if (v.isDouble()) {
-                const int codeNum = v.toInt(-1);
-                if (codeNum == 0) return QStringLiteral("mobile");
-                if (codeNum == 1) return QStringLiteral("web");
-                if (codeNum == 2) return QStringLiteral("pc");
-            }
-            const QString s = v.toVariant().toString().trimmed().toLower();
-            if (s == QLatin1String("0") || s == QLatin1String("mobile") || s == QLatin1String("ios") || s == QLatin1String("android"))
-                return QStringLiteral("mobile");
-            if (s == QLatin1String("1") || s == QLatin1String("web"))
-                return QStringLiteral("web");
-            if (s == QLatin1String("2") || s == QLatin1String("pc") || s == QLatin1String("windows")
-                || s == QLatin1String("darwin") || s == QLatin1String("macos") || s == QLatin1String("linux"))
-                return QStringLiteral("pc");
-            return QStringLiteral("unknown");
-        };
-        auto normalizeStatus = [](const QJsonValue& v) -> QString {
-            if (v.isUndefined() || v.isNull()) return QStringLiteral("active");
-            if (v.isDouble()) {
-                const int s = v.toInt(1);
-                if (s == 0) return QStringLiteral("stale");
-                if (s == 2) return QStringLiteral("deactivated");
-                return QStringLiteral("active");
-            }
-            const QString s = v.toVariant().toString().trimmed().toLower();
-            if (s == QLatin1String("0") || s == QLatin1String("stale")) return QStringLiteral("stale");
-            if (s == QLatin1String("2") || s == QLatin1String("deactivated")) return QStringLiteral("deactivated");
-            return QStringLiteral("active");
-        };
-        auto appendDevice = [&out, &currentImei, &normalizePlatform, &normalizeStatus](const QJsonObject& d, bool isCompanion) {
-            const qint64 ts = d.value("lastUpdateTs").toVariant().toLongLong();
-            const qint64 expireTs = d.value("expireTs").toVariant().toLongLong();
-            QString id = d.value("masterId").toVariant().toString().trimmed();
-            if (id.isEmpty()) id = d.value("deviceId").toVariant().toString().trimmed();
-            if (id.isEmpty()) id = d.value("id").toVariant().toString().trimmed();
-            if (id.isEmpty() && d.isEmpty()) return;
-            const QString platformKind = normalizePlatform(d.value("platform"), isCompanion);
-            const QString statusKind = normalizeStatus(d.value("status"));
-            QString deviceName = d.value("deviceName").toString().trimmed();
-            if (deviceName.isEmpty()) deviceName = d.value("name").toString().trimmed();
-            const bool isCurrent = d.value("isCurrent").toBool(false)
-                                   || (!currentImei.isEmpty() && !id.isEmpty() && id.compare(currentImei, Qt::CaseInsensitive) == 0);
-            out.append(QVariantMap{
-                {"id", id.isEmpty() ? QStringLiteral("Zalo") : id},
-                {"isCompanion", isCompanion},
-                {"platformKind", platformKind},
-                {"statusKind", statusKind},
-                {"deviceName", deviceName},
-                {"isCurrent", isCurrent},
-                {"lastUpdateTs", ts},
-                {"timeText", ts > 0 ? QDateTime::fromMSecsSinceEpoch(epochMs(ts)).toString("dd/MM/yyyy HH:mm") : QString()},
-                {"expireText", expireTs > 0 ? QDateTime::fromMSecsSinceEpoch(epochMs(expireTs)).toString("dd/MM/yyyy") : QString()},
-                {"companionsCount", d.value("companions").toArray().size()},
-            });
-        };
-        if (devsVal.isObject()) {
-            const QJsonObject master = devsVal.toObject();
-            appendDevice(master, false);
-            for (const QJsonValue& c : master.value("companions").toArray()) {
-                if (c.isObject()) appendDevice(c.toObject(), true);
-                else if (!c.toString().isEmpty()) {
-                    out.append(QVariantMap{
-                        {"id", c.toString()},
-                        {"isCompanion", true},
-                        {"platformKind", QStringLiteral("unknown")},
-                        {"statusKind", QStringLiteral("active")},
-                        {"deviceName", QString()},
-                        {"isCurrent", false},
-                        {"timeText", QString()},
-                        {"expireText", QString()},
-                    });
-                }
-            }
-        } else if (devsVal.isArray()) {
-            for (const QJsonValue& v : devsVal.toArray()) {
-                if (v.isObject()) appendDevice(v.toObject(), false);
-            }
-        }
-        m_linkedDevices = out;
-        emit linkedDevicesChanged();
-    });
-}
-
 void ZaloClient::scanAndOpenUrl(const QString& url) {
     const QString trimmed = url.trimmed();
     if (trimmed.isEmpty()) return;
@@ -2592,138 +2059,6 @@ void ZaloClient::upgradeGroupToCommunity(const QString& groupId) {
         });
 }
 
-namespace {
-
-QString keepDigits(const QString& raw) {
-    QString out;
-    out.reserve(raw.size());
-    for (const QChar ch : raw) {
-        if (ch.isDigit()) out.append(ch);
-    }
-    return out;
-}
-
-}
-
-void ZaloClient::refreshBankAccounts() {
-    if (!m_isLoggedIn || !m_apiClient->session()) return;
-    QPointer<ZaloClient> guard(this);
-    m_apiClient->session()->fetchBankList([guard](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!guard || !ok) return;
-        guard->m_bankDirectory->setBanks(data.toObject().value(QStringLiteral("banks")).toArray());
-    });
-    ++m_bankAccountsRequestsInFlight;
-    emit bankDataChanged();
-    m_apiClient->session()->fetchBankAccounts(0, 50, [guard](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!guard) return;
-        guard->m_bankAccountsRequestsInFlight = qMax(0, guard->m_bankAccountsRequestsInFlight - 1);
-        if (!ok) {
-            emit guard->bankDataChanged();
-            return;
-        }
-        const QJsonArray arr = data.toObject().value(QStringLiteral("myBanks")).toArray();
-        QVariantList accounts;
-        for (const QJsonValue& v : arr) {
-            const QJsonObject a = v.toObject();
-            const int bin = a.value(QStringLiteral("bin")).toVariant().toInt();
-            QString bankName = guard->m_bankDirectory->shortName(bin);
-            if (bankName.isEmpty()) bankName = a.value(QStringLiteral("bank_name")).toString();
-            accounts.append(QVariantMap{
-                {QStringLiteral("accountId"), a.value(QStringLiteral("account_id")).toVariant().toInt()},
-                {QStringLiteral("bin"), bin},
-                {QStringLiteral("bankName"), bankName},
-                {QStringLiteral("numAccBank"), a.value(QStringLiteral("bank_number")).toString()},
-                {QStringLiteral("nameAccBank"), a.value(QStringLiteral("holder_name")).toString()},
-                {QStringLiteral("isDefault"), a.value(QStringLiteral("is_default")).toBool(a.value(QStringLiteral("default")).toBool())},
-            });
-        }
-        guard->m_bankAccountList->apply(accounts);
-        guard->backfillBankCardHolders();
-        emit guard->bankDataChanged();
-    });
-}
-
-bool ZaloClient::hasBankAccount(int binBank, const QString& numAccBank, int excludeAccountId) const {
-    const QString digits = keepDigits(numAccBank);
-    if (!m_bankAccountList || binBank <= 0 || digits.isEmpty()) return false;
-    for (int i = 0; i < m_bankAccountList->count(); ++i) {
-        const auto* acc = m_bankAccountList->at(i);
-        if (!acc) continue;
-        if (excludeAccountId > 0 && acc->accountId() == excludeAccountId) continue;
-        if (acc->bin() == binBank && keepDigits(acc->numAccBank()) == digits) return true;
-    }
-    return false;
-}
-
-void ZaloClient::setBankAccountsForTesting(const QVariantList& accounts) {
-    if (!m_bankAccountList) return;
-    m_bankAccountList->apply(accounts);
-    backfillBankCardHolders();
-    emit bankDataChanged();
-}
-
-void ZaloClient::createBankAccount(int binBank, const QString& numAccBank, const QString& nameAccBank) {
-    const QString digits = keepDigits(numAccBank);
-    if (!m_isLoggedIn || !m_apiClient->session() || binBank <= 0 || digits.isEmpty()) return;
-    if (hasBankAccount(binBank, digits)) {
-        emit notice(L(QStringLiteral("Tài khoản ngân hàng này đã tồn tại."),
-                      QStringLiteral("This bank account already exists.")));
-        return;
-    }
-    QPointer<ZaloClient> guard(this);
-    ++m_bankAccountsRequestsInFlight;
-    emit bankDataChanged();
-    m_apiClient->session()->createBankAccount(binBank, digits, nameAccBank.trimmed(),
-        [guard](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!guard) return;
-            if (!ok) {
-                guard->m_bankAccountsRequestsInFlight = qMax(0, guard->m_bankAccountsRequestsInFlight - 1);
-                emit guard->bankDataChanged();
-                guard->failNotice("Không thể thêm tài khoản: ", "Could not add account: ", err, code);
-                return;
-            }
-            guard->refreshBankAccounts();
-            guard->m_bankAccountsRequestsInFlight = qMax(0, guard->m_bankAccountsRequestsInFlight - 1);
-            emit guard->bankDataChanged();
-            emit guard->notice(guard->L(QStringLiteral("Đã thêm tài khoản ngân hàng"), QStringLiteral("Bank account added")));
-        });
-}
-
-void ZaloClient::updateBankAccount(int accountId, int binBank, const QString& numAccBank, const QString& nameAccBank) {
-    const QString digits = keepDigits(numAccBank);
-    if (!m_isLoggedIn || !m_apiClient->session() || accountId <= 0 || binBank <= 0 || digits.isEmpty()) return;
-    if (hasBankAccount(binBank, digits, accountId)) {
-        emit notice(L(QStringLiteral("Tài khoản ngân hàng này đã tồn tại."),
-                      QStringLiteral("This bank account already exists.")));
-        return;
-    }
-    QPointer<ZaloClient> guard(this);
-    m_apiClient->session()->updateBankAccount(accountId, binBank, digits, nameAccBank.trimmed(),
-        [guard](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!guard) return;
-            if (!ok) {
-                guard->failNotice("Không thể cập nhật tài khoản: ", "Could not update account: ", err, code);
-                return;
-            }
-            guard->refreshBankAccounts();
-            emit guard->notice(guard->L(QStringLiteral("Đã cập nhật tài khoản ngân hàng"), QStringLiteral("Bank account updated")));
-        });
-}
-
-void ZaloClient::deleteBankAccount(int accountId, bool isDefault) {
-    if (!m_isLoggedIn || !m_apiClient->session() || accountId <= 0) return;
-    QPointer<ZaloClient> guard(this);
-    m_apiClient->session()->deleteBankAccount(accountId, isDefault,
-        [guard](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!guard) return;
-            if (!ok) {
-                guard->failNotice("Không thể xóa tài khoản: ", "Could not delete account: ", err, code);
-                return;
-            }
-            guard->refreshBankAccounts();
-            emit guard->notice(guard->L(QStringLiteral("Đã xóa tài khoản ngân hàng"), QStringLiteral("Bank account deleted")));
-        });
-}
 
 Zalos::Core::Views::PinDetailView* ZaloClient::pinDetailView(const QString& topicId) {
     if (!m_pinDetailView) m_pinDetailView = new Views::PinDetailView(this);
@@ -2760,10 +2095,6 @@ void ZaloClient::markMediaBrokenLater(const QString& url) {
 Zalos::Core::Views::ConversationMenuState* ZaloClient::menuStateOf(const QString& convId) {
     m_menuState->apply(m_conversationModel->menuState(convId));
     return m_menuState;
-}
-
-int ZaloClient::bankHintCount(const QString& text) const {
-    return static_cast<int>(BankCatalog::findHints(text, m_bankDirectory->banks()).size());
 }
 
 void ZaloClient::sendBankCard(int binBank, const QString& numAccBank, const QString& nameAccBank) {
@@ -2814,37 +2145,8 @@ void ZaloClient::sendBankCard(int binBank, const QString& numAccBank, const QStr
         }, local.cliMsgId);
 }
 
-QString ZaloClient::lookupSavedBankHolder(int binBank, const QString& accNum) const {
-    if (!m_bankAccountList || accNum.isEmpty()) return {};
-    const QString targetDigits = keepDigits(accNum);
-    if (targetDigits.isEmpty()) return {};
-    if (binBank > 0) {
-        for (int i = 0; i < m_bankAccountList->count(); ++i) {
-            const auto* acc = m_bankAccountList->at(i);
-            if (!acc) continue;
-            if (acc->bin() == binBank && keepDigits(acc->numAccBank()) == targetDigits) {
-                const QString holder = acc->nameAccBank().trimmed();
-                if (!holder.isEmpty()) return holder;
-            }
-        }
-        return {};
-    }
-    QString uniqueHolder;
-    int matchCount = 0;
-    for (int i = 0; i < m_bankAccountList->count(); ++i) {
-        const auto* acc = m_bankAccountList->at(i);
-        if (!acc || keepDigits(acc->numAccBank()) != targetDigits) continue;
-        const QString holder = acc->nameAccBank().trimmed();
-        if (holder.isEmpty()) continue;
-        if (matchCount == 0) uniqueHolder = holder;
-        ++matchCount;
-        if (matchCount > 1) return {};
-    }
-    return matchCount == 1 ? uniqueHolder : QString();
-}
-
 void ZaloClient::backfillBankCardHolders() {
-    if (!m_messageModel || !m_bankAccountList || m_bankAccountList->count() == 0) return;
+    if (m_bankAccounts->list()->count() == 0) return;
     QStringList threads = m_residentThreads;
     if (!m_currentConvId.isEmpty() && !threads.contains(m_currentConvId)) threads.append(m_currentConvId);
     const bool persist = cacheUsable();
@@ -2856,7 +2158,7 @@ void ZaloClient::backfillBankCardHolders() {
             const int bin = item.extra.value(QStringLiteral("binBank")).toInt();
             const QString accNum = item.extra.value(QStringLiteral("accountNumber")).toString();
             if (accNum.isEmpty()) continue;
-            const QString holder = lookupSavedBankHolder(bin, accNum);
+            const QString holder = m_bankAccounts->holderOf(bin, accNum);
             if (holder.isEmpty()) continue;
             QVariantMap extra = item.extra;
             extra.insert(QStringLiteral("accountHolder"), holder);
@@ -2893,7 +2195,7 @@ void ZaloClient::resolveZInstantBankCard(const QString& convId, const QString& m
     if (m_bankCardFetching.contains(key)) return;
     m_bankCardFetching.insert(key);
     QPointer<ZaloClient> guard(this);
-    fetchBytes(url.toString(), [guard, key, convId, msgId](const QByteArray& bytes, const QString& err) {
+    m_files->fetchBytes(url.toString(), [guard, key, convId, msgId](const QByteArray& bytes, const QString& err) {
         if (!guard) return;
         guard->m_bankCardFetching.remove(key);
         if (!err.isEmpty() || bytes.isEmpty()) return;
@@ -2911,7 +2213,7 @@ void ZaloClient::resolveZInstantBankCard(const QString& convId, const QString& m
         QString bankName = card.bankName;
         if (bankName.isEmpty() && card.binBank > 0) bankName = bankShortNameForBin(card.binBank);
         if (card.accountHolder.isEmpty()) {
-            card.accountHolder = guard->lookupSavedBankHolder(card.binBank, card.accountNumber);
+            card.accountHolder = guard->m_bankAccounts->holderOf(card.binBank, card.accountNumber);
         }
         QVariantMap extra;
         if (card.binBank > 0) extra.insert(QStringLiteral("binBank"), card.binBank);

@@ -19,12 +19,12 @@ Rectangle {
     function selectAndPreview(key: string): void {
         if (key.length === 0) return;
         soundPicker.picked(key);
-        if (key === "none") ZaloClient.stopSoundPreview();
-        else ZaloClient.playSoundPreview(soundPicker.soundType, key);
+        if (key === "none") ZaloClient.soundPreview.stop();
+        else ZaloClient.soundPreview.play(soundPicker.soundType, key);
     }
-    readonly property bool previewing: ZaloClient.isPreviewPlaying
-                                       && ZaloClient.currentPreviewType === soundPicker.soundType
-                                       && ZaloClient.currentPreviewSound === soundPicker.selectedKey
+    readonly property bool previewing: ZaloClient.soundPreview.playing
+                                       && ZaloClient.soundPreview.type === soundPicker.soundType
+                                       && ZaloClient.soundPreview.sound === soundPicker.selectedKey
 
     Layout.fillWidth: true
     implicitHeight: soundLayout.implicitHeight + Theme.dp(16)
@@ -158,9 +158,9 @@ Rectangle {
                 tooltip: soundPicker.previewing ? I18n.t("Dừng", "Stop") : I18n.t("Nghe thử", "Preview")
                 onClicked: {
                     if (soundPicker.previewing)
-                        ZaloClient.stopSoundPreview();
+                        ZaloClient.soundPreview.stop();
                     else
-                        ZaloClient.playSoundPreview(soundPicker.soundType, soundPicker.selectedKey);
+                        ZaloClient.soundPreview.play(soundPicker.soundType, soundPicker.selectedKey);
                 }
             }
         }
@@ -173,7 +173,7 @@ Rectangle {
         nameFilters: [I18n.t("Tệp âm thanh (*.wav *.ogg *.oga *.mp3 *.flac *.m4a)",
                              "Audio files (*.wav *.ogg *.oga *.mp3 *.flac *.m4a)")]
         onAccepted: {
-            const key = ZaloClient.soundKeyFromFileUrl(TextUtils.urlText(selectedFile));
+            const key = ZaloClient.soundPreview.soundKeyFromFileUrl(TextUtils.urlText(selectedFile));
             soundPicker.selectAndPreview(key);
         }
     }

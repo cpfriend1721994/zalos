@@ -362,7 +362,7 @@ Rectangle {
                                    ? I18n.t("%1 đang soạn tin...", "%1 is typing...").arg(conversationRow.typingName)
                                    : I18n.t("Đang soạn tin...", "Typing...");
                         }
-                        if (ZaloClient.antiPeeking && !mouseArea.containsMouse) return I18n.t("Nội dung đang được ẩn", "Content hidden");
+                        if (ZaloClient.settings.antiPeeking && !mouseArea.containsMouse) return I18n.t("Nội dung đang được ẩn", "Content hidden");
                         if (conversationRow.previewText !== "") return conversationRow.previewText;
                         if (conversationRow.isGroup) {
                             return conversationRow.memberCount > 0
@@ -389,7 +389,7 @@ Rectangle {
                 Rectangle {
                     id: tagPill
                     objectName: "convTagPill"
-                    visible: conversationRow.tag !== "" && ZaloClient.conversationLabelStyle === "pill"
+                    visible: conversationRow.tag !== "" && ZaloClient.settings.conversationLabelStyle === "pill"
                     readonly property real pillWidth: Math.min(tagText.implicitWidth + Theme.dp(8), Theme.dp(96))
                     Layout.preferredWidth: pillWidth
                     Layout.minimumWidth: pillWidth
@@ -434,7 +434,7 @@ Rectangle {
                     objectName: "convLabelIcon"
                     name: "label"
                     size: 12
-                    visible: conversationRow.tag !== "" && ZaloClient.conversationLabelStyle === "icon"
+                    visible: conversationRow.tag !== "" && ZaloClient.settings.conversationLabelStyle === "icon"
                     color: conversationRow.tagColor !== "" ? conversationRow.tagColor : Theme.zaloBlue
                 }
 

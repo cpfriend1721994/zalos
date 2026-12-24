@@ -6,7 +6,7 @@ import Zalos
 Item {
     id: root
     property int fillMode: VideoOutput.PreserveAspectFit
-    readonly property bool useSoftware: ZaloClient.softwareRenderer || GraphicsInfo.api === GraphicsInfo.Software
+    readonly property bool useSoftware: ZaloClient.render.softwareRenderer || GraphicsInfo.api === GraphicsInfo.Software
     readonly property QtObject output: viewLoader.item
     readonly property VideoOutput hardwareOutput: viewLoader.item as VideoOutput
     readonly property ZSoftwareVideoItem softwareOutput: viewLoader.item as ZSoftwareVideoItem

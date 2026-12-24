@@ -75,9 +75,9 @@ ZPopup {
         anchors.centerIn: gifSuggestPopup.contentItem
         width: gifSuggestPopup.width - Theme.dp(24)
         visible: gifSuggestPopup.count === 0
-        busy: ZaloClient.gifLoading
+        busy: ZaloClient.gifs.loading
         iconName: "gif"
-        title: ZaloClient.gifLoading ? ""
+        title: ZaloClient.gifs.loading ? ""
                : !ZaloClient.isLoggedIn ? I18n.t("Cần kết nối tới Zalo để dùng ảnh GIF.", "Connect to Zalo to use GIFs.")
                : I18n.t("Không tìm thấy ảnh GIF phù hợp.", "No matching GIFs.")
     }

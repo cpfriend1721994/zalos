@@ -52,6 +52,8 @@ public:
     Q_INVOKABLE void pinMessage(const QString& msgId);
     Q_INVOKABLE void unpin(const QString& topicId);
     Q_INVOKABLE void unpinMessage(const QString& msgId);
+    Q_INVOKABLE void createNote(const QString& title);
+    Q_INVOKABLE void editNote(const QString& topicId, const QString& title);
     Q_INVOKABLE void moveToTop(const QString& topicId);
     Q_INVOKABLE QVariantMap detail(const QString& topicId) const;
     Q_INVOKABLE QString detailText(const QString& topicId) const;

@@ -17,10 +17,10 @@ Rectangle {
     readonly property bool clickOnlyMenus: root.compact || root.portraitWindow
     readonly property int buttonSize: compact ? Theme.dp(40) : Theme.dp(48)
     readonly property int iconSize: compact ? 22 : 24
-    readonly property bool foldersShown: ZaloClient.showLabelFolders && ZaloClient.labelRows.count > 0
-    readonly property string folderStyle: ZaloClient.labelFolderStyle
-    readonly property string folderBadge: ZaloClient.labelFolderBadge
-    readonly property bool folderShowCount: ZaloClient.labelFolderShowCount
+    readonly property bool foldersShown: ZaloClient.settings.showLabelFolders && ZaloClient.labelRows.count > 0
+    readonly property string folderStyle: ZaloClient.settings.labelFolderStyle
+    readonly property string folderBadge: ZaloClient.settings.labelFolderBadge
+    readonly property bool folderShowCount: ZaloClient.settings.labelFolderShowCount
 
     component RailButton: Rectangle {
         id: btn
@@ -307,7 +307,7 @@ Rectangle {
             icon: "contacts"
             tip: I18n.t("Danh bạ", "Contacts")
             active: root.currentTab === "contacts"
-            badge: ZaloClient.unreadFriendRequestCount
+            badge: ZaloClient.friendRequests.unreadCount
             onClicked: {
                 ZaloClient.setCurrentNavigationTab("contacts");
                 if (ZaloClient.contactModel.activeCategory === "") {
@@ -379,7 +379,7 @@ Rectangle {
         Item { visible: !root.foldersShown; Layout.fillHeight: true }
 
         RailButton {
-            visible: ZaloClient.showKikiButton
+            visible: ZaloClient.settings.showKikiButton
             icon: "kiki"
             tip: I18n.t("Trợ lý Kiki", "Kiki Assistant")
             active: root.currentTab === "kiki"
@@ -391,7 +391,7 @@ Rectangle {
 
         RailButton {
             id: bizButton
-            visible: ZaloClient.showBusinessButton
+            visible: ZaloClient.settings.showBusinessButton
             icon: "biz_tools"
             tip: I18n.t("Công cụ zBusiness", "zBusiness Tools")
             active: bizMenu.opened

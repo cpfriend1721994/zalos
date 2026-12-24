@@ -5,6 +5,8 @@
 #include <QTemporaryDir>
 
 #include "core/network/zalo_client.h"
+#include "core/network/app_preferences.h"
+#include "core/platform/sound_preview.h"
 #include "core/platform/ui_state.h"
 #include "core/offline/offline_store.h"
 #include "core/db/sqlite_db.h"
@@ -249,38 +251,38 @@ private slots:
     void testZaPrivacyFeatures() {
         ZaloClient client;
 
-        client.setBlockTyping(true);
-        QCOMPARE(client.blockTyping(), true);
-        client.setBlockTyping(false);
-        QCOMPARE(client.blockTyping(), false);
+        client.settings()->setBlockTyping(true);
+        QCOMPARE(client.settings()->blockTyping(), true);
+        client.settings()->setBlockTyping(false);
+        QCOMPARE(client.settings()->blockTyping(), false);
 
-        client.setBlockDelivered(true);
-        QCOMPARE(client.blockDelivered(), true);
-        client.setBlockDelivered(false);
-        QCOMPARE(client.blockDelivered(), false);
+        client.settings()->setBlockDelivered(true);
+        QCOMPARE(client.settings()->blockDelivered(), true);
+        client.settings()->setBlockDelivered(false);
+        QCOMPARE(client.settings()->blockDelivered(), false);
 
-        client.setBlockSeen(true);
-        QCOMPARE(client.blockSeen(), true);
-        client.setBlockSeen(false);
-        QCOMPARE(client.blockSeen(), false);
+        client.settings()->setBlockSeen(true);
+        QCOMPARE(client.settings()->blockSeen(), true);
+        client.settings()->setBlockSeen(false);
+        QCOMPARE(client.settings()->blockSeen(), false);
 
     }
 
     void testZaSoundsFeatures() {
         ZaloClient client;
 
-        client.setSelectedRingtone("ring1");
-        QCOMPARE(client.selectedRingtone(), QString("ring1"));
+        client.settings()->setSelectedRingtone("ring1");
+        QCOMPARE(client.settings()->selectedRingtone(), QString("ring1"));
 
-        client.setSelectedNotiSound("ding");
-        QCOMPARE(client.selectedNotiSound(), QString("ding"));
+        client.settings()->setSelectedNotiSound("ding");
+        QCOMPARE(client.settings()->selectedNotiSound(), QString("ding"));
 
-        client.playSoundPreview("ringtone", "ring1");
-        QCOMPARE(client.isPreviewPlaying(), true);
-        QCOMPARE(client.currentPreviewSound(), QString("ring1"));
+        client.soundPreview()->play("ringtone", "ring1");
+        QCOMPARE(client.soundPreview()->playing(), true);
+        QCOMPARE(client.soundPreview()->sound(), QString("ring1"));
 
-        client.stopSoundPreview();
-        QCOMPARE(client.isPreviewPlaying(), false);
+        client.soundPreview()->stop();
+        QCOMPARE(client.soundPreview()->playing(), false);
     }
 
     void testModalsAndIncomingCalls() {

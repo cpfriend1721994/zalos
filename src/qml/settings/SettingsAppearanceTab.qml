@@ -652,13 +652,13 @@ ColumnLayout {
             title: I18n.t("Dùng khung cửa sổ của Zalos", "Use Zalos window frame")
             subtitle: I18n.t("Tự vẽ thanh tiêu đề và nút điều khiển cửa sổ, bật nếu thiếu thanh tiêu đề",
                              "Draw Zalos's own title bar and window controls; enable if the window lacks one")
-            checked: ZaloClient.customWindowFrame
-            onToggled: function(value: bool): void { ZaloClient.customWindowFrame = value; }
+            checked: ZaloClient.settings.customWindowFrame
+            onToggled: function(value: bool): void { ZaloClient.settings.customWindowFrame = value; }
         }
 
         Rectangle {
             id: frameRestartCard
-            visible: ZaloClient.windowFrameRestartRequired
+            visible: ZaloClient.settings.windowFrameRestartRequired
             Layout.fillWidth: true
             implicitHeight: frameRestartRow.implicitHeight + 16
             radius: Theme.radiusMedium
@@ -720,16 +720,16 @@ ColumnLayout {
                 if (Math.abs(scaleCard.wheelDeltaAccum) >= 120) {
                     const steps = scaleCard.wheelDeltaAccum > 0 ? 1 : -1;
                     scaleCard.wheelDeltaAccum = 0;
-                    ZaloClient.stepInterfaceScale(steps);
+                    ZaloClient.settings.stepInterfaceScale(steps);
                 }
                 event.accepted = true;
             }
         }
 
-        Keys.onUpPressed: function(event: KeyEvent): void { ZaloClient.stepInterfaceScale(1); event.accepted = true; }
-        Keys.onRightPressed: function(event: KeyEvent): void { ZaloClient.stepInterfaceScale(1); event.accepted = true; }
-        Keys.onDownPressed: function(event: KeyEvent): void { ZaloClient.stepInterfaceScale(-1); event.accepted = true; }
-        Keys.onLeftPressed: function(event: KeyEvent): void { ZaloClient.stepInterfaceScale(-1); event.accepted = true; }
+        Keys.onUpPressed: function(event: KeyEvent): void { ZaloClient.settings.stepInterfaceScale(1); event.accepted = true; }
+        Keys.onRightPressed: function(event: KeyEvent): void { ZaloClient.settings.stepInterfaceScale(1); event.accepted = true; }
+        Keys.onDownPressed: function(event: KeyEvent): void { ZaloClient.settings.stepInterfaceScale(-1); event.accepted = true; }
+        Keys.onLeftPressed: function(event: KeyEvent): void { ZaloClient.settings.stepInterfaceScale(-1); event.accepted = true; }
 
         ColumnLayout {
             id: scaleCol
@@ -792,10 +792,10 @@ ColumnLayout {
                     objectName: "interfaceScaleResetButton"
                     variant: "tonal"
                     implicitHeight: Theme.dp(26)
-                    visible: ZaloClient.interfaceScale !== 100
-                    enabled: ZaloClient.interfaceScale !== 100
+                    visible: ZaloClient.settings.interfaceScale !== 100
+                    enabled: ZaloClient.settings.interfaceScale !== 100
                     text: I18n.t("Đặt lại", "Reset")
-                    onClicked: ZaloClient.interfaceScale = 100
+                    onClicked: ZaloClient.settings.interfaceScale = 100
                 }
             }
 
@@ -807,12 +807,12 @@ ColumnLayout {
                     objectName: "interfaceScaleZoomOut"
                     iconName: "zoom_out"
                     iconSize: 18
-                    enabled: ZaloClient.interfaceScale > 80
+                    enabled: ZaloClient.settings.interfaceScale > 80
                     opacity: enabled ? 1.0 : 0.4
                     tooltip: I18n.t("Thu nhỏ", "Zoom out")
                     onClicked: {
                         scaleSlider.forceActiveFocus();
-                        ZaloClient.stepInterfaceScale(-1);
+                        ZaloClient.settings.stepInterfaceScale(-1);
                     }
                 }
 
@@ -830,30 +830,30 @@ ColumnLayout {
                         stepSize: 5
                         snapMode: T.Slider.SnapAlways
                         live: true
-                        value: ZaloClient.interfaceScale
+                        value: ZaloClient.settings.interfaceScale
 
                         onPressedChanged: {
                             if (pressed) {
                                 scaleSlider.forceActiveFocus();
                             } else {
                                 const next = Math.round(scaleSlider.value);
-                                if (ZaloClient.interfaceScale !== next)
-                                    ZaloClient.interfaceScale = next;
+                                if (ZaloClient.settings.interfaceScale !== next)
+                                    ZaloClient.settings.interfaceScale = next;
                             }
                         }
 
                         onMoved: {
                             if (!pressed) {
                                 const next = Math.round(scaleSlider.value);
-                                if (ZaloClient.interfaceScale !== next)
-                                    ZaloClient.interfaceScale = next;
+                                if (ZaloClient.settings.interfaceScale !== next)
+                                    ZaloClient.settings.interfaceScale = next;
                             }
                         }
 
-                        Keys.onUpPressed: function(event: KeyEvent): void { ZaloClient.stepInterfaceScale(1); event.accepted = true; }
-                        Keys.onRightPressed: function(event: KeyEvent): void { ZaloClient.stepInterfaceScale(1); event.accepted = true; }
-                        Keys.onDownPressed: function(event: KeyEvent): void { ZaloClient.stepInterfaceScale(-1); event.accepted = true; }
-                        Keys.onLeftPressed: function(event: KeyEvent): void { ZaloClient.stepInterfaceScale(-1); event.accepted = true; }
+                        Keys.onUpPressed: function(event: KeyEvent): void { ZaloClient.settings.stepInterfaceScale(1); event.accepted = true; }
+                        Keys.onRightPressed: function(event: KeyEvent): void { ZaloClient.settings.stepInterfaceScale(1); event.accepted = true; }
+                        Keys.onDownPressed: function(event: KeyEvent): void { ZaloClient.settings.stepInterfaceScale(-1); event.accepted = true; }
+                        Keys.onLeftPressed: function(event: KeyEvent): void { ZaloClient.settings.stepInterfaceScale(-1); event.accepted = true; }
 
                         background: Item {
                             id: scaleBackground
@@ -936,7 +936,7 @@ ColumnLayout {
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
                                         scaleSlider.forceActiveFocus();
-                                        ZaloClient.interfaceScale = milestoneItem.modelData;
+                                        ZaloClient.settings.interfaceScale = milestoneItem.modelData;
                                     }
                                 }
                             }
@@ -948,12 +948,12 @@ ColumnLayout {
                     objectName: "interfaceScaleZoomIn"
                     iconName: "zoom_in"
                     iconSize: 18
-                    enabled: ZaloClient.interfaceScale < 150
+                    enabled: ZaloClient.settings.interfaceScale < 150
                     opacity: enabled ? 1.0 : 0.4
                     tooltip: I18n.t("Phóng to", "Zoom in")
                     onClicked: {
                         scaleSlider.forceActiveFocus();
-                        ZaloClient.stepInterfaceScale(1);
+                        ZaloClient.settings.stepInterfaceScale(1);
                     }
                 }
             }
