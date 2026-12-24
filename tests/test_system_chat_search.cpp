@@ -1,4 +1,5 @@
 #include "test_system_chat_support.h"
+#include "core/views/sidebar_search_views.h"
 
 namespace {
 
@@ -226,6 +227,42 @@ private slots:
         client.openSearchResult("g-search", QString::fromUtf8("Fixture Nhóm Cầu Lông"), "", true);
         QVERIFY(client.conversationModel()->contains("g-search"));
         QCOMPARE(client.currentConversationId(), QString("g-search"));
+    }
+
+    void testSidebarSearchControllerPicksTabAndOpensFirstPerson() {
+        using Zalos::Core::Views::SidebarSearchController;
+        ZaloClient client;
+        client.openOfflineCacheForTesting("u-side-search");
+        client.applyGroupInfoForTesting(QJsonObject{{"g-side", QJsonObject{
+            {"name", "Fixture Sidebar Group"}, {"totalMember", 4}}}});
+        SidebarSearchController search;
+        search.setClient(&client);
+        QSignalSpy cleared(&search, &SidebarSearchController::clearRequested);
+
+        search.setInput(QStringLiteral("fixture sidear"), QStringLiteral("b"), 12);
+        QVERIFY(!search.searching());
+        QTRY_COMPARE(search.query(), QStringLiteral("fixture sidebar"));
+        QVERIFY(search.searching());
+        QVERIFY(!search.lookupEligible());
+        QTRY_COMPARE(search.peopleCount(), 1);
+        QTRY_COMPARE(search.tab(), QStringLiteral("people"));
+        QCOMPARE(search.tabHits(), 1);
+
+        search.selectTab(QStringLiteral("messages"));
+        search.setListCount(2);
+        QTest::qWait(20);
+        QCOMPARE(search.tab(), QStringLiteral("messages"));
+        QCOMPARE(search.chatCount(), 2);
+
+        search.selectTab(QStringLiteral("people"));
+        search.openFirstPersonHit();
+        QCOMPARE(cleared.count(), 1);
+        QCOMPARE(client.currentConversationId(), QString("g-side"));
+
+        search.setInput(QString(), QString(), 0);
+        QVERIFY(!search.searching());
+        QCOMPARE(search.peopleCount(), 0);
+        QTRY_COMPARE(search.tab(), QStringLiteral("chats"));
     }
 
     void testSearchFieldsClearButton() {

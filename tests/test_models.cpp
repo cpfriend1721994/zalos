@@ -2744,6 +2744,83 @@ private slots:
                               QVariantMap{{QStringLiteral("sharedName"), QStringLiteral("Fixture origin")}});
         QVERIFY(rowRoles().contains(MessageModel::LayoutFlagsRole));
     }
+
+    void testImageViewerStateShowIndexAndClose() {
+        Zalos::Core::Views::ImageViewerState viewer;
+        const QVariantList gallery{
+            QVariantMap{{QStringLiteral("url"), QStringLiteral("file:///tmp/fixture-a.png")},
+                        {QStringLiteral("senderName"), QStringLiteral("Fixture One")}, {QStringLiteral("ts"), 1000}},
+            QVariantMap{{QStringLiteral("url"), QStringLiteral("file:///tmp/fixture-b.mp4")},
+                        {QStringLiteral("isVideo"), true}, {QStringLiteral("isMine"), true}, {QStringLiteral("ts"), 2000}},
+            QVariantMap{{QStringLiteral("url"), QStringLiteral("file:///tmp/fixture-c.gif")},
+                        {QStringLiteral("senderName"), QStringLiteral("Fixture Two")}, {QStringLiteral("ts"), 3000}}};
+
+        QSignalSpy opened(&viewer, &Zalos::Core::Views::ImageViewerState::openChanged);
+        viewer.show(gallery, 7);
+        QCOMPARE(opened.count(), 1);
+        QVERIFY(viewer.isOpen());
+        QCOMPARE(viewer.count(), 3);
+        QCOMPARE(viewer.items().size(), qsizetype(3));
+        QCOMPARE(viewer.index(), 2);
+        QVERIFY(viewer.currentIsAnimated());
+        QCOMPARE(viewer.currentSenderName(), QStringLiteral("Fixture Two"));
+        QCOMPARE(viewer.currentTs(), 3000.0);
+
+        QStringList urls;
+        connect(&viewer, &Zalos::Core::Views::ImageViewerState::currentUrlChanged, this,
+                [&viewer, &urls]() { urls.append(viewer.currentUrl()); });
+        viewer.setIndex(1);
+        QVERIFY(viewer.currentIsVideo());
+        QVERIFY(viewer.currentIsMine());
+        QCOMPARE(urls, (QStringList{QString(), QStringLiteral("file:///tmp/fixture-b.mp4")}));
+        urls.clear();
+        viewer.setIndex(0);
+        QVERIFY(!viewer.currentIsVideo());
+        QCOMPARE(urls, (QStringList{QString(), QStringLiteral("file:///tmp/fixture-a.png")}));
+
+        viewer.setSelectionMode(true);
+        viewer.toggleSelected(1);
+        viewer.toggleSelected(5);
+        viewer.toggleSelected(-1);
+        QCOMPARE(viewer.selectedIndexes(), QList<int>{1});
+        QVERIFY(viewer.isSelected(1));
+        QVERIFY(!viewer.isSelected(0));
+        viewer.toggleSelected(1);
+        QCOMPARE(viewer.selectedCount(), 0);
+        viewer.selectAll();
+        QCOMPARE(viewer.selectedIndexes(), (QList<int>{0, 1, 2}));
+        viewer.setSelectionMode(false);
+        QCOMPARE(viewer.selectedCount(), 0);
+
+        viewer.setSelectionMode(true);
+        viewer.toggleSelected(2);
+        viewer.show(gallery, 1);
+        QVERIFY(!viewer.selectionMode());
+        QCOMPARE(viewer.selectedCount(), 0);
+
+        viewer.close();
+        QVERIFY(!viewer.isOpen());
+        QCOMPARE(viewer.count(), 0);
+        QVERIFY(viewer.items().isEmpty());
+        QVERIFY(viewer.currentUrl().isEmpty());
+        QVERIFY(viewer.currentSenderName().isEmpty());
+        QVERIFY(!viewer.currentIsVideo());
+
+        viewer.show(QVariantList{}, 0);
+        QVERIFY(!viewer.isOpen());
+        QCOMPARE(viewer.index(), 0);
+
+        viewer.setComposingBackground(QStringLiteral("file:///tmp/ignored.png"));
+        QCOMPARE(viewer.count(), 0);
+        viewer.openDrawing(QStringLiteral("file:///tmp/blank.png"));
+        QVERIFY(viewer.isOpen());
+        QVERIFY(viewer.composing());
+        QVERIFY(viewer.currentIsMine());
+        viewer.setComposingBackground(QStringLiteral("file:///tmp/background.png"));
+        QCOMPARE(viewer.currentUrl(), QStringLiteral("file:///tmp/background.png"));
+        viewer.close();
+        QVERIFY(!viewer.composing());
+    }
 };
 
 QTEST_MAIN(TestModels)

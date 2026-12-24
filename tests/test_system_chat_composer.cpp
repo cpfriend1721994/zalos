@@ -1,5 +1,7 @@
 #include "test_system_chat_support.h"
+#include "core/network/gif_library.h"
 #include "core/network/message_translator.h"
+#include "core/views/conversation_info_view.h"
 
 class MentionRosterStub : public QObject {
     Q_OBJECT
@@ -59,6 +61,45 @@ private slots:
                  qPrintable(QStringLiteral("hint y %1 vs cursor y %2").arg(hintCenter.y()).arg(cursorCenter.y())));
         QVERIFY(qAbs(hintCenter.x() - cursorCenter.x()) <= 1.0);
         QCOMPARE(hint->property("font").value<QFont>().pixelSize(), input->property("font").value<QFont>().pixelSize());
+    }
+
+    void testSuggestControllerStateAndAccept() {
+        using Zalos::Core::Views::ChatSuggestController;
+        ZaloClient client;
+        Zalos::Core::Views::ChatComposerView composer;
+        composer.setClient(&client);
+        composer.setGroupId(QStringLiteral("g-suggest"));
+        ChatSuggestController suggest;
+        suggest.setSource(&composer);
+        suggest.setAllHint(QStringLiteral("Notify everyone"));
+        QSignalSpy replaced(&suggest, &ChatSuggestController::textReplaced);
+
+        suggest.update(QStringLiteral("hi @al"), 6);
+        QCOMPARE(suggest.count(), 0);
+        QCOMPARE(suggest.mode(), QString());
+        suggest.setIsGroup(true);
+        suggest.update(QStringLiteral("hi @al"), 6);
+        QCOMPARE(suggest.count(), 0);
+        suggest.invalidate();
+        suggest.update(QStringLiteral("hi @al"), 6);
+        QCOMPARE(suggest.mode(), QStringLiteral("mention"));
+        QCOMPARE(suggest.count(), 1);
+        QCOMPARE(suggest.items().first().toMap().value("hint").toString(), QStringLiteral("Notify everyone"));
+
+        suggest.accept(0, QStringLiteral("hi @al"), 6);
+        QCOMPARE(replaced.count(), 1);
+        QCOMPARE(replaced.first().at(0).toString(), QStringLiteral("hi @All "));
+        QCOMPARE(replaced.first().at(1).toInt(), 8);
+        QCOMPARE(composer.collectMentions(QStringLiteral("hi @All ")).size(), 1);
+        QCOMPARE(suggest.mode(), QString());
+        QCOMPARE(suggest.count(), 0);
+
+        suggest.update(QStringLiteral("@gif cat"), 8);
+        QCOMPARE(suggest.mode(), QStringLiteral("gif"));
+        emit client.gifs()->resultsChanged();
+        QCOMPARE(suggest.count(), 0);
+        suggest.update(QStringLiteral("plain text"), 10);
+        QCOMPARE(suggest.mode(), QString());
     }
 
     void testComposerCompactSetting() {
@@ -576,6 +617,30 @@ private slots:
         QCOMPARE(api.count(QStringLiteral("/api/board/oneone/list")), 1);
         client.selectConversation(QStringLiteral("u-rem-b"), QStringLiteral("Fixture Reminder B"), QString());
         QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/board/oneone/list")), 2, 3000);
+    }
+
+    void testInfoViewSaveReminderSendsOnlyValidInput() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request&) { return TestSupport::jsonEnvelope(0, QJsonArray{}); });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        client.selectConversation(QStringLiteral("u-rem-save"), QStringLiteral("Fixture Reminder Save"), QString());
+        QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/board/oneone/list")), 1, 3000);
+
+        Zalos::Core::Views::ConversationInfoView view;
+        view.setClient(&client);
+        const QDateTime later = QDateTime::currentDateTime().addDays(2);
+        const QString date = later.toString(QStringLiteral("dd/MM/yyyy"));
+        const QString time = later.toString(QStringLiteral("HH:mm"));
+        const int before = api.total();
+        view.saveReminder(QString(), QStringLiteral("  "), date, time, QString(), 0);
+        view.saveReminder(QString(), QStringLiteral("Fixture title"), QStringLiteral("31/02/2030"), time, QString(), 0);
+        view.saveReminder(QString(), QStringLiteral("Fixture title"), QStringLiteral("01/01/2000"), time, QString(), 0);
+        QTest::qWait(200);
+        QCOMPARE(api.total(), before);
+        view.saveReminder(QString(), QStringLiteral("Fixture title"), date, time, QString(), 0);
+        QTRY_VERIFY_WITH_TIMEOUT(api.total() > before, 3000);
     }
 
     void testForwardDoubleSubmitSendsOnce() {

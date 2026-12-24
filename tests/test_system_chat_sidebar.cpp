@@ -1,4 +1,5 @@
 #include "test_system_chat_support.h"
+#include "core/views/conversation_selection.h"
 
 namespace AppSettings = Zalos::Core::Platform::AppSettings;
 
@@ -9,6 +10,86 @@ private slots:
     void initTestCase() { systemTestSetup(); }
     void init() { systemTestPerTest(); }
     void cleanupTestCase() { systemTestTeardown(); }
+
+    void testConversationSelectionRangeExtendAndLimit() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        QVector<ConversationItem> items;
+        for (int i = 0; i < 8; ++i) {
+            ConversationItem item;
+            item.id = QStringLiteral("pick-%1").arg(i);
+            item.name = QStringLiteral("Fixture %1").arg(i);
+            items.append(item);
+        }
+        client.conversationModel()->setConversations(items);
+        QCOMPARE(client.conversationModel()->rowCount(), 8);
+        const auto id = [&client](int row) { return client.conversationModel()->idAtRow(row); };
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        Zalos::Core::Views::ConversationSelection picks;
+        QCOMPARE(picks.limit(), 5);
+
+        picks.selectRangeTo(id(1));
+        QVERIFY(picks.selectionMode());
+        QCOMPARE(picks.count(), 1);
+        QCOMPARE(picks.anchorId(), id(1));
+        picks.selectRangeTo(id(3));
+        QCOMPARE(picks.count(), 3);
+        QCOMPARE(picks.anchorId(), id(1));
+        QCOMPARE(picks.cursorId(), id(3));
+
+        picks.extendBy(1, 8);
+        QCOMPARE(picks.count(), 4);
+        QCOMPARE(picks.cursorId(), id(4));
+        picks.extendBy(-1, 8);
+        QCOMPARE(picks.count(), 3);
+        QVERIFY(!picks.contains(id(4)));
+        QCOMPARE(picks.cursorId(), id(3));
+        QCOMPARE(notices.count(), 0);
+
+        picks.selectRangeTo(id(7));
+        QCOMPARE(picks.count(), 5);
+        QVERIFY(picks.contains(id(5)));
+        QVERIFY(!picks.contains(id(6)));
+        QCOMPARE(notices.count(), 1);
+
+        picks.enter(id(0));
+        for (int i = 0; i < 4; ++i) picks.extendBy(1, 8);
+        QCOMPARE(picks.count(), 5);
+        picks.extendBy(1, 8);
+        QCOMPARE(picks.count(), 5);
+        QCOMPARE(picks.cursorId(), id(4));
+        QCOMPARE(notices.count(), 2);
+        picks.toggle(id(6));
+        QCOMPARE(picks.count(), 5);
+        QCOMPARE(picks.anchorId(), id(6));
+        QCOMPARE(notices.count(), 3);
+        picks.toggle(id(0));
+        QCOMPARE(picks.count(), 4);
+
+        picks.enter(id(7));
+        picks.extendBy(1, 8);
+        QCOMPARE(picks.count(), 1);
+        QCOMPARE(picks.cursorId(), id(7));
+
+        const QString first = id(0);
+        const QString second = id(1);
+        const QString third = id(2);
+        picks.enter(first);
+        picks.toggle(second);
+        picks.toggle(third);
+        client.conversationModel()->removeConversation(second);
+        QTRY_COMPARE(picks.count(), 2);
+        client.hiddenChats()->setThreads({third});
+        QTRY_COMPARE(picks.count(), 1);
+        QCOMPARE(picks.selectedIds(), QStringList{first});
+
+        QSignalSpy changes(&picks, &Zalos::Core::Views::ConversationSelection::changed);
+        client.setLoggedInForTesting(false);
+        QVERIFY(!picks.selectionMode());
+        QCOMPARE(picks.count(), 0);
+        QVERIFY(picks.anchorId().isEmpty());
+        QVERIFY(changes.count() > 0);
+    }
 
     void testHiddenBlocksLoadOnDemand() {
         ZaloClient client;

@@ -591,6 +591,7 @@ Rectangle {
         id: suggest
         source: root.suggestSource
         isGroup: ZaloClient.currentConversationIsGroup
+        allHint: I18n.t("Báo cho cả nhóm", "Notify everyone")
         onTextReplaced: function(text: string, cursor: int): void {
             root.applySuggestionText(text, cursor);
         }
@@ -715,8 +716,7 @@ Rectangle {
         }
         function onGroupMembersChanged(groupId: string): void {
             if (suggest.mode === "mention" && groupId === ZaloClient.currentConversationId) {
-                suggest.lastText = "";
-                suggest.lastCursor = -1;
+                suggest.invalidate();
                 root.updateSuggestions();
             }
         }

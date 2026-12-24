@@ -1,6 +1,9 @@
 #include "zalo_client_internal.h"
 #include "friend_requests.h"
+#include "group_admin.h"
+#include "label_manager.h"
 #include "platform/desktop_notifications.h"
+#include "platform/screenshot_service.h"
 #include "platform/ui_state.h"
 #include "poll_board.h"
 #include "views/social_views.h"
@@ -24,6 +27,50 @@ void ZaloClient::wirePolls() {
     m_polls = new PollBoard(std::move(hooks), this);
     connect(m_polls, &PollBoard::viewChanged, m_messageModel, &Models::MessageModel::setPollData);
     connect(m_polls, &PollBoard::created, m_ui, &Platform::UiState::closeCreatePollModal);
+}
+
+void ZaloClient::wireModals() {
+    using Platform::ScreenshotService;
+    using Platform::UiState;
+    const auto add = [this](auto* sender, auto changed, std::function<bool()> isOpen, std::function<void()> close) {
+        connect(sender, changed, m_ui, &UiState::modalStateChanged);
+        m_ui->addOverlay({std::move(isOpen), std::move(close)});
+    };
+    add(m_screenshot, &ScreenshotService::previewChanged,
+        [this] { return m_screenshot->previewOpen(); }, [this] { m_screenshot->closePreview(); });
+    add(this, &ZaloClient::syncPromptChanged,
+        [this] { return m_showSyncPrompt; }, [this] { dismissSyncPrompt(false); });
+    add(m_ui, &UiState::shortcutsHelpChanged,
+        [this] { return m_ui->showShortcutsHelp(); }, [this] { m_ui->setShowShortcutsHelp(false); });
+    add(m_ui, &UiState::userProfileModalChanged,
+        [this] { return m_ui->showUserProfileModal(); }, [this] { emit m_ui->profileCloseRequested(); });
+    add(m_ui, &UiState::myDocsProfileModalChanged,
+        [this] { return m_ui->showMyDocsProfileModal(); }, [this] { m_ui->setShowMyDocsProfileModal(false); });
+    add(m_polls, &PollBoard::dialogChanged,
+        [this] { return m_polls->dialogId() > 0; }, [this] { emit m_ui->pollCloseRequested(); });
+    add(m_ui, &UiState::bankAccountsModalChanged,
+        [this] { return m_ui->showBankAccountsModal(); }, [this] { m_ui->closeBankAccounts(); });
+    add(m_ui, &UiState::businessToolsModalChanged,
+        [this] { return m_ui->showBusinessToolsModal(); }, [this] { m_ui->closeBusinessTools(); });
+    add(m_labelManager, &LabelManager::manageOpenChanged,
+        [this] { return m_labelManager->manageOpen(); }, [this] { m_labelManager->setManageOpen(false); });
+    add(m_groupAdmin, &GroupAdmin::joinChanged,
+        [this] { return m_groupAdmin->joinOpen(); }, [this] { m_groupAdmin->closeJoin(); });
+    add(m_groupAdmin, &GroupAdmin::manageChanged,
+        [this] { return m_groupAdmin->manageOpen(); }, [this] { m_groupAdmin->closeManage(); });
+    add(m_ui, &UiState::groupCallPickerChanged,
+        [this] { return !m_ui->groupCallPickerId().isEmpty(); }, [this] { m_ui->closeGroupCallPicker(); });
+    add(m_ui, &UiState::createPollModalChanged,
+        [this] { return m_ui->showCreatePollModal(); }, [this] { m_ui->closeCreatePollModal(); });
+    add(m_ui, &UiState::forwardModalChanged,
+        [this] { return m_ui->showForwardModal(); }, [this] { m_ui->closeForwardModal(); });
+    add(m_ui, &UiState::createGroupModalChanged,
+        [this] { return m_ui->showCreateGroupModal(); }, [this] { m_ui->closeCreateGroup(); });
+    add(m_ui, &UiState::addFriendModalChanged,
+        [this] { return m_ui->showAddFriendModal(); }, [this] { m_ui->closeAddFriend(); });
+    add(m_ui, &UiState::settingsModalChanged,
+        [this] { return m_ui->showSettingsModal(); }, [this] { m_ui->closeSettings(); });
+    add(m_ui, &UiState::labelMembersChanged, [this] { return m_ui->labelMembersId() > 0; }, {});
 }
 
 void ZaloClient::wireFriendRequests() {

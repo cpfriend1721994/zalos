@@ -18,25 +18,7 @@ T.ApplicationWindow {
     readonly property bool isCompactMode: width < Theme.dp(720)
     readonly property bool isChatFocused: isCompactMode && ZaloClient.currentNavigationTab === "messages"
                                           && ZaloClient.currentConversationId !== ""
-    property bool shortcutsHelpOpen: false
-    readonly property bool anyModalOpen: mainWindow.shortcutsHelpOpen
-                                      || ZaloClient.ui.showUserProfileModal
-                                      || ZaloClient.ui.showMyDocsProfileModal
-                                      || ZaloClient.polls.dialogId > 0
-                                      || ZaloClient.ui.showSettingsModal
-                                      || ZaloClient.ui.showAddFriendModal
-                                      || ZaloClient.ui.showCreateGroupModal
-                                      || ZaloClient.ui.groupCallPickerId !== ""
-                                      || ZaloClient.ui.labelMembersId > 0
-                                      || ZaloClient.ui.showForwardModal
-                                      || ZaloClient.ui.showCreatePollModal
-                                      || ZaloClient.groupAdmin.manageOpen
-                                      || ZaloClient.groupAdmin.joinOpen
-                                      || ZaloClient.labels.manageOpen
-                                      || ZaloClient.ui.showBusinessToolsModal
-                                      || ZaloClient.ui.showBankAccountsModal
-                                      || ZaloClient.showSyncPrompt
-                                      || ZaloClient.screenshot.previewOpen
+    readonly property bool anyModalOpen: ZaloClient.ui.anyModalOpen
     onAnyModalOpenChanged: if (mainWindow.anyModalOpen) UiWindow.dismissMenusRequested()
     Connections {
         target: ImageViewerState
@@ -60,29 +42,15 @@ T.ApplicationWindow {
         if (mainWindow.paneHasFocus(chatAreaLoader)) sidebar.focusConversationList();
         else chat.focusComposer();
     }
-    function closeTopModal(): void {
-        if (ZaloClient.screenshot.previewOpen) ZaloClient.screenshot.closePreview();
-        else if (ZaloClient.showSyncPrompt) ZaloClient.dismissSyncPrompt(false);
-        else if (mainWindow.shortcutsHelpOpen) mainWindow.shortcutsHelpOpen = false;
-        else if (ZaloClient.ui.showUserProfileModal) {
+    Connections {
+        target: ZaloClient.ui
+        function onProfileCloseRequested(): void {
             if (!(profileOverlay.item && (profileOverlay.item as UserProfileModal).cancelEditing())) ZaloClient.closeUserProfile();
         }
-        else if (ZaloClient.ui.showMyDocsProfileModal) ZaloClient.ui.showMyDocsProfileModal = false;
-        else if (ZaloClient.polls.dialogId > 0) {
+        function onPollCloseRequested(): void {
             if (pollOverlay.item) (pollOverlay.item as PollVoteDialog).requestClose();
             else ZaloClient.polls.closeDialog();
         }
-        else if (ZaloClient.ui.showBankAccountsModal) ZaloClient.ui.closeBankAccounts();
-        else if (ZaloClient.ui.showBusinessToolsModal) ZaloClient.ui.closeBusinessTools();
-        else if (ZaloClient.labels.manageOpen) ZaloClient.labels.manageOpen = false;
-        else if (ZaloClient.groupAdmin.joinOpen) ZaloClient.groupAdmin.closeJoin();
-        else if (ZaloClient.groupAdmin.manageOpen) ZaloClient.groupAdmin.closeManage();
-        else if (ZaloClient.ui.groupCallPickerId !== "") ZaloClient.ui.closeGroupCallPicker();
-        else if (ZaloClient.ui.showCreatePollModal) ZaloClient.ui.closeCreatePollModal();
-        else if (ZaloClient.ui.showForwardModal) ZaloClient.ui.closeForwardModal();
-        else if (ZaloClient.ui.showCreateGroupModal) ZaloClient.ui.closeCreateGroup();
-        else if (ZaloClient.ui.showAddFriendModal) ZaloClient.ui.closeAddFriend();
-        else if (ZaloClient.ui.showSettingsModal) ZaloClient.ui.closeSettings();
     }
     readonly property bool wheelZoomSuppressed: ImageViewerState.open || ZaloClient.appLock.locked || ZaloClient.screenshot.previewOpen
     function showScaleNotice(pct: int): void {
@@ -399,7 +367,7 @@ T.ApplicationWindow {
             id: navigationRail
             objectName: "navigationRail"
             portraitWindow: mainWindow.height > mainWindow.width
-            onShortcutsRequested: mainWindow.shortcutsHelpOpen = true
+            onShortcutsRequested: ZaloClient.ui.showShortcutsHelp = true
             onLogoutRequested: {
                 clearMediaOnLogoutCheck.checked = false;
                 logoutConfirmDialog.open();
@@ -481,7 +449,7 @@ T.ApplicationWindow {
     Shortcut {
         sequence: "Esc"
         enabled: mainWindow.anyModalOpen && !ZaloClient.appLock.locked && !ImageViewerState.open
-        onActivated: mainWindow.closeTopModal()
+        onActivated: ZaloClient.ui.closeTopModal()
     }
 
     Shortcut {
@@ -553,8 +521,8 @@ T.ApplicationWindow {
     }
     Shortcut {
         sequences: ZaloClient.shortcuts.keySequences("app.shortcuts")
-        enabled: !ZaloClient.appLock.locked && (mainWindow.shortcutsLive || mainWindow.shortcutsHelpOpen)
-        onActivated: mainWindow.shortcutsHelpOpen = !mainWindow.shortcutsHelpOpen
+        enabled: !ZaloClient.appLock.locked && (mainWindow.shortcutsLive || ZaloClient.ui.showShortcutsHelp)
+        onActivated: ZaloClient.ui.showShortcutsHelp = !ZaloClient.ui.showShortcutsHelp
     }
     Shortcut {
         sequences: ZaloClient.shortcuts.keySequences("app.quit")
@@ -807,17 +775,17 @@ T.ApplicationWindow {
     LazyOverlay {
         id: shortcutsHelpLoader
         z: 930
-        active: mainWindow.shortcutsHelpOpen
+        active: ZaloClient.ui.showShortcutsHelp
         source: active ? Qt.resolvedUrl("settings/ShortcutsDialog.qml") : ""
     }
     Connections {
         target: UiWindow
-        function onShortcutsRequested(): void { mainWindow.shortcutsHelpOpen = true; }
+        function onShortcutsRequested(): void { ZaloClient.ui.showShortcutsHelp = true; }
     }
     Connections {
         target: shortcutsHelpLoader.item
         ignoreUnknownSignals: true
-        function onCloseRequested(): void { mainWindow.shortcutsHelpOpen = false; }
+        function onCloseRequested(): void { ZaloClient.ui.showShortcutsHelp = false; }
     }
 
     Loader {

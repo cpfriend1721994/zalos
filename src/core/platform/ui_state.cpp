@@ -1,10 +1,29 @@
 #include "ui_state.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace Zalos::Core::Platform {
 
 UiState::UiState(QObject* parent) : QObject(parent) {}
+
+void UiState::addOverlay(Overlay overlay) { m_overlays.push_back(std::move(overlay)); }
+
+bool UiState::anyModalOpen() const {
+    return std::any_of(m_overlays.cbegin(), m_overlays.cend(), [](const Overlay& overlay) { return overlay.isOpen(); });
+}
+
+void UiState::closeTopModal() {
+    const auto top = std::find_if(m_overlays.cbegin(), m_overlays.cend(),
+                                  [](const Overlay& overlay) { return overlay.close && overlay.isOpen(); });
+    if (top != m_overlays.cend()) top->close();
+}
+
+void UiState::setShowShortcutsHelp(bool show) {
+    if (m_showShortcutsHelp == show) return;
+    m_showShortcutsHelp = show;
+    emit shortcutsHelpChanged();
+}
 
 void UiState::setShowSettingsModal(bool show) {
     if (m_showSettingsModal == show) return;

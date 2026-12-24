@@ -228,6 +228,160 @@ void ImageViewerEntries::clear() {
     emit changed();
 }
 
+ImageViewerState::ImageViewerState(QObject* parent) : QObject(parent), m_entries(new ImageViewerEntries(this)) {
+    connect(m_entries, &ImageViewerEntries::changed, this, &ImageViewerState::itemsChanged);
+}
+
+void ImageViewerState::setIndex(int value) {
+    if (m_index == value) return;
+    m_index = value;
+    syncCurrent();
+    emit indexChanged();
+}
+
+bool ImageViewerState::isSelected(int row) const {
+    return m_selectedIndexes.contains(row);
+}
+
+void ImageViewerState::toggleSelected(int row) {
+    if (row < 0 || row >= m_count) return;
+    QList<int> next = m_selectedIndexes;
+    if (next.removeAll(row) == 0) next.append(row);
+    setSelectedIndexes(next);
+}
+
+void ImageViewerState::selectAll() {
+    QList<int> next;
+    next.reserve(m_count);
+    for (int row = 0; row < m_count; ++row) next.append(row);
+    setSelectedIndexes(next);
+}
+
+void ImageViewerState::clearSelection() {
+    setSelectedIndexes({});
+}
+
+void ImageViewerState::setSelectionMode(bool on) {
+    if (m_selectionMode != on) {
+        m_selectionMode = on;
+        emit selectionModeChanged();
+    }
+    if (!on) clearSelection();
+}
+
+void ImageViewerState::setComposingBackground(const QString& url) {
+    if (!m_composing) return;
+    m_entries->assignDrawing(url);
+    syncCurrent();
+}
+
+void ImageViewerState::openDrawing(const QString& blankUrl) {
+    setComposing(false);
+    m_entries->assignDrawing(blankUrl);
+    showAt(0);
+    setComposing(true);
+}
+
+void ImageViewerState::show(const QVariant& list, int start) {
+    m_entries->assign(list);
+    setComposing(false);
+    showAt(start);
+}
+
+void ImageViewerState::close() {
+    setOpen(false);
+    setComposing(false);
+    m_entries->clear();
+    setSelectionMode(false);
+    syncCurrent();
+}
+
+void ImageViewerState::showAt(int start) {
+    setIndex(std::max(0, std::min(start, m_entries->count() - 1)));
+    setSelectionMode(false);
+    syncCurrent();
+    setOpen(m_entries->count() > 0);
+}
+
+void ImageViewerState::syncCurrent() {
+    const int total = m_entries->count();
+    if (m_count != total) {
+        m_count = total;
+        emit countChanged();
+    }
+    const ImageViewerEntry* current = m_entries->at(m_index);
+    if (!current) {
+        setCurrentUrl(QString());
+        setCurrentSenderName(QString());
+        setCurrentIsMine(false);
+        setCurrentTs(0.0);
+        setCurrentIsVideo(false);
+        setCurrentIsAnimated(false);
+        return;
+    }
+    if (m_currentIsVideo != current->isVideo()) setCurrentUrl(QString());
+    setCurrentIsVideo(current->isVideo());
+    setCurrentIsAnimated(current->isAnimated());
+    setCurrentSenderName(current->senderName());
+    setCurrentIsMine(current->isMine());
+    setCurrentTs(current->ts());
+    setCurrentUrl(current->url());
+}
+
+void ImageViewerState::setOpen(bool value) {
+    if (m_open == value) return;
+    m_open = value;
+    emit openChanged();
+}
+
+void ImageViewerState::setComposing(bool value) {
+    if (m_composing == value) return;
+    m_composing = value;
+    emit composingChanged();
+}
+
+void ImageViewerState::setSelectedIndexes(const QList<int>& value) {
+    if (m_selectedIndexes == value) return;
+    m_selectedIndexes = value;
+    emit selectedIndexesChanged();
+}
+
+void ImageViewerState::setCurrentUrl(const QString& value) {
+    if (m_currentUrl == value) return;
+    m_currentUrl = value;
+    emit currentUrlChanged();
+}
+
+void ImageViewerState::setCurrentSenderName(const QString& value) {
+    if (m_currentSenderName == value) return;
+    m_currentSenderName = value;
+    emit currentSenderNameChanged();
+}
+
+void ImageViewerState::setCurrentIsMine(bool value) {
+    if (m_currentIsMine == value) return;
+    m_currentIsMine = value;
+    emit currentIsMineChanged();
+}
+
+void ImageViewerState::setCurrentTs(double value) {
+    if (m_currentTs == value) return;
+    m_currentTs = value;
+    emit currentTsChanged();
+}
+
+void ImageViewerState::setCurrentIsVideo(bool value) {
+    if (m_currentIsVideo == value) return;
+    m_currentIsVideo = value;
+    emit currentIsVideoChanged();
+}
+
+void ImageViewerState::setCurrentIsAnimated(bool value) {
+    if (m_currentIsAnimated == value) return;
+    m_currentIsAnimated = value;
+    emit currentIsAnimatedChanged();
+}
+
 AnnotationStroke::AnnotationStroke(QObject* parent) : QObject(parent) {}
 
 void AnnotationStroke::start(const QString& type, const QString& color, qreal posX, qreal posY) {

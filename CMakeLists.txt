@@ -229,6 +229,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/views/settings_views.cpp
     src/core/views/social_views.h
     src/core/views/social_views.cpp
+    src/core/views/sidebar_search_views.h
+    src/core/views/sidebar_search_views.cpp
     src/core/views/media_views.h
     src/core/views/media_views.cpp
     src/core/views/avatar_views.cpp
@@ -249,6 +251,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/views/chat_scroll_views.cpp
     src/core/views/chat_controller_views.h
     src/core/views/chat_controller_views.cpp
+    src/core/views/conversation_info_view.h
+    src/core/views/conversation_info_view.cpp
     src/core/platform/browser_session_reader.h
     src/core/platform/browser_session_reader.cpp
     src/core/platform/system_tray.h
@@ -466,6 +470,8 @@ set(ZALOS_APP_SOURCES
     src/core/network/update_controller.cpp
     src/core/network/zalo_client_social.cpp
     src/core/network/zalo_client_services.cpp
+    src/core/views/conversation_selection.h
+    src/core/views/conversation_selection.cpp
     src/core/platform/theme_manager.h
     src/core/platform/theme_manager.cpp
     src/core/platform/theme_manager_p.h
@@ -496,7 +502,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(zalos_app PRIVATE $<$<CONFIG:Release>:-Os>)
 endif()
 
-set_source_files_properties(src/qml/common/Theme.qml src/qml/common/I18n.qml src/qml/common/ImageViewerState.qml src/qml/common/UiWindow.qml src/qml/common/MediaSource.qml
+set_source_files_properties(src/qml/common/Theme.qml src/qml/common/I18n.qml src/qml/common/UiWindow.qml src/qml/common/MediaSource.qml
     PROPERTIES
         QT_QML_SINGLETON_TYPE TRUE
 )
@@ -518,7 +524,6 @@ qt_add_qml_module(zalos_app
         src/qml/sidebar/NavigationRail.qml
         src/qml/sidebar/Sidebar.qml
         src/qml/sidebar/ConversationContextMenus.qml
-        src/qml/sidebar/ConversationSelection.qml
         src/qml/sidebar/BackgroundTaskBanner.qml
         src/qml/sidebar/SidebarFilterMenus.qml
         src/qml/sidebar/SidebarSearchHitDelegate.qml
@@ -534,7 +539,6 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatComposerFooter.qml
         src/qml/chat/ChatDraftAttachments.qml
         src/qml/chat/ChatMessageSelection.qml
-        src/qml/chat/ChatSuggestController.qml
         src/qml/chat/ChatSuggestPopup.qml
         src/qml/chat/ChatStickerSuggestStrip.qml
         src/qml/chat/ChatComposerToolbar.qml
@@ -702,7 +706,6 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZKeyList.qml
         src/qml/common/ZMultiPickList.qml
         src/qml/chat/ImageViewer.qml
-        src/qml/common/ImageViewerState.qml
         src/qml/common/ZSwitch.qml
         src/qml/common/ZCheckBox.qml
         src/qml/common/ZRadio.qml

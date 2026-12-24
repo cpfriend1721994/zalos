@@ -873,11 +873,11 @@ private slots:
             client.labels()->setManageOpen(true);
             shot("labels_" + suffix);
             client.labels()->setManageOpen(false);
-            QVERIFY(window->setProperty("shortcutsHelpOpen", true));
+            client.ui()->setShowShortcutsHelp(true);
             QTRY_VERIFY(window->findChild<QQuickItem*>("shortcutsDialogCard") != nullptr);
             shot("shortcuts_" + suffix);
             QTest::keyClick(window, Qt::Key_Escape);
-            QTRY_VERIFY(!window->property("shortcutsHelpOpen").toBool());
+            QTRY_VERIFY(!client.ui()->showShortcutsHelp());
             client.openWelcomeScreen();
             QQuickItem* welcome = nullptr;
             QTRY_VERIFY((welcome = window->findChild<QQuickItem*>("welcomeArea")) != nullptr);
@@ -887,9 +887,9 @@ private slots:
             QQuickItem* welcomeShortcuts = nullptr;
             QTRY_VERIFY((welcomeShortcuts = welcomeSlideButton(window, 0)) != nullptr);
             QVERIFY(QMetaObject::invokeMethod(welcomeShortcuts, "clicked"));
-            QTRY_VERIFY(window->property("shortcutsHelpOpen").toBool());
+            QTRY_VERIFY(client.ui()->showShortcutsHelp());
             QTest::keyClick(window, Qt::Key_Escape);
-            QTRY_VERIFY(!window->property("shortcutsHelpOpen").toBool());
+            QTRY_VERIFY(!client.ui()->showShortcutsHelp());
             client.selectConversation("u-gallery", "Fixture Gallery", "");
             client.openShareCard("u-gallery", "Fixture Gallery");
             shot("share_card_" + suffix);

@@ -6,6 +6,9 @@
 #include <QString>
 #include <QStringList>
 
+#include <functional>
+#include <vector>
+
 namespace Zalos::Core::Platform {
 
 class UiState : public QObject {
@@ -32,6 +35,8 @@ class UiState : public QObject {
     Q_PROPERTY(QString bankPrefillText READ bankPrefillText NOTIFY bankAccountsModalChanged FINAL)
     Q_PROPERTY(QString groupCallPickerId READ groupCallPickerId NOTIFY groupCallPickerChanged FINAL)
     Q_PROPERTY(int labelMembersId READ labelMembersId NOTIFY labelMembersChanged FINAL)
+    Q_PROPERTY(bool showShortcutsHelp READ showShortcutsHelp WRITE setShowShortcutsHelp NOTIFY shortcutsHelpChanged FINAL)
+    Q_PROPERTY(bool anyModalOpen READ anyModalOpen NOTIFY modalStateChanged FINAL)
 
 public:
     struct ForwardRequest {
@@ -43,7 +48,18 @@ public:
         QString filePath;
     };
 
+    struct Overlay {
+        std::function<bool()> isOpen;
+        std::function<void()> close;
+    };
+
     explicit UiState(QObject* parent = nullptr);
+
+    void addOverlay(Overlay overlay);
+    bool anyModalOpen() const;
+    Q_INVOKABLE void closeTopModal();
+    bool showShortcutsHelp() const { return m_showShortcutsHelp; }
+    void setShowShortcutsHelp(bool show);
 
     bool showSettingsModal() const { return m_showSettingsModal; }
     void setShowSettingsModal(bool show);
@@ -124,6 +140,10 @@ signals:
     void groupCallPickerChanged();
     void labelMembersChanged();
     void logoutConfirmRequested();
+    void shortcutsHelpChanged();
+    void modalStateChanged();
+    void profileCloseRequested();
+    void pollCloseRequested();
 
 private:
     bool m_showSettingsModal{false};
@@ -143,6 +163,8 @@ private:
     QString m_bankPrefillText;
     QString m_groupCallPickerId;
     int m_labelMembersId{0};
+    bool m_showShortcutsHelp{false};
+    std::vector<Overlay> m_overlays;
 };
 
 }

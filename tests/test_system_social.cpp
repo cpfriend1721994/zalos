@@ -2,6 +2,7 @@
 #include "test_settle.h"
 #include "media/media_utils.h"
 #include "views/avatar_views.h"
+#include "views/conversation_info_view.h"
 #include "models/poll_view.h"
 
 namespace {
@@ -1747,6 +1748,109 @@ private slots:
         QVERIFY(ui.pendingInfoSection().isEmpty());
     }
 
+    void testEveryOverlayIsTrackedAndClosedInOrder() {
+        using Zalos::Core::Platform::UiState;
+        for (const bool stacked : {false, true}) {
+            ZaloClient client;
+            UiState* ui = client.ui();
+            client.setMyUidForTesting(QStringLiteral("u-modal-owner"));
+            QVERIFY(client.offlineStore());
+            client.offlineStore()->bindOwner(QStringLiteral("u-modal-owner"));
+            client.offlineStore()->clearCache();
+            Zalos::Core::Models::ConversationItem group;
+            group.id = QStringLiteral("g-modal");
+            group.name = QStringLiteral("Fixture Modal Group");
+            group.isGroup = true;
+            client.conversationModel()->upsertConversation(group);
+
+            struct Step {
+                std::function<void()> open;
+                std::function<bool()> isOpen;
+                std::function<void()> dialogClose;
+                QSignalSpy* request;
+            };
+            QSignalSpy changed(ui, &UiState::modalStateChanged);
+            QSignalSpy profileClose(ui, &UiState::profileCloseRequested);
+            QSignalSpy pollClose(ui, &UiState::pollCloseRequested);
+            const QList<Step> closeOrder{
+                {[&] {
+                     QImage capture(16, 16, QImage::Format_ARGB32);
+                     capture.fill(Qt::white);
+                     client.screenshot()->captureFromImageForTesting(capture);
+                 },
+                 [&] { return client.screenshot()->previewOpen(); }, {}, nullptr},
+                {[&] {
+                     client.setLoggedInForTesting(true);
+                     client.maybeOfferMobileSync();
+                     client.setLoggedInForTesting(false);
+                 },
+                 [&] { return client.showSyncPrompt(); }, {}, nullptr},
+                {[&] { ui->setShowShortcutsHelp(true); }, [&] { return ui->showShortcutsHelp(); }, {}, nullptr},
+                {[&] { ui->setShowUserProfileModal(true); }, [&] { return ui->showUserProfileModal(); },
+                 [&] { client.closeUserProfile(); }, &profileClose},
+                {[&] { ui->setShowMyDocsProfileModal(true); }, [&] { return ui->showMyDocsProfileModal(); }, {}, nullptr},
+                {[&] { client.polls()->openDialog(41, QStringLiteral("g-modal")); }, [&] { return client.polls()->dialogId() > 0; },
+                 [&] { client.polls()->closeDialog(); }, &pollClose},
+                {[&] { ui->openBankAccounts(); }, [&] { return ui->showBankAccountsModal(); }, {}, nullptr},
+                {[&] { ui->setShowBusinessToolsModal(true); }, [&] { return ui->showBusinessToolsModal(); }, {}, nullptr},
+                {[&] { client.labels()->setManageOpen(true); }, [&] { return client.labels()->manageOpen(); }, {}, nullptr},
+                {[&] { client.groupAdmin()->openJoin(); }, [&] { return client.groupAdmin()->joinOpen(); }, {}, nullptr},
+                {[&] { client.groupAdmin()->openManage(QStringLiteral("g-modal")); },
+                 [&] { return client.groupAdmin()->manageOpen(); }, {}, nullptr},
+                {[&] { ui->openGroupCallPicker(QStringLiteral("g-modal")); },
+                 [&] { return !ui->groupCallPickerId().isEmpty(); }, {}, nullptr},
+                {[&] { ui->openCreatePollModal(); }, [&] { return ui->showCreatePollModal(); }, {}, nullptr},
+                {[&] { ui->setShowForwardModal(true); }, [&] { return ui->showForwardModal(); }, {}, nullptr},
+                {[&] { ui->setShowCreateGroupModal(true); }, [&] { return ui->showCreateGroupModal(); }, {}, nullptr},
+                {[&] { ui->setShowAddFriendModal(true); }, [&] { return ui->showAddFriendModal(); }, {}, nullptr},
+                {[&] { ui->setShowSettingsModal(true); }, [&] { return ui->showSettingsModal(); }, {}, nullptr}};
+
+            const auto openStep = [&](const Step& step) {
+                const qsizetype before = changed.count();
+                step.open();
+                QVERIFY(step.isOpen());
+                QVERIFY(changed.count() > before);
+                QVERIFY(ui->anyModalOpen());
+            };
+            const auto closeStep = [&](const Step& step) {
+                const qsizetype before = changed.count();
+                const qsizetype requested = step.request ? step.request->count() : 0;
+                ui->closeTopModal();
+                if (step.request) {
+                    QCOMPARE(step.request->count(), requested + 1);
+                    QVERIFY(step.isOpen());
+                    step.dialogClose();
+                }
+                QVERIFY(!step.isOpen());
+                QVERIFY(changed.count() > before);
+            };
+
+            QVERIFY(!ui->anyModalOpen());
+            if (!stacked) {
+                for (const Step& step : closeOrder) {
+                    openStep(step);
+                    closeStep(step);
+                    QVERIFY(!ui->anyModalOpen());
+                }
+                continue;
+            }
+            const qsizetype beforeMembers = changed.count();
+            ui->setLabelMembers(3);
+            QVERIFY(changed.count() > beforeMembers);
+            QVERIFY(ui->anyModalOpen());
+            for (qsizetype i = closeOrder.size() - 1; i >= 0; --i) openStep(closeOrder.at(i));
+            for (qsizetype i = 0; i < closeOrder.size(); ++i) {
+                closeStep(closeOrder.at(i));
+                for (qsizetype below = i + 1; below < closeOrder.size(); ++below) QVERIFY(closeOrder.at(below).isOpen());
+            }
+            ui->closeTopModal();
+            QCOMPARE(ui->labelMembersId(), 3);
+            QVERIFY(ui->anyModalOpen());
+            ui->closeLabelMembers();
+            QVERIFY(!ui->anyModalOpen());
+        }
+    }
+
     void testNicknameChangeRefreshesGroupSender() {
         TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request&) { return TestSupport::jsonEnvelope(0, QJsonObject{}); });
         ZaloClient client;
@@ -1913,6 +2017,144 @@ private slots:
             return labels.size();
         }()), 4, 2000);
         QVERIFY2(labels.contains(QStringLiteral("1 giờ")) || labels.contains(QStringLiteral("For 1 hour")), qPrintable(labels.join(u'|')));
+    }
+
+    void testConversationInfoViewFlagsFollowRoleAndSettings() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        const auto group = [](const QString& owner, const QJsonArray& admins) {
+            return QJsonObject{{"name", "Fixture Flag Group"}, {"totalMember", 3}, {"creatorId", owner}, {"adminIds", admins},
+                               {"memVerList", QJsonArray{"u-owner_1", "u-me_2", "u-peer_0"}}};
+        };
+        client.applyGroupInfoForTesting(QJsonObject{{"g-info-own", group("u-me", QJsonArray{})},
+                                                    {"g-info-adm", group("u-owner", QJsonArray{"u-me"})},
+                                                    {"g-info-mem", group("u-owner", QJsonArray{})}});
+
+        Zalos::Core::Views::ConversationInfoView view;
+        view.setClient(&client);
+        view.setActive(true);
+        QCOMPARE(view.hasConversation(), false);
+        QCOMPARE(view.showAdd(), false);
+        QCOMPARE(view.showLeave(), false);
+
+        client.selectConversation(QStringLiteral("u-peer"), QStringLiteral("Fixture Peer"), QString());
+        QTRY_COMPARE(view.showBlockReport(), true);
+        QCOMPARE(view.showHide(), true);
+        QCOMPARE(view.showDeleteHistory(), true);
+        QCOMPARE(view.showManage(), false);
+        QCOMPARE(view.showAdd(), false);
+        QCOMPARE(view.showDisband(), false);
+        QCOMPARE(view.showLeave(), false);
+        QCOMPARE(view.canRename(), true);
+        QCOMPARE(view.actionCount(), 6);
+        QCOMPARE(view.actionColumns(), 3);
+
+        client.selectConversation(QStringLiteral("g-info-own"), QStringLiteral("Fixture Flag Group"), QString());
+        QTRY_COMPARE(view.myRole(), QStringLiteral("owner"));
+        QCOMPARE(view.showManage(), true);
+        QCOMPARE(view.showAdd(), true);
+        QCOMPARE(view.showDisband(), true);
+        QCOMPARE(view.showLeave(), true);
+        QCOMPARE(view.showBlockReport(), false);
+        QCOMPARE(view.canRename(), true);
+        QCOMPARE(view.actionCount(), 8);
+        QCOMPARE(view.actionColumns(), 3);
+
+        client.selectConversation(QStringLiteral("g-info-adm"), QStringLiteral("Fixture Flag Group"), QString());
+        QTRY_COMPARE(view.myRole(), QStringLiteral("admin"));
+        QCOMPARE(view.showManage(), true);
+        QCOMPARE(view.showDisband(), false);
+        QCOMPARE(view.actionCount(), 7);
+
+        client.selectConversation(QStringLiteral("g-info-mem"), QStringLiteral("Fixture Flag Group"), QString());
+        QTRY_COMPARE(view.myRole(), QStringLiteral("member"));
+        QCOMPARE(view.showManage(), false);
+        QCOMPARE(view.showAdd(), false);
+        QCOMPARE(view.canRename(), false);
+        QCOMPARE(view.actionCount(), 5);
+        client.groupAdmin()->rememberSettings(QStringLiteral("g-info-mem"),
+                                              QJsonObject{{"blockName", 0}, {"addMemberOnly", 0}});
+        QCOMPARE(view.showAdd(), true);
+        QCOMPARE(view.canRename(), true);
+        QCOMPARE(view.actionCount(), 6);
+
+        QSignalSpy ttl(&view, &Zalos::Core::Views::ConversationInfoView::ttlChanged);
+        client.handleGroupControlForTesting(QStringLiteral("update_ttl"),
+            QJsonObject{{"groupId", "g-info-mem"}, {"sourceId", "u-owner"}, {"ttl", 604800000}});
+        QCOMPARE(view.ttlIndex(), 2);
+        QCOMPARE(ttl.count(), 1);
+
+        client.setHiddenThreadsForTesting({QStringLiteral("g-info-mem")});
+        QCOMPARE(view.hiddenNow(), true);
+        QCOMPARE(view.showHide(), true);
+        client.setHiddenThreadsForTesting({});
+        QCOMPARE(view.hiddenNow(), false);
+    }
+
+    void testConversationInfoViewRefreshesOnlyWhileActive() {
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        const QString conv = QStringLiteral("g-info-refresh");
+        QJsonObject info{{"name", "Fixture Refresh Group"}, {"totalMember", 6}, {"creatorId", "u-me"},
+                         {"memVerList", QJsonArray{"u-me_1", "u-a_0", "u-b_0", "u-c_0", "u-d_0", "u-e_0"}}};
+        client.applyGroupInfoForTesting(QJsonObject{{conv, info}});
+        client.selectConversation(conv, QStringLiteral("Fixture Refresh Group"), QString());
+        const auto image = [](const QString& id) {
+            MessageItem item;
+            item.id = id;
+            item.cliMsgId = id;
+            item.senderId = QStringLiteral("u-a");
+            item.ts = 1710000000000LL + id.toLongLong();
+            item.messageType = QStringLiteral("image");
+            item.mediaUrl = QStringLiteral("https://media.example.invalid/%1.jpg").arg(id);
+            return item;
+        };
+
+        Zalos::Core::Views::ConversationInfoView view;
+        QSignalSpy shared(&view, &Zalos::Core::Views::ConversationInfoView::sharedChanged);
+        QSignalSpy viewer(&view, &Zalos::Core::Views::ConversationInfoView::viewerRequested);
+        view.setClient(&client);
+        QCOMPARE(view.membersCount(), 0);
+        QCOMPARE(shared.count(), 0);
+
+        view.setActive(true);
+        QCOMPARE(view.membersCount(), 6);
+        QCOMPARE(view.memberPreview().size(), Zalos::Core::Views::ConversationInfoView::kMemberPreviewLimit);
+        QCOMPARE(view.myRole(), QStringLiteral("owner"));
+
+        client.messageModel()->mergeMessages(conv, {image(QStringLiteral("81001"))});
+        QTRY_COMPARE(view.sharedMedia().size(), 1);
+        view.openViewer(QStringLiteral("81001"));
+        QCOMPARE(viewer.count(), 1);
+        QCOMPARE(viewer.at(0).at(1).toInt(), 0);
+        view.openAvatar();
+        QCOMPARE(viewer.count(), 1);
+
+        info.insert("desc", "Fixture description");
+        client.applyGroupInfoForTesting(QJsonObject{{conv, info}});
+        QCOMPARE(view.groupDesc(), QStringLiteral("Fixture description"));
+
+        view.setDetailSection(QStringLiteral("members"));
+        view.setActive(false);
+        QVERIFY(view.detailSection().isEmpty());
+        QCOMPARE(view.membersCount(), 0);
+        QVERIFY(view.myRole().isEmpty());
+        shared.clear();
+        client.messageModel()->mergeMessages(conv, {image(QStringLiteral("81002"))});
+        QTest::qWait(Zalos::Core::Views::ConversationInfoView::kSharedRefreshDelayMs + 200);
+        QCOMPARE(shared.count(), 0);
+        QCOMPARE(view.sharedMedia().size(), 1);
+
+        view.setActive(true);
+        QCOMPARE(view.sharedMedia().size(), 2);
+        client.ui()->openConversationInfoSection(QStringLiteral("files"));
+        QCOMPARE(view.detailSection(), QStringLiteral("files"));
+        client.selectConversation(QStringLiteral("u-peer"), QStringLiteral("Fixture Peer"), QString());
+        QTRY_VERIFY(view.detailSection().isEmpty());
+        QCOMPARE(view.membersCount(), 0);
+        QCOMPARE(view.showLeave(), false);
+        QVERIFY(view.groupDesc().isEmpty());
     }
 
     void testConversationInfoPanelNoOverlapAtHighScales() {

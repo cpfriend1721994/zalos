@@ -933,7 +933,7 @@ Rectangle {
                 ZIcon { anchors.centerIn: parent; name: "play"; size: 12; color: "#FFFFFF" }
             }
             Rectangle {
-                visible: ImageViewerState.isSelected(thumbTile.index)
+                visible: ImageViewerState.selectedCount > 0 && ImageViewerState.isSelected(thumbTile.index)
                 anchors.top: thumbTile.top
                 anchors.right: thumbTile.right
                 anchors.margins: Theme.dp(3)

@@ -1429,6 +1429,7 @@ private:
     void wireFiles();
     void wireFriendRequests();
     void wirePolls();
+    void wireModals();
     LinkedDevices* m_devices{nullptr};
     GifLibrary* m_gifs{nullptr};
     ReminderBoard* m_reminderBoard{nullptr};

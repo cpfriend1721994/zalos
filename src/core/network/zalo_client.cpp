@@ -102,6 +102,7 @@ ZaloClient::ZaloClient(QObject* parent)
     wireHistorySync(session);
     wireServices();
     wireSocialServices();
+    wireModals();
     wireMediaAndCalls(session);
     wireRealtimeTimers(session);
     connect(this, &ZaloClient::appLanguageChanged, this, &ZaloClient::composerSendHintChanged);

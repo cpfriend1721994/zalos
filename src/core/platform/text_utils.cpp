@@ -218,7 +218,7 @@ QVariantList TextUtils::filterInfoItems(const QVariantList& list, const QString&
     return out;
 }
 
-double TextUtils::reminderMs(const QString& dateText, const QString& timeText) const {
+double parseReminderMs(const QString& dateText, const QString& timeText) {
     static const QRegularExpression dateRe(QStringLiteral("^(\\d{1,2})/(\\d{1,2})/(\\d{4})$"));
     static const QRegularExpression timeRe(QStringLiteral("^(\\d{1,2}):(\\d{2})$"));
     const QRegularExpressionMatch dm = dateRe.match(dateText.trimmed());
@@ -234,6 +234,10 @@ double TextUtils::reminderMs(const QString& dateText, const QString& timeText) c
     if (!when.isValid() || when.date().day() != day || when.date().month() != month) return -1;
     const double ms = double(when.toMSecsSinceEpoch());
     return ms > double(QDateTime::currentMSecsSinceEpoch()) ? ms : -1;
+}
+
+double TextUtils::reminderMs(const QString& dateText, const QString& timeText) const {
+    return parseReminderMs(dateText, timeText);
 }
 
 QString TextUtils::dueLabel(double ms, bool english) const {

@@ -59,71 +59,16 @@ Rectangle {
         id: convSelection
     }
 
-    readonly property string trimmedSearchQuery: TextUtils.trimmed(ZaloClient.conversationModel.searchQuery)
-    readonly property bool searching: root.trimmedSearchQuery !== ""
-    readonly property bool lookupEligible: root.searching && (ZaloClient.social.looksLikePhone(root.trimmedSearchQuery)
-                                                              || TextUtils.startsWith(root.trimmedSearchQuery, "@"))
-    property string searchTab: "chats"
-    property bool searchTabPicked: false
-    readonly property int searchChatCount: convList.count + ZaloClient.hiddenSearch.count
-    property bool pendingFirstHit: false
-
-    function openFirstPersonHit(): void {
-        if (root.lookupEligible && root.searchTabCount(root.searchTab) === 0
-            && !ZaloClient.sidebarLookupHasResult && !ZaloClient.sidebarLookupBusy) {
-            ZaloClient.lookupSidebarUser(root.trimmedSearchQuery);
-            return;
-        }
-        if (!root.searching || root.searchTab !== "people") {
-            root.pendingFirstHit = false;
-            return;
-        }
-        if (ZaloClient.openFirstPeopleHit()) {
-            root.pendingFirstHit = false;
-            searchInput.text = "";
-        } else {
-            root.pendingFirstHit = true;
-        }
+    SidebarSearchController {
+        id: sidebarSearch
+        client: ZaloClient
+        listCount: convList.count
+        onClearRequested: searchInput.text = ""
     }
-
-    Connections {
-        target: ZaloClient.peopleSearch
-        function onCountChanged(): void {
-            if (root.pendingFirstHit) root.openFirstPersonHit();
-        }
-    }
-
-    function searchTabCount(tab: string): int {
-        if (tab === "people") return ZaloClient.peopleSearch.count;
-        if (tab === "messages") return ZaloClient.messageSearch.count;
-        return root.searchChatCount;
-    }
-    function pickSearchTab(): void {
-        if (!root.searching) {
-            root.searchTab = "chats";
-            root.searchTabPicked = false;
-            return;
-        }
-        if (root.searchTabPicked || root.searchTabCount(root.searchTab) > 0) return;
-        if (root.searchTabCount("chats") > 0) root.searchTab = "chats";
-        else if (root.searchTabCount("people") > 0) root.searchTab = "people";
-        else if (root.searchTabCount("messages") > 0) root.searchTab = "messages";
-    }
-    onSearchingChanged: root.pickSearchTab()
-    Timer {
-        id: pickSearchTabTimer
-        interval: 0
-        onTriggered: root.pickSearchTab()
-    }
-    onSearchChatCountChanged: pickSearchTabTimer.restart()
-    Connections {
-        target: ZaloClient.peopleSearch
-        function onCountChanged(): void { pickSearchTabTimer.restart(); }
-    }
-    Connections {
-        target: ZaloClient.messageSearch
-        function onCountChanged(): void { pickSearchTabTimer.restart(); }
-    }
+    readonly property string trimmedSearchQuery: sidebarSearch.query
+    readonly property bool searching: sidebarSearch.searching
+    readonly property bool lookupEligible: sidebarSearch.lookupEligible
+    readonly property string searchTab: sidebarSearch.tab
 
     component ViewCategoryTab: LayerTab {
         id: ctab
@@ -141,7 +86,7 @@ Rectangle {
         property string tabKey: ""
         property string title: ""
         readonly property bool selected: root.searchTab === stab.tabKey
-        readonly property int hits: root.searchTabCount(stab.tabKey)
+        required property int hits
         objectName: "searchTab_" + stab.tabKey
         anchors.verticalCenter: searchTabRow.verticalCenter
         height: Theme.dp(28)
@@ -188,10 +133,7 @@ Rectangle {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                root.searchTab = stab.tabKey;
-                root.searchTabPicked = true;
-            }
+            onClicked: sidebarSearch.selectTab(stab.tabKey)
         }
     }
     component TabDivider: Rectangle {
@@ -267,43 +209,19 @@ Rectangle {
                         size: 7
                         color: Theme.badgeRed
                     }
-                    onTextEdited: root.pendingFirstHit = false
-                    function effectiveQuery(): string {
-                        return TextUtils.withPreedit(searchInput.text, searchInput.preeditText, searchInput.cursorPosition);
-                    }
+                    onTextEdited: sidebarSearch.cancelPendingHit()
                     function syncQuery(): void {
-                        const q = searchInput.effectiveQuery();
-                        ZaloClient.clearSidebarLookup();
-                        if (q === "") {
-                            searchDebounce.stop();
-                            ZaloClient.conversationModel.setSearchFilter("");
-                            ZaloClient.messageSearch.setQuery("");
-                            ZaloClient.peopleSearch.setQuery("");
-                            ZaloClient.hiddenSearch.setQuery("");
-                        } else {
-                            searchDebounce.restart();
-                        }
+                        sidebarSearch.setInput(searchInput.text, searchInput.preeditText, searchInput.cursorPosition);
                     }
                     onTextChanged: searchInput.syncQuery()
                     onPreeditTextChanged: searchInput.syncQuery()
-                    Keys.onReturnPressed: function(event: KeyEvent) { event.accepted = true; InputMethodControl.commit(); searchInput.syncQuery(); root.openFirstPersonHit(); }
-                    Keys.onEnterPressed: function(event: KeyEvent) { event.accepted = true; InputMethodControl.commit(); searchInput.syncQuery(); root.openFirstPersonHit(); }
+                    Keys.onReturnPressed: function(event: KeyEvent) { event.accepted = true; InputMethodControl.commit(); searchInput.syncQuery(); sidebarSearch.openFirstPersonHit(); }
+                    Keys.onEnterPressed: function(event: KeyEvent) { event.accepted = true; InputMethodControl.commit(); searchInput.syncQuery(); sidebarSearch.openFirstPersonHit(); }
                     Keys.onDownPressed: function(event: KeyEvent) {
                         if (!convList.visible || convList.count <= 0) { event.accepted = false; return; }
                         convList.forceActiveFocus();
                         if (ZaloClient.currentConversationId === "") convList.selectRow(0);
                         event.accepted = true;
-                    }
-                    Timer {
-                        id: searchDebounce
-                        interval: 150
-                        onTriggered: {
-                            const q = searchInput.effectiveQuery();
-                            ZaloClient.conversationModel.setSearchFilter(q);
-                            ZaloClient.messageSearch.setQuery(q);
-                            ZaloClient.peopleSearch.setQuery(q);
-                            ZaloClient.hiddenSearch.setQuery(q);
-                        }
                     }
                     onActiveFocusChanged: if (searchInput.activeFocus && ZaloClient.hiddenChats.hiddenUnread) ZaloClient.hiddenChats.dismissUnread()
                     Keys.onEscapePressed: { InputMethodControl.reset(); searchInput.text = ""; searchInput.focus = false; }
@@ -446,16 +364,19 @@ Rectangle {
                 SearchTab {
                     tabKey: "chats"
                     title: I18n.t("Trò chuyện", "Chats")
+                    hits: sidebarSearch.chatCount
                 }
 
                 SearchTab {
                     tabKey: "people"
                     title: I18n.t("Liên hệ & nhóm", "Contacts & groups")
+                    hits: sidebarSearch.peopleCount
                 }
 
                 SearchTab {
                     tabKey: "messages"
                     title: I18n.t("Tin nhắn", "Messages")
+                    hits: sidebarSearch.messageCount
                 }
             }
         }
@@ -1122,7 +1043,7 @@ Rectangle {
 
         Item {
             id: conversationEmptyArea
-            visible: root.searching ? root.searchTabCount(root.searchTab) === 0 : convList.count === 0
+            visible: root.searching ? sidebarSearch.tabHits === 0 : convList.count === 0
             Layout.fillWidth: true
             Layout.fillHeight: true
 

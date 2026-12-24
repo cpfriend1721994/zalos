@@ -29,8 +29,10 @@
 #include "views/bank_views.h"
 #include "views/business_views.h"
 #include "views/settings_views.h"
+#include "views/sidebar_search_views.h"
 #include "views/social_views.h"
 #include "views/media_views.h"
+#include "views/conversation_selection.h"
 #include "views/avatar_views.h"
 #include "views/chat_pin_views.h"
 #include "views/chat_reaction_views.h"
@@ -39,6 +41,7 @@
 #include "views/chat_composer_views.h"
 #include "views/chat_scroll_views.h"
 #include "views/chat_controller_views.h"
+#include "views/conversation_info_view.h"
 #include "views/message_extra_views.h"
 #include "platform/input_method_control.h"
 #include "platform/input_activity.h"
@@ -380,6 +383,12 @@ struct BusinessAutoReplyViewForeign {
     QML_UNCREATABLE("Read it from ZaloClient.business.autoReplies")
 };
 
+struct SidebarSearchControllerForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::SidebarSearchController)
+    QML_NAMED_ELEMENT(SidebarSearchController)
+};
+
 struct SocialMemberViewForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::SocialMemberView)
@@ -482,6 +491,17 @@ struct ImageViewerEntryForeign {
     QML_FOREIGN(Zalos::Core::Views::ImageViewerEntry)
     QML_NAMED_ELEMENT(ImageViewerEntry)
     QML_UNCREATABLE("Read it from ImageViewerEntries.items")
+};
+
+struct ImageViewerStateSingleton {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ImageViewerState)
+    QML_NAMED_ELEMENT(ImageViewerState)
+    QML_SINGLETON
+public:
+    static Zalos::Core::Views::ImageViewerState* create(QQmlEngine*, QJSEngine*) {
+        return new Zalos::Core::Views::ImageViewerState();
+    }
 };
 
 struct AvatarCompositeViewForeign {
@@ -589,6 +609,11 @@ struct ChatComposerViewForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::ChatComposerView)
     QML_NAMED_ELEMENT(ChatComposerView)
+};
+struct ChatSuggestControllerForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ChatSuggestController)
+    QML_NAMED_ELEMENT(ChatSuggestController)
 };
 struct ChatScrollPolicyForeign {
     Q_GADGET
@@ -710,6 +735,12 @@ struct FormatStateViewForeign {
     QML_NAMED_ELEMENT(FormatStateView)
 };
 
+struct ConversationInfoViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ConversationInfoView)
+    QML_NAMED_ELEMENT(ConversationInfoView)
+};
+
 struct MemberViewForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::MemberView)
@@ -798,6 +829,12 @@ struct SelectionSetForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Models::SelectionSet)
     QML_NAMED_ELEMENT(SelectionSet)
+};
+
+struct ConversationSelectionForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ConversationSelection)
+    QML_NAMED_ELEMENT(ConversationSelection)
 };
 
 struct ConversationSharedModelForeign {

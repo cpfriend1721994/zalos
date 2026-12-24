@@ -11,6 +11,8 @@
 
 namespace Zalos::Core::Platform {
 
+double parseReminderMs(const QString& dateText, const QString& timeText);
+
 class TextUtils : public QObject {
     Q_OBJECT
 

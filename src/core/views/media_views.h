@@ -221,6 +221,97 @@ private:
     PooledList<ImageViewerEntry> m_items;
 };
 
+class ImageViewerState : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool open READ isOpen NOTIFY openChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Views::ImageViewerEntries* entries READ entries CONSTANT FINAL)
+    Q_PROPERTY(QVariantList items READ items NOTIFY itemsChanged FINAL)
+    Q_PROPERTY(int index READ index WRITE setIndex NOTIFY indexChanged FINAL)
+    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
+    Q_PROPERTY(QString currentUrl READ currentUrl NOTIFY currentUrlChanged FINAL)
+    Q_PROPERTY(QString currentSenderName READ currentSenderName NOTIFY currentSenderNameChanged FINAL)
+    Q_PROPERTY(bool currentIsMine READ currentIsMine NOTIFY currentIsMineChanged FINAL)
+    Q_PROPERTY(double currentTs READ currentTs NOTIFY currentTsChanged FINAL)
+    Q_PROPERTY(bool currentIsVideo READ currentIsVideo NOTIFY currentIsVideoChanged FINAL)
+    Q_PROPERTY(bool currentIsAnimated READ currentIsAnimated NOTIFY currentIsAnimatedChanged FINAL)
+    Q_PROPERTY(bool selectionMode READ selectionMode NOTIFY selectionModeChanged FINAL)
+    Q_PROPERTY(bool composing READ composing NOTIFY composingChanged FINAL)
+    Q_PROPERTY(QList<int> selectedIndexes READ selectedIndexes NOTIFY selectedIndexesChanged FINAL)
+    Q_PROPERTY(int selectedCount READ selectedCount NOTIFY selectedIndexesChanged FINAL)
+
+public:
+    explicit ImageViewerState(QObject* parent = nullptr);
+    bool isOpen() const { return m_open; }
+    ImageViewerEntries* entries() const { return m_entries; }
+    QVariantList items() const { return m_entries->items(); }
+    int index() const { return m_index; }
+    void setIndex(int value);
+    int count() const { return m_count; }
+    QString currentUrl() const { return m_currentUrl; }
+    QString currentSenderName() const { return m_currentSenderName; }
+    bool currentIsMine() const { return m_currentIsMine; }
+    double currentTs() const { return m_currentTs; }
+    bool currentIsVideo() const { return m_currentIsVideo; }
+    bool currentIsAnimated() const { return m_currentIsAnimated; }
+    bool selectionMode() const { return m_selectionMode; }
+    bool composing() const { return m_composing; }
+    QList<int> selectedIndexes() const { return m_selectedIndexes; }
+    int selectedCount() const { return static_cast<int>(m_selectedIndexes.size()); }
+
+    Q_INVOKABLE bool isSelected(int row) const;
+    Q_INVOKABLE void toggleSelected(int row);
+    Q_INVOKABLE void selectAll();
+    Q_INVOKABLE void clearSelection();
+    Q_INVOKABLE void setSelectionMode(bool on);
+    Q_INVOKABLE void setComposingBackground(const QString& url);
+    Q_INVOKABLE void openDrawing(const QString& blankUrl);
+    Q_INVOKABLE void show(const QVariant& list, int start);
+    Q_INVOKABLE void close();
+
+signals:
+    void openChanged();
+    void itemsChanged();
+    void indexChanged();
+    void countChanged();
+    void currentUrlChanged();
+    void currentSenderNameChanged();
+    void currentIsMineChanged();
+    void currentTsChanged();
+    void currentIsVideoChanged();
+    void currentIsAnimatedChanged();
+    void selectionModeChanged();
+    void composingChanged();
+    void selectedIndexesChanged();
+    void drawingReady(const QString& filePath);
+
+private:
+    void showAt(int start);
+    void syncCurrent();
+    void setOpen(bool value);
+    void setComposing(bool value);
+    void setSelectedIndexes(const QList<int>& value);
+    void setCurrentUrl(const QString& value);
+    void setCurrentSenderName(const QString& value);
+    void setCurrentIsMine(bool value);
+    void setCurrentTs(double value);
+    void setCurrentIsVideo(bool value);
+    void setCurrentIsAnimated(bool value);
+
+    ImageViewerEntries* m_entries;
+    QList<int> m_selectedIndexes;
+    QString m_currentUrl;
+    QString m_currentSenderName;
+    double m_currentTs{0.0};
+    int m_index{0};
+    int m_count{0};
+    bool m_open{false};
+    bool m_currentIsMine{false};
+    bool m_currentIsVideo{false};
+    bool m_currentIsAnimated{false};
+    bool m_selectionMode{false};
+    bool m_composing{false};
+};
+
 class AnnotationStroke : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString type READ type NOTIFY changed FINAL)
