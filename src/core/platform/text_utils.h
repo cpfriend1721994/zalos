@@ -31,6 +31,7 @@ public:
     Q_INVOKABLE bool startsWith(const QString& text, const QString& prefix) const;
     Q_INVOKABLE bool contains(const QString& text, const QString& needle) const;
     Q_INVOKABLE QString substring(const QString& text, int from, int to) const;
+    Q_INVOKABLE QString withPreedit(const QString& text, const QString& preedit, int cursor) const;
     Q_INVOKABLE QString upper(const QString& text) const;
     Q_INVOKABLE QString numberText(double value) const;
     Q_INVOKABLE QString padTwo(int value) const;

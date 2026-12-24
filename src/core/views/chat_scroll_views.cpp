@@ -204,4 +204,48 @@ int ChatScrollPolicy::rowAfterReset() const {
     return added;
 }
 
+ChatRevealFlow::ChatRevealFlow(QObject* parent) : QObject(parent) {}
+
+void ChatRevealFlow::start(int kind, const QString& msgId, const QString& cliMsgId, int after) {
+    m_kind = kind;
+    m_msgId = msgId;
+    m_cliMsgId = cliMsgId;
+    m_after = after;
+    emit requested(msgId);
+}
+
+void ChatRevealFlow::beginReactionWalk() {
+    m_reactionBudget = kReactionSkips;
+    emit nextReactionNeeded();
+}
+
+void ChatRevealFlow::setModel(Models::MessageModel* model) {
+    if (m_model == model) return;
+    m_model = model;
+    emit modelChanged();
+}
+
+void ChatRevealFlow::finish(const QString& msgId) {
+    const int row = m_model ? m_model->rowOfMessage(msgId) : -1;
+    resolve(msgId, row, row >= 0 ? m_model->messageIdAt(row) : QString());
+}
+
+void ChatRevealFlow::resolve(const QString& msgId, int row, const QString& rowMsgId) {
+    if (m_kind == None || msgId != m_msgId) return;
+    if (row < 0 && m_kind == Jump && !m_cliMsgId.isEmpty()) {
+        m_msgId = std::exchange(m_cliMsgId, QString());
+        emit requested(m_msgId);
+        return;
+    }
+    const int kind = std::exchange(m_kind, int(None));
+    if (row >= 0) {
+        emit shown(row, rowMsgId.isEmpty() ? msgId : rowMsgId, kind, kind == Jump ? m_after : int(Stay));
+    } else if (kind == Jump) {
+        emit missing();
+    } else if (kind == Reaction && m_reactionBudget > 0) {
+        --m_reactionBudget;
+        emit nextReactionNeeded();
+    }
+}
+
 }

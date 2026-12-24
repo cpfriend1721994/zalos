@@ -2,6 +2,7 @@
 #include <QTest>
 #include "views/chat_scroll_views.h"
 
+using Zalos::Core::Views::ChatRevealFlow;
 using Zalos::Core::Views::ChatScrollPolicy;
 
 namespace {
@@ -30,7 +31,62 @@ private slots:
     void markerAndResetRows();
     void revealSettlesOnlyWhileIdle();
     void userScrollCancelsReveal();
+    void revealFallsBackToClientIdOnce();
+    void revealReportsKindAndIgnoresStaleReplies();
+    void reactionWalkStopsAtBudget();
 };
+
+void TestChatScrollPolicy::revealFallsBackToClientIdOnce()
+{
+    ChatRevealFlow flow;
+    QSignalSpy requested(&flow, &ChatRevealFlow::requested);
+    QSignalSpy missing(&flow, &ChatRevealFlow::missing);
+    QSignalSpy shown(&flow, &ChatRevealFlow::shown);
+    flow.start(ChatRevealFlow::Jump, "m1", "c1", ChatRevealFlow::ClosePin);
+    flow.resolve("m1", -1, QString());
+    QCOMPARE(requested.count(), 2);
+    QCOMPARE(requested.at(1).at(0).toString(), QString("c1"));
+    flow.resolve("c1", 7, "m1-row");
+    QCOMPARE(shown.count(), 1);
+    QCOMPARE(shown.at(0), (QVariantList{7, QString("m1-row"), int(ChatRevealFlow::Jump), int(ChatRevealFlow::ClosePin)}));
+    flow.start(ChatRevealFlow::Jump, "m2", "c2");
+    flow.resolve("m2", -1, QString());
+    flow.resolve("c2", -1, QString());
+    QCOMPARE(missing.count(), 1);
+    QCOMPARE(requested.count(), 4);
+}
+
+void TestChatScrollPolicy::revealReportsKindAndIgnoresStaleReplies()
+{
+    ChatRevealFlow flow;
+    QSignalSpy shown(&flow, &ChatRevealFlow::shown);
+    QSignalSpy missing(&flow, &ChatRevealFlow::missing);
+    flow.resolve("m1", 3, "m1");
+    flow.start(ChatRevealFlow::Search, "m1");
+    flow.start(ChatRevealFlow::Found, "m2", QString(), ChatRevealFlow::ClosePin);
+    flow.resolve("m1", 3, "m1");
+    QCOMPARE(shown.count(), 0);
+    flow.resolve("m2", 4, QString());
+    QCOMPARE(shown.at(0), (QVariantList{4, QString("m2"), int(ChatRevealFlow::Found), int(ChatRevealFlow::Stay)}));
+    flow.resolve("m2", 4, "m2");
+    QCOMPARE(shown.count(), 1);
+    flow.start(ChatRevealFlow::Search, "m3");
+    flow.resolve("m3", -1, QString());
+    QCOMPARE(missing.count(), 0);
+}
+
+void TestChatScrollPolicy::reactionWalkStopsAtBudget()
+{
+    ChatRevealFlow flow;
+    int steps = 0;
+    connect(&flow, &ChatRevealFlow::nextReactionNeeded, &flow, [&] {
+        ++steps;
+        flow.start(ChatRevealFlow::Reaction, QString::number(steps));
+    });
+    connect(&flow, &ChatRevealFlow::requested, &flow, [&](const QString& id) { flow.resolve(id, -1, QString()); });
+    flow.beginReactionWalk();
+    QCOMPARE(steps, 1 + ChatRevealFlow::kReactionSkips);
+}
 
 void TestChatScrollPolicy::stickFollowsEndAndReleasesOnScrollUp()
 {

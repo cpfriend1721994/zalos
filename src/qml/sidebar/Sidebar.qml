@@ -269,9 +269,7 @@ Rectangle {
                     }
                     onTextEdited: root.pendingFirstHit = false
                     function effectiveQuery(): string {
-                        if (!searchInput.preeditText || searchInput.preeditText === "") return searchInput.text;
-                        const pos = Math.max(0, Math.min(searchInput.cursorPosition, searchInput.length));
-                        return TextUtils.substring(searchInput.text, 0, pos) + searchInput.preeditText + TextUtils.substring(searchInput.text, pos, searchInput.length);
+                        return TextUtils.withPreedit(searchInput.text, searchInput.preeditText, searchInput.cursorPosition);
                     }
                     function syncQuery(): void {
                         const q = searchInput.effectiveQuery();
@@ -1190,13 +1188,9 @@ Rectangle {
         id: markAllReadDialog
         objectName: "markAllReadDialog"
         title: I18n.t("Đánh dấu đã đọc?", "Mark as read?")
+        message: I18n.t("Mọi tin nhắn trong danh sách đang hiển thị sẽ được đánh dấu là đã đọc.",
+                        "All messages in the conversations shown will be marked as read.")
         okText: I18n.t("Đánh dấu", "Mark")
-        ZText {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: I18n.t("Mọi tin nhắn trong danh sách đang hiển thị sẽ được đánh dấu là đã đọc.",
-                         "All messages in the conversations shown will be marked as read.")
-        }
         onAccepted: ZaloClient.markAllConversationsRead()
     }
 

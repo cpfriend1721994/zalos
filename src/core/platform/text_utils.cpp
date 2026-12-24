@@ -107,6 +107,11 @@ bool TextUtils::contains(const QString& text, const QString& needle) const {
     return text.contains(needle);
 }
 
+QString TextUtils::withPreedit(const QString& text, const QString& preedit, int cursor) const {
+    QString out = text;
+    return out.insert(qBound(0, cursor, int(text.size())), preedit);
+}
+
 QString TextUtils::substring(const QString& text, int from, int to) const {
     const int size = int(text.size());
     int a = qBound(0, from, size);

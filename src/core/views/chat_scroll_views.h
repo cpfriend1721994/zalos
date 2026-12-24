@@ -1,6 +1,9 @@
 #pragma once
 
 #include <QObject>
+#include <QPointer>
+
+#include "../models/message_model.h"
 
 namespace Zalos::Core::Views {
 
@@ -108,6 +111,42 @@ private:
     int m_newBelow{0};
     int m_revealRow{-1};
     int m_revealSettles{0};
+};
+
+class ChatRevealFlow : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(Zalos::Core::Models::MessageModel* model READ model WRITE setModel NOTIFY modelChanged FINAL)
+
+public:
+    enum Kind { None = 0, Jump = 1, Search = 2, Found = 3, Reaction = 4, ReactionJump = 5 };
+    Q_ENUM(Kind)
+    enum After { Stay = 0, ClosePin = 1, CollapsePin = 2 };
+    Q_ENUM(After)
+    static constexpr int kReactionSkips = 20;
+
+    explicit ChatRevealFlow(QObject* parent = nullptr);
+    Models::MessageModel* model() const { return m_model.data(); }
+    void setModel(Models::MessageModel* model);
+
+    Q_INVOKABLE void start(int kind, const QString& msgId, const QString& cliMsgId = QString(), int after = Stay);
+    Q_INVOKABLE void beginReactionWalk();
+    Q_INVOKABLE void finish(const QString& msgId);
+    void resolve(const QString& msgId, int row, const QString& rowMsgId);
+
+signals:
+    void modelChanged();
+    void requested(const QString& msgId);
+    void shown(int row, const QString& msgId, int kind, int after);
+    void missing();
+    void nextReactionNeeded();
+
+private:
+    QPointer<Models::MessageModel> m_model;
+    int m_kind{None};
+    int m_after{Stay};
+    int m_reactionBudget{0};
+    QString m_msgId;
+    QString m_cliMsgId;
 };
 
 }

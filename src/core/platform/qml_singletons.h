@@ -595,6 +595,12 @@ struct ChatScrollPolicyForeign {
     QML_FOREIGN(Zalos::Core::Views::ChatScrollPolicy)
     QML_NAMED_ELEMENT(ChatScrollPolicy)
 };
+
+struct ChatRevealFlowForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ChatRevealFlow)
+    QML_NAMED_ELEMENT(ChatRevealFlow)
+};
 struct DraftAttachmentModelForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::DraftAttachmentModel)
