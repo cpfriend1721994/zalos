@@ -38,6 +38,7 @@ public:
 
     std::atomic<double> gapMax{0.0};
     std::atomic<int> gaps{0};
+    std::atomic<int> frames{0};
     std::shared_ptr<ClipGuard> guard;
 
 private:
@@ -64,6 +65,8 @@ public:
     ~Processing();
     bool start(const MaybeName& mic, const MaybeName& speaker);
     void stop();
+    bool setNoiseSuppression(bool on);
+    bool noiseSuppression() const { return m_noiseSuppression; }
     const std::string& tag() const { return m_tag; }
     const std::string& source() const { return m_source; }
     const std::string& sink() const { return m_sink; }

@@ -266,6 +266,46 @@ private slots:
         QCOMPARE(*parseSchedPolicy(stat), 2);
     }
 
+    void noiseSuppressionChangesProcessingOnlyOnce() {
+        Processing proc(true, false, false);
+        QVERIFY(!proc.noiseSuppression());
+        QVERIFY(!proc.setNoiseSuppression(false));
+        QVERIFY(proc.setNoiseSuppression(true));
+        QVERIFY(!proc.setNoiseSuppression(true));
+        QVERIFY(proc.noiseSuppression());
+        const std::string conf = ecConfig("zcall_ec_9", std::nullopt, std::nullopt, true, proc.noiseSuppression(), false);
+        QVERIFY(conf.find("webrtc.noise_suppression = true") != std::string::npos);
+    }
+
+    void diagRunsExternalToolsOnlyOnTrouble() {
+        DiagSignals healthy;
+        healthy.playoutTicks = 500;
+        healthy.hasMic = true;
+        healthy.micFrames = 500;
+        QVERIFY(diagProblem(healthy).empty());
+        DiagSignals s = healthy;
+        s.underruns = kDiagUnderrunAlarm - 1;
+        QVERIFY(diagProblem(s).empty());
+        s.underruns = kDiagUnderrunAlarm;
+        QCOMPARE(QString::fromStdString(diagProblem(s)), QStringLiteral("underrun"));
+        s = healthy;
+        s.playoutTicks = kDiagMinTicks - 1;
+        QCOMPARE(QString::fromStdString(diagProblem(s)), QStringLiteral("playout stall"));
+        s = healthy;
+        s.micGapSec = kDiagMicGapAlarmSec;
+        QCOMPARE(QString::fromStdString(diagProblem(s)), QStringLiteral("mic gap"));
+        s.micFrames = 0;
+        QCOMPARE(QString::fromStdString(diagProblem(s)), QStringLiteral("mic silent"));
+        s.hasMic = false;
+        QVERIFY(diagProblem(s).empty());
+
+        QVERIFY(!diagRunTools(false, false, 1000.0, std::nullopt));
+        QVERIFY(diagRunTools(false, true, 1000.0, std::nullopt));
+        QVERIFY(!diagRunTools(false, true, 1000.0 + kDiagToolsGapSec - 1, 1000.0));
+        QVERIFY(diagRunTools(false, true, 1000.0 + kDiagToolsGapSec, 1000.0));
+        QVERIFY(diagRunTools(true, false, 1001.0, 1000.0));
+    }
+
     void echoCancelConfigMatchesTemplate() {
         const std::string conf = ecConfig("zcall_ec_9", std::string("alsa_input.mic"), std::nullopt, true, false, false);
         QVERIFY(conf.find("node.name = \"zcall_ec_9.capture\" node.passive = true node.force-quantum = 256 target.object = \"alsa_input.mic\" }") != std::string::npos);

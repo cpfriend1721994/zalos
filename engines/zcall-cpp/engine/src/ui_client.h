@@ -29,6 +29,7 @@ public:
     void setPlainMedia(bool on) override;
     void micVolume(int pct) override;
     void micAutoGain(bool on) override;
+    void noiseSuppressionAvailable(bool available) override;
     void micLevel(int level) override;
     void peer(bool camOff, bool muted, bool sharing) override;
     void setCameraEncode(const QJsonObject& p) override;

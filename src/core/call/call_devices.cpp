@@ -39,6 +39,8 @@ CallDevices::CallDevices(QObject* parent) : QObject(parent) {
     m_selectedMicId = AppSettings::readString(QStringLiteral("call/micDevice"));
     m_selectedSpeakerId = AppSettings::readString(QStringLiteral("call/speakerDevice"));
     m_selectedCameraId = AppSettings::readString(QStringLiteral("call/cameraDevice"));
+    m_noiseSuppression = AppSettings::readBool(QStringLiteral("call/noiseSuppression"),
+                                               qEnvironmentVariable("ZCALL_NOISE_SUPPRESSION") == QLatin1String("1"));
     m_micVolumeTimer = new QTimer(this);
     m_micVolumeTimer->setSingleShot(true);
     m_micVolumeTimer->setInterval(50);
@@ -50,6 +52,7 @@ void CallDevices::sendSelection() {
         emit engineAction({{"action", "device"}, {"kind", "mic"}, {"id", m_selectedMicId}});
     if (!m_selectedSpeakerId.isEmpty())
         emit engineAction({{"action", "device"}, {"kind", "speaker"}, {"id", m_selectedSpeakerId}});
+    emit engineAction({{"action", "noiseSuppression"}, {"on", m_noiseSuppression}});
 }
 
 void CallDevices::applyEngineState(const QJsonObject& state) {
@@ -65,6 +68,11 @@ void CallDevices::applyEngineState(const QJsonObject& state) {
         different = different || autoGain.toBool() != m_micAutoGain;
         m_micAutoGain = autoGain.toBool();
     }
+    const QJsonValue noiseAvailable = state.value("noiseSuppressionAvailable");
+    if (noiseAvailable.isBool()) {
+        different = different || noiseAvailable.toBool() != m_noiseSuppressionAvailable;
+        m_noiseSuppressionAvailable = noiseAvailable.toBool();
+    }
     if (different) emit micChanged();
 }
 
@@ -79,6 +87,7 @@ void CallDevices::resetMic() {
     m_micLevel = 60;
     m_micVolume = 100;
     m_micAutoGain = true;
+    m_noiseSuppressionAvailable = true;
     emit micChanged();
 }
 
@@ -222,6 +231,14 @@ void CallDevices::setMicAutoGain(bool on) {
         emit micChanged();
     }
     emit engineAction({{"action", "micAutoGain"}, {"on", on}});
+}
+
+void CallDevices::setNoiseSuppression(bool on) {
+    if (!m_noiseSuppressionAvailable || m_noiseSuppression == on) return;
+    m_noiseSuppression = on;
+    AppSettings::writeBool(QStringLiteral("call/noiseSuppression"), on);
+    emit micChanged();
+    emit engineAction({{"action", "noiseSuppression"}, {"on", on}});
 }
 
 }

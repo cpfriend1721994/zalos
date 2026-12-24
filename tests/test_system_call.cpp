@@ -1,5 +1,6 @@
 #include "test_system_support.h"
 #include "test_settle.h"
+#include "core/platform/app_settings.h"
 #include "core/platform/vulkan_probe.h"
 #include "network/error_catalog.h"
 #include <QRandomGenerator>
@@ -196,6 +197,37 @@ private slots:
         QCOMPARE(bridge.devices()->idAt(QStringLiteral("mic"), 3), QString());
         QCOMPARE(bridge.devices()->idAt(QStringLiteral("speaker"), 1), QStringLiteral("spk-a"));
         QVERIFY(bridge.devices()->revision() > 0);
+    }
+
+    void testCallNoiseSuppressionPersistsAndReachesEngine() {
+        using Zalos::Core::Call::CallBridge;
+        const QString key = QStringLiteral("call/noiseSuppression");
+        Zalos::Core::Platform::AppSettings::removeKey(key);
+        qunsetenv("ZCALL_NOISE_SUPPRESSION");
+        const auto action = [](bool on) { return QJsonObject{{"action", "noiseSuppression"}, {"on", on}}; };
+        CallBridge bridge(nullptr);
+        bridge.recordUiActionsForTesting();
+        auto* devices = bridge.devices();
+        QVERIFY(!devices->noiseSuppression());
+        devices->sendSelection();
+        QCOMPARE(bridge.sentUiActionsForTesting().last(), action(false));
+        devices->setNoiseSuppression(true);
+        QCOMPARE(bridge.sentUiActionsForTesting().last(), action(true));
+        CallBridge reopened(nullptr);
+        QVERIFY(reopened.devices()->noiseSuppression());
+
+        bridge.injectUiLineForTesting(R"({"type":"state","phase":"connected","noiseSuppressionAvailable":false})");
+        QVERIFY(!devices->noiseSuppressionAvailable());
+        const qsizetype sent = bridge.sentUiActionsForTesting().size();
+        devices->setNoiseSuppression(false);
+        QCOMPARE(bridge.sentUiActionsForTesting().size(), sent);
+        QVERIFY(devices->noiseSuppression());
+        devices->resetMic();
+        QVERIFY(devices->noiseSuppressionAvailable());
+        devices->setNoiseSuppression(false);
+        QCOMPARE(bridge.sentUiActionsForTesting().last(), action(false));
+        QVERIFY(!Zalos::Core::Platform::AppSettings::readBool(key, true));
+        Zalos::Core::Platform::AppSettings::removeKey(key);
     }
 
     void testCallBridgeFraming() {

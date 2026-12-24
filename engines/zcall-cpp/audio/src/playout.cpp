@@ -140,10 +140,12 @@ Playout::DiagPeriod Playout::takeDiagPeriod() {
     d.devMin = m_devMin;
     d.devMax = m_devMax;
     d.mixMax = m_mixMax;
+    d.ticks = m_periodTicks;
     d.buffers = m_buffers;
     m_devMin.reset();
     m_devMax.reset();
     m_mixMax = 0;
+    m_periodTicks = 0;
     return d;
 }
 
@@ -177,6 +179,7 @@ void Playout::clockLoop() {
         {
             std::lock_guard<std::mutex> lock(m_diagLock);
             m_mixMax = std::max(m_mixMax, mixTime);
+            ++m_periodTicks;
             if (latency) {
                 m_devMin = m_devMin ? std::min(*m_devMin, *latency) : *latency;
                 m_devMax = m_devMax ? std::max(*m_devMax, *latency) : *latency;

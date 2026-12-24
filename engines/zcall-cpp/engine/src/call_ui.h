@@ -58,6 +58,7 @@ public:
     virtual void uiDevice(const QString& kind, const QString& name) = 0;
     virtual void uiMicVolume(double pct) = 0;
     virtual void uiMicAutoGain(bool) {}
+    virtual void uiNoiseSuppression(bool) {}
     virtual void uiScreen(bool on) = 0;
     virtual void uiNeedKey(const QString& why, const QJsonValue& src) = 0;
     virtual void uiTile(uint32_t src, double width) = 0;
@@ -85,6 +86,7 @@ public:
     virtual void setPlainMedia(bool) {}
     virtual void micVolume(int) {}
     virtual void micAutoGain(bool) {}
+    virtual void noiseSuppressionAvailable(bool) {}
     virtual void micLevel(int) {}
     virtual void peer(bool, bool, bool) {}
     virtual void setCameraEncode(const QJsonObject&) {}

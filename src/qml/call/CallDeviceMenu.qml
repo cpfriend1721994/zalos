@@ -78,6 +78,32 @@ ZSurface {
 
             RowLayout {
                 Layout.fillWidth: true
+                spacing: Theme.dp(8)
+                ZText {
+                    Layout.fillWidth: true
+                    text: I18n.t("Khử tiếng ồn", "Noise suppression")
+                    font.pixelSize: Theme.fontSmall
+                }
+                ZSwitch {
+                    objectName: "callNoiseSuppressionToggle"
+                    enabled: ZaloClient.calls.devices.noiseSuppressionAvailable
+                    checked: ZaloClient.calls.devices.noiseSuppressionAvailable && ZaloClient.calls.devices.noiseSuppression
+                    onToggled: function(value: bool) { ZaloClient.calls.devices.setNoiseSuppression(value); }
+                }
+            }
+
+            ZText {
+                objectName: "callNoiseSuppressionHint"
+                visible: !ZaloClient.calls.devices.noiseSuppressionAvailable
+                Layout.fillWidth: true
+                text: I18n.t("Không khử được tiếng ồn với thiết lập âm thanh hiện tại", "Noise suppression is not available with the current audio setup")
+                wrapMode: Text.Wrap
+                color: ThemeManager.secondaryTextColor
+                font.pixelSize: Theme.fontCaption
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
                 Layout.topMargin: Theme.dp(4)
                 spacing: Theme.dp(8)
                 ZText {

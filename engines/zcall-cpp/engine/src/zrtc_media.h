@@ -12,6 +12,7 @@
 #include <QObject>
 #include <QPointer>
 #include <QProcess>
+#include <QProcessEnvironment>
 #include <QSet>
 #include <QTimer>
 #include <QUdpSocket>
@@ -98,6 +99,8 @@ private:
     std::deque<uint32_t> m_order;
 };
 
+QProcessEnvironment audioProcessEnvironment(QProcessEnvironment base, std::optional<bool> noiseSuppression);
+
 class ZrtcMedia : public QObject, public MediaBackend {
     Q_OBJECT
 
@@ -119,6 +122,7 @@ public:
     void setDevice(const QString& kind, const QString& name) override;
     void setMicVolume(double pct) override;
     void setMicAutoGain(bool on) override;
+    void setNoiseSuppression(bool on) override;
     void setSpeaker(bool off) override;
     void sendVideoFrame(const OutVideoFrame& f) override;
     void setGroupCamera(bool on) override;
@@ -253,6 +257,7 @@ private:
     bool m_muted{false};
     bool m_speakerOff{false};
     bool m_micAutoGain{true};
+    std::optional<bool> m_noiseSuppression;
     bool m_plainMedia{false};
     NegotiatedParams m_params;
     std::optional<GroupVideoPlan> m_plan;

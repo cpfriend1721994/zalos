@@ -50,6 +50,20 @@ private slots:
         QCOMPARE(p.pending(), size_t(0));
     }
 
+    void noiseSuppressionCommandParses() {
+        InParser p;
+        const uint8_t data[] = {'N', 1, 'N', 0};
+        p.feed(data, sizeof data);
+        InMessage m;
+        QVERIFY(p.next(m));
+        QCOMPARE(int(m.kind), int(InMessage::Kind::NoiseSuppression));
+        QVERIFY(m.on);
+        QVERIFY(p.next(m));
+        QCOMPARE(int(m.kind), int(InMessage::Kind::NoiseSuppression));
+        QVERIFY(!m.on);
+        QCOMPARE(p.pending(), size_t(0));
+    }
+
     void partialFrameWaits() {
         InParser p;
         auto f = encodeInFrame(7, 9, std::vector<uint8_t>(300, 0x55));

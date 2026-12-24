@@ -154,6 +154,13 @@ void RocTracker::update(uint16_t seq, uint32_t r) {
     }
 }
 
+QProcessEnvironment audioProcessEnvironment(QProcessEnvironment base, std::optional<bool> noiseSuppression) {
+    if (noiseSuppression) {
+        base.insert(QStringLiteral("ZCALL_NOISE_SUPPRESSION"), *noiseSuppression ? QStringLiteral("1") : QStringLiteral("0"));
+    }
+    return base;
+}
+
 ZrtcMedia::ZrtcMedia(bool sendUdp, QObject* parent) : QObject(parent), m_sendUdpEnabled(sendUdp) {
     m_mic = QString();
     m_localIpSig = localIpSig();
@@ -807,6 +814,11 @@ void ZrtcMedia::setMicAutoGain(bool on) {
     if (m_audio) m_audio->write(QByteArray(1, char(0x41)) + QByteArray(1, char(on ? 1 : 0)));
 }
 
+void ZrtcMedia::setNoiseSuppression(bool on) {
+    m_noiseSuppression = on;
+    if (m_audio) m_audio->write(QByteArray(1, char(0x4e)) + QByteArray(1, char(on ? 1 : 0)));
+}
+
 void ZrtcMedia::setSpeaker(bool off) {
     m_speakerOff = off;
     if (m_audio) m_audio->write(QByteArray(1, char(0x53)) + QByteArray(1, char(off ? 1 : 0)));
@@ -885,6 +897,7 @@ void ZrtcMedia::startAudio() {
     stopAudio();
     m_audio = new QProcess(this);
     m_audio->setProcessChannelMode(QProcess::SeparateChannels);
+    m_audio->setProcessEnvironment(audioProcessEnvironment(QProcessEnvironment::systemEnvironment(), m_noiseSuppression));
     QProcess* proc = m_audio;
     connect(proc, &QProcess::readyReadStandardOutput, this, &ZrtcMedia::onAudioStdout);
     connect(proc, &QProcess::errorOccurred, this, [this, proc](QProcess::ProcessError err) {
@@ -946,6 +959,7 @@ void ZrtcMedia::onAudioStderr() {
         static const QRegularExpression vol(QStringLiteral("^\\[audio-io\\] mic volume: (\\d+)%"));
         static const QRegularExpression mode(QStringLiteral("^\\[audio-io\\] mic mode: (auto|manual)\\b"));
         static const QRegularExpression resumed(QStringLiteral("^\\[audio-io\\] mic: capture resumed\\b"));
+        static const QRegularExpression noise(QStringLiteral("^\\[audio-io\\] noise suppression: (available|unavailable)\\b"));
         const auto fm = fault.match(line);
         if (fm.hasMatch() && m_listener) m_listener->mediaAudioFault(fm.captured(1));
         if (resumed.match(line).hasMatch() && m_listener) m_listener->mediaAudioRecovered(QStringLiteral("mic"));
@@ -956,6 +970,8 @@ void ZrtcMedia::onAudioStderr() {
             m_micAutoGain = mm.captured(1) == QLatin1String("auto");
             if (m_listener) m_listener->mediaMicAutoGain(m_micAutoGain);
         }
+        const auto nm = noise.match(line);
+        if (nm.hasMatch() && m_listener) m_listener->mediaNoiseSuppressionAvailable(nm.captured(1) == QLatin1String("available"));
     }
 }
 

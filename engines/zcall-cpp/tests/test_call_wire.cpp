@@ -110,6 +110,16 @@ class TestCallWire : public QObject {
     Q_OBJECT
 
 private Q_SLOTS:
+    void noiseSuppressionChoiceReachesAudioProcess() {
+        const QString name = QStringLiteral("ZCALL_NOISE_SUPPRESSION");
+        QProcessEnvironment base;
+        QVERIFY(!audioProcessEnvironment(base, std::nullopt).contains(name));
+        QCOMPARE(audioProcessEnvironment(base, true).value(name), QStringLiteral("1"));
+        base.insert(name, QStringLiteral("1"));
+        QCOMPARE(audioProcessEnvironment(base, false).value(name), QStringLiteral("0"));
+        QCOMPARE(audioProcessEnvironment(base, std::nullopt).value(name), QStringLiteral("1"));
+    }
+
     void groupVideoQualityFollowsTileWidth() {
         const QVector<VidLayer> layers{{0, 150, 320, 180},  {1, 100, 320, 180},  {3, 400, 640, 360},
                                        {4, 300, 640, 360},  {6, 1200, 1280, 720}, {7, 900, 1280, 720}};

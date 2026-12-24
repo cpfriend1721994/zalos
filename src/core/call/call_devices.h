@@ -21,6 +21,8 @@ class CallDevices : public QObject {
     Q_PROPERTY(int micVolume READ micVolume NOTIFY micChanged FINAL)
     Q_PROPERTY(bool micAutoGain READ micAutoGain NOTIFY micChanged FINAL)
     Q_PROPERTY(int micLevel READ micLevel NOTIFY micChanged FINAL)
+    Q_PROPERTY(bool noiseSuppression READ noiseSuppression NOTIFY micChanged FINAL)
+    Q_PROPERTY(bool noiseSuppressionAvailable READ noiseSuppressionAvailable NOTIFY micChanged FINAL)
     Q_PROPERTY(QString selectedMicId READ selectedMicId NOTIFY changed FINAL)
     Q_PROPERTY(QString selectedSpeakerId READ selectedSpeakerId NOTIFY changed FINAL)
     Q_PROPERTY(QString selectedCameraId READ selectedCameraId NOTIFY changed FINAL)
@@ -32,6 +34,8 @@ public:
     int micVolume() const { return m_micVolume; }
     bool micAutoGain() const { return m_micAutoGain; }
     int micLevel() const { return m_micLevel; }
+    bool noiseSuppression() const { return m_noiseSuppression; }
+    bool noiseSuppressionAvailable() const { return m_noiseSuppressionAvailable; }
     QString selectedMicId() const { return m_selectedMicId; }
     QString selectedSpeakerId() const { return m_selectedSpeakerId; }
     QString selectedCameraId() const { return m_selectedCameraId; }
@@ -45,6 +49,7 @@ public:
     Q_INVOKABLE void selectCameraDevice(const QString& id);
     Q_INVOKABLE void setMicVolume(int pct);
     Q_INVOKABLE void setMicAutoGain(bool on);
+    Q_INVOKABLE void setNoiseSuppression(bool on);
 
     void sendSelection();
     void applyEngineState(const QJsonObject& state);
@@ -80,6 +85,8 @@ private:
     QString m_selectedCameraId;
     int m_micVolume{100};
     bool m_micAutoGain{true};
+    bool m_noiseSuppression{false};
+    bool m_noiseSuppressionAvailable{true};
     int m_micLevel{60};
     int m_micVolumeRequested{-1};
     QTimer* m_micVolumeTimer{nullptr};

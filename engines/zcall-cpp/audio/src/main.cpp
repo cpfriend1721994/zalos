@@ -36,6 +36,7 @@ using namespace zcall::audio;
 namespace {
 
 constexpr int kVolumeKey = 1;
+constexpr int kNoiseKey = 2;
 constexpr std::chrono::milliseconds kMicRetry{200};
 constexpr int kMicRecoverEvery = 5;
 constexpr double kMixJoinSec = 1.0;
@@ -195,6 +196,10 @@ int main(int argc, char** argv) {
     };
     SerialWorker worker;
     bool processed = startProcessing();
+    auto reportProcessing = [&] {
+        logLine(std::string("noise suppression: ") + (processed && !args.noNs ? "available" : "unavailable"));
+    };
+    reportProcessing();
     if (pulse) worker.post(pipewireRealtime);
     const MaybeName speakerName = processed ? MaybeName(proc->sink()) : chosenSpeaker;
 
@@ -231,6 +236,13 @@ int main(int argc, char** argv) {
                                 mic ? mic->guard : nullptr,
                                 std::function<bool()>([&playout] { return playout.farActive(); }), &opusLoss);
     }
+    auto restartProcessing = [&] {
+        processed = startProcessing();
+        reportProcessing();
+        switchSpeaker(*sink, processed ? MaybeName(proc->sink()) : chosenSpeaker);
+        if (processed && dynamic_cast<PulseOut*>(sink.get())) primePlayback(*sink);
+        if (mic) mic->switchTo(processed ? MaybeName(proc->source()) : chosenMic);
+    };
     std::unique_ptr<Diag> diag;
     if (pulse && envNot("ZCALL_AUDIO_DIAG", "0")) {
         diag = std::make_unique<Diag>(playout, mic.get(), proc ? proc->tag() : std::string("zcall_ec_"));
@@ -272,6 +284,15 @@ int main(int argc, char** argv) {
             case InMessage::Kind::Loss:
                 opusLoss.store(msg.value);
                 break;
+            case InMessage::Kind::NoiseSuppression: {
+                const bool want = msg.on && !args.noNs;
+                worker.post([&, want] {
+                    if (!proc || !proc->setNoiseSuppression(want)) return;
+                    logLine(want ? "noise suppression on" : "noise suppression off");
+                    if (processed) restartProcessing();
+                }, kNoiseKey);
+                break;
+            }
             case InMessage::Kind::Mute:
                 muted.store(msg.on);
                 logLine(msg.on ? "mute" : "unmute");
@@ -295,10 +316,7 @@ int main(int argc, char** argv) {
                         chosenSpeaker = present(name, "sinks");
                     }
                     if (processed) {
-                        processed = startProcessing();
-                        switchSpeaker(*sink, processed ? MaybeName(proc->sink()) : chosenSpeaker);
-                        if (processed && dynamic_cast<PulseOut*>(sink.get())) primePlayback(*sink);
-                        if (mic) mic->switchTo(processed ? MaybeName(proc->source()) : chosenMic);
+                        restartProcessing();
                     } else if (which == 'i' && mic) {
                         mic->switchTo(chosenMic);
                     } else if (which == 'o') {

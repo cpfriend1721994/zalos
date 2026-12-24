@@ -352,6 +352,7 @@ bool Mic::nextFrame(int16_t* out) {
             return false;
         }
         if (m_faulted.exchange(false)) logLine("mic: capture resumed");
+        frames.fetch_add(1);
         return true;
     }
 }
@@ -379,6 +380,12 @@ Processing::Processing(bool highPass, bool noiseSuppression, bool voiceDetection
 }
 
 Processing::~Processing() { stop(); }
+
+bool Processing::setNoiseSuppression(bool on) {
+    if (m_noiseSuppression == on) return false;
+    m_noiseSuppression = on;
+    return true;
+}
 
 bool Processing::start(const MaybeName& mic, const MaybeName& speaker) {
     stop();

@@ -178,6 +178,14 @@ void ElectronCallUi::micAutoGain(bool on) {
     send(msg);
 }
 
+void ElectronCallUi::noiseSuppressionAvailable(bool available) {
+    if (!m_hasState) return;
+    m_state.insert("noiseSuppressionAvailable", available);
+    QJsonObject msg = m_state;
+    msg.insert("type", "state");
+    send(msg);
+}
+
 void ElectronCallUi::micLevel(int level) { send(QJsonObject{{"type", "micLevel"}, {"level", level}}); }
 
 void ElectronCallUi::peer(bool camOff, bool muted, bool sharing) {
@@ -326,6 +334,8 @@ void ElectronCallUi::onAction(const QJsonObject& m) {
         const bool on = m.value("on").toBool();
         m_state.insert("micAutoGain", on);
         m_listener->uiMicAutoGain(on);
+    } else if (action == QLatin1String("noiseSuppression")) {
+        m_listener->uiNoiseSuppression(m.value("on").toBool());
     } else if (action == QLatin1String("mute")) {
         m_state.insert("muted", m.value("on").toBool());
         m_listener->uiMute(m.value("on").toBool());

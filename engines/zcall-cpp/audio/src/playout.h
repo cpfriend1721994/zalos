@@ -56,6 +56,7 @@ public:
     struct DiagPeriod {
         std::optional<double> devMin, devMax;
         double mixMax{0};
+        int ticks{0};
         std::vector<std::pair<int64_t, int64_t>> buffers;
     };
     DiagPeriod takeDiagPeriod();
@@ -88,6 +89,7 @@ private:
     double m_mixMax{0};
     std::vector<std::pair<int64_t, int64_t>> m_buffers;
     int m_ticks{0};
+    int m_periodTicks{0};
 };
 
 }
