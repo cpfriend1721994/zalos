@@ -36,25 +36,15 @@ Rectangle {
             text: header.title + " (" + header.count + ")"
             font.weight: Font.DemiBold
         }
-        Rectangle {
-            id: addButton
+        ZIconButton {
             visible: header.showAdd
             Layout.preferredWidth: Theme.dp(26)
             Layout.preferredHeight: Theme.dp(26)
-            radius: width / 2
-            color: addMouse.containsMouse ? ThemeManager.selectedColor : ThemeManager.hoverClearColor
-            ZIcon { anchors.centerIn: addButton; name: "plus"; size: 15; color: Theme.zaloBlue }
-            MouseArea {
-                id: addMouse
-                anchors.fill: addButton
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: header.addRequested()
-                ZTip {
-                    shown: addMouse.containsMouse && header.addTip !== ""
-                    text: header.addTip
-                }
-            }
+            iconName: "plus"
+            iconSize: 15
+            iconColor: Theme.zaloBlue
+            tooltip: header.addTip
+            onClicked: header.addRequested()
         }
         ZIcon { name: "chevron_right"; size: 16; color: ThemeManager.secondaryTextColor }
     }

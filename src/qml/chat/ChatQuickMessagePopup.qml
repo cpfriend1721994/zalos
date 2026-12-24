@@ -48,13 +48,9 @@ ZPopup {
         maxWidth: 340
         danger: true
         title: I18n.t("Xóa tin nhắn nhanh này?", "Delete this quick message?")
+        message: I18n.t("Tin nhắn nhanh sẽ bị xóa và không thể khôi phục.", "This quick message will be deleted and cannot be restored.")
         okText: I18n.t("Xóa", "Delete")
         onAccepted: ZaloClient.deleteQuickMessage(quickMsgPopup.deleteTargetId)
-        ZText {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: I18n.t("Tin nhắn nhanh sẽ bị xóa và không thể khôi phục.", "This quick message will be deleted and cannot be restored.")
-        }
     }
 
     contentItem: Flickable {
@@ -79,27 +75,18 @@ ZPopup {
                 text: I18n.t("Tin nhắn nhanh", "Quick messages")
                 font.weight: Font.DemiBold
             }
-            Rectangle {
+            ZIconButton {
                 width: Theme.dp(26)
                 height: Theme.dp(26)
-                radius: width / 2
-                color: qmAddMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                ZIcon { anchors.centerIn: parent; name: "plus"; size: 16; color: Theme.zaloBlue }
-                MouseArea {
-                    id: qmAddMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        if (quickMsgPopup.formOpen && quickMsgPopup.editId === 0)
-                            quickMsgPopup.closeQuickForm();
-                        else
-                            quickMsgPopup.openQuickForm(0, "", "");
-                    }
-                    ZTip {
-                        shown: qmAddMouse.containsMouse
-                        text: I18n.t("Tạo tin nhắn nhanh", "Create quick message")
-                    }
+                iconName: "plus"
+                iconSize: 16
+                iconColor: Theme.zaloBlue
+                tooltip: I18n.t("Tạo tin nhắn nhanh", "Create quick message")
+                onClicked: {
+                    if (quickMsgPopup.formOpen && quickMsgPopup.editId === 0)
+                        quickMsgPopup.closeQuickForm();
+                    else
+                        quickMsgPopup.openQuickForm(0, "", "");
                 }
             }
         }

@@ -111,21 +111,13 @@ Rectangle {
                 font.pixelSize: Theme.fontSmall
                 color: ThemeManager.secondaryTextColor
             }
-            Rectangle {
+            ZBadge {
                 objectName: "catBadge_" + cat.key
+                count: cat.count
                 visible: cat.count > 0 && cat.highlightBadge
-                height: Theme.dp(20)
-                width: Math.max(Theme.dp(20), inviteCatBadgeText.implicitWidth + Theme.dp(10))
-                radius: height / 2
-                color: Theme.badgeRed
-                ZText {
-                    id: inviteCatBadgeText
-                    anchors.centerIn: parent
-                    text: cat.count > 99 ? "99+" : cat.count
-                    font.pixelSize: Theme.fontSmall
-                    font.weight: Font.Bold
-                    color: Theme.textOnColor
-                }
+                size: 20
+                fontPixelSize: Theme.fontSmall
+                fontWeight: Font.Bold
             }
         }
 
@@ -340,21 +332,12 @@ Rectangle {
                                             font.pixelSize: Theme.fontSmall
                                             color: chipItem.selected ? "#FFFFFF" : ThemeManager.textColor
                                         }
-                                        Rectangle {
+                                        ZBadge {
+                                            count: ZaloClient.contactModel.inviteCount
                                             visible: chipItem.showBadge
                                             anchors.verticalCenter: chipRow.verticalCenter
-                                            height: Theme.dp(18)
-                                            width: Math.max(Theme.dp(18), chipBadgeText.implicitWidth + Theme.dp(8))
-                                            radius: height / 2
-                                            color: Theme.badgeRed
-                                            ZText {
-                                                id: chipBadgeText
-                                                anchors.centerIn: parent
-                                                text: ZaloClient.contactModel.inviteCount > 99 ? "99+" : ZaloClient.contactModel.inviteCount
-                                                font.pixelSize: Theme.fontCaption
-                                                font.weight: Font.Bold
-                                                color: Theme.textOnColor
-                                            }
+                                            sidePadding: 4
+                                            fontWeight: Font.Bold
                                         }
                                     }
                                     MouseArea {

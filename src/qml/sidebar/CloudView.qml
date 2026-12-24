@@ -565,13 +565,8 @@ Rectangle {
         objectName: "cloudDeleteDialog"
         danger: true
         title: I18n.t("Xóa %1 mục khỏi Tài liệu của tôi?", "Delete %1 items from My Documents?").arg(root.pendingDeleteIds.length)
+        message: I18n.t("Thao tác này chỉ xóa ở phía bạn.", "This only deletes them on your side.")
         okText: I18n.t("Xóa", "Delete")
-
-        ZText {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: I18n.t("Thao tác này chỉ xóa ở phía bạn.", "This only deletes them on your side.")
-        }
 
         onAccepted: root.confirmDelete()
         onRejected: root.pendingDeleteIds = []

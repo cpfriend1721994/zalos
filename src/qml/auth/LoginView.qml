@@ -53,26 +53,6 @@ Rectangle {
     readonly property int requiredContentHeight: Math.ceil(mainContainer.implicitHeight + 48)
     readonly property real qrSide: Math.min(Theme.dp(320), loginCard.width - Theme.dp(60))
 
-    component LinkText: ZText {
-        id: linkText
-        signal activated()
-        Layout.fillWidth: true
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.WordWrap
-        font.pixelSize: Theme.fontSmall
-        font.weight: Font.DemiBold
-        font.underline: linkMouse.containsMouse
-        color: Theme.zaloBlue
-
-        MouseArea {
-            id: linkMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: linkText.activated()
-        }
-    }
-
     ZScrollView {
         id: scroll
         anchors.fill: parent
@@ -414,9 +394,13 @@ Rectangle {
                                         }
                                     }
 
-                                    LinkText {
+                                    ZLinkText {
+                                        Layout.fillWidth: true
+                                        horizontalAlignment: Text.AlignHCenter
+                                        font.weight: Font.DemiBold
+                                        color: Theme.zaloBlue
                                         text: I18n.t("Quay lại", "Go back")
-                                        onActivated: ZaloClient.cancelQrScan()
+                                        onClicked: ZaloClient.cancelQrScan()
                                     }
                                 }
 

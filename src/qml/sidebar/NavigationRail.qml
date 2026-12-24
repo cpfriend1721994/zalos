@@ -70,29 +70,18 @@ Rectangle {
             opacity: ThemeManager.isDarkMode && !btn.active && !btnMouse.containsMouse ? 0.75 : 1.0
         }
 
-        Rectangle {
-            visible: btn.badge > 0
+        ZBadge {
+            count: btn.badge
+            size: 20
+            fontPixelSize: Theme.fontSmall
             scale: btn.badge > 0 ? 1.0 : 0.0
             Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
             anchors.top: btn.top
             anchors.right: btn.right
             anchors.topMargin: 2
             anchors.rightMargin: 2
-            height: Theme.dp(20)
-            width: Math.max(Theme.dp(20), badgeText.implicitWidth + Theme.dp(10))
-            radius: Theme.dp(10)
-            color: Theme.badgeRed
             border.color: root.color
             border.width: 1.5
-
-            ZText {
-                id: badgeText
-                anchors.centerIn: parent
-                text: btn.badge > 99 ? "99+" : btn.badge
-                color: "#FFFFFF"
-                font.pixelSize: Theme.fontSmall
-                font.weight: Font.DemiBold
-            }
         }
 
         MouseArea {
@@ -507,13 +496,9 @@ Rectangle {
         maxWidth: 340
         danger: true
         title: I18n.t("Xóa thẻ phân loại?", "Remove label?")
+        message: I18n.t("Thẻ “%1” sẽ bị gỡ khỏi mọi hội thoại trên tất cả thiết bị.",
+                        "“%1” is removed from every conversation on all devices.").arg(root.labelMenuLabelName)
         okText: I18n.t("Xóa", "Remove")
-        ZText {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: I18n.t("Thẻ “%1” sẽ bị gỡ khỏi mọi hội thoại trên tất cả thiết bị.",
-                         "“%1” is removed from every conversation on all devices.").arg(root.labelMenuLabelName)
-        }
         onAccepted: ZaloClient.labels.remove(root.labelMenuLabelId)
     }
 

@@ -416,13 +416,9 @@ Item {
         maxWidth: 340
         danger: true
         title: I18n.t("Xóa hội thoại", "Delete conversation")
+        message: I18n.t("Toàn bộ tin nhắn của hội thoại này sẽ bị xóa ở phía bạn trên mọi thiết bị. Người kia vẫn giữ tin nhắn.",
+                        "All messages of this conversation will be deleted for you on every device. The other side keeps them.")
         okText: I18n.t("Xóa", "Delete")
-        ZText {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: I18n.t("Toàn bộ tin nhắn của hội thoại này sẽ bị xóa ở phía bạn trên mọi thiết bị. Người kia vẫn giữ tin nhắn.",
-                         "All messages of this conversation will be deleted for you on every device. The other side keeps them.")
-        }
         onAccepted: ZaloClient.deleteConversationWithUndo(menus.menuConvId)
     }
 
@@ -536,13 +532,9 @@ Item {
         maxWidth: 360
         danger: true
         title: I18n.t("Xóa %1 hội thoại", "Delete %1 conversations").arg(menus.bulkCount)
+        message: I18n.t("Toàn bộ tin nhắn của các hội thoại đã chọn sẽ bị xóa ở phía bạn trên mọi thiết bị. Người kia vẫn giữ tin nhắn.",
+                        "All messages of the selected conversations will be deleted for you on every device. The other side keeps them.")
         okText: I18n.t("Xóa", "Delete")
-        ZText {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: I18n.t("Toàn bộ tin nhắn của các hội thoại đã chọn sẽ bị xóa ở phía bạn trên mọi thiết bị. Người kia vẫn giữ tin nhắn.",
-                         "All messages of the selected conversations will be deleted for you on every device. The other side keeps them.")
-        }
         onAccepted: { ZaloClient.deleteConversationsWithUndo(menus.bulkIds); menus.bulkFinished(); }
     }
 }

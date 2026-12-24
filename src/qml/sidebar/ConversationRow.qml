@@ -456,29 +456,16 @@ Rectangle {
                     }
                 }
 
-                Rectangle {
+                ZBadge {
                     objectName: "convUnreadBadge"
-                    readonly property real badgeWidth: Math.max(unreadBadgeText.implicitWidth + Theme.dp(10), Theme.dp(20))
-                    Layout.preferredWidth: badgeWidth
-                    Layout.minimumWidth: badgeWidth
-                    Layout.preferredHeight: Theme.dp(20)
+                    count: conversationRow.unreadCount
+                    size: 20
+                    Layout.minimumWidth: implicitWidth
                     Layout.alignment: Qt.AlignVCenter
-                    radius: Theme.dp(10)
-                    color: Theme.badgeRed
-                    visible: conversationRow.unreadCount > 0
                     scale: conversationRow.unreadCount > 0 ? 1.0 : 0.0
                     Behavior on scale {
                         enabled: !conversationRow.reusing
                         NumberAnimation { duration: 180; easing.type: Easing.OutBack }
-                    }
-
-                    ZText {
-                        id: unreadBadgeText
-                        anchors.centerIn: parent
-                        text: conversationRow.unreadCount > 99 ? "99+" : conversationRow.unreadCount
-                        font.pixelSize: Theme.fontCaption
-                        font.weight: Font.DemiBold
-                        color: "#FFFFFF"
                     }
                 }
             }

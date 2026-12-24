@@ -126,33 +126,17 @@ ColumnLayout {
             wrapMode: TextEdit.Wrap
         }
 
-        Item {
+        ZIconButton {
             visible: ZaloClient.profilePhone !== ""
             Layout.preferredWidth: Theme.dp(24)
             Layout.preferredHeight: Theme.dp(24)
-
-            ZIcon {
-                anchors.centerIn: parent
-                name: "copy"
-                size: 14
-                color: ThemeManager.secondaryTextColor
-            }
-
-            MouseArea {
-                id: profilePhoneCopyMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    ZaloClient.copyText(ZaloClient.profilePhone);
-                    ZaloClient.showNotice(I18n.t("Đã sao chép số điện thoại", "Phone number copied"));
-                }
-            }
-
-            ZTip {
-                shown: profilePhoneCopyMouse.containsMouse
-                openDelay: 400
-                text: I18n.t("Sao chép số điện thoại", "Copy phone number")
+            iconName: "copy"
+            iconSize: 14
+            iconColor: ThemeManager.secondaryTextColor
+            tooltip: I18n.t("Sao chép số điện thoại", "Copy phone number")
+            onClicked: {
+                ZaloClient.copyText(ZaloClient.profilePhone);
+                ZaloClient.showNotice(I18n.t("Đã sao chép số điện thoại", "Phone number copied"));
             }
         }
     }

@@ -39,13 +39,9 @@ Item {
         }
         danger: true
         title: I18n.t("Xóa danh mục này?", "Delete this catalog?")
+        message: I18n.t("Danh mục và toàn bộ sản phẩm trong đó sẽ bị xóa. Thao tác này không hoàn tác được.", "The catalog and all its products will be deleted. This cannot be undone.")
         okText: I18n.t("Xóa", "Delete")
         onAccepted: ZaloClient.business.deleteCatalog(deleteCatalogConfirm.targetId)
-        ZText {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: I18n.t("Danh mục và toàn bộ sản phẩm trong đó sẽ bị xóa. Thao tác này không hoàn tác được.", "The catalog and all its products will be deleted. This cannot be undone.")
-        }
     }
     ZConfirmDialog {
         id: deleteProductConfirm
@@ -58,25 +54,17 @@ Item {
         }
         danger: true
         title: I18n.t("Xóa sản phẩm này?", "Delete this product?")
+        message: I18n.t("Sản phẩm sẽ bị xóa khỏi danh mục. Thao tác này không hoàn tác được.", "The product will be removed from the catalog. This cannot be undone.")
         okText: I18n.t("Xóa", "Delete")
         onAccepted: ZaloClient.business.deleteProduct(deleteProductConfirm.catId, deleteProductConfirm.productId)
-        ZText {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: I18n.t("Sản phẩm sẽ bị xóa khỏi danh mục. Thao tác này không hoàn tác được.", "The product will be removed from the catalog. This cannot be undone.")
-        }
     }
     ZConfirmDialog {
         id: deleteProductsConfirm
         danger: true
         title: I18n.t("Xóa %1 sản phẩm?", "Delete %1 products?").arg(ZaloClient.business.selectedProductCount)
+        message: I18n.t("Các sản phẩm đã chọn sẽ bị xóa khỏi danh mục. Thao tác này không hoàn tác được.", "The selected products will be removed from the catalog. This cannot be undone.")
         okText: I18n.t("Xóa", "Delete")
         onAccepted: ZaloClient.business.deleteSelectedProducts()
-        ZText {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: I18n.t("Các sản phẩm đã chọn sẽ bị xóa khỏi danh mục. Thao tác này không hoàn tác được.", "The selected products will be removed from the catalog. This cannot be undone.")
-        }
     }
     ZConfirmDialog {
         id: deleteAutoReplyConfirm
@@ -87,13 +75,9 @@ Item {
         }
         danger: true
         title: I18n.t("Xóa tin trả lời tự động này?", "Delete this auto-reply?")
+        message: I18n.t("Quy tắc trả lời tự động sẽ bị xóa. Thao tác này không hoàn tác được.", "The auto-reply rule will be deleted. This cannot be undone.")
         okText: I18n.t("Xóa", "Delete")
         onAccepted: ZaloClient.business.deleteAutoReply(deleteAutoReplyConfirm.targetId)
-        ZText {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: I18n.t("Quy tắc trả lời tự động sẽ bị xóa. Thao tác này không hoàn tác được.", "The auto-reply rule will be deleted. This cannot be undone.")
-        }
     }
     id: root
     anchors.fill: parent

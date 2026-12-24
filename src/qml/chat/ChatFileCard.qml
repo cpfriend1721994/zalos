@@ -40,7 +40,7 @@ Item {
         }
         ZLazyTip {
             host: fileOpenMouse
-            shown: fileOpenMouse.containsMouse && !fileDownloadMouse.containsMouse && !fileCard.actionHovered
+            shown: fileOpenMouse.containsMouse && !downloadButton.hovered && !fileCard.actionHovered
             openDelay: 400
             text: fileCardBox.text
         }
@@ -115,25 +115,15 @@ Item {
                 visible: active
                 Layout.preferredWidth: Theme.dp(32)
                 Layout.preferredHeight: Theme.dp(32)
-                sourceComponent: Rectangle {
+                sourceComponent: ZIconButton {
+                    id: openButton
                     objectName: "fileOpenButton"
                     radius: Theme.dp(4)
-                    color: fileOpenBtnMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                    ZIcon { anchors.centerIn: parent; name: "open_external"; size: 18; color: ThemeManager.secondaryTextColor }
-                    MouseArea {
-                        id: fileOpenBtnMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onContainsMouseChanged: fileCard.actionHovered = fileOpenBtnMouse.containsMouse
-                        onClicked: ZaloClient.openFileMessage(fileCardBox.fileUrl, fileCardBox.text)
-                        ZLazyTip {
-                            host: fileOpenBtnMouse
-                            shown: fileOpenBtnMouse.containsMouse
-                            openDelay: 400
-                            text: I18n.t("Mở tệp", "Open file")
-                        }
-                    }
+                    iconName: "open_external"
+                    iconColor: ThemeManager.secondaryTextColor
+                    tooltip: I18n.t("Mở tệp", "Open file")
+                    onHoveredChanged: fileCard.actionHovered = openButton.hovered
+                    onClicked: ZaloClient.openFileMessage(fileCardBox.fileUrl, fileCardBox.text)
                 }
             }
             Loader {
@@ -141,25 +131,15 @@ Item {
                 visible: active
                 Layout.preferredWidth: Theme.dp(32)
                 Layout.preferredHeight: Theme.dp(32)
-                sourceComponent: Rectangle {
+                sourceComponent: ZIconButton {
+                    id: revealButton
                     objectName: "fileRevealButton"
                     radius: Theme.dp(4)
-                    color: fileRevealMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                    ZIcon { anchors.centerIn: parent; name: "folder"; size: 18; color: ThemeManager.secondaryTextColor }
-                    MouseArea {
-                        id: fileRevealMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onContainsMouseChanged: fileCard.actionHovered = fileRevealMouse.containsMouse
-                        onClicked: ZaloClient.revealFile(fileCard.fileState.path)
-                        ZLazyTip {
-                            host: fileRevealMouse
-                            shown: fileRevealMouse.containsMouse
-                            openDelay: 400
-                            text: I18n.t("Mở thư mục chứa tệp", "Show in folder")
-                        }
-                    }
+                    iconName: "folder"
+                    iconColor: ThemeManager.secondaryTextColor
+                    tooltip: I18n.t("Mở thư mục chứa tệp", "Show in folder")
+                    onHoveredChanged: fileCard.actionHovered = revealButton.hovered
+                    onClicked: ZaloClient.revealFile(fileCard.fileState.path)
                 }
             }
             Loader {
@@ -167,52 +147,34 @@ Item {
                 visible: active
                 Layout.preferredWidth: Theme.dp(32)
                 Layout.preferredHeight: Theme.dp(32)
-                sourceComponent: Rectangle {
+                sourceComponent: ZIconButton {
+                    id: playButton
                     radius: Theme.dp(4)
-                    color: filePlayMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                    ZIcon { anchors.centerIn: parent; name: "play"; size: 20; color: ThemeManager.accentColor }
-                    MouseArea {
-                        id: filePlayMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onContainsMouseChanged: fileCard.actionHovered = filePlayMouse.containsMouse
-                        onClicked: fileCardBox.viewerRequested()
-                        ZLazyTip {
-                            host: filePlayMouse
-                            shown: filePlayMouse.containsMouse
-                            openDelay: 400
-                            text: I18n.t("Xem video", "Watch video")
-                        }
-                    }
+                    iconName: "play"
+                    iconSize: 20
+                    iconColor: ThemeManager.accentColor
+                    tooltip: I18n.t("Xem video", "Watch video")
+                    onHoveredChanged: fileCard.actionHovered = playButton.hovered
+                    onClicked: fileCardBox.viewerRequested()
                 }
             }
-            Rectangle {
+            ZIconButton {
+                id: downloadButton
                 objectName: "fileDownloadButton"
                 Layout.preferredWidth: Theme.dp(32)
                 Layout.preferredHeight: Theme.dp(32)
                 radius: Theme.dp(4)
-                color: fileDownloadMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                ZIcon { anchors.centerIn: parent; name: fileCard.fileState.downloading ? "close" : "download"; size: 20; color: ThemeManager.secondaryTextColor }
-                MouseArea {
-                    id: fileDownloadMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        if (fileCard.fileState.downloading) ZaloClient.cancelFileDownload(fileCardBox.fileUrl);
-                        else ZaloClient.downloadFileMessage(fileCardBox.fileUrl, fileCardBox.text);
-                    }
-                    ZLazyTip {
-                        host: fileDownloadMouse
-                        shown: fileDownloadMouse.containsMouse
-                        openDelay: 400
-                        text: fileCard.fileState.downloading
-                            ? I18n.t("Hủy", "Cancel")
-                            : fileCardBox.isVideoFile
-                                ? I18n.t("Tải video về (lưu trong Tải xuống/Zalos)", "Download video (saved in Downloads/Zalos)")
-                                : I18n.t("Tải tệp về (lưu trong Tải xuống/Zalos)", "Download file (saved in Downloads/Zalos)")
-                    }
+                iconName: fileCard.fileState.downloading ? "close" : "download"
+                iconSize: 20
+                iconColor: ThemeManager.secondaryTextColor
+                tooltip: fileCard.fileState.downloading
+                         ? I18n.t("Hủy", "Cancel")
+                         : fileCardBox.isVideoFile
+                           ? I18n.t("Tải video về (lưu trong Tải xuống/Zalos)", "Download video (saved in Downloads/Zalos)")
+                           : I18n.t("Tải tệp về (lưu trong Tải xuống/Zalos)", "Download file (saved in Downloads/Zalos)")
+                onClicked: {
+                    if (fileCard.fileState.downloading) ZaloClient.cancelFileDownload(fileCardBox.fileUrl);
+                    else ZaloClient.downloadFileMessage(fileCardBox.fileUrl, fileCardBox.text);
                 }
             }
         }

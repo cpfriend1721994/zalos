@@ -176,13 +176,9 @@ ColumnLayout {
         id: clearArchiveDialog
         danger: true
         title: I18n.t("Xóa kho media đã tự lưu?", "Clear auto-saved media archive?")
+        message: I18n.t("Chỉ xóa tệp trong kho tự lưu; tin nhắn và thư mục Tải xuống không bị ảnh hưởng.",
+                        "Clears auto-saved files only; messages and Downloads are untouched.")
         okText: I18n.t("Xóa kho", "Clear")
-        ZText {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: I18n.t("Chỉ xóa tệp trong kho tự lưu; tin nhắn và thư mục Tải xuống không bị ảnh hưởng.",
-                         "Clears auto-saved files only; messages and Downloads are untouched.")
-        }
         onAccepted: ZaloClient.mediaArchive.clearArchive()
     }
 }

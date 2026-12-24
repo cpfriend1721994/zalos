@@ -110,22 +110,13 @@ ColumnLayout {
             color: ThemeManager.secondaryTextColor
         }
 
-        ZText {
+        ZLinkText {
             Layout.alignment: Qt.AlignTop
             visible: root.pollId > 0
             text: I18n.t("Xem", "View")
-            font.pixelSize: Theme.fontSmall
             font.weight: Font.DemiBold
-            font.underline: viewInfoMouse.containsMouse
             color: Theme.zaloBlue
-
-            MouseArea {
-                id: viewInfoMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.openDialog(false)
-            }
+            onClicked: root.openDialog(false)
         }
     }
 
@@ -177,22 +168,13 @@ ColumnLayout {
                 color: ThemeManager.secondaryTextColor
             }
 
-            ZText {
+            ZLinkText {
                 visible: root.loaded && root.voterCount > 0
                 text: I18n.t(root.voterCount + " người bình chọn", root.voterCount + " voters")
                       + (root.canViewVoters ? "  ›" : "")
-                font.pixelSize: Theme.fontSmall
-                font.underline: votersMouse.containsMouse && root.canViewVoters
+                interactive: root.canViewVoters
                 color: root.canViewVoters ? Theme.zaloBlue : ThemeManager.secondaryTextColor
-
-                MouseArea {
-                    id: votersMouse
-                    anchors.fill: parent
-                    enabled: root.canViewVoters
-                    hoverEnabled: true
-                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: root.openDialog(true)
-                }
+                onClicked: root.openDialog(true)
             }
 
             ZText {

@@ -187,14 +187,10 @@ ZDialog {
         objectName: "conversationStorageConfirm"
         danger: true
         title: I18n.t("Dọn dữ liệu đã lưu?", "Clear saved data?")
+        message: I18n.t("Xóa %1 đã lưu trên máy này của %2 hội thoại. Tin nhắn không bị xóa; ảnh và tệp cũ có thể không mở lại được nếu Zalo không còn giữ.",
+                        "Removes %1 saved on this computer for %2 chats. Messages are kept; older photos and files may not open again if Zalo no longer keeps them.")
+                 .arg(ZaloClient.storage.formatBytes(root.pickedBytes)).arg(root.pickedSet.count)
         okText: I18n.t("Dọn dữ liệu", "Clear data")
-        ZText {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: I18n.t("Xóa %1 đã lưu trên máy này của %2 hội thoại. Tin nhắn không bị xóa; ảnh và tệp cũ có thể không mở lại được nếu Zalo không còn giữ.",
-                         "Removes %1 saved on this computer for %2 chats. Messages are kept; older photos and files may not open again if Zalo no longer keeps them.")
-                  .arg(ZaloClient.storage.formatBytes(root.pickedBytes)).arg(root.pickedSet.count)
-        }
         onAccepted: {
             ZaloClient.clearConversationMedia(root.pickedSet.ids());
             root.reload();

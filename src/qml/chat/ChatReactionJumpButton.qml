@@ -54,24 +54,13 @@ ZSurface {
         }
     }
 
-    Rectangle {
+    ZBadge {
+        count: root.count
         visible: root.count > 1
         anchors.right: root.right
         anchors.rightMargin: -Theme.dp(4)
         anchors.bottom: root.top
         anchors.bottomMargin: -Theme.dp(10)
-        height: Theme.dp(18)
-        width: Math.max(Theme.dp(18), countText.implicitWidth + Theme.dp(10))
-        radius: Theme.dp(9)
-        color: Theme.badgeRed
-        ZText {
-            id: countText
-            anchors.centerIn: parent
-            text: root.count > 99 ? "99+" : TextUtils.numberText(root.count)
-            color: "#FFFFFF"
-            font.pixelSize: Theme.fontCaption
-            font.weight: Font.DemiBold
-        }
     }
 
     MouseArea {

@@ -192,32 +192,17 @@ ColumnLayout {
                 font.pixelSize: Theme.fontSmall
                 color: ThemeManager.secondaryTextColor
             }
-            Item {
+            ZLinkText {
                 id: chooseMapLink
                 objectName: "locationChooseMapLink"
                 visible: locCard.hasCoords || locCard.href !== ""
-                Layout.preferredWidth: chooseMapText.implicitWidth
-                Layout.preferredHeight: chooseMapText.implicitHeight
                 z: 2
-                ZText {
-                    id: chooseMapText
-                    text: I18n.t("Chọn bản đồ", "Choose map")
-                    font.pixelSize: Theme.fontSmall
-                    font.underline: chooseMapMouse.containsMouse
-                    color: Theme.linkColor
-                }
-                MouseArea {
-                    id: chooseMapMouse
-                    anchors.fill: parent
-                    acceptedButtons: Qt.LeftButton
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        if (locCard.hasCoords)
-                            locCard.mapPickerRequested(chooseMapLink, locCard.lat, locCard.lng, locCard.text, locCard.href);
-                        else if (locCard.href !== "")
-                            ZaloClient.openLink(locCard.href);
-                    }
+                text: I18n.t("Chọn bản đồ", "Choose map")
+                onClicked: {
+                    if (locCard.hasCoords)
+                        locCard.mapPickerRequested(chooseMapLink, locCard.lat, locCard.lng, locCard.text, locCard.href);
+                    else if (locCard.href !== "")
+                        ZaloClient.openLink(locCard.href);
                 }
             }
         }
@@ -225,7 +210,7 @@ ColumnLayout {
 
     TapHandler {
         onTapped: {
-            if (chooseMapMouse.containsMouse) return;
+            if (chooseMapLink.hovered) return;
             if (locCard.hasCoords)
                 ZaloClient.openLocationInMap(ZaloClient.mapProvider, locCard.lat, locCard.lng, locCard.text, locCard.href);
             else if (locCard.href !== "")

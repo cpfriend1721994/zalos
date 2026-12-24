@@ -27,24 +27,11 @@ Rectangle {
         color: ThemeManager.buttonTextColor
     }
 
-    Rectangle {
-        id: countBadge
-        visible: root.newCount > 0
+    ZBadge {
+        count: root.newCount
         anchors.horizontalCenter: root.horizontalCenter
         anchors.bottom: root.top
         anchors.bottomMargin: -Theme.dp(8)
-        height: Theme.dp(18)
-        width: Math.max(Theme.dp(18), countText.implicitWidth + Theme.dp(10))
-        radius: Theme.dp(9)
-        color: Theme.badgeRed
-        ZText {
-            id: countText
-            anchors.centerIn: countBadge
-            text: root.newCount > 99 ? "99+" : TextUtils.numberText(root.newCount)
-            color: "#FFFFFF"
-            font.pixelSize: Theme.fontCaption
-            font.weight: Font.DemiBold
-        }
     }
 
     MouseArea {

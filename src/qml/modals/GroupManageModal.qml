@@ -8,13 +8,9 @@ Item {
         id: upgradeConfirm
         danger: true
         title: I18n.t("Nâng cấp thành Cộng đồng?", "Upgrade to a Community?")
+        message: I18n.t("Nhóm sẽ thành Cộng đồng và không thể chuyển lại thành nhóm thường.", "The group becomes a Community and cannot go back to a regular group.")
         okText: I18n.t("Nâng cấp", "Upgrade")
         onAccepted: ZaloClient.upgradeGroupToCommunity(ZaloClient.groupAdmin.groupId)
-        ZText {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: I18n.t("Nhóm sẽ thành Cộng đồng và không thể chuyển lại thành nhóm thường.", "The group becomes a Community and cannot go back to a regular group.")
-        }
     }
     id: root
     anchors.fill: parent
@@ -134,23 +130,14 @@ Item {
         closeLayoutSize: Theme.dp(28)
         closeIconColor: ThemeManager.iconColor
         onCloseRequested: root.close()
-        headerTrailing: Rectangle {
+        headerTrailing: ZIconButton {
             Layout.preferredWidth: Theme.dp(28)
             Layout.preferredHeight: Theme.dp(28)
-            radius: Theme.dp(14)
-            color: refreshMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-            ZIcon { anchors.centerIn: parent; name: "refresh"; size: 16; color: ThemeManager.iconColor }
-            MouseArea {
-                id: refreshMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: ZaloClient.groupAdmin.reload()
-            }
-            ZTip {
-                shown: refreshMouse.containsMouse
-                text: I18n.t("Tải lại", "Reload")
-            }
+            iconName: "refresh"
+            iconSize: 16
+            iconColor: ThemeManager.iconColor
+            tooltip: I18n.t("Tải lại", "Reload")
+            onClicked: ZaloClient.groupAdmin.reload()
         }
 
         ZScrollView {

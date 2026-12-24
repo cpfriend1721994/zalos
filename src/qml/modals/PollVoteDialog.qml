@@ -107,25 +107,14 @@ Item {
             }
         ]
         headerLeading: [
-            Rectangle {
+            ZIconButton {
                 visible: root.votersPage
                 Layout.preferredWidth: Theme.dp(28)
                 Layout.preferredHeight: Theme.dp(28)
-                radius: Theme.dp(14)
-                color: backMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                ZIcon {
-                    anchors.centerIn: parent
-                    name: "arrow_left"
-                    size: 16
-                    color: ThemeManager.secondaryTextColor
-                }
-                MouseArea {
-                    id: backMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.showVotersPage(false)
-                }
+                iconName: "arrow_left"
+                iconSize: 16
+                iconColor: ThemeManager.secondaryTextColor
+                onClicked: root.showVotersPage(false)
             },
             ZIcon {
                 visible: !root.votersPage
@@ -210,21 +199,13 @@ Item {
                         color: ThemeManager.secondaryTextColor
                     }
 
-                    ZText {
+                    ZLinkText {
                         visible: root.voterCount > 0
                         text: I18n.t(root.voterCount + " người bình chọn", root.voterCount + " voters")
                               + (root.canViewVoters ? "  ›" : "")
-                        font.pixelSize: Theme.fontSmall
-                        font.underline: dlgVotersMouse.containsMouse && root.canViewVoters
+                        interactive: root.canViewVoters
                         color: root.canViewVoters ? Theme.zaloBlue : ThemeManager.secondaryTextColor
-                        MouseArea {
-                            id: dlgVotersMouse
-                            anchors.fill: parent
-                            enabled: root.canViewVoters
-                            hoverEnabled: true
-                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            onClicked: root.showVotersPage(true)
-                        }
+                        onClicked: root.showVotersPage(true)
                     }
 
                     Rectangle {
@@ -582,25 +563,17 @@ Item {
     ZConfirmDialog {
         id: lockConfirm
         title: I18n.t("Khóa bình chọn?", "Close this poll?")
+        message: I18n.t("Sau khi khóa, mọi người sẽ không thể bình chọn nữa.", "Once closed, nobody can vote anymore.")
         okText: I18n.t("Khóa bình chọn", "Close poll")
         danger: true
-        ZText {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: I18n.t("Sau khi khóa, mọi người sẽ không thể bình chọn nữa.", "Once closed, nobody can vote anymore.")
-        }
         onAccepted: ZaloClient.lockPoll(root.pollId)
     }
 
     ZConfirmDialog {
         id: discardConfirm
         title: I18n.t("Thoát bình chọn?", "Leave the poll?")
+        message: I18n.t("Bạn chưa lưu bình chọn của mình. Thoát bình chọn?", "Your vote isn't saved yet. Leave anyway?")
         okText: I18n.t("Thoát", "Leave")
-        ZText {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: I18n.t("Bạn chưa lưu bình chọn của mình. Thoát bình chọn?", "Your vote isn't saved yet. Leave anyway?")
-        }
         onAccepted: {
             draft.markClean();
             ZaloClient.closePollDialog();

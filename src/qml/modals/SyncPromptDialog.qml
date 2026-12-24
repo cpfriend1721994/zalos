@@ -58,20 +58,12 @@ Item {
                 onClicked: ZaloClient.acceptSyncPrompt()
             }
         }
-        ZText {
+        ZLinkText {
             Layout.alignment: Qt.AlignHCenter
             text: I18n.t("Không hỏi lại", "Don't ask again")
             color: ThemeManager.secondaryTextColor
-            font.pixelSize: Theme.fontSmall
-            font.underline: neverMouse.containsMouse
-            MouseArea {
-                id: neverMouse
-                anchors.fill: parent
-                anchors.margins: -6
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: ZaloClient.dismissSyncPrompt(true)
-            }
+            hitMargin: 6
+            onClicked: ZaloClient.dismissSyncPrompt(true)
         }
     }
 }

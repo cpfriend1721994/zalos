@@ -368,19 +368,13 @@ T.ApplicationWindow {
                 }
             }
 
-            ZText {
+            ZLinkText {
                 Layout.alignment: Qt.AlignHCenter
                 visible: ZaloClient.hasLoginError
                 text: I18n.t("Đăng nhập bằng tài khoản khác", "Sign in with another account")
-                font.underline: switchAccountMouse.containsMouse
+                font.pixelSize: Theme.fontBody
                 color: Theme.zaloBlue
-                MouseArea {
-                    id: switchAccountMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: ZaloClient.logout()
-                }
+                onClicked: ZaloClient.logout()
             }
         }
     }
@@ -904,13 +898,9 @@ T.ApplicationWindow {
         maxWidth: 380
         danger: true
         title: I18n.t("Đăng xuất khỏi Zalos?", "Sign out of Zalos?")
+        message: I18n.t("Zalos sẽ xóa lịch sử tin nhắn tạm trên máy. Bạn có thể giữ lại các ảnh, video và tệp đã tự lưu để không bị mất khi đăng nhập lại.",
+                        "Zalos will clear temporary message history on this device. You can keep auto-saved photos, videos and files so nothing is lost when you sign back in.")
         okText: I18n.t("Đăng xuất", "Log out")
-        ZText {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: I18n.t("Zalos sẽ xóa lịch sử tin nhắn tạm trên máy. Bạn có thể giữ lại các ảnh, video và tệp đã tự lưu để không bị mất khi đăng nhập lại.",
-                         "Zalos will clear temporary message history on this device. You can keep auto-saved photos, videos and files so nothing is lost when you sign back in.")
-        }
         ZCheckBox {
             id: clearMediaOnLogoutCheck
             objectName: "clearMediaOnLogoutCheck"

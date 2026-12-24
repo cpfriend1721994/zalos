@@ -612,6 +612,8 @@ qt_add_qml_module(zalos_app
         src/qml/auth/LockScreen.qml
         src/qml/common/ZButton.qml
         src/qml/common/ZIconButton.qml
+        src/qml/common/ZBadge.qml
+        src/qml/common/ZLinkText.qml
         src/qml/common/ZLazyTip.qml
         src/qml/sidebar/SearchHitRow.qml
         src/qml/common/ZModalScrim.qml

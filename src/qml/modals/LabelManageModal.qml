@@ -265,13 +265,9 @@ Item {
         maxWidth: 340
         danger: true
         title: I18n.t("Xóa thẻ phân loại?", "Delete label?")
+        message: I18n.t("Thẻ “%1” sẽ bị gỡ khỏi mọi hội thoại trên tất cả thiết bị.",
+                        "“%1” is removed from every conversation on all devices.").arg(root.deleteName)
         okText: I18n.t("Xóa", "Delete")
-        ZText {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: I18n.t("Thẻ “%1” sẽ bị gỡ khỏi mọi hội thoại trên tất cả thiết bị.",
-                         "“%1” is removed from every conversation on all devices.").arg(root.deleteName)
-        }
         onAccepted: ZaloClient.labels.remove(root.deleteId)
     }
 }

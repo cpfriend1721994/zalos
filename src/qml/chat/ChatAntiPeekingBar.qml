@@ -24,20 +24,12 @@ Rectangle {
             font.pixelSize: Theme.fontSmall
             color: Theme.zaloBlueTonalText
         }
-        ZText {
+        ZLinkText {
             text: I18n.t("Tắt", "Turn off")
-            font.pixelSize: Theme.fontSmall
             font.weight: Font.DemiBold
-            font.underline: offMouse.containsMouse
             color: Theme.zaloBlueTonalText
-            MouseArea {
-                id: offMouse
-                anchors.fill: parent
-                anchors.margins: -6
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: ZaloClient.setAntiPeeking(false)
-            }
+            hitMargin: 6
+            onClicked: ZaloClient.setAntiPeeking(false)
         }
     }
 }

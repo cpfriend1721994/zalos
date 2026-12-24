@@ -25,22 +25,13 @@ Rectangle {
             elide: Text.ElideRight
             font.pixelSize: Theme.fontSmall
         }
-        ZText {
-            id: reviewLink
+        ZLinkText {
             objectName: "pendingJoinReviewLink"
             text: I18n.t("Xem", "View")
-            font.pixelSize: Theme.fontSmall
             font.weight: Font.DemiBold
-            font.underline: reviewMouse.containsMouse
             color: Theme.zaloBlue
-            MouseArea {
-                id: reviewMouse
-                anchors.fill: reviewLink
-                anchors.margins: -6
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: pendingBanner.reviewRequested()
-            }
+            hitMargin: 6
+            onClicked: pendingBanner.reviewRequested()
         }
     }
 }

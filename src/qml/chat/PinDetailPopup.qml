@@ -184,21 +184,12 @@ ZPopup {
                 selectedTextColor: ThemeManager.selectionTextColor
             }
         }
-        ZText {
+        ZLinkText {
             Layout.fillWidth: true
             visible: pinDetailPopup.href !== "" && pinDetailPopup.href !== pinDetailPopup.fullText
             text: pinDetailPopup.href
             elide: Text.ElideMiddle
-            font.pixelSize: Theme.fontSmall
-            font.underline: pinDetailLinkMouse.containsMouse
-            color: Theme.linkColor
-            MouseArea {
-                id: pinDetailLinkMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: ZaloClient.openLink(pinDetailPopup.href)
-            }
+            onClicked: ZaloClient.openLink(pinDetailPopup.href)
         }
         ZText {
             Layout.fillWidth: true

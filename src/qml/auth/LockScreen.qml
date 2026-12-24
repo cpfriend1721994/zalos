@@ -87,13 +87,9 @@ Rectangle {
         maxWidth: 360
         danger: true
         title: I18n.t("Đăng xuất để đặt lại mã khóa?", "Sign out to reset the passcode?")
+        message: I18n.t("Zalos sẽ xóa mã khóa, đăng xuất và xóa tin nhắn đã lưu trên máy này. Đăng nhập lại để tải lại tin nhắn.",
+                        "Zalos removes the passcode, signs you out and deletes the messages saved on this computer. Sign in again to reload your messages.")
         okText: I18n.t("Đăng xuất", "Sign out")
-        ZText {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: I18n.t("Zalos sẽ xóa mã khóa, đăng xuất và xóa tin nhắn đã lưu trên máy này. Đăng nhập lại để tải lại tin nhắn.",
-                         "Zalos removes the passcode, signs you out and deletes the messages saved on this computer. Sign in again to reload your messages.")
-        }
         onAccepted: ZaloClient.forgetPasscodeAndLogout()
     }
 }

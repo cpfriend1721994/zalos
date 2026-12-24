@@ -35,19 +35,6 @@ ColumnLayout {
         }
     }
 
-    component ActionText: ZText {
-        id: action
-        signal triggered()
-        font.pixelSize: Theme.fontSmall
-        font.underline: actionHover.hovered
-        color: Theme.linkColor
-        Accessible.role: Accessible.Button
-        Accessible.name: action.text
-        Accessible.onPressAction: action.triggered()
-        HoverHandler { id: actionHover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: action.triggered() }
-    }
-
     spacing: Theme.dp(4)
 
     Rectangle {
@@ -82,22 +69,22 @@ ColumnLayout {
         Layout.maximumWidth: block.maxWidth
         spacing: Theme.dp(12)
 
-        ActionText {
+        ZLinkText {
             objectName: "translationRetry"
             visible: block.canRetry
             text: I18n.t("Thử lại", "Try again")
-            onTriggered: ZaloClient.translator.translate(block.msgId, block.sourceText)
+            onClicked: ZaloClient.translator.translate(block.msgId, block.sourceText)
         }
-        ActionText {
+        ZLinkText {
             objectName: "translationOpenWeb"
             visible: block.canOpenWeb
             text: I18n.t("Mở Google Dịch", "Open Google Translate")
-            onTriggered: ZaloClient.openExternalUrl(ZaloClient.translator.webUrl(block.sourceText))
+            onClicked: ZaloClient.openExternalUrl(ZaloClient.translator.webUrl(block.sourceText))
         }
-        ActionText {
+        ZLinkText {
             objectName: "translationHide"
             text: block.translationState === "loading" ? I18n.t("Hủy", "Cancel") : I18n.t("Ẩn", "Hide")
-            onTriggered: ZaloClient.translator.hide(block.msgId)
+            onClicked: ZaloClient.translator.hide(block.msgId)
         }
     }
 }

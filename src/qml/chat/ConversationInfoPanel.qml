@@ -416,14 +416,10 @@ Rectangle {
         objectName: "blockUserConfirmDialog"
         danger: true
         title: I18n.t("Chặn người này?", "Block this person?")
+        message: I18n.t("Người này sẽ không gửi được tin nhắn hay gọi cho bạn. Bạn có thể bỏ chặn bất cứ lúc nào.",
+                        "This person will not be able to message or call you. You can unblock at any time.")
         okText: I18n.t("Chặn", "Block")
         onAccepted: ZaloClient.blockUser(ZaloClient.currentConversationId)
-        ZText {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: I18n.t("Người này sẽ không gửi được tin nhắn hay gọi cho bạn. Bạn có thể bỏ chặn bất cứ lúc nào.",
-                         "This person will not be able to message or call you. You can unblock at any time.")
-        }
     }
 
     ZPopupMenu {
@@ -477,15 +473,11 @@ Rectangle {
         maxWidth: 340
         danger: true
         title: I18n.t("Xóa hội thoại?", "Delete conversation?")
+        message: I18n.t("Toàn bộ tin nhắn của hội thoại này sẽ bị xóa ở phía bạn trên mọi thiết bị. Người kia vẫn giữ tin nhắn.",
+                        "All messages of this conversation will be deleted for you on every device. The other side keeps them.")
         okText: I18n.t("Xóa", "Delete")
         onAboutToShow: deleteHistoryConfirm.pendingId = ZaloClient.currentConversationId
         onAccepted: ZaloClient.deleteConversationWithUndo(deleteHistoryConfirm.pendingId)
-        ZText {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: I18n.t("Toàn bộ tin nhắn của hội thoại này sẽ bị xóa ở phía bạn trên mọi thiết bị. Người kia vẫn giữ tin nhắn.",
-                         "All messages of this conversation will be deleted for you on every device. The other side keeps them.")
-        }
     }
     ZConfirmDialog {
         id: removeReminderConfirm
@@ -494,13 +486,9 @@ Rectangle {
         maxWidth: 320
         danger: true
         title: I18n.t("Xóa nhắc hẹn này?", "Delete this reminder?")
+        message: I18n.t("Nhắc hẹn sẽ bị xóa cho mọi thành viên trong nhóm.", "The reminder will be removed for every member of the group.")
         okText: I18n.t("Xóa", "Delete")
         onAccepted: ZaloClient.removeReminder(removeReminderConfirm.pendingId)
-        ZText {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: I18n.t("Nhắc hẹn sẽ bị xóa cho mọi thành viên trong nhóm.", "The reminder will be removed for every member of the group.")
-        }
     }
     function openReminderEditor(id: string, title: string, emoji: string, whenMs: real, repeat: int): void {
         reminderDialog.editingId = id;
@@ -745,26 +733,16 @@ Rectangle {
             }
         }
 
-        ZText {
-            id: reminderMoreLink
+        ZLinkText {
             objectName: "reminderMore"
             Layout.alignment: Qt.AlignRight
             visible: reminderPeopleFlick.visible && reminderDetailDialog.hiddenPeople > 0
             text: reminderDetailDialog.peopleExpanded ? I18n.t("Thu gọn", "Show less")
                   : I18n.t("Xem thêm", "Show more") + " (" + reminderDetailDialog.hiddenPeople + ")"
-            font.pixelSize: Theme.fontSmall
-            font.underline: reminderMoreMouse.containsMouse
-            color: Theme.linkColor
-            MouseArea {
-                id: reminderMoreMouse
-                anchors.fill: reminderMoreLink
-                anchors.margins: -Theme.dp(4)
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    reminderPeopleFlick.contentY = 0;
-                    reminderDetailDialog.peopleExpanded = !reminderDetailDialog.peopleExpanded;
-                }
+            hitMargin: Theme.dp(4)
+            onClicked: {
+                reminderPeopleFlick.contentY = 0;
+                reminderDetailDialog.peopleExpanded = !reminderDetailDialog.peopleExpanded;
             }
         }
     }
@@ -1045,28 +1023,19 @@ Rectangle {
                             elide: Text.ElideRight
                         }
 
-                        Rectangle {
+                        ZIconButton {
                             id: renameButton
                             visible: root.hasConversation && !ZaloClient.currentConversationIsCloud && !ZaloClient.currentConversationIsOfficial
                                      && (!ZaloClient.currentConversationIsGroup || root.canEditGroupInfo)
                                      && !ZaloClient.currentConversationIsDeleted
                             Layout.preferredWidth: Theme.dp(24)
                             Layout.preferredHeight: Theme.dp(24)
-                            radius: width / 2
-                            color: renameHover.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                            ZIcon { anchors.centerIn: parent; name: "edit"; size: 14; color: ThemeManager.secondaryTextColor }
-                            MouseArea {
-                                id: renameHover
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: infoEditDialog.openEditor()
-                            }
-                            ZTip {
-                                shown: renameHover.containsMouse
-                                text: ZaloClient.currentConversationIsGroup ? I18n.t("Sửa tên và mô tả nhóm", "Edit group name and description")
-                                                                             : I18n.t("Đổi biệt danh", "Edit alias")
-                            }
+                            iconName: "edit"
+                            iconSize: 14
+                            iconColor: ThemeManager.secondaryTextColor
+                            tooltip: ZaloClient.currentConversationIsGroup ? I18n.t("Sửa tên và mô tả nhóm", "Edit group name and description")
+                                                                           : I18n.t("Đổi biệt danh", "Edit alias")
+                            onClicked: infoEditDialog.openEditor()
                         }
                     }
 

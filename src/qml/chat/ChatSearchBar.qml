@@ -146,7 +146,7 @@ Rectangle {
         }
         Repeater {
             model: searchStepModel
-            Rectangle {
+            ZIconButton {
                 id: searchStepBtn
                 required property string icon
                 required property int step
@@ -155,21 +155,11 @@ Rectangle {
                 visible: bar.hits.length > 1
                 width: Theme.dp(24)
                 height: Theme.dp(24)
-                radius: width / 2
-                color: stepMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                ZIcon { anchors.centerIn: parent; name: searchStepBtn.icon; size: 14; color: ThemeManager.secondaryTextColor }
-                MouseArea {
-                    id: stepMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: bar.stepSearch(searchStepBtn.step)
-                    ZTip {
-                        shown: stepMouse.containsMouse
-                        openDelay: 400
-                        text: I18n.t(searchStepBtn.vi, searchStepBtn.en)
-                    }
-                }
+                iconName: searchStepBtn.icon
+                iconSize: 14
+                iconColor: ThemeManager.secondaryTextColor
+                tooltip: I18n.t(searchStepBtn.vi, searchStepBtn.en)
+                onClicked: bar.stepSearch(searchStepBtn.step)
             }
         }
 

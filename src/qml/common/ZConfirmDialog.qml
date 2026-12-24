@@ -6,6 +6,7 @@ import Zalos
 ZPopup {
     id: root
     property string title: ""
+    property string message: ""
     property string okText: I18n.t("Đồng ý", "OK")
     property string cancelText: I18n.t("Hủy", "Cancel")
     property bool danger: false
@@ -67,6 +68,13 @@ ZPopup {
             id: body
             Layout.fillWidth: true
             spacing: Theme.dp(10)
+
+            ZText {
+                Layout.fillWidth: true
+                visible: root.message !== ""
+                wrapMode: Text.Wrap
+                text: root.message
+            }
         }
 
         RowLayout {
