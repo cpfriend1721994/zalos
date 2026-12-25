@@ -26,9 +26,9 @@ Zalos is released under the MIT License (see `LICENSE`). The packages (`.deb`, `
 | Noto Sans (variable font) | 2.015 | OFL-1.1 | `usr/share/zalos/fonts/NotoSans-VF.ttf` | Copyright 2022 The Noto Project Authors |
 | Noto Sans, Noto Sans CJK, Noto Sans Thai, Noto Sans Lao, Noto Sans Khmer (letter outlines of the language icons) | — | OFL-1.1 | `usr/bin/zalos` (in `ZIcon.qml`) | Copyright 2022 The Noto Project Authors; Copyright 2014-2021 Adobe (Noto Sans CJK) |
 | Twemoji Mozilla (COLR v0 emoji font, Twemoji emoji art) | Twemoji 17.0.3 (`jdecked/twemoji`), COLR built with `mozilla/twemoji-colr` 0.7.0 tooling | CC-BY-4.0 (art); Apache-2.0 (font build code) | `usr/share/zalos/fonts/TwemojiMozilla.ttf`, `usr/share/zalos/fonts/TwemojiMozilla-CC-BY-4.0.txt` | Copyright 2014–2021 Twitter; 2022–present Jason Sofonia & Justine De Caires (`jdecked/twemoji` LICENSE) |
-| mimalloc | 3.7.2 | MIT | `usr/bin/zalos` (static, bundled in `third_party/mimalloc/`) | Copyright (c) 2018-2026 Microsoft Corporation, Daan Leijen (`third_party/mimalloc/LICENSE`) |
+| mimalloc | 3.7.3 | MIT | `usr/bin/zalos` (static, bundled in `third_party/mimalloc/`) | Copyright (c) 2018-2026 Microsoft Corporation, Daan Leijen (`third_party/mimalloc/LICENSE`) |
 | yyjson | 0.13.0 | MIT | `usr/bin/zalos` (static, bundled in `third_party/yyjson/`) | Copyright (c) 2020 YaoYuan `<ibireme@gmail.com>` (`third_party/yyjson/LICENSE`) |
-| ankerl::unordered_dense | 5.4.0 | MIT | `usr/bin/zalos` (header-only, bundled in `third_party/unordered_dense/`) | Copyright (c) 2022 Martin Leitner-Ankerl (`third_party/unordered_dense/LICENSE`) |
+| ankerl::unordered_dense | 5.5.0 | MIT | `usr/bin/zalos` (header-only, bundled in `third_party/unordered_dense/`) | Copyright (c) 2022 Martin Leitner-Ankerl (`third_party/unordered_dense/LICENSE`) |
 
 Qt also bundles further third-party code inside its own libraries. Their licenses are listed in Qt's `qt_attribution.json` files, in `src/3rdparty/` of the Qt 6.12.1 source (https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/qtbase-everywhere-src-6.12.1.tar.xz).
 

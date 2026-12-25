@@ -202,9 +202,9 @@ Tệp AppImage được ghi vào `dist/`. Các gói `.deb`, `.rpm`, `.pkg.tar.zs
 * XZ Utils / liblzma ([public domain](https://tukaani.org/xz/)): thư viện hệ thống
 * Zstandard ([BSD 3-Clause](https://github.com/facebook/zstd/blob/dev/LICENSE)): thư viện hệ thống, giải nén dữ liệu đồng bộ lịch sử từ điện thoại và nén dữ liệu tin nhắn ngoại tuyến
 * Opus 1.6.1 ([BSD 3-Clause](https://opus-codec.org/license/)): âm thanh cuộc gọi, đóng gói sẵn trong `zalos-call-audio` (`engines/zcall-cpp/third_party/opus`)
-* mimalloc 3.7.2 ([MIT](https://github.com/microsoft/mimalloc/blob/main/LICENSE)): trình cấp phát bộ nhớ, nhúng tĩnh vào `zalos` (`third_party/mimalloc/`)
+* mimalloc 3.7.3 ([MIT](https://github.com/microsoft/mimalloc/blob/main/LICENSE)): trình cấp phát bộ nhớ, nhúng tĩnh vào `zalos` (`third_party/mimalloc/`)
 * yyjson 0.13.0 ([MIT](https://github.com/ibireme/yyjson/blob/master/LICENSE)): bộ đọc JSON tốc độ cao cho sao lưu hàng loạt và manifest (`third_party/yyjson/`)
-* ankerl::unordered_dense 5.4.0 ([MIT](https://github.com/martinus/unordered_dense/blob/main/LICENSE)): bảng băm phẳng cho chỉ mục nội bộ của các model (`third_party/unordered_dense/`)
+* ankerl::unordered_dense 5.5.0 ([MIT](https://github.com/martinus/unordered_dense/blob/main/LICENSE)): bảng băm phẳng cho chỉ mục nội bộ của các model (`third_party/unordered_dense/`)
 * libjxl 0.13.0 ([BSD 3-Clause](https://github.com/libjxl/libjxl/blob/main/LICENSE)): đọc ảnh JPEG XL (`.jxl`); liên kết tĩnh vào plugin `kimg_jxl`
 * KDE kimageformats 6.24.0, plugin JPEG XL `kimg_jxl` ([BSD 2-Clause](https://invent.kde.org/frameworks/kimageformats)): build với Qt 6.12.1, do Qt nạp khi đọc ảnh; là file thư viện JPEG XL duy nhất trong AppImage, `.deb`, `.rpm` và `.pkg.tar.zst`
 * Thư viện phụ thuộc của libjxl: Highway ([Apache 2.0](https://github.com/google/highway/blob/master/LICENSE)), Brotli ([MIT](https://github.com/google/brotli/blob/master/LICENSE)), skcms ([BSD 3-Clause](https://github.com/google/skcms/blob/master/LICENSE)); Highway 1.4.0, Brotli 1.2.1 và skcms được build gộp vào plugin

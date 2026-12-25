@@ -205,9 +205,9 @@ The AppImage is written to `dist/`. The `.deb`, `.rpm`, `.pkg.tar.zst`, Snap and
 * XZ Utils / liblzma ([public domain](https://tukaani.org/xz/)): system library
 * Zstandard ([BSD 3-Clause](https://github.com/facebook/zstd/blob/dev/LICENSE)): system library, decompresses phone history sync batches and compresses offline message payloads
 * Opus 1.6.1 ([BSD 3-Clause](https://opus-codec.org/license/)): call audio, bundled in `zalos-call-audio` (`engines/zcall-cpp/third_party/opus`)
-* mimalloc 3.7.2 ([MIT](https://github.com/microsoft/mimalloc/blob/main/LICENSE)): memory allocator, embedded statically in `zalos` (`third_party/mimalloc/`)
+* mimalloc 3.7.3 ([MIT](https://github.com/microsoft/mimalloc/blob/main/LICENSE)): memory allocator, embedded statically in `zalos` (`third_party/mimalloc/`)
 * yyjson 0.13.0 ([MIT](https://github.com/ibireme/yyjson/blob/master/LICENSE)): fast JSON parser for bulk backup and manifest paths (`third_party/yyjson/`)
-* ankerl::unordered_dense 5.4.0 ([MIT](https://github.com/martinus/unordered_dense/blob/main/LICENSE)): flat hash tables for internal model indexes (`third_party/unordered_dense/`)
+* ankerl::unordered_dense 5.5.0 ([MIT](https://github.com/martinus/unordered_dense/blob/main/LICENSE)): flat hash tables for internal model indexes (`third_party/unordered_dense/`)
 * libjxl 0.13.0 ([BSD 3-Clause](https://github.com/libjxl/libjxl/blob/main/LICENSE)): decodes JPEG XL (`.jxl`) images; linked statically into the `kimg_jxl` plugin
 * KDE kimageformats 6.24.0, JPEG XL plugin `kimg_jxl` ([BSD 2-Clause](https://invent.kde.org/frameworks/kimageformats)): built against Qt 6.12.1, loaded by Qt's image reader; the only JPEG XL library file in the AppImage, `.deb`, `.rpm` and `.pkg.tar.zst`
 * libjxl dependencies: Highway ([Apache 2.0](https://github.com/google/highway/blob/master/LICENSE)), Brotli ([MIT](https://github.com/google/brotli/blob/master/LICENSE)), skcms ([BSD 3-Clause](https://github.com/google/skcms/blob/master/LICENSE)); Highway 1.4.0, Brotli 1.2.1 and skcms are built into the plugin
