@@ -9,8 +9,8 @@ private slots:
     void init() { systemTestPerTest(); }
     void cleanupTestCase() { systemTestTeardown(); }
 
-    void testChatBackgroundTiles() {
-        QTest::failOnWarning(QRegularExpression(QStringLiteral("SettingsBackgroundTile|SettingsChatTab")));
+    void testChatSettingsPage() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("SettingsChatPreview|SettingsChatTab")));
         ZaloClient client;
         ThemeManager themeMgr;
         SystemTrayController trayCtrl;
@@ -46,33 +46,45 @@ private slots:
             }
             return nullptr;
         };
-        QQuickItem* none = find(QStringLiteral("backgroundNoneTile"));
-        QQuickItem* avatar = find(QStringLiteral("backgroundAvatarTile"));
-        QQuickItem* custom = find(QStringLiteral("backgroundCustomTile"));
+        QQuickItem* none = find(QStringLiteral("backgroundNoneOption"));
+        QQuickItem* avatar = find(QStringLiteral("backgroundAvatarOption"));
+        QQuickItem* custom = find(QStringLiteral("backgroundCustomOption"));
+        QQuickItem* imageRow = find(QStringLiteral("backgroundImageRow"));
+        QQuickItem* opacityRow = find(QStringLiteral("backgroundOpacityRow"));
+        QQuickItem* previewImage = find(QStringLiteral("chatPreviewBackground"));
         QVERIFY(none != nullptr && avatar != nullptr && custom != nullptr);
+        QVERIFY(imageRow != nullptr && opacityRow != nullptr && previewImage != nullptr);
         QVERIFY(none->property("selected").toBool());
-        QVERIFY(!custom->property("removable").toBool());
-        window->grabWindow().save(QStringLiteral("test_background_none.png"));
+        QVERIFY(!imageRow->isVisible() && !opacityRow->isVisible() && !previewImage->isVisible());
+        const QString chooseLabel = custom->property("label").toString();
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_chat_default.png"));
         auto sceneY = [&find](const QString& name) {
             QQuickItem* item = find(name);
             return item != nullptr ? item->mapToScene(QPointF(0, 0)).y() : -1.0;
         };
-        QVERIFY(sceneY(QStringLiteral("composerStyleRow")) > 0);
-        QVERIFY(sceneY(QStringLiteral("composerStyleRow")) < sceneY(QStringLiteral("chatBackgroundRow")));
+        QVERIFY(sceneY(QStringLiteral("chatLookTitle")) > 0);
+        QCOMPARE(find(QStringLiteral("chatLookTitle"))->property("text").toString(), QStringLiteral("Giao diện trò chuyện"));
+        QVERIFY(sceneY(QStringLiteral("chatPreview")) > sceneY(QStringLiteral("chatLookTitle")));
+        QVERIFY(sceneY(QStringLiteral("chatPreview")) < sceneY(QStringLiteral("chatBackgroundRow")));
         QCOMPARE(find(QStringLiteral("composerCompactOption"))->width(), none->width());
         const auto rightEdge = [&find](const QString& name) {
             QQuickItem* item = find(name);
             return item != nullptr ? item->mapToScene(QPointF(item->width(), 0)).x() : -1.0;
         };
-        const qreal tileRight = rightEdge(QStringLiteral("backgroundCustomTile"));
+        const qreal tileRight = rightEdge(QStringLiteral("backgroundCustomOption"));
         for (const auto* name : {"composerClassicOption", "ownSideLeftOption", "sendKeyCtrlEnterOption", "mapProviderCombo", "translationCombo"})
             QVERIFY2(qAbs(rightEdge(QString::fromLatin1(name)) - tileRight) <= 1.0, name);
-        QQuickItem* optionsGroup = find(QStringLiteral("chatOptionsGroup"));
-        QVERIFY(optionsGroup != nullptr);
-        for (const auto* name : {"defaultReactionRow", "messageLayoutRow", "sendKeyRow", "mapProviderRow", "translationRow"}) {
-            QQuickItem* row = find(QString::fromLatin1(name));
-            QVERIFY2(row != nullptr && optionsGroup->isAncestorOf(row) && row->property("grouped").toBool(), name);
-        }
+        const auto checkGroup = [&find](const char* group, std::initializer_list<const char*> names) {
+            QQuickItem* card = find(QString::fromLatin1(group));
+            QVERIFY2(card != nullptr, group);
+            for (const char* name : names) {
+                QQuickItem* row = find(QString::fromLatin1(name));
+                QVERIFY2(row != nullptr && card->isAncestorOf(row) && row->property("grouped").toBool(), name);
+            }
+        };
+        checkGroup("chatLookGroup", {"chatBackgroundRow", "backgroundImageRow", "backgroundOpacityRow", "messageLayoutRow",
+                                     "composerStyleRow", "defaultReactionRow"});
+        checkGroup("chatOptionsGroup", {"sendKeyRow", "mapProviderRow", "translationRow"});
         for (const auto* name : {"ownSideRightOption", "ownSideLeftOption", "sendKeyEnterOption", "sendKeyCtrlEnterOption"})
             QVERIFY2(find(QString::fromLatin1(name))->width() >= 80, name);
         QVERIFY(rightEdge(QStringLiteral("ownSideRightOption")) <= find(QStringLiteral("ownSideLeftOption"))->mapToScene(QPointF(0, 0)).x());
@@ -82,7 +94,7 @@ private slots:
         const qreal emojiRight = moreTile->mapToScene(QPointF(moreTile->width(), 0)).x();
         QVERIFY2(qAbs(emojiRight - tileRight) <= 1.0, qPrintable(QStringLiteral("emoji right %1 vs tiles %2").arg(emojiRight).arg(tileRight)));
         QVERIFY(backgroundRow->mapToScene(QPointF(0, 0)).y() < moreTile->mapToScene(QPointF(0, 0)).y());
-        QVERIFY(moreTile->mapToScene(QPointF(0, 0)).y() < sceneY(QStringLiteral("messageLayoutRow")));
+        QVERIFY(moreTile->mapToScene(QPointF(0, 0)).y() < sceneY(QStringLiteral("sendKeyRow")));
         QQuickItem* reactionRow = find(QStringLiteral("defaultReactionRow"));
         QVERIFY(reactionRow->isAncestorOf(moreTile));
         QVERIFY2(reactionRow->height() <= find(QStringLiteral("messageLayoutRow"))->height() + 1, "the emoji options must share the title's line");
@@ -94,8 +106,8 @@ private slots:
             QCOMPARE(client.settings()->defaultReactionIsCustom(), key == QLatin1String("peace"));
             const QString emoji = client.settings()->defaultReactionEmoji();
             QVERIFY(!emoji.isEmpty());
-            QCOMPARE(find(QStringLiteral("compactQuickEmoji"))->property("text").toString(), emoji);
-            QCOMPARE(find(QStringLiteral("classicQuickEmoji"))->property("text").toString(), emoji);
+            QCOMPARE(find(QStringLiteral("chatPreviewQuickEmoji"))->property("text").toString(), emoji);
+            QCOMPARE(find(QStringLiteral("chatPreviewReaction"))->property("text").toString(), emoji);
         }
         client.settings()->setDefaultReaction(savedReaction);
 
@@ -104,6 +116,15 @@ private slots:
         TestSupport::waitForUiSettled(window, 300);
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_chat_one_column.png"));
         client.settings()->setOwnMessageSide(savedSide);
+
+        const bool savedCompact = client.settings()->composerCompact();
+        client.settings()->setComposerCompact(true);
+        const qreal compactHeight = find(QStringLiteral("chatPreviewComposer"))->height();
+        client.settings()->setComposerCompact(false);
+        QVERIFY(find(QStringLiteral("chatPreviewComposer"))->height() > compactHeight);
+        TestSupport::waitForUiSettled(window, 300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_chat_classic.png"));
+        client.settings()->setComposerCompact(savedCompact);
 
         QQuickItem* languages = find(QStringLiteral("translationCombo"));
         for (QQuickItem* item = languages->parentItem(); item != nullptr; item = item->parentItem()) {
@@ -132,21 +153,27 @@ private slots:
 
         QMetaObject::invokeMethod(avatar, "chosen");
         QCOMPARE(client.settings()->chatBackgroundMode(), QStringLiteral("avatar"));
+        QVERIFY(opacityRow->isVisible() && !imageRow->isVisible());
+        QVERIFY(!backgroundRow->property("subtitle").toString().isEmpty());
         client.settings()->setChatBackgroundImage(path);
         QVERIFY(custom->property("selected").toBool());
-        QVERIFY(custom->property("removable").toBool());
+        QVERIFY(imageRow->isVisible() && opacityRow->isVisible());
+        QVERIFY(backgroundRow->property("subtitle").toString().isEmpty());
+        QVERIFY(custom->property("label").toString() != chooseLabel);
+        QTRY_VERIFY(previewImage->isVisible());
         TestSupport::waitForUiSettled(window, 1000);
-        window->grabWindow().save(QStringLiteral("test_background_custom.png"));
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_chat_custom.png"));
 
         QMetaObject::invokeMethod(none, "chosen");
         QCOMPARE(client.settings()->chatBackgroundMode(), QStringLiteral("none"));
         QVERIFY(!client.settings()->chatBackgroundImage().isEmpty());
         QMetaObject::invokeMethod(custom, "chosen");
         QCOMPARE(client.settings()->chatBackgroundMode(), QStringLiteral("custom"));
-        QMetaObject::invokeMethod(custom, "removeRequested");
+        QMetaObject::invokeMethod(find(QStringLiteral("backgroundRemoveButton")), "clicked");
         QCOMPARE(client.settings()->chatBackgroundMode(), QStringLiteral("none"));
         QVERIFY(client.settings()->chatBackgroundImage().isEmpty());
-        QVERIFY(!custom->property("removable").toBool());
+        QVERIFY(!imageRow->isVisible() && !previewImage->isVisible());
+        QCOMPARE(custom->property("label").toString(), chooseLabel);
     }
 
     void testStorageSettingsSections() {

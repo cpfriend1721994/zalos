@@ -137,13 +137,13 @@ private slots:
         QCOMPARE(compactOpt->property("selected").toBool(), true);
         QCOMPARE(classicOpt->property("selected").toBool(), false);
 
-        auto* styleRow = tabItem->findChild<QQuickItem*>(QStringLiteral("composerStyleRow"));
-        QVERIFY(styleRow != nullptr);
-        const QString compactHint = styleRow->property("hint").toString();
+        auto* previewBar = tabItem->findChild<QQuickItem*>(QStringLiteral("chatPreviewComposer"));
+        QVERIFY(previewBar != nullptr);
+        const qreal compactHeight = previewBar->height();
 
         QMetaObject::invokeMethod(classicOpt, "chosen");
         QCOMPARE(client.settings()->composerCompact(), false);
-        QVERIFY(styleRow->property("hint").toString() != compactHint);
+        QVERIFY(previewBar->height() > compactHeight);
         QCOMPARE(compactOpt->property("selected").toBool(), false);
         QCOMPARE(classicOpt->property("selected").toBool(), true);
 
@@ -152,33 +152,32 @@ private slots:
         QCOMPARE(compactOpt->property("selected").toBool(), true);
         QCOMPARE(classicOpt->property("selected").toBool(), false);
 
-        const auto checkTilePair = [tabItem](const QString& firstName, const QString& secondName, const QString& rowName) {
+        const auto checkOptionPair = [tabItem](const QString& firstName, const QString& secondName) {
             auto* first = tabItem->findChild<QQuickItem*>(firstName);
             auto* second = tabItem->findChild<QQuickItem*>(secondName);
-            auto* row = tabItem->findChild<QQuickItem*>(rowName);
-            QVERIFY(first != nullptr && second != nullptr && row != nullptr);
+            QVERIFY(first != nullptr && second != nullptr);
             QMetaObject::invokeMethod(second, "chosen");
             QCOMPARE(first->property("selected").toBool(), false);
             QCOMPARE(second->property("selected").toBool(), true);
-            const QString secondHint = row->property("subtitle").toString();
-            QVERIFY(!secondHint.isEmpty());
             QMetaObject::invokeMethod(first, "chosen");
             QCOMPARE(first->property("selected").toBool(), true);
             QCOMPARE(second->property("selected").toBool(), false);
-            QVERIFY(row->property("subtitle").toString() != secondHint);
         };
-        checkTilePair(QStringLiteral("ownSideRightOption"), QStringLiteral("ownSideLeftOption"), QStringLiteral("messageLayoutRow"));
+        checkOptionPair(QStringLiteral("ownSideRightOption"), QStringLiteral("ownSideLeftOption"));
         QCOMPARE(client.settings()->ownMessageSide(), QStringLiteral("right"));
-        for (const char* tileName : {"compactOwnBubble", "classicOwnBubble", "tileOwnBubble"}) {
-            auto* bubble = tabItem->findChild<QQuickItem*>(QString::fromLatin1(tileName));
-            QVERIFY2(bubble != nullptr, tileName);
-            const qreal rightX = bubble->x();
-            client.settings()->setOwnMessageSide(QStringLiteral("left"));
-            QVERIFY2(bubble->x() < rightX, tileName);
-            client.settings()->setOwnMessageSide(QStringLiteral("right"));
-            QCOMPARE(bubble->x(), rightX);
-        }
-        checkTilePair(QStringLiteral("sendKeyEnterOption"), QStringLiteral("sendKeyCtrlEnterOption"), QStringLiteral("sendKeyRow"));
+        auto* bubble = tabItem->findChild<QQuickItem*>(QStringLiteral("chatPreviewOwnBubble"));
+        QVERIFY(bubble != nullptr);
+        const qreal rightX = bubble->x();
+        client.settings()->setOwnMessageSide(QStringLiteral("left"));
+        QVERIFY(bubble->x() < rightX);
+        client.settings()->setOwnMessageSide(QStringLiteral("right"));
+        QCOMPARE(bubble->x(), rightX);
+        auto* sendKeyRow = tabItem->findChild<QQuickItem*>(QStringLiteral("sendKeyRow"));
+        QVERIFY(sendKeyRow != nullptr);
+        const QString enterHint = sendKeyRow->property("subtitle").toString();
+        client.settings()->setSendKey(QStringLiteral("ctrlEnter"));
+        QVERIFY(sendKeyRow->property("subtitle").toString() != enterHint);
+        checkOptionPair(QStringLiteral("sendKeyEnterOption"), QStringLiteral("sendKeyCtrlEnterOption"));
         QCOMPARE(client.settings()->sendKey(), QStringLiteral("enter"));
 
         {

@@ -19,7 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **See Who Reacted in Place:** hovering or clicking the reactions on a message now opens a small menu right above them, like the bar for choosing a reaction, instead of a window in the middle of the chat. It closes when the pointer leaves or the chat scrolls.
 - **Sending Shows Your Message:** sending or replying while reading older messages now takes the chat to the newest message. Messages from others, or sent from your phone, still leave you where you are.
-- **Simpler General Settings:** Settings → "Cài đặt chung" now groups its options into three short cards without the extra descriptions. Options that would do nothing yet stay hidden until they apply. "Dùng khung cửa sổ của Zalos" moved here from the appearance page. "Thanh hội thoại" is now called "Hội thoại". The "Trò chuyện" and "Về ứng dụng" pages are tidier too, and the message box previews show the quick emoji you pick. The quick emoji setting now offers five common ones and a button for the rest.
+- **Simpler General Settings:** Settings → "Cài đặt chung" now groups its options into three short cards without the extra descriptions. Options that would do nothing yet stay hidden until they apply. "Dùng khung cửa sổ của Zalos" moved here from the appearance page. "Thanh hội thoại" is now called "Hội thoại". The "Về ứng dụng" page is tidier too.
+- **Chat Settings With a Live Preview:** Settings → "Trò chuyện" now starts with a small chat that shows your background, message layout, message box and quick emoji as you change them. The chat background is chosen from named buttons, and changing or removing your own picture has its own buttons. The quick emoji setting offers five common ones and a button for the rest.
 
 ### Fixed
 
