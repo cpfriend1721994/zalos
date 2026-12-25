@@ -217,30 +217,11 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QString currentNavigationTab READ currentNavigationTab WRITE setCurrentNavigationTab NOTIFY navigationTabChanged FINAL)
 
     Q_PROPERTY(Zalos::Core::Network::UserProfile* profile READ profile CONSTANT FINAL)
-    Q_PROPERTY(QString profileUserId READ profileUserId NOTIFY currentProfileChanged FINAL)
-    Q_PROPERTY(bool profileIsSelf READ profileIsSelf NOTIFY currentProfileChanged FINAL)
-    Q_PROPERTY(bool profileIsOnline READ profileIsOnline NOTIFY conversationStatusChanged FINAL)
-    Q_PROPERTY(QString profileDisplayName READ profileDisplayName NOTIFY currentProfileChanged FINAL)
-    Q_PROPERTY(QString profileZaloName READ profileZaloName NOTIFY currentProfileChanged FINAL)
-    Q_PROPERTY(QString profileAvatar READ profileAvatar NOTIFY currentProfileChanged FINAL)
-    Q_PROPERTY(QString profileFullAvatar READ profileFullAvatar NOTIFY currentProfileChanged FINAL)
-    Q_PROPERTY(bool profileFeedBlocked READ profileFeedBlocked NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(QVariantList stickerSuggestions READ stickerSuggestions NOTIFY stickerSuggestionsChanged FINAL)
     Q_PROPERTY(QString phoneCardUid READ phoneCardUid NOTIFY phoneCardSuggestionChanged FINAL)
     Q_PROPERTY(QString phoneCardName READ phoneCardName NOTIFY phoneCardSuggestionChanged FINAL)
     Q_PROPERTY(QString phoneCardAvatar READ phoneCardAvatar NOTIFY phoneCardSuggestionChanged FINAL)
-    Q_PROPERTY(QString profileCover READ profileCover NOTIFY currentProfileChanged FINAL)
-    Q_PROPERTY(int profileGender READ profileGender NOTIFY currentProfileChanged FINAL)
-    Q_PROPERTY(QString profileDob READ profileDob NOTIFY currentProfileChanged FINAL)
-    Q_PROPERTY(QString profileBio READ profileBio NOTIFY currentProfileChanged FINAL)
-    Q_PROPERTY(QString profilePhone READ profilePhone NOTIFY currentProfileChanged FINAL)
-    Q_PROPERTY(bool profileIsFriend READ profileIsFriend NOTIFY currentProfileChanged FINAL)
-    Q_PROPERTY(int profileFriendRequestState READ profileFriendRequestState NOTIFY currentProfileChanged FINAL)
-    Q_PROPERTY(bool profileIsOfficial READ profileIsOfficial NOTIFY currentProfileChanged FINAL)
-    Q_PROPERTY(bool profileIsBlocked READ profileIsBlocked NOTIFY currentProfileChanged FINAL)
-    Q_PROPERTY(bool profileIsInactive READ profileIsInactive NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(bool currentConversationBlocked READ currentConversationBlocked NOTIFY composerStateChanged FINAL)
-    Q_PROPERTY(bool profileLoading READ profileLoading NOTIFY currentProfileChanged FINAL)
 
     Q_PROPERTY(int mobileSyncState READ mobileSyncState NOTIFY mobileSyncStateChanged FINAL)
     Q_PROPERTY(QString mobileSyncStatus READ mobileSyncStatus NOTIFY mobileSyncStateChanged FINAL)
@@ -275,7 +256,6 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QString kikiState READ kikiState NOTIFY kikiStateChanged FINAL)
     Q_PROPERTY(bool displayOnRecommendFriend READ displayOnRecommendFriend NOTIFY serverSettingsChanged FINAL)
 
-    Q_PROPERTY(QVariantList profileRelatedGroups READ profileRelatedGroups NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(bool addFriendViaPhone READ addFriendViaPhone NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(bool addFriendViaQr READ addFriendViaQr NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(bool addFriendViaGroup READ addFriendViaGroup NOTIFY serverSettingsChanged FINAL)
@@ -283,10 +263,8 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool acceptStrangerCall READ acceptStrangerCall NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(bool splitPriorityInbox READ splitPriorityInbox WRITE setSplitPriorityInbox NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(Zalos::Core::Views::ReminderDetailView* reminderDetail READ reminderDetail CONSTANT FINAL)
-    Q_PROPERTY(QVariantList myAvatarHistory READ myAvatarHistory NOTIFY myAvatarHistoryChanged FINAL)
 
 public:
-    QVariantList myAvatarHistory() const { return m_myAvatarHistory; }
     static inline ZaloClient* s_instance = nullptr;
     explicit ZaloClient(QObject* parent = nullptr);
 
@@ -416,16 +394,7 @@ public:
 
 
     UserProfile* profile() const { return m_profile; }
-    QString profileUserId() const;
-    bool profileIsSelf() const;
-    bool profileIsOnline() const;
-    QString profileDisplayName() const;
-    QString profileZaloName() const;
-    QString profileAvatar() const;
-    QString profileFullAvatar() const { return m_activeProfileFullAvatar; }
-    bool profileFeedBlocked() const { return m_feedBlockedIds.contains(m_activeProfile.userId); }
     QVariantList stickerSuggestions() const { return m_stickerSuggestions; }
-    Q_INVOKABLE void setProfileFeedBlocked(bool blocked);
     Q_INVOKABLE void updateStickerSuggestions(const QString& draft);
     static QString stickerSuggestionKeyword(const QString& draft);
     static QString composerPhoneCandidate(const QString& draft);
@@ -435,21 +404,9 @@ public:
     Q_INVOKABLE void updatePhoneCardSuggestion(const QString& draft);
     Q_INVOKABLE bool sendPhoneCardSuggestion();
     Q_INVOKABLE void dismissPhoneCardSuggestion();
-    QString profileCover() const;
-    int profileGender() const;
-    QString profileDob() const;
-    QString profileBio() const;
-    QString profilePhone() const;
-    bool profileIsFriend() const;
-    int profileFriendRequestState() const { return m_activeProfile.friendRequestState; }
-    static int friendRequestStateOf(const QJsonObject& status);
-    bool profileIsOfficial() const;
     static bool isOfficialAccountForTesting(const QJsonObject& user);
     bool isOfficialIdForTesting(const QString& id) const { return m_officialIds.contains(id); }
-    bool profileIsBlocked() const;
-    bool profileIsInactive() const;
     bool currentConversationBlocked() const;
-    static QString backgroundOf(const QJsonObject& profile);
     void noteAccountFlagsForTesting(const QString& uid, const QJsonObject& profile) { noteAccountFlags(uid, profile); }
     int residentThreadCountForTesting() const { return int(m_residentThreads.size()); }
     int groupMembersCacheCountForTesting() const { return int(m_groupMembersCache.count()); }
@@ -460,7 +417,6 @@ public:
     void setWindowVisible(bool visible);
     void setWindowViewing(bool viewing);
     bool windowViewingForTesting() const { return m_windowViewing; }
-    bool profileLoading() const;
 
 
 
@@ -547,7 +503,6 @@ public:
     QJsonArray withoutServerCopies(const QJsonArray& messages, bool isGroup, int* dropped);
     void applyAliasesForTesting(const QHash<QString, QString>& aliases) { applyAliases(aliases); }
     void applyGroupInfoForTesting(const QJsonObject& gridInfoMap) { applyGroupInfo(gridInfoMap); }
-    void setProfileRelatedGroupsForTesting(const QVariantList& groups) { m_profileRelatedGroups = groups; emit currentProfileChanged(); }
     bool isCacheMergePendingForTesting(const QString& convId) const { return m_cacheMergeWaiters.contains(convId); }
     Models::MessageItem toMessageItemForTesting(const QJsonObject& msg, bool isGroup) const {
         QString thread, preview;
@@ -649,12 +604,9 @@ public:
     bool testE2EEDecryption();
 
     Q_INVOKABLE void openSettings(const QString& initialTab = "appearance");
-    Q_INVOKABLE void openUserProfile();
     Q_INVOKABLE void viewProfile(const QString& userId);
     Q_INVOKABLE QString userCover(const QString& userId) const { return m_userCovers.value(userId); }
     Q_INVOKABLE void requestUserCover(const QString& userId);
-    Q_INVOKABLE void closeUserProfile();
-    Q_INVOKABLE void updateMyProfile(const QString& name, int gender, const QString& dob, const QString& bio);
     Q_INVOKABLE void loadMyQr();
     Q_INVOKABLE bool saveMyQrPng();
     Q_INVOKABLE bool shareMyQr();
@@ -693,7 +645,6 @@ public:
     Q_INVOKABLE QString stickerThumb(const QString& stickerId) const;
     Q_INVOKABLE void prefetchStickers(const QVariantList& stickers);
     int stickerRevision() const;
-    Q_INVOKABLE void changeMyAvatar(const QString& fileUrlOrPath);
     Q_INVOKABLE Zalos::Core::Views::PinDetailView* pinDetailView(const QString& topicId);
     Q_INVOKABLE int pinPreviewCount(const QString& topicId) const;
     Q_INVOKABLE QString pinPreviewUrl(const QString& topicId) const;
@@ -749,9 +700,6 @@ public:
     Q_INVOKABLE QString scrollAnchor(const QString& convId) const;
     QVariantMap nextVoiceAfter(const QString& msgId) const;
     Q_INVOKABLE void notifyTyping();
-    Q_INVOKABLE void loadMyAvatarHistory();
-    Q_INVOKABLE void reuseMyAvatar(const QString& photoId);
-    Q_INVOKABLE void deleteMyAvatar(const QString& photoId);
 
     Q_INVOKABLE void pinConversation(const QString& id);
     Q_INVOKABLE void muteConversation(const QString& id);
@@ -803,7 +751,6 @@ public:
 
     Q_INVOKABLE void syncOfflineData();
 
-    QVariantList profileRelatedGroups() const { return m_profileRelatedGroups; }
     BlockedUsers* blockList() const { return m_blockList; }
     Q_INVOKABLE void scanAndOpenUrl(const QString& url);
     Q_INVOKABLE void reportAbuse(const QString& threadId, bool isGroup, int reason = 0, const QString& content = QString());
@@ -827,14 +774,12 @@ signals:
     void quickMessagesChanged();
     void serverSettingsChanged();
     void kikiStateChanged();
-    void myAvatarHistoryChanged();
     void conversationFlagsChanged();
     void hiddenFlowRequested(const QString& flow, const QString& convId, const QString& convName, bool bypass);
     void notificationSourcesChanged();
     void loginStateChanged();
     void restoringSessionChanged();
     void userProfileChanged();
-    void profileUpdateFinished(bool ok);
     void offlineModeChanged();
     void loginStatusChanged();
     void qrCodeChanged();
@@ -862,7 +807,6 @@ signals:
     void messageSent(const QString& text);
     void clipboardAttachmentsReady(const QVariantList& items);
 
-    void currentProfileChanged();
     void stickerSuggestionsChanged();
     void phoneCardSuggestionChanged();
     void pinnedMessageChanged();
@@ -1121,11 +1065,6 @@ private:
     QSet<QString> m_onlineIds;
     QSet<QString> m_officialIds;
     QSet<QString> m_inactiveIds;
-    QSet<QString> m_feedBlockedIds;
-    QString m_activeProfileFullAvatar;
-    void loadFullProfileAvatar(const QString& userId);
-    void loadProfileFriendRequestState(const QString& userId);
-    void setProfileFriendRequestState(const QString& userId, int state);
     QVariantList m_stickerSuggestions;
     quint64 m_stickerSuggestSeq{0};
     QString m_stickerSuggestDraft;
@@ -1149,7 +1088,6 @@ private:
     bool m_windowVisible{true};
     bool m_windowViewing{true};
     QTimer* m_typingTimer{nullptr};
-    QVariantList m_myAvatarHistory;
     Platform::SoundEngine* m_sound{nullptr};
     AppPreferences* m_settings{nullptr};
     Platform::RenderSettings* m_render{nullptr};
@@ -1363,24 +1301,6 @@ private:
 
     UserProfile* m_profile{nullptr};
     void wireProfile();
-    struct UserProfileData {
-        QString userId;
-        QString displayName;
-        QString zaloName;
-        QString avatar;
-        QString cover;
-        int gender{0};
-        qint64 dob{0};
-        QString sdob;
-        QString status;
-        QString phoneNumber;
-        bool isFriend{false};
-        bool isBlocked{false};
-        int friendRequestState{0};
-    };
-    UserProfileData m_myProfile;
-    UserProfileData m_activeProfile;
-    bool m_profileLoading{false};
     QString m_currentNavigationTab{"messages"};
 
     int m_mobileSyncState{0};
@@ -1390,7 +1310,6 @@ private:
 
     QString m_kikiState{QStringLiteral("idle")};
     void setKikiState(const QString& state);
-    QVariantList m_profileRelatedGroups;
     BankDirectory* m_bankDirectory{nullptr};
     MessageTranslator* m_translator{nullptr};
     UpdateController* m_updates{nullptr};

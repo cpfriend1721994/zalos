@@ -12,8 +12,8 @@ ColumnLayout {
     readonly property alias birthdayText: birthdayField.text
 
     function syncDrafts(force: bool): void {
-        infoRows.genderValue = ZaloClient.profileGender;
-        if (force || !birthdayField.activeFocus) birthdayField.text = ZaloClient.profileDob;
+        infoRows.genderValue = ZaloClient.profile.gender;
+        if (force || !birthdayField.activeFocus) birthdayField.text = ZaloClient.profile.dob;
     }
 
     component GenderOption: Rectangle {
@@ -50,7 +50,7 @@ ColumnLayout {
         required property string value
         property bool valueVisible: true
 
-        visible: !ZaloClient.profileLoading
+        visible: !ZaloClient.profile.loading
         Layout.fillWidth: true
         spacing: 10
 
@@ -85,7 +85,7 @@ ColumnLayout {
 
     RowLayout {
         id: profileLoadingRow
-        visible: ZaloClient.profileLoading
+        visible: ZaloClient.profile.loading
         Layout.fillWidth: true
         Layout.topMargin: Theme.dp(6)
         Layout.bottomMargin: Theme.dp(6)
@@ -104,22 +104,22 @@ ColumnLayout {
 
     InfoField {
         objectName: "profileZaloNameRow"
-        visible: !ZaloClient.profileLoading && ZaloClient.profileZaloName !== ""
-                 && ZaloClient.profileZaloName !== ZaloClient.profileDisplayName
+        visible: !ZaloClient.profile.loading && ZaloClient.profile.zaloName !== ""
+                 && ZaloClient.profile.zaloName !== ZaloClient.profile.displayName
         icon: "contact_card"
         label: I18n.t("Tên Zalo", "Zalo name")
-        value: ZaloClient.profileZaloName
+        value: ZaloClient.profile.zaloName
     }
 
     InfoField {
         icon: "phone"
         label: I18n.t("Điện thoại", "Phone")
-        value: ZaloClient.profilePhone !== ""
-               ? ZaloClient.social.formatPhone(ZaloClient.profilePhone)
+        value: ZaloClient.profile.phone !== ""
+               ? ZaloClient.social.formatPhone(ZaloClient.profile.phone)
                : I18n.t("Không công khai", "Private")
 
         ZIconButton {
-            visible: ZaloClient.profilePhone !== ""
+            visible: ZaloClient.profile.phone !== ""
             Layout.preferredWidth: Theme.dp(24)
             Layout.preferredHeight: Theme.dp(24)
             iconName: "copy"
@@ -127,7 +127,7 @@ ColumnLayout {
             iconColor: ThemeManager.secondaryTextColor
             tooltip: I18n.t("Sao chép số điện thoại", "Copy phone number")
             onClicked: {
-                ZaloClient.copyText(ZaloClient.profilePhone);
+                ZaloClient.copyText(ZaloClient.profile.phone);
                 ZaloClient.showNotice(I18n.t("Đã sao chép số điện thoại", "Phone number copied"));
             }
         }
@@ -136,7 +136,7 @@ ColumnLayout {
     InfoField {
         icon: "user"
         label: I18n.t("Giới tính", "Gender")
-        value: ZaloClient.profileGender === 1 ? I18n.t("Nữ", "Female") : I18n.t("Nam", "Male")
+        value: ZaloClient.profile.gender === 1 ? I18n.t("Nữ", "Female") : I18n.t("Nam", "Male")
         valueVisible: !infoRows.editing
 
         RowLayout {
@@ -159,7 +159,7 @@ ColumnLayout {
     InfoField {
         icon: "cake"
         label: I18n.t("Ngày sinh", "Birthday")
-        value: ZaloClient.profileDob !== "" ? ZaloClient.profileDob : I18n.t("Chưa cập nhật", "Not updated")
+        value: ZaloClient.profile.dob !== "" ? ZaloClient.profile.dob : I18n.t("Chưa cập nhật", "Not updated")
         valueVisible: !infoRows.editing
 
         ZTextField {

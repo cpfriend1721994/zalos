@@ -45,7 +45,7 @@ T.ApplicationWindow {
     Connections {
         target: ZaloClient.ui
         function onProfileCloseRequested(): void {
-            if (!(profileOverlay.item && (profileOverlay.item as UserProfileModal).cancelEditing())) ZaloClient.closeUserProfile();
+            if (!(profileOverlay.item && (profileOverlay.item as UserProfileModal).cancelEditing())) ZaloClient.ui.showUserProfileModal = false;
         }
         function onPollCloseRequested(): void {
             if (pollOverlay.item) (pollOverlay.item as PollVoteDialog).requestClose();

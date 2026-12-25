@@ -88,18 +88,6 @@ namespace Zalos::Core::Network {
 
 using namespace Detail;
 
-namespace {
-constexpr char kDefaultCoverUrl[] = "https://cover-talk.zadn.vn/default";
-}
-
-QString ZaloClient::backgroundOf(const QJsonObject& obj) {
-    for (const char* key : {"cover", "bgavatar", "fullAvt"}) {
-        const QString v = obj.value(key).toString();
-        if (!v.isEmpty()) return v;
-    }
-    return QString::fromLatin1(kDefaultCoverUrl);
-}
-
 ZaloClient::ZaloClient(QObject* parent)
     : QObject(parent) {
     s_instance = this;
@@ -1458,9 +1446,6 @@ void ZaloClient::logout(bool clearMedia) {
     m_userPhone.clear();
     m_userAvatar.clear();
     m_myUid.clear();
-    m_myProfile = {};
-    m_activeProfile = {};
-    m_profileLoading = false;
     m_business->reset();
     m_loginStatusMessage.clear();
     m_ui->reset();
@@ -1502,14 +1487,10 @@ void ZaloClient::logout(bool clearMedia) {
     m_phoneCardLimited = false;
     if (m_phoneCardTimer) m_phoneCardTimer->stop();
     emit phoneCardSuggestionChanged();
-    m_profileRelatedGroups.clear();
-    m_myAvatarHistory.clear();
     m_mutedIds.clear();
     m_muteUntil.clear();
     m_hiddenChats->reset();
     m_aliases.clear();
-    m_feedBlockedIds.clear();
-    m_activeProfileFullAvatar.clear();
     ++m_stickerSuggestSeq;
     if (!m_stickerSuggestions.isEmpty()) {
         m_stickerSuggestions.clear();
@@ -1596,18 +1577,7 @@ void ZaloClient::loadAccountData(bool silent) {
             }
             if (!rawPhone.isEmpty()) m_userPhone = normalizeDisplayPhone(rawPhone);
 
-            m_myProfile.userId = m_myUid;
-            m_myProfile.displayName = m_userName;
-            m_myProfile.zaloName = profile.value("zaloName").toString(profile.value("zalo_name").toString(m_userName));
-            m_myProfile.avatar = m_userAvatar;
-            m_myProfile.cover = backgroundOf(profile);
-            m_myProfile.gender = profile.value("gender").toInt(0);
-            m_myProfile.dob = profile.value("dob").toVariant().toLongLong();
-            m_myProfile.sdob = profile.value("sdob").toString();
-            m_myProfile.status = profile.value("status").toString();
-            m_myProfile.phoneNumber = m_userPhone;
-            m_myProfile.isFriend = false;
-            m_myProfile.isBlocked = false;
+            m_profile->setMine(profile);
 
             const QJsonValue bizVal = profile.value("bizPkg");
             if (bizVal.isObject()) {
@@ -1631,23 +1601,22 @@ void ZaloClient::loadAccountData(bool silent) {
                     const QString fallbackAvatar = pickAvatar(p);
                     if (guard->m_userName.isEmpty() && !fallbackName.isEmpty()) {
                         guard->m_userName = fallbackName;
-                        guard->m_myProfile.displayName = fallbackName;
                     }
                     if (guard->m_userAvatar.isEmpty() && !fallbackAvatar.isEmpty()) {
                         guard->m_userAvatar = fallbackAvatar;
-                        guard->m_myProfile.avatar = fallbackAvatar;
                     }
+                    guard->m_profile->syncMine();
                     guard->m_calls->setLocalUser(guard->m_myUid, guard->m_userName, guard->m_userAvatar);
                     guard->saveSession();
                     emit guard->userProfileChanged();
-                    emit guard->currentProfileChanged();
+                    emit guard->m_profile->changed();
                 });
             }
 
             const bool profileChanged = (m_userName != prevName || m_userAvatar != prevAvatar || m_userPhone != prevPhone);
             if (!silent || profileChanged) saveSession();
             emit userProfileChanged();
-            emit currentProfileChanged();
+            emit m_profile->changed();
         }
         finishJob();
     });

@@ -888,7 +888,7 @@ private slots:
             client.setCurrentNavigationTab("messages");
             client.viewProfile("u-gallery");
             shot("profile_" + suffix);
-            client.closeUserProfile();
+            client.ui()->setShowUserProfileModal(false);
             client.selectConversation("g-gallery", "Fixture Team", "");
             client.ui()->setShowConversationInfo(true);
             shot("group_composite_" + suffix);

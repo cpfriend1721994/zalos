@@ -477,9 +477,9 @@ private slots:
         client.ui()->closeSettings();
         QCOMPARE(client.ui()->showSettingsModal(), false);
 
-        client.openUserProfile();
+        client.viewProfile(client.myUid());
         QCOMPARE(client.ui()->showUserProfileModal(), true);
-        client.closeUserProfile();
+        client.ui()->setShowUserProfileModal(false);
         QCOMPARE(client.ui()->showUserProfileModal(), false);
     }
 

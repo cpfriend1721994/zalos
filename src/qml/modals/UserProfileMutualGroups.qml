@@ -7,7 +7,7 @@ import Zalos
 ColumnLayout {
     id: mutualGroupsBox
     objectName: "mutualGroupsBox"
-    visible: mutualGroupsBox.groupModel.count > 0 && !ZaloClient.profileIsSelf
+    visible: mutualGroupsBox.groupModel.count > 0 && !ZaloClient.profile.isSelf
     Layout.fillWidth: true
     spacing: 6
     property bool mutualExpanded: false
@@ -17,13 +17,13 @@ ColumnLayout {
     readonly property int rowHeight: Theme.dp(36)
     readonly property int rowGap: Theme.dp(4)
     readonly property ProfileGroupModel groupModel: ProfileGroupModel {
-        rows: ZaloClient.profileRelatedGroups
+        rows: ZaloClient.profile.relatedGroups
         maxRows: mutualGroupsBox.mutualExpanded ? 0 : mutualGroupsBox.collapsedRows
     }
     onVisibleChanged: if (!visible) mutualExpanded = false
     Connections {
-        target: ZaloClient
-        function onCurrentProfileChanged(): void {
+        target: ZaloClient.profile
+        function onChanged(): void {
             mutualGroupsBox.mutualExpanded = false;
         }
     }
@@ -110,7 +110,7 @@ ColumnLayout {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: {
-                    ZaloClient.closeUserProfile();
+                    ZaloClient.ui.showUserProfileModal = false;
                     ZaloClient.selectConversation(mutGrpRow.groupId, mutGrpRow.groupName, mutGrpRow.groupAvatar);
                 }
             }

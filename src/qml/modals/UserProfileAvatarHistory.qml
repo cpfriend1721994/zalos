@@ -8,7 +8,7 @@ ColumnLayout {
     required property AvatarHistoryModel historyModel
     required property bool editing
     signal deleteRequested(photoId: string)
-    visible: ZaloClient.profileIsSelf && historyModel.count > 0
+    visible: ZaloClient.profile.isSelf && historyModel.count > 0
     Layout.fillWidth: true
     spacing: Theme.dp(8)
 
@@ -45,7 +45,7 @@ ColumnLayout {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: ZaloClient.reuseMyAvatar(avatarCell.photoId)
+                onClicked: ZaloClient.profile.reuseMyAvatar(avatarCell.photoId)
                 ZLazyTip {
                     host: mouseAreaTip6
                     shown: mouseAreaTip6.containsMouse

@@ -586,7 +586,7 @@ Rectangle {
                     ZMenuRow {
                         icon: "user"
                         label: I18n.t("Hồ sơ của bạn", "Profile")
-                        onTriggered: { accountMenu.close(); ZaloClient.openUserProfile(); }
+                        onTriggered: { accountMenu.close(); ZaloClient.viewProfile(ZaloClient.myUid); }
                     }
                     ZMenuRow {
                         icon: "settings"

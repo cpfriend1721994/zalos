@@ -114,11 +114,11 @@ private slots:
     }
 
     void testFriendRequestStateOf() {
-        QCOMPARE(ZaloClient::friendRequestStateOf(QJsonObject{}), 0);
-        QCOMPARE(ZaloClient::friendRequestStateOf(QJsonObject{{"is_requested", 1}, {"is_requesting", 0}}), 1);
-        QCOMPARE(ZaloClient::friendRequestStateOf(QJsonObject{{"is_requested", 0}, {"is_requesting", 1}}), 2);
-        QCOMPARE(ZaloClient::friendRequestStateOf(QJsonObject{{"is_requested", true}}), 1);
-        QCOMPARE(ZaloClient::friendRequestStateOf(QJsonObject{{"is_requested", 0}, {"is_requesting", false}}), 0);
+        QCOMPARE(UserProfile::friendRequestStateOf(QJsonObject{}), 0);
+        QCOMPARE(UserProfile::friendRequestStateOf(QJsonObject{{"is_requested", 1}, {"is_requesting", 0}}), 1);
+        QCOMPARE(UserProfile::friendRequestStateOf(QJsonObject{{"is_requested", 0}, {"is_requesting", 1}}), 2);
+        QCOMPARE(UserProfile::friendRequestStateOf(QJsonObject{{"is_requested", true}}), 1);
+        QCOMPARE(UserProfile::friendRequestStateOf(QJsonObject{{"is_requested", 0}, {"is_requesting", false}}), 0);
     }
 
     void testComposerPhoneCandidate() {
@@ -1201,44 +1201,44 @@ private slots:
         ZaloClient client;
 
         QCOMPARE(client.ui()->showUserProfileModal(), false);
-        client.openUserProfile();
+        client.viewProfile(client.myUid());
         QCOMPARE(client.ui()->showUserProfileModal(), true);
-        QCOMPARE(client.profileIsSelf(), true);
+        QCOMPARE(client.profile()->isSelf(), true);
 
-        const QString displayNameBeforeEdit = client.profileDisplayName();
+        const QString displayNameBeforeEdit = client.profile()->displayName();
         const QString userNameBeforeEdit = client.currentUserName();
-        const int genderBeforeEdit = client.profileGender();
-        const QString dobBeforeEdit = client.profileDob();
-        const QString bioBeforeEdit = client.profileBio();
-        client.updateMyProfile("Nguyễn Văn Test", 1, "01/01/1995", "Yêu công nghệ, thích lập trình");
-        QCOMPARE(client.profileDisplayName(), displayNameBeforeEdit);
+        const int genderBeforeEdit = client.profile()->gender();
+        const QString dobBeforeEdit = client.profile()->dob();
+        const QString bioBeforeEdit = client.profile()->bio();
+        client.profile()->updateMyProfile("Nguyễn Văn Test", 1, "01/01/1995", "Yêu công nghệ, thích lập trình");
+        QCOMPARE(client.profile()->displayName(), displayNameBeforeEdit);
         QCOMPARE(client.currentUserName(), userNameBeforeEdit);
-        QCOMPARE(client.profileGender(), genderBeforeEdit);
-        QCOMPARE(client.profileDob(), dobBeforeEdit);
-        QCOMPARE(client.profileBio(), bioBeforeEdit);
+        QCOMPARE(client.profile()->gender(), genderBeforeEdit);
+        QCOMPARE(client.profile()->dob(), dobBeforeEdit);
+        QCOMPARE(client.profile()->bio(), bioBeforeEdit);
 
         client.viewProfile("user-xyz");
         QCOMPARE(client.ui()->showUserProfileModal(), true);
-        QCOMPARE(client.profileIsSelf(), false);
-        QCOMPARE(client.profileUserId(), QString("user-xyz"));
+        QCOMPARE(client.profile()->isSelf(), false);
+        QCOMPARE(client.profile()->userId(), QString("user-xyz"));
 
-        QCOMPARE(client.profileIsBlocked(), false);
+        QCOMPARE(client.profile()->isBlocked(), false);
         QSignalSpy blockSpy(&client, &ZaloClient::notice);
         const QString notSignedIn = client.friendlyErrorForTesting(QStringLiteral("not_logged_in"), 0);
         client.blockList()->block("user-xyz");
-        QCOMPARE(client.profileIsBlocked(), false);
+        QCOMPARE(client.profile()->isBlocked(), false);
         QCOMPARE(blockSpy.count(), 1);
         QVERIFY(blockSpy.at(0).at(0).toString().endsWith(notSignedIn));
         client.blockList()->unblock("user-xyz");
-        QCOMPARE(client.profileIsBlocked(), false);
+        QCOMPARE(client.profile()->isBlocked(), false);
         QCOMPARE(blockSpy.count(), 2);
         QVERIFY(blockSpy.at(1).at(0).toString().endsWith(notSignedIn));
         QVERIFY(blockSpy.at(0).at(0).toString() != blockSpy.at(1).at(0).toString());
 
         client.removeFriend("user-xyz");
-        QCOMPARE(client.profileIsFriend(), false);
+        QCOMPARE(client.profile()->isFriend(), false);
 
-        client.closeUserProfile();
+        client.ui()->setShowUserProfileModal(false);
         QCOMPARE(client.ui()->showUserProfileModal(), false);
     }
 
@@ -1358,7 +1358,7 @@ private slots:
         QSignalSpy notices(&client, &ZaloClient::notice);
         const QString nameBefore = client.currentUserName();
 
-        client.updateMyProfile(QStringLiteral("Fixture Offline"), 0, QString(), QString());
+        client.profile()->updateMyProfile(QStringLiteral("Fixture Offline"), 0, QString(), QString());
         QCOMPARE(notices.count(), 1);
         QVERIFY(!isSuccessNotice(notices.first()));
         QCOMPARE(client.currentUserName(), nameBefore);
@@ -1368,17 +1368,83 @@ private slots:
         client.setMyUidForTesting(QStringLiteral("u-me"));
         client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
         notices.clear();
-        client.updateMyProfile(QStringLiteral("Fixture Failing"), 0, QString(), QStringLiteral("bio fixture"));
+        client.profile()->updateMyProfile(QStringLiteral("Fixture Failing"), 0, QString(), QStringLiteral("bio fixture"));
         QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 2, 5000);
         QCOMPARE(client.currentUserName(), nameBefore);
         for (const QList<QVariant>& args : notices) QVERIFY(!isSuccessNotice(args));
 
         api.setResponder([](const TestSupport::LoopbackApi::Request&) { return TestSupport::jsonEnvelope(0, QJsonObject{}); });
         notices.clear();
-        client.updateMyProfile(QStringLiteral("Fixture Online"), 0, QString(), QStringLiteral("bio fixture"));
+        client.profile()->updateMyProfile(QStringLiteral("Fixture Online"), 0, QString(), QStringLiteral("bio fixture"));
         QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 1, 5000);
         QCOMPARE(client.currentUserName(), QStringLiteral("Fixture Online"));
         QVERIFY(isSuccessNotice(notices.first()));
+    }
+
+    void testShownProfileLoadsAndForgetsOnLogout() {
+        const QString peer = QStringLiteral("u-peer");
+        const auto details = [](const QString& uid) {
+            return TestSupport::jsonEnvelope(0, QJsonObject{{"changed_profiles", QJsonObject{{uid + "_0", QJsonObject{
+                {"displayName", QStringLiteral("Fixture Peer")}, {"status", QStringLiteral("bio fixture")},
+                {"gender", 1}, {"sdob", QStringLiteral("02/03/1994")}, {"phoneNumber", ""}}}}}});
+        };
+        QByteArray detailsReply = details(peer);
+        TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/social/friend/getprofiles/v2"))) return detailsReply;
+            if (r.target.contains(QStringLiteral("/api/friend/reqstatus")))
+                return TestSupport::jsonEnvelope(0, QJsonObject{{"is_friend", 0}, {"is_requesting", 1}});
+            if (r.target.contains(QStringLiteral("/api/friend/group/related")))
+                return TestSupport::jsonEnvelope(0, QJsonObject{{"groupRelateds", QJsonObject{{peer, QJsonArray{"g-shared"}}}}});
+            if (r.target.contains(QStringLiteral("/api/social/avatar-list")))
+                return TestSupport::jsonEnvelope(0, QJsonObject{{"photos", QJsonArray{QJsonObject{{"photoId", "p-1"}}}}});
+            if (r.target.contains(QStringLiteral("/api/friend/feed/block"))) return TestSupport::jsonEnvelope(0);
+            return TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        UserProfile* profile = client.profile();
+
+        client.viewProfile(peer);
+        QVERIFY(client.ui()->showUserProfileModal());
+        QVERIFY(profile->loading());
+        QTRY_VERIFY_WITH_TIMEOUT(!profile->loading(), 5000);
+        QCOMPARE(profile->displayName(), QStringLiteral("Fixture Peer"));
+        QCOMPARE(profile->bio(), QStringLiteral("bio fixture"));
+        QCOMPARE(profile->dob(), QStringLiteral("02/03/1994"));
+        QTRY_COMPARE_WITH_TIMEOUT(profile->friendRequestState(), 2, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(int(profile->relatedGroups().size()), 1, 5000);
+        QCOMPARE(client.displayNameOf(peer), QStringLiteral("Fixture Peer"));
+
+        profile->setFeedBlocked(true);
+        QTRY_VERIFY_WITH_TIMEOUT(profile->feedBlocked(), 5000);
+        profile->loadMyAvatarHistory();
+        QTRY_COMPARE_WITH_TIMEOUT(int(profile->myAvatarHistory().size()), 1, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/social/profile/avatar")), 1, 5000);
+
+        detailsReply = QByteArray();
+        client.viewProfile(peer);
+        QTRY_COMPARE_WITH_TIMEOUT(api.held(), 1, 5000);
+        QSignalSpy changed(profile, &UserProfile::changed);
+        QSignalSpy historyChanged(profile, &UserProfile::myAvatarHistoryChanged);
+        client.logout();
+        QVERIFY(changed.count() >= 1);
+        QCOMPARE(historyChanged.count(), 1);
+        QVERIFY(!client.ui()->showUserProfileModal());
+        const auto isEmpty = [profile]() {
+            return profile->userId().isEmpty() && profile->displayName().isEmpty() && profile->bio().isEmpty()
+                && !profile->loading() && !profile->feedBlocked() && profile->friendRequestState() == 0
+                && profile->relatedGroups().isEmpty() && profile->myAvatarHistory().isEmpty();
+        };
+        QVERIFY(isEmpty());
+
+        client.setLoggedInForTesting(true);
+        const int settled = changed.count();
+        api.answerHeld(details(peer));
+        QTest::qWait(200);
+        QCOMPARE(changed.count(), settled);
+        QVERIFY(isEmpty());
     }
 
     void testAddMembersSkipsCurrentMembers() {
@@ -1899,7 +1965,7 @@ private slots:
                  [&] { return client.showSyncPrompt(); }, {}, nullptr},
                 {[&] { ui->setShowShortcutsHelp(true); }, [&] { return ui->showShortcutsHelp(); }, {}, nullptr},
                 {[&] { ui->setShowUserProfileModal(true); }, [&] { return ui->showUserProfileModal(); },
-                 [&] { client.closeUserProfile(); }, &profileClose},
+                 [&] { client.ui()->setShowUserProfileModal(false); }, &profileClose},
                 {[&] { ui->setShowMyDocsProfileModal(true); }, [&] { return ui->showMyDocsProfileModal(); }, {}, nullptr},
                 {[&] { client.polls()->openDialog(41, QStringLiteral("g-modal")); }, [&] { return client.polls()->dialogId() > 0; },
                  [&] { client.polls()->closeDialog(); }, &pollClose},
@@ -2625,7 +2691,7 @@ private slots:
                                       {"memberCount", 10}});
         }
         client.viewProfile(QStringLiteral("u-mutual"));
-        client.setProfileRelatedGroupsForTesting(groups);
+        client.profile()->setRelatedGroupsForTesting(groups);
 
         QQmlApplicationEngine engine;
         engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
@@ -2684,8 +2750,8 @@ private slots:
         }
 
         box->setProperty("mutualExpanded", false);
-        client.setProfileRelatedGroupsForTesting(QVariantList());
-        client.closeUserProfile();
+        client.profile()->setRelatedGroupsForTesting(QVariantList());
+        client.ui()->setShowUserProfileModal(false);
         themeMgr.setInterfaceScalePercent(100);
     }
 

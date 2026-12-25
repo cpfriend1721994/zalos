@@ -1257,16 +1257,16 @@ private slots:
         QCOMPARE(client.settings()->chatBackgroundMode(), QString("none"));
         QCOMPARE(client.currentConversationBackground(), QString());
 
-        QCOMPARE(ZaloClient::backgroundOf({{"cover", "https://x/cover.jpg"},
+        QCOMPARE(UserProfile::backgroundOf({{"cover", "https://x/cover.jpg"},
                                            {"bgavatar", "https://x/bg.jpg"}}),
                  QString("https://x/cover.jpg"));
-        QCOMPARE(ZaloClient::backgroundOf({{"avatar", "https://x/av.jpg"},
+        QCOMPARE(UserProfile::backgroundOf({{"avatar", "https://x/av.jpg"},
                                            {"bgavatar", "https://x/bg.jpg"}}),
                  QString("https://x/bg.jpg"));
-        QCOMPARE(ZaloClient::backgroundOf({{"avt", "https://x/avt.jpg"},
+        QCOMPARE(UserProfile::backgroundOf({{"avt", "https://x/avt.jpg"},
                                            {"fullAvt", "https://x/full.jpg"}}),
                  QString("https://x/full.jpg"));
-        QCOMPARE(ZaloClient::backgroundOf({{"avatar", "https://x/av.jpg"}}),
+        QCOMPARE(UserProfile::backgroundOf({{"avatar", "https://x/av.jpg"}}),
                  QString("https://cover-talk.zadn.vn/default"));
 
         QSignalSpy bgSpy(&client, &ZaloClient::currentConversationBackgroundChanged);

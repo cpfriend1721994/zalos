@@ -69,14 +69,14 @@ RowLayout {
         }
     }
 
-    visible: !profileFooter.isEditing && !ZaloClient.profileIsSelf
+    visible: !profileFooter.isEditing && !ZaloClient.profile.isSelf
     Layout.fillWidth: true
     spacing: Theme.dp(6)
 
     ProfileFooterButton {
         objectName: "profileReportAbuse"
-        visible: ZaloClient.isLoggedIn && !ZaloClient.profileIsSelf && !ZaloClient.profileIsOfficial
-                 && ZaloClient.profileUserId !== ZaloClient.myCloudId
+        visible: ZaloClient.isLoggedIn && !ZaloClient.profile.isSelf && !ZaloClient.profile.isOfficial
+                 && ZaloClient.profile.userId !== ZaloClient.myCloudId
         iconName: "flag"
         label: I18n.t("Báo cáo", "Report")
         tooltipText: I18n.t("Báo cáo vi phạm", "Report abuse")
@@ -85,16 +85,16 @@ RowLayout {
 
     ProfileFooterButton {
         objectName: "profileBlockUser"
-        iconName: ZaloClient.profileIsBlocked ? "check" : "block"
-        iconColor: ZaloClient.profileIsBlocked ? Theme.onlineGreen : ThemeManager.secondaryTextColor
-        textColor: ZaloClient.profileIsBlocked ? Theme.onlineGreen : ThemeManager.textColor
-        label: ZaloClient.profileIsBlocked ? I18n.t("Bỏ chặn", "Unblock") : I18n.t("Chặn", "Block")
-        tooltipText: ZaloClient.profileIsBlocked
+        iconName: ZaloClient.profile.isBlocked ? "check" : "block"
+        iconColor: ZaloClient.profile.isBlocked ? Theme.onlineGreen : ThemeManager.secondaryTextColor
+        textColor: ZaloClient.profile.isBlocked ? Theme.onlineGreen : ThemeManager.textColor
+        label: ZaloClient.profile.isBlocked ? I18n.t("Bỏ chặn", "Unblock") : I18n.t("Chặn", "Block")
+        tooltipText: ZaloClient.profile.isBlocked
                      ? I18n.t("Bỏ chặn người này", "Unblock user")
                      : I18n.t("Chặn người này", "Block user")
         onClicked: {
-            if (ZaloClient.profileIsBlocked) {
-                ZaloClient.blockList.unblock(ZaloClient.profileUserId);
+            if (ZaloClient.profile.isBlocked) {
+                ZaloClient.blockList.unblock(ZaloClient.profile.userId);
             } else {
                 profileFooter.blockRequested();
             }
@@ -103,22 +103,22 @@ RowLayout {
 
     ProfileFooterButton {
         objectName: "profileFeedBlock"
-        visible: ZaloClient.isLoggedIn && ZaloClient.profileIsFriend && !ZaloClient.profileIsSelf
-                 && ZaloClient.profileUserId !== ZaloClient.myCloudId
-        iconName: ZaloClient.profileFeedBlocked ? "check" : "block"
-        iconColor: ZaloClient.profileFeedBlocked ? Theme.onlineGreen : ThemeManager.secondaryTextColor
-        label: ZaloClient.profileFeedBlocked
+        visible: ZaloClient.isLoggedIn && ZaloClient.profile.isFriend && !ZaloClient.profile.isSelf
+                 && ZaloClient.profile.userId !== ZaloClient.myCloudId
+        iconName: ZaloClient.profile.feedBlocked ? "check" : "block"
+        iconColor: ZaloClient.profile.feedBlocked ? Theme.onlineGreen : ThemeManager.secondaryTextColor
+        label: ZaloClient.profile.feedBlocked
                ? I18n.t("Hiện nhật ký", "Show diary")
                : I18n.t("Ẩn nhật ký", "Hide diary")
-        tooltipText: ZaloClient.profileFeedBlocked
+        tooltipText: ZaloClient.profile.feedBlocked
                      ? I18n.t("Cho người này xem lại nhật ký của bạn", "Let this person view your diary again")
                      : I18n.t("Không cho người này xem nhật ký của bạn", "Stop this person from viewing your diary")
-        onClicked: ZaloClient.setProfileFeedBlocked(!ZaloClient.profileFeedBlocked)
+        onClicked: ZaloClient.profile.setFeedBlocked(!ZaloClient.profile.feedBlocked)
     }
 
     ProfileFooterButton {
         objectName: "profileRemoveFriend"
-        visible: !ZaloClient.profileIsSelf && ZaloClient.profileIsFriend
+        visible: !ZaloClient.profile.isSelf && ZaloClient.profile.isFriend
         iconName: "group_remove"
         iconColor: Theme.badgeRed
         textColor: Theme.badgeRed

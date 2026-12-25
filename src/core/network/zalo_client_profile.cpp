@@ -2,8 +2,8 @@
 #include "blocked_users.h"
 #include "file_transfers.h"
 #include "media_saver.h"
-#include "friend_requests.h"
 #include "reaction_board.h"
+#include "user_profile.h"
 #include "app_preferences.h"
 #include "call/call_bridge.h"
 #include "fs/file_utils.h"
@@ -44,7 +44,6 @@
 #include <QPointer>
 #include <QStandardPaths>
 #include <QThreadPool>
-#include <QTimeZone>
 #include <algorithm>
 #include <cmath>
 
@@ -57,68 +56,7 @@ void ZaloClient::openSettings(const QString& initialTab) {
     m_ui->showSettings(initialTab);
 }
 
-QString ZaloClient::profileUserId() const { return m_activeProfile.userId; }
-bool ZaloClient::profileIsSelf() const { return m_activeProfile.userId.isEmpty() || m_activeProfile.userId == m_myUid; }
-bool ZaloClient::profileIsOnline() const {
-    return !m_activeProfile.userId.isEmpty() && m_onlineIds.contains(m_activeProfile.userId);
-}
-QString ZaloClient::profileDisplayName() const { return m_activeProfile.displayName; }
-QString ZaloClient::profileZaloName() const { return m_activeProfile.zaloName; }
-QString ZaloClient::profileAvatar() const { return m_activeProfile.avatar; }
-QString ZaloClient::profileCover() const { return m_activeProfile.cover; }
-int ZaloClient::profileGender() const { return m_activeProfile.gender; }
-QString ZaloClient::profileDob() const {
-    if (!m_activeProfile.sdob.isEmpty() && !(m_activeProfile.sdob == QLatin1String("01/01/1970") && m_activeProfile.dob == 0)) {
-        return m_activeProfile.sdob;
-    }
-    if (m_activeProfile.dob > 0) {
-        return QDateTime::fromSecsSinceEpoch(m_activeProfile.dob, QTimeZone::utc()).toString(QStringLiteral("dd/MM/yyyy"));
-    }
-    return {};
-}
-QString ZaloClient::profileBio() const { return m_activeProfile.status; }
-QString ZaloClient::profilePhone() const { return m_activeProfile.phoneNumber; }
-bool ZaloClient::profileIsFriend() const { return m_activeProfile.isFriend; }
-
-namespace {
-bool statusFlag(const QJsonValue& v) { return v.isBool() ? v.toBool() : v.toInt() == 1; }
-}
-
-int ZaloClient::friendRequestStateOf(const QJsonObject& status) {
-    if (statusFlag(status.value("is_requesting"))) return 2;
-    if (statusFlag(status.value("is_requested"))) return 1;
-    return 0;
-}
-
-void ZaloClient::setProfileFriendRequestState(const QString& userId, int state) {
-    if (userId.isEmpty() || m_activeProfile.userId != userId || m_activeProfile.friendRequestState == state) return;
-    m_activeProfile.friendRequestState = state;
-    emit currentProfileChanged();
-}
-
-void ZaloClient::loadProfileFriendRequestState(const QString& userId) {
-    if (!m_isLoggedIn || !m_apiClient->session() || userId.isEmpty()) return;
-    QPointer<ZaloClient> self(this);
-    m_apiClient->session()->fetchFriendRequestStatus(userId, [self, userId](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!self || !ok || !self->m_ui->showUserProfileModal() || self->m_activeProfile.userId != userId) return;
-        const QJsonObject status = data.toObject();
-        if (statusFlag(status.value("is_friend"))) {
-            self->m_activeProfile.friendRequestState = 0;
-            if (!self->m_activeProfile.isFriend) {
-                self->m_activeProfile.isFriend = true;
-                emit self->currentProfileChanged();
-            }
-            return;
-        }
-        self->setProfileFriendRequestState(userId, friendRequestStateOf(status));
-    });
-}
-bool ZaloClient::profileIsOfficial() const {
-    return isOfficialOrSystemAccount(m_activeProfile.userId, m_activeProfile.displayName);
-}
 bool ZaloClient::isOfficialAccountForTesting(const QJsonObject& user) { return isOfficialAccount(user); }
-bool ZaloClient::profileIsBlocked() const { return m_activeProfile.isBlocked; }
-bool ZaloClient::profileIsInactive() const { return m_inactiveIds.contains(m_activeProfile.userId); }
 
 bool ZaloClient::currentConversationBlocked() const {
     return !m_currentConvId.isEmpty() && !isGroupThread(m_currentConvId) && m_blockList->contains(m_currentConvId);
@@ -143,11 +81,6 @@ void ZaloClient::noteAccountFlags(const QString& uid, const QJsonObject& profile
         emit composerStateChanged();
         emit conversationStatusChanged();
     }
-}
-bool ZaloClient::profileLoading() const { return m_profileLoading; }
-
-void ZaloClient::openUserProfile() {
-    viewProfile(m_myUid);
 }
 
 QString ZaloClient::fullAvatarOf(const QString& userId) const {
@@ -186,7 +119,7 @@ void ZaloClient::requestUserCover(const QString& userId) {
         const QJsonObject changed = data.toObject().value("changed_profiles").toObject();
         QJsonObject p = changed.value(userId).toObject();
         if (p.isEmpty()) p = changed.value(userId + "_0").toObject();
-        const QString cover = backgroundOf(p);
+        const QString cover = UserProfile::backgroundOf(p);
         m_userCovers.insert(userId, cover);
         emit userCoverChanged(userId);
     });
@@ -197,171 +130,7 @@ void ZaloClient::viewProfile(const QString& userId) {
         m_ui->setShowMyDocsProfileModal(true);
         return;
     }
-    m_profileRelatedGroups.clear();
-    if (userId.isEmpty() || userId == m_myUid) {
-        if (m_myProfile.userId.isEmpty()) {
-            m_myProfile.userId = m_myUid;
-            m_myProfile.displayName = m_userName;
-            m_myProfile.avatar = m_userAvatar;
-            m_myProfile.phoneNumber = m_userPhone;
-        }
-        m_activeProfile = m_myProfile;
-        m_profileLoading = false;
-        emit currentProfileChanged();
-        m_ui->setShowUserProfileModal(true);
-        return;
-    }
-
-    m_profileLoading = true;
-    m_activeProfile = UserProfileData{};
-    m_activeProfileFullAvatar.clear();
-    m_activeProfile.userId = userId;
-    if (m_users.contains(userId)) {
-        m_activeProfile.displayName = m_users[userId].name;
-        m_activeProfile.avatar = m_users[userId].avatar;
-    }
-    m_activeProfile.isFriend = m_friendIds.contains(userId);
-    m_activeProfile.isBlocked = false;
-    if (!m_activeProfile.isFriend) {
-        for (const Models::ContactItem& c : m_friendRequests->incoming()) {
-            if (c.id == userId) {
-                m_activeProfile.friendRequestState = 2;
-                break;
-            }
-        }
-        for (const QVariant& v : m_friendRequests->sent()) {
-            if (m_activeProfile.friendRequestState == 0 && v.toMap().value("uid").toString() == userId)
-                m_activeProfile.friendRequestState = 1;
-        }
-    }
-    emit currentProfileChanged();
-    m_ui->setShowUserProfileModal(true);
-    loadFullProfileAvatar(userId);
-
-    if (m_isLoggedIn && m_apiClient->session()) {
-        if (userId != myCloudId() && !m_activeProfile.isFriend) loadProfileFriendRequestState(userId);
-        if (userId != myCloudId()) {
-            m_apiClient->session()->fetchRelatedFriendGroups({userId}, [this, userId](bool ok, const QJsonValue& data, const QString&, int) {
-                if (!ok || !m_ui->showUserProfileModal() || m_activeProfile.userId != userId) return;
-                const QJsonObject relMap = data.toObject().value("groupRelateds").toObject();
-                const QJsonArray arr = relMap.value(userId).toArray();
-                QVariantList groups;
-                for (const QJsonValue& v : arr) {
-                    const QString gid = v.isObject() ? v.toObject().value("grid").toString() : v.toString();
-                    if (gid.isEmpty()) continue;
-                    const Profile gp = m_groups.value(gid);
-                    groups.append(QVariantMap{
-                        {"id", gid},
-                        {"name", gp.name.isEmpty() ? gid : gp.name},
-                        {"avatar", gp.avatar},
-                        {"memberCount", gp.memberCount},
-                    });
-                }
-                m_profileRelatedGroups = groups;
-                emit currentProfileChanged();
-            });
-        }
-        auto applyProfileJson = [this, userId](const QJsonObject& p) {
-            if (p.isEmpty() || !m_ui->showUserProfileModal() || m_activeProfile.userId != userId) return;
-            const QString name = pickName(p);
-            if (!name.isEmpty()) m_activeProfile.displayName = name;
-            m_activeProfile.zaloName = p.value("zaloName").toString(m_activeProfile.displayName);
-            m_activeProfile.avatar = p.value("avatar").toString(m_activeProfile.avatar);
-            m_activeProfile.cover = backgroundOf(p);
-            m_activeProfile.gender = p.value("gender").toInt(0);
-            m_activeProfile.dob = p.value("dob").toVariant().toLongLong();
-            m_activeProfile.sdob = p.value("sdob").toString();
-            m_activeProfile.status = p.value("status").toString();
-            m_activeProfile.phoneNumber = p.value("phoneNumber").toString();
-            m_activeProfile.isFriend = p.value("isFr").toInt() == 1 || m_friendIds.contains(userId);
-            m_activeProfile.isBlocked = p.value("isBlocked").toInt() == 1 || m_blockList->contains(userId);
-            if (!name.isEmpty()) {
-                m_users[userId] = {name, m_activeProfile.avatar, 0};
-                persistProfile(userId, false);
-                if (m_conversationModel->contains(userId)) applyProfileToConversation(userId);
-                m_groupMembersCache.clear();
-            m_messageModel->refreshSenders();
-            }
-            noteAccountFlags(userId, p);
-        };
-        m_apiClient->session()->fetchUserInfo({userId}, [this, userId, applyProfileJson](bool ok, const QJsonValue& data,
-                                                                                         const QString&, int) {
-            QJsonObject p;
-            if (ok) {
-                const QJsonObject changed = data.toObject().value("changed_profiles").toObject();
-                if (changed.contains(userId)) {
-                    p = changed.value(userId).toObject();
-                } else if (changed.contains(userId + "_0")) {
-                    p = changed.value(userId + "_0").toObject();
-                } else if (!changed.isEmpty()) {
-                    p = changed.begin().value().toObject();
-                }
-            }
-            if (!p.isEmpty()) {
-                m_profileLoading = false;
-                applyProfileJson(p);
-                emit currentProfileChanged();
-                return;
-            }
-            if (!m_isLoggedIn || !m_apiClient->session()) {
-                m_profileLoading = false;
-                emit currentProfileChanged();
-                return;
-            }
-            m_apiClient->session()->fetchGroupMembersInfo({userId}, [this, userId, applyProfileJson](bool ok2,
-                                                                                                     const QJsonValue& d2,
-                                                                                                     const QString&, int) {
-                m_profileLoading = false;
-                if (ok2) {
-                    const QJsonObject profiles = d2.toObject().value("profiles").toObject();
-                    QJsonObject p2;
-                    if (profiles.contains(userId)) p2 = profiles.value(userId).toObject();
-                    else if (profiles.contains(userId + "_0")) p2 = profiles.value(userId + "_0").toObject();
-                    else if (!profiles.isEmpty()) p2 = profiles.begin().value().toObject();
-                    if (!p2.isEmpty()) applyProfileJson(p2);
-                }
-                emit currentProfileChanged();
-            });
-        });
-    }
-}
-
-void ZaloClient::closeUserProfile() { m_ui->setShowUserProfileModal(false); }
-
-void ZaloClient::loadFullProfileAvatar(const QString& userId) {
-    if (!m_isLoggedIn || !m_apiClient || !m_apiClient->session() || userId.isEmpty() || userId == myCloudId()) return;
-    const quint64 gen = m_logoutGen;
-    m_apiClient->session()->fetchFullAvatar(userId, [this, userId, gen](bool ok, const QJsonValue& data, const QString&, int) {
-        if (gen != m_logoutGen || m_activeProfile.userId != userId) return;
-        const QJsonObject obj = data.toObject();
-        QString url = obj.value(QLatin1String("full_avatar")).toString().trimmed();
-        if (url.isEmpty()) url = obj.value(QLatin1String("avatar")).toString().trimmed();
-        const QString next = ok ? UrlPolicy::sanitizeRemoteReference(url) : QString();
-        if (next == m_activeProfileFullAvatar) return;
-        m_activeProfileFullAvatar = next;
-        emit currentProfileChanged();
-    });
-}
-
-void ZaloClient::setProfileFeedBlocked(bool blocked) {
-    const QString userId = m_activeProfile.userId;
-    if (userId.isEmpty() || userId == m_myUid || userId == myCloudId()) return;
-    if (!m_isLoggedIn || !m_apiClient || !m_apiClient->session()) {
-        emit notice(L("Chưa đổi được quyền xem nhật ký lúc này", "Diary visibility can't be changed right now"));
-        return;
-    }
-    const quint64 gen = m_logoutGen;
-    m_apiClient->session()->setFeedBlocked(userId, blocked,
-        [this, userId, blocked, gen](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (gen != m_logoutGen) return;
-            if (failNoticeIf(ok, "Chưa đổi được quyền xem nhật ký: ", "Could not change diary visibility: ", err, code)) return;
-            if (blocked) m_feedBlockedIds.insert(userId);
-            else m_feedBlockedIds.remove(userId);
-            emit currentProfileChanged();
-            emit notice(blocked
-                ? L("Người này không còn xem được nhật ký của bạn", "This person can no longer view your diary")
-                : L("Người này đã xem được nhật ký của bạn trở lại", "This person can view your diary again"));
-        });
+    m_profile->show(userId);
 }
 
 Views::QrCodeView* ZaloClient::myQr() {
@@ -477,93 +246,6 @@ bool ZaloClient::copyMyQrImage() {
     return true;
 }
 
-void ZaloClient::updateMyProfile(const QString& name, int gender, const QString& dob, const QString& bio) {
-    if (name.trimmed().isEmpty()) {
-        emit notice(L("Tên hiển thị không được để trống", "Display name cannot be empty"));
-        emit profileUpdateFinished(false);
-        return;
-    }
-    if (!m_isLoggedIn || !m_apiClient->session()) {
-        failNotice("Không thể cập nhật hồ sơ: ", "Failed to update profile: ", QStringLiteral("not_logged_in"));
-        emit profileUpdateFinished(false);
-        return;
-    }
-    const QString cleanName = name.trimmed();
-    const QString cleanBio = bio.trimmed();
-    const QString rawDob = dob.trimmed();
-    QString apiDob;
-    QString displayDob;
-    qint64 dobSecs = m_myProfile.dob;
-    if (!rawDob.isEmpty()) {
-        QDate parsed = QDate::fromString(rawDob, QStringLiteral("dd/MM/yyyy"));
-        if (!parsed.isValid()) parsed = QDate::fromString(rawDob, QStringLiteral("d/M/yyyy"));
-        if (!parsed.isValid()) parsed = QDate::fromString(rawDob, QStringLiteral("dd-MM-yyyy"));
-        if (!parsed.isValid()) parsed = QDate::fromString(rawDob, QStringLiteral("yyyy-MM-dd"));
-        if (!parsed.isValid() || parsed.year() < 1900 || parsed > QDate::currentDate()) {
-            emit notice(L("Ngày sinh không hợp lệ (dùng định dạng dd/MM/yyyy)",
-                          "Invalid birthday (use dd/MM/yyyy format)"));
-            emit profileUpdateFinished(false);
-            return;
-        }
-        apiDob = parsed.toString(QStringLiteral("yyyy-MM-dd"));
-        displayDob = parsed.toString(QStringLiteral("dd/MM/yyyy"));
-        dobSecs = parsed.startOfDay(QTimeZone::utc()).toSecsSinceEpoch();
-    } else if (m_myProfile.dob > 0) {
-        const QDate existing = QDateTime::fromSecsSinceEpoch(m_myProfile.dob, QTimeZone::utc()).date();
-        if (existing.isValid()) {
-            apiDob = existing.toString(QStringLiteral("yyyy-MM-dd"));
-            displayDob = existing.toString(QStringLiteral("dd/MM/yyyy"));
-        }
-    }
-    const bool bioChanged = cleanBio != m_myProfile.status;
-    auto left = std::make_shared<int>(bioChanged ? 2 : 1);
-    auto failed = std::make_shared<bool>(false);
-    QPointer<ZaloClient> self(this);
-    const auto settle = [self, left, failed]() {
-        if (!self || !self->m_isLoggedIn || --*left > 0 || *failed) return;
-        emit self->notice(self->L("Đã cập nhật thông tin cá nhân", "Profile updated successfully"));
-        emit self->profileUpdateFinished(true);
-    };
-
-    auto* session = m_apiClient->session();
-    session->updateProfile(cleanName, gender, apiDob, [self, left, failed, settle, cleanName, gender, displayDob, dobSecs](bool ok, const QJsonValue&, const QString& err, int code) {
-        if (!self || !self->m_isLoggedIn) return;
-        if (ok) {
-            self->m_myProfile.displayName = cleanName;
-            self->m_myProfile.gender = gender;
-            self->m_myProfile.dob = dobSecs;
-            self->m_myProfile.sdob = displayDob;
-            self->m_userName = cleanName;
-            self->m_activeProfile = self->m_myProfile;
-            emit self->userProfileChanged();
-            emit self->currentProfileChanged();
-            self->saveSession();
-        } else {
-            if (!*failed) emit self->profileUpdateFinished(false);
-            *failed = true;
-            self->failNotice("Không thể cập nhật hồ sơ: ", "Failed to update profile: ", err, code);
-        }
-        settle();
-    });
-    if (bioChanged) {
-        session->updateProfileBio(cleanBio, [self, left, failed, settle, cleanBio](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!self || !self->m_isLoggedIn) return;
-            if (ok) {
-                self->m_myProfile.status = cleanBio;
-                if (self->m_activeProfile.userId == self->m_myUid || self->m_activeProfile.userId.isEmpty()) self->m_activeProfile.status = cleanBio;
-                emit self->userProfileChanged();
-                emit self->currentProfileChanged();
-                self->saveSession();
-            } else {
-                if (!*failed) emit self->profileUpdateFinished(false);
-                *failed = true;
-                self->failNotice("Không thể cập nhật trạng thái: ", "Failed to update status: ", err, code);
-            }
-            settle();
-        });
-    }
-}
-
 void ZaloClient::removeFriend(const QString& userId) {
     if (userId.isEmpty() || userId == m_myUid) return;
     if (!m_isLoggedIn || !m_apiClient->session()) {
@@ -575,9 +257,8 @@ void ZaloClient::removeFriend(const QString& userId) {
         if (failNoticeIf(ok, "Không thể xóa bạn bè: ", "Failed to remove friend: ", err, code)) return;
         m_friendIds.remove(userId);
         persistProfile(userId, false);
-        if (m_activeProfile.userId == userId) m_activeProfile.isFriend = false;
         rebuildContacts();
-        emit currentProfileChanged();
+        m_profile->setFriend(userId, false);
         emit notice(L("Đã xóa khỏi danh sách bạn bè", "Removed from friends list"));
     });
 }

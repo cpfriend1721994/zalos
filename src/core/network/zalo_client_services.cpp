@@ -1,6 +1,7 @@
 #include "zalo_client_internal.h"
 #include "app_preferences.h"
 #include "blocked_users.h"
+#include "call/call_bridge.h"
 #include "friend_requests.h"
 #include "group_admin.h"
 #include "hidden_chats.h"
@@ -115,7 +116,7 @@ void ZaloClient::wirePeople() {
         else viewProfile(uid);
     };
     m_people = new PeopleFinder(std::move(hooks), this);
-    connect(m_people, &PeopleFinder::friendRequestSent, this, [this](const QString& uid) { setProfileFriendRequestState(uid, 1); });
+    connect(m_people, &PeopleFinder::friendRequestSent, this, [this](const QString& uid) { m_profile->setFriendRequestState(uid, 1); });
 }
 
 void ZaloClient::wireBlockList() {
@@ -129,13 +130,12 @@ void ZaloClient::wireBlockList() {
     };
     m_blockList = new BlockedUsers(std::move(hooks), this);
     connect(m_blockList, &BlockedUsers::userChanged, this, [this](const QString& uid, bool blocked) {
-        if (m_activeProfile.userId == uid) m_activeProfile.isBlocked = blocked;
-        emit currentProfileChanged();
+        m_profile->setBlocked(uid, blocked);
         emit composerStateChanged();
     });
     connect(m_blockList, &BlockedUsers::idsReplaced, this, [this]() {
         emit composerStateChanged();
-        emit currentProfileChanged();
+        emit m_profile->changed();
     });
 }
 
@@ -225,7 +225,50 @@ void ZaloClient::wireSharedMedia() {
 
 void ZaloClient::wireProfile() {
     UserProfile::Hooks hooks{baseHooks()};
+    hooks.account = [this]() { return UserProfile::Account{m_myUid, myCloudId(), m_userName, m_userAvatar, m_userPhone}; };
+    hooks.person = [this](const QString& uid) {
+        const Profile p = m_users.value(uid);
+        return qMakePair(p.name, p.avatar);
+    };
+    hooks.group = [this](const QString& groupId) {
+        const Profile p = m_groups.value(groupId);
+        return UserProfile::Group{p.name, p.avatar, p.memberCount};
+    };
+    hooks.isFriend = [this](const QString& uid) { return m_friendIds.contains(uid); };
+    hooks.isBlocked = [this](const QString& uid) { return m_blockList->contains(uid); };
+    hooks.isOnline = [this](const QString& uid) { return m_onlineIds.contains(uid); };
+    hooks.isInactive = [this](const QString& uid) { return m_inactiveIds.contains(uid); };
+    hooks.isOfficial = [this](const QString& uid, const QString& name) { return isOfficialOrSystemAccount(uid, name); };
+    hooks.pendingRequest = [this](const QString& uid) {
+        for (const Models::ContactItem& c : m_friendRequests->incoming()) {
+            if (c.id == uid) return 2;
+        }
+        for (const QVariant& v : m_friendRequests->sent()) {
+            if (v.toMap().value("uid").toString() == uid) return 1;
+        }
+        return 0;
+    };
+    hooks.windowOpen = [this]() { return m_ui->showUserProfileModal(); };
+    hooks.remember = [this](const QString& uid, const QString& name, const QString& avatar, const QJsonObject& profile) {
+        if (!name.isEmpty()) {
+            m_users[uid] = {name, avatar, 0};
+            persistProfile(uid, false);
+            if (m_conversationModel->contains(uid)) applyProfileToConversation(uid);
+            m_groupMembersCache.clear();
+            m_messageModel->refreshSenders();
+        }
+        noteAccountFlags(uid, profile);
+    };
     m_profile = new UserProfile(std::move(hooks), this);
+    connect(m_profile, &UserProfile::opened, m_ui, [this]() { m_ui->setShowUserProfileModal(true); });
+    connect(m_profile, &UserProfile::myNameChanged, this, [this](const QString& name) { m_userName = name; });
+    connect(m_profile, &UserProfile::myAvatarChanged, this, [this](const QString& avatar) {
+        m_userAvatar = avatar;
+        m_calls->setLocalUser(m_myUid, m_userName, m_userAvatar);
+    });
+    connect(m_profile, &UserProfile::myProfileChanged, this, &ZaloClient::userProfileChanged);
+    connect(m_profile, &UserProfile::myProfileSaved, this, &ZaloClient::saveSession);
+    connect(this, &ZaloClient::conversationStatusChanged, m_profile, &UserProfile::presenceChanged);
 }
 
 void ZaloClient::wireQrLogin() {
@@ -293,21 +336,17 @@ void ZaloClient::wireFriendRequests() {
         rebuildContacts();
     });
     connect(m_friendRequests, &FriendRequests::accepted, this, [this, closeNotification](const QString& uid) {
-        if (m_activeProfile.userId == uid) {
-            m_activeProfile.isFriend = true;
-            m_activeProfile.friendRequestState = 0;
-            emit currentProfileChanged();
-        }
+        m_profile->setFriend(uid, true);
         closeNotification(uid);
         m_friendIds.insert(uid);
         rebuildContacts();
     });
     connect(m_friendRequests, &FriendRequests::rejected, this, [this, closeNotification](const QString& uid) {
-        setProfileFriendRequestState(uid, 0);
+        m_profile->setFriendRequestState(uid, 0);
         closeNotification(uid);
         rebuildContacts();
     });
-    connect(m_friendRequests, &FriendRequests::cancelled, this, [this](const QString& uid) { setProfileFriendRequestState(uid, 0); });
+    connect(m_friendRequests, &FriendRequests::cancelled, this, [this](const QString& uid) { m_profile->setFriendRequestState(uid, 0); });
     connect(m_friendRequests, &FriendRequests::groupJoined, this, [this]() { loadAccountData(); });
     connect(m_friendRequests, &FriendRequests::sentChanged, this, [this]() { m_social->setSentRequests(m_friendRequests->sent()); });
     connect(m_friendRequests, &FriendRequests::groupInvitesChanged, this, [this]() { m_social->setGroupInvites(m_friendRequests->groupInvites()); });

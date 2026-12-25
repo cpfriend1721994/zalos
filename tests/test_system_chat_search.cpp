@@ -311,7 +311,7 @@ private slots:
         QTest::qWait(50);
         QCOMPARE(search->property("text").toString(), QString());
 
-        client.closeUserProfile();
+        client.ui()->setShowUserProfileModal(false);
         TestSupport::waitForUiSettled(window, 300);
 
         client.viewProfile(QStringLiteral("u-fixture-stranger"));
@@ -340,7 +340,7 @@ private slots:
         TestSupport::waitForUiSettled(window, 200);
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_profile_friend_dark.png"));
         themeMgr.setThemeMode(savedMode);
-        client.closeUserProfile();
+        client.ui()->setShowUserProfileModal(false);
         TestSupport::waitForUiSettled(window, 250);
 
         QQuickItem* sidebarSearch = findVisible(window->contentItem(), QStringLiteral("sidebarSearchInput"));
