@@ -54,18 +54,13 @@ ZSurface {
             font.weight: Font.DemiBold
         }
 
-        Text {
-            id: ecardDescText
+        ZRichText {
             visible: ecardCard.desc !== ""
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
+            elide: Text.ElideNone
             text: ecardCard.linkifiedDesc
-            textFormat: Text.StyledText
-            linkColor: Theme.linkColor
-            onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
-            HoverHandler { cursorShape: ecardDescText.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
             color: ThemeManager.secondaryTextColor
         }

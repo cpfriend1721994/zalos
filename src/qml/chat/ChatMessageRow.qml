@@ -347,19 +347,15 @@ Item {
                     sourceComponent: ColumnLayout {
                         spacing: 4
 
-                        Text {
-                            id: systemNoticeText
+                        ZRichText {
                             Layout.fillWidth: true
                             Layout.leftMargin: 40
                             Layout.rightMargin: 40
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.Wrap
+                            elide: Text.ElideNone
                             text: systemLinkMouse.enabled ? msgRow.text : msgRow.linkifiedText
                             textFormat: systemLinkMouse.enabled ? Text.PlainText : Text.StyledText
-                            linkColor: Theme.linkColor
-                            onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
-                            HoverHandler { cursorShape: systemNoticeText.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             font.underline: systemLinkMouse.enabled && systemLinkMouse.containsMouse
                             color: systemLinkMouse.enabled ? Theme.linkColor : ThemeManager.secondaryTextColor
