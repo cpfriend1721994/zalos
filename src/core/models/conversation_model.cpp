@@ -1029,4 +1029,11 @@ qint64 ConversationModel::lastTsOf(const QString& convId) const {
     return i >= 0 ? m_allItems[i].lastTs : 0;
 }
 
+void ConversationModel::replaceLastTs(const QString& convId, qint64 from, qint64 to) {
+    const int i = indexOf(convId);
+    if (i < 0 || from <= 0 || from == to || m_allItems[i].lastTs != from) return;
+    m_allItems[i].lastTs = to;
+    applyFilterFor(convId, {LastTsRole});
+}
+
 }

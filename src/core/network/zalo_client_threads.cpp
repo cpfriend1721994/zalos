@@ -342,14 +342,14 @@ void ZaloClient::sendVoiceMessage(const QString& convId, const QString& filePath
     if (convId.isEmpty() || filePath.isEmpty()) return;
     const bool isGroup = isGroupThread(convId);
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    Models::MessageItem local = newLocalOutgoingItem(now);
+    Models::MessageItem local = newLocalOutgoingItem(convId, now);
     local.messageType = QStringLiteral("voice");
     local.text = L("Tin nhắn thoại", "Voice message");
     local.href = QUrl::fromLocalFile(filePath).toString();
     local.extra = QVariantMap{{"durationMs", durationMs}};
     local.senderAvatar = m_userAvatar;
     m_messageModel->mergeMessages(convId, {local});
-    m_conversationModel->recordMessage(convId, L("[Tin nhắn thoại]", "[Voice message]"), L("Bạn: ", "You: "), now, false);
+    m_conversationModel->recordMessage(convId, L("[Tin nhắn thoại]", "[Voice message]"), L("Bạn: ", "You: "), local.ts, false);
     if (m_offlineStore && m_conversationModel->contains(convId)) m_offlineStore->saveConversation(m_conversationModel->conversation(convId));
     if (!m_isLoggedIn) {
         m_messageModel->setStatus(convId, local.id, QStringLiteral("failed"));

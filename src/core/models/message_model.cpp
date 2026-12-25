@@ -55,7 +55,7 @@ const QString& groupLayoutIdOf(const MessageItem& m) {
 
 qint64 localDay(const MessageItem& m) {
     if (m.dayCache < 0)
-        m.dayCache = QDateTime::fromMSecsSinceEpoch(m.ts).date().toJulianDay();
+        m.dayCache = static_cast<qint32>(QDateTime::fromMSecsSinceEpoch(m.ts).date().toJulianDay());
     return m.dayCache;
 }
 
@@ -415,6 +415,16 @@ void MessageModel::refreshRunsAround(int row) {
     emit dataChanged(index(from), index(to), {MediaRunRole, InMediaRunRole, LastInGroupRole});
 }
 
+void MessageModel::refreshTimeAround(int row) {
+    if (row < 0 || row >= m_items.size()) return;
+    const int from = qMax(0, row - 1);
+    const int to = qMin(int(m_items.size()) - 1, row + 1);
+    resetRunStarts(row);
+    emit dataChanged(index(row), index(row), {TimeRole, TimestampRole});
+    emit dataChanged(index(from), index(to), {FirstInGroupRole, LastInGroupRole, DateSeparatorRole});
+    for (int r = from; r <= to; ++r) refreshRunsAround(r);
+}
+
 void MessageModel::recomputeLastMineRow() {
     m_lastMineRow = -1;
     for (int r = int(m_items.size()) - 1; r >= 0; --r) {
@@ -561,6 +571,31 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
     bool needSort = false;
     bool baseTsMoved = false;
     QVector<int> tsChangedRows;
+    const auto noteTsChange = [&](int row) {
+        const int total = baseSize + int(appended.size());
+        const qint64 ts = at(row).ts;
+        if (row < baseSize) {
+            tsChangedRows.append(row);
+            if (isActive) refreshTimeAround(row);
+        }
+        if ((row > 0 && ts < at(row - 1).ts) || (row + 1 < total && ts > at(row + 1).ts)) {
+            needSort = true;
+            if (row < baseSize) baseTsMoved = true;
+        }
+    };
+    const auto settleTs = [&](int row, qint64 oldTs, bool wasProvisional) {
+        const int total = baseSize + int(appended.size());
+        const qint64 ts = at(row).ts;
+        const QString timeStr = at(row).timeStr;
+        for (int r = row + 1; wasProvisional && ts > oldTs && r < total; ++r) {
+            MessageItem& later = at(r);
+            if (later.tsOrigin != TsOrigin::Provisional) break;
+            if (later.ts >= ts) continue;
+            later.adoptTime(ts, timeStr);
+            noteTsChange(r);
+        }
+        noteTsChange(row);
+    };
     for (const auto& m : items) {
         if (m.id.isEmpty()) continue;
         if (const auto idIt = byId.find(m.id); idIt != byId.end()) {
@@ -575,6 +610,17 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
                         emit dataChanged(index(idx), index(idx), {ExtraRole, MediaRunRole});
                         refreshRunsAround(idx);
                     }
+                }
+            }
+            MessageItem& known = at(idIt->second);
+            if (known.isMine && m.isMine && m.ts > 0 && m.tsOrigin > known.tsOrigin
+                && (m.tsOrigin == TsOrigin::Server || m.ts != known.ts)) {
+                const qint64 oldTs = known.ts;
+                const bool wasProvisional = known.tsOrigin == TsOrigin::Provisional;
+                known.tsOrigin = m.tsOrigin;
+                if (m.ts != oldTs) {
+                    known.adoptTime(m.ts, m.timeStr);
+                    settleTs(idIt->second, oldTs, wasProvisional);
                 }
             }
             continue;
@@ -632,7 +678,12 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
         if (existingIdx >= 0 && (at(existingIdx).id.startsWith(QLatin1String("local-")) || at(existingIdx).senderId == m.senderId)) {
             MessageItem& existing = at(existingIdx);
             const QString oldId = existing.id;
+            const bool wasProvisional = existing.tsOrigin == TsOrigin::Provisional;
             MessageItem merged = m;
+            if (merged.tsOrigin < existing.tsOrigin) {
+                merged.adoptTime(existing.ts, existing.timeStr);
+                merged.tsOrigin = existing.tsOrigin;
+            }
             if (merged.status.isEmpty()) {
                 if (existing.id.startsWith(QLatin1String("local-"))) {
                     merged.status = QStringLiteral("sent");
@@ -719,18 +770,11 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
                 invalidateRichText(oldId);
                 invalidateRichText(existing.id);
             }
-            if (existing.ts != oldTs && existingIdx < baseSize) tsChangedRows.append(existingIdx);
-            if (existing.ts != oldTs) {
-                if ((existingIdx > 0 && existing.ts < at(existingIdx - 1).ts)
-                    || (existingIdx + 1 < baseSize && existing.ts > at(existingIdx + 1).ts)) {
-                    needSort = true;
-                    if (existingIdx < baseSize) baseTsMoved = true;
-                }
-            }
             if (isActive && existingIdx < baseSize) {
                 emit dataChanged(index(existingIdx), index(existingIdx));
                 refreshRunsAround(existingIdx);
             }
+            if (existing.ts != oldTs) settleTs(existingIdx, oldTs, wasProvisional);
             continue;
         }
         byId.insert_or_assign(m.id, baseSize + appended.size());
@@ -1106,17 +1150,14 @@ void MessageModel::markOwnUpTo(const QString& convId, const QString& msgId, cons
     const bool active = !convId.isEmpty() && convId == m_currentConvId;
     if (!active && !m_store.contains(convId)) return;
     QVector<MessageItem>& thread = threadFor(convId);
-    qint64 limit = -1;
-    for (const auto& m : std::as_const(thread)) {
-        if (m.id == msgId) { limit = m.ts; break; }
-    }
-    if (limit < 0 && !thread.isEmpty()) limit = std::as_const(thread).last().ts;
+    const auto target = std::find_if(thread.cbegin(), thread.cend(), [&](const MessageItem& m) { return m.id == msgId; });
+    const int end = target == thread.cend() ? int(thread.size()) : int(target - thread.cbegin()) + 1;
     const bool delivered = status == QLatin1String("delivered");
     int first = -1;
     int last = -1;
-    for (int i = 0; i < thread.size(); ++i) {
+    for (int i = 0; i < end; ++i) {
         const MessageItem& m = std::as_const(thread)[i];
-        if (!m.isMine || m.ts > limit || m.status == QLatin1String("seen") || m.id.startsWith(QLatin1String("local-"))) continue;
+        if (!m.isMine || m.status == QLatin1String("seen") || m.id.startsWith(QLatin1String("local-"))) continue;
         if (delivered && m.status == QLatin1String("delivered")) continue;
         thread[i].status = status;
         if (first < 0) first = i;
@@ -1137,6 +1178,21 @@ qint64 MessageModel::oldestTimestamp(const QString& convId) const {
         if (m.ts > 0 && (oldest == 0 || m.ts < oldest)) oldest = m.ts;
     }
     return oldest;
+}
+
+qint64 MessageModel::latestTimestamp(const QString& convId) const {
+    const auto& thread = threadOf(convId);
+    return thread.isEmpty() ? 0 : thread.constLast().ts;
+}
+
+qint64 MessageModel::provisionalTsOf(const QString& convId, const QString& msgId, const QString& cliMsgId) const {
+    const bool hasCli = !cliMsgId.isEmpty() && cliMsgId != QLatin1String("0");
+    const auto& thread = threadOf(convId);
+    for (auto it = thread.crbegin(); it != thread.crend(); ++it) {
+        if (it->tsOrigin != TsOrigin::Provisional) continue;
+        if (it->id == msgId || (hasCli && it->cliMsgId == cliMsgId)) return it->ts;
+    }
+    return 0;
 }
 
 QString MessageModel::oldestMessageId(const QString& convId) const {
@@ -1164,7 +1220,8 @@ QString MessageModel::latestOwnMessageIdAtOrBefore(const QString& convId, qint64
     QString bestId;
     qint64 bestTs = 0;
     for (auto it = thread.crbegin(); it != thread.crend(); ++it) {
-        if (!it->isMine || it->id.startsWith(QLatin1String("local-")) || it->ts <= 0 || it->ts > ts) continue;
+        if (!it->isMine || it->tsOrigin == TsOrigin::Provisional || it->id.startsWith(QLatin1String("local-")) || it->ts <= 0
+            || it->ts > ts) continue;
         bool numeric = false;
         it->id.toULongLong(&numeric);
         if (!numeric) continue;

@@ -22,6 +22,8 @@ struct MessageMention {
     bool operator==(const MessageMention&) const = default;
 };
 
+enum class TsOrigin : quint8 { Provisional, Stored, Server };
+
 struct MessageItem {
     QString id;
     QString senderName;
@@ -46,17 +48,23 @@ struct MessageItem {
     qint64 expireOn{0};
     qint64 ts{0};
     qint64 fileSize{0};
-    mutable qint64 dayCache{-1};
+    mutable qint32 dayCache{-1};
     mutable qint16 jumboCache{-1};
     bool isMine{false};
     bool isE2EE{false};
     bool isForwarded{false};
     bool isRecalled{false};
     bool pollCard{true};
+    TsOrigin tsOrigin{TsOrigin::Stored};
     mutable bool layoutIdCached{false};
     static quint64 nextDerivedRevision() {
         static std::atomic<quint64> seq{0};
         return seq.fetch_add(1, std::memory_order_relaxed) + 1;
+    }
+    void adoptTime(qint64 newTs, const QString& newTimeStr) {
+        ts = newTs;
+        timeStr = newTimeStr;
+        dayCache = -1;
     }
     void invalidateDerived() const {
         jumboCache = -1;
@@ -161,6 +169,7 @@ public:
     void refreshSenders();
     void refreshRunsAround(int row);
     void resetRunStarts(int fromRow);
+    void refreshTimeAround(int row);
     void invalidateRichText();
     void invalidateRichText(const QString& msgId);
     void clearRichTextCache();
@@ -206,6 +215,8 @@ public:
     }
     QString oldestMessageId(const QString& convId) const;
     qint64 oldestTimestamp(const QString& convId) const;
+    qint64 latestTimestamp(const QString& convId) const;
+    qint64 provisionalTsOf(const QString& convId, const QString& msgId, const QString& cliMsgId) const;
     QString latestMessageId(const QString& convId) const;
     QString latestOwnMessageIdAtOrBefore(const QString& convId, qint64 ts) const;
     MessageItem message(const QString& convId, const QString& msgId) const;

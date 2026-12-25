@@ -112,7 +112,7 @@ void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const 
     if (!caption.trimmed().isEmpty() && !isImage) sendMessage(caption);
 
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    Models::MessageItem local = newLocalOutgoingItem(now);
+    Models::MessageItem local = newLocalOutgoingItem(convId, now);
     local.messageType = Zalos::Core::Network::FileNamePolicy::localAttachmentType(ext);
     local.mediaUrl = (isImage || isVideo) ? QUrl::fromLocalFile(path).toString() : QString();
     if (isGif) local.extra.insert(QStringLiteral("animatedUrl"), local.mediaUrl);
@@ -132,7 +132,7 @@ void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const 
     }
     m_messageModel->mergeMessages(convId, {local});
     m_conversationModel->recordMessage(convId, isImage ? L("[Hình ảnh]", "[Photo]") : (isVideo ? L("[Video] ", "[Video] ") + info.fileName() : L("[Tệp] ", "[File] ") + info.fileName()),
-                                       L("Bạn: ", "You: "), now, false);
+                                       L("Bạn: ", "You: "), local.ts, false);
 
     const QString localId = local.id;
     const QString cliMsgId = local.cliMsgId;
@@ -287,13 +287,13 @@ void ZaloClient::sendStickerItem(qint64 stickerId, qint64 cateId, int type) {
     const QString convId = m_currentConvId;
     const bool isGroup = currentConversationIsGroup();
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    Models::MessageItem local = newLocalOutgoingItem(now);
+    Models::MessageItem local = newLocalOutgoingItem(convId, now);
     const QString cliMsgId = local.cliMsgId;
     local.messageType = QStringLiteral("sticker");
     local.text = L("[Sticker]", "[Sticker]");
     local.mediaUrl = stickerThumb(QString::number(stickerId));
     m_messageModel->mergeMessages(convId, {local});
-    m_conversationModel->recordMessage(convId, L("[Sticker]", "[Sticker]"), L("Bạn: ", "You: "), now, false);
+    m_conversationModel->recordMessage(convId, L("[Sticker]", "[Sticker]"), L("Bạn: ", "You: "), local.ts, false);
 
     const QString localId = local.id;
     const qint64 ttl = m_autoDeleteTtl.value(convId, 0);
@@ -2174,7 +2174,7 @@ void ZaloClient::sendBankCard(int binBank, const QString& numAccBank, const QStr
     const QString accHolder = nameAccBank.trimmed().toUpper();
     const QString bankName = m_bankDirectory->shortName(binBank);
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    Models::MessageItem local = newLocalOutgoingItem(now);
+    Models::MessageItem local = newLocalOutgoingItem(convId, now);
     local.messageType = QStringLiteral("bankcard");
     local.text = !bankName.isEmpty() ? QStringLiteral("%1 · %2").arg(bankName, accNum) : accNum;
     local.extra = {{"binBank", binBank},
@@ -2183,7 +2183,7 @@ void ZaloClient::sendBankCard(int binBank, const QString& numAccBank, const QStr
                    {"accountHolder", accHolder},
                    {"desc", accHolder}};
     m_messageModel->mergeMessages(convId, {local});
-    m_conversationModel->recordMessage(convId, local.text, QString(), now, false);
+    m_conversationModel->recordMessage(convId, local.text, QString(), local.ts, false);
     const QString localId = local.id;
     const QString localCliMsgId = local.cliMsgId;
     QPointer<ZaloClient> self(this);

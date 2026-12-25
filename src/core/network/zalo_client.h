@@ -1145,7 +1145,7 @@ private:
     void postSeen(const PendingSeen& pending);
     void sendSeenRows(const QString& convId, bool isGroup, const QVector<Models::MessageItem>& rows,
                       const QHash<QString, QJsonObject>& raws);
-    Models::MessageItem newLocalOutgoingItem(qint64 now);
+    Models::MessageItem newLocalOutgoingItem(const QString& convId, qint64 now);
     struct PendingText {
         QString localId;
         QString cliMsgId;

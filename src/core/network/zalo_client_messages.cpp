@@ -163,6 +163,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
             ++m_ingestDrops[QStringLiteral("no_thread_or_id")];
             continue;
         }
+        if (!m_phoneImporting && item.ts >= kMinPlausibleEpochMs) item.tsOrigin = Models::TsOrigin::Server;
         if (isGroup && isGroupChatDeleted(threadId)) {
             ++m_ingestDrops[QStringLiteral("deleted_group")];
             continue;
@@ -233,6 +234,10 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
 
         const QString senderDisplay = resolvedSenderName(item);
         const QString prefix = previewPrefixFor(item, isGroup);
+        if (item.isMine && item.tsOrigin == Models::TsOrigin::Server && m_conversationModel->lastTsOf(threadId) > item.ts) {
+            m_conversationModel->replaceLastTs(
+                threadId, m_messageModel->provisionalTsOf(threadId, item.id, item.cliMsgId), item.ts);
+        }
         const qint64 prevLastTs = m_conversationModel->lastTsOf(threadId);
         if (isGroup && item.ts >= prevLastTs) {
             if (!item.isMine && item.messageType != QLatin1String("system") && !item.senderId.isEmpty()) {
@@ -740,13 +745,14 @@ void ZaloClient::resendFailedText(const QString& localId, const QString& text) {
     sendTextTo(convId, isGroupThread(convId), cleanText, mentions, quoted, styles, quoteView, urgency);
 }
 
-Models::MessageItem ZaloClient::newLocalOutgoingItem(qint64 now) {
+Models::MessageItem ZaloClient::newLocalOutgoingItem(const QString& convId, qint64 now) {
     Models::MessageItem local;
     local.id = QStringLiteral("local-%1-%2").arg(now).arg(++m_localSeq);
     m_lastClientId = qMax(now, m_lastClientId + 1);
     local.cliMsgId = QString::number(m_lastClientId);
-    local.ts = now;
-    local.timeStr = QDateTime::fromMSecsSinceEpoch(now).toString("HH:mm");
+    local.ts = qMax(now, qMax(m_messageModel->latestTimestamp(convId), m_conversationModel->lastTsOf(convId)) + 1);
+    local.tsOrigin = Models::TsOrigin::Provisional;
+    local.timeStr = QDateTime::fromMSecsSinceEpoch(local.ts).toString("HH:mm");
     local.isMine = true;
     local.senderId = m_myUid;
     local.senderName = m_userName;
@@ -776,7 +782,7 @@ bool ZaloClient::sendTextTo(const QString& convId, bool isGroup, const QString& 
     for (int i = 0; i < pieces.size(); ++i) {
         const Models::MessagePiece& piece = pieces.at(i);
         const bool first = i == 0;
-        Models::MessageItem local = newLocalOutgoingItem(now + i);
+        Models::MessageItem local = newLocalOutgoingItem(convId, now + i);
         local.text = piece.text;
         local.senderAvatar = m_userAvatar;
         if (isGroup) {

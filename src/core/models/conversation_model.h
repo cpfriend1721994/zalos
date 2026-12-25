@@ -153,6 +153,7 @@ public:
     qsizetype foldCacheCountForTesting() const { return qsizetype(m_foldCache.size()); }
     void clearAll();
     qint64 lastTsOf(const QString& convId) const;
+    void replaceLastTs(const QString& convId, qint64 from, qint64 to);
 
 signals:
     void unreadCountChanged(int totalUnread, bool hasMentions, bool allUnreadMuted);
