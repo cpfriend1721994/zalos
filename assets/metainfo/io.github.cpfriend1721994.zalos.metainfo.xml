@@ -46,6 +46,8 @@
         <p>Hovering or clicking the reactions on a message shows who reacted in a small menu right above them.</p>
         <p>A whole group of pictures can be forwarded at once, and a waiting picture can be viewed and drawn on before sending.</p>
         <p>Tags in the caption of a single photo are no longer lost, and open chats use less memory.</p>
+        <p>Settings pages are simpler, and Zalos can open the chat you had open last when it starts.</p>
+        <p>Pictures that failed to load on a weak network are tried again, and clicking a notification keeps the window size.</p>
       </description>
     </release>
     <release version="1.7.2" date="2026-12-24">
