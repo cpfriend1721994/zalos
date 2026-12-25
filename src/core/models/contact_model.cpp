@@ -26,6 +26,12 @@ QString ContactModel::avatarAtRow(int row) const {
     return m_filteredItems.at(row).avatarUrl;
 }
 
+bool ContactModel::isPersonAtRow(int row) const {
+    if (row < 0 || row >= m_filteredItems.size()) return false;
+    const ContactItem& item = m_filteredItems.at(row);
+    return !item.isGroup && item.category != QLatin1String("deleted") && item.category != QLatin1String("oa");
+}
+
 int ContactModel::rowCount(const QModelIndex& parent) const {
     if (parent.isValid()) {
         return 0;

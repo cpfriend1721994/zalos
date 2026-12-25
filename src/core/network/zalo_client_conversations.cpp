@@ -265,6 +265,10 @@ void ZaloClient::openContactAtRow(int row) {
     if (!m_contactModel) return;
     const QString id = m_contactModel->idAtRow(row);
     if (id.isEmpty()) return;
+    if (id != myCloudId() && m_contactModel->isPersonAtRow(row)) {
+        viewProfile(id);
+        return;
+    }
     openConversationWithContact(id, m_contactModel->nameAtRow(row), m_contactModel->avatarAtRow(row));
 }
 

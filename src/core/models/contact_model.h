@@ -69,6 +69,7 @@ public:
     Q_INVOKABLE QString idAtRow(int row) const;
     Q_INVOKABLE QString nameAtRow(int row) const;
     Q_INVOKABLE QString avatarAtRow(int row) const;
+    bool isPersonAtRow(int row) const;
 
     void setContacts(const QVector<ContactItem>& items);
     void setOnlineIds(const QSet<QString>& ids);

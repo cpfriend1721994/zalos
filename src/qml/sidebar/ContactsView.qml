@@ -651,6 +651,7 @@ Rectangle {
                             id: contactRow
                             objectName: "contactListRow"
                             HoverHandler { id: contactRowHover }
+                            required property int index
                             required property string id
                             required property string name
                             required property string avatarUrl
@@ -672,12 +673,12 @@ Rectangle {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: ZaloClient.openConversationWithContact(contactRow.id, contactRow.name, contactRow.avatarUrl)
+                                onClicked: ZaloClient.openContactAtRow(contactRow.index)
                             }
                             readonly property bool isInvite: contactRow.category === "invites"
                             readonly property bool canShareCard: !contactRow.isGroup && !contactRow.isInvite
                                                                  && contactRow.category !== "deleted" && contactRow.id !== ZaloClient.myCloudId
-                            readonly property bool canInvite: contactRow.canShareCard && contactRow.category !== "oa"
+                            readonly property bool isPerson: contactRow.canShareCard && contactRow.category !== "oa"
                             height: isInvite ? Math.max(Theme.dp(76), contactRowLayout.implicitHeight + Theme.dp(16)) : Theme.dp(64)
 
                             RowLayout {
@@ -719,7 +720,7 @@ Rectangle {
                                         ZLazyTip {
                                             host: mouseAreaTip1
                                             shown: mouseAreaTip1.containsMouse && !contactRow.isGroup
-                                            text: I18n.t("Xem thông tin", "View profile")
+                                            text: I18n.t("Xem hồ sơ", "View profile")
                                         }
                                     }
                                 }
@@ -778,8 +779,17 @@ Rectangle {
                                         spacing: Theme.dp(4)
 
                                         ContactActionButton {
+                                            objectName: "contactViewProfile"
+                                            visible: contactRow.isPerson
+                                            iconName: "user"
+                                            tipText: I18n.t("Xem hồ sơ", "View profile")
+                                            reusing: contactRow.reusing
+                                            onActivated: ZaloClient.viewProfile(contactRow.id)
+                                        }
+
+                                        ContactActionButton {
                                             objectName: "contactAddToGroups"
-                                            visible: contactRow.canInvite
+                                            visible: contactRow.isPerson
                                             iconName: "add_to_group"
                                             tipText: I18n.t("Thêm vào nhóm", "Add to groups")
                                             reusing: contactRow.reusing

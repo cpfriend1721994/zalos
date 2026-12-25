@@ -2876,23 +2876,45 @@ private slots:
         const auto shows = [&](const QString& name) { return findShown(viewItem, name) != nullptr; };
         const QString invite = QStringLiteral("contactAddToGroups");
         const QString share = QStringLiteral("contactShareCard");
+        const QString profile = QStringLiteral("contactViewProfile");
 
         QVERIFY(hoverRow(QStringLiteral("groups")) != nullptr);
-        QVERIFY(!shows(invite) && !shows(share));
+        QVERIFY(!shows(profile) && !shows(invite) && !shows(share));
         QVERIFY(hoverRow(QStringLiteral("deleted")) != nullptr);
-        QVERIFY(!shows(invite) && !shows(share));
+        QVERIFY(!shows(profile) && !shows(invite) && !shows(share));
         QVERIFY(hoverRow(QStringLiteral("oa")) != nullptr);
-        QVERIFY(!shows(invite) && shows(share));
+        QVERIFY(!shows(profile) && !shows(invite) && shows(share));
         QVERIFY(hoverRow(QStringLiteral("strangers")) != nullptr);
-        QVERIFY(shows(invite) && shows(share));
+        QVERIFY(shows(profile) && shows(invite) && shows(share));
         QVERIFY(hoverRow(QStringLiteral("friends")) != nullptr);
-        QVERIFY(shows(invite) && shows(share));
+        QVERIFY(shows(profile) && shows(invite) && shows(share));
+        QVERIFY(findShown(viewItem, profile)->mapToScene(QPointF(0, 0)).x() < findShown(viewItem, invite)->mapToScene(QPointF(0, 0)).x());
         win.grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_contact_row_actions.png"));
 
         QTest::mouseClick(&win, Qt::LeftButton, Qt::NoModifier, centerOf(findShown(viewItem, share)));
         QCOMPARE(client.ui()->forwardMode(), QStringLiteral("card"));
         QCOMPARE(client.ui()->forwardCardUid(), QStringLiteral("u-friend"));
         QVERIFY(client.currentConversationId().isEmpty());
+
+        const auto closeProfile = [&client]() {
+            client.ui()->setShowUserProfileModal(false);
+            return client.currentConversationId().isEmpty();
+        };
+        QTest::mouseClick(&win, Qt::LeftButton, Qt::NoModifier, centerOf(findShown(viewItem, profile)));
+        QVERIFY(client.ui()->showUserProfileModal());
+        QVERIFY(closeProfile());
+        for (const QString& category : {QStringLiteral("friends"), QStringLiteral("strangers")}) {
+            QQuickItem* personRow = hoverRow(category);
+            QVERIFY(personRow != nullptr);
+            QTest::mouseClick(&win, Qt::LeftButton, Qt::NoModifier,
+                              personRow->mapToScene(QPointF(personRow->width() / 2, personRow->height() / 2)).toPoint());
+            QVERIFY2(client.ui()->showUserProfileModal(), qPrintable(category));
+            QVERIFY2(closeProfile(), qPrintable(category));
+        }
+        client.contactModel()->setCategoryFilter(QStringLiteral("friends"));
+        client.openContactAtRow(0);
+        QVERIFY(client.ui()->showUserProfileModal());
+        QVERIFY(closeProfile());
 
         win.resize(360, 640);
         viewItem->setSize(win.size());
@@ -2909,6 +2931,18 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(popup->property("opened").toBool(), 3000);
         QCOMPARE(popup->property("userId").toString(), QStringLiteral("u-friend"));
         QVERIFY(client.currentConversationId().isEmpty());
+        QMetaObject::invokeMethod(popup, "close");
+
+        const QList<QPair<QString, QString>> chats{{QStringLiteral("groups"), QStringLiteral("g-one")},
+                                                   {QStringLiteral("oa"), QStringLiteral("u-oa")},
+                                                   {QStringLiteral("deleted"), QStringLiteral("u-deleted")}};
+        for (const auto& [category, id] : chats) {
+            client.contactModel()->setContacts({contact(id, QStringLiteral("Fixture Chat"), category)});
+            client.contactModel()->setCategoryFilter(category);
+            client.openContactAtRow(0);
+            QVERIFY2(!client.ui()->showUserProfileModal(), qPrintable(category));
+            QCOMPARE(client.currentConversationId(), id);
+        }
     }
 
     void testLinkedDevicesParsingAndAextFallback() {

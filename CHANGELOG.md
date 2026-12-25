@@ -23,14 +23,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Chat Settings With a Live Preview:** Settings → "Trò chuyện" now starts with a small chat that shows your background, message layout, message tools and quick emoji as you change them. The chat background is chosen from named buttons, and changing or removing your own picture has its own buttons. The quick emoji setting offers eight common ones and a button for the rest.
 - **One Message Box, Two Places for the Tools:** the classic message box is gone. Settings → "Trò chuyện" → "Công cụ soạn tin" now only chooses where the tools go: behind one button on the left, or in a row above the box. The emoji and send buttons stay on the right either way, and stickers and GIFs are in the emoji button. If you used the classic box, you get the row on top.
 - **Simpler Account Menu:** "Báo lỗi" replaces "Hỗ trợ" in the menu under your avatar and opens the Zalos issue page. The old item opened the help site of the official Zalo app. The menu no longer repeats your picture and name at the top; "Hồ sơ của bạn" still opens your profile, and the Zalos version is shown at the bottom.
+- **Contacts Open the Profile:** clicking a person in "Danh bạ" now opens their profile instead of the chat, and the buttons on the row start with "Xem hồ sơ". The chat button is still at the end of the row. Groups, official accounts and deleted accounts open the chat as before.
 
 ### Fixed
 
 - **Tags in Photo Captions:** sending one photo to a group with a caption that tags someone no longer loses the tag.
 - **Pictures Missing After Starting on a Weak Network:** avatars, group avatars, photos and stickers that failed to load are now tried again automatically, and right away when the connection returns.
 - **Window Shrinking After a Notification:** clicking a notification, such as a friend request, no longer shrinks a maximized or full-screen window.
-- **Black Window After Minimizing:** with hardware acceleration on, Zalos no longer drops its graphics while the window is only minimized or covered, a likely cause of the window staying black on some computers. Graphics memory is now given back only while Zalos is hidden to the tray.
+- **Black Window After Minimizing:** with hardware acceleration on, Zalos no longer drops its graphics while the window is only minimized or covered, a likely cause of the window staying black on some computers. Graphics memory is now given back only while Zalos is hidden to the tray (#99).
 - **Message Order With a Wrong Clock:** messages you send now stay in the right place when your computer's clock is slow or fast.
+- **Tests Crashing at Random:** when building Zalos from source, the data tests no longer stop now and then with a bus error. Each test now waits for background work to finish before its database is removed. The app itself is not affected (#100).
+- **Tests on Musl Systems:** the test suite no longer needs a memory function that only glibc has, so it can be built on musl distributions such as Void and Alpine (#101, thanks @Coolllyn).
 
 ### Optimized
 
