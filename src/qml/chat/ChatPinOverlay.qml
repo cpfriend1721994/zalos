@@ -12,6 +12,7 @@ Rectangle {
     color: ThemeManager.isDarkMode ? "#80000000" : "#4D000000"
     focus: visible
     onVisibleChanged: if (visible) forceActiveFocus()
+    Component.onCompleted: overlay.forceActiveFocus()
     Keys.onEscapePressed: overlay.collapseRequested()
     MouseArea {
         anchors.fill: parent

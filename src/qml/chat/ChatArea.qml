@@ -142,15 +142,20 @@ Rectangle {
 
     function refreshBankHint(): void {
         const text = msgInput.text;
-        root.bankHintNumber = "";
-        if (!root.suggestSource.hasDigitRun(text, 6)) return;
+        if (!root.suggestSource.hasDigitRun(text, 6)) {
+            root.bankHintNumber = "";
+            return;
+        }
         bankHints.text = text;
-        if (bankHints.count === 0) return;
+        if (bankHints.count === 0) {
+            root.bankHintNumber = "";
+            return;
+        }
         const hint = bankHints.first;
         root.bankHintBin = hint.bin;
         root.bankHintName = hint.bankName;
-        root.bankHintNumber = hint.accountNumber;
         root.bankHintHolder = hint.holderName;
+        root.bankHintNumber = hint.accountNumber;
     }
 
     function handleEscape(): bool {
@@ -592,6 +597,11 @@ Rectangle {
         suggest.close();
     }
 
+    function sendPhoneCard(): void {
+        if (ZaloClient.sendPhoneCardSuggestion()) msgInput.clear();
+        msgInput.forceActiveFocus();
+    }
+
     readonly property ChatComposerView suggestSource: ChatComposerView {
         client: ZaloClient
         groupId: ZaloClient.currentConversationId
@@ -839,12 +849,22 @@ Rectangle {
                 }
             }
 
-            ChatEmptyState {
+            Loader {
+                id: emptyStateLoader
+                readonly property bool wanted: messageList.count === 0 && !ZaloClient.isLoadingHistory && !ZaloClient.isSyncing
+                active: false
                 anchors.centerIn: chatBodyArea
-                visible: messageList.count === 0 && !ZaloClient.isLoadingHistory && !ZaloClient.isSyncing
                 width: Math.min(chatBodyArea.width - 40, 360)
-                nameMaxWidth: root.width - Theme.dp(48)
-                onHelloRequested: ZaloClient.sendMessage("👋 Xin chào!")
+                onWantedChanged: if (!emptyStateLoader.wanted) emptyStateLoader.active = false
+                sourceComponent: ChatEmptyState {
+                    nameMaxWidth: root.width - Theme.dp(48)
+                    onHelloRequested: ZaloClient.sendMessage("👋 Xin chào!")
+                }
+                Timer {
+                    interval: 120
+                    running: emptyStateLoader.wanted
+                    onTriggered: emptyStateLoader.active = true
+                }
             }
 
             ChatDropArea {
@@ -885,14 +905,18 @@ Rectangle {
                 onMenuRequested: function(topic: var, anchor: Item): void { root.openPinMenu(topic, 0, anchor); }
             }
 
-            ChatPinOverlay {
+            Loader {
+                id: pinOverlayLoader
                 parent: messageList.parent
                 z: 12
                 anchors.fill: messageList
-                visible: pinBar.visible && pinBar.expanded
-                onCollapseRequested: pinBar.expanded = false
-                onPinActivated: function(pinId: string): void { root.openPinDetail(pinId); }
-                onPinMenuRequested: function(topic: var, index: int, anchor: Item): void { root.openPinMenu(topic, index, anchor); }
+                active: pinBar.visible && pinBar.expanded
+                focus: pinOverlayLoader.active
+                sourceComponent: ChatPinOverlay {
+                    onCollapseRequested: pinBar.expanded = false
+                    onPinActivated: function(pinId: string): void { root.openPinDetail(pinId); }
+                    onPinMenuRequested: function(topic: var, index: int, anchor: Item): void { root.openPinMenu(topic, index, anchor); }
+                }
             }
 
             Rectangle {
@@ -1124,21 +1148,24 @@ Rectangle {
             onDeleteRequested: ZaloClient.deleteConversationWithUndo(ZaloClient.currentConversationId)
         }
 
-        ChatSelectionBar {
-            visible: selection.selectionMode
+        Loader {
+            active: selection.selectionMode
+            visible: active
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.dp(56)
-            selectedCount: selection.selectedIds.length
-            onExitRequested: selection.exit()
-            onCopyRequested: {
-                if (root.copiedText() !== "") ZaloClient.showNotice(I18n.t("Đã sao chép", "Copied"));
-                selection.exit();
+            sourceComponent: ChatSelectionBar {
+                selectedCount: selection.selectedIds.length
+                onExitRequested: selection.exit()
+                onCopyRequested: {
+                    if (root.copiedText() !== "") ZaloClient.showNotice(I18n.t("Đã sao chép", "Copied"));
+                    selection.exit();
+                }
+                onForwardRequested: {
+                    ZaloClient.openForwardModalMulti(selection.selectedIds);
+                    selection.exit();
+                }
+                onDeleteRequested: root.deleteSelectedPopup().open()
             }
-            onForwardRequested: {
-                ZaloClient.openForwardModalMulti(selection.selectedIds);
-                selection.exit();
-            }
-            onDeleteRequested: root.deleteSelectedPopup().open()
         }
 
         ChatStickerSuggestStrip {
@@ -1151,11 +1178,13 @@ Rectangle {
             }
         }
 
-        ChatPhoneCardSuggest {
-            selectionMode: selection.selectionMode
-            onSendRequested: {
-                if (ZaloClient.sendPhoneCardSuggestion()) msgInput.clear();
-                msgInput.forceActiveFocus();
+        Loader {
+            active: ZaloClient.phoneCardUid !== "" && ZaloClient.composerLockReason === "" && !selection.selectionMode
+            visible: active
+            Layout.fillWidth: true
+            Layout.preferredHeight: Theme.dp(48)
+            sourceComponent: ChatPhoneCardSuggest {
+                onSendRequested: root.sendPhoneCard()
             }
         }
 
@@ -1166,7 +1195,7 @@ Rectangle {
             Layout.fillWidth: true
             readonly property real textAreaHeight: Math.max(root.composerOneLineHeight,
                                                             Math.min(root.composerMaxTextHeight, msgInput.contentHeight + Theme.dp(16)))
-            readonly property real barsHeight: (root.isFormattingActive ? Theme.dp(34) : 0) + (ZaloClient.composerUrgency > 0 ? Theme.dp(26) : 0) + (bankChipBar.visible ? bankChipBar.implicitHeight + Theme.dp(4) : 0)
+            readonly property real barsHeight: (root.isFormattingActive ? Theme.dp(34) : 0) + (ZaloClient.composerUrgency > 0 ? Theme.dp(26) : 0) + (bankChipLoader.visible ? bankChipLoader.implicitHeight + Theme.dp(4) : 0)
             readonly property real calculatedHeight: (root.composerToolsOnTop ? Theme.dp(32) : 0) + barsHeight + textAreaHeight + Theme.dp(4)
             height: calculatedHeight
             implicitHeight: calculatedHeight
@@ -1177,11 +1206,13 @@ Rectangle {
             }
             color: ThemeManager.chatChromeColor
 
-            ComposerRecordingBar {
+            Loader {
                 anchors.fill: composerBox
                 z: 50
-                visible: ZaloClient.voiceRecorder.recording
-                animate: root.visible && UiWindow.showing
+                active: ZaloClient.voiceRecorder.recording
+                sourceComponent: ComposerRecordingBar {
+                    animate: root.visible && UiWindow.showing
+                }
             }
 
             ColumnLayout {
@@ -1208,23 +1239,26 @@ Rectangle {
                     }
                 }
 
-                    ComposerBankChips {
-                        id: bankChipBar
-                        visible: root.bankHintNumber !== ""
+                    Loader {
+                        id: bankChipLoader
+                        active: root.bankHintNumber !== ""
+                        visible: active
                         Layout.fillWidth: true
                         Layout.leftMargin: Theme.dp(12)
                         Layout.rightMargin: Theme.dp(12)
                         Layout.topMargin: Theme.dp(4)
-                        Layout.preferredHeight: bankChipBar.visible ? bankChipBar.implicitHeight : 0
-                        bin: root.bankHintBin
-                        bankName: root.bankHintName
-                        accountNumber: root.bankHintNumber
-                        canSend: root.bankHintBin > 0 && ZaloClient.currentConversationId !== ""
-                        onSendRequested: {
-                            ZaloClient.sendBankCard(root.bankHintBin, root.bankHintNumber, root.bankHintHolder);
-                            msgInput.clear();
+                        Layout.preferredHeight: bankChipLoader.implicitHeight
+                        sourceComponent: ComposerBankChips {
+                            bin: root.bankHintBin
+                            bankName: root.bankHintName
+                            accountNumber: root.bankHintNumber
+                            canSend: root.bankHintBin > 0 && ZaloClient.currentConversationId !== ""
+                            onSendRequested: {
+                                ZaloClient.sendBankCard(root.bankHintBin, root.bankHintNumber, root.bankHintHolder);
+                                msgInput.clear();
+                            }
+                            onSaveRequested: ZaloClient.ui.openBankAccounts(msgInput.text)
                         }
-                        onSaveRequested: ZaloClient.ui.openBankAccounts(msgInput.text)
                     }
 
                     ComposerUrgencyChip {

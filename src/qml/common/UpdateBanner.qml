@@ -5,6 +5,7 @@ import Zalos
 
 Rectangle {
     id: root
+    readonly property bool notesOpen: notesPopup.visible
     objectName: "updateBanner"
 
     readonly property bool showUpdate: ZaloClient.updates.updateBannerVisible

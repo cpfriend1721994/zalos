@@ -86,6 +86,31 @@ private slots:
         QVERIFY2(targetBottom <= listBottom,
                  qPrintable(QStringLiteral("target bottom %1 is below the list end %2").arg(targetBottom).arg(listBottom)));
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/test_reaction_jump.png"));
+
+        std::function<QQuickItem*(QQuickItem*, const char*)> byType = [&](QQuickItem* node, const char* type) -> QQuickItem* {
+            if (QByteArray(node->metaObject()->className()).startsWith(QByteArray(type) + "_QMLTYPE_")) return node;
+            for (QQuickItem* child : node->childItems())
+                if (QQuickItem* hit = byType(child, type)) return hit;
+            return nullptr;
+        };
+        QQuickItem* const content0 = window->contentItem();
+        QTRY_VERIFY(byType(content0, "ChatJumpDownButton") != nullptr);
+        QTRY_COMPARE(byType(content0, "ChatJumpDownButton")->opacity(), 1.0);
+        QVERIFY(QMetaObject::invokeMethod(chatArea, "jumpToBottom"));
+        QTRY_VERIFY(byType(content0, "ChatJumpDownButton") == nullptr);
+
+        QVERIFY(byType(content0, "ChatPinOverlay") == nullptr);
+        pinBar->setProperty("expanded", true);
+        QTRY_VERIFY(byType(content0, "ChatPinOverlay") != nullptr);
+        window->requestActivate();
+        QTRY_VERIFY(byType(content0, "ChatPinOverlay")->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QCOMPARE(pinBar->property("expanded").toBool(), false);
+        QTRY_VERIFY(byType(content0, "ChatPinOverlay") == nullptr);
+
+        for (const char* idle : {"ChatEmptyState", "ChatSelectionBar", "ChatPhoneCardSuggest", "ComposerBankChips",
+                                 "ComposerRecordingBar", "UpdateBanner"})
+            QVERIFY2(byType(content0, idle) == nullptr, idle);
     }
 
     void testReactionRemovalNotRevivedByReplay() {

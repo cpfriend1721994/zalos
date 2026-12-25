@@ -187,12 +187,8 @@ ColumnLayout {
         }
     }
 
-    Rectangle {
-        antialiasing: true
+    ZDivider {
         visible: picker.showFooter && picker.showFooterDivider
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
-        color: ThemeManager.borderColor
     }
 
     RowLayout {

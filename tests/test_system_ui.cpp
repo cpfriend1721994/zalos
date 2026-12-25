@@ -1923,6 +1923,18 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(readyImages(group), 2, 1000);
         QCOMPARE(avatar->property("retrying").toBool(), false);
         QCOMPARE(permanent->property("hasImage").toBool(), false);
+        std::function<int(QQuickItem*)> discs = [&](QQuickItem* node) {
+            int n = node->inherits("QQuickRectangle") ? 1 : 0;
+            for (QQuickItem* child : node->childItems()) n += discs(child);
+            return n;
+        };
+        QTRY_COMPARE(discs(avatar), 0);
+        QCOMPARE(discs(permanent), 1);
+        QCOMPARE(discs(group), 2);
+        avatar->setProperty("avatarUrl", QString());
+        QTRY_COMPARE(discs(avatar), 1);
+        avatar->setProperty("avatarUrl", lost);
+        QTRY_COMPARE(discs(avatar), 0);
         photo->setProperty("source", QUrl(gone));
         QTRY_COMPARE(photo->property("ready").toBool(), true);
         AvatarImageProvider::clearMemCache();

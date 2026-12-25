@@ -475,18 +475,11 @@ Item {
                                 font.weight: Font.DemiBold
                                 elide: Text.ElideRight
                             }
-                            Text {
-                                id: prodDescText
+                            ZRichText {
                                 Layout.fillWidth: true
-                                text: ZaloClient.linkifyText(prodRow.pDesc)
-                                textFormat: Text.StyledText
-                                linkColor: Theme.linkColor
-                                onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
-                                HoverHandler { cursorShape: prodDescText.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
-                                font.family: Theme.fontFamily
+                                source: prodRow.pDesc
                                 font.pixelSize: Theme.fontCaption
                                 color: ThemeManager.secondaryTextColor
-                                elide: Text.ElideRight
                             }
                             ZText {
                                 Layout.fillWidth: true

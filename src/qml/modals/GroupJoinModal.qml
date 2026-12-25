@@ -142,22 +142,13 @@ Item {
                     font.pixelSize: Theme.fontSmall
                     color: ThemeManager.secondaryTextColor
                 }
-                Text {
+                ZRichText {
                     visible: root.previewDesc.length > 0
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
                     maximumLineCount: 4
-                    elide: Text.ElideRight
-                    id: previewDescText
-                    text: ZaloClient.linkifyText(root.previewDesc)
-                    textFormat: Text.StyledText
-                    linkColor: Theme.linkColor
-                    onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
-                    HoverHandler { cursorShape: previewDescText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
-                    color: ThemeManager.textColor
+                    source: root.previewDesc
                 }
                 Row {
                     Layout.alignment: Qt.AlignHCenter

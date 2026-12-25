@@ -82,15 +82,11 @@ ColumnLayout {
         }
     }
 
-    Rectangle {
-        antialiasing: true
+    ZDivider {
         Layout.leftMargin: Theme.dp(8)
         Layout.rightMargin: Theme.dp(8)
-        Layout.fillWidth: true
         Layout.topMargin: 8
         Layout.bottomMargin: 8
-        Layout.preferredHeight: 1
-        color: ThemeManager.borderColor
     }
 
     InfoSectionHeader {
@@ -125,15 +121,11 @@ ColumnLayout {
         }
     }
 
-    Rectangle {
-        antialiasing: true
+    ZDivider {
         Layout.leftMargin: Theme.dp(8)
         Layout.rightMargin: Theme.dp(8)
-        Layout.fillWidth: true
         Layout.topMargin: 8
         Layout.bottomMargin: 8
-        Layout.preferredHeight: 1
-        color: ThemeManager.borderColor
     }
 
     InfoSectionHeader {

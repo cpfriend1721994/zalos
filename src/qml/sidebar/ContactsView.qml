@@ -559,17 +559,10 @@ Rectangle {
                                         elide: Text.ElideRight
                                         font.weight: Font.DemiBold
                                     }
-                                    Text {
+                                    ZRichText {
                                         Layout.fillWidth: true
                                         visible: sentRow.modelData.message !== ""
-                                        id: sentMsgText
-                                        text: ZaloClient.linkifyText(sentRow.modelData.message)
-                                        textFormat: Text.StyledText
-                                        linkColor: Theme.linkColor
-                                        onLinkActivated: function(link: string) { ZaloClient.openLink(link); }
-                                        HoverHandler { cursorShape: sentMsgText.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
-                                        elide: Text.ElideRight
-                                        font.family: Theme.fontFamily
+                                        source: sentRow.modelData.message
                                         font.pixelSize: Theme.fontSmall
                                         color: ThemeManager.secondaryTextColor
                                     }
@@ -940,17 +933,10 @@ Rectangle {
                                         elide: Text.ElideRight
                                         font.weight: Font.DemiBold
                                     }
-                                    Text {
+                                    ZRichText {
                                         Layout.fillWidth: true
                                         visible: recRow.recMsg !== ""
-                                        id: recMsgText
-                                        text: ZaloClient.linkifyText(recRow.recMsg)
-                                        textFormat: Text.StyledText
-                                        linkColor: Theme.linkColor
-                                        onLinkActivated: function(link: string) { ZaloClient.openLink(link); }
-                                        HoverHandler { cursorShape: recMsgText.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
-                                        elide: Text.ElideRight
-                                        font.family: Theme.fontFamily
+                                        source: recRow.recMsg
                                         font.pixelSize: Theme.fontCaption
                                         color: ThemeManager.secondaryTextColor
                                     }

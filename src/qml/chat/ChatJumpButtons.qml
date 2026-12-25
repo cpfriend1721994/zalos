@@ -14,45 +14,68 @@ Item {
     signal mentionJumpRequested(msgId: string)
     signal reactionJumpRequested()
 
-    ChatJumpDownButton {
-        id: jumpDownButton
+    component JumpSlot: Loader {
+        id: slot
+        required property bool wanted
+        readonly property bool shown: slot.wanted && slot.status === Loader.Ready
+        active: false
+        onWantedChanged: if (slot.wanted) slot.active = true
+        Component.onCompleted: if (slot.wanted) slot.active = true
+        Timer {
+            interval: 240
+            running: slot.active && !slot.wanted
+            onTriggered: slot.active = false
+        }
+    }
+
+    JumpSlot {
+        id: jumpDownSlot
         anchors.right: jumpButtonsLayer.right
         anchors.bottom: jumpButtonsLayer.bottom
         anchors.rightMargin: 16
         anchors.bottomMargin: 14
-        newCount: jumpButtonsLayer.newBelow
-        shown: jumpButtonsLayer.messageCount > 0 && jumpButtonsLayer.distanceToEnd > Math.max(160, jumpButtonsLayer.listHeight * 0.35)
-        onClicked: jumpButtonsLayer.jumpToBottomRequested()
-    }
-
-    ChatReactionJumpButton {
-        id: mentionJumpButton
-        objectName: "mentionJumpButton"
-        anchors.right: jumpButtonsLayer.right
-        anchors.bottom: jumpButtonsLayer.bottom
-        anchors.rightMargin: 16
-        anchors.bottomMargin: (jumpDownButton.shown ? 14 + jumpDownButton.height + 18 : 14)
-                              + (reactionJumpButton.shown ? reactionJumpButton.height + 12 : 0)
-        count: ZaloClient.currentMentionIds.length
-        emoji: "@"
-        tipText: I18n.t("Tới tin nhắn nhắc đến bạn", "Go to messages that mention you")
-        shown: jumpButtonsLayer.messageCount > 0 && ZaloClient.currentMentionIds.length > 0
-        onClicked: {
-            const id = ZaloClient.currentMentionIds[0];
-            jumpButtonsLayer.mentionJumpRequested(id);
-            ZaloClient.consumeMention(id);
+        wanted: jumpButtonsLayer.messageCount > 0 && jumpButtonsLayer.distanceToEnd > Math.max(160, jumpButtonsLayer.listHeight * 0.35)
+        sourceComponent: ChatJumpDownButton {
+            newCount: jumpButtonsLayer.newBelow
+            shown: jumpDownSlot.shown
+            onClicked: jumpButtonsLayer.jumpToBottomRequested()
         }
     }
 
-    ChatReactionJumpButton {
-        id: reactionJumpButton
+    JumpSlot {
+        id: mentionJumpSlot
         anchors.right: jumpButtonsLayer.right
         anchors.bottom: jumpButtonsLayer.bottom
         anchors.rightMargin: 16
-        anchors.bottomMargin: jumpDownButton.shown ? 14 + jumpDownButton.height + 18 : 14
-        count: ZaloClient.currentUnreadReactionCount
-        emoji: ZaloClient.currentUnreadReactionIcon
-        shown: jumpButtonsLayer.messageCount > 0 && ZaloClient.currentUnreadReactionCount > 0
-        onClicked: jumpButtonsLayer.reactionJumpRequested()
+        anchors.bottomMargin: (jumpDownSlot.wanted ? 14 + jumpDownSlot.height + 18 : 14)
+                              + (reactionJumpSlot.wanted ? reactionJumpSlot.height + 12 : 0)
+        wanted: jumpButtonsLayer.messageCount > 0 && ZaloClient.currentMentionIds.length > 0
+        sourceComponent: ChatReactionJumpButton {
+            objectName: "mentionJumpButton"
+            count: ZaloClient.currentMentionIds.length
+            emoji: "@"
+            tipText: I18n.t("Tới tin nhắn nhắc đến bạn", "Go to messages that mention you")
+            shown: mentionJumpSlot.shown
+            onClicked: {
+                const id = ZaloClient.currentMentionIds[0];
+                jumpButtonsLayer.mentionJumpRequested(id);
+                ZaloClient.consumeMention(id);
+            }
+        }
+    }
+
+    JumpSlot {
+        id: reactionJumpSlot
+        anchors.right: jumpButtonsLayer.right
+        anchors.bottom: jumpButtonsLayer.bottom
+        anchors.rightMargin: 16
+        anchors.bottomMargin: jumpDownSlot.wanted ? 14 + jumpDownSlot.height + 18 : 14
+        wanted: jumpButtonsLayer.messageCount > 0 && ZaloClient.currentUnreadReactionCount > 0
+        sourceComponent: ChatReactionJumpButton {
+            count: ZaloClient.currentUnreadReactionCount
+            emoji: ZaloClient.currentUnreadReactionIcon
+            shown: reactionJumpSlot.shown
+            onClicked: jumpButtonsLayer.reactionJumpRequested()
+        }
     }
 }

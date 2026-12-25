@@ -37,12 +37,7 @@ ColumnLayout {
 
     spacing: Theme.dp(4)
 
-    Rectangle {
-        antialiasing: true
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
-        color: ThemeManager.borderColor
-    }
+    ZDivider {}
 
     ZText {
         objectName: "translationText"

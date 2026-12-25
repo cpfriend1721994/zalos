@@ -163,19 +163,13 @@ Item {
                     width: voteScroll.availableWidth
                     spacing: 10
 
-                    Text {
-                        id: pollQuestionText
+                    ZRichText {
                         Layout.fillWidth: true
-                        text: ZaloClient.linkifyText(root.question)
-                        textFormat: Text.StyledText
-                        linkColor: Theme.linkColor
-                        onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
-                        HoverHandler { cursorShape: pollQuestionText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                        source: root.question
+                        elide: Text.ElideNone
                         wrapMode: Text.Wrap
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontTitle
                         font.weight: Font.DemiBold
-                        color: ThemeManager.textColor
                     }
 
                     ZText {

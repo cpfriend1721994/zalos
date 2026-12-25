@@ -6,11 +6,7 @@ import Zalos
 Rectangle {
     id: phoneCardSuggest
     objectName: "phoneCardSuggest"
-    required property bool selectionMode
     signal sendRequested()
-    Layout.fillWidth: true
-    visible: ZaloClient.phoneCardUid !== "" && ZaloClient.composerLockReason === "" && !phoneCardSuggest.selectionMode
-    Layout.preferredHeight: visible ? Theme.dp(48) : 0
     radius: Theme.dp(8)
     color: ThemeManager.inputFillColor
     RowLayout {

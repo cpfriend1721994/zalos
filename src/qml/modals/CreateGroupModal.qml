@@ -206,12 +206,7 @@ Item {
             wrapMode: Text.WordWrap
         }
 
-        Rectangle {
-            antialiasing: true
-            Layout.fillWidth: true
-            Layout.preferredHeight: 1
-            color: ThemeManager.borderColor
-        }
+        ZDivider {}
 
         RowLayout {
             Layout.fillWidth: true

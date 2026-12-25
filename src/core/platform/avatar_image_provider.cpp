@@ -730,7 +730,8 @@ QImage AvatarImageProvider::makeCircular(const QImage& source, int diameter) {
     clip.addEllipse(QRectF(0, 0, d, d));
     painter.setClipPath(clip);
     painter.drawImage(QRectF(0, 0, d, d), source, srcRect);
-    return out;
+    painter.end();
+    return out.copy();
 }
 
 qreal AvatarImageProvider::readableTintAlpha(const QImage& source, QRgb tint, qreal contrast) {
@@ -879,7 +880,8 @@ QImage AvatarImageProvider::makeRounded(const QImage& source, const QSize& targe
             QPainter painter(&out);
             painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
             painter.drawImage(QRectF(0, 0, outW, outH), drawSource, srcRect);
-            return out;
+            painter.end();
+            return out.copy();
         }
         return drawSource;
     }
@@ -904,7 +906,8 @@ QImage AvatarImageProvider::makeRounded(const QImage& source, const QSize& targe
     }
     painter.setClipPath(clip);
     painter.drawImage(QRectF(0.0, 0.0, outW, outH), drawSource, srcRect);
-    return out;
+    painter.end();
+    return out.copy();
 }
 
 void AvatarImageProvider::setLocalMediaResolver(std::function<QString(const QString&)> resolver) {

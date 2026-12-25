@@ -44,6 +44,11 @@ Rectangle {
     signal pickToggled(string convId)
     signal rangePickRequested(string convId)
 
+    readonly property bool tagAsPill: conversationRow.tag !== "" && ZaloClient.settings.conversationLabelStyle === "pill"
+    readonly property bool tagAsIcon: conversationRow.tag !== "" && ZaloClient.settings.conversationLabelStyle === "icon"
+    property bool settled: false
+    property int lastUnread: 0
+    property real badgeScale: 1.0
     property bool reusing: false
     property real swipeX: 0
     property real swipeBaseX: 0
@@ -88,6 +93,25 @@ Rectangle {
         conversationRow.swipeX = 0;
     }
     ListView.onReused: conversationRow.reusing = false
+    Component.onCompleted: {
+        conversationRow.lastUnread = conversationRow.unreadCount;
+        conversationRow.settled = true;
+    }
+    onUnreadCountChanged: {
+        const arrived = conversationRow.lastUnread === 0 && conversationRow.unreadCount > 0;
+        conversationRow.lastUnread = conversationRow.unreadCount;
+        if (arrived && conversationRow.settled && !conversationRow.reusing) badgePopIn.restart();
+    }
+
+    NumberAnimation {
+        id: badgePopIn
+        target: conversationRow
+        property: "badgeScale"
+        from: 0.0
+        to: 1.0
+        duration: 180
+        easing.type: Easing.OutBack
+    }
 
     width: listWidth
     height: rowHeight
@@ -252,22 +276,27 @@ Rectangle {
         spacing: 12
         transform: Translate { x: conversationRow.swipeX }
 
-        Rectangle {
-            objectName: "convPickMark"
-            visible: conversationRow.selectionMode
+        Loader {
+            id: pickMarkLoader
+            active: conversationRow.selectionMode
+            visible: pickMarkLoader.active
             Layout.alignment: Qt.AlignVCenter
-            Layout.preferredWidth: Theme.dp(20)
-            Layout.preferredHeight: Theme.dp(20)
-            radius: Theme.dp(10)
-            color: conversationRow.picked ? Theme.zaloBlue : ThemeManager.surfaceColor
-            border.color: conversationRow.picked ? Theme.zaloBlue : ThemeManager.borderColor
-            border.width: 1
-            ZIcon {
-                anchors.centerIn: parent
-                visible: conversationRow.picked
-                name: "check"
-                size: 13
-                color: "#FFFFFF"
+            sourceComponent: Rectangle {
+                id: pickMark
+                objectName: "convPickMark"
+                implicitWidth: Theme.dp(20)
+                implicitHeight: Theme.dp(20)
+                radius: Theme.dp(10)
+                color: conversationRow.picked ? Theme.zaloBlue : ThemeManager.surfaceColor
+                border.color: conversationRow.picked ? Theme.zaloBlue : ThemeManager.borderColor
+                border.width: 1
+                ZIcon {
+                    anchors.centerIn: pickMark
+                    visible: conversationRow.picked
+                    name: "check"
+                    size: 13
+                    color: "#FFFFFF"
+                }
             }
         }
 
@@ -351,86 +380,104 @@ Rectangle {
                     Layout.fillWidth: true
                 }
 
-                Rectangle {
-                    id: tagPill
-                    objectName: "convTagPill"
-                    visible: conversationRow.tag !== "" && ZaloClient.settings.conversationLabelStyle === "pill"
-                    readonly property real pillWidth: Math.min(tagText.implicitWidth + Theme.dp(8), Theme.dp(96))
-                    Layout.preferredWidth: pillWidth
-                    Layout.minimumWidth: pillWidth
-                    Layout.maximumWidth: pillWidth
-                    Layout.preferredHeight: Theme.dp(16)
+                Loader {
+                    id: tagPillLoader
+                    active: conversationRow.tagAsPill
+                    visible: tagPillLoader.active
                     Layout.alignment: Qt.AlignVCenter
-                    radius: Theme.dp(3)
-                    color: conversationRow.tagColor !== "" ? conversationRow.tagColor : Theme.zaloBlue
+                    sourceComponent: Rectangle {
+                        id: tagPill
+                        objectName: "convTagPill"
+                        implicitWidth: Math.min(tagText.implicitWidth + Theme.dp(8), Theme.dp(96))
+                        implicitHeight: Theme.dp(16)
+                        radius: Theme.dp(3)
+                        color: conversationRow.tagColor !== "" ? conversationRow.tagColor : Theme.zaloBlue
 
-                    ZText {
-                        id: tagText
-                        objectName: "convTagText"
-                        anchors.verticalCenter: tagPill.verticalCenter
-                        anchors.left: tagPill.left
-                        anchors.right: tagPill.right
-                        anchors.leftMargin: Theme.dp(4)
-                        anchors.rightMargin: Theme.dp(4)
-                        horizontalAlignment: Text.AlignHCenter
-                        text: conversationRow.tag ? conversationRow.tag : ""
-                        elide: Text.ElideRight
-                        font.pixelSize: Theme.fontMicro
-                        font.weight: Font.DemiBold
-                        color: "#FFFFFF"
+                        ZText {
+                            id: tagText
+                            objectName: "convTagText"
+                            anchors.verticalCenter: tagPill.verticalCenter
+                            anchors.left: tagPill.left
+                            anchors.right: tagPill.right
+                            anchors.leftMargin: Theme.dp(4)
+                            anchors.rightMargin: Theme.dp(4)
+                            horizontalAlignment: Text.AlignHCenter
+                            text: conversationRow.tag ? conversationRow.tag : ""
+                            elide: Text.ElideRight
+                            font.pixelSize: Theme.fontMicro
+                            font.weight: Font.DemiBold
+                            color: "#FFFFFF"
+                        }
                     }
                 }
 
-                ZIcon {
-                    name: "bell_off"
-                    size: 12
-                    visible: conversationRow.isMuted
-                    color: ThemeManager.secondaryTextColor
-                }
-
-                ZIcon {
-                    name: "pin"
-                    size: 12
-                    visible: conversationRow.isPinned
-                    color: ThemeManager.secondaryTextColor
-                }
-
-                ZIcon {
-                    objectName: "convLabelIcon"
-                    name: "label"
-                    size: 12
-                    visible: conversationRow.tag !== "" && ZaloClient.settings.conversationLabelStyle === "icon"
-                    color: conversationRow.tagColor !== "" ? conversationRow.tagColor : Theme.zaloBlue
-                }
-
-                Rectangle {
-                    objectName: "mentionBadge"
-                    Layout.preferredWidth: Theme.dp(20)
-                    Layout.minimumWidth: Theme.dp(20)
-                    Layout.preferredHeight: Theme.dp(20)
+                Loader {
+                    id: stateIconsLoader
+                    active: conversationRow.isMuted || conversationRow.isPinned || conversationRow.tagAsIcon
+                    visible: stateIconsLoader.active
                     Layout.alignment: Qt.AlignVCenter
-                    radius: Theme.dp(10)
-                    color: Theme.zaloBlue
-                    visible: conversationRow.hasUnreadMention && conversationRow.unreadCount > 0
-                    ZText {
-                        anchors.centerIn: parent
-                        text: "@"
-                        font.pixelSize: Theme.fontSmall
-                        font.weight: Font.DemiBold
-                        color: "#FFFFFF"
+                    sourceComponent: Row {
+                        spacing: Theme.dp(6)
+
+                        ZIcon {
+                            name: "bell_off"
+                            size: 12
+                            visible: conversationRow.isMuted
+                            color: ThemeManager.secondaryTextColor
+                        }
+
+                        ZIcon {
+                            name: "pin"
+                            size: 12
+                            visible: conversationRow.isPinned
+                            color: ThemeManager.secondaryTextColor
+                        }
+
+                        ZIcon {
+                            objectName: "convLabelIcon"
+                            name: "label"
+                            size: 12
+                            visible: conversationRow.tagAsIcon
+                            color: conversationRow.tagColor !== "" ? conversationRow.tagColor : Theme.zaloBlue
+                        }
                     }
                 }
 
-                ZBadge {
-                    objectName: "convUnreadBadge"
-                    count: conversationRow.unreadCount
-                    size: 20
-                    Layout.minimumWidth: implicitWidth
+                Loader {
+                    id: badgesLoader
+                    active: conversationRow.unreadCount > 0
+                    visible: badgesLoader.active
                     Layout.alignment: Qt.AlignVCenter
-                    scale: conversationRow.unreadCount > 0 ? 1.0 : 0.0
-                    Behavior on scale {
-                        enabled: !conversationRow.reusing
-                        NumberAnimation { duration: 180; easing.type: Easing.OutBack }
+                    sourceComponent: Row {
+                        spacing: Theme.dp(6)
+
+                        Loader {
+                            id: mentionLoader
+                            active: conversationRow.hasUnreadMention
+                            visible: mentionLoader.active
+                            sourceComponent: Rectangle {
+                                id: mentionBadge
+                                objectName: "mentionBadge"
+                                implicitWidth: Theme.dp(20)
+                                implicitHeight: Theme.dp(20)
+                                radius: Theme.dp(10)
+                                color: Theme.zaloBlue
+                                ZText {
+                                    anchors.centerIn: mentionBadge
+                                    text: "@"
+                                    font.pixelSize: Theme.fontSmall
+                                    font.weight: Font.DemiBold
+                                    color: "#FFFFFF"
+                                }
+                            }
+                        }
+
+                        ZBadge {
+                            objectName: "convUnreadBadge"
+                            count: conversationRow.unreadCount
+                            size: 20
+                            scale: conversationRow.badgeScale
+                        }
                     }
                 }
             }

@@ -731,6 +731,21 @@ private slots:
         QCOMPARE(mentions.first()->height(), 20.0);
         QVERIFY(unread.first()->width() >= 20.0);
         QCOMPARE(unread.first()->height(), 20.0);
+
+        shortTag.unreadCount = 0;
+        shortTag.hasUnreadMention = false;
+        longTag.unreadCount = 1;
+        client.conversationModel()->setConversations({shortTag, longTag});
+        const auto badges = [&]() {
+            QList<QQuickItem*> found;
+            findVisual(window->contentItem(), QStringLiteral("convUnreadBadge"), found);
+            return found;
+        };
+        QTRY_VERIFY(badges().size() == 1 && badges().first()->property("count").toInt() == 1);
+        QTRY_COMPARE(badges().first()->scale(), 1.0);
+        QList<QQuickItem*> mentionsNow;
+        findVisual(window->contentItem(), QStringLiteral("mentionBadge"), mentionsNow);
+        QCOMPARE(mentionsNow.size(), 0);
     }
 };
 

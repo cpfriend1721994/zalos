@@ -73,10 +73,14 @@ T.ApplicationWindow {
 
     flags: ZaloClient.settings.customWindowFrameActive ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
 
-    header: WindowTitleBar {
-        window: mainWindow
-        visible: ZaloClient.settings.customWindowFrameActive && mainWindow.visibility !== Window.FullScreen
+    header: Loader {
+        active: ZaloClient.settings.customWindowFrameActive
+        visible: active && mainWindow.visibility !== Window.FullScreen
+        width: mainWindow.width
         height: visible ? implicitHeight : 0
+        sourceComponent: WindowTitleBar {
+            window: mainWindow
+        }
     }
 
     WindowResizeFrame {

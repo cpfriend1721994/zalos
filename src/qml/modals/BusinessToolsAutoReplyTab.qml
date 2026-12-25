@@ -275,21 +275,12 @@ Item {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 3
-                            Text {
-                                id: ruleContentText
+                            ZRichText {
                                 Layout.fillWidth: true
-                                text: ZaloClient.linkifyText(ruleRow.rContent)
-                                textFormat: Text.StyledText
-                                linkColor: Theme.linkColor
-                                onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
-                                HoverHandler { cursorShape: ruleContentText.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                                source: ruleRow.rContent
                                 wrapMode: Text.Wrap
                                 maximumLineCount: 3
-                                elide: Text.ElideRight
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontBody
                                 font.weight: Font.Medium
-                                color: ThemeManager.textColor
                             }
                             ZText {
                                 Layout.fillWidth: true

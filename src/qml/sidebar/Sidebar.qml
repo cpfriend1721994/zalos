@@ -848,10 +848,18 @@ Rectangle {
             Layout.bottomMargin: visible ? Theme.dp(4) : 0
         }
 
-        UpdateBanner {
+        Loader {
+            id: updateBannerLoader
+            readonly property bool due: ZaloClient.updates.updateBannerVisible || ZaloClient.updates.whatsNewVersion !== ""
+            property bool notesOpen: false
+            active: updateBannerLoader.due || updateBannerLoader.notesOpen
+            visible: updateBannerLoader.due && !root.searching
             Layout.fillWidth: true
-            Layout.preferredHeight: implicitHeight
-            visible: !root.searching && (ZaloClient.updates.updateBannerVisible || ZaloClient.updates.whatsNewVersion !== "")
+            Layout.preferredHeight: updateBannerLoader.implicitHeight
+            sourceComponent: UpdateBanner {
+                id: updateBanner
+                onNotesOpenChanged: updateBannerLoader.notesOpen = updateBanner.notesOpen
+            }
         }
 
         ZText {

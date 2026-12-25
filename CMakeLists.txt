@@ -586,6 +586,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ConversationInfoEditDialog.qml
         src/qml/chat/InfoMembersSection.qml
         src/qml/chat/InfoMemberRow.qml
+        src/qml/chat/InfoReminderRow.qml
         src/qml/chat/InfoSectionHeader.qml
         src/qml/chat/InfoSharedPreviews.qml
         src/qml/chat/ReactionDetailsPopup.qml
@@ -669,6 +670,7 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZIconButton.qml
         src/qml/common/ZBadge.qml
         src/qml/common/ZLinkText.qml
+        src/qml/common/ZRichText.qml
         src/qml/common/ZLazyTip.qml
         src/qml/sidebar/SearchHitRow.qml
         src/qml/common/ZModalScrim.qml

@@ -53,6 +53,14 @@ Item {
     readonly property bool hasImage: avatarImage.status === Image.Ready
     readonly property bool imagePending: root.avatarUrl !== "" && root.retryAttempt < 2 && (root.retrying || avatarImage.status === Image.Loading || avatarImage.status === Image.Null)
     readonly property bool showFallback: !root.imagePending && !root.hasImage
+    readonly property bool fallbackShown: {
+        if (root.composite) return false;
+        const status = avatarImage.status;
+        if (status === Image.Ready) return root.loadSlow && avatarImage.opacity < 1.0;
+        const waiting = root.avatarUrl !== "" && root.retryAttempt < 2
+                        && (root.retrying || status === Image.Loading || status === Image.Null);
+        return !waiting || root.loadSlow;
+    }
     readonly property bool isMyDocs: !root.isGroup && root.name === "My Documents"
     readonly property bool unnamed: root.name === "" || TextUtils.isPlaceholderName(root.name)
     readonly property bool showVerifiedBadge: (root.isVerified || root.isMyDocs) && !root.isGroup
@@ -111,29 +119,34 @@ Item {
         }
     }
 
-    Rectangle {
-        id: fallbackDisc
-        anchors.fill: parent
-        radius: width / 2
-        visible: !root.composite && (root.imagePending ? root.loadSlow : (!root.hasImage || avatarImage.opacity < 1.0))
-        color: root.showFallback ? (root.isMyDocs ? "#0068FF" : ((root.unnamed || root.iconName !== "") ? ThemeManager.accentColor : root.paletteColor(root.name))) : root.placeholderColor
+    Loader {
+        id: fallbackLoader
+        anchors.fill: root
+        active: root.fallbackShown
+        visible: fallbackLoader.active
+        sourceComponent: Rectangle {
+            id: fallbackDisc
+            radius: fallbackDisc.width / 2
+            color: root.showFallback ? (root.isMyDocs ? "#0068FF" : ((root.unnamed || root.iconName !== "") ? ThemeManager.accentColor : root.paletteColor(root.name))) : root.placeholderColor
 
-        ZText {
-            anchors.centerIn: parent
-            visible: root.showFallback && !root.isGroup && !root.isMyDocs && !root.unnamed && root.iconName === "" && text !== ""
-            text: root.initials(root.name)
-            font.weight: Font.DemiBold
-            font.pixelSize: Math.max(9, Math.floor(root.scaledSize * (text.length > 1 ? 0.36 : 0.42)))
-            color: Theme.textOnColor
-        }
+            ZText {
+                id: initialsText
+                anchors.centerIn: fallbackDisc
+                visible: root.showFallback && !root.isGroup && !root.isMyDocs && !root.unnamed && root.iconName === "" && initialsText.text !== ""
+                text: root.initials(root.name)
+                font.weight: Font.DemiBold
+                font.pixelSize: Math.max(9, Math.floor(root.scaledSize * (initialsText.text.length > 1 ? 0.36 : 0.42)))
+                color: Theme.textOnColor
+            }
 
-        ZIcon {
-            anchors.centerIn: parent
-            visible: root.showFallback && (root.isGroup || root.isMyDocs || root.unnamed || root.iconName !== "" || root.initials(root.name) === "")
-            name: root.iconName !== "" ? root.iconName : (root.isMyDocs ? "my_docs" : (root.isGroup ? "group" : "user"))
-            scaleWithUi: false
-            size: Math.max(12, Math.floor(root.scaledSize * 0.5))
-            color: Theme.textOnColor
+            ZIcon {
+                anchors.centerIn: fallbackDisc
+                visible: root.showFallback && (root.isGroup || root.isMyDocs || root.unnamed || root.iconName !== "" || root.initials(root.name) === "")
+                name: root.iconName !== "" ? root.iconName : (root.isMyDocs ? "my_docs" : (root.isGroup ? "group" : "user"))
+                scaleWithUi: false
+                size: Math.max(12, Math.floor(root.scaledSize * 0.5))
+                color: Theme.textOnColor
+            }
         }
     }
 
@@ -239,96 +252,105 @@ Item {
         }
     }
 
-    Item {
-        id: compositeBox
-        anchors.fill: parent
-        visible: root.composite
-        readonly property int cells: root.shownMembers + (root.countCell ? 1 : 0)
-        readonly property int cell: cells <= 2 ? Math.round(root.scaledSize * 0.62) : Math.round(root.scaledSize * 0.54)
-        function cellX(i: int): real {
-            if (cells <= 2) return i === 0 ? 0 : root.scaledSize - cell;
-            if (cells === 3) return i === 0 ? (root.scaledSize - cell) / 2 : (i === 1 ? 0 : root.scaledSize - cell);
-            return i % 2 === 0 ? 0 : root.scaledSize - cell;
-        }
-        function cellY(i: int): real {
-            if (cells <= 2) return i === 0 ? 0 : root.scaledSize - cell;
-            if (cells === 3) return i === 0 ? 0 : root.scaledSize - cell;
-            return i < 2 ? 0 : root.scaledSize - cell;
-        }
+    Loader {
+        id: compositeLoader
+        anchors.fill: root
+        active: root.composite
+        visible: compositeLoader.active
+        sourceComponent: Item {
+            id: compositeBox
+            readonly property int cells: root.shownMembers + (root.countCell ? 1 : 0)
+            readonly property int cell: compositeBox.cells <= 2 ? Math.round(root.scaledSize * 0.62) : Math.round(root.scaledSize * 0.54)
+            function cellX(i: int): real {
+                if (compositeBox.cells <= 2) return i === 0 ? 0 : root.scaledSize - compositeBox.cell;
+                if (compositeBox.cells === 3) return i === 0 ? (root.scaledSize - compositeBox.cell) / 2 : (i === 1 ? 0 : root.scaledSize - compositeBox.cell);
+                return i % 2 === 0 ? 0 : root.scaledSize - compositeBox.cell;
+            }
+            function cellY(i: int): real {
+                if (compositeBox.cells <= 2) return i === 0 ? 0 : root.scaledSize - compositeBox.cell;
+                if (compositeBox.cells === 3) return i === 0 ? 0 : root.scaledSize - compositeBox.cell;
+                return i < 2 ? 0 : root.scaledSize - compositeBox.cell;
+            }
 
-        Repeater {
-            model: root.composite ? compositeMembers.cells : 0
-            delegate: Rectangle {
-                id: memberCell
-                required property AvatarMemberView modelData
-                required property int index
-                x: compositeBox.cellX(memberCell.index)
-                y: compositeBox.cellY(memberCell.index)
-                width: compositeBox.cell
-                height: compositeBox.cell
-                readonly property bool unnamed: memberCell.modelData.unnamed
-                property bool failed: false
-                readonly property bool pending: memberCell.modelData.hasAvatar && !memberCell.failed && (memberImage.status === Image.Loading || memberImage.status === Image.Null)
-                radius: width / 2
-                color: memberCell.pending ? root.placeholderColor
-                       : memberCell.unnamed ? (ThemeManager.isDarkMode ? "#4A5361" : "#B8C1CC")
-                                            : root.paletteColor(memberCell.modelData.name)
-                border.color: ThemeManager.surfaceColor
-                border.width: 1
-                ZIcon {
-                    anchors.centerIn: parent
-                    visible: memberCell.unnamed && memberImage.status !== Image.Ready && !memberCell.pending
-                    name: "user"
-                    scaleWithUi: false
-                    size: Math.max(8, Math.floor(compositeBox.cell * 0.6))
-                    color: Theme.textOnColor
-                }
-                ZText {
-                    anchors.centerIn: parent
-                    visible: !memberCell.unnamed && memberImage.status !== Image.Ready && !memberCell.pending
-                    text: TextUtils.substring(TextUtils.avatarInitials(memberCell.modelData.name), 0, 1)
-                    font.weight: Font.DemiBold
-                    font.pixelSize: Math.max(7, Math.floor(compositeBox.cell * 0.45))
-                    color: Theme.textOnColor
-                }
-                Image {
-                    id: memberImage
-                    anchors.fill: parent
-                    anchors.margins: 1
-                    asynchronous: true
-                    cache: true
-                    smooth: true
-                    sourceSize.width: compositeBox.cell
-                    sourceSize.height: compositeBox.cell
-                    source: memberCell.modelData.hasAvatar && !(memberCell.failed && root.reloading)
-                            ? "image://avatar/" + TextUtils.urlEncode(memberCell.modelData.avatar) : ""
-                    visible: status === Image.Ready
-                    onStatusChanged: {
-                        if (memberImage.status === Image.Ready) {
-                            memberCell.failed = false;
-                        } else if (memberImage.status === Image.Error) {
-                            memberCell.failed = ZaloClient.isImageFailureTransient(memberCell.modelData.avatar);
-                            if (memberCell.failed) root.scheduleRetry();
+            Repeater {
+                model: compositeMembers.cells
+                delegate: Rectangle {
+                    id: memberCell
+                    required property AvatarMemberView modelData
+                    required property int index
+                    x: compositeBox.cellX(memberCell.index)
+                    y: compositeBox.cellY(memberCell.index)
+                    width: compositeBox.cell
+                    height: compositeBox.cell
+                    readonly property bool unnamed: memberCell.modelData.unnamed
+                    property bool failed: false
+                    readonly property bool pending: memberCell.modelData.hasAvatar && !memberCell.failed && (memberImage.status === Image.Loading || memberImage.status === Image.Null)
+                    radius: memberCell.width / 2
+                    color: memberCell.pending ? root.placeholderColor
+                           : memberCell.unnamed ? (ThemeManager.isDarkMode ? "#4A5361" : "#B8C1CC")
+                                                : root.paletteColor(memberCell.modelData.name)
+                    border.color: ThemeManager.surfaceColor
+                    border.width: 1
+                    ZIcon {
+                        anchors.centerIn: memberCell
+                        visible: memberCell.unnamed && memberImage.status !== Image.Ready && !memberCell.pending
+                        name: "user"
+                        scaleWithUi: false
+                        size: Math.max(8, Math.floor(compositeBox.cell * 0.6))
+                        color: Theme.textOnColor
+                    }
+                    ZText {
+                        anchors.centerIn: memberCell
+                        visible: !memberCell.unnamed && memberImage.status !== Image.Ready && !memberCell.pending
+                        text: TextUtils.substring(TextUtils.avatarInitials(memberCell.modelData.name), 0, 1)
+                        font.weight: Font.DemiBold
+                        font.pixelSize: Math.max(7, Math.floor(compositeBox.cell * 0.45))
+                        color: Theme.textOnColor
+                    }
+                    Image {
+                        id: memberImage
+                        anchors.fill: memberCell
+                        anchors.margins: 1
+                        asynchronous: true
+                        cache: true
+                        smooth: true
+                        sourceSize.width: compositeBox.cell
+                        sourceSize.height: compositeBox.cell
+                        source: memberCell.modelData.hasAvatar && !(memberCell.failed && root.reloading)
+                                ? "image://avatar/" + TextUtils.urlEncode(memberCell.modelData.avatar) : ""
+                        visible: memberImage.status === Image.Ready
+                        onStatusChanged: {
+                            if (memberImage.status === Image.Ready) {
+                                memberCell.failed = false;
+                            } else if (memberImage.status === Image.Error) {
+                                memberCell.failed = ZaloClient.isImageFailureTransient(memberCell.modelData.avatar);
+                                if (memberCell.failed) root.scheduleRetry();
+                            }
                         }
                     }
                 }
             }
-        }
-        Rectangle {
-            visible: root.countCell
-            x: compositeBox.cellX(3)
-            y: compositeBox.cellY(3)
-            width: compositeBox.cell
-            height: compositeBox.cell
-            radius: width / 2
-            color: ThemeManager.cardBackgroundColor
-            border.color: ThemeManager.surfaceColor
-            border.width: 1
-            ZText {
-                anchors.centerIn: parent
-                text: root.memberCount > 99 ? "99+" : root.memberCount
-                font.pixelSize: Math.max(7, Math.floor(compositeBox.cell * (root.memberCount > 99 ? 0.32 : 0.42)))
-                color: ThemeManager.secondaryTextColor
+            Loader {
+                id: countCellLoader
+                active: root.countCell
+                visible: countCellLoader.active
+                x: compositeBox.cellX(3)
+                y: compositeBox.cellY(3)
+                width: compositeBox.cell
+                height: compositeBox.cell
+                sourceComponent: Rectangle {
+                    id: countDisc
+                    radius: countDisc.width / 2
+                    color: ThemeManager.cardBackgroundColor
+                    border.color: ThemeManager.surfaceColor
+                    border.width: 1
+                    ZText {
+                        anchors.centerIn: countDisc
+                        text: root.memberCount > 99 ? "99+" : root.memberCount
+                        font.pixelSize: Math.max(7, Math.floor(compositeBox.cell * (root.memberCount > 99 ? 0.32 : 0.42)))
+                        color: ThemeManager.secondaryTextColor
+                    }
+                }
             }
         }
     }

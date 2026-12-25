@@ -254,70 +254,20 @@ Item {
                 reuseItems: true
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                 model: detail.section === "reminders" ? detail.filteredModel : null
-                delegate: Rectangle {
+                delegate: InfoReminderRow {
                     id: remItem
                     required property string title
                     required property real startTime
                     required property string id
                     width: remindersList.width - Theme.dp(12)
-                    height: Math.max(Theme.dp(44), remCol.implicitHeight + Theme.dp(10))
-                    radius: Theme.dp(6)
-                    color: remHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                    HoverHandler { id: remHover }
-                    MouseArea {
-                        anchors.fill: remItem
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: ZaloClient.reminderBoard.openDetail(remItem.id)
-                    }
-                    RowLayout {
-                        id: remCol
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.dp(4)
-                        anchors.rightMargin: Theme.dp(4)
-                        spacing: Theme.dp(8)
-                        ZIcon { name: "reminder"; size: 16; color: ThemeManager.iconColor }
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 0
-                            Text {
-                                id: remDetailTitle
-                                Layout.fillWidth: true
-                                text: ZaloClient.linkifyText(remItem.title)
-                                textFormat: Text.StyledText
-                                linkColor: Theme.linkColor
-                                onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
-                                HoverHandler { cursorShape: remDetailTitle.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
-                                wrapMode: Text.WordWrap
-                                maximumLineCount: 3
-                                elide: Text.ElideRight
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontBody
-                                color: ThemeManager.textColor
-                            }
-                            ZText {
-                                Layout.fillWidth: true
-                                visible: text !== ""
-                                text: TextUtils.dueLabel(remItem.startTime, I18n.currentLanguage === "en")
-                                font.pixelSize: Theme.fontCaption
-                                color: ThemeManager.secondaryTextColor
-                            }
-                        }
-                        Rectangle {
-                            Layout.preferredWidth: Theme.dp(26)
-                            Layout.preferredHeight: Theme.dp(26)
-                            radius: width / 2
-                            opacity: remHover.hovered || InputActivity.touchActive ? 1 : 0
-                            color: remDelMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                            ZIcon { anchors.centerIn: parent; name: "trash"; size: 14; color: Theme.badgeRed }
-                            MouseArea {
-                                id: remDelMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: detail.deleteReminderRequested(remItem.id)
-                            }
-                        }
-                    }
+                    height: remItem.implicitHeight
+                    reminderId: remItem.id
+                    reminderTitle: remItem.title
+                    reminderTime: remItem.startTime
+                    titleLines: 3
+                    minimumHeight: 44
+                    contentPadding: 10
+                    onRemoveRequested: detail.deleteReminderRequested(remItem.id)
                 }
             }
 

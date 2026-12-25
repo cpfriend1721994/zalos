@@ -1164,82 +1164,17 @@ Rectangle {
 
                     Repeater {
                         model: VariantRowModel { rows: TextUtils.sliceList(ZaloClient.reminderBoard.items, 0, 3) }
-                        delegate: Rectangle {
+                        delegate: InfoReminderRow {
                             id: remRow
-                            required property string emoji
                             required property string title
                             required property real startTime
                             required property string id
                             Layout.fillWidth: true
-                            implicitHeight: Math.max(Theme.dp(42), remRowLayout.implicitHeight + Theme.dp(8))
-                            radius: Theme.dp(6)
-                            color: remRowMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                            MouseArea {
-                                id: remRowMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: ZaloClient.reminderBoard.openDetail(remRow.id)
-                            }
-                            RowLayout {
-                                id: remRowLayout
-                                anchors.fill: parent
-                                anchors.leftMargin: Theme.dp(4)
-                                anchors.rightMargin: Theme.dp(4)
-                                spacing: Theme.dp(8)
-                                ZIcon {
-                                    name: "reminder"
-                                    size: 16
-                                    color: ThemeManager.iconColor
-                                }
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 0
-                                    Text {
-                                        id: remTitleText
-                                        Layout.fillWidth: true
-                                        text: ZaloClient.linkifyText(remRow.title)
-                                        textFormat: Text.StyledText
-                                        linkColor: Theme.linkColor
-                                        onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
-                                        HoverHandler { cursorShape: remTitleText.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
-                                        wrapMode: Text.WordWrap
-                                        maximumLineCount: 2
-                                        elide: Text.ElideRight
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontBody
-                                        color: ThemeManager.textColor
-                                    }
-                                    ZText {
-                                        Layout.fillWidth: true
-                                        visible: text !== ""
-                                        text: root.dueLabel(remRow.startTime)
-                                        font.pixelSize: Theme.fontCaption
-                                        color: ThemeManager.secondaryTextColor
-                                    }
-                                }
-                                Rectangle {
-                                    Layout.preferredWidth: Theme.dp(26)
-                                    Layout.preferredHeight: Theme.dp(26)
-                                    radius: width / 2
-                                    opacity: remRowMouse.containsMouse || remDelMouse.containsMouse || InputActivity.touchActive ? 1 : 0
-                                    color: remDelMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                                    ZIcon { anchors.centerIn: parent; name: "trash"; size: 14; color: Theme.badgeRed }
-                                    MouseArea {
-                                        id: remDelMouse
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.confirmRemoveReminder(remRow.id)
-                                    }
-                                }
-                            }
-                            ZLazyTip {
-                                host: remRow
-                                shown: remRowMouse.containsMouse && remRow.title !== ""
-                                openDelay: 400
-                                text: remRow.title + "\n" + root.dueLabel(remRow.startTime)
-                            }
+                            reminderId: remRow.id
+                            reminderTitle: remRow.title
+                            reminderTime: remRow.startTime
+                            showTip: true
+                            onRemoveRequested: root.confirmRemoveReminder(remRow.id)
                         }
                     }
                 }
