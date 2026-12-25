@@ -40,7 +40,7 @@ ZDialog {
         const nameToSave = infoEditDialog.saveNewName;
         if (nameChanged) {
             if (ZaloClient.currentConversationIsGroup) {
-                if (nameToSave !== "") ZaloClient.changeGroupName(ZaloClient.currentConversationId, nameToSave);
+                if (nameToSave !== "") ZaloClient.groupAdmin.changeGroupName(ZaloClient.currentConversationId, nameToSave);
             } else {
                 ZaloClient.changeFriendAlias(ZaloClient.currentConversationId, nameToSave);
             }
@@ -50,11 +50,11 @@ ZDialog {
         const descChanged = !infoEditDialog.sameText(infoEditDialog.saveNewDesc, oldDesc);
         const rawDesc = descArea.text;
         if (ZaloClient.currentConversationIsGroup && descChanged) {
-            ZaloClient.changeGroupDescription(ZaloClient.currentConversationId, rawDesc);
+            ZaloClient.groupAdmin.changeGroupDescription(ZaloClient.currentConversationId, rawDesc);
         }
         const avatarPath = infoEditDialog.pendingAvatarPath;
         if (ZaloClient.currentConversationIsGroup && avatarPath !== "") {
-            ZaloClient.changeGroupAvatar(ZaloClient.currentConversationId, avatarPath);
+            ZaloClient.groupAdmin.changeGroupAvatar(ZaloClient.currentConversationId, avatarPath);
         }
         infoEditDialog.pendingAvatarUrl = "";
         infoEditDialog.pendingAvatarPath = "";

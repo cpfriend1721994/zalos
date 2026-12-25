@@ -407,19 +407,6 @@ void ZaloClient::deleteMyAvatar(const QString& photoId) {
     });
 }
 
-void ZaloClient::changeGroupAvatar(const QString& groupId, const QString& fileUrlOrPath) {
-    if (!m_isLoggedIn || groupId.isEmpty()) {
-        emit notice(L("Cần kết nối tới Zalo để đổi ảnh nhóm.", "Connect to Zalo to change the group photo."));
-        return;
-    }
-    emit notice(L("Đang tải ảnh nhóm lên…", "Uploading the group photo…"));
-    m_apiClient->session()->uploadGroupAvatar(groupId, localPath(fileUrlOrPath), [this, groupId](bool ok, const QJsonValue&, const QString& error, int code) {
-        if (failNoticeIf(ok, "Không đổi được ảnh nhóm: ", "Couldn't change the group photo: ", error, code)) return;
-        loadGroupInfo({groupId});
-        emit notice(L("Đã đổi ảnh nhóm.", "Group photo changed."));
-    });
-}
-
 bool ZaloClient::isMediaTooLarge(const QString& url) const {
     return !url.isEmpty() && Platform::AvatarImageProvider::isTooLarge(url);
 }

@@ -347,11 +347,11 @@ private slots:
         QCOMPARE(client.ui()->showCreateGroupModal(), false);
         client.ui()->openCreateGroup();
         QCOMPARE(client.ui()->showCreateGroupModal(), true);
-        QSignalSpy groupSpy(&client, &ZaloClient::groupCreateFinished);
-        client.createGroup("Nhom Test", QStringList{"111"});
+        QSignalSpy groupSpy(client.groupAdmin(), &Zalos::Core::Network::GroupAdmin::groupCreateFinished);
+        client.groupAdmin()->createGroup("Nhom Test", QStringList{"111"});
         QCOMPARE(groupSpy.count(), 1);
         QCOMPARE(groupSpy.first().at(0).toBool(), false);
-        client.createGroup("Nhom Test", QStringList{"111", "222"});
+        client.groupAdmin()->createGroup("Nhom Test", QStringList{"111", "222"});
         QCOMPARE(groupSpy.count(), 2);
         QCOMPARE(groupSpy.last().at(0).toBool(), false);
         client.ui()->closeCreateGroup();

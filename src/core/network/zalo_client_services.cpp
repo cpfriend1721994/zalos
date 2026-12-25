@@ -2,7 +2,6 @@
 #include "app_preferences.h"
 #include "blocked_users.h"
 #include "friend_requests.h"
-#include "group_actions.h"
 #include "group_admin.h"
 #include "hidden_chats.h"
 #include "label_manager.h"
@@ -26,6 +25,54 @@
 namespace Zalos::Core::Network {
 
 using namespace Detail;
+
+void ZaloClient::wireGroupAdmin() {
+    GroupAdmin::Hooks hooks{baseHooks()};
+    hooks.myRole = [this](const QString& id) { return myGroupRole(id); };
+    hooks.isMember = [this](const QString& id) { return m_groupIds.contains(id); };
+    hooks.groupName = [this](const QString& id) { return m_groups.value(id).name; };
+    hooks.groupChanged = [this](const QString& id) {
+        restoreDeletedGroupChat(id);
+        if (m_isLoggedIn) loadGroupInfo({id});
+    };
+    hooks.openGroup = [this](const QString& id, const QString& name, const QString& avatar) {
+        selectConversation(id, name, avatar);
+    };
+    m_groupAdmin = new GroupAdmin(std::move(hooks), this);
+    connect(m_groupAdmin, &GroupAdmin::groupInfoStale, this, [this](const QString& id) { loadGroupInfo({id}); });
+    connect(m_groupAdmin, &GroupAdmin::groupCreated, this, [this](const QString& id, const QString& name) {
+        m_groupIds.insert(id);
+        m_groups[id] = {name, QString(), 0};
+        loadGroupInfo({id});
+        openConversationWithContact(id, name, QString());
+    });
+    connect(m_groupAdmin, &GroupAdmin::groupRenamed, this, [this](const QString& id, const QString& name) {
+        if (m_currentConvId == id) {
+            m_currentConvName = name;
+            emit currentConversationDetailsChanged();
+        }
+        m_conversationModel->updateProfile(id, name, QString());
+        if (m_groups.contains(id)) {
+            m_groups[id].name = name;
+            persistProfile(id, true);
+        }
+        if (m_offlineStore) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
+    });
+    connect(m_groupAdmin, &GroupAdmin::groupDescribed, this, [this](const QString& id, const QString& desc) {
+        m_groupDescs.insert(id, desc);
+        emit groupDescriptionChanged(id);
+    });
+    connect(m_groupAdmin, &GroupAdmin::groupOwnerChanged, this, [this](const QString& id, const QString& ownerId) {
+        m_groupRosters[id].creator = ownerId;
+        m_groupRosters[id].admins.remove(ownerId);
+        m_groupMembersCache.remove(id);
+        emit groupMembersChanged(id);
+    });
+    connect(m_groupAdmin, &GroupAdmin::groupLeft, this, [this](const QString& id, bool deleteChat) {
+        if (deleteChat) deleteLeftGroupChat(id);
+        else markThreadReadOnly(id, QStringLiteral("removed"), QDateTime::currentMSecsSinceEpoch());
+    });
+}
 
 void ZaloClient::wirePolls() {
     PollBoard::Hooks hooks{baseHooks()};
@@ -149,11 +196,6 @@ void ZaloClient::wireRemoval() {
 void ZaloClient::wireSharedMedia() {
     SharedMedia::Hooks hooks{baseHooks()};
     m_sharedMedia = new SharedMedia(std::move(hooks), this);
-}
-
-void ZaloClient::wireGroupActions() {
-    GroupActions::Hooks hooks{baseHooks()};
-    m_groupActions = new GroupActions(std::move(hooks), this);
 }
 
 void ZaloClient::wireProfile() {

@@ -55,10 +55,10 @@ Item {
         if (root.addMode) {
             const memberIds = picker.selectedIds();
             const gid = root.addGroupId;
-            ZaloClient.addMembersToGroup(gid, memberIds);
+            ZaloClient.groupAdmin.addMembersToGroup(gid, memberIds);
         } else {
             const memberIds = picker.selectedIds();
-            ZaloClient.createGroup(root.trimmedGroupName, memberIds);
+            ZaloClient.groupAdmin.createGroup(root.trimmedGroupName, memberIds);
         }
     }
 
@@ -73,7 +73,7 @@ Item {
     }
 
     Connections {
-        target: ZaloClient
+        target: ZaloClient.groupAdmin
         function onGroupCreateFinished(ok: bool, message: string): void {
             if (!root.creating)
                 return;

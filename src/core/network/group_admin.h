@@ -41,6 +41,7 @@ public:
     struct Hooks : ServiceHooks {
         std::function<QString(const QString&)> myRole;
         std::function<bool(const QString&)> isMember;
+        std::function<QString(const QString&)> groupName;
         std::function<void(const QString&)> groupChanged;
         std::function<void(const QString&, const QString&, const QString&)> openGroup;
     };
@@ -103,6 +104,16 @@ public:
 
     Q_INVOKABLE void inviteToGroups(const QString& userId, const QStringList& groupIds);
 
+    Q_INVOKABLE void createGroup(const QString& name, const QStringList& members);
+    Q_INVOKABLE void changeGroupName(const QString& groupId, const QString& newName);
+    Q_INVOKABLE void changeGroupDescription(const QString& groupId, const QString& desc);
+    Q_INVOKABLE void changeGroupAvatar(const QString& groupId, const QString& fileUrlOrPath);
+    Q_INVOKABLE void addMembersToGroup(const QString& groupId, const QStringList& memberIds);
+    Q_INVOKABLE void removeMemberFromGroup(const QString& groupId, const QString& memberId);
+    Q_INVOKABLE void leaveGroup(const QString& groupId, bool silent = false, bool deleteChat = false);
+    Q_INVOKABLE void leaveGroupWithOwner(const QString& groupId, const QString& newOwnerId, bool silent = false,
+                                         bool deleteChat = false);
+
     void applyLinkDetailForTesting(const QJsonObject& data) { applyLink(data); }
     void applyPendingForTesting(const QJsonObject& data) { applyPending(data); }
     void applyBlockedForTesting(const QJsonObject& data) { applyBlocked(data); }
@@ -120,6 +131,14 @@ signals:
     void pendingCountChanged(const QString& groupId);
     void blockedChanged();
     void joinChanged();
+    void groupCreateFinished(bool ok, const QString& message);
+    void groupMembersAddFinished(bool ok, const QString& message);
+    void groupCreated(const QString& groupId, const QString& name);
+    void groupRenamed(const QString& groupId, const QString& name);
+    void groupDescribed(const QString& groupId, const QString& desc);
+    void groupInfoStale(const QString& groupId);
+    void groupOwnerChanged(const QString& groupId, const QString& ownerId);
+    void groupLeft(const QString& groupId, bool deleteChat);
 
 private:
 
@@ -133,6 +152,10 @@ private:
     void applyPending(const QJsonObject& data);
     void applyBlocked(const QJsonObject& data);
     void applyPreview(const QString& link, const QJsonObject& data);
+    void finishCreate(bool ok, const QString& message);
+    void finishAdd(bool ok, const QString& message);
+    void failCreate(const QString& error, int code);
+    void failAdd(const QString& error, int code);
     static QStringList invitedGroups(const QJsonObject& data, QStringList* failed);
 
     struct GroupMeta {
@@ -164,6 +187,9 @@ private:
 
     bool m_joinOpen{false};
     QVariantMap m_preview;
+
+    bool m_createPending{false};
+    bool m_addPending{false};
 };
 
 }

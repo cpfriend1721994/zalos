@@ -29,7 +29,6 @@
 #include "media_saver.h"
 #include "poll_board.h"
 #include "blocked_users.h"
-#include "group_actions.h"
 #include "message_removal.h"
 #include "people_finder.h"
 #include "qr_login.h"
@@ -489,18 +488,7 @@ void ZaloClient::wireServices() {
 }
 
 void ZaloClient::wireSocialServices() {
-    {
-        GroupAdmin::Hooks hooks{baseHooks()};
-        hooks.myRole = [this](const QString& id) { return myGroupRole(id); };
-        hooks.isMember = [this](const QString& id) { return m_groupIds.contains(id); };
-        hooks.groupChanged = [this](const QString& id) {
-            restoreDeletedGroupChat(id);
-            if (m_isLoggedIn) loadGroupInfo({id});
-        };
-        hooks.openGroup = [this](const QString& id, const QString& name, const QString& avatar) {
-            selectConversation(id, name, avatar);
-        };
-        m_groupAdmin = new GroupAdmin(std::move(hooks), this);
+    wireGroupAdmin();
     m_social = new Views::SocialViews(this);
     wireFriendRequests();
     wirePolls();
@@ -510,7 +498,6 @@ void ZaloClient::wireSocialServices() {
     wireReactionBoard();
     wireRemoval();
     wireSharedMedia();
-    wireGroupActions();
     wireProfile();
     wireQrLogin();
     connect(m_groupAdmin, &GroupAdmin::pendingChanged, this, [this] { m_social->setGroupPending(m_groupAdmin->pending()); });
@@ -525,7 +512,6 @@ void ZaloClient::wireSocialServices() {
         m_social->setGroupSettings(m_groupAdmin->settings());
         if (!m_currentConvId.isEmpty()) emit composerStateChanged();
     });
-    }
     m_composer = new Models::RichComposer(this);
     connect(m_composer, &Models::RichComposer::limitExceeded, this, &ZaloClient::noticeTextTooLong);
     m_chatController = new Views::ChatController(this);
@@ -1440,7 +1426,6 @@ void ZaloClient::logout(bool clearMedia) {
     m_reactionBoard->reset();
     m_removal->reset();
     m_sharedMedia->reset();
-    m_groupActions->reset();
     m_profile->reset();
     m_qrLogin->reset();
     m_files->reset();

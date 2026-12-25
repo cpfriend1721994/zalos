@@ -367,7 +367,7 @@ private slots:
             return false;
         };
 
-        client.leaveGroup("g-lv-keep", false, false);
+        client.groupAdmin()->leaveGroup("g-lv-keep", false, false);
         QTRY_VERIFY_WITH_TIMEOUT(client.isThreadReadOnly("g-lv-keep"), 3000);
         QVERIFY(model->contains("g-lv-keep"));
         QVERIFY(stored("g-lv-keep"));
@@ -375,9 +375,9 @@ private slots:
 
         failLeave = true;
         notices.clear();
-        client.leaveGroup("g-lv-fail", false, true);
+        client.groupAdmin()->leaveGroup("g-lv-fail", false, true);
         QTRY_VERIFY_WITH_TIMEOUT(said(QString::fromUtf8("Rời nhóm thất bại")), 3000);
-        client.leaveGroupWithOwner("g-lv-own", "u-lv-peer", false, true);
+        client.groupAdmin()->leaveGroupWithOwner("g-lv-own", "u-lv-peer", false, true);
         QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/group/leave")), 3, 3000);
         QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 2, 3000);
         for (const char* gid : {"g-lv-fail", "g-lv-own"}) {
@@ -389,9 +389,9 @@ private slots:
 
         failLeave = false;
         notices.clear();
-        client.leaveGroup("g-lv-del", true, true);
+        client.groupAdmin()->leaveGroup("g-lv-del", true, true);
         QVERIFY(model->contains("g-lv-del"));
-        client.leaveGroupWithOwner("g-lv-own", "u-lv-peer", true, true);
+        client.groupAdmin()->leaveGroupWithOwner("g-lv-own", "u-lv-peer", true, true);
         QTRY_VERIFY_WITH_TIMEOUT(!model->contains("g-lv-del") && !model->contains("g-lv-own"), 3000);
         QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 2, 5000);
         QVERIFY(said(QString::fromUtf8("Đã rời nhóm và xóa cuộc trò chuyện")));

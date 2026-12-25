@@ -330,11 +330,11 @@ private slots:
 
         const QString groupNameBeforeRename = client.currentConversationName();
         const int noticesBeforeRename = noticeSpy.count();
-        client.changeGroupName("grp-100", "Nhóm Dự Án 2026");
+        client.groupAdmin()->changeGroupName("grp-100", "Nhóm Dự Án 2026");
         QCOMPARE(client.currentConversationName(), groupNameBeforeRename);
         QVERIFY(noticeSpy.count() > noticesBeforeRename);
 
-        client.removeMemberFromGroup("grp-100", "u-123");
+        client.groupAdmin()->removeMemberFromGroup("grp-100", "u-123");
 
         client.sendMessage("Thông báo quan trọng cần ghim");
         QString pinTargetId = client.messageModel()->data(client.messageModel()->index(client.messageModel()->rowCount() - 1), MessageModel::IdRole).toString();
@@ -1397,8 +1397,8 @@ private slots:
         QCOMPARE(ids(client.friendsForCard()), QStringList({"u-in", "u-out"}));
         QCOMPARE(ids(client.friendsForCard(QString(), QStringLiteral("g-add-1"))), QStringList({"u-out"}));
         QCOMPARE(ids(client.friendsForCard(QStringLiteral("inside"), QStringLiteral("g-add-1"))), QStringList());
-        QSignalSpy finished(&client, &ZaloClient::groupMembersAddFinished);
-        client.addMembersToGroup(QStringLiteral("g-add-1"), {QStringLiteral("u-out")});
+        QSignalSpy finished(client.groupAdmin(), &Zalos::Core::Network::GroupAdmin::groupMembersAddFinished);
+        client.groupAdmin()->addMembersToGroup(QStringLiteral("g-add-1"), {QStringLiteral("u-out")});
         QCOMPARE(finished.count(), 1);
         QCOMPARE(finished.first().at(0).toBool(), false);
     }
@@ -1424,7 +1424,7 @@ private slots:
         client.removeFriend(QStringLiteral("u-rm-1"));
         QCOMPARE(notices.count(), 1);
         QVERIFY(friendIds().contains(QStringLiteral("u-rm-1")));
-        client.changeGroupName(QStringLiteral("g-cn-1"), QStringLiteral("Fixture New Name"));
+        client.groupAdmin()->changeGroupName(QStringLiteral("g-cn-1"), QStringLiteral("Fixture New Name"));
         QCOMPARE(notices.count(), 2);
         QCOMPARE(client.conversationModel()->conversation(QStringLiteral("g-cn-1")).name, QStringLiteral("Fixture Old Name"));
         QCOMPARE(api.total(), 0);
@@ -1434,14 +1434,14 @@ private slots:
         client.removeFriend(QStringLiteral("u-rm-1"));
         QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 3, 5000);
         QVERIFY(friendIds().contains(QStringLiteral("u-rm-1")));
-        client.changeGroupName(QStringLiteral("g-cn-1"), QStringLiteral("Fixture New Name"));
+        client.groupAdmin()->changeGroupName(QStringLiteral("g-cn-1"), QStringLiteral("Fixture New Name"));
         QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 4, 5000);
         QCOMPARE(client.conversationModel()->conversation(QStringLiteral("g-cn-1")).name, QStringLiteral("Fixture Old Name"));
 
         api.setResponder([](const TestSupport::LoopbackApi::Request&) { return TestSupport::jsonEnvelope(0, QJsonObject{}); });
         client.removeFriend(QStringLiteral("u-rm-1"));
         QTRY_VERIFY_WITH_TIMEOUT(!friendIds().contains(QStringLiteral("u-rm-1")), 5000);
-        client.changeGroupName(QStringLiteral("g-cn-1"), QStringLiteral("Fixture New Name"));
+        client.groupAdmin()->changeGroupName(QStringLiteral("g-cn-1"), QStringLiteral("Fixture New Name"));
         QTRY_COMPARE_WITH_TIMEOUT(client.conversationModel()->conversation(QStringLiteral("g-cn-1")).name,
                                   QStringLiteral("Fixture New Name"), 5000);
     }
@@ -1459,14 +1459,80 @@ private slots:
         client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
         QSignalSpy notices(&client, &ZaloClient::notice);
 
-        client.removeMemberFromGroup(QStringLiteral("g-kick-1"), QStringLiteral("u-peer"));
+        client.groupAdmin()->removeMemberFromGroup(QStringLiteral("g-kick-1"), QStringLiteral("u-peer"));
         QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/group/kickout")), 1, 3000);
         QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 1, 3000);
 
         kickOk = true;
-        client.removeMemberFromGroup(QStringLiteral("g-kick-1"), QStringLiteral("u-peer"));
+        client.groupAdmin()->removeMemberFromGroup(QStringLiteral("g-kick-1"), QStringLiteral("u-peer"));
         QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/group/kickout")), 2, 3000);
         QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 2, 3000);
+    }
+
+    void testGroupAdminDropsPendingActionsOnLogout() {
+        using Zalos::Core::Network::GroupAdmin;
+        const QByteArray created = TestSupport::jsonEnvelope(0, QJsonObject{{"groupId", "g-ga-new"}});
+        TestSupport::LoopbackApi api([&created](const TestSupport::LoopbackApi::Request& r) {
+            return r.target.contains(QStringLiteral("/api/group/create/v2")) ? created : TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        GroupAdmin* admin = client.groupAdmin();
+        QSignalSpy createFinished(admin, &GroupAdmin::groupCreateFinished);
+        QSignalSpy addFinished(admin, &GroupAdmin::groupMembersAddFinished);
+        QSignalSpy groupCreated(admin, &GroupAdmin::groupCreated);
+        QSignalSpy groupRenamed(admin, &GroupAdmin::groupRenamed);
+        QSignalSpy groupLeft(admin, &GroupAdmin::groupLeft);
+
+        const QStringList members{QStringLiteral("u-a"), QStringLiteral("u-b")};
+        admin->createGroup(QStringLiteral("Fixture Created"), members);
+        QTRY_COMPARE(groupCreated.count(), 1);
+        QCOMPARE(createFinished.count(), 1);
+        QVERIFY(createFinished.first().at(0).toBool());
+        QCOMPARE(client.currentConversationId(), QStringLiteral("g-ga-new"));
+
+        const QString groupId = QStringLiteral("g-ga-old");
+        client.applyGroupInfoForTesting(QJsonObject{{groupId, QJsonObject{{"name", "Fixture Before"}, {"creatorId", "u-me"},
+                                                                         {"memVerList", QJsonArray{"u-me_0", "u-a_0"}},
+                                                                         {"setting", QJsonObject{{"lockSendMsg", 1}}}}}});
+        QVERIFY(!admin->settingsOf(groupId).isEmpty());
+        api.setResponder([](const TestSupport::LoopbackApi::Request& r) {
+            for (const char* path : {"/api/group/create/v2", "/api/group/invite/v2", "/api/group/updateinfo", "/api/group/leave"}) {
+                if (r.target.contains(QLatin1String(path))) return QByteArray();
+            }
+            return TestSupport::jsonEnvelope(1);
+        });
+        admin->createGroup(QStringLiteral("Fixture Late"), members);
+        admin->addMembersToGroup(groupId, members);
+        admin->changeGroupName(groupId, QStringLiteral("Fixture After"));
+        admin->leaveGroup(groupId, false, true);
+        QTRY_COMPARE(api.held(), 4);
+        QCOMPARE(createFinished.count(), 1);
+        QCOMPARE(addFinished.count(), 0);
+
+        client.logout();
+        QVERIFY(admin->settingsOf(groupId).isEmpty());
+        QCOMPARE(createFinished.count(), 2);
+        QVERIFY(!createFinished.last().at(0).toBool());
+        QCOMPARE(addFinished.count(), 1);
+        QVERIFY(!addFinished.last().at(0).toBool());
+
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        api.answerHeld(created);
+        QTest::qWait(200);
+        QCOMPARE(createFinished.count(), 2);
+        QCOMPARE(addFinished.count(), 1);
+        QCOMPARE(groupCreated.count(), 1);
+        QCOMPARE(groupRenamed.count(), 0);
+        QCOMPARE(groupLeft.count(), 0);
+        for (const auto& shown : std::as_const(notices)) {
+            const QString text = shown.value(0).toString();
+            QVERIFY(!text.contains(QString::fromUtf8("nhóm"), Qt::CaseInsensitive));
+            QVERIFY(!text.contains(QStringLiteral("group"), Qt::CaseInsensitive));
+        }
+        QVERIFY(!client.isThreadReadOnly(groupId));
     }
 
     void testRemovedFriendIsDroppedAfterRefresh() {

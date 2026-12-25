@@ -217,14 +217,14 @@ Rectangle {
                 const gid = ZaloClient.currentConversationId;
                 if (root.confirmAction === "disperse") ZaloClient.disperseGroup(gid);
                 else if (root.confirmAction === "owner") ZaloClient.transferGroupOwner(gid, root.confirmTarget);
-                else if (root.confirmAction === "kick") ZaloClient.removeMemberFromGroup(gid, root.confirmTarget);
+                else if (root.confirmAction === "kick") ZaloClient.groupAdmin.removeMemberFromGroup(gid, root.confirmTarget);
                 else if (root.confirmAction === "block") ZaloClient.groupAdmin.setBlocked(gid, root.confirmTarget, true);
                 else if (root.confirmAction === "leave") {
                     if (confirmDialog.ownerMustPickSuccessor) {
-                        ZaloClient.leaveGroupWithOwner(gid, root.selectedNewOwnerId, leaveSilentCheck.checked,
-                                                       leaveDeleteCheck.checked);
+                        ZaloClient.groupAdmin.leaveGroupWithOwner(gid, root.selectedNewOwnerId, leaveSilentCheck.checked,
+                                                                  leaveDeleteCheck.checked);
                     } else {
-                        ZaloClient.leaveGroup(gid, leaveSilentCheck.checked, leaveDeleteCheck.checked);
+                        ZaloClient.groupAdmin.leaveGroup(gid, leaveSilentCheck.checked, leaveDeleteCheck.checked);
                     }
                 }
             }

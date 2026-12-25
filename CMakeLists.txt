@@ -430,8 +430,6 @@ set(ZALOS_APP_SOURCES
     src/core/network/message_removal.cpp
     src/core/network/shared_media.h
     src/core/network/shared_media.cpp
-    src/core/network/group_actions.h
-    src/core/network/group_actions.cpp
     src/core/network/user_profile.h
     src/core/network/user_profile.cpp
     src/core/network/qr_login.h

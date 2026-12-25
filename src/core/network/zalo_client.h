@@ -47,7 +47,6 @@ Q_MOC_INCLUDE("network/business_tools.h")
 Q_MOC_INCLUDE("network/file_transfers.h")
 Q_MOC_INCLUDE("network/friend_requests.h")
 Q_MOC_INCLUDE("network/gif_library.h")
-Q_MOC_INCLUDE("network/group_actions.h")
 Q_MOC_INCLUDE("network/group_admin.h")
 Q_MOC_INCLUDE("network/hidden_chats.h")
 Q_MOC_INCLUDE("network/label_manager.h")
@@ -101,7 +100,7 @@ namespace Zalos::Core::Network {
 class AppPreferences; class BankAccounts; class FileTransfers; class FriendRequests; class MediaSaver; class PollBoard; class GifLibrary; class LinkedDevices; class ReminderBoard; class ZaloApiClient; class GroupAdmin; class LabelManager; class StickerStore; class PinBoard; class HiddenChats;
 class BusinessTools; class BankDirectory; class MessageTranslator; class UpdateController;
 class PeopleFinder; class BlockedUsers; class ReadState; class ReactionBoard; class MessageRemoval;
-class SharedMedia; class GroupActions; class UserProfile; class QrLogin;
+class SharedMedia; class UserProfile; class QrLogin;
 class ZaloSession;
 struct DeepLink;
 struct ServiceHooks;
@@ -123,7 +122,6 @@ class ZaloClient : public QObject {
     Q_PROPERTY(Zalos::Core::Offline::MediaArchive* mediaArchive READ mediaArchive CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Offline::DataTransfer* dataTransfer READ dataTransfer CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::GroupAdmin* groupAdmin READ groupAdmin CONSTANT FINAL)
-    Q_PROPERTY(Zalos::Core::Network::GroupActions* groupActions READ groupActions CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::LabelManager* labels READ labels CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Views::LabelRowsView* labelRows READ labelRows CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Views::ShortcutKeysView* screenshotShortcut READ screenshotShortcut CONSTANT FINAL)
@@ -481,15 +479,7 @@ public:
     Q_INVOKABLE void forwardMessage(const QString& targetThreadId, const QString& msgId);
 
 
-    GroupActions* groupActions() const { return m_groupActions; }
-    Q_INVOKABLE void changeGroupName(const QString& groupId, const QString& newName);
     Q_INVOKABLE QString groupDescription(const QString& groupId) const { return m_groupDescs.value(groupId); }
-    Q_INVOKABLE void changeGroupDescription(const QString& groupId, const QString& desc);
-    Q_INVOKABLE void addMembersToGroup(const QString& groupId, const QStringList& memberIds);
-    Q_INVOKABLE void removeMemberFromGroup(const QString& groupId, const QString& memberId);
-    Q_INVOKABLE void leaveGroup(const QString& groupId, bool silent = false, bool deleteChat = false);
-    Q_INVOKABLE void leaveGroupWithOwner(const QString& groupId, const QString& newOwnerId, bool silent = false,
-                                         bool deleteChat = false);
 
     Q_INVOKABLE bool pasteClipboardToDraft();
     Q_INVOKABLE QVariantList takePendingDraftAttachments();
@@ -680,7 +670,6 @@ public:
 
     Q_INVOKABLE void sendProductToCurrentChat(const QString& name, const QString& price, const QString& description, const QString& imageUrl);
     PeopleFinder* people() const { return m_people; }
-    Q_INVOKABLE void createGroup(const QString& name, const QStringList& members);
     Q_INVOKABLE void openMyCloud();
     Q_INVOKABLE void openMessagesTab();
     QString lastChatId() const { return m_lastChatId; }
@@ -715,7 +704,6 @@ public:
     Q_INVOKABLE void prefetchStickers(const QVariantList& stickers);
     int stickerRevision() const;
     Q_INVOKABLE void changeMyAvatar(const QString& fileUrlOrPath);
-    Q_INVOKABLE void changeGroupAvatar(const QString& groupId, const QString& fileUrlOrPath);
     Q_INVOKABLE Zalos::Core::Views::PinDetailView* pinDetailView(const QString& topicId);
     Q_INVOKABLE int pinPreviewCount(const QString& topicId) const;
     Q_INVOKABLE QString pinPreviewUrl(const QString& topicId) const;
@@ -912,8 +900,6 @@ signals:
     void memoryTrimRequested();
     void historyLoadingChanged();
     void syncStateChanged();
-    void groupCreateFinished(bool ok, const QString& message);
-    void groupMembersAddFinished(bool ok, const QString& message);
     void notice(const QString& message);
     void textTooLong();
     void conversationStatusChanged();
@@ -1338,9 +1324,8 @@ private:
     Platform::StorageManager* m_storage{nullptr};
     Offline::MediaArchive* m_mediaArchive{nullptr};
     Offline::DataTransfer* m_dataTransfer{nullptr};
-    GroupActions* m_groupActions{nullptr};
-    void wireGroupActions();
     GroupAdmin* m_groupAdmin{nullptr};
+    void wireGroupAdmin();
     LabelManager* m_labelManager{nullptr};
     Platform::UiState* m_ui{nullptr};
     Platform::ScreenshotService* m_screenshot{nullptr};

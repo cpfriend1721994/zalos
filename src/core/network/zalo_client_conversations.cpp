@@ -288,29 +288,6 @@ void ZaloClient::openConversationAtRow(int row) {
     selectConversation(targetId, QString(), QString());
 }
 
-void ZaloClient::createGroup(const QString& name, const QStringList& members) {
-    if (members.size() < 2) {
-        emit groupCreateFinished(false, L("Nhóm cần ít nhất 3 thành viên (gồm cả bạn).",
-                                          "A group needs at least 3 members including you."));
-        return;
-    }
-    m_apiClient->session()->createGroup(name, members,
-        [this, name](bool ok, const QJsonValue& data, const QString& error, int code) {
-            if (!ok) {
-                emit groupCreateFinished(false, L("Không tạo được nhóm: ", "Couldn't create the group: ") + friendlyError(error, code));
-                return;
-            }
-            const QString groupId = idOf(data.toObject().value("groupId"));
-            emit groupCreateFinished(true, L("Đã tạo nhóm.", "Group created."));
-            if (!groupId.isEmpty()) {
-                m_groupIds.insert(groupId);
-                m_groups[groupId] = {name, QString(), 0};
-                loadGroupInfo({groupId});
-                openConversationWithContact(groupId, name, QString());
-            }
-        });
-}
-
 void ZaloClient::pinConversation(const QString& id) {
     if (id.isEmpty()) return;
     const bool pinned = !m_conversationModel->conversation(id).isPinned;
