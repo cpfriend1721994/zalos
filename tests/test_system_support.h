@@ -247,4 +247,8 @@ inline qint64 heapInUse() {
     const struct mallinfo2 info = mallinfo2();
     return qint64(info.uordblks + info.hblkhd);
 }
+#else
+inline qint64 heapInUse() {
+    return vmRssKb() * 1024;
+}
 #endif
