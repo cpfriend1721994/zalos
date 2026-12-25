@@ -14,6 +14,7 @@ ListView {
     property int pageOverlap: 0
 
     activeFocusOnTab: true
+    highlightFollowsCurrentItem: false
 
     TapHandler {
         gesturePolicy: TapHandler.ReleaseWithinBounds

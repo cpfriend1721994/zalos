@@ -964,6 +964,7 @@ Rectangle {
                 }
                 model: ZaloClient.messageModel
                 reuseItems: false
+                highlightFollowsCurrentItem: false
                 cacheBuffer: Math.round(Math.max(Theme.dp(600), height * 0.75))
                 readonly property real viewportY: Math.floor(contentY / 120) * 120
                 spacing: 0

@@ -1191,7 +1191,7 @@ private slots:
         client.settings()->setComposerToolsOnTop(true);
         client.setLoggedInForTesting(true);
         const qint64 base = QDateTime::currentMSecsSinceEpoch() - 200LL * 60000;
-        const auto threadMessages = [base](int firstId, const QString& peer) {
+        const auto threadMessages = [base](int firstId, const QString& peer, int page = 0) {
             QJsonArray msgs;
             for (int i = 0; i < 120; ++i) {
                 const bool mine = i % 3 == 0;
@@ -1200,7 +1200,7 @@ private slots:
                 msgs.append(QJsonObject{{"msgId", id}, {"cliMsgId", id},
                                         {"uidFrom", mine ? QStringLiteral("0") : peer},
                                         {"idTo", mine ? peer : QStringLiteral("u-me")}, {"msgType", "webchat"},
-                                        {"content", content}, {"ts", QString::number(base + qint64(i) * 60000)}});
+                                        {"content", content}, {"ts", QString::number(base + qint64(i + page * 120) * 60000)}});
             }
             return msgs;
         };
@@ -1243,6 +1243,20 @@ private slots:
         client.selectConversation("u-left", "Fixture Left", "");
         QTRY_VERIFY2(atEnd(), "a conversation left at the newest message must reopen at the newest message");
         QVERIFY(list->property("stickToBottom").toBool());
+
+        auto* chatArea = window->findChild<QQuickItem*>("chatArea");
+        QVERIFY(chatArea != nullptr);
+        QMetaObject::invokeMethod(chatArea, "revealAndFlash", Q_ARG(int, 3), Q_ARG(QString, QStringLiteral("61003")));
+        QTest::qWait(1500);
+        QVERIFY(!list->property("stickToBottom").toBool());
+        emit session->messagesReceived(threadMessages(60000, QStringLiteral("u-left"), -1), false, true);
+        QTRY_COMPARE(client.messageModel()->rowCount(), 240);
+        QTest::qWait(1000);
+        int frames = 0;
+        const auto counter = connect(window, &QQuickWindow::frameSwapped, window, [&frames]() { ++frames; });
+        QTest::qWait(1000);
+        disconnect(counter);
+        QVERIFY2(frames <= 6, qPrintable(QStringLiteral("an idle chat rendered %1 frames in one second").arg(frames)));
     }
 
     void testChatBackgroundModes() {
