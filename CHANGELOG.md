@@ -42,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Less Memory for Pictures and Lists:** rounded pictures kept ready no longer carry leftover drawing data. Parts of avatars, conversation rows and the chat screen that are usually hidden, such as placeholders, badges and the message selection bar, are now created only while they are shown.
 - **Memory Given Back:** search and hidden-window data are released when no longer needed.
 - **Less Memory While You Are Away:** after a minute without mouse or keyboard use, Zalos gives back the memory held by its message store and interface, and after five minutes the pictures it kept ready. This also works with the window open, and never during a call.
+- **Smoother Message Lists:** Zalos now remembers which photos and videos in a chat have a caption instead of working it out again for every message it draws. In our measurements, reading a long chat takes about half the processor time.
+- **Colours Worked Out Once:** with the system theme or your own accent colour, interface colours are now calculated only when the theme changes, not each time something is drawn.
 - **Libraries:** updated the memory allocator (mimalloc 3.7.3) and hash tables (unordered_dense 5.5.0) to their latest fixes.
 
 ## [1.7.2] - 2026-12-24
