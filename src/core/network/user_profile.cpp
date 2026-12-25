@@ -131,6 +131,7 @@ void UserProfile::show(const QString& userId) {
             m_mine.phoneNumber = me.phone;
         }
         m_shown = m_mine;
+        m_fullAvatar.clear();
         m_loading = false;
         emit changed();
         emit opened();

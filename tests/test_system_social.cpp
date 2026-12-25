@@ -1398,6 +1398,8 @@ private slots:
             if (r.target.contains(QStringLiteral("/api/social/avatar-list")))
                 return TestSupport::jsonEnvelope(0, QJsonObject{{"photos", QJsonArray{QJsonObject{{"photoId", "p-1"}}}}});
             if (r.target.contains(QStringLiteral("/api/friend/feed/block"))) return TestSupport::jsonEnvelope(0);
+            if (r.target.contains(QStringLiteral("/api/social/profile/avatar")))
+                return TestSupport::jsonEnvelope(0, QJsonObject{{"full_avatar", "https://example.com/fixture-peer.jpg"}});
             return TestSupport::jsonEnvelope(1);
         });
         ZaloClient client;
@@ -1422,6 +1424,11 @@ private slots:
         profile->loadMyAvatarHistory();
         QTRY_COMPARE_WITH_TIMEOUT(int(profile->myAvatarHistory().size()), 1, 5000);
         QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/social/profile/avatar")), 1, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(profile->fullAvatar(), QStringLiteral("https://example.com/fixture-peer.jpg"), 5000);
+
+        client.viewProfile(QStringLiteral("u-me"));
+        QVERIFY(profile->isSelf());
+        QCOMPARE(profile->fullAvatar(), QString());
 
         detailsReply = QByteArray();
         client.viewProfile(peer);
