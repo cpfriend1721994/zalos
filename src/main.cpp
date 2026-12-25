@@ -53,6 +53,7 @@
 #include "core/platform/swipe_back.h"
 #include "core/platform/wheel_zoom.h"
 #include "core/platform/middle_autoscroll.h"
+#include "core/platform/idle_trim.h"
 #include "core/platform/input_activity.h"
 #include "core/platform/app_lock.h"
 #include "core/platform/dependency_report.h"
@@ -914,6 +915,16 @@ int main(int argc, char* argv[]) {
         setupWindowLifecycle(window, engine, zaloClient, renderProfile, startupClock, performRestart);
     }
     installIdleHeapDecay(zaloClient);
+    Zalos::Core::Platform::IdleTrim idleTrim({
+        .busy = [zaloClient]() { return callInProgress(zaloClient); },
+        .light = [zaloClient, &engine]() {
+            if (auto* store = zaloClient->offlineStore()) store->shrinkMemory();
+            engine.collectGarbage();
+        },
+        .deep = []() { Zalos::Core::Platform::AvatarImageProvider::releaseDecodedImages(); },
+    });
+    QObject::connect(&inputActivity, &Zalos::Core::Platform::InputActivity::used, &idleTrim,
+                     &Zalos::Core::Platform::IdleTrim::noteInput);
     QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::memoryTrimRequested, &engine, [&engine]() {
         engine.collectGarbage();
         engine.trimComponentCache();

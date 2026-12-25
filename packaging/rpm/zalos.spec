@@ -103,6 +103,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 - Keep tags in single photo captions; less memory in open chats.
 - Simpler settings pages; optionally open the last chat at startup.
 - Reload pictures that failed on a weak network; keep the window size after clicking a notification.
+- Give memory back after a minute without use, also with the window open.
 
 * Thu Dec 24 2026 Zalos Team <dev@zalos.local> - 1.7.2-1
 - Translate photo captions, video captions and link messages.

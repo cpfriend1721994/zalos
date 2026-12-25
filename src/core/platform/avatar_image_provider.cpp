@@ -612,12 +612,14 @@ void AvatarImageProvider::insertMemCache(const QString& key, const QImage& image
     cache.insert(key, new QImage(image), costKiB);
 }
 
+void AvatarImageProvider::releaseDecodedImages() {
+    QMutexLocker locker(&s_memCacheMutex);
+    s_avatarMemCache.clear();
+    s_mediaMemCache.clear();
+}
+
 void AvatarImageProvider::clearMemCache() {
-    {
-        QMutexLocker locker(&s_memCacheMutex);
-        s_avatarMemCache.clear();
-        s_mediaMemCache.clear();
-    }
+    releaseDecodedImages();
     trimTransientCaches();
 }
 

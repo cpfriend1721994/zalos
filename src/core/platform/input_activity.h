@@ -17,6 +17,7 @@ public:
 
 signals:
     void activity();
+    void used();
     void touchActiveChanged();
 
 protected:

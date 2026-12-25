@@ -30,6 +30,21 @@ bool InputActivity::eventFilter(QObject* watched, QEvent* event) {
     Q_UNUSED(watched)
     switch (event->type()) {
     case QEvent::KeyPress:
+    case QEvent::InputMethod:
+    case QEvent::MouseMove:
+    case QEvent::MouseButtonPress:
+    case QEvent::Wheel:
+    case QEvent::TouchBegin:
+    case QEvent::TouchUpdate:
+    case QEvent::TabletMove:
+    case QEvent::TabletPress:
+        emit used();
+        break;
+    default:
+        break;
+    }
+    switch (event->type()) {
+    case QEvent::KeyPress:
     case QEvent::ShortcutOverride:
         emit activity();
         break;

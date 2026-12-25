@@ -11,6 +11,7 @@
 #include "platform/popup_placement.h"
 #include "platform/variant_roles.h"
 #include "views/settings_views.h"
+#include "platform/idle_trim.h"
 #include "platform/input_activity.h"
 #include "platform/memory_tuning.h"
 #include "platform/shortcut_map.h"
@@ -202,6 +203,55 @@ private slots:
                  QStringLiteral("Serif"));
         QVERIFY(roles.roleBool(QVariant(QVariantMap{{QStringLiteral("isFriend"), true}}), QStringLiteral("isFriend")));
         QVERIFY(!roles.roleBool(QVariant(QVariantMap{}), QStringLiteral("isFriend")));
+    }
+
+    void testIdleTrimRunsOncePerQuietSpell() {
+        using Zalos::Core::Platform::IdleTrim;
+        using Zalos::Core::Platform::InputActivity;
+        bool busy = true;
+        int light = 0;
+        int deep = 0;
+        IdleTrim trim({.busy = [&busy]() { return busy; }, .light = [&light]() { ++light; }, .deep = [&deep]() { ++deep; }},
+                      nullptr, 200, 600);
+        QTest::qWait(500);
+        QCOMPARE(light, 0);
+        busy = false;
+        QTRY_COMPARE(light, 1);
+        QTRY_COMPARE(deep, 1);
+        QVERIFY(trim.finished());
+        QTest::qWait(500);
+        QCOMPARE(light, 1);
+        QCOMPARE(deep, 1);
+
+        InputActivity activity;
+        QObject::connect(&activity, &InputActivity::used, &trim, &IdleTrim::noteInput);
+        QWindow window;
+        window.installEventFilter(&activity);
+        QElapsedTimer active;
+        active.start();
+        while (active.elapsed() < 500) {
+            QMouseEvent move(QEvent::MouseMove, QPointF(5, 5), QPointF(5, 5), Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(&window, &move);
+            QTest::qWait(20);
+        }
+        QCOMPARE(light, 1);
+        QTRY_COMPARE(light, 2);
+        QCOMPARE(deep, 1);
+        QTRY_COMPARE(deep, 2);
+    }
+
+    void testDecodedImagesReleaseKeepsFailureMarks() {
+        using Zalos::Core::Platform::AvatarImageProvider;
+        const QString huge = QStringLiteral("https://cdn.example/idle-huge.jpg");
+        QImage image(8, 8, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        AvatarImageProvider::insertMemCache(QStringLiteral("idle#fixture"), image);
+        AvatarImageProvider::markTooLarge(huge);
+        AvatarImageProvider::releaseDecodedImages();
+        QImage out;
+        QVERIFY(!AvatarImageProvider::lookupMemCache(QStringLiteral("idle#fixture"), &out));
+        QVERIFY(AvatarImageProvider::isTooLarge(huge));
+        AvatarImageProvider::clearMemCache();
     }
 
     void testInputActivityFollowsLastPointerDevice() {
