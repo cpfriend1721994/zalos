@@ -4,6 +4,7 @@
 #include "friend_requests.h"
 #include "group_actions.h"
 #include "group_admin.h"
+#include "hidden_chats.h"
 #include "label_manager.h"
 #include "message_removal.h"
 #include "people_finder.h"
@@ -77,7 +78,27 @@ void ZaloClient::wireReadState() {
 
 void ZaloClient::wireReactionBoard() {
     ReactionBoard::Hooks hooks{baseHooks()};
+    hooks.store = [this]() { return m_offlineStore; };
+    hooks.messages = [this]() { return m_messageModel; };
+    hooks.cacheUsable = [this]() { return cacheUsable(); };
+    hooks.myUid = [this]() { return m_myUid; };
+    hooks.currentThread = [this]() { return m_currentConvId; };
+    hooks.threadOf = [this](const QString& msgId, const QString& fallback) { return m_messageThread.value(msgId, fallback); };
+    hooks.isGroup = [this](const QString& id) { return isGroupThread(id); };
+    hooks.isHidden = [this](const QString& id) { return m_hiddenChats->contains(id); };
+    hooks.rawMessage = [this](const QString& msgId) { return rawMessage(msgId); };
+    hooks.person = [this](const QString& uid) {
+        const bool me = !m_myUid.isEmpty() && uid == m_myUid;
+        return me ? qMakePair(m_userName, m_userAvatar) : qMakePair(displayNameOf(uid), m_users.value(uid).avatar);
+    };
     m_reactionBoard = new ReactionBoard(std::move(hooks), this);
+    m_messageModel->setUnreadReactionResolver([this](const QString& msgId) { return m_reactionBoard->hasUnread(msgId); });
+    connect(m_apiClient->session(), &ZaloSession::reactionsReceived, m_reactionBoard, &ReactionBoard::receive);
+    connect(m_reactionBoard, &ReactionBoard::sourcesChanged, this, &ZaloClient::notificationSourcesChanged);
+    connect(m_reactionBoard, &ReactionBoard::arrived, this, &ZaloClient::showReactionNotification);
+    connect(m_reactionBoard, &ReactionBoard::seen, this, [this](const QString& convId, const QString& msgId) {
+        m_notifications->close(QStringLiteral("reaction:") + convId + QLatin1Char(':') + msgId);
+    });
 }
 
 void ZaloClient::wireRemoval() {

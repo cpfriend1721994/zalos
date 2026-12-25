@@ -2752,7 +2752,7 @@ private slots:
             ZaloClient client;
             QVERIFY(client.openOfflineCacheForTesting("u-react-owner"));
             client.setMyUidForTesting("u-react-owner");
-            client.handleReactionsForTesting(QJsonArray{QJsonObject{{"uidFrom", "u-react-peer"}, {"idTo", "0"},
+            client.reactionBoard()->receive(QJsonArray{QJsonObject{{"uidFrom", "u-react-peer"}, {"idTo", "0"},
                 {"content", QJsonObject{{"rIcon", "/-strong"}, {"rType", 3}, {"rMsg", QJsonArray{QJsonObject{{"gMsgID", "7001"}}}}}}}}, false);
         }
         {
@@ -2761,7 +2761,7 @@ private slots:
             QCOMPARE(store.loadMessages("u-react-peer").first().reaction, QString::fromUtf8("👍"));
             ZaloClient client;
             QVERIFY(client.openOfflineCacheForTesting("u-react-owner"));
-            const QVariantMap d = client.reactionDetails("7001");
+            const QVariantMap d = client.reactionBoard()->details("7001");
             QVERIFY(d.value("known").toBool());
             QCOMPARE(d.value("people").toList().first().toMap().value("uid").toString(), QString("u-react-peer"));
             store.clearCache();
@@ -2814,9 +2814,9 @@ private slots:
         QTRY_COMPARE(client.messageModel()->message(peer, "710299").reaction, QString::fromUtf8("❤️"));
         QCOMPARE(client.messageModel()->message(peer, "710298").reaction, QString());
         QVERIFY(client.messageModel()->message(peer, "710000").id.isEmpty());
-        QVERIFY(client.reactionCacheCountForTesting() <= 1);
+        QVERIFY(client.reactionBoard()->cacheCountForTesting() <= 1);
 
-        client.handleReactionsForTesting(QJsonArray{QJsonObject{{"uidFrom", peer}, {"idTo", owner}, {"msgId", "ev-early"},
+        client.reactionBoard()->receive(QJsonArray{QJsonObject{{"uidFrom", peer}, {"idTo", owner}, {"msgId", "ev-early"},
             {"ts", QString::number(base + 500)},
             {"content", QJsonObject{{"rIcon", "/-strong"}, {"rType", 3}, {"rMsg", QJsonArray{QJsonObject{{"gMsgID", "710400"}}}}}}}}, false);
         emit client.apiClient()->session()->messagesReceived(QJsonArray{
@@ -2832,9 +2832,9 @@ private slots:
                 {"content", QJsonObject{{"rIcon", "/-strong"}, {"rType", 3},
                                         {"rMsg", QJsonArray{QJsonObject{{"gMsgID", QString::number(720000 + i)}}}}}}});
         }
-        client.handleReactionsForTesting(bucket, false);
-        QVERIFY(client.reactionCacheCountForTesting() <= 2);
-        QCOMPARE(client.reactionDetails("720010").value("total").toInt(), 2);
+        client.reactionBoard()->receive(bucket, false);
+        QVERIFY(client.reactionBoard()->cacheCountForTesting() <= 2);
+        QCOMPARE(client.reactionBoard()->details("720010").value("total").toInt(), 2);
 
         QJsonArray clears;
         for (int i = 0; i < 2500; ++i) {
@@ -2843,8 +2843,8 @@ private slots:
                 {"content", QJsonObject{{"rIcon", ""}, {"rType", -1},
                                         {"rMsg", QJsonArray{QJsonObject{{"gMsgID", QString::number(730000 + i)}}}}}}});
         }
-        client.handleReactionsForTesting(clears, false);
-        QCOMPARE(client.reactionClearMarkCountForTesting(), Zalos::Core::Network::kMaxTrackedIds);
+        client.reactionBoard()->receive(clears, false);
+        QCOMPARE(client.reactionBoard()->clearMarkCountForTesting(), Zalos::Core::Network::kMaxTrackedIds);
         QCOMPARE(client.messageModel()->message(peer, "710299").reaction, QString::fromUtf8("❤️"));
         client.offlineStore()->clearCache();
     }
@@ -2898,8 +2898,8 @@ private slots:
                 }}
             }}
         };
-        client.handleReactionsForTesting(QJsonArray{rMsgWithZeroGMsg}, false);
-        const QVariantMap d = client.reactionDetails("c-client-target");
+        client.reactionBoard()->receive(QJsonArray{rMsgWithZeroGMsg}, false);
+        const QVariantMap d = client.reactionBoard()->details("c-client-target");
         QVERIFY(d.value("known").toBool());
         QCOMPARE(d.value("total").toInt(), 1);
         QCOMPARE(d.value("people").toList().first().toMap().value("uid").toString(), QString("u-friend"));
@@ -3763,7 +3763,7 @@ private slots:
         settings.remove("mobileSync/neverAsk/u-prompt-owner");
         client.setLoggedInForTesting(false);
 
-        const QVariantList reactions = client.reactionList();
+        const QVariantList reactions = client.reactionBoard()->options();
         QVERIFY(reactions.size() > 6);
         QSet<QString> emojis;
         for (const QVariant& v : reactions) emojis.insert(v.toMap().value("emoji").toString());

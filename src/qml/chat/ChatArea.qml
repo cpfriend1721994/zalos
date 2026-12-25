@@ -180,7 +180,7 @@ Rectangle {
     Keys.onEscapePressed: function(event: KeyEvent): void { event.accepted = root.compactBack(); }
 
     property string reactionMsgId: ""
-    readonly property ReactionDetailView reactionView: ZaloClient.reactionDetailView(root.reactionMsgId)
+    readonly property ReactionDetailView reactionView: ZaloClient.reactionBoard.detailView(root.reactionMsgId)
     Binding { target: root.reactionView; property: "tab"; value: root.reactionTab }
     property string reactionTab: ""
     property ReactionDetailsPopup reactionPopupItem: null
@@ -225,7 +225,7 @@ Rectangle {
     function openReactionDetails(msgId: string, anchor: Item): void {
         root.reactionMsgId = msgId;
         root.reactionTab = "";
-        ZaloClient.reactionDetailView(msgId);
+        ZaloClient.reactionBoard.detailView(msgId);
         const popup = root.reactionPopupWindow();
         const pill = anchor as ChatReactionPill;
         const h = anchor.height;
@@ -502,12 +502,12 @@ Rectangle {
         reveal.beginReactionWalk();
     }
     function revealNextReaction(): void {
-        root.revealReaction(ZaloClient.nextUnreadReactionMsgId());
+        root.revealReaction(ZaloClient.reactionBoard.nextUnreadId());
     }
     function revealReaction(msgId: string): void {
         if (msgId === "") return;
         reveal.start(ChatRevealFlow.Reaction, msgId);
-        ZaloClient.markReactionsSeen(msgId);
+        ZaloClient.reactionBoard.markSeen(msgId);
     }
     Connections {
         target: ZaloClient.messageSearch
@@ -519,7 +519,7 @@ Rectangle {
         target: ZaloClient
         function onReactionJumpRequested(msgId: string): void {
             reveal.start(ChatRevealFlow.ReactionJump, msgId);
-            ZaloClient.markReactionsSeen(msgId);
+            ZaloClient.reactionBoard.markSeen(msgId);
         }
     }
 

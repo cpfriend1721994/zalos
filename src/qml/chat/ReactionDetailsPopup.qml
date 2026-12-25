@@ -59,7 +59,7 @@ ZPopupMenu {
     Connections {
         target: ZaloClient.messageModel
         enabled: reactionPopup.opened
-        function onDataChanged(): void { ZaloClient.reactionDetailView(reactionPopup.messageId); }
+        function onDataChanged(): void { ZaloClient.reactionBoard.detailView(reactionPopup.messageId); }
     }
     Timer {
         interval: 250
@@ -156,7 +156,7 @@ ZPopupMenu {
                         visible: personRow.modelData.isMe
                         variant: "secondary"
                         text: I18n.t("Gỡ", "Remove")
-                        onClicked: ZaloClient.removeMyReaction(reactionPopup.messageId)
+                        onClicked: ZaloClient.reactionBoard.removeMine(reactionPopup.messageId)
                     }
                     ZText {
                         text: reactionPopup.tab !== ""

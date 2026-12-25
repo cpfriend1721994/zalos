@@ -38,7 +38,7 @@ RowLayout {
         clip: true
         spacing: Theme.dp(2)
         boundsBehavior: Flickable.StopAtBounds
-        model: ZaloClient.reactionList()
+        model: ZaloClient.reactionBoard.options()
         function scrollBy(items: int): void {
             const target = Math.max(0, Math.min(reactList.contentWidth - reactList.width,
                                                 reactList.contentX + items * Theme.dp(34)));
@@ -63,7 +63,7 @@ RowLayout {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: { ZaloClient.reactToMessage(reactionStrip.msgId, reactView.key); reactionStrip.picked(); }
+                onClicked: { ZaloClient.reactionBoard.react(reactionStrip.msgId, reactView.key); reactionStrip.picked(); }
             }
         }
     }

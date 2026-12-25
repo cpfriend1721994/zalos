@@ -569,7 +569,7 @@ struct ReactionDetailViewForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::ReactionDetailView)
     QML_NAMED_ELEMENT(ReactionDetailView)
-    QML_UNCREATABLE("Use ZaloClient.reactionDetailView")
+    QML_UNCREATABLE("Use ZaloClient.reactionBoard.detailView")
 };
 
 struct FileStateViewForeign {

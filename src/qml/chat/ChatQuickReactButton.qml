@@ -31,7 +31,7 @@ Rectangle {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: {
-            ZaloClient.reactToMessage(quickLikeButton.msgId, ZaloClient.settings.defaultReaction);
+            ZaloClient.reactionBoard.react(quickLikeButton.msgId, ZaloClient.settings.defaultReaction);
             quickReactBar.close();
         }
     }

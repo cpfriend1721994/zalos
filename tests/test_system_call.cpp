@@ -655,7 +655,7 @@ private slots:
         QCOMPARE(kept.size(), 1);
         QCOMPARE(kept.first().toObject().value("msgId").toString(), QString("8001"));
         QCOMPARE(spy.count(), 1);
-        const QVariantMap d = client.reactionDetails("7999");
+        const QVariantMap d = client.reactionBoard()->details("7999");
         QVERIFY(d.value("known").toBool());
         QCOMPARE(d.value("people").toList().first().toMap().value("emoji").toString(), QString::fromUtf8("👍"));
     }

@@ -620,50 +620,50 @@ private slots:
                                                        {"rMsg", QJsonArray{QJsonObject{{"gMsgID", target}}}}}}};
         };
         client.selectConversation("u-rx-peer", QString(), QString());
-        QCOMPARE(client.currentUnreadReactionCount(), 0);
+        QCOMPARE(client.reactionBoard()->unreadCount(), 0);
 
-        client.handleReactionsForTesting(QJsonArray{react("9901", "/-heart", 5, "ev-1"),
+        client.reactionBoard()->receive(QJsonArray{react("9901", "/-heart", 5, "ev-1"),
                                                     react("9902", "/-heart", 5, "ev-2")}, false, true);
-        QCOMPARE(client.currentUnreadReactionCount(), 1);
-        QCOMPARE(client.nextUnreadReactionMsgId(), QStringLiteral("9901"));
-        QVERIFY(!client.currentUnreadReactionIcon().isEmpty());
+        QCOMPARE(client.reactionBoard()->unreadCount(), 1);
+        QCOMPARE(client.reactionBoard()->nextUnreadId(), QStringLiteral("9901"));
+        QVERIFY(!client.reactionBoard()->unreadIcon().isEmpty());
 
-        client.handleReactionsForTesting(QJsonArray{react("9901", "/-heart", 5, "ev-1")}, false, false);
-        client.handleReactionsForTesting(QJsonArray{react("9901", "/-strong", 3, "ev-3")}, false, false);
-        QCOMPARE(client.currentUnreadReactionCount(), 1);
+        client.reactionBoard()->receive(QJsonArray{react("9901", "/-heart", 5, "ev-1")}, false, false);
+        client.reactionBoard()->receive(QJsonArray{react("9901", "/-strong", 3, "ev-3")}, false, false);
+        QCOMPARE(client.reactionBoard()->unreadCount(), 1);
 
-        client.handleReactionsForTesting(QJsonArray{react("9901", "", -1, "ev-4")}, false, true);
-        QCOMPARE(client.currentUnreadReactionCount(), 0);
+        client.reactionBoard()->receive(QJsonArray{react("9901", "", -1, "ev-4")}, false, true);
+        QCOMPARE(client.reactionBoard()->unreadCount(), 0);
 
-        client.handleReactionsForTesting(QJsonArray{react("9901", "/-heart", 5, "ev-5")}, false, false);
-        QCOMPARE(client.currentUnreadReactionCount(), 1);
-        client.markReactionsSeen("9901");
-        QCOMPARE(client.currentUnreadReactionCount(), 0);
+        client.reactionBoard()->receive(QJsonArray{react("9901", "/-heart", 5, "ev-5")}, false, false);
+        QCOMPARE(client.reactionBoard()->unreadCount(), 1);
+        client.reactionBoard()->markSeen("9901");
+        QCOMPARE(client.reactionBoard()->unreadCount(), 0);
         QVERIFY(client.offlineStore()->unreadReactionsOf("u-rx-peer").isEmpty());
 
-        client.handleReactionsForTesting(QJsonArray{react("9901", "/-heart", 5, "ev-6")}, false, false);
-        QCOMPARE(client.currentUnreadReactionCount(), 1);
+        client.reactionBoard()->receive(QJsonArray{react("9901", "/-heart", 5, "ev-6")}, false, false);
+        QCOMPARE(client.reactionBoard()->unreadCount(), 1);
         QCOMPARE(client.offlineStore()->messageText("9901"), QStringLiteral("fixture own words"));
-        client.markReactionsSeen("9901");
+        client.reactionBoard()->markSeen("9901");
 
         QJsonObject cliReact{
             {"uidFrom", "u-rx-peer"}, {"idTo", "u-rx-owner"}, {"msgId", "ev-cli-1"}, {"ts", QString::number(now)},
             {"content", QJsonObject{{"rIcon", "/-strong"}, {"rType", 3},
                                     {"rMsg", QJsonArray{QJsonObject{{"gMsgID", "0"}, {"cMsgID", "9901"}}}}}}
         };
-        client.handleReactionsForTesting(QJsonArray{cliReact}, false, true);
-        QCOMPARE(client.currentUnreadReactionCount(), 1);
-        QCOMPARE(client.nextUnreadReactionMsgId(), QStringLiteral("9901"));
+        client.reactionBoard()->receive(QJsonArray{cliReact}, false, true);
+        QCOMPARE(client.reactionBoard()->unreadCount(), 1);
+        QCOMPARE(client.reactionBoard()->nextUnreadId(), QStringLiteral("9901"));
         QCOMPARE(client.notificationsForTesting()->shownForTesting(QStringLiteral("reaction:u-rx-peer:9901")), 2);
-        client.markReactionsSeen("9901");
+        client.reactionBoard()->markSeen("9901");
 
-        client.handleReactionsForTesting(QJsonArray{react("8456208657318", ":>", 0, "ev-uncached-1")}, false, true);
-        QCOMPARE(client.currentUnreadReactionCount(), 1);
-        QCOMPARE(client.nextUnreadReactionMsgId(), QStringLiteral("8456208657318"));
+        client.reactionBoard()->receive(QJsonArray{react("8456208657318", ":>", 0, "ev-uncached-1")}, false, true);
+        QCOMPARE(client.reactionBoard()->unreadCount(), 1);
+        QCOMPARE(client.reactionBoard()->nextUnreadId(), QStringLiteral("8456208657318"));
         QCOMPARE(client.notificationsForTesting()->shownForTesting(QStringLiteral("reaction:u-rx-peer:8456208657318")), 1);
-        client.markReactionsSeen("8456208657318");
+        client.reactionBoard()->markSeen("8456208657318");
 
-        client.handleReactionsForTesting(QJsonArray{react("9901", "/-heart", 5, "ev-7")}, false, false);
+        client.reactionBoard()->receive(QJsonArray{react("9901", "/-heart", 5, "ev-7")}, false, false);
         client.offlineStore()->deleteMessage("9901");
         QVERIFY(client.offlineStore()->unreadReactionsOf("u-rx-peer").isEmpty());
         QVERIFY(client.offlineStore()->messageText("9901").isEmpty());

@@ -2,6 +2,7 @@
 #include "file_transfers.h"
 #include "media_saver.h"
 #include "friend_requests.h"
+#include "reaction_board.h"
 #include "app_preferences.h"
 #include "call/call_bridge.h"
 #include "fs/file_utils.h"
@@ -1413,7 +1414,7 @@ void ZaloClient::trimMessageCaches() {
     for (const QString& id : std::as_const(removeIds)) {
         m_rawMessages.remove(id);
         m_messageThread.remove(id);
-        m_reactions.remove(id);
+        m_reactionBoard->forget(id);
     }
 }
 

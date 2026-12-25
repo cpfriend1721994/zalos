@@ -214,7 +214,6 @@ void ZaloClient::wireUiAndLogin() {
         return qMakePair(displayNameOf(uid), m_users.value(uid).avatar);
     });
     m_messageModel->setAvatarResolver([this](const QString& uid) { return avatarOf(uid); });
-    m_messageModel->setUnreadReactionResolver([this](const QString& msgId) { return hasUnreadReaction(msgId); });
     connect(this, &ZaloClient::mediaTooLargeChanged, m_messageModel, &Models::MessageModel::refreshMediaTooLarge);
     connect(m_messageModel, &QAbstractItemModel::rowsInserted, this,
             [this](const QModelIndex&, int first, int last) { queueUnknownSenders(first, last); });
@@ -289,8 +288,7 @@ void ZaloClient::wireSession(ZaloSession* session) {
     });
     watchConnectivity();
     connect(session, &ZaloSession::messagesReceived, this, &ZaloClient::handleIncomingMessages);
-    connect(session, &ZaloSession::reactionsReceived, this, &ZaloClient::handleReactions);
-    connect(this, &ZaloClient::currentConversationChanged, this, &ZaloClient::refreshUnreadReactions);
+    connect(this, &ZaloClient::currentConversationChanged, this, [this]() { m_reactionBoard->refreshUnread(); });
     connect(session, &ZaloSession::typingReceived, this, &ZaloClient::handleTyping);
     connect(session, &ZaloSession::seenReceived, this, &ZaloClient::handleSeen);
     connect(session, &ZaloSession::deliveredReceived, this, &ZaloClient::handleDeliveredReceipt);
@@ -1569,9 +1567,6 @@ void ZaloClient::logout(bool clearMedia) {
     m_historyLoaded.clear();
     m_rawMessages.clear();
     m_messageThread.clear();
-    m_reactions.clear();
-    m_reactionClearedTs.clear();
-    m_reactionProbes.clear();
     m_onlineIds.clear();
     m_blockedIds.clear();
     m_blockedUsers.clear();

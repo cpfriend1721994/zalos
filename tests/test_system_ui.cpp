@@ -689,7 +689,7 @@ private slots:
             QString::fromUtf8(QJsonDocument(QJsonObject{{"id", 2}, {"type", 2}, {"params", QString::fromUtf8(QJsonDocument(QJsonObject{
                 {"global_msg_id", "9102"}, {"senderName", "Me"}, {"title", "Second pin"}}).toJson(QJsonDocument::Compact))}}).toJson(QJsonDocument::Compact))}}};
         client.pins()->applyListForTesting("u-gallery", initialPins, false);
-        client.handleReactionsForTesting(QJsonArray{
+        client.reactionBoard()->receive(QJsonArray{
             QJsonObject{{"uidFrom", "u-gallery"}, {"idTo", "u-me"}, {"content", QJsonObject{{"rIcon", "/-heart"}, {"rType", 5},
                 {"rMsg", QJsonArray{QJsonObject{{"gMsgID", "9104"}}}}}}},
             QJsonObject{{"uidFrom", "0"}, {"idTo", "u-gallery"}, {"content", QJsonObject{{"rIcon", "/-strong"}, {"rType", 3},

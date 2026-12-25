@@ -78,7 +78,6 @@ Q_MOC_INCLUDE("platform/storage_manager.h")
 Q_MOC_INCLUDE("platform/ui_state.h")
 Q_MOC_INCLUDE("views/chat_controller_views.h")
 Q_MOC_INCLUDE("views/chat_pin_views.h")
-Q_MOC_INCLUDE("views/chat_reaction_views.h")
 Q_MOC_INCLUDE("views/notification_center_views.h")
 Q_MOC_INCLUDE("views/label_views.h")
 Q_MOC_INCLUDE("views/social_views.h")
@@ -93,7 +92,7 @@ class AppLock; class Autostart; class RenderSettings; class SoundPreview; class 
 }
 namespace Zalos::Core::Views {
 class LabelRowsView; class ShortcutKeysView; class ConversationMenuState; class ConversationBulkState; class BankAccountListView; class QrCodeView;
-class SocialViews; class SocialUserView; class PinDetailView; class ReminderDetailView; class ReactionDetailView;
+class SocialViews; class SocialUserView; class PinDetailView; class ReminderDetailView;
 class FileStateView; class ChatController; class NotificationCenterModel;
 }
 namespace Zalos::Core::Sync { class MobileHistorySync; }
@@ -258,8 +257,6 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QVariantList scheduledMessages READ scheduledMessages NOTIFY scheduledMessagesChanged FINAL)
     Q_PROPERTY(bool historyExhausted READ historyExhausted NOTIFY historyLoadingChanged FINAL)
     Q_PROPERTY(Zalos::Core::Network::ReactionBoard* reactionBoard READ reactionBoard CONSTANT FINAL)
-    Q_PROPERTY(int currentUnreadReactionCount READ currentUnreadReactionCount NOTIFY unreadReactionsChanged FINAL)
-    Q_PROPERTY(QString currentUnreadReactionIcon READ currentUnreadReactionIcon NOTIFY unreadReactionsChanged FINAL)
     Q_PROPERTY(Zalos::Core::Views::NotificationCenterModel* notificationCenter READ notificationCenter CONSTANT FINAL)
     Q_PROPERTY(QString currentConversationBackground READ currentConversationBackground NOTIFY currentConversationBackgroundChanged FINAL)
     Q_PROPERTY(QString callBackgroundAvatar READ callBackgroundAvatar NOTIFY callBackgroundAvatarChanged FINAL)
@@ -463,8 +460,6 @@ public:
     static QString backgroundOf(const QJsonObject& profile);
     void noteAccountFlagsForTesting(const QString& uid, const QJsonObject& profile) { noteAccountFlags(uid, profile); }
     int residentThreadCountForTesting() const { return int(m_residentThreads.size()); }
-    int reactionCacheCountForTesting() const { return int(m_reactions.size()); }
-    int reactionClearMarkCountForTesting() const { return int(m_reactionClearedTs.size()); }
     int groupMembersCacheCountForTesting() const { return int(m_groupMembersCache.count()); }
     bool groupMembersCachedForTesting(const QString& groupId) const { return m_groupMembersCache.contains(groupId); }
     int rawMessageCountForTesting() const { return int(m_rawMessages.size()); }
@@ -522,12 +517,6 @@ public:
 
     Q_INVOKABLE void openFriendRequests();
     ReactionBoard* reactionBoard() const { return m_reactionBoard; }
-    int currentUnreadReactionCount() const { return int(m_currentUnreadReactionIds.size()); }
-    Q_INVOKABLE bool hasUnreadReaction(const QString& msgId) const { return m_currentUnreadReactionIds.contains(msgId); }
-    QString currentUnreadReactionIcon() const { return m_currentUnreadReactionIcon; }
-    Q_INVOKABLE QString nextUnreadReactionMsgId() const;
-    Q_INVOKABLE void markReactionsSeen(const QString& msgId);
-    Q_INVOKABLE void markReactionsSeenLater(const QString& msgId);
 
     static constexpr int kMaxScrollAnchors = 30;
     bool splitPriorityInbox() const { return m_serverSettings.value(QStringLiteral("archivedChatStatus"), 1) != 0; }
@@ -607,9 +596,6 @@ public:
     }
     quint64 muteSyncEpochForTesting() const { return m_muteSyncEpoch; }
     bool isThreadMutedForTesting(const QString& threadId) { return isThreadMuted(threadId); }
-    void handleReactionsForTesting(const QJsonArray& reactions, bool isGroup, bool live = false) {
-        handleReactions(reactions, isGroup, live);
-    }
     Platform::DesktopNotifications* notificationsForTesting() const { return m_notifications; }
     void reloadDraftsForTesting() { loadDrafts(); }
     void resolveUnknownUsersForTesting() { resolveUnknownUsers(); }
@@ -742,14 +728,11 @@ public:
     Q_INVOKABLE QString stickerThumb(const QString& stickerId) const;
     Q_INVOKABLE void prefetchStickers(const QVariantList& stickers);
     int stickerRevision() const;
-    Q_INVOKABLE void reactToMessage(const QString& msgId, const QString& reactionKey);
     Q_INVOKABLE void changeMyAvatar(const QString& fileUrlOrPath);
     Q_INVOKABLE void changeGroupAvatar(const QString& groupId, const QString& fileUrlOrPath);
-    Q_INVOKABLE QVariantList reactionList() const;
     Q_INVOKABLE Zalos::Core::Views::PinDetailView* pinDetailView(const QString& topicId);
     Q_INVOKABLE int pinPreviewCount(const QString& topicId) const;
     Q_INVOKABLE QString pinPreviewUrl(const QString& topicId) const;
-    Q_INVOKABLE Zalos::Core::Views::ReactionDetailView* reactionDetailView(const QString& msgId);
     Q_INVOKABLE QString primaryShortcutKey(const QString& command) const;
     Q_INVOKABLE void markMediaBrokenLater(const QString& url);
     Q_INVOKABLE bool canRecall(const QString& msgId) const;
@@ -783,8 +766,6 @@ public:
     int imageRetryRevision() const { return m_imageRetryRevision; }
     void retryFailedImages();
     int brokenMediaRevision() const { return m_brokenMediaRevision; }
-    Q_INVOKABLE QVariantMap reactionDetails(const QString& msgId) const;
-    Q_INVOKABLE void removeMyReaction(const QString& msgId);
     Q_INVOKABLE QString displayNameOf(const QString& uid) const;
     Q_INVOKABLE QString seenNamesText(const QStringList& uids) const;
     Q_INVOKABLE QString avatarOf(const QString& uid) const;
@@ -920,7 +901,6 @@ signals:
     void currentConversationDetailsChanged();
     void currentConversationFlagsChanged();
     void currentGroupPendingCountChanged();
-    void unreadReactionsChanged();
     void reactionJumpRequested(const QString& msgId);
     void composerStateChanged();
     void appLanguageChanged();
@@ -1164,12 +1144,8 @@ private:
     void rebuildContactsNow();
     void setSyncing(bool syncing);
 
-    void handleReactions(const QJsonArray& reactions, bool isGroup, bool live = false);
     QString messageSnippet(const QString& convId, const QString& msgId) const;
     void showReactionNotification(const QString& convId, const QString& msgId, const QString& uid, const QString& icon);
-    void refreshUnreadReactions();
-    void syncCurrentUnreadReactions();
-    void refreshReactionSummary(const QString& convId, const QString& msgId);
     void handleTyping(const QString& threadId, const QString& userId, bool isGroup);
     void handleSeen(const QString& threadId, const QString& msgId, const QString& userId, bool isGroup);
     void handleDeliveredReceipt(const QString& threadId, const QString& msgId, bool isGroup);
@@ -1203,19 +1179,8 @@ private:
     QHash<QString, QString> m_messageThread;
     ReactionBoard* m_reactionBoard{nullptr};
     void wireReactionBoard();
-    QHash<QString, QVector<Offline::ZaloOfflineStore::ReactionEvent>> m_reactions;
-    BoundedHash<QString, qint64> m_reactionClearedTs;
-    QHash<QString, QStringList> m_reactionProbes;
-    bool m_reactionProbeScheduled{false};
     QHash<QString, int> m_ingestDrops;
     bool m_phoneImporting{false};
-    QVector<Offline::ZaloOfflineStore::ReactionEvent>& eventsOf(const QString& msgId);
-    void refreshReactionSummaries(const QString& convId, const QStringList& ids);
-    void flushReactionProbes();
-    void pruneReactionCache();
-    bool addReactionEvent(const QString& msgId, const QString& uid, const QString& icon, const QString& eventId, qint64 ts);
-    void dropPendingReaction(const QString& msgId, const QString& icon);
-    void clearReactionsOf(const QString& msgId, const QString& uid, qint64 clearTs = 0);
     BoundedSet<QString> m_brokenMedia;
     int m_brokenMediaRevision{0};
     int m_imageRetryRevision{0};
@@ -1338,7 +1303,6 @@ private:
     Zalos::Core::Views::ConversationBulkState* m_bulkState{nullptr};
     Zalos::Core::Views::SocialViews* m_social{nullptr};
     Zalos::Core::Views::PinDetailView* m_pinDetailView{nullptr};
-    Zalos::Core::Views::ReactionDetailView* m_reactionDetailView{nullptr};
     QVariantList m_quickMessages;
     QHash<QString, int> m_serverSettings;
     void applyServerSettings(const QJsonValue& data);
@@ -1504,9 +1468,6 @@ private:
     int m_mobileSyncProgress{0};
     Sync::MobileHistorySync* m_historySync{nullptr};
 
-    QStringList m_currentUnreadReactionIds;
-    QString m_currentUnreadReactionIcon;
-    static constexpr qint64 kReactionNotifyWindowMs = 120000;
     QString m_kikiState{QStringLiteral("idle")};
     void setKikiState(const QString& state);
     QVariantList m_profileRelatedGroups;

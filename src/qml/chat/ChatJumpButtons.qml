@@ -70,10 +70,10 @@ Item {
         anchors.bottom: jumpButtonsLayer.bottom
         anchors.rightMargin: 16
         anchors.bottomMargin: jumpDownSlot.wanted ? 14 + jumpDownSlot.height + 18 : 14
-        wanted: jumpButtonsLayer.messageCount > 0 && ZaloClient.currentUnreadReactionCount > 0
+        wanted: jumpButtonsLayer.messageCount > 0 && ZaloClient.reactionBoard.unreadCount > 0
         sourceComponent: ChatReactionJumpButton {
-            count: ZaloClient.currentUnreadReactionCount
-            emoji: ZaloClient.currentUnreadReactionIcon
+            count: ZaloClient.reactionBoard.unreadCount
+            emoji: ZaloClient.reactionBoard.unreadIcon
             shown: reactionJumpSlot.shown
             onClicked: jumpButtonsLayer.reactionJumpRequested()
         }

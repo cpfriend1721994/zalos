@@ -18,6 +18,7 @@
 #include "bank_accounts.h"
 #include "poll_board.h"
 #include "read_state.h"
+#include "reaction_board.h"
 #include "app_preferences.h"
 #include "bank_catalog.h"
 #include "platform/app_settings.h"
@@ -351,7 +352,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
             if (m_mediaArchive) m_mediaArchive->enqueueMessage(it.key(), toSave);
             ids.append(item.id);
         }
-        refreshReactionSummaries(it.key(), ids);
+        m_reactionBoard->refreshSummaries(it.key(), ids);
         if (m_offlineStore) {
             m_offlineStore->saveConversation(m_conversationModel->conversation(it.key()));
         }
@@ -398,13 +399,13 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         } else if (m_offlineStore) {
             m_offlineStore->markRecalled(thread, it.key(), it.value().second);
         }
-        if (m_offlineStore) m_offlineStore->removeUnreadReactions(it.key());
+        m_reactionBoard->dropUnread(it.key());
         if (m_mediaArchive) m_mediaArchive->removeForMessage(thread, it.key());
     }
     if (m_mediaArchive) m_mediaArchive->endBatch();
     if (m_offlineStore) m_offlineStore->endBatch();
     settleOwnReplies(ownNewest);
-    syncCurrentUnreadReactions();
+    m_reactionBoard->syncUnread();
     if (notificationSourcesDirty) emit notificationSourcesChanged();
     scheduleExpiry();
     if (!byThread.isEmpty()) evictColdThreads();
@@ -480,7 +481,7 @@ void ZaloClient::selectConversation(const QString& id, const QString& name, cons
     m_currentConvAvatar = !avatar.isEmpty() ? avatar : (!existing.avatarUrl.isEmpty() ? existing.avatarUrl : known.avatar);
     touchResidentThread(id);
     evictColdThreads();
-    pruneReactionCache();
+    m_reactionBoard->prune();
     trimMessageCaches();
     m_messageModel->loadConversation(id);
     m_messageModel->setUnreadMarker(id, m_conversationModel->conversation(id).unreadCount);

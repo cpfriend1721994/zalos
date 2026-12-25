@@ -63,14 +63,14 @@ private slots:
 
         const QJsonObject content{{"rIcon", "/-heart"}, {"rType", 5},
                                   {"rMsg", QJsonArray{QJsonObject{{"gMsgID", "62050"}}}}};
-        client.handleReactionsForTesting(QJsonArray{QJsonObject{{"uidFrom", peer}, {"idTo", owner},
+        client.reactionBoard()->receive(QJsonArray{QJsonObject{{"uidFrom", peer}, {"idTo", owner},
                                                                 {"msgId", "reaction-jump-event"},
                                                                 {"content", content}}},
                                          false, false);
-        QCOMPARE(client.currentUnreadReactionCount(), 1);
+        QCOMPARE(client.reactionBoard()->unreadCount(), 1);
 
         QVERIFY(QMetaObject::invokeMethod(chatArea, "goToNextUnreadReaction"));
-        QTRY_COMPARE(client.currentUnreadReactionCount(), 0);
+        QTRY_COMPARE(client.reactionBoard()->unreadCount(), 0);
         QTest::qWait(150);
 
         QQuickItem* target = nullptr;
@@ -123,17 +123,76 @@ private slots:
                                                        {"rMsg", QJsonArray{QJsonObject{{"gMsgID", "m-rr"}}}}}}};
         };
         const QJsonObject addOld = frame("u-a", "/-heart", 5, "ev-old", now - 3000);
-        client.handleReactionsForTesting(QJsonArray{addOld}, true);
-        QCOMPARE(client.reactionDetails("m-rr").value("total").toInt(), 1);
+        client.reactionBoard()->receive(QJsonArray{addOld}, true);
+        QCOMPARE(client.reactionBoard()->details("m-rr").value("total").toInt(), 1);
 
-        client.handleReactionsForTesting(QJsonArray{frame("u-a", "", -1, "ev-undo", now - 2000)}, true);
-        QCOMPARE(client.reactionDetails("m-rr").value("total").toInt(), 0);
+        client.reactionBoard()->receive(QJsonArray{frame("u-a", "", -1, "ev-undo", now - 2000)}, true);
+        QCOMPARE(client.reactionBoard()->details("m-rr").value("total").toInt(), 0);
 
-        client.handleReactionsForTesting(QJsonArray{addOld}, true);
-        QCOMPARE(client.reactionDetails("m-rr").value("total").toInt(), 0);
+        client.reactionBoard()->receive(QJsonArray{addOld}, true);
+        QCOMPARE(client.reactionBoard()->details("m-rr").value("total").toInt(), 0);
 
-        client.handleReactionsForTesting(QJsonArray{frame("u-a", "/-strong", 3, "ev-new", now - 1000)}, true);
-        QCOMPARE(client.reactionDetails("m-rr").value("total").toInt(), 1);
+        client.reactionBoard()->receive(QJsonArray{frame("u-a", "/-strong", 3, "ev-new", now - 1000)}, true);
+        QCOMPARE(client.reactionBoard()->details("m-rr").value("total").toInt(), 1);
+    }
+
+    void testReactionBoardForgetsTheAccountOnLogout() {
+        const QString owner = QStringLiteral("u-rb-owner");
+        const QString peer = QStringLiteral("u-rb-peer");
+        {
+            ZaloOfflineStore store;
+            store.bindOwner(owner);
+            store.clearCache();
+        }
+        bool hold = false;
+        TestSupport::LoopbackApi api([&hold](const TestSupport::LoopbackApi::Request& r) {
+            if (!r.target.contains(QStringLiteral("/message/reaction"))) return TestSupport::jsonEnvelope(1);
+            return hold ? QByteArray() : TestSupport::jsonEnvelope(0);
+        });
+        ZaloClient client;
+        client.openOfflineCacheForTesting(owner);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(owner);
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(owner));
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        emit client.apiClient()->session()->messagesReceived(QJsonArray{
+            QJsonObject{{"msgId", "9951"}, {"cliMsgId", "9951"}, {"uidFrom", "0"}, {"idTo", peer},
+                        {"msgType", "webchat"}, {"content", "fixture own words"}, {"ts", QString::number(now - 5000)}}},
+            false, false);
+        client.selectConversation(peer, QString(), QString());
+        auto* board = client.reactionBoard();
+        emit client.apiClient()->session()->reactionsReceived(QJsonArray{
+            QJsonObject{{"uidFrom", peer}, {"idTo", owner}, {"msgId", "ev-rb-1"}, {"ts", QString::number(now)},
+                        {"content", QJsonObject{{"rIcon", "/-heart"}, {"rType", 5},
+                                                {"rMsg", QJsonArray{QJsonObject{{"gMsgID", "9951"}}}}}}}},
+            false, false);
+        QCOMPARE(board->unreadCount(), 1);
+        QVERIFY(board->hasUnread(QStringLiteral("9951")));
+        board->react(QStringLiteral("9951"), QStringLiteral("like"));
+        QTRY_COMPARE(board->details(QStringLiteral("9951")).value("total").toInt(), 2);
+        auto* detail = board->detailView(QStringLiteral("9951"));
+        QVERIFY(detail->property("known").toBool());
+
+        hold = true;
+        board->react(QStringLiteral("9951"), QStringLiteral("haha"));
+        QTRY_COMPARE(api.held(), 1);
+        QSignalSpy unread(board, &Zalos::Core::Network::ReactionBoard::unreadChanged);
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        client.logout();
+        QCOMPARE(unread.count(), 1);
+        QCOMPARE(board->unreadCount(), 0);
+        QVERIFY(board->unreadIcon().isEmpty());
+        QVERIFY(board->nextUnreadId().isEmpty());
+        QCOMPARE(board->cacheCountForTesting(), 0);
+        QCOMPARE(board->clearMarkCountForTesting(), 0);
+        QVERIFY(!detail->property("known").toBool());
+
+        api.answerHeld(TestSupport::jsonEnvelope(0));
+        QTest::qWait(200);
+        QCOMPARE(board->cacheCountForTesting(), 0);
+        QVERIFY(!board->details(QStringLiteral("9951")).value("known").toBool());
+        for (const auto& shown : std::as_const(notices))
+            QVERIFY(!shown.value(0).toString().contains(QString::fromUtf8("cảm xúc")));
     }
 
     void testReactionDetails() {
@@ -144,10 +203,10 @@ private slots:
                                {"content", QJsonObject{{"rIcon", icon}, {"rType", rType},
                                                        {"rMsg", QJsonArray{QJsonObject{{"gMsgID", "m-r1"}}}}}}};
         };
-        QVERIFY(!client.reactionDetails("m-r1").value("known").toBool());
-        client.handleReactionsForTesting(QJsonArray{react("u-a", "/-heart", 5), react("u-b", "/-strong", 3),
+        QVERIFY(!client.reactionBoard()->details("m-r1").value("known").toBool());
+        client.reactionBoard()->receive(QJsonArray{react("u-a", "/-heart", 5), react("u-b", "/-strong", 3),
                                                     react("u-c", "/-strong", 3), react("0", "/-heart", 5)}, true);
-        QVariantMap d = client.reactionDetails("m-r1");
+        QVariantMap d = client.reactionBoard()->details("m-r1");
         QVERIFY(d.value("known").toBool());
         QCOMPARE(d.value("total").toInt(), 4);
         const QVariantList groups = d.value("groups").toList();
@@ -157,8 +216,8 @@ private slots:
         QCOMPARE(people.size(), 4);
         QVERIFY(people.first().toMap().value("isMe").toBool());
         QCOMPARE(people.first().toMap().value("emoji").toString(), QString::fromUtf8("❤️"));
-        client.handleReactionsForTesting(QJsonArray{react("u-b", "", -1)}, true);
-        d = client.reactionDetails("m-r1");
+        client.reactionBoard()->receive(QJsonArray{react("u-b", "", -1)}, true);
+        d = client.reactionBoard()->details("m-r1");
         QCOMPARE(d.value("total").toInt(), 3);
         QCOMPARE(d.value("groups").toList().size(), 2);
     }
@@ -191,7 +250,7 @@ private slots:
             items.append(item);
         }
         client.messageModel()->mergeMessages(peer, items);
-        client.handleReactionsForTesting(QJsonArray{
+        client.reactionBoard()->receive(QJsonArray{
             QJsonObject{{"uidFrom", peer}, {"idTo", owner}, {"content", QJsonObject{{"rIcon", "/-heart"}, {"rType", 5},
                 {"rMsg", QJsonArray{QJsonObject{{"gMsgID", "63039"}}}}}}}}, false);
 
@@ -269,8 +328,8 @@ private slots:
         for (int i = 0; i < 3; ++i) taps.append(tap("u-tu", "/-strong", 3, QString("s%1").arg(i)));
         for (int i = 0; i < 4; ++i) taps.append(tap("u-harvey", "/-heart", 5, QString("x%1").arg(i)));
         taps.append(tap("u-tu", "/-heart", 5, "h0"));
-        client.handleReactionsForTesting(taps, true);
-        QVariantMap d = client.reactionDetails("m-multi");
+        client.reactionBoard()->receive(taps, true);
+        QVariantMap d = client.reactionBoard()->details("m-multi");
         QCOMPARE(d.value("total").toInt(), 13);
         QCOMPARE(d.value("groups").toList().first().toMap().value("count").toInt(), 10);
         const QVariantMap tu = d.value("people").toList().first().toMap();
@@ -278,8 +337,8 @@ private slots:
         QCOMPARE(tu.value("count").toInt(), 9);
         QCOMPARE(tu.value("emojis").toString(), QString::fromUtf8("❤️👍"));
         QCOMPARE(tu.value("perEmoji").toMap().value(QString::fromUtf8("👍")).toInt(), 3);
-        client.handleReactionsForTesting(QJsonArray{tap("u-tu", "", -1, "r1")}, true);
-        d = client.reactionDetails("m-multi");
+        client.reactionBoard()->receive(QJsonArray{tap("u-tu", "", -1, "r1")}, true);
+        d = client.reactionBoard()->details("m-multi");
         QCOMPARE(d.value("total").toInt(), 4);
         QCOMPARE(d.value("people").toList().size(), 1);
     }

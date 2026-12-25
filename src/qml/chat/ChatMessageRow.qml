@@ -43,7 +43,7 @@ Item {
     readonly property bool hasAnimatedMedia: extraView.hasAnimatedUrl
     readonly property bool inViewport: {
         if (!msgRow.isSticker && !msgRow.runHead && !msgRow.hasAnimatedMedia
-                && !(msgRow.isMine && ZaloClient.currentUnreadReactionCount > 0)) return true;
+                && !(msgRow.isMine && ZaloClient.reactionBoard.unreadCount > 0)) return true;
         if (msgRow.viewportHeight > 0) {
             return msgRow.y + msgRow.height >= msgRow.viewportY - 120
                 && msgRow.y <= msgRow.viewportY + msgRow.viewportHeight + 120;
@@ -51,10 +51,10 @@ Item {
         const lv = msgRow.ListView.view;
         return !lv || (msgRow.y + msgRow.height >= lv.contentY && msgRow.y <= lv.contentY + lv.height);
     }
-    readonly property bool unseenReactionShown: msgRow.isMine && ZaloClient.currentUnreadReactionCount > 0
+    readonly property bool unseenReactionShown: msgRow.isMine && ZaloClient.reactionBoard.unreadCount > 0
                                                && msgRow.hasUnreadReaction
                                                && msgRow.visible && msgRow.inViewport && msgRow.Window.active
-    onUnseenReactionShownChanged: if (msgRow.unseenReactionShown) ZaloClient.markReactionsSeenLater(msgRow.msgId)
+    onUnseenReactionShownChanged: if (msgRow.unseenReactionShown) ZaloClient.reactionBoard.markSeenLater(msgRow.msgId)
     MessageExtraView {
         id: extraView
         source: msgRow.extra

@@ -6,6 +6,7 @@
 #include "offline/media_archive.h"
 #include "zalo_client_internal.h"
 #include "poll_board.h"
+#include "reaction_board.h"
 #include "bank_catalog.h"
 #include "read_state.h"
 #include "platform/app_settings.h"
@@ -116,7 +117,7 @@ void ZaloClient::handleRemoteDeletes(const QJsonArray& entries, const QString& a
             m_messageModel->removeMessagesUpTo(thread, target);
             deleteLocalHistoryAsync(thread, target, false, [](bool) {});
             revalidateReplyTarget();
-            refreshUnreadReactions();
+            m_reactionBoard->refreshUnread();
             if (m_messageModel->threadSize(thread) == 0) {
                 if (thread == m_currentConvId) openWelcomeScreen();
                 m_conversationModel->removeConversation(thread);
@@ -129,7 +130,7 @@ void ZaloClient::handleRemoteDeletes(const QJsonArray& entries, const QString& a
             if (m_offlineStore) m_offlineStore->deleteMessage(target);
             if (m_mediaArchive) m_mediaArchive->removeForMessage(thread, target);
             revalidateReplyTarget();
-            refreshUnreadReactions();
+            m_reactionBoard->refreshUnread();
         }
     }
 }

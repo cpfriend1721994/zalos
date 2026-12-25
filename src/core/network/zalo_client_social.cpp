@@ -24,7 +24,6 @@
 #include "sync/mobile_history_sync.h"
 #include "views/bank_views.h"
 #include "views/chat_pin_views.h"
-#include "views/chat_reaction_views.h"
 #include "views/label_views.h"
 #include "views/social_views.h"
 #include <QClipboard>
@@ -36,6 +35,7 @@
 #include "file_transfers.h"
 #include "friend_requests.h"
 #include "bank_accounts.h"
+#include "reaction_board.h"
 #include "app_preferences.h"
 #include "background_job.h"
 #include "platform/app_settings.h"
@@ -331,15 +331,6 @@ QString localPath(const QString& fileUrlOrPath) {
     const QUrl url(fileUrlOrPath);
     return url.isLocalFile() ? url.toLocalFile() : fileUrlOrPath;
 }
-int reactionTypeOf(const QJsonValue& value) {
-    if (value.isDouble()) return value.toInt(-1);
-    if (value.isString()) {
-        bool ok = false;
-        const int type = value.toString().trimmed().toInt(&ok);
-        return ok ? type : -1;
-    }
-    return -1;
-}
 }
 
 void ZaloClient::changeMyAvatar(const QString& fileUrlOrPath) {
@@ -620,201 +611,6 @@ bool ZaloClient::isImageFailureTransient(const QString& url) const {
     return !url.isEmpty() && Platform::AvatarImageProvider::isTransientFailure(url);
 }
 
-QVariantList ZaloClient::reactionList() const {
-    QVariantList out;
-    for (const auto& r : kReactions)
-        out.append(QVariantMap{{"key", QString::fromLatin1(r.key)}, {"emoji", QString::fromUtf8(r.emoji)}});
-    return out;
-}
-
-void ZaloClient::reactToMessage(const QString& msgId, const QString& reactionKey) {
-    if (!isServerMessageId(msgId)) return;
-    const QJsonObject raw = rawMessage(msgId);
-    if (raw.isEmpty() || !m_isLoggedIn) return;
-    if (!(m_messageModel->getMessageById(msgId).value("actions").toInt() & Models::MessageModel::ActionReact)) return;
-    const ReactionDef* def = nullptr;
-    for (const auto& r : kReactions) {
-        if (reactionKey == QLatin1String(r.key)) def = &r;
-    }
-    if (!def) return;
-    const QString convId = threadOfMessage(msgId);
-    const QString icon = QString::fromLatin1(def->icon);
-    m_apiClient->session()->addReaction(convId, isGroupThread(convId), raw, icon, def->rType,
-        [this, convId, msgId, icon](bool ok, const QJsonValue&, const QString&, int) {
-            if (!ok) {
-                emit notice(L("Không thả được cảm xúc.", "Couldn't add the reaction."));
-                return;
-            }
-            addReactionEvent(msgId, m_myUid, icon, QStringLiteral("pending:%1").arg(QDateTime::currentMSecsSinceEpoch()),
-                             QDateTime::currentMSecsSinceEpoch());
-            refreshReactionSummary(convId, msgId);
-        });
-}
-
-QVariantMap ZaloClient::reactionDetails(const QString& msgId) const {
-    const QVector<Offline::ZaloOfflineStore::ReactionEvent> events =
-        m_reactions.contains(msgId) ? m_reactions.value(msgId)
-                                    : (m_offlineStore ? m_offlineStore->reactionEventsOf(msgId)
-                                                      : QVector<Offline::ZaloOfflineStore::ReactionEvent>());
-    QMap<QString, int> counts;
-    QStringList order;
-    struct Person { QMap<QString, int> perEmoji; QStringList emojiOrder; int total{0}; };
-    QHash<QString, Person> byUser;
-    QStringList userOrder;
-    for (const auto& e : events) {
-        const QString emoji = reactionEmoji(e.icon);
-        if (!counts.contains(emoji)) order.append(emoji);
-        counts[emoji]++;
-        if (!byUser.contains(e.uid)) userOrder.append(e.uid);
-        Person& p = byUser[e.uid];
-        if (!p.perEmoji.contains(emoji)) p.emojiOrder.append(emoji);
-        p.perEmoji[emoji]++;
-        p.total++;
-    }
-    QVariantList people;
-    for (const QString& uid : userOrder) {
-        const Person& p = byUser.value(uid);
-        const bool me = !m_myUid.isEmpty() && uid == m_myUid;
-        QString name = me ? m_userName : displayNameOf(uid);
-        if (name.isEmpty()) name = L("Người dùng Zalo", "Zalo user");
-        QStringList emojis = p.emojiOrder;
-        std::stable_sort(emojis.begin(), emojis.end(), [&p](const QString& a, const QString& b) {
-            return p.perEmoji.value(a) > p.perEmoji.value(b);
-        });
-        QVariantMap perEmoji;
-        for (auto it = p.perEmoji.cbegin(); it != p.perEmoji.cend(); ++it) perEmoji.insert(it.key(), it.value());
-        people.append(QVariantMap{{"uid", uid}, {"name", name}, {"avatar", me ? m_userAvatar : m_users.value(uid).avatar},
-                                  {"emoji", emojis.value(0)}, {"emojis", emojis.join(QString())}, {"count", p.total},
-                                  {"perEmoji", perEmoji}, {"isMe", me}});
-    }
-    std::sort(people.begin(), people.end(), [](const QVariant& a, const QVariant& b) {
-        const QVariantMap x = a.toMap(), y = b.toMap();
-        if (x.value("isMe").toBool() != y.value("isMe").toBool()) return x.value("isMe").toBool();
-        if (x.value("count").toInt() != y.value("count").toInt()) return x.value("count").toInt() > y.value("count").toInt();
-        return QString::localeAwareCompare(x.value("name").toString(), y.value("name").toString()) < 0;
-    });
-    QVariantList groups;
-    for (const QString& emoji : order) groups.append(QVariantMap{{"emoji", emoji}, {"count", counts.value(emoji)}});
-    std::stable_sort(groups.begin(), groups.end(), [](const QVariant& a, const QVariant& b) {
-        return a.toMap().value("count").toInt() > b.toMap().value("count").toInt();
-    });
-    return {{"total", int(events.size())}, {"known", !events.isEmpty()}, {"groups", groups}, {"people", people}};
-}
-
-void ZaloClient::removeMyReaction(const QString& msgId) {
-    const QJsonObject raw = rawMessage(msgId);
-    if (raw.isEmpty() || !m_isLoggedIn) return;
-    bool mine = false;
-    for (const auto& e : eventsOf(msgId)) mine = mine || e.uid == m_myUid;
-    if (!mine) return;
-    const QString convId = threadOfMessage(msgId);
-    m_apiClient->session()->addReaction(convId, isGroupThread(convId), raw, QString(), -1,
-        [this, convId, msgId](bool ok, const QJsonValue&, const QString&, int) {
-            if (!ok) {
-                emit notice(L("Không gỡ được cảm xúc.", "Couldn't remove the reaction."));
-                return;
-            }
-            clearReactionsOf(msgId, m_myUid);
-            refreshReactionSummary(convId, msgId);
-        });
-}
-
-void ZaloClient::handleReactions(const QJsonArray& reactions, bool isGroup, bool live) {
-    if (reactions.isEmpty()) return;
-    if (m_offlineStore) m_offlineStore->beginBatch();
-    QHash<QString, QString> dirty;
-    bool unreadChanged = false;
-    QHash<QString, QPair<QString, QString>> toNotify;
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    struct ThreadKeys {
-        QHash<QString, QString> idByCliMsgId;
-        QHash<QString, bool> isMineByKey;
-    };
-    QHash<QString, ThreadKeys> threadKeys;
-    const auto keysOf = [this, &threadKeys](const QString& convId) -> const ThreadKeys& {
-        const auto found = threadKeys.constFind(convId);
-        if (found != threadKeys.constEnd()) return found.value();
-        ThreadKeys keys;
-        for (const auto& item : m_messageModel->threadOf(convId)) {
-            if (!item.cliMsgId.isEmpty() && !keys.idByCliMsgId.contains(item.cliMsgId)) keys.idByCliMsgId.insert(item.cliMsgId, item.id);
-            if (!keys.isMineByKey.contains(item.id)) keys.isMineByKey.insert(item.id, item.isMine);
-            if (!item.cliMsgId.isEmpty() && !keys.isMineByKey.contains(item.cliMsgId)) keys.isMineByKey.insert(item.cliMsgId, item.isMine);
-        }
-        return threadKeys.insert(convId, keys).value();
-    };
-    for (const QJsonValue& v : reactions) {
-        const QJsonObject r = v.toObject();
-        QString uidFrom = idOf(r.value("uidFrom"));
-        const bool self = uidFrom == "0" || uidFrom == m_myUid;
-        if (self) uidFrom = m_myUid;
-        const QString thread = (isGroup || self) ? idOf(r.value("idTo")) : uidFrom;
-        const QJsonObject content = r.value("content").toObject();
-        QString icon = content.value("rIcon").toString();
-        const int rType = reactionTypeOf(content.value("rType"));
-        if (icon.isEmpty() && rType >= 0) {
-            for (const auto& def : kReactions) {
-                if (def.rType == rType) { icon = QString::fromLatin1(def.icon); break; }
-            }
-        }
-        QString eventId = idOf(r.value("msgId"));
-        if (eventId.isEmpty()) eventId = idOf(r.value("actionId"));
-        if (eventId.isEmpty()) eventId = idOf(r.value("cliMsgId"));
-        qint64 ts = r.value("ts").toVariant().toLongLong();
-        ts = epochMs(ts);
-        const bool removal = icon.isEmpty() || rType < 0;
-        for (const QJsonValue& target : content.value("rMsg").toArray()) {
-            const QJsonObject tObj = target.toObject();
-            QString msgId = idOf(tObj.value("gMsgID"));
-            const QString cliMsgId = idOf(tObj.value("cMsgID"));
-            const bool usedCliId = msgId.isEmpty() || msgId == QLatin1String("0");
-            if (usedCliId) msgId = cliMsgId;
-            if (msgId.isEmpty() || msgId == QLatin1String("0")) continue;
-            const QString convId = m_messageThread.value(msgId, thread == "0" ? m_myUid : thread);
-            if (usedCliId) {
-                QString resolved = keysOf(convId).idByCliMsgId.value(cliMsgId);
-                if (resolved.isEmpty() && m_offlineStore) {
-                    resolved = m_offlineStore->resolveMessageIdByCliId(convId, cliMsgId);
-                }
-                if (!resolved.isEmpty()) msgId = resolved;
-            }
-            if (removal) {
-                clearReactionsOf(msgId, uidFrom, ts);
-                if (!self && m_offlineStore && m_offlineStore->removeUnreadReactions(msgId, uidFrom)) unreadChanged = true;
-            } else {
-                const QString id = eventId.isEmpty()
-                    ? QStringLiteral("anon:%1:%2:%3").arg(uidFrom, icon).arg(ts) : eventId;
-                if (self) dropPendingReaction(msgId, icon);
-                const bool fresh = addReactionEvent(msgId, uidFrom, icon, id, ts);
-                int ownership = 0;
-                if (!self) {
-                    const ThreadKeys& keys = keysOf(convId);
-                    const auto owner = keys.isMineByKey.constFind(msgId);
-                    if (owner != keys.isMineByKey.constEnd()) ownership = owner.value() ? 1 : 0;
-                    else ownership = m_offlineStore ? m_offlineStore->isMineMessage(msgId) : -1;
-                }
-                const bool canNotifyOwn = (ownership == 1) || (!isGroup && ownership == -1);
-                if (fresh && !self && m_offlineStore && !m_hiddenChats->contains(convId) && canNotifyOwn
-                    && m_offlineStore->addUnreadReaction(convId, msgId, id, uidFrom, icon, ts)) {
-                    unreadChanged = true;
-                    if (live && (ts <= 0 || now - ts < kReactionNotifyWindowMs)) toNotify.insert(msgId, {convId, uidFrom + QLatin1Char('|') + icon});
-                }
-            }
-            dirty.insert(msgId, convId);
-        }
-    }
-    for (auto it = dirty.cbegin(); it != dirty.cend(); ++it) {
-        refreshReactionSummary(it.value(), it.key());
-    }
-    if (m_offlineStore) m_offlineStore->endBatch();
-    pruneReactionCache();
-    for (auto it = toNotify.cbegin(); it != toNotify.cend(); ++it) {
-        const QString who = it.value().second.section(QLatin1Char('|'), 0, 0);
-        const QString icon = it.value().second.section(QLatin1Char('|'), 1);
-        showReactionNotification(it.value().first, it.key(), who, icon);
-    }
-    if (unreadChanged) refreshUnreadReactions();
-}
-
 QString ZaloClient::messageSnippet(const QString& convId, const QString& msgId) const {
     for (const auto& item : m_messageModel->threadOf(convId)) {
         if (item.id == msgId) return Models::leftWhole(item.text.simplified(), 80);
@@ -852,121 +648,6 @@ void ZaloClient::showReactionNotification(const QString& convId, const QString& 
     request.category = QStringLiteral("im.received");
     request.actions = {{QStringLiteral("default"), L("Mở", "Open")}};
     m_notifications->show(QStringLiteral("reaction:") + convId + QLatin1Char(':') + msgId, request);
-}
-
-void ZaloClient::refreshUnreadReactions() {
-    emit notificationSourcesChanged();
-    syncCurrentUnreadReactions();
-}
-
-void ZaloClient::syncCurrentUnreadReactions() {
-    QStringList ids;
-    QString icon;
-    if (m_offlineStore && !m_currentConvId.isEmpty()) {
-        for (const auto& r : m_offlineStore->unreadReactionsOf(m_currentConvId)) {
-            if (!ids.contains(r.msgId)) ids.append(r.msgId);
-            if (ids.size() == 1 && r.msgId == ids.first()) icon = r.icon;
-        }
-    }
-    const QString emoji = icon.isEmpty() ? QString() : reactionEmoji(icon);
-    if (ids == m_currentUnreadReactionIds && emoji == m_currentUnreadReactionIcon) return;
-    m_currentUnreadReactionIds = ids;
-    m_currentUnreadReactionIcon = emoji;
-    m_messageModel->refreshUnreadReactions();
-    emit unreadReactionsChanged();
-}
-
-QString ZaloClient::nextUnreadReactionMsgId() const {
-    return m_currentUnreadReactionIds.isEmpty() ? QString() : m_currentUnreadReactionIds.first();
-}
-
-void ZaloClient::markReactionsSeen(const QString& msgId) {
-    if (msgId.isEmpty() || !m_offlineStore || m_currentConvId.isEmpty()) return;
-    QStringList eventIds;
-    for (const auto& r : m_offlineStore->unreadReactionsOf(m_currentConvId)) {
-        if (r.msgId == msgId) eventIds.append(r.eventId);
-    }
-    if (!m_offlineStore->removeUnreadReactions(msgId)) return;
-    m_notifications->close(QStringLiteral("reaction:") + m_currentConvId + QLatin1Char(':') + msgId);
-    refreshUnreadReactions();
-    if (!m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return;
-    QStringList serverIds;
-    for (const QString& e : std::as_const(eventIds)) {
-        if (!e.startsWith(QLatin1String("anon:")) && !e.startsWith(QLatin1String("legacy:"))) serverIds.append(e);
-    }
-    if (!serverIds.isEmpty()) {
-        m_apiClient->session()->sendReactSeen(m_currentConvId, isGroupThread(m_currentConvId), serverIds,
-                                              [](bool, const QJsonValue&, const QString&, int) {});
-    }
-}
-
-void ZaloClient::markReactionsSeenLater(const QString& msgId) {
-    QMetaObject::invokeMethod(this, [this, msgId] { markReactionsSeen(msgId); }, Qt::QueuedConnection);
-}
-
-QVector<Offline::ZaloOfflineStore::ReactionEvent>& ZaloClient::eventsOf(const QString& msgId) {
-    auto it = m_reactions.find(msgId);
-    if (it == m_reactions.end()) {
-        it = m_reactions.insert(msgId, m_offlineStore ? m_offlineStore->reactionEventsOf(msgId)
-                                                      : QVector<Offline::ZaloOfflineStore::ReactionEvent>());
-    }
-    return it.value();
-}
-
-bool ZaloClient::addReactionEvent(const QString& msgId, const QString& uid, const QString& icon, const QString& eventId,
-                                  qint64 ts) {
-    if (ts > 0 && ts < m_reactionClearedTs.value(msgId + QLatin1Char('|') + uid, 0)) return false;
-    auto& events = eventsOf(msgId);
-    for (const auto& e : std::as_const(events)) {
-        if (e.eventId == eventId) return false;
-    }
-    events.append({uid, icon, eventId, ts});
-    if (m_offlineStore) m_offlineStore->addReactionEvent(msgId, uid, icon, eventId, ts);
-    return true;
-}
-
-void ZaloClient::dropPendingReaction(const QString& msgId, const QString& icon) {
-    auto& events = eventsOf(msgId);
-    for (int i = 0; i < events.size(); ++i) {
-        const auto& e = events.at(i);
-        if (e.uid == m_myUid && e.icon == icon && e.eventId.startsWith(QLatin1String("pending:"))) {
-            if (m_offlineStore) m_offlineStore->removeReactionEvent(msgId, e.eventId);
-            events.removeAt(i);
-            return;
-        }
-    }
-}
-
-void ZaloClient::clearReactionsOf(const QString& msgId, const QString& uid, qint64 clearTs) {
-    const qint64 clearedAt = clearTs > 0 ? clearTs : QDateTime::currentMSecsSinceEpoch();
-    qint64& mark = m_reactionClearedTs[msgId + QLatin1Char('|') + uid];
-    mark = qMax(mark, clearedAt);
-    auto& events = eventsOf(msgId);
-    events.erase(std::remove_if(events.begin(), events.end(), [&uid, clearTs](const auto& e) {
-        return e.uid == uid && (clearTs <= 0 || e.ts <= clearTs);
-    }), events.end());
-    if (m_offlineStore) m_offlineStore->clearReactions(msgId, uid, clearTs);
-}
-
-void ZaloClient::refreshReactionSummary(const QString& convId, const QString& msgId) {
-    QMap<QString, int> counts;
-    QStringList order;
-    for (const auto& e : eventsOf(msgId)) {
-        const QString emoji = reactionEmoji(e.icon);
-        if (!counts.contains(emoji)) order.append(emoji);
-        counts[emoji]++;
-    }
-    std::stable_sort(order.begin(), order.end(), [&counts](const QString& a, const QString& b) {
-        return counts.value(a) > counts.value(b);
-    });
-    int total = 0;
-    for (int n : std::as_const(counts)) total += n;
-    const QString summary = order.isEmpty() ? QString()
-        : order.mid(0, 3).join("") + (total > 1 ? " " + QString::number(total) : QString());
-    const Models::MessageItem current = m_messageModel->message(convId, msgId);
-    if (!current.id.isEmpty() && current.reaction == summary) return;
-    m_messageModel->setReaction(convId, msgId, summary);
-    if (m_offlineStore) m_offlineStore->setMessageReaction(msgId, summary);
 }
 
 bool ZaloClient::isServerMessageId(const QString& msgId) {
@@ -1209,11 +890,11 @@ void ZaloClient::deleteMessageForMe(const QString& msgId) {
         if (m_cloudItems) m_cloudItems->dropItems({msgId});
         m_rawMessages.remove(msgId);
         m_messageThread.remove(msgId);
-        m_reactions.remove(msgId);
+        m_reactionBoard->forget(msgId);
         if (m_offlineStore) m_offlineStore->deleteMessage(msgId);
         if (m_mediaArchive) m_mediaArchive->removeForMessage(convId, msgId);
         revalidateReplyTarget();
-        refreshUnreadReactions();
+        m_reactionBoard->refreshUnread();
     };
     if (raw.isEmpty() || !m_isLoggedIn) {
         removeLocal();
@@ -2009,12 +1690,6 @@ QString ZaloClient::pinPreviewUrl(const QString& topicId) const {
         if (!isMediaBroken(url)) return url;
     }
     return {};
-}
-
-Zalos::Core::Views::ReactionDetailView* ZaloClient::reactionDetailView(const QString& msgId) {
-    if (!m_reactionDetailView) m_reactionDetailView = new Views::ReactionDetailView(this);
-    m_reactionDetailView->apply(msgId.isEmpty() ? QVariantMap() : reactionDetails(msgId));
-    return m_reactionDetailView;
 }
 
 QString ZaloClient::primaryShortcutKey(const QString& command) const {

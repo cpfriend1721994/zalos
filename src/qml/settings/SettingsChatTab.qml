@@ -278,7 +278,7 @@ ColumnLayout {
                             spacing: Theme.dp(4)
 
                             Repeater {
-                                model: VariantRowModel { rows: ZaloClient.reactionList() }
+                                model: VariantRowModel { rows: ZaloClient.reactionBoard.options() }
                                 delegate: Rectangle {
                                     id: allReactionOption
                                     objectName: "allReactionOption"
