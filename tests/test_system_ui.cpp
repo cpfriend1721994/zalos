@@ -1855,6 +1855,97 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(openMenus() > 0, 1500);
     }
 
+    void testFailedImagesReloadWhenTheNetworkReturns() {
+        class FlakyProvider : public QQuickImageProvider {
+        public:
+            explicit FlakyProvider(const bool* online) : QQuickImageProvider(QQuickImageProvider::Image), m_online(online) {}
+            QImage requestImage(const QString&, QSize* size, const QSize&) override {
+                if (!*m_online) return {};
+                QImage image(40, 40, QImage::Format_RGBA8888);
+                image.fill(Qt::red);
+                if (size) *size = image.size();
+                return image;
+            }
+
+        private:
+            const bool* m_online;
+        };
+        using Zalos::Core::Platform::AvatarImageProvider;
+        bool online = false;
+        ThemeManager themeMgr;
+        ZaloClient client;
+        QQmlEngine engine;
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImageProvider(QStringLiteral("avatar"), new FlakyProvider(&online));
+        engine.addImageProvider(QStringLiteral("media"), new FlakyProvider(&online));
+        const QString lost = QStringLiteral("https://example.invalid/lost.jpg");
+        const QString gone = QStringLiteral("https://example.invalid/gone.jpg");
+        AvatarImageProvider::markTransientFailure(lost, true);
+        AvatarImageProvider::markTransientFailure(gone, false);
+        QQmlComponent comp(&engine);
+        comp.setData("import QtQuick\nimport Zalos\n"
+                     "Item {\n"
+                     "    width: 400; height: 200\n"
+                     "    ZAvatar { objectName: 'lostAvatar'; name: 'Fixture'; avatarUrl: 'https://example.invalid/lost.jpg' }\n"
+                     "    ZAvatar { objectName: 'goneAvatar'; name: 'Fixture'; avatarUrl: 'https://example.invalid/gone.jpg' }\n"
+                     "    ZAvatar { objectName: 'groupAvatar'; isGroup: true; memberCount: 2\n"
+                     "        memberAvatars: [{ name: 'A', avatar: 'https://example.invalid/lost.jpg' },\n"
+                     "                        { name: 'B', avatar: 'https://example.invalid/lost.jpg' }] }\n"
+                     "    ZRoundedImage { objectName: 'lostPhoto'; width: 80; height: 80; source: 'https://example.invalid/lost.jpg' }\n"
+                     "}\n",
+                     QUrl(QStringLiteral("qrc:/Zalos/TestImageRetry.qml")));
+        QVERIFY2(comp.isReady(), qPrintable(comp.errorString()));
+        std::unique_ptr<QObject> root(comp.create());
+        QVERIFY(root != nullptr);
+        auto* avatar = root->findChild<QQuickItem*>(QStringLiteral("lostAvatar"));
+        auto* permanent = root->findChild<QQuickItem*>(QStringLiteral("goneAvatar"));
+        auto* group = root->findChild<QQuickItem*>(QStringLiteral("groupAvatar"));
+        auto* photo = root->findChild<QQuickItem*>(QStringLiteral("lostPhoto"));
+        QVERIFY(avatar && permanent && group && photo);
+        QTRY_COMPARE(avatar->property("retrying").toBool(), true);
+        QTRY_COMPARE(group->property("retrying").toBool(), true);
+        QTRY_COMPARE(photo->property("failedTransient").toBool(), true);
+        QTRY_COMPARE(permanent->property("showFallback").toBool(), true);
+        QCOMPARE(permanent->property("retrying").toBool(), false);
+
+        std::function<int(QQuickItem*)> readyImages = [&](QQuickItem* node) {
+            int n = node->inherits("QQuickImage") && node->property("status").toInt() == 1
+                    && node->property("source").toUrl().toString().startsWith(QStringLiteral("image://avatar/")) ? 1 : 0;
+            for (QQuickItem* child : node->childItems()) n += readyImages(child);
+            return n;
+        };
+        online = true;
+        client.retryFailedImages();
+        QTRY_COMPARE_WITH_TIMEOUT(avatar->property("hasImage").toBool(), true, 1000);
+        QTRY_COMPARE_WITH_TIMEOUT(photo->property("ready").toBool(), true, 1000);
+        QTRY_COMPARE_WITH_TIMEOUT(readyImages(group), 2, 1000);
+        QCOMPARE(avatar->property("retrying").toBool(), false);
+        QCOMPARE(permanent->property("hasImage").toBool(), false);
+        photo->setProperty("source", QUrl(gone));
+        QTRY_COMPARE(photo->property("ready").toBool(), true);
+        AvatarImageProvider::clearMemCache();
+    }
+
+    void testUnreachableHostIsATemporaryImageFailure() {
+        using Zalos::Core::Platform::AvatarImageProvider;
+        AvatarImageProvider provider(false);
+        const auto load = [&provider](const QString& url) {
+            std::unique_ptr<QQuickImageResponse> response(
+                provider.requestImageResponse(QString::fromLatin1(QUrl::toPercentEncoding(url)), QSize(40, 40)));
+            QSignalSpy finished(response.get(), &QQuickImageResponse::finished);
+            return finished.wait(25000);
+        };
+        const QString unresolved = QStringLiteral("https://zalos-fixture.invalid/a.jpg");
+        const QString blocked = QStringLiteral("https://127.0.0.1/a.jpg");
+        QVERIFY(load(unresolved));
+        QVERIFY(AvatarImageProvider::isTransientFailure(unresolved));
+        QVERIFY(load(blocked));
+        QVERIFY(!AvatarImageProvider::isTransientFailure(blocked));
+        AvatarImageProvider::clearMemCache();
+    }
+
     void testRoundedImageReloadKeepsMaskChildrenStable() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
@@ -2647,6 +2738,35 @@ private slots:
         QVERIFY(!ids.contains(QStringLiteral("u-b0")));
         QVERIFY(ids.contains(QStringLiteral("u-b1")));
         QCOMPARE(int(ids.size()), kMaxTrackedIds - 1);
+    }
+
+    void testActivatingTheWindowKeepsItsSize() {
+        QSettings().remove(QStringLiteral("window"));
+        auto cleanup = qScopeGuard([]() { QSettings().remove(QStringLiteral("window")); });
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        for (const QWindow::Visibility shown : {QWindow::Maximized, QWindow::FullScreen, QWindow::Windowed}) {
+            window->setVisibility(shown);
+            QTRY_COMPARE_WITH_TIMEOUT(window->visibility(), shown, 1000);
+            QVERIFY(QMetaObject::invokeMethod(window, "showAndActivate"));
+            QTest::qWait(50);
+            QCOMPARE(window->visibility(), shown);
+            QVERIFY(QMetaObject::invokeMethod(window, "hideToTray"));
+            QTRY_VERIFY_WITH_TIMEOUT(!window->isVisible(), 1000);
+            QVERIFY(QMetaObject::invokeMethod(window, "showAndActivate"));
+            QTRY_COMPARE_WITH_TIMEOUT(window->visibility(), shown, 1000);
+        }
     }
 
     void testScreenshotPreservesWindowVisibility() {

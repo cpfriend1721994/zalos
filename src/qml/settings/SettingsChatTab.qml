@@ -5,167 +5,7 @@ import QtQuick.Templates as T
 import Zalos
 
 ColumnLayout {
-    spacing: 14
-
-    ColumnLayout {
-        Layout.fillWidth: true
-        spacing: Theme.dp(4)
-
-        SettingsSectionTitle {
-            text: I18n.t("Biểu tượng cảm xúc mặc định", "Default quick emoji")
-        }
-
-        SettingsSectionHint {
-            text: I18n.t("Dùng cho nút gửi nhanh và thả cảm xúc nhanh",
-                         "Used for quick-send and quick-react")
-        }
-    }
-
-    Flickable {
-        id: emojiStrip
-        Layout.fillWidth: true
-        implicitWidth: 0
-        implicitHeight: Theme.dp(36)
-        readonly property real slotSize: Math.max(Theme.dp(16), Math.min(Theme.dp(36), (width - Theme.dp(6) * emojiRepeater.count) / (emojiRepeater.count + 1)))
-        readonly property real slotStep: Math.max(emojiStrip.slotSize + Theme.dp(6), (width - emojiStrip.slotSize) / Math.max(1, emojiRepeater.count))
-        contentWidth: defaultEmojiRow.width
-        contentHeight: defaultEmojiRow.height
-        clip: true
-        interactive: contentWidth > width
-        boundsBehavior: Flickable.StopAtBounds
-
-        Item {
-            id: defaultEmojiRow
-            objectName: "defaultEmojiRow"
-            width: Math.floor(emojiRepeater.count * emojiStrip.slotStep) + emojiStrip.slotSize
-            height: emojiStrip.slotSize
-
-            Repeater {
-                id: emojiRepeater
-                model: VariantRowModel { rows: ZaloClient.settings.defaultReactionPickerRows }
-                delegate: Rectangle {
-                    id: reactionOption
-                    required property int index
-                    required property string reactionKey
-                    required property string reactionEmoji
-                    readonly property bool selected: ZaloClient.settings.defaultReaction === reactionKey
-                    x: Math.floor(reactionOption.index * emojiStrip.slotStep)
-                    width: emojiStrip.slotSize
-                    height: emojiStrip.slotSize
-                    radius: width / 2
-                    color: selected ? Theme.zaloBlueLight
-                                    : (reactionOptMouse.containsMouse ? ThemeManager.inputFillHoverColor
-                                                                      : ThemeManager.cardBackgroundColor)
-                    border.width: selected ? 2 : 1
-                    border.color: selected ? Theme.zaloBlue : ThemeManager.borderColor
-
-                    Text {
-                        objectName: "defaultReactionEmojiText"
-                        anchors.fill: parent
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        text: reactionOption.reactionEmoji
-                        textFormat: Text.PlainText
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Math.round(emojiStrip.slotSize * 0.6)
-                        renderType: Text.NativeRendering
-                    }
-
-                    MouseArea {
-                        id: reactionOptMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: ZaloClient.settings.defaultReaction = reactionOption.reactionKey
-                    }
-                }
-
-            }
-
-            Rectangle {
-                id: moreReactionTile
-                objectName: "defaultReactionMoreTile"
-                x: Math.floor(emojiRepeater.count * emojiStrip.slotStep)
-                width: emojiStrip.slotSize
-                height: emojiStrip.slotSize
-                radius: width / 2
-                color: ZaloClient.settings.defaultReactionIsCustom ? Theme.zaloBlueLight
-                                : (moreReactionMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.cardBackgroundColor)
-                border.width: ZaloClient.settings.defaultReactionIsCustom ? 2 : 1
-                border.color: ZaloClient.settings.defaultReactionIsCustom ? Theme.zaloBlue : ThemeManager.borderColor
-
-                ZIcon {
-                    anchors.centerIn: parent
-                    visible: !ZaloClient.settings.defaultReactionIsCustom
-                    name: "sticker"
-                    size: Math.round(emojiStrip.slotSize * 0.5)
-                    color: ThemeManager.iconColor
-                }
-                Text {
-                    anchors.centerIn: parent
-                    visible: ZaloClient.settings.defaultReactionIsCustom
-                    text: ZaloClient.settings.defaultReactionEmoji
-                    textFormat: Text.PlainText
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Math.round(emojiStrip.slotSize * 0.6)
-                    renderType: Text.NativeRendering
-                }
-
-                MouseArea {
-                    id: moreReactionMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: moreReactionPopup.open()
-                }
-
-                ZPopup {
-                    id: moreReactionPopup
-                    parent: moreReactionTile
-                    x: 0
-                    y: moreReactionTile.height + Theme.dp(6)
-                    closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
-
-                    Flow {
-                        width: Theme.dp(6 * 38)
-                        spacing: Theme.dp(4)
-
-                        Repeater {
-                            model: VariantRowModel { rows: ZaloClient.reactionList() }
-                            delegate: Rectangle {
-                                id: allReactionOption
-                                required property string key
-                                required property string emoji
-                                width: Theme.dp(34)
-                                height: Theme.dp(34)
-                                radius: width / 2
-                                color: allReactionMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.cardBackgroundColor
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: allReactionOption.emoji
-                                    textFormat: Text.PlainText
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontTitleLarge
-                                    renderType: Text.NativeRendering
-                                }
-
-                                MouseArea {
-                                    id: allReactionMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: { ZaloClient.settings.defaultReaction = allReactionOption.key; moreReactionPopup.close(); }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    ZDivider {}
+    spacing: 20
 
     SettingsPlainRow {
         objectName: "composerStyleRow"
@@ -229,12 +69,15 @@ ColumnLayout {
                     color: ThemeManager.inputFillColor
                 }
 
-                ZIcon {
-                    x: compactBar.width - width - Theme.dp(6)
+                Text {
+                    objectName: "compactQuickEmoji"
+                    x: compactBar.width - width - Theme.dp(5)
                     anchors.verticalCenter: compactBar.verticalCenter
-                    name: "send"
-                    size: 9
-                    color: Theme.zaloBlue
+                    text: ZaloClient.settings.defaultReactionEmoji
+                    textFormat: Text.PlainText
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.dp(10)
+                    renderType: Text.NativeRendering
                 }
             }
         }
@@ -296,18 +139,19 @@ ColumnLayout {
                     opacity: 0.55
                 }
 
-                ZIcon {
-                    x: classicBar.width - width - Theme.dp(6)
-                    y: Theme.dp(18)
-                    name: "send"
-                    size: 9
-                    color: Theme.zaloBlue
+                Text {
+                    objectName: "classicQuickEmoji"
+                    x: classicBar.width - width - Theme.dp(5)
+                    y: Theme.dp(14)
+                    text: ZaloClient.settings.defaultReactionEmoji
+                    textFormat: Text.PlainText
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.dp(10)
+                    renderType: Text.NativeRendering
                 }
             }
         }
     }
-
-    ZDivider {}
 
     SettingsPlainRow {
         objectName: "chatBackgroundRow"
@@ -442,150 +286,291 @@ ColumnLayout {
         }
     }
 
-    ZDivider {}
+    SettingsGroupCard {
+        objectName: "chatOptionsGroup"
 
-    SettingsPlainRow {
-        id: messageLayoutRow
-        objectName: "messageLayoutRow"
-        title: I18n.t("Giao diện nhắn tin", "Message layout")
-        hint: ZaloClient.settings.ownMessageSide === "right"
-            ? I18n.t("Tin của bạn bên phải, tin của người khác bên trái", "Your messages on the right, others' messages on the left")
-            : I18n.t("Tất cả tin nhắn nằm một hàng bên trái", "All messages sit in one column on the left")
+        SettingsRow {
+            objectName: "defaultReactionRow"
+            grouped: true
+            title: I18n.t("Biểu tượng cảm xúc mặc định", "Default quick emoji")
+            subtitle: I18n.t("Dùng cho nút gửi nhanh và thả cảm xúc nhanh",
+                             "Used for quick-send and quick-react")
 
-        readonly property real optionWidth: Math.min(Theme.dp(110), (messageLayoutRow.width - Theme.dp(16)) / 2)
+            Row {
+                id: defaultEmojiRow
+                objectName: "defaultEmojiRow"
+                readonly property real slotSize: Theme.dp(34)
+                spacing: Theme.dp(8)
 
-        SettingsSegmentedOption {
-            objectName: "ownSideRightOption"
-            width: messageLayoutRow.optionWidth
-            label: I18n.t("2 hàng", "2 rows")
-            selected: ZaloClient.settings.ownMessageSide === "right"
-            onChosen: ZaloClient.settings.ownMessageSide = "right"
-        }
+                Repeater {
+                    model: VariantRowModel { rows: ZaloClient.settings.defaultReactionPickerRows }
+                    delegate: Rectangle {
+                        id: reactionOption
+                        required property string reactionKey
+                        required property string reactionEmoji
+                        readonly property bool selected: ZaloClient.settings.defaultReaction === reactionKey
+                        width: defaultEmojiRow.slotSize
+                        height: defaultEmojiRow.slotSize
+                        radius: width / 2
+                        color: selected ? Theme.zaloBlueLight
+                                        : (reactionOptMouse.containsMouse ? ThemeManager.inputFillHoverColor
+                                                                          : ThemeManager.cardBackgroundColor)
+                        border.width: selected ? 2 : 1
+                        border.color: selected ? Theme.zaloBlue : ThemeManager.borderColor
 
-        SettingsSegmentedOption {
-            objectName: "ownSideLeftOption"
-            width: messageLayoutRow.optionWidth
-            label: I18n.t("1 hàng", "1 row")
-            selected: ZaloClient.settings.ownMessageSide === "left"
-            onChosen: ZaloClient.settings.ownMessageSide = "left"
-        }
-    }
+                        Text {
+                            objectName: "defaultReactionEmojiText"
+                            anchors.fill: parent
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            text: reactionOption.reactionEmoji
+                            textFormat: Text.PlainText
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Math.round(defaultEmojiRow.slotSize * 0.6)
+                            renderType: Text.NativeRendering
+                        }
 
-    ZDivider {}
-
-    SettingsPlainRow {
-        id: sendKeyRow
-        objectName: "sendKeyRow"
-        title: I18n.t("Phím gửi", "Send key")
-        hint: ZaloClient.settings.sendKey === "ctrlEnter"
-            ? I18n.t("Ctrl+Enter gửi tin nhắn, Enter xuống dòng", "Ctrl+Enter sends the message, Enter starts a new line")
-            : I18n.t("Enter gửi tin nhắn, Shift+Enter xuống dòng", "Enter sends the message, Shift+Enter starts a new line")
-
-        readonly property real optionWidth: Math.min(Theme.dp(110), (sendKeyRow.width - Theme.dp(16)) / 2)
-
-        SettingsSegmentedOption {
-            objectName: "sendKeyEnterOption"
-            width: sendKeyRow.optionWidth
-            label: "Enter"
-            selected: ZaloClient.settings.sendKey === "enter"
-            onChosen: ZaloClient.settings.sendKey = "enter"
-        }
-
-        SettingsSegmentedOption {
-            objectName: "sendKeyCtrlEnterOption"
-            width: sendKeyRow.optionWidth
-            label: "Ctrl+Enter"
-            selected: ZaloClient.settings.sendKey === "ctrlEnter"
-            onChosen: ZaloClient.settings.sendKey = "ctrlEnter"
-        }
-    }
-
-    ZDivider {}
-
-    SettingsPlainRow {
-        objectName: "mapProviderRow"
-        title: I18n.t("Bản đồ mặc định", "Default map")
-        hint: I18n.t("Dịch vụ mở khi nhấn vào tin nhắn vị trí",
-                     "Service opened when clicking a shared location")
-
-        ZComboBox {
-            id: mapProviderCombo
-            objectName: "mapProviderCombo"
-            chromeMinimumWidth: Theme.dp(180)
-            readonly property list<var> options: [
-                { provider: "google", title: "Google Maps", iconName: "map_google" },
-                { provider: "apple", title: "Apple Maps", iconName: "map_apple" },
-                { provider: "osm", title: "OpenStreetMap", iconName: "map_osm" },
-                { provider: "here", title: "HERE WeGo", iconName: "map_here" },
-                { provider: "waze", title: "Waze", iconName: "map_waze" },
-                { provider: "vietmap", title: "Vietmap", iconName: "map_vietmap" }
-            ]
-            model: mapProviderCombo.options
-            textRole: "title"
-            iconRole: "iconName"
-            currentIndex: {
-                const cur = ZaloClient.settings.mapProvider;
-                if (cur === "apple") return 1;
-                if (cur === "osm") return 2;
-                if (cur === "here") return 3;
-                if (cur === "waze") return 4;
-                if (cur === "vietmap") return 5;
-                return 0;
-            }
-            onActivated: function(idx: int): void {
-                if (idx === 1) ZaloClient.settings.mapProvider = "apple";
-                else if (idx === 2) ZaloClient.settings.mapProvider = "osm";
-                else if (idx === 3) ZaloClient.settings.mapProvider = "here";
-                else if (idx === 4) ZaloClient.settings.mapProvider = "waze";
-                else if (idx === 5) ZaloClient.settings.mapProvider = "vietmap";
-                else ZaloClient.settings.mapProvider = "google";
-            }
-        }
-    }
-
-    ZDivider {}
-
-    SettingsPlainRow {
-        id: translationRow
-        objectName: "translationRow"
-        readonly property string targetName: ZaloClient.translator.languageName(ZaloClient.translator.targetLanguage, I18n.currentLanguage === "en")
-        title: I18n.t("Dịch tin nhắn", "Translate messages")
-        hint: ZaloClient.translator.enabled
-            ? I18n.t("Nhấn chuột phải để dịch mọi ngôn ngữ sang " + translationRow.targetName,
-                     "Right-click a message to translate any language to " + translationRow.targetName)
-            : I18n.t("Mục Dịch đang ẩn trong menu chuột phải",
-                     "Translate is hidden from the right-click menu")
-
-        ZComboBox {
-            id: translationCombo
-            objectName: "translationCombo"
-            chromeMinimumWidth: Theme.dp(180)
-            readonly property list<var> options: [
-                { title: I18n.t("Không dịch", "Off"), iconName: "block" },
-                { title: I18n.t("Tiếng Việt", "Vietnamese"), iconName: "lang_vi" },
-                { title: I18n.t("Tiếng Anh", "English"), iconName: "lang_en" },
-                { title: I18n.t("Tiếng Trung (giản thể)", "Chinese (Simplified)"), iconName: "lang_zh_cn" },
-                { title: I18n.t("Tiếng Trung (phồn thể)", "Chinese (Traditional)"), iconName: "lang_zh_tw" },
-                { title: I18n.t("Tiếng Nhật", "Japanese"), iconName: "lang_ja" },
-                { title: I18n.t("Tiếng Hàn", "Korean"), iconName: "lang_ko" },
-                { title: I18n.t("Tiếng Thái", "Thai"), iconName: "lang_th" },
-                { title: I18n.t("Tiếng Lào", "Lao"), iconName: "lang_lo" },
-                { title: I18n.t("Tiếng Khmer", "Khmer"), iconName: "lang_km" },
-                { title: I18n.t("Tiếng Pháp", "French"), iconName: "lang_fr" },
-                { title: I18n.t("Tiếng Đức", "German"), iconName: "lang_de" },
-                { title: I18n.t("Tiếng Nga", "Russian"), iconName: "lang_ru" }
-            ]
-            model: translationCombo.options
-            textRole: "title"
-            iconRole: "iconName"
-            currentIndex: !ZaloClient.translator.enabled ? 0 : ZaloClient.translator.targetLanguages.indexOf(ZaloClient.translator.targetLanguage) + 1
-            onActivated: function(idx: int): void {
-                if (idx === 0) {
-                    ZaloClient.translator.enabled = false;
-                    return;
+                        MouseArea {
+                            id: reactionOptMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: ZaloClient.settings.defaultReaction = reactionOption.reactionKey
+                        }
+                    }
                 }
-                ZaloClient.translator.targetLanguage = ZaloClient.translator.targetLanguages[idx - 1];
-                ZaloClient.translator.enabled = true;
+
+                Rectangle {
+                    id: moreReactionTile
+                    objectName: "defaultReactionMoreTile"
+                    width: defaultEmojiRow.slotSize
+                    height: defaultEmojiRow.slotSize
+                    radius: width / 2
+                    color: ZaloClient.settings.defaultReactionIsCustom ? Theme.zaloBlueLight
+                                    : (moreReactionMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.cardBackgroundColor)
+                    border.width: ZaloClient.settings.defaultReactionIsCustom ? 2 : 1
+                    border.color: ZaloClient.settings.defaultReactionIsCustom ? Theme.zaloBlue : ThemeManager.borderColor
+
+                    ZIcon {
+                        anchors.centerIn: parent
+                        visible: !ZaloClient.settings.defaultReactionIsCustom
+                        name: "sticker"
+                        size: Math.round(defaultEmojiRow.slotSize * 0.5)
+                        color: ThemeManager.iconColor
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        visible: ZaloClient.settings.defaultReactionIsCustom
+                        text: ZaloClient.settings.defaultReactionEmoji
+                        textFormat: Text.PlainText
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Math.round(defaultEmojiRow.slotSize * 0.6)
+                        renderType: Text.NativeRendering
+                    }
+
+                    MouseArea {
+                        id: moreReactionMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: moreReactionPopup.open()
+                    }
+
+                    ZPopup {
+                        id: moreReactionPopup
+                        parent: moreReactionTile
+                        x: moreReactionTile.width - moreReactionPopup.width
+                        y: moreReactionTile.height + Theme.dp(6)
+                        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+
+                        Flow {
+                            width: Theme.dp(6 * 38)
+                            spacing: Theme.dp(4)
+
+                            Repeater {
+                                model: VariantRowModel { rows: ZaloClient.reactionList() }
+                                delegate: Rectangle {
+                                    id: allReactionOption
+                                    required property string key
+                                    required property string emoji
+                                    width: Theme.dp(34)
+                                    height: Theme.dp(34)
+                                    radius: width / 2
+                                    color: allReactionMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.cardBackgroundColor
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: allReactionOption.emoji
+                                        textFormat: Text.PlainText
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontTitleLarge
+                                        renderType: Text.NativeRendering
+                                    }
+
+                                    MouseArea {
+                                        id: allReactionMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: { ZaloClient.settings.defaultReaction = allReactionOption.key; moreReactionPopup.close(); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        SettingsRow {
+            id: messageLayoutRow
+            grouped: true
+            objectName: "messageLayoutRow"
+            title: I18n.t("Giao diện nhắn tin", "Message layout")
+            subtitle: ZaloClient.settings.ownMessageSide === "right"
+                ? I18n.t("Tin của bạn bên phải, tin của người khác bên trái", "Your messages on the right, others' messages on the left")
+                : I18n.t("Tất cả tin nhắn nằm một hàng bên trái", "All messages sit in one column on the left")
+
+            readonly property real optionWidth: Math.min(Theme.dp(110), (messageLayoutRow.width - Theme.dp(36)) / 2)
+
+            Row {
+                spacing: Theme.dp(8)
+
+                SettingsSegmentedOption {
+                    objectName: "ownSideRightOption"
+                    width: messageLayoutRow.optionWidth
+                    label: I18n.t("2 hàng", "2 rows")
+                    selected: ZaloClient.settings.ownMessageSide === "right"
+                    onChosen: ZaloClient.settings.ownMessageSide = "right"
+                }
+
+                SettingsSegmentedOption {
+                    objectName: "ownSideLeftOption"
+                    width: messageLayoutRow.optionWidth
+                    label: I18n.t("1 hàng", "1 row")
+                    selected: ZaloClient.settings.ownMessageSide === "left"
+                    onChosen: ZaloClient.settings.ownMessageSide = "left"
+                }
+            }
+        }
+
+        SettingsRow {
+            grouped: true
+            id: sendKeyRow
+            objectName: "sendKeyRow"
+            title: I18n.t("Phím gửi", "Send key")
+            subtitle: ZaloClient.settings.sendKey === "ctrlEnter"
+                ? I18n.t("Ctrl+Enter gửi tin nhắn, Enter xuống dòng", "Ctrl+Enter sends the message, Enter starts a new line")
+                : I18n.t("Enter gửi tin nhắn, Shift+Enter xuống dòng", "Enter sends the message, Shift+Enter starts a new line")
+
+            readonly property real optionWidth: Math.min(Theme.dp(110), (sendKeyRow.width - Theme.dp(36)) / 2)
+
+            Row {
+                spacing: Theme.dp(8)
+
+                SettingsSegmentedOption {
+                    objectName: "sendKeyEnterOption"
+                    width: sendKeyRow.optionWidth
+                    label: "Enter"
+                    selected: ZaloClient.settings.sendKey === "enter"
+                    onChosen: ZaloClient.settings.sendKey = "enter"
+                }
+
+                SettingsSegmentedOption {
+                    objectName: "sendKeyCtrlEnterOption"
+                    width: sendKeyRow.optionWidth
+                    label: "Ctrl+Enter"
+                    selected: ZaloClient.settings.sendKey === "ctrlEnter"
+                    onChosen: ZaloClient.settings.sendKey = "ctrlEnter"
+                }
+            }
+        }
+
+        SettingsRow {
+            grouped: true
+            objectName: "mapProviderRow"
+            title: I18n.t("Bản đồ mặc định", "Default map")
+            subtitle: I18n.t("Dịch vụ mở khi nhấn vào tin nhắn vị trí",
+                         "Service opened when clicking a shared location")
+
+            ZComboBox {
+                id: mapProviderCombo
+                objectName: "mapProviderCombo"
+                chromeMinimumWidth: Theme.dp(180)
+                readonly property list<var> options: [
+                    { provider: "google", title: "Google Maps", iconName: "map_google" },
+                    { provider: "apple", title: "Apple Maps", iconName: "map_apple" },
+                    { provider: "osm", title: "OpenStreetMap", iconName: "map_osm" },
+                    { provider: "here", title: "HERE WeGo", iconName: "map_here" },
+                    { provider: "waze", title: "Waze", iconName: "map_waze" },
+                    { provider: "vietmap", title: "Vietmap", iconName: "map_vietmap" }
+                ]
+                model: mapProviderCombo.options
+                textRole: "title"
+                iconRole: "iconName"
+                currentIndex: {
+                    const cur = ZaloClient.settings.mapProvider;
+                    if (cur === "apple") return 1;
+                    if (cur === "osm") return 2;
+                    if (cur === "here") return 3;
+                    if (cur === "waze") return 4;
+                    if (cur === "vietmap") return 5;
+                    return 0;
+                }
+                onActivated: function(idx: int): void {
+                    if (idx === 1) ZaloClient.settings.mapProvider = "apple";
+                    else if (idx === 2) ZaloClient.settings.mapProvider = "osm";
+                    else if (idx === 3) ZaloClient.settings.mapProvider = "here";
+                    else if (idx === 4) ZaloClient.settings.mapProvider = "waze";
+                    else if (idx === 5) ZaloClient.settings.mapProvider = "vietmap";
+                    else ZaloClient.settings.mapProvider = "google";
+                }
+            }
+        }
+
+        SettingsRow {
+            grouped: true
+            id: translationRow
+            objectName: "translationRow"
+            readonly property string targetName: ZaloClient.translator.languageName(ZaloClient.translator.targetLanguage, I18n.currentLanguage === "en")
+            title: I18n.t("Dịch tin nhắn", "Translate messages")
+            subtitle: ZaloClient.translator.enabled
+                ? I18n.t("Nhấn chuột phải để dịch mọi ngôn ngữ sang " + translationRow.targetName,
+                         "Right-click a message to translate any language to " + translationRow.targetName)
+                : I18n.t("Mục Dịch đang ẩn trong menu chuột phải",
+                         "Translate is hidden from the right-click menu")
+
+            ZComboBox {
+                id: translationCombo
+                objectName: "translationCombo"
+                chromeMinimumWidth: Theme.dp(180)
+                readonly property list<var> options: [
+                    { title: I18n.t("Không dịch", "Off"), iconName: "block" },
+                    { title: I18n.t("Tiếng Việt", "Vietnamese"), iconName: "lang_vi" },
+                    { title: I18n.t("Tiếng Anh", "English"), iconName: "lang_en" },
+                    { title: I18n.t("Tiếng Trung (giản thể)", "Chinese (Simplified)"), iconName: "lang_zh_cn" },
+                    { title: I18n.t("Tiếng Trung (phồn thể)", "Chinese (Traditional)"), iconName: "lang_zh_tw" },
+                    { title: I18n.t("Tiếng Nhật", "Japanese"), iconName: "lang_ja" },
+                    { title: I18n.t("Tiếng Hàn", "Korean"), iconName: "lang_ko" },
+                    { title: I18n.t("Tiếng Thái", "Thai"), iconName: "lang_th" },
+                    { title: I18n.t("Tiếng Lào", "Lao"), iconName: "lang_lo" },
+                    { title: I18n.t("Tiếng Khmer", "Khmer"), iconName: "lang_km" },
+                    { title: I18n.t("Tiếng Pháp", "French"), iconName: "lang_fr" },
+                    { title: I18n.t("Tiếng Đức", "German"), iconName: "lang_de" },
+                    { title: I18n.t("Tiếng Nga", "Russian"), iconName: "lang_ru" }
+                ]
+                model: translationCombo.options
+                textRole: "title"
+                iconRole: "iconName"
+                currentIndex: !ZaloClient.translator.enabled ? 0 : ZaloClient.translator.targetLanguages.indexOf(ZaloClient.translator.targetLanguage) + 1
+                onActivated: function(idx: int): void {
+                    if (idx === 0) {
+                        ZaloClient.translator.enabled = false;
+                        return;
+                    }
+                    ZaloClient.translator.targetLanguage = ZaloClient.translator.targetLanguages[idx - 1];
+                    ZaloClient.translator.enabled = true;
+                }
             }
         }
     }

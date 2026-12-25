@@ -23,6 +23,7 @@ class AppPreferences : public QObject {
     Q_PROPERTY(bool notifyWhileOpen READ notifyWhileOpen WRITE setNotifyWhileOpen NOTIFY notifyWhileOpenChanged FINAL)
     Q_PROPERTY(bool antiPeeking READ antiPeeking WRITE setAntiPeeking NOTIFY antiPeekingChanged FINAL)
     Q_PROPERTY(bool hideStrangers READ hideStrangers WRITE setHideStrangers NOTIFY hideStrangersChanged FINAL)
+    Q_PROPERTY(bool openLastChat READ openLastChat WRITE setOpenLastChat NOTIFY openLastChatChanged FINAL)
     Q_PROPERTY(bool rememberScrollPosition READ rememberScrollPosition WRITE setRememberScrollPosition NOTIFY rememberScrollPositionChanged FINAL)
     Q_PROPERTY(QString ownMessageSide READ ownMessageSide WRITE setOwnMessageSide NOTIFY ownMessageSideChanged FINAL)
     Q_PROPERTY(QString chatBackgroundMode READ chatBackgroundMode WRITE setChatBackgroundMode NOTIFY chatBackgroundModeChanged FINAL)
@@ -73,6 +74,8 @@ public:
     void setAntiPeeking(bool value);
     bool hideStrangers() const { return m_hideStrangers; }
     void setHideStrangers(bool value);
+    bool openLastChat() const { return m_openLastChat; }
+    void setOpenLastChat(bool value);
     bool rememberScrollPosition() const { return m_rememberScrollPosition; }
     void setRememberScrollPosition(bool value);
     QString ownMessageSide() const { return m_ownMessageSide; }
@@ -149,6 +152,7 @@ signals:
     void notifyWhileOpenChanged();
     void antiPeekingChanged();
     void hideStrangersChanged();
+    void openLastChatChanged();
     void rememberScrollPositionChanged();
     void ownMessageSideChanged();
     void chatBackgroundModeChanged();
@@ -190,6 +194,7 @@ private:
     bool m_notifyWhileOpen{false};
     bool m_antiPeeking{false};
     bool m_hideStrangers{false};
+    bool m_openLastChat{false};
     bool m_rememberScrollPosition{true};
     QString m_ownMessageSide{QStringLiteral("right")};
     QString m_chatBackgroundMode{QStringLiteral("none")};

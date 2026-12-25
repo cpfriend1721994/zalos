@@ -6,8 +6,6 @@ import Zalos
 ColumnLayout {
     spacing: 14
 
-    SettingsSectionTitle { text: I18n.t("Thanh hội thoại", "Conversation bar") }
-
     SettingsRow {
         objectName: "convLabelStyleRow"
         title: I18n.t("Hiển thị thẻ phân loại", "Show label tags")
@@ -55,6 +53,14 @@ ColumnLayout {
                          "Keep non-friends out of the main list; still visible in search and Strangers filter")
         checked: ZaloClient.settings.hideStrangers
         onToggled: function(value: bool): void { ZaloClient.settings.hideStrangers = value; }
+    }
+    SettingsToggleRow {
+        objectName: "openLastChatToggle"
+        title: I18n.t("Mở hội thoại lần cuối khi vào ứng dụng", "Open the last chat when the app starts")
+        subtitle: I18n.t("Vào thẳng hội thoại đang xem lần trước thay vì màn hình chào",
+                         "Go straight to the chat you had open last instead of the welcome screen")
+        checked: ZaloClient.settings.openLastChat
+        onToggled: function(value: bool): void { ZaloClient.settings.openLastChat = value; }
     }
     SettingsToggleRow {
         objectName: "rememberScrollToggle"

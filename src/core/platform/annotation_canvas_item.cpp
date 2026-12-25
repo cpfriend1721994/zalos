@@ -553,7 +553,7 @@ void AnnotationCanvasItem::fetchRemoteAndExport(quint64 gen,
                     });
             });
         },
-        [self, gen, action, outputPath, destinationUrl](const QString&) {
+        [self, gen, action, outputPath, destinationUrl](const QString&, QNetworkReply::NetworkError) {
             if (!self) return;
             self->completeExport();
             if (gen != self->m_cancelGen) return;

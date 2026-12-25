@@ -247,18 +247,19 @@ T.ApplicationWindow {
     }
 
     function showAndActivate(): void {
-        if (mainWindow.preHideVisibility === Window.FullScreen) {
+        const minimized = mainWindow.visibility === Window.Minimized;
+        if (!mainWindow.visible && mainWindow.preHideVisibility === Window.FullScreen) {
             mainWindow.showFullScreen();
-        } else if (mainWindow.preHideVisibility === Window.Maximized) {
+        } else if (!mainWindow.visible && mainWindow.preHideVisibility === Window.Maximized) {
             mainWindow.showMaximized();
-        } else if (mainWindow.visibility === Window.Minimized) {
+        } else if (minimized) {
             if (mainWindow.lastShownVisibility === Window.FullScreen)
                 mainWindow.showFullScreen();
             else if (mainWindow.lastShownVisibility === Window.Maximized)
                 mainWindow.showMaximized();
             else
                 mainWindow.showNormal();
-        } else {
+        } else if (!mainWindow.visible) {
             mainWindow.show();
         }
         mainWindow.preHideVisibility = Window.AutomaticVisibility;

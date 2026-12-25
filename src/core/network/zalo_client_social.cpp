@@ -1491,6 +1491,11 @@ void ZaloClient::markMediaBroken(const QString& url) {
     emit brokenMediaChanged();
 }
 
+void ZaloClient::retryFailedImages() {
+    ++m_imageRetryRevision;
+    emit imageRetryRequested();
+}
+
 void ZaloClient::retryMedia(const QString& url) {
     if (!m_brokenMedia.remove(url)) return;
     ++m_brokenMediaRevision;

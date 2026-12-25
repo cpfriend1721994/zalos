@@ -23,7 +23,31 @@ Item {
     readonly property int status: animatedItem && animatedItem.status === Image.Ready ? Image.Ready
                                   : spriteImage.status === Image.Ready ? Image.Ready : stillImage.status
     property int frame: 0
+    property int retryAttempt: 0
+    property bool reloading: false
+    readonly property int retryRevision: ZaloClient.imageRetryRevision
     readonly property real side: Math.min(width, height)
+
+    onStillUrlChanged: root.retryAttempt = 0
+    onRetryRevisionChanged: {
+        root.retryAttempt = 0;
+        if (stillImage.status === Image.Error) root.reload();
+    }
+
+    function reload(): void {
+        root.reloading = true;
+        root.reloading = false;
+    }
+
+    Timer {
+        interval: root.retryAttempt === 0 ? 2000 : (root.retryAttempt === 1 ? 5000 : 15000)
+        running: stillImage.status === Image.Error && root.status !== Image.Ready && root.retryAttempt < 3
+                 && root.visible && UiWindow.showing
+        onTriggered: {
+            root.retryAttempt = root.retryAttempt + 1;
+            root.reload();
+        }
+    }
 
     Rectangle {
         anchors.fill: parent
@@ -36,7 +60,7 @@ Item {
     Image {
         id: stillImage
         anchors.fill: parent
-        source: root.stillUrl
+        source: root.reloading ? "" : root.stillUrl
         asynchronous: true
         cache: true
         fillMode: Image.PreserveAspectFit
@@ -66,7 +90,7 @@ Item {
         visible: root.spriteMode && spriteImage.status === Image.Ready
         Image {
             id: spriteImage
-            source: root.spriteMode ? root.spriteUrl : ""
+            source: root.spriteMode && !root.reloading ? root.spriteUrl : ""
             asynchronous: true
             cache: true
             height: root.side

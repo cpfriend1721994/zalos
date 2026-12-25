@@ -714,6 +714,7 @@ void ZaloClient::setWindowVisible(bool visible) {
 void ZaloClient::setWindowViewing(bool viewing) {
     if (m_windowViewing == viewing) return;
     m_windowViewing = viewing;
+    if (viewing) restoreLastChat();
     if (!viewing || !m_isLoggedIn || m_currentConvId.isEmpty()) return;
     if (m_markedUnread.contains(m_currentConvId)) return;
     if (m_conversationModel->conversation(m_currentConvId).unreadCount > 0) markThreadRead(m_currentConvId);

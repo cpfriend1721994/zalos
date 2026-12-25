@@ -101,6 +101,8 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 - Show who reacted in a small menu right above the reactions, on hover or click.
 - Forward a whole album; view and draw on a waiting picture before sending.
 - Keep tags in single photo captions; less memory in open chats.
+- Simpler settings pages; optionally open the last chat at startup.
+- Reload pictures that failed on a weak network; keep the window size after clicking a notification.
 
 * Thu Dec 24 2026 Zalos Team <dev@zalos.local> - 1.7.2-1
 - Translate photo captions, video captions and link messages.

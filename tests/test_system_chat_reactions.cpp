@@ -303,7 +303,7 @@ private slots:
         ZaloClient client;
         QCOMPARE(client.settings()->defaultReaction(), QStringLiteral("like"));
         QCOMPARE(client.settings()->defaultReactionEmoji(), QStringLiteral("👍"));
-        QCOMPARE(client.settings()->defaultReactionOptions().size(), 12);
+        QCOMPARE(client.settings()->defaultReactionOptions().size(), 5);
 
         QSignalSpy spy(client.settings(), &AppPreferences::defaultReactionChanged);
         client.settings()->setDefaultReaction(QStringLiteral("heart"));

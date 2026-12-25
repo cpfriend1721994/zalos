@@ -424,7 +424,7 @@ void ZaloClient::fetchMyQrImage(const QString& url) {
                 else self->m_myQr->setImage(image);
             });
         },
-        [fail](const QString&) { fail(); });
+        [fail](const QString&, QNetworkReply::NetworkError) { fail(); });
 }
 
 QImage ZaloClient::myQrImage() {

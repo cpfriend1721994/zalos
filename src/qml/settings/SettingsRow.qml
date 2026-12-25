@@ -8,12 +8,23 @@ Rectangle {
     property string title: ""
     property string subtitle: ""
     property string iconName: ""
+    property bool grouped: false
     default property alias trailing: trailingSlot.data
 
     Layout.fillWidth: true
-    implicitHeight: Math.max(Theme.dp(48), settingLayout.implicitHeight + Theme.dp(20))
-    radius: Theme.radiusMedium
-    color: ThemeManager.cardBackgroundColor
+    implicitHeight: settingRow.grouped ? Math.max(Theme.dp(42), settingLayout.implicitHeight + Theme.dp(16))
+                                       : Math.max(Theme.dp(48), settingLayout.implicitHeight + Theme.dp(20))
+    radius: settingRow.grouped ? 0 : Theme.radiusMedium
+    color: settingRow.grouped ? ThemeManager.hoverClearColor : ThemeManager.cardBackgroundColor
+
+    Rectangle {
+        antialiasing: true
+        visible: settingRow.grouped && settingRow.y > 0
+        x: Theme.dp(16)
+        width: Math.max(0, settingRow.width - Theme.dp(28))
+        height: 1
+        color: ThemeManager.dividerColor
+    }
 
     Flow {
         id: settingLayout
@@ -48,7 +59,7 @@ Rectangle {
             ZText {
                 Layout.fillWidth: true
                 text: settingRow.title
-                font.weight: (settingRow.subtitle.length > 0) ? Font.DemiBold : Font.Normal
+                font.weight: settingRow.subtitle.length > 0 && !settingRow.grouped ? Font.DemiBold : Font.Normal
                 wrapMode: Text.WordWrap
             }
             ZText {

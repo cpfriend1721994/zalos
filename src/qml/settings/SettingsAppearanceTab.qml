@@ -534,27 +534,6 @@ ColumnLayout {
         }
     }
 
-    ColumnLayout {
-        objectName: "windowFrameSection"
-        Layout.fillWidth: true
-        spacing: 10
-
-        SettingsToggleRow {
-            objectName: "customWindowFrameRow"
-            title: I18n.t("Dùng khung cửa sổ của Zalos", "Use Zalos window frame")
-            subtitle: I18n.t("Tự vẽ thanh tiêu đề và nút điều khiển cửa sổ, bật nếu thiếu thanh tiêu đề",
-                             "Draw Zalos's own title bar and window controls; enable if the window lacks one")
-            checked: ZaloClient.settings.customWindowFrame
-            onToggled: function(value: bool): void { ZaloClient.settings.customWindowFrame = value; }
-        }
-
-        SettingsRestartCard {
-            visible: ZaloClient.settings.windowFrameRestartRequired
-            message: I18n.t("Cần khởi động lại Zalos để đổi khung cửa sổ",
-                            "Restart Zalos to change the window frame")
-        }
-    }
-
     Rectangle {
         id: scaleCard
         objectName: "interfaceScaleRow"

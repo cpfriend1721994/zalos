@@ -26,7 +26,7 @@ Flow {
     Row {
         id: trailingSlot
         topPadding: Theme.dp(6)
-        rightPadding: Theme.dp(6)
+        rightPadding: Theme.dp(12)
         spacing: Theme.dp(10)
     }
 }

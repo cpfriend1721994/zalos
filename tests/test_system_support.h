@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QThreadPool>
 #include <QTest>
 #include <QGuiApplication>
 #include <QInputMethodEvent>
@@ -178,12 +179,14 @@ inline void systemTestSetup() {
     settings.setValue("auth/userPhone", "");
     settings.remove("settings/closeToTray");
     QString baseDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    QThreadPool::globalInstance()->waitForDone(30000);
     QFile::remove(QDir(baseDir).filePath("offline.db"));
     QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
 }
 
 inline void systemTestPerTest() {
     QString baseDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    QThreadPool::globalInstance()->waitForDone(30000);
     QFile::remove(QDir(baseDir).filePath("offline.db"));
 }
 

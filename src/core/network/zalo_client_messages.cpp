@@ -7,6 +7,7 @@
 #include "network/message_scheduler.h"
 #include "network/zalo_api_client.h"
 #include "offline/media_archive.h"
+#include "platform/app_lock.h"
 #include "platform/desktop_notifications.h"
 #include "platform/sound_engine.h"
 #include <QGuiApplication>
@@ -448,11 +449,31 @@ void ZaloClient::openWelcomeScreen() {
     emit pinnedMessageChanged();
 }
 
+void ZaloClient::rememberLastChat(const QString& id) {
+    if (id.isEmpty()) return;
+    m_lastChatRestorePending = false;
+    if (id == myCloudId() || id == m_lastChatId) return;
+    m_lastChatId = id;
+    if (m_offlineStore && !m_hiddenChats->contains(id)) {
+        m_offlineStore->setMetaValue(QLatin1String(kLastChatMetaKey), id);
+    }
+}
+
+void ZaloClient::restoreLastChat() {
+    if (!m_lastChatRestorePending || !m_windowViewing || (m_appLock && m_appLock->locked())) return;
+    if ((!m_isLoggedIn && !m_isOfflineMode) || !m_offlineStore || m_conversationModel->rowCount() == 0) return;
+    m_lastChatRestorePending = false;
+    if (!m_settings->openLastChat() || !m_currentConvId.isEmpty() || !m_pendingDeepLink.isEmpty()) return;
+    const QString id = m_offlineStore->metaValue(QLatin1String(kLastChatMetaKey));
+    if (id.isEmpty() || m_hiddenChats->contains(id) || !m_conversationModel->contains(id)) return;
+    selectConversation(id, QString(), QString());
+}
+
 void ZaloClient::selectConversation(const QString& id, const QString& name, const QString& avatar) {
     if (id != m_currentConvId) resetHistoryLoading();
     m_currentConvId = id;
     m_conversationModel->setCurrentConversationId(id);
-    if (!id.isEmpty() && id != myCloudId()) m_lastChatId = id;
+    rememberLastChat(id);
     const Models::ConversationItem existing = m_conversationModel->conversation(id);
     const Profile known = isGroupThread(id) ? m_groups.value(id) : m_users.value(id);
     m_currentConvName = !name.isEmpty() ? name : (!existing.name.isEmpty() ? existing.name : known.name);

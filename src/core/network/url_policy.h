@@ -12,6 +12,8 @@ namespace Zalos::Core::Network {
 
 class UrlPolicy {
 public:
+    enum class HostCheck { Allowed, Blocked, Unresolved };
+
     static bool isWebUrl(const QUrl& url);
     static bool isWebUrl(const QString& url);
 
@@ -26,7 +28,7 @@ public:
 
     static bool isPublicAddress(const QHostAddress& address);
     static bool isAllowedRemoteLiteral(const QUrl& url);
-    static void verifyRemoteHost(const QUrl& url, std::function<void(bool allowed)> done);
+    static void verifyRemoteHost(const QUrl& url, std::function<void(HostCheck result)> done);
 };
 
 }

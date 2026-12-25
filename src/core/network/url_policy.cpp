@@ -145,33 +145,33 @@ bool UrlPolicy::isAllowedRemoteLiteral(const QUrl& url) {
     return !isReservedName(host);
 }
 
-void UrlPolicy::verifyRemoteHost(const QUrl& url, std::function<void(bool allowed)> done) {
+void UrlPolicy::verifyRemoteHost(const QUrl& url, std::function<void(HostCheck result)> done) {
     if (!isAllowedRemoteLiteral(url)) {
-        done(false);
+        done(HostCheck::Blocked);
         return;
     }
     QHostAddress literal;
     if (literal.setAddress(url.host())) {
-        done(true);
+        done(HostCheck::Allowed);
         return;
     }
     QObject* context = QCoreApplication::instance();
     if (!context) {
-        done(false);
+        done(HostCheck::Blocked);
         return;
     }
     QHostInfo::lookupHost(url.host(), context, [done](const QHostInfo& info) {
         if (info.error() != QHostInfo::NoError || info.addresses().isEmpty()) {
-            done(false);
+            done(HostCheck::Unresolved);
             return;
         }
         for (const QHostAddress& address : info.addresses()) {
             if (!isPublicAddress(address)) {
-                done(false);
+                done(HostCheck::Blocked);
                 return;
             }
         }
-        done(true);
+        done(HostCheck::Allowed);
     });
 }
 

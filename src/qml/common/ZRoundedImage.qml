@@ -27,6 +27,9 @@ Item {
     property int retryCount: 0
     property int autoRetryAttempt: 0
     property bool loadSlow: false
+    property bool reloading: false
+    property bool failedTransient: false
+    readonly property int retryRevision: ZaloClient.imageRetryRevision
 
     readonly property bool gpu: GraphicsInfo.api !== GraphicsInfo.Software
     readonly property bool ready: (img.status === Image.Ready && TextUtils.urlText(img.source) !== "") || root.animReady
@@ -55,12 +58,22 @@ Item {
         ZaloClient.retryMedia(raw);
         autoRetryTimer.stop();
         root.autoRetryAttempt = 0;
-        img.source = "";
         root.retryCount = root.retryCount + 1;
-        img.source = root.resolvedSource;
+        root.reload();
+    }
+
+    function reload(): void {
+        root.reloading = true;
+        root.reloading = false;
+    }
+
+    onRetryRevisionChanged: {
+        if (!root.failedTransient || img.status !== Image.Error) return;
+        root.retry();
     }
 
     onSourceChanged: {
+        root.failedTransient = false;
         autoRetryTimer.stop();
         root.autoRetryAttempt = 0;
         root.loadSlow = false;
@@ -83,8 +96,7 @@ Item {
             if (root.sourceText === "" || ZaloClient.isMediaTooLarge(root.sourceText)) return;
             ZaloClient.retryMedia(root.sourceText);
             root.autoRetryAttempt = root.autoRetryAttempt + 1;
-            img.source = "";
-            img.source = root.resolvedSource;
+            root.reload();
         }
     }
 
@@ -115,7 +127,7 @@ Item {
     Image {
         id: img
         anchors.fill: parent
-        source: root.resolvedSource
+        source: root.reloading ? "" : root.resolvedSource
         asynchronous: true
         cache: root.cache
         smooth: true
@@ -136,10 +148,11 @@ Item {
                 slowTimer.stop();
                 autoRetryTimer.stop();
                 root.autoRetryAttempt = 0;
+                root.failedTransient = false;
             } else if (status === Image.Error && !root.animReady) {
-                const raw = TextUtils.urlText(root.source);
-                if (root.autoRetryRecent && root.visible && UiWindow.showing
-                        && root.autoRetryAttempt < 3 && raw !== "" && !ZaloClient.isMediaTooLarge(raw)) {
+                root.failedTransient = ZaloClient.isImageFailureTransient(root.sourceText);
+                if ((root.autoRetryRecent || root.failedTransient) && root.visible && UiWindow.showing
+                        && root.autoRetryAttempt < 3 && root.sourceText !== "" && !ZaloClient.isMediaTooLarge(root.sourceText)) {
                     autoRetryTimer.interval = root.autoRetryAttempt === 0 ? 2000 : (root.autoRetryAttempt === 1 ? 5000 : 10000);
                     autoRetryTimer.restart();
                 }

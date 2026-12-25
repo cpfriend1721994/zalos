@@ -80,6 +80,7 @@ void AppPreferences::load() {
     m_notifyWhileOpen = flag("settings/notifyWhileOpen", false);
     m_antiPeeking = flag("settings/antiPeeking", false);
     m_hideStrangers = flag("settings/hideStrangers", false);
+    m_openLastChat = flag("settings/openLastChat", false);
     m_rememberScrollPosition = flag("settings/rememberScrollPosition", true);
     m_ownMessageSide = choice("settings/ownMessageSide", kMessageSides);
     m_showLabelFolders = flag("settings/showLabelFolders", false);
@@ -148,6 +149,10 @@ void AppPreferences::setAntiPeeking(bool value) {
 
 void AppPreferences::setHideStrangers(bool value) {
     assign(m_hideStrangers, value, "settings/hideStrangers", &AppPreferences::hideStrangersChanged);
+}
+
+void AppPreferences::setOpenLastChat(bool value) {
+    assign(m_openLastChat, value, "settings/openLastChat", &AppPreferences::openLastChatChanged);
 }
 
 void AppPreferences::setRememberScrollPosition(bool value) {
@@ -323,8 +328,7 @@ QVariantList AppPreferences::defaultReactionPickerRows() const {
 
 QVariantList AppPreferences::defaultReactionOptions() const {
     static constexpr const char* kCuratedKeys[] = {
-        "like", "heart", "haha", "wow", "cry", "angry",
-        "ok", "thanks", "love", "kiss", "handclap", "peace"
+        "like", "heart", "haha", "cool", "tears_of_joy"
     };
     QVariantList list;
     for (const char* k : kCuratedKeys) {

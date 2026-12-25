@@ -387,6 +387,85 @@ private slots:
         QCOMPARE(client.settings()->rememberScrollPosition(), false);
         QTRY_COMPARE(remember->property("checked").toBool(), false);
         client.settings()->setRememberScrollPosition(true);
+        auto* openLast = tab->findChild<QQuickItem*>(QStringLiteral("openLastChatToggle"));
+        QVERIFY(openLast);
+        QTRY_VERIFY(strangers->y() < openLast->y() && openLast->y() < remember->y());
+        QCOMPARE(client.settings()->openLastChat(), false);
+        QVERIFY(QMetaObject::invokeMethod(openLast, "toggled", Q_ARG(bool, true)));
+        QCOMPARE(client.settings()->openLastChat(), true);
+        QTRY_COMPARE(openLast->property("checked").toBool(), true);
+        client.settings()->setOpenLastChat(false);
+    }
+
+    void testOpenLastChatAtStartup() {
+        const QString owner = QStringLiteral("u-last-owner");
+        const QString first = QStringLiteral("u-last-a");
+        const QString second = QStringLiteral("u-last-b");
+        {
+            ZaloOfflineStore store;
+            store.clearCache();
+            store.bindOwner(owner);
+            for (const QString& id : {first, second}) {
+                ConversationItem conv;
+                conv.id = id;
+                conv.name = id;
+                store.saveConversation(conv);
+            }
+        }
+        {
+            ZaloClient client;
+            client.setLoggedInForTesting(true);
+            client.setMyUidForTesting(owner);
+            QVERIFY(client.openOfflineCacheForTesting(owner));
+            client.selectConversation(first, first, QString());
+            client.selectConversation(second, second, QString());
+            client.openWelcomeScreen();
+        }
+        const auto startup = [&owner](ZaloClient& client) {
+            client.setWindowViewing(false);
+            client.setMyUidForTesting(owner);
+            client.openOfflineCacheForTesting(owner);
+            client.setLoggedInForTesting(true);
+            QCoreApplication::processEvents();
+        };
+        {
+            ZaloClient client;
+            startup(client);
+            client.setWindowViewing(true);
+            QCOMPARE(client.currentConversationId(), QString());
+            client.settings()->setOpenLastChat(true);
+            client.setWindowViewing(false);
+            client.setWindowViewing(true);
+            QCOMPARE(client.currentConversationId(), QString());
+        }
+        {
+            ZaloClient client;
+            startup(client);
+            QCOMPARE(client.currentConversationId(), QString());
+            client.setWindowViewing(true);
+            QCOMPARE(client.currentConversationId(), second);
+            client.openWelcomeScreen();
+            client.setWindowViewing(false);
+            client.setWindowViewing(true);
+            QCOMPARE(client.currentConversationId(), QString());
+        }
+        {
+            ZaloClient client;
+            startup(client);
+            client.selectConversation(first, first, QString());
+            client.setWindowViewing(true);
+            QCOMPARE(client.currentConversationId(), first);
+        }
+        {
+            ZaloClient client;
+            startup(client);
+            client.setHiddenThreadsForTesting({first});
+            client.setWindowViewing(true);
+            QCOMPARE(client.currentConversationId(), QString());
+            client.setHiddenThreadsForTesting({});
+            client.settings()->setOpenLastChat(false);
+            client.offlineStore()->clearCache();
+        }
     }
 
     void testSidebarTypeFilterStranger() {

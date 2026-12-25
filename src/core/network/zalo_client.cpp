@@ -423,6 +423,8 @@ void ZaloClient::wireServices() {
     m_appLock = new Platform::AppLock(this);
     connect(m_appLock, &Platform::AppLock::lockedChanged, this, &ZaloClient::flushPendingDeepLink);
     connect(this, &ZaloClient::loginStateChanged, this, &ZaloClient::flushPendingDeepLink, Qt::QueuedConnection);
+    connect(m_appLock, &Platform::AppLock::lockedChanged, this, &ZaloClient::restoreLastChat, Qt::QueuedConnection);
+    connect(this, &ZaloClient::loginStateChanged, this, &ZaloClient::restoreLastChat, Qt::QueuedConnection);
     m_updates = new UpdateController([this](const QString& vi, const QString& en) { return L(vi, en); }, this);
     m_pendingDeleteTimer = new QTimer(this);
     m_pendingDeleteTimer->setSingleShot(true);
@@ -652,6 +654,9 @@ void ZaloClient::wireSocialServices() {
                                  [this](const QString& error) { return friendlyError(error); }});
         connect(m_hiddenChats, &HiddenChats::threadsChanged, this, [this]() {
             m_conversationModel->setHiddenThreads(m_hiddenChats->threads());
+            if (m_offlineStore && m_hiddenChats->contains(m_offlineStore->metaValue(QLatin1String(kLastChatMetaKey)))) {
+                m_offlineStore->setMetaValue(QLatin1String(kLastChatMetaKey), QString());
+            }
             emit conversationFlagsChanged();
             emit notificationSourcesChanged();
         });
@@ -992,6 +997,7 @@ void ZaloClient::wireRealtimeTimers(ZaloSession* session) {
         if (connected && m_realtimeWasUp) resyncAfterReconnect();
         if (connected) m_realtimeWasUp = true;
         if (connected) scheduleReadPointSync();
+        if (connected) retryFailedImages();
         if (connected && !m_brokenMedia.isEmpty()) {
             m_brokenMedia.clear();
             ++m_brokenMediaRevision;
@@ -1049,6 +1055,7 @@ void ZaloClient::startLogin() {
         if (loadOfflineCache()) {
             m_isOfflineMode = true;
             emit offlineModeChanged();
+            QMetaObject::invokeMethod(this, &ZaloClient::restoreLastChat, Qt::QueuedConnection);
         }
         emit restoringSessionChanged();
     } else {
@@ -1283,6 +1290,7 @@ void ZaloClient::watchConnectivity() {
     m_reconnectProbeTimer->setInterval(2000);
     connect(m_reconnectProbeTimer, &QTimer::timeout, this, [this]() {
         if (!m_isLoggedIn && !m_restoringSession) return;
+        retryFailedImages();
         syncOfflineData();
     });
     if (QNetworkInformation::loadBackendByFeatures(QNetworkInformation::Feature::Reachability)) {
@@ -1472,6 +1480,8 @@ void ZaloClient::logout(bool clearMedia) {
     m_ui->reset();
     m_currentConvId.clear();
     m_lastChatId.clear();
+    m_lastChatRestorePending = false;
+    if (m_offlineStore) m_offlineStore->setMetaValue(QLatin1String(kLastChatMetaKey), QString());
     m_currentConvName.clear();
     m_currentConvAvatar.clear();
     m_users.clear();
@@ -2243,7 +2253,7 @@ void ZaloClient::resolveQrProfileLink(const QString& url) {
             }
             self->runDeepLink(next);
         },
-        [fail](const QString&) { fail(); });
+        [fail](const QString&, QNetworkReply::NetworkError) { fail(); });
 }
 
 void ZaloClient::openUserFromLookup(bool ok, const QJsonValue& data, int code, bool openChat, bool byPhone) {

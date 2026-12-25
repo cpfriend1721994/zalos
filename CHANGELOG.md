@@ -13,15 +13,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Forward a Whole Album:** the forward button next to a group of pictures now sends all of them. The right-click menu keeps "Chuyển tiếp" for the one picture and adds "Chuyển tiếp tất cả N ảnh".
 - **Look at a Picture Before Sending:** click a picture waiting in the message box to view it full size. You can draw on it, and "Thêm vào tin nhắn" replaces the waiting picture with the drawn one.
+- **Open the Last Chat at Startup:** Settings → "Hội thoại" has a new option, off by default, to start in the chat you had open last instead of the welcome screen.
 
 ### Changed
 
 - **See Who Reacted in Place:** hovering or clicking the reactions on a message now opens a small menu right above them, like the bar for choosing a reaction, instead of a window in the middle of the chat. It closes when the pointer leaves or the chat scrolls.
 - **Sending Shows Your Message:** sending or replying while reading older messages now takes the chat to the newest message. Messages from others, or sent from your phone, still leave you where you are.
+- **Simpler General Settings:** Settings → "Cài đặt chung" now groups its options into three short cards without the extra descriptions. Options that would do nothing yet stay hidden until they apply. "Dùng khung cửa sổ của Zalos" moved here from the appearance page. "Thanh hội thoại" is now called "Hội thoại". The "Trò chuyện" and "Về ứng dụng" pages are tidier too, and the message box previews show the quick emoji you pick. The quick emoji setting now offers five common ones and a button for the rest.
 
 ### Fixed
 
 - **Tags in Photo Captions:** sending one photo to a group with a caption that tags someone no longer loses the tag.
+- **Pictures Missing After Starting on a Weak Network:** avatars, group avatars, photos and stickers that failed to load are now tried again automatically, and right away when the connection returns.
+- **Window Shrinking After a Notification:** clicking a notification, such as a friend request, no longer shrinks a maximized or full-screen window.
 
 ### Optimized
 

@@ -48,15 +48,19 @@ QNetworkAccessManager* GuardedNetworkAccessManagerFactory::create(QObject* paren
 
 void startGuardedGet(const GuardedFetchFn& fetch, const QUrl& url, int hop,
                      std::function<void(QNetworkReply*)> onReply,
-                     std::function<void(const QString&)> onError) {
-    UrlPolicy::verifyRemoteHost(url, [fetch, url, hop, onReply, onError](bool allowed) {
-        if (!allowed) {
-            onError(QStringLiteral("blocked_remote_address"));
+                     std::function<void(const QString&, QNetworkReply::NetworkError)> onError) {
+    UrlPolicy::verifyRemoteHost(url, [fetch, url, hop, onReply, onError](UrlPolicy::HostCheck result) {
+        if (result == UrlPolicy::HostCheck::Unresolved) {
+            onError(QStringLiteral("host_not_found"), QNetworkReply::HostNotFoundError);
+            return;
+        }
+        if (result != UrlPolicy::HostCheck::Allowed) {
+            onError(QStringLiteral("blocked_remote_address"), QNetworkReply::ContentAccessDenied);
             return;
         }
         QNetworkReply* reply = fetch(url);
         if (!reply) {
-            onError(QStringLiteral("unsupported_url"));
+            onError(QStringLiteral("unsupported_url"), QNetworkReply::ProtocolUnknownError);
             return;
         }
         auto decided = std::make_shared<bool>(false);
@@ -72,11 +76,11 @@ void startGuardedGet(const GuardedFetchFn& fetch, const QUrl& url, int hop,
             reply->abort();
             reply->deleteLater();
             if (hop >= kMaxRedirectHops) {
-                onError(QStringLiteral("too_many_redirects"));
+                onError(QStringLiteral("too_many_redirects"), QNetworkReply::ContentAccessDenied);
                 return;
             }
             if (!UrlPolicy::isWebUrl(next)) {
-                onError(QStringLiteral("unsupported_url"));
+                onError(QStringLiteral("unsupported_url"), QNetworkReply::ProtocolUnknownError);
                 return;
             }
             startGuardedGet(fetch, next, hop + 1, onReply, onError);
@@ -85,8 +89,9 @@ void startGuardedGet(const GuardedFetchFn& fetch, const QUrl& url, int hop,
             if (*decided) return;
             *decided = true;
             const QString error = reply->errorString();
+            const QNetworkReply::NetworkError code = reply->error();
             reply->deleteLater();
-            onError(error);
+            onError(error, code);
         });
     });
 }

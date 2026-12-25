@@ -7,8 +7,6 @@ ColumnLayout {
     id: aboutTab
     spacing: 16
 
-    SettingsSectionTitle { text: I18n.t("Về ứng dụng", "About Zalos") }
-
     Rectangle {
         id: aboutHeaderCard
         Layout.fillWidth: true

@@ -67,13 +67,37 @@ private slots:
         const qreal tileRight = rightEdge(QStringLiteral("backgroundCustomTile"));
         for (const auto* name : {"composerClassicOption", "ownSideLeftOption", "sendKeyCtrlEnterOption", "mapProviderCombo", "translationCombo"})
             QVERIFY2(qAbs(rightEdge(QString::fromLatin1(name)) - tileRight) <= 1.0, name);
+        QQuickItem* optionsGroup = find(QStringLiteral("chatOptionsGroup"));
+        QVERIFY(optionsGroup != nullptr);
+        for (const auto* name : {"defaultReactionRow", "messageLayoutRow", "sendKeyRow", "mapProviderRow", "translationRow"}) {
+            QQuickItem* row = find(QString::fromLatin1(name));
+            QVERIFY2(row != nullptr && optionsGroup->isAncestorOf(row) && row->property("grouped").toBool(), name);
+        }
+        for (const auto* name : {"ownSideRightOption", "ownSideLeftOption", "sendKeyEnterOption", "sendKeyCtrlEnterOption"})
+            QVERIFY2(find(QString::fromLatin1(name))->width() >= 80, name);
+        QVERIFY(rightEdge(QStringLiteral("ownSideRightOption")) <= find(QStringLiteral("ownSideLeftOption"))->mapToScene(QPointF(0, 0)).x());
         QQuickItem* moreTile = find(QStringLiteral("defaultReactionMoreTile"));
         QQuickItem* backgroundRow = find(QStringLiteral("chatBackgroundRow"));
         QVERIFY(moreTile != nullptr);
         const qreal emojiRight = moreTile->mapToScene(QPointF(moreTile->width(), 0)).x();
-        const qreal contentRight = backgroundRow->mapToScene(QPointF(backgroundRow->width(), 0)).x();
-        QVERIFY2(qAbs(emojiRight - contentRight) <= 1.0,
-                 qPrintable(QStringLiteral("emoji right %1 vs content right %2").arg(emojiRight).arg(contentRight)));
+        QVERIFY2(qAbs(emojiRight - tileRight) <= 1.0, qPrintable(QStringLiteral("emoji right %1 vs tiles %2").arg(emojiRight).arg(tileRight)));
+        QVERIFY(backgroundRow->mapToScene(QPointF(0, 0)).y() < moreTile->mapToScene(QPointF(0, 0)).y());
+        QVERIFY(moreTile->mapToScene(QPointF(0, 0)).y() < sceneY(QStringLiteral("messageLayoutRow")));
+        QQuickItem* reactionRow = find(QStringLiteral("defaultReactionRow"));
+        QVERIFY(reactionRow->isAncestorOf(moreTile));
+        QVERIFY2(reactionRow->height() <= find(QStringLiteral("messageLayoutRow"))->height() + 1, "the emoji options must share the title's line");
+
+        const QString savedReaction = client.settings()->defaultReaction();
+        for (const QString& key : {QStringLiteral("heart"), QStringLiteral("peace")}) {
+            client.settings()->setDefaultReaction(key);
+            QCOMPARE(client.settings()->defaultReaction(), key);
+            QCOMPARE(client.settings()->defaultReactionIsCustom(), key == QLatin1String("peace"));
+            const QString emoji = client.settings()->defaultReactionEmoji();
+            QVERIFY(!emoji.isEmpty());
+            QCOMPARE(find(QStringLiteral("compactQuickEmoji"))->property("text").toString(), emoji);
+            QCOMPARE(find(QStringLiteral("classicQuickEmoji"))->property("text").toString(), emoji);
+        }
+        client.settings()->setDefaultReaction(savedReaction);
 
         const QString savedSide = client.settings()->ownMessageSide();
         client.settings()->setOwnMessageSide(QStringLiteral("left"));
@@ -215,6 +239,24 @@ private slots:
         TestSupport::waitForUiSettled(window, 400);
         QVERIFY(find("downloadFolderRow") != nullptr && find("recordingsFolderRow") != nullptr);
         QVERIFY(find("openDownloadsButton") != nullptr);
+        QVERIFY(find("closeToTrayToggle") != nullptr && !find("closeToTrayToggle")->isVisible());
+        client.setTrayAvailableForTesting(1);
+        QTRY_VERIFY(find("closeToTrayToggle")->isVisible() && find("trayMonochromeToggle")->isVisible());
+        QCOMPARE(find("startHiddenToggle")->isVisible(), client.autostart()->enabled());
+        const bool savedClose = client.settings()->closeToTray();
+        QMetaObject::invokeMethod(find("closeToTrayToggle"), "toggled", Q_ARG(bool, !savedClose));
+        QCOMPARE(client.settings()->closeToTray(), !savedClose);
+        client.settings()->setCloseToTray(savedClose);
+        const bool savedFrame = client.settings()->customWindowFrame();
+        QVERIFY(!find("generalRestartCard")->isVisible());
+        QMetaObject::invokeMethod(find("customWindowFrameRow"), "toggled", Q_ARG(bool, !savedFrame));
+        QCOMPARE(client.settings()->customWindowFrame(), !savedFrame);
+        QTRY_VERIFY(find("generalRestartCard")->isVisible());
+        client.settings()->setCustomWindowFrame(savedFrame);
+        QTRY_VERIFY(!find("generalRestartCard")->isVisible());
+        for (const char* row : {"languageRow", "autostartToggle", "closeToTrayToggle", "trayMonochromeToggle", "customWindowFrameRow", "recordingsFolderRow"})
+            QVERIFY2(find(row)->property("subtitle").toString().isEmpty(), row);
+        TestSupport::waitForUiSettled(window, 300);
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_general_folders.png"));
 
         archive->setAutoSaveVideos(savedVideos);
@@ -671,6 +713,7 @@ private slots:
             client.render()->setHardwareAcceleration(false);
         });
         client.setLoggedInForTesting(true);
+        client.setTrayAvailableForTesting(1);
         QQmlApplicationEngine engine;
         engine.addImageProvider("avatar", new AvatarImageProvider);
         engine.addImageProvider("media", new AvatarImageProvider(false));

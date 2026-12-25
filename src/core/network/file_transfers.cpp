@@ -158,7 +158,7 @@ void FileTransfers::fetchRemoteBytes(const QUrl& u, std::function<void(const QBy
                 done(reply->readAll(), QString());
             });
         },
-        [guard, done](const QString& error) {
+        [guard, done](const QString& error, QNetworkReply::NetworkError) {
             if (guard) done({}, error);
         });
 }
@@ -544,7 +544,7 @@ FileTransfers::Canceller FileTransfers::download(const QString& url, const QStri
                 done(out->commit() ? QString() : QStringLiteral("local_file_error"));
             });
         },
-        [guard, out, cancelled, done](const QString& error) {
+        [guard, out, cancelled, done](const QString& error, QNetworkReply::NetworkError) {
             out->cancelWriting();
             if (guard) done(*cancelled ? kDownloadCancelled : error);
         });

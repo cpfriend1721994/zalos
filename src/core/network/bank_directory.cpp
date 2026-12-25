@@ -199,7 +199,7 @@ void BankDirectory::fetchLogo(int bin, const QUrl& url) {
                 emit guard->changed();
             });
         },
-        [guard, bin](const QString&) {
+        [guard, bin](const QString&, QNetworkReply::NetworkError) {
             if (guard) guard->m_logoPending.remove(bin);
         });
 }

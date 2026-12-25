@@ -160,11 +160,12 @@ private slots:
             QMetaObject::invokeMethod(second, "chosen");
             QCOMPARE(first->property("selected").toBool(), false);
             QCOMPARE(second->property("selected").toBool(), true);
-            const QString secondHint = row->property("hint").toString();
+            const QString secondHint = row->property("subtitle").toString();
+            QVERIFY(!secondHint.isEmpty());
             QMetaObject::invokeMethod(first, "chosen");
             QCOMPARE(first->property("selected").toBool(), true);
             QCOMPARE(second->property("selected").toBool(), false);
-            QVERIFY(row->property("hint").toString() != secondHint);
+            QVERIFY(row->property("subtitle").toString() != secondHint);
         };
         checkTilePair(QStringLiteral("ownSideRightOption"), QStringLiteral("ownSideLeftOption"), QStringLiteral("messageLayoutRow"));
         QCOMPARE(client.settings()->ownMessageSide(), QStringLiteral("right"));

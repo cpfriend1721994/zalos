@@ -29,7 +29,12 @@ Item {
     property bool retrying: false
     property bool reloading: false
     property int retryAttempt: 0
+    readonly property int retryRevision: ZaloClient.imageRetryRevision
 
+    onRetryRevisionChanged: {
+        root.retryAttempt = 0;
+        if (root.retrying) root.reload();
+    }
     onMemberAvatarsChanged: compositeMembers.assign(root.memberAvatars, root.memberCount)
     onMemberCountChanged: compositeMembers.assign(root.memberAvatars, root.memberCount)
     onAvatarUrlChanged: {
@@ -46,7 +51,7 @@ Item {
     }
 
     readonly property bool hasImage: avatarImage.status === Image.Ready
-    readonly property bool imagePending: root.avatarUrl !== "" && (root.retrying || avatarImage.status === Image.Loading || avatarImage.status === Image.Null)
+    readonly property bool imagePending: root.avatarUrl !== "" && root.retryAttempt < 2 && (root.retrying || avatarImage.status === Image.Loading || avatarImage.status === Image.Null)
     readonly property bool showFallback: !root.imagePending && !root.hasImage
     readonly property bool isMyDocs: !root.isGroup && root.name === "My Documents"
     readonly property bool unnamed: root.name === "" || TextUtils.isPlaceholderName(root.name)
@@ -74,6 +79,21 @@ Item {
         return TextUtils.avatarInitials(text);
     }
 
+    function reload(): void {
+        retryTimer.stop();
+        root.reloading = true;
+        root.reloading = false;
+    }
+
+    function scheduleRetry(): void {
+        root.retrying = true;
+        if (retryTimer.running || root.retryAttempt >= 5) return;
+        retryTimer.interval = root.retryAttempt === 0 ? 2000
+                              : (root.retryAttempt === 1 ? 5000
+                                 : (root.retryAttempt === 2 ? 15000 : 30000));
+        retryTimer.start();
+    }
+
     Timer {
         id: slowTimer
         interval: 120
@@ -85,10 +105,9 @@ Item {
     Timer {
         id: retryTimer
         onTriggered: {
-            if (root.avatarUrl === "" || avatarImage.status !== Image.Error) return;
+            if (!root.retrying || (!root.composite && avatarImage.status !== Image.Error)) return;
             root.retryAttempt = root.retryAttempt + 1;
-            root.reloading = true;
-            root.reloading = false;
+            root.reload();
         }
     }
 
@@ -148,12 +167,7 @@ Item {
                 root.retrying = transientFailure;
                 if (transientFailure) {
                     root.loadSlow = true;
-                    if (root.retryAttempt < 5) {
-                        retryTimer.interval = root.retryAttempt === 0 ? 2000
-                                              : (root.retryAttempt === 1 ? 5000
-                                                 : (root.retryAttempt === 2 ? 15000 : 30000));
-                        retryTimer.restart();
-                    }
+                    root.scheduleRetry();
                 }
             }
         }
@@ -253,7 +267,8 @@ Item {
                 width: compositeBox.cell
                 height: compositeBox.cell
                 readonly property bool unnamed: memberCell.modelData.unnamed
-                readonly property bool pending: memberCell.modelData.hasAvatar && (memberImage.status === Image.Loading || memberImage.status === Image.Null)
+                property bool failed: false
+                readonly property bool pending: memberCell.modelData.hasAvatar && !memberCell.failed && (memberImage.status === Image.Loading || memberImage.status === Image.Null)
                 radius: width / 2
                 color: memberCell.pending ? root.placeholderColor
                        : memberCell.unnamed ? (ThemeManager.isDarkMode ? "#4A5361" : "#B8C1CC")
@@ -285,9 +300,17 @@ Item {
                     smooth: true
                     sourceSize.width: compositeBox.cell
                     sourceSize.height: compositeBox.cell
-                    source: memberCell.modelData.hasAvatar
+                    source: memberCell.modelData.hasAvatar && !(memberCell.failed && root.reloading)
                             ? "image://avatar/" + TextUtils.urlEncode(memberCell.modelData.avatar) : ""
                     visible: status === Image.Ready
+                    onStatusChanged: {
+                        if (memberImage.status === Image.Ready) {
+                            memberCell.failed = false;
+                        } else if (memberImage.status === Image.Error) {
+                            memberCell.failed = ZaloClient.isImageFailureTransient(memberCell.modelData.avatar);
+                            if (memberCell.failed) root.scheduleRetry();
+                        }
+                    }
                 }
             }
         }

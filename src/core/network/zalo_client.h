@@ -202,6 +202,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(int pendingDeleteCount READ pendingDeleteCount NOTIFY pendingDeleteChanged FINAL)
     Q_PROPERTY(QString pendingRecallMessage READ pendingRecallMessage NOTIFY pendingRecallChanged FINAL)
     Q_PROPERTY(int composerUrgency READ composerUrgency WRITE setComposerUrgency NOTIFY composerUrgencyChanged FINAL)
+    Q_PROPERTY(int imageRetryRevision READ imageRetryRevision NOTIFY imageRetryRequested FINAL)
     Q_PROPERTY(int brokenMediaRevision READ brokenMediaRevision NOTIFY brokenMediaChanged FINAL)
     Q_PROPERTY(int stickerRevision READ stickerRevision NOTIFY stickerRevisionChanged FINAL)
     Q_PROPERTY(bool isIncomingCallActive READ isIncomingCallActive NOTIFY incomingCallStateChanged FINAL)
@@ -774,6 +775,8 @@ public:
     Q_INVOKABLE void noteMediaFailure(const QString& url);
     Q_INVOKABLE bool isImageFailureTransient(const QString& url) const;
     Q_INVOKABLE void retryMedia(const QString& url);
+    int imageRetryRevision() const { return m_imageRetryRevision; }
+    void retryFailedImages();
     int brokenMediaRevision() const { return m_brokenMediaRevision; }
     Q_INVOKABLE QVariantMap reactionDetails(const QString& msgId) const;
     Q_INVOKABLE void removeMyReaction(const QString& msgId);
@@ -928,6 +931,7 @@ signals:
     void composerSendHintChanged();
     void connectionStateChanged(bool connected);
     void stickerRevisionChanged();
+    void imageRetryRequested();
     void brokenMediaChanged();
     void mediaTooLargeChanged(const QString& url);
     void revealRequested(const QString& msgId);
@@ -999,6 +1003,8 @@ private:
     void resolveQrProfileLink(const QString& url);
     void fetchMyQrImage(const QString& url);
     void flushPendingDeepLink();
+    void rememberLastChat(const QString& id);
+    void restoreLastChat();
     void openUserFromLookup(bool ok, const QJsonValue& data, int code, bool openChat, bool byPhone);
     void notifyIncomingCallDbus(const QString& callerName);
     void showFriendRequestNotification(const QString& uid, const QString& name, const QString& avatar, const QString& message);
@@ -1126,6 +1132,7 @@ private:
     void dropLockedDraft(const QString& convId);
     void sendSeenFor(const QString& convId, bool isGroup);
     static constexpr int kSeenBatchRows = 50;
+    static constexpr const char* kLastChatMetaKey = "last_chat";
     static constexpr int kSeenBurst = 4;
     static constexpr int kSeenPaceMs = 250;
     struct PendingSeen {
@@ -1233,6 +1240,7 @@ private:
     void clearReactionsOf(const QString& msgId, const QString& uid, qint64 clearTs = 0);
     BoundedSet<QString> m_brokenMedia;
     int m_brokenMediaRevision{0};
+    int m_imageRetryRevision{0};
     QSet<QString> m_onlineIds;
     QSet<QString> m_officialIds;
     QSet<QString> m_inactiveIds;
@@ -1489,6 +1497,7 @@ private:
 
     QString m_currentConvId{""};
     QString m_lastChatId;
+    bool m_lastChatRestorePending{true};
     QString m_currentConvName;
     QString m_currentConvAvatar;
     bool m_isConnected{false};
