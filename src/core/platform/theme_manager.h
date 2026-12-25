@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <functional>
 #include <initializer_list>
 
@@ -431,6 +432,46 @@ private:
     const ZaloPalette* zaloPalette() const;
     bool hasCustomAccent() const;
 
+    enum class ColorToken : quint8 {
+        Accent, Surface, ChatBackground, CardBackground, InputFill,
+        Text, SecondaryText, Placeholder, AccentTonalText, RailBackground,
+        RailForeground, ChatBubbleTheir, SelectionText, ButtonText, SecondaryButtonText,
+        TonalButtonText, DisabledButtonText,
+        Count
+    };
+    struct ColorMemo {
+        int themeMode{-1};
+        int lightVariant{0};
+        int darkVariant{0};
+        bool dark{false};
+        bool gtk{false};
+        bool explicitPalette{false};
+        QColor systemAccent;
+        QColor customAccent;
+        QString accentPreset;
+        QPalette systemPalette;
+        std::array<QColor, size_t(ColorToken::Count)> colors;
+    };
+    void syncColorMemo() const;
+    QColor memoColor(ColorToken token, QColor (ThemeManager::*compute)() const) const;
+    QColor computeAccentColor() const;
+    QColor computeSurfaceColor() const;
+    QColor computeChatBackgroundColor() const;
+    QColor computeCardBackgroundColor() const;
+    QColor computeInputFillColor() const;
+    QColor computeTextColor() const;
+    QColor computeSecondaryTextColor() const;
+    QColor computePlaceholderColor() const;
+    QColor computeAccentTonalTextColor() const;
+    QColor computeRailBackgroundColor() const;
+    QColor computeRailForegroundColor() const;
+    QColor computeChatBubbleTheir() const;
+    QColor computeSelectionTextColor() const;
+    QColor computeButtonTextColor() const;
+    QColor computeSecondaryButtonTextColor() const;
+    QColor computeTonalButtonTextColor() const;
+    QColor computeDisabledButtonTextColor() const;
+
     int m_themeMode{2};
     int m_lightVariant{LightStandard};
     int m_darkVariant{DarkStandard};
@@ -438,6 +479,7 @@ private:
     QColor m_customAccent{QStringLiteral("#0068FF")};
     bool m_isDarkMode{false};
     bool m_systemIsDark{false};
+    mutable ColorMemo m_colorMemo;
     mutable QVariantMap m_systemPreview;
     QColor m_dangerHoverColor;
     QColor m_popupBorderColor;

@@ -229,6 +229,93 @@ bool oklabToLinearRgb(double L, double a, double b, double* outR, double* outG, 
 
 }
 
+void ThemeManager::syncColorMemo() const {
+    if (m_colorMemo.themeMode == m_themeMode && m_colorMemo.lightVariant == m_lightVariant
+        && m_colorMemo.darkVariant == m_darkVariant && m_colorMemo.dark == m_isDarkMode && m_colorMemo.gtk == m_isGtkEnv
+        && m_colorMemo.explicitPalette == m_hasExplicitSystemPalette && m_colorMemo.systemAccent == m_systemAccentColor
+        && m_colorMemo.customAccent == m_customAccent && m_colorMemo.accentPreset == m_accentPreset
+        && m_colorMemo.systemPalette.isCopyOf(m_systemPalette)) {
+        return;
+    }
+    m_colorMemo = {m_themeMode, m_lightVariant, m_darkVariant, m_isDarkMode, m_isGtkEnv, m_hasExplicitSystemPalette,
+                   m_systemAccentColor, m_customAccent, m_accentPreset, m_systemPalette, {}};
+}
+
+QColor ThemeManager::memoColor(ColorToken token, QColor (ThemeManager::*compute)() const) const {
+    syncColorMemo();
+    QColor& slot = m_colorMemo.colors[size_t(token)];
+    if (!slot.isValid()) slot = (this->*compute)();
+    return slot;
+}
+
+QColor ThemeManager::railBackgroundColor() const {
+    return memoColor(ColorToken::RailBackground, &ThemeManager::computeRailBackgroundColor);
+}
+
+QColor ThemeManager::railForegroundColor() const {
+    return memoColor(ColorToken::RailForeground, &ThemeManager::computeRailForegroundColor);
+}
+
+QColor ThemeManager::chatBackgroundColor() const {
+    return memoColor(ColorToken::ChatBackground, &ThemeManager::computeChatBackgroundColor);
+}
+
+QColor ThemeManager::surfaceColor() const {
+    return memoColor(ColorToken::Surface, &ThemeManager::computeSurfaceColor);
+}
+
+QColor ThemeManager::cardBackgroundColor() const {
+    return memoColor(ColorToken::CardBackground, &ThemeManager::computeCardBackgroundColor);
+}
+
+QColor ThemeManager::textColor() const {
+    return memoColor(ColorToken::Text, &ThemeManager::computeTextColor);
+}
+
+QColor ThemeManager::secondaryTextColor() const {
+    return memoColor(ColorToken::SecondaryText, &ThemeManager::computeSecondaryTextColor);
+}
+
+QColor ThemeManager::chatBubbleTheir() const {
+    return memoColor(ColorToken::ChatBubbleTheir, &ThemeManager::computeChatBubbleTheir);
+}
+
+QColor ThemeManager::inputFillColor() const {
+    return memoColor(ColorToken::InputFill, &ThemeManager::computeInputFillColor);
+}
+
+QColor ThemeManager::placeholderColor() const {
+    return memoColor(ColorToken::Placeholder, &ThemeManager::computePlaceholderColor);
+}
+
+QColor ThemeManager::accentColor() const {
+    return memoColor(ColorToken::Accent, &ThemeManager::computeAccentColor);
+}
+
+QColor ThemeManager::buttonTextColor() const {
+    return memoColor(ColorToken::ButtonText, &ThemeManager::computeButtonTextColor);
+}
+
+QColor ThemeManager::selectionTextColor() const {
+    return memoColor(ColorToken::SelectionText, &ThemeManager::computeSelectionTextColor);
+}
+
+QColor ThemeManager::disabledButtonTextColor() const {
+    return memoColor(ColorToken::DisabledButtonText, &ThemeManager::computeDisabledButtonTextColor);
+}
+
+QColor ThemeManager::secondaryButtonTextColor() const {
+    return memoColor(ColorToken::SecondaryButtonText, &ThemeManager::computeSecondaryButtonTextColor);
+}
+
+QColor ThemeManager::tonalButtonTextColor() const {
+    return memoColor(ColorToken::TonalButtonText, &ThemeManager::computeTonalButtonTextColor);
+}
+
+QColor ThemeManager::accentTonalTextColor() const {
+    return memoColor(ColorToken::AccentTonalText, &ThemeManager::computeAccentTonalTextColor);
+}
+
 const ZaloPalette* ThemeManager::zaloPalette() const {
     return paletteFor(m_themeMode, m_themeMode == ZaloDark ? m_darkVariant : m_lightVariant);
 }
@@ -422,14 +509,14 @@ QColor ThemeManager::buttonHoverColor() const {
     return hasSystemButtonColor() ? buttonFillColor().darker(110) : accentHoverColor();
 }
 
-QColor ThemeManager::buttonTextColor() const {
+QColor ThemeManager::computeButtonTextColor() const {
     const QColor fill = buttonFillColor();
     const QColor white(QStringLiteral("#FFFFFF"));
     const QColor dark(QStringLiteral("#111827"));
     return contrastRatio(white, fill) >= contrastRatio(dark, fill) ? white : dark;
 }
 
-QColor ThemeManager::selectionTextColor() const {
+QColor ThemeManager::computeSelectionTextColor() const {
     const QColor bg = accentColor();
     const QColor white(QStringLiteral("#FFFFFF"));
     const QColor dark(QStringLiteral("#111827"));
@@ -445,7 +532,7 @@ QColor ThemeManager::disabledButtonFillColor() const {
     return fill;
 }
 
-QColor ThemeManager::disabledButtonTextColor() const {
+QColor ThemeManager::computeDisabledButtonTextColor() const {
     const QColor fill = disabledButtonFillColor();
     QColor text = secondaryTextColor();
     if (hasSystemButtonColor()) {
@@ -472,7 +559,7 @@ QColor ThemeManager::secondaryButtonBorderColor() const {
     return controlBorderColor();
 }
 
-QColor ThemeManager::secondaryButtonTextColor() const {
+QColor ThemeManager::computeSecondaryButtonTextColor() const {
     const QColor fill = secondaryButtonFillColor();
     const QColor candidate = hasSystemButtonColor() ? m_systemPalette.color(QPalette::ButtonText) : textColor();
     return ensureContrast(candidate.isValid() ? candidate : textColor(), fill, 4.5, m_isDarkMode);
@@ -503,7 +590,7 @@ bool ThemeManager::customAccentAdjusted() const {
     return m_accentPreset == QLatin1String("custom") && presetBaseColor().rgb() != m_customAccent.rgb();
 }
 
-QColor ThemeManager::accentColor() const {
+QColor ThemeManager::computeAccentColor() const {
     if (hasCustomAccent()) return presetBaseColor();
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->accent);
     if (m_systemAccentColor.isValid()) return m_systemAccentColor;
@@ -602,7 +689,7 @@ QColor ThemeManager::adwaitaAccentTextColor(const QColor& accent) const {
     return liftLightness(accent, target - l);
 }
 
-QColor ThemeManager::accentTonalTextColor() const {
+QColor ThemeManager::computeAccentTonalTextColor() const {
     if (hasCustomAccent()) {
         const QColor effectiveBg = compositeOver(accentTonalColor(), cardBackgroundColor());
         return ensureContrast(accentColor(), effectiveBg, 4.5, m_isDarkMode);
@@ -612,7 +699,7 @@ QColor ThemeManager::accentTonalTextColor() const {
     return ensureContrast(adwaitaAccentTextColor(accentColor()), effectiveBg, 4.5, m_isDarkMode);
 }
 
-QColor ThemeManager::tonalButtonTextColor() const {
+QColor ThemeManager::computeTonalButtonTextColor() const {
     if (!hasSystemButtonColor()) {
         if (zaloPalette()) return accentTonalTextColor();
     }
@@ -621,7 +708,7 @@ QColor ThemeManager::tonalButtonTextColor() const {
     return ensureContrast(candidate.isValid() ? candidate : accentColor(), effectiveBg, 4.5, m_isDarkMode);
 }
 
-QColor ThemeManager::railBackgroundColor() const {
+QColor ThemeManager::computeRailBackgroundColor() const {
     if (hasCustomAccent() && m_themeMode == ZaloLight) {
         return liftLightness(accentColor(), -0.05);
     }
@@ -638,7 +725,7 @@ bool ThemeManager::railIsLight() const {
     return relativeLuminance(railBackgroundColor()) > 0.45;
 }
 
-QColor ThemeManager::railForegroundColor() const {
+QColor ThemeManager::computeRailForegroundColor() const {
     return railIsLight() ? QColor(QStringLiteral("#1F2937")) : QColor(QStringLiteral("#FFFFFF"));
 }
 
@@ -654,7 +741,7 @@ QColor ThemeManager::railSurfaceActiveTint() const {
     return c;
 }
 
-QColor ThemeManager::chatBackgroundColor() const {
+QColor ThemeManager::computeChatBackgroundColor() const {
     if (const ZaloPalette* p = zaloPalette()) {
         if (m_themeMode == ZaloLight && m_lightVariant == LightAtmosphere) {
             return tintLightBase(p->chat, accentColor(), 0.09);
@@ -678,7 +765,7 @@ QColor ThemeManager::backgroundColor() const {
     return surfaceColor();
 }
 
-QColor ThemeManager::surfaceColor() const {
+QColor ThemeManager::computeSurfaceColor() const {
     if (const ZaloPalette* p = zaloPalette()) {
         if (m_themeMode == ZaloLight && m_lightVariant == LightAtmosphere) {
             return tintLightBase(p->surface, accentColor(), 0.045);
@@ -714,7 +801,7 @@ QColor ThemeManager::elevatedSurfaceColor() const {
     return QColor(QStringLiteral("#FFFFFF"));
 }
 
-QColor ThemeManager::cardBackgroundColor() const {
+QColor ThemeManager::computeCardBackgroundColor() const {
     if (const ZaloPalette* p = zaloPalette()) {
         if (m_themeMode == ZaloLight && m_lightVariant == LightAtmosphere) {
             return tintLightBase(p->card, accentColor(), 0.015);
@@ -729,7 +816,7 @@ QColor ThemeManager::cardBackgroundColor() const {
     return liftLightness(surf, -0.035);
 }
 
-QColor ThemeManager::textColor() const {
+QColor ThemeManager::computeTextColor() const {
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->text);
     const QColor fg = systemPaletteColor(QPalette::WindowText);
     const QColor surf = surfaceColor();
@@ -737,7 +824,7 @@ QColor ThemeManager::textColor() const {
                           surf, 4.5, m_isDarkMode);
 }
 
-QColor ThemeManager::secondaryTextColor() const {
+QColor ThemeManager::computeSecondaryTextColor() const {
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->secondaryText);
     const QColor surf = surfaceColor();
     const QColor t = systemPaletteColor(QPalette::WindowText);
@@ -764,7 +851,7 @@ QColor ThemeManager::chatBubbleMine() const {
                         : QColor(acc.red(), acc.green(), acc.blue(), 40);
 }
 
-QColor ThemeManager::chatBubbleTheir() const {
+QColor ThemeManager::computeChatBubbleTheir() const {
     if (const ZaloPalette* p = zaloPalette()) {
         if (m_themeMode == ZaloLight && m_lightVariant == LightAtmosphere) {
             return tintLightBase(p->bubbleTheir, accentColor(), 0.015);
@@ -842,7 +929,7 @@ QColor ThemeManager::pinBarColor() const {
     return QColor(shift(chrome.red()), shift(chrome.green()), shift(chrome.blue()));
 }
 
-QColor ThemeManager::inputFillColor() const {
+QColor ThemeManager::computeInputFillColor() const {
     if (const ZaloPalette* p = zaloPalette()) {
         if (m_themeMode == ZaloLight && m_lightVariant == LightAtmosphere) {
             return tintLightBase(p->inputFill, accentColor(), 0.08);
@@ -914,7 +1001,7 @@ QColor ThemeManager::dividerColor() const {
     return m_isDarkMode ? QColor(255, 255, 255, 20) : QColor(0, 0, 0, 22);
 }
 
-QColor ThemeManager::placeholderColor() const {
+QColor ThemeManager::computePlaceholderColor() const {
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->placeholder);
     const QColor surf = surfaceColor();
     const QColor inBg = inputFillColor();
