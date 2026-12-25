@@ -622,7 +622,7 @@ void setupWindowLifecycle(QQuickWindow* window, QQmlApplicationEngine& engine, Z
         QPixmapCache::clear();
         engine.trimComponentCache();
         engine.collectGarbage();
-        window->releaseResources();
+        if (!window->isVisible()) window->releaseResources();
         Zalos::Core::Platform::trimProcessHeap();
         markColdAnonymousMappings();
         if (const QString usage = Zalos::Core::Platform::allocatorUsage(); !usage.isEmpty()) {
