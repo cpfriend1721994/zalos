@@ -109,7 +109,48 @@ private slots:
             QCOMPARE(find(QStringLiteral("chatPreviewQuickEmoji"))->property("text").toString(), emoji);
             QCOMPARE(find(QStringLiteral("chatPreviewReaction"))->property("text").toString(), emoji);
         }
+
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          moreTile->mapToScene(QPointF(moreTile->width() / 2, moreTile->height() / 2)).toPoint());
+        QTRY_VERIFY(find(QStringLiteral("allReactionsFlow")) != nullptr && find(QStringLiteral("allReactionsFlow"))->isVisible());
+        TestSupport::waitForUiSettled(window, 300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_chat_all_reactions.png"));
+        const auto firstRowCount = [&find]() {
+            int count = 0;
+            for (QQuickItem* item : find(QStringLiteral("allReactionsFlow"))->childItems())
+                if (item->objectName() == QLatin1String("allReactionOption") && item->y() < 1) ++count;
+            return count;
+        };
+        QCOMPARE(firstRowCount(), 9);
+        QQuickItem* ninth = find(QStringLiteral("allReactionsFlow"))->childItems().value(8);
+        QVERIFY(ninth != nullptr);
+        const QString ninthKey = ninth->property("key").toString();
+        QVERIFY(!ninthKey.isEmpty() && client.settings()->defaultReaction() != ninthKey);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          ninth->mapToScene(QPointF(ninth->width() / 2, ninth->height() / 2)).toPoint());
+        QCOMPARE(client.settings()->defaultReaction(), ninthKey);
+        QTRY_VERIFY(find(QStringLiteral("allReactionsFlow")) == nullptr || !find(QStringLiteral("allReactionsFlow"))->isVisible());
+        QVERIFY(client.ui()->showSettingsModal());
         client.settings()->setDefaultReaction(savedReaction);
+
+        window->resize(1280, 600);
+        TestSupport::waitForUiSettled(window, 400);
+        const QPointF lowTile = moreTile->mapToScene(QPointF(moreTile->width() / 2, moreTile->height() / 2));
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, lowTile.toPoint());
+        QTRY_VERIFY(find(QStringLiteral("allReactionsFlow")) != nullptr && find(QStringLiteral("allReactionsFlow"))->isVisible());
+        TestSupport::waitForUiSettled(window, 300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_chat_all_reactions_low.png"));
+        QQuickItem* lowFlow = find(QStringLiteral("allReactionsFlow"));
+        const qreal lowTop = lowFlow->mapToScene(QPointF(0, 0)).y();
+        QVERIFY2(lowTile.y() + moreTile->height() / 2 + lowFlow->height() > window->height(), "the list must not fit below the button here");
+        QVERIFY2(lowTop >= 8 && lowTop + lowFlow->height() + 8 <= window->height(),
+                 qPrintable(QStringLiteral("list %1..%2 in %3").arg(lowTop).arg(lowTop + lowFlow->height()).arg(window->height())));
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          lowFlow->childItems().value(0)->mapToScene(QPointF(17, 17)).toPoint());
+        QTRY_VERIFY(find(QStringLiteral("allReactionsFlow")) == nullptr || !find(QStringLiteral("allReactionsFlow"))->isVisible());
+        client.settings()->setDefaultReaction(savedReaction);
+        window->resize(1280, 800);
+        TestSupport::waitForUiSettled(window, 400);
 
         const QString savedSide = client.settings()->ownMessageSide();
         client.settings()->setOwnMessageSide(QStringLiteral("left"));

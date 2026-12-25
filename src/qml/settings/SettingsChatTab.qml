@@ -264,16 +264,19 @@ ColumnLayout {
                         parent: moreReactionTile
                         x: moreReactionTile.width - moreReactionPopup.width
                         y: moreReactionTile.height + Theme.dp(6)
+                        margins: Theme.dp(8)
                         closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
 
                         Flow {
-                            width: Theme.dp(6 * 38)
+                            objectName: "allReactionsFlow"
+                            width: Math.min(9 * Theme.dp(34) + 8 * Theme.dp(4), chatTab.width - Theme.dp(48))
                             spacing: Theme.dp(4)
 
                             Repeater {
                                 model: VariantRowModel { rows: ZaloClient.reactionList() }
                                 delegate: Rectangle {
                                     id: allReactionOption
+                                    objectName: "allReactionOption"
                                     required property string key
                                     required property string emoji
                                     width: Theme.dp(34)
