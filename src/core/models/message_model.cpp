@@ -59,9 +59,15 @@ qint64 localDay(const MessageItem& m) {
 }
 
 QString displayText(const MessageItem& item) {
-    if (item.messageType == QLatin1String("image") || item.messageType == QLatin1String("video"))
-        return Zalos::Core::Network::sanitizeMediaCaption(item.text, {item.mediaUrl, item.href});
-    return item.text;
+    if (item.messageType != QLatin1String("image") && item.messageType != QLatin1String("video")) return item.text;
+    if (item.captionCache == 0) return {};
+    const QString caption = Zalos::Core::Network::sanitizeMediaCaption(item.text, {item.mediaUrl, item.href});
+    item.captionCache = caption.isEmpty() ? 0 : 1;
+    return caption;
+}
+
+bool hasVisibleCaption(const MessageItem& item) {
+    return item.captionCache >= 0 ? item.captionCache > 0 : !displayText(item).isEmpty();
 }
 
 QString localizedNotice(const QString& text, bool english) {
@@ -339,7 +345,7 @@ bool MessageModel::isRunTile(int row) const {
     if (m.isRecalled || !m.quoteText.isEmpty()) return false;
     if (!m_unreadMarkerId.isEmpty() && m.id == m_unreadMarkerId) return false;
     return m.messageType == QLatin1String("sticker")
-        || (m.messageType == QLatin1String("image") && displayText(m).isEmpty());
+        || (m.messageType == QLatin1String("image") && !hasVisibleCaption(m));
 }
 
 bool MessageModel::runPairsWithPrevious(int idx) const {

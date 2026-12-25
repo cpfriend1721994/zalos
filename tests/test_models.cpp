@@ -2064,6 +2064,44 @@ private slots:
         QCOMPARE(model.data(model.index(32), MessageModel::MediaRunRole).toList().size(), 8);
     }
 
+    void testMediaRunFollowsCaptionInputs() {
+        MessageModel model;
+        const QString conv = QStringLiteral("c-caption");
+        QVector<MessageItem> rows;
+        for (int i = 0; i < 3; ++i) rows.append(runImage(i));
+        rows[1].text = QStringLiteral("fixture-token");
+        rows[1].mediaUrl = QStringLiteral("fixture-token");
+        model.loadConversation(conv);
+        model.mergeMessages(conv, rows);
+        const QModelIndex mid = model.index(1);
+        QCOMPARE(headRows(model), QStringLiteral("0"));
+        QCOMPARE(model.data(mid, MessageModel::TextRole).toString(), QString());
+
+        model.setMedia(conv, QStringLiteral("run-1"), QStringLiteral("https://cdn.example/run-1.jpg"));
+        QCOMPARE(model.data(mid, MessageModel::TextRole).toString(), QStringLiteral("fixture-token"));
+        QCOMPARE(headRows(model), QStringLiteral("0,1,2"));
+
+        model.setAttachment(conv, QStringLiteral("run-1"), QString(), QStringLiteral("fixture-token"), 0);
+        QCOMPARE(model.data(mid, MessageModel::TextRole).toString(), QString());
+        QCOMPARE(headRows(model), QStringLiteral("0"));
+
+        model.setMessageExtra(conv, QStringLiteral("run-1"), QStringLiteral("Fixture caption"), {});
+        QCOMPARE(model.data(mid, MessageModel::TextRole).toString(), QStringLiteral("Fixture caption"));
+        QCOMPARE(headRows(model), QStringLiteral("0,1,2"));
+
+        MessageItem copy = model.message(conv, QStringLiteral("run-1"));
+        copy.id = QStringLiteral("srv-run-1");
+        copy.text.clear();
+        model.mergeMessages(conv, {copy});
+        QCOMPARE(model.rowOfMessage(QStringLiteral("srv-run-1")), 1);
+        QCOMPARE(model.data(mid, MessageModel::TextRole).toString(), QString());
+        QCOMPARE(headRows(model), QStringLiteral("0"));
+
+        model.markRecalled(conv, QStringLiteral("srv-run-1"), QStringLiteral("Fixture recalled"));
+        QCOMPARE(model.data(mid, MessageModel::TextRole).toString(), QStringLiteral("Fixture recalled"));
+        QCOMPARE(headRows(model), QStringLiteral("0,1,2"));
+    }
+
     void testMediaItemsIncludesPlayableVideoFiles() {
         MessageModel model;
         MessageItem vidFile;

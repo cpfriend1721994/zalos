@@ -50,6 +50,7 @@ struct MessageItem {
     qint64 fileSize{0};
     mutable qint32 dayCache{-1};
     mutable qint16 jumboCache{-1};
+    mutable qint8 captionCache{-1};
     bool isMine{false};
     bool isE2EE{false};
     bool isForwarded{false};
@@ -68,6 +69,7 @@ struct MessageItem {
     }
     void invalidateDerived() const {
         jumboCache = -1;
+        captionCache = -1;
         layoutIdCached = false;
         layoutIdCache.clear();
         derivedRevision = nextDerivedRevision();
