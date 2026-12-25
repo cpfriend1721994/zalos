@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tags in Photo Captions:** sending one photo to a group with a caption that tags someone no longer loses the tag.
 - **Pictures Missing After Starting on a Weak Network:** avatars, group avatars, photos and stickers that failed to load are now tried again automatically, and right away when the connection returns.
 - **Window Shrinking After a Notification:** clicking a notification, such as a friend request, no longer shrinks a maximized or full-screen window.
+- **Black Window After Minimizing:** with hardware acceleration on, Zalos no longer drops its graphics while the window is only minimized or covered, a likely cause of the window staying black on some computers. Graphics memory is now given back only while Zalos is hidden to the tray.
+- **Message Order With a Wrong Clock:** messages you send now stay in the right place when your computer's clock is slow or fast.
 
 ### Optimized
 
