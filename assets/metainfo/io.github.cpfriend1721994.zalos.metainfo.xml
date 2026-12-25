@@ -41,6 +41,11 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.7.4" date="2026-12-25">
+      <description>
+        <p>Zalos no longer keeps redrawing the window while you read older messages, so it uses less processor time and battery.</p>
+      </description>
+    </release>
     <release version="1.7.3" date="2026-12-25">
       <description>
         <p>Hovering or clicking the reactions on a message shows who reacted in a small menu right above them.</p>
