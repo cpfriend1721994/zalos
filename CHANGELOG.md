@@ -33,6 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Window Shrinking After a Notification:** clicking a notification, such as a friend request, no longer shrinks a maximized or full-screen window.
 - **Black Window After Minimizing:** with hardware acceleration on, Zalos no longer drops its graphics while the window is only minimized or covered, a likely cause of the window staying black on some computers. Graphics memory is now given back only while Zalos is hidden to the tray (#99).
 - **Message Order With a Wrong Clock:** messages you send now stay in the right place when your computer's clock is slow or fast.
+- **Recall Then Quit:** quitting Zalos right after recalling a message, while "undo" is still offered, no longer drops the recall. Zalos sends it before closing and waits at most two seconds.
+- **Wrong Picture in Your Profile:** after viewing someone else's profile, clicking your own avatar no longer opens that person's picture.
+- **Theme Previews With Your Own Accent Colour:** the light and dark previews in the appearance settings now show the colour you would really get, whichever theme is in use.
 - **Tests Crashing at Random:** when building Zalos from source, the data tests no longer stop now and then with a bus error. Each test now waits for background work to finish before its database is removed. The app itself is not affected (#100).
 - **Tests on Musl Systems:** the test suite no longer needs a memory function that only glibc has, so it can be built on musl distributions such as Void and Alpine (#101, thanks @Coolllyn).
 
