@@ -41,20 +41,6 @@ private slots:
         QVERIFY(!client.currentConversationCanCreateGroup());
     }
 
-    void testIncomingCallWorkflow() {
-        ZaloClient client;
-        QSignalSpy callSpy(&client, &ZaloClient::incomingCallStateChanged);
-
-        client.triggerSimulatedIncomingCall("Trần Thị B");
-        QCOMPARE(client.isIncomingCallActive(), true);
-        QCOMPARE(client.incomingCallerName(), QString("Trần Thị B"));
-        QCOMPARE(callSpy.count(), 1);
-
-        client.answerCall();
-        QCOMPARE(client.isIncomingCallActive(), false);
-        QCOMPARE(callSpy.count(), 2);
-    }
-
     void testVulkanCrashOrAbsenceFallsBackToSoftware() {
         namespace RG = Zalos::Core::Platform::RenderGuard;
         using RP = Zalos::Core::Platform::RenderProfile;

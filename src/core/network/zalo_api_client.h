@@ -18,21 +18,15 @@ class ZaloApiClient : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
 
-    Q_PROPERTY(QString networkStatus READ networkStatus NOTIFY networkStatusChanged FINAL)
-    Q_PROPERTY(bool isOnline READ isOnline NOTIFY networkStatusChanged FINAL)
     Q_PROPERTY(QString sessionProtection READ sessionProtection NOTIFY sessionProtectionChanged FINAL)
 
 public:
     explicit ZaloApiClient(QObject* parent = nullptr);
 
-    QString networkStatus() const { return m_networkStatus; }
-    bool isOnline() const { return m_networkStatus == "CONNECTED"; }
     QString sessionProtection() const;
 
     ZaloSession* session() const { return m_session; }
     SessionCookieJar* cookieJar() const { return m_jar; }
-
-    Q_INVOKABLE void pingConnectivity();
 
     Q_INVOKABLE void generateQrToken();
     Q_INVOKABLE void cancelQrLogin();
@@ -49,7 +43,6 @@ public:
     void setLanguage(const QString& lang) { m_language = lang; }
 
 signals:
-    void networkStatusChanged(const QString& status);
     void qrTokenGenerated(const QString& qrUrl, const QString& token);
     void qrScanned(const QString& displayName, const QString& avatarUrl);
     void qrConfirmed();
@@ -71,7 +64,6 @@ private:
     QNetworkAccessManager* m_netManager{nullptr};
     SessionCookieJar* m_jar{nullptr};
     ZaloSession* m_session{nullptr};
-    QString m_networkStatus{"CONNECTED"};
     QString m_language{"vi"};
     QString m_idBase{QStringLiteral("https://id.zalo.me")};
     QString m_qrVersion;

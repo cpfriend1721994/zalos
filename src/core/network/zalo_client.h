@@ -104,7 +104,6 @@ namespace Zalos::Core::Network {
 class ZaloClient : public QObject {
     Q_OBJECT
 
-    Q_PROPERTY(Zalos::Core::Offline::ZaloOfflineStore* offlineStore READ offlineStore CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::ZaloApiClient* apiClient READ apiClient CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Call::CallBridge* calls READ calls CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Media::VoiceRecorder* voiceRecorder READ voiceRecorder CONSTANT FINAL)
@@ -156,7 +155,6 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool isRestoringSession READ isRestoringSession NOTIFY restoringSessionChanged FINAL)
     Q_PROPERTY(QString currentUserName READ currentUserName NOTIFY userProfileChanged FINAL)
     Q_PROPERTY(QString myUid READ myUid NOTIFY userProfileChanged FINAL)
-    Q_PROPERTY(QString currentUserPhone READ currentUserPhone NOTIFY userProfileChanged FINAL)
     Q_PROPERTY(QString currentUserAvatar READ currentUserAvatar NOTIFY userProfileChanged FINAL)
     Q_PROPERTY(bool isOfflineMode READ isOfflineMode NOTIFY offlineModeChanged FINAL)
     Q_PROPERTY(bool isLoggingIn READ isLoggingIn NOTIFY loginStateChanged FINAL)
@@ -165,7 +163,6 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QString qrImageUrl READ qrImageUrl NOTIFY qrCodeChanged FINAL)
     Q_PROPERTY(int qrSecondsRemaining READ qrSecondsRemaining NOTIFY qrTimerTick FINAL)
     Q_PROPERTY(int qrSize READ qrSize NOTIFY qrMatrixChanged FINAL)
-    Q_PROPERTY(QVariantList qrMatrix READ qrMatrix NOTIFY qrMatrixChanged FINAL)
     Q_PROPERTY(QString qrRenderedUrl READ qrRenderedUrl NOTIFY qrMatrixChanged FINAL)
     Q_PROPERTY(int qrLoginStep READ qrLoginStep NOTIFY qrLoginStepChanged FINAL)
     Q_PROPERTY(QString scannedUserName READ scannedUserName NOTIFY qrLoginStepChanged FINAL)
@@ -183,7 +180,6 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool currentConversationCanShareContact READ currentConversationCanShareContact NOTIFY currentConversationDetailsChanged FINAL)
     Q_PROPERTY(QString composerLockReason READ composerLockReason NOTIFY composerStateChanged FINAL)
     Q_PROPERTY(bool composerLockDeletable READ composerLockDeletable NOTIFY composerStateChanged FINAL)
-    Q_PROPERTY(int strangerRank READ strangerRank NOTIFY composerStateChanged FINAL)
     Q_PROPERTY(int currentConversationMemberCount READ currentConversationMemberCount NOTIFY currentConversationDetailsChanged FINAL)
     Q_PROPERTY(int currentGroupPendingCount READ currentGroupPendingCount NOTIFY currentGroupPendingCountChanged FINAL)
     Q_PROPERTY(bool currentConversationPinned READ currentConversationPinned NOTIFY currentConversationFlagsChanged FINAL)
@@ -205,17 +201,12 @@ class ZaloClient : public QObject {
     Q_PROPERTY(int imageRetryRevision READ imageRetryRevision NOTIFY imageRetryRequested FINAL)
     Q_PROPERTY(int brokenMediaRevision READ brokenMediaRevision NOTIFY brokenMediaChanged FINAL)
     Q_PROPERTY(int stickerRevision READ stickerRevision NOTIFY stickerRevisionChanged FINAL)
-    Q_PROPERTY(bool isIncomingCallActive READ isIncomingCallActive NOTIFY incomingCallStateChanged FINAL)
-    Q_PROPERTY(QString incomingCallerName READ incomingCallerName NOTIFY incomingCallStateChanged FINAL)
     Q_PROPERTY(Zalos::Core::Models::ConversationModel* conversationModel READ conversationModel CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::MessageModel* messageModel READ messageModel CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::ContactModel* contactModel READ contactModel CONSTANT FINAL)
     Q_PROPERTY(QString appLanguage READ appLanguage WRITE setAppLanguage NOTIFY appLanguageChanged FINAL)
 
     Q_PROPERTY(QString currentNavigationTab READ currentNavigationTab WRITE setCurrentNavigationTab NOTIFY navigationTabChanged FINAL)
-
-    Q_PROPERTY(bool hasPinnedMessage READ hasPinnedMessage NOTIFY pinnedMessageChanged FINAL)
-    Q_PROPERTY(QString currentPinnedMessageText READ currentPinnedMessageText NOTIFY pinnedMessageChanged FINAL)
 
     Q_PROPERTY(QString profileUserId READ profileUserId NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(bool profileIsSelf READ profileIsSelf NOTIFY currentProfileChanged FINAL)
@@ -273,18 +264,15 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool showOnlineStatus READ showOnlineStatus NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(bool displaySeenStatus READ displaySeenStatus NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(bool kikiAvailable READ kikiAvailable NOTIFY kikiStateChanged FINAL)
-    Q_PROPERTY(QString kikiUrl READ kikiUrl NOTIFY kikiStateChanged FINAL)
     Q_PROPERTY(QString kikiState READ kikiState NOTIFY kikiStateChanged FINAL)
     Q_PROPERTY(bool displayOnRecommendFriend READ displayOnRecommendFriend NOTIFY serverSettingsChanged FINAL)
 
     Q_PROPERTY(QVariantList profileRelatedGroups READ profileRelatedGroups NOTIFY currentProfileChanged FINAL)
-    Q_PROPERTY(QVariantList blockedUsers READ blockedUsers NOTIFY blockedUsersChanged FINAL)
     Q_PROPERTY(bool addFriendViaPhone READ addFriendViaPhone NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(bool addFriendViaQr READ addFriendViaQr NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(bool addFriendViaGroup READ addFriendViaGroup NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(bool receiveStrangerMessage READ receiveStrangerMessage NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(bool acceptStrangerCall READ acceptStrangerCall NOTIFY serverSettingsChanged FINAL)
-    Q_PROPERTY(int viewBirthday READ viewBirthday NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(bool splitPriorityInbox READ splitPriorityInbox WRITE setSplitPriorityInbox NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(Zalos::Core::Views::ReminderDetailView* reminderDetail READ reminderDetail CONSTANT FINAL)
     Q_PROPERTY(QVariantList myAvatarHistory READ myAvatarHistory NOTIFY myAvatarHistoryChanged FINAL)
@@ -297,7 +285,6 @@ public:
     bool isLoggedIn() const { return m_isLoggedIn; }
     bool isRestoringSession() const { return m_restoringSession; }
     QString currentUserName() const { return m_userName; }
-    QString currentUserPhone() const { return m_userPhone; }
     QString currentUserAvatar() const { return m_userAvatar; }
     bool isOfflineMode() const { return m_isOfflineMode; }
     bool isLoggingIn() const { return m_isLoggingIn; }
@@ -404,9 +391,6 @@ public:
     Q_INVOKABLE void startGroupCallWith(const QString& groupId, const QStringList& memberIds);
     bool isConnected() const { return m_isConnected; }
 
-    bool isIncomingCallActive() const { return m_incomingCallActive; }
-    QString incomingCallerName() const { return m_incomingCallerName; }
-
     Models::ConversationModel* conversationModel() const { return m_conversationModel; }
     Models::MessageModel* messageModel() const { return m_messageModel; }
     Models::ContactModel* contactModel() const { return m_contactModel; }
@@ -487,14 +471,12 @@ public:
     Q_INVOKABLE void changeGroupName(const QString& groupId, const QString& newName);
     Q_INVOKABLE QString groupDescription(const QString& groupId) const { return m_groupDescs.value(groupId); }
     Q_INVOKABLE void changeGroupDescription(const QString& groupId, const QString& desc);
-    Q_INVOKABLE void addMemberToGroup(const QString& groupId, const QString& memberId);
     Q_INVOKABLE void addMembersToGroup(const QString& groupId, const QStringList& memberIds);
     Q_INVOKABLE void removeMemberFromGroup(const QString& groupId, const QString& memberId);
     Q_INVOKABLE void leaveGroup(const QString& groupId, bool silent = false, bool deleteChat = false);
     Q_INVOKABLE void leaveGroupWithOwner(const QString& groupId, const QString& newOwnerId, bool silent = false,
                                          bool deleteChat = false);
 
-    Q_INVOKABLE bool tryPasteClipboardImage();
     Q_INVOKABLE bool pasteClipboardToDraft();
     Q_INVOKABLE QVariantList takePendingDraftAttachments();
     Q_INVOKABLE QVariantMap fileInfoForUrl(const QString& fileUrlOrPath);
@@ -640,7 +622,7 @@ public:
     Q_INVOKABLE bool sendComposedMessage(const QString& text, const QVariantList& mentions, const QVariantList& styles);
     Q_INVOKABLE bool textFitsOneMessage(const QString& text, const QVariantList& styles) const;
     QVariantList quickMessages() const { return m_quickMessages; }
-    Q_INVOKABLE void loadQuickMessages();
+    void loadQuickMessages();
     Q_INVOKABLE void createQuickMessage(const QString& keyword, const QString& title);
     Q_INVOKABLE void updateQuickMessage(qint64 id, const QString& keyword, const QString& title);
     Q_INVOKABLE void deleteQuickMessage(qint64 id);
@@ -661,7 +643,7 @@ public:
     QString kikiUrl() const;
     QString kikiState() const { return m_kikiState; }
     Q_INVOKABLE void openKiki();
-    Q_INVOKABLE void loadServerSettings();
+    void loadServerSettings();
     Q_INVOKABLE void setServerSetting(const QString& type, int value);
 
     Zalos::Core::Views::ReminderDetailView* reminderDetail() const { return m_reminderDetailView; }
@@ -793,7 +775,6 @@ public:
     Q_INVOKABLE QString linkifyText(const QString& text) const;
     static QUrl externalUrl(const QString& url);
     static QString forwardableLocalPath(const QString& mediaUrl);
-    Q_INVOKABLE QVariantMap qrModules(const QString& text) const;
     static bool isAppOnlyLink(const QString& url);
     Q_INVOKABLE QVariantList groupsForInvite(const QString& userId) const;
     Q_INVOKABLE QVariantList groupComposite(const QString& groupId, int revision = 0) const {
@@ -804,9 +785,6 @@ public:
     Q_INVOKABLE QString scrollAnchor(const QString& convId) const;
     QVariantMap nextVoiceAfter(const QString& msgId) const;
     Q_INVOKABLE void notifyTyping();
-    Q_INVOKABLE void forwardMessageToMany(const QStringList& targetThreadIds, const QString& msgId);
-    bool forwardTextToMany(const QStringList& targets, const QString& msgId);
-    void forwardMessageSequentially(const QStringList& targets, const QString& msgId);
     Q_INVOKABLE void loadMyAvatarHistory();
     Q_INVOKABLE void reuseMyAvatar(const QString& photoId);
     Q_INVOKABLE void deleteMyAvatar(const QString& photoId);
@@ -834,9 +812,9 @@ public:
     Q_INVOKABLE void labelConversations(const QStringList& ids, int labelId);
     Q_INVOKABLE void deleteConversationsWithUndo(const QStringList& ids);
     Q_INVOKABLE void undoDeleteConversation();
-    Q_INVOKABLE void commitPendingDelete();
+    void commitPendingDelete();
     Q_INVOKABLE void undoRecallMessage();
-    Q_INVOKABLE void commitPendingRecall();
+    void commitPendingRecall();
     QString pendingRecallMessage() const { return m_pendingRecallId; }
     QString pendingDeleteConversation() const { return m_pendingDeleteItems.isEmpty() ? QString() : m_pendingDeleteItems.constFirst().id; }
     int pendingDeleteCount() const { return static_cast<int>(m_pendingDeleteItems.size()); }
@@ -859,22 +837,16 @@ public:
     Q_INVOKABLE bool scheduleMessage(const QString& text, qint64 sendAtMs);
     Q_INVOKABLE void cancelScheduledMessage(const QString& id);
 
-    void triggerSimulatedIncomingCall(const QString& callerName = "Người gọi Zalo");
     void setTrayAvailableForTesting(int mode) { m_trayAvailableOverride = mode; emit trayAvailableChanged(); }
     void triggerNotificationActionForTesting(const QString& key, const QString& action, const QString& token = {}) {
         onNotificationAction(key, action, token);
     }
-    Q_INVOKABLE void answerCall(bool withCamera = true);
-    Q_INVOKABLE void declineCall();
     Q_INVOKABLE void requestScreenshot(bool hideWindow = false);
     Q_INVOKABLE void printMedia(const QString& url);
     Q_INVOKABLE void notifyWindowVisibility(bool visible);
     Q_INVOKABLE void hideWindowToTray();
 
-    Q_INVOKABLE QString cachedVideoThumbnail(const QString& key) const;
     Q_INVOKABLE void syncOfflineData();
-
-    Q_INVOKABLE QVariantMap parseBinNetPayload(const QByteArray& payload);
 
     QVariantList profileRelatedGroups() const { return m_profileRelatedGroups; }
     QVariantList blockedUsers() const { return m_blockedUsers; }
@@ -938,7 +910,6 @@ signals:
     void revealFinished(const QString& msgId, int outcome);
     void conversationHitsReady(const QVariantList& hits);
     void messageSent(const QString& text);
-    void incomingCallStateChanged(bool active);
     void clipboardAttachmentsReady(const QVariantList& items);
 
     void currentProfileChanged();
@@ -1501,9 +1472,6 @@ private:
     QString m_currentConvName;
     QString m_currentConvAvatar;
     bool m_isConnected{false};
-
-    bool m_incomingCallActive{false};
-    QString m_incomingCallerName;
 
     struct UserProfileData {
         QString userId;

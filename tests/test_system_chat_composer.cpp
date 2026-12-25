@@ -575,7 +575,6 @@ private slots:
     void testForwardToManyReportsPartialFailure() {
         int textSends = 0;
         TestSupport::LoopbackApi api([&textSends](const TestSupport::LoopbackApi::Request& r) {
-            if (r.target.contains(QStringLiteral("/api/message/mforward"))) return TestSupport::jsonEnvelope(1);
             if (!r.target.contains(QStringLiteral("/api/message/sms"))) return TestSupport::jsonEnvelope(0, QJsonObject{});
             ++textSends;
             if (textSends == 2) return TestSupport::jsonEnvelope(1);
@@ -600,25 +599,27 @@ private slots:
         client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
         client.selectConversation(QStringLiteral("u-fwd-src"), QStringLiteral("Fixture Source"), QString());
         client.messageModel()->mergeMessages(QStringLiteral("u-fwd-src"), {sourceMessage()});
-        QSignalSpy notices(&client, &ZaloClient::notice);
-        auto hasNotice = [&notices](const QString& fragment) {
-            for (const QList<QVariant>& args : notices) {
-                if (args.first().toString().contains(fragment)) return true;
-            }
-            return false;
+        const auto outcomes = [](const QSignalSpy& spy) {
+            QStringList list;
+            for (const QList<QVariant>& args : spy) list << args.at(0).toString() + QLatin1Char(':') + QString::number(int(args.at(1).toBool()));
+            list.sort();
+            return list;
         };
-        client.forwardMessageToMany(targets, QStringLiteral("m-fwd-1"));
-        QTRY_VERIFY_WITH_TIMEOUT(hasNotice(QStringLiteral("2/3")), 5000);
-        QVERIFY(!hasNotice(QStringLiteral("3/3")));
+        QSignalSpy results(&client, &ZaloClient::forwardResult);
+        client.openForwardModal(QStringLiteral("m-fwd-1"));
+        client.sendForwardToMany(targets);
+        QTRY_COMPARE_WITH_TIMEOUT(results.count(), 3, 5000);
+        QCOMPARE(outcomes(results), (QStringList{QStringLiteral("u-fwd-1:1"), QStringLiteral("u-fwd-2:0"), QStringLiteral("u-fwd-3:1")}));
         QCOMPARE(api.count(QStringLiteral("/api/message/sms")), 3);
 
         ZaloClient offline;
-        QSignalSpy offlineNotices(&offline, &ZaloClient::notice);
+        QSignalSpy offlineResults(&offline, &ZaloClient::forwardResult);
         offline.selectConversation(QStringLiteral("u-fwd-src"), QStringLiteral("Fixture Source"), QString());
         offline.messageModel()->mergeMessages(QStringLiteral("u-fwd-src"), {sourceMessage()});
-        offline.forwardMessageToMany(targets, QStringLiteral("m-fwd-1"));
-        QVERIFY(offlineNotices.count() >= 1);
-        QVERIFY(offlineNotices.last().first().toString().contains(QStringLiteral("0/3")));
+        offline.openForwardModal(QStringLiteral("m-fwd-1"));
+        offline.sendForwardToMany(targets);
+        QTRY_COMPARE_WITH_TIMEOUT(offlineResults.count(), 3, 5000);
+        QCOMPARE(outcomes(offlineResults), (QStringList{QStringLiteral("u-fwd-1:0"), QStringLiteral("u-fwd-2:0"), QStringLiteral("u-fwd-3:0")}));
         QCOMPARE(api.count(QStringLiteral("/api/message/sms")), 3);
     }
 

@@ -58,11 +58,6 @@ private slots:
         QCOMPARE(theme.backgroundColor(), QColor("#1F252C"));
         QCOMPARE(theme.chatBubbleMine(), QColor("#1F344D"));
 
-        theme.toggleTheme();
-        QCOMPARE(theme.isDarkMode(), false);
-        theme.toggleTheme();
-        QCOMPARE(theme.isDarkMode(), true);
-
         theme.setThemeMode(2);
         QCOMPARE(theme.themeMode(), 2);
         QVERIFY(theme.accentColor().isValid());
@@ -105,10 +100,10 @@ private slots:
             QCOMPARE(colors.count(), 1);
             QCOMPARE(theme.chatBackgroundColor(), QColor("#000000"));
 
-            theme.toggleTheme();
+            theme.setThemeMode(ThemeManager::ZaloLight);
             QCOMPARE(theme.isDarkMode(), false);
             QCOMPARE(theme.backgroundColor(), QColor("#FFFDF9"));
-            theme.toggleTheme();
+            theme.setThemeMode(ThemeManager::ZaloDark);
             QCOMPARE(theme.chatBackgroundColor(), QColor("#000000"));
 
             QCOMPARE(theme.previewColor(ThemeManager::ZaloLight, ThemeManager::LightStandard, "surface"), QColor("#F8F9FB"));
@@ -285,7 +280,7 @@ private slots:
         QCOMPARE(client.soundPreview()->playing(), false);
     }
 
-    void testModalsAndIncomingCalls() {
+    void testModals() {
         ZaloClient client;
 
         client.openSettings("appearance");
@@ -298,12 +293,6 @@ private slots:
         QCOMPARE(client.ui()->showUserProfileModal(), true);
         client.closeUserProfile();
         QCOMPARE(client.ui()->showUserProfileModal(), false);
-
-        client.triggerSimulatedIncomingCall("Người gọi Zalo");
-        QCOMPARE(client.isIncomingCallActive(), true);
-        QCOMPARE(client.incomingCallerName(), QString("Người gọi Zalo"));
-        client.declineCall();
-        QCOMPARE(client.isIncomingCallActive(), false);
     }
 
     void testE2EEDecryptionVerification() {

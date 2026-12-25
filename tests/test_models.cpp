@@ -318,14 +318,6 @@ private slots:
         QCOMPARE(convs.idAtRow(1), QStringLiteral("c2"));
         QCOMPARE(convs.idAtRow(-1), QString());
         QCOMPARE(convs.idAtRow(99), QString());
-
-        MessageModel msgs;
-        msgs.loadConversation("c1");
-        MessageItem m1; m1.id = "1"; m1.text = QStringLiteral("Hẹn gặp lúc tám giờ"); m1.ts = 1;
-        MessageItem m2; m2.id = "2"; m2.text = QStringLiteral("ok"); m2.ts = 2;
-        msgs.mergeMessages("c1", {m1, m2});
-        QCOMPARE(msgs.searchMessages("HEN GAP").size(), 1);
-        QCOMPARE(msgs.searchMessages("khong co").size(), 0);
     }
 
     void testConversationRangeSelection() {
@@ -1447,7 +1439,7 @@ private slots:
         QCOMPARE(model.data(lastIdx, MessageModel::IsMineRole).toBool(), true);
     }
 
-    void testMessageSearchAndGetById() {
+    void testMessageGetById() {
         MessageModel model;
         MessageItem a;
         a.id = "m1"; a.senderName = "Alice"; a.text = "Xin chào mọi người"; a.timeStr = "10:00"; a.ts = 100;
@@ -1460,18 +1452,6 @@ private slots:
 
         model.loadConversation("conv-1");
         QCOMPARE(model.rowCount(), 3);
-
-        QList<int> search1 = model.searchMessages("mọi người");
-        QCOMPARE(search1.size(), 2);
-        QCOMPARE(search1.at(0), 0);
-        QCOMPARE(search1.at(1), 2);
-
-        QList<int> search2 = model.searchMessages("thời tiết");
-        QCOMPARE(search2.size(), 1);
-        QCOMPARE(search2.at(0), 1);
-
-        QList<int> searchEmpty = model.searchMessages("không tồn tại");
-        QCOMPARE(searchEmpty.size(), 0);
 
         QVariantMap item = model.getMessageById("m2");
         QCOMPARE(item.value("id").toString(), "m2");

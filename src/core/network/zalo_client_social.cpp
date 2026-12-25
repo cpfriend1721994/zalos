@@ -545,63 +545,6 @@ void ZaloClient::lookupSidebarUser(const QString& query) {
     }
 }
 
-void ZaloClient::forwardMessageToMany(const QStringList& targetThreadIds, const QString& msgId) {
-    QStringList targets;
-    for (const QString& tid : targetThreadIds) {
-        if (!tid.isEmpty()) targets.append(tid);
-    }
-    if (targets.isEmpty()) return;
-    if (forwardTextToMany(targets, msgId)) return;
-    forwardMessageSequentially(targets, msgId);
-}
-
-bool ZaloClient::forwardTextToMany(const QStringList& targets, const QString& msgId) {
-    if (!m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return false;
-    const QVariantMap item = m_messageModel->getMessageById(msgId);
-    if (item.isEmpty() || !(item.value("actions").toInt() & Models::MessageModel::ActionForward)) return false;
-    if (item.value("messageType").toString() != QLatin1String("text")) return false;
-    if (!item.value("href").toString().trimmed().isEmpty()) return false;
-    const QString text = item.value("text").toString();
-    if (text.trimmed().isEmpty()) return false;
-    QStringList userIds;
-    QStringList groupIds;
-    for (const QString& tid : targets) {
-        if (isGroupThread(tid)) groupIds.append(tid);
-        else userIds.append(tid);
-    }
-    const int total = targets.size();
-    QPointer<ZaloClient> guard(this);
-    m_apiClient->session()->forwardTextMulti(userIds, groupIds, text,
-        [guard, targets, msgId, total](bool ok, const QJsonValue&, const QString&, int errorCode) {
-            if (!guard || !guard->m_isLoggedIn) return;
-            if (ok) {
-                emit guard->notice(guard->L("Đã chuyển tiếp %1/%2 hội thoại", "Forwarded to %1/%2 chats").arg(total).arg(total));
-                return;
-            }
-            if (errorCode == -1) {
-                emit guard->notice(guard->L("Chưa xác nhận được việc chuyển tiếp, hãy kiểm tra hội thoại nhận trước khi thử lại",
-                                            "Forwarding could not be confirmed, check the receiving chats before retrying"));
-                return;
-            }
-            guard->forwardMessageSequentially(targets, msgId);
-        });
-    return true;
-}
-
-void ZaloClient::forwardMessageSequentially(const QStringList& targets, const QString& msgId) {
-    const int total = targets.size();
-    auto remaining = std::make_shared<int>(total);
-    auto succeeded = std::make_shared<int>(0);
-    QPointer<ZaloClient> guard(this);
-    for (const QString& tid : targets) {
-        sendForward(tid, msgId, false, [guard, remaining, succeeded, total](bool ok) {
-            if (ok) ++*succeeded;
-            if (--*remaining > 0 || !guard) return;
-            emit guard->notice(guard->L("Đã chuyển tiếp %1/%2 hội thoại", "Forwarded to %1/%2 chats").arg(*succeeded).arg(total));
-        });
-    }
-}
-
 void ZaloClient::loadMyAvatarHistory() {
     if (!m_isLoggedIn || !m_apiClient->session()) return;
     m_apiClient->session()->fetchAvatarList([this](bool ok, const QJsonValue& data, const QString&, int) {

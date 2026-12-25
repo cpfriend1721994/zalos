@@ -4,7 +4,6 @@
 #include "friend_requests.h"
 #include "app_preferences.h"
 #include "call/call_bridge.h"
-#include "crypto/db_cross.h"
 #include "fs/file_utils.h"
 #include "media/media_utils.h"
 #include "models/text_fold.h"
@@ -835,19 +834,6 @@ void ZaloClient::changeGroupName(const QString& groupId, const QString& newName)
     });
 }
 
-void ZaloClient::addMemberToGroup(const QString& groupId, const QString& memberId) {
-    if (groupId.isEmpty() || memberId.isEmpty()) return;
-    if (m_isLoggedIn && m_apiClient->session()) {
-        m_apiClient->session()->addUserToGroup(groupId, {memberId}, [this](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!ok) {
-                failNotice("Thêm thành viên thất bại: ", "Failed to add member: ", err, code);
-            } else {
-                emit notice(L("Đã thêm thành viên vào nhóm", "Member added to group"));
-            }
-        });
-    }
-}
-
 void ZaloClient::addMembersToGroup(const QString& groupId, const QStringList& memberIds) {
     if (groupId.isEmpty() || memberIds.isEmpty()) return;
     if (!m_isLoggedIn || !m_apiClient->session()) {
@@ -999,58 +985,6 @@ bool ZaloClient::pasteClipboardToDraft() {
             emit clipboardAttachmentsReady(list);
             return true;
         }
-    }
-    return false;
-}
-
-bool ZaloClient::tryPasteClipboardImage() {
-    if (m_currentConvId.isEmpty()) return false;
-    QClipboard* clip = QGuiApplication::clipboard();
-    if (!clip) return false;
-    const QMimeData* mime = clip->mimeData();
-    if (!mime) return false;
-
-    if (mime->hasImage()) {
-        const QImage img = qvariant_cast<QImage>(mime->imageData());
-        if (!img.isNull()) {
-            const QString tempDir = Platform::StorageManager::privateTempDir();
-            const QString tempPath = QString("%1/zalos_paste_%2_%3.png")
-                                         .arg(tempDir)
-                                         .arg(QDateTime::currentMSecsSinceEpoch())
-                                         .arg(++m_localSeq);
-            QPointer<ZaloClient> self(this);
-            const QString convId = m_currentConvId;
-            QThreadPool::globalInstance()->start([self, img, tempPath, convId]() {
-                const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
-                if (!img.save(tempPath, "PNG")) return;
-                QObject* app = QCoreApplication::instance();
-                if (!app) {
-                    QFile::remove(tempPath);
-                    return;
-                }
-                QMetaObject::invokeMethod(app, [self, tempPath, convId]() {
-                    if (!self || self->m_currentConvId != convId) {
-                        QFile::remove(tempPath);
-                        if (self) emit self->notice(self->L("Đã hủy dán ảnh vì bạn đã chuyển cuộc trò chuyện",
-                                                            "Paste cancelled because you switched conversations"));
-                        return;
-                    }
-                    self->sendFile(QUrl::fromLocalFile(tempPath).toString(), QString());
-                }, Qt::QueuedConnection);
-            });
-            return true;
-        }
-    }
-
-    if (mime->hasUrls()) {
-        bool sent = false;
-        for (const QUrl& url : mime->urls()) {
-            const QString path = url.toLocalFile();
-            if (path.isEmpty() || !QFileInfo::exists(path)) continue;
-            sendFile(QUrl::fromLocalFile(path).toString(), QString());
-            sent = true;
-        }
-        return sent;
     }
     return false;
 }
@@ -1484,76 +1418,10 @@ void ZaloClient::trimMessageCaches() {
 }
 
 
-void ZaloClient::triggerSimulatedIncomingCall(const QString& callerName) {
-    m_incomingCallerName = callerName.isEmpty() ? L("Người gọi Zalo", "Zalo caller") : callerName;
-    m_incomingCallActive = true;
-    emit incomingCallStateChanged(true);
-
-    notifyIncomingCallDbus(m_incomingCallerName);
-}
-
-void ZaloClient::answerCall(bool withCamera) {
-    m_incomingCallActive = false;
-    if (m_calls) m_calls->accept(!withCamera);
-    emit incomingCallStateChanged(false);
-}
-
-void ZaloClient::declineCall() {
-    m_incomingCallActive = false;
-    if (m_calls) m_calls->reject();
-    emit incomingCallStateChanged(false);
-}
-
-QString ZaloClient::cachedVideoThumbnail(const QString& key) const {
-    return Media::MediaUtils::cachedVideoThumbPath(key);
-}
-
 void ZaloClient::syncOfflineData() {
     m_offlineStore->startSyncRecovery();
     if (m_isLoggedIn) m_apiClient->session()->probeRealtime(Timeouts::kNetworkChangePongMs);
     else if (m_restoringSession && m_restoreRetryTimer->isActive()) m_restoreRetryTimer->start(0);
-}
-
-QVariantMap ZaloClient::parseBinNetPayload(const QByteArray& payload) {
-    QVariantMap res;
-    if (payload.isEmpty()) return res;
-
-    auto msg = Crypto::DbCross::parseBinNet(reinterpret_cast<const uint8_t*>(payload.constData()), payload.size());
-    res["text"] = QString::fromStdString(msg.text);
-    res["dataSource"] = QString::fromStdString(msg.dataSource);
-    res["quoteStatus"] = msg.quoteStatus;
-
-    if (!msg.quote.msg.empty() || msg.quote.ownerId != 0) {
-        QVariantMap q;
-        q["ownerId"] = static_cast<qint64>(msg.quote.ownerId);
-        q["cliMsgId"] = static_cast<qint64>(msg.quote.cliMsgId);
-        q["msg"] = QString::fromStdString(msg.quote.msg);
-        res["quote"] = q;
-    }
-
-    QVariantList attachList;
-    for (const auto& a : msg.attachs) {
-        QVariantMap att;
-        att["type"] = QString::fromStdString(a.type);
-        att["id"] = a.id;
-        att["title"] = QString::fromStdString(a.title);
-        att["href"] = QString::fromStdString(a.href);
-        att["thumb"] = QString::fromStdString(a.thumb);
-        att["ext"] = QString::fromStdString(a.ext);
-        attachList.append(att);
-    }
-    res["attachs"] = attachList;
-
-    QVariantList mentionList;
-    for (const auto& m : msg.mentions) {
-        QVariantMap men;
-        men["uid"] = static_cast<qint64>(m.uid);
-        men["pos"] = m.pos;
-        men["len"] = m.len;
-        mentionList.append(men);
-    }
-    res["mentions"] = mentionList;
-    return res;
 }
 
 void ZaloClient::notifyIncomingCallDbus(const QString& callerName) {

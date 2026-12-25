@@ -700,12 +700,6 @@ private slots:
 
     void testZaloApiClientEndpoints() {
         ZaloApiClient client;
-        QCOMPARE(client.networkStatus(), QString("CONNECTED"));
-
-        QSignalSpy netSpy(&client, &ZaloApiClient::networkStatusChanged);
-        client.pingConnectivity();
-        QCOMPARE(client.networkStatus(), QString("CHECKING"));
-
         client.generateQrToken();
 
         bool called = false;
@@ -720,22 +714,6 @@ private slots:
         ZaloClient client;
         QVERIFY(client.offlineStore() != nullptr);
         QVERIFY(client.apiClient() != nullptr);
-
-        QByteArray binNetBytes;
-        binNetBytes.append(static_cast<char>(0x0b));
-        binNetBytes.append(static_cast<char>(0x00));
-        binNetBytes.append(static_cast<char>(0x00));
-        binNetBytes.append(static_cast<char>(0x00));
-        const char textData[] = "Kiem thu BinNet";
-        quint32 len = sizeof(textData) - 1;
-        binNetBytes.append(static_cast<char>(len & 0xff));
-        binNetBytes.append(static_cast<char>((len >> 8) & 0xff));
-        binNetBytes.append(static_cast<char>(0x00));
-        binNetBytes.append(static_cast<char>(0x00));
-        binNetBytes.append(textData, len);
-
-        QVariantMap binNetParsed = client.parseBinNetPayload(binNetBytes);
-        QCOMPARE(binNetParsed["text"].toString(), QString("Kiem thu BinNet"));
 
         client.syncOfflineData();
     }

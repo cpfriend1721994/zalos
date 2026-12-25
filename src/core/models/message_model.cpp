@@ -1,7 +1,6 @@
 #include "message_model.h"
 
 #include <QScopeGuard>
-#include "text_fold.h"
 #include "network/file_name_policy.h"
 #include "network/media_caption.h"
 #include "models/zalo_icon_emoticons.h"
@@ -2047,17 +2046,6 @@ QVariantList MessageModel::mediaItems() const {
                                {"animated", !animUrl.isEmpty()}});
     }
     return out;
-}
-
-QList<int> MessageModel::searchMessages(const QString& query) const {
-    QList<int> results;
-    const QStringList terms = foldTerms(query);
-    if (terms.isEmpty()) return results;
-    for (int i = 0; i < m_items.size(); ++i) {
-        if (m_items.at(i).isRecalled) continue;
-        if (containsAllTerms(foldForSearch(m_items.at(i).text), terms)) results.append(i);
-    }
-    return results;
 }
 
 QString MessageModel::linkify(const QString& text, const QVector<MessageMention>& mentions, qreal uiScale) {

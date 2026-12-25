@@ -264,7 +264,6 @@ public:
     void refreshPollCards(const QString& convId);
     Q_INVOKABLE QVariantList sharedItems(const QString& kind, int limit = 60) const;
 
-    Q_INVOKABLE QList<int> searchMessages(const QString& query) const;
 
 signals:
     void incomingAppended(int count);

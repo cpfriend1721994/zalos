@@ -1664,10 +1664,6 @@ private slots:
             reader.settings()->setLabelFolderShowCount(false);
             reader.render()->setHardwareAcceleration(false);
 
-            QSignalSpy logoutSpy(reader.ui(), &Zalos::Core::Platform::UiState::logoutConfirmRequested);
-            reader.ui()->requestLogoutConfirm();
-            QCOMPARE(logoutSpy.count(), 1);
-
             QTemporaryDir noLaunchers;
             QVERIFY(noLaunchers.isValid());
             const QByteArray oldPath = qgetenv("PATH");
@@ -2321,7 +2317,6 @@ private slots:
         QCOMPARE(layout.children.size(), tray.menuSnapshot().size());
         QCOMPARE(tray.menuProperty(0, QStringLiteral("children-display")).toString(), QStringLiteral("submenu"));
         QCOMPARE(tray.menuGroupProperties({0, 1}, {}).size(), 2);
-        tray.showMessage(QStringLiteral("Zalos"), QStringLiteral("Test"));
         tray.shutdown();
         QVERIFY(!tray.isVisible());
         tray.shutdown();

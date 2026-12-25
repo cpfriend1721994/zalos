@@ -231,10 +231,6 @@ void ThemeManager::syncApplicationPalette() {
     QGuiApplication::setPalette(pal);
 }
 
-void ThemeManager::toggleTheme() {
-    setThemeMode(m_isDarkMode ? 0 : 1);
-}
-
 bool ThemeManager::isWayland() const {
     const QString platformName = QGuiApplication::platformName();
     if (platformName.contains("wayland", Qt::CaseInsensitive)) {

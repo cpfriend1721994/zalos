@@ -345,8 +345,6 @@ public:
     QColor darkPreviewChatColor() const { return m_darkPreviewChatColor; }
     QColor darkPreviewBubbleMineColor() const { return m_darkPreviewBubbleMineColor; }
 
-    Q_INVOKABLE void toggleTheme();
-
     static bool isGtkDesktop(const QString& desktopEnv);
     static QPalette adwaitaPalette(bool dark);
     static QPalette buildAdwaitaPalette(bool dark);

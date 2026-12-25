@@ -186,7 +186,6 @@ public:
     void fetchAliasList(int page, int count, Callback cb);
     void logOutServer(Callback cb);
     void fetchMsgStatus(const QString& threadId, bool isGroup, const QStringList& memberIds, Callback cb);
-    void forwardTextMulti(const QStringList& userIds, const QStringList& groupIds, const QString& text, Callback cb);
     void fetchMiniProfiles(const QStringList& userIds, Callback cb);
     void fetchFullAvatar(const QString& userId, Callback cb);
     void setFeedBlocked(const QString& userId, bool blocked, Callback cb);
@@ -348,8 +347,6 @@ public:
         int online{-1};
     };
     static std::optional<PresenceUpdate> presenceOfAction(const QJsonObject& action);
-    static QJsonObject mforwardPayload(const QStringList& targets, bool isGroup, const QString& text, qint64 clientId,
-                                       const QString& imei);
     static QPair<QString, QString> seenTargetOf(const QJsonObject& seen, const QString& myUid);
     static bool isFailoverError(int networkError, int httpStatus);
     enum class LoginStep { Unavailable, Failed, Proceed };

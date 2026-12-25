@@ -190,10 +190,6 @@ void UiState::closeGroupCallPicker() {
     emit groupCallPickerChanged();
 }
 
-void UiState::requestLogoutConfirm() {
-    emit logoutConfirmRequested();
-}
-
 void UiState::reset() {
     setShowSettingsModal(false);
     setShowUserProfileModal(false);

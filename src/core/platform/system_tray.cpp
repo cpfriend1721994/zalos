@@ -895,19 +895,6 @@ void SystemTrayController::refreshIconAndTooltip() {
     }
 }
 
-void SystemTrayController::showMessage(const QString& title, const QString& message) {
-    QDBusConnection bus = QDBusConnection::sessionBus();
-    if (!bus.isConnected()) return;
-    QDBusMessage call = QDBusMessage::createMethodCall(
-        QStringLiteral("org.freedesktop.Notifications"),
-        QStringLiteral("/org/freedesktop/Notifications"),
-        QStringLiteral("org.freedesktop.Notifications"),
-        QStringLiteral("Notify"));
-    call << QStringLiteral("Zalos") << quint32(0) << QStringLiteral("zalos") << title << message
-         << QStringList{} << QVariantMap{} << qint32(3000);
-    bus.asyncCall(call);
-}
-
 QImage SystemTrayController::createBadgeImage(int count, bool hasMentions, bool mutedOnly, bool overlayOnly) {
     if (m_baseImage.isNull() && m_monochromeIcon) {
         m_baseImage = symbolicIconImage(m_panelDark ? QColor(QStringLiteral("#FFFFFF")) : QColor(QStringLiteral("#2E3436")));

@@ -8,12 +8,10 @@
 #include <QPainter>
 #include <QBuffer>
 #include <QColorSpace>
-#include <QCryptographicHash>
 #include <QDir>
 #include <QFileInfo>
 #include <QSaveFile>
 #include <QSet>
-#include <QStandardPaths>
 
 namespace Zalos::Core::Media {
 
@@ -71,44 +69,6 @@ QByteArray MediaUtils::generateThumbnailBuffer(const QByteArray& inputBuffer, in
         return QByteArray();
     }
     return outBytes;
-}
-
-QString MediaUtils::videoThumbCacheDir() {
-    QString base = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
-    if (base.isEmpty()) base = QDir::tempPath();
-    return base + QStringLiteral("/video_thumbs");
-}
-
-static QString videoThumbFilePath(const QString& key) {
-    if (key.isEmpty()) return {};
-    const QByteArray hash = QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha256).toHex();
-    return MediaUtils::videoThumbCacheDir() + QLatin1Char('/') + QString::fromLatin1(hash) + QStringLiteral(".png");
-}
-
-QString MediaUtils::cachedVideoThumbPath(const QString& key) {
-    const QString path = videoThumbFilePath(key);
-    if (path.isEmpty()) return {};
-    const QFileInfo fi(path);
-    return (fi.exists() && fi.isFile() && fi.size() > 0) ? path : QString();
-}
-
-QString MediaUtils::saveVideoThumbCache(const QString& key, const QByteArray& pngBytes) {
-    constexpr qsizetype kMaxThumbBytes = 16 * 1024 * 1024;
-    constexpr int kMaxCachedFiles = 200;
-    if (key.isEmpty() || pngBytes.isEmpty() || pngBytes.size() > kMaxThumbBytes) return {};
-    const QString dirPath = videoThumbCacheDir();
-    QDir dir(dirPath);
-    if (!dir.exists() && !dir.mkpath(QStringLiteral("."))) return {};
-    const QString target = videoThumbFilePath(key);
-    QSaveFile file(target);
-    if (!file.open(QIODevice::WriteOnly) || file.write(pngBytes) != pngBytes.size() || !file.commit()) {
-        return {};
-    }
-    QFileInfoList entries = dir.entryInfoList(QStringList{QStringLiteral("*.png")}, QDir::Files, QDir::Time);
-    for (int i = kMaxCachedFiles; i < entries.size(); ++i) {
-        QFile::remove(entries.at(i).absoluteFilePath());
-    }
-    return target;
 }
 
 bool MediaUtils::isJxlSupported() {

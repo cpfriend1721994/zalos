@@ -766,10 +766,6 @@ private slots:
         client.openLink("https://zalo.me/v/video/1000000000000000001", "Fixture video", "");
         QCOMPARE(appLink.count(), 1);
         QCOMPARE(appLink.at(0).at(1).toString(), QString("Fixture video"));
-        const QVariantMap qr = client.qrModules("https://zalo.me/v/video/1000000000000000001");
-        const int size = qr.value("size").toInt();
-        QVERIFY(size >= 21);
-        QCOMPARE(qr.value("modules").toList().size(), size * size);
     }
 
     void testZInstantMainContentCards() {

@@ -723,50 +723,6 @@ void ZaloSession::fetchMsgStatus(const QString& threadId, bool isGroup, const QS
             {{"data", QJsonArray{item}}}, cb);
 }
 
-QJsonObject ZaloSession::mforwardPayload(const QStringList& targets, bool isGroup, const QString& text,
-                                         qint64 clientId, const QString& imei) {
-    const QString clientIdText = QString::number(clientId);
-    QJsonArray entries;
-    for (const QString& target : targets) {
-        QJsonObject entry{{"clientId", clientIdText}, {"ttl", 0}};
-        entry.insert(isGroup ? QStringLiteral("grid") : QStringLiteral("toUid"), target);
-        entries.append(entry);
-    }
-    QJsonObject payload{
-        {"ttl", 0},
-        {"msgType", QStringLiteral("1")},
-        {"totalIds", int(targets.size())},
-        {"msgInfo", compactJson(QJsonObject{{"message", text}})},
-        {"decorLog", QStringLiteral("null")},
-    };
-    payload.insert(isGroup ? QStringLiteral("grids") : QStringLiteral("toIds"), entries);
-    if (!isGroup) payload.insert(QStringLiteral("imei"), imei);
-    return payload;
-}
-
-void ZaloSession::forwardTextMulti(const QStringList& userIds, const QStringList& groupIds, const QString& text,
-                                   Callback cb) {
-    if (!userIds.isEmpty() && !groupIds.isEmpty()) {
-        forwardTextMulti(userIds, {}, text, [this, groupIds, text, cb](bool ok, const QJsonValue& data,
-                                                                      const QString& error, int errorCode) {
-            if (!ok) {
-                cb(ok, data, error, errorCode);
-                return;
-            }
-            forwardTextMulti({}, groupIds, text, cb);
-        });
-        return;
-    }
-    const bool isGroup = userIds.isEmpty();
-    const QStringList& targets = isGroup ? groupIds : userIds;
-    if (targets.isEmpty()) {
-        cb(false, {}, QStringLiteral("no_targets"), -1);
-        return;
-    }
-    const QJsonObject params = mforwardPayload(targets, isGroup, text, QDateTime::currentMSecsSinceEpoch(), m_imei);
-    apiPost("file", isGroup ? "/api/group/mforward" : "/api/message/mforward", params, cb);
-}
-
 void ZaloSession::fetchMiniProfiles(const QStringList& userIds, Callback cb) {
     QJsonArray ids;
     for (const QString& id : userIds) ids.append(id);

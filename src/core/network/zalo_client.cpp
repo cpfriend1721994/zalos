@@ -2399,20 +2399,6 @@ bool ZaloClient::isAppOnlyLink(const QString& url) {
     return path.startsWith(QLatin1String("/v/")) || path.startsWith(QLatin1String("/s/"));
 }
 
-QVariantMap ZaloClient::qrModules(const QString& text) const {
-    QVariantMap out{{"size", 0}, {"modules", QVariantList{}}};
-    if (text.isEmpty()) return out;
-    const auto qr = QrEncoder::encodeBytes(text.toUtf8());
-    if (!qr) return out;
-    QVariantList modules;
-    modules.reserve(static_cast<qsizetype>(qr->modules.size()));
-    for (uint8_t module : qr->modules)
-        modules.append(module != 0);
-    out["size"] = qr->size;
-    out["modules"] = modules;
-    return out;
-}
-
 QVariantList ZaloClient::groupsForInvite(const QString& userId) const {
     struct Row {
         QCollatorSortKey key;

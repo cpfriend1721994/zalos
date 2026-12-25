@@ -334,11 +334,7 @@ private slots:
         QCOMPARE(client.currentConversationName(), groupNameBeforeRename);
         QVERIFY(noticeSpy.count() > noticesBeforeRename);
 
-        client.addMemberToGroup("grp-100", "u-123");
         client.removeMemberFromGroup("grp-100", "u-123");
-
-        bool pasted = client.tryPasteClipboardImage();
-        QCOMPARE(pasted, false);
 
         client.sendMessage("Thông báo quan trọng cần ghim");
         QString pinTargetId = client.messageModel()->data(client.messageModel()->index(client.messageModel()->rowCount() - 1), MessageModel::IdRole).toString();
@@ -3134,7 +3130,7 @@ private slots:
         QVERIFY(client.sidebarLookupUser()->uid().isEmpty());
     }
 
-    void testPriorityInboxAndVideoThumbCache() {
+    void testPriorityInbox() {
         bool archiveShouldFail = true;
         TestSupport::LoopbackApi api([&archiveShouldFail](const TestSupport::LoopbackApi::Request& r) {
             if (r.target.contains(QStringLiteral("/api/archivedchat/update"))) {
@@ -3181,13 +3177,6 @@ private slots:
         client.setSplitPriorityInbox(true);
         QCOMPARE(client.splitPriorityInbox(), true);
         QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/setting/update")), 1, 3000);
-
-        const QString key = QStringLiteral("https://example.invalid/video-thumb-test.mp4");
-        const QByteArray fakePng("fake-png-data");
-        const QString saved = Zalos::Core::Media::MediaUtils::saveVideoThumbCache(key, fakePng);
-        QVERIFY(!saved.isEmpty());
-        QCOMPARE(client.cachedVideoThumbnail(key), saved);
-        QFile::remove(saved);
     }
 
     void testAvatarCompositeView() {

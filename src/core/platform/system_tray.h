@@ -253,9 +253,6 @@ signals:
     void toggleCallCameraRequested();
     void toggleCallScreenShareRequested();
 
-public slots:
-    void showMessage(const QString& title, const QString& message);
-
 private slots:
     void registerWithWatcher();
 

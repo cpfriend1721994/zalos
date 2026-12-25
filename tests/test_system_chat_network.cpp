@@ -54,21 +54,6 @@ private slots:
         const QJsonValue arrayStatus(QJsonDocument::fromJson(R"([{"tId":"u-arr","seen":"3001"}])").array());
         QCOMPARE(ZS::msgStatusEntriesOf(arrayStatus, QStringLiteral("u-me")).size(), 1);
         QVERIFY(ZS::msgStatusEntriesOf(QJsonValue(QJsonObject{{"statusInfos", QJsonArray{}}}), QStringLiteral("u-me")).isEmpty());
-
-        const QJsonObject toUsers = ZS::mforwardPayload({"u-a", "u-b"}, false, QStringLiteral("hi"), 1700000000123,
-                                                         QStringLiteral("imei-x"));
-        QCOMPARE(toUsers.value("toIds").toArray().size(), 2);
-        QCOMPARE(toUsers.value("toIds").toArray().at(0).toObject().value("toUid").toString(), QStringLiteral("u-a"));
-        QCOMPARE(toUsers.value("toIds").toArray().at(0).toObject().value("clientId").toString(), QStringLiteral("1700000000123"));
-        QCOMPARE(toUsers.value("totalIds").toInt(), 2);
-        QCOMPARE(toUsers.value("msgType").toString(), QStringLiteral("1"));
-        QCOMPARE(toUsers.value("msgInfo").toString(), QStringLiteral("{\"message\":\"hi\"}"));
-        QCOMPARE(toUsers.value("decorLog").toString(), QStringLiteral("null"));
-        QCOMPARE(toUsers.value("imei").toString(), QStringLiteral("imei-x"));
-        const QJsonObject toGroups = ZS::mforwardPayload({"g-a"}, true, QStringLiteral("hi"), 1, QStringLiteral("imei-x"));
-        QCOMPARE(toGroups.value("grids").toArray().at(0).toObject().value("grid").toString(), QStringLiteral("g-a"));
-        QVERIFY(!toGroups.contains(QStringLiteral("imei")));
-        QVERIFY(!toGroups.contains(QStringLiteral("toIds")));
     }
 
     void testNoiseLookupsRunOneAtATime() {
