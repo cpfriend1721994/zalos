@@ -442,28 +442,6 @@ Rectangle {
                                 }
                             }
                         }
-
-                        Rectangle {
-                            width: Theme.dp(32)
-                            height: Theme.dp(32)
-                            radius: width / 2
-                            color: actionMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-
-                            ZIcon {
-                                anchors.centerIn: parent
-                                name: root.iconForType(itemCard.itemType)
-                                size: 16
-                                color: ThemeManager.secondaryTextColor
-                            }
-
-                            MouseArea {
-                                id: actionMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.openCloudItem(itemCard.index)
-                            }
-                        }
                     }
 
                     MouseArea {
