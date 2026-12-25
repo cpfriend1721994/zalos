@@ -254,6 +254,16 @@ Rectangle {
         }
     }
 
+    component OverlayButton: ZIconButton {
+        id: overlayButton
+        property color idleColor: ThemeManager.hoverClearColor
+        property color hoverTint: "#2EFFFFFF"
+        iconColor: "#FFFFFF"
+        color: overlayButton.hovered ? overlayButton.hoverTint : overlayButton.idleColor
+        pressedScale: 1.0
+        activeFocusOnTab: false
+    }
+
     Component {
         id: videoPlayerComponent
         MediaPlayer {
@@ -537,7 +547,7 @@ Rectangle {
         }
         Repeater {
             model: navStepModel
-            Rectangle {
+            OverlayButton {
                 id: navBtn
                 required property int step
                 required property string icon
@@ -545,18 +555,13 @@ Rectangle {
                 visible: root.count > 1
                 width: Theme.dp(44)
                 height: Theme.dp(44)
-                radius: width / 2
                 anchors.verticalCenter: stage.verticalCenter
                 x: navBtn.atLeft ? 0 : stage.width - width
-                color: navMouse.containsMouse ? "#47FFFFFF" : "#24FFFFFF"
-                ZIcon { anchors.centerIn: parent; name: navBtn.icon; size: 24; color: "#FFFFFF" }
-                MouseArea {
-                    id: navMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.go(navBtn.step)
-                }
+                iconName: navBtn.icon
+                iconSize: 24
+                idleColor: "#24FFFFFF"
+                hoverTint: "#47FFFFFF"
+                onClicked: root.go(navBtn.step)
             }
         }
     }
@@ -579,24 +584,9 @@ Rectangle {
             anchors.rightMargin: Theme.dp(14)
             spacing: Theme.dp(10)
 
-            Rectangle {
-                Layout.preferredWidth: Theme.dp(32)
-                Layout.preferredHeight: Theme.dp(32)
-                radius: width / 2
-                color: playBtnMouse.containsMouse ? "#2EFFFFFF" : ThemeManager.hoverClearColor
-                ZIcon {
-                    anchors.centerIn: parent
-                    name: root.videoPlaying ? "pause" : "play"
-                    size: 18
-                    color: "#FFFFFF"
-                }
-                MouseArea {
-                    id: playBtnMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.toggleVideoPlayback()
-                }
+            OverlayButton {
+                iconName: root.videoPlaying ? "pause" : "play"
+                onClicked: root.toggleVideoPlayback()
             }
 
             ZText {
@@ -641,27 +631,12 @@ Rectangle {
                 }
             }
 
-            Rectangle {
-                Layout.preferredWidth: Theme.dp(32)
-                Layout.preferredHeight: Theme.dp(32)
-                radius: Theme.dp(16)
-                color: muteBtnMouse.containsMouse ? "#2EFFFFFF" : ThemeManager.hoverClearColor
-                ZIcon {
-                    anchors.centerIn: parent
-                    name: root.videoMuted ? "volume_off" : "volume"
-                    size: 18
-                    color: "#FFFFFF"
-                }
-                MouseArea {
-                    id: muteBtnMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        if (root.videoPlayer) {
-                            const out = root.videoPlayer.audioOutput as AudioOutput;
-                            out.muted = !out.muted;
-                        }
+            OverlayButton {
+                iconName: root.videoMuted ? "volume_off" : "volume"
+                onClicked: {
+                    if (root.videoPlayer) {
+                        const out = root.videoPlayer.audioOutput as AudioOutput;
+                        out.muted = !out.muted;
                     }
                 }
             }
@@ -1070,50 +1045,28 @@ Rectangle {
 
                 Rectangle { y: Math.round((annotateRow.height - height) / 2); width: 1; height: Theme.dp(24); color: "#33FFFFFF" }
 
-                Rectangle {
+                OverlayButton {
                     y: Math.round((annotateRow.height - height) / 2)
-                    width: Theme.dp(32)
-                    height: Theme.dp(32)
-                    radius: width / 2
-                    color: undoMouse.containsMouse ? "#26FFFFFF" : ThemeManager.hoverClearColor
-                    ZIcon { anchors.centerIn: parent; name: "undo"; size: 18; color: root.strokeCount > 0 ? "#FFFFFF" : "#777777" }
-                    MouseArea {
-                        id: undoMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        enabled: root.strokeCount > 0
-                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: root.strokes.removeLast()
-                        ZTip {
-                            shown: undoMouse.containsMouse
-                            openDelay: 300
-                            text: I18n.t("Hoàn tác (" + root.undoShortcut + ")", "Undo (" + root.undoShortcut + ")")
-                        }
-                    }
+                    enabled: root.strokeCount > 0
+                    iconName: "undo"
+                    iconColor: root.strokeCount > 0 ? "#FFFFFF" : "#777777"
+                    hoverTint: "#26FFFFFF"
+                    tooltip: I18n.t("Hoàn tác (" + root.undoShortcut + ")", "Undo (" + root.undoShortcut + ")")
+                    tooltipDelay: 300
+                    onClicked: root.strokes.removeLast()
                 }
 
-                Rectangle {
+                OverlayButton {
                     y: Math.round((annotateRow.height - height) / 2)
-                    width: Theme.dp(32)
-                    height: Theme.dp(32)
-                    radius: width / 2
-                    color: clearMouse.containsMouse ? "#26FFFFFF" : ThemeManager.hoverClearColor
-                    ZIcon { anchors.centerIn: parent; name: "trash"; size: 18; color: root.strokeCount > 0 ? "#FFFFFF" : "#777777" }
-                    MouseArea {
-                        id: clearMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        enabled: root.strokeCount > 0
-                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: {
-                            root.currentStroke = null;
-                            root.strokes.clear();
-                        }
-                        ZTip {
-                            shown: clearMouse.containsMouse
-                            openDelay: 300
-                            text: I18n.t("Xóa toàn bộ nét vẽ", "Clear all drawings")
-                        }
+                    enabled: root.strokeCount > 0
+                    iconName: "trash"
+                    iconColor: root.strokeCount > 0 ? "#FFFFFF" : "#777777"
+                    hoverTint: "#26FFFFFF"
+                    tooltip: I18n.t("Xóa toàn bộ nét vẽ", "Clear all drawings")
+                    tooltipDelay: 300
+                    onClicked: {
+                        root.currentStroke = null;
+                        root.strokes.clear();
                     }
                 }
             }

@@ -56,26 +56,17 @@ Rectangle {
                 color: ThemeManager.secondaryTextColor
             }
         }
-        Rectangle {
+        ZIconButton {
             id: removeButton
             Layout.preferredWidth: Theme.dp(26)
             Layout.preferredHeight: Theme.dp(26)
-            radius: removeButton.width / 2
-            opacity: rowHover.hovered || InputActivity.touchActive ? 1 : 0
-            color: removeMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-            ZIcon {
-                anchors.centerIn: removeButton
-                name: "trash"
-                size: 14
-                color: Theme.badgeRed
-            }
-            MouseArea {
-                id: removeMouse
-                anchors.fill: removeButton
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: reminderRow.removeRequested()
-            }
+            opacity: rowHover.hovered || removeButton.activeFocus || InputActivity.touchActive ? 1 : 0
+            iconName: "trash"
+            iconSize: 14
+            iconColor: Theme.badgeRed
+            pressTint: false
+            pressedScale: 1.0
+            onClicked: reminderRow.removeRequested()
         }
     }
 

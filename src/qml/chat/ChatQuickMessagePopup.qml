@@ -204,19 +204,16 @@ ZPopup {
                             elide: Text.ElideRight
                         }
                     }
-                    Rectangle {
+                    ZIconButton {
+                        id: quickEditButton
                         Layout.preferredWidth: Theme.dp(26)
                         Layout.preferredHeight: Theme.dp(26)
-                        radius: width / 2
-                        color: qmEditMouse.containsMouse ? ThemeManager.selectedColor : ThemeManager.hoverClearColor
-                        ZIcon { anchors.centerIn: parent; name: "edit"; size: 14; color: ThemeManager.secondaryTextColor }
-                        MouseArea {
-                            id: qmEditMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: quickMsgPopup.openQuickForm(quickView.quickId, quickView.keyword, quickView.text)
-                        }
+                        iconName: "edit"
+                        iconSize: 14
+                        iconColor: ThemeManager.secondaryTextColor
+                        color: quickEditButton.hovered ? ThemeManager.selectedColor : ThemeManager.hoverClearColor
+                        pressedScale: 1.0
+                        onClicked: quickMsgPopup.openQuickForm(quickView.quickId, quickView.keyword, quickView.text)
                     }
                     ZIconButton {
                         Layout.preferredWidth: Theme.dp(26)

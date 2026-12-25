@@ -227,22 +227,17 @@ Rectangle {
                     Keys.onEscapePressed: { InputMethodControl.reset(); searchInput.text = ""; searchInput.focus = false; }
                 }
 
-                Rectangle {
+                ZIconButton {
                     id: notificationsButton
                     objectName: "sidebarNotificationsButton"
-                    Layout.preferredWidth: Theme.dp(32)
-                    Layout.preferredHeight: Theme.dp(32)
-                    radius: width / 2
-                    color: notificationsMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor
+                    iconName: "bell"
+                    iconSize: 20
+                    tooltip: I18n.t("Thông báo", "Notifications")
+                    tooltipDelay: 0
+                    pressTint: false
+                    hoverScale: 1.08
                     Behavior on color { ColorAnimation { duration: 140 } }
-                    scale: notificationsMouse.pressed ? 0.92 : (notificationsMouse.containsMouse ? 1.08 : 1.0)
-                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-                    ZIcon {
-                        anchors.centerIn: parent
-                        name: "bell"
-                        size: 20
-                        color: ThemeManager.textColor
-                    }
+                    onClicked: root.notificationCenterOpen = true
                     Rectangle {
                         id: notificationsUnseenDot
                         objectName: "sidebarNotificationsUnseenDot"
@@ -255,18 +250,6 @@ Rectangle {
                         height: Theme.dp(8)
                         radius: width / 2
                         color: Theme.badgeRed
-                    }
-                    MouseArea {
-                        id: notificationsMouse
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        hoverEnabled: true
-                        onClicked: root.notificationCenterOpen = true
-                        ZLazyTip {
-                            host: notificationsMouse
-                            shown: notificationsMouse.containsMouse
-                            text: I18n.t("Thông báo", "Notifications")
-                        }
                     }
                 }
 

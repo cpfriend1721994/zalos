@@ -14,6 +14,7 @@ Rectangle {
     property bool highlighted: false
     property bool pressTint: true
     property real pressedScale: 0.92
+    property real hoverScale: 1.0
     readonly property bool pressed: mouse.pressed
     readonly property bool hovered: mouse.containsMouse
 
@@ -44,8 +45,13 @@ Rectangle {
         if (root.pressTint && mouse.pressed) return ThemeManager.selectedColor;
         return root.highlighted || mouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor;
     }
-    scale: mouse.pressed ? root.pressedScale : 1.0
-    Behavior on scale { NumberAnimation { duration: 100 } }
+    scale: mouse.pressed ? root.pressedScale : (mouse.containsMouse ? root.hoverScale : 1.0)
+    Behavior on scale {
+        NumberAnimation {
+            duration: root.hoverScale > 1.0 ? 120 : 100
+            easing.type: root.hoverScale > 1.0 ? Easing.OutQuad : Easing.Linear
+        }
+    }
 
     Accessible.role: Accessible.Button
     Accessible.name: root.tooltip !== "" ? root.tooltip : root.iconName

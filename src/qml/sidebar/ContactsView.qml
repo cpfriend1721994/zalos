@@ -176,28 +176,15 @@ Rectangle {
                         onSearchRequested: function(query: string): void { ZaloClient.contactModel.setSearchFilter(query); }
                     }
 
-                    Rectangle {
-                        Layout.preferredWidth: Theme.dp(32)
-                        Layout.preferredHeight: Theme.dp(32)
-                        radius: width / 2
-                        color: addMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor
+                    ZIconButton {
+                        iconName: "user_add"
+                        iconSize: 20
+                        tooltip: I18n.t("Thêm bạn", "Add friend")
+                        tooltipDelay: 0
+                        pressTint: false
+                        hoverScale: 1.08
                         Behavior on color { ColorAnimation { duration: 140 } }
-                        scale: addMouse.pressed ? 0.92 : (addMouse.containsMouse ? 1.08 : 1.0)
-                        Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-
-                        ZIcon { anchors.centerIn: parent; name: "user_add"; size: 20; color: ThemeManager.textColor }
-
-                        MouseArea {
-                            id: addMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: ZaloClient.ui.openAddFriend()
-                            ZTip {
-                                shown: addMouse.containsMouse
-                                text: I18n.t("Thêm bạn", "Add friend")
-                            }
-                        }
+                        onClicked: ZaloClient.ui.openAddFriend()
                     }
                 }
 
@@ -771,63 +758,63 @@ Rectangle {
                                     sourceComponent: Row {
                                         spacing: Theme.dp(4)
 
-                                        ContactActionButton {
+                                        ZIconButton {
                                             objectName: "contactViewProfile"
                                             visible: contactRow.isPerson
                                             iconName: "user"
-                                            tipText: I18n.t("Xem hồ sơ", "View profile")
-                                            reusing: contactRow.reusing
-                                            onActivated: ZaloClient.viewProfile(contactRow.id)
+                                            tooltip: I18n.t("Xem hồ sơ", "View profile")
+                                            iconSize: 16
+                                            onClicked: ZaloClient.viewProfile(contactRow.id)
                                         }
 
-                                        ContactActionButton {
+                                        ZIconButton {
                                             objectName: "contactAddToGroups"
                                             visible: contactRow.isPerson
                                             iconName: "add_to_group"
-                                            tipText: I18n.t("Thêm vào nhóm", "Add to groups")
-                                            reusing: contactRow.reusing
-                                            onActivated: root.openAddToGroups(contactRow.id, contactRow.name)
+                                            tooltip: I18n.t("Thêm vào nhóm", "Add to groups")
+                                            iconSize: 16
+                                            onClicked: root.openAddToGroups(contactRow.id, contactRow.name)
                                         }
 
-                                        ContactActionButton {
+                                        ZIconButton {
                                             objectName: "contactShareCard"
                                             visible: contactRow.canShareCard
                                             iconName: "contact_card"
-                                            tipText: I18n.t("Chia sẻ danh thiếp", "Share contact card")
-                                            reusing: contactRow.reusing
-                                            onActivated: ZaloClient.openShareCard(contactRow.id, contactRow.name)
+                                            tooltip: I18n.t("Chia sẻ danh thiếp", "Share contact card")
+                                            iconSize: 16
+                                            onClicked: ZaloClient.openShareCard(contactRow.id, contactRow.name)
                                         }
 
-                                        ContactActionButton {
+                                        ZIconButton {
                                             visible: contactRow.id !== ZaloClient.myCloudId && !contactRow.isGroup
                                             iconName: "phone"
-                                            tipText: I18n.t("Cuộc gọi thoại", "Voice call")
-                                            reusing: contactRow.reusing
-                                            onActivated: {
+                                            tooltip: I18n.t("Cuộc gọi thoại", "Voice call")
+                                            iconSize: 16
+                                            onClicked: {
                                                 ZaloClient.openConversationWithContact(contactRow.id, contactRow.name, contactRow.avatarUrl);
                                                 ZaloClient.startVoiceCall();
                                             }
                                         }
 
-                                        ContactActionButton {
+                                        ZIconButton {
                                             visible: contactRow.id !== ZaloClient.myCloudId
                                             iconName: "video"
-                                            tipText: contactRow.isGroup
+                                            tooltip: contactRow.isGroup
                                                          ? I18n.t("Cuộc gọi video nhóm", "Group video call")
                                                          : I18n.t("Cuộc gọi video", "Video call")
-                                            reusing: contactRow.reusing
-                                            onActivated: {
+                                            iconSize: 16
+                                            onClicked: {
                                                 ZaloClient.openConversationWithContact(contactRow.id, contactRow.name, contactRow.avatarUrl);
                                                 if (contactRow.isGroup) ZaloClient.ui.openGroupCallPicker(contactRow.id);
                                                 else ZaloClient.startVideoCall();
                                             }
                                         }
 
-                                        ContactActionButton {
+                                        ZIconButton {
                                             iconName: "chat"
-                                            tipText: I18n.t("Nhắn tin", "Chat")
-                                            reusing: contactRow.reusing
-                                            onActivated: ZaloClient.openConversationWithContact(contactRow.id, contactRow.name, contactRow.avatarUrl)
+                                            tooltip: I18n.t("Nhắn tin", "Chat")
+                                            iconSize: 16
+                                            onClicked: ZaloClient.openConversationWithContact(contactRow.id, contactRow.name, contactRow.avatarUrl)
                                         }
                                     }
                                 }

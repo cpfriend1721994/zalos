@@ -711,35 +711,22 @@ Rectangle {
         spacing: Theme.dp(6)
         Layout.preferredWidth: Theme.dp(76)
         Layout.alignment: Qt.AlignTop
-        Accessible.role: Accessible.Button
-        Accessible.name: qa.caption
-        Accessible.onPressAction: if (qa.actionEnabled) qa.triggered()
 
-        Rectangle {
+        ZIconButton {
+            id: qaCircle
             objectName: "quickActionCircle"
             Layout.alignment: Qt.AlignHCenter
             Layout.preferredWidth: qa.circleSize
             Layout.preferredHeight: qa.circleSize
-            radius: width / 2
+            enabled: qa.actionEnabled
             opacity: qa.actionEnabled ? 1.0 : 0.5
+            iconName: qa.iconName
+            iconColor: qa.danger ? Theme.badgeRed : (qa.active ? ThemeManager.accentTonalTextColor : ThemeManager.textColor)
             color: qa.active ? ThemeManager.accentTonalColor
-                             : (qaMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor)
-
-            ZIcon {
-                anchors.centerIn: parent
-                name: qa.iconName
-                size: 18
-                color: qa.danger ? Theme.badgeRed : (qa.active ? ThemeManager.accentTonalTextColor : ThemeManager.textColor)
-            }
-
-            MouseArea {
-                id: qaMouse
-                anchors.fill: parent
-                enabled: qa.actionEnabled
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: qa.triggered()
-            }
+                             : (qaCircle.hovered ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor)
+            pressedScale: 1.0
+            Accessible.name: qa.caption
+            onClicked: if (qa.actionEnabled) qa.triggered()
         }
 
         ZText {

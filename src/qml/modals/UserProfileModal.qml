@@ -276,31 +276,20 @@ Item {
                 }
             }
 
-            Rectangle {
+            ZIconButton {
+                id: coverCloseButton
                 anchors.top: coverArea.top
                 anchors.right: coverArea.right
                 anchors.margins: Theme.dp(10)
                 width: Theme.dp(30)
                 height: Theme.dp(30)
-                radius: width / 2
-                color: closeMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
-                border.color: ThemeManager.borderColor
-                border.width: 1
-
-                ZIcon {
-                    anchors.centerIn: parent
-                    name: "close"
-                    size: 14
-                    color: ThemeManager.textColor
-                }
-
-                MouseArea {
-                    id: closeMouse
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    hoverEnabled: true
-                    onClicked: ZaloClient.closeUserProfile()
-                }
+                iconName: "close"
+                iconSize: 14
+                color: coverCloseButton.hovered ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
+                border.color: coverCloseButton.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
+                border.width: coverCloseButton.activeFocus ? 2 : 1
+                pressedScale: 1.0
+                onClicked: ZaloClient.closeUserProfile()
             }
         }
 
@@ -346,28 +335,22 @@ Item {
                 }
             }
 
-            Rectangle {
+            ZIconButton {
+                id: avatarEditButton
                 visible: ZaloClient.profileIsSelf && root.isEditing
                 anchors.right: avatarBorder.right
                 anchors.bottom: avatarBorder.bottom
                 width: Theme.dp(28)
                 height: Theme.dp(28)
-                radius: width / 2
-                color: avatarEditMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
-                border.color: ThemeManager.surfaceColor
+                iconName: "photo_camera"
+                iconSize: 15
+                color: avatarEditButton.hovered ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
+                border.color: avatarEditButton.activeFocus ? Theme.zaloBlue : ThemeManager.surfaceColor
                 border.width: 2
-                ZIcon { anchors.centerIn: parent; name: "photo_camera"; size: 15; color: ThemeManager.textColor }
-                MouseArea {
-                    id: avatarEditMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: avatarDialog.open()
-                    ZTip {
-                        shown: avatarEditMouse.containsMouse
-                        text: I18n.t("Đổi ảnh đại diện", "Change avatar")
-                    }
-                }
+                pressedScale: 1.0
+                tooltip: I18n.t("Đổi ảnh đại diện", "Change avatar")
+                tooltipDelay: 0
+                onClicked: avatarDialog.open()
             }
         }
 

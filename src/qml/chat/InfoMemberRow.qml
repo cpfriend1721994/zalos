@@ -51,21 +51,17 @@ Rectangle {
                 color: Theme.zaloBlue
             }
         }
-        Rectangle {
+        ZIconButton {
             id: moreBtn
             visible: memberRow.canManage && (memberHover.hovered || (memberRow.menuOpenFor !== "" && memberRow.menuOpenFor === memberRow.memberId))
             Layout.preferredWidth: Theme.dp(26)
             Layout.preferredHeight: Theme.dp(26)
-            radius: width / 2
-            color: moreMouse.containsMouse ? ThemeManager.selectedColor : ThemeManager.hoverClearColor
-            ZIcon { anchors.centerIn: parent; name: "more_horiz"; size: 16; color: ThemeManager.secondaryTextColor }
-            MouseArea {
-                id: moreMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: memberRow.menuRequested(moreBtn)
-            }
+            iconName: "more_horiz"
+            iconSize: 16
+            iconColor: ThemeManager.secondaryTextColor
+            color: moreBtn.hovered ? ThemeManager.selectedColor : ThemeManager.hoverClearColor
+            pressedScale: 1.0
+            onClicked: memberRow.menuRequested(moreBtn)
         }
     }
 

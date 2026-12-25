@@ -646,7 +646,6 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ConversationInfoPanel.qml
         src/qml/chat/ConversationInfoDetailView.qml
         src/qml/chat/EmojiPickerPopup.qml
-        src/qml/sidebar/ContactActionButton.qml
         src/qml/sidebar/ContactsView.qml
         src/qml/common/ZIcon.qml
         src/qml/common/BankLogo.qml
