@@ -1018,6 +1018,55 @@ private slots:
         QCOMPARE(model.sharedItems("link").value(0).toMap().value("url").toString(), QString("http://example.org/y"));
     }
 
+    void testWaitingRecallIsSentWhenTheAppQuits() {
+        const QString owner = QStringLiteral("u-rq-owner");
+        const QString peer = QStringLiteral("u-rq-peer");
+        {
+            ZaloOfflineStore store;
+            store.bindOwner(owner);
+            store.clearCache();
+        }
+        const QString undoPath = QStringLiteral("/api/message/undo");
+        bool hold = false;
+        TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
+            if (!r.target.contains(undoPath)) return TestSupport::jsonEnvelope(1);
+            return hold ? QByteArray() : TestSupport::jsonEnvelope(0);
+        });
+        ZaloClient client;
+        client.openOfflineCacheForTesting(owner);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(owner);
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(owner));
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const auto own = [&](const char* id, int age) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "0"}, {"idTo", peer}, {"msgType", "webchat"},
+                               {"content", "fixture own words"}, {"ts", QString::number(now - age)}};
+        };
+        emit client.apiClient()->session()->messagesReceived(QJsonArray{own("9971", 5000), own("9972", 4000)}, false, false);
+        client.selectConversation(peer, QString(), QString());
+        auto* removal = client.removal();
+
+        QElapsedTimer waited;
+        waited.start();
+        removal->finishRecalls(5000);
+        QVERIFY(waited.elapsed() < 1000);
+        QCOMPARE(api.count(undoPath), 0);
+
+        removal->recallMessage(QStringLiteral("9971"));
+        removal->finishRecalls(5000);
+        QCOMPARE(api.count(undoPath), 1);
+        QVERIFY(client.messageModel()->message(peer, QStringLiteral("9971")).isRecalled);
+
+        hold = true;
+        removal->recallMessage(QStringLiteral("9972"));
+        waited.restart();
+        removal->finishRecalls(300);
+        QVERIFY(waited.elapsed() >= 250);
+        QVERIFY(waited.elapsed() < 3000);
+        QCOMPARE(api.held(), 1);
+        QVERIFY(!client.messageModel()->message(peer, QStringLiteral("9972")).isRecalled);
+    }
+
     void testMessageRemovalForgetsTheAccountOnLogout() {
         const QString owner = QStringLiteral("u-rm-owner");
         const QString peer = QStringLiteral("u-rm-peer");

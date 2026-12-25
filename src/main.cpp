@@ -35,6 +35,7 @@
 
 #include "core/network/zalo_client.h"
 #include "core/network/app_preferences.h"
+#include "core/network/message_removal.h"
 #include "core/call/call_bridge.h"
 #include "core/network/update_controller.h"
 #include "core/platform/storage_manager.h"
@@ -385,6 +386,8 @@ void configureBundledQtEnv() {
 }
 
 namespace {
+constexpr int kQuitRecallWaitMs = 2000;
+
 
 void keepPrecompiledQml() {
 #ifdef ZALOS_QML_SOURCES_DISCARDED
@@ -889,6 +892,7 @@ int main(int argc, char* argv[]) {
         Zalos::Core::Platform::RenderGuard::markFirstFrame();
         if (zaloClient->calls()) zaloClient->calls()->shutdown();
         trayController->shutdown();
+        zaloClient->removal()->finishRecalls(kQuitRecallWaitMs);
     });
 
     auto restarting = std::make_shared<bool>(false);

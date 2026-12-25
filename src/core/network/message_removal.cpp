@@ -4,6 +4,7 @@
 #include "models/message_model.h"
 #include "zalo_session.h"
 
+#include <QEventLoop>
 #include <QTimer>
 
 #include <utility>
@@ -29,6 +30,7 @@ MessageRemoval::MessageRemoval(Hooks hooks, QObject* parent)
 void MessageRemoval::reset() {
     dropPendingReplies();
     undoRecallMessage();
+    m_recallsInFlight = 0;
     m_deletesInFlight.clear();
     m_pendingDeleteTimer->stop();
     m_pendingDeletes.clear();
@@ -84,17 +86,26 @@ void MessageRemoval::commitPendingRecall() {
     sendRecall(convId, msgId);
 }
 
+void MessageRemoval::finishRecalls(int maxWaitMs) {
+    commitPendingRecall();
+    if (m_recallsInFlight == 0) return;
+    QEventLoop loop;
+    connect(this, &MessageRemoval::recallsSettled, &loop, &QEventLoop::quit);
+    QTimer::singleShot(maxWaitMs, &loop, &QEventLoop::quit);
+    loop.exec(QEventLoop::ExcludeUserInputEvents);
+}
+
 void MessageRemoval::sendRecall(const QString& convId, const QString& msgId) {
     const QJsonObject raw = m_hooks.rawMessage(msgId);
     ZaloSession* active = session();
     if (raw.isEmpty() || !active) return;
+    ++m_recallsInFlight;
     active->undoMessage(convId, m_hooks.isGroup(convId), raw,
         whileCurrent([this, convId, msgId](bool ok, const QJsonValue&, const QString& error, int code) {
-            if (!ok) {
-                failNotice("Không thu hồi được tin nhắn: ", "Couldn't recall the message: ", error, code);
-                return;
-            }
-            emit recalled(convId, msgId, t("Tin nhắn đã được thu hồi", "Message recalled"));
+            --m_recallsInFlight;
+            if (ok) emit recalled(convId, msgId, t("Tin nhắn đã được thu hồi", "Message recalled"));
+            else failNotice("Không thu hồi được tin nhắn: ", "Couldn't recall the message: ", error, code);
+            if (m_recallsInFlight == 0) emit recallsSettled();
         }));
 }
 

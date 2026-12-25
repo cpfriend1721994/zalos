@@ -46,6 +46,7 @@ public:
     Q_INVOKABLE void recallMessage(const QString& msgId);
     Q_INVOKABLE void undoRecallMessage();
     void commitPendingRecall();
+    void finishRecalls(int maxWaitMs);
 
     Q_INVOKABLE void deleteMessageForMe(const QString& msgId);
     Q_INVOKABLE void deleteMessagesForMe(const QStringList& msgIds);
@@ -63,6 +64,7 @@ public:
 
 signals:
     void pendingRecallChanged();
+    void recallsSettled();
     void pendingDeleteChanged();
     void recalled(const QString& convId, const QString& msgId, const QString& placeholder);
     void removed(const QString& convId, const QString& msgId, bool forEveryone);
@@ -79,6 +81,7 @@ private:
     QString m_pendingRecallId;
     QString m_pendingRecallConvId;
     QTimer* m_recallTimer{nullptr};
+    int m_recallsInFlight{0};
     InFlightKeys m_deletesInFlight;
     QVector<Models::ConversationItem> m_pendingDeletes;
     QHash<QString, Models::ConversationItem> m_deleteRestore;
