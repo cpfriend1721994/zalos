@@ -18,6 +18,7 @@ Item {
     property bool isGroup: memberCount > 0
     property bool isVerified: false
     property bool showStatusDot: false
+    property bool showOfflineDot: false
     property list<var> memberAvatars: []
     property string iconName: ""
 
@@ -189,7 +190,8 @@ Item {
     Image {
         id: statusDot
         objectName: "statusDot"
-        visible: root.showStatusDot && root.isOnline && !root.isGroup && !root.showVerifiedBadge
+        visible: root.showStatusDot && (root.isOnline || root.showOfflineDot) && !root.isGroup && !root.showVerifiedBadge
+        readonly property color dotColor: root.isOnline ? Theme.onlineGreen : Theme.inactiveSubtle
         width: Math.max(Theme.dp(11), Math.round(root.scaledSize * 0.35))
         height: width
         readonly property int innerRatio: Math.round((Math.max(Theme.dp(6), width - (root.scaledSize >= Theme.dp(40) ? Theme.dp(4) : Theme.dp(3))) / width) * 1000)
@@ -199,7 +201,7 @@ Item {
         anchors.rightMargin: -Math.round(width * 0.15)
         source: visible
                 ? "image://icon/dot/" + TextUtils.urlEncode(ThemeManager.surfaceColor.toString())
-                  + "/" + TextUtils.urlEncode(Theme.onlineGreen.toString()) + "/" + innerRatio
+                  + "/" + TextUtils.urlEncode(statusDot.dotColor.toString()) + "/" + innerRatio
                 : ""
         sourceSize.width: width
         sourceSize.height: height

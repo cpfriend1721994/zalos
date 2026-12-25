@@ -199,7 +199,7 @@ void ZaloClient::showUnreadMark(const QString& id, bool unread) {
 void ZaloClient::deleteConversation(const QString& id) {
     if (id.isEmpty()) return;
     if (m_readOnlyThreads.contains(id)) {
-        purgeConversation(id, [](bool) {});
+        purgeConversation(id, [this, id](bool) { m_removal->finishDelete(id); });
         if (!isGroupChatDeleted(id)) {
             m_readOnlyThreads.remove(id);
             saveReadOnlyThreads();
@@ -245,7 +245,8 @@ void ZaloClient::deleteConversation(const QString& id) {
                 m_readState->forgetMark(id);
                 if (m_mediaArchive) m_mediaArchive->removeForConversation(id);
             }
-            deleteLocalHistoryAsync(id, lastId, !partial, [this, undoFlow](bool localOk) {
+            deleteLocalHistoryAsync(id, lastId, !partial, [this, id, undoFlow](bool localOk) {
+                m_removal->finishDelete(id);
                 if (!localOk) {
                     emit notice(L("Đã xóa trên Zalo nhưng chưa xóa được lịch sử trên máy.",
                                   "Deleted on Zalo, but its local history couldn't be cleared."));

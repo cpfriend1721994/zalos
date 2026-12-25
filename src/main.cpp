@@ -386,7 +386,7 @@ void configureBundledQtEnv() {
 }
 
 namespace {
-constexpr int kQuitRecallWaitMs = 2000;
+constexpr int kQuitReplyWaitMs = 2000;
 
 
 void keepPrecompiledQml() {
@@ -515,6 +515,7 @@ void restartApplication(QQmlApplicationEngine& engine, Zalos::Core::Platform::Si
         zaloClient->calls()->shutdown();
     }
     trayController->shutdown();
+    zaloClient->removal()->finishPending(kQuitReplyWaitMs);
     const QString trustedAppImage = Zalos::Core::Fs::FileUtils::trustedAppImagePath();
     const QString exe = trustedAppImage.isEmpty() ? QCoreApplication::applicationFilePath() : trustedAppImage;
     singleInstance.release();
@@ -892,7 +893,7 @@ int main(int argc, char* argv[]) {
         Zalos::Core::Platform::RenderGuard::markFirstFrame();
         if (zaloClient->calls()) zaloClient->calls()->shutdown();
         trayController->shutdown();
-        zaloClient->removal()->finishRecalls(kQuitRecallWaitMs);
+        zaloClient->removal()->finishPending(kQuitReplyWaitMs);
     });
 
     auto restarting = std::make_shared<bool>(false);

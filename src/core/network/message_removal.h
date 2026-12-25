@@ -2,6 +2,7 @@
 
 #include <QHash>
 #include <QJsonObject>
+#include <QSet>
 #include <QStringList>
 #include <QVector>
 
@@ -46,7 +47,7 @@ public:
     Q_INVOKABLE void recallMessage(const QString& msgId);
     Q_INVOKABLE void undoRecallMessage();
     void commitPendingRecall();
-    void finishRecalls(int maxWaitMs);
+    void finishPending(int replyWaitMs);
 
     Q_INVOKABLE void deleteMessageForMe(const QString& msgId);
     Q_INVOKABLE void deleteMessagesForMe(const QStringList& msgIds);
@@ -61,10 +62,11 @@ public:
     void commitPendingDelete();
     void restoreConversation(const QString& id);
     std::optional<Models::ConversationItem> takeDeletedConversation(const QString& id);
+    void finishDelete(const QString& id);
 
 signals:
     void pendingRecallChanged();
-    void recallsSettled();
+    void settled();
     void pendingDeleteChanged();
     void recalled(const QString& convId, const QString& msgId, const QString& placeholder);
     void removed(const QString& convId, const QString& msgId, bool forEveryone);
@@ -73,9 +75,11 @@ private:
     static constexpr int kRecallUndoMs = 3000;
     static constexpr int kDeleteUndoMs = 5000;
     static constexpr int kDeletePaceMs = 1500;
+    static constexpr int kMaxFinishWaitMs = 8000;
 
     void sendRecall(const QString& convId, const QString& msgId);
     void pumpDeleteQueue();
+    bool hasOpenWork() const { return m_recallsInFlight > 0 || !m_deleteQueue.isEmpty() || !m_deletesOpen.isEmpty(); }
 
     Hooks m_hooks;
     QString m_pendingRecallId;
@@ -86,6 +90,7 @@ private:
     QVector<Models::ConversationItem> m_pendingDeletes;
     QHash<QString, Models::ConversationItem> m_deleteRestore;
     QStringList m_deleteQueue;
+    QSet<QString> m_deletesOpen;
     QTimer* m_pendingDeleteTimer{nullptr};
     QTimer* m_deleteQueueTimer{nullptr};
 };

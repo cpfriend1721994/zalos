@@ -7,6 +7,7 @@
 #include <QEventLoop>
 #include <QTimer>
 
+#include <algorithm>
 #include <utility>
 
 namespace Zalos::Core::Network {
@@ -36,6 +37,7 @@ void MessageRemoval::reset() {
     m_pendingDeletes.clear();
     m_deleteQueueTimer->stop();
     m_deleteQueue.clear();
+    m_deletesOpen.clear();
     m_deleteRestore.clear();
     emit pendingDeleteChanged();
 }
@@ -86,12 +88,14 @@ void MessageRemoval::commitPendingRecall() {
     sendRecall(convId, msgId);
 }
 
-void MessageRemoval::finishRecalls(int maxWaitMs) {
+void MessageRemoval::finishPending(int replyWaitMs) {
     commitPendingRecall();
-    if (m_recallsInFlight == 0) return;
+    commitPendingDelete();
+    if (!hasOpenWork()) return;
+    const qsizetype waitMs = std::min<qsizetype>(replyWaitMs + m_deleteQueue.size() * kDeletePaceMs, kMaxFinishWaitMs);
     QEventLoop loop;
-    connect(this, &MessageRemoval::recallsSettled, &loop, &QEventLoop::quit);
-    QTimer::singleShot(maxWaitMs, &loop, &QEventLoop::quit);
+    connect(this, &MessageRemoval::settled, &loop, &QEventLoop::quit);
+    QTimer::singleShot(static_cast<int>(waitMs), &loop, &QEventLoop::quit);
     loop.exec(QEventLoop::ExcludeUserInputEvents);
 }
 
@@ -105,7 +109,7 @@ void MessageRemoval::sendRecall(const QString& convId, const QString& msgId) {
             --m_recallsInFlight;
             if (ok) emit recalled(convId, msgId, t("Tin nhắn đã được thu hồi", "Message recalled"));
             else failNotice("Không thu hồi được tin nhắn: ", "Couldn't recall the message: ", error, code);
-            if (m_recallsInFlight == 0) emit recallsSettled();
+            if (!hasOpenWork()) emit settled();
         }));
 }
 
@@ -206,12 +210,20 @@ void MessageRemoval::commitPendingDelete() {
 
 void MessageRemoval::pumpDeleteQueue() {
     if (m_deleteQueue.isEmpty() || m_deleteQueueTimer->isActive()) return;
-    m_hooks.deleteConversation(m_deleteQueue.takeFirst());
+    const QString id = m_deleteQueue.takeFirst();
+    m_deletesOpen.insert(id);
+    m_hooks.deleteConversation(id);
     m_deleteQueueTimer->start();
 }
 
 void MessageRemoval::restoreConversation(const QString& id) {
     if (const auto item = takeDeletedConversation(id)) m_hooks.conversations()->upsertConversation(*item);
+    finishDelete(id);
+}
+
+void MessageRemoval::finishDelete(const QString& id) {
+    m_deleteRestore.remove(id);
+    if (m_deletesOpen.remove(id) && !hasOpenWork()) emit settled();
 }
 
 std::optional<Models::ConversationItem> MessageRemoval::takeDeletedConversation(const QString& id) {

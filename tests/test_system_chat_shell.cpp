@@ -538,13 +538,33 @@ private slots:
         client.setCurrentNavigationTab("messages");
         QObject* rail = window->findChild<QObject*>("navigationRail");
         QVERIFY(rail != nullptr);
+        auto* railAvatar = window->findChild<QQuickItem*>("railAvatar");
+        QVERIFY(railAvatar != nullptr);
+        client.applyServerSettingsForTesting(QJsonObject{{"setting", QJsonObject{{"show_online_status", 0}}}});
+        QVERIFY(!railAvatar->property("isOnline").toBool());
+        auto* railDot = railAvatar->findChild<QQuickItem*>("statusDot");
+        QVERIFY(railDot != nullptr && railDot->isVisible());
         QVERIFY(QMetaObject::invokeMethod(rail, "accountMenuPopup"));
         auto accountMenu = window->findChild<QObject*>("accountMenu");
         QVERIFY(accountMenu != nullptr);
         QVERIFY(window->findChild<QObject*>("accountMenuHeader") == nullptr);
-        auto* versionText = window->findChild<QObject*>("accountMenuVersion");
-        QVERIFY(versionText != nullptr);
-        QCOMPARE(versionText->property("text").toString(), QStringLiteral("Zalos v") + client.appVersion());
+        QVERIFY(window->findChild<QObject*>("accountMenuVersion") == nullptr);
+        auto* menuAvatar = window->findChild<QObject*>("accountMenuAvatar");
+        QVERIFY(menuAvatar != nullptr);
+        QCOMPARE(menuAvatar->property("name").toString(), client.currentUserName());
+        QCOMPARE(menuAvatar->property("avatarUrl").toString(), client.currentUserAvatar());
+        QVERIFY(window->findChild<QObject*>("accountMenuDivider") != nullptr);
+        auto* profileRow = window->findChild<QObject*>("accountMenuProfile");
+        QVERIFY(profileRow != nullptr);
+        const QString nameBefore = client.currentUserName();
+        const auto rename = [&client](const QString& name) {
+            emit client.profile()->myNameChanged(name);
+            emit client.profile()->myProfileChanged();
+        };
+        rename(QString());
+        QVERIFY(QStringList({QStringLiteral("Hồ sơ của bạn"), QStringLiteral("Profile")}).contains(profileRow->property("label").toString()));
+        rename(QStringLiteral("Fixture Owner"));
+        QCOMPARE(profileRow->property("label").toString(), QStringLiteral("Fixture Owner"));
         auto* reportRow = window->findChild<QObject*>("accountMenuReport");
         QVERIFY(reportRow != nullptr);
         QVERIFY(QStringList({QStringLiteral("Báo lỗi"), QStringLiteral("Report issue")}).contains(reportRow->property("label").toString()));
@@ -554,6 +574,7 @@ private slots:
             window->grabWindow().save(ZALOS_BUILD_DIR "/test_settings_popup.png");
             QMetaObject::invokeMethod(accountMenu, "close");
         }
+        rename(nameBefore);
         QCOMPARE(client.settings()->showLabelFolders(), false);
         client.labels()->applyServer(QJsonObject{{"version", 1}, {"labelData", QJsonArray{
             QJsonObject{{"id", 1}, {"text", "Công việc"}, {"color", "#D91B1B"}, {"offset", 0}, {"conversations", QJsonArray{}}},

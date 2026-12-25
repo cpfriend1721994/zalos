@@ -523,7 +523,7 @@ ColumnLayout {
                                     text: appearanceTab.customAccentError
                                           ? I18n.t("Mã màu không hợp lệ, hãy nhập dạng #RRGGBB", "Invalid color, enter the form #RRGGBB")
                                           : (ThemeManager.customAccentAdjusted
-                                             ? I18n.t("Màu đã được tăng độ sáng để dễ đọc trên nền này", "Color was lightened to stay readable on this background")
+                                             ? I18n.t("Màu đã được chỉnh lại để dễ đọc trên nền này", "Color was adjusted to stay readable on this background")
                                              : "")
                                 }
                             }

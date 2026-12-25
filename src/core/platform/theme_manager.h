@@ -32,7 +32,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(int darkVariant READ darkVariant WRITE setDarkVariant NOTIFY themeVariantChanged FINAL)
     Q_PROPERTY(QString accentPreset READ accentPreset WRITE setAccentPreset NOTIFY accentPresetChanged FINAL)
     Q_PROPERTY(QString customAccentHex READ customAccentHex NOTIFY accentPresetChanged FINAL)
-    Q_PROPERTY(bool customAccentAdjusted READ customAccentAdjusted NOTIFY accentPresetChanged FINAL)
+    Q_PROPERTY(bool customAccentAdjusted READ customAccentAdjusted NOTIFY customAccentAdjustedChanged FINAL)
     Q_PROPERTY(QString systemFontFamily READ systemFontFamily WRITE setSystemFontFamily NOTIFY systemFontFamilyChanged FINAL)
     Q_PROPERTY(QString appFontFamily READ appFontFamily NOTIFY systemFontFamilyChanged FINAL)
     Q_PROPERTY(QString fontChoice READ fontChoice WRITE setFontChoice NOTIFY fontChoiceChanged FINAL)
@@ -387,6 +387,7 @@ signals:
     void themeModeChanged(int mode);
     void themeVariantChanged();
     void accentPresetChanged();
+    void customAccentAdjustedChanged();
     void themeColorsChanged();
     void systemPreviewChanged();
     void previewColorsChanged();
@@ -428,6 +429,7 @@ private:
     static QColor mixUntilContrast(const QColor& base, const QColor& ink, std::initializer_list<QColor> regions, double target);
     void notifyThemeColorsChanged();
     void refreshPreviewColors();
+    void refreshAccentAdjusted();
     void recomputeUiScale();
     QColor systemPaletteColor(QPalette::ColorRole role) const;
     const ZaloPalette* zaloPalette() const;
@@ -478,6 +480,7 @@ private:
     int m_darkVariant{DarkStandard};
     QString m_accentPreset{QStringLiteral("blue")};
     QColor m_customAccent{QStringLiteral("#0068FF")};
+    bool m_accentAdjusted{false};
     bool m_isDarkMode{false};
     bool m_systemIsDark{false};
     mutable ColorMemo m_colorMemo;

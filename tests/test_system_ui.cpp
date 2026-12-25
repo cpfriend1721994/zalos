@@ -2665,6 +2665,25 @@ private slots:
         tm.setAccentPreset(QStringLiteral("blue"));
     }
 
+    void testAccentAdjustedNoteFollowsTheTheme() {
+        ThemeManager tm;
+        tm.setThemeMode(ThemeManager::ZaloLight);
+        QVERIFY(tm.setCustomAccent(QStringLiteral("#1B1B5E")));
+        QVERIFY(!tm.customAccentAdjusted());
+        QSignalSpy changed(&tm, &ThemeManager::customAccentAdjustedChanged);
+        tm.setThemeMode(ThemeManager::ZaloDark);
+        QVERIFY(tm.customAccentAdjusted());
+        QCOMPARE(changed.count(), 1);
+        tm.setThemeMode(ThemeManager::ZaloLight);
+        QVERIFY(!tm.customAccentAdjusted());
+        QCOMPARE(changed.count(), 2);
+        QVERIFY(tm.setCustomAccent(QStringLiteral("#FFF700")));
+        QVERIFY(tm.customAccentAdjusted());
+        QCOMPARE(changed.count(), 3);
+        tm.setAccentPreset(QStringLiteral("blue"));
+        QCOMPARE(changed.count(), 4);
+    }
+
     void testThemePreviewsUseTheAccentOfTheirOwnTheme() {
         ThemeManager tm;
         const auto previews = [&tm]() {
@@ -3557,6 +3576,15 @@ private slots:
         QVERIFY(statusDot->property("source").toUrl().toString().contains(QStringLiteral("image://icon/dot/")));
         QCOMPARE(statusDot->property("mipmap").toBool(), false);
         QCOMPARE(statusDot->property("smooth").toBool(), true);
+        const auto dotIs = [&](const QColor& color) { return statusDot->property("dotColor").value<QColor>() == color; };
+        QVERIFY(statusDot->isVisible() && dotIs(themeMgr.successColor()));
+        avItem->setProperty("isOnline", false);
+        QVERIFY(!statusDot->isVisible());
+        avItem->setProperty("showOfflineDot", true);
+        QVERIFY(statusDot->isVisible() && dotIs(themeMgr.inactiveSubtleColor()));
+        QVERIFY(statusDot->property("source").toUrl().toString().contains(QStringLiteral("image://icon/dot/")));
+        avItem->setProperty("isOnline", true);
+        QVERIFY(statusDot->isVisible() && dotIs(themeMgr.successColor()));
 
         Zalos::Core::Platform::IconImageProvider iconProvider;
         for (const int px : {14, 17, 40}) {

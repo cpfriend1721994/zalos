@@ -1048,23 +1048,80 @@ private slots:
 
         QElapsedTimer waited;
         waited.start();
-        removal->finishRecalls(5000);
+        removal->finishPending(5000);
         QVERIFY(waited.elapsed() < 1000);
         QCOMPARE(api.count(undoPath), 0);
 
         removal->recallMessage(QStringLiteral("9971"));
-        removal->finishRecalls(5000);
+        removal->finishPending(5000);
         QCOMPARE(api.count(undoPath), 1);
         QVERIFY(client.messageModel()->message(peer, QStringLiteral("9971")).isRecalled);
 
         hold = true;
         removal->recallMessage(QStringLiteral("9972"));
         waited.restart();
-        removal->finishRecalls(300);
+        removal->finishPending(300);
         QVERIFY(waited.elapsed() >= 250);
         QVERIFY(waited.elapsed() < 3000);
         QCOMPARE(api.held(), 1);
         QVERIFY(!client.messageModel()->message(peer, QStringLiteral("9972")).isRecalled);
+    }
+
+    void testWaitingConversationDeleteIsSentWhenTheAppQuits() {
+        const QString owner = QStringLiteral("u-dq-owner");
+        {
+            ZaloOfflineStore store;
+            store.bindOwner(owner);
+            store.clearCache();
+        }
+        const QString deletePath = QStringLiteral("deleteconver");
+        bool hold = false;
+        TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
+            if (!r.target.contains(deletePath)) return TestSupport::jsonEnvelope(1);
+            return hold ? QByteArray() : TestSupport::jsonEnvelope(0);
+        });
+        ZaloClient client;
+        client.openOfflineCacheForTesting(owner);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(owner);
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(owner));
+        const QString first = QStringLiteral("u-dq-first");
+        const QString second = QStringLiteral("u-dq-second");
+        const QString kept = QStringLiteral("u-dq-kept");
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const auto from = [&](const QString& peer, const char* id) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", peer}, {"idTo", "0"}, {"msgType", "webchat"},
+                               {"content", "fixture words"}, {"ts", QString::number(now)}};
+        };
+        emit client.apiClient()->session()->messagesReceived(
+            QJsonArray{from(first, "9981"), from(second, "9982"), from(kept, "9983")}, false, false);
+        auto* removal = client.removal();
+        auto* conversations = client.conversationModel();
+        auto* store = client.offlineStore();
+        QVERIFY(conversations->contains(first) && conversations->contains(second) && conversations->contains(kept));
+        QTRY_COMPARE(int(store->loadMessages(second).size()), 1);
+
+        removal->stageConversationDeletes({first, second});
+        QElapsedTimer waited;
+        waited.start();
+        removal->finishPending(3000);
+        QVERIFY(waited.elapsed() >= 1400);
+        QVERIFY(waited.elapsed() < 4500);
+        QCOMPARE(api.count(deletePath), 2);
+        QVERIFY(!conversations->contains(first) && !conversations->contains(second));
+        QVERIFY(store->loadMessages(first).isEmpty());
+        QVERIFY(store->loadMessages(second).isEmpty());
+        QCOMPARE(int(store->loadMessages(kept).size()), 1);
+
+        QTest::qWait(1600);
+        hold = true;
+        removal->deleteConversationWithUndo(kept);
+        waited.restart();
+        removal->finishPending(300);
+        QVERIFY(waited.elapsed() >= 250);
+        QVERIFY(waited.elapsed() < 3000);
+        QCOMPARE(api.held(), 1);
+        QCOMPARE(int(store->loadMessages(kept).size()), 1);
     }
 
     void testMessageRemovalForgetsTheAccountOnLogout() {

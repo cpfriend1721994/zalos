@@ -590,6 +590,13 @@ bool ThemeManager::customAccentAdjusted() const {
     return m_accentPreset == QLatin1String("custom") && presetBaseColor().rgb() != m_customAccent.rgb();
 }
 
+void ThemeManager::refreshAccentAdjusted() {
+    const bool adjusted = customAccentAdjusted();
+    if (adjusted == m_accentAdjusted) return;
+    m_accentAdjusted = adjusted;
+    emit customAccentAdjustedChanged();
+}
+
 QColor ThemeManager::computeAccentColor() const {
     if (hasCustomAccent()) return presetBaseColor();
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->accent);

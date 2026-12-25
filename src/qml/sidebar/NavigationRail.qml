@@ -302,12 +302,14 @@ Rectangle {
             Layout.bottomMargin: Theme.dp(16)
 
             ZAvatar {
+                objectName: "railAvatar"
                 anchors.centerIn: parent
                 size: root.compact ? 36 : 44
                 avatarUrl: ZaloClient.currentUserAvatar
                 name: ZaloClient.currentUserName
                 isOnline: ZaloClient.isConnected && ZaloClient.showOnlineStatus
                 showStatusDot: true
+                showOfflineDot: true
             }
 
             MouseArea {
@@ -584,10 +586,22 @@ Rectangle {
                 }
 
                     ZMenuRow {
+                        id: accountProfileRow
+                        objectName: "accountMenuProfile"
                         icon: "user"
-                        label: I18n.t("Hồ sơ của bạn", "Profile")
+                        label: ZaloClient.currentUserName !== "" ? ZaloClient.currentUserName : I18n.t("Hồ sơ của bạn", "Profile")
                         onTriggered: { accountMenu.close(); ZaloClient.viewProfile(ZaloClient.myUid); }
+
+                        ZAvatar {
+                            objectName: "accountMenuAvatar"
+                            anchors.verticalCenter: accountProfileRow.verticalCenter
+                            x: Theme.dp(8)
+                            size: 20
+                            avatarUrl: ZaloClient.currentUserAvatar
+                            name: ZaloClient.currentUserName
+                        }
                     }
+                    ZMenuDivider { objectName: "accountMenuDivider" }
                     ZMenuRow {
                         icon: "settings"
                         label: I18n.t("Cài đặt", "Settings")
@@ -611,17 +625,6 @@ Rectangle {
                         label: I18n.t("Đăng xuất", "Log out")
                         danger: true
                         onTriggered: { accountMenu.close(); root.logoutRequested(); }
-                    }
-                    ZMenuDivider {}
-                    ZText {
-                        objectName: "accountMenuVersion"
-                        Layout.fillWidth: true
-                        Layout.leftMargin: Theme.dp(36)
-                        Layout.topMargin: Theme.dp(3)
-                        Layout.bottomMargin: Theme.dp(2)
-                        text: "Zalos v" + ZaloClient.appVersion
-                        font.pixelSize: Theme.fontCaption
-                        color: ThemeManager.secondaryTextColor
                     }
             }
         }
