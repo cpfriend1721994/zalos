@@ -18,6 +18,7 @@ Item {
     readonly property string foundAvatar: root.foundProfile.avatar
     readonly property string foundName: root.foundProfile.name
     readonly property bool foundIsFriend: root.foundProfile.isFriend
+    readonly property bool foundIsSelf: root.foundUid !== "" && root.foundUid === ZaloClient.myUid
     property string searchError: ""
     readonly property string trimmedInput: TextUtils.trimmed(searchInput.text)
     readonly property string phoneDigitsInput: ZaloClient.social.phoneDigits(root.trimmedInput)
@@ -560,7 +561,7 @@ Item {
 
                         ZTextField {
                             id: greetingInput
-                            visible: !root.foundIsFriend
+                            visible: !root.foundIsFriend && !root.foundIsSelf
                             Layout.fillWidth: true
                             placeholderText: I18n.t("Lời chào kết bạn", "Greeting message")
                         }
@@ -581,7 +582,7 @@ Item {
                             Item { Layout.fillWidth: true }
 
                             ZButton {
-                                variant: root.foundIsFriend ? "primary" : "secondary"
+                                variant: root.foundIsFriend || root.foundIsSelf ? "primary" : "secondary"
                                 text: I18n.t("Nhắn tin", "Chat")
                                 onClicked: {
                                     ZaloClient.openConversationWithContact(root.foundUid, root.foundName, root.foundAvatar);
@@ -590,7 +591,8 @@ Item {
                             }
 
                             ZButton {
-                                visible: !root.foundIsFriend
+                                objectName: "addFriendRequestButton"
+                                visible: !root.foundIsFriend && !root.foundIsSelf
                                 variant: "primary"
                                 enabled: !root.requestPending && !root.requestOk
                                 text: root.requestPending ? I18n.t("Đang gửi…", "Sending…")

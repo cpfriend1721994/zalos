@@ -2273,7 +2273,7 @@ void ZaloClient::openUserFromLookup(bool ok, const QJsonValue& data, int code, b
     const QString avatar = obj.value("avatar").toString();
     m_users[uid] = {name, avatar, 0};
     noteAccountFlags(uid, obj);
-    if (openChat && uid != m_myUid) openConversationWithContact(uid, name, avatar);
+    if (openChat) openConversationWithContact(uid, name, avatar);
     else viewProfile(uid);
 }
 

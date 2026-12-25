@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **One Message Box, Two Places for the Tools:** the classic message box is gone. Settings → "Trò chuyện" → "Công cụ soạn tin" now only chooses where the tools go: behind one button on the left, or in a row above the box. The emoji and send buttons stay on the right either way, and stickers and GIFs are in the emoji button. If you used the classic box, you get the row on top.
 - **Simpler Account Menu:** "Báo lỗi" replaces "Hỗ trợ" in the menu under your avatar and opens the Zalos issue page. The old item opened the help site of the official Zalo app. The menu no longer repeats your picture and name at the top; "Hồ sơ của bạn" still opens your profile, and the Zalos version is shown at the bottom.
 - **Contacts Open the Profile:** clicking a person in "Danh bạ" now opens their profile instead of the chat, and the buttons on the row start with "Xem hồ sơ". The chat button is still at the end of the row. Groups, official accounts and deleted accounts open the chat as before.
+- **Message Yourself in My Documents:** choosing "Nhắn tin" for your own account, for example after looking up your own phone number, now opens My Documents instead of a chat with yourself. "Kết bạn" no longer appears for your own account.
 
 ### Fixed
 

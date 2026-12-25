@@ -251,6 +251,10 @@ QVariantList ZaloClient::cloudSharedItemsUnkeyed(const QString& kind) const {
 }
 
 void ZaloClient::openConversationWithContact(const QString& id, const QString& name, const QString& avatarUrl) {
+    if (!id.isEmpty() && id == m_myUid) {
+        openMyCloud();
+        return;
+    }
     const bool isGroup = isGroupThread(id);
     if (!m_conversationModel->contains(id)) {
         ensureConversation(id, isGroup);

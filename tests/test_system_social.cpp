@@ -2945,6 +2945,60 @@ private slots:
         }
     }
 
+    void testChatWithSelfOpensMyDocuments() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        client.openConversationWithContact(QStringLiteral("u-me"), QStringLiteral("Fixture Me"), QString());
+        QCOMPARE(notices.count(), 1);
+        QVERIFY(client.currentConversationId().isEmpty());
+        QVERIFY(!client.conversationModel()->contains(QStringLiteral("u-me")));
+
+        client.apiClient()->session()->setLoginInfoForTesting(QJsonObject{{"send2me_id", QStringLiteral("u-cloud")}});
+        client.openConversationWithContact(QStringLiteral("u-me"), QStringLiteral("Fixture Me"), QString());
+        QCOMPARE(client.currentConversationId(), QStringLiteral("u-cloud"));
+        QCOMPARE(client.currentConversationName(), QStringLiteral("My Documents"));
+        QVERIFY(!client.conversationModel()->contains(QStringLiteral("u-me")));
+
+        client.openConversationWithContact(QStringLiteral("u-friend"), QStringLiteral("Fixture Friend"), QString());
+        QCOMPARE(client.currentConversationId(), QStringLiteral("u-friend"));
+
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
+        QQmlComponent comp(&engine);
+        comp.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("AddFriendModal"));
+        QVERIFY2(comp.isReady(), qPrintable(comp.errorString()));
+        QQuickWindow win;
+        win.resize(960, 640);
+        std::unique_ptr<QObject> modalObj(comp.create());
+        auto* modal = qobject_cast<QQuickItem*>(modalObj.get());
+        QVERIFY(modal != nullptr);
+        modal->setParentItem(win.contentItem());
+        modal->setSize(win.size());
+        client.ui()->openAddFriend();
+        win.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&win));
+
+        const auto requestShown = [&](const QString& uid) {
+            modal->setProperty("searching", true);
+            emit client.userSearchFinished(true, QVariantMap{{"uid", uid}, {"name", QStringLiteral("Fixture User")},
+                                                             {"avatar", QString()}, {"isFriend", false},
+                                                             {"subtitle", QStringLiteral("0900000012")}}, QString());
+            auto* button = modal->findChild<QQuickItem*>(QStringLiteral("addFriendRequestButton"));
+            return modal->property("hasResult").toBool() && button && button->isVisible();
+        };
+        QVERIFY(requestShown(QStringLiteral("u-stranger")));
+        QVERIFY(!requestShown(QStringLiteral("u-me")));
+        QVERIFY(modal->property("hasResult").toBool());
+        client.ui()->closeAddFriend();
+    }
+
     void testLinkedDevicesParsingAndAextFallback() {
         TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request& r) {
             if (!r.target.contains(QStringLiteral("/api/devices/linked"))) return TestSupport::jsonEnvelope(1);
