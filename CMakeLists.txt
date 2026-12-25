@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(zalos VERSION 1.7.2 LANGUAGES C CXX)
+project(zalos VERSION 1.7.3 LANGUAGES C CXX)
 option(BUILD_TESTING "Build unit tests" ON)
 option(ZALOS_USE_MIMALLOC "Embed static mimalloc allocator in zalos" ON)
 set(ZALOS_SANITIZE "" CACHE STRING "Sanitizers for every target (for example address;undefined or thread)")
@@ -570,6 +570,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatPhotoBubble.qml
         src/qml/chat/ChatPinBar.qml
         src/qml/chat/ChatQuickReactButton.qml
+        src/qml/chat/ChatReactionPill.qml
         src/qml/chat/ChatReactionStrip.qml
         src/qml/chat/ChatReplyBar.qml
         src/qml/chat/ChatScheduledStrip.qml

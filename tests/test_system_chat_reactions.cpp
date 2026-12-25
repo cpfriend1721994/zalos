@@ -138,6 +138,99 @@ private slots:
         QCOMPARE(d.value("groups").toList().size(), 2);
     }
 
+    void testReactionMenuOpensAbovePillOnHoverAndClick() {
+        const QString owner = QStringLiteral("u-reaction-menu-owner");
+        const QString peer = QStringLiteral("u-reaction-menu-peer");
+        {
+            ZaloOfflineStore store;
+            store.bindOwner(owner);
+            store.clearCache();
+        }
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.openOfflineCacheForTesting(owner);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(owner);
+        client.setUserForTesting(peer, QStringLiteral("Fixture Reaction Peer"), QString());
+        client.selectConversation(peer, QStringLiteral("Fixture Reaction Peer"), QString());
+        QVector<MessageItem> items;
+        const qint64 base = QDateTime::currentMSecsSinceEpoch() - 300000;
+        for (int i = 0; i < 40; ++i) {
+            MessageItem item;
+            item.id = QString::number(63000 + i);
+            item.cliMsgId = item.id;
+            item.isMine = true;
+            item.text = QStringLiteral("Fixture reaction menu %1").arg(i);
+            item.ts = base + qint64(i) * 1000;
+            items.append(item);
+        }
+        client.messageModel()->mergeMessages(peer, items);
+        client.handleReactionsForTesting(QJsonArray{
+            QJsonObject{{"uidFrom", peer}, {"idTo", owner}, {"content", QJsonObject{{"rIcon", "/-heart"}, {"rType", 5},
+                {"rMsg", QJsonArray{QJsonObject{{"gMsgID", "63039"}}}}}}}}, false);
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        TestSupport::waitForUiSettled(window, 600);
+        auto* chatArea = window->findChild<QQuickItem*>(QStringLiteral("chatArea"));
+        auto* list = window->findChild<QQuickItem*>(QStringLiteral("messageList"));
+        QVERIFY(chatArea != nullptr && list != nullptr);
+        QQuickItem* pill = nullptr;
+        QTRY_VERIFY((pill = findVisible(window->contentItem(), QStringLiteral("reactionPill"))) != nullptr);
+        TestSupport::waitForUiSettled(window, 400);
+        const auto pillRect = [&pill] { return pill->mapRectToScene(QRectF(0, 0, pill->width(), pill->height())); };
+        const auto hoverPill = [window, &pillRect] {
+            QTest::mouseMove(window, QPoint(2, 2));
+            QTest::qWait(50);
+            QTest::mouseMove(window, QPoint(qRound(pillRect().center().x()), qRound(pillRect().top()) - 6));
+            QTest::qWait(150);
+            QTest::mouseMove(window, pillRect().center().toPoint());
+        };
+        const auto menu = [chatArea] { return chatArea->findChild<QObject*>(QStringLiteral("reactionDetailsPopup")); };
+        const auto opened = [&menu] { return menu() != nullptr && menu()->property("opened").toBool(); };
+
+        hoverPill();
+        QTRY_VERIFY_WITH_TIMEOUT(opened(), 3000);
+        TestSupport::waitForUiSettled(window, 300);
+        auto* content = menu()->property("contentItem").value<QQuickItem*>();
+        QVERIFY(content != nullptr);
+        const auto frame = [&content] {
+            const QQuickItem* item = content->parentItem();
+            return item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
+        };
+        QVERIFY2(frame().height() > 70, qPrintable(QString::number(frame().height())));
+        QVERIFY2(frame().bottom() <= pillRect().top(), qPrintable(QStringLiteral("%1 > %2").arg(frame().bottom()).arg(pillRect().top())));
+        const double wantedCentre = qMin(pillRect().center().x(), chatArea->mapToScene(QPointF(chatArea->width(), 0)).x() - 8 - frame().width() / 2);
+        QVERIFY2(qAbs(frame().center().x() - wantedCentre) <= 2, qPrintable(QStringLiteral("%1 vs %2").arg(frame().center().x()).arg(wantedCentre)));
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/test_reaction_menu.png"));
+
+        QTest::mouseMove(window, frame().center().toPoint());
+        QTest::qWait(600);
+        QVERIFY(opened());
+        QTest::mouseMove(window, QPoint(2, 2));
+        QTRY_VERIFY_WITH_TIMEOUT(!opened(), 3000);
+
+        hoverPill();
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, pillRect().center().toPoint());
+        QVERIFY(opened());
+        list->setProperty("contentY", list->property("contentY").toDouble() - 40);
+        QTRY_VERIFY_WITH_TIMEOUT(!opened(), 300);
+
+        hoverPill();
+        QTRY_VERIFY_WITH_TIMEOUT(opened(), 3000);
+        client.openWelcomeScreen();
+        QTRY_VERIFY_WITH_TIMEOUT(!opened(), 3000);
+    }
+
     void testReactionMultipleTapsPerPerson() {
         ZaloClient client;
         client.setMyUidForTesting("u-me");

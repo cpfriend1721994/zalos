@@ -179,7 +179,7 @@ Rectangle {
     readonly property ReactionDetailView reactionView: ZaloClient.reactionDetailView(root.reactionMsgId)
     Binding { target: root.reactionView; property: "tab"; value: root.reactionTab }
     property string reactionTab: ""
-    property ZPopup reactionPopupItem: null
+    property ReactionDetailsPopup reactionPopupItem: null
     property ZPopup seenPopupItem: null
     property ChatMessageMenu messageMenuItem: null
     property ZPopupMenu mapPickerMenuItem: null
@@ -201,8 +201,8 @@ Rectangle {
         root.placePopup(menu, p.x, p.y);
         menu.open();
     }
-    function reactionPopupWindow(): ZPopup {
-        if (!root.reactionPopupItem) root.reactionPopupItem = reactionPopupComponent.createObject(root, { parent: root }) as ZPopup;
+    function reactionPopupWindow(): ReactionDetailsPopup {
+        if (!root.reactionPopupItem) root.reactionPopupItem = reactionPopupComponent.createObject(root, { parent: root }) as ReactionDetailsPopup;
         return root.reactionPopupItem;
     }
     function seenPopupWindow(): ZPopup {
@@ -213,10 +213,20 @@ Rectangle {
         if (!root.messageMenuItem) root.messageMenuItem = messageMenuComponent.createObject(root, { parent: root }) as ChatMessageMenu;
         return root.messageMenuItem;
     }
+    Connections {
+        target: messageList
+        enabled: root.reactionPopupItem !== null && root.reactionPopupItem.opened
+        function onContentYChanged(): void { root.reactionPopupItem.close(); }
+    }
     function openReactionDetails(msgId: string, anchor: Item): void {
         root.reactionMsgId = msgId;
         root.reactionTab = "";
-        root.reactionPopupWindow().open();
+        ZaloClient.reactionDetailView(msgId);
+        const popup = root.reactionPopupWindow();
+        const pill = anchor as ChatReactionPill;
+        const h = anchor.height;
+        const p = root.mappedPoint(anchor, anchor.width / 2, 0);
+        popup.openAt(pill, p.x, p.y, p.y + h);
     }
 
     property list<string> seenDetailsUids: []

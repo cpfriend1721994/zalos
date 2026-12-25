@@ -904,7 +904,7 @@ private slots:
             QVERIFY(QMetaObject::invokeMethod(chat, "openReactionDetails", Q_ARG(QString, QStringLiteral("9104")),
                                               Q_ARG(QQuickItem*, chat)));
             shot("reactions_" + suffix);
-            QTest::keyClick(window, Qt::Key_Escape);
+            if (auto* menu = chat->findChild<QObject*>(QStringLiteral("reactionDetailsPopup"))) QMetaObject::invokeMethod(menu, "close");
             QVERIFY(QMetaObject::invokeMethod(chat, "openViewer", Q_ARG(QString, QStringLiteral("9105"))));
             shot("viewer_" + suffix);
             QTest::keyClick(window, Qt::Key_Escape);

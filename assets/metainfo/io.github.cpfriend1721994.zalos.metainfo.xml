@@ -41,6 +41,11 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.7.3" date="2026-12-25">
+      <description>
+        <p>Hovering or clicking the reactions on a message shows who reacted in a small menu right above them.</p>
+      </description>
+    </release>
     <release version="1.7.2" date="2026-12-24">
       <description>
         <p>Photo captions, video captions and link messages can be translated from the right-click menu, the same as text messages.</p>

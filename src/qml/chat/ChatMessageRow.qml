@@ -1019,39 +1019,11 @@ Item {
                                     Loader {
                                         active: msgRow.reaction !== ""
                                         visible: active
-                                        sourceComponent: Rectangle {
+                                        sourceComponent: ChatReactionPill {
                                             id: reactionPill
-                                            implicitHeight: 22
-                                            implicitWidth: reactionText.implicitWidth + 14
-                                            radius: 11
-                                            color: Theme.reactionBackground
-                                            border.color: ThemeManager.borderColor
-                                            border.width: 1
-                                            NumberAnimation on scale {
-                                                from: 0.6
-                                                to: 1
-                                                duration: 260
-                                                easing.type: Easing.OutBack
-                                            }
-                                            ZText {
-                                                id: reactionText
-                                                anchors.centerIn: parent
-                                                text: msgRow.reaction
-                                                font.pixelSize: Theme.fontSmall
-                                            }
-                                            MouseArea {
-                                                id: reactionPillMouse
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: msgRow.openReactionDetailsRequested(msgRow.msgId, reactionPill)
-                                            }
-                                            ZLazyTip {
-                                                host: reactionPill
-                                                shown: reactionPillMouse.containsMouse
-                                                openDelay: 400
-                                                text: I18n.t("Xem ai đã thả cảm xúc", "See who reacted")
-                                            }
+                                            reaction: msgRow.reaction
+                                            onDetailsRequested: msgRow.openReactionDetailsRequested(msgRow.msgId, reactionPill)
+                                            onDetailsOpenChanged: msgRow.quickReactBarOpen = reactionPill.detailsOpen && reactionLoader.quickShown
                                         }
                                     }
                                     Loader {

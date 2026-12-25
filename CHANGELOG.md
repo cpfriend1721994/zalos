@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.7.3] - 2026-12-25
+
+### Changed
+
+- **See Who Reacted in Place:** hovering or clicking the reactions on a message now opens a small menu right above them, like the bar for choosing a reaction, instead of a window in the middle of the chat. It closes when the pointer leaves or the chat scrolls.
+
 ## [1.7.2] - 2026-12-24
 
 ### Added
