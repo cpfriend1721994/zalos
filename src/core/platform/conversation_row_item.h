@@ -15,28 +15,28 @@ class AvatarItem;
 class ConversationRowItem : public QQuickItem {
     Q_OBJECT
     QML_NAMED_ELEMENT(ConversationRowItem)
-    Q_PROPERTY(QString name READ name WRITE setName NOTIFY contentChanged FINAL)
-    Q_PROPERTY(QString avatarUrl READ avatarUrl WRITE setAvatarUrl NOTIFY contentChanged FINAL)
-    Q_PROPERTY(QVariantList memberAvatars READ memberAvatars WRITE setMemberAvatars NOTIFY contentChanged FINAL)
-    Q_PROPERTY(int memberCount READ memberCount WRITE setMemberCount NOTIFY contentChanged FINAL)
-    Q_PROPERTY(bool isOnline READ isOnline WRITE setIsOnline NOTIFY contentChanged FINAL)
-    Q_PROPERTY(bool isGroup READ isGroup WRITE setIsGroup NOTIFY contentChanged FINAL)
-    Q_PROPERTY(bool isOfficial READ isOfficial WRITE setIsOfficial NOTIFY contentChanged FINAL)
-    Q_PROPERTY(bool isMuted READ isMuted WRITE setIsMuted NOTIFY contentChanged FINAL)
-    Q_PROPERTY(bool isPinned READ isPinned WRITE setIsPinned NOTIFY contentChanged FINAL)
-    Q_PROPERTY(int unreadCount READ unreadCount WRITE setUnreadCount NOTIFY contentChanged FINAL)
-    Q_PROPERTY(bool hasUnreadMention READ hasUnreadMention WRITE setHasUnreadMention NOTIFY contentChanged FINAL)
-    Q_PROPERTY(QString tag READ tag WRITE setTag NOTIFY contentChanged FINAL)
-    Q_PROPERTY(QString tagColor READ tagColor WRITE setTagColor NOTIFY contentChanged FINAL)
-    Q_PROPERTY(QString labelStyle READ labelStyle WRITE setLabelStyle NOTIFY contentChanged FINAL)
-    Q_PROPERTY(QString title READ title WRITE setTitle NOTIFY contentChanged FINAL)
-    Q_PROPERTY(QString subtitle READ subtitle WRITE setSubtitle NOTIFY contentChanged FINAL)
-    Q_PROPERTY(QColor subtitleColor READ subtitleColor WRITE setSubtitleColor NOTIFY contentChanged FINAL)
-    Q_PROPERTY(bool isTyping READ isTyping WRITE setIsTyping NOTIFY contentChanged FINAL)
-    Q_PROPERTY(QString timeText READ timeText WRITE setTimeText NOTIFY contentChanged FINAL)
-    Q_PROPERTY(bool shortWindow READ shortWindow WRITE setShortWindow NOTIFY contentChanged FINAL)
-    Q_PROPERTY(bool selectionMode READ selectionMode WRITE setSelectionMode NOTIFY contentChanged FINAL)
-    Q_PROPERTY(bool picked READ picked WRITE setPicked NOTIFY contentChanged FINAL)
+    Q_PROPERTY(QString name READ name WRITE setName NOTIFY nameChanged FINAL)
+    Q_PROPERTY(QString avatarUrl READ avatarUrl WRITE setAvatarUrl NOTIFY avatarUrlChanged FINAL)
+    Q_PROPERTY(QVariantList memberAvatars READ memberAvatars WRITE setMemberAvatars NOTIFY memberAvatarsChanged FINAL)
+    Q_PROPERTY(int memberCount READ memberCount WRITE setMemberCount NOTIFY memberCountChanged FINAL)
+    Q_PROPERTY(bool isOnline READ isOnline WRITE setIsOnline NOTIFY isOnlineChanged FINAL)
+    Q_PROPERTY(bool isGroup READ isGroup WRITE setIsGroup NOTIFY isGroupChanged FINAL)
+    Q_PROPERTY(bool isOfficial READ isOfficial WRITE setIsOfficial NOTIFY isOfficialChanged FINAL)
+    Q_PROPERTY(bool isMuted READ isMuted WRITE setIsMuted NOTIFY isMutedChanged FINAL)
+    Q_PROPERTY(bool isPinned READ isPinned WRITE setIsPinned NOTIFY isPinnedChanged FINAL)
+    Q_PROPERTY(int unreadCount READ unreadCount WRITE setUnreadCount NOTIFY unreadCountChanged FINAL)
+    Q_PROPERTY(bool hasUnreadMention READ hasUnreadMention WRITE setHasUnreadMention NOTIFY hasUnreadMentionChanged FINAL)
+    Q_PROPERTY(QString tag READ tag WRITE setTag NOTIFY tagChanged FINAL)
+    Q_PROPERTY(QString tagColor READ tagColor WRITE setTagColor NOTIFY tagColorChanged FINAL)
+    Q_PROPERTY(QString labelStyle READ labelStyle WRITE setLabelStyle NOTIFY labelStyleChanged FINAL)
+    Q_PROPERTY(QString title READ title WRITE setTitle NOTIFY titleChanged FINAL)
+    Q_PROPERTY(QString subtitle READ subtitle WRITE setSubtitle NOTIFY subtitleChanged FINAL)
+    Q_PROPERTY(QColor subtitleColor READ subtitleColor WRITE setSubtitleColor NOTIFY subtitleColorChanged FINAL)
+    Q_PROPERTY(bool isTyping READ isTyping WRITE setIsTyping NOTIFY isTypingChanged FINAL)
+    Q_PROPERTY(QString timeText READ timeText WRITE setTimeText NOTIFY timeTextChanged FINAL)
+    Q_PROPERTY(bool shortWindow READ shortWindow WRITE setShortWindow NOTIFY shortWindowChanged FINAL)
+    Q_PROPERTY(bool selectionMode READ selectionMode WRITE setSelectionMode NOTIFY selectionModeChanged FINAL)
+    Q_PROPERTY(bool picked READ picked WRITE setPicked NOTIFY pickedChanged FINAL)
     Q_PROPERTY(bool selected READ selected WRITE setSelected NOTIFY selectedChanged FINAL)
     Q_PROPERTY(bool hovered READ hovered WRITE setHovered NOTIFY hoveredChanged FINAL)
     Q_PROPERTY(bool reusing READ reusing WRITE setReusing NOTIFY reusingChanged FINAL)
@@ -81,35 +81,35 @@ public:
     bool isOfficial() const { return m_official; }
     void setIsOfficial(bool official);
     bool isMuted() const { return m_muted; }
-    void setIsMuted(bool muted) { assign(m_muted, muted); }
+    void setIsMuted(bool muted) { assign(m_muted, muted, &ConversationRowItem::isMutedChanged); }
     bool isPinned() const { return m_pinned; }
     void setIsPinned(bool pinned);
     int unreadCount() const { return m_unread; }
     void setUnreadCount(int count);
     bool hasUnreadMention() const { return m_mention; }
-    void setHasUnreadMention(bool mention) { assign(m_mention, mention); }
+    void setHasUnreadMention(bool mention) { assign(m_mention, mention, &ConversationRowItem::hasUnreadMentionChanged); }
     QString tag() const { return m_tag; }
-    void setTag(const QString& tag) { assign(m_tag, tag); }
+    void setTag(const QString& tag) { assign(m_tag, tag, &ConversationRowItem::tagChanged); }
     QString tagColor() const { return m_tagColor; }
-    void setTagColor(const QString& color) { assign(m_tagColor, color); }
+    void setTagColor(const QString& color) { assign(m_tagColor, color, &ConversationRowItem::tagColorChanged); }
     QString labelStyle() const { return m_labelStyle; }
-    void setLabelStyle(const QString& style) { assign(m_labelStyle, style); }
+    void setLabelStyle(const QString& style) { assign(m_labelStyle, style, &ConversationRowItem::labelStyleChanged); }
     QString title() const { return m_title; }
-    void setTitle(const QString& title) { assign(m_title, title); }
+    void setTitle(const QString& title) { assign(m_title, title, &ConversationRowItem::titleChanged); }
     QString subtitle() const { return m_subtitle; }
-    void setSubtitle(const QString& subtitle) { assign(m_subtitle, subtitle); }
+    void setSubtitle(const QString& subtitle) { assign(m_subtitle, subtitle, &ConversationRowItem::subtitleChanged); }
     QColor subtitleColor() const { return m_subtitleColor; }
-    void setSubtitleColor(const QColor& color) { assign(m_subtitleColor, color); }
+    void setSubtitleColor(const QColor& color) { assign(m_subtitleColor, color, &ConversationRowItem::subtitleColorChanged); }
     bool isTyping() const { return m_typing; }
-    void setIsTyping(bool typing) { assign(m_typing, typing); }
+    void setIsTyping(bool typing) { assign(m_typing, typing, &ConversationRowItem::isTypingChanged); }
     QString timeText() const { return m_timeText; }
-    void setTimeText(const QString& text) { assign(m_timeText, text); }
+    void setTimeText(const QString& text) { assign(m_timeText, text, &ConversationRowItem::timeTextChanged); }
     bool shortWindow() const { return m_shortWindow; }
     void setShortWindow(bool shortWindow);
     bool selectionMode() const { return m_selectionMode; }
     void setSelectionMode(bool selectionMode);
     bool picked() const { return m_picked; }
-    void setPicked(bool picked) { assign(m_picked, picked); }
+    void setPicked(bool picked) { assign(m_picked, picked, &ConversationRowItem::pickedChanged); }
     bool selected() const { return m_selected; }
     void setSelected(bool selected);
     bool hovered() const { return m_hovered; }
@@ -120,7 +120,28 @@ public:
     void setSwipeX(qreal x);
 
 signals:
-    void contentChanged();
+    void nameChanged();
+    void avatarUrlChanged();
+    void memberAvatarsChanged();
+    void memberCountChanged();
+    void isOnlineChanged();
+    void isGroupChanged();
+    void isOfficialChanged();
+    void isMutedChanged();
+    void isPinnedChanged();
+    void unreadCountChanged();
+    void hasUnreadMentionChanged();
+    void tagChanged();
+    void tagColorChanged();
+    void labelStyleChanged();
+    void titleChanged();
+    void subtitleChanged();
+    void subtitleColorChanged();
+    void isTypingChanged();
+    void timeTextChanged();
+    void shortWindowChanged();
+    void selectionModeChanged();
+    void pickedChanged();
     void selectedChanged();
     void hoveredChanged();
     void reusingChanged();
@@ -137,10 +158,11 @@ private:
     enum Layer : quint8 { PinnedLayer, HoverLayer, SelectedLayer, LayerCount };
 
     template <typename T>
-    bool assign(T& field, const T& value) {
+    bool assign(T& field, const T& value, void (ConversationRowItem::*changed)()) {
         if (field == value) return false;
         field = value;
         refreshContent();
+        emit (this->*changed)();
         return true;
     }
 

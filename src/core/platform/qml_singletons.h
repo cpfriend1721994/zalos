@@ -34,6 +34,7 @@
 #include "views/social_views.h"
 #include "views/media_views.h"
 #include "views/conversation_selection.h"
+#include "views/message_selection.h"
 #include "views/chat_pin_views.h"
 #include "views/chat_reaction_views.h"
 #include "views/chat_suggest_views.h"
@@ -836,6 +837,12 @@ struct ConversationSelectionForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::ConversationSelection)
     QML_NAMED_ELEMENT(ConversationSelection)
+};
+
+struct MessageSelectionForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::MessageSelection)
+    QML_NAMED_ELEMENT(MessageSelection)
 };
 
 struct ConversationSharedModelForeign {

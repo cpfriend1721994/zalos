@@ -2,6 +2,8 @@
 #include "core/network/message_translator.h"
 #include "test_support_loopback.h"
 #include "core/models/message_search_model.h"
+#include "core/platform/menu_row_item.h"
+#include "core/views/message_selection.h"
 
 class TestSystemChatMessages : public QObject {
     Q_OBJECT
@@ -141,6 +143,20 @@ private slots:
         QCOMPARE(row->height(), plainHeight);
         row->setProperty("selectionMode", false);
         QTRY_VERIFY(shown(row, QStringLiteral("selectionOverlay")) == nullptr);
+
+        client.messageModel()->setStatus(QStringLiteral("u-parts"), QStringLiteral("99809"), QStringLiteral("failed"));
+        QQuickItem* resend = nullptr;
+        QTRY_VERIFY((resend = shown(sent, QStringLiteral("resendStatus"))) != nullptr);
+        TestSupport::waitForUiSettled(window, 300);
+        const QRectF link = resend->mapRectToScene(resend->boundingRect());
+        const QRectF failedRow = sent->mapRectToScene(sent->boundingRect());
+        QVERIFY(link.width() > 40);
+        QVERIFY(failedRow.contains(link));
+        const int before = client.messageModel()->rowCount();
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, QPointF(link.right() - 8, link.center().y()).toPoint());
+        QTRY_VERIFY(rowOf(QStringLiteral("99809")) == nullptr);
+        QTRY_COMPARE(client.messageModel()->rowCount(), before);
+        QVERIFY(client.messageModel()->message(QStringLiteral("u-parts"), QStringLiteral("99809")).id.isEmpty());
     }
 
     void testGroupSenderNamesResolveAtDisplayTime() {
@@ -1682,6 +1698,212 @@ private slots:
         openMenu(QStringLiteral("993"));
         QVERIFY(shownItem(QStringLiteral("menuForwardRow")) != nullptr);
         QVERIFY(shownItem(QStringLiteral("menuForwardAlbumRow")) == nullptr);
+    }
+
+    void testMessagesArePickedWithCtrlAndShift() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("[Bb]inding loop|TypeError|ReferenceError")));
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setUserForTesting(QStringLiteral("u-pick"), QStringLiteral("Fixture Pick"), QString());
+        QVector<MessageItem> items;
+        const auto add = [&items](const QString& type, bool mine = false) -> MessageItem& {
+            MessageItem m;
+            m.id = QString::number(77000 + items.size());
+            m.cliMsgId = m.id;
+            m.ts = QDateTime::currentMSecsSinceEpoch() - 6000000 + items.size() * 400000;
+            m.timeStr = QStringLiteral("10:00");
+            m.messageType = type;
+            m.text = QStringLiteral("Fixture line");
+            m.isMine = mine;
+            m.senderId = mine ? QStringLiteral("u-me") : QStringLiteral("u-pick");
+            m.status = mine ? QStringLiteral("sent") : QString();
+            items.append(m);
+            return items.last();
+        };
+        add(QStringLiteral("text"));
+        add(QStringLiteral("text"), true);
+        add(QStringLiteral("system"));
+        add(QStringLiteral("text"));
+        add(QStringLiteral("text"), true);
+        add(QStringLiteral("text"));
+        client.messageModel()->mergeMessages(QStringLiteral("u-pick"), items);
+        client.selectConversation(QStringLiteral("u-pick"), QStringLiteral("Fixture Pick"), QString());
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1100, 1000);
+        TestSupport::waitForUiSettled(window, 600);
+        auto* list = window->findChild<QQuickItem*>(QStringLiteral("messageList"));
+        QVERIFY(list != nullptr);
+        const auto rowOf = [list](int id) -> QQuickItem* {
+            for (QQuickItem* row : list->property("contentItem").value<QQuickItem*>()->childItems())
+                if (row->property("msgId").toString() == QString::number(id)) return row;
+            return nullptr;
+        };
+        const auto press = [&](int id, Qt::KeyboardModifiers modifiers) {
+            QQuickItem* row = rowOf(id);
+            QVERIFY(row != nullptr);
+            QTest::mouseClick(window, Qt::LeftButton, modifiers, row->mapToScene(QPointF(row->width() / 2, 20)).toPoint());
+        };
+        const auto picked = [&]() {
+            QList<int> ids;
+            for (int id = 77000; id < 77006; ++id)
+                if (rowOf(id) && rowOf(id)->property("selected").toBool()) ids.append(id);
+            return ids;
+        };
+        const auto active = [&]() { return rowOf(77000)->property("selectionMode").toBool(); };
+
+        press(77001, Qt::NoModifier);
+        QVERIFY(!active());
+        press(77002, Qt::ControlModifier);
+        QVERIFY(!active());
+        press(77001, Qt::ControlModifier);
+        QTRY_VERIFY(active());
+        QCOMPARE(picked(), (QList<int>{77001}));
+        press(77005, Qt::NoModifier);
+        QTRY_COMPARE(picked(), (QList<int>{77001, 77005}));
+        press(77005, Qt::ControlModifier);
+        QTRY_COMPARE(picked(), (QList<int>{77001}));
+        press(77001, Qt::ControlModifier);
+        press(77001, Qt::ControlModifier);
+        press(77004, Qt::ShiftModifier);
+        QTRY_COMPARE(picked(), (QList<int>{77001, 77003, 77004}));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!active());
+        QVERIFY(picked().isEmpty());
+        press(77003, Qt::ShiftModifier);
+        QTRY_COMPARE(picked(), (QList<int>{77003}));
+        press(77000, Qt::ShiftModifier);
+        QTRY_COMPARE(picked(), (QList<int>{77000, 77001, 77003}));
+    }
+
+    void testMessageRangeKeepsAlbumsWholeAndStopsAtTheLimit() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        QVector<MessageItem> items;
+        const auto add = [&items](const QString& type) -> MessageItem& {
+            MessageItem m;
+            m.id = QString::number(66000 + items.size());
+            m.cliMsgId = m.id;
+            m.ts = 1700000000000 + items.size() * 1000;
+            m.messageType = type;
+            m.senderId = QStringLiteral("u-range");
+            m.text = type == QLatin1String("text") ? QStringLiteral("Fixture") : QString();
+            items.append(m);
+            return items.last();
+        };
+        add(QStringLiteral("text"));
+        for (int i = 0; i < 3; ++i) {
+            MessageItem& photo = add(QStringLiteral("image"));
+            photo.mediaUrl = QStringLiteral("https://example.invalid/%1.jpg").arg(i);
+            photo.extra.insert(QStringLiteral("groupLayoutId"), QStringLiteral("L1"));
+        }
+        for (int i = 0; i < 150; ++i) add(QStringLiteral("text"));
+        client.messageModel()->mergeMessages(QStringLiteral("u-range"), items);
+        client.selectConversation(QStringLiteral("u-range"), QStringLiteral("Fixture Range"), QString());
+
+        Zalos::Core::Views::MessageSelection picks;
+        const auto has = [&picks](int id) { return picks.contains(QString::number(id)); };
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        picks.toggle(QStringLiteral("66001"));
+        QVERIFY(picks.selectionMode());
+        QCOMPARE(picks.count(), 3);
+        picks.toggle(QStringLiteral("66001"));
+        QCOMPARE(picks.count(), 0);
+        QVERIFY(picks.selectionMode());
+
+        picks.toggle(QStringLiteral("66005"));
+        picks.selectRangeTo(QStringLiteral("66001"));
+        QCOMPARE(picks.count(), 5);
+        QVERIFY(has(66001) && has(66002) && has(66003) && has(66004) && has(66005) && !has(66000));
+
+        picks.exit();
+        QVERIFY(!picks.selectionMode());
+        QCOMPARE(notices.count(), 0);
+        picks.toggle(QStringLiteral("66150"));
+        picks.selectRangeTo(QStringLiteral("66000"));
+        QCOMPARE(picks.count(), picks.limit());
+        QCOMPARE(notices.count(), 1);
+        QVERIFY(has(66150) && has(66051) && !has(66050));
+        picks.toggle(QStringLiteral("66000"));
+        QVERIFY(!has(66000));
+        QCOMPARE(picks.count(), picks.limit());
+        QCOMPARE(notices.count(), 2);
+    }
+
+    void testMenuRowDrawsItsPartsAndReactsToTheMouse() {
+        ThemeManager themeMgr;
+        QQuickWindow window;
+        window.resize(400, 200);
+        Zalos::Core::Platform::MenuRowItem row;
+        row.setParentItem(window.contentItem());
+        row.setIcon(QStringLiteral("pin"));
+        row.setLabel(QStringLiteral("Fixture label"));
+        static_cast<QQmlParserStatus&>(row).componentComplete();
+        const qreal plain = row.implicitWidth();
+        QCOMPARE(row.implicitHeight(), 34.0);
+        row.setShortcut(QStringLiteral("Ctrl+K"));
+        row.setCheckable(true);
+        row.setHasSubmenu(true);
+        QVERIFY(row.implicitWidth() > plain + 14.0 + 16.0);
+        row.setSize(QSizeF(row.implicitWidth() + 40.0, 34.0));
+        const auto parts = row.layoutParts();
+        const QList<QRectF> inOrder{parts.icon, parts.label, parts.shortcut, parts.check, parts.arrow};
+        for (qsizetype i = 0; i < inOrder.size(); ++i) {
+            QVERIFY2(!inOrder.at(i).isEmpty(), qPrintable(QString::number(i)));
+            QVERIFY2(i == 0 || inOrder.at(i - 1).right() < inOrder.at(i).left(), qPrintable(QString::number(i)));
+        }
+        QCOMPARE(parts.arrow.right(), row.width() - 10.0);
+
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QSignalSpy triggered(&row, &Zalos::Core::Platform::MenuRowItem::triggered);
+        QTest::mouseMove(&window, QPoint(30, 100));
+        QTest::mouseMove(&window, QPoint(30, 15));
+        QTRY_VERIFY(row.hovered());
+        QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, QPoint(30, 15));
+        QCOMPARE(triggered.count(), 1);
+        QTest::mouseClick(&window, Qt::RightButton, Qt::NoModifier, QPoint(30, 15));
+        QTest::mousePress(&window, Qt::LeftButton, Qt::NoModifier, QPoint(30, 15));
+        QTest::mouseRelease(&window, Qt::LeftButton, Qt::NoModifier, QPoint(30, 150));
+        QCOMPARE(triggered.count(), 1);
+        row.setEnabled(false);
+        QVERIFY(!row.hovered());
+        QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, QPoint(30, 15));
+        QCOMPARE(triggered.count(), 1);
+        row.setEnabled(true);
+        row.setPosition(QPointF(100.0, 80.0));
+        QTest::mouseMove(&window, QPoint(5, 190));
+        QTest::qWait(200);
+        const auto inked = [&window](const QRect& area) {
+            const QImage shot = window.grabWindow().convertToFormat(QImage::Format_RGB32);
+            const QRgb empty = shot.pixel(5, 195);
+            int count = 0;
+            for (int y = area.top(); y <= area.bottom(); ++y)
+                for (int x = area.left(); x <= area.right(); ++x) count += shot.pixel(x, y) != empty ? 1 : 0;
+            return count;
+        };
+        const QRect inside(100, 80, 200, 34);
+        const QRect corner(0, 0, 95, 75);
+        QVERIFY(inked(inside) > 0);
+        themeMgr.setDarkMode(!themeMgr.isDarkMode());
+        row.setLabel(QStringLiteral("Fixture changed"));
+        QTest::mouseMove(&window, QPoint(150, 95));
+        QTRY_VERIFY(row.hovered());
+        QTest::qWait(200);
+        QVERIFY(inked(inside) > 200 * 30);
+        QCOMPARE(inked(corner), 0);
     }
 };
 

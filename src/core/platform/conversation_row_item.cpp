@@ -43,7 +43,6 @@ ConversationRowItem::ConversationRowItem(QQuickItem* parent) : QQuickItem(parent
 
 void ConversationRowItem::refreshContent() {
     m_contentDirty = true;
-    emit contentChanged();
     if (isComponentComplete()) placeAvatar();
     update();
 }
@@ -85,61 +84,69 @@ void ConversationRowItem::setName(const QString& name) {
     if (m_name == name) return;
     m_name = name;
     refreshAvatar();
+    emit nameChanged();
 }
 
 void ConversationRowItem::setAvatarUrl(const QString& url) {
     if (m_avatarUrl == url) return;
     m_avatarUrl = url;
     refreshAvatar();
+    emit avatarUrlChanged();
 }
 
 void ConversationRowItem::setMemberAvatars(const QVariantList& members) {
     if (m_memberAvatars == members) return;
     m_memberAvatars = members;
     refreshAvatar();
+    emit memberAvatarsChanged();
 }
 
 void ConversationRowItem::setMemberCount(int count) {
     if (m_memberCount == count) return;
     m_memberCount = count;
     refreshAvatar();
+    emit memberCountChanged();
 }
 
 void ConversationRowItem::setIsOnline(bool online) {
     if (m_online == online) return;
     m_online = online;
     refreshAvatar();
+    emit isOnlineChanged();
 }
 
 void ConversationRowItem::setIsGroup(bool group) {
     if (m_group == group) return;
     m_group = group;
     refreshAvatar();
+    emit isGroupChanged();
 }
 
 void ConversationRowItem::setIsOfficial(bool official) {
     if (m_official == official) return;
     m_official = official;
     refreshAvatar();
+    emit isOfficialChanged();
 }
 
 void ConversationRowItem::setShortWindow(bool shortWindow) {
     if (m_shortWindow == shortWindow) return;
     m_shortWindow = shortWindow;
     refreshAvatar();
+    emit shortWindowChanged();
 }
 
 void ConversationRowItem::setSelectionMode(bool selectionMode) {
-    assign(m_selectionMode, selectionMode);
+    assign(m_selectionMode, selectionMode, &ConversationRowItem::selectionModeChanged);
 }
 
 void ConversationRowItem::setIsPinned(bool pinned) {
-    if (assign(m_pinned, pinned)) retargetLayers();
+    if (assign(m_pinned, pinned, &ConversationRowItem::isPinnedChanged)) retargetLayers();
 }
 
 void ConversationRowItem::setUnreadCount(int count) {
     const bool arrived = m_unread == 0 && count > 0;
-    if (!assign(m_unread, count)) return;
+    if (!assign(m_unread, count, &ConversationRowItem::unreadCountChanged)) return;
     if (!arrived || m_reusing || !isComponentComplete()) return;
     m_badgeClock.start();
     m_badgeTimer.start(kFrameMs, this);

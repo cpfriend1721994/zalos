@@ -245,6 +245,9 @@ public:
     Q_INVOKABLE QVariantList mediaItems() const;
     Q_INVOKABLE int mediaIndexOf(const QString& msgId) const;
     QStringList albumIds(const QString& msgId) const;
+    static bool isPickable(const MessageItem& item);
+    QStringList pickIds(const QString& msgId) const;
+    QStringList pickRange(const QString& fromId, const QString& toId) const;
     QStringList albumUrls(const QString& msgId) const;
     struct LinkSpan {
         int start = 0;

@@ -397,7 +397,7 @@ Rectangle {
     property string draftConvId: ""
     property string touchActionMsgId: ""
     property double convSwitchAt: 0
-    ChatMessageSelection {
+    MessageSelection {
         id: selection
     }
     readonly property string undoShortcut: ZaloClient.shortcuts.primaryText("edit.undo")
@@ -1097,6 +1097,28 @@ Rectangle {
                 }
             }
 
+            MouseArea {
+                id: messagePickArea
+                objectName: "messagePickArea"
+                property string pressedId: ""
+                visible: messageList.visible
+                anchors.fill: messageList
+                anchors.rightMargin: Theme.dp(14)
+                acceptedButtons: Qt.LeftButton
+                onPressed: function(mouse: MouseEvent): void {
+                    const ranged = (mouse.modifiers & Qt.ShiftModifier) !== 0;
+                    const row = ranged || (mouse.modifiers & Qt.ControlModifier) !== 0
+                                ? messageList.itemAt(mouse.x, mouse.y + messageList.contentY) as ChatMessageRow : null;
+                    mouse.accepted = row !== null && !(ranged && row.selectingText) && selection.canPick(row.msgId);
+                    messagePickArea.pressedId = mouse.accepted ? row.msgId : "";
+                }
+                onClicked: function(mouse: MouseEvent): void {
+                    messageList.forceActiveFocus();
+                    if ((mouse.modifiers & Qt.ShiftModifier) !== 0) selection.selectRangeTo(messagePickArea.pressedId);
+                    else selection.toggle(messagePickArea.pressedId);
+                }
+            }
+
             ChatTypingPill {
                 anchors.left: chatBodyArea.left
                 anchors.bottom: chatBodyArea.bottom
@@ -1155,7 +1177,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.dp(56)
             sourceComponent: ChatSelectionBar {
-                selectedCount: selection.selectedIds.length
+                selectedCount: selection.count
                 onExitRequested: selection.exit()
                 onCopyRequested: {
                     if (root.copiedText() !== "") ZaloClient.showNotice(I18n.t("Đã sao chép", "Copied"));
@@ -1987,7 +2009,7 @@ Rectangle {
         ZConfirmDialog {
             objectName: "deleteSelectedDialog"
             danger: true
-            title: I18n.t("Xóa %1 tin nhắn ở phía bạn?", "Delete %1 messages for you?").arg(selection.selectedIds.length)
+            title: I18n.t("Xóa %1 tin nhắn ở phía bạn?", "Delete %1 messages for you?").arg(selection.count)
             message: I18n.t("Người khác vẫn thấy các tin nhắn này.", "Other people still see these messages.")
             okText: I18n.t("Xóa", "Delete")
             onAccepted: {

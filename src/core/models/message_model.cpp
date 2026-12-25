@@ -2023,6 +2023,33 @@ QStringList MessageModel::albumIds(const QString& msgId) const {
     return ids;
 }
 
+bool MessageModel::isPickable(const MessageItem& item) {
+    return (actionsFor(item) & ActionMenu) != 0
+           && (!item.id.startsWith(QLatin1String("local-")) || item.messageType == QLatin1String("call"));
+}
+
+QStringList MessageModel::pickIds(const QString& msgId) const {
+    QStringList ids;
+    for (const int r : albumRows(msgId)) {
+        if (isPickable(m_items.at(r))) ids.append(m_items.at(r).id);
+    }
+    return ids;
+}
+
+QStringList MessageModel::pickRange(const QString& fromId, const QString& toId) const {
+    const int from = rowOfMessage(fromId);
+    const int to = rowOfMessage(toId);
+    if (from < 0 || to < 0) return {};
+    QStringList ids = pickIds(fromId);
+    const int step = to < from ? -1 : 1;
+    for (int r = from; r != to; r += step) {
+        if (isPickable(m_items.at(r))) ids.append(m_items.at(r).id);
+    }
+    ids.append(pickIds(toId));
+    ids.removeDuplicates();
+    return ids;
+}
+
 QStringList MessageModel::albumUrls(const QString& msgId) const {
     QStringList urls;
     for (const int r : albumRows(msgId)) {

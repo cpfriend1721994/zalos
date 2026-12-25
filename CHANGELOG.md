@@ -9,13 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.7.4] - 2026-12-25
 
+### Added
+
+- **Pick Messages With Ctrl and Shift:** Ctrl+click a message to start picking and pick it, then click more messages to add or remove them. Shift+click picks everything from the last picked message to the one you click, up to 100. A group of pictures is picked as a whole.
+
 ### Fixed
 
 - **Reading Old Messages No Longer Keeps the Processor Busy:** after older messages loaded above the ones you were reading, the window kept redrawing about 60 times a second for up to several minutes, although nothing on it moved. An open chat that nobody touches now draws nothing.
 
 ### Changed
 
-- **Lighter Chat List:** profile pictures, icons, unread counts and the rows of the chat list are now drawn directly, so the window uses about 3 to 5 MB less memory. They look the same as before.
+- **Lighter Chat List:** profile pictures, icons, unread counts, menu rows, message times and the rows of the chat list are now drawn directly, so the window uses about 3 to 5 MB less memory. They look the same as before.
 
 ## [1.7.3] - 2026-12-25
 

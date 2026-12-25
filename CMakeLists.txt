@@ -491,6 +491,8 @@ set(ZALOS_APP_SOURCES
     src/core/network/zalo_client_services.cpp
     src/core/views/conversation_selection.h
     src/core/views/conversation_selection.cpp
+    src/core/views/message_selection.h
+    src/core/views/message_selection.cpp
     src/core/platform/theme_manager.h
     src/core/platform/theme_manager.cpp
     src/core/platform/theme_manager_p.h
@@ -518,6 +520,10 @@ set(ZALOS_APP_SOURCES
     src/core/platform/badge_item.cpp
     src/core/platform/avatar_item.h
     src/core/platform/avatar_item.cpp
+    src/core/platform/menu_row_item.h
+    src/core/platform/menu_row_item.cpp
+    src/core/platform/message_footer_item.h
+    src/core/platform/message_footer_item.cpp
     src/core/platform/conversation_row_item.h
     src/core/platform/conversation_row_item.cpp
     src/core/platform/annotation_canvas_item.h
@@ -566,7 +572,6 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatAntiPeekingBar.qml
         src/qml/chat/ChatPhoneCardSuggest.qml
         src/qml/chat/ChatDraftAttachments.qml
-        src/qml/chat/ChatMessageSelection.qml
         src/qml/chat/ChatSuggestPopup.qml
         src/qml/chat/ChatStickerSuggestStrip.qml
         src/qml/chat/ChatComposerToolbar.qml
