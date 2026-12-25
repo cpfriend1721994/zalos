@@ -283,11 +283,11 @@ ZPopupMenu {
         }
         ZMenuRow {
             visible: messageMenu.isServerMessage && messageMenu.messageIsMine === true && !messageMenu.inMyDocs
-                     && messageMenu.messageType !== "call" && ZaloClient.canRecall(messageMenu.msgId)
+                     && messageMenu.messageType !== "call" && ZaloClient.removal.canRecall(messageMenu.msgId)
             icon: "undo"
             danger: true
             label: I18n.t("Thu hồi", "Recall")
-            onTriggered: { ZaloClient.recallMessage(messageMenu.msgId); messageMenu.close(); }
+            onTriggered: { ZaloClient.removal.recallMessage(messageMenu.msgId); messageMenu.close(); }
         }
         ZMenuRow {
             visible: messageMenu.isServerMessage && messageMenu.messageIsMine !== true
@@ -316,7 +316,7 @@ ZPopupMenu {
             label: !messageMenu.inMyDocs ? I18n.t("Xóa chỉ ở phía tôi", "Delete for me")
                    : (messageMenu.messageType === "file" ? I18n.t("Xóa tệp", "Delete file")
                                                          : I18n.t("Xóa tin nhắn", "Delete message"))
-            onTriggered: { ZaloClient.deleteMessageForMe(messageMenu.msgId); messageMenu.close(); }
+            onTriggered: { ZaloClient.removal.deleteMessageForMe(messageMenu.msgId); messageMenu.close(); }
         }
     }
     ListModel {

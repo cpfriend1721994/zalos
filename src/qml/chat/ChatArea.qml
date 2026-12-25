@@ -1145,7 +1145,7 @@ Rectangle {
             Layout.preferredHeight: 64
             reason: ZaloClient.composerLockReason
             deletable: ZaloClient.composerLockDeletable
-            onDeleteRequested: ZaloClient.deleteConversationWithUndo(ZaloClient.currentConversationId)
+            onDeleteRequested: ZaloClient.removal.deleteConversationWithUndo(ZaloClient.currentConversationId)
         }
 
         Loader {
@@ -1942,7 +1942,7 @@ Rectangle {
             title: I18n.t("Xóa tin nhắn với mọi người?", "Delete for everyone?")
             message: I18n.t("Tin nhắn sẽ bị xóa khỏi nhóm với tất cả thành viên.", "The message is removed from the group for every member.")
             okText: I18n.t("Xóa", "Delete")
-            onAccepted: ZaloClient.deleteMessageForEveryone(root.deleteEveryoneMsgId)
+            onAccepted: ZaloClient.removal.deleteMessageForEveryone(root.deleteEveryoneMsgId)
         }
     }
 
@@ -1990,7 +1990,7 @@ Rectangle {
             message: I18n.t("Người khác vẫn thấy các tin nhắn này.", "Other people still see these messages.")
             okText: I18n.t("Xóa", "Delete")
             onAccepted: {
-                ZaloClient.deleteMessagesForMe(selection.selectedIds);
+                ZaloClient.removal.deleteMessagesForMe(selection.selectedIds);
                 selection.exit();
             }
         }

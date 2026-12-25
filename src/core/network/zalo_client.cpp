@@ -429,18 +429,6 @@ void ZaloClient::wireServices() {
     connect(m_appLock, &Platform::AppLock::lockedChanged, this, &ZaloClient::restoreLastChat, Qt::QueuedConnection);
     connect(this, &ZaloClient::loginStateChanged, this, &ZaloClient::restoreLastChat, Qt::QueuedConnection);
     m_updates = new UpdateController([this](const QString& vi, const QString& en) { return L(vi, en); }, this);
-    m_pendingDeleteTimer = new QTimer(this);
-    m_pendingDeleteTimer->setSingleShot(true);
-    m_pendingDeleteTimer->setInterval(5000);
-    connect(m_pendingDeleteTimer, &QTimer::timeout, this, &ZaloClient::commitPendingDelete);
-    m_deleteQueueTimer = new QTimer(this);
-    m_deleteQueueTimer->setSingleShot(true);
-    m_deleteQueueTimer->setInterval(1500);
-    connect(m_deleteQueueTimer, &QTimer::timeout, this, &ZaloClient::pumpDeleteQueue);
-    m_pendingRecallTimer = new QTimer(this);
-    m_pendingRecallTimer->setSingleShot(true);
-    m_pendingRecallTimer->setInterval(3000);
-    connect(m_pendingRecallTimer, &QTimer::timeout, this, &ZaloClient::commitPendingRecall);
     m_storage = new Platform::StorageManager(this);
     m_mediaArchive = new Offline::MediaArchive(this);
     connect(this, &ZaloClient::currentConversationChanged, this, &ZaloClient::currentConversationDetailsChanged);
@@ -1390,15 +1378,10 @@ void ZaloClient::logout(bool clearMedia) {
     if (m_dataTransfer) m_dataTransfer->cancelAndWait();
     if (clearMedia && m_mediaArchive) m_mediaArchive->clearArchive();
     if (m_mediaArchive) m_mediaArchive->unbindAccount();
-    commitPendingRecall();
+    m_removal->commitPendingRecall();
     ++m_accountLoadGen;
     ++m_logoutGen;
     m_cacheMergeWaiters.clear();
-    m_pendingDeleteTimer->stop();
-    m_pendingDeleteItems.clear();
-    m_deleteQueueTimer->stop();
-    m_deleteQueue.clear();
-    m_deleteRestore.clear();
     m_pendingDraftAttachments.clear();
     if (m_screenshot) m_screenshot->closePreview();
     m_notifiedMsgIds.clear();
@@ -1409,7 +1392,6 @@ void ZaloClient::logout(bool clearMedia) {
     m_currentMentionIds.clear();
     m_composerUrgency = 0;
     m_pendingUrgency.clear();
-    emit pendingDeleteChanged();
     if (m_historySync) m_historySync->cancel();
     if (m_stickerStore) m_stickerStore->reset();
     m_voicePlayback->reset();
@@ -2633,7 +2615,7 @@ QHash<QString, QJsonArray> ZaloClient::deliveredCandidates(const QJsonArray& msg
         if (from.isEmpty() || from == "0" || from == m_myUid) continue;
         const QString type = m.value("msgType").toString();
         if (type == QLatin1String("chat.delete") || type == QLatin1String("group.poll")) continue;
-        if (!undoTargetOf(m).isEmpty()) continue;
+        if (!MessageRemoval::undoTargetOf(m).isEmpty()) continue;
         if (idOf(m.value("msgId")).isEmpty()) continue;
         out[isGroup ? idOf(m.value("idTo")) : from].append(m);
     }

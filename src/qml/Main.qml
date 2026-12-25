@@ -654,7 +654,7 @@ T.ApplicationWindow {
     ZSurface {
         id: undoDeleteBar
         objectName: "undoDeleteBar"
-        visible: ZaloClient.pendingDeleteConversation !== ""
+        visible: ZaloClient.removal.pendingDeleteConversation !== ""
         z: 2501
         anchors.horizontalCenter: mainWindow.contentItem.horizontalCenter
         anchors.bottom: mainWindow.contentItem.bottom
@@ -671,8 +671,8 @@ T.ApplicationWindow {
             spacing: Theme.dp(12)
             ZText {
                 Layout.fillWidth: true
-                text: ZaloClient.pendingDeleteCount > 1
-                      ? I18n.t("Đã xóa %1 hội thoại", "%1 conversations deleted").arg(ZaloClient.pendingDeleteCount)
+                text: ZaloClient.removal.pendingDeleteCount > 1
+                      ? I18n.t("Đã xóa %1 hội thoại", "%1 conversations deleted").arg(ZaloClient.removal.pendingDeleteCount)
                       : I18n.t("Đã xóa hội thoại", "Conversation deleted")
                 elide: Text.ElideRight
             }
@@ -680,7 +680,7 @@ T.ApplicationWindow {
                 objectName: "undoDeleteButton"
                 variant: "tonal"
                 text: I18n.t("Hoàn tác", "Undo")
-                onClicked: ZaloClient.undoDeleteConversation()
+                onClicked: ZaloClient.removal.undoDeleteConversation()
             }
         }
     }
@@ -688,7 +688,7 @@ T.ApplicationWindow {
     ZSurface {
         id: undoRecallBar
         objectName: "undoRecallBar"
-        visible: ZaloClient.pendingRecallMessage !== ""
+        visible: ZaloClient.removal.pendingRecallMessage !== ""
         property int secondsLeft: 3
         Timer {
             interval: 1000
@@ -697,7 +697,7 @@ T.ApplicationWindow {
             onTriggered: undoRecallBar.secondsLeft = undoRecallBar.secondsLeft - 1
         }
         Connections {
-            target: ZaloClient
+            target: ZaloClient.removal
             function onPendingRecallChanged(): void { undoRecallBar.secondsLeft = 3; }
         }
         z: 2501
@@ -725,7 +725,7 @@ T.ApplicationWindow {
                 objectName: "undoRecallButton"
                 variant: "tonal"
                 text: I18n.t("Hoàn tác", "Undo")
-                onClicked: ZaloClient.undoRecallMessage()
+                onClicked: ZaloClient.removal.undoRecallMessage()
             }
         }
     }

@@ -204,10 +204,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool currentConversationHasPresence READ currentConversationHasPresence NOTIFY conversationStatusChanged FINAL)
     Q_PROPERTY(bool isConnected READ isConnected NOTIFY connectionStateChanged FINAL)
     Q_PROPERTY(QStringList currentMentionIds READ currentMentionIds NOTIFY currentMentionsChanged FINAL)
-    Q_PROPERTY(QString pendingDeleteConversation READ pendingDeleteConversation NOTIFY pendingDeleteChanged FINAL)
-    Q_PROPERTY(int pendingDeleteCount READ pendingDeleteCount NOTIFY pendingDeleteChanged FINAL)
     Q_PROPERTY(Zalos::Core::Network::MessageRemoval* removal READ removal CONSTANT FINAL)
-    Q_PROPERTY(QString pendingRecallMessage READ pendingRecallMessage NOTIFY pendingRecallChanged FINAL)
     Q_PROPERTY(int composerUrgency READ composerUrgency WRITE setComposerUrgency NOTIFY composerUrgencyChanged FINAL)
     Q_PROPERTY(int imageRetryRevision READ imageRetryRevision NOTIFY imageRetryRequested FINAL)
     Q_PROPERTY(int brokenMediaRevision READ brokenMediaRevision NOTIFY brokenMediaChanged FINAL)
@@ -452,7 +449,6 @@ public:
     bool profileIsBlocked() const;
     bool profileIsInactive() const;
     bool currentConversationBlocked() const;
-    static QString undoTargetOf(const QJsonObject& msg);
     static QString backgroundOf(const QJsonObject& profile);
     void noteAccountFlagsForTesting(const QString& uid, const QJsonObject& profile) { noteAccountFlags(uid, profile); }
     int residentThreadCountForTesting() const { return int(m_residentThreads.size()); }
@@ -561,7 +557,6 @@ public:
         return deliveredCandidates(msgs, isGroup);
     }
     void setMyUidForTesting(const QString& uid) { m_myUid = uid; }
-    void stageConversationDeletesForTesting(const QStringList& ids) { stageConversationDeletes(ids); }
     void setMobileSyncStateForTesting(int state, const QString& status, int progress) { setMobileSyncState(state, status, progress); }
     void setHiddenThreadsForTesting(const QSet<QString>& ids);
     void setHiddenPinHashForTesting(const QString& hash);
@@ -687,9 +682,6 @@ public:
     Q_INVOKABLE void sendFileToConversation(const QString& convId, const QString& fileUrlOrPath);
     Q_INVOKABLE bool copyMyQrImage();
     Q_INVOKABLE bool canModerateCurrent() const;
-    Q_INVOKABLE void deleteMessageForEveryone(const QString& msgId);
-    Q_INVOKABLE void deleteMessagesForMe(const QStringList& msgIds);
-    Q_INVOKABLE void deleteCloudItems(const QStringList& msgIds);
     Q_INVOKABLE QString copyMessages(const QStringList& msgIds);
     Q_INVOKABLE void openForwardModalMulti(const QStringList& msgIds);
     Q_INVOKABLE void openForwardAlbum(const QString& msgId, const QString& previewText = QString());
@@ -709,11 +701,8 @@ public:
     Q_INVOKABLE QString pinPreviewUrl(const QString& topicId) const;
     Q_INVOKABLE QString primaryShortcutKey(const QString& command) const;
     Q_INVOKABLE void markMediaBrokenLater(const QString& url);
-    Q_INVOKABLE bool canRecall(const QString& msgId) const;
     Q_INVOKABLE static bool isServerMessageId(const QString& msgId);
     MessageRemoval* removal() const { return m_removal; }
-    Q_INVOKABLE void recallMessage(const QString& msgId);
-    Q_INVOKABLE void deleteMessageForMe(const QString& msgId);
     Q_INVOKABLE void copyText(const QString& text);
     Q_INVOKABLE void requestConversationHits(const QString& query);
     Q_INVOKABLE int msgIndexIn(const QVariantList& rows, const QString& msgId) const;
@@ -780,7 +769,6 @@ public:
     Q_INVOKABLE void consumeMention(const QString& msgId);
     QStringList currentMentionIds() const { return m_currentMentionIds; }
     Q_INVOKABLE void deleteConversation(const QString& id);
-    Q_INVOKABLE void deleteConversationWithUndo(const QString& id);
     Q_INVOKABLE void pinConversations(const QStringList& ids, bool pin);
     Q_INVOKABLE void markConversationsRead(const QStringList& ids);
     Q_INVOKABLE void markConversationsUnread(const QStringList& ids);
@@ -788,13 +776,6 @@ public:
     Q_INVOKABLE void archiveConversations(const QStringList& ids, bool archive);
     Q_INVOKABLE void labelConversations(const QStringList& ids, int labelId);
     Q_INVOKABLE void deleteConversationsWithUndo(const QStringList& ids);
-    Q_INVOKABLE void undoDeleteConversation();
-    void commitPendingDelete();
-    Q_INVOKABLE void undoRecallMessage();
-    void commitPendingRecall();
-    QString pendingRecallMessage() const { return m_pendingRecallId; }
-    QString pendingDeleteConversation() const { return m_pendingDeleteItems.isEmpty() ? QString() : m_pendingDeleteItems.constFirst().id; }
-    int pendingDeleteCount() const { return static_cast<int>(m_pendingDeleteItems.size()); }
     Q_INVOKABLE void hideConversation(const QString& id, bool hide);
     Q_INVOKABLE bool isConversationHidden(const QString& id) const;
     Q_INVOKABLE void archiveConversation(const QString& id, bool archive);
@@ -843,8 +824,6 @@ signals:
     void userInputReceived();
     void swipeBackRequested();
     void interfaceZoomRequested(int delta);
-    void pendingDeleteChanged();
-    void pendingRecallChanged();
     void composerUrgencyChanged();
     void windowActivationRequested(const QString& activationToken);
     void hideWindowRequested();
@@ -1132,8 +1111,6 @@ private:
     void setMuteWithResult(const QString& id, int seconds, BulkStepDone done);
     void showUnreadMark(const QString& id, bool unread);
     void archiveConversationWithResult(const QString& id, bool archive, BulkStepDone done);
-    void stageConversationDeletes(const QStringList& ids);
-    void pumpDeleteQueue();
     void handleMobileSyncControl(const QJsonObject& content);
     void setMobileSyncState(int state, const QString& status, int progress = 0);
     void trimMessageCaches();
@@ -1302,17 +1279,10 @@ private:
     QHash<QString, int> m_pendingUrgency;
     QHash<QString, QString> m_scrollAnchors;
     QStringList m_scrollAnchorOrder;
-    QVector<Models::ConversationItem> m_pendingDeleteItems;
-    QHash<QString, Models::ConversationItem> m_deleteRestore;
-    QTimer* m_pendingDeleteTimer{nullptr};
-    QTimer* m_deleteQueueTimer{nullptr};
-    QStringList m_deleteQueue;
     MessageRemoval* m_removal{nullptr};
     void wireRemoval();
-    QString m_pendingRecallId;
-    QString m_pendingRecallConvId;
-    QTimer* m_pendingRecallTimer{nullptr};
-    void sendRecall(const QString& convId, const QString& msgId);
+    void applyOwnRecall(const QString& convId, const QString& msgId, const QString& placeholder);
+    void dropRemovedMessage(const QString& convId, const QString& msgId, bool forEveryone);
     QVariantList m_pendingDraftAttachments;
     Platform::PrintPortal* m_printPortal{nullptr};
     Media::VoiceRecorder* m_voiceRecorder{nullptr};

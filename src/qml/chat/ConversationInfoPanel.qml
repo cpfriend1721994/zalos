@@ -324,7 +324,7 @@ Rectangle {
                             "All messages of this conversation will be deleted for you on every device. The other side keeps them.")
             okText: I18n.t("Xóa", "Delete")
             onAboutToShow: deleteHistoryConfirm.pendingId = ZaloClient.currentConversationId
-            onAccepted: ZaloClient.deleteConversationWithUndo(deleteHistoryConfirm.pendingId)
+            onAccepted: ZaloClient.removal.deleteConversationWithUndo(deleteHistoryConfirm.pendingId)
         }
     }
 

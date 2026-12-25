@@ -14,6 +14,7 @@
 #include "zalo_client_internal.h"
 #include "bank_directory.h"
 #include "message_parser.h"
+#include "message_removal.h"
 #include "sticker_store.h"
 #include "bank_accounts.h"
 #include "poll_board.h"
@@ -122,7 +123,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
     QHash<QString, QHash<QString, Offline::ZaloOfflineStore::Tombstone>> tombstonesByThread;
     for (qsizetype i = 0; i < messages.size(); ++i) {
         const QJsonObject msg = messages.at(i).toObject();
-        const QString target = undoTargetOf(msg);
+        const QString target = MessageRemoval::undoTargetOf(msg);
         if (target.isEmpty()) continue;
         undoAt[i] = true;
         const QString uidFrom = idOf(msg.value("uidFrom"));
@@ -1000,16 +1001,6 @@ void ZaloClient::sendAttachment(const QString& type, const QString& name, const 
     sendFile(url);
 }
 
-
-QString ZaloClient::undoTargetOf(const QJsonObject& msg) {
-    const QJsonValue raw = msg.value("content");
-    if (!raw.isObject()) return {};
-    const QJsonObject content = raw.toObject();
-    if (!content.contains(QLatin1String("deleteMsg"))) return {};
-    const QString id = idOf(content.value(QLatin1String("globalMsgId")));
-    if (id.isEmpty() || id == "0" || id == idOf(msg.value("msgId"))) return {};
-    return id;
-}
 
 Offline::ZaloOfflineStore::ArchivedFn ZaloClient::archivedUrl() const {
     return [archive = QPointer<Offline::MediaArchive>(m_mediaArchive)](const QString& url) {

@@ -7,6 +7,7 @@
 #include "zalo_client_internal.h"
 #include "background_job.h"
 #include "bank_catalog.h"
+#include "message_removal.h"
 #include "read_state.h"
 #include "platform/app_settings.h"
 #include "json_view.h"
@@ -16,6 +17,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <utility>
 
 namespace Zalos::Core::Network {
@@ -379,7 +381,7 @@ void ZaloClient::deleteConversation(const QString& id) {
         return;
     }
     auto restore = [this, id]() {
-        if (m_deleteRestore.contains(id)) m_conversationModel->upsertConversation(m_deleteRestore.take(id));
+        m_removal->restoreConversation(id);
     };
     if (!m_isLoggedIn) {
         restore();
@@ -400,12 +402,12 @@ void ZaloClient::deleteConversation(const QString& id) {
                 failNotice("Không thể xóa hội thoại: ", "Couldn't delete the conversation: ", error, code);
                 return;
             }
-            const bool undoFlow = m_deleteRestore.contains(id);
-            const auto restoredItem = m_deleteRestore.take(id);
+            const std::optional<Models::ConversationItem> staged = m_removal->takeDeletedConversation(id);
+            const bool undoFlow = staged.has_value();
             m_messageModel->removeMessagesUpTo(id, lastId);
             const bool partial = m_messageModel->threadSize(id) > 0;
             if (partial) {
-                if (undoFlow) m_conversationModel->upsertConversation(restoredItem);
+                if (staged) m_conversationModel->upsertConversation(*staged);
             } else {
                 if (id == m_currentConvId) openWelcomeScreen();
                 m_messageModel->clearThread(id);
@@ -478,52 +480,6 @@ void ZaloClient::deleteLocalHistoryAsync(const QString& convId, const QString& l
             emit notificationSourcesChanged();
             done(ok);
         });
-}
-
-void ZaloClient::deleteConversationWithUndo(const QString& id) {
-    if (id.isEmpty() || !m_conversationModel->contains(id)) return;
-    stageConversationDeletes({id});
-}
-
-void ZaloClient::stageConversationDeletes(const QStringList& ids) {
-    commitPendingDelete();
-    m_conversationModel->beginBatch();
-    for (const QString& id : ids) {
-        if (!m_conversationModel->contains(id)) continue;
-        m_pendingDeleteItems.append(m_conversationModel->conversation(id));
-        if (id == m_currentConvId) openWelcomeScreen();
-        m_conversationModel->removeConversation(id);
-    }
-    m_conversationModel->endBatch();
-    if (m_pendingDeleteItems.isEmpty()) return;
-    m_pendingDeleteTimer->start();
-    emit pendingDeleteChanged();
-}
-
-void ZaloClient::undoDeleteConversation() {
-    if (m_pendingDeleteItems.isEmpty()) return;
-    m_pendingDeleteTimer->stop();
-    m_conversationModel->beginBatch();
-    for (const Models::ConversationItem& item : std::as_const(m_pendingDeleteItems)) m_conversationModel->upsertConversation(item);
-    m_conversationModel->endBatch();
-    m_pendingDeleteItems.clear();
-    emit pendingDeleteChanged();
-}
-
-void ZaloClient::commitPendingDelete() {
-    if (m_pendingDeleteItems.isEmpty()) return;
-    m_pendingDeleteTimer->stop();
-    const QVector<Models::ConversationItem> items = std::exchange(m_pendingDeleteItems, {});
-    for (const Models::ConversationItem& item : items) m_deleteRestore.insert(item.id, item);
-    emit pendingDeleteChanged();
-    for (const Models::ConversationItem& item : items) m_deleteQueue.append(item.id);
-    pumpDeleteQueue();
-}
-
-void ZaloClient::pumpDeleteQueue() {
-    if (m_deleteQueue.isEmpty() || m_deleteQueueTimer->isActive()) return;
-    deleteConversation(m_deleteQueue.takeFirst());
-    m_deleteQueueTimer->start();
 }
 
 
@@ -700,7 +656,7 @@ void ZaloClient::deleteConversationsWithUndo(const QStringList& ids) {
                       "%1/%2 chats haven't loaded their latest message, so they weren't deleted. Open them and try again.")
                         .arg(notLoaded).arg(live.size()));
     }
-    if (!ready.isEmpty()) stageConversationDeletes(ready);
+    if (!ready.isEmpty()) m_removal->stageConversationDeletes(ready);
 }
 
 }

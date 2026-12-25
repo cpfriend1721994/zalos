@@ -1018,6 +1018,119 @@ private slots:
         QCOMPARE(model.sharedItems("link").value(0).toMap().value("url").toString(), QString("http://example.org/y"));
     }
 
+    void testMessageRemovalForgetsTheAccountOnLogout() {
+        const QString owner = QStringLiteral("u-rm-owner");
+        const QString peer = QStringLiteral("u-rm-peer");
+        {
+            ZaloOfflineStore store;
+            store.bindOwner(owner);
+            store.clearCache();
+        }
+        const QString undoPath = QStringLiteral("/api/message/undo");
+        bool hold = false;
+        TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
+            if (!r.target.contains(undoPath) && !r.target.contains(QStringLiteral("/api/message/delete")))
+                return TestSupport::jsonEnvelope(1);
+            return hold ? QByteArray() : TestSupport::jsonEnvelope(0);
+        });
+        ZaloClient client;
+        client.openOfflineCacheForTesting(owner);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(owner);
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(owner));
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const auto own = [&](const char* id, int age) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "0"}, {"idTo", peer}, {"msgType", "webchat"},
+                               {"content", "fixture own words"}, {"ts", QString::number(now - age)}};
+        };
+        emit client.apiClient()->session()->messagesReceived(
+            QJsonArray{own("9961", 5000), own("9962", 4000), own("9963", 3000)}, false, false);
+        client.selectConversation(peer, QString(), QString());
+        auto* removal = client.removal();
+        auto* messages = client.messageModel();
+        auto* conversations = client.conversationModel();
+
+        removal->recallMessage(QStringLiteral("9961"));
+        QCOMPARE(removal->pendingRecallMessage(), QStringLiteral("9961"));
+        removal->undoRecallMessage();
+        QVERIFY(removal->pendingRecallMessage().isEmpty());
+        QCOMPARE(api.count(undoPath), 0);
+        QVERIFY(!messages->message(peer, QStringLiteral("9961")).isRecalled);
+
+        removal->recallMessage(QStringLiteral("9961"));
+        removal->commitPendingRecall();
+        QTRY_VERIFY(messages->message(peer, QStringLiteral("9961")).isRecalled);
+        QCOMPARE(api.count(undoPath), 1);
+
+        hold = true;
+        removal->deleteMessageForMe(QStringLiteral("9963"));
+        removal->deleteMessageForMe(QStringLiteral("9963"));
+        QTRY_COMPARE(api.held(), 1);
+        for (const char* id : {"u-rm-a", "u-rm-b"}) {
+            ConversationItem item;
+            item.id = QString::fromLatin1(id);
+            item.name = QStringLiteral("Fixture");
+            conversations->upsertConversation(item);
+        }
+        removal->stageConversationDeletes({QStringLiteral("u-rm-a"), QStringLiteral("u-rm-b")});
+        QCOMPARE(removal->pendingDeleteCount(), 2);
+        removal->recallMessage(QStringLiteral("9962"));
+        QCOMPARE(removal->pendingRecallMessage(), QStringLiteral("9962"));
+
+        QSignalSpy recallChanged(removal, &MessageRemoval::pendingRecallChanged);
+        QSignalSpy deleteChanged(removal, &MessageRemoval::pendingDeleteChanged);
+        QSignalSpy recalled(removal, &MessageRemoval::recalled);
+        QSignalSpy removed(removal, &MessageRemoval::removed);
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        client.logout();
+        QCOMPARE(recallChanged.count(), 1);
+        QCOMPARE(deleteChanged.count(), 1);
+        QVERIFY(removal->pendingRecallMessage().isEmpty());
+        QVERIFY(removal->pendingDeleteConversation().isEmpty());
+        QCOMPARE(removal->pendingDeleteCount(), 0);
+        QTRY_COMPARE(api.count(undoPath), 2);
+        QTRY_COMPARE(api.held(), 2);
+
+        api.answerHeld(TestSupport::jsonEnvelope(0));
+        QTest::qWait(200);
+        QCOMPARE(recalled.count(), 0);
+        QCOMPARE(removed.count(), 0);
+        QCOMPARE(api.count(QStringLiteral("deleteconver")), 0);
+        removal->undoDeleteConversation();
+        QVERIFY(!conversations->contains(QStringLiteral("u-rm-a")));
+        for (const auto& shown : std::as_const(notices)) {
+            QVERIFY(!shown.value(0).toString().contains(QString::fromUtf8("thu hồi")));
+            QVERIFY(!shown.value(0).toString().contains(QString::fromUtf8("xóa được tin nhắn")));
+        }
+    }
+
+    void testRefusedConversationDeleteComesBack() {
+        const QString peer = QStringLiteral("u-rf-peer");
+        TestSupport::LoopbackApi api;
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-rf-owner"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-rf-owner")));
+        emit client.apiClient()->session()->messagesReceived(QJsonArray{
+            QJsonObject{{"msgId", "9971"}, {"cliMsgId", "9971"}, {"uidFrom", peer}, {"idTo", "0"}, {"msgType", "webchat"},
+                        {"content", "fixture words"}, {"ts", QString::number(QDateTime::currentMSecsSinceEpoch())}}},
+            false, false);
+        client.selectConversation(peer, QStringLiteral("Fixture Refused"), QString());
+        auto* conversations = client.conversationModel();
+        QVERIFY(conversations->contains(peer));
+
+        client.removal()->deleteConversationWithUndo(peer);
+        QVERIFY(!conversations->contains(peer));
+        QVERIFY(client.currentConversationId().isEmpty());
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        client.removal()->commitPendingDelete();
+        QCOMPARE(client.removal()->pendingDeleteCount(), 0);
+        QTRY_VERIFY(conversations->contains(peer));
+        QCOMPARE(api.count(QStringLiteral("deleteconver")), 1);
+        QVERIFY(notices.count() >= 1);
+        QVERIFY(client.messageModel()->contains(peer, QStringLiteral("9971")));
+    }
+
     void testSharedItemsMergeServerMedia() {
         TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request& r) {
             if (!r.target.contains(QStringLiteral("/api/mediastore/preview"))) return TestSupport::jsonEnvelope(1);

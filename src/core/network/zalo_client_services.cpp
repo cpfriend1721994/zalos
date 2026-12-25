@@ -190,7 +190,24 @@ void ZaloClient::wireReactionBoard() {
 
 void ZaloClient::wireRemoval() {
     MessageRemoval::Hooks hooks{baseHooks()};
+    hooks.myUid = [this]() { return m_myUid; };
+    hooks.rawMessage = [this](const QString& msgId) { return rawMessage(msgId); };
+    hooks.threadOf = [this](const QString& msgId) { return threadOfMessage(msgId); };
+    hooks.isGroup = [this](const QString& id) { return isGroupThread(id); };
+    hooks.mapToCloud = [this](const QString& msgId) {
+        const QString cloudId = myCloudId();
+        if (cloudId.isEmpty()) return false;
+        if (!m_messageThread.contains(msgId)) m_messageThread.insert(msgId, cloudId);
+        return true;
+    };
+    hooks.conversations = [this]() { return m_conversationModel; };
+    hooks.leaveConversation = [this](const QString& id) {
+        if (id == m_currentConvId) openWelcomeScreen();
+    };
+    hooks.deleteConversation = [this](const QString& id) { deleteConversation(id); };
     m_removal = new MessageRemoval(std::move(hooks), this);
+    connect(m_removal, &MessageRemoval::recalled, this, &ZaloClient::applyOwnRecall);
+    connect(m_removal, &MessageRemoval::removed, this, &ZaloClient::dropRemovedMessage);
 }
 
 void ZaloClient::wireSharedMedia() {

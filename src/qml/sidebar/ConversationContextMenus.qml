@@ -497,7 +497,7 @@ Item {
             message: I18n.t("Toàn bộ tin nhắn của hội thoại này sẽ bị xóa ở phía bạn trên mọi thiết bị. Người kia vẫn giữ tin nhắn.",
                             "All messages of this conversation will be deleted for you on every device. The other side keeps them.")
             okText: I18n.t("Xóa", "Delete")
-            onAccepted: ZaloClient.deleteConversationWithUndo(menus.menuConvId)
+            onAccepted: ZaloClient.removal.deleteConversationWithUndo(menus.menuConvId)
         }
     }
 

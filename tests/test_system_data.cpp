@@ -466,9 +466,9 @@ private slots:
         }
         QCOMPARE(recalled, 2);
 
-        QCOMPARE(ZaloClient::undoTargetOf(msg("9905", "chat.undo", QJsonObject{{"globalMsgId", "9801"}, {"deleteMsg", 1}}, 0)), QString("9801"));
-        QCOMPARE(ZaloClient::undoTargetOf(msg("9907", "webchat", QString("{\"globalMsgId\":\"9801\",\"deleteMsg\":1}"), 0)), QString());
-        QCOMPARE(ZaloClient::undoTargetOf(original), QString());
+        QCOMPARE(MessageRemoval::undoTargetOf(msg("9905", "chat.undo", QJsonObject{{"globalMsgId", "9801"}, {"deleteMsg", 1}}, 0)), QString("9801"));
+        QCOMPARE(MessageRemoval::undoTargetOf(msg("9907", "webchat", QString("{\"globalMsgId\":\"9801\",\"deleteMsg\":1}"), 0)), QString());
+        QCOMPARE(MessageRemoval::undoTargetOf(original), QString());
         const MessageItem bareUndo = client.toMessageItemForTesting(msg("9906", "chat.undo", QJsonObject{}, 0), false);
         QVERIFY(bareUndo.isRecalled);
 
@@ -876,7 +876,7 @@ private slots:
             QCOMPARE(client.messageModel()->rowCount(), 2);
             QCOMPARE(client.messageModel()->data(client.messageModel()->index(0), MessageModel::IdRole).toString(),
                      QString("501"));
-            QVERIFY(client.canRecall("501") == false);
+            QVERIFY(client.removal()->canRecall("501") == false);
         }
 
         {
@@ -1898,8 +1898,8 @@ private slots:
         };
         client.selectConversation("u-pl-a", "Fixture", "");
         emit client.apiClient()->session()->messagesReceived(QJsonArray{own("6003_u-pl-a", "6003"), own("7003", "6004")}, false, false);
-        QVERIFY(client.canRecall("7003"));
-        QVERIFY(!client.canRecall("6003_u-pl-a"));
+        QVERIFY(client.removal()->canRecall("7003"));
+        QVERIFY(!client.removal()->canRecall("6003_u-pl-a"));
     }
 
     void testPhoneBackupImportsPageByPage() {

@@ -99,7 +99,7 @@ Rectangle {
     }
 
     function confirmDelete(): void {
-        ZaloClient.deleteCloudItems(root.pendingDeleteIds);
+        ZaloClient.removal.deleteCloudItems(root.pendingDeleteIds);
         ZaloClient.cloudItems.clearSelection();
         root.pendingDeleteIds = [];
     }

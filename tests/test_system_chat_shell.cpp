@@ -374,14 +374,14 @@ private slots:
         QCOMPARE(noFile->size(), qint64(0));
         QCOMPARE(client.files()->stateOf(QStringLiteral("https://example.invalid/none.bin")), noFile);
 
-        client.deleteConversationWithUndo("u-old");
+        client.removal()->deleteConversationWithUndo("u-old");
         QVERIFY(!convModel->contains("u-old"));
-        QCOMPARE(client.pendingDeleteConversation(), QString("u-old"));
+        QCOMPARE(client.removal()->pendingDeleteConversation(), QString("u-old"));
         QTest::qWait(50);
         QVERIFY(visibleItem("undoDeleteBar"));
-        client.undoDeleteConversation();
+        client.removal()->undoDeleteConversation();
         QVERIFY(convModel->contains("u-old"));
-        QVERIFY(client.pendingDeleteConversation().isEmpty());
+        QVERIFY(client.removal()->pendingDeleteConversation().isEmpty());
 
         {
             const QStringList picked{"u-old", "u-new", "g-pin", "u-old", "missing", ""};
@@ -416,18 +416,18 @@ private slots:
             convModel->upsertConversation(makeConv("u-bulk-a", "Fixture Bulk A", false, now - 7200000, false, 0));
             convModel->upsertConversation(makeConv("u-bulk-b", "Fixture Bulk B", false, now - 7300000, false, 0));
             const QString openBefore = client.currentConversationId();
-            client.stageConversationDeletesForTesting({"u-bulk-a", "u-bulk-b", "missing"});
+            client.removal()->stageConversationDeletes({"u-bulk-a", "u-bulk-b", "missing"});
             QVERIFY(!convModel->contains("u-bulk-a"));
             QVERIFY(!convModel->contains("u-bulk-b"));
-            QCOMPARE(client.pendingDeleteCount(), 2);
+            QCOMPARE(client.removal()->pendingDeleteCount(), 2);
             QCOMPARE(client.currentConversationId(), openBefore);
             QTest::qWait(50);
             QVERIFY(visibleItem("undoDeleteBar"));
-            client.undoDeleteConversation();
+            client.removal()->undoDeleteConversation();
             QVERIFY(convModel->contains("u-bulk-a"));
             QVERIFY(convModel->contains("u-bulk-b"));
-            QCOMPARE(client.pendingDeleteCount(), 0);
-            QVERIFY(client.pendingDeleteConversation().isEmpty());
+            QCOMPARE(client.removal()->pendingDeleteCount(), 0);
+            QVERIFY(client.removal()->pendingDeleteConversation().isEmpty());
             convModel->removeConversation("u-bulk-a");
             convModel->removeConversation("u-bulk-b");
         }

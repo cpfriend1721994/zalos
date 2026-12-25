@@ -462,102 +462,30 @@ bool ZaloClient::isServerMessageId(const QString& msgId) {
     return Models::MessageModel::isServerId(msgId);
 }
 
-bool ZaloClient::canRecall(const QString& msgId) const {
-    if (!isServerMessageId(msgId)) return false;
-    const QJsonObject raw = rawMessage(msgId);
-    if (raw.isEmpty()) return false;
-    const QString from = idOf(raw.value("uidFrom"));
-    return from == "0" || from == m_myUid;
+void ZaloClient::applyOwnRecall(const QString& convId, const QString& msgId, const QString& placeholder) {
+    m_messageModel->markRecalled(convId, msgId, placeholder);
+    forgetRecalledContent(msgId);
+    persistMessage(convId, msgId);
+    if (m_offlineStore && cacheUsable()) m_offlineStore->recordRecall(convId, msgId, QStringLiteral("undo"), m_myUid, placeholder, 0);
+    if (m_mediaArchive) m_mediaArchive->removeForMessage(convId, msgId);
 }
 
-void ZaloClient::recallMessage(const QString& msgId) {
-    if (!isServerMessageId(msgId)) return;
-    const QJsonObject raw = rawMessage(msgId);
-    if (raw.isEmpty() || !m_isLoggedIn) return;
-    if (msgId == m_pendingRecallId) return;
-    commitPendingRecall();
-    m_pendingRecallId = msgId;
-    m_pendingRecallConvId = threadOfMessage(msgId);
-    m_pendingRecallTimer->start();
-    emit pendingRecallChanged();
-}
-
-void ZaloClient::undoRecallMessage() {
-    if (m_pendingRecallId.isEmpty()) return;
-    m_pendingRecallTimer->stop();
-    m_pendingRecallId.clear();
-    m_pendingRecallConvId.clear();
-    emit pendingRecallChanged();
-}
-
-void ZaloClient::commitPendingRecall() {
-    if (m_pendingRecallId.isEmpty()) return;
-    m_pendingRecallTimer->stop();
-    const QString convId = m_pendingRecallConvId;
-    const QString msgId = m_pendingRecallId;
-    m_pendingRecallId.clear();
-    m_pendingRecallConvId.clear();
-    emit pendingRecallChanged();
-    sendRecall(convId, msgId);
-}
-
-void ZaloClient::sendRecall(const QString& convId, const QString& msgId) {
-    const QJsonObject raw = rawMessage(msgId);
-    if (raw.isEmpty() || !m_isLoggedIn) return;
-    m_apiClient->session()->undoMessage(convId, isGroupThread(convId), raw,
-        [this, convId, msgId](bool ok, const QJsonValue&, const QString& error, int code) {
-            if (failNoticeIf(ok, "Không thu hồi được tin nhắn: ", "Couldn't recall the message: ", error, code)) return;
-            const QString placeholder = L("Tin nhắn đã được thu hồi", "Message recalled");
-            m_messageModel->markRecalled(convId, msgId, placeholder);
-            forgetRecalledContent(msgId);
-            persistMessage(convId, msgId);
-            if (m_offlineStore && cacheUsable()) m_offlineStore->recordRecall(convId, msgId, QStringLiteral("undo"), m_myUid, placeholder, 0);
-            if (m_mediaArchive) m_mediaArchive->removeForMessage(convId, msgId);
-        });
+void ZaloClient::dropRemovedMessage(const QString& convId, const QString& msgId, bool forEveryone) {
+    m_messageModel->removeMessage(convId, msgId);
+    if (m_cloudItems) m_cloudItems->dropItems({msgId});
+    m_rawMessages.remove(msgId);
+    m_messageThread.remove(msgId);
+    if (!forEveryone) m_reactionBoard->forget(msgId);
+    if (m_offlineStore) m_offlineStore->deleteMessage(msgId);
+    if (m_mediaArchive) m_mediaArchive->removeForMessage(convId, msgId);
+    revalidateReplyTarget();
+    if (!forEveryone) m_reactionBoard->refreshUnread();
 }
 
 bool ZaloClient::canModerateCurrent() const {
     if (!currentConversationIsGroup()) return false;
     const QString role = myGroupRole(m_currentConvId);
     return role == QLatin1String("owner") || role == QLatin1String("admin");
-}
-
-void ZaloClient::deleteMessageForEveryone(const QString& msgId) {
-    const QJsonObject raw = rawMessage(msgId);
-    const QString convId = threadOfMessage(msgId);
-    if (raw.isEmpty() || !m_isLoggedIn || !isGroupThread(convId)) {
-        emit notice(L("Chưa xóa được tin nhắn này cho mọi người.", "This message couldn't be deleted for everyone."));
-        return;
-    }
-    const QString opKey = QStringLiteral("delete:%1").arg(msgId);
-    if (!m_messageOps.claim(opKey)) return;
-    m_apiClient->session()->deleteMessage(convId, true, raw, false,
-        [this, convId, msgId, opKey](bool ok, const QJsonValue&, const QString& error, int code) {
-            m_messageOps.release(opKey);
-            if (failNoticeIf(ok, "Không xóa được tin nhắn: ", "Couldn't delete the message: ", error, code)) return;
-            m_messageModel->removeMessage(convId, msgId);
-            if (m_cloudItems) m_cloudItems->dropItems({msgId});
-            m_rawMessages.remove(msgId);
-            m_messageThread.remove(msgId);
-            if (m_offlineStore) m_offlineStore->deleteMessage(msgId);
-            if (m_mediaArchive) m_mediaArchive->removeForMessage(convId, msgId);
-            revalidateReplyTarget();
-            emit notice(L("Đã xóa tin nhắn cho mọi người.", "Message deleted for everyone."));
-        });
-}
-
-void ZaloClient::deleteMessagesForMe(const QStringList& msgIds) {
-    for (const QString& id : msgIds) deleteMessageForMe(id);
-}
-
-void ZaloClient::deleteCloudItems(const QStringList& msgIds) {
-    const QString cloudId = myCloudId();
-    if (cloudId.isEmpty()) return;
-    for (const QString& id : msgIds) {
-        if (id.isEmpty()) continue;
-        if (!m_messageThread.contains(id)) m_messageThread.insert(id, cloudId);
-        deleteMessageForMe(id);
-    }
 }
 
 QString ZaloClient::copyMessages(const QStringList& msgIds) {
@@ -688,34 +616,6 @@ void ZaloClient::setComposerUrgency(int urgency) {
     if (m_composerUrgency == urgency) return;
     m_composerUrgency = urgency;
     emit composerUrgencyChanged();
-}
-
-void ZaloClient::deleteMessageForMe(const QString& msgId) {
-    const QJsonObject raw = rawMessage(msgId);
-    const QString convId = threadOfMessage(msgId);
-    auto removeLocal = [this, convId, msgId]() {
-        m_messageModel->removeMessage(convId, msgId);
-        if (m_cloudItems) m_cloudItems->dropItems({msgId});
-        m_rawMessages.remove(msgId);
-        m_messageThread.remove(msgId);
-        m_reactionBoard->forget(msgId);
-        if (m_offlineStore) m_offlineStore->deleteMessage(msgId);
-        if (m_mediaArchive) m_mediaArchive->removeForMessage(convId, msgId);
-        revalidateReplyTarget();
-        m_reactionBoard->refreshUnread();
-    };
-    if (raw.isEmpty() || !m_isLoggedIn) {
-        removeLocal();
-        return;
-    }
-    const QString opKey = QStringLiteral("delete:%1").arg(msgId);
-    if (!m_messageOps.claim(opKey)) return;
-    m_apiClient->session()->deleteMessage(convId, isGroupThread(convId), raw, true,
-        [this, removeLocal, opKey](bool ok, const QJsonValue&, const QString& error, int code) {
-            m_messageOps.release(opKey);
-            if (failNoticeIf(ok, "Không xóa được tin nhắn: ", "Couldn't delete the message: ", error, code)) return;
-            removeLocal();
-        });
 }
 
 int ZaloClient::msgIndexIn(const QVariantList& rows, const QString& msgId) const {
