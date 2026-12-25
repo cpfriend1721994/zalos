@@ -378,9 +378,10 @@ Rectangle {
             implicitHeight: lookupCardCol.implicitHeight + Theme.dp(20)
             radius: Theme.radiusMedium
             color: ThemeManager.cardBackgroundColor
-            border.color: ZaloClient.sidebarLookupHasResult ? Theme.zaloBlue : "transparent"
+            border.color: sidebarQuickLookupCard.lookup.hasResult ? Theme.zaloBlue : "transparent"
             border.width: 1
 
+            readonly property UserLookup lookup: ZaloClient.people.sidebar
             readonly property bool phoneQuery: ZaloClient.social.looksLikePhone(root.trimmedSearchQuery)
 
             ColumnLayout {
@@ -392,7 +393,7 @@ Rectangle {
                 spacing: Theme.dp(8)
 
                 RowLayout {
-                    visible: !ZaloClient.sidebarLookupHasResult && !ZaloClient.sidebarLookupBusy
+                    visible: !sidebarQuickLookupCard.lookup.hasResult && !sidebarQuickLookupCard.lookup.busy
                     Layout.fillWidth: true
                     spacing: Theme.dp(8)
 
@@ -438,19 +439,19 @@ Rectangle {
                         variant: "tonal"
                         implicitHeight: Theme.dp(28)
                         text: I18n.t("Tìm", "Find")
-                        onClicked: ZaloClient.lookupSidebarUser(root.trimmedSearchQuery)
+                        onClicked: sidebarQuickLookupCard.lookup.find(root.trimmedSearchQuery)
                     }
                 }
 
                 RowLayout {
-                    visible: ZaloClient.sidebarLookupBusy
+                    visible: sidebarQuickLookupCard.lookup.busy
                     Layout.fillWidth: true
                     spacing: Theme.dp(8)
 
                     ZBusyIndicator {
                         Layout.preferredWidth: Theme.dp(20)
                         Layout.preferredHeight: Theme.dp(20)
-                        running: ZaloClient.sidebarLookupBusy && UiWindow.showing
+                        running: sidebarQuickLookupCard.lookup.busy && UiWindow.showing
                     }
 
                     ZText {
@@ -463,23 +464,23 @@ Rectangle {
                 }
 
                 ZText {
-                    visible: ZaloClient.sidebarLookupError !== "" && !ZaloClient.sidebarLookupBusy
+                    visible: sidebarQuickLookupCard.lookup.error !== "" && !sidebarQuickLookupCard.lookup.busy
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: ZaloClient.sidebarLookupError
+                    text: sidebarQuickLookupCard.lookup.error
                     font.pixelSize: Theme.fontCaption
                     color: Theme.badgeRed
                 }
 
                 RowLayout {
-                    visible: ZaloClient.sidebarLookupHasResult
+                    visible: sidebarQuickLookupCard.lookup.hasResult
                     Layout.fillWidth: true
                     spacing: Theme.dp(10)
 
                     ZAvatar {
                         size: 38
-                        avatarUrl: ZaloClient.sidebarLookupUser.avatar
-                        name: ZaloClient.sidebarLookupUser.name
+                        avatarUrl: sidebarQuickLookupCard.lookup.user.avatar
+                        name: sidebarQuickLookupCard.lookup.user.name
                     }
 
                     ColumnLayout {
@@ -489,17 +490,17 @@ Rectangle {
                         ZText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
-                            text: ZaloClient.sidebarLookupUser.name
+                            text: sidebarQuickLookupCard.lookup.user.name
                             font.weight: Font.DemiBold
                         }
 
                         ZText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
-                            text: ZaloClient.sidebarLookupUser.isFriend
+                            text: sidebarQuickLookupCard.lookup.user.isFriend
                                   ? I18n.t("Bạn bè", "Friend")
-                                  : (ZaloClient.sidebarLookupUser.subtitle !== ""
-                                     ? ZaloClient.sidebarLookupUser.subtitle
+                                  : (sidebarQuickLookupCard.lookup.user.subtitle !== ""
+                                     ? sidebarQuickLookupCard.lookup.user.subtitle
                                      : I18n.t("Người dùng Zalo", "Zalo user"))
                             font.pixelSize: Theme.fontCaption
                             color: ThemeManager.secondaryTextColor
@@ -512,9 +513,9 @@ Rectangle {
                         text: I18n.t("Nhắn tin", "Chat")
                         onClicked: {
                             ZaloClient.openConversationWithContact(
-                                ZaloClient.sidebarLookupUser.uid,
-                                ZaloClient.sidebarLookupUser.name,
-                                ZaloClient.sidebarLookupUser.avatar
+                                sidebarQuickLookupCard.lookup.user.uid,
+                                sidebarQuickLookupCard.lookup.user.name,
+                                sidebarQuickLookupCard.lookup.user.avatar
                             );
                             searchInput.text = "";
                         }
@@ -524,7 +525,7 @@ Rectangle {
                         iconName: "user"
                         iconSize: 16
                         tooltip: I18n.t("Xem hồ sơ", "View profile")
-                        onClicked: ZaloClient.viewProfile(ZaloClient.sidebarLookupUser.uid)
+                        onClicked: ZaloClient.viewProfile(sidebarQuickLookupCard.lookup.user.uid)
                     }
                 }
             }

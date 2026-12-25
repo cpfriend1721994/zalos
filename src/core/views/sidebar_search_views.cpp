@@ -2,6 +2,7 @@
 
 #include "models/conversation_model.h"
 #include "models/message_search_model.h"
+#include "network/people_finder.h"
 #include "network/zalo_client.h"
 #include "views/social_views.h"
 
@@ -78,7 +79,7 @@ void SidebarSearchController::setInput(const QString& text, const QString& preed
     if (!m_client) return;
     m_input = text;
     m_input.insert(std::clamp<qsizetype>(cursor, 0, text.size()), preedit);
-    m_client->clearSidebarLookup();
+    m_client->people()->sidebar()->clear();
     if (!m_input.isEmpty()) {
         m_debounce.start();
         return;
@@ -144,8 +145,9 @@ void SidebarSearchController::cancelPendingHit() {
 
 void SidebarSearchController::openFirstPersonHit() {
     if (!m_client) return;
-    if (lookupEligible() && tabHits() == 0 && !m_client->sidebarLookupHasResult() && !m_client->sidebarLookupBusy()) {
-        m_client->lookupSidebarUser(m_query);
+    Network::UserLookup* lookup = m_client->people()->sidebar();
+    if (lookupEligible() && tabHits() == 0 && !lookup->hasResult() && !lookup->busy()) {
+        lookup->find(m_query);
         return;
     }
     if (!searching() || m_tab != QLatin1String("people")) {

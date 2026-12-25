@@ -18,6 +18,7 @@
 #include "network/bank_directory.h"
 #include "network/message_translator.h"
 #include "network/hidden_chats.h"
+#include "network/people_finder.h"
 #include "models/poll_view.h"
 #include "models/row_list_model.h"
 #include "models/variant_row_model.h"
@@ -400,6 +401,20 @@ struct SocialUserViewForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::SocialUserView)
     QML_NAMED_ELEMENT(SocialUserView)
+};
+
+struct UserLookupForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Network::UserLookup)
+    QML_NAMED_ELEMENT(UserLookup)
+    QML_UNCREATABLE("Read it from ZaloClient.people")
+};
+
+struct FriendSearchForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Network::FriendSearch)
+    QML_NAMED_ELEMENT(FriendSearch)
+    QML_UNCREATABLE("Read it from ZaloClient.people")
 };
 
 struct GroupInviteViewForeign {

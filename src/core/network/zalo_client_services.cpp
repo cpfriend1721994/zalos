@@ -44,7 +44,31 @@ void ZaloClient::wirePolls() {
 
 void ZaloClient::wirePeople() {
     PeopleFinder::Hooks hooks{baseHooks()};
+    hooks.myUid = [this]() { return m_myUid; };
+    hooks.isFriend = [this](const QString& uid) { return m_friendIds.contains(uid); };
+    hooks.isHidden = [this](const QString& uid) { return m_hiddenChats && m_hiddenChats->contains(uid); };
+    hooks.eachKnownPerson = [this](const PeopleFinder::PersonVisitor& visit) {
+        for (const QString& uid : std::as_const(m_friendIds)) {
+            const Profile p = m_users.value(uid);
+            visit(uid, p.name, p.avatar, PeopleFinder::Origin::Friend);
+        }
+        for (const Models::ConversationItem& c : m_conversationModel->conversations()) {
+            if (!c.isGroup) visit(c.id, c.name, c.avatarUrl, PeopleFinder::Origin::Chat);
+        }
+        for (auto it = m_users.cbegin(); it != m_users.cend(); ++it) {
+            visit(it.key(), it->name, it->avatar, PeopleFinder::Origin::Known);
+        }
+    };
+    hooks.remember = [this](const QString& uid, const QString& name, const QString& avatar, const QJsonObject& profile) {
+        m_users[uid] = {name, avatar, 0};
+        noteAccountFlags(uid, profile);
+    };
+    hooks.open = [this](const QString& uid, const QString& name, const QString& avatar, bool chat) {
+        if (chat) openConversationWithContact(uid, name, avatar);
+        else viewProfile(uid);
+    };
     m_people = new PeopleFinder(std::move(hooks), this);
+    connect(m_people, &PeopleFinder::friendRequestSent, this, [this](const QString& uid) { setProfileFriendRequestState(uid, 1); });
 }
 
 void ZaloClient::wireBlockList() {

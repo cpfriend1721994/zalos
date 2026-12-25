@@ -335,10 +335,12 @@ private slots:
         QCOMPARE(client.ui()->showAddFriendModal(), false);
         client.ui()->openAddFriend();
         QCOMPARE(client.ui()->showAddFriendModal(), true);
-        QSignalSpy searchSpy(&client, &ZaloClient::userSearchFinished);
-        client.findUserByPhone("0900000012");
-        QCOMPARE(searchSpy.count(), 1);
-        QCOMPARE(searchSpy.first().at(0).toBool(), false);
+        FriendSearch* friendSearch = client.people()->addFriend();
+        friendSearch->setText(QStringLiteral("0900000012"));
+        friendSearch->search();
+        QVERIFY(!friendSearch->error().isEmpty());
+        QCOMPARE(friendSearch->busy(), false);
+        QCOMPARE(friendSearch->hasResult(), false);
         client.ui()->closeAddFriend();
         QCOMPARE(client.ui()->showAddFriendModal(), false);
 

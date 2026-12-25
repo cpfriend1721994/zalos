@@ -502,7 +502,6 @@ void ZaloClient::wireSocialServices() {
         };
         m_groupAdmin = new GroupAdmin(std::move(hooks), this);
     m_social = new Views::SocialViews(this);
-    m_sidebarLookupUser = new Views::SocialUserView(this);
     wireFriendRequests();
     wirePolls();
     wirePeople();
@@ -1415,7 +1414,6 @@ void ZaloClient::logout(bool clearMedia) {
     m_deleteQueue.clear();
     m_deleteRestore.clear();
     m_pendingDraftAttachments.clear();
-    clearSidebarLookup();
     if (m_screenshot) m_screenshot->closePreview();
     m_notifiedMsgIds.clear();
     m_brokenMedia.clear();
@@ -2198,7 +2196,6 @@ void ZaloClient::runDeepLink(const DeepLink& link) {
         emit notice(L("Bạn cần đăng nhập trước.", "Please sign in first."));
         return;
     }
-    QPointer<ZaloClient> self(this);
     switch (link.kind) {
     case DeepLink::Kind::GroupInvite:
         m_groupAdmin->openJoin(link.value);
@@ -2218,20 +2215,10 @@ void ZaloClient::runDeepLink(const DeepLink& link) {
         }
         return;
     }
-    case DeepLink::Kind::Phone: {
-        const bool openChat = link.openChat;
-        m_apiClient->session()->findUserByPhone(link.value, [self, openChat](bool ok, const QJsonValue& data, const QString&, int code) {
-            if (self) self->openUserFromLookup(ok, data, code, openChat, true);
-        });
+    case DeepLink::Kind::Phone:
+    case DeepLink::Kind::Username:
+        m_people->openFromLink(link.value, link.kind == DeepLink::Kind::Phone, link.openChat);
         return;
-    }
-    case DeepLink::Kind::Username: {
-        const bool openChat = link.openChat;
-        m_apiClient->session()->findUserByUsername(link.value, [self, openChat](bool ok, const QJsonValue& data, const QString&, int code) {
-            if (self) self->openUserFromLookup(ok, data, code, openChat, false);
-        });
-        return;
-    }
     case DeepLink::Kind::QrProfile:
         resolveQrProfileLink(link.value);
         return;
@@ -2268,27 +2255,6 @@ void ZaloClient::resolveQrProfileLink(const QString& url) {
             self->runDeepLink(next);
         },
         [fail](const QString&, QNetworkReply::NetworkError) { fail(); });
-}
-
-void ZaloClient::openUserFromLookup(bool ok, const QJsonValue& data, int code, bool openChat, bool byPhone) {
-    const QJsonObject obj = data.toObject();
-    const QString uid = idOf(obj.value("uid"));
-    if (!ok || uid.isEmpty()) {
-        if (code == 216 || ok) {
-            emit notice(byPhone ? L("Số điện thoại chưa đăng ký Zalo hoặc không cho phép tìm kiếm.",
-                                    "This number isn't on Zalo or doesn't allow search.")
-                                : L("Không tìm thấy người dùng với tên này.", "No user found with this username."));
-        } else {
-            failNotice("Không mở được liên kết: ", "Couldn't open the link: ", {}, code);
-        }
-        return;
-    }
-    const QString name = pickName(obj);
-    const QString avatar = obj.value("avatar").toString();
-    m_users[uid] = {name, avatar, 0};
-    noteAccountFlags(uid, obj);
-    if (openChat) openConversationWithContact(uid, name, avatar);
-    else viewProfile(uid);
 }
 
 QString ZaloClient::linkifyText(const QString& text) const {

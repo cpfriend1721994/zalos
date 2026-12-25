@@ -61,11 +61,6 @@ void SocialUserView::apply(const QVariantMap& map) {
     emit changed();
 }
 
-bool SocialUserView::load(const QVariant& profile) {
-    apply(profile.toMap());
-    return !m_uid.isEmpty();
-}
-
 void SocialUserView::clear() {
     apply(QVariantMap());
 }
@@ -251,7 +246,7 @@ void SocialViews::setGroupBlocked(const QVariantList& rows) {
     emit groupBlockedChanged();
 }
 
-QString SocialViews::phoneDigits(const QString& text) const {
+QString SocialViews::phoneDigits(const QString& text) {
     QString out;
     for (const QChar ch : text) {
         if ((ch >= QLatin1Char('0') && ch <= QLatin1Char('9')) || ch == QLatin1Char('+')) out.append(ch);
@@ -259,7 +254,7 @@ QString SocialViews::phoneDigits(const QString& text) const {
     return out;
 }
 
-int SocialViews::phoneDigitCount(const QString& text) const {
+int SocialViews::phoneDigitCount(const QString& text) {
     int count = 0;
     for (const QChar ch : text) {
         if (ch >= QLatin1Char('0') && ch <= QLatin1Char('9')) ++count;
@@ -267,7 +262,7 @@ int SocialViews::phoneDigitCount(const QString& text) const {
     return count;
 }
 
-bool SocialViews::looksLikePhone(const QString& text) const {
+bool SocialViews::looksLikePhone(const QString& text) {
     const QString trimmed = text.trimmed();
     if (trimmed.isEmpty() || trimmed.size() > 25) return false;
     int digits = 0;
@@ -311,7 +306,7 @@ QString SocialViews::formatPhone(const QString& raw) const {
     return prefix + grouped;
 }
 
-QString SocialViews::normalizeUsernameQuery(const QString& text) const {
+QString SocialViews::normalizeUsernameQuery(const QString& text) {
     QString out = text.trimmed();
     while (out.startsWith(QLatin1Char('@'))) out.remove(0, 1);
     return out.trimmed();

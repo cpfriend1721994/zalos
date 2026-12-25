@@ -141,10 +141,6 @@ class ZaloClient : public QObject {
     Q_PROPERTY(Zalos::Core::Models::MessageSearchModel* hiddenSearch READ hiddenSearch CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::CloudItemsModel* cloudItems READ cloudItems CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::PeopleFinder* people READ people CONSTANT FINAL)
-    Q_PROPERTY(bool sidebarLookupBusy READ sidebarLookupBusy NOTIFY sidebarLookupChanged FINAL)
-    Q_PROPERTY(QString sidebarLookupError READ sidebarLookupError NOTIFY sidebarLookupChanged FINAL)
-    Q_PROPERTY(Zalos::Core::Views::SocialUserView* sidebarLookupUser READ sidebarLookupUser CONSTANT FINAL)
-    Q_PROPERTY(bool sidebarLookupHasResult READ sidebarLookupHasResult NOTIFY sidebarLookupChanged FINAL)
     Q_PROPERTY(Zalos::Core::Network::HiddenChats* hiddenChats READ hiddenChats CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::RichComposer* composer READ composer CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Views::ChatController* chatController READ chatController CONSTANT FINAL)
@@ -684,16 +680,6 @@ public:
 
     Q_INVOKABLE void sendProductToCurrentChat(const QString& name, const QString& price, const QString& description, const QString& imageUrl);
     PeopleFinder* people() const { return m_people; }
-    Q_INVOKABLE void findUserByPhone(const QString& phone);
-    Q_INVOKABLE void findUserByUsername(const QString& username);
-    Q_INVOKABLE QVariantList searchLocalPeople(const QString& query) const;
-    bool sidebarLookupBusy() const { return m_sidebarLookupBusy; }
-    QString sidebarLookupError() const { return m_sidebarLookupError; }
-    Zalos::Core::Views::SocialUserView* sidebarLookupUser() const { return m_sidebarLookupUser; }
-    bool sidebarLookupHasResult() const { return m_sidebarLookupHasResult; }
-    Q_INVOKABLE void lookupSidebarUser(const QString& query);
-    Q_INVOKABLE void clearSidebarLookup();
-    Q_INVOKABLE void sendFriendRequest(const QString& uid, const QString& message);
     Q_INVOKABLE void createGroup(const QString& name, const QStringList& members);
     Q_INVOKABLE void openMyCloud();
     Q_INVOKABLE void openMessagesTab();
@@ -928,9 +914,6 @@ signals:
     void memoryTrimRequested();
     void historyLoadingChanged();
     void syncStateChanged();
-    void userSearchFinished(bool ok, const QVariantMap& profile, const QString& message);
-    void sidebarLookupChanged();
-    void friendRequestFinished(bool ok, const QString& message);
     void groupCreateFinished(bool ok, const QString& message);
     void groupMembersAddFinished(bool ok, const QString& message);
     void notice(const QString& message);
@@ -980,7 +963,6 @@ private:
     void flushPendingDeepLink();
     void rememberLastChat(const QString& id);
     void restoreLastChat();
-    void openUserFromLookup(bool ok, const QJsonValue& data, int code, bool openChat, bool byPhone);
     void notifyIncomingCallDbus(const QString& callerName);
     void showFriendRequestNotification(const QString& uid, const QString& name, const QString& avatar, const QString& message);
     void saveSession();
@@ -1390,11 +1372,6 @@ private:
     Models::CloudItemsModel* m_cloudItems{nullptr};
     PeopleFinder* m_people{nullptr};
     void wirePeople();
-    Views::SocialUserView* m_sidebarLookupUser{nullptr};
-    bool m_sidebarLookupBusy{false};
-    bool m_sidebarLookupHasResult{false};
-    QString m_sidebarLookupError;
-    quint64 m_sidebarLookupGen{0};
     Models::RichComposer* m_composer{nullptr};
     Zalos::Core::Views::ChatController* m_chatController{nullptr};
     bool m_showSyncPrompt{false};

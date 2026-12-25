@@ -2981,17 +2981,34 @@ private slots:
         win.show();
         QVERIFY(QTest::qWaitForWindowExposed(&win));
 
-        const auto requestShown = [&](const QString& uid) {
-            modal->setProperty("searching", true);
-            emit client.userSearchFinished(true, QVariantMap{{"uid", uid}, {"name", QStringLiteral("Fixture User")},
-                                                             {"avatar", QString()}, {"isFriend", false},
-                                                             {"subtitle", QStringLiteral("0900000012")}}, QString());
-            auto* button = modal->findChild<QQuickItem*>(QStringLiteral("addFriendRequestButton"));
-            return modal->property("hasResult").toBool() && button && button->isVisible();
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request& r) {
+            if (!r.target.contains(QStringLiteral("/api/friend/profile/get"))) return TestSupport::jsonEnvelope(1);
+            return TestSupport::jsonEnvelope(0, QJsonObject{
+                {"uid", QStringLiteral("u-stranger")}, {"displayName", QStringLiteral("Fixture User")}, {"avatar", QString()}});
+        });
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        auto* input = modal->findChild<QQuickItem*>(QStringLiteral("addFriendSearchInput"));
+        auto* button = modal->findChild<QQuickItem*>(QStringLiteral("addFriendRequestButton"));
+        QVERIFY(input && button);
+        FriendSearch* search = client.people()->addFriend();
+        const auto resultShown = [&](const QString& myUid) {
+            client.setMyUidForTesting(myUid);
+            input->setProperty("text", QStringLiteral("0900 000 012"));
+            search->search();
+            return QTest::qWaitFor([&] { return search->hasResult(); }, 3000);
         };
-        QVERIFY(requestShown(QStringLiteral("u-stranger")));
-        QVERIFY(!requestShown(QStringLiteral("u-me")));
-        QVERIFY(modal->property("hasResult").toBool());
+        QVERIFY(resultShown(QStringLiteral("u-me")));
+        QCOMPARE(search->user()->subtitle(), QStringLiteral("0900000012"));
+        QVERIFY(button->isVisible());
+        QVERIFY(resultShown(QStringLiteral("u-stranger")));
+        QVERIFY(search->foundIsSelf());
+        QVERIFY(!button->isVisible());
+        QVERIFY(!client.people()->sidebar()->hasResult());
+
+        client.ui()->closeAddFriend();
+        client.ui()->openAddFriend();
+        QVERIFY(!search->hasResult());
+        QVERIFY(search->query().isEmpty());
         client.ui()->closeAddFriend();
     }
 
@@ -3103,31 +3120,155 @@ private slots:
         client.setUserForTesting(QStringLiteral("u-fr-hidden"), QString::fromUtf8("Nguyễn Ẩn"), QString());
         client.setFriendsForTesting(QSet<QString>{QStringLiteral("u-fr-1"), QStringLiteral("u-fr-hidden")});
         client.setHiddenThreadsForTesting(QSet<QString>{QStringLiteral("u-fr-hidden")});
-        const QVariantList localHits = client.searchLocalPeople(QStringLiteral("nguyen van"));
+        const QVariantList localHits = client.people()->searchLocal(QStringLiteral("nguyen van"));
         QCOMPARE(localHits.size(), 1);
         QCOMPARE(localHits.first().toMap().value(QStringLiteral("uid")).toString(), QStringLiteral("u-fr-1"));
         QCOMPARE(localHits.first().toMap().value(QStringLiteral("isFriend")).toBool(), true);
 
-        QSignalSpy searchSpy(&client, &ZaloClient::userSearchFinished);
-        client.findUserByUsername(QStringLiteral("@alice_dev"));
-        QTRY_COMPARE_WITH_TIMEOUT(searchSpy.count(), 1, 3000);
-        QCOMPARE(searchSpy.last().at(0).toBool(), true);
-        QCOMPARE(searchSpy.last().at(1).toMap().value(QStringLiteral("uid")).toString(), QStringLiteral("u-uname-99"));
-        QCOMPARE(searchSpy.last().at(1).toMap().value(QStringLiteral("subtitle")).toString(), QStringLiteral("@alice_dev"));
+        FriendSearch* search = client.people()->addFriend();
+        UserLookup* sidebar = client.people()->sidebar();
+        search->setText(QStringLiteral("  @alice_dev "));
+        search->search();
+        QVERIFY(search->busy());
+        QVERIFY(!sidebar->busy());
+        QTRY_VERIFY_WITH_TIMEOUT(search->hasResult(), 3000);
+        QCOMPARE(search->user()->uid(), QStringLiteral("u-uname-99"));
+        QCOMPARE(search->user()->subtitle(), QStringLiteral("@alice_dev"));
+        QVERIFY(!search->foundIsSelf());
+        QVERIFY(!sidebar->hasResult());
 
-        client.lookupSidebarUser(QStringLiteral("0901234567"));
-        QTRY_COMPARE_WITH_TIMEOUT(client.sidebarLookupHasResult(), true, 3000);
-        QCOMPARE(client.sidebarLookupUser()->uid(), QStringLiteral("u-phone-99"));
-        QCOMPARE(client.sidebarLookupUser()->name(), QStringLiteral("Fixture Phone User"));
+        sidebar->find(QStringLiteral("0901 234 567"));
+        QTRY_VERIFY_WITH_TIMEOUT(sidebar->hasResult(), 3000);
+        QCOMPARE(sidebar->user()->uid(), QStringLiteral("u-phone-99"));
+        QCOMPARE(sidebar->user()->name(), QStringLiteral("Fixture Phone User"));
+        QCOMPARE(sidebar->user()->subtitle(), QStringLiteral("0901 234 567"));
+        QCOMPARE(search->user()->uid(), QStringLiteral("u-uname-99"));
 
-        client.lookupSidebarUser(QStringLiteral("901234567"));
-        QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/friend/profile/get")), 2, 3000);
-        QCOMPARE(client.sidebarLookupHasResult(), true);
-        QCOMPARE(client.sidebarLookupUser()->uid(), QStringLiteral("u-phone-99"));
+        sidebar->find(QStringLiteral("901234567"));
+        QTRY_VERIFY_WITH_TIMEOUT(sidebar->hasResult(), 3000);
+        QCOMPARE(api.count(QStringLiteral("/api/friend/profile/get")), 2);
+        QCOMPARE(sidebar->user()->uid(), QStringLiteral("u-phone-99"));
 
-        client.clearSidebarLookup();
-        QCOMPARE(client.sidebarLookupHasResult(), false);
-        QVERIFY(client.sidebarLookupUser()->uid().isEmpty());
+        sidebar->clear();
+        QVERIFY(!sidebar->hasResult());
+        QVERIFY(sidebar->user()->uid().isEmpty());
+        QVERIFY(search->hasResult());
+    }
+
+    void testFriendSearchPicksPhoneUsernameOrLocalMatches() {
+        int phoneCode = 0;
+        TestSupport::LoopbackApi api([&phoneCode](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/friend/profile/get"))) return TestSupport::jsonEnvelope(phoneCode);
+            if (r.target.contains(QStringLiteral("/api/friend/search/by-user-name"))) return TestSupport::jsonEnvelope(216);
+            return TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        client.setUserForTesting(QStringLiteral("u-fr-1"), QString::fromUtf8("Nguyễn Văn An"), QString());
+        client.setFriendsForTesting(QSet<QString>{QStringLiteral("u-fr-1")});
+        FriendSearch* search = client.people()->addFriend();
+        const QString byPhone = QStringLiteral("/api/friend/profile/get");
+        const QString byName = QStringLiteral("/api/friend/search/by-user-name");
+        const auto errorFor = [&](const QString& mode, const QString& text) {
+            search->setMode(mode);
+            search->setText(text);
+            search->search();
+            return QTest::qWaitFor([&] { return !search->busy(); }, 3000) ? search->error() : QStringLiteral("timeout");
+        };
+        const QString autoMode = QStringLiteral("auto");
+        const QString phoneMode = QStringLiteral("phone");
+        const QString nameMode = QStringLiteral("username");
+
+        QCOMPARE(errorFor(autoMode, QStringLiteral("  ")), QString::fromUtf8("Nhập tên, số điện thoại hoặc @username để tìm."));
+        QCOMPARE(errorFor(phoneMode, QString()), QString::fromUtf8("Vui lòng nhập số điện thoại để tìm kiếm."));
+        QCOMPARE(errorFor(nameMode, QStringLiteral("@")), QString::fromUtf8("Vui lòng nhập tên người dùng để tìm kiếm."));
+        QCOMPARE(errorFor(phoneMode, QStringLiteral("09012345")), QString::fromUtf8("Số điện thoại không hợp lệ (cần ít nhất 9 số)."));
+        QCOMPARE(errorFor(autoMode, QStringLiteral("nguyen van")), QString());
+        QCOMPARE(search->matches()->count(), 1);
+        QCOMPARE(api.count(byPhone) + api.count(byName), 0);
+
+        const QString noPhone = QString::fromUtf8("Số điện thoại chưa đăng ký Zalo hoặc không cho phép tìm kiếm.");
+        const QString limited = QString::fromUtf8("Bạn đã vượt quá giới hạn tìm kiếm theo số điện thoại trong giờ. Vui lòng thử lại sau.");
+        phoneCode = 216;
+        QCOMPARE(errorFor(autoMode, QStringLiteral("0901234567")), noPhone);
+        phoneCode = 312;
+        QCOMPARE(errorFor(autoMode, QStringLiteral("0901234567")), limited);
+        phoneCode = 313;
+        QCOMPARE(errorFor(phoneMode, QStringLiteral("0901234567")), limited);
+        QCOMPARE(api.count(byName), 0);
+
+        const QString noName = QString::fromUtf8("Không tìm thấy người dùng với tên này.");
+        QCOMPARE(errorFor(autoMode, QStringLiteral("fixture_nobody")), noName);
+        QCOMPARE(errorFor(nameMode, QStringLiteral("nguyen van")), noName);
+        QCOMPARE(api.count(byPhone), 3);
+        QCOMPARE(api.count(byName), 2);
+    }
+
+    void testPeopleFinderDropsStaleReplies() {
+        const auto person = [](const QString& uid) {
+            return TestSupport::jsonEnvelope(0, QJsonObject{{"uid", uid}, {"displayName", QStringLiteral("Fixture User")}, {"avatar", QString()}});
+        };
+        bool hold = true;
+        TestSupport::LoopbackApi api([&hold, person](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/friend/sendreq"))) return QByteArray();
+            if (r.target.contains(QStringLiteral("/api/friend/profile/get"))) return hold ? QByteArray() : person(QStringLiteral("u-new"));
+            return TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        FriendSearch* search = client.people()->addFriend();
+        UserLookup* sidebar = client.people()->sidebar();
+        const auto searchPhone = [&] {
+            search->setText(QStringLiteral("0901234567"));
+            search->search();
+        };
+
+        searchPhone();
+        QTRY_COMPARE_WITH_TIMEOUT(api.held(), 1, 3000);
+        hold = false;
+        search->reset();
+        QVERIFY(!search->busy());
+        searchPhone();
+        QTRY_VERIFY_WITH_TIMEOUT(search->hasResult(), 3000);
+        api.answerHeld(person(QStringLiteral("u-old")));
+        QTest::qWait(200);
+        QCOMPARE(search->user()->uid(), QStringLiteral("u-new"));
+        hold = true;
+
+        QSignalSpy finished(client.people(), &PeopleFinder::friendRequestFinished);
+        search->sendRequest(QStringLiteral("hello"));
+        QVERIFY(search->requestPending());
+        QTRY_COMPARE_WITH_TIMEOUT(api.held(), 1, 3000);
+        api.answerHeld(TestSupport::jsonEnvelope(0));
+        QTRY_VERIFY_WITH_TIMEOUT(search->requestOk(), 3000);
+        QVERIFY(!search->requestPending());
+        QCOMPARE(search->requestMessage(), QString::fromUtf8("Đã gửi lời mời kết bạn."));
+        QCOMPARE(finished.count(), 1);
+
+        search->sendRequest(QStringLiteral("hello"));
+        sidebar->find(QStringLiteral("0901234567"));
+        QTRY_COMPARE_WITH_TIMEOUT(api.held(), 2, 3000);
+        QSignalSpy searchChanged(search, &UserLookup::changed);
+        QSignalSpy requestChanged(search, &FriendSearch::requestChanged);
+        QSignalSpy sidebarChanged(sidebar, &UserLookup::changed);
+        client.logout();
+        QCOMPARE(searchChanged.count(), 1);
+        QCOMPARE(requestChanged.count(), 1);
+        QCOMPARE(sidebarChanged.count(), 1);
+        QVERIFY(!search->hasResult() && !search->requestPending() && search->query().isEmpty());
+        QVERIFY(search->user()->uid().isEmpty());
+        QVERIFY(!sidebar->busy());
+
+        client.setLoggedInForTesting(true);
+        api.answerHeld(person(QStringLiteral("u-late")));
+        QTest::qWait(200);
+        QVERIFY(!sidebar->hasResult() && sidebar->user()->uid().isEmpty());
+        QVERIFY(!search->requestOk() && search->requestMessage().isEmpty());
+        QCOMPARE(finished.count(), 1);
     }
 
     void testPriorityInbox() {

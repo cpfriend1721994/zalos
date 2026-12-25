@@ -932,7 +932,7 @@ Rectangle {
                                     variant: "primary"
                                     enabled: !recRow.reqSent
                                     text: recRow.reqSent ? I18n.t("Đã gửi", "Sent") : I18n.t("Kết bạn", "Add friend")
-                                    onClicked: ZaloClient.sendFriendRequest(recRow.uid, I18n.t("Xin chào, kết bạn với mình nhé!", "Hi, let's connect on Zalo!"))
+                                    onClicked: ZaloClient.people.sendFriendRequest(recRow.uid, I18n.t("Xin chào, kết bạn với mình nhé!", "Hi, let's connect on Zalo!"))
                                 }
                             }
                         }

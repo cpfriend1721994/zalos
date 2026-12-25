@@ -95,7 +95,7 @@ Item {
     readonly property color profileNameHalo: "#000000"
 
     Connections {
-        target: ZaloClient
+        target: ZaloClient.people
         function onFriendRequestFinished(ok: bool, message: string): void {
             if (!root.friendRequestPending)
                 return;
@@ -637,7 +637,7 @@ Item {
                                 ZaloClient.friendRequests.cancelSent(uid);
                             } else {
                                 root.friendRequestPending = true;
-                                ZaloClient.sendFriendRequest(uid,
+                                ZaloClient.people.sendFriendRequest(uid,
                                     I18n.t("Xin chào, kết bạn với mình nhé!", "Hi, let's connect on Zalo!"));
                             }
                         }

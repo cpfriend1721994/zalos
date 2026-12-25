@@ -58,8 +58,7 @@ class SocialUserView : public QObject {
 public:
     explicit SocialUserView(QObject* parent = nullptr);
     void apply(const QVariantMap& map);
-    Q_INVOKABLE bool load(const QVariant& profile);
-    Q_INVOKABLE void clear();
+    void clear();
     QString uid() const { return m_uid; }
     QString name() const { return m_name; }
     QString avatar() const { return m_avatar; }
@@ -248,11 +247,11 @@ public:
     GroupSettingsView* groupSettings() const { return m_groupSettings; }
     QVariantList noMembers() const { return {}; }
     Q_INVOKABLE QString normalizedQuery(const QString& text) const { return text.trimmed().toLower(); }
-    Q_INVOKABLE QString phoneDigits(const QString& text) const;
-    Q_INVOKABLE int phoneDigitCount(const QString& text) const;
-    Q_INVOKABLE bool looksLikePhone(const QString& text) const;
+    static QString phoneDigits(const QString& text);
+    static int phoneDigitCount(const QString& text);
+    Q_INVOKABLE static bool looksLikePhone(const QString& text);
     Q_INVOKABLE QString formatPhone(const QString& raw) const;
-    Q_INVOKABLE QString normalizeUsernameQuery(const QString& text) const;
+    Q_INVOKABLE static QString normalizeUsernameQuery(const QString& text);
     void setSentRequests(const QVariantList& rows);
     void setGroupInvites(const QVariantList& rows);
     void setFriendRecommendations(const QVariantList& rows);
