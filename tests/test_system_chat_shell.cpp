@@ -541,6 +541,13 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(rail, "accountMenuPopup"));
         auto accountMenu = window->findChild<QObject*>("accountMenu");
         QVERIFY(accountMenu != nullptr);
+        QVERIFY(window->findChild<QObject*>("accountMenuHeader") == nullptr);
+        auto* versionText = window->findChild<QObject*>("accountMenuVersion");
+        QVERIFY(versionText != nullptr);
+        QCOMPARE(versionText->property("text").toString(), QStringLiteral("Zalos v") + client.appVersion());
+        auto* reportRow = window->findChild<QObject*>("accountMenuReport");
+        QVERIFY(reportRow != nullptr);
+        QVERIFY(QStringList({QStringLiteral("Báo lỗi"), QStringLiteral("Report issue")}).contains(reportRow->property("label").toString()));
         {
             QMetaObject::invokeMethod(accountMenu, "open");
             TestSupport::waitForUiSettled(window, 200);

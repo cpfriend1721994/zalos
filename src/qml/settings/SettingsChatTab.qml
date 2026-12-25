@@ -34,8 +34,9 @@ ColumnLayout {
             objectName: "chatBackgroundRow"
             grouped: true
             title: I18n.t("Hình nền", "Background")
-            subtitle: chatTab.backgroundMode === "avatar"
-                ? I18n.t("Mỗi cuộc trò chuyện một ảnh riêng", "Each chat uses its own avatar") : ""
+            subtitle: chatTab.backgroundMode === "avatar" ? I18n.t("Mỗi cuộc trò chuyện một ảnh", "One picture per chat")
+                    : chatTab.backgroundMode === "custom" ? I18n.t("Một ảnh cho tất cả", "One picture for all chats")
+                    : I18n.t("Nền trơn theo giao diện", "Plain, follows the theme")
 
             readonly property real optionWidth: Math.min(Theme.dp(110), (backgroundRow.width - Theme.dp(44)) / 3)
 
@@ -175,6 +176,7 @@ ColumnLayout {
         }
 
         SettingsRow {
+            id: defaultReactionRow
             objectName: "defaultReactionRow"
             grouped: true
             title: I18n.t("Biểu tượng cảm xúc mặc định", "Default quick emoji")
@@ -182,10 +184,13 @@ ColumnLayout {
             Row {
                 id: defaultEmojiRow
                 objectName: "defaultEmojiRow"
-                readonly property real slotSize: Theme.dp(34)
-                spacing: Theme.dp(8)
+                readonly property real slotSize: Math.min(Theme.dp(34),
+                                                          Math.floor((defaultReactionRow.width - Theme.dp(28) - spacing * reactionRepeater.count)
+                                                                     / (reactionRepeater.count + 1)))
+                spacing: Theme.dp(4)
 
                 Repeater {
+                    id: reactionRepeater
                     model: VariantRowModel { rows: ZaloClient.settings.defaultReactionPickerRows }
                     delegate: Rectangle {
                         id: reactionOption
@@ -354,7 +359,7 @@ ColumnLayout {
             ZComboBox {
                 id: mapProviderCombo
                 objectName: "mapProviderCombo"
-                chromeMinimumWidth: Theme.dp(180)
+                chromeMinimumWidth: translationCombo.implicitWidth
                 readonly property list<var> options: [
                     { provider: "google", title: "Google Maps", iconName: "map_google" },
                     { provider: "apple", title: "Apple Maps", iconName: "map_apple" },

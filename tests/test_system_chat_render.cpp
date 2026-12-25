@@ -56,6 +56,19 @@ private slots:
         QVERIFY(imageRow != nullptr && opacityRow != nullptr && previewImage != nullptr);
         QVERIFY(none->property("selected").toBool());
         QVERIFY(!imageRow->isVisible() && !opacityRow->isVisible() && !previewImage->isVisible());
+        QQuickItem* lookRow = find(QStringLiteral("chatBackgroundRow"));
+        QStringList hints;
+        for (const QString& mode : {QStringLiteral("avatar"), QStringLiteral("none")}) {
+            client.settings()->setChatBackgroundMode(mode);
+            hints << lookRow->property("subtitle").toString();
+        }
+        client.settings()->setChatBackgroundImage(path);
+        QCOMPARE(client.settings()->chatBackgroundMode(), QStringLiteral("custom"));
+        hints << lookRow->property("subtitle").toString();
+        client.settings()->clearChatBackgroundImage();
+        client.settings()->setChatBackgroundMode(QStringLiteral("none"));
+        QVERIFY(!hints.contains(QString()));
+        QCOMPARE(QSet<QString>(hints.cbegin(), hints.cend()).size(), 3);
         const QString chooseLabel = custom->property("label").toString();
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_chat_default.png"));
         auto sceneY = [&find](const QString& name) {
@@ -74,6 +87,7 @@ private slots:
         const qreal tileRight = rightEdge(QStringLiteral("backgroundCustomOption"));
         for (const auto* name : {"composerToolsTopOption", "ownSideLeftOption", "sendKeyCtrlEnterOption", "mapProviderCombo", "translationCombo"})
             QVERIFY2(qAbs(rightEdge(QString::fromLatin1(name)) - tileRight) <= 1.0, name);
+        QCOMPARE(find(QStringLiteral("mapProviderCombo"))->width(), find(QStringLiteral("translationCombo"))->width());
         const auto checkGroup = [&find](const char* group, std::initializer_list<const char*> names) {
             QQuickItem* card = find(QString::fromLatin1(group));
             QVERIFY2(card != nullptr, group);
@@ -149,11 +163,25 @@ private slots:
                           lowFlow->childItems().value(0)->mapToScene(QPointF(17, 17)).toPoint());
         QTRY_VERIFY(find(QStringLiteral("allReactionsFlow")) == nullptr || !find(QStringLiteral("allReactionsFlow"))->isVisible());
         client.settings()->setDefaultReaction(savedReaction);
+
+        window->resize(360, 720);
+        TestSupport::waitForUiSettled(window, 400);
+        QQuickItem* narrowEmoji = find(QStringLiteral("defaultEmojiRow"));
+        const qreal emojiLeft = narrowEmoji->mapToItem(reactionRow, QPointF(0, 0)).x();
+        QVERIFY2(emojiLeft >= 0 && emojiLeft + narrowEmoji->width() <= reactionRow->width() && moreTile->width() >= 22,
+                 qPrintable(QStringLiteral("emoji %1..%2 in %3, each %4").arg(emojiLeft).arg(emojiLeft + narrowEmoji->width())
+                                .arg(reactionRow->width()).arg(moreTile->width())));
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_chat_narrow.png"));
         window->resize(1280, 800);
         TestSupport::waitForUiSettled(window, 400);
 
         const QString savedSide = client.settings()->ownMessageSide();
+        client.settings()->setOwnMessageSide(QStringLiteral("right"));
+        QQuickItem* ownAvatar = find(QStringLiteral("chatPreviewOwnAvatar"));
+        QVERIFY(ownAvatar != nullptr && !ownAvatar->isVisible());
         client.settings()->setOwnMessageSide(QStringLiteral("left"));
+        QVERIFY(ownAvatar->isVisible());
+        QVERIFY(ownAvatar->x() + ownAvatar->width() < find(QStringLiteral("chatPreviewOwnBubble"))->x());
         TestSupport::waitForUiSettled(window, 300);
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_chat_one_column.png"));
         client.settings()->setOwnMessageSide(savedSide);
@@ -201,7 +229,7 @@ private slots:
         client.settings()->setChatBackgroundImage(path);
         QVERIFY(custom->property("selected").toBool());
         QVERIFY(imageRow->isVisible() && opacityRow->isVisible());
-        QVERIFY(backgroundRow->property("subtitle").toString().isEmpty());
+        QCOMPARE(backgroundRow->property("subtitle").toString(), hints.at(2));
         QVERIFY(custom->property("label").toString() != chooseLabel);
         QTRY_VERIFY(previewImage->isVisible());
         TestSupport::waitForUiSettled(window, 1000);

@@ -583,67 +583,6 @@ Rectangle {
                     }
                 }
 
-                    Rectangle {
-                        id: accountHeader
-                        objectName: "accountMenuHeader"
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: Theme.dp(60)
-                        implicitWidth: Math.ceil(accountHeaderRow.implicitWidth) + Theme.dp(20)
-                        radius: Theme.radiusSmall
-                        color: accountHeaderMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                        Accessible.role: Accessible.Button
-                        Accessible.name: I18n.t("Hồ sơ của bạn", "Profile")
-                        Accessible.onPressAction: { accountMenu.close(); ZaloClient.openUserProfile(); }
-
-                        RowLayout {
-                            id: accountHeaderRow
-                            anchors.fill: parent
-                            anchors.leftMargin: Theme.dp(10)
-                            anchors.rightMargin: Theme.dp(10)
-                            spacing: Theme.dp(10)
-
-                            ZAvatar {
-                                size: 40
-                                avatarUrl: ZaloClient.currentUserAvatar
-                                name: ZaloClient.currentUserName
-                                isOnline: ZaloClient.isConnected
-                                showStatusDot: true
-                            }
-
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 2
-
-                                ZText {
-                                    Layout.fillWidth: true
-                                    text: ZaloClient.currentUserName !== "" ? ZaloClient.currentUserName
-                                                                                : I18n.t("Tài khoản Zalo", "Zalo account")
-                                    elide: Text.ElideRight
-                                    font.pixelSize: Theme.fontSubtitle
-                                    font.weight: Font.DemiBold
-                                }
-                                ZText {
-                                    Layout.fillWidth: true
-                                    text: ZaloClient.currentUserPhone !== "" ? ZaloClient.currentUserPhone
-                                                                                 : I18n.t("Xem hồ sơ", "View profile")
-                                    elide: Text.ElideRight
-                                    font.pixelSize: Theme.fontSmall
-                                    color: ThemeManager.secondaryTextColor
-                                }
-                            }
-                        }
-
-                        MouseArea {
-                            id: accountHeaderMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: { accountMenu.close(); ZaloClient.openUserProfile(); }
-                        }
-                    }
-
-                    ZMenuDivider {}
-
                     ZMenuRow {
                         icon: "user"
                         label: I18n.t("Hồ sơ của bạn", "Profile")
@@ -655,24 +594,34 @@ Rectangle {
                         onTriggered: { accountMenu.close(); ZaloClient.openSettings("general"); }
                     }
                     ZMenuRow {
-                        icon: "help"
-                        label: I18n.t("Hỗ trợ", "Help")
-                        onTriggered: { accountMenu.close(); ZaloClient.openExternalUrl("https://help.zalo.me/"); }
-                    }
-                    ZMenuRow {
                         objectName: "accountMenuShortcuts"
                         icon: "keyboard"
                         label: I18n.t("Phím tắt", "Keyboard shortcuts")
                         onTriggered: { accountMenu.close(); root.shortcutsRequested(); }
                     }
-
-
+                    ZMenuRow {
+                        objectName: "accountMenuReport"
+                        icon: "help"
+                        label: I18n.t("Báo lỗi", "Report issue")
+                        onTriggered: { accountMenu.close(); ZaloClient.openExternalUrl("https://github.com/cpfriend1721994/zalos/issues"); }
+                    }
                     ZMenuRow {
                         objectName: "accountMenuLogout"
                         icon: "logout"
                         label: I18n.t("Đăng xuất", "Log out")
                         danger: true
                         onTriggered: { accountMenu.close(); root.logoutRequested(); }
+                    }
+                    ZMenuDivider {}
+                    ZText {
+                        objectName: "accountMenuVersion"
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Theme.dp(36)
+                        Layout.topMargin: Theme.dp(3)
+                        Layout.bottomMargin: Theme.dp(2)
+                        text: "Zalos v" + ZaloClient.appVersion
+                        font.pixelSize: Theme.fontCaption
+                        color: ThemeManager.secondaryTextColor
                     }
             }
         }

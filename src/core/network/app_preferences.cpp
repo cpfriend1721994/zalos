@@ -328,7 +328,7 @@ QVariantList AppPreferences::defaultReactionPickerRows() const {
 
 QVariantList AppPreferences::defaultReactionOptions() const {
     static constexpr const char* kCuratedKeys[] = {
-        "like", "heart", "haha", "cool", "tears_of_joy"
+        "like", "heart", "haha", "cool", "tears_of_joy", "big_laugh", "wink", "handclap"
     };
     QVariantList list;
     for (const char* k : kCuratedKeys) {

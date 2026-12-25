@@ -113,6 +113,16 @@ Rectangle {
             }
         }
 
+        ZAvatar {
+            objectName: "chatPreviewOwnAvatar"
+            visible: preview.ownOnLeft
+            x: preview.gutter
+            y: messageArea.blockTop + Theme.dp(53)
+            size: 26
+            avatarUrl: ZaloClient.currentUserAvatar
+            name: ZaloClient.currentUserName
+        }
+
         Rectangle {
             objectName: "chatPreviewOwnBubble"
             x: preview.ownOnLeft ? preview.bubbleLeft : preview.width - width - preview.gutter
