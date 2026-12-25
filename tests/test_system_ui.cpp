@@ -4,6 +4,7 @@
 #include "test_settle.h"
 #include "platform/text_utils.h"
 #include "platform/input_activity.h"
+#include "views/settings_views.h"
 
 static QQuickItem* findVisualChild(QQuickItem* item, const QString& name) {
     if (item->objectName() == name) return item;
@@ -2738,6 +2739,38 @@ private slots:
         QCOMPARE(map.primaryText(QStringLiteral("composer.voice")), QStringLiteral("Ctrl+Shift+V"));
         QCOMPARE(map.primaryText(QStringLiteral("unknown")), QString());
         QVERIFY(map.keys(QStringLiteral("unknown")).isEmpty());
+    }
+
+    void testEveryShortcutCommandHasALabel() {
+        using Zalos::Core::Platform::ShortcutMap;
+        QTemporaryDir config;
+        ShortcutMap map;
+        map.load(config.path());
+        const QStringList commands = map.commands();
+        QCOMPARE(QSet<QString>(commands.cbegin(), commands.cend()).size(), commands.size());
+        const QHash<QString, QStringList> defaults = ShortcutMap::defaults();
+        for (auto it = defaults.cbegin(); it != defaults.cend(); ++it) QVERIFY2(commands.contains(it.key()), qPrintable(it.key()));
+        for (const QString& command : commands) {
+            const QString vi = map.label(command, false);
+            const QString en = map.label(command, true);
+            QVERIFY2(defaults.contains(command), qPrintable(command));
+            QVERIFY2(!vi.isEmpty() && vi != command, qPrintable(command));
+            QVERIFY2(!en.isEmpty() && en != command && en != vi, qPrintable(command));
+        }
+        QCOMPARE(map.label(QStringLiteral("chat.next"), false), QStringLiteral("Hội thoại tiếp theo"));
+        QCOMPARE(map.label(QStringLiteral("edit.selectAll"), true), QStringLiteral("Select all"));
+        QCOMPARE(map.label(QStringLiteral("made.up"), true), QStringLiteral("made.up"));
+
+        Zalos::Core::Views::ShortcutLayout layout;
+        layout.setShortcuts(&map);
+        for (int i = 0; i < layout.groupCount(); ++i) {
+            const QString key = layout.groupAt(i)->key();
+            QVERIFY2(map.groupTitle(key, true) != QLatin1String("Other"), qPrintable(key));
+            QVERIFY2(map.groupTitle(key, false) != QStringLiteral("Khác"), qPrintable(key));
+        }
+        QCOMPARE(map.groupTitle(QStringLiteral("interface"), false), QStringLiteral("Giao diện & ứng dụng"));
+        QCOMPARE(map.groupTitle(QStringLiteral("other"), false), QStringLiteral("Khác"));
+        QCOMPARE(map.groupTitle(QStringLiteral("other"), true), QStringLiteral("Other"));
     }
 
     void testBoundedHashEvictsInInsertionOrder() {

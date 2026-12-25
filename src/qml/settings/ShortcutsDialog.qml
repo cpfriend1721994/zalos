@@ -28,58 +28,6 @@ Item {
         shortcuts: ZaloClient.shortcuts
     }
 
-    function labelFor(command: string): string {
-        switch (command) {
-        case "chat.next": return I18n.t("Hội thoại tiếp theo", "Next conversation");
-        case "chat.previous": return I18n.t("Hội thoại trước", "Previous conversation");
-        case "chat.nextPane": return I18n.t("Chuyển sang khung kế tiếp", "Move to next pane");
-        case "chat.previousPane": return I18n.t("Chuyển về khung trước", "Move to previous pane");
-        case "chat.pinned1": return I18n.t("Mở hội thoại ghim thứ 1", "Open pinned chat 1");
-        case "chat.pinned2": return I18n.t("Mở hội thoại ghim thứ 2", "Open pinned chat 2");
-        case "chat.pinned3": return I18n.t("Mở hội thoại ghim thứ 3", "Open pinned chat 3");
-        case "chat.pinned4": return I18n.t("Mở hội thoại ghim thứ 4", "Open pinned chat 4");
-        case "chat.pinned5": return I18n.t("Mở hội thoại ghim thứ 5", "Open pinned chat 5");
-        case "chat.search": return I18n.t("Tìm kiếm", "Search");
-        case "chat.find": return I18n.t("Tìm trong hội thoại", "Find in conversation");
-        case "composer.replyPrevious": return I18n.t("Trả lời tin nhắn trước", "Reply to previous message");
-        case "composer.replyNext": return I18n.t("Trả lời tin nhắn sau", "Reply to next message");
-        case "composer.voice": return I18n.t("Ghi âm tin nhắn thoại", "Record a voice message");
-        case "call.answer": return I18n.t("Trả lời cuộc gọi", "Answer call");
-        case "call.decline": return I18n.t("Từ chối cuộc gọi", "Decline call");
-        case "call.toggleMic": return I18n.t("Bật/tắt micro trong cuộc gọi", "Mute or unmute during a call");
-        case "call.toggleCamera": return I18n.t("Bật/tắt camera trong cuộc gọi", "Turn camera on or off during a call");
-        case "call.hangup": return I18n.t("Kết thúc cuộc gọi", "End call");
-        case "privacy.antiPeeking": return I18n.t("Bật/tắt chống nhìn trộm", "Toggle anti-peeking");
-        case "app.zoomIn": return I18n.t("Phóng to giao diện", "Zoom in interface");
-        case "app.zoomOut": return I18n.t("Thu nhỏ giao diện", "Zoom out interface");
-        case "app.zoomReset": return I18n.t("Đặt lại tỉ lệ giao diện (100%)", "Reset interface scale (100%)");
-        case "app.lock": return I18n.t("Khóa Zalos", "Lock Zalos");
-        case "app.screenshot": return I18n.t("Chụp màn hình", "Take a screenshot");
-        case "app.screenshotWindow": return I18n.t("Chụp cửa sổ Zalos", "Capture Zalos window");
-        case "app.hide": return I18n.t("Ẩn cửa sổ", "Hide window");
-        case "app.quit": return I18n.t("Thoát Zalos", "Quit Zalos");
-        case "app.shortcuts": return I18n.t("Xem phím tắt", "Show keyboard shortcuts");
-        case "edit.undo": return I18n.t("Hoàn tác", "Undo");
-        case "edit.redo": return I18n.t("Làm lại", "Redo");
-        case "edit.cut": return I18n.t("Cắt", "Cut");
-        case "edit.copy": return I18n.t("Sao chép", "Copy");
-        case "edit.paste": return I18n.t("Dán", "Paste");
-        case "edit.selectAll": return I18n.t("Chọn tất cả", "Select all");
-        }
-        return command;
-    }
-
-    function groupTitle(key: string): string {
-        switch (key) {
-        case "chat": return I18n.t("Trò chuyện", "Conversations");
-        case "edit": return I18n.t("Chỉnh sửa", "Editing");
-        case "composer": return I18n.t("Soạn tin", "Composer");
-        case "call": return I18n.t("Cuộc gọi", "Calls");
-        case "interface": return I18n.t("Giao diện & ứng dụng", "Interface & app");
-        }
-        return I18n.t("Khác", "Other");
-    }
-
     ZModalScrim {
         onDismissed: root.closeRequested()
     }
@@ -159,7 +107,7 @@ Item {
             spacing: 6
 
             ZText {
-                text: root.groupTitle(group.groupData.key)
+                text: ZaloClient.shortcuts.groupTitle(group.groupData.key, I18n.currentLanguage === "en")
                 font.weight: Font.DemiBold
                 color: ThemeManager.secondaryTextColor
             }
@@ -171,7 +119,7 @@ Item {
                     required property ShortcutCommandView modelData
                     width: content.width
                     visible: entry.combos.length > 0
-                    label: root.labelFor(entry.modelData.command)
+                    label: ZaloClient.shortcuts.label(entry.modelData.command, I18n.currentLanguage === "en")
                     combos: entry.modelData.keys
                 }
             }

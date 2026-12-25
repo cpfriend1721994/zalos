@@ -24,6 +24,8 @@ public:
     }
     Q_INVOKABLE QVariantList all() const;
     Q_INVOKABLE QString primaryText(const QString& cmd) const;
+    Q_INVOKABLE QString label(const QString& command, bool english) const;
+    Q_INVOKABLE QString groupTitle(const QString& key, bool english) const;
     Q_INVOKABLE QStringList commands() const { return m_order; }
 
     static QHash<QString, QStringList> defaults();
