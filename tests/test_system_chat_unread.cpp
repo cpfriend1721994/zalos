@@ -144,7 +144,7 @@ private slots:
         QTRY_COMPARE(unread("u-cold-d"), 2);
         emit session->messagesReceived(QJsonArray{ownWebchat("4403", "u-cold-d")}, false, false);
         QTRY_COMPARE(unread("u-cold-d"), 0);
-        QCOMPARE(client.readPointForTesting("u-cold-d"), 4403ULL);
+        QCOMPARE(client.readState()->pointOf("u-cold-d"), 4403ULL);
         emit session->messagesReceived(QJsonArray{incomingWebchat("4402", "u-cold-d", 0)}, false, false);
         QTRY_COMPARE(unread("u-cold-d"), 0);
 
@@ -152,7 +152,7 @@ private slots:
         QTRY_COMPARE(unread("u-cold-e"), 1);
         emit session->messagesReceived(QJsonArray{ownWebchat("4600", "u-cold-e")}, false, false);
         QTRY_COMPARE(unread("u-cold-e"), 1);
-        QCOMPARE(client.readPointForTesting("u-cold-e"), 4600ULL);
+        QCOMPARE(client.readState()->pointOf("u-cold-e"), 4600ULL);
     }
 
     void testMarkAllReadAdvancesReadPointOfUnloadedThreads() {
@@ -175,7 +175,7 @@ private slots:
         QVERIFY(restarted.openOfflineCacheForTesting(owner));
         QTRY_COMPARE(restarted.conversationModel()->conversation("u-markall-a").unreadCount, 2);
         QCOMPARE(restarted.markAllConversationsRead(), 1);
-        QTRY_COMPARE(restarted.readPointForTesting("u-markall-a"), 6102ULL);
+        QTRY_COMPARE(restarted.readState()->pointOf("u-markall-a"), 6102ULL);
     }
 
     void testMarkReadSendsSeenReceiptsForUnloadedThreads() {
@@ -222,8 +222,8 @@ private slots:
         QCOMPARE(first, QStringList({"6201", "6202"}));
         QCOMPARE(receipts.value("u-seenread-b"), QStringList({"6301"}));
         QCOMPARE(commandFlags, QList<int>({-1, -1, -1}));
-        QCOMPARE(restarted.readPointForTesting("u-seenread-a"), 6202ULL);
-        QCOMPARE(restarted.readPointForTesting("u-seenread-b"), 6301ULL);
+        QCOMPARE(restarted.readState()->pointOf("u-seenread-a"), 6202ULL);
+        QCOMPARE(restarted.readState()->pointOf("u-seenread-b"), 6301ULL);
         QCOMPARE(restarted.messageModel()->threadSize("u-seenread-a"), 0);
     }
 
@@ -257,9 +257,9 @@ private slots:
         QCOMPARE(model->conversation("710001").unreadCount, 0);
         QCOMPARE(model->conversation("710002").unreadCount, 0);
         QCOMPARE(model->conversation("710003").unreadCount, 1);
-        QTRY_COMPARE(restarted.readPointForTesting("710002"), 6501ULL);
-        QCOMPARE(restarted.readPointForTesting("710001"), 6401ULL);
-        QCOMPARE(restarted.readPointForTesting("710003"), 0ULL);
+        QTRY_COMPARE(restarted.readState()->pointOf("710002"), 6501ULL);
+        QCOMPARE(restarted.readState()->pointOf("710001"), 6401ULL);
+        QCOMPARE(restarted.readState()->pointOf("710003"), 0ULL);
     }
 
     void testIncomingBatchRefreshesNotificationSourcesOnlyWhenTheyChange() {
@@ -308,7 +308,7 @@ private slots:
             {"msgs", QJsonArray{incoming("5101", "u-cs-a"), incoming("5102", "u-cs-a")}},
             {"clearUnreads", QJsonArray{clearAt("u-cs-a", "5000")}}});
         QTRY_COMPARE(unread("u-cs-a"), 2);
-        QCOMPARE(client.readPointForTesting("u-cs-a"), 5000ULL);
+        QCOMPARE(client.readState()->pointOf("u-cs-a"), 5000ULL);
 
         emit session->readPointsReceived(QJsonArray{clearAt("u-cs-b", "5200")});
         client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("5199", "u-cs-b"), incoming("5201", "u-cs-b"),
@@ -324,7 +324,7 @@ private slots:
         QTRY_COMPARE(unread("u-cs-d"), 2);
         emit session->messagesReceived(QJsonArray{ownWebchat("5403", "u-cs-d")}, false, false);
         QTRY_COMPARE(unread("u-cs-d"), 0);
-        QCOMPARE(client.readPointForTesting("u-cs-d"), 5403ULL);
+        QCOMPARE(client.readState()->pointOf("u-cs-d"), 5403ULL);
         emit session->messagesReceived(QJsonArray{incoming("5402", "u-cs-d")}, false, false);
         QTRY_COMPARE(unread("u-cs-d"), 0);
     }
@@ -428,14 +428,14 @@ private slots:
             QCOMPARE(client.conversationModel()->conversation("u-rp-b").unreadCount, 0);
 
             emit session->readPointsReceived(QJsonArray{QJsonObject{{"idTo", "u-rp-b"}, {"lastMsgId", "8805"}}});
-            QCOMPARE(client.readPointForTesting("u-rp-b"), 8812ULL);
+            QCOMPARE(client.readState()->pointOf("u-rp-b"), 8812ULL);
 
             emit session->readPointsReceived(QJsonArray{QJsonObject{{"idTo", "g-rp-late"}, {"lastMsgId", "9901"}, {"isGroup", 1}}});
-            QCOMPARE(client.readPointForTesting("g-rp-late"), 9901ULL);
+            QCOMPARE(client.readState()->pointOf("g-rp-late"), 9901ULL);
             emit session->seenReceived("g-rp-late", "9907", "u-me", true);
-            QCOMPARE(client.readPointForTesting("g-rp-late"), 9907ULL);
+            QCOMPARE(client.readState()->pointOf("g-rp-late"), 9907ULL);
             emit session->readPointsReceived(QJsonArray{QJsonObject{{"idTo", "u-rp-sub"}, {"lastMsgId", "9"}, {"type", 2}, {"sct", 1}}});
-            QCOMPARE(client.readPointForTesting("u-rp-sub"), 0ULL);
+            QCOMPARE(client.readState()->pointOf("u-rp-sub"), 0ULL);
 
             emit session->messagesReceived(QJsonArray{msg("8821", "u-rp-oa"), msg("8822", "u-rp-oa")}, false, false);
             QCOMPARE(client.conversationModel()->conversation("u-rp-oa").unreadCount, 2);
@@ -443,13 +443,13 @@ private slots:
             QCOMPARE(client.conversationModel()->conversation("u-rp-oa").unreadCount, 1);
             client.selectConversation("u-rp-oa", "OA", "");
             QCOMPARE(client.conversationModel()->conversation("u-rp-oa").unreadCount, 0);
-            QCOMPARE(client.readPointForTesting("u-rp-oa"), 8822ULL);
+            QCOMPARE(client.readState()->pointOf("u-rp-oa"), 8822ULL);
         }
         {
             ZaloClient reloaded;
             reloaded.setMyUidForTesting(QStringLiteral("u-me"));
             reloaded.openOfflineCacheForTesting(owner);
-            QCOMPARE(reloaded.readPointForTesting("u-rp-oa"), 8822ULL);
+            QCOMPARE(reloaded.readState()->pointOf("u-rp-oa"), 8822ULL);
             QCOMPARE(reloaded.conversationModel()->conversation("u-rp-oa").unreadCount, 0);
             emit reloaded.apiClient()->session()->readPointsReceived(
                 QJsonArray{QJsonObject{{"idTo", "u-rp-oa"}, {"lastMsgId", "8821"}}});
@@ -459,8 +459,8 @@ private slots:
             ZaloClient reloaded;
             reloaded.setMyUidForTesting(QStringLiteral("u-me"));
             reloaded.openOfflineCacheForTesting(owner);
-            QCOMPARE(reloaded.readPointForTesting("u-rp-b"), 8812ULL);
-            QCOMPARE(reloaded.readPointForTesting("g-rp-late"), 9907ULL);
+            QCOMPARE(reloaded.readState()->pointOf("u-rp-b"), 8812ULL);
+            QCOMPARE(reloaded.readState()->pointOf("g-rp-late"), 9907ULL);
             QCOMPARE(reloaded.offlineStore()->countIncomingAfter(QStringLiteral("u-nonexistent"), 0), -1);
             QCOMPARE(reloaded.offlineStore()->countIncomingAfter(QStringLiteral("u-rp-a"), 8802), 1);
             QCOMPARE(reloaded.offlineStore()->countIncomingAfter(QStringLiteral("u-rp-a"), 8803), 0);
@@ -472,7 +472,7 @@ private slots:
             reloaded.offlineStore()->clearCache();
             ZaloClient wiped;
             wiped.openOfflineCacheForTesting(owner);
-            QCOMPARE(wiped.readPointForTesting("u-rp-b"), 0ULL);
+            QCOMPARE(wiped.readState()->pointOf("u-rp-b"), 0ULL);
         }
     }
 
@@ -532,15 +532,69 @@ private slots:
         client.setWindowViewing(false);
         emit session->messagesReceived(QJsonArray{incoming("5102")}, false, false);
         QTRY_COMPARE(unread(), 1);
-        QVERIFY(client.readPointForTesting(QStringLiteral("u-view")) < 5102ULL);
+        QVERIFY(client.readState()->pointOf(QStringLiteral("u-view")) < 5102ULL);
 
         client.setWindowViewing(true);
         QTRY_COMPARE(unread(), 0);
-        QCOMPARE(client.readPointForTesting(QStringLiteral("u-view")), 5102ULL);
+        QCOMPARE(client.readState()->pointOf(QStringLiteral("u-view")), 5102ULL);
 
         emit session->messagesReceived(QJsonArray{incoming("5103")}, false, false);
         QTRY_COMPARE(unread(), 0);
-        QCOMPARE(client.readPointForTesting(QStringLiteral("u-view")), 5103ULL);
+        QCOMPARE(client.readState()->pointOf(QStringLiteral("u-view")), 5103ULL);
+    }
+
+    void testReadStateEmptiesOnLogoutAndIgnoresLateReplies() {
+        const QString peer = QStringLiteral("u-rs-peer");
+        const QByteArray marks = TestSupport::jsonEnvelope(0, QJsonObject{{"convsUser", QJsonArray{peer}}});
+        TestSupport::LoopbackApi api([&marks](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("getUnreadMark"))) return marks;
+            return TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        ConversationItem conv;
+        conv.id = peer;
+        conv.name = QStringLiteral("Fixture Reader");
+        client.conversationModel()->setConversations({conv});
+        auto* state = client.readState();
+        QSignalSpy marked(state, &Zalos::Core::Network::ReadState::markChanged);
+
+        emit client.apiClient()->session()->readPointsReceived(QJsonArray{QJsonObject{{"idTo", peer}, {"lastMsgId", "7000"}}});
+        QCOMPARE(state->pointOf(peer), 7000ULL);
+        QVERIFY(!state->advancePoint(peer, QStringLiteral("6999")));
+        QCOMPARE(state->pointOf(peer), 7000ULL);
+
+        state->loadMarks();
+        QTRY_VERIFY(state->isMarkedUnread(peer));
+        QCOMPARE(marked.count(), 1);
+        QCOMPARE(client.conversationModel()->conversation(peer).unreadCount, 1);
+
+        api.setResponder([](const TestSupport::LoopbackApi::Request& r) {
+            const bool hold = r.target.contains(QStringLiteral("getUnreadMark")) || r.target.contains(QStringLiteral("seenv2"));
+            return hold ? QByteArray() : TestSupport::jsonEnvelope(1);
+        });
+        Zalos::Core::Models::MessageItem incoming;
+        incoming.id = QStringLiteral("7001");
+        incoming.senderId = peer;
+        state->sendSeen(peer, false, {incoming}, {});
+        state->sendSeen(peer, false, {incoming}, {});
+        state->loadMarks();
+        QCOMPARE(state->pendingSeenForTesting(), 1);
+        QTRY_COMPARE(api.count(QStringLiteral("seenv2")), 1);
+        QTRY_COMPARE(api.count(QStringLiteral("getUnreadMark")), 2);
+
+        client.logout();
+        const auto isEmpty = [state, &peer]() {
+            return !state->isMarkedUnread(peer) && state->pointOf(peer) == 0 && state->pendingSeenForTesting() == 0
+                   && state->sentSeenForTesting() == 0;
+        };
+        QVERIFY(isEmpty());
+        api.answerHeld(marks);
+        QTest::qWait(200);
+        QVERIFY(isEmpty());
+        QCOMPARE(marked.count(), 1);
     }
 
     void testUnreadReactionsOnOwnMessages() {

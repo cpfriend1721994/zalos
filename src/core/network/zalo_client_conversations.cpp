@@ -7,6 +7,7 @@
 #include "zalo_client_internal.h"
 #include "background_job.h"
 #include "bank_catalog.h"
+#include "read_state.h"
 #include "platform/app_settings.h"
 #include "json_view.h"
 #include "guarded_network_access_manager.h"
@@ -425,30 +426,11 @@ bool ZaloClient::isThreadMuted(const QString& threadId) {
     return true;
 }
 
-void ZaloClient::toggleUnreadMark(const QString& id) {
-    if (id.isEmpty() || !m_isLoggedIn) return;
-    setUnreadMarkWithResult(id, !m_markedUnread.contains(id), [this](bool ok, const QString& error, int code) {
-        failNoticeIf(ok, "Không thể đánh dấu hội thoại: ", "Couldn't mark the conversation: ", error, code);
-    });
-}
-
-void ZaloClient::setUnreadMarkWithResult(const QString& id, bool unread, BulkStepDone done) {
-    const quint64 gen = m_logoutGen;
-    m_apiClient->session()->setUnreadMark(id, isGroupThread(id), unread,
-        [this, id, unread, gen, done](bool ok, const QJsonValue&, const QString& error, int code) {
-            if (gen != m_logoutGen) return;
-            if (ok) {
-                if (unread) {
-                    m_markedUnread.insert(id);
-                    if (m_conversationModel->conversation(id).unreadCount == 0) m_conversationModel->setUnreadCount(id, 1);
-                } else {
-                    m_markedUnread.remove(id);
-                    m_conversationModel->clearUnread(id);
-                }
-                if (m_offlineStore && m_conversationModel->contains(id)) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
-            }
-            done(ok, error, code);
-        });
+void ZaloClient::showUnreadMark(const QString& id, bool unread) {
+    if (!m_conversationModel->contains(id)) return;
+    if (!unread) m_conversationModel->clearUnread(id);
+    else if (m_conversationModel->conversation(id).unreadCount == 0) m_conversationModel->setUnreadCount(id, 1);
+    if (m_offlineStore) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
 }
 
 void ZaloClient::deleteConversation(const QString& id) {
@@ -497,7 +479,7 @@ void ZaloClient::deleteConversation(const QString& id) {
                 m_historyLoaded.remove(id);
                 m_historyExhausted.remove(id);
                 m_cloudPageState.remove(id);
-                m_markedUnread.remove(id);
+                m_readState->forgetMark(id);
                 if (m_mediaArchive) m_mediaArchive->removeForConversation(id);
             }
             deleteLocalHistoryAsync(id, lastId, !partial, [this, undoFlow](bool localOk) {
@@ -518,7 +500,7 @@ void ZaloClient::purgeConversation(const QString& id, std::function<void(bool)> 
     m_historyLoaded.remove(id);
     m_historyExhausted.remove(id);
     m_cloudPageState.remove(id);
-    m_markedUnread.remove(id);
+    m_readState->forgetMark(id);
     m_groupIds.remove(id);
     m_groups.remove(id);
     m_groupVersions.remove(id);
@@ -639,7 +621,7 @@ Views::ConversationBulkState* ZaloClient::bulkStateOf(const QStringList& ids) {
         snap.allPinned = snap.allPinned && item.isPinned;
         snap.allMuted = snap.allMuted && item.isMuted;
         snap.allArchived = snap.allArchived && m_archivedThreads.contains(id);
-        snap.anyUnread = snap.anyUnread || item.unreadCount > 0 || m_markedUnread.contains(id);
+        snap.anyUnread = snap.anyUnread || item.unreadCount > 0 || m_readState->isMarkedUnread(id);
         if (item.labelId != snap.commonLabelId) snap.commonLabelId = 0;
     }
     m_bulkState->apply(snap);
@@ -710,7 +692,7 @@ void ZaloClient::markConversationsRead(const QStringList& ids) {
     QStringList marked;
     QStringList unread;
     for (const QString& id : selectableConversationIds(ids)) {
-        if (m_markedUnread.contains(id)) marked.append(id);
+        if (m_readState->isMarkedUnread(id)) marked.append(id);
         else if (m_conversationModel->conversation(id).unreadCount > 0) unread.append(id);
     }
     markReadAndDismiss(unread);
@@ -718,19 +700,19 @@ void ZaloClient::markConversationsRead(const QStringList& ids) {
     const BulkStepDone done = bulkTally(static_cast<int>(marked.size()),
                                         QStringLiteral("Không thể đánh dấu đã đọc %1/%2 hội thoại: "),
                                         QStringLiteral("Couldn't mark %1/%2 conversations as read: "));
-    for (const QString& id : std::as_const(marked)) setUnreadMarkWithResult(id, false, done);
+    for (const QString& id : std::as_const(marked)) m_readState->setMark(id, false, done);
 }
 
 void ZaloClient::markConversationsUnread(const QStringList& ids) {
     QStringList targets;
     for (const QString& id : selectableConversationIds(ids)) {
-        if (!m_markedUnread.contains(id) && m_conversationModel->conversation(id).unreadCount == 0) targets.append(id);
+        if (!m_readState->isMarkedUnread(id) && m_conversationModel->conversation(id).unreadCount == 0) targets.append(id);
     }
     if (targets.isEmpty() || !requireOnlineForBulk()) return;
     const BulkStepDone done = bulkTally(static_cast<int>(targets.size()),
                                         QStringLiteral("Không thể đánh dấu chưa đọc %1/%2 hội thoại: "),
                                         QStringLiteral("Couldn't mark %1/%2 conversations as unread: "));
-    for (const QString& id : std::as_const(targets)) setUnreadMarkWithResult(id, true, done);
+    for (const QString& id : std::as_const(targets)) m_readState->setMark(id, true, done);
 }
 
 void ZaloClient::muteConversationsFor(const QStringList& ids, int seconds) {

@@ -1,4 +1,5 @@
 #include "zalo_client_internal.h"
+#include "app_preferences.h"
 #include "blocked_users.h"
 #include "friend_requests.h"
 #include "group_actions.h"
@@ -52,7 +53,26 @@ void ZaloClient::wireBlockList() {
 
 void ZaloClient::wireReadState() {
     ReadState::Hooks hooks{baseHooks()};
+    hooks.myUid = [this]() { return m_myUid; };
+    hooks.currentConversation = [this]() { return m_currentConvId; };
+    hooks.isGroup = [this](const QString& id) { return isGroupThread(id); };
+    hooks.blocksSeen = [this]() { return m_settings->blockSeen(); };
+    hooks.loadPoints = [this]() { return m_offlineStore ? m_offlineStore->loadReadPoints() : QHash<QString, QString>{}; };
+    hooks.savePoint = [this](const QString& id, const QString& msgId) {
+        if (m_offlineStore) m_offlineStore->saveReadPoint(id, msgId);
+    };
+    hooks.unreadThreads = [this]() {
+        QVector<QPair<QString, bool>> threads;
+        const QString cloudId = myCloudId();
+        for (const auto& c : m_conversationModel->conversations()) {
+            if (c.unreadCount <= 0 || c.id.isEmpty() || c.id == QLatin1String("0") || c.id == cloudId) continue;
+            threads.append({c.id, c.isGroup || isGroupThread(c.id)});
+        }
+        return threads;
+    };
     m_readState = new ReadState(std::move(hooks), this);
+    connect(m_readState, &ReadState::pointsReceived, this, &ZaloClient::applyReadPoints);
+    connect(m_readState, &ReadState::markChanged, this, &ZaloClient::showUnreadMark);
 }
 
 void ZaloClient::wireReactionBoard() {

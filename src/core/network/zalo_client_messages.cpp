@@ -17,6 +17,7 @@
 #include "sticker_store.h"
 #include "bank_accounts.h"
 #include "poll_board.h"
+#include "read_state.h"
 #include "app_preferences.h"
 #include "bank_catalog.h"
 #include "platform/app_settings.h"
@@ -67,8 +68,6 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
 
 namespace {
 
-constexpr qint64 kReadPointMaxWaitMs = 15000;
-
 int leadingSpaces(const QString& text) {
     int lead = 0;
     while (lead < text.size() && text.at(lead).isSpace()) ++lead;
@@ -93,11 +92,7 @@ QJsonArray composerMentions(const QVariantList& mentionList, int lead, qsizetype
 
 void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup, bool isOld) {
     if (isOld) setSyncing(false);
-    if (!isOld && m_readPointSyncTimer && m_readPointSyncTimer->isActive()) {
-        const qint64 untilDeadline = kReadPointMaxWaitMs - m_readPointSyncFirstAsk.elapsed();
-        if (untilDeadline > 0)
-            m_readPointSyncTimer->start(static_cast<int>(qMin<qint64>(m_readPointSyncTimer->interval(), untilDeadline)));
-    }
+    if (!isOld) m_readState->deferSync();
     m_conversationModel->beginBatch();
     struct BatchGuard {
         Models::ConversationModel* model;
@@ -207,7 +202,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
                 if (item.extra.contains(QStringLiteral("pollEvent")) && !isOld) m_polls->refresh(pollId, true);
             }
         }
-        const bool replayOfPreloaded = !isOld && m_preloadPendingIds.remove(item.id) > 0 && readPointOf(threadId) == 0;
+        const bool replayOfPreloaded = !isOld && m_preloadPendingIds.remove(item.id) > 0 && m_readState->pointOf(threadId) == 0;
         const bool alreadySeen = !replayOfPreloaded && (m_messageThread.contains(item.id) || m_recentIds.contains(item.id));
         rememberMessageId(item.id);
         if (storeOnlyIngest(isThreadResident(threadId), cacheUsable(), m_phoneImporting)) {
@@ -257,10 +252,10 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
                            || item.extra.contains(QStringLiteral("pollEvent"));
         bool numericId = false;
         const qulonglong numericMsgId = item.id.toULongLong(&numericId);
-        const bool alreadyRead = numericId && numericMsgId > 0 && numericMsgId <= readPointOf(threadId);
+        const bool alreadyRead = numericId && numericMsgId > 0 && numericMsgId <= m_readState->pointOf(threadId);
         const bool unread = fresh && !quiet && (threadId != m_currentConvId || !m_windowViewing) && !alreadyRead;
         if (fresh && !unread && numericId && numericMsgId > 0 && threadId == m_currentConvId && m_windowViewing) {
-            advanceReadPoint(threadId, item.id);
+            m_readState->advancePoint(threadId, item.id);
         }
         bool hasMention = false;
         if (unread && !m_myUid.isEmpty()) {
@@ -424,7 +419,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
 void ZaloClient::settleOwnReplies(const QHash<QString, qulonglong>& newest) {
     QStringList ids;
     for (auto it = newest.cbegin(); it != newest.cend(); ++it) {
-        if (advanceReadPoint(it.key(), QString::number(it.value()))) ids.append(it.key());
+        if (m_readState->advancePoint(it.key(), QString::number(it.value()))) ids.append(it.key());
     }
     incomingUnreadAsync(ids, [this](QHash<QString, int> counts) {
         for (auto it = counts.cbegin(); it != counts.cend(); ++it) {
@@ -507,11 +502,11 @@ void ZaloClient::finishSelectConversation(const QString& id) {
         const qulonglong mid = m.id.toULongLong(&ok);
         if (ok && mid > newestRead) newestRead = mid;
     }
-    if (newestRead > 0) advanceReadPoint(id, QString::number(newestRead));
+    if (newestRead > 0) m_readState->advancePoint(id, QString::number(newestRead));
     m_conversationModel->clearUnread(id);
     if (m_offlineStore) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
     m_notifications->close(QStringLiteral("thread:") + id);
-    if (m_markedUnread.contains(id)) toggleUnreadMark(id);
+    if (m_readState->isMarkedUnread(id)) m_readState->toggleMark(id);
     m_currentLastOnline = 0;
     emit currentConversationChanged();
     emit conversationStatusChanged();
@@ -1110,34 +1105,6 @@ void ZaloClient::applyAliases(const QHash<QString, QString>& complete) {
     m_conversationModel->endBatch();
     m_messageModel->refreshSenders();
     rebuildContacts();
-}
-
-void ZaloClient::loadUnreadMarks() {
-    if (!m_isLoggedIn) return;
-    m_apiClient->session()->fetchUnreadMarks([this](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok) return;
-        QJsonObject obj = data.toObject();
-        if (obj.value("data").isObject()) obj = obj.value("data").toObject();
-        QSet<QString> marked;
-        for (const char* key : {"convsUser", "convsGroup"}) {
-            for (const QJsonValue& v : obj.value(key).toArray()) {
-                const QString id = idOf(v.isObject() ? v.toObject().value("id") : v);
-                if (!id.isEmpty()) marked.insert(id);
-            }
-        }
-        for (const QString& id : std::as_const(m_markedUnread)) {
-            if (marked.contains(id)) continue;
-            m_conversationModel->clearUnread(id);
-            if (m_offlineStore && m_conversationModel->contains(id)) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
-        }
-        m_markedUnread = marked;
-        for (const QString& id : marked) {
-            if (m_conversationModel->contains(id) && m_conversationModel->conversation(id).unreadCount == 0) {
-                m_conversationModel->setUnreadCount(id, 1);
-                if (m_offlineStore) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
-            }
-        }
-    });
 }
 
 void ZaloClient::cancelScheduledMessage(const QString& id) {

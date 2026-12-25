@@ -7,6 +7,7 @@
 #include "zalo_client_internal.h"
 #include "poll_board.h"
 #include "bank_catalog.h"
+#include "read_state.h"
 #include "platform/app_settings.h"
 #include "json_view.h"
 #include "guarded_network_access_manager.h"
@@ -25,7 +26,7 @@ void ZaloClient::resyncAfterReconnect() {
     loadAccountData();
     loadAliases();
     loadLabels();
-    loadUnreadMarks();
+    m_readState->loadMarks();
     preloadRecentThreads();
     if (!m_currentConvId.isEmpty()) {
         m_historyLoaded.remove(m_currentConvId);
@@ -429,22 +430,7 @@ void ZaloClient::handleSyncControl(const QString& actType, const QString& act, c
     } else if (actType == "label_convers") {
         m_labelDebounce->start();
     } else if (actType == "mark_unread") {
-        for (const char* key : {"convsUser", "convsGroup"}) {
-            for (const QJsonValue& v : obj.value(key).toArray()) {
-                const QString id = idOf(v.isObject() ? v.toObject().value("id") : v);
-                if (id.isEmpty()) continue;
-                if (act == "add") {
-                    m_markedUnread.insert(id);
-                    if (id != m_currentConvId && m_conversationModel->conversation(id).unreadCount == 0) {
-                        m_conversationModel->setUnreadCount(id, 1);
-                        if (m_offlineStore && m_conversationModel->contains(id)) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
-                    }
-                } else if (m_markedUnread.remove(id)) {
-                    m_conversationModel->clearUnread(id);
-                    if (m_offlineStore && m_conversationModel->contains(id)) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
-                }
-            }
-        }
+        m_readState->applyRemoteMarks(act == "add", obj);
     } else if (actType == "archived_chat") {
         loadArchivedChats();
     } else if (actType == "conv_settings") {

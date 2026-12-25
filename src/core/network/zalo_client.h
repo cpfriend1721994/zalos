@@ -59,6 +59,7 @@ Q_MOC_INCLUDE("network/pin_board.h")
 Q_MOC_INCLUDE("network/poll_board.h")
 Q_MOC_INCLUDE("network/qr_login.h")
 Q_MOC_INCLUDE("network/reaction_board.h")
+Q_MOC_INCLUDE("network/read_state.h")
 Q_MOC_INCLUDE("network/reminder_board.h")
 Q_MOC_INCLUDE("network/shared_media.h")
 Q_MOC_INCLUDE("network/sticker_store.h")
@@ -158,6 +159,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(Zalos::Core::Network::FriendRequests* friendRequests READ friendRequests CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::BankAccounts* bankAccounts READ bankAccounts CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::PollBoard* polls READ polls CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Network::ReadState* readState READ readState CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::FileTransfers* files READ files CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::SharedMedia* sharedMedia READ sharedMedia CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::MediaSaver* mediaSaver READ mediaSaver CONSTANT FINAL)
@@ -616,7 +618,6 @@ public:
         m_cachedUid = uid;
         return loadOfflineCache();
     }
-    qulonglong readPointForTesting(const QString& convId) { return readPointOf(convId); }
     bool historyRequestedForTesting(const QString& convId) const { return m_historyLoaded.contains(convId); }
     void ingestPreloadForTesting(const QJsonObject& response) { ingestPreloadedThreads(response); }
     void setLoggedInForTesting(bool loggedIn) {
@@ -814,7 +815,6 @@ public:
     Q_INVOKABLE void pinConversation(const QString& id);
     Q_INVOKABLE void muteConversation(const QString& id);
     Q_INVOKABLE void muteConversationFor(const QString& id, int seconds);
-    Q_INVOKABLE void toggleUnreadMark(const QString& id);
     ReadState* readState() const { return m_readState; }
     Q_INVOKABLE void markConversationRead(const QString& convId);
     Q_INVOKABLE QVariantList labelMemberCandidates() const;
@@ -824,7 +824,6 @@ public:
     Q_INVOKABLE int markAllConversationsRead();
     Q_INVOKABLE void consumeMention(const QString& msgId);
     QStringList currentMentionIds() const { return m_currentMentionIds; }
-    Q_INVOKABLE bool isMarkedUnread(const QString& id) const { return m_markedUnread.contains(id); }
     Q_INVOKABLE void deleteConversation(const QString& id);
     Q_INVOKABLE void deleteConversationWithUndo(const QString& id);
     Q_INVOKABLE void pinConversations(const QStringList& ids, bool pin);
@@ -1069,7 +1068,6 @@ private:
     void resolveGroupMembers(const QString& groupId);
     QHash<QString, QJsonArray> deliveredCandidates(const QJsonArray& msgs, bool isGroup) const;
     void sendDeliveredReceipts(const QJsonArray& msgs, bool isGroup);
-    void loadUnreadMarks();
     void resyncAfterReconnect();
     void backfillReceipts();
     void refreshMyCloud();
@@ -1110,11 +1108,6 @@ private:
     void applyUnreadHints(const QHash<QString, UnreadHint>& hints);
     void settleOwnReplies(const QHash<QString, qulonglong>& newest);
     void applyReadPoints(const QJsonArray& clearUnreads);
-    qulonglong readPointOf(const QString& convId);
-    bool advanceReadPoint(const QString& convId, const QString& msgId);
-    void resetReadPoints();
-    void scheduleReadPointSync(int delayMs = 4000);
-    void syncReadPoints();
     bool isThreadMuted(const QString& threadId);
     void showMessageNotification(const QString& threadId, const QString& title, const QString& body);
     void onNotificationAction(const QString& key, const QString& action, const QString& activationToken);
@@ -1127,20 +1120,7 @@ private:
     void loadDrafts();
     void dropLockedDraft(const QString& convId);
     void sendSeenFor(const QString& convId, bool isGroup);
-    static constexpr int kSeenBatchRows = 50;
     static constexpr const char* kLastChatMetaKey = "last_chat";
-    static constexpr int kSeenBurst = 4;
-    static constexpr int kSeenPaceMs = 250;
-    struct PendingSeen {
-        QString convId;
-        bool isGroup{false};
-        QJsonArray msgs;
-        QStringList ids;
-    };
-    void pumpSeenQueue();
-    void postSeen(const PendingSeen& pending);
-    void sendSeenRows(const QString& convId, bool isGroup, const QVector<Models::MessageItem>& rows,
-                      const QHash<QString, QJsonObject>& raws);
     Models::MessageItem newLocalOutgoingItem(const QString& convId, qint64 now);
     struct PendingText {
         QString localId;
@@ -1211,7 +1191,7 @@ private:
     BulkStepDone bulkTally(int total, const QString& vi, const QString& en);
     bool requireOnlineForBulk();
     void setMuteWithResult(const QString& id, int seconds, BulkStepDone done);
-    void setUnreadMarkWithResult(const QString& id, bool unread, BulkStepDone done);
+    void showUnreadMark(const QString& id, bool unread);
     void archiveConversationWithResult(const QString& id, bool archive, BulkStepDone done);
     void stageConversationDeletes(const QStringList& ids);
     void pumpDeleteQueue();
@@ -1261,11 +1241,6 @@ private:
     void runPhoneCardLookup();
     void setPhoneCard(const QVariantMap& card);
     void runStickerSuggestions();
-    QSet<QString> m_seenSent;
-    QSet<QString> m_seenInFlight;
-    QVector<PendingSeen> m_seenQueue;
-    QTimer* m_seenPaceTimer{nullptr};
-    int m_seenBudget{kSeenBurst};
     QHash<QString, qint64> m_typingUntil;
     QHash<QString, QString> m_typingUser;
     bool m_userLookupInFlight{false};
@@ -1340,7 +1315,6 @@ private:
     QTimer* m_idleTrimTimer{nullptr};
     QHash<QString, qint64> m_muteUntil;
     quint64 m_muteSyncEpoch{0};
-    QSet<QString> m_markedUnread;
     struct GroupRoster {
         QStringList members;
         QSet<QString> admins;
@@ -1375,15 +1349,8 @@ private:
     QTimer* m_labelDebounce{nullptr};
     ReadState* m_readState{nullptr};
     void wireReadState();
-    QTimer* m_readPointSyncTimer{nullptr};
-    bool m_readPointSyncPending{false};
-    QElapsedTimer m_readPointSyncFirstAsk;
     QElapsedTimer m_tooLongNotice;
     QTimer* m_memoryTrimTimer{nullptr};
-    QHash<QString, qulonglong> m_readPoints;
-    bool m_readPointsLoaded{false};
-    int m_readPointSyncInFlight{0};
-    int m_readPointSyncRetries{0};
     QTimer* m_profileRefreshTimer{nullptr};
     QTimer* m_friendEventDebounce{nullptr};
     QTimer* m_cloudPushDebounce{nullptr};

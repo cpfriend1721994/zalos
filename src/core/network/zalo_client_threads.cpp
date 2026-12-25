@@ -13,6 +13,7 @@
 #include "app_preferences.h"
 #include "background_job.h"
 #include "bank_catalog.h"
+#include "read_state.h"
 #include "platform/app_settings.h"
 #include "json_view.h"
 #include "guarded_network_access_manager.h"
@@ -66,7 +67,7 @@ void ZaloClient::markPreloadPending(const QJsonArray& msgs, bool isGroup, const 
         if (uidFrom == QLatin1String("0") || uidFrom == m_myUid) continue;
         const QString thread = threadOfPreloaded(msg, isGroup, m_myUid);
         if (thread.isEmpty() || thread == QLatin1String("0") || hints.value(thread).count > 0) continue;
-        if (readPointOf(thread) != 0) continue;
+        if (m_readState->pointOf(thread) != 0) continue;
         const QString id = idOf(msg.value("msgId"));
         if (id.isEmpty() || m_recentIds.contains(id)) continue;
         m_preloadPendingIds.insert(id);
@@ -95,9 +96,9 @@ void ZaloClient::applyUnreadHints(const QHash<QString, UnreadHint>& hints) {
     for (auto it = hints.cbegin(); it != hints.cend(); ++it) {
         const QString& thread = it.key();
         const UnreadHint& hint = it.value();
-        if (thread == m_currentConvId || m_markedUnread.contains(thread) || m_hiddenChats->contains(thread)) continue;
+        if (thread == m_currentConvId || m_readState->isMarkedUnread(thread) || m_hiddenChats->contains(thread)) continue;
         if (!m_conversationModel->contains(thread)) continue;
-        if (hint.newest > 0 && readPointOf(thread) >= hint.newest) continue;
+        if (hint.newest > 0 && m_readState->pointOf(thread) >= hint.newest) continue;
         hintCounts.insert(thread, hint.count);
         ids.append(thread);
     }
@@ -117,7 +118,7 @@ void ZaloClient::incomingUnreadAsync(const QStringList& convIds, std::function<v
     QStringList storeIds;
     QVector<QPair<QString, qulonglong>> queries;
     for (const QString& id : convIds) {
-        const qulonglong point = readPointOf(id);
+        const qulonglong point = m_readState->pointOf(id);
         if (point == 0) {
             counts.insert(id, 0);
         } else if (m_messageModel->threadSize(id) > 0) {
@@ -163,12 +164,12 @@ void ZaloClient::applyReadPoints(const QJsonArray& clearUnreads) {
         if (id.isEmpty() || id == "0" || point.isEmpty() || point == "0") continue;
         const QJsonValue g = e.value("isGroup");
         const bool isGroup = g.toBool() || g.toInt() == 1 || isGroupThread(id);
-        advanceReadPoint(id, point);
+        m_readState->advancePoint(id, point);
         if (!m_conversationModel->contains(id)) {
             if (isGroup) continue;
             ensureConversation(id, false);
         }
-        if (id == m_currentConvId || m_markedUnread.contains(id)) continue;
+        if (id == m_currentConvId || m_readState->isMarkedUnread(id)) continue;
 
         const auto conv = m_conversationModel->conversation(id);
         if (conv.unreadCount == 0) {
@@ -176,7 +177,7 @@ void ZaloClient::applyReadPoints(const QJsonArray& clearUnreads) {
             continue;
         }
         if (m_messageModel->threadSize(id) > 0) {
-            applyUnreadCount(id, m_messageModel->countIncomingAfter(id, QString::number(readPointOf(id))));
+            applyUnreadCount(id, m_messageModel->countIncomingAfter(id, QString::number(m_readState->pointOf(id))));
             continue;
         }
         pending.append(id);
@@ -187,89 +188,6 @@ void ZaloClient::applyReadPoints(const QJsonArray& clearUnreads) {
         for (auto it = counts.cbegin(); it != counts.cend(); ++it) applyUnreadCount(it.key(), it.value());
         if (m_offlineStore) m_offlineStore->endBatch();
     });
-}
-
-qulonglong ZaloClient::readPointOf(const QString& convId) {
-    if (!m_readPointsLoaded) {
-        m_readPointsLoaded = true;
-        if (m_offlineStore) {
-            const auto stored = m_offlineStore->loadReadPoints();
-            for (auto it = stored.cbegin(); it != stored.cend(); ++it) {
-                bool ok = false;
-                const qulonglong point = it.value().toULongLong(&ok);
-                if (ok && point > 0) m_readPoints.insert(it.key(), qMax(point, m_readPoints.value(it.key())));
-            }
-        }
-    }
-    return m_readPoints.value(convId, 0);
-}
-
-bool ZaloClient::advanceReadPoint(const QString& convId, const QString& msgId) {
-    bool ok = false;
-    const qulonglong point = msgId.toULongLong(&ok);
-    if (convId.isEmpty() || !ok || point == 0 || point <= readPointOf(convId)) return false;
-    m_readPoints.insert(convId, point);
-    if (m_offlineStore) m_offlineStore->saveReadPoint(convId, QString::number(point));
-    return true;
-}
-
-void ZaloClient::resetReadPoints() {
-    m_readPoints.clear();
-    m_readPointsLoaded = false;
-    m_readPointSyncRetries = 0;
-    m_readPointSyncInFlight = 0;
-    m_readPointSyncPending = false;
-    if (m_readPointSyncTimer) m_readPointSyncTimer->stop();
-}
-
-void ZaloClient::scheduleReadPointSync(int delayMs) {
-    if (!m_readPointSyncTimer || !m_isLoggedIn) return;
-    if (m_readPointSyncTimer->isActive() && m_readPointSyncTimer->remainingTime() <= delayMs) return;
-    if (!m_readPointSyncTimer->isActive()) m_readPointSyncFirstAsk.start();
-    m_readPointSyncTimer->start(delayMs);
-}
-
-void ZaloClient::syncReadPoints() {
-    if (!m_isLoggedIn) return;
-    if (m_readPointSyncInFlight > 0) {
-        m_readPointSyncPending = true;
-        return;
-    }
-    QStringList groups;
-    QStringList users;
-    const QString cloudId = myCloudId();
-    for (const auto& c : m_conversationModel->conversations()) {
-        if (c.unreadCount <= 0 || c.id.isEmpty() || c.id == QLatin1String("0") || m_markedUnread.contains(c.id)) continue;
-        if (c.id == cloudId) continue;
-        (c.isGroup || isGroupThread(c.id) ? groups : users).append(c.id);
-    }
-    if (groups.isEmpty() && users.isEmpty()) return;
-    constexpr int kBatch = 50;
-    const QString owner = m_myUid;
-    const quint64 gen = m_logoutGen;
-    for (int i = 0; i * kBatch < qMax(groups.size(), users.size()); ++i) {
-        ++m_readPointSyncInFlight;
-        m_apiClient->session()->fetchLastSeen(groups.mid(i * kBatch, kBatch), users.mid(i * kBatch, kBatch),
-            [this, owner, gen](bool ok, const QJsonValue& data, const QString&, int) {
-                if (owner != m_myUid || gen != m_logoutGen || !m_isLoggedIn) return;
-                if (m_readPointSyncInFlight > 0) --m_readPointSyncInFlight;
-                if (m_readPointSyncInFlight == 0 && m_readPointSyncPending) {
-                    m_readPointSyncPending = false;
-                    scheduleReadPointSync(0);
-                }
-                if (!ok) {
-                    if (m_readPointSyncRetries < 3) {
-                        ++m_readPointSyncRetries;
-                        scheduleReadPointSync(30000);
-                    }
-                    return;
-                }
-                m_readPointSyncRetries = 0;
-                QJsonObject obj = data.toObject();
-                if (data.isString()) obj = QJsonDocument::fromJson(data.toString().toUtf8()).object();
-                applyReadPoints(ZaloSession::readPointsOf(obj));
-            });
-    }
 }
 
 void ZaloClient::showMessageNotification(const QString& threadId, const QString& title, const QString& body) {
@@ -491,13 +409,13 @@ void ZaloClient::markThreadsRead(const QStringList& ids) {
                 const qulonglong id = m.id.toULongLong(&ok);
                 if (ok && id > newest) newest = id;
             }
-            if (newest > 0) advanceReadPoint(convId, QString::number(newest));
+            if (newest > 0) m_readState->advancePoint(convId, QString::number(newest));
             const bool loaded = convId == m_currentConvId
                                 || (m_cacheMerged.contains(convId) && !m_cacheMergeWaiters.contains(convId));
             if (readable && !loaded) cold.append({convId, m_conversationModel->lastTsOf(convId)});
             m_conversationModel->clearUnread(convId);
             if (m_offlineStore) m_offlineStore->saveConversation(m_conversationModel->conversation(convId));
-            if (m_markedUnread.contains(convId)) toggleUnreadMark(convId);
+            if (m_readState->isMarkedUnread(convId)) m_readState->toggleMark(convId);
             sendSeenFor(convId, isGroupThread(convId));
         }
     }
@@ -505,7 +423,7 @@ void ZaloClient::markThreadsRead(const QStringList& ids) {
 }
 
 void ZaloClient::readColdThreadTails(const QVector<QPair<QString, qint64>>& queries) {
-    const int limit = m_isLoggedIn && !m_settings->blockSeen() ? kSeenBatchRows : 0;
+    const int limit = m_readState->seenRowLimit();
     const QString path = m_offlineStore->databasePath();
     const QString owner = m_myUid;
     const quint64 gen = m_logoutGen;
@@ -517,11 +435,11 @@ void ZaloClient::readColdThreadTails(const QVector<QPair<QString, qint64>>& quer
             if (gen != m_logoutGen || owner != m_myUid) return;
             const bool stored = m_offlineStore && m_offlineStore->beginBatch();
             for (const auto& tail : tails) {
-                if (tail.newest > 0) advanceReadPoint(tail.convId, QString::number(tail.newest));
+                if (tail.newest > 0) m_readState->advancePoint(tail.convId, QString::number(tail.newest));
             }
             if (stored) m_offlineStore->endBatch();
             for (const auto& tail : tails) {
-                sendSeenRows(tail.convId, isGroupThread(tail.convId), tail.incoming, tail.raws);
+                m_readState->sendSeen(tail.convId, isGroupThread(tail.convId), tail.incoming, tail.raws);
             }
         });
 }

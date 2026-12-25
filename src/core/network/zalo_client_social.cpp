@@ -40,6 +40,7 @@
 #include "background_job.h"
 #include "platform/app_settings.h"
 #include "bank_catalog.h"
+#include "read_state.h"
 #include "vietqr.h"
 #include "../offline/search_query.h"
 
@@ -1509,87 +1510,7 @@ void ZaloClient::sendSeenForCurrent() {
 }
 
 void ZaloClient::sendSeenFor(const QString& convId, bool isGroup) {
-    sendSeenRows(convId, isGroup, m_messageModel->threadOf(convId), m_rawMessages);
-}
-
-void ZaloClient::sendSeenRows(const QString& convId, bool isGroup, const QVector<Models::MessageItem>& rows,
-                              const QHash<QString, QJsonObject>& raws) {
-    if (!m_isLoggedIn || m_settings->blockSeen() || convId.isEmpty()) return;
-    if (m_seenSent.size() > 5000) m_seenSent.clear();
-    QJsonArray unseen;
-    QStringList batchIds;
-    for (auto it = rows.crbegin(); it != rows.crend(); ++it) {
-        if (unseen.size() >= kSeenBatchRows) break;
-        if (it->isMine || it->isRecalled || m_seenSent.contains(it->id) || m_seenInFlight.contains(it->id)) continue;
-        if (it->senderId == QLatin1String("0") || it->senderId == m_myUid) continue;
-        bool ok = false;
-        const qulonglong idNum = it->id.toULongLong(&ok);
-        if (!ok || idNum == 0) continue;
-        if (!raws.isEmpty()) {
-            const QJsonObject raw = raws.value(it->id);
-            if (!raw.isEmpty()) {
-                unseen.append(raw);
-                batchIds.append(it->id);
-                m_seenInFlight.insert(it->id);
-                continue;
-            }
-        }
-        QJsonObject item{
-            {"cliMsgId", it->cliMsgId.isEmpty() ? it->id : it->cliMsgId},
-            {"msgId", it->id},
-            {"uidFrom", it->senderId.isEmpty() ? convId : it->senderId},
-            {"idTo", isGroup ? convId : QStringLiteral("0")},
-            {"msgType", it->messageType.isEmpty() ? QStringLiteral("webchat") : it->messageType},
-            {"st", 0},
-            {"at", 0},
-            {"cmd", 510},
-            {"ts", it->ts}
-        };
-        unseen.append(item);
-        batchIds.append(it->id);
-        m_seenInFlight.insert(it->id);
-    }
-    if (unseen.isEmpty()) return;
-    const PendingSeen pending{convId, isGroup, unseen, batchIds};
-    if (convId == m_currentConvId) m_seenQueue.prepend(pending);
-    else m_seenQueue.append(pending);
-    pumpSeenQueue();
-}
-
-void ZaloClient::pumpSeenQueue() {
-    while (m_seenBudget > 0 && !m_seenQueue.isEmpty()) {
-        --m_seenBudget;
-        postSeen(m_seenQueue.takeFirst());
-    }
-    if (m_seenBudget >= kSeenBurst) return;
-    if (!m_seenPaceTimer) {
-        m_seenPaceTimer = new QTimer(this);
-        m_seenPaceTimer->setSingleShot(true);
-        m_seenPaceTimer->setInterval(kSeenPaceMs);
-        connect(m_seenPaceTimer, &QTimer::timeout, this, [this]() {
-            m_seenBudget = kSeenBurst;
-            pumpSeenQueue();
-        });
-    }
-    if (!m_seenPaceTimer->isActive()) m_seenPaceTimer->start();
-}
-
-void ZaloClient::postSeen(const PendingSeen& pending) {
-    if (!m_isLoggedIn || m_settings->blockSeen()) {
-        for (const QString& id : pending.ids) m_seenInFlight.remove(id);
-        return;
-    }
-    const QPointer<ZaloClient> self(this);
-    const QString owner = m_myUid;
-    const quint64 gen = m_logoutGen;
-    m_apiClient->session()->sendSeen(pending.convId, pending.isGroup, pending.msgs,
-        [self, owner, gen, batchIds = pending.ids](bool ok, const QJsonValue&, const QString&, int) {
-            if (!self || owner != self->m_myUid || gen != self->m_logoutGen) return;
-            for (const QString& id : batchIds) {
-                self->m_seenInFlight.remove(id);
-                if (ok) self->m_seenSent.insert(id);
-            }
-        });
+    m_readState->sendSeen(convId, isGroup, m_messageModel->threadOf(convId), m_rawMessages);
 }
 
 void ZaloClient::refreshPresence() {

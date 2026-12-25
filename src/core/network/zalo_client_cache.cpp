@@ -12,6 +12,7 @@
 #include "message_parser.h"
 #include "bank_accounts.h"
 #include "bank_catalog.h"
+#include "read_state.h"
 #include "platform/app_settings.h"
 #include "core/platform/memory_tuning.h"
 #include "json_view.h"
@@ -650,7 +651,7 @@ void ZaloClient::evictColdThreads(int maxResident) {
         if (evicted.contains(it.value())) {
             m_rawMessages.remove(it.key());
             m_reactions.remove(it.key());
-            m_seenSent.remove(it.key());
+            m_readState->forgetSeen(it.key());
             it = m_messageThread.erase(it);
         } else {
             ++it;
@@ -691,10 +692,7 @@ void ZaloClient::trimMemoryForBackground() {
     }
     m_typingUser.clear();
     m_typingUntil.clear();
-    if (m_seenSent.size() > 5000) {
-        m_seenSent.clear();
-        m_seenSent.squeeze();
-    }
+    m_readState->trimSeen();
     releaseFreedMemory();
 }
 
@@ -703,7 +701,7 @@ void ZaloClient::setWindowVisible(bool visible) {
     m_windowVisible = visible;
     if (!m_presenceTimer) return;
     if (visible && m_isLoggedIn) {
-        scheduleReadPointSync(1000);
+        m_readState->scheduleSync(1000);
         refreshPresence();
         if (!m_presenceTimer->isActive()) m_presenceTimer->start();
     } else {
@@ -716,7 +714,7 @@ void ZaloClient::setWindowViewing(bool viewing) {
     m_windowViewing = viewing;
     if (viewing) restoreLastChat();
     if (!viewing || !m_isLoggedIn || m_currentConvId.isEmpty()) return;
-    if (m_markedUnread.contains(m_currentConvId)) return;
+    if (m_readState->isMarkedUnread(m_currentConvId)) return;
     if (m_conversationModel->conversation(m_currentConvId).unreadCount > 0) markThreadRead(m_currentConvId);
     else sendSeenForCurrent();
     emit conversationStatusChanged();

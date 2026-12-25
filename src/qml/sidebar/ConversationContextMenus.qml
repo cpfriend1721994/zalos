@@ -88,7 +88,7 @@ Item {
         menus.menuConvPinned = pinned;
         menus.menuConvMuted = muted;
         menus.menuConvUnread = unread;
-        menus.menuConvMarked = ZaloClient.isMarkedUnread(id);
+        menus.menuConvMarked = ZaloClient.readState.isMarkedUnread(id);
         menus.menuConvLabelId = labelId;
         menus.menuConvRevealed = revealed;
         menus.menuConvSelectable = true;
@@ -101,7 +101,7 @@ Item {
         menus.menuConvPinned = state.pinned;
         menus.menuConvMuted = state.muted;
         menus.menuConvUnread = state.unread;
-        menus.menuConvMarked = ZaloClient.isMarkedUnread(id);
+        menus.menuConvMarked = ZaloClient.readState.isMarkedUnread(id);
         menus.menuConvLabelId = state.labelId;
         menus.menuConvRevealed = revealed;
         menus.menuConvSelectable = false;
@@ -414,7 +414,7 @@ Item {
                         visible: marked || !menus.menuConvUnread
                         label: marked ? I18n.t("Bỏ đánh dấu chưa đọc", "Remove unread mark")
                                       : I18n.t("Đánh dấu chưa đọc", "Mark as unread")
-                        onTriggered: { ZaloClient.toggleUnreadMark(menus.menuConvId); convMenu.close(); }
+                        onTriggered: { ZaloClient.readState.toggleMark(menus.menuConvId); convMenu.close(); }
                     }
                     ZMenuRow {
                         icon: "bell"

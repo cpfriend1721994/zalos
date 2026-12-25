@@ -396,16 +396,13 @@ void ZaloClient::wireServices() {
     m_memoryTrimTimer->setSingleShot(true);
     m_memoryTrimTimer->setInterval(1500);
     connect(m_memoryTrimTimer, &QTimer::timeout, this, &ZaloClient::memoryTrimRequested);
-    m_readPointSyncTimer = new QTimer(this);
-    m_readPointSyncTimer->setSingleShot(true);
-    connect(m_readPointSyncTimer, &QTimer::timeout, this, &ZaloClient::syncReadPoints);
     m_profileRefreshTimer = new QTimer(this);
     m_profileRefreshTimer->setInterval(15 * 60 * 1000);
     connect(m_profileRefreshTimer, &QTimer::timeout, this, [this]() {
         if (!m_isLoggedIn) return;
         loadAccountData(true);
         loadAliases();
-        scheduleReadPointSync();
+        m_readState->scheduleSync();
     });
 
     m_scheduler = new MessageScheduler(this);
@@ -1014,7 +1011,7 @@ void ZaloClient::wireRealtimeTimers(ZaloSession* session) {
         m_offlineStore->setOfflineActive(!connected);
         if (connected && m_realtimeWasUp) resyncAfterReconnect();
         if (connected) m_realtimeWasUp = true;
-        if (connected) scheduleReadPointSync();
+        if (connected) m_readState->scheduleSync();
         if (connected) retryFailedImages();
         if (connected && !m_brokenMedia.isEmpty()) {
             m_brokenMedia.clear();
@@ -1237,7 +1234,7 @@ void ZaloClient::onSessionLoggedIn() {
         m_messageThread.clear();
         m_cacheMerged.clear();
         m_labelManager->reset();
-        resetReadPoints();
+        m_readState->resetPoints();
     }
     loadDrafts();
     if (m_mediaArchive) m_mediaArchive->bindAccount(m_myUid);
@@ -1268,7 +1265,7 @@ void ZaloClient::onSessionLoggedIn() {
     loadAccountData();
     loadLabels();
     loadAliases();
-    loadUnreadMarks();
+    m_readState->loadMarks();
     loadQuickMessages();
     restoreSharedOrigins();
     loadServerSettings();
@@ -1366,7 +1363,7 @@ void ZaloClient::leaveOfflineCache() {
     m_rawMessages.clear();
     m_messageThread.clear();
     m_cacheMerged.clear();
-    resetReadPoints();
+    m_readState->resetPoints();
     loadDrafts();
     openWelcomeScreen();
     emit offlineModeChanged();
@@ -1444,7 +1441,6 @@ void ZaloClient::logout(bool clearMedia) {
     m_polls->reset();
     m_people->reset();
     m_blockList->reset();
-    m_readState->reset();
     m_reactionBoard->reset();
     m_removal->reset();
     m_sharedMedia->reset();
@@ -1473,7 +1469,7 @@ void ZaloClient::logout(bool clearMedia) {
     m_cacheFloor.clear();
     m_pendingDescActors.clear();
     m_phoneImportedResident.clear();
-    resetReadPoints();
+    m_readState->reset();
     m_residentThreads.clear();
     m_recentIds.clear();
     m_preloadPendingIds.clear();
@@ -1547,7 +1543,6 @@ void ZaloClient::logout(bool clearMedia) {
     m_myAvatarHistory.clear();
     m_mutedIds.clear();
     m_muteUntil.clear();
-    m_markedUnread.clear();
     m_hiddenChats->reset();
     m_aliases.clear();
     m_feedBlockedIds.clear();
@@ -1583,9 +1578,6 @@ void ZaloClient::logout(bool clearMedia) {
     m_serverSharedMedia.clear();
     m_bankCardFetching.clear();
     m_bankCardResolved.clear();
-    m_seenSent.clear();
-    m_seenInFlight.clear();
-    m_seenQueue.clear();
     m_typingUser.clear();
     m_typingUntil.clear();
     emit blockedUsersChanged();

@@ -2445,10 +2445,10 @@ private slots:
         emit session->controlReceived("pinned_convers", "update", QJsonObject{{"action", 1}, {"pinIds", QJsonArray{"u" + QString("u-sync")}}}, false);
         QVERIFY(convs->conversation("u-sync").isPinned);
         emit session->controlReceived("mark_unread", "add", QJsonObject{{"convsUser", QJsonArray{QJsonObject{{"id", "u-sync"}}}}}, false);
-        QVERIFY(client.isMarkedUnread("u-sync"));
+        QVERIFY(client.readState()->isMarkedUnread("u-sync"));
         QCOMPARE(convs->conversation("u-sync").unreadCount, 1);
         emit session->controlReceived("mark_unread", "remove", QJsonObject{{"convsUser", QJsonArray{"u-sync"}}}, false);
-        QVERIFY(!client.isMarkedUnread("u-sync"));
+        QVERIFY(!client.readState()->isMarkedUnread("u-sync"));
         QCOMPARE(convs->conversation("u-sync").unreadCount, 0);
 
         emit session->messagesReceived(QJsonArray{QJsonObject{{"msgId", "8003"}, {"uidFrom", "u-me"}, {"idTo", "u-sync"},
