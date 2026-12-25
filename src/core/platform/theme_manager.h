@@ -194,6 +194,7 @@ public:
     Q_INVOKABLE qreal saturationOfHex(const QString& hex) const;
     Q_INVOKABLE qreal valueOfHex(const QString& hex) const;
     QColor presetBaseColor() const;
+    QColor presetColorOn(const QColor& surface, bool dark) const;
     static QString normalizeAccentPreset(const QString& preset);
     static int normalizeLightVariant(int variant);
     static int normalizeDarkVariant(int variant);

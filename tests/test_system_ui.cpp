@@ -2665,6 +2665,26 @@ private slots:
         tm.setAccentPreset(QStringLiteral("blue"));
     }
 
+    void testThemePreviewsUseTheAccentOfTheirOwnTheme() {
+        ThemeManager tm;
+        const auto previews = [&tm]() {
+            return QList<QColor>{tm.lightPreviewSurfaceColor(), tm.lightPreviewRailColor(), tm.lightPreviewChatColor(),
+                                 tm.lightPreviewBubbleMineColor(), tm.darkPreviewSurfaceColor(), tm.darkPreviewRailColor(),
+                                 tm.darkPreviewChatColor(), tm.darkPreviewBubbleMineColor()};
+        };
+        for (const char* accent : {"#FFF700", "#1B1B5E"}) {
+            tm.setThemeMode(ThemeManager::ZaloLight);
+            QVERIFY(tm.setCustomAccent(QString::fromLatin1(accent)));
+            const QList<QColor> chosenInLight = previews();
+            QCOMPARE(tm.lightPreviewRailColor(), ThemeManager::liftLightness(tm.accentColor(), -0.05));
+            tm.setThemeMode(ThemeManager::ZaloDark);
+            QCOMPARE(previews(), chosenInLight);
+            QVERIFY(tm.setCustomAccent(QString::fromLatin1(accent)));
+            QCOMPARE(previews(), chosenInLight);
+        }
+        tm.setAccentPreset(QStringLiteral("blue"));
+    }
+
     void testDarkRailStatesFollowAccent() {
         ThemeManager tm;
         const QStringList presets{"blue", "sky", "indigo", "teal", "emerald", "amber", "orange",

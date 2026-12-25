@@ -324,24 +324,20 @@ QColor ThemeManager::previewColor(int mode, int variant, const QString& role) co
     const ZaloPalette* p = paletteFor(mode, variant);
     if (!p) return {};
     const bool atmosphere = mode == ZaloLight && normalizeLightVariant(variant) == LightAtmosphere;
-    const QColor acc = m_accentPreset != QLatin1String("blue")
-        ? presetBaseColor()
-        : QColor::fromRgba(p->accent);
+    const bool ownAccent = m_accentPreset != QLatin1String("blue");
+    const QColor acc = ownAccent ? presetColorOn(QColor::fromRgba(p->surface), mode == ZaloDark) : QColor::fromRgba(p->accent);
     if (role == QLatin1String("surface")) {
         return atmosphere ? tintLightBase(p->surface, acc, 0.045) : QColor::fromRgba(p->surface);
     }
     if (role == QLatin1String("rail")) {
-        if (mode == ZaloLight && m_accentPreset != QLatin1String("blue")) {
-            return liftLightness(presetBaseColor(), -0.05);
-        }
+        if (mode == ZaloLight && ownAccent) return liftLightness(acc, -0.05);
         return QColor::fromRgba(p->rail);
     }
     if (role == QLatin1String("chat")) {
         return atmosphere ? tintLightBase(p->chat, acc, 0.09) : QColor::fromRgba(p->chat);
     }
     if (role == QLatin1String("bubbleMine")) {
-        if (m_accentPreset != QLatin1String("blue")) {
-            const QColor acc = presetBaseColor();
+        if (ownAccent) {
             const QColor chatBg = QColor::fromRgba(p->chat);
             const int alpha = mode == ZaloDark ? 75 : 42;
             return QColor::fromRgbF(
@@ -579,11 +575,15 @@ QColor ThemeManager::tonalButtonHoverColor() const {
     return fill;
 }
 
-QColor ThemeManager::presetBaseColor() const {
+QColor ThemeManager::presetColorOn(const QColor& surface, bool dark) const {
     if (m_accentPreset != QLatin1String("custom")) return accentPresetBaseColor(m_accentPreset);
+    return ensureContrast(m_customAccent, surface, 3.0, dark);
+}
+
+QColor ThemeManager::presetBaseColor() const {
     const ZaloPalette* p = zaloPalette();
     const QColor bg = p ? QColor::fromRgba(p->surface) : (m_isDarkMode ? QColor("#1E2228") : QColor("#FFFFFF"));
-    return ensureContrast(m_customAccent, bg, 3.0, m_isDarkMode);
+    return presetColorOn(bg, m_isDarkMode);
 }
 
 bool ThemeManager::customAccentAdjusted() const {
