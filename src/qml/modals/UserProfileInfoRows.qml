@@ -43,6 +43,41 @@ ColumnLayout {
         }
     }
 
+    component InfoField: RowLayout {
+        id: infoField
+        required property string icon
+        required property string label
+        required property string value
+        property bool valueVisible: true
+
+        visible: !ZaloClient.profileLoading
+        Layout.fillWidth: true
+        spacing: 10
+
+        ZIcon { name: infoField.icon; size: 16; color: ThemeManager.secondaryTextColor }
+
+        ZText {
+            text: infoField.label
+            color: ThemeManager.secondaryTextColor
+            Layout.preferredWidth: Theme.dp(80)
+        }
+
+        TextEdit {
+            visible: infoField.valueVisible
+            textFormat: TextEdit.PlainText
+            Layout.fillWidth: true
+            readOnly: true
+            selectByMouse: true
+            text: infoField.value
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontBody
+            color: ThemeManager.textColor
+            selectionColor: ThemeManager.accentColor
+            selectedTextColor: ThemeManager.selectionTextColor
+            wrapMode: TextEdit.Wrap
+        }
+    }
+
     ZText {
         text: I18n.t("Thông tin cá nhân", "Personal Information")
         font.weight: Font.DemiBold
@@ -67,64 +102,21 @@ ColumnLayout {
         }
     }
 
-    RowLayout {
+    InfoField {
         objectName: "profileZaloNameRow"
         visible: !ZaloClient.profileLoading && ZaloClient.profileZaloName !== ""
                  && ZaloClient.profileZaloName !== ZaloClient.profileDisplayName
-        Layout.fillWidth: true
-        spacing: 10
-
-        ZIcon { name: "contact_card"; size: 16; color: ThemeManager.secondaryTextColor }
-
-        ZText {
-            text: I18n.t("Tên Zalo", "Zalo name")
-            color: ThemeManager.secondaryTextColor
-            Layout.preferredWidth: Theme.dp(80)
-        }
-
-        TextEdit {
-            textFormat: TextEdit.PlainText
-            Layout.fillWidth: true
-            readOnly: true
-            selectByMouse: true
-            text: ZaloClient.profileZaloName
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
-            selectionColor: ThemeManager.accentColor
-            selectedTextColor: ThemeManager.selectionTextColor
-            wrapMode: TextEdit.Wrap
-        }
+        icon: "contact_card"
+        label: I18n.t("Tên Zalo", "Zalo name")
+        value: ZaloClient.profileZaloName
     }
 
-    RowLayout {
-        visible: !ZaloClient.profileLoading
-        Layout.fillWidth: true
-        spacing: 10
-
-        ZIcon { name: "phone"; size: 16; color: ThemeManager.secondaryTextColor }
-
-        ZText {
-            text: I18n.t("Điện thoại", "Phone")
-            color: ThemeManager.secondaryTextColor
-            Layout.preferredWidth: Theme.dp(80)
-        }
-
-        TextEdit {
-            textFormat: TextEdit.PlainText
-            Layout.fillWidth: true
-            readOnly: true
-            selectByMouse: true
-            text: ZaloClient.profilePhone !== ""
-                  ? ZaloClient.social.formatPhone(ZaloClient.profilePhone)
-                  : I18n.t("Không công khai", "Private")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
-            selectionColor: ThemeManager.accentColor
-            selectedTextColor: ThemeManager.selectionTextColor
-            wrapMode: TextEdit.Wrap
-        }
+    InfoField {
+        icon: "phone"
+        label: I18n.t("Điện thoại", "Phone")
+        value: ZaloClient.profilePhone !== ""
+               ? ZaloClient.social.formatPhone(ZaloClient.profilePhone)
+               : I18n.t("Không công khai", "Private")
 
         ZIconButton {
             visible: ZaloClient.profilePhone !== ""
@@ -141,35 +133,11 @@ ColumnLayout {
         }
     }
 
-    RowLayout {
-        visible: !ZaloClient.profileLoading
-        Layout.fillWidth: true
-        spacing: 10
-
-        ZIcon { name: "user"; size: 16; color: ThemeManager.secondaryTextColor }
-
-        ZText {
-            text: I18n.t("Giới tính", "Gender")
-            color: ThemeManager.secondaryTextColor
-            Layout.preferredWidth: Theme.dp(80)
-        }
-
-        TextEdit {
-            visible: !infoRows.editing
-            textFormat: TextEdit.PlainText
-            Layout.fillWidth: true
-            readOnly: true
-            selectByMouse: true
-            text: ZaloClient.profileGender === 1
-                  ? I18n.t("Nữ", "Female")
-                  : I18n.t("Nam", "Male")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
-            selectionColor: ThemeManager.accentColor
-            selectedTextColor: ThemeManager.selectionTextColor
-            wrapMode: TextEdit.Wrap
-        }
+    InfoField {
+        icon: "user"
+        label: I18n.t("Giới tính", "Gender")
+        value: ZaloClient.profileGender === 1 ? I18n.t("Nữ", "Female") : I18n.t("Nam", "Male")
+        valueVisible: !infoRows.editing
 
         RowLayout {
             visible: infoRows.editing
@@ -188,35 +156,11 @@ ColumnLayout {
         }
     }
 
-    RowLayout {
-        visible: !ZaloClient.profileLoading
-        Layout.fillWidth: true
-        spacing: 10
-
-        ZIcon { name: "cake"; size: 16; color: ThemeManager.secondaryTextColor }
-
-        ZText {
-            text: I18n.t("Ngày sinh", "Birthday")
-            color: ThemeManager.secondaryTextColor
-            Layout.preferredWidth: Theme.dp(80)
-        }
-
-        TextEdit {
-            visible: !infoRows.editing
-            textFormat: TextEdit.PlainText
-            Layout.fillWidth: true
-            readOnly: true
-            selectByMouse: true
-            text: ZaloClient.profileDob !== ""
-                  ? ZaloClient.profileDob
-                  : I18n.t("Chưa cập nhật", "Not updated")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
-            selectionColor: ThemeManager.accentColor
-            selectedTextColor: ThemeManager.selectionTextColor
-            wrapMode: TextEdit.Wrap
-        }
+    InfoField {
+        icon: "cake"
+        label: I18n.t("Ngày sinh", "Birthday")
+        value: ZaloClient.profileDob !== "" ? ZaloClient.profileDob : I18n.t("Chưa cập nhật", "Not updated")
+        valueVisible: !infoRows.editing
 
         ZTextField {
             id: birthdayField
