@@ -132,8 +132,8 @@ Rectangle {
             anchors.right: btn.right
             anchors.topMargin: 2
             anchors.rightMargin: 2
-            border.color: root.color
-            border.width: 1.5
+            borderColor: root.color
+            borderWidth: 1.5
         }
 
         MouseArea {

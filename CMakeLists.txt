@@ -235,7 +235,6 @@ set(ZALOS_COMMON_SOURCES
     src/core/views/sidebar_search_views.cpp
     src/core/views/media_views.h
     src/core/views/media_views.cpp
-    src/core/views/avatar_views.cpp
     src/core/views/message_extra_views.h
     src/core/views/map_views.h
     src/core/views/message_extra_views.cpp
@@ -511,6 +510,16 @@ set(ZALOS_APP_SOURCES
     src/core/platform/file_picker.cpp
     src/core/platform/busy_arc_item.h
     src/core/platform/busy_arc_item.cpp
+    src/core/platform/scene_paint.h
+    src/core/platform/scene_paint.cpp
+    src/core/platform/icon_item.h
+    src/core/platform/icon_item.cpp
+    src/core/platform/badge_item.h
+    src/core/platform/badge_item.cpp
+    src/core/platform/avatar_item.h
+    src/core/platform/avatar_item.cpp
+    src/core/platform/conversation_row_item.h
+    src/core/platform/conversation_row_item.cpp
     src/core/platform/annotation_canvas_item.h
     src/core/platform/annotation_canvas_item.cpp
     src/core/platform/qml_singletons.h
@@ -665,11 +674,9 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ConversationInfoDetailView.qml
         src/qml/chat/EmojiPickerPopup.qml
         src/qml/sidebar/ContactsView.qml
-        src/qml/common/ZIcon.qml
         src/qml/common/BankLogo.qml
         src/qml/common/BankLogoImage.qml
         src/qml/common/ZQrCode.qml
-        src/qml/common/ZAvatar.qml
         src/qml/call/CallOverlay.qml
         src/qml/call/CallControlBar.qml
         src/qml/call/CallDeviceMenu.qml

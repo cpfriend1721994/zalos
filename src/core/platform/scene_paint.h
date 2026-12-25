@@ -1,0 +1,60 @@
+#pragma once
+
+#include <QColor>
+#include <QFont>
+#include <QImage>
+#include <QRectF>
+#include <QString>
+#include <QTextLayout>
+
+class QQuickItem;
+class QQuickWindow;
+class QSGImageNode;
+class QSGNode;
+
+namespace Zalos::Core::Platform::ScenePaint {
+
+struct BoxStyle {
+    QColor fill;
+    qreal radius{0.0};
+    QColor border{Qt::transparent};
+    qreal borderWidth{0.0};
+};
+
+class TextLine {
+public:
+    TextLine(const QString& text, const QFont& font, qreal maxWidth = -1.0);
+
+    qreal width() const { return m_width; }
+    qreal height() const { return m_height; }
+    qreal naturalWidth() const { return m_naturalWidth; }
+    bool elided() const { return m_elided; }
+    QTextLayout* layout() const { return &m_layout; }
+
+private:
+    qreal shape(const QString& text);
+
+    mutable QTextLayout m_layout;
+    qreal m_width{0.0};
+    qreal m_height{0.0};
+    qreal m_naturalWidth{0.0};
+    bool m_elided{false};
+};
+
+qreal uiScale();
+int dp(int px);
+int fontPx(int basePx, int minimumPx);
+QFont uiFont(int pixelSize, QFont::Weight weight = QFont::Normal);
+qreal pixelRatio(const QQuickItem* item);
+QPointF centered(const QRectF& area, const QSizeF& size);
+
+QImage iconImage(const QString& name, const QColor& color, bool filled, int sizePx);
+QImage dotImage(const QColor& ring, const QColor& fill, int innerPermille, int sizePx);
+QImage boxImage(const QSizeF& size, const BoxStyle& style, qreal dpr);
+
+QSGImageNode* addImage(QSGNode* parent, QQuickWindow* window, const QImage& image, const QRectF& rect);
+void addBox(QSGNode* parent, QQuickWindow* window, const QRectF& rect, const BoxStyle& style, qreal dpr);
+void addIcon(QSGNode* parent, QQuickWindow* window, const QString& name, const QColor& color, const QRectF& rect, qreal dpr);
+void addText(QSGNode* parent, QQuickWindow* window, const TextLine& line, const QPointF& position, const QColor& color);
+
+}

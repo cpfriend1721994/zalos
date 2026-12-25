@@ -1,42 +1,41 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Layouts
 import Zalos
 
-Rectangle {
+ConversationRowItem {
     id: conversationRow
 
     required property string id
-    required property string name
-    required property string avatarUrl
-    required property bool isOnline
-    required property bool isGroup
-    required property int memberCount
-    required property var memberAvatars
-    required property int unreadCount
-    required property bool hasUnreadMention
-    required property bool isPinned
-    required property bool isMuted
+    required name
+    required avatarUrl
+    required isOnline
+    required isGroup
+    required memberCount
+    required memberAvatars
+    required unreadCount
+    required hasUnreadMention
+    required isPinned
+    required isMuted
+    required isOfficial
+    required isTyping
+    required tag
+    required tagColor
     required property bool isHidden
-    required property bool isOfficial
     required property bool isArchived
     required property string previewText
-    required property bool isTyping
     required property string typingName
     required property string draft
     required property string lastMessage
-    required property string tag
-    required property string tagColor
     required property double lastTs
     required property string timestamp
     required property int labelId
     required property real listWidth
     required property int rowHeight
-    required property bool shortWindow
     required property double now
     required property double initialNow
-    required property bool selectionMode
-    required property bool picked
+    required shortWindow
+    required selectionMode
+    required picked
     readonly property bool needsRelativeTick: (conversationRow.initialNow - conversationRow.lastTs) < 604800000
 
     signal openRequested(string convId, string convName, string convAvatar)
@@ -44,16 +43,51 @@ Rectangle {
     signal pickToggled(string convId)
     signal rangePickRequested(string convId)
 
-    readonly property bool tagAsPill: conversationRow.tag !== "" && ZaloClient.settings.conversationLabelStyle === "pill"
-    readonly property bool tagAsIcon: conversationRow.tag !== "" && ZaloClient.settings.conversationLabelStyle === "icon"
-    property bool settled: false
-    property int lastUnread: 0
-    property real badgeScale: 1.0
-    property bool reusing: false
-    property real swipeX: 0
     property real swipeBaseX: 0
     readonly property real swipeActionWidth: Theme.dp(72)
     readonly property real swipeRevealWidth: swipeActionWidth * (ZaloClient.splitPriorityInbox ? 3 : 2)
+
+    width: listWidth
+    height: rowHeight
+    labelStyle: ZaloClient.settings.conversationLabelStyle
+    hovered: mouseArea.containsMouse
+    selected: conversationRow.selectionMode ? conversationRow.picked
+                                            : ZaloClient.currentConversationId === conversationRow.id
+    title: conversationRow.name !== ""
+           ? conversationRow.name
+           : (conversationRow.isGroup ? I18n.t("Nhóm chưa đặt tên", "Unnamed group") : I18n.t("Người dùng Zalo", "Zalo user"))
+    timeText: TextUtils.relativeTime(conversationRow.lastTs, conversationRow.timestamp,
+                                     conversationRow.needsRelativeTick ? conversationRow.now : conversationRow.initialNow,
+                                     I18n.currentLanguage === "en")
+    subtitle: {
+        if (conversationRow.isHidden) return I18n.t("Trò chuyện ẩn", "Hidden conversation");
+        if (conversationRow.isTyping) {
+            return conversationRow.typingName !== ""
+                   ? I18n.t("%1 đang soạn tin...", "%1 is typing...").arg(conversationRow.typingName)
+                   : I18n.t("Đang soạn tin...", "Typing...");
+        }
+        if (ZaloClient.settings.antiPeeking && !mouseArea.containsMouse) return I18n.t("Nội dung đang được ẩn", "Content hidden");
+        if (conversationRow.previewText !== "") return conversationRow.previewText;
+        if (conversationRow.isGroup) {
+            return conversationRow.memberCount > 0
+                   ? (conversationRow.memberCount + I18n.t(" thành viên", " members"))
+                   : I18n.t("Chưa có tin nhắn", "No messages yet");
+        }
+        if (conversationRow.isOnline) {
+            return I18n.t("Đang hoạt động", "Active now");
+        }
+        return I18n.t("Chưa có tin nhắn", "No messages yet");
+    }
+    subtitleColor: conversationRow.isTyping ? Theme.zaloBlue
+                  : (conversationRow.draft !== "" && conversationRow.id !== ZaloClient.currentConversationId) ? Theme.badgeRed
+                  : (conversationRow.lastMessage === "" && conversationRow.isOnline) ? Theme.onlineGreen
+                  : (conversationRow.unreadCount > 0 ? ThemeManager.textColor : ThemeManager.secondaryTextColor)
+
+    ListView.onPooled: {
+        conversationRow.reusing = true;
+        conversationRow.swipeX = 0;
+    }
+    ListView.onReused: conversationRow.reusing = false
 
     component SwipeAction: Rectangle {
         id: swipeAction
@@ -86,74 +120,6 @@ Rectangle {
             anchors.fill: parent
             onClicked: swipeAction.activated()
         }
-    }
-
-    ListView.onPooled: {
-        conversationRow.reusing = true;
-        conversationRow.swipeX = 0;
-    }
-    ListView.onReused: conversationRow.reusing = false
-    Component.onCompleted: {
-        conversationRow.lastUnread = conversationRow.unreadCount;
-        conversationRow.settled = true;
-    }
-    onUnreadCountChanged: {
-        const arrived = conversationRow.lastUnread === 0 && conversationRow.unreadCount > 0;
-        conversationRow.lastUnread = conversationRow.unreadCount;
-        if (arrived && conversationRow.settled && !conversationRow.reusing) badgePopIn.restart();
-    }
-
-    NumberAnimation {
-        id: badgePopIn
-        target: conversationRow
-        property: "badgeScale"
-        from: 0.0
-        to: 1.0
-        duration: 180
-        easing.type: Easing.OutBack
-    }
-
-    width: listWidth
-    height: rowHeight
-    color: "transparent"
-
-    Item {
-        id: rowBackground
-        readonly property bool selected: conversationRow.selectionMode ? conversationRow.picked
-                                                                       : ZaloClient.currentConversationId === conversationRow.id
-        anchors.fill: parent
-
-        Rectangle {
-            anchors.fill: parent
-            color: ThemeManager.pinnedColor
-            opacity: conversationRow.isPinned && !rowBackground.selected ? 1 : 0
-            visible: opacity > 0
-            Behavior on opacity {
-                enabled: !conversationRow.reusing
-                NumberAnimation { duration: 130 }
-            }
-        }
-        Rectangle {
-            anchors.fill: parent
-            color: conversationRow.isPinned ? ThemeManager.pinnedHoverColor : ThemeManager.hoverColor
-            opacity: mouseArea.containsMouse && !rowBackground.selected ? 1 : 0
-            visible: opacity > 0
-            Behavior on opacity {
-                enabled: !conversationRow.reusing
-                NumberAnimation { duration: 130 }
-            }
-        }
-        Rectangle {
-            anchors.fill: parent
-            color: ThemeManager.selectedColor
-            opacity: rowBackground.selected ? 1 : 0
-            visible: opacity > 0
-            Behavior on opacity {
-                enabled: !conversationRow.reusing
-                NumberAnimation { duration: 130 }
-            }
-        }
-        transform: Translate { x: conversationRow.swipeX }
     }
 
     Loader {
@@ -219,7 +185,9 @@ Rectangle {
 
     MouseArea {
         id: mouseArea
-        anchors.fill: parent
+        x: conversationRow.swipeX
+        width: conversationRow.width
+        height: conversationRow.height
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -242,7 +210,6 @@ Rectangle {
             }
             conversationRow.openRequested(conversationRow.id, conversationRow.name, conversationRow.avatarUrl);
         }
-        transform: Translate { x: conversationRow.swipeX }
     }
 
     DragHandler {
@@ -267,220 +234,5 @@ Rectangle {
     Behavior on swipeX {
         enabled: !conversationRow.reusing && !swipeHandler.active
         NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
-    }
-
-    RowLayout {
-        anchors.fill: parent
-        anchors.leftMargin: 12
-        anchors.rightMargin: 12
-        spacing: 12
-        transform: Translate { x: conversationRow.swipeX }
-
-        Loader {
-            id: pickMarkLoader
-            active: conversationRow.selectionMode
-            visible: pickMarkLoader.active
-            Layout.alignment: Qt.AlignVCenter
-            sourceComponent: Rectangle {
-                id: pickMark
-                objectName: "convPickMark"
-                implicitWidth: Theme.dp(20)
-                implicitHeight: Theme.dp(20)
-                radius: Theme.dp(10)
-                color: conversationRow.picked ? Theme.zaloBlue : ThemeManager.surfaceColor
-                border.color: conversationRow.picked ? Theme.zaloBlue : ThemeManager.borderColor
-                border.width: 1
-                ZIcon {
-                    anchors.centerIn: pickMark
-                    visible: conversationRow.picked
-                    name: "check"
-                    size: 13
-                    color: "#FFFFFF"
-                }
-            }
-        }
-
-        ZAvatar {
-            Layout.alignment: Qt.AlignVCenter
-            size: conversationRow.shortWindow ? 40 : 48
-            avatarUrl: conversationRow.avatarUrl
-            name: conversationRow.name
-            isOnline: conversationRow.isOnline
-            isGroup: conversationRow.isGroup
-            isVerified: conversationRow.isOfficial
-            memberCount: conversationRow.memberCount
-            memberAvatars: conversationRow.memberAvatars
-            showStatusDot: !conversationRow.isGroup && !conversationRow.isOfficial
-        }
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            Layout.alignment: Qt.AlignVCenter
-            spacing: 4
-
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Theme.dp(20)
-
-                ZText {
-                    text: conversationRow.name !== ""
-                          ? conversationRow.name
-                          : (conversationRow.isGroup ? I18n.t("Nhóm chưa đặt tên", "Unnamed group") : I18n.t("Người dùng Zalo", "Zalo user"))
-                    font.weight: (conversationRow.unreadCount > 0) ? Font.DemiBold : Font.Normal
-                    font.pixelSize: Theme.fontBodyLarge
-                    elide: Text.ElideRight
-                    Layout.fillWidth: true
-                }
-
-                ZText {
-                    visible: text !== ""
-                    text: TextUtils.relativeTime(conversationRow.lastTs, conversationRow.timestamp,
-                                                 conversationRow.needsRelativeTick ? conversationRow.now : conversationRow.initialNow,
-                                                 I18n.currentLanguage === "en")
-                    font.pixelSize: Theme.fontCaption
-                    color: conversationRow.unreadCount > 0 ? Theme.zaloBlue : ThemeManager.secondaryTextColor
-                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Theme.dp(18)
-                spacing: Theme.dp(6)
-
-                ZText {
-                    text: {
-                        if (conversationRow.isHidden) return I18n.t("Trò chuyện ẩn", "Hidden conversation");
-                        if (conversationRow.isTyping) {
-                            return conversationRow.typingName !== ""
-                                   ? I18n.t("%1 đang soạn tin...", "%1 is typing...").arg(conversationRow.typingName)
-                                   : I18n.t("Đang soạn tin...", "Typing...");
-                        }
-                        if (ZaloClient.settings.antiPeeking && !mouseArea.containsMouse) return I18n.t("Nội dung đang được ẩn", "Content hidden");
-                        if (conversationRow.previewText !== "") return conversationRow.previewText;
-                        if (conversationRow.isGroup) {
-                            return conversationRow.memberCount > 0
-                                   ? (conversationRow.memberCount + I18n.t(" thành viên", " members"))
-                                   : I18n.t("Chưa có tin nhắn", "No messages yet");
-                        }
-                        if (conversationRow.isOnline) {
-                            return I18n.t("Đang hoạt động", "Active now");
-                        }
-                        return I18n.t("Chưa có tin nhắn", "No messages yet");
-                    }
-                    font.italic: conversationRow.isTyping
-                    color: conversationRow.isTyping ? Theme.zaloBlue
-                         : (conversationRow.draft !== "" && conversationRow.id !== ZaloClient.currentConversationId) ? Theme.badgeRed
-                         : (conversationRow.lastMessage === "" && conversationRow.isOnline) ? Theme.onlineGreen
-                         : (conversationRow.unreadCount > 0 ? ThemeManager.textColor : ThemeManager.secondaryTextColor)
-                    font.weight: Font.Normal
-                    elide: Text.ElideRight
-                    wrapMode: Text.NoWrap
-                    maximumLineCount: 1
-                    Layout.fillWidth: true
-                }
-
-                Loader {
-                    id: tagPillLoader
-                    active: conversationRow.tagAsPill
-                    visible: tagPillLoader.active
-                    Layout.alignment: Qt.AlignVCenter
-                    sourceComponent: Rectangle {
-                        id: tagPill
-                        objectName: "convTagPill"
-                        implicitWidth: Math.min(tagText.implicitWidth + Theme.dp(8), Theme.dp(96))
-                        implicitHeight: Theme.dp(16)
-                        radius: Theme.dp(3)
-                        color: conversationRow.tagColor !== "" ? conversationRow.tagColor : Theme.zaloBlue
-
-                        ZText {
-                            id: tagText
-                            objectName: "convTagText"
-                            anchors.verticalCenter: tagPill.verticalCenter
-                            anchors.left: tagPill.left
-                            anchors.right: tagPill.right
-                            anchors.leftMargin: Theme.dp(4)
-                            anchors.rightMargin: Theme.dp(4)
-                            horizontalAlignment: Text.AlignHCenter
-                            text: conversationRow.tag ? conversationRow.tag : ""
-                            elide: Text.ElideRight
-                            font.pixelSize: Theme.fontMicro
-                            font.weight: Font.DemiBold
-                            color: "#FFFFFF"
-                        }
-                    }
-                }
-
-                Loader {
-                    id: stateIconsLoader
-                    active: conversationRow.isMuted || conversationRow.isPinned || conversationRow.tagAsIcon
-                    visible: stateIconsLoader.active
-                    Layout.alignment: Qt.AlignVCenter
-                    sourceComponent: Row {
-                        spacing: Theme.dp(6)
-
-                        ZIcon {
-                            name: "bell_off"
-                            size: 12
-                            visible: conversationRow.isMuted
-                            color: ThemeManager.secondaryTextColor
-                        }
-
-                        ZIcon {
-                            name: "pin"
-                            size: 12
-                            visible: conversationRow.isPinned
-                            color: ThemeManager.secondaryTextColor
-                        }
-
-                        ZIcon {
-                            objectName: "convLabelIcon"
-                            name: "label"
-                            size: 12
-                            visible: conversationRow.tagAsIcon
-                            color: conversationRow.tagColor !== "" ? conversationRow.tagColor : Theme.zaloBlue
-                        }
-                    }
-                }
-
-                Loader {
-                    id: badgesLoader
-                    active: conversationRow.unreadCount > 0
-                    visible: badgesLoader.active
-                    Layout.alignment: Qt.AlignVCenter
-                    sourceComponent: Row {
-                        spacing: Theme.dp(6)
-
-                        Loader {
-                            id: mentionLoader
-                            active: conversationRow.hasUnreadMention
-                            visible: mentionLoader.active
-                            sourceComponent: Rectangle {
-                                id: mentionBadge
-                                objectName: "mentionBadge"
-                                implicitWidth: Theme.dp(20)
-                                implicitHeight: Theme.dp(20)
-                                radius: Theme.dp(10)
-                                color: Theme.zaloBlue
-                                ZText {
-                                    anchors.centerIn: mentionBadge
-                                    text: "@"
-                                    font.pixelSize: Theme.fontSmall
-                                    font.weight: Font.DemiBold
-                                    color: "#FFFFFF"
-                                }
-                            }
-                        }
-
-                        ZBadge {
-                            objectName: "convUnreadBadge"
-                            count: conversationRow.unreadCount
-                            size: 20
-                            scale: conversationRow.badgeScale
-                        }
-                    }
-                }
-            }
-        }
     }
 }

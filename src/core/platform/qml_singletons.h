@@ -34,7 +34,6 @@
 #include "views/social_views.h"
 #include "views/media_views.h"
 #include "views/conversation_selection.h"
-#include "views/avatar_views.h"
 #include "views/chat_pin_views.h"
 #include "views/chat_reaction_views.h"
 #include "views/chat_suggest_views.h"
@@ -517,19 +516,6 @@ public:
     static Zalos::Core::Views::ImageViewerState* create(QQmlEngine*, QJSEngine*) {
         return new Zalos::Core::Views::ImageViewerState();
     }
-};
-
-struct AvatarCompositeViewForeign {
-    Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::AvatarCompositeView)
-    QML_NAMED_ELEMENT(AvatarCompositeView)
-};
-
-struct AvatarMemberViewForeign {
-    Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::AvatarMemberView)
-    QML_NAMED_ELEMENT(AvatarMemberView)
-    QML_UNCREATABLE("Read it from AvatarCompositeView.cells")
 };
 
 struct AnnotationStrokesForeign {

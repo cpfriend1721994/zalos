@@ -1,7 +1,7 @@
 #include "test_system_support.h"
 #include "test_settle.h"
 #include "media/media_utils.h"
-#include "views/avatar_views.h"
+#include "platform/avatar_item.h"
 #include "views/conversation_info_view.h"
 #include "models/poll_view.h"
 
@@ -3509,38 +3509,19 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/setting/update")), 1, 3000);
     }
 
-    void testAvatarCompositeView() {
-        using Zalos::Core::Views::AvatarCompositeView;
-        using Zalos::Core::Views::AvatarMemberView;
-        const QVariantMap named{{QStringLiteral("name"), QStringLiteral("Member One")},
-                                {QStringLiteral("avatar"), QStringLiteral("https://cdn.example/a.jpg")}};
+    void testGroupAvatarShowsAtMostFourMembers() {
+        const QVariantMap named{{QStringLiteral("name"), QStringLiteral("Member One")}};
         const QVariantMap unnamed{{QStringLiteral("name"), QString()}, {QStringLiteral("avatar"), QString()}};
-
-        AvatarCompositeView small;
-        small.assign(QVariantList{named, unnamed}, 2);
-        QCOMPARE(small.total(), 2);
-        QCOMPARE(small.shownCount(), 2);
-        QCOMPARE(int(small.cells().size()), 2);
-        auto* first = qobject_cast<AvatarMemberView*>(small.cells().at(0).value<QObject*>());
-        auto* second = qobject_cast<AvatarMemberView*>(small.cells().at(1).value<QObject*>());
-        QVERIFY(first != nullptr);
-        QVERIFY(second != nullptr);
-        QCOMPARE(first->name(), QStringLiteral("Member One"));
-        QVERIFY(first->hasAvatar());
-        QVERIFY(!first->unnamed());
-        QVERIFY(second->unnamed());
-        QVERIFY(!second->hasAvatar());
-
-        AvatarCompositeView large;
-        large.assign(QVariantList{named, named, named, named, named, named}, 6);
-        QCOMPARE(large.total(), 6);
-        QCOMPARE(large.shownCount(), 3);
-        QCOMPARE(int(large.cells().size()), 3);
-
-        AvatarCompositeView sparse;
-        sparse.assign(QVariantList{named, named, named, named, named, named}, 4);
-        QCOMPARE(sparse.shownCount(), 4);
-        QCOMPARE(int(sparse.cells().size()), 4);
+        const auto shown = [](const QVariantList& members, int memberCount) {
+            Zalos::Core::Platform::AvatarItem avatar;
+            avatar.setMemberCount(memberCount);
+            avatar.setMemberAvatars(members);
+            return avatar.isComposite() ? avatar.shownMembers() : 0;
+        };
+        QCOMPARE(shown({named, unnamed}, 2), 2);
+        QCOMPARE(shown({named, named, named, named, named, named}, 6), 3);
+        QCOMPARE(shown({named, named, named, named, named, named}, 4), 4);
+        QCOMPARE(shown({}, 6), 0);
     }
 };
 

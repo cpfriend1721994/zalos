@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Reading Old Messages No Longer Keeps the Processor Busy:** after older messages loaded above the ones you were reading, the window kept redrawing about 60 times a second for up to several minutes, although nothing on it moved. An open chat that nobody touches now draws nothing.
 
+### Changed
+
+- **Lighter Chat List:** profile pictures, icons, unread counts and the rows of the chat list are now drawn directly, so the window uses about 3 to 5 MB less memory. They look the same as before.
+
 ## [1.7.3] - 2026-12-25
 
 ### Added

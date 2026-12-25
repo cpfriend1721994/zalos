@@ -85,13 +85,18 @@ QByteArray IconImageProvider::svgFor(bool filled, const QColor& color, const QSt
 }
 
 QImage IconImageProvider::requestImage(const QString& id, QSize* size, const QSize& requestedSize) {
+    const QImage image = render(id, requestedSize);
+    if (size) *size = image.size();
+    return image;
+}
+
+QImage IconImageProvider::render(const QString& id, const QSize& requestedSize) {
     const qsizetype nameEnd = id.indexOf(QLatin1Char('/'));
     if (nameEnd > 1 && emoticonNames().contains(id.left(nameEnd))) {
         const QString name = id.left(nameEnd);
         const int logicalPx = qBound(8, id.mid(nameEnd + 1).toInt(), 128);
         const int phys = qMax(8, int(std::lround(logicalPx * activeDevicePixelRatio())));
         const QSize target = requestedSize.isValid() && !requestedSize.isEmpty() ? requestedSize : QSize(phys, phys);
-        if (size) *size = target;
         const QString key = name + QLatin1Char('@') + QString::number(target.width()) + QLatin1Char('x')
                             + QString::number(target.height());
         {
@@ -121,7 +126,6 @@ QImage IconImageProvider::requestImage(const QString& id, QSize* size, const QSi
         const qreal dpr = activeDevicePixelRatio();
         const int defPx = qMax(6, int(std::lround(14 * dpr)));
         const QSize target = requestedSize.isValid() && !requestedSize.isEmpty() ? requestedSize : QSize(defPx, defPx);
-        if (size) *size = target;
         const QString cacheKey = id + QLatin1Char('@') + QString::number(target.width()) + QLatin1Char('x')
                                  + QString::number(target.height());
         {
@@ -149,7 +153,6 @@ QImage IconImageProvider::requestImage(const QString& id, QSize* size, const QSi
 
     if (id == QLatin1String("hue")) {
         const QSize target = requestedSize.isValid() && !requestedSize.isEmpty() ? requestedSize : QSize(24, 24);
-        if (size) *size = target;
         QImage image(target, QImage::Format_ARGB32_Premultiplied);
         image.fill(Qt::transparent);
         QLinearGradient gradient(0, 0, target.width(), 0);
@@ -166,7 +169,6 @@ QImage IconImageProvider::requestImage(const QString& id, QSize* size, const QSi
     const int first = id.indexOf('/');
     const int second = first < 0 ? -1 : id.indexOf('/', first + 1);
     const QSize target = requestedSize.isValid() && !requestedSize.isEmpty() ? requestedSize : QSize(24, 24);
-    if (size) *size = target;
     if (first < 0 || second < 0) {
         QImage empty(target, QImage::Format_ARGB32_Premultiplied);
         empty.fill(Qt::transparent);

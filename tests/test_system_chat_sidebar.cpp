@@ -1,5 +1,6 @@
 #include "test_system_chat_support.h"
 #include "core/views/conversation_selection.h"
+#include "platform/conversation_row_item.h"
 
 namespace AppSettings = Zalos::Core::Platform::AppSettings;
 
@@ -689,63 +690,63 @@ private slots:
         client.conversationModel()->setConversations({shortTag, longTag});
         TestSupport::waitForUiSettled(window, 200);
 
-        QList<QQuickItem*> pills;
-        findVisual(window->contentItem(), QStringLiteral("convTagPill"), pills);
-        QCOMPARE(pills.size(), 2);
+        using Zalos::Core::Platform::ConversationRowItem;
+        const auto rowOf = [window](const QString& id) {
+            ConversationRowItem* found = nullptr;
+            const std::function<void(QQuickItem*)> walk = [&](QQuickItem* node) {
+                auto* row = qobject_cast<ConversationRowItem*>(node);
+                if (row && row->isVisible() && row->property("id").toString() == id) found = row;
+                for (QQuickItem* child : node->childItems()) walk(child);
+            };
+            walk(window->contentItem());
+            return found;
+        };
+        ConversationRowItem* shortRow = rowOf(shortTag.id);
+        ConversationRowItem* longRow = rowOf(longTag.id);
+        QVERIFY(shortRow != nullptr && longRow != nullptr);
 
-        for (QQuickItem* pill : std::as_const(pills)) {
-            QList<QQuickItem*> texts;
-            findVisual(pill, QStringLiteral("convTagText"), texts);
-            QCOMPARE(texts.size(), 1);
-            auto* text = texts.first();
-            const qreal natural = text->property("implicitWidth").toReal();
-            QCOMPARE(text->property("textFormat").toInt(), int(Qt::PlainText));
-            QVERIFY(pill->width() <= 96.0);
-            QVERIFY(text->width() <= pill->width());
-            if (natural + 8.0 <= 96.0) {
-                QVERIFY2(pill->width() >= natural + 8.0 - 0.5,
-                         qPrintable(QStringLiteral("pill %1 < text %2").arg(pill->width()).arg(natural)));
-                QVERIFY(!text->property("truncated").toBool());
-            } else {
-                QCOMPARE(pill->width(), 96.0);
-                QVERIFY(text->property("truncated").toBool());
-            }
+        for (const ConversationRowItem* row : {shortRow, longRow}) {
+            const auto parts = row->layoutParts();
+            QVERIFY(!parts.tagPill.isEmpty() && parts.labelIcon.isEmpty());
+            QVERIFY(parts.tagPill.width() <= 96.0);
+            QCOMPARE(parts.tagElided, parts.tagNaturalWidth + 8.0 > 96.0);
+            QCOMPARE(parts.tagPill.width(), qMin(parts.tagNaturalWidth + 8.0, 96.0));
         }
+        QVERIFY(!shortRow->layoutParts().tagElided);
+        QVERIFY(longRow->layoutParts().tagElided);
+
+        const auto crowded = shortRow->layoutParts();
+        QCOMPARE(crowded.mentionBadge.size(), QSizeF(20.0, 20.0));
+        QVERIFY(crowded.unreadBadge.width() > 20.0);
+        QCOMPARE(crowded.unreadBadge.height(), 20.0);
+        const QList<QRectF> inOrder{crowded.avatar, crowded.subtitle, crowded.tagPill, crowded.mutedIcon,
+                                    crowded.pinnedIcon, crowded.mentionBadge, crowded.unreadBadge};
+        for (qsizetype i = 0; i < inOrder.size(); ++i) {
+            QVERIFY2(!inOrder.at(i).isEmpty(), qPrintable(QString::number(i)));
+            QVERIFY2(i == 0 || inOrder.at(i - 1).right() <= inOrder.at(i).left(), qPrintable(QString::number(i)));
+        }
+        QVERIFY(crowded.unreadBadge.right() <= shortRow->width());
+        QVERIFY(crowded.title.right() <= crowded.time.left());
+        QVERIFY(longRow->layoutParts().mentionBadge.isEmpty());
+        QVERIFY(longRow->layoutParts().unreadBadge.isEmpty());
 
         client.settings()->setConversationLabelStyle(QStringLiteral("icon"));
-        QTest::qWait(50);
-        QList<QQuickItem*> iconsNow, pillsNow;
-        findVisual(window->contentItem(), QStringLiteral("convLabelIcon"), iconsNow);
-        findVisual(window->contentItem(), QStringLiteral("convTagPill"), pillsNow);
-        QCOMPARE(iconsNow.size(), 2);
-        QCOMPARE(pillsNow.size(), 0);
+        for (const ConversationRowItem* row : {shortRow, longRow}) {
+            QTRY_VERIFY(!row->layoutParts().labelIcon.isEmpty());
+            QVERIFY(row->layoutParts().tagPill.isEmpty());
+        }
         client.settings()->setConversationLabelStyle(QStringLiteral("pill"));
-        QTest::qWait(50);
-
-        QList<QQuickItem*> mentions, unread;
-        findVisual(window->contentItem(), QStringLiteral("mentionBadge"), mentions);
-        findVisual(window->contentItem(), QStringLiteral("convUnreadBadge"), unread);
-        QCOMPARE(mentions.size(), 1);
-        QCOMPARE(unread.size(), 1);
-        QCOMPARE(mentions.first()->width(), 20.0);
-        QCOMPARE(mentions.first()->height(), 20.0);
-        QVERIFY(unread.first()->width() >= 20.0);
-        QCOMPARE(unread.first()->height(), 20.0);
 
         shortTag.unreadCount = 0;
         shortTag.hasUnreadMention = false;
         longTag.unreadCount = 1;
         client.conversationModel()->setConversations({shortTag, longTag});
-        const auto badges = [&]() {
-            QList<QQuickItem*> found;
-            findVisual(window->contentItem(), QStringLiteral("convUnreadBadge"), found);
-            return found;
-        };
-        QTRY_VERIFY(badges().size() == 1 && badges().first()->property("count").toInt() == 1);
-        QTRY_COMPARE(badges().first()->scale(), 1.0);
-        QList<QQuickItem*> mentionsNow;
-        findVisual(window->contentItem(), QStringLiteral("mentionBadge"), mentionsNow);
-        QCOMPARE(mentionsNow.size(), 0);
+        QTRY_VERIFY(rowOf(longTag.id) && rowOf(longTag.id)->unreadCount() == 1);
+        QTRY_COMPARE(rowOf(longTag.id)->badgeScale(), 1.0);
+        QCOMPARE(rowOf(longTag.id)->layoutParts().unreadBadge.size(), QSizeF(20.0, 20.0));
+        QVERIFY(rowOf(shortTag.id) != nullptr);
+        QVERIFY(rowOf(shortTag.id)->layoutParts().unreadBadge.isEmpty());
+        QVERIFY(rowOf(shortTag.id)->layoutParts().mentionBadge.isEmpty());
     }
 };
 

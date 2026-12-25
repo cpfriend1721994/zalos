@@ -3,6 +3,8 @@
 #include "test_system_support.h"
 #include "test_settle.h"
 #include "platform/text_utils.h"
+#include "platform/avatar_item.h"
+#include "platform/icon_item.h"
 #include "platform/input_activity.h"
 #include "views/settings_views.h"
 
@@ -1898,42 +1900,31 @@ private slots:
         QVERIFY2(comp.isReady(), qPrintable(comp.errorString()));
         std::unique_ptr<QObject> root(comp.create());
         QVERIFY(root != nullptr);
-        auto* avatar = root->findChild<QQuickItem*>(QStringLiteral("lostAvatar"));
-        auto* permanent = root->findChild<QQuickItem*>(QStringLiteral("goneAvatar"));
-        auto* group = root->findChild<QQuickItem*>(QStringLiteral("groupAvatar"));
+        auto* avatar = root->findChild<AvatarItem*>(QStringLiteral("lostAvatar"));
+        auto* permanent = root->findChild<AvatarItem*>(QStringLiteral("goneAvatar"));
+        auto* group = root->findChild<AvatarItem*>(QStringLiteral("groupAvatar"));
         auto* photo = root->findChild<QQuickItem*>(QStringLiteral("lostPhoto"));
         QVERIFY(avatar && permanent && group && photo);
-        QTRY_COMPARE(avatar->property("retrying").toBool(), true);
-        QTRY_COMPARE(group->property("retrying").toBool(), true);
+        QTRY_VERIFY(avatar->isRetrying());
+        QTRY_VERIFY(group->isRetrying());
         QTRY_COMPARE(photo->property("failedTransient").toBool(), true);
-        QTRY_COMPARE(permanent->property("showFallback").toBool(), true);
-        QCOMPARE(permanent->property("retrying").toBool(), false);
+        QTRY_VERIFY(permanent->showsFallback());
+        QVERIFY(!permanent->isRetrying());
 
-        std::function<int(QQuickItem*)> readyImages = [&](QQuickItem* node) {
-            int n = node->inherits("QQuickImage") && node->property("status").toInt() == 1
-                    && node->property("source").toUrl().toString().startsWith(QStringLiteral("image://avatar/")) ? 1 : 0;
-            for (QQuickItem* child : node->childItems()) n += readyImages(child);
-            return n;
-        };
         online = true;
         client.retryFailedImages();
-        QTRY_COMPARE_WITH_TIMEOUT(avatar->property("hasImage").toBool(), true, 1000);
+        QTRY_VERIFY_WITH_TIMEOUT(avatar->hasImage(), 1000);
         QTRY_COMPARE_WITH_TIMEOUT(photo->property("ready").toBool(), true, 1000);
-        QTRY_COMPARE_WITH_TIMEOUT(readyImages(group), 2, 1000);
-        QCOMPARE(avatar->property("retrying").toBool(), false);
-        QCOMPARE(permanent->property("hasImage").toBool(), false);
-        std::function<int(QQuickItem*)> discs = [&](QQuickItem* node) {
-            int n = node->inherits("QQuickRectangle") ? 1 : 0;
-            for (QQuickItem* child : node->childItems()) n += discs(child);
-            return n;
-        };
-        QTRY_COMPARE(discs(avatar), 0);
-        QCOMPARE(discs(permanent), 1);
-        QCOMPARE(discs(group), 2);
+        QTRY_COMPARE_WITH_TIMEOUT(group->readyMembers(), 2, 1000);
+        QVERIFY(!avatar->isRetrying());
+        QVERIFY(!permanent->hasImage());
+        QTRY_VERIFY(!avatar->placeholderShown());
+        QVERIFY(permanent->placeholderShown());
+        QVERIFY(group->isComposite() && !group->placeholderShown());
         avatar->setProperty("avatarUrl", QString());
-        QTRY_COMPARE(discs(avatar), 1);
+        QTRY_VERIFY(avatar->placeholderShown());
         avatar->setProperty("avatarUrl", lost);
-        QTRY_COMPARE(discs(avatar), 0);
+        QTRY_VERIFY(avatar->hasImage() && !avatar->placeholderShown());
         photo->setProperty("source", QUrl(gone));
         QTRY_COMPARE(photo->property("ready").toBool(), true);
         AvatarImageProvider::clearMemCache();
@@ -3498,12 +3489,12 @@ private slots:
         std::unique_ptr<QObject> root(comp.create());
         QVERIFY(root != nullptr);
 
-        auto* iconItem = root->findChild<QQuickItem*>(QStringLiteral("testIcon"));
-        auto* avItem = root->findChild<QQuickItem*>(QStringLiteral("testAvatar"));
+        auto* iconItem = root->findChild<IconItem*>(QStringLiteral("testIcon"));
+        auto* avItem = root->findChild<AvatarItem*>(QStringLiteral("testAvatar"));
         auto* riItem = root->findChild<QQuickItem*>(QStringLiteral("testRounded"));
         QVERIFY(iconItem && avItem && riItem);
-        QCOMPARE(avItem->property("loadSlow").toBool(), false);
-        QCOMPARE(avItem->property("showFallback").toBool(), false);
+        QVERIFY(!avItem->isLoadSlow());
+        QVERIFY(!avItem->showsFallback());
         QCOMPARE(riItem->property("loadSlow").toBool(), false);
 
         auto findImageBySource = [](QQuickItem* rootItem, const QString& needle) -> QQuickItem* {
@@ -3521,34 +3512,30 @@ private slots:
             return walk(rootItem);
         };
 
-        QQuickItem* iconImg = findImageBySource(iconItem, QStringLiteral("image://icon/"));
-        QQuickItem* avImg = findImageBySource(avItem, QStringLiteral("image://avatar/"));
         QQuickItem* riImg = findImageBySource(riItem, QStringLiteral("image://media/"));
-        QVERIFY(iconImg && avImg && riImg);
-        QCOMPARE(iconImg->property("mipmap").toBool(), false);
-        QCOMPARE(avImg->property("mipmap").toBool(), false);
+        QVERIFY(riImg != nullptr);
         QCOMPARE(riItem->property("needsMipmap").toBool(), false);
         QCOMPARE(riImg->property("mipmap").toBool(), false);
         riItem->setWidth(40);
         QCOMPARE(riItem->property("needsMipmap").toBool(), riItem->property("gpu").toBool());
         QCOMPARE(riImg->property("mipmap").toBool(), riItem->property("gpu").toBool());
         riItem->setWidth(120);
-        QCOMPARE(iconImg->property("sourceSize").toSize(), QSize(20, 20));
-        QCOMPARE(avImg->property("sourceSize").toSize(), QSize(40, 40));
+        QCOMPARE(iconItem->scaledSize(), 20);
+        QCOMPARE(avItem->requestedPixels(), 40);
         QCOMPARE(iconItem->width(), 20.0);
         QCOMPARE(avItem->width(), 40.0);
 
         themeMgr.setInterfaceScalePercent(125);
         QTRY_COMPARE(iconItem->width(), 25.0);
         QCOMPARE(avItem->width(), 50.0);
-        QCOMPARE(iconImg->property("sourceSize").toSize(), QSize(25, 25));
-        QCOMPARE(avImg->property("sourceSize").toSize(), QSize(50, 50));
+        QCOMPARE(iconItem->scaledSize(), 25);
+        QCOMPARE(avItem->requestedPixels(), 50);
 
         themeMgr.setInterfaceScalePercent(110);
         QTRY_COMPARE(iconItem->width(), 22.0);
         QCOMPARE(avItem->width(), 44.0);
-        QCOMPARE(iconImg->property("sourceSize").toSize(), QSize(22, 22));
-        QCOMPARE(avImg->property("sourceSize").toSize(), QSize(44, 44));
+        QCOMPARE(iconItem->scaledSize(), 22);
+        QCOMPARE(avItem->requestedPixels(), 44);
 
         themeMgr.setInterfaceScalePercent(85);
         QTRY_COMPARE(iconItem->width(), 17.0);
@@ -3570,21 +3557,16 @@ private slots:
         themeMgr.setInterfaceScalePercent(100);
         QTRY_COMPARE(iconItem->width(), 20.0);
 
-        QQuickItem* statusDot = avItem->findChild<QQuickItem*>(QStringLiteral("statusDot"));
-        QVERIFY(statusDot != nullptr);
-        QVERIFY(statusDot->inherits("QQuickImage"));
-        QVERIFY(statusDot->property("source").toUrl().toString().contains(QStringLiteral("image://icon/dot/")));
-        QCOMPARE(statusDot->property("mipmap").toBool(), false);
-        QCOMPARE(statusDot->property("smooth").toBool(), true);
-        const auto dotIs = [&](const QColor& color) { return statusDot->property("dotColor").value<QColor>() == color; };
-        QVERIFY(statusDot->isVisible() && dotIs(themeMgr.successColor()));
+        QVERIFY(avItem->statusDotShown());
+        QCOMPARE(avItem->statusDotColor(), themeMgr.successColor());
         avItem->setProperty("isOnline", false);
-        QVERIFY(!statusDot->isVisible());
+        QVERIFY(!avItem->statusDotShown());
         avItem->setProperty("showOfflineDot", true);
-        QVERIFY(statusDot->isVisible() && dotIs(themeMgr.inactiveSubtleColor()));
-        QVERIFY(statusDot->property("source").toUrl().toString().contains(QStringLiteral("image://icon/dot/")));
+        QVERIFY(avItem->statusDotShown());
+        QCOMPARE(avItem->statusDotColor(), themeMgr.inactiveSubtleColor());
         avItem->setProperty("isOnline", true);
-        QVERIFY(statusDot->isVisible() && dotIs(themeMgr.successColor()));
+        QVERIFY(avItem->statusDotShown());
+        QCOMPARE(avItem->statusDotColor(), themeMgr.successColor());
 
         Zalos::Core::Platform::IconImageProvider iconProvider;
         for (const int px : {14, 17, 40}) {
