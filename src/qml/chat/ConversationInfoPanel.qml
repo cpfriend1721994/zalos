@@ -257,7 +257,7 @@ Rectangle {
             message: I18n.t("Người này sẽ không gửi được tin nhắn hay gọi cho bạn. Bạn có thể bỏ chặn bất cứ lúc nào.",
                             "This person will not be able to message or call you. You can unblock at any time.")
             okText: I18n.t("Chặn", "Block")
-            onAccepted: ZaloClient.blockUser(ZaloClient.currentConversationId)
+            onAccepted: ZaloClient.blockList.block(ZaloClient.currentConversationId)
         }
     }
 
@@ -1039,7 +1039,7 @@ Rectangle {
                         iconName: "block"
                         caption: ZaloClient.currentConversationBlocked ? I18n.t("Bỏ chặn", "Unblock") : I18n.t("Chặn", "Block")
                         onTriggered: {
-                            if (ZaloClient.currentConversationBlocked) ZaloClient.unblockUser(ZaloClient.currentConversationId);
+                            if (ZaloClient.currentConversationBlocked) ZaloClient.blockList.unblock(ZaloClient.currentConversationId);
                             else root.blockUserPopup().open();
                         }
                     }

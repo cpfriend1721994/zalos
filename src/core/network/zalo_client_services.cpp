@@ -73,7 +73,23 @@ void ZaloClient::wirePeople() {
 
 void ZaloClient::wireBlockList() {
     BlockedUsers::Hooks hooks{baseHooks()};
+    hooks.myUid = [this]() { return m_myUid; };
+    hooks.person = [this](const QString& uid) { return qMakePair(displayNameOf(uid), avatarOf(uid)); };
+    hooks.rememberPerson = [this](const QString& uid, const QString& name, const QString& avatar) {
+        Profile& p = m_users[uid];
+        if (!name.isEmpty()) p.name = name;
+        if (!avatar.isEmpty()) p.avatar = avatar;
+    };
     m_blockList = new BlockedUsers(std::move(hooks), this);
+    connect(m_blockList, &BlockedUsers::userChanged, this, [this](const QString& uid, bool blocked) {
+        if (m_activeProfile.userId == uid) m_activeProfile.isBlocked = blocked;
+        emit currentProfileChanged();
+        emit composerStateChanged();
+    });
+    connect(m_blockList, &BlockedUsers::idsReplaced, this, [this]() {
+        emit composerStateChanged();
+        emit currentProfileChanged();
+    });
 }
 
 void ZaloClient::wireReadState() {

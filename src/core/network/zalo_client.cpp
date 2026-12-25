@@ -1566,14 +1566,11 @@ void ZaloClient::logout(bool clearMedia) {
     m_rawMessages.clear();
     m_messageThread.clear();
     m_onlineIds.clear();
-    m_blockedIds.clear();
-    m_blockedUsers.clear();
     m_serverSharedMedia.clear();
     m_bankCardFetching.clear();
     m_bankCardResolved.clear();
     m_typingUser.clear();
     m_typingUntil.clear();
-    emit blockedUsersChanged();
     if (m_screenshot) m_screenshot->closePreview();
     m_currentLastOnline = 0;
     m_presenceTimer->stop();
@@ -1786,7 +1783,7 @@ void ZaloClient::loadAccountData(bool silent) {
     });
 
     requestMuteSnapshot();
-    refreshBlockedUsers();
+    m_blockList->refresh();
     if (!m_bankAccounts->loading()) m_bankAccounts->refresh();
 }
 

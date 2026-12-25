@@ -1225,11 +1225,11 @@ private slots:
         QCOMPARE(client.profileIsBlocked(), false);
         QSignalSpy blockSpy(&client, &ZaloClient::notice);
         const QString notSignedIn = client.friendlyErrorForTesting(QStringLiteral("not_logged_in"), 0);
-        client.blockUser("user-xyz");
+        client.blockList()->block("user-xyz");
         QCOMPARE(client.profileIsBlocked(), false);
         QCOMPARE(blockSpy.count(), 1);
         QVERIFY(blockSpy.at(0).at(0).toString().endsWith(notSignedIn));
-        client.unblockUser("user-xyz");
+        client.blockList()->unblock("user-xyz");
         QCOMPARE(client.profileIsBlocked(), false);
         QCOMPARE(blockSpy.count(), 2);
         QVERIFY(blockSpy.at(1).at(0).toString().endsWith(notSignedIn));
@@ -1581,15 +1581,65 @@ private slots:
         client.setMyUidForTesting(QStringLiteral("u-me"));
         client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
 
-        client.refreshBlockedUsers();
-        QTRY_COMPARE_WITH_TIMEOUT(int(client.blockedUsers().size()), 102, 5000);
+        client.blockList()->refresh();
+        QTRY_COMPARE_WITH_TIMEOUT(int(client.blockList()->list().size()), 102, 5000);
         QCOMPARE(api.count(QStringLiteral("/api/friend/blocklistv2")), 2);
 
         blockedFail = true;
-        client.refreshBlockedUsers();
+        client.blockList()->refresh();
         QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/friend/blocklistv2")), 3, 3000);
         QTest::qWait(200);
-        QCOMPARE(int(client.blockedUsers().size()), 102);
+        QCOMPARE(int(client.blockList()->list().size()), 102);
+    }
+
+    void testBlockingRollsBackAndForgetsOnLogout() {
+        QByteArray blockReply = TestSupport::jsonEnvelope(1);
+        QByteArray listReply = TestSupport::jsonEnvelope(1);
+        TestSupport::LoopbackApi api([&blockReply, &listReply](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/friend/blocklistv2"))) return listReply;
+            if (r.target.contains(QStringLiteral("/api/friend/block"))) return blockReply;
+            return TestSupport::jsonEnvelope(1);
+        });
+        const QByteArray blockedPeer = TestSupport::jsonEnvelope(0, QJsonObject{{"profiles", QJsonArray{
+            QJsonObject{{"userId", QStringLiteral("u-peer")}, {"displayName", QStringLiteral("Fixture Peer")}, {"avatar", ""}}}}});
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        client.selectConversation(QStringLiteral("u-peer"), QStringLiteral("Fixture Peer"), QString());
+        BlockedUsers* blockList = client.blockList();
+        const QString peer = QStringLiteral("u-peer");
+
+        blockList->block(QStringLiteral("u-me"));
+        QVERIFY(!blockList->contains(QStringLiteral("u-me")));
+
+        blockList->block(peer);
+        QVERIFY(client.currentConversationBlocked());
+        QTRY_VERIFY_WITH_TIMEOUT(!client.currentConversationBlocked(), 3000);
+        QCOMPARE(api.count(QStringLiteral("/api/friend/blocklistv2")), 0);
+
+        blockReply = TestSupport::jsonEnvelope(0);
+        listReply = blockedPeer;
+        blockList->block(peer);
+        QTRY_COMPARE_WITH_TIMEOUT(int(blockList->list().size()), 1, 3000);
+        QVERIFY(client.currentConversationBlocked());
+
+        listReply = QByteArray();
+        blockList->refresh();
+        QTRY_COMPARE_WITH_TIMEOUT(api.held(), 1, 3000);
+        QSignalSpy listChanged(blockList, &BlockedUsers::listChanged);
+        QSignalSpy idsReplaced(blockList, &BlockedUsers::idsReplaced);
+        client.logout();
+        QCOMPARE(listChanged.count(), 1);
+        QVERIFY(blockList->list().isEmpty());
+        QVERIFY(!blockList->contains(peer));
+
+        client.setLoggedInForTesting(true);
+        api.answerHeld(blockedPeer);
+        QTest::qWait(200);
+        QCOMPARE(listChanged.count(), 1);
+        QCOMPARE(idsReplaced.count(), 0);
+        QVERIFY(!blockList->contains(peer));
     }
 
     void testPinTopicUpdateRefreshesPoll() {

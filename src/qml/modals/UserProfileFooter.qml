@@ -94,7 +94,7 @@ RowLayout {
                      : I18n.t("Chặn người này", "Block user")
         onClicked: {
             if (ZaloClient.profileIsBlocked) {
-                ZaloClient.unblockUser(ZaloClient.profileUserId);
+                ZaloClient.blockList.unblock(ZaloClient.profileUserId);
             } else {
                 profileFooter.blockRequested();
             }

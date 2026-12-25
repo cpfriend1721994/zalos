@@ -28,7 +28,7 @@ Item {
         title: I18n.t("Chặn người này?", "Block this person?")
         message: I18n.t("Người này sẽ không gửi được tin nhắn hay gọi cho bạn. Bạn có thể bỏ chặn bất cứ lúc nào.", "This person will not be able to message or call you. You can unblock them at any time.")
         okText: I18n.t("Chặn", "Block")
-        onAccepted: ZaloClient.blockUser(ZaloClient.profileUserId)
+        onAccepted: ZaloClient.blockList.block(ZaloClient.profileUserId)
     }
     ZConfirmDialog {
         id: reportConfirm

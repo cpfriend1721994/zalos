@@ -1136,7 +1136,7 @@ Rectangle {
             visible: ZaloClient.currentConversationBlocked && ZaloClient.composerLockReason === ""
             Layout.fillWidth: true
             Layout.preferredHeight: blockedBanner.implicitHeight
-            onUnblockRequested: ZaloClient.unblockUser(ZaloClient.currentConversationId)
+            onUnblockRequested: ZaloClient.blockList.unblock(ZaloClient.currentConversationId)
         }
 
         ChatComposerLockBar {

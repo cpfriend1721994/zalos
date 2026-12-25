@@ -42,6 +42,7 @@ Q_MOC_INCLUDE("models/rich_composer.h")
 Q_MOC_INCLUDE("network/app_preferences.h")
 Q_MOC_INCLUDE("network/bank_accounts.h")
 Q_MOC_INCLUDE("network/bank_directory.h")
+Q_MOC_INCLUDE("network/blocked_users.h")
 Q_MOC_INCLUDE("network/business_tools.h")
 Q_MOC_INCLUDE("network/file_transfers.h")
 Q_MOC_INCLUDE("network/friend_requests.h")
@@ -141,6 +142,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(Zalos::Core::Models::MessageSearchModel* hiddenSearch READ hiddenSearch CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::CloudItemsModel* cloudItems READ cloudItems CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::PeopleFinder* people READ people CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Network::BlockedUsers* blockList READ blockList CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::HiddenChats* hiddenChats READ hiddenChats CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::RichComposer* composer READ composer CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Views::ChatController* chatController READ chatController CONSTANT FINAL)
@@ -674,8 +676,6 @@ public:
     QImage myQrImage();
     Q_PROPERTY(Zalos::Core::Views::QrCodeView* myQr READ myQr CONSTANT FINAL)
     Zalos::Core::Views::QrCodeView* myQr();
-    Q_INVOKABLE void blockUser(const QString& userId);
-    Q_INVOKABLE void unblockUser(const QString& userId);
     Q_INVOKABLE void removeFriend(const QString& userId);
 
     Q_INVOKABLE void sendProductToCurrentChat(const QString& name, const QString& price, const QString& description, const QString& imageUrl);
@@ -839,8 +839,6 @@ public:
 
     QVariantList profileRelatedGroups() const { return m_profileRelatedGroups; }
     BlockedUsers* blockList() const { return m_blockList; }
-    QVariantList blockedUsers() const { return m_blockedUsers; }
-    Q_INVOKABLE void refreshBlockedUsers();
     Q_INVOKABLE void scanAndOpenUrl(const QString& url);
     Q_INVOKABLE void reportAbuse(const QString& threadId, bool isGroup, int reason = 0, const QString& content = QString());
     Q_INVOKABLE void upgradeGroupToCommunity(const QString& groupId);
@@ -930,7 +928,6 @@ signals:
     void friendRequestsOpened();
     void friendRequestArrived(const QString& uid, const QString& name, const QString& avatar, const QString& message);
     void forwardResult(const QString& threadId, bool ok);
-    void blockedUsersChanged();
     void sharedMediaUpdated(const QString& convId);
 
 private Q_SLOTS:
@@ -982,8 +979,6 @@ private:
     QString friendlyError(const QString& error, int code = 0) const;
     void failNotice(const QString& vi, const QString& en, const QString& error, int code = 0);
     bool failNoticeIf(bool ok, const QString& vi, const QString& en, const QString& error, int code = 0);
-    void setUserBlocked(const QString& userId, bool block);
-    void applyLocalBlocked(const QString& userId, bool blocked);
     void wireUiAndLogin();
     void wireSession(ZaloSession* session);
     void wireHistorySync(ZaloSession* session);
@@ -1169,7 +1164,6 @@ private:
     QSet<QString> m_onlineIds;
     QSet<QString> m_officialIds;
     QSet<QString> m_inactiveIds;
-    QSet<QString> m_blockedIds;
     QSet<QString> m_feedBlockedIds;
     QString m_activeProfileFullAvatar;
     void loadFullProfileAvatar(const QString& userId);
@@ -1453,10 +1447,6 @@ private:
     UpdateController* m_updates{nullptr};
     BlockedUsers* m_blockList{nullptr};
     void wireBlockList();
-    QVariantList m_blockedUsers;
-    quint64 m_blockedFetchGen{0};
-    QVariantList m_blockedPending;
-    QSet<QString> m_blockedPendingIds;
     SharedMedia* m_sharedMedia{nullptr};
     void wireSharedMedia();
     QHash<QString, QHash<QString, QVariantList>> m_serverSharedMedia;

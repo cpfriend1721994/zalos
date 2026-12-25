@@ -1,4 +1,5 @@
 #include "zalo_client_internal.h"
+#include "blocked_users.h"
 #include "file_transfers.h"
 #include "media_saver.h"
 #include "friend_requests.h"
@@ -120,7 +121,7 @@ bool ZaloClient::profileIsBlocked() const { return m_activeProfile.isBlocked; }
 bool ZaloClient::profileIsInactive() const { return m_inactiveIds.contains(m_activeProfile.userId); }
 
 bool ZaloClient::currentConversationBlocked() const {
-    return !m_currentConvId.isEmpty() && !isGroupThread(m_currentConvId) && m_blockedIds.contains(m_currentConvId);
+    return !m_currentConvId.isEmpty() && !isGroupThread(m_currentConvId) && m_blockList->contains(m_currentConvId);
 }
 
 void ZaloClient::noteAccountFlags(const QString& uid, const QJsonObject& profile) {
@@ -136,9 +137,7 @@ void ZaloClient::noteAccountFlags(const QString& uid, const QJsonObject& profile
     }
     if (const QJsonValue blocked = profile.value("isBlocked"); !blocked.isUndefined() && !blocked.isNull()) {
         const bool on = blocked.toVariant().toInt() == 1 || blocked.toBool();
-        changed |= on ? !m_blockedIds.contains(uid) : m_blockedIds.contains(uid);
-        if (on) m_blockedIds.insert(uid);
-        else m_blockedIds.remove(uid);
+        changed |= m_blockList->note(uid, on);
     }
     if (changed && uid == m_currentConvId) {
         emit composerStateChanged();
@@ -275,7 +274,7 @@ void ZaloClient::viewProfile(const QString& userId) {
             m_activeProfile.status = p.value("status").toString();
             m_activeProfile.phoneNumber = p.value("phoneNumber").toString();
             m_activeProfile.isFriend = p.value("isFr").toInt() == 1 || m_friendIds.contains(userId);
-            m_activeProfile.isBlocked = p.value("isBlocked").toInt() == 1 || m_blockedIds.contains(userId);
+            m_activeProfile.isBlocked = p.value("isBlocked").toInt() == 1 || m_blockList->contains(userId);
             if (!name.isEmpty()) {
                 m_users[userId] = {name, m_activeProfile.avatar, 0};
                 persistProfile(userId, false);
@@ -563,104 +562,6 @@ void ZaloClient::updateMyProfile(const QString& name, int gender, const QString&
             settle();
         });
     }
-}
-
-void ZaloClient::blockUser(const QString& userId) {
-    setUserBlocked(userId, true);
-}
-
-void ZaloClient::unblockUser(const QString& userId) {
-    setUserBlocked(userId, false);
-}
-
-void ZaloClient::applyLocalBlocked(const QString& userId, bool blocked) {
-    if (blocked) m_blockedIds.insert(userId);
-    else m_blockedIds.remove(userId);
-    if (m_activeProfile.userId == userId) m_activeProfile.isBlocked = blocked;
-    emit currentProfileChanged();
-    emit composerStateChanged();
-}
-
-void ZaloClient::setUserBlocked(const QString& userId, bool block) {
-    if (userId.isEmpty() || userId == m_myUid) return;
-    const QString failVi = block ? QStringLiteral("Không thể chặn: ") : QStringLiteral("Không thể bỏ chặn: ");
-    const QString failEn = block ? QStringLiteral("Failed to block: ") : QStringLiteral("Failed to unblock: ");
-    if (!m_isLoggedIn || !m_apiClient->session()) {
-        failNotice(failVi, failEn, QStringLiteral("not_logged_in"));
-        return;
-    }
-    applyLocalBlocked(userId, block);
-    auto done = [this, userId, block, failVi, failEn](bool ok, const QJsonValue&, const QString& err, int code) {
-        if (!m_isLoggedIn) return;
-        if (ok) {
-            emit notice(block ? L("Bạn đã chặn tin nhắn và cuộc gọi từ người này", "You blocked messages and calls from this person")
-                              : L("Đã bỏ chặn người dùng này", "User unblocked"));
-            refreshBlockedUsers();
-            return;
-        }
-        applyLocalBlocked(userId, !block);
-        failNotice(failVi, failEn, err, code);
-    };
-    if (block) m_apiClient->session()->blockUser(userId, done);
-    else m_apiClient->session()->unblockUser(userId, done);
-}
-
-void ZaloClient::refreshBlockedUsers() {
-    if (!m_isLoggedIn || !m_apiClient->session()) return;
-    constexpr int kCount = 100;
-    constexpr int kMaxPages = 100;
-    const quint64 gen = ++m_blockedFetchGen;
-    m_blockedPending.clear();
-    m_blockedPendingIds.clear();
-    auto requestPage = std::make_shared<std::function<void(int)>>();
-    const std::weak_ptr<std::function<void(int)>> weakRequest = requestPage;
-    *requestPage = [this, gen, weakRequest](int page) {
-        if (!m_isLoggedIn || !m_apiClient->session()) return;
-        m_apiClient->session()->fetchBlockedUsers(page, kCount, [this, gen, page, keep = weakRequest.lock()](bool ok, const QJsonValue& data, const QString&, int) {
-            if (!m_isLoggedIn || gen != m_blockedFetchGen) return;
-            const QJsonObject obj = data.toObject();
-            const bool wellFormed = ok && (obj.contains("profiles") || data.isArray());
-            if (!wellFormed) {
-                m_blockedPending.clear();
-                m_blockedPendingIds.clear();
-                return;
-            }
-            const QJsonArray arr = obj.contains("profiles") ? obj.value("profiles").toArray() : data.toArray();
-            for (const QJsonValue& v : arr) {
-                const QJsonObject u = v.toObject();
-                const QString uid = idOf(u.value("userId"));
-                if (uid.isEmpty() || m_blockedPendingIds.contains(uid)) continue;
-                m_blockedPendingIds.insert(uid);
-                const QString name = pickName(u);
-                const QString avatar = pickAvatar(u);
-                if (!name.isEmpty() || !avatar.isEmpty()) {
-                    Profile p = m_users.value(uid);
-                    if (!name.isEmpty()) p.name = name;
-                    if (!avatar.isEmpty()) p.avatar = avatar;
-                    m_users.insert(uid, p);
-                }
-                m_blockedPending.append(QVariantMap{
-                    {"userId", uid},
-                    {"name", !name.isEmpty() ? name : displayNameOf(uid)},
-                    {"avatar", !avatar.isEmpty() ? avatar : avatarOf(uid)},
-                });
-            }
-            if (arr.size() >= kCount && page < kMaxPages && keep) {
-                (*keep)(page + 1);
-                return;
-            }
-            if (m_blockedIds != m_blockedPendingIds) {
-                m_blockedIds = m_blockedPendingIds;
-                emit composerStateChanged();
-                emit currentProfileChanged();
-            }
-            m_blockedUsers = m_blockedPending;
-            m_blockedPending.clear();
-            m_blockedPendingIds.clear();
-            emit blockedUsersChanged();
-        });
-    };
-    (*requestPage)(1);
 }
 
 void ZaloClient::removeFriend(const QString& userId) {
