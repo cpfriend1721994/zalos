@@ -212,6 +212,14 @@ void ZaloClient::wireRemoval() {
 
 void ZaloClient::wireSharedMedia() {
     SharedMedia::Hooks hooks{baseHooks()};
+    hooks.messages = [this]() { return m_messageModel; };
+    hooks.currentThread = [this]() { return m_currentConvId; };
+    hooks.cloudId = [this]() { return myCloudId(); };
+    hooks.storedMessages = [this](const QString& id, int limit) {
+        return m_offlineStore ? m_offlineStore->loadMessages(id, nullptr, limit) : QVector<Models::MessageItem>{};
+    };
+    hooks.senderName = [this](const Models::MessageItem& item) { return resolvedSenderName(item); };
+    hooks.personName = [this](const QString& uid) { return uid == m_myUid ? m_userName : displayNameOf(uid); };
     m_sharedMedia = new SharedMedia(std::move(hooks), this);
 }
 

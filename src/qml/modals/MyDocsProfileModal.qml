@@ -36,7 +36,7 @@ Item {
         ZaloClient.ui.showMyDocsProfileModal = false;
     }
 
-    Component.onCompleted: summary.source = ZaloClient.cloudSharedSummary()
+    Component.onCompleted: summary.source = ZaloClient.sharedMedia.cloudSummary()
 
     ZModalScrim {
         shade: 0.4

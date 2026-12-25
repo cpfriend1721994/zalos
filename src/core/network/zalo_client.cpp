@@ -553,7 +553,7 @@ void ZaloClient::wireSocialServices() {
         hooks.displayName = [this](const QString& uid) { return displayNameOf(uid); };
         m_pinBoard = new PinBoard(std::move(hooks), this);
         m_cloudItems = new Models::CloudItemsModel([this](const QString& kind) {
-            return cloudSharedItems(kind);
+            return m_sharedMedia->cloudItems(kind);
         }, this);
         m_messageSearch = new Models::MessageSearchModel(
             Models::MessageSearchModel::Async{},
@@ -1533,7 +1533,6 @@ void ZaloClient::logout(bool clearMedia) {
     m_rawMessages.clear();
     m_messageThread.clear();
     m_onlineIds.clear();
-    m_serverSharedMedia.clear();
     m_bankCardFetching.clear();
     m_bankCardResolved.clear();
     m_typingUser.clear();

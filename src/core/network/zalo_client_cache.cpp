@@ -14,6 +14,7 @@
 #include "reaction_board.h"
 #include "bank_catalog.h"
 #include "read_state.h"
+#include "shared_media.h"
 #include "platform/app_settings.h"
 #include "core/platform/memory_tuning.h"
 #include "json_view.h"
@@ -595,7 +596,7 @@ void ZaloClient::evictColdThreads(int maxResident) {
     }
     for (const QString& t : evicted) {
         m_messageModel->clearThread(t);
-        m_serverSharedMedia.remove(t);
+        m_sharedMedia->forget(t);
         m_cacheMerged.remove(t);
         m_cacheFloor.remove(t);
         m_residentThreads.removeAll(t);
@@ -614,7 +615,7 @@ void ZaloClient::trimMemoryForBackground() {
         evictColdThreads(m_currentConvId.isEmpty() ? 0 : 1);
     }
     m_groupMembersCache.clear();
-    m_serverSharedMedia.clear();
+    m_sharedMedia->clear();
     m_bankCardFetching.clear();
     if (m_conversationModel) m_conversationModel->trimMemory();
     if (m_messageModel) m_messageModel->clearRichTextCache();

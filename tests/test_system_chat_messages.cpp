@@ -1165,18 +1165,54 @@ private slots:
         }
         client.messageModel()->mergeMessages(QStringLiteral("u-shared"), local);
 
-        QSignalSpy updated(&client, &ZaloClient::sharedMediaUpdated);
-        client.fetchConversationSharedMedia(QStringLiteral("u-shared"));
+        auto* shared = client.sharedMedia();
+        QSignalSpy updated(shared, &SharedMedia::updated);
+        shared->fetch(QStringLiteral("u-shared"));
         QTRY_COMPARE_WITH_TIMEOUT(updated.count(), 1, 3000);
 
-        auto ids = [&client](int limit) {
+        auto ids = [shared](int limit) {
             QStringList out;
-            for (const QVariant& v : client.sharedItemsForConversation(QStringLiteral("u-shared"), QStringLiteral("file"), limit))
+            for (const QVariant& v : shared->items(QStringLiteral("u-shared"), QStringLiteral("file"), limit))
                 out << v.toMap().value("msgId").toString();
             return out;
         };
         QCOMPARE(ids(60), (QStringList{"s-new", "l-2", "s-tie", "l-1", "s-old"}));
         QCOMPARE(ids(3), (QStringList{"l-2", "l-1", "s-old"}));
+    }
+
+    void testSharedMediaForgetsTheAccountOnLogout() {
+        const QString peer = QStringLiteral("u-sm-peer");
+        const QByteArray listed = TestSupport::jsonEnvelope(0, QJsonObject{{"items", QJsonArray{
+            QJsonObject{{"type", "file"}, {"msgId", "s-1"}, {"url", "https://example.org/one"}, {"file_name", "fixture"},
+                        {"created_time", 1700000001000LL}}}}});
+        bool hold = false;
+        TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
+            if (!r.target.contains(QStringLiteral("/api/mediastore/preview"))) return TestSupport::jsonEnvelope(1);
+            return hold ? QByteArray() : listed;
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-sm-owner"));
+        QJsonObject info = api.loginInfo(QStringLiteral("u-sm-owner"));
+        QJsonObject services = info.value("zpw_service_map_v3").toObject();
+        services.insert("media_store", QJsonArray{api.baseUrl()});
+        info.insert("zpw_service_map_v3", services);
+        client.apiClient()->session()->setLoginInfoForTesting(info);
+        auto* shared = client.sharedMedia();
+        QSignalSpy updated(shared, &SharedMedia::updated);
+        shared->fetch(peer);
+        QTRY_COMPARE(updated.count(), 1);
+        QCOMPARE(shared->items(peer, QStringLiteral("file")).size(), 1);
+
+        hold = true;
+        shared->fetch(peer);
+        QTRY_COMPARE(api.held(), 1);
+        client.logout();
+        QVERIFY(shared->items(peer, QStringLiteral("file")).isEmpty());
+        api.answerHeld(listed);
+        QTest::qWait(200);
+        QCOMPARE(updated.count(), 1);
+        QVERIFY(shared->items(peer, QStringLiteral("file")).isEmpty());
     }
 
     void testPeopleSearchKeepsCollatedTopHits() {

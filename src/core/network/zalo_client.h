@@ -668,8 +668,6 @@ public:
     Q_INVOKABLE void openMyCloud();
     Q_INVOKABLE void openMessagesTab();
     QString lastChatId() const { return m_lastChatId; }
-    Q_INVOKABLE QVariantList cloudSharedItems(const QString& kind = QStringLiteral("all")) const;
-    QVariantList cloudSharedItemsUnkeyed(const QString& kind) const;
     Q_INVOKABLE void loadOlderMessages();
     Q_INVOKABLE void refreshContacts();
 
@@ -706,7 +704,6 @@ public:
     Q_INVOKABLE void copyText(const QString& text);
     Q_INVOKABLE void requestConversationHits(const QString& query);
     Q_INVOKABLE int msgIndexIn(const QVariantList& rows, const QString& msgId) const;
-    Q_INVOKABLE QVariantMap cloudSharedSummary() const;
     Q_INVOKABLE void requestReveal(const QString& msgId);
     Q_INVOKABLE QString quoteFallbackId(const QString& replyId, const QString& quoteId) const;
     enum class RevealResult { Shown, Missing, TooFar };
@@ -815,8 +812,6 @@ public:
     BankDirectory* bankDirectory() const { return m_bankDirectory; }
     MessageTranslator* translator() const { return m_translator; }
     SharedMedia* sharedMedia() const { return m_sharedMedia; }
-    Q_INVOKABLE void fetchConversationSharedMedia(const QString& convId);
-    Q_INVOKABLE QVariantList sharedItemsForConversation(const QString& convId, const QString& kind, int limit = 60);
     static QString bankShortNameForBin(int bin);
 
 signals:
@@ -893,7 +888,6 @@ signals:
     void friendRequestsOpened();
     void friendRequestArrived(const QString& uid, const QString& name, const QString& avatar, const QString& message);
     void forwardResult(const QString& threadId, bool ok);
-    void sharedMediaUpdated(const QString& convId);
 
 private Q_SLOTS:
     void onPrepareForSleep(bool sleeping);
@@ -1404,7 +1398,6 @@ private:
     void wireBlockList();
     SharedMedia* m_sharedMedia{nullptr};
     void wireSharedMedia();
-    QHash<QString, QHash<QString, QVariantList>> m_serverSharedMedia;
     struct LastGroupSender {
         QString uid;
         qint64 ts{0};

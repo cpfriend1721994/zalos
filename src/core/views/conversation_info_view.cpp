@@ -8,6 +8,7 @@
 #include "models/message_model.h"
 #include "network/group_admin.h"
 #include "network/reminder_board.h"
+#include "network/shared_media.h"
 #include "network/zalo_client.h"
 #include "platform/text_utils.h"
 #include "platform/ui_state.h"
@@ -48,7 +49,7 @@ void ConversationInfoView::setClient(Network::ZaloClient* client) {
     connect(client, &ZaloClient::groupMembersChanged, this, [this](const QString& groupId) {
         if (m_client && groupId == m_client->currentConversationId()) refreshMembers();
     });
-    connect(client, &ZaloClient::sharedMediaUpdated, this, [this](const QString& convId) {
+    connect(client->sharedMedia(), &Network::SharedMedia::updated, this, [this](const QString& convId) {
         if (m_client && convId == m_client->currentConversationId()) refreshShared();
     });
     connect(client->ui(), &Platform::UiState::conversationInfoSectionRequested,
@@ -108,8 +109,8 @@ void ConversationInfoView::openViewer(const QString& msgId) {
         emit viewerRequested(model->mediaItems(), found);
         return;
     }
-    const QVariantList items = m_client->sharedItemsForConversation(m_client->currentConversationId(),
-                                                                    QStringLiteral("media"), 60);
+    const QVariantList items = m_client->sharedMedia()->items(m_client->currentConversationId(),
+                                                               QStringLiteral("media"), 60);
     if (!items.isEmpty()) emit viewerRequested(items, std::max(0, m_client->msgIndexIn(items, msgId)));
 }
 
@@ -166,15 +167,16 @@ void ConversationInfoView::refreshMembers() {
 void ConversationInfoView::refreshShared() {
     if (!m_client || !m_active) return;
     const QString cid = m_client->currentConversationId();
-    m_sharedMedia = m_client->sharedItemsForConversation(cid, QStringLiteral("media"), 200);
-    m_sharedFiles = m_client->sharedItemsForConversation(cid, QStringLiteral("file"), 100);
-    m_sharedLinks = m_client->sharedItemsForConversation(cid, QStringLiteral("link"), 100);
+    const Network::SharedMedia* shared = m_client->sharedMedia();
+    m_sharedMedia = shared->items(cid, QStringLiteral("media"), 200);
+    m_sharedFiles = shared->items(cid, QStringLiteral("file"), 100);
+    m_sharedLinks = shared->items(cid, QStringLiteral("link"), 100);
     emit sharedChanged();
 }
 
 void ConversationInfoView::requestServerShared() {
     if (!m_client || !m_active || m_client->currentConversationId().isEmpty()) return;
-    m_client->fetchConversationSharedMedia(m_client->currentConversationId());
+    m_client->sharedMedia()->fetch(m_client->currentConversationId());
 }
 
 void ConversationInfoView::refreshTtl() {

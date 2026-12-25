@@ -330,7 +330,7 @@ private slots:
 
         QCOMPARE(client.business()->hasPackage(), false);
         QCOMPARE(client.business()->packageName(), QString());
-        QCOMPARE(client.cloudSharedItems().isEmpty(), true);
+        QCOMPARE(client.sharedMedia()->cloudItems().isEmpty(), true);
 
         QCOMPARE(client.ui()->showAddFriendModal(), false);
         client.ui()->openAddFriend();
