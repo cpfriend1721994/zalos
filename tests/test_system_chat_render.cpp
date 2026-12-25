@@ -720,6 +720,82 @@ private slots:
         client.ui()->closeSettings();
     }
 
+    void testSendingReturnsToNewestMessage() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        const qint64 base = QDateTime::currentMSecsSinceEpoch() - 200LL * 60000;
+        const auto line = [base](int i, const QString& from, const QString& to) {
+            const QString id = QString::number(60000 + i);
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", from}, {"idTo", to}, {"msgType", "webchat"},
+                               {"content", QString::fromUtf8("Fixture line %1 ").arg(i).repeated(1 + (i * 7) % 9)},
+                               {"ts", QString::number(base + qint64(i) * 60000)}};
+        };
+        QJsonArray msgs;
+        for (int i = 0; i < 120; ++i) msgs.append(line(i, QStringLiteral("u-send"), QStringLiteral("u-me")));
+        client.setUserForTesting(QStringLiteral("u-send"), QStringLiteral("Fixture Send"), QString());
+        auto* session = client.apiClient()->session();
+        emit session->messagesReceived(msgs, false, true);
+        client.selectConversation(QStringLiteral("u-send"), QStringLiteral("Fixture Send"), QString());
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1100, 700);
+        TestSupport::waitForUiSettled(window, 600);
+        auto* list = window->findChild<QQuickItem*>("messageList");
+        auto* chatArea = window->findChild<QQuickItem*>("chatArea");
+        auto* input = window->findChild<QQuickItem*>("msgInput");
+        QVERIFY(list != nullptr && chatArea != nullptr && input != nullptr);
+        QTRY_VERIFY(list->property("atYEnd").toBool());
+
+        const auto readOld = [&](const QString& id) {
+            QMetaObject::invokeMethod(chatArea, "revealAndFlash", Q_ARG(int, client.messageModel()->rowOfMessage(id)), Q_ARG(QString, id));
+            QTest::qWait(300);
+            return !list->property("stickToBottom").toBool() && list->property("distanceToEnd").toDouble() > 1000;
+        };
+        const auto send = [&](const QString& text) {
+            input->setProperty("text", text);
+            QMetaObject::invokeMethod(chatArea, "sendComposer");
+        };
+        const auto staysAtEnd = [&]() {
+            QTest::qWait(500);
+            return list->property("stickToBottom").toBool() && list->property("distanceToEnd").toDouble() <= 2;
+        };
+
+        QVERIFY(readOld(QStringLiteral("60010")));
+        int count = list->property("count").toInt();
+        send(QStringLiteral("Fixture plain"));
+        QCOMPARE(client.messageModel()->rowCount(), count + 1);
+        QVERIFY2(staysAtEnd(), "sending a message must show it");
+
+        QVERIFY(readOld(QStringLiteral("60020")));
+        client.setReplyTarget(QStringLiteral("60020"));
+        QVERIFY(!client.replyTarget().isEmpty());
+        count = list->property("count").toInt();
+        QMetaObject::invokeMethod(chatArea, "revealAndFlash", Q_ARG(int, 20), Q_ARG(QString, QStringLiteral("60020")));
+        send(QStringLiteral("Fixture reply\nsecond line"));
+        QCOMPARE(client.messageModel()->rowCount(), count + 1);
+        QVERIFY(client.replyTarget().isEmpty());
+        QVERIFY2(staysAtEnd(), "sending a reply must show it");
+
+        QVERIFY(readOld(QStringLiteral("60010")));
+        count = list->property("count").toInt();
+        emit session->messagesReceived(QJsonArray{line(300, QStringLiteral("u-send"), QStringLiteral("u-me"))}, false, true);
+        emit session->messagesReceived(QJsonArray{line(301, QStringLiteral("0"), QStringLiteral("u-send"))}, false, true);
+        QTRY_COMPARE(client.messageModel()->rowCount(), count + 2);
+        QTest::qWait(500);
+        QVERIFY2(list->property("distanceToEnd").toDouble() > 1000, "messages from others or from the phone must not move the view");
+    }
+
     void testChatScrollbarDragIsNotPulledBack() {
         ZaloClient client;
         ThemeManager themeMgr;

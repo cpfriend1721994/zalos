@@ -1016,6 +1016,10 @@ Rectangle {
                     function onIncomingAppended(count: int): void {
                         scrollPolicy.noteIncoming(count);
                     }
+                    function onOutgoingAppended(): void {
+                        root.jumpToBottom();
+                        stickyFollowTimer.restart();
+                    }
                     function onUnreadMarkerChanged(row: int): void {
                         const scrollRow = scrollPolicy.markerScrollRow(row);
                         if (scrollRow < 0) return;

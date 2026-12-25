@@ -831,10 +831,14 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
             refreshRunsAround(before);
         }
         int incoming = 0;
+        bool outgoing = false;
         for (int row = before; row < m_items.size(); ++row) {
-            if (!m_items.at(row).isMine && m_items.at(row).messageType != QLatin1String("system")) ++incoming;
+            const MessageItem& added = m_items.at(row);
+            if (!added.isMine && added.messageType != QLatin1String("system")) ++incoming;
+            if (added.isMine && added.status == QLatin1String("sending") && added.id.startsWith(QLatin1String("local-"))) outgoing = true;
         }
         if (incoming > 0) emit incomingAppended(incoming);
+        if (outgoing) emit outgoingAppended();
     } else {
         beginResetModel();
         resetRunStarts(0);

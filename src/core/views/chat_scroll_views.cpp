@@ -126,6 +126,7 @@ void ChatScrollPolicy::setAtYBeginning(bool value) {
 }
 
 void ChatScrollPolicy::beginAutoScroll() {
+    cancelReveal();
     m_autoScrolling = true;
 }
 

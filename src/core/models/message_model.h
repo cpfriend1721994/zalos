@@ -257,6 +257,7 @@ public:
 
 signals:
     void incomingAppended(int count);
+    void outgoingAppended();
     void unreadMarkerChanged(int row);
 
 private:
