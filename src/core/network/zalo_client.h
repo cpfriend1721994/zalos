@@ -46,17 +46,24 @@ Q_MOC_INCLUDE("network/business_tools.h")
 Q_MOC_INCLUDE("network/file_transfers.h")
 Q_MOC_INCLUDE("network/friend_requests.h")
 Q_MOC_INCLUDE("network/gif_library.h")
+Q_MOC_INCLUDE("network/group_actions.h")
 Q_MOC_INCLUDE("network/group_admin.h")
 Q_MOC_INCLUDE("network/hidden_chats.h")
 Q_MOC_INCLUDE("network/label_manager.h")
 Q_MOC_INCLUDE("network/linked_devices.h")
-Q_MOC_INCLUDE("network/message_translator.h")
-Q_MOC_INCLUDE("network/pin_board.h")
 Q_MOC_INCLUDE("network/media_saver.h")
+Q_MOC_INCLUDE("network/message_removal.h")
+Q_MOC_INCLUDE("network/message_translator.h")
+Q_MOC_INCLUDE("network/people_finder.h")
+Q_MOC_INCLUDE("network/pin_board.h")
 Q_MOC_INCLUDE("network/poll_board.h")
+Q_MOC_INCLUDE("network/qr_login.h")
+Q_MOC_INCLUDE("network/reaction_board.h")
 Q_MOC_INCLUDE("network/reminder_board.h")
+Q_MOC_INCLUDE("network/shared_media.h")
 Q_MOC_INCLUDE("network/sticker_store.h")
 Q_MOC_INCLUDE("network/update_controller.h")
+Q_MOC_INCLUDE("network/user_profile.h")
 Q_MOC_INCLUDE("network/zalo_api_client.h")
 Q_MOC_INCLUDE("offline/data_transfer.h")
 Q_MOC_INCLUDE("offline/media_archive.h")
@@ -92,6 +99,8 @@ namespace Zalos::Core::Sync { class MobileHistorySync; }
 namespace Zalos::Core::Network {
 class AppPreferences; class BankAccounts; class FileTransfers; class FriendRequests; class MediaSaver; class PollBoard; class GifLibrary; class LinkedDevices; class ReminderBoard; class ZaloApiClient; class GroupAdmin; class LabelManager; class StickerStore; class PinBoard; class HiddenChats;
 class BusinessTools; class BankDirectory; class MessageTranslator; class UpdateController;
+class PeopleFinder; class BlockedUsers; class ReadState; class ReactionBoard; class MessageRemoval;
+class SharedMedia; class GroupActions; class UserProfile; class QrLogin;
 class ZaloSession;
 struct DeepLink;
 struct ServiceHooks;
@@ -113,6 +122,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(Zalos::Core::Offline::MediaArchive* mediaArchive READ mediaArchive CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Offline::DataTransfer* dataTransfer READ dataTransfer CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::GroupAdmin* groupAdmin READ groupAdmin CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Network::GroupActions* groupActions READ groupActions CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::LabelManager* labels READ labels CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Views::LabelRowsView* labelRows READ labelRows CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Views::ShortcutKeysView* screenshotShortcut READ screenshotShortcut CONSTANT FINAL)
@@ -130,6 +140,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(Zalos::Core::Models::MessageSearchModel* peopleSearch READ peopleSearch CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::MessageSearchModel* hiddenSearch READ hiddenSearch CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::CloudItemsModel* cloudItems READ cloudItems CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Network::PeopleFinder* people READ people CONSTANT FINAL)
     Q_PROPERTY(bool sidebarLookupBusy READ sidebarLookupBusy NOTIFY sidebarLookupChanged FINAL)
     Q_PROPERTY(QString sidebarLookupError READ sidebarLookupError NOTIFY sidebarLookupChanged FINAL)
     Q_PROPERTY(Zalos::Core::Views::SocialUserView* sidebarLookupUser READ sidebarLookupUser CONSTANT FINAL)
@@ -148,6 +159,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(Zalos::Core::Network::BankAccounts* bankAccounts READ bankAccounts CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::PollBoard* polls READ polls CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::FileTransfers* files READ files CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Network::SharedMedia* sharedMedia READ sharedMedia CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::MediaSaver* mediaSaver READ mediaSaver CONSTANT FINAL)
     Q_PROPERTY(bool showSyncPrompt READ showSyncPrompt NOTIFY syncPromptChanged FINAL)
 
@@ -160,6 +172,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool isLoggingIn READ isLoggingIn NOTIFY loginStateChanged FINAL)
     Q_PROPERTY(bool hasLoginError READ hasLoginError NOTIFY loginStatusChanged FINAL)
     Q_PROPERTY(QString loginStatusMessage READ loginStatusMessage NOTIFY loginStatusChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Network::QrLogin* qrLogin READ qrLogin CONSTANT FINAL)
     Q_PROPERTY(QString qrImageUrl READ qrImageUrl NOTIFY qrCodeChanged FINAL)
     Q_PROPERTY(int qrSecondsRemaining READ qrSecondsRemaining NOTIFY qrTimerTick FINAL)
     Q_PROPERTY(int qrSize READ qrSize NOTIFY qrMatrixChanged FINAL)
@@ -196,6 +209,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QStringList currentMentionIds READ currentMentionIds NOTIFY currentMentionsChanged FINAL)
     Q_PROPERTY(QString pendingDeleteConversation READ pendingDeleteConversation NOTIFY pendingDeleteChanged FINAL)
     Q_PROPERTY(int pendingDeleteCount READ pendingDeleteCount NOTIFY pendingDeleteChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Network::MessageRemoval* removal READ removal CONSTANT FINAL)
     Q_PROPERTY(QString pendingRecallMessage READ pendingRecallMessage NOTIFY pendingRecallChanged FINAL)
     Q_PROPERTY(int composerUrgency READ composerUrgency WRITE setComposerUrgency NOTIFY composerUrgencyChanged FINAL)
     Q_PROPERTY(int imageRetryRevision READ imageRetryRevision NOTIFY imageRetryRequested FINAL)
@@ -208,6 +222,7 @@ class ZaloClient : public QObject {
 
     Q_PROPERTY(QString currentNavigationTab READ currentNavigationTab WRITE setCurrentNavigationTab NOTIFY navigationTabChanged FINAL)
 
+    Q_PROPERTY(Zalos::Core::Network::UserProfile* profile READ profile CONSTANT FINAL)
     Q_PROPERTY(QString profileUserId READ profileUserId NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(bool profileIsSelf READ profileIsSelf NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(bool profileIsOnline READ profileIsOnline NOTIFY conversationStatusChanged FINAL)
@@ -240,6 +255,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QVariantMap replyTarget READ replyTarget NOTIFY replyTargetChanged FINAL)
     Q_PROPERTY(QVariantList scheduledMessages READ scheduledMessages NOTIFY scheduledMessagesChanged FINAL)
     Q_PROPERTY(bool historyExhausted READ historyExhausted NOTIFY historyLoadingChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Network::ReactionBoard* reactionBoard READ reactionBoard CONSTANT FINAL)
     Q_PROPERTY(int currentUnreadReactionCount READ currentUnreadReactionCount NOTIFY unreadReactionsChanged FINAL)
     Q_PROPERTY(QString currentUnreadReactionIcon READ currentUnreadReactionIcon NOTIFY unreadReactionsChanged FINAL)
     Q_PROPERTY(Zalos::Core::Views::NotificationCenterModel* notificationCenter READ notificationCenter CONSTANT FINAL)
@@ -290,6 +306,7 @@ public:
     bool isLoggingIn() const { return m_isLoggingIn; }
     bool hasLoginError() const { return m_hasLoginError; }
     QString loginStatusMessage() const { return m_loginStatusMessage; }
+    QrLogin* qrLogin() const { return m_qrLogin; }
     QString qrImageUrl() const { return m_qrImageUrl; }
     int qrSecondsRemaining() const { return m_qrSecondsRemaining; }
     int qrSize() const { return m_qrSize; }
@@ -406,6 +423,7 @@ public:
 
 
 
+    UserProfile* profile() const { return m_profile; }
     QString profileUserId() const;
     bool profileIsSelf() const;
     bool profileIsOnline() const;
@@ -468,6 +486,7 @@ public:
     Q_INVOKABLE void forwardMessage(const QString& targetThreadId, const QString& msgId);
 
 
+    GroupActions* groupActions() const { return m_groupActions; }
     Q_INVOKABLE void changeGroupName(const QString& groupId, const QString& newName);
     Q_INVOKABLE QString groupDescription(const QString& groupId) const { return m_groupDescs.value(groupId); }
     Q_INVOKABLE void changeGroupDescription(const QString& groupId, const QString& desc);
@@ -500,6 +519,7 @@ public:
     Q_INVOKABLE void setCurrentNavigationTab(const QString& tab);
 
     Q_INVOKABLE void openFriendRequests();
+    ReactionBoard* reactionBoard() const { return m_reactionBoard; }
     int currentUnreadReactionCount() const { return int(m_currentUnreadReactionIds.size()); }
     Q_INVOKABLE bool hasUnreadReaction(const QString& msgId) const { return m_currentUnreadReactionIds.contains(msgId); }
     QString currentUnreadReactionIcon() const { return m_currentUnreadReactionIcon; }
@@ -676,6 +696,7 @@ public:
     Q_INVOKABLE void removeFriend(const QString& userId);
 
     Q_INVOKABLE void sendProductToCurrentChat(const QString& name, const QString& price, const QString& description, const QString& imageUrl);
+    PeopleFinder* people() const { return m_people; }
     Q_INVOKABLE void findUserByPhone(const QString& phone);
     Q_INVOKABLE void findUserByUsername(const QString& username);
     Q_INVOKABLE QVariantList searchLocalPeople(const QString& query) const;
@@ -732,6 +753,7 @@ public:
     Q_INVOKABLE void markMediaBrokenLater(const QString& url);
     Q_INVOKABLE bool canRecall(const QString& msgId) const;
     Q_INVOKABLE static bool isServerMessageId(const QString& msgId);
+    MessageRemoval* removal() const { return m_removal; }
     Q_INVOKABLE void recallMessage(const QString& msgId);
     Q_INVOKABLE void deleteMessageForMe(const QString& msgId);
     Q_INVOKABLE void copyText(const QString& text);
@@ -793,6 +815,7 @@ public:
     Q_INVOKABLE void muteConversation(const QString& id);
     Q_INVOKABLE void muteConversationFor(const QString& id, int seconds);
     Q_INVOKABLE void toggleUnreadMark(const QString& id);
+    ReadState* readState() const { return m_readState; }
     Q_INVOKABLE void markConversationRead(const QString& convId);
     Q_INVOKABLE QVariantList labelMemberCandidates() const;
     Q_INVOKABLE QVariantList conversationStorageRows() const;
@@ -849,6 +872,7 @@ public:
     Q_INVOKABLE void syncOfflineData();
 
     QVariantList profileRelatedGroups() const { return m_profileRelatedGroups; }
+    BlockedUsers* blockList() const { return m_blockList; }
     QVariantList blockedUsers() const { return m_blockedUsers; }
     Q_INVOKABLE void refreshBlockedUsers();
     Q_INVOKABLE void scanAndOpenUrl(const QString& url);
@@ -857,6 +881,7 @@ public:
     Q_INVOKABLE void sendBankCard(int binBank, const QString& numAccBank, const QString& nameAccBank);
     BankDirectory* bankDirectory() const { return m_bankDirectory; }
     MessageTranslator* translator() const { return m_translator; }
+    SharedMedia* sharedMedia() const { return m_sharedMedia; }
     Q_INVOKABLE void fetchConversationSharedMedia(const QString& convId);
     Q_INVOKABLE QVariantList sharedItemsForConversation(const QString& convId, const QString& kind, int limit = 60);
     static QString bankShortNameForBin(int bin);
@@ -1196,6 +1221,8 @@ private:
 
     QHash<QString, QJsonObject> m_rawMessages;
     QHash<QString, QString> m_messageThread;
+    ReactionBoard* m_reactionBoard{nullptr};
+    void wireReactionBoard();
     QHash<QString, QVector<Offline::ZaloOfflineStore::ReactionEvent>> m_reactions;
     BoundedHash<QString, qint64> m_reactionClearedTs;
     QHash<QString, QStringList> m_reactionProbes;
@@ -1346,6 +1373,8 @@ private:
     QHash<QString, QString> m_aliases;
     bool m_realtimeWasUp{false};
     QTimer* m_labelDebounce{nullptr};
+    ReadState* m_readState{nullptr};
+    void wireReadState();
     QTimer* m_readPointSyncTimer{nullptr};
     bool m_readPointSyncPending{false};
     QElapsedTimer m_readPointSyncFirstAsk;
@@ -1385,6 +1414,8 @@ private:
     QTimer* m_pendingDeleteTimer{nullptr};
     QTimer* m_deleteQueueTimer{nullptr};
     QStringList m_deleteQueue;
+    MessageRemoval* m_removal{nullptr};
+    void wireRemoval();
     QString m_pendingRecallId;
     QString m_pendingRecallConvId;
     QTimer* m_pendingRecallTimer{nullptr};
@@ -1400,6 +1431,8 @@ private:
     Platform::StorageManager* m_storage{nullptr};
     Offline::MediaArchive* m_mediaArchive{nullptr};
     Offline::DataTransfer* m_dataTransfer{nullptr};
+    GroupActions* m_groupActions{nullptr};
+    void wireGroupActions();
     GroupAdmin* m_groupAdmin{nullptr};
     LabelManager* m_labelManager{nullptr};
     Platform::UiState* m_ui{nullptr};
@@ -1424,6 +1457,8 @@ private:
     Models::MessageSearchModel* m_peopleSearch{nullptr};
     Models::MessageSearchModel* m_hiddenSearch{nullptr};
     Models::CloudItemsModel* m_cloudItems{nullptr};
+    PeopleFinder* m_people{nullptr};
+    void wirePeople();
     Views::SocialUserView* m_sidebarLookupUser{nullptr};
     bool m_sidebarLookupBusy{false};
     bool m_sidebarLookupHasResult{false};
@@ -1455,6 +1490,8 @@ private:
     QString m_userPhone{""};
     QString m_userAvatar{""};
     QString m_loginStatusMessage;
+    QrLogin* m_qrLogin{nullptr};
+    void wireQrLogin();
     QString m_qrImageUrl{""};
     QString m_qrCodeData{""};
     int m_qrSecondsRemaining{120};
@@ -1473,6 +1510,8 @@ private:
     QString m_currentConvAvatar;
     bool m_isConnected{false};
 
+    UserProfile* m_profile{nullptr};
+    void wireProfile();
     struct UserProfileData {
         QString userId;
         QString displayName;
@@ -1507,10 +1546,14 @@ private:
     BankDirectory* m_bankDirectory{nullptr};
     MessageTranslator* m_translator{nullptr};
     UpdateController* m_updates{nullptr};
+    BlockedUsers* m_blockList{nullptr};
+    void wireBlockList();
     QVariantList m_blockedUsers;
     quint64 m_blockedFetchGen{0};
     QVariantList m_blockedPending;
     QSet<QString> m_blockedPendingIds;
+    SharedMedia* m_sharedMedia{nullptr};
+    void wireSharedMedia();
     QHash<QString, QHash<QString, QVariantList>> m_serverSharedMedia;
     struct LastGroupSender {
         QString uid;

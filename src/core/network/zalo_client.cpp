@@ -28,6 +28,15 @@
 #include "network/pin_board.h"
 #include "media_saver.h"
 #include "poll_board.h"
+#include "blocked_users.h"
+#include "group_actions.h"
+#include "message_removal.h"
+#include "people_finder.h"
+#include "qr_login.h"
+#include "reaction_board.h"
+#include "read_state.h"
+#include "shared_media.h"
+#include "user_profile.h"
 #include "reminder_board.h"
 #include "platform/sound_preview.h"
 #include "network/qr_encoder.h"
@@ -501,6 +510,15 @@ void ZaloClient::wireSocialServices() {
     m_sidebarLookupUser = new Views::SocialUserView(this);
     wireFriendRequests();
     wirePolls();
+    wirePeople();
+    wireBlockList();
+    wireReadState();
+    wireReactionBoard();
+    wireRemoval();
+    wireSharedMedia();
+    wireGroupActions();
+    wireProfile();
+    wireQrLogin();
     connect(m_groupAdmin, &GroupAdmin::pendingChanged, this, [this] { m_social->setGroupPending(m_groupAdmin->pending()); });
     connect(m_groupAdmin, &GroupAdmin::blockedChanged, this, [this] { m_social->setGroupBlocked(m_groupAdmin->blocked()); });
     connect(m_groupAdmin, &GroupAdmin::pendingCountChanged, this, [this](const QString& id) {
@@ -1424,6 +1442,15 @@ void ZaloClient::logout(bool clearMedia) {
     m_friendRequests->reset();
     m_bankAccounts->reset();
     m_polls->reset();
+    m_people->reset();
+    m_blockList->reset();
+    m_readState->reset();
+    m_reactionBoard->reset();
+    m_removal->reset();
+    m_sharedMedia->reset();
+    m_groupActions->reset();
+    m_profile->reset();
+    m_qrLogin->reset();
     m_files->reset();
     m_translator->reset();
     m_labelManager->reset();

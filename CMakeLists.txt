@@ -418,6 +418,24 @@ set(ZALOS_APP_SOURCES
     src/core/network/friend_requests.cpp
     src/core/network/poll_board.h
     src/core/network/poll_board.cpp
+    src/core/network/people_finder.h
+    src/core/network/people_finder.cpp
+    src/core/network/blocked_users.h
+    src/core/network/blocked_users.cpp
+    src/core/network/read_state.h
+    src/core/network/read_state.cpp
+    src/core/network/reaction_board.h
+    src/core/network/reaction_board.cpp
+    src/core/network/message_removal.h
+    src/core/network/message_removal.cpp
+    src/core/network/shared_media.h
+    src/core/network/shared_media.cpp
+    src/core/network/group_actions.h
+    src/core/network/group_actions.cpp
+    src/core/network/user_profile.h
+    src/core/network/user_profile.cpp
+    src/core/network/qr_login.h
+    src/core/network/qr_login.cpp
     src/core/network/file_transfers.h
     src/core/network/file_transfers.cpp
     src/core/network/media_saver.h

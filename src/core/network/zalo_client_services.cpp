@@ -1,14 +1,25 @@
 #include "zalo_client_internal.h"
+#include "blocked_users.h"
 #include "friend_requests.h"
+#include "group_actions.h"
 #include "group_admin.h"
 #include "label_manager.h"
+#include "message_removal.h"
+#include "people_finder.h"
 #include "platform/desktop_notifications.h"
 #include "platform/screenshot_service.h"
 #include "platform/ui_state.h"
 #include "poll_board.h"
+#include "qr_login.h"
+#include "reaction_board.h"
+#include "read_state.h"
+#include "shared_media.h"
+#include "user_profile.h"
 #include "views/social_views.h"
 #include "zalo_api_client.h"
 #include "zalo_session.h"
+
+#include <utility>
 
 namespace Zalos::Core::Network {
 
@@ -27,6 +38,51 @@ void ZaloClient::wirePolls() {
     m_polls = new PollBoard(std::move(hooks), this);
     connect(m_polls, &PollBoard::viewChanged, m_messageModel, &Models::MessageModel::setPollData);
     connect(m_polls, &PollBoard::created, m_ui, &Platform::UiState::closeCreatePollModal);
+}
+
+void ZaloClient::wirePeople() {
+    PeopleFinder::Hooks hooks{baseHooks()};
+    m_people = new PeopleFinder(std::move(hooks), this);
+}
+
+void ZaloClient::wireBlockList() {
+    BlockedUsers::Hooks hooks{baseHooks()};
+    m_blockList = new BlockedUsers(std::move(hooks), this);
+}
+
+void ZaloClient::wireReadState() {
+    ReadState::Hooks hooks{baseHooks()};
+    m_readState = new ReadState(std::move(hooks), this);
+}
+
+void ZaloClient::wireReactionBoard() {
+    ReactionBoard::Hooks hooks{baseHooks()};
+    m_reactionBoard = new ReactionBoard(std::move(hooks), this);
+}
+
+void ZaloClient::wireRemoval() {
+    MessageRemoval::Hooks hooks{baseHooks()};
+    m_removal = new MessageRemoval(std::move(hooks), this);
+}
+
+void ZaloClient::wireSharedMedia() {
+    SharedMedia::Hooks hooks{baseHooks()};
+    m_sharedMedia = new SharedMedia(std::move(hooks), this);
+}
+
+void ZaloClient::wireGroupActions() {
+    GroupActions::Hooks hooks{baseHooks()};
+    m_groupActions = new GroupActions(std::move(hooks), this);
+}
+
+void ZaloClient::wireProfile() {
+    UserProfile::Hooks hooks{baseHooks()};
+    m_profile = new UserProfile(std::move(hooks), this);
+}
+
+void ZaloClient::wireQrLogin() {
+    QrLogin::Hooks hooks{baseHooks()};
+    m_qrLogin = new QrLogin(std::move(hooks), this);
 }
 
 void ZaloClient::wireModals() {
