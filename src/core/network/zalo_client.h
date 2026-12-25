@@ -170,13 +170,6 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool hasLoginError READ hasLoginError NOTIFY loginStatusChanged FINAL)
     Q_PROPERTY(QString loginStatusMessage READ loginStatusMessage NOTIFY loginStatusChanged FINAL)
     Q_PROPERTY(Zalos::Core::Network::QrLogin* qrLogin READ qrLogin CONSTANT FINAL)
-    Q_PROPERTY(QString qrImageUrl READ qrImageUrl NOTIFY qrCodeChanged FINAL)
-    Q_PROPERTY(int qrSecondsRemaining READ qrSecondsRemaining NOTIFY qrTimerTick FINAL)
-    Q_PROPERTY(int qrSize READ qrSize NOTIFY qrMatrixChanged FINAL)
-    Q_PROPERTY(QString qrRenderedUrl READ qrRenderedUrl NOTIFY qrMatrixChanged FINAL)
-    Q_PROPERTY(int qrLoginStep READ qrLoginStep NOTIFY qrLoginStepChanged FINAL)
-    Q_PROPERTY(QString scannedUserName READ scannedUserName NOTIFY qrLoginStepChanged FINAL)
-    Q_PROPERTY(QString scannedUserAvatar READ scannedUserAvatar NOTIFY qrLoginStepChanged FINAL)
 
     Q_PROPERTY(QString currentConversationId READ currentConversationId NOTIFY currentConversationChanged FINAL)
     Q_PROPERTY(QString currentConversationName READ currentConversationName NOTIFY currentConversationDetailsChanged FINAL)
@@ -277,14 +270,6 @@ public:
     bool hasLoginError() const { return m_hasLoginError; }
     QString loginStatusMessage() const { return m_loginStatusMessage; }
     QrLogin* qrLogin() const { return m_qrLogin; }
-    QString qrImageUrl() const { return m_qrImageUrl; }
-    int qrSecondsRemaining() const { return m_qrSecondsRemaining; }
-    int qrSize() const { return m_qrSize; }
-    QVariantList qrMatrix() const { return m_qrMatrix; }
-    QString qrRenderedUrl() const { return m_qrRenderedUrl; }
-    int qrLoginStep() const { return m_qrLoginStep; }
-    QString scannedUserName() const { return m_scannedUserName; }
-    QString scannedUserAvatar() const { return m_scannedUserAvatar; }
 
     QString currentConversationId() const { return m_currentConvId; }
     QString currentConversationName() const { return m_currentConvName; }
@@ -493,8 +478,6 @@ public:
 
 
     Q_INVOKABLE void syncFromBrowserSession();
-    Q_INVOKABLE void cancelQrScan();
-    Q_INVOKABLE void refreshQrCode();
     Q_INVOKABLE void clearLoginError();
     Q_INVOKABLE void logout(bool clearMedia = false);
     Q_INVOKABLE void forgetPasscodeAndLogout();
@@ -782,11 +765,7 @@ signals:
     void userProfileChanged();
     void offlineModeChanged();
     void loginStatusChanged();
-    void qrCodeChanged();
-    void qrTimerTick();
-    void qrMatrixChanged();
     void appOnlyLinkRequested(const QString& url, const QString& title, const QString& thumb);
-    void qrLoginStepChanged();
 
     void currentConversationChanged();
     void currentConversationDetailsChanged();
@@ -867,7 +846,6 @@ private:
     void showFriendRequestNotification(const QString& uid, const QString& name, const QString& avatar, const QString& message);
     void saveSession();
     void loadSession();
-    void generateQrMatrix();
     QString L(const QString& vi, const QString& en) const { return m_appLanguage == "en" ? en : vi; }
     QString searchHitText(const Offline::ZaloOfflineStore::SearchHit& hit) const;
     void noticeCallUnavailable(const QString& reason);
@@ -1281,16 +1259,6 @@ private:
     QString m_loginStatusMessage;
     QrLogin* m_qrLogin{nullptr};
     void wireQrLogin();
-    QString m_qrImageUrl{""};
-    QString m_qrCodeData{""};
-    int m_qrSecondsRemaining{120};
-    int m_qrSize{0};
-    int m_qrLoginStep{0};
-    QString m_scannedUserName;
-    QString m_scannedUserAvatar;
-    QVariantList m_qrMatrix;
-    QString m_qrRenderedUrl;
-    QTimer* m_qrTimer{nullptr};
 
     QString m_currentConvId{""};
     QString m_lastChatId;

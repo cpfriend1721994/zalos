@@ -47,7 +47,6 @@ void applyRecalled(Models::MessageItem* item, const QString& text, const QString
 void mergeSeenUids(QStringList* into, const QJsonArray& from);
 void mergeSeenUids(QStringList* into, const QStringList& from);
 
-constexpr int kQrLifetimeSeconds = 120;
 
 template <typename Key, typename T>
 void dropOldestIfFull(BoundedHash<Key, T>& c) {

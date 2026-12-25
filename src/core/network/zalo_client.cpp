@@ -38,7 +38,6 @@
 #include "user_profile.h"
 #include "reminder_board.h"
 #include "platform/sound_preview.h"
-#include "network/qr_encoder.h"
 #include "network/reminder_presets.h"
 #include "network/service_hooks.h"
 #include "network/sticker_store.h"
@@ -71,7 +70,6 @@
 #include <QNetworkInformation>
 #include "guarded_network_access_manager.h"
 #include "platform/app_settings.h"
-#include "platform/qr_image_provider.h"
 #include "background_job.h"
 #include <QCollator>
 #include <QFutureWatcher>
@@ -207,23 +205,6 @@ void ZaloClient::wireUiAndLogin() {
     connect(m_messageModel, &QAbstractItemModel::modelReset, this,
             [this]() { queueUnknownSenders(0, m_messageModel->rowCount() - 1); });
 
-    connect(m_apiClient, &ZaloApiClient::qrTokenGenerated, this, [this](const QString& qrUrl, const QString& token) {
-        m_qrImageUrl = qrUrl;
-        m_qrCodeData = token;
-        m_qrLoginStep = 0;
-        m_qrSecondsRemaining = kQrLifetimeSeconds;
-        if (m_qrTimer && !m_qrTimer->isActive()) m_qrTimer->start(1000);
-        emit qrCodeChanged();
-        emit qrTimerTick();
-        emit qrLoginStepChanged();
-        generateQrMatrix();
-    });
-    connect(m_apiClient, &ZaloApiClient::qrScanned, this, [this](const QString& displayName, const QString& avatarUrl) {
-        m_qrLoginStep = 1;
-        m_scannedUserName = displayName;
-        m_scannedUserAvatar = avatarUrl;
-        emit qrLoginStepChanged();
-    });
     connect(m_apiClient, &ZaloApiClient::qrConfirmed, this, [this]() {
         m_isLoggingIn = true;
         emit loginStateChanged();
@@ -231,14 +212,13 @@ void ZaloClient::wireUiAndLogin() {
     });
     connect(m_apiClient, &ZaloApiClient::qrDeclined, this, [this]() {
         setLoginStatus(L("Đăng nhập đã bị từ chối trên điện thoại.", "The sign-in was declined on your phone."), true);
-        refreshQrCode();
+        m_qrLogin->refresh();
     });
     connect(m_apiClient, &ZaloApiClient::qrExpired, this, [this]() {
-        if (!m_isLoggedIn) refreshQrCode();
+        if (!m_isLoggedIn) m_qrLogin->refresh();
     });
     connect(m_apiClient, &ZaloApiClient::qrFailed, this, [this](const QString& reason) {
-        m_qrImageUrl.clear();
-        emit qrCodeChanged();
+        m_qrLogin->dropImage();
         setLoginStatus(L("Không tải được mã QR. Vui lòng kiểm tra kết nối mạng rồi bấm \"Lấy mã mới\".",
                          "Couldn't load the QR code. Check your connection and press \"Get new code\"."), true);
     });
@@ -1004,21 +984,7 @@ void ZaloClient::wireRealtimeTimers(ZaloSession* session) {
 void ZaloClient::startLogin() {
     loadSession();
 
-    m_qrTimer = new QTimer(this);
-    connect(m_qrTimer, &QTimer::timeout, this, [this]() {
-        if (m_isLoggedIn) {
-            m_qrTimer->stop();
-            return;
-        }
-        if (m_isLoggingIn || m_qrLoginStep >= 1 || m_qrImageUrl.isEmpty()) return;
-        if (m_qrSecondsRemaining > 0) {
-            m_qrSecondsRemaining--;
-            emit qrTimerTick();
-        } else {
-            refreshQrCode();
-        }
-    });
-    m_qrTimer->start(1000);
+    m_qrLogin->startTimer();
 
     m_apiClient->setLanguage(m_appLanguage);
     Offline::DataTransfer::setLanguage(m_appLanguage);
@@ -1130,53 +1096,11 @@ void ZaloClient::syncFromBrowserSession() {
     m_apiClient->syncFromBrowserSession();
 }
 
-void ZaloClient::cancelQrScan() {
-    m_qrLoginStep = 0;
-    m_scannedUserName.clear();
-    m_scannedUserAvatar.clear();
-    emit qrLoginStepChanged();
-    refreshQrCode();
-}
-
 void ZaloClient::clearLoginError() {
     if (!m_hasLoginError && m_loginStatusMessage.isEmpty()) return;
     m_hasLoginError = false;
     m_loginStatusMessage.clear();
     emit loginStatusChanged();
-}
-
-void ZaloClient::refreshQrCode() {
-    m_qrSecondsRemaining = kQrLifetimeSeconds;
-    m_qrLoginStep = 0;
-    m_scannedUserName.clear();
-    m_scannedUserAvatar.clear();
-    m_qrImageUrl.clear();
-    m_qrCodeData.clear();
-    generateQrMatrix();
-    emit qrCodeChanged();
-    emit qrTimerTick();
-    emit qrLoginStepChanged();
-    m_apiClient->generateQrToken();
-}
-
-void ZaloClient::generateQrMatrix() {
-    m_qrSize = 0;
-    m_qrMatrix.clear();
-    m_qrRenderedUrl.clear();
-    if (!m_qrCodeData.isEmpty()) {
-        if (const auto qr = QrEncoder::encodeBytes(m_qrCodeData.toUtf8())) {
-            m_qrSize = qr->size;
-            m_qrMatrix.reserve(static_cast<qsizetype>(qr->modules.size()));
-            QList<bool> bits;
-            bits.reserve(static_cast<qsizetype>(qr->modules.size()));
-            for (uint8_t module : qr->modules) {
-                m_qrMatrix.append(module != 0);
-                bits.append(module != 0);
-            }
-            m_qrRenderedUrl = Platform::QrImageProvider::publish(m_qrSize, bits, Platform::QrImageProvider::Style::ZaloEyes);
-        }
-    }
-    emit qrMatrixChanged();
 }
 
 void ZaloClient::onSessionLoggedIn() {
@@ -1339,7 +1263,7 @@ void ZaloClient::onSavedSessionUnavailable() {
     emit loginStateChanged();
     setLoginStatus(L("Không đọc được phiên đăng nhập đã lưu. Vui lòng đăng nhập lại.",
                      "The saved sign-in session couldn't be read. Please sign in again."), true);
-    refreshQrCode();
+    m_qrLogin->refresh();
 }
 
 void ZaloClient::onSessionLoginFailed(const QString& reason) {
@@ -1359,7 +1283,7 @@ void ZaloClient::onSessionLoginFailed(const QString& reason) {
         setLoginStatus(L("Không thể xác thực phiên đăng nhập với máy chủ Zalo.",
                          "Couldn't verify the session with Zalo's servers."), true);
     }
-    refreshQrCode();
+    m_qrLogin->refresh();
 }
 
 void ZaloClient::logout(bool clearMedia) {
@@ -1441,7 +1365,6 @@ void ZaloClient::logout(bool clearMedia) {
     m_friendsKnown = false;
     m_friendsIngested = false;
     m_userLookupInFlight = false;
-    m_qrLoginStep = 0;
     m_userName.clear();
     m_userPhone.clear();
     m_userAvatar.clear();
@@ -1527,7 +1450,7 @@ void ZaloClient::logout(bool clearMedia) {
     m_messageModel->clearAll();
     m_contactModel->clearAll();
     saveSession();
-    refreshQrCode();
+    m_qrLogin->refresh();
     m_kikiState = QStringLiteral("idle");
     emit loginStateChanged();
     emit userProfileChanged();

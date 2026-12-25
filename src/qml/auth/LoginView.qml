@@ -169,7 +169,7 @@ Rectangle {
                                 }
 
                                 ColumnLayout {
-                                    visible: ZaloClient.qrLoginStep === 0
+                                    visible: ZaloClient.qrLogin.step === 0
                                     Layout.fillWidth: true
                                     spacing: 10
 
@@ -199,8 +199,8 @@ Rectangle {
                                                 Image {
                                                     id: qrServerImage
                                                     anchors.fill: parent
-                                                    visible: ZaloClient.qrImageUrl !== "" && status === Image.Ready
-                                                    source: ZaloClient.qrImageUrl
+                                                    visible: ZaloClient.qrLogin.imageUrl !== "" && status === Image.Ready
+                                                    source: ZaloClient.qrLogin.imageUrl
                                                     fillMode: Image.PreserveAspectFit
                                                     asynchronous: true
                                                     sourceSize.width: 640
@@ -213,7 +213,7 @@ Rectangle {
                                                     id: qrImage
                                                     anchors.fill: parent
                                                     visible: !qrServerImage.visible
-                                                    source: ZaloClient.qrRenderedUrl
+                                                    source: ZaloClient.qrLogin.renderedUrl
                                                     smooth: false
                                                     fillMode: Image.PreserveAspectFit
                                                 }
@@ -226,7 +226,7 @@ Rectangle {
                                                     radius: 10
                                                     color: ThemeManager.inputFillColor
                                                     clip: true
-                                                    visible: !qrServerImage.visible && ZaloClient.qrSize <= 0 && ZaloClient.qrSecondsRemaining > 0
+                                                    visible: !qrServerImage.visible && ZaloClient.qrLogin.size <= 0 && ZaloClient.qrLogin.secondsRemaining > 0
 
                                                     Rectangle {
                                                         id: qrShimmerBand
@@ -268,7 +268,7 @@ Rectangle {
                                                     hoverEnabled: true
                                                     acceptedButtons: Qt.NoButton
                                                     ZTip {
-                                                        shown: qrHoverArea.containsMouse && ZaloClient.qrSecondsRemaining > 0
+                                                        shown: qrHoverArea.containsMouse && ZaloClient.qrLogin.secondsRemaining > 0
                                                         text: I18n.t("Mở Zalo trên điện thoại và quét mã này", "Open Zalo on your phone and scan this code")
                                                     }
                                                 }
@@ -276,7 +276,7 @@ Rectangle {
                                                 Rectangle {
                                                     id: qrExpiredOverlay
                                                     anchors.fill: parent
-                                                    visible: ZaloClient.qrSecondsRemaining <= 0
+                                                    visible: ZaloClient.qrLogin.secondsRemaining <= 0
                                                     color: "#E5FFFFFF"
                                                     radius: 8
 
@@ -323,7 +323,7 @@ Rectangle {
                                                                 anchors.fill: parent
                                                                 hoverEnabled: true
                                                                 cursorShape: Qt.PointingHandCursor
-                                                                onClicked: ZaloClient.refreshQrCode()
+                                                                onClicked: ZaloClient.qrLogin.refresh()
                                                             }
                                                         }
                                                     }
@@ -336,17 +336,17 @@ Rectangle {
                                         Layout.fillWidth: true
                                         horizontalAlignment: Text.AlignHCenter
                                         wrapMode: Text.WordWrap
-                                        text: ZaloClient.qrSecondsRemaining > 0
-                                              ? I18n.t("Mã có hiệu lực trong ", "Code valid for ") + ZaloClient.qrSecondsRemaining + I18n.t(" giây", " s")
+                                        text: ZaloClient.qrLogin.secondsRemaining > 0
+                                              ? I18n.t("Mã có hiệu lực trong ", "Code valid for ") + ZaloClient.qrLogin.secondsRemaining + I18n.t(" giây", " s")
                                               : I18n.t("Mã đã hết hạn, vui lòng bấm \"Lấy mã mới\"", "The code has expired. Please click \"Get new code\"")
                                         font.pixelSize: Theme.fontCaption
-                                        font.weight: (ZaloClient.qrSecondsRemaining <= 0) ? Font.DemiBold : Font.Normal
-                                        color: ZaloClient.qrSecondsRemaining > 0 ? ThemeManager.secondaryTextColor : Theme.badgeRed
+                                        font.weight: (ZaloClient.qrLogin.secondsRemaining <= 0) ? Font.DemiBold : Font.Normal
+                                        color: ZaloClient.qrLogin.secondsRemaining > 0 ? ThemeManager.secondaryTextColor : Theme.badgeRed
                                     }
                                 }
 
                                 ColumnLayout {
-                                    visible: ZaloClient.qrLoginStep === 1
+                                    visible: ZaloClient.qrLogin.step === 1
                                     Layout.fillWidth: true
                                     spacing: 12
 
@@ -369,16 +369,16 @@ Rectangle {
                                             ZAvatar {
                                                 Layout.alignment: Qt.AlignHCenter
                                                 size: 64
-                                                avatarUrl: ZaloClient.scannedUserAvatar
-                                                name: ZaloClient.scannedUserName
+                                                avatarUrl: ZaloClient.qrLogin.scannedUserAvatar
+                                                name: ZaloClient.qrLogin.scannedUserName
                                             }
 
                                             ZText {
                                                 Layout.fillWidth: true
-                                                visible: ZaloClient.scannedUserName !== ""
+                                                visible: ZaloClient.qrLogin.scannedUserName !== ""
                                                 horizontalAlignment: Text.AlignHCenter
                                                 elide: Text.ElideRight
-                                                text: ZaloClient.scannedUserName
+                                                text: ZaloClient.qrLogin.scannedUserName
                                                 font.pixelSize: Theme.fontBodyLarge
                                                 font.weight: Font.DemiBold
                                             }
@@ -400,7 +400,7 @@ Rectangle {
                                         font.weight: Font.DemiBold
                                         color: Theme.zaloBlue
                                         text: I18n.t("Quay lại", "Go back")
-                                        onClicked: ZaloClient.cancelQrScan()
+                                        onClicked: ZaloClient.qrLogin.cancelScan()
                                     }
                                 }
 

@@ -341,10 +341,58 @@ private slots:
         client.logout();
         QCOMPARE(client.isLoggedIn(), false);
 
-        client.refreshQrCode();
-        QVERIFY(client.qrSecondsRemaining() > 0);
-        QCOMPARE(client.qrMatrix().size(), client.qrSize() * client.qrSize());
-        QCOMPARE(client.qrLoginStep(), 0);
+        QrLogin* qr = client.qrLogin();
+        qr->refresh();
+        QVERIFY(qr->secondsRemaining() > 0);
+        QCOMPARE(qr->matrix().size(), qr->size() * qr->size());
+        QCOMPARE(qr->step(), 0);
+
+        qr->showCode(QStringLiteral("data:image/png;base64,aW1n"), QStringLiteral("token-fixture"));
+        qr->showScanned(QStringLiteral("Fixture Scanner"), QString());
+        client.logout();
+        QCOMPARE(qr->step(), 0);
+        QCOMPARE(qr->size(), 0);
+        QVERIFY(qr->imageUrl().isEmpty());
+        QVERIFY(qr->scannedUserName().isEmpty());
+    }
+
+    void testQrSignInCodeLifecycle() {
+        int requests = 0;
+        QrLogin::Hooks hooks;
+        hooks.isLoggedIn = []() { return false; };
+        hooks.isLoggingIn = []() { return false; };
+        hooks.requestCode = [&requests]() { ++requests; };
+        QrLogin qr(std::move(hooks));
+        QSignalSpy codeChanged(&qr, &QrLogin::codeChanged);
+        QSignalSpy matrixChanged(&qr, &QrLogin::matrixChanged);
+        QSignalSpy stepChanged(&qr, &QrLogin::stepChanged);
+
+        qr.showCode(QStringLiteral("data:image/png;base64,aW1n"), QStringLiteral("token-fixture"));
+        QCOMPARE(codeChanged.count(), 1);
+        QCOMPARE(matrixChanged.count(), 1);
+        QVERIFY(qr.size() > 0);
+        QCOMPARE(qr.matrix().size(), qr.size() * qr.size());
+        QVERIFY(!qr.renderedUrl().isEmpty());
+
+        qr.showScanned(QStringLiteral("Fixture Scanner"), QStringLiteral("https://example.invalid/a.jpg"));
+        QCOMPARE(qr.step(), 1);
+        QCOMPARE(requests, 0);
+        qr.cancelScan();
+        QCOMPARE(requests, 1);
+        QCOMPARE(qr.step(), 0);
+        QVERIFY(qr.scannedUserName().isEmpty());
+        QVERIFY(qr.imageUrl().isEmpty());
+        QVERIFY(qr.renderedUrl().isEmpty());
+
+        qr.showCode(QStringLiteral("data:image/png;base64,aW1n"), QStringLiteral("token-fixture"));
+        codeChanged.clear();
+        stepChanged.clear();
+        qr.reset();
+        QCOMPARE(requests, 1);
+        QCOMPARE(codeChanged.count(), 1);
+        QCOMPARE(stepChanged.count(), 1);
+        QCOMPARE(qr.size(), 0);
+        QVERIFY(qr.imageUrl().isEmpty());
     }
 
     void testCryptoEngineSafety() {

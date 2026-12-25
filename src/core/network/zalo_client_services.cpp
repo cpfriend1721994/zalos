@@ -273,7 +273,12 @@ void ZaloClient::wireProfile() {
 
 void ZaloClient::wireQrLogin() {
     QrLogin::Hooks hooks{baseHooks()};
+    hooks.isLoggedIn = [this]() { return m_isLoggedIn; };
+    hooks.isLoggingIn = [this]() { return m_isLoggingIn; };
+    hooks.requestCode = [this]() { m_apiClient->generateQrToken(); };
     m_qrLogin = new QrLogin(std::move(hooks), this);
+    connect(m_apiClient, &ZaloApiClient::qrTokenGenerated, m_qrLogin, &QrLogin::showCode);
+    connect(m_apiClient, &ZaloApiClient::qrScanned, m_qrLogin, &QrLogin::showScanned);
 }
 
 void ZaloClient::wireModals() {
