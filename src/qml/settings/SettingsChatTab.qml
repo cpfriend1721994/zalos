@@ -146,30 +146,30 @@ ColumnLayout {
         }
 
         SettingsRow {
-            id: composerStyleRow
-            objectName: "composerStyleRow"
+            id: composerToolsRow
+            objectName: "composerToolsRow"
             grouped: true
-            title: I18n.t("Ô soạn tin", "Message box")
+            title: I18n.t("Công cụ soạn tin", "Message tools")
 
-            readonly property real optionWidth: Math.min(Theme.dp(110), (composerStyleRow.width - Theme.dp(36)) / 2)
+            readonly property real optionWidth: Math.min(Theme.dp(110), (composerToolsRow.width - Theme.dp(36)) / 2)
 
             Row {
                 spacing: Theme.dp(8)
 
                 SettingsSegmentedOption {
-                    objectName: "composerCompactOption"
-                    width: composerStyleRow.optionWidth
-                    label: I18n.t("Gọn", "Compact")
-                    selected: ZaloClient.settings.composerCompact
-                    onChosen: ZaloClient.settings.composerCompact = true
+                    objectName: "composerToolsButtonOption"
+                    width: composerToolsRow.optionWidth
+                    label: I18n.t("Nút bên trái", "Left button")
+                    selected: !ZaloClient.settings.composerToolsOnTop
+                    onChosen: ZaloClient.settings.composerToolsOnTop = false
                 }
 
                 SettingsSegmentedOption {
-                    objectName: "composerClassicOption"
-                    width: composerStyleRow.optionWidth
-                    label: I18n.t("Cổ điển", "Classic")
-                    selected: !ZaloClient.settings.composerCompact
-                    onChosen: ZaloClient.settings.composerCompact = false
+                    objectName: "composerToolsTopOption"
+                    width: composerToolsRow.optionWidth
+                    label: I18n.t("Hàng bên trên", "Top row")
+                    selected: ZaloClient.settings.composerToolsOnTop
+                    onChosen: ZaloClient.settings.composerToolsOnTop = true
                 }
             }
         }

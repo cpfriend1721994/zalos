@@ -88,7 +88,7 @@ void AppPreferences::load() {
     m_labelFolderBadge = choice("settings/labelFolderBadge", kFolderBadges);
     m_labelFolderShowCount = flag("settings/labelFolderShowCount", false);
     m_conversationLabelStyle = choice("settings/conversationLabelStyle", kLabelStyles);
-    m_composerCompact = flag("settings/composerCompact", true);
+    m_composerToolsOnTop = flag("settings/composerToolsOnTop", !flag("settings/composerCompact", true));
     m_sendKey = choice("settings/sendKey", kSendKeys);
     m_mapProvider = choice("settings/mapProvider", kMapProviders);
     m_showBusinessButton = flag("settings/showBusinessButton", true);
@@ -186,8 +186,8 @@ void AppPreferences::setConversationLabelStyle(const QString& value) {
     assign(m_conversationLabelStyle, value, "settings/conversationLabelStyle", &AppPreferences::conversationLabelStyleChanged);
 }
 
-void AppPreferences::setComposerCompact(bool value) {
-    assign(m_composerCompact, value, "settings/composerCompact", &AppPreferences::composerCompactChanged);
+void AppPreferences::setComposerToolsOnTop(bool value) {
+    assign(m_composerToolsOnTop, value, "settings/composerToolsOnTop", &AppPreferences::composerToolsOnTopChanged);
 }
 
 void AppPreferences::setSendKey(const QString& value) {

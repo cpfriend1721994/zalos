@@ -12,6 +12,11 @@ ColumnLayout {
         I18n.setLanguage(code);
     }
 
+    SettingsSectionTitle {
+        objectName: "settingsPageTitle"
+        text: I18n.t("Cài đặt chung", "General")
+    }
+
     SettingsGroupCard {
         objectName: "generalAppGroup"
 

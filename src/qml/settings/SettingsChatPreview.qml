@@ -5,7 +5,7 @@ import Zalos
 
 Rectangle {
     id: preview
-    readonly property bool compact: ZaloClient.settings.composerCompact
+    readonly property bool toolsOnTop: ZaloClient.settings.composerToolsOnTop
     readonly property bool ownOnLeft: ZaloClient.settings.ownMessageSide === "left"
     readonly property string backgroundMode: ZaloClient.settings.chatBackgroundMode
     readonly property string avatarSource: ZaloClient.currentConversationAvatar !== "" ? ZaloClient.currentConversationAvatar
@@ -139,35 +139,35 @@ Rectangle {
         objectName: "chatPreviewComposer"
         y: preview.height - height
         width: preview.width
-        height: preview.compact ? Theme.dp(34) : Theme.dp(56)
+        height: preview.toolsOnTop ? Theme.dp(56) : Theme.dp(34)
         bottomLeftRadius: preview.radius
         bottomRightRadius: preview.radius
         color: ThemeManager.chatChromeColor
 
         Row {
-            visible: !preview.compact
+            objectName: "chatPreviewTools"
+            visible: preview.toolsOnTop
             x: preview.gutter
             y: Theme.dp(8)
             spacing: Theme.dp(14)
 
-            ZIcon { name: "sticker"; size: 16; color: ThemeManager.secondaryTextColor }
-            ZIcon { name: "sticker_square"; size: 16; color: ThemeManager.secondaryTextColor }
             ZIcon { name: "image"; size: 16; color: ThemeManager.secondaryTextColor }
             ZIcon { name: "clip"; size: 16; color: ThemeManager.secondaryTextColor }
-            ZIcon { name: "poll"; size: 16; color: ThemeManager.secondaryTextColor }
+            ZIcon { name: "contact_card"; size: 16; color: ThemeManager.secondaryTextColor }
+            ZIcon { name: "bank"; size: 16; color: ThemeManager.secondaryTextColor }
+            ZIcon { name: "edit"; size: 16; color: ThemeManager.secondaryTextColor }
         }
 
         ZIcon {
-            visible: preview.compact
             x: quickEmoji.x - width - Theme.dp(12)
-            y: Math.round((composerBar.height - height) / 2)
+            y: Math.round(quickEmoji.y + (quickEmoji.height - height) / 2)
             name: "sticker"
             size: 16
             color: ThemeManager.secondaryTextColor
         }
 
         ZIcon {
-            visible: preview.compact
+            visible: !preview.toolsOnTop
             x: preview.gutter
             y: Math.round((composerBar.height - height) / 2)
             name: "more_horiz"
@@ -176,7 +176,7 @@ Rectangle {
         }
 
         Rectangle {
-            x: preview.compact ? preview.bubbleLeft : preview.gutter
+            x: preview.toolsOnTop ? preview.gutter : preview.bubbleLeft
             y: Math.round(quickEmoji.y + (quickEmoji.height - height) / 2)
             width: Theme.dp(150)
             height: Theme.dp(5)

@@ -7,7 +7,7 @@ ZPopupMenu {
     property Item anchorItem: null
     property real anchoredX: 0
     property real anchoredY: 0
-    required property bool composerCompact
+    required property bool toolsOnTop
     required property real composerTop
     required property Item composerBox
     required property bool attachHovered
@@ -24,8 +24,8 @@ ZPopupMenu {
 
     id: composerMoreMenu
     objectName: "composerMoreMenu"
-    x: composerMoreMenu.composerCompact ? Theme.dp(12) : anchoredX
-    y: composerMoreMenu.composerCompact ? Math.max(8, composerMoreMenu.composerTop - height - Theme.dp(12)) : anchoredY
+    x: composerMoreMenu.toolsOnTop ? anchoredX : Theme.dp(12)
+    y: composerMoreMenu.toolsOnTop ? anchoredY : Math.max(8, composerMoreMenu.composerTop - height - Theme.dp(12))
 
     function repositionIfOpen(): void {
         if (composerMoreMenu.opened) composerMoreMenu.repositionRequested();

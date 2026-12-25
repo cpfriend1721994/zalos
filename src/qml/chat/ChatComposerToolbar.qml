@@ -5,17 +5,15 @@ import Zalos
 
 Rectangle {
     id: bar
+    objectName: "composerToolbar"
     property bool overflow: false
-    property bool emojiPickerOpen: false
-    property int emojiPickerTab: 0
     property bool formattingActive: false
     property bool moreMenuOpen: false
-    signal emojiPickerRequested(int tab)
     signal imageRequested()
     signal doodleRequested()
     signal fileRequested()
-    signal mentionRequested()
     signal reminderRequested()
+    signal noteRequested()
     signal quickMessageRequested()
     signal formattingToggled()
     signal moreRequested(Item anchor)
@@ -32,41 +30,11 @@ Rectangle {
         iconColor: tool.active ? Theme.zaloBlue : (tool.pressed ? Theme.zaloBlueHover : (tool.hovered ? Theme.zaloBlue : ThemeManager.secondaryTextColor))
     }
 
-    component PickerButton: ComposerButton {
-        id: picker
-        property int tab: 0
-        property bool wasOpenOnPress: false
-        active: bar.emojiPickerOpen && bar.emojiPickerTab === picker.tab
-        onPressStarted: picker.wasOpenOnPress = picker.active
-        onClicked: if (!picker.wasOpenOnPress) bar.emojiPickerRequested(picker.tab)
-    }
-
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: Theme.dp(12)
+        anchors.leftMargin: Theme.dp(6)
         anchors.rightMargin: Theme.dp(12)
         spacing: Theme.dp(6)
-
-        PickerButton {
-            objectName: "composerEmojiButton"
-            tab: 0
-            iconName: "sticker"
-            tooltip: I18n.t("Biểu tượng cảm xúc", "Emoji")
-        }
-
-        PickerButton {
-            objectName: "composerStickerButton"
-            tab: 1
-            iconName: "sticker_square"
-            tooltip: I18n.t("Gửi sticker", "Send a sticker")
-        }
-
-        PickerButton {
-            objectName: "composerGifButton"
-            tab: 2
-            iconName: "gif"
-            tooltip: I18n.t("Gửi ảnh GIF", "Send a GIF")
-        }
 
         ComposerButton {
             iconName: "image"
@@ -75,23 +43,9 @@ Rectangle {
         }
 
         ComposerButton {
-            objectName: "composerDoodleButton"
-            iconName: "edit"
-            tooltip: I18n.t("Vẽ hình", "Draw")
-            onClicked: bar.doodleRequested()
-        }
-
-        ComposerButton {
             iconName: "clip"
             tooltip: I18n.t("Đính kèm tệp tin", "Attach file")
             onClicked: bar.fileRequested()
-        }
-
-        ComposerButton {
-            visible: ZaloClient.currentConversationIsGroup && !bar.overflow
-            iconName: "mention"
-            tooltip: I18n.t("Nhắc tên thành viên (@)", "Mention a member (@)")
-            onClicked: bar.mentionRequested()
         }
 
         ComposerButton {
@@ -102,10 +56,45 @@ Rectangle {
         }
 
         ComposerButton {
+            objectName: "composerBankButton"
+            visible: ZaloClient.currentConversationId !== "" && !bar.overflow
+            iconName: "bank"
+            tooltip: I18n.t("Gửi thông tin chuyển khoản", "Send bank transfer details")
+            onClicked: ZaloClient.ui.openBankAccounts("")
+        }
+
+        ComposerButton {
+            objectName: "composerDoodleButton"
+            iconName: "edit"
+            tooltip: I18n.t("Vẽ hình", "Draw")
+            onClicked: bar.doodleRequested()
+        }
+
+        ComposerButton {
             visible: ZaloClient.currentConversationIsGroup && !bar.overflow
             iconName: "poll"
             tooltip: I18n.t("Tạo cuộc bình chọn", "Create poll")
             onClicked: ZaloClient.ui.openCreatePollModal()
+        }
+
+        ComposerButton {
+            objectName: "composerNoteButton"
+            visible: ZaloClient.currentConversationIsGroup && !bar.overflow
+            iconName: "file"
+            tooltip: I18n.t("Tạo ghi chú", "Create note")
+            onClicked: bar.noteRequested()
+        }
+
+        ComposerButton {
+            id: tbUrgency
+            objectName: "urgencyButton"
+            visible: !bar.overflow
+            iconName: "priority_high"
+            iconColor: ZaloClient.composerUrgency === 2 ? Theme.badgeRed
+                     : ZaloClient.composerUrgency === 1 ? Theme.warningColor
+                     : (tbUrgency.hovered ? Theme.zaloBlue : ThemeManager.secondaryTextColor)
+            tooltip: I18n.t("Đánh dấu tin Quan trọng / Khẩn cấp", "Mark as Important / Urgent")
+            onClicked: ZaloClient.setComposerUrgency((ZaloClient.composerUrgency + 1) % 3)
         }
 
         ComposerButton {
@@ -143,18 +132,6 @@ Rectangle {
             iconName: "format_text"
             tooltip: I18n.t("Định dạng tin nhắn", "Format message")
             onClicked: bar.formattingToggled()
-        }
-
-        ComposerButton {
-            id: tbUrgency
-            objectName: "urgencyButton"
-            visible: !bar.overflow
-            iconName: "priority_high"
-            iconColor: ZaloClient.composerUrgency === 2 ? Theme.badgeRed
-                     : ZaloClient.composerUrgency === 1 ? Theme.warningColor
-                     : (tbUrgency.hovered ? Theme.zaloBlue : ThemeManager.secondaryTextColor)
-            tooltip: I18n.t("Đánh dấu tin Quan trọng / Khẩn cấp", "Mark as Important / Urgent")
-            onClicked: ZaloClient.setComposerUrgency((ZaloClient.composerUrgency + 1) % 3)
         }
 
         ComposerButton {

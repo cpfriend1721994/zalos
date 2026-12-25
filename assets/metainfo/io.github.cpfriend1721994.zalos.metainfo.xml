@@ -47,6 +47,7 @@
         <p>A whole group of pictures can be forwarded at once, and a waiting picture can be viewed and drawn on before sending.</p>
         <p>Tags in the caption of a single photo are no longer lost, and open chats use less memory.</p>
         <p>Settings pages are simpler, and Zalos can open the chat you had open last when it starts.</p>
+        <p>The message box is always one row; its tools sit behind a button on the left or in a row above, as you choose.</p>
         <p>Pictures that failed to load on a weak network are tried again, and clicking a notification keeps the window size.</p>
         <p>Messages you send stay in the right place when the computer's clock is slow or fast, and the window keeps its graphics while minimized.</p>
         <p>Zalos gives memory back after a minute without mouse or keyboard use, also with the window open.</p>

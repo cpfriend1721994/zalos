@@ -26,7 +26,7 @@ private slots:
         ZaloClient client;
         ThemeManager themeMgr;
         SystemTrayController trayCtrl;
-        client.settings()->setComposerCompact(true);
+        client.settings()->setComposerToolsOnTop(false);
         client.setLoggedInForTesting(true);
         client.setMyUidForTesting("u-me");
         client.setUserForTesting("u-hint", "Fixture Hint", "");
@@ -104,17 +104,34 @@ private slots:
         QCOMPARE(suggest.mode(), QString());
     }
 
-    void testComposerCompactSetting() {
+    void testComposerToolsSetting() {
+        const QString key = QStringLiteral("settings/composerToolsOnTop");
+        const QString oldKey = QStringLiteral("settings/composerCompact");
         {
             QSettings settings;
-            settings.remove(QStringLiteral("settings/composerCompact"));
+            settings.remove(key);
+            settings.setValue(oldKey, false);
+        }
+        {
+            ZaloClient upgraded;
+            QVERIFY2(upgraded.settings()->composerToolsOnTop(), "the old classic box had its tools in a row on top");
+            upgraded.settings()->setComposerToolsOnTop(false);
+        }
+        {
+            ZaloClient reopened;
+            QVERIFY2(!reopened.settings()->composerToolsOnTop(), "the new choice must win over the old setting");
+        }
+        {
+            QSettings settings;
+            settings.remove(key);
+            settings.remove(oldKey);
         }
         ZaloClient client;
-        QCOMPARE(client.settings()->composerCompact(), true);
-        client.settings()->setComposerCompact(false);
-        QCOMPARE(client.settings()->composerCompact(), false);
-        client.settings()->setComposerCompact(true);
-        QCOMPARE(client.settings()->composerCompact(), true);
+        QCOMPARE(client.settings()->composerToolsOnTop(), false);
+        client.settings()->setComposerToolsOnTop(true);
+        QCOMPARE(client.settings()->composerToolsOnTop(), true);
+        client.settings()->setComposerToolsOnTop(false);
+        QCOMPARE(client.settings()->composerToolsOnTop(), false);
 
         QQmlEngine engine;
         engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
@@ -131,26 +148,26 @@ private slots:
         QVERIFY(tabItem != nullptr);
         tabItem->setWidth(520);
 
-        auto* compactOpt = tabItem->findChild<QQuickItem*>(QStringLiteral("composerCompactOption"));
-        auto* classicOpt = tabItem->findChild<QQuickItem*>(QStringLiteral("composerClassicOption"));
-        QVERIFY(compactOpt != nullptr && classicOpt != nullptr);
-        QCOMPARE(compactOpt->property("selected").toBool(), true);
-        QCOMPARE(classicOpt->property("selected").toBool(), false);
+        auto* buttonOpt = tabItem->findChild<QQuickItem*>(QStringLiteral("composerToolsButtonOption"));
+        auto* topOpt = tabItem->findChild<QQuickItem*>(QStringLiteral("composerToolsTopOption"));
+        QVERIFY(buttonOpt != nullptr && topOpt != nullptr);
+        QCOMPARE(buttonOpt->property("selected").toBool(), true);
+        QCOMPARE(topOpt->property("selected").toBool(), false);
 
         auto* previewBar = tabItem->findChild<QQuickItem*>(QStringLiteral("chatPreviewComposer"));
         QVERIFY(previewBar != nullptr);
-        const qreal compactHeight = previewBar->height();
+        const qreal oneRowHeight = previewBar->height();
 
-        QMetaObject::invokeMethod(classicOpt, "chosen");
-        QCOMPARE(client.settings()->composerCompact(), false);
-        QVERIFY(previewBar->height() > compactHeight);
-        QCOMPARE(compactOpt->property("selected").toBool(), false);
-        QCOMPARE(classicOpt->property("selected").toBool(), true);
+        QMetaObject::invokeMethod(topOpt, "chosen");
+        QCOMPARE(client.settings()->composerToolsOnTop(), true);
+        QVERIFY(previewBar->height() > oneRowHeight);
+        QCOMPARE(buttonOpt->property("selected").toBool(), false);
+        QCOMPARE(topOpt->property("selected").toBool(), true);
 
-        QMetaObject::invokeMethod(compactOpt, "chosen");
-        QCOMPARE(client.settings()->composerCompact(), true);
-        QCOMPARE(compactOpt->property("selected").toBool(), true);
-        QCOMPARE(classicOpt->property("selected").toBool(), false);
+        QMetaObject::invokeMethod(buttonOpt, "chosen");
+        QCOMPARE(client.settings()->composerToolsOnTop(), false);
+        QCOMPARE(buttonOpt->property("selected").toBool(), true);
+        QCOMPARE(topOpt->property("selected").toBool(), false);
 
         const auto checkOptionPair = [tabItem](const QString& firstName, const QString& secondName) {
             auto* first = tabItem->findChild<QQuickItem*>(firstName);
@@ -804,16 +821,16 @@ private slots:
             for (int i = 1; i <= count; ++i) out << QStringLiteral("line %1").arg(i);
             return out.join(QLatin1Char('\n'));
         };
-        const bool initialCompact = client.settings()->composerCompact();
+        const bool initialOnTop = client.settings()->composerToolsOnTop();
         ulong stamp = 5000;
-        for (const bool compact : {true, false}) {
-            client.settings()->setComposerCompact(compact);
+        for (const bool onTop : {false, true}) {
+            client.settings()->setComposerToolsOnTop(onTop);
             input->setProperty("text", lines(9));
             TestSupport::waitForUiSettled(window, 300);
             const double content = input->property("contentHeight").toDouble();
             const double nineLines = flick->height();
             QVERIFY2(nineLines >= content - 0.5 && nineLines < content + content / 18,
-                     qPrintable(QStringLiteral("compact %1: view %2, nine lines %3").arg(compact).arg(nineLines).arg(content)));
+                     qPrintable(QStringLiteral("tools on top %1: view %2, nine lines %3").arg(onTop).arg(nineLines).arg(content)));
             QVERIFY(!bar->property("visible").toBool());
 
             input->setProperty("text", lines(30));
@@ -825,8 +842,8 @@ private slots:
                                     .arg(bar->property("size").toDouble()).arg(flick->height())
                                     .arg(flick->property("contentHeight").toDouble()).arg(input->property("contentHeight").toDouble())
                                     .arg(input->height()).arg(input->property("lineCount").toInt())));
-            window->grabWindow().save(compact ? ZALOS_BUILD_DIR "/test_chat_composer_scroll_compact.png"
-                                              : ZALOS_BUILD_DIR "/test_chat_composer_scroll_classic.png");
+            window->grabWindow().save(onTop ? ZALOS_BUILD_DIR "/test_chat_composer_scroll_top.png"
+                                            : ZALOS_BUILD_DIR "/test_chat_composer_scroll_button.png");
 
             input->setProperty("cursorPosition", 0);
             QTRY_VERIFY_WITH_TIMEOUT(flick->property("contentY").toDouble() < 1.0, 1000);
@@ -844,7 +861,7 @@ private slots:
             TestSupport::waitForUiSettled(window, 300);
             QVERIFY(flick->property("contentY").toDouble() < 1.0);
         }
-        client.settings()->setComposerCompact(initialCompact);
+        client.settings()->setComposerToolsOnTop(initialOnTop);
     }
 
     void testCreateNoteFromComposerMenu() {

@@ -6,6 +6,11 @@ import Zalos
 ColumnLayout {
     spacing: 14
 
+    SettingsSectionTitle {
+        objectName: "settingsPageTitle"
+        text: I18n.t("Hội thoại", "Conversations")
+    }
+
     SettingsRow {
         objectName: "convLabelStyleRow"
         title: I18n.t("Hiển thị thẻ phân loại", "Show label tags")

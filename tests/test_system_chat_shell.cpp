@@ -61,7 +61,7 @@ private slots:
 
     void testAuthenticUserAccountSessionAndResponsiveLayout() {
         ZaloClient client;
-        client.settings()->setComposerCompact(false);
+        client.settings()->setComposerToolsOnTop(true);
 
         client.logout();
         QCOMPARE(client.isLoggedIn(), false);
@@ -173,9 +173,19 @@ private slots:
         QVERIFY2(openItems > closedItems + 50, "settings must be created on open");
         QVERIFY2(itemCount() < openItems, "settings must be destroyed on close");
         window->resize(1040, 760);
-        for (const QString& tab : {QStringLiteral("general"), QStringLiteral("data"), QStringLiteral("about"), QStringLiteral("chat")}) {
+        const QHash<QString, QStringList> pageTitles{
+            {QStringLiteral("general"), {QStringLiteral("Cài đặt chung"), QStringLiteral("General")}},
+            {QStringLiteral("conversations"), {QStringLiteral("Hội thoại"), QStringLiteral("Conversations")}},
+            {QStringLiteral("about"), {QStringLiteral("Về ứng dụng"), QStringLiteral("About")}}};
+        for (const QString& tab : {QStringLiteral("general"), QStringLiteral("conversations"), QStringLiteral("data"),
+                                   QStringLiteral("about"), QStringLiteral("chat")}) {
             client.openSettings(tab);
             TestSupport::waitForUiSettled(window, 400);
+            if (pageTitles.contains(tab)) {
+                auto* title = window->findChild<QQuickItem*>(QStringLiteral("settingsPageTitle"));
+                QVERIFY2(title != nullptr && title->isVisible(), qPrintable(tab));
+                QVERIFY2(pageTitles.value(tab).contains(title->property("text").toString()), qPrintable(tab));
+            }
             window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_%1.png").arg(tab));
             client.ui()->setShowSettingsModal(false);
             QTest::qWait(100);
@@ -583,7 +593,7 @@ private slots:
             QVERIFY2(formatBar->height() >= 30, qPrintable(QString::number(formatBar->height())));
             auto composer = window->findChild<QQuickItem*>("composerBox");
             QVERIFY(composer != nullptr);
-            QVERIFY2(composer->height() >= 32 + 1 + 34 + 2 * 18 + 32, qPrintable(QString::number(composer->height())));
+            QVERIFY2(composer->height() >= 32 + 34 + 36, qPrintable(QString::number(composer->height())));
             window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_rtf_toolbar.png");
 
             QVERIFY(window->findChild<QQuickItem*>("formatToolbarClose") != nullptr);
@@ -591,8 +601,26 @@ private slots:
             chatArea->setProperty("isFormattingActive", false);
             QTRY_VERIFY(window->findChild<QQuickItem*>("formatToolbarClose") == nullptr);
 
-            client.settings()->setComposerCompact(true);
             TestSupport::waitForUiSettled(window, 250);
+            auto toolbar = window->findChild<QQuickItem*>("composerToolbar");
+            auto leftButton = window->findChild<QQuickItem*>("composerAttachButton");
+            auto emojiButton = window->findChild<QQuickItem*>("composerEmojiButton");
+            auto field = window->findChild<QQuickItem*>("msgInput");
+            QVERIFY(toolbar != nullptr && leftButton != nullptr && emojiButton != nullptr && field != nullptr);
+            QVERIFY(toolbar->isVisible() && !leftButton->isVisible() && emojiButton->isVisible());
+            QVERIFY(toolbar->mapToScene(QPointF(0, toolbar->height())).y() <= field->mapToScene(QPointF(0, 0)).y());
+            QVERIFY(toolbar->mapToScene(QPointF(0, toolbar->height())).y() <= emojiButton->mapToScene(QPointF(0, 0)).y() + 1);
+            const qreal emojiX = emojiButton->mapToScene(QPointF(0, 0)).x();
+            const qreal topHeight = composer->height();
+            themeMgr.setThemeMode(0);
+            TestSupport::waitForUiSettled(window, 250);
+            window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_composer_tools_top.png");
+
+            client.settings()->setComposerToolsOnTop(false);
+            TestSupport::waitForUiSettled(window, 250);
+            QVERIFY(window->findChild<QQuickItem*>("composerToolbar") == nullptr);
+            QVERIFY(composer->height() < topHeight);
+            QCOMPARE(emojiButton->mapToScene(QPointF(0, 0)).x(), emojiX);
             auto compactBox = window->findChild<QQuickItem*>("composerBox");
             QVERIFY(compactBox != nullptr);
             QVERIFY2(compactBox->height() <= 64, qPrintable(QString::number(compactBox->height())));
@@ -621,7 +649,7 @@ private slots:
             QTest::qWait(100);
             themeMgr.setThemeMode(0);
             QTest::qWait(150);
-            client.settings()->setComposerCompact(false);
+            client.settings()->setComposerToolsOnTop(true);
             QTest::qWait(100);
 
             themeMgr.setThemeMode(0);

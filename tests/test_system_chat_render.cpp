@@ -66,13 +66,13 @@ private slots:
         QCOMPARE(find(QStringLiteral("chatLookTitle"))->property("text").toString(), QStringLiteral("Giao diện trò chuyện"));
         QVERIFY(sceneY(QStringLiteral("chatPreview")) > sceneY(QStringLiteral("chatLookTitle")));
         QVERIFY(sceneY(QStringLiteral("chatPreview")) < sceneY(QStringLiteral("chatBackgroundRow")));
-        QCOMPARE(find(QStringLiteral("composerCompactOption"))->width(), none->width());
+        QCOMPARE(find(QStringLiteral("composerToolsButtonOption"))->width(), none->width());
         const auto rightEdge = [&find](const QString& name) {
             QQuickItem* item = find(name);
             return item != nullptr ? item->mapToScene(QPointF(item->width(), 0)).x() : -1.0;
         };
         const qreal tileRight = rightEdge(QStringLiteral("backgroundCustomOption"));
-        for (const auto* name : {"composerClassicOption", "ownSideLeftOption", "sendKeyCtrlEnterOption", "mapProviderCombo", "translationCombo"})
+        for (const auto* name : {"composerToolsTopOption", "ownSideLeftOption", "sendKeyCtrlEnterOption", "mapProviderCombo", "translationCombo"})
             QVERIFY2(qAbs(rightEdge(QString::fromLatin1(name)) - tileRight) <= 1.0, name);
         const auto checkGroup = [&find](const char* group, std::initializer_list<const char*> names) {
             QQuickItem* card = find(QString::fromLatin1(group));
@@ -83,7 +83,7 @@ private slots:
             }
         };
         checkGroup("chatLookGroup", {"chatBackgroundRow", "backgroundImageRow", "backgroundOpacityRow", "messageLayoutRow",
-                                     "composerStyleRow", "defaultReactionRow"});
+                                     "composerToolsRow", "defaultReactionRow"});
         checkGroup("chatOptionsGroup", {"sendKeyRow", "mapProviderRow", "translationRow"});
         for (const auto* name : {"ownSideRightOption", "ownSideLeftOption", "sendKeyEnterOption", "sendKeyCtrlEnterOption"})
             QVERIFY2(find(QString::fromLatin1(name))->width() >= 80, name);
@@ -117,14 +117,16 @@ private slots:
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_chat_one_column.png"));
         client.settings()->setOwnMessageSide(savedSide);
 
-        const bool savedCompact = client.settings()->composerCompact();
-        client.settings()->setComposerCompact(true);
-        const qreal compactHeight = find(QStringLiteral("chatPreviewComposer"))->height();
-        client.settings()->setComposerCompact(false);
-        QVERIFY(find(QStringLiteral("chatPreviewComposer"))->height() > compactHeight);
+        const bool savedOnTop = client.settings()->composerToolsOnTop();
+        client.settings()->setComposerToolsOnTop(false);
+        const qreal oneRowHeight = find(QStringLiteral("chatPreviewComposer"))->height();
+        QVERIFY(!find(QStringLiteral("chatPreviewTools"))->isVisible());
+        client.settings()->setComposerToolsOnTop(true);
+        QVERIFY(find(QStringLiteral("chatPreviewComposer"))->height() > oneRowHeight);
+        QVERIFY(find(QStringLiteral("chatPreviewTools"))->isVisible());
         TestSupport::waitForUiSettled(window, 300);
-        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_chat_classic.png"));
-        client.settings()->setComposerCompact(savedCompact);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_chat_tools_top.png"));
+        client.settings()->setComposerToolsOnTop(savedOnTop);
 
         QQuickItem* languages = find(QStringLiteral("translationCombo"));
         for (QQuickItem* item = languages->parentItem(); item != nullptr; item = item->parentItem()) {
@@ -870,7 +872,7 @@ private slots:
         ZaloClient client;
         ThemeManager themeMgr;
         SystemTrayController trayCtrl;
-        client.settings()->setComposerCompact(false);
+        client.settings()->setComposerToolsOnTop(true);
         client.setLoggedInForTesting(true);
         QImage pic(480, 640, QImage::Format_RGB32);
         pic.fill(qRgb(90, 120, 160));
@@ -1031,19 +1033,13 @@ private slots:
         client.ui()->setShowSettingsModal(false);
         QTest::qWait(100);
         {
-            auto* stickerBtn = window->findChild<QQuickItem*>("composerStickerButton");
             auto* emojiBtn = window->findChild<QQuickItem*>("composerEmojiButton");
-            QVERIFY(stickerBtn != nullptr);
-            QVERIFY(emojiBtn != nullptr);
+            QVERIFY(emojiBtn != nullptr && emojiBtn->isVisible());
             QMetaObject::invokeMethod(chatArea, "openEmojiPicker", Q_ARG(int, 1));
             QTRY_VERIFY(chatArea->property("emojiPickerOpen").toBool());
             QCOMPARE(chatArea->property("emojiPickerTab").toInt(), 1);
             QMetaObject::invokeMethod(chatArea, "openEmojiPicker", Q_ARG(int, 0));
             QCOMPARE(chatArea->property("emojiPickerTab").toInt(), 0);
-            auto* gifBtn = window->findChild<QQuickItem*>("composerGifButton");
-            QVERIFY(gifBtn != nullptr);
-            QVERIFY(emojiBtn->mapToScene(QPointF(0, 0)).x() < stickerBtn->mapToScene(QPointF(0, 0)).x());
-            QVERIFY(stickerBtn->mapToScene(QPointF(0, 0)).x() < gifBtn->mapToScene(QPointF(0, 0)).x());
             QMetaObject::invokeMethod(chatArea, "openEmojiPicker", Q_ARG(int, 2));
             QCOMPARE(chatArea->property("emojiPickerTab").toInt(), 2);
             chatArea->setProperty("emojiPickerOpen", false);
@@ -1123,7 +1119,7 @@ private slots:
         ZaloClient client;
         ThemeManager themeMgr;
         SystemTrayController trayCtrl;
-        client.settings()->setComposerCompact(false);
+        client.settings()->setComposerToolsOnTop(true);
         client.setLoggedInForTesting(true);
         const qint64 base = QDateTime::currentMSecsSinceEpoch() - 200LL * 60000;
         const auto threadMessages = [base](int firstId, const QString& peer) {

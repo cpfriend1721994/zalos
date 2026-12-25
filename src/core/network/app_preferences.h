@@ -34,7 +34,7 @@ class AppPreferences : public QObject {
     Q_PROPERTY(QString labelFolderBadge READ labelFolderBadge WRITE setLabelFolderBadge NOTIFY labelFolderBadgeChanged FINAL)
     Q_PROPERTY(bool labelFolderShowCount READ labelFolderShowCount WRITE setLabelFolderShowCount NOTIFY labelFolderShowCountChanged FINAL)
     Q_PROPERTY(QString conversationLabelStyle READ conversationLabelStyle WRITE setConversationLabelStyle NOTIFY conversationLabelStyleChanged FINAL)
-    Q_PROPERTY(bool composerCompact READ composerCompact WRITE setComposerCompact NOTIFY composerCompactChanged FINAL)
+    Q_PROPERTY(bool composerToolsOnTop READ composerToolsOnTop WRITE setComposerToolsOnTop NOTIFY composerToolsOnTopChanged FINAL)
     Q_PROPERTY(QString sendKey READ sendKey WRITE setSendKey NOTIFY sendKeyChanged FINAL)
     Q_PROPERTY(QString mapProvider READ mapProvider WRITE setMapProvider NOTIFY mapProviderChanged FINAL)
     Q_PROPERTY(bool showBusinessButton READ showBusinessButton WRITE setShowBusinessButton NOTIFY showBusinessButtonChanged FINAL)
@@ -96,8 +96,8 @@ public:
     void setLabelFolderShowCount(bool value);
     QString conversationLabelStyle() const { return m_conversationLabelStyle; }
     void setConversationLabelStyle(const QString& value);
-    bool composerCompact() const { return m_composerCompact; }
-    void setComposerCompact(bool value);
+    bool composerToolsOnTop() const { return m_composerToolsOnTop; }
+    void setComposerToolsOnTop(bool value);
     QString sendKey() const { return m_sendKey; }
     void setSendKey(const QString& value);
     QString mapProvider() const { return m_mapProvider; }
@@ -163,7 +163,7 @@ signals:
     void labelFolderBadgeChanged();
     void labelFolderShowCountChanged();
     void conversationLabelStyleChanged();
-    void composerCompactChanged();
+    void composerToolsOnTopChanged();
     void sendKeyChanged();
     void mapProviderChanged();
     void showBusinessButtonChanged();
@@ -205,7 +205,7 @@ private:
     QString m_labelFolderBadge{QStringLiteral("tag")};
     bool m_labelFolderShowCount{false};
     QString m_conversationLabelStyle{QStringLiteral("icon")};
-    bool m_composerCompact{true};
+    bool m_composerToolsOnTop{false};
     QString m_sendKey{QStringLiteral("enter")};
     QString m_mapProvider{QStringLiteral("google")};
     bool m_showBusinessButton{true};

@@ -91,11 +91,10 @@ Rectangle {
     readonly property real chatColumnWidth: width - (ZaloClient.ui.showConversationInfo && !root.infoOverlay ? root.infoPanelWidth : 0)
     readonly property bool headerSearchOverflow: root.chatColumnWidth < Theme.dp(420)
     readonly property bool headerOverflow: root.compactWindow || root.headerSearchOverflow
-    readonly property bool composerOverflow: root.chatColumnWidth < Theme.dp(ZaloClient.currentConversationIsGroup ? 600 : 520)
+    readonly property bool composerOverflow: root.chatColumnWidth < Theme.dp(ZaloClient.currentConversationIsGroup ? 470 : 400)
     readonly property int composerLineHeight: Math.ceil(composerMetrics.height)
-    readonly property real composerMinTextHeight: composerLineHeight * 2 + Theme.dp(16)
     readonly property real composerOneLineHeight: Math.round((composerLineHeight + Theme.dp(16)) * 1.1)
-    readonly property bool composerCompact: ZaloClient.settings.composerCompact
+    readonly property bool composerToolsOnTop: ZaloClient.settings.composerToolsOnTop
     readonly property bool hasComposerDraft: !TextUtils.isBlank(msgInput.text) || !TextUtils.isBlank(msgInput.preeditText) || draftAttachments.count > 0
     readonly property real composerMaxTextHeight: composerLineHeight * (root.shortWindow ? 4 : 9) + Theme.dp(16)
     TextMetrics {
@@ -267,7 +266,7 @@ Rectangle {
         return root.mapFromItem(item, x, y);
     }
     function placeComposerMore(menu: ComposerMoreMenu, anchor: Item): void {
-        if (root.composerCompact || !anchor || !anchor.visible) return;
+        if (!root.composerToolsOnTop || !anchor || !anchor.visible) return;
         const px = PopupPlacement.mapX(anchor, root, 0, 0);
         const py = PopupPlacement.mapY(anchor, root, 0, 0);
         const h = Math.max(menu.height, menu.implicitHeight);
@@ -1165,10 +1164,10 @@ Rectangle {
             objectName: "composerBox"
             visible: ZaloClient.composerLockReason === "" && !selection.selectionMode
             Layout.fillWidth: true
-            readonly property real textAreaHeight: Math.max(root.composerCompact ? root.composerOneLineHeight : root.composerMinTextHeight,
+            readonly property real textAreaHeight: Math.max(root.composerOneLineHeight,
                                                             Math.min(root.composerMaxTextHeight, msgInput.contentHeight + Theme.dp(16)))
             readonly property real barsHeight: (root.isFormattingActive ? Theme.dp(34) : 0) + (ZaloClient.composerUrgency > 0 ? Theme.dp(26) : 0) + (bankChipBar.visible ? bankChipBar.implicitHeight + Theme.dp(4) : 0)
-            readonly property real calculatedHeight: root.composerCompact ? barsHeight + textAreaHeight + Theme.dp(4) : Theme.dp(32) + 1 + barsHeight + textAreaHeight + Theme.dp(32)
+            readonly property real calculatedHeight: (root.composerToolsOnTop ? Theme.dp(32) : 0) + barsHeight + textAreaHeight + Theme.dp(4)
             height: calculatedHeight
             implicitHeight: calculatedHeight
             Layout.preferredHeight: calculatedHeight
@@ -1190,24 +1189,18 @@ Rectangle {
                 spacing: 0
 
                 Loader {
-                    active: !root.composerCompact
+                    active: root.composerToolsOnTop
                     visible: active
                     Layout.fillWidth: true
                     Layout.preferredHeight: Theme.dp(32)
                     sourceComponent: ChatComposerToolbar {
                         overflow: root.composerOverflow
-                        emojiPickerOpen: root.emojiPickerOpen
-                        emojiPickerTab: root.emojiPickerTab
                         formattingActive: root.isFormattingActive
                         moreMenuOpen: root.composerMoreMenuItem !== null && root.composerMoreMenuItem.opened
-                        onEmojiPickerRequested: function(tab: int): void { root.openEmojiPicker(tab); }
                         onImageRequested: imageFileDialog.open()
                         onFileRequested: documentFileDialog.open()
-                        onMentionRequested: {
-                            msgInput.forceActiveFocus();
-                            msgInput.insert(msgInput.cursorPosition, "@");
-                        }
                         onReminderRequested: root.openReminder()
+                        onNoteRequested: root.openCreateNote()
                         onQuickMessageRequested: root.openQuickMessage()
                         onDoodleRequested: root.openDrawing()
                         onFormattingToggled: root.isFormattingActive = !root.isFormattingActive
@@ -1270,13 +1263,13 @@ Rectangle {
                         ZIconButton {
                             id: attachButton
                             objectName: "composerAttachButton"
-                            visible: root.composerCompact
+                            visible: !root.composerToolsOnTop
                             Layout.alignment: Qt.AlignVCenter
                             Layout.leftMargin: Theme.dp(6)
                             iconName: "more_horiz"
                             iconFilled: false
                             onHoveredChanged: {
-                                if (hovered && root.composerCompact && !(root.composerMoreMenuItem && root.composerMoreMenuItem.opened)) root.openComposerMore(attachButton);
+                                if (hovered && !(root.composerMoreMenuItem && root.composerMoreMenuItem.opened)) root.openComposerMore(attachButton);
                                 else if (!hovered && root.composerMoreMenuItem) root.composerMoreMenuItem.scheduleClose();
                             }
                             onClicked: root.openComposerMore(attachButton)
@@ -1299,7 +1292,7 @@ Rectangle {
                         }
 
                         Text {
-                            visible: root.composerCompact && msgInput.length === 0 && msgInput.preeditText === ""
+                            visible: msgInput.length === 0 && msgInput.preeditText === ""
                                 && composerLayer.width > composerHintMetrics.advanceWidth + Theme.dp(24)
                             x: flickArea.x
                             y: flickArea.y + msgInput.cursorRectangle.y
@@ -1324,8 +1317,8 @@ Rectangle {
                                 NumberAnimation { target: composerShift; property: "x"; to: -Theme.dp(4); duration: 70 }
                                 NumberAnimation { target: composerShift; property: "x"; to: 0; duration: 60 }
                             }
-                            anchors.topMargin: root.composerCompact ? Math.max(Theme.dp(10), (composerLayer.height - msgInput.contentHeight) / 2) : Theme.dp(6)
-                            anchors.bottomMargin: root.composerCompact ? Math.max(Theme.dp(10), (composerLayer.height - msgInput.contentHeight) / 2) : Theme.dp(10)
+                            anchors.topMargin: Math.max(Theme.dp(10), (composerLayer.height - msgInput.contentHeight) / 2)
+                            anchors.bottomMargin: Math.max(Theme.dp(10), (composerLayer.height - msgInput.contentHeight) / 2)
                             contentWidth: width
                             clip: true
                             contentHeight: msgInput.contentHeight
@@ -1369,10 +1362,6 @@ Rectangle {
                                 onSelectionEndChanged: ZaloClient.composer.refresh(msgInput.selectionStart, msgInput.selectionEnd)
                                 padding: 0
                                 background: null
-                                placeholderText: root.composerCompact
-                                    ? ""
-                                    : I18n.t("Nhập @, tin nhắn tới ", "Type @, message to ") + ZaloClient.currentConversationName
-                                placeholderTextColor: ThemeManager.placeholderColor
 
                                 Keys.onPressed: function(event: KeyEvent): void {
                                     if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_V) {
@@ -1514,34 +1503,18 @@ Rectangle {
                         ZIconButton {
                             id: emojiButton
                             objectName: "composerEmojiButton"
-                            visible: root.composerCompact
                             Layout.alignment: Qt.AlignVCenter
                             iconName: "sticker"
                             onHoveredChanged: {
-                                if (hovered && root.composerCompact && !root.emojiPickerOpen) root.openEmojiPicker(0);
+                                if (hovered && !root.emojiPickerOpen) root.openEmojiPicker(0);
                                 else if (!hovered && root.emojiPickerOpen) emojiLeaveTimer.restart();
                             }
                             onClicked: root.openEmojiPicker(0)
                         }
 
                         ComposerSendButtons {
-                            visible: root.composerCompact
                             Layout.alignment: Qt.AlignVCenter
                             Layout.rightMargin: Theme.dp(6)
-                            hasDraft: root.hasComposerDraft
-                            onSendRequested: root.sendComposer()
-                        }
-                    }
-
-                    Loader {
-                        active: !root.composerCompact
-                        visible: active
-                        Layout.fillWidth: true
-                        Layout.topMargin: 1
-                        Layout.preferredHeight: Theme.dp(32)
-                        sourceComponent: ChatComposerFooter {
-                            hostWidth: root.width
-                            inputEngaged: msgInput.activeFocus || msgInput.text !== "" || msgInput.preeditText !== ""
                             hasDraft: root.hasComposerDraft
                             onSendRequested: root.sendComposer()
                         }
@@ -1642,15 +1615,15 @@ Rectangle {
     Connections {
         target: ZaloClient
         function onUserInputReceived(): void {
-            if (root.emojiPickerOpen && root.composerCompact && !root.emojiSearchFocused()
+            if (root.emojiPickerOpen && !root.emojiSearchFocused()
                     && !(emojiPickerLoader.item && emojiPickerHover.hovered)) root.closeEmojiPicker();
         }
     }
     ZPopup {
         id: emojiPopup
         parent: root
-        x: root.composerCompact ? root.chatColumnWidth - width - Theme.menuGap : Theme.menuGap
-        y: root.composerCompact ? Math.max(16, root.itemTopInRoot(composerBox) - height - Theme.menuGap) : Math.max(16, root.height - composerBox.height - Theme.menuGap - height)
+        x: root.chatColumnWidth - width - Theme.menuGap
+        y: Math.max(16, root.itemTopInRoot(composerBox) - height - Theme.menuGap)
         width: Math.min(Theme.dp(380), root.chatColumnWidth - 32)
         height: Math.min(root.height - 32, Theme.dp(420))
         padding: 0
@@ -1738,7 +1711,7 @@ Rectangle {
     Component {
         id: composerMoreMenuComponent
         ComposerMoreMenu {
-            composerCompact: root.composerCompact
+            toolsOnTop: root.composerToolsOnTop
             composerTop: root.itemTopInRoot(composerBox)
             composerBox: composerBox
             attachHovered: attachButton.hovered

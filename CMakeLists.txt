@@ -538,7 +538,6 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatJumpButtons.qml
         src/qml/chat/ChatAntiPeekingBar.qml
         src/qml/chat/ChatPhoneCardSuggest.qml
-        src/qml/chat/ChatComposerFooter.qml
         src/qml/chat/ChatDraftAttachments.qml
         src/qml/chat/ChatMessageSelection.qml
         src/qml/chat/ChatSuggestPopup.qml
