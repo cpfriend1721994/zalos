@@ -125,7 +125,8 @@ Rectangle {
                             acceptedButtons: Qt.NoButton
                         }
 
-                        ZTip {
+                        ZLazyTip {
+                            host: segment
                             shown: segmentMouse.containsMouse
                             text: usageCard.labelFor(segment.itemKey) + " · " + ZaloClient.storage.formatBytes(segment.itemBytes)
                                   + " · " + segment.itemFiles + I18n.t(" tệp", " files")

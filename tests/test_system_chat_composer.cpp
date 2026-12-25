@@ -2,6 +2,8 @@
 #include "core/network/gif_library.h"
 #include "core/network/message_translator.h"
 #include "core/views/conversation_info_view.h"
+#include "core/views/media_views.h"
+#include <QImageReader>
 
 class MentionRosterStub : public QObject {
     Q_OBJECT
@@ -893,6 +895,155 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(chatArea, "openComposerMore", Q_ARG(QQuickItem*, chatArea)));
         QTRY_VERIFY_WITH_TIMEOUT(menu->property("opened").toBool(), 2000);
         QVERIFY(!noteRow->property("visible").toBool());
+    }
+
+    void testEditMenuBuiltOnFirstRightClick() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setUserForTesting(QStringLiteral("u-menu"), QStringLiteral("Fixture Menu"), QString());
+        client.selectConversation(QStringLiteral("u-menu"), QStringLiteral("Fixture Menu"), QString());
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        QQuickItem* input = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((input = window->findChild<QQuickItem*>(QStringLiteral("msgInput"))) != nullptr, 3000);
+        TestSupport::waitForUiSettled(window, 300);
+        QVERIFY(window->findChild<QObject*>(QStringLiteral("editMenu")) == nullptr);
+
+        const QPointF center = input->mapToScene(QPointF(input->width() / 2, input->height() / 2));
+        QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, center.toPoint());
+        QObject* menu = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((menu = window->findChild<QObject*>(QStringLiteral("editMenu"))) != nullptr, 2000);
+        QTRY_VERIFY_WITH_TIMEOUT(menu->property("opened").toBool(), 2000);
+        QVERIFY(window->findChild<QObject*>(QStringLiteral("editMenuFormatSubmenu")) == nullptr);
+
+        QVERIFY(QMetaObject::invokeMethod(menu, "openFormatSubMenu"));
+        QObject* submenu = window->findChild<QObject*>(QStringLiteral("editMenuFormatSubmenu"));
+        QVERIFY(submenu != nullptr);
+        QTRY_VERIFY_WITH_TIMEOUT(submenu->property("opened").toBool(), 2000);
+    }
+
+    void testDraftPictureViewerReplacesDrawnDraft() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const auto picture = [&dir](const QString& name, const QColor& color) {
+            QImage image(120, 80, QImage::Format_RGB32);
+            image.fill(color);
+            const QString path = dir.filePath(name);
+            return image.save(path, "PNG") ? path : QString();
+        };
+        const QString original = picture(QStringLiteral("original.png"), Qt::red);
+        const QString drawn = picture(QStringLiteral("drawn.png"), Qt::blue);
+        const QString doodle = picture(QStringLiteral("doodle.png"), Qt::green);
+        QVERIFY(!original.isEmpty() && !drawn.isEmpty() && !doodle.isEmpty());
+
+        ZaloClient client;
+        ThemeManager themeMgr;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setUserForTesting(QStringLiteral("u-draft"), QStringLiteral("Fixture Draft"), QString());
+        client.selectConversation(QStringLiteral("u-draft"), QStringLiteral("Fixture Draft"), QString());
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        QTRY_VERIFY_WITH_TIMEOUT(window->findChild<QQuickItem*>(QStringLiteral("msgInput")) != nullptr, 3000);
+        auto* viewer = engine.singletonInstance<Zalos::Core::Views::ImageViewerState*>("Zalos", "ImageViewerState");
+        QVERIFY(viewer != nullptr);
+
+        const auto chips = [window]() {
+            QList<QQuickItem*> found;
+            QList<QQuickItem*> queue{window->contentItem()};
+            while (!queue.isEmpty()) {
+                QQuickItem* item = queue.takeFirst();
+                if (item->objectName() == QLatin1String("draftViewArea") && item->isVisible()) found.append(item->parentItem());
+                queue.append(item->childItems());
+            }
+            return found;
+        };
+        const auto click = [window](QQuickItem* item) {
+            const QPointF center = item->mapToScene(QPointF(item->width() / 2, item->height() / 2));
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, center.toPoint());
+        };
+
+        emit client.clipboardAttachmentsReady(QVariantList{client.fileInfoForUrl(original)});
+        QTRY_COMPARE_WITH_TIMEOUT(chips().size(), 1, 2000);
+        TestSupport::waitForUiSettled(window, 300);
+        click(chips().first());
+        QTRY_VERIFY_WITH_TIMEOUT(viewer->isOpen(), 2000);
+        QCOMPARE(viewer->currentUrl(), QUrl::fromLocalFile(original).toString());
+        QCOMPARE(viewer->draftUrl(), viewer->currentUrl());
+        QCOMPARE(viewer->count(), 1);
+        QVERIFY(!viewer->composing());
+
+        emit viewer->drawingReady(drawn);
+        viewer->close();
+        QVERIFY(viewer->draftUrl().isEmpty());
+        TestSupport::waitForUiSettled(window, 300);
+        QTRY_COMPARE_WITH_TIMEOUT(chips().size(), 1, 2000);
+        QCOMPARE(chips().first()->property("url").toString(), QUrl::fromLocalFile(drawn).toString());
+
+        viewer->openDrawing(QUrl::fromLocalFile(doodle).toString());
+        QVERIFY(viewer->draftUrl().isEmpty());
+        emit viewer->drawingReady(doodle);
+        viewer->close();
+        TestSupport::waitForUiSettled(window, 300);
+        QTRY_COMPARE_WITH_TIMEOUT(chips().size(), 2, 2000);
+
+        QQuickItem* badge = nullptr;
+        for (QQuickItem* child : chips().first()->childItems()) {
+            if (child->objectName() == QLatin1String("draftRemoveBadge")) badge = child;
+        }
+        QVERIFY(badge != nullptr);
+        click(badge);
+        QTRY_COMPARE_WITH_TIMEOUT(chips().size(), 1, 2000);
+        QVERIFY(!viewer->isOpen());
+
+        const QString turned = dir.filePath(QStringLiteral("turned.jpg"));
+        {
+            QImage wide(120, 80, QImage::Format_RGB32);
+            wide.fill(Qt::yellow);
+            QByteArray jpeg;
+            QBuffer buffer(&jpeg);
+            QVERIFY(buffer.open(QIODevice::WriteOnly));
+            QVERIFY(wide.save(&buffer, "JPG"));
+            jpeg.insert(2, QByteArray::fromHex("ffe100224578696600004949"
+                                               "2a000800000001001201030001000000"
+                                               "0600000000000000"));
+            QFile out(turned);
+            QVERIFY(out.open(QIODevice::WriteOnly));
+            QCOMPARE(out.write(jpeg), jpeg.size());
+        }
+        QCOMPARE(QImageReader(turned).transformation(), QImageIOHandler::TransformationRotate90);
+        viewer->showDraft(QUrl::fromLocalFile(turned).toString());
+        QQuickItem* still = nullptr;
+        QList<QQuickItem*> queue{window->contentItem()};
+        while (!queue.isEmpty() && !still) {
+            QQuickItem* item = queue.takeFirst();
+            if (item->objectName() == QLatin1String("viewerStillPhoto")) still = item;
+            queue.append(item->childItems());
+        }
+        QVERIFY(still != nullptr);
+        QTRY_VERIFY_WITH_TIMEOUT(still->property("paintedWidth").toReal() > 0, 2000);
+        QVERIFY(still->property("paintedHeight").toReal() > still->property("paintedWidth").toReal());
+        viewer->close();
     }
 
     void testRtfAndComposerStyledText() {

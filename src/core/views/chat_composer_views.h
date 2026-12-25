@@ -28,6 +28,7 @@ public:
 
     Q_INVOKABLE void addRow(const QVariantMap& row);
     Q_INVOKABLE void addRows(const QVariantList& rows);
+    Q_INVOKABLE void putRow(const QVariantMap& row, const QString& replacedUrl);
     Q_INVOKABLE void removeAt(int index);
     Q_INVOKABLE void clear();
     Q_INVOKABLE QString urlAt(int index) const;
@@ -46,8 +47,8 @@ private:
         bool isVideo{false};
         qint64 size{0};
     };
-    bool containsUrl(const QString& url) const;
-    void appendEntry(const QVariantMap& row);
+    int indexOfUrl(const QString& url) const;
+    static Entry entryOf(const QVariantMap& row);
 
     QList<Entry> m_items;
 };

@@ -68,6 +68,25 @@ namespace {
 
 constexpr qint64 kReadPointMaxWaitMs = 15000;
 
+int leadingSpaces(const QString& text) {
+    int lead = 0;
+    while (lead < text.size() && text.at(lead).isSpace()) ++lead;
+    return lead;
+}
+
+QJsonArray composerMentions(const QVariantList& mentionList, int lead, qsizetype length) {
+    QJsonArray mentions;
+    for (const QVariant& v : mentionList) {
+        const QVariantMap m = v.toMap();
+        const QString uid = m.value("uid").toString();
+        const int pos = m.value("pos").toInt() - lead;
+        const int len = m.value("len").toInt();
+        if (uid.isEmpty() || pos < 0 || len <= 0 || pos + len > length) continue;
+        mentions.append(QJsonObject{{"uid", uid}, {"pos", pos}, {"len", len}});
+    }
+    return mentions;
+}
+
 }
 
 
@@ -631,17 +650,8 @@ bool ZaloClient::sendComposedMessage(const QString& text, const QVariantList& me
         noticeTextTooLong();
         return false;
     }
-    int lead = 0;
-    while (lead < text.size() && text.at(lead).isSpace()) ++lead;
-    QJsonArray mentions;
-    for (const QVariant& v : mentionList) {
-        const QVariantMap m = v.toMap();
-        const QString uid = m.value("uid").toString();
-        const int pos = m.value("pos").toInt() - lead;
-        const int len = m.value("len").toInt();
-        if (uid.isEmpty() || pos < 0 || len <= 0 || pos + len > cleanText.size()) continue;
-        mentions.append(QJsonObject{{"uid", uid}, {"pos", pos}, {"len", len}});
-    }
+    const int lead = leadingSpaces(text);
+    const QJsonArray mentions = composerMentions(mentionList, lead, cleanText.size());
 
     QJsonArray styles;
     for (const QVariant& v : styleList) {
@@ -658,6 +668,13 @@ bool ZaloClient::sendComposedMessage(const QString& text, const QVariantList& me
     const QJsonObject quoted = m_replyTarget.isEmpty() ? QJsonObject()
                                                        : rawMessage(m_replyTarget.value("id").toString());
     return sendTextTo(m_currentConvId, currentConversationIsGroup(), cleanText, mentions, quoted, styles);
+}
+
+void ZaloClient::sendCaptionedPhoto(const QString& fileUrlOrPath, const QString& text, const QVariantList& mentionList) {
+    if (m_currentConvId.isEmpty()) return;
+    const QString caption = text.trimmed();
+    sendFileToWithAlbum(m_currentConvId, currentConversationIsGroup(), fileUrlOrPath, caption, QJsonObject(),
+                        composerMentions(mentionList, leadingSpaces(text), caption.size()));
 }
 
 bool ZaloClient::textFitsOneMessage(const QString& text, const QVariantList& styles) const {

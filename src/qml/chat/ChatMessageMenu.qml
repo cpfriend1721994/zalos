@@ -234,6 +234,13 @@ ZPopupMenu {
             onTriggered: { ZaloClient.openForwardModal(messageMenu.msgId, messageMenu.messageText); messageMenu.close(); }
         }
         ZMenuRow {
+            objectName: "menuForwardAlbumRow"
+            visible: messageMenu.canForward && messageMenu.messageType === "image" && messageMenu.albumCount > 1
+            icon: "forward"
+            label: I18n.t("Chuyển tiếp tất cả " + messageMenu.albumCount + " ảnh", "Forward all " + messageMenu.albumCount + " pictures")
+            onTriggered: { ZaloClient.openForwardAlbum(messageMenu.msgId, messageMenu.messageText); messageMenu.close(); }
+        }
+        ZMenuRow {
             objectName: "menuSaveToDocsRow"
             visible: messageMenu.canForward && ZaloClient.myCloudId !== ""
                      && ZaloClient.currentConversationId !== ZaloClient.myCloudId

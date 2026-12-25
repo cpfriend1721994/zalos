@@ -99,6 +99,8 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %changelog
 * Fri Dec 25 2026 Zalos Team <dev@zalos.local> - 1.7.3-1
 - Show who reacted in a small menu right above the reactions, on hover or click.
+- Forward a whole album; view and draw on a waiting picture before sending.
+- Keep tags in single photo captions; less memory in open chats.
 
 * Thu Dec 24 2026 Zalos Team <dev@zalos.local> - 1.7.2-1
 - Translate photo captions, video captions and link messages.

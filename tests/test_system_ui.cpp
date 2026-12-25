@@ -70,6 +70,44 @@ private slots:
             QVERIFY2(window->findChild<QObject*>(QLatin1String(name)) == nullptr, name);
     }
 
+    void testOpenChatObjectCount() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setInterfaceScalePercent(100);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        TestSupport::waitForUiSettled(window, 500);
+        const auto total = [window] { return int(window->findChildren<QObject*>().size()); };
+        int before = total();
+        client.selectConversation(QStringLiteral("u-gallery"), QStringLiteral("Fixture Gallery"), QString());
+        TestSupport::waitForUiSettled(window, 800);
+        const int chat = total() - before;
+        before = total();
+        client.ui()->setShowConversationInfo(true);
+        TestSupport::waitForUiSettled(window, 800);
+        const int info = total() - before;
+        qInfo("[objects] open chat +%d, open info panel +%d", chat, info);
+        QVERIFY2(chat > 300 && info > 150, qPrintable(QStringLiteral("chat or info panel was not built: %1, %2").arg(chat).arg(info)));
+        QVERIFY2(chat < 1000, qPrintable(QStringLiteral("opening a chat builds too many objects: %1").arg(chat)));
+        QVERIFY2(info < 500, qPrintable(QStringLiteral("the info panel builds too many objects: %1").arg(info)));
+        client.ui()->setShowConversationInfo(false);
+    }
+
     void testSystemFontFamilyFromSpec() {
         using Zalos::Core::Platform::ThemeManager;
         QCOMPARE(ThemeManager::familyFromFontSpec("Ubuntu Medium 12"), QString("Ubuntu"));

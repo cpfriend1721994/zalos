@@ -4800,6 +4800,101 @@ private slots:
         QCOMPARE(model.albumUrls(QStringLiteral("8218")).first(), QStringLiteral("https://example.invalid/16.jpg"));
     }
 
+    void testForwardAlbumGathersWholeRun() {
+        using Zalos::Core::Models::MessageItem;
+        ZaloClient client;
+        client.selectConversation(QStringLiteral("u-fwd-album"), QStringLiteral("Fixture Album"), QString());
+        QVector<MessageItem> photos;
+        for (int i = 0; i < 4; ++i) {
+            MessageItem photo;
+            photo.id = QStringLiteral("84%1").arg(i);
+            photo.senderId = QStringLiteral("u-fwd-album");
+            photo.messageType = QStringLiteral("image");
+            photo.mediaUrl = QStringLiteral("https://example.invalid/fwd-%1.jpg").arg(i);
+            photo.ts = 1700000000000LL + i * 1000;
+            photo.extra.insert(QStringLiteral("groupLayoutId"), i < 3 ? QStringLiteral("L1") : QStringLiteral("L2"));
+            photos.append(photo);
+        }
+        client.messageModel()->mergeMessages(QStringLiteral("u-fwd-album"), photos);
+        QCOMPARE(client.messageModel()->albumIds(QStringLiteral("841")),
+                 QStringList({QStringLiteral("840"), QStringLiteral("841"), QStringLiteral("842")}));
+
+        client.openForwardAlbum(QStringLiteral("841"));
+        QCOMPARE(client.ui()->forwardMode(), QStringLiteral("messages"));
+        QCOMPARE(client.ui()->forwardSourceMsgIds(),
+                 QStringList({QStringLiteral("840"), QStringLiteral("841"), QStringLiteral("842")}));
+        client.ui()->closeForwardModal();
+
+        client.openForwardAlbum(QStringLiteral("843"), QStringLiteral("Fixture"));
+        QCOMPARE(client.ui()->forwardMode(), QStringLiteral("message"));
+        QCOMPARE(client.ui()->forwardSourceMsgId(), QStringLiteral("843"));
+        client.ui()->closeForwardModal();
+
+        client.selectConversation(QStringLiteral("u-fwd-mixed"), QStringLiteral("Fixture Mixed"), QString());
+        QVector<MessageItem> mixed;
+        for (int i = 0; i < 3; ++i) {
+            MessageItem item;
+            item.id = QStringLiteral("85%1").arg(i);
+            item.senderId = QStringLiteral("u-fwd-mixed");
+            item.messageType = i < 2 ? QStringLiteral("image") : QStringLiteral("sticker");
+            item.mediaUrl = QStringLiteral("https://example.invalid/mixed-%1.png").arg(i);
+            item.ts = 1700000000000LL + i * 1000;
+            mixed.append(item);
+        }
+        client.messageModel()->mergeMessages(QStringLiteral("u-fwd-mixed"), mixed);
+        QCOMPARE(client.messageModel()->albumIds(QStringLiteral("850")),
+                 QStringList({QStringLiteral("850"), QStringLiteral("851")}));
+        QVERIFY(client.messageModel()->albumIds(QStringLiteral("852")).isEmpty());
+        client.openForwardAlbum(QStringLiteral("850"));
+        QCOMPARE(client.ui()->forwardSourceMsgIds(),
+                 QStringList({QStringLiteral("850"), QStringLiteral("851")}));
+        client.ui()->closeForwardModal();
+    }
+
+    void testPhotoCaptionKeepsGroupMentions() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("photo_original/upload"))) {
+                return TestSupport::jsonEnvelope(0, QJsonObject{
+                    {"photoId", "p-caption"}, {"normalUrl", "https://f9-zpcloud.zdn.vn/fixture/caption.png"},
+                    {"hdUrl", "https://f9-zpcloud.zdn.vn/fixture/caption-hd.png"},
+                    {"thumbUrl", "https://f9-zpcloud.zdn.vn/fixture/caption-thumb.png"}});
+            }
+            return TestSupport::jsonEnvelope(0, QJsonObject{{"msgId", "9100"}});
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        QJsonObject sent;
+        client.apiClient()->session()->setApiPostObserverForTesting([&sent](const QString& path, const QJsonObject& params) {
+            if (path.contains(QStringLiteral("photo_original/send"))) sent = params;
+        });
+        client.setGroupForTesting(QStringLiteral("g-caption"), QStringLiteral("Fixture Group"), QString());
+        client.selectConversation(QStringLiteral("g-caption"), QStringLiteral("Fixture Group"), QString());
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("caption.png"));
+        QVERIFY(writeFixture(path, encodedFixture("PNG", Qt::red)));
+
+        const QVariantList mentions{QVariantMap{{"uid", "u-peer"}, {"pos", 2}, {"len", 8}}};
+        QVERIFY(client.chatController()->submitComposer(QStringLiteral("  @Fixture hello "), mentions,
+                                                        {QUrl::fromLocalFile(path).toString()}));
+        const auto& thread = client.messageModel()->threadOf(QStringLiteral("g-caption"));
+        QVERIFY(!thread.isEmpty());
+        QCOMPARE(thread.last().text, QStringLiteral("@Fixture hello"));
+        QCOMPARE(thread.last().mentions.size(), 1);
+        QCOMPARE(thread.last().mentions.first().uid, QStringLiteral("u-peer"));
+        QCOMPARE(thread.last().mentions.first().pos, 0);
+
+        QTRY_VERIFY_WITH_TIMEOUT(!sent.isEmpty(), 5000);
+        QCOMPARE(sent.value("desc").toString(), QStringLiteral("@Fixture hello"));
+        const QJsonArray wire = QJsonDocument::fromJson(sent.value("mentionInfo").toString().toUtf8()).array();
+        QCOMPARE(wire.size(), 1);
+        QCOMPARE(wire.first().toObject().value("uid").toString(), QStringLiteral("u-peer"));
+        QCOMPARE(wire.first().toObject().value("pos").toInt(), 0);
+        QCOMPARE(wire.first().toObject().value("len").toInt(), 8);
+        QCOMPARE(wire.first().toObject().value("type").toInt(), 0);
+    }
+
     void testForwardedJxlPhotoIsUploadedAsPhoto() {
         using Zalos::Core::Models::MessageItem;
         if (!MediaUtils::isJxlSupported()) QSKIP("no JPEG XL reader in this Qt");

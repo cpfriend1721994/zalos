@@ -35,7 +35,8 @@ Item {
             cursorShape: Qt.PointingHandCursor
             hoverEnabled: true
             onClicked: ZaloClient.sendMessage(ZaloClient.settings.defaultReactionEmoji)
-            ZTip {
+            ZLazyTip {
+                host: likeMouse
                 shown: likeMouse.containsMouse
                 openDelay: 350
                 text: I18n.t("Gửi nhanh", "Quick send") + " " + ZaloClient.settings.defaultReactionEmoji
@@ -65,7 +66,8 @@ Item {
             cursorShape: Qt.PointingHandCursor
             hoverEnabled: true
             onClicked: buttons.sendRequested()
-            ZTip {
+            ZLazyTip {
+                host: sendMouse
                 shown: sendMouse.containsMouse
                 openDelay: 350
                 text: I18n.t("Gửi tin nhắn", "Send message")

@@ -314,7 +314,8 @@ Item {
                                         onClicked: root.currentTab = tabItem.key
                                     }
 
-                                    ZTip {
+                                    ZLazyTip {
+                                        host: tabItem
                                         shown: root.compact && tabMouse.containsMouse
                                         openDelay: 400
                                         text: tabItem.tabLabel

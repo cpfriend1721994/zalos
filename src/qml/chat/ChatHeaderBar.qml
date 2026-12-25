@@ -61,7 +61,8 @@ Rectangle {
                 cursorShape: Qt.PointingHandCursor
                 hoverEnabled: true
                 onClicked: bar.headerTargetRequested()
-                ZTip {
+                ZLazyTip {
+                    host: mouseAreaTip1
                     shown: mouseAreaTip1.containsMouse
                     openDelay: 350
                     text: I18n.t("Xem thông tin hội thoại", "View conversation info")

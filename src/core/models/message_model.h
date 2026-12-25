@@ -199,6 +199,7 @@ public:
     qsizetype richTextCacheCostForTesting() const { return m_richTextLru.totalCost(); }
     qsizetype richTextCacheCountForTesting() const { return m_richTextLru.count(); }
     bool richTextCachedForTesting(const QString& msgId) const { return m_richTextLru.contains(msgId); }
+    qsizetype derivedCacheCountForTesting() const { return m_derivedLru.count(); }
     static constexpr qsizetype kRichTextCacheBytes = 4 * 1024 * 1024;
     static qsizetype richTextEntryCost(const QString& msgId, const QString& html) {
         return (msgId.size() + html.size()) * qsizetype(sizeof(QChar)) + 96;
@@ -230,6 +231,7 @@ public:
     QString replyStep(const QString& fromId, int direction) const;
     Q_INVOKABLE QVariantList mediaItems() const;
     Q_INVOKABLE int mediaIndexOf(const QString& msgId) const;
+    QStringList albumIds(const QString& msgId) const;
     QStringList albumUrls(const QString& msgId) const;
     struct LinkSpan {
         int start = 0;
@@ -269,6 +271,7 @@ private:
     bool isRunTile(int row) const;
     bool runPairsWithPrevious(int row) const;
     bool joinsPrevious(int row) const;
+    QVector<int> albumRows(const QString& msgId) const;
     int runStartOf(int row) const;
     static bool drawsBubble(const MessageItem& item);
 

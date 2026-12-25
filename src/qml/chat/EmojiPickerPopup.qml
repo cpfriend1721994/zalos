@@ -282,7 +282,8 @@ ZSurface {
                         }
                     }
                 }
-                ZTip {
+                ZLazyTip {
+                    host: emojiSectionList
                     shown: emojiSectionList.hoveredCode !== ""
                     text: emojiSectionList.hoveredCode
                 }
@@ -528,7 +529,8 @@ ZSurface {
                         onClicked: ZaloClient.stickers.togglePersonalCategory(stickerHeader.currentCat)
                     }
 
-                    ZTip {
+                    ZLazyTip {
+                        host: packToggleBtn
                         shown: packToggleMouse.containsMouse
                         text: stickerHeader.isPersonal
                               ? I18n.t("Gỡ khỏi sticker cá nhân", "Remove from personal stickers")
@@ -662,7 +664,8 @@ ZSurface {
                         ZaloClient.stickers.selectCategory(pack.packId);
                     }
                 }
-                ZTip {
+                ZLazyTip {
+                    host: pack
                     shown: packMouse.containsMouse && (pack.packName !== "" || pack.packId === -1)
                     text: pack.packId === -1 ? I18n.t("Gần đây", "Recent") : pack.packName
                 }

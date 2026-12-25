@@ -98,6 +98,7 @@ void ConversationModel::setSearchFilter(const QString& query) {
         m_searchQuery = query;
         m_searchTerms = foldTerms(m_searchQuery);
         applyFilter();
+        if (m_searchTerms.isEmpty()) trimMemory();
         emit filterChanged();
     }
 }

@@ -401,6 +401,7 @@ void MessageModel::invalidateRichText(const QString& msgId) {
 
 void MessageModel::clearRichTextCache() {
     m_richTextLru.clear();
+    m_derivedLru.clear();
 }
 
 void MessageModel::refreshRunsAround(int row) {
@@ -657,6 +658,7 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
                 merged.isRecalled = true;
                 merged.text = existing.text;
             }
+            if (merged.mentions.isEmpty() && merged.text == existing.text) merged.mentions = existing.mentions;
             if (merged.extra.value(QStringLiteral("animatedUrl")).toString().isEmpty()) {
                 const QString oldAnim = existing.extra.value(QStringLiteral("animatedUrl")).toString();
                 if (!oldAnim.isEmpty()) merged.extra.insert(QStringLiteral("animatedUrl"), oldAnim);
@@ -1377,7 +1379,8 @@ MessageModel::DerivedEntry MessageModel::buildDerived(const MessageItem& item) c
     entry.layoutFlags = layoutFlagsOf(item, type, text, entry.cardKind);
     const bool plainLinkCard = type == QLatin1String("link") && !item.href.isEmpty();
     const bool linkNote = plainLinkCard && !entry.extra.value(QStringLiteral("linkTitle")).toString().isEmpty();
-    entry.linkifiedText = plainLinkCard && !linkNote ? escapedHtml(text) : linkifyPlain(text);
+    if (entry.rowKind == MessageKinds::RowSystem || entry.cardKind == MessageKinds::CardLink)
+        entry.linkifiedText = plainLinkCard && !linkNote ? escapedHtml(text) : linkifyPlain(text);
     if (type == QLatin1String("link") || type == QLatin1String("ecard")) {
         const QString desc = entry.extra.value(QStringLiteral("desc")).toString();
         entry.linkifiedDesc = plainLinkCard ? escapedHtml(desc) : linkifyPlain(desc);
@@ -1923,27 +1926,45 @@ int MessageModel::mediaIndexOf(const QString& msgId) const {
     return -1;
 }
 
-QStringList MessageModel::albumUrls(const QString& msgId) const {
+QVector<int> MessageModel::albumRows(const QString& msgId) const {
     const int row = rowOfMessage(msgId);
     if (row < 0) return {};
-    QStringList urls;
-    const auto add = [&urls](const MessageItem& m) {
-        if (m.messageType != QLatin1String("image") || m.isRecalled) return;
-        const QString url = fullMediaUrlOf(m);
-        if (!url.isEmpty()) urls.append(url);
-    };
+    QVector<int> rows;
     const MessageItem& anchor = m_items.at(row);
     const QString layout = groupLayoutIdOf(anchor);
     if (!layout.isEmpty()) {
-        for (const auto& m : m_items) {
-            if (m.senderId == anchor.senderId && groupLayoutIdOf(m) == layout) add(m);
+        for (int r = 0; r < m_items.size(); ++r) {
+            const MessageItem& m = m_items.at(r);
+            if (m.senderId == anchor.senderId && groupLayoutIdOf(m) == layout) rows.append(r);
         }
-        return urls;
+        return rows;
     }
     int first = row;
     while (first > 0 && joinsPrevious(first)) --first;
-    add(m_items.at(first));
-    for (int r = first + 1; r < m_items.size() && joinsPrevious(r); ++r) add(m_items.at(r));
+    rows.append(first);
+    for (int r = first + 1; r < m_items.size() && joinsPrevious(r); ++r) rows.append(r);
+    return rows;
+}
+
+QStringList MessageModel::albumIds(const QString& msgId) const {
+    const int row = rowOfMessage(msgId);
+    if (row < 0 || m_items.at(row).messageType != QLatin1String("image")) return {};
+    QStringList ids;
+    for (const int r : albumRows(msgId)) {
+        const MessageItem& m = m_items.at(r);
+        if (m.messageType == QLatin1String("image") && !m.isRecalled) ids.append(m.id);
+    }
+    return ids;
+}
+
+QStringList MessageModel::albumUrls(const QString& msgId) const {
+    QStringList urls;
+    for (const int r : albumRows(msgId)) {
+        const MessageItem& m = m_items.at(r);
+        if (m.messageType != QLatin1String("image") || m.isRecalled) continue;
+        const QString url = fullMediaUrlOf(m);
+        if (!url.isEmpty()) urls.append(url);
+    }
     return urls;
 }
 

@@ -276,6 +276,7 @@ void ImageViewerState::setComposingBackground(const QString& url) {
 }
 
 void ImageViewerState::openDrawing(const QString& blankUrl) {
+    setDraftUrl(QString());
     setComposing(false);
     m_entries->assignDrawing(blankUrl);
     showAt(0);
@@ -283,12 +284,25 @@ void ImageViewerState::openDrawing(const QString& blankUrl) {
 }
 
 void ImageViewerState::show(const QVariant& list, int start) {
+    setDraftUrl(QString());
     m_entries->assign(list);
     setComposing(false);
     showAt(start);
 }
 
+void ImageViewerState::showDraft(const QString& url) {
+    if (url.isEmpty()) return;
+    show(QVariantList{QVariantMap{
+             {QStringLiteral("url"), url},
+             {QStringLiteral("thumb"), url},
+             {QStringLiteral("isMine"), true},
+         }},
+         0);
+    setDraftUrl(url);
+}
+
 void ImageViewerState::close() {
+    setDraftUrl(QString());
     setOpen(false);
     setComposing(false);
     m_entries->clear();
@@ -338,6 +352,12 @@ void ImageViewerState::setComposing(bool value) {
     if (m_composing == value) return;
     m_composing = value;
     emit composingChanged();
+}
+
+void ImageViewerState::setDraftUrl(const QString& value) {
+    if (m_draftUrl == value) return;
+    m_draftUrl = value;
+    emit draftUrlChanged();
 }
 
 void ImageViewerState::setSelectedIndexes(const QList<int>& value) {

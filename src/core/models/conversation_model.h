@@ -150,6 +150,7 @@ public:
     void beginBatch();
     void endBatch();
     void trimMemory();
+    qsizetype foldCacheCountForTesting() const { return qsizetype(m_foldCache.size()); }
     void clearAll();
     qint64 lastTsOf(const QString& convId) const;
 

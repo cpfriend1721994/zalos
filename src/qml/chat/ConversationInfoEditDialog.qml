@@ -11,7 +11,7 @@ ZDialog {
     objectName: "infoEditDialog"
     parent: T.Overlay.overlay
     anchors.centerIn: T.Overlay.overlay
-    width: Math.min(Theme.dp(380), T.Overlay.overlay.width - Theme.dp(32))
+    width: T.Overlay.overlay ? Math.min(Theme.dp(380), T.Overlay.overlay.width - Theme.dp(32)) : Theme.dp(380)
     title: ZaloClient.currentConversationIsGroup ? I18n.t("Sửa thông tin nhóm", "Edit group info") : I18n.t("Đổi biệt danh", "Edit alias")
     titleCentered: true
     contentSpacing: Theme.dp(12)

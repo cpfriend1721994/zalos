@@ -319,7 +319,9 @@ Rectangle {
 
             Image {
                 id: stillPhoto
+                objectName: "viewerStillPhoto"
                 anchors.fill: parent
+                autoTransform: true
                 visible: !photo.animReady
                 source: !root.isVideo ? MediaSource.toSource(root.currentUrl) : ""
                 asynchronous: true
@@ -798,7 +800,8 @@ Rectangle {
                         onClicked: root.backgroundPopupOpen = true
                     }
                     ToolButtonIcon {
-                        visible: ImageViewerState.composing
+                        objectName: "imageViewerAttachAction"
+                        visible: ImageViewerState.composing || (ImageViewerState.draftUrl !== "" && root.strokeCount > 0)
                         active: true
                         label: I18n.t("Thêm vào tin nhắn", "Add to message")
                         tip: I18n.t("Gửi bản vẽ kèm tin nhắn đang soạn", "Attach this drawing to the message you are writing")

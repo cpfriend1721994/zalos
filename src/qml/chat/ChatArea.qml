@@ -462,7 +462,7 @@ Rectangle {
         onShown: function(row: int, msgId: string, kind: int, after: int): void {
             if (kind === ChatRevealFlow.Found) root.foundMsgId = msgId;
             root.revealAndFlash(row, msgId);
-            if (after === ChatRevealFlow.ClosePin) pinDetailPopup.close();
+            if (after === ChatRevealFlow.ClosePin && root.pinDetailItem) root.pinDetailItem.close();
             if (after !== ChatRevealFlow.Stay) pinBar.expanded = false;
         }
     }
@@ -609,7 +609,7 @@ Rectangle {
     Connections {
         target: ImageViewerState
         function onDrawingReady(filePath: string): void {
-            draftAttachments.addFile(filePath);
+            draftAttachments.putFile(filePath, ImageViewerState.draftUrl);
         }
     }
 
@@ -1100,6 +1100,7 @@ Rectangle {
             rows: draftAttachments.rows
             count: draftAttachments.count
             onRemoveRequested: function(index: int): void { draftAttachments.removeAt(index); }
+            onViewRequested: function(url: string): void { ImageViewerState.showDraft(url); }
             onClearRequested: draftAttachments.clear()
         }
 
@@ -1184,27 +1185,30 @@ Rectangle {
                 anchors.fill: parent
                 spacing: 0
 
-                ChatComposerToolbar {
-                    visible: !root.composerCompact
+                Loader {
+                    active: !root.composerCompact
+                    visible: active
                     Layout.fillWidth: true
                     Layout.preferredHeight: Theme.dp(32)
-                    overflow: root.composerOverflow
-                    emojiPickerOpen: root.emojiPickerOpen
-                    emojiPickerTab: root.emojiPickerTab
-                    formattingActive: root.isFormattingActive
-                    moreMenuOpen: root.composerMoreMenuItem !== null && root.composerMoreMenuItem.opened
-                    onEmojiPickerRequested: function(tab: int): void { root.openEmojiPicker(tab); }
-                    onImageRequested: imageFileDialog.open()
-                    onFileRequested: documentFileDialog.open()
-                    onMentionRequested: {
-                        msgInput.forceActiveFocus();
-                        msgInput.insert(msgInput.cursorPosition, "@");
+                    sourceComponent: ChatComposerToolbar {
+                        overflow: root.composerOverflow
+                        emojiPickerOpen: root.emojiPickerOpen
+                        emojiPickerTab: root.emojiPickerTab
+                        formattingActive: root.isFormattingActive
+                        moreMenuOpen: root.composerMoreMenuItem !== null && root.composerMoreMenuItem.opened
+                        onEmojiPickerRequested: function(tab: int): void { root.openEmojiPicker(tab); }
+                        onImageRequested: imageFileDialog.open()
+                        onFileRequested: documentFileDialog.open()
+                        onMentionRequested: {
+                            msgInput.forceActiveFocus();
+                            msgInput.insert(msgInput.cursorPosition, "@");
+                        }
+                        onReminderRequested: root.openReminder()
+                        onQuickMessageRequested: root.openQuickMessage()
+                        onDoodleRequested: root.openDrawing()
+                        onFormattingToggled: root.isFormattingActive = !root.isFormattingActive
+                        onMoreRequested: function(anchor: Item): void { root.openComposerMore(anchor); }
                     }
-                    onReminderRequested: root.openReminder()
-                    onQuickMessageRequested: root.openQuickMessage()
-                    onDoodleRequested: root.openDrawing()
-                    onFormattingToggled: root.isFormattingActive = !root.isFormattingActive
-                    onMoreRequested: function(anchor: Item): void { root.openComposerMore(anchor); }
                 }
 
                     ComposerBankChips {
@@ -1337,17 +1341,12 @@ Rectangle {
                                 id: msgInput
                                 width: flickArea.width
                                 height: Math.max(flickArea.height, msgInput.contentHeight)
-                                ZEditMenu {
-                                    id: msgInputEditMenu
-                                    target: msgInput
+                                ZEditMenuTap {
+                                    field: msgInput
                                     formattingEnabled: true
                                     onFormatStyleRequested: function(st: string): void { root.applyStyle(st); }
                                     onFormatListRequested: function(st: string): void { root.toggleList(st); }
                                     onClearFormattingRequested: root.clearFormatting()
-                                }
-                                TapHandler {
-                                    acceptedButtons: Qt.RightButton
-                                    onTapped: function(point: QEventPoint): void { msgInputEditMenu.openAt(point.position); }
                                 }
                                 objectName: "msgInput"
                                 wrapMode: TextEdit.Wrap
@@ -1530,20 +1529,18 @@ Rectangle {
                         }
                     }
 
-                    Rectangle {
-                        antialiasing: true
+                    Loader {
+                        active: !root.composerCompact
+                        visible: active
                         Layout.fillWidth: true
-                        visible: !root.composerCompact
-                        Layout.preferredHeight: 1
-                        color: "transparent"
-                    }
-
-                    ChatComposerFooter {
-                        composerCompact: root.composerCompact
-                        hostWidth: root.width
-                        inputEngaged: msgInput.activeFocus || msgInput.text !== "" || msgInput.preeditText !== ""
-                        hasDraft: root.hasComposerDraft
-                        onSendRequested: root.sendComposer()
+                        Layout.topMargin: 1
+                        Layout.preferredHeight: Theme.dp(32)
+                        sourceComponent: ChatComposerFooter {
+                            hostWidth: root.width
+                            inputEngaged: msgInput.activeFocus || msgInput.text !== "" || msgInput.preeditText !== ""
+                            hasDraft: root.hasComposerDraft
+                            onSendRequested: root.sendComposer()
+                        }
                     }
             }
         }
@@ -1698,28 +1695,25 @@ Rectangle {
         }
     }
 
-    PinDetailHost {
-            id: pinDetailHost
-            popup: pinDetailPopup
-            PinDetailPopup {
-                id: pinDetailPopup
-                topicId: pinDetailHost.topicId
-            hostWidth: root.width
-            hostHeight: root.height
-            onJumpRequested: function(msgId: string, cliMsgId: string): void {
-                root.jumpToMessage(msgId, cliMsgId, ChatRevealFlow.ClosePin);
-            }
-            onCopyRequested: function(text: string): void {
-                root.copyPinText(text);
-            }
-        }
-        }
+    property string pinDetailTopicId: ""
+    property PinDetailPopup pinDetailItem: null
+    property var pinMenuTopicValue: ({})
+    property int pinMenuTopicIndex: 0
+    property ZPopupMenu pinMenuItem: null
+    function pinDetailWindow(): PinDetailPopup {
+        if (!root.pinDetailItem) root.pinDetailItem = pinDetailComponent.createObject(root) as PinDetailPopup;
+        return root.pinDetailItem;
+    }
+    function pinMenuPopup(): ZPopupMenu {
+        if (!root.pinMenuItem) root.pinMenuItem = pinItemMenuComponent.createObject(root, { parent: root }) as ZPopupMenu;
+        return root.pinMenuItem;
+    }
 
     function openPinDetail(topicId: string): void {
         if (topicId === "") return;
-        pinDetailHost.topicId = "";
-        pinDetailHost.topicId = topicId;
-        pinDetailPopup.open();
+        root.pinDetailTopicId = "";
+        root.pinDetailTopicId = topicId;
+        root.pinDetailWindow().open();
     }
 
     function copyPinText(text: string): void {
@@ -1764,63 +1758,79 @@ Rectangle {
         function onHeightChanged(): void { root.repositionComposerMore(); }
     }
 
-    PinMenuHost {
-            id: pinMenuHost
-            popup: pinItemMenu
-            ZPopupMenu {
-                id: pinItemMenu
-                PinTopicView {
-                    id: pinMenuTopic
-                    source: pinItemMenu.topic
+    function openPinMenu(topic: var, index: int, anchorItem: Item): void {
+        root.pinMenuTopicValue = topic;
+        root.pinMenuTopicIndex = index;
+        const menu = root.pinMenuPopup();
+        const p = root.mapFromItem(anchorItem, anchorItem.width, anchorItem.height);
+        root.placePopup(menu, p.x - menu.width, p.y + 4);
+        menu.open();
+    }
+
+    Component {
+        id: pinDetailComponent
+        PinDetailPopup {
+            topicId: root.pinDetailTopicId
+            hostWidth: root.width
+            hostHeight: root.height
+            onJumpRequested: function(msgId: string, cliMsgId: string): void {
+                root.jumpToMessage(msgId, cliMsgId, ChatRevealFlow.ClosePin);
+            }
+            onCopyRequested: function(text: string): void {
+                root.copyPinText(text);
+            }
+        }
+    }
+
+    Component {
+        id: pinItemMenuComponent
+        ZPopupMenu {
+            id: pinItemMenu
+            objectName: "pinItemMenu"
+            PinTopicView {
+                id: pinMenuTopic
+                source: pinItemMenu.topic
+            }
+            readonly property var topic: root.pinMenuTopicValue
+            readonly property int topicIndex: root.pinMenuTopicIndex
+            readonly property string topicId: pinMenuTopic.topicId
+            readonly property string topicMsgId: pinMenuTopic.msgId
+            readonly property string topicCliMsgId: pinMenuTopic.cliMsgId
+            readonly property string topicTitle: pinMenuTopic.title
+            contentItem: ColumnLayout {
+                spacing: Theme.dp(2)
+                ZMenuRow {
+                    visible: pinItemMenu.topicMsgId !== ""
+                    icon: "open_external"
+                    label: I18n.t("Xem trong chat", "Show in chat")
+                    onTriggered: {
+                        pinItemMenu.close();
+                        root.jumpToMessage(pinItemMenu.topicMsgId, pinItemMenu.topicCliMsgId, ChatRevealFlow.CollapsePin);
+                    }
                 }
-                readonly property var topic: pinMenuHost.topic
-                readonly property int topicIndex: pinMenuHost.topicIndex
-                readonly property string topicId: pinMenuTopic.topicId
-                readonly property string topicMsgId: pinMenuTopic.msgId
-                readonly property string topicCliMsgId: pinMenuTopic.cliMsgId
-                readonly property string topicTitle: pinMenuTopic.title
-                contentItem: ColumnLayout {
-                    spacing: Theme.dp(2)
-                    ZMenuRow {
-                        visible: pinItemMenu.topicMsgId !== ""
-                        icon: "open_external"
-                        label: I18n.t("Xem trong chat", "Show in chat")
-                        onTriggered: {
-                            pinItemMenu.close();
-                            root.jumpToMessage(pinItemMenu.topicMsgId, pinItemMenu.topicCliMsgId, ChatRevealFlow.CollapsePin);
-                        }
+                ZMenuRow {
+                    visible: pinItemMenu.topicTitle !== ""
+                    icon: "copy"
+                    label: I18n.t("Sao chép", "Copy")
+                    onTriggered: {
+                        pinItemMenu.close();
+                        root.copyPinText(ZaloClient.pins.detailText(pinItemMenu.topicId) || pinItemMenu.topicTitle);
                     }
-                    ZMenuRow {
-                        visible: pinItemMenu.topicTitle !== ""
-                        icon: "copy"
-                        label: I18n.t("Sao chép", "Copy")
-                        onTriggered: {
-                            pinItemMenu.close();
-                            root.copyPinText(ZaloClient.pins.detailText(pinItemMenu.topicId) || pinItemMenu.topicTitle);
-                        }
-                    }
-                    ZMenuRow {
-                        visible: pinItemMenu.topicIndex > 0
-                        icon: "vertical_align_top"
-                        label: I18n.t("Đưa lên đầu", "Pin to top")
-                        onTriggered: { ZaloClient.pins.moveToTop(pinItemMenu.topicId); pinItemMenu.close(); }
-                    }
-                    ZMenuRow {
-                        icon: "pin"
-                        danger: true
-                        label: I18n.t("Bỏ ghim", "Unpin")
-                        onTriggered: { ZaloClient.pins.unpin(pinItemMenu.topicId); pinItemMenu.close(); }
-                    }
+                }
+                ZMenuRow {
+                    visible: pinItemMenu.topicIndex > 0
+                    icon: "vertical_align_top"
+                    label: I18n.t("Đưa lên đầu", "Pin to top")
+                    onTriggered: { ZaloClient.pins.moveToTop(pinItemMenu.topicId); pinItemMenu.close(); }
+                }
+                ZMenuRow {
+                    icon: "pin"
+                    danger: true
+                    label: I18n.t("Bỏ ghim", "Unpin")
+                    onTriggered: { ZaloClient.pins.unpin(pinItemMenu.topicId); pinItemMenu.close(); }
                 }
             }
         }
-
-    function openPinMenu(topic: var, index: int, anchorItem: Item): void {
-        pinMenuHost.topic = topic;
-        pinMenuHost.topicIndex = index;
-        const p = root.mapFromItem(anchorItem, anchorItem.width, anchorItem.height);
-        root.placePopup(pinItemMenu, p.x - pinItemMenu.width, p.y + 4);
-        pinItemMenu.open();
     }
 
     Component {

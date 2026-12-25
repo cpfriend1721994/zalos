@@ -29,6 +29,7 @@
 #include "views/social_views.h"
 #include <QClipboard>
 #include <QCryptographicHash>
+#include <QJsonDocument>
 #include <QGuiApplication>
 #include "file_name_policy.h"
 #include "zalo_client_internal.h"
@@ -92,7 +93,8 @@ void ZaloClient::sendFileToConversation(const QString& convId, const QString& fi
     sendFileToWithAlbum(convId, isGroupThread(convId), fileUrlOrPath, QString(), QJsonObject());
 }
 
-void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const QString& fileUrlOrPath, const QString& caption, const QJsonObject& album) {
+void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const QString& fileUrlOrPath, const QString& caption,
+                                     const QJsonObject& album, const QJsonArray& mentions) {
     if (convId.isEmpty() || !m_isLoggedIn) return;
     const QUrl url(fileUrlOrPath);
     const QString path = url.isLocalFile() ? url.toLocalFile() : fileUrlOrPath;
@@ -116,6 +118,18 @@ void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const 
     if (isGif) local.extra.insert(QStringLiteral("animatedUrl"), local.mediaUrl);
     if (!album.isEmpty()) local.extra.insert(QStringLiteral("groupLayoutId"), album.value("groupLayoutId").toString());
     local.text = isImage ? caption.trimmed() : info.fileName();
+    QJsonObject extras = album;
+    if (isGroup && isImage && !isGif && !mentions.isEmpty()) {
+        QJsonArray wire;
+        for (const QJsonValue& v : mentions) {
+            QJsonObject mention = v.toObject();
+            const QString uid = mention.value("uid").toString();
+            local.mentions.append({uid, mention.value("pos").toInt(), mention.value("len").toInt()});
+            mention.insert("type", uid == QLatin1String("-1") ? 1 : 0);
+            wire.append(mention);
+        }
+        extras.insert("mentionInfo", QString::fromUtf8(QJsonDocument(wire).toJson(QJsonDocument::Compact)));
+    }
     m_messageModel->mergeMessages(convId, {local});
     m_conversationModel->recordMessage(convId, isImage ? L("[Hình ảnh]", "[Photo]") : (isVideo ? L("[Video] ", "[Video] ") + info.fileName() : L("[Tệp] ", "[File] ") + info.fileName()),
                                        L("Bạn: ", "You: "), now, false);
@@ -123,7 +137,7 @@ void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const 
     const QString localId = local.id;
     const QString cliMsgId = local.cliMsgId;
     const qint64 ttl = m_autoDeleteTtl.value(convId, 0);
-    if (!album.isEmpty()) m_apiClient->session()->setPhotoSendExtras(cliMsgId, album);
+    if (!extras.isEmpty()) m_apiClient->session()->setPhotoSendExtras(cliMsgId, extras);
     m_apiClient->session()->sendAttachment(convId, isGroup, path, isImage ? caption.trimmed() : QString(),
         [this, convId, localId](bool ok, const QJsonValue& data, const QString& error, int code) {
             if (!ok) {
@@ -1142,6 +1156,19 @@ void ZaloClient::openForwardModalMulti(const QStringList& msgIds) {
     if (skipped > 0)
         emit notice(L("Bỏ qua %1 tin nhắn không thể chuyển tiếp", "Skipped %1 messages that can't be forwarded").arg(skipped));
     m_ui->openForward({QStringLiteral("messages"), ordered.first(), ordered, L("%1 tin nhắn", "%1 messages").arg(ordered.size()), {}});
+}
+
+void ZaloClient::openForwardAlbum(const QString& msgId, const QString& previewText) {
+    const QStringList ids = m_messageModel->albumIds(msgId);
+    int forwardable = 0;
+    for (const QString& id : ids) {
+        if (m_messageModel->getMessageById(id).value("actions").toInt() & Models::MessageModel::ActionForward) ++forwardable;
+    }
+    if (forwardable < 2) {
+        openForwardModal(msgId, previewText);
+        return;
+    }
+    openForwardModalMulti(ids);
 }
 
 void ZaloClient::forwardMessagesTo(const QString& targetThreadId) {

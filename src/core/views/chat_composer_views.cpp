@@ -44,16 +44,28 @@ std::span<const Models::RowColumn> DraftAttachmentModel::columns() const {
 
 void DraftAttachmentModel::addRow(const QVariantMap& row) {
     const QString url = row.value(QStringLiteral("url")).toString();
-    if (url.isEmpty() || containsUrl(url)) return;
+    if (url.isEmpty() || indexOfUrl(url) >= 0) return;
     const int at = int(m_items.size());
     beginInsertRows(QModelIndex(), at, at);
-    appendEntry(row);
+    m_items.append(entryOf(row));
     endInsertRows();
     emit countChanged();
 }
 
 void DraftAttachmentModel::addRows(const QVariantList& rows) {
     for (const QVariant& row : rows) addRow(row.toMap());
+}
+
+void DraftAttachmentModel::putRow(const QVariantMap& row, const QString& replacedUrl) {
+    const int at = indexOfUrl(replacedUrl);
+    if (at < 0) {
+        addRow(row);
+        return;
+    }
+    Entry entry = entryOf(row);
+    if (entry.url.isEmpty()) return;
+    m_items[at] = std::move(entry);
+    emit dataChanged(index(at), index(at));
 }
 
 void DraftAttachmentModel::removeAt(int index) {
@@ -87,21 +99,21 @@ bool DraftAttachmentModel::isImageAt(int index) const {
     return index >= 0 && index < m_items.size() && m_items.at(index).isImage;
 }
 
-bool DraftAttachmentModel::containsUrl(const QString& url) const {
-    for (const Entry& entry : m_items) {
-        if (entry.url == url) return true;
+int DraftAttachmentModel::indexOfUrl(const QString& url) const {
+    for (int i = 0; i < int(m_items.size()); ++i) {
+        if (m_items.at(i).url == url) return i;
     }
-    return false;
+    return -1;
 }
 
-void DraftAttachmentModel::appendEntry(const QVariantMap& row) {
+DraftAttachmentModel::Entry DraftAttachmentModel::entryOf(const QVariantMap& row) {
     Entry entry;
     entry.url = row.value(QStringLiteral("url")).toString();
     entry.name = row.value(QStringLiteral("name")).toString();
     entry.isImage = row.value(QStringLiteral("isImage")).toBool();
     entry.isVideo = row.value(QStringLiteral("isVideo")).toBool();
     entry.size = row.value(QStringLiteral("size")).toLongLong();
-    m_items.append(entry);
+    return entry;
 }
 
 ChatComposerView::ChatComposerView(QObject* parent) : ChatSuggestView(parent) {}

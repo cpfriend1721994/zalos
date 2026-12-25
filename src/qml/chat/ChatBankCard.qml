@@ -124,7 +124,8 @@ ColumnLayout {
                 HoverHandler {
                     id: bankNameHover
                 }
-                ZTip {
+                ZLazyTip {
+                    host: bankNameRow
                     shown: bankNameHover.hovered || logoHover.hovered
                     openDelay: 350
                     text: bankCardBox.accHolder !== ""

@@ -27,10 +27,12 @@ Rectangle {
         onViewerRequested: function(items: var, index: int): void { ImageViewerState.show(items, index); }
     }
 
-    ConversationInfoEditDialog {
-        id: infoEditDialog
-        groupDesc: infoView.groupDesc
-        onChangePhotoRequested: groupPhotoDialog.open()
+    Component {
+        id: infoEditComponent
+        ConversationInfoEditDialog {
+            groupDesc: infoView.groupDesc
+            onChangePhotoRequested: groupPhotoDialog.open()
+        }
     }
 
     property string confirmAction: ""
@@ -46,7 +48,7 @@ Rectangle {
             root.selectedNewOwnerId = "";
             leaveOwnerRoster.setAll(ZaloClient.groupMembers(ZaloClient.currentConversationId));
         }
-        confirmDialog.open();
+        root.confirmPopup().open();
     }
 
     function dueLabel(ms: real): string {
@@ -55,172 +57,175 @@ Rectangle {
 
     Component.onCompleted: root.syncReminderDetail()
 
-    ZConfirmDialog {
-        id: confirmDialog
-        readonly property bool ownerMustPickSuccessor: root.confirmAction === "leave"
-                                                       && infoView.myRole === "owner"
-                                                       && leaveOwnerRoster.allCount > 0
-        maxWidth: ownerMustPickSuccessor ? 380 : 340
-        danger: root.confirmAction !== "owner"
-        okEnabled: !ownerMustPickSuccessor || root.selectedNewOwnerId !== ""
-        okText: root.confirmAction === "disperse" ? I18n.t("Giải tán", "Disband")
-              : root.confirmAction === "owner" ? I18n.t("Chuyển quyền", "Transfer")
-              : root.confirmAction === "block" ? I18n.t("Chặn", "Block")
-              : root.confirmAction === "leave"
-                ? (ownerMustPickSuccessor ? I18n.t("Chuyển quyền & Rời nhóm", "Transfer & Leave")
-                                          : I18n.t("Rời nhóm", "Leave"))
-              : I18n.t("Xóa khỏi nhóm", "Remove")
-        onAboutToShow: {
-            leaveSilentCheck.checked = false;
-            leaveDeleteCheck.checked = false;
-            leaveOwnerSearch.text = "";
-        }
-        title: root.confirmAction === "disperse" ? I18n.t("Giải tán nhóm?", "Disband group?")
-             : root.confirmAction === "owner" ? I18n.t("Chuyển quyền trưởng nhóm?", "Transfer ownership?")
-             : root.confirmAction === "block" ? I18n.t("Chặn khỏi nhóm?", "Block from group?")
-             : root.confirmAction === "leave" ? I18n.t("Rời nhóm?", "Leave group?")
-             : I18n.t("Xóa thành viên?", "Remove member?")
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 12
-
-            ZText {
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                text: root.confirmAction === "disperse"
-                      ? I18n.t("Tất cả thành viên sẽ bị xóa khỏi nhóm và tin nhắn nhóm sẽ không còn. Không thể hoàn tác.",
-                               "Everyone is removed and the group's messages are gone. This cannot be undone.")
-                      : root.confirmAction === "owner"
-                        ? I18n.t("%1 sẽ trở thành trưởng nhóm, bạn trở thành thành viên.", "%1 becomes the owner; you become a member.").arg(root.confirmName)
-                        : root.confirmAction === "block"
-                          ? I18n.t("%1 sẽ bị xóa khỏi nhóm và không thể tự tham gia lại cho đến khi được bỏ chặn.",
-                                   "%1 is removed and cannot join again until unblocked.").arg(root.confirmName)
-                          : root.confirmAction === "leave"
-                            ? (confirmDialog.ownerMustPickSuccessor
-                               ? I18n.t("Bạn là trưởng nhóm. Hãy chọn trưởng nhóm mới trước khi rời nhóm.",
-                                        "You are the group owner. Choose a new owner before leaving.")
-                               : I18n.t("Bạn sẽ rời khỏi nhóm này và không còn nhận được tin nhắn của nhóm.",
-                                        "You will leave this group and stop receiving its messages."))
-                            : I18n.t("Xóa %1 khỏi nhóm?", "Remove %1 from the group?").arg(root.confirmName)
+    Component {
+        id: confirmComponent
+        ZConfirmDialog {
+            id: confirmDialog
+            readonly property bool ownerMustPickSuccessor: root.confirmAction === "leave"
+                                                           && infoView.myRole === "owner"
+                                                           && leaveOwnerRoster.allCount > 0
+            maxWidth: ownerMustPickSuccessor ? 380 : 340
+            danger: root.confirmAction !== "owner"
+            okEnabled: !ownerMustPickSuccessor || root.selectedNewOwnerId !== ""
+            okText: root.confirmAction === "disperse" ? I18n.t("Giải tán", "Disband")
+                  : root.confirmAction === "owner" ? I18n.t("Chuyển quyền", "Transfer")
+                  : root.confirmAction === "block" ? I18n.t("Chặn", "Block")
+                  : root.confirmAction === "leave"
+                    ? (ownerMustPickSuccessor ? I18n.t("Chuyển quyền & Rời nhóm", "Transfer & Leave")
+                                              : I18n.t("Rời nhóm", "Leave"))
+                  : I18n.t("Xóa khỏi nhóm", "Remove")
+            onAboutToShow: {
+                leaveSilentCheck.checked = false;
+                leaveDeleteCheck.checked = false;
+                leaveOwnerSearch.text = "";
             }
+            title: root.confirmAction === "disperse" ? I18n.t("Giải tán nhóm?", "Disband group?")
+                 : root.confirmAction === "owner" ? I18n.t("Chuyển quyền trưởng nhóm?", "Transfer ownership?")
+                 : root.confirmAction === "block" ? I18n.t("Chặn khỏi nhóm?", "Block from group?")
+                 : root.confirmAction === "leave" ? I18n.t("Rời nhóm?", "Leave group?")
+                 : I18n.t("Xóa thành viên?", "Remove member?")
 
             ColumnLayout {
-                objectName: "leaveOwnerPickerSection"
-                visible: confirmDialog.ownerMustPickSuccessor
                 Layout.fillWidth: true
-                spacing: Theme.dp(8)
+                spacing: 12
 
-                ZSearchField {
-                    id: leaveOwnerSearch
-                    visible: leaveOwnerRoster.allCount > 5
+                ZText {
                     Layout.fillWidth: true
-                    showIcon: false
-                    placeholderText: I18n.t("Tìm thành viên...", "Search members...")
-                    onSearchRequested: function(query: string): void { leaveOwnerRoster.filterByName(query); }
+                    wrapMode: Text.Wrap
+                    text: root.confirmAction === "disperse"
+                          ? I18n.t("Tất cả thành viên sẽ bị xóa khỏi nhóm và tin nhắn nhóm sẽ không còn. Không thể hoàn tác.",
+                                   "Everyone is removed and the group's messages are gone. This cannot be undone.")
+                          : root.confirmAction === "owner"
+                            ? I18n.t("%1 sẽ trở thành trưởng nhóm, bạn trở thành thành viên.", "%1 becomes the owner; you become a member.").arg(root.confirmName)
+                            : root.confirmAction === "block"
+                              ? I18n.t("%1 sẽ bị xóa khỏi nhóm và không thể tự tham gia lại cho đến khi được bỏ chặn.",
+                                       "%1 is removed and cannot join again until unblocked.").arg(root.confirmName)
+                              : root.confirmAction === "leave"
+                                ? (confirmDialog.ownerMustPickSuccessor
+                                   ? I18n.t("Bạn là trưởng nhóm. Hãy chọn trưởng nhóm mới trước khi rời nhóm.",
+                                            "You are the group owner. Choose a new owner before leaving.")
+                                   : I18n.t("Bạn sẽ rời khỏi nhóm này và không còn nhận được tin nhắn của nhóm.",
+                                            "You will leave this group and stop receiving its messages."))
+                                : I18n.t("Xóa %1 khỏi nhóm?", "Remove %1 from the group?").arg(root.confirmName)
                 }
 
-                Rectangle {
+                ColumnLayout {
+                    objectName: "leaveOwnerPickerSection"
+                    visible: confirmDialog.ownerMustPickSuccessor
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.min(Theme.dp(200), Math.max(Theme.dp(44),
-                        Math.min(leaveOwnerList.contentHeight + Theme.dp(8),
-                                 (root.Window.window ? root.Window.window.height : 800) - Theme.dp(332))))
-                    radius: Theme.radiusSmall
-                    color: ThemeManager.cardBackgroundColor
-                    border.color: ThemeManager.borderColor
-                    border.width: 1
-                    clip: true
+                    spacing: Theme.dp(8)
 
-                    ListView {
-                        id: leaveOwnerList
-                        anchors.fill: parent
-                        anchors.margins: Theme.dp(4)
+                    ZSearchField {
+                        id: leaveOwnerSearch
+                        visible: leaveOwnerRoster.allCount > 5
+                        Layout.fillWidth: true
+                        showIcon: false
+                        placeholderText: I18n.t("Tìm thành viên...", "Search members...")
+                        onSearchRequested: function(query: string): void { leaveOwnerRoster.filterByName(query); }
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Math.min(Theme.dp(200), Math.max(Theme.dp(44),
+                            Math.min(leaveOwnerList.contentHeight + Theme.dp(8),
+                                     (root.Window.window ? root.Window.window.height : 800) - Theme.dp(332))))
+                        radius: Theme.radiusSmall
+                        color: ThemeManager.cardBackgroundColor
+                        border.color: ThemeManager.borderColor
+                        border.width: 1
                         clip: true
-                        reuseItems: true
-                        spacing: Theme.dp(2)
-                        model: leaveOwnerRoster.shown
-                        T.ScrollBar.vertical: ZScrollBar {}
-                        delegate: Rectangle {
-                            id: ownerPickRow
-                            required property SocialMemberView modelData
-                            readonly property bool picked: root.selectedNewOwnerId === modelData.id
-                            width: leaveOwnerList.width
-                            height: Theme.dp(40)
-                            radius: Theme.radiusSmall
-                            color: picked ? ThemeManager.selectedColor
-                                 : (ownerPickMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
 
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: Theme.dp(8)
-                                anchors.rightMargin: Theme.dp(8)
-                                spacing: Theme.dp(8)
+                        ListView {
+                            id: leaveOwnerList
+                            anchors.fill: parent
+                            anchors.margins: Theme.dp(4)
+                            clip: true
+                            reuseItems: true
+                            spacing: Theme.dp(2)
+                            model: leaveOwnerRoster.shown
+                            T.ScrollBar.vertical: ZScrollBar {}
+                            delegate: Rectangle {
+                                id: ownerPickRow
+                                required property SocialMemberView modelData
+                                readonly property bool picked: root.selectedNewOwnerId === modelData.id
+                                width: leaveOwnerList.width
+                                height: Theme.dp(40)
+                                radius: Theme.radiusSmall
+                                color: picked ? ThemeManager.selectedColor
+                                     : (ownerPickMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
 
-                                ZRadio {
-                                    checked: ownerPickRow.picked
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: Theme.dp(8)
+                                    anchors.rightMargin: Theme.dp(8)
+                                    spacing: Theme.dp(8)
+
+                                    ZRadio {
+                                        checked: ownerPickRow.picked
+                                        onClicked: root.selectedNewOwnerId = ownerPickRow.modelData.id
+                                    }
+
+                                    ZAvatar {
+                                        size: 28
+                                        avatarUrl: ownerPickRow.modelData.avatar
+                                        name: ownerPickRow.modelData.name
+                                    }
+
+                                    ZText {
+                                        Layout.fillWidth: true
+                                        elide: Text.ElideRight
+                                        text: ownerPickRow.modelData.name
+                                        font.weight: ownerPickRow.picked ? Font.DemiBold : Font.Normal
+                                        color: ownerPickRow.picked ? Theme.zaloBlueTonalText : ThemeManager.textColor
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: ownerPickMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
                                     onClicked: root.selectedNewOwnerId = ownerPickRow.modelData.id
                                 }
-
-                                ZAvatar {
-                                    size: 28
-                                    avatarUrl: ownerPickRow.modelData.avatar
-                                    name: ownerPickRow.modelData.name
-                                }
-
-                                ZText {
-                                    Layout.fillWidth: true
-                                    elide: Text.ElideRight
-                                    text: ownerPickRow.modelData.name
-                                    font.weight: ownerPickRow.picked ? Font.DemiBold : Font.Normal
-                                    color: ownerPickRow.picked ? Theme.zaloBlueTonalText : ThemeManager.textColor
-                                }
-                            }
-
-                            MouseArea {
-                                id: ownerPickMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.selectedNewOwnerId = ownerPickRow.modelData.id
                             }
                         }
                     }
                 }
+
+                ZCheckBox {
+                    id: leaveSilentCheck
+                    visible: root.confirmAction === "leave"
+                    Layout.fillWidth: true
+                    checked: false
+                    text: I18n.t("Rời nhóm trong im lặng (không thông báo cho thành viên khác)",
+                                 "Leave quietly (don't notify other members)")
+                    onToggled: function(value: bool): void { leaveSilentCheck.checked = value; }
+                }
+
+                ZCheckBox {
+                    id: leaveDeleteCheck
+                    objectName: "leaveDeleteChatCheck"
+                    visible: root.confirmAction === "leave"
+                    Layout.fillWidth: true
+                    checked: false
+                    text: I18n.t("Xóa cả cuộc trò chuyện", "Also delete this chat")
+                    onToggled: function(value: bool): void { leaveDeleteCheck.checked = value; }
+                }
             }
 
-            ZCheckBox {
-                id: leaveSilentCheck
-                visible: root.confirmAction === "leave"
-                Layout.fillWidth: true
-                checked: false
-                text: I18n.t("Rời nhóm trong im lặng (không thông báo cho thành viên khác)",
-                             "Leave quietly (don't notify other members)")
-                onToggled: function(value: bool): void { leaveSilentCheck.checked = value; }
-            }
-
-            ZCheckBox {
-                id: leaveDeleteCheck
-                objectName: "leaveDeleteChatCheck"
-                visible: root.confirmAction === "leave"
-                Layout.fillWidth: true
-                checked: false
-                text: I18n.t("Xóa cả cuộc trò chuyện", "Also delete this chat")
-                onToggled: function(value: bool): void { leaveDeleteCheck.checked = value; }
-            }
-        }
-
-        onAccepted: {
-            const gid = ZaloClient.currentConversationId;
-            if (root.confirmAction === "disperse") ZaloClient.disperseGroup(gid);
-            else if (root.confirmAction === "owner") ZaloClient.transferGroupOwner(gid, root.confirmTarget);
-            else if (root.confirmAction === "kick") ZaloClient.removeMemberFromGroup(gid, root.confirmTarget);
-            else if (root.confirmAction === "block") ZaloClient.groupAdmin.setBlocked(gid, root.confirmTarget, true);
-            else if (root.confirmAction === "leave") {
-                if (confirmDialog.ownerMustPickSuccessor) {
-                    ZaloClient.leaveGroupWithOwner(gid, root.selectedNewOwnerId, leaveSilentCheck.checked,
-                                                   leaveDeleteCheck.checked);
-                } else {
-                    ZaloClient.leaveGroup(gid, leaveSilentCheck.checked, leaveDeleteCheck.checked);
+            onAccepted: {
+                const gid = ZaloClient.currentConversationId;
+                if (root.confirmAction === "disperse") ZaloClient.disperseGroup(gid);
+                else if (root.confirmAction === "owner") ZaloClient.transferGroupOwner(gid, root.confirmTarget);
+                else if (root.confirmAction === "kick") ZaloClient.removeMemberFromGroup(gid, root.confirmTarget);
+                else if (root.confirmAction === "block") ZaloClient.groupAdmin.setBlocked(gid, root.confirmTarget, true);
+                else if (root.confirmAction === "leave") {
+                    if (confirmDialog.ownerMustPickSuccessor) {
+                        ZaloClient.leaveGroupWithOwner(gid, root.selectedNewOwnerId, leaveSilentCheck.checked,
+                                                       leaveDeleteCheck.checked);
+                    } else {
+                        ZaloClient.leaveGroup(gid, leaveSilentCheck.checked, leaveDeleteCheck.checked);
+                    }
                 }
             }
         }
@@ -242,74 +247,97 @@ Rectangle {
         function onChanged(): void { root.syncReminderDetail(); }
     }
 
-    ZConfirmDialog {
-        id: blockUserConfirm
-        objectName: "blockUserConfirmDialog"
-        danger: true
-        title: I18n.t("Chặn người này?", "Block this person?")
-        message: I18n.t("Người này sẽ không gửi được tin nhắn hay gọi cho bạn. Bạn có thể bỏ chặn bất cứ lúc nào.",
-                        "This person will not be able to message or call you. You can unblock at any time.")
-        okText: I18n.t("Chặn", "Block")
-        onAccepted: ZaloClient.blockUser(ZaloClient.currentConversationId)
+    Component {
+        id: blockUserComponent
+        ZConfirmDialog {
+            id: blockUserConfirm
+            objectName: "blockUserConfirmDialog"
+            danger: true
+            title: I18n.t("Chặn người này?", "Block this person?")
+            message: I18n.t("Người này sẽ không gửi được tin nhắn hay gọi cho bạn. Bạn có thể bỏ chặn bất cứ lúc nào.",
+                            "This person will not be able to message or call you. You can unblock at any time.")
+            okText: I18n.t("Chặn", "Block")
+            onAccepted: ZaloClient.blockUser(ZaloClient.currentConversationId)
+        }
     }
 
-    ZPopupMenu {
-        id: reportMenu
-        objectName: "reportAbuseMenu"
-        contentItem: ColumnLayout {
-            spacing: Theme.dp(2)
-            ZMenuRow {
-                objectName: "reportReasonSensitive"
-                label: I18n.t("Nội dung nhạy cảm", "Sensitive content")
-                onTriggered: { reportMenu.close(); ZaloClient.reportAbuse(ZaloClient.currentConversationId, false, 1, ""); }
-            }
-            ZMenuRow {
-                objectName: "reportReasonAnnoy"
-                label: I18n.t("Làm phiền", "Harassment")
-                onTriggered: { reportMenu.close(); ZaloClient.reportAbuse(ZaloClient.currentConversationId, false, 2, ""); }
-            }
-            ZMenuRow {
-                objectName: "reportReasonFraud"
-                label: I18n.t("Lừa đảo", "Fraud")
-                onTriggered: { reportMenu.close(); ZaloClient.reportAbuse(ZaloClient.currentConversationId, false, 3, ""); }
-            }
-            ZMenuRow {
-                objectName: "reportReasonOther"
-                label: I18n.t("Lý do khác…", "Other reason…")
-                onTriggered: { reportMenu.close(); reportOtherConfirm.open(); }
+    Component {
+        id: reportMenuComponent
+        ZPopupMenu {
+            id: reportMenu
+            objectName: "reportAbuseMenu"
+            contentItem: ColumnLayout {
+                spacing: Theme.dp(2)
+                ZMenuRow {
+                    objectName: "reportReasonSensitive"
+                    label: I18n.t("Nội dung nhạy cảm", "Sensitive content")
+                    onTriggered: { reportMenu.close(); ZaloClient.reportAbuse(ZaloClient.currentConversationId, false, 1, ""); }
+                }
+                ZMenuRow {
+                    objectName: "reportReasonAnnoy"
+                    label: I18n.t("Làm phiền", "Harassment")
+                    onTriggered: { reportMenu.close(); ZaloClient.reportAbuse(ZaloClient.currentConversationId, false, 2, ""); }
+                }
+                ZMenuRow {
+                    objectName: "reportReasonFraud"
+                    label: I18n.t("Lừa đảo", "Fraud")
+                    onTriggered: { reportMenu.close(); ZaloClient.reportAbuse(ZaloClient.currentConversationId, false, 3, ""); }
+                }
+                ZMenuRow {
+                    objectName: "reportReasonOther"
+                    label: I18n.t("Lý do khác…", "Other reason…")
+                    onTriggered: { reportMenu.close(); root.reportOtherPopup().open(); }
+                }
             }
         }
     }
 
-    ZConfirmDialog {
-        id: reportOtherConfirm
-        objectName: "reportOtherConfirmDialog"
-        danger: true
-        title: I18n.t("Báo xấu: lý do khác", "Report: other reason")
-        okText: I18n.t("Báo xấu", "Report")
-        okEnabled: TextUtils.trimmed(reportOtherInput.text) !== ""
-        onAboutToShow: reportOtherInput.text = ""
-        onAccepted: ZaloClient.reportAbuse(ZaloClient.currentConversationId, false, 0, TextUtils.trimmed(reportOtherInput.text))
-        ZTextField {
-            id: reportOtherInput
-            Layout.fillWidth: true
-            placeholderText: I18n.t("Mô tả ngắn lý do", "Briefly describe the reason")
+    Component {
+        id: reportOtherComponent
+        ZConfirmDialog {
+            id: reportOtherConfirm
+            objectName: "reportOtherConfirmDialog"
+            danger: true
+            title: I18n.t("Báo xấu: lý do khác", "Report: other reason")
+            okText: I18n.t("Báo xấu", "Report")
+            okEnabled: TextUtils.trimmed(reportOtherInput.text) !== ""
+            onAboutToShow: reportOtherInput.text = ""
+            onAccepted: ZaloClient.reportAbuse(ZaloClient.currentConversationId, false, 0, TextUtils.trimmed(reportOtherInput.text))
+            ZTextField {
+                id: reportOtherInput
+                Layout.fillWidth: true
+                placeholderText: I18n.t("Mô tả ngắn lý do", "Briefly describe the reason")
+            }
         }
     }
 
-    ZConfirmDialog {
-        id: deleteHistoryConfirm
-        objectName: "deleteHistoryConfirmDialog"
-        property string pendingId: ""
-        maxWidth: 340
-        danger: true
-        title: I18n.t("Xóa hội thoại?", "Delete conversation?")
-        message: I18n.t("Toàn bộ tin nhắn của hội thoại này sẽ bị xóa ở phía bạn trên mọi thiết bị. Người kia vẫn giữ tin nhắn.",
-                        "All messages of this conversation will be deleted for you on every device. The other side keeps them.")
-        okText: I18n.t("Xóa", "Delete")
-        onAboutToShow: deleteHistoryConfirm.pendingId = ZaloClient.currentConversationId
-        onAccepted: ZaloClient.deleteConversationWithUndo(deleteHistoryConfirm.pendingId)
+    Component {
+        id: deleteHistoryComponent
+        ZConfirmDialog {
+            id: deleteHistoryConfirm
+            objectName: "deleteHistoryConfirmDialog"
+            property string pendingId: ""
+            maxWidth: 340
+            danger: true
+            title: I18n.t("Xóa hội thoại?", "Delete conversation?")
+            message: I18n.t("Toàn bộ tin nhắn của hội thoại này sẽ bị xóa ở phía bạn trên mọi thiết bị. Người kia vẫn giữ tin nhắn.",
+                            "All messages of this conversation will be deleted for you on every device. The other side keeps them.")
+            okText: I18n.t("Xóa", "Delete")
+            onAboutToShow: deleteHistoryConfirm.pendingId = ZaloClient.currentConversationId
+            onAccepted: ZaloClient.deleteConversationWithUndo(deleteHistoryConfirm.pendingId)
+        }
     }
+
+    property ConversationInfoEditDialog infoEditItem: null
+    property ZConfirmDialog confirmItem: null
+    property ZConfirmDialog blockUserItem: null
+    property ZPopupMenu reportMenuItem: null
+    property ZConfirmDialog reportOtherItem: null
+    property ZConfirmDialog deleteHistoryItem: null
+    property ZPopupMenu memberMenuItem: null
+    property string menuMemberId: ""
+    property string menuMemberName: ""
+    property string menuMemberRole: "member"
     property ZConfirmDialog reminderEditorItem: null
     property ZConfirmDialog reminderRemoveItem: null
     property ZDialog reminderDetailItem: null
@@ -320,6 +348,34 @@ Rectangle {
     property int reminderEditRepeat: 0
     property string reminderRemoveId: ""
 
+    function infoEditPopup(): ConversationInfoEditDialog {
+        if (!root.infoEditItem) root.infoEditItem = infoEditComponent.createObject(root) as ConversationInfoEditDialog;
+        return root.infoEditItem;
+    }
+    function confirmPopup(): ZConfirmDialog {
+        if (!root.confirmItem) root.confirmItem = confirmComponent.createObject(root) as ZConfirmDialog;
+        return root.confirmItem;
+    }
+    function blockUserPopup(): ZConfirmDialog {
+        if (!root.blockUserItem) root.blockUserItem = blockUserComponent.createObject(root) as ZConfirmDialog;
+        return root.blockUserItem;
+    }
+    function reportMenuPopup(): ZPopupMenu {
+        if (!root.reportMenuItem) root.reportMenuItem = reportMenuComponent.createObject(root, { parent: root }) as ZPopupMenu;
+        return root.reportMenuItem;
+    }
+    function reportOtherPopup(): ZConfirmDialog {
+        if (!root.reportOtherItem) root.reportOtherItem = reportOtherComponent.createObject(root) as ZConfirmDialog;
+        return root.reportOtherItem;
+    }
+    function deleteHistoryPopup(): ZConfirmDialog {
+        if (!root.deleteHistoryItem) root.deleteHistoryItem = deleteHistoryComponent.createObject(root) as ZConfirmDialog;
+        return root.deleteHistoryItem;
+    }
+    function memberMenuPopup(): ZPopupMenu {
+        if (!root.memberMenuItem) root.memberMenuItem = memberMenuComponent.createObject(root) as ZPopupMenu;
+        return root.memberMenuItem;
+    }
     function reminderEditorPopup(): ZConfirmDialog {
         if (!root.reminderEditorItem) root.reminderEditorItem = reminderEditorComponent.createObject(root) as ZConfirmDialog;
         return root.reminderEditorItem;
@@ -701,62 +757,62 @@ Rectangle {
     }
 
     function openMemberMenu(anchor: Item, id: string, name: string, role: string): void {
-        const menuWidth = memberMenu.width;
-        memberMenu.targetMemberId = id;
-        memberMenu.targetMemberName = name;
-        memberMenu.targetMemberRole = role;
         const px = PopupPlacement.mapX(anchor, T.Overlay.overlay, anchor.width, anchor.height);
         const py = PopupPlacement.mapY(anchor, T.Overlay.overlay, anchor.width, anchor.height);
-        memberMenu.x = px - menuWidth;
-        memberMenu.y = py + Theme.dp(4);
-        memberMenu.open();
+        root.menuMemberId = id;
+        root.menuMemberName = name;
+        root.menuMemberRole = role;
+        const menu = root.memberMenuPopup();
+        menu.x = px - menu.width;
+        menu.y = py + Theme.dp(4);
+        menu.open();
     }
 
-    ZPopupMenu {
-        id: memberMenu
-        objectName: "memberMenu"
-        parent: T.Overlay.overlay
-        property string targetMemberId: ""
-        property string targetMemberName: ""
-        property string targetMemberRole: "member"
-        contentItem: ColumnLayout {
-            spacing: Theme.dp(2)
-            ZMenuRow {
-                visible: infoView.myRole === "owner"
-                icon: memberMenu.targetMemberRole === "admin" ? "group_remove" : "user_check"
-                label: memberMenu.targetMemberRole === "admin" ? I18n.t("Gỡ quyền phó nhóm", "Remove as deputy")
-                                                               : I18n.t("Thêm làm phó nhóm", "Make deputy")
-                onTriggered: {
-                    memberMenu.close();
-                    ZaloClient.setGroupDeputy(ZaloClient.currentConversationId, memberMenu.targetMemberId,
-                                              memberMenu.targetMemberRole !== "admin");
+    Component {
+        id: memberMenuComponent
+        ZPopupMenu {
+            id: memberMenu
+            objectName: "memberMenu"
+            parent: T.Overlay.overlay
+            contentItem: ColumnLayout {
+                spacing: Theme.dp(2)
+                ZMenuRow {
+                    visible: infoView.myRole === "owner"
+                    icon: root.menuMemberRole === "admin" ? "group_remove" : "user_check"
+                    label: root.menuMemberRole === "admin" ? I18n.t("Gỡ quyền phó nhóm", "Remove as deputy")
+                                                             : I18n.t("Thêm làm phó nhóm", "Make deputy")
+                    onTriggered: {
+                        memberMenu.close();
+                        ZaloClient.setGroupDeputy(ZaloClient.currentConversationId, root.menuMemberId,
+                                                  root.menuMemberRole !== "admin");
+                    }
                 }
-            }
-            ZMenuRow {
-                visible: infoView.myRole === "owner"
-                icon: "shield"
-                label: I18n.t("Chuyển quyền trưởng nhóm", "Transfer ownership")
-                onTriggered: {
-                    memberMenu.close();
-                    root.askConfirm("owner", memberMenu.targetMemberId, memberMenu.targetMemberName);
+                ZMenuRow {
+                    visible: infoView.myRole === "owner"
+                    icon: "shield"
+                    label: I18n.t("Chuyển quyền trưởng nhóm", "Transfer ownership")
+                    onTriggered: {
+                        memberMenu.close();
+                        root.askConfirm("owner", root.menuMemberId, root.menuMemberName);
+                    }
                 }
-            }
-            ZMenuRow {
-                icon: "group_remove"
-                danger: true
-                label: I18n.t("Xóa khỏi nhóm", "Remove from group")
-                onTriggered: {
-                    memberMenu.close();
-                    root.askConfirm("kick", memberMenu.targetMemberId, memberMenu.targetMemberName);
+                ZMenuRow {
+                    icon: "group_remove"
+                    danger: true
+                    label: I18n.t("Xóa khỏi nhóm", "Remove from group")
+                    onTriggered: {
+                        memberMenu.close();
+                        root.askConfirm("kick", root.menuMemberId, root.menuMemberName);
+                    }
                 }
-            }
-            ZMenuRow {
-                icon: "block"
-                danger: true
-                label: I18n.t("Chặn khỏi nhóm", "Block from group")
-                onTriggered: {
-                    memberMenu.close();
-                    root.askConfirm("block", memberMenu.targetMemberId, memberMenu.targetMemberName);
+                ZMenuRow {
+                    icon: "block"
+                    danger: true
+                    label: I18n.t("Chặn khỏi nhóm", "Block from group")
+                    onTriggered: {
+                        memberMenu.close();
+                        root.askConfirm("block", root.menuMemberId, root.menuMemberName);
+                    }
                 }
             }
         }
@@ -828,7 +884,8 @@ Rectangle {
                             cursorShape: (!ZaloClient.currentConversationIsGroup || ZaloClient.currentConversationAvatar !== "")
                                          ? Qt.PointingHandCursor : Qt.ArrowCursor
                             onClicked: infoView.openAvatar()
-                            ZTip {
+                            ZLazyTip {
+                                host: mouseAreaTip1
                                 shown: mouseAreaTip1.containsMouse && (!ZaloClient.currentConversationIsGroup || ZaloClient.currentConversationAvatar !== "")
                                 text: ZaloClient.currentConversationAvatar === ""
                                           ? I18n.t("Xem thông tin cá nhân", "View profile")
@@ -843,11 +900,12 @@ Rectangle {
                             title: I18n.t("Chọn ảnh nhóm", "Choose the group photo")
                             nameFilters: [I18n.t("Hình ảnh (*.jpg *.jpeg *.png *.webp)", "Images (*.jpg *.jpeg *.png *.webp)")]
                             onAccepted: {
-                                infoEditDialog.pendingAvatarUrl = selectedFile;
-                                infoEditDialog.pendingAvatarPath = TextUtils.urlText(selectedFile);
-                                infoEditDialog.open();
+                                const dialog = root.infoEditPopup();
+                                dialog.pendingAvatarUrl = groupPhotoDialog.selectedFile;
+                                dialog.pendingAvatarPath = TextUtils.urlText(groupPhotoDialog.selectedFile);
+                                dialog.open();
                             }
-                            onRejected: infoEditDialog.open()
+                            onRejected: root.infoEditPopup().open()
                         }
                     }
 
@@ -885,7 +943,7 @@ Rectangle {
                             iconColor: ThemeManager.secondaryTextColor
                             tooltip: ZaloClient.currentConversationIsGroup ? I18n.t("Sửa tên và mô tả nhóm", "Edit group name and description")
                                                                            : I18n.t("Đổi biệt danh", "Edit alias")
-                            onClicked: infoEditDialog.openEditor()
+                            onClicked: root.infoEditPopup().openEditor()
                         }
                     }
 
@@ -995,7 +1053,7 @@ Rectangle {
                         caption: ZaloClient.currentConversationBlocked ? I18n.t("Bỏ chặn", "Unblock") : I18n.t("Chặn", "Block")
                         onTriggered: {
                             if (ZaloClient.currentConversationBlocked) ZaloClient.unblockUser(ZaloClient.currentConversationId);
-                            else blockUserConfirm.open();
+                            else root.blockUserPopup().open();
                         }
                     }
 
@@ -1007,7 +1065,7 @@ Rectangle {
                         danger: true
                         iconName: "trash"
                         caption: I18n.t("Xóa hội thoại", "Delete conversation")
-                        onTriggered: deleteHistoryConfirm.open()
+                        onTriggered: root.deleteHistoryPopup().open()
                     }
 
                     QuickAction {
@@ -1020,8 +1078,9 @@ Rectangle {
                         iconName: "flag"
                         caption: I18n.t("Báo xấu", "Report")
                         onTriggered: {
-                            PopupPlacement.placeMenuAtItem(reportMenu, reportAction, root, reportAction.width / 2, reportAction.height);
-                            reportMenu.open();
+                            const menu = root.reportMenuPopup();
+                            PopupPlacement.placeMenuAtItem(menu, reportAction, root, reportAction.width / 2, reportAction.height);
+                            menu.open();
                         }
                     }
 
@@ -1175,7 +1234,8 @@ Rectangle {
                                     }
                                 }
                             }
-                            ZTip {
+                            ZLazyTip {
+                                host: remRow
                                 shown: remRowMouse.containsMouse && remRow.title !== ""
                                 openDelay: 400
                                 text: remRow.title + "\n" + root.dueLabel(remRow.startTime)
@@ -1198,7 +1258,7 @@ Rectangle {
                     memberPreview: infoView.memberPreview
                     membersCount: infoView.membersCount
                     myRole: infoView.myRole
-                    menuOpenFor: memberMenu.opened ? memberMenu.targetMemberId : ""
+                    menuOpenFor: root.memberMenuItem !== null && root.memberMenuItem.opened ? root.menuMemberId : ""
                     onDetailRequested: infoView.detailSection = "members"
                     onMemberMenuRequested: function(anchor: Item, id: string, name: string, role: string): void {
                         root.openMemberMenu(anchor, id, name, role);

@@ -9,9 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.7.3] - 2026-12-25
 
+### Added
+
+- **Forward a Whole Album:** the forward button next to a group of pictures now sends all of them. The right-click menu keeps "Chuyển tiếp" for the one picture and adds "Chuyển tiếp tất cả N ảnh".
+- **Look at a Picture Before Sending:** click a picture waiting in the message box to view it full size. You can draw on it, and "Thêm vào tin nhắn" replaces the waiting picture with the drawn one.
+
 ### Changed
 
 - **See Who Reacted in Place:** hovering or clicking the reactions on a message now opens a small menu right above them, like the bar for choosing a reaction, instead of a window in the middle of the chat. It closes when the pointer leaves or the chat scrolls.
+
+### Fixed
+
+- **Tags in Photo Captions:** sending one photo to a group with a caption that tags someone no longer loses the tag.
+
+### Optimized
+
+- **Less Memory in Open Chats:** right-click menus, the pinned message windows, the windows of the conversation info panel and most tooltips are now created only when first used.
+- **Memory Given Back:** search and hidden-window data are released when no longer needed.
+- **Libraries:** updated the memory allocator (mimalloc 3.7.3) and hash tables (unordered_dense 5.5.0) to their latest fixes.
 
 ## [1.7.2] - 2026-12-24
 

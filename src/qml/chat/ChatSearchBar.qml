@@ -88,14 +88,7 @@ Rectangle {
             id: inChatSearchInput
             selectionColor: ThemeManager.accentColor
             selectedTextColor: ThemeManager.selectionTextColor
-            ZEditMenu {
-                id: inChatSearchInputEditMenu
-                target: inChatSearchInput
-            }
-            TapHandler {
-                acceptedButtons: Qt.RightButton
-                onTapped: function(point: QEventPoint): void { inChatSearchInputEditMenu.openAt(point.position); }
-            }
+            ZEditMenuTap { field: inChatSearchInput }
             objectName: "inChatSearchInput"
             Layout.fillWidth: true
             color: ThemeManager.textColor

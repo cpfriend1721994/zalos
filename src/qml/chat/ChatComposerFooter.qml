@@ -5,14 +5,10 @@ import Zalos
 
 Rectangle {
     id: composerFooter
-    required property bool composerCompact
     required property real hostWidth
     required property bool inputEngaged
     required property bool hasDraft
     signal sendRequested()
-    Layout.fillWidth: true
-    visible: !composerFooter.composerCompact
-    Layout.preferredHeight: Theme.dp(32)
     color: "transparent"
 
     RowLayout {

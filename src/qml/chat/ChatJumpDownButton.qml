@@ -40,7 +40,8 @@ Rectangle {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: root.clicked()
-        ZTip {
+        ZLazyTip {
+            host: mouse
             shown: mouse.containsMouse
             openDelay: 400
             text: I18n.t("Tin nhắn mới nhất", "Latest messages")

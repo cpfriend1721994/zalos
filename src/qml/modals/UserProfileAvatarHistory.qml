@@ -46,7 +46,8 @@ ColumnLayout {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: ZaloClient.reuseMyAvatar(avatarCell.photoId)
-                ZTip {
+                ZLazyTip {
+                    host: mouseAreaTip6
                     shown: mouseAreaTip6.containsMouse
                     text: I18n.t("Dùng lại ảnh này", "Use this avatar again")
                 }

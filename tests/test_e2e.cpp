@@ -427,6 +427,31 @@ private slots:
         QCOMPARE(loaded[1].status, QString("seen"));
     }
 
+    void testRecentUnreadReactionsCarryMessageText() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        Zalos::Core::Offline::ZaloOfflineStore store;
+        QVERIFY(store.initializeDatabase(tmp.filePath("live.db")));
+
+        MessageItem message;
+        message.id = "9001";
+        message.senderId = "me";
+        message.text = "Fixture reacted text";
+        message.isMine = true;
+        message.ts = 1000;
+        QVERIFY(store.saveMessage("u-react", message, {}, false));
+        QVERIFY(store.addUnreadReaction("u-react", "9001", "e-1", "u-peer", "/-heart", 3000));
+        QVERIFY(store.addUnreadReaction("u-react", "9002", "e-2", "u-peer", "/-heart", 2000));
+
+        const auto rows = store.recentUnreadReactions(5);
+        QCOMPARE(rows.size(), 2);
+        QCOMPARE(rows[0].reaction.msgId, QString("9001"));
+        QCOMPARE(rows[0].messageText, QString("Fixture reacted text"));
+        QCOMPARE(rows[0].reaction.msgTs, qint64(1000));
+        QVERIFY(rows[1].messageText.isEmpty());
+        QCOMPARE(rows[1].reaction.msgTs, qint64(2000));
+    }
+
     void testMarkDirectSeenUpTo() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());

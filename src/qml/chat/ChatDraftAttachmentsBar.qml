@@ -9,6 +9,7 @@ ZSurface {
     required property DraftAttachmentModel rows
     required property int count
     signal removeRequested(int index)
+    signal viewRequested(string url)
     signal clearRequested()
     implicitHeight: Theme.dp(76)
 
@@ -53,6 +54,7 @@ ZSurface {
                     visible: draftChip.isImage
                     anchors.fill: draftChip
                     source: draftChip.isImage ? draftChip.url : ""
+                    autoTransform: true
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     sourceSize.width: 112
@@ -79,8 +81,17 @@ ZSurface {
                     }
                 }
 
+                MouseArea {
+                    objectName: "draftViewArea"
+                    anchors.fill: draftChip
+                    visible: draftChip.isImage
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: draftAttachmentsBar.viewRequested(draftChip.url)
+                }
+
                 Rectangle {
                     id: removeDraftBadge
+                    objectName: "draftRemoveBadge"
                     anchors.top: draftChip.top
                     anchors.right: draftChip.right
                     anchors.margins: Theme.dp(2)

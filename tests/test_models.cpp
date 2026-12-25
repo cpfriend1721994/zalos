@@ -2567,12 +2567,39 @@ private slots:
         QCOMPARE(model.data(textIdx, MessageModel::RowKindRole).toInt(), int(MessageKinds::RowBubble));
         QCOMPARE(model.data(textIdx, MessageModel::CardKindRole).toInt(), int(MessageKinds::CardNone));
         QCOMPARE(model.data(textIdx, MessageModel::LayoutFlagsRole).toInt(), 0);
-        QCOMPARE(model.data(textIdx, MessageModel::LinkifiedTextRole).toString(), QStringLiteral("Fixture plain line"));
+        QVERIFY(model.data(textIdx, MessageModel::LinkifiedTextRole).toString().isEmpty());
         QCOMPARE(model.data(textIdx, MessageModel::HasUnreadReactionRole).toBool(), false);
 
         const QModelIndex noticeIdx = model.index(1);
         QCOMPARE(model.data(noticeIdx, MessageModel::RowKindRole).toInt(), int(MessageKinds::RowSystem));
         QCOMPARE(model.data(noticeIdx, MessageModel::CardKindRole).toInt(), int(MessageKinds::CardNone));
+        QCOMPARE(model.data(noticeIdx, MessageModel::LinkifiedTextRole).toString(), QStringLiteral("Fixture notice"));
+    }
+
+    void testBackgroundTrimDropsDerivedCache() {
+        MessageItem item;
+        item.id = QStringLiteral("fx-trim-derived");
+        item.senderId = QStringLiteral("u-fx-t");
+        item.text = QStringLiteral("Fixture trimmed");
+        item.ts = 1000;
+        MessageModel model;
+        model.loadConversation(QStringLiteral("fx-trim"));
+        model.mergeMessages(QStringLiteral("fx-trim"), {item});
+        model.data(model.index(0), MessageModel::RowKindRole);
+        QVERIFY(model.derivedCacheCountForTesting() > 0);
+        model.clearRichTextCache();
+        QCOMPARE(model.derivedCacheCountForTesting(), qsizetype(0));
+    }
+
+    void testSearchFoldCacheReleasedWithFilter() {
+        ConversationModel convs;
+        ConversationItem a; a.id = "c-fold"; a.name = QStringLiteral("Fixture Fold");
+        convs.setConversations({a});
+        convs.setSearchFilter(QStringLiteral("fold"));
+        QVERIFY(convs.foldCacheCountForTesting() > 0);
+        convs.setSearchFilter(QString());
+        QCOMPARE(convs.foldCacheCountForTesting(), qsizetype(0));
+        QCOMPARE(convs.rowCount(), 1);
     }
 
     void testMessageKindRolesForLinkCards() {

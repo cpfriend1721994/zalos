@@ -280,6 +280,7 @@ public:
     struct UnreadReactionRow {
         QString convId;
         UnreadReaction reaction;
+        QString messageText;
     };
     QVector<UnreadReactionRow> recentUnreadReactions(int limit) const;
     struct MissedCallRow {

@@ -127,12 +127,18 @@ QString BankDirectory::cacheDirectory() const {
 void BankDirectory::adoptCachedLogos() {
     const QDir dir(cacheDirectory());
     if (!dir.exists()) return;
+    QHash<int, QString> cached;
+    const QStringList files = dir.entryList(QDir::Files);
+    for (const QString& file : files) {
+        const int bin = file.section(QLatin1Char('.'), 0, 0).toInt();
+        if (bin > 0 && !cached.contains(bin)) cached.insert(bin, file);
+    }
     for (const QVariant& value : std::as_const(m_banks)) {
         const int bin = value.toMap().value(QStringLiteral("bin")).toInt();
-        if (m_logoFiles.contains(bin)) continue;
-        const QStringList matches = dir.entryList({QString::number(bin) + QStringLiteral(".*")}, QDir::Files);
-        if (matches.isEmpty()) continue;
-        m_logoFiles.insert(bin, QUrl::fromLocalFile(dir.filePath(matches.first())).toString());
+        if (m_logoFiles.contains(bin) || hasBundledLogo(bin)) continue;
+        const auto file = cached.constFind(bin);
+        if (file == cached.constEnd()) continue;
+        m_logoFiles.insert(bin, QUrl::fromLocalFile(dir.filePath(*file)).toString());
         ++m_logoRevision;
     }
 }

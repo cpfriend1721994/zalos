@@ -144,7 +144,8 @@ Rectangle {
             onClicked: btn.clicked()
         }
 
-        ZTip {
+        ZLazyTip {
+            host: btn
             shown: btnMouse.containsMouse && btn.tip !== ""
             openDelay: 400
             text: btn.tip
@@ -294,6 +295,7 @@ Rectangle {
         spacing: Theme.dp(4)
 
         Item {
+            id: accountAvatarBox
             Layout.alignment: Qt.AlignHCenter
             Layout.preferredWidth: root.buttonSize
             Layout.preferredHeight: root.buttonSize
@@ -326,7 +328,8 @@ Rectangle {
                     }
                 }
             }
-            ZTip {
+            ZLazyTip {
+                host: accountAvatarBox
                 shown: avatarMouse.containsMouse && !root.accountMenuOpened && ZaloClient.currentUserName !== ""
                 openDelay: 400
                 text: ZaloClient.currentUserName

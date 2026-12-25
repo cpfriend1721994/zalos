@@ -270,7 +270,7 @@ QVector<NotificationCenterModel::Entry> NotificationCenterModel::collect() {
             entry.key = kReaction + QLatin1Char(':') + reaction.msgId + QLatin1Char(':') + reaction.eventId;
             entry.title = m_client->displayNameOf(reaction.uid);
             if (entry.title.isEmpty()) entry.title = m_client->L(QStringLiteral("Có người"), QStringLiteral("Someone"));
-            QString snippet = store->messageText(reaction.msgId).simplified();
+            QString snippet = row.messageText.simplified();
             snippet = Models::leftWhole(snippet, 80);
             const QString emoji = Network::Detail::reactionEmoji(reaction.icon);
             QString preview = snippet.isEmpty() ? m_client->L(QStringLiteral("Tin nhắn của bạn"), QStringLiteral("Your message")) : snippet;

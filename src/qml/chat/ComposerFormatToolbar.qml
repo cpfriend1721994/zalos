@@ -84,7 +84,8 @@ Rectangle {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: rtfToolbar.actionTriggered(fmtButton.st, fmtButton)
-                        ZTip {
+                        ZLazyTip {
+                            host: fmtMouse
                             shown: fmtMouse.containsMouse
                             openDelay: 300
                             text: I18n.t(fmtButton.vi, fmtButton.en)

@@ -50,6 +50,7 @@ ZPopupMenu {
 
     function openFormatSubMenu(): void {
         if (!menu.formattingEnabled || !menu.editable) return;
+        formatSubMenuLoader.active = true;
         const sub = formatSubMenuLoader.item as ZPopupMenu;
         if (sub === null) return;
         const subOpened = sub.opened;
@@ -115,7 +116,7 @@ ZPopupMenu {
 
     Loader {
         id: formatSubMenuLoader
-        active: menu.formattingEnabled
+        active: false
         sourceComponent: ZPopupMenu {
             id: formatSubMenu
             objectName: "editMenuFormatSubmenu"

@@ -1,5 +1,9 @@
 #include <QTest>
 #include <QByteArray>
+#include <QDir>
+#include <QFile>
+#include <QStandardPaths>
+#include <QUrl>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>
@@ -72,6 +76,21 @@ private slots:
         QCOMPARE(withNumber.size(), byName.size());
         QCOMPARE(withNumber.first().toMap().value(QStringLiteral("bin")).toInt(), 970416);
         QVERIFY(directory.search(QStringLiteral("9489627")).size() >= byName.size());
+    }
+
+    void bankCachedLogoIsAdopted() {
+        QStandardPaths::setTestModeEnabled(true);
+        const QString cache = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/banks");
+        QVERIFY(QDir().mkpath(cache));
+        QFile logo(cache + QStringLiteral("/999999.png"));
+        QVERIFY(logo.open(QIODevice::WriteOnly));
+        logo.close();
+        BankDirectory directory;
+        directory.setBanks(QJsonArray{QJsonObject{{"bin", 999999}, {"short_name", "Fixture"}},
+                                      QJsonObject{{"bin", 999998}, {"short_name", "Other"}}});
+        QCOMPARE(directory.logoSource(999999), QUrl::fromLocalFile(logo.fileName()).toString());
+        QVERIFY(directory.logoSource(999998).isEmpty());
+        QVERIFY(logo.remove());
     }
 
     void bankDetectionRejectsAmountsAndPhones() {

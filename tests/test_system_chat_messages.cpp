@@ -1294,6 +1294,74 @@ private slots:
         QVERIFY(!parsedQuote.quoteText.contains(QStringLiteral("/storage/emulated")));
         QVERIFY(parsedQuote.quoteText == QStringLiteral("[Hình ảnh]") || parsedQuote.quoteText == QStringLiteral("[Photo]"));
     }
+
+    void testForwardAlbumMenuRow() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setAppLanguage(QStringLiteral("vi"));
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setUserForTesting(QStringLiteral("u-fwd-menu"), QStringLiteral("Fixture Album"), QString());
+        client.selectConversation(QStringLiteral("u-fwd-menu"), QStringLiteral("Fixture Album"), QString());
+        QVector<Zalos::Core::Models::MessageItem> photos;
+        for (int i = 0; i < 4; ++i) {
+            Zalos::Core::Models::MessageItem photo;
+            photo.id = QStringLiteral("99%1").arg(i);
+            photo.senderId = QStringLiteral("u-fwd-menu");
+            photo.messageType = QStringLiteral("image");
+            photo.mediaUrl = QStringLiteral("http://127.0.0.1:9/fixture-album-%1.png").arg(i);
+            photo.href = photo.mediaUrl;
+            photo.ts = 1700000000000LL + (i < 3 ? i * 1000 : 3600000);
+            if (i < 3) photo.extra.insert(QStringLiteral("groupLayoutId"), QStringLiteral("L-menu"));
+            photos.append(photo);
+        }
+        client.messageModel()->mergeMessages(QStringLiteral("u-fwd-menu"), photos);
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1100, 700);
+        QQuickItem* chatArea = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((chatArea = window->findChild<QQuickItem*>(QStringLiteral("chatArea"))) != nullptr, 3000);
+        TestSupport::waitForUiSettled(window, 500);
+
+        auto openMenu = [&](const QString& id) {
+            const QVariant info = QVariantMap{{QStringLiteral("id"), id}, {QStringLiteral("text"), QString()},
+                                              {QStringLiteral("isMine"), false}, {QStringLiteral("messageType"), QStringLiteral("image")},
+                                              {QStringLiteral("url"), QStringLiteral("http://127.0.0.1:9/fixture-album-1.png")}};
+            QMetaObject::invokeMethod(chatArea, "openMessageMenu", Q_ARG(QQuickItem*, chatArea), Q_ARG(QVariant, info),
+                                      Q_ARG(double, 80.0), Q_ARG(double, 10.0));
+            TestSupport::waitForUiSettled(window, 400);
+        };
+        auto shownItem = [window](const QString& name) -> QQuickItem* {
+            const auto items = window->findChildren<QQuickItem*>(name);
+            for (QQuickItem* item : items) if (item->isVisible()) return item;
+            return nullptr;
+        };
+
+        openMenu(QStringLiteral("991"));
+        QQuickItem* albumRow = shownItem(QStringLiteral("menuForwardAlbumRow"));
+        QVERIFY(albumRow != nullptr);
+        QVERIFY(shownItem(QStringLiteral("menuForwardRow")) != nullptr);
+        QCOMPARE(albumRow->property("label").toString(), QStringLiteral("Chuyển tiếp tất cả 3 ảnh"));
+        QVERIFY(QMetaObject::invokeMethod(albumRow, "triggered"));
+        QCOMPARE(client.ui()->forwardMode(), QStringLiteral("messages"));
+        QCOMPARE(client.ui()->forwardSourceMsgIds(),
+                 QStringList({QStringLiteral("990"), QStringLiteral("991"), QStringLiteral("992")}));
+        client.ui()->closeForwardModal();
+        TestSupport::waitForUiSettled(window, 400);
+
+        openMenu(QStringLiteral("993"));
+        QVERIFY(shownItem(QStringLiteral("menuForwardRow")) != nullptr);
+        QVERIFY(shownItem(QStringLiteral("menuForwardAlbumRow")) == nullptr);
+    }
 };
 
 int runChatMessagesTests(int argc, char** argv) { return runSuite<TestSystemChatMessages>(argc, argv); }

@@ -97,13 +97,14 @@ QVector<ZaloOfflineStore::UnreadReactionRow> ZaloOfflineStore::recentUnreadReact
     QVector<UnreadReactionRow> out;
     if (!m_db.isOpen() || limit <= 0) return out;
     Db::Query q(m_db);
-    q.prepare(QStringLiteral("SELECT u.conv_id, u.msg_id, u.event_id, u.uid, u.icon, u.ts, COALESCE(m.ts, u.ts) AS msg_ts "
-              "FROM unread_reactions u LEFT JOIN messages m ON m.id = u.msg_id "
+    q.prepare(QStringLiteral("SELECT u.conv_id, u.msg_id, u.event_id, u.uid, u.icon, u.ts, COALESCE(m.ts, u.ts) AS msg_ts, "
+              "m.text FROM unread_reactions u LEFT JOIN messages m ON m.id = u.msg_id "
               "ORDER BY u.ts DESC LIMIT :limit;"));
     q.bindValue(QStringLiteral(":limit"), limit);
     if (q.exec()) {
         while (q.next()) {
-            out.append({q.textAt(0), {q.textAt(1), q.textAt(2), q.textAt(3), q.textAt(4), q.int64At(5), q.int64At(6)}});
+            out.append({q.textAt(0), {q.textAt(1), q.textAt(2), q.textAt(3), q.textAt(4), q.int64At(5), q.int64At(6)},
+                        q.textAt(7)});
         }
     }
     return out;

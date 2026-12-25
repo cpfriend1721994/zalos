@@ -236,6 +236,7 @@ class ImageViewerState : public QObject {
     Q_PROPERTY(bool currentIsAnimated READ currentIsAnimated NOTIFY currentIsAnimatedChanged FINAL)
     Q_PROPERTY(bool selectionMode READ selectionMode NOTIFY selectionModeChanged FINAL)
     Q_PROPERTY(bool composing READ composing NOTIFY composingChanged FINAL)
+    Q_PROPERTY(QString draftUrl READ draftUrl NOTIFY draftUrlChanged FINAL)
     Q_PROPERTY(QList<int> selectedIndexes READ selectedIndexes NOTIFY selectedIndexesChanged FINAL)
     Q_PROPERTY(int selectedCount READ selectedCount NOTIFY selectedIndexesChanged FINAL)
 
@@ -255,6 +256,7 @@ public:
     bool currentIsAnimated() const { return m_currentIsAnimated; }
     bool selectionMode() const { return m_selectionMode; }
     bool composing() const { return m_composing; }
+    QString draftUrl() const { return m_draftUrl; }
     QList<int> selectedIndexes() const { return m_selectedIndexes; }
     int selectedCount() const { return static_cast<int>(m_selectedIndexes.size()); }
 
@@ -266,6 +268,7 @@ public:
     Q_INVOKABLE void setComposingBackground(const QString& url);
     Q_INVOKABLE void openDrawing(const QString& blankUrl);
     Q_INVOKABLE void show(const QVariant& list, int start);
+    Q_INVOKABLE void showDraft(const QString& url);
     Q_INVOKABLE void close();
 
 signals:
@@ -281,6 +284,7 @@ signals:
     void currentIsAnimatedChanged();
     void selectionModeChanged();
     void composingChanged();
+    void draftUrlChanged();
     void selectedIndexesChanged();
     void drawingReady(const QString& filePath);
 
@@ -289,6 +293,7 @@ private:
     void syncCurrent();
     void setOpen(bool value);
     void setComposing(bool value);
+    void setDraftUrl(const QString& value);
     void setSelectedIndexes(const QList<int>& value);
     void setCurrentUrl(const QString& value);
     void setCurrentSenderName(const QString& value);
@@ -301,6 +306,7 @@ private:
     QList<int> m_selectedIndexes;
     QString m_currentUrl;
     QString m_currentSenderName;
+    QString m_draftUrl;
     double m_currentTs{0.0};
     int m_index{0};
     int m_count{0};

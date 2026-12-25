@@ -1115,7 +1115,7 @@ Item {
                                                 ZaloClient.setReplyTarget(msgRow.msgId);
                                                 msgRow.focusComposerRequested();
                                             } else if (actionBtn.act === "forward") {
-                                                ZaloClient.openForwardModal(msgRow.msgId, msgRow.text);
+                                                ZaloClient.openForwardAlbum(msgRow.msgId, msgRow.text);
                                             } else {
                                                 msgRow.openMessageMenuRequested(actMouse, msgRow.menuInfo(), mouse.x, mouse.y);
                                             }

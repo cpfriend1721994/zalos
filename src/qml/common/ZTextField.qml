@@ -25,30 +25,7 @@ T.TextField {
         border.width: 1
     }
 
-    Loader {
-        id: editMenuLoader
-        active: false
-        property point pendingPosition
-        sourceComponent: ZEditMenu {
-            target: control
-        }
-        onLoaded: {
-            const menu = editMenuLoader.item as ZEditMenu;
-            menu.openAt(editMenuLoader.pendingPosition);
-        }
-    }
-    TapHandler {
-        acceptedButtons: Qt.RightButton
-        onTapped: function(point: QEventPoint): void {
-            if (editMenuLoader.item) {
-                const menu = editMenuLoader.item as ZEditMenu;
-                menu.openAt(point.position);
-            } else {
-                editMenuLoader.pendingPosition = point.position;
-                editMenuLoader.active = true;
-            }
-        }
-    }
+    ZEditMenuTap { field: control }
 
     Text {
         anchors.verticalCenter: control.verticalCenter

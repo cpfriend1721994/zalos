@@ -679,6 +679,7 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZTextField.qml
         src/qml/common/ZText.qml
         src/qml/common/ZEditMenu.qml
+        src/qml/common/ZEditMenuTap.qml
         src/qml/common/ZComboBox.qml
         src/qml/modals/SyncPromptDialog.qml
         src/qml/modals/ForwardMessageModal.qml
@@ -717,11 +718,8 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZRoundedImage.qml
         src/qml/common/MediaSource.qml
         src/qml/common/ZSticker.qml
-        src/qml/common/PopupHost.qml
-        src/qml/chat/PinDetailHost.qml
         src/qml/modals/AppLinkPopup.qml
         src/qml/chat/HiddenPinPopup.qml
-        src/qml/chat/PinMenuHost.qml
         src/qml/chat/PinTopicRow.qml
         src/qml/chat/PinDetailPopup.qml
         src/qml/chat/PinMoreButton.qml

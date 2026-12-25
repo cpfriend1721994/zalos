@@ -69,7 +69,8 @@ ZSurface {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: root.clicked()
-        ZTip {
+        ZLazyTip {
+            host: mouse
             shown: mouse.containsMouse
             openDelay: 400
             text: root.tipText

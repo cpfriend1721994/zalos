@@ -715,7 +715,9 @@ public:
     Q_INVOKABLE void sendFile(const QString& fileUrlOrPath, const QString& caption = QString());
     Q_INVOKABLE void sendPhotoAlbum(const QStringList& fileUrls);
     void sendFileWithAlbum(const QString& fileUrlOrPath, const QString& caption, const QJsonObject& album);
-    void sendFileToWithAlbum(const QString& convId, bool isGroup, const QString& fileUrlOrPath, const QString& caption, const QJsonObject& album);
+    void sendCaptionedPhoto(const QString& fileUrlOrPath, const QString& text, const QVariantList& mentions);
+    void sendFileToWithAlbum(const QString& convId, bool isGroup, const QString& fileUrlOrPath, const QString& caption,
+                             const QJsonObject& album, const QJsonArray& mentions = QJsonArray());
     Q_INVOKABLE void sendFileToConversation(const QString& convId, const QString& fileUrlOrPath);
     Q_INVOKABLE bool copyMyQrImage();
     Q_INVOKABLE bool canModerateCurrent() const;
@@ -724,6 +726,7 @@ public:
     Q_INVOKABLE void deleteCloudItems(const QStringList& msgIds);
     Q_INVOKABLE QString copyMessages(const QStringList& msgIds);
     Q_INVOKABLE void openForwardModalMulti(const QStringList& msgIds);
+    Q_INVOKABLE void openForwardAlbum(const QString& msgId, const QString& previewText = QString());
     Q_INVOKABLE void forwardMessagesTo(const QString& targetThreadId);
     void forwardMessageIdsTo(const QString& targetThreadId, const QStringList& ids);
     Q_INVOKABLE void sendForwardToMany(const QStringList& targets);

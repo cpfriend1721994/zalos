@@ -262,7 +262,8 @@ Rectangle {
                         cursorShape: Qt.PointingHandCursor
                         hoverEnabled: true
                         onClicked: root.notificationCenterOpen = true
-                        ZTip {
+                        ZLazyTip {
+                            host: notificationsMouse
                             shown: notificationsMouse.containsMouse
                             text: I18n.t("Thông báo", "Notifications")
                         }
@@ -297,7 +298,8 @@ Rectangle {
                             } else friendLeaveTimer.restart();
                         }
                         onClicked: friendMenu.open()
-                        ZTip {
+                        ZLazyTip {
+                            host: addFriendMouse
                             shown: addFriendMouse.containsMouse && !friendMenu.opened
                             text: I18n.t("Thêm bạn hoặc nhóm", "Add friend or group")
                         }
@@ -719,7 +721,8 @@ Rectangle {
                             typeFilterMenu.scheduleClose();
                         }
                     }
-                    ZTip {
+                    ZLazyTip {
+                        host: labelFilterMouse
                         shown: labelFilterMouse.containsMouse
                         openDelay: 350
                         text: labelFilterButton.hasCurrent
@@ -769,7 +772,8 @@ Rectangle {
                         if (containsMouse) root.openFilterMenu("type");
                         else typeFilterMenu.scheduleClose();
                     }
-                    ZTip {
+                    ZLazyTip {
+                        host: typeFilterMouse
                         shown: typeFilterMouse.containsMouse
                         openDelay: 350
                         text: typeFilterButton.currentType === "group"

@@ -147,14 +147,7 @@ Item {
                     id: groupNameInput
                     selectionColor: ThemeManager.accentColor
                     selectedTextColor: ThemeManager.selectionTextColor
-                    ZEditMenu {
-                        id: groupNameInputEditMenu
-                        target: groupNameInput
-                    }
-                    TapHandler {
-                        acceptedButtons: Qt.RightButton
-                        onTapped: function(point: QEventPoint): void { groupNameInputEditMenu.openAt(point.position); }
-                    }
+                    ZEditMenuTap { field: groupNameInput }
                     anchors.fill: parent
                     anchors.leftMargin: 10
                     anchors.rightMargin: 10
