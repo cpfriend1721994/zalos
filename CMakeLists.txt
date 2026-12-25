@@ -374,6 +374,8 @@ set(ZALOS_APP_SOURCES
     src/core/call/call_capture.cpp
     src/core/call/call_devices.h
     src/core/call/call_devices.cpp
+    src/core/call/call_texts.h
+    src/core/call/call_texts.cpp
     src/core/call/call_wire.h
     src/core/call/call_wire.cpp
     src/core/call/group_call_tiles.h

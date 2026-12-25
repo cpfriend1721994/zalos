@@ -81,79 +81,10 @@ Item {
         return TextUtils.clockText(elapsed);
     }
 
-    function statusLabel(code: string, notice: bool): string {
-        const inviterName = notice ? ZaloClient.calls.noticeInviter : ZaloClient.calls.statusInviter;
-        const count = notice ? ZaloClient.calls.noticeCount : ZaloClient.calls.statusCount;
-        const duration = notice ? ZaloClient.calls.noticeDuration : ZaloClient.calls.statusDuration;
-        const nameCount = notice ? ZaloClient.calls.noticeNameCount : ZaloClient.calls.statusNameCount;
-        const inviter = inviterName !== "" ? inviterName : I18n.t("Ai đó", "Someone");
-        switch (code) {
-        case "ringing":
-        case "groupRinging": return I18n.t("Đang đổ chuông...", "Ringing...");
-        case "endedWithDuration": return I18n.t("Cuộc gọi đã kết thúc", "Call ended") + " · " + TextUtils.clockText(duration);
-        case "disconnected": return I18n.t("Mất kết nối với bộ gọi điện", "Lost connection to the call engine");
-        case "recipientUnreachable": return I18n.t("Người nhận không liên lạc được", "The recipient can't be reached");
-        case "recipientNoAnswer": return I18n.t("Người nhận không trả lời", "No answer");
-        case "memberNoAnswer": return (inviterName !== "" ? inviterName : I18n.t("Một thành viên", "A member")) + I18n.t(" không trả lời", " did not answer");
-        case "recipientDeclined": return I18n.t("Người nhận đã từ chối cuộc gọi", "The recipient declined the call");
-        case "callFailed": return I18n.t("Không gọi được", "Couldn't place the call");
-        case "serverUnreachable": return I18n.t("Không kết nối được máy chủ cuộc gọi", "Couldn't reach the call server");
-        case "groupUnsupported": return I18n.t("Gọi nhóm chưa được hỗ trợ trên Linux", "Group calls aren't supported on Linux yet");
-        case "groupCallIgnored": return I18n.t("Đã bỏ qua cuộc gọi nhóm", "Group call ignored");
-        case "groupCallFailed": return I18n.t("Không gọi được nhóm", "Couldn't start the group call");
-        case "groupCallFailedReason": return I18n.t("Không gọi được nhóm. Kiểm tra kết nối mạng rồi thử lại.", "Couldn't start the group call. Check your connection and try again.");
-        case "groupJoinRejected": return I18n.t("Không vào được cuộc gọi nhóm (máy chủ từ chối)", "Couldn't join the group call (refused by the server)");
-        case "groupJoinFailed": return I18n.t("Không vào được cuộc gọi nhóm. Kiểm tra kết nối mạng rồi thử lại.", "Couldn't join the group call. Check your connection and try again.");
-        case "groupJoinBusy": return I18n.t("Bạn đang trong một cuộc gọi khác", "You're already in another call");
-        case "holdFailed": return I18n.t("Không giữ máy được. Thử lại sau.", "Couldn't put the call on hold. Try again later.");
-        case "resumeFailed": return I18n.t("Không tiếp tục được cuộc gọi. Thử lại sau.", "Couldn't resume the call. Try again later.");
-        case "videoUpgradeFailed": return I18n.t("Không chuyển được sang video", "Couldn't switch the call to video");
-        case "groupDeclined": return I18n.t("Đã từ chối cuộc gọi nhóm", "Group call declined");
-        case "groupKicked": return I18n.t("Bạn đã bị mời ra khỏi cuộc gọi", "You were removed from the call");
-        case "groupNoAnswer": return I18n.t("Không ai trả lời", "Nobody answered");
-        case "groupCancelled": return I18n.t("Đã hủy cuộc gọi nhóm", "Group call cancelled");
-        case "groupWaitingOthers": return I18n.t("Đang chờ người khác...", "Waiting for others...");
-        case "groupParticipants":
-            return I18n.t("%1 người: Bạn, %2", "%1 people: You, %2").arg(count).arg(ZaloClient.calls.joinNames(nameCount, notice, I18n.currentLanguage === "en"));
-        case "incomingGroupInvite": return I18n.t("%1 mời bạn vào cuộc gọi nhóm", "%1 invited you to a group call").arg(inviter);
-        case "incomingGroupUnsupported":
-            return I18n.t("%1 đang gọi nhóm. Gọi nhóm chưa được hỗ trợ trên Linux.",
-                          "%1 is calling the group. Group calls aren't supported on Linux yet.").arg(inviter);
-        case "audioMicSpeakerFailed":
-            return I18n.t("Không mở được micro và loa. Hãy kiểm tra thiết bị âm thanh trong cài đặt hệ thống.",
-                          "Couldn't open the microphone and speaker. Check the sound devices in your system settings.");
-        case "audioMicFailed":
-            return I18n.t("Không mở được micro, người kia không nghe thấy bạn. Hãy kiểm tra micro trong cài đặt hệ thống.",
-                          "Couldn't open the microphone, so the other person can't hear you. Check the microphone in your system settings.");
-        case "audioSpeakerFailed":
-            return I18n.t("Không phát được âm thanh ra loa. Hãy kiểm tra loa trong cài đặt hệ thống.",
-                          "Couldn't play sound on the speaker. Check the speaker in your system settings.");
-        case "screen_capture_unavailable":
-            return I18n.t("Máy này chưa chia sẻ được màn hình, nên không có gì được chia sẻ.",
-                          "Screen sharing isn't available on this computer, so nothing is shared.");
-        }
-        return "";
-    }
-
-    function phaseText(): string {
-        const isVid = ZaloClient.calls.isVideo;
-        const isGrp = ZaloClient.calls.isGroup;
-        if (root.phase === "connected" && !isGrp) return "";
-        const label = ZaloClient.calls.statusCode !== "" ? root.statusLabel(ZaloClient.calls.statusCode, false) : "";
-        if (label !== "") return label;
-        switch (root.phase) {
-        case "outgoing":
-            if (isGrp) return isVid ? I18n.t("Đang gọi video nhóm...", "Calling group video...") : I18n.t("Đang gọi nhóm...", "Calling group...");
-            return isVid ? I18n.t("Đang gọi video...", "Calling video...") : I18n.t("Đang gọi...", "Calling...");
-        case "incoming":
-            if (isGrp) return isVid ? I18n.t("Cuộc gọi video nhóm đến", "Incoming group video call") : I18n.t("Cuộc gọi nhóm đến", "Incoming group call");
-            return isVid ? I18n.t("Cuộc gọi video đến", "Incoming video call") : I18n.t("Cuộc gọi thoại đến", "Incoming audio call");
-        case "connecting": return isVid ? I18n.t("Đang kết nối video...", "Connecting video...") : I18n.t("Đang kết nối...", "Connecting...");
-        case "ended":
-            if (isGrp) return I18n.t("Cuộc gọi nhóm đã kết thúc", "Group call ended");
-            return isVid ? I18n.t("Cuộc gọi video đã kết thúc", "Video call ended") : I18n.t("Cuộc gọi đã kết thúc", "Call ended");
-        }
-        return "";
+    CallTexts {
+        id: callTexts
+        calls: ZaloClient.calls
+        english: I18n.currentLanguage === "en"
     }
 
     MouseArea {
@@ -562,7 +493,7 @@ Item {
                     }
                     ZText {
                         Layout.fillWidth: true
-                        text: root.phase === "connected" ? root.durationText() : root.phaseText()
+                        text: root.phase === "connected" ? root.durationText() : callTexts.phaseText
                         elide: Text.ElideRight
                         color: root.phase === "connected" ? "#42D58C" : "#CFD3D8"
                         font.pixelSize: Theme.fontCaption
@@ -619,7 +550,7 @@ Item {
                 visible: text !== ""
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
-                text: root.phaseText()
+                text: callTexts.phaseText
                 color: root.lightStage ? ThemeManager.secondaryTextColor : "#CFD3D8"
                 font.pixelSize: Theme.fontTitle
             }
@@ -648,8 +579,7 @@ Item {
             }
             Rectangle {
                 id: noticeStrip
-                readonly property string label: ZaloClient.calls.noticeCode !== "" && root.phase !== "ended"
-                                                ? root.statusLabel(ZaloClient.calls.noticeCode, true) : ""
+                readonly property string label: callTexts.noticeText
                 Layout.alignment: Qt.AlignHCenter
                 Layout.maximumWidth: Math.min(420, root.width - 32)
                 Layout.preferredWidth: noticeText.implicitWidth + 24

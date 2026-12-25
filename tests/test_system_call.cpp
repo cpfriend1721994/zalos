@@ -1,6 +1,8 @@
 #include "test_system_support.h"
 #include "test_settle.h"
+#include "core/call/call_texts.h"
 #include "core/platform/app_settings.h"
+#include "core/platform/text_utils.h"
 #include "core/platform/vulkan_probe.h"
 #include "network/error_catalog.h"
 #include <QRandomGenerator>
@@ -1529,6 +1531,231 @@ private slots:
             emit client.apiClient()->session()->messagesReceived(QJsonArray{msg}, false, false);
             QCOMPARE(client.notificationsForTesting()->shownForTesting(QStringLiteral("thread:u-peer-after")), 1);
         }
+    }
+
+    void testCallStatusTextsInBothLanguages() {
+        struct Row {
+            const char* code;
+            const char* vi;
+            const char* en;
+        };
+        const Row plain[] = {
+            {"ringing", "Đang đổ chuông...", "Ringing..."},
+            {"groupRinging", "Đang đổ chuông...", "Ringing..."},
+            {"disconnected", "Mất kết nối với bộ gọi điện", "Lost connection to the call engine"},
+            {"recipientUnreachable", "Người nhận không liên lạc được", "The recipient can't be reached"},
+            {"recipientNoAnswer", "Người nhận không trả lời", "No answer"},
+            {"recipientDeclined", "Người nhận đã từ chối cuộc gọi", "The recipient declined the call"},
+            {"callFailed", "Không gọi được", "Couldn't place the call"},
+            {"serverUnreachable", "Không kết nối được máy chủ cuộc gọi", "Couldn't reach the call server"},
+            {"groupUnsupported", "Gọi nhóm chưa được hỗ trợ trên Linux", "Group calls aren't supported on Linux yet"},
+            {"groupCallIgnored", "Đã bỏ qua cuộc gọi nhóm", "Group call ignored"},
+            {"groupCallFailed", "Không gọi được nhóm", "Couldn't start the group call"},
+            {"groupCallFailedReason", "Không gọi được nhóm. Kiểm tra kết nối mạng rồi thử lại.",
+             "Couldn't start the group call. Check your connection and try again."},
+            {"groupJoinRejected", "Không vào được cuộc gọi nhóm (máy chủ từ chối)",
+             "Couldn't join the group call (refused by the server)"},
+            {"groupJoinFailed", "Không vào được cuộc gọi nhóm. Kiểm tra kết nối mạng rồi thử lại.",
+             "Couldn't join the group call. Check your connection and try again."},
+            {"groupJoinBusy", "Bạn đang trong một cuộc gọi khác", "You're already in another call"},
+            {"holdFailed", "Không giữ máy được. Thử lại sau.", "Couldn't put the call on hold. Try again later."},
+            {"resumeFailed", "Không tiếp tục được cuộc gọi. Thử lại sau.", "Couldn't resume the call. Try again later."},
+            {"videoUpgradeFailed", "Không chuyển được sang video", "Couldn't switch the call to video"},
+            {"groupDeclined", "Đã từ chối cuộc gọi nhóm", "Group call declined"},
+            {"groupKicked", "Bạn đã bị mời ra khỏi cuộc gọi", "You were removed from the call"},
+            {"groupNoAnswer", "Không ai trả lời", "Nobody answered"},
+            {"groupCancelled", "Đã hủy cuộc gọi nhóm", "Group call cancelled"},
+            {"groupWaitingOthers", "Đang chờ người khác...", "Waiting for others..."},
+            {"audioMicSpeakerFailed", "Không mở được micro và loa. Hãy kiểm tra thiết bị âm thanh trong cài đặt hệ thống.",
+             "Couldn't open the microphone and speaker. Check the sound devices in your system settings."},
+            {"audioMicFailed", "Không mở được micro, người kia không nghe thấy bạn. Hãy kiểm tra micro trong cài đặt hệ thống.",
+             "Couldn't open the microphone, so the other person can't hear you. Check the microphone in your system settings."},
+            {"audioSpeakerFailed", "Không phát được âm thanh ra loa. Hãy kiểm tra loa trong cài đặt hệ thống.",
+             "Couldn't play sound on the speaker. Check the speaker in your system settings."},
+            {"screen_capture_unavailable", "Máy này chưa chia sẻ được màn hình, nên không có gì được chia sẻ.",
+             "Screen sharing isn't available on this computer, so nothing is shared."},
+        };
+        for (const Row& row : plain) {
+            const CallNotice notice{QString::fromLatin1(row.code), QStringLiteral("An"), 3, 65, {QStringLiteral("Bình")}};
+            QCOMPARE(callStatusText(notice, false), QString::fromUtf8(row.vi));
+            QCOMPARE(callStatusText(notice, true), QString::fromUtf8(row.en));
+        }
+
+        struct ParamRow {
+            CallNotice notice;
+            const char* vi;
+            const char* en;
+        };
+        const QString an = QStringLiteral("An");
+        const ParamRow withParams[] = {
+            {{"endedWithDuration", {}, 0, 65.9, {}}, "Cuộc gọi đã kết thúc · 01:05", "Call ended · 01:05"},
+            {{"endedWithDuration", {}, 0, 6000, {}}, "Cuộc gọi đã kết thúc · 100:00", "Call ended · 100:00"},
+            {{"endedWithDuration", {}, 0, -5, {}}, "Cuộc gọi đã kết thúc · 00:00", "Call ended · 00:00"},
+            {{"memberNoAnswer", an, 0, 0, {}}, "An không trả lời", "An did not answer"},
+            {{"memberNoAnswer", {}, 0, 0, {}}, "Một thành viên không trả lời", "A member did not answer"},
+            {{"incomingGroupInvite", an, 0, 0, {}}, "An mời bạn vào cuộc gọi nhóm", "An invited you to a group call"},
+            {{"incomingGroupInvite", {}, 0, 0, {}}, "Ai đó mời bạn vào cuộc gọi nhóm", "Someone invited you to a group call"},
+            {{"incomingGroupUnsupported", an, 0, 0, {}}, "An đang gọi nhóm. Gọi nhóm chưa được hỗ trợ trên Linux.",
+             "An is calling the group. Group calls aren't supported on Linux yet."},
+            {{"incomingGroupUnsupported", {}, 0, 0, {}}, "Ai đó đang gọi nhóm. Gọi nhóm chưa được hỗ trợ trên Linux.",
+             "Someone is calling the group. Group calls aren't supported on Linux yet."},
+            {{"groupParticipants", {}, 3, 0, {an, QString()}}, "3 người: Bạn, An, Thành viên", "3 people: You, An, Participant"},
+            {{"groupParticipants", {}, 0, 0, {}}, "0 người: Bạn, ", "0 people: You, "},
+            {{"", an, 3, 65, {an}}, "", ""},
+            {{"calling", an, 3, 65, {an}}, "", ""},
+        };
+        for (const ParamRow& row : withParams) {
+            QCOMPARE(callStatusText(row.notice, false), QString::fromUtf8(row.vi));
+            QCOMPARE(callStatusText(row.notice, true), QString::fromUtf8(row.en));
+        }
+
+        const Zalos::Core::Platform::TextUtils utils;
+        for (const double seconds : {0.0, 9.999, 59.0, 3600.0, qQNaN(), qInf()}) {
+            const CallNotice ended{QStringLiteral("endedWithDuration"), {}, 0, seconds, {}};
+            QCOMPARE(callStatusText(ended, true), QStringLiteral("Call ended · ") + utils.clockText(seconds));
+        }
+    }
+
+    void testCallPhaseTextsInBothLanguages() {
+        struct Row {
+            const char* phase;
+            bool video;
+            bool group;
+            const char* vi;
+            const char* en;
+        };
+        const Row rows[] = {
+            {"outgoing", false, false, "Đang gọi...", "Calling..."},
+            {"outgoing", true, false, "Đang gọi video...", "Calling video..."},
+            {"outgoing", false, true, "Đang gọi nhóm...", "Calling group..."},
+            {"outgoing", true, true, "Đang gọi video nhóm...", "Calling group video..."},
+            {"incoming", false, false, "Cuộc gọi thoại đến", "Incoming audio call"},
+            {"incoming", true, false, "Cuộc gọi video đến", "Incoming video call"},
+            {"incoming", false, true, "Cuộc gọi nhóm đến", "Incoming group call"},
+            {"incoming", true, true, "Cuộc gọi video nhóm đến", "Incoming group video call"},
+            {"connecting", false, false, "Đang kết nối...", "Connecting..."},
+            {"connecting", true, false, "Đang kết nối video...", "Connecting video..."},
+            {"connecting", false, true, "Đang kết nối...", "Connecting..."},
+            {"connecting", true, true, "Đang kết nối video...", "Connecting video..."},
+            {"ended", false, false, "Cuộc gọi đã kết thúc", "Call ended"},
+            {"ended", true, false, "Cuộc gọi video đã kết thúc", "Video call ended"},
+            {"ended", false, true, "Cuộc gọi nhóm đã kết thúc", "Group call ended"},
+            {"ended", true, true, "Cuộc gọi nhóm đã kết thúc", "Group call ended"},
+            {"connected", false, false, "", ""},
+            {"connected", false, true, "", ""},
+            {"", false, false, "", ""},
+        };
+        const CallNotice ringing{QStringLiteral("ringing"), {}, 0, 0, {}};
+        for (const Row& row : rows) {
+            const QString phase = QString::fromLatin1(row.phase);
+            for (const char* code : {"", "calling"}) {
+                const CallNotice unknown{QString::fromLatin1(code), {}, 0, 0, {}};
+                QCOMPARE(callPhaseText(phase, row.video, row.group, unknown, false), QString::fromUtf8(row.vi));
+                QCOMPARE(callPhaseText(phase, row.video, row.group, unknown, true), QString::fromUtf8(row.en));
+            }
+            const bool silent = phase == QLatin1String("connected") && !row.group;
+            QCOMPARE(callPhaseText(phase, row.video, row.group, ringing, true), silent ? QString() : QStringLiteral("Ringing..."));
+        }
+        const CallNotice mic{QStringLiteral("holdFailed"), {}, 0, 0, {}};
+        QCOMPARE(callNoticeText(QStringLiteral("connected"), mic, false), QStringLiteral("Không giữ máy được. Thử lại sau."));
+        QCOMPARE(callNoticeText(QStringLiteral("ended"), mic, false), QString());
+        QCOMPARE(callNoticeText(QStringLiteral("connected"), {}, false), QString());
+    }
+
+    void testCallTextsFollowStateAndLanguage() {
+        CallBridge bridge(nullptr);
+        bridge.injectUiLineForTesting(R"({"type":"state","phase":"outgoing","name":"Peer"})");
+        CallTexts texts;
+        QCOMPARE(texts.phaseText(), QString());
+        texts.setCalls(&bridge);
+        QCOMPARE(texts.phaseText(), QStringLiteral("Calling..."));
+        QSignalSpy phaseSpy(&texts, &CallTexts::phaseTextChanged);
+        QSignalSpy noticeSpy(&texts, &CallTexts::noticeTextChanged);
+
+        texts.setEnglish(false);
+        QCOMPARE(phaseSpy.count(), 1);
+        QCOMPARE(noticeSpy.count(), 0);
+        QCOMPARE(texts.phaseText(), QStringLiteral("Đang gọi..."));
+
+        bridge.injectUiLineForTesting(R"({"type":"state","phase":"outgoing","name":"Peer","muted":true})");
+        QCOMPARE(phaseSpy.count(), 1);
+        bridge.injectUiLineForTesting(R"({"type":"state","phase":"outgoing","name":"Peer","video":true})");
+        QCOMPARE(texts.phaseText(), QStringLiteral("Đang gọi video..."));
+        bridge.injectUiLineForTesting(R"({"type":"state","phase":"outgoing","name":"Peer","video":true,"statusCode":"ringing"})");
+        QCOMPARE(texts.phaseText(), QStringLiteral("Đang đổ chuông..."));
+
+        bridge.injectUiLineForTesting(
+            R"({"type":"state","phase":"connected","group":true,"statusCode":"groupParticipants","statusParams":{"count":3,"names":["An",""]},"noticeCode":"memberNoAnswer","noticeParams":{"inviter":"An"}})");
+        QCOMPARE(texts.phaseText(), QStringLiteral("3 người: Bạn, An, Thành viên"));
+        QCOMPARE(texts.noticeText(), QStringLiteral("An không trả lời"));
+        QCOMPARE(noticeSpy.count(), 1);
+        texts.setEnglish(true);
+        QCOMPARE(texts.phaseText(), QStringLiteral("3 people: You, An, Participant"));
+        QCOMPARE(texts.noticeText(), QStringLiteral("An did not answer"));
+        bridge.injectUiLineForTesting(
+            R"({"type":"state","phase":"connected","group":true,"statusCode":"groupParticipants","statusParams":{"count":2,"names":["An"]}})");
+        QCOMPARE(texts.phaseText(), QStringLiteral("2 people: You, An"));
+        QCOMPARE(texts.noticeText(), QString());
+
+        bridge.injectUiLineForTesting(R"({"type":"close","statusCode":"endedWithDuration","statusParams":{"duration":65}})");
+        QCOMPARE(texts.phaseText(), QStringLiteral("Call ended · 01:05"));
+        texts.setCalls(nullptr);
+        QCOMPARE(texts.phaseText(), QString());
+    }
+
+    void testCallAndShortcutTextsSwitchLanguageAtOnce() {
+        ZaloClient client;
+        const QString savedLanguage = client.appLanguage();
+        const auto restoreLanguage = qScopeGuard([&]() { client.setAppLanguage(savedLanguage); });
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setAppLanguage(QStringLiteral("vi"));
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+
+        const std::function<bool(QQuickItem*, const QString&)> shows = [&](QQuickItem* item, const QString& text) {
+            if (!item) return false;
+            if (item->property("text").toString() == text) return true;
+            const QList<QQuickItem*> children = item->childItems();
+            return std::any_of(children.cbegin(), children.cend(), [&](QQuickItem* child) { return shows(child, text); });
+        };
+
+        client.ui()->setShowShortcutsHelp(true);
+        QTRY_VERIFY(window->findChild<QQuickItem*>(QStringLiteral("shortcutsDialogCard")) != nullptr);
+        auto* card = window->findChild<QQuickItem*>(QStringLiteral("shortcutsDialogCard"));
+        QTRY_VERIFY(shows(card, QStringLiteral("Khóa Zalos")));
+        QVERIFY(shows(card, QStringLiteral("Soạn tin")));
+        client.setAppLanguage(QStringLiteral("en"));
+        QVERIFY(shows(card, QStringLiteral("Lock Zalos")));
+        QVERIFY(shows(card, QStringLiteral("Composer")));
+        QVERIFY(!shows(card, QStringLiteral("Khóa Zalos")));
+        client.ui()->setShowShortcutsHelp(false);
+
+        client.calls()->injectUiLineForTesting(
+            R"({"type":"state","phase":"outgoing","name":"Fixture Friend","noticeCode":"holdFailed"})");
+        QTRY_VERIFY(window->findChild<QQuickItem*>(QStringLiteral("callOverlayRoot")) != nullptr);
+        auto* overlay = window->findChild<QQuickItem*>(QStringLiteral("callOverlayRoot"));
+        QTRY_VERIFY(shows(overlay, QStringLiteral("Calling...")));
+        QVERIFY(shows(overlay, QStringLiteral("Couldn't put the call on hold. Try again later.")));
+        client.setAppLanguage(QStringLiteral("vi"));
+        QVERIFY(shows(overlay, QStringLiteral("Đang gọi...")));
+        QVERIFY(shows(overlay, QStringLiteral("Không giữ máy được. Thử lại sau.")));
+        QVERIFY(!shows(overlay, QStringLiteral("Calling...")));
+        client.calls()->injectUiLineForTesting(R"({"type":"close","statusCode":"ended"})");
+        client.calls()->hangup();
     }
 
     void testCallEndedStageIsUniform() {

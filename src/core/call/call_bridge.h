@@ -19,6 +19,7 @@
 #include <QStringList>
 #include "call_capture.h"
 #include "call_devices.h"
+#include "call_texts.h"
 #include "call_views.h"
 #include "call_wire.h"
 #include "group_call_tiles.h"
@@ -53,18 +54,6 @@ class CallBridge : public QObject {
     Q_PROPERTY(QVariantList peerMemberAvatars READ peerMemberAvatars NOTIFY stateChanged FINAL)
     Q_PROPERTY(int peerMemberCount READ peerMemberCount NOTIFY stateChanged FINAL)
     Q_PROPERTY(QString statusText READ statusText NOTIFY stateChanged FINAL)
-    Q_PROPERTY(QString statusCode READ statusCode NOTIFY stateChanged FINAL)
-    Q_PROPERTY(QVariantMap statusParams READ statusParams NOTIFY stateChanged FINAL)
-    Q_PROPERTY(QString noticeCode READ noticeCode NOTIFY stateChanged FINAL)
-    Q_PROPERTY(QVariantMap noticeParams READ noticeParams NOTIFY stateChanged FINAL)
-    Q_PROPERTY(QString statusInviter READ statusInviter NOTIFY stateChanged FINAL)
-    Q_PROPERTY(double statusCount READ statusCount NOTIFY stateChanged FINAL)
-    Q_PROPERTY(double statusDuration READ statusDuration NOTIFY stateChanged FINAL)
-    Q_PROPERTY(int statusNameCount READ statusNameCount NOTIFY stateChanged FINAL)
-    Q_PROPERTY(QString noticeInviter READ noticeInviter NOTIFY stateChanged FINAL)
-    Q_PROPERTY(double noticeCount READ noticeCount NOTIFY stateChanged FINAL)
-    Q_PROPERTY(double noticeDuration READ noticeDuration NOTIFY stateChanged FINAL)
-    Q_PROPERTY(int noticeNameCount READ noticeNameCount NOTIFY stateChanged FINAL)
     Q_PROPERTY(bool plainMedia READ plainMedia NOTIFY stateChanged FINAL)
     Q_PROPERTY(qint64 since READ since NOTIFY stateChanged FINAL)
     Q_PROPERTY(bool muted READ muted NOTIFY stateChanged FINAL)
@@ -109,21 +98,8 @@ public:
     QVariantList peerMemberAvatars() const;
     int peerMemberCount() const;
     QString statusText() const { return m_ui.value("text").toString(); }
-    QString statusCode() const { return m_ui.value("statusCode").toString(); }
-    QVariantMap statusParams() const { return m_ui.value("statusParams").toObject().toVariantMap(); }
-    QString noticeCode() const { return m_ui.value("noticeCode").toString(); }
-    QVariantMap noticeParams() const { return m_ui.value("noticeParams").toObject().toVariantMap(); }
-    QString statusInviter() const { return paramValue("statusParams", "inviter").toString(); }
-    double statusCount() const { return paramValue("statusParams", "count").toDouble(); }
-    double statusDuration() const { return paramValue("statusParams", "duration").toDouble(); }
-    int statusNameCount() const { return static_cast<int>(paramValue("statusParams", "names").toArray().size()); }
-    QString noticeInviter() const { return paramValue("noticeParams", "inviter").toString(); }
-    double noticeCount() const { return paramValue("noticeParams", "count").toDouble(); }
-    double noticeDuration() const { return paramValue("noticeParams", "duration").toDouble(); }
-    int noticeNameCount() const { return static_cast<int>(paramValue("noticeParams", "names").toArray().size()); }
-    Q_INVOKABLE QString joinNames(int count, bool notice, bool english) const {
-        return joinedNames(notice ? "noticeParams" : "statusParams", count, english);
-    }
+    CallNotice statusNotice() const { return noticeOf("statusCode", "statusParams"); }
+    CallNotice activeNotice() const { return noticeOf("noticeCode", "noticeParams"); }
     bool plainMedia() const { return m_ui.value("plainMedia").toBool(); }
     qint64 since() const { return m_ui.value("since").toVariant().toLongLong(); }
     bool muted() const { return m_ui.value("muted").toBool(); }
@@ -289,19 +265,7 @@ private:
     void syncGroupVideoViews();
     void syncGroupTiles();
     QVector<GroupCallTileItem> buildGroupTiles() const;
-    QJsonValue paramValue(const char* group, const char* key) const { return m_ui.value(group).toObject().value(key); }
-    QString nameAt(const char* group, int index) const {
-        const QJsonArray names = paramValue(group, "names").toArray();
-        return index >= 0 && index < names.size() ? names.at(index).toString() : QString();
-    }
-    QString joinedNames(const char* group, int count, bool english) const {
-        QStringList parts;
-        for (int i = 0; i < count; ++i) {
-            const QString name = nameAt(group, i);
-            parts.append(name.isEmpty() ? (english ? QStringLiteral("Participant") : QStringLiteral("Thành viên")) : name);
-        }
-        return parts.join(QStringLiteral(", "));
-    }
+    CallNotice noticeOf(const char* codeKey, const char* paramsKey) const;
     QThread* m_videoThread{nullptr};
     PeerVideoDecoder* m_videoDecoder{nullptr};
     QPointer<QVideoSink> m_peerSink;

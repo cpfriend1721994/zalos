@@ -1362,6 +1362,19 @@ QVariantList CallBridge::peerMemberAvatars() const {
     return m_groupMemberAvatars;
 }
 
+CallNotice CallBridge::noticeOf(const char* codeKey, const char* paramsKey) const {
+    const QJsonObject params = m_ui.value(QLatin1String(paramsKey)).toObject();
+    const QJsonArray names = params.value(QLatin1String("names")).toArray();
+    CallNotice notice;
+    notice.code = m_ui.value(QLatin1String(codeKey)).toString();
+    notice.inviter = params.value(QLatin1String("inviter")).toString();
+    notice.count = params.value(QLatin1String("count")).toDouble();
+    notice.duration = params.value(QLatin1String("duration")).toDouble();
+    notice.names.reserve(names.size());
+    for (const QJsonValue& name : names) notice.names.append(name.toString());
+    return notice;
+}
+
 int CallBridge::peerMemberCount() const {
     if (!isGroup()) return 0;
     if (!m_groupConvId.isEmpty() && m_groupInfoResolver) {
