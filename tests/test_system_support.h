@@ -169,6 +169,12 @@ void loadMainWindow(QQmlApplicationEngine& engine) {
 }
 }
 
+inline void removeSystemTestDatabase() {
+    QVERIFY2(QThreadPool::globalInstance()->waitForDone(30000), "background jobs still running");
+    const QString path = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath("offline.db");
+    for (const char* suffix : {"", "-wal", "-shm"}) QFile::remove(path + QLatin1String(suffix));
+}
+
 inline void systemTestSetup() {
     Zalos::Core::Platform::RenderSettings::disableVulkanProbeForTesting();
     QCoreApplication::setOrganizationName("Zalos");
@@ -178,16 +184,12 @@ inline void systemTestSetup() {
     settings.setValue("auth/userName", "");
     settings.setValue("auth/userPhone", "");
     settings.remove("settings/closeToTray");
-    QString baseDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    QThreadPool::globalInstance()->waitForDone(30000);
-    QFile::remove(QDir(baseDir).filePath("offline.db"));
+    removeSystemTestDatabase();
     QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
 }
 
 inline void systemTestPerTest() {
-    QString baseDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    QThreadPool::globalInstance()->waitForDone(30000);
-    QFile::remove(QDir(baseDir).filePath("offline.db"));
+    removeSystemTestDatabase();
 }
 
 inline void systemTestTeardown() {
