@@ -7,7 +7,7 @@
 Q_IMPORT_QML_PLUGIN(ZalosPlugin)
 
 int runUiTests(int argc, char** argv, int shard, int shards);
-int runChatTests(int argc, char** argv);
+int runChatTests(int argc, char** argv, int shard, int shards);
 int runSocialTests(int argc, char** argv);
 int runDataTests(int argc, char** argv, int shard, int shards);
 int runCallTests(int argc, char** argv);
@@ -60,7 +60,7 @@ int main(int argc, char** argv) {
     QGuiApplication app(filteredArgc, filteredArgv.data());
     int rc = 0;
     if (suite.isEmpty() || suite == QLatin1String("ui")) rc |= runUiTests(filteredArgc, filteredArgv.data(), shard, shards);
-    if (suite.isEmpty() || suite == QLatin1String("chat")) rc |= runChatTests(filteredArgc, filteredArgv.data());
+    if (suite.isEmpty() || suite == QLatin1String("chat")) rc |= runChatTests(filteredArgc, filteredArgv.data(), shard, shards);
     if (suite.isEmpty() || suite == QLatin1String("social")) rc |= runSocialTests(filteredArgc, filteredArgv.data());
     if (suite.isEmpty() || suite == QLatin1String("data")) rc |= runDataTests(filteredArgc, filteredArgv.data(), shard, shards);
     if (suite.isEmpty() || suite == QLatin1String("call")) rc |= runCallTests(filteredArgc, filteredArgv.data());
