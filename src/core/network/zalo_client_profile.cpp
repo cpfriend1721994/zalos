@@ -460,14 +460,6 @@ bool ZaloClient::pasteClipboardToDraft() {
     return false;
 }
 
-bool ZaloClient::hasPinnedMessage() const {
-    return !m_pinBoard->pins().isEmpty();
-}
-
-QString ZaloClient::currentPinnedMessageText() const {
-    return m_pinBoard->pins().value(0).toMap().value("title").toString();
-}
-
 void ZaloClient::pinMessage(const QString& msgId) {
     m_pinBoard->pinMessage(msgId);
 }

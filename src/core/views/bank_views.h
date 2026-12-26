@@ -3,7 +3,6 @@
 #include "platform/qr_image_provider.h"
 #include "views/view_list_pool.h"
 
-#include <QList>
 #include <QObject>
 #include <QString>
 #include <QVariantList>
@@ -18,7 +17,6 @@ class QrCodeView : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString text READ text WRITE setText NOTIFY changed FINAL)
     Q_PROPERTY(int size READ size NOTIFY changed FINAL)
-    Q_PROPERTY(QList<bool> modules READ modules NOTIFY changed FINAL)
     Q_PROPERTY(QString imageUrl READ imageUrl NOTIFY changed FINAL)
 
 public:
@@ -26,7 +24,6 @@ public:
     QString text() const { return m_text; }
     void setText(const QString& text);
     int size() const { return m_size; }
-    QList<bool> modules() const { return m_modules; }
     QString imageUrl() const { return m_imageUrl; }
     void setBrandStyle();
     void setImage(const QImage& image);
@@ -38,7 +35,6 @@ private:
     void render();
     QString m_text;
     int m_size{0};
-    QList<bool> m_modules;
     QString m_imageUrl;
     Platform::QrImageProvider::Style m_style{Platform::QrImageProvider::Style::Plain};
 };

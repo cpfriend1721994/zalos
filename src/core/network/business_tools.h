@@ -29,8 +29,6 @@ class BusinessTools : public SessionService {
     Q_OBJECT
     QML_ANONYMOUS
     Q_PROPERTY(QString tab READ tab WRITE setTab NOTIFY tabChanged FINAL)
-    Q_PROPERTY(bool hasPackage READ hasPackage NOTIFY packageChanged FINAL)
-    Q_PROPERTY(QString packageName READ packageName NOTIFY packageChanged FINAL)
     Q_PROPERTY(bool packageActive READ packageActive NOTIFY packageChanged FINAL)
     Q_PROPERTY(QString packageTitle READ packageTitle NOTIFY packageChanged FINAL)
     Q_PROPERTY(QString packageSubtitle READ packageSubtitle NOTIFY packageChanged FINAL)
@@ -51,13 +49,9 @@ class BusinessTools : public SessionService {
     Q_PROPERTY(int limitProductName READ limitProductName NOTIFY dataChanged FINAL)
     Q_PROPERTY(int limitDescription READ limitDescription NOTIFY dataChanged FINAL)
     Q_PROPERTY(int limitCatalogName READ limitCatalogName NOTIFY dataChanged FINAL)
-    Q_PROPERTY(int limitPriceDigits READ limitPriceDigits NOTIFY dataChanged FINAL)
     Q_PROPERTY(int priceMaxLength READ priceMaxLength NOTIFY dataChanged FINAL)
     Q_PROPERTY(int limitPhotosPerProduct READ limitPhotosPerProduct NOTIFY dataChanged FINAL)
-    Q_PROPERTY(int limitProductsPerCatalog READ limitProductsPerCatalog NOTIFY dataChanged FINAL)
-    Q_PROPERTY(int limitTotalProducts READ limitTotalProducts NOTIFY dataChanged FINAL)
     Q_PROPERTY(int limitTotalCatalogs READ limitTotalCatalogs NOTIFY dataChanged FINAL)
-    Q_PROPERTY(qint64 limitPhotoSize READ limitPhotoSize NOTIFY dataChanged FINAL)
     Q_PROPERTY(QStringList productFormPhotos READ productFormPhotos NOTIFY productFormChanged FINAL)
     Q_PROPERTY(int productFormPhotoCount READ productFormPhotoCount NOTIFY productFormChanged FINAL)
     Q_PROPERTY(bool canAddProductPhoto READ canAddProductPhoto NOTIFY productFormChanged FINAL)
@@ -130,10 +124,10 @@ public:
     Q_INVOKABLE void beginProductForm(const QString& productId);
     Q_INVOKABLE bool addProductPhoto(const QString& fileUrl);
     Q_INVOKABLE void removeProductPhoto(int index);
-    Q_INVOKABLE QString catalogShareLink(const QString& catalogId) const;
+    QString catalogShareLink(const QString& catalogId) const;
     Q_INVOKABLE void copyCatalogLink(const QString& catalogId);
     Q_INVOKABLE void deleteProduct(const QString& catalogId, const QString& productId);
-    Q_INVOKABLE void deleteProducts(const QString& catalogId, const QStringList& productIds);
+    void deleteProducts(const QString& catalogId, const QStringList& productIds);
     Q_INVOKABLE void setProductSelected(const QString& productId, bool selected);
     Q_INVOKABLE void clearProductSelection();
     Q_INVOKABLE void deleteSelectedProducts();

@@ -68,7 +68,6 @@ public:
     bool isComposite() const;
     int shownMembers() const { return m_shownMembers; }
     int readyMembers() const;
-    QSize pictureSize() const { return m_picture.image.size(); }
     int requestedPixels() const { return m_picture.pixels; }
     bool statusDotShown() const;
     QColor statusDotColor() const;

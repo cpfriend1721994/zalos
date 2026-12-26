@@ -101,7 +101,6 @@ private:
 
 class CallDeviceView : public QObject {
     Q_OBJECT
-    Q_PROPERTY(QString deviceId READ deviceId NOTIFY changed FINAL)
     Q_PROPERTY(QString name READ name NOTIFY changed FINAL)
 
 public:

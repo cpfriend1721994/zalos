@@ -162,7 +162,7 @@ void TestChatScrollPolicy::newBelowCountsOnlyWhileDetached()
     policy.noteIncoming(3);
     QCOMPARE(policy.newBelow(), 0);
 
-    policy.stopFollowing();
+    policy.noteUserScroll(0);
     policy.noteIncoming(3);
     policy.noteIncoming(2);
     QCOMPARE(policy.newBelow(), 5);
@@ -172,7 +172,7 @@ void TestChatScrollPolicy::newBelowCountsOnlyWhileDetached()
     policy.setContentY(1405);
     QCOMPARE(policy.newBelow(), 0);
 
-    policy.stopFollowing();
+    policy.noteUserScroll(0);
     policy.noteIncoming(4);
     QCOMPARE(policy.newBelow(), 4);
     policy.beginConversation(false);

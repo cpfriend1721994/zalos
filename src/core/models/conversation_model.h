@@ -106,13 +106,13 @@ public:
     bool splitPriorityInbox() const { return m_splitPriorityInbox; }
     void setHideStrangers(bool on);
     void setFriendContext(const QSet<QString>& friends, const QSet<QString>& officials, const QString& myUid, bool known);
-    Q_INVOKABLE bool isStranger(const QString& convId) const;
-    Q_INVOKABLE QVariantMap menuState(const QString& convId) const;
+    bool isStranger(const QString& convId) const;
+    QVariantMap menuState(const QString& convId) const;
     void applyLabels(const QHash<QString, QVariantMap>& labels);
     Q_INVOKABLE int totalUnreadCount() const;
     Q_INVOKABLE int archivedUnreadCount() const;
-    Q_INVOKABLE bool hasAnyUnreadMention() const;
-    Q_INVOKABLE bool allUnreadMuted() const;
+    bool hasAnyUnreadMention() const;
+    bool allUnreadMuted() const;
 
     void addConversation(const ConversationItem& item);
     void upsertConversation(const ConversationItem& item);
@@ -124,8 +124,8 @@ public:
     ConversationItem conversation(const QString& convId) const;
     QString adjacentId(const QString& convId, int delta) const;
     Q_INVOKABLE int rowOfConversation(const QString& convId) const;
-    Q_INVOKABLE QString idAtRow(int row) const;
-    Q_INVOKABLE QStringList idsInRowRange(int firstRow, int lastRow) const;
+    QString idAtRow(int row) const;
+    QStringList idsInRowRange(int firstRow, int lastRow) const;
     QStringList pinnedIds() const;
     QStringList visibleUnreadIds() const;
     bool updateProfile(const QString& convId, const QString& name, const QString& avatarUrl, int memberCount = -1);

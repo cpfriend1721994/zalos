@@ -30,7 +30,6 @@ public:
 
     bool isOpen() const;
     bool exec(QStringView sql);
-    bool execScript(QStringView sql);
     bool transaction();
     bool commit();
     bool rollback();
@@ -82,7 +81,6 @@ public:
     double doubleAt(int column) const;
     QString textAt(int column) const;
     QByteArray blobAt(int column) const;
-    QByteArrayView blobViewAt(int column) const;
     bool isNullAt(int column) const;
 
     int columnCount() const;

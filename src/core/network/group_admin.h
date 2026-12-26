@@ -47,7 +47,7 @@ public:
     };
 
     static const QStringList& settingKeys();
-    Q_INVOKABLE static bool isGroupLink(const QString& url);
+    static bool isGroupLink(const QString& url);
     static QString normalizeGroupLink(const QString& url);
 
     explicit GroupAdmin(Hooks hooks, QObject* parent = nullptr);
@@ -60,18 +60,18 @@ public:
     QVariantMap settings() const;
     Q_PROPERTY(int settingsRevision READ settingsRevision NOTIFY settingsChanged FINAL)
     int settingsRevision() const { return m_settingsRevision; }
-    Q_INVOKABLE QVariantMap settingsFor(const QString& groupId) const;
-    Q_INVOKABLE bool canEditInfo(const QString& groupId) const;
+    QVariantMap settingsFor(const QString& groupId) const;
+    bool canEditInfo(const QString& groupId) const;
     Q_INVOKABLE bool canAddMembers(const QString& groupId) const;
-    Q_INVOKABLE bool isCommunityFor(const QString& groupId) const;
-    Q_INVOKABLE int maxMemberFor(const QString& groupId) const;
+    bool isCommunityFor(const QString& groupId) const;
+    int maxMemberFor(const QString& groupId) const;
     bool isCommunity() const;
     int maxMember() const;
     Q_INVOKABLE void copyLinkFor(const QString& groupId);
     QVariantList pending() const { return m_pending; }
     bool pendingLoaded() const { return m_pendingLoaded; }
     QString manageFocus() const { return m_manageFocus; }
-    Q_INVOKABLE int pendingCountFor(const QString& groupId) const;
+    int pendingCountFor(const QString& groupId) const;
     void rememberPendingApprove(const QString& groupId, const QJsonValue& pendingApprove);
     void refreshPendingCount(const QString& groupId);
     static int pendingApproveCount(const QJsonValue& pendingApprove);

@@ -366,66 +366,6 @@ std::vector<uint8_t> DbCross::decryptAes256Cbc(
     return plaintext;
 }
 
-bool DbCross::decryptAes256CbcChunkedResetIv(
-    const std::vector<uint8_t>& ciphertext,
-    const std::vector<uint8_t>& key32,
-    std::vector<uint8_t>& plaintextOut
-) {
-    const size_t chunk = 0x10000;
-    if ((ciphertext.size() % 16) != 0 || key32.size() != 32) return false;
-
-    plaintextOut.clear();
-    plaintextOut.reserve(ciphertext.size());
-    uint8_t iv0[16] = {0};
-
-    for (size_t off = 0; off < ciphertext.size(); off += chunk) {
-        size_t len = std::min(chunk, ciphertext.size() - off);
-        std::vector<uint8_t> part_ct(ciphertext.begin() + off, ciphertext.begin() + off + len);
-        std::vector<uint8_t> part_pt;
-        if (!aes256cbc_decrypt_nopad(part_ct, key32, iv0, part_pt)) return false;
-        plaintextOut.insert(plaintextOut.end(), part_pt.begin(), part_pt.end());
-    }
-    return true;
-}
-
-std::vector<uint8_t> DbCross::decompressLzma(const std::vector<uint8_t>& compressedData) {
-    if (compressedData.empty()) return {};
-
-    constexpr uint64_t kMaxLzmaMem = 256ULL * 1024 * 1024;
-    constexpr size_t kMaxLzmaOut = 256ULL * 1024 * 1024;
-    lzma_stream strm = LZMA_STREAM_INIT;
-    lzma_ret ret = lzma_auto_decoder(&strm, kMaxLzmaMem, 0);
-    if (ret != LZMA_OK) throw std::runtime_error("Failed to init LZMA auto decoder");
-
-    std::vector<uint8_t> decompressed;
-    const size_t chunkSize = 64 * 1024;
-    std::vector<uint8_t> outBuf(chunkSize);
-
-    strm.next_in = compressedData.data();
-    strm.avail_in = compressedData.size();
-
-    do {
-        strm.next_out = outBuf.data();
-        strm.avail_out = outBuf.size();
-
-        ret = lzma_code(&strm, LZMA_FINISH);
-        if (ret != LZMA_OK && ret != LZMA_STREAM_END) {
-            lzma_end(&strm);
-            throw std::runtime_error("LZMA decode failed");
-        }
-
-        size_t written = outBuf.size() - strm.avail_out;
-        if (decompressed.size() + written > kMaxLzmaOut) {
-            lzma_end(&strm);
-            throw std::runtime_error("LZMA output exceeds limit");
-        }
-        decompressed.insert(decompressed.end(), outBuf.data(), outBuf.data() + written);
-    } while (ret != LZMA_STREAM_END);
-
-    lzma_end(&strm);
-    return decompressed;
-}
-
 bool DbCross::decompressAndDecryptZdb4(
     const std::string& inputPath,
     const std::string& outputDir,

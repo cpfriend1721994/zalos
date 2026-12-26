@@ -34,7 +34,7 @@ public:
     QString filter() const { return m_filter; }
 
     Q_INVOKABLE void refresh();
-    Q_INVOKABLE void setFilter(const QString& kind);
+    void setFilter(const QString& kind);
     Q_INVOKABLE void toggleFilter(const QString& kind);
     Q_INVOKABLE void markAllSeen();
     Q_INVOKABLE void activate(int row);

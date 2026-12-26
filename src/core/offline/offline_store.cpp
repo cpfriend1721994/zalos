@@ -528,10 +528,6 @@ bool ZaloOfflineStore::endBatch() {
 
 void ZaloOfflineStore::setOfflineActive(bool active) {
     const QString state = active ? QStringLiteral("DISCONNECTED") : QStringLiteral("CONNECTED");
-    if (m_isOfflineActive != active) {
-        m_isOfflineActive = active;
-        emit offlineStateChanged(m_isOfflineActive);
-    }
     if (m_syncState != state) {
         m_syncState = state;
         emit syncStateChanged(m_syncState);

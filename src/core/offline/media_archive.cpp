@@ -262,7 +262,6 @@ void MediaArchive::unbindAccount() {
     m_totalBytes = 0;
     m_totalFiles = 0;
     m_pendingCount = 0;
-    m_kindStats.clear();
     emit statsChanged();
 }
 
@@ -1085,12 +1084,10 @@ MediaArchive::Stats MediaArchive::statsAt(const QString& indexPath) {
 
 void MediaArchive::applyStatsRead(quint64 seq, const Stats& stats) {
     if (seq != m_statsSeq) return;
-    const bool changed = m_totalBytes != stats.bytes || m_totalFiles != stats.files || m_pendingCount != stats.pending
-                         || m_kindStats != stats.kinds;
+    const bool changed = m_totalBytes != stats.bytes || m_totalFiles != stats.files || m_pendingCount != stats.pending;
     m_totalBytes = stats.bytes;
     m_totalFiles = stats.files;
     m_pendingCount = stats.pending;
-    m_kindStats = stats.kinds;
     if (changed) emit statsChanged();
 }
 

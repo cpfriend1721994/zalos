@@ -770,11 +770,10 @@ private slots:
         QCOMPARE(store.rawMessage("msg-sqlite-4").value("uidFrom").toString(), QStringLiteral("u-right"));
 
         store.setOfflineActive(true);
-        QCOMPARE(store.isOfflineActive(), true);
         QCOMPARE(store.syncState(), QString("DISCONNECTED"));
 
         store.setOfflineActive(false);
-        QCOMPARE(store.isOfflineActive(), false);
+        QCOMPARE(store.syncState(), QString("CONNECTED"));
     }
 
     void testRecalledContentLeavesStore() {

@@ -28,8 +28,8 @@ public:
     ZaloSession* session() const { return m_session; }
     SessionCookieJar* cookieJar() const { return m_jar; }
 
-    Q_INVOKABLE void generateQrToken();
-    Q_INVOKABLE void cancelQrLogin();
+    void generateQrToken();
+    void cancelQrLogin();
     void setQrHostForTesting(const QString& baseUrl) { m_idBase = baseUrl; }
 
     Q_INVOKABLE void syncFromBrowserSession();

@@ -82,16 +82,6 @@ double PopupPlacement::mapY(QQuickItem* from, QQuickItem* to, double x, double y
     return from->mapToItem(to, QPointF(x, y)).y();
 }
 
-double PopupPlacement::dropdownLeft(double anchorX, double anchorWidth, double menuWidth, double rootWidth, double gap) const {
-    return std::max(kEdge, std::min(anchorX + anchorWidth - menuWidth, rootWidth - menuWidth - gap));
-}
-
-double PopupPlacement::dropdownTop(double anchorY, double anchorHeight, double menuHeight, double rootHeight, double gap) const {
-    double top = anchorY + anchorHeight + gap;
-    if (top + menuHeight > rootHeight - kEdge) top = anchorY - menuHeight - gap;
-    return std::max(kEdge, std::min(top, rootHeight - menuHeight - kEdge));
-}
-
 double PopupPlacement::contextLeft(double x, double menuWidth, double rootWidth) const {
     return std::max(kEdge, std::min(x, rootWidth - menuWidth - kEdge));
 }

@@ -87,13 +87,8 @@ public:
 
     Q_INVOKABLE void setCategoryItems(const QString& category, const QVariantList& items);
     Q_INVOKABLE void clear();
-    Q_INVOKABLE int countForCategory(const QString& category) const;
-    Q_INVOKABLE QString idAt(int row) const;
-    Q_INVOKABLE QString msgIdAt(int row) const;
-    Q_INVOKABLE QString urlAt(int row) const;
-    Q_INVOKABLE QString titleAt(int row) const;
+    int countForCategory(const QString& category) const;
 
-    void setTypedItems(QVector<ConversationSharedItem> items);
     void setCategoryTypedItems(const QString& category, QVector<ConversationSharedItem> items);
     const ConversationSharedItem* itemAtRow(int row) const;
 
@@ -151,11 +146,6 @@ public:
 
     int count() const { return rowCount(); }
     int sourceCount() const;
-
-    Q_INVOKABLE QString idAt(int row) const;
-    Q_INVOKABLE QString msgIdAt(int row) const;
-    Q_INVOKABLE QString urlAt(int row) const;
-    Q_INVOKABLE QString titleAt(int row) const;
 
 signals:
     void sourceChanged();

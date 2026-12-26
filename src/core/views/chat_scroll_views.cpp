@@ -161,10 +161,6 @@ void ChatScrollPolicy::noteUserScroll(qreal y) {
     setStick((scrollMaxY() - y) < kFollowNear);
 }
 
-void ChatScrollPolicy::stopFollowing() {
-    setStick(false);
-}
-
 void ChatScrollPolicy::beginConversation(bool stick) {
     cancelReveal();
     m_endReached = false;

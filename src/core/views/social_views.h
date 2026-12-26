@@ -22,7 +22,6 @@ class SocialMemberView : public QObject {
     Q_PROPERTY(QString id READ id NOTIFY changed FINAL)
     Q_PROPERTY(QString name READ name NOTIFY changed FINAL)
     Q_PROPERTY(QString avatar READ avatar NOTIFY changed FINAL)
-    Q_PROPERTY(QString foldedName READ foldedName NOTIFY changed FINAL)
     Q_PROPERTY(bool isMe READ isMe NOTIFY changed FINAL)
 
 public:
@@ -202,14 +201,12 @@ class MemberRoster : public QObject {
     Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::SocialMemberView> all READ all NOTIFY changed FINAL)
     Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::SocialMemberView> shown READ shown NOTIFY changed FINAL)
     Q_PROPERTY(int allCount READ allCount NOTIFY changed FINAL)
-    Q_PROPERTY(int shownCount READ shownCount NOTIFY changed FINAL)
 
 public:
     explicit MemberRoster(QObject* parent = nullptr);
     QQmlListProperty<SocialMemberView> all();
     QQmlListProperty<SocialMemberView> shown();
     int allCount() const { return static_cast<int>(m_all.size()); }
-    int shownCount() const { return static_cast<int>(m_shown.size()); }
     Q_INVOKABLE void setAll(const QVariantList& rows);
     Q_INVOKABLE void setShown(const QVariantList& rows);
     Q_INVOKABLE void showAll();

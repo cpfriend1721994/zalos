@@ -22,7 +22,6 @@ class UiState : public QObject {
     Q_PROPERTY(bool showCreateGroupModal READ showCreateGroupModal WRITE setShowCreateGroupModal NOTIFY createGroupModalChanged FINAL)
     Q_PROPERTY(QString addMembersGroupId READ addMembersGroupId NOTIFY createGroupModalChanged FINAL)
     Q_PROPERTY(bool showConversationInfo READ showConversationInfo WRITE setShowConversationInfo NOTIFY conversationInfoChanged FINAL)
-    Q_PROPERTY(QString pendingInfoSection READ pendingInfoSection NOTIFY conversationInfoSectionRequested FINAL)
     Q_PROPERTY(bool showForwardModal READ showForwardModal WRITE setShowForwardModal NOTIFY forwardModalChanged FINAL)
     Q_PROPERTY(QString forwardSourceMsgId READ forwardSourceMsgId NOTIFY forwardModalChanged FINAL)
     Q_PROPERTY(QString forwardSourcePreview READ forwardSourcePreview NOTIFY forwardModalChanged FINAL)
@@ -89,7 +88,7 @@ public:
     Q_INVOKABLE void toggleConversationInfo();
     QString pendingInfoSection() const { return m_pendingInfoSection; }
     Q_INVOKABLE void openConversationInfoSection(const QString& section);
-    Q_INVOKABLE QString takeConversationInfoSection();
+    QString takeConversationInfoSection();
 
     bool showForwardModal() const { return m_showForwardModal; }
     void setShowForwardModal(bool show);

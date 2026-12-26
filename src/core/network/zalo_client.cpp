@@ -1150,17 +1150,7 @@ void ZaloClient::logout(bool clearMedia) {
     m_removal->commitPendingRecall();
     ++m_accountLoadGen;
     ++m_logoutGen;
-    m_cacheMergeWaiters.clear();
-    m_pendingDraftAttachments.clear();
     if (m_screenshot) m_screenshot->closePreview();
-    m_notifiedMsgIds.clear();
-    m_brokenMedia.clear();
-    ++m_brokenMediaRevision;
-    m_scrollAnchors.clear();
-    m_scrollAnchorOrder.clear();
-    m_currentMentionIds.clear();
-    m_composerUrgency = 0;
-    m_pendingUrgency.clear();
     if (m_historySync) m_historySync->cancel();
     if (m_stickerStore) m_stickerStore->reset();
     m_voicePlayback->reset();
@@ -1182,138 +1172,53 @@ void ZaloClient::logout(bool clearMedia) {
     m_files->reset();
     m_translator->reset();
     m_labelManager->reset();
-    m_compositeLookups.clear();
-    m_compositeAsked.clear();
-    m_compositeRetries.clear();
-    m_compositeLookupInFlight = false;
-    if (m_compositeLookupTimer) m_compositeLookupTimer->stop();
-    m_syncPromptDismissedThisSession = false;
-    if (m_showSyncPrompt) {
-        m_showSyncPrompt = false;
-        emit syncPromptChanged();
-    }
     m_restoreRetryTimer->stop();
-    m_restoreAttempts = 0;
     if (m_offlineStore) m_offlineStore->clearCache();
     if (m_apiClient && m_apiClient->session()) m_apiClient->session()->forgetQueueCursors();
-    m_cachedUid.clear();
-    m_cacheMerged.clear();
-    m_cacheFloor.clear();
-    m_pendingDescActors.clear();
-    m_phoneImportedResident.clear();
     m_readState->reset();
-    m_residentThreads.clear();
-    m_recentIds.clear();
-    m_preloadPendingIds.clear();
-    m_recentIdOrder.clear();
     if (m_apiClient && m_isLoggedIn && m_apiClient->session()) {
         m_apiClient->session()->logOutServer([](bool, const QJsonValue&, const QString&, int) {});
     }
     m_calls->shutdown();
     if (m_apiClient) m_apiClient->forgetSession();
-    m_isLoggedIn = false;
-    m_restoringSession = false;
+    const AccountState old = forgetAccountState();
     emit restoringSessionChanged();
-    m_isOfflineMode = false;
-    m_isConnected = false;
-    m_hasLoginError = false;
-    m_loadingHistory = false;
-    setSyncing(false);
-    m_friendsKnown = false;
-    m_friendsIngested = false;
-    m_userLookupInFlight = false;
-    m_userName.clear();
-    m_userPhone.clear();
-    m_userAvatar.clear();
-    m_myUid.clear();
+    if (old.m_isOfflineMode) emit offlineModeChanged();
+    if (old.m_syncing) emit syncStateChanged();
+    if (old.m_showSyncPrompt) emit syncPromptChanged();
     m_business->reset();
-    m_loginStatusMessage.clear();
     m_ui->reset();
-    m_currentConvId.clear();
-    m_lastChatId.clear();
-    m_lastChatRestorePending = false;
     if (m_offlineStore) m_offlineStore->setMetaValue(QLatin1String(kLastChatMetaKey), QString());
-    m_currentConvName.clear();
-    m_currentConvAvatar.clear();
-    m_users.clear();
-    m_userCovers.clear();
-    m_fullAvatars.clear();
-    m_fullAvatarPending.clear();
-    m_groupDescs.clear();
-    m_userCoverPending.clear();
-    m_groups.clear();
-    m_groupVersions.clear();
-    m_groupRosters.clear();
-    m_groupMembersCache.clear();
-    m_friendIds.clear();
-    m_groupIds.clear();
-    m_pendingUserLookups.clear();
-    m_memberLookupInFlight.clear();
-    m_unresolvedMembers.clear();
-    m_messageOps.clear();
-    m_officialIds.clear();
-    m_inactiveIds.clear();
-    m_readOnlyThreads.clear();
-    m_strangerRanks.clear();
-    m_archivedThreads.clear();
-    m_archiveOpGen.clear();
-    m_autoDeleteTtl.clear();
-    m_quickMessages.clear();
-    m_serverSettings.clear();
-    m_phoneCard.clear();
-    m_phoneCardDraftPhone.clear();
-    m_phoneCardCache.clear();
-    m_phoneCardDismissed.clear();
-    m_phoneCardLimited = false;
-    if (m_phoneCardTimer) m_phoneCardTimer->stop();
     emit phoneCardSuggestionChanged();
-    m_mutedIds.clear();
-    m_muteUntil.clear();
     m_hiddenChats->reset();
-    m_aliases.clear();
-    ++m_stickerSuggestSeq;
-    if (!m_stickerSuggestions.isEmpty()) {
-        m_stickerSuggestions.clear();
-        emit stickerSuggestionsChanged();
+    if (!old.m_stickerSuggestions.isEmpty()) emit stickerSuggestionsChanged();
+    for (QTimer* timer : {m_compositeLookupTimer, m_phoneCardTimer, m_profileRefreshTimer, m_userLookupTimer, m_typingTimer,
+                          m_labelDebounce, m_expiryTimer, m_reconnectProbeTimer, m_presenceTimer, m_friendEventDebounce,
+                          m_rebuildContactsTimer}) {
+        if (timer) timer->stop();
     }
-    m_lastGroupSender.clear();
-    m_realtimeWasUp = false;
-    if (m_profileRefreshTimer) m_profileRefreshTimer->stop();
-    if (m_userLookupTimer) m_userLookupTimer->stop();
-    if (m_typingTimer) m_typingTimer->stop();
-    if (m_labelDebounce) m_labelDebounce->stop();
-    if (m_expiryTimer) m_expiryTimer->stop();
-    if (m_reconnectProbeTimer) m_reconnectProbeTimer->stop();
-    m_historyExhausted.clear();
-    m_cloudPageState.clear();
-    m_replyTarget.clear();
     m_scheduler->clear();
     m_notifications->closeAll();
-    m_conversationModel->clearDrafts();
-    m_historyLoaded.clear();
-    m_rawMessages.clear();
-    m_messageThread.clear();
-    m_onlineIds.clear();
-    m_bankCardFetching.clear();
-    m_bankCardResolved.clear();
-    m_typingUser.clear();
-    m_typingUntil.clear();
     if (m_screenshot) m_screenshot->closePreview();
-    m_currentLastOnline = 0;
-    m_presenceTimer->stop();
-    if (m_friendEventDebounce) m_friendEventDebounce->stop();
-    if (m_rebuildContactsTimer) m_rebuildContactsTimer->stop();
     m_conversationModel->clearAll();
     m_messageModel->clearAll();
     m_contactModel->clearAll();
     saveSession();
     m_qrLogin->refresh();
-    m_kikiState = QStringLiteral("idle");
     emit loginStateChanged();
     emit userProfileChanged();
     emit currentConversationChanged();
     emit connectionStateChanged(false);
     emit kikiStateChanged();
+}
+
+AccountState ZaloClient::forgetAccountState() {
+    m_groupMembersCache.clear();
+    m_lastChatRestorePending = false;
+    ++m_brokenMediaRevision;
+    ++m_stickerSuggestSeq;
+    AccountState& current = *this;
+    return std::exchange(current, AccountState());
 }
 
 void ZaloClient::loadAccountData(bool silent) {

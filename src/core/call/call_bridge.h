@@ -135,9 +135,9 @@ public:
 
     Q_INVOKABLE void startVoiceCall(const QString& peerId, const QString& peerName, const QString& peerAvatar);
     Q_INVOKABLE void startVideoCall(const QString& peerId, const QString& peerName, const QString& peerAvatar);
-    Q_INVOKABLE void startGroupCall(const QString& groupId, const QString& groupName, const QString& groupAvatar,
-                                   const QVariantList& members, bool isVideo = false,
-                                   const QVariantList& groupMemberAvatars = {}, int groupMemberCount = 0);
+    void startGroupCall(const QString& groupId, const QString& groupName, const QString& groupAvatar,
+                        const QVariantList& members, bool isVideo = false,
+                        const QVariantList& groupMemberAvatars = {}, int groupMemberCount = 0);
     Q_INVOKABLE void joinGroupCall(const QString& callId, const QString& groupId, const QString& hostId,
                                    const QString& name, const QString& avatar, bool isVideo = false);
     Q_INVOKABLE void setHold(bool on);

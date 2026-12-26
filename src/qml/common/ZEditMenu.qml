@@ -24,10 +24,6 @@ ZPopupMenu {
     readonly property bool hasText: itemTarget !== null && plainText !== ""
 
     parent: T.Overlay.overlay
-    onClosed: {
-        const sub = formatSubMenuLoader.item as ZPopupMenu;
-        if (sub !== null) sub.close();
-    }
 
     function openAt(p: point): void {
         const item = menu.itemTarget;
@@ -38,59 +34,24 @@ ZPopupMenu {
         menu.open();
     }
 
-    function positionFormatSubMenu(): void {
-        if (!menu.formattingEnabled || !menu.editable) return;
-        const sub = formatSubMenuLoader.item as ZPopupMenu;
-        if (sub === null) return;
-        const overlay = T.Overlay.overlay;
-        if (overlay === null) return;
-        const overlap = -Theme.dp(4);
-        PopupPlacement.placeSubMenuAt(sub, menu.background, formatParentRow, overlay, overlap);
-    }
-
     function openFormatSubMenu(): void {
-        if (!menu.formattingEnabled || !menu.editable) return;
-        formatSubMenuLoader.active = true;
-        const sub = formatSubMenuLoader.item as ZPopupMenu;
-        if (sub === null) return;
-        const subOpened = sub.opened;
-        menu.positionFormatSubMenu();
-        if (!subOpened) {
-            sub.open();
-            menu.positionFormatSubMenu();
-        }
-    }
-
-    function closeFormatSubMenu(): void {
-        const sub = formatSubMenuLoader.item as ZPopupMenu;
-        if (sub !== null) sub.close();
+        formatParentRow.openSubmenu();
     }
 
     function applyFormatStyle(st: string): void {
-        menu.closeFormatSubMenu();
         menu.close();
         menu.formatStyleRequested(st);
     }
 
     function applyFormatList(st: string): void {
-        menu.closeFormatSubMenu();
         menu.close();
         menu.formatListRequested(st);
     }
 
     function applyClearFormatting(): void {
-        menu.closeFormatSubMenu();
         menu.close();
         menu.clearFormattingRequested();
     }
-
-    ZHoverCloseTimer {
-        id: formatSubLeaveTimer
-        triggerHovered: formatParentHover.hovered
-        menuHovered: menu.formatSubHovered
-        onCloseRequested: menu.closeFormatSubMenu()
-    }
-    property bool formatSubHovered: false
 
     function act(kind: string): void {
         menu.itemTarget.forceActiveFocus();
@@ -114,25 +75,60 @@ ZPopupMenu {
         menu.close();
     }
 
-    Loader {
-        id: formatSubMenuLoader
-        active: false
-        sourceComponent: ZPopupMenu {
-            id: formatSubMenu
-            objectName: "editMenuFormatSubmenu"
-            parent: T.Overlay.overlay
-            z: menu.z + 1
-            onWidthChanged: if (formatSubMenu.opened) menu.positionFormatSubMenu()
-            onHeightChanged: if (formatSubMenu.opened) menu.positionFormatSubMenu()
+    contentItem: ColumnLayout {
+        id: menuCol
+        spacing: Theme.dp(2)
 
-            contentItem: ColumnLayout {
-                spacing: Theme.dp(2)
-                HoverHandler {
-                    onHoveredChanged: {
-                        menu.formatSubHovered = hovered;
-                        if (!hovered) formatSubLeaveTimer.restart();
-                    }
-                }
+        ZMenuRow {
+            label: I18n.t("Hoàn tác", "Undo")
+            shortcut: ZaloClient.shortcuts.primaryText("edit.undo")
+            enabled: menu.editable && menu.canUndo
+            onTriggered: menu.act("undo")
+        }
+        ZMenuRow {
+            label: I18n.t("Làm lại", "Redo")
+            shortcut: ZaloClient.shortcuts.primaryText("edit.redo")
+            enabled: menu.editable && menu.canRedo
+            onTriggered: menu.act("redo")
+        }
+        ZMenuDivider {}
+        ZMenuRow {
+            visible: !menu.secret
+            label: I18n.t("Cắt", "Cut")
+            shortcut: ZaloClient.shortcuts.primaryText("edit.cut")
+            enabled: menu.editable && menu.hasSelection
+            onTriggered: menu.act("cut")
+        }
+        ZMenuRow {
+            visible: !menu.secret
+            label: I18n.t("Sao chép", "Copy")
+            shortcut: ZaloClient.shortcuts.primaryText("edit.copy")
+            enabled: menu.hasSelection
+            onTriggered: menu.act("copy")
+        }
+        ZMenuRow {
+            label: I18n.t("Dán", "Paste")
+            shortcut: ZaloClient.shortcuts.primaryText("edit.paste")
+            enabled: menu.editable
+            onTriggered: menu.act("paste")
+        }
+        ZMenuRow {
+            label: I18n.t("Xóa", "Delete")
+            enabled: menu.editable && menu.hasSelection
+            onTriggered: menu.act("delete")
+        }
+        ZMenuDivider {
+            visible: menu.formattingEnabled && menu.editable
+        }
+        ZSubMenuRow {
+            id: formatParentRow
+            objectName: "editMenuFormatting"
+            owner: menu
+            visible: menu.formattingEnabled && menu.editable
+            label: I18n.t("Định dạng", "Formatting")
+            submenu: ZSubMenu {
+                objectName: "editMenuFormatSubmenu"
+                z: menu.z + 1
                 ZMenuRow {
                     objectName: "editFormatBold"
                     icon: "format_bold"
@@ -205,68 +201,6 @@ ZPopupMenu {
                     shortcut: "Ctrl+Shift+N"
                     enabled: menu.hasText
                     onTriggered: menu.applyClearFormatting()
-                }
-            }
-        }
-    }
-
-    contentItem: ColumnLayout {
-        id: menuCol
-        spacing: Theme.dp(2)
-
-        ZMenuRow {
-            label: I18n.t("Hoàn tác", "Undo")
-            shortcut: ZaloClient.shortcuts.primaryText("edit.undo")
-            enabled: menu.editable && menu.canUndo
-            onTriggered: menu.act("undo")
-        }
-        ZMenuRow {
-            label: I18n.t("Làm lại", "Redo")
-            shortcut: ZaloClient.shortcuts.primaryText("edit.redo")
-            enabled: menu.editable && menu.canRedo
-            onTriggered: menu.act("redo")
-        }
-        ZMenuDivider {}
-        ZMenuRow {
-            visible: !menu.secret
-            label: I18n.t("Cắt", "Cut")
-            shortcut: ZaloClient.shortcuts.primaryText("edit.cut")
-            enabled: menu.editable && menu.hasSelection
-            onTriggered: menu.act("cut")
-        }
-        ZMenuRow {
-            visible: !menu.secret
-            label: I18n.t("Sao chép", "Copy")
-            shortcut: ZaloClient.shortcuts.primaryText("edit.copy")
-            enabled: menu.hasSelection
-            onTriggered: menu.act("copy")
-        }
-        ZMenuRow {
-            label: I18n.t("Dán", "Paste")
-            shortcut: ZaloClient.shortcuts.primaryText("edit.paste")
-            enabled: menu.editable
-            onTriggered: menu.act("paste")
-        }
-        ZMenuRow {
-            label: I18n.t("Xóa", "Delete")
-            enabled: menu.editable && menu.hasSelection
-            onTriggered: menu.act("delete")
-        }
-        ZMenuDivider {
-            visible: menu.formattingEnabled && menu.editable
-        }
-        ZMenuRow {
-            id: formatParentRow
-            objectName: "editMenuFormatting"
-            visible: menu.formattingEnabled && menu.editable
-            label: I18n.t("Định dạng", "Formatting")
-            hasSubmenu: true
-            onTriggered: menu.openFormatSubMenu()
-            HoverHandler {
-                id: formatParentHover
-                onHoveredChanged: {
-                    if (hovered) menu.openFormatSubMenu();
-                    else formatSubLeaveTimer.restart();
                 }
             }
         }

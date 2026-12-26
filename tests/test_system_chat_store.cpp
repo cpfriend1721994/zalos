@@ -146,7 +146,6 @@ private slots:
             QVERIFY(store.searchMessages("duong").isEmpty());
             QVERIFY(store.saveMessage("u-fts-a", msg("7002", "Giờ thì có đường", 2000)));
             QCOMPARE(ids(store.searchMessages("duong")), QStringList{"7002"});
-            QCOMPARE(store.countMessagesBetween("u-fts-a", 0, 5000), 1);
             QVERIFY(store.saveMessage("u-fts-b", msg("7004", "Fixture later", 4000)));
             const auto latest = store.loadLatestMessages({"u-fts-a", "u-fts-b", "u-fts-none"});
             QCOMPARE(latest.size(), 2);
@@ -216,7 +215,7 @@ private slots:
             QCOMPARE(rest.size(), 600);
             QCOMPARE(rest.first().id, QStringLiteral("100601"));
         }
-        QVERIFY(ZaloOfflineStore::deleteConversationAt(path, QStringLiteral("u-chunk")));
+        QVERIFY(ZaloOfflineStore::deleteMessagesUpToAt(path, QStringLiteral("u-chunk"), QString(), true));
         {
             ZaloOfflineStore store(path);
             QVERIFY(store.loadMessages(QStringLiteral("u-chunk"), nullptr, 5000).isEmpty());

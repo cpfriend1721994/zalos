@@ -9,16 +9,15 @@ Rectangle {
     readonly property bool compactWindow: (Window.window ? Window.window.width : 1000) < Theme.dp(720)
     property bool docsView: false
     readonly property bool docsMode: root.docsView && ZaloClient.currentConversationId === ZaloClient.myCloudId
-    readonly property bool shortWindow: (Window.window ? Window.window.height : 800) < Theme.dp(600)
     objectName: "chatArea"
     color: ThemeManager.chatBackgroundColor
     signal focusSidebarRequested()
     function focusComposer(): void {
-        msgInput.forceActiveFocus();
+        composerBox.focusInput();
     }
 
     property bool showInChatSearch: false
-    property bool isFormattingActive: false
+    property alias isFormattingActive: composerBox.formattingActive
     MessageMenuMessageView { id: menuSource }
     MessageMenuInfoView { id: menuInfoSource }
     ConversationSwitchView { id: switchSource }
@@ -45,9 +44,6 @@ Rectangle {
             revealSettleTimer.row = row;
             revealSettleTimer.restart();
         }
-    }
-    onIsFormattingActiveChanged: {
-        if (messageList.stickToBottom || messageList.distanceToEnd < 48) followEndTimer.restart();
     }
     Timer { id: followEndTimer; interval: 0; onTriggered: messageList.scrollToEnd() }
     property real floatingDateTs: -1
@@ -92,18 +88,6 @@ Rectangle {
     readonly property bool headerSearchOverflow: root.chatColumnWidth < Theme.dp(420)
     readonly property bool headerOverflow: root.compactWindow || root.headerSearchOverflow
     readonly property bool composerOverflow: root.chatColumnWidth < Theme.dp(ZaloClient.currentConversationIsGroup ? 470 : 400)
-    readonly property int composerLineHeight: Math.ceil(composerMetrics.height)
-    readonly property real composerOneLineHeight: Math.round((composerLineHeight + Theme.dp(16)) * 1.1)
-    readonly property bool composerToolsOnTop: ZaloClient.settings.composerToolsOnTop
-    readonly property bool hasComposerDraft: !TextUtils.isBlank(msgInput.text) || !TextUtils.isBlank(msgInput.preeditText) || draftAttachments.count > 0
-    readonly property real composerMaxTextHeight: composerLineHeight * (root.shortWindow ? 4 : 9) + Theme.dp(16)
-    TextMetrics {
-        id: composerHintMetrics
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSubtitle
-        text: ZaloClient.composerSendHint
-    }
-    FontMetrics { id: composerMetrics; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSubtitle }
     property alias searchHits: chatSearchBar.hits
     property alias searchCursor: chatSearchBar.cursor
     readonly property string searchFocusId: chatSearchBar.focusId
@@ -128,34 +112,6 @@ Rectangle {
     function closeSearch(): void {
         chatSearchBar.reset();
         root.showInChatSearch = false;
-    }
-
-    property int bankHintBin: 0
-    property string bankHintName: ""
-    property string bankHintNumber: ""
-    property string bankHintHolder: ""
-
-    BankHintsView {
-        id: bankHints
-        directory: ZaloClient.bankDirectory
-    }
-
-    function refreshBankHint(): void {
-        const text = msgInput.text;
-        if (!root.suggestSource.hasDigitRun(text, 6)) {
-            root.bankHintNumber = "";
-            return;
-        }
-        bankHints.text = text;
-        if (bankHints.count === 0) {
-            root.bankHintNumber = "";
-            return;
-        }
-        const hint = bankHints.first;
-        root.bankHintBin = hint.bin;
-        root.bankHintName = hint.bankName;
-        root.bankHintHolder = hint.holderName;
-        root.bankHintNumber = hint.accountNumber;
     }
 
     function handleEscape(): bool {
@@ -271,7 +227,7 @@ Rectangle {
         return root.mapFromItem(item, x, y);
     }
     function placeComposerMore(menu: ComposerMoreMenu, anchor: Item): void {
-        if (!root.composerToolsOnTop || !anchor || !anchor.visible) return;
+        if (!composerBox.toolsOnTop || !anchor || !anchor.visible) return;
         const px = PopupPlacement.mapX(anchor, root, 0, 0);
         const py = PopupPlacement.mapY(anchor, root, 0, 0);
         const h = Math.max(menu.height, menu.implicitHeight);
@@ -394,15 +350,12 @@ Rectangle {
         menu.open();
     }
 
-    property string draftConvId: ""
+    property alias draftConvId: composerBox.draftConvId
     property string touchActionMsgId: ""
     property double convSwitchAt: 0
     MessageSelection {
         id: selection
     }
-    readonly property string undoShortcut: ZaloClient.shortcuts.primaryText("edit.undo")
-    readonly property string redoShortcut: ZaloClient.shortcuts.primaryText("edit.redo")
-
     Timer {
         id: scrollAnchorTimer
         interval: 400
@@ -422,11 +375,6 @@ Rectangle {
         if (item && item.msgId) ZaloClient.setScrollAnchor(convId, item.msgId);
     }
     Connections {
-        target: ZaloClient
-        function onTextTooLong(): void { composerShake.restart(); }
-    }
-
-    Connections {
         target: messageList
         function onMovementEnded(): void { scrollAnchorTimer.restart(); }
         function onViewportYChanged(): void {
@@ -435,26 +383,6 @@ Rectangle {
             }
         }
     }
-    property bool loadingDraft: false
-
-    Timer {
-        id: draftSaveTimer
-        interval: 400
-        onTriggered: if (root.draftConvId !== "") ZaloClient.saveComposerDraft(root.draftConvId, msgInput.text)
-    }
-
-    function swapDraft(): void {
-        draftSaveTimer.stop();
-        root.draftConvId = ZaloClient.currentConversationId;
-        root.loadingDraft = true;
-        ZaloClient.composer.resetPreedit();
-        msgInput.text = root.draftConvId !== "" ? ZaloClient.draftFor(root.draftConvId) : "";
-        msgInput.cursorPosition = msgInput.text.length;
-        ZaloClient.composer.clearFormatting(0, 0);
-        ZaloClient.restoreDraftMentions(root.draftConvId);
-        root.loadingDraft = false;
-    }
-
     property string flashMsgId: ""
     property var viewerMediaItems: null
     ChatRevealFlow {
@@ -531,7 +459,7 @@ Rectangle {
 
     Component.onCompleted: {
         ZaloClient.screenshot.registerChatItem(root);
-        if (ZaloClient.currentConversationId !== "") root.swapDraft();
+        if (ZaloClient.currentConversationId !== "") composerBox.loadDraft();
         draftAttachments.drainPending();
     }
 
@@ -541,13 +469,12 @@ Rectangle {
 
     Component.onDestruction: {
         ZaloClient.screenshot.registerChatItem(null);
-        if (draftSaveTimer.running && root.draftConvId !== "") ZaloClient.saveComposerDraft(root.draftConvId, msgInput.text);
+        composerBox.flushDraft();
     }
 
     ChatDraftAttachments {
         id: draftAttachments
     }
-
 
     function fileUrlText(u: url): string {
         return "" + u;
@@ -561,68 +488,16 @@ Rectangle {
         return ZaloClient.copyMessages(selection.selectedIds);
     }
 
-    function composerComposedText(): string {
-        return TextUtils.withPreedit(msgInput.text, msgInput.preeditText, msgInput.cursorPosition);
-    }
-
-    function handleComposerSubmit(): void {
-        if (suggest.count > 0) {
-            root.acceptSuggestion(suggest.index);
-            return;
-        }
-        if (suggest.mode === "gif") return;
-        root.sendComposer();
-    }
-
-    function handleComposerReturn(event: KeyEvent): void {
-        event.accepted = true;
-        ZaloClient.composer.flushPreedit();
-        if (ZaloClient.composer.sendsOnKey(event.key, event.modifiers)) {
-            root.handleComposerSubmit();
-            return;
-        }
-        msgInput.insert(msgInput.cursorPosition, "\n");
-    }
-
-    function sendComposer(): void {
-        ZaloClient.composer.flushPreedit();
-        const attachmentUrls = draftAttachments.rows.urls();
-        if (!ZaloClient.chatController.submitComposer(msgInput.text, attachmentUrls)) return;
-        if (draftAttachments.count > 0) draftAttachments.clear();
-        msgInput.text = "";
-        suggest.close();
-    }
-
     function sendPhoneCard(): void {
-        if (ZaloClient.sendPhoneCardSuggestion()) msgInput.clear();
-        msgInput.forceActiveFocus();
+        if (ZaloClient.sendPhoneCardSuggestion()) composerBox.input.clear();
+        composerBox.focusInput();
     }
 
-    readonly property ChatComposerView suggestSource: ChatComposerView {
-        client: ZaloClient
-        groupId: ZaloClient.currentConversationId
-    }
-    ChatSuggestController {
-        id: suggest
-        source: root.suggestSource
-        isGroup: ZaloClient.currentConversationIsGroup
-        allHint: I18n.t("Báo cho cả nhóm", "Notify everyone")
-    }
     Connections {
         target: ImageViewerState
         function onDrawingReady(filePath: string): void {
             draftAttachments.putFile(filePath, ImageViewerState.draftUrl);
         }
-    }
-
-    function composerCursorPos(): int {
-        return msgInput.cursorPosition + (msgInput.preeditText ? msgInput.preeditText.length : 0);
-    }
-    function updateSuggestions(): void {
-        suggest.update(root.composerComposedText(), root.composerCursorPos());
-    }
-    function acceptSuggestion(at: int): void {
-        suggest.accept(at, root.composerComposedText(), root.composerCursorPos());
     }
 
     function mediaItemsOf(): var {
@@ -654,7 +529,7 @@ Rectangle {
         } else if (direction > 0) {
             messageList.scrollToEnd();
         }
-        msgInput.forceActiveFocus();
+        composerBox.focusInput();
     }
     Shortcut {
         sequences: ZaloClient.shortcuts.keySequences("composer.replyPrevious")
@@ -683,10 +558,10 @@ Rectangle {
             if (ZaloClient.currentConversationId !== "" && ZaloClient.currentConversationId === root.draftConvId) return;
             root.closeSearch();
             selection.exit();
-            suggest.close();
+            composerBox.closeSuggestions();
             draftAttachments.clear();
-            switchSource.source = ZaloClient.chatController.switchConversation(root.draftConvId, msgInput.text);
-            root.swapDraft();
+            switchSource.source = ZaloClient.chatController.switchConversation(root.draftConvId, composerBox.input.text);
+            composerBox.loadDraft();
             pinBar.expanded = false;
             root.convSwitchAt = TextUtils.nowMs();
             scrollPolicy.beginConversation(switchSource.stickToBottom);
@@ -700,52 +575,9 @@ Rectangle {
                 convScrollTimer.restart();
             }
         }
-        function onNavigationTabChanged(): void {
-            if (ZaloClient.currentNavigationTab !== "messages" || root.draftConvId === "") return;
-            const d = ZaloClient.draftFor(root.draftConvId);
-            if (d !== msgInput.text) {
-                root.loadingDraft = true;
-                msgInput.text = d;
-                msgInput.cursorPosition = msgInput.text.length;
-                ZaloClient.restoreDraftMentions(root.draftConvId);
-                root.loadingDraft = false;
-            }
-        }
-        function onGroupMembersChanged(groupId: string): void {
-            if (suggest.mode === "mention" && groupId === ZaloClient.currentConversationId) {
-                suggest.invalidate();
-                root.updateSuggestions();
-            }
-        }
         function onClipboardAttachmentsReady(items: var): void {
             draftAttachments.addRows(items);
         }
-    }
-
-    Connections {
-        target: ZaloClient.composer
-        function onSubmitRequested(): void { root.handleComposerSubmit(); }
-    }
-
-    function applyStyle(st: string): void {
-        if (!ZaloClient.composer.apply(st, msgInput.selectionStart, msgInput.selectionEnd))
-            ZaloClient.showNotice(I18n.t("Chọn đoạn chữ cần định dạng", "Select the text to format"));
-        msgInput.forceActiveFocus();
-    }
-
-    function toggleList(st: string): void {
-        ZaloClient.composer.toggleList(st, msgInput.selectionStart, msgInput.selectionEnd);
-        msgInput.forceActiveFocus();
-    }
-
-    function changeIndent(delta: int): void {
-        ZaloClient.composer.changeIndent(delta, msgInput.selectionStart, msgInput.selectionEnd);
-        msgInput.forceActiveFocus();
-    }
-
-    function clearFormatting(): void {
-        ZaloClient.composer.clearFormatting(msgInput.selectionStart, msgInput.selectionEnd);
-        msgInput.forceActiveFocus();
     }
 
     RowLayout {
@@ -876,10 +708,10 @@ Rectangle {
                     draftAttachments.addFiles(urls);
                 }
                 onTextDropped: function(content: string): void {
-                    msgInput.insert(msgInput.cursorPosition, content);
+                    composerBox.insertText(content);
                 }
                 onDropFinished: {
-                    msgInput.forceActiveFocus();
+                    composerBox.focusInput();
                 }
             }
 
@@ -999,7 +831,7 @@ Rectangle {
                         root.jumpToBottom();
                         event.accepted = true;
                     } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && composerBox.visible) {
-                        msgInput.forceActiveFocus();
+                        composerBox.focusInput();
                         event.accepted = true;
                     } else if (event.key === Qt.Key_Left && event.modifiers === Qt.NoModifier && !UiWindow.isChatFocused) {
                         root.focusSidebarRequested();
@@ -1009,8 +841,8 @@ Rectangle {
                         event.accepted = true;
                     } else if (composerBox.visible && event.text !== "" && event.text >= " "
                                && (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) === 0) {
-                        msgInput.forceActiveFocus();
-                        msgInput.insert(msgInput.cursorPosition, event.text);
+                        composerBox.focusInput();
+                        composerBox.insertText(event.text);
                         event.accepted = true;
                     }
                 }
@@ -1091,7 +923,7 @@ Rectangle {
                     flashMsgId: root.flashMsgId
                     touchActionMsgId: root.touchActionMsgId
                     onTouchActionRequested: function(touchMsgId: string): void { root.touchActionMsgId = touchMsgId; }
-                    onFocusComposerRequested: msgInput.forceActiveFocus()
+                    onFocusComposerRequested: composerBox.focusInput()
                     onOpenMessageMenuRequested: function(item: Item, msg: var, mx: real, my: real): void { root.openMessageMenu(item, msg, mx, my); }
                     onOpenMapPickerRequested: function(anchor: Item, lat: real, lng: real, label: string, fallbackHref: string): void { root.openMapPicker(anchor, lat, lng, label, fallbackHref); }
                     onOpenReactionDetailsRequested: function(msgId: string, anchor: Item): void { root.openReactionDetails(msgId, anchor); }
@@ -1224,7 +1056,7 @@ Rectangle {
             active: ZaloClient.composerLockReason === "" && !selection.selectionMode
             onStickerPicked: function(sticker: var): void {
                 ZaloClient.stickers.send(sticker);
-                msgInput.forceActiveFocus();
+                composerBox.focusInput();
             }
         }
 
@@ -1238,371 +1070,64 @@ Rectangle {
             }
         }
 
-        Rectangle {
+        ChatComposerBox {
             id: composerBox
-            objectName: "composerBox"
             visible: ZaloClient.composerLockReason === "" && !selection.selectionMode
             Layout.fillWidth: true
-            readonly property real textAreaHeight: Math.max(root.composerOneLineHeight,
-                                                            Math.min(root.composerMaxTextHeight, msgInput.contentHeight + Theme.dp(16)))
-            readonly property real barsHeight: (root.isFormattingActive ? Theme.dp(34) : 0) + (ZaloClient.composerUrgency > 0 ? Theme.dp(26) : 0) + (bankChipLoader.visible ? bankChipLoader.implicitHeight + Theme.dp(4) : 0)
-            readonly property real calculatedHeight: (root.composerToolsOnTop ? Theme.dp(32) : 0) + barsHeight + textAreaHeight + Theme.dp(4)
-            height: calculatedHeight
-            implicitHeight: calculatedHeight
-            Layout.preferredHeight: calculatedHeight
-
-            Behavior on Layout.preferredHeight {
-                NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
-            }
-            color: ThemeManager.chatChromeColor
-
-            Loader {
-                anchors.fill: composerBox
-                z: 50
-                active: ZaloClient.voiceRecorder.recording
-                sourceComponent: ComposerRecordingBar {
-                    animate: root.visible && UiWindow.showing
+            drafts: draftAttachments
+            areaHeight: root.height
+            moreMenuOpen: root.composerMoreMenuItem !== null && root.composerMoreMenuItem.opened
+            toolsRow: Component {
+                ChatComposerToolbar {
+                    overflow: root.composerOverflow
+                    formattingActive: composerBox.formattingActive
+                    moreMenuOpen: composerBox.moreMenuOpen
+                    onImageRequested: imageFileDialog.open()
+                    onFileRequested: documentFileDialog.open()
+                    onReminderRequested: root.openReminder()
+                    onNoteRequested: root.openCreateNote()
+                    onQuickMessageRequested: root.openQuickMessage()
+                    onDoodleRequested: root.openDrawing()
+                    onFormattingToggled: composerBox.formattingActive = !composerBox.formattingActive
+                    onMoreRequested: function(anchor: Item): void { root.openComposerMore(anchor); }
                 }
             }
-
-            ColumnLayout {
-                anchors.fill: parent
-                spacing: 0
-
-                Loader {
-                    active: root.composerToolsOnTop
-                    visible: active
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: Theme.dp(32)
-                    sourceComponent: ChatComposerToolbar {
-                        overflow: root.composerOverflow
-                        formattingActive: root.isFormattingActive
-                        moreMenuOpen: root.composerMoreMenuItem !== null && root.composerMoreMenuItem.opened
-                        onImageRequested: imageFileDialog.open()
-                        onFileRequested: documentFileDialog.open()
-                        onReminderRequested: root.openReminder()
-                        onNoteRequested: root.openCreateNote()
-                        onQuickMessageRequested: root.openQuickMessage()
-                        onDoodleRequested: root.openDrawing()
-                        onFormattingToggled: root.isFormattingActive = !root.isFormattingActive
-                        onMoreRequested: function(anchor: Item): void { root.openComposerMore(anchor); }
-                    }
+            onFormattingActiveChanged: {
+                if (messageList.stickToBottom || messageList.distanceToEnd < 48) followEndTimer.restart();
+            }
+            onMoreRequested: function(anchor: Item): void { root.openComposerMore(anchor); }
+            onAttachHoveredChanged: {
+                if (!composerBox.attachHovered && root.composerMoreMenuItem) root.composerMoreMenuItem.scheduleClose();
+            }
+            onEmojiRequested: root.openEmojiPicker(0)
+            onEmojiHoveredChanged: {
+                if (composerBox.emojiHovered && !root.emojiPickerOpen) root.openEmojiPicker(0);
+                else if (!composerBox.emojiHovered && root.emojiPickerOpen) emojiLeaveTimer.restart();
+            }
+            onFormatMenuRequested: function(kind: string, anchor: Item): void {
+                if (kind === "size") root.openFormatPopup(root.fontSizeMenu(), anchor);
+                else root.openFormatPopup(root.textColorMenu(), anchor);
+            }
+            onListPageRequested: function(direction: int): void {
+                messageList.scrollMessagesBy(direction * Math.max(Theme.dp(120), messageList.height * 0.85));
+            }
+            onListFocusRequested: function(event: KeyEvent): void {
+                event.accepted = messageList.visible;
+                if (!messageList.visible) return;
+                messageList.forceActiveFocus();
+                messageList.scrollMessagesBy(-Theme.dp(64));
+            }
+            onEscapePressed: function(event: KeyEvent): void {
+                if (root.handleEscape()) {
+                    event.accepted = true;
+                    return;
                 }
-
-                    Loader {
-                        id: bankChipLoader
-                        active: root.bankHintNumber !== ""
-                        visible: active
-                        Layout.fillWidth: true
-                        Layout.leftMargin: Theme.dp(12)
-                        Layout.rightMargin: Theme.dp(12)
-                        Layout.topMargin: Theme.dp(4)
-                        Layout.preferredHeight: bankChipLoader.implicitHeight
-                        sourceComponent: ComposerBankChips {
-                            bin: root.bankHintBin
-                            bankName: root.bankHintName
-                            accountNumber: root.bankHintNumber
-                            canSend: root.bankHintBin > 0 && ZaloClient.currentConversationId !== ""
-                            onSendRequested: {
-                                ZaloClient.sendBankCard(root.bankHintBin, root.bankHintNumber, root.bankHintHolder);
-                                msgInput.clear();
-                            }
-                            onSaveRequested: ZaloClient.ui.openBankAccounts(msgInput.text)
-                        }
-                    }
-
-                    ComposerUrgencyChip {
-                        id: urgencyChip
-                        visible: ZaloClient.composerUrgency > 0
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: urgencyChip.visible ? 26 : 0
-                        urgency: ZaloClient.composerUrgency
-                        onClearRequested: ZaloClient.setComposerUrgency(0)
-                    }
-
-                    ComposerFormatToolbar {
-                        Layout.fillWidth: true
-                        active: root.isFormattingActive
-                        undoShortcut: root.undoShortcut
-                        redoShortcut: root.redoShortcut
-                        onCloseRequested: root.isFormattingActive = false
-                        onActionTriggered: function(st: string, anchor: Item): void {
-                            if (st === "size") root.openFormatPopup(root.fontSizeMenu(), anchor);
-                            else if (st === "color") root.openFormatPopup(root.textColorMenu(), anchor);
-                            else if (st === "lst_1" || st === "lst_2") root.toggleList(st);
-                            else if (st === "ind_inc") root.changeIndent(1);
-                            else if (st === "ind_dec") root.changeIndent(-1);
-                            else if (st === "undo") { msgInput.undo(); msgInput.forceActiveFocus(); }
-                            else if (st === "redo") { msgInput.redo(); msgInput.forceActiveFocus(); }
-                            else if (st === "clear") root.clearFormatting();
-                            else root.applyStyle(st);
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        spacing: 0
-
-                        ZIconButton {
-                            id: attachButton
-                            objectName: "composerAttachButton"
-                            visible: !root.composerToolsOnTop
-                            Layout.alignment: Qt.AlignVCenter
-                            Layout.leftMargin: Theme.dp(6)
-                            iconName: "more_horiz"
-                            iconFilled: false
-                            onHoveredChanged: {
-                                if (hovered && !(root.composerMoreMenuItem && root.composerMoreMenuItem.opened)) root.openComposerMore(attachButton);
-                                else if (!hovered && root.composerMoreMenuItem) root.composerMoreMenuItem.scheduleClose();
-                            }
-                            onClicked: root.openComposerMore(attachButton)
-                        }
-
-                    Item {
-                        id: composerLayer
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-
-                        MouseArea {
-                            objectName: "msgInputPadding"
-                            anchors.fill: parent
-                            cursorShape: Qt.IBeamCursor
-                            acceptedButtons: Qt.LeftButton
-                            onPressed: {
-                                if (!msgInput.activeFocus) msgInput.cursorPosition = msgInput.length;
-                                msgInput.forceActiveFocus();
-                            }
-                        }
-
-                        Text {
-                            visible: msgInput.length === 0 && msgInput.preeditText === ""
-                                && composerLayer.width > composerHintMetrics.advanceWidth + Theme.dp(24)
-                            x: flickArea.x
-                            y: flickArea.y + msgInput.cursorRectangle.y
-                            height: msgInput.cursorRectangle.height
-                            verticalAlignment: Text.AlignVCenter
-                            text: composerHintMetrics.text
-                            color: ThemeManager.placeholderColor
-                            font: msgInput.font
-                            textFormat: Text.PlainText
-                        }
-
-                        Flickable {
-                            id: flickArea
-                            anchors.fill: parent
-                            anchors.leftMargin: Theme.dp(12)
-                            anchors.rightMargin: Theme.dp(12)
-                            transform: Translate { id: composerShift }
-                            SequentialAnimation {
-                                id: composerShake
-                                NumberAnimation { target: composerShift; property: "x"; to: -Theme.dp(6); duration: 40 }
-                                NumberAnimation { target: composerShift; property: "x"; to: Theme.dp(6); duration: 80 }
-                                NumberAnimation { target: composerShift; property: "x"; to: -Theme.dp(4); duration: 70 }
-                                NumberAnimation { target: composerShift; property: "x"; to: 0; duration: 60 }
-                            }
-                            anchors.topMargin: Math.max(Theme.dp(10), (composerLayer.height - msgInput.contentHeight) / 2)
-                            anchors.bottomMargin: Math.max(Theme.dp(10), (composerLayer.height - msgInput.contentHeight) / 2)
-                            contentWidth: width
-                            clip: true
-                            contentHeight: msgInput.contentHeight
-                            objectName: "composerFlick"
-                            boundsBehavior: Flickable.StopAtBounds
-                            T.ScrollBar.vertical: ZScrollBar {
-                                objectName: "composerScrollBar"
-                                parent: composerLayer
-                                x: composerLayer.width - width
-                                y: flickArea.y
-                                height: flickArea.height
-                                visible: flickArea.contentHeight > flickArea.height + 1
-                                policy: T.ScrollBar.AlwaysOn
-                            }
-
-                            ZTextArea {
-                                id: msgInput
-                                width: flickArea.width
-                                height: Math.max(flickArea.height, msgInput.contentHeight)
-                                ZEditMenuTap {
-                                    field: msgInput
-                                    formattingEnabled: true
-                                    onFormatStyleRequested: function(st: string): void { root.applyStyle(st); }
-                                    onFormatListRequested: function(st: string): void { root.toggleList(st); }
-                                    onClearFormattingRequested: root.clearFormatting()
-                                }
-                                objectName: "msgInput"
-                                wrapMode: TextEdit.Wrap
-                                color: ThemeManager.textColor
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSubtitle
-                                persistentSelection: true
-                                Component.onCompleted: ZaloClient.composer.attach(msgInput.textDocument, msgInput)
-                                onCursorRectangleChanged: {
-                                    const r = msgInput.cursorRectangle;
-                                    if (r.y < flickArea.contentY) flickArea.contentY = r.y;
-                                    else if (r.y + r.height > flickArea.contentY + flickArea.height)
-                                        flickArea.contentY = r.y + r.height - flickArea.height;
-                                }
-                                onSelectionStartChanged: ZaloClient.composer.refresh(msgInput.selectionStart, msgInput.selectionEnd)
-                                onSelectionEndChanged: ZaloClient.composer.refresh(msgInput.selectionStart, msgInput.selectionEnd)
-                                padding: 0
-                                background: null
-
-                                Keys.onPressed: function(event: KeyEvent): void {
-                                    if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_V) {
-                                        if (ZaloClient.pasteClipboardToDraft()) {
-                                            event.accepted = true;
-                                            return;
-                                        }
-                                    } else if (event.key === Qt.Key_Escape && draftAttachments.count > 0) {
-                                        draftAttachments.removeAt(draftAttachments.count - 1);
-                                        event.accepted = true;
-                                        return;
-                                    } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_B) {
-                                        event.accepted = true;
-                                        root.applyStyle("b");
-                                    } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_I) {
-                                        event.accepted = true;
-                                        root.applyStyle("i");
-                                    } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_U) {
-                                        event.accepted = true;
-                                        root.applyStyle("u");
-                                    } else if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier) && event.key === Qt.Key_X) {
-                                        event.accepted = true;
-                                        root.applyStyle("s");
-                                    } else if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier) && event.key === Qt.Key_N) {
-                                        event.accepted = true;
-                                        root.clearFormatting();
-                                    } else if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier) && event.key === Qt.Key_Z) {
-                                        event.accepted = true;
-                                        msgInput.redo();
-                                    } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Z) {
-                                        event.accepted = true;
-                                        msgInput.undo();
-                                    } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Y) {
-                                        event.accepted = true;
-                                        msgInput.redo();
-                                    } else if (event.modifiers === Qt.NoModifier && event.key === Qt.Key_PageUp) {
-                                        messageList.scrollMessagesBy(-Math.max(Theme.dp(120), messageList.height * 0.85));
-                                        event.accepted = true;
-                                    } else if (event.modifiers === Qt.NoModifier && event.key === Qt.Key_PageDown) {
-                                        messageList.scrollMessagesBy(Math.max(Theme.dp(120), messageList.height * 0.85));
-                                        event.accepted = true;
-                                    }
-                                }
-
-                                onTextChanged: {
-                                    root.updateSuggestions();
-                                    root.refreshBankHint();
-                                    if (msgInput.preeditText === "") {
-                                        ZaloClient.updateStickerSuggestions(msgInput.text);
-                                        ZaloClient.updatePhoneCardSuggestion(msgInput.text);
-                                    }
-                                    if (!root.loadingDraft) {
-                                        draftSaveTimer.restart();
-                                        if (msgInput.activeFocus && (msgInput.text !== "" || msgInput.preeditText !== "")) {
-                                            ZaloClient.notifyTyping();
-                                        }
-                                    }
-                                }
-                                onPreeditTextChanged: {
-                                    root.updateSuggestions();
-                                    if (!root.loadingDraft && msgInput.activeFocus && msgInput.preeditText !== "") {
-                                        ZaloClient.notifyTyping();
-                                    }
-                                }
-                                onCursorPositionChanged: {
-                                    ZaloClient.composer.refresh(msgInput.selectionStart, msgInput.selectionEnd);
-                                    if (suggest.mode !== "") root.updateSuggestions();
-                                }
-                                Keys.onUpPressed: function(event: KeyEvent): void {
-                                    if (suggest.count === 0 && msgInput.text === "" && msgInput.preeditText === ""
-                                            && event.modifiers === Qt.NoModifier && messageList.visible) {
-                                        messageList.forceActiveFocus();
-                                        messageList.scrollMessagesBy(-Theme.dp(64));
-                                        event.accepted = true;
-                                        return;
-                                    }
-                                    if (suggest.count === 0) { event.accepted = false; return; }
-                                    suggest.index = (suggest.index + suggest.count - 1) % suggest.count;
-                                }
-                                Keys.onDownPressed: function(event: KeyEvent): void {
-                                    if (suggest.count === 0) { event.accepted = false; return; }
-                                    suggest.index = (suggest.index + 1) % suggest.count;
-                                }
-                                Keys.onTabPressed: function(event: KeyEvent): void {
-                                    if (suggest.count === 0) { event.accepted = false; return; }
-                                    root.acceptSuggestion(suggest.index);
-                                }
-
-                                Keys.onReturnPressed: function(event: KeyEvent): void {
-                                    root.handleComposerReturn(event);
-                                }
-                                Keys.onEnterPressed: function(event: KeyEvent): void {
-                                    root.handleComposerReturn(event);
-                                }
-                                Keys.onEscapePressed: function(event: KeyEvent): void {
-                                    if (suggest.count > 0) {
-                                        event.accepted = true;
-                                        suggest.close();
-                                        return;
-                                    }
-                                    if (root.handleEscape()) {
-                                        event.accepted = true;
-                                        return;
-                                    }
-                                    if (!UiWindow.isChatFocused) {
-                                        root.focusSidebarRequested();
-                                        event.accepted = true;
-                                        return;
-                                    }
-                                    event.accepted = false;
-                                }
-                            }
-                        }
-
-                        ChatGifSuggestPopup {
-                            count: suggest.count
-                            mode: suggest.mode
-                            items: suggest.items
-                            index: suggest.index
-                            composerFocused: msgInput.activeFocus
-                            composerY: composerBox.y
-                            hostWidth: composerLayer.width
-                            areaHeight: root.height
-                            onChosen: function(index: int): void { root.acceptSuggestion(index); }
-                        }
-
-                        ChatSuggestPopup {
-                            count: suggest.count
-                            mode: suggest.mode
-                            items: suggest.items
-                            index: suggest.index
-                            composerFocused: msgInput.activeFocus
-                            composerY: composerBox.y
-                            areaHeight: root.height
-                            onChosen: function(index: int): void { root.acceptSuggestion(index); }
-                        }
-                    }
-
-                        ZIconButton {
-                            id: emojiButton
-                            objectName: "composerEmojiButton"
-                            Layout.alignment: Qt.AlignVCenter
-                            iconName: "sticker"
-                            onHoveredChanged: {
-                                if (hovered && !root.emojiPickerOpen) root.openEmojiPicker(0);
-                                else if (!hovered && root.emojiPickerOpen) emojiLeaveTimer.restart();
-                            }
-                            onClicked: root.openEmojiPicker(0)
-                        }
-
-                        ComposerSendButtons {
-                            Layout.alignment: Qt.AlignVCenter
-                            Layout.rightMargin: Theme.dp(6)
-                            hasDraft: root.hasComposerDraft
-                            onSendRequested: root.sendComposer()
-                        }
-                    }
+                if (!UiWindow.isChatFocused) {
+                    root.focusSidebarRequested();
+                    event.accepted = true;
+                    return;
+                }
+                event.accepted = false;
             }
         }
     }
@@ -1694,7 +1219,7 @@ Rectangle {
     Timer {
         id: emojiLeaveTimer
         interval: 220
-        onTriggered: if (!emojiButton.hovered && !emojiPickerHover.hovered && !root.emojiSearchFocused()) root.closeEmojiPicker()
+        onTriggered: if (!composerBox.emojiHovered && !emojiPickerHover.hovered && !root.emojiSearchFocused()) root.closeEmojiPicker()
     }
     Connections {
         target: ZaloClient
@@ -1733,26 +1258,17 @@ Rectangle {
         target: emojiPickerLoader.item
         ignoreUnknownSignals: true
         function onEmojiSelected(emoji: string): void {
-            const pos = msgInput.cursorPosition;
-            let text = emoji;
-            if (root.suggestSource.isPrintableToken(emoji)) {
-                const before = pos > 0 ? msgInput.getText(pos - 1, pos) : "";
-                const after = msgInput.getText(pos, pos + 1);
-                if (before.length > 0 && !root.suggestSource.hasWhitespace(before)) text = " " + text;
-                if (after.length === 0 || !root.suggestSource.hasWhitespace(after)) text = text + " ";
-            }
-            msgInput.insert(pos, text);
-            msgInput.forceActiveFocus();
+            composerBox.insertEmoji(emoji);
         }
         function onStickerSelected(sticker: var): void {
             ZaloClient.stickers.send(sticker);
             root.emojiPickerOpen = false;
-            msgInput.forceActiveFocus();
+            composerBox.focusInput();
         }
         function onGifSelected(url: string): void {
             ZaloClient.sendGifFromUrl(url);
             root.emojiPickerOpen = false;
-            msgInput.forceActiveFocus();
+            composerBox.focusInput();
         }
     }
 
@@ -1795,11 +1311,11 @@ Rectangle {
     Component {
         id: composerMoreMenuComponent
         ComposerMoreMenu {
-            toolsOnTop: root.composerToolsOnTop
+            toolsOnTop: composerBox.toolsOnTop
             composerTop: root.itemTopInRoot(composerBox)
             composerBox: composerBox
-            attachHovered: attachButton.hovered
-            isFormattingActive: root.isFormattingActive
+            attachHovered: composerBox.attachHovered
+            isFormattingActive: composerBox.formattingActive
             onRepositionRequested: root.repositionComposerMore()
             onImageRequested: imageFileDialog.open()
             onFileRequested: documentFileDialog.open()
@@ -1807,7 +1323,7 @@ Rectangle {
             onReminderRequested: root.openReminder()
             onNoteRequested: root.openCreateNote()
             onQuickMessageRequested: root.openQuickMessage()
-            onFormattingToggleRequested: root.isFormattingActive = !root.isFormattingActive
+            onFormattingToggleRequested: composerBox.formattingActive = !composerBox.formattingActive
         }
     }
 
@@ -1928,7 +1444,7 @@ Rectangle {
     Component {
         id: messageMenuComponent
         ChatMessageMenu {
-            input: msgInput
+            input: composerBox.input
             messageId: root.menuMessageId
             messageText: root.menuMessageText
             messageIsMine: root.menuMessageIsMine
@@ -1949,14 +1465,14 @@ Rectangle {
     Component {
         id: fontSizePopupComponent
         ComposerFontSizePopup {
-            onStyleChosen: function(st: string): void { root.applyStyle(st); }
+            onStyleChosen: function(st: string): void { composerBox.applyStyle(st); }
         }
     }
 
     Component {
         id: textColorPopupComponent
         ComposerTextColorPopup {
-            onStyleChosen: function(st: string): void { root.applyStyle(st); }
+            onStyleChosen: function(st: string): void { composerBox.applyStyle(st); }
         }
     }
 
@@ -1964,7 +1480,7 @@ Rectangle {
         id: quickMsgPopupComponent
         ChatQuickMessagePopup {
             host: root
-            input: msgInput
+            input: composerBox.input
         }
     }
 
@@ -1972,7 +1488,7 @@ Rectangle {
         id: reminderPopupComponent
         ChatReminderPopup {
             host: root
-            input: msgInput
+            input: composerBox.input
         }
     }
 

@@ -30,9 +30,6 @@ Rectangle {
     readonly property bool accountMenuOpened: root.accountMenuItem !== null && root.accountMenuItem.opened
     readonly property bool snipMenuOpened: root.snipMenuItem !== null && root.snipMenuItem.opened
     readonly property bool bizMenuOpened: root.bizMenuItem !== null && root.bizMenuItem.opened
-    property bool accountMenuHovered: false
-    property bool snipMenuHovered: false
-    property bool bizMenuHovered: false
 
     function labelMenuPopup(): ZPopupMenu {
         if (!root.labelMenuItem) root.labelMenuItem = labelMenuComponent.createObject(root, { parent: root }) as ZPopupMenu;
@@ -53,25 +50,6 @@ Rectangle {
     function labelRemoveDialog(): ZConfirmDialog {
         if (!root.labelRemoveConfirmItem) root.labelRemoveConfirmItem = labelRemoveConfirmComponent.createObject(root) as ZConfirmDialog;
         return root.labelRemoveConfirmItem;
-    }
-
-    ZHoverCloseTimer {
-        id: accountLeaveTimer
-        triggerHovered: avatarMouse.containsMouse
-        menuHovered: root.accountMenuHovered
-        onCloseRequested: if (root.accountMenuItem) root.accountMenuItem.close()
-    }
-    ZHoverCloseTimer {
-        id: snipLeaveTimer
-        triggerHovered: snipButton.hovered
-        menuHovered: root.snipMenuHovered
-        onCloseRequested: if (root.snipMenuItem) root.snipMenuItem.close()
-    }
-    ZHoverCloseTimer {
-        id: bizLeaveTimer
-        triggerHovered: bizButton.hovered
-        menuHovered: root.bizMenuHovered
-        onCloseRequested: if (root.bizMenuItem) root.bizMenuItem.close()
     }
 
     component RailButton: ZIconButton {
@@ -289,16 +267,9 @@ Rectangle {
                 hoverEnabled: true
                 onClicked: {
                     if (root.clickOnlyMenus) root.accountMenuPopup().toggle();
-                    else if (!root.accountMenuOpened) root.accountMenuPopup().open();
+                    else root.accountMenuPopup().open();
                 }
-                onContainsMouseChanged: {
-                    if (root.clickOnlyMenus) return;
-                    if (containsMouse) {
-                        if (!root.accountMenuOpened) root.accountMenuPopup().open();
-                    } else {
-                        accountLeaveTimer.restart();
-                    }
-                }
+                onContainsMouseChanged: if (containsMouse && !root.clickOnlyMenus) root.accountMenuPopup().open()
             }
             ZLazyTip {
                 host: accountAvatarBox
@@ -348,17 +319,10 @@ Rectangle {
             iconName: "screenshot"
             tooltip: I18n.t("Chụp màn hình", "Capture screenshot") + (ZaloClient.screenshotShortcut.count > 0 ? " (" + ZaloClient.screenshotShortcut.primary + ")" : "")
             active: root.snipMenuOpened
-            onHoveredChanged: {
-                if (root.clickOnlyMenus) return;
-                if (snipButton.hovered) {
-                    if (!root.snipMenuOpened) root.snipMenuPopup().open();
-                } else {
-                    snipLeaveTimer.restart();
-                }
-            }
+            onHoveredChanged: if (snipButton.hovered && !root.clickOnlyMenus) root.snipMenuPopup().open()
             onClicked: {
                 if (root.clickOnlyMenus) root.snipMenuPopup().toggle();
-                else if (!root.snipMenuOpened) root.snipMenuPopup().open();
+                else root.snipMenuPopup().open();
             }
         }
 
@@ -422,17 +386,10 @@ Rectangle {
             iconName: "biz_tools"
             tooltip: I18n.t("Công cụ zBusiness", "zBusiness Tools")
             active: root.bizMenuOpened
-            onHoveredChanged: {
-                if (root.clickOnlyMenus) return;
-                if (bizButton.hovered) {
-                    if (!root.bizMenuOpened) root.bizMenuPopup().open();
-                } else {
-                    bizLeaveTimer.restart();
-                }
-            }
+            onHoveredChanged: if (bizButton.hovered && !root.clickOnlyMenus) root.bizMenuPopup().open()
             onClicked: {
                 if (root.clickOnlyMenus) root.bizMenuPopup().toggle();
-                else if (!root.bizMenuOpened) root.bizMenuPopup().open();
+                else root.bizMenuPopup().open();
             }
         }
     }
@@ -538,203 +495,176 @@ Rectangle {
 
     Component {
         id: accountMenuComponent
-        ZPopupMenu {
+        ZHoverMenu {
             id: accountMenu
             objectName: "accountMenu"
+            triggerHovered: avatarMouse.containsMouse
+            closeOnLeave: !root.clickOnlyMenus
             x: root.width + Theme.dp(6)
             sideOffset: root.width + Theme.dp(6)
             y: Theme.dp(12)
 
-            contentItem: ColumnLayout {
-                spacing: Theme.dp(2)
-                HoverHandler {
-                    id: accountMenuHover
-                    onHoveredChanged: {
-                        root.accountMenuHovered = accountMenuHover.hovered;
-                        if (!accountMenuHover.hovered && !root.clickOnlyMenus) accountLeaveTimer.restart();
-                    }
+            ZMenuRow {
+                id: accountProfileRow
+                objectName: "accountMenuProfile"
+                icon: "user"
+                label: ZaloClient.currentUserName !== "" ? ZaloClient.currentUserName : I18n.t("Hồ sơ của bạn", "Profile")
+                onTriggered: { accountMenu.close(); ZaloClient.viewProfile(ZaloClient.myUid); }
+
+                ZAvatar {
+                    objectName: "accountMenuAvatar"
+                    anchors.verticalCenter: accountProfileRow.verticalCenter
+                    x: Theme.dp(8)
+                    size: 20
+                    avatarUrl: ZaloClient.currentUserAvatar
+                    name: ZaloClient.currentUserName
                 }
-
-                    ZMenuRow {
-                        id: accountProfileRow
-                        objectName: "accountMenuProfile"
-                        icon: "user"
-                        label: ZaloClient.currentUserName !== "" ? ZaloClient.currentUserName : I18n.t("Hồ sơ của bạn", "Profile")
-                        onTriggered: { accountMenu.close(); ZaloClient.viewProfile(ZaloClient.myUid); }
-
-                        ZAvatar {
-                            objectName: "accountMenuAvatar"
-                            anchors.verticalCenter: accountProfileRow.verticalCenter
-                            x: Theme.dp(8)
-                            size: 20
-                            avatarUrl: ZaloClient.currentUserAvatar
-                            name: ZaloClient.currentUserName
-                        }
-                    }
-                    ZMenuDivider { objectName: "accountMenuDivider" }
-                    ZMenuRow {
-                        icon: "settings"
-                        label: I18n.t("Cài đặt", "Settings")
-                        onTriggered: { accountMenu.close(); ZaloClient.openSettings("general"); }
-                    }
-                    ZMenuRow {
-                        objectName: "accountMenuShortcuts"
-                        icon: "keyboard"
-                        label: I18n.t("Phím tắt", "Keyboard shortcuts")
-                        onTriggered: { accountMenu.close(); root.shortcutsRequested(); }
-                    }
-                    ZMenuRow {
-                        objectName: "accountMenuReport"
-                        icon: "help"
-                        label: I18n.t("Báo lỗi", "Report issue")
-                        onTriggered: { accountMenu.close(); ZaloClient.openExternalUrl("https://github.com/cpfriend1721994/zalos/issues"); }
-                    }
-                    ZMenuRow {
-                        objectName: "accountMenuLogout"
-                        icon: "logout"
-                        label: I18n.t("Đăng xuất", "Log out")
-                        danger: true
-                        onTriggered: { accountMenu.close(); root.logoutRequested(); }
-                    }
+            }
+            ZMenuDivider { objectName: "accountMenuDivider" }
+            ZMenuRow {
+                icon: "settings"
+                label: I18n.t("Cài đặt", "Settings")
+                onTriggered: { accountMenu.close(); ZaloClient.openSettings("general"); }
+            }
+            ZMenuRow {
+                objectName: "accountMenuShortcuts"
+                icon: "keyboard"
+                label: I18n.t("Phím tắt", "Keyboard shortcuts")
+                onTriggered: { accountMenu.close(); root.shortcutsRequested(); }
+            }
+            ZMenuRow {
+                objectName: "accountMenuReport"
+                icon: "help"
+                label: I18n.t("Báo lỗi", "Report issue")
+                onTriggered: { accountMenu.close(); ZaloClient.openExternalUrl("https://github.com/cpfriend1721994/zalos/issues"); }
+            }
+            ZMenuRow {
+                objectName: "accountMenuLogout"
+                icon: "logout"
+                label: I18n.t("Đăng xuất", "Log out")
+                danger: true
+                onTriggered: { accountMenu.close(); root.logoutRequested(); }
             }
         }
     }
 
     Component {
         id: snipMenuComponent
-        ZPopupMenu {
+        ZHoverMenu {
             id: snipMenu
             objectName: "snipMenu"
+            triggerHovered: snipButton.hovered
+            closeOnLeave: !root.clickOnlyMenus
             x: root.width + Theme.dp(6)
             sideOffset: root.width + Theme.dp(6)
             y: Math.min(root.height - height - Theme.dp(12), Math.max(Theme.dp(12), snipButton.y))
 
-            contentItem: ColumnLayout {
-                spacing: Theme.dp(2)
-                HoverHandler {
-                    id: snipMenuHover
-                    onHoveredChanged: {
-                        root.snipMenuHovered = snipMenuHover.hovered;
-                        if (!snipMenuHover.hovered && !root.clickOnlyMenus) snipLeaveTimer.restart();
-                    }
+            ZMenuRow {
+                icon: "screenshot"
+                label: I18n.t("Chụp cửa sổ Zalos", "Capture Zalos window")
+                shortcut: ZaloClient.shortcuts.primaryText("app.screenshotWindow")
+                onTriggered: {
+                    snipMenu.close();
+                    ZaloClient.screenshot.captureZalosWindow();
                 }
+            }
 
-                    ZMenuRow {
-                        icon: "screenshot"
-                        label: I18n.t("Chụp cửa sổ Zalos", "Capture Zalos window")
-                        shortcut: ZaloClient.shortcuts.primaryText("app.screenshotWindow")
-                        onTriggered: {
-                            snipMenu.close();
-                            ZaloClient.screenshot.captureZalosWindow();
-                        }
-                    }
+            ZMenuRow {
+                icon: "chat"
+                enabled: ZaloClient.currentNavigationTab === "messages" && ZaloClient.currentConversationId !== ""
+                label: I18n.t("Chụp khung trò chuyện", "Capture chat area")
+                onTriggered: {
+                    snipMenu.close();
+                    ZaloClient.screenshot.captureChatArea();
+                }
+            }
 
-                    ZMenuRow {
-                        icon: "chat"
-                        enabled: ZaloClient.currentNavigationTab === "messages" && ZaloClient.currentConversationId !== ""
-                        label: I18n.t("Chụp khung trò chuyện", "Capture chat area")
-                        onTriggered: {
-                            snipMenu.close();
-                            ZaloClient.screenshot.captureChatArea();
-                        }
-                    }
+            ZMenuRow {
+                icon: "crop"
+                label: I18n.t("Chụp màn hình kèm Zalos", "Capture screen with Zalos")
+                onTriggered: {
+                    snipMenu.close();
+                    ZaloClient.screenshot.captureRegion(false);
+                }
+            }
 
-                    ZMenuRow {
-                        icon: "crop"
-                        label: I18n.t("Chụp màn hình kèm Zalos", "Capture screen with Zalos")
-                        onTriggered: {
-                            snipMenu.close();
-                            ZaloClient.screenshot.captureRegion(false);
-                        }
-                    }
+            ZMenuRow {
+                icon: "crop"
+                label: I18n.t("Chụp màn hình ẩn Zalos", "Capture screen hiding Zalos")
+                onTriggered: {
+                    snipMenu.close();
+                    ZaloClient.screenshot.captureRegion(true);
+                }
+            }
 
-                    ZMenuRow {
-                        icon: "crop"
-                        label: I18n.t("Chụp màn hình ẩn Zalos", "Capture screen hiding Zalos")
-                        onTriggered: {
-                            snipMenu.close();
-                            ZaloClient.screenshot.captureRegion(true);
-                        }
-                    }
+            ZMenuDivider {}
 
-                    ZMenuDivider {}
-
-                    ZMenuRow {
-                        objectName: "snipDelayRow"
-                        icon: "timer"
-                        label: ZaloClient.screenshot.captureDelaySeconds === 3
-                               ? I18n.t("Độ trễ: 3 giây", "Delay: 3 seconds")
-                               : (ZaloClient.screenshot.captureDelaySeconds === 5
-                                  ? I18n.t("Độ trễ: 5 giây", "Delay: 5 seconds")
-                                  : I18n.t("Độ trễ: chụp ngay", "Delay: immediately"))
-                        onTriggered: ZaloClient.screenshot.captureDelaySeconds = ZaloClient.screenshot.captureDelaySeconds === 0
-                                     ? 3
-                                     : (ZaloClient.screenshot.captureDelaySeconds === 3 ? 5 : 0)
-                    }
+            ZMenuRow {
+                objectName: "snipDelayRow"
+                icon: "timer"
+                label: ZaloClient.screenshot.captureDelaySeconds === 3
+                       ? I18n.t("Độ trễ: 3 giây", "Delay: 3 seconds")
+                       : (ZaloClient.screenshot.captureDelaySeconds === 5
+                          ? I18n.t("Độ trễ: 5 giây", "Delay: 5 seconds")
+                          : I18n.t("Độ trễ: chụp ngay", "Delay: immediately"))
+                onTriggered: ZaloClient.screenshot.captureDelaySeconds = ZaloClient.screenshot.captureDelaySeconds === 0
+                             ? 3
+                             : (ZaloClient.screenshot.captureDelaySeconds === 3 ? 5 : 0)
             }
         }
     }
 
     Component {
         id: bizMenuComponent
-        ZPopupMenu {
+        ZHoverMenu {
             id: bizMenu
             objectName: "bizMenu"
+            triggerHovered: bizButton.hovered
+            closeOnLeave: !root.clickOnlyMenus
             x: root.width + Theme.dp(6)
             sideOffset: root.width + Theme.dp(6)
             y: Math.min(root.height - height - Theme.dp(12), Math.max(Theme.dp(12), bizButton.y - height / 2))
 
-            contentItem: ColumnLayout {
-                spacing: Theme.dp(2)
-                HoverHandler {
-                    id: bizMenuHover
-                    onHoveredChanged: {
-                        root.bizMenuHovered = bizMenuHover.hovered;
-                        if (!bizMenuHover.hovered && !root.clickOnlyMenus) bizLeaveTimer.restart();
-                    }
+            ZMenuHeader {
+                text: I18n.t("Công cụ zBusiness", "zBusiness Tools")
+            }
+
+            ZMenuDivider {}
+
+            ZMenuRow {
+                icon: "biz_tools"
+                label: I18n.t("Hồ sơ & Công cụ kinh doanh", "Business Profile & Tools")
+                onTriggered: {
+                    bizMenu.close();
+                    ZaloClient.business.open();
                 }
+            }
 
-                    ZMenuHeader {
-                        text: I18n.t("Công cụ zBusiness", "zBusiness Tools")
-                    }
+            ZMenuRow {
+                icon: "catalog"
+                label: I18n.t("Danh mục sản phẩm", "Product Catalog")
+                onTriggered: {
+                    bizMenu.close();
+                    ZaloClient.business.openCatalog();
+                }
+            }
 
-                    ZMenuDivider {}
+            ZMenuRow {
+                icon: "autoreply"
+                label: I18n.t("Trả lời tự động", "Auto reply")
+                onTriggered: {
+                    bizMenu.close();
+                    ZaloClient.business.openAutoReply();
+                }
+            }
 
-                    ZMenuRow {
-                        icon: "biz_tools"
-                        label: I18n.t("Hồ sơ & Công cụ kinh doanh", "Business Profile & Tools")
-                        onTriggered: {
-                            bizMenu.close();
-                            ZaloClient.business.open();
-                        }
-                    }
-
-                    ZMenuRow {
-                        icon: "catalog"
-                        label: I18n.t("Danh mục sản phẩm", "Product Catalog")
-                        onTriggered: {
-                            bizMenu.close();
-                            ZaloClient.business.openCatalog();
-                        }
-                    }
-
-                    ZMenuRow {
-                        icon: "autoreply"
-                        label: I18n.t("Trả lời tự động", "Auto reply")
-                        onTriggered: {
-                            bizMenu.close();
-                            ZaloClient.business.openAutoReply();
-                        }
-                    }
-
-                    ZMenuRow {
-                        icon: "briefcase"
-                        label: I18n.t("Quản lý gói zBusiness", "Manage zBusiness Package")
-                        onTriggered: {
-                            bizMenu.close();
-                            ZaloClient.business.openPackage();
-                        }
-                    }
+            ZMenuRow {
+                icon: "briefcase"
+                label: I18n.t("Quản lý gói zBusiness", "Manage zBusiness Package")
+                onTriggered: {
+                    bizMenu.close();
+                    ZaloClient.business.openPackage();
+                }
             }
         }
     }

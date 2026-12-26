@@ -16,7 +16,6 @@ namespace Zalos::Core::Network {
 class BankDirectory : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
-    Q_PROPERTY(QVariantList banks READ banks NOTIFY changed FINAL)
     Q_PROPERTY(int logoRevision READ logoRevision NOTIFY changed FINAL)
 
 public:

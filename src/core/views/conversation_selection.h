@@ -18,8 +18,6 @@ class ConversationSelection : public QObject {
     Q_PROPERTY(Zalos::Core::Models::SelectionSet* selectionSet READ selectionSet CONSTANT FINAL)
     Q_PROPERTY(QStringList selectedIds READ selectedIds NOTIFY changed FINAL)
     Q_PROPERTY(int count READ count NOTIFY changed FINAL)
-    Q_PROPERTY(QString anchorId READ anchorId NOTIFY anchorIdChanged FINAL)
-    Q_PROPERTY(QString cursorId READ cursorId NOTIFY cursorIdChanged FINAL)
 
 public:
     explicit ConversationSelection(QObject* parent = nullptr);
@@ -38,12 +36,10 @@ public:
     Q_INVOKABLE void selectRangeTo(const QString& convId);
     Q_INVOKABLE void extendBy(int delta, int rowCount);
     Q_INVOKABLE bool contains(const QString& convId) const;
-    Q_INVOKABLE void prune();
+    void prune();
 
 signals:
     void changed();
-    void anchorIdChanged();
-    void cursorIdChanged();
 
 private:
     static constexpr int kLimit = 5;

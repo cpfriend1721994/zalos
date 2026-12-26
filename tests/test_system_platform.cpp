@@ -207,13 +207,6 @@ private slots:
         QCOMPARE(utils.sumForIds(usageRows, QStringLiteral("id"), {QStringLiteral("b"), QStringLiteral("a")}, QStringLiteral("bytes")), 17.0);
         QCOMPARE(utils.sumForIds(usageRows, QStringLiteral("id"), {QStringLiteral("z")}, QStringLiteral("bytes")), 0.0);
         QCOMPARE(utils.sumForIds(usageRows, QStringLiteral("id"), {}, QStringLiteral("bytes")), 0.0);
-        QCOMPARE(utils.indexRange(3), (QList<int>{0, 1, 2}));
-        QCOMPARE(utils.indexRange(0), QList<int>{});
-        QCOMPARE(utils.toggledIndex({0, 2}, 2), QList<int>{0});
-        QCOMPARE(utils.toggledIndex({0}, 2), (QList<int>{0, 2}));
-        QVariantMap voted{{QStringLiteral("voted"), true}, {QStringLiteral("optionId"), 7}};
-        QVariantMap open{{QStringLiteral("voted"), false}, {QStringLiteral("optionId"), 8}};
-        QCOMPARE(utils.votedOptionIds({voted, open}), QVariantList{7});
         QCOMPARE(utils.reversedTail({QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c")}, 2),
                  (QStringList{QStringLiteral("c"), QStringLiteral("b")}));
         QCOMPARE(utils.reversedTail({QStringLiteral("a")}, 9), QStringList{QStringLiteral("a")});
@@ -236,9 +229,6 @@ private slots:
         QCOMPARE(placement.contextLeft(-5, 50, 300), 8.0);
         QCOMPARE(placement.contextTop(100, 40, 500), 100.0);
         QCOMPARE(placement.contextTop(480, 40, 500), 440.0);
-        QCOMPARE(placement.dropdownLeft(200, 80, 120, 400, 10), 160.0);
-        QCOMPARE(placement.dropdownTop(100, 30, 200, 400, 10), 140.0);
-        QCOMPARE(placement.dropdownTop(350, 30, 200, 400, 10), 140.0);
 
         Zalos::Core::Platform::VariantRoles roles;
         QCOMPARE(roles.roleText(QVariant(QStringLiteral("plain")), QStringLiteral("icon")), QString());
@@ -413,6 +403,29 @@ private slots:
         QVERIFY(qr->scannedUserName().isEmpty());
     }
 
+    void testLogoutForgetsAccountState() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-forget-me"));
+        client.setUserForTesting(QStringLiteral("u-forget-a"), QStringLiteral("Fixture A"), QString());
+        client.setComposerUrgency(1);
+        const QString brokenUrl = QStringLiteral("https://example.invalid/broken.png");
+        client.markMediaBroken(brokenUrl);
+        emit client.apiClient()->qrConfirmed();
+        QVERIFY(client.isLoggingIn());
+        QCOMPARE(client.displayNameOf(QStringLiteral("u-forget-a")), QStringLiteral("Fixture A"));
+
+        client.logout();
+        QVERIFY(!client.isLoggedIn());
+        QVERIFY(!client.isLoggingIn());
+        QVERIFY(client.myUid().isEmpty());
+        QVERIFY(client.currentConversationId().isEmpty());
+        QCOMPARE(client.composerUrgency(), 0);
+        QVERIFY(!client.isMediaBroken(brokenUrl));
+        QVERIFY(client.displayNameOf(QStringLiteral("u-forget-a")).isEmpty());
+        QCOMPARE(client.kikiState(), QStringLiteral("idle"));
+    }
+
     void testQrSignInCodeLifecycle() {
         int requests = 0;
         QrLogin::Hooks hooks;
@@ -460,29 +473,7 @@ private slots:
         QVERIFY(DbCross::verifyCryptoSelfTest());
     }
 
-    void testMediaUtilsThumbnails() {
-        QImage testImg(100, 100, QImage::Format_RGB32);
-        testImg.fill(Qt::blue);
-        QByteArray buffer;
-        QBuffer qbuf(&buffer);
-        qbuf.open(QIODevice::WriteOnly);
-        testImg.save(&qbuf, "PNG");
-
-        QByteArray thumbBytes = MediaUtils::generateThumbnailBuffer(buffer, 48, 48);
-        QVERIFY(!thumbBytes.isEmpty());
-
-        QString tmpIn = "/tmp/test_thumb_in.png";
-        QString tmpOut = "/tmp/test_thumb_out.jpg";
-        testImg.save(tmpIn);
-        bool ok = MediaUtils::generateThumbnailFs(tmpIn, tmpOut, 48, 48);
-        QVERIFY(ok);
-        QVERIFY(QFile::exists(tmpOut));
-        QFile::remove(tmpIn);
-        QFile::remove(tmpOut);
-
-        bool jxl = MediaUtils::isJxlSupported();
-        Q_UNUSED(jxl);
-
+    void testIrCameraNames() {
         QVERIFY(MediaUtils::isIrCamera("Integrated IR Camera"));
         QVERIFY(MediaUtils::isIrCamera("Windows Hello Infrared Sensor"));
         QVERIFY(!MediaUtils::isIrCamera("HD Web Camera 1080p"));

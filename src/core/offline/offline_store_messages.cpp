@@ -139,10 +139,6 @@ int StoreInternal::countMessagesBetweenOn(const Db::Database& db, const QString&
     return (q.exec() && q.next()) ? static_cast<int>(q.int64At(0)) : 0;
 }
 
-int ZaloOfflineStore::countMessagesBetween(const QString& convId, qint64 fromTs, qint64 toTs) const {
-    return countMessagesBetweenOn(m_db, convId, fromTs, toTs);
-}
-
 bool ZaloOfflineStore::hasAnyMessages() const {
     if (!m_db.isOpen()) return false;
     Db::Query q(m_db);

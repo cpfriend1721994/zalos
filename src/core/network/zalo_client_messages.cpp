@@ -1068,8 +1068,4 @@ void ZaloClient::cancelScheduledMessage(const QString& id) {
     m_scheduler->cancel(id);
 }
 
-bool ZaloClient::testE2EEDecryption() {
-    return Crypto::DbCross::verifyCryptoSelfTest();
-}
-
 }

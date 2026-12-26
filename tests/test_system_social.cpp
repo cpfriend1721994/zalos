@@ -338,10 +338,10 @@ private slots:
 
         client.sendMessage("Thông báo quan trọng cần ghim");
         QString pinTargetId = client.messageModel()->data(client.messageModel()->index(client.messageModel()->rowCount() - 1), MessageModel::IdRole).toString();
-        QCOMPARE(client.hasPinnedMessage(), false);
+        QVERIFY(client.pins()->pins().isEmpty());
         const int noticesBeforePin = noticeSpy.count();
         client.pinMessage(pinTargetId);
-        QCOMPARE(client.hasPinnedMessage(), false);
+        QVERIFY(client.pins()->pins().isEmpty());
         QVERIFY(noticeSpy.count() > noticesBeforePin);
 
         client.changeFriendAlias("u-123", "Bạn Đồng Nghiệp");
@@ -1016,8 +1016,7 @@ private slots:
         client.pins()->applyListForTesting("u-a", QJsonObject{{"data", QJsonArray{topicJson}}, {"version", 7}}, false);
         QCOMPARE(client.pins()->pins().size(), 1);
         QVERIFY(client.pins()->isPinned("9001"));
-        QVERIFY(client.hasPinnedMessage());
-        QCOMPARE(client.currentPinnedMessageText(), QString("Fixture pinned text"));
+        QCOMPARE(client.pins()->pins().value(0).toMap().value("title").toString(), QString("Fixture pinned text"));
         QCOMPARE(client.pins()->versionForTesting("u-a"), 7);
         const QString longText = QString("Fixture line\n").repeated(200);
         client.pins()->applyListForTesting("u-a", QJsonObject{{"version", 8}, {"data", QJsonArray{
@@ -1048,7 +1047,7 @@ private slots:
         QVERIFY(client.pins()->handleControl("unpin_topic", QJsonObject{{"conversationId", "u-a"}}));
         QVERIFY(!client.pins()->handleControl("join", QJsonObject{}));
         client.selectConversation("u-b", "Fixture B", "");
-        QVERIFY(!client.hasPinnedMessage());
+        QVERIFY(client.pins()->pins().isEmpty());
     }
 
     void testUnpinRetriesOnceAfterStaleBoardVersion() {

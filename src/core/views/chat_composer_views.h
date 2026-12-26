@@ -20,14 +20,14 @@ public:
 
     explicit DraftAttachmentModel(QObject* parent = nullptr);
 
-    Q_INVOKABLE void addRow(const QVariantMap& row);
+    void addRow(const QVariantMap& row);
     Q_INVOKABLE void addRows(const QVariantList& rows);
     Q_INVOKABLE void putRow(const QVariantMap& row, const QString& replacedUrl);
     Q_INVOKABLE void removeAt(int index);
     Q_INVOKABLE void clear();
-    Q_INVOKABLE QString urlAt(int index) const;
+    QString urlAt(int index) const;
     Q_INVOKABLE QStringList urls() const;
-    Q_INVOKABLE bool isImageAt(int index) const;
+    bool isImageAt(int index) const;
 
 private:
     int rowTotal() const override { return int(m_items.size()); }
@@ -60,9 +60,9 @@ public:
     QString groupId() const { return m_groupId; }
     void setGroupId(const QString& groupId);
 
-    Q_INVOKABLE QVariantList mentionCandidates(const QString& query, const QString& allHint) const;
-    Q_INVOKABLE bool hasQuickMessages() const;
-    Q_INVOKABLE QVariantList quickMatches(const QString& query, int limit) const;
+    QVariantList mentionCandidates(const QString& query, const QString& allHint) const;
+    bool hasQuickMessages() const;
+    QVariantList quickMatches(const QString& query, int limit) const;
     Q_INVOKABLE bool hasDigitRun(const QString& text, int count) const;
     Q_INVOKABLE bool isPrintableToken(const QString& text) const;
     Q_INVOKABLE bool hasWhitespace(const QString& text) const;

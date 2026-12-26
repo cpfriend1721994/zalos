@@ -65,10 +65,10 @@ public:
 
     Q_INVOKABLE void setCategoryFilter(const QString& category);
     Q_INVOKABLE void setSearchFilter(const QString& query);
-    Q_INVOKABLE void clearAll();
-    Q_INVOKABLE QString idAtRow(int row) const;
-    Q_INVOKABLE QString nameAtRow(int row) const;
-    Q_INVOKABLE QString avatarAtRow(int row) const;
+    void clearAll();
+    QString idAtRow(int row) const;
+    QString nameAtRow(int row) const;
+    QString avatarAtRow(int row) const;
     bool isPersonAtRow(int row) const;
 
     void setContacts(const QVector<ContactItem>& items);

@@ -6,7 +6,6 @@
 #include <QGuiApplication>
 #include <QFont>
 #include <QPalette>
-#include <QProcessEnvironment>
 #include <QCoreApplication>
 #include <algorithm>
 #include <cmath>
@@ -237,21 +236,8 @@ void ThemeManager::syncApplicationPalette() {
     QGuiApplication::setPalette(pal);
 }
 
-bool ThemeManager::isWayland() const {
-    const QString platformName = QGuiApplication::platformName();
-    if (platformName.contains("wayland", Qt::CaseInsensitive)) {
-        return true;
-    }
-    const auto env = QProcessEnvironment::systemEnvironment();
-    return env.value("XDG_SESSION_TYPE").compare("wayland", Qt::CaseInsensitive) == 0;
-}
-
 bool ThemeManager::isGtkDesktop(const QString& desktopEnv) {
     return WindowFrame::isGtkDesktop(desktopEnv);
-}
-
-bool ThemeManager::isGtkEnvironment() const {
-    return m_isGtkEnv;
 }
 
 bool ThemeManager::paletteIsDark(const QPalette& pal) {

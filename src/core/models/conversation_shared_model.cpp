@@ -345,31 +345,6 @@ int ConversationSharedModel::countForCategory(const QString& category) const {
     return m_categoryCounts.value(normCat, 0);
 }
 
-QString ConversationSharedModel::idAt(int row) const {
-    if (row < 0 || row >= m_items.size()) return {};
-    return m_items.at(row).id;
-}
-
-QString ConversationSharedModel::msgIdAt(int row) const {
-    if (row < 0 || row >= m_items.size()) return {};
-    return m_items.at(row).msgId;
-}
-
-QString ConversationSharedModel::urlAt(int row) const {
-    if (row < 0 || row >= m_items.size()) return {};
-    return m_items.at(row).url;
-}
-
-QString ConversationSharedModel::titleAt(int row) const {
-    if (row < 0 || row >= m_items.size()) return {};
-    return m_items.at(row).title;
-}
-
-void ConversationSharedModel::setTypedItems(QVector<ConversationSharedItem> items) {
-    for (ConversationSharedItem& item : items) finalizeItem(item);
-    publishAll(std::move(items));
-}
-
 void ConversationSharedModel::setCategoryTypedItems(const QString& category, QVector<ConversationSharedItem> items) {
     const QString normCat = normalizeCategory(category);
     if (normCat.isEmpty()) return;
@@ -754,26 +729,6 @@ void ConversationSharedFilterModel::setMaxCount(int maxCount) {
 
 int ConversationSharedFilterModel::sourceCount() const {
     return computeSourceCount();
-}
-
-QString ConversationSharedFilterModel::idAt(int row) const {
-    if (row < 0 || row >= rowCount()) return {};
-    return data(index(row, 0), ConversationSharedModel::IdRole).toString();
-}
-
-QString ConversationSharedFilterModel::msgIdAt(int row) const {
-    if (row < 0 || row >= rowCount()) return {};
-    return data(index(row, 0), ConversationSharedModel::MsgIdRole).toString();
-}
-
-QString ConversationSharedFilterModel::urlAt(int row) const {
-    if (row < 0 || row >= rowCount()) return {};
-    return data(index(row, 0), ConversationSharedModel::UrlRole).toString();
-}
-
-QString ConversationSharedFilterModel::titleAt(int row) const {
-    if (row < 0 || row >= rowCount()) return {};
-    return data(index(row, 0), ConversationSharedModel::TitleRole).toString();
 }
 
 bool ConversationSharedFilterModel::filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const {

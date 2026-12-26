@@ -131,12 +131,6 @@ bool ZaloOfflineStore::deleteMessagesUpToAt(const QString& dbPath, const QString
     return ok;
 }
 
-bool ZaloOfflineStore::deleteConversationAt(const QString& dbPath, const QString& convId) {
-    if (convId.isEmpty()) return false;
-    WorkerConnection conn(dbPath, true);
-    return conn.db().isOpen() && deleteConversationRows(conn.db(), convId);
-}
-
 QVector<QPair<QString, QString>> ZaloOfflineStore::purgeExpired(qint64 now) {
     BatchScope batch(this);
     QVector<QPair<QString, QString>> gone;

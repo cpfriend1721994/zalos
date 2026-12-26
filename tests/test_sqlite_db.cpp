@@ -78,7 +78,6 @@ private slots:
     void walReaderKeepsSnapshot();
     void parityFixtureRoundTrip();
     void multiStatementRejected();
-    void execScriptRunsAllStatements();
     void typedBindRoundTrip();
     void largeAndUnicodeRoundTrip();
     void namedAndPositionalBindings();
@@ -93,7 +92,7 @@ private slots:
     void userVersionRoundTrip();
     void fts5VietnameseMatch();
     void moveSemantics();
-    void blobViewValidUntilNext();
+    void blobFollowsCurrentRow();
     void statementsGiveUpWhenAsked();
 };
 
@@ -263,19 +262,6 @@ void TestSqliteDb::multiStatementRejected()
     QVERIFY(!db.exec(u"SELECT 1; SELECT 2"));
     QVERIFY(db.exec(u"SELECT 1;"));
     QCOMPARE(fixture["multiStatementOk"].toBool(), false);
-}
-
-void TestSqliteDb::execScriptRunsAllStatements()
-{
-    QTemporaryDir dir;
-    QVERIFY(dir.isValid());
-    Database db = openIn(dir, "script.sqlite");
-    QVERIFY(db.execScript(u"CREATE TABLE s(v INTEGER); INSERT INTO s VALUES(1); INSERT INTO s VALUES(2);"));
-    Query count(db);
-    QVERIFY(count.exec(u"SELECT count(*) FROM s"));
-    QVERIFY(count.next());
-    QCOMPARE(count.int64At(0), qint64(2));
-    QVERIFY(!db.execScript(u"INSERT INTO s VALUES(3); SELECT * FROM missing_table;"));
 }
 
 void TestSqliteDb::typedBindRoundTrip()
@@ -635,7 +621,7 @@ void TestSqliteDb::moveSemantics()
     QVERIFY(!query.isActive());
 }
 
-void TestSqliteDb::blobViewValidUntilNext()
+void TestSqliteDb::blobFollowsCurrentRow()
 {
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
@@ -652,11 +638,9 @@ void TestSqliteDb::blobViewValidUntilNext()
     Query select(db);
     QVERIFY(select.exec(u"SELECT b FROM bl ORDER BY rowid"));
     QVERIFY(select.next());
-    const QByteArrayView first = select.blobViewAt(0);
-    QCOMPARE(QByteArray(first.data(), first.size()), QByteArray::fromHex("0102"));
+    QCOMPARE(select.blobAt(0), QByteArray::fromHex("0102"));
     QVERIFY(select.next());
-    const QByteArrayView second = select.blobViewAt(0);
-    QCOMPARE(QByteArray(second.data(), second.size()), QByteArray::fromHex("0304"));
+    QCOMPARE(select.blobAt(0), QByteArray::fromHex("0304"));
     QVERIFY(!select.next());
 }
 

@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Templates as T
 import Zalos
 
 ZPopupMenu {
@@ -33,7 +32,6 @@ ZPopupMenu {
     property bool canReply: false
     property bool canForward: false
     property bool canCopy: false
-    property bool tonightReminderOk: false
 
     readonly property string msgId: messageMenu.messageId
     readonly property bool isServerMessage: ZaloClient.isServerMessageId(msgId)
@@ -62,61 +60,6 @@ ZPopupMenu {
             out = out !== "" ? (out + " " + messageMenu.messageBankHolder) : messageMenu.messageBankHolder;
         }
         return out !== "" ? out : messageMenu.messageText;
-    }
-
-    function placeSubMenu(sub: ZPopupMenu, row: Item): void {
-        const overlay = T.Overlay.overlay;
-        if (overlay === null) return;
-        const overlap = -Theme.dp(4);
-        PopupPlacement.placeSubMenuAt(sub, messageMenu.background, row, overlay, overlap);
-    }
-
-    function positionMapSubMenu(): void {
-        if (!messageMenu.hasMapSubmenu) return;
-        const sub = mapSubMenuLoader.item as ZPopupMenu;
-        if (sub === null) return;
-        messageMenu.placeSubMenu(sub, mapMenuRow);
-    }
-
-    function openReminderSubMenu(): void {
-        messageMenu.tonightReminderOk = ZaloClient.reminderBoard.presetAvailable("tonight");
-        reminderSubMenuLoader.active = true;
-        const sub = reminderSubMenuLoader.item as ZPopupMenu;
-        if (sub === null) return;
-        const subOpened = sub.opened;
-        messageMenu.placeSubMenu(sub, reminderMenuRow);
-        if (!subOpened) {
-            sub.open();
-            messageMenu.placeSubMenu(sub, reminderMenuRow);
-        }
-    }
-
-    function closeReminderSubMenu(): void {
-        const sub = reminderSubMenuLoader.item as ZPopupMenu;
-        if (sub !== null) sub.close();
-    }
-
-    function openMapSubMenu(): void {
-        if (!messageMenu.hasMapSubmenu) return;
-        mapSubMenuLoader.active = true;
-        const sub = mapSubMenuLoader.item as ZPopupMenu;
-        if (sub === null) return;
-        const subOpened = sub.opened;
-        messageMenu.positionMapSubMenu();
-        if (!subOpened) {
-            sub.open();
-            messageMenu.positionMapSubMenu();
-        }
-    }
-
-    function closeMapSubMenu(): void {
-        const sub = mapSubMenuLoader.item as ZPopupMenu;
-        if (sub !== null) sub.close();
-    }
-
-    onClosed: {
-        messageMenu.closeMapSubMenu();
-        messageMenu.closeReminderSubMenu();
     }
 
     contentItem: ColumnLayout {
@@ -212,17 +155,34 @@ ZPopupMenu {
                    : I18n.t("Lưu tài khoản ngân hàng trong tin nhắn", "Save bank account from message")
             onTriggered: { ZaloClient.ui.openBankAccounts(messageMenu.buildBankPrefill()); messageMenu.close(); }
         }
-        ZMenuRow {
-            id: mapMenuRow
+        ZSubMenuRow {
             objectName: "menuChooseMapRow"
+            owner: messageMenu
+            hoverOpens: messageMenu.opened
             visible: messageMenu.hasMapSubmenu
             icon: "location"
             label: I18n.t("Chọn bản đồ", "Choose map")
-            hasSubmenu: true
-            onTriggered: messageMenu.openMapSubMenu()
-            HoverHandler {
-                onHoveredChanged: {
-                    if (hovered && messageMenu.opened) messageMenu.openMapSubMenu();
+            submenu: ZSubMenu {
+                objectName: "messageMapSubMenu"
+                closeOnLeave: false
+                minMenuWidth: Theme.dp(180)
+                Repeater {
+                    model: mapProvidersModel
+                    delegate: ZMenuRow {
+                        id: mapRow
+                        required property string provider
+                        required property string title
+                        required property string iconName
+                        objectName: "mapSubItem_" + mapRow.provider
+                        icon: mapRow.iconName
+                        label: mapRow.title
+                        onTriggered: {
+                            ZaloClient.openLocationInMap(mapRow.provider, messageMenu.messageLat,
+                                                         messageMenu.messageLng, messageMenu.messageText,
+                                                         messageMenu.messageUrl);
+                            messageMenu.close();
+                        }
+                    }
                 }
             }
         }
@@ -267,17 +227,40 @@ ZPopupMenu {
                 messageMenu.close();
             }
         }
-        ZMenuRow {
-            id: reminderMenuRow
+        ZSubMenuRow {
             objectName: "menuRemindRow"
+            owner: messageMenu
+            hoverOpens: messageMenu.opened
             visible: messageMenu.messageType === "text" && messageMenu.messageText !== ""
             icon: "reminder"
             label: I18n.t("Nhắc tôi", "Remind me")
-            hasSubmenu: true
-            onTriggered: messageMenu.openReminderSubMenu()
-            HoverHandler {
-                onHoveredChanged: {
-                    if (hovered && messageMenu.opened) messageMenu.openReminderSubMenu();
+            submenu: ZSubMenu {
+                id: reminderSubMenu
+                objectName: "messageReminderSubMenu"
+                property bool tonightOk: false
+                closeOnLeave: false
+                minMenuWidth: Theme.dp(180)
+                onAboutToShow: reminderSubMenu.tonightOk = ZaloClient.reminderBoard.presetAvailable("tonight")
+                ZMenuRow {
+                    objectName: "reminderPresetTenMinutesRow"
+                    label: I18n.t("+10 phút", "In 10 minutes")
+                    onTriggered: { ZaloClient.reminderBoard.remindMessage(messageMenu.msgId, "tenMinutes"); messageMenu.close(); }
+                }
+                ZMenuRow {
+                    objectName: "reminderPresetOneHourRow"
+                    label: I18n.t("+1 giờ", "In 1 hour")
+                    onTriggered: { ZaloClient.reminderBoard.remindMessage(messageMenu.msgId, "oneHour"); messageMenu.close(); }
+                }
+                ZMenuRow {
+                    objectName: "reminderPresetTonightRow"
+                    visible: reminderSubMenu.tonightOk
+                    label: I18n.t("Tối nay 21:00", "Tonight at 21:00")
+                    onTriggered: { ZaloClient.reminderBoard.remindMessage(messageMenu.msgId, "tonight"); messageMenu.close(); }
+                }
+                ZMenuRow {
+                    objectName: "reminderPresetTomorrowRow"
+                    label: I18n.t("Ngày mai 08:00", "Tomorrow at 08:00")
+                    onTriggered: { ZaloClient.reminderBoard.remindMessage(messageMenu.msgId, "tomorrow"); messageMenu.close(); }
                 }
             }
         }
@@ -327,94 +310,6 @@ ZPopupMenu {
         ListElement { provider: "here"; title: "HERE WeGo"; iconName: "map_here" }
         ListElement { provider: "waze"; title: "Waze"; iconName: "map_waze" }
         ListElement { provider: "vietmap"; title: "Vietmap"; iconName: "map_vietmap" }
-    }
-
-    Loader {
-        id: mapSubMenuLoader
-        active: false
-        sourceComponent: mapSubMenuComponent
-    }
-
-    Component {
-        id: mapSubMenuComponent
-        ZPopupMenu {
-            id: mapSubMenu
-            objectName: "messageMapSubMenu"
-            parent: T.Overlay.overlay
-            modal: false
-            focus: false
-            minMenuWidth: Theme.dp(180)
-            closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
-            onWidthChanged: if (mapSubMenu.opened) messageMenu.positionMapSubMenu()
-            onHeightChanged: if (mapSubMenu.opened) messageMenu.positionMapSubMenu()
-            contentItem: ColumnLayout {
-                spacing: Theme.dp(2)
-                Repeater {
-                    model: mapProvidersModel
-                    delegate: ZMenuRow {
-                        id: mapRow
-                        required property string provider
-                        required property string title
-                        required property string iconName
-                        objectName: "mapSubItem_" + mapRow.provider
-                        icon: mapRow.iconName
-                        label: mapRow.title
-                        onTriggered: {
-                            ZaloClient.openLocationInMap(mapRow.provider, messageMenu.messageLat,
-                                                         messageMenu.messageLng, messageMenu.messageText,
-                                                         messageMenu.messageUrl);
-                            mapSubMenu.close();
-                            messageMenu.close();
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    Loader {
-        id: reminderSubMenuLoader
-        active: false
-        sourceComponent: reminderSubMenuComponent
-    }
-
-    Component {
-        id: reminderSubMenuComponent
-        ZPopupMenu {
-            id: reminderSubMenu
-            objectName: "messageReminderSubMenu"
-            parent: T.Overlay.overlay
-            modal: false
-            focus: false
-            minMenuWidth: Theme.dp(180)
-            closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
-            onWidthChanged: if (reminderSubMenu.opened) messageMenu.placeSubMenu(reminderSubMenu, reminderMenuRow)
-            onHeightChanged: if (reminderSubMenu.opened) messageMenu.placeSubMenu(reminderSubMenu, reminderMenuRow)
-            contentItem: ColumnLayout {
-                spacing: Theme.dp(2)
-                ZMenuRow {
-                    objectName: "reminderPresetTenMinutesRow"
-                    label: I18n.t("+10 phút", "In 10 minutes")
-                    onTriggered: { ZaloClient.reminderBoard.remindMessage(messageMenu.msgId, "tenMinutes"); reminderSubMenu.close(); messageMenu.close(); }
-                }
-                ZMenuRow {
-                    objectName: "reminderPresetOneHourRow"
-                    label: I18n.t("+1 giờ", "In 1 hour")
-                    onTriggered: { ZaloClient.reminderBoard.remindMessage(messageMenu.msgId, "oneHour"); reminderSubMenu.close(); messageMenu.close(); }
-                }
-                ZMenuRow {
-                    objectName: "reminderPresetTonightRow"
-                    visible: messageMenu.tonightReminderOk
-                    label: I18n.t("Tối nay 21:00", "Tonight at 21:00")
-                    onTriggered: { ZaloClient.reminderBoard.remindMessage(messageMenu.msgId, "tonight"); reminderSubMenu.close(); messageMenu.close(); }
-                }
-                ZMenuRow {
-                    objectName: "reminderPresetTomorrowRow"
-                    label: I18n.t("Ngày mai 08:00", "Tomorrow at 08:00")
-                    onTriggered: { ZaloClient.reminderBoard.remindMessage(messageMenu.msgId, "tomorrow"); reminderSubMenu.close(); messageMenu.close(); }
-                }
-            }
-        }
     }
 
     ZConfirmDialog {

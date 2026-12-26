@@ -23,17 +23,14 @@ class ScreenshotService : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
     Q_PROPERTY(bool busy READ busy NOTIFY stateChanged FINAL)
-    Q_PROPERTY(int countdownSeconds READ countdownSeconds NOTIFY stateChanged FINAL)
     Q_PROPERTY(int captureDelaySeconds READ captureDelaySeconds WRITE setCaptureDelaySeconds NOTIFY captureDelayChanged FINAL)
     Q_PROPERTY(bool previewOpen READ previewOpen NOTIFY previewChanged FINAL)
     Q_PROPERTY(QString previewUrl READ previewUrl NOTIFY previewChanged FINAL)
-    Q_PROPERTY(QString previewPath READ previewPath NOTIFY previewChanged FINAL)
     Q_PROPERTY(int imageWidth READ imageWidth NOTIFY previewChanged FINAL)
     Q_PROPERTY(int imageHeight READ imageHeight NOTIFY previewChanged FINAL)
     Q_PROPERTY(QString aspectRatioLabel READ aspectRatioLabel NOTIFY previewChanged FINAL)
     Q_PROPERTY(bool styledFrame READ styledFrame WRITE setStyledFrame NOTIFY previewChanged FINAL)
     Q_PROPERTY(bool darkBackdrop READ darkBackdrop WRITE setDarkBackdrop NOTIFY previewChanged FINAL)
-    Q_PROPERTY(int mosaicCount READ mosaicCount NOTIFY previewChanged FINAL)
     Q_PROPERTY(bool hasCrop READ hasCrop NOTIFY previewChanged FINAL)
     Q_PROPERTY(QString captureMode READ captureMode NOTIFY previewChanged FINAL)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY previewChanged FINAL)
@@ -45,7 +42,6 @@ public:
     ~ScreenshotService() override;
 
     bool busy() const { return m_busy; }
-    int countdownSeconds() const { return m_countdownSeconds; }
     int captureDelaySeconds() const { return m_captureDelaySeconds; }
     void setCaptureDelaySeconds(int seconds);
     bool previewOpen() const { return m_previewOpen; }
@@ -79,10 +75,10 @@ public:
     Q_INVOKABLE bool copyToClipboard();
     Q_INVOKABLE void sendToChat();
     Q_INVOKABLE void addToDraft();
-    Q_INVOKABLE bool saveToFile(const QString& destinationFileUrl);
+    bool saveToFile(const QString& destinationFileUrl);
     Q_INVOKABLE bool saveToUrl(const QUrl& destinationFileUrl);
     Q_INVOKABLE void closePreview();
-    Q_INVOKABLE void captureFromImageForTesting(const QImage& img, const QString& mode = QStringLiteral("window"));
+    void captureFromImageForTesting(const QImage& img, const QString& mode = QStringLiteral("window"));
 
 public slots:
     void onPortalResponse(uint response, const QVariantMap& results);

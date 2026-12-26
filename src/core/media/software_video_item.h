@@ -17,8 +17,6 @@ class SoftwareVideoItem : public QQuickItem {
     QML_NAMED_ELEMENT(ZSoftwareVideoItem)
     Q_PROPERTY(int fillMode READ fillMode WRITE setFillMode NOTIFY fillModeChanged FINAL)
     Q_PROPERTY(QVideoSink* videoSink READ videoSink CONSTANT FINAL)
-    Q_PROPERTY(bool hasFrame READ hasFrame NOTIFY hasFrameChanged FINAL)
-    Q_PROPERTY(QSize frameSize READ frameSize NOTIFY frameSizeChanged FINAL)
 
 public:
     explicit SoftwareVideoItem(QQuickItem* parent = nullptr);
@@ -37,8 +35,6 @@ public:
 
 signals:
     void fillModeChanged();
-    void hasFrameChanged();
-    void frameSizeChanged();
 
 protected:
     QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data) override;

@@ -179,50 +179,6 @@ QVariantList TextUtils::sliceList(const QVariantList& list, int from, int to) co
     return out;
 }
 
-namespace {
-QString foldVietnameseSearch(const QString& input) {
-    QString out;
-    const QString decomposed = input.normalized(QString::NormalizationForm_KD);
-    out.reserve(decomposed.size());
-    for (const QChar ch : decomposed) {
-        if (ch.category() == QChar::Mark_NonSpacing) continue;
-        if (ch == QChar(0x0111) || ch == QChar(0x0110)) out.append(QLatin1Char('d'));
-        else out.append(ch.toLower());
-    }
-    return out;
-}
-}
-
-QVariantList TextUtils::filterInfoItems(const QVariantList& list, const QString& kind, const QString& query) const {
-    const QString trimmed = query.trimmed();
-    if (trimmed.isEmpty()) return list;
-    const QString needle = foldVietnameseSearch(trimmed);
-    if (needle.isEmpty()) return list;
-    QVariantList out;
-    for (const QVariant& entry : list) {
-        const QVariantMap map = entry.toMap();
-        bool matched = false;
-        if (kind == QLatin1String("reminders")) {
-            matched = foldVietnameseSearch(map.value(QStringLiteral("title")).toString()).contains(needle);
-        } else if (kind == QLatin1String("members")) {
-            matched = foldVietnameseSearch(map.value(QStringLiteral("name")).toString()).contains(needle)
-                   || foldVietnameseSearch(map.value(QStringLiteral("id")).toString()).contains(needle);
-        } else if (kind == QLatin1String("files") || kind == QLatin1String("links")) {
-            matched = foldVietnameseSearch(map.value(QStringLiteral("title")).toString()).contains(needle)
-                   || foldVietnameseSearch(map.value(QStringLiteral("url")).toString()).contains(needle);
-        } else if (kind == QLatin1String("media")) {
-            const bool isVideo = map.value(QStringLiteral("isVideo")).toBool();
-            matched = foldVietnameseSearch(map.value(QStringLiteral("title")).toString()).contains(needle)
-                   || foldVietnameseSearch(map.value(QStringLiteral("url")).toString()).contains(needle)
-                   || foldVietnameseSearch(map.value(QStringLiteral("thumb")).toString()).contains(needle)
-                   || (isVideo && (needle == QLatin1String("video") || needle == QLatin1String("clip")))
-                   || (!isVideo && (needle == QLatin1String("anh") || needle == QLatin1String("photo") || needle == QLatin1String("image")));
-        }
-        if (matched) out.append(entry);
-    }
-    return out;
-}
-
 double parseReminderMs(const QString& dateText, const QString& timeText) {
     static const QRegularExpression dateRe(QStringLiteral("^(\\d{1,2})/(\\d{1,2})/(\\d{4})$"));
     static const QRegularExpression timeRe(QStringLiteral("^(\\d{1,2}):(\\d{2})$"));
@@ -441,31 +397,6 @@ double TextUtils::sumForIds(const QVariantList& rows, const QString& idKey, cons
         if (wanted.contains(map.value(idKey).toString())) total += map.value(valueKey).toDouble();
     }
     return total;
-}
-
-QList<int> TextUtils::indexRange(int count) const {
-    QList<int> out;
-    out.reserve(qMax(0, count));
-    for (int i = 0; i < count; ++i) out.append(i);
-    return out;
-}
-
-QList<int> TextUtils::toggledIndex(const QList<int>& list, int value) const {
-    QList<int> out;
-    for (const int v : list) {
-        if (v != value) out.append(v);
-    }
-    if (out.size() == list.size()) out.append(value);
-    return out;
-}
-
-QVariantList TextUtils::votedOptionIds(const QVariantList& options) const {
-    QVariantList out;
-    for (const QVariant& option : options) {
-        const QVariantMap map = option.toMap();
-        if (map.value(QStringLiteral("voted")).toBool()) out.append(map.value(QStringLiteral("optionId")));
-    }
-    return out;
 }
 
 QStringList TextUtils::reversedTail(const QStringList& list, int count) const {

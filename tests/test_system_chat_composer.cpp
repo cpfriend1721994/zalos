@@ -1536,15 +1536,15 @@ private slots:
             QVERIFY(QTest::qWaitForWindowExposed(window));
             TestSupport::waitForUiSettled(window, 200);
 
-            auto* chatArea = window->findChild<QQuickItem*>(QStringLiteral("chatArea"));
+            auto* composerBox = window->findChild<QQuickItem*>(QStringLiteral("composerBox"));
             auto* msgInput = window->findChild<QQuickItem*>(QStringLiteral("msgInput"));
-            QVERIFY(chatArea != nullptr && msgInput != nullptr);
+            QVERIFY(composerBox != nullptr && msgInput != nullptr);
             msgInput->forceActiveFocus();
             msgInput->setProperty("text", QStringLiteral("Styled Send"));
             QTRY_VERIFY_WITH_TIMEOUT(client.composer()->styles().isEmpty(), 500);
             QVERIFY(client.composer()->apply(QStringLiteral("b"), 0, 6));
             QVERIFY(client.composer()->apply(QStringLiteral("c_db342e"), 0, 6));
-            QVERIFY(QMetaObject::invokeMethod(chatArea, "sendComposer"));
+            QVERIFY(QMetaObject::invokeMethod(composerBox, "send"));
 
             const int lastRow = client.messageModel()->rowCount() - 1;
             QVERIFY(lastRow >= 2);

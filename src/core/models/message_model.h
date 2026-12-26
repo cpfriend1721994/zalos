@@ -229,13 +229,13 @@ public:
     void loadConversation(const QString& conversationId);
     void setUnreadMarker(const QString& convId, int unreadCount);
     void clearUnreadMarker();
-    Q_INVOKABLE int unreadMarkerRow() const;
-    Q_INVOKABLE QString messageIdAt(int row) const;
+    int unreadMarkerRow() const;
+    QString messageIdAt(int row) const;
     void setSharedOrigin(const QString& msgId, const QVariantMap& origin);
     void clearAll();
     QString currentConversationId() const { return m_currentConvId; }
 
-    Q_INVOKABLE QVariantMap getMessageById(const QString& msgId) const;
+    QVariantMap getMessageById(const QString& msgId) const;
     Q_INVOKABLE int rowOfMessage(const QString& msgId) const;
     QString replyStep(const QString& fromId, int direction) const;
     Q_INVOKABLE QVariantList mediaItems() const;
@@ -263,7 +263,7 @@ public:
     static QString internStatus(QStringView status);
     void setPollData(qint64 pollId, const QVariantMap& data, const QString& convId = QString());
     void refreshPollCards(const QString& convId);
-    Q_INVOKABLE QVariantList sharedItems(const QString& kind, int limit = 60) const;
+    QVariantList sharedItems(const QString& kind, int limit = 60) const;
 
 
 signals:

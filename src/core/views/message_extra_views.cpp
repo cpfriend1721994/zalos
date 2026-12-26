@@ -269,13 +269,6 @@ MediaRunLayout MediaRunView::flatLayoutRun(qreal availableWidth, qreal maxHeight
     return out;
 }
 
-QVariantList MediaRunView::tiles() const {
-    QVariantList out;
-    out.reserve(m_tiles.size());
-    for (MediaTileView* tile : m_tiles.active) out.append(QVariant::fromValue<QObject*>(tile));
-    return out;
-}
-
 MediaRunLayoutBox::MediaRunLayoutBox(QObject* parent) : QObject(parent) {}
 
 void MediaRunLayoutBox::setRun(MediaRunView* value) {

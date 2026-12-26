@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Templates as T
 import QtQuick.Layouts
 import Zalos
 
@@ -25,23 +24,11 @@ Item {
     property bool bulkAllMuted: false
     property bool bulkAllArchived: false
     property int bulkLabelId: 0
-    property bool labelForBulk: false
-    property bool muteForBulk: false
     property ZPopupMenu hitMenuItem: null
     property ZPopupMenu convMenuItem: null
     property ZPopupMenu bulkMenuItem: null
-    property ZPopupMenu muteSubMenuItem: null
-    property ZPopupMenu labelSubMenuItem: null
     property ZConfirmDialog deleteConfirmItem: null
     property ZConfirmDialog bulkDeleteConfirmItem: null
-    property Item muteAnchorRow: null
-    property Item labelAnchorRow: null
-    property bool convMuteRowHovered: false
-    property bool bulkMuteRowHovered: false
-    property bool muteSubHovered: false
-    property bool convLabelRowHovered: false
-    property bool bulkLabelRowHovered: false
-    property bool labelSubHovered: false
 
     signal selectRequested(string convId)
     signal bulkFinished()
@@ -59,14 +46,6 @@ Item {
         if (!menus.bulkMenuItem) menus.bulkMenuItem = bulkMenuComponent.createObject(menus, { parent: menus }) as ZPopupMenu;
         return menus.bulkMenuItem;
     }
-    function muteSubMenuPopup(): ZPopupMenu {
-        if (!menus.muteSubMenuItem) menus.muteSubMenuItem = muteSubMenuComponent.createObject(menus) as ZPopupMenu;
-        return menus.muteSubMenuItem;
-    }
-    function labelSubMenuPopup(): ZPopupMenu {
-        if (!menus.labelSubMenuItem) menus.labelSubMenuItem = labelSubMenuComponent.createObject(menus) as ZPopupMenu;
-        return menus.labelSubMenuItem;
-    }
     function deleteDialog(): ZConfirmDialog {
         if (!menus.deleteConfirmItem) menus.deleteConfirmItem = deleteConfirmComponent.createObject(menus) as ZConfirmDialog;
         return menus.deleteConfirmItem;
@@ -74,12 +53,6 @@ Item {
     function bulkDeleteDialog(): ZConfirmDialog {
         if (!menus.bulkDeleteConfirmItem) menus.bulkDeleteConfirmItem = bulkDeleteConfirmComponent.createObject(menus) as ZConfirmDialog;
         return menus.bulkDeleteConfirmItem;
-    }
-    function closeMuteSubMenu(): void {
-        if (menus.muteSubMenuItem) menus.muteSubMenuItem.close();
-    }
-    function closeLabelSubMenu(): void {
-        if (menus.labelSubMenuItem) menus.labelSubMenuItem.close();
     }
 
     function openConvMenu(id: string, pinned: bool, muted: bool, unread: bool, labelId: int,
@@ -134,8 +107,6 @@ Item {
         if (!menu.sheet) menus.placeMenu(menu, px, py);
     }
     function finishBulk(): void {
-        menus.closeLabelSubMenu();
-        menus.closeMuteSubMenu();
         if (menus.bulkMenuItem) menus.bulkMenuItem.close();
         menus.bulkFinished();
     }
@@ -194,73 +165,6 @@ Item {
         }
     }
 
-    function positionLabelSubMenu(): void {
-        const overlay = T.Overlay.overlay;
-        if (overlay === null) return;
-        const owner = menus.labelForBulk ? menus.bulkMenuItem : menus.convMenuItem;
-        if (!menus.labelSubMenuItem || !owner || !menus.labelAnchorRow) return;
-        const overlap = -Theme.dp(4);
-        PopupPlacement.placeSubMenuAt(menus.labelSubMenuItem, owner.background, menus.labelAnchorRow, overlay, overlap);
-    }
-
-    function positionMuteSubMenu(): void {
-        const overlay = T.Overlay.overlay;
-        if (overlay === null) return;
-        const owner = menus.muteForBulk ? menus.bulkMenuItem : menus.convMenuItem;
-        if (!menus.muteSubMenuItem || !owner || !menus.muteAnchorRow) return;
-        const overlap = -Theme.dp(4);
-        PopupPlacement.placeSubMenuAt(menus.muteSubMenuItem, owner.background, menus.muteAnchorRow, overlay, overlap);
-    }
-
-    function openMuteSubMenu(forBulk: bool, row: Item): void {
-        menus.muteForBulk = forBulk;
-        menus.muteAnchorRow = row;
-        menus.closeLabelSubMenu();
-        const subMenu = menus.muteSubMenuPopup();
-        const subOpened = subMenu.opened;
-        menus.positionMuteSubMenu();
-        if (!subOpened) {
-            subMenu.open();
-            menus.positionMuteSubMenu();
-        }
-    }
-
-    function openLabelSubMenu(row: Item): void {
-        menus.labelForBulk = false;
-        menus.showLabelSubMenu(row);
-    }
-
-    function openBulkLabelSubMenu(row: Item): void {
-        menus.labelForBulk = true;
-        menus.showLabelSubMenu(row);
-    }
-
-    function showLabelSubMenu(row: Item): void {
-        menus.labelAnchorRow = row;
-        menus.closeMuteSubMenu();
-        const subMenu = menus.labelSubMenuPopup();
-        const subOpened = subMenu.opened;
-        menus.positionLabelSubMenu();
-        if (!subOpened) {
-            subMenu.open();
-            menus.positionLabelSubMenu();
-        }
-    }
-
-    ZHoverCloseTimer {
-        id: muteSubLeaveTimer
-        triggerHovered: menus.muteForBulk ? menus.bulkMuteRowHovered : menus.convMuteRowHovered
-        menuHovered: menus.muteSubHovered
-        onCloseRequested: menus.closeMuteSubMenu()
-    }
-
-    ZHoverCloseTimer {
-        id: labelSubLeaveTimer
-        triggerHovered: menus.labelForBulk ? menus.bulkLabelRowHovered : menus.convLabelRowHovered
-        menuHovered: menus.labelSubHovered
-        onCloseRequested: menus.closeLabelSubMenu()
-    }
-
     ListModel {
         id: muteOptionModel
         ListElement { vi: "1 giờ"; en: "For 1 hour"; seconds: 3600 }
@@ -269,102 +173,71 @@ Item {
         ListElement { vi: "Cho đến khi mở lại"; en: "Until I turn it back on"; seconds: -1 }
     }
 
-    Component {
-        id: muteSubMenuComponent
-        ZPopupMenu {
+    component MuteRow: ZSubMenuRow {
+        id: muteRow
+        property bool bulk: false
+        label: I18n.t("Tắt thông báo", "Mute")
+        submenu: ZSubMenu {
             id: muteSubMenu
             objectName: "muteSubMenu"
             minMenuWidth: Theme.dp(120)
-            parent: T.Overlay.overlay
-            onWidthChanged: if (muteSubMenu.opened) menus.positionMuteSubMenu()
-            onHeightChanged: if (muteSubMenu.opened) menus.positionMuteSubMenu()
-
-            contentItem: ColumnLayout {
-                spacing: Theme.dp(2)
-                HoverHandler {
-                    id: muteSubHover
-                    onHoveredChanged: {
-                        menus.muteSubHovered = muteSubHover.hovered;
-                        if (!muteSubHover.hovered) muteSubLeaveTimer.restart();
-                    }
-                }
-                Repeater {
-                    model: muteSubMenu.opened ? muteOptionModel : null
-                    ZMenuRow {
-                        id: muteChoice
-                        required property string vi
-                        required property string en
-                        required property int seconds
-                        label: I18n.t(muteChoice.vi, muteChoice.en)
-                        onTriggered: {
-                            if (menus.muteForBulk) {
-                                ZaloClient.muteConversationsFor(menus.bulkIds, muteChoice.seconds);
-                                menus.finishBulk();
-                                return;
-                            }
-                            ZaloClient.muteConversationFor(menus.menuConvId, muteChoice.seconds);
-                            muteSubMenu.close();
-                            if (menus.convMenuItem) menus.convMenuItem.close();
+            Repeater {
+                model: muteSubMenu.opened ? muteOptionModel : null
+                ZMenuRow {
+                    id: muteChoice
+                    required property string vi
+                    required property string en
+                    required property int seconds
+                    label: I18n.t(muteChoice.vi, muteChoice.en)
+                    onTriggered: {
+                        if (muteRow.bulk) {
+                            ZaloClient.muteConversationsFor(menus.bulkIds, muteChoice.seconds);
+                            menus.finishBulk();
+                            return;
                         }
+                        ZaloClient.muteConversationFor(menus.menuConvId, muteChoice.seconds);
+                        muteRow.owner.close();
                     }
                 }
             }
         }
     }
 
-    Component {
-        id: labelSubMenuComponent
-        ZPopupMenu {
+    component LabelRow: ZSubMenuRow {
+        id: labelRow
+        property bool bulk: false
+        visible: ZaloClient.labels.loaded
+        label: I18n.t("Phân loại", "Label")
+        submenu: ZSubMenu {
             id: labelSubMenu
             objectName: "labelSubMenu"
             minMenuWidth: Theme.dp(120)
-            parent: T.Overlay.overlay
-            onWidthChanged: if (labelSubMenu.opened) menus.positionLabelSubMenu()
-            onHeightChanged: if (labelSubMenu.opened) menus.positionLabelSubMenu()
-
-            contentItem: ColumnLayout {
-                spacing: Theme.dp(2)
-                HoverHandler {
-                    id: labelSubHover
-                    onHoveredChanged: {
-                        menus.labelSubHovered = labelSubHover.hovered;
-                        if (!labelSubHover.hovered) labelSubLeaveTimer.restart();
-                    }
-                }
-                Repeater {
-                    model: (labelSubMenu.opened && ZaloClient.labels.loaded) ? ZaloClient.labelRows.rows : 0
-                    ZMenuRow {
-                        id: labelChoice
-                        required property LabelView modelData
-                        showDot: true
-                        checkable: true
-                        dotColor: labelChoice.modelData.dotColor
-                        label: labelChoice.modelData.text
-                        checked: menus.labelForBulk ? menus.bulkLabelId === labelChoice.modelData.id
-                                                    : menus.menuConvLabelId === labelChoice.modelData.id
-                        onTriggered: {
-                            if (menus.labelForBulk) {
-                                ZaloClient.labelConversations(menus.bulkIds, labelChoice.modelData.id);
-                                menus.finishBulk();
-                                return;
-                            }
-                            ZaloClient.labels.assign(menus.menuConvId, labelChoice.modelData.id);
-                            labelSubMenu.close();
-                            if (menus.convMenuItem) menus.convMenuItem.close();
-                        }
-                    }
-                }
-                ZMenuDivider {}
+            Repeater {
+                model: (labelSubMenu.opened && ZaloClient.labels.loaded) ? ZaloClient.labelRows.rows : 0
                 ZMenuRow {
-                    icon: "edit"
-                    label: I18n.t("Quản lý thẻ phân loại", "Manage labels")
+                    id: labelChoice
+                    required property LabelView modelData
+                    showDot: true
+                    checkable: true
+                    dotColor: labelChoice.modelData.dotColor
+                    label: labelChoice.modelData.text
+                    checked: (labelRow.bulk ? menus.bulkLabelId : menus.menuConvLabelId) === labelChoice.modelData.id
                     onTriggered: {
-                        labelSubMenu.close();
-                        if (menus.convMenuItem) menus.convMenuItem.close();
-                        if (menus.bulkMenuItem) menus.bulkMenuItem.close();
-                        ZaloClient.labels.manageOpen = true;
+                        if (labelRow.bulk) {
+                            ZaloClient.labelConversations(menus.bulkIds, labelChoice.modelData.id);
+                            menus.finishBulk();
+                            return;
+                        }
+                        ZaloClient.labels.assign(menus.menuConvId, labelChoice.modelData.id);
+                        labelRow.owner.close();
                     }
                 }
+            }
+            ZMenuDivider {}
+            ZMenuRow {
+                icon: "edit"
+                label: I18n.t("Quản lý thẻ phân loại", "Manage labels")
+                onTriggered: { labelRow.owner.close(); ZaloClient.labels.manageOpen = true; }
             }
         }
     }
@@ -373,7 +246,6 @@ Item {
         id: convMenuComponent
         ZPopupMenu {
             id: convMenu
-            onClosed: { menus.closeLabelSubMenu(); menus.closeMuteSubMenu(); }
             height: Math.min(convMenuCol.implicitHeight + topPadding + bottomPadding, Math.max(Theme.dp(140), menus.height - Theme.dp(24)))
 
             contentItem: Flickable {
@@ -422,38 +294,15 @@ Item {
                         label: I18n.t("Bật thông báo", "Unmute")
                         onTriggered: { ZaloClient.muteConversationFor(menus.menuConvId, 0); convMenu.close(); }
                     }
-                    ZMenuRow {
-                        icon: "bell_off"
-                        id: muteParentRow
+                    MuteRow {
                         objectName: "muteParentRow"
+                        owner: convMenu
                         visible: menus.menuConvMuted !== true
-                        label: I18n.t("Tắt thông báo", "Mute")
-                        hasSubmenu: true
-                        onTriggered: menus.openMuteSubMenu(false, muteParentRow)
-                        HoverHandler {
-                            id: muteParentHover
-                            onHoveredChanged: {
-                                menus.convMuteRowHovered = muteParentHover.hovered;
-                                if (muteParentHover.hovered) menus.openMuteSubMenu(false, muteParentRow);
-                                else muteSubLeaveTimer.restart();
-                            }
-                        }
+                        icon: "bell_off"
                     }
-                    ZMenuRow {
+                    LabelRow {
+                        owner: convMenu
                         icon: "label"
-                        id: labelParentRow
-                        visible: ZaloClient.labels.loaded
-                        label: I18n.t("Phân loại", "Label")
-                        hasSubmenu: true
-                        onTriggered: menus.openLabelSubMenu(labelParentRow)
-                        HoverHandler {
-                            id: labelParentHover
-                            onHoveredChanged: {
-                                menus.convLabelRowHovered = labelParentHover.hovered;
-                                if (labelParentHover.hovered) menus.openLabelSubMenu(labelParentRow);
-                                else labelSubLeaveTimer.restart();
-                            }
-                        }
                     }
                     ZMenuRow {
                         visible: ZaloClient.splitPriorityInbox
@@ -506,10 +355,6 @@ Item {
         ZPopupMenu {
             id: bulkMenu
             objectName: "bulkConversationMenu"
-            onClosed: {
-                if (menus.labelForBulk) menus.closeLabelSubMenu();
-                if (menus.muteForBulk) menus.closeMuteSubMenu();
-            }
             height: Math.min(bulkMenuCol.implicitHeight + topPadding + bottomPadding, Math.max(Theme.dp(140), menus.height - Theme.dp(24)))
 
             contentItem: Flickable {
@@ -551,39 +396,18 @@ Item {
                         label: I18n.t("Bật thông báo", "Unmute")
                         onTriggered: { ZaloClient.muteConversationsFor(menus.bulkIds, 0); menus.finishBulk(); }
                     }
-                    ZMenuRow {
-                        id: bulkMuteParentRow
+                    MuteRow {
                         objectName: "bulkMuteParentRow"
+                        owner: bulkMenu
+                        bulk: true
                         visible: !menus.bulkAllMuted
-                        label: I18n.t("Tắt thông báo", "Mute")
-                        hasSubmenu: true
-                        onTriggered: menus.openMuteSubMenu(true, bulkMuteParentRow)
-                        HoverHandler {
-                            id: bulkMuteParentHover
-                            onHoveredChanged: {
-                                menus.bulkMuteRowHovered = bulkMuteParentHover.hovered;
-                                if (bulkMuteParentHover.hovered) menus.openMuteSubMenu(true, bulkMuteParentRow);
-                                else muteSubLeaveTimer.restart();
-                            }
-                        }
                     }
                     ZMenuDivider {
                         visible: ZaloClient.labels.loaded
                     }
-                    ZMenuRow {
-                        id: bulkLabelParentRow
-                        visible: ZaloClient.labels.loaded
-                        label: I18n.t("Phân loại", "Label")
-                        hasSubmenu: true
-                        onTriggered: menus.openBulkLabelSubMenu(bulkLabelParentRow)
-                        HoverHandler {
-                            id: bulkLabelParentHover
-                            onHoveredChanged: {
-                                menus.bulkLabelRowHovered = bulkLabelParentHover.hovered;
-                                if (bulkLabelParentHover.hovered) menus.openBulkLabelSubMenu(bulkLabelParentRow);
-                                else labelSubLeaveTimer.restart();
-                            }
-                        }
+                    LabelRow {
+                        owner: bulkMenu
+                        bulk: true
                     }
                     ZMenuDivider { visible: ZaloClient.splitPriorityInbox }
                     ZMenuRow {

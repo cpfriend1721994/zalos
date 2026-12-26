@@ -62,7 +62,7 @@ public:
 
     Q_INVOKABLE void dismissUpdateBanner();
     Q_INVOKABLE void dismissWhatsNew();
-    Q_INVOKABLE void checkForUpdates();
+    void checkForUpdates();
     Q_INVOKABLE void setUpdateCheckHours(int hours);
     Q_INVOKABLE void setAutoInstallUpdates(bool on);
     Q_INVOKABLE void installAvailableUpdate();

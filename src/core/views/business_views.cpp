@@ -86,8 +86,7 @@ void BusinessProductView::apply(const QVariantMap& map, const QString& fallbackC
     m_name = map.value(QStringLiteral("name")).toString();
     m_price = map.value(QStringLiteral("price")).toString();
     const QString currency = map.value(QStringLiteral("currency")).toString();
-    m_currency = currency.isEmpty() ? QStringLiteral("₫") : currency;
-    m_priceLabel = m_price + QStringLiteral(" ") + m_currency;
+    m_priceLabel = m_price + QStringLiteral(" ") + (currency.isEmpty() ? QStringLiteral("₫") : currency);
     m_description = map.value(QStringLiteral("description")).toString();
     m_photos = map.value(QStringLiteral("photos")).toStringList();
     m_image = m_photos.isEmpty() ? QString() : m_photos.first();
@@ -112,9 +111,8 @@ void BusinessAutoReplyView::apply(const QVariantMap& map, bool english) {
     m_scopeIndex = m_scope == 1 ? 1 : 0;
     m_scopeLabel = businessAutoReplyScopeText(m_scope, english);
     m_startTime = map.value(QStringLiteral("startTime")).toLongLong();
-    m_endTime = map.value(QStringLiteral("endTime")).toLongLong();
     m_startMinute = businessMinuteOfDay(m_startTime);
-    m_endMinute = businessMinuteOfDay(m_endTime);
+    m_endMinute = businessMinuteOfDay(map.value(QStringLiteral("endTime")).toLongLong());
     m_timeRangeLabel = m_startMinute == m_endMinute
         ? pick(english, "Cả ngày", "All day")
         : QStringLiteral("%1 – %2").arg(businessMinuteLabel(m_startMinute), businessMinuteLabel(m_endMinute));

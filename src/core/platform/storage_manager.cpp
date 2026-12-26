@@ -133,24 +133,16 @@ void StorageManager::refreshUsageAsync() {
         if (app && self) {
             QMetaObject::invokeMethod(app, [self, stats]() {
                 if (!self) return;
-                qint64 dlBytes = 0;
-                int dlFiles = 0;
                 qint64 cBytes = 0;
                 int cFiles = 0;
                 QVariantList cItems;
                 for (const QVariant& entry : stats) {
                     const QVariantMap item = entry.toMap();
-                    if (item.value(QStringLiteral("key")).toString() == QLatin1String("downloads")) {
-                        dlBytes = item.value(QStringLiteral("bytes")).toLongLong();
-                        dlFiles = item.value(QStringLiteral("files")).toInt();
-                    } else if (item.value(QStringLiteral("clearable")).toBool()) {
-                        cBytes += item.value(QStringLiteral("bytes")).toLongLong();
-                        cFiles += item.value(QStringLiteral("files")).toInt();
-                        cItems.append(item);
-                    }
+                    if (!item.value(QStringLiteral("clearable")).toBool()) continue;
+                    cBytes += item.value(QStringLiteral("bytes")).toLongLong();
+                    cFiles += item.value(QStringLiteral("files")).toInt();
+                    cItems.append(item);
                 }
-                self->m_downloadsBytes = dlBytes;
-                self->m_downloadsFiles = dlFiles;
                 self->m_cacheTotalBytes = cBytes;
                 self->m_cacheTotalFiles = cFiles;
                 self->m_cacheItems = std::move(cItems);

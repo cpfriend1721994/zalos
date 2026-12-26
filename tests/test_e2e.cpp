@@ -16,7 +16,6 @@
 #include "core/offline/offline_store.h"
 #include "core/db/sqlite_db.h"
 #include "core/platform/theme_manager.h"
-#include "core/platform/text_utils.h"
 #include "core/platform/system_tray.h"
 #include "core/crypto/db_cross.h"
 #include "core/models/conversation_model.h"
@@ -484,12 +483,6 @@ private slots:
         QCOMPARE(client.ui()->showUserProfileModal(), false);
     }
 
-    void testE2EEDecryptionVerification() {
-        ZaloClient client;
-        bool verified = client.testE2EEDecryption();
-        QVERIFY(verified);
-    }
-
     void testSystemTraySync() {
         SystemTrayController tray;
         tray.setUnreadCount(5);
@@ -661,32 +654,6 @@ private slots:
         QCOMPARE(statuses.value("d2"), QString("seen"));
         QCOMPARE(statuses.value("d3"), QString("sent"));
         QCOMPARE(statuses.value("d4"), QString("delivered"));
-    }
-
-    void testTextUtilsFilterInfoItems() {
-        TextUtils utils;
-        const QVariantList members{
-            QVariantMap{{"id", "u1"}, {"name", QStringLiteral("Nguyễn Văn Đạt")}},
-            QVariantMap{{"id", "u2"}, {"name", QStringLiteral("Trần Bình")}}
-        };
-        QCOMPARE(utils.filterInfoItems(members, QStringLiteral("members"), QString()).size(), 2);
-        const QVariantList matchedMember = utils.filterInfoItems(members, QStringLiteral("members"), QStringLiteral("dat"));
-        QCOMPARE(matchedMember.size(), 1);
-        QCOMPARE(matchedMember.at(0).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("u1"));
-
-        const QVariantList links{
-            QVariantMap{{"title", QStringLiteral("Zalos Docs")}, {"url", QStringLiteral("https://zalos.pages.dev")}},
-            QVariantMap{{"title", QStringLiteral("Qt Reference")}, {"url", QStringLiteral("https://doc.qt.io")}}
-        };
-        QCOMPARE(utils.filterInfoItems(links, QStringLiteral("links"), QStringLiteral("pages.dev")).size(), 1);
-        QCOMPARE(utils.filterInfoItems(links, QStringLiteral("files"), QStringLiteral("missing")).size(), 0);
-
-        const QVariantList media{
-            QVariantMap{{"msgId", "m1"}, {"isVideo", true}, {"title", QStringLiteral("clip.mp4")}},
-            QVariantMap{{"msgId", "m2"}, {"isVideo", false}, {"title", QStringLiteral("pic.png")}}
-        };
-        QCOMPARE(utils.filterInfoItems(media, QStringLiteral("media"), QStringLiteral("video")).size(), 1);
-        QCOMPARE(utils.filterInfoItems(media, QStringLiteral("media"), QStringLiteral("anh")).size(), 1);
     }
 };
 

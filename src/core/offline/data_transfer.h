@@ -28,7 +28,6 @@ class DataTransfer : public QObject {
     Q_PROPERTY(bool exporting READ exporting NOTIFY stateChanged FINAL)
     Q_PROPERTY(qreal progress READ progress NOTIFY progressChanged FINAL)
     Q_PROPERTY(QString statusText READ statusText NOTIFY stateChanged FINAL)
-    Q_PROPERTY(QVariantMap estimate READ estimate NOTIFY estimateChanged FINAL)
     Q_PROPERTY(int estimateRevision READ estimateRevision NOTIFY estimateChanged FINAL)
 
 public:

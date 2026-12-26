@@ -40,7 +40,6 @@ class MediaArchive : public QObject {
     Q_PROPERTY(qint64 totalBytes READ totalBytes NOTIFY statsChanged FINAL)
     Q_PROPERTY(int totalFiles READ totalFiles NOTIFY statsChanged FINAL)
     Q_PROPERTY(int pendingCount READ pendingCount NOTIFY statsChanged FINAL)
-    Q_PROPERTY(QVariantMap kindStats READ kindStats NOTIFY statsChanged FINAL)
 
 public:
     struct MediaEntry {
@@ -77,7 +76,6 @@ public:
     qint64 totalBytes() const { return m_totalBytes; }
     int totalFiles() const { return m_totalFiles; }
     int pendingCount() const { return m_pendingCount; }
-    QVariantMap kindStats() const { return m_kindStats; }
 
     static QString accountHashOf(const QString& uid);
     static QString urlHashOf(const QString& url);
@@ -214,7 +212,6 @@ private:
     qint64 m_totalBytes{0};
     int m_totalFiles{0};
     int m_pendingCount{0};
-    QVariantMap m_kindStats;
     quint64 m_statsSeq{0};
 
     Db::Database m_db;

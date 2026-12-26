@@ -877,7 +877,7 @@ private slots:
         transfer.setPcKeyProvider([](const QString&, DataTransfer::PcKeyResult callback) { callback({}); });
         imported.clear(); transfer.startImport(archive);
         QTRY_COMPARE_WITH_TIMEOUT(imported.size(), 1, 10000); QVERIFY(!imported.first().at(0).toBool());
-        QCOMPARE(apiStore.exportSummary().messageCount, 3);
+        QCOMPARE(ZaloOfflineStore::exportSummaryAt(apiStore.databasePath()).messageCount, 3);
         DataTransfer::PcKeyResult pending;
         QString requestedOwner;
         transfer.setPcKeyProvider([&](const QString& owner, DataTransfer::PcKeyResult callback) {

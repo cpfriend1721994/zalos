@@ -88,10 +88,6 @@ ZaloOfflineStore::ExportSummary readExportSummary(const Db::Database& db, const 
 }
 }
 
-ZaloOfflineStore::ExportSummary ZaloOfflineStore::exportSummary() const {
-    return m_db.isOpen() ? readExportSummary(m_db, m_dbPath) : ExportSummary{};
-}
-
 ZaloOfflineStore::ExportSummary ZaloOfflineStore::exportSummaryAt(const QString& dbPath) {
     if (dbPath.isEmpty() || !QFileInfo::exists(dbPath)) return {};
     Db::Database db = Db::Database::open(dbPath, Db::OpenMode::ReadOnly);

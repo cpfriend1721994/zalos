@@ -87,14 +87,12 @@ class PollView : public QObject {
     Q_PROPERTY(bool expired READ expired NOTIFY changed FINAL)
     Q_PROPERTY(qint64 expiredTime READ expiredTime NOTIFY changed FINAL)
     Q_PROPERTY(qint64 createdTime READ createdTime NOTIFY changed FINAL)
-    Q_PROPERTY(QString creator READ creator NOTIFY changed FINAL)
     Q_PROPERTY(QString creatorName READ creatorName NOTIFY changed FINAL)
     Q_PROPERTY(bool creatorIsMe READ creatorIsMe NOTIFY changed FINAL)
     Q_PROPERTY(bool allowMultiChoices READ allowMultiChoices NOTIFY changed FINAL)
     Q_PROPERTY(bool allowAddNewOption READ allowAddNewOption NOTIFY changed FINAL)
     Q_PROPERTY(bool isAnonymous READ isAnonymous NOTIFY changed FINAL)
     Q_PROPERTY(bool isHideVotePreview READ isHideVotePreview NOTIFY changed FINAL)
-    Q_PROPERTY(int totalVotes READ totalVotes NOTIFY changed FINAL)
     Q_PROPERTY(int voterCount READ voterCount NOTIFY changed FINAL)
     Q_PROPERTY(bool hideResults READ hideResults NOTIFY changed FINAL)
     Q_PROPERTY(bool canVote READ canVote NOTIFY changed FINAL)
@@ -120,14 +118,12 @@ public:
     bool expired() const { return m_expired; }
     qint64 expiredTime() const { return m_expiredTime; }
     qint64 createdTime() const { return m_createdTime; }
-    QString creator() const { return m_creator; }
     QString creatorName() const { return m_creatorName; }
     bool creatorIsMe() const { return m_creatorIsMe; }
     bool allowMultiChoices() const { return m_allowMultiChoices; }
     bool allowAddNewOption() const { return m_allowAddNewOption; }
     bool isAnonymous() const { return m_isAnonymous; }
     bool isHideVotePreview() const { return m_isHideVotePreview; }
-    int totalVotes() const { return m_totalVotes; }
     int voterCount() const { return m_voterCount; }
     bool hideResults() const { return m_hideResults; }
     bool canVote() const { return m_canVote; }
@@ -142,7 +138,7 @@ public:
     QString settingsFullEn() const { return m_settingsFullEn; }
     QQmlListProperty<PollOptionView> options();
     const QList<PollOptionView*>& optionList() const { return m_options; }
-    Q_INVOKABLE QVariantList voterRows(bool english) const;
+    QVariantList voterRows(bool english) const;
 
 signals:
     void changed();
@@ -156,14 +152,12 @@ private:
     bool m_expired{false};
     qint64 m_expiredTime{0};
     qint64 m_createdTime{0};
-    QString m_creator;
     QString m_creatorName;
     bool m_creatorIsMe{false};
     bool m_allowMultiChoices{false};
     bool m_allowAddNewOption{false};
     bool m_isAnonymous{false};
     bool m_isHideVotePreview{false};
-    int m_totalVotes{0};
     int m_voterCount{0};
     bool m_hideResults{false};
     bool m_canVote{false};
@@ -199,7 +193,6 @@ class PollVoteDraft : public QObject {
     Q_PROPERTY(int revision READ revision NOTIFY changed FINAL)
     Q_PROPERTY(bool hasChange READ hasChange NOTIFY changed FINAL)
     Q_PROPERTY(QStringList addedTexts READ addedTexts NOTIFY changed FINAL)
-    Q_PROPERTY(int addedCount READ addedCount NOTIFY changed FINAL)
     Q_PROPERTY(QAbstractItemModel* voters READ voters CONSTANT FINAL)
 
 public:
@@ -220,8 +213,8 @@ public:
     Q_INVOKABLE void removeAdded(int index);
     Q_INVOKABLE bool canSubmit() const;
     Q_INVOKABLE QVariantList selectedIds() const;
-    Q_INVOKABLE QVariantList addedVotes() const;
-    Q_INVOKABLE void clearAdded();
+    QVariantList addedVotes() const;
+    void clearAdded();
     Q_INVOKABLE void markClean();
     Q_INVOKABLE void rebuildVoters(bool english);
 

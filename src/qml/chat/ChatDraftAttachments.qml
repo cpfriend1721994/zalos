@@ -7,6 +7,10 @@ QtObject {
     readonly property DraftAttachmentModel rows: DraftAttachmentModel {}
     readonly property int count: drafts.rows.count
 
+    function urls(): list<string> {
+        return drafts.rows.urls();
+    }
+
     function putFile(fileUrlOrPath: string, replacedUrl: string): void {
         if (!fileUrlOrPath || fileUrlOrPath === "") return;
         drafts.rows.putRow(ZaloClient.fileInfoForUrl(fileUrlOrPath), replacedUrl);

@@ -895,7 +895,8 @@ private slots:
         auto* list = window->findChild<QQuickItem*>("messageList");
         auto* chatArea = window->findChild<QQuickItem*>("chatArea");
         auto* input = window->findChild<QQuickItem*>("msgInput");
-        QVERIFY(list != nullptr && chatArea != nullptr && input != nullptr);
+        auto* composerBox = window->findChild<QQuickItem*>("composerBox");
+        QVERIFY(list != nullptr && chatArea != nullptr && input != nullptr && composerBox != nullptr);
         QTRY_VERIFY(list->property("atYEnd").toBool());
 
         const auto readOld = [&](const QString& id) {
@@ -905,7 +906,7 @@ private slots:
         };
         const auto send = [&](const QString& text) {
             input->setProperty("text", text);
-            QMetaObject::invokeMethod(chatArea, "sendComposer");
+            QMetaObject::invokeMethod(composerBox, "send");
         };
         const auto staysAtEnd = [&]() {
             QTest::qWait(500);

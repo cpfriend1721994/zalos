@@ -23,7 +23,7 @@ public:
     Q_INVOKABLE bool contains(const QString& id) const;
     Q_INVOKABLE bool toggle(const QString& id);
     Q_INVOKABLE bool add(const QString& id);
-    Q_INVOKABLE bool addAll(const QStringList& ids);
+    bool addAll(const QStringList& ids);
     Q_INVOKABLE bool remove(const QString& id);
     Q_INVOKABLE void clear();
     Q_INVOKABLE void replace(const QStringList& ids);

@@ -471,6 +471,7 @@ set(ZALOS_APP_SOURCES
     src/core/network/session_vault.cpp
     src/core/network/protocol_health_check.h
     src/core/network/protocol_health_check.cpp
+    src/core/network/zalo_account_state.h
     src/core/network/zalo_client.h
     src/core/network/zalo_client.cpp
     src/core/network/zalo_client_messages.cpp
@@ -547,6 +548,8 @@ set(ZALOS_APP_SOURCES
     src/core/paint/button_item.cpp
     src/core/paint/toggle_item.h
     src/core/paint/toggle_item.cpp
+    src/core/paint/welcome_art_item.h
+    src/core/paint/welcome_art_item.cpp
     src/core/paint/person_row_item.h
     src/core/paint/person_row_item.cpp
     src/core/paint/settings_row_item.h
@@ -609,6 +612,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatDraftAttachments.qml
         src/qml/chat/ChatSuggestPopup.qml
         src/qml/chat/ChatStickerSuggestStrip.qml
+        src/qml/chat/ChatComposerBox.qml
         src/qml/chat/ChatComposerToolbar.qml
         src/qml/chat/ComposerSendButtons.qml
         src/qml/chat/ChatHeaderBar.qml
@@ -765,6 +769,9 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZMenuHeader.qml
         src/qml/common/ZPopupMenu.qml
         src/qml/common/ZHoverCloseTimer.qml
+        src/qml/common/ZHoverMenu.qml
+        src/qml/common/ZSubMenu.qml
+        src/qml/common/ZSubMenuRow.qml
         src/qml/common/ZPopup.qml
         src/qml/common/ZDialog.qml
         src/qml/common/ZScrollBar.qml

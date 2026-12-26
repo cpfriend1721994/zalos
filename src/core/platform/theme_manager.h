@@ -40,9 +40,6 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QString fontChoice READ fontChoice WRITE setFontChoice NOTIFY fontChoiceChanged FINAL)
     Q_PROPERTY(QString defaultFontFamily READ defaultFontFamily CONSTANT FINAL)
     Q_PROPERTY(QString desktopFontFamily READ desktopFontFamily NOTIFY desktopFontFamilyChanged FINAL)
-    Q_PROPERTY(QColor systemAccentColor READ systemAccentColor NOTIFY systemAccentColorChanged FINAL)
-    Q_PROPERTY(bool isWayland READ isWayland CONSTANT FINAL)
-    Q_PROPERTY(bool isGtkEnvironment READ isGtkEnvironment CONSTANT FINAL)
     Q_PROPERTY(QColor railBackgroundColor READ railBackgroundColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(bool railIsLight READ railIsLight NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor railForegroundColor READ railForegroundColor NOTIFY themeColorsChanged FINAL)
@@ -106,7 +103,6 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor errorBackgroundColor READ errorBackgroundColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor warningBackgroundColor READ warningBackgroundColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor infoBackgroundColor READ infoBackgroundColor NOTIFY themeColorsChanged FINAL)
-    Q_PROPERTY(QVariantMap systemPreview READ systemPreview NOTIFY systemPreviewChanged FINAL)
     Q_PROPERTY(QColor timestampColor READ timestampColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QString emojiFontFamily READ emojiFontFamily CONSTANT FINAL)
     Q_PROPERTY(QColor uiAccentColor READ uiAccentColor NOTIFY themeColorsChanged FINAL)
@@ -144,7 +140,6 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor darkPreviewChatColor READ darkPreviewChatColor NOTIFY previewColorsChanged FINAL)
     Q_PROPERTY(QColor darkPreviewBubbleMineColor READ darkPreviewBubbleMineColor NOTIFY previewColorsChanged FINAL)
     Q_PROPERTY(qreal uiScale READ uiScale NOTIFY uiScaleChanged FINAL)
-    Q_PROPERTY(int effectiveInterfaceScale READ effectiveInterfaceScale NOTIFY uiScaleChanged FINAL)
     Q_PROPERTY(QStringList titleBarLeftButtons READ titleBarLeftButtons NOTIFY windowButtonLayoutChanged FINAL)
     Q_PROPERTY(QStringList titleBarRightButtons READ titleBarRightButtons NOTIFY windowButtonLayoutChanged FINAL)
 
@@ -179,7 +174,7 @@ public:
     explicit ThemeManager(QObject* parent = nullptr);
 
     bool isDarkMode() const { return m_isDarkMode; }
-    Q_INVOKABLE void setDarkMode(bool dark);
+    void setDarkMode(bool dark);
 
     int themeMode() const { return m_themeMode; }
     Q_INVOKABLE void setThemeMode(int mode);
@@ -204,13 +199,13 @@ public:
     static int normalizeDarkVariant(int variant);
     Q_INVOKABLE QColor previewColor(int mode, int variant, const QString& role) const;
     QVariantMap systemPreview() const;
-    Q_INVOKABLE QColor systemPreviewColor(const QString& role) const;
+    QColor systemPreviewColor(const QString& role) const;
     Q_INVOKABLE bool systemPreviewDark() const;
-    Q_INVOKABLE QString uiLinkColorHex() const;
+    QString uiLinkColorHex() const;
 
     QString systemFontFamily() const { return m_systemFontFamily; }
     QString appFontFamily() const;
-    Q_INVOKABLE void setSystemFontFamily(const QString& family);
+    void setSystemFontFamily(const QString& family);
     static QString desktopFontChoice() { return desktopFontChoiceKey(); }
     QString fontChoice() const { return m_fontChoice; }
     void setFontChoice(const QString& choice);
@@ -235,7 +230,7 @@ public:
 
     qreal uiScale() const { return m_uiScale; }
     int effectiveInterfaceScale() const { return m_effectiveScale; }
-    Q_INVOKABLE void setInterfaceScalePercent(int pct);
+    void setInterfaceScalePercent(int pct);
     QStringList titleBarLeftButtons() const { return m_titleBarLeftButtons; }
     QStringList titleBarRightButtons() const { return m_titleBarRightButtons; }
 
@@ -247,11 +242,6 @@ public:
     static double oklabLightness(const QColor& color);
     static QColor liftLightness(const QColor& color, double deltaL);
     static QColor ensureContrast(const QColor& fg, const QColor& bg, double minRatio, bool preferLighter);
-
-    QColor systemAccentColor() const { return m_systemAccentColor; }
-
-    bool isWayland() const;
-    bool isGtkEnvironment() const;
 
     QColor railBackgroundColor() const;
     bool railIsLight() const;

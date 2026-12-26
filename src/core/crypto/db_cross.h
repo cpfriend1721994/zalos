@@ -62,14 +62,6 @@ public:
         const std::vector<uint8_t>& iv
     );
 
-    static bool decryptAes256CbcChunkedResetIv(
-        const std::vector<uint8_t>& ciphertext,
-        const std::vector<uint8_t>& key32,
-        std::vector<uint8_t>& plaintextOut
-    );
-
-    static std::vector<uint8_t> decompressLzma(const std::vector<uint8_t>& compressedData);
-
     static bool decompressAndDecryptZdb4(
         const std::string& inputPath,
         const std::string& outputDir,

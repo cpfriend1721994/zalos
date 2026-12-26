@@ -10,12 +10,12 @@ class ChatSuggestView : public QObject {
 
 public:
     explicit ChatSuggestView(QObject* parent = nullptr);
-    Q_INVOKABLE int mentionStart(const QString& before) const;
-    Q_INVOKABLE QString mentionQuery(const QString& before) const;
-    Q_INVOKABLE bool quickMatch(const QString& before) const;
-    Q_INVOKABLE QString quickQuery(const QString& before) const;
-    Q_INVOKABLE bool gifMatch(const QString& before) const;
-    Q_INVOKABLE QString gifQuery(const QString& before) const;
+    int mentionStart(const QString& before) const;
+    QString mentionQuery(const QString& before) const;
+    bool quickMatch(const QString& before) const;
+    QString quickQuery(const QString& before) const;
+    bool gifMatch(const QString& before) const;
+    QString gifQuery(const QString& before) const;
 
 signals:
     void changed();

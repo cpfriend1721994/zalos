@@ -37,7 +37,7 @@ public:
     MessageSearchModel(Async, AsyncProvider provider, QObject* parent = nullptr, int minLength = 2);
 
 
-    Q_INVOKABLE void setQuery(const QString& query);
+    void setQuery(const QString& query);
     Q_INVOKABLE void clear();
     QVariantMap firstHitSummary() const;
     void runNow();

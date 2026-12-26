@@ -251,7 +251,7 @@ private slots:
                                                       {"fileSize", 2048}}});
         int row = -1;
         for (int i = 0; i < shared.rowCount(); ++i) {
-            if (shared.msgIdAt(i) == QLatin1String("f1")) row = i;
+            if (shared.data(shared.index(i), ConversationSharedModel::MsgIdRole).toString() == QLatin1String("f1")) row = i;
         }
         QVERIFY(row >= 0);
         QCOMPARE(shared.data(shared.index(row), ConversationSharedModel::ExtRole).toString().toLower(), QString("pdf"));

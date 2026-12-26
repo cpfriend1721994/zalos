@@ -194,13 +194,10 @@ private slots:
             const std::vector<uint8_t> blob(raw.cbegin(), raw.cend());
             const std::vector<uint8_t> key(32, uint8_t(rng.bounded(256)));
             const std::vector<uint8_t> iv(16, uint8_t(rng.bounded(256)));
-            std::vector<uint8_t> plain;
             guardedDecode("parseBinNet", i, [&] {
                 (void)DbCross::parseBinNet(reinterpret_cast<const uint8_t*>(raw.constData()), size_t(raw.size()));
             });
-            guardedDecode("decompressLzma", i, [&] { (void)DbCross::decompressLzma(blob); });
             guardedDecode("decryptAes256Cbc", i, [&] { (void)DbCross::decryptAes256Cbc(blob, key, iv); });
-            guardedDecode("decryptAes256CbcChunkedResetIv", i, [&] { (void)DbCross::decryptAes256CbcChunkedResetIv(blob, key, plain); });
         }
     }
 

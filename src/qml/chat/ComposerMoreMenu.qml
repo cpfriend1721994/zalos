@@ -1,9 +1,8 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Layouts
 import Zalos
 
-ZPopupMenu {
+ZHoverMenu {
     property Item anchorItem: null
     property real anchoredX: 0
     property real anchoredY: 0
@@ -24,6 +23,7 @@ ZPopupMenu {
 
     id: composerMoreMenu
     objectName: "composerMoreMenu"
+    triggerHovered: composerMoreMenu.attachHovered
     x: composerMoreMenu.toolsOnTop ? anchoredX : Theme.dp(12)
     y: composerMoreMenu.toolsOnTop ? anchoredY : Math.max(8, composerMoreMenu.composerTop - height - Theme.dp(12))
 
@@ -49,134 +49,117 @@ ZPopupMenu {
         function onImplicitHeightChanged(): void { composerMoreMenu.repositionIfOpen(); }
     }
 
-    ZHoverCloseTimer {
-        id: leaveTimer
-        triggerHovered: composerMoreMenu.attachHovered
-        menuHovered: menuHover.hovered
-        onCloseRequested: composerMoreMenu.close()
-    }
     Connections {
         target: ZaloClient
         function onUserInputReceived(): void {
             if (composerMoreMenu.opened) composerMoreMenu.close();
         }
     }
-    function scheduleClose(): void {
-        leaveTimer.restart();
+    ZMenuRow {
+        icon: "image"
+        label: I18n.t("Gửi ảnh", "Send image")
+        onTriggered: {
+            composerMoreMenu.close();
+            composerMoreMenu.imageRequested();
+        }
     }
-
-    contentItem: ColumnLayout {
-        spacing: Theme.dp(2)
-        HoverHandler {
-            id: menuHover
-            onHoveredChanged: if (!hovered) leaveTimer.restart()
+    ZMenuRow {
+        icon: "clip"
+        label: I18n.t("Gửi tệp", "Send file")
+        onTriggered: {
+            composerMoreMenu.close();
+            composerMoreMenu.fileRequested();
         }
-        ZMenuRow {
-            icon: "image"
-            label: I18n.t("Gửi ảnh", "Send image")
-            onTriggered: {
-                composerMoreMenu.close();
-                composerMoreMenu.imageRequested();
-            }
+    }
+    ZMenuRow {
+        visible: ZaloClient.currentConversationId !== ""
+        icon: "contact_card"
+        label: I18n.t("Gửi danh thiếp", "Send a contact card")
+        onTriggered: {
+            composerMoreMenu.close();
+            ZaloClient.openSendCardPicker();
         }
-        ZMenuRow {
-            icon: "clip"
-            label: I18n.t("Gửi tệp", "Send file")
-            onTriggered: {
-                composerMoreMenu.close();
-                composerMoreMenu.fileRequested();
-            }
+    }
+    ZMenuRow {
+        visible: ZaloClient.currentConversationId !== ""
+        icon: "bank"
+        label: I18n.t("Gửi thông tin chuyển khoản", "Send bank transfer details")
+        onTriggered: {
+            composerMoreMenu.close();
+            ZaloClient.ui.openBankAccounts("");
         }
-        ZMenuRow {
-            visible: ZaloClient.currentConversationId !== ""
-            icon: "contact_card"
-            label: I18n.t("Gửi danh thiếp", "Send a contact card")
-            onTriggered: {
-                composerMoreMenu.close();
-                ZaloClient.openSendCardPicker();
-            }
+    }
+    ZMenuRow {
+        objectName: "composerMoreDoodleRow"
+        icon: "edit"
+        label: I18n.t("Vẽ hình", "Draw")
+        onTriggered: {
+            composerMoreMenu.close();
+            composerMoreMenu.drawingRequested();
         }
-        ZMenuRow {
-            visible: ZaloClient.currentConversationId !== ""
-            icon: "bank"
-            label: I18n.t("Gửi thông tin chuyển khoản", "Send bank transfer details")
-            onTriggered: {
-                composerMoreMenu.close();
-                ZaloClient.ui.openBankAccounts("");
-            }
+    }
+    ZMenuRow {
+        visible: ZaloClient.currentConversationIsGroup
+        icon: "poll"
+        label: I18n.t("Tạo cuộc bình chọn", "Create poll")
+        onTriggered: {
+            composerMoreMenu.close();
+            ZaloClient.ui.openCreatePollModal();
         }
-        ZMenuRow {
-            objectName: "composerMoreDoodleRow"
-            icon: "edit"
-            label: I18n.t("Vẽ hình", "Draw")
-            onTriggered: {
-                composerMoreMenu.close();
-                composerMoreMenu.drawingRequested();
-            }
+    }
+    ZMenuRow {
+        objectName: "composerMoreCreateNote"
+        visible: ZaloClient.currentConversationIsGroup
+        icon: "file"
+        label: I18n.t("Tạo ghi chú", "Create note")
+        onTriggered: {
+            composerMoreMenu.close();
+            composerMoreMenu.noteRequested();
         }
-        ZMenuRow {
-            visible: ZaloClient.currentConversationIsGroup
-            icon: "poll"
-            label: I18n.t("Tạo cuộc bình chọn", "Create poll")
-            onTriggered: {
-                composerMoreMenu.close();
-                ZaloClient.ui.openCreatePollModal();
-            }
+    }
+    ZMenuRow {
+        icon: "priority_high"
+        label: ZaloClient.composerUrgency === 0 ? I18n.t("Đánh dấu tin Quan trọng", "Mark as Important")
+             : ZaloClient.composerUrgency === 1 ? I18n.t("Đánh dấu tin Khẩn cấp", "Mark as Urgent")
+             : I18n.t("Bỏ đánh dấu Khẩn cấp", "Remove Urgent mark")
+        onTriggered: {
+            composerMoreMenu.close();
+            ZaloClient.setComposerUrgency((ZaloClient.composerUrgency + 1) % 3);
         }
-        ZMenuRow {
-            objectName: "composerMoreCreateNote"
-            visible: ZaloClient.currentConversationIsGroup
-            icon: "file"
-            label: I18n.t("Tạo ghi chú", "Create note")
-            onTriggered: {
-                composerMoreMenu.close();
-                composerMoreMenu.noteRequested();
-            }
+    }
+    ZMenuRow {
+        icon: "reminder"
+        label: I18n.t("Hẹn giờ gửi tin nhắn", "Schedule message")
+        onTriggered: {
+            composerMoreMenu.close();
+            composerMoreMenu.reminderRequested();
         }
-        ZMenuRow {
-            icon: "priority_high"
-            label: ZaloClient.composerUrgency === 0 ? I18n.t("Đánh dấu tin Quan trọng", "Mark as Important")
-                 : ZaloClient.composerUrgency === 1 ? I18n.t("Đánh dấu tin Khẩn cấp", "Mark as Urgent")
-                 : I18n.t("Bỏ đánh dấu Khẩn cấp", "Remove Urgent mark")
-            onTriggered: {
-                composerMoreMenu.close();
-                ZaloClient.setComposerUrgency((ZaloClient.composerUrgency + 1) % 3);
-            }
+    }
+    ZMenuRow {
+        icon: "quick_message"
+        label: I18n.t("Tin nhắn nhanh", "Quick message")
+        onTriggered: {
+            composerMoreMenu.close();
+            composerMoreMenu.quickMessageRequested();
         }
-        ZMenuRow {
-            icon: "reminder"
-            label: I18n.t("Hẹn giờ gửi tin nhắn", "Schedule message")
-            onTriggered: {
-                composerMoreMenu.close();
-                composerMoreMenu.reminderRequested();
-            }
+    }
+    ZMenuRow {
+        objectName: "composerMoreVoiceRow"
+        icon: "mic"
+        label: I18n.t("Ghi âm tin nhắn thoại", "Record a voice message")
+        enabled: ZaloClient.voiceRecorder.available
+        onTriggered: {
+            composerMoreMenu.close();
+            ZaloClient.voiceRecorder.start();
         }
-        ZMenuRow {
-            icon: "quick_message"
-            label: I18n.t("Tin nhắn nhanh", "Quick message")
-            onTriggered: {
-                composerMoreMenu.close();
-                composerMoreMenu.quickMessageRequested();
-            }
-        }
-        ZMenuRow {
-            objectName: "composerMoreVoiceRow"
-            icon: "mic"
-            label: I18n.t("Ghi âm tin nhắn thoại", "Record a voice message")
-            enabled: ZaloClient.voiceRecorder.available
-            onTriggered: {
-                composerMoreMenu.close();
-                ZaloClient.voiceRecorder.start();
-            }
-        }
-        ZMenuRow {
-            icon: "format_text"
-            label: composerMoreMenu.isFormattingActive ? I18n.t("Tắt định dạng tin nhắn", "Hide message formatting")
-                                           : I18n.t("Định dạng tin nhắn", "Format message")
-            onTriggered: {
-                composerMoreMenu.close();
-                composerMoreMenu.formattingToggleRequested();
-            }
+    }
+    ZMenuRow {
+        icon: "format_text"
+        label: composerMoreMenu.isFormattingActive ? I18n.t("Tắt định dạng tin nhắn", "Hide message formatting")
+                                       : I18n.t("Định dạng tin nhắn", "Format message")
+        onTriggered: {
+            composerMoreMenu.close();
+            composerMoreMenu.formattingToggleRequested();
         }
     }
 }

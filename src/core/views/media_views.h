@@ -212,7 +212,7 @@ public:
     Q_INVOKABLE Zalos::Core::Views::ImageViewerEntry* at(int index) const;
     Q_INVOKABLE QVariantList saveItems(const QList<int>& indexes) const;
     Q_INVOKABLE void assign(const QVariant& list);
-    Q_INVOKABLE void assignDrawing(const QString& url);
+    void assignDrawing(const QString& url);
     Q_INVOKABLE void clear();
 
 signals:
@@ -328,15 +328,10 @@ class AnnotationStroke : public QObject {
     Q_PROPERTY(QString type READ type NOTIFY changed FINAL)
     Q_PROPERTY(QString color READ color NOTIFY changed FINAL)
     Q_PROPERTY(QString text READ text NOTIFY changed FINAL)
-    Q_PROPERTY(int pointCount READ pointCount NOTIFY changed FINAL)
     Q_PROPERTY(qreal x READ x NOTIFY changed FINAL)
     Q_PROPERTY(qreal y READ y NOTIFY changed FINAL)
     Q_PROPERTY(qreal w READ w NOTIFY changed FINAL)
     Q_PROPERTY(qreal h READ h NOTIFY changed FINAL)
-    Q_PROPERTY(qreal x1 READ x1 NOTIFY changed FINAL)
-    Q_PROPERTY(qreal y1 READ y1 NOTIFY changed FINAL)
-    Q_PROPERTY(qreal x2 READ x2 NOTIFY changed FINAL)
-    Q_PROPERTY(qreal y2 READ y2 NOTIFY changed FINAL)
 
 public:
     explicit AnnotationStroke(QObject* parent = nullptr);
@@ -354,8 +349,8 @@ public:
     qreal y1() const { return m_y1; }
     qreal x2() const { return m_x2; }
     qreal y2() const { return m_y2; }
-    Q_INVOKABLE qreal pointX(int index) const { return m_points.value(index).x(); }
-    Q_INVOKABLE qreal pointY(int index) const { return m_points.value(index).y(); }
+    qreal pointX(int index) const { return m_points.value(index).x(); }
+    qreal pointY(int index) const { return m_points.value(index).y(); }
     Q_INVOKABLE void addPoint(qreal posX, qreal posY);
     Q_INVOKABLE void dragRect(qreal posX, qreal posY);
     Q_INVOKABLE void dragArrow(qreal posX, qreal posY);

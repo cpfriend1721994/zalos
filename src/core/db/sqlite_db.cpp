@@ -261,38 +261,6 @@ bool Database::exec(QStringView sql)
     return query.exec(sql);
 }
 
-bool Database::execScript(QStringView sql)
-{
-    Q_ASSERT(!m_shared || ownedByCurrentThread(m_shared->owner));
-    if (!isOpen()) return false;
-    sqlite3* handle = m_shared->handle;
-    const QByteArray script = sql.toUtf8();
-    const char* cursor = script.constData();
-    const char* const end = cursor + script.size();
-    while (cursor < end) {
-        sqlite3_stmt* stmt = nullptr;
-        const char* tail = nullptr;
-        int rc = sqlite3_prepare_v3(handle, cursor, static_cast<int>(end - cursor), 0, &stmt, &tail);
-        if (rc != SQLITE_OK) {
-            qWarning() << "sqlite script failed:" << sqliteErrorText(handle);
-            return false;
-        }
-        if (stmt) {
-            do {
-                rc = sqlite3_step(stmt);
-            } while (rc == SQLITE_ROW);
-            sqlite3_finalize(stmt);
-            if (rc != SQLITE_DONE) {
-                qWarning() << "sqlite script failed:" << sqliteErrorText(handle);
-                return false;
-            }
-        }
-        if (!tail || tail <= cursor) break;
-        cursor = tail;
-    }
-    return true;
-}
-
 bool Database::transaction()
 {
     return exec(u"BEGIN");
@@ -579,11 +547,6 @@ QByteArray Query::blobAt(int column) const
     if (!m_stmt || !m_hasRow) return {};
     const QByteArrayView view = columnBlobView(m_stmt, column);
     return view.isEmpty() ? QByteArray() : QByteArray(view.data(), view.size());
-}
-
-QByteArrayView Query::blobViewAt(int column) const
-{
-    return (m_stmt && m_hasRow) ? columnBlobView(m_stmt, column) : QByteArrayView();
 }
 
 bool Query::isNullAt(int column) const

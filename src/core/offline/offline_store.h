@@ -28,7 +28,6 @@ class ZaloOfflineStore : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
 
-    Q_PROPERTY(bool isOfflineActive READ isOfflineActive NOTIFY offlineStateChanged FINAL)
     Q_PROPERTY(QString syncState READ syncState NOTIFY syncStateChanged FINAL)
 
 public:
@@ -36,7 +35,6 @@ public:
     explicit ZaloOfflineStore(const QString& databasePath, QObject* parent = nullptr);
     ~ZaloOfflineStore();
 
-    bool isOfflineActive() const { return m_isOfflineActive; }
     QString syncState() const { return m_syncState; }
 
 
@@ -63,7 +61,6 @@ public:
         int messageCount{0};
         int conversationCount{0};
     };
-    ExportSummary exportSummary() const;
     static ExportSummary exportSummaryAt(const QString& dbPath);
     struct AttachmentCandidate {
         QString convId;
@@ -197,7 +194,6 @@ public:
                                          int incomingLimit);
     static bool deleteMessagesUpToAt(const QString& dbPath, const QString& convId, const QString& lastMsgId,
                                      bool wholeConversation);
-    static bool deleteConversationAt(const QString& dbPath, const QString& convId);
     static QVector<SearchHit> searchMessagesAt(const QString& dbPath, const QString& query, const QString& convId, int limit,
                                                bool ftsUsable);
     static QVector<SearchHit> searchMessagesOn(const Db::Database& db, const QString& query, const QString& convId, int limit,
@@ -208,7 +204,6 @@ public:
     void setFtsAvailableForTesting(bool available) { m_ftsAvailable = available; }
     qint64 messageTs(const QString& msgId, QString* convId = nullptr) const;
     QString latestOwnMessageIdAtOrBefore(const QString& convId, qint64 ts) const;
-    int countMessagesBetween(const QString& convId, qint64 fromTs, qint64 toTs) const;
     int countIncomingAfter(const QString& convId, qulonglong readPoint) const;
     using RawMatcher = std::function<bool(const QJsonObject& raw)>;
     QSet<QString> conversationsWithUnreadMatching(const RawMatcher& matches) const;
@@ -301,11 +296,10 @@ public:
     bool beginBatch();
     bool endBatch();
 
-    Q_INVOKABLE void setOfflineActive(bool active);
-    Q_INVOKABLE void startSyncRecovery();
+    void setOfflineActive(bool active);
+    void startSyncRecovery();
 
 signals:
-    void offlineStateChanged(bool active);
     void syncStateChanged(const QString& state);
 
 private:
@@ -314,7 +308,6 @@ private:
     ZaloOfflineStore(WorkerTag, const QString& dbPath, bool ftsAvailable);
 
     bool m_worker{false};
-    bool m_isOfflineActive{false};
     QString m_syncState{"CONNECTED"};
     QString m_dbPath;
     Db::Database m_db;

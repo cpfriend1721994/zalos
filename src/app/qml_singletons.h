@@ -606,7 +606,7 @@ struct StickerEntryViewForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::StickerEntryView)
     QML_NAMED_ELEMENT(StickerEntryView)
-    QML_UNCREATABLE("Read it from MessageExtraView.stickerViews or MediaRunView.tiles")
+    QML_UNCREATABLE("Read it from MessageExtraView.stickerViews")
 };
 struct ChatComposerViewForeign {
     Q_GADGET

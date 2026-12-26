@@ -107,12 +107,8 @@ void SoftwareVideoItem::onVideoFrameChanged(const QVideoFrame& frame) {
             m_pendingFrame = QVideoFrame();
             m_hasPendingFrame = false;
         }
-        const bool hadFrame = m_hasFrame;
-        const bool hadSize = !m_frameSize.isEmpty();
         m_hasFrame = false;
         m_frameSize = QSize();
-        if (hadFrame) emit hasFrameChanged();
-        if (hadSize) emit frameSizeChanged();
         update();
         return;
     }
@@ -122,12 +118,8 @@ void SoftwareVideoItem::onVideoFrameChanged(const QVideoFrame& frame) {
         m_pendingFrame = frame;
         m_hasPendingFrame = true;
     }
-    const bool hadFrame = m_hasFrame;
-    const QSize prevSize = m_frameSize;
     m_hasFrame = true;
     m_frameSize = frame.size();
-    if (!hadFrame) emit hasFrameChanged();
-    if (prevSize != m_frameSize) emit frameSizeChanged();
     convertPendingFrame();
 }
 
@@ -164,10 +156,7 @@ void SoftwareVideoItem::showImage(const QImage& img) {
         m_image = img;
         m_dirty = true;
     }
-    if (m_frameSize != img.size()) {
-        m_frameSize = img.size();
-        emit frameSizeChanged();
-    }
+    m_frameSize = img.size();
     update();
 }
 

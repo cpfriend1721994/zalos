@@ -69,14 +69,12 @@ void PollView::apply(qint64 pollId, const QVariantMap& map) {
     m_expired = map.value(QStringLiteral("expired")).toBool();
     m_expiredTime = map.value(QStringLiteral("expired_time")).toLongLong();
     m_createdTime = map.value(QStringLiteral("created_time")).toLongLong();
-    m_creator = map.value(QStringLiteral("creator")).toString();
     m_creatorName = map.value(QStringLiteral("creator_name")).toString();
     m_creatorIsMe = map.value(QStringLiteral("creator_is_me")).toBool();
     m_allowMultiChoices = map.value(QStringLiteral("allow_multi_choices")).toBool();
     m_allowAddNewOption = map.value(QStringLiteral("allow_add_new_option")).toBool();
     m_isAnonymous = map.value(QStringLiteral("is_anonymous")).toBool();
     m_isHideVotePreview = map.value(QStringLiteral("is_hide_vote_preview")).toBool();
-    m_totalVotes = map.value(QStringLiteral("total_votes")).toInt();
     m_voterCount = map.value(QStringLiteral("voter_count")).toInt();
     m_hideResults = map.value(QStringLiteral("hide_results")).toBool();
     m_canVote = map.value(QStringLiteral("can_vote")).toBool();

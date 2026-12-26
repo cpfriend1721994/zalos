@@ -32,7 +32,7 @@ public:
     int durationMs() const { return m_durationMs; }
     QString unavailableReason() const { ensurePassiveProbe(); return m_unavailableReason; }
 
-    Q_INVOKABLE void refreshAvailability();
+    void refreshAvailability();
     Q_INVOKABLE bool start();
     Q_INVOKABLE void stop();
     Q_INVOKABLE void cancel();

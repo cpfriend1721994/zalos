@@ -129,7 +129,6 @@ class MediaRunView : public QObject {
     Q_PROPERTY(QVariant source READ source WRITE setSource NOTIFY changed FINAL)
     Q_PROPERTY(int count READ count NOTIFY changed FINAL)
     Q_PROPERTY(int revision READ revision NOTIFY changed FINAL)
-    Q_PROPERTY(QVariantList tiles READ tiles NOTIFY changed FINAL)
 
 public:
     explicit MediaRunView(QObject* parent = nullptr);
@@ -137,9 +136,8 @@ public:
     void setSource(const QVariant& value);
     int count() const { return static_cast<int>(m_tiles.size()); }
     int revision() const { return m_revision; }
-    QVariantList tiles() const;
-    Q_INVOKABLE Zalos::Core::Views::MediaRunLayout flatLayoutRun(qreal availableWidth, qreal maxHeight,
-                                                                 bool bubbleRight = false, int revision = 0) const;
+    Zalos::Core::Views::MediaRunLayout flatLayoutRun(qreal availableWidth, qreal maxHeight,
+                                                     bool bubbleRight = false, int revision = 0) const;
 
 signals:
     void changed();

@@ -133,7 +133,7 @@ public:
 
     QString defaultReactionEmoji() const;
     bool defaultReactionIsCustom() const;
-    Q_INVOKABLE QVariantList defaultReactionOptions() const;
+    QVariantList defaultReactionOptions() const;
     QVariantList defaultReactionPickerRows() const;
     Q_INVOKABLE void clearChatBackgroundImage();
     static int normalizeInterfaceScale(int percent);

@@ -12,6 +12,7 @@ ZPopup {
     property real minMenuWidth: Theme.dp(200)
     property real maxMenuWidth: Theme.dp(360)
     property real sideOffset: -1
+    property T.Popup activeSubmenu: null
     readonly property real widthLimit: menu.sideOffset >= 0 && T.Overlay.overlay !== null
         ? Math.min(menu.maxMenuWidth, Math.max(menu.minMenuWidth, T.Overlay.overlay.width - menu.sideOffset - Theme.dp(8)))
         : menu.maxMenuWidth
@@ -27,6 +28,10 @@ ZPopup {
     function toggle(): void {
         if (menu.opened) menu.close();
         else if (TextUtils.nowMs() - menu.hiddenAt > 300) menu.open();
+    }
+    function switchSubmenu(next: T.Popup): void {
+        if (menu.activeSubmenu !== null && menu.activeSubmenu !== next) menu.activeSubmenu.close();
+        menu.activeSubmenu = next;
     }
     background: ZSurface {
         border.color: ThemeManager.popupBorderColor

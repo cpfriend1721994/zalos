@@ -17,7 +17,6 @@ QString businessMinuteLabel(int minuteOfDay);
 
 class BusinessProfileView : public QObject {
     Q_OBJECT
-    Q_PROPERTY(int pkgId READ pkgId NOTIFY changed FINAL)
     Q_PROPERTY(QString categoryLabel READ categoryLabel NOTIFY changed FINAL)
     Q_PROPERTY(QString addr READ addr NOTIFY changed FINAL)
     Q_PROPERTY(QString email READ email NOTIFY changed FINAL)
@@ -54,7 +53,6 @@ class BusinessCatalogView : public QObject {
     Q_PROPERTY(QString catalogId READ catalogId NOTIFY changed FINAL)
     Q_PROPERTY(QString name READ name NOTIFY changed FINAL)
     Q_PROPERTY(bool isDefault READ isDefault NOTIFY changed FINAL)
-    Q_PROPERTY(int totalProduct READ totalProduct NOTIFY changed FINAL)
     Q_PROPERTY(QString path READ path NOTIFY changed FINAL)
 
 public:
@@ -83,7 +81,6 @@ class BusinessProductView : public QObject {
     Q_PROPERTY(QString catalogId READ catalogId NOTIFY changed FINAL)
     Q_PROPERTY(QString name READ name NOTIFY changed FINAL)
     Q_PROPERTY(QString price READ price NOTIFY changed FINAL)
-    Q_PROPERTY(QString currency READ currency NOTIFY changed FINAL)
     Q_PROPERTY(QString priceLabel READ priceLabel NOTIFY changed FINAL)
     Q_PROPERTY(QString description READ description NOTIFY changed FINAL)
     Q_PROPERTY(QString image READ image NOTIFY changed FINAL)
@@ -97,7 +94,6 @@ public:
     QString catalogId() const { return m_catalogId; }
     QString name() const { return m_name; }
     QString price() const { return m_price; }
-    QString currency() const { return m_currency; }
     QString priceLabel() const { return m_priceLabel; }
     QString description() const { return m_description; }
     QString image() const { return m_image; }
@@ -115,7 +111,6 @@ private:
     QString m_catalogId;
     QString m_name;
     QString m_price;
-    QString m_currency;
     QString m_priceLabel;
     QString m_description;
     QString m_image;
@@ -133,7 +128,6 @@ class BusinessAutoReplyView : public QObject {
     Q_PROPERTY(int scopeIndex READ scopeIndex NOTIFY changed FINAL)
     Q_PROPERTY(QString scopeLabel READ scopeLabel NOTIFY changed FINAL)
     Q_PROPERTY(qint64 startTime READ startTime NOTIFY changed FINAL)
-    Q_PROPERTY(qint64 endTime READ endTime NOTIFY changed FINAL)
     Q_PROPERTY(bool scopeEditable READ scopeEditable NOTIFY changed FINAL)
     Q_PROPERTY(bool allDay READ allDay NOTIFY changed FINAL)
     Q_PROPERTY(int startMinute READ startMinute NOTIFY changed FINAL)
@@ -150,7 +144,6 @@ public:
     int scopeIndex() const { return m_scopeIndex; }
     QString scopeLabel() const { return m_scopeLabel; }
     qint64 startTime() const { return m_startTime; }
-    qint64 endTime() const { return m_endTime; }
     bool scopeEditable() const { return m_scope == 0 || m_scope == 1; }
     bool allDay() const { return m_startMinute == m_endMinute; }
     int startMinute() const { return m_startMinute; }
@@ -169,7 +162,6 @@ private:
     int m_scopeIndex{0};
     QString m_scopeLabel;
     qint64 m_startTime{0};
-    qint64 m_endTime{0};
     int m_startMinute{0};
     int m_endMinute{0};
     QString m_timeRangeLabel;

@@ -61,7 +61,6 @@ public:
     Q_INVOKABLE qreal endTargetY(qreal current) const;
     Q_INVOKABLE qreal scrolledY(qreal delta) const;
     Q_INVOKABLE void noteUserScroll(qreal y);
-    Q_INVOKABLE void stopFollowing();
     Q_INVOKABLE void beginConversation(bool stick);
     Q_INVOKABLE void beginReveal(int row);
     Q_INVOKABLE qreal revealContentY(qreal itemY, qreal itemHeight, qreal overlayTop) const;

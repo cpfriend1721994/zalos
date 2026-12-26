@@ -7,6 +7,7 @@
 #include "paint/avatar_item.h"
 #include "paint/button_item.h"
 #include "paint/icon_item.h"
+#include "paint/welcome_art_item.h"
 #include "platform/input_activity.h"
 #include "views/settings_views.h"
 
@@ -4773,23 +4774,12 @@ private:
                         TestSupport::waitForUiSettled(window, 50);
                         QQuickItem* art = window->findChild<QQuickItem*>(QStringLiteral("welcomeIllustration"));
                         QVERIFY(art != nullptr);
-                        std::function<void(QQuickItem*)> fitCards = [&](QQuickItem* item) {
-                            if (!item->isVisible()) return;
-                            QQuickItem* card = item->parentItem();
-                            if (item->inherits("QQuickLayout") && card && card->inherits("QQuickRectangle")) {
-                                for (QQuickItem* cell : item->childItems()) {
-                                    if (!cell->isVisible() || cell->width() <= 0 || cell->height() <= 0) continue;
-                                    const QRectF r = cell->mapRectToItem(card, QRectF(0, 0, cell->width(), cell->height()));
-                                    if (r.left() < -0.5 || r.top() < -0.5 || r.right() > card->width() + 0.5
-                                        || r.bottom() > card->height() + 0.5)
-                                        report << QStringLiteral("welcome slide %1 @%2 %3x%4 [outside-card] %5")
-                                                      .arg(slide).arg(pct).arg(size.width()).arg(size.height())
-                                                      .arg(QString::fromLatin1(cell->metaObject()->className()));
-                                }
-                            }
-                            for (QQuickItem* child : item->childItems()) fitCards(child);
-                        };
-                        fitCards(art);
+                        auto* drawn = art->findChild<Paint::WelcomeArtItem*>();
+                        QVERIFY(drawn != nullptr);
+                        QCOMPARE(drawn->slide(), slide);
+                        if (const int outside = drawn->overflowCountForTesting(); outside > 0)
+                            report << QStringLiteral("welcome slide %1 @%2 %3x%4 [outside-card] %5")
+                                          .arg(slide).arg(pct).arg(size.width()).arg(size.height()).arg(outside);
                     }
                     welcome->setProperty("currentSlide", savedSlide);
                 }

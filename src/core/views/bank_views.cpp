@@ -17,7 +17,6 @@ void QrCodeView::setText(const QString& text) {
 void QrCodeView::setImage(const QImage& image) {
     m_text.clear();
     m_size = 0;
-    m_modules.clear();
     m_imageUrl = Platform::QrImageProvider::publishImage(image);
     emit changed();
 }
@@ -30,14 +29,14 @@ void QrCodeView::setBrandStyle() {
 
 void QrCodeView::render() {
     m_size = 0;
-    m_modules.clear();
     m_imageUrl.clear();
     if (!m_text.isEmpty()) {
         if (const auto qr = Network::QrEncoder::encodeBytes(m_text.toUtf8())) {
             m_size = qr->size;
-            m_modules.reserve(static_cast<qsizetype>(qr->modules.size()));
-            for (uint8_t module : qr->modules) m_modules.append(module != 0);
-            m_imageUrl = Platform::QrImageProvider::publish(m_size, m_modules, m_style);
+            QList<bool> modules;
+            modules.reserve(static_cast<qsizetype>(qr->modules.size()));
+            for (uint8_t module : qr->modules) modules.append(module != 0);
+            m_imageUrl = Platform::QrImageProvider::publish(m_size, modules, m_style);
         }
     }
     emit changed();

@@ -63,7 +63,7 @@ public:
 
     Q_INVOKABLE void setLocalVideoSink(QVideoSink* sink);
     Q_INVOKABLE void setCamera(bool on);
-    Q_INVOKABLE void setScreenShare(bool on);
+    void setScreenShare(bool on);
     Q_INVOKABLE void requestScreenShare();
     Q_INVOKABLE void startScreenShareTarget(const QString& targetId);
     Q_INVOKABLE void closeScreenPicker();

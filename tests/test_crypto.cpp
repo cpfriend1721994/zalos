@@ -138,15 +138,6 @@ private slots:
         QCOMPARE(QString::fromStdString(msg.text), QString("Xin chao Zalo"));
     }
 
-    void testChunkedResetIvDecryption() {
-        std::vector<uint8_t> key(32, 0x41);
-        std::vector<uint8_t> emptyCt;
-        std::vector<uint8_t> pt;
-        bool ok = DbCross::decryptAes256CbcChunkedResetIv(emptyCt, key, pt);
-        QVERIFY(ok);
-        QVERIFY(pt.empty());
-    }
-
     void testZdb4XzContainer() {
         std::string error;
         QByteArray extracted;

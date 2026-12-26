@@ -42,7 +42,7 @@ public:
     Q_INVOKABLE void changeIndent(int delta, int start, int end);
     Q_INVOKABLE void clearFormatting(int start, int end);
     Q_INVOKABLE void refresh(int start, int end);
-    Q_INVOKABLE QVariantList styles() const;
+    QVariantList styles() const;
     Q_INVOKABLE bool sendsOnKey(int key, int modifiers) const;
     void setCtrlEnterSends(bool enabled);
 

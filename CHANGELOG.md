@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Drafts Survive Other Sends:** answering from a notification, sending a wave or resending a failed message no longer clears the draft you were writing in that chat.
 - **No Leftovers After a Restart:** when the AppImage restarted itself, for example after changing a graphics setting or updating, a helper of the old run stayed in memory (about 16 MB each time) until Zalos was closed. Starting it from a terminal or opening a link in a browser could leave one behind too. The old helper now ends with the old run, and helpers left by earlier versions are cleared half a minute after Zalos starts.
 - **Closing Zalos No Longer Waits:** when Zalos was still tidying its saved messages, closing it or signing out could hang until that work ended. It now stops at once and goes on the next time you open Zalos.
+- **The Sign-in Code Renews Itself Again:** after signing out while Zalos was still opening your last session, the QR code on the sign-in screen no longer expires without a new one taking its place.
 - **Tests on 32-bit Systems:** three tests no longer fail when Zalos is built from source for i686, where the processor rounds numbers a little differently. Calls now use the same timing values there as on 64-bit systems (#103).
 
 ### Changed
@@ -37,7 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **More Shared Parts:** settings rows, lists of people, icon buttons, tabs and the notices in a chat now use the same drawn parts everywhere, and the notices are built only when needed. The selected tab in the reaction list is now light blue, and long settings text uses the full width of its row.
 - **Smoother Screen Sharing on X11:** shrinking the picture of your screens, and drawing the small previews in the screen picker, no longer happens on the part that draws the window. The picker opens right away and the previews appear a moment later.
 - **Less Kept in Memory:** Zalos no longer stores a formatted copy of plain messages, and forgets the download status of old files that no open window shows.
-- **Tidier Inside:** everything Zalos draws itself now shares one base, every message (text, photo, file, card, call) uses the same drawn frame, and the code that starts Zalos, receives and sorts messages, places calls, installs updates, restores backups and copies messages from the phone is split into small steps with their own tests. Nothing looks or works differently; it makes later fixes safer.
+- **Tidier Inside:** everything Zalos draws itself now shares one base, every message (text, photo, file, card, call) uses the same drawn frame, and the code that starts Zalos, receives and sorts messages, places calls, installs updates, restores backups and copies messages from the phone is split into small steps with their own tests. Menus that open beside another menu share one part, the pictures on the welcome screen are drawn directly, the message box has its own file, unused code is gone, and signing out clears everything kept about the account in one step. Nothing looks or works differently; it makes later fixes safer.
 
 ## [1.7.3] - 2026-12-25
 

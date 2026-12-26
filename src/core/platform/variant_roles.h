@@ -14,7 +14,7 @@ public:
     ~VariantRoles() override;
     static inline VariantRoles* s_instance = nullptr;
 
-    Q_INVOKABLE QString roleText(const QVariant& item, const QString& role) const;
+    QString roleText(const QVariant& item, const QString& role) const;
     Q_INVOKABLE QString indexedRoleText(const QVariant& list, int index, const QString& role) const;
     Q_INVOKABLE QString familyAt(const QVariant& model, int index, const QString& role, bool active, const QString& fallback) const;
     Q_INVOKABLE bool roleBool(const QVariant& item, const QString& role) const;

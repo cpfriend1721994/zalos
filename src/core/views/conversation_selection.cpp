@@ -107,17 +107,12 @@ void ConversationSelection::setSelectionMode(bool on) {
 }
 
 void ConversationSelection::setAnchor(const QString& convId) {
-    if (m_anchorId != convId) {
-        m_anchorId = convId;
-        emit anchorIdChanged();
-    }
+    m_anchorId = convId;
     setCursor(convId);
 }
 
 void ConversationSelection::setCursor(const QString& convId) {
-    if (m_cursorId == convId) return;
     m_cursorId = convId;
-    emit cursorIdChanged();
 }
 
 void ConversationSelection::notifyLimit() {
