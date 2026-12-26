@@ -137,6 +137,7 @@ public:
     bool isMember() const { return m_isMember; }
     bool joining() const { return m_joining; }
     QQmlListProperty<SocialMemberView> members();
+    void shrinkPools();
 
 signals:
     void changed();
@@ -256,6 +257,7 @@ public:
     void setGroupBlocked(const QVariantList& rows);
     void setGroupPreview(const QVariantMap& map);
     void setGroupSettings(const QVariantMap& map);
+    void shrinkPools();
 
 signals:
     void sentRequestsChanged();

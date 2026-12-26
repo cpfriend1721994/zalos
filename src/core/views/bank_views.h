@@ -101,6 +101,7 @@ public:
     void setDirectory(Network::BankDirectory* directory);
     int count() const { return static_cast<int>(m_hints.size()); }
     BankHintView* first() const { return m_hints.value(0); }
+    void shrinkPools();
 
 signals:
     void changed();
@@ -148,6 +149,7 @@ public:
     void setLimit(int limit);
     int count() const { return static_cast<int>(m_rows.size()); }
     Q_INVOKABLE Zalos::Core::Views::BankRowView* at(int index) const { return m_rows.value(index); }
+    void shrinkPools();
 
 signals:
     void changed();
@@ -200,6 +202,7 @@ public:
     void apply(const QVariantList& accounts);
     int count() const { return static_cast<int>(m_accounts.size()); }
     Q_INVOKABLE Zalos::Core::Views::BankAccountView* at(int index) const { return m_accounts.value(index); }
+    void shrinkPools();
 
 signals:
     void changed();

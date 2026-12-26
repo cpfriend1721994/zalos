@@ -16,6 +16,7 @@ public:
 
     static QString publish(int dim, const QList<bool>& modules, Style style);
     static QString publishImage(const QImage& image);
+    static void clearRegistry();
 };
 
 }

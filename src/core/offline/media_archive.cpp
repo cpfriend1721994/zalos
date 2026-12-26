@@ -89,6 +89,8 @@ MediaArchive::MediaArchive(WorkerTag, const QString& accountDir) : m_accountDir(
     Db::Query q(m_db);
     q.exec(QStringLiteral("PRAGMA synchronous=NORMAL;"));
     q.exec(QStringLiteral("PRAGMA temp_store=MEMORY;"));
+    q.exec(QStringLiteral("PRAGMA cache_size=-1024;"));
+    q.exec(QStringLiteral("PRAGMA mmap_size=0;"));
     m_db.pollWhenBusy(kIndexBusyMs);
     resetLookupCache();
 }
@@ -277,6 +279,8 @@ bool MediaArchive::openIndexDatabase() {
     q.exec(QStringLiteral("PRAGMA synchronous=NORMAL;"));
     m_db.pollWhenBusy(kIndexBusyMs);
     q.exec(QStringLiteral("PRAGMA temp_store=MEMORY;"));
+    q.exec(QStringLiteral("PRAGMA cache_size=-2048;"));
+    q.exec(QStringLiteral("PRAGMA mmap_size=0;"));
     q.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS media_items ("
                           "url_hash TEXT PRIMARY KEY, "
                           "url TEXT NOT NULL, "
@@ -359,6 +363,18 @@ void MediaArchive::resetLookupCache() {
     ++m_lookupMissEpoch;
     m_lookupRoot = m_accountDir;
     m_lookupDbPath = indexDatabasePath();
+}
+
+void MediaArchive::shrinkMemory() {
+    {
+        QMutexLocker locker(&m_lookupMutex);
+        m_lookupCache.clear();
+        ++m_lookupGen;
+    }
+    if (m_db.isOpen()) {
+        Db::Query q(m_db);
+        q.exec(QStringLiteral("PRAGMA shrink_memory;"));
+    }
 }
 
 void MediaArchive::rememberLookup(const QString& url, const QString& rel) {

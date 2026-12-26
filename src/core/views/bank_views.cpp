@@ -100,6 +100,10 @@ void BankHintsView::refresh() {
     emit changed();
 }
 
+void BankHintsView::shrinkPools() {
+    m_hints.shrink();
+}
+
 BankRowView::BankRowView(QObject* parent) : QObject(parent) {}
 
 void BankRowView::apply(const QVariantMap& map) {
@@ -134,6 +138,10 @@ void BankSearchView::refresh() {
     emit changed();
 }
 
+void BankSearchView::shrinkPools() {
+    m_rows.shrink();
+}
+
 BankAccountView::BankAccountView(QObject* parent) : QObject(parent) {}
 
 void BankAccountView::apply(const QVariantMap& map) {
@@ -152,6 +160,10 @@ void BankAccountListView::apply(const QVariantList& accounts) {
     m_accounts.resize(this, accounts.size());
     for (qsizetype i = 0; i < accounts.size(); ++i) m_accounts[i]->apply(accounts.at(i).toMap());
     emit changed();
+}
+
+void BankAccountListView::shrinkPools() {
+    m_accounts.shrink();
 }
 
 }

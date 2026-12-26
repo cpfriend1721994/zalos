@@ -269,6 +269,7 @@ void ZaloClient::announceIncoming(const IncomingBatch& batch) {
     for (auto it = batch.notices.cbegin(); it != batch.notices.cend(); ++it) {
         showMessageNotification(it.key(), it->title, it->body);
         m_notifiedMsgIds.insert(it.key(), it->msgId);
+        while (m_notifiedMsgIds.size() > 500) m_notifiedMsgIds.removeOldest();
     }
 }
 
@@ -847,6 +848,7 @@ void ZaloClient::sendTextNow(const QString& convId, bool isGroup, const QString&
                     if (isGroup && !mentions.isEmpty()) raw.insert(QStringLiteral("mentions"), mentions);
                     m_rawMessages.insert(serverId, raw);
                     m_offlineStore->saveMessage(convId, confirmed, raw, isGroup);
+                    trimMessageCaches();
                 }
             }
         } else {

@@ -239,6 +239,11 @@ QImage boxImage(const QSizeF& size, const BoxStyle& style, qreal dpr) {
     return image;
 }
 
+void clearCaches() {
+    QMutexLocker lock(&boxMutex());
+    boxCache().clear();
+}
+
 QSGImageNode* addImage(QSGNode* parent, QQuickWindow* window, const QImage& image, const QRectF& rect) {
     if (image.isNull() || rect.isEmpty()) return nullptr;
     QSGTexture* texture = window->createTextureFromImage(

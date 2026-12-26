@@ -7,7 +7,10 @@
 #include "offline/media_archive.h"
 #include "platform/avatar_image_provider.h"
 #include "platform/icon_image_provider.h"
+#include "platform/qr_image_provider.h"
 #include "platform/storage_manager.h"
+#include "views/bank_views.h"
+#include "views/social_views.h"
 #include "sync/mobile_history_sync.h"
 #include "zalo_client_internal.h"
 #include "message_parser.h"
@@ -617,13 +620,26 @@ void ZaloClient::trimMemoryForBackground() {
         evictColdThreads(m_currentConvId.isEmpty() ? 0 : 1);
     }
     m_groupMembersCache.clear();
+    if (m_currentConvId.isEmpty()) {
+        m_groupRosters.clear();
+    } else {
+        for (auto it = m_groupRosters.begin(); it != m_groupRosters.end();) {
+            if (it.key() != m_currentConvId) it = m_groupRosters.erase(it);
+            else ++it;
+        }
+    }
+    m_phoneCardCache.clear();
     m_sharedMedia->clear();
     m_bankCardFetching.clear();
+    if (m_social) m_social->shrinkPools();
+    if (m_bankAccounts && m_bankAccounts->list()) m_bankAccounts->list()->shrinkPools();
     if (m_conversationModel) m_conversationModel->trimMemory();
     if (m_messageModel) m_messageModel->clearRichTextCache();
     if (m_stickerStore) m_stickerStore->releaseInfo();
     if (m_offlineStore) m_offlineStore->shrinkMemory();
+    if (m_mediaArchive) m_mediaArchive->shrinkMemory();
     Platform::IconImageProvider::clearCaches();
+    Platform::QrImageProvider::clearRegistry();
     ImageFailures::clear();
     QPixmapCache::clear();
     if (m_storage) {

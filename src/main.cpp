@@ -47,6 +47,7 @@
 #include "core/crypto/db_cross.h"
 #include "core/platform/avatar_image_provider.h"
 #include "core/network/guarded_network_access_manager.h"
+#include "core/paint/scene_paint.h"
 #include "core/platform/icon_image_provider.h"
 #include "core/platform/qr_image_provider.h"
 #include "core/platform/render_profile.h"
@@ -649,6 +650,7 @@ void setupWindowLifecycle(QQuickWindow* window, QQmlApplicationEngine& engine, Z
         if (!isWindowInactive() || callInProgress(zaloClient)) return;
         zaloClient->trimMemoryForBackground();
         Zalos::Core::Platform::IconImageProvider::clearCaches();
+        Zalos::Core::Paint::ScenePaint::clearCaches();
         QPixmapCache::clear();
         engine.trimComponentCache();
         engine.collectGarbage();

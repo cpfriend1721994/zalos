@@ -38,6 +38,10 @@ struct PooledList {
         while (!active.isEmpty()) pool.append(active.takeLast());
     }
 
+    void shrink(qsizetype keep = 0) {
+        while (pool.size() > keep) delete pool.takeLast();
+    }
+
     QQmlListProperty<T> qmlProperty(QObject* owner) {
         return QQmlListProperty<T>(owner, &active, &listCount, &listAt);
     }

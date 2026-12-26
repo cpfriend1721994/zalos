@@ -80,4 +80,9 @@ QQmlListProperty<ReactionPersonView> ReactionDetailView::shownPeople() {
     return QQmlListProperty<ReactionPersonView>(this, &m_shown, &listCount<ReactionPersonView>, &listAt<ReactionPersonView>);
 }
 
+void ReactionDetailView::shrinkPools() {
+    m_tabs.shrink();
+    m_people.shrink();
+}
+
 }

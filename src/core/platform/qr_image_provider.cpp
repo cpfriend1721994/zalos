@@ -139,6 +139,12 @@ QString QrImageProvider::publishImage(const QImage& image) {
     return QStringLiteral("image://qr/%1").arg(key);
 }
 
+void QrImageProvider::clearRegistry() {
+    QMutexLocker lock(&registryMutex());
+    registry().clear();
+    registryOrder().clear();
+}
+
 QImage QrImageProvider::requestImage(const QString& id, QSize* size, const QSize& requestedSize) {
     QrEntry entry;
     {

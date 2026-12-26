@@ -80,6 +80,7 @@ public:
     void setTab(const QString& emoji);
     QQmlListProperty<ReactionGroupView> tabs();
     QQmlListProperty<ReactionPersonView> shownPeople();
+    void shrinkPools();
 
 signals:
     void changed();

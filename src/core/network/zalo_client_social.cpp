@@ -261,7 +261,7 @@ void ZaloClient::runPhoneCardLookup() {
     const QString phone = m_phoneCardDraftPhone;
     if (phone.isEmpty() || !m_isLoggedIn || !m_apiClient->session()) return;
     const auto cached = m_phoneCardCache.constFind(phone);
-    if (cached != m_phoneCardCache.constEnd()) {
+    if (cached != m_phoneCardCache.cend()) {
         setPhoneCard(cached.value());
         return;
     }
@@ -282,6 +282,7 @@ void ZaloClient::runPhoneCardLookup() {
             if (card.value("name").toString().isEmpty()) card.insert("name", self->displayNameOf(uid));
         }
         self->m_phoneCardCache.insert(phone, card);
+        while (self->m_phoneCardCache.size() > 200) self->m_phoneCardCache.removeOldest();
         if (self->m_phoneCardDraftPhone == phone && !self->m_phoneCardDismissed.contains(phone)) self->setPhoneCard(card);
     });
 }

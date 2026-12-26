@@ -98,6 +98,10 @@ QQmlListProperty<SocialMemberView> GroupPreviewView::members() {
     return m_members.qmlProperty(this);
 }
 
+void GroupPreviewView::shrinkPools() {
+    m_members.shrink();
+}
+
 GroupSettingsView::GroupSettingsView(QObject* parent) : QObject(parent) {}
 
 void GroupSettingsView::apply(const QVariantMap& map) {
@@ -318,6 +322,15 @@ void SocialViews::setGroupPreview(const QVariantMap& map) {
 
 void SocialViews::setGroupSettings(const QVariantMap& map) {
     m_groupSettings->apply(map);
+}
+
+void SocialViews::shrinkPools() {
+    m_sentRequests.shrink();
+    m_groupInvites.shrink();
+    m_friendRecommendations.shrink();
+    m_groupPending.shrink();
+    m_groupBlocked.shrink();
+    if (m_groupPreview) m_groupPreview->shrinkPools();
 }
 
 NameFilterProxyModel::NameFilterProxyModel(QObject* parent) : QSortFilterProxyModel(parent) {

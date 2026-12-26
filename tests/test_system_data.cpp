@@ -4,6 +4,11 @@
 #include "core/base/file_name_policy.h"
 #include "core/base/media_caption.h"
 #include "core/views/chat_controller_views.h"
+#include "core/views/chat_reaction_views.h"
+#include "core/views/bank_views.h"
+#include "core/views/social_views.h"
+#include "core/views/view_list_pool.h"
+#include "core/platform/qr_image_provider.h"
 #include "test_support_loopback.h"
 #include <QDirIterator>
 #include <QMessageAuthenticationCode>
@@ -3169,6 +3174,65 @@ private slots:
 
         ZaloOfflineStore cleanup;
         cleanup.clearCache();
+    }
+
+    void testBackgroundMemoryTrimHelpers() {
+        QTemporaryDir tempDir;
+        QVERIFY(tempDir.isValid());
+        Zalos::Core::Offline::MediaArchive archive;
+        archive.shrinkMemory();
+        archive.setBaseDirectoryForTesting(tempDir.path());
+        QVERIFY(archive.bindAccount(QStringLiteral("u-trim-test")));
+        QVERIFY(archive.localPathForUrl(QStringLiteral("https://example.invalid/a.jpg")).isEmpty());
+        QCOMPARE(archive.lookupCacheCountForTesting(), 1);
+        archive.shrinkMemory();
+        QCOMPARE(archive.lookupCacheCountForTesting(), 0);
+
+        QObject owner;
+        Zalos::Core::Views::PooledList<QObject> list;
+        list.resize(&owner, 5);
+        QCOMPARE(list.size(), 5);
+        QCOMPARE(list.pool.size(), 0);
+        list.resize(&owner, 2);
+        QCOMPARE(list.size(), 2);
+        QCOMPARE(list.pool.size(), 3);
+        list.shrink(1);
+        QCOMPARE(list.size(), 2);
+        QCOMPARE(list.pool.size(), 1);
+        list.shrink();
+        QCOMPARE(list.size(), 2);
+        QCOMPARE(list.pool.size(), 0);
+
+        Zalos::Core::Views::SocialViews social;
+        social.shrinkPools();
+        Zalos::Core::Views::BankHintsView hints;
+        hints.shrinkPools();
+        Zalos::Core::Views::BankSearchView bankSearch;
+        bankSearch.shrinkPools();
+        Zalos::Core::Views::BankAccountListView bankAccounts;
+        bankAccounts.shrinkPools();
+        Zalos::Core::Views::ReactionDetailView reactions;
+        reactions.shrinkPools();
+
+        const Zalos::Core::Paint::ScenePaint::BoxStyle style{QColor(Qt::red), 6.0, QColor(Qt::black), 1.0, false};
+        const QImage box = Zalos::Core::Paint::ScenePaint::boxImage(QSizeF(32, 32), style, 1.0);
+        QVERIFY(!box.isNull());
+        Zalos::Core::Paint::ScenePaint::clearCaches();
+        const QImage boxAgain = Zalos::Core::Paint::ScenePaint::boxImage(QSizeF(32, 32), style, 1.0);
+        QCOMPARE(boxAgain.size(), box.size());
+
+        const QList<bool> modules{true, false, false, true};
+        const QString url = Zalos::Core::Platform::QrImageProvider::publish(
+            2, modules, Zalos::Core::Platform::QrImageProvider::Style::Plain);
+        QVERIFY(url.startsWith(QStringLiteral("image://qr/")));
+        const QString id = url.mid(QStringLiteral("image://qr/").size());
+        Zalos::Core::Platform::QrImageProvider provider;
+        QSize size;
+        const QImage before = provider.requestImage(id, &size, QSize(32, 32));
+        QCOMPARE(before.pixelColor(12, 12), QColor(Qt::black));
+        Zalos::Core::Platform::QrImageProvider::clearRegistry();
+        const QImage after = provider.requestImage(id, &size, QSize(32, 32));
+        QCOMPARE(after.pixelColor(12, 12), QColor(Qt::white));
     }
 
     void testComprehensiveMemoryLifecycle() {

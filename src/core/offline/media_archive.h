@@ -132,6 +132,7 @@ public:
     static QByteArray lookupKey(const QString& url);
     void beginBatch();
     void endBatch();
+    void shrinkMemory();
 
     void setBaseDirectoryForTesting(const QString& dir) { m_baseDirOverride = dir; }
     void setAllowLoopbackForTesting(bool allow) { m_allowLoopbackForTesting = allow; }

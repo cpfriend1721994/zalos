@@ -72,7 +72,7 @@ struct AccountState {
     QString m_stickerSuggestDraft;
     QVariantMap m_phoneCard;
     QString m_phoneCardDraftPhone;
-    QHash<QString, QVariantMap> m_phoneCardCache;
+    BoundedHash<QString, QVariantMap> m_phoneCardCache;
     QSet<QString> m_phoneCardDismissed;
     bool m_phoneCardLimited{false};
     QHash<QString, qint64> m_typingUntil;
@@ -130,7 +130,7 @@ struct AccountState {
     QSet<QString> m_historyExhausted;
     QHash<QString, CloudPageState> m_cloudPageState;
     QVariantMap m_replyTarget;
-    QHash<QString, QString> m_notifiedMsgIds;
+    BoundedHash<QString, QString> m_notifiedMsgIds;
     QStringList m_currentMentionIds;
     int m_composerUrgency{0};
     QHash<QString, int> m_pendingUrgency;
