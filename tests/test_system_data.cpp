@@ -4898,6 +4898,49 @@ private slots:
         QCOMPARE(wire.first().toObject().value("type").toInt(), 0);
     }
 
+    void testUnsentPhotosKeepTheMessageBox() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request&) { return TestSupport::jsonEnvelope(1); });
+        const QString group = QStringLiteral("g-keep");
+        const QString text = QStringLiteral("@Fixture hello");
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        client.setGroupForTesting(group, QStringLiteral("Fixture Group"), QString());
+        client.selectConversation(group, QStringLiteral("Fixture Group"), QString());
+        QTemporaryDir dir;
+        const auto photo = [&dir](const char* name) { return dir.filePath(QString::fromLatin1(name)); };
+        QVERIFY(writeFixture(photo("one.png"), encodedFixture("PNG", Qt::red)));
+        QVERIFY(writeFixture(photo("two.png"), encodedFixture("PNG", Qt::blue)));
+        const QString one = QUrl::fromLocalFile(photo("one.png")).toString();
+        const QString two = QUrl::fromLocalFile(photo("two.png")).toString();
+        const QString gone = QUrl::fromLocalFile(photo("gone.png")).toString();
+
+        QTextDocument doc(text);
+        client.composer()->attachDocument(&doc);
+        client.composer()->setMentions({QVariantMap{{"uid", "u-peer"}, {"pos", 0}, {"len", 8}}});
+        client.saveComposerDraft(group, text);
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        const auto refused = [&](const QStringList& urls) {
+            notices.clear();
+            const bool sent = client.chatController()->submitComposer(text, urls);
+            return !sent && notices.count() == 1 && client.draftFor(group) == text
+                   && client.composer()->mentionsFor(text).size() == 1 && client.messageModel()->threadOf(group).isEmpty();
+        };
+
+        client.setLoggedInForTesting(false);
+        QVERIFY(refused({one}));
+        QVERIFY(refused({one, two}));
+        client.setLoggedInForTesting(true);
+        QVERIFY(refused({gone}));
+        QVERIFY(refused({one, gone}));
+
+        QVERIFY(client.chatController()->submitComposer(text, {one}));
+        QVERIFY(client.draftFor(group).isEmpty());
+        QCOMPARE(client.messageModel()->threadOf(group).size(), 1);
+        QCOMPARE(client.messageModel()->threadOf(group).last().text, text);
+        client.composer()->attachDocument(nullptr);
+    }
+
     void testForwardedJxlPhotoIsUploadedAsPhoto() {
         using Zalos::Core::Models::MessageItem;
         if (!MediaUtils::isJxlSupported()) QSKIP("no JPEG XL reader in this Qt");

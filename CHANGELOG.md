@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tags Reach the Right Person:** when two people in a group have the same name, deleting one tag no longer moves it to the other person. Changing a tagged name into another name no longer notifies the first person.
 - **Your Private Names Stay Private:** tagging a contact you gave a nickname now writes their own Zalo name in the group. You can still search by the nickname.
 - **Tags in Scheduled Messages and Replies:** scheduled messages keep their tags, and tags in replies are now sent in the same format as in other messages.
+- **Unsent Photos Keep Your Message:** sending photos or files while disconnected, or after a chosen file was moved or deleted, no longer empties the message box. Your text and files stay there, and Zalos tells you why nothing was sent.
 - **Picking a Tag Keeps Your Formatting:** choosing a name from the list no longer clears bold and colored text, and Ctrl+Z can undo it.
 - **Drafts Survive Other Sends:** answering from a notification, sending a wave or resending a failed message no longer clears the draft you were writing in that chat.
 

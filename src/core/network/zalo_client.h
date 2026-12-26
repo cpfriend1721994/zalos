@@ -613,6 +613,7 @@ public:
     Q_INVOKABLE void sendFile(const QString& fileUrlOrPath, const QString& caption = QString());
     Q_INVOKABLE void sendPhotoAlbum(const QStringList& fileUrls);
     void sendFileWithAlbum(const QString& fileUrlOrPath, const QString& caption, const QJsonObject& album);
+    bool canSendFiles(const QStringList& fileUrls);
     void sendCaptionedPhoto(const QString& fileUrlOrPath, const QString& text, const QVariantList& mentions);
     void sendFileToWithAlbum(const QString& convId, bool isGroup, const QString& fileUrlOrPath, const QString& caption,
                              const QJsonObject& album, const QJsonArray& mentions = QJsonArray());

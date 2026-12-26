@@ -13,6 +13,7 @@ bool ChatController::submitComposer(const QString& text, const QStringList& atta
     composer->flushPreedit();
     const QString trimmed = text.trimmed();
     if (trimmed.isEmpty() && attachmentUrls.isEmpty()) return false;
+    if (!attachmentUrls.isEmpty() && !m_client->canSendFiles(attachmentUrls)) return false;
     const QVariantList styles = composer->styles();
     const QVariantList mentions = m_client->currentConversationIsGroup()
         ? m_client->currentMembersOnly(m_client->currentConversationId(), composer->mentionsFor(text)) : QVariantList();
