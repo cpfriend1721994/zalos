@@ -184,7 +184,6 @@ void ZaloClient::wireUiAndLogin() {
     m_messageModel = new Models::MessageModel(this);
     m_contactModel = new Models::ContactModel(this);
     m_offlineStore = new Offline::ZaloOfflineStore(this);
-    m_notificationCenter = new Views::NotificationCenterModel(this, this);
     m_apiClient = new ZaloApiClient(this);
 
     m_userLookupTimer = new QTimer(this);
@@ -468,6 +467,7 @@ void ZaloClient::wireSocialServices() {
     wirePeopleSearch();
     wireHiddenChats();
     wireReminders();
+    m_notificationCenter = new Views::NotificationCenterModel(this, this);
     m_devices = new LinkedDevices(baseHooks(), this);
     m_gifs = new GifLibrary(baseHooks(), this);
     wireConversationChanges();

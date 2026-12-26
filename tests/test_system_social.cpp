@@ -4,6 +4,7 @@
 #include "paint/avatar_item.h"
 #include "views/conversation_info_view.h"
 #include "views/media_views.h"
+#include "views/notification_center_views.h"
 #include "models/poll_view.h"
 
 namespace {
@@ -2606,6 +2607,46 @@ private slots:
         QTest::qWait(300);
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/test_group_info_long_roster_bottom.png"));
         if (client.ui()->showConversationInfo()) client.ui()->toggleConversationInfo();
+    }
+
+    void testClientConnectsOnlyExistingServices() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("invalid nullptr parameter")));
+        ZaloClient client;
+        QVERIFY(client.notificationCenter() != nullptr);
+    }
+
+    void testNotificationCenterFollowsReminders() {
+        const QJsonObject reminder{{"id", "rem-new"}, {"creatorId", "u-peer"},
+            {"startTime", double(QDateTime::currentMSecsSinceEpoch() + 86400000)}, {"params", QJsonObject{{"title", "Fixture reminder"}}}};
+        bool added = false;
+        int listed = 0;
+        TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("listReminder"))) {
+                ++listed;
+                return TestSupport::jsonEnvelope(0, added ? QJsonArray{reminder} : QJsonArray{});
+            }
+            return TestSupport::jsonEnvelope(0, QJsonArray{});
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        client.applyGroupInfoForTesting(QJsonObject{{"g-reminders", QJsonObject{{"name", "Fixture Group"}, {"totalMember", 2},
+            {"creatorId", "u-peer"}, {"memVerList", QJsonArray{"u-peer_0", "u-me_0"}}}}});
+        client.selectConversation(QStringLiteral("g-reminders"), QStringLiteral("Fixture Group"), QString());
+        QTRY_VERIFY_WITH_TIMEOUT(listed > 0, 3000);
+        QTest::qWait(400);
+        auto* center = client.notificationCenter();
+        QCOMPARE(center->count(), 0);
+
+        added = true;
+        client.reminderBoard()->load();
+        QTRY_COMPARE_WITH_TIMEOUT(center->count(), 1, 3000);
+        QCOMPARE(center->unseenCount(), 1);
+
+        added = false;
+        client.reminderBoard()->load();
+        QTRY_COMPARE_WITH_TIMEOUT(center->count(), 0, 3000);
     }
 
     void testReminderDetailAndFlatInfoSections() {

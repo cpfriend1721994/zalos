@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **No Leftovers After a Restart:** when the AppImage restarted itself, for example after changing a graphics setting or updating, a helper of the old run stayed in memory (about 16 MB each time) until Zalos was closed. Starting it from a terminal or opening a link in a browser could leave one behind too. The old helper now ends with the old run, and helpers left by earlier versions are cleared half a minute after Zalos starts.
 - **Closing Zalos No Longer Waits:** when Zalos was still tidying its saved messages, closing it or signing out could hang until that work ended. It now stops at once and goes on the next time you open Zalos.
 - **The Sign-in Code Renews Itself Again:** after signing out while Zalos was still opening your last session, the QR code on the sign-in screen no longer expires without a new one taking its place.
+- **Reminders Show Up in the Notification List at Once:** a reminder added, changed or removed in the open chat now updates the notification list and its red dot right away. Since 1.7.2 it could stay out of date until you opened the list again or something else changed.
 - **Tests on 32-bit Systems:** three tests no longer fail when Zalos is built from source for i686, where the processor rounds numbers a little differently. Calls now use the same timing values there as on 64-bit systems (#103).
 
 ### Changed
