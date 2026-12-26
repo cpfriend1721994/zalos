@@ -1133,6 +1133,7 @@ private slots:
         auto* searchInput = window->findChild<QQuickItem*>("inChatSearchInput");
         QVERIFY(searchInput != nullptr);
         searchInput->setProperty("text", QStringLiteral("Fixture line 12"));
+        QTRY_COMPARE(hitsSpy.count(), 1);
         QTRY_COMPARE(chatArea->property("searchHits").toStringList().size(), int(hits.size()));
         auto* resultsButton = window->findChild<QQuickItem*>("searchResultsButton");
         QVERIFY(resultsButton != nullptr);

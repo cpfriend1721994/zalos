@@ -4961,6 +4961,100 @@ private slots:
         client.settings()->setInterfaceScale(100);
     }
 
+
+    void testDrawnControlsAnswerMouseAndKeyboard() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("[Bb]inding loop|TypeError|ReferenceError")));
+        ZaloClient client;
+        ThemeManager themeMgr;
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        QQmlComponent comp(&engine);
+        comp.setData(R"(
+import QtQuick
+import Zalos
+Item {
+    width: 400; height: 400
+    property var log: []
+    function note(what) { log = log.concat([what]); }
+    ZIconButton { objectName: "icon"; x: 20; y: 20; iconName: "search"; onClicked: parent.note("icon") }
+    ZButton { objectName: "button"; x: 80; y: 20; text: "Lưu"; onClicked: parent.note("button") }
+    ZSwitch { objectName: "switch"; x: 20; y: 80; onToggled: function(value) { checked = value; parent.note("switch " + value); } }
+    ZCheckBox { objectName: "check"; x: 80; y: 80; text: "Chọn"; onToggled: function(value) { checked = value; parent.note("check " + value); } }
+    ZRadio { objectName: "radio"; x: 200; y: 80; onClicked: parent.note("radio") }
+    ZPickRow { objectName: "pick"; x: 20; y: 140; width: 300; name: "Người mẫu"; onToggled: parent.note("pick") }
+    PersonRowItem { objectName: "person"; x: 20; y: 200; width: 300; height: 50; title: "Người mẫu"; avatarOpens: true
+        onClicked: parent.note("person"); onAvatarClicked: parent.note("avatar") }
+    SettingsToggleRow { objectName: "setting"; x: 20; y: 270; width: 360; title: "Tiêu đề"; onToggled: function(value) { parent.note("setting " + value); } }
+}
+)", QUrl(QStringLiteral("qrc:/qt/qml/Zalos/src/qml/DrawnControls.qml")));
+        std::unique_ptr<QObject> object(comp.create());
+        QVERIFY2(object, qPrintable(comp.errorString()));
+        auto* root = qobject_cast<QQuickItem*>(object.get());
+        QQuickWindow window;
+        window.resize(400, 400);
+        root->setParentItem(window.contentItem());
+        window.show();
+        QVERIFY(QTest::qWaitForWindowActive(&window));
+        const auto item = [root](const char* name) { return root->findChild<QQuickItem*>(QLatin1String(name)); };
+        const auto center = [&](const char* name) {
+            return item(name)->mapToScene(QPointF(item(name)->width() / 2, item(name)->height() / 2)).toPoint();
+        };
+        const auto takeLog = [root] {
+            const QStringList lines = root->property("log").toStringList();
+            root->setProperty("log", QVariantList());
+            return lines;
+        };
+
+        const QList<std::pair<const char*, QStringList>> answers{
+            {"icon", {QStringLiteral("icon")}}, {"button", {QStringLiteral("button")}}, {"switch", {QStringLiteral("switch true")}},
+            {"check", {QStringLiteral("check true")}}, {"radio", {QStringLiteral("radio")}}, {"pick", {QStringLiteral("pick")}},
+            {"person", {QStringLiteral("person")}}, {"setting", {}}};
+        for (const auto& [name, expected] : answers) {
+            QTest::mouseClick(&window, Qt::LeftButton, {}, center(name));
+            QCOMPARE(takeLog(), expected);
+        }
+        QTest::mouseClick(&window, Qt::LeftButton, {}, item("person")->mapToScene(QPointF(10, 25)).toPoint());
+        QCOMPARE(takeLog(), QStringList{QStringLiteral("avatar")});
+        QTest::mouseClick(&window, Qt::LeftButton, {}, item("setting")->mapToScene(QPointF(330, 24)).toPoint());
+        QCOMPARE(takeLog(), QStringList{QStringLiteral("setting true")});
+
+        for (const char* name : {"icon", "button"}) {
+            const QString answer = QLatin1String(name);
+            QTest::mouseDClick(&window, Qt::LeftButton, {}, center(name));
+            QCOMPARE(takeLog(), (QStringList{answer, answer}));
+            QTest::mousePress(&window, Qt::LeftButton, {}, center(name));
+            QVERIFY(item(name)->property("pressed").toBool());
+            QTest::mouseRelease(&window, Qt::LeftButton, {}, QPoint(380, 380));
+            QVERIFY(!item(name)->property("pressed").toBool());
+            QVERIFY(takeLog().isEmpty());
+            QTest::mouseClick(&window, Qt::RightButton, {}, center(name));
+            QVERIFY(takeLog().isEmpty());
+            QTest::mouseMove(&window, center(name));
+            QTRY_VERIFY(item(name)->property("hovered").toBool());
+            item(name)->setEnabled(false);
+            QVERIFY(!item(name)->property("hovered").toBool());
+            QTest::mouseClick(&window, Qt::LeftButton, {}, center(name));
+            QVERIFY(takeLog().isEmpty());
+            item(name)->setEnabled(true);
+        }
+
+        item("icon")->forceActiveFocus(Qt::TabFocusReason);
+        const QList<std::pair<const char*, QString>> stops{{"icon", QStringLiteral("icon")}, {"button", QStringLiteral("button")},
+                                                           {"switch", QStringLiteral("switch false")}, {"check", QStringLiteral("check false")}};
+        for (const auto& [name, answer] : stops) {
+            QVERIFY2(item(name)->hasActiveFocus(), name);
+            QTest::keyClick(&window, Qt::Key_Space);
+            QCOMPARE(takeLog(), QStringList{answer});
+            QTest::keyClick(&window, Qt::Key_Return);
+            QCOMPARE(takeLog().size(), 1);
+            QTest::keyClick(&window, Qt::Key_A);
+            QVERIFY(takeLog().isEmpty());
+            QTest::keyClick(&window, Qt::Key_Tab);
+        }
+    }
 };
 
 int runUiTests(int argc, char** argv, int shard, int shards) {

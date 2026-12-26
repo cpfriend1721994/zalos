@@ -34,34 +34,48 @@ void MessageFooterItem::componentComplete() {
     relayout();
 }
 
-void MessageFooterItem::relayout() {
-    if (!isComponentComplete()) return;
-    qreal right = 0.0;
-    qreal tallest = 0.0;
+MessageFooterItem::Metrics MessageFooterItem::measure(const Content& content) {
+    Metrics metrics;
     bool placed = false;
     const auto place = [&](qreal partWidth, qreal partHeight) {
-        const qreal left = placed ? right + kSpacing : 0.0;
+        const qreal left = placed ? metrics.size.width() + kSpacing : 0.0;
         placed = true;
-        right = left + partWidth;
-        tallest = qMax(tallest, partHeight);
+        metrics.size = QSizeF(left + partWidth, qMax(metrics.size.height(), partHeight));
         return left;
     };
-    m_timeWidth = 0.0;
-    if (!m_timeText.isEmpty()) {
-        const ScenePaint::TextLine line(m_timeText, footerFont());
-        m_timeWidth = line.width();
+    metrics.size = QSizeF(0.0, 0.0);
+    if (!content.timeText.isEmpty()) {
+        const ScenePaint::TextLine line(content.timeText, footerFont());
+        metrics.timeWidth = line.width();
         place(line.width(), line.height());
     }
-    if (m_seenSlot) {
-        const int discs = qMin(kMaxSeenDiscs, m_seenCount) + (m_seenCount > kMaxSeenDiscs ? 1 : 0);
+    if (content.seenSlot) {
+        const int discs = qMin(kMaxSeenDiscs, content.seenCount) + (content.seenCount > kMaxSeenDiscs ? 1 : 0);
         const int side = ScenePaint::dp(16);
-        m_seenX = place(discs > 0 ? discs * side - (discs - 1) * ScenePaint::dp(6) : 0, side);
+        metrics.seenX = place(discs > 0 ? discs * side - (discs - 1) * ScenePaint::dp(6) : 0, side);
     }
-    if (!m_statusText.isEmpty()) {
-        const ScenePaint::TextLine line(m_statusText, footerFont());
-        m_statusX = place(line.width(), line.height());
+    if (!content.statusText.isEmpty()) {
+        const ScenePaint::TextLine line(content.statusText, footerFont());
+        metrics.statusX = place(line.width(), line.height());
     }
-    setImplicitSize(right, tallest);
+    return metrics;
+}
+
+void MessageFooterItem::paint(QSGNode* parent, QQuickWindow* window, const Content& content, const Metrics& metrics, const QRectF& box) {
+    const auto* theme = ThemeManager::s_instance;
+    if (!theme) return;
+    const auto draw = [&](const QString& text, qreal left, const QColor& color) {
+        const ScenePaint::TextLine line(text, footerFont());
+        ScenePaint::addText(parent, window, line, QPointF(box.x() + left, box.y() + qRound((box.height() - line.height()) / 2.0)), color);
+    };
+    if (!content.timeText.isEmpty()) draw(content.timeText, 0.0, theme->secondaryTextColor());
+    if (content.statusDrawn && !content.statusText.isEmpty()) draw(content.statusText, metrics.statusX, content.statusColor);
+}
+
+void MessageFooterItem::relayout() {
+    if (!isComponentComplete()) return;
+    m_metrics = measure(m_content);
+    setImplicitSize(m_metrics.size.width(), m_metrics.size.height());
     emit layoutChanged();
     update();
 }
@@ -73,21 +87,24 @@ void MessageFooterItem::setTimeHovered(bool hovered) {
 }
 
 void MessageFooterItem::trackHover(QHoverEvent* event) {
-    const bool overTime = event->position().x() < m_timeWidth;
+    const bool overTime = event->position().x() < m_metrics.timeWidth;
     event->setAccepted(overTime);
     setTimeHovered(overTime);
 }
 
 void MessageFooterItem::hoverEnterEvent(QHoverEvent* event) {
     trackHover(event);
+    event->ignore();
 }
 
 void MessageFooterItem::hoverMoveEvent(QHoverEvent* event) {
     trackHover(event);
+    event->ignore();
 }
 
-void MessageFooterItem::hoverLeaveEvent(QHoverEvent*) {
+void MessageFooterItem::hoverLeaveEvent(QHoverEvent* event) {
     setTimeHovered(false);
+    event->ignore();
 }
 
 void MessageFooterItem::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) {
@@ -103,15 +120,9 @@ void MessageFooterItem::itemChange(ItemChange change, const ItemChangeData& valu
 
 QSGNode* MessageFooterItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) {
     delete oldNode;
-    const auto* theme = ThemeManager::s_instance;
-    if (width() <= 0.0 || height() <= 0.0 || !window() || !theme) return nullptr;
+    if (width() <= 0.0 || height() <= 0.0 || !window()) return nullptr;
     auto* root = new QSGNode;
-    const auto draw = [&](const QString& text, qreal left, const QColor& color) {
-        const ScenePaint::TextLine line(text, footerFont());
-        ScenePaint::addText(root, window(), line, QPointF(left, qRound((height() - line.height()) / 2.0)), color);
-    };
-    if (!m_timeText.isEmpty()) draw(m_timeText, 0.0, theme->secondaryTextColor());
-    if (m_statusDrawn && !m_statusText.isEmpty()) draw(m_statusText, m_statusX, m_statusColor);
+    paint(root, window(), m_content, m_metrics, boundingRect());
     return root;
 }
 

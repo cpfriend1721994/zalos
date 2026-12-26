@@ -21,24 +21,42 @@ class MessageFooterItem : public QQuickItem {
     Q_PROPERTY(bool timeHovered READ timeHovered NOTIFY timeHoveredChanged FINAL)
 
 public:
+    struct Content {
+        QString timeText;
+        QString statusText;
+        QColor statusColor;
+        int seenCount{0};
+        bool seenSlot{false};
+        bool statusDrawn{true};
+    };
+    struct Metrics {
+        qreal timeWidth{0.0};
+        qreal seenX{0.0};
+        qreal statusX{0.0};
+        QSizeF size;
+    };
+
+    static Metrics measure(const Content& content);
+    static void paint(QSGNode* parent, QQuickWindow* window, const Content& content, const Metrics& metrics, const QRectF& box);
+
     explicit MessageFooterItem(QQuickItem* parent = nullptr);
     ~MessageFooterItem() override = default;
 
-    QString timeText() const { return m_timeText; }
-    void setTimeText(const QString& text) { assign(m_timeText, text, &MessageFooterItem::timeTextChanged); }
-    QString statusText() const { return m_statusText; }
-    void setStatusText(const QString& text) { assign(m_statusText, text, &MessageFooterItem::statusTextChanged); }
-    QColor statusColor() const { return m_statusColor; }
-    void setStatusColor(const QColor& color) { assign(m_statusColor, color, &MessageFooterItem::statusColorChanged); }
-    bool statusDrawn() const { return m_statusDrawn; }
-    void setStatusDrawn(bool drawn) { assign(m_statusDrawn, drawn, &MessageFooterItem::statusDrawnChanged); }
-    bool seenSlot() const { return m_seenSlot; }
-    void setSeenSlot(bool slot) { assign(m_seenSlot, slot, &MessageFooterItem::seenSlotChanged); }
-    int seenCount() const { return m_seenCount; }
-    void setSeenCount(int count) { assign(m_seenCount, count, &MessageFooterItem::seenCountChanged); }
-    qreal timeWidth() const { return m_timeWidth; }
-    qreal seenX() const { return m_seenX; }
-    qreal statusX() const { return m_statusX; }
+    QString timeText() const { return m_content.timeText; }
+    void setTimeText(const QString& text) { assign(m_content.timeText, text, &MessageFooterItem::timeTextChanged); }
+    QString statusText() const { return m_content.statusText; }
+    void setStatusText(const QString& text) { assign(m_content.statusText, text, &MessageFooterItem::statusTextChanged); }
+    QColor statusColor() const { return m_content.statusColor; }
+    void setStatusColor(const QColor& color) { assign(m_content.statusColor, color, &MessageFooterItem::statusColorChanged); }
+    bool statusDrawn() const { return m_content.statusDrawn; }
+    void setStatusDrawn(bool drawn) { assign(m_content.statusDrawn, drawn, &MessageFooterItem::statusDrawnChanged); }
+    bool seenSlot() const { return m_content.seenSlot; }
+    void setSeenSlot(bool slot) { assign(m_content.seenSlot, slot, &MessageFooterItem::seenSlotChanged); }
+    int seenCount() const { return m_content.seenCount; }
+    void setSeenCount(int count) { assign(m_content.seenCount, count, &MessageFooterItem::seenCountChanged); }
+    qreal timeWidth() const { return m_metrics.timeWidth; }
+    qreal seenX() const { return m_metrics.seenX; }
+    qreal statusX() const { return m_metrics.statusX; }
     bool timeHovered() const { return m_timeHovered; }
 
 signals:
@@ -73,15 +91,8 @@ private:
     void trackHover(QHoverEvent* event);
     void setTimeHovered(bool hovered);
 
-    QString m_timeText;
-    QString m_statusText;
-    QColor m_statusColor;
-    qreal m_timeWidth{0.0};
-    qreal m_seenX{0.0};
-    qreal m_statusX{0.0};
-    int m_seenCount{0};
-    bool m_seenSlot{false};
-    bool m_statusDrawn{true};
+    Content m_content;
+    Metrics m_metrics;
     bool m_timeHovered{false};
 };
 

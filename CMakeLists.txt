@@ -520,10 +520,24 @@ set(ZALOS_APP_SOURCES
     src/core/platform/badge_item.cpp
     src/core/platform/avatar_item.h
     src/core/platform/avatar_item.cpp
+    src/core/platform/pressable_item.h
+    src/core/platform/pressable_item.cpp
+    src/core/platform/button_item.h
+    src/core/platform/button_item.cpp
+    src/core/platform/toggle_item.h
+    src/core/platform/toggle_item.cpp
+    src/core/platform/person_row_item.h
+    src/core/platform/person_row_item.cpp
+    src/core/platform/settings_row_item.h
+    src/core/platform/settings_row_item.cpp
     src/core/platform/menu_row_item.h
     src/core/platform/menu_row_item.cpp
     src/core/platform/message_footer_item.h
     src/core/platform/message_footer_item.cpp
+    src/core/platform/message_row_item.h
+    src/core/platform/message_row_item.cpp
+    src/core/platform/text_block.h
+    src/core/platform/text_block.cpp
     src/core/platform/conversation_row_item.h
     src/core/platform/conversation_row_item.cpp
     src/core/platform/annotation_canvas_item.h
@@ -580,6 +594,8 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatPinOverlay.qml
         src/qml/chat/ChatSearchBar.qml
         src/qml/chat/ChatMessageRow.qml
+        src/qml/chat/ChatMessageActions.qml
+        src/qml/chat/ChatMessageReactions.qml
         src/qml/chat/ChatQuickMessagePopup.qml
         src/qml/chat/DrawingBackgroundPopup.qml
         src/qml/chat/ChatReminderPopup.qml

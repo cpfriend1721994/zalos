@@ -1,0 +1,150 @@
+#pragma once
+
+#include "pressable_item.h"
+
+#include <QColor>
+#include <QString>
+
+namespace Zalos::Core::Platform {
+
+class IconButtonItem : public PressableItem {
+    Q_OBJECT
+    QML_NAMED_ELEMENT(IconButtonItem)
+    Q_PROPERTY(QString iconName READ iconName WRITE setIconName NOTIFY iconNameChanged FINAL)
+    Q_PROPERTY(int iconSize READ iconSize WRITE setIconSize NOTIFY iconSizeChanged FINAL)
+    Q_PROPERTY(QColor iconColor READ iconColor WRITE setIconColor NOTIFY iconColorChanged FINAL)
+    Q_PROPERTY(bool iconFilled READ iconFilled WRITE setIconFilled NOTIFY iconFilledChanged FINAL)
+    Q_PROPERTY(bool highlighted READ highlighted WRITE setHighlighted NOTIFY highlightedChanged FINAL)
+    Q_PROPERTY(bool pressTint READ pressTint WRITE setPressTint NOTIFY pressTintChanged FINAL)
+    Q_PROPERTY(qreal pressedScale READ pressedScale WRITE setPressedScale NOTIFY pressedScaleChanged FINAL)
+    Q_PROPERTY(qreal hoverScale READ hoverScale WRITE setHoverScale NOTIFY hoverScaleChanged FINAL)
+    Q_PROPERTY(qreal radius READ radius WRITE setRadius NOTIFY radiusChanged FINAL)
+    Q_PROPERTY(QColor color READ color WRITE setColor NOTIFY colorChanged FINAL)
+    Q_PROPERTY(QColor borderColor READ borderColor WRITE setBorderColor NOTIFY borderColorChanged FINAL)
+    Q_PROPERTY(qreal borderWidth READ borderWidth WRITE setBorderWidth NOTIFY borderWidthChanged FINAL)
+    Q_PROPERTY(int fadeDuration READ fadeDuration WRITE setFadeDuration NOTIFY fadeDurationChanged FINAL)
+
+public:
+    explicit IconButtonItem(QQuickItem* parent = nullptr);
+    ~IconButtonItem() override = default;
+
+    QString iconName() const { return m_iconName; }
+    void setIconName(const QString& name) { assign(m_iconName, name, &IconButtonItem::iconNameChanged); }
+    int iconSize() const { return m_iconSize; }
+    void setIconSize(int size) { assign(m_iconSize, size, &IconButtonItem::iconSizeChanged); }
+    QColor iconColor() const;
+    void setIconColor(const QColor& color) { assign(m_iconColor, color, &IconButtonItem::iconColorChanged); }
+    bool iconFilled() const { return m_iconFilled; }
+    void setIconFilled(bool filled) { assign(m_iconFilled, filled, &IconButtonItem::iconFilledChanged); }
+    bool highlighted() const { return m_highlighted; }
+    void setHighlighted(bool highlighted) { assign(m_highlighted, highlighted, &IconButtonItem::highlightedChanged); }
+    bool pressTint() const { return m_pressTint; }
+    void setPressTint(bool tint) { assign(m_pressTint, tint, &IconButtonItem::pressTintChanged); }
+    qreal pressedScale() const { return m_pressedScale; }
+    void setPressedScale(qreal scale) { assign(m_pressedScale, scale, &IconButtonItem::pressedScaleChanged); }
+    qreal hoverScale() const { return m_hoverScale; }
+    void setHoverScale(qreal scale) { assign(m_hoverScale, scale, &IconButtonItem::hoverScaleChanged); }
+    qreal radius() const { return m_radius < 0.0 ? width() / 2.0 : m_radius; }
+    void setRadius(qreal radius) { assign(m_radius, radius, &IconButtonItem::radiusChanged); }
+    QColor color() const;
+    void setColor(const QColor& color) { assign(m_color, color, &IconButtonItem::colorChanged); }
+    QColor borderColor() const { return m_borderColor; }
+    void setBorderColor(const QColor& color) { assign(m_borderColor, color, &IconButtonItem::borderColorChanged); }
+    qreal borderWidth() const { return m_borderWidth; }
+    void setBorderWidth(qreal width) { assign(m_borderWidth, width, &IconButtonItem::borderWidthChanged); }
+    int fadeDuration() const { return m_fadeDuration; }
+    void setFadeDuration(int duration);
+
+signals:
+    void iconNameChanged();
+    void iconSizeChanged();
+    void iconColorChanged();
+    void iconFilledChanged();
+    void highlightedChanged();
+    void pressTintChanged();
+    void pressedScaleChanged();
+    void hoverScaleChanged();
+    void radiusChanged();
+    void colorChanged();
+    void borderColorChanged();
+    void borderWidthChanged();
+    void fadeDurationChanged();
+
+protected:
+    void measure() override;
+    void stateChanged() override;
+    void frame() override;
+    bool animating() const override { return m_scale.running() || PressableItem::animating(); }
+    qreal touchMargin() const override;
+    void paintBack(QSGNode* parent, qreal dpr) const override;
+    void paintFront(QSGNode* parent, qreal dpr) const override;
+
+private:
+    QString m_iconName;
+    QColor m_iconColor;
+    QColor m_color;
+    QColor m_borderColor;
+    Tween m_scale{Tween::Curve::Linear, 1.0};
+    qreal m_pressedScale{0.92};
+    qreal m_hoverScale{1.0};
+    qreal m_radius{-1.0};
+    qreal m_borderWidth{0.0};
+    int m_iconSize{18};
+    int m_fadeDuration{0};
+    bool m_iconFilled{true};
+    bool m_highlighted{false};
+    bool m_pressTint{true};
+};
+
+class ButtonItem : public PressableItem {
+    Q_OBJECT
+    QML_NAMED_ELEMENT(ButtonItem)
+    Q_PROPERTY(QString text READ text WRITE setText NOTIFY textChanged FINAL)
+    Q_PROPERTY(QString variant READ variant WRITE setVariant NOTIFY variantChanged FINAL)
+    Q_PROPERTY(QString iconName READ iconName WRITE setIconName NOTIFY iconNameChanged FINAL)
+    Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged FINAL)
+
+public:
+    struct Colors {
+        QColor fill;
+        QColor hover;
+        QColor text;
+        QColor border;
+    };
+
+    explicit ButtonItem(QQuickItem* parent = nullptr);
+    ~ButtonItem() override = default;
+
+    Colors colors() const;
+
+    QString text() const { return m_text; }
+    void setText(const QString& text) { assign(m_text, text, &ButtonItem::textChanged); }
+    QString variant() const { return m_variant; }
+    void setVariant(const QString& variant) { assign(m_variant, variant, &ButtonItem::variantChanged); }
+    QString iconName() const { return m_iconName; }
+    void setIconName(const QString& name) { assign(m_iconName, name, &ButtonItem::iconNameChanged); }
+    bool active() const { return m_active; }
+    void setActive(bool active) { assign(m_active, active, &ButtonItem::activeChanged); }
+
+signals:
+    void textChanged();
+    void variantChanged();
+    void iconNameChanged();
+    void activeChanged();
+
+protected:
+    void measure() override;
+    void stateChanged() override;
+    bool animating() const override { return m_tint.running(); }
+    void paintBack(QSGNode* parent, qreal dpr) const override;
+    void paintFront(QSGNode* parent, qreal dpr) const override;
+
+private:
+    QString m_text;
+    QString m_variant{QStringLiteral("primary")};
+    QString m_iconName;
+    Tween m_tint;
+    bool m_active{false};
+};
+
+}

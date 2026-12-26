@@ -2425,7 +2425,7 @@ private slots:
                 findVisual(window->contentItem(), QStringLiteral("infoMemberRow"), memberRows);
                 return memberRows.size();
             }()), 3, 2000);
-            findVisual(window->contentItem(), QStringLiteral("infoMemberAvatar"), memberAvatars);
+            findVisual(window->contentItem(), QStringLiteral("personAvatar"), memberAvatars);
             QCOMPARE(memberAvatars.size(), 3);
 
             QList<QRectF> rowRects;
@@ -3076,6 +3076,9 @@ private slots:
         QVERIFY(findShown(viewItem, profile)->mapToScene(QPointF(0, 0)).x() < findShown(viewItem, invite)->mapToScene(QPointF(0, 0)).x());
         win.grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_contact_row_actions.png"));
 
+        QTest::mouseMove(&win, centerOf(findShown(viewItem, share)));
+        QTest::qWait(50);
+        QVERIFY(shows(share) && findShown(viewItem, share)->property("hovered").toBool());
         QTest::mouseClick(&win, Qt::LeftButton, Qt::NoModifier, centerOf(findShown(viewItem, share)));
         QCOMPARE(client.ui()->forwardMode(), QStringLiteral("card"));
         QCOMPARE(client.ui()->forwardCardUid(), QStringLiteral("u-friend"));

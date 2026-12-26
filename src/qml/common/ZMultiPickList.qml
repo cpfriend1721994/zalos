@@ -164,7 +164,7 @@ ColumnLayout {
                 readonly property bool selected: selectionSet.count > 0 && selectionSet.contains(defaultRow.memberId)
                 readonly property bool blocked: !defaultRow.selected && selectionSet.maxCount > 0 && selectionSet.count >= selectionSet.maxCount
                 width: list.width
-                height: Math.max(picker.rowHeight, defaultRow.contentImplicitHeight + Theme.dp(10))
+                height: Math.max(picker.rowHeight, defaultRow.contentHeight + Theme.dp(10))
                 radius: picker.rowRadius
                 opacity: defaultRow.blocked ? 0.5 : 1.0
                 interactive: !defaultRow.blocked

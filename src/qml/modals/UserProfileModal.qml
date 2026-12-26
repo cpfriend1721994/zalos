@@ -286,8 +286,8 @@ Item {
                 iconName: "close"
                 iconSize: 14
                 color: coverCloseButton.hovered ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
-                border.color: coverCloseButton.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
-                border.width: coverCloseButton.activeFocus ? 2 : 1
+                borderColor: ThemeManager.borderColor
+                borderWidth: 1
                 pressedScale: 1.0
                 onClicked: ZaloClient.ui.showUserProfileModal = false
             }
@@ -345,8 +345,8 @@ Item {
                 iconName: "photo_camera"
                 iconSize: 15
                 color: avatarEditButton.hovered ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
-                border.color: avatarEditButton.activeFocus ? Theme.zaloBlue : ThemeManager.surfaceColor
-                border.width: 2
+                borderColor: ThemeManager.surfaceColor
+                borderWidth: 2
                 pressedScale: 1.0
                 tooltip: I18n.t("Đổi ảnh đại diện", "Change avatar")
                 tooltipDelay: 0

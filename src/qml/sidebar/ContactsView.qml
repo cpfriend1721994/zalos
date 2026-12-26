@@ -183,7 +183,7 @@ Rectangle {
                         tooltipDelay: 0
                         pressTint: false
                         hoverScale: 1.08
-                        Behavior on color { ColorAnimation { duration: 140 } }
+                        fadeDuration: 140
                         onClicked: ZaloClient.ui.openAddFriend()
                     }
                 }
@@ -494,10 +494,10 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
 
-                    ZSkeletonRows {
-                        objectName: "contactsSkeleton"
+                    Loader {
                         anchors.fill: parent
-                        visible: ZaloClient.isSyncing && contactsList.count === 0 && !root.showingSentRequests
+                        active: ZaloClient.isSyncing && contactsList.count === 0 && !root.showingSentRequests
+                        sourceComponent: ZSkeletonRows { objectName: "contactsSkeleton" }
                     }
 
                     ListView {
@@ -627,195 +627,151 @@ Rectangle {
                             }
                         }
 
-                        delegate: Rectangle {
+                        delegate: PersonRowItem {
                             id: contactRow
                             objectName: "contactListRow"
-                            HoverHandler { id: contactRowHover }
                             required property int index
                             required property string id
                             required property string name
-                            required property string avatarUrl
-                            required property bool isGroup
-                            required property int memberCount
-                            required property bool isOnline
+                            required avatarUrl
+                            required isGroup
+                            required memberCount
+                            required isOnline
                             required property string category
                             required property string subtitle
-                            property bool reusing: false
-                            ListView.onPooled: contactRow.reusing = true
-                            ListView.onReused: contactRow.reusing = false
-
-                            width: contactsList.width
-                            color: (rowMouse.containsMouse || (ListView.isCurrentItem && contactsList.activeFocus)) ? root.hoverColor() : ThemeManager.hoverClearColor
-                            Behavior on color { enabled: !contactRow.reusing; ColorAnimation { duration: 140 } }
-
-                            MouseArea {
-                                id: rowMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: ZaloClient.openContactAtRow(contactRow.index)
-                            }
                             readonly property bool isInvite: contactRow.category === "invites"
                             readonly property bool canShareCard: !contactRow.isGroup && !contactRow.isInvite
                                                                  && contactRow.category !== "deleted" && contactRow.id !== ZaloClient.myCloudId
                             readonly property bool isPerson: contactRow.canShareCard && contactRow.category !== "oa"
-                            height: isInvite ? Math.max(Theme.dp(76), contactRowLayout.implicitHeight + Theme.dp(16)) : Theme.dp(64)
+                            ListView.onPooled: contactRow.reusing = true
+                            ListView.onReused: contactRow.reusing = false
 
-                            RowLayout {
-                                id: contactRowLayout
-                                anchors.left: contactRow.left
+                            width: contactsList.width
+                            height: contactRow.isInvite ? Math.max(Theme.dp(76), contactRow.contentHeight + Theme.dp(16)) : Theme.dp(64)
+                            avatarSize: 44
+                            leftInset: Theme.dp(20)
+                            rightInset: Theme.dp(20)
+                            itemSpacing: Theme.dp(12)
+                            personName: contactRow.category === "deleted" ? "" : contactRow.name
+                            memberAvatars: contactRow.isGroup ? ZaloClient.groupComposite(contactRow.id, contactRow.memberCount) : ZaloClient.social.noMembers
+                            showStatusDot: true
+                            title: contactRow.name
+                            titlePixelSize: Theme.fontBodyLarge
+                            detail: contactRow.isInvite ? contactRow.subtitle
+                                    : (contactRow.isGroup && contactRow.memberCount > 0 ? contactRow.memberCount + I18n.t(" thành viên", " members") : "")
+                            detailLines: contactRow.isInvite ? 2 : 1
+                            trailingWidth: contactButtons.width
+                            fadeDuration: 140
+                            highlighted: contactRowHover.hovered || (contactRow.ListView.isCurrentItem && contactsList.activeFocus)
+                            avatarOpens: !contactRow.isGroup
+                            onClicked: ZaloClient.openContactAtRow(contactRow.index)
+                            onAvatarClicked: ZaloClient.viewProfile(contactRow.id)
+
+                            Accessible.role: Accessible.ListItem
+                            Accessible.name: contactRow.name
+
+                            HoverHandler { id: contactRowHover }
+
+                            Loader {
+                                active: contactRow.avatarHovered
+                                x: Theme.dp(20)
+                                y: (contactRow.height - height) / 2
+                                width: Theme.dp(44)
+                                height: Theme.dp(44)
+                                sourceComponent: ZTip {
+                                    shown: true
+                                    text: I18n.t("Xem hồ sơ", "View profile")
+                                }
+                            }
+
+                            Loader {
+                                id: contactButtons
+                                active: contactRow.isInvite || (!contactRow.reusing && contactRowHover.hovered)
                                 anchors.right: contactRow.right
-                                anchors.verticalCenter: contactRow.verticalCenter
-                                anchors.leftMargin: Theme.dp(20)
                                 anchors.rightMargin: Theme.dp(20)
-                                spacing: Theme.dp(12)
+                                anchors.verticalCenter: contactRow.verticalCenter
+                                sourceComponent: contactRow.isInvite ? inviteButtons : personButtons
+                            }
 
-                                Item {
-                                    Layout.preferredWidth: Theme.dp(44)
-                                    Layout.preferredHeight: Theme.dp(44)
+                            Component {
+                                id: inviteButtons
+                                Row {
+                                    spacing: Theme.dp(6)
+                                    ZButton {
+                                        variant: "secondary"
+                                        text: I18n.t("Từ chối", "Decline")
+                                        onClicked: ZaloClient.friendRequests.reject(contactRow.id)
+                                    }
+                                    ZButton {
+                                        variant: "primary"
+                                        text: I18n.t("Chấp nhận", "Accept")
+                                        onClicked: ZaloClient.friendRequests.accept(contactRow.id)
+                                    }
+                                }
+                            }
 
-                                    ZAvatar {
-                                        anchors.fill: parent
-                                        size: 44
-                                        avatarUrl: contactRow.avatarUrl || ""
-                                        name: contactRow.category === "deleted" ? "" : contactRow.name
-                                        isGroup: contactRow.isGroup
-                                        memberCount: contactRow.memberCount
-                                        memberAvatars: contactRow.isGroup ? ZaloClient.groupComposite(contactRow.id, contactRow.memberCount) : ZaloClient.social.noMembers
-                                        isOnline: contactRow.isOnline
-                                        showStatusDot: true
+                            Component {
+                                id: personButtons
+                                Row {
+                                    spacing: Theme.dp(4)
+
+                                    ZIconButton {
+                                        objectName: "contactViewProfile"
+                                        visible: contactRow.isPerson
+                                        iconName: "user"
+                                        tooltip: I18n.t("Xem hồ sơ", "View profile")
+                                        iconSize: 16
+                                        onClicked: ZaloClient.viewProfile(contactRow.id)
                                     }
 
-                                    MouseArea {
-                                        id: mouseAreaTip1
-                                        anchors.fill: parent
-                                        cursorShape: !contactRow.isGroup ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    ZIconButton {
+                                        objectName: "contactAddToGroups"
+                                        visible: contactRow.isPerson
+                                        iconName: "add_to_group"
+                                        tooltip: I18n.t("Thêm vào nhóm", "Add to groups")
+                                        iconSize: 16
+                                        onClicked: root.openAddToGroups(contactRow.id, contactRow.name)
+                                    }
+
+                                    ZIconButton {
+                                        objectName: "contactShareCard"
+                                        visible: contactRow.canShareCard
+                                        iconName: "contact_card"
+                                        tooltip: I18n.t("Chia sẻ danh thiếp", "Share contact card")
+                                        iconSize: 16
+                                        onClicked: ZaloClient.openShareCard(contactRow.id, contactRow.name)
+                                    }
+
+                                    ZIconButton {
+                                        visible: contactRow.id !== ZaloClient.myCloudId && !contactRow.isGroup
+                                        iconName: "phone"
+                                        tooltip: I18n.t("Cuộc gọi thoại", "Voice call")
+                                        iconSize: 16
                                         onClicked: {
-                                            if (!contactRow.isGroup) {
-                                                ZaloClient.viewProfile(contactRow.id);
-                                            } else {
-                                                ZaloClient.openConversationWithContact(contactRow.id, contactRow.name, contactRow.avatarUrl);
-                                            }
-                                        }
-                                        ZLazyTip {
-                                            host: mouseAreaTip1
-                                            shown: mouseAreaTip1.containsMouse && !contactRow.isGroup
-                                            text: I18n.t("Xem hồ sơ", "View profile")
+                                            ZaloClient.openConversationWithContact(contactRow.id, contactRow.name, contactRow.avatarUrl);
+                                            ZaloClient.startVoiceCall();
                                         }
                                     }
-                                }
 
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 2
-
-                                    ZText {
-                                        Layout.fillWidth: true
-                                        text: contactRow.name
-                                        elide: Text.ElideRight
-                                        font.pixelSize: Theme.fontBodyLarge
-                                    }
-                                    ZText {
-                                        Layout.fillWidth: true
-                                        visible: contactRow.isInvite && (contactRow.subtitle || "") !== ""
-                                        text: contactRow.subtitle || ""
-                                        elide: Text.ElideRight
-                                        maximumLineCount: 2
-                                        wrapMode: Text.Wrap
-                                        font.pixelSize: Theme.fontSmall
-                                        color: ThemeManager.secondaryTextColor
-                                    }
-                                    ZText {
-                                        Layout.fillWidth: true
-                                        visible: contactRow.isGroup && contactRow.memberCount > 0
-                                        text: contactRow.memberCount + I18n.t(" thành viên", " members")
-                                        font.pixelSize: Theme.fontSmall
-                                        color: ThemeManager.secondaryTextColor
-                                    }
-                                }
-
-                                Loader {
-                                    active: contactRow.isInvite
-                                    visible: active
-                                    sourceComponent: Row {
-                                        spacing: Theme.dp(6)
-                                        ZButton {
-                                            variant: "secondary"
-                                            text: I18n.t("Từ chối", "Decline")
-                                            onClicked: ZaloClient.friendRequests.reject(contactRow.id)
-                                        }
-                                        ZButton {
-                                            variant: "primary"
-                                            text: I18n.t("Chấp nhận", "Accept")
-                                            onClicked: ZaloClient.friendRequests.accept(contactRow.id)
+                                    ZIconButton {
+                                        visible: contactRow.id !== ZaloClient.myCloudId
+                                        iconName: "video"
+                                        tooltip: contactRow.isGroup
+                                                     ? I18n.t("Cuộc gọi video nhóm", "Group video call")
+                                                     : I18n.t("Cuộc gọi video", "Video call")
+                                        iconSize: 16
+                                        onClicked: {
+                                            ZaloClient.openConversationWithContact(contactRow.id, contactRow.name, contactRow.avatarUrl);
+                                            if (contactRow.isGroup) ZaloClient.ui.openGroupCallPicker(contactRow.id);
+                                            else ZaloClient.startVideoCall();
                                         }
                                     }
-                                }
 
-                                Loader {
-                                    active: !contactRow.reusing && contactRowHover.hovered && !contactRow.isInvite
-                                    visible: active
-                                    sourceComponent: Row {
-                                        spacing: Theme.dp(4)
-
-                                        ZIconButton {
-                                            objectName: "contactViewProfile"
-                                            visible: contactRow.isPerson
-                                            iconName: "user"
-                                            tooltip: I18n.t("Xem hồ sơ", "View profile")
-                                            iconSize: 16
-                                            onClicked: ZaloClient.viewProfile(contactRow.id)
-                                        }
-
-                                        ZIconButton {
-                                            objectName: "contactAddToGroups"
-                                            visible: contactRow.isPerson
-                                            iconName: "add_to_group"
-                                            tooltip: I18n.t("Thêm vào nhóm", "Add to groups")
-                                            iconSize: 16
-                                            onClicked: root.openAddToGroups(contactRow.id, contactRow.name)
-                                        }
-
-                                        ZIconButton {
-                                            objectName: "contactShareCard"
-                                            visible: contactRow.canShareCard
-                                            iconName: "contact_card"
-                                            tooltip: I18n.t("Chia sẻ danh thiếp", "Share contact card")
-                                            iconSize: 16
-                                            onClicked: ZaloClient.openShareCard(contactRow.id, contactRow.name)
-                                        }
-
-                                        ZIconButton {
-                                            visible: contactRow.id !== ZaloClient.myCloudId && !contactRow.isGroup
-                                            iconName: "phone"
-                                            tooltip: I18n.t("Cuộc gọi thoại", "Voice call")
-                                            iconSize: 16
-                                            onClicked: {
-                                                ZaloClient.openConversationWithContact(contactRow.id, contactRow.name, contactRow.avatarUrl);
-                                                ZaloClient.startVoiceCall();
-                                            }
-                                        }
-
-                                        ZIconButton {
-                                            visible: contactRow.id !== ZaloClient.myCloudId
-                                            iconName: "video"
-                                            tooltip: contactRow.isGroup
-                                                         ? I18n.t("Cuộc gọi video nhóm", "Group video call")
-                                                         : I18n.t("Cuộc gọi video", "Video call")
-                                            iconSize: 16
-                                            onClicked: {
-                                                ZaloClient.openConversationWithContact(contactRow.id, contactRow.name, contactRow.avatarUrl);
-                                                if (contactRow.isGroup) ZaloClient.ui.openGroupCallPicker(contactRow.id);
-                                                else ZaloClient.startVideoCall();
-                                            }
-                                        }
-
-                                        ZIconButton {
-                                            iconName: "chat"
-                                            tooltip: I18n.t("Nhắn tin", "Chat")
-                                            iconSize: 16
-                                            onClicked: ZaloClient.openConversationWithContact(contactRow.id, contactRow.name, contactRow.avatarUrl)
-                                        }
+                                    ZIconButton {
+                                        iconName: "chat"
+                                        tooltip: I18n.t("Nhắn tin", "Chat")
+                                        iconSize: 16
+                                        onClicked: ZaloClient.openConversationWithContact(contactRow.id, contactRow.name, contactRow.avatarUrl)
                                     }
                                 }
                             }

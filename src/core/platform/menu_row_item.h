@@ -1,14 +1,13 @@
 #pragma once
 
-#include <QBasicTimer>
+#include "pressable_item.h"
+
 #include <QColor>
-#include <QElapsedTimer>
-#include <QQuickItem>
-#include <QtQml/qqmlregistration.h>
+#include <QString>
 
 namespace Zalos::Core::Platform {
 
-class MenuRowItem : public QQuickItem {
+class MenuRowItem : public PressableItem {
     Q_OBJECT
     QML_NAMED_ELEMENT(MenuRowItem)
     Q_PROPERTY(QString icon READ icon WRITE setIcon NOTIFY iconChanged FINAL)
@@ -35,7 +34,6 @@ public:
     ~MenuRowItem() override = default;
 
     Parts layoutParts() const;
-    bool hovered() const { return m_hovered; }
 
     QString icon() const { return m_icon; }
     void setIcon(const QString& icon) { assign(m_icon, icon, &MenuRowItem::iconChanged); }
@@ -69,46 +67,23 @@ signals:
     void triggered();
 
 protected:
-    void componentComplete() override;
-    void hoverEnterEvent(QHoverEvent* event) override;
-    void hoverLeaveEvent(QHoverEvent* event) override;
-    void mousePressEvent(QMouseEvent* event) override;
-    void mouseReleaseEvent(QMouseEvent* event) override;
-    void mouseUngrabEvent() override;
-    void timerEvent(QTimerEvent* event) override;
-    QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data) override;
-    void geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) override;
+    void activate() override { emit triggered(); }
+    void measure() override;
+    void paintBack(QSGNode* parent, qreal dpr) const override;
+    void paintFront(QSGNode* parent, qreal dpr) const override;
     void itemChange(ItemChange change, const ItemChangeData& value) override;
 
 private:
-    template <typename T>
-    void assign(T& field, const T& value, void (MenuRowItem::*changed)()) {
-        if (field == value) return;
-        field = value;
-        refresh();
-        emit (this->*changed)();
-    }
-
-    void refresh();
-    void setHovered(bool hovered, bool animated);
-    qreal hoverOpacity() const;
-
     QString m_icon;
     QString m_label;
     QString m_shortcut;
     QColor m_dotColor{Qt::transparent};
     QMetaObject::Connection m_windowWidth;
-    QBasicTimer m_fadeTimer;
-    QElapsedTimer m_fadeClock;
-    qreal m_fadeFrom{0.0};
     bool m_danger{false};
     bool m_showDot{false};
     bool m_checkable{false};
     bool m_checked{false};
     bool m_hasSubmenu{false};
-    bool m_hovered{false};
-    bool m_pressed{false};
-    bool m_contentDirty{true};
 };
 
 }

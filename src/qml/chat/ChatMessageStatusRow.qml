@@ -4,41 +4,17 @@ import Zalos
 
 MessageFooterItem {
     id: root
-    required property bool lastInGroup
-    required property bool showStatus
-    required property bool mine
     required property string time
     required property real ts
     required property list<string> seenUids
     required property list<string> seenAvatars
-    required property string status
-    required property string messageType
-    required property string text
-    required property string msgId
-    readonly property bool resendShown: root.statusText !== "" && root.status === "failed" && root.mine
-                                        && root.messageType === "text" && root.text !== ""
+    required property string statusLabel
+    required property bool resendShown
 
     signal seenDetailsRequested(var uids)
+    signal resendRequested()
 
-    function statusLabel(status: string): string {
-        if (status === "sending") return I18n.t("Đang gửi", "Sending");
-        if (status === "seen") return I18n.t("Đã xem", "Seen");
-        if (status === "failed") return I18n.t("Gửi lỗi", "Failed");
-        return I18n.t("Đã gửi", "Sent");
-    }
-
-    timeText: root.lastInGroup ? root.time : ""
-    seenSlot: root.mine && ZaloClient.currentConversationIsGroup
-    seenCount: root.seenSlot ? root.seenUids.length : 0
-    statusText: {
-        if (!root.showStatus || (ZaloClient.currentConversationIsGroup && root.seenUids.length > 0)) return "";
-        if (root.status === "failed" && root.mine && root.messageType === "text" && root.text !== "")
-            return root.statusLabel(root.status) + " " + I18n.t("Gửi lại", "Resend");
-        return root.statusLabel(root.status);
-    }
     statusDrawn: !root.resendShown
-    statusColor: root.status === "failed" ? Theme.badgeRed
-                 : root.status === "seen" ? Theme.zaloBlue : ThemeManager.secondaryTextColor
 
     Loader {
         active: root.timeHovered || root.seenCount > 0 || root.resendShown
@@ -154,9 +130,9 @@ MessageFooterItem {
                 sourceComponent: Text {
                     objectName: "resendStatus"
                     textFormat: Text.StyledText
-                    text: root.statusLabel(root.status) + " <a href=\"resend\">" + I18n.t("Gửi lại", "Resend") + "</a>"
+                    text: root.statusLabel + " <a href=\"resend\">" + I18n.t("Gửi lại", "Resend") + "</a>"
                     linkColor: Theme.zaloBlue
-                    onLinkActivated: ZaloClient.resendFailedText(root.msgId, root.text)
+                    onLinkActivated: root.resendRequested()
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     color: Theme.badgeRed

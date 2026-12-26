@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Lighter Chat List:** profile pictures, icons, unread counts, menu rows, message times and the rows of the chat list are now drawn directly, so the window uses about 3 to 5 MB less memory. They look the same as before.
+- **Lighter Windows:** text messages, the rows of the chat list, contacts and group members, menu rows, buttons, switches and check boxes are now drawn directly instead of being built from many small parts. An open chat has about a third fewer parts, so it needs less memory, and message rows are ready in about half the time. They look the same as before. Loading placeholders are also built only while something is loading.
 
 ## [1.7.3] - 2026-12-25
 

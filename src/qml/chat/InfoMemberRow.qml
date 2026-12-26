@@ -1,9 +1,8 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Layouts
 import Zalos
 
-Rectangle {
+PersonRowItem {
     id: memberRow
     required property string memberId
     required property string memberName
@@ -14,48 +13,43 @@ Rectangle {
     property string menuOpenFor: ""
     readonly property bool canManage: !memberRow.memberIsMe
         && (memberRow.myRole === "owner" || (memberRow.myRole === "admin" && memberRow.memberRole === "member"))
+    readonly property bool menuShown: memberRow.canManage
+        && (memberHover.hovered || (memberRow.menuOpenFor !== "" && memberRow.menuOpenFor === memberRow.memberId))
     signal menuRequested(Item anchor)
 
-    height: Math.max(Theme.dp(44), memberRowLayout.implicitHeight + Theme.dp(8))
+    height: Math.max(Theme.dp(44), memberRow.contentHeight + Theme.dp(8))
     radius: Theme.dp(6)
-    color: memberHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+    leftInset: Theme.dp(4)
+    rightInset: Theme.dp(4)
+    itemSpacing: Theme.dp(8)
+    lineSpacing: 0
+    avatarUrl: memberRow.memberAvatar
+    personName: memberRow.memberName
+    title: (memberRow.memberName !== "" ? memberRow.memberName : I18n.t("Đang tải tên…", "Loading name…"))
+           + (memberRow.memberIsMe ? I18n.t(" (Bạn)", " (You)") : "")
+    titleColor: memberRow.memberName !== "" ? ThemeManager.textColor : ThemeManager.secondaryTextColor
+    detail: memberRow.memberRole === "owner" ? I18n.t("Trưởng nhóm", "Owner")
+              : (memberRow.memberRole !== "member" ? I18n.t("Phó nhóm", "Deputy") : "")
+    detailColor: Theme.zaloBlue
+    detailPixelSize: Theme.fontCaption
+    highlighted: memberHover.hovered
+    trailingWidth: memberRow.menuShown ? Theme.dp(26) : 0
+    onClicked: if (!memberRow.memberIsMe) ZaloClient.viewProfile(memberRow.memberId)
+
+    Accessible.role: Accessible.ListItem
+    Accessible.name: memberRow.title
+
     HoverHandler { id: memberHover }
 
-    RowLayout {
-        id: memberRowLayout
-        anchors.fill: parent
-        anchors.leftMargin: Theme.dp(4)
+    Loader {
+        active: memberRow.menuShown
+        anchors.right: memberRow.right
         anchors.rightMargin: Theme.dp(4)
-        spacing: Theme.dp(8)
-        ZAvatar {
-            objectName: "infoMemberAvatar"
-            size: 32
-            avatarUrl: memberRow.memberAvatar
-            name: memberRow.memberName
-            showStatusDot: false
-        }
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 0
-            ZText {
-                Layout.fillWidth: true
-                text: (memberRow.memberName !== "" ? memberRow.memberName : I18n.t("Đang tải tên…", "Loading name…"))
-                      + (memberRow.memberIsMe ? I18n.t(" (Bạn)", " (You)") : "")
-                elide: Text.ElideRight
-                color: memberRow.memberName !== "" ? ThemeManager.textColor : ThemeManager.secondaryTextColor
-            }
-            ZText {
-                visible: memberRow.memberRole !== "member"
-                text: memberRow.memberRole === "owner" ? I18n.t("Trưởng nhóm", "Owner") : I18n.t("Phó nhóm", "Deputy")
-                font.pixelSize: Theme.fontCaption
-                color: Theme.zaloBlue
-            }
-        }
-        ZIconButton {
+        anchors.verticalCenter: memberRow.verticalCenter
+        sourceComponent: ZIconButton {
             id: moreBtn
-            visible: memberRow.canManage && (memberHover.hovered || (memberRow.menuOpenFor !== "" && memberRow.menuOpenFor === memberRow.memberId))
-            Layout.preferredWidth: Theme.dp(26)
-            Layout.preferredHeight: Theme.dp(26)
+            width: Theme.dp(26)
+            height: Theme.dp(26)
             iconName: "more_horiz"
             iconSize: 16
             iconColor: ThemeManager.secondaryTextColor
@@ -63,12 +57,5 @@ Rectangle {
             pressedScale: 1.0
             onClicked: memberRow.menuRequested(moreBtn)
         }
-    }
-
-    MouseArea {
-        anchors.fill: parent
-        z: -1
-        cursorShape: Qt.PointingHandCursor
-        onClicked: if (!memberRow.memberIsMe) ZaloClient.viewProfile(memberRow.memberId)
     }
 }

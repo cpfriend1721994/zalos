@@ -236,7 +236,7 @@ Rectangle {
                     tooltipDelay: 0
                     pressTint: false
                     hoverScale: 1.08
-                    Behavior on color { ColorAnimation { duration: 140 } }
+                    fadeDuration: 140
                     onClicked: root.notificationCenterOpen = true
                     Rectangle {
                         id: notificationsUnseenDot
@@ -1043,10 +1043,10 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
-            ZSkeletonRows {
-                objectName: "conversationsSkeleton"
+            Loader {
                 anchors.fill: parent
-                visible: ZaloClient.isSyncing
+                active: ZaloClient.isSyncing
+                sourceComponent: ZSkeletonRows { objectName: "conversationsSkeleton" }
             }
 
             ColumnLayout {

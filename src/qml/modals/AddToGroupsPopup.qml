@@ -78,15 +78,10 @@ ZPopup {
                 memberAvatars: ZaloClient.groupComposite(groupRow.groupId, groupRow.groupMemberCount)
                 horizontalInset: 6
                 itemSpacing: 10
+                note: groupRow.groupIsMember ? I18n.t("Đã tham gia", "Member") : ""
                 onToggled: {
                     if (groupRow.groupIsMember) return;
                     picker.toggleId(groupRow.groupId);
-                }
-                ZText {
-                    visible: groupRow.groupIsMember
-                    text: I18n.t("Đã tham gia", "Member")
-                    font.pixelSize: Theme.fontCaption
-                    color: ThemeManager.secondaryTextColor
                 }
             }
 

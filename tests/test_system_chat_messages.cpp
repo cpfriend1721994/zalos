@@ -1846,6 +1846,7 @@ private slots:
         ThemeManager themeMgr;
         QQuickWindow window;
         window.resize(400, 200);
+        window.setColor(QColor(0x40, 0x60, 0x80));
         Zalos::Core::Platform::MenuRowItem row;
         row.setParentItem(window.contentItem());
         row.setIcon(QStringLiteral("pin"));
@@ -1904,6 +1905,318 @@ private slots:
         QTest::qWait(200);
         QVERIFY(inked(inside) > 200 * 30);
         QCOMPARE(inked(corner), 0);
+    }
+
+    void testDrawnMessagesAnswerTheMouse() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("[Bb]inding loop|TypeError|ReferenceError")));
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        QVector<MessageItem> items;
+        const auto add = [&items](const QString& text, bool mine) -> MessageItem& {
+            MessageItem m;
+            m.id = QString::number(78000 + items.size());
+            m.cliMsgId = m.id;
+            m.ts = 1760000000000 + items.size() * 400000;
+            m.timeStr = QStringLiteral("10:00");
+            m.text = text;
+            m.isMine = mine;
+            m.senderId = mine ? QStringLiteral("u-me") : QStringLiteral("u-peer");
+            m.senderName = mine ? QString() : QStringLiteral("Người mẫu");
+            m.status = mine ? QStringLiteral("sent") : QString();
+            items.append(m);
+            return items.last();
+        };
+        add(QStringLiteral("Dòng chữ mẫu"), false);
+        MessageItem& quoted = add(QStringLiteral("Trả lời"), false);
+        quoted.quoteMsgId = QStringLiteral("78000");
+        quoted.quoteSender = QStringLiteral("Người mẫu");
+        quoted.quoteText = QStringLiteral("Dòng chữ mẫu");
+        add(QStringLiteral("https://example.invalid/duong-dan"), false);
+        MessageItem& recalled = add(QStringLiteral("Đã gỡ"), true);
+        recalled.isRecalled = true;
+        recalled.extra.insert(QStringLiteral("recall"), QStringLiteral("undo"));
+        add(QStringLiteral("Tin của tôi"), true);
+        client.messageModel()->mergeMessages(QStringLiteral("g-mouse"), items);
+        ConversationItem group;
+        group.id = QStringLiteral("g-mouse");
+        group.name = QStringLiteral("Nhóm mẫu");
+        group.isGroup = true;
+        client.conversationModel()->setConversations({group});
+        client.selectConversation(QStringLiteral("g-mouse"), QStringLiteral("Nhóm mẫu"), QString());
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1100, 1000);
+        TestSupport::waitForUiSettled(window, 600);
+        auto* list = window->findChild<QQuickItem*>(QStringLiteral("messageList"));
+        QVERIFY(list != nullptr);
+        const auto rowOf = [list](int id) -> QQuickItem* {
+            for (QQuickItem* row : list->property("contentItem").value<QQuickItem*>()->childItems())
+                if (row->property("msgId").toString() == QString::number(id)) return row;
+            return nullptr;
+        };
+        const auto findIn = [](QQuickItem* top, const auto& matches) -> QQuickItem* {
+            QList<QQuickItem*> queue{top};
+            while (!queue.isEmpty()) {
+                QQuickItem* item = queue.takeFirst();
+                if (matches(item)) return item;
+                queue.append(item->childItems());
+            }
+            return nullptr;
+        };
+        const auto named = [&](QQuickItem* row, const QString& name) {
+            return findIn(row, [&](QQuickItem* item) { return item->objectName() == name; });
+        };
+        for (int id = 78000; id < 78005; ++id) QVERIFY(rowOf(id) && rowOf(id)->property("drawn").toBool());
+        const auto spot = [](QQuickItem* row, const char* box, QPointF inside) {
+            return row->mapToScene(row->property(box).toRectF().topLeft() + inside).toPoint();
+        };
+
+        QQuickItem* first = rowOf(78000);
+        QSignalSpy author(first, SIGNAL(authorClicked()));
+        QTest::mouseClick(window, Qt::LeftButton, {}, first->mapToScene(QPointF(32, first->property("bubbleBox").toRectF().y())).toPoint());
+        QTRY_COMPARE(author.count(), 1);
+        QTest::keyClick(window, Qt::Key_Escape);
+        client.ui()->setShowUserProfileModal(false);
+        TestSupport::waitForUiSettled(window, 300);
+        QTest::mouseClick(window, Qt::LeftButton, {}, spot(first, "bubbleBox", QPointF(6, -10)));
+        QTRY_COMPARE(author.count(), 2);
+        client.ui()->setShowUserProfileModal(false);
+        TestSupport::waitForUiSettled(window, 300);
+
+        QTest::mouseMove(window, spot(first, "textBox", QPointF(10, 8)));
+        QTRY_COMPARE(first->cursor().shape(), Qt::IBeamCursor);
+        QTRY_VERIFY(named(first, QStringLiteral("messageActions")) != nullptr);
+        QQuickItem* actions = named(first, QStringLiteral("messageActions"));
+        const QRectF bubble = first->mapRectToScene(first->property("bubbleBox").toRectF());
+        QVERIFY(actions->mapToScene(QPointF()).x() >= bubble.right());
+        QTest::mouseMove(window, spot(rowOf(78004), "textBox", QPointF(10, 8)));
+        QTRY_VERIFY(named(first, QStringLiteral("messageActions")) == nullptr);
+        QTRY_VERIFY(named(rowOf(78004), QStringLiteral("messageActions")) != nullptr);
+        actions = named(rowOf(78004), QStringLiteral("messageActions"));
+        QVERIFY(actions->mapToScene(QPointF(actions->width(), 0)).x()
+                <= rowOf(78004)->mapRectToScene(rowOf(78004)->property("bubbleBox").toRectF()).left());
+
+        QTest::mouseMove(window, spot(rowOf(78002), "footerBox", QPointF(4, 6)));
+        QTRY_VERIFY(rowOf(78002)->property("timeHovered").toBool());
+
+        QTest::mouseDClick(window, Qt::LeftButton, {}, spot(first, "textBox", QPointF(10, 8)));
+        QTRY_VERIFY(first->property("bodyHidden").toBool());
+        QQuickItem* edit = findIn(first, [](QQuickItem* item) { return item->inherits("QQuickTextEdit"); });
+        QVERIFY(edit != nullptr);
+        QCOMPARE(edit->property("text").toString(), QStringLiteral("Dòng chữ mẫu"));
+        QCOMPARE(edit->mapToScene(QPointF()), first->mapToScene(first->property("textBox").toRectF().topLeft()));
+        auto* composer = window->findChild<QQuickItem*>(QStringLiteral("composerFlick"));
+        QVERIFY(composer != nullptr);
+        QTest::mouseClick(window, Qt::LeftButton, {}, composer->mapToScene(QPointF(composer->width() / 2, composer->height() / 2)).toPoint());
+        QTRY_VERIFY(!first->property("bodyHidden").toBool());
+
+        QQuickItem* gone = rowOf(78003);
+        QSignalSpy goneMenu(gone, SIGNAL(menuClicked(double,double)));
+        QTest::mouseClick(window, Qt::RightButton, {}, spot(gone, "textBox", QPointF(10, 8)));
+        QTest::mouseDClick(window, Qt::LeftButton, {}, spot(gone, "textBox", QPointF(10, 8)));
+        TestSupport::waitForUiSettled(window, 200);
+        QCOMPARE(goneMenu.count(), 0);
+        QVERIFY(!gone->property("bodyHidden").toBool());
+
+        QQuickItem* linked = rowOf(78002);
+        client.setLoggedInForTesting(true);
+        QTest::mouseMove(window, spot(linked, "textBox", QPointF(20, 8)));
+        QTRY_COMPARE(linked->cursor().shape(), Qt::PointingHandCursor);
+        QSignalSpy link(linked, SIGNAL(linkClicked(QString)));
+        QTest::mousePress(window, Qt::LeftButton, {}, spot(linked, "textBox", QPointF(20, 8)));
+        QTest::mouseRelease(window, Qt::LeftButton, {}, spot(linked, "bubbleBox", QPointF(2, 2)));
+        QCOMPARE(link.count(), 0);
+
+        QQuickItem* reply = rowOf(78001);
+        QSignalSpy quote(reply, SIGNAL(quoteClicked()));
+        QTest::mouseClick(window, Qt::LeftButton, {}, spot(reply, "textBox", QPointF(10, -20)));
+        QTRY_COMPARE(quote.count(), 1);
+
+        QSignalSpy menu(first, SIGNAL(menuClicked(double,double)));
+        QTest::mouseClick(window, Qt::RightButton, {}, spot(first, "textBox", QPointF(10, 8)));
+        QTRY_COMPARE(menu.count(), 1);
+        QTest::keyClick(window, Qt::Key_Escape);
+    }
+
+    void testDrawnMessagesMatchTheQmlRows() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("ChatMessageRow|ChatMessageStatusRow|ChatMessageActions|ChatMessageReactions|inding loop")));
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        const QString longText = QStringLiteral("Tin dài hơn một chút để chữ phải xuống dòng, vì bong bóng chỉ rộng tới một mức nhất định rồi thôi, nên dòng thứ hai sẽ xuất hiện ở đây.");
+        const auto thread = [&](const QString& conv, bool group) {
+            QVector<MessageItem> items;
+            const auto add = [&](const QString& text, bool mine) -> MessageItem& {
+                MessageItem m;
+                m.id = conv + QString::number(100 + items.size());
+                m.cliMsgId = m.id;
+                m.ts = 1760000000000 + items.size() * 20000 + (items.size() / 5) * 3600000LL;
+                m.timeStr = QStringLiteral("10:%1").arg(10 + items.size());
+                m.text = text;
+                m.isMine = mine;
+                m.senderId = mine ? QStringLiteral("u-me") : QStringLiteral("u-1");
+                m.senderName = mine ? QString() : QStringLiteral("Người mẫu");
+                m.status = mine ? QStringLiteral("sent") : QString();
+                items.append(m);
+                return items.last();
+            };
+            add(QStringLiteral("Chào"), false);
+            add(longText, false);
+            add(QStringLiteral("Ngắn\ndòng hai dài hơn dòng một\n\ndòng bốn"), false);
+            add(longText, true);
+            add(QStringLiteral("Ừ"), true);
+            add(QStringLiteral("Xem https://example.invalid/duong-dan và ") + longText, false);
+            add(QStringLiteral("Vui quá 😀 đi thôi 👍"), false);
+            add(QStringLiteral("😀"), false);
+            add(QStringLiteral("😀👍"), true);
+            MessageItem& bold = add(QStringLiteral("Chữ đậm và chữ đỏ trong cùng một tin"), true);
+            bold.extra.insert(QStringLiteral("styles"), QVariantList{QVariantMap{{"start", 0}, {"len", 7}, {"st", "b"}},
+                                                                    QVariantMap{{"start", 11}, {"len", 6}, {"st", "c_db342e,i"}}});
+            MessageItem& quoted = add(QStringLiteral("Trả lời"), false);
+            quoted.quoteMsgId = conv + QStringLiteral("100");
+            quoted.quoteSender = QStringLiteral("Người mẫu");
+            quoted.quoteText = QStringLiteral("Chào");
+            MessageItem& longQuote = add(longText, true);
+            longQuote.quoteMsgId = conv + QStringLiteral("101");
+            longQuote.quoteSender = QStringLiteral("Người mẫu có một cái tên rất dài");
+            longQuote.quoteText = longText + longText;
+            MessageItem& lines = add(QStringLiteral("Trích nhiều dòng"), true);
+            lines.quoteMsgId = conv + QStringLiteral("102");
+            lines.quoteSender = QStringLiteral("Bạn");
+            lines.quoteText = QStringLiteral("một\nhai\nba");
+            MessageItem& recalled = add(QStringLiteral("Đã gỡ"), false);
+            recalled.isRecalled = true;
+            recalled.extra.insert(QStringLiteral("recall"), QStringLiteral("undo"));
+            MessageItem& liked = add(QStringLiteral("Được thả tim"), false);
+            liked.reaction = QStringLiteral("❤ 2");
+            MessageItem& likedMine = add(QStringLiteral("Tôi cũng được thả tim"), true);
+            likedMine.reaction = QStringLiteral("👍 1");
+            add(QStringLiteral("Tin bị lỗi"), true).status = QStringLiteral("failed");
+            MessageItem& last = add(QStringLiteral("Tin cuối"), true);
+            last.status = QStringLiteral("seen");
+            if (group) {
+                for (int i = 0; i < 7; ++i) {
+                    items[items.size() - 3].seenUids.append(QStringLiteral("u-%1").arg(i + 1));
+                    last.seenUids.append(QStringLiteral("u-%1").arg(i + 1));
+                }
+            }
+            client.messageModel()->mergeMessages(conv, items);
+        };
+        ConversationItem group;
+        group.id = QStringLiteral("g-draw");
+        group.name = QStringLiteral("Nhóm mẫu");
+        group.isGroup = true;
+        client.conversationModel()->setConversations({group});
+        thread(QStringLiteral("g-draw"), true);
+        thread(QStringLiteral("u-1"), false);
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        client.selectConversation(QStringLiteral("g-draw"), QStringLiteral("Nhóm mẫu"), QString());
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1200, 1050);
+        TestSupport::waitForUiSettled(window, 600);
+        QVERIFY(client.currentConversationIsGroup());
+        auto* list = window->findChild<QQuickItem*>(QStringLiteral("messageList"));
+        QVERIFY(list != nullptr);
+        QTest::mouseMove(window, QPoint(2, 2));
+
+        const auto rows = [&] {
+            QMap<QString, QQuickItem*> found;
+            for (QQuickItem* row : list->property("contentItem").value<QQuickItem*>()->childItems())
+                if (row->objectName() == QLatin1String("messageRow")) found.insert(row->property("msgId").toString(), row);
+            return found;
+        };
+        QStringList differences;
+        int compared = 0;
+        const auto capture = [&](bool drawn, int place, QMap<QString, QRectF>* boxes) {
+            for (QQuickItem* row : rows()) row->setProperty("drawingAllowed", drawn);
+            QTest::qWait(100);
+            if (place == 1) QMetaObject::invokeMethod(list, "positionViewAtIndex", Q_ARG(int, list->property("count").toInt() / 2), Q_ARG(int, 1));
+            else QMetaObject::invokeMethod(list, place == 2 ? "positionViewAtEnd" : "positionViewAtBeginning");
+            QTest::qWait(600);
+            const auto all = rows();
+            for (auto it = all.cbegin(); it != all.cend(); ++it)
+                if (it.value()->property("drawn").toBool() == drawn) boxes->insert(it.key(), it.value()->mapRectToScene(it.value()->boundingRect()));
+            return window->grabWindow().convertToFormat(QImage::Format_RGB32);
+        };
+        const auto compareAll = [&](const QString& what) {
+            TestSupport::waitForUiSettled(window, 300);
+            list->setProperty("cacheBuffer", 20000);
+            TestSupport::waitForUiSettled(window, 300);
+            const QRectF view = list->mapRectToScene(list->boundingRect()).adjusted(0.0, 44.0, 0.0, 0.0);
+            QSet<QString> seen;
+            for (const int place : {2, 0, 1}) {
+                if (place == 1 && seen.size() >= 17) break;
+                QMap<QString, QRectF> plainBoxes;
+                QMap<QString, QRectF> drawnBoxes;
+                const QImage plain = capture(false, place, &plainBoxes);
+                const QImage drawn = capture(true, place, &drawnBoxes);
+                for (auto it = plainBoxes.cbegin(); it != plainBoxes.cend(); ++it) {
+                    const QString tag = what + QLatin1Char('_') + it.key();
+                    if (!drawnBoxes.contains(it.key()) || drawnBoxes.value(it.key()) != it.value()) {
+                        const QRectF box = drawnBoxes.value(it.key());
+                        differences << QStringLiteral("%1 box %2+%3 / %4+%5").arg(tag).arg(it->y()).arg(it->height()).arg(box.y()).arg(box.height());
+                        continue;
+                    }
+                    if (!view.contains(it.value())) continue;
+                    seen.insert(it.key());
+                    int off = 0;
+                    const QRect area = it->toRect();
+                    for (int y = area.top(); y <= area.bottom(); ++y) {
+                        const auto* a = reinterpret_cast<const QRgb*>(plain.constScanLine(y));
+                        const auto* b = reinterpret_cast<const QRgb*>(drawn.constScanLine(y));
+                        for (int x = area.left(); x <= area.right(); ++x) {
+                            const int far = qMax(qAbs(qRed(a[x]) - qRed(b[x])), qMax(qAbs(qGreen(a[x]) - qGreen(b[x])), qAbs(qBlue(a[x]) - qBlue(b[x]))));
+                            off += far > 24 ? 1 : 0;
+                        }
+                    }
+                    if (off <= 32) continue;
+                    plain.copy(area).save(QStringLiteral(ZALOS_BUILD_DIR "/ui_row_%1_qml.png").arg(tag));
+                    drawn.copy(area).save(QStringLiteral(ZALOS_BUILD_DIR "/ui_row_%1_drawn.png").arg(tag));
+                    differences << QStringLiteral("%1 pixels %2 at %3,%4 height %5").arg(tag).arg(off).arg(area.x()).arg(area.y()).arg(area.height());
+                }
+            }
+            compared += int(seen.size());
+            if (seen.size() < 17) differences << QStringLiteral("%1 only %2 rows").arg(what).arg(seen.size());
+        };
+        compareAll(QStringLiteral("group"));
+        themeMgr.setDarkMode(true);
+        compareAll(QStringLiteral("dark"));
+        themeMgr.setDarkMode(false);
+        window->resize(1037, 1050);
+        compareAll(QStringLiteral("narrow"));
+        themeMgr.setInterfaceScalePercent(125);
+        window->resize(1398, 1050);
+        compareAll(QStringLiteral("large"));
+        window->resize(1200, 1050);
+        themeMgr.setInterfaceScalePercent(100);
+        client.selectConversation(QStringLiteral("u-1"), QStringLiteral("Người mẫu"), QString());
+        compareAll(QStringLiteral("direct"));
+        client.settings()->setOwnMessageSide(QStringLiteral("left"));
+        compareAll(QStringLiteral("left"));
+        client.settings()->setOwnMessageSide(QStringLiteral("right"));
+        QVERIFY2(differences.isEmpty(), qPrintable(QStringLiteral("%1 of %2 differ:\n").arg(differences.size()).arg(compared) + differences.join(QLatin1Char('\n'))));
+        QVERIFY(compared >= 102);
     }
 };
 

@@ -11,6 +11,7 @@ class QQuickItem;
 class QQuickWindow;
 class QSGImageNode;
 class QSGNode;
+class QSGTextNode;
 
 namespace Zalos::Core::Platform::ScenePaint {
 
@@ -46,7 +47,9 @@ int dp(int px);
 int fontPx(int basePx, int minimumPx);
 QFont uiFont(int pixelSize, QFont::Weight weight = QFont::Normal);
 qreal pixelRatio(const QQuickItem* item);
+bool nativeText();
 QPointF centered(const QRectF& area, const QSizeF& size);
+QColor blend(const QColor& from, const QColor& to, qreal progress);
 
 QImage iconImage(const QString& name, const QColor& color, bool filled, int sizePx);
 QImage dotImage(const QColor& ring, const QColor& fill, int innerPermille, int sizePx);
@@ -54,7 +57,8 @@ QImage boxImage(const QSizeF& size, const BoxStyle& style, qreal dpr);
 
 QSGImageNode* addImage(QSGNode* parent, QQuickWindow* window, const QImage& image, const QRectF& rect);
 void addBox(QSGNode* parent, QQuickWindow* window, const QRectF& rect, const BoxStyle& style, qreal dpr);
-void addIcon(QSGNode* parent, QQuickWindow* window, const QString& name, const QColor& color, const QRectF& rect, qreal dpr);
+void addIcon(QSGNode* parent, QQuickWindow* window, const QString& name, const QColor& color, const QRectF& rect, qreal dpr, bool filled = true);
+QSGTextNode* createTextNode(QQuickWindow* window, const QColor& color);
 void addText(QSGNode* parent, QQuickWindow* window, const TextLine& line, const QPointF& position, const QColor& color);
 
 }
