@@ -274,6 +274,16 @@ signals:
     void unreadMarkerChanged(int row);
 
 private:
+    struct MergeBatch;
+    void noteTimeChange(MergeBatch& batch, int row);
+    void settleTime(MergeBatch& batch, int row, qint64 oldTs, bool wasProvisional);
+    void enrichKnownRow(MergeBatch& batch, int row, const MessageItem& incoming);
+    void replaceRow(MergeBatch& batch, int row, const MessageItem& incoming);
+    static void addRow(MergeBatch& batch, const MessageItem& incoming);
+    void showMerged(MergeBatch& batch);
+    void prependRows(QVector<MessageItem> sorted, int count);
+    void appendRows(QVector<MessageItem> added);
+    void resetRows(QVector<MessageItem> sorted);
     QVector<MessageItem>& threadFor(const QString& convId);
     void recomputeLastMineRow();
     void rebuildActiveIndex();

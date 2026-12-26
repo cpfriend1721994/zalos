@@ -97,6 +97,8 @@ class FileStateView; class ChatController; class NotificationCenterModel;
 }
 namespace Zalos::Core::Sync { class MobileHistorySync; }
 namespace Zalos::Core::Network {
+
+struct IncomingBatch;
 class AppPreferences; class BankAccounts; class FileTransfers; class FriendRequests; class MediaSaver; class PollBoard; class GifLibrary; class LinkedDevices; class ReminderBoard; class ZaloApiClient; class GroupAdmin; class LabelManager; class StickerStore; class PinBoard; class HiddenChats;
 class BusinessTools; class BankDirectory; class MessageTranslator; class UpdateController;
 class PeopleFinder; class BlockedUsers; class ReadState; class ReactionBoard; class MessageRemoval;
@@ -997,6 +999,18 @@ private:
     void resolveUnknownUsers();
     QSet<QString> ingestMiniProfiles(const QJsonValue& data);
     void handleIncomingMessages(const QJsonArray& messages, bool isGroup, bool isOld);
+    void ingestMessage(IncomingBatch& batch, const QJsonObject& msg);
+    QString refuseIncoming(IncomingBatch& batch, const QString& threadId, Models::MessageItem* item, QString* preview);
+    void attachPoll(const IncomingBatch& batch, const QString& threadId, Models::MessageItem* item);
+    void recordIncoming(const IncomingBatch& batch, const QString& threadId, const Models::MessageItem& item, const QString& preview,
+                        bool fresh, bool quiet);
+    void queueNotice(IncomingBatch& batch, const QString& threadId, const Models::MessageItem& item, const QString& preview);
+    void announceIncoming(const IncomingBatch& batch);
+    void saveColdThreads(const IncomingBatch& batch);
+    void mergeResidentThread(const IncomingBatch& batch, const QString& threadId, const QVector<Models::MessageItem>& items);
+    void keepMergedBankCard(const QString& threadId, Models::MessageItem* item, QJsonObject* raw);
+    void keepMergedStyles(const QString& threadId, Models::MessageItem* item, QJsonObject* raw);
+    void applyRecalls(const IncomingBatch& batch);
     Models::MessageItem toMessageItem(const QJsonObject& msg, bool isGroup, QString* threadId, QString* preview) const;
     static bool isQuietMessageType(const QString& msgType);
     void ensureConversation(const QString& threadId, bool isGroup);

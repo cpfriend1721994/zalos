@@ -8,6 +8,7 @@
 #include "models/conversation_model.h"
 #include "models/selection_set.h"
 #include "models/message_model.h"
+#include "models/message_merge.h"
 #include "models/contact_model.h"
 #include "base/dense_hash.h"
 #include "base/text_fold.h"
@@ -381,6 +382,97 @@ private slots:
         QCOMPARE(model.rowCount(), 2);
         QVERIFY(model.contains("t", "9200"));
         QVERIFY(!model.contains("t", "1700000000200"));
+    }
+
+    void testLocalEchoRowFindsTheCopyToReplace() {
+        const auto make = [](const QString& id, const QString& type, qint64 ts, const QString& account = QString()) {
+            MessageItem m;
+            m.id = id;
+            m.messageType = type;
+            m.ts = ts;
+            m.isMine = true;
+            if (!account.isEmpty()) m.extra.insert("accountNumber", account);
+            return m;
+        };
+        const qint64 t0 = 1700000000000;
+        const QVector<MessageItem> stored{make("local-call-1", "call", t0 - 200000), make("local-bank-1", "bankcard", t0 - 1000, "111"),
+                                          make("local-bank-2", "bankcard", t0 + 5000, "222")};
+        const QVector<MessageItem> added{make("gcall-start-1", "call", t0)};
+        const MergeRows rows(stored, added);
+        QCOMPARE(rows.count(), 4);
+        QCOMPARE(rows.at(3).id, QStringLiteral("gcall-start-1"));
+
+        QCOMPARE(localEchoRow(rows, make("9001", "call", t0 + 120000)), 3);
+        QCOMPARE(localEchoRow(rows, make("9001", "call", t0 + 120001)), -1);
+        QCOMPARE(localEchoRow(rows, make("gcall-9", "call", t0)), -1);
+        QCOMPARE(localEchoRow(rows, make("local-call-9", "call", t0)), -1);
+        QCOMPARE(localEchoRow(rows, make("9002", "bankcard", t0, "222")), 2);
+        QCOMPARE(localEchoRow(rows, make("9002", "bankcard", t0)), 1);
+        MessageItem spelled = make("9003", "text", t0);
+        spelled.text = QStringLiteral("ACB 222");
+        QCOMPARE(localEchoRow(rows, spelled), 2);
+        spelled.isMine = false;
+        QCOMPARE(localEchoRow(rows, spelled), -1);
+        QCOMPARE(localEchoRow(rows, make("9004", "bankcard", t0 + 400000)), -1);
+    }
+
+    void testMergedMessageKeepsWhatIsKnown() {
+        MessageItem known;
+        known.id = "local-1";
+        known.text = "fixture";
+        known.status = "seen";
+        known.reaction = "x";
+        known.ts = 10;
+        known.tsOrigin = TsOrigin::Server;
+        known.seenUids = {"u1", "u2"};
+        known.mentions = {{"u1", 0, 3}};
+        known.extra = {{"animatedUrl", "https://fixture.invalid/a.gif"}, {"styles", QVariantList{1}}};
+        MessageItem fresh;
+        fresh.id = "9001";
+        fresh.text = "fixture";
+        fresh.status = "sent";
+        fresh.ts = 5;
+        fresh.seenUids = {"u2", "u3"};
+
+        MessageItem merged = mergedMessage(known, fresh);
+        QCOMPARE(merged.id, QStringLiteral("9001"));
+        QCOMPARE(merged.status, QStringLiteral("seen"));
+        QCOMPARE(merged.reaction, QStringLiteral("x"));
+        QCOMPARE(merged.ts, 10);
+        QCOMPARE(merged.seenUids, (QStringList{"u2", "u3", "u1"}));
+        QCOMPARE(merged.mentions, known.mentions);
+        QVERIFY(sameRichInput(merged, known));
+        QCOMPARE(merged.extra.value("animatedUrl"), known.extra.value("animatedUrl"));
+
+        fresh.status.clear();
+        QCOMPARE(mergedMessage(known, fresh).status, QStringLiteral("sent"));
+        known.id = "9001";
+        QCOMPARE(mergedMessage(known, fresh).status, QStringLiteral("seen"));
+        fresh.text = "changed";
+        merged = mergedMessage(known, fresh);
+        QVERIFY(merged.mentions.isEmpty());
+        QVERIFY(!sameRichInput(merged, known));
+        known.isRecalled = true;
+        merged = mergedMessage(known, fresh);
+        QVERIFY(merged.isRecalled);
+        QCOMPARE(merged.text, QStringLiteral("fixture"));
+    }
+
+    void testMergeOrderHelpers() {
+        const auto row = [](const QString& id, qint64 ts) {
+            MessageItem m;
+            m.id = id;
+            m.ts = ts;
+            return m;
+        };
+        const QVector<MessageItem> rows{row("a", 1), row("b", 2)};
+        QVERIFY(continuesInOrder(rows, {row("c", 2), row("d", 3)}));
+        QVERIFY(!continuesInOrder(rows, {row("c", 1)}));
+        QVERIFY(!continuesInOrder(rows, {row("c", 4), row("d", 3)}));
+        QVERIFY(continuesInOrder({}, {row("c", 1)}));
+        QVERIFY(sameIdsFrom(rows, {row("a", 1), row("b", 2), row("c", 3)}, 0));
+        QVERIFY(sameIdsFrom(rows, {row("z", 0), row("a", 1), row("b", 2)}, 1));
+        QVERIFY(!sameIdsFrom(rows, {row("a", 1), row("z", 1), row("b", 2)}, 0));
     }
 
     void testBankCardLocalEchoIsConfirmedNotDuplicated() {

@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Lighter Windows:** text messages, the rows of the chat list, contacts and group members, menu rows, buttons, switches and check boxes are now drawn directly instead of being built from many small parts. An open chat has about a third fewer parts, so it needs less memory, and message rows are ready in about half the time. They look the same as before. Loading placeholders are also built only while something is loading.
+- **Tidier Inside:** everything Zalos draws itself now shares one base, and the code that receives and sorts messages is split into small steps with their own tests. Nothing looks or works differently; it makes later fixes safer.
 
 ## [1.7.3] - 2026-12-25
 

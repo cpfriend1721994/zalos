@@ -426,6 +426,60 @@ private slots:
         QVERIFY(!store->rawMessage("88103").isEmpty());
     }
 
+    void testIncomingBatchDecisions() {
+        const auto undo = [](const QString& type, const QString& from, const QString& target) {
+            return QJsonObject{{"msgId", "9100"}, {"msgType", type}, {"uidFrom", from}, {"idTo", "u-to"}, {"ts", "77"},
+                               {"content", QJsonObject{{"globalMsgId", target}, {"deleteMsg", 1}}}};
+        };
+        const QJsonArray messages{undo("chat.undo", "u-peer", "9001"), QJsonObject{{"msgId", "9002"}, {"msgType", "webchat"}, {"content", "fixture"}},
+                                  undo("chat.delete.everyone", "0", "9003")};
+        const IncomingRecalls direct = recallsIn(messages, false, "u-me", {"deleted", "recalled"});
+        QCOMPARE(direct.carriers, (QVector<bool>{true, false, true}));
+        QCOMPARE(direct.byTarget.size(), 2);
+        const Recall theirs = direct.byTarget.value("9001");
+        QCOMPARE(theirs.thread, QStringLiteral("u-peer"));
+        QCOMPARE(theirs.actor, QStringLiteral("u-peer"));
+        QCOMPARE(theirs.kind, QStringLiteral("undo"));
+        QCOMPARE(theirs.placeholder, QStringLiteral("recalled"));
+        QCOMPARE(theirs.ts, 77);
+        const Recall mine = direct.byTarget.value("9003");
+        QCOMPARE(mine.thread, QStringLiteral("u-to"));
+        QCOMPARE(mine.actor, QStringLiteral("u-me"));
+        QCOMPARE(mine.kind, QStringLiteral("delete"));
+        QCOMPARE(mine.placeholder, QStringLiteral("deleted"));
+        QCOMPARE(recallsIn(messages, true, "u-me", {}).byTarget.value("9001").thread, QStringLiteral("u-to"));
+
+        QCOMPARE(numericMessageId("9001"), 9001ULL);
+        QCOMPARE(numericMessageId("local-1"), 0ULL);
+        MessageItem item;
+        item.id = "9001";
+        QVERIFY(!mentionsUser(item, "u-me"));
+        item.mentions = {{"u-me", 0, 3}};
+        QVERIFY(mentionsUser(item, "u-me"));
+        QVERIFY(!mentionsUser(item, "u-other"));
+        item.mentions = {{"-1", 0, 3}};
+        QVERIFY(mentionsUser(item, "u-other"));
+        QVERIFY(!mentionsUser(item, QString()));
+
+        const auto plan = [](NoticeRules rules, NoticeScene scene) {
+            const NoticePlan p = noticePlan(rules, scene);
+            return (p.sound ? 1 : 0) + (p.popup ? 2 : 0);
+        };
+        QCOMPARE(plan({false, true, true}, {false, false, false}), 3);
+        QCOMPARE(plan({false, true, true}, {false, true, false}), 1);
+        QCOMPARE(plan({false, true, true}, {true, true, false}), 0);
+        QCOMPARE(plan({true, true, true}, {true, true, false}), 3);
+        QCOMPARE(plan({false, true, true}, {true, false, true}), 2);
+        QCOMPARE(plan({false, false, true}, {false, false, false}), 2);
+
+        QCOMPARE(noticeFor(item, "Fixture Group", true, "Sender", "hi").body, QStringLiteral("Sender: hi"));
+        QCOMPARE(noticeFor(item, "Fixture Group", true, "Sender", "hi").title, QStringLiteral("Fixture Group"));
+        QCOMPARE(noticeFor(item, QString(), false, "Sender", "hi").title, QStringLiteral("Sender"));
+        QCOMPARE(noticeFor(item, QString(), false, "Sender", "hi").body, QStringLiteral("hi"));
+        item.messageType = "system";
+        QCOMPARE(noticeFor(item, "Fixture Group", true, "Sender", "hi").body, QStringLiteral("hi"));
+    }
+
     void testUndoEventsAndAccountStates() {
         {
             ZaloOfflineStore owner;

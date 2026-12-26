@@ -4,6 +4,7 @@
 #include "base/image_failures.h"
 #include "base/media_caption.h"
 #include "base/notice_localizer.h"
+#include "models/message_merge.h"
 #include "models/zalo_icon_emoticons.h"
 
 #include <QScopeGuard>
@@ -44,6 +45,10 @@ constexpr qint64 kGroupBreakMs = 30 * 60 * 1000;
 QString emoticonHtml(const QString& text, int emojiPx);
 int itemJumboEmojiSize(const MessageItem& item);
 int scaledPx(int base, qreal scale);
+
+bool earlier(const MessageItem& a, const MessageItem& b) {
+    return a.ts < b.ts;
+}
 
 const QString& groupLayoutIdOf(const MessageItem& m) {
     if (!m.layoutIdCached) {
@@ -546,6 +551,107 @@ int MessageModel::activeRowOf(const QString& msgId) const {
     return denseValue(m_activeRowByCliId, msgId, -1);
 }
 
+struct MessageModel::MergeBatch {
+    QVector<MessageItem>& base;
+    const int baseSize;
+    const bool active;
+    StringMap<int>& byId;
+    StringMap<int>& byCliId;
+    QVector<MessageItem> added;
+    QVector<int> movedRows;
+    bool needSort{false};
+    bool baseMoved{false};
+
+    int count() const { return baseSize + int(added.size()); }
+    bool shown(int row) const { return active && row < baseSize; }
+    MessageItem& at(int row) { return row < baseSize ? base[row] : added[row - baseSize]; }
+    MergeRows rows() const { return {base, added}; }
+};
+
+void MessageModel::noteTimeChange(MergeBatch& batch, int row) {
+    const qint64 ts = batch.at(row).ts;
+    if (row < batch.baseSize) {
+        batch.movedRows.append(row);
+        if (batch.active) refreshTimeAround(row);
+    }
+    if ((row > 0 && ts < batch.at(row - 1).ts) || (row + 1 < batch.count() && ts > batch.at(row + 1).ts)) {
+        batch.needSort = true;
+        if (row < batch.baseSize) batch.baseMoved = true;
+    }
+}
+
+void MessageModel::settleTime(MergeBatch& batch, int row, qint64 oldTs, bool wasProvisional) {
+    const qint64 ts = batch.at(row).ts;
+    const QString timeStr = batch.at(row).timeStr;
+    for (int r = row + 1; wasProvisional && ts > oldTs && r < batch.count(); ++r) {
+        MessageItem& later = batch.at(r);
+        if (later.tsOrigin != TsOrigin::Provisional) break;
+        if (later.ts >= ts) continue;
+        later.adoptTime(ts, timeStr);
+        noteTimeChange(batch, r);
+    }
+    noteTimeChange(batch, row);
+}
+
+void MessageModel::enrichKnownRow(MergeBatch& batch, int row, const MessageItem& incoming) {
+    const QString key = QStringLiteral("animatedUrl");
+    MessageItem& known = batch.at(row);
+    const QString animated = incoming.extra.value(key).toString();
+    if (!animated.isEmpty() && known.extra.value(key).toString().isEmpty()) {
+        known.extra.insert(key, animated);
+        known.invalidateDerived();
+        if (batch.shown(row)) {
+            emit dataChanged(index(row), index(row), {ExtraRole, MediaRunRole});
+            refreshRunsAround(row);
+        }
+    }
+    if (!known.isMine || !incoming.isMine || incoming.ts <= 0 || incoming.tsOrigin <= known.tsOrigin) return;
+    if (incoming.tsOrigin != TsOrigin::Server && incoming.ts == known.ts) return;
+    const qint64 oldTs = known.ts;
+    const bool wasProvisional = known.tsOrigin == TsOrigin::Provisional;
+    known.tsOrigin = incoming.tsOrigin;
+    if (incoming.ts == oldTs) return;
+    known.adoptTime(incoming.ts, incoming.timeStr);
+    settleTime(batch, row, oldTs, wasProvisional);
+}
+
+void MessageModel::replaceRow(MergeBatch& batch, int row, const MessageItem& incoming) {
+    MessageItem& existing = batch.at(row);
+    MessageItem merged = mergedMessage(existing, incoming);
+    const QString oldId = existing.id;
+    const QString oldCliId = hasClientId(existing) ? existing.cliMsgId : QString();
+    const qint64 oldTs = existing.ts;
+    const bool wasProvisional = existing.tsOrigin == TsOrigin::Provisional;
+    const bool richInputChanged = !sameRichInput(merged, existing);
+    batch.byId.erase(oldId);
+    batch.byId.insert_or_assign(merged.id, row);
+    existing = std::move(merged);
+    existing.invalidateDerived();
+    if (batch.active) resetRunStarts(row);
+    if (batch.shown(row)) {
+        if (!oldCliId.isEmpty()) batch.byCliId.erase(oldCliId);
+        if (hasClientId(existing)) batch.byCliId.insert_or_assign(existing.cliMsgId, row);
+    }
+    if (richInputChanged) {
+        invalidateRichText(oldId);
+        invalidateRichText(existing.id);
+    }
+    if (batch.shown(row)) {
+        emit dataChanged(index(row), index(row));
+        refreshRunsAround(row);
+    }
+    if (existing.ts != oldTs) settleTime(batch, row, oldTs, wasProvisional);
+}
+
+void MessageModel::addRow(MergeBatch& batch, const MessageItem& incoming) {
+    const int row = batch.count();
+    batch.byId.insert_or_assign(incoming.id, row);
+    if (hasClientId(incoming)) batch.byCliId.insert_or_assign(incoming.cliMsgId, row);
+    if (row > 0 && incoming.ts < batch.rows().at(row - 1).ts) batch.needSort = true;
+    batch.added.append(incoming);
+    batch.added.last().invalidateDerived();
+}
+
 void MessageModel::mergeMessages(const QString& convId, const QVector<MessageItem>& items) {
     if (items.isEmpty()) return;
     const bool hasPoll = std::any_of(items.cbegin(), items.cend(),
@@ -553,347 +659,116 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
     const auto pollCards = qScopeGuard([this, hasPoll, &convId]() {
         if (hasPoll) refreshPollCards(convId);
     });
-    const bool isActive = !convId.isEmpty() && m_currentConvId == convId;
+    const bool active = !convId.isEmpty() && m_currentConvId == convId;
     QVector<MessageItem>& base = threadFor(convId);
-    const int baseSize = base.size();
-    QVector<MessageItem> appended;
-    auto at = [&](int i) -> MessageItem& { return i < baseSize ? base[i] : appended[i - baseSize]; };
-    StringMap<int> localById;
-    StringMap<int> localByCliId;
-    if (!isActive) {
-        localById.reserve(baseSize);
-        for (int i = 0; i < baseSize; ++i) {
-            const MessageItem& m = std::as_const(base)[i];
-            localById.insert_or_assign(m.id, i);
-            if (!m.cliMsgId.isEmpty() && m.cliMsgId != QLatin1String("0")) localByCliId.insert_or_assign(m.cliMsgId, i);
+    StringMap<int> storedById;
+    StringMap<int> storedByCliId;
+    if (!active) {
+        storedById.reserve(base.size());
+        for (int i = 0; i < base.size(); ++i) {
+            const MessageItem& m = base.at(i);
+            storedById.insert_or_assign(m.id, i);
+            if (hasClientId(m)) storedByCliId.insert_or_assign(m.cliMsgId, i);
         }
     }
-    StringMap<int>& byId = isActive ? m_activeRowById : localById;
-    StringMap<int>& byCliId = isActive ? m_activeRowByCliId : localByCliId;
-    bool needSort = false;
-    bool baseTsMoved = false;
-    QVector<int> tsChangedRows;
-    const auto noteTsChange = [&](int row) {
-        const int total = baseSize + int(appended.size());
-        const qint64 ts = at(row).ts;
-        if (row < baseSize) {
-            tsChangedRows.append(row);
-            if (isActive) refreshTimeAround(row);
-        }
-        if ((row > 0 && ts < at(row - 1).ts) || (row + 1 < total && ts > at(row + 1).ts)) {
-            needSort = true;
-            if (row < baseSize) baseTsMoved = true;
-        }
-    };
-    const auto settleTs = [&](int row, qint64 oldTs, bool wasProvisional) {
-        const int total = baseSize + int(appended.size());
-        const qint64 ts = at(row).ts;
-        const QString timeStr = at(row).timeStr;
-        for (int r = row + 1; wasProvisional && ts > oldTs && r < total; ++r) {
-            MessageItem& later = at(r);
-            if (later.tsOrigin != TsOrigin::Provisional) break;
-            if (later.ts >= ts) continue;
-            later.adoptTime(ts, timeStr);
-            noteTsChange(r);
-        }
-        noteTsChange(row);
-    };
-    for (const auto& m : items) {
+    MergeBatch batch{base, int(base.size()), active, active ? m_activeRowById : storedById, active ? m_activeRowByCliId : storedByCliId, {}, {}};
+    for (const MessageItem& m : items) {
         if (m.id.isEmpty()) continue;
-        if (const auto idIt = byId.find(m.id); idIt != byId.end()) {
-            const QString incomingAnim = m.extra.value(QStringLiteral("animatedUrl")).toString();
-            if (!incomingAnim.isEmpty()) {
-                const int idx = idIt->second;
-                MessageItem& existing = at(idx);
-                if (existing.extra.value(QStringLiteral("animatedUrl")).toString().isEmpty()) {
-                    existing.extra.insert(QStringLiteral("animatedUrl"), incomingAnim);
-                    existing.invalidateDerived();
-                    if (isActive && idx < baseSize) {
-                        emit dataChanged(index(idx), index(idx), {ExtraRole, MediaRunRole});
-                        refreshRunsAround(idx);
-                    }
-                }
-            }
-            MessageItem& known = at(idIt->second);
-            if (known.isMine && m.isMine && m.ts > 0 && m.tsOrigin > known.tsOrigin
-                && (m.tsOrigin == TsOrigin::Server || m.ts != known.ts)) {
-                const qint64 oldTs = known.ts;
-                const bool wasProvisional = known.tsOrigin == TsOrigin::Provisional;
-                known.tsOrigin = m.tsOrigin;
-                if (m.ts != oldTs) {
-                    known.adoptTime(m.ts, m.timeStr);
-                    settleTs(idIt->second, oldTs, wasProvisional);
-                }
-            }
+        if (const auto known = batch.byId.find(m.id); known != batch.byId.end()) {
+            enrichKnownRow(batch, known->second, m);
             continue;
         }
-        int existingIdx = -1;
-        if (!m.cliMsgId.isEmpty() && m.cliMsgId != QLatin1String("0")) {
-            if (const auto cliIt = byCliId.find(m.cliMsgId); cliIt != byCliId.end()) {
-                existingIdx = cliIt->second;
-            }
-        }
-        if (existingIdx < 0 && m.messageType == QLatin1String("call")
-            && !m.id.startsWith(QLatin1String("local-")) && !m.id.startsWith(QLatin1String("gcall-"))) {
-            const int total = baseSize + appended.size();
-            for (int i = total - 1; i >= 0; --i) {
-                const MessageItem& cand = at(i);
-                if (i < baseSize && cand.ts < m.ts - 120000) break;
-                if (cand.messageType == QLatin1String("call")
-                    && (cand.id.startsWith(QLatin1String("local-call-"))
-                        || cand.id.startsWith(QLatin1String("gcall-start-")))
-                    && qAbs(cand.ts - m.ts) <= 120000) {
-                    existingIdx = i;
-                    break;
-                }
-            }
-        }
-        if (existingIdx < 0 && m.isMine && !m.id.startsWith(QLatin1String("local-"))) {
-            const int total = baseSize + appended.size();
-            for (int i = total - 1; i >= 0; --i) {
-                const MessageItem& cand = at(i);
-                if (i < baseSize && cand.ts < m.ts - 300000) break;
-                if (cand.messageType != QLatin1String("bankcard") || !cand.id.startsWith(QLatin1String("local-"))
-                    || qAbs(cand.ts - m.ts) > 300000) continue;
-                const QString account = cand.extra.value(QStringLiteral("accountNumber")).toString();
-                if (account.isEmpty()) continue;
-                if (m.extra.value(QStringLiteral("accountNumber")).toString() == account || m.text.contains(account)) {
-                    existingIdx = i;
-                    break;
-                }
-            }
-        }
-        if (existingIdx < 0 && m.isMine && m.messageType == QLatin1String("bankcard") && !m.id.startsWith(QLatin1String("local-"))) {
-            const int total = baseSize + appended.size();
-            qint64 bestDelta = 300001;
-            for (int i = total - 1; i >= 0; --i) {
-                const MessageItem& cand = at(i);
-                if (i < baseSize && cand.ts < m.ts - 300000) break;
-                if (cand.messageType != QLatin1String("bankcard") || !cand.id.startsWith(QLatin1String("local-"))) continue;
-                const qint64 delta = qAbs(cand.ts - m.ts);
-                if (delta <= 300000 && delta < bestDelta) {
-                    bestDelta = delta;
-                    existingIdx = i;
-                }
-            }
-        }
-        if (existingIdx >= 0 && (at(existingIdx).id.startsWith(QLatin1String("local-")) || at(existingIdx).senderId == m.senderId)) {
-            MessageItem& existing = at(existingIdx);
-            const QString oldId = existing.id;
-            const bool wasProvisional = existing.tsOrigin == TsOrigin::Provisional;
-            MessageItem merged = m;
-            if (merged.tsOrigin < existing.tsOrigin) {
-                merged.adoptTime(existing.ts, existing.timeStr);
-                merged.tsOrigin = existing.tsOrigin;
-            }
-            if (merged.status.isEmpty()) {
-                if (existing.id.startsWith(QLatin1String("local-"))) {
-                    merged.status = QStringLiteral("sent");
-                } else {
-                    merged.status = existing.status.isEmpty() ? QStringLiteral("sent") : existing.status;
-                }
-            } else if (existing.status == QStringLiteral("seen") && merged.status == QStringLiteral("sent")) {
-                merged.status = QStringLiteral("seen");
-            } else if (existing.status == QStringLiteral("delivered") && merged.status == QStringLiteral("sent")) {
-                merged.status = QStringLiteral("delivered");
-            }
-            if (merged.reaction.isEmpty()) merged.reaction = existing.reaction;
-            StringSet seenHave;
-            seenHave.reserve(merged.seenUids.size());
-            for (const QString& u : merged.seenUids) seenHave.insert(u);
-            for (const QString& u : existing.seenUids) {
-                if (!seenHave.contains(u)) {
-                    seenHave.insert(u);
-                    merged.seenUids.append(u);
-                }
-            }
-            if (existing.isRecalled) {
-                merged.isRecalled = true;
-                merged.text = existing.text;
-            }
-            if (merged.mentions.isEmpty() && merged.text == existing.text) merged.mentions = existing.mentions;
-            if (merged.extra.value(QStringLiteral("animatedUrl")).toString().isEmpty()) {
-                const QString oldAnim = existing.extra.value(QStringLiteral("animatedUrl")).toString();
-                if (!oldAnim.isEmpty()) merged.extra.insert(QStringLiteral("animatedUrl"), oldAnim);
-            }
-            if (merged.extra.value(QStringLiteral("styles")).toList().isEmpty()) {
-                const QVariantList oldStyles = existing.extra.value(QStringLiteral("styles")).toList();
-                if (!oldStyles.isEmpty()) merged.extra.insert(QStringLiteral("styles"), oldStyles);
-            }
-            if (merged.messageType == QLatin1String("bankcard") && existing.messageType == QLatin1String("bankcard")) {
-                if (merged.extra.value(QStringLiteral("binBank")).toInt() <= 0
-                    && existing.extra.value(QStringLiteral("binBank")).toInt() > 0) {
-                    merged.extra.insert(QStringLiteral("binBank"), existing.extra.value(QStringLiteral("binBank")));
-                }
-                for (const QString& key : {QStringLiteral("accountNumber"), QStringLiteral("accountHolder"),
-                                           QStringLiteral("bankName")}) {
-                    if (merged.extra.value(key).toString().isEmpty() && !existing.extra.value(key).toString().isEmpty()) {
-                        merged.extra.insert(key, existing.extra.value(key));
-                    }
-                }
-                const QString holder = merged.extra.value(QStringLiteral("accountHolder")).toString();
-                if (!holder.isEmpty()) {
-                    merged.extra.insert(QStringLiteral("desc"), holder);
-                } else if (merged.extra.value(QStringLiteral("desc")).toString().isEmpty()
-                           && !existing.extra.value(QStringLiteral("desc")).toString().isEmpty()) {
-                    merged.extra.insert(QStringLiteral("desc"), existing.extra.value(QStringLiteral("desc")));
-                }
-                if (!merged.extra.value(QStringLiteral("accountNumber")).toString().isEmpty()
-                    && !existing.text.isEmpty()
-                    && (merged.text.isEmpty()
-                        || merged.text == QLatin1String("Thông tin chuyển khoản")
-                        || merged.text == QLatin1String("Bank transfer details"))) {
-                    merged.text = existing.text;
-                }
-            }
-            byId.erase(oldId);
-            byId.insert_or_assign(merged.id, existingIdx);
-            const QString oldCli = existing.cliMsgId;
-            const qint64 oldTs = existing.ts;
-            const bool richInputChanged = merged.text != existing.text
-                || merged.messageType != existing.messageType
-                || merged.mediaUrl != existing.mediaUrl
-                || merged.href != existing.href
-                || merged.isRecalled != existing.isRecalled
-                || merged.mentions != existing.mentions
-                || merged.extra.value(QStringLiteral("styles")) != existing.extra.value(QStringLiteral("styles"));
-            existing = std::move(merged);
-            existing.invalidateDerived();
-            if (isActive) resetRunStarts(existingIdx);
-            if (isActive && existingIdx < baseSize) {
-                m_activeRowById.erase(oldId);
-                m_activeRowById.insert_or_assign(existing.id, existingIdx);
-                if (!oldCli.isEmpty() && oldCli != QLatin1String("0")) m_activeRowByCliId.erase(oldCli);
-                if (!existing.cliMsgId.isEmpty() && existing.cliMsgId != QLatin1String("0")) {
-                    m_activeRowByCliId.insert_or_assign(existing.cliMsgId, existingIdx);
-                }
-            }
-            if (richInputChanged) {
-                invalidateRichText(oldId);
-                invalidateRichText(existing.id);
-            }
-            if (isActive && existingIdx < baseSize) {
-                emit dataChanged(index(existingIdx), index(existingIdx));
-                refreshRunsAround(existingIdx);
-            }
-            if (existing.ts != oldTs) settleTs(existingIdx, oldTs, wasProvisional);
-            continue;
-        }
-        byId.insert_or_assign(m.id, baseSize + appended.size());
-        if (!m.cliMsgId.isEmpty() && m.cliMsgId != QLatin1String("0")) {
-            byCliId.insert_or_assign(m.cliMsgId, baseSize + appended.size());
-        }
-        const MessageItem* last = !appended.isEmpty() ? &appended.last() : (baseSize > 0 ? &std::as_const(base).last() : nullptr);
-        if (last && m.ts < last->ts) needSort = true;
-        appended.append(m);
-        appended.last().invalidateDerived();
+        int row = hasClientId(m) ? denseValue(batch.byCliId, m.cliMsgId, -1) : -1;
+        if (row < 0) row = localEchoRow(batch.rows(), m);
+        const bool replaces = row >= 0 && (isLocalEcho(batch.rows().at(row).id) || batch.rows().at(row).senderId == m.senderId);
+        if (replaces) replaceRow(batch, row, m);
+        else addRow(batch, m);
     }
-    if (appended.isEmpty() && !needSort) return;
+    if (batch.added.isEmpty() && !batch.needSort) return;
+    if (active) {
+        showMerged(batch);
+        return;
+    }
+    base.append(std::move(batch.added));
+    if (batch.needSort) std::stable_sort(base.begin(), base.end(), earlier);
+}
 
-    if (!isActive) {
-        base.append(std::move(appended));
-        if (needSort) {
-            std::stable_sort(base.begin(), base.end(), [](const MessageItem& a, const MessageItem& b) { return a.ts < b.ts; });
-        }
-        return;
-    }
-    if (baseTsMoved && moveRowsIntoOrder(tsChangedRows)) {
-        baseTsMoved = false;
-        needSort = false;
-        const MessageItem* prev = m_items.isEmpty() ? nullptr : &std::as_const(m_items).last();
-        for (const MessageItem& m : std::as_const(appended)) {
-            if (prev && m.ts < prev->ts) {
-                needSort = true;
-                break;
-            }
-            prev = &m;
-        }
-        if (appended.isEmpty()) {
-            if (m_pendingUnread > 0) placeUnreadMarker();
-            return;
-        }
-    }
-    const auto byTs = [](const MessageItem& a, const MessageItem& b) { return a.ts < b.ts; };
-    if (needSort) std::stable_sort(appended.begin(), appended.end(), byTs);
-    bool pureAppend = !needSort;
-    QVector<MessageItem> sorted;
-    if (needSort) {
-        sorted.reserve(baseSize + appended.size());
-        sorted.append(m_items);
-        sorted.append(appended);
-        if (baseTsMoved) {
-            std::stable_sort(sorted.begin(), sorted.end(), byTs);
-        } else {
-            std::inplace_merge(sorted.begin(), sorted.begin() + baseSize, sorted.end(), byTs);
-        }
-        pureAppend = !baseTsMoved
-                     && std::equal(m_items.cbegin(), m_items.cend(), sorted.cbegin(),
-                                   [](const MessageItem& a, const MessageItem& b) { return a.id == b.id; });
-    }
-    const int prepended = sorted.size() - m_items.size();
-    if (!pureAppend && needSort && prepended > 0
-        && std::equal(m_items.cbegin(), m_items.cend(), sorted.cbegin() + prepended,
-                      [](const MessageItem& a, const MessageItem& b) { return a.id == b.id; })) {
-        beginInsertRows(QModelIndex(), 0, prepended - 1);
-        resetRunStarts(0);
-        m_items = std::move(sorted);
-        recomputeLastMineRow();
-        rebuildActiveIndex();
-        endInsertRows();
-        if (prepended < m_items.size()) {
-            emit dataChanged(index(prepended), index(prepended));
-            refreshRunsAround(prepended);
-        }
+void MessageModel::showMerged(MergeBatch& batch) {
+    const auto marker = qScopeGuard([this]() {
         if (m_pendingUnread > 0) placeUnreadMarker();
+    });
+    if (batch.baseMoved && moveRowsIntoOrder(batch.movedRows)) {
+        batch.baseMoved = false;
+        batch.needSort = !continuesInOrder(m_items, batch.added);
+        if (batch.added.isEmpty()) return;
+    }
+    if (!batch.needSort) {
+        appendRows(std::move(batch.added));
         return;
     }
-    if (pureAppend) {
-        if (appended.isEmpty()) return;
-        const int before = m_items.size();
-        const int prevMine = m_lastMineRow;
-        const int count = appended.size();
-        beginInsertRows(QModelIndex(), before, before + count - 1);
-        if (needSort) {
-            resetRunStarts(0);
-            m_items = std::move(sorted);
-            rebuildActiveIndex();
-        } else {
-            m_items.append(std::move(appended));
-            for (int idx = before; idx < m_items.size(); ++idx) {
-                const MessageItem& added = m_items.at(idx);
-                if (!added.id.isEmpty()) m_activeRowById.insert_or_assign(added.id, idx);
-                if (!added.cliMsgId.isEmpty() && added.cliMsgId != QLatin1String("0")) {
-                    m_activeRowByCliId.insert_or_assign(added.cliMsgId, idx);
-                }
-            }
-        }
-        recomputeLastMineRow();
-        endInsertRows();
-        if (before > 0) {
-            emit dataChanged(index(before - 1), index(before - 1), {LastInGroupRole});
-            if (prevMine >= 0 && prevMine != m_lastMineRow && prevMine < m_items.size()) {
-                emit dataChanged(index(prevMine), index(prevMine), {ShowStatusRole});
-            }
-            refreshRunsAround(before);
-        }
-        int incoming = 0;
-        bool outgoing = false;
-        for (int row = before; row < m_items.size(); ++row) {
-            const MessageItem& added = m_items.at(row);
-            if (!added.isMine && added.messageType != QLatin1String("system")) ++incoming;
-            if (added.isMine && added.status == QLatin1String("sending") && added.id.startsWith(QLatin1String("local-"))) outgoing = true;
-        }
-        if (incoming > 0) emit incomingAppended(incoming);
-        if (outgoing) emit outgoingAppended();
-    } else {
-        beginResetModel();
-        resetRunStarts(0);
-        m_items = std::move(sorted);
-        recomputeLastMineRow();
-        rebuildActiveIndex();
-        endResetModel();
+    std::stable_sort(batch.added.begin(), batch.added.end(), earlier);
+    QVector<MessageItem> sorted;
+    sorted.reserve(batch.count());
+    sorted.append(m_items);
+    sorted.append(batch.added);
+    if (batch.baseMoved) std::stable_sort(sorted.begin(), sorted.end(), earlier);
+    else std::inplace_merge(sorted.begin(), sorted.begin() + batch.baseSize, sorted.end(), earlier);
+
+    const qsizetype extra = sorted.size() - m_items.size();
+    if (!batch.baseMoved && sameIdsFrom(m_items, sorted, 0)) appendRows(sorted.mid(m_items.size()));
+    else if (extra > 0 && sameIdsFrom(m_items, sorted, extra)) prependRows(std::move(sorted), int(extra));
+    else resetRows(std::move(sorted));
+}
+
+void MessageModel::prependRows(QVector<MessageItem> sorted, int count) {
+    beginInsertRows(QModelIndex(), 0, count - 1);
+    resetRunStarts(0);
+    m_items = std::move(sorted);
+    recomputeLastMineRow();
+    rebuildActiveIndex();
+    endInsertRows();
+    if (count >= m_items.size()) return;
+    emit dataChanged(index(count), index(count));
+    refreshRunsAround(count);
+}
+
+void MessageModel::appendRows(QVector<MessageItem> added) {
+    const int before = int(m_items.size());
+    const int prevMine = m_lastMineRow;
+    beginInsertRows(QModelIndex(), before, before + int(added.size()) - 1);
+    m_items.append(std::move(added));
+    for (int row = before; row < m_items.size(); ++row) {
+        const MessageItem& item = m_items.at(row);
+        if (!item.id.isEmpty()) m_activeRowById.insert_or_assign(item.id, row);
+        if (hasClientId(item)) m_activeRowByCliId.insert_or_assign(item.cliMsgId, row);
     }
-    if (m_pendingUnread > 0) placeUnreadMarker();
+    recomputeLastMineRow();
+    endInsertRows();
+    if (before > 0) {
+        emit dataChanged(index(before - 1), index(before - 1), {LastInGroupRole});
+        if (prevMine >= 0 && prevMine != m_lastMineRow && prevMine < m_items.size()) {
+            emit dataChanged(index(prevMine), index(prevMine), {ShowStatusRole});
+        }
+        refreshRunsAround(before);
+    }
+    int incoming = 0;
+    bool outgoing = false;
+    for (int row = before; row < m_items.size(); ++row) {
+        const MessageItem& item = m_items.at(row);
+        if (!item.isMine && item.messageType != QLatin1String("system")) ++incoming;
+        if (item.isMine && item.status == QLatin1String("sending") && isLocalEcho(item.id)) outgoing = true;
+    }
+    if (incoming > 0) emit incomingAppended(incoming);
+    if (outgoing) emit outgoingAppended();
+}
+
+void MessageModel::resetRows(QVector<MessageItem> sorted) {
+    beginResetModel();
+    resetRunStarts(0);
+    m_items = std::move(sorted);
+    recomputeLastMineRow();
+    rebuildActiveIndex();
+    endResetModel();
 }
 
 void MessageModel::setUnreadMarker(const QString& convId, int unreadCount) {

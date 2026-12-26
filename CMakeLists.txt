@@ -218,6 +218,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/models/list_diff.h
     src/core/models/conversation_model.h
     src/core/models/conversation_model.cpp
+    src/core/models/message_merge.h
+    src/core/models/message_merge.cpp
     src/core/models/message_model.h
     src/core/models/message_model.cpp
     src/core/models/contact_model.h
@@ -468,6 +470,8 @@ set(ZALOS_APP_SOURCES
     src/core/network/zalo_client.h
     src/core/network/zalo_client.cpp
     src/core/network/zalo_client_messages.cpp
+    src/core/network/incoming_batch.h
+    src/core/network/incoming_batch.cpp
     src/core/network/message_parser.h
     src/core/network/message_parser.cpp
     src/core/network/zalo_client_message_helpers.cpp

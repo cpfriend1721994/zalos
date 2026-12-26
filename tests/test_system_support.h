@@ -91,6 +91,7 @@
 #include "core/network/blocked_users.h"
 #include "core/network/read_state.h"
 #include "core/network/reaction_board.h"
+#include "core/network/incoming_batch.h"
 #include "core/network/message_removal.h"
 #include "core/network/shared_media.h"
 #include "core/network/user_profile.h"
