@@ -50,7 +50,7 @@ ZPopup {
         title: I18n.t("Xóa tin nhắn nhanh này?", "Delete this quick message?")
         message: I18n.t("Tin nhắn nhanh sẽ bị xóa và không thể khôi phục.", "This quick message will be deleted and cannot be restored.")
         okText: I18n.t("Xóa", "Delete")
-        onAccepted: ZaloClient.deleteQuickMessage(quickMsgPopup.deleteTargetId)
+        onAccepted: ZaloClient.quickMessages.remove(quickMsgPopup.deleteTargetId)
     }
 
     contentItem: Flickable {
@@ -125,9 +125,9 @@ ZPopup {
                     text: quickMsgPopup.editId > 0 ? I18n.t("Lưu", "Save") : I18n.t("Tạo", "Create")
                     onClicked: {
                         if (quickMsgPopup.editId > 0)
-                            ZaloClient.updateQuickMessage(quickMsgPopup.editId, qmKeywordField.text, qmTextField.text);
+                            ZaloClient.quickMessages.update(quickMsgPopup.editId, qmKeywordField.text, qmTextField.text);
                         else
-                            ZaloClient.createQuickMessage(qmKeywordField.text, qmTextField.text);
+                            ZaloClient.quickMessages.create(qmKeywordField.text, qmTextField.text);
                         quickMsgPopup.closeQuickForm();
                     }
                 }
@@ -135,7 +135,7 @@ ZPopup {
         }
 
         ZEmptyState {
-            visible: ZaloClient.quickMessages.length === 0 && !quickMsgPopup.formOpen
+            visible: ZaloClient.quickMessages.items.length === 0 && !quickMsgPopup.formOpen
             Layout.fillWidth: true
             Layout.margins: 4
             busy: ZaloClient.business.loading
@@ -149,7 +149,7 @@ ZPopup {
         }
 
         Repeater {
-            model: ZaloClient.quickMessages
+            model: ZaloClient.quickMessages.items
             delegate: Rectangle {
                 id: qmRow
                 QuickMessageView {

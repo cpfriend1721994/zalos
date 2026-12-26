@@ -390,6 +390,8 @@ set(ZALOS_APP_SOURCES
     src/core/network/service_hooks.h
     src/core/network/group_admin.h
     src/core/network/group_admin.cpp
+    src/core/network/quick_messages.h
+    src/core/network/quick_messages.cpp
     src/core/network/label_manager.h
     src/core/network/label_manager.cpp
     src/core/network/business_tools.h
@@ -607,6 +609,8 @@ qt_add_qml_module(zalos_app
         src/qml/Main.qml
         src/qml/sidebar/NavigationRail.qml
         src/qml/sidebar/Sidebar.qml
+        src/qml/sidebar/SidebarHeader.qml
+        src/qml/sidebar/SidebarSelectionBar.qml
         src/qml/sidebar/ConversationContextMenus.qml
         src/qml/sidebar/BackgroundTaskBanner.qml
         src/qml/sidebar/SidebarFilterMenus.qml
@@ -615,6 +619,7 @@ qt_add_qml_module(zalos_app
         src/qml/sidebar/ConversationRow.qml
         src/qml/auth/WelcomeArea.qml
         src/qml/chat/ChatArea.qml
+        src/qml/chat/ChatPopups.qml
         src/qml/chat/ChatBackgroundLayers.qml
         src/qml/chat/ChatDropArea.qml
         src/qml/chat/ChatJumpButtons.qml
@@ -726,9 +731,11 @@ qt_add_qml_module(zalos_app
         src/qml/modals/GroupCallPickerModal.qml
         src/qml/modals/ScreenshotPreviewModal.qml
         src/qml/chat/ConversationInfoPanel.qml
+        src/qml/chat/ConversationInfoPopups.qml
         src/qml/chat/ConversationInfoDetailView.qml
         src/qml/chat/EmojiPickerPopup.qml
         src/qml/sidebar/ContactsView.qml
+        src/qml/sidebar/ContactsCategoryPane.qml
         src/qml/common/BankLogo.qml
         src/qml/common/BankLogoImage.qml
         src/qml/common/ZQrCode.qml

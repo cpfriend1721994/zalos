@@ -799,4 +799,62 @@ void GroupAdmin::leaveGroupWithOwner(const QString& groupId, const QString& newO
         }));
 }
 
+void GroupAdmin::setGroupDeputy(const QString& groupId, const QString& memberId, bool add) {
+    ZaloSession* s = session();
+    if (!s || groupId.isEmpty() || memberId.isEmpty()) return;
+    s->setGroupDeputy(groupId, memberId, add,
+        whileCurrent([this, groupId, memberId, add](bool ok, const QJsonValue&, const QString& e, int code) {
+            if (!ok) {
+                notice((add ? t("Không thêm được phó nhóm: ", "Could not add deputy: ")
+                            : t("Không gỡ được phó nhóm: ", "Could not remove deputy: ")) + err(e, code));
+                return;
+            }
+            emit groupDeputyChanged(groupId, memberId, add);
+            notice(add ? t("Đã thêm phó nhóm", "Deputy added") : t("Đã gỡ quyền phó nhóm", "Deputy removed"));
+        }));
+}
+
+void GroupAdmin::transferGroupOwner(const QString& groupId, const QString& memberId) {
+    ZaloSession* s = session();
+    if (!s || groupId.isEmpty() || memberId.isEmpty()) return;
+    s->changeGroupOwner(groupId, memberId,
+        whileCurrent([this, groupId, memberId](bool ok, const QJsonValue&, const QString& e, int code) {
+            if (!ok) {
+                failNotice("Không chuyển được quyền trưởng nhóm: ", "Could not transfer ownership: ", e, code);
+                return;
+            }
+            emit groupOwnerChanged(groupId, memberId);
+            emit groupInfoStale(groupId);
+            notice(t("Đã chuyển quyền trưởng nhóm", "Ownership transferred"));
+        }));
+}
+
+void GroupAdmin::upgradeGroupToCommunity(const QString& groupId) {
+    ZaloSession* s = session();
+    if (!s || groupId.isEmpty()) return;
+    s->upgradeGroupToCommunity(groupId,
+        whileCurrent([this, groupId](bool ok, const QJsonValue&, const QString& e, int code) {
+            if (!ok) {
+                failNotice("Không thể nâng cấp lên Cộng đồng: ", "Could not upgrade to Community: ", e, code);
+                return;
+            }
+            emit groupInfoStale(groupId);
+            notice(t("Đã nâng cấp nhóm lên Cộng đồng", "Group upgraded to Community"));
+        }));
+}
+
+void GroupAdmin::disperseGroup(const QString& groupId) {
+    ZaloSession* s = session();
+    if (!s || groupId.isEmpty()) return;
+    s->disperseGroup(groupId,
+        whileCurrent([this, groupId](bool ok, const QJsonValue&, const QString& e, int code) {
+            if (!ok) {
+                failNotice("Không giải tán được nhóm: ", "Could not disband the group: ", e, code);
+                return;
+            }
+            emit groupDispersed(groupId);
+            notice(t("Đã giải tán nhóm", "Group disbanded"));
+        }));
+}
+
 }

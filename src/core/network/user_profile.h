@@ -9,6 +9,13 @@
 
 #include "session_service.h"
 
+Q_MOC_INCLUDE("views/bank_views.h")
+
+class QImage;
+class QNetworkAccessManager;
+
+namespace Zalos::Core::Views { class QrCodeView; }
+
 namespace Zalos::Core::Network {
 
 class UserProfile : public SessionService {
@@ -36,6 +43,7 @@ class UserProfile : public SessionService {
     Q_PROPERTY(bool loading READ loading NOTIFY changed FINAL)
     Q_PROPERTY(QVariantList relatedGroups READ relatedGroups NOTIFY changed FINAL)
     Q_PROPERTY(QVariantList myAvatarHistory READ myAvatarHistory NOTIFY myAvatarHistoryChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Views::QrCodeView* myQr READ myQr CONSTANT FINAL)
 
 public:
     struct Account {
@@ -62,6 +70,8 @@ public:
         std::function<int(const QString& uid)> pendingRequest;
         std::function<bool()> windowOpen;
         std::function<void(const QString& uid, const QString& name, const QString& avatar, const QJsonObject& profile)> remember;
+        std::function<QString()> downloadDir;
+        std::function<void(const QString& path)> openQrForward;
     };
 
     explicit UserProfile(Hooks hooks, QObject* parent = nullptr);
@@ -90,6 +100,8 @@ public:
     bool loading() const { return m_loading; }
     QVariantList relatedGroups() const { return m_relatedGroups; }
     QVariantList myAvatarHistory() const { return m_myAvatarHistory; }
+    Zalos::Core::Views::QrCodeView* myQr();
+    QImage myQrImage();
 
     void show(const QString& userId);
     void setMine(const QJsonObject& profile);
@@ -105,6 +117,10 @@ public:
     Q_INVOKABLE void loadMyAvatarHistory();
     Q_INVOKABLE void reuseMyAvatar(const QString& photoId);
     Q_INVOKABLE void deleteMyAvatar(const QString& photoId);
+    Q_INVOKABLE void loadMyQr();
+    Q_INVOKABLE bool saveMyQrPng();
+    Q_INVOKABLE bool shareMyQr();
+    Q_INVOKABLE bool copyMyQrImage();
 
     void setRelatedGroupsForTesting(const QVariantList& groups) { m_relatedGroups = groups; emit changed(); }
 
@@ -143,6 +159,7 @@ private:
     void loadDetails(const QString& userId);
     void applyDetails(const QString& userId, const QJsonObject& p);
     void refreshMyAvatar(const QString& doneVi, const QString& doneEn);
+    void fetchMyQrImage(const QString& url);
 
     Hooks m_hooks;
     Data m_shown;
@@ -152,6 +169,8 @@ private:
     QVariantList m_relatedGroups;
     QSet<QString> m_feedBlockedIds;
     QVariantList m_myAvatarHistory;
+    Zalos::Core::Views::QrCodeView* m_myQr{nullptr};
+    QNetworkAccessManager* m_qrNet{nullptr};
 };
 
 }

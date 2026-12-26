@@ -123,7 +123,6 @@ struct AccountState {
     QHash<QString, int> m_compositeRetries;
     BoundedSet<QString> m_compositeAsked;
     BoundedSet<QString> m_unresolvedMembers;
-    QVariantList m_quickMessages;
     QHash<QString, int> m_serverSettings;
     QHash<QString, QString> m_aliases;
     bool m_realtimeWasUp{false};

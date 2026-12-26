@@ -490,6 +490,11 @@ Rectangle {
                             "“%1” is removed from every conversation on all devices.").arg(root.labelMenuLabelName)
             okText: I18n.t("Xóa", "Remove")
             onAccepted: ZaloClient.labels.remove(root.labelMenuLabelId)
+            onClosed: {
+                const dlg = labelRemoveConfirm;
+                if (root.labelRemoveConfirmItem === dlg) root.labelRemoveConfirmItem = null;
+                dlg.destroy();
+            }
         }
     }
 

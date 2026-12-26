@@ -22,7 +22,8 @@ QVariantList membersOf(QObject* client, const QString& groupId) {
 
 QVariantList quickMessagesOf(QObject* client) {
     if (!client) return {};
-    return client->property("quickMessages").toList();
+    QObject* service = client->property("quickMessages").value<QObject*>();
+    return service ? service->property("items").toList() : QVariantList{};
 }
 
 }

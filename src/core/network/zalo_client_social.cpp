@@ -1276,22 +1276,6 @@ void ZaloClient::reportAbuse(const QString& threadId, bool isGroup, int reason, 
         });
 }
 
-void ZaloClient::upgradeGroupToCommunity(const QString& groupId) {
-    if (!m_isLoggedIn || !m_apiClient->session() || groupId.isEmpty()) return;
-    QPointer<ZaloClient> self(this);
-    m_apiClient->session()->upgradeGroupToCommunity(groupId,
-        [self, groupId](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!self) return;
-            if (!ok) {
-                self->failNotice("Không thể nâng cấp lên Cộng đồng: ", "Could not upgrade to Community: ", err, code);
-                return;
-            }
-            self->loadGroupInfo({groupId});
-            emit self->notice(self->L("Đã nâng cấp nhóm lên Cộng đồng", "Group upgraded to Community"));
-        });
-}
-
-
 Zalos::Core::Views::PinDetailView* ZaloClient::pinDetailView(const QString& topicId) {
     if (!m_pinDetailView) m_pinDetailView = new Views::PinDetailView(this);
     m_pinDetailView->apply(m_pinBoard ? m_pinBoard->detail(topicId) : QVariantMap());

@@ -5,6 +5,7 @@
 #include "network/zalo_api_client.h"
 #include "offline/media_archive.h"
 #include "zalo_client_internal.h"
+#include "network/quick_messages.h"
 #include "poll_board.h"
 #include "reaction_board.h"
 #include "bank_catalog.h"
@@ -440,7 +441,7 @@ void ZaloClient::handleSyncControl(const QString& actType, const QString& act, c
     } else if (actType == "my_settings") {
         loadServerSettings();
     } else if (actType == "quick_message") {
-        loadQuickMessages();
+        m_quickMessages->load();
     }
 }
 

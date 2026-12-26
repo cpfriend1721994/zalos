@@ -94,11 +94,11 @@ private slots:
 
     void testMyQrIsEmptyBeforeLoginAndNotSaved() {
         ZaloClient client;
-        QVERIFY(client.myQr() != nullptr);
-        QVERIFY(client.myQr()->imageUrl().isEmpty());
-        QVERIFY(!client.saveMyQrPng());
+        QVERIFY(client.profile()->myQr() != nullptr);
+        QVERIFY(client.profile()->myQr()->imageUrl().isEmpty());
+        QVERIFY(!client.profile()->saveMyQrPng());
         QSignalSpy spy(&client, &ZaloClient::notice);
-        QVERIFY(!client.saveMyQrPng());
+        QVERIFY(!client.profile()->saveMyQrPng());
         QCOMPARE(spy.count(), 1);
     }
 

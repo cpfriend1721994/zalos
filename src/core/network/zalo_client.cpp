@@ -17,6 +17,7 @@
 #include "network/deep_link.h"
 #include "network/error_catalog.h"
 #include "network/group_admin.h"
+#include "network/quick_messages.h"
 #include "network/hidden_chats.h"
 #include "network/label_manager.h"
 #include "network/message_scheduler.h"
@@ -443,6 +444,7 @@ void ZaloClient::wireServices() {
 
 void ZaloClient::wireSocialServices() {
     wireGroupAdmin();
+    wireQuickMessages();
     m_social = new Views::SocialViews(this);
     wireFriendRequests();
     wirePolls();
@@ -1006,7 +1008,7 @@ void ZaloClient::onSessionLoggedIn() {
     loadLabels();
     loadAliases();
     m_readState->loadMarks();
-    loadQuickMessages();
+    m_quickMessages->load();
     restoreSharedOrigins();
     loadServerSettings();
     m_hiddenChats->load();
@@ -1155,6 +1157,7 @@ void ZaloClient::logout(bool clearMedia) {
     if (m_stickerStore) m_stickerStore->reset();
     m_voicePlayback->reset();
     m_groupAdmin->reset();
+    m_quickMessages->reset();
     m_pinBoard->reset();
     m_devices->reset();
     m_gifs->reset();
@@ -1680,56 +1683,6 @@ void ZaloClient::resolveGroupMembers(const QString& groupId) {
     });
 }
 
-void ZaloClient::setGroupDeputy(const QString& groupId, const QString& memberId, bool add) {
-    if (!m_isLoggedIn || groupId.isEmpty() || memberId.isEmpty()) return;
-    m_apiClient->session()->setGroupDeputy(groupId, memberId, add,
-        [this, groupId, memberId, add](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!ok) {
-                emit notice((add ? L("Không thêm được phó nhóm: ", "Could not add deputy: ")
-                                 : L("Không gỡ được phó nhóm: ", "Could not remove deputy: ")) + friendlyError(err, code));
-                return;
-            }
-            if (add) m_groupRosters[groupId].admins.insert(memberId);
-            else m_groupRosters[groupId].admins.remove(memberId);
-            m_groupMembersCache.remove(groupId);
-            emit groupMembersChanged(groupId);
-            if (groupId == m_currentConvId) emit composerStateChanged();
-            emit notice(add ? L("Đã thêm phó nhóm", "Deputy added") : L("Đã gỡ quyền phó nhóm", "Deputy removed"));
-        });
-}
-
-void ZaloClient::transferGroupOwner(const QString& groupId, const QString& memberId) {
-    if (!m_isLoggedIn || groupId.isEmpty() || memberId.isEmpty()) return;
-    m_apiClient->session()->changeGroupOwner(groupId, memberId,
-        [this, groupId, memberId](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (failNoticeIf(ok, "Không chuyển được quyền trưởng nhóm: ", "Could not transfer ownership: ", err, code)) return;
-            m_groupRosters[groupId].creator = memberId;
-            m_groupRosters[groupId].admins.remove(memberId);
-            m_groupMembersCache.remove(groupId);
-            emit groupMembersChanged(groupId);
-            if (groupId == m_currentConvId) emit composerStateChanged();
-            loadGroupInfo({groupId});
-            emit notice(L("Đã chuyển quyền trưởng nhóm", "Ownership transferred"));
-        });
-}
-
-void ZaloClient::disperseGroup(const QString& groupId) {
-    if (!m_isLoggedIn || groupId.isEmpty()) return;
-    m_apiClient->session()->disperseGroup(groupId, [this, groupId](bool ok, const QJsonValue&, const QString& err, int code) {
-        if (failNoticeIf(ok, "Không giải tán được nhóm: ", "Could not disband the group: ", err, code)) return;
-        if (groupId == m_currentConvId) openWelcomeScreen();
-        m_conversationModel->removeConversation(groupId);
-        m_groupIds.remove(groupId);
-        m_groups.remove(groupId);
-        m_groupVersions.remove(groupId);
-        m_groupRosters.remove(groupId);
-        m_groupMembersCache.remove(groupId);
-        deleteLocalHistoryAsync(groupId, QString(), true, [](bool) {});
-        rebuildContacts();
-        emit notice(L("Đã giải tán nhóm", "Group disbanded"));
-    });
-}
-
 void ZaloClient::openLink(const QString& url, const QString& title, const QString& thumb) {
     if (url.isEmpty()) return;
     if (UrlPolicy::isLocalReference(url)) {
@@ -2046,51 +1999,6 @@ void ZaloClient::setScrollAnchor(const QString& convId, const QString& msgId) {
 
 QString ZaloClient::scrollAnchor(const QString& convId) const {
     return m_settings->rememberScrollPosition() ? m_scrollAnchors.value(convId) : QString();
-}
-
-void ZaloClient::loadQuickMessages() {
-    if (!m_isLoggedIn) return;
-    m_apiClient->session()->fetchQuickMessages([this](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok) return;
-        QVariantList items;
-        for (const QJsonValue& v : data.toObject().value("items").toArray()) {
-            const QJsonObject q = v.toObject();
-            const QString text = q.value("message").toObject().value("title").toString();
-            if (text.isEmpty()) continue;
-            items.append(QVariantMap{{"id", q.value("id").toVariant().toLongLong()},
-                                     {"keyword", q.value("keyword").toString()},
-                                     {"text", text},
-                                     {"hasMedia", !q.value("media").toObject().value("items").toArray().isEmpty()}});
-        }
-        m_quickMessages = items;
-        emit quickMessagesChanged();
-    });
-}
-
-void ZaloClient::createQuickMessage(const QString& keyword, const QString& title) {
-    if (!m_isLoggedIn || keyword.trimmed().isEmpty() || title.trimmed().isEmpty()) return;
-    m_apiClient->session()->createQuickMessage(keyword.trimmed(), title.trimmed(),
-        [this](bool ok, const QJsonValue&, const QString& error, int code) {
-            if (!ok) { failNotice("Không thể tạo tin nhắn nhanh: ", "Couldn't create quick message: ", error, code); return; }
-            loadQuickMessages();
-        });
-}
-
-void ZaloClient::updateQuickMessage(qint64 id, const QString& keyword, const QString& title) {
-    if (!m_isLoggedIn || id <= 0 || keyword.trimmed().isEmpty() || title.trimmed().isEmpty()) return;
-    m_apiClient->session()->updateQuickMessage(id, keyword.trimmed(), title.trimmed(),
-        [this](bool ok, const QJsonValue&, const QString& error, int code) {
-            if (!ok) { failNotice("Không thể cập nhật tin nhắn nhanh: ", "Couldn't update quick message: ", error, code); return; }
-            loadQuickMessages();
-        });
-}
-
-void ZaloClient::deleteQuickMessage(qint64 id) {
-    if (!m_isLoggedIn || id <= 0) return;
-    m_apiClient->session()->deleteQuickMessage(id, [this](bool ok, const QJsonValue&, const QString& error, int code) {
-        if (!ok) { failNotice("Không thể xóa tin nhắn nhanh: ", "Couldn't delete quick message: ", error, code); return; }
-        loadQuickMessages();
-    });
 }
 
 namespace {

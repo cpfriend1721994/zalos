@@ -76,7 +76,7 @@ Rectangle {
         id: sidebarSearch
         client: ZaloClient
         listCount: convList.count
-        onClearRequested: searchInput.text = ""
+        onClearRequested: sidebarHeader.clearSearch()
     }
     readonly property string trimmedSearchQuery: sidebarSearch.query
     readonly property bool searching: sidebarSearch.searching
@@ -166,160 +166,28 @@ Rectangle {
     Shortcut {
         sequences: ZaloClient.chatSearchShortcut.sequences
         enabled: root.visible && (ZaloClient.isLoggedIn || ZaloClient.isOfflineMode)
-        onActivated: { searchInput.forceActiveFocus(); searchInput.selectAll(); }
+        onActivated: sidebarHeader.focusSearch()
     }
 
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
 
-        Rectangle {
+        SidebarHeader {
+            id: sidebarHeader
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.dp(56)
-            color: "transparent"
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: Theme.dp(16)
-                anchors.rightMargin: Theme.dp(12)
-                spacing: Theme.dp(4)
-
-                ZSearchField {
-                    id: searchInput
-                    objectName: "sidebarSearchInput"
-                    boxObjectName: "sidebarSearchBox"
-                    focusOnBoxPress: true
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: Theme.dp(36)
-                    cornerRadius: Theme.dp(8)
-                    fillColor: ThemeManager.pinnedColor
-                    focusFillColor: ThemeManager.surfaceColor
-                    idleBorderColor: "transparent"
-                    iconSize: 16
-                    iconGap: Theme.dp(6)
-                    font.pixelSize: Theme.fontBody
-                    placeholderText: I18n.t("Tìm kiếm", "Search")
-                    placeholderTextColor: ThemeManager.secondaryTextColor
-                    placeholderOnFocus: false
-                    debounceInterval: 0
-                    clearable: true
-                    clearObjectName: "sidebarSearchClear"
-                    clearSize: Theme.dp(20)
-                    clearInset: Theme.dp(10)
-                    clearGap: Theme.dp(6)
-                    clearIconColor: ThemeManager.secondaryTextColor
-                    refocusOnClear: false
-                    resetInputMethodOnClear: true
-                    onCleared: searchInput.focus = false
-                    iconOverlay: ZIcon {
-                        objectName: "hiddenUnreadDot"
-                        visible: ZaloClient.hiddenChats.hiddenUnread
-                        anchors.top: searchInput.searchIcon.top
-                        anchors.right: searchInput.searchIcon.right
-                        anchors.topMargin: -2
-                        anchors.rightMargin: -3
-                        name: "dot"
-                        size: 7
-                        color: Theme.badgeRed
-                    }
-                    onTextEdited: sidebarSearch.cancelPendingHit()
-                    function syncQuery(): void {
-                        sidebarSearch.setInput(searchInput.text, searchInput.preeditText, searchInput.cursorPosition);
-                    }
-                    onTextChanged: searchInput.syncQuery()
-                    onPreeditTextChanged: searchInput.syncQuery()
-                    Keys.onReturnPressed: function(event: KeyEvent) { event.accepted = true; InputMethodControl.commit(); searchInput.syncQuery(); sidebarSearch.openFirstPersonHit(); }
-                    Keys.onEnterPressed: function(event: KeyEvent) { event.accepted = true; InputMethodControl.commit(); searchInput.syncQuery(); sidebarSearch.openFirstPersonHit(); }
-                    Keys.onDownPressed: function(event: KeyEvent) {
-                        if (!convList.visible || convList.count <= 0) { event.accepted = false; return; }
-                        convList.forceActiveFocus();
-                        if (ZaloClient.currentConversationId === "") convList.selectRow(0);
-                        event.accepted = true;
-                    }
-                    onActiveFocusChanged: if (searchInput.activeFocus && ZaloClient.hiddenChats.hiddenUnread) ZaloClient.hiddenChats.dismissUnread()
-                    Keys.onEscapePressed: { InputMethodControl.reset(); searchInput.text = ""; searchInput.focus = false; }
-                }
-
-                ZIconButton {
-                    id: notificationsButton
-                    objectName: "sidebarNotificationsButton"
-                    iconName: "bell"
-                    iconSize: 20
-                    tooltip: I18n.t("Thông báo", "Notifications")
-                    tooltipDelay: 0
-                    pressTint: false
-                    hoverScale: 1.08
-                    fadeDuration: 140
-                    onClicked: root.notificationCenterOpen = true
-                    Rectangle {
-                        id: notificationsUnseenDot
-                        objectName: "sidebarNotificationsUnseenDot"
-                        visible: ZaloClient.notificationCenter.unseenCount > 0
-                        anchors.top: notificationsButton.top
-                        anchors.right: notificationsButton.right
-                        anchors.topMargin: Theme.dp(4)
-                        anchors.rightMargin: Theme.dp(4)
-                        width: Theme.dp(8)
-                        height: Theme.dp(8)
-                        radius: width / 2
-                        color: Theme.badgeRed
-                    }
-                }
-
-                Rectangle {
-                    id: addFriendButton
-                    Layout.preferredWidth: Theme.dp(32)
-                    Layout.preferredHeight: Theme.dp(32)
-                    radius: width / 2
-                    color: addFriendMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor
-                    Behavior on color { ColorAnimation { duration: 140 } }
-                    scale: addFriendMouse.pressed ? 0.92 : (addFriendMouse.containsMouse ? 1.08 : 1.0)
-                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-
-                    ZIcon {
-                        anchors.centerIn: parent
-                        name: "plus"
-                        size: 20
-                        color: ThemeManager.textColor
-                    }
-
-                    MouseArea {
-                        id: addFriendMouse
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        hoverEnabled: true
-                        onContainsMouseChanged: if (containsMouse) friendMenu.open()
-                        onClicked: friendMenu.open()
-                        ZLazyTip {
-                            host: addFriendMouse
-                            shown: addFriendMouse.containsMouse && !friendMenu.opened
-                            text: I18n.t("Thêm bạn hoặc nhóm", "Add friend or group")
-                        }
-                    }
-
-                    ZHoverMenu {
-                        id: friendMenu
-                        triggerHovered: addFriendMouse.containsMouse
-                        y: addFriendButton.height + Theme.dp(4)
-                        x: addFriendButton.width - width
-                        ZMenuRow {
-                            icon: "user_add"
-                            label: I18n.t("Tìm & thêm bạn", "Find & add friend")
-                            onTriggered: { friendMenu.close(); ZaloClient.ui.openAddFriend(); }
-                        }
-                        ZMenuRow {
-                            icon: "group_add"
-                            label: I18n.t("Tạo nhóm", "Create group")
-                            onTriggered: { friendMenu.close(); ZaloClient.ui.openCreateGroup(); }
-                        }
-                        ZMenuRow {
-                            icon: "link"
-                            label: I18n.t("Vào nhóm qua link", "Join group via link")
-                            onTriggered: { friendMenu.close(); ZaloClient.groupAdmin.openJoin(""); }
-                        }
-                    }
-                }
+            canFocusConversationList: convList.visible && convList.count > 0
+            onQueryChanged: function(text: string, preedit: string, cursorPos: int): void {
+                sidebarSearch.setInput(text, preedit, cursorPos);
             }
+            onCancelPendingHitRequested: sidebarSearch.cancelPendingHit()
+            onOpenFirstPersonHitRequested: sidebarSearch.openFirstPersonHit()
+            onFocusConversationListRequested: {
+                convList.forceActiveFocus();
+                if (ZaloClient.currentConversationId === "") convList.selectRow(0);
+            }
+            onNotificationsRequested: root.notificationCenterOpen = true
         }
 
         Flickable {
@@ -513,7 +381,7 @@ Rectangle {
                                 sidebarQuickLookupCard.lookup.user.name,
                                 sidebarQuickLookupCard.lookup.user.avatar
                             );
-                            searchInput.text = "";
+                            sidebarHeader.clearSearch();
                         }
                     }
 
@@ -527,53 +395,18 @@ Rectangle {
             }
         }
 
-        Rectangle {
+        SidebarSelectionBar {
             id: selectionBar
-            objectName: "conversationSelectionBar"
-            visible: convSelection.selectionMode
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.dp(44)
             Layout.leftMargin: Theme.dp(10)
             Layout.rightMargin: Theme.dp(10)
             Layout.bottomMargin: Theme.dp(4)
-            radius: Theme.dp(8)
-            color: Theme.zaloBlueLight
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: Theme.dp(12)
-                anchors.rightMargin: Theme.dp(6)
-                spacing: Theme.dp(6)
-
-                ZText {
-                    objectName: "conversationSelectionCount"
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    text: convSelection.count > 0
-                          ? I18n.t("Đã chọn %1/%2", "Selected %1/%2").arg(convSelection.count).arg(convSelection.limit)
-                          : I18n.t("Bấm vào hội thoại để chọn", "Click conversations to select")
-                    font.weight: Font.DemiBold
-                    color: Theme.zaloBlueTonalText
-                }
-
-                ZButton {
-                    id: selectionActionsButton
-                    objectName: "conversationSelectionActions"
-                    variant: "primary"
-                    implicitHeight: Theme.dp(30)
-                    enabled: convSelection.count > 0
-                    text: I18n.t("Thao tác", "Actions")
-                    onClicked: convMenus.openBulkMenuAt(convSelection.selectedIds, selectionActionsButton)
-                }
-
-                ZButton {
-                    objectName: "conversationSelectionCancel"
-                    variant: "tonal"
-                    implicitHeight: Theme.dp(30)
-                    text: I18n.t("Hủy", "Cancel")
-                    onClicked: convSelection.exit()
-                }
-            }
+            selectionMode: convSelection.selectionMode
+            count: convSelection.count
+            limit: convSelection.limit
+            onActionsRequested: function(anchor: Item): void { convMenus.openBulkMenuAt(convSelection.selectedIds, anchor); }
+            onCancelRequested: convSelection.exit()
         }
 
         Item {
@@ -1001,7 +834,7 @@ Rectangle {
             Layout.fillHeight: true
             searching: root.searching
             searchTab: root.searchTab
-            onSearchClearRequested: searchInput.text = ""
+            onSearchClearRequested: sidebarHeader.clearSearch()
             onConversationMenuRequested: function(convId: string, source: Item, x: real, y: real): void {
                 root.openConvMenuFor(convId, false, source, x, y);
             }
@@ -1098,12 +931,18 @@ Rectangle {
     Component {
         id: markAllReadComponent
         ZConfirmDialog {
+            id: markAllReadDialog
             objectName: "markAllReadDialog"
             title: I18n.t("Đánh dấu đã đọc?", "Mark as read?")
             message: I18n.t("Mọi tin nhắn trong danh sách đang hiển thị sẽ được đánh dấu là đã đọc.",
                             "All messages in the conversations shown will be marked as read.")
             okText: I18n.t("Đánh dấu", "Mark")
             onAccepted: ZaloClient.markAllConversationsRead()
+            onClosed: {
+                const dlg = markAllReadDialog;
+                if (root.markAllReadItem === dlg) root.markAllReadItem = null;
+                dlg.destroy();
+            }
         }
     }
 

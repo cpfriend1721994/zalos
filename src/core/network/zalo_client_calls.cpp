@@ -1,4 +1,5 @@
 #include "zalo_client_internal.h"
+#include "network/quick_messages.h"
 #include "app_preferences.h"
 #include "call/call_bridge.h"
 #include "network/zalo_api_client.h"
@@ -51,7 +52,7 @@ void ZaloClient::wireCalls(ZaloSession* session) {
                            {QStringLiteral("memberAvatars"), m_conversationModel->memberAvatars(convId)},
                            {QStringLiteral("memberCount"), conv.memberCount}};
     });
-    m_calls->setQuickReplyPort([this]() { return m_quickMessages; },
+    m_calls->setQuickReplyPort([this]() { return m_quickMessages ? m_quickMessages->items() : QVariantList{}; },
                                [this](const QString& convId, const QString& text) {
                                    if (!m_conversationModel->contains(convId)) {
                                        emit notice(L("Không tìm thấy cuộc trò chuyện để gửi tin nhắn nhanh.",

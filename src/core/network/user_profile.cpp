@@ -1,12 +1,26 @@
 #include "user_profile.h"
 
 #include "base/url_policy.h"
+#include "fs/file_utils.h"
+#include "guarded_network_access_manager.h"
+#include "media/media_utils.h"
+#include "platform/qr_image_provider.h"
+#include "safe_network_access_manager.h"
+#include "views/bank_views.h"
 #include "zalo_client_internal.h"
 #include "zalo_session.h"
 
+#include <QClipboard>
 #include <QDate>
 #include <QDateTime>
+#include <QDir>
+#include <QGuiApplication>
+#include <QImage>
 #include <QJsonArray>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QPointer>
+#include <QStandardPaths>
 #include <QTimeZone>
 #include <QUrl>
 #include <QVariantMap>
@@ -42,6 +56,7 @@ void UserProfile::reset() {
     m_relatedGroups.clear();
     m_feedBlockedIds.clear();
     m_myAvatarHistory.clear();
+    if (m_myQr) m_myQr->setImage(QImage());
     emit changed();
     emit myAvatarHistoryChanged();
 }
@@ -429,6 +444,126 @@ void UserProfile::deleteMyAvatar(const QString& photoId) {
         }
         loadMyAvatarHistory();
     }));
+}
+
+Views::QrCodeView* UserProfile::myQr() {
+    if (!m_myQr) {
+        m_myQr = new Views::QrCodeView(this);
+        m_myQr->setBrandStyle();
+    }
+    return m_myQr;
+}
+
+void UserProfile::loadMyQr() {
+    ZaloSession* s = session();
+    const QString uid = m_hooks.account ? m_hooks.account().uid : QString();
+    if (!s || uid.isEmpty()) return;
+    myQr();
+    s->fetchUserQr({uid}, whileCurrent([this, uid](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!m_myQr) return;
+        const QString value = ok ? data.toObject().value(uid).toString() : QString();
+        if (value.startsWith(QLatin1String("http://")) || value.startsWith(QLatin1String("https://"))) {
+            fetchMyQrImage(value);
+        } else {
+            m_myQr->setText(value);
+        }
+    }));
+}
+
+void UserProfile::fetchMyQrImage(const QString& url) {
+    constexpr qint64 kMaxQrBytes = 2LL * 1024 * 1024;
+    const auto fail = whileCurrent([this]() {
+        notice(t("Không tải được mã QR", "Couldn't load the QR code"));
+    });
+    const QUrl target = UrlPolicy::upgradeToHttps(QUrl(url));
+    if (!UrlPolicy::isWebUrl(target)) {
+        fail();
+        return;
+    }
+    if (!m_qrNet) m_qrNet = new SafeNetworkAccessManager(this);
+    QPointer<UserProfile> self(this);
+    const auto onReply = whileCurrent([this, fail, kMaxQrBytes](QNetworkReply* reply) {
+        reply->deleteLater();
+        if (!m_myQr) return;
+        const QByteArray bytes = reply->error() == QNetworkReply::NoError ? reply->readAll() : QByteArray();
+        QImage image;
+        if (!bytes.isEmpty() && bytes.size() <= kMaxQrBytes && Media::MediaUtils::isAllowedImageBytes(bytes))
+            image.loadFromData(bytes);
+        if (image.isNull()) fail();
+        else m_myQr->setImage(image);
+    });
+    startGuardedGet(
+        [self](const QUrl& next) -> QNetworkReply* {
+            if (!self || !self->m_qrNet) return nullptr;
+            QNetworkRequest request(next);
+            request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+            request.setTransferTimeout(10000);
+            return self->m_qrNet->get(request);
+        },
+        target, 0,
+        [onReply, kMaxQrBytes](QNetworkReply* reply) {
+            connect(reply, &QNetworkReply::readyRead, reply, [reply, kMaxQrBytes]() {
+                if (reply->bytesAvailable() > kMaxQrBytes) reply->abort();
+            });
+            connect(reply, &QNetworkReply::finished, reply, [onReply, reply]() { onReply(reply); });
+        },
+        [fail](const QString&, QNetworkReply::NetworkError) { fail(); });
+}
+
+QImage UserProfile::myQrImage() {
+    const QString url = myQr()->imageUrl();
+    if (url.isEmpty()) return {};
+    Platform::QrImageProvider provider;
+    QSize size;
+    return provider.requestImage(url.mid(QStringLiteral("image://qr/").size()), &size, QSize(1024, 1024));
+}
+
+bool UserProfile::saveMyQrPng() {
+    const QImage image = myQrImage();
+    if (image.isNull()) {
+        notice(t("Chưa có mã QR để tải về", "No QR code to save yet"));
+        return false;
+    }
+    const QString dir = m_hooks.downloadDir ? m_hooks.downloadDir() : QString();
+    if (dir.isEmpty()) {
+        notice(t("Không lưu được mã QR", "Couldn't save the QR code"));
+        return false;
+    }
+    const QString path = Fs::FileUtils::uniqueFilePath(dir, QStringLiteral("zalo-qr.png"));
+    if (!image.save(path, "PNG")) {
+        notice(t("Không lưu được mã QR", "Couldn't save the QR code"));
+        return false;
+    }
+    notice(t("Đã lưu mã QR vào thư mục tải về", "QR code saved to the downloads folder"));
+    return true;
+}
+
+bool UserProfile::shareMyQr() {
+    const QImage image = myQrImage();
+    if (image.isNull()) {
+        notice(t("Chưa có mã QR để chia sẻ", "No QR code to share yet"));
+        return false;
+    }
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/qr");
+    if (!QDir().mkpath(dir)) return false;
+    const QString path = dir + QStringLiteral("/zalo-qr.png");
+    if (!image.save(path, "PNG")) {
+        notice(t("Không chuẩn bị được mã QR để chia sẻ", "Couldn't prepare the QR code to share"));
+        return false;
+    }
+    if (m_hooks.openQrForward) m_hooks.openQrForward(path);
+    return true;
+}
+
+bool UserProfile::copyMyQrImage() {
+    const QImage image = myQrImage();
+    if (image.isNull()) {
+        notice(t("Chưa có mã QR để sao chép", "No QR code to copy yet"));
+        return false;
+    }
+    if (QClipboard* clipboard = QGuiApplication::clipboard()) clipboard->setImage(image);
+    notice(t("Đã sao chép ảnh mã QR", "QR image copied"));
+    return true;
 }
 
 }

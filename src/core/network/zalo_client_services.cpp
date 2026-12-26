@@ -2,6 +2,7 @@
 #include "app_preferences.h"
 #include "blocked_users.h"
 #include "call/call_bridge.h"
+#include "file_transfers.h"
 #include "friend_requests.h"
 #include "group_admin.h"
 #include "hidden_chats.h"
@@ -13,6 +14,7 @@
 #include "platform/ui_state.h"
 #include "poll_board.h"
 #include "qr_login.h"
+#include "quick_messages.h"
 #include "reaction_board.h"
 #include "read_state.h"
 #include "shared_media.h"
@@ -68,11 +70,34 @@ void ZaloClient::wireGroupAdmin() {
         m_groupRosters[id].admins.remove(ownerId);
         m_groupMembersCache.remove(id);
         emit groupMembersChanged(id);
+        if (id == m_currentConvId) emit composerStateChanged();
+    });
+    connect(m_groupAdmin, &GroupAdmin::groupDeputyChanged, this, [this](const QString& id, const QString& memberId, bool add) {
+        if (add) m_groupRosters[id].admins.insert(memberId);
+        else m_groupRosters[id].admins.remove(memberId);
+        m_groupMembersCache.remove(id);
+        emit groupMembersChanged(id);
+        if (id == m_currentConvId) emit composerStateChanged();
+    });
+    connect(m_groupAdmin, &GroupAdmin::groupDispersed, this, [this](const QString& id) {
+        if (id == m_currentConvId) openWelcomeScreen();
+        m_conversationModel->removeConversation(id);
+        m_groupIds.remove(id);
+        m_groups.remove(id);
+        m_groupVersions.remove(id);
+        m_groupRosters.remove(id);
+        m_groupMembersCache.remove(id);
+        deleteLocalHistoryAsync(id, QString(), true, [](bool) {});
+        rebuildContacts();
     });
     connect(m_groupAdmin, &GroupAdmin::groupLeft, this, [this](const QString& id, bool deleteChat) {
         if (deleteChat) deleteLeftGroupChat(id);
         else markThreadReadOnly(id, QStringLiteral("removed"), QDateTime::currentMSecsSinceEpoch());
     });
+}
+
+void ZaloClient::wireQuickMessages() {
+    m_quickMessages = new QuickMessages(baseHooks(), this);
 }
 
 void ZaloClient::wirePolls() {
@@ -258,6 +283,10 @@ void ZaloClient::wireProfile() {
             m_messageModel->refreshSenders();
         }
         noteAccountFlags(uid, profile);
+    };
+    hooks.downloadDir = [this]() { return m_files->directory(); };
+    hooks.openQrForward = [this](const QString& path) {
+        m_ui->openForward({QStringLiteral("qrImage"), {}, {}, L("Chia sẻ mã QR", "Share QR code"), {}, path});
     };
     m_profile = new UserProfile(std::move(hooks), this);
     connect(m_profile, &UserProfile::opened, m_ui, [this]() { m_ui->setShowUserProfileModal(true); });

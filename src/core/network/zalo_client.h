@@ -57,6 +57,7 @@ Q_MOC_INCLUDE("network/people_finder.h")
 Q_MOC_INCLUDE("network/pin_board.h")
 Q_MOC_INCLUDE("network/poll_board.h")
 Q_MOC_INCLUDE("network/qr_login.h")
+Q_MOC_INCLUDE("network/quick_messages.h")
 Q_MOC_INCLUDE("network/reaction_board.h")
 Q_MOC_INCLUDE("network/read_state.h")
 Q_MOC_INCLUDE("network/reminder_board.h")
@@ -98,7 +99,7 @@ namespace Zalos::Core::Sync { class MobileHistorySync; }
 namespace Zalos::Core::Network {
 
 struct IncomingBatch;
-class AppPreferences; class BankAccounts; class FileTransfers; class FriendRequests; class MediaSaver; class PollBoard; class GifLibrary; class LinkedDevices; class ReminderBoard; class ZaloApiClient; class GroupAdmin; class LabelManager; class StickerStore; class PinBoard; class HiddenChats;
+class AppPreferences; class BankAccounts; class FileTransfers; class FriendRequests; class MediaSaver; class PollBoard; class GifLibrary; class LinkedDevices; class QuickMessages; class ReminderBoard; class ZaloApiClient; class GroupAdmin; class LabelManager; class StickerStore; class PinBoard; class HiddenChats;
 class BusinessTools; class BankDirectory; class MessageTranslator; class UpdateController;
 class PeopleFinder; class BlockedUsers; class ReadState; class ReactionBoard; class MessageRemoval;
 class SharedMedia; class UserProfile; class QrLogin;
@@ -241,7 +242,7 @@ class ZaloClient : public QObject, private AccountState {
 
 
 
-    Q_PROPERTY(QVariantList quickMessages READ quickMessages NOTIFY quickMessagesChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Network::QuickMessages* quickMessages READ quickMessages CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Media::VoicePlayback* voicePlayback READ voicePlayback CONSTANT FINAL)
 
     Q_PROPERTY(bool showOnlineStatus READ showOnlineStatus NOTIFY serverSettingsChanged FINAL)
@@ -542,17 +543,10 @@ public:
 
     Q_INVOKABLE QVariantList groupMembers(const QString& groupId);
     QString myGroupRole(const QString& groupId) const;
-    Q_INVOKABLE void setGroupDeputy(const QString& groupId, const QString& memberId, bool add);
-    Q_INVOKABLE void transferGroupOwner(const QString& groupId, const QString& memberId);
-    Q_INVOKABLE void disperseGroup(const QString& groupId);
     Q_INVOKABLE void sendMessageWithMentions(const QString& text, const QVariantList& mentions);
     bool sendComposedMessage(const QString& text, const QVariantList& mentions, const QVariantList& styles);
     bool textFitsOneMessage(const QString& text, const QVariantList& styles) const;
-    QVariantList quickMessages() const { return m_quickMessages; }
-    void loadQuickMessages();
-    Q_INVOKABLE void createQuickMessage(const QString& keyword, const QString& title);
-    Q_INVOKABLE void updateQuickMessage(qint64 id, const QString& keyword, const QString& title);
-    Q_INVOKABLE void deleteQuickMessage(qint64 id);
+    QuickMessages* quickMessages() const { return m_quickMessages; }
 
     bool showOnlineStatus() const { return m_serverSettings.value("show_online_status", 1) != 0; }
     bool displaySeenStatus() const { return m_serverSettings.value("display_seen_status", 1) != 0; }
@@ -592,12 +586,6 @@ public:
     Q_INVOKABLE void viewProfile(const QString& userId);
     Q_INVOKABLE QString userCover(const QString& userId) const { return m_userCovers.value(userId); }
     Q_INVOKABLE void requestUserCover(const QString& userId);
-    Q_INVOKABLE void loadMyQr();
-    Q_INVOKABLE bool saveMyQrPng();
-    Q_INVOKABLE bool shareMyQr();
-    QImage myQrImage();
-    Q_PROPERTY(Zalos::Core::Views::QrCodeView* myQr READ myQr CONSTANT FINAL)
-    Zalos::Core::Views::QrCodeView* myQr();
     Q_INVOKABLE void removeFriend(const QString& userId);
 
     Q_INVOKABLE void sendProductToCurrentChat(const QString& name, const QString& price, const QString& description, const QString& imageUrl);
@@ -616,7 +604,6 @@ public:
     void sendFileToWithAlbum(const QString& convId, bool isGroup, const QString& fileUrlOrPath, const QString& caption,
                              const QJsonObject& album, const QJsonArray& mentions = QJsonArray());
     Q_INVOKABLE void sendFileToConversation(const QString& convId, const QString& fileUrlOrPath);
-    Q_INVOKABLE bool copyMyQrImage();
     Q_INVOKABLE bool canModerateCurrent() const;
     Q_INVOKABLE QString copyMessages(const QStringList& msgIds);
     Q_INVOKABLE void openForwardModalMulti(const QStringList& msgIds);
@@ -740,7 +727,6 @@ public:
     BlockedUsers* blockList() const { return m_blockList; }
     Q_INVOKABLE void scanAndOpenUrl(const QString& url);
     Q_INVOKABLE void reportAbuse(const QString& threadId, bool isGroup, int reason = 0, const QString& content = QString());
-    Q_INVOKABLE void upgradeGroupToCommunity(const QString& groupId);
     Q_INVOKABLE void sendBankCard(int binBank, const QString& numAccBank, const QString& nameAccBank);
     BankDirectory* bankDirectory() const { return m_bankDirectory; }
     MessageTranslator* translator() const { return m_translator; }
@@ -757,7 +743,6 @@ signals:
     void hideWindowRequested();
     void syncPromptChanged();
     void groupMembersChanged(const QString& groupId);
-    void quickMessagesChanged();
     void serverSettingsChanged();
     void kikiStateChanged();
     void conversationFlagsChanged();
@@ -836,7 +821,6 @@ private:
 
     void runDeepLink(const DeepLink& link);
     void resolveQrProfileLink(const QString& url);
-    void fetchMyQrImage(const QString& url);
     void flushPendingDeepLink();
     void rememberLastChat(const QString& id);
     void restoreLastChat();
@@ -1098,7 +1082,6 @@ private:
     void requestFullGroupAvatar(const QString& groupId);
     HiddenChats* m_hiddenChats{nullptr};
     QTimer* m_expiryTimer{nullptr};
-    Views::QrCodeView* m_myQr{nullptr};
     qint64 m_lastClientId{0};
     quint64 m_cachePagingSeq{0};
     quint64 m_selectionSeq{0};
@@ -1149,6 +1132,8 @@ private:
     Offline::DataTransfer* m_dataTransfer{nullptr};
     GroupAdmin* m_groupAdmin{nullptr};
     void wireGroupAdmin();
+    QuickMessages* m_quickMessages{nullptr};
+    void wireQuickMessages();
     LabelManager* m_labelManager{nullptr};
     Platform::UiState* m_ui{nullptr};
     Platform::ScreenshotService* m_screenshot{nullptr};

@@ -113,6 +113,10 @@ public:
     Q_INVOKABLE void leaveGroup(const QString& groupId, bool silent = false, bool deleteChat = false);
     Q_INVOKABLE void leaveGroupWithOwner(const QString& groupId, const QString& newOwnerId, bool silent = false,
                                          bool deleteChat = false);
+    Q_INVOKABLE void setGroupDeputy(const QString& groupId, const QString& memberId, bool add);
+    Q_INVOKABLE void transferGroupOwner(const QString& groupId, const QString& memberId);
+    Q_INVOKABLE void upgradeGroupToCommunity(const QString& groupId);
+    Q_INVOKABLE void disperseGroup(const QString& groupId);
 
     void applyLinkDetailForTesting(const QJsonObject& data) { applyLink(data); }
     void applyPendingForTesting(const QJsonObject& data) { applyPending(data); }
@@ -138,6 +142,8 @@ signals:
     void groupDescribed(const QString& groupId, const QString& desc);
     void groupInfoStale(const QString& groupId);
     void groupOwnerChanged(const QString& groupId, const QString& ownerId);
+    void groupDeputyChanged(const QString& groupId, const QString& memberId, bool add);
+    void groupDispersed(const QString& groupId);
     void groupLeft(const QString& groupId, bool deleteChat);
 
 private:

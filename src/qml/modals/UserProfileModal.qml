@@ -83,11 +83,11 @@ Item {
     }
     property bool myQrSharePending: false
     Connections {
-        target: ZaloClient.myQr
+        target: ZaloClient.profile.myQr
         function onChanged(): void {
-            if (!root.myQrSharePending || ZaloClient.myQr.imageUrl === "") return;
+            if (!root.myQrSharePending || ZaloClient.profile.myQr.imageUrl === "") return;
             root.myQrSharePending = false;
-            if (ZaloClient.shareMyQr()) ZaloClient.ui.showUserProfileModal = false;
+            if (ZaloClient.profile.shareMyQr()) ZaloClient.ui.showUserProfileModal = false;
         }
     }
     property bool friendRequestPending: false
@@ -552,11 +552,11 @@ Item {
                         iconName: "qr_share"
                         tooltip: I18n.t("Chia sẻ mã QR của tôi", "Share my QR code")
                         onClicked: {
-                            if (ZaloClient.myQr.imageUrl !== "") {
-                                if (ZaloClient.shareMyQr()) ZaloClient.ui.showUserProfileModal = false;
+                            if (ZaloClient.profile.myQr.imageUrl !== "") {
+                                if (ZaloClient.profile.shareMyQr()) ZaloClient.ui.showUserProfileModal = false;
                             } else {
                                 root.myQrSharePending = true;
-                                ZaloClient.loadMyQr();
+                                ZaloClient.profile.loadMyQr();
                             }
                         }
                     }
@@ -736,14 +736,14 @@ Item {
         contentSpacing: Theme.dp(12)
         title: I18n.t("Mã QR của tôi", "My QR code")
         titlePixelSize: Theme.fontSubtitle
-        onOpened: ZaloClient.loadMyQr()
+        onOpened: ZaloClient.profile.loadMyQr()
 
         Image {
             objectName: "myQrImage"
             Layout.alignment: Qt.AlignHCenter
             Layout.preferredWidth: Theme.dp(300)
             Layout.preferredHeight: Theme.dp(300)
-            source: ZaloClient.myQr.imageUrl
+            source: ZaloClient.profile.myQr.imageUrl
             smooth: true
             mipmap: true
             fillMode: Image.PreserveAspectFit
@@ -770,7 +770,7 @@ Item {
                 iconName: "share"
                 text: I18n.t("Chia sẻ", "Share")
                 onClicked: {
-                    if (!ZaloClient.shareMyQr()) return;
+                    if (!ZaloClient.profile.shareMyQr()) return;
                     myQrPopup.close();
                     ZaloClient.ui.showUserProfileModal = false;
                 }
@@ -782,7 +782,7 @@ Item {
                 variant: "tonal"
                 iconName: "copy"
                 text: I18n.t("Copy ảnh", "Copy image")
-                onClicked: ZaloClient.copyMyQrImage()
+                onClicked: ZaloClient.profile.copyMyQrImage()
             }
 
             ZButton {
@@ -791,7 +791,7 @@ Item {
                 variant: "primary"
                 iconName: "download"
                 text: I18n.t("Tải QR", "Save QR")
-                onClicked: ZaloClient.saveMyQrPng()
+                onClicked: ZaloClient.profile.saveMyQrPng()
             }
         }
     }

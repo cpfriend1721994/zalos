@@ -1136,10 +1136,12 @@ private slots:
 
         QVERIFY(!composer.hasQuickMessages());
         QVERIFY(composer.quickMatches(QStringLiteral("he"), 8).isEmpty());
-        QObject fakeClient;
-        fakeClient.setProperty("quickMessages", QVariantList{
+        QObject fakeQuick;
+        fakeQuick.setProperty("items", QVariantList{
             QVariantMap{{QStringLiteral("keyword"), QStringLiteral("hello")}, {QStringLiteral("text"), QStringLiteral("Xin  chào bạn")}},
             QVariantMap{{QStringLiteral("keyword"), QStringLiteral("bye")}, {QStringLiteral("text"), QStringLiteral("Tạm biệt")}}});
+        QObject fakeClient;
+        fakeClient.setProperty("quickMessages", QVariant::fromValue<QObject*>(&fakeQuick));
         composer.setClient(&fakeClient);
         QVERIFY(composer.hasQuickMessages());
         const QVariantList quick = composer.quickMatches(QStringLiteral("HE"), 8);
