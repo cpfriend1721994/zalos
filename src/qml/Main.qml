@@ -26,8 +26,8 @@ T.ApplicationWindow {
             if (ImageViewerState.open) UiWindow.dismissMenusRequested();
         }
     }
-    readonly property CallOverlay callOverlay: callOverlayLoader.item as CallOverlay
-    readonly property real callBarInset: callOverlay && !callOverlay.minimized ? callOverlay.controlBarHeight : 0
+    readonly property CallStageItem callStage: callOverlayLoader.item as CallStageItem
+    readonly property real callBarInset: mainWindow.callStage ? mainWindow.callStage.barInset : 0
     function paneHasFocus(pane: Item): bool {
         let item = mainWindow.activeFocusItem;
         while (item) {
@@ -225,7 +225,7 @@ T.ApplicationWindow {
             mainWindow.hideToTray();
         } else {
             mainWindow.recordGeometry();
-            if (callOverlay) callOverlay.minimized = true;
+            if (mainWindow.callStage) mainWindow.callStage.minimized = true;
             mainWindow.showMinimized();
         }
     }

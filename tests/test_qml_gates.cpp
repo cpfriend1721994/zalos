@@ -58,6 +58,7 @@ class TestQmlGates : public QObject {
 private slots:
     void qmlStyle();
     void qmlAotCoverage();
+    void startupModules();
     void cppInvariants();
     void coreLayers();
     void textInvariants();
@@ -368,6 +369,35 @@ void TestQmlGates::qmlAotCoverage() {
     for (const QString& m : missingMembers) qInfo("  missing C++ member: %s", qPrintable(m));
     QVERIFY2(missingMembers.isEmpty(), qPrintable(QStringLiteral("QML calls %1 C++ method(s) that do not exist").arg(missingMembers.size())));
     QVERIFY2(share >= ZALOS_AOT_MIN, qPrintable(QStringLiteral("AOT coverage %1% is below %2%").arg(share, 0, 'f', 2).arg(double(ZALOS_AOT_MIN), 0, 'f', 1)));
+}
+
+void TestQmlGates::startupModules() {
+    const QString qmlDir = QStringLiteral(ZALOS_SOURCE_DIR) + QStringLiteral("/src/qml");
+    QHash<QString, QString> fileOf;
+    for (const QString& name : qmlFiles(qmlDir)) fileOf.insert(QFileInfo(name).completeBaseName(), name);
+    QVERIFY(fileOf.contains(QStringLiteral("Main")));
+
+    const QRegularExpression stringRe(QStringLiteral(R"re("(?:[^"\\\n]|\\.)*")re"));
+    const QRegularExpression typeRe(QStringLiteral(R"re((?<![\w.])[A-Z]\w*)re"));
+    const QRegularExpression mediaRe(QStringLiteral(R"re(^\s*import\s+QtMultimedia\b)re"), QRegularExpression::MultilineOption);
+    QHash<QString, QString> chain{{QStringLiteral("Main"), QStringLiteral("Main")}};
+    QStringList queue{QStringLiteral("Main")};
+    QStringList errors;
+    while (!queue.isEmpty()) {
+        const QString type = queue.takeFirst();
+        QString text = readLines(qmlDir + QLatin1Char('/') + fileOf.value(type)).join(QLatin1Char('\n'));
+        if (mediaRe.match(text).hasMatch()) errors << chain.value(type);
+        text.remove(stringRe);
+        for (auto it = typeRe.globalMatch(text); it.hasNext();) {
+            const QString used = it.next().captured();
+            if (!fileOf.contains(used) || chain.contains(used)) continue;
+            chain.insert(used, chain.value(type) + QStringLiteral(" -> ") + used);
+            queue << used;
+        }
+    }
+    QVERIFY(chain.size() > 20);
+    for (const QString& e : std::as_const(errors)) qInfo("QtMultimedia is loaded at startup: %s", qPrintable(e));
+    QVERIFY2(errors.isEmpty(), "name the type only behind a Loader source URL");
 }
 
 void TestQmlGates::coreLayers() {

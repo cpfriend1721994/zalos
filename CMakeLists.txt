@@ -371,6 +371,8 @@ set(ZALOS_APP_SOURCES
     src/core/call/call_capture.cpp
     src/core/call/call_devices.h
     src/core/call/call_devices.cpp
+    src/core/call/call_stage_item.h
+    src/core/call/call_stage_item.cpp
     src/core/call/call_texts.h
     src/core/call/call_texts.cpp
     src/core/call/call_wire.h
@@ -1061,6 +1063,7 @@ if(BUILD_TESTING)
     add_dependencies(test_qml_gates zalos)
     add_test(NAME qml_style_lint COMMAND test_qml_gates qmlStyle)
     add_test(NAME qml_aot_coverage COMMAND test_qml_gates qmlAotCoverage)
+    add_test(NAME qml_startup_modules COMMAND test_qml_gates startupModules)
     add_test(NAME cpp_invariants COMMAND test_qml_gates cppInvariants)
     add_test(NAME core_layers COMMAND test_qml_gates coreLayers)
     add_test(NAME text_invariants COMMAND test_qml_gates textInvariants)

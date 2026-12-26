@@ -5,10 +5,9 @@ import QtQuick.Layouts
 import QtMultimedia
 import Zalos
 
-Item {
+CallStageItem {
     id: root
     objectName: "callOverlayRoot"
-    property bool minimized: false
     property bool splitView: false
     property bool deviceMenuOpen: false
     property string selectedScreenId: ""
@@ -50,7 +49,7 @@ Item {
                                           && !root.groupVideoShown
     readonly property bool splitStacked: root.height > root.width
     readonly property int selfViewWidth: Math.min(200, Math.round(root.width * 0.4))
-    readonly property real controlBarHeight: bar.height
+    controlBarHeight: bar.height
     visible: phase !== ""
     z: 2000
 
