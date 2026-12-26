@@ -206,6 +206,14 @@ void ImageViewerState::setIndex(int value) {
     emit indexChanged();
 }
 
+int ImageViewerState::wheelStep(int angle, int pixel, int phase) {
+    const auto scroll = static_cast<Qt::ScrollPhase>(phase);
+    const bool notched = scroll == Qt::NoScrollPhase && pixel == 0 && angle % WheelSteps::kAngleThreshold == 0;
+    const int step = -m_wheel.take(angle, pixel, scroll, !notched);
+    const int target = m_index + step;
+    return target >= 0 && target < m_count ? step : 0;
+}
+
 bool ImageViewerState::isSelected(int row) const {
     return m_selectedIndexes.contains(row);
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "base/wheel_steps.h"
 #include "views/view_list_pool.h"
 
 #include <QAbstractListModel>
@@ -241,6 +242,8 @@ class ImageViewerState : public QObject {
     Q_PROPERTY(int selectedCount READ selectedCount NOTIFY selectedIndexesChanged FINAL)
 
 public:
+    static constexpr qint64 kSwipeStepMs = 250;
+
     explicit ImageViewerState(QObject* parent = nullptr);
     bool isOpen() const { return m_open; }
     ImageViewerEntries* entries() const { return m_entries; }
@@ -260,6 +263,7 @@ public:
     QList<int> selectedIndexes() const { return m_selectedIndexes; }
     int selectedCount() const { return static_cast<int>(m_selectedIndexes.size()); }
 
+    Q_INVOKABLE int wheelStep(int angle, int pixel, int phase);
     Q_INVOKABLE bool isSelected(int row) const;
     Q_INVOKABLE void toggleSelected(int row);
     Q_INVOKABLE void selectAll();
@@ -303,6 +307,7 @@ private:
     void setCurrentIsAnimated(bool value);
 
     ImageViewerEntries* m_entries;
+    WheelSteps m_wheel{kSwipeStepMs};
     QList<int> m_selectedIndexes;
     QString m_currentUrl;
     QString m_currentSenderName;

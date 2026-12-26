@@ -1807,7 +1807,30 @@ private slots:
         QVERIFY(qAbs(viewer->property("zoom").toDouble() - 1.0) < 1e-9);
         viewer->setProperty("zoom", 1.0);
 
+        const QPoint middle(window->width() / 2, window->height() / 2);
+        const auto roll = [window](const QPoint& at, int angle, Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
+            QTest::wheelEvent(window, at, QPoint(0, angle), QPoint(), modifiers);
+        };
+        const auto shownUrl = [viewer] { return viewer->property("currentUrl").toString(); };
+        roll(middle, -120);
+        QCOMPARE(shownUrl(), u2);
+        roll(middle, 120);
+        QCOMPARE(shownUrl(), u1);
+        roll(middle, 120);
+        QCOMPARE(shownUrl(), u1);
+        roll(QPoint(window->width() / 2, window->height() - 40), -120);
+        QCOMPARE(shownUrl(), u2);
+        QCOMPARE(viewer->property("zoom").toDouble(), 1.0);
+        roll(middle, 120, Qt::ControlModifier);
+        QCOMPARE(shownUrl(), u2);
+        QVERIFY(qAbs(viewer->property("zoom").toDouble() - 1.25) < 1e-9);
+        viewer->setProperty("zoom", 1.0);
+
         viewer->setProperty("annotating", true);
+        roll(middle, 120);
+        QCOMPARE(shownUrl(), u2);
+        QVERIFY(qAbs(viewer->property("zoom").toDouble() - 1.25) < 1e-9);
+        viewer->setProperty("zoom", 1.0);
         const auto annRows = findItems(QStringLiteral("imageViewerAnnotateRow"));
         QCOMPARE(annRows.size(), 1);
         QQuickItem* annRow = annRows.first();
@@ -1842,6 +1865,14 @@ private slots:
         QCOMPARE(videoViewer->property("currentUrl").toString(), video.href);
         QVERIFY(videoViewer->property("isVideo").toBool());
         QVERIFY(rightClicksOpenNothing());
+        roll(middle, 120, Qt::ControlModifier);
+        QCOMPARE(videoViewer->property("currentUrl").toString(), video.href);
+        QCOMPARE(videoViewer->property("zoom").toDouble(), 1.0);
+        roll(middle, 120);
+        QCOMPARE(videoViewer->property("currentUrl").toString(), u2);
+        QVERIFY(!videoViewer->property("isVideo").toBool());
+        roll(middle, -120);
+        QCOMPARE(videoViewer->property("currentUrl").toString(), video.href);
 
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY_WITH_TIMEOUT(findItems(QStringLiteral("imageViewerRoot")).isEmpty(), 1000);

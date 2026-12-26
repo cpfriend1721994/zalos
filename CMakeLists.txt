@@ -166,6 +166,7 @@ set(ZALOS_COMMON_SOURCES
     src/core/network/error_catalog.cpp
     src/core/base/url_policy.h
     src/core/base/url_policy.cpp
+    src/core/base/wheel_steps.h
     src/core/network/guarded_network_access_manager.h
     src/core/network/guarded_network_access_manager.cpp
     src/core/network/safe_network_access_manager.h

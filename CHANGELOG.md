@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tags Stand Out While You Type:** a person tagged with @ is now shown in the link color in the message box. If any part of the tag changes, it goes back to plain text and nobody is notified.
 - **Pick Messages With Ctrl and Shift:** Ctrl+click a message to start picking and pick it, then click more messages to add or remove them. Shift+click picks everything from the last picked message to the one you click, up to 100. A group of pictures is picked as a whole.
 - **Recall Without Waiting:** while a recalled message waits its 3 seconds, a new "Recall now" button next to "Undo" recalls it at once.
+- **Scroll Through Pictures and Videos:** in the picture viewer, scroll down for the next picture or video and up for the previous one. Hold Ctrl while scrolling to zoom. While you draw on a picture, or when there is only one, scrolling still zooms.
 
 ### Fixed
 

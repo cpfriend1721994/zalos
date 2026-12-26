@@ -3200,6 +3200,25 @@ private slots:
         QVERIFY(!viewer.currentIsVideo());
         QCOMPARE(urls, (QStringList{QString(), QStringLiteral("file:///tmp/fixture-a.png")}));
 
+        const int still = Qt::NoScrollPhase;
+        QCOMPARE(viewer.wheelStep(120, 0, still), 0);
+        QCOMPARE(viewer.wheelStep(-120, 0, still), 1);
+        QCOMPARE(viewer.wheelStep(-120, 0, still), 1);
+        QCOMPARE(viewer.wheelStep(-60, 0, still), 0);
+        QCOMPARE(viewer.wheelStep(60, 0, still), 0);
+        viewer.setIndex(1);
+        QCOMPARE(viewer.wheelStep(120, 0, still), -1);
+        QCOMPARE(viewer.wheelStep(0, 0, Qt::ScrollBegin), 0);
+        QCOMPARE(viewer.wheelStep(-150, -60, Qt::ScrollUpdate), 1);
+        QCOMPARE(viewer.wheelStep(-150, -60, Qt::ScrollUpdate), 0);
+        QCOMPARE(viewer.wheelStep(-150, -60, Qt::ScrollMomentum), 0);
+        QTest::qWait(Zalos::Core::Views::ImageViewerState::kSwipeStepMs + 25);
+        QCOMPARE(viewer.wheelStep(-150, -60, Qt::ScrollMomentum), 0);
+        QCOMPARE(viewer.wheelStep(-150, -60, Qt::ScrollUpdate), 1);
+        viewer.setIndex(2);
+        QCOMPARE(viewer.wheelStep(-120, 0, still), 0);
+        viewer.setIndex(0);
+
         viewer.setSelectionMode(true);
         viewer.toggleSelected(1);
         viewer.toggleSelected(5);

@@ -33,6 +33,7 @@ Rectangle {
     readonly property AnnotationStrokes strokes: AnnotationStrokes {}
     readonly property int strokeCount: root.strokes.count
     property AnnotationStroke currentStroke: null
+    readonly property bool wheelBrowses: root.count > 1 && !root.annotating && root.strokeCount === 0
 
     readonly property string copyShortcut: ZaloClient.shortcuts.primaryText("edit.copy")
     readonly property string undoShortcut: ZaloClient.shortcuts.primaryText("edit.undo")
@@ -147,7 +148,7 @@ Rectangle {
         root.setZoom(root.zoom * factor);
     }
     function wheelZoom(deltaY: real): void {
-        if (deltaY === 0) return;
+        if (deltaY === 0 || root.isVideo) return;
         root.wheelRemainder += deltaY;
         while (root.wheelRemainder >= 120) {
             root.wheelRemainder -= 120;
@@ -290,7 +291,15 @@ Rectangle {
         anchors.fill: root
         hoverEnabled: true
         acceptedButtons: Qt.AllButtons
-        onWheel: function(wheel: WheelEvent): void { wheel.accepted = true; }
+        onWheel: function(wheel: WheelEvent): void {
+            wheel.accepted = true;
+            if (!root.wheelBrowses || (wheel.modifiers & Qt.ControlModifier) !== 0) {
+                root.wheelZoom(wheel.angleDelta.y);
+                return;
+            }
+            const step = ImageViewerState.wheelStep(wheel.angleDelta.y, wheel.pixelDelta.y, wheel.phase);
+            if (step !== 0) root.go(step);
+        }
         onClicked: function(mouse: MouseEvent): void {
             if (mouse.button !== Qt.LeftButton) return;
             root.stopVideo();
@@ -464,12 +473,6 @@ Rectangle {
                 color: "#99000000"
                 ZIcon { anchors.centerIn: parent; name: "play"; size: 32; color: "#FFFFFF" }
             }
-        }
-
-        WheelHandler {
-            enabled: !root.isVideo
-            target: null
-            onWheel: function(event: WheelEvent): void { root.wheelZoom(event.angleDelta.y); }
         }
 
         PinchHandler {
@@ -755,9 +758,9 @@ Rectangle {
                     height: Theme.dp(36)
                     spacing: Theme.dp(4)
 
-                    ToolButtonIcon { visible: !root.isVideo; iconName: "zoom_out"; tooltip: I18n.t("Thu nhỏ (−)", "Zoom out (−)"); onClicked: root.zoomBy(0.8) }
+                    ToolButtonIcon { visible: !root.isVideo; iconName: "zoom_out"; tooltip: I18n.t("Thu nhỏ (− hoặc Ctrl+cuộn chuột)", "Zoom out (− or Ctrl+scroll)"); onClicked: root.zoomBy(0.8) }
                     ToolButtonLabel { visible: !root.isVideo; label: Math.round(root.zoom * 100) + "%"; tip: I18n.t("Vừa khung (0)", "Fit (0)"); onClicked: root.fitView() }
-                    ToolButtonIcon { visible: !root.isVideo; iconName: "zoom_in"; tooltip: I18n.t("Phóng to (+)", "Zoom in (+)"); onClicked: root.zoomBy(1.25) }
+                    ToolButtonIcon { visible: !root.isVideo; iconName: "zoom_in"; tooltip: I18n.t("Phóng to (+ hoặc Ctrl+cuộn chuột)", "Zoom in (+ or Ctrl+scroll)"); onClicked: root.zoomBy(1.25) }
                     ToolButtonIcon { visible: !root.isVideo; iconName: "rotate"; tooltip: I18n.t("Xoay (R)", "Rotate (R)"); onClicked: root.angle += 90 }
                     ToolButtonIcon {
                         visible: !root.isVideo
