@@ -881,7 +881,7 @@ void ZaloSession::emitReactionArrays(const QJsonObject& data, bool users, bool g
         for (const QJsonValue& v : in) {
             QJsonObject r = v.toObject();
             if (r.value("content").isString())
-                r["content"] = QJsonDocument::fromJson(r.value("content").toString().toUtf8()).object();
+                r["content"] = jsonObjectOf(r.value("content"));
             out.append(r);
         }
         return out;
@@ -904,10 +904,9 @@ QJsonArray ZaloSession::splitReactionMessages(const QJsonArray& msgs, bool isGro
             kept.append(v);
             continue;
         }
-        QJsonValue content = m.value("content");
-        QJsonObject c = content.isString() ? QJsonDocument::fromJson(content.toString().toUtf8()).object() : content.toObject();
+        QJsonObject c = jsonObjectOf(m.value("content"));
         if (c.value("params").isString()) {
-            const QJsonObject inner = QJsonDocument::fromJson(c.value("params").toString().toUtf8()).object();
+            const QJsonObject inner = jsonObjectOf(c.value("params"));
             if (inner.contains("rMsg")) c = inner;
         }
         if (!c.contains("rMsg")) continue;
@@ -931,16 +930,11 @@ void ZaloSession::emitMessageBuckets(const QJsonObject& data, bool isOld) {
 
 void ZaloSession::handleControls(const QJsonArray& controls, bool replayed) {
     for (const QJsonValue& v : controls) {
-        const QJsonValue rawContent = v.toObject().value("content");
-        const QJsonObject content = rawContent.isString()
-            ? QJsonDocument::fromJson(rawContent.toString().toUtf8()).object()
-            : rawContent.toObject();
+        const QJsonObject content = jsonObjectOf(v.toObject().value("content"));
         const QString type = content.value("act_type").toString();
         if (type == "file_done" || type == "voice_aac_success") {
             const QString fileId = content.value("fileId").toVariant().toString();
-            const QJsonValue raw = content.value("data");
-            QJsonObject fileData = raw.isString()
-                ? QJsonDocument::fromJson(raw.toString().toUtf8()).object() : raw.toObject();
+            QJsonObject fileData = jsonObjectOf(content.value("data"));
             if (type == "voice_aac_success") {
                 if (!fileData.contains("amr") && fileData.contains("5")) fileData.insert("amr", fileData.value("5"));
                 if (!fileData.contains("aac") && fileData.contains("6")) fileData.insert("aac", fileData.value("6"));
@@ -960,35 +954,12 @@ void ZaloSession::handleControls(const QJsonArray& controls, bool replayed) {
         } else if (type == "fr") {
             const QString act = content.value("act").toString();
             if (act == "pin_create" || act == "pin_unpin") {
-                QJsonValue cdata = content.value("data");
-                const QString raw = cdata.toString().trimmed();
-                if (raw.startsWith('{') || raw.startsWith('[')) {
-                    const QJsonDocument doc = QJsonDocument::fromJson(raw.toUtf8());
-                    cdata = doc.isArray() ? QJsonValue(doc.array()) : QJsonValue(doc.object());
-                }
-                emit controlReceived("pin_board", act, cdata, replayed);
+                emit controlReceived("pin_board", act, parseMaybeJsonString(content.value("data")), replayed);
             } else if (act != "req") {
-                QJsonValue parsedData = content.value("data");
-                if (parsedData.isString()) {
-                    const QString raw = parsedData.toString().trimmed();
-                    if (raw.startsWith('{') || raw.startsWith('[')) {
-                        QJsonParseError err;
-                        const QJsonDocument doc = QJsonDocument::fromJson(raw.toUtf8(), &err);
-                        if (err.error == QJsonParseError::NoError && !doc.isNull()) {
-                            parsedData = doc.isArray() ? QJsonValue(doc.array()) : QJsonValue(doc.object());
-                        }
-                    }
-                }
-                emit friendEventReceived(act, parsedData);
+                emit friendEventReceived(act, parseMaybeJsonString(content.value("data")));
             }
         } else if (!type.isEmpty()) {
-            QJsonValue data = content.value("data");
-            const QString raw = data.toString().trimmed();
-            if (raw.startsWith('{') || raw.startsWith('[')) {
-                const QJsonDocument doc = QJsonDocument::fromJson(raw.toUtf8());
-                data = doc.isArray() ? QJsonValue(doc.array()) : QJsonValue(doc.object());
-            }
-            emit controlReceived(type, content.value("act").toString(), data, replayed);
+            emit controlReceived(type, content.value("act").toString(), parseMaybeJsonString(content.value("data")), replayed);
         }
     }
 }
@@ -996,9 +967,7 @@ void ZaloSession::handleControls(const QJsonArray& controls, bool replayed) {
 void ZaloSession::handleGroupEvents(const QJsonArray& events, bool replayed) {
     for (const QJsonValue& v : events) {
         const QJsonObject node = v.toObject();
-        const QJsonValue raw = node.value("data");
-        QJsonObject payload = raw.isString()
-            ? QJsonDocument::fromJson(raw.toString().toUtf8()).object() : raw.toObject();
+        QJsonObject payload = jsonObjectOf(node.value("data"));
         if (payload.isEmpty()) continue;
 
         QString outer = node.value("act_type").toString();
