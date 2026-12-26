@@ -1,4 +1,4 @@
-#include "epoch_time.h"
+#include "base/epoch_time.h"
 #include "call/call_bridge.h"
 #include "models/message_splitter.h"
 #include "models/rich_composer.h"
@@ -12,13 +12,13 @@
 #include "zalo_client_internal.h"
 #include "friend_requests.h"
 #include "app_preferences.h"
-#include "background_job.h"
+#include "base/background_job.h"
 #include "bank_catalog.h"
 #include "read_state.h"
-#include "platform/app_settings.h"
-#include "json_view.h"
+#include "base/app_settings.h"
+#include "base/json_view.h"
 #include "guarded_network_access_manager.h"
-#include "models/text_fold.h"
+#include "base/text_fold.h"
 
 #include <QPointer>
 
@@ -195,7 +195,7 @@ void ZaloClient::showMessageNotification(const QString& threadId, const QString&
     Platform::DesktopNotifications::Request request;
     const bool hide = m_settings->antiPeeking() || m_appLock->locked();
     request.title = hide || title.isEmpty() ? QStringLiteral("Zalos") : title;
-    request.body = hide ? L("Bạn có tin nhắn mới", "You have a new message") : Models::leftWhole(body, 200);
+    request.body = hide ? L("Bạn có tin nhắn mới", "You have a new message") : leftWhole(body, 200);
     request.category = QStringLiteral("im.received");
     request.actions = {{QStringLiteral("default"), L("Mở", "Open")},
                        {QStringLiteral("mark-read"), L("Đánh dấu đã đọc", "Mark as read")}};
@@ -348,12 +348,12 @@ void ZaloClient::setDraftWithMentions(const QString& convId, const QString& text
     else m_draftMentions.insert(convId, tags);
     if (m_myUid.isEmpty()) return;
     if (!sameText) {
-        Platform::AppSettings::Scope settings(QStringLiteral("drafts/") + m_myUid);
+        AppSettings::Scope settings(QStringLiteral("drafts/") + m_myUid);
         if (clean.isEmpty()) settings.remove(convId);
         else settings.setValue(convId, clean);
     }
     if (tags.isEmpty() && sameTags) return;
-    Platform::AppSettings::Scope settings(draftMentionsGroup(m_myUid));
+    AppSettings::Scope settings(draftMentionsGroup(m_myUid));
     if (tags.isEmpty()) settings.remove(convId);
     else settings.setValue(convId, draftMentionsJson(clean, tags));
 }
@@ -390,7 +390,7 @@ void ZaloClient::loadDrafts() {
     m_conversationModel->clearDrafts();
     m_draftMentions.clear();
     if (m_myUid.isEmpty()) return;
-    Platform::AppSettings::Scope settings(QStringLiteral("drafts/") + m_myUid);
+    AppSettings::Scope settings(QStringLiteral("drafts/") + m_myUid);
     for (const QString& convId : settings.childKeys()) {
         const QString draft = settings.value(convId).toString();
         if (draft.size() > Models::MessageSplitter::kMaxComposerChars) {
@@ -399,7 +399,7 @@ void ZaloClient::loadDrafts() {
         }
         m_conversationModel->setDraft(convId, draft);
     }
-    Platform::AppSettings::Scope tagSettings(draftMentionsGroup(m_myUid));
+    AppSettings::Scope tagSettings(draftMentionsGroup(m_myUid));
     for (const QString& convId : tagSettings.childKeys()) {
         const QVariantList tags = draftMentionsFromJson(draftFor(convId), tagSettings.value(convId).toString());
         if (tags.isEmpty()) tagSettings.remove(convId);

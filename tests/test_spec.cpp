@@ -9,6 +9,7 @@
 
 #include "models/message_splitter.h"
 
+using namespace Zalos::Core;
 using namespace Zalos::Core::Models;
 
 namespace {

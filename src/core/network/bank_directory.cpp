@@ -3,7 +3,7 @@
 #include "bank_catalog.h"
 #include "../media/media_utils.h"
 #include "guarded_network_access_manager.h"
-#include "url_policy.h"
+#include "base/url_policy.h"
 
 #include <QBuffer>
 #include <QDir>

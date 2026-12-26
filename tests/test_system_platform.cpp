@@ -1,4 +1,5 @@
 #include "test_system_support.h"
+#include "core/base/image_failures.h"
 #include "test_support_ws.h"
 #include "platform/app_updater.h"
 #include "platform/avatar_image_provider.h"
@@ -13,7 +14,7 @@
 #include "views/settings_views.h"
 #include "platform/idle_trim.h"
 #include "platform/input_activity.h"
-#include "platform/memory_tuning.h"
+#include "base/memory_tuning.h"
 #include "platform/shortcut_map.h"
 #include "views/bank_views.h"
 #include "views/media_views.h"
@@ -38,7 +39,7 @@
 #include "network/guarded_network_access_manager.h"
 #include "network/proxy_resolver.h"
 #include "network/safe_network_access_manager.h"
-#include "network/url_policy.h"
+#include "base/url_policy.h"
 
 #include <QHash>
 
@@ -246,11 +247,11 @@ private slots:
         QImage image(8, 8, QImage::Format_RGB32);
         image.fill(Qt::red);
         AvatarImageProvider::insertMemCache(QStringLiteral("idle#fixture"), image);
-        AvatarImageProvider::markTooLarge(huge);
+        ImageFailures::markTooLarge(huge);
         AvatarImageProvider::releaseDecodedImages();
         QImage out;
         QVERIFY(!AvatarImageProvider::lookupMemCache(QStringLiteral("idle#fixture"), &out));
-        QVERIFY(AvatarImageProvider::isTooLarge(huge));
+        QVERIFY(ImageFailures::isTooLarge(huge));
         AvatarImageProvider::clearMemCache();
     }
 
@@ -1740,24 +1741,24 @@ private slots:
                 QVERIFY(rejected.isNull());
                 QCOMPARE(err, QStringLiteral("image too large"));
             }
-            AvatarImageProvider::markTooLarge(QStringLiteral("https://cdn.example/huge.jpg"));
-            QVERIFY(AvatarImageProvider::isTooLarge(QStringLiteral("https://cdn.example/huge.jpg")));
+            ImageFailures::markTooLarge(QStringLiteral("https://cdn.example/huge.jpg"));
+            QVERIFY(ImageFailures::isTooLarge(QStringLiteral("https://cdn.example/huge.jpg")));
             AvatarImageProvider::clearMemCache();
-            QVERIFY(!AvatarImageProvider::isTooLarge(QStringLiteral("https://cdn.example/huge.jpg")));
+            QVERIFY(!ImageFailures::isTooLarge(QStringLiteral("https://cdn.example/huge.jpg")));
             const QString flaky = QStringLiteral("https://cdn.example/flaky.jpg");
-            QVERIFY(!AvatarImageProvider::isTransientFailure(flaky));
-            AvatarImageProvider::markTransientFailure(flaky, true);
-            QVERIFY(AvatarImageProvider::isTransientFailure(flaky));
+            QVERIFY(!ImageFailures::isTransient(flaky));
+            ImageFailures::markTransient(flaky, true);
+            QVERIFY(ImageFailures::isTransient(flaky));
             {
                 ZaloClient probe;
                 QVERIFY(probe.isImageFailureTransient(flaky));
                 QVERIFY(!probe.isImageFailureTransient(QString()));
             }
-            AvatarImageProvider::markTransientFailure(flaky, false);
-            QVERIFY(!AvatarImageProvider::isTransientFailure(flaky));
-            AvatarImageProvider::markTransientFailure(flaky, true);
+            ImageFailures::markTransient(flaky, false);
+            QVERIFY(!ImageFailures::isTransient(flaky));
+            ImageFailures::markTransient(flaky, true);
             AvatarImageProvider::clearMemCache();
-            QVERIFY(!AvatarImageProvider::isTransientFailure(flaky));
+            QVERIFY(!ImageFailures::isTransient(flaky));
         }
 
         {
@@ -2793,17 +2794,17 @@ private slots:
     }
 
     void memoryTuningAndViewOwnership() {
-        Zalos::Core::Platform::configureAllocator();
+        Zalos::Core::configureAllocator();
 
         const bool hadVar = qEnvironmentVariableIsSet("QV4_GC_MAX_HEAP_SIZE");
         const QByteArray prevVal = qgetenv("QV4_GC_MAX_HEAP_SIZE");
 
         qunsetenv("QV4_GC_MAX_HEAP_SIZE");
-        Zalos::Core::Platform::configureJsHeapLimit();
+        Zalos::Core::configureJsHeapLimit();
         QCOMPARE(qgetenv("QV4_GC_MAX_HEAP_SIZE"), QByteArrayLiteral("32"));
 
         qputenv("QV4_GC_MAX_HEAP_SIZE", QByteArrayLiteral("64"));
-        Zalos::Core::Platform::configureJsHeapLimit();
+        Zalos::Core::configureJsHeapLimit();
         QCOMPARE(qgetenv("QV4_GC_MAX_HEAP_SIZE"), QByteArrayLiteral("64"));
 
         if (hadVar) {
@@ -2812,8 +2813,8 @@ private slots:
             qunsetenv("QV4_GC_MAX_HEAP_SIZE");
         }
 
-        Zalos::Core::Platform::decayProcessHeap();
-        Zalos::Core::Platform::trimProcessHeap();
+        Zalos::Core::decayProcessHeap();
+        Zalos::Core::trimProcessHeap();
 
         Zalos::Core::Views::ImageViewerEntries entries;
         entries.assignDrawing(QStringLiteral("file:///tmp/a.png"));

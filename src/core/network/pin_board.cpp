@@ -1,7 +1,7 @@
 #include "pin_board.h"
 
-#include "json_view.h"
-#include "url_policy.h"
+#include "base/json_view.h"
+#include "base/url_policy.h"
 #include "zalo_session.h"
 
 #include <QJsonDocument>

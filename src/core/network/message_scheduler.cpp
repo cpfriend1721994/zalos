@@ -5,7 +5,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QPointer>
-#include "../platform/app_settings.h"
+#include "base/app_settings.h"
 #include <QTimer>
 #include <QVariantMap>
 
@@ -49,7 +49,7 @@ void MessageScheduler::setAccount(const QString& uid) {
     m_entries.clear();
     bool recovered = false;
     if (!m_uid.isEmpty()) {
-        const QJsonArray arr = QJsonDocument::fromJson(Zalos::Core::Platform::AppSettings::readString(settingsKey(m_uid)).toUtf8()).array();
+        const QJsonArray arr = QJsonDocument::fromJson(Zalos::Core::AppSettings::readString(settingsKey(m_uid)).toUtf8()).array();
         for (const QJsonValue& v : arr) {
             const QJsonObject o = v.toObject();
             Entry e;
@@ -187,7 +187,7 @@ void MessageScheduler::save() const {
         if (!e.mentions.isEmpty()) row.insert("mentions", e.mentions);
         arr.append(row);
     }
-    Zalos::Core::Platform::AppSettings::writeString(settingsKey(m_uid), QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact)));
+    Zalos::Core::AppSettings::writeString(settingsKey(m_uid), QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact)));
 }
 
 }

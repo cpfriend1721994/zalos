@@ -8,11 +8,11 @@
 #include "call/call_bridge.h"
 #include "fs/file_utils.h"
 #include "media/media_utils.h"
-#include "models/text_fold.h"
-#include "network/file_name_policy.h"
+#include "base/text_fold.h"
+#include "base/file_name_policy.h"
 #include "network/hidden_chats.h"
 #include "network/pin_board.h"
-#include "network/url_policy.h"
+#include "base/url_policy.h"
 #include "network/zalo_api_client.h"
 #include "offline/media_archive.h"
 #include "platform/app_lock.h"
@@ -26,10 +26,10 @@
 #include <QHostInfo>
 #include <QMimeData>
 #include "guarded_network_access_manager.h"
-#include "platform/app_settings.h"
+#include "base/app_settings.h"
 #include "platform/print_portal.h"
 #include "platform/qr_image_provider.h"
-#include "core/platform/memory_tuning.h"
+#include "core/base/memory_tuning.h"
 
 #include <QClipboard>
 #include <QCollator>
@@ -274,7 +274,7 @@ void ZaloClient::openSendCardPicker() {
 }
 
 QVariantList ZaloClient::friendsForCard(const QString& query, const QString& excludeGroupId) const {
-    const QStringList terms = Models::foldTerms(query.trimmed());
+    const QStringList terms = foldTerms(query.trimmed());
     QSet<QString> exclude;
     if (const auto roster = m_groupRosters.constFind(excludeGroupId); !excludeGroupId.isEmpty() && roster != m_groupRosters.cend())
         exclude = QSet<QString>(roster->members.cbegin(), roster->members.cend());
@@ -289,7 +289,7 @@ QVariantList ZaloClient::friendsForCard(const QString& query, const QString& exc
         const QString name = displayNameOf(id);
         if (name.isEmpty()) continue;
         if (exclude.contains(id)) continue;
-        if (!terms.isEmpty() && !Models::containsAllTerms(Models::foldForSearch(name), terms)) continue;
+        if (!terms.isEmpty() && !containsAllTerms(foldForSearch(name), terms)) continue;
         rows.append(Row{collator.sortKey(name), QVariantMap{{"id", id}, {"name", name}, {"avatar", m_users.value(id).avatar}}});
     }
     std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.key < b.key; });
@@ -323,7 +323,7 @@ QVariantList ZaloClient::conversationsForForward() const {
             {QStringLiteral("memberCount"), c->memberCount},
             {QStringLiteral("memberAvatars"), m_conversationModel->memberAvatars(c->id)},
             {QStringLiteral("lastMessage"), c->lastMessage},
-            {QStringLiteral("foldedName"), c->foldedName.isEmpty() ? Models::foldForSearch(c->name) : c->foldedName},
+            {QStringLiteral("foldedName"), c->foldedName.isEmpty() ? foldForSearch(c->name) : c->foldedName},
         });
     }
     return out;
@@ -348,7 +348,7 @@ void ZaloClient::rememberSharedOrigin(const QString& serverId, const QVariantMap
     if (serverId.isEmpty() || origin.isEmpty() || m_myUid.isEmpty()) return;
     constexpr int kMaxSharedOrigins = 500;
     const QString key = QStringLiteral("shares/") + m_myUid;
-    Platform::AppSettings::Scope settings;
+    AppSettings::Scope settings;
     QVariantList list = settings.value(key).toList();
     QVariantMap entry = origin;
     entry.insert(QStringLiteral("id"), serverId);
@@ -359,7 +359,7 @@ void ZaloClient::rememberSharedOrigin(const QString& serverId, const QVariantMap
 
 void ZaloClient::restoreSharedOrigins() {
     if (m_myUid.isEmpty()) return;
-    Platform::AppSettings::Scope settings;
+    AppSettings::Scope settings;
     const QVariantList list = settings.value(QStringLiteral("shares/") + m_myUid).toList();
     for (const QVariant& value : list) {
         QVariantMap entry = value.toMap();
@@ -424,7 +424,7 @@ bool ZaloClient::pasteClipboardToDraft() {
             QPointer<ZaloClient> self(this);
             const QString convId = m_currentConvId;
             QThreadPool::globalInstance()->start([self, img, tempPath, convId]() {
-                const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
+                const Zalos::Core::ThreadHeapRelease heapRelease;
                 if (!img.save(tempPath, "PNG")) return;
                 QObject* app = QCoreApplication::instance();
                 if (!app) {
@@ -806,7 +806,7 @@ void ZaloClient::setMobileSyncState(int state, const QString& status, int progre
 
 bool ZaloClient::shouldOfferMobileSync() const {
     if (!m_isLoggedIn || m_myUid.isEmpty() || m_showSyncPrompt) return false;
-    Platform::AppSettings::Scope settings;
+    AppSettings::Scope settings;
     if (m_syncPromptDismissedThisSession) return false;
     if (settings.value(QStringLiteral("mobileSync/neverAsk/") + m_myUid).toBool()) return false;
     if (m_mobileSyncState != 0 && m_mobileSyncState != 5) return false;
@@ -837,7 +837,7 @@ void ZaloClient::acceptSyncPrompt() {
 
 void ZaloClient::dismissSyncPrompt(bool permanently) {
     m_syncPromptDismissedThisSession = true;
-    if (permanently && !m_myUid.isEmpty()) Platform::AppSettings::setValue(QStringLiteral("mobileSync/neverAsk/") + m_myUid, true);
+    if (permanently && !m_myUid.isEmpty()) AppSettings::setValue(QStringLiteral("mobileSync/neverAsk/") + m_myUid, true);
     m_showSyncPrompt = false;
     emit syncPromptChanged();
 }
@@ -847,7 +847,7 @@ void ZaloClient::requestMobileSync() {
         setMobileSyncState(5, L("Bạn cần đăng nhập trước khi đồng bộ.", "Sign in before syncing."), 0);
         return;
     }
-    if (!m_myUid.isEmpty()) Platform::AppSettings::removeKey(QStringLiteral("mobileSync/neverAsk/") + m_myUid);
+    if (!m_myUid.isEmpty()) AppSettings::removeKey(QStringLiteral("mobileSync/neverAsk/") + m_myUid);
     const QString host = QHostInfo::localHostName();
     m_historySync->setLanguage(m_appLanguage);
     m_historySync->start(m_myUid, host.isEmpty() ? QStringLiteral("zalos") : host);

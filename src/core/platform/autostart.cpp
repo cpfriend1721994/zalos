@@ -1,6 +1,6 @@
 #include "autostart.h"
 
-#include "app_settings.h"
+#include "base/app_settings.h"
 #include "background_portal.h"
 #include "desktop_entry.h"
 #include "fs/file_utils.h"

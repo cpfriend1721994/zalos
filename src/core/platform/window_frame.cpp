@@ -3,7 +3,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QLibraryInfo>
-#include "app_settings.h"
+#include "base/app_settings.h"
 
 namespace Zalos::Core::Platform::WindowFrame {
 
@@ -62,11 +62,11 @@ void applyPlatform() {
 }
 
 bool customFrameEnabled() {
-    return Zalos::Core::Platform::AppSettings::readBool(kCustomFrameKey, false);
+    return Zalos::Core::AppSettings::readBool(kCustomFrameKey, false);
 }
 
 void setCustomFrameEnabled(bool on) {
-    Zalos::Core::Platform::AppSettings::writeBool(kCustomFrameKey, on);
+    Zalos::Core::AppSettings::writeBool(kCustomFrameKey, on);
 }
 
 }

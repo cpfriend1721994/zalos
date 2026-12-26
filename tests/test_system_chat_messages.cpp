@@ -2,7 +2,7 @@
 #include "core/network/message_translator.h"
 #include "test_support_loopback.h"
 #include "core/models/message_search_model.h"
-#include "core/platform/menu_row_item.h"
+#include "core/paint/menu_row_item.h"
 #include "core/views/message_selection.h"
 
 class TestSystemChatMessages : public QObject {
@@ -207,7 +207,7 @@ private slots:
         TestSupport::LoopbackApi api([](const auto&) {
             return QByteArray(R"({"sentences":[{"trans":"Cuộc họp mẫu bắt đầu lúc chín giờ ngày mai."}],"src":"en"})");
         });
-        Zalos::Core::Platform::AppSettings::removeKey(QStringLiteral("settings/messageTranslation"));
+        Zalos::Core::AppSettings::removeKey(QStringLiteral("settings/messageTranslation"));
         ZaloClient client;
         ThemeManager themeMgr;
         SystemTrayController trayCtrl;
@@ -312,7 +312,7 @@ private slots:
         QVERIFY(visibleItem(QStringLiteral("translationNote")) == nullptr);
         QVERIFY(visibleItem(QStringLiteral("menuTranslateRow")) == nullptr);
         QVERIFY(visibleItem(QStringLiteral("menuReplyRow")) != nullptr);
-        Zalos::Core::Platform::AppSettings::removeKey(QStringLiteral("settings/messageTranslation"));
+        Zalos::Core::AppSettings::removeKey(QStringLiteral("settings/messageTranslation"));
     }
 
     void testMessageTranslationCoversPhotoCaption() {
@@ -320,7 +320,7 @@ private slots:
         TestSupport::LoopbackApi api([](const auto&) {
             return QByteArray(R"({"sentences":[{"trans":"Cuộc họp mẫu bắt đầu lúc chín giờ ngày mai."}],"src":"en"})");
         });
-        Zalos::Core::Platform::AppSettings::removeKey(QStringLiteral("settings/messageTranslation"));
+        Zalos::Core::AppSettings::removeKey(QStringLiteral("settings/messageTranslation"));
         ZaloClient client;
         ThemeManager themeMgr;
         SystemTrayController trayCtrl;
@@ -378,7 +378,7 @@ private slots:
         QQuickItem* translated = visibleItem(QStringLiteral("translationText"));
         QVERIFY(translated != nullptr);
         QCOMPARE(translated->property("text").toString(), QStringLiteral("Cuộc họp mẫu bắt đầu lúc chín giờ ngày mai."));
-        Zalos::Core::Platform::AppSettings::removeKey(QStringLiteral("settings/messageTranslation"));
+        Zalos::Core::AppSettings::removeKey(QStringLiteral("settings/messageTranslation"));
     }
 
     void testPollMessageRendersInChat() {
@@ -1490,7 +1490,7 @@ private slots:
     }
 
     void testPhotoShareNoUrlLeak() {
-        using Zalos::Core::Network::sanitizeMediaCaption;
+        using Zalos::Core::sanitizeMediaCaption;
         const QString cdnUrl = QStringLiteral("https://f1-zpg-r.zdn.vn/12345/photo.jpg");
         QCOMPARE(sanitizeMediaCaption(cdnUrl, {cdnUrl}), QString());
         QCOMPARE(sanitizeMediaCaption(QStringLiteral("www.example.com/pic.jpg")), QString());
@@ -1847,7 +1847,7 @@ private slots:
         QQuickWindow window;
         window.resize(400, 200);
         window.setColor(QColor(0x40, 0x60, 0x80));
-        Zalos::Core::Platform::MenuRowItem row;
+        Zalos::Core::Paint::MenuRowItem row;
         row.setParentItem(window.contentItem());
         row.setIcon(QStringLiteral("pin"));
         row.setLabel(QStringLiteral("Fixture label"));
@@ -1869,7 +1869,7 @@ private slots:
 
         window.show();
         QVERIFY(QTest::qWaitForWindowExposed(&window));
-        QSignalSpy triggered(&row, &Zalos::Core::Platform::MenuRowItem::triggered);
+        QSignalSpy triggered(&row, &Zalos::Core::Paint::MenuRowItem::triggered);
         QTest::mouseMove(&window, QPoint(30, 100));
         QTest::mouseMove(&window, QPoint(30, 15));
         QTRY_VERIFY(row.hovered());

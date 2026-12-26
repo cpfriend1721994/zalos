@@ -7,6 +7,7 @@
 #include <QStringDecoder>
 #include <utility>
 
+using namespace Zalos::Core;
 using namespace Zalos::Core::Network;
 using namespace Zalos::Core::Network::WsHandshake;
 

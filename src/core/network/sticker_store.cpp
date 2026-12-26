@@ -1,8 +1,8 @@
 #include "sticker_store.h"
 
-#include "json_view.h"
+#include "base/json_view.h"
 #include "zalo_session.h"
-#include "../models/text_fold.h"
+#include "base/text_fold.h"
 
 #include <QDir>
 #include <QJsonObject>
@@ -368,7 +368,7 @@ QString StickerStore::matchSuggestKeyword(const QString& draft, const QSet<QStri
     if (words.size() > span) words = words.mid(words.size() - span);
     while (!words.isEmpty()) {
         const QString phrase = words.join(QLatin1Char(' '));
-        if (keywords.contains(phrase) || keywords.contains(Models::foldForSearch(phrase))) return phrase;
+        if (keywords.contains(phrase) || keywords.contains(foldForSearch(phrase))) return phrase;
         words.removeFirst();
     }
     return {};

@@ -1,7 +1,7 @@
 #include "views/settings_views.h"
 
 #include "platform/shortcut_map.h"
-#include "platform/theme_manager.h"
+#include "platform/font_choice.h"
 
 #include <QVariantMap>
 
@@ -158,7 +158,7 @@ void OptionListModel::appendKeyLabelRows(const QVariantList& rows) {
 void OptionListModel::appendFontFamilies(const QStringList& families, const QString& choice) {
     QList<Row> rows;
     rows.reserve(families.size() + 1);
-    if (!choice.isEmpty() && choice != Platform::ThemeManager::desktopFontChoice() && !families.contains(choice))
+    if (!choice.isEmpty() && choice != Platform::desktopFontChoiceKey() && !families.contains(choice))
         rows.append(Row{choice, choice, choice});
     for (const QString& family : families) rows.append(Row{family, family, family});
     if (rows.isEmpty()) return;

@@ -1,8 +1,8 @@
 #include "shared_media.h"
 
-#include "epoch_time.h"
-#include "json_view.h"
-#include "url_policy.h"
+#include "base/epoch_time.h"
+#include "base/json_view.h"
+#include "base/url_policy.h"
 #include "zalo_session.h"
 
 #include <QDateTime>
@@ -16,7 +16,6 @@
 
 namespace Zalos::Core::Network {
 
-using Detail::idOf;
 
 SharedMedia::SharedMedia(Hooks hooks, QObject* parent) : SessionService(hooks, parent), m_hooks(std::move(hooks)) {}
 

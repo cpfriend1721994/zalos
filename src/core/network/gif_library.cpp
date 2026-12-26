@@ -1,6 +1,6 @@
 #include "gif_library.h"
 
-#include "url_policy.h"
+#include "base/url_policy.h"
 #include "zalo_session.h"
 
 #include <QJsonArray>

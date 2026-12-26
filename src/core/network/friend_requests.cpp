@@ -1,6 +1,6 @@
 #include "friend_requests.h"
 
-#include "platform/app_settings.h"
+#include "base/app_settings.h"
 #include "zalo_client_internal.h"
 #include "zalo_session.h"
 
@@ -97,7 +97,7 @@ void FriendRequests::loadSeen() {
     const QString uid = m_hooks.accountUid();
     if (m_seenLoaded || uid.isEmpty()) return;
     m_seenLoaded = true;
-    const QStringList ids = Platform::AppSettings::value(QStringLiteral("friendRequests/seen/") + uid).toStringList();
+    const QStringList ids = AppSettings::value(QStringLiteral("friendRequests/seen/") + uid).toStringList();
     m_seen = QSet<QString>(ids.cbegin(), ids.cend());
 }
 
@@ -106,7 +106,7 @@ void FriendRequests::saveSeen() const {
     if (uid.isEmpty()) return;
     QStringList ids(m_seen.cbegin(), m_seen.cend());
     ids.sort();
-    Platform::AppSettings::setValue(QStringLiteral("friendRequests/seen/") + uid, ids);
+    AppSettings::setValue(QStringLiteral("friendRequests/seen/") + uid, ids);
 }
 
 bool FriendRequests::markAllSeen() {

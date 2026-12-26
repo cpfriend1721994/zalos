@@ -1,8 +1,8 @@
 #include "test_system_support.h"
 #include <tuple>
 #include <vector>
-#include "core/network/file_name_policy.h"
-#include "core/network/media_caption.h"
+#include "core/base/file_name_policy.h"
+#include "core/base/media_caption.h"
 #include "core/views/chat_controller_views.h"
 #include "test_support_loopback.h"
 #include <QMessageAuthenticationCode>
@@ -2335,12 +2335,12 @@ private slots:
     }
 
     void testDownloadFileNameSanitizing() {
-        using Zalos::Core::Network::FileNamePolicy::localAttachmentType;
+        using Zalos::Core::FileNamePolicy::localAttachmentType;
         QCOMPARE(localAttachmentType(QStringLiteral("png")), QStringLiteral("image"));
         QCOMPARE(localAttachmentType(QStringLiteral("gif")), QStringLiteral("image"));
         QCOMPARE(localAttachmentType(QStringLiteral("mp4")), QStringLiteral("file"));
         QCOMPARE(localAttachmentType(QStringLiteral("pdf")), QStringLiteral("file"));
-        using Zalos::Core::Network::FileNamePolicy::sanitize;
+        using Zalos::Core::FileNamePolicy::sanitize;
         QCOMPARE(sanitize(QStringLiteral("exe\u202Efdp.exe")), QStringLiteral("exefdp.exe"));
         QCOMPARE(sanitize(QStringLiteral("invoice\u2066\u2069.pdf")), QStringLiteral("invoice.pdf"));
         QCOMPARE(sanitize(QStringLiteral("a\u200B\u200C\u200D\u200E\u200Fb.txt")), QStringLiteral("ab.txt"));
@@ -2844,7 +2844,7 @@ private slots:
                                         {"rMsg", QJsonArray{QJsonObject{{"gMsgID", QString::number(730000 + i)}}}}}}});
         }
         client.reactionBoard()->receive(clears, false);
-        QCOMPARE(client.reactionBoard()->clearMarkCountForTesting(), Zalos::Core::Network::kMaxTrackedIds);
+        QCOMPARE(client.reactionBoard()->clearMarkCountForTesting(), Zalos::Core::kMaxTrackedIds);
         QCOMPARE(client.messageModel()->message(peer, "710299").reaction, QString::fromUtf8("❤️"));
         client.offlineStore()->clearCache();
     }
@@ -4599,7 +4599,7 @@ private slots:
             QVERIFY(!allowed(QStringLiteral("http://f1.file.%1/fixture/a.pdf").arg(domain)));
             QVERIFY(!allowed(QStringLiteral("https://not%1/fixture/a.pdf").arg(domain)));
             QVERIFY(!allowed(QStringLiteral("https://%1.example.invalid/fixture/a.pdf").arg(domain)));
-            QVERIFY(Zalos::Core::Network::isBareMediaUrl(QStringLiteral("f1.file.") + domain));
+            QVERIFY(Zalos::Core::isBareMediaUrl(QStringLiteral("f1.file.") + domain));
         }
 
         QTemporaryDir root;
@@ -4636,7 +4636,7 @@ private slots:
     }
 
     void testJpegVariantOfPhotoUrl() {
-        using Zalos::Core::Network::UrlPolicy;
+        using Zalos::Core::UrlPolicy;
         QCOMPARE(UrlPolicy::jpegVariant(QStringLiteral("https://f9-zpcloud.zdn.vn/jxl/12/ab.jxl")),
                  QStringLiteral("https://f9-zpcloud.zdn.vn/jpg/12/ab.jpg"));
         QCOMPARE(UrlPolicy::jpegVariant(QStringLiteral("https://f9-zpcloud.zdn.vn/gr/jxl/ab.jxl?jxlstatus=1")),

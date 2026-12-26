@@ -1,13 +1,13 @@
 #include "message_parser.h"
 
-#include "epoch_time.h"
-#include "network/url_policy.h"
+#include "base/epoch_time.h"
+#include "base/url_policy.h"
 #include "zalo_client_internal.h"
 #include "poll_board.h"
 #include "bank_catalog.h"
-#include "json_view.h"
+#include "base/json_view.h"
 #include "../models/encrypted_payload.h"
-#include "../models/text_fold.h"
+#include "base/text_fold.h"
 
 #include <QDateTime>
 #include <QJsonArray>
@@ -994,7 +994,7 @@ void MessageParser::finalize(QString* preview) {
     if (preview) {
         constexpr qsizetype kPreviewChars = 200;
         QString compact = label.simplified();
-        *preview = Models::leftWhole(compact, kPreviewChars);
+        *preview = leftWhole(compact, kPreviewChars);
     }
     if (const qint64 expireOn = Offline::ZaloOfflineStore::expiryOf(msg, item.ts); expireOn > 0) {
         item.extra.insert(QStringLiteral("expireOn"), expireOn);

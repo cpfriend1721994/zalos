@@ -1,7 +1,7 @@
 #include "platform/screenshot_annotations.h"
 
 #include "platform/theme_manager.h"
-#include "models/text_fold.h"
+#include "base/text_fold.h"
 
 #include <QFont>
 #include <QFontMetricsF>
@@ -263,7 +263,7 @@ void ScreenshotAnnotationModel::endShape(const QString& text) {
         return;
     }
     Shape& shape = m_shapes.last();
-    if (shape.kind == Kind::Text) shape.text = Models::leftWhole(text.trimmed(), kMaxTextChars);
+    if (shape.kind == Kind::Text) shape.text = leftWhole(text.trimmed(), kMaxTextChars);
     if (!keepsShape(shape)) {
         removeLastShape();
         emit stateChanged();

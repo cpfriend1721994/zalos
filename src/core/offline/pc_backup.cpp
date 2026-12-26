@@ -1,6 +1,6 @@
 #include "pc_backup.h"
-#include "core/network/url_policy.h"
-#include "core/network/json_view.h"
+#include "core/base/url_policy.h"
+#include "core/base/json_view.h"
 #include <QCryptographicHash>
 #include <QDir>
 #include <QDirIterator>
@@ -48,8 +48,8 @@ QJsonValue sanitizeReferenceValues(const QJsonValue& value, const QString& key =
         || key == "m4a" || key == "link" || key == "src" || key == "avatar" || key == "image" || key == "icon";
     if (reference || trimmed.startsWith("file:", Qt::CaseInsensitive)
         || trimmed.startsWith("qrc:", Qt::CaseInsensitive) || trimmed.startsWith("image:", Qt::CaseInsensitive)) {
-        const auto clean = Network::UrlPolicy::sanitizeRemoteReference(text);
-        return Network::UrlPolicy::isWebUrl(clean) ? clean : QString();
+        const auto clean = UrlPolicy::sanitizeRemoteReference(text);
+        return UrlPolicy::isWebUrl(clean) ? clean : QString();
     }
     if ((trimmed.startsWith('{') || trimmed.startsWith('[')) && key != "title" && key != "description") {
         const auto doc = QJsonDocument::fromJson(trimmed.toUtf8());
@@ -108,7 +108,7 @@ QJsonObject toWire(const QJsonObject& input) {
     wire["msgType"] = type;
     if (record.contains("properties")) wire["propertyExt"] = record.value("properties");
     if (type == "chat.photo" || type == "chat.gif" || type == "chat.doodle" || type == "chat.video.msg") {
-        auto body = Network::jsonObjectOf(record.value("message"));
+        auto body = jsonObjectOf(record.value("message"));
         QString href = body.value("oriUrl").toString();
         if (href.isEmpty()) href = body.value("hdUrl").toString();
         if (href.isEmpty()) href = body.value("normalUrl").toString();

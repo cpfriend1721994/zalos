@@ -1,7 +1,7 @@
 #include "offline_store.h"
 
 #include "offline_store_internal.h"
-#include "../network/url_policy.h"
+#include "base/url_policy.h"
 
 #include <QDateTime>
 
@@ -505,7 +505,7 @@ struct MessageRowReader {
             && ZaloOfflineStore::isAnimatedImageHref(raw.value(QLatin1String("msgType")).toString(), item.href)) {
             item.extra.insert(QStringLiteral("animatedUrl"), item.href);
         }
-        if (!item.isMine) Network::UrlPolicy::sanitizeRemoteReferences(&item.mediaUrl, &item.href, &item.extra);
+        if (!item.isMine) UrlPolicy::sanitizeRemoteReferences(&item.mediaUrl, &item.href, &item.extra);
         if (raws && !raw.isEmpty()) raws->insert(item.id, raw);
         return item;
     }

@@ -1,6 +1,6 @@
 #include "user_profile.h"
 
-#include "url_policy.h"
+#include "base/url_policy.h"
 #include "zalo_client_internal.h"
 #include "zalo_session.h"
 

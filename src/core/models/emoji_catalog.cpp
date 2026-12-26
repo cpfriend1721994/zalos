@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "models/emoji_catalog.h"
-#include "models/text_fold.h"
+#include "base/text_fold.h"
 #include "models/zalo_icon_emoticons.h"
 
 #include <QSet>

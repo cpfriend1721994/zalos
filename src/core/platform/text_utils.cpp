@@ -1,8 +1,8 @@
 #include "text_utils.h"
 
-#include "../models/message_model.h"
-#include "../models/byte_format.h"
-#include "../models/text_fold.h"
+#include "base/byte_format.h"
+#include "base/notice_localizer.h"
+#include "base/text_fold.h"
 
 #include <QAbstractItemModel>
 #include <QDate>
@@ -24,7 +24,7 @@ namespace Zalos::Core::Platform {
 
 TextUtils::TextUtils(QObject* parent) : QObject(parent) {
     s_instance = this;
-    Zalos::Core::Models::MessageModel::s_noticeLocalizer = [](const QString& text, bool english) {
+    Zalos::Core::s_noticeLocalizer = [](const QString& text, bool english) {
         return s_instance ? s_instance->localizeNotice(text, english) : text;
     };
 }
@@ -32,12 +32,12 @@ TextUtils::TextUtils(QObject* parent) : QObject(parent) {
 TextUtils::~TextUtils() {
     if (s_instance == this) {
         s_instance = nullptr;
-        Zalos::Core::Models::MessageModel::s_noticeLocalizer = nullptr;
+        Zalos::Core::s_noticeLocalizer = nullptr;
     }
 }
 
 QString TextUtils::fold(const QString& text) const {
-    return Zalos::Core::Models::foldForSearch(text);
+    return Zalos::Core::foldForSearch(text);
 }
 
 bool TextUtils::isBlank(const QString& text) const {
@@ -92,7 +92,7 @@ QString TextUtils::localizeNotice(const QString& text, bool english) const {
 }
 
 QString TextUtils::flattenLines(const QString& text) const {
-    return Zalos::Core::Models::flattenLineBreaks(text);
+    return Zalos::Core::flattenLineBreaks(text);
 }
 
 QString TextUtils::trimmed(const QString& text) const {
@@ -370,7 +370,7 @@ QString TextUtils::roundedMediaSourceUrl(const QVariant& url, int radiusPx, bool
 
 QString TextUtils::fileSize(double bytes, bool english) const {
     if (bytes <= 0) return english ? QStringLiteral("Attachment") : QStringLiteral("Tệp đính kèm");
-    return Zalos::Core::Models::formatByteCount(bytes);
+    return Zalos::Core::formatByteCount(bytes);
 }
 
 int TextUtils::fileTypeIndex(const QString& ext) const {

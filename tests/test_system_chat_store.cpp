@@ -60,7 +60,7 @@ QStringList expectedFtsRows(const QString& path) {
         const QString text = row.at(1).toString();
         const bool indexed = row.at(2).toInt() == 0 && row.at(3).toString() != QLatin1String("system") && !text.isEmpty();
         if (indexed) {
-            out << QStringLiteral("%1|%2").arg(row.at(0).toLongLong()).arg(Zalos::Core::Models::foldForSearch(text));
+            out << QStringLiteral("%1|%2").arg(row.at(0).toLongLong()).arg(Zalos::Core::foldForSearch(text));
         }
     }
     return out;

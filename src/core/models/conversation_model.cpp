@@ -1,7 +1,8 @@
 #include "conversation_model.h"
 #include "list_diff.h"
 #include "message_model.h"
-#include "text_fold.h"
+#include "base/notice_localizer.h"
+#include "base/text_fold.h"
 #include <algorithm>
 
 namespace Zalos::Core::Models {
@@ -665,8 +666,7 @@ QString ConversationModel::previewTextFor(const ConversationItem& item) const {
         return (m_english ? QStringLiteral("[Draft] ") : QStringLiteral("[Bản nháp] ")) + flattenLineBreaks(draft);
     if (item.lastMessage.isEmpty()) return {};
     const QString prefixed = item.senderPrefix + item.lastMessage;
-    const auto localize = MessageModel::s_noticeLocalizer;
-    return flattenLineBreaks(localize ? localize(prefixed, m_english) : prefixed);
+    return flattenLineBreaks(localizeNotice(prefixed, m_english));
 }
 
 void ConversationModel::setEnglish(bool english) {

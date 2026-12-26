@@ -179,7 +179,7 @@ private slots:
 
         const QJsonArray old{QJsonObject{{"id", "sched-old"}, {"convId", "g1"}, {"isGroup", true},
                                          {"text", "@Fixture hi"}, {"sendAt", at}, {"state", "pending"}}};
-        Zalos::Core::Platform::AppSettings::writeString(key, QString::fromUtf8(QJsonDocument(old).toJson(QJsonDocument::Compact)));
+        Zalos::Core::AppSettings::writeString(key, QString::fromUtf8(QJsonDocument(old).toJson(QJsonDocument::Compact)));
         loaded.setAccount(uid);
         sent.clear();
         QCOMPARE(loaded.entriesFor(QStringLiteral("g1")).size(), 1);

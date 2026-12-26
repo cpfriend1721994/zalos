@@ -9,8 +9,8 @@
 #include "models/selection_set.h"
 #include "models/message_model.h"
 #include "models/contact_model.h"
-#include "models/dense_hash.h"
-#include "models/text_fold.h"
+#include "base/dense_hash.h"
+#include "base/text_fold.h"
 #include "models/encrypted_payload.h"
 #include "models/emoji_catalog.h"
 #include "models/cloud_items_model.h"
@@ -26,6 +26,7 @@
 #include "models/message_search_model.h"
 #include <algorithm>
 
+using namespace Zalos::Core;
 using namespace Zalos::Core::Models;
 
 namespace {

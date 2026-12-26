@@ -1,6 +1,6 @@
 #include "message_removal.h"
 
-#include "json_view.h"
+#include "base/json_view.h"
 #include "models/message_model.h"
 #include "zalo_session.h"
 
@@ -12,7 +12,6 @@
 
 namespace Zalos::Core::Network {
 
-using Detail::idOf;
 
 MessageRemoval::MessageRemoval(Hooks hooks, QObject* parent)
     : SessionService(hooks, parent), m_hooks(std::move(hooks)), m_recallTimer(new QTimer(this)),

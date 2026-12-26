@@ -1,7 +1,7 @@
 #include "browser_session_reader.h"
 #include "db/sqlite_db.h"
 #include "fs/file_utils.h"
-#include "network/user_agent.h"
+#include "base/user_agent.h"
 
 #include <QDBusArgument>
 #include <QDBusConnection>
@@ -111,7 +111,7 @@ const BrowserDef kBrowsers[] = {
 };
 
 QString browserUserAgent(const QString& browserRoot) {
-    namespace UserAgent = Zalos::Core::Network::UserAgent;
+    namespace UserAgent = Zalos::Core::UserAgent;
     const QDate today = QDate::currentDate();
     QFile versionFile(browserRoot + QStringLiteral("/Last Version"));
     const int major = versionFile.open(QIODevice::ReadOnly)

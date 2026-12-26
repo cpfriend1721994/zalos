@@ -9,12 +9,12 @@
 #include <algorithm>
 
 #include "core/media/media_utils.h"
-#include "platform/app_settings.h"
+#include "base/app_settings.h"
 #include "platform/multimedia_support.h"
 
 namespace Zalos::Core::Call {
 
-namespace AppSettings = Zalos::Core::Platform::AppSettings;
+namespace AppSettings = Zalos::Core::AppSettings;
 
 namespace {
 

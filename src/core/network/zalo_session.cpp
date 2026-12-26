@@ -1,15 +1,15 @@
-#include "timeouts.h"
+#include "base/timeouts.h"
 #include "zalo_session.h"
-#include "json_view.h"
-#include "core/platform/app_settings.h"
+#include "base/json_view.h"
+#include "core/base/app_settings.h"
 #include "error_catalog.h"
-#include "file_name_policy.h"
+#include "base/file_name_policy.h"
 #include "realtime_socket.h"
-#include "url_policy.h"
-#include "user_agent.h"
+#include "base/url_policy.h"
+#include "base/user_agent.h"
 #include "zalo_crypto.h"
 #include "session_vault.h"
-#include "core/platform/memory_tuning.h"
+#include "core/base/memory_tuning.h"
 
 #include <QDateTime>
 #include <QStandardPaths>
@@ -328,7 +328,7 @@ void ZaloSession::resolveApiBuild(const std::function<void()>& done) {
         const QRegularExpressionMatch nameMatch = nameRe.match(html);
         const QString bundleName = nameMatch.hasMatch() ? nameMatch.captured(1) : QStringLiteral("WEB");
         const QStringList urls = chatBundleUrls(html);
-        const QString cachedUrl = Zalos::Core::Platform::AppSettings::readString(QStringLiteral("api/bundleUrl"));
+        const QString cachedUrl = Zalos::Core::AppSettings::readString(QStringLiteral("api/bundleUrl"));
         if (!cachedUrl.isEmpty() && urls.contains(cachedUrl)) {
             useStoredApiBuild();
             done();
@@ -359,7 +359,7 @@ void ZaloSession::probeApiBundles(const QStringList& urls, int index, const QStr
             if (build) {
                 m_apiType = build->type;
                 m_apiVersion = build->version;
-                Platform::AppSettings::saveApiBuild(urls.at(index), m_apiType, m_apiVersion);
+                AppSettings::saveApiBuild(urls.at(index), m_apiType, m_apiVersion);
                 done();
                 return;
             }
@@ -369,8 +369,8 @@ void ZaloSession::probeApiBundles(const QStringList& urls, int index, const QStr
 }
 
 void ZaloSession::useStoredApiBuild() {
-    const int type = Platform::AppSettings::apiType();
-    const int version = Platform::AppSettings::apiVersion();
+    const int type = AppSettings::apiType();
+    const int version = AppSettings::apiVersion();
     m_apiType = type > 0 ? type : kDefaultApiType;
     m_apiVersion = version > 0 ? version : kDefaultApiVersion;
 }
@@ -850,7 +850,7 @@ void ZaloSession::sendGif(const QString& threadId, bool isGroup, const QString& 
     const quint64 gen = m_sessionGen;
     QThreadPool::globalInstance()->start([self, gen, threadId, isGroup, filePath, fileName, width, height, caption, cb,
                                           sendClientId, ttl]() {
-        const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
+        const Zalos::Core::ThreadHeapRelease heapRelease;
         auto prepared = std::make_shared<GifUpload>(prepareGifUpload(filePath));
         QObject* app = QCoreApplication::instance();
         if (!app) return;
@@ -1238,7 +1238,7 @@ bool avatarJpeg(const QString& path, QByteArray* jpeg, QSize* size) {
 
 void avatarJpegAsync(const QString& path, std::function<void(bool, const QByteArray&, const QSize&)> done) {
     QThreadPool::globalInstance()->start([path, done = std::move(done)]() {
-        const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
+        const Zalos::Core::ThreadHeapRelease heapRelease;
         QByteArray jpeg;
         QSize size;
         const bool ok = avatarJpeg(path, &jpeg, &size);

@@ -1,6 +1,6 @@
 #include "data_transfer.h"
 #include "core/network/message_parser.h"
-#include "network/background_job.h"
+#include "base/background_job.h"
 #include "platform/storage_manager.h"
 
 #include "media_archive.h"
@@ -23,7 +23,7 @@
 #include <QScopeGuard>
 #include <QSet>
 #include "yyjson.h"
-#include "core/platform/memory_tuning.h"
+#include "core/base/memory_tuning.h"
 #include <QStorageInfo>
 #include <QTemporaryDir>
 #include <algorithm>
@@ -550,7 +550,7 @@ void DataTransfer::refreshEstimateAsync() {
     const quint64 statsSeq = m_mediaArchive ? m_mediaArchive->beginStatsRead() : 0;
     const QString dbPath = m_offlineStore ? m_offlineStore->databasePath() : QString();
     const QString indexPath = m_mediaArchive ? m_mediaArchive->indexDatabasePath() : QString();
-    Network::runInBackground<Reading>(
+    runInBackground<Reading>(
         this,
         [dbPath, indexPath]() {
             return Reading{ZaloOfflineStore::exportSummaryAt(dbPath), MediaArchive::statsAt(indexPath)};
@@ -671,7 +671,7 @@ void DataTransfer::startExport(const QString& destPath, bool includeMessages, bo
 
     QThreadPool::globalInstance()->start(
         [self, cancelFlag, source, withMessages, includeMessages, kinds, resolved, accHash, appVer, hidden]() {
-        const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
+        const Zalos::Core::ThreadHeapRelease heapRelease;
         const auto finish = [&self, &resolved](bool ok, const QString& message) {
             if (QObject* app = QCoreApplication::instance()) {
                 QMetaObject::invokeMethod(app, [self, resolved, ok, message]() {
@@ -888,7 +888,7 @@ void DataTransfer::importArchive(const QString& resolved, const QString& accHash
     const QString owner = target.owner;
     QPointer<DataTransfer> self(this);
     QThreadPool::globalInstance()->start([self, cancelFlag, applying, target, tempDir, resolved, accHash, owner, pcKey = std::move(pcKey)]() mutable {
-        const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
+        const Zalos::Core::ThreadHeapRelease heapRelease;
         const auto report = progressReporter(self, 0.0, 1.0);
         const bool pc = bool(pcKey);
         bool ok = false;
@@ -1238,7 +1238,7 @@ void DataTransfer::startPcExport(const QString& path, bool messages, bool photos
     const auto cancelled = m_cancelled;
     const QSet<QString> hidden = m_hiddenThreads ? m_hiddenThreads() : QSet<QString>();
     QThreadPool::globalInstance()->start([self, source, key = std::move(key), path, cancelled, messages, photos, videos, files, voice, hidden]() mutable {
-        const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
+        const Zalos::Core::ThreadHeapRelease heapRelease;
         const auto finish = [&self, &path](bool ok, const QString& message) {
             if (QObject* app = QCoreApplication::instance()) {
                 QMetaObject::invokeMethod(app, [self, path, ok, message]() {

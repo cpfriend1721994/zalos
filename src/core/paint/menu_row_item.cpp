@@ -1,0 +1,127 @@
+#include "menu_row_item.h"
+
+#include "platform/input_activity.h"
+#include "scene_paint.h"
+#include "platform/theme_manager.h"
+
+#include <QQuickWindow>
+
+namespace Zalos::Core::Paint {
+
+using Platform::ThemeManager;
+using Platform::InputActivity;
+
+namespace {
+
+constexpr int kFadeMs = 120;
+constexpr int kSpacing = 10;
+constexpr int kSideMargin = 10;
+constexpr int kSheetWidth = 600;
+
+QFont labelFont() {
+    return ScenePaint::uiFont(ScenePaint::fontPx(13, 10));
+}
+
+QFont shortcutFont() {
+    return ScenePaint::uiFont(ScenePaint::fontPx(12, 9));
+}
+
+}
+
+MenuRowItem::MenuRowItem(QQuickItem* parent) : PressableItem(parent) {
+    setHoverFade(kFadeMs);
+    if (auto* input = InputActivity::s_instance) {
+        connect(input, &InputActivity::touchActiveChanged, this, &MenuRowItem::refresh);
+    }
+}
+
+void MenuRowItem::measure() {
+    const bool touchSheet = InputActivity::s_instance && InputActivity::s_instance->touchActive() && window()
+                            && window()->width() < ScenePaint::dp(kSheetWidth);
+    const int spacing = ScenePaint::dp(kSpacing);
+    qreal content = ScenePaint::TextLine(m_label, labelFont()).width();
+    if (m_showDot || !m_icon.isEmpty()) content += ScenePaint::dp(16) + spacing;
+    if (!m_shortcut.isEmpty()) content += ScenePaint::TextLine(m_shortcut, shortcutFont()).width() + spacing;
+    if (m_checkable) content += ScenePaint::dp(14) + spacing;
+    if (m_hasSubmenu) content += ScenePaint::dp(16) + spacing;
+    setImplicitSize(content + 2 * ScenePaint::dp(kSideMargin), ScenePaint::dp(touchSheet ? 48 : 34));
+}
+
+MenuRowItem::Parts MenuRowItem::layoutParts() const {
+    Parts parts;
+    const int spacing = ScenePaint::dp(kSpacing);
+    const auto box = [this](qreal left, qreal boxWidth, qreal boxHeight) {
+        return QRectF(left, qRound((height() - boxHeight) / 2.0), boxWidth, boxHeight);
+    };
+    qreal left = ScenePaint::dp(kSideMargin);
+    qreal right = width() - ScenePaint::dp(kSideMargin);
+    const int side = ScenePaint::dp(16);
+    if (m_showDot || !m_icon.isEmpty()) {
+        (m_showDot ? parts.dot : parts.icon) = box(left, side, side);
+        left += side + spacing;
+    }
+    if (m_hasSubmenu) {
+        parts.arrow = box(right - side, side, side);
+        right -= side + spacing;
+    }
+    if (m_checkable) {
+        const int check = ScenePaint::dp(14);
+        parts.check = box(right - check, check, check);
+        right -= check + spacing;
+    }
+    if (!m_shortcut.isEmpty()) {
+        const ScenePaint::TextLine line(m_shortcut, shortcutFont());
+        parts.shortcut = box(right - line.width(), line.width(), line.height());
+        right -= line.width() + spacing;
+    }
+    parts.label = box(left, qMax(0.0, right - left), ScenePaint::TextLine(QStringLiteral(" "), labelFont()).height());
+    return parts;
+}
+
+void MenuRowItem::itemChange(ItemChange change, const ItemChangeData& value) {
+    PressableItem::itemChange(change, value);
+    if (change != ItemSceneChange) return;
+    disconnect(m_windowWidth);
+    if (!value.window) return;
+    m_windowWidth = connect(value.window, &QWindow::widthChanged, this, [this]() {
+        if (InputActivity::s_instance && InputActivity::s_instance->touchActive()) refresh();
+    });
+}
+
+void MenuRowItem::paintBack(QSGNode* parent, qreal dpr) const {
+    const qreal progress = hoverProgress();
+    if (progress <= 0.0) return;
+    const auto* theme = ThemeManager::s_instance;
+    ScenePaint::addBox(parent, window(), boundingRect(),
+                       {.fill = ScenePaint::blend(theme->hoverClearColor(), theme->hoverColor(), progress), .radius = qreal(ScenePaint::dp(6))}, dpr);
+}
+
+void MenuRowItem::paintFront(QSGNode* parent, qreal dpr) const {
+    const auto* theme = ThemeManager::s_instance;
+    const Parts parts = layoutParts();
+    const QColor muted = theme->secondaryTextColor();
+    if (!parts.dot.isEmpty()) {
+        const QSizeF dot(ScenePaint::dp(12), ScenePaint::dp(12));
+        ScenePaint::addBox(parent, window(), QRectF(ScenePaint::centered(parts.dot, dot), dot),
+                           {.fill = m_dotColor, .radius = dot.width() / 2.0, .border = theme->borderColor(),
+                            .borderWidth = m_dotColor.alpha() == 0 ? 1.0 : 0.0}, dpr);
+    }
+    if (!parts.icon.isEmpty()) {
+        ScenePaint::addIcon(parent, window(), m_icon, m_danger ? theme->badgeColor() : theme->iconColor(), parts.icon, dpr);
+    }
+    if (!m_label.isEmpty() && parts.label.width() > 0.0) {
+        ScenePaint::addText(parent, window(), ScenePaint::TextLine(m_label, labelFont(), parts.label.width()),
+                            parts.label.topLeft(), m_danger ? theme->badgeColor() : theme->textColor());
+    }
+    if (!parts.shortcut.isEmpty()) {
+        ScenePaint::addText(parent, window(), ScenePaint::TextLine(m_shortcut, shortcutFont()), parts.shortcut.topLeft(), muted);
+    }
+    if (m_checked && !parts.check.isEmpty()) {
+        ScenePaint::addIcon(parent, window(), QStringLiteral("check"), theme->uiLinkColor(), parts.check, dpr);
+    }
+    if (!parts.arrow.isEmpty()) {
+        ScenePaint::addIcon(parent, window(), QStringLiteral("chevron_right_small"), muted, parts.arrow, dpr);
+    }
+}
+
+}

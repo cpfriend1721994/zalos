@@ -1,4 +1,4 @@
-#include "epoch_time.h"
+#include "base/epoch_time.h"
 #include "call/call_bridge.h"
 #include "crypto/db_cross.h"
 #include "models/message_splitter.h"
@@ -22,11 +22,11 @@
 #include "reaction_board.h"
 #include "app_preferences.h"
 #include "bank_catalog.h"
-#include "platform/app_settings.h"
-#include "json_view.h"
+#include "base/app_settings.h"
+#include "base/json_view.h"
 #include "../models/encrypted_payload.h"
 #include "guarded_network_access_manager.h"
-#include "models/text_fold.h"
+#include "base/text_fold.h"
 
 #include <QCoreApplication>
 #include <QPointer>
@@ -903,7 +903,7 @@ void ZaloClient::sendTextNow(const QString& convId, bool isGroup, const QString&
                 markThreadReadOnly(convId, QStringLiteral("removed"), QDateTime::currentMSecsSinceEpoch());
             } else {
                 emit notice(L("Không gửi được tin nhắn (%1): ", "Message not sent (%1): ").arg(friendlyError(error, code))
-                            + Models::leftWhole(text, 40));
+                            + leftWhole(text, 40));
             }
         }
         if (next) next();

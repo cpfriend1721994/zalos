@@ -1,6 +1,6 @@
 #include "guarded_network_access_manager.h"
 
-#include "url_policy.h"
+#include "base/url_policy.h"
 
 #include <QNetworkReply>
 #include <QTimer>

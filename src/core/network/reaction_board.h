@@ -11,7 +11,7 @@
 
 #include <functional>
 
-#include "bounded_hash.h"
+#include "base/bounded_hash.h"
 #include "offline/offline_store.h"
 #include "session_service.h"
 

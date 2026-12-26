@@ -28,16 +28,11 @@ public:
     static qreal readableTintAlpha(const QImage& source, QRgb tint, qreal contrast);
     static QString cacheDirectory();
     static QString cacheKey(const QUrl& url);
-    static bool isTooLarge(const QString& url);
-    static void markTooLarge(const QString& url);
-    static void markTransientFailure(const QString& url, bool transient);
-    static bool isTransientFailure(const QString& url);
 
     static bool lookupMemCache(const QString& key, QImage* out);
     static void insertMemCache(const QString& key, const QImage& image);
     static void clearMemCache();
     static void releaseDecodedImages();
-    static void trimTransientCaches();
     static void setLocalMediaResolver(std::function<QString(const QString&)> resolver);
     static QString resolveLocalMedia(const QString& url);
 

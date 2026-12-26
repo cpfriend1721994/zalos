@@ -30,7 +30,7 @@ class QNetworkAccessManager;
 #include "models/contact_model.h"
 #include "offline/offline_store.h"
 #include "network/in_flight_keys.h"
-#include "network/bounded_hash.h"
+#include "base/bounded_hash.h"
 
 Q_MOC_INCLUDE("call/call_bridge.h")
 Q_MOC_INCLUDE("media/voice_playback.h")

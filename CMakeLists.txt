@@ -116,14 +116,18 @@ set(ZALOS_COMMON_SOURCES
     src/core/call/portal_screen_cast.cpp
     src/core/platform/single_instance.h
     src/core/platform/single_instance.cpp
-    src/core/platform/memory_tuning.h
-    src/core/platform/memory_tuning.cpp
+    src/core/base/memory_tuning.h
+    src/core/base/memory_tuning.cpp
+    src/core/base/image_failures.h
+    src/core/base/image_failures.cpp
+    src/core/base/notice_localizer.h
     src/core/network/message_scheduler.h
     src/core/network/message_scheduler.cpp
     src/core/media/voice_recorder.h
     src/core/media/voice_recorder.cpp
     src/core/media/voice_playback.h
     src/core/media/voice_playback.cpp
+    src/core/platform/font_choice.h
     src/core/platform/shortcut_map.h
     src/core/platform/shortcut_map.cpp
     src/core/platform/wheel_boost.h
@@ -152,14 +156,14 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/media_controls.cpp
     src/core/platform/storage_manager.h
     src/core/platform/storage_manager.cpp
-    src/core/platform/app_settings.h
-    src/core/platform/app_settings.cpp
+    src/core/base/app_settings.h
+    src/core/base/app_settings.cpp
     src/core/platform/window_frame.h
     src/core/platform/window_frame.cpp
     src/core/network/error_catalog.h
     src/core/network/error_catalog.cpp
-    src/core/network/url_policy.h
-    src/core/network/url_policy.cpp
+    src/core/base/url_policy.h
+    src/core/base/url_policy.cpp
     src/core/network/guarded_network_access_manager.h
     src/core/network/guarded_network_access_manager.cpp
     src/core/network/safe_network_access_manager.h
@@ -170,8 +174,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/network/curl_runtime.cpp
     src/core/network/proxy_resolver.h
     src/core/network/proxy_resolver.cpp
-    src/core/network/epoch_time.h
-    src/core/network/timeouts.h
+    src/core/base/epoch_time.h
+    src/core/base/timeouts.h
     src/core/network/vietqr.h
     src/core/network/vietqr.cpp
     src/core/network/bank_catalog.h
@@ -180,9 +184,7 @@ set(ZALOS_COMMON_SOURCES
     src/core/network/bank_directory.cpp
     src/core/network/message_translator.h
     src/core/network/message_translator.cpp
-    src/core/network/bounded_hash.h
-    src/core/network/hidden_chats.h
-    src/core/network/hidden_chats.cpp
+    src/core/base/bounded_hash.h
     src/core/network/deep_link.h
     src/core/network/deep_link.cpp
     src/core/models/message_search_model.h
@@ -209,8 +211,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/sync/v2/sync_v2_frames.cpp
     src/core/network/zalo_crypto.h
     src/core/network/zalo_crypto.cpp
-    src/core/network/user_agent.h
-    src/core/network/user_agent.cpp
+    src/core/base/user_agent.h
+    src/core/base/user_agent.cpp
     src/core/network/qr_encoder.h
     src/core/network/qr_encoder.cpp
     src/core/models/list_diff.h
@@ -221,20 +223,12 @@ set(ZALOS_COMMON_SOURCES
     src/core/models/contact_model.h
     src/core/models/contact_model.cpp
     src/core/models/poll_view.cpp
-    src/core/views/label_views.h
-    src/core/views/label_views.cpp
-    src/core/views/notification_center_views.h
-    src/core/views/notification_center_views.cpp
-    src/core/views/bank_views.h
-    src/core/views/bank_views.cpp
     src/core/views/business_views.h
     src/core/views/business_views.cpp
     src/core/views/settings_views.h
     src/core/views/settings_views.cpp
     src/core/views/social_views.h
     src/core/views/social_views.cpp
-    src/core/views/sidebar_search_views.h
-    src/core/views/sidebar_search_views.cpp
     src/core/views/media_views.h
     src/core/views/media_views.cpp
     src/core/views/message_extra_views.h
@@ -252,10 +246,6 @@ set(ZALOS_COMMON_SOURCES
     src/core/views/chat_composer_views.cpp
     src/core/views/chat_scroll_views.h
     src/core/views/chat_scroll_views.cpp
-    src/core/views/chat_controller_views.h
-    src/core/views/chat_controller_views.cpp
-    src/core/views/conversation_info_view.h
-    src/core/views/conversation_info_view.cpp
     src/core/platform/browser_session_reader.h
     src/core/platform/browser_session_reader.cpp
     src/core/platform/system_tray.h
@@ -491,6 +481,22 @@ set(ZALOS_APP_SOURCES
     src/core/network/update_controller.cpp
     src/core/network/zalo_client_social.cpp
     src/core/network/zalo_client_services.cpp
+    src/core/network/hidden_chats.h
+    src/core/network/hidden_chats.cpp
+    src/core/views/bank_views.h
+    src/core/views/bank_views.cpp
+    src/core/views/chat_suggest_controller.h
+    src/core/views/chat_suggest_controller.cpp
+    src/core/views/chat_controller_views.h
+    src/core/views/chat_controller_views.cpp
+    src/core/views/conversation_info_view.h
+    src/core/views/conversation_info_view.cpp
+    src/core/views/label_views.h
+    src/core/views/label_views.cpp
+    src/core/views/notification_center_views.h
+    src/core/views/notification_center_views.cpp
+    src/core/views/sidebar_search_views.h
+    src/core/views/sidebar_search_views.cpp
     src/core/views/conversation_selection.h
     src/core/views/conversation_selection.cpp
     src/core/views/message_selection.h
@@ -512,39 +518,39 @@ set(ZALOS_APP_SOURCES
     src/core/platform/dependency_report.cpp
     src/core/platform/file_picker.h
     src/core/platform/file_picker.cpp
-    src/core/platform/busy_arc_item.h
-    src/core/platform/busy_arc_item.cpp
-    src/core/platform/scene_paint.h
-    src/core/platform/scene_paint.cpp
-    src/core/platform/icon_item.h
-    src/core/platform/icon_item.cpp
-    src/core/platform/badge_item.h
-    src/core/platform/badge_item.cpp
-    src/core/platform/avatar_item.h
-    src/core/platform/avatar_item.cpp
-    src/core/platform/pressable_item.h
-    src/core/platform/pressable_item.cpp
-    src/core/platform/button_item.h
-    src/core/platform/button_item.cpp
-    src/core/platform/toggle_item.h
-    src/core/platform/toggle_item.cpp
-    src/core/platform/person_row_item.h
-    src/core/platform/person_row_item.cpp
-    src/core/platform/settings_row_item.h
-    src/core/platform/settings_row_item.cpp
-    src/core/platform/menu_row_item.h
-    src/core/platform/menu_row_item.cpp
-    src/core/platform/message_footer_item.h
-    src/core/platform/message_footer_item.cpp
-    src/core/platform/message_row_item.h
-    src/core/platform/message_row_item.cpp
-    src/core/platform/text_block.h
-    src/core/platform/text_block.cpp
-    src/core/platform/conversation_row_item.h
-    src/core/platform/conversation_row_item.cpp
-    src/core/platform/annotation_canvas_item.h
-    src/core/platform/annotation_canvas_item.cpp
-    src/core/platform/qml_singletons.h
+    src/core/paint/busy_arc_item.h
+    src/core/paint/busy_arc_item.cpp
+    src/core/paint/scene_paint.h
+    src/core/paint/scene_paint.cpp
+    src/core/paint/icon_item.h
+    src/core/paint/icon_item.cpp
+    src/core/paint/badge_item.h
+    src/core/paint/badge_item.cpp
+    src/core/paint/avatar_item.h
+    src/core/paint/avatar_item.cpp
+    src/core/paint/pressable_item.h
+    src/core/paint/pressable_item.cpp
+    src/core/paint/button_item.h
+    src/core/paint/button_item.cpp
+    src/core/paint/toggle_item.h
+    src/core/paint/toggle_item.cpp
+    src/core/paint/person_row_item.h
+    src/core/paint/person_row_item.cpp
+    src/core/paint/settings_row_item.h
+    src/core/paint/settings_row_item.cpp
+    src/core/paint/menu_row_item.h
+    src/core/paint/menu_row_item.cpp
+    src/core/paint/message_footer_item.h
+    src/core/paint/message_footer_item.cpp
+    src/core/paint/message_row_item.h
+    src/core/paint/message_row_item.cpp
+    src/core/paint/text_block.h
+    src/core/paint/text_block.cpp
+    src/core/paint/conversation_row_item.h
+    src/core/paint/conversation_row_item.cpp
+    src/core/views/annotation_canvas_item.h
+    src/core/views/annotation_canvas_item.cpp
+    src/app/qml_singletons.h
 )
 
 qt_add_library(zalos_app STATIC ${ZALOS_APP_SOURCES})
@@ -816,7 +822,7 @@ qt_add_qml_module(zalos_app
 )
 
 target_include_directories(zalos_app PUBLIC
-    src/core/models src/core/call src/core/offline src/core/network src/core/platform src/core/media
+    src/app src/core/paint src/core/views src/core/models src/core/call src/core/offline src/core/network src/core/platform src/core/media
     src
     src/core
     ${LZMA_INCLUDE_DIRS}
@@ -1034,6 +1040,7 @@ if(BUILD_TESTING)
     add_test(NAME qml_style_lint COMMAND test_qml_gates qmlStyle)
     add_test(NAME qml_aot_coverage COMMAND test_qml_gates qmlAotCoverage)
     add_test(NAME cpp_invariants COMMAND test_qml_gates cppInvariants)
+    add_test(NAME core_layers COMMAND test_qml_gates coreLayers)
     add_test(NAME text_invariants COMMAND test_qml_gates textInvariants)
     find_program(ZALOS_CPPCHECK cppcheck)
     if(ZALOS_CPPCHECK)

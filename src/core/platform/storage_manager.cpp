@@ -1,6 +1,6 @@
 #include "storage_manager.h"
 #include "fs/file_utils.h"
-#include "../models/byte_format.h"
+#include "base/byte_format.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -8,7 +8,7 @@
 #include <QDirIterator>
 #include <QFileInfo>
 #include <QPointer>
-#include "app_settings.h"
+#include "base/app_settings.h"
 #include <QSettings>
 #include <QStandardPaths>
 #include <QThreadPool>
@@ -58,8 +58,8 @@ QVariantList collectUsage() {
 }
 
 StorageManager::StorageManager(QObject* parent) : QObject(parent) {
-    m_avatarLimitMb = qBound(50, Zalos::Core::Platform::AppSettings::readInt("storage/avatarLimitMb", 300), 10240);
-    m_maxAgeDays = qBound(1, Zalos::Core::Platform::AppSettings::readInt("storage/maxAgeDays", 31), 3650);
+    m_avatarLimitMb = qBound(50, Zalos::Core::AppSettings::readInt("storage/avatarLimitMb", 300), 10240);
+    m_maxAgeDays = qBound(1, Zalos::Core::AppSettings::readInt("storage/maxAgeDays", 31), 3650);
     QTimer::singleShot(30000, this, [this]() { pruneAsync(); });
     m_daily.setInterval(int(kDayMs));
     connect(&m_daily, &QTimer::timeout, this, [this]() { pruneAsync(); });
@@ -92,7 +92,7 @@ void StorageManager::setAvatarLimitMb(int mb) {
     mb = qBound(50, mb, 10240);
     if (mb == m_avatarLimitMb) return;
     m_avatarLimitMb = mb;
-    Zalos::Core::Platform::AppSettings::writeInt("storage/avatarLimitMb", mb);
+    Zalos::Core::AppSettings::writeInt("storage/avatarLimitMb", mb);
     emit settingsChanged();
     pruneAsync();
 }
@@ -101,7 +101,7 @@ void StorageManager::setMaxAgeDays(int days) {
     days = qBound(1, days, 3650);
     if (days == m_maxAgeDays) return;
     m_maxAgeDays = days;
-    Zalos::Core::Platform::AppSettings::writeInt("storage/maxAgeDays", days);
+    Zalos::Core::AppSettings::writeInt("storage/maxAgeDays", days);
     emit settingsChanged();
     pruneAsync();
 }
@@ -114,7 +114,7 @@ QString StorageManager::directory(const QString& key) {
     if (key == "sounds") return cache + "/sounds";
     if (key == "qmlcache") return cache + "/qmlcache";
     if (key == "downloads") {
-        const QString chosen = Zalos::Core::Platform::AppSettings::readString(QStringLiteral("settings/downloadDir"));
+        const QString chosen = Zalos::Core::AppSettings::readString(QStringLiteral("settings/downloadDir"));
         if (!chosen.isEmpty() && QFileInfo(chosen).isDir()) return chosen;
         return QDir(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)).filePath("Zalos");
     }
@@ -163,7 +163,7 @@ void StorageManager::refreshUsageAsync() {
 
 QString StorageManager::formatBytes(qint64 bytes) const {
     if (bytes < 1024LL) return QString::number(qMax(qint64(0), bytes)) + QStringLiteral(" B");
-    return Zalos::Core::Models::formatByteCount(double(bytes));
+    return Zalos::Core::formatByteCount(double(bytes));
 }
 
 void StorageManager::clear(const QString& key) {

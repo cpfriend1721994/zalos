@@ -13,9 +13,10 @@
 #include "network/bank_catalog.h"
 #include "network/bank_directory.h"
 #include "network/vietqr.h"
-#include "network/user_agent.h"
+#include "base/user_agent.h"
 #include "network/zalo_crypto.h"
 
+using namespace Zalos::Core;
 using namespace Zalos::Core::Network;
 
 class TestProtocol : public QObject {
@@ -283,7 +284,7 @@ private slots:
     }
 
     void userAgentFollowsReleaseCadence() {
-        namespace UA = Zalos::Core::Network::UserAgent;
+        namespace UA = Zalos::Core::UserAgent;
         const QDate anchor(UA::kAnchorYear, UA::kAnchorMonth, UA::kAnchorDay);
         const int floor = UA::kAnchorChromeMajor - UA::kSafetyLag;
         QCOMPARE(UA::estimatedChromeMajor(anchor), floor);
@@ -302,7 +303,7 @@ private slots:
     }
 
     void userAgentReadsBrowserVersionFile() {
-        namespace UA = Zalos::Core::Network::UserAgent;
+        namespace UA = Zalos::Core::UserAgent;
         const QDate anchor(UA::kAnchorYear, UA::kAnchorMonth, UA::kAnchorDay);
         QCOMPARE(UA::chromeMajorFromVersionFile("150.0.1234.56\n", anchor), 150);
         QCOMPARE(UA::chromeMajorFromVersionFile("7.6.3797.52", anchor), 0);

@@ -8,7 +8,7 @@
 
 #include <functional>
 
-#include "bounded_hash.h"
+#include "base/bounded_hash.h"
 #include "session_service.h"
 
 Q_MOC_INCLUDE("models/poll_view.h")

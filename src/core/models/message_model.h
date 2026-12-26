@@ -2,7 +2,7 @@
 
 #include <QtQml/qqmlregistration.h>
 
-#include "dense_hash.h"
+#include "base/dense_hash.h"
 #include <QAbstractListModel>
 #include <QCache>
 #include <QPair>
@@ -94,8 +94,6 @@ class MessageModel : public QAbstractListModel {
     QML_ANONYMOUS
 
 public:
-    using NoticeLocalizer = QString (*)(const QString& text, bool english);
-    static inline NoticeLocalizer s_noticeLocalizer = nullptr;
 
     enum Roles {
         IdRole = Qt::UserRole + 1,

@@ -10,6 +10,8 @@ can find the right place for a change. Build and test steps are in [CONTRIBUTING
 | Path | Responsibility |
 | :--- | :--- |
 | `src/main.cpp` | Start-up: command-line options, QML engine, wiring between the core services and the interface. |
+| `src/app/` | Registration of the C++ types that QML uses. |
+| `src/core/base/` | Small shared helpers (settings, JSON, text folding, link checks) with no interface or network code. |
 | `src/core/network/` | `ZaloClient`, the facade the interface uses. Sign-in, REST and realtime connections, profile data, and persisted settings. |
 | `src/core/call/` | Call sessions. Bridges the UI to the call engine process; camera capture, video decoding and screen sharing for calls. |
 | `src/core/crypto/` | Cryptographic helpers used by the network and storage layers. |
@@ -19,6 +21,7 @@ can find the right place for a change. Build and test steps are in [CONTRIBUTING
 | `src/core/offline/` | Local database and backup/restore of message data. |
 | `src/core/sync/` | Synchronisation of read state and history between this computer and the account. |
 | `src/core/platform/` | Desktop integration: tray icon (StatusNotifierItem), notifications, XDG portals for file dialogs, screen capture and background mode, theme and font detection, printing, and the media-controls bus. |
+| `src/core/paint/` | Interface parts drawn directly in C++: avatars, icons, badges, buttons, switches, list rows and text messages. They only receive values and never call `ZaloClient`. |
 | `src/core/views/` | View-model objects that QML binds to, including typed per-row views (`map_views.h`) that read one list row each. |
 | `src/qml/` | Interface: `auth`, `call`, `chat`, `sidebar`, `settings`, `modals`, and `common` (shared controls and the `I18n` helper). |
 | `engines/zcall-cpp/` | Call engine programs `zalos-call` (signalling and media transport) and `zalos-call-audio` (audio), their tests, and vendored Opus. |

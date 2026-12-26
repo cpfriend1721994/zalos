@@ -1,8 +1,8 @@
 #pragma once
 
 #include "zalo_client.h"
-#include "network/json_view.h"
-#include "network/media_caption.h"
+#include "base/json_view.h"
+#include "base/media_caption.h"
 #include <QCoreApplication>
 #include <QJsonDocument>
 #include <QRegularExpression>
@@ -112,7 +112,7 @@ inline QString captionOf(const QJsonObject& attach) {
     for (const char* key : {"title", "description", "caption"}) {
         const QString candidate = attach.value(QLatin1String(key)).toString().trimmed();
         if (candidate.isEmpty() || placeholder.match(candidate).hasMatch()) continue;
-        const QString clean = Zalos::Core::Network::sanitizeMediaCaption(candidate, mediaUrls);
+        const QString clean = Zalos::Core::sanitizeMediaCaption(candidate, mediaUrls);
         if (!clean.isEmpty()) return clean;
     }
     return {};

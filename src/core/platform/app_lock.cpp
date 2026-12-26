@@ -6,7 +6,7 @@
 #include <QEvent>
 #include <QPasswordDigestor>
 #include <QRandomGenerator>
-#include "app_settings.h"
+#include "base/app_settings.h"
 #include <QSettings>
 
 namespace Zalos::Core::Platform {

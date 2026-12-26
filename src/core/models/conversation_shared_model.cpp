@@ -1,8 +1,8 @@
 #include "conversation_shared_model.h"
 
 #include "list_diff.h"
-#include "byte_format.h"
-#include "text_fold.h"
+#include "base/byte_format.h"
+#include "base/text_fold.h"
 
 #include <QDateTime>
 #include <QLocale>

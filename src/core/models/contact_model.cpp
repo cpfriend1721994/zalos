@@ -1,7 +1,7 @@
 #include "contact_model.h"
-#include "dense_hash.h"
+#include "base/dense_hash.h"
 #include "list_diff.h"
-#include "text_fold.h"
+#include "base/text_fold.h"
 #include <algorithm>
 #include <iterator>
 

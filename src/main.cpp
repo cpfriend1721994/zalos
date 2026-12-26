@@ -59,7 +59,7 @@
 #include "core/platform/input_activity.h"
 #include "core/platform/app_lock.h"
 #include "core/platform/dependency_report.h"
-#include "core/platform/memory_tuning.h"
+#include "core/base/memory_tuning.h"
 #include "core/platform/single_instance.h"
 #include "core/network/deep_link.h"
 #include "core/network/protocol_health_check.h"
@@ -591,7 +591,7 @@ void installIdleHeapDecay(Zalos::Core::Network::ZaloClient* zaloClient) {
         if (idleClock->elapsed() < 10000) return;
         if (callInProgress(zaloClient)) return;
         idleClock->restart();
-        Zalos::Core::Platform::decayProcessHeap();
+        Zalos::Core::decayProcessHeap();
     });
 }
 
@@ -636,9 +636,9 @@ void setupWindowLifecycle(QQuickWindow* window, QQmlApplicationEngine& engine, Z
         engine.trimComponentCache();
         engine.collectGarbage();
         if (!window->isVisible()) window->releaseResources();
-        Zalos::Core::Platform::trimProcessHeap();
+        Zalos::Core::trimProcessHeap();
         markColdAnonymousMappings();
-        if (const QString usage = Zalos::Core::Platform::allocatorUsage(); !usage.isEmpty()) {
+        if (const QString usage = Zalos::Core::allocatorUsage(); !usage.isEmpty()) {
             std::cerr << "[zalos] heap after background trim: " << usage.toStdString() << std::endl;
         }
     });
@@ -676,7 +676,7 @@ void setupWindowLifecycle(QQuickWindow* window, QQmlApplicationEngine& engine, Z
 }
 
 int main(int argc, char* argv[]) {
-    Zalos::Core::Platform::configureAllocator();
+    Zalos::Core::configureAllocator();
     QElapsedTimer startupClock;
     startupClock.start();
     const QProcessEnvironment launchEnvironment = QProcessEnvironment::systemEnvironment();
@@ -713,7 +713,7 @@ int main(int argc, char* argv[]) {
     if (qEnvironmentVariableIsEmpty("QT_QUICK_FLICKABLE_WHEEL_DECELERATION")) {
         qputenv("QT_QUICK_FLICKABLE_WHEEL_DECELERATION", "5000");
     }
-    Zalos::Core::Platform::configureJsHeapLimit();
+    Zalos::Core::configureJsHeapLimit();
     bool foregroundRun = qEnvironmentVariableIsSet("ZALOS_DEBUG");
     for (int i = 1; i < argc && !foregroundRun; ++i) {
         const QByteArray a(argv[i]);
@@ -760,7 +760,7 @@ int main(int argc, char* argv[]) {
     if (!userQuickBackend.isEmpty()) std::cerr << " [overridden by QT_QUICK_BACKEND=" << userQuickBackend.constData() << "]";
     else if (!userRhiBackend.isEmpty()) std::cerr << " [overridden by QSG_RHI_BACKEND=" << userRhiBackend.constData() << "]";
     std::cerr << std::endl;
-    if (const QString allocator = Zalos::Core::Platform::allocatorReport(); !allocator.isEmpty()) {
+    if (const QString allocator = Zalos::Core::allocatorReport(); !allocator.isEmpty()) {
         std::cerr << "[zalos] allocator: " << allocator.toStdString() << std::endl;
     }
     if (renderProfile.guarded() && userRhiBackend.isEmpty() && userQuickBackend.isEmpty()) {

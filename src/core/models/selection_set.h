@@ -1,6 +1,6 @@
 #pragma once
 
-#include "dense_hash.h"
+#include "base/dense_hash.h"
 
 #include <QObject>
 #include <QString>

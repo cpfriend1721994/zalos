@@ -1,7 +1,7 @@
 #include "offline_backfill.h"
 
 #include "offline_store.h"
-#include "../models/text_fold.h"
+#include "base/text_fold.h"
 #include "core/db/sqlite_db.h"
 
 #include <QDebug>
@@ -139,7 +139,7 @@ bool indexChunk(Db::Database& db, qint64 after, qint64 upTo, bool) {
         while (read.next()) {
             const bool indexed = read.int64At(2) != 0;
             rows.append({read.int64At(0),
-                         indexed ? Models::foldForSearch(read.textAt(1)) : QString(), indexed});
+                         indexed ? foldForSearch(read.textAt(1)) : QString(), indexed});
         }
         if (!finishRead(read)) return false;
     }

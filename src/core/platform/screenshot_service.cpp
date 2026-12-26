@@ -1,7 +1,7 @@
 #include "platform/screenshot_service.h"
 
 #include "fs/file_utils.h"
-#include "platform/app_settings.h"
+#include "base/app_settings.h"
 #include "platform/portal_request.h"
 #include "platform/storage_manager.h"
 

@@ -1,7 +1,7 @@
 #include "test_system_support.h"
 #include "test_settle.h"
 #include "media/media_utils.h"
-#include "platform/avatar_item.h"
+#include "paint/avatar_item.h"
 #include "views/conversation_info_view.h"
 #include "models/poll_view.h"
 
@@ -1268,7 +1268,6 @@ private slots:
     }
 
     void testNumericJsonIdsKeepAllDigits() {
-        using Zalos::Core::Network::Detail::idOf;
         const QJsonObject parsed = QJsonDocument::fromJson(
             R"({"big":1234567890123456789,"round":2000000000000000000,"mid":100000000,"neg":-42,"small":7,"text":"8000000000000000001"})")
                                        .object();
@@ -3516,7 +3515,7 @@ private slots:
         const QVariantMap named{{QStringLiteral("name"), QStringLiteral("Member One")}};
         const QVariantMap unnamed{{QStringLiteral("name"), QString()}, {QStringLiteral("avatar"), QString()}};
         const auto shown = [](const QVariantList& members, int memberCount) {
-            Zalos::Core::Platform::AvatarItem avatar;
+            Zalos::Core::Paint::AvatarItem avatar;
             avatar.setMemberCount(memberCount);
             avatar.setMemberAvatars(members);
             return avatar.isComposite() ? avatar.shownMembers() : 0;

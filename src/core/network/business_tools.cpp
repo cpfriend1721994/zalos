@@ -1,6 +1,6 @@
 #include "business_tools.h"
 
-#include "json_view.h"
+#include "base/json_view.h"
 #include "platform/ui_state.h"
 #include "zalo_session.h"
 
@@ -14,7 +14,6 @@
 
 namespace Zalos::Core::Network {
 
-using namespace Detail;
 
 BusinessTools::BusinessTools(Hooks hooks, Platform::UiState* ui, QObject* parent)
     : SessionService(hooks, parent), m_hooks(std::move(hooks)), m_ui(ui), m_profileView(new Views::BusinessProfileView(this)) {}

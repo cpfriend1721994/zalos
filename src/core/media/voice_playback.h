@@ -2,7 +2,7 @@
 
 #include <QtQml/qqmlregistration.h>
 
-#include "network/bounded_hash.h"
+#include "base/bounded_hash.h"
 
 #include <QObject>
 #include <QString>
@@ -72,7 +72,7 @@ private:
     QString m_playingVoiceId;
     QString m_startedId;
     qreal m_playbackRate{1.0};
-    Network::BoundedSet<QString> m_errors;
+    BoundedSet<QString> m_errors;
 };
 
 }

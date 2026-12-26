@@ -1,4 +1,4 @@
-#include "epoch_time.h"
+#include "base/epoch_time.h"
 #include "network/group_admin.h"
 #include "network/hidden_chats.h"
 #include "network/pin_board.h"
@@ -9,8 +9,8 @@
 #include "reaction_board.h"
 #include "bank_catalog.h"
 #include "read_state.h"
-#include "platform/app_settings.h"
-#include "json_view.h"
+#include "base/app_settings.h"
+#include "base/json_view.h"
 #include "guarded_network_access_manager.h"
 
 #include <QPointer>
@@ -284,7 +284,7 @@ void ZaloClient::markThreadReadOnly(const QString& id, const QString& reason, qi
 void ZaloClient::loadReadOnlyThreads() {
     m_readOnlyThreads.clear();
     if (m_myUid.isEmpty()) return;
-    Platform::AppSettings::Scope settings;
+    AppSettings::Scope settings;
     const QVariantMap map = settings.value(QStringLiteral("readonlyThreads/") + m_myUid).toMap();
     for (auto it = map.cbegin(); it != map.cend(); ++it) m_readOnlyThreads.insert(it.key(), it.value().toString());
     emit composerStateChanged();
@@ -294,7 +294,7 @@ void ZaloClient::saveReadOnlyThreads() const {
     if (m_myUid.isEmpty()) return;
     QVariantMap map;
     for (auto it = m_readOnlyThreads.cbegin(); it != m_readOnlyThreads.cend(); ++it) map.insert(it.key(), it.value());
-    Platform::AppSettings::Scope settings;
+    AppSettings::Scope settings;
     settings.setValue(QStringLiteral("readonlyThreads/") + m_myUid, map);
 }
 

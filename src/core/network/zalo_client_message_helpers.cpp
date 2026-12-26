@@ -1,8 +1,8 @@
-#include "epoch_time.h"
+#include "base/epoch_time.h"
 #include "zalo_client_internal.h"
 #include "bank_catalog.h"
-#include "platform/app_settings.h"
-#include "json_view.h"
+#include "base/app_settings.h"
+#include "base/json_view.h"
 #include "guarded_network_access_manager.h"
 
 
@@ -185,7 +185,7 @@ QString cleanQuoteText(const QString& raw) {
 
 QString quoteCaption(const QString& raw) {
     const QString t = cleanQuoteText(raw);
-    if (t.isEmpty() || isWebUrl(t) || isImageUrlOrName(t) || Zalos::Core::Network::isBareLocalMediaPath(t)) return {};
+    if (t.isEmpty() || isWebUrl(t) || isImageUrlOrName(t) || Zalos::Core::isBareLocalMediaPath(t)) return {};
     if (t.size() > 20 && !t.contains(QLatin1Char(' ')) && !t.contains(QLatin1Char('.'))) return {};
     return t;
 }

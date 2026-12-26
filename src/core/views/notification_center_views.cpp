@@ -9,8 +9,8 @@
 #include "network/zalo_client.h"
 #include "network/zalo_client_internal.h"
 #include "offline/offline_store.h"
-#include "platform/app_settings.h"
-#include "models/text_fold.h"
+#include "base/app_settings.h"
+#include "base/text_fold.h"
 
 #include <QDateTime>
 #include <QTimer>
@@ -40,8 +40,8 @@ NotificationCenterModel::NotificationCenterModel(Network::ZaloClient* client, QO
     : QAbstractListModel(parent), m_client(client), m_refreshTimer(new QTimer(this)), m_filter(kAll) {
     m_refreshTimer->setSingleShot(true);
     m_refreshTimer->setInterval(kRefreshDelayMs);
-    m_seenKeys = Platform::AppSettings::value(kSeenSettingsKey).toStringList();
-    m_missedSeenUntilMs = Platform::AppSettings::value(kMissedSeenSettingsKey, 0).toLongLong();
+    m_seenKeys = AppSettings::value(kSeenSettingsKey).toStringList();
+    m_missedSeenUntilMs = AppSettings::value(kMissedSeenSettingsKey, 0).toLongLong();
     connect(m_refreshTimer, &QTimer::timeout, this, &NotificationCenterModel::refresh);
     m_dueTimer = new QTimer(this);
     m_dueTimer->setSingleShot(true);
@@ -130,8 +130,8 @@ void NotificationCenterModel::markSeenKey(const QString& key) {
 }
 
 void NotificationCenterModel::persistSeen() {
-    Platform::AppSettings::setValue(kSeenSettingsKey, m_seenKeys);
-    Platform::AppSettings::setValue(kMissedSeenSettingsKey, m_missedSeenUntilMs);
+    AppSettings::setValue(kSeenSettingsKey, m_seenKeys);
+    AppSettings::setValue(kMissedSeenSettingsKey, m_missedSeenUntilMs);
 }
 
 bool NotificationCenterModel::isSeen(const Entry& entry) const {
@@ -271,7 +271,7 @@ QVector<NotificationCenterModel::Entry> NotificationCenterModel::collect() {
             entry.title = m_client->displayNameOf(reaction.uid);
             if (entry.title.isEmpty()) entry.title = m_client->L(QStringLiteral("Có người"), QStringLiteral("Someone"));
             QString snippet = row.messageText.simplified();
-            snippet = Models::leftWhole(snippet, 80);
+            snippet = leftWhole(snippet, 80);
             const QString emoji = Network::Detail::reactionEmoji(reaction.icon);
             QString preview = snippet.isEmpty() ? m_client->L(QStringLiteral("Tin nhắn của bạn"), QStringLiteral("Your message")) : snippet;
             if (hideContent) preview = hiddenText;

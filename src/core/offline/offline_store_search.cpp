@@ -2,7 +2,7 @@
 
 #include "offline_store_internal.h"
 #include "search_query.h"
-#include "../models/text_fold.h"
+#include "base/text_fold.h"
 
 #include <QDateTime>
 
@@ -16,7 +16,7 @@ void ZaloOfflineStore::indexMessage(const QString& msgId, const Models::MessageI
         if (item.isRecalled || item.text.trimmed().isEmpty() || item.messageType == QLatin1String("system")) return;
         Db::cached(m_ftsInsertQuery, m_db, QStringLiteral("INSERT INTO messages_fts (rowid, body) VALUES (?1, ?2);"));
         m_ftsInsertQuery->bindInt64(1, newRowid);
-        bindNullableText(*m_ftsInsertQuery, 2, Models::foldForSearch(item.text));
+        bindNullableText(*m_ftsInsertQuery, 2, foldForSearch(item.text));
         if (m_ftsInsertQuery->exec()) return;
     }
     Db::cached(m_ftsRowidQuery, m_db, QStringLiteral("SELECT rowid, is_recalled FROM messages WHERE id = ?1;"));
@@ -30,7 +30,7 @@ void ZaloOfflineStore::indexMessage(const QString& msgId, const Models::MessageI
     m_ftsRowidQuery->finish();
 
     const bool shouldIndex = !(recalled || item.text.trimmed().isEmpty() || item.messageType == QLatin1String("system"));
-    const QString body = shouldIndex ? Models::foldForSearch(item.text) : QString();
+    const QString body = shouldIndex ? foldForSearch(item.text) : QString();
 
     Db::cached(m_ftsCheckQuery, m_db, QStringLiteral("SELECT body FROM messages_fts WHERE rowid = ?1 LIMIT 1;"));
     m_ftsCheckQuery->bindInt64(1, rowid);
@@ -55,7 +55,7 @@ void ZaloOfflineStore::indexMessage(const QString& msgId, const Models::MessageI
 }
 
 QString ZaloOfflineStore::ftsQuery(const QString& input) {
-    const QString folded = Models::foldForSearch(input);
+    const QString folded = foldForSearch(input);
     QStringList terms;
     QString word;
     auto flush = [&]() {
@@ -80,11 +80,11 @@ struct SearchFilterSql {
 
 QStringList valuesMatching(const Db::Database& db, const QString& sql, const QString& needle) {
     QStringList out;
-    const QString folded = Models::foldForSearch(needle);
+    const QString folded = foldForSearch(needle);
     Db::Query q(db);
     if (!q.exec(sql)) return out;
     while (q.next()) {
-        if (Models::foldForSearch(q.textAt(1)).contains(folded)) out << q.textAt(0);
+        if (foldForSearch(q.textAt(1)).contains(folded)) out << q.textAt(0);
     }
     return out;
 }
@@ -193,7 +193,7 @@ QVector<ZaloOfflineStore::SearchHit> ZaloOfflineStore::searchMessagesOn(const Db
     }
 
     if (!ftsUsable) {
-        const QStringList terms = Models::foldTerms(parsed.text);
+        const QStringList terms = foldTerms(parsed.text);
         Db::Query s(db);
         s.prepare(QStringLiteral("SELECT %1 FROM messages m WHERE m.is_recalled = 0 AND m.message_type <> 'system' "
                                  "AND length(m.text) > 0 AND (m.expire_on = 0 OR m.expire_on > :now)%2 "
@@ -204,7 +204,7 @@ QVector<ZaloOfflineStore::SearchHit> ZaloOfflineStore::searchMessagesOn(const Db
         if (!s.exec()) return hits;
         while (s.next() && hits.size() < limit) {
             SearchHit hit = hitFrom(s);
-            if (!Models::containsAllTerms(Models::foldForSearch(hit.text), terms)) continue;
+            if (!containsAllTerms(foldForSearch(hit.text), terms)) continue;
             hits.append(hit);
         }
         return hits;

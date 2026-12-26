@@ -2,7 +2,7 @@
 
 #include <QtQml/qqmlregistration.h>
 
-#include "dense_hash.h"
+#include "base/dense_hash.h"
 #include <QAbstractListModel>
 #include <QString>
 #include <QSet>

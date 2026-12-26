@@ -1,5 +1,5 @@
 #include "file_utils.h"
-#include "network/file_name_policy.h"
+#include "base/file_name_policy.h"
 #include <QDateTime>
 #include <QFileInfo>
 #include <QDir>
@@ -114,7 +114,7 @@ bool FileUtils::openLocalPath(const QString& path) {
 }
 
 QString FileUtils::uniqueFilePath(const QString& dir, const QString& fileName) {
-    const QString cleaned = Network::FileNamePolicy::sanitize(fileName);
+    const QString cleaned = FileNamePolicy::sanitize(fileName);
     const QString name = cleaned.isEmpty() ? QStringLiteral("file") : cleaned;
     QString candidate = QDir(dir).filePath(name);
     if (!QFileInfo::exists(candidate)) return candidate;

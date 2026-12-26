@@ -1,4 +1,4 @@
-#include "network/epoch_time.h"
+#include "base/epoch_time.h"
 #include "call_bridge.h"
 
 #include "h264_codec.h"
@@ -24,14 +24,14 @@
 #include <QVideoSink>
 
 #include "fs/file_utils.h"
-#include "platform/app_settings.h"
+#include "base/app_settings.h"
 
 #include <algorithm>
 #include <utility>
 
 namespace Zalos::Core::Call {
 
-namespace AppSettings = Zalos::Core::Platform::AppSettings;
+namespace AppSettings = Zalos::Core::AppSettings;
 
 namespace {
 
@@ -1078,7 +1078,7 @@ void CallBridge::handleVoipControl(const QJsonObject& rawContent) {
     }
     const QString act = content.value("act").toString();
     qint64 ts = content.value("data").toObject().value("ts").toVariant().toLongLong();
-    ts = Zalos::Core::Network::epochMs(ts);
+    ts = Zalos::Core::epochMs(ts);
 
     const bool incoming = act == "request" || act == "group_request";
     if (incoming && ts > 0 && QDateTime::currentMSecsSinceEpoch() - ts > 60000) return;

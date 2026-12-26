@@ -1,5 +1,5 @@
 #include "test_system_chat_support.h"
-#include "platform/avatar_item.h"
+#include "paint/avatar_item.h"
 #include "core/network/message_copy_format.h"
 
 class TestSystemChatShell : public QObject {
@@ -543,7 +543,7 @@ private slots:
         QVERIFY(railAvatar != nullptr);
         client.applyServerSettingsForTesting(QJsonObject{{"setting", QJsonObject{{"show_online_status", 0}}}});
         QVERIFY(!railAvatar->property("isOnline").toBool());
-        auto* railPicture = qobject_cast<Zalos::Core::Platform::AvatarItem*>(railAvatar);
+        auto* railPicture = qobject_cast<Zalos::Core::Paint::AvatarItem*>(railAvatar);
         QVERIFY(railPicture != nullptr && railPicture->statusDotShown());
         QVERIFY(QMetaObject::invokeMethod(rail, "accountMenuPopup"));
         auto accountMenu = window->findChild<QObject*>("accountMenu");

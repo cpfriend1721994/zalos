@@ -1,8 +1,10 @@
-#include "network/timeouts.h"
 #include "avatar_image_provider.h"
-#include "../media/media_utils.h"
-#include "../network/guarded_network_access_manager.h"
-#include "memory_tuning.h"
+
+#include "base/image_failures.h"
+#include "base/memory_tuning.h"
+#include "base/timeouts.h"
+#include "media/media_utils.h"
+#include "network/guarded_network_access_manager.h"
 
 #include <QDateTime>
 #include <QFileInfo>
@@ -53,10 +55,6 @@ constexpr qint64 kMaxAvatarBytes = 32LL * 1024 * 1024;
 QMutex s_memCacheMutex;
 QCache<QString, QImage> s_avatarMemCache(kMaxAvatarCacheKiB);
 QCache<QString, QImage> s_mediaMemCache(kMaxMediaCacheKiB);
-QMutex s_tooLargeMutex;
-QSet<QString> s_tooLargeUrls;
-QMutex s_transientMutex;
-QSet<QString> s_transientUrls;
 
 bool isTransientFetchError(QNetworkReply::NetworkError error, int httpStatus) {
     if (httpStatus > 0) return httpStatus == 408 || httpStatus == 429 || httpStatus >= 500;
@@ -70,7 +68,7 @@ QNetworkAccessManager* sharedNam() {
     static QPointer<QNetworkAccessManager> s_nam;
     if (!s_nam) {
         s_nam = new Network::SafeNetworkAccessManager(QCoreApplication::instance());
-        s_nam->setTransferTimeout(Zalos::Core::Network::Timeouts::kAvatarTransferMs);
+        s_nam->setTransferTimeout(Zalos::Core::Timeouts::kAvatarTransferMs);
     }
     return s_nam;
 }
@@ -231,7 +229,7 @@ public:
                         shaped = shape(decoded, targetSize, circularFlag, roundSpec);
                         if (!shaped.isNull()) AvatarImageProvider::insertMemCache(memKey, shaped);
                         else {
-                            if (decodeErr == QLatin1String("image too large")) AvatarImageProvider::markTooLarge(urlStr);
+                            if (decodeErr == QLatin1String("image too large")) ImageFailures::markTooLarge(urlStr);
                             error = decodeErr.isEmpty() ? QStringLiteral("not a decodable image") : decodeErr;
                         }
                     }
@@ -266,7 +264,7 @@ public:
                     return;
                 }
                 if (decodeErr == QLatin1String("image too large")) {
-                    AvatarImageProvider::markTooLarge(urlStr);
+                    ImageFailures::markTooLarge(urlStr);
                     failState(s, decodeErr);
                     return;
                 }
@@ -364,7 +362,7 @@ public:
                     QTimer::singleShot(kRetryDelayMs, nam, [nam, req, cachePath]() { fetch(nam, req, cachePath, false); });
                     return;
                 }
-                AvatarImageProvider::markTransientFailure(key, transient);
+                ImageFailures::markTransient(key, transient);
                 const auto waiters = inflight().take(key);
                 for (const auto& w : waiters) {
                     if (const auto s = w.lock()) failState(s, error);
@@ -405,13 +403,13 @@ public:
             }
             const auto waiters = inflight().take(key);
             if (*tooLarge) {
-                AvatarImageProvider::markTooLarge(key);
+                ImageFailures::markTooLarge(key);
                 for (const auto& w : waiters) {
                     if (const auto s = w.lock()) failState(s, QStringLiteral("image too large"));
                 }
                 return;
             }
-            AvatarImageProvider::markTransientFailure(key, transient);
+            ImageFailures::markTransient(key, transient);
             if (reply->error() != QNetworkReply::NoError || !reply->isOpen()) {
                 const int status = httpStatus;
                 const QString reason = reply->error() == QNetworkReply::NoError ? QStringLiteral("not a decodable image")
@@ -433,7 +431,7 @@ public:
             if (specs.isEmpty()) return;
             const QByteArray bytes = reply->readAll();
             if (bytes.size() > kMaxAvatarBytes) {
-                AvatarImageProvider::markTooLarge(key);
+                ImageFailures::markTooLarge(key);
                 for (const auto& spec : std::as_const(specs)) {
                     if (const auto s = spec.state.lock()) failState(s, QStringLiteral("image too large"));
                 }
@@ -476,7 +474,7 @@ public:
                     if (!s) continue;
                     if (!decodable) failState(s, QStringLiteral("not a decodable image"));
                     else if (images[i].isNull()) {
-                        if (errors[i] == QLatin1String("image too large")) AvatarImageProvider::markTooLarge(key);
+                        if (errors[i] == QLatin1String("image too large")) ImageFailures::markTooLarge(key);
                         failState(s, errors[i].isEmpty() ? QStringLiteral("decode failed") : errors[i]);
                     }
                     else deliverState(s, images[i]);
@@ -620,48 +618,7 @@ void AvatarImageProvider::releaseDecodedImages() {
 
 void AvatarImageProvider::clearMemCache() {
     releaseDecodedImages();
-    trimTransientCaches();
-}
-
-void AvatarImageProvider::trimTransientCaches() {
-    {
-        QMutexLocker tl(&s_tooLargeMutex);
-        s_tooLargeUrls.clear();
-    }
-    QMutexLocker trl(&s_transientMutex);
-    s_transientUrls.clear();
-}
-
-void AvatarImageProvider::markTransientFailure(const QString& url, bool transient) {
-    if (url.isEmpty()) return;
-    const QString key = QUrl(url).toString();
-    QMutexLocker locker(&s_transientMutex);
-    if (!transient) {
-        s_transientUrls.remove(key);
-        return;
-    }
-    if (s_transientUrls.size() >= 512) s_transientUrls.clear();
-    s_transientUrls.insert(key);
-}
-
-bool AvatarImageProvider::isTransientFailure(const QString& url) {
-    if (url.isEmpty()) return false;
-    const QString key = QUrl(url).toString();
-    QMutexLocker locker(&s_transientMutex);
-    return s_transientUrls.contains(key);
-}
-
-void AvatarImageProvider::markTooLarge(const QString& url) {
-    if (url.isEmpty()) return;
-    QMutexLocker locker(&s_tooLargeMutex);
-    if (s_tooLargeUrls.size() >= 256) s_tooLargeUrls.clear();
-    s_tooLargeUrls.insert(url);
-}
-
-bool AvatarImageProvider::isTooLarge(const QString& url) {
-    if (url.isEmpty()) return false;
-    QMutexLocker locker(&s_tooLargeMutex);
-    return s_tooLargeUrls.contains(url);
+    ImageFailures::clear();
 }
 
 QImage AvatarImageProvider::decodeScaled(QIODevice* device, const QSize& targetSize, bool circular, QString* errorOut) {

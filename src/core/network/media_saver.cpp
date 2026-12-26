@@ -1,13 +1,13 @@
 #include "media_saver.h"
 
-#include "file_name_policy.h"
+#include "base/file_name_policy.h"
 #include "file_transfers.h"
 #include "fs/file_utils.h"
 #include "media/media_utils.h"
-#include "models/text_fold.h"
-#include "platform/memory_tuning.h"
+#include "base/text_fold.h"
+#include "base/memory_tuning.h"
 #include "platform/storage_manager.h"
-#include "url_policy.h"
+#include "base/url_policy.h"
 #include "zalo_client_internal.h"
 
 #include <QClipboard>
@@ -164,7 +164,7 @@ void MediaSaver::exportPhoto(const QString& url, const QString& path, std::funct
             auto finalPath = std::make_shared<QString>(path);
             runOffThread(
                 [path, finalPath]() {
-                    const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
+                    const Zalos::Core::ThreadHeapRelease heapRelease;
                     *finalPath = Media::MediaUtils::matchPhotoToSuffix(path);
                     return true;
                 },
@@ -238,7 +238,7 @@ void MediaSaver::saveBatch(const QVariantList& items) {
         notice(t("Đang lưu ảnh, vui lòng chờ...", "Pictures are still being saved..."));
         return;
     }
-    QString label = FileNamePolicy::sanitize(Models::leftWhole(m_hooks.conversationName(), 60));
+    QString label = FileNamePolicy::sanitize(leftWhole(m_hooks.conversationName(), 60));
     while (label.startsWith(QLatin1Char('.'))) label.remove(0, 1);
     if (label.isEmpty()) label = QStringLiteral("Zalo");
     const QString root = m_files->directory();
@@ -321,7 +321,7 @@ void MediaSaver::copyImage(const QString& url) {
             return;
         }
         QThreadPool::globalInstance()->start([guard, data]() {
-            const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
+            const Zalos::Core::ThreadHeapRelease heapRelease;
             QImage image;
             image.loadFromData(data);
             QObject* app = QCoreApplication::instance();

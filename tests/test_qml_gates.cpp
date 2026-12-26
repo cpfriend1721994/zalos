@@ -6,6 +6,7 @@
 #include <QFileInfo>
 #include <QDirIterator>
 #include <QFile>
+#include <QHash>
 #include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -58,6 +59,7 @@ private slots:
     void qmlStyle();
     void qmlAotCoverage();
     void cppInvariants();
+    void coreLayers();
     void textInvariants();
     void uiVisualDiff();
 };
@@ -366,6 +368,83 @@ void TestQmlGates::qmlAotCoverage() {
     for (const QString& m : missingMembers) qInfo("  missing C++ member: %s", qPrintable(m));
     QVERIFY2(missingMembers.isEmpty(), qPrintable(QStringLiteral("QML calls %1 C++ method(s) that do not exist").arg(missingMembers.size())));
     QVERIFY2(share >= ZALOS_AOT_MIN, qPrintable(QStringLiteral("AOT coverage %1% is below %2%").arg(share, 0, 'f', 2).arg(double(ZALOS_AOT_MIN), 0, 'f', 1)));
+}
+
+void TestQmlGates::coreLayers() {
+    const QString root = QStringLiteral(ZALOS_SOURCE_DIR);
+    const QHash<QString, QStringList> allowed{
+        {QStringLiteral("base"), {}},
+        {QStringLiteral("crypto"), {QStringLiteral("base")}},
+        {QStringLiteral("db"), {QStringLiteral("base")}},
+        {QStringLiteral("fs"), {QStringLiteral("base")}},
+        {QStringLiteral("models"), {QStringLiteral("base")}},
+        {QStringLiteral("media"), {QStringLiteral("base"), QStringLiteral("fs"), QStringLiteral("platform/media_controls.h"),
+                                   QStringLiteral("platform/multimedia_support.h")}},
+        {QStringLiteral("platform"), {QStringLiteral("base"), QStringLiteral("db"), QStringLiteral("fs"), QStringLiteral("media"),
+                                      QStringLiteral("network/curl_runtime.h"), QStringLiteral("network/guarded_network_access_manager.h"),
+                                      QStringLiteral("call/call_wire.h"), QStringLiteral("call/h264_codec.h")}},
+        {QStringLiteral("paint"), {QStringLiteral("base"), QStringLiteral("platform")}},
+        {QStringLiteral("call"), {QStringLiteral("base"), QStringLiteral("fs"), QStringLiteral("media"), QStringLiteral("models"),
+                                  QStringLiteral("platform"), QStringLiteral("network/zalo_crypto.h"), QStringLiteral("network/zalo_session.h")}},
+        {QStringLiteral("offline"), {QStringLiteral("base"), QStringLiteral("db"), QStringLiteral("fs"), QStringLiteral("models"),
+                                     QStringLiteral("platform/storage_manager.h"), QStringLiteral("network/curl_runtime.h"),
+                                     QStringLiteral("network/message_parser.h"), QStringLiteral("network/safe_network_access_manager.h")}},
+        {QStringLiteral("sync"), {QStringLiteral("base"), QStringLiteral("crypto"), QStringLiteral("db"),
+                                  QStringLiteral("network/error_catalog.h"), QStringLiteral("network/zalo_session.h")}},
+        {QStringLiteral("views"), {QStringLiteral("base"), QStringLiteral("media"), QStringLiteral("models"), QStringLiteral("network"),
+                                   QStringLiteral("offline/offline_store.h"), QStringLiteral("platform")}},
+        {QStringLiteral("network"), {QStringLiteral("base"), QStringLiteral("call"), QStringLiteral("crypto"), QStringLiteral("db"),
+                                     QStringLiteral("fs"), QStringLiteral("media"), QStringLiteral("models"), QStringLiteral("offline"),
+                                     QStringLiteral("platform"), QStringLiteral("sync"), QStringLiteral("views")}},
+    };
+
+    QHash<QString, QString> headers;
+    QStringList sources;
+    QDirIterator it(root + QStringLiteral("/src"), {QStringLiteral("*.h"), QStringLiteral("*.cpp")}, QDir::Files, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        const QString rel = it.next().mid(root.size() + 5);
+        sources << rel;
+        if (rel.endsWith(QLatin1String(".h"))) headers.insert(QFileInfo(rel).fileName(), rel);
+    }
+
+    const QString cmake = readLines(root + QStringLiteral("/CMakeLists.txt")).join(QLatin1Char('\n'));
+    const auto sourceList = [&cmake](const QString& name) {
+        const qsizetype from = cmake.indexOf(QStringLiteral("set(%1\n").arg(name));
+        QSet<QString> stems;
+        if (from < 0) return stems;
+        const QRegularExpression entry(QStringLiteral("src/([\\w/]+)\\.(?:h|cpp)\\b"));
+        for (const auto& m : entry.globalMatch(cmake.mid(from, cmake.indexOf(QStringLiteral("\n)"), from) - from))) stems.insert(m.captured(1));
+        return stems;
+    };
+    const QSet<QString> common = sourceList(QStringLiteral("ZALOS_COMMON_SOURCES"));
+    const QSet<QString> app = sourceList(QStringLiteral("ZALOS_APP_SOURCES"));
+    QVERIFY(common.size() > 50 && app.size() > 50);
+
+    const QRegularExpression includeRe(QStringLiteral("^\\s*(?:#include |Q_MOC_INCLUDE\\()\"([^\"]+)\""));
+    const auto stemOf = [](const QString& path) { return path.left(path.lastIndexOf(QLatin1Char('.'))); };
+    QStringList errors;
+    for (const QString& source : std::as_const(sources)) {
+        const QString layer = source.startsWith(QLatin1String("core/")) ? source.section(QLatin1Char('/'), 1, 1) : QString();
+        const bool layered = source.count(QLatin1Char('/')) >= 2;
+        if (layered && !allowed.contains(layer)) errors << QStringLiteral("src/%1: folder has no layer rule").arg(source);
+        const QStringList lines = readLines(root + QStringLiteral("/src/") + source);
+        for (int i = 0; i < lines.size(); ++i) {
+            const auto m = includeRe.match(lines[i]);
+            if (!m.hasMatch()) continue;
+            const QString header = headers.value(QFileInfo(m.captured(1)).fileName());
+            if (header.isEmpty()) continue;
+            const QString where = QStringLiteral("src/%1:%2").arg(source).arg(i + 1);
+            if (common.contains(stemOf(source)) && app.contains(stemOf(header)))
+                errors << QStringLiteral("%1: zalos_core_common must not use %2 from zalos_app").arg(where, header);
+            if (!layered || !allowed.contains(layer)) continue;
+            const QString target = header.section(QLatin1Char('/'), 1, 1);
+            if (header.startsWith(QLatin1String("core/")) && (target == layer || allowed.value(layer).contains(target)
+                || allowed.value(layer).contains(header.mid(5)))) continue;
+            errors << QStringLiteral("%1: %2 must not include %3").arg(where, layer, header);
+        }
+    }
+    for (const QString& e : std::as_const(errors)) qInfo("%s", qPrintable(e));
+    QVERIFY2(errors.isEmpty(), qPrintable(QStringLiteral("Core layers: %1 problem(s)").arg(errors.size())));
 }
 
 void TestQmlGates::textInvariants() {

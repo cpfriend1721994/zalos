@@ -1,8 +1,8 @@
 #include "offline_store.h"
 
 #include "offline_store_internal.h"
-#include "../network/json_view.h"
-#include "../network/url_policy.h"
+#include "base/json_view.h"
+#include "base/url_policy.h"
 
 #include <QDeadlineTimer>
 #include <QElapsedTimer>
@@ -114,8 +114,8 @@ void ZaloOfflineStore::keepArchivedAttachment(const Models::MessageItem& stored,
 }
 
 bool ZaloOfflineStore::restoreAttachment(const AttachmentCandidate& candidate) {
-    const QString mediaUrl = Network::UrlPolicy::sanitizeRemoteReference(candidate.mediaUrl);
-    const QString href = Network::UrlPolicy::sanitizeRemoteReference(candidate.href);
+    const QString mediaUrl = UrlPolicy::sanitizeRemoteReference(candidate.mediaUrl);
+    const QString href = UrlPolicy::sanitizeRemoteReference(candidate.href);
     if (candidate.messageId.isEmpty() || (mediaUrl.isEmpty() && href.isEmpty()) || m_batchDepth > 0) return false;
     Db::Query current(m_db);
     current.prepare(QStringLiteral("SELECT raw, media_url, href FROM messages WHERE id = :id AND is_recalled = 0 "
@@ -384,8 +384,8 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergePcSnapshot(const QString& s
                             result.attachments.append({rows.textAt(1), type, known.textAt(0),
                                                        rows.textAt(0),
                                                        known.textAt(3), known.textAt(4),
-                                                       Network::UrlPolicy::sanitizeRemoteReference(rows.textAt(9)),
-                                                       Network::UrlPolicy::sanitizeRemoteReference(rows.textAt(21)),
+                                                       UrlPolicy::sanitizeRemoteReference(rows.textAt(9)),
+                                                       UrlPolicy::sanitizeRemoteReference(rows.textAt(21)),
                                                        rows.int64At(22)});
                         }
                         known.finish();
@@ -397,8 +397,8 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergePcSnapshot(const QString& s
             for (qsizetype column = 0; column < names.size(); ++column) bindVariantAt(insert, int(column), rows.value(int(column)));
             const bool forcedRecall = table == "messages" && !tomb.kind.isEmpty() && !(rows.int64At(14) != 0);
             if (table == "messages") {
-                bindVariantAt(insert, 9, Network::UrlPolicy::sanitizeRemoteReference(rows.textAt(9)));
-                bindVariantAt(insert, 21, Network::UrlPolicy::sanitizeRemoteReference(rows.textAt(21)));
+                bindVariantAt(insert, 9, UrlPolicy::sanitizeRemoteReference(rows.textAt(9)));
+                bindVariantAt(insert, 21, UrlPolicy::sanitizeRemoteReference(rows.textAt(21)));
                 if (forcedRecall) {
                     const QByteArray scrubbed = encodeRaw(recalledRaw(decodeRaw(rows.value(20))));
                     bindVariantAt(insert, 3, tomb.text);
@@ -413,7 +413,7 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergePcSnapshot(const QString& s
                 if (!keptIds.isEmpty() && !forcedRecall) {
                     QJsonObject raw = decodeRaw(rows.value(20));
                     QJsonObject quote = raw.value(QStringLiteral("quote")).toObject();
-                    auto idText = [](const QJsonValue& value) { return Zalos::Core::Network::jsonIdText(value); };
+                    auto idText = [](const QJsonValue& value) { return Zalos::Core::jsonIdText(value); };
                     QString skipped = rows.textAt(16);
                     for (const auto& field : {QStringLiteral("globalMsgId"), QStringLiteral("msgId")}) {
                         if (!skipped.isEmpty() && skipped != QLatin1String("0")) break;
@@ -572,8 +572,8 @@ bool ZaloOfflineStore::mergeMessageChunk(MergeRun& run, const QString& range, bo
     while (refs.next()) {
         const QString media = refs.textAt(1);
         const QString href = refs.textAt(2);
-        const QString safeMedia = Network::UrlPolicy::sanitizeRemoteReference(media);
-        const QString safeHref = Network::UrlPolicy::sanitizeRemoteReference(href);
+        const QString safeMedia = UrlPolicy::sanitizeRemoteReference(media);
+        const QString safeHref = UrlPolicy::sanitizeRemoteReference(href);
         if (safeMedia == media && safeHref == href) continue;
         scrub.bindValue(QStringLiteral(":m"), safeMedia);
         scrub.bindValue(QStringLiteral(":h"), safeHref);

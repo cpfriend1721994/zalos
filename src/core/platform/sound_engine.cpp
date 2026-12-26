@@ -10,7 +10,7 @@
 #include <QProcess>
 #include <QSaveFile>
 #include <QSet>
-#include "app_settings.h"
+#include "base/app_settings.h"
 #include <QSettings>
 #include <QSoundEffect>
 #include <QVariantMap>
@@ -187,7 +187,7 @@ QVariantList SoundEngine::systemSounds() {
     };
     for (const QString& root : roots) {
         const QDir rootDir(root);
-        for (const QString& f : rootDir.entryList(extensions, QDir::Files, QDir::Name)) add(rootDir.filePath(f), Zalos::Core::Platform::AppSettings::readString("settings/language", "en") == QLatin1String("en") ? QStringLiteral("Yours") : QStringLiteral("Của bạn"));
+        for (const QString& f : rootDir.entryList(extensions, QDir::Files, QDir::Name)) add(rootDir.filePath(f), Zalos::Core::AppSettings::readString("settings/language", "en") == QLatin1String("en") ? QStringLiteral("Yours") : QStringLiteral("Của bạn"));
         for (const QString& themeName : rootDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
             const QDir themeDir(rootDir.filePath(themeName));
             if (!themeDir.exists("index.theme")) continue;

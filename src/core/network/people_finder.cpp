@@ -1,6 +1,6 @@
 #include "people_finder.h"
 
-#include "models/text_fold.h"
+#include "base/text_fold.h"
 #include "views/social_views.h"
 #include "zalo_client_internal.h"
 #include "zalo_session.h"
@@ -268,7 +268,7 @@ void PeopleFinder::openFromLink(const QString& key, bool byPhone, bool chat) {
 
 QVariantList PeopleFinder::searchLocal(const QString& query) const {
     QVariantList out;
-    const QStringList terms = Models::foldTerms(query);
+    const QStringList terms = foldTerms(query);
     if (terms.isEmpty()) return out;
 
     struct Candidate {
@@ -285,7 +285,7 @@ QVariantList PeopleFinder::searchLocal(const QString& query) const {
     m_hooks.eachKnownPerson([&](const QString& uid, const QString& name, const QString& avatar, Origin origin) {
         if (uid.isEmpty() || name.isEmpty() || uid == myUid || seen.contains(uid)) return;
         if (m_hooks.isHidden(uid)) return;
-        if (!Models::containsAllTerms(Models::foldForSearch(name), terms)) return;
+        if (!containsAllTerms(foldForSearch(name), terms)) return;
         seen.insert(uid);
         const bool isFriend = origin == Origin::Friend || m_hooks.isFriend(uid);
         found.append({uid, name, avatar, isFriend,

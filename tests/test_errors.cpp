@@ -4,6 +4,7 @@
 #include "network/in_flight_keys.h"
 #include "network/log_redaction.h"
 
+using namespace Zalos::Core;
 using namespace Zalos::Core::Network;
 
 class TestErrors : public QObject {

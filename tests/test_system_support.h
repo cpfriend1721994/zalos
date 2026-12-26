@@ -40,6 +40,7 @@
 #include <QMediaPlayer>
 #include <QVideoFrame>
 #include <QVideoFrameFormat>
+#include "core/paint/avatar_item.h"
 #include "core/media/software_video_item.h"
 #include "core/media/video_frame_image.h"
 #include "core/call/portal_screen_cast.h"
@@ -111,9 +112,9 @@
 #include "core/views/file_state_views.h"
 #include "core/views/label_views.h"
 #include "core/views/social_views.h"
-#include "core/models/text_fold.h"
+#include "core/base/text_fold.h"
 #include "core/network/error_catalog.h"
-#include "core/network/url_policy.h"
+#include "core/base/url_policy.h"
 #include "core/platform/window_frame.h"
 #include "core/network/qr_encoder.h"
 #include <QClipboard>
@@ -161,9 +162,11 @@ inline void selectConversationSettled(Zalos::Core::Network::ZaloClient& client, 
     QTRY_VERIFY_WITH_TIMEOUT(!client.isCacheMergePendingForTesting(id), 5000);
 }
 
+using namespace Zalos::Core;
 using namespace Zalos::Core::Network;
 using namespace Zalos::Core::Platform;
 using namespace Zalos::Core::Models;
+using namespace Zalos::Core::Paint;
 using namespace Zalos::Core::Crypto;
 using namespace Zalos::Core::Fs;
 using namespace Zalos::Core::Media;

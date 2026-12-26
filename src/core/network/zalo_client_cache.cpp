@@ -1,7 +1,8 @@
 #include "../db/sqlite_db.h"
-#include "epoch_time.h"
+#include "base/image_failures.h"
+#include "base/epoch_time.h"
 #include "network/label_manager.h"
-#include "network/url_policy.h"
+#include "base/url_policy.h"
 #include "offline/data_transfer.h"
 #include "offline/media_archive.h"
 #include "platform/avatar_image_provider.h"
@@ -15,9 +16,9 @@
 #include "bank_catalog.h"
 #include "read_state.h"
 #include "shared_media.h"
-#include "platform/app_settings.h"
-#include "core/platform/memory_tuning.h"
-#include "json_view.h"
+#include "base/app_settings.h"
+#include "core/base/memory_tuning.h"
+#include "base/json_view.h"
 #include "guarded_network_access_manager.h"
 
 #include <QCoreApplication>
@@ -372,7 +373,7 @@ void ZaloClient::mergeCachedThreadAsync(const QString& convId, std::function<voi
     }
     QPointer<ZaloClient> guard(this);
     QThreadPool::globalInstance()->start([guard, this, dbPath, convId, gen, seq, ownsLoading]() {
-        const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
+        const Zalos::Core::ThreadHeapRelease heapRelease;
         auto page = Offline::ZaloOfflineStore::readPageAt(dbPath, convId, 0, kCachePageRows);
         QObject* app = QCoreApplication::instance();
         if (!app) return;
@@ -417,7 +418,7 @@ bool ZaloClient::loadOlderFromCache(const QString& convId) {
     }
     QPointer<ZaloClient> guard(this);
     QThreadPool::globalInstance()->start([guard, this, dbPath, convId, floor, gen, seq]() {
-        const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
+        const Zalos::Core::ThreadHeapRelease heapRelease;
         auto page = Offline::ZaloOfflineStore::readPageAt(dbPath, convId, floor, kCachePageRows + 1);
         QObject* app = QCoreApplication::instance();
         if (!app) return;
@@ -621,7 +622,7 @@ void ZaloClient::trimMemoryForBackground() {
     if (m_messageModel) m_messageModel->clearRichTextCache();
     if (m_offlineStore) m_offlineStore->shrinkMemory();
     Platform::IconImageProvider::clearCaches();
-    Platform::AvatarImageProvider::trimTransientCaches();
+    ImageFailures::clear();
     QPixmapCache::clear();
     if (m_storage) {
         m_storage->cleanAvatarMemory();
@@ -668,7 +669,7 @@ void ZaloClient::rememberMessageId(const QString& msgId) {
 namespace {
 
 void returnFreedHeap() {
-    Zalos::Core::Platform::trimProcessHeap();
+    Zalos::Core::trimProcessHeap();
 }
 
 }

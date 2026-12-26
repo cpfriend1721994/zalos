@@ -11,7 +11,7 @@
 #include <functional>
 #include <optional>
 
-#include "bounded_hash.h"
+#include "base/bounded_hash.h"
 
 class QNetworkAccessManager;
 class QNetworkReply;

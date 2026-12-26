@@ -1,6 +1,6 @@
 #include "zalo_session.h"
-#include "json_view.h"
-#include "url_policy.h"
+#include "base/json_view.h"
+#include "base/url_policy.h"
 #include "realtime_socket.h"
 #include "zalo_crypto.h"
 

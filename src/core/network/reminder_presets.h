@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../models/text_fold.h"
+#include "base/text_fold.h"
 
 #include <QDateTime>
 #include <QString>
@@ -29,7 +29,7 @@ inline QString titleFrom(const QString& text) {
     constexpr qsizetype kMaxLength = 80;
     const QString title = text.simplified();
     if (title.size() <= kMaxLength) return title;
-    return Models::leftWhole(title, kMaxLength - 1) + QChar(0x2026);
+    return leftWhole(title, kMaxLength - 1) + QChar(0x2026);
 }
 
 inline QString defaultEmoji() {

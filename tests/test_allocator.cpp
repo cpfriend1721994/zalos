@@ -1,4 +1,4 @@
-#include "core/platform/memory_tuning.h"
+#include "core/base/memory_tuning.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -52,8 +52,8 @@ class TestAllocator : public QObject {
 
 private slots:
     void initTestCase() {
-        if (Zalos::Core::Platform::allocatorReport().isEmpty()) QSKIP("allocator not linked");
-        Zalos::Core::Platform::configureAllocator();
+        if (Zalos::Core::allocatorReport().isEmpty()) QSKIP("allocator not linked");
+        Zalos::Core::configureAllocator();
     }
 
     void testProfileApplied() {
@@ -99,7 +99,7 @@ private slots:
     }
 
     void testUsageReportsCommit() {
-        const QString usage = Zalos::Core::Platform::allocatorUsage();
+        const QString usage = Zalos::Core::allocatorUsage();
         QVERIFY2(usage.startsWith(QLatin1String("rss=")), qPrintable(usage));
         const qsizetype at = usage.indexOf(QLatin1String(" commit="));
         QVERIFY2(at > 0, qPrintable(usage));
@@ -123,7 +123,7 @@ private slots:
             }
             grown = residentBytes() - base;
             {
-                const Zalos::Core::Platform::ThreadHeapRelease release;
+                const Zalos::Core::ThreadHeapRelease release;
                 for (void* block : blocks) std::free(block);
             }
             kept = residentBytes() - base;
@@ -136,8 +136,8 @@ private slots:
 
 int main(int argc, char* argv[]) {
     if (argc > 1 && std::strcmp(argv[1], "--report") == 0) {
-        Zalos::Core::Platform::configureAllocator();
-        std::puts(Zalos::Core::Platform::allocatorReport().toUtf8().constData());
+        Zalos::Core::configureAllocator();
+        std::puts(Zalos::Core::allocatorReport().toUtf8().constData());
         return 0;
     }
     QCoreApplication app(argc, argv);

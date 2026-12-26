@@ -19,6 +19,7 @@
 #include <openssl/x509.h>
 #include <openssl/x509v3.h>
 
+using namespace Zalos::Core;
 using namespace Zalos::Core::Network;
 using namespace TestSupport::Ws;
 

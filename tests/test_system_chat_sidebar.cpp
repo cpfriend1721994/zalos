@@ -1,8 +1,8 @@
 #include "test_system_chat_support.h"
 #include "core/views/conversation_selection.h"
-#include "platform/conversation_row_item.h"
+#include "paint/conversation_row_item.h"
 
-namespace AppSettings = Zalos::Core::Platform::AppSettings;
+namespace AppSettings = Zalos::Core::AppSettings;
 
 class TestSystemChatSidebar : public QObject {
     Q_OBJECT
@@ -690,7 +690,7 @@ private slots:
         client.conversationModel()->setConversations({shortTag, longTag});
         TestSupport::waitForUiSettled(window, 200);
 
-        using Zalos::Core::Platform::ConversationRowItem;
+        using Zalos::Core::Paint::ConversationRowItem;
         const auto rowOf = [window](const QString& id) {
             ConversationRowItem* found = nullptr;
             const std::function<void(QQuickItem*)> walk = [&](QQuickItem* node) {

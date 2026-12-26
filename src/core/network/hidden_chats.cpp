@@ -1,9 +1,9 @@
 #include "hidden_chats.h"
 
 #include "platform/app_lock.h"
-#include "platform/app_settings.h"
+#include "base/app_settings.h"
 #include "zalo_api_client.h"
-#include "json_view.h"
+#include "base/json_view.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -29,7 +29,7 @@ HiddenChats::HiddenChats(ZaloApiClient* api, QObject* parent)
     : QObject(parent), m_api(api), m_refreshTimer(new QTimer(this)) {
     m_refreshTimer->setInterval(24 * 60 * 60 * 1000);
     connect(m_refreshTimer, &QTimer::timeout, this, &HiddenChats::load);
-    Platform::AppSettings::Scope settings;
+    AppSettings::Scope settings;
     m_failedAttempts = qMax(0, settings.value(kFailedAttemptsKey, 0).toInt());
     m_blockedUntil = settings.value(kBlockedUntilKey, 0).toLongLong();
 }
@@ -93,7 +93,7 @@ void HiddenChats::resetAttempts() {
 }
 
 void HiddenChats::saveAttempts() const {
-    Platform::AppSettings::Scope settings;
+    AppSettings::Scope settings;
     if (m_failedAttempts > 0 || m_blockedUntil > 0) {
         settings.setValue(kFailedAttemptsKey, m_failedAttempts);
         settings.setValue(kBlockedUntilKey, m_blockedUntil);
@@ -115,7 +115,7 @@ void HiddenChats::markUnread(qint64 ts) {
 
 void HiddenChats::dismissUnread() {
     m_dismissedAt = QDateTime::currentMSecsSinceEpoch();
-    Platform::AppSettings::Scope settings;
+    AppSettings::Scope settings;
     settings.setValue("settings/hiddenUnreadDismissedAt", m_dismissedAt);
     if (!m_unread) return;
     m_unread = false;
@@ -137,7 +137,7 @@ void HiddenChats::load() {
         const QJsonObject obj = data.toObject();
         QSet<QString> ids;
         for (const QJsonValue& v : obj.value(QStringLiteral("threads")).toArray()) {
-            const QString id = Detail::idOf(v.toObject().value(QStringLiteral("thread_id")));
+            const QString id = idOf(v.toObject().value(QStringLiteral("thread_id")));
             if (!id.isEmpty()) ids.insert(id);
         }
         const QString pin = obj.value(QStringLiteral("pin")).toString().trimmed().toLower();

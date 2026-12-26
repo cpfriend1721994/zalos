@@ -10,7 +10,7 @@
 #include "models/message_splitter.h"
 #include "models/poll_view.h"
 #include "models/rich_composer.h"
-#include "models/text_fold.h"
+#include "base/text_fold.h"
 #include "network/bank_directory.h"
 #include "network/message_translator.h"
 #include "network/business_tools.h"
@@ -42,7 +42,7 @@
 #include "network/service_hooks.h"
 #include "network/sticker_store.h"
 #include "network/update_controller.h"
-#include "network/url_policy.h"
+#include "base/url_policy.h"
 #include "network/zalo_api_client.h"
 #include "offline/data_transfer.h"
 #include "offline/media_archive.h"
@@ -69,8 +69,8 @@
 #include <QGuiApplication>
 #include <QNetworkInformation>
 #include "guarded_network_access_manager.h"
-#include "platform/app_settings.h"
-#include "background_job.h"
+#include "base/app_settings.h"
+#include "base/background_job.h"
 #include <QCollator>
 #include <QFutureWatcher>
 #include <QPromise>
@@ -486,7 +486,7 @@ void ZaloClient::wireSocialServices() {
     }
     m_bankDirectory = new BankDirectory(this);
     m_translator = new MessageTranslator(
-        [](const QString& key, const QString& value) { Platform::AppSettings::setValue(key, value); }, this);
+        [](const QString& key, const QString& value) { AppSettings::setValue(key, value); }, this);
     m_bankAccounts = new BankAccounts(baseHooks(), m_bankDirectory, this);
     connect(m_bankAccounts, &BankAccounts::accountsChanged, this, &ZaloClient::backfillBankCardHolders);
     {
@@ -507,8 +507,8 @@ void ZaloClient::wireSocialServices() {
     }
     {
         Models::EmojiCatalog::RecentStore store;
-        store.load = []() { return Platform::AppSettings::value(QStringLiteral("emoji/recent")).toStringList(); };
-        store.save = [](const QStringList& recent) { Platform::AppSettings::setValue(QStringLiteral("emoji/recent"), recent); };
+        store.load = []() { return AppSettings::value(QStringLiteral("emoji/recent")).toStringList(); };
+        store.save = [](const QStringList& recent) { AppSettings::setValue(QStringLiteral("emoji/recent"), recent); };
         m_emojiCatalog = new Models::EmojiCatalog(std::move(store), this);
     }
     {
@@ -559,15 +559,15 @@ void ZaloClient::wireSocialServices() {
         m_peopleSearch = new Models::MessageSearchModel([this, foldedNames = QHash<QString, QString>()](
                                                             const QString& query) mutable {
             QVector<Models::MessageSearchModel::Hit> out;
-            const QStringList terms = Models::foldTerms(query);
+            const QStringList terms = foldTerms(query);
             if (terms.isEmpty()) return out;
             if (foldedNames.size() > m_users.size() + m_groups.size()) foldedNames.clear();
             auto add = [&](const QString& id, const Profile& p, bool isGroup, const QString& label) {
                 if (id.isEmpty() || p.name.isEmpty() || id == m_myUid || m_hiddenChats->contains(id)) return;
                 if (m_conversationModel->contains(id)) return;
                 auto folded = foldedNames.constFind(p.name);
-                if (folded == foldedNames.cend()) folded = foldedNames.insert(p.name, Models::foldForSearch(p.name));
-                if (!Models::containsAllTerms(folded.value(), terms)) return;
+                if (folded == foldedNames.cend()) folded = foldedNames.insert(p.name, foldForSearch(p.name));
+                if (!containsAllTerms(folded.value(), terms)) return;
                 const QString sub = isGroup ? (p.memberCount > 0 ? L("Nhóm · %1 thành viên", "Group · %1 members").arg(p.memberCount)
                                                                  : L("Nhóm", "Group"))
                                             : label;
@@ -1050,7 +1050,7 @@ void ZaloClient::setSyncing(bool syncing) {
 }
 
 void ZaloClient::loadSession() {
-    Platform::AppSettings::Scope settings;
+    AppSettings::Scope settings;
     m_userName = settings.value("auth/userName", "").toString();
     m_userPhone = settings.value("auth/userPhone", "").toString();
     m_userAvatar = settings.value("auth/userAvatar", "").toString();
@@ -1075,7 +1075,7 @@ void ZaloClient::loadSession() {
 }
 
 void ZaloClient::saveSession() {
-    Platform::AppSettings::Scope settings;
+    AppSettings::Scope settings;
     settings.setValue("auth/isLoggedIn", m_isLoggedIn);
     settings.setValue("auth/userName", m_userName);
     settings.setValue("auth/userPhone", m_userPhone);
@@ -1861,7 +1861,7 @@ QVariantList ZaloClient::groupMembers(const QString& groupId) {
         const QString role = id == roster.creator ? QStringLiteral("owner")
                              : roster.admins.contains(id) ? QStringLiteral("admin") : QStringLiteral("member");
         const QVariantMap entry{{"id", id}, {"name", name}, {"realName", realName},
-                                {"foldedName", Models::foldForSearch(name)},
+                                {"foldedName", foldForSearch(name)},
                                 {"avatar", isMe ? m_userAvatar : m_users.value(id).avatar},
                                 {"role", role}, {"isMe", isMe}};
         (role == "owner" ? owner : role == "admin" ? admins : members).append(entry);

@@ -1,9 +1,9 @@
 #include "pc_backup.h"
 #include "offline_store.h"
 #include "media_archive.h"
-#include "core/network/json_view.h"
-#include "core/network/url_policy.h"
-#include "core/network/media_caption.h"
+#include "core/base/json_view.h"
+#include "core/base/url_policy.h"
+#include "core/base/media_caption.h"
 #include "core/network/message_parser.h"
 #include "core/db/sqlite_db.h"
 #include "core/fs/file_utils.h"
@@ -23,7 +23,7 @@ namespace Db = Zalos::Core::Db;
 
 namespace Zalos::Core::Offline::PcBackup {
 
-using Zalos::Core::Network::jsonObjectOf;
+using Zalos::Core::jsonObjectOf;
 namespace {
 constexpr int kPcUndoType = 20;
 constexpr int kPcDeletedType = -27;
@@ -112,9 +112,9 @@ Models::MessageItem stored(const QJsonObject& wire, bool group, const Network::M
         *preview = item.text;
     }
     if (item.isRecalled) item.fileSize = 0;
-    Network::UrlPolicy::sanitizeRemoteReferences(&item.mediaUrl, &item.href, &item.extra);
+    UrlPolicy::sanitizeRemoteReferences(&item.mediaUrl, &item.href, &item.extra);
     if (item.messageType == "image" || item.messageType == "video")
-        item.text = Network::sanitizeMediaCaption(item.text, {item.mediaUrl, item.href});
+        item.text = sanitizeMediaCaption(item.text, {item.mediaUrl, item.href});
     return item;
 }
 bool writeLine(QFile& file, const QJsonObject& row) {
@@ -250,8 +250,8 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
         }
         QSet<QString> archived;
         for (const auto& ref : urls) {
-            const auto url = Network::UrlPolicy::sanitizeRemoteReference(ref);
-            if (!Network::UrlPolicy::isWebUrl(url)) continue;
+            const auto url = UrlPolicy::sanitizeRemoteReference(ref);
+            if (!UrlPolicy::isWebUrl(url)) continue;
             QString archiveFile;
             const auto expected = resourcePath(row, url, kind, uid);
             const QString downloads = uid + "/ZaloDownloads/";
@@ -307,7 +307,7 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
         }
         if (kind != "photos" || archived.isEmpty()) return save();
         auto has = [&](const QString& value) {
-            const QString url = Network::UrlPolicy::sanitizeRemoteReference(value);
+            const QString url = UrlPolicy::sanitizeRemoteReference(value);
             if (url.isEmpty()) return false;
             if (archived.contains(url)) return true;
             known.addBindValue(MediaArchive::urlHashOf(url));
@@ -318,13 +318,13 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
         QString full;
         for (const auto& key : {"oriUrl", "hdUrl", "normalUrl"}) {
             if (has(body.value(key).toString())) {
-                full = Network::UrlPolicy::sanitizeRemoteReference(body.value(key).toString());
+                full = UrlPolicy::sanitizeRemoteReference(body.value(key).toString());
                 break;
             }
         }
         if (full.isEmpty()) full = *archived.cbegin();
         const QString thumb = body.value("thumbUrl").toString();
-        const QString preview = has(thumb) ? Network::UrlPolicy::sanitizeRemoteReference(thumb) : full;
+        const QString preview = has(thumb) ? UrlPolicy::sanitizeRemoteReference(thumb) : full;
         const bool replaceHref = !has(item.href);
         const bool replacePreview = !has(item.mediaUrl);
         if (!replaceHref && !replacePreview) return save();

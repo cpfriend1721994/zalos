@@ -1,7 +1,7 @@
 #include "message_translator.h"
 
 #include "safe_network_access_manager.h"
-#include "timeouts.h"
+#include "base/timeouts.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>

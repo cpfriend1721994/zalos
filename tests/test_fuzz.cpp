@@ -7,14 +7,14 @@
 #include <zstd.h>
 
 #include "crypto/db_cross.h"
-#include "network/url_policy.h"
+#include "base/url_policy.h"
 #include "network/ws_frame_codec.h"
 #include "sync/v2/sync_v2_crypto.h"
 #include "sync/v2/sync_v2_frames.h"
 
 using namespace Zalos::Core::Sync::V2;
 using Zalos::Core::Crypto::DbCross;
-using Zalos::Core::Network::UrlPolicy;
+using Zalos::Core::UrlPolicy;
 using Zalos::Core::Network::WsFrameDecoder;
 using Zalos::Core::Network::WsFrameSink;
 using Zalos::Core::Network::WsOpcode;

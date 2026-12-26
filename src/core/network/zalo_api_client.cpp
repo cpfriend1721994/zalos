@@ -2,7 +2,7 @@
 #include "zalo_api_client.h"
 #include "safe_network_access_manager.h"
 #include "session_vault.h"
-#include "user_agent.h"
+#include "base/user_agent.h"
 #include "zalo_crypto.h"
 
 #include <QCoreApplication>

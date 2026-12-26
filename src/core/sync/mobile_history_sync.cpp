@@ -3,14 +3,14 @@
 #include "crypto/db_cross.h"
 #include "db/sqlite_db.h"
 #include "network/error_catalog.h"
-#include "network/media_caption.h"
+#include "base/media_caption.h"
 #include "network/zalo_session.h"
 
 #include <QElapsedTimer>
 #include "sync/v2/sync_v2_crypto.h"
 #include "sync/v2/sync_v2_fallback.h"
 #include "sync/v2/sync_v2_frames.h"
-#include "core/platform/memory_tuning.h"
+#include "core/base/memory_tuning.h"
 
 #include <algorithm>
 #include <utility>
@@ -598,7 +598,7 @@ QJsonArray MobileHistorySync::toMessages(const BackupConversation& conv, const Q
         QJsonValue content;
         if (type == QLatin1String("webchat") || bin.attachs.empty()) {
             if ((row.msgType == 3 || row.msgType == 4 || row.msgType == 31) && bin.attachs.empty()
-                && Network::isBareMediaUrl(row.text)) {
+                && isBareMediaUrl(row.text)) {
                 const QString url = row.text.trimmed();
                 content = QJsonObject{{"title", QString()}, {"href", url}, {"thumb", url}};
             } else {
@@ -621,11 +621,11 @@ QJsonArray MobileHistorySync::toMessages(const BackupConversation& conv, const Q
             const QStringList urls{str(a.href), str(a.thumb)};
             if (type == QLatin1String("chat.photo") || type == QLatin1String("chat.gif")
                 || type == QLatin1String("chat.doodle") || type == QLatin1String("chat.video.msg")) {
-                obj["title"] = Network::sanitizeMediaCaption(obj.value("title").toString(), urls);
-                obj["description"] = Network::sanitizeMediaCaption(obj.value("description").toString(), urls);
+                obj["title"] = sanitizeMediaCaption(obj.value("title").toString(), urls);
+                obj["description"] = sanitizeMediaCaption(obj.value("description").toString(), urls);
             }
             if (obj.value("title").toString().isEmpty() && !isPlaceholderCaption(row.text)) {
-                const QString clean = Network::sanitizeMediaCaption(row.text, urls);
+                const QString clean = sanitizeMediaCaption(row.text, urls);
                 if (!clean.isEmpty()) obj["title"] = clean;
             }
             content = obj;
@@ -2469,7 +2469,7 @@ void MobileHistorySync::startV2Parse() {
     const QString ownGlobalId = m_v2OwnGlobalId;
     const QPointer<MobileHistorySync> self(this);
     QThreadPool::globalInstance()->start([self, gen, stream, ownGlobalId]() {
-        const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
+        const Zalos::Core::ThreadHeapRelease heapRelease;
         auto scan = std::make_shared<V2BatchScan>(scanV2Batch(*stream, ownGlobalId));
         QMetaObject::invokeMethod(QCoreApplication::instance(), [self, gen, stream, scan]() {
             if (!self || gen != self->m_generation || !self->m_v2Active) return;
@@ -2501,7 +2501,7 @@ void MobileHistorySync::readNextV2Chunk() {
     const auto stream = m_v2Stream;
     const QPointer<MobileHistorySync> self(this);
     QThreadPool::globalInstance()->start([self, gen, stream]() {
-        const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
+        const Zalos::Core::ThreadHeapRelease heapRelease;
         auto page = std::make_shared<QVector<BackupConversation>>(stream->next(kBackupPageRows, nullptr));
         QMetaObject::invokeMethod(QCoreApplication::instance(), [self, gen, stream, page]() {
             if (!self || gen != self->m_generation || !self->m_v2Active || self->m_v2Stream != stream) return;
@@ -2578,7 +2578,7 @@ void MobileHistorySync::startV2MetadataDecode(const QByteArray& bytes) {
     const QString ownGlobalId = m_v2OwnGlobalId;
     const QPointer<MobileHistorySync> self(this);
     QThreadPool::globalInstance()->start([self, gen, bytes, ik, ek, conversationPhase, ownGlobalId]() {
-        const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
+        const Zalos::Core::ThreadHeapRelease heapRelease;
         V2::SessionRecord session;
         bool hasSession = false;
         V2MessageParseResult res = parseV2MetadataBatch(bytes, ik, ek, conversationPhase, ownGlobalId, &session, &hasSession);

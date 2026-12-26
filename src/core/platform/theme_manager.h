@@ -1,5 +1,7 @@
 #pragma once
 
+#include "font_choice.h"
+
 #include <array>
 #include <functional>
 #include <initializer_list>
@@ -207,7 +209,7 @@ public:
     QString systemFontFamily() const { return m_systemFontFamily; }
     QString appFontFamily() const;
     Q_INVOKABLE void setSystemFontFamily(const QString& family);
-    static QString desktopFontChoice() { return QStringLiteral(":desktop"); }
+    static QString desktopFontChoice() { return desktopFontChoiceKey(); }
     QString fontChoice() const { return m_fontChoice; }
     void setFontChoice(const QString& choice);
     QString defaultFontFamily() const { return fallbackUiFamily(); }

@@ -22,6 +22,7 @@
 #include "core/models/conversation_model.h"
 #include "core/models/message_model.h"
 
+using namespace Zalos::Core;
 using namespace Zalos::Core::Network;
 using namespace Zalos::Core::Platform;
 using namespace Zalos::Core::Models;

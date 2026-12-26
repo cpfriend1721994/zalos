@@ -1,9 +1,10 @@
-#include "epoch_time.h"
+#include "base/epoch_time.h"
+#include "base/image_failures.h"
 #include "message_copy_format.h"
 #include "call/call_bridge.h"
 #include "models/cloud_items_model.h"
 #include "models/message_search_model.h"
-#include "models/text_fold.h"
+#include "base/text_fold.h"
 #include "network/bank_directory.h"
 #include "network/business_tools.h"
 #include "network/hidden_chats.h"
@@ -11,7 +12,7 @@
 #include "network/pin_board.h"
 #include "network/sticker_store.h"
 #include "network/update_controller.h"
-#include "network/url_policy.h"
+#include "base/url_policy.h"
 #include "network/zalo_api_client.h"
 #include "offline/data_transfer.h"
 #include "offline/media_archive.h"
@@ -30,15 +31,15 @@
 #include <QCryptographicHash>
 #include <QJsonDocument>
 #include <QGuiApplication>
-#include "file_name_policy.h"
+#include "base/file_name_policy.h"
 #include "zalo_client_internal.h"
 #include "file_transfers.h"
 #include "friend_requests.h"
 #include "bank_accounts.h"
 #include "reaction_board.h"
 #include "app_preferences.h"
-#include "background_job.h"
-#include "platform/app_settings.h"
+#include "base/background_job.h"
+#include "base/app_settings.h"
 #include "bank_catalog.h"
 #include "read_state.h"
 #include "vietqr.h"
@@ -131,7 +132,7 @@ void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const 
 
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     Models::MessageItem local = newLocalOutgoingItem(convId, now);
-    local.messageType = Zalos::Core::Network::FileNamePolicy::localAttachmentType(ext);
+    local.messageType = Zalos::Core::FileNamePolicy::localAttachmentType(ext);
     local.mediaUrl = (isImage || isVideo) ? QUrl::fromLocalFile(path).toString() : QString();
     if (isGif) local.extra.insert(QStringLiteral("animatedUrl"), local.mediaUrl);
     if (!album.isEmpty()) local.extra.insert(QStringLiteral("groupLayoutId"), album.value("groupLayoutId").toString());
@@ -344,7 +345,7 @@ void ZaloClient::resolveSticker(const QString& convId, const QString& msgId, qin
 }
 
 bool ZaloClient::isMediaTooLarge(const QString& url) const {
-    return !url.isEmpty() && Platform::AvatarImageProvider::isTooLarge(url);
+    return !url.isEmpty() && ImageFailures::isTooLarge(url);
 }
 
 void ZaloClient::noteMediaFailure(const QString& url) {
@@ -352,14 +353,14 @@ void ZaloClient::noteMediaFailure(const QString& url) {
 }
 
 bool ZaloClient::isImageFailureTransient(const QString& url) const {
-    return !url.isEmpty() && Platform::AvatarImageProvider::isTransientFailure(url);
+    return !url.isEmpty() && ImageFailures::isTransient(url);
 }
 
 QString ZaloClient::messageSnippet(const QString& convId, const QString& msgId) const {
     for (const auto& item : m_messageModel->threadOf(convId)) {
-        if (item.id == msgId) return Models::leftWhole(item.text.simplified(), 80);
+        if (item.id == msgId) return leftWhole(item.text.simplified(), 80);
     }
-    return m_offlineStore ? Models::leftWhole(m_offlineStore->messageText(msgId).simplified(), 80) : QString();
+    return m_offlineStore ? leftWhole(m_offlineStore->messageText(msgId).simplified(), 80) : QString();
 }
 
 void ZaloClient::showReactionNotification(const QString& convId, const QString& msgId, const QString& uid,
@@ -594,10 +595,10 @@ void ZaloClient::requestConversationHits(const QString& query) {
                 hits.append(hit);
             }
             if (inMemory) {
-                const QStringList terms = Models::foldTerms(query);
+                const QStringList terms = foldTerms(query);
                 for (const auto& m : loaded) {
                     if (m.isRecalled || m.id.isEmpty() || seen.contains(m.id)) continue;
-                    if (!Models::containsAllTerms(Models::foldForSearch(m.text), terms)) continue;
+                    if (!containsAllTerms(foldForSearch(m.text), terms)) continue;
                     seen.insert(m.id);
                     Offline::ZaloOfflineStore::SearchHit hit;
                     hit.msgId = m.id;
@@ -734,6 +735,7 @@ void ZaloClient::markMediaBroken(const QString& url) {
 void ZaloClient::retryFailedImages() {
     ++m_imageRetryRevision;
     emit imageRetryRequested();
+    emit ImageRetry::instance()->requested();
 }
 
 void ZaloClient::retryMedia(const QString& url) {
@@ -1040,7 +1042,7 @@ void ZaloClient::openFriendRequests() {
 bool ZaloClient::isOfficialOrSystemAccount(const QString& id, const QString& name) const {
     if (id.isEmpty() || id.startsWith('g')) return false;
     if (m_officialIds.contains(id)) return true;
-    const QString key = Models::foldForSearch(name.isEmpty() ? displayNameOf(id) : name).simplified();
+    const QString key = foldForSearch(name.isEmpty() ? displayNameOf(id) : name).simplified();
     if (key.isEmpty()) return false;
     if (!m_friendIds.contains(id) && (key == QLatin1String("zalo") || key.startsWith(QLatin1String("zalo "))))
         return true;

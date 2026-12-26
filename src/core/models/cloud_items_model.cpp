@@ -1,5 +1,5 @@
 #include "models/cloud_items_model.h"
-#include "models/text_fold.h"
+#include "base/text_fold.h"
 
 #include <QDateTime>
 

@@ -1,11 +1,12 @@
 #include "message_model.h"
 
-#include <QScopeGuard>
-#include "network/file_name_policy.h"
-#include "network/media_caption.h"
+#include "base/file_name_policy.h"
+#include "base/image_failures.h"
+#include "base/media_caption.h"
+#include "base/notice_localizer.h"
 #include "models/zalo_icon_emoticons.h"
-#include "platform/avatar_image_provider.h"
-#include "platform/text_utils.h"
+
+#include <QScopeGuard>
 #include <QDateTime>
 #include <QRegularExpression>
 #include <QSet>
@@ -61,17 +62,13 @@ qint64 localDay(const MessageItem& m) {
 QString displayText(const MessageItem& item) {
     if (item.messageType != QLatin1String("image") && item.messageType != QLatin1String("video")) return item.text;
     if (item.captionCache == 0) return {};
-    const QString caption = Zalos::Core::Network::sanitizeMediaCaption(item.text, {item.mediaUrl, item.href});
+    const QString caption = Zalos::Core::sanitizeMediaCaption(item.text, {item.mediaUrl, item.href});
     item.captionCache = caption.isEmpty() ? 0 : 1;
     return caption;
 }
 
 bool hasVisibleCaption(const MessageItem& item) {
     return item.captionCache >= 0 ? item.captionCache > 0 : !displayText(item).isEmpty();
-}
-
-QString localizedNotice(const QString& text, bool english) {
-    return MessageModel::s_noticeLocalizer ? MessageModel::s_noticeLocalizer(text, english) : text;
 }
 
 QString displayMessageType(const MessageItem& item) {
@@ -213,9 +210,9 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
         case CanForwardRole: return (actionsFor(item) & ActionForward) != 0;
         case HasMenuRole: return (actionsFor(item) & ActionMenu) != 0;
         case IsLocalRole: return item.id.startsWith(QLatin1String("local-"));
-        case DisplayTextRole: return localizedNotice(displayText(item), m_english);
-        case QuoteDisplayTextRole: return localizedNotice(item.quoteText, m_english);
-        case MediaTooLargeRole: return Zalos::Core::Platform::AvatarImageProvider::isTooLarge(item.mediaUrl);
+        case DisplayTextRole: return localizeNotice(displayText(item), m_english);
+        case QuoteDisplayTextRole: return localizeNotice(item.quoteText, m_english);
+        case MediaTooLargeRole: return ImageFailures::isTooLarge(item.mediaUrl);
         case SeenAvatarsRole: {
             QStringList avatars;
             avatars.reserve(item.seenUids.size());
@@ -1960,9 +1957,9 @@ namespace {
 
 bool isPlayableVideoFile(const MessageItem& m) {
     if (m.messageType != QLatin1String("file")) return false;
-    if (Zalos::Core::Network::FileNamePolicy::isVideoName(m.text)) return true;
+    if (Zalos::Core::FileNamePolicy::isVideoName(m.text)) return true;
     const QString urlPath = QUrl(m.href.isEmpty() ? m.mediaUrl : m.href).path();
-    return Zalos::Core::Network::FileNamePolicy::isVideoName(urlPath);
+    return Zalos::Core::FileNamePolicy::isVideoName(urlPath);
 }
 
 QString fullMediaUrlOf(const MessageItem& m) {

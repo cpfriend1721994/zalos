@@ -1,10 +1,11 @@
 #include <vector>
 #include "models/zalo_icon_emoticons.h"
+#include "core/base/image_failures.h"
 #include "test_system_support.h"
 #include "test_settle.h"
 #include "platform/text_utils.h"
-#include "platform/avatar_item.h"
-#include "platform/icon_item.h"
+#include "paint/avatar_item.h"
+#include "paint/icon_item.h"
 #include "platform/input_activity.h"
 #include "views/settings_views.h"
 
@@ -1883,8 +1884,8 @@ private slots:
         engine.addImageProvider(QStringLiteral("media"), new FlakyProvider(&online));
         const QString lost = QStringLiteral("https://example.invalid/lost.jpg");
         const QString gone = QStringLiteral("https://example.invalid/gone.jpg");
-        AvatarImageProvider::markTransientFailure(lost, true);
-        AvatarImageProvider::markTransientFailure(gone, false);
+        ImageFailures::markTransient(lost, true);
+        ImageFailures::markTransient(gone, false);
         QQmlComponent comp(&engine);
         comp.setData("import QtQuick\nimport Zalos\n"
                      "Item {\n"
@@ -1942,9 +1943,9 @@ private slots:
         const QString unresolved = QStringLiteral("https://zalos-fixture.invalid/a.jpg");
         const QString blocked = QStringLiteral("https://127.0.0.1/a.jpg");
         QVERIFY(load(unresolved));
-        QVERIFY(AvatarImageProvider::isTransientFailure(unresolved));
+        QVERIFY(ImageFailures::isTransient(unresolved));
         QVERIFY(load(blocked));
-        QVERIFY(!AvatarImageProvider::isTransientFailure(blocked));
+        QVERIFY(!ImageFailures::isTransient(blocked));
         AvatarImageProvider::clearMemCache();
     }
 

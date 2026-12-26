@@ -1,7 +1,7 @@
-#include "network/background_job.h"
+#include "base/background_job.h"
 #include "network/curl_runtime.h"
 #include "network/safe_network_access_manager.h"
-#include "network/timeouts.h"
+#include "base/timeouts.h"
 #include "media_archive.h"
 #include "core/fs/file_utils.h"
 
@@ -17,7 +17,7 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QPointer>
-#include "../platform/app_settings.h"
+#include "base/app_settings.h"
 #include <QSslError>
 #include <QStandardPaths>
 #include <QThread>
@@ -63,14 +63,14 @@ QString nonNull(const QString& s) {
 }
 
 MediaArchive::MediaArchive(QObject* parent) : QObject(parent) {
-    m_autoSavePhotos = Zalos::Core::Platform::AppSettings::readBool(QStringLiteral("mediaArchive/autoSavePhotos"), true);
-    m_autoSaveVoice = Zalos::Core::Platform::AppSettings::readBool(QStringLiteral("mediaArchive/autoSaveVoice"), true);
-    m_autoSaveVideos = Zalos::Core::Platform::AppSettings::readBool(QStringLiteral("mediaArchive/autoSaveVideos"), true);
-    m_autoSaveFiles = Zalos::Core::Platform::AppSettings::readBool(QStringLiteral("mediaArchive/autoSaveFiles"), true);
-    m_maxAutoSaveMb = qBound(0, Zalos::Core::Platform::AppSettings::readInt(QStringLiteral("mediaArchive/maxAutoSaveMb"), 25), 500);
+    m_autoSavePhotos = Zalos::Core::AppSettings::readBool(QStringLiteral("mediaArchive/autoSavePhotos"), true);
+    m_autoSaveVoice = Zalos::Core::AppSettings::readBool(QStringLiteral("mediaArchive/autoSaveVoice"), true);
+    m_autoSaveVideos = Zalos::Core::AppSettings::readBool(QStringLiteral("mediaArchive/autoSaveVideos"), true);
+    m_autoSaveFiles = Zalos::Core::AppSettings::readBool(QStringLiteral("mediaArchive/autoSaveFiles"), true);
+    m_maxAutoSaveMb = qBound(0, Zalos::Core::AppSettings::readInt(QStringLiteral("mediaArchive/maxAutoSaveMb"), 25), 500);
 
     m_nam = new Zalos::Core::Network::SafeNetworkAccessManager(this);
-    m_nam->setTransferTimeout(Zalos::Core::Network::Timeouts::kMediaTransferMs);
+    m_nam->setTransferTimeout(Zalos::Core::Timeouts::kMediaTransferMs);
 
     m_pumpTimer = new QTimer(this);
     m_pumpTimer->setSingleShot(true);
@@ -105,7 +105,7 @@ MediaArchive::~MediaArchive() {
 void MediaArchive::setAutoSavePhotos(bool enabled) {
     if (m_autoSavePhotos == enabled) return;
     m_autoSavePhotos = enabled;
-    Zalos::Core::Platform::AppSettings::writeBool(QStringLiteral("mediaArchive/autoSavePhotos"), enabled);
+    Zalos::Core::AppSettings::writeBool(QStringLiteral("mediaArchive/autoSavePhotos"), enabled);
     emit settingsChanged();
     if (enabled) schedulePump();
 }
@@ -113,7 +113,7 @@ void MediaArchive::setAutoSavePhotos(bool enabled) {
 void MediaArchive::setAutoSaveVoice(bool enabled) {
     if (m_autoSaveVoice == enabled) return;
     m_autoSaveVoice = enabled;
-    Zalos::Core::Platform::AppSettings::writeBool(QStringLiteral("mediaArchive/autoSaveVoice"), enabled);
+    Zalos::Core::AppSettings::writeBool(QStringLiteral("mediaArchive/autoSaveVoice"), enabled);
     emit settingsChanged();
     if (enabled) schedulePump();
 }
@@ -121,7 +121,7 @@ void MediaArchive::setAutoSaveVoice(bool enabled) {
 void MediaArchive::setAutoSaveVideos(bool enabled) {
     if (m_autoSaveVideos == enabled) return;
     m_autoSaveVideos = enabled;
-    Zalos::Core::Platform::AppSettings::writeBool(QStringLiteral("mediaArchive/autoSaveVideos"), enabled);
+    Zalos::Core::AppSettings::writeBool(QStringLiteral("mediaArchive/autoSaveVideos"), enabled);
     emit settingsChanged();
     if (enabled) schedulePump();
 }
@@ -129,7 +129,7 @@ void MediaArchive::setAutoSaveVideos(bool enabled) {
 void MediaArchive::setAutoSaveFiles(bool enabled) {
     if (m_autoSaveFiles == enabled) return;
     m_autoSaveFiles = enabled;
-    Zalos::Core::Platform::AppSettings::writeBool(QStringLiteral("mediaArchive/autoSaveFiles"), enabled);
+    Zalos::Core::AppSettings::writeBool(QStringLiteral("mediaArchive/autoSaveFiles"), enabled);
     emit settingsChanged();
     if (enabled) schedulePump();
 }
@@ -139,7 +139,7 @@ void MediaArchive::setMaxAutoSaveMb(int mb) {
     if (m_maxAutoSaveMb == mb) return;
     const int prev = m_maxAutoSaveMb;
     m_maxAutoSaveMb = mb;
-    Zalos::Core::Platform::AppSettings::writeInt(QStringLiteral("mediaArchive/maxAutoSaveMb"), mb);
+    Zalos::Core::AppSettings::writeInt(QStringLiteral("mediaArchive/maxAutoSaveMb"), mb);
     emit settingsChanged();
     if (isBound() && (mb == 0 || (prev > 0 && mb > prev))) {
         Db::Query q(m_db);
@@ -1101,7 +1101,7 @@ void MediaArchive::refreshStatsNow() {
 
 void MediaArchive::refreshStatsAsync() {
     const quint64 seq = beginStatsRead();
-    Network::runInBackground<Stats>(
+    runInBackground<Stats>(
         this, [path = indexDatabasePath()]() { return statsAt(path); },
         [this, seq](const Stats& stats) { applyStatsRead(seq, stats); });
 }

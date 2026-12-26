@@ -2,10 +2,10 @@
 
 #include "guarded_network_access_manager.h"
 #include "fs/file_utils.h"
-#include "url_policy.h"
-#include "platform/app_settings.h"
+#include "base/url_policy.h"
+#include "base/app_settings.h"
 #include "platform/app_updater.h"
-#include "models/text_fold.h"
+#include "base/text_fold.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -214,7 +214,7 @@ void UpdateController::checkForUpdates() {
             emit guard->updateCheckChanged();
             return;
         }
-        Platform::AppSettings::setValue(QStringLiteral("settings/updateLastCheck"), QDateTime::currentSecsSinceEpoch());
+        AppSettings::setValue(QStringLiteral("settings/updateLastCheck"), QDateTime::currentSecsSinceEpoch());
 
         const QJsonObject obj = QJsonDocument::fromJson(body).object();
         const QString tag = obj.value(QStringLiteral("tag_name")).toString().trimmed();
@@ -252,30 +252,30 @@ bool UpdateController::updateCheckDue(qint64 nowSec, qint64 lastSec, int hours, 
 }
 
 int UpdateController::updateCheckHours() const {
-    return Platform::AppSettings::value(QStringLiteral("settings/updateCheckHours"), 24).toInt();
+    return AppSettings::value(QStringLiteral("settings/updateCheckHours"), 24).toInt();
 }
 
 void UpdateController::setUpdateCheckHours(int hours) {
     if (hours != 0 && hours != 1 && hours != 24 && hours != 168) return;
     if (hours == updateCheckHours()) return;
-    Platform::AppSettings::setValue(QStringLiteral("settings/updateCheckHours"), hours);
+    AppSettings::setValue(QStringLiteral("settings/updateCheckHours"), hours);
     emit settingsChanged();
     maybeAutoCheckUpdates(false);
 }
 
 bool UpdateController::autoInstallUpdates() const {
-    return Platform::AppSettings::value(QStringLiteral("settings/autoInstallUpdates"), false).toBool();
+    return AppSettings::value(QStringLiteral("settings/autoInstallUpdates"), false).toBool();
 }
 
 void UpdateController::setAutoInstallUpdates(bool on) {
     if (on == autoInstallUpdates()) return;
-    Platform::AppSettings::setValue(QStringLiteral("settings/autoInstallUpdates"), on);
+    AppSettings::setValue(QStringLiteral("settings/autoInstallUpdates"), on);
     emit settingsChanged();
     if (on) handleUpdateFound();
 }
 
 QString UpdateController::lastUpdateCheckText() const {
-    const qint64 last = Platform::AppSettings::value(QStringLiteral("settings/updateLastCheck"), 0).toLongLong();
+    const qint64 last = AppSettings::value(QStringLiteral("settings/updateLastCheck"), 0).toLongLong();
     if (last <= 0) return QString();
     return L("Lần kiểm tra gần nhất: ", "Last checked: ")
            + QDateTime::fromSecsSinceEpoch(last).toString(QStringLiteral("HH:mm dd/MM/yyyy"));
@@ -289,7 +289,7 @@ void UpdateController::startUpdateSchedule() {
 
 void UpdateController::maybeAutoCheckUpdates(bool atStartup) {
     if (!m_updateTimer || !m_updateTimer->isActive()) return;
-    const qint64 last = Platform::AppSettings::value(QStringLiteral("settings/updateLastCheck"), 0).toLongLong();
+    const qint64 last = AppSettings::value(QStringLiteral("settings/updateLastCheck"), 0).toLongLong();
     if (updateCheckDue(QDateTime::currentSecsSinceEpoch(), last, updateCheckHours(), atStartup)) checkForUpdates();
 }
 
@@ -319,7 +319,7 @@ bool UpdateController::updateBannerDue(bool available, bool busy, bool storeMana
 }
 
 bool UpdateController::updateBannerVisible() const {
-    const Platform::AppSettings::Scope settings;
+    const AppSettings::Scope settings;
     return updateBannerDue(m_updateAvailable, m_updatingApp || m_updateInstalledRestartRequired, updateManagedByStore(),
                            m_latestVersion, settings.value(QStringLiteral("settings/updateDismissedVersion")).toString(),
                            settings.value(QStringLiteral("settings/updateDismissedAt"), 0).toLongLong(),
@@ -328,7 +328,7 @@ bool UpdateController::updateBannerVisible() const {
 
 void UpdateController::dismissUpdateBanner() {
     if (m_latestVersion.isEmpty()) return;
-    Platform::AppSettings::Scope settings;
+    AppSettings::Scope settings;
     settings.setValue(QStringLiteral("settings/updateDismissedVersion"), m_latestVersion);
     settings.setValue(QStringLiteral("settings/updateDismissedAt"), QDateTime::currentSecsSinceEpoch());
     emit updateCheckChanged();
@@ -380,7 +380,7 @@ QString UpdateController::releaseNotesText(const QString& markdown) {
     while (!lines.isEmpty() && lines.last().isEmpty()) lines.removeLast();
     QString text = lines.join(QLatin1Char('\n'));
     constexpr int kMaxChars = 4000;
-    if (text.size() > kMaxChars) text = Models::leftWhole(text, kMaxChars).trimmed() + QStringLiteral("…");
+    if (text.size() > kMaxChars) text = leftWhole(text, kMaxChars).trimmed() + QStringLiteral("…");
     return text;
 }
 

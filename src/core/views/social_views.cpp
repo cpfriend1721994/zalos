@@ -4,7 +4,7 @@
 #include <utility>
 
 #include "models/list_diff.h"
-#include "models/text_fold.h"
+#include "base/text_fold.h"
 
 namespace Zalos::Core::Views {
 
@@ -41,7 +41,7 @@ void SocialMemberView::apply(const QVariantMap& map) {
     m_avatar = map.value(QStringLiteral("avatar")).toString();
     m_foldedName = map.contains(QStringLiteral("foldedName"))
                        ? map.value(QStringLiteral("foldedName")).toString()
-                       : Models::foldForSearch(m_name);
+                       : foldForSearch(m_name);
     m_isMe = map.value(QStringLiteral("isMe")).toBool();
     emit changed();
 }
@@ -177,7 +177,7 @@ void MemberRoster::showAll() {
 }
 
 void MemberRoster::filterByName(const QString& query) {
-    const QString needle = Models::foldForSearch(query.trimmed());
+    const QString needle = foldForSearch(query.trimmed());
     if (needle.isEmpty()) {
         m_shown = m_all.active;
     } else {
@@ -333,7 +333,7 @@ NameFilterProxyModel::NameFilterProxyModel(QObject* parent) : QSortFilterProxyMo
 }
 
 void NameFilterProxyModel::setQuery(const QString& query) {
-    const QString folded = Models::foldForSearch(query.trimmed());
+    const QString folded = foldForSearch(query.trimmed());
     if (m_query == query && m_foldedQuery == folded) return;
     const bool filterChanged = (m_foldedQuery != folded);
     m_query = query;
@@ -341,11 +341,11 @@ void NameFilterProxyModel::setQuery(const QString& query) {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
         beginFilterChange();
         m_foldedQuery = folded;
-        m_terms = Models::foldTerms(query.trimmed());
+        m_terms = foldTerms(query.trimmed());
         endFilterChange(QSortFilterProxyModel::Direction::Rows);
 #else
         m_foldedQuery = folded;
-        m_terms = Models::foldTerms(query.trimmed());
+        m_terms = foldTerms(query.trimmed());
         invalidateFilter();
 #endif
         syncCount();
@@ -360,9 +360,9 @@ bool NameFilterProxyModel::filterAcceptsRow(int sourceRow, const QModelIndex& so
     const QModelIndex idx = sourceModel()->index(sourceRow, 0, sourceParent);
     const QString name = m_foldedNameRole >= 0
                              ? sourceModel()->data(idx, m_foldedNameRole).toString()
-                             : Models::foldForSearch(sourceModel()->data(idx, m_nameRole).toString());
+                             : foldForSearch(sourceModel()->data(idx, m_nameRole).toString());
     if (!m_matchAllTerms) return name.contains(m_foldedQuery);
-    return m_terms.isEmpty() || Models::containsAllTerms(name, m_terms);
+    return m_terms.isEmpty() || containsAllTerms(name, m_terms);
 }
 
 void NameFilterProxyModel::refreshRoleIds() {
@@ -460,7 +460,7 @@ void LabelCandidateModel::setRows(const QVariantList& rows) {
         entry.avatar = map.value(QStringLiteral("avatar")).toString();
         entry.isGroup = map.value(QStringLiteral("isGroup")).toBool();
         entry.labelId = map.value(QStringLiteral("labelId")).toInt();
-        entry.foldedName = Models::foldForSearch(entry.name);
+        entry.foldedName = foldForSearch(entry.name);
         next.append(std::move(entry));
     }
     applyRows(m_rows, std::move(next));
@@ -516,7 +516,7 @@ void ForwardTargetModel::setRows(const QVariantList& rows) {
         entry.lastMessage = map.value(QStringLiteral("lastMessage")).toString();
         entry.foldedName = map.contains(QStringLiteral("foldedName"))
                                ? map.value(QStringLiteral("foldedName")).toString()
-                               : Models::foldForSearch(entry.name);
+                               : foldForSearch(entry.name);
         next.append(std::move(entry));
     }
     applyRows(m_rows, std::move(next));
@@ -565,7 +565,7 @@ void GroupInviteModel::setRows(const QVariantList& rows) {
         entry.avatar = map.value(QStringLiteral("avatar")).toString();
         entry.memberCount = map.value(QStringLiteral("memberCount")).toInt();
         entry.isMember = map.value(QStringLiteral("isMember")).toBool();
-        entry.foldedName = Models::foldForSearch(entry.name);
+        entry.foldedName = foldForSearch(entry.name);
         next.append(std::move(entry));
     }
     applyRows(m_rows, std::move(next));

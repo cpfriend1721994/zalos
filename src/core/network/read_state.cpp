@@ -1,6 +1,6 @@
 #include "read_state.h"
 
-#include "json_view.h"
+#include "base/json_view.h"
 #include "zalo_session.h"
 
 #include <QJsonDocument>
@@ -214,7 +214,7 @@ QStringList ReadState::markedIdsOf(const QJsonObject& data) {
     QStringList ids;
     for (const char* key : {"convsUser", "convsGroup"}) {
         for (const QJsonValue& v : data.value(key).toArray()) {
-            const QString id = Detail::idOf(v.isObject() ? v.toObject().value("id") : v);
+            const QString id = idOf(v.isObject() ? v.toObject().value("id") : v);
             if (!id.isEmpty()) ids.append(id);
         }
     }

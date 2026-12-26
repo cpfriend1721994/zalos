@@ -1,14 +1,14 @@
 #include "file_transfers.h"
 
-#include "file_name_policy.h"
+#include "base/file_name_policy.h"
 #include "fs/file_utils.h"
 #include "guarded_network_access_manager.h"
 #include "media/media_utils.h"
 #include "offline/media_archive.h"
-#include "platform/app_settings.h"
-#include "platform/memory_tuning.h"
+#include "base/app_settings.h"
+#include "base/memory_tuning.h"
 #include "platform/storage_manager.h"
-#include "url_policy.h"
+#include "base/url_policy.h"
 #include "views/file_state_views.h"
 #include "zalo_client_internal.h"
 #include "zalo_session.h"
@@ -59,7 +59,7 @@ void copyLocalFileTo(const QString& source, const QString& path, const std::func
 void readLocalFileOffThread(const QPointer<FileTransfers>& guard, const QString& path, qint64 maxBytes,
                             std::function<void(const QByteArray&, const QString&)> done) {
     QThreadPool::globalInstance()->start([guard, path, maxBytes, done = std::move(done)]() {
-        const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
+        const Zalos::Core::ThreadHeapRelease heapRelease;
         QByteArray bytes;
         QString error;
         QFile f(path);
@@ -384,7 +384,7 @@ void FileTransfers::resetStates() {
 void FileTransfers::ensureDownloadIndex() const {
     if (m_downloadIndexLoaded) return;
     m_downloadIndexLoaded = true;
-    Platform::AppSettings::Scope settings(QStringLiteral("downloadIndex"));
+    AppSettings::Scope settings(QStringLiteral("downloadIndex"));
     for (const QString& name : settings.childKeys()) {
         const QString path = settings.value(name).toString();
         if (!path.isEmpty() && QFileInfo::exists(path)) m_downloadIndex.insert(QStringLiteral("downloadIndex/") + name, path);
@@ -400,11 +400,11 @@ QString FileTransfers::knownDownloadPath(const QString& key) const {
 void FileTransfers::rememberDownload(const QString& key, const QString& path) {
     ensureDownloadIndex();
     m_downloadIndex.insert(key, path);
-    Platform::AppSettings::setValue(key, path);
+    AppSettings::setValue(key, path);
 }
 
 QString FileTransfers::directory() const {
-    const QString chosen = Platform::AppSettings::value(QStringLiteral("settings/downloadDir")).toString();
+    const QString chosen = AppSettings::value(QStringLiteral("settings/downloadDir")).toString();
     if (!chosen.isEmpty() && QFileInfo(chosen).isDir()) return chosen;
     return QDir(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)).filePath("Zalos");
 }
@@ -412,7 +412,7 @@ QString FileTransfers::directory() const {
 void FileTransfers::setDirectory(const QString& urlOrPath) {
     const QUrl u(urlOrPath);
     const QString path = u.isLocalFile() ? u.toLocalFile() : urlOrPath;
-    Platform::AppSettings::Scope settings;
+    AppSettings::Scope settings;
     if (path.isEmpty()) settings.remove(QStringLiteral("settings/downloadDir"));
     else if (QFileInfo(path).isDir()) settings.setValue(QStringLiteral("settings/downloadDir"), path);
     else return;

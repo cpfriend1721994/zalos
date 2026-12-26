@@ -1,8 +1,8 @@
-#include "timeouts.h"
+#include "base/timeouts.h"
 #include "zalo_session.h"
-#include "core/platform/app_settings.h"
+#include "core/base/app_settings.h"
 #include "error_catalog.h"
-#include "json_view.h"
+#include "base/json_view.h"
 #include "log_redaction.h"
 #include "proxy_resolver.h"
 #include "realtime_socket.h"
@@ -328,7 +328,7 @@ void ZaloSession::restoreQueueCursors() {
     if (m_uid.isEmpty()) return;
     m_queueCursorsLoaded = true;
     const QJsonObject saved = QJsonDocument::fromJson(
-        Platform::AppSettings::queueCursorsJson(m_uid).toUtf8()).object();
+        AppSettings::queueCursorsJson(m_uid).toUtf8()).object();
     for (auto it = saved.constBegin(); it != saved.constEnd(); ++it) {
         const QStringList parts = it.key().split(QLatin1Char('_'));
         if (parts.size() != 2) continue;
@@ -349,7 +349,7 @@ void ZaloSession::saveQueueCursors() {
     for (auto it = m_queueCursors.constBegin(); it != m_queueCursors.constEnd(); ++it) {
         out.insert(QStringLiteral("%1_%2").arg(it.key() >> 8).arg(it.key() & 0xff), it.value());
     }
-    Platform::AppSettings::setQueueCursorsJson(
+    AppSettings::setQueueCursorsJson(
         m_uid, QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
 }
 
@@ -367,7 +367,7 @@ void ZaloSession::forgetQueueCursors() {
     m_queueCursorSaveTimer.stop();
     m_queueCursors.clear();
     m_queueCursorsLoaded = false;
-    Platform::AppSettings::clearQueueCursors(m_uid);
+    AppSettings::clearQueueCursors(m_uid);
 }
 
 void ZaloSession::pullServerQueues() {

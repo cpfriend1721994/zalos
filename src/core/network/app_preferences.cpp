@@ -1,6 +1,6 @@
 #include "app_preferences.h"
 
-#include "platform/app_settings.h"
+#include "base/app_settings.h"
 #include "platform/sound_engine.h"
 #include "platform/theme_manager.h"
 #include "platform/window_frame.h"
@@ -59,12 +59,12 @@ template <typename T>
 void AppPreferences::assign(T& field, const T& value, const char* key, Notify notify) {
     if (field == value) return;
     field = value;
-    Platform::AppSettings::setValue(QLatin1String(key), field);
+    AppSettings::setValue(QLatin1String(key), field);
     emit (this->*notify)();
 }
 
 void AppPreferences::load() {
-    Platform::AppSettings::Scope settings;
+    AppSettings::Scope settings;
     const auto flag = [&settings](const char* key, bool fallback) { return settings.value(QLatin1String(key), fallback).toBool(); };
     const auto choice = [&settings](const char* key, std::initializer_list<const char*> options) {
         return oneOf(settings.value(QLatin1String(key)).toString(), options);
@@ -265,7 +265,7 @@ void AppPreferences::setChatBackgroundOpacity(qreal value) {
 
 void AppPreferences::saveOpacity() {
     m_opacitySaveTimer->stop();
-    Platform::AppSettings::setValue(QStringLiteral("settings/chatBackgroundOpacity"), m_chatBackgroundOpacity);
+    AppSettings::setValue(QStringLiteral("settings/chatBackgroundOpacity"), m_chatBackgroundOpacity);
 }
 
 void AppPreferences::setChatBackgroundImage(const QString& value) {
@@ -375,7 +375,7 @@ void AppPreferences::setCustomWindowFrame(bool value) {
 }
 
 QVariantMap AppPreferences::windowGeometry() const {
-    Platform::AppSettings::Scope settings;
+    AppSettings::Scope settings;
     const bool hasPos = settings.contains(QStringLiteral("window/x"))
                         && settings.contains(QStringLiteral("window/y"));
     int x = settings.value(QStringLiteral("window/x"), -1).toInt();
@@ -422,7 +422,7 @@ QVariantMap AppPreferences::windowGeometry() const {
 }
 
 void AppPreferences::saveWindowGeometry(int x, int y, int width, int height, bool maximized) {
-    Platform::AppSettings::Scope settings;
+    AppSettings::Scope settings;
     if (!maximized && width > 0 && height > 0) {
         settings.setValue(QStringLiteral("window/x"), x);
         settings.setValue(QStringLiteral("window/y"), y);
