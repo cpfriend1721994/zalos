@@ -1,12 +1,12 @@
 #pragma once
 
+#include "drawn_item.h"
+
 #include <QColor>
-#include <QQuickItem>
-#include <QtQml/qqmlregistration.h>
 
 namespace Zalos::Core::Paint {
 
-class MessageFooterItem : public QQuickItem {
+class MessageFooterItem : public DrawnItem {
     Q_OBJECT
     QML_NAMED_ELEMENT(MessageFooterItem)
     Q_PROPERTY(QString timeText READ timeText WRITE setTimeText NOTIFY timeTextChanged FINAL)
@@ -36,7 +36,7 @@ public:
         QSizeF size;
     };
 
-    static Metrics measure(const Content& content);
+    static Metrics metricsOf(const Content& content);
     static void paint(QSGNode* parent, QQuickWindow* window, const Content& content, const Metrics& metrics, const QRectF& box);
 
     explicit MessageFooterItem(QQuickItem* parent = nullptr);
@@ -70,24 +70,14 @@ signals:
     void timeHoveredChanged();
 
 protected:
-    void componentComplete() override;
+    void measure() override;
     void hoverEnterEvent(QHoverEvent* event) override;
     void hoverMoveEvent(QHoverEvent* event) override;
     void hoverLeaveEvent(QHoverEvent* event) override;
     QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data) override;
-    void geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) override;
     void itemChange(ItemChange change, const ItemChangeData& value) override;
 
 private:
-    template <typename T>
-    void assign(T& field, const T& value, void (MessageFooterItem::*changed)()) {
-        if (field == value) return;
-        field = value;
-        relayout();
-        emit (this->*changed)();
-    }
-
-    void relayout();
     void trackHover(QHoverEvent* event);
     void setTimeHovered(bool hovered);
 

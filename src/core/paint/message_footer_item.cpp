@@ -21,22 +21,11 @@ QFont footerFont() {
 
 }
 
-MessageFooterItem::MessageFooterItem(QQuickItem* parent) : QQuickItem(parent) {
-    setFlag(ItemHasContents, true);
+MessageFooterItem::MessageFooterItem(QQuickItem* parent) : DrawnItem(parent) {
     setAcceptHoverEvents(true);
-    if (auto* theme = ThemeManager::s_instance) {
-        connect(theme, &ThemeManager::uiScaleChanged, this, &MessageFooterItem::relayout);
-        connect(theme, &ThemeManager::systemFontFamilyChanged, this, &MessageFooterItem::relayout);
-        connect(theme, &ThemeManager::themeColorsChanged, this, &QQuickItem::update);
-    }
 }
 
-void MessageFooterItem::componentComplete() {
-    QQuickItem::componentComplete();
-    relayout();
-}
-
-MessageFooterItem::Metrics MessageFooterItem::measure(const Content& content) {
+MessageFooterItem::Metrics MessageFooterItem::metricsOf(const Content& content) {
     Metrics metrics;
     bool placed = false;
     const auto place = [&](qreal partWidth, qreal partHeight) {
@@ -74,12 +63,10 @@ void MessageFooterItem::paint(QSGNode* parent, QQuickWindow* window, const Conte
     if (content.statusDrawn && !content.statusText.isEmpty()) draw(content.statusText, metrics.statusX, content.statusColor);
 }
 
-void MessageFooterItem::relayout() {
-    if (!isComponentComplete()) return;
-    m_metrics = measure(m_content);
+void MessageFooterItem::measure() {
+    m_metrics = metricsOf(m_content);
     setImplicitSize(m_metrics.size.width(), m_metrics.size.height());
     emit layoutChanged();
-    update();
 }
 
 void MessageFooterItem::setTimeHovered(bool hovered) {
@@ -109,15 +96,9 @@ void MessageFooterItem::hoverLeaveEvent(QHoverEvent* event) {
     event->ignore();
 }
 
-void MessageFooterItem::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) {
-    QQuickItem::geometryChange(newGeometry, oldGeometry);
-    if (newGeometry.size() != oldGeometry.size()) update();
-}
-
 void MessageFooterItem::itemChange(ItemChange change, const ItemChangeData& value) {
-    QQuickItem::itemChange(change, value);
+    DrawnItem::itemChange(change, value);
     if (change == ItemVisibleHasChanged && !value.boolValue) setTimeHovered(false);
-    if (change == ItemDevicePixelRatioHasChanged || change == ItemSceneChange) update();
 }
 
 QSGNode* MessageFooterItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) {

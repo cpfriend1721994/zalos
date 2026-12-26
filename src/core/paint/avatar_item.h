@@ -1,12 +1,10 @@
 #pragma once
 
-#include <QBasicTimer>
-#include <QElapsedTimer>
+#include "drawn_item.h"
+
 #include <QImage>
 #include <QPointer>
-#include <QQuickItem>
 #include <QVariantList>
-#include <QtQml/qqmlregistration.h>
 
 #include <array>
 #include <memory>
@@ -16,7 +14,7 @@ class QQuickImageResponse;
 
 namespace Zalos::Core::Paint {
 
-class AvatarItem : public QQuickItem {
+class AvatarItem : public DrawnItem {
     Q_OBJECT
     QML_NAMED_ELEMENT(ZAvatar)
     Q_PROPERTY(QString avatarUrl READ avatarUrl WRITE setAvatarUrl NOTIFY avatarUrlChanged FINAL)
@@ -82,10 +80,12 @@ signals:
     void appearanceChanged();
 
 protected:
+    bool ready() const override { return true; }
+    void measure() final;
+    bool animating() const override { return m_fade.running(); }
     void componentComplete() override;
     void timerEvent(QTimerEvent* event) override;
     QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data) override;
-    void geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) override;
     void itemChange(ItemChange change, const ItemChangeData& value) override;
 
 private:
@@ -111,7 +111,6 @@ private:
     QColor paletteColor(const QString& key) const;
 
     void touch();
-    void applyScaledSize();
     void rebuildMembers();
     void loadAll();
     void load(Picture& picture, int logicalSize);
@@ -120,7 +119,6 @@ private:
     void pictureSettled(Picture& picture);
     void reload();
     void scheduleRetry();
-    qreal fadeOpacity() const;
 
     void paintDisc(QSGNode* root, qreal dpr) const;
     void paintMembers(QSGNode* root, qreal dpr) const;
@@ -135,8 +133,7 @@ private:
     QMetaObject::Connection m_retryRequest;
     QBasicTimer m_slowTimer;
     QBasicTimer m_retryTimer;
-    QBasicTimer m_fadeTimer;
-    QElapsedTimer m_fadeClock;
+    Tween m_fade{Tween::Curve::Linear, 1.0};
     int m_size{40};
     int m_scaledSize{0};
     int m_memberCount{0};

@@ -528,6 +528,10 @@ set(ZALOS_APP_SOURCES
     src/core/paint/badge_item.cpp
     src/core/paint/avatar_item.h
     src/core/paint/avatar_item.cpp
+    src/core/paint/tween.h
+    src/core/paint/tween.cpp
+    src/core/paint/drawn_item.h
+    src/core/paint/drawn_item.cpp
     src/core/paint/pressable_item.h
     src/core/paint/pressable_item.cpp
     src/core/paint/button_item.h

@@ -399,6 +399,7 @@ signals:
     void systemAccentColorChanged(const QColor& color);
     void uiScaleChanged();
     void windowButtonLayoutChanged();
+    void lookChanged();
 
 public slots:
     void detectGnomeOrPortalTheme();

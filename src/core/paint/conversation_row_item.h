@@ -1,10 +1,9 @@
 #pragma once
 
-#include <QBasicTimer>
-#include <QElapsedTimer>
-#include <QQuickItem>
+#include "drawn_item.h"
+
+#include <QColor>
 #include <QVariantList>
-#include <QtQml/qqmlregistration.h>
 
 #include <array>
 
@@ -12,7 +11,7 @@ namespace Zalos::Core::Paint {
 
 class AvatarItem;
 
-class ConversationRowItem : public QQuickItem {
+class ConversationRowItem : public DrawnItem {
     Q_OBJECT
     QML_NAMED_ELEMENT(ConversationRowItem)
     Q_PROPERTY(QString name READ name WRITE setName NOTIFY nameChanged FINAL)
@@ -67,19 +66,19 @@ public:
     qreal badgeScale() const;
 
     QString name() const { return m_name; }
-    void setName(const QString& name);
+    void setName(const QString& name) { assign(m_name, name, &ConversationRowItem::nameChanged); }
     QString avatarUrl() const { return m_avatarUrl; }
-    void setAvatarUrl(const QString& url);
+    void setAvatarUrl(const QString& url) { assign(m_avatarUrl, url, &ConversationRowItem::avatarUrlChanged); }
     QVariantList memberAvatars() const { return m_memberAvatars; }
-    void setMemberAvatars(const QVariantList& members);
+    void setMemberAvatars(const QVariantList& members) { assign(m_memberAvatars, members, &ConversationRowItem::memberAvatarsChanged); }
     int memberCount() const { return m_memberCount; }
-    void setMemberCount(int count);
+    void setMemberCount(int count) { assign(m_memberCount, count, &ConversationRowItem::memberCountChanged); }
     bool isOnline() const { return m_online; }
-    void setIsOnline(bool online);
+    void setIsOnline(bool online) { assign(m_online, online, &ConversationRowItem::isOnlineChanged); }
     bool isGroup() const { return m_group; }
-    void setIsGroup(bool group);
+    void setIsGroup(bool group) { assign(m_group, group, &ConversationRowItem::isGroupChanged); }
     bool isOfficial() const { return m_official; }
-    void setIsOfficial(bool official);
+    void setIsOfficial(bool official) { assign(m_official, official, &ConversationRowItem::isOfficialChanged); }
     bool isMuted() const { return m_muted; }
     void setIsMuted(bool muted) { assign(m_muted, muted, &ConversationRowItem::isMutedChanged); }
     bool isPinned() const { return m_pinned; }
@@ -105,9 +104,9 @@ public:
     QString timeText() const { return m_timeText; }
     void setTimeText(const QString& text) { assign(m_timeText, text, &ConversationRowItem::timeTextChanged); }
     bool shortWindow() const { return m_shortWindow; }
-    void setShortWindow(bool shortWindow);
+    void setShortWindow(bool shortWindow) { assign(m_shortWindow, shortWindow, &ConversationRowItem::shortWindowChanged); }
     bool selectionMode() const { return m_selectionMode; }
-    void setSelectionMode(bool selectionMode);
+    void setSelectionMode(bool selectionMode) { assign(m_selectionMode, selectionMode, &ConversationRowItem::selectionModeChanged); }
     bool picked() const { return m_picked; }
     void setPicked(bool picked) { assign(m_picked, picked, &ConversationRowItem::pickedChanged); }
     bool selected() const { return m_selected; }
@@ -148,29 +147,16 @@ signals:
     void swipeXChanged();
 
 protected:
-    void componentComplete() override;
-    void timerEvent(QTimerEvent* event) override;
+    void measure() override;
+    void repaint() override;
+    bool animating() const override;
     QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data) override;
-    void geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) override;
-    void itemChange(ItemChange change, const ItemChangeData& value) override;
 
 private:
     enum Layer : quint8 { PinnedLayer, HoverLayer, SelectedLayer, LayerCount };
 
-    template <typename T>
-    bool assign(T& field, const T& value, void (ConversationRowItem::*changed)()) {
-        if (field == value) return false;
-        field = value;
-        refreshContent();
-        emit (this->*changed)();
-        return true;
-    }
-
-    void refreshContent();
-    void refreshAvatar();
     void placeAvatar();
     void retargetLayers();
-    void settleLayers();
     bool layerWanted(Layer layer) const;
     QColor layerColor(Layer layer) const;
     QFont titleFont() const;
@@ -191,12 +177,8 @@ private:
     QVariantList m_memberAvatars;
     QColor m_subtitleColor;
     qreal m_swipeX{0.0};
-    std::array<qreal, LayerCount> m_layerFrom{};
-    std::array<qreal, LayerCount> m_layerOpacity{};
-    QBasicTimer m_layerTimer;
-    QBasicTimer m_badgeTimer;
-    QElapsedTimer m_layerClock;
-    QElapsedTimer m_badgeClock;
+    std::array<Tween, LayerCount> m_layers;
+    Tween m_badgePop{Tween::Curve::OutBack, 1.0};
     int m_memberCount{0};
     int m_unread{0};
     bool m_online{false};

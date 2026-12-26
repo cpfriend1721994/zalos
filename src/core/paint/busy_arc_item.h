@@ -1,13 +1,13 @@
 #pragma once
 
+#include "drawn_item.h"
+
 #include <QColor>
-#include <QQuickItem>
 #include <QSizeF>
-#include <QtQml/qqmlregistration.h>
 
 namespace Zalos::Core::Paint {
 
-class BusyArcItem : public QQuickItem {
+class BusyArcItem : public DrawnItem {
     Q_OBJECT
     QML_NAMED_ELEMENT(BusyArcItem)
     Q_PROPERTY(QColor color READ color WRITE setColor NOTIFY colorChanged FINAL)
@@ -18,19 +18,18 @@ public:
     ~BusyArcItem() override = default;
 
     QColor color() const { return m_color; }
-    void setColor(const QColor& color);
+    void setColor(const QColor& color) { assign(m_color, color, &BusyArcItem::colorChanged); }
 
     qreal strokeWidth() const { return m_strokeWidth; }
-    void setStrokeWidth(qreal strokeWidth);
+    void setStrokeWidth(qreal strokeWidth) { assign(m_strokeWidth, strokeWidth, &BusyArcItem::strokeWidthChanged); }
 
 signals:
     void colorChanged();
     void strokeWidthChanged();
 
 protected:
+    void repaint() override;
     QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data) override;
-    void geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) override;
-    void itemChange(ItemChange change, const ItemChangeData& value) override;
 
 private:
     QColor m_color{QColor(0x00, 0x68, 0xFF)};

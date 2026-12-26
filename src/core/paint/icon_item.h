@@ -1,12 +1,12 @@
 #pragma once
 
+#include "drawn_item.h"
+
 #include <QColor>
-#include <QQuickItem>
-#include <QtQml/qqmlregistration.h>
 
 namespace Zalos::Core::Paint {
 
-class IconItem : public QQuickItem {
+class IconItem : public DrawnItem {
     Q_OBJECT
     QML_NAMED_ELEMENT(ZIcon)
     Q_PROPERTY(QString name READ name WRITE setName NOTIFY nameChanged FINAL)
@@ -21,15 +21,15 @@ public:
     ~IconItem() override = default;
 
     QString name() const { return m_name; }
-    void setName(const QString& name);
+    void setName(const QString& name) { assign(m_name, name, &IconItem::nameChanged); }
     QColor color() const { return m_color; }
-    void setColor(const QColor& color);
+    void setColor(const QColor& color) { assign(m_color, color, &IconItem::colorChanged); }
     qreal iconSize() const { return m_size; }
-    void setIconSize(qreal size);
+    void setIconSize(qreal size) { assign(m_size, size, &IconItem::iconSizeChanged); }
     bool filled() const { return m_filled; }
-    void setFilled(bool filled);
+    void setFilled(bool filled) { assign(m_filled, filled, &IconItem::filledChanged); }
     bool scaleWithUi() const { return m_scaleWithUi; }
-    void setScaleWithUi(bool scaleWithUi);
+    void setScaleWithUi(bool scaleWithUi) { assign(m_scaleWithUi, scaleWithUi, &IconItem::scaleWithUiChanged); }
     int scaledSize() const { return m_scaledSize; }
 
 signals:
@@ -41,13 +41,11 @@ signals:
     void scaledSizeChanged();
 
 protected:
+    bool ready() const override { return true; }
+    void measure() final;
     QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data) override;
-    void geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) override;
-    void itemChange(ItemChange change, const ItemChangeData& value) override;
 
 private:
-    void applyScaledSize();
-
     QString m_name;
     QColor m_color{Qt::white};
     qreal m_size{20.0};

@@ -37,41 +37,13 @@ QImage renderArcImage(const QSizeF& itemSize, qreal dpr, const QColor& color, qr
 
 }
 
-BusyArcItem::BusyArcItem(QQuickItem* parent) : QQuickItem(parent) {
-    setFlag(ItemHasContents, true);
+BusyArcItem::BusyArcItem(QQuickItem* parent) : DrawnItem(parent) {
     setImplicitSize(24.0, 24.0);
 }
 
-void BusyArcItem::setColor(const QColor& color) {
-    if (m_color == color) return;
-    m_color = color;
+void BusyArcItem::repaint() {
     m_dirty = true;
-    emit colorChanged();
     update();
-}
-
-void BusyArcItem::setStrokeWidth(qreal strokeWidth) {
-    if (qFuzzyCompare(1.0 + m_strokeWidth, 1.0 + strokeWidth)) return;
-    m_strokeWidth = strokeWidth;
-    m_dirty = true;
-    emit strokeWidthChanged();
-    update();
-}
-
-void BusyArcItem::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) {
-    QQuickItem::geometryChange(newGeometry, oldGeometry);
-    if (newGeometry.size() != oldGeometry.size()) {
-        m_dirty = true;
-        update();
-    }
-}
-
-void BusyArcItem::itemChange(ItemChange change, const ItemChangeData& value) {
-    QQuickItem::itemChange(change, value);
-    if (change == ItemDevicePixelRatioHasChanged || change == ItemSceneChange) {
-        m_dirty = true;
-        update();
-    }
 }
 
 QSGNode* BusyArcItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) {

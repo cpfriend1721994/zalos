@@ -5,12 +5,12 @@
 #include "scene_paint.h"
 #include "platform/theme_manager.h"
 
-#include <QEasingCurve>
 #include <QMatrix4x4>
 #include <QQuickWindow>
 #include <QSGNode>
 #include <QSGRectangleNode>
-#include <QTimerEvent>
+
+#include <algorithm>
 
 namespace Zalos::Core::Paint {
 
@@ -24,7 +24,6 @@ constexpr int kTitleSpacing = 5;
 constexpr int kLineSpacing = 4;
 constexpr int kLayerFadeMs = 130;
 constexpr int kBadgePopMs = 180;
-constexpr int kFrameMs = 16;
 
 struct RowNode : QSGTransformNode {
     std::array<QSGRectangleNode*, 3> layers{};
@@ -34,112 +33,30 @@ struct RowNode : QSGTransformNode {
 
 }
 
-ConversationRowItem::ConversationRowItem(QQuickItem* parent) : QQuickItem(parent), m_avatar(new AvatarItem(this)) {
-    setFlag(ItemHasContents, true);
-    if (auto* theme = ThemeManager::s_instance) {
-        connect(theme, &ThemeManager::uiScaleChanged, this, &ConversationRowItem::refreshContent);
-        connect(theme, &ThemeManager::systemFontFamilyChanged, this, &ConversationRowItem::refreshContent);
-        connect(theme, &ThemeManager::themeColorsChanged, this, &ConversationRowItem::refreshContent);
-    }
+ConversationRowItem::ConversationRowItem(QQuickItem* parent) : DrawnItem(parent), m_avatar(new AvatarItem(this)) {}
+
+void ConversationRowItem::measure() {
+    m_avatar->setAvatarSize(m_shortWindow ? 40 : 48);
+    m_avatar->setName(m_name);
+    m_avatar->setIsGroup(m_group);
+    m_avatar->setIsVerified(m_official);
+    m_avatar->setShowStatusDot(!m_group && !m_official);
+    m_avatar->setIsOnline(m_online);
+    m_avatar->setAvatarUrl(m_avatarUrl);
+    m_avatar->setMemberAvatars(m_memberAvatars);
+    m_avatar->setMemberCount(m_memberCount);
+    placeAvatar();
 }
 
-void ConversationRowItem::refreshContent() {
+void ConversationRowItem::repaint() {
     m_contentDirty = true;
-    if (isComponentComplete()) placeAvatar();
     update();
-}
-
-void ConversationRowItem::refreshAvatar() {
-    if (isComponentComplete()) {
-        m_avatar->setAvatarSize(m_shortWindow ? 40 : 48);
-        m_avatar->setName(m_name);
-        m_avatar->setIsGroup(m_group);
-        m_avatar->setIsVerified(m_official);
-        m_avatar->setShowStatusDot(!m_group && !m_official);
-        m_avatar->setIsOnline(m_online);
-        m_avatar->setAvatarUrl(m_avatarUrl);
-        m_avatar->setMemberAvatars(m_memberAvatars);
-        m_avatar->setMemberCount(m_memberCount);
-    }
-    refreshContent();
 }
 
 void ConversationRowItem::placeAvatar() {
     const qreal left = kSideMargin + (m_selectionMode ? ScenePaint::dp(20) + kColumnSpacing : 0);
     const int side = m_avatar->scaledSize();
     m_avatar->setPosition(QPointF(left + m_swipeX, qRound((height() - side) / 2.0)));
-}
-
-void ConversationRowItem::componentComplete() {
-    QQuickItem::componentComplete();
-    refreshAvatar();
-    settleLayers();
-}
-
-void ConversationRowItem::settleLayers() {
-    m_layerTimer.stop();
-    for (int i = 0; i < LayerCount; ++i) m_layerOpacity[size_t(i)] = layerWanted(Layer(i)) ? 1.0 : 0.0;
-    update();
-}
-
-void ConversationRowItem::setName(const QString& name) {
-    if (m_name == name) return;
-    m_name = name;
-    refreshAvatar();
-    emit nameChanged();
-}
-
-void ConversationRowItem::setAvatarUrl(const QString& url) {
-    if (m_avatarUrl == url) return;
-    m_avatarUrl = url;
-    refreshAvatar();
-    emit avatarUrlChanged();
-}
-
-void ConversationRowItem::setMemberAvatars(const QVariantList& members) {
-    if (m_memberAvatars == members) return;
-    m_memberAvatars = members;
-    refreshAvatar();
-    emit memberAvatarsChanged();
-}
-
-void ConversationRowItem::setMemberCount(int count) {
-    if (m_memberCount == count) return;
-    m_memberCount = count;
-    refreshAvatar();
-    emit memberCountChanged();
-}
-
-void ConversationRowItem::setIsOnline(bool online) {
-    if (m_online == online) return;
-    m_online = online;
-    refreshAvatar();
-    emit isOnlineChanged();
-}
-
-void ConversationRowItem::setIsGroup(bool group) {
-    if (m_group == group) return;
-    m_group = group;
-    refreshAvatar();
-    emit isGroupChanged();
-}
-
-void ConversationRowItem::setIsOfficial(bool official) {
-    if (m_official == official) return;
-    m_official = official;
-    refreshAvatar();
-    emit isOfficialChanged();
-}
-
-void ConversationRowItem::setShortWindow(bool shortWindow) {
-    if (m_shortWindow == shortWindow) return;
-    m_shortWindow = shortWindow;
-    refreshAvatar();
-    emit shortWindowChanged();
-}
-
-void ConversationRowItem::setSelectionMode(bool selectionMode) {
-    assign(m_selectionMode, selectionMode, &ConversationRowItem::selectionModeChanged);
 }
 
 void ConversationRowItem::setIsPinned(bool pinned) {
@@ -149,9 +66,9 @@ void ConversationRowItem::setIsPinned(bool pinned) {
 void ConversationRowItem::setUnreadCount(int count) {
     const bool arrived = m_unread == 0 && count > 0;
     if (!assign(m_unread, count, &ConversationRowItem::unreadCountChanged)) return;
-    if (!arrived || m_reusing || !isComponentComplete()) return;
-    m_badgeClock.start();
-    m_badgeTimer.start(kFrameMs, this);
+    if (!arrived || m_reusing) return;
+    m_badgePop.jump(0.0);
+    run(m_badgePop, 1.0, kBadgePopMs);
 }
 
 void ConversationRowItem::setSelected(bool selected) {
@@ -171,7 +88,7 @@ void ConversationRowItem::setHovered(bool hovered) {
 void ConversationRowItem::setReusing(bool reusing) {
     if (m_reusing == reusing) return;
     m_reusing = reusing;
-    if (reusing) m_badgeTimer.stop();
+    if (reusing) m_badgePop.jump(1.0);
     emit reusingChanged();
 }
 
@@ -203,63 +120,16 @@ QColor ConversationRowItem::layerColor(Layer layer) const {
 }
 
 void ConversationRowItem::retargetLayers() {
-    if (!isComponentComplete()) return;
-    bool moving = false;
-    for (int i = 0; i < LayerCount; ++i) {
-        const qreal target = layerWanted(Layer(i)) ? 1.0 : 0.0;
-        m_layerFrom[size_t(i)] = m_layerOpacity[size_t(i)];
-        moving = moving || !qFuzzyCompare(1.0 + target, 1.0 + m_layerOpacity[size_t(i)]);
-    }
-    if (!moving) {
-        m_layerTimer.stop();
-        return;
-    }
-    if (m_reusing || !isVisible() || !window()) {
-        settleLayers();
-        return;
-    }
-    m_layerClock.start();
-    m_layerTimer.start(kFrameMs, this);
+    for (int i = 0; i < LayerCount; ++i) run(m_layers[size_t(i)], layerWanted(Layer(i)) ? 1.0 : 0.0, m_reusing ? 0 : kLayerFadeMs);
+    update();
+}
+
+bool ConversationRowItem::animating() const {
+    return m_badgePop.running() || std::any_of(m_layers.cbegin(), m_layers.cend(), [](const Tween& layer) { return layer.running(); });
 }
 
 qreal ConversationRowItem::badgeScale() const {
-    if (!m_badgeTimer.isActive()) return 1.0;
-    static const QEasingCurve curve(QEasingCurve::OutBack);
-    return qMax(0.01, curve.valueForProgress(qMin(1.0, m_badgeClock.elapsed() / qreal(kBadgePopMs))));
-}
-
-void ConversationRowItem::timerEvent(QTimerEvent* event) {
-    if (event->timerId() == m_layerTimer.timerId()) {
-        const qreal progress = qMin(1.0, m_layerClock.elapsed() / qreal(kLayerFadeMs));
-        for (int i = 0; i < LayerCount; ++i) {
-            const qreal target = layerWanted(Layer(i)) ? 1.0 : 0.0;
-            m_layerOpacity[size_t(i)] = m_layerFrom[size_t(i)] + (target - m_layerFrom[size_t(i)]) * progress;
-        }
-        if (progress >= 1.0) m_layerTimer.stop();
-        update();
-        return;
-    }
-    if (event->timerId() == m_badgeTimer.timerId()) {
-        if (m_badgeClock.elapsed() >= kBadgePopMs) m_badgeTimer.stop();
-        update();
-        return;
-    }
-    QQuickItem::timerEvent(event);
-}
-
-void ConversationRowItem::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) {
-    QQuickItem::geometryChange(newGeometry, oldGeometry);
-    if (newGeometry.size() == oldGeometry.size()) return;
-    m_contentDirty = true;
-    placeAvatar();
-    update();
-}
-
-void ConversationRowItem::itemChange(ItemChange change, const ItemChangeData& value) {
-    QQuickItem::itemChange(change, value);
-    if (change != ItemDevicePixelRatioHasChanged && change != ItemSceneChange) return;
-    m_contentDirty = true;
-    update();
+    return qMax(0.01, m_badgePop.value());
 }
 
 QFont ConversationRowItem::titleFont() const {
@@ -401,7 +271,7 @@ QSGNode* ConversationRowItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeD
 
     for (int i = 0; i < LayerCount; ++i) {
         QSGRectangleNode*& layer = root->layers[size_t(i)];
-        const qreal opacity = m_layerOpacity[size_t(i)];
+        const qreal opacity = m_layers[size_t(i)].value();
         if (opacity <= 0.0) {
             delete layer;
             layer = nullptr;
@@ -432,7 +302,7 @@ QSGNode* ConversationRowItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeD
         root->appendChildNode(root->content);
         m_contentDirty = false;
     }
-    if (m_unread > 0 && (rebuilt || m_badgeTimer.isActive() || (root->badge && !root->badge->matrix().isIdentity()))) {
+    if (m_unread > 0 && (rebuilt || m_badgePop.running() || (root->badge && !root->badge->matrix().isIdentity()))) {
         const QRectF box = layoutParts().unreadBadge;
         if (!root->badge) {
             root->badge = new QSGTransformNode;

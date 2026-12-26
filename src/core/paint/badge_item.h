@@ -1,13 +1,13 @@
 #pragma once
 
+#include "drawn_item.h"
+
 #include <QColor>
 #include <QFont>
-#include <QQuickItem>
-#include <QtQml/qqmlregistration.h>
 
 namespace Zalos::Core::Paint {
 
-class BadgeItem : public QQuickItem {
+class BadgeItem : public DrawnItem {
     Q_OBJECT
     QML_NAMED_ELEMENT(BadgeItem)
     Q_PROPERTY(int count READ count WRITE setCount NOTIFY countChanged FINAL)
@@ -23,20 +23,20 @@ public:
     ~BadgeItem() override = default;
 
     int count() const { return m_count; }
-    void setCount(int count);
+    void setCount(int count) { assign(m_count, count, &BadgeItem::countChanged); }
     qreal badgeSize() const { return m_size; }
-    void setBadgeSize(qreal size);
+    void setBadgeSize(qreal size) { assign(m_size, size, &BadgeItem::badgeSizeChanged); }
     qreal sidePadding() const { return m_sidePadding; }
-    void setSidePadding(qreal padding);
+    void setSidePadding(qreal padding) { assign(m_sidePadding, padding, &BadgeItem::sidePaddingChanged); }
     int fontPixelSize() const;
-    void setFontPixelSize(int pixels);
+    void setFontPixelSize(int pixels) { assign(m_fontPixelSize, pixels, &BadgeItem::fontChanged); }
     void resetFontPixelSize() { setFontPixelSize(0); }
     int fontWeight() const { return m_fontWeight; }
-    void setFontWeight(int weight);
+    void setFontWeight(int weight) { assign(m_fontWeight, weight, &BadgeItem::fontChanged); }
     QColor borderColor() const { return m_borderColor; }
-    void setBorderColor(const QColor& color);
+    void setBorderColor(const QColor& color) { assign(m_borderColor, color, &BadgeItem::borderChanged); }
     qreal borderWidth() const { return m_borderWidth; }
-    void setBorderWidth(qreal width);
+    void setBorderWidth(qreal width) { assign(m_borderWidth, width, &BadgeItem::borderChanged); }
 
     static QString label(int count);
     static QSizeF sizeFor(int count, qreal size, qreal sidePadding, const QFont& font);
@@ -51,12 +51,11 @@ signals:
     void borderChanged();
 
 protected:
+    bool ready() const override { return true; }
+    void measure() final;
     QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data) override;
-    void geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) override;
-    void itemChange(ItemChange change, const ItemChangeData& value) override;
 
 private:
-    void relayout();
     QFont labelFont() const;
 
     int m_count{0};

@@ -4,16 +4,14 @@
 #include "text_block.h"
 
 #include <QColor>
-#include <QQuickItem>
 #include <QRectF>
 #include <QString>
-#include <QtQml/qqmlregistration.h>
 
 namespace Zalos::Core::Paint {
 
 class AvatarItem;
 
-class MessageRowItem : public QQuickItem {
+class MessageRowItem : public DrawnItem {
     Q_OBJECT
     QML_NAMED_ELEMENT(MessageRowItem)
     Q_PROPERTY(bool drawn READ drawn WRITE setDrawn NOTIFY drawnChanged FINAL)
@@ -207,7 +205,9 @@ signals:
     void menuClicked(qreal x, qreal y);
 
 protected:
-    void componentComplete() override;
+    bool ready() const override { return isComponentComplete() && (m_drawn || m_wasDrawn); }
+    void measure() override;
+    void repaint() override;
     void hoverEnterEvent(QHoverEvent* event) override;
     void hoverMoveEvent(QHoverEvent* event) override;
     void hoverLeaveEvent(QHoverEvent* event) override;
@@ -219,17 +219,8 @@ protected:
     void itemChange(ItemChange change, const ItemChangeData& value) override;
 
 private:
-    template <typename T>
-    void assign(T& field, const T& value, void (MessageRowItem::*changed)()) {
-        if (field == value) return;
-        field = value;
-        refresh();
-        emit (this->*changed)();
-    }
     void move(qreal& field, qreal value, void (MessageRowItem::*changed)());
 
-    void refresh();
-    void repaint();
     void prepareText();
     Parts arrange();
     void placeAvatar();

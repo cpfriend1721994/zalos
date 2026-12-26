@@ -46,22 +46,10 @@ QMatrix4x4 offset(qreal x, qreal y) {
 
 }
 
-MessageRowItem::MessageRowItem(QQuickItem* parent) : QQuickItem(parent) {
-    setFlag(ItemHasContents, true);
-    if (auto* theme = ThemeManager::s_instance) {
-        connect(theme, &ThemeManager::uiScaleChanged, this, &MessageRowItem::refresh);
-        connect(theme, &ThemeManager::systemFontFamilyChanged, this, &MessageRowItem::refresh);
-        connect(theme, &ThemeManager::themeColorsChanged, this, &MessageRowItem::refresh);
-    }
-}
+MessageRowItem::MessageRowItem(QQuickItem* parent) : DrawnItem(parent) {}
 
 bool MessageRowItem::longBody() const {
     return m_text.size() > kLongBody;
-}
-
-void MessageRowItem::componentComplete() {
-    QQuickItem::componentComplete();
-    refresh();
 }
 
 void MessageRowItem::repaint() {
@@ -77,8 +65,7 @@ void MessageRowItem::move(qreal& field, qreal value, void (MessageRowItem::*chan
     emit (this->*changed)();
 }
 
-void MessageRowItem::refresh() {
-    if (!isComponentComplete() || (!m_drawn && !m_wasDrawn)) return;
+void MessageRowItem::measure() {
     m_wasDrawn = m_drawn;
     setAcceptHoverEvents(m_drawn);
     setAcceptedMouseButtons(m_drawn ? Qt::LeftButton | Qt::RightButton : Qt::NoButton);
@@ -93,7 +80,6 @@ void MessageRowItem::refresh() {
         m_parts = Parts();
     }
     placeAvatar();
-    repaint();
     emit layoutChanged();
     if (!qFuzzyCompare(1.0 + oldHeight, 1.0 + m_parts.height)) emit contentHeightChanged();
 }
@@ -172,7 +158,7 @@ MessageRowItem::Parts MessageRowItem::arrange() {
     if (!m_reaction.isEmpty()) y += 12.0;
     m_footerMetrics = {};
     if (m_lastInGroup || m_showStatus) {
-        m_footerMetrics = MessageFooterItem::measure(m_footer);
+        m_footerMetrics = MessageFooterItem::metricsOf(m_footer);
         const QSizeF size = m_footerMetrics.size;
         parts.footer = QRectF(place(size.width()), y + kPartSpacing, size.width(), size.height());
         y = parts.footer.bottom();
@@ -289,9 +275,8 @@ void MessageRowItem::geometryChange(const QRectF& newGeometry, const QRectF& old
 }
 
 void MessageRowItem::itemChange(ItemChange change, const ItemChangeData& value) {
-    QQuickItem::itemChange(change, value);
+    DrawnItem::itemChange(change, value);
     if (change == ItemVisibleHasChanged && !value.boolValue) setZone(Zone::None);
-    if (change == ItemDevicePixelRatioHasChanged || change == ItemSceneChange) repaint();
 }
 
 void MessageRowItem::paintDate(QSGNode* parent, qreal dpr) const {

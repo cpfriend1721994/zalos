@@ -26,7 +26,6 @@ namespace {
 
 constexpr int kSlowLoadMs = 120;
 constexpr int kFadeMs = 150;
-constexpr int kFadeStepMs = 16;
 constexpr int kMaxRetries = 5;
 constexpr int kRetriesBeforeFallback = 2;
 constexpr std::array<int, 4> kRetryDelaysMs{2000, 5000, 15000, 30000};
@@ -55,14 +54,8 @@ QImage imageOf(const QQuickImageResponse* response) {
 
 }
 
-AvatarItem::AvatarItem(QQuickItem* parent) : QQuickItem(parent) {
-    setFlag(ItemHasContents, true);
-    if (auto* theme = ThemeManager::s_instance) {
-        connect(theme, &ThemeManager::uiScaleChanged, this, &AvatarItem::applyScaledSize);
-        connect(theme, &ThemeManager::themeColorsChanged, this, &QQuickItem::update);
-        connect(theme, &ThemeManager::systemFontFamilyChanged, this, &QQuickItem::update);
-    }
-    applyScaledSize();
+AvatarItem::AvatarItem(QQuickItem* parent) : DrawnItem(parent) {
+    AvatarItem::measure();
 }
 
 AvatarItem::~AvatarItem() {
@@ -79,7 +72,7 @@ void AvatarItem::setAvatarUrl(const QString& url) {
     if (m_picture.url == url) return;
     m_picture.url = url;
     m_retryTimer.stop();
-    m_fadeTimer.stop();
+    m_fade.jump(1.0);
     m_retrying = false;
     m_retryAttempt = 0;
     m_loadSlow = false;
@@ -98,10 +91,7 @@ void AvatarItem::setName(const QString& name) {
 }
 
 void AvatarItem::setAvatarSize(int size) {
-    if (m_size == size) return;
-    m_size = size;
-    emit avatarSizeChanged();
-    applyScaledSize();
+    assign(m_size, size, &AvatarItem::avatarSizeChanged);
 }
 
 void AvatarItem::setIsOnline(bool online) {
@@ -155,14 +145,13 @@ void AvatarItem::setIconName(const QString& name) {
     touch();
 }
 
-void AvatarItem::applyScaledSize() {
+void AvatarItem::measure() {
     const int scaled = ScenePaint::dp(m_size);
     if (m_scaledSize == scaled) return;
     m_scaledSize = scaled;
     setImplicitSize(scaled, scaled);
     emit scaledSizeChanged();
     loadAll();
-    update();
 }
 
 bool AvatarItem::isMyDocs() const {
@@ -188,7 +177,7 @@ bool AvatarItem::imagePending() const {
 
 bool AvatarItem::placeholderShown() const {
     if (isComposite()) return false;
-    if (hasImage()) return m_loadSlow && m_fadeTimer.isActive();
+    if (hasImage()) return m_loadSlow && m_fade.running();
     return !imagePending() || m_loadSlow;
 }
 
@@ -317,8 +306,8 @@ void AvatarItem::pictureSettled(Picture& picture) {
         m_retrying = false;
         m_retryAttempt = 0;
         if (m_loadSlow) {
-            m_fadeClock.start();
-            m_fadeTimer.start(kFadeStepMs, this);
+            m_fade.jump(0.0);
+            run(m_fade, 1.0, kFadeMs);
         }
         return;
     }
@@ -354,7 +343,7 @@ void AvatarItem::reload() {
 }
 
 void AvatarItem::componentComplete() {
-    QQuickItem::componentComplete();
+    DrawnItem::componentComplete();
     loadAll();
     if (imagePending()) m_slowTimer.start(kSlowLoadMs, this);
 }
@@ -373,21 +362,11 @@ void AvatarItem::timerEvent(QTimerEvent* event) {
         reload();
         return;
     }
-    if (event->timerId() == m_fadeTimer.timerId()) {
-        if (m_fadeClock.elapsed() >= kFadeMs) m_fadeTimer.stop();
-        update();
-        return;
-    }
-    QQuickItem::timerEvent(event);
-}
-
-void AvatarItem::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) {
-    QQuickItem::geometryChange(newGeometry, oldGeometry);
-    if (newGeometry.size() != oldGeometry.size()) update();
+    DrawnItem::timerEvent(event);
 }
 
 void AvatarItem::itemChange(ItemChange change, const ItemChangeData& value) {
-    QQuickItem::itemChange(change, value);
+    DrawnItem::itemChange(change, value);
     if (change != ItemDevicePixelRatioHasChanged && change != ItemSceneChange) return;
     if (change == ItemSceneChange && !value.window) return;
     const int pixels = qMax(1, qRound(m_scaledSize * ScenePaint::pixelRatio(this)));
@@ -396,11 +375,6 @@ void AvatarItem::itemChange(ItemChange change, const ItemChangeData& value) {
     const int cellPixels = qMax(1, qRound(cellSize() * ScenePaint::pixelRatio(this)));
     const bool membersStale = m_shownMembers > 0 && m_members[0].pixels != cellPixels;
     if (stale || waiting || membersStale) loadAll();
-    update();
-}
-
-qreal AvatarItem::fadeOpacity() const {
-    return m_fadeTimer.isActive() ? qBound<qreal>(0.0, m_fadeClock.elapsed() / qreal(kFadeMs), 1.0) : 1.0;
 }
 
 void AvatarItem::paintDisc(QSGNode* root, qreal dpr) const {
@@ -499,7 +473,7 @@ QSGNode* AvatarItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) {
     if (placeholderShown()) paintDisc(root, dpr);
     if (hasImage()) {
         auto* fade = new QSGOpacityNode;
-        fade->setOpacity(fadeOpacity());
+        fade->setOpacity(m_fade.value());
         root->appendChildNode(fade);
         const QSizeF fitted = QSizeF(m_picture.image.size()).scaled(size(), Qt::KeepAspectRatio);
         ScenePaint::addImage(fade, window(), m_picture.image, QRectF(ScenePaint::centered(boundingRect(), fitted), fitted));

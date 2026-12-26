@@ -9,17 +9,12 @@
 #include <QMouseEvent>
 #include <QQuickWindow>
 #include <QSGNode>
-#include <QTimerEvent>
-
-#include <cmath>
 
 namespace Zalos::Core::Paint {
 
 using Platform::ThemeManager;
 
 namespace {
-
-constexpr int kFrameMs = 16;
 
 struct PressableNode : QSGTransformNode {
     QSGNode* back{nullptr};
@@ -38,36 +33,10 @@ void replaceLayer(QSGNode* root, QSGNode*& layer, QSGNode* fresh, bool first) {
 
 }
 
-qreal Tween::value() const {
-    if (!running()) return m_to;
-    const qreal left = 1.0 - qBound(0.0, m_clock.elapsed() / qreal(m_duration), 1.0);
-    return m_from + (m_to - m_from) * (1.0 - std::pow(left, qreal(int(m_curve))));
-}
-
-void Tween::go(qreal target, int duration) {
-    if (qFuzzyCompare(1.0 + m_to, 1.0 + target)) return;
-    m_from = value();
-    m_to = target;
-    m_duration = duration;
-    m_clock.start();
-}
-
-void Tween::jump(qreal target) {
-    m_from = target;
-    m_to = target;
-    m_duration = 0;
-}
-
-PressableItem::PressableItem(QQuickItem* parent) : QQuickItem(parent) {
-    setFlag(ItemHasContents, true);
+PressableItem::PressableItem(QQuickItem* parent) : DrawnItem(parent) {
     setAcceptHoverEvents(true);
     setAcceptedMouseButtons(Qt::LeftButton);
     setCursor(Qt::PointingHandCursor);
-    if (auto* theme = ThemeManager::s_instance) {
-        connect(theme, &ThemeManager::uiScaleChanged, this, &PressableItem::refresh);
-        connect(theme, &ThemeManager::systemFontFamilyChanged, this, &PressableItem::refresh);
-        connect(theme, &ThemeManager::themeColorsChanged, this, &PressableItem::refresh);
-    }
 }
 
 void PressableItem::setInert() {
@@ -87,18 +56,7 @@ void PressableItem::click() {
 
 bool PressableItem::contains(const QPointF& point) const {
     const qreal margin = touchMargin();
-    return margin > 0.0 ? boundingRect().adjusted(-margin, -margin, margin, margin).contains(point) : QQuickItem::contains(point);
-}
-
-void PressableItem::componentComplete() {
-    QQuickItem::componentComplete();
-    refresh();
-}
-
-void PressableItem::refresh() {
-    if (!isComponentComplete()) return;
-    measure();
-    repaint();
+    return margin > 0.0 ? boundingRect().adjusted(-margin, -margin, margin, margin).contains(point) : DrawnItem::contains(point);
 }
 
 void PressableItem::repaintBack() {
@@ -109,24 +67,6 @@ void PressableItem::repaintBack() {
 void PressableItem::repaint() {
     m_frontDirty = true;
     repaintBack();
-}
-
-void PressableItem::run(Tween& tween, qreal target, int duration) {
-    if (duration <= 0 || !isComponentComplete() || !isVisible() || !window()) {
-        tween.jump(target);
-        return;
-    }
-    tween.go(target, duration);
-    if (!m_timer.isActive()) m_timer.start(kFrameMs, this);
-}
-
-void PressableItem::timerEvent(QTimerEvent* event) {
-    if (event->timerId() != m_timer.timerId()) {
-        QQuickItem::timerEvent(event);
-        return;
-    }
-    if (!animating()) m_timer.stop();
-    frame();
 }
 
 void PressableItem::setHovered(bool hovered, bool animated) {
@@ -177,27 +117,16 @@ void PressableItem::mouseUngrabEvent() {
 void PressableItem::keyPressEvent(QKeyEvent* event) {
     const int key = event->key();
     if (m_inert || (key != Qt::Key_Space && key != Qt::Key_Return && key != Qt::Key_Enter && key != Qt::Key_Select)) {
-        QQuickItem::keyPressEvent(event);
+        DrawnItem::keyPressEvent(event);
         return;
     }
     event->accept();
     if (!event->isAutoRepeat()) activate();
 }
 
-void PressableItem::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) {
-    QQuickItem::geometryChange(newGeometry, oldGeometry);
-    if (newGeometry.size() != oldGeometry.size()) refresh();
-}
-
 void PressableItem::itemChange(ItemChange change, const ItemChangeData& value) {
-    QQuickItem::itemChange(change, value);
+    DrawnItem::itemChange(change, value);
     switch (change) {
-    case ItemSceneChange:
-        refresh();
-        break;
-    case ItemDevicePixelRatioHasChanged:
-        repaint();
-        break;
     case ItemEnabledHasChanged:
         if (!m_inert) setCursor(value.boolValue ? Qt::PointingHandCursor : m_disabledCursor);
         repaint();

@@ -75,6 +75,9 @@ ThemeManager::ThemeManager(QObject* parent)
     refreshAccentAdjusted();
     connect(this, &ThemeManager::accentPresetChanged, this, &ThemeManager::refreshAccentAdjusted);
     connect(this, &ThemeManager::themeColorsChanged, this, &ThemeManager::refreshAccentAdjusted);
+    connect(this, &ThemeManager::themeColorsChanged, this, &ThemeManager::lookChanged);
+    connect(this, &ThemeManager::systemFontFamilyChanged, this, &ThemeManager::lookChanged);
+    connect(this, &ThemeManager::uiScaleChanged, this, &ThemeManager::lookChanged);
 }
 
 void ThemeManager::setThemeMode(int mode) {
