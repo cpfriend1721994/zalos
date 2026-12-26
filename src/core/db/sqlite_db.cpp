@@ -226,6 +226,23 @@ void Database::pollWhenBusy(int timeoutMs)
         reinterpret_cast<void*>(static_cast<qintptr>(timeoutMs)));
 }
 
+void Database::giveUpWhen(const std::atomic<bool>* stop)
+{
+    if (!isOpen() || !stop) return;
+    void* flag = const_cast<std::atomic<bool>*>(stop);
+    sqlite3_progress_handler(
+        m_shared->handle, 20000,
+        [](void* wanted) -> int { return static_cast<const std::atomic<bool>*>(wanted)->load() ? 1 : 0; }, flag);
+    sqlite3_busy_handler(
+        m_shared->handle,
+        [](void* wanted, int tries) -> int {
+            if (static_cast<const std::atomic<bool>*>(wanted)->load() || tries >= 1000) return 0;
+            waitForWriteTurn(5);
+            return 1;
+        },
+        flag);
+}
+
 void Database::waitForWriteTurn(int maxMs)
 {
     WriteTurn& turn = writeTurn();

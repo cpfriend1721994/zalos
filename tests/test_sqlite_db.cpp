@@ -12,9 +12,11 @@
 #include <QMetaType>
 #include <QStringList>
 #include <QTemporaryDir>
+#include <QThread>
 
 #include <sqlite3.h>
 
+#include <atomic>
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -92,6 +94,7 @@ private slots:
     void fts5VietnameseMatch();
     void moveSemantics();
     void blobViewValidUntilNext();
+    void statementsGiveUpWhenAsked();
 };
 
 void TestSqliteDb::versionAndFts5()
@@ -655,6 +658,48 @@ void TestSqliteDb::blobViewValidUntilNext()
     const QByteArrayView second = select.blobViewAt(0);
     QCOMPARE(QByteArray(second.data(), second.size()), QByteArray::fromHex("0304"));
     QVERIFY(!select.next());
+}
+
+void TestSqliteDb::statementsGiveUpWhenAsked()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Database db = openIn(dir, "stop.sqlite");
+    QVERIFY(db.exec(u"CREATE TABLE t(a INTEGER)"));
+    std::atomic<bool> stop{false};
+    db.giveUpWhen(&stop);
+    const auto askSoon = [&stop]() {
+        return std::unique_ptr<QThread>(QThread::create([&stop]() {
+            QThread::msleep(50);
+            stop.store(true);
+        }));
+    };
+
+    auto asker = askSoon();
+    QElapsedTimer timer;
+    timer.start();
+    asker->start();
+    QVERIFY(!db.exec(u"WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < 2000000000) "
+                     u"INSERT INTO t SELECT max(n) FROM c"));
+    QVERIFY(timer.elapsed() < 3000);
+    asker->wait();
+
+    stop.store(false);
+    Database other = openIn(dir, "stop.sqlite");
+    QVERIFY(other.exec(u"BEGIN IMMEDIATE"));
+    asker = askSoon();
+    timer.restart();
+    asker->start();
+    QVERIFY(!db.exec(u"BEGIN IMMEDIATE"));
+    QVERIFY(timer.elapsed() < 3000);
+    asker->wait();
+    QVERIFY(other.exec(u"ROLLBACK"));
+
+    stop.store(false);
+    QVERIFY(db.exec(u"BEGIN IMMEDIATE"));
+    QVERIFY(db.exec(u"INSERT INTO t(a) VALUES(1)"));
+    stop.store(true);
+    QVERIFY(db.exec(u"ROLLBACK"));
 }
 
 QTEST_MAIN(TestSqliteDb)

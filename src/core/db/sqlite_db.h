@@ -6,6 +6,7 @@
 #include <QStringView>
 #include <QVariant>
 
+#include <atomic>
 #include <memory>
 
 struct sqlite3;
@@ -37,6 +38,7 @@ public:
     int changes() const;
     void releaseMemory();
     void pollWhenBusy(int timeoutMs);
+    void giveUpWhen(const std::atomic<bool>* stop);
     static void waitForWriteTurn(int maxMs);
     QString pragma(QStringView name) const;
     QString lastErrorText() const;

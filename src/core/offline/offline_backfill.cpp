@@ -26,7 +26,8 @@ struct ChunkedStep {
 };
 
 bool reportFailure(const Db::Query& query) {
-    qWarning().noquote() << "offline maintenance step failed:" << query.lastErrorText();
+    const QString error = query.lastErrorText();
+    if (error != QLatin1String("interrupted")) qWarning().noquote() << "offline maintenance step failed:" << error;
     return false;
 }
 
@@ -320,8 +321,7 @@ BackfillOutcome outcomeOf(StepStatus status) {
 }
 
 BackfillOutcome runSteps(Db::Database& db, const BackfillOptions& options) {
-    if (!runStatement(db, "PRAGMA busy_timeout=5000;") || !runStatement(db, "PRAGMA synchronous=NORMAL;"))
-        return BackfillOutcome::Failed;
+    if (!runStatement(db, "PRAGMA synchronous=NORMAL;")) return BackfillOutcome::Failed;
     int chunksRun = 0;
     const StepStatus dedup = runChunked(db, options, kDedupStep, &chunksRun);
     if (dedup != StepStatus::Done) return outcomeOf(dedup);
@@ -366,7 +366,9 @@ BackfillOutcome runOfflineBackfill(const QString& dbPath, const BackfillOptions&
     {
         Db::Database db = Db::Database::open(dbPath, Db::OpenMode::ReadWriteCreate);
         if (db.isOpen()) {
+            db.giveUpWhen(options.stop);
             outcome = runSteps(db, options);
+            if (outcome == BackfillOutcome::Failed && stopRequested(options)) outcome = BackfillOutcome::Pending;
         } else {
             qWarning() << "offline maintenance cannot open store";
         }
