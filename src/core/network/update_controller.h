@@ -10,7 +10,9 @@
 
 #include <functional>
 
+class QFile;
 class QNetworkAccessManager;
+class QNetworkReply;
 class QTimer;
 
 namespace Zalos::Core::Network {
@@ -79,6 +81,7 @@ public:
     void maybeAutoCheckUpdates(bool atStartup);
     void startUpdateSchedule();
     void handleUpdateFound();
+    void useNetworkForTesting(QNetworkAccessManager* network, Platform::PackageKind kind);
 
 signals:
     void updateCheckChanged();
@@ -107,6 +110,24 @@ private:
         InstallFailed,
         SavedToDownloads
     };
+
+    struct UpdateJob {
+        QString file;
+        QString appImage;
+        QString sha256;
+        Platform::PackageKind kind{Platform::PackageKind::Unknown};
+    };
+
+    void setUpdateState(UpdateCheckState state);
+    void finishUpdate(UpdateCheckState state);
+    void keepUpdateFile(const UpdateJob& job, UpdateCheckState state);
+    QNetworkReply* getUpdateFile(const QString& url, int timeoutMs);
+    void downloadUpdate(const UpdateJob& job);
+    void fetchUpdateChecksum(const UpdateJob& job);
+    void verifyUpdate(const UpdateJob& job);
+    void applyUpdate(const UpdateJob& job);
+    void replaceAppImage(const UpdateJob& job);
+    void installSystemPackage(const UpdateJob& job);
 
     std::function<QString(const QString&, const QString&)> m_tr;
     QTimer* m_updateTimer{nullptr};

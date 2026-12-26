@@ -111,6 +111,57 @@ private:
 
 }
 
+namespace {
+class CannedReply : public QNetworkReply {
+public:
+    CannedReply(const QNetworkRequest& request, const QByteArray& body, NetworkError error, QObject* parent)
+        : QNetworkReply(parent), m_body(body) {
+        setRequest(request);
+        setUrl(request.url());
+        open(QIODevice::ReadOnly);
+        QTimer::singleShot(0, this, [this, error]() {
+            if (error != NoError) setError(error, QStringLiteral("fixture error"));
+            emit downloadProgress(m_body.size(), m_body.size());
+            if (!m_body.isEmpty()) emit readyRead();
+            setFinished(true);
+            emit finished();
+        });
+    }
+    void abort() override {}
+    qint64 bytesAvailable() const override { return m_body.size() - m_at + QNetworkReply::bytesAvailable(); }
+    bool isSequential() const override { return true; }
+
+protected:
+    qint64 readData(char* data, qint64 maxSize) override {
+        const qint64 n = qMin(maxSize, qint64(m_body.size()) - m_at);
+        if (n <= 0) return -1;
+        std::memcpy(data, m_body.constData() + m_at, size_t(n));
+        m_at += n;
+        return n;
+    }
+
+private:
+    QByteArray m_body;
+    qint64 m_at{0};
+};
+
+class CannedNetwork : public QNetworkAccessManager {
+public:
+    QHash<QString, QByteArray> pages;
+    bool broken{false};
+
+protected:
+    QNetworkReply* createRequest(Operation, const QNetworkRequest& request, QIODevice*) override {
+        const QString name = request.url().fileName();
+        const auto page = pages.constFind(name);
+        const bool package = name.contains(QStringLiteral("99.0.0"));
+        if (page == pages.cend()) return new CannedReply(request, {}, QNetworkReply::ContentNotFoundError, this);
+        if (broken && package) return new CannedReply(request, page->left(100), QNetworkReply::RemoteHostClosedError, this);
+        return new CannedReply(request, *page, QNetworkReply::NoError, this);
+    }
+};
+}
+
 class TestSystemPlatform : public QObject {
     Q_OBJECT
 
@@ -1649,6 +1700,102 @@ private slots:
                                           {"msgType", "webchat"}, {"content", "Message 2 (duplicate replay)"}, {"ts", QString::number(tNow + 2000)}});
         emit session->messagesReceived(duplicateBatch, false, false);
         QCOMPARE(client.messageModel()->rowCount(), 2);
+    }
+
+    void testUpdateInstallSteps() {
+        using UC = Zalos::Core::Network::UpdateController;
+        const QByteArray package = QByteArray("fixture update package ").repeated(400);
+        const QString sha = QString::fromLatin1(QCryptographicHash::hash(package, QCryptographicHash::Sha256).toHex());
+        const QString host = QStringLiteral("https://github.com/fixture/");
+        QStringList names;
+        for (const char* arch : {"x86_64", "aarch64", "i386", "arm"}) names << QStringLiteral("Zalos-99.0.0-%1.AppImage").arg(QLatin1String(arch));
+        for (const char* arch : {"amd64", "arm64", "i386", "arm"}) names << QStringLiteral("zalos_99.0.0_%1.deb").arg(QLatin1String(arch));
+        QJsonArray assets{QJsonObject{{"name", "SHA256SUMS"}, {"browser_download_url", host + "SHA256SUMS"}}};
+        QByteArray sums;
+        for (const QString& name : std::as_const(names)) {
+            assets.append(QJsonObject{{"name", name}, {"browser_download_url", host + name}});
+            sums += (sha + QStringLiteral("  ") + name + QLatin1Char('\n')).toLatin1();
+        }
+        CannedNetwork network;
+        network.pages.insert(QStringLiteral("latest"),
+                             QJsonDocument(QJsonObject{{"tag_name", "v99.0.0"}, {"assets", assets}}).toJson(QJsonDocument::Compact));
+
+        QTemporaryDir dir;
+        QTemporaryDir tools;
+        QVERIFY(dir.isValid() && tools.isValid());
+        const QByteArray pathBefore = qgetenv("PATH");
+        const auto restorePath = qScopeGuard([&]() {
+            qputenv("PATH", pathBefore);
+            qunsetenv("APPIMAGE");
+            qunsetenv("APPDIR");
+        });
+        qputenv("PATH", tools.path().toUtf8());
+        const auto put = [](const QString& path, const QByteArray& bytes) {
+            QFile file(path);
+            return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size()
+                   && file.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        };
+        const auto contents = [](const QString& path) {
+            QFile file(path);
+            return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+        };
+        const QString target = dir.filePath(QStringLiteral("Zalos.AppImage"));
+        const QString staged = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + QStringLiteral("/updates");
+        const auto run = [&](Zalos::Core::Platform::PackageKind kind) {
+            for (const QString& name : std::as_const(names))
+                if (!network.pages.contains(name)) network.pages.insert(name, package);
+            UC updates([](const QString&, const QString& en) { return en; });
+            updates.useNetworkForTesting(&network, kind);
+            updates.checkForUpdates();
+            if (!QTest::qWaitFor([&]() { return updates.updateAvailable(); }, 3000)) return QStringLiteral("no update");
+            QStringList seen;
+            connect(&updates, &UC::updateCheckChanged, &updates, [&]() {
+                const QString text = updates.updateStatus().section(QLatin1Char(' '), 0, 1);
+                if (seen.isEmpty() || seen.last() != text) seen << text;
+            });
+            updates.installAvailableUpdate();
+            if (!QTest::qWaitFor([&]() { return !updates.updatingApp(); }, 5000)) return QStringLiteral("stuck");
+            return seen.join(QLatin1Char('|')) + (updates.updateInstalledRestartRequired() ? QStringLiteral("|restart") : QString())
+                   + (updates.updateFailed() ? QStringLiteral("|failed") : QString());
+        };
+        const auto stagedFiles = [&]() { return QDir(staged).entryList(QDir::Files).size(); };
+        using Kind = Zalos::Core::Platform::PackageKind;
+
+        qputenv("APPIMAGE", target.toUtf8());
+        qputenv("APPDIR", QCoreApplication::applicationDirPath().toUtf8());
+        QVERIFY(put(target, "old build"));
+        QStringList story;
+        const auto tell = [&](const char* what, Kind kind) {
+            const QString steps = run(kind);
+            const QDir downloads(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation));
+            const QStringList saved = downloads.entryList({QStringLiteral("*alos*99*")}, QDir::Files);
+            story << QStringLiteral("%1: %2; target %3; staged %4; saved %5").arg(QLatin1String(what), steps,
+                contents(target) == package ? QStringLiteral("new") : QStringLiteral("old")).arg(stagedFiles()).arg(saved.size());
+            for (const QString& name : saved) QFile::remove(downloads.filePath(name));
+            put(target, "old build");
+        };
+        tell("no checksums", Kind::AppImage);
+        network.pages.insert(QStringLiteral("SHA256SUMS"), QByteArray(sums).replace(sha.toLatin1(), QByteArray(64, 'a')));
+        tell("wrong checksum", Kind::AppImage);
+        network.pages.insert(QStringLiteral("SHA256SUMS"), sums);
+        network.broken = true;
+        tell("broken download", Kind::AppImage);
+        network.broken = false;
+        tell("app image", Kind::AppImage);
+        tell("deb without installer", Kind::Deb);
+        QVERIFY(put(tools.filePath(QStringLiteral("pkexec")), "#!/bin/sh\nexit 1\n"));
+        tell("deb refused", Kind::Deb);
+        QVERIFY(put(tools.filePath(QStringLiteral("pkexec")), "#!/bin/sh\nexit 0\n"));
+        tell("deb", Kind::Deb);
+        const QStringList expected{
+            QStringLiteral("no checksums: Downloading update|Checking the|The update|failed; target old; staged 0; saved 0"),
+            QStringLiteral("wrong checksum: Downloading update|Checking the|The update|failed; target old; staged 0; saved 0"),
+            QStringLiteral("broken download: Downloading update|Update download|failed; target old; staged 0; saved 0"),
+            QStringLiteral("app image: Downloading update|Checking the|Installing update...|Update installed.|restart; target new; staged 0; saved 0"),
+            QStringLiteral("deb without installer: Downloading update|Checking the|Installing update...|Could not|failed; target old; staged 0; saved 1"),
+            QStringLiteral("deb refused: Downloading update|Checking the|Installing update...|Could not|failed; target old; staged 0; saved 1"),
+            QStringLiteral("deb: Downloading update|Checking the|Installing update...|Update installed.|restart; target old; staged 0; saved 0")};
+        QCOMPARE(story, expected);
     }
 
     void testAboutVersionComparison() {

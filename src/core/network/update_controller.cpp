@@ -49,6 +49,15 @@ QNetworkReply* getUpdateReply(QNetworkAccessManager* nam, QNetworkRequest req) {
     return reply;
 }
 
+QString moveToDownloads(const QString& path) {
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+    if (dir.isEmpty() || !QDir().mkpath(dir)) return path;
+    const QString target = Zalos::Core::Fs::FileUtils::uniqueFilePath(dir, QFileInfo(path).fileName());
+    if (!QFile::copy(path, target)) return path;
+    QFile::remove(path);
+    return target;
+}
+
 }
 
 UpdateController::UpdateController(std::function<QString(const QString&, const QString&)> tr, QObject* parent)
@@ -175,6 +184,11 @@ QString UpdateController::updateStatus() const {
 QNetworkAccessManager* UpdateController::ensureUpdateNam() {
     if (!m_updateNam) m_updateNam = new SafeNetworkAccessManager(this);
     return m_updateNam;
+}
+
+void UpdateController::useNetworkForTesting(QNetworkAccessManager* network, Platform::PackageKind kind) {
+    m_updateNam = network;
+    applyPackageKind(kind);
 }
 
 void UpdateController::checkForUpdates() {
@@ -384,238 +398,188 @@ QString UpdateController::releaseNotesText(const QString& markdown) {
     return text;
 }
 
+void UpdateController::setUpdateState(UpdateCheckState state) {
+    m_updateState = state;
+    emit updateCheckChanged();
+}
+
+void UpdateController::finishUpdate(UpdateCheckState state) {
+    m_updatingApp = false;
+    setUpdateState(state);
+}
+
+void UpdateController::keepUpdateFile(const UpdateJob& job, UpdateCheckState state) {
+    m_updateSavedPath = moveToDownloads(job.file);
+    finishUpdate(state);
+}
+
+QNetworkReply* UpdateController::getUpdateFile(const QString& url, int timeoutMs) {
+    QNetworkRequest req((QUrl(url)));
+    req.setTransferTimeout(timeoutMs);
+    req.setRawHeader("User-Agent", QByteArray("Zalos/") + appVersion().toUtf8());
+    return getUpdateReply(ensureUpdateNam(), req);
+}
+
 void UpdateController::installAvailableUpdate() {
     if (m_updatingApp || m_checkingUpdate || !canInAppUpdate()) return;
 
-    const Platform::PackageKind kind = m_packageKind;
-    const QString appImageTarget = Zalos::Core::Fs::FileUtils::trustedAppImagePath();
     if (m_updateShaSumsUrl.isEmpty() || !Platform::isAllowedUpdateUrl(QUrl(m_updateShaSumsUrl))) {
-        m_updateState = UpdateCheckState::VerifyFailed;
-        emit updateCheckChanged();
+        finishUpdate(UpdateCheckState::VerifyFailed);
         return;
     }
-    const QString destPath = Platform::updateFilePath(
+    UpdateJob job;
+    job.kind = m_packageKind;
+    job.appImage = Zalos::Core::Fs::FileUtils::trustedAppImagePath();
+    job.file = Platform::updateFilePath(
         Platform::prepareUpdateDirectory(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)),
         m_updateAssetName);
-    if (destPath.isEmpty() || !Platform::isAllowedUpdateUrl(QUrl(m_updateAssetUrl))) {
-        m_updateState = UpdateCheckState::DownloadFailed;
-        emit updateCheckChanged();
+    if (job.file.isEmpty() || !Platform::isAllowedUpdateUrl(QUrl(m_updateAssetUrl))) {
+        finishUpdate(UpdateCheckState::DownloadFailed);
         return;
     }
-    const auto exportUpdate = [](const QString& path) {
-        const QString dir = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
-        if (dir.isEmpty() || !QDir().mkpath(dir)) return path;
-        const QString target = Zalos::Core::Fs::FileUtils::uniqueFilePath(dir, QFileInfo(path).fileName());
-        if (!QFile::copy(path, target)) return path;
-        QFile::remove(path);
-        return target;
-    };
 
     m_updatingApp = true;
     m_updateInstalledRestartRequired = false;
     m_updateProgress = 0.0;
     m_updateSavedPath.clear();
-    m_updateState = UpdateCheckState::Downloading;
-    emit updateCheckChanged();
+    setUpdateState(UpdateCheckState::Downloading);
+    downloadUpdate(job);
+}
 
-    QNetworkAccessManager* nam = ensureUpdateNam();
-    auto* outFile = new QFile(destPath + QStringLiteral(".part"), this);
-    if (!outFile->open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        outFile->deleteLater();
-        m_updatingApp = false;
-        m_updateState = UpdateCheckState::DownloadFailed;
-        emit updateCheckChanged();
+void UpdateController::downloadUpdate(const UpdateJob& job) {
+    const auto part = std::make_shared<QFile>(job.file + QStringLiteral(".part"));
+    if (!part->open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        finishUpdate(UpdateCheckState::DownloadFailed);
         return;
     }
 
-    QNetworkRequest req((QUrl(m_updateAssetUrl)));
-    req.setTransferTimeout(120000);
-    req.setRawHeader("User-Agent", QByteArray("Zalos/") + appVersion().toUtf8());
-
-    auto writeFailed = std::make_shared<bool>(false);
-    QNetworkReply* reply = getUpdateReply(nam, req);
-    const QPointer<UpdateController> guard(this);
-    connect(reply, &QNetworkReply::readyRead, this, [reply, outFile, writeFailed]() {
+    const auto writeFailed = std::make_shared<bool>(false);
+    QNetworkReply* reply = getUpdateFile(m_updateAssetUrl, 120000);
+    const auto store = [reply, part, writeFailed]() {
         const QByteArray chunk = reply->readAll();
-        if (!chunk.isEmpty() && !*writeFailed && outFile->write(chunk) != chunk.size()) {
-            *writeFailed = true;
-            reply->abort();
-        }
+        if (!chunk.isEmpty() && !*writeFailed && part->write(chunk) != chunk.size()) *writeFailed = true;
+    };
+    connect(reply, &QNetworkReply::readyRead, this, [reply, store, writeFailed]() {
+        store();
+        if (*writeFailed) reply->abort();
     });
-    connect(reply, &QNetworkReply::downloadProgress, this, [guard](qint64 recv, qint64 total) {
-        if (!guard || total <= 0) return;
+    connect(reply, &QNetworkReply::downloadProgress, this, [this](qint64 recv, qint64 total) {
+        if (total <= 0) return;
         const qreal next = qBound(0.0, qreal(recv) / qreal(total), 1.0);
-        if (qAbs(next - guard->m_updateProgress) >= 0.02 || next >= 1.0) {
-            guard->m_updateProgress = next;
-            emit guard->updateCheckChanged();
+        if (qAbs(next - m_updateProgress) >= 0.02 || next >= 1.0) {
+            m_updateProgress = next;
+            emit updateCheckChanged();
         }
     });
-    connect(reply, &QNetworkReply::finished, this, [guard, nam, reply, outFile, writeFailed, destPath, kind, appImageTarget,
-                                                    exportUpdate]() {
-        const QByteArray tail = reply->readAll();
-        if (!tail.isEmpty() && !*writeFailed && outFile->write(tail) != tail.size()) {
-            *writeFailed = true;
-        }
-        if (!outFile->flush()) *writeFailed = true;
-        outFile->close();
-        const auto err = reply->error();
+    connect(reply, &QNetworkReply::finished, this, [this, reply, part, store, writeFailed, job]() {
+        store();
+        const bool written = part->flush() && !*writeFailed;
+        part->close();
+        const bool received = reply->error() == QNetworkReply::NoError;
         reply->deleteLater();
-        if (!guard) {
-            outFile->remove();
-            outFile->deleteLater();
-            return;
-        }
-
-        if (*writeFailed || err != QNetworkReply::NoError) {
-            outFile->remove();
-            outFile->deleteLater();
-            guard->m_updatingApp = false;
-            guard->m_updateState = UpdateCheckState::DownloadFailed;
-            emit guard->updateCheckChanged();
-            return;
-        }
-
-        QFile::remove(destPath);
-        if (!outFile->rename(destPath)) {
-            outFile->remove();
-            outFile->deleteLater();
-            guard->m_updatingApp = false;
-            guard->m_updateState = UpdateCheckState::DownloadFailed;
-            emit guard->updateCheckChanged();
-            return;
-        }
-        outFile->deleteLater();
-
-        auto applyPackage = [guard, destPath, kind, appImageTarget, exportUpdate](const QString& expectedSha) {
-            if (!guard) return;
-            if (kind == Platform::PackageKind::AppImage) {
-                const QFileInfo targetInfo(appImageTarget);
-                if (!targetInfo.dir().exists() || !QFileInfo(targetInfo.dir().absolutePath()).isWritable()) {
-                    const QString saved = exportUpdate(destPath);
-                    guard->m_updatingApp = false;
-                    guard->m_updateSavedPath = saved;
-                    guard->m_updateState = UpdateCheckState::SavedToDownloads;
-                    emit guard->updateCheckChanged();
-                    Zalos::Core::Fs::FileUtils::openLocalPath(QFileInfo(saved).absolutePath());
-                    return;
-                }
-                guard->m_updateState = UpdateCheckState::Installing;
-                emit guard->updateCheckChanged();
-                QThreadPool::globalInstance()->start([guard, appImageTarget, destPath, exportUpdate, expectedSha]() {
-                    QString replaceErr;
-                    const Platform::AppImageReplaceResult result =
-                        Platform::replaceAppImageFile(appImageTarget, destPath, expectedSha, &replaceErr);
-                    const bool replaced = result == Platform::AppImageReplaceResult::Replaced;
-                    if (replaced || result == Platform::AppImageReplaceResult::HashMismatch) QFile::remove(destPath);
-                    QObject* app = QCoreApplication::instance();
-                    if (!app) return;
-                    QMetaObject::invokeMethod(app, [guard, result, destPath, exportUpdate]() {
-                        if (!guard) return;
-                        guard->m_updatingApp = false;
-                        if (result == Platform::AppImageReplaceResult::HashMismatch) {
-                            guard->m_updateState = UpdateCheckState::VerifyFailed;
-                        } else if (result == Platform::AppImageReplaceResult::Failed) {
-                            guard->m_updateSavedPath = exportUpdate(destPath);
-                            guard->m_updateState = UpdateCheckState::InstallFailed;
-                        } else {
-                            guard->m_updateInstalledRestartRequired = true;
-                            guard->m_updateState = UpdateCheckState::InstalledRestartRequired;
-                        }
-                        emit guard->updateCheckChanged();
-                    }, Qt::QueuedConnection);
-                });
+        if (written && received) {
+            QFile::remove(job.file);
+            if (part->rename(job.file)) {
+                fetchUpdateChecksum(job);
                 return;
             }
-
-            guard->m_updateState = UpdateCheckState::Installing;
-            emit guard->updateCheckChanged();
-
-            const QString pkexec = QStandardPaths::findExecutable(QStringLiteral("pkexec"));
-            if (pkexec.isEmpty()) {
-                const QString saved = exportUpdate(destPath);
-                guard->m_updatingApp = false;
-                guard->m_updateSavedPath = saved;
-                guard->m_updateState = UpdateCheckState::InstallFailed;
-                emit guard->updateCheckChanged();
-                Zalos::Core::Fs::FileUtils::openLocalPath(saved);
-                return;
-            }
-
-            QStringList args;
-            if (kind == Platform::PackageKind::Deb) {
-                args = {QStringLiteral("apt-get"), QStringLiteral("install"), QStringLiteral("-y"), destPath};
-            } else {
-                args = {QStringLiteral("dnf"), QStringLiteral("install"), QStringLiteral("-y"), destPath};
-            }
-
-            auto* proc = new QProcess(guard);
-            connect(proc, &QProcess::finished, guard, [guard, proc, destPath, exportUpdate](int exitCode, QProcess::ExitStatus status) {
-                proc->deleteLater();
-                if (!guard) return;
-                guard->m_updatingApp = false;
-                if (status == QProcess::NormalExit && exitCode == 0) {
-                    QFile::remove(destPath);
-                    guard->m_updateInstalledRestartRequired = true;
-                    guard->m_updateState = UpdateCheckState::InstalledRestartRequired;
-                } else {
-                    const QString saved = exportUpdate(destPath);
-                    guard->m_updateSavedPath = saved;
-                    guard->m_updateState = UpdateCheckState::InstallFailed;
-                    Zalos::Core::Fs::FileUtils::openLocalPath(saved);
-                }
-                emit guard->updateCheckChanged();
-            });
-            proc->start(pkexec, args);
-        };
-
-        if (guard->m_updateShaSumsUrl.isEmpty() || !Platform::isAllowedUpdateUrl(QUrl(guard->m_updateShaSumsUrl))) {
-            QFile::remove(destPath);
-            guard->m_updatingApp = false;
-            guard->m_updateState = UpdateCheckState::VerifyFailed;
-            emit guard->updateCheckChanged();
-            return;
         }
-
-        guard->m_updateState = UpdateCheckState::Verifying;
-        emit guard->updateCheckChanged();
-        QNetworkRequest sumReq((QUrl(guard->m_updateShaSumsUrl)));
-        sumReq.setTransferTimeout(15000);
-        sumReq.setRawHeader("User-Agent", QByteArray("Zalos/") + guard->appVersion().toUtf8());
-        QNetworkReply* sumReply = getUpdateReply(nam, sumReq);
-        connect(sumReply, &QNetworkReply::finished, guard, [guard, sumReply, destPath, applyPackage]() {
-            const auto sumErr = sumReply->error();
-            const QByteArray sumBody = sumReply->readAll();
-            sumReply->deleteLater();
-            if (!guard) return;
-
-            const QString expected = sumErr == QNetworkReply::NoError
-                ? Platform::parseSha256ForFile(sumBody, guard->m_updateAssetName)
-                : QString();
-            if (expected.isEmpty()) {
-                QFile::remove(destPath);
-                guard->m_updatingApp = false;
-                guard->m_updateState = UpdateCheckState::VerifyFailed;
-                emit guard->updateCheckChanged();
-                return;
-            }
-            QThreadPool::globalInstance()->start([guard, destPath, expected, applyPackage]() {
-                const bool verified = Platform::verifyFileSha256(destPath, expected);
-                if (!verified) QFile::remove(destPath);
-                QObject* app = QCoreApplication::instance();
-                if (!app) return;
-                QMetaObject::invokeMethod(app, [guard, verified, expected, applyPackage]() {
-                    if (!guard) return;
-                    if (!verified) {
-                        guard->m_updatingApp = false;
-                        guard->m_updateState = UpdateCheckState::VerifyFailed;
-                        emit guard->updateCheckChanged();
-                        return;
-                    }
-                    applyPackage(expected);
-                }, Qt::QueuedConnection);
-            });
-        });
+        part->remove();
+        finishUpdate(UpdateCheckState::DownloadFailed);
     });
+}
+
+void UpdateController::fetchUpdateChecksum(const UpdateJob& job) {
+    setUpdateState(UpdateCheckState::Verifying);
+    QNetworkReply* reply = getUpdateFile(m_updateShaSumsUrl, 15000);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, job]() {
+        reply->deleteLater();
+        UpdateJob checked = job;
+        if (reply->error() == QNetworkReply::NoError)
+            checked.sha256 = Platform::parseSha256ForFile(reply->readAll(), m_updateAssetName);
+        if (checked.sha256.isEmpty()) {
+            QFile::remove(job.file);
+            finishUpdate(UpdateCheckState::VerifyFailed);
+            return;
+        }
+        verifyUpdate(checked);
+    });
+}
+
+void UpdateController::verifyUpdate(const UpdateJob& job) {
+    const QPointer<UpdateController> guard(this);
+    QThreadPool::globalInstance()->start([guard, job]() {
+        const bool verified = Platform::verifyFileSha256(job.file, job.sha256);
+        if (!verified) QFile::remove(job.file);
+        QObject* app = QCoreApplication::instance();
+        if (!app) return;
+        QMetaObject::invokeMethod(app, [guard, job, verified]() {
+            if (!guard) return;
+            if (verified) guard->applyUpdate(job);
+            else guard->finishUpdate(UpdateCheckState::VerifyFailed);
+        }, Qt::QueuedConnection);
+    });
+}
+
+void UpdateController::applyUpdate(const UpdateJob& job) {
+    if (job.kind != Platform::PackageKind::AppImage) {
+        installSystemPackage(job);
+        return;
+    }
+    const QDir dir = QFileInfo(job.appImage).dir();
+    if (!dir.exists() || !QFileInfo(dir.absolutePath()).isWritable()) {
+        keepUpdateFile(job, UpdateCheckState::SavedToDownloads);
+        Zalos::Core::Fs::FileUtils::openLocalPath(QFileInfo(m_updateSavedPath).absolutePath());
+        return;
+    }
+    replaceAppImage(job);
+}
+
+void UpdateController::replaceAppImage(const UpdateJob& job) {
+    setUpdateState(UpdateCheckState::Installing);
+    const QPointer<UpdateController> guard(this);
+    QThreadPool::globalInstance()->start([guard, job]() {
+        using Result = Platform::AppImageReplaceResult;
+        QString error;
+        const Result result = Platform::replaceAppImageFile(job.appImage, job.file, job.sha256, &error);
+        if (result != Result::Failed) QFile::remove(job.file);
+        QObject* app = QCoreApplication::instance();
+        if (!app) return;
+        QMetaObject::invokeMethod(app, [guard, job, result]() {
+            if (!guard) return;
+            if (result == Result::Failed) {
+                guard->keepUpdateFile(job, UpdateCheckState::InstallFailed);
+                return;
+            }
+            guard->m_updateInstalledRestartRequired = result == Result::Replaced;
+            guard->finishUpdate(result == Result::Replaced ? UpdateCheckState::InstalledRestartRequired
+                                                           : UpdateCheckState::VerifyFailed);
+        }, Qt::QueuedConnection);
+    });
+}
+
+void UpdateController::installSystemPackage(const UpdateJob& job) {
+    setUpdateState(UpdateCheckState::Installing);
+    const QString pkexec = QStandardPaths::findExecutable(QStringLiteral("pkexec"));
+    if (pkexec.isEmpty()) {
+        keepUpdateFile(job, UpdateCheckState::InstallFailed);
+        Zalos::Core::Fs::FileUtils::openLocalPath(m_updateSavedPath);
+        return;
+    }
+    const QString tool = job.kind == Platform::PackageKind::Deb ? QStringLiteral("apt-get") : QStringLiteral("dnf");
+    auto* proc = new QProcess(this);
+    connect(proc, &QProcess::finished, this, [this, proc, job](int exitCode, QProcess::ExitStatus status) {
+        proc->deleteLater();
+        if (status != QProcess::NormalExit || exitCode != 0) {
+            keepUpdateFile(job, UpdateCheckState::InstallFailed);
+            Zalos::Core::Fs::FileUtils::openLocalPath(m_updateSavedPath);
+            return;
+        }
+        QFile::remove(job.file);
+        m_updateInstalledRestartRequired = true;
+        finishUpdate(UpdateCheckState::InstalledRestartRequired);
+    });
+    proc->start(pkexec, {tool, QStringLiteral("install"), QStringLiteral("-y"), job.file});
 }
 
 }
