@@ -1107,29 +1107,37 @@ Rectangle {
 
         }
 
-        ChatScheduledStrip {
+        Loader {
             Layout.fillWidth: true
-            visible: ZaloClient.scheduledMessages.length > 0
+            active: ZaloClient.scheduledMessages.length > 0
+            visible: active
+            sourceComponent: ChatScheduledStrip {}
         }
 
-        ChatReplyBar {
+        Loader {
             Layout.fillWidth: true
-            visible: ZaloClient.replyTarget.id !== undefined
-            onJumpRequested: {
-                if (ZaloClient.replyTarget.id)
-                    root.jumpToMessage(ZaloClient.replyTarget.id, "", ChatRevealFlow.Stay);
+            active: ZaloClient.replyTarget.id !== undefined
+            visible: active
+            sourceComponent: ChatReplyBar {
+                onJumpRequested: {
+                    if (ZaloClient.replyTarget.id)
+                        root.jumpToMessage(ZaloClient.replyTarget.id, "", ChatRevealFlow.Stay);
+                }
+                onCancelRequested: ZaloClient.clearReplyTarget()
             }
-            onCancelRequested: ZaloClient.clearReplyTarget()
         }
 
-        ChatDraftAttachmentsBar {
+        Loader {
             Layout.fillWidth: true
-            visible: draftAttachments.count > 0 && ZaloClient.composerLockReason === ""
-            rows: draftAttachments.rows
-            count: draftAttachments.count
-            onRemoveRequested: function(index: int): void { draftAttachments.removeAt(index); }
-            onViewRequested: function(url: string): void { ImageViewerState.showDraft(url); }
-            onClearRequested: draftAttachments.clear()
+            active: draftAttachments.count > 0 && ZaloClient.composerLockReason === ""
+            visible: active
+            sourceComponent: ChatDraftAttachmentsBar {
+                rows: draftAttachments.rows
+                count: draftAttachments.count
+                onRemoveRequested: function(index: int): void { draftAttachments.removeAt(index); }
+                onViewRequested: function(url: string): void { ImageViewerState.showDraft(url); }
+                onClearRequested: draftAttachments.clear()
+            }
         }
 
         ChatBlockedBanner {

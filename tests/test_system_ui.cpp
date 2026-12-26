@@ -4262,10 +4262,10 @@ private slots:
             QTest::qWait(400);
             QQuickItem* trigger = itemNamed(window->contentItem(), c.trigger);
             QVERIFY2(trigger != nullptr, qPrintable(c.trigger));
-            QObject* menu = window->findChild<QObject*>(c.menu);
-            QVERIFY2(menu != nullptr, qPrintable(c.menu));
-            QSignalSpy opened(menu, SIGNAL(openedChanged()));
             QTest::mouseMove(window, centerOf(trigger));
+            QObject* menu = nullptr;
+            QTRY_VERIFY2_WITH_TIMEOUT((menu = window->findChild<QObject*>(c.menu)) != nullptr, qPrintable(c.menu), 2000);
+            QSignalSpy opened(menu, SIGNAL(openedChanged()));
             QTRY_VERIFY2_WITH_TIMEOUT(menu->property("opened").toBool(), qPrintable(c.menu + " did not open on hover"), 2000);
             QQuickItem* row = nullptr;
             QTRY_VERIFY_WITH_TIMEOUT((row = firstRow(qobject_cast<QQuickItem*>(menu->property("contentItem").value<QObject*>()))) != nullptr, 2000);
@@ -4317,13 +4317,14 @@ private slots:
         };
         QQuickItem* button = itemNamed(window->contentItem(), QStringLiteral("typeFilterButton"));
         QVERIFY(button != nullptr);
-        QObject* menu = window->findChild<QObject*>(QStringLiteral("typeFilterMenu"));
-        QVERIFY(menu != nullptr);
+        QVERIFY2(!window->findChild<QObject*>(QStringLiteral("typeFilterMenu")), "the filter menu must be built only when it opens");
 
         const QPoint center = button->mapToScene(QPointF(button->width() / 2.0, button->height() / 2.0)).toPoint();
         QTest::mouseMove(window, QPoint(1, 1));
         QTest::qWait(300);
         QTest::mouseMove(window, center);
+        QObject* menu = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((menu = window->findChild<QObject*>(QStringLiteral("typeFilterMenu"))) != nullptr, 2000);
         QTRY_VERIFY_WITH_TIMEOUT(menu->property("opened").toBool(), 2000);
         QTest::qWait(60);
 
@@ -4440,13 +4441,9 @@ private slots:
         for (const int pct : {100, 125, 150}) {
             themeMgr.setInterfaceScalePercent(pct);
             QTest::qWait(120);
-            QObject* menuObj = nullptr;
-            QTRY_VERIFY_WITH_TIMEOUT(([&]() {
-                menuObj = window->findChild<QObject*>(QStringLiteral("typeFilterMenu"));
-                return menuObj != nullptr;
-            }()), 2000);
-            sidebar->setProperty("filterMode", QStringLiteral("label"));
-            QMetaObject::invokeMethod(menuObj, "open");
+            QVERIFY(QMetaObject::invokeMethod(sidebar, "openFilterMenu", Q_ARG(QString, QStringLiteral("label"))));
+            QObject* menuObj = window->findChild<QObject*>(QStringLiteral("typeFilterMenu"));
+            QVERIFY(menuObj != nullptr);
             QTest::qWait(120);
             auto* popup = menuObj->property("contentItem").value<QQuickItem*>();
             QVERIFY(popup != nullptr);
@@ -4471,6 +4468,60 @@ private slots:
         themeMgr.setInterfaceScalePercent(100);
     }
 
+    void testConfirmDialogsAreBuiltWhenOpened() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 680);
+        QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1040, 1000);
+        QObject* rail = window->findChild<QObject*>(QStringLiteral("navigationRail"));
+        QObject* sidebar = window->findChild<QObject*>(QStringLiteral("sidebar"));
+        QVERIFY(rail != nullptr && sidebar != nullptr);
+        const auto dialog = [&](const char* name) { return window->findChild<QObject*>(QLatin1String(name)); };
+        const auto centered = [&](QObject* popup) {
+            const auto* body = popup->property("contentItem").value<QQuickItem*>();
+            if (!body || !body->isVisible() || body->width() < 200) return false;
+            const QPointF middle = body->mapToScene(QPointF(body->width() / 2.0, body->height() / 2.0));
+            return qAbs(middle.x() - window->width() / 2.0) < 2.0 && qAbs(middle.y() - window->height() / 2.0) < 2.0;
+        };
+
+        QVERIFY(dialog("logoutConfirmDialog") == nullptr);
+        QVERIFY(QMetaObject::invokeMethod(rail, "logoutRequested"));
+        QObject* logout = dialog("logoutConfirmDialog");
+        QVERIFY(logout != nullptr);
+        QTRY_VERIFY(logout->property("opened").toBool() && centered(logout));
+        QObject* clearMedia = dialog("clearMediaOnLogoutCheck");
+        QVERIFY(clearMedia != nullptr);
+        clearMedia->setProperty("checked", true);
+        QMetaObject::invokeMethod(logout, "close");
+        QTRY_VERIFY(!logout->property("visible").toBool());
+        QVERIFY(QMetaObject::invokeMethod(rail, "logoutRequested"));
+        QTRY_VERIFY(logout->property("opened").toBool());
+        QVERIFY2(!clearMedia->property("checked").toBool(), "deleting saved files must be chosen again every time");
+        QMetaObject::invokeMethod(logout, "close");
+        QTRY_VERIFY(!logout->property("visible").toBool());
+        QVERIFY(client.isLoggedIn());
+
+        QVERIFY(dialog("markAllReadDialog") == nullptr);
+        QVERIFY(QMetaObject::invokeMethod(sidebar, "openMarkAllRead"));
+        QObject* markAll = dialog("markAllReadDialog");
+        QVERIFY(markAll != nullptr);
+        QTRY_VERIFY(markAll->property("opened").toBool() && centered(markAll));
+        QMetaObject::invokeMethod(markAll, "close");
+    }
+
     void testTypeFilterMenuRowsFitWithoutElision() {
         ZaloClient client;
         ThemeManager themeMgr;
@@ -4489,16 +4540,15 @@ private slots:
         QVERIFY(window != nullptr);
         window->resize(1040, 680);
         QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1040, 1000);
+        QObject* sidebar = window->findChild<QObject*>(QStringLiteral("sidebar"));
+        QVERIFY(sidebar != nullptr);
 
         for (const int pct : {100, 125, 150}) {
             themeMgr.setInterfaceScalePercent(pct);
             QTest::qWait(120);
-            QObject* menuObj = nullptr;
-            QTRY_VERIFY_WITH_TIMEOUT(([&]() {
-                menuObj = window->findChild<QObject*>(QStringLiteral("typeFilterMenu"));
-                return menuObj != nullptr;
-            }()), 2000);
-            QMetaObject::invokeMethod(menuObj, "open");
+            QVERIFY(QMetaObject::invokeMethod(sidebar, "openFilterMenu", Q_ARG(QString, QStringLiteral("type"))));
+            QObject* menuObj = window->findChild<QObject*>(QStringLiteral("typeFilterMenu"));
+            QVERIFY(menuObj != nullptr);
             QTest::qWait(120);
             auto* popup = menuObj->property("contentItem").value<QQuickItem*>();
             QVERIFY(popup != nullptr);
@@ -4725,10 +4775,10 @@ private:
                 client.setCurrentNavigationTab(QStringLiteral("messages"));
                 client.selectConversation("u-fit", "Fixture Fit", "");
                 audit(QStringLiteral("chat"), pct, size);
-                if (QObject* typeMenu = window->findChild<QObject*>(QStringLiteral("typeFilterMenu"))) {
-                    if (QObject* sidebar = window->findChild<QObject*>(QStringLiteral("sidebar")))
-                        sidebar->setProperty("filterMode", QStringLiteral("label"));
-                    QMetaObject::invokeMethod(typeMenu, "open");
+                if (QObject* sidebar = window->findChild<QObject*>(QStringLiteral("sidebar"))) {
+                    QVERIFY(QMetaObject::invokeMethod(sidebar, "openFilterMenu", Q_ARG(QString, QStringLiteral("label"))));
+                    QObject* typeMenu = window->findChild<QObject*>(QStringLiteral("typeFilterMenu"));
+                    QVERIFY(typeMenu != nullptr);
                     audit(QStringLiteral("label-menu"), pct, size);
                     QMetaObject::invokeMethod(typeMenu, "close");
                 }

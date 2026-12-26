@@ -373,10 +373,7 @@ T.ApplicationWindow {
             objectName: "navigationRail"
             portraitWindow: mainWindow.height > mainWindow.width
             onShortcutsRequested: ZaloClient.ui.showShortcutsHelp = true
-            onLogoutRequested: {
-                clearMediaOnLogoutCheck.checked = false;
-                logoutConfirmDialog.open();
-            }
+            onLogoutRequested: mainWindow.openLogoutDialog()
             visible: !mainWindow.isChatFocused
             Layout.preferredWidth: mainWindow.isCompactMode ? Theme.dp(52) : Theme.railWidth
             z: 10
@@ -876,23 +873,33 @@ T.ApplicationWindow {
         source: active ? Qt.resolvedUrl("auth/LockScreen.qml") : ""
     }
 
-    ZConfirmDialog {
-        id: logoutConfirmDialog
-        objectName: "logoutConfirmDialog"
-        maxWidth: 380
-        danger: true
-        title: I18n.t("Đăng xuất khỏi Zalos?", "Sign out of Zalos?")
-        message: I18n.t("Zalos sẽ xóa lịch sử tin nhắn tạm trên máy. Bạn có thể giữ lại các ảnh, video và tệp đã tự lưu để không bị mất khi đăng nhập lại.",
-                        "Zalos will clear temporary message history on this device. You can keep auto-saved photos, videos and files so nothing is lost when you sign back in.")
-        okText: I18n.t("Đăng xuất", "Log out")
-        ZCheckBox {
-            id: clearMediaOnLogoutCheck
-            objectName: "clearMediaOnLogoutCheck"
-            Layout.fillWidth: true
-            checked: false
-            text: I18n.t("Xóa ảnh, video và tệp đã tự lưu trên máy", "Delete auto-saved photos, videos and files on this computer")
-            onToggled: function(v: bool) { clearMediaOnLogoutCheck.checked = v; }
+    property ZConfirmDialog logoutDialogItem: null
+    function openLogoutDialog(): void {
+        if (!mainWindow.logoutDialogItem)
+            mainWindow.logoutDialogItem = logoutDialogComponent.createObject(mainWindow.contentItem, { parent: mainWindow.contentItem }) as ZConfirmDialog;
+        mainWindow.logoutDialogItem.open();
+    }
+    Component {
+        id: logoutDialogComponent
+        ZConfirmDialog {
+            id: logoutConfirmDialog
+            objectName: "logoutConfirmDialog"
+            maxWidth: 380
+            onAboutToShow: clearMediaOnLogoutCheck.checked = false
+            danger: true
+            title: I18n.t("Đăng xuất khỏi Zalos?", "Sign out of Zalos?")
+            message: I18n.t("Zalos sẽ xóa lịch sử tin nhắn tạm trên máy. Bạn có thể giữ lại các ảnh, video và tệp đã tự lưu để không bị mất khi đăng nhập lại.",
+                            "Zalos will clear temporary message history on this device. You can keep auto-saved photos, videos and files so nothing is lost when you sign back in.")
+            okText: I18n.t("Đăng xuất", "Log out")
+            ZCheckBox {
+                id: clearMediaOnLogoutCheck
+                objectName: "clearMediaOnLogoutCheck"
+                Layout.fillWidth: true
+                checked: false
+                text: I18n.t("Xóa ảnh, video và tệp đã tự lưu trên máy", "Delete auto-saved photos, videos and files on this computer")
+                onToggled: function(v: bool) { clearMediaOnLogoutCheck.checked = v; }
+            }
+            onAccepted: ZaloClient.logout(clearMediaOnLogoutCheck.checked)
         }
-        onAccepted: ZaloClient.logout(clearMediaOnLogoutCheck.checked)
     }
 }

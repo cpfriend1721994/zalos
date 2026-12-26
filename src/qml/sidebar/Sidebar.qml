@@ -21,12 +21,15 @@ Rectangle {
 
     property string filterMode: "type"
     property bool notificationCenterOpen: false
+    property SidebarFilterMenus filterMenuItem: null
+    property ZConfirmDialog markAllReadItem: null
+    readonly property bool filterMenuOpen: root.filterMenuItem !== null && root.filterMenuItem.opened
 
     function placeFilterMenu(menu: ZPopupMenu, anchor: Item): void {
         PopupPlacement.placeDropdownMenu(menu, anchor, root, true, Theme.menuGap);
     }
     function refreshFilterMenu(): void {
-        if (typeFilterMenu.opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton);
+        if (root.filterMenuOpen) root.placeFilterMenu(root.filterMenuItem, typeFilterButton);
     }
     Timer {
         id: filterMenuRefreshTimer
@@ -46,10 +49,20 @@ Rectangle {
     }
     function openFilterMenu(mode: string): void {
         root.filterMode = mode;
-        if (!typeFilterMenu.opened) {
-            root.placeFilterMenu(typeFilterMenu, typeFilterButton);
-            typeFilterMenu.open();
-        }
+        if (root.filterMenuOpen) return;
+        root.placeFilterMenu(root.filterMenu(), typeFilterButton);
+        root.filterMenuItem.open();
+    }
+    function filterMenu(): SidebarFilterMenus {
+        if (!root.filterMenuItem) root.filterMenuItem = filterMenuComponent.createObject(typeFilterButton, { parent: typeFilterButton }) as SidebarFilterMenus;
+        return root.filterMenuItem;
+    }
+    function closeFilterMenuSoon(): void {
+        if (root.filterMenuItem) root.filterMenuItem.scheduleClose();
+    }
+    function openMarkAllRead(): void {
+        if (!root.markAllReadItem) root.markAllReadItem = markAllReadComponent.createObject(root, { parent: root }) as ZConfirmDialog;
+        root.markAllReadItem.open();
     }
     function openConvMenuFor(id: string, revealed: bool, source: Item, x: real, y: real): void {
         PopupPlacement.mapItemToOverlay(source, root, x, y);
@@ -661,7 +674,7 @@ Rectangle {
                 height: Theme.dp(26)
                 width: labelFilterRow.implicitWidth + Theme.dp(14)
                 radius: height / 2
-                color: labelFilterMouse.containsMouse || (typeFilterMenu.opened && root.filterMode === "label") ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                color: labelFilterMouse.containsMouse || (root.filterMenuOpen && root.filterMode === "label") ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
 
                 Row {
                     id: labelFilterRow
@@ -702,7 +715,7 @@ Rectangle {
                         if (containsMouse) labelOpenTimer.restart();
                         else {
                             labelOpenTimer.stop();
-                            typeFilterMenu.scheduleClose();
+                            root.closeFilterMenuSoon();
                         }
                     }
                     ZLazyTip {
@@ -727,7 +740,7 @@ Rectangle {
                 radius: height / 2
                 readonly property string currentType: ZaloClient.conversationModel.typeFilter
                 readonly property bool hasCurrent: currentType !== "all"
-                color: (typeFilterMenu.opened && root.filterMode === "type") ? ThemeManager.selectedColor
+                color: (root.filterMenuOpen && root.filterMode === "type") ? ThemeManager.selectedColor
                      : (hasCurrent ? Theme.zaloBlueLight
                      : (typeFilterMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor))
 
@@ -754,7 +767,7 @@ Rectangle {
                     onClicked: root.openFilterMenu("type")
                     onContainsMouseChanged: {
                         if (containsMouse) root.openFilterMenu("type");
-                        else typeFilterMenu.scheduleClose();
+                        else root.closeFilterMenuSoon();
                     }
                     ZLazyTip {
                         host: typeFilterMouse
@@ -770,24 +783,6 @@ Rectangle {
                                            ? I18n.t("Phân loại hội thoại: Chỉ hội thoại người lạ", "Conversation filter: Strangers only")
                                            : I18n.t("Phân loại hội thoại", "Filter conversations"))))
                     }
-                }
-
-                SidebarFilterMenus {
-                    id: typeFilterMenu
-                    filterMode: root.filterMode
-                    currentType: typeFilterButton.currentType
-                    triggerHovered: typeFilterMouse.containsMouse || labelFilterMouse.containsMouse
-                    maxWidth: root.menuMaxWidth
-                    maxHeight: Math.max(Theme.dp(120), root.height - Theme.dp(32))
-                    onMarkAllReadRequested: markAllReadDialog.open()
-                    Connections {
-                        target: root
-                        function onWidthChanged(): void { if (typeFilterMenu.opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton); }
-                        function onHeightChanged(): void { if (typeFilterMenu.opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton); }
-                    }
-                    onOpenedChanged: if (opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton)
-                    onWidthChanged: if (opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton)
-                    onHeightChanged: if (opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton)
                 }
             }
         }
@@ -1101,14 +1096,37 @@ Rectangle {
         onBulkExitRequested: convSelection.exit()
     }
 
-    ZConfirmDialog {
-        id: markAllReadDialog
-        objectName: "markAllReadDialog"
-        title: I18n.t("Đánh dấu đã đọc?", "Mark as read?")
-        message: I18n.t("Mọi tin nhắn trong danh sách đang hiển thị sẽ được đánh dấu là đã đọc.",
-                        "All messages in the conversations shown will be marked as read.")
-        okText: I18n.t("Đánh dấu", "Mark")
-        onAccepted: ZaloClient.markAllConversationsRead()
+    Component {
+        id: filterMenuComponent
+        SidebarFilterMenus {
+            id: typeFilterMenu
+            filterMode: root.filterMode
+            currentType: typeFilterButton.currentType
+            triggerHovered: typeFilterMouse.containsMouse || labelFilterMouse.containsMouse
+            maxWidth: root.menuMaxWidth
+            maxHeight: Math.max(Theme.dp(120), root.height - Theme.dp(32))
+            onMarkAllReadRequested: root.openMarkAllRead()
+            Connections {
+                target: root
+                function onWidthChanged(): void { if (typeFilterMenu.opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton); }
+                function onHeightChanged(): void { if (typeFilterMenu.opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton); }
+            }
+            onOpenedChanged: if (opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton)
+            onWidthChanged: if (opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton)
+            onHeightChanged: if (opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton)
+        }
+    }
+
+    Component {
+        id: markAllReadComponent
+        ZConfirmDialog {
+            objectName: "markAllReadDialog"
+            title: I18n.t("Đánh dấu đã đọc?", "Mark as read?")
+            message: I18n.t("Mọi tin nhắn trong danh sách đang hiển thị sẽ được đánh dấu là đã đọc.",
+                            "All messages in the conversations shown will be marked as read.")
+            okText: I18n.t("Đánh dấu", "Mark")
+            onAccepted: ZaloClient.markAllConversationsRead()
+        }
     }
 
     Loader {
