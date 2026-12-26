@@ -648,71 +648,39 @@ T.ApplicationWindow {
         }
     }
 
-    ZSurface {
-        id: undoDeleteBar
-        objectName: "undoDeleteBar"
-        visible: ZaloClient.removal.pendingDeleteConversation !== ""
-        z: 2501
-        anchors.horizontalCenter: mainWindow.contentItem.horizontalCenter
-        anchors.bottom: mainWindow.contentItem.bottom
-        anchors.bottomMargin: Theme.dp(24) + mainWindow.callBarInset + (noticeBox.visible ? noticeBox.height + Theme.dp(8) : 0)
-        width: Math.min(mainWindow.contentItem.width - Theme.dp(32), undoRow.implicitWidth + Theme.dp(24))
+    component UndoBar: ZSurface {
+        id: undoBar
+        required property real room
+        default property alias content: undoBarRow.data
+        width: Math.min(undoBar.room, undoBarRow.implicitWidth + Theme.dp(24))
         height: Theme.dp(44)
         radius: Theme.dp(8)
 
         RowLayout {
-            id: undoRow
-            anchors.fill: parent
+            id: undoBarRow
+            anchors.fill: undoBar
             anchors.leftMargin: Theme.dp(16)
             anchors.rightMargin: Theme.dp(8)
             spacing: Theme.dp(12)
-            ZText {
-                Layout.fillWidth: true
-                text: ZaloClient.removal.pendingDeleteCount > 1
-                      ? I18n.t("Đã xóa %1 hội thoại", "%1 conversations deleted").arg(ZaloClient.removal.pendingDeleteCount)
-                      : I18n.t("Đã xóa hội thoại", "Conversation deleted")
-                elide: Text.ElideRight
-            }
-            ZButton {
-                objectName: "undoDeleteButton"
-                variant: "tonal"
-                text: I18n.t("Hoàn tác", "Undo")
-                onClicked: ZaloClient.removal.undoDeleteConversation()
-            }
         }
     }
 
-    ZSurface {
-        id: undoRecallBar
-        objectName: "undoRecallBar"
-        visible: ZaloClient.removal.pendingRecallMessage !== ""
-        property int secondsLeft: 3
-        Timer {
-            interval: 1000
-            repeat: true
-            running: undoRecallBar.visible && undoRecallBar.secondsLeft > 1
-            onTriggered: undoRecallBar.secondsLeft = undoRecallBar.secondsLeft - 1
-        }
-        Connections {
-            target: ZaloClient.removal
-            function onPendingRecallChanged(): void { undoRecallBar.secondsLeft = 3; }
-        }
+    Column {
+        id: bottomBars
+        readonly property real room: mainWindow.contentItem.width - Theme.dp(32)
         z: 2501
         anchors.horizontalCenter: mainWindow.contentItem.horizontalCenter
         anchors.bottom: mainWindow.contentItem.bottom
         anchors.bottomMargin: Theme.dp(24) + mainWindow.callBarInset
-                              + (undoDeleteBar.visible ? undoDeleteBar.height + Theme.dp(8) : 0)
-                              + (noticeBox.visible ? noticeBox.height + Theme.dp(8) : 0)
-        width: Math.min(mainWindow.contentItem.width - Theme.dp(32), undoRecallRow.implicitWidth + Theme.dp(24))
-        height: Theme.dp(44)
-        radius: Theme.dp(8)
+        spacing: Theme.dp(8)
 
-        RowLayout {
-            id: undoRecallRow
-            anchors.fill: parent
-            anchors.leftMargin: Theme.dp(16)
-            anchors.rightMargin: Theme.dp(8)
-            spacing: Theme.dp(12)
+        UndoBar {
+            id: undoRecallBar
+            objectName: "undoRecallBar"
+            property int secondsLeft: 3
+            room: bottomBars.room
+            anchors.horizontalCenter: bottomBars.horizontalCenter
+            visible: ZaloClient.removal.pendingRecallMessage !== ""
             ZText {
                 Layout.fillWidth: true
                 text: (mainWindow.width < Theme.dp(520) ? I18n.t("%1 giây", "%1 s")
@@ -732,34 +700,61 @@ T.ApplicationWindow {
                 text: I18n.t("Thu hồi ngay", "Recall now")
                 onClicked: ZaloClient.removal.commitPendingRecall()
             }
+            Timer {
+                interval: 1000
+                repeat: true
+                running: undoRecallBar.visible && undoRecallBar.secondsLeft > 1
+                onTriggered: undoRecallBar.secondsLeft = undoRecallBar.secondsLeft - 1
+            }
+            Connections {
+                target: ZaloClient.removal
+                function onPendingRecallChanged(): void { undoRecallBar.secondsLeft = 3; }
+            }
         }
-    }
 
-    ZSurface {
-        id: noticeBox
-        objectName: "noticeBox"
-        visible: false
-        z: 2500
-        anchors.horizontalCenter: mainWindow.contentItem.horizontalCenter
-        anchors.bottom: mainWindow.contentItem.bottom
-        anchors.bottomMargin: Theme.dp(24) + mainWindow.callBarInset
-        width: Math.min(mainWindow.contentItem.width - Theme.dp(32), noticeText.implicitWidth + Theme.dp(32))
-        height: noticeText.implicitHeight + Theme.dp(20)
-        radius: Theme.dp(8)
-
-        ZText {
-            id: noticeText
-            objectName: "noticeText"
-            anchors.centerIn: parent
-            width: Math.min(implicitWidth, noticeBox.width - Theme.dp(32))
-            wrapMode: Text.Wrap
-            horizontalAlignment: Text.AlignHCenter
-            font.pixelSize: Theme.fontSmall
+        UndoBar {
+            objectName: "undoDeleteBar"
+            room: bottomBars.room
+            anchors.horizontalCenter: bottomBars.horizontalCenter
+            visible: ZaloClient.removal.pendingDeleteConversation !== ""
+            ZText {
+                Layout.fillWidth: true
+                text: ZaloClient.removal.pendingDeleteCount > 1
+                      ? I18n.t("Đã xóa %1 hội thoại", "%1 conversations deleted").arg(ZaloClient.removal.pendingDeleteCount)
+                      : I18n.t("Đã xóa hội thoại", "Conversation deleted")
+                elide: Text.ElideRight
+            }
+            ZButton {
+                objectName: "undoDeleteButton"
+                variant: "tonal"
+                text: I18n.t("Hoàn tác", "Undo")
+                onClicked: ZaloClient.removal.undoDeleteConversation()
+            }
         }
-        Timer {
-            id: noticeTimer
-            interval: 4000
-            onTriggered: noticeBox.visible = false
+
+        ZSurface {
+            id: noticeBox
+            objectName: "noticeBox"
+            visible: false
+            anchors.horizontalCenter: bottomBars.horizontalCenter
+            width: Math.min(bottomBars.room, noticeText.implicitWidth + Theme.dp(32))
+            height: noticeText.implicitHeight + Theme.dp(20)
+            radius: Theme.dp(8)
+
+            ZText {
+                id: noticeText
+                objectName: "noticeText"
+                anchors.centerIn: noticeBox
+                width: Math.min(implicitWidth, noticeBox.width - Theme.dp(32))
+                wrapMode: Text.Wrap
+                horizontalAlignment: Text.AlignHCenter
+                font.pixelSize: Theme.fontSmall
+            }
+            Timer {
+                id: noticeTimer
+                interval: 4000
+                onTriggered: noticeBox.visible = false
+            }
         }
     }
 
