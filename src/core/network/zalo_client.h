@@ -805,6 +805,7 @@ signals:
     void conversationStatusChanged();
     void currentConversationBackgroundChanged();
     void callBackgroundAvatarChanged();
+    void fullAvatarChanged(const QString& threadId);
     void userCoverChanged(const QString& userId);
     void groupDescriptionChanged(const QString& groupId);
     void replyTargetChanged();
@@ -1091,6 +1092,10 @@ private:
     QString m_lastCallPhase;
     void syncCallTrayState();
 
+    QString listAvatarOf(const QString& threadId) const;
+    bool knowsFullAvatar(const QString& threadId) const;
+    void rememberFullAvatar(const QString& threadId, const QString& url, const QString& thumb);
+    void requestFullGroupAvatar(const QString& groupId);
     HiddenChats* m_hiddenChats{nullptr};
     QTimer* m_expiryTimer{nullptr};
     Views::QrCodeView* m_myQr{nullptr};

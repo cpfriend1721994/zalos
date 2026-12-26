@@ -93,6 +93,7 @@ signals:
     void membersChanged();
     void sharedChanged();
     void viewerRequested(const QVariant& items, int index);
+    void viewerUpgraded(const QString& shownUrl, const QVariant& items);
 
 private:
     struct Flags {
@@ -119,6 +120,9 @@ private:
     void refreshTtl();
     void refreshHide();
     void refreshGroupDesc();
+    void prefetchAvatar();
+    void upgradeShownAvatar(const QString& threadId);
+    QVariantList avatarItems(const QString& url) const;
     void consumeSectionRequest();
     void updateFlags();
     Flags computeFlags() const;
@@ -127,6 +131,7 @@ private:
     bool m_active{false};
     QString m_detailSection;
     QString m_trackedConvId;
+    QString m_shownThumb;
     Flags m_flags;
     bool m_hidden{false};
     bool m_canHide{false};

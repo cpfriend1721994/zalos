@@ -1461,6 +1461,7 @@ void ZaloClient::applyGroupInfo(const QJsonObject& map) {
         QString avatar = g.value("avt").toString();
         if (avatar.isEmpty()) avatar = g.value("fullAvt").toString();
         m_groups[it.key()] = {g.value("name").toString(), avatar, g.value("totalMember").toInt()};
+        rememberFullAvatar(it.key(), g.value("fullAvt").toString(), avatar);
         QString desc = g.value("desc").toString();
         if (desc.isEmpty()) desc = g.value("gdesc").toString();
         const QString pendingActor = m_pendingDescActors.take(it.key());

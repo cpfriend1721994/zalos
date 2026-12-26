@@ -27,6 +27,11 @@ struct AccountState {
         int memberCount{0};
     };
 
+    struct FullAvatar {
+        QString url;
+        QString thumb;
+    };
+
     struct StrangerRank {
         int rank{0};
         QString title;
@@ -77,7 +82,7 @@ struct AccountState {
     qint64 m_lastTypingSent{0};
     QHash<QString, Profile> m_users;
     QHash<QString, QString> m_userCovers;
-    QHash<QString, QString> m_fullAvatars;
+    QHash<QString, FullAvatar> m_fullAvatars;
     QSet<QString> m_fullAvatarPending;
     QHash<QString, QString> m_groupDescs;
     QHash<QString, QString> m_pendingDescActors;

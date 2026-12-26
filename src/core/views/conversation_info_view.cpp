@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <utility>
 
 #include "models/message_model.h"
 #include "network/group_admin.h"
@@ -42,7 +43,9 @@ void ConversationInfoView::setClient(Network::ZaloClient* client) {
     connect(client, &ZaloClient::currentConversationDetailsChanged, this, [this]() {
         refreshMembers();
         refreshGroupDesc();
+        if (m_active) prefetchAvatar();
     });
+    connect(client, &ZaloClient::fullAvatarChanged, this, &ConversationInfoView::upgradeShownAvatar);
     connect(client, &ZaloClient::groupDescriptionChanged, this, [this](const QString& groupId) {
         if (m_client && groupId == m_client->currentConversationId()) refreshGroupDesc();
     });
@@ -77,6 +80,7 @@ void ConversationInfoView::setActive(bool active) {
     m_active = active;
     emit activeChanged();
     if (!m_active) setDetailSection(QString());
+    else prefetchAvatar();
     refreshMembers();
     refreshShared();
     requestServerShared();
@@ -130,11 +134,28 @@ void ConversationInfoView::openAvatar() {
         if (!m_client->currentConversationIsGroup()) m_client->viewProfile(m_client->currentConversationId());
         return;
     }
-    const QVariantMap item{{QStringLiteral("url"), avatar},
-                           {QStringLiteral("thumb"), avatar},
-                           {QStringLiteral("senderName"), m_client->currentConversationName()},
-                           {QStringLiteral("isVideo"), false}};
-    emit viewerRequested(QVariantList{QVariant(item)}, 0);
+    const QString full = m_client->fullAvatarOf(m_client->currentConversationId());
+    m_shownThumb = full.isEmpty() ? avatar : QString();
+    if (full.isEmpty()) prefetchAvatar();
+    emit viewerRequested(avatarItems(full.isEmpty() ? avatar : full), 0);
+}
+
+QVariantList ConversationInfoView::avatarItems(const QString& url) const {
+    return {QVariantMap{{QStringLiteral("url"), url},
+                        {QStringLiteral("thumb"), m_client->currentConversationAvatar()},
+                        {QStringLiteral("senderName"), m_client->currentConversationName()},
+                        {QStringLiteral("isVideo"), false}}};
+}
+
+void ConversationInfoView::prefetchAvatar() {
+    if (m_client && !m_client->currentConversationAvatar().isEmpty()) m_client->requestFullAvatar(m_client->currentConversationId());
+}
+
+void ConversationInfoView::upgradeShownAvatar(const QString& threadId) {
+    if (!m_client || m_shownThumb.isEmpty() || threadId != m_client->currentConversationId()) return;
+    const QString full = m_client->fullAvatarOf(threadId);
+    const QString shown = std::exchange(m_shownThumb, QString());
+    if (!full.isEmpty() && full != shown) emit viewerUpgraded(shown, avatarItems(full));
 }
 
 void ConversationInfoView::onCurrentConversationChanged() {
@@ -144,7 +165,11 @@ void ConversationInfoView::onCurrentConversationChanged() {
     const QString cid = m_client->currentConversationId();
     const bool switched = cid != m_trackedConvId;
     m_trackedConvId = cid;
-    if (switched) setDetailSection(QString());
+    if (switched) {
+        m_shownThumb.clear();
+        setDetailSection(QString());
+        if (m_active) prefetchAvatar();
+    }
     refreshShared();
     if (switched) requestServerShared();
 }

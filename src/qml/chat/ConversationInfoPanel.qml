@@ -25,6 +25,7 @@ Rectangle {
         client: ZaloClient
         active: root.visible
         onViewerRequested: function(items: var, index: int): void { ImageViewerState.show(items, index); }
+        onViewerUpgraded: function(shownUrl: string, items: var): void { ImageViewerState.replaceShown(shownUrl, items); }
     }
 
     Component {

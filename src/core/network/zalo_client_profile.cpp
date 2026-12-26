@@ -83,27 +83,56 @@ void ZaloClient::noteAccountFlags(const QString& uid, const QJsonObject& profile
     }
 }
 
+QString ZaloClient::listAvatarOf(const QString& threadId) const {
+    return isGroupThread(threadId) ? m_groups.value(threadId).avatar : avatarOf(threadId);
+}
+
+bool ZaloClient::knowsFullAvatar(const QString& threadId) const {
+    const auto it = m_fullAvatars.constFind(threadId);
+    return it != m_fullAvatars.cend() && (it->thumb.isEmpty() || it->thumb == listAvatarOf(threadId));
+}
+
 QString ZaloClient::fullAvatarOf(const QString& userId) const {
-    return m_fullAvatars.value(userId);
+    return knowsFullAvatar(userId) ? m_fullAvatars.value(userId).url : QString();
+}
+
+void ZaloClient::rememberFullAvatar(const QString& threadId, const QString& url, const QString& thumb) {
+    m_fullAvatars.insert(threadId, {UrlPolicy::sanitizeRemoteReference(url.trimmed()), thumb});
+    emit fullAvatarChanged(threadId);
 }
 
 void ZaloClient::requestFullAvatar(const QString& userId) {
     if (userId.isEmpty() || userId == myCloudId() || !m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return;
-    if (m_fullAvatars.contains(userId) || m_fullAvatarPending.contains(userId)) return;
+    if (knowsFullAvatar(userId) || m_fullAvatarPending.contains(userId)) return;
+    if (isGroupThread(userId)) {
+        requestFullGroupAvatar(userId);
+        return;
+    }
     m_fullAvatarPending.insert(userId);
     const quint64 gen = m_logoutGen;
-    m_apiClient->session()->fetchFullAvatar(userId, [this, userId, gen](bool ok, const QJsonValue& data, const QString&, int) {
+    const QString thumb = listAvatarOf(userId);
+    m_apiClient->session()->fetchFullAvatar(userId, [this, userId, thumb, gen](bool ok, const QJsonValue& data, const QString&, int) {
         if (gen != m_logoutGen) return;
         m_fullAvatarPending.remove(userId);
         if (!ok) return;
         const QJsonObject obj = data.toObject();
         QString url = obj.value(QLatin1String("full_avatar")).toString().trimmed();
         if (url.isEmpty()) url = obj.value(QLatin1String("avatar")).toString().trimmed();
-        const QString sanitized = UrlPolicy::sanitizeRemoteReference(url);
-        if (sanitized.isEmpty()) return;
-        m_fullAvatars.insert(userId, sanitized);
+        if (UrlPolicy::sanitizeRemoteReference(url).isEmpty()) return;
+        rememberFullAvatar(userId, url, thumb);
         emit currentConversationBackgroundChanged();
         emit callBackgroundAvatarChanged();
+    });
+}
+
+void ZaloClient::requestFullGroupAvatar(const QString& groupId) {
+    if (listAvatarOf(groupId).isEmpty()) return;
+    m_fullAvatarPending.insert(groupId);
+    const quint64 gen = m_logoutGen;
+    m_apiClient->session()->fetchGroupInfo({groupId}, [this, groupId, gen](bool ok, const QJsonValue& data, const QString&, int) {
+        if (gen != m_logoutGen) return;
+        m_fullAvatarPending.remove(groupId);
+        if (ok) applyGroupInfo(data.toObject().value("gridInfoMap").toObject());
     });
 }
 

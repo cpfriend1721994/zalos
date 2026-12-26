@@ -3,6 +3,7 @@
 #include "media/media_utils.h"
 #include "paint/avatar_item.h"
 #include "views/conversation_info_view.h"
+#include "views/media_views.h"
 #include "models/poll_view.h"
 
 namespace {
@@ -827,6 +828,64 @@ private slots:
         client.trimMemoryForBackground();
         QCOMPARE(client.stickers()->residentInfoCount(), 0);
         QCOMPARE(client.stickers()->info("24").value("url").toString(), QString("https://example.com/24.png"));
+    }
+
+    void testInfoPanelOpensTheOriginalAvatar() {
+        const QString peer = QStringLiteral("u-avatar-peer");
+        const QString group = QStringLiteral("g-avatar-group");
+        const QString thumb = QStringLiteral("https://example.com/s120/peer.jpg");
+        const QString full = QStringLiteral("https://example.com/s240/peer.jpg");
+        const QString groupThumb = QStringLiteral("https://example.com/s120/group.jpg");
+        const QString groupFull = QStringLiteral("https://example.com/s0/group.jpg");
+        bool online = false;
+        const QJsonObject groupInfo{{"name", "Fixture Avatar Group"}, {"totalMember", 3}, {"avt", groupThumb}, {"fullAvt", groupFull}};
+        TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
+            if (online && r.target.contains(QStringLiteral("/api/social/profile/avatar")))
+                return TestSupport::jsonEnvelope(0, QJsonObject{{"full_avatar", full}});
+            if (online && r.target.contains(QStringLiteral("/api/group/getmg-v2")))
+                return TestSupport::jsonEnvelope(0, QJsonObject{{"gridInfoMap", QJsonObject{{group, groupInfo}}}});
+            return TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        client.setUserForTesting(peer, QStringLiteral("Fixture Peer"), thumb);
+        client.selectConversation(peer, QStringLiteral("Fixture Peer"), thumb);
+
+        Zalos::Core::Views::ConversationInfoView view;
+        Zalos::Core::Views::ImageViewerState shown;
+        QSignalSpy viewer(&view, &Zalos::Core::Views::ConversationInfoView::viewerRequested);
+        connect(&view, &Zalos::Core::Views::ConversationInfoView::viewerRequested, &shown, &Zalos::Core::Views::ImageViewerState::show);
+        connect(&view, &Zalos::Core::Views::ConversationInfoView::viewerUpgraded, &shown, &Zalos::Core::Views::ImageViewerState::replaceShown);
+        view.setClient(&client);
+        view.setActive(true);
+        QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/social/profile/avatar")), 1, 5000);
+        QTest::qWait(50);
+
+        online = true;
+        view.openAvatar();
+        QCOMPARE(shown.currentUrl(), thumb);
+        QTRY_COMPARE_WITH_TIMEOUT(shown.currentUrl(), full, 5000);
+        QCOMPARE(viewer.count(), 1);
+        shown.close();
+        view.openAvatar();
+        QCOMPARE(shown.currentUrl(), full);
+        shown.close();
+
+        const QString newThumb = QStringLiteral("https://example.com/s120/peer-new.jpg");
+        client.setUserForTesting(peer, QStringLiteral("Fixture Peer"), newThumb);
+        QVERIFY(client.fullAvatarOf(peer).isEmpty());
+
+        client.setGroupForTesting(group, QStringLiteral("Fixture Avatar Group"), groupThumb);
+        client.selectConversation(group, QStringLiteral("Fixture Avatar Group"), groupThumb);
+        QTRY_COMPARE_WITH_TIMEOUT(client.fullAvatarOf(group), groupFull, 5000);
+        view.openAvatar();
+        QCOMPARE(shown.currentUrl(), groupFull);
+        shown.close();
+        QVERIFY(!shown.isOpen());
+        shown.replaceShown(groupFull, QVariantList{QVariantMap{{"url", thumb}}});
+        QVERIFY(!shown.isOpen());
     }
 
     void testStickerStore() {

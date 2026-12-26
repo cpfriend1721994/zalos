@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Reading Old Messages No Longer Keeps the Processor Busy:** after older messages loaded above the ones you were reading, the window kept redrawing about 60 times a second for up to several minutes, although nothing on it moved. An open chat that nobody touches now draws nothing.
+- **Conversation Info Opens the Original Picture:** clicking the picture of a person or group in the conversation info now shows the original instead of the small, blurry one from the chat list.
 - **Tags Stay in Drafts:** switching chats or restarting Zalos no longer turns the tags in an unsent message into plain text.
 - **Tags Reach the Right Person:** when two people in a group have the same name, deleting one tag no longer moves it to the other person. Changing a tagged name into another name no longer notifies the first person.
 - **Your Private Names Stay Private:** tagging a contact you gave a nickname now writes their own Zalo name in the group. You can still search by the nickname.

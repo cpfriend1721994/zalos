@@ -273,6 +273,7 @@ public:
     Q_INVOKABLE void openDrawing(const QString& blankUrl);
     Q_INVOKABLE void show(const QVariant& list, int start);
     Q_INVOKABLE void showDraft(const QString& url);
+    Q_INVOKABLE void replaceShown(const QString& shownUrl, const QVariant& list);
     Q_INVOKABLE void close();
 
 signals:

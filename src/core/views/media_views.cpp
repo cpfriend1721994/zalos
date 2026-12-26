@@ -276,6 +276,12 @@ void ImageViewerState::showDraft(const QString& url) {
     setDraftUrl(url);
 }
 
+void ImageViewerState::replaceShown(const QString& shownUrl, const QVariant& list) {
+    if (!m_open || m_composing || !m_draftUrl.isEmpty() || m_count != 1 || m_currentUrl != shownUrl) return;
+    m_entries->assign(list);
+    syncCurrent();
+}
+
 void ImageViewerState::close() {
     setDraftUrl(QString());
     setOpen(false);
