@@ -379,6 +379,40 @@ private slots:
         QVERIFY2(colorEmojiPixels > 40, "Twemoji fallback should draw colored emoji pixels");
     }
 
+    void testJoinedEmojiDrawAsOnePicture() {
+        QVERIFY(!ThemeManager::registerEmojiFallbackFont().isEmpty());
+        const auto glyphs = [](const QString& text) {
+            QFont font(QStringLiteral("Noto Sans"));
+            font.setPixelSize(19);
+            QTextLayout layout(text, font);
+            layout.beginLayout();
+            layout.createLine().setLineWidth(600);
+            layout.endLayout();
+            int count = 0;
+            for (const QGlyphRun& run : layout.glyphRuns()) count += int(run.glyphIndexes().size());
+            return count;
+        };
+        const QString kneeling = QStringLiteral("\U0001F9CE\u200D\u2640\uFE0F\u200D\u27A1\uFE0F");
+        const QStringList joined{
+            kneeling,
+            QStringLiteral("\U0001F9CE\u200D\u2640\uFE0F"),
+            QStringLiteral("\U0001F937\u200D\u2640\uFE0F"),
+            QStringLiteral("\U0001F937\U0001F3FD\u200D\u2642\uFE0F"),
+            QStringLiteral("\u2764\uFE0F\u200D\U0001F525"),
+            QStringLiteral("\U0001F3F3\uFE0F\u200D\U0001F308"),
+            QStringLiteral("\U0001F468\u200D\U0001F469\u200D\U0001F467"),
+            QStringLiteral("1\uFE0F\u20E3"),
+            QStringLiteral("\U0001F1FB\U0001F1F3"),
+        };
+        for (const QString& emoji : joined) {
+            QVERIFY2(glyphs(emoji) == 1, qPrintable(QStringLiteral("%1 drew %2 pictures").arg(emoji).arg(glyphs(emoji))));
+        }
+        QCOMPARE(glyphs(kneeling + kneeling + kneeling), 3);
+
+        const QString html = Zalos::Core::Models::MessageModel::linkify(kneeling + QStringLiteral(" oke"), 1.0);
+        QVERIFY2(html.contains(kneeling), qPrintable(html));
+    }
+
     void testDefaultReactionAndInterfaceScale() {
         QSettings settings;
         settings.remove(QStringLiteral("settings/defaultReaction"));
