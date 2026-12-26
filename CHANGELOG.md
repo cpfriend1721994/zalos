@@ -26,12 +26,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Unsent Photos Keep Your Message:** sending photos or files while disconnected, or after a chosen file was moved or deleted, no longer empties the message box. Your text and files stay there, and Zalos tells you why nothing was sent.
 - **Picking a Tag Keeps Your Formatting:** choosing a name from the list no longer clears bold and colored text, and Ctrl+Z can undo it.
 - **Drafts Survive Other Sends:** answering from a notification, sending a wave or resending a failed message no longer clears the draft you were writing in that chat.
-- **Tests on 32-bit Systems:** three tests no longer fail when Zalos is built from source for i686, where the processor rounds numbers a little differently. Calls now use the same timing values there as on 64-bit systems (#103, thanks @Coolllyn).
+- **Tests on 32-bit Systems:** three tests no longer fail when Zalos is built from source for i686, where the processor rounds numbers a little differently. Calls now use the same timing values there as on 64-bit systems (#103).
 
 ### Changed
 
-- **Lighter Windows:** text messages, the rows of the chat list, contacts and group members, menu rows, buttons, switches and check boxes are now drawn directly instead of being built from many small parts. An open chat has about a third fewer parts, so it needs less memory, and message rows are ready in about half the time. They look the same as before. Loading placeholders are also built only while something is loading.
-- **Tidier Inside:** everything Zalos draws itself now shares one base, every message (text, photo, file, card, call) uses the same drawn frame, and the code that receives and sorts messages is split into small steps with their own tests. Nothing looks or works differently; it makes later fixes safer.
+- **Lighter Windows:** text messages, the rows of the chat list, contacts and group members, menu rows, buttons, switches and check boxes are now drawn directly instead of being built from many small parts. An open chat has about a third fewer parts, so it needs less memory, and message rows are ready in about half the time. They look the same as before. Loading placeholders, the typing note, the pinned, reply and scheduled bars, search results, the filter menu and two confirmation windows are now built only when they are shown.
+- **Tidier Inside:** everything Zalos draws itself now shares one base, every message (text, photo, file, card, call) uses the same drawn frame, and the code that starts Zalos, receives and sorts messages, and places calls is split into small steps with their own tests. Nothing looks or works differently; it makes later fixes safer.
 
 ## [1.7.3] - 2026-12-25
 
