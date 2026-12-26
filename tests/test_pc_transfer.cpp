@@ -9,6 +9,7 @@
 #include <QDirIterator>
 #include <QJsonDocument>
 #include <QScopeGuard>
+#include <QtEndian>
 #include "core/offline/pc_backup.h"
 #include "core/network/message_parser.h"
 #include "core/offline/offline_store.h"
@@ -193,6 +194,74 @@ private slots:
         QCOMPARE(imported.first().at(1).toInt(), 1);
         QCOMPARE(target.loadMessages("42").size(), 1);
         QVERIFY(target.loadMessages("43").isEmpty());
+    }
+    void damagedBackupsAreRefused() {
+        QTemporaryDir tmp;
+        DataTransfer::setLanguage(QStringLiteral("en"));
+        ZaloOfflineStore source(tmp.filePath("source.db"));
+        source.bindOwner("7");
+        Zalos::Core::Models::MessageItem item;
+        item.id = "101";
+        item.senderId = "42";
+        item.messageType = "text";
+        item.text = "fixture";
+        item.ts = 1796100000000;
+        QVERIFY(source.saveMessage("42", item));
+        DataTransfer exporter(&source, nullptr);
+        QSignalSpy exported(&exporter, &DataTransfer::exportFinished);
+        const QString path = tmp.filePath("good.zbak");
+        exporter.startExport(path, true, false, false, false, false);
+        QTRY_COMPARE_WITH_TIMEOUT(exported.size(), 1, 10000);
+        QVERIFY(exported.first().at(0).toBool());
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QByteArray good = file.readAll();
+        file.close();
+
+        const qsizetype footer = good.size() - 16;
+        const qsizetype manifest = qFromBigEndian<quint64>(good.constData() + footer);
+        const qsizetype name = 8 + 4;
+        QCOMPARE(good.mid(name, 10), QByteArray("offline.db"));
+        const auto patched = [&good](qsizetype at, const QByteArray& bytes) { return QByteArray(good).replace(at, bytes.size(), bytes); };
+        QByteArray emptied = good.left(8) + good.mid(manifest);
+        qToBigEndian<quint64>(8, emptied.data() + emptied.size() - 16);
+
+        ZaloOfflineStore target(tmp.filePath("target.db"));
+        target.bindOwner("7");
+        DataTransfer importer(&target, nullptr);
+        const auto outcome = [&](const QByteArray& bytes, bool cancel = false) {
+            const QString broken = tmp.filePath("broken.zbak");
+            if (!write(broken, bytes)) return QStringLiteral("cannot write");
+            QSignalSpy imported(&importer, &DataTransfer::importFinished);
+            importer.startImport(broken);
+            if (cancel) importer.cancel();
+            if (!QTest::qWaitFor([&]() { return imported.size() == 1 && !importer.busy(); }, 10000)) return QStringLiteral("no answer");
+            return imported.first().at(0).toBool() ? QStringLiteral("ok") : imported.first().at(3).toString();
+        };
+
+        const QString invalid = QStringLiteral("This file is not a valid Zalos backup.");
+        QCOMPARE(outcome(good.left(20)), invalid);
+        QCOMPARE(outcome(patched(0, "X")), invalid);
+        const QString unsupported = QStringLiteral("The backup file is corrupted or unsupported.");
+        QCOMPARE(outcome(patched(footer + 12, "XXXX")), unsupported);
+        QCOMPARE(outcome(patched(footer + 11, "\x02")), unsupported);
+        QCOMPARE(outcome(patched(footer, QByteArray(8, '\x7f'))), unsupported);
+        QCOMPARE(outcome(patched(footer - 2, "\xff\xff")), QStringLiteral("Backup verification failed."));
+        const QString damaged = QStringLiteral("Backup checksum verification failed.");
+        QCOMPARE(outcome(patched(manifest - 5, "\xff\xff\xff\xff")), damaged);
+        QCOMPARE(outcome(patched(name, "0ffline.db")), damaged);
+        const QString unsafe = QStringLiteral("Backup contains an unsafe path.");
+        QCOMPARE(outcome(patched(name, "../ine.dbx")), unsafe);
+        QCOMPARE(outcome(patched(8, QByteArray(4, '\0'))), unsafe);
+        QCOMPARE(outcome(emptied), QStringLiteral("Backup is missing expected entries."));
+        QCOMPARE(outcome(good, true), QStringLiteral("Import cancelled or account changed."));
+        target.bindOwner("8");
+        QCOMPARE(outcome(good), QStringLiteral("This backup belongs to a different Zalo account."));
+        target.bindOwner("7");
+        QVERIFY(target.loadMessages("42").isEmpty());
+        QCOMPARE(outcome(good), QStringLiteral("ok"));
+        QCOMPARE(target.loadMessages("42").size(), 1);
+        DataTransfer::setLanguage(QStringLiteral("vi"));
     }
     void videoDoesNotUsePlaybackBytesAsThumbnail() {
         QTemporaryDir tmp;

@@ -38,6 +38,7 @@
 #include <array>
 #include <atomic>
 #include <cstring>
+#include <functional>
 #include <memory>
 
 namespace Db = Zalos::Core::Db;
@@ -473,6 +474,131 @@ ReadEntryResult readEntryToDevice(QFile& archive, QIODevice* outDevice, qint64 m
     return res;
 }
 
+struct BackupEntry {
+    qint64 size{0};
+    QByteArray sha256;
+};
+using BackupEntries = QHash<QString, BackupEntry>;
+
+QString jsonText(yyjson_val* value) {
+    return yyjson_is_str(value) ? QString::fromUtf8(yyjson_get_str(value), qsizetype(yyjson_get_len(value))) : QString();
+}
+
+qint64 jsonSize(yyjson_val* value) {
+    if (yyjson_is_sint(value)) return yyjson_get_sint(value);
+    if (yyjson_is_uint(value)) return qint64(yyjson_get_uint(value));
+    if (yyjson_is_real(value)) return qint64(yyjson_get_real(value));
+    return jsonText(value).toLongLong();
+}
+
+BackupEntries backupEntriesOf(yyjson_val* list) {
+    BackupEntries entries;
+    if (!yyjson_is_arr(list)) return entries;
+    yyjson_arr_iter it = yyjson_arr_iter_with(list);
+    while (yyjson_val* entry = yyjson_arr_iter_next(&it)) {
+        if (!yyjson_is_obj(entry)) continue;
+        entries.insert(jsonText(yyjson_obj_get(entry, "path")),
+                       {jsonSize(yyjson_obj_get(entry, "size")),
+                        QByteArray::fromHex(jsonText(yyjson_obj_get(entry, "sha256")).toLatin1())});
+    }
+    return entries;
+}
+
+QString readBackupFooter(QFile& in, qint64* manifestOffset) {
+    const qint64 size = in.size();
+    const QByteArray head = in.read(sizeof(kMagic));
+    if (size < qint64(sizeof(kMagic) + 16) || head.size() != sizeof(kMagic)
+        || std::memcmp(head.constData(), kMagic, sizeof(kMagic)) != 0)
+        return trText("Tệp này không phải định dạng sao lưu hợp lệ của Zalos.", "This file is not a valid Zalos backup.");
+    if (!in.seek(size - 16)) return trText("Không đọc được phần cuối tệp sao lưu.", "Couldn't read backup footer.");
+
+    const QByteArray footer = in.read(16);
+    const QString unsupported = trText("Tệp sao lưu bị hỏng hoặc không đúng phiên bản.", "The backup file is corrupted or unsupported.");
+    if (footer.size() != 16 || std::memcmp(footer.constData() + 12, kFooterMagic, 4) != 0
+        || readU32be(footer.constData() + 8) != kFormatVersion)
+        return unsupported;
+    const quint64 offset = readU64be(footer.constData());
+    if (offset < sizeof(kMagic) || qint64(offset) >= size - 16) return unsupported;
+    *manifestOffset = qint64(offset);
+    return {};
+}
+
+QString readBackupManifest(QFile& in, qint64 offset, const QString& scratchPath, const QString& accountHash,
+                           const std::atomic<bool>& cancelled, BackupEntries* entries) {
+    QFile file(scratchPath);
+    if (!file.open(QIODevice::ReadWrite | QIODevice::Truncate) || !in.seek(offset))
+        return trText("Không đọc được bảng mô tả sao lưu.", "Couldn't read backup manifest.");
+    const ReadEntryResult entry = readEntryToDevice(in, &file, 32 * 1024 * 1024, cancelled);
+    file.seek(0);
+    const QByteArray raw = file.readAll();
+    file.close();
+
+    yyjson_doc* doc = yyjson_read(raw.constData(), size_t(raw.size()), 0);
+    const auto freeDoc = qScopeGuard([doc]() { yyjson_doc_free(doc); });
+    yyjson_val* root = doc ? yyjson_doc_get_root(doc) : nullptr;
+    if (!entry.ok || entry.path != QLatin1String("manifest.json") || !yyjson_is_obj(root)
+        || int(yyjson_get_num(yyjson_obj_get(root, "formatVersion"))) != int(kFormatVersion))
+        return trText("Tệp sao lưu bị hỏng (sai kiểm tra toàn vẹn).", "Backup verification failed.");
+    if (jsonText(yyjson_obj_get(root, "accountHash")) != accountHash)
+        return trText("Bản sao lưu này thuộc tài khoản Zalo khác.", "This backup belongs to a different Zalo account.");
+    *entries = backupEntriesOf(yyjson_obj_get(root, "entries"));
+    return {};
+}
+
+QString extractBackupEntry(QFile& in, const QDir& dir, const BackupEntries& entries, const std::atomic<bool>& cancelled,
+                           qint64* budget) {
+    const QString cancelText = trText("Đã hủy nhập dữ liệu.", "Import cancelled.");
+    if (cancelled.load()) return cancelText;
+    const qint64 start = in.pos();
+    const QByteArray nameLength = in.read(4);
+    if (nameLength.size() != 4) return trText("Tệp sao lưu bị cắt cụt.", "Backup file is truncated.");
+    const quint32 length = readU32be(nameLength.constData());
+    const QString path = length > 0 && length <= 65535 ? QString::fromUtf8(in.read(length)) : QString();
+    if (!isSafeRelativePath(path))
+        return trText("Tệp sao lưu chứa đường dẫn không hợp lệ.", "Backup contains an unsafe path.");
+    in.seek(start);
+
+    const QString target = dir.filePath(path);
+    QDir().mkpath(QFileInfo(target).absolutePath());
+    QFile file(target);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        return trText("Không ghi được tệp giải nén tạm.", "Couldn't write extracted file.");
+    const ReadEntryResult read = readEntryToDevice(in, &file, std::max<qint64>(1, *budget), cancelled);
+    file.close();
+    *budget -= qint64(read.rawSize);
+    const auto expected = entries.constFind(read.path);
+    if (read.ok && expected != entries.cend() && qint64(read.rawSize) == expected->size && read.actualSha == expected->sha256) return {};
+
+    QFile::remove(target);
+    return read.error == QLatin1String("cancelled")
+        ? cancelText
+        : trText("Kiểm tra toàn vẹn tệp sao lưu thất bại.", "Backup checksum verification failed.");
+}
+
+QString unpackBackup(const QString& path, const QDir& dir, const QString& accountHash, const std::atomic<bool>& cancelled,
+                     const std::function<void(qreal)>& report) {
+    QFile in(path);
+    if (!in.open(QIODevice::ReadOnly)) return trText("Không mở được tệp sao lưu.", "Couldn't open backup file.");
+    qint64 manifestOffset = 0;
+    QString error = readBackupFooter(in, &manifestOffset);
+    if (!error.isEmpty()) return error;
+    BackupEntries entries;
+    error = readBackupManifest(in, manifestOffset, dir.filePath(QStringLiteral("manifest.json")), accountHash, cancelled, &entries);
+    if (!error.isEmpty()) return error;
+    if (!in.seek(sizeof(kMagic))) return trText("Không đọc lại được đầu tệp sao lưu.", "Couldn't rewind backup file.");
+
+    qint64 budget = std::min<qint64>(qint64(32) << 30, std::max<qint64>(qint64(512) << 20, in.size() * 8));
+    qsizetype extracted = 0;
+    while (in.pos() < manifestOffset) {
+        error = extractBackupEntry(in, dir, entries, cancelled, &budget);
+        if (!error.isEmpty()) return error;
+        ++extracted;
+        if (!entries.isEmpty()) report(kExtractShare * qreal(extracted) / qreal(entries.size()));
+    }
+    if (extracted != entries.size()) return trText("Bản sao lưu thiếu tệp dữ liệu.", "Backup is missing expected entries.");
+    return {};
+}
+
 }
 
 DataTransfer::DataTransfer(ZaloOfflineStore* offlineStore, MediaArchive* mediaArchive, QObject* parent)
@@ -900,159 +1026,8 @@ void DataTransfer::importArchive(const QString& resolved, const QString& accHash
             if (!ok) failMsg = trText("Không nhập được bản sao lưu Zalo PC. Kiểm tra tệp, tài khoản và mã khóa rồi thử lại.",
                                       "Cannot import Zalo PC backup. Check the file, account and PC key, then try again.");
         } else {
-        QFile in(resolved);
-        if (!in.open(QIODevice::ReadOnly)) {
-            failMsg = trText("Không mở được tệp sao lưu.", "Couldn't open backup file.");
-        } else {
-            const qint64 fSize = in.size();
-            const QByteArray head = in.read(sizeof(kMagic));
-            if (fSize < qint64(sizeof(kMagic) + 16) || head.size() != sizeof(kMagic)
-                || std::memcmp(head.constData(), kMagic, sizeof(kMagic)) != 0) {
-                failMsg = trText("Tệp này không phải định dạng sao lưu hợp lệ của Zalos.",
-                                 "This file is not a valid Zalos backup.");
-            } else if (!in.seek(fSize - 16)) {
-                failMsg = trText("Không đọc được phần cuối tệp sao lưu.", "Couldn't read backup footer.");
-            } else {
-                const QByteArray footer = in.read(16);
-                const quint64 manifestOffset = readU64be(footer.constData());
-                const quint32 footerVer = readU32be(footer.constData() + 8);
-                if (footer.size() != 16 || std::memcmp(footer.constData() + 12, kFooterMagic, 4) != 0
-                    || footerVer != kFormatVersion || manifestOffset < sizeof(kMagic)
-                    || qint64(manifestOffset) >= fSize - 16) {
-                    failMsg = trText("Tệp sao lưu bị hỏng hoặc không đúng phiên bản.",
-                                     "The backup file is corrupted or unsupported.");
-                } else {
-                    const QString manifestPath = tempDir->filePath(QStringLiteral("manifest.json"));
-                    QFile manifestFile(manifestPath);
-                    if (!manifestFile.open(QIODevice::ReadWrite | QIODevice::Truncate)
-                        || !in.seek(qint64(manifestOffset))) {
-                        failMsg = trText("Không đọc được bảng mô tả sao lưu.", "Couldn't read backup manifest.");
-                    } else {
-                        const ReadEntryResult mr = readEntryToDevice(
-                            in, &manifestFile, 32 * 1024 * 1024, *cancelFlag);
-                        manifestFile.seek(0);
-                        const QByteArray manifestRaw = manifestFile.readAll();
-                        manifestFile.close();
-                        yyjson_doc* mDoc = yyjson_read(manifestRaw.constData(), size_t(manifestRaw.size()), 0);
-                        const auto mDocGuard = qScopeGuard([&] { yyjson_doc_free(mDoc); });
-                        yyjson_val* mRoot = mDoc ? yyjson_doc_get_root(mDoc) : nullptr;
-                        yyjson_val* fvVal = yyjson_is_obj(mRoot) ? yyjson_obj_get(mRoot, "formatVersion") : nullptr;
-                        const int fmtVer = yyjson_is_int(fvVal) ? int(yyjson_get_sint(fvVal))
-                            : (yyjson_is_real(fvVal) ? int(yyjson_get_real(fvVal)) : 0);
-                        yyjson_val* accVal = yyjson_is_obj(mRoot) ? yyjson_obj_get(mRoot, "accountHash") : nullptr;
-                        const QString manifestAccHash = yyjson_is_str(accVal)
-                            ? QString::fromUtf8(yyjson_get_str(accVal), qsizetype(yyjson_get_len(accVal)))
-                            : QString();
-                        if (!mr.ok || mr.path != QLatin1String("manifest.json") || !yyjson_is_obj(mRoot)
-                            || fmtVer != int(kFormatVersion)) {
-                            failMsg = trText("Tệp sao lưu bị hỏng (sai kiểm tra toàn vẹn).",
-                                             "Backup verification failed.");
-                        } else if (manifestAccHash != accHash) {
-                            failMsg = trText("Bản sao lưu này thuộc tài khoản Zalo khác.",
-                                             "This backup belongs to a different Zalo account.");
-                        } else {
-                            QHash<QString, std::pair<qint64, QByteArray>> expectedEntries;
-                            yyjson_val* arr = yyjson_obj_get(mRoot, "entries");
-                            if (yyjson_is_arr(arr)) {
-                                yyjson_arr_iter it = yyjson_arr_iter_with(arr);
-                                while (yyjson_val* eo = yyjson_arr_iter_next(&it)) {
-                                    if (!yyjson_is_obj(eo)) continue;
-                                    yyjson_val* pathVal = yyjson_obj_get(eo, "path");
-                                    yyjson_val* sizeVal = yyjson_obj_get(eo, "size");
-                                    yyjson_val* shaVal = yyjson_obj_get(eo, "sha256");
-                                    const QString p = yyjson_is_str(pathVal)
-                                        ? QString::fromUtf8(yyjson_get_str(pathVal), qsizetype(yyjson_get_len(pathVal)))
-                                        : QString();
-                                    qint64 sz = 0;
-                                    if (yyjson_is_sint(sizeVal)) sz = yyjson_get_sint(sizeVal);
-                                    else if (yyjson_is_uint(sizeVal)) sz = qint64(yyjson_get_uint(sizeVal));
-                                    else if (yyjson_is_real(sizeVal)) sz = qint64(yyjson_get_real(sizeVal));
-                                    else if (yyjson_is_str(sizeVal)) {
-                                        sz = QByteArray::fromRawData(yyjson_get_str(sizeVal),
-                                                                     qsizetype(yyjson_get_len(sizeVal))).toLongLong();
-                                    }
-                                    const QByteArray sha = yyjson_is_str(shaVal)
-                                        ? QByteArray::fromHex(QByteArray::fromRawData(yyjson_get_str(shaVal),
-                                                                                      qsizetype(yyjson_get_len(shaVal))))
-                                        : QByteArray();
-                                    expectedEntries.insert(p, {sz, sha});
-                                }
-                            }
-                            if (!in.seek(sizeof(kMagic))) {
-                                failMsg = trText("Không đọc lại được đầu tệp sao lưu.", "Couldn't rewind backup file.");
-                            } else {
-                                int extractedCount = 0;
-                                bool failed = false;
-                                const qint64 extractBudget = std::min<qint64>(qint64(32) << 30,
-                                                                              std::max<qint64>(qint64(512) << 20, fSize * 8));
-                                qint64 extractedBytes = 0;
-                                while (in.pos() < qint64(manifestOffset)) {
-                                    if (cancelFlag->load()) {
-                                        failMsg = trText("Đã hủy nhập dữ liệu.", "Import cancelled.");
-                                        failed = true;
-                                        break;
-                                    }
-                                    QByteArray peekLen = in.read(4);
-                                    if (peekLen.size() != 4) {
-                                        failMsg = trText("Tệp sao lưu bị cắt cụt.", "Backup file is truncated.");
-                                        failed = true;
-                                        break;
-                                    }
-                                    const quint32 nLen = readU32be(peekLen.constData());
-                                    if (nLen == 0 || nLen > 65535) {
-                                        failMsg = trText("Tệp sao lưu chứa đường dẫn không hợp lệ.",
-                                                         "Backup contains an unsafe path.");
-                                        failed = true;
-                                        break;
-                                    }
-                                    const QString entryPath = QString::fromUtf8(in.read(nLen));
-                                    in.seek(in.pos() - 4 - qint64(nLen));
-                                    if (!isSafeRelativePath(entryPath)) {
-                                        failMsg = trText("Tệp sao lưu chứa đường dẫn không hợp lệ.",
-                                                         "Backup contains an unsafe path.");
-                                        failed = true;
-                                        break;
-                                    }
-                                    const QString dst = tempDir->filePath(entryPath);
-                                    QDir().mkpath(QFileInfo(dst).absolutePath());
-                                    QFile outFile(dst);
-                                    if (!outFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-                                        failMsg = trText("Không ghi được tệp giải nén tạm.",
-                                                         "Couldn't write extracted file.");
-                                        failed = true;
-                                        break;
-                                    }
-                                    const ReadEntryResult er = readEntryToDevice(
-                                        in, &outFile, std::max<qint64>(1, extractBudget - extractedBytes), *cancelFlag);
-                                    outFile.close();
-                                    extractedBytes += qint64(er.rawSize);
-                                    if (!er.ok || !expectedEntries.contains(er.path)
-                                        || qint64(er.rawSize) != expectedEntries.value(er.path).first
-                                        || er.actualSha != expectedEntries.value(er.path).second) {
-                                        QFile::remove(dst);
-                                        failMsg = er.error == QLatin1String("cancelled")
-                                                      ? trText("Đã hủy nhập dữ liệu.", "Import cancelled.")
-                                                      : trText("Kiểm tra toàn vẹn tệp sao lưu thất bại.",
-                                                               "Backup checksum verification failed.");
-                                        failed = true;
-                                        break;
-                                    }
-                                    ++extractedCount;
-                                    if (!expectedEntries.isEmpty())
-                                        report(kExtractShare * qreal(extractedCount) / qreal(expectedEntries.size()));
-                                }
-                                if (!failed && extractedCount != expectedEntries.size()) {
-                                    failMsg = trText("Bản sao lưu thiếu tệp dữ liệu.", "Backup is missing expected entries.");
-                                } else if (!failed) {
-                                    ok = true;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            in.close();
-        }
+            failMsg = unpackBackup(resolved, QDir(tempDir->path()), accHash, *cancelFlag, report);
+            ok = failMsg.isEmpty();
         }
 
         ImportOutcome outcome;
