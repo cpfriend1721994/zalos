@@ -472,6 +472,18 @@ void wireComposerColors(Zalos::Core::Network::ZaloClient* zaloClient, Zalos::Cor
     apply();
 }
 
+void forceQuitWindows(const QQmlApplicationEngine& engine) {
+    for (QObject* obj : engine.rootObjects()) {
+        if (obj) obj->setProperty("forceQuit", true);
+    }
+}
+
+void endCalls(Zalos::Core::Network::ZaloClient* zaloClient) {
+    if (!zaloClient->calls()) return;
+    zaloClient->calls()->hangup();
+    zaloClient->calls()->shutdown();
+}
+
 void wireRootObject(QObject* obj, Zalos::Core::Platform::SystemTrayController* trayController,
                     Zalos::Core::Network::ZaloClient* zaloClient, Zalos::Core::Platform::SingleInstance& singleInstance) {
     QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::toggleWindowRequested,
@@ -486,10 +498,7 @@ void wireRootObject(QObject* obj, Zalos::Core::Platform::SystemTrayController* t
     QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::quitRequested,
                      obj, [obj, zaloClient, trayController]() {
         obj->setProperty("forceQuit", true);
-        if (zaloClient->calls()) {
-            zaloClient->calls()->hangup();
-            zaloClient->calls()->shutdown();
-        }
+        endCalls(zaloClient);
         trayController->shutdown();
         QGuiApplication::quit();
     });
@@ -516,13 +525,8 @@ QStringList restartArguments() {
 void restartApplication(QQmlApplicationEngine& engine, Zalos::Core::Platform::SingleInstance& singleInstance,
                         const QProcessEnvironment& launchEnvironment, Zalos::Core::Network::ZaloClient* zaloClient,
                         Zalos::Core::Platform::SystemTrayController* trayController) {
-    for (QObject* obj : engine.rootObjects()) {
-        if (obj) obj->setProperty("forceQuit", true);
-    }
-    if (zaloClient->calls()) {
-        zaloClient->calls()->hangup();
-        zaloClient->calls()->shutdown();
-    }
+    forceQuitWindows(engine);
+    endCalls(zaloClient);
     trayController->shutdown();
     zaloClient->removal()->finishPending(kQuitReplyWaitMs);
     const QString trustedAppImage = Zalos::Core::Fs::FileUtils::trustedAppImagePath();
@@ -673,28 +677,7 @@ void setupWindowLifecycle(QQuickWindow* window, QQmlApplicationEngine& engine, Z
     });
 }
 
-}
-
-int main(int argc, char* argv[]) {
-    Zalos::Core::configureAllocator();
-    QElapsedTimer startupClock;
-    startupClock.start();
-    const QProcessEnvironment launchEnvironment = QProcessEnvironment::systemEnvironment();
-    ::umask(077);
-#ifdef __linux__
-    constexpr int kPrSetMemoryMerge = 67;
-    ::prctl(kPrSetMemoryMerge, 1, 0, 0, 0);
-#endif
-
-    configureBundledQtEnv();
-    keepPrecompiledQml();
-    QCoreApplication::setOrganizationName("Zalos");
-    QCoreApplication::setApplicationName("Zalos");
-    migrateLegacySettings();
-    if (qEnvironmentVariableIsSet("ZALOS_OWN_SCALE_FACTOR")) {
-        qunsetenv("QT_SCALE_FACTOR");
-        qunsetenv("ZALOS_OWN_SCALE_FACTOR");
-    }
+std::optional<int> runCommandLineTool(int& argc, char* argv[]) {
     for (int i = 1; i < argc; ++i) {
         if (QByteArray(argv[i]) != "--check-deps") continue;
         if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");
@@ -710,37 +693,35 @@ int main(int argc, char* argv[]) {
         if (QByteArray(argv[i]) != "--probe-vulkan") continue;
         return Zalos::Core::Platform::VulkanProbe::runCli(i + 1 < argc ? argv[i + 1] : "");
     }
-    if (qEnvironmentVariableIsEmpty("QT_QUICK_FLICKABLE_WHEEL_DECELERATION")) {
-        qputenv("QT_QUICK_FLICKABLE_WHEEL_DECELERATION", "5000");
-    }
-    Zalos::Core::configureJsHeapLimit();
+    return std::nullopt;
+}
+
+bool staysOnTerminal(int argc, char* argv[]) {
     bool foregroundRun = qEnvironmentVariableIsSet("ZALOS_DEBUG");
     for (int i = 1; i < argc && !foregroundRun; ++i) {
         const QByteArray a(argv[i]);
         foregroundRun = a == "--debug" || a == "--test-gui" || a.startsWith("--screenshot")
                         || a == "-h" || a == "--help" || a == "--version" || a == "-v";
     }
-    if (!foregroundRun) {
-        const QString logDir = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath("logs");
-        QDir().mkpath(logDir);
-        const QString logFile = QDir(logDir).filePath("zalos.log");
-        if (QFileInfo(logFile).size() > 2 * 1024 * 1024) {
-            const QString backup = logFile + QStringLiteral(".1");
-            QFile::remove(backup);
-            QFile::rename(logFile, backup);
-        }
-        const QByteArray logPath = logFile.toLocal8Bit();
-        if (std::freopen(logPath.constData(), "a", stdout)) std::setvbuf(stdout, nullptr, _IOLBF, 0);
-        if (std::freopen(logPath.constData(), "a", stderr)) std::setvbuf(stderr, nullptr, _IOLBF, 0);
-        QFile::setPermissions(logFile, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    return foregroundRun;
+}
+
+void sendOutputToLogFile() {
+    const QString logDir = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath("logs");
+    QDir().mkpath(logDir);
+    const QString logFile = QDir(logDir).filePath("zalos.log");
+    if (QFileInfo(logFile).size() > 2 * 1024 * 1024) {
+        const QString backup = logFile + QStringLiteral(".1");
+        QFile::remove(backup);
+        QFile::rename(logFile, backup);
     }
+    const QByteArray logPath = logFile.toLocal8Bit();
+    if (std::freopen(logPath.constData(), "a", stdout)) std::setvbuf(stdout, nullptr, _IOLBF, 0);
+    if (std::freopen(logPath.constData(), "a", stderr)) std::setvbuf(stderr, nullptr, _IOLBF, 0);
+    QFile::setPermissions(logFile, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+}
 
-    if (qEnvironmentVariableIsEmpty("QT_MESSAGE_PATTERN")) {
-        qputenv("QT_MESSAGE_PATTERN", "[%{time hh:mm:ss.zzz}] %{if-category}%{category}: %{endif}%{message}");
-    }
-
-    Zalos::Core::Platform::WindowFrame::applyPlatform();
-
+Zalos::Core::Platform::RenderProfile chooseRenderer() {
     using Zalos::Core::Platform::RenderProfile;
     const QByteArray userRhiBackend = qgetenv("QSG_RHI_BACKEND");
     const QByteArray userQuickBackend = qgetenv("QT_QUICK_BACKEND");
@@ -767,13 +748,10 @@ int main(int argc, char* argv[]) {
         Zalos::Core::Platform::RenderGuard::armRenderCrashMarker(Zalos::Core::Platform::RenderGuard::crashMarkerPath(),
                                                                  renderProfile.backend);
     }
+    return renderProfile;
+}
 
-    configureInputMethod();
-    setupMinimalPluginPath();
-
-    QGuiApplication app(argc, argv);
-    QNetworkProxyFactory::setUseSystemConfiguration(true);
-    QImageReader::setAllocationLimit(64);
+void describeApplication(QGuiApplication& app) {
     app.setApplicationName("Zalos");
     app.setOrganizationName("Zalos");
     app.setApplicationVersion(QStringLiteral(ZALOS_APP_VERSION));
@@ -782,13 +760,21 @@ int main(int argc, char* argv[]) {
                                : QStringLiteral("zalos"));
     app.setWindowIcon(QIcon(":/Zalos/assets/icons/zalos.svg"));
     QPixmapCache::setCacheLimit(4096);
-    Zalos::Core::Platform::WheelBoost::applyWheelScrollLines(app.styleHints());
-    Zalos::Core::Platform::WheelBoost wheelBoost;
-    Zalos::Core::Platform::MiddleAutoScroll middleAutoScroll;
-    Zalos::Core::Platform::InputActivity inputActivity;
-    Zalos::Core::Platform::SwipeBack swipeBack;
-    Zalos::Core::Platform::WheelZoom wheelZoom;
+}
 
+struct LaunchOptions {
+    bool testGui{false};
+    bool startHidden{false};
+    bool autostarted{false};
+    std::optional<QString> tab;
+    std::optional<QString> screenshotPath;
+    int screenshotDelayMs{0};
+    QStringList urls;
+
+    bool diagnostic() const { return testGui || screenshotPath.has_value(); }
+};
+
+LaunchOptions readLaunchOptions(const QCoreApplication& app) {
     QCommandLineParser parser;
     parser.setApplicationDescription("Zalos - Native Qt6 (C++/QML) messaging client for Zalo on Linux");
     parser.addHelpOption();
@@ -811,19 +797,110 @@ int main(int argc, char* argv[]) {
     parser.addOption(forceSyncV2Option);
     parser.addPositionalArgument("url", "zalo:// or zalo.me link to open.", "[url...]");
     parser.process(app);
-    QStringList launchUrls;
+
+    LaunchOptions options;
     for (const QString& arg : parser.positionalArguments()) {
-        if (Zalos::Core::Network::DeepLink::isLaunchUrl(arg)) launchUrls << arg;
+        if (Zalos::Core::Network::DeepLink::isLaunchUrl(arg)) options.urls << arg;
+    }
+    options.testGui = parser.isSet(testGuiOption);
+    options.startHidden = parser.isSet(hiddenOption);
+    options.autostarted = parser.isSet(autostartOption);
+    if (parser.isSet(tabOption)) options.tab = parser.value(tabOption);
+    if (parser.isSet(screenshotOption)) options.screenshotPath = parser.value(screenshotOption);
+    options.screenshotDelayMs = parser.value(screenshotDelayOption).toInt();
+    return options;
+}
+
+void addQmlSources(QQmlApplicationEngine& engine) {
+    engine.addImageProvider("avatar", new Zalos::Core::Platform::AvatarImageProvider);
+    engine.addImageProvider("cover", new Zalos::Core::Platform::AvatarImageProvider(false));
+    engine.addImageProvider("media", new Zalos::Core::Platform::AvatarImageProvider(false));
+    engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+    engine.addImageProvider("qr", new Zalos::Core::Platform::QrImageProvider);
+    engine.addImportPath("qrc:/");
+    engine.addImportPath("qrc:/qt/qml");
+}
+
+void syncUiScale(Zalos::Core::Network::ZaloClient* zaloClient, Zalos::Core::Platform::ThemeManager* themeManager) {
+    themeManager->setInterfaceScalePercent(zaloClient->settings()->interfaceScale());
+    zaloClient->messageModel()->setUiScale(themeManager->uiScale());
+    QObject::connect(themeManager, &Zalos::Core::Platform::ThemeManager::uiScaleChanged, zaloClient,
+                     [zaloClient, themeManager]() {
+        zaloClient->messageModel()->setUiScale(themeManager->uiScale());
+    });
+}
+
+void openInitialTab(Zalos::Core::Network::ZaloClient* zaloClient, const QString& tab) {
+    zaloClient->setCurrentNavigationTab(tab);
+    if (tab == "contacts") zaloClient->contactModel()->setCategoryFilter("friends");
+}
+
+void scheduleScreenshot(QCoreApplication& app, const QQmlApplicationEngine& engine, const LaunchOptions& options) {
+    QTimer::singleShot(options.screenshotDelayMs, &app, [&engine, path = *options.screenshotPath]() {
+        for (QObject* obj : engine.rootObjects()) {
+            if (auto* window = qobject_cast<QQuickWindow*>(obj)) window->grabWindow().save(path);
+        }
+        QGuiApplication::quit();
+    });
+}
+
+}
+
+int main(int argc, char* argv[]) {
+    Zalos::Core::configureAllocator();
+    QElapsedTimer startupClock;
+    startupClock.start();
+    const QProcessEnvironment launchEnvironment = QProcessEnvironment::systemEnvironment();
+    ::umask(077);
+#ifdef __linux__
+    constexpr int kPrSetMemoryMerge = 67;
+    ::prctl(kPrSetMemoryMerge, 1, 0, 0, 0);
+#endif
+
+    configureBundledQtEnv();
+    keepPrecompiledQml();
+    QCoreApplication::setOrganizationName("Zalos");
+    QCoreApplication::setApplicationName("Zalos");
+    migrateLegacySettings();
+    if (qEnvironmentVariableIsSet("ZALOS_OWN_SCALE_FACTOR")) {
+        qunsetenv("QT_SCALE_FACTOR");
+        qunsetenv("ZALOS_OWN_SCALE_FACTOR");
+    }
+    if (const std::optional<int> exitCode = runCommandLineTool(argc, argv)) return *exitCode;
+    if (qEnvironmentVariableIsEmpty("QT_QUICK_FLICKABLE_WHEEL_DECELERATION")) {
+        qputenv("QT_QUICK_FLICKABLE_WHEEL_DECELERATION", "5000");
+    }
+    Zalos::Core::configureJsHeapLimit();
+    if (!staysOnTerminal(argc, argv)) sendOutputToLogFile();
+
+    if (qEnvironmentVariableIsEmpty("QT_MESSAGE_PATTERN")) {
+        qputenv("QT_MESSAGE_PATTERN", "[%{time hh:mm:ss.zzz}] %{if-category}%{category}: %{endif}%{message}");
     }
 
-    if (parser.isSet(testGuiOption)) {
-        QTimer::singleShot(1000, &app, &QGuiApplication::quit);
-    }
+    Zalos::Core::Platform::WindowFrame::applyPlatform();
+
+    const Zalos::Core::Platform::RenderProfile renderProfile = chooseRenderer();
+
+    configureInputMethod();
+    setupMinimalPluginPath();
+
+    QGuiApplication app(argc, argv);
+    QNetworkProxyFactory::setUseSystemConfiguration(true);
+    QImageReader::setAllocationLimit(64);
+    describeApplication(app);
+    Zalos::Core::Platform::WheelBoost::applyWheelScrollLines(app.styleHints());
+    Zalos::Core::Platform::WheelBoost wheelBoost;
+    Zalos::Core::Platform::MiddleAutoScroll middleAutoScroll;
+    Zalos::Core::Platform::InputActivity inputActivity;
+    Zalos::Core::Platform::SwipeBack swipeBack;
+    Zalos::Core::Platform::WheelZoom wheelZoom;
+
+    const LaunchOptions options = readLaunchOptions(app);
+    if (options.testGui) QTimer::singleShot(1000, &app, &QGuiApplication::quit);
 
     Zalos::Core::Platform::SingleInstance singleInstance(Zalos::Core::Platform::SingleInstance::defaultId());
-    const bool diagnosticRun = parser.isSet(testGuiOption) || parser.isSet(screenshotOption);
-    if (!diagnosticRun && qEnvironmentVariable("ZALOS_ALLOW_MULTIPLE") != QLatin1String("1")
-        && !singleInstance.start(launchUrls)) {
+    if (!options.diagnostic() && qEnvironmentVariable("ZALOS_ALLOW_MULTIPLE") != QLatin1String("1")
+        && !singleInstance.start(options.urls)) {
         std::cout << "Zalos đang chạy: đã chuyển tới cửa sổ hiện có." << std::endl;
         return 0;
     }
@@ -834,32 +911,20 @@ int main(int argc, char* argv[]) {
     auto* zaloClient = zaloClientOwner.get();
     QObject::connect(&inputActivity, &Zalos::Core::Platform::InputActivity::activity, zaloClient,
                      &Zalos::Core::Network::ZaloClient::userInputReceived);
-    themeManager->setInterfaceScalePercent(zaloClient->settings()->interfaceScale());
-    zaloClient->messageModel()->setUiScale(themeManager->uiScale());
-    QObject::connect(themeManager, &Zalos::Core::Platform::ThemeManager::uiScaleChanged, zaloClient,
-                     [zaloClient, themeManager]() {
-        zaloClient->messageModel()->setUiScale(themeManager->uiScale());
-    });
+    syncUiScale(zaloClient, themeManager);
     auto trayController = new Zalos::Core::Platform::SystemTrayController(&app);
     trayController->seedAvailabilitySync();
     QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::availabilityChanged, zaloClient,
                      &Zalos::Core::Network::ZaloClient::trayAvailableChanged);
     zaloClient->setLaunchHidden(zaloClient->trayAvailable()
-                                && (parser.isSet(hiddenOption)
-                                    || (parser.isSet(autostartOption) && zaloClient->settings()->startHiddenInTray())));
+                                && (options.startHidden
+                                    || (options.autostarted && zaloClient->settings()->startHiddenInTray())));
     zaloClient->storage()->setAvatarMemoryCleaner([]() { Zalos::Core::Platform::AvatarImageProvider::clearMemCache(); });
 
     wireTrayController(trayController, zaloClient, themeManager);
     wireComposerColors(zaloClient, themeManager);
 
-    if (parser.isSet(tabOption)) {
-        const QString tab = parser.value(tabOption);
-        zaloClient->setCurrentNavigationTab(tab);
-        if (tab == "contacts") {
-            zaloClient->contactModel()->setCategoryFilter("friends");
-        }
-    }
-
+    if (options.tab) openInitialTab(zaloClient, *options.tab);
     if (qEnvironmentVariable("ZALOS_TEXT_RENDERING").toLower() != "qt") {
         QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
     }
@@ -867,13 +932,7 @@ int main(int argc, char* argv[]) {
     Zalos::Core::Network::GuardedNetworkAccessManagerFactory guardedNetworkFactory;
     QQmlApplicationEngine engine;
     engine.setNetworkAccessManagerFactory(&guardedNetworkFactory);
-    engine.addImageProvider("avatar", new Zalos::Core::Platform::AvatarImageProvider);
-    engine.addImageProvider("cover", new Zalos::Core::Platform::AvatarImageProvider(false));
-    engine.addImageProvider("media", new Zalos::Core::Platform::AvatarImageProvider(false));
-    engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
-    engine.addImageProvider("qr", new Zalos::Core::Platform::QrImageProvider);
-    engine.addImportPath("qrc:/");
-    engine.addImportPath("qrc:/qt/qml");
+    addQmlSources(engine);
 
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreated,
                      &app, [trayController, zaloClient, &singleInstance](QObject* obj, const QUrl& objUrl) {
@@ -886,16 +945,11 @@ int main(int argc, char* argv[]) {
     }, Qt::QueuedConnection);
 
     engine.loadFromModule("Zalos", "Main");
-    for (const QString& url : std::as_const(launchUrls)) zaloClient->openDeepLink(url);
+    for (const QString& url : options.urls) zaloClient->openDeepLink(url);
 
     installGracefulQuitOnTerm(app, [&engine, zaloClient, trayController]() {
-        for (QObject* obj : engine.rootObjects()) {
-            if (obj) obj->setProperty("forceQuit", true);
-        }
-        if (zaloClient->calls()) {
-            zaloClient->calls()->hangup();
-            zaloClient->calls()->shutdown();
-        }
+        forceQuitWindows(engine);
+        endCalls(zaloClient);
         trayController->shutdown();
         QGuiApplication::quit();
     });
@@ -950,17 +1004,7 @@ int main(int argc, char* argv[]) {
         QTimer::singleShot(2000, zaloClient, [zaloClient, vulkanNotice]() { zaloClient->showRendererFallbackNotice(vulkanNotice); });
     }
 
-    if (parser.isSet(screenshotOption)) {
-        const QString shotPath = parser.value(screenshotOption);
-        QTimer::singleShot(parser.value(screenshotDelayOption).toInt(), &app, [&engine, shotPath]() {
-            for (QObject* obj : engine.rootObjects()) {
-                if (auto* window = qobject_cast<QQuickWindow*>(obj)) {
-                    window->grabWindow().save(shotPath);
-                }
-            }
-            QGuiApplication::quit();
-        });
-    }
+    if (options.screenshotPath) scheduleScreenshot(app, engine, options);
 
     return app.exec();
 }

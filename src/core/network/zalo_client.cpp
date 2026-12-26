@@ -455,6 +455,25 @@ void ZaloClient::wireSocialServices() {
     wireSharedMedia();
     wireProfile();
     wireQrLogin();
+    wireGroupViews();
+    m_composer = new Models::RichComposer(this);
+    connect(m_composer, &Models::RichComposer::limitExceeded, this, &ZaloClient::noticeTextTooLong);
+    m_chatController = new Views::ChatController(this);
+    wireLabels();
+    wireBankAccounts();
+    wireBusinessTools();
+    wireStickers();
+    wirePinBoard();
+    wireMessageSearch();
+    wirePeopleSearch();
+    wireHiddenChats();
+    wireReminders();
+    m_devices = new LinkedDevices(baseHooks(), this);
+    m_gifs = new GifLibrary(baseHooks(), this);
+    wireConversationChanges();
+}
+
+void ZaloClient::wireGroupViews() {
     connect(m_groupAdmin, &GroupAdmin::pendingChanged, this, [this] { m_social->setGroupPending(m_groupAdmin->pending()); });
     connect(m_groupAdmin, &GroupAdmin::blockedChanged, this, [this] { m_social->setGroupBlocked(m_groupAdmin->blocked()); });
     connect(m_groupAdmin, &GroupAdmin::pendingCountChanged, this, [this](const QString& id) {
@@ -467,214 +486,236 @@ void ZaloClient::wireSocialServices() {
         m_social->setGroupSettings(m_groupAdmin->settings());
         if (!m_currentConvId.isEmpty()) emit composerStateChanged();
     });
-    m_composer = new Models::RichComposer(this);
-    connect(m_composer, &Models::RichComposer::limitExceeded, this, &ZaloClient::noticeTextTooLong);
-    m_chatController = new Views::ChatController(this);
-    {
-        LabelManager::Hooks hooks{baseHooks()};
-        hooks.isGroup = [this](const QString& id) { return isGroupThread(id); };
-        hooks.apply = [this](const QHash<QString, QVariantMap>& map) { m_conversationModel->applyLabels(map); };
-        hooks.persist = [this](const QJsonObject& snapshot) {
-            if (m_offlineStore) {
-                m_offlineStore->setMetaValue(
-                    QStringLiteral("labels_cache"),
-                    QString::fromUtf8(QJsonDocument(snapshot).toJson(QJsonDocument::Compact)));
-            }
-        };
-        m_labelManager = new LabelManager(std::move(hooks), this);
+}
+
+void ZaloClient::wireLabels() {
+    LabelManager::Hooks hooks{baseHooks()};
+    hooks.isGroup = [this](const QString& id) { return isGroupThread(id); };
+    hooks.apply = [this](const QHash<QString, QVariantMap>& map) { m_conversationModel->applyLabels(map); };
+    hooks.persist = [this](const QJsonObject& snapshot) {
+        if (m_offlineStore) {
+            m_offlineStore->setMetaValue(
+                QStringLiteral("labels_cache"),
+                QString::fromUtf8(QJsonDocument(snapshot).toJson(QJsonDocument::Compact)));
+        }
+    };
+    m_labelManager = new LabelManager(std::move(hooks), this);
     m_labelRows = new Views::LabelRowsView(m_labelManager, this);
-    }
+}
+
+void ZaloClient::wireBankAccounts() {
     m_bankDirectory = new BankDirectory(this);
     m_translator = new MessageTranslator(
         [](const QString& key, const QString& value) { AppSettings::setValue(key, value); }, this);
     m_bankAccounts = new BankAccounts(baseHooks(), m_bankDirectory, this);
     connect(m_bankAccounts, &BankAccounts::accountsChanged, this, &ZaloClient::backfillBankCardHolders);
-    {
-        BusinessTools::Hooks hooks{baseHooks()};
-        hooks.myUid = [this]() { return m_myUid; };
-        hooks.language = [this]() { return m_appLanguage; };
-        hooks.copyText = [this](const QString& text) { copyText(text); };
-        m_business = new BusinessTools(std::move(hooks), m_ui, this);
-    }
-    {
-        StickerStore::Hooks hooks{baseHooks()};
-        hooks.fetchBytes = [this](const QString& url, std::function<void(const QByteArray&, const QString&)> done) {
-            m_files->fetchBytes(url, std::move(done));
-        };
-        hooks.send = [this](qint64 id, qint64 cateId, int type) { sendStickerItem(id, cateId, type); };
-        hooks.account = [this]() { return m_myUid; };
-        m_stickerStore = new StickerStore(std::move(hooks), this);
-    }
-    {
-        Models::EmojiCatalog::RecentStore store;
-        store.load = []() { return AppSettings::value(QStringLiteral("emoji/recent")).toStringList(); };
-        store.save = [](const QStringList& recent) { AppSettings::setValue(QStringLiteral("emoji/recent"), recent); };
-        m_emojiCatalog = new Models::EmojiCatalog(std::move(store), this);
-    }
-    {
-        PinBoard::Hooks hooks{baseHooks()};
-        hooks.isGroup = [this](const QString& id) { return isGroupThread(id); };
-        hooks.rawMessage = [this](const QString& msgId) { return rawMessage(msgId); };
-        hooks.myUid = [this]() { return m_myUid; };
-        hooks.myName = [this]() { return m_userName; };
-        hooks.displayName = [this](const QString& uid) { return displayNameOf(uid); };
-        m_pinBoard = new PinBoard(std::move(hooks), this);
-        m_cloudItems = new Models::CloudItemsModel([this](const QString& kind) {
-            return m_sharedMedia->cloudItems(kind);
-        }, this);
-        m_messageSearch = new Models::MessageSearchModel(
-            Models::MessageSearchModel::Async{},
-            [this](const QString& query, std::function<void(QVector<Models::MessageSearchModel::Hit>)> done) {
-                if (!cacheUsable()) {
-                    done({});
-                    return;
-                }
-                const QString path = m_offlineStore->databasePath();
-                const bool ftsUsable = m_offlineStore->ftsReady();
-                auto promise = std::make_shared<QPromise<QVector<Offline::ZaloOfflineStore::SearchHit>>>();
-                auto* watcher = new QFutureWatcher<QVector<Offline::ZaloOfflineStore::SearchHit>>(this);
-                connect(watcher, &QFutureWatcher<QVector<Offline::ZaloOfflineStore::SearchHit>>::finished, this,
-                        [this, watcher, done]() {
-                            watcher->deleteLater();
-                            QVector<Models::MessageSearchModel::Hit> out;
-                            if (cacheUsable()) {
-                                for (const auto& h : watcher->result()) {
-                                    if (m_hiddenChats->contains(h.convId)) continue;
-                                    const Models::ConversationItem conv = m_conversationModel->conversation(h.convId);
-                                    if (conv.id.isEmpty()) continue;
-                                    out.append({h.msgId, h.convId, conv.name, conv.avatarUrl, conv.isGroup, h.senderName,
-                                                searchHitText(h), h.ts});
-                                    if (out.size() >= 50) break;
-                                }
+}
+
+void ZaloClient::wireBusinessTools() {
+    BusinessTools::Hooks hooks{baseHooks()};
+    hooks.myUid = [this]() { return m_myUid; };
+    hooks.language = [this]() { return m_appLanguage; };
+    hooks.copyText = [this](const QString& text) { copyText(text); };
+    m_business = new BusinessTools(std::move(hooks), m_ui, this);
+}
+
+void ZaloClient::wireStickers() {
+    StickerStore::Hooks hooks{baseHooks()};
+    hooks.fetchBytes = [this](const QString& url, std::function<void(const QByteArray&, const QString&)> done) {
+        m_files->fetchBytes(url, std::move(done));
+    };
+    hooks.send = [this](qint64 id, qint64 cateId, int type) { sendStickerItem(id, cateId, type); };
+    hooks.account = [this]() { return m_myUid; };
+    m_stickerStore = new StickerStore(std::move(hooks), this);
+
+    Models::EmojiCatalog::RecentStore store;
+    store.load = []() { return AppSettings::value(QStringLiteral("emoji/recent")).toStringList(); };
+    store.save = [](const QStringList& recent) { AppSettings::setValue(QStringLiteral("emoji/recent"), recent); };
+    m_emojiCatalog = new Models::EmojiCatalog(std::move(store), this);
+}
+
+void ZaloClient::wirePinBoard() {
+    PinBoard::Hooks hooks{baseHooks()};
+    hooks.isGroup = [this](const QString& id) { return isGroupThread(id); };
+    hooks.rawMessage = [this](const QString& msgId) { return rawMessage(msgId); };
+    hooks.myUid = [this]() { return m_myUid; };
+    hooks.myName = [this]() { return m_userName; };
+    hooks.displayName = [this](const QString& uid) { return displayNameOf(uid); };
+    m_pinBoard = new PinBoard(std::move(hooks), this);
+    m_cloudItems = new Models::CloudItemsModel([this](const QString& kind) {
+        return m_sharedMedia->cloudItems(kind);
+    }, this);
+    connect(m_pinBoard, &PinBoard::pinsChanged, this, &ZaloClient::pinnedMessageChanged);
+}
+
+void ZaloClient::wireMessageSearch() {
+    m_messageSearch = new Models::MessageSearchModel(
+        Models::MessageSearchModel::Async{},
+        [this](const QString& query, std::function<void(QVector<Models::MessageSearchModel::Hit>)> done) {
+            if (!cacheUsable()) {
+                done({});
+                return;
+            }
+            const QString path = m_offlineStore->databasePath();
+            const bool ftsUsable = m_offlineStore->ftsReady();
+            auto promise = std::make_shared<QPromise<QVector<Offline::ZaloOfflineStore::SearchHit>>>();
+            auto* watcher = new QFutureWatcher<QVector<Offline::ZaloOfflineStore::SearchHit>>(this);
+            connect(watcher, &QFutureWatcher<QVector<Offline::ZaloOfflineStore::SearchHit>>::finished, this,
+                    [this, watcher, done]() {
+                        watcher->deleteLater();
+                        QVector<Models::MessageSearchModel::Hit> out;
+                        if (cacheUsable()) {
+                            for (const auto& h : watcher->result()) {
+                                if (m_hiddenChats->contains(h.convId)) continue;
+                                const Models::ConversationItem conv = m_conversationModel->conversation(h.convId);
+                                if (conv.id.isEmpty()) continue;
+                                out.append({h.msgId, h.convId, conv.name, conv.avatarUrl, conv.isGroup, h.senderName,
+                                            searchHitText(h), h.ts});
+                                if (out.size() >= 50) break;
                             }
-                            done(std::move(out));
-                        });
-                watcher->setFuture(promise->future());
-                QThreadPool::globalInstance()->start([promise, path, query, ftsUsable]() {
-                    promise->addResult(Offline::ZaloOfflineStore::searchMessagesAt(path, query, QString(), 80, ftsUsable));
-                    promise->finish();
-                });
-            },
-            this, 2);
-        m_peopleSearch = new Models::MessageSearchModel([this, foldedNames = QHash<QString, QString>()](
-                                                            const QString& query) mutable {
-            QVector<Models::MessageSearchModel::Hit> out;
-            const QStringList terms = foldTerms(query);
-            if (terms.isEmpty()) return out;
-            if (foldedNames.size() > m_users.size() + m_groups.size()) foldedNames.clear();
-            auto add = [&](const QString& id, const Profile& p, bool isGroup, const QString& label) {
-                if (id.isEmpty() || p.name.isEmpty() || id == m_myUid || m_hiddenChats->contains(id)) return;
-                if (m_conversationModel->contains(id)) return;
-                auto folded = foldedNames.constFind(p.name);
-                if (folded == foldedNames.cend()) folded = foldedNames.insert(p.name, foldForSearch(p.name));
-                if (!containsAllTerms(folded.value(), terms)) return;
-                const QString sub = isGroup ? (p.memberCount > 0 ? L("Nhóm · %1 thành viên", "Group · %1 members").arg(p.memberCount)
-                                                                 : L("Nhóm", "Group"))
-                                            : label;
-                out.append({QString(), id, p.name, p.avatar, isGroup, QString(), sub, 0});
-            };
-            QSet<QString> seen;
-            for (auto it = m_groups.cbegin(); it != m_groups.cend(); ++it) {
-                seen.insert(it.key());
-                add(it.key(), it.value(), true, QString());
-            }
-            for (const QString& uid : std::as_const(m_friendIds)) {
-                seen.insert(uid);
-                add(uid, m_users.value(uid), false, L("Bạn bè", "Friend"));
-            }
-            for (auto it = m_users.cbegin(); it != m_users.cend(); ++it) {
-                if (seen.contains(it.key())) continue;
-                add(it.key(), it.value(), false, L("Người dùng đã biết", "Known user"));
-            }
-            QVector<int> order(out.size());
-            std::iota(order.begin(), order.end(), 0);
-            const auto shownEnd = order.begin() + std::min<qsizetype>(order.size(), 30);
-            std::partial_sort(order.begin(), shownEnd, order.end(), [&out](int a, int b) {
-                const auto& x = out.at(a);
-                const auto& y = out.at(b);
-                if (x.isGroup != y.isGroup) return x.isGroup;
-                const int byName = QString::localeAwareCompare(x.convName, y.convName);
-                return byName != 0 ? byName < 0 : a < b;
+                        }
+                        done(std::move(out));
+                    });
+            watcher->setFuture(promise->future());
+            QThreadPool::globalInstance()->start([promise, path, query, ftsUsable]() {
+                promise->addResult(Offline::ZaloOfflineStore::searchMessagesAt(path, query, QString(), 80, ftsUsable));
+                promise->finish();
             });
-            QVector<Models::MessageSearchModel::Hit> shown;
-            shown.reserve(shownEnd - order.begin());
-            for (auto it = order.begin(); it != shownEnd; ++it) shown.append(std::move(out[*it]));
-            return shown;
-        }, this, 1);
-        m_hiddenChats = new HiddenChats(m_apiClient, this);
-        m_hiddenChats->setHooks({[this]() { return m_isLoggedIn; },
-                                 [this](const QString& vi, const QString& en) { return L(vi, en); },
-                                 [this](const QString& error) { return friendlyError(error); }});
-        connect(m_hiddenChats, &HiddenChats::threadsChanged, this, [this]() {
-            m_conversationModel->setHiddenThreads(m_hiddenChats->threads());
-            if (m_offlineStore && m_hiddenChats->contains(m_offlineStore->metaValue(QLatin1String(kLastChatMetaKey)))) {
-                m_offlineStore->setMetaValue(QLatin1String(kLastChatMetaKey), QString());
-            }
-            emit conversationFlagsChanged();
-            emit notificationSourcesChanged();
-        });
-        connect(m_hiddenChats, &HiddenChats::dropRequested, this, &ZaloClient::dropHiddenConversationsLocally);
-        connect(m_hiddenChats, &HiddenChats::notice, this, &ZaloClient::notice);
-        m_hiddenSearch = new Models::MessageSearchModel([this](const QString& query) {
-            QVector<Models::MessageSearchModel::Hit> out;
-            if (!m_hiddenChats->revealForQuery(query.trimmed())) return out;
-            for (const QString& id : std::as_const(m_hiddenChats->threads())) {
-                const Models::ConversationItem conv = m_conversationModel->conversation(id);
-                const bool isGroup = conv.id.isEmpty() ? isGroupThread(id) : conv.isGroup;
-                QString name = conv.name;
-                if (name.isEmpty()) name = isGroup ? m_groups.value(id).name : displayNameOf(id);
-                if (name.isEmpty()) name = isGroup ? L("Nhóm chưa đặt tên", "Unnamed group") : L("Người dùng Zalo", "Zalo user");
-                out.append({QString(), id, name, conv.avatarUrl, isGroup, QString(), conv.lastMessage, conv.lastTs});
-            }
-            std::stable_sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.ts > b.ts; });
-            return out;
-        }, this, 4);
-        auto syncHiddenReveal = [this]() {
-            m_conversationModel->setHiddenPinReveal(m_hiddenChats->revealForQuery(m_conversationModel->searchQuery().trimmed()));
+        },
+        this, 2);
+}
+
+void ZaloClient::wirePeopleSearch() {
+    m_peopleSearch = new Models::MessageSearchModel([this, foldedNames = QHash<QString, QString>()](
+                                                        const QString& query) mutable {
+        QVector<Models::MessageSearchModel::Hit> out;
+        const QStringList terms = foldTerms(query);
+        if (terms.isEmpty()) return out;
+        if (foldedNames.size() > m_users.size() + m_groups.size()) foldedNames.clear();
+        auto add = [&](const QString& id, const Profile& p, bool isGroup, const QString& label) {
+            if (id.isEmpty() || p.name.isEmpty() || id == m_myUid || m_hiddenChats->contains(id)) return;
+            if (m_conversationModel->contains(id)) return;
+            auto folded = foldedNames.constFind(p.name);
+            if (folded == foldedNames.cend()) folded = foldedNames.insert(p.name, foldForSearch(p.name));
+            if (!containsAllTerms(folded.value(), terms)) return;
+            const QString sub = isGroup ? (p.memberCount > 0 ? L("Nhóm · %1 thành viên", "Group · %1 members").arg(p.memberCount)
+                                                             : L("Nhóm", "Group"))
+                                        : label;
+            out.append({QString(), id, p.name, p.avatar, isGroup, QString(), sub, 0});
         };
-        connect(m_conversationModel, &Models::ConversationModel::filterChanged, this, syncHiddenReveal);
-        connect(m_hiddenChats, &HiddenChats::pinChanged, this, syncHiddenReveal);
-        connect(this, &ZaloClient::currentConversationChanged, this, [this]() {
-            m_hiddenChats->relockUnless(m_currentConvId);
+        QSet<QString> seen;
+        for (auto it = m_groups.cbegin(); it != m_groups.cend(); ++it) {
+            seen.insert(it.key());
+            add(it.key(), it.value(), true, QString());
+        }
+        for (const QString& uid : std::as_const(m_friendIds)) {
+            seen.insert(uid);
+            add(uid, m_users.value(uid), false, L("Bạn bè", "Friend"));
+        }
+        for (auto it = m_users.cbegin(); it != m_users.cend(); ++it) {
+            if (seen.contains(it.key())) continue;
+            add(it.key(), it.value(), false, L("Người dùng đã biết", "Known user"));
+        }
+        QVector<int> order(out.size());
+        std::iota(order.begin(), order.end(), 0);
+        const auto shownEnd = order.begin() + std::min<qsizetype>(order.size(), 30);
+        std::partial_sort(order.begin(), shownEnd, order.end(), [&out](int a, int b) {
+            const auto& x = out.at(a);
+            const auto& y = out.at(b);
+            if (x.isGroup != y.isGroup) return x.isGroup;
+            const int byName = QString::localeAwareCompare(x.convName, y.convName);
+            return byName != 0 ? byName < 0 : a < b;
         });
-        connect(m_pinBoard, &PinBoard::pinsChanged, this, &ZaloClient::pinnedMessageChanged);
-        m_reminderDetailView = new Views::ReminderDetailView(this);
-        ReminderBoard::Hooks reminderHooks{baseHooks()};
-        reminderHooks.conversation = [this]() { return m_currentConvId; };
-        reminderHooks.isGroup = [this](const QString& id) { return isGroupThread(id); };
-        reminderHooks.messageText = [this](const QString& msgId) {
-            const QVariantMap msg = m_messageModel->getMessageById(msgId);
-            return msg.value("messageType").toString() == QLatin1String("text") ? msg.value("text").toString() : QString();
-        };
-        reminderHooks.displayName = [this](const QString& uid) { return displayNameOf(uid); };
-        reminderHooks.avatar = [this](const QString& uid) { return avatarOf(uid); };
-        m_reminderBoard = new ReminderBoard(std::move(reminderHooks), this);
-        connect(m_reminderBoard, &ReminderBoard::detailChanged, this, [this]() { m_reminderDetailView->apply(m_reminderBoard->detail()); });
-        m_devices = new LinkedDevices(baseHooks(), this);
-        m_gifs = new GifLibrary(baseHooks(), this);
-        connect(this, &ZaloClient::currentConversationChanged, this, [this]() {
-            m_pinBoard->setCurrent(currentConversationIsCloud() ? QString() : m_currentConvId);
-            if (m_currentConvId == m_reminderBoard->loadedConversation()) return;
-            if (m_phoneCardTimer) m_phoneCardTimer->stop();
-            m_phoneCardDraftPhone.clear();
-            setPhoneCard({});
-            m_reminderBoard->conversationOpened();
-        });
-        connect(this, &ZaloClient::currentConversationDetailsChanged, this, &ZaloClient::composerStateChanged);
-        connect(this, &ZaloClient::currentConversationDetailsChanged, this, &ZaloClient::conversationStatusChanged);
-        connect(this, &ZaloClient::currentConversationDetailsChanged, this, &ZaloClient::currentConversationBackgroundChanged);
-        connect(this, &ZaloClient::currentConversationDetailsChanged, this, [this]() {
-            if (m_settings->chatBackgroundMode() == QLatin1String("avatar") && !currentConversationIsGroup()) requestFullAvatar(m_currentConvId);
-        });
-        connect(this, &ZaloClient::loginStateChanged, this, [this, wasLoggedIn = false]() mutable {
-            if (m_isLoggedIn) m_pinBoard->reload();
-            if (m_isLoggedIn && !wasLoggedIn && !m_currentConvId.isEmpty()) m_reminderBoard->load();
-            wasLoggedIn = m_isLoggedIn;
-        });
-    }
+        QVector<Models::MessageSearchModel::Hit> shown;
+        shown.reserve(shownEnd - order.begin());
+        for (auto it = order.begin(); it != shownEnd; ++it) shown.append(std::move(out[*it]));
+        return shown;
+    }, this, 1);
+}
+
+void ZaloClient::wireHiddenChats() {
+    m_hiddenChats = new HiddenChats(m_apiClient, this);
+    m_hiddenChats->setHooks({[this]() { return m_isLoggedIn; },
+                             [this](const QString& vi, const QString& en) { return L(vi, en); },
+                             [this](const QString& error) { return friendlyError(error); }});
+    connect(m_hiddenChats, &HiddenChats::threadsChanged, this, [this]() {
+        m_conversationModel->setHiddenThreads(m_hiddenChats->threads());
+        if (m_offlineStore && m_hiddenChats->contains(m_offlineStore->metaValue(QLatin1String(kLastChatMetaKey)))) {
+            m_offlineStore->setMetaValue(QLatin1String(kLastChatMetaKey), QString());
+        }
+        emit conversationFlagsChanged();
+        emit notificationSourcesChanged();
+    });
+    connect(m_hiddenChats, &HiddenChats::dropRequested, this, &ZaloClient::dropHiddenConversationsLocally);
+    connect(m_hiddenChats, &HiddenChats::notice, this, &ZaloClient::notice);
+    m_hiddenSearch = new Models::MessageSearchModel([this](const QString& query) {
+        QVector<Models::MessageSearchModel::Hit> out;
+        if (!m_hiddenChats->revealForQuery(query.trimmed())) return out;
+        for (const QString& id : std::as_const(m_hiddenChats->threads())) {
+            const Models::ConversationItem conv = m_conversationModel->conversation(id);
+            const bool isGroup = conv.id.isEmpty() ? isGroupThread(id) : conv.isGroup;
+            QString name = conv.name;
+            if (name.isEmpty()) name = isGroup ? m_groups.value(id).name : displayNameOf(id);
+            if (name.isEmpty()) name = isGroup ? L("Nhóm chưa đặt tên", "Unnamed group") : L("Người dùng Zalo", "Zalo user");
+            out.append({QString(), id, name, conv.avatarUrl, isGroup, QString(), conv.lastMessage, conv.lastTs});
+        }
+        std::stable_sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.ts > b.ts; });
+        return out;
+    }, this, 4);
+    auto syncHiddenReveal = [this]() {
+        m_conversationModel->setHiddenPinReveal(m_hiddenChats->revealForQuery(m_conversationModel->searchQuery().trimmed()));
+    };
+    connect(m_conversationModel, &Models::ConversationModel::filterChanged, this, syncHiddenReveal);
+    connect(m_hiddenChats, &HiddenChats::pinChanged, this, syncHiddenReveal);
+    connect(this, &ZaloClient::currentConversationChanged, this, [this]() {
+        m_hiddenChats->relockUnless(m_currentConvId);
+    });
+}
+
+void ZaloClient::wireReminders() {
+    m_reminderDetailView = new Views::ReminderDetailView(this);
+    ReminderBoard::Hooks reminderHooks{baseHooks()};
+    reminderHooks.conversation = [this]() { return m_currentConvId; };
+    reminderHooks.isGroup = [this](const QString& id) { return isGroupThread(id); };
+    reminderHooks.messageText = [this](const QString& msgId) {
+        const QVariantMap msg = m_messageModel->getMessageById(msgId);
+        return msg.value("messageType").toString() == QLatin1String("text") ? msg.value("text").toString() : QString();
+    };
+    reminderHooks.displayName = [this](const QString& uid) { return displayNameOf(uid); };
+    reminderHooks.avatar = [this](const QString& uid) { return avatarOf(uid); };
+    m_reminderBoard = new ReminderBoard(std::move(reminderHooks), this);
+    connect(m_reminderBoard, &ReminderBoard::detailChanged, this, [this]() { m_reminderDetailView->apply(m_reminderBoard->detail()); });
+}
+
+void ZaloClient::wireConversationChanges() {
+    connect(this, &ZaloClient::currentConversationChanged, this, [this]() {
+        m_pinBoard->setCurrent(currentConversationIsCloud() ? QString() : m_currentConvId);
+        if (m_currentConvId == m_reminderBoard->loadedConversation()) return;
+        if (m_phoneCardTimer) m_phoneCardTimer->stop();
+        m_phoneCardDraftPhone.clear();
+        setPhoneCard({});
+        m_reminderBoard->conversationOpened();
+    });
+    connect(this, &ZaloClient::currentConversationDetailsChanged, this, &ZaloClient::composerStateChanged);
+    connect(this, &ZaloClient::currentConversationDetailsChanged, this, &ZaloClient::conversationStatusChanged);
+    connect(this, &ZaloClient::currentConversationDetailsChanged, this, &ZaloClient::currentConversationBackgroundChanged);
+    connect(this, &ZaloClient::currentConversationDetailsChanged, this, [this]() {
+        if (m_settings->chatBackgroundMode() == QLatin1String("avatar") && !currentConversationIsGroup()) requestFullAvatar(m_currentConvId);
+    });
+    connect(this, &ZaloClient::loginStateChanged, this, [this, wasLoggedIn = false]() mutable {
+        if (m_isLoggedIn) m_pinBoard->reload();
+        if (m_isLoggedIn && !wasLoggedIn && !m_currentConvId.isEmpty()) m_reminderBoard->load();
+        wasLoggedIn = m_isLoggedIn;
+    });
 }
 
 void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
+    wireVoiceRecorder();
+    wireNotifications();
+    wireCalls(session);
+}
+
+void ZaloClient::wireVoiceRecorder() {
     m_voiceRecorder = new Media::VoiceRecorder(this);
     connect(m_voiceRecorder, &Media::VoiceRecorder::recordingChanged, this, [this]() {
         if (m_voiceRecorder->recording()) m_voiceTarget = m_currentConvId;
@@ -709,7 +750,9 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
             emit notice(L("Ghi âm thất bại. Vui lòng thử lại.", "Recording failed. Please try again."));
         }
     });
+}
 
+void ZaloClient::wireNotifications() {
     m_notifications = new Platform::DesktopNotifications(this);
     connect(m_notifications, &Platform::DesktopNotifications::actionInvoked, this, &ZaloClient::onNotificationAction);
     connect(m_notifications, &Platform::DesktopNotifications::replied, this, [this](const QString& key, const QString& text) {
@@ -719,188 +762,6 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
         if (clean.isEmpty()) return;
         sendTextTo(convId, isGroupThread(convId), clean, {}, {}, {}, {}, 0);
         markThreadRead(convId);
-    });
-
-    m_calls = new Call::CallBridge(session, this);
-    m_calls->setProfileResolver([this](const QString& uid) {
-        const Profile p = m_users.value(uid);
-        return qMakePair(p.name, p.avatar);
-    });
-    m_calls->setGroupInfoResolver([this](const QString& convId) {
-        const Models::ConversationItem conv = m_conversationModel->conversation(convId);
-        return QVariantMap{{QStringLiteral("name"), conv.name},
-                           {QStringLiteral("memberAvatars"), m_conversationModel->memberAvatars(convId)},
-                           {QStringLiteral("memberCount"), conv.memberCount}};
-    });
-    m_calls->setQuickReplyPort([this]() { return m_quickMessages; },
-                               [this](const QString& convId, const QString& text) {
-                                   if (!m_conversationModel->contains(convId)) {
-                                       emit notice(L("Không tìm thấy cuộc trò chuyện để gửi tin nhắn nhanh.",
-                                                     "Couldn't find the conversation to send the quick message to."));
-                                       return false;
-                                   }
-                                   return sendTextTo(convId, isGroupThread(convId), text.trimmed(), {}, {}, {}, {}, 0);
-                               });
-    connect(m_calls, &Call::CallBridge::quickReplyFailed, this, [this]() {
-        emit notice(L("Chưa gửi được tin nhắn nhanh. Cuộc gọi vẫn đang đổ chuông.",
-                      "The quick message wasn't sent. The call is still ringing."));
-    });
-    connect(session, &ZaloSession::voipControlReceived, m_calls, &Call::CallBridge::handleVoipControl);
-    connect(m_calls, &Call::CallBridge::stateChanged, this, [this]() {
-        if (m_settings->chatBackgroundMode() == QLatin1String("avatar") && !m_calls->peerAvatar().isEmpty()) requestFullAvatar(m_calls->peerUid());
-        emit callBackgroundAvatarChanged();
-        const QString phase = m_calls->phase();
-        m_appLock->setCallActive(!phase.isEmpty() && phase != QLatin1String("ended"));
-        const QString prevPhase = m_lastCallPhase;
-        m_lastCallPhase = phase;
-        if (phase == "incoming") {
-            m_sound->play("ringtone", m_settings->selectedRingtone(), true);
-            if (prevPhase != "incoming" && !m_windowVisible) emit windowActivationRequested(QString());
-        } else if (phase == "outgoing") {
-            m_sound->play("ringback", m_settings->selectedRingback(), true);
-        } else {
-            if (m_sound->isPlaying() && !m_soundPreview->playing()) m_sound->stop();
-            if (phase == "ended" && !prevPhase.isEmpty() && prevPhase != "ended" && prevPhase != "incoming"
-                && m_settings->notifySound()) {
-                m_sound->play("notification", "call_end", false);
-            }
-        }
-        if (phase != "incoming") m_notifications->close(QStringLiteral("call"));
-        syncCallTrayState();
-    });
-    connect(m_calls->capture(), &Call::CallCapture::stateChanged, this, &ZaloClient::syncCallTrayState);
-    connect(m_calls, &Call::CallBridge::incomingCall, this, [this](const QString& name) {
-        notifyIncomingCallDbus(name);
-    });
-    connect(m_calls, &Call::CallBridge::groupCallStarted, this,
-            [this](const QString& groupId, bool isVideo) {
-        if (groupId.isEmpty()) return;
-        const qint64 now = QDateTime::currentMSecsSinceEpoch();
-        Models::MessageItem item;
-        item.id = QStringLiteral("gcall-start-%1-%2").arg(now).arg(qHash(groupId), 0, 16);
-        item.messageType = QStringLiteral("call");
-        item.isMine = true;
-        item.senderId = m_myUid.isEmpty() ? QStringLiteral("0") : m_myUid;
-        item.senderName = L("Tôi", "Me");
-        item.ts = now;
-        item.timeStr = QDateTime::fromMSecsSinceEpoch(now).toString("HH:mm");
-        item.text = L("Cuộc gọi nhóm đi", "Outgoing group call");
-        item.extra = {{"video", isVideo}, {"missed", false}, {"outgoing", true}, {"seconds", 0},
-                      {"duration", QString()}, {"group", true}};
-        mergeCachedThreadAsync(groupId);
-        touchResidentThread(groupId);
-        m_messageModel->mergeMessages(groupId, {item});
-        if (m_offlineStore) m_offlineStore->saveMessage(groupId, item, {}, true);
-        m_conversationModel->recordMessage(groupId, "[" + item.text + "]", L("Bạn: ", "You: "), now, false);
-    });
-    connect(m_calls, &Call::CallBridge::groupCallIncoming, this,
-            [this](const QString& convId, const QString& callId, const QString& rawCallerId) {
-        if (convId.isEmpty() || callId.isEmpty()) return;
-        const qint64 now = QDateTime::currentMSecsSinceEpoch();
-        auto post = [this, convId, callId, now](const QString& callerId) {
-            const QString callerName = callerId.isEmpty() ? QString() : displayNameOf(callerId);
-            Models::MessageItem item;
-            item.id = QStringLiteral("gcall-in-%1").arg(callId);
-            item.messageType = QStringLiteral("call");
-            item.isMine = false;
-            item.senderId = callerId;
-            item.senderName = callerName;
-            item.senderAvatar = callerId.isEmpty() ? QString() : avatarOf(callerId);
-            item.ts = now;
-            item.timeStr = QDateTime::fromMSecsSinceEpoch(now).toString("HH:mm");
-            item.text = L("Cuộc gọi nhóm đến", "Incoming group call");
-            item.extra = {{"video", false}, {"missed", false}, {"outgoing", false}, {"seconds", 0},
-                          {"duration", QString()}, {"group", true}};
-            if (!callerId.isEmpty() && callerId != m_myUid && callerName.isEmpty()) {
-                m_pendingUserLookups.insert(callerId);
-                if (m_isLoggedIn) m_userLookupTimer->start();
-            }
-            mergeCachedThreadAsync(convId);
-            touchResidentThread(convId);
-            m_messageModel->mergeMessages(convId, {item});
-            if (m_offlineStore) m_offlineStore->saveMessage(convId, item, {}, true);
-            m_conversationModel->recordMessage(convId, "[" + item.text + "]", callerName.isEmpty() ? QString() : callerName + ": ", now, false);
-        };
-        if (rawCallerId.isEmpty() || !m_apiClient || !m_apiClient->session()) {
-            post(rawCallerId);
-            return;
-        }
-        const quint64 gen = m_accountLoadGen;
-        m_apiClient->session()->fetchNoisedIds({rawCallerId}, {}, [this, post, rawCallerId, gen](bool ok, const QJsonValue& data, const QString&, int) {
-            if (gen != m_accountLoadGen) return;
-            QString uid;
-            if (ok) {
-                const QJsonValue fids = data.toObject().value(QStringLiteral("fids"));
-                if (fids.isArray() && !fids.toArray().isEmpty()) uid = fids.toArray().at(0).toVariant().toString();
-                else if (fids.isObject()) uid = fids.toObject().value(rawCallerId).toVariant().toString();
-            }
-            if (uid == QLatin1String("0")) uid.clear();
-            post(uid.isEmpty() ? rawCallerId : uid);
-        });
-    });
-    connect(m_calls, &Call::CallBridge::callFinished, this,
-            [this](const QString& peerId, bool outgoing, int seconds, bool isVideo, bool groupCall) {
-        if (groupCall && peerId.isEmpty()) return;
-        const QString targetId = peerId.isEmpty() ? m_currentConvId : peerId;
-        const bool isGroup = groupCall || (!targetId.isEmpty() && isGroupThread(targetId));
-        if (!targetId.isEmpty()) {
-            const qint64 now = QDateTime::currentMSecsSinceEpoch();
-            {
-                Models::MessageItem item;
-                item.id = groupCall ? QStringLiteral("gcall-%1-%2").arg(now).arg(qHash(targetId), 0, 16)
-                                    : QStringLiteral("local-call-%1").arg(now);
-                item.messageType = "call";
-                item.isMine = outgoing;
-                item.senderId = outgoing ? (m_myUid.isEmpty() ? "0" : m_myUid) : targetId;
-                item.senderName = outgoing ? L("Tôi", "Me") : displayNameOf(targetId);
-                item.ts = now;
-                item.timeStr = QDateTime::fromMSecsSinceEpoch(now).toString("HH:mm");
-                const bool video = isVideo;
-                const bool missed = seconds <= 0;
-                if (missed) {
-                    if (outgoing) {
-                        item.text = video ? L("Cuộc gọi video đi đã hủy", "Canceled outgoing video call")
-                                          : L("Cuộc gọi thoại đi đã hủy", "Canceled outgoing voice call");
-                    } else {
-                        item.text = video ? L("Cuộc gọi video nhỡ", "Missed video call")
-                                          : L("Cuộc gọi thoại nhỡ", "Missed voice call");
-                    }
-                } else {
-                    item.text = outgoing ? (video ? L("Cuộc gọi video đi", "Outgoing video call")
-                                                  : L("Cuộc gọi thoại đi", "Outgoing voice call"))
-                                         : (video ? L("Cuộc gọi video đến", "Incoming video call")
-                                                  : L("Cuộc gọi thoại đến", "Incoming voice call"));
-                }
-                if (groupCall) item.text = L("Cuộc gọi nhóm đã kết thúc", "Group call ended");
-                QString duration;
-                if (!missed && seconds > 0) {
-                    duration = seconds >= 60 ? L("%1 phút %2 giây", "%1 min %2 s").arg(seconds / 60).arg(seconds % 60)
-                                             : L("%1 giây", "%1 s").arg(seconds);
-                }
-                item.extra = {{"video", video}, {"missed", missed}, {"outgoing", outgoing}, {"seconds", seconds},
-                              {"duration", duration}, {"group", isGroup}};
-                if (groupCall) {
-                    item.messageType = QStringLiteral("system");
-                    item.senderId = QStringLiteral("system");
-                    item.extra.clear();
-                }
-                mergeCachedThreadAsync(targetId);
-                touchResidentThread(targetId);
-                m_messageModel->mergeMessages(targetId, {item});
-                if (groupCall && m_offlineStore) m_offlineStore->saveMessage(targetId, item, {}, true);
-                m_conversationModel->recordMessage(targetId, "[" + item.text + "]",
-                                                  outgoing ? L("Bạn: ", "You: ") : (item.senderName.isEmpty() ? QString() : item.senderName + ": "), now, false);
-            }
-        }
-        if (m_isLoggedIn && m_apiClient && m_apiClient->session()) {
-            const QPointer<ZaloClient> self(this);
-            QTimer::singleShot(800, this, [this, self, isGroup]() {
-                if (!self || !m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return;
-                if (m_apiClient->session()->isRealtimeConnected()) {
-                    m_apiClient->session()->requestOldMessages(isGroup, QString());
-                }
-            });
-        }
     });
 }
 

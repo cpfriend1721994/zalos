@@ -1,0 +1,144 @@
+state 1
+> 501_0
+reactions 01 [{"content":{"rMsg":[1]},"msgId":"12","msgType":"chat.reaction"}]
+messages 00 [{"msgId":"11","msgType":"webchat"},{"msgId":"13"}]
+readPoints [{"id":"t1"}]
+> 551_0
+messages 00 [{"msgId":"11","msgType":"webchat"}]
+> 501_3
+readPoints [{"id":"t1"}]
+> 501_0
+> 521_0
+reactions 11 [{"content":{"rMsg":[1]},"msgId":"12","msgType":"chat.reaction"}]
+messages 10 [{"msgId":"11","msgType":"webchat"}]
+> 510_1
+messages 01 [{"msgId":"11","msgType":"webchat"}]
+> 510_1
+messages 01 []
+> 511_1
+reactions 10 [{"content":{"rMsg":[1]},"msgId":"12","msgType":"chat.reaction"}]
+messages 11 [{"msgId":"11","msgType":"webchat"}]
+> 513_0
+reactions 00 [{"content":{"rMsg":[1]},"msgId":"12","msgType":"chat.reaction"}]
+reactions 00 [{"content":{"a":1},"msgId":"1"}]
+messages 00 [{"msgId":"11","msgType":"webchat"}]
+messages 10 [{"msgId":"11","msgType":"webchat"}]
+> 514_0
+reactions 00 [{"content":{"rMsg":[1]},"msgId":"12","msgType":"chat.reaction"}]
+reactions 00 [{"content":{"a":1},"msgId":"1"}]
+messages 00 [{"msgId":"11","msgType":"webchat"}]
+messages 10 [{"msgId":"11","msgType":"webchat"}]
+> 515_0
+reactions 00 [{"content":{"rMsg":[1]},"msgId":"12","msgType":"chat.reaction"}]
+reactions 00 [{"content":{"a":1},"msgId":"1"}]
+messages 00 [{"msgId":"11","msgType":"webchat"}]
+messages 10 [{"msgId":"11","msgType":"webchat"}]
+> 517_0
+reactions 00 [{"content":{"rMsg":[1]},"msgId":"12","msgType":"chat.reaction"}]
+reactions 00 [{"content":{"a":1},"msgId":"1"}]
+messages 00 [{"msgId":"11","msgType":"webchat"}]
+messages 10 [{"msgId":"11","msgType":"webchat"}]
+> 518_0
+reactions 00 [{"content":{"rMsg":[1]},"msgId":"12","msgType":"chat.reaction"}]
+reactions 00 [{"content":{"a":1},"msgId":"1"}]
+messages 00 [{"msgId":"11","msgType":"webchat"}]
+messages 10 [{"msgId":"11","msgType":"webchat"}]
+> 534_0
+reactions 00 [{"content":{"rMsg":[1]},"msgId":"12","msgType":"chat.reaction"}]
+reactions 00 [{"content":{"a":1},"msgId":"1"}]
+messages 00 [{"msgId":"11","msgType":"webchat"}]
+messages 10 [{"msgId":"11","msgType":"webchat"}]
+> 570_0
+reactions 00 [{"content":{"rMsg":[1]},"msgId":"12","msgType":"chat.reaction"}]
+reactions 00 [{"content":{"a":1},"msgId":"1"}]
+messages 00 [{"msgId":"11","msgType":"webchat"}]
+messages 10 [{"msgId":"11","msgType":"webchat"}]
+> 610_1
+reactions 00 [{"msgId":"1"}]
+readPoints [{"id":"t1"}]
+> 611_1
+reactions 10 [{"msgId":"2"}]
+readPoints [{"id":"t1"}]
+> 612_1
+reactions 01 [{"msgId":"1"}]
+reactions 11 [{"msgId":"2"}]
+readPoints [{"id":"t1"}]
+> 602_0
+typing u7 u7 0
+typing g7 u7 1
+presence u8 99 1
+> 502_0
+delivered u1 21 0
+deliveredTs u2 777 0
+seen u3 31 u3 0
+> 522_0
+delivered g1 21 1
+seen g1 32 u1 1
+seen g1 32 5 1
+> 601_0
+friend add {"id":1}
+control setting set [1] 0
+control group update_avatar {"avt":"x","groupId":"g5"} 0
+reactions 01 [{"msgId":"1"}]
+> 603_0
+friend add {"id":1}
+control setting set [1] 1
+control group update_avatar {"avt":"x","groupId":"g5"} 1
+reactions 01 [{"msgId":"1"}]
+> 604_0
+friend add {"id":1}
+control setting set [1] 0
+control group update_avatar {"avt":"x","groupId":"g5"} 0
+reactions 01 [{"msgId":"1"}]
+> 603_1
+friend add {"id":1}
+control setting set [1] 0
+control group update_avatar {"avt":"x","groupId":"g5"} 0
+reactions 01 [{"msgId":"1"}]
+> 603_1
+friend add {"id":1}
+control setting set [1] 0
+control group update_avatar {"avt":"x","groupId":"g5"} 0
+reactions 01 [{"msgId":"1"}]
+> 603_1
+friend add {"id":1}
+control setting set [1] 0
+control group update_avatar {"avt":"x","groupId":"g5"} 0
+reactions 01 [{"msgId":"1"}]
+> 603_1
+friend add {"id":1}
+control setting set [1] 0
+control group update_avatar {"avt":"x","groupId":"g5"} 0
+reactions 01 [{"msgId":"1"}]
+> 533_0
+> 533_0
+> 617_0
+friendList
+readPoints [{"id":"t1"}]
+> 620_0
+cloudPush
+> 9100_0
+readPoints [{"id":"t1"}]
+> 590
+> 590
+syncAck 4
+> 590
+> 591_0
+syncRelease req_r
+> 592_0
+> large
+> 551_0
+messages 00 [{"msgId":"11","msgType":"webchat"}]
+readPoints [{"id":"t1"}]
+readPoints [{"id":"t1"}]
+messages 00 [{"msgId":"last"}]
+sent
+603_1 {"first":false,"lastId":"700","preIds":[],"reqId":"req_0"}
+510_1 {"first":true,"lastId":"5","preIds":[],"req_id":"req_1"}
+510_1 {"first":false,"lastId":"44","preIds":[],"req_id":"req_2"}
+603_1 {"first":false,"lastId":"900","preIds":[],"reqId":"req_3"}
+603_1 {"first":false,"lastId":"850","preIds":[],"reqId":"req_4"}
+570_0 {"ids":[1,2],"lastId":"1","queueId":"q1","reqId":"req_5"}
+590_0 {"data":{"k":1},"reqId":"req_6"}
+replaced
+state 0

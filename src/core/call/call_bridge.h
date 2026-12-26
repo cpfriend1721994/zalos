@@ -193,6 +193,8 @@ private:
     void flushPending();
     void onEngineFrame(const QJsonObject& frame);
     void onSendSignal(int command, const QJsonObject& data);
+    void noteSentSignal(int command, const QJsonObject& data);
+    void noteCallBegins(const QString& peer, const QJsonValue& callId, bool outgoing);
     void sendSignalRequest(int command, const QString& path, const QJsonObject& params, const QJsonValue& callId,
                            quint64 gen, bool mayEnableGroup);
     void sendUi(const QJsonObject& action);

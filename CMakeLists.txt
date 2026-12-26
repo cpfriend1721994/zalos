@@ -234,6 +234,7 @@ set(ZALOS_COMMON_SOURCES
     src/core/views/media_views.h
     src/core/views/media_views.cpp
     src/core/views/message_extra_views.h
+    src/core/views/map_reader.h
     src/core/views/map_views.h
     src/core/views/message_extra_views.cpp
     src/core/views/chat_pin_views.h
@@ -478,6 +479,7 @@ set(ZALOS_APP_SOURCES
     src/core/network/zalo_client_threads.cpp
     src/core/network/zalo_client_sync.cpp
     src/core/network/zalo_client_cache.cpp
+    src/core/network/zalo_client_calls.cpp
     src/core/network/zalo_client_conversations.cpp
     src/core/network/zalo_client_profile.cpp
     src/core/network/zalo_client_settings.cpp

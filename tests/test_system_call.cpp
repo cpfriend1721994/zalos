@@ -5,6 +5,8 @@
 #include "core/platform/text_utils.h"
 #include "core/platform/vulkan_probe.h"
 #include "network/error_catalog.h"
+#include "test_support_loopback.h"
+#include "test_support_ws.h"
 #include <QRandomGenerator>
 
 class TestSystemCall : public QObject {
@@ -347,6 +349,255 @@ private slots:
         QCOMPARE(sess->queueCursorForTesting(603, 1).toString(), QString("9001"));
         client.logout();
         QVERIFY(sess->queueCursorForTesting(603, 1).isNull());
+    }
+
+    void testRealtimeFramesReachTheRightListeners() {
+        QStringList log;
+        auto json = [](const QJsonValue& v) {
+            const QJsonDocument doc = v.isArray() ? QJsonDocument(v.toArray()) : QJsonDocument(v.toObject());
+            return v.isArray() || v.isObject() ? QString::fromUtf8(doc.toJson(QJsonDocument::Compact)) : v.toVariant().toString();
+        };
+        auto flag = [](bool on) { return on ? QStringLiteral("1") : QStringLiteral("0"); };
+        TestSupport::Ws::RawWsPeer peer([](TestSupport::Ws::RawWsPeer& p, const QByteArray& request) {
+            p.write(TestSupport::Ws::acceptResponse(request));
+        });
+        QVERIFY(peer.listening());
+        QNetworkAccessManager nam;
+        SessionCookieJar jar;
+        ZaloSession session(&nam, &jar);
+        session.setLoginInfoForTesting(QJsonObject{{"uid", "u-frame-me"}, {"zpw_ws", QJsonArray{peer.url(QStringLiteral("/")).toString()}}});
+        auto on = [&](auto signal, auto line) {
+            connect(&session, signal, &session, [&log, line](auto&&... args) { log << line(args...); });
+        };
+        on(&ZaloSession::realtimeStateChanged, [&](bool up) { return "state " + flag(up); });
+        on(&ZaloSession::realtimeReplaced, [] { return QStringLiteral("replaced"); });
+        on(&ZaloSession::messagesReceived, [&](const QJsonArray& m, bool g, bool old) { return "messages " + flag(g) + flag(old) + " " + json(m); });
+        on(&ZaloSession::reactionsReceived, [&](const QJsonArray& r, bool g, bool live) { return "reactions " + flag(g) + flag(live) + " " + json(r); });
+        on(&ZaloSession::typingReceived, [&](const QString& t, const QString& u, bool g) { return "typing " + t + " " + u + " " + flag(g); });
+        on(&ZaloSession::seenReceived, [&](const QString& t, const QString& m, const QString& u, bool g) { return "seen " + t + " " + m + " " + u + " " + flag(g); });
+        on(&ZaloSession::deliveredReceived, [&](const QString& t, const QString& m, bool g) { return "delivered " + t + " " + m + " " + flag(g); });
+        on(&ZaloSession::deliveredTsReceived, [&](const QString& t, qint64 ts, bool g) { return "deliveredTs " + t + " " + QString::number(ts) + " " + flag(g); });
+        on(&ZaloSession::readPointsReceived, [&](const QJsonArray& p) { return "readPoints " + json(p); });
+        on(&ZaloSession::friendEventReceived, [&](const QString& a, const QJsonValue& d) { return "friend " + a + " " + json(d); });
+        on(&ZaloSession::syncV2RequestAcked, [&](int err) { return "syncAck " + QString::number(err); });
+        on(&ZaloSession::syncV2ReleaseAcked, [&](const QString& id) { return "syncRelease " + id; });
+        on(&ZaloSession::controlReceived, [&](const QString& t, const QString& a, const QJsonValue& d, bool replayed) { return "control " + t + " " + a + " " + json(d) + " " + flag(replayed); });
+        on(&ZaloSession::friendListChanged, [] { return QStringLiteral("friendList"); });
+        on(&ZaloSession::cloudPushReceived, [] { return QStringLiteral("cloudPush"); });
+        on(&ZaloSession::presenceReceived, [&](const QString& u, qint64 last, int online) { return "presence " + u + " " + QString::number(last) + " " + QString::number(online); });
+
+        auto rawFrame = [](int cmd, int subCmd, const QJsonObject& outer, char version = 1) {
+            QByteArray header(4, '\0');
+            header[0] = version;
+            qToLittleEndian<quint16>(quint16(cmd), header.data() + 1);
+            header[3] = char(subCmd);
+            return header + QJsonDocument(outer).toJson(QJsonDocument::Compact);
+        };
+        auto put = [&](int cmd, int subCmd, const QJsonObject& data) {
+            log << QStringLiteral("> %1_%2").arg(cmd).arg(subCmd);
+            const QByteArray inner = QJsonDocument(QJsonObject{{"data", data}}).toJson(QJsonDocument::Compact);
+            session.injectWsBinaryForTesting(rawFrame(cmd, subCmd, {{"encrypt", 0}, {"data", QString::fromUtf8(inner)}}));
+        };
+        const QJsonObject text{{"msgId", "11"}, {"msgType", "webchat"}};
+        const QJsonObject reaction{{"msgId", "12"}, {"msgType", "chat.reaction"}, {"content", QJsonObject{{"rMsg", QJsonArray{1}}}}};
+        const QJsonArray points{QJsonObject{{"id", "t1"}}};
+
+        AppSettings::setQueueCursorsJson(QStringLiteral("u-frame-me"), QStringLiteral("{\"603_1\":\"700\"}"));
+        session.connectRealtime();
+        QTRY_VERIFY(peer.clientConnected());
+        QTRY_VERIFY(!peer.lastRequest().isEmpty());
+        QTest::qWait(30);
+        session.requestOldMessages(false, QStringLiteral("5"));
+        const QJsonObject queues{{"data", QJsonObject{{"qCmds", QJsonArray{QJsonObject{{"cmd", 603}, {"subCmd", 1}}, QJsonObject{{"cmd", 510}, {"subCmd", 1}}}}}}};
+        session.injectWsBinaryForTesting(rawFrame(1, 1, {{"key", "fixture-key"}, {"encrypt", 0}, {"data", QString::fromUtf8(QJsonDocument(queues).toJson(QJsonDocument::Compact))}}));
+        session.injectWsBinaryForTesting(rawFrame(501, 0, {{"encrypt", 0}, {"data", "{}"}}, 2));
+        session.injectWsBinaryForTesting(rawFrame(501, 0, {{"encrypt", 9}, {"data", "not json"}}));
+
+        put(501, 0, {{"msgs", QJsonArray{text, reaction}}, {"oaMsgs", QJsonArray{QJsonObject{{"msgId", "13"}}}}, {"clearUnreads", points}});
+        put(551, 0, {{"msgs", QJsonArray{text}}});
+        put(501, 3, {{"msgs", QJsonArray{text}}, {"clearUnreads", points}});
+        put(501, 0, {{"msgs", QJsonArray{}}});
+        put(521, 0, {{"groupMsgs", QJsonArray{text, reaction}}, {"oaMsgs", QJsonArray{QJsonObject{{"msgId", "13"}}}}});
+        put(510, 1, {{"msgs", QJsonArray{text}}, {"more", 1}, {"lastActionId", "44"}});
+        put(510, 1, {{"msgs", QJsonArray{}}});
+        put(511, 1, {{"groupMsgs", QJsonArray{text, reaction}}});
+        for (const int cmd : {513, 514, 515, 517, 518, 534, 570})
+            put(cmd, 0, {{"msgs", QJsonArray{text, reaction}}, {"groupMsgs", QJsonArray{text}}, {"reacts", QJsonArray{QJsonObject{{"msgId", "1"}, {"content", "{\"a\":1}"}}}}});
+        for (const int cmd : {610, 611, 612})
+            put(cmd, 1, {{"reacts", QJsonArray{QJsonObject{{"msgId", "1"}}}}, {"reactGroups", QJsonArray{QJsonObject{{"msgId", "2"}}}}, {"clearUnreadInfo", points}});
+        put(602, 0, {{"actions", QJsonArray{
+            QJsonObject{{"act_type", "typing"}, {"act", "typing"}, {"data", "\"uid\":\"u7\""}},
+            QJsonObject{{"act_type", "typing"}, {"act", "gtyping"}, {"data", "{\"uid\":\"u7\",\"gid\":\"g7\"}"}},
+            QJsonObject{{"act_type", "online_status"}, {"data", QJsonObject{{"uid", "u8"}, {"lastOnline", 99}, {"online", true}}}},
+            QJsonObject{{"act_type", "online_status"}},
+            QJsonObject{{"act_type", "other"}}}}});
+        const QJsonArray deliveries{QJsonObject{{"idTo", "u1"}, {"groupId", "g1"}, {"msgId", "21"}}, QJsonObject{{"idTo", "u2"}, {"groupId", "g2"}, {"dTs", "777"}},
+                                    QJsonObject{{"msgId", "22"}}};
+        put(502, 0, {{"delivereds", deliveries}, {"seens", QJsonArray{QJsonObject{{"idTo", "u-frame-me"}, {"uidFrom", "u3"}, {"msgId", "0"}, {"realMsgId", "31"}}, QJsonObject{{"idTo", "u3"}}}},
+                     {"groupSeens", QJsonArray{QJsonObject{{"groupId", "g1"}, {"msgId", "32"}, {"seenUids", QJsonArray{"u1"}}}}}});
+        put(522, 0, {{"delivereds", deliveries}, {"seens", QJsonArray{QJsonObject{{"idTo", "u3"}, {"msgId", "31"}}}},
+                     {"groupSeens", QJsonArray{QJsonObject{{"groupId", "g1"}, {"msgId", "32"}, {"seenUids", QJsonArray{"u1", "", 5}}}, QJsonObject{{"groupId", "g2"}, {"seenUids", QJsonArray{"u1"}}}}}});
+        const QJsonArray controls{QJsonObject{{"content", QJsonObject{{"act_type", "fr"}, {"act", "add"}, {"data", "{\"id\":1}"}}}}, QJsonObject{{"content", "{\"act_type\":\"setting\",\"act\":\"set\",\"data\":\"[1]\"}"}}};
+        const QJsonArray groupEvents{QJsonObject{{"act_type", "update_avatar"}, {"groupId", "g5"}, {"data", QJsonObject{{"avt", "x"}}}}};
+        const QJsonObject everything{{"controls", controls}, {"groupEvents", groupEvents}, {"reacts", QJsonArray{QJsonObject{{"msgId", "1"}}}}};
+        for (const int cmd : {601, 603, 604}) put(cmd, 0, everything);
+        QJsonObject page = everything;
+        page.insert("lastActionId", "900");
+        put(603, 1, page);
+        page.insert("more", true);
+        put(603, 1, page);
+        put(603, 1, page);
+        page.insert("lastActionId", "850");
+        put(603, 1, page);
+        put(533, 0, {{"queueId", "q1"}, {"ids", QJsonArray{1, 2}}});
+        put(533, 0, {{"queueId", "q1"}});
+        put(617, 0, {{"clearUnreads", points}});
+        put(620, 0, {});
+        put(9100, 0, {{"data", QJsonObject{{"clearUnreads", points}}}});
+
+        QVERIFY(session.sendSyncV2Request(QStringLiteral("s1"), {{"k", 1}}));
+        QTRY_VERIFY(!peer.frames().isEmpty() && peer.frames().last().payload.mid(1, 2) == QByteArray("\x4e\x02", 2));
+        const QString reqId = QJsonDocument::fromJson(peer.frames().last().payload.mid(4)).object().value("reqId").toString();
+        QVERIFY(!reqId.isEmpty());
+        for (const QString& id : {QStringLiteral("req_other"), reqId, reqId}) {
+            log << QStringLiteral("> 590");
+            session.injectWsBinaryForTesting(rawFrame(590, 0, {{"data", QJsonObject{{"reqId", id}, {"err", 4}}}}));
+        }
+        put(591, 0, {{"reqId", "req_r"}});
+        put(592, 0, {{"reqId", "req_r"}});
+
+        log << QStringLiteral("> large");
+        const QByteArray large = QJsonDocument(QJsonObject{{"data", QJsonObject{{"msgs", QJsonArray{text}}, {"clearUnreads", points}, {"pad", QString(40000, QLatin1Char('x'))}}}}).toJson(QJsonDocument::Compact);
+        for (const int cmd : {501, 9100}) session.injectWsBinaryForTesting(rawFrame(cmd, 0, {{"encrypt", 0}, {"data", QString::fromUtf8(large)}}));
+        put(551, 0, {{"msgs", QJsonArray{QJsonObject{{"msgId", "last"}}}}});
+        QTRY_VERIFY(!log.isEmpty() && log.last().contains(QLatin1String("last")));
+
+        log << QStringLiteral("sent");
+        for (const auto& frame : peer.frames()) {
+            const QByteArray body = frame.payload;
+            log << QStringLiteral("%1_%2 %3").arg(qFromLittleEndian<quint16>(body.constData() + 1)).arg(int(quint8(body.at(3)))).arg(QString::fromUtf8(body.mid(4)));
+        }
+        session.injectWsBinaryForTesting(rawFrame(3000, 0, {{"data", "x"}}));
+        QTRY_COMPARE(log.last(), QStringLiteral("state 0"));
+
+        QFile expected(QStringLiteral(ZALOS_SOURCE_DIR "/tests/data/realtime_frames.txt"));
+        QVERIFY(expected.open(QIODevice::ReadOnly));
+        const QStringList want = QString::fromUtf8(expected.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        for (qsizetype i = 0; i < qMin(want.size(), log.size()); ++i) QCOMPARE(log.at(i), want.at(i));
+        QCOMPARE(log.size(), want.size());
+    }
+
+    void testCallRowsLandInTheRightChat() {
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-row-me"));
+        client.applyGroupInfoForTesting(QJsonObject{{"g-row", QJsonObject{{"name", "Fixture Group"}, {"totalMember", 3}}}});
+        ConversationItem group;
+        group.id = QStringLiteral("g-row");
+        group.name = QStringLiteral("Fixture Group");
+        group.isGroup = true;
+        client.conversationModel()->setConversations({group});
+        client.selectConversation(QStringLiteral("g-row"), QStringLiteral("Fixture Group"), QString());
+        auto lastRow = [&]() {
+            const auto* model = client.messageModel();
+            return model->message(client.currentConversationId(), model->messageIdAt(model->rowCount() - 1));
+        };
+        auto preview = [&](const QString& id) { return client.conversationModel()->conversation(id).lastMessage; };
+
+        emit client.calls()->groupCallStarted(QString(), true);
+        QCOMPARE(client.messageModel()->rowCount(), 0);
+        emit client.calls()->groupCallStarted(QStringLiteral("g-row"), true);
+        MessageItem row = lastRow();
+        QVERIFY(row.id.startsWith(QLatin1String("gcall-start-")));
+        QCOMPARE(row.messageType, QStringLiteral("call"));
+        QCOMPARE(row.senderId, QStringLiteral("u-row-me"));
+        QVERIFY(row.isMine);
+        QCOMPARE(row.text, client.appLanguage() == QLatin1String("en") ? QStringLiteral("Outgoing group call") : QStringLiteral("Cuộc gọi nhóm đi"));
+        QCOMPARE(row.extra, (QVariantMap{{"video", true}, {"missed", false}, {"outgoing", true}, {"seconds", 0}, {"duration", QString()}, {"group", true}}));
+        QVERIFY(preview(QStringLiteral("g-row")).contains(row.text));
+
+        emit client.calls()->groupCallIncoming(QStringLiteral("g-row"), QStringLiteral("77"), QString());
+        row = lastRow();
+        QCOMPARE(row.id, QStringLiteral("gcall-in-77"));
+        QVERIFY(!row.isMine);
+        QCOMPARE(row.extra.value("outgoing").toBool(), false);
+        QCOMPARE(row.extra.value("group").toBool(), true);
+
+        emit client.calls()->callFinished(QStringLiteral("g-row"), true, 5, false, true);
+        row = lastRow();
+        QVERIFY(row.id.startsWith(QLatin1String("gcall-")));
+        QCOMPARE(row.messageType, QStringLiteral("system"));
+        QCOMPARE(row.senderId, QStringLiteral("system"));
+        QVERIFY(row.extra.isEmpty());
+
+        client.selectConversation(QStringLiteral("u-row-peer"), QStringLiteral("Fixture Peer"), QString());
+        QStringList texts;
+        for (const bool video : {false, true}) {
+            for (const bool outgoing : {false, true}) {
+                for (const int seconds : {0, 75}) {
+                    emit client.calls()->callFinished(QStringLiteral("u-row-peer"), outgoing, seconds, video, false);
+                    row = lastRow();
+                    QVERIFY(row.id.startsWith(QLatin1String("local-call-")));
+                    QCOMPARE(row.messageType, QStringLiteral("call"));
+                    QCOMPARE(row.isMine, outgoing);
+                    QCOMPARE(row.senderId, outgoing ? QStringLiteral("u-row-me") : QStringLiteral("u-row-peer"));
+                    QCOMPARE(row.extra.value("missed").toBool(), seconds == 0);
+                    QCOMPARE(row.extra.value("video").toBool(), video);
+                    QCOMPARE(row.extra.value("group").toBool(), false);
+                    QCOMPARE(row.extra.value("duration").toString().isEmpty(), seconds == 0);
+                    texts << row.text;
+                    QTest::qWait(2);
+                }
+            }
+        }
+        QCOMPARE(QSet<QString>(texts.cbegin(), texts.cend()).size(), 8);
+    }
+
+    void testCallSignalsBecomeTheRightRequests() {
+        const QString key = QString::fromLatin1(QByteArray(32, 'B').toBase64());
+        QStringList got;
+        TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
+            const QUrl url(r.target);
+            bool ok = false;
+            const QByteArray params = ZaloCrypto::decodeAES(key, QUrl::fromPercentEncoding(QUrlQuery(url.query(QUrl::FullyDecoded)).queryItemValue(QStringLiteral("params"), QUrl::FullyEncoded).toUtf8()), &ok);
+            QJsonObject body = QJsonDocument::fromJson(params).object();
+            if (body.contains("imei")) body.insert("imei", "device");
+            got << url.path() + " " + QString::fromUtf8(QJsonDocument(body).toJson(QJsonDocument::Compact));
+            return TestSupport::jsonEnvelope(0, QJsonObject{});
+        });
+        ZaloClient client;
+        client.apiClient()->session()->setLoginInfoForTesting(QJsonObject{
+            {"uid", "u-me"}, {"zpw_enk", key}, {"zpw_service_map_v3", QJsonObject{{"voice_call", QJsonArray{api.baseUrl()}}}}});
+        QJsonObject full;
+        for (const char* name : {"calleeId", "callerId", "callId", "codec", "rtcpAddress", "rtpAddress", "session", "toId", "callType", "partnerId",
+                                 "data", "duration", "role", "isOnCam", "isOnMic", "uidTo", "groupId", "typeRequest", "partners", "hostCall",
+                                 "joinTime", "userId", "params", "extendData", "srcJoinCall"}) {
+            full.insert(QLatin1String(name), QStringLiteral("v-") + QLatin1String(name));
+        }
+        full.insert("status", 2);
+        full.insert("type", 3);
+        full.insert("callState", "4");
+        full.insert("audioState", 5);
+        full.insert("videoState", 6);
+        QStringList lines;
+        for (const int command : {401, 402, 405, 406, 407, 408, 409, 411, 412, 413, 414, 416, 12006, 12043, 12044, 12056, 12064, 12065, 12097, 12098,
+                                  12433, 12434, 12435, 12436, 12437, 12438, 12439, 12445, 12446, 12447, 77777}) {
+            for (const QJsonObject& data : {full, QJsonObject{{"callId", 9}, {"codec", QJsonValue::Null}}}) {
+                const qsizetype before = got.size();
+                client.calls()->callSendSignalForTesting(command, data);
+                if (command == 77777) {
+                    QTest::qWait(50);
+                    QCOMPARE(got.size(), before);
+                    continue;
+                }
+                QTRY_COMPARE(got.size(), before + 1);
+                lines << QStringLiteral("%1 %2").arg(command).arg(got.last());
+            }
+        }
+        QFile expected(QStringLiteral(ZALOS_SOURCE_DIR "/tests/data/call_signals.txt"));
+        QVERIFY(expected.open(QIODevice::ReadOnly));
+        const QStringList want = QString::fromUtf8(expected.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        for (qsizetype i = 0; i < qMin(want.size(), lines.size()); ++i) QCOMPARE(lines.at(i), want.at(i));
+        QCOMPARE(lines.size(), want.size());
     }
 
     void testWsReconnectJitterStaysInEqualHalfRange() {
@@ -1335,48 +1586,51 @@ private slots:
         using namespace Zalos::Core::Call;
         QString path;
         QJsonObject params;
-        QVERIFY(CallWire::peerSignalRequest(411, QJsonObject{{"toId", "peer-1"}, {"callId", 42}}, "imei-1", path, params));
+        auto ask = [&](int command, const QJsonObject& data) {
+            const std::optional<CallWire::SignalRequest> request = CallWire::signalRequest(command, data, QStringLiteral("imei-1"));
+            path = request ? request->path : QString();
+            params = request ? request->params : QJsonObject();
+            return request.has_value();
+        };
+        QVERIFY(ask(411, QJsonObject{{"toId", "peer-1"}, {"callId", 42}}));
         QCOMPARE(path, QStringLiteral("/api/voicecall/holdreq"));
         QCOMPARE(params.value("toId").toString(), QStringLiteral("peer-1"));
         QCOMPARE(params.value("callId").toInt(), 42);
         QVERIFY(!params.contains(QStringLiteral("imei")));
-        QVERIFY(CallWire::peerSignalRequest(413, QJsonObject{{"toId", "peer-1"}, {"callId", 42}}, "imei-1", path, params));
+        QVERIFY(ask(413, QJsonObject{{"toId", "peer-1"}, {"callId", 42}}));
         QCOMPARE(path, QStringLiteral("/api/voicecall/unholdreq"));
-        QVERIFY(CallWire::peerSignalRequest(412, QJsonObject{{"toId", "peer-1"}, {"callId", 42}}, "imei-1", path, params));
+        QVERIFY(ask(412, QJsonObject{{"toId", "peer-1"}, {"callId", 42}}));
         QCOMPARE(path, QStringLiteral("/api/voicecall/holdresp"));
         QCOMPARE(params.value("toId").toString(), QStringLiteral("peer-1"));
         QCOMPARE(params.value("callId").toInt(), 42);
         QCOMPARE(params.value("status").toInt(-1), 0);
         QVERIFY(!params.contains(QStringLiteral("imei")));
-        QVERIFY(CallWire::peerSignalRequest(414, QJsonObject{{"toId", "peer-1"}, {"callId", 42}, {"status", 1}}, "imei-1", path, params));
+        QVERIFY(ask(414, QJsonObject{{"toId", "peer-1"}, {"callId", 42}, {"status", 1}}));
         QCOMPARE(path, QStringLiteral("/api/voicecall/unholdresp"));
         QCOMPARE(params.value("toId").toString(), QStringLiteral("peer-1"));
         QCOMPARE(params.value("callId").toInt(), 42);
         QCOMPARE(params.value("status").toInt(-1), 1);
         QVERIFY(!params.contains(QStringLiteral("imei")));
-        QVERIFY(CallWire::peerSignalRequest(12056,
-                                              QJsonObject{{"callId", 42}, {"calleeId", "peer-1"}, {"toId", "peer-1"},
-                                                          {"uidTo", "peer-1"}, {"status", 1}},
-                                              "imei-1", path, params));
+        QVERIFY(ask(12056,
+                    QJsonObject{{"callId", 42}, {"calleeId", "peer-1"}, {"toId", "peer-1"},
+                                {"uidTo", "peer-1"}, {"status", 1}}));
         QCOMPARE(path, QStringLiteral("/api/voicecall/requestaudio2video"));
         QCOMPARE(params.value("imei").toString(), QStringLiteral("imei-1"));
         QCOMPARE(params.value("status").toInt(), 1);
-        QVERIFY(CallWire::peerSignalRequest(12065,
-                                              QJsonObject{{"callId", 42}, {"calleeId", "peer-1"}, {"toId", "peer-1"},
-                                                          {"uidTo", "peer-1"}, {"status", 0}},
-                                              "imei-1", path, params));
+        QVERIFY(ask(12065,
+                    QJsonObject{{"callId", 42}, {"calleeId", "peer-1"}, {"toId", "peer-1"},
+                                {"uidTo", "peer-1"}, {"status", 0}}));
         QCOMPARE(path, QStringLiteral("/api/voicecall/sharescreen"));
         QCOMPARE(params.value("status").toInt(), 0);
-        QVERIFY(CallWire::peerSignalRequest(12043,
-                                              QJsonObject{{"userId", 7}, {"callId", 42}, {"hostCall", 9}, {"status", 1},
-                                                          {"srcJoinCall", 1}, {"audioState", 0}, {"videoState", 1},
-                                                          {"data", ""}},
-                                              "imei-1", path, params));
+        QVERIFY(ask(12043,
+                    QJsonObject{{"userId", 7}, {"callId", 42}, {"hostCall", 9}, {"status", 1},
+                                {"srcJoinCall", 1}, {"audioState", 0}, {"videoState", 1},
+                                {"data", ""}}));
         QCOMPARE(path, QStringLiteral("/api/voicecall/group/join"));
         QCOMPARE(params.value("hostCall").toInt(), 9);
         QCOMPARE(params.value("srcJoinCall").toInt(), 1);
         QVERIFY(!params.contains(QStringLiteral("imei")));
-        QVERIFY(!CallWire::peerSignalRequest(12097, QJsonObject(), "imei-1", path, params));
+        QVERIFY(!ask(77777, QJsonObject()));
 
         ZaloClient client;
         auto* calls = client.calls();

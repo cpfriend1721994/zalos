@@ -1,5 +1,7 @@
 #include "views/message_extra_views.h"
 
+#include "views/map_reader.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -11,41 +13,6 @@
 namespace Zalos::Core::Views {
 
 namespace {
-
-bool truthy(const QVariant& value) {
-    if (!value.isValid() || value.isNull()) return false;
-    switch (value.typeId()) {
-    case QMetaType::Bool:
-        return value.toBool();
-    case QMetaType::QString:
-        return !value.toString().isEmpty();
-    case QMetaType::Int:
-    case QMetaType::UInt:
-    case QMetaType::LongLong:
-    case QMetaType::ULongLong:
-    case QMetaType::Double:
-    case QMetaType::Float: {
-        const double number = value.toDouble();
-        return number != 0.0 && !std::isnan(number);
-    }
-    default:
-        return true;
-    }
-}
-
-QString textOf(const QVariantMap& map, const QString& key) {
-    const QVariant value = map.value(key);
-    return truthy(value) ? value.toString() : QString();
-}
-
-bool flagOf(const QVariantMap& map, const QString& key) {
-    return truthy(map.value(key));
-}
-
-double numberOf(const QVariantMap& map, const QString& key) {
-    const QVariant value = map.value(key);
-    return truthy(value) ? value.toDouble() : 0.0;
-}
 
 QVariant objectOrEmpty(const QVariantMap& map, const QString& key) {
     const QVariant value = map.value(key);

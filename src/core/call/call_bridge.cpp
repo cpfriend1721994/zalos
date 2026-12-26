@@ -643,195 +643,59 @@ void CallBridge::onEngineFrame(const QJsonObject& frame) {
 
 void CallBridge::onSendSignal(int command, const QJsonObject& d) {
     if (!m_session) return;
-    if (command == 12439 || command == 12445) {
-        QJsonObject keep;
-        for (const char* key : {"calleeId", "callId", "callType", "hostCall", "data", "partners", "groupId"}) {
-            if (d.contains(QLatin1String(key))) keep.insert(QLatin1String(key), d.value(QLatin1String(key)));
-        }
-        if (!keep.isEmpty()) {
+    const std::optional<CallWire::SignalRequest> request = CallWire::signalRequest(command, d, m_session->imei());
+    if (!request) return;
+    noteSentSignal(command, d);
+    sendSignalRequest(command, request->path, request->params, d.value("callId"), m_engineGen, command == 12433);
+}
+
+void CallBridge::noteSentSignal(int command, const QJsonObject& d) {
+    switch (command) {
+    case 401:
+        noteCallBegins(d.value("calleeId").toVariant().toString(), d.value("callId"), true);
+        m_activeCallType = d.value("type").toInt() == 3 ? 1 : 0;
+        break;
+    case 407:
+        noteCallBegins(d.value("callerId").toVariant().toString(), d.value("callId"), false);
+        break;
+    case 416:
+        m_activeCallId = d.value("callId");
+        break;
+    case 402:
+        m_activeCallId = d.value("callId");
+        if (d.value("status").toInt() != 0) m_endSignalSent = true;
+        break;
+    case 405:
+    case 409:
+        m_endSignalSent = true;
+        break;
+    case 12437:
+    case 12438:
+        m_endSignalSent = true;
+        clearPendingGroupEnd();
+        break;
+    case 12446:
+        clearPendingGroupEnd();
+        break;
+    case 12439:
+    case 12445:
+        if (const QJsonObject keep = CallWire::groupEndParams(d); !keep.isEmpty()) {
             m_groupEndParams = keep;
             rememberPendingGroupEnd();
         }
+        break;
+    default:
+        break;
     }
-    const QString imei = m_session->imei();
-    QString path;
-    QJsonObject params;
-    auto withExtend = [&](QJsonObject p) {
-        if (d.contains("extendData") && !d.value("extendData").toString().isEmpty()) {
-            p["extendData"] = d.value("extendData");
-            p["subCommand"] = 3;
-        }
-        return p;
-    };
+}
 
-    switch (command) {
-        case 401:
-            path = "/api/voicecall/requestcall";
-            params = {{"calleeId", d.value("calleeId")}, {"callId", d.value("callId")},
-                      {"codec", d.value("codec").isNull() ? QJsonValue("[]") : d.value("codec")},
-                      {"typeRequest", d.value("type")}, {"imei", imei}};
-            m_activePeer = d.value("calleeId").toVariant().toString();
-            m_activeCallId = d.value("callId");
-            m_activeCallType = d.value("type").toInt() == 3 ? 1 : 0;
-            m_activeOutgoing = true;
-            m_endSignalSent = false;
-            m_bubbleEmitted = false;
+void CallBridge::noteCallBegins(const QString& peer, const QJsonValue& callId, bool outgoing) {
+    m_activePeer = peer;
+    m_activeCallId = callId;
+    m_activeOutgoing = outgoing;
+    m_endSignalSent = false;
+    m_bubbleEmitted = false;
     m_connectedAtMs = 0;
-            break;
-        case 416:
-            path = "/api/voicecall/request";
-            params = withExtend({{"calleeId", d.value("calleeId")}, {"rtcpAddress", d.value("rtcpAddress")},
-                                 {"rtpAddress", d.value("rtpAddress")}, {"codec", d.value("codec")},
-                                 {"session", d.value("session")}, {"callId", d.value("callId")}, {"imei", imei}});
-            m_activeCallId = d.value("callId");
-            break;
-        case 407:
-            path = "/api/voicecall/ringring";
-            params = {{"callerId", d.value("callerId")}, {"callId", d.value("callId")}, {"status", 0}, {"imei", imei}};
-            m_activePeer = d.value("callerId").toVariant().toString();
-            m_activeCallId = d.value("callId");
-            m_activeOutgoing = false;
-            m_endSignalSent = false;
-            m_bubbleEmitted = false;
-    m_connectedAtMs = 0;
-            break;
-        case 408:
-            path = "/api/voicecall/answerack";
-            params = {{"calleeId", d.value("calleeId")}, {"callId", d.value("callId")}, {"status", 0}, {"imei", imei}};
-            break;
-        case 402:
-            path = "/api/voicecall/answer";
-            params = withExtend({{"callerId", d.value("callerId")}, {"callId", d.value("callId")},
-                                 {"status", d.value("status")}, {"codec", d.value("codec").toString()},
-                                 {"rtcpAddress", d.value("rtcpAddress")}, {"rtpAddress", d.value("rtpAddress")},
-                                 {"session_id", d.value("session")}});
-            m_activeCallId = d.value("callId");
-            if (d.value("status").toInt() != 0) m_endSignalSent = true;
-            break;
-        case 405:
-            path = "/api/voicecall/cancel";
-            params = {{"callerId", d.value("toId")}, {"callId", d.value("callId")}, {"callType", d.value("callType")},
-                      {"status", 0}, {"imei", imei}};
-            m_endSignalSent = true;
-            break;
-        case 406:
-            path = "/api/voicecall/logendcall";
-            params = {{"call_id", d.value("callId")}, {"partner_id", d.value("partnerId")}, {"status", d.value("status")},
-                      {"logdata", d.value("data")}, {"duration", d.value("duration")}, {"role", d.value("role")},
-                      {"imei", imei}};
-            break;
-        case 409:
-            path = "/api/voicecall/endcall";
-            params = {{"uidTo", d.value("toId")}, {"callId", d.value("callId")}, {"status", 3}, {"imei", imei}};
-            m_endSignalSent = true;
-            break;
-        case 12006:
-            path = "/api/voicecall/conf";
-            params = {{"calleeId", d.value("calleeId")}, {"callId", d.value("callId")}, {"isOnCam", d.value("isOnCam")},
-                      {"isOnMic", d.value("isOnMic")}, {"data", d.value("data")}};
-            break;
-        case 12064:
-            path = "/api/voicecall/requestsharescreen";
-            params = {{"uidTo", d.value("uidTo")}, {"callId", d.value("callId")}, {"status", d.value("status")}};
-            break;
-        case 12433:
-            path = "/api/voicecall/group/requestcall";
-            params = {{"groupId", d.value("groupId")}, {"callId", d.value("callId")},
-                      {"typeRequest", d.value("typeRequest")}, {"data", d.value("data")},
-                      {"partners", d.value("partners")}};
-            break;
-        case 12434:
-            path = "/api/voicecall/group/request";
-            params = {{"calleeId", d.value("calleeId")}, {"callId", d.value("callId")},
-                      {"callType", d.value("callType")}, {"data", d.value("data")},
-                      {"session", d.value("session")}, {"partners", d.value("partners")},
-                      {"groupId", d.value("groupId")}};
-            break;
-        case 12435:
-            path = "/api/voicecall/group/adduser";
-            params = {{"calleeId", d.value("calleeId")}, {"callId", d.value("callId")},
-                      {"callType", d.value("callType")}, {"hostCall", d.value("hostCall")},
-                      {"data", d.value("data")}, {"session", d.value("session")},
-                      {"partners", d.value("partners")}, {"groupId", d.value("groupId")}};
-            break;
-        case 12436:
-            path = "/api/voicecall/group/answer";
-            params = {{"calleeId", d.value("calleeId")}, {"callId", d.value("callId")},
-                      {"callType", d.value("callType")}, {"hostCall", d.value("hostCall")},
-                      {"data", d.value("data")}, {"partners", d.value("partners")},
-                      {"groupId", d.value("groupId")}, {"status", d.value("status")},
-                      {"session", d.value("session")}};
-            break;
-        case 12437:
-        case 12438: {
-            auto putPresent = [&](const char* key) {
-                const QJsonValue v = d.value(QLatin1String(key));
-                if (!v.isUndefined()) params.insert(QLatin1String(key), v);
-            };
-            path = command == 12437 ? "/api/voicecall/group/cancel" : "/api/voicecall/group/endcall";
-            m_endSignalSent = true;
-            clearPendingGroupEnd();
-            for (const char* key : {"calleeId", "callId", "callType", "hostCall", "data", "partners", "groupId"}) {
-                putPresent(key);
-            }
-            break;
-        }
-        case 12439:
-            path = "/api/voicecall/group/ringring";
-            params = {{"calleeId", d.value("calleeId")}, {"callId", d.value("callId")},
-                      {"callType", d.value("callType")}, {"hostCall", d.value("hostCall")},
-                      {"data", d.value("data")}, {"partners", d.value("partners")},
-                      {"session", d.value("session")}, {"status", d.value("status")}};
-            break;
-        case 12445:
-            path = "/api/voicecall/group/state";
-            params = {{"callId", d.value("callId")}, {"hostCall", d.value("hostCall")},
-                      {"callType", d.value("callType")}};
-            break;
-        case 12446:
-            path = "/api/voicecall/group/finish";
-            clearPendingGroupEnd();
-            params = {{"callId", d.value("callId")}, {"callType", d.value("callType")},
-                      {"data", d.value("data")}, {"duration", d.value("duration")},
-                      {"hostCall", d.value("hostCall")}, {"partners", d.value("partners")},
-                      {"status", d.value("status")}, {"joinTime", d.value("joinTime")}};
-            break;
-        case 12447:
-            path = "/api/voicecall/group/notify";
-            params = {{"callId", d.value("callId")}, {"hostCall", d.value("hostCall")},
-                      {"callType", d.value("callType")}, {"status", d.value("status")},
-                      {"data", d.value("data")}};
-            break;
-        case 12097:
-            path = "/api/voicecall/group/ping";
-            params = {{"callId", d.value("callId")}, {"hostCall", d.value("hostCall")},
-                      {"userId", d.value("userId")}, {"callstate", d.value("callState").toVariant().toInt(nullptr)},
-                      {"audiostate", d.value("audioState").toVariant().toInt(nullptr)},
-                      {"videostate", d.value("videoState").toVariant().toInt(nullptr)},
-                      {"params", d.value("params")}};
-            break;
-        case 12098:
-            path = "/api/voicecall/group/broadcast";
-            params = {{"callId", d.value("callId")}, {"hostCall", d.value("hostCall")},
-                      {"userId", d.value("userId")}, {"callstate", d.value("callState").toVariant().toInt(nullptr)},
-                      {"audiostate", d.value("audioState").toVariant().toInt(nullptr)},
-                      {"videostate", d.value("videoState").toVariant().toInt(nullptr)},
-                      {"params", d.value("params")}};
-            break;
-        case 12044:
-            path = "/api/voicecall/group/sharescreen";
-            params = {{"userId", d.value("userId")}, {"callId", d.value("callId")},
-                      {"hostCall", d.value("hostCall")}, {"status", d.value("status")},
-                      {"audiostate", d.value("audioState").toVariant().toInt(nullptr)},
-                      {"videostate", d.value("videoState").toVariant().toInt(nullptr)},
-                      {"data", d.value("data")}};
-            break;
-        default:
-            if (!CallWire::peerSignalRequest(command, d, imei, path, params)) return;
-            break;
-    }
-
-    sendSignalRequest(command, path, params, d.value("callId"), m_engineGen, command == 12433);
 }
 
 void CallBridge::sendSignalRequest(int command, const QString& path, const QJsonObject& params, const QJsonValue& callId,

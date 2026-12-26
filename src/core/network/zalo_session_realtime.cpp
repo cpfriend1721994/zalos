@@ -549,10 +549,9 @@ void ZaloSession::onWsBinary(const QByteArray& frame) {
         const QJsonObject jsonData = ok ? QJsonDocument::fromJson(json).object().value("data").toObject() : QJsonObject();
         ZaloSession* target = self.data();
         if (!target) return;
-        QMetaObject::invokeMethod(target, [self, entry, parsed, json, jsonData, ok, gen]() {
+        QMetaObject::invokeMethod(target, [self, entry, parsed, jsonData, ok, gen]() {
             if (!self || gen != self->m_wsInboxGen) return;
             entry->parsed = parsed;
-            entry->json = json;
             entry->jsonData = jsonData;
             entry->jsonOk = ok;
             entry->preDecoded = true;
@@ -562,6 +561,78 @@ void ZaloSession::onWsBinary(const QByteArray& frame) {
     });
 }
 
+namespace {
+namespace WsCmd {
+constexpr int Auth = 1;
+constexpr int UserMessages = 501;
+constexpr int UserReceipts = 502;
+constexpr int UserHistory = 510;
+constexpr int GroupHistory = 511;
+constexpr int GroupMessages = 521;
+constexpr int GroupReceipts = 522;
+constexpr int QueueCheck = 533;
+constexpr int UserMessagesAlt = 551;
+constexpr int QueueConfirm = 570;
+constexpr int SyncRequest = 590;
+constexpr int SyncRelease = 591;
+constexpr int SyncNotice = 592;
+constexpr int Controls = 601;
+constexpr int Actions = 602;
+constexpr int ControlQueue = 603;
+constexpr int ControlQueueAlt = 604;
+constexpr int UserReactions = 610;
+constexpr int GroupReactions = 611;
+constexpr int LiveReactions = 612;
+constexpr int FriendList = 617;
+constexpr int CloudPush = 620;
+constexpr int Replaced = 3000;
+}
+
+enum class FrameKind { Other, UserLive, GroupLive, UserHistory, GroupHistory, Offline, QueueCheck, Reactions, Actions, Receipts, Controls };
+
+FrameKind frameKindOf(int cmd, int subCmd) {
+    switch (cmd) {
+    case WsCmd::UserMessages:
+    case WsCmd::UserMessagesAlt:
+        return subCmd == 0 ? FrameKind::UserLive : FrameKind::Other;
+    case WsCmd::GroupMessages:
+        return subCmd == 0 ? FrameKind::GroupLive : FrameKind::Other;
+    case WsCmd::UserHistory:
+        return subCmd == 1 ? FrameKind::UserHistory : FrameKind::Other;
+    case WsCmd::GroupHistory:
+        return subCmd == 1 ? FrameKind::GroupHistory : FrameKind::Other;
+    case 513: case 514: case 515: case 517: case 518: case 534:
+    case WsCmd::QueueConfirm:
+        return FrameKind::Offline;
+    case WsCmd::QueueCheck:
+        return FrameKind::QueueCheck;
+    case WsCmd::UserReactions:
+    case WsCmd::GroupReactions:
+    case WsCmd::LiveReactions:
+        return FrameKind::Reactions;
+    case WsCmd::Actions:
+        return FrameKind::Actions;
+    case WsCmd::UserReceipts:
+    case WsCmd::GroupReceipts:
+        return FrameKind::Receipts;
+    case WsCmd::Controls:
+    case WsCmd::ControlQueue:
+    case WsCmd::ControlQueueAlt:
+        return FrameKind::Controls;
+    default:
+        return FrameKind::Other;
+    }
+}
+
+QByteArray openedBody(const QJsonObject& parsed, const QString& key, bool* ok) {
+    return ZaloCrypto::decodeEventData(parsed.value("data").toString(), parsed.value("encrypt").toInt(-1), key, ok);
+}
+
+QString idIn(const QJsonObject& object, const char* key) {
+    return object.value(key).toVariant().toString();
+}
+}
+
 void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
     const QByteArray& frame = entry.frame;
     const int version = static_cast<quint8>(frame.at(0));
@@ -569,250 +640,238 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
     const int subCmd = static_cast<quint8>(frame.at(3));
     const QJsonObject parsed = entry.preDecoded ? entry.parsed : QJsonDocument::fromJson(frame.mid(4)).object();
     if (parsed.isEmpty() || version != 1) return;
+    if (handleLinkFrame(cmd, subCmd, parsed)) return;
 
-    if (cmd == 1 && subCmd == 1 && parsed.contains("key")) {
-        m_cipherKey = parsed.value("key").toString();
-        m_serverQueues.clear();
-        m_pullPages.clear();
-        m_catchUpCmds.clear();
-        m_pullRequested.clear();
-        if (parsed.value("data").isString()) {
-            bool authOk = false;
-            const QByteArray body = ZaloCrypto::decodeEventData(parsed.value("data").toString(),
-                                                                parsed.value("encrypt").toInt(-1), m_cipherKey, &authOk);
-            if (authOk) m_serverQueues = queuesFromAuth(QJsonDocument::fromJson(body).object());
-        }
-        const int interval = m_serverSettings.value("features").toObject().value("socket").toObject()
-                                 .value("ping_interval").toInt(60000);
-        m_pingTimer.start(qMax(10000, interval));
-        m_wsAuthedAt.start();
-        m_wsAuthRefusals = 0;
-        m_realtimeReady = true;
-        emit realtimeStateChanged(true);
-        pullServerQueues();
-        const auto queued = std::exchange(m_pendingWsFrames, {});
-        for (const auto& f : queued) sendWs(f.cmd, f.subCmd, f.data, f.reqIdKey);
-        return;
+    if (cmd == WsCmd::FriendList) emit friendListChanged();
+    if (cmd == WsCmd::CloudPush) emit cloudPushReceived();
+    const bool other = frameKindOf(cmd, subCmd) == FrameKind::Other;
+    if (other && !m_inAppLinkWaiters.isEmpty()) handleInAppLinkFrame(parsed);
+    const std::optional<QJsonObject> data = frameData(entry, parsed);
+    if (!data) return;
+    if (!other) handleDataFrame(cmd, subCmd, *data);
+    const QJsonArray readPoints = cmd == WsCmd::QueueCheck ? QJsonArray() : readPointsOf(*data);
+    if (!readPoints.isEmpty()) emit readPointsReceived(readPoints);
+}
+
+bool ZaloSession::handleLinkFrame(int cmd, int subCmd, const QJsonObject& parsed) {
+    if (cmd == WsCmd::Auth && subCmd == 1 && parsed.contains("key")) {
+        onWsAuthenticated(parsed);
+        return true;
     }
-    if (cmd == 1 && subCmd == 1 && isWsAuthRefusalCode(wsFrameErrorCode(parsed))) {
+    if (cmd == WsCmd::Auth && subCmd == 1 && isWsAuthRefusalCode(wsFrameErrorCode(parsed))) {
         onWsAuthRefused(wsFrameErrorCode(parsed));
-        return;
+        return true;
     }
-    if (cmd == 3000) {
+    if (cmd == WsCmd::Replaced) {
         m_replacedByOtherClient = true;
         emit realtimeReplaced();
         QMetaObject::invokeMethod(this, [this]() {
             if (m_ws) m_ws->close(3000);
         }, Qt::QueuedConnection);
-        return;
+        return true;
     }
-
     if (cmd == kInAppLinkCmd) {
         handleInAppLinkFrame(parsed);
-        return;
+        return true;
     }
-
-    if (cmd == 590 || cmd == 591 || cmd == 592) {
-        QByteArray detail;
-        bool decOk = false;
-        if (parsed.value("data").isString()) {
-            detail = ZaloCrypto::decodeEventData(parsed.value("data").toString(),
-                                                 parsed.value("encrypt").toInt(-1), m_cipherKey, &decOk);
-        }
-        if (!decOk) detail = QJsonDocument(parsed).toJson(QJsonDocument::Compact);
-        const QJsonObject ack = cmd == 592 ? QJsonObject()
-                                : parsed.value("data").isObject() ? parsed.value("data").toObject()
-                                                                  : QJsonDocument::fromJson(detail).object();
-        if (cmd == 590) {
-            QString reqId;
-            int err = 0;
-            if (syncV2AckOf(ack, &reqId, &err) && !m_syncV2ReqId.isEmpty() && reqId == m_syncV2ReqId) {
-                m_syncV2ReqId.clear();
-                emit syncV2RequestAcked(err);
-            }
-        }
-        ErrorCatalog::trace("phone-sync", QStringLiteral("ws cmd=%1 sub=%2 %3").arg(cmd).arg(subCmd).arg(jsonShapeForLog(detail)));
-        if (cmd == 591) {
-            QString reqId;
-            int err = 0;
-            if (syncV2AckOf(ack, &reqId, &err)) emit syncV2ReleaseAcked(reqId);
-        }
-        return;
+    if (cmd == WsCmd::SyncRequest || cmd == WsCmd::SyncRelease || cmd == WsCmd::SyncNotice) {
+        handleSyncV2Frame(cmd, subCmd, parsed);
+        return true;
     }
+    return false;
+}
 
-    const bool userLive = (cmd == 501 || cmd == 551) && subCmd == 0;
-    const bool groupLive = cmd == 521 && subCmd == 0;
-    const bool userOld = cmd == 510 && subCmd == 1;
-    const bool groupOld = cmd == 511 && subCmd == 1;
-    const bool offlineMsgs = cmd == 513 || cmd == 514 || cmd == 515 || cmd == 517 || cmd == 518 || cmd == 534
-                             || cmd == 570;
-
-    auto isKnownCommand = [cmd, userLive, groupLive, userOld, groupOld, offlineMsgs]() -> bool {
-        if (userLive || groupLive || userOld || groupOld || offlineMsgs) return true;
-        switch (cmd) {
-        case 502: case 522: case 533:
-        case 601: case 602: case 603: case 604:
-        case 610: case 611: case 612:
-            return true;
-        default:
-            return false;
-        }
-    };
-    if (cmd == 617) emit friendListChanged();
-    if (cmd == 620) emit cloudPushReceived();
-    if (!isKnownCommand()) {
-        if (!m_inAppLinkWaiters.isEmpty()) handleInAppLinkFrame(parsed);
-        QJsonArray points;
-        if (entry.preDecoded && entry.key == m_cipherKey) {
-            if (entry.jsonOk) points = readPointsOf(entry.jsonData);
-        } else {
-            bool decoded = false;
-            const QByteArray raw = ZaloCrypto::decodeEventData(parsed.value("data").toString(),
-                                                               parsed.value("encrypt").toInt(-1), m_cipherKey, &decoded);
-            if (decoded) points = readPointsOf(QJsonDocument::fromJson(raw).object().value("data").toObject());
-        }
-        if (!points.isEmpty()) {
-            emit readPointsReceived(points);
-        }
-        return;
+void ZaloSession::onWsAuthenticated(const QJsonObject& parsed) {
+    m_cipherKey = parsed.value("key").toString();
+    m_serverQueues.clear();
+    m_pullPages.clear();
+    m_catchUpCmds.clear();
+    m_pullRequested.clear();
+    if (parsed.value("data").isString()) {
+        bool opened = false;
+        const QByteArray body = openedBody(parsed, m_cipherKey, &opened);
+        if (opened) m_serverQueues = queuesFromAuth(QJsonDocument::fromJson(body).object());
     }
+    const int interval = m_serverSettings.value("features").toObject().value("socket").toObject()
+                             .value("ping_interval").toInt(60000);
+    m_pingTimer.start(qMax(10000, interval));
+    m_wsAuthedAt.start();
+    m_wsAuthRefusals = 0;
+    m_realtimeReady = true;
+    emit realtimeStateChanged(true);
+    pullServerQueues();
+    const auto queued = std::exchange(m_pendingWsFrames, {});
+    for (const auto& f : queued) sendWs(f.cmd, f.subCmd, f.data, f.reqIdKey);
+}
 
-    const bool reuse = entry.preDecoded && entry.key == m_cipherKey;
-    bool ok = reuse && entry.jsonOk;
-    const QByteArray json = reuse ? entry.json
-                                  : ZaloCrypto::decodeEventData(parsed.value("data").toString(),
-                                                                parsed.value("encrypt").toInt(-1), m_cipherKey, &ok);
-    if (!ok) return;
-    const QJsonObject data = reuse ? entry.jsonData : QJsonDocument::fromJson(json).object().value("data").toObject();
+void ZaloSession::handleSyncV2Frame(int cmd, int subCmd, const QJsonObject& parsed) {
+    QByteArray detail;
+    bool opened = false;
+    if (parsed.value("data").isString()) detail = openedBody(parsed, m_cipherKey, &opened);
+    if (!opened) detail = QJsonDocument(parsed).toJson(QJsonDocument::Compact);
+    QString reqId;
+    int err = 0;
+    bool acked = false;
+    if (cmd != WsCmd::SyncNotice) {
+        const QJsonValue data = parsed.value("data");
+        acked = syncV2AckOf(data.isObject() ? data.toObject() : QJsonDocument::fromJson(detail).object(), &reqId, &err);
+    }
+    if (cmd == WsCmd::SyncRequest && acked && !m_syncV2ReqId.isEmpty() && reqId == m_syncV2ReqId) {
+        m_syncV2ReqId.clear();
+        emit syncV2RequestAcked(err);
+    }
+    ErrorCatalog::trace("phone-sync", QStringLiteral("ws cmd=%1 sub=%2 %3").arg(cmd).arg(subCmd).arg(jsonShapeForLog(detail)));
+    if (cmd == WsCmd::SyncRelease && acked) emit syncV2ReleaseAcked(reqId);
+}
 
-    if (cmd == 533) {
+std::optional<QJsonObject> ZaloSession::frameData(const WsInboxEntry& entry, const QJsonObject& parsed) const {
+    if (entry.preDecoded && entry.key == m_cipherKey) {
+        if (!entry.jsonOk) return std::nullopt;
+        return entry.jsonData;
+    }
+    bool opened = false;
+    const QByteArray json = openedBody(parsed, m_cipherKey, &opened);
+    if (!opened) return std::nullopt;
+    return QJsonDocument::fromJson(json).object().value("data").toObject();
+}
+
+void ZaloSession::handleDataFrame(int cmd, int subCmd, const QJsonObject& data) {
+    const FrameKind kind = frameKindOf(cmd, subCmd);
+    if (kind == FrameKind::QueueCheck) {
         if (data.contains("queueId") && data.contains("ids")) {
-            sendWs(570, 0, {{"queueId", data.value("queueId")}, {"ids", data.value("ids")}, {"lastId", "1"}},
+            sendWs(WsCmd::QueueConfirm, 0, {{"queueId", data.value("queueId")}, {"ids", data.value("ids")}, {"lastId", "1"}},
                    QStringLiteral("reqId"));
         }
         return;
     }
-
-    const int queueKey = (cmd << 8) | subCmd;
-    const QJsonObject next = nextPullPage(data, cmd, subCmd, m_pullRequested.value(queueKey));
-    const bool replayed = m_catchUpCmds.contains(cmd) && !isHistoryQueue(cmd, subCmd);
-    if (next.isEmpty()) m_catchUpCmds.remove(cmd);
-    if (!isHistoryQueue(cmd, subCmd)) {
-        const QJsonValue cursor = extractQueueCursor(data, cmd, subCmd);
-        if (isValidQueueCursor(cursor)) {
-            const QJsonValue existing = m_queueCursors.value(queueKey);
-            quint64 oldNum = 0;
-            quint64 newNum = 0;
-            const bool hasOld = parseCursorUint64(existing, &oldNum);
-            const bool hasNew = parseCursorUint64(cursor, &newNum);
-            if (!hasOld || (hasNew && newNum >= oldNum)) {
-                m_queueCursors.insert(queueKey, cursor);
-                scheduleQueueCursorSave();
-            }
-        }
+    const bool replayed = trackQueue(cmd, subCmd, data);
+    switch (kind) {
+    case FrameKind::UserLive:
+    case FrameKind::GroupLive:
+    case FrameKind::UserHistory:
+    case FrameKind::GroupHistory: {
+        const bool isGroup = kind == FrameKind::GroupLive || kind == FrameKind::GroupHistory;
+        emitMessages(data, isGroup, kind == FrameKind::UserHistory || kind == FrameKind::GroupHistory);
+        break;
     }
-    if (!next.isEmpty()) {
-        int& pages = m_pullPages[queueKey];
-        if (pages++ < kMaxPullPages) {
-            m_pullRequested.insert(queueKey, next.value("lastId"));
-            sendWs(cmd, subCmd, next, isHistoryQueue(cmd, subCmd) ? QStringLiteral("req_id") : QStringLiteral("reqId"));
-        } else {
-            m_pullPages.remove(queueKey);
-            m_pullRequested.remove(queueKey);
-        }
+    case FrameKind::Offline:
+        emitMessageBuckets(data, false);
+        break;
+    case FrameKind::Reactions:
+        emitReactionArrays(data, cmd != WsCmd::GroupReactions, cmd != WsCmd::UserReactions, cmd == WsCmd::LiveReactions);
+        break;
+    case FrameKind::Actions:
+        emitActions(data.value("actions").toArray());
+        break;
+    case FrameKind::Receipts:
+        emitDelivered(data.value("delivereds").toArray(), cmd == WsCmd::GroupReceipts);
+        if (cmd == WsCmd::GroupReceipts) emitGroupSeen(data.value("groupSeens").toArray());
+        else emitSeen(data.value("seens").toArray());
+        break;
+    case FrameKind::Controls:
+        handleControls(data.value("controls").toArray(), replayed);
+        handleGroupEvents(data.value("groupEvents").toArray(), replayed);
+        emitReactionArrays(data, true, true, true);
+        break;
+    case FrameKind::QueueCheck:
+    case FrameKind::Other:
+        break;
+    }
+}
+
+bool ZaloSession::trackQueue(int cmd, int subCmd, const QJsonObject& data) {
+    const int queueKey = (cmd << 8) | subCmd;
+    const bool history = isHistoryQueue(cmd, subCmd);
+    const QJsonObject next = nextPullPage(data, cmd, subCmd, m_pullRequested.value(queueKey));
+    const bool replayed = m_catchUpCmds.contains(cmd) && !history;
+    if (next.isEmpty()) m_catchUpCmds.remove(cmd);
+    if (!history) rememberQueueCursor(queueKey, extractQueueCursor(data, cmd, subCmd));
+    if (!next.isEmpty() && m_pullPages[queueKey]++ < kMaxPullPages) {
+        m_pullRequested.insert(queueKey, next.value("lastId"));
+        sendWs(cmd, subCmd, next, history ? QStringLiteral("req_id") : QStringLiteral("reqId"));
     } else {
         m_pullPages.remove(queueKey);
         m_pullRequested.remove(queueKey);
     }
+    return replayed;
+}
 
-    const QJsonArray readPoints = readPointsOf(data);
-    const auto flushReadPoints = qScopeGuard([this, &readPoints, cmd, subCmd]() {
-        if (readPoints.isEmpty()) return;
-        emit readPointsReceived(readPoints);
-    });
+void ZaloSession::rememberQueueCursor(int queueKey, const QJsonValue& cursor) {
+    if (!isValidQueueCursor(cursor)) return;
+    quint64 known = 0;
+    quint64 offered = 0;
+    const bool hasKnown = parseCursorUint64(m_queueCursors.value(queueKey), &known);
+    const bool hasOffered = parseCursorUint64(cursor, &offered);
+    if (hasKnown && (!hasOffered || offered < known)) return;
+    m_queueCursors.insert(queueKey, cursor);
+    scheduleQueueCursorSave();
+}
 
-    if (userLive || groupLive || userOld || groupOld) {
-        const bool isGroup = groupLive || groupOld;
-        QJsonArray rawMsgs = data.value(isGroup ? "groupMsgs" : "msgs").toArray();
-        if (userLive) {
-            for (const QJsonValue& v : officialMessagesOf(data)) rawMsgs.append(v);
-        }
-        const QJsonArray msgs = splitReactionMessages(rawMsgs, isGroup, userLive || groupLive);
-        if (!msgs.isEmpty() || userOld || groupOld) emit messagesReceived(msgs, isGroup, userOld || groupOld);
-        return;
+void ZaloSession::emitMessages(const QJsonObject& data, bool isGroup, bool isOld) {
+    QJsonArray raw = data.value(isGroup ? "groupMsgs" : "msgs").toArray();
+    if (!isGroup && !isOld) {
+        for (const QJsonValue& v : officialMessagesOf(data)) raw.append(v);
     }
-    if (offlineMsgs) {
-        emitMessageBuckets(data, false);
-        return;
-    }
+    const QJsonArray msgs = splitReactionMessages(raw, isGroup, !isOld);
+    if (!msgs.isEmpty() || isOld) emit messagesReceived(msgs, isGroup, isOld);
+}
 
-    if (cmd == 612 || cmd == 610 || cmd == 611) {
-        emitReactionArrays(data, cmd != 611, cmd != 610, cmd == 612);
-        return;
-    }
-
-    if (cmd == 602) {
-        for (const QJsonValue& v : data.value("actions").toArray()) {
-            const QJsonObject action = v.toObject();
-            if (jsonStringIs(action.value("act_type"), QLatin1StringView("online_status"))) {
-                if (const auto presence = presenceOfAction(action)) {
-                    emit presenceReceived(presence->userId, presence->lastOnline, presence->online);
-                }
-                continue;
+void ZaloSession::emitActions(const QJsonArray& actions) {
+    for (const QJsonValue& v : actions) {
+        const QJsonObject action = v.toObject();
+        if (jsonStringIs(action.value("act_type"), QLatin1StringView("online_status"))) {
+            if (const auto presence = presenceOfAction(action)) {
+                emit presenceReceived(presence->userId, presence->lastOnline, presence->online);
             }
-            if (!jsonStringIs(action.value("act_type"), QLatin1StringView("typing"))) continue;
-            QString rawData = action.value("data").toString().trimmed();
-            if (!rawData.startsWith('{') && !rawData.isEmpty()) rawData = "{" + rawData + "}";
-            const QJsonObject t = QJsonDocument::fromJson(rawData.toUtf8()).object();
-            const bool isGroup = jsonStringIs(action.value("act"), QLatin1StringView("gtyping"));
-            const QString uid = t.value("uid").toVariant().toString();
-            emit typingReceived(isGroup ? t.value("gid").toVariant().toString() : uid, uid, isGroup);
+            continue;
         }
-        return;
+        if (!jsonStringIs(action.value("act_type"), QLatin1StringView("typing"))) continue;
+        QString rawData = action.value("data").toString().trimmed();
+        if (!rawData.startsWith('{') && !rawData.isEmpty()) rawData = "{" + rawData + "}";
+        const QJsonObject typing = QJsonDocument::fromJson(rawData.toUtf8()).object();
+        const bool isGroup = jsonStringIs(action.value("act"), QLatin1StringView("gtyping"));
+        const QString uid = idIn(typing, "uid");
+        emit typingReceived(isGroup ? idIn(typing, "gid") : uid, uid, isGroup);
     }
+}
 
-    if (cmd == 502 || cmd == 522) {
-        for (const QJsonValue& v : data.value("delivereds").toArray()) {
-            const QJsonObject del = v.toObject();
-            const QString thread = del.value(cmd == 522 ? "groupId" : "idTo").toVariant().toString();
-            const QString msgId = del.value("msgId").toVariant().toString();
-            if (!thread.isEmpty() && !msgId.isEmpty()) {
-                emit deliveredReceived(thread, msgId, cmd == 522);
-            } else if (!thread.isEmpty() && msgId.isEmpty() && cmd == 502) {
-                qint64 ts = del.value("ts").toVariant().toLongLong();
-                if (ts <= 0) ts = del.value("dTs").toVariant().toLongLong();
-                if (ts <= 0) ts = del.value("deliveredTs").toVariant().toLongLong();
-                if (ts > 0) emit deliveredTsReceived(thread, ts, false);
-            }
+void ZaloSession::emitDelivered(const QJsonArray& delivereds, bool isGroup) {
+    for (const QJsonValue& v : delivereds) {
+        const QJsonObject delivered = v.toObject();
+        const QString thread = idIn(delivered, isGroup ? "groupId" : "idTo");
+        const QString msgId = idIn(delivered, "msgId");
+        if (thread.isEmpty()) continue;
+        if (!msgId.isEmpty()) {
+            emit deliveredReceived(thread, msgId, isGroup);
+            continue;
         }
-        if (cmd == 502) {
-            for (const QJsonValue& v : data.value("seens").toArray()) {
-                const QPair<QString, QString> seen = seenTargetOf(v.toObject(), m_uid);
-                const QString& thread = seen.first;
-                const QString& msgId = seen.second;
-                if (thread.isEmpty() || msgId.isEmpty()) continue;
-                emit seenReceived(thread, msgId, thread, false);
-            }
-        } else {
-            for (const QJsonValue& v : data.value("groupSeens").toArray()) {
-                const QJsonObject seen = v.toObject();
-                const QString groupId = seen.value("groupId").toVariant().toString();
-                const QString msgId = seen.value("msgId").toVariant().toString();
-                if (groupId.isEmpty() || msgId.isEmpty()) continue;
-                for (const QJsonValue& u : seen.value("seenUids").toArray()) {
-                    const QString uid = u.toVariant().toString();
-                    if (uid.isEmpty()) continue;
-                    emit seenReceived(groupId, msgId, uid, true);
-                }
-            }
+        if (isGroup) continue;
+        qint64 ts = 0;
+        for (const char* key : {"ts", "dTs", "deliveredTs"}) {
+            ts = delivered.value(key).toVariant().toLongLong();
+            if (ts > 0) break;
         }
-        return;
+        if (ts > 0) emit deliveredTsReceived(thread, ts, false);
     }
+}
 
-    if (cmd == 601 || cmd == 603 || cmd == 604) {
-        handleControls(data.value("controls").toArray(), replayed);
-        handleGroupEvents(data.value("groupEvents").toArray(), replayed);
-        emitReactionArrays(data, true, true, true);
+void ZaloSession::emitSeen(const QJsonArray& seens) {
+    for (const QJsonValue& v : seens) {
+        const auto [thread, msgId] = seenTargetOf(v.toObject(), m_uid);
+        if (!thread.isEmpty() && !msgId.isEmpty()) emit seenReceived(thread, msgId, thread, false);
+    }
+}
+
+void ZaloSession::emitGroupSeen(const QJsonArray& seens) {
+    for (const QJsonValue& v : seens) {
+        const QJsonObject seen = v.toObject();
+        const QString groupId = idIn(seen, "groupId");
+        const QString msgId = idIn(seen, "msgId");
+        if (groupId.isEmpty() || msgId.isEmpty()) continue;
+        for (const QJsonValue& u : seen.value("seenUids").toArray()) {
+            const QString uid = u.toVariant().toString();
+            if (!uid.isEmpty()) emit seenReceived(groupId, msgId, uid, true);
+        }
     }
 }
 

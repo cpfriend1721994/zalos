@@ -8,6 +8,8 @@
 #include <QString>
 #include <QStringList>
 
+#include <optional>
+
 class QTemporaryFile;
 
 namespace Zalos::Core::Call::CallWire {
@@ -33,7 +35,12 @@ bool writeKeyFile(QTemporaryFile* file, const QByteArray& key);
 bool tokenMatches(const QByteArray& got, const QByteArray& expected);
 QStringList engineArguments(quint16 recvPort, quint16 sendPort, quint16 uiPort, const QString& keyFile);
 QProcessEnvironment engineEnvironment(QProcessEnvironment base, const QString& token, const QString& uiToken);
-bool peerSignalRequest(int command, const QJsonObject& d, const QString& imei, QString& path, QJsonObject& params);
+struct SignalRequest {
+    QString path;
+    QJsonObject params;
+};
+std::optional<SignalRequest> signalRequest(int command, const QJsonObject& d, const QString& imei);
+QJsonObject groupEndParams(const QJsonObject& d);
 QByteArray encodeFrame(const QJsonObject& frame, const QByteArray& key);
 QList<QJsonObject> decodeFrames(QByteArray& buffer, const QByteArray& key, FrameChunks* chunks);
 
