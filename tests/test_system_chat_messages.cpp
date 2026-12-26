@@ -1256,7 +1256,17 @@ private slots:
 
         hold = true;
         removal->deleteMessageForMe(QStringLiteral("9963"));
+        QCOMPARE(removal->pendingMessageDeleteCount(), 1);
+        QVERIFY(!messages->contains(peer, QStringLiteral("9963")));
+        removal->undoDeleteMessages();
+        QCOMPARE(removal->pendingMessageDeleteCount(), 0);
+        QVERIFY(messages->contains(peer, QStringLiteral("9963")));
+        QCOMPARE(api.held(), 0);
+
         removal->deleteMessageForMe(QStringLiteral("9963"));
+        removal->commitPendingMessageDeletes();
+        removal->deleteMessageForMe(QStringLiteral("9963"));
+        removal->commitPendingMessageDeletes();
         QTRY_COMPARE(api.held(), 1);
         for (const char* id : {"u-rm-a", "u-rm-b"}) {
             ConversationItem item;
@@ -2447,6 +2457,81 @@ private slots:
         QVERIFY(translated->bubbleBox().height() > alone.height());
         checkRow(translated, QStringLiteral("translated"));
         QVERIFY2(problems.isEmpty(), qPrintable(problems.join(QLatin1Char('\n'))));
+    }
+
+    void testDeleteForMeUndoAndRollback() {
+        const QString peer = QStringLiteral("u-del-undo");
+        int deleteCalls = 0;
+        bool failDelete = false;
+        TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
+            if (!r.target.contains(QStringLiteral("delete"))) return TestSupport::jsonEnvelope(1);
+            ++deleteCalls;
+            return failDelete ? TestSupport::jsonEnvelope(1) : TestSupport::jsonEnvelope(0);
+        });
+        ZaloClient client;
+        ThemeManager theme;
+        SystemTrayController tray;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-del-owner"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-del-owner")));
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const auto msg = [&](const QString& id, qint64 age, const QString& text) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "0"}, {"idTo", peer}, {"msgType", "webchat"},
+                               {"content", text}, {"ts", QString::number(now - age)}};
+        };
+        emit client.apiClient()->session()->messagesReceived(
+            QJsonArray{msg(QStringLiteral("8801"), 3000, QStringLiteral("one")),
+                       msg(QStringLiteral("8802"), 2000, QStringLiteral("two")),
+                       msg(QStringLiteral("8803"), 1000, QStringLiteral("three"))},
+            false, false);
+        client.selectConversation(peer, QStringLiteral("Fixture Undo"), QString());
+        auto* removal = client.removal();
+        auto* messages = client.messageModel();
+
+        removal->deleteMessagesForMe({QStringLiteral("8801"), QStringLiteral("8802")});
+        QCOMPARE(removal->pendingMessageDeleteCount(), 2);
+        QVERIFY(!messages->contains(peer, QStringLiteral("8801")));
+        QVERIFY(!messages->contains(peer, QStringLiteral("8802")));
+        QVERIFY(messages->contains(peer, QStringLiteral("8803")));
+        QCOMPARE(deleteCalls, 0);
+
+        removal->undoDeleteMessages();
+        QCOMPARE(removal->pendingMessageDeleteCount(), 0);
+        QVERIFY(messages->contains(peer, QStringLiteral("8801")));
+        QVERIFY(messages->contains(peer, QStringLiteral("8802")));
+        QCOMPARE(messages->rowCount(), 3);
+        QCOMPARE(deleteCalls, 0);
+
+        failDelete = true;
+        removal->deleteMessageForMe(QStringLiteral("8801"));
+        QCOMPARE(removal->pendingMessageDeleteCount(), 1);
+        removal->deleteMessageForMe(QStringLiteral("8802"));
+        QCOMPARE(removal->pendingMessageDeleteCount(), 1);
+        QTRY_COMPARE(deleteCalls, 1);
+        QTRY_VERIFY(messages->contains(peer, QStringLiteral("8801")));
+        removal->undoDeleteMessages();
+        QVERIFY(messages->contains(peer, QStringLiteral("8802")));
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        auto* bar = window->findChild<QQuickItem*>(QStringLiteral("undoMessageDeleteBar"));
+        auto* button = window->findChild<QQuickItem*>(QStringLiteral("undoMessageDeleteButton"));
+        QVERIFY(bar != nullptr && button != nullptr);
+        QVERIFY(!bar->isVisible());
+
+        removal->deleteMessageForMe(QStringLiteral("8803"));
+        QTRY_VERIFY(bar->isVisible());
+        QVERIFY(!messages->contains(peer, QStringLiteral("8803")));
+        QMetaObject::invokeMethod(button, "click");
+        QTRY_VERIFY(!bar->isVisible());
+        QVERIFY(messages->contains(peer, QStringLiteral("8803")));
     }
 };
 

@@ -15,10 +15,14 @@ namespace Zalos::Core::Network {
 
 MessageRemoval::MessageRemoval(Hooks hooks, QObject* parent)
     : SessionService(hooks, parent), m_hooks(std::move(hooks)), m_recallTimer(new QTimer(this)),
-      m_pendingDeleteTimer(new QTimer(this)), m_deleteQueueTimer(new QTimer(this)) {
+      m_pendingMsgDeleteTimer(new QTimer(this)), m_pendingDeleteTimer(new QTimer(this)),
+      m_deleteQueueTimer(new QTimer(this)) {
     m_recallTimer->setSingleShot(true);
     m_recallTimer->setInterval(kRecallUndoMs);
     connect(m_recallTimer, &QTimer::timeout, this, &MessageRemoval::commitPendingRecall);
+    m_pendingMsgDeleteTimer->setSingleShot(true);
+    m_pendingMsgDeleteTimer->setInterval(kMessageDeleteUndoMs);
+    connect(m_pendingMsgDeleteTimer, &QTimer::timeout, this, &MessageRemoval::commitPendingMessageDeletes);
     m_pendingDeleteTimer->setSingleShot(true);
     m_pendingDeleteTimer->setInterval(kDeleteUndoMs);
     connect(m_pendingDeleteTimer, &QTimer::timeout, this, &MessageRemoval::commitPendingDelete);
@@ -31,13 +35,18 @@ void MessageRemoval::reset() {
     dropPendingReplies();
     undoRecallMessage();
     m_recallsInFlight = 0;
+    m_msgDeletesInFlight = 0;
     m_deletesInFlight.clear();
+    m_pendingMsgDeleteTimer->stop();
+    m_pendingMsgDeletes.clear();
+    m_msgDeleteRestore.clear();
     m_pendingDeleteTimer->stop();
     m_pendingDeletes.clear();
     m_deleteQueueTimer->stop();
     m_deleteQueue.clear();
     m_deletesOpen.clear();
     m_deleteRestore.clear();
+    emit pendingMessageDeleteChanged();
     emit pendingDeleteChanged();
 }
 
@@ -89,6 +98,7 @@ void MessageRemoval::commitPendingRecall() {
 
 void MessageRemoval::finishPending(int replyWaitMs) {
     commitPendingRecall();
+    commitPendingMessageDeletes();
     commitPendingDelete();
     if (!hasOpenWork()) return;
     const qsizetype waitMs = std::min<qsizetype>(replyWaitMs + m_deleteQueue.size() * kDeletePaceMs, kMaxFinishWaitMs);
@@ -113,27 +123,88 @@ void MessageRemoval::sendRecall(const QString& convId, const QString& msgId) {
 }
 
 void MessageRemoval::deleteMessageForMe(const QString& msgId) {
-    const QJsonObject raw = m_hooks.rawMessage(msgId);
-    const QString convId = m_hooks.threadOf(msgId);
+    stageMessageDeletes({msgId});
+}
+
+void MessageRemoval::deleteMessagesForMe(const QStringList& msgIds) {
+    stageMessageDeletes(msgIds);
+}
+
+void MessageRemoval::stageMessageDeletes(const QStringList& msgIds) {
+    commitPendingMessageDeletes();
+    Models::MessageModel* model = m_hooks.messages ? m_hooks.messages() : nullptr;
+    QSet<QString> seen;
+    for (const QString& msgId : msgIds) {
+        if (msgId.isEmpty() || seen.contains(msgId)) continue;
+        seen.insert(msgId);
+        if (m_msgDeleteRestore.contains(msgId) || m_deletesInFlight.contains(msgId)) continue;
+        const QString convId = m_hooks.threadOf(msgId);
+        const QJsonObject raw = m_hooks.rawMessage(msgId);
+        const Models::MessageItem item = model ? model->message(convId, msgId) : Models::MessageItem{};
+        if (item.id.isEmpty()) {
+            sendDeleteForMe(convId, msgId, raw, std::nullopt);
+            continue;
+        }
+        m_pendingMsgDeletes.append(PendingMessageDelete{convId, item, raw});
+        model->removeMessage(convId, msgId);
+    }
+    if (m_pendingMsgDeletes.isEmpty()) return;
+    if (m_hooks.revalidateReply) m_hooks.revalidateReply();
+    m_pendingMsgDeleteTimer->start();
+    emit pendingMessageDeleteChanged();
+}
+
+void MessageRemoval::undoDeleteMessages() {
+    if (m_pendingMsgDeletes.isEmpty()) return;
+    m_pendingMsgDeleteTimer->stop();
+    const QVector<PendingMessageDelete> items = std::exchange(m_pendingMsgDeletes, {});
+    emit pendingMessageDeleteChanged();
+    if (Models::MessageModel* model = m_hooks.messages ? m_hooks.messages() : nullptr) {
+        QStringList order;
+        QHash<QString, QVector<Models::MessageItem>> grouped;
+        for (const PendingMessageDelete& entry : items) {
+            if (!grouped.contains(entry.convId)) order.append(entry.convId);
+            grouped[entry.convId].append(entry.item);
+        }
+        for (const QString& convId : std::as_const(order)) model->mergeMessages(convId, grouped.value(convId));
+    }
+    notice(items.size() > 1 ? t("Đã khôi phục %1 tin nhắn", "Restored %1 messages").arg(items.size())
+                            : t("Đã khôi phục tin nhắn", "Message restored"));
+}
+
+void MessageRemoval::commitPendingMessageDeletes() {
+    if (m_pendingMsgDeletes.isEmpty()) return;
+    m_pendingMsgDeleteTimer->stop();
+    const QVector<PendingMessageDelete> items = std::exchange(m_pendingMsgDeletes, {});
+    emit pendingMessageDeleteChanged();
+    for (const PendingMessageDelete& entry : items) sendDeleteForMe(entry.convId, entry.item.id, entry.raw, entry);
+}
+
+void MessageRemoval::sendDeleteForMe(const QString& convId, const QString& msgId, const QJsonObject& raw,
+                                     std::optional<PendingMessageDelete> backup) {
     ZaloSession* active = session();
     if (raw.isEmpty() || !active) {
         emit removed(convId, msgId, false);
         return;
     }
     if (!m_deletesInFlight.claim(msgId)) return;
+    if (backup) m_msgDeleteRestore.insert(msgId, *backup);
+    ++m_msgDeletesInFlight;
     active->deleteMessage(convId, m_hooks.isGroup(convId), raw, true,
         whileCurrent([this, convId, msgId](bool ok, const QJsonValue&, const QString& error, int code) {
+            --m_msgDeletesInFlight;
             m_deletesInFlight.release(msgId);
+            const PendingMessageDelete restored = m_msgDeleteRestore.take(msgId);
             if (!ok) {
+                if (!restored.item.id.isEmpty() && m_hooks.messages && m_hooks.messages()) {
+                    m_hooks.messages()->mergeMessages(restored.convId, {restored.item});
+                }
                 failNotice("Không xóa được tin nhắn: ", "Couldn't delete the message: ", error, code);
-                return;
+            } else {
+                emit removed(convId, msgId, false);
             }
-            emit removed(convId, msgId, false);
+            if (!hasOpenWork()) emit settled();
         }));
-}
-
-void MessageRemoval::deleteMessagesForMe(const QStringList& msgIds) {
-    for (const QString& id : msgIds) deleteMessageForMe(id);
 }
 
 void MessageRemoval::deleteMessageForEveryone(const QString& msgId) {
@@ -161,7 +232,7 @@ void MessageRemoval::deleteCloudItems(const QStringList& msgIds) {
     for (const QString& id : msgIds) {
         if (id.isEmpty()) continue;
         if (!m_hooks.mapToCloud(id)) return;
-        deleteMessageForMe(id);
+        sendDeleteForMe(m_hooks.threadOf(id), id, m_hooks.rawMessage(id), std::nullopt);
     }
 }
 

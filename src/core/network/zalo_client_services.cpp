@@ -226,6 +226,8 @@ void ZaloClient::wireRemoval() {
         return true;
     };
     hooks.conversations = [this]() { return m_conversationModel; };
+    hooks.messages = [this]() { return m_messageModel; };
+    hooks.revalidateReply = [this]() { revalidateReplyTarget(); };
     hooks.leaveConversation = [this](const QString& id) {
         if (id == m_currentConvId) openWelcomeScreen();
     };

@@ -713,6 +713,38 @@ T.ApplicationWindow {
         }
 
         UndoBar {
+            id: undoMessageDeleteBar
+            objectName: "undoMessageDeleteBar"
+            property int secondsLeft: 5
+            room: bottomBars.room
+            anchors.horizontalCenter: bottomBars.horizontalCenter
+            visible: ZaloClient.removal.pendingMessageDeleteCount > 0
+            ZText {
+                Layout.fillWidth: true
+                text: ZaloClient.removal.pendingMessageDeleteCount > 1
+                      ? I18n.t("%1 tin nhắn đã xóa", "%1 messages deleted").arg(ZaloClient.removal.pendingMessageDeleteCount)
+                      : I18n.t("1 tin nhắn đã xóa", "1 message deleted")
+                elide: Text.ElideRight
+            }
+            ZButton {
+                objectName: "undoMessageDeleteButton"
+                variant: "tonal"
+                text: I18n.t("Khôi phục (%1)", "Restore (%1)").arg(undoMessageDeleteBar.secondsLeft)
+                onClicked: ZaloClient.removal.undoDeleteMessages()
+            }
+            Timer {
+                interval: 1000
+                repeat: true
+                running: undoMessageDeleteBar.visible && undoMessageDeleteBar.secondsLeft > 1
+                onTriggered: undoMessageDeleteBar.secondsLeft = undoMessageDeleteBar.secondsLeft - 1
+            }
+            Connections {
+                target: ZaloClient.removal
+                function onPendingMessageDeleteChanged(): void { undoMessageDeleteBar.secondsLeft = 5; }
+            }
+        }
+
+        UndoBar {
             objectName: "undoDeleteBar"
             room: bottomBars.room
             anchors.horizontalCenter: bottomBars.horizontalCenter

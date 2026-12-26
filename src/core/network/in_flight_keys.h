@@ -15,6 +15,8 @@ public:
 
     void release(const QString& key) { m_keys.remove(key); }
 
+    bool contains(const QString& key) const { return m_keys.contains(key); }
+
     void clear() { m_keys.clear(); }
 
 private:
