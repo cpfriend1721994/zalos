@@ -95,7 +95,7 @@ void Stream::push(int64_t idx, const uint8_t* payload, size_t len, double now) {
     if (m_transit.size() > kWindow) m_transit.pop_front();
     if (m_transit.size() >= 20) {
         m_sorted.assign(m_transit.begin(), m_transit.end());
-        const size_t at = static_cast<size_t>(static_cast<double>(m_sorted.size()) * 0.95) - 1;
+        const size_t at = m_sorted.size() * 19 / 20 - 1;
         const auto nth = m_sorted.begin() + static_cast<std::ptrdiff_t>(at);
         std::nth_element(m_sorted.begin(), nth, m_sorted.end());
         const double minVal = *std::min_element(m_sorted.begin(), nth + 1);

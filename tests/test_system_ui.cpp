@@ -2396,8 +2396,11 @@ private slots:
                              std::min(255, tm.pinnedColor().blue() + 11))
                     : [&tm]() {
                           const bool hc = tm.lightVariant() == ThemeManager::LightHighContrast;
-                          const auto avg = [](int a, int b) { return (a / 255.0 + b / 255.0) * 0.5; };
-                          const QColor ref = hc ? QColor::fromRgbF(avg(0xF8, 0xD6), avg(0xF9, 0xD9), avg(0xFB, 0xDE), 1.0) : tm.chatChromeColor();
+                          const QColor surface(0xF8, 0xF9, 0xFB);
+                          const QColor chat(0xD6, 0xD9, 0xDE);
+                          const QColor ref = hc ? QColor::fromRgbF((surface.redF() + chat.redF()) * 0.5, (surface.greenF() + chat.greenF()) * 0.5,
+                                                                   (surface.blueF() + chat.blueF()) * 0.5, 1.0)
+                                                : tm.chatChromeColor();
                           const int offset = hc ? 11 : 7;
                           return QColor(std::max(0, ref.red() - offset), std::max(0, ref.green() - offset), std::max(0, ref.blue() - offset));
                       }())
