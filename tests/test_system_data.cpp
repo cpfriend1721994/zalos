@@ -5,6 +5,7 @@
 #include "core/base/media_caption.h"
 #include "core/views/chat_controller_views.h"
 #include "test_support_loopback.h"
+#include <QDirIterator>
 #include <QMessageAuthenticationCode>
 #include <QThread>
 #include <QThreadPool>
@@ -1534,6 +1535,60 @@ private slots:
         QVERIFY(MHS::v2ConversationsToFetch({conv}, {{"oneone/u-stored", 9500}}, &upToDate).isEmpty());
         QCOMPARE(upToDate, 1);
         QCOMPARE(MHS::v2ConversationsToFetch({conv}, {{"oneone/u-stored", 8000}}, &upToDate).size(), 1);
+    }
+
+    void testPhoneSyncV2DownloadsBatches() {
+        using MHS = Zalos::Core::Sync::MobileHistorySync;
+        TestSupport::LoopbackApi api;
+        QVERIFY(api.isListening());
+        V2ImportFixture fixture(QStringLiteral("u-v2-download"));
+        MHS* sync = fixture.sync();
+        QString status;
+        connect(sync, &MHS::stateChanged, this, [&status](int, const QString& text) { status = text; });
+        const auto announce = [&](const QString& name, int type, bool last) {
+            sync->handleControl({{"act_type", "transfer_sync2"}, {"act", "upload_batch"},
+                                 {"data", QJsonObject{{"batchType", type}, {"idx", 0}, {"isLast", last}, {"msgUrl", api.baseUrl() + name}}}});
+        };
+        const auto failsWith = [&](const QByteArray& response, int type, const QString& text) {
+            api.setResponder([response](const TestSupport::LoopbackApi::Request&) { return response; });
+            fixture.begin();
+            announce(QStringLiteral("/broken-%1").arg(api.total()), type, true);
+            const bool failed = QTest::qWaitFor([&]() { return sync->state() == MHS::Failed; }, 5000);
+            return failed && status.contains(text) && sync->queuedV2BatchesForTesting() == 0;
+        };
+
+        api.setResponder([](const TestSupport::LoopbackApi::Request& r) {
+            return r.target.contains(QStringLiteral("group")) ? v2GroupFrame(0, 40) : v2PeerFrame(100, 5);
+        });
+        fixture.begin();
+        announce(QStringLiteral("/group"), 1, false);
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.storedGroup(), 40, 5000);
+        sync->handleControl({{"act_type", "transfer_sync2"}, {"act", "upload_batch"},
+                             {"data", QJsonObject{{"batchType", 1}, {"idx", 1}, {"isLast", true}, {"msgUrl", api.baseUrl() + "/peer"}}}});
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.storedPeer(), 5, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(sync->state(), int(MHS::Done), 5000);
+        QCOMPARE(api.total(), 2);
+
+        QVERIFY2(failsWith("HTTP/1.1 503 Busy\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", 1,
+                           QStringLiteral("Couldn't receive messages from the phone")), qPrintable(status));
+        QVERIFY2(failsWith("HTTP/1.1 200 OK\r\nContent-Length: 70000000\r\nConnection: close\r\n\r\n" + QByteArray(4096, 'x'), 1,
+                           QStringLiteral("too large (over 64 MB)")), qPrintable(status));
+        QVERIFY2(failsWith("HTTP/1.1 503 Busy\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", 2,
+                           QStringLiteral("Couldn't receive messages from the phone")), qPrintable(status));
+
+        api.setResponder([](const TestSupport::LoopbackApi::Request&) { return QByteArray(); });
+        fixture.begin();
+        announce(QStringLiteral("/late"), 1, true);
+        QTRY_COMPARE_WITH_TIMEOUT(api.held(), 1, 5000);
+        sync->cancel();
+        const int stateAfterCancel = sync->state();
+        api.answerHeld(v2GroupFrame(40, 40));
+        QTest::qWait(150);
+        QCOMPARE(sync->state(), stateAfterCancel);
+        QCOMPARE(fixture.storedGroup(), 40);
+        const QDir work(QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath(QStringLiteral("sync")));
+        QDirIterator leftovers(work.path(), {QStringLiteral("v2-*.bin")}, QDir::Files, QDirIterator::Subdirectories);
+        QVERIFY2(!leftovers.hasNext(), qPrintable(leftovers.next()));
     }
 
     void testPhoneSyncV2RetriesSessionWithoutInfoBatch() {

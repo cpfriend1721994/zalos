@@ -14,10 +14,9 @@
 #include <QStringList>
 
 #include <functional>
+#include <memory>
 #include <QTimer>
 #include <QVector>
-
-#include <functional>
 
 #include <optional>
 
@@ -26,6 +25,7 @@
 #include "sync/v2/sync_v2_frames.h"
 #include "phone_backup_reader.h"
 
+class QFile;
 class QNetworkReply;
 
 namespace Zalos::Core::Network {
@@ -146,6 +146,18 @@ signals:
     void messagesImported(const QJsonArray& messages, bool isGroup);
 
 private:
+    struct V2BatchTask {
+        int batchType{0};
+        QString url;
+    };
+    struct V2Download {
+        V2BatchTask task;
+        quint64 generation{0};
+        std::shared_ptr<QFile> spool;
+        bool tooLarge{false};
+        bool spoolFailed{false};
+    };
+
     QString L(const char* vi, const char* en) const;
     void setState(int state, const QString& status, int progress);
     void log(const QString& line) const;
@@ -177,6 +189,14 @@ private:
     void endV2OnStall(const QString& failure);
     void handleV2Control(const QString& act, const QJsonObject& data);
     void processNextV2Download();
+    int nextV2DownloadIndex() const;
+    void startV2Download(const V2BatchTask& task);
+    std::shared_ptr<QFile> openV2Spool();
+    void finishV2Download(QNetworkReply* reply, const V2Download& download);
+    void keepV2Batch(const QByteArray& bytes);
+    void failV2Download(const QString& reason);
+    void failV2TooLarge();
+    void failV2Storage();
     void startV2MetadataDecode(const QByteArray& bytes);
     void maybeFinishV2();
     V2::KeyPair loadOrCreateV2IdentityKey() const;
@@ -236,10 +256,6 @@ private:
     quint64 m_generation{0};
 
     enum class V2Phase { Conversation, Message };
-    struct V2BatchTask {
-        int batchType{0};
-        QString url;
-    };
     bool m_v2Active{false};
     V2Phase m_v2Phase{V2Phase::Conversation};
     QString m_v2SyncId;
