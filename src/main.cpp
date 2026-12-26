@@ -34,6 +34,7 @@
 #include <string>
 
 #include "core/network/zalo_client.h"
+#include "core/models/rich_composer.h"
 #include "core/network/app_preferences.h"
 #include "core/network/message_removal.h"
 #include "core/call/call_bridge.h"
@@ -463,6 +464,14 @@ void wireTrayController(Zalos::Core::Platform::SystemTrayController* trayControl
     syncTrayOffline();
 }
 
+void wireComposerColors(Zalos::Core::Network::ZaloClient* zaloClient, Zalos::Core::Platform::ThemeManager* themeManager) {
+    const auto apply = [zaloClient, themeManager]() {
+        zaloClient->composer()->setMentionColor(themeManager->uiLinkColor());
+    };
+    QObject::connect(themeManager, &Zalos::Core::Platform::ThemeManager::themeColorsChanged, zaloClient, apply);
+    apply();
+}
+
 void wireRootObject(QObject* obj, Zalos::Core::Platform::SystemTrayController* trayController,
                     Zalos::Core::Network::ZaloClient* zaloClient, Zalos::Core::Platform::SingleInstance& singleInstance) {
     QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::toggleWindowRequested,
@@ -841,6 +850,7 @@ int main(int argc, char* argv[]) {
     zaloClient->storage()->setAvatarMemoryCleaner([]() { Zalos::Core::Platform::AvatarImageProvider::clearMemCache(); });
 
     wireTrayController(trayController, zaloClient, themeManager);
+    wireComposerColors(zaloClient, themeManager);
 
     if (parser.isSet(tabOption)) {
         const QString tab = parser.value(tabOption);

@@ -84,7 +84,7 @@ Q_MOC_INCLUDE("views/social_views.h")
 
 namespace Zalos::Core::Call { class CallBridge; }
 namespace Zalos::Core::Media { class VoiceRecorder; class VoicePlayback; }
-namespace Zalos::Core::Models { class PollView; class PollVoteDraft; class RichComposer; class MessageSearchModel; class CloudItemsModel; class EmojiCatalog; }
+namespace Zalos::Core::Models { class PollView; class PollVoteDraft; class RichComposer; class MessageSearchModel; class CloudItemsModel; class EmojiCatalog; struct MessagePiece; }
 namespace Zalos::Core::Offline { class MediaArchive; class DataTransfer; }
 namespace Zalos::Core::Platform {
 class DesktopNotifications; class SystemTrayController; class BackgroundPortal; class PrintPortal; class SoundEngine;
@@ -580,6 +580,10 @@ public:
     Q_INVOKABLE void openWelcomeScreen();
     Q_INVOKABLE void selectConversation(const QString& id, const QString& name, const QString& avatar);
     Q_INVOKABLE void setDraft(const QString& convId, const QString& text);
+    void setDraftWithMentions(const QString& convId, const QString& text, const QVariantList& mentions);
+    Q_INVOKABLE void saveComposerDraft(const QString& convId, const QString& text);
+    Q_INVOKABLE void restoreDraftMentions(const QString& convId);
+    QVariantList currentMembersOnly(const QString& convId, const QVariantList& mentions) const;
     Q_INVOKABLE QString draftFor(const QString& convId) const;
     Q_INVOKABLE void sendMessage(const QString& text);
     Q_INVOKABLE void resendFailedText(const QString& localId, const QString& text);
@@ -956,6 +960,7 @@ private:
     void readColdThreadTails(const QVector<QPair<QString, qint64>>& queries);
     void collectCurrentMentions(const QString& convId, int unreadCount);
     void loadDrafts();
+    bool sendToCurrentChat(const QString& text, const QVariantList& mentionList, const QVariantList& styleList);
     void dropLockedDraft(const QString& convId);
     void sendSeenFor(const QString& convId, bool isGroup);
     static constexpr const char* kLastChatMetaKey = "last_chat";
@@ -972,7 +977,7 @@ private:
                     const QJsonObject& quoted, const QJsonArray& styles = QJsonArray(),
                     const QVariantMap& quoteView = QVariantMap(), int urgency = -1);
     void sendTextChain(const QString& convId, bool isGroup, QVector<PendingText> queue);
-    void sendPlainChain(const QString& convId, bool isGroup, QStringList parts,
+    void sendPlainChain(const QString& convId, bool isGroup, QVector<Models::MessagePiece> parts,
                         std::function<void(bool, const QString&)> done);
     void sendTextNow(const QString& convId, bool isGroup, const QString& text, const QJsonArray& mentions,
                      const QJsonObject& quoted,
@@ -1135,6 +1140,7 @@ private:
         QString creator;
     };
     QHash<QString, GroupRoster> m_groupRosters;
+    QHash<QString, QVariantList> m_draftMentions;
     QHash<QString, QString> m_groupVersions;
     static constexpr int kGroupMembersCacheGroups = 4;
     mutable QCache<QString, QVariantList> m_groupMembersCache{kGroupMembersCacheGroups};

@@ -19,6 +19,19 @@ namespace {
 
 constexpr int kLogOutTimeoutMs = 4000;
 
+QString mentionInfoJson(const QJsonArray& mentions, qsizetype length) {
+    QJsonArray valid;
+    for (const QJsonValue& v : mentions) {
+        const QJsonObject m = v.toObject();
+        const QString uid = m.value("uid").toVariant().toString();
+        const int pos = m.value("pos").toInt(-1);
+        const int len = m.value("len").toInt();
+        if (uid.isEmpty() || pos < 0 || len <= 0 || pos + len > length) continue;
+        valid.append(QJsonObject{{"pos", pos}, {"uid", uid}, {"len", len}, {"type", uid == "-1" ? 1 : 0}});
+    }
+    return valid.isEmpty() ? QString() : QString::fromUtf8(QJsonDocument(valid).toJson(QJsonDocument::Compact));
+}
+
 }
 
 void ZaloSession::fetchAccountInfo(Callback cb) {
@@ -202,9 +215,7 @@ void ZaloSession::sendQuote(const QString& threadId, bool isGroup, const QString
         params["grid"] = threadId;
         params["visibility"] = 0;
         params["qmsgAttach"] = compactJson(attach);
-        if (!mentions.isEmpty()) {
-            params["mentionInfo"] = QString::fromUtf8(QJsonDocument(mentions).toJson(QJsonDocument::Compact));
-        }
+        if (const QString info = mentionInfoJson(mentions, text.size()); !info.isEmpty()) params["mentionInfo"] = info;
         if (const QString props = textPropertiesJson(styles); !props.isEmpty()) params["textProperties"] = props;
         applyUrgency(params);
         apiPost("group", "/api/group/quote", params, cb);
@@ -893,22 +904,14 @@ void ZaloSession::sendLink(const QString& threadId, bool isGroup, const QString&
 
 void ZaloSession::sendMention(const QString& groupId, const QString& text, const QJsonArray& mentions, Callback cb,
                               const QString& cliMsgId, const QJsonArray& styles, qint64 ttl) {
-    QJsonArray valid;
-    for (const QJsonValue& v : mentions) {
-        const QJsonObject m = v.toObject();
-        const QString uid = m.value("uid").toVariant().toString();
-        const int pos = m.value("pos").toInt(-1);
-        const int len = m.value("len").toInt();
-        if (uid.isEmpty() || pos < 0 || len <= 0 || pos + len > text.size()) continue;
-        valid.append(QJsonObject{{"pos", pos}, {"uid", uid}, {"len", len}, {"type", uid == "-1" ? 1 : 0}});
-    }
-    if (valid.isEmpty()) {
+    const QString mentionInfo = mentionInfoJson(mentions, text.size());
+    if (mentionInfo.isEmpty()) {
         sendText(groupId, true, text, cb, cliMsgId, styles, ttl);
         return;
     }
     const qint64 clientId = cliMsgId.isEmpty() ? QDateTime::currentMSecsSinceEpoch() : cliMsgId.toLongLong();
     QJsonObject params{{"message", text}, {"clientId", clientId},
-                       {"mentionInfo", QString::fromUtf8(QJsonDocument(valid).toJson(QJsonDocument::Compact))},
+                       {"mentionInfo", mentionInfo},
                        {"visibility", 0}, {"ttl", ttl}, {"grid", groupId}};
     if (const QString props = textPropertiesJson(styles); !props.isEmpty()) params.insert("textProperties", props);
     applyUrgency(params);

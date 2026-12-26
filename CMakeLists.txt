@@ -199,6 +199,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/models/conversation_shared_model.cpp
     src/core/models/emoji_catalog.h
     src/core/models/emoji_catalog.cpp
+    src/core/models/mention_tracker.h
+    src/core/models/mention_tracker.cpp
     src/core/models/rich_composer.h
     src/core/models/rich_composer.cpp
     src/core/models/message_splitter.h

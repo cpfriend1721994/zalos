@@ -46,6 +46,8 @@ QString firstNonEmpty(std::initializer_list<QString> values);
 void applyRecalled(Models::MessageItem* item, const QString& text, const QString& kind, bool dropExtra = false);
 void mergeSeenUids(QStringList* into, const QJsonArray& from);
 void mergeSeenUids(QStringList* into, const QStringList& from);
+int leadingSpaces(const QString& text);
+QJsonArray composerMentions(const QVariantList& mentionList, int lead, qsizetype length);
 
 
 template <typename Key, typename T>

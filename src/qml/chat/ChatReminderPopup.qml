@@ -8,7 +8,10 @@ ZPopup {
     id: reminderPopup
     required property Item host
     required property ZTextArea input
-    onAboutToShow: scheduleContentInput.text = reminderPopup.input.text
+    onAboutToShow: {
+        scheduleContentInput.text = reminderPopup.input.text;
+        ZaloClient.composer.beginMentionCopy(scheduleContentInput.text);
+    }
     margins: Theme.dp(8)
     width: Math.min(Theme.dp(320), reminderPopup.host.width - Theme.dp(24))
     height: Math.min(reminderCol.implicitHeight + Theme.dp(24), Math.max(Theme.dp(180), reminderPopup.host.height - Theme.dp(40)))
@@ -58,6 +61,7 @@ ZPopup {
         ZTextField {
             id: scheduleContentInput
             Layout.fillWidth: true
+            onTextChanged: ZaloClient.composer.followMentionCopy(scheduleContentInput.text, scheduleContentInput.cursorPosition)
             placeholderText: I18n.t("Nội dung tin nhắn...", "Message...")
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall

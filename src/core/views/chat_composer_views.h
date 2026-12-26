@@ -69,9 +69,6 @@ public:
     Q_INVOKABLE QVariantList mentionCandidates(const QString& query, const QString& allHint) const;
     Q_INVOKABLE bool hasQuickMessages() const;
     Q_INVOKABLE QVariantList quickMatches(const QString& query, int limit) const;
-    Q_INVOKABLE void addMentionPick(const QString& uid, const QString& label);
-    Q_INVOKABLE void clearMentionPicks();
-    Q_INVOKABLE QVariantList collectMentions(const QString& text) const;
     Q_INVOKABLE bool hasDigitRun(const QString& text, int count) const;
     Q_INVOKABLE bool isPrintableToken(const QString& text) const;
     Q_INVOKABLE bool hasWhitespace(const QString& text) const;
@@ -81,14 +78,8 @@ signals:
     void groupIdChanged();
 
 private:
-    struct MentionPick {
-        QString uid;
-        QString label;
-    };
-
     QObject* m_client{nullptr};
     QString m_groupId;
-    QList<MentionPick> m_mentionPicks;
 };
 
 class ChatSuggestController : public QObject {
@@ -128,7 +119,6 @@ signals:
     void modeChanged();
     void itemsChanged();
     void indexChanged();
-    void textReplaced(const QString& text, int cursor);
 
 private:
     Network::ZaloClient* client() const;

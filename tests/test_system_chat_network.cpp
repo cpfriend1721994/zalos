@@ -81,7 +81,7 @@ private slots:
         QStringList sent;
         std::function<void(bool, const QString&)> pendingDone;
         scheduler.setReadyCheck([&ready]() { return ready; });
-        scheduler.setSender([&](const QString& convId, bool, const QString& text, std::function<void(bool, const QString&)> done) {
+        scheduler.setSender([&](const QString& convId, bool, const QString& text, const QJsonArray&, std::function<void(bool, const QString&)> done) {
             sent << convId + ":" + text;
             pendingDone = done;
         });
@@ -110,7 +110,7 @@ private slots:
             MessageScheduler s1;
             s1.setAccount(QStringLiteral("u-sched-crash"));
             s1.setReadyCheck([]() { return true; });
-            s1.setSender([](const QString&, bool, const QString&, std::function<void(bool, const QString&)>) {});
+            s1.setSender([](const QString&, bool, const QString&, const QJsonArray&, std::function<void(bool, const QString&)>) {});
             QVERIFY(s1.schedule("c1", false, "in-flight", at));
             s1.runDue(at + 1);
         }
@@ -119,7 +119,7 @@ private slots:
             s2.setAccount(QStringLiteral("u-sched-crash"));
             int resent = 0;
             s2.setReadyCheck([]() { return true; });
-            s2.setSender([&](const QString&, bool, const QString&, std::function<void(bool, const QString&)>) { ++resent; });
+            s2.setSender([&](const QString&, bool, const QString&, const QJsonArray&, std::function<void(bool, const QString&)>) { ++resent; });
             const QVariantList recovered = s2.entriesFor("c1");
             QCOMPARE(recovered.size(), 1);
             QCOMPARE(recovered.first().toMap().value("state").toString(), QString("failed"));
@@ -136,7 +136,7 @@ private slots:
             s3.setAccount(QStringLiteral("u-sched-logout"));
             std::function<void(bool, const QString&)> inFlight;
             s3.setReadyCheck([]() { return true; });
-            s3.setSender([&](const QString&, bool, const QString&, std::function<void(bool, const QString&)> done) { inFlight = done; });
+            s3.setSender([&](const QString&, bool, const QString&, const QJsonArray&, std::function<void(bool, const QString&)> done) { inFlight = done; });
             QVERIFY(s3.schedule("c1", false, "dang-gui", at));
             QVERIFY(s3.schedule("c2", false, "cho-sau", at + 7200000));
             s3.runDue(at + 1);
@@ -152,6 +152,74 @@ private slots:
             QCOMPARE(s4.entriesFor("c1").size(), 1);
         }
         QSettings().remove(QStringLiteral("scheduler/u-sched-logout"));
+    }
+
+    void testScheduledMessagesKeepMentions() {
+        using Zalos::Core::Network::MessageScheduler;
+        const QString uid = QStringLiteral("u-sched-mention");
+        const QString key = QStringLiteral("scheduler/") + uid;
+        const qint64 at = QDateTime::currentMSecsSinceEpoch() + 3600000;
+        const QJsonArray mentions{QJsonObject{{"uid", "u-peer"}, {"pos", 0}, {"len", 8}}};
+        QSettings().remove(key);
+        {
+            MessageScheduler scheduler;
+            scheduler.setAccount(uid);
+            QVERIFY(scheduler.schedule("g1", true, "@Fixture hi", at, nullptr, mentions));
+            QVERIFY(scheduler.schedule("c1", false, "@Fixture hi", at, nullptr, mentions));
+        }
+        MessageScheduler loaded;
+        loaded.setAccount(uid);
+        QHash<QString, QJsonArray> sent;
+        loaded.setSender([&sent](const QString& convId, bool, const QString&, const QJsonArray& tags,
+                                 std::function<void(bool, const QString&)>) { sent.insert(convId, tags); });
+        loaded.runDue(at + 1);
+        QCOMPARE(sent.size(), 2);
+        QCOMPARE(sent.value(QStringLiteral("g1")), mentions);
+        QVERIFY(sent.value(QStringLiteral("c1")).isEmpty());
+
+        const QJsonArray old{QJsonObject{{"id", "sched-old"}, {"convId", "g1"}, {"isGroup", true},
+                                         {"text", "@Fixture hi"}, {"sendAt", at}, {"state", "pending"}}};
+        Zalos::Core::Platform::AppSettings::writeString(key, QString::fromUtf8(QJsonDocument(old).toJson(QJsonDocument::Compact)));
+        loaded.setAccount(uid);
+        sent.clear();
+        QCOMPARE(loaded.entriesFor(QStringLiteral("g1")).size(), 1);
+        loaded.runDue(at + 1);
+        QVERIFY(sent.contains(QStringLiteral("g1")));
+        QVERIFY(sent.value(QStringLiteral("g1")).isEmpty());
+        QSettings().remove(key);
+    }
+
+    void testQuoteMentionPayloadMatchesMention() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        ZaloSession* session = client.apiClient()->session();
+        QHash<QString, QJsonObject> sent;
+        session->setApiPostObserverForTesting([&sent](const QString& path, const QJsonObject& params) {
+            sent.insert(path, params);
+        });
+        const QJsonObject quoted{{"msgId", "7001"}, {"cliMsgId", "11"}, {"uidFrom", "u-peer"},
+                                 {"msgType", "webchat"}, {"content", "Fixture"}, {"ts", "1700000000000"}};
+        const QJsonArray mentions{QJsonObject{{"uid", "-1"}, {"pos", 0}, {"len", 4}},
+                                  QJsonObject{{"uid", "u-peer"}, {"pos", 5}, {"len", 8}},
+                                  QJsonObject{{"uid", "u-out"}, {"pos", 12}, {"len", 20}}};
+        const auto ignore = [](bool, const QJsonValue&, const QString&, int) {};
+        const auto wireOf = [&sent](const QString& path) {
+            return QJsonDocument::fromJson(sent.value(path).value("mentionInfo").toString().toUtf8()).array();
+        };
+        const QString quotePath = QStringLiteral("/api/group/quote");
+        const QString mentionPath = QStringLiteral("/api/group/mention");
+        session->sendQuote(QStringLiteral("g-quote"), true, QStringLiteral("@All @Fixture"), quoted, ignore,
+                           QStringLiteral("21"), {}, mentions);
+        const QJsonArray wire = wireOf(quotePath);
+        QCOMPARE(wire.size(), 2);
+        QCOMPARE(wire.at(0).toObject().value("type").toInt(-1), 1);
+        QCOMPARE(wire.at(1).toObject().value("type").toInt(-1), 0);
+        QCOMPARE(wire.at(1).toObject().value("uid").toString(), QStringLiteral("u-peer"));
+        session->sendMention(QStringLiteral("g-quote"), QStringLiteral("@All @Fixture"), mentions, ignore, QStringLiteral("22"));
+        QCOMPARE(wireOf(mentionPath), wire);
+        session->sendQuote(QStringLiteral("g-quote"), true, QStringLiteral("hi"), quoted, ignore, QStringLiteral("23"), {}, mentions);
+        QVERIFY(!sent.value(quotePath).contains("mentionInfo"));
     }
 
     void testHistoryRetriedAfterReconnect() {

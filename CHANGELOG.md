@@ -11,11 +11,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Tags Stand Out While You Type:** a person tagged with @ is now shown in the link color in the message box. If any part of the tag changes, it goes back to plain text and nobody is notified.
 - **Pick Messages With Ctrl and Shift:** Ctrl+click a message to start picking and pick it, then click more messages to add or remove them. Shift+click picks everything from the last picked message to the one you click, up to 100. A group of pictures is picked as a whole.
 
 ### Fixed
 
 - **Reading Old Messages No Longer Keeps the Processor Busy:** after older messages loaded above the ones you were reading, the window kept redrawing about 60 times a second for up to several minutes, although nothing on it moved. An open chat that nobody touches now draws nothing.
+- **Tags Stay in Drafts:** switching chats or restarting Zalos no longer turns the tags in an unsent message into plain text.
+- **Tags Reach the Right Person:** when two people in a group have the same name, deleting one tag no longer moves it to the other person. Changing a tagged name into another name no longer notifies the first person.
+- **Your Private Names Stay Private:** tagging a contact you gave a nickname now writes their own Zalo name in the group. You can still search by the nickname.
+- **Tags in Scheduled Messages and Replies:** scheduled messages keep their tags, and tags in replies are now sent in the same format as in other messages.
+- **Picking a Tag Keeps Your Formatting:** choosing a name from the list no longer clears bold and colored text, and Ctrl+Z can undo it.
+- **Drafts Survive Other Sends:** answering from a notification, sending a wave or resending a failed message no longer clears the draft you were writing in that chat.
 
 ### Changed
 

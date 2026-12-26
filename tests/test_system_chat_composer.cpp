@@ -1,9 +1,11 @@
 #include "test_system_chat_support.h"
 #include "core/network/gif_library.h"
+#include "core/network/message_scheduler.h"
 #include "core/network/message_translator.h"
 #include "core/views/conversation_info_view.h"
 #include "core/views/media_views.h"
 #include <QImageReader>
+#include <QRandomGenerator>
 
 class MentionRosterStub : public QObject {
     Q_OBJECT
@@ -74,7 +76,9 @@ private slots:
         ChatSuggestController suggest;
         suggest.setSource(&composer);
         suggest.setAllHint(QStringLiteral("Notify everyone"));
-        QSignalSpy replaced(&suggest, &ChatSuggestController::textReplaced);
+        QTextDocument doc;
+        doc.setPlainText(QStringLiteral("hi @al"));
+        client.composer()->attachDocument(&doc);
 
         suggest.update(QStringLiteral("hi @al"), 6);
         QCOMPARE(suggest.count(), 0);
@@ -89,10 +93,9 @@ private slots:
         QCOMPARE(suggest.items().first().toMap().value("hint").toString(), QStringLiteral("Notify everyone"));
 
         suggest.accept(0, QStringLiteral("hi @al"), 6);
-        QCOMPARE(replaced.count(), 1);
-        QCOMPARE(replaced.first().at(0).toString(), QStringLiteral("hi @All "));
-        QCOMPARE(replaced.first().at(1).toInt(), 8);
-        QCOMPARE(composer.collectMentions(QStringLiteral("hi @All ")).size(), 1);
+        QCOMPARE(doc.toPlainText(), QStringLiteral("hi @All "));
+        QCOMPARE(client.composer()->mentionsFor(QStringLiteral("hi @All ")).size(), 1);
+        client.composer()->attachDocument(nullptr);
         QCOMPARE(suggest.mode(), QString());
         QCOMPARE(suggest.count(), 0);
 
@@ -733,6 +736,392 @@ private slots:
         QCOMPARE(uids(QStringLiteral("dinh on")), QStringList{"u-mention-c"});
     }
 
+    void testMentionTagsFollowEdits() {
+        QTextDocument doc;
+        doc.documentLayout();
+        Zalos::Core::Models::RichComposer composer;
+        composer.attachDocument(&doc);
+        const auto tags = [&]() {
+            QStringList out;
+            for (const QVariant& v : composer.mentionsFor(doc.toPlainText())) {
+                const QVariantMap m = v.toMap();
+                out << QStringLiteral("%1:%2:%3").arg(m.value("uid").toString()).arg(m.value("pos").toInt()).arg(m.value("len").toInt());
+            }
+            return out.join(QLatin1Char(' '));
+        };
+        const auto put = [&](int at, int removed, const QString& text) {
+            QTextCursor c(&doc);
+            c.setPosition(at);
+            c.setPosition(at + removed, QTextCursor::KeepAnchor);
+            c.insertText(text);
+        };
+        const auto fill = [&](const QString& text, const QVariantList& mentions) {
+            doc.setPlainText(text);
+            composer.setMentions(mentions);
+        };
+        const auto tag = [](const char* uid, int pos, int len) {
+            return QVariantMap{{"uid", QString::fromLatin1(uid)}, {"pos", pos}, {"len", len}};
+        };
+        const QVariantList twins{tag("u-1", 0, 3), tag("u-2", 4, 3)};
+
+        fill(QStringLiteral("@An @An hi"), twins);
+        QCOMPARE(tags(), QStringLiteral("u-1:0:3 u-2:4:3"));
+        put(0, 4, QString());
+        QCOMPARE(doc.toPlainText(), QStringLiteral("@An hi"));
+        QCOMPARE(tags(), QStringLiteral("u-2:0:3"));
+        doc.undo();
+        QCOMPARE(tags(), QStringLiteral("u-1:0:3 u-2:4:3"));
+        put(4, 4, QString());
+        QCOMPARE(tags(), QStringLiteral("u-1:0:3"));
+
+        fill(QStringLiteral("@An hi"), {tag("u-1", 0, 3)});
+        put(0, 0, QStringLiteral("xin "));
+        QCOMPARE(tags(), QStringLiteral("u-1:4:3"));
+        put(4, 1, QString());
+        QCOMPARE(tags(), QString());
+        put(4, 0, QStringLiteral("@"));
+        QCOMPARE(tags(), QStringLiteral("u-1:4:3"));
+        put(6, 1, QString());
+        QCOMPARE(tags(), QString());
+        put(6, 0, QStringLiteral("m"));
+        QCOMPARE(tags(), QString());
+        put(6, 1, QStringLiteral("n"));
+        QCOMPARE(tags(), QStringLiteral("u-1:4:3"));
+
+        fill(QStringLiteral("@An hi"), {tag("u-1", 0, 3)});
+        put(3, 1, QString());
+        QCOMPARE(doc.toPlainText(), QStringLiteral("@Anhi"));
+        QCOMPARE(tags(), QString());
+        put(3, 0, QStringLiteral(", "));
+        QCOMPARE(tags(), QStringLiteral("u-1:0:3"));
+
+        fill(QStringLiteral("hi @An ok"), {tag("u-1", 3, 3)});
+        put(0, 9, QStringLiteral("x"));
+        QCOMPARE(tags(), QString());
+        doc.undo();
+        QCOMPARE(doc.toPlainText(), QStringLiteral("hi @An ok"));
+        QCOMPARE(tags(), QStringLiteral("u-1:3:3"));
+
+        fill(QStringLiteral("@An"), {tag("u-1", 0, 3)});
+        put(0, 3, QString());
+        for (const QChar c : QStringLiteral("@An")) put(doc.characterCount() - 1, 0, c);
+        QCOMPARE(doc.toPlainText(), QStringLiteral("@An"));
+        QCOMPARE(tags(), QString());
+
+        fill(QStringLiteral("a\n@An b"), {tag("u-1", 2, 3)});
+        put(0, 0, QStringLiteral("m\n\n"));
+        QCOMPARE(tags(), QStringLiteral("u-1:5:3"));
+        composer.apply(QStringLiteral("b"), 0, doc.characterCount() - 1);
+        composer.toggleList(QStringLiteral("lst_1"), 0, doc.characterCount() - 1);
+        QCOMPARE(tags(), QStringLiteral("u-1:5:3"));
+        composer.clearFormatting(0, 0);
+        QCOMPARE(tags(), QStringLiteral("u-1:5:3"));
+
+        fill(QStringLiteral("@An hi"), {tag("u-1", 0, 3), tag("u-2", 3, 3), tag("u-3", -1, 3), tag("", 0, 3), tag("u-4", 0, 99)});
+        QCOMPARE(tags(), QStringLiteral("u-1:0:3"));
+
+        doc.setPlainText(QStringLiteral("chào @an nhé"));
+        QVERIFY(composer.insertMention(QStringLiteral("u-5"), QStringLiteral(" Lê\u00a0 Ơn \U0001F600 "), 5, 8));
+        QCOMPARE(doc.toPlainText(), QStringLiteral("chào @Lê Ơn \U0001F600  nhé"));
+        QCOMPARE(tags(), QStringLiteral("u-5:5:9"));
+        doc.undo();
+        QCOMPARE(doc.toPlainText(), QStringLiteral("chào @an nhé"));
+        QCOMPARE(tags(), QString());
+        doc.redo();
+        QCOMPARE(tags(), QStringLiteral("u-5:5:9"));
+
+        doc.setPlainText(QStringLiteral("đậm @a"));
+        composer.clearMentions();
+        composer.apply(QStringLiteral("b"), 0, 3);
+        QVERIFY(composer.insertMention(QStringLiteral("u-6"), QStringLiteral("An"), 4, 6));
+        QCOMPARE(composer.styles().size(), 1);
+        QCOMPARE(composer.styles().first().toMap().value("len").toInt(), 3);
+    }
+
+    void testMentionUndoAcrossSeveralEdits() {
+        QTextDocument doc;
+        doc.documentLayout();
+        Zalos::Core::Models::RichComposer composer;
+        composer.attachDocument(&doc);
+        const auto uids = [&]() {
+            QStringList out;
+            for (const QVariant& v : composer.mentionsFor(doc.toPlainText())) out << v.toMap().value("uid").toString();
+            return out;
+        };
+        const auto put = [&](int at, int removed, const QString& text) {
+            QTextCursor c(&doc);
+            c.setPosition(at);
+            c.setPosition(at + removed, QTextCursor::KeepAnchor);
+            c.insertText(text);
+        };
+        const auto undoTo = [&](const QString& text) {
+            for (int i = 0; i < 20 && doc.toPlainText() != text; ++i) doc.undo();
+            return doc.toPlainText() == text;
+        };
+        const auto start = [&](const QString& text, const QVariantList& mentions) {
+            doc.setPlainText(text);
+            composer.setMentions(mentions);
+        };
+        const QVariantMap an{{"uid", "u-1"}, {"pos", 0}, {"len", 3}};
+        const QVariantMap other{{"uid", "u-2"}, {"pos", 4}, {"len", 3}};
+
+        start(QStringLiteral("@An "), {an});
+        put(1, 3, QString());
+        QVERIFY(composer.insertMention(QStringLiteral("u-2"), QStringLiteral("An"), 0, 1));
+        QCOMPARE(uids(), QStringList{"u-2"});
+        doc.undo();
+        QVERIFY(uids().isEmpty());
+        QVERIFY(undoTo(QStringLiteral("@An ")));
+        QCOMPARE(uids(), QStringList{"u-1"});
+        while (doc.isRedoAvailable()) doc.redo();
+        QCOMPARE(doc.toPlainText(), QStringLiteral("@An "));
+        QCOMPARE(uids(), QStringList{"u-2"});
+
+        start(QStringLiteral("@An"), {an});
+        put(2, 1, QString());
+        put(2, 0, QStringLiteral("m"));
+        put(0, 3, QString());
+        QVERIFY(undoTo(QStringLiteral("@An")));
+        QCOMPARE(uids(), QStringList{"u-1"});
+
+        start(QStringLiteral("@An"), {an});
+        put(0, 1, QString());
+        put(0, 0, QStringLiteral("hello "));
+        QVERIFY(undoTo(QStringLiteral("@An")));
+        QCOMPARE(uids(), QStringList{"u-1"});
+
+        start(QStringLiteral("@An @An hi"), {an, other});
+        put(0, 4, QString());
+        QCOMPARE(uids(), QStringList{"u-2"});
+        put(0, 6, QStringLiteral("@An hoi"));
+        QVERIFY(!uids().contains(QStringLiteral("u-1")));
+
+        start(QStringLiteral("@An @An hi"), {an, other});
+        for (int round = 0; round < 3; ++round) {
+            put(0, 4, QString());
+            QCOMPARE(uids(), QStringList{"u-2"});
+            doc.undo();
+            QCOMPARE(uids(), (QStringList{"u-1", "u-2"}));
+            doc.redo();
+            QCOMPARE(uids(), QStringList{"u-2"});
+            doc.undo();
+            put(4, 4, QString());
+            QCOMPARE(uids(), QStringList{"u-1"});
+            doc.undo();
+            QCOMPARE(uids(), (QStringList{"u-1", "u-2"}));
+        }
+
+        start(QStringLiteral("@An"), {an});
+        put(0, 3, QString());
+        put(0, 0, QStringLiteral("@An nhớ nhé"));
+        QVERIFY(uids().isEmpty());
+        doc.setPlainText(QStringLiteral("@An"));
+        QVERIFY(uids().isEmpty());
+    }
+
+    void testMentionTrackerRandomEditsNeverSwapPeople() {
+        using Zalos::Core::Models::MentionTracker;
+        const QString chars = QStringLiteral("@An x");
+        for (const bool byCursor : {false, true}) {
+            for (quint32 seed = 1; seed <= 20000; ++seed) {
+                QRandomGenerator rng(seed);
+                QString text = QStringLiteral("@An @An hi @An");
+                const QList<int> starts{0, 4, 11};
+                QList<int> owner(text.size(), -1);
+                QVariantList mentions;
+                for (int i = 0; i < 3; ++i) {
+                    for (int k = 0; k < 3; ++k) owner[starts.at(i) + k] = i * 10 + k;
+                    mentions.append(QVariantMap{{"uid", QString::number(i)}, {"pos", starts.at(i)}, {"len", 3}});
+                }
+                MentionTracker tracker;
+                tracker.reset(text, mentions);
+                for (int step = 0; step < 6; ++step) {
+                    const int at = int(rng.bounded(text.size() + 1));
+                    const bool cut = rng.bounded(2) == 0;
+                    const int removed = cut ? int(rng.bounded(qMin(6, int(text.size()) - at) + 1)) : 0;
+                    QString added;
+                    if (!cut) for (int k = int(rng.bounded(4)); k >= 0; --k) added += chars.at(rng.bounded(chars.size()));
+                    text.replace(at, removed, added);
+                    owner.remove(at, removed);
+                    owner.insert(at, added.size(), -1);
+                    if (byCursor) tracker.follow(text, at + int(added.size()));
+                    else tracker.edit(at, removed, int(added.size()), text);
+                    QHash<int, int> found;
+                    for (const QVariant& v : tracker.mentionsFor(text)) {
+                        const int uid = v.toMap().value("uid").toInt();
+                        const int pos = v.toMap().value("pos").toInt();
+                        QVERIFY2(QStringView(text).mid(pos, 3) == QStringLiteral("@An"), qPrintable(QStringLiteral("seed %1").arg(seed)));
+                        bool own = false;
+                        for (int k = 0; k < 3; ++k) {
+                            if (owner.at(pos + k) < 0) continue;
+                            QVERIFY2(owner.at(pos + k) / 10 == uid, qPrintable(QStringLiteral("swapped, seed %1 '%2'").arg(seed).arg(text)));
+                            own = true;
+                        }
+                        QVERIFY2(own, qPrintable(QStringLiteral("revived, seed %1 '%2'").arg(seed).arg(text)));
+                        found.insert(uid, pos);
+                    }
+                    for (int pos = 0; pos + 3 <= text.size(); ++pos) {
+                        const int first = owner.at(pos);
+                        if (first < 0 || first % 10 != 0 || owner.at(pos + 1) != first + 1 || owner.at(pos + 2) != first + 2) continue;
+                        if (pos + 3 < text.size() && text.at(pos + 3).isLetterOrNumber()) continue;
+                        QVERIFY2(found.value(first / 10, -1) == pos, qPrintable(QStringLiteral("lost, seed %1 '%2'").arg(seed).arg(text)));
+                    }
+                }
+            }
+        }
+    }
+
+    void testMentionCopyFollowsScheduleField() {
+        QTextDocument doc;
+        Zalos::Core::Models::RichComposer composer;
+        composer.attachDocument(&doc);
+        doc.setPlainText(QStringLiteral("@An @An hi"));
+        composer.setMentions({QVariantMap{{"uid", "u-1"}, {"pos", 0}, {"len", 3}}, QVariantMap{{"uid", "u-2"}, {"pos", 4}, {"len", 3}}});
+        composer.beginMentionCopy(doc.toPlainText());
+        QCOMPARE(composer.mentionCopyFor(QStringLiteral("@An @An hi")).size(), 2);
+        composer.followMentionCopy(QStringLiteral("ok @An @An hi"), 3);
+        const QVariantList moved = composer.mentionCopyFor(QStringLiteral("ok @An @An hi"));
+        QCOMPARE(moved.size(), 2);
+        QCOMPARE(moved.at(0).toMap().value("pos").toInt(), 3);
+        composer.followMentionCopy(QStringLiteral("ok @An hi"), 3);
+        const QVariantList left = composer.mentionCopyFor(QStringLiteral("ok @An hi"));
+        QCOMPARE(left.size(), 1);
+        QCOMPARE(left.at(0).toMap().value("uid").toString(), QStringLiteral("u-2"));
+        composer.beginMentionCopy(doc.toPlainText());
+        composer.followMentionCopy(QStringLiteral(" @An hi"), 0);
+        composer.followMentionCopy(QStringLiteral("@An hi"), 0);
+        QCOMPARE(composer.mentionCopyFor(QStringLiteral("@An hi")).at(0).toMap().value("uid").toString(), QStringLiteral("u-2"));
+        for (int i = 2; i >= 0; --i) composer.followMentionCopy(QStringLiteral("@An").left(i) + QStringLiteral(" hi"), i);
+        for (int i = 1; i <= 3; ++i) composer.followMentionCopy(QStringLiteral("@An").left(i) + QStringLiteral(" hi"), i);
+        QVERIFY(composer.mentionCopyFor(QStringLiteral("@An hi")).isEmpty());
+        composer.beginMentionCopy(doc.toPlainText());
+        composer.followMentionCopy(QStringLiteral("@An hi"), 6);
+        QVERIFY(composer.mentionCopyFor(QStringLiteral("@An hi")).isEmpty());
+        QCOMPARE(composer.mentionsFor(doc.toPlainText()).size(), 2);
+        QVERIFY(composer.mentionCopyFor(QStringLiteral("other")).isEmpty());
+    }
+
+    void testMentionTypedPickedColoredAndSent() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request&) { return QByteArray(); });
+        ZaloClient client;
+        ThemeManager themeMgr;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        QJsonObject sent;
+        client.apiClient()->session()->setApiPostObserverForTesting([&sent](const QString& path, const QJsonObject& params) {
+            if (path.contains(QStringLiteral("/api/group/mention"))) sent = params;
+        });
+        client.composer()->setMentionColor(QColor(255, 0, 255));
+        client.setGroupForTesting(QStringLiteral("g-tag"), QStringLiteral("Fixture Tag Group"), QString());
+        client.setGroupForTesting(QStringLiteral("g-other"), QStringLiteral("Fixture Other Group"), QString());
+        client.setUserForTesting(QStringLiteral("u-tag-a"), QStringLiteral("Trần Bê"), QString());
+        client.applyAliasesForTesting({{QStringLiteral("u-tag-a"), QStringLiteral("Fixture Alias")}});
+        client.applyGroupInfoForTesting(QJsonObject{{"g-tag", QJsonObject{
+            {"name", "Fixture Tag Group"}, {"totalMember", 2}, {"creatorId", "u-tag-a"},
+            {"memVerList", QJsonArray{"u-me_0", "u-tag-a_0"}}}}});
+        client.selectConversation(QStringLiteral("g-tag"), QStringLiteral("Fixture Tag Group"), QString());
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        QQuickItem* input = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((input = window->findChild<QQuickItem*>(QStringLiteral("msgInput"))) != nullptr, 3000);
+        input->forceActiveFocus();
+        const auto text = [&]() { return input->property("text").toString(); };
+        const auto tagCount = [&]() { return client.composer()->mentionsFor(text()).size(); };
+        const auto type = [&](const char* keys) { for (const char* k = keys; *k; ++k) QTest::keyClick(window, *k); };
+        const auto tinted = [&]() {
+            const QImage frame = window->grabWindow().convertToFormat(QImage::Format_RGB32);
+            const QRect area = input->mapRectToScene(QRectF(0, 0, input->width(), input->height())).toRect();
+            int hits = 0;
+            for (int y = qMax(0, area.top()); y < qMin(frame.height(), area.bottom()); ++y)
+                for (int x = qMax(0, area.left()); x < qMin(frame.width(), area.right()); ++x) {
+                    const QRgb px = frame.pixel(x, y);
+                    if (qRed(px) > 180 && qBlue(px) > 180 && qGreen(px) < 110) ++hits;
+                }
+            return hits;
+        };
+
+        type("hi @alias");
+        QTest::keyClick(window, Qt::Key_Tab);
+        QCOMPARE(text(), QStringLiteral("hi @Trần Bê "));
+        QCOMPARE(input->property("cursorPosition").toInt(), 12);
+        QCOMPARE(tagCount(), 1);
+        QTRY_VERIFY_WITH_TIMEOUT(tinted() > 10, 2000);
+        type("ok");
+        QCOMPARE(text(), QStringLiteral("hi @Trần Bê ok"));
+        QCOMPARE(tagCount(), 1);
+
+        client.selectConversation(QStringLiteral("g-other"), QStringLiteral("Fixture Other Group"), QString());
+        QTRY_COMPARE_WITH_TIMEOUT(text(), QString(), 1000);
+        QCOMPARE(tagCount(), 0);
+        client.selectConversation(QStringLiteral("g-tag"), QStringLiteral("Fixture Tag Group"), QString());
+        QTRY_COMPARE_WITH_TIMEOUT(text(), QStringLiteral("hi @Trần Bê ok"), 1000);
+        QCOMPARE(tagCount(), 1);
+        QTRY_VERIFY_WITH_TIMEOUT(tinted() > 10, 2000);
+
+        input->setProperty("cursorPosition", 11);
+        QTest::keyClick(window, Qt::Key_Backspace);
+        QCOMPARE(tagCount(), 0);
+        QTRY_COMPARE_WITH_TIMEOUT(tinted(), 0, 2000);
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+        QCOMPARE(text(), QStringLiteral("hi @Trần Bê ok"));
+        QCOMPARE(tagCount(), 1);
+
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY_WITH_TIMEOUT(!sent.isEmpty(), 5000);
+        QCOMPARE(text(), QString());
+        QCOMPARE(sent.value("message").toString(), QStringLiteral("hi @Trần Bê ok"));
+        const QJsonArray wire = QJsonDocument::fromJson(sent.value("mentionInfo").toString().toUtf8()).array();
+        QCOMPARE(wire.size(), 1);
+        QCOMPARE(wire.first().toObject().value("uid").toString(), QStringLiteral("u-tag-a"));
+        QCOMPARE(wire.first().toObject().value("pos").toInt(), 3);
+        QCOMPARE(wire.first().toObject().value("len").toInt(), 8);
+        QVERIFY(client.draftFor(QStringLiteral("g-tag")).isEmpty());
+
+        type("@ali");
+        {
+            QInputMethodEvent compose(QStringLiteral("as"), {});
+            QCoreApplication::sendEvent(input, &compose);
+        }
+        QCOMPARE(input->property("preeditText").toString(), QStringLiteral("as"));
+        QTest::keyClick(window, Qt::Key_Tab);
+        QCOMPARE(text(), QStringLiteral("@Trần Bê "));
+        QCOMPARE(tagCount(), 1);
+        input->setProperty("text", QString());
+
+        client.findChild<Zalos::Core::Network::MessageScheduler*>()->setAccount(QStringLiteral("u-me"));
+        type("  @alias");
+        QTest::keyClick(window, Qt::Key_Tab);
+        QTest::keyClick(window, Qt::Key_Return, Qt::ShiftModifier);
+        type("ok");
+        QCOMPARE(tagCount(), 1);
+        auto* chatArea = window->findChild<QQuickItem*>(QStringLiteral("chatArea"));
+        QVERIFY(chatArea != nullptr);
+        QVERIFY(QMetaObject::invokeMethod(chatArea, "openReminder"));
+        auto* popup = chatArea->property("reminderPopupItem").value<QObject*>();
+        QVERIFY(popup != nullptr);
+        QTRY_VERIFY_WITH_TIMEOUT(popup->property("opened").toBool(), 2000);
+        QVERIFY(QMetaObject::invokeMethod(popup, "schedule", Q_ARG(double, double(QDateTime::currentMSecsSinceEpoch() + 3600000))));
+        QCOMPARE(client.scheduledMessages().size(), 1);
+        const QJsonArray saved = QJsonDocument::fromJson(QSettings().value(QStringLiteral("scheduler/u-me")).toString().toUtf8()).array();
+        QCOMPARE(saved.size(), 1);
+        const QJsonArray savedTags = saved.first().toObject().value("mentions").toArray();
+        QCOMPARE(savedTags.size(), 1);
+        QCOMPARE(savedTags.first().toObject().value("uid").toString(), QStringLiteral("u-tag-a"));
+        QCOMPARE(savedTags.first().toObject().value("pos").toInt(), 0);
+        QCOMPARE(text(), QString());
+        client.cancelScheduledMessage(client.scheduledMessages().first().toMap().value("id").toString());
+    }
+
     void testComposerMentionQuickAndDraftModels() {
         using Zalos::Core::Views::ChatComposerView;
         using Zalos::Core::Views::DraftAttachmentModel;
@@ -744,18 +1133,6 @@ private slots:
         QCOMPARE(notifyAll.value(QStringLiteral("hint")).toString(), QStringLiteral("hint"));
         QVERIFY(composer.mentionCandidates(QStringLiteral("zz"), QStringLiteral("hint")).isEmpty());
         QCOMPARE(composer.mentionCandidates(QStringLiteral("TẤT"), QStringLiteral("hint")).size(), 1);
-
-        composer.addMentionPick(QStringLiteral("u-1"), QStringLiteral("@An"));
-        composer.addMentionPick(QStringLiteral("u-2"), QStringLiteral("@An"));
-        const QVariantList picks = composer.collectMentions(QStringLiteral("@An hi @An"));
-        QCOMPARE(picks.size(), 2);
-        QCOMPARE(picks.at(0).toMap().value(QStringLiteral("uid")).toString(), QStringLiteral("u-1"));
-        QCOMPARE(picks.at(0).toMap().value(QStringLiteral("pos")).toInt(), 0);
-        QCOMPARE(picks.at(1).toMap().value(QStringLiteral("uid")).toString(), QStringLiteral("u-2"));
-        QCOMPARE(picks.at(1).toMap().value(QStringLiteral("pos")).toInt(), 7);
-        QCOMPARE(picks.at(1).toMap().value(QStringLiteral("len")).toInt(), 3);
-        composer.clearMentionPicks();
-        QVERIFY(composer.collectMentions(QStringLiteral("@An")).isEmpty());
 
         QVERIFY(!composer.hasQuickMessages());
         QVERIFY(composer.quickMatches(QStringLiteral("he"), 8).isEmpty());

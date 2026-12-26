@@ -68,7 +68,7 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
     return MessageParser(ClientMessageContext(*this), msg, isGroup).run(threadId, preview);
 }
 
-namespace {
+namespace Detail {
 
 int leadingSpaces(const QString& text) {
     int lead = 0;
@@ -663,10 +663,17 @@ void ZaloClient::sendMessage(const QString& text) {
 }
 
 void ZaloClient::sendMessageWithMentions(const QString& text, const QVariantList& mentionList) {
-    sendComposedMessage(text, mentionList, {});
+    sendToCurrentChat(text, mentionList, {});
 }
 
 bool ZaloClient::sendComposedMessage(const QString& text, const QVariantList& mentionList, const QVariantList& styleList) {
+    const QString convId = m_currentConvId;
+    if (!sendToCurrentChat(text, mentionList, styleList)) return false;
+    setDraft(convId, QString());
+    return true;
+}
+
+bool ZaloClient::sendToCurrentChat(const QString& text, const QVariantList& mentionList, const QVariantList& styleList) {
     const QString cleanText = text.trimmed();
     if (cleanText.isEmpty() || m_currentConvId.isEmpty()) return false;
     if (cleanText.size() > Models::MessageSplitter::kMaxComposerChars) {
@@ -698,6 +705,7 @@ void ZaloClient::sendCaptionedPhoto(const QString& fileUrlOrPath, const QString&
     const QString caption = text.trimmed();
     sendFileToWithAlbum(m_currentConvId, currentConversationIsGroup(), fileUrlOrPath, caption, QJsonObject(),
                         composerMentions(mentionList, leadingSpaces(text), caption.size()));
+    setDraft(m_currentConvId, QString());
 }
 
 bool ZaloClient::textFitsOneMessage(const QString& text, const QVariantList& styles) const {
@@ -805,7 +813,6 @@ bool ZaloClient::sendTextTo(const QString& convId, bool isGroup, const QString& 
     m_messageModel->mergeMessages(convId, locals);
     m_conversationModel->recordMessage(convId, pieces.constLast().text, L("Bạn: ", "You: "), locals.constLast().ts, false);
     if (m_offlineStore && m_conversationModel->contains(convId)) m_offlineStore->saveConversation(m_conversationModel->conversation(convId));
-    setDraft(convId, QString());
     if (convId == m_currentConvId) m_messageModel->clearUnreadMarker();
     if (!quoted.isEmpty() && fromComposer) clearReplyTarget();
     emit messageSent(cleanText);
@@ -837,30 +844,35 @@ void ZaloClient::sendTextChain(const QString& convId, bool isGroup, QVector<Pend
                 });
 }
 
-void ZaloClient::sendPlainChain(const QString& convId, bool isGroup, QStringList parts,
+void ZaloClient::sendPlainChain(const QString& convId, bool isGroup, QVector<Models::MessagePiece> parts,
                                 std::function<void(bool, const QString&)> done) {
     if (parts.isEmpty()) {
         if (done) done(true, QString());
         return;
     }
-    const QString head = parts.takeFirst();
+    const Models::MessagePiece head = parts.takeFirst();
     m_lastClientId = qMax(QDateTime::currentMSecsSinceEpoch(), m_lastClientId + 1);
     QPointer<ZaloClient> self(this);
-    m_apiClient->session()->sendText(convId, isGroup, head,
-        [self, convId, isGroup, parts, done](bool ok, const QJsonValue&, const QString& error, int code) {
-            if (!self) return;
-            if (!ok) {
-                if (done) done(false, self->friendlyError(error, code));
-                return;
-            }
-            self->sendPlainChain(convId, isGroup, parts, done);
-        }, QString::number(m_lastClientId));
+    const auto next = [self, convId, isGroup, parts, done](bool ok, const QJsonValue&, const QString& error, int code) {
+        if (!self) return;
+        if (!ok) {
+            if (done) done(false, self->friendlyError(error, code));
+            return;
+        }
+        self->sendPlainChain(convId, isGroup, parts, done);
+    };
+    const QString cliMsgId = QString::number(m_lastClientId);
+    if (isGroup && !head.mentions.isEmpty()) {
+        m_apiClient->session()->sendMention(convId, head.text, head.mentions, next, cliMsgId);
+        return;
+    }
+    m_apiClient->session()->sendText(convId, isGroup, head.text, next, cliMsgId);
 }
 
 void ZaloClient::sendTextNow(const QString& convId, bool isGroup, const QString& text, const QJsonArray& mentions,
                              const QJsonObject& quoted, const QString& localId, const QString& cliMsgId,
                              const QJsonArray& styles, std::function<void()> next) {
-    auto done = [this, convId, localId, cliMsgId, isGroup, text, styles, next](
+    auto done = [this, convId, localId, cliMsgId, isGroup, text, mentions, styles, next](
                     bool ok, const QJsonValue& data, const QString& error, int code) {
         if (ok) {
             const QString serverId = idOf(data.toObject().value("msgId"));
@@ -869,7 +881,7 @@ void ZaloClient::sendTextNow(const QString& convId, bool isGroup, const QString&
             if (!serverId.isEmpty() && !styles.isEmpty() && cacheUsable() && rawMessage(serverId).isEmpty()) {
                 const Models::MessageItem confirmed = m_messageModel->message(convId, serverId);
                 if (!confirmed.id.isEmpty()) {
-                    const QJsonObject raw{
+                    QJsonObject raw{
                         {QStringLiteral("msgId"), serverId},
                         {QStringLiteral("cliMsgId"), cliMsgId},
                         {QStringLiteral("uidFrom"), QStringLiteral("0")},
@@ -880,6 +892,7 @@ void ZaloClient::sendTextNow(const QString& convId, bool isGroup, const QString&
                         {QStringLiteral("textProperties"),
                          QJsonObject{{QStringLiteral("styles"), styles}, {QStringLiteral("ver"), 0}}},
                     };
+                    if (isGroup && !mentions.isEmpty()) raw.insert(QStringLiteral("mentions"), mentions);
                     m_rawMessages.insert(serverId, raw);
                     m_offlineStore->saveMessage(convId, confirmed, raw, isGroup);
                 }

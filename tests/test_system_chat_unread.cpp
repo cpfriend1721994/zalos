@@ -724,7 +724,9 @@ private slots:
         client.reloadDraftsForTesting();
         QCOMPARE(client.draftFor("u-d1"), QString::fromUtf8("viết dở"));
         client.selectConversation("u-d1", "D1", "");
-        client.sendMessage("gửi rồi");
+        client.sendMessage("lời chào");
+        QCOMPARE(client.draftFor("u-d1"), QString::fromUtf8("viết dở"));
+        QVERIFY(client.sendComposedMessage("gửi rồi", {}, {}));
         QCOMPARE(client.draftFor("u-d1"), QString());
         client.reloadDraftsForTesting();
         QCOMPARE(client.draftFor("u-d1"), QString());
@@ -756,6 +758,105 @@ private slots:
         auto* inputObj = chatObj->findChild<QObject*>(QStringLiteral("msgInput"));
         QVERIFY(inputObj != nullptr);
         QCOMPARE(inputObj->property("text").toString(), QString::fromUtf8("nháp mở lần đầu"));
+    }
+
+    void testDraftKeepsMentions() {
+        const QString owner = QStringLiteral("u-tag-owner");
+        const QString group = QStringLiteral("g-tag");
+        const QString text = QStringLiteral("hi @Fixture An and @Fixture Binh");
+        const QVariantMap first{{"uid", "u-tag-a"}, {"pos", 3}, {"len", 11}};
+        const QVariantMap second{{"uid", "u-tag-b"}, {"pos", 19}, {"len", 13}};
+        const auto roster = [&group](const QJsonArray& members, int total) {
+            return QJsonObject{{group, QJsonObject{{"name", "Fixture Group"}, {"totalMember", total},
+                                                   {"creatorId", "u-tag-owner"}, {"memVerList", members}}}};
+        };
+        QTextDocument doc;
+        ZaloClient client;
+        client.setMyUidForTesting(owner);
+        client.composer()->attachDocument(&doc);
+        client.applyGroupInfoForTesting(roster({"u-tag-owner_0", "u-tag-a_0", "u-tag-b_0"}, 3));
+        const auto restored = [&]() {
+            doc.setPlainText(client.draftFor(group));
+            client.restoreDraftMentions(group);
+            return client.composer()->mentionsFor(client.draftFor(group));
+        };
+
+        client.setDraftWithMentions(group, text, {first, second});
+        client.conversationModel()->clearDrafts();
+        client.reloadDraftsForTesting();
+        QCOMPARE(client.draftFor(group), text);
+        QCOMPARE(restored(), (QVariantList{first, second}));
+
+        client.setDraftWithMentions(group, text, {second});
+        client.reloadDraftsForTesting();
+        QCOMPARE(restored(), QVariantList{second});
+
+        client.setDraftWithMentions(group, text, {first, second});
+        client.composer()->clearMentions();
+        client.restoreDraftMentions(group);
+        client.saveComposerDraft(group, text);
+        client.reloadDraftsForTesting();
+        QCOMPARE(restored(), (QVariantList{first, second}));
+        client.saveComposerDraft(group, text + QLatin1Char('!'));
+        QVERIFY(restored().isEmpty());
+
+        client.setDraftWithMentions(group, text, {first, second});
+        client.applyGroupInfoForTesting(roster({"u-tag-owner_0", "u-tag-b_0"}, 3));
+        QCOMPARE(restored(), (QVariantList{first, second}));
+        client.applyGroupInfoForTesting(roster({"u-tag-owner_0", "u-tag-b_0"}, 2));
+        QCOMPARE(restored(), QVariantList{second});
+
+        const QString tagKey = QStringLiteral("draftMentions/%1/%2").arg(owner, group);
+        {
+            QSettings settings;
+            QVERIFY(settings.contains(tagKey));
+            settings.setValue(QStringLiteral("drafts/%1/%2").arg(owner, group), QStringLiteral("hi @Fixture Em and @Fixture Binh"));
+            settings.setValue(QStringLiteral("draftMentions/%1/g-tag-orphan").arg(owner), QStringLiteral("[{\"uid\":\"u-tag-a\",\"pos\":0,\"label\":\"@An\"}]"));
+        }
+        client.reloadDraftsForTesting();
+        QCOMPARE(restored(), QVariantList{second});
+        {
+            QSettings settings;
+            QVERIFY(!settings.contains(QStringLiteral("draftMentions/%1/g-tag-orphan").arg(owner)));
+            settings.setValue(tagKey, QStringLiteral("not json"));
+        }
+        client.reloadDraftsForTesting();
+        QVERIFY(restored().isEmpty());
+
+        client.setDraftWithMentions(group, text, {second});
+        client.selectConversation(group, QStringLiteral("Fixture Group"), QString());
+        client.sendMessageWithMentions(QStringLiteral("@Fixture Binh hello"),
+                                       {QVariantMap{{"uid", "u-tag-b"}, {"pos", 0}, {"len", 13}}});
+        QCOMPARE(client.draftFor(group), text);
+        QCOMPARE(restored(), QVariantList{second});
+        QVERIFY(client.sendComposedMessage(text, {second}, {}));
+        QVERIFY(client.draftFor(group).isEmpty());
+        QVERIFY(!QSettings().contains(tagKey));
+    }
+
+    void testMentionCandidatesInsertRealNames() {
+        using Zalos::Core::Views::ChatComposerView;
+
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-real-me"));
+        client.setUserForTesting(QStringLiteral("u-real-a"), QStringLiteral("Fixture Alpha"), QString());
+        client.applyAliasesForTesting({{QStringLiteral("u-real-a"), QStringLiteral("Private Label")},
+                                       {QStringLiteral("u-real-b"), QStringLiteral("Private Unknown")}});
+        client.applyGroupInfoForTesting(QJsonObject{{"g-real", QJsonObject{
+            {"name", "Fixture Group"}, {"totalMember", 3}, {"creatorId", "u-real-me"},
+            {"memVerList", QJsonArray{"u-real-me_0", "u-real-a_0", "u-real-b_0"}}}}});
+        ChatComposerView view;
+        view.setClient(&client);
+        view.setGroupId(QStringLiteral("g-real"));
+        for (const QString& query : {QStringLiteral("private"), QStringLiteral("fixture")}) {
+            const QVariantList rows = view.mentionCandidates(query, QString());
+            QCOMPARE(rows.size(), 1);
+            const QVariantMap row = rows.first().toMap();
+            QCOMPARE(row.value("uid").toString(), QStringLiteral("u-real-a"));
+            QCOMPARE(row.value("name").toString(), QStringLiteral("Private Label"));
+            QCOMPARE(row.value("insertName").toString(), QStringLiteral("Fixture Alpha"));
+            QCOMPARE(row.value("hint").toString(), QStringLiteral("Fixture Alpha"));
+        }
     }
 };
 

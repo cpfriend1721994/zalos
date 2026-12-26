@@ -16,8 +16,8 @@ private slots:
         client.selectConversation(QStringLiteral("u-ctl-a"), QStringLiteral("Fixture Controller A"), QString());
         auto* controller = client.chatController();
         QVERIFY(controller != nullptr);
-        QVERIFY(!controller->submitComposer(QString(), {}, {}));
-        QVERIFY(!controller->submitComposer(QStringLiteral("   "), {}, {}));
+        QVERIFY(!controller->submitComposer(QString(), {}));
+        QVERIFY(!controller->submitComposer(QStringLiteral("   "), {}));
     }
 
     void testSwitchConversationWithoutAnchorReturnsNoScrollRow() {

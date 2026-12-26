@@ -440,7 +440,7 @@ Rectangle {
     Timer {
         id: draftSaveTimer
         interval: 400
-        onTriggered: if (root.draftConvId !== "") ZaloClient.setDraft(root.draftConvId, msgInput.text)
+        onTriggered: if (root.draftConvId !== "") ZaloClient.saveComposerDraft(root.draftConvId, msgInput.text)
     }
 
     function swapDraft(): void {
@@ -451,6 +451,7 @@ Rectangle {
         msgInput.text = root.draftConvId !== "" ? ZaloClient.draftFor(root.draftConvId) : "";
         msgInput.cursorPosition = msgInput.text.length;
         ZaloClient.composer.clearFormatting(0, 0);
+        ZaloClient.restoreDraftMentions(root.draftConvId);
         root.loadingDraft = false;
     }
 
@@ -540,7 +541,7 @@ Rectangle {
 
     Component.onDestruction: {
         ZaloClient.screenshot.registerChatItem(null);
-        if (draftSaveTimer.running && root.draftConvId !== "") ZaloClient.setDraft(root.draftConvId, msgInput.text);
+        if (draftSaveTimer.running && root.draftConvId !== "") ZaloClient.saveComposerDraft(root.draftConvId, msgInput.text);
     }
 
     ChatDraftAttachments {
@@ -583,17 +584,12 @@ Rectangle {
         msgInput.insert(msgInput.cursorPosition, "\n");
     }
 
-    readonly property list<var> emptyMentions: []
-    property list<var> composeMentions: []
     function sendComposer(): void {
         ZaloClient.composer.flushPreedit();
-        if (ZaloClient.currentConversationIsGroup) root.composeMentions = root.suggestSource.collectMentions(msgInput.text);
-        else root.composeMentions = root.emptyMentions;
         const attachmentUrls = draftAttachments.rows.urls();
-        if (!ZaloClient.chatController.submitComposer(msgInput.text, root.composeMentions, attachmentUrls)) return;
+        if (!ZaloClient.chatController.submitComposer(msgInput.text, attachmentUrls)) return;
         if (draftAttachments.count > 0) draftAttachments.clear();
         msgInput.text = "";
-        root.suggestSource.clearMentionPicks();
         suggest.close();
     }
 
@@ -611,9 +607,6 @@ Rectangle {
         source: root.suggestSource
         isGroup: ZaloClient.currentConversationIsGroup
         allHint: I18n.t("Báo cho cả nhóm", "Notify everyone")
-        onTextReplaced: function(text: string, cursor: int): void {
-            root.applySuggestionText(text, cursor);
-        }
     }
     Connections {
         target: ImageViewerState
@@ -622,21 +615,6 @@ Rectangle {
         }
     }
 
-    property int pendingCursor: 0
-    Timer {
-        id: pendingCursorTimer
-        interval: 0
-        onTriggered: root.placeComposerCursor(root.pendingCursor)
-    }
-    function placeComposerCursor(pos: int): void {
-        msgInput.cursorPosition = pos;
-    }
-    function applySuggestionText(text: string, cursor: int): void {
-        msgInput.text = text;
-        if (cursor < 0) return;
-        root.pendingCursor = cursor;
-        pendingCursorTimer.restart();
-    }
     function composerCursorPos(): int {
         return msgInput.cursorPosition + (msgInput.preeditText ? msgInput.preeditText.length : 0);
     }
@@ -705,7 +683,6 @@ Rectangle {
             if (ZaloClient.currentConversationId !== "" && ZaloClient.currentConversationId === root.draftConvId) return;
             root.closeSearch();
             selection.exit();
-            root.suggestSource.clearMentionPicks();
             suggest.close();
             draftAttachments.clear();
             switchSource.source = ZaloClient.chatController.switchConversation(root.draftConvId, msgInput.text);
@@ -730,6 +707,7 @@ Rectangle {
                 root.loadingDraft = true;
                 msgInput.text = d;
                 msgInput.cursorPosition = msgInput.text.length;
+                ZaloClient.restoreDraftMentions(root.draftConvId);
                 root.loadingDraft = false;
             }
         }

@@ -16,7 +16,7 @@ class ChatController : public QObject {
 public:
     explicit ChatController(Network::ZaloClient* client);
 
-    Q_INVOKABLE bool submitComposer(const QString& text, const QVariantList& mentions, const QStringList& attachmentUrls);
+    Q_INVOKABLE bool submitComposer(const QString& text, const QStringList& attachmentUrls);
     Q_INVOKABLE QVariantMap menuInfoFor(const QString& msgId) const;
     Q_INVOKABLE QVariantMap switchConversation(const QString& previousConvId, const QString& previousDraft);
 

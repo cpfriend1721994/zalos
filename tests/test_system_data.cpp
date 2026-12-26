@@ -4876,8 +4876,11 @@ private slots:
         QVERIFY(writeFixture(path, encodedFixture("PNG", Qt::red)));
 
         const QVariantList mentions{QVariantMap{{"uid", "u-peer"}, {"pos", 2}, {"len", 8}}};
-        QVERIFY(client.chatController()->submitComposer(QStringLiteral("  @Fixture hello "), mentions,
-                                                        {QUrl::fromLocalFile(path).toString()}));
+        QTextDocument doc(QStringLiteral("  @Fixture hello "));
+        client.composer()->attachDocument(&doc);
+        client.composer()->setMentions(mentions);
+        QVERIFY(client.chatController()->submitComposer(doc.toPlainText(), {QUrl::fromLocalFile(path).toString()}));
+        client.composer()->attachDocument(nullptr);
         const auto& thread = client.messageModel()->threadOf(QStringLiteral("g-caption"));
         QVERIFY(!thread.isEmpty());
         QCOMPARE(thread.last().text, QStringLiteral("@Fixture hello"));

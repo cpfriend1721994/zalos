@@ -372,11 +372,10 @@ void ZaloClient::wireServices() {
 
     m_scheduler = new MessageScheduler(this);
     m_scheduler->setReadyCheck([this]() { return m_isLoggedIn; });
-    m_scheduler->setSender([this](const QString& convId, bool isGroup, const QString& text,
+    m_scheduler->setSender([this](const QString& convId, bool isGroup, const QString& text, const QJsonArray& mentions,
                                   std::function<void(bool, const QString&)> done) {
-        QStringList parts;
-        for (const Models::MessagePiece& piece : Models::MessageSplitter::split(text.trimmed(), {}, {})) parts << piece.text;
-        sendPlainChain(convId, isGroup, parts, std::move(done));
+        sendPlainChain(convId, isGroup, Models::MessageSplitter::split(text, isGroup ? mentions : QJsonArray(), {}),
+                       std::move(done));
     });
     connect(m_scheduler, &MessageScheduler::changed, this, &ZaloClient::scheduledMessagesChanged);
     connect(m_scheduler, &MessageScheduler::sendFailed, this, [this](const QString& error) {
@@ -740,10 +739,7 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
                                                      "Couldn't find the conversation to send the quick message to."));
                                        return false;
                                    }
-                                   const QString draft = draftFor(convId);
-                                   const bool sent = sendTextTo(convId, isGroupThread(convId), text.trimmed(), {}, {}, {}, {}, 0);
-                                   setDraft(convId, draft);
-                                   return sent;
+                                   return sendTextTo(convId, isGroupThread(convId), text.trimmed(), {}, {}, {}, {}, 0);
                                });
     connect(m_calls, &Call::CallBridge::quickReplyFailed, this, [this]() {
         emit notice(L("Chưa gửi được tin nhắn nhanh. Cuộc gọi vẫn đang đổ chuông.",
@@ -1860,10 +1856,11 @@ QVariantList ZaloClient::groupMembers(const QString& groupId) {
     for (const QString& id : roster.members) {
         const bool isMe = !m_myUid.isEmpty() && id == m_myUid;
         const QString name = isMe ? m_userName : displayNameOf(id);
-        if (name.isEmpty() && !isMe) missing = true;
+        const QString realName = isMe ? m_userName : m_users.value(id).name;
+        if (realName.isEmpty() && !isMe) missing = true;
         const QString role = id == roster.creator ? QStringLiteral("owner")
                              : roster.admins.contains(id) ? QStringLiteral("admin") : QStringLiteral("member");
-        const QVariantMap entry{{"id", id}, {"name", name},
+        const QVariantMap entry{{"id", id}, {"name", name}, {"realName", realName},
                                 {"foldedName", Models::foldForSearch(name)},
                                 {"avatar", isMe ? m_userAvatar : m_users.value(id).avatar},
                                 {"role", role}, {"isMe", isMe}};
@@ -1887,7 +1884,7 @@ void ZaloClient::resolveGroupMembers(const QString& groupId) {
     if (!m_isLoggedIn || m_memberLookupInFlight.contains(groupId)) return;
     QStringList unknown;
     for (const QString& id : m_groupRosters.value(groupId).members) {
-        if (id != m_myUid && displayNameOf(id).isEmpty() && !m_unresolvedMembers.contains(id)) unknown << id;
+        if (id != m_myUid && m_users.value(id).name.isEmpty() && !m_unresolvedMembers.contains(id)) unknown << id;
         if (unknown.size() >= 100) break;
     }
     if (unknown.isEmpty()) return;
@@ -1906,7 +1903,7 @@ void ZaloClient::resolveGroupMembers(const QString& groupId) {
         m_groupMembersCache.clear();
         refreshGroupSenderPrefixes(resolved);
         for (const QString& id : unknown) {
-            if (displayNameOf(id).isEmpty()) {
+            if (m_users.value(id).name.isEmpty()) {
                 m_unresolvedMembers.insert(id);
             }
         }

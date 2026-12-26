@@ -1,6 +1,7 @@
 #include "epoch_time.h"
 #include "call/call_bridge.h"
 #include "models/message_splitter.h"
+#include "models/rich_composer.h"
 #include "network/hidden_chats.h"
 #include "network/message_scheduler.h"
 #include "network/zalo_api_client.h"
@@ -283,19 +284,98 @@ void ZaloClient::sendVoiceMessage(const QString& convId, const QString& filePath
         }, ttl);
 }
 
+namespace {
+
+QString draftMentionsGroup(const QString& uid) { return QStringLiteral("draftMentions/") + uid; }
+
+QVariantList cleanDraftMentions(const QString& draft, const QVariantList& mentions) {
+    QVariantList out;
+    for (const QVariant& v : mentions) {
+        const QVariantMap m = v.toMap();
+        const QString uid = m.value(QStringLiteral("uid")).toString();
+        const int pos = m.value(QStringLiteral("pos"), -1).toInt();
+        const int len = m.value(QStringLiteral("len")).toInt();
+        if (uid.isEmpty() || pos < 0 || len < 2 || pos > draft.size() - len || draft.at(pos) != QLatin1Char('@')) continue;
+        out.append(QVariantMap{{QStringLiteral("uid"), uid}, {QStringLiteral("pos"), pos}, {QStringLiteral("len"), len}});
+    }
+    return out;
+}
+
+QString draftMentionsJson(const QString& draft, const QVariantList& mentions) {
+    QJsonArray out;
+    for (const QVariant& v : mentions) {
+        const QVariantMap m = v.toMap();
+        const int pos = m.value(QStringLiteral("pos")).toInt();
+        out.append(QJsonObject{{QStringLiteral("uid"), m.value(QStringLiteral("uid")).toString()},
+                               {QStringLiteral("pos"), pos},
+                               {QStringLiteral("label"), draft.mid(pos, m.value(QStringLiteral("len")).toInt())}});
+    }
+    return QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact));
+}
+
+QVariantList draftMentionsFromJson(const QString& draft, const QString& json) {
+    QVariantList out;
+    for (const QJsonValue& v : QJsonDocument::fromJson(json.toUtf8()).array()) {
+        const QJsonObject o = v.toObject();
+        const int pos = o.value(QStringLiteral("pos")).toInt(-1);
+        const QString label = o.value(QStringLiteral("label")).toString();
+        if (pos < 0 || label.isEmpty() || draft.mid(pos, label.size()) != label) continue;
+        out.append(QVariantMap{{QStringLiteral("uid"), o.value(QStringLiteral("uid")).toString()},
+                               {QStringLiteral("pos"), pos}, {QStringLiteral("len"), int(label.size())}});
+    }
+    return cleanDraftMentions(draft, out);
+}
+
+}
+
 void ZaloClient::setDraft(const QString& convId, const QString& text) {
+    setDraftWithMentions(convId, text, {});
+}
+
+void ZaloClient::setDraftWithMentions(const QString& convId, const QString& text, const QVariantList& mentions) {
     if (convId.isEmpty()) return;
     if (text.size() > Models::MessageSplitter::kMaxComposerChars) {
         noticeTextTooLong();
         return;
     }
     const QString clean = text.trimmed().isEmpty() || !composerLockReasonFor(convId).isEmpty() ? QString() : text;
-    if (m_conversationModel->draft(convId) == clean) return;
+    const QVariantList tags = cleanDraftMentions(clean, mentions);
+    const bool sameText = m_conversationModel->draft(convId) == clean;
+    const bool sameTags = m_draftMentions.value(convId) == tags;
+    if (sameText && (sameTags || clean.isEmpty())) return;
     m_conversationModel->setDraft(convId, clean);
+    if (tags.isEmpty()) m_draftMentions.remove(convId);
+    else m_draftMentions.insert(convId, tags);
     if (m_myUid.isEmpty()) return;
-    Platform::AppSettings::Scope settings(QStringLiteral("drafts/") + m_myUid);
-    if (clean.isEmpty()) settings.remove(convId);
-    else settings.setValue(convId, clean);
+    if (!sameText) {
+        Platform::AppSettings::Scope settings(QStringLiteral("drafts/") + m_myUid);
+        if (clean.isEmpty()) settings.remove(convId);
+        else settings.setValue(convId, clean);
+    }
+    if (tags.isEmpty() && sameTags) return;
+    Platform::AppSettings::Scope settings(draftMentionsGroup(m_myUid));
+    if (tags.isEmpty()) settings.remove(convId);
+    else settings.setValue(convId, draftMentionsJson(clean, tags));
+}
+
+void ZaloClient::saveComposerDraft(const QString& convId, const QString& text) {
+    setDraftWithMentions(convId, text, m_composer->mentionsFor(text));
+}
+
+QVariantList ZaloClient::currentMembersOnly(const QString& convId, const QVariantList& mentions) const {
+    const QStringList members = m_groupRosters.value(convId).members;
+    const int total = m_groups.value(convId).memberCount;
+    if (mentions.isEmpty() || total <= 0 || members.size() < total) return mentions;
+    QVariantList out;
+    for (const QVariant& v : mentions) {
+        const QString uid = v.toMap().value(QStringLiteral("uid")).toString();
+        if (uid == QLatin1String("-1") || members.contains(uid)) out.append(v);
+    }
+    return out;
+}
+
+void ZaloClient::restoreDraftMentions(const QString& convId) {
+    m_composer->setMentions(isGroupThread(convId) ? currentMembersOnly(convId, m_draftMentions.value(convId)) : QVariantList());
 }
 
 void ZaloClient::dropLockedDraft(const QString& convId) {
@@ -308,6 +388,7 @@ QString ZaloClient::draftFor(const QString& convId) const {
 
 void ZaloClient::loadDrafts() {
     m_conversationModel->clearDrafts();
+    m_draftMentions.clear();
     if (m_myUid.isEmpty()) return;
     Platform::AppSettings::Scope settings(QStringLiteral("drafts/") + m_myUid);
     for (const QString& convId : settings.childKeys()) {
@@ -317,6 +398,12 @@ void ZaloClient::loadDrafts() {
             continue;
         }
         m_conversationModel->setDraft(convId, draft);
+    }
+    Platform::AppSettings::Scope tagSettings(draftMentionsGroup(m_myUid));
+    for (const QString& convId : tagSettings.childKeys()) {
+        const QVariantList tags = draftMentionsFromJson(draftFor(convId), tagSettings.value(convId).toString());
+        if (tags.isEmpty()) tagSettings.remove(convId);
+        else m_draftMentions.insert(convId, tags);
     }
 }
 
@@ -453,8 +540,12 @@ bool ZaloClient::scheduleMessage(const QString& text, qint64 sendAtMs) {
         noticeTextTooLong();
         return false;
     }
+    const bool isGroup = currentConversationIsGroup();
+    const QJsonArray mentions = isGroup ? composerMentions(currentMembersOnly(m_currentConvId, m_composer->mentionCopyFor(text)), leadingSpaces(text),
+                                                           text.trimmed().size())
+                                        : QJsonArray();
     QString error;
-    if (!m_scheduler->schedule(m_currentConvId, currentConversationIsGroup(), text, sendAtMs, &error)) {
+    if (!m_scheduler->schedule(m_currentConvId, isGroup, text, sendAtMs, &error, mentions)) {
         if (error == QLatin1String("past")) emit notice(L("Hãy chọn thời điểm ở tương lai.", "Pick a time in the future."));
         return false;
     }

@@ -139,6 +139,7 @@ QVariantList ChatComposerView::mentionCandidates(const QString& query, const QSt
     if (allMatches) {
         out.append(QVariantMap{{QStringLiteral("uid"), QStringLiteral("-1")},
                                {QStringLiteral("name"), QStringLiteral("All")},
+                               {QStringLiteral("insertName"), QStringLiteral("All")},
                                {QStringLiteral("avatar"), QString()},
                                {QStringLiteral("hint"), allHint}});
     }
@@ -146,16 +147,19 @@ QVariantList ChatComposerView::mentionCandidates(const QString& query, const QSt
         if (out.size() >= kMaxRows) break;
         const QVariantMap member = row.toMap();
         const QString name = member.value(QStringLiteral("name")).toString();
-        if (member.value(QStringLiteral("isMe")).toBool() || name.isEmpty()) continue;
+        const QString realName = member.value(QStringLiteral("realName"), name).toString();
+        if (member.value(QStringLiteral("isMe")).toBool() || name.isEmpty() || realName.isEmpty()) continue;
         if (!folded.isEmpty()) {
             QString foldedName = member.value(QStringLiteral("foldedName")).toString();
             if (foldedName.isEmpty()) foldedName = Models::foldForSearch(name);
-            if (!foldedName.contains(folded)) continue;
+            if (!foldedName.contains(folded)
+                && (realName == name || !Models::foldForSearch(realName).contains(folded))) continue;
         }
         out.append(QVariantMap{{QStringLiteral("uid"), member.value(QStringLiteral("id")).toString()},
                                {QStringLiteral("name"), name},
+                               {QStringLiteral("insertName"), realName},
                                {QStringLiteral("avatar"), member.value(QStringLiteral("avatar")).toString()},
-                               {QStringLiteral("hint"), QString()}});
+                               {QStringLiteral("hint"), realName == name ? QString() : realName}});
     }
     return out;
 }
@@ -176,35 +180,6 @@ QVariantList ChatComposerView::quickMatches(const QString& query, int limit) con
         out.append(QVariantMap{{QStringLiteral("keyword"), keyword},
                                {QStringLiteral("text"), text},
                                {QStringLiteral("preview"), text.simplified()}});
-    }
-    return out;
-}
-
-void ChatComposerView::addMentionPick(const QString& uid, const QString& label) {
-    m_mentionPicks.append(MentionPick{uid, label});
-}
-
-void ChatComposerView::clearMentionPicks() {
-    m_mentionPicks.clear();
-}
-
-QVariantList ChatComposerView::collectMentions(const QString& text) const {
-    QVariantList out;
-    QList<qsizetype> used;
-    for (const MentionPick& pick : m_mentionPicks) {
-        qsizetype from = 0;
-        while (true) {
-            const qsizetype pos = text.indexOf(pick.label, from);
-            if (pos < 0) break;
-            if (!used.contains(pos)) {
-                used.append(pos);
-                out.append(QVariantMap{{QStringLiteral("uid"), pick.uid},
-                                       {QStringLiteral("pos"), int(pos)},
-                                       {QStringLiteral("len"), int(pick.label.size())}});
-                break;
-            }
-            from = pos + 1;
-        }
     }
     return out;
 }
@@ -348,20 +323,23 @@ void ChatSuggestController::update(const QString& composed, int cursor) {
 void ChatSuggestController::accept(int at, const QString& composed, int cursor) {
     if (at < 0 || at >= count() || !m_source) return;
     const QVariantMap item = m_items.at(at).toMap();
+    const QString mode = m_mode;
+    const int start = m_start;
     Network::ZaloClient* zalo = client();
-    if (zalo) zalo->composer()->resetPreedit();
-    const QString tail = composed.mid(std::clamp<qsizetype>(cursor, 0, composed.size()));
-    if (m_mode == QLatin1String("mention")) {
-        const QString label = QStringLiteral("@") + item.value(QStringLiteral("name")).toString();
-        const QString head = composed.left(std::clamp<qsizetype>(m_start, 0, composed.size()));
-        emit textReplaced(head + label + QLatin1Char(' ') + tail, m_start + int(label.size()) + 1);
-        m_source->addMentionPick(item.value(QStringLiteral("uid")).toString(), label);
-    } else if (m_mode == QLatin1String("quick")) {
-        const QString text = item.value(QStringLiteral("text")).toString();
-        emit textReplaced(text, int(text.size()));
-    } else if (m_mode == QLatin1String("gif")) {
-        emit textReplaced(tail, -1);
-        if (zalo) zalo->sendGifFromUrl(item.value(QStringLiteral("url")).toString());
+    if (zalo) {
+        Models::RichComposer* composer = zalo->composer();
+        composer->resetPreedit();
+        const int end = cursor - std::max(0, int(composed.size()) - composer->plainLength());
+        if (mode == QLatin1String("mention")) {
+            const QString name = item.value(QStringLiteral("insertName")).toString();
+            composer->insertMention(item.value(QStringLiteral("uid")).toString(),
+                                    name.isEmpty() ? item.value(QStringLiteral("name")).toString() : name, start, end);
+        } else if (mode == QLatin1String("quick")) {
+            composer->replaceRange(0, composer->plainLength(), item.value(QStringLiteral("text")).toString());
+        } else if (mode == QLatin1String("gif")) {
+            composer->replaceRange(0, end, QString());
+            zalo->sendGifFromUrl(item.value(QStringLiteral("url")).toString());
+        }
     }
     close();
 }

@@ -8,12 +8,14 @@ namespace Zalos::Core::Views {
 
 ChatController::ChatController(Network::ZaloClient* client) : QObject(client), m_client(client) {}
 
-bool ChatController::submitComposer(const QString& text, const QVariantList& mentions, const QStringList& attachmentUrls) {
+bool ChatController::submitComposer(const QString& text, const QStringList& attachmentUrls) {
     Models::RichComposer* composer = m_client->composer();
     composer->flushPreedit();
     const QString trimmed = text.trimmed();
     if (trimmed.isEmpty() && attachmentUrls.isEmpty()) return false;
     const QVariantList styles = composer->styles();
+    const QVariantList mentions = m_client->currentConversationIsGroup()
+        ? m_client->currentMembersOnly(m_client->currentConversationId(), composer->mentionsFor(text)) : QVariantList();
     if (attachmentUrls.isEmpty()) {
         if (!m_client->sendComposedMessage(text, mentions, styles)) return false;
     } else {
@@ -29,6 +31,7 @@ bool ChatController::submitComposer(const QString& text, const QVariantList& men
         }
     }
     composer->resetPreedit();
+    composer->clearMentions();
     composer->clearFormatting(0, 0);
     return true;
 }
@@ -53,7 +56,7 @@ QVariantMap ChatController::menuInfoFor(const QString& msgId) const {
 }
 
 QVariantMap ChatController::switchConversation(const QString& previousConvId, const QString& previousDraft) {
-    if (!previousConvId.isEmpty()) m_client->setDraft(previousConvId, previousDraft);
+    if (!previousConvId.isEmpty()) m_client->saveComposerDraft(previousConvId, previousDraft);
     const int markerRow = m_client->messageModel()->unreadMarkerRow();
     const QString anchorId = markerRow < 0 ? m_client->scrollAnchor(m_client->currentConversationId()) : QString();
     const int anchorRow = anchorId.isEmpty() ? -1 : m_client->messageModel()->rowOfMessage(anchorId);
