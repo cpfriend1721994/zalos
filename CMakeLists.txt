@@ -138,6 +138,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/wheel_zoom.cpp
     src/core/platform/middle_autoscroll.h
     src/core/platform/middle_autoscroll.cpp
+    src/core/platform/leftover_mounts.h
+    src/core/platform/leftover_mounts.cpp
     src/core/platform/idle_trim.h
     src/core/platform/input_activity.h
     src/core/platform/idle_trim.cpp

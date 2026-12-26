@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Unsent Photos Keep Your Message:** sending photos or files while disconnected, or after a chosen file was moved or deleted, no longer empties the message box. Your text and files stay there, and Zalos tells you why nothing was sent.
 - **Picking a Tag Keeps Your Formatting:** choosing a name from the list no longer clears bold and colored text, and Ctrl+Z can undo it.
 - **Drafts Survive Other Sends:** answering from a notification, sending a wave or resending a failed message no longer clears the draft you were writing in that chat.
+- **No Leftovers After a Restart:** when the AppImage restarted itself, for example after changing a graphics setting or updating, a helper of the old run stayed in memory (about 16 MB each time) until Zalos was closed. Starting it from a terminal or opening a link in a browser could leave one behind too. The old helper now ends with the old run, and helpers left by earlier versions are cleared half a minute after Zalos starts.
 - **Tests on 32-bit Systems:** three tests no longer fail when Zalos is built from source for i686, where the processor rounds numbers a little differently. Calls now use the same timing values there as on 64-bit systems (#103).
 
 ### Changed

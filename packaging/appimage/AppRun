@@ -59,10 +59,14 @@ if [ "${_detach}" -eq 1 ]; then
         export APPIMAGE_EXTRACT_AND_RUN=1
     fi
     export ZALOS_NO_DETACH=1
+    set -- "${APPIMAGE}" "$@"
+    if command -v bash >/dev/null 2>&1; then
+        set -- bash -c 'exec 1023<&-; exec "$@"' zalos "$@"
+    fi
     if command -v systemd-run >/dev/null 2>&1 && systemd-run --user --scope --quiet true >/dev/null 2>&1; then
-        systemd-run --user --scope --quiet --unit="zalos-$$" setsid "${APPIMAGE}" "$@" </dev/null >/dev/null 2>&1 &
+        systemd-run --user --scope --quiet --unit="zalos-$$" setsid "$@" </dev/null >/dev/null 2>&1 &
     else
-        setsid "${APPIMAGE}" "$@" </dev/null >/dev/null 2>&1 &
+        setsid "$@" </dev/null >/dev/null 2>&1 &
     fi
     exit 0
 fi
