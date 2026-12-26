@@ -448,6 +448,9 @@ set(ZALOS_APP_SOURCES
     src/core/sync/phone_backup_reader.h
     src/core/sync/phone_backup_reader.cpp
     src/core/sync/mobile_history_sync.cpp
+    src/core/sync/mobile_history_sync_v1.cpp
+    src/core/sync/mobile_history_sync_v2.cpp
+    src/core/sync/mobile_history_sync_import.cpp
     src/core/offline/offline_store.h
     src/core/offline/offline_store.cpp
     src/core/offline/offline_store_merge.cpp
@@ -468,6 +471,10 @@ set(ZALOS_APP_SOURCES
     src/core/network/zalo_session.h
     src/core/network/zalo_session.cpp
     src/core/network/zalo_session_api.cpp
+    src/core/network/zalo_session_messages.cpp
+    src/core/network/zalo_session_groups.cpp
+    src/core/network/zalo_session_social.cpp
+    src/core/network/zalo_session_media.cpp
     src/core/network/zalo_session_realtime.cpp
     src/core/network/session_vault.h
     src/core/network/session_vault.cpp
