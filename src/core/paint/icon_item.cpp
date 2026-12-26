@@ -2,7 +2,6 @@
 
 #include "scene_paint.h"
 
-#include <QSGImageNode>
 #include <QSGNode>
 
 namespace Zalos::Core::Paint {

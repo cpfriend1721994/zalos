@@ -1809,6 +1809,65 @@ private slots:
         const QVariantMap recentCode = reloaded.sections().first().toMap().value(QStringLiteral("items")).toList().first().toMap();
         QCOMPARE(recentCode.value(QStringLiteral("insert")).toString(), QStringLiteral(":))"));
         QCOMPARE(recentCode.value(QStringLiteral("icon")).toString(), QStringLiteral("cool-laugh"));
+
+        EmojiRowModel rowModel;
+        QVERIFY(rowModel.empty());
+        QCOMPARE(rowModel.rowCount(), 0);
+        QCOMPARE(rowModel.nextContentRow(0, 1), -1);
+        QCOMPARE(rowModel.nextContentRow(0, 0), -1);
+
+        rowModel.setColumns(8);
+        rowModel.setCatalog(&reloaded);
+        QVERIFY(!rowModel.empty());
+        QCOMPARE(rowModel.rowCount(), reloaded.flatRows(8).size());
+        QCOMPARE(rowModel.data(rowModel.index(0), EmojiRowModel::IsHeaderRole).toBool(), true);
+        QCOMPARE(rowModel.data(rowModel.index(0), EmojiRowModel::NameEnRole).toString(), QStringLiteral("Recent"));
+        QCOMPARE(rowModel.cellCountAt(0), 0);
+        QCOMPARE(rowModel.nextContentRow(0, 1), 1);
+        QCOMPARE(rowModel.data(rowModel.index(1), EmojiRowModel::IsHeaderRole).toBool(), false);
+        QCOMPARE(rowModel.codeAt(1, 0), QStringLiteral(":))"));
+        QCOMPARE(rowModel.insertTextAt(1, 0), QStringLiteral(":))"));
+        QCOMPARE(rowModel.iconAt(1, 0), QStringLiteral("cool-laugh"));
+        QVERIFY(!rowModel.glyphAt(1, 0).isEmpty());
+        QCOMPARE(rowModel.data(rowModel.index(1), EmojiRowModel::CellCountRole).toInt(), rowModel.cellCountAt(1));
+        QVERIFY(rowModel.cellCountAt(1) >= 1 && rowModel.cellCountAt(1) <= 8);
+
+        const int secondSectionHeader = rowModel.nextContentRow(1, 1) + 1;
+        QCOMPARE(rowModel.nextContentRow(rowModel.rowCount() - 1, -1) >= 1, true);
+        if (secondSectionHeader < rowModel.rowCount() && rowModel.data(rowModel.index(secondSectionHeader), EmojiRowModel::IsHeaderRole).toBool()) {
+            QCOMPARE(rowModel.nextContentRow(secondSectionHeader - 1, -1), secondSectionHeader - 1);
+            QCOMPARE(rowModel.nextContentRow(secondSectionHeader, -1), secondSectionHeader - 1);
+        }
+
+        reloaded.recordRecent(QStringLiteral("🌟"));
+        QCOMPARE(rowModel.glyphAt(1, 0), QStringLiteral("🌟"));
+        QCOMPARE(rowModel.insertTextAt(1, 0), QStringLiteral("🌟"));
+        QCOMPARE(rowModel.codeAt(1, 0), QString());
+        QCOMPARE(rowModel.iconAt(1, 0), QString());
+
+        const int rowsAt8 = rowModel.rowCount();
+        rowModel.setColumns(4);
+        QCOMPARE(rowModel.columns(), 4);
+        QVERIFY(rowModel.rowCount() > rowsAt8);
+        QCOMPARE(rowModel.cellCountAt(1), 4);
+        QCOMPARE(rowModel.glyphAt(1, 0), QStringLiteral("🌟"));
+
+        reloaded.search(QStringLiteral(":))"));
+        QCOMPARE(rowModel.empty(), false);
+        QCOMPARE(rowModel.data(rowModel.index(0), EmojiRowModel::IsHeaderRole).toBool(), true);
+        QCOMPARE(rowModel.data(rowModel.index(0), EmojiRowModel::NameEnRole).toString(), QStringLiteral("Search results"));
+        QCOMPARE(rowModel.codeAt(1, 0), QStringLiteral(":))"));
+        QCOMPARE(rowModel.iconAt(1, 0), QStringLiteral("cool-laugh"));
+
+        reloaded.search(QStringLiteral("zzzz-no-such-emoji-xyz"));
+        QVERIFY(rowModel.empty());
+        QCOMPARE(rowModel.rowCount(), 0);
+        QCOMPARE(rowModel.nextContentRow(0, 1), -1);
+
+        rowModel.setCatalog(nullptr);
+        QVERIFY(rowModel.empty());
+        reloaded.search(QString());
+        QVERIFY(rowModel.empty());
     }
 
     void testConversationTypeFilter() {
@@ -2125,10 +2184,15 @@ private slots:
         model.loadConversation(QStringLiteral("c-run"));
         QCOMPARE(model.rowCount(), 20);
         QCOMPARE(model.data(model.index(0), MessageModel::InMediaRunRole).toBool(), false);
+        QCOMPARE(model.data(model.index(0), MessageModel::RunHeadRole).toBool(), true);
         QCOMPARE(model.data(model.index(0), MessageModel::MediaRunRole).toList().size(), 16);
+        QCOMPARE(model.data(model.index(1), MessageModel::RunHeadRole).toBool(), false);
         QCOMPARE(model.data(model.index(15), MessageModel::InMediaRunRole).toBool(), true);
+        QCOMPARE(model.data(model.index(15), MessageModel::RunHeadRole).toBool(), false);
         QCOMPARE(model.data(model.index(16), MessageModel::InMediaRunRole).toBool(), false);
+        QCOMPARE(model.data(model.index(16), MessageModel::RunHeadRole).toBool(), true);
         QCOMPARE(model.data(model.index(16), MessageModel::MediaRunRole).toList().size(), 4);
+        QCOMPARE(model.data(model.index(19), MessageModel::RunHeadRole).toBool(), false);
     }
 
     void testMediaRunPrependRefreshesWholeRun() {
@@ -3064,6 +3128,61 @@ private slots:
         QCOMPARE(model.data(model.index(0), MessageModel::CardKindRole).toInt(), int(MessageKinds::CardNone));
         QCOMPARE(model.data(model.index(0), MessageModel::LayoutFlagsRole).toInt(), photoFlag | bubblelessFlag);
         QCOMPARE(model.data(model.index(1), MessageModel::LayoutFlagsRole).toInt(), photoFlag);
+    }
+
+    void testExtendedLayoutFlagsAndRunHeadRole() {
+        MessageModel model;
+        QCOMPARE(model.roleNames().value(MessageModel::RunHeadRole), QByteArray("runHead"));
+
+        MessageItem urgent;
+        urgent.id = QStringLiteral("fx-flag-urgent");
+        urgent.senderId = QStringLiteral("u-fx-f");
+        urgent.text = QStringLiteral("Fixture urgent");
+        urgent.extra.insert(QStringLiteral("urgency"), 2);
+        urgent.ts = 1000;
+
+        MessageItem shared;
+        shared.id = QStringLiteral("fx-flag-shared");
+        shared.senderId = QStringLiteral("u-fx-f");
+        shared.text = QStringLiteral("Fixture shared");
+        shared.ts = 2000;
+
+        MessageItem animated;
+        animated.id = QStringLiteral("fx-flag-anim");
+        animated.senderId = QStringLiteral("u-fx-f");
+        animated.messageType = QStringLiteral("image");
+        animated.mediaUrl = QStringLiteral("https://cdn.example/anim-thumb.jpg");
+        animated.extra.insert(QStringLiteral("animatedUrl"), QStringLiteral("https://cdn.example/anim.webp"));
+        animated.ts = 3000;
+
+        MessageItem recalledDelete;
+        recalledDelete.id = QStringLiteral("fx-flag-del");
+        recalledDelete.senderId = QStringLiteral("u-fx-f");
+        recalledDelete.text = QStringLiteral("Fixture deleted");
+        recalledDelete.isRecalled = true;
+        recalledDelete.extra.insert(QStringLiteral("recall"), QStringLiteral("delete"));
+        recalledDelete.ts = 4000;
+
+        MessageItem recalledUndo;
+        recalledUndo.id = QStringLiteral("fx-flag-undo");
+        recalledUndo.senderId = QStringLiteral("u-fx-f");
+        recalledUndo.text = QStringLiteral("Fixture recalled");
+        recalledUndo.isRecalled = true;
+        recalledUndo.extra.insert(QStringLiteral("recall"), QStringLiteral("undo"));
+        recalledUndo.ts = 5000;
+
+        model.loadConversation(QStringLiteral("fx-flags"));
+        model.mergeMessages(QStringLiteral("fx-flags"), {urgent, shared, animated, recalledDelete, recalledUndo});
+
+        QCOMPARE(model.data(model.index(0), MessageModel::LayoutFlagsRole).toInt(), int(MessageKinds::FlagUrgency));
+        QCOMPARE(model.data(model.index(1), MessageModel::LayoutFlagsRole).toInt(), 0);
+        model.setSharedOrigin(QStringLiteral("fx-flag-shared"), QVariantMap{{QStringLiteral("sharedMsgId"), QStringLiteral("orig-1")}});
+        QCOMPARE(model.data(model.index(1), MessageModel::LayoutFlagsRole).toInt(), int(MessageKinds::FlagSharedHeader));
+        QCOMPARE(model.data(model.index(2), MessageModel::LayoutFlagsRole).toInt(),
+                 int(MessageKinds::FlagPhoto | MessageKinds::FlagBubbleless | MessageKinds::FlagAnimatedMedia));
+        QCOMPARE(model.data(model.index(2), MessageModel::RunHeadRole).toBool(), false);
+        QCOMPARE(model.data(model.index(3), MessageModel::LayoutFlagsRole).toInt(), int(MessageKinds::FlagRecallDelete));
+        QCOMPARE(model.data(model.index(4), MessageModel::LayoutFlagsRole).toInt(), int(MessageKinds::FlagRecallUndo));
     }
 
     void testHasUnreadReactionRoleFollowsResolver() {

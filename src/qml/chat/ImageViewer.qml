@@ -15,15 +15,17 @@ Rectangle {
     readonly property string currentUrl: ImageViewerState.currentUrl
     readonly property bool isVideo: ImageViewerState.currentIsVideo
     readonly property bool isAnimated: ImageViewerState.currentIsAnimated
-    property real zoom: 1.0
-    property real wheelRemainder: 0
-    property double lastZoomToggleAt: 0
-    property bool fullResDecode: false
+    property real zoom: ImageViewerState.zoom
+    onZoomChanged: {
+        if (Math.abs(ImageViewerState.zoom - root.zoom) > 1e-9) ImageViewerState.setZoom(root.zoom);
+    }
+    readonly property bool fullResDecode: ImageViewerState.fullResDecode
     readonly property int decodeSide: Math.max(512, Math.ceil(Math.max(stage.width, stage.height) * Screen.devicePixelRatio))
-    property real angle: 0
-    readonly property real minZoom: 0.25
-    readonly property real maxZoom: 8.0
-    property bool annotating: false
+    readonly property real angle: ImageViewerState.angle
+    property bool annotating: ImageViewerState.annotating
+    onAnnotatingChanged: {
+        if (ImageViewerState.annotating !== root.annotating) ImageViewerState.annotating = root.annotating;
+    }
     property string currentDrawTool: "pen"
     property string drawHex: "#FF3B30"
     property string videoLowerUrl: ""
@@ -88,8 +90,19 @@ Rectangle {
     }
     Connections {
         target: ImageViewerState
-        function onComposingChanged(): void {
-            if (ImageViewerState.composing) root.annotating = true;
+        function onAnnotatingChanged(): void {
+            if (root.annotating !== ImageViewerState.annotating) root.annotating = ImageViewerState.annotating;
+        }
+        function onViewResetRequested(): void {
+            photo.x = 0;
+            photo.y = 0;
+        }
+        function onZoomChanged(): void {
+            if (Math.abs(root.zoom - ImageViewerState.zoom) > 1e-9) root.zoom = ImageViewerState.zoom;
+            if (ImageViewerState.zoom <= 1.0) {
+                photo.x = 0;
+                photo.y = 0;
+            }
         }
     }
     function thumbClicked(index: int, modifiers: int): void {
@@ -119,18 +132,13 @@ Rectangle {
     readonly property bool videoSeekable: !!videoPlayer && videoPlayer.seekable
 
     function fitView(): void {
-        zoom = 1.0;
-        angle = 0;
-        photo.x = 0;
-        photo.y = 0;
+        ImageViewerState.fitView();
     }
     function resetView(): void {
         annotationCanvas.cancelPendingExports();
-        fitView();
-        root.wheelRemainder = 0;
+        ImageViewerState.resetViewState();
         root.currentStroke = null;
         root.strokes.clear();
-        annotating = false;
     }
     function go(delta: int): void {
         if (count < 2) return;
@@ -139,33 +147,16 @@ Rectangle {
         resetView();
     }
     function setZoom(value: real): void {
-        if (root.isVideo) return;
-        zoom = Math.max(minZoom, Math.min(maxZoom, value));
-        if (zoom > 1.0) root.fullResDecode = true;
-        if (zoom <= 1.0) { photo.x = 0; photo.y = 0; }
+        ImageViewerState.setZoom(value);
     }
     function zoomBy(factor: real): void {
-        root.setZoom(root.zoom * factor);
+        ImageViewerState.zoomBy(factor);
     }
     function wheelZoom(deltaY: real): void {
-        if (deltaY === 0 || root.isVideo) return;
-        root.wheelRemainder += deltaY;
-        while (root.wheelRemainder >= 120) {
-            root.wheelRemainder -= 120;
-            root.zoomBy(1.25);
-        }
-        while (root.wheelRemainder <= -120) {
-            root.wheelRemainder += 120;
-            root.zoomBy(0.8);
-        }
-        if (root.zoom >= root.maxZoom || root.zoom <= root.minZoom) root.wheelRemainder = 0;
+        ImageViewerState.wheelZoom(deltaY);
     }
     function toggleZoom(): void {
-        const now = TextUtils.nowMs();
-        if (now - root.lastZoomToggleAt < 350) return;
-        root.lastZoomToggleAt = now;
-        if (root.zoom > 1.0) root.fitView();
-        else root.zoomBy(2.0);
+        ImageViewerState.toggleZoom();
     }
     function timeText(ts: real): string {
         if (!ts) return "";
@@ -220,7 +211,6 @@ Rectangle {
     onCurrentUrlChanged: {
         annotationCanvas.cancelPendingExports();
         root.stopVideo();
-        root.fullResDecode = false;
         if (root.isVideo && root.currentUrl !== "") {
             root.loadVideo(root.currentUrl);
         } else if (videoPlayer) {
@@ -243,7 +233,7 @@ Rectangle {
         else if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal) { zoomBy(1.25); event.accepted = true; }
         else if (event.key === Qt.Key_Minus) { zoomBy(0.8); event.accepted = true; }
         else if (event.key === Qt.Key_0) { fitView(); event.accepted = true; }
-        else if (event.key === Qt.Key_R && !root.isVideo) { angle += (event.modifiers & Qt.ShiftModifier) ? -90 : 90; event.accepted = true; }
+        else if (event.key === Qt.Key_R && !root.isVideo) { ImageViewerState.rotate((event.modifiers & Qt.ShiftModifier) ? -90 : 90); event.accepted = true; }
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_C && !root.isVideo) { root.copyCurrentImage(); event.accepted = true; }
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_P && !root.isVideo) { root.printCurrentImage(); event.accepted = true; }
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_S) { root.openSaveDialog(); event.accepted = true; }
@@ -761,13 +751,13 @@ Rectangle {
                     ToolButtonIcon { visible: !root.isVideo; iconName: "zoom_out"; tooltip: I18n.t("Thu nhỏ (− hoặc Ctrl+cuộn chuột)", "Zoom out (− or Ctrl+scroll)"); onClicked: root.zoomBy(0.8) }
                     ToolButtonLabel { visible: !root.isVideo; label: Math.round(root.zoom * 100) + "%"; tip: I18n.t("Vừa khung (0)", "Fit (0)"); onClicked: root.fitView() }
                     ToolButtonIcon { visible: !root.isVideo; iconName: "zoom_in"; tooltip: I18n.t("Phóng to (+ hoặc Ctrl+cuộn chuột)", "Zoom in (+ or Ctrl+scroll)"); onClicked: root.zoomBy(1.25) }
-                    ToolButtonIcon { visible: !root.isVideo; iconName: "rotate"; tooltip: I18n.t("Xoay (R)", "Rotate (R)"); onClicked: root.angle += 90 }
+                    ToolButtonIcon { visible: !root.isVideo; iconName: "rotate"; tooltip: I18n.t("Xoay (R)", "Rotate (R)"); onClicked: ImageViewerState.rotate(90) }
                     ToolButtonIcon {
                         visible: !root.isVideo
                         iconName: "edit"
                         active: root.annotating
                         tooltip: root.annotating ? I18n.t("Ẩn thanh công cụ vẽ", "Hide drawing tools") : I18n.t("Vẽ & Ghi chú", "Annotate")
-                        onClicked: root.annotating = !root.annotating
+                        onClicked: ImageViewerState.annotating = !ImageViewerState.annotating
                     }
                     ToolButtonIcon {
                         visible: !root.isVideo
@@ -871,67 +861,15 @@ Rectangle {
         }
     }
 
-    ListView {
+    ImageViewerThumbStrip {
         id: strip
-        reuseItems: true
         visible: root.count > 1
         anchors.bottom: root.bottom
         anchors.bottomMargin: Theme.dp(12)
         anchors.horizontalCenter: root.horizontalCenter
         width: Math.min(root.width - Theme.dp(48), root.count * Theme.dp(64))
-        height: Theme.dp(56)
-        orientation: ListView.Horizontal
-        spacing: Theme.dp(8)
-        clip: true
-        model: ImageViewerState.items
-        currentIndex: ImageViewerState.index
-        highlightMoveDuration: 150
-        onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
-        delegate: Rectangle {
-            id: thumbTile
-            required property ImageViewerEntry modelData
-            required property int index
-            width: Theme.dp(56)
-            height: Theme.dp(56)
-            radius: Theme.dp(6)
-            color: "transparent"
-            border.width: thumbTile.index === ImageViewerState.index ? 2 : 0
-            border.color: "#FFFFFF"
-            opacity: thumbTile.index === ImageViewerState.index ? 1.0 : 0.55
-            Image {
-                anchors.fill: parent
-                anchors.margins: 2
-                source: MediaSource.toSource(thumbTile.modelData.thumb !== "" ? thumbTile.modelData.thumb : thumbTile.modelData.url)
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                sourceSize.width: 112
-                sourceSize.height: 112
-            }
-            Rectangle {
-                visible: thumbTile.modelData.isVideo
-                anchors.centerIn: parent
-                width: Theme.dp(22)
-                height: Theme.dp(22)
-                radius: width / 2
-                color: "#99000000"
-                ZIcon { anchors.centerIn: parent; name: "play"; size: 12; color: "#FFFFFF" }
-            }
-            Rectangle {
-                visible: ImageViewerState.selectedCount > 0 && ImageViewerState.isSelected(thumbTile.index)
-                anchors.top: thumbTile.top
-                anchors.right: thumbTile.right
-                anchors.margins: Theme.dp(3)
-                width: Theme.dp(18)
-                height: Theme.dp(18)
-                radius: width / 2
-                color: Theme.zaloBlue
-                ZIcon { anchors.centerIn: parent; name: "check"; size: 12; color: "#FFFFFF" }
-            }
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: function(mouse: MouseEvent): void { root.thumbClicked(thumbTile.index, mouse.modifiers); }
-            }
+        onThumbClicked: function(index: int, modifiers: int): void {
+            root.thumbClicked(index, modifiers);
         }
     }
 
@@ -959,123 +897,30 @@ Rectangle {
         }
     }
 
-    Rectangle {
+    ImageViewerAnnotateBar {
         id: annotationBar
         anchors.top: topBar.bottom
         anchors.topMargin: Theme.dp(12)
         anchors.horizontalCenter: root.horizontalCenter
         z: 10
         visible: root.annotating && !root.isVideo
-        height: Theme.dp(44)
-        width: Math.min(root.width - Theme.dp(24), annotateRow.implicitWidth + Theme.dp(28))
-        radius: height / 2
-        clip: true
-        color: "#E0141414"
-        border.color: "#26FFFFFF"
-        border.width: 1
-        MouseArea { anchors.fill: parent }
-
-        Flickable {
-            id: annotateFlick
-            anchors.fill: parent
-            anchors.leftMargin: Theme.dp(14)
-            anchors.rightMargin: Theme.dp(14)
-            contentWidth: annotateRow.implicitWidth
-            contentHeight: height
-            clip: true
-            flickableDirection: Flickable.HorizontalFlick
-            boundsBehavior: Flickable.StopAtBounds
-            interactive: contentWidth > width
-
-            Row {
-                id: annotateRow
-                objectName: "imageViewerAnnotateRow"
-                anchors.verticalCenter: annotateFlick.verticalCenter
-                height: Theme.dp(32)
-                spacing: Theme.dp(8)
-
-                component AnnotateToolBtn: ZIconButton {
-                    id: atb
-                    property string tool: ""
-                    readonly property bool current: root.currentDrawTool === atb.tool
-                    y: Math.round((annotateRow.height - height) / 2)
-                    width: Theme.dp(32)
-                    height: Theme.dp(32)
-                    iconColor: "#FFFFFF"
-                    color: atb.current ? Theme.zaloBlue : ThemeManager.hoverClearColor
-                    hoverColor: "#26FFFFFF"
-                    hoverMuted: atb.current
-                    pressedScale: 1.0
-                    activeFocusOnTab: false
-                    tooltipDelay: 300
-                    onClicked: root.currentDrawTool = atb.tool
-                }
-
-                AnnotateToolBtn { tool: "pen"; iconName: "edit"; tooltip: I18n.t("Bút vẽ tự do", "Freehand pen") }
-                AnnotateToolBtn { tool: "rect"; iconName: "window_maximize"; tooltip: I18n.t("Vẽ khung chữ nhật", "Rectangle frame") }
-                AnnotateToolBtn { tool: "arrow"; iconName: "call_made"; tooltip: I18n.t("Vẽ mũi tên", "Arrow") }
-                AnnotateToolBtn { tool: "text"; iconName: "format_text"; tooltip: I18n.t("Chèn chữ", "Text note") }
-
-                Rectangle { y: Math.round((annotateRow.height - height) / 2); width: 1; height: Theme.dp(24); color: "#33FFFFFF" }
-
-                ListModel {
-                    id: swatchModel
-                    ListElement { hex: "#FF3B30" }
-                    ListElement { hex: "#FFCC00" }
-                    ListElement { hex: "#34C759" }
-                    ListElement { hex: "#007AFF" }
-                    ListElement { hex: "#FFFFFF" }
-                }
-
-                Repeater {
-                    model: swatchModel
-                    delegate: Rectangle {
-                        id: swatchBtn
-                        required property string hex
-                        y: Math.round((annotateRow.height - height) / 2)
-                        width: Theme.dp(22)
-                        height: Theme.dp(22)
-                        radius: width / 2
-                        color: swatchBtn.hex
-                        border.color: swatchBtn.hex === root.drawHex ? "#FFFFFF" : "#4C000000"
-                        border.width: swatchBtn.hex === root.drawHex ? 2 : 1
-                        scale: swatchBtn.hex === root.drawHex ? 1.15 : 1.0
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.drawHex = swatchBtn.hex
-                        }
-                    }
-                }
-
-                Rectangle { y: Math.round((annotateRow.height - height) / 2); width: 1; height: Theme.dp(24); color: "#33FFFFFF" }
-
-                OverlayButton {
-                    y: Math.round((annotateRow.height - height) / 2)
-                    enabled: root.strokeCount > 0
-                    iconName: "undo"
-                    iconColor: root.strokeCount > 0 ? "#FFFFFF" : "#777777"
-                    hoverColor: "#26FFFFFF"
-                    tooltip: I18n.t("Hoàn tác (" + root.undoShortcut + ")", "Undo (" + root.undoShortcut + ")")
-                    tooltipDelay: 300
-                    onClicked: root.strokes.removeLast()
-                }
-
-                OverlayButton {
-                    y: Math.round((annotateRow.height - height) / 2)
-                    enabled: root.strokeCount > 0
-                    iconName: "trash"
-                    iconColor: root.strokeCount > 0 ? "#FFFFFF" : "#777777"
-                    hoverColor: "#26FFFFFF"
-                    tooltip: I18n.t("Xóa toàn bộ nét vẽ", "Clear all drawings")
-                    tooltipDelay: 300
-                    onClicked: {
-                        root.currentStroke = null;
-                        root.strokes.clear();
-                    }
-                }
-            }
+        maxBarWidth: root.width - Theme.dp(24)
+        currentTool: root.currentDrawTool
+        drawHex: root.drawHex
+        strokeCount: root.strokeCount
+        undoShortcut: root.undoShortcut
+        onToolSelected: function(tool: string): void {
+            root.currentDrawTool = tool;
         }
+        onColorSelected: function(hex: string): void {
+            root.drawHex = hex;
+        }
+        onUndoRequested: root.strokes.removeLast()
+        onClearRequested: {
+            root.currentStroke = null;
+            root.strokes.clear();
+        }
+        onDoneRequested: ImageViewerState.annotating = false
     }
 
     ZConfirmDialog {

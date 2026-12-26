@@ -85,7 +85,18 @@ public:
     enum CardKind { CardNone = 0, CardFile = 1, CardLink = 2, CardVoice = 3, CardCall = 4, CardContact = 5,
                     CardLocation = 6, CardBank = 7 };
     Q_ENUM(CardKind)
-    enum LayoutFlag { FlagPhoto = 1, FlagSticker = 2, FlagBubbleless = 4, FlagJumbo = 8, FlagHasCard = 16 };
+    enum LayoutFlag {
+        FlagPhoto = 1,
+        FlagSticker = 2,
+        FlagBubbleless = 4,
+        FlagJumbo = 8,
+        FlagHasCard = 16,
+        FlagUrgency = 32,
+        FlagSharedHeader = 64,
+        FlagAnimatedMedia = 128,
+        FlagRecallDelete = 256,
+        FlagRecallUndo = 512
+    };
     Q_ENUM(LayoutFlag)
 };
 
@@ -142,7 +153,8 @@ public:
         LayoutFlagsRole,
         LinkifiedTextRole,
         LinkifiedDescRole,
-        HasUnreadReactionRole
+        HasUnreadReactionRole,
+        RunHeadRole
     };
     enum Action {
         ActionReact = 0x1,

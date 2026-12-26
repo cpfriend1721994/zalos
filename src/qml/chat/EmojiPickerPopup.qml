@@ -133,9 +133,10 @@ ZSurface {
             readonly property int columns: Math.max(6, Math.floor((width - 8) / 42))
             readonly property int cellSize: Math.floor((width - 8) / columns)
 
-            EmojiRowList {
+            EmojiRowModel {
                 id: emojiRows
-                source: ZaloClient.emojis.flatRows(emojiListContainer.columns, ZaloClient.emojis.revision)
+                catalog: ZaloClient.emojis
+                columns: emojiListContainer.columns
             }
 
             ListView {
@@ -145,7 +146,7 @@ ZSurface {
                 spacing: 0
                 cacheBuffer: 80
                 reuseItems: true
-                model: emojiRows.rows
+                model: emojiRows
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                 property string hoveredCode: ""
                 property int keyRow: -1
@@ -207,13 +208,13 @@ ZSurface {
 
                 delegate: Item {
                     id: rowDelegate
-                    required property EmojiRowView modelData
+                    required property bool isHeader
+                    required property string nameVi
+                    required property string nameEn
+                    required property int cellCount
                     required property int index
-                    readonly property bool isHeader: rowDelegate.modelData.isHeader
-                    readonly property string nameVi: rowDelegate.modelData.nameVi
-                    readonly property string nameEn: rowDelegate.modelData.nameEn
                     width: ListView.view ? ListView.view.width - 8 : emojiListContainer.width - 8
-                    height: isHeader ? 24 : 40
+                    height: rowDelegate.isHeader ? 24 : 40
 
                     ZText {
                         visible: rowDelegate.isHeader
@@ -230,15 +231,14 @@ ZSurface {
                         anchors.fill: parent
 
                         Repeater {
-                            model: rowDelegate.modelData.cells
+                            model: rowDelegate.cellCount
                             delegate: Rectangle {
                                 id: emojiCell
-                                required property EmojiCellView modelData
                                 required property int index
-                                readonly property string glyph: emojiCell.modelData.glyph
-                                readonly property string code: emojiCell.modelData.code
-                                readonly property string insertText: emojiCell.modelData.insertText
-                                readonly property string icon: emojiCell.modelData.icon
+                                readonly property string glyph: emojiRows.glyphAt(rowDelegate.index, emojiCell.index)
+                                readonly property string code: emojiRows.codeAt(rowDelegate.index, emojiCell.index)
+                                readonly property string insertText: emojiRows.insertTextAt(rowDelegate.index, emojiCell.index)
+                                readonly property string icon: emojiRows.iconAt(rowDelegate.index, emojiCell.index)
                                 width: emojiListContainer.cellSize
                                 height: Theme.dp(40)
                                 radius: Theme.dp(8)
@@ -287,7 +287,7 @@ ZSurface {
             ZEmptyState {
                 anchors.centerIn: parent
                 width: emojiListContainer.width - 24
-                visible: ZaloClient.emojis.sections.length === 0
+                visible: emojiRows.empty
                 iconName: "search"
                 title: I18n.t("Không tìm thấy biểu tượng phù hợp.", "No matching emoji.")
             }

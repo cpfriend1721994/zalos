@@ -30,70 +30,6 @@ bool isAnimatedUrl(const QString& url) {
 
 }
 
-EmojiCellView::EmojiCellView(QObject* parent) : QObject(parent) {}
-
-void EmojiCellView::apply(const QVariantMap& map) {
-    m_glyph = textOf(map, QStringLiteral("glyph"));
-    m_code = textOf(map, QStringLiteral("code"));
-    const QString insert = textOf(map, QStringLiteral("insert"));
-    m_insertText = insert.isEmpty() ? m_glyph : insert;
-    m_icon = textOf(map, QStringLiteral("icon"));
-    emit changed();
-}
-
-EmojiRowView::EmojiRowView(QObject* parent) : QObject(parent) {}
-
-void EmojiRowView::apply(const QVariantMap& map) {
-    m_isHeader = flagOf(map, QStringLiteral("isHeader"));
-    m_nameVi = textOf(map, QStringLiteral("nameVi"));
-    m_nameEn = textOf(map, QStringLiteral("nameEn"));
-    const QVariantList items = map.value(QStringLiteral("items")).toList();
-    m_cells.resize(this, items.size());
-    for (qsizetype i = 0; i < items.size(); ++i) m_cells[i]->apply(items.at(i).toMap());
-    emit changed();
-}
-
-QQmlListProperty<EmojiCellView> EmojiRowView::cells() {
-    return m_cells.qmlProperty(this);
-}
-
-QString EmojiRowView::insertTextAt(int col) const {
-    if (col < 0 || col >= m_cells.size()) return {};
-    return m_cells.at(col)->insertText();
-}
-
-EmojiRowList::EmojiRowList(QObject* parent) : QObject(parent) {}
-
-void EmojiRowList::setSource(const QVariantList& value) {
-    m_source = value;
-    m_rows.resize(this, value.size());
-    for (qsizetype i = 0; i < value.size(); ++i) m_rows[i]->apply(value.at(i).toMap());
-    emit changed();
-}
-
-QQmlListProperty<EmojiRowView> EmojiRowList::rows() {
-    return m_rows.qmlProperty(this);
-}
-
-int EmojiRowList::cellCountAt(int row) const {
-    if (row < 0 || row >= m_rows.size()) return 0;
-    return m_rows.at(row)->cellCount();
-}
-
-QString EmojiRowList::insertTextAt(int row, int col) const {
-    if (row < 0 || row >= m_rows.size()) return {};
-    return m_rows.at(row)->insertTextAt(col);
-}
-
-int EmojiRowList::nextContentRow(int start, int step) const {
-    if (step == 0) return -1;
-    for (int row = start; row >= 0 && row < m_rows.size(); row += step) {
-        const EmojiRowView* entry = m_rows.at(row);
-        if (!entry->isHeader() && entry->cellCount() > 0) return row;
-    }
-    return -1;
-}
-
 StickerCategoryView::StickerCategoryView(QObject* parent) : QObject(parent) {}
 
 void StickerCategoryView::apply(const QVariantMap& map) {
@@ -206,6 +142,77 @@ void ImageViewerState::setIndex(int value) {
     emit indexChanged();
 }
 
+void ImageViewerState::setZoom(qreal value) {
+    if (m_currentIsVideo) return;
+    const qreal next = std::clamp(value, kMinZoom, kMaxZoom);
+    if (m_zoom != next) {
+        m_zoom = next;
+        emit zoomChanged();
+    }
+    if (m_zoom > 1.0) setFullResDecode(true);
+}
+
+void ImageViewerState::zoomBy(qreal factor) {
+    setZoom(m_zoom * factor);
+}
+
+void ImageViewerState::wheelZoom(qreal deltaY) {
+    if (deltaY == 0.0 || m_currentIsVideo) return;
+    m_wheelRemainder += deltaY;
+    while (m_wheelRemainder >= 120.0) {
+        m_wheelRemainder -= 120.0;
+        zoomBy(1.25);
+    }
+    while (m_wheelRemainder <= -120.0) {
+        m_wheelRemainder += 120.0;
+        zoomBy(0.8);
+    }
+    if (m_zoom >= kMaxZoom || m_zoom <= kMinZoom) m_wheelRemainder = 0.0;
+}
+
+void ImageViewerState::toggleZoom() {
+    if (m_zoomToggleTimer.isValid() && m_zoomToggleTimer.elapsed() < kZoomToggleDebounceMs) return;
+    m_zoomToggleTimer.start();
+    if (m_zoom > 1.0) fitView();
+    else zoomBy(2.0);
+}
+
+void ImageViewerState::rotate(qreal deltaDeg) {
+    if (m_currentIsVideo || deltaDeg == 0.0) return;
+    m_angle += deltaDeg;
+    emit angleChanged();
+}
+
+void ImageViewerState::fitView() {
+    if (m_zoom != 1.0) {
+        m_zoom = 1.0;
+        emit zoomChanged();
+    }
+    if (m_angle != 0.0) {
+        m_angle = 0.0;
+        emit angleChanged();
+    }
+    emit viewResetRequested();
+}
+
+void ImageViewerState::resetViewState() {
+    fitView();
+    m_wheelRemainder = 0.0;
+    setAnnotating(false);
+}
+
+void ImageViewerState::setAnnotating(bool value) {
+    if (m_annotating == value) return;
+    m_annotating = value;
+    emit annotatingChanged();
+}
+
+void ImageViewerState::setFullResDecode(bool value) {
+    if (m_fullResDecode == value) return;
+    m_fullResDecode = value;
+    emit fullResDecodeChanged();
+}
+
 int ImageViewerState::wheelStep(int angle, int pixel, int phase) {
     const auto scroll = static_cast<Qt::ScrollPhase>(phase);
     const bool notched = scroll == Qt::NoScrollPhase && pixel == 0 && angle % WheelSteps::kAngleThreshold == 0;
@@ -248,6 +255,7 @@ void ImageViewerState::setComposingBackground(const QString& url) {
     if (!m_composing) return;
     m_entries->assignDrawing(url);
     syncCurrent();
+    setAnnotating(true);
 }
 
 void ImageViewerState::openDrawing(const QString& blankUrl) {
@@ -288,17 +296,20 @@ void ImageViewerState::close() {
     setComposing(false);
     m_entries->clear();
     setSelectionMode(false);
+    resetViewState();
     syncCurrent();
 }
 
 void ImageViewerState::showAt(int start) {
     setIndex(std::max(0, std::min(start, m_entries->count() - 1)));
     setSelectionMode(false);
+    resetViewState();
     syncCurrent();
     setOpen(m_entries->count() > 0);
 }
 
 void ImageViewerState::syncCurrent() {
+    setFullResDecode(false);
     const int total = m_entries->count();
     if (m_count != total) {
         m_count = total;
@@ -333,6 +344,7 @@ void ImageViewerState::setComposing(bool value) {
     if (m_composing == value) return;
     m_composing = value;
     emit composingChanged();
+    if (m_composing) setAnnotating(true);
 }
 
 void ImageViewerState::setDraftUrl(const QString& value) {

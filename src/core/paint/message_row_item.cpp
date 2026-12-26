@@ -51,7 +51,22 @@ QMatrix4x4 offset(qreal x, qreal y) {
 
 }
 
-MessageRowItem::MessageRowItem(QQuickItem* parent) : DrawnItem(parent) {}
+MessageRowItem::MessageRowItem(QQuickItem* parent) : DrawnItem(parent) {
+    if (auto* theme = ThemeManager::s_instance) {
+        connect(theme, &ThemeManager::uiScaleChanged, this, [this]() {
+            if (m_maxBubble <= 0.0) emit maxBubbleChanged();
+        });
+    }
+}
+
+qreal MessageRowItem::maxBubble() const {
+    if (m_maxBubble > 0.0) return m_maxBubble;
+    const qreal w = width();
+    const qreal cap = ScenePaint::dp(560);
+    const qreal minSpan = qMax<qreal>(ScenePaint::dp(120), w - ScenePaint::dp(72));
+    const qreal share = qMax<qreal>(w * 0.7, qMin<qreal>(w - ScenePaint::dp(112), ScenePaint::dp(420)));
+    return qMin(cap, qMin(minSpan, share));
+}
 
 bool MessageRowItem::longBody() const {
     return !m_isRecalled && m_text.size() > kLongBody;
@@ -79,6 +94,7 @@ void MessageRowItem::measure() {
     if (m_drawn) {
         prepareText();
     } else {
+        setHovered(false);
         setZone(Zone::None);
         m_body.clear();
         m_quote.clear();
@@ -226,8 +242,9 @@ MessageRowItem::Parts MessageRowItem::arrange() {
     const qreal headHeight = hostedSize(HeadPart).height();
     y += headHeight;
     qreal senderHeight = 0.0;
+    const qreal bubbleCap = maxBubble();
     if (!m_senderLabel.isEmpty()) {
-        const qreal widest = qMin(m_maxBubble, qMax<qreal>(ScenePaint::dp(120), width() * 0.7));
+        const qreal widest = qMin(bubbleCap, qMax<qreal>(ScenePaint::dp(120), width() * 0.7));
         const ScenePaint::TextLine line(m_senderLabel, smallFont(), widest);
         parts.sender = QRectF(columnLeft, y, line.width(), line.height());
         senderHeight = line.height() + kPartSpacing;
@@ -252,7 +269,7 @@ MessageRowItem::Parts MessageRowItem::arrange() {
         parts.footer = QRectF(place(size.width()), y + kPartSpacing, size.width(), size.height());
         y = parts.footer.bottom();
     }
-    if (headHeight > 0.0) parts.head = QRectF(place(qFloor(m_maxBubble)), top, qFloor(m_maxBubble), headHeight);
+    if (headHeight > 0.0) parts.head = QRectF(place(qFloor(bubbleCap)), top, qFloor(bubbleCap), headHeight);
     parts.height = m_authorRight ? y : qMax(y, top + avatarSide);
     return parts;
 }
@@ -263,7 +280,8 @@ void MessageRowItem::arrangeBubble(Parts& parts, qreal top) {
     const int padY = m_bareBody ? 0 : ScenePaint::dp(m_underMedia ? 7 : (jumbo ? 2 : 8));
     const int spareX = m_bareBody ? 0 : ScenePaint::dp(jumbo ? 8 : 24);
     const int spareY = m_bareBody ? 0 : ScenePaint::dp(m_underMedia ? 17 : (jumbo ? 4 : 16));
-    const qreal innerMax = m_maxBubble - ScenePaint::dp(24);
+    const qreal bubbleCap = maxBubble();
+    const qreal innerMax = bubbleCap - ScenePaint::dp(24);
     const int gap = ScenePaint::dp(4);
     const QSizeF body = hostedSize(BodyPart);
     const qreal noteHeight = hostedSize(NotePart).height();
@@ -284,7 +302,7 @@ void MessageRowItem::arrangeBubble(Parts& parts, qreal top) {
         const qreal wanted = qMin(qMax(sender.naturalWidth(), m_quote.naturalWidth()) + 18.0, innerMax);
         if (!m_underMedia) inner = qMax(inner, qMax(wanted, qMin<qreal>(kQuoteMinWidth, innerMax)));
     }
-    const qreal bubbleWidth = m_underMedia ? parts.media.width() : qRound(qMin(inner + spareX, m_maxBubble));
+    const qreal bubbleWidth = m_underMedia ? parts.media.width() : qRound(qMin(inner + spareX, bubbleCap));
     inner = qMax<qreal>(0.0, bubbleWidth - spareX);
     const qreal bubbleLeft = m_authorRight ? width() - kMineMargin - bubbleWidth : ScenePaint::dp(16) + ScenePaint::dp(kAvatarSize) + kColumnSpacing;
     const qreal left = bubbleLeft + padX;
@@ -368,11 +386,18 @@ void MessageRowItem::setZone(Zone zone) {
     if (previous == Zone::Time || zone == Zone::Time) emit timeHoveredChanged();
 }
 
+void MessageRowItem::setHovered(bool hovered) {
+    if (m_hovered == hovered) return;
+    m_hovered = hovered;
+    emit hoveredChanged();
+}
+
 void MessageRowItem::trackHover(const QPointF& position) {
     setZone(zoneAt(position - QPointF(m_shiftX, m_shiftY)));
 }
 
 void MessageRowItem::hoverEnterEvent(QHoverEvent* event) {
+    setHovered(true);
     trackHover(event->position());
     event->ignore();
 }
@@ -383,6 +408,7 @@ void MessageRowItem::hoverMoveEvent(QHoverEvent* event) {
 }
 
 void MessageRowItem::hoverLeaveEvent(QHoverEvent* event) {
+    setHovered(false);
     setZone(Zone::None);
     event->ignore();
 }
@@ -419,12 +445,18 @@ void MessageRowItem::mouseUngrabEvent() {
 
 void MessageRowItem::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) {
     QQuickItem::geometryChange(newGeometry, oldGeometry);
-    if (!qFuzzyCompare(1.0 + newGeometry.width(), 1.0 + oldGeometry.width())) refresh();
+    if (!qFuzzyCompare(1.0 + newGeometry.width(), 1.0 + oldGeometry.width())) {
+        if (m_maxBubble <= 0.0) emit maxBubbleChanged();
+        refresh();
+    }
 }
 
 void MessageRowItem::itemChange(ItemChange change, const ItemChangeData& value) {
     DrawnItem::itemChange(change, value);
-    if (change == ItemVisibleHasChanged && !value.boolValue) setZone(Zone::None);
+    if (change == ItemVisibleHasChanged && !value.boolValue) {
+        setHovered(false);
+        setZone(Zone::None);
+    }
 }
 
 void MessageRowItem::paintDate(QSGNode* parent, qreal dpr) const {

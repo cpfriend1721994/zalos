@@ -7,7 +7,7 @@ MessageRowItem {
 
     enum RowKind { RowBubble = 0, RowSystem = 1, RowEcard = 2, RowPoll = 3 }
     enum CardKind { CardNone = 0, CardFile = 1, CardLink = 2, CardVoice = 3, CardCall = 4, CardContact = 5, CardLocation = 6, CardBank = 7 }
-    enum LayoutFlag { FlagPhoto = 1, FlagSticker = 2, FlagBubbleless = 4, FlagJumbo = 8, FlagHasCard = 16 }
+    enum LayoutFlag { FlagPhoto = 1, FlagSticker = 2, FlagBubbleless = 4, FlagJumbo = 8, FlagHasCard = 16, FlagUrgency = 32, FlagSharedHeader = 64, FlagAnimatedMedia = 128, FlagRecallDelete = 256, FlagRecallUndo = 512 }
 
     required property real listWidth
     required property string searchFocusId
@@ -40,7 +40,7 @@ MessageRowItem {
     height: msgRow.inMediaRun ? 0 : msgRow.contentHeight + (msgRow.lastInGroup ? Theme.dp(10) : Theme.dp(2)) + msgRow.rowGap
     property real viewportY: 0
     property real viewportHeight: 0
-    readonly property bool hasAnimatedMedia: extraView.hasAnimatedUrl
+    readonly property bool hasAnimatedMedia: (msgRow.layoutFlags & ChatMessageRow.FlagAnimatedMedia) !== 0
     readonly property bool inViewport: {
         if (!msgRow.isSticker && !msgRow.runHead && !msgRow.hasAnimatedMedia
                 && !(msgRow.isMine && ZaloClient.reactionBoard.unreadCount > 0)) return true;
@@ -55,11 +55,6 @@ MessageRowItem {
                                                && msgRow.hasUnreadReaction
                                                && msgRow.visible && msgRow.inViewport && msgRow.Window.active
     onUnseenReactionShownChanged: if (msgRow.unseenReactionShown) ZaloClient.reactionBoard.markSeenLater(msgRow.msgId)
-    MessageExtraView {
-        id: extraView
-        source: msgRow.extra
-        fallbackStickers: ZaloClient.stickers.birthdayStickers
-    }
 
     required property string messageType
     required property int rowKind
@@ -78,6 +73,7 @@ MessageRowItem {
     required property bool dateSeparator
     required firstInGroup
     required property bool inMediaRun
+    required property bool runHead
     required isRecalled
     required lastInGroup
     required showStatus
@@ -130,7 +126,6 @@ MessageRowItem {
     readonly property bool bubbleRight: ZaloClient.settings.ownMessageSide === "right" && msgRow.mine
     readonly property bool isPhoto: (msgRow.layoutFlags & ChatMessageRow.FlagPhoto) !== 0
     readonly property bool isSticker: (msgRow.layoutFlags & ChatMessageRow.FlagSticker) !== 0
-    readonly property bool runHead: runView.count > 1
     readonly property bool isSystem: msgRow.rowKind === ChatMessageRow.RowSystem
     readonly property bool isEcard: msgRow.rowKind === ChatMessageRow.RowEcard
     readonly property bool isPoll: msgRow.rowKind === ChatMessageRow.RowPoll
@@ -145,7 +140,6 @@ MessageRowItem {
     readonly property bool bubbleless: (msgRow.layoutFlags & ChatMessageRow.FlagBubbleless) !== 0
     readonly property bool contactBubbleless: msgRow.cardKind === ChatMessageRow.CardContact && !msgRow.isRecalled
     readonly property bool isJumboEmoji: (msgRow.layoutFlags & ChatMessageRow.FlagJumbo) !== 0
-    maxBubble: Math.min(Theme.dp(560), Math.max(Theme.dp(120), msgRow.listWidth - Theme.dp(72)), Math.max(msgRow.listWidth * 0.7, Math.min(msgRow.listWidth - Theme.dp(112), Theme.dp(420))))
     readonly property real innerMax: msgRow.maxBubble - Theme.dp(24)
     readonly property bool isSearchHit: msgRow.searchFocusId !== "" && msgId === msgRow.searchFocusId
     readonly property bool translatableBody: !msgRow.isRecalled && TextUtils.trimmed(msgRow.text) !== ""
@@ -157,8 +151,8 @@ MessageRowItem {
                                         && msgRow.messageType === "text" && msgRow.text !== "" && !msgRow.groupSeen
     readonly property bool groupSeen: ZaloClient.currentConversationIsGroup && msgRow.seenUids.length > 0
     readonly property bool quickReactShown: !msgRow.scrolling && msgRow.canReact && ZaloClient.isLoggedIn
-                                            && (rowHover.hovered || msgRow.quickReactBarOpen)
-    readonly property bool actionBarShown: !msgRow.scrolling && (rowHover.hovered || msgRow.touchActionsShown) && msgRow.actionsAllowed
+                                            && (msgRow.hovered || msgRow.quickReactBarOpen)
+    readonly property bool actionBarShown: !msgRow.scrolling && (msgRow.hovered || msgRow.touchActionsShown) && msgRow.actionsAllowed
 
     function statusLabel(): string {
         if (msgRow.status === "sending") return I18n.t("Đang gửi", "Sending");
@@ -173,14 +167,14 @@ MessageRowItem {
     bareBody: msgRow.contactBubbleless
     underMedia: msgRow.isPhoto
     textShown: msgRow.isBubble && ((!msgRow.hasCard && msgRow.text !== "") || msgRow.isRecalled)
-    dimmed: ZaloClient.settings.antiPeeking && !rowHover.hovered
+    dimmed: ZaloClient.settings.antiPeeking && !msgRow.hovered
     readonly property bool hostsRareParts: msgRow.unreadMarker
-                                           || (msgRow.isBubble && (extraView.urgency > 0 || extraView.sharedMsgId !== "" || msgRow.translationState !== ""))
+                                           || (msgRow.isBubble && (((msgRow.layoutFlags & (ChatMessageRow.FlagUrgency | ChatMessageRow.FlagSharedHeader)) !== 0) || msgRow.translationState !== ""))
     readonly property bool hostsParts: !msgRow.isBubble || msgRow.hasMedia || msgRow.cardShown || msgRow.hostsRareParts
                                        || (msgRow.longBody && msgRow.textShown)
     authorRight: msgRow.bubbleRight
-    recallText: extraView.recall === "delete" ? I18n.t("Tin nhắn đã bị xóa", "Message deleted")
-                : extraView.recall === "undo" ? I18n.t("Tin nhắn đã thu hồi", "Message recalled") : msgRow.displayText
+    recallText: (msgRow.layoutFlags & ChatMessageRow.FlagRecallDelete) !== 0 ? I18n.t("Tin nhắn đã bị xóa", "Message deleted")
+                : (msgRow.layoutFlags & ChatMessageRow.FlagRecallUndo) !== 0 ? I18n.t("Tin nhắn đã thu hồi", "Message recalled") : msgRow.displayText
     authorAvatar: msgRow.isMine ? ZaloClient.currentUserAvatar
                   : (msgRow.senderAvatar !== "" ? msgRow.senderAvatar
                      : (ZaloClient.currentConversationIsGroup ? "" : ZaloClient.currentConversationAvatar))
@@ -227,21 +221,6 @@ MessageRowItem {
                                        url: msgRow.href !== "" ? msgRow.href : msgRow.mediaUrl };
     }
 
-    HoverHandler { id: rowHover }
-
-    TapHandler {
-        acceptedDevices: PointerDevice.TouchScreen
-        enabled: msgRow.actionsAllowed && !msgRow.selectionMode
-        longPressThreshold: 0.5
-        onTapped: msgRow.touchActionRequested(msgRow.touchActionsShown ? "" : msgRow.msgId)
-        onLongPressed: {
-            if (msgRow.isRecalled) return;
-            msgRow.pendingMenuInfo = msgRow.menuInfo();
-            msgRow.touchActionRequested("");
-            msgRow.openMessageMenuRequested(msgRow, msgRow.pendingMenuInfo, point.position.x, point.position.y);
-        }
-    }
-
     TapHandler {
         id: textTap
         enabled: msgRow.drawn && !msgRow.isRecalled
@@ -250,28 +229,55 @@ MessageRowItem {
         onDoubleTapped: function(point: eventPoint): void {
             if (msgRow.isSelectableAt(point.position.x, point.position.y)) msgRow.selectingText = true;
         }
-        onLongPressed: {
-            if (msgRow.isSelectableAt(textTap.point.position.x, textTap.point.position.y)) msgRow.selectingText = true;
-        }
     }
 
-    DragHandler {
-        id: swipeReplyHandler
-        acceptedDevices: PointerDevice.TouchScreen
-        enabled: msgRow.actionsAllowed && !msgRow.selectionMode && !msgRow.isRecalled && msgRow.canReply
-        xAxis.enabled: true
-        yAxis.enabled: false
-        onTranslationChanged: {
-            if (swipeReplyHandler.active)
-                msgRow.swipeOffset = Math.max(0, Math.min(msgRow.swipeMaxDistance, swipeReplyHandler.translation.x));
-        }
-        onActiveChanged: {
-            msgRow.swipeReturning = !swipeReplyHandler.active;
-            if (swipeReplyHandler.active) return;
-            const triggered = msgRow.swipeOffset >= msgRow.swipeReplyDistance;
-            if (triggered) {
-                ZaloClient.setReplyTarget(msgRow.msgId);
-                msgRow.focusComposerRequested();
+    Loader {
+        active: InputActivity.touchActive && msgRow.drawn && !msgRow.selectionMode
+        anchors.fill: parent
+        sourceComponent: Item {
+            TapHandler {
+                acceptedDevices: PointerDevice.TouchScreen
+                enabled: msgRow.actionsAllowed
+                longPressThreshold: 0.5
+                onTapped: msgRow.touchActionRequested(msgRow.touchActionsShown ? "" : msgRow.msgId)
+                onLongPressed: {
+                    if (msgRow.isRecalled) return;
+                    msgRow.pendingMenuInfo = msgRow.menuInfo();
+                    msgRow.touchActionRequested("");
+                    msgRow.openMessageMenuRequested(msgRow, msgRow.pendingMenuInfo, point.position.x, point.position.y);
+                }
+            }
+
+            TapHandler {
+                id: touchTextTap
+                acceptedDevices: PointerDevice.TouchScreen
+                enabled: !msgRow.isRecalled
+                acceptedButtons: Qt.LeftButton
+                grabPermissions: PointerHandler.TakeOverForbidden
+                onLongPressed: {
+                    if (msgRow.isSelectableAt(touchTextTap.point.position.x, touchTextTap.point.position.y)) msgRow.selectingText = true;
+                }
+            }
+
+            DragHandler {
+                id: swipeReplyHandler
+                acceptedDevices: PointerDevice.TouchScreen
+                enabled: msgRow.actionsAllowed && !msgRow.isRecalled && msgRow.canReply
+                xAxis.enabled: true
+                yAxis.enabled: false
+                onTranslationChanged: {
+                    if (swipeReplyHandler.active)
+                        msgRow.swipeOffset = Math.max(0, Math.min(msgRow.swipeMaxDistance, swipeReplyHandler.translation.x));
+                }
+                onActiveChanged: {
+                    msgRow.swipeReturning = !swipeReplyHandler.active;
+                    if (swipeReplyHandler.active) return;
+                    const triggered = msgRow.swipeOffset >= msgRow.swipeReplyDistance;
+                    if (triggered) {
+                        ZaloClient.setReplyTarget(msgRow.msgId);
+                        msgRow.focusComposerRequested();
+                    }
+                }
             }
         }
     }
@@ -372,6 +378,11 @@ MessageRowItem {
         active: msgRow.drawn && msgRow.hostsParts
         anchors.fill: parent
         sourceComponent: Item {
+            MessageExtraView {
+                id: extraView
+                source: msgRow.extra
+                fallbackStickers: ZaloClient.stickers.birthdayStickers
+            }
             Component.onCompleted: {
                 msgRow.plainPart = plainLoader;
                 msgRow.mediaPart = mediaLoader;
@@ -418,7 +429,7 @@ MessageRowItem {
                             }
 
                             ZText {
-                                opacity: rowHover.hovered ? 1 : 0
+                                opacity: msgRow.hovered ? 1 : 0
                                 Layout.fillWidth: true
                                 Layout.leftMargin: 40
                                 Layout.rightMargin: 40
@@ -583,16 +594,25 @@ MessageRowItem {
                     }
                     Component {
                         id: runComponent
-                        ChatMediaRunGrid {
-                            run: runView
-                            maxBubble: msgRow.maxBubble
-                            listWidth: msgRow.listWidth
-                            bubbleRight: msgRow.bubbleRight
-                            inViewport: msgRow.inViewport
-                            onMenuRequested: function(item: Item, info: var, mx: real, my: real): void {
-                                msgRow.openMessageMenuRequested(item, info, mx, my);
+                        Item {
+                            implicitWidth: runGrid.implicitWidth
+                            implicitHeight: runGrid.implicitHeight
+                            ChatMediaRunGrid {
+                                id: runGrid
+                                run: runView
+                                maxBubble: msgRow.maxBubble
+                                listWidth: msgRow.listWidth
+                                bubbleRight: msgRow.bubbleRight
+                                inViewport: msgRow.inViewport
+                                onMenuRequested: function(item: Item, info: var, mx: real, my: real): void {
+                                    msgRow.openMessageMenuRequested(item, info, mx, my);
+                                }
+                                onViewerRequested: function(msgId: string): void { msgRow.openViewerRequested(msgId); }
                             }
-                            onViewerRequested: function(msgId: string): void { msgRow.openViewerRequested(msgId); }
+                            MediaRunView {
+                                id: runView
+                                source: msgRow.mediaRun
+                            }
                         }
                     }
                 }
@@ -955,10 +975,5 @@ MessageRowItem {
             onLinkActivated: function(link: string): void { msgRow.openLink(link); }
             HoverHandler { cursorShape: selectEdit.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor }
         }
-    }
-
-    MediaRunView {
-        id: runView
-        source: msgRow.mediaRun
     }
 }

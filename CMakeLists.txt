@@ -225,6 +225,9 @@ set(ZALOS_COMMON_SOURCES
     src/core/models/message_merge.cpp
     src/core/models/message_model.h
     src/core/models/message_model.cpp
+    src/core/models/message_model_format.cpp
+    src/core/models/message_model_runs.cpp
+    src/core/models/message_model_internal.h
     src/core/models/contact_model.h
     src/core/models/contact_model.cpp
     src/core/models/poll_view.cpp
@@ -580,6 +583,9 @@ set(ZALOS_APP_SOURCES
     src/core/views/annotation_canvas_item.h
     src/core/views/annotation_canvas_item.cpp
     src/app/qml_singletons.h
+    src/app/qml_reg_models.h
+    src/app/qml_reg_services.h
+    src/app/qml_reg_views.h
 )
 
 qt_add_library(zalos_app STATIC ${ZALOS_APP_SOURCES})
@@ -804,6 +810,8 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZKeyList.qml
         src/qml/common/ZMultiPickList.qml
         src/qml/chat/ImageViewer.qml
+        src/qml/chat/ImageViewerAnnotateBar.qml
+        src/qml/chat/ImageViewerThumbStrip.qml
         src/qml/common/ZSwitch.qml
         src/qml/common/ZCheckBox.qml
         src/qml/common/ZRadio.qml

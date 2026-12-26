@@ -73,6 +73,7 @@ class MessageRowItem : public DrawnItem {
     Q_PROPERTY(QRectF contentBox READ contentBox NOTIFY layoutChanged FINAL)
     Q_PROPERTY(qreal partOpacity READ partOpacity NOTIFY partOpacityChanged FINAL)
     Q_PROPERTY(bool timeHovered READ timeHovered NOTIFY timeHoveredChanged FINAL)
+    Q_PROPERTY(bool hovered READ hovered NOTIFY hoveredChanged FINAL)
 
 public:
     enum class Zone : quint8 { None, Avatar, Sender, Quote, Body, Link, Time };
@@ -111,7 +112,7 @@ public:
     void setDrawn(bool value) { assign(m_drawn, value, &MessageRowItem::drawnChanged); }
     bool authorRight() const { return m_authorRight; }
     void setAuthorRight(bool value) { assign(m_authorRight, value, &MessageRowItem::authorRightChanged); }
-    qreal maxBubble() const { return m_maxBubble; }
+    qreal maxBubble() const;
     void setMaxBubble(qreal value) { assign(m_maxBubble, value, &MessageRowItem::maxBubbleChanged); }
     QString text() const { return m_text; }
     void setText(const QString& value) { assign(m_text, value, &MessageRowItem::textChanged); }
@@ -212,6 +213,7 @@ public:
     qreal timeWidth() const { return m_footerMetrics.timeWidth; }
     bool longBody() const;
     bool timeHovered() const { return m_zone == Zone::Time; }
+    bool hovered() const { return m_hovered; }
 
 signals:
     void drawnChanged();
@@ -251,6 +253,7 @@ signals:
     void contentHeightChanged();
     void layoutChanged();
     void timeHoveredChanged();
+    void hoveredChanged();
     void framedChanged();
     void bubbleHiddenChanged();
     void bareBodyChanged();
@@ -297,6 +300,7 @@ private:
     Parts arrange();
     void arrangeBubble(Parts& parts, qreal top);
     void placeAvatar();
+    void setHovered(bool hovered);
     void trackHover(const QPointF& position);
     void setZone(Zone zone);
     void paintContent(QSGNode* parent, qreal dpr) const;
@@ -352,6 +356,7 @@ private:
     bool m_menuPressed{false};
     bool m_footerHosted{false};
     bool m_wasDrawn{false};
+    bool m_hovered{false};
     bool m_contentDirty{true};
 };
 

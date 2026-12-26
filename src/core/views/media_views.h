@@ -5,6 +5,7 @@
 
 #include <QAbstractListModel>
 #include <QByteArray>
+#include <QElapsedTimer>
 #include <QHash>
 #include <QList>
 #include <QObject>
@@ -19,80 +20,6 @@
 #include "models/row_list_model.h"
 
 namespace Zalos::Core::Views {
-
-class EmojiCellView : public QObject {
-    Q_OBJECT
-    Q_PROPERTY(QString glyph READ glyph NOTIFY changed FINAL)
-    Q_PROPERTY(QString code READ code NOTIFY changed FINAL)
-    Q_PROPERTY(QString insertText READ insertText NOTIFY changed FINAL)
-    Q_PROPERTY(QString icon READ icon NOTIFY changed FINAL)
-
-public:
-    explicit EmojiCellView(QObject* parent = nullptr);
-    void apply(const QVariantMap& map);
-    QString glyph() const { return m_glyph; }
-    QString code() const { return m_code; }
-    QString insertText() const { return m_insertText; }
-    QString icon() const { return m_icon; }
-
-signals:
-    void changed();
-
-private:
-    QString m_glyph;
-    QString m_code;
-    QString m_insertText;
-    QString m_icon;
-};
-
-class EmojiRowView : public QObject {
-    Q_OBJECT
-    Q_PROPERTY(bool isHeader READ isHeader NOTIFY changed FINAL)
-    Q_PROPERTY(QString nameVi READ nameVi NOTIFY changed FINAL)
-    Q_PROPERTY(QString nameEn READ nameEn NOTIFY changed FINAL)
-    Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::EmojiCellView> cells READ cells NOTIFY changed FINAL)
-
-public:
-    explicit EmojiRowView(QObject* parent = nullptr);
-    void apply(const QVariantMap& map);
-    bool isHeader() const { return m_isHeader; }
-    QString nameVi() const { return m_nameVi; }
-    QString nameEn() const { return m_nameEn; }
-    QQmlListProperty<EmojiCellView> cells();
-    int cellCount() const { return static_cast<int>(m_cells.size()); }
-    QString insertTextAt(int col) const;
-
-signals:
-    void changed();
-
-private:
-    bool m_isHeader{false};
-    QString m_nameVi;
-    QString m_nameEn;
-    PooledList<EmojiCellView> m_cells;
-};
-
-class EmojiRowList : public QObject {
-    Q_OBJECT
-    Q_PROPERTY(QVariantList source READ source WRITE setSource NOTIFY changed FINAL)
-    Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::EmojiRowView> rows READ rows NOTIFY changed FINAL)
-
-public:
-    explicit EmojiRowList(QObject* parent = nullptr);
-    QVariantList source() const { return m_source; }
-    void setSource(const QVariantList& value);
-    QQmlListProperty<EmojiRowView> rows();
-    Q_INVOKABLE int cellCountAt(int row) const;
-    Q_INVOKABLE QString insertTextAt(int row, int col) const;
-    Q_INVOKABLE int nextContentRow(int start, int step) const;
-
-signals:
-    void changed();
-
-private:
-    QVariantList m_source;
-    PooledList<EmojiRowView> m_rows;
-};
 
 class StickerCategoryView : public QObject {
     Q_OBJECT
@@ -240,9 +167,16 @@ class ImageViewerState : public QObject {
     Q_PROPERTY(QString draftUrl READ draftUrl NOTIFY draftUrlChanged FINAL)
     Q_PROPERTY(QList<int> selectedIndexes READ selectedIndexes NOTIFY selectedIndexesChanged FINAL)
     Q_PROPERTY(int selectedCount READ selectedCount NOTIFY selectedIndexesChanged FINAL)
+    Q_PROPERTY(qreal zoom READ zoom NOTIFY zoomChanged FINAL)
+    Q_PROPERTY(qreal angle READ angle NOTIFY angleChanged FINAL)
+    Q_PROPERTY(bool fullResDecode READ fullResDecode NOTIFY fullResDecodeChanged FINAL)
+    Q_PROPERTY(bool annotating READ annotating WRITE setAnnotating NOTIFY annotatingChanged FINAL)
 
 public:
     static constexpr qint64 kSwipeStepMs = 250;
+    static constexpr qreal kMinZoom = 0.25;
+    static constexpr qreal kMaxZoom = 8.0;
+    static constexpr qint64 kZoomToggleDebounceMs = 350;
 
     explicit ImageViewerState(QObject* parent = nullptr);
     bool isOpen() const { return m_open; }
@@ -262,8 +196,20 @@ public:
     QString draftUrl() const { return m_draftUrl; }
     QList<int> selectedIndexes() const { return m_selectedIndexes; }
     int selectedCount() const { return static_cast<int>(m_selectedIndexes.size()); }
+    qreal zoom() const { return m_zoom; }
+    qreal angle() const { return m_angle; }
+    bool fullResDecode() const { return m_fullResDecode; }
+    bool annotating() const { return m_annotating; }
+    void setAnnotating(bool value);
 
     Q_INVOKABLE int wheelStep(int angle, int pixel, int phase);
+    Q_INVOKABLE void setZoom(qreal value);
+    Q_INVOKABLE void zoomBy(qreal factor);
+    Q_INVOKABLE void wheelZoom(qreal deltaY);
+    Q_INVOKABLE void toggleZoom();
+    Q_INVOKABLE void rotate(qreal deltaDeg);
+    Q_INVOKABLE void fitView();
+    Q_INVOKABLE void resetViewState();
     Q_INVOKABLE bool isSelected(int row) const;
     Q_INVOKABLE void toggleSelected(int row);
     Q_INVOKABLE void selectAll();
@@ -291,6 +237,11 @@ signals:
     void composingChanged();
     void draftUrlChanged();
     void selectedIndexesChanged();
+    void zoomChanged();
+    void angleChanged();
+    void fullResDecodeChanged();
+    void annotatingChanged();
+    void viewResetRequested();
     void drawingReady(const QString& filePath);
 
 private:
@@ -306,13 +257,18 @@ private:
     void setCurrentTs(double value);
     void setCurrentIsVideo(bool value);
     void setCurrentIsAnimated(bool value);
+    void setFullResDecode(bool value);
 
     ImageViewerEntries* m_entries;
     WheelSteps m_wheel{kSwipeStepMs};
+    QElapsedTimer m_zoomToggleTimer;
     QList<int> m_selectedIndexes;
     QString m_currentUrl;
     QString m_currentSenderName;
     QString m_draftUrl;
+    qreal m_zoom{1.0};
+    qreal m_angle{0.0};
+    qreal m_wheelRemainder{0.0};
     double m_currentTs{0.0};
     int m_index{0};
     int m_count{0};
@@ -322,6 +278,8 @@ private:
     bool m_currentIsAnimated{false};
     bool m_selectionMode{false};
     bool m_composing{false};
+    bool m_fullResDecode{false};
+    bool m_annotating{false};
 };
 
 class AnnotationStroke : public QObject {
