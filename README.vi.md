@@ -13,7 +13,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Wayland%20%7C%20X11-purple.svg)](#-tính-năng)
 [![Architecture](https://img.shields.io/badge/Arch-x86__64%20%7C%20aarch64-teal.svg)](#-cài-đặt)
-[![Packaging](https://img.shields.io/badge/Packaging-deb%20%7C%20RPM%20%7C%20AUR%20%7C%20Snap%20%7C%20AppImage%20%7C%20Nix-orange.svg)](#-cài-đặt)
+[![Packaging](https://img.shields.io/badge/Packaging-deb%20%7C%20RPM%20%7C%20Arch%20%7C%20Snap%20%7C%20AppImage%20%7C%20Nix-orange.svg)](#-cài-đặt)
 [![zalos](https://snapcraft.io/zalos/badge.svg)](https://snapcraft.io/zalos)
 
 [English](README.md) | [Tiếng Việt](README.vi.md) | [Trang chủ](https://zalos.pages.dev/)
@@ -26,7 +26,7 @@
 
 **Zalos** là ứng dụng mã nguồn mở dành cho Zalo trên Linux, được xây dựng bằng C++20 và Qt 6 QML, kết hợp giữa **hiệu năng cao** (high performance) và **dung lượng siêu nhẹ** (ultra-lightweight):
 
-- **Độc lập & Gọn nhẹ:** Gói cài đặt nhỏ (`~27 MB` `.deb` / `.rpm` / `.pkg.tar.zst`, `~41 MB` `AppImage`) kèm sẵn runtime Qt 6.12.1 LTS biên dịch QML AOT, không cần Qt hệ thống trên mọi distro, cùng mức RAM tối giản chỉ **~40–65 MB** (tiết kiệm hơn 90% bộ nhớ so với 450–1.800+ MB của bản Electron).
+- **Độc lập & Gọn nhẹ:** Gói cài đặt nhỏ (`~27 MB` `.deb` / `.rpm`, `~32 MB` `.pkg.tar.zst`, `~37 MB` `AppImage`) kèm sẵn runtime Qt 6.12.1 LTS biên dịch QML AOT, không cần Qt hệ thống trên mọi distro, cùng mức RAM tối giản chỉ **~40–65 MB** (tiết kiệm hơn 90% bộ nhớ so với 450–1.800+ MB của bản Electron).
 - **Hiệu năng cao (High performance):** Khởi động tức thì dưới 0,5 giây, giao diện QML biên dịch trước thành mã máy C++ (`-DZALOS_QML_AOT=ON`), hiển thị đủ emoji màu (font Twemoji màu tích hợp) và hiệu ứng bo góc/làm mờ `MultiEffect`, giải mã mã hóa đa luồng C++ và phát đa phương tiện FFmpeg 9.1 LGPL tối giản (H.264/AAC/MP3) tích hợp sẵn.
 - **Tự nhiên trên Linux:** Chạy mượt mà trên cả Wayland và X11, tự động đồng bộ giao diện sáng/tối theo hệ thống (kể cả các loại nút, cả trạng thái vô hiệu hóa), tích hợp khay hệ thống và hỗ trợ bộ gõ tiếng Việt Fcitx5 / IBus.
 
@@ -35,7 +35,7 @@
 | Tiêu chí kỹ thuật | Zalos (C++20 / Qt 6 QML) | Zalo PC / Electron Wrapper |
 |---|---|---|
 | **Bộ nhớ RAM hoạt động** | **~40 – 65 MB** (tự giải phóng, nhẹ hơn 90%) | 450 – 1.800+ MB (nhiều tiến trình Chromium) |
-| **Dung lượng gói cài đặt** | **~27 MB (`.deb` / `.rpm` / `.pkg.tar.zst`) · ~41 MB (AppImage, gồm sẵn Qt 6.12.1)** | > 150 – 250 MB (kèm nguyên trình duyệt) |
+| **Dung lượng gói cài đặt** | **~27 MB (`.deb` / `.rpm`) · ~32 MB (`.pkg.tar.zst`) · ~37 MB (AppImage), gồm sẵn Qt 6.12.1** | > 150 – 250 MB (kèm nguyên trình duyệt) |
 | **Tốc độ khởi động nguội** | **< 0,5s** (mở tức thì trong chớp mắt) | 3 – 8s (chờ tải runtime Node/Chromium) |
 | **Kết xuất đồ họa UI** | **Qt Quick Native (mặc định phần mềm, tùy chọn GPU)** | Web DOM / Chromium compositor |
 | **Kiến trúc mã nguồn** | **C++20 & QML thuần native** | Electron / Node.js + Web wrapper |
@@ -44,21 +44,27 @@
 
 ## ✨ Tính năng
 
-- **Hiệu năng cao & QML AOT** — khởi động tức thì (<0,5s), giao diện 60 FPS biên dịch AOT trên Qt 6.12.1 đóng gói sẵn (~27–41 MB, không cần Qt hệ thống), hỗ trợ sẵn emoji màu + `MultiEffect` và chỉ chiếm ~40–65 MB RAM.
-- **Wayland & X11** — chạy trên cả hai, nút điều khiển cửa sổ chuẩn trên GNOME và KDE. Mặc định kết xuất bằng phần mềm cho ổn định; có thể bật tăng tốc phần cứng (GPU) trong Cài đặt (chọn OpenGL hoặc Vulkan; Vulkan chỉ hiện khi máy chạy được) và Zalos tự quay về chế độ phần mềm nếu driver đồ họa lỗi.
-- **Tự đổi giao diện sáng/tối & chọn phông chữ** — bám theo màu của desktop theo thời gian thực trên cả GNOME và KDE; mặc định dùng phông Noto Sans có sẵn trong Zalos, hoặc chọn theo phông của desktop (tự cập nhật) hay bất kỳ phông nào đã cài có hiển thị được tiếng Việt.
+- **Hiệu năng cao & QML AOT** — khởi động tức thì (<0,5s), giao diện 60 FPS biên dịch AOT trên Qt 6.12.1 đóng gói sẵn (~27–37 MB, không cần Qt hệ thống), hỗ trợ sẵn emoji màu + `MultiEffect` và chỉ chiếm ~40–65 MB RAM.
+- **Wayland & X11** — chạy trên cả hai, nút điều khiển cửa sổ chuẩn trên GNOME và KDE. Mặc định kết xuất bằng phần mềm cho ổn định; có thể bật tăng tốc phần cứng (GPU) trong Cài đặt (chọn OpenGL hoặc Vulkan; khi máy không dùng được Vulkan, Cài đặt cho biết lý do) và Zalos tự quay về chế độ phần mềm nếu driver đồ họa lỗi.
+- **Tự đổi giao diện sáng/tối, màu nhấn, tỷ lệ & phông chữ** — bám theo màu của desktop theo thời gian thực trên cả GNOME và KDE; chọn màu nhấn bất kỳ; chỉnh tỷ lệ giao diện từ `80%` đến `150%` theo bước `5%`; mặc định dùng phông Noto Sans có sẵn trong Zalos, hoặc chọn theo phông của desktop (tự cập nhật) hay bất kỳ phông nào đã cài có hiển thị được tiếng Việt.
 - **Nhắn tin** — chat đơn và nhóm, Sticker & ảnh GIF động, emoji, 54 cảm xúc Zalo, định dạng chữ (kèm thụt lề), trả lời, chuyển tiếp,
-  thẻ ngân hàng, xem trước bản đồ vị trí kèm ghim avatar, hiển thị đủ chiều ngang ảnh rộng, ghim tin nhắn, nhãn hội thoại (nạp tức thì từ cache), bộ lọc phân loại hội thoại (Tất cả / Nhóm / Cá nhân / Bạn bè / Người lạ), tùy chọn ẩn người lạ khỏi danh sách chính, và tìm kiếm toàn bộ lịch sử;
+  thẻ ngân hàng, xem trước bản đồ vị trí kèm ghim avatar, hiển thị đủ chiều ngang ảnh rộng, ghim tin nhắn, nhãn hội thoại (nạp tức thì từ cache), bộ lọc phân loại hội thoại (Tất cả / Nhóm / Cá nhân / Bạn bè / Người lạ), tùy chọn ẩn người lạ khỏi danh sách chính, và tìm kiếm toàn bộ lịch sử (kèm `from:`, `in:`, `has:`, `before:`, `after:`);
+  Ctrl/Shift+nhấp để chọn tới 100 tin, chuyển tiếp hoặc lưu cả album một lần, xem và vẽ lên ảnh trước khi gửi, tạm dừng và tua tin nhắn thoại;
   trạng thái đã đọc được đồng bộ với điện thoại và các thiết bị khác (xem **Trạng thái đã đọc** bên dưới để biết phần chưa đồng bộ).
+- **Dịch tin nhắn** — dịch tin nhắn, chú thích ảnh và liên kết sang 12 ngôn ngữ từ menu chuột phải; bản dịch chỉ hiện trên máy bạn. Nội dung được gửi đến Google và chỉ khi bạn đồng ý.
+- **Hẹn giờ gửi tin** — lưu trên máy này và tự gửi khi Zalos đang mở hoặc chạy dưới khay.
+- **Trung tâm thông báo** — lời mời kết bạn, cuộc gọi nhỡ, cảm xúc chưa xem và nhắc hẹn của hội thoại đang mở trong một danh sách.
 - **Bình chọn như Zalo PC** — thẻ bình chọn và dòng hoạt động ngay trong chat, cửa sổ bình chọn đầy đủ (chọn một/nhiều, đổi hoặc bỏ bình chọn,
   thêm phương án, xem ai đã chọn), đủ thiết lập khi tạo (ghim, thời hạn, ẩn kết quả, ẩn người bình chọn) và khóa bình chọn cho người tạo/quản trị viên.
 - **Đồng bộ lịch sử điện thoại thông minh** — tự nhận diện khi nhóm chưa có tin nhắn sau đăng nhập để gợi ý đồng bộ mã hóa từ điện thoại; việc nhập chỉ đưa lịch sử vào máy tính này. Chưa được kiểm chứng với tài khoản Zalo thực tế.
-- **Gọi thoại và gọi video** — gọi thoại/video 1-1 với mã hóa video OpenH264, chia sẻ màn hình (X11 & Wayland), thu nhỏ nổi PiP để vừa gọi vừa chat, chọn Micro/Loa/Camera + thanh âm lượng & nút chuyển độ lợi Micro Tự động/Thủ công, cùng cơ chế giữ kết nối khi đổ chuông lâu và tự chuyển mạng P2P/relay; gọi nhóm bắt đầu bằng cuộc gọi video từ khung chat hoặc Danh bạ: chọn tối đa 7 thành viên, lưới thành viên hiện camera và biểu tượng chia sẻ màn hình, và bạn có thể chia sẻ màn hình của mình. Có thể ghi âm cuộc gọi (chỉ âm thanh, lưu thành tệp WAV trên máy này; không gửi cho người khác).
+- **Sao lưu & khôi phục** — xuất và khôi phục hội thoại bằng tệp sao lưu Zalos (`.zbak`), chạy nền. Có thể trao đổi bản sao lưu `.zl.zip` với Zalo PC nhưng chưa được kiểm chứng với tài khoản Zalo thực tế.
+- **Gọi thoại và gọi video** — gọi thoại/video 1-1 với mã hóa video OpenH264, chia sẻ màn hình (X11 & Wayland), thu nhỏ nổi PiP để vừa gọi vừa chat, chọn Micro/Loa/Camera + thanh âm lượng & nút chuyển độ lợi Micro Tự động/Thủ công, khử tiếng ồn tùy chọn, từ chối kèm tin nhắn nhanh, cùng cơ chế giữ kết nối khi đổ chuông lâu và tự chuyển mạng P2P/relay; gọi nhóm bắt đầu bằng cuộc gọi video từ khung chat hoặc Danh bạ: chọn tối đa 7 thành viên, bố cục Lưới hoặc Người nói hiện camera và biểu tượng chia sẻ màn hình, và bạn có thể chia sẻ màn hình của mình. Việc nhận cuộc gọi nhóm chưa được kiểm chứng với tài khoản Zalo thực tế. Có thể ghi âm cuộc gọi (chỉ âm thanh, lưu thành tệp WAV trên máy này; không gửi cho người khác).
 - **My Documents** — luồng lưu trữ cá nhân với bộ lọc nhanh ảnh, video, tệp và liên kết.
 - **Tiện ích máy tính** — chụp màn hình đa chế độ (`Ctrl+Alt+S` vùng màn hình, `Ctrl+Shift+S` cửa sổ Zalos, chụp vùng cửa sổ Zalos, chụp khung chat, che mờ thông tin, cắt ảnh, khung bo góc), lối mở Trợ lý Kiki trên trình duyệt khi Zalo bật Kiki cho tài khoản (có thể ẩn/hiện) và công cụ zBusiness trực tiếp (tra cứu hồ sơ chỉ đọc, danh mục và sản phẩm đồng bộ máy chủ, quy tắc trả lời tự động và tin nhắn nhanh).
 - **Danh bạ & nhóm** — 1 cú nhấp gọi thoại, gọi video, nhắn tin trên mỗi liên hệ; thông báo và huy hiệu khi có lời mời kết bạn mới; quản lý lời mời nhóm, gợi ý kết bạn, xem nhóm chung trong hồ sơ và nâng cấp nhóm lên Cộng đồng.
 - **Màn hình cảm ứng** — trên màn hình cảm ứng: nhấn giữ tin nhắn để mở menu, chạm để hiện thao tác, vuốt sang phải để trả lời, vuốt dòng hội thoại để ghim, tắt thông báo hoặc lưu trữ, chụm hoặc chạm đúp để phóng to ảnh, và menu dạng bảng dưới khi cửa sổ hẹp. Hành vi chuột không đổi. Đã kiểm thử bằng sự kiện cảm ứng giả lập; chưa kiểm chứng trên màn hình cảm ứng thật.
 - **Mã QR cá nhân** — hiển thị, sao chép hoặc lưu mã QR của bạn từ hồ sơ, mở liên kết QR cá nhân của người khác để tìm họ, và xem Tài khoản OA, Người lạ và Tài khoản đã xóa ở các tab danh bạ riêng.
+- **Quyền riêng tư** — khóa ứng dụng bằng mã, chống nhìn lén (`Ctrl+Shift+H`), ẩn trò chuyện sau mã PIN, tùy chọn ẩn trạng thái đã xem và đang soạn tin, và phiên đăng nhập được mã hóa bằng khóa cất trong kho khóa của desktop (nếu không có kho khóa, Zalos hiện thông báo và chỉ tài khoản của bạn đọc được tệp).
 - **An toàn & thiết bị** — kiểm tra liên kết an toàn (`scanURL`) và cảnh báo khi Zalo đánh dấu link không an toàn (kiểm tra chậm không chặn mở link quá 2,5 giây), báo cáo vi phạm từ tin nhắn/hồ sơ và xem thiết bị liên kết trong Cài đặt.
 - **Cảm xúc (Reactions)** — thông báo khi có người bày tỏ cảm xúc với tin nhắn của bạn (tắt được trong Cài đặt), và nút trên khung chat để lần lượt đi tới các tin có cảm xúc chưa xem, từ cũ đến mới.
   - Thông báo chỉ hiện khi Zalos đang chạy và cửa sổ không ở tiêu điểm; cảm xúc nhận khi Zalos đã đóng sẽ không có thông báo.
@@ -69,6 +75,7 @@
 - **Khay hệ thống** — hiển thị số tin chưa đọc, huy hiệu trạng thái gọi và menu điều khiển cuộc gọi (tắt mic, loa, camera, chia sẻ màn hình, kết thúc) kèm cơ chế tự thu nhỏ khi desktop không hỗ trợ khay.
 - **Lịch sử ngoại tuyến** — xem lại hội thoại cả khi không có kết nối.
 - **Cập nhật trong ứng dụng** — kiểm tra phát hành từ GitHub kèm đối chiếu SHA-256 (tự cập nhật AppImage + `gh-releases-zsync`, cài qua `pkexec`/trình cài hệ thống cho `.deb`/`.rpm`).
+- **Proxy hệ thống** — dùng proxy đã đặt trong desktop hoặc biến môi trường (âm thanh và hình ảnh cuộc gọi không đi qua proxy).
 - **Giao diện song ngữ** — chuyển đổi tức thì giữa Tiếng Việt và Tiếng Anh.
 
 > **Miễn trừ trách nhiệm:** Zalos là một dự án cộng đồng mã nguồn mở, **không** liên kết, không được chứng thực hay
@@ -141,7 +148,7 @@ sudo pacman -U zalos.pkg.tar.zst
 ```
 
 ### Snap
-Hỗ trợ các kiến trúc `amd64`, `arm64`, `armhf` và `riscv64`.
+Hỗ trợ các kiến trúc `amd64`, `arm64`, `armhf` và `riscv64`. Dung lượng tải ~110–123 MB vì Snap mang theo nhiều thư viện hệ thống hơn; bản `riscv64` có thể ra chậm hơn.
 
 [![Get it from the Snap Store](https://snapcraft.io/en/dark/install.svg)](https://snapcraft.io/zalos)
 
@@ -166,7 +173,7 @@ wget -O Zalos.AppImage "$URL"
 chmod +x Zalos.AppImage
 ./Zalos.AppImage
 ```
-AppImage (~41 MB) đóng gói sẵn runtime Qt 6.12.1 LTS biên dịch QML AOT, font emoji màu fallback và FFmpeg 9.1 LGPL tối giản — hoàn toàn không cần Qt hệ thống (chạy trơn tru trên Ubuntu 22.04+, Debian 12+, Fedora, openSUSE, Arch với `glibc ≥ 2.35`).
+AppImage (~37 MB) đóng gói sẵn runtime Qt 6.12.1 LTS biên dịch QML AOT, font emoji màu fallback và FFmpeg 9.1 LGPL tối giản — hoàn toàn không cần Qt hệ thống (chạy trơn tru trên Ubuntu 22.04+, Debian 12+, Fedora, openSUSE, Arch với `glibc ≥ 2.35`).
 
 Ghi chú thêm về cách dùng AppImage (sandbox Firejail, cập nhật bằng AppImageUpdate, tích hợp menu qua appimaged) có tại trang AppImage hub: https://appimage.github.io/Zalos/
 
@@ -206,7 +213,7 @@ Tệp AppImage được ghi vào `dist/`. Các gói `.deb`, `.rpm`, `.pkg.tar.zs
 * yyjson 0.13.0 ([MIT](https://github.com/ibireme/yyjson/blob/master/LICENSE)): bộ đọc JSON tốc độ cao cho sao lưu hàng loạt và manifest (`third_party/yyjson/`)
 * ankerl::unordered_dense 5.5.0 ([MIT](https://github.com/martinus/unordered_dense/blob/main/LICENSE)): bảng băm phẳng cho chỉ mục nội bộ của các model (`third_party/unordered_dense/`)
 * libjxl 0.13.0 ([BSD 3-Clause](https://github.com/libjxl/libjxl/blob/main/LICENSE)): đọc ảnh JPEG XL (`.jxl`); liên kết tĩnh vào plugin `kimg_jxl`
-* KDE kimageformats 6.24.0, plugin JPEG XL `kimg_jxl` ([BSD 2-Clause](https://invent.kde.org/frameworks/kimageformats)): build với Qt 6.12.1, do Qt nạp khi đọc ảnh; là file thư viện JPEG XL duy nhất trong AppImage, `.deb`, `.rpm` và `.pkg.tar.zst`
+* KDE kimageformats 6.33.0, plugin JPEG XL `kimg_jxl` ([BSD 2-Clause](https://invent.kde.org/frameworks/kimageformats)): build với Qt 6.12.1, do Qt nạp khi đọc ảnh; là file thư viện JPEG XL duy nhất trong AppImage, `.deb`, `.rpm` và `.pkg.tar.zst`
 * Thư viện phụ thuộc của libjxl: Highway ([Apache 2.0](https://github.com/google/highway/blob/master/LICENSE)), Brotli ([MIT](https://github.com/google/brotli/blob/master/LICENSE)), skcms ([BSD 3-Clause](https://github.com/google/skcms/blob/master/LICENSE)); Highway 1.4.0, Brotli 1.2.1 và skcms được build gộp vào plugin
 * OpenH264 ([BSD 2-Clause](https://github.com/cisco/openh264/blob/master/LICENSE)): video cuộc gọi; không đóng gói trong `.deb`, `.rpm`, `.pkg.tar.zst` hay AppImage (dùng bản của hệ thống), còn Snap có sẵn `libopenh264-8`
 * libpulse ([LGPL 2.1 trở lên](https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/blob/master/LICENSE)): thu và phát âm thanh, nạp lúc chạy
@@ -214,7 +221,7 @@ Tệp AppImage được ghi vào `dist/`. Các gói `.deb`, `.rpm`, `.pkg.tar.zs
 * Twemoji ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)): hình emoji của font emoji màu dự phòng `assets/fonts/TwemojiMozilla.ttf` (Twemoji 17.0.3 từ jdecked/twemoji, COLR v0 dựng bằng công cụ twemoji-colr của Mozilla)
 * ICU 73 (`libicu*.so.73`, do Qt 6.12.1 đóng gói): [Unicode-3.0 / giấy phép ICU](https://www.unicode.org/license.txt)
 * libva 2.20 và libva-drm (MIT): Qt Multimedia dùng, đã đóng gói; libdrm lấy từ hệ thống
-* libxcb, xcb-util và libXext (MIT), GLib gthread (LGPL-2.1 trở lên): đi kèm Qt
+* libxcb, xcb-util và libXext (MIT), GLib gthread (LGPL-2.1 trở lên): đi kèm Qt; gói `x86_64` kèm đầy đủ GLib 2.90.3
 * Danh sách đầy đủ thành phần bên thứ ba, phiên bản và toàn văn giấy phép: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) (bản tiếng Anh). Toàn văn giấy phép được cài vào `/usr/share/licenses/zalos/`.
 
 ### Qt và FFmpeg: thay thế thư viện
