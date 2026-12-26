@@ -1354,6 +1354,13 @@ private slots:
                 QTRY_VERIFY_WITH_TIMEOUT(previewSpy.count() >= 1 && liveEncSpy.count() >= 1, 2000);
                 QCOMPARE(liveEncSpy.first().at(0).toBool(), true);
                 liveSender.stop();
+                QCOMPARE(previewSpy.last().at(0).value<QVideoFrame>().isValid(), false);
+                const auto framesAfterStop = previewSpy.count();
+                QVERIFY(liveSender.startScreen());
+                liveSender.stop();
+                QTest::qWait(150);
+                for (auto i = framesAfterStop; i < previewSpy.count(); ++i)
+                    QVERIFY(!previewSpy.at(i).at(0).value<QVideoFrame>().isValid());
             }
         }
 
@@ -2081,7 +2088,14 @@ private slots:
         QCOMPARE(stitched.pixelColor(240, 40), QColor(Qt::blue));
         QCOMPARE(stitched.pixelColor(240, 100), QColor(Qt::black));
 
-        const QString previewUrl = CameraSender::encodePreviewDataUrl(stitched);
+        const QImage halved = CameraSender::stitchScreenCaptures({qMakePair(QRect(-160, 0, 160, 120), leftImg),
+                                                                  qMakePair(QRect(0, 0, 160, 80), rightImg)}, 160, 60);
+        QCOMPARE(halved.size(), QSize(160, 60));
+        QCOMPARE(halved.pixelColor(120, 20), QColor(Qt::blue));
+        QVERIFY(CameraSender::previewOf({}).isEmpty());
+        QVERIFY(CameraSender::previewOf({qMakePair(QRect(0, 0, 10, 10), QImage())}).isEmpty());
+
+        const QString previewUrl = CameraSender::previewOf({qMakePair(QRect(0, 0, 320, 120), stitched)});
         QVERIFY(previewUrl.startsWith(QStringLiteral("data:image/jpeg;base64,")));
         const QByteArray jpgBytes = QByteArray::fromBase64(previewUrl.mid(23).toLatin1());
         const QImage decodedThumb = QImage::fromData(jpgBytes, "JPEG");

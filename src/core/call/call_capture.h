@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QImage>
 #include <QJsonObject>
 #include <QList>
 #include <QObject>
@@ -87,6 +88,7 @@ private:
     CameraSender* sender();
     void applyScreenShareTarget(const QString& targetId);
     void syncScreenSourceViews();
+    void loadPreviews(QList<ScreenSourceDesc> screens, const QList<QPair<QRect, QImage>>& shots);
 
     Link m_link;
     CameraSender* m_sender{nullptr};
@@ -98,6 +100,7 @@ private:
     bool m_screenShareOn{false};
     bool m_screenSharePending{false};
     bool m_screenPickerOpen{false};
+    quint64 m_previewRun{0};
     QVariantList m_screenSources;
     QList<CallScreenSourceView*> m_screenViews;
 };

@@ -1,9 +1,11 @@
 #include "call_capture.h"
 
+#include <QCoreApplication>
 #include <QGuiApplication>
 #include <QPixmap>
 #include <QScreen>
 #include <QStandardPaths>
+#include <QThreadPool>
 
 #include <utility>
 
@@ -256,26 +258,34 @@ void CallCapture::requestScreenShare() {
 
     QScreen* primary = QGuiApplication::primaryScreen();
     QList<ScreenSourceDesc> descs;
-    QList<QPair<QRect, QImage>> stitchParts;
+    CameraSender::ScreenParts shots;
     descs.reserve(screens.size());
     for (QScreen* s : screens) {
         if (!s) continue;
-        QString preview;
-        if (!isWayland) {
-            const QPixmap pix = s->grabWindow(0);
-            if (!pix.isNull()) {
-                const QImage img = pix.toImage();
-                preview = CameraSender::encodePreviewDataUrl(img);
-                stitchParts.append(qMakePair(s->geometry(), img));
-            }
-        }
-        descs.append(ScreenSourceDesc{s->name(), s->geometry(), s == primary, preview});
+        if (!isWayland) shots.append(qMakePair(s->geometry(), s->grabWindow(0).toImage()));
+        descs.append(ScreenSourceDesc{s->name(), s->geometry(), s == primary, QString()});
     }
-    const QString allPreview = isWayland ? QString() : CameraSender::encodePreviewDataUrl(CameraSender::stitchScreenCaptures(stitchParts));
-    m_screenSources = buildScreenSourcesFromDescriptors(descs, allPreview);
+    m_screenSources = buildScreenSourcesFromDescriptors(descs, QString());
     emit screenSourcesChanged();
     m_screenPickerOpen = true;
     emit screenPickerChanged();
+    if (!shots.isEmpty()) loadPreviews(descs, shots);
+}
+
+void CallCapture::loadPreviews(QList<ScreenSourceDesc> screens, const QList<QPair<QRect, QImage>>& shots) {
+    const quint64 run = ++m_previewRun;
+    const QPointer<CallCapture> self(this);
+    QThreadPool::globalInstance()->start([self, run, screens = std::move(screens), shots]() mutable {
+        for (qsizetype i = 0; i < screens.size(); ++i) screens[i].preview = CameraSender::previewOf({shots.at(i)});
+        const QString all = CameraSender::previewOf(shots);
+        QObject* app = QCoreApplication::instance();
+        if (!app) return;
+        QMetaObject::invokeMethod(app, [self, run, screens, all]() {
+            if (!self || run != self->m_previewRun || !self->m_screenPickerOpen) return;
+            self->m_screenSources = buildScreenSourcesFromDescriptors(screens, all);
+            emit self->screenSourcesChanged();
+        }, Qt::QueuedConnection);
+    });
 }
 
 void CallCapture::startScreenShareTarget(const QString& targetId) {

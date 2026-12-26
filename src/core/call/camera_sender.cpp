@@ -47,29 +47,6 @@ QSize screenEncodeSize(const QSize& source, int maxSide, int maxShort) {
                  qMax(16, int(std::lround(source.height() * scale)) & ~1));
 }
 
-QImage composeScreenCapture(const QList<QPair<QRect, QImage>>& parts, int maxSide, int maxShort) {
-    QRect bounds;
-    for (const auto& part : parts) {
-        if (!part.first.isEmpty() && !part.second.isNull()) bounds = bounds.united(part.first);
-    }
-    if (bounds.isEmpty()) return {};
-
-    const QSize target = screenEncodeSize(bounds.size(), maxSide, maxShort);
-    QImage canvas(target, QImage::Format_RGB32);
-    canvas.fill(Qt::black);
-    const qreal sx = qreal(target.width()) / bounds.width();
-    const qreal sy = qreal(target.height()) / bounds.height();
-    QPainter painter(&canvas);
-    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-    for (const auto& part : parts) {
-        if (part.first.isEmpty() || part.second.isNull()) continue;
-        const QRectF dst((part.first.left() - bounds.left()) * sx, (part.first.top() - bounds.top()) * sy,
-                         part.first.width() * sx, part.first.height() * sy);
-        painter.drawImage(dst, part.second);
-    }
-    return canvas;
-}
-
 QVideoFrame previewFrameFor(const QImage& img) {
     if (img.isNull()) return {};
     constexpr int kPreviewMaxSide = 640;
@@ -126,24 +103,31 @@ bool CameraSender::screenAvailable() {
     return QGuiApplication::primaryScreen() != nullptr || PortalScreenCast::available();
 }
 
-QImage CameraSender::stitchScreenCaptures(const QList<QPair<QRect, QImage>>& parts) {
+QImage CameraSender::stitchScreenCaptures(const ScreenParts& parts, int maxSide, int maxShort) {
     QRect bounds;
     for (const auto& part : parts) {
-        if (!part.first.isEmpty() && !part.second.isNull()) {
-            bounds = bounds.united(part.first);
-        }
+        if (!part.first.isEmpty() && !part.second.isNull()) bounds = bounds.united(part.first);
     }
     if (bounds.isEmpty()) return {};
 
-    QImage canvas(bounds.size(), QImage::Format_RGB32);
+    const QSize target = screenEncodeSize(bounds.size(), maxSide, maxShort);
+    QImage canvas(target, QImage::Format_RGB32);
     canvas.fill(Qt::black);
+    const qreal sx = qreal(target.width()) / bounds.width();
+    const qreal sy = qreal(target.height()) / bounds.height();
     QPainter painter(&canvas);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
     for (const auto& part : parts) {
         if (part.first.isEmpty() || part.second.isNull()) continue;
-        const QRect dst(part.first.topLeft() - bounds.topLeft(), part.first.size());
+        const QRectF dst((part.first.left() - bounds.left()) * sx, (part.first.top() - bounds.top()) * sy,
+                         part.first.width() * sx, part.first.height() * sy);
         painter.drawImage(dst, part.second);
     }
     return canvas;
+}
+
+QString CameraSender::previewOf(const ScreenParts& parts) {
+    return encodePreviewDataUrl(stitchScreenCaptures(parts, 640, 360));
 }
 
 bool CameraSender::frameDue(qint64 nowMs, qint64 dueMs, int fps) {
@@ -213,6 +197,8 @@ void CameraSender::stopEncodeThread() {
     m_encodeBusy.store(false);
     m_previewBusy.store(false);
     m_grabDecoding = false;
+    m_composing = false;
+    ++m_captureRun;
 }
 
 bool CameraSender::start(QString* error) {
@@ -406,9 +392,10 @@ void CameraSender::startWaylandGrab() {
             return;
         }
         m_grabDecoding = true;
-        QMetaObject::invokeMethod(m_encodeWorker, [this, ppm, stdoutBytes, outFile, tool]() {
+        QMetaObject::invokeMethod(m_encodeWorker, [this, ppm, stdoutBytes, outFile, tool, run = m_captureRun]() {
             const QImage captured = decodeGrabOutput(ppm, stdoutBytes, outFile);
-            QMetaObject::invokeMethod(this, [this, captured, tool]() {
+            QMetaObject::invokeMethod(this, [this, captured, tool, run]() {
+                if (run != m_captureRun) return;
                 m_grabDecoding = false;
                 if (captured.isNull()) {
                     qWarning().noquote() << "screen capture" << tool << "produced no image";
@@ -433,50 +420,42 @@ void CameraSender::startWaylandGrab() {
     proc->start(tool, args);
 }
 
-QImage CameraSender::grabDesktopOrWindow() {
-    QScreen* scr = QGuiApplication::primaryScreen();
-    const bool isWayland = QGuiApplication::platformName().contains(QLatin1String("wayland"));
-    if (scr && !isWayland) {
-        int maxSide = 0;
-        int maxShort = 0;
-        {
-            QMutexLocker lock(&m_stateMutex);
-            maxSide = m_screenMaxSide;
-            maxShort = m_screenMaxShort;
-        }
-        if (m_screenTarget == QLatin1String("all")) {
-            QList<QPair<QRect, QImage>> parts;
-            for (QScreen* s : QGuiApplication::screens()) {
-                if (!s) continue;
-                const QPixmap pix = s->grabWindow(0);
-                if (!pix.isNull()) parts.append(qMakePair(s->geometry(), pix.toImage()));
-            }
-            const QImage composed = composeScreenCapture(parts, maxSide, maxShort);
-            if (!composed.isNull()) return composed;
-        } else if (m_screenTarget.startsWith(QLatin1String("screen:"))) {
-            bool okIdx = false;
-            const int idx = m_screenTarget.mid(7).toInt(&okIdx);
-            const QList<QScreen*> screens = QGuiApplication::screens();
-            QScreen* target = (okIdx && idx >= 0 && idx < screens.size()) ? screens.at(idx) : scr;
-            if (target) {
-                const QPixmap pix = target->grabWindow(0);
-                if (!pix.isNull()) {
-                    const QImage composed = composeScreenCapture({qMakePair(target->geometry(), pix.toImage())}, maxSide, maxShort);
-                    if (!composed.isNull()) return composed;
-                }
-            }
-        }
-        const QPixmap pix = scr->grabWindow(0);
-        if (!pix.isNull()) {
-            const QImage composed = composeScreenCapture({qMakePair(scr->geometry(), pix.toImage())}, maxSide, maxShort);
-            if (!composed.isNull()) return composed;
-        }
+CameraSender::ScreenParts CameraSender::grabScreens() const {
+    const auto shotOf = [](QScreen* screen) {
+        const QPixmap pix = screen ? screen->grabWindow(0) : QPixmap();
+        return pix.isNull() ? ScreenParts() : ScreenParts{qMakePair(screen->geometry(), pix.toImage())};
+    };
+    const QList<QScreen*> screens = QGuiApplication::screens();
+    ScreenParts parts;
+    if (m_screenTarget == QLatin1String("all")) {
+        for (QScreen* screen : screens) parts += shotOf(screen);
+    } else if (m_screenTarget.startsWith(QLatin1String("screen:"))) {
+        bool known = false;
+        const int index = m_screenTarget.mid(7).toInt(&known);
+        if (known && index >= 0 && index < screens.size()) parts = shotOf(screens.at(index));
     }
-    if (isWayland || m_lastCapturedDesktop.isNull()) {
-        startWaylandGrab();
-        if (!m_lastCapturedDesktop.isNull()) return m_lastCapturedDesktop;
+    return parts.isEmpty() ? shotOf(QGuiApplication::primaryScreen()) : parts;
+}
+
+void CameraSender::composeOffThread(const ScreenParts& parts) {
+    int maxSide = 0;
+    int maxShort = 0;
+    {
+        QMutexLocker lock(&m_stateMutex);
+        maxSide = m_screenMaxSide;
+        maxShort = m_screenMaxShort;
     }
-    return {};
+    m_composing = true;
+    QMetaObject::invokeMethod(m_encodeWorker, [this, parts, maxSide, maxShort, run = m_captureRun]() {
+        const QImage composed = stitchScreenCaptures(parts, maxSide, maxShort);
+        const size_t signature = sampledImageSignature(composed);
+        QMetaObject::invokeMethod(this, [this, composed, signature, run]() {
+            if (run != m_captureRun) return;
+            m_composing = false;
+            if (composed.isNull()) shareToolCapture();
+            else shareCapture(composed, signature);
+        }, Qt::QueuedConnection);
+    }, Qt::QueuedConnection);
 }
 
 bool CameraSender::screenCaptureExhausted() const {
@@ -532,27 +511,33 @@ size_t CameraSender::sampledImageSignature(const QImage& img) {
 }
 
 void CameraSender::captureScreenFrame() {
-    if (m_encodeBusy.load()) return;
+    if (m_encodeBusy.load() || m_composing) return;
     if (!m_encodingEnabled.load() && (m_previewBusy.load() || !m_preview)) return;
-    QImage img = grabDesktopOrWindow();
-    if (img.isNull() && screenCaptureExhausted()) {
+    const bool wayland = QGuiApplication::platformName().contains(QLatin1String("wayland"));
+    const ScreenParts parts = wayland || !m_encodeWorker ? ScreenParts() : grabScreens();
+    if (parts.isEmpty()) shareToolCapture();
+    else composeOffThread(parts);
+}
+
+void CameraSender::shareToolCapture() {
+    startWaylandGrab();
+    if (m_lastCapturedDesktop.isNull() && screenCaptureExhausted()) {
         stop();
         emit failed(QStringLiteral("screen_capture_unavailable"));
         return;
     }
-    if (!img.isNull()) {
-        m_lastScreenImage = img;
-    } else {
-        img = m_lastScreenImage;
-    }
-    if (img.isNull()) return;
+    const QImage image = m_lastCapturedDesktop.isNull() ? m_lastScreenImage : m_lastCapturedDesktop;
+    if (!image.isNull()) shareCapture(image, sampledImageSignature(image));
+}
+
+void CameraSender::shareCapture(const QImage& image, size_t signature) {
+    m_lastScreenImage = image;
     constexpr qint64 kUnchangedRefreshMs = 600;
-    const size_t signature = sampledImageSignature(img);
     const bool recent = m_lastFrameMs >= 0 && m_clock.elapsed() - m_lastFrameMs < kUnchangedRefreshMs;
-    if (recent && (img.cacheKey() == m_lastDispatchedKey || signature == m_lastScreenSignature)) return;
-    m_lastDispatchedKey = img.cacheKey();
+    if (recent && (image.cacheKey() == m_lastDispatchedKey || signature == m_lastScreenSignature)) return;
+    m_lastDispatchedKey = image.cacheKey();
     m_lastScreenSignature = signature;
-    dispatchScreenImage(img);
+    dispatchScreenImage(image);
 }
 
 bool CameraSender::startScreen(QString* error) {

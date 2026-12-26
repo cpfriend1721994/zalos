@@ -57,7 +57,9 @@ public:
     bool running() const { return m_camera != nullptr; }
     void setScreenTarget(const QString& target) { m_screenTarget = target; }
 
-    static QImage stitchScreenCaptures(const QList<QPair<QRect, QImage>>& parts);
+    using ScreenParts = QList<QPair<QRect, QImage>>;
+    static QImage stitchScreenCaptures(const ScreenParts& parts, int maxSide = 0, int maxShort = 0);
+    static QString previewOf(const ScreenParts& parts);
     static int pickCameraFormat(const QList<CameraFormatChoice>& formats, bool wantBig);
     static bool frameDue(qint64 nowMs, qint64 dueMs, int fps);
     static qint64 nextFrameDue(qint64 nowMs, qint64 dueMs, int fps);
@@ -91,7 +93,10 @@ private:
     void stopEncodeThread();
     void stopLocalCapture();
     void stopPortalCast();
-    QImage grabDesktopOrWindow();
+    ScreenParts grabScreens() const;
+    void composeOffThread(const ScreenParts& parts);
+    void shareToolCapture();
+    void shareCapture(const QImage& image, size_t signature);
     void startWaylandGrab();
     bool screenCaptureExhausted() const;
     void captureScreenFrame();
@@ -118,6 +123,8 @@ private:
     int m_grabFailures{0};
     bool m_grabToolsInitialized{false};
     bool m_grabDecoding{false};
+    bool m_composing{false};
+    quint64 m_captureRun{0};
     std::atomic<bool> m_previewBusy{false};
     QImage m_lastCapturedDesktop;
     QImage m_lastScreenImage;
