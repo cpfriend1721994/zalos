@@ -4,8 +4,11 @@
 #include "text_block.h"
 
 #include <QColor>
+#include <QPointer>
 #include <QRectF>
 #include <QString>
+
+#include <array>
 
 namespace Zalos::Core::Paint {
 
@@ -54,7 +57,21 @@ class MessageRowItem : public DrawnItem {
     Q_PROPERTY(QRectF footerBox READ footerBox NOTIFY layoutChanged FINAL)
     Q_PROPERTY(qreal actionsTop READ actionsTop NOTIFY layoutChanged FINAL)
     Q_PROPERTY(qreal timeWidth READ timeWidth NOTIFY layoutChanged FINAL)
-    Q_PROPERTY(bool longBody READ longBody NOTIFY textChanged FINAL)
+    Q_PROPERTY(bool longBody READ longBody NOTIFY layoutChanged FINAL)
+    Q_PROPERTY(bool framed READ framed WRITE setFramed NOTIFY framedChanged FINAL)
+    Q_PROPERTY(bool bubbleHidden READ bubbleHidden WRITE setBubbleHidden NOTIFY bubbleHiddenChanged FINAL)
+    Q_PROPERTY(bool bareBody READ bareBody WRITE setBareBody NOTIFY bareBodyChanged FINAL)
+    Q_PROPERTY(bool underMedia READ underMedia WRITE setUnderMedia NOTIFY underMediaChanged FINAL)
+    Q_PROPERTY(bool textShown READ textShown WRITE setTextShown NOTIFY textShownChanged FINAL)
+    Q_PROPERTY(bool dimmed READ dimmed WRITE setDimmed NOTIFY dimmedChanged FINAL)
+    Q_PROPERTY(QQuickItem* unreadPart READ unreadPart WRITE setUnreadPart NOTIFY partsChanged FINAL)
+    Q_PROPERTY(QQuickItem* headPart READ headPart WRITE setHeadPart NOTIFY partsChanged FINAL)
+    Q_PROPERTY(QQuickItem* mediaPart READ mediaPart WRITE setMediaPart NOTIFY partsChanged FINAL)
+    Q_PROPERTY(QQuickItem* bodyPart READ bodyPart WRITE setBodyPart NOTIFY partsChanged FINAL)
+    Q_PROPERTY(QQuickItem* notePart READ notePart WRITE setNotePart NOTIFY partsChanged FINAL)
+    Q_PROPERTY(QQuickItem* plainPart READ plainPart WRITE setPlainPart NOTIFY partsChanged FINAL)
+    Q_PROPERTY(QRectF contentBox READ contentBox NOTIFY layoutChanged FINAL)
+    Q_PROPERTY(qreal partOpacity READ partOpacity NOTIFY partOpacityChanged FINAL)
     Q_PROPERTY(bool timeHovered READ timeHovered NOTIFY timeHoveredChanged FINAL)
 
 public:
@@ -70,6 +87,13 @@ public:
         QRectF quoteText;
         QRectF text;
         QRectF footer;
+        QRectF unread;
+        QRectF head;
+        QRectF media;
+        QRectF body;
+        QRectF note;
+        QRectF plain;
+        QRectF content;
         qreal actionsTop{0.0};
         qreal height{0.0};
     };
@@ -152,7 +176,35 @@ public:
     qreal contentOpacity() const { return m_contentOpacity; }
     void setContentOpacity(qreal value) { move(m_contentOpacity, value, &MessageRowItem::contentOpacityChanged); }
 
+    bool framed() const { return m_framed; }
+    void setFramed(bool value) { assign(m_framed, value, &MessageRowItem::framedChanged); }
+    bool bubbleHidden() const { return m_bubbleHidden; }
+    void setBubbleHidden(bool value) { assign(m_bubbleHidden, value, &MessageRowItem::bubbleHiddenChanged); }
+    bool bareBody() const { return m_bareBody; }
+    void setBareBody(bool value) { assign(m_bareBody, value, &MessageRowItem::bareBodyChanged); }
+    bool underMedia() const { return m_underMedia; }
+    void setUnderMedia(bool value) { assign(m_underMedia, value, &MessageRowItem::underMediaChanged); }
+    bool textShown() const { return m_textShown; }
+    void setTextShown(bool value) { assign(m_textShown, value, &MessageRowItem::textShownChanged); }
+    bool dimmed() const { return m_dimmed; }
+    void setDimmed(bool value);
+
+    QQuickItem* unreadPart() const { return m_hosted[UnreadPart].data(); }
+    void setUnreadPart(QQuickItem* item) { host(UnreadPart, item); }
+    QQuickItem* headPart() const { return m_hosted[HeadPart].data(); }
+    void setHeadPart(QQuickItem* item) { host(HeadPart, item); }
+    QQuickItem* mediaPart() const { return m_hosted[MediaPart].data(); }
+    void setMediaPart(QQuickItem* item) { host(MediaPart, item); }
+    QQuickItem* bodyPart() const { return m_hosted[BodyPart].data(); }
+    void setBodyPart(QQuickItem* item) { host(BodyPart, item); }
+    QQuickItem* notePart() const { return m_hosted[NotePart].data(); }
+    void setNotePart(QQuickItem* item) { host(NotePart, item); }
+    QQuickItem* plainPart() const { return m_hosted[PlainPart].data(); }
+    void setPlainPart(QQuickItem* item) { host(PlainPart, item); }
+
     qreal contentHeight() const { return m_parts.height; }
+    QRectF contentBox() const { return m_parts.content; }
+    qreal partOpacity() const { return m_contentOpacity * m_dim.value(); }
     QRectF bubbleBox() const { return m_parts.bubble; }
     QRectF textBox() const { return m_parts.text; }
     QRectF footerBox() const { return m_parts.footer; }
@@ -199,6 +251,14 @@ signals:
     void contentHeightChanged();
     void layoutChanged();
     void timeHoveredChanged();
+    void framedChanged();
+    void bubbleHiddenChanged();
+    void bareBodyChanged();
+    void underMediaChanged();
+    void textShownChanged();
+    void dimmedChanged();
+    void partsChanged();
+    void partOpacityChanged();
     void authorClicked();
     void quoteClicked();
     void linkClicked(const QString& link);
@@ -208,6 +268,8 @@ protected:
     bool ready() const override { return isComponentComplete() && (m_drawn || m_wasDrawn); }
     void measure() override;
     void repaint() override;
+    bool animating() const override { return m_dim.running(); }
+    void frame() override;
     void hoverEnterEvent(QHoverEvent* event) override;
     void hoverMoveEvent(QHoverEvent* event) override;
     void hoverLeaveEvent(QHoverEvent* event) override;
@@ -221,8 +283,19 @@ protected:
 private:
     void move(qreal& field, qreal value, void (MessageRowItem::*changed)());
 
+    enum HostedPart : quint8 { UnreadPart, HeadPart, MediaPart, BodyPart, NotePart, PlainPart, HostedCount };
+
+    void host(HostedPart part, QQuickItem* item);
+    void hostedChanged();
+    QQuickItem* loaded(HostedPart part) const;
+    QSizeF hostedSize(HostedPart part) const;
+    void settle();
+    void widenHosted();
+    void placeHosted();
+    bool drawsText() const { return m_textShown && !longBody(); }
     void prepareText();
     Parts arrange();
+    void arrangeBubble(Parts& parts, qreal top);
     void placeAvatar();
     void trackHover(const QPointF& position);
     void setZone(Zone zone);
@@ -248,6 +321,16 @@ private:
     QString m_quoteDisplayText;
     QString m_reaction;
     int m_jumboEmojiSize{0};
+    std::array<QPointer<QQuickItem>, HostedCount> m_hosted;
+    Tween m_dim{Tween::Curve::Linear, 1.0};
+    bool m_framed{true};
+    bool m_bubbleHidden{false};
+    bool m_bareBody{false};
+    bool m_underMedia{false};
+    bool m_textShown{true};
+    bool m_dimmed{false};
+    bool m_settling{false};
+    bool m_settleAgain{false};
     bool m_drawn{false};
     bool m_authorRight{false};
     bool m_hasRichMarkup{false};

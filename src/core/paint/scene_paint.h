@@ -20,6 +20,7 @@ struct BoxStyle {
     qreal radius{0.0};
     QColor border{Qt::transparent};
     qreal borderWidth{0.0};
+    bool squareTop{false};
 };
 
 class TextLine {

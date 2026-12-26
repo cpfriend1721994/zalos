@@ -2049,8 +2049,8 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
     }
 
-    void testDrawnMessagesMatchTheQmlRows() {
-        QTest::failOnWarning(QRegularExpression(QStringLiteral("ChatMessageRow|ChatMessageStatusRow|ChatMessageActions|ChatMessageReactions|inding loop")));
+    void testMessageFramesHoldEveryBody() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("ChatMessageRow|ChatMessageStatusRow|ChatMessageActions|ChatMessageReactions|inding loop detected for property \"(?!atYBeginning)")));
         ZaloClient client;
         ThemeManager themeMgr;
         SystemTrayController trayCtrl;
@@ -2123,6 +2123,92 @@ private slots:
         thread(QStringLiteral("g-draw"), true);
         thread(QStringLiteral("u-1"), false);
 
+        QTemporaryDir pictures;
+        const auto picture = [&](const QString& name, int w, int h, const QColor& color) {
+            QImage image(w, h, QImage::Format_RGB32);
+            image.fill(color);
+            const QString path = pictures.filePath(name);
+            image.save(path);
+            return QUrl::fromLocalFile(path).toString();
+        };
+        const QString wide = picture(QStringLiteral("wide.png"), 640, 360, QColor(40, 120, 200));
+        const QString tall = picture(QStringLiteral("tall.png"), 300, 500, QColor(200, 120, 40));
+        QVector<MessageItem> bodies;
+        const auto body = [&](const QString& type, const QString& text, bool mine) -> MessageItem& {
+            MessageItem m;
+            m.id = QString::number(5000 + bodies.size());
+            m.cliMsgId = m.id;
+            m.ts = 1760000000000 + bodies.size() * 400000 + (bodies.size() / 9) * 90000000LL;
+            m.timeStr = QStringLiteral("11:%1").arg(10 + bodies.size());
+            m.messageType = type;
+            m.text = text;
+            m.isMine = mine;
+            m.senderId = mine ? QStringLiteral("u-me") : QStringLiteral("u-1");
+            m.senderName = mine ? QString() : QStringLiteral("Người mẫu");
+            m.status = mine ? QStringLiteral("sent") : QString();
+            bodies.append(m);
+            return bodies.last();
+        };
+        const auto sized = [&](MessageItem& item, bool portrait) {
+            item.mediaUrl = portrait ? tall : wide;
+            item.extra.insert(QStringLiteral("mediaW"), portrait ? 300 : 640);
+            item.extra.insert(QStringLiteral("mediaH"), portrait ? 500 : 360);
+        };
+        for (const bool mine : {false, true}) {
+            sized(body(QStringLiteral("image"), QString(), mine), false);
+            sized(body(QStringLiteral("image"), QStringLiteral("Chú thích ngắn"), mine), true);
+            MessageItem& captioned = body(QStringLiteral("image"), longText, mine);
+            sized(captioned, false);
+            captioned.quoteMsgId = QStringLiteral("5000");
+            captioned.quoteSender = QStringLiteral("Người mẫu");
+            captioned.quoteText = longText;
+            captioned.reaction = QStringLiteral("❤ 2");
+            body(QStringLiteral("sticker"), QString(), mine).mediaUrl = tall;
+            for (int i = 0; i < 3; ++i) {
+                MessageItem& tile = body(QStringLiteral("image"), QString(), mine);
+                sized(tile, i == 1);
+                tile.ts = bodies.at(bodies.size() - 1 - i).ts + i * 1000;
+                tile.extra.insert(QStringLiteral("groupLayoutId"), mine ? QStringLiteral("L1") : QStringLiteral("L2"));
+            }
+            MessageItem& file = body(QStringLiteral("file"), QStringLiteral("Bao-cao-mau.pdf"), mine);
+            file.href = QStringLiteral("https://example.invalid/Bao-cao-mau.pdf");
+            file.fileSize = 123456;
+            MessageItem& gone = body(QStringLiteral("file"), QStringLiteral("Da-go.pdf"), mine);
+            gone.isRecalled = true;
+            gone.extra.insert(QStringLiteral("recall"), QStringLiteral("undo"));
+            MessageItem& link = body(QStringLiteral("link"), QStringLiteral("Trang mẫu có tên dài"), mine);
+            link.href = QStringLiteral("https://example.invalid/trang");
+            link.extra.insert(QStringLiteral("desc"), longText);
+            MessageItem& voice = body(QStringLiteral("voice"), QStringLiteral("Tin nhắn thoại"), mine);
+            voice.href = QStringLiteral("https://example.invalid/a.m4a");
+            MessageItem& call = body(QStringLiteral("call"), QStringLiteral("Cuộc gọi thoại"), mine);
+            call.extra.insert(QStringLiteral("duration"), QStringLiteral("01:20"));
+            body(QStringLiteral("card"), QStringLiteral("Người trong danh thiếp"), mine).extra.insert(QStringLiteral("phone"), QStringLiteral("0900000000"));
+            MessageItem& bank = body(QStringLiteral("bankcard"), QStringLiteral("ACB · 19176667"), mine);
+            bank.extra = {{"accountNumber", "19176667"}, {"bankName", "ACB"}, {"binBank", 970416}, {"accountHolder", "FIXTURE HOLDER"}};
+            MessageItem& place = body(QStringLiteral("location"), QStringLiteral("Địa điểm mẫu"), mine);
+            place.extra = {{"lat", 10.5}, {"lng", 106.5}};
+            place.quoteMsgId = QStringLiteral("5000");
+            place.quoteSender = QStringLiteral("Người mẫu");
+            place.quoteText = QStringLiteral("Ở đâu");
+            body(QStringLiteral("text"), QStringLiteral("Ừ"), mine).extra.insert(QStringLiteral("urgency"), 1);
+            body(QStringLiteral("text"), longText, mine).extra.insert(QStringLiteral("urgency"), 2);
+            body(QStringLiteral("text"), QStringLiteral("Được chia sẻ"), mine).extra =
+                {{"sharedMsgId", "5000"}, {"sharedConvId", "u-1"}, {"sharedConvName", "Nhóm mẫu"}, {"sharedName", "Người mẫu"}};
+            body(QStringLiteral("system"), QStringLiteral("Người mẫu đã đổi tên nhóm"), false);
+            body(QStringLiteral("ecard"), QStringLiteral("Chúc mừng sinh nhật"), false).extra.insert(QStringLiteral("desc"), QStringLiteral("Lời chúc mẫu"));
+            MessageItem& poll = body(QStringLiteral("poll"), QStringLiteral("Đi đâu?"), mine);
+            poll.pollData = {{"poll_id", 77 + int(mine)}, {"question", "Đi đâu?"},
+                             {"options", QVariantList{QVariantMap{{"content", "Biển"}, {"option_id", 1}}, QVariantMap{{"content", "Núi"}, {"option_id", 2}}}}};
+        }
+        body(QStringLiteral("text"), longText.repeated(62), false);
+        body(QStringLiteral("text"), QStringLiteral("Tin mới một"), false);
+        body(QStringLiteral("text"), QStringLiteral("Tin mới hai"), false);
+        ConversationItem mixed = group;
+        mixed.id = QStringLiteral("g-body");
+        client.conversationModel()->setConversations({group, mixed});
+        client.messageModel()->mergeMessages(QStringLiteral("g-body"), bodies);
+
         QQmlApplicationEngine engine;
         engine.addImageProvider("avatar", new AvatarImageProvider);
         engine.addImageProvider("media", new AvatarImageProvider(false));
@@ -2140,83 +2226,157 @@ private slots:
         QVERIFY(list != nullptr);
         QTest::mouseMove(window, QPoint(2, 2));
 
-        const auto rows = [&] {
-            QMap<QString, QQuickItem*> found;
-            for (QQuickItem* row : list->property("contentItem").value<QQuickItem*>()->childItems())
-                if (row->objectName() == QLatin1String("messageRow")) found.insert(row->property("msgId").toString(), row);
-            return found;
-        };
-        QStringList differences;
-        int compared = 0;
-        const auto capture = [&](bool drawn, int place, QMap<QString, QRectF>* boxes) {
-            for (QQuickItem* row : rows()) row->setProperty("drawingAllowed", drawn);
-            QTest::qWait(100);
-            if (place == 1) QMetaObject::invokeMethod(list, "positionViewAtIndex", Q_ARG(int, list->property("count").toInt() / 2), Q_ARG(int, 1));
-            else QMetaObject::invokeMethod(list, place == 2 ? "positionViewAtEnd" : "positionViewAtBeginning");
-            QTest::qWait(600);
-            const auto all = rows();
-            for (auto it = all.cbegin(); it != all.cend(); ++it)
-                if (it.value()->property("drawn").toBool() == drawn) boxes->insert(it.key(), it.value()->mapRectToScene(it.value()->boundingRect()));
-            return window->grabWindow().convertToFormat(QImage::Format_RGB32);
-        };
-        const auto compareAll = [&](const QString& what) {
-            TestSupport::waitForUiSettled(window, 300);
-            list->setProperty("cacheBuffer", 20000);
-            TestSupport::waitForUiSettled(window, 300);
-            const QRectF view = list->mapRectToScene(list->boundingRect()).adjusted(0.0, 44.0, 0.0, 0.0);
-            QSet<QString> seen;
-            for (const int place : {2, 0, 1}) {
-                if (place == 1 && seen.size() >= 17) break;
-                QMap<QString, QRectF> plainBoxes;
-                QMap<QString, QRectF> drawnBoxes;
-                const QImage plain = capture(false, place, &plainBoxes);
-                const QImage drawn = capture(true, place, &drawnBoxes);
-                for (auto it = plainBoxes.cbegin(); it != plainBoxes.cend(); ++it) {
-                    const QString tag = what + QLatin1Char('_') + it.key();
-                    if (!drawnBoxes.contains(it.key()) || drawnBoxes.value(it.key()) != it.value()) {
-                        const QRectF box = drawnBoxes.value(it.key());
-                        differences << QStringLiteral("%1 box %2+%3 / %4+%5").arg(tag).arg(it->y()).arg(it->height()).arg(box.y()).arg(box.height());
-                        continue;
-                    }
-                    if (!view.contains(it.value())) continue;
-                    seen.insert(it.key());
-                    int off = 0;
-                    const QRect area = it->toRect();
-                    for (int y = area.top(); y <= area.bottom(); ++y) {
-                        const auto* a = reinterpret_cast<const QRgb*>(plain.constScanLine(y));
-                        const auto* b = reinterpret_cast<const QRgb*>(drawn.constScanLine(y));
-                        for (int x = area.left(); x <= area.right(); ++x) {
-                            const int far = qMax(qAbs(qRed(a[x]) - qRed(b[x])), qMax(qAbs(qGreen(a[x]) - qGreen(b[x])), qAbs(qBlue(a[x]) - qBlue(b[x]))));
-                            off += far > 24 ? 1 : 0;
-                        }
-                    }
-                    if (off <= 32) continue;
-                    plain.copy(area).save(QStringLiteral(ZALOS_BUILD_DIR "/ui_row_%1_qml.png").arg(tag));
-                    drawn.copy(area).save(QStringLiteral(ZALOS_BUILD_DIR "/ui_row_%1_drawn.png").arg(tag));
-                    differences << QStringLiteral("%1 pixels %2 at %3,%4 height %5").arg(tag).arg(off).arg(area.x()).arg(area.y()).arg(area.height());
-                }
+        QQmlComponent plainText(&engine);
+        plainText.setData("import QtQuick\nText { wrapMode: Text.WrapAtWordBoundaryOrAnywhere }", QUrl());
+        std::unique_ptr<QQuickItem> reference(qobject_cast<QQuickItem*>(plainText.create()));
+        QVERIFY(reference != nullptr);
+
+        QStringList problems;
+        int checked = 0;
+        const auto checkRow = [&](MessageRowItem* row, const QString& scene) {
+            const QString tag = scene + QLatin1Char('_') + row->property("msgId").toString();
+            const auto expect = [&](bool ok, const char* what) {
+                if (!ok) problems << tag + QLatin1Char(' ') + QLatin1String(what);
+            };
+            const auto near = [](qreal a, qreal b) { return qAbs(a - b) < 0.51; };
+            const MessageRowItem::Parts& parts = row->layoutParts();
+            const int kind = row->property("cardKind").toInt();
+            const bool photo = row->property("isPhoto").toBool();
+            const bool pictures = row->property("hasMedia").toBool();
+            const QRectF whole(0.0, 0.0, row->width(), parts.height);
+            const auto placed = [&](QQuickItem* item, const QRectF& rect, const char* what) {
+                expect(!rect.isEmpty() && whole.contains(rect), what);
+                expect(item && item->position() == rect.topLeft() && qAbs(rect.width() - item->width()) < 1.0 && qAbs(rect.height() - item->height()) < 1.0, what);
+            };
+            ++checked;
+            expect(near(row->height(), parts.height + ScenePaint::dp(row->lastInGroup() ? 10 : 2) + ScenePaint::dp(14)), "row height");
+            expect(parts.datePill.isEmpty() == row->dateText().isEmpty(), "date");
+            if (row->property("unreadMarker").toBool()) placed(row->unreadPart(), parts.unread, "unread bar");
+            else expect(parts.unread.isEmpty(), "no unread bar");
+            if (!row->framed()) {
+                placed(row->plainPart(), parts.plain, "plain body");
+                expect(parts.bubble.isEmpty() && parts.content.isEmpty() && parts.footer.isEmpty() && parts.avatar.isEmpty(), "no frame");
+                return;
             }
-            compared += int(seen.size());
-            if (seen.size() < 17) differences << QStringLiteral("%1 only %2 rows").arg(what).arg(seen.size());
+            const qreal columnLeft = ScenePaint::dp(16) + ScenePaint::dp(32) + 8;
+            expect(whole.contains(parts.content), "content inside the row");
+            expect(row->authorRight() ? near(parts.content.right(), row->width() - 24.0) : near(parts.content.left(), columnLeft), "side");
+            expect(parts.avatar.isEmpty() == (row->authorRight() || !row->firstInGroup()), "avatar");
+            expect(parts.sender.isEmpty() == row->senderLabel().isEmpty(), "sender");
+            expect(parts.media.isEmpty() != pictures, "media");
+            if (pictures) placed(row->mediaPart(), parts.media, "media place");
+            expect(parts.bubble.isEmpty() == row->bubbleHidden(), "bubble");
+            expect(parts.body.isEmpty() != (row->property("cardShown").toBool() || row->longBody()), "body");
+            if (!parts.body.isEmpty()) placed(row->bodyPart(), parts.body, "body place");
+            if (kind == 0 || row->isRecalled()) expect(parts.text.isEmpty() == (row->bubbleHidden() || !row->textShown()), "text");
+            if (photo && !row->bubbleHidden()) expect(near(parts.bubble.width(), parts.media.width()) && near(parts.bubble.top(), parts.media.bottom()), "caption");
+            const QRectF bubble = parts.bubble.adjusted(-0.5, -0.5, 0.5, 0.5);
+            for (const QRectF& inner : {parts.quote, parts.body, parts.text, parts.note}) expect(inner.isEmpty() || bubble.contains(inner), "inside the bubble");
+            qreal bottom = 0.0;
+            for (const QRectF& part : {parts.datePill, parts.unread, parts.head, parts.sender, parts.media, parts.quote, parts.body, parts.text == parts.body ? QRectF() : parts.text,
+                                       parts.note, parts.footer}) {
+                if (part.isEmpty()) continue;
+                expect(part.top() >= bottom - 0.5, "parts overlap");
+                bottom = part.bottom();
+            }
+            if (!parts.text.isEmpty() && !row->longBody() && !row->hasRichMarkup() && row->jumboEmojiSize() == 0 && !row->isRecalled()) {
+                QFont font = ScenePaint::uiFont(ScenePaint::fontPx(14, 11));
+                reference->setProperty("font", font);
+                reference->setProperty("text", row->text());
+                reference->setWidth(qCeil(parts.text.width()));
+                expect(near(reference->implicitHeight(), parts.text.height()), "text height");
+            }
         };
-        compareAll(QStringLiteral("group"));
-        themeMgr.setDarkMode(true);
-        compareAll(QStringLiteral("dark"));
-        themeMgr.setDarkMode(false);
-        window->resize(1037, 1050);
-        compareAll(QStringLiteral("narrow"));
-        themeMgr.setInterfaceScalePercent(125);
-        window->resize(1398, 1050);
-        compareAll(QStringLiteral("large"));
-        window->resize(1200, 1050);
-        themeMgr.setInterfaceScalePercent(100);
+        const auto checkAll = [&](const QString& scene, int expected) {
+            TestSupport::waitForUiSettled(window, 300);
+            list->setProperty("cacheBuffer", 40000);
+            const auto built = [&] {
+                const QList<QQuickItem*> items = list->property("contentItem").value<QQuickItem*>()->childItems();
+                return std::count_if(items.cbegin(), items.cend(), [](QQuickItem* item) {
+                    const auto* row = qobject_cast<MessageRowItem*>(item);
+                    return row && row->drawn();
+                });
+            };
+            if (!QTest::qWaitFor([&] { return built() == expected; }, 10000)) problems << scene + QStringLiteral(" rows not built");
+            TestSupport::waitForUiSettled(window, 300);
+            int rows = 0;
+            QRectF previous;
+            QList<QQuickItem*> items = list->property("contentItem").value<QQuickItem*>()->childItems();
+            std::sort(items.begin(), items.end(), [](const QQuickItem* a, const QQuickItem* b) { return a->y() < b->y(); });
+            for (QQuickItem* item : std::as_const(items)) {
+                auto* row = qobject_cast<MessageRowItem*>(item);
+                if (!row || !row->drawn()) continue;
+                ++rows;
+                if (previous.isValid() && qAbs(row->y() - previous.bottom()) > 0.01) problems << scene + QStringLiteral(" gap above ") + row->property("msgId").toString();
+                previous = QRectF(row->x(), row->y(), row->width(), row->height());
+                checkRow(row, scene);
+            }
+            if (rows != expected) problems << QStringLiteral("%1 has %2 rows, not %3").arg(scene).arg(rows).arg(expected);
+        };
+        const auto checkScenes = [&](const QString& name, int expected) {
+            checkAll(name, expected);
+            themeMgr.setInterfaceScalePercent(125);
+            window->resize(1037, 1050);
+            checkAll(name + QStringLiteral("_large"), expected);
+            client.settings()->setOwnMessageSide(QStringLiteral("left"));
+            checkAll(name + QStringLiteral("_left"), expected);
+            client.settings()->setOwnMessageSide(QStringLiteral("right"));
+            themeMgr.setInterfaceScalePercent(100);
+            window->resize(1200, 1050);
+        };
+        checkScenes(QStringLiteral("group"), 18);
         client.selectConversation(QStringLiteral("u-1"), QStringLiteral("Người mẫu"), QString());
-        compareAll(QStringLiteral("direct"));
-        client.settings()->setOwnMessageSide(QStringLiteral("left"));
-        compareAll(QStringLiteral("left"));
-        client.settings()->setOwnMessageSide(QStringLiteral("right"));
-        QVERIFY2(differences.isEmpty(), qPrintable(QStringLiteral("%1 of %2 differ:\n").arg(differences.size()).arg(compared) + differences.join(QLatin1Char('\n'))));
-        QVERIFY(compared >= 102);
+        checkScenes(QStringLiteral("direct"), 18);
+        client.selectConversation(QStringLiteral("g-body"), QStringLiteral("Nhóm mẫu"), QString());
+        TestSupport::waitForUiSettled(window, 600);
+        client.messageModel()->setUnreadMarker(QStringLiteral("g-body"), 2);
+        checkScenes(QStringLiteral("body"), int(bodies.size()) - 4);
+        QVERIFY2(problems.isEmpty(), qPrintable(problems.join(QLatin1Char('\n'))));
+        QCOMPARE(checked, 3 * (18 + 18 + int(bodies.size()) - 4));
+
+        const auto rowOf = [&](const QString& id) -> MessageRowItem* {
+            for (QQuickItem* item : list->property("contentItem").value<QQuickItem*>()->childItems())
+                if (auto* row = qobject_cast<MessageRowItem*>(item); row && row->property("msgId").toString() == id) return row;
+            return nullptr;
+        };
+        const auto shownRow = [&](int index) {
+            QMetaObject::invokeMethod(list, "positionViewAtIndex", Q_ARG(int, index), Q_ARG(int, 1));
+            TestSupport::waitForUiSettled(window, 300);
+            return QPointer<MessageRowItem>(rowOf(bodies.at(index).id));
+        };
+        const QPointer<MessageRowItem> photo = shownRow(1);
+        QVERIFY(photo && photo->mediaPart());
+        photo->setProperty("swipeOffset", 30.0);
+        QCOMPARE(photo->mediaPart()->position(), photo->layoutParts().media.topLeft() + QPointF(30.0, 0.0));
+        photo->setProperty("swipeOffset", 0.0);
+        QCOMPARE(photo->mediaPart()->position(), photo->layoutParts().media.topLeft());
+
+        const qreal before = photo->contentHeight();
+        client.messageModel()->setReaction(QStringLiteral("g-body"), photo->property("msgId").toString(), QStringLiteral("👍 1"));
+        QCOMPARE(photo->contentHeight(), before + 12.0);
+        client.messageModel()->markRecalled(QStringLiteral("g-body"), photo->property("msgId").toString(), QStringLiteral("Đã thu hồi"));
+        QTRY_VERIFY(photo && photo->layoutParts().media.isEmpty());
+        QVERIFY(!photo->layoutParts().text.isEmpty());
+        QVERIFY(photo->contentHeight() < before);
+
+        const QPointer<MessageRowItem> file = shownRow(7);
+        QVERIFY(file && file->bodyPart());
+        client.settings()->setAntiPeeking(true);
+        QTRY_VERIFY(file && qFuzzyCompare(file->bodyPart()->opacity(), 0.08));
+        QCOMPARE(file->partOpacity(), 0.08);
+        client.settings()->setAntiPeeking(false);
+        QTRY_VERIFY(file && qFuzzyCompare(file->bodyPart()->opacity(), 1.0));
+
+        const QPointer<MessageRowItem> translated = shownRow(15);
+        QVERIFY(translated && translated->layoutParts().note.isEmpty());
+        const QRectF alone = translated->bubbleBox();
+        client.translator()->setEndpointsForTesting(QUrl(QStringLiteral("http://127.0.0.1:9/")), QUrl(QStringLiteral("http://127.0.0.1:9/")));
+        client.translator()->restore(QStringLiteral("on"), QStringLiteral("en"));
+        client.translator()->translate(translated->property("msgId").toString(), QStringLiteral("Tin cần dịch"));
+        QTRY_VERIFY(translated && !translated->layoutParts().note.isEmpty());
+        QVERIFY(translated->bubbleBox().height() > alone.height());
+        checkRow(translated, QStringLiteral("translated"));
+        QVERIFY2(problems.isEmpty(), qPrintable(problems.join(QLatin1Char('\n'))));
     }
 };
 

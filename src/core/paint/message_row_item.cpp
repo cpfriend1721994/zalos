@@ -28,6 +28,11 @@ constexpr int kMineMargin = 24;
 constexpr int kQuoteMinWidth = 160;
 constexpr int kQuoteLines = 2;
 constexpr int kLongBody = 8000;
+constexpr int kUnreadTopMargin = 4;
+constexpr int kReactionHeight = 12;
+constexpr int kDimMs = 150;
+constexpr qreal kDimmed = 0.08;
+constexpr int kSettleRounds = 4;
 
 struct RowNode : QSGTransformNode {
     QSGTransformNode* shift{nullptr};
@@ -49,7 +54,7 @@ QMatrix4x4 offset(qreal x, qreal y) {
 MessageRowItem::MessageRowItem(QQuickItem* parent) : DrawnItem(parent) {}
 
 bool MessageRowItem::longBody() const {
-    return m_text.size() > kLongBody;
+    return !m_isRecalled && m_text.size() > kLongBody;
 }
 
 void MessageRowItem::repaint() {
@@ -61,52 +66,137 @@ void MessageRowItem::move(qreal& field, qreal value, void (MessageRowItem::*chan
     if (qFuzzyCompare(1.0 + field, 1.0 + value)) return;
     field = value;
     placeAvatar();
+    placeHosted();
     update();
     emit (this->*changed)();
+    if (&field == &m_contentOpacity) emit partOpacityChanged();
 }
 
 void MessageRowItem::measure() {
     m_wasDrawn = m_drawn;
     setAcceptHoverEvents(m_drawn);
     setAcceptedMouseButtons(m_drawn ? Qt::LeftButton | Qt::RightButton : Qt::NoButton);
-    const qreal oldHeight = m_parts.height;
     if (m_drawn) {
         prepareText();
-        m_parts = arrange();
     } else {
         setZone(Zone::None);
         m_body.clear();
         m_quote.clear();
-        m_parts = Parts();
     }
+    settle();
+}
+
+void MessageRowItem::settle() {
+    if (m_settling) {
+        m_settleAgain = true;
+        return;
+    }
+    const qreal oldHeight = m_parts.height;
+    m_settling = true;
+    for (int round = 0; round < kSettleRounds; ++round) {
+        m_settleAgain = false;
+        m_parts = m_drawn ? arrange() : Parts();
+        widenHosted();
+        if (!m_settleAgain) break;
+    }
+    m_settling = false;
     placeAvatar();
+    placeHosted();
     emit layoutChanged();
     if (!qFuzzyCompare(1.0 + oldHeight, 1.0 + m_parts.height)) emit contentHeightChanged();
+}
+
+void MessageRowItem::host(HostedPart part, QQuickItem* item) {
+    QPointer<QQuickItem>& slot = m_hosted[part];
+    if (slot == item) return;
+    if (slot) disconnect(slot, nullptr, this, nullptr);
+    slot = item;
+    if (item) {
+        connect(item, &QQuickItem::widthChanged, this, &MessageRowItem::hostedChanged);
+        connect(item, &QQuickItem::heightChanged, this, &MessageRowItem::hostedChanged);
+        connect(item, &QQuickItem::implicitWidthChanged, this, &MessageRowItem::hostedChanged);
+        connect(item, &QQuickItem::childrenChanged, this, &MessageRowItem::hostedChanged);
+        connect(item, &QObject::destroyed, this, &MessageRowItem::hostedChanged);
+    }
+    hostedChanged();
+    emit partsChanged();
+}
+
+void MessageRowItem::hostedChanged() {
+    if (!ready()) return;
+    settle();
+    repaint();
+}
+
+QQuickItem* MessageRowItem::loaded(HostedPart part) const {
+    QQuickItem* item = m_hosted[part];
+    return item && !item->childItems().isEmpty() && item->height() > 0.0 ? item : nullptr;
+}
+
+QSizeF MessageRowItem::hostedSize(HostedPart part) const {
+    const QQuickItem* item = loaded(part);
+    return item ? QSizeF(qCeil(item->width()), qCeil(item->height())) : QSizeF(0.0, 0.0);
+}
+
+void MessageRowItem::widenHosted() {
+    const auto widen = [this](HostedPart part, qreal wanted) {
+        if (QQuickItem* item = m_hosted[part]; item && wanted > 0.0) item->setWidth(wanted);
+    };
+    widen(UnreadPart, width());
+    widen(PlainPart, width());
+    widen(HeadPart, m_parts.head.width());
+    widen(NotePart, m_parts.note.width());
+}
+
+void MessageRowItem::placeHosted() {
+    const QPointF shift(m_shiftX, m_shiftY);
+    const auto put = [this](HostedPart part, const QPointF& position, qreal opacity) {
+        QQuickItem* item = loaded(part);
+        if (!item) return;
+        item->setPosition(position);
+        item->setOpacity(opacity);
+    };
+    put(UnreadPart, m_parts.unread.topLeft(), 1.0);
+    put(PlainPart, m_parts.plain.topLeft(), 1.0);
+    put(HeadPart, m_parts.head.topLeft() + shift, partOpacity());
+    put(MediaPart, m_parts.media.topLeft() + shift, partOpacity());
+    put(BodyPart, m_parts.body.topLeft() + shift, partOpacity());
+    put(NotePart, m_parts.note.topLeft() + shift, partOpacity());
+}
+
+void MessageRowItem::setDimmed(bool value) {
+    if (m_dimmed == value) return;
+    m_dimmed = value;
+    run(m_dim, value ? kDimmed : 1.0, kDimMs);
+    frame();
+    emit dimmedChanged();
+}
+
+void MessageRowItem::frame() {
+    placeHosted();
+    update();
+    emit partOpacityChanged();
 }
 
 void MessageRowItem::prepareText() {
     const int bodyPx = !m_isRecalled && m_jumboEmojiSize > 0 ? m_jumboEmojiSize : ScenePaint::fontPx(14, 11);
     QFont font = ScenePaint::uiFont(bodyPx);
     font.setItalic(m_isRecalled);
-    if (!m_isRecalled && m_hasRichMarkup) {
+    if (!drawsText()) {
+        m_body.clear();
+    } else if (!m_isRecalled && m_hasRichMarkup) {
         const auto* theme = ThemeManager::s_instance;
         const QString link = theme ? theme->uiLinkColorHex() : QStringLiteral("#0068ff");
         m_body.setRich(QStringLiteral("<style>a{color:%1;text-decoration:none}</style>").arg(link) + m_richText, font);
     } else {
         m_body.setPlain(m_isRecalled ? m_recallText : m_text, font);
     }
-    if (m_quoteShown) m_quote.setPlain(m_quoteDisplayText, smallFont(), kQuoteLines);
+    if (m_framed && m_quoteShown) m_quote.setPlain(m_quoteDisplayText, smallFont(), kQuoteLines);
     else m_quote.clear();
 }
 
 MessageRowItem::Parts MessageRowItem::arrange() {
     Parts parts;
-    const bool jumbo = m_jumboEmojiSize > 0;
-    const int padX = ScenePaint::dp(jumbo ? 4 : 12);
-    const int padY = ScenePaint::dp(jumbo ? 2 : 8);
-    const int spareX = ScenePaint::dp(jumbo ? 8 : 24);
-    const int spareY = ScenePaint::dp(jumbo ? 4 : 16);
-    const qreal innerMax = m_maxBubble - ScenePaint::dp(24);
     const int avatarSide = ScenePaint::dp(kAvatarSize);
     const qreal columnLeft = ScenePaint::dp(16) + avatarSide + kColumnSpacing;
     const qreal columnRight = width() - kMineMargin;
@@ -120,42 +210,41 @@ MessageRowItem::Parts MessageRowItem::arrange() {
         parts.datePill = QRectF(ScenePaint::centered(area, pill), pill);
         y = area.bottom() + kPartSpacing;
     }
+    if (const QSizeF unread = hostedSize(UnreadPart); unread.height() > 0.0) {
+        parts.unread = QRectF(0.0, y + kUnreadTopMargin, width(), unread.height());
+        y = parts.unread.bottom() + kPartSpacing;
+    }
+    if (!m_framed) {
+        const qreal plain = hostedSize(PlainPart).height();
+        if (plain > 0.0) parts.plain = QRectF(0.0, y, width(), plain);
+        parts.height = plain > 0.0 ? parts.plain.bottom() : qMax(0.0, y - kPartSpacing);
+        return parts;
+    }
+
     const qreal top = y;
     if (!m_authorRight && m_firstInGroup) parts.avatar = QRectF(ScenePaint::dp(16), top, avatarSide, avatarSide);
+    const qreal headHeight = hostedSize(HeadPart).height();
+    y += headHeight;
+    qreal senderHeight = 0.0;
     if (!m_senderLabel.isEmpty()) {
         const qreal widest = qMin(m_maxBubble, qMax<qreal>(ScenePaint::dp(120), width() * 0.7));
         const ScenePaint::TextLine line(m_senderLabel, smallFont(), widest);
         parts.sender = QRectF(columnLeft, y, line.width(), line.height());
-        y += line.height() + kPartSpacing;
+        senderHeight = line.height() + kPartSpacing;
+        y += senderHeight;
     }
-    parts.actionsTop = y + 2.0;
-
-    const qreal textNatural = qMin(m_body.naturalWidth(), innerMax);
-    qreal inner = textNatural;
-    qreal quoteSenderHeight = 0.0;
-    if (m_quoteShown) {
-        const ScenePaint::TextLine sender(m_quoteSender, smallFont(QFont::DemiBold));
-        quoteSenderHeight = sender.height();
-        const qreal wanted = qMin(qMax(sender.naturalWidth(), m_quote.naturalWidth()) + 18.0, innerMax);
-        inner = qMax(inner, qMax(wanted, qMin<qreal>(kQuoteMinWidth, innerMax)));
+    parts.actionsTop = top + senderHeight + 2.0;
+    if (const QSizeF media = hostedSize(MediaPart); !media.isEmpty()) {
+        parts.media = QRectF(QPointF(place(media.width()), y), media);
+        parts.content = parts.media;
+        y = parts.media.bottom();
     }
-    const qreal bubbleWidth = qRound(qMin(inner + spareX, m_maxBubble));
-    inner = bubbleWidth - spareX;
-    m_body.fit(qMin(textNatural, inner));
-    const qreal bubbleLeft = place(bubbleWidth);
-    qreal bodyTop = y + padY;
-    if (m_quoteShown) {
-        m_quote.fit(qMax<qreal>(0.0, inner - 18.0));
-        const qreal quoteHeight = quoteSenderHeight + 1.0 + m_quote.height() + 10.0;
-        parts.quote = QRectF(bubbleLeft + padX, bodyTop, inner, quoteHeight);
-        parts.quoteSender = QRectF(parts.quote.x() + 10.0, parts.quote.y() + 5.0, qMax<qreal>(0.0, inner - 18.0), quoteSenderHeight);
-        parts.quoteText = QRectF(parts.quoteSender.x(), parts.quoteSender.bottom() + 1.0, parts.quoteSender.width(), m_quote.height());
-        bodyTop += quoteHeight + ScenePaint::dp(4);
+    if (!m_bubbleHidden) {
+        arrangeBubble(parts, y);
+        parts.content = parts.media.isEmpty() ? parts.bubble : parts.media.united(parts.bubble);
+        y = parts.bubble.bottom();
     }
-    parts.text = QRectF(bubbleLeft + padX, bodyTop, qMin(textNatural, inner), m_body.height());
-    parts.bubble = QRectF(bubbleLeft, y, bubbleWidth, bodyTop - y - padY + m_body.height() + spareY);
-    y = parts.bubble.bottom();
-    if (!m_reaction.isEmpty()) y += 12.0;
+    if (!m_reaction.isEmpty()) y += kReactionHeight;
     m_footerMetrics = {};
     if (m_lastInGroup || m_showStatus) {
         m_footerMetrics = MessageFooterItem::metricsOf(m_footer);
@@ -163,8 +252,67 @@ MessageRowItem::Parts MessageRowItem::arrange() {
         parts.footer = QRectF(place(size.width()), y + kPartSpacing, size.width(), size.height());
         y = parts.footer.bottom();
     }
+    if (headHeight > 0.0) parts.head = QRectF(place(qFloor(m_maxBubble)), top, qFloor(m_maxBubble), headHeight);
     parts.height = m_authorRight ? y : qMax(y, top + avatarSide);
     return parts;
+}
+
+void MessageRowItem::arrangeBubble(Parts& parts, qreal top) {
+    const bool jumbo = m_jumboEmojiSize > 0;
+    const int padX = m_bareBody ? 0 : ScenePaint::dp(jumbo ? 4 : 12);
+    const int padY = m_bareBody ? 0 : ScenePaint::dp(m_underMedia ? 7 : (jumbo ? 2 : 8));
+    const int spareX = m_bareBody ? 0 : ScenePaint::dp(jumbo ? 8 : 24);
+    const int spareY = m_bareBody ? 0 : ScenePaint::dp(m_underMedia ? 17 : (jumbo ? 4 : 16));
+    const qreal innerMax = m_maxBubble - ScenePaint::dp(24);
+    const int gap = ScenePaint::dp(4);
+    const QSizeF body = hostedSize(BodyPart);
+    const qreal noteHeight = hostedSize(NotePart).height();
+
+    qreal textNatural = drawsText() ? qMin(m_body.naturalWidth(), innerMax) : 0.0;
+    qreal quoteSenderHeight = 0.0;
+    qreal inner = 0.0;
+    if (m_underMedia) {
+        inner = qMax<qreal>(0.0, parts.media.width() - spareX);
+        textNatural = qMin(textNatural, inner);
+    } else {
+        inner = qMax(textNatural, body.width());
+        if (noteHeight > 0.0) inner = qMax(inner, qMin(m_hosted[NotePart]->implicitWidth(), innerMax));
+    }
+    if (m_quoteShown) {
+        const ScenePaint::TextLine sender(m_quoteSender, smallFont(QFont::DemiBold));
+        quoteSenderHeight = sender.height();
+        const qreal wanted = qMin(qMax(sender.naturalWidth(), m_quote.naturalWidth()) + 18.0, innerMax);
+        if (!m_underMedia) inner = qMax(inner, qMax(wanted, qMin<qreal>(kQuoteMinWidth, innerMax)));
+    }
+    const qreal bubbleWidth = m_underMedia ? parts.media.width() : qRound(qMin(inner + spareX, m_maxBubble));
+    inner = qMax<qreal>(0.0, bubbleWidth - spareX);
+    const qreal bubbleLeft = m_authorRight ? width() - kMineMargin - bubbleWidth : ScenePaint::dp(16) + ScenePaint::dp(kAvatarSize) + kColumnSpacing;
+    const qreal left = bubbleLeft + padX;
+
+    const qreal first = top + padY;
+    qreal y = first;
+    const auto stack = [&](const QSizeF& size) {
+        if (y > first) y += gap;
+        const QRectF rect(QPointF(left, y), size);
+        y = rect.bottom();
+        return rect;
+    };
+    if (m_quoteShown) {
+        m_quote.fit(qMax<qreal>(0.0, inner - 18.0));
+        parts.quote = stack(QSizeF(inner, quoteSenderHeight + 1.0 + m_quote.height() + 10.0));
+        parts.quoteSender = QRectF(parts.quote.x() + 10.0, parts.quote.y() + 5.0, qMax<qreal>(0.0, inner - 18.0), quoteSenderHeight);
+        parts.quoteText = QRectF(parts.quoteSender.x(), parts.quoteSender.bottom() + 1.0, parts.quoteSender.width(), m_quote.height());
+    }
+    if (body.height() > 0.0) {
+        parts.body = stack(body);
+        if (longBody()) parts.text = parts.body;
+    }
+    if (drawsText()) {
+        m_body.fit(qMin(textNatural, inner));
+        parts.text = stack(QSizeF(qMin(textNatural, inner), m_body.height()));
+    }
+    if (noteHeight > 0.0) parts.note = stack(QSizeF(inner, noteHeight));
+    parts.bubble = QRectF(bubbleLeft, top, bubbleWidth, y - first + spareY);
 }
 
 void MessageRowItem::placeAvatar() {
@@ -294,13 +442,14 @@ void MessageRowItem::paintContent(QSGNode* parent, qreal dpr) const {
                             m_parts.sender.topLeft(), m_zone == Zone::Sender ? theme->accentColor() : theme->secondaryTextColor());
     }
     const bool jumbo = m_jumboEmojiSize > 0;
-    if (!jumbo || m_searchHit) {
-        const QColor fill = jumbo ? QColor(Qt::transparent) : (m_isMine ? theme->chatBubbleMine() : theme->chatBubbleTheir());
+    const bool clear = jumbo || m_bareBody;
+    if (!m_bubbleHidden && (!clear || m_searchHit)) {
+        const QColor fill = clear ? QColor(Qt::transparent) : (m_isMine ? theme->chatBubbleMine() : theme->chatBubbleTheir());
         ScenePaint::addBox(parent, window(), m_parts.bubble,
                            {.fill = fill, .radius = qreal(ScenePaint::dp(8)), .border = theme->accentColor(),
-                            .borderWidth = m_searchHit ? 2.0 : 0.0}, dpr);
+                            .borderWidth = m_searchHit ? 2.0 : 0.0, .squareTop = m_underMedia}, dpr);
     }
-    if (m_quoteShown) {
+    if (!m_parts.quote.isEmpty()) {
         const QRectF& card = m_parts.quote;
         ScenePaint::addBox(parent, window(), card,
                            {.fill = m_zone == Zone::Quote ? theme->selectedColor() : theme->hoverColor(), .radius = 4.0}, dpr);
@@ -311,7 +460,7 @@ void MessageRowItem::paintContent(QSGNode* parent, qreal dpr) const {
                             m_parts.quoteSender.topLeft(), theme->textColor());
         m_quote.paint(parent, window(), m_parts.quoteText.topLeft(), theme->secondaryTextColor(), theme->uiLinkColor());
     }
-    if (!m_bodyHidden) {
+    if (!m_bodyHidden && drawsText()) {
         m_body.paint(parent, window(), m_parts.text.topLeft(), m_isRecalled ? theme->secondaryTextColor() : theme->textColor(),
                      theme->uiLinkColor());
     }
@@ -332,7 +481,7 @@ QSGNode* MessageRowItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*)
         const qreal dpr = ScenePaint::pixelRatio(this);
         paintDate(root, dpr);
         root->fade = new QSGOpacityNode;
-        paintContent(root->fade, dpr);
+        if (m_framed) paintContent(root->fade, dpr);
         root->shift = new QSGTransformNode;
         root->shift->appendChildNode(root->fade);
         root->appendChildNode(root->shift);
@@ -340,7 +489,7 @@ QSGNode* MessageRowItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*)
     }
     const QMatrix4x4 moved = offset(m_shiftX, m_shiftY);
     if (root->shift->matrix() != moved) root->shift->setMatrix(moved);
-    root->fade->setOpacity(m_contentOpacity);
+    root->fade->setOpacity(partOpacity());
     return root;
 }
 

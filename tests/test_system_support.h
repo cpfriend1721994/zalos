@@ -41,6 +41,8 @@
 #include <QVideoFrame>
 #include <QVideoFrameFormat>
 #include "core/paint/avatar_item.h"
+#include "core/paint/message_row_item.h"
+#include "core/paint/scene_paint.h"
 #include "core/media/software_video_item.h"
 #include "core/media/video_frame_image.h"
 #include "core/call/portal_screen_cast.h"

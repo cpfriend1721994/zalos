@@ -9,6 +9,7 @@
 #include <QMutex>
 #include <QMutexLocker>
 #include <QPainter>
+#include <QPainterPath>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSGImageNode>
@@ -185,12 +186,27 @@ QImage dotImage(const QColor& ring, const QColor& fill, int innerPermille, int s
                                      QSize(sizePx, sizePx));
 }
 
+static QPainterPath boxPath(const QRectF& rect, qreal radius, bool squareTop) {
+    QPainterPath path;
+    if (!squareTop) {
+        path.addRoundedRect(rect, radius, radius);
+        return path;
+    }
+    const qreal side = radius * 2.0;
+    path.moveTo(rect.topLeft());
+    path.lineTo(rect.topRight());
+    path.arcTo(QRectF(rect.right() - side, rect.bottom() - side, side, side), 0.0, -90.0);
+    path.arcTo(QRectF(rect.left(), rect.bottom() - side, side, side), -90.0, -90.0);
+    path.closeSubpath();
+    return path;
+}
+
 QImage boxImage(const QSizeF& size, const BoxStyle& style, qreal dpr) {
     const QSize pixels(qMax(1, qCeil(size.width() * dpr)), qMax(1, qCeil(size.height() * dpr)));
-    const QString key = QStringLiteral("%1x%2:%3:%4:%5:%6:%7:%8")
+    const QString key = QStringLiteral("%1x%2:%3:%4:%5:%6:%7:%8:%9")
                             .arg(size.width()).arg(size.height()).arg(dpr).arg(style.radius)
                             .arg(style.fill.rgba(), 0, 16).arg(style.border.rgba(), 0, 16).arg(style.borderWidth)
-                            .arg(pixels.width());
+                            .arg(pixels.width()).arg(style.squareTop ? 1 : 0);
     {
         QMutexLocker lock(&boxMutex());
         if (const QImage* cached = boxCache().object(key)) return *cached;
@@ -206,14 +222,14 @@ QImage boxImage(const QSizeF& size, const BoxStyle& style, qreal dpr) {
     if (border > 0.0 && style.border.alpha() < 255) {
         painter.setPen(Qt::NoPen);
         painter.setBrush(style.fill);
-        painter.drawRoundedRect(QRectF(QPointF(0.0, 0.0), size).adjusted(border, border, -border, -border), qMax(0.0, radius - border / 2.0),
-                                qMax(0.0, radius - border / 2.0));
+        painter.drawPath(boxPath(QRectF(QPointF(0.0, 0.0), size).adjusted(border, border, -border, -border), qMax(0.0, radius - border / 2.0),
+                                 style.squareTop));
         painter.setBrush(Qt::NoBrush);
     } else {
         painter.setBrush(style.fill);
     }
     painter.setPen(border > 0.0 ? QPen(style.border, border) : QPen(Qt::NoPen));
-    painter.drawRoundedRect(outline, radius, radius);
+    painter.drawPath(boxPath(outline, radius, style.squareTop));
     painter.end();
     const int cost = qMax(1, int(image.sizeInBytes() / 1024));
     if (cost <= kMaxBoxCacheKiB / 4) {
