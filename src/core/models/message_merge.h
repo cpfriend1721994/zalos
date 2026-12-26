@@ -21,7 +21,6 @@ bool hasClientId(const MessageItem& item);
 bool isLocalEcho(const QString& msgId);
 int localEchoRow(const MergeRows& rows, const MessageItem& incoming);
 MessageItem mergedMessage(const MessageItem& existing, const MessageItem& incoming);
-bool sameRichInput(const MessageItem& a, const MessageItem& b);
 bool sameIdsFrom(const QVector<MessageItem>& rows, const QVector<MessageItem>& all, qsizetype offset);
 bool continuesInOrder(const QVector<MessageItem>& rows, const QVector<MessageItem>& added);
 

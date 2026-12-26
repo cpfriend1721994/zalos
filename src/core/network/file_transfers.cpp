@@ -346,8 +346,27 @@ Zalos::Core::Views::FileStateView* FileTransfers::stateOf(const QString& url) {
     }
     auto* view = new Views::FileStateView(url, downloadIndexKeyOf(url), this);
     m_states.insert(url, view);
+    m_stateOrder.append(url);
     applyState(view, true);
+    if (m_stateOrder.size() >= 2 * kMaxIdleStates) dropUnusedStates();
     return view;
+}
+
+void FileTransfers::dropUnusedStates() {
+    QStringList kept;
+    const qsizetype recent = m_stateOrder.size() - kMaxIdleStates;
+    for (qsizetype i = 0; i < m_stateOrder.size(); ++i) {
+        const QString& url = m_stateOrder.at(i);
+        Views::FileStateView* view = m_states.value(url);
+        if (i >= recent || view->downloading() || view->watched()) {
+            kept.append(url);
+            continue;
+        }
+        m_states.remove(url);
+        m_staleStates.remove(url);
+        view->deleteLater();
+    }
+    m_stateOrder = std::move(kept);
 }
 
 void FileTransfers::applyState(Views::FileStateView* view, bool recheckPath) {

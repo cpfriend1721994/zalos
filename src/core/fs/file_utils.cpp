@@ -11,7 +11,10 @@
 #include <QStandardPaths>
 #include <QUrl>
 #ifdef Q_OS_UNIX
+#include <dirent.h>
+#include <fcntl.h>
 #include <unistd.h>
+#include <cstdlib>
 #endif
 
 namespace Zalos::Core::Fs {
@@ -68,6 +71,21 @@ QString FileUtils::trustedAppImagePath() {
     if (appImage.trimmed().isEmpty() || appDir.trimmed().isEmpty()) return {};
     const QString exe = QCoreApplication::applicationFilePath();
     return exe.startsWith(QDir::cleanPath(appDir) + QLatin1Char('/')) ? appImage : QString();
+}
+
+void FileUtils::hideInheritedFilesFromChildren() {
+#ifdef Q_OS_LINUX
+    DIR* dir = ::opendir("/proc/self/fd");
+    if (!dir) return;
+    while (const struct dirent* entry = ::readdir(dir)) {
+        char* end = nullptr;
+        const long fd = std::strtol(entry->d_name, &end, 10);
+        if (end == entry->d_name || *end != '\0' || fd <= STDERR_FILENO) continue;
+        const int flags = ::fcntl(static_cast<int>(fd), F_GETFD);
+        if (flags >= 0 && !(flags & FD_CLOEXEC)) ::fcntl(static_cast<int>(fd), F_SETFD, flags | FD_CLOEXEC);
+    }
+    ::closedir(dir);
+#endif
 }
 
 QString FileUtils::urlLauncher() {

@@ -118,23 +118,40 @@ void TestChatScrollPolicy::loadOlderOnlyNearTopWhenDetached()
     policy.setContentY(1405);
     policy.setContentY(1300);
     policy.setContentY(1000);
+    QCoreApplication::processEvents();
     QCOMPARE(older.count(), 0);
 
     policy.setContentY(800);
+    QCoreApplication::processEvents();
     QCOMPARE(older.count(), 1);
 
     policy.setLoadingHistory(true);
     policy.setContentY(700);
+    QCoreApplication::processEvents();
     QCOMPARE(older.count(), 1);
     policy.setLoadingHistory(false);
 
     policy.setHistoryExhausted(true);
     policy.setContentY(600);
+    QCoreApplication::processEvents();
     QCOMPARE(older.count(), 1);
     policy.setHistoryExhausted(false);
 
     policy.setContentY(500);
+    QCOMPARE(older.count(), 1);
+    QCoreApplication::processEvents();
     QCOMPARE(older.count(), 2);
+
+    policy.setContentY(400);
+    policy.setAtYBeginning(true);
+    policy.setLoadingHistory(true);
+    QCoreApplication::processEvents();
+    QCOMPARE(older.count(), 2);
+    policy.setLoadingHistory(false);
+    policy.setAtYBeginning(false);
+    policy.setAtYBeginning(true);
+    QCoreApplication::processEvents();
+    QCOMPARE(older.count(), 3);
 }
 
 void TestChatScrollPolicy::newBelowCountsOnlyWhileDetached()

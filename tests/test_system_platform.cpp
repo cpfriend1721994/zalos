@@ -13,6 +13,7 @@
 #include "platform/variant_roles.h"
 #include "views/settings_views.h"
 #include "platform/idle_trim.h"
+#include "platform/leftover_mounts.h"
 #include "platform/input_activity.h"
 #include "base/memory_tuning.h"
 #include "platform/shortcut_map.h"
@@ -43,6 +44,10 @@
 
 #include <QHash>
 
+#include <QProcess>
+#include <QScopeGuard>
+#include <fcntl.h>
+#include <unistd.h>
 #include <atomic>
 #include <functional>
 #include <thread>
@@ -619,6 +624,91 @@ private slots:
         const QProcessEnvironment debOut = Zalos::Core::Fs::FileUtils::launchEnvironment(deb);
         QVERIFY(!debOut.contains("LD_LIBRARY_PATH"));
         QVERIFY(!debOut.value("PATH").isEmpty());
+    }
+
+    void testInheritedFilesStayOutOfChildren() {
+#ifndef Q_OS_LINUX
+        QSKIP("needs /proc/self/fd");
+#else
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const int opened = ::open(QFile::encodeName(dir.path()).constData(), O_RDONLY | O_DIRECTORY);
+        QVERIFY(opened >= 0);
+        const int inherited = ::fcntl(opened, F_DUPFD, 200);
+        ::close(opened);
+        QVERIFY(inherited >= 200);
+        const auto closeInherited = qScopeGuard([inherited] { ::close(inherited); });
+        const auto childSeesIt = [inherited] {
+            return QProcess::execute(QStringLiteral("sh"), {QStringLiteral("-c"), QStringLiteral("test -e /proc/$$/fd/%1").arg(inherited)});
+        };
+        QCOMPARE(childSeesIt(), 0);
+        Zalos::Core::Fs::FileUtils::hideInheritedFilesFromChildren();
+        QCOMPARE(childSeesIt(), 1);
+        QVERIFY(::fcntl(inherited, F_GETFD) & FD_CLOEXEC);
+        for (const int fd : {STDIN_FILENO, STDOUT_FILENO, STDERR_FILENO}) {
+            const int flags = ::fcntl(fd, F_GETFD);
+            QVERIFY(flags < 0 || !(flags & FD_CLOEXEC));
+        }
+#endif
+    }
+
+    void testLeftoverMountsAreOnlyThoseOfFinishedRuns() {
+#ifndef Q_OS_LINUX
+        QSKIP("needs /proc");
+#else
+        using Zalos::Core::Platform::LeftoverMount;
+        using Zalos::Core::Platform::LeftoverMounts;
+        QTemporaryDir proc;
+        QVERIFY(proc.isValid());
+        const auto writeFile = [&proc](const QString& name, const QByteArray& content) {
+            QFile file(proc.filePath(name));
+            return file.open(QIODevice::WriteOnly) && file.write(content) == content.size();
+        };
+        const auto addProcess = [&](const QString& pid, const QString& exe, const QList<std::pair<int, QString>>& files,
+                                    const QByteArray& maps = {}) {
+            if (!QDir(proc.path()).mkpath(pid + QStringLiteral("/fd"))) return false;
+            bool ok = writeFile(pid + QStringLiteral("/maps"), maps);
+            ok = QFile::link(exe, proc.filePath(pid + QStringLiteral("/exe"))) && ok;
+            ok = QFile::link(QStringLiteral("/"), proc.filePath(pid + QStringLiteral("/cwd"))) && ok;
+            for (const auto& [fd, target] : files)
+                ok = QFile::link(target, proc.filePath(QStringLiteral("%1/fd/%2").arg(pid).arg(fd))) && ok;
+            return ok;
+        };
+        const QString oldest = QStringLiteral("/tmp/.mount_ZalosAAAAAA");
+        const QString older = QStringLiteral("/tmp/.mount_ZalosBBBBBB");
+        const QString own = QStringLiteral("/tmp/.mount_ZalosCCCCCC");
+        const QString starting = QStringLiteral("/tmp/.mount_ZalosDDDDDD");
+        const QString other = QStringLiteral("/tmp/.mount_OtherEEEEEE");
+        const QString image = QStringLiteral("/home/fixture/Zalos.AppImage");
+        const QString fuse = QStringLiteral("/dev/fuse");
+        QVERIFY(QDir(proc.path()).mkpath(QStringLiteral("self")));
+        QByteArray mountInfo = "20 1 0:5 / /proc rw - proc proc rw\n";
+        int connection = 101;
+        for (const QString& mount : {oldest, older, own, starting, other})
+            mountInfo += "30 1 0:" + QByteArray::number(connection++) + " / " + mount.toUtf8() + " ro,nosuid shared:1 - fuse.App App ro\n";
+        QVERIFY(writeFile(QStringLiteral("self/mountinfo"), mountInfo));
+
+        QVERIFY(addProcess(QStringLiteral("10"), image, {{5, fuse}}));
+        QVERIFY(addProcess(QStringLiteral("11"), image, {{5, fuse}, {1023, oldest}}));
+        QVERIFY(addProcess(QStringLiteral("12"), image, {{6, fuse}, {1023, older}}));
+        QVERIFY(addProcess(QStringLiteral("13"), own + QStringLiteral("/usr/bin/zalos"), {{1023, own}}));
+        QVERIFY(addProcess(QStringLiteral("14"), image, {{1023, starting}}));
+        QVERIFY(addProcess(QStringLiteral("15"), image, {{5, fuse}, {1023, other}}));
+        QVERIFY(addProcess(QStringLiteral("16"), image, {{5, fuse}, {1023, own}}));
+
+        const auto found = [&proc, &own] {
+            QList<LeftoverMount> mounts = LeftoverMounts::find(proc.path(), own);
+            std::sort(mounts.begin(), mounts.end(), [](const auto& a, const auto& b) { return a.connection < b.connection; });
+            return mounts;
+        };
+        QCOMPARE(found(), (QList<LeftoverMount>{{oldest, 101}, {older, 102}}));
+
+        QVERIFY(addProcess(QStringLiteral("17"), older + QStringLiteral("/usr/bin/zalos"), {}));
+        QCOMPARE(found(), (QList<LeftoverMount>{{oldest, 101}}));
+        QVERIFY(addProcess(QStringLiteral("18"), QStringLiteral("/usr/bin/sh"), {},
+                           "7f00-7f01 r--p 0 0:101 9 " + oldest.toUtf8() + "/usr/lib/libfixture.so\n"));
+        QVERIFY(found().isEmpty());
+#endif
     }
 
     void testPrintPortalPdfAndLpErrors() {

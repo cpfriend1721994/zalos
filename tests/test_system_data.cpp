@@ -3269,8 +3269,8 @@ private slots:
             selectConversationSettled(client, QStringLiteral("u-budget-%1").arg(c), QStringLiteral("Fixture %1").arg(c), {});
             for (int row = 0; row < model->rowCount(); ++row) {
                 const QModelIndex index = model->index(row);
-                QVERIFY(!model->data(index, MessageModel::RichTextRole).toString().isEmpty());
-                model->data(index, MessageModel::HasRichMarkupRole);
+                QCOMPARE(model->data(index, MessageModel::RichTextRole).toString().isEmpty(),
+                         !model->data(index, MessageModel::HasRichMarkupRole).toBool());
                 ++renderedRows;
             }
         }

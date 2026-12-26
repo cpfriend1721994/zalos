@@ -88,6 +88,8 @@ private:
     void setStick(bool value);
     void setNewBelow(int value);
     void checkAtEnd();
+    bool wantsOlder() const;
+    void requestOlder();
     void settleReveal();
     void cancelReveal();
 
@@ -101,6 +103,7 @@ private:
     bool m_moving{false};
     bool m_flicking{false};
     bool m_atYBeginning{false};
+    bool m_olderQueued{false};
     bool m_loadingHistory{false};
     bool m_historyExhausted{false};
     bool m_stickToBottom{true};

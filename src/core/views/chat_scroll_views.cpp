@@ -77,10 +77,7 @@ void ChatScrollPolicy::setContentY(qreal value) {
     } else if (distance <= kEndSlack || (value > previous + kScrollSlack && distance < kFollowNear)) {
         setStick(true);
     }
-    if (scrolledUp && (value - m_originY) < m_viewHeight * kOlderViewports && !m_stickToBottom
-        && !m_loadingHistory && !m_historyExhausted) {
-        emit loadOlderRequested();
-    }
+    if (scrolledUp && (value - m_originY) < m_viewHeight * kOlderViewports) requestOlder();
 }
 
 void ChatScrollPolicy::setContentHeight(qreal value) {
@@ -120,9 +117,20 @@ void ChatScrollPolicy::setFlicking(bool value) {
 void ChatScrollPolicy::setAtYBeginning(bool value) {
     if (value == m_atYBeginning) return;
     m_atYBeginning = value;
-    if (value && m_count > 0 && !m_stickToBottom && !m_loadingHistory && !m_historyExhausted) {
-        emit loadOlderRequested();
-    }
+    if (value) requestOlder();
+}
+
+bool ChatScrollPolicy::wantsOlder() const {
+    return m_count > 0 && !m_stickToBottom && !m_loadingHistory && !m_historyExhausted;
+}
+
+void ChatScrollPolicy::requestOlder() {
+    if (m_olderQueued || !wantsOlder()) return;
+    m_olderQueued = true;
+    QMetaObject::invokeMethod(this, [this]() {
+        m_olderQueued = false;
+        if (wantsOlder()) emit loadOlderRequested();
+    }, Qt::QueuedConnection);
 }
 
 void ChatScrollPolicy::beginAutoScroll() {

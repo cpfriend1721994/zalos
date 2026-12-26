@@ -23,6 +23,7 @@ public:
     QString path() const { return m_path; }
     bool hasLocalPath() const { return !m_path.isEmpty(); }
     qint64 size() const { return m_size; }
+    bool watched() const;
     void apply(bool downloading, double progress, const QString& path, qint64 size);
 
 signals:

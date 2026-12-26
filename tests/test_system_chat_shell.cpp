@@ -374,6 +374,14 @@ private slots:
         QVERIFY(!noFile->hasLocalPath());
         QCOMPARE(noFile->size(), qint64(0));
         QCOMPARE(client.files()->stateOf(QStringLiteral("https://example.invalid/none.bin")), noFile);
+        const QPointer<Zalos::Core::Views::FileStateView> idle = noFile;
+        const QPointer<Zalos::Core::Views::FileStateView> shown =
+            client.files()->stateOf(QStringLiteral("https://example.invalid/shown.bin"));
+        connect(shown, &Zalos::Core::Views::FileStateView::changed, &client, []() {});
+        for (int i = 0; i < 2 * FileTransfers::kMaxIdleStates; ++i)
+            client.files()->stateOf(QStringLiteral("https://example.invalid/file-%1.bin").arg(i));
+        QTRY_VERIFY(idle.isNull());
+        QCOMPARE(client.files()->stateOf(QStringLiteral("https://example.invalid/shown.bin")), shown.data());
 
         client.removal()->deleteConversationWithUndo("u-old");
         QVERIFY(!convModel->contains("u-old"));

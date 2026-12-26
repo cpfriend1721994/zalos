@@ -25,6 +25,7 @@ class FileTransfers : public SessionService {
     Q_PROPERTY(QString directory READ directory NOTIFY directoryChanged FINAL)
 
 public:
+    static constexpr int kMaxIdleStates = 256;
     enum class Origin { Message, Internal };
     using Canceller = std::function<void()>;
     using BytesReady = std::function<void(const QByteArray& data, const QString& error)>;
@@ -71,6 +72,7 @@ private:
     void applyState(Views::FileStateView* view, bool recheckPath);
     void refreshState(const QString& url, bool recheckPath);
     void resetStates();
+    void dropUnusedStates();
     void ensureDownloadIndex() const;
     QString knownDownloadPath(const QString& key) const;
     void rememberDownload(const QString& key, const QString& path);
@@ -81,6 +83,7 @@ private:
     QHash<QString, double> m_progress;
     QHash<QString, Canceller> m_cancels;
     QHash<QString, Views::FileStateView*> m_states;
+    QStringList m_stateOrder;
     QSet<QString> m_staleStates;
     mutable QHash<QString, QString> m_downloadIndex;
     mutable bool m_downloadIndexLoaded{false};

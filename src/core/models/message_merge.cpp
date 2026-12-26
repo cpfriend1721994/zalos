@@ -142,12 +142,6 @@ MessageItem mergedMessage(const MessageItem& existing, const MessageItem& incomi
     return merged;
 }
 
-bool sameRichInput(const MessageItem& a, const MessageItem& b) {
-    return a.text == b.text && a.messageType == b.messageType && a.mediaUrl == b.mediaUrl && a.href == b.href
-           && a.isRecalled == b.isRecalled && a.mentions == b.mentions
-           && a.extra.value(QStringLiteral("styles")) == b.extra.value(QStringLiteral("styles"));
-}
-
 bool sameIdsFrom(const QVector<MessageItem>& rows, const QVector<MessageItem>& all, qsizetype offset) {
     return std::equal(rows.cbegin(), rows.cend(), all.cbegin() + offset,
                       [](const MessageItem& a, const MessageItem& b) { return a.id == b.id; });

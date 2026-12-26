@@ -43,6 +43,8 @@ Item {
     readonly property real srcH: useDeclared ? declH : (imgH > 0 ? imgH : 180)
     readonly property real maxW: Math.max(150, Math.min(mediaBox.maxBubble, mediaBox.listWidth - 110))
     readonly property real fit: Math.min(maxW / srcW, 380 / srcH, 1.0)
+    readonly property bool declared: declW > 0 && declH > 0
+    readonly property real declFit: declared ? Math.min(maxW / declW, 380 / declH, 1.0) : 1.0
     implicitWidth: Math.max(120, Math.round(srcW * fit))
     implicitHeight: Math.max(48, Math.round(srcH * fit))
 
@@ -56,14 +58,19 @@ Item {
         source: mediaBox.mediaUrl
         animatedSource: mediaBox.extra.animatedUrl
         fillMode: Image.PreserveAspectFit
-        sourceSize.width: Math.min(640, Math.max(240, Math.ceil(mediaBox.implicitWidth)))
-        sourceSize.height: Math.min(480, Math.max(180, Math.ceil(mediaBox.implicitHeight)))
+        sourceSize.width: Math.min(640, Math.max(240, Math.round(mediaBox.declW * mediaBox.declFit)))
+        sourceSize.height: Math.min(480, Math.max(180, Math.round(mediaBox.declH * mediaBox.declFit)))
         topOnly: !mediaBox.bubbleless
         onStatusChanged: {
-            mediaBox.captureSize();
+            measureTimer.restart();
             if (mediaImg.status === Image.Error) ZaloClient.noteMediaFailure(mediaBox.mediaUrl);
         }
         Component.onCompleted: mediaBox.captureSize()
+    }
+    Timer {
+        id: measureTimer
+        interval: 0
+        onTriggered: mediaBox.captureSize()
     }
     ColumnLayout {
         objectName: "mediaExpiredHint"

@@ -441,7 +441,6 @@ private slots:
         QCOMPARE(merged.ts, 10);
         QCOMPARE(merged.seenUids, (QStringList{"u2", "u3", "u1"}));
         QCOMPARE(merged.mentions, known.mentions);
-        QVERIFY(sameRichInput(merged, known));
         QCOMPARE(merged.extra.value("animatedUrl"), known.extra.value("animatedUrl"));
 
         fresh.status.clear();
@@ -451,7 +450,6 @@ private slots:
         fresh.text = "changed";
         merged = mergedMessage(known, fresh);
         QVERIFY(merged.mentions.isEmpty());
-        QVERIFY(!sameRichInput(merged, known));
         known.isRecalled = true;
         merged = mergedMessage(known, fresh);
         QVERIFY(merged.isRecalled);
@@ -1368,16 +1366,17 @@ private slots:
     void testRichTextEditKeepsOtherRowsCached() {
         MessageModel model;
         model.loadConversation("t");
-        MessageItem a; a.id = "1"; a.text = "alpha"; a.ts = 1;
-        MessageItem b; b.id = "2"; b.text = "beta"; b.ts = 2;
+        MessageItem a; a.id = "1"; a.text = "www.alpha.test"; a.ts = 1;
+        MessageItem b; b.id = "2"; b.text = "www.beta2.test"; b.ts = 2;
         model.mergeMessages("t", {a, b});
         QVERIFY(model.data(model.index(0), MessageModel::RichTextRole).toString().contains("alpha"));
         QVERIFY(model.data(model.index(1), MessageModel::RichTextRole).toString().contains("beta"));
-        model.setMessageExtra("t", "2", QStringLiteral("gamma"), {});
+        model.setMessageExtra("t", "2", QStringLiteral("www.gamma.test"), {});
         QVERIFY(model.data(model.index(1), MessageModel::RichTextRole).toString().contains("gamma"));
         QVERIFY(model.data(model.index(0), MessageModel::RichTextRole).toString().contains("alpha"));
         model.markRecalled("t", "1", QStringLiteral("gone"));
-        QVERIFY(model.data(model.index(0), MessageModel::RichTextRole).toString().contains("gone"));
+        QCOMPARE(model.data(model.index(0), MessageModel::RichTextRole).toString(), QString());
+        QCOMPARE(model.data(model.index(0), MessageModel::HasRichMarkupRole).toBool(), false);
         QVERIFY(model.data(model.index(1), MessageModel::RichTextRole).toString().contains("gamma"));
     }
 
@@ -1986,7 +1985,7 @@ private slots:
             m.id = QStringLiteral("rich-%1").arg(i);
             m.ts = 1000 + i;
             m.senderId = QStringLiteral("u-new");
-            m.text = longText + QString::number(i);
+            m.text = longText + QStringLiteral("www.fixture-%1.test").arg(i);
             rows.append(m);
         }
         model.mergeMessages(convId, rows);
@@ -2015,16 +2014,22 @@ private slots:
             m.id = QStringLiteral("short-%1").arg(i);
             m.ts = 1000 + i;
             m.senderId = QStringLiteral("u-new");
-            m.text = QStringLiteral("fixture short %1").arg(i);
+            m.text = QStringLiteral("www.short-%1.test").arg(i);
             shortRows.append(m);
         }
         small.mergeMessages(QStringLiteral("c-small"), shortRows);
         for (int row = 0; row < small.rowCount(); ++row) small.data(small.index(row), MessageModel::RichTextRole);
         QCOMPARE(small.richTextCacheCountForTesting(), qsizetype(1500));
         const QString before = small.data(small.index(7), MessageModel::RichTextRole).toString();
-        small.invalidateRichText(small.data(small.index(7), MessageModel::IdRole).toString());
-        QCOMPARE(small.richTextCacheCountForTesting(), qsizetype(1499));
+        const QString seventh = small.data(small.index(7), MessageModel::IdRole).toString();
+        small.setMessageExtra(QStringLiteral("c-small"), seventh, QStringLiteral("www.other-7.test"), {});
+        QVERIFY(small.data(small.index(7), MessageModel::RichTextRole).toString().contains(QStringLiteral("www.other-7.test")));
+        small.setMessageExtra(QStringLiteral("c-small"), seventh, QStringLiteral("www.short-7.test"), {});
         QCOMPARE(small.data(small.index(7), MessageModel::RichTextRole).toString(), before);
+        const qsizetype linkCost = small.richTextCacheCostForTesting();
+        small.setMessageExtra(QStringLiteral("c-small"), seventh, QStringLiteral("fixture plain text without a link").repeated(20), {});
+        QCOMPARE(small.data(small.index(7), MessageModel::RichTextRole).toString(), QString());
+        QVERIFY(small.richTextCacheCostForTesting() < linkCost);
     }
 
     void testMessageModelActiveIndexAndTargetedPollData() {

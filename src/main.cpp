@@ -27,6 +27,7 @@
 #include <QProcess>
 #include <QStandardPaths>
 #include <QSet>
+#include <QThreadPool>
 #include <iostream>
 #include <cstdio>
 #include <cstdlib>
@@ -56,6 +57,7 @@
 #include "core/platform/wheel_zoom.h"
 #include "core/platform/middle_autoscroll.h"
 #include "core/platform/idle_trim.h"
+#include "core/platform/leftover_mounts.h"
 #include "core/platform/input_activity.h"
 #include "core/platform/app_lock.h"
 #include "core/platform/dependency_report.h"
@@ -540,6 +542,17 @@ void restartApplication(QQmlApplicationEngine& engine, Zalos::Core::Platform::Si
     QCoreApplication::exit(0);
 }
 
+void scheduleLeftoverMountRelease(QCoreApplication& app) {
+    using Zalos::Core::Platform::LeftoverMounts;
+    if (Zalos::Core::Fs::FileUtils::trustedAppImagePath().isEmpty()) return;
+    QTimer::singleShot(LeftoverMounts::kCheckDelayMs, &app, []() {
+        QThreadPool::globalInstance()->start([ownAppDir = QDir::cleanPath(qEnvironmentVariable("APPDIR"))]() {
+            const int released = LeftoverMounts::release(ownAppDir);
+            if (released > 0) std::cerr << "[zalos] released leftover AppImage mounts: " << released << std::endl;
+        });
+    });
+}
+
 int g_quitSignalFds[2] = {-1, -1};
 
 void onQuitSignal(int) {
@@ -848,6 +861,7 @@ void scheduleScreenshot(QCoreApplication& app, const QQmlApplicationEngine& engi
 
 int main(int argc, char* argv[]) {
     Zalos::Core::configureAllocator();
+    Zalos::Core::Fs::FileUtils::hideInheritedFilesFromChildren();
     QElapsedTimer startupClock;
     startupClock.start();
     const QProcessEnvironment launchEnvironment = QProcessEnvironment::systemEnvironment();
@@ -1005,6 +1019,7 @@ int main(int argc, char* argv[]) {
     }
 
     if (options.screenshotPath) scheduleScreenshot(app, engine, options);
+    if (!options.diagnostic()) scheduleLeftoverMountRelease(app);
 
     return app.exec();
 }

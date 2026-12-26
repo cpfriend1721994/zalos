@@ -170,8 +170,6 @@ public:
     void refreshRunsAround(int row);
     void resetRunStarts(int fromRow);
     void refreshTimeAround(int row);
-    void invalidateRichText();
-    void invalidateRichText(const QString& msgId);
     void clearRichTextCache();
     static constexpr int kMaxRowMoves = 32;
 
@@ -330,8 +328,7 @@ private:
     qreal m_uiScale{1.0};
     struct RichTextEntry {
         QString html;
-        int textSize{0};
-        int jumboPx{0};
+        quint64 revision{0};
         bool hasRichMarkup{false};
     };
     RichTextEntry buildRichTextEntry(const MessageItem& item) const;

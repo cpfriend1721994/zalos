@@ -265,12 +265,12 @@ static bool htmlHasRichMarkup(const QString& html, const QString& plainText) {
 }
 
 MessageModel::RichTextEntry MessageModel::buildRichTextEntry(const MessageItem& item) const {
-    const QString text = displayText(item);
-    const int baseJumboPx = itemJumboEmojiSize(item);
     if (const RichTextEntry* cached = item.id.isEmpty() ? nullptr : m_richTextLru.object(item.id);
-        cached && cached->textSize == text.size() && cached->jumboPx == baseJumboPx) {
+        cached && cached->revision == item.derivedRevision) {
         return *cached;
     }
+    const QString text = displayText(item);
+    const int baseJumboPx = itemJumboEmojiSize(item);
     QString html;
     if (baseJumboPx > 0) {
         const int jumboPx = scaledPx(baseJumboPx, m_uiScale);
@@ -283,7 +283,9 @@ MessageModel::RichTextEntry MessageModel::buildRichTextEntry(const MessageItem& 
             ? styledHtml(text, item.mentions, styles, m_uiScale)
             : (item.mentions.isEmpty() ? linkify(text, m_uiScale) : linkify(text, item.mentions, m_uiScale));
     }
-    RichTextEntry entry{html, int(text.size()), baseJumboPx, htmlHasRichMarkup(html, text)};
+    const bool rich = htmlHasRichMarkup(html, text);
+    if (!rich) html.clear();
+    RichTextEntry entry{html, item.derivedRevision, rich};
     if (!item.id.isEmpty()) m_richTextLru.insert(item.id, new RichTextEntry(entry), richTextEntryCost(item.id, html));
     return entry;
 }
@@ -396,14 +398,6 @@ int MessageModel::runStartOf(int row) const {
 
 void MessageModel::resetRunStarts(int fromRow) {
     if (fromRow < m_runStarts.size()) m_runStarts.resize(qMax(0, fromRow));
-}
-
-void MessageModel::invalidateRichText() {
-    m_richTextLru.clear();
-}
-
-void MessageModel::invalidateRichText(const QString& msgId) {
-    if (!msgId.isEmpty()) m_richTextLru.remove(msgId);
 }
 
 void MessageModel::clearRichTextCache() {
@@ -622,7 +616,6 @@ void MessageModel::replaceRow(MergeBatch& batch, int row, const MessageItem& inc
     const QString oldCliId = hasClientId(existing) ? existing.cliMsgId : QString();
     const qint64 oldTs = existing.ts;
     const bool wasProvisional = existing.tsOrigin == TsOrigin::Provisional;
-    const bool richInputChanged = !sameRichInput(merged, existing);
     batch.byId.erase(oldId);
     batch.byId.insert_or_assign(merged.id, row);
     existing = std::move(merged);
@@ -632,10 +625,7 @@ void MessageModel::replaceRow(MergeBatch& batch, int row, const MessageItem& inc
         if (!oldCliId.isEmpty()) batch.byCliId.erase(oldCliId);
         if (hasClientId(existing)) batch.byCliId.insert_or_assign(existing.cliMsgId, row);
     }
-    if (richInputChanged) {
-        invalidateRichText(oldId);
-        invalidateRichText(existing.id);
-    }
+    if (oldId != existing.id) m_richTextLru.remove(oldId);
     if (batch.shown(row)) {
         emit dataChanged(index(row), index(row));
         refreshRunsAround(row);
@@ -728,7 +718,7 @@ void MessageModel::prependRows(QVector<MessageItem> sorted, int count) {
     rebuildActiveIndex();
     endInsertRows();
     if (count >= m_items.size()) return;
-    emit dataChanged(index(count), index(count));
+    emit dataChanged(index(count), index(count), {FirstInGroupRole, DateSeparatorRole});
     refreshRunsAround(count);
 }
 
@@ -902,10 +892,6 @@ void updateItem(QHash<QString, QVector<MessageItem>>& store, QVector<MessageItem
     if (row >= 0 && row < visible.size()) {
         fn(visible[row]);
         visible[row].invalidateDerived();
-        if (roles.contains(MessageModel::TextRole) || roles.contains(MessageModel::MessageTypeRole)
-            || roles.contains(MessageModel::MediaUrlRole) || roles.contains(MessageModel::HrefRole)
-            || roles.contains(MessageModel::IsRecalledRole) || roles.contains(MessageModel::ExtraRole))
-            model->invalidateRichText(visible.at(row).id);
         model->resetRunStarts(row);
         emit model->dataChanged(model->index(row), model->index(row), roles);
         if (roles.contains(MessageModel::TextRole) || roles.contains(MessageModel::MessageTypeRole)
@@ -1245,8 +1231,7 @@ void MessageModel::clearAll() {
     m_pendingUnread = 0;
     m_lastMineRow = -1;
     m_sharedOrigins.clear();
-    invalidateRichText();
-    m_derivedLru.clear();
+    clearRichTextCache();
     endResetModel();
 }
 
@@ -1776,7 +1761,7 @@ void MessageModel::setUiScale(qreal scale) {
     const qreal clamped = qBound(0.8, scale, 1.5);
     if (qAbs(clamped - m_uiScale) < 0.001) return;
     m_uiScale = clamped;
-    invalidateRichText();
+    m_richTextLru.clear();
     if (!m_items.isEmpty()) {
         emit dataChanged(index(0), index(m_items.size() - 1), {RichTextRole, HasRichMarkupRole, JumboEmojiSizeRole});
     }
@@ -2117,7 +2102,6 @@ void MessageModel::setPollData(qint64 pollId, const QVariantMap& data, const QSt
         if (!data.value("question").toString().isEmpty()) {
             item.text = data.value("question").toString();
             item.invalidateDerived();
-            invalidateRichText(item.id);
         }
     };
     if (convId.isEmpty() || convId == m_currentConvId) {
