@@ -79,6 +79,7 @@ void StickerStore::setCacheFile(const QString& path) {
     m_cacheFile = path;
     m_info.clear();
     m_infoOrder.clear();
+    m_infoUnsaved = false;
     m_cacheLoaded = false;
 }
 
@@ -99,17 +100,27 @@ void StickerStore::loadCache() const {
     }
 }
 
-void StickerStore::saveCache() {
+bool StickerStore::saveCache() {
     ensureCacheLoaded();
     m_saveTimer.stop();
-    if (m_cacheFile.isEmpty()) return;
+    if (m_cacheFile.isEmpty()) return false;
     QDir().mkpath(QFileInfo(m_cacheFile).absolutePath());
     QJsonObject o;
     for (auto it = m_info.cbegin(); it != m_info.cend(); ++it) o.insert(it.key(), QJsonObject::fromVariantMap(it.value()));
     QSaveFile f(m_cacheFile);
-    if (!f.open(QIODevice::WriteOnly)) return;
+    if (!f.open(QIODevice::WriteOnly)) return false;
     f.write(QJsonDocument(o).toJson(QJsonDocument::Compact));
-    f.commit();
+    if (!f.commit()) return false;
+    m_infoUnsaved = false;
+    return true;
+}
+
+void StickerStore::releaseInfo() {
+    if (m_info.isEmpty() || m_cacheFile.isEmpty()) return;
+    if ((m_infoUnsaved || !QFile::exists(m_cacheFile)) && !saveCache()) return;
+    m_info = {};
+    m_infoOrder = {};
+    m_cacheLoaded = false;
 }
 
 void StickerStore::remember(const QVariantMap& info) {
@@ -121,6 +132,7 @@ void StickerStore::remember(const QVariantMap& info) {
         m_infoOrder.append(id);
     }
     m_info.insert(id, info);
+    m_infoUnsaved = true;
     m_saveTimer.start();
 }
 

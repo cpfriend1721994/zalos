@@ -16,6 +16,7 @@
 #include "bank_catalog.h"
 #include "read_state.h"
 #include "shared_media.h"
+#include "sticker_store.h"
 #include "base/app_settings.h"
 #include "core/base/memory_tuning.h"
 #include "base/json_view.h"
@@ -620,6 +621,7 @@ void ZaloClient::trimMemoryForBackground() {
     m_bankCardFetching.clear();
     if (m_conversationModel) m_conversationModel->trimMemory();
     if (m_messageModel) m_messageModel->clearRichTextCache();
+    if (m_stickerStore) m_stickerStore->releaseInfo();
     if (m_offlineStore) m_offlineStore->shrinkMemory();
     Platform::IconImageProvider::clearCaches();
     ImageFailures::clear();

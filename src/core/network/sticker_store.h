@@ -63,6 +63,8 @@ public:
     QVariantMap info(const QString& stickerId) const { ensureCacheLoaded(); return m_info.value(stickerId); }
     void remember(const QVariantMap& info);
     void setCacheFile(const QString& path);
+    void releaseInfo();
+    int residentInfoCount() const { return int(m_info.size()); }
 
     Q_INVOKABLE void load();
     Q_INVOKABLE void selectCategory(int cateId);
@@ -100,7 +102,7 @@ private:
     void setStickers(int cateId, const QVariantList& list, const QString& query = QString());
     void busy(int delta);
     QVariantList recent() const;
-    void saveCache();
+    bool saveCache();
     void ensureCacheLoaded() const;
     void loadCache() const;
 
@@ -115,6 +117,7 @@ private:
     mutable QHash<QString, QVariantMap> m_info;
     mutable QStringList m_infoOrder;
     mutable bool m_cacheLoaded{false};
+    bool m_infoUnsaved{false};
     QVariantList m_stickers;
     int m_current{kRecentId};
     QString m_query;

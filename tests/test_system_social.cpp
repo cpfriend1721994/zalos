@@ -785,6 +785,50 @@ private slots:
         QCOMPARE(labels.lastSubmittedForTesting().at(1).toObject().value("conversations").toArray(), QJsonArray{"102"});
     }
 
+    void testStickerInfoLeavesMemoryAndComesBack() {
+        QTemporaryDir dir;
+        StickerStore::Hooks hooks;
+        hooks.session = []() -> ZaloSession* { return nullptr; };
+        const auto sticker = [](int id) {
+            return StickerStore::describe(QJsonObject{{"id", id}, {"cateId", 5}, {"stickerUrl", QStringLiteral("https://example.com/%1.png").arg(id)}});
+        };
+        StickerStore store(hooks);
+        store.setCacheFile(dir.filePath("info.json"));
+        store.remember(sticker(21));
+        QCOMPARE(store.residentInfoCount(), 1);
+        store.releaseInfo();
+        QCOMPARE(store.residentInfoCount(), 0);
+        QCOMPARE(store.info("21").value("url").toString(), QString("https://example.com/21.png"));
+        QCOMPARE(store.residentInfoCount(), 1);
+
+        store.releaseInfo();
+        store.remember(sticker(22));
+        store.releaseInfo();
+        QCOMPARE(store.info("21").value("url").toString(), QString("https://example.com/21.png"));
+        QCOMPARE(store.info("22").value("url").toString(), QString("https://example.com/22.png"));
+
+        QVERIFY(QFile::remove(dir.filePath("info.json")));
+        store.releaseInfo();
+        QCOMPARE(store.info("22").value("url").toString(), QString("https://example.com/22.png"));
+
+        QFile blocker(dir.filePath("blocked"));
+        QVERIFY(blocker.open(QIODevice::WriteOnly));
+        blocker.close();
+        StickerStore unsaved(hooks);
+        unsaved.setCacheFile(dir.filePath("blocked/info.json"));
+        unsaved.remember(sticker(23));
+        unsaved.releaseInfo();
+        unsaved.releaseInfo();
+        QCOMPARE(unsaved.residentInfoCount(), 1);
+
+        ZaloClient client;
+        client.stickers()->setCacheFile(dir.filePath("client.json"));
+        client.stickers()->remember(sticker(24));
+        client.trimMemoryForBackground();
+        QCOMPARE(client.stickers()->residentInfoCount(), 0);
+        QCOMPARE(client.stickers()->info("24").value("url").toString(), QString("https://example.com/24.png"));
+    }
+
     void testStickerStore() {
         QVariantMap a = StickerStore::describe(QJsonObject{{"id", 11}, {"cateId", 5}, {"type", 7}, {"ext", 2},
             {"stickerUrl", "https://example.com/s.png"}, {"stickerSpriteUrl", "https://example.com/s.webp"}, {"totalFrames", 1}});
