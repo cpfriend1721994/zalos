@@ -109,7 +109,7 @@ private slots:
         QTRY_VERIFY(byType(content0, "ChatPinOverlay") == nullptr);
 
         for (const char* idle : {"ChatEmptyState", "ChatSelectionBar", "ChatPhoneCardSuggest", "ComposerBankChips",
-                                 "ComposerRecordingBar", "UpdateBanner"})
+                                 "ComposerRecordingBar", "UpdateBanner", "ChatNoticeBar"})
             QVERIFY2(byType(content0, idle) == nullptr, idle);
     }
 

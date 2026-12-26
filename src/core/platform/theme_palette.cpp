@@ -689,6 +689,13 @@ QColor ThemeManager::accentTonalColor() const {
                         : QColor(acc.red(), acc.green(), acc.blue(), 35);
 }
 
+QColor ThemeManager::accentWashColor() const {
+    if (!m_isDarkMode) return accentTonalColor();
+    QColor c = accentColor();
+    c.setAlphaF(0.16f);
+    return c;
+}
+
 QColor ThemeManager::adwaitaAccentTextColor(const QColor& accent) const {
     if (!gnomeStyleActive() || !accent.isValid()) return accent;
     const double l = oklabLightness(accent);
@@ -734,6 +741,12 @@ bool ThemeManager::railIsLight() const {
 
 QColor ThemeManager::computeRailForegroundColor() const {
     return railIsLight() ? QColor(QStringLiteral("#1F2937")) : QColor(QStringLiteral("#FFFFFF"));
+}
+
+QColor ThemeManager::railIdleIconColor() const {
+    QColor c = railForegroundColor();
+    if (m_isDarkMode) c.setAlphaF(0.75f);
+    return c;
 }
 
 QColor ThemeManager::railSurfaceTint() const {

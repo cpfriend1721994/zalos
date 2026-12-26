@@ -74,52 +74,37 @@ Rectangle {
         onCloseRequested: if (root.bizMenuItem) root.bizMenuItem.close()
     }
 
-    component RailButton: Rectangle {
+    component RailButton: ZIconButton {
         id: btn
-        property string icon: ""
-        property string tip: ""
         property bool active: false
         property int badge: 0
-        readonly property bool hovered: btnMouse.containsMouse
-        signal clicked()
 
         Layout.alignment: Qt.AlignHCenter
         Layout.preferredWidth: root.compact ? Theme.dp(40) : Theme.dp(44)
         Layout.preferredHeight: root.compact ? Theme.dp(40) : Theme.dp(44)
-        radius: width / 2
-        color: "transparent"
+        activeFocusOnTab: false
+        iconSize: root.iconSize
+        iconColor: btn.active ? (ThemeManager.isDarkMode ? ThemeManager.railForegroundColor : ThemeManager.accentColor)
+                              : (btn.hovered ? ThemeManager.railForegroundColor : ThemeManager.railIdleIconColor)
+        hoverColor: btn.pressed ? ThemeManager.railButtonPressedColor : ThemeManager.railButtonHoverColor
+        hoverMuted: btn.active
+        fadeDuration: 140
+        hoverScale: 1.05
+        pressedScale: 0.93
+        tooltipDelay: 400
         Accessible.role: Accessible.PageTab
-        Accessible.name: btn.tip
         Accessible.checkable: true
         Accessible.checked: btn.active
-        Accessible.focusable: true
-        Accessible.onPressAction: btn.clicked()
-        scale: btnMouse.pressed ? 0.93 : (btnMouse.containsMouse ? 1.05 : 1.0)
-        Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
 
         Rectangle {
-            anchors.fill: parent
-            radius: btn.radius
-            color: btnMouse.pressed ? ThemeManager.railButtonPressedColor : ThemeManager.railButtonHoverColor
-            opacity: btnMouse.containsMouse && !btn.active ? 1 : 0
-            visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: 140 } }
-        }
-        Rectangle {
-            anchors.fill: parent
-            radius: btn.radius
-            color: btnMouse.containsMouse ? ThemeManager.railActiveHoverColor : ThemeManager.railActiveButtonColor
+            id: activeFill
+            z: -1
+            anchors.fill: btn
+            radius: activeFill.width / 2
+            color: btn.hovered ? ThemeManager.railActiveHoverColor : ThemeManager.railActiveButtonColor
             opacity: btn.active ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: 140 } }
-        }
-
-        ZIcon {
-            anchors.centerIn: parent
-            name: btn.icon
-            size: root.iconSize
-            color: btn.active ? (ThemeManager.isDarkMode ? ThemeManager.railForegroundColor : ThemeManager.accentColor) : ThemeManager.railForegroundColor
-            opacity: ThemeManager.isDarkMode && !btn.active && !btnMouse.containsMouse ? 0.75 : 1.0
         }
 
         ZBadge {
@@ -134,21 +119,6 @@ Rectangle {
             anchors.rightMargin: 2
             borderColor: root.color
             borderWidth: 1.5
-        }
-
-        MouseArea {
-            id: btnMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: btn.clicked()
-        }
-
-        ZLazyTip {
-            host: btn
-            shown: btnMouse.containsMouse && btn.tip !== ""
-            openDelay: 400
-            text: btn.tip
         }
     }
 
@@ -339,8 +309,8 @@ Rectangle {
         }
 
         RailButton {
-            icon: "chat"
-            tip: I18n.t("Tin nhắn", "Messages")
+            iconName: "chat"
+            tooltip: I18n.t("Tin nhắn", "Messages")
             active: root.currentTab === "messages" && (!root.foldersShown || ZaloClient.conversationModel.labelFilter === 0)
                     && !(ZaloClient.currentConversationId !== "" && ZaloClient.currentConversationId === ZaloClient.myCloudId)
             badge: ZaloClient.conversationModel.totalUnreadCount
@@ -351,8 +321,8 @@ Rectangle {
         }
 
         RailButton {
-            icon: "my_docs"
-            tip: I18n.t("Tài liệu của tôi", "My Documents")
+            iconName: "my_docs"
+            tooltip: I18n.t("Tài liệu của tôi", "My Documents")
             active: root.currentTab === "cloud" || (root.currentTab === "messages" && ZaloClient.currentConversationId !== "" && ZaloClient.currentConversationId === ZaloClient.myCloudId)
             onClicked: {
                 ZaloClient.openMyCloud();
@@ -361,8 +331,8 @@ Rectangle {
 
         RailButton {
             objectName: "contactsRailButton"
-            icon: "contacts"
-            tip: I18n.t("Danh bạ", "Contacts")
+            iconName: "contacts"
+            tooltip: I18n.t("Danh bạ", "Contacts")
             active: root.currentTab === "contacts"
             badge: ZaloClient.friendRequests.unreadCount
             onClicked: {
@@ -375,12 +345,12 @@ Rectangle {
 
         RailButton {
             id: snipButton
-            icon: "screenshot"
-            tip: I18n.t("Chụp màn hình", "Capture screenshot") + (ZaloClient.screenshotShortcut.count > 0 ? " (" + ZaloClient.screenshotShortcut.primary + ")" : "")
+            iconName: "screenshot"
+            tooltip: I18n.t("Chụp màn hình", "Capture screenshot") + (ZaloClient.screenshotShortcut.count > 0 ? " (" + ZaloClient.screenshotShortcut.primary + ")" : "")
             active: root.snipMenuOpened
             onHoveredChanged: {
                 if (root.clickOnlyMenus) return;
-                if (hovered) {
+                if (snipButton.hovered) {
                     if (!root.snipMenuOpened) root.snipMenuPopup().open();
                 } else {
                     snipLeaveTimer.restart();
@@ -437,8 +407,8 @@ Rectangle {
 
         RailButton {
             visible: ZaloClient.settings.showKikiButton
-            icon: "kiki"
-            tip: I18n.t("Trợ lý Kiki", "Kiki Assistant")
+            iconName: "kiki"
+            tooltip: I18n.t("Trợ lý Kiki", "Kiki Assistant")
             active: root.currentTab === "kiki"
             badge: 0
             onClicked: {
@@ -449,12 +419,12 @@ Rectangle {
         RailButton {
             id: bizButton
             visible: ZaloClient.settings.showBusinessButton
-            icon: "biz_tools"
-            tip: I18n.t("Công cụ zBusiness", "zBusiness Tools")
+            iconName: "biz_tools"
+            tooltip: I18n.t("Công cụ zBusiness", "zBusiness Tools")
             active: root.bizMenuOpened
             onHoveredChanged: {
                 if (root.clickOnlyMenus) return;
-                if (hovered) {
+                if (bizButton.hovered) {
                     if (!root.bizMenuOpened) root.bizMenuPopup().open();
                 } else {
                     bizLeaveTimer.restart();

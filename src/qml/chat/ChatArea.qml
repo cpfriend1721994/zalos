@@ -791,15 +791,41 @@ Rectangle {
                 onCloseRequested: root.closeSearch()
             }
 
-        ChatAntiPeekingBar {
+        Loader {
+            Layout.fillWidth: true
+            active: ZaloClient.settings.antiPeeking
+            visible: active
+            sourceComponent: ChatNoticeBar {
+                id: antiPeekingBar
+                readonly property string shortcutKey: ZaloClient.primaryShortcutKey("privacy.antiPeeking") || "Ctrl+Shift+H"
+                objectName: "antiPeekingBar"
+                implicitHeight: Theme.dp(32)
+                color: Theme.zaloBlueLight
+                iconName: "eye_off"
+                iconColor: Theme.zaloBlueTonalText
+                text: I18n.t("Đang bật chống nhìn lén · rê chuột vào tin nhắn để xem (%1 để tắt)",
+                             "Anti-peeking is on · hover a message to read it (%1 to turn off)").arg(antiPeekingBar.shortcutKey)
+                textColor: Theme.zaloBlueTonalText
+                actionText: I18n.t("Tắt", "Turn off")
+                onTriggered: ZaloClient.settings.antiPeeking = false
+            }
         }
 
-        ChatPendingJoinBanner {
-            id: pendingJoinBanner
+        Loader {
             Layout.fillWidth: true
-            Layout.preferredHeight: pendingJoinBanner.implicitHeight
-            count: ZaloClient.currentConversationIsGroup ? ZaloClient.currentGroupPendingCount : 0
-            onReviewRequested: ZaloClient.groupAdmin.openManage(ZaloClient.currentConversationId, "pending")
+            active: ZaloClient.currentConversationIsGroup && ZaloClient.currentGroupPendingCount > 0
+            visible: active
+            sourceComponent: ChatNoticeBar {
+                objectName: "pendingJoinBanner"
+                implicitHeight: Theme.dp(36)
+                bottomInset: 1
+                iconName: "user_add"
+                iconColor: Theme.zaloBlue
+                text: I18n.t("%1 người đang chờ phê duyệt", "%1 people waiting for approval").arg(ZaloClient.currentGroupPendingCount)
+                actionText: I18n.t("Xem", "View")
+                actionName: "pendingJoinReviewLink"
+                onTriggered: ZaloClient.groupAdmin.openManage(ZaloClient.currentConversationId, "pending")
+            }
         }
 
         Item {
@@ -1140,21 +1166,36 @@ Rectangle {
             }
         }
 
-        ChatBlockedBanner {
-            id: blockedBanner
-            visible: ZaloClient.currentConversationBlocked && ZaloClient.composerLockReason === ""
+        Loader {
             Layout.fillWidth: true
-            Layout.preferredHeight: blockedBanner.implicitHeight
-            onUnblockRequested: ZaloClient.blockList.unblock(ZaloClient.currentConversationId)
+            active: ZaloClient.currentConversationBlocked && ZaloClient.composerLockReason === ""
+            visible: active
+            sourceComponent: ChatNoticeBar {
+                objectName: "blockedBanner"
+                color: ThemeManager.hoverColor
+                iconName: "block"
+                text: I18n.t("Bạn đã chặn người này. Người này sẽ không thể trả lời tin nhắn của bạn",
+                             "You blocked this person. They can't reply to your messages")
+                actionText: I18n.t("Bỏ chặn", "Unblock")
+                actionVariant: "secondary"
+                onTriggered: ZaloClient.blockList.unblock(ZaloClient.currentConversationId)
+            }
         }
 
-        ChatComposerLockBar {
-            visible: ZaloClient.composerLockReason !== ""
+        Loader {
             Layout.fillWidth: true
-            Layout.preferredHeight: 64
-            reason: ZaloClient.composerLockReason
-            deletable: ZaloClient.composerLockDeletable
-            onDeleteRequested: ZaloClient.removal.deleteConversationWithUndo(ZaloClient.currentConversationId)
+            active: ZaloClient.composerLockReason !== ""
+            visible: active
+            sourceComponent: ChatNoticeBar {
+                objectName: "composerLockBar"
+                implicitHeight: 64
+                iconName: "lock"
+                text: ZaloClient.composerLockReason
+                textColor: ThemeManager.secondaryTextColor
+                actionText: ZaloClient.composerLockDeletable ? I18n.t("Xóa trò chuyện", "Delete conversation") : ""
+                actionVariant: "danger"
+                onTriggered: ZaloClient.removal.deleteConversationWithUndo(ZaloClient.currentConversationId)
+            }
         }
 
         Loader {

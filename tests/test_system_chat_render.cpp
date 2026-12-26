@@ -842,8 +842,8 @@ private slots:
         QTest::mouseMove(window, QPoint(2, 2));
         QTest::qWait(50);
         QTest::mouseMove(window, centre);
-        auto* tip = vulkan->findChild<QObject*>(QStringLiteral("optionTip"));
-        QVERIFY(tip != nullptr);
+        QObject* tip = nullptr;
+        QTRY_VERIFY((tip = vulkan->findChild<QObject*>(QStringLiteral("optionTip"))) != nullptr);
         QTRY_VERIFY_WITH_TIMEOUT(tip->property("opened").toBool(), 3000);
         TestSupport::waitForUiSettled(window, 300);
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_vulkan_missing.png"));

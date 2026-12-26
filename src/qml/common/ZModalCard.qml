@@ -111,11 +111,8 @@ ZSurface {
             }
         }
 
-        Rectangle {
-            antialiasing: true
+        ZDivider {
             visible: card.showHeader && card.headerDivider
-            Layout.fillWidth: true
-            Layout.preferredHeight: 1
             color: card.headerDividerColor
         }
     }

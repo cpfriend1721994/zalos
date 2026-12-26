@@ -709,10 +709,13 @@ private slots:
         auto* search = window->findChild<QQuickItem*>(QStringLiteral("forwardSearch"));
         QVERIFY(search != nullptr);
         QTRY_COMPARE(list->property("count").toInt(), 2);
-        const auto rowButton = [&]() { return findVisible(window->contentItem(), QStringLiteral("forwardPickMark")); };
-        QTRY_VERIFY(rowButton() != nullptr);
+        QQuickItem* row = nullptr;
+        QTRY_VERIFY((row = findVisible(list, QStringLiteral("forwardTargetRow"))) != nullptr);
         QTest::qWait(250);
-        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, rowButton()->mapToScene(QPointF(10, 10)).toPoint());
+        QVERIFY(row->property("checkable").toBool());
+        QVERIFY(!row->property("checked").toBool());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, row->mapToScene(QPointF(16, row->height() / 2.0)).toPoint());
+        QTRY_VERIFY(row->property("checked").toBool());
         QQuickItem* send = nullptr;
         QTRY_VERIFY((send = findVisible(window->contentItem(), QStringLiteral("forwardSendPicked"))) != nullptr);
         const QString picked = send->property("text").toString();
@@ -2680,6 +2683,80 @@ private slots:
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_poll_closed.png"));
         client.polls()->closeDialog();
         QTest::qWait(100);
+    }
+
+    void testCreatePollSwitchRowsToggleOnce() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setInterfaceScalePercent(100);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setGroupForTesting(QStringLiteral("g-poll-new"), QStringLiteral("Fixture Poll Group"), QString());
+        client.selectConversation(QStringLiteral("g-poll-new"), QStringLiteral("Fixture Poll Group"), QString());
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 860);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        client.ui()->openCreatePollModal();
+
+        const auto shown = [window](const char* name) { return findVisible(window->contentItem(), QLatin1String(name)); };
+        QTRY_VERIFY(shown("pollPinRow") != nullptr);
+        TestSupport::waitForUiSettled(window, 300);
+        const auto checked = [&shown](const char* name) { return shown(name)->property("checked").toBool(); };
+        const auto clickLabel = [&](const char* name) {
+            QQuickItem* row = shown(name);
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, row->mapToScene(QPointF(40, row->height() / 2.0)).toPoint());
+        };
+        const auto clickSwitch = [&](const char* name) {
+            QQuickItem* toggle = nullptr;
+            const QList<QQuickItem*> parts = shown(name)->childItems();
+            for (QQuickItem* part : parts) {
+                if (part->inherits("Zalos::Core::Paint::ToggleItem")) toggle = part;
+            }
+            QVERIFY(toggle != nullptr);
+            const QPointF middle(toggle->width() / 2.0, toggle->height() / 2.0);
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, toggle->mapToScene(middle).toPoint());
+        };
+
+        QSignalSpy pinToggles(shown("pollPinRow"), SIGNAL(toggled(bool)));
+        QVERIFY(pinToggles.isValid());
+        QVERIFY(!checked("pollPinRow"));
+        clickSwitch("pollPinRow");
+        QCOMPARE(pinToggles.count(), 1);
+        QVERIFY(checked("pollPinRow"));
+        clickLabel("pollPinRow");
+        QCOMPARE(pinToggles.count(), 2);
+        QVERIFY(!checked("pollPinRow"));
+
+        QSignalSpy addToggles(shown("pollAddOptionRow"), SIGNAL(toggled(bool)));
+        QVERIFY(addToggles.isValid());
+        QVERIFY(checked("pollAddOptionRow"));
+        clickLabel("pollHideResultsRow");
+        QVERIFY(checked("pollHideResultsRow"));
+        QVERIFY(!shown("pollAddOptionRow")->isEnabled());
+        QVERIFY(!checked("pollAddOptionRow"));
+        clickSwitch("pollAddOptionRow");
+        clickLabel("pollAddOptionRow");
+        QCOMPARE(addToggles.count(), 0);
+        clickSwitch("pollHideResultsRow");
+        QVERIFY(!checked("pollHideResultsRow"));
+        QVERIFY(checked("pollAddOptionRow"));
+
+        QQuickItem* deadline = shown("pollDeadlineBox");
+        QVERIFY(deadline != nullptr);
+        QCOMPARE(shown("pollPinRow")->height(), 42.0);
+        client.ui()->closeCreatePollModal();
     }
 
     void testMutualGroupsFitAtScales() {

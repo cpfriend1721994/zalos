@@ -603,7 +603,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatBackgroundLayers.qml
         src/qml/chat/ChatDropArea.qml
         src/qml/chat/ChatJumpButtons.qml
-        src/qml/chat/ChatAntiPeekingBar.qml
+        src/qml/chat/ChatNoticeBar.qml
         src/qml/chat/ChatPhoneCardSuggest.qml
         src/qml/chat/ChatDraftAttachments.qml
         src/qml/chat/ChatSuggestPopup.qml
@@ -624,9 +624,6 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatContactCard.qml
         src/qml/chat/ChatLinkCard.qml
         src/qml/chat/ChatBankCard.qml
-        src/qml/chat/ChatBlockedBanner.qml
-        src/qml/chat/ChatPendingJoinBanner.qml
-        src/qml/chat/ChatComposerLockBar.qml
         src/qml/chat/ChatDraftAttachmentsBar.qml
         src/qml/chat/ChatEcardCard.qml
         src/qml/chat/ChatEmptyState.qml
@@ -638,6 +635,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatMessageStatusRow.qml
         src/qml/chat/ChatPhotoBubble.qml
         src/qml/chat/ChatPinBar.qml
+        src/qml/chat/PinListToggle.qml
         src/qml/chat/ChatQuickReactButton.qml
         src/qml/chat/ChatReactionPill.qml
         src/qml/chat/ChatReactionStrip.qml

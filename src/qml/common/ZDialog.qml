@@ -78,11 +78,8 @@ ZPopup {
             }
         }
 
-        Rectangle {
-            antialiasing: true
+        ZDivider {
             visible: root.headerDivider
-            Layout.fillWidth: true
-            Layout.preferredHeight: 1
             color: ThemeManager.dividerColor
         }
     }

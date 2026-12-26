@@ -22,10 +22,8 @@ constexpr int kButtonPadding = 24;
 constexpr int kButtonIcon = 16;
 constexpr int kButtonSpacing = 6;
 constexpr int kButtonRadius = 6;
-
-QFont buttonFont() {
-    return ScenePaint::uiFont(ScenePaint::fontPx(13, 10));
-}
+constexpr int kChipHeight = 28;
+constexpr int kChipPadding = 20;
 
 }
 
@@ -39,6 +37,14 @@ QColor IconButtonItem::iconColor() const {
 }
 
 QColor IconButtonItem::color() const {
+    if (m_hoverColor.isValid()) {
+        QColor idle = m_color;
+        if (!idle.isValid()) {
+            idle = m_hoverColor;
+            idle.setAlpha(0);
+        }
+        return ScenePaint::blend(idle, m_hoverColor, (pressed() ? 1.0 : hoverProgress()) * (1.0 - m_muting.value()));
+    }
     const auto* theme = ThemeManager::s_instance;
     if (m_color.isValid() || !theme) return m_color;
     if (m_pressTint && pressed()) return theme->selectedColor();
@@ -51,6 +57,14 @@ void IconButtonItem::setFadeDuration(int duration) {
     m_fadeDuration = duration;
     setHoverFade(duration);
     emit fadeDurationChanged();
+}
+
+void IconButtonItem::setHoverMuted(bool muted) {
+    if (m_hoverMuted == muted) return;
+    m_hoverMuted = muted;
+    run(m_muting, muted ? 1.0 : 0.0, m_fadeDuration);
+    repaintBack();
+    emit hoverMutedChanged();
 }
 
 qreal IconButtonItem::touchMargin() const {
@@ -95,6 +109,18 @@ ButtonItem::ButtonItem(QQuickItem* parent) : PressableItem(parent) {
     setFocusOnPress(true);
 }
 
+void ButtonItem::setVariant(const QString& variant) {
+    const bool wasChip = isChip();
+    if (!assign(m_variant, variant, &ButtonItem::variantChanged) || wasChip == isChip()) return;
+    setActiveFocusOnTab(wasChip);
+    setFocusOnPress(wasChip);
+}
+
+QFont ButtonItem::labelFont() const {
+    if (isChip()) return ScenePaint::uiFont(ScenePaint::fontPx(12, 9), m_active ? QFont::DemiBold : QFont::Normal);
+    return ScenePaint::uiFont(ScenePaint::fontPx(13, 10));
+}
+
 ButtonItem::Colors ButtonItem::colors() const {
     const auto* theme = ThemeManager::s_instance;
     if (!theme) return {};
@@ -104,6 +130,13 @@ ButtonItem::Colors ButtonItem::colors() const {
     if (m_variant == QLatin1String("tonal")) {
         colors = {theme->tonalButtonFillColor(), theme->tonalButtonHoverColor(), theme->tonalButtonTextColor(),
                   m_active ? theme->accentColor() : QColor(Qt::transparent)};
+    } else if (isChip()) {
+        const bool flat = m_variant == QLatin1String("chipFlat");
+        const bool accentText = m_active || m_variant == QLatin1String("chipAccent");
+        colors.fill = m_active ? theme->accentTonalColor() : flat ? theme->hoverColor() : theme->inputFillColor();
+        colors.hover = m_active || flat ? colors.fill : theme->inputFillHoverColor();
+        colors.text = accentText ? theme->accentTonalTextColor() : theme->textColor();
+        colors.border = Qt::transparent;
     } else if (danger) {
         colors = {theme->badgeColor(), theme->dangerHoverColor(), Qt::white, Qt::transparent};
     } else if (m_variant == QLatin1String("accent")) {
@@ -124,20 +157,25 @@ ButtonItem::Colors ButtonItem::colors() const {
 }
 
 void ButtonItem::measure() {
-    qreal content = ScenePaint::TextLine(m_text, buttonFont()).width();
+    qreal content = ScenePaint::TextLine(m_text, labelFont()).width();
     if (!m_iconName.isEmpty()) content += ScenePaint::dp(kButtonIcon) + ScenePaint::dp(kButtonSpacing);
+    if (isChip()) {
+        setImplicitSize(content + ScenePaint::dp(kChipPadding), ScenePaint::dp(kChipHeight));
+        return;
+    }
     setImplicitSize(qMax<qreal>(ScenePaint::dp(kButtonMinWidth), content + ScenePaint::dp(kButtonPadding)), ScenePaint::dp(kButtonHeight));
 }
 
 void ButtonItem::stateChanged() {
-    run(m_tint, hovered() || pressed() ? 1.0 : 0.0, kTintMs);
+    run(m_tint, hovered() || pressed() ? 1.0 : 0.0, isChip() ? 0 : kTintMs);
     repaintBack();
 }
 
 void ButtonItem::paintBack(QSGNode* parent, qreal dpr) const {
     const Colors look = colors();
+    const qreal radius = isChip() ? height() / 2.0 : qreal(ScenePaint::dp(kButtonRadius));
     ScenePaint::addBox(parent, window(), boundingRect(),
-                       {.fill = ScenePaint::blend(look.fill, look.hover, m_tint.value()), .radius = qreal(ScenePaint::dp(kButtonRadius)),
+                       {.fill = ScenePaint::blend(look.fill, look.hover, m_tint.value()), .radius = radius,
                         .border = look.border, .borderWidth = look.border.alpha() > 0 ? 1.0 : 0.0}, dpr);
 }
 
@@ -145,7 +183,7 @@ void ButtonItem::paintFront(QSGNode* parent, qreal dpr) const {
     const QColor ink = colors().text;
     const qreal side = m_iconName.isEmpty() ? 0.0 : ScenePaint::dp(kButtonIcon);
     const qreal lead = m_iconName.isEmpty() ? 0.0 : side + ScenePaint::dp(kButtonSpacing);
-    const ScenePaint::TextLine line(m_text, buttonFont(), qMax(0.0, width() - lead));
+    const ScenePaint::TextLine line(m_text, labelFont(), qMax(0.0, width() - lead));
     const QSizeF size(lead + line.width(), qMax(side, line.height()));
     const QRectF row(ScenePaint::centered(boundingRect(), size), size);
     if (side > 0.0) {

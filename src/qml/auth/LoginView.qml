@@ -267,7 +267,8 @@ Rectangle {
                                                     anchors.fill: parent
                                                     hoverEnabled: true
                                                     acceptedButtons: Qt.NoButton
-                                                    ZTip {
+                                                    ZLazyTip {
+                                                        host: qrHoverArea
                                                         shown: qrHoverArea.containsMouse && ZaloClient.qrLogin.secondsRemaining > 0
                                                         text: I18n.t("Mở Zalo trên điện thoại và quét mã này", "Open Zalo on your phone and scan this code")
                                                     }

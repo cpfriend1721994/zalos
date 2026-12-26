@@ -408,7 +408,7 @@ Item {
                     boundsBehavior: Flickable.StopAtBounds
                     T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                     model: draft.voters
-                    delegate: Item {
+                    delegate: Loader {
                         id: voterEntry
                         required property string kind
                         required property string label
@@ -419,101 +419,83 @@ Item {
                         required property real weight
                         width: votersList.width
                         height: voterEntry.kind === "header" ? Theme.dp(54) : (voterEntry.kind === "empty" ? Theme.dp(30) : Theme.dp(46))
+                        sourceComponent: voterEntry.kind === "header" ? voterHeader : (voterEntry.kind === "empty" ? voterEmpty : voterPerson)
 
-                        Item {
+                        Component {
                             id: voterHeader
-                            visible: voterEntry.kind === "header"
-                            anchors.left: voterEntry.left
-                            anchors.right: voterEntry.right
-                            anchors.bottom: voterEntry.bottom
-                            anchors.bottomMargin: Theme.dp(6)
-                            height: Theme.dp(44)
-
-                            RowLayout {
-                                anchors.left: voterHeader.left
-                                anchors.right: voterHeader.right
-                                anchors.top: voterHeader.top
-                                spacing: Theme.dp(8)
-                                ZText {
-                                    Layout.fillWidth: true
-                                    text: voterEntry.label
-                                    elide: Text.ElideRight
-                                    font.weight: Font.DemiBold
+                            Item {
+                                id: headerBox
+                                RowLayout {
+                                    anchors.left: headerBox.left
+                                    anchors.right: headerBox.right
+                                    anchors.top: headerBox.top
+                                    anchors.topMargin: voterEntry.height - Theme.dp(6) - Theme.dp(44)
+                                    spacing: Theme.dp(8)
+                                    ZText {
+                                        Layout.fillWidth: true
+                                        text: voterEntry.label
+                                        elide: Text.ElideRight
+                                        font.weight: Font.DemiBold
+                                    }
+                                    Rectangle {
+                                        id: votesPill
+                                        Layout.preferredHeight: Theme.dp(20)
+                                        Layout.preferredWidth: pillText.implicitWidth + Theme.dp(16)
+                                        radius: Theme.dp(10)
+                                        color: Theme.zaloBlueLight
+                                        ZText {
+                                            id: pillText
+                                            anchors.centerIn: votesPill
+                                            text: voterEntry.votes + " · " + voterEntry.percent + "%"
+                                            font.pixelSize: Theme.fontSmall
+                                            font.weight: Font.DemiBold
+                                            color: Theme.zaloBlueTonalText
+                                        }
+                                    }
                                 }
                                 Rectangle {
-                                    Layout.preferredHeight: Theme.dp(20)
-                                    Layout.preferredWidth: pillText.implicitWidth + Theme.dp(16)
-                                    radius: Theme.dp(10)
-                                    color: Theme.zaloBlueLight
-                                    ZText {
-                                        id: pillText
-                                        anchors.centerIn: parent
-                                        text: voterEntry.votes + " · " + voterEntry.percent + "%"
-                                        font.pixelSize: Theme.fontSmall
-                                        font.weight: Font.DemiBold
-                                        color: Theme.zaloBlueTonalText
+                                    id: voterBar
+                                    anchors.left: headerBox.left
+                                    anchors.right: headerBox.right
+                                    anchors.bottom: headerBox.bottom
+                                    anchors.bottomMargin: Theme.dp(6)
+                                    height: Theme.dp(4)
+                                    radius: Theme.dp(2)
+                                    color: ThemeManager.inputFillColor
+                                    Rectangle {
+                                        width: voterBar.width * voterEntry.weight
+                                        height: voterBar.height
+                                        radius: Theme.dp(2)
+                                        color: Theme.zaloBlue
                                     }
                                 }
                             }
-                            Rectangle {
-                                id: voterBar
-                                anchors.left: voterHeader.left
-                                anchors.right: voterHeader.right
-                                anchors.bottom: voterHeader.bottom
-                                height: Theme.dp(4)
-                                radius: Theme.dp(2)
-                                color: ThemeManager.inputFillColor
-                                Rectangle {
-                                    width: voterBar.width * voterEntry.weight
-                                    height: voterBar.height
-                                    radius: Theme.dp(2)
-                                    color: Theme.zaloBlue
-                                }
-                            }
                         }
 
-                        ZText {
-                            visible: voterEntry.kind === "empty"
-                            anchors.left: voterEntry.left
-                            anchors.leftMargin: Theme.dp(42)
-                            anchors.right: voterEntry.right
-                            anchors.verticalCenter: voterEntry.verticalCenter
-                            text: voterEntry.label
-                            elide: Text.ElideRight
-                            font.pixelSize: Theme.fontSmall
-                            color: ThemeManager.secondaryTextColor
-                        }
-
-                        RowLayout {
-                            visible: voterEntry.kind === "voter"
-                            anchors.fill: parent
-                            spacing: Theme.dp(10)
-                            ZAvatar {
-                                Layout.preferredWidth: Theme.dp(32)
-                                Layout.preferredHeight: Theme.dp(32)
-                                size: 32
-                                avatarUrl: voterEntry.avatar
-                                name: voterEntry.label
-                            }
+                        Component {
+                            id: voterEmpty
                             ZText {
-                                Layout.fillWidth: true
+                                leftPadding: Theme.dp(42)
+                                verticalAlignment: Text.AlignVCenter
                                 text: voterEntry.label
                                 elide: Text.ElideRight
+                                font.pixelSize: Theme.fontSmall
+                                color: ThemeManager.secondaryTextColor
                             }
-                            Rectangle {
-                                visible: voterEntry.isMe
-                                Layout.preferredHeight: Theme.dp(18)
-                                Layout.preferredWidth: meTag.implicitWidth + Theme.dp(12)
-                                radius: Theme.dp(9)
-                                color: Theme.zaloBlueLight
-                                ZText {
-                                    id: meTag
-                                    anchors.centerIn: parent
-                                    text: I18n.t("Bạn", "You")
-                                    font.pixelSize: Theme.fontCaption
-                                    font.weight: Font.DemiBold
-                                    color: Theme.zaloBlueTonalText
-                                }
+                        }
+
+                        Component {
+                            id: voterPerson
+                            PersonRowItem {
+                                id: personRow
+                                passive: true
+                                itemSpacing: Theme.dp(10)
+                                avatarUrl: voterEntry.avatar
+                                personName: voterEntry.label
+                                title: voterEntry.label + (voterEntry.isMe ? I18n.t(" (Bạn)", " (You)") : "")
+
+                                Accessible.role: Accessible.ListItem
+                                Accessible.name: personRow.title
                             }
                         }
                     }

@@ -29,43 +29,27 @@ ZDialog {
         reuseItems: true
         spacing: Theme.dp(2)
         model: seenPopup.uids
-        delegate: Rectangle {
+        delegate: PersonRowItem {
             id: seenPersonRow
             required property string modelData
             readonly property string uid: seenPersonRow.modelData
-            readonly property string name: ZaloClient.displayNameOf(seenPersonRow.uid) || seenPersonRow.uid
-            readonly property string avatar: ZaloClient.avatarOf(seenPersonRow.uid)
             width: seenList.width
-            height: Math.max(Theme.dp(46), seenRowLayout.implicitHeight + Theme.dp(8))
+            height: Math.max(Theme.dp(46), seenPersonRow.contentHeight + Theme.dp(8))
             radius: Theme.dp(8)
-            color: seenPersonHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-            HoverHandler { id: seenPersonHover }
-            RowLayout {
-                id: seenRowLayout
-                anchors.fill: seenPersonRow
-                anchors.leftMargin: Theme.dp(6)
-                anchors.rightMargin: Theme.dp(6)
-                spacing: Theme.dp(10)
-                ZAvatar {
-                    size: 34
-                    avatarUrl: seenPersonRow.avatar
-                    name: seenPersonRow.name
-                }
-                ZText {
-                    Layout.fillWidth: true
-                    text: seenPersonRow.name
-                    elide: Text.ElideRight
-                    font.weight: Font.Normal
-                }
+            avatarSize: 34
+            leftInset: Theme.dp(6)
+            rightInset: Theme.dp(6)
+            itemSpacing: Theme.dp(10)
+            avatarUrl: ZaloClient.avatarOf(seenPersonRow.uid)
+            personName: ZaloClient.displayNameOf(seenPersonRow.uid) || seenPersonRow.uid
+            title: seenPersonRow.personName
+            onClicked: {
+                seenPopup.close();
+                ZaloClient.viewProfile(seenPersonRow.uid);
             }
-            MouseArea {
-                anchors.fill: seenPersonRow
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    seenPopup.close();
-                    ZaloClient.viewProfile(seenPersonRow.uid);
-                }
-            }
+
+            Accessible.role: Accessible.ListItem
+            Accessible.name: seenPersonRow.title
         }
     }
 }

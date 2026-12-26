@@ -81,7 +81,7 @@ ZDialog {
         reuseItems: true
         spacing: 2
         model: root.usageModel
-        delegate: Rectangle {
+        delegate: ZPickRow {
             id: usageRow
             required property string convId
             required property string convName
@@ -89,66 +89,31 @@ ZDialog {
             required property bool convIsGroup
             required property real usageBytes
             required property int usageFiles
-            readonly property bool chosen: root.pickedSet.count > 0 && root.pickedSet.contains(usageRow.convId)
             width: usageList.width
             height: Theme.dp(48)
-            radius: Theme.dp(6)
-            color: usageMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+            rightInset: Theme.dp(10)
+            lineSpacing: 0
+            activeFocusOnTab: true
+            highlighted: usageRow.activeFocus
+            checked: root.pickedSet.count > 0 && root.pickedSet.contains(usageRow.convId)
+            avatarUrl: usageRow.convAvatar
+            name: usageRow.convName
+            isGroup: usageRow.convIsGroup
+            title: usageRow.convName !== "" ? usageRow.convName
+                   : (usageRow.convIsGroup ? I18n.t("Nhóm chưa đặt tên", "Unnamed group") : I18n.t("Người dùng Zalo", "Zalo user"))
+            detail: usageRow.usageFiles + I18n.t(" tệp", " files")
+            detailPixelSize: Theme.fontCaption
+            trailingWidth: usageSize.width
+            onToggled: root.pickedSet.toggle(usageRow.convId)
 
-            function flip(): void {
-                root.pickedSet.toggle(usageRow.convId);
-            }
-
-            MouseArea {
-                id: usageMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: usageRow.flip()
-            }
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: Theme.dp(6)
+            ZText {
+                id: usageSize
+                anchors.right: usageRow.right
                 anchors.rightMargin: Theme.dp(10)
-                spacing: Theme.dp(10)
-
-                ZCheckBox {
-                    checked: usageRow.chosen
-                    onToggled: usageRow.flip()
-                }
-
-                ZAvatar {
-                    size: 32
-                    avatarUrl: usageRow.convAvatar
-                    name: usageRow.convName
-                    isGroup: usageRow.convIsGroup
-                    showStatusDot: false
-                }
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-                    ZText {
-                        Layout.fillWidth: true
-                        elide: Text.ElideRight
-                        text: usageRow.convName !== "" ? usageRow.convName
-                              : (usageRow.convIsGroup ? I18n.t("Nhóm chưa đặt tên", "Unnamed group") : I18n.t("Người dùng Zalo", "Zalo user"))
-                    }
-                    ZText {
-                        Layout.fillWidth: true
-                        elide: Text.ElideRight
-                        font.pixelSize: Theme.fontCaption
-                        color: ThemeManager.secondaryTextColor
-                        text: usageRow.usageFiles + I18n.t(" tệp", " files")
-                    }
-                }
-
-                ZText {
-                    font.pixelSize: Theme.fontSmall
-                    color: ThemeManager.secondaryTextColor
-                    text: ZaloClient.storage.formatBytes(usageRow.usageBytes)
-                }
+                anchors.verticalCenter: usageRow.verticalCenter
+                font.pixelSize: Theme.fontSmall
+                color: ThemeManager.secondaryTextColor
+                text: ZaloClient.storage.formatBytes(usageRow.usageBytes)
             }
         }
 

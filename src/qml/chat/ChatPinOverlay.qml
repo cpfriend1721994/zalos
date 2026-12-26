@@ -42,38 +42,10 @@ Rectangle {
                     font.pixelSize: Theme.fontBodyLarge
                     font.weight: Font.DemiBold
                 }
-                Rectangle {
-                    id: pinCollapseButton
-                    Layout.preferredHeight: 26
-                    Layout.preferredWidth: pinCollapseLabel.implicitWidth + 34
-                    radius: 4
-                    border.color: ThemeManager.borderColor
-                    color: pinCollapseMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                    ZText {
-                        id: pinCollapseLabel
-                        anchors.left: pinCollapseButton.left
-                        anchors.leftMargin: 10
-                        anchors.verticalCenter: pinCollapseButton.verticalCenter
-                        text: I18n.t("Thu gọn", "Collapse")
-                        font.pixelSize: Theme.fontSmall
-                        font.weight: Font.Normal
-                    }
-                    ZIcon {
-                        anchors.right: pinCollapseButton.right
-                        anchors.rightMargin: 6
-                        anchors.verticalCenter: pinCollapseButton.verticalCenter
-                        name: "chevron_down"
-                        rotation: 180
-                        size: 16
-                        color: ThemeManager.iconColor
-                    }
-                    MouseArea {
-                        id: pinCollapseMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: overlay.collapseRequested()
-                    }
+                PinListToggle {
+                    text: I18n.t("Thu gọn", "Collapse")
+                    expanded: true
+                    onClicked: overlay.collapseRequested()
                 }
             }
             ListView {

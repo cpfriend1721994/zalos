@@ -24,45 +24,16 @@ Item {
     readonly property string problem: ZaloClient.polls.draftError(questionInput.text, draft.options)
     readonly property bool touched: questionInput.length > 0
 
-    component SettingRow: Item {
+    component SettingRow: SettingsToggleRow {
         id: settingRow
-        property string label: ""
-        property bool checked: false
-        property bool available: true
-        property bool divider: true
-        signal toggled(bool value)
-        Layout.fillWidth: true
-        implicitHeight: Theme.dp(40)
-        opacity: settingRow.available ? 1.0 : 0.5
-        Rectangle {
-            antialiasing: true
-            visible: settingRow.divider
-            anchors.top: settingRow.top
-            anchors.left: settingRow.left
-            anchors.right: settingRow.right
-            anchors.leftMargin: Theme.dp(14)
-            height: 1
-            color: ThemeManager.dividerColor
-        }
-        RowLayout {
+        grouped: true
+        singleLine: true
+        opacity: settingRow.enabled ? 1.0 : 0.5
+
+        MouseArea {
             anchors.fill: settingRow
-            anchors.leftMargin: Theme.dp(14)
-            anchors.rightMargin: Theme.dp(12)
-            spacing: Theme.dp(10)
-            ZText {
-                Layout.fillWidth: true
-                text: settingRow.label
-                elide: Text.ElideRight
-            }
-            ZSwitch {
-                enabled: settingRow.available
-                checked: settingRow.checked
-                onToggled: settingRow.toggled(!settingRow.checked)
-            }
-        }
-        TapHandler {
-            enabled: settingRow.available
-            onTapped: settingRow.toggled(!settingRow.checked)
+            z: -1
+            onClicked: settingRow.toggled(!settingRow.checked)
         }
     }
 
@@ -247,65 +218,50 @@ Item {
                         spacing: 0
 
                         SettingRow {
-                            divider: false
-                            label: I18n.t("Ghim lên đầu trò chuyện", "Pin to the top of the chat")
+                            objectName: "pollPinRow"
+                            title: I18n.t("Ghim lên đầu trò chuyện", "Pin to the top of the chat")
                             checked: root.pinToTop
                             onToggled: root.pinToTop = !root.pinToTop
                         }
                         SettingRow {
-                            label: I18n.t("Chọn nhiều phương án", "Allow multiple choices")
+                            title: I18n.t("Chọn nhiều phương án", "Allow multiple choices")
                             checked: root.multiChoice
                             onToggled: root.multiChoice = !root.multiChoice
                         }
                         SettingRow {
-                            label: I18n.t("Có thể thêm phương án", "Members can add options")
-                            available: !root.hideResults
+                            objectName: "pollAddOptionRow"
+                            title: I18n.t("Có thể thêm phương án", "Members can add options")
+                            enabled: !root.hideResults
                             checked: root.allowAddOption && !root.hideResults
                             onToggled: root.allowAddOption = !root.allowAddOption
                         }
                         SettingRow {
-                            label: I18n.t("Ẩn kết quả khi chưa bình chọn", "Hide results until voted")
+                            objectName: "pollHideResultsRow"
+                            title: I18n.t("Ẩn kết quả khi chưa bình chọn", "Hide results until voted")
                             checked: root.hideResults
                             onToggled: root.hideResults = !root.hideResults
                         }
                         SettingRow {
-                            label: I18n.t("Ẩn người bình chọn", "Hide voters")
+                            title: I18n.t("Ẩn người bình chọn", "Hide voters")
                             checked: root.hideVoters
                             onToggled: root.hideVoters = !root.hideVoters
                         }
-                        Item {
+                        SettingsRow {
                             id: deadlineRow
-                            Layout.fillWidth: true
-                            implicitHeight: Theme.dp(44)
-                            Rectangle {
-                                antialiasing: true
-                                anchors.top: deadlineRow.top
-                                anchors.left: deadlineRow.left
-                                anchors.right: deadlineRow.right
-                                anchors.leftMargin: Theme.dp(14)
-                                height: 1
-                                color: ThemeManager.dividerColor
-                            }
-                            RowLayout {
-                                anchors.fill: deadlineRow
-                                anchors.leftMargin: Theme.dp(14)
-                                anchors.rightMargin: Theme.dp(8)
-                                spacing: Theme.dp(10)
-                                ZText {
-                                    Layout.fillWidth: true
-                                    text: I18n.t("Thời hạn", "Deadline")
-                                    elide: Text.ElideRight
-                                }
-                                ZComboBox {
-                                    id: deadlineBox
-                                    objectName: "pollDeadlineBox"
-                                    readonly property list<var> labels: [I18n.t("Không thời hạn", "No deadline"), I18n.t("1 giờ", "1 hour"),
-                                        I18n.t("1 ngày", "1 day"), I18n.t("3 ngày", "3 days"), I18n.t("7 ngày", "7 days")]
-                                    chromeMinimumWidth: Theme.dp(150)
-                                    model: deadlineBox.labels
-                                    currentIndex: root.deadlineIndex
-                                    onActivated: function(index: int): void { root.deadlineIndex = index; }
-                                }
+                            grouped: true
+                            singleLine: true
+                            Layout.preferredHeight: deadlineRow.trailingX > Theme.dp(16) ? Theme.dp(44) : -1
+                            title: I18n.t("Thời hạn", "Deadline")
+
+                            ZComboBox {
+                                id: deadlineBox
+                                objectName: "pollDeadlineBox"
+                                readonly property list<var> labels: [I18n.t("Không thời hạn", "No deadline"), I18n.t("1 giờ", "1 hour"),
+                                    I18n.t("1 ngày", "1 day"), I18n.t("3 ngày", "3 days"), I18n.t("7 ngày", "7 days")]
+                                chromeMinimumWidth: Theme.dp(150)
+                                model: deadlineBox.labels
+                                currentIndex: root.deadlineIndex
+                                onActivated: function(index: int): void { root.deadlineIndex = index; }
                             }
                         }
                     }

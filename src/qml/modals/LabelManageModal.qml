@@ -222,7 +222,7 @@ Item {
             }
         }
 
-        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: ThemeManager.dividerColor }
+        ZDivider { color: ThemeManager.dividerColor }
 
         ZText {
             text: I18n.t("Thêm thẻ phân loại", "Add label")

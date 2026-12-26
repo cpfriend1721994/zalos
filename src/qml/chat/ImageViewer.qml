@@ -255,11 +255,8 @@ Rectangle {
     }
 
     component OverlayButton: ZIconButton {
-        id: overlayButton
-        property color idleColor: ThemeManager.hoverClearColor
-        property color hoverTint: "#2EFFFFFF"
         iconColor: "#FFFFFF"
-        color: overlayButton.hovered ? overlayButton.hoverTint : overlayButton.idleColor
+        hoverColor: "#2EFFFFFF"
         pressedScale: 1.0
         activeFocusOnTab: false
     }
@@ -559,8 +556,8 @@ Rectangle {
                 x: navBtn.atLeft ? 0 : stage.width - width
                 iconName: navBtn.icon
                 iconSize: 24
-                idleColor: "#24FFFFFF"
-                hoverTint: "#47FFFFFF"
+                color: "#24FFFFFF"
+                hoverColor: "#47FFFFFF"
                 onClicked: root.go(navBtn.step)
             }
         }
@@ -686,40 +683,53 @@ Rectangle {
                 Layout.rightMargin: Theme.dp(12)
             }
 
-            component ToolButtonIcon: Rectangle {
+            component ToolButtonIcon: ZIconButton {
                 id: tb
-                property string icon: ""
+                property bool active: false
+                width: Theme.dp(36)
+                height: Theme.dp(36)
+                Layout.preferredWidth: Theme.dp(36)
+                Layout.preferredHeight: Theme.dp(36)
+                iconSize: 20
+                iconColor: "#FFFFFF"
+                color: tb.active ? Theme.zaloBlue : ThemeManager.hoverClearColor
+                hoverColor: "#2EFFFFFF"
+                hoverMuted: tb.active
+                pressedScale: 1.0
+                activeFocusOnTab: false
+                tooltipDelay: 400
+            }
+
+            component ToolButtonLabel: Rectangle {
+                id: tl
                 property string tip: ""
                 property string label: ""
                 property bool active: false
                 signal clicked()
                 implicitHeight: Theme.dp(36)
-                implicitWidth: label !== "" ? labelText.implicitWidth + Theme.dp(20) : Theme.dp(36)
+                implicitWidth: labelText.implicitWidth + Theme.dp(20)
                 width: implicitWidth
                 height: implicitHeight
-                Layout.preferredHeight: implicitHeight
-                Layout.preferredWidth: implicitWidth
                 radius: height / 2
-                color: active ? Theme.zaloBlue : (tbMouse.containsMouse ? "#2EFFFFFF" : ThemeManager.hoverClearColor)
-                ZIcon { visible: tb.icon !== ""; anchors.centerIn: parent; name: tb.icon; size: 20; color: "#FFFFFF" }
+                color: tl.active ? Theme.zaloBlue : (tlMouse.containsMouse ? "#2EFFFFFF" : ThemeManager.hoverClearColor)
                 ZText {
                     id: labelText
-                    visible: tb.label !== ""
-                    anchors.centerIn: parent
-                    text: tb.label
+                    anchors.centerIn: tl
+                    text: tl.label
                     color: "#FFFFFF"
                 }
                 MouseArea {
-                    id: tbMouse
-                    anchors.fill: parent
+                    id: tlMouse
+                    anchors.fill: tl
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: tb.clicked()
-                    ZTip {
-                        shown: tbMouse.containsMouse && tb.tip !== ""
-                        openDelay: 400
-                        text: tb.tip
-                    }
+                    onClicked: tl.clicked()
+                }
+                ZLazyTip {
+                    host: tl
+                    shown: tlMouse.containsMouse && tl.tip !== ""
+                    openDelay: 400
+                    text: tl.tip
                 }
             }
 
@@ -745,36 +755,36 @@ Rectangle {
                     height: Theme.dp(36)
                     spacing: Theme.dp(4)
 
-                    ToolButtonIcon { visible: !root.isVideo; icon: "zoom_out"; tip: I18n.t("Thu nhỏ (−)", "Zoom out (−)"); onClicked: root.zoomBy(0.8) }
-                    ToolButtonIcon { visible: !root.isVideo; label: Math.round(root.zoom * 100) + "%"; tip: I18n.t("Vừa khung (0)", "Fit (0)"); onClicked: root.fitView() }
-                    ToolButtonIcon { visible: !root.isVideo; icon: "zoom_in"; tip: I18n.t("Phóng to (+)", "Zoom in (+)"); onClicked: root.zoomBy(1.25) }
-                    ToolButtonIcon { visible: !root.isVideo; icon: "rotate"; tip: I18n.t("Xoay (R)", "Rotate (R)"); onClicked: root.angle += 90 }
+                    ToolButtonIcon { visible: !root.isVideo; iconName: "zoom_out"; tooltip: I18n.t("Thu nhỏ (−)", "Zoom out (−)"); onClicked: root.zoomBy(0.8) }
+                    ToolButtonLabel { visible: !root.isVideo; label: Math.round(root.zoom * 100) + "%"; tip: I18n.t("Vừa khung (0)", "Fit (0)"); onClicked: root.fitView() }
+                    ToolButtonIcon { visible: !root.isVideo; iconName: "zoom_in"; tooltip: I18n.t("Phóng to (+)", "Zoom in (+)"); onClicked: root.zoomBy(1.25) }
+                    ToolButtonIcon { visible: !root.isVideo; iconName: "rotate"; tooltip: I18n.t("Xoay (R)", "Rotate (R)"); onClicked: root.angle += 90 }
                     ToolButtonIcon {
                         visible: !root.isVideo
-                        icon: "edit"
+                        iconName: "edit"
                         active: root.annotating
-                        tip: root.annotating ? I18n.t("Ẩn thanh công cụ vẽ", "Hide drawing tools") : I18n.t("Vẽ & Ghi chú", "Annotate")
+                        tooltip: root.annotating ? I18n.t("Ẩn thanh công cụ vẽ", "Hide drawing tools") : I18n.t("Vẽ & Ghi chú", "Annotate")
                         onClicked: root.annotating = !root.annotating
                     }
                     ToolButtonIcon {
                         visible: !root.isVideo
-                        icon: "copy"
-                        tip: root.strokeCount > 0 ? I18n.t("Sao chép ảnh kèm ghi chú (" + root.copyShortcut + ")", "Copy picture with notes (" + root.copyShortcut + ")") : I18n.t("Sao chép ảnh (" + root.copyShortcut + ")", "Copy picture (" + root.copyShortcut + ")")
+                        iconName: "copy"
+                        tooltip: root.strokeCount > 0 ? I18n.t("Sao chép ảnh kèm ghi chú (" + root.copyShortcut + ")", "Copy picture with notes (" + root.copyShortcut + ")") : I18n.t("Sao chép ảnh (" + root.copyShortcut + ")", "Copy picture (" + root.copyShortcut + ")")
                         onClicked: root.copyCurrentImage()
                     }
                     ToolButtonIcon {
                         visible: !root.isVideo
-                        icon: "print"
-                        tip: I18n.t("In ảnh (Ctrl+P)", "Print picture (Ctrl+P)")
+                        iconName: "print"
+                        tooltip: I18n.t("In ảnh (Ctrl+P)", "Print picture (Ctrl+P)")
                         onClicked: root.printCurrentImage()
                     }
                     ToolButtonIcon {
                         visible: ImageViewerState.composing
-                        icon: "image"
-                        tip: I18n.t("Đổi nền bản vẽ: chọn màu hoặc ảnh từ máy", "Change the drawing background: a colour or a picture from this computer")
+                        iconName: "image"
+                        tooltip: I18n.t("Đổi nền bản vẽ: chọn màu hoặc ảnh từ máy", "Change the drawing background: a colour or a picture from this computer")
                         onClicked: root.backgroundPopupOpen = true
                     }
-                    ToolButtonIcon {
+                    ToolButtonLabel {
                         objectName: "imageViewerAttachAction"
                         visible: ImageViewerState.composing || (ImageViewerState.draftUrl !== "" && root.strokeCount > 0)
                         active: true
@@ -784,14 +794,14 @@ Rectangle {
                     }
                     ToolButtonIcon {
                         visible: root.count > 1
-                        icon: "check"
+                        iconName: "check"
                         active: ImageViewerState.selectionMode
-                        tip: I18n.t("Chọn nhiều ảnh và video", "Select several pictures and videos")
+                        tooltip: I18n.t("Chọn nhiều ảnh và video", "Select several pictures and videos")
                         onClicked: ImageViewerState.setSelectionMode(!ImageViewerState.selectionMode)
                     }
                     ToolButtonIcon {
-                        icon: "download"
-                        tip: root.isVideo ? I18n.t("Lưu video (Ctrl+S)", "Save video (Ctrl+S)")
+                        iconName: "download"
+                        tooltip: root.isVideo ? I18n.t("Lưu video (Ctrl+S)", "Save video (Ctrl+S)")
                                           : I18n.t("Lưu ảnh (Ctrl+S)", "Save picture (Ctrl+S)")
                         onClicked: root.openSaveDialog()
                     }
@@ -827,25 +837,25 @@ Rectangle {
                         leftPadding: Theme.dp(6)
                         rightPadding: Theme.dp(6)
                     }
-                    ToolButtonIcon {
+                    ToolButtonLabel {
                         objectName: "selectAllAction"
                         label: I18n.t("Chọn tất cả", "Select all")
                         tip: I18n.t("Chọn tất cả ảnh và video", "Select all pictures and videos")
                         onClicked: ImageViewerState.selectAll()
                     }
-                    ToolButtonIcon {
+                    ToolButtonLabel {
                         objectName: "downloadSelectedAction"
                         label: I18n.t("Tải xuống (" + ImageViewerState.selectedCount + ")", "Download (" + ImageViewerState.selectedCount + ")")
                         tip: I18n.t("Tải các mục đã chọn về máy", "Download the selected items")
                         onClicked: root.downloadSelected()
                     }
-                    ToolButtonIcon {
+                    ToolButtonLabel {
                         objectName: "clearSelectionAction"
                         label: I18n.t("Bỏ chọn", "Clear")
                         tip: I18n.t("Bỏ chọn tất cả", "Clear the selection")
                         onClicked: ImageViewerState.clearSelection()
                     }
-                    ToolButtonIcon {
+                    ToolButtonLabel {
                         objectName: "doneSelectionAction"
                         active: true
                         label: I18n.t("Xong", "Done")
@@ -854,7 +864,7 @@ Rectangle {
                     }
                 }
             }
-            ToolButtonIcon { icon: "close"; tip: I18n.t("Đóng (Esc)", "Close (Esc)"); onClicked: { root.stopVideo(); ImageViewerState.close(); } }
+            ToolButtonIcon { iconName: "close"; tooltip: I18n.t("Đóng (Esc)", "Close (Esc)"); onClicked: { root.stopVideo(); ImageViewerState.close(); } }
         }
     }
 
@@ -981,35 +991,27 @@ Rectangle {
                 height: Theme.dp(32)
                 spacing: Theme.dp(8)
 
-                component AnnotateToolBtn: Rectangle {
+                component AnnotateToolBtn: ZIconButton {
                     id: atb
                     property string tool: ""
-                    property string icon: ""
-                    property string tip: ""
+                    readonly property bool current: root.currentDrawTool === atb.tool
                     y: Math.round((annotateRow.height - height) / 2)
                     width: Theme.dp(32)
                     height: Theme.dp(32)
-                    radius: width / 2
-                    color: root.currentDrawTool === atb.tool ? Theme.zaloBlue : (atbMouse.containsMouse ? "#26FFFFFF" : ThemeManager.hoverClearColor)
-                    ZIcon { anchors.centerIn: parent; name: atb.icon; size: 18; color: "#FFFFFF" }
-                    MouseArea {
-                        id: atbMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.currentDrawTool = atb.tool
-                        ZTip {
-                            shown: atbMouse.containsMouse && atb.tip !== ""
-                            openDelay: 300
-                            text: atb.tip
-                        }
-                    }
+                    iconColor: "#FFFFFF"
+                    color: atb.current ? Theme.zaloBlue : ThemeManager.hoverClearColor
+                    hoverColor: "#26FFFFFF"
+                    hoverMuted: atb.current
+                    pressedScale: 1.0
+                    activeFocusOnTab: false
+                    tooltipDelay: 300
+                    onClicked: root.currentDrawTool = atb.tool
                 }
 
-                AnnotateToolBtn { tool: "pen"; icon: "edit"; tip: I18n.t("Bút vẽ tự do", "Freehand pen") }
-                AnnotateToolBtn { tool: "rect"; icon: "window_maximize"; tip: I18n.t("Vẽ khung chữ nhật", "Rectangle frame") }
-                AnnotateToolBtn { tool: "arrow"; icon: "call_made"; tip: I18n.t("Vẽ mũi tên", "Arrow") }
-                AnnotateToolBtn { tool: "text"; icon: "format_text"; tip: I18n.t("Chèn chữ", "Text note") }
+                AnnotateToolBtn { tool: "pen"; iconName: "edit"; tooltip: I18n.t("Bút vẽ tự do", "Freehand pen") }
+                AnnotateToolBtn { tool: "rect"; iconName: "window_maximize"; tooltip: I18n.t("Vẽ khung chữ nhật", "Rectangle frame") }
+                AnnotateToolBtn { tool: "arrow"; iconName: "call_made"; tooltip: I18n.t("Vẽ mũi tên", "Arrow") }
+                AnnotateToolBtn { tool: "text"; iconName: "format_text"; tooltip: I18n.t("Chèn chữ", "Text note") }
 
                 Rectangle { y: Math.round((annotateRow.height - height) / 2); width: 1; height: Theme.dp(24); color: "#33FFFFFF" }
 
@@ -1050,7 +1052,7 @@ Rectangle {
                     enabled: root.strokeCount > 0
                     iconName: "undo"
                     iconColor: root.strokeCount > 0 ? "#FFFFFF" : "#777777"
-                    hoverTint: "#26FFFFFF"
+                    hoverColor: "#26FFFFFF"
                     tooltip: I18n.t("Hoàn tác (" + root.undoShortcut + ")", "Undo (" + root.undoShortcut + ")")
                     tooltipDelay: 300
                     onClicked: root.strokes.removeLast()
@@ -1061,7 +1063,7 @@ Rectangle {
                     enabled: root.strokeCount > 0
                     iconName: "trash"
                     iconColor: root.strokeCount > 0 ? "#FFFFFF" : "#777777"
-                    hoverTint: "#26FFFFFF"
+                    hoverColor: "#26FFFFFF"
                     tooltip: I18n.t("Xóa toàn bộ nét vẽ", "Clear all drawings")
                     tooltipDelay: 300
                     onClicked: {

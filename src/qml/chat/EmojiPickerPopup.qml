@@ -338,6 +338,7 @@ ZSurface {
                     anchors.centerIn: parent
                     text: I18n.currentLanguage === "en" ? gifCatChip.enName : gifCatChip.name
                     font.pixelSize: Theme.fontCaption
+                    color: gifCatChip.selected ? Theme.zaloBlueTonalText : ThemeManager.textColor
                 }
                 MouseArea {
                     id: gifCatMouse
@@ -513,7 +514,7 @@ ZSurface {
                               : I18n.t("+ Lưu bộ", "+ Save")
                         font.pixelSize: Theme.fontCaption
                         font.weight: Font.DemiBold
-                        color: stickerHeader.isPersonal ? Theme.zaloBlue : ThemeManager.textColor
+                        color: stickerHeader.isPersonal ? Theme.zaloBlueTonalText : ThemeManager.textColor
                     }
 
                     MouseArea {

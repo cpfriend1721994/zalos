@@ -42,7 +42,8 @@ ZPopupMenu {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: { textColorPopup.styleChosen(swatch.st); textColorPopup.close(); }
                 }
-                ZTip {
+                ZLazyTip {
+                    host: swatch
                     shown: swatchMouse.containsMouse
                     text: I18n.t(swatch.vi, swatch.en)
                 }

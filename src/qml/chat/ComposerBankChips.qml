@@ -3,7 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import Zalos
 
-Item {
+Rectangle {
     id: bankChipBar
     objectName: "bankChip"
     required property int bin
@@ -13,25 +13,12 @@ Item {
     signal sendRequested()
     signal saveRequested()
     implicitHeight: bankRow.implicitHeight + Theme.dp(14)
+    radius: Theme.dp(10)
+    color: ThemeManager.accentWashColor
 
     Rectangle {
         anchors.fill: bankChipBar
-        radius: Theme.dp(10)
-        color: Theme.zaloBlueLight
-        visible: !ThemeManager.isDarkMode
-    }
-
-    Rectangle {
-        anchors.fill: bankChipBar
-        radius: Theme.dp(10)
-        color: Theme.zaloBlue
-        opacity: 0.16
-        visible: ThemeManager.isDarkMode
-    }
-
-    Rectangle {
-        anchors.fill: bankChipBar
-        radius: Theme.dp(10)
+        radius: bankChipBar.radius
         color: "transparent"
         border.color: ThemeManager.controlBorderColor
         border.width: 1

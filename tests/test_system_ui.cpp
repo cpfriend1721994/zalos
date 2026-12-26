@@ -5,6 +5,7 @@
 #include "test_settle.h"
 #include "platform/text_utils.h"
 #include "paint/avatar_item.h"
+#include "paint/button_item.h"
 #include "paint/icon_item.h"
 #include "platform/input_activity.h"
 #include "views/settings_views.h"
@@ -473,16 +474,7 @@ private slots:
         const int valueRole = fontModel->roleNames().key("value");
         const int familyRole = fontModel->roleNames().key("family");
         auto uiFamily = [window]() {
-            QQuickItem* label = nullptr;
-            const QList<QQuickItem*> texts = window->findChildren<QQuickItem*>();
-            for (QQuickItem* item : texts) {
-                if (item->inherits("QQuickText") && item->isVisible()
-                    && (item->property("text").toString() == QStringLiteral("Phông chữ")
-                        || item->property("text").toString() == QStringLiteral("Font"))) {
-                    label = item;
-                    break;
-                }
-            }
+            const auto* label = window->findChild<QQuickItem*>(QStringLiteral("interfaceScaleTitle"));
             return label ? label->property("font").value<QFont>().family() : QString();
         };
         QCOMPARE(uiFamily(), themeMgr.defaultFontFamily());
@@ -5016,6 +5008,279 @@ private slots:
     }
 
 
+    void testIconButtonHoverColorKeepsItsHue() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("[Bb]inding loop|TypeError|ReferenceError")));
+        ZaloClient client;
+        ThemeManager themeMgr;
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        QQmlComponent comp(&engine);
+        comp.setData(R"(
+import QtQuick
+import Zalos
+Item {
+    width: 400; height: 100
+    ZIconButton { objectName: "plain"; x: 20; y: 20; iconName: "search" }
+    ZIconButton { objectName: "tinted"; x: 80; y: 20; iconName: "search"; hoverColor: Qt.rgba(1, 1, 1, 46 / 255); fadeDuration: 100 }
+    ZIconButton { objectName: "filled"; x: 140; y: 20; iconName: "search"; color: Qt.rgba(229 / 255, 56 / 255, 59 / 255, 1); hoverColor: Qt.rgba(1, 71 / 255, 74 / 255, 1) }
+    ZIconButton { objectName: "muted"; x: 200; y: 20; iconName: "search"; color: Qt.rgba(0, 104 / 255, 1, 1); hoverColor: Qt.rgba(1, 1, 1, 46 / 255); hoverMuted: true }
+}
+)", QUrl(QStringLiteral("qrc:/qt/qml/Zalos/src/qml/IconButtonHover.qml")));
+        std::unique_ptr<QObject> object(comp.create());
+        QVERIFY2(object, qPrintable(comp.errorString()));
+        auto* root = qobject_cast<QQuickItem*>(object.get());
+        QVERIFY(root);
+        QQuickWindow window;
+        window.resize(400, 100);
+        root->setParentItem(window.contentItem());
+        window.show();
+        QVERIFY(QTest::qWaitForWindowActive(&window));
+        const auto item = [root](const char* name) { return root->findChild<QQuickItem*>(QLatin1String(name)); };
+        const auto fill = [&](const char* name) { return item(name)->property("color").value<QColor>().rgba(); };
+        const auto center = [&](const char* name) {
+            return item(name)->mapToScene(QPointF(item(name)->width() / 2, item(name)->height() / 2)).toPoint();
+        };
+        const auto hover = [&](const char* name) {
+            QTest::mouseMove(&window, center(name));
+            return QTest::qWaitFor([&] { return item(name)->property("hovered").toBool(); }, 1000);
+        };
+        QTest::mouseMove(&window, QPoint(390, 90));
+
+        QCOMPARE(fill("plain"), themeMgr.hoverClearColor().rgba());
+        QCOMPARE(fill("tinted"), qRgba(255, 255, 255, 0));
+        QCOMPARE(fill("filled"), qRgb(0xE5, 0x38, 0x3B));
+        QCOMPARE(fill("muted"), qRgb(0x00, 0x68, 0xFF));
+
+        QVERIFY(hover("plain"));
+        QCOMPARE(fill("plain"), themeMgr.hoverColor().rgba());
+        QTest::mousePress(&window, Qt::LeftButton, {}, center("plain"));
+        QCOMPARE(fill("plain"), themeMgr.selectedColor().rgba());
+        QTest::mouseRelease(&window, Qt::LeftButton, {}, center("plain"));
+
+        QVERIFY(hover("tinted"));
+        QTRY_COMPARE_WITH_TIMEOUT(fill("tinted"), qRgba(255, 255, 255, 0x2E), 1000);
+        QVERIFY(hover("filled"));
+        QCOMPARE(fill("filled"), qRgb(0xFF, 0x47, 0x4A));
+        QTRY_COMPARE_WITH_TIMEOUT(fill("tinted"), qRgba(255, 255, 255, 0), 1000);
+
+        QVERIFY(hover("muted"));
+        QCOMPARE(fill("muted"), qRgb(0x00, 0x68, 0xFF));
+        QVERIFY(item("muted")->setProperty("hoverMuted", false));
+        QCOMPARE(fill("muted"), qRgba(255, 255, 255, 0x2E));
+
+        themeMgr.setThemeMode(ThemeManager::ZaloDark);
+        QCOMPARE(themeMgr.railIdleIconColor().rgb(), themeMgr.railForegroundColor().rgb());
+        QCOMPARE(themeMgr.railIdleIconColor().alpha(), 191);
+        themeMgr.setThemeMode(ThemeManager::ZaloLight);
+        QCOMPARE(themeMgr.railIdleIconColor(), themeMgr.railForegroundColor());
+    }
+
+    void testChipButtonsLookAndKeepFocus() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("[Bb]inding loop|TypeError|ReferenceError")));
+        ZaloClient client;
+        ThemeManager themeMgr;
+        const auto restore = qScopeGuard([&themeMgr] { themeMgr.setThemeMode(ThemeManager::ZaloLight); });
+        themeMgr.setInterfaceScalePercent(100);
+        themeMgr.setThemeMode(ThemeManager::ZaloLight);
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        QQmlComponent comp(&engine);
+        comp.setData(R"(
+import QtQuick
+import Zalos
+Item {
+    id: page
+    width: 400; height: 100
+    property int clicks: 0
+    ZButton { objectName: "first"; x: 10; y: 50; text: "A" }
+    ZButton { objectName: "chip"; x: 10; y: 10; variant: "chip"; text: "A"; onClicked: page.clicks += 1 }
+    ZButton { objectName: "flat"; x: 80; y: 10; variant: "chipFlat"; text: "A" }
+    ZButton { objectName: "accent"; x: 150; y: 10; variant: "chipAccent"; text: "A" }
+    ZButton { objectName: "picked"; x: 220; y: 10; variant: "chip"; active: true; text: "A" }
+    ZButton { objectName: "last"; x: 110; y: 50; text: "A" }
+}
+)", QUrl(QStringLiteral("qrc:/qt/qml/Zalos/src/qml/ChipButtons.qml")));
+        std::unique_ptr<QObject> object(comp.create());
+        QVERIFY2(object, qPrintable(comp.errorString()));
+        auto* root = qobject_cast<QQuickItem*>(object.get());
+        QVERIFY(root);
+        QQuickWindow window;
+        window.resize(400, 100);
+        root->setParentItem(window.contentItem());
+        window.show();
+        QVERIFY(QTest::qWaitForWindowActive(&window));
+        const auto button = [root](const char* name) { return root->findChild<ButtonItem*>(QLatin1String(name)); };
+        const auto center = [&](const char* name) {
+            return button(name)->mapToScene(QPointF(button(name)->width() / 2, button(name)->height() / 2)).toPoint();
+        };
+        const auto shown = [&](const char* name, const QColor& wanted) {
+            const QImage shot = window.grabWindow();
+            const qreal ratio = shot.width() / qreal(window.width());
+            const QColor got = shot.pixelColor((button(name)->mapToScene(QPointF(6, button(name)->height() / 2)) * ratio).toPoint());
+            return qAbs(got.red() - wanted.red()) <= 2 && qAbs(got.green() - wanted.green()) <= 2 && qAbs(got.blue() - wanted.blue()) <= 2;
+        };
+        QTest::mouseMove(&window, QPoint(390, 90));
+
+        for (const char* name : {"chip", "flat", "accent", "picked"}) {
+            QCOMPARE(button(name)->height(), 28.0);
+            QVERIFY2(button(name)->width() > 20.0 && button(name)->width() < 72.0, name);
+            QVERIFY(!button(name)->activeFocusOnTab());
+        }
+        QCOMPARE(button("first")->height(), 34.0);
+        QCOMPARE(button("first")->width(), 72.0);
+        for (const int mode : {int(ThemeManager::ZaloLight), int(ThemeManager::ZaloDark)}) {
+            themeMgr.setThemeMode(mode);
+            QCOMPARE(button("chip")->colors().fill, themeMgr.inputFillColor());
+            QCOMPARE(button("chip")->colors().hover, themeMgr.inputFillHoverColor());
+            QCOMPARE(button("chip")->colors().text, themeMgr.textColor());
+            QCOMPARE(button("flat")->colors().fill, themeMgr.hoverColor());
+            QCOMPARE(button("flat")->colors().hover, themeMgr.hoverColor());
+            QCOMPARE(button("flat")->colors().text, themeMgr.textColor());
+            QCOMPARE(button("accent")->colors().fill, themeMgr.inputFillColor());
+            QCOMPARE(button("accent")->colors().text, themeMgr.accentTonalTextColor());
+            QCOMPARE(button("picked")->colors().fill, themeMgr.accentTonalColor());
+            QCOMPARE(button("picked")->colors().hover, themeMgr.accentTonalColor());
+            QCOMPARE(button("picked")->colors().text, themeMgr.accentTonalTextColor());
+            QTRY_VERIFY(shown("chip", themeMgr.inputFillColor()));
+            QVERIFY(shown("picked", themeMgr.accentTonalColor()));
+        }
+
+        button("first")->forceActiveFocus(Qt::TabFocusReason);
+        QTest::mouseClick(&window, Qt::LeftButton, {}, center("chip"));
+        QCOMPARE(root->property("clicks").toInt(), 1);
+        QVERIFY(button("first")->hasActiveFocus());
+        QTest::mouseMove(&window, center("chip"));
+        QTRY_VERIFY(button("chip")->hovered());
+        QTRY_VERIFY(shown("chip", themeMgr.inputFillHoverColor()));
+        QTest::keyClick(&window, Qt::Key_Tab);
+        QVERIFY(button("last")->hasActiveFocus());
+
+        button("chip")->setVariant(QStringLiteral("secondary"));
+        QVERIFY(button("chip")->activeFocusOnTab());
+        QCOMPARE(button("chip")->implicitHeight(), 34.0);
+    }
+
+    void testChatNoticeBarsFollowTheirState() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("[Bb]inding loop|TypeError|ReferenceError")));
+        ZaloClient client;
+        const auto restore = qScopeGuard([&client] { client.settings()->setAntiPeeking(false); });
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setInterfaceScalePercent(100);
+        client.setAppLanguage(QStringLiteral("vi"));
+        client.settings()->setAntiPeeking(false);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.applyGroupInfoForTesting(QJsonObject{
+            {"g-wait", QJsonObject{{"name", "Fixture Waiting Group"}, {"totalMember", 2}, {"creatorId", "u-me"},
+                                   {"memVerList", QJsonArray{"u-me_0", "u-peer_0"}},
+                                   {"pendingApprove", QJsonObject{{"time", 1700000000}, {"uids", QJsonArray{"u-pa", "u-pb"}}}}}},
+            {"g-lock", QJsonObject{{"name", "Fixture Locked Group"}, {"totalMember", 3}, {"creatorId", "u-owner"},
+                                   {"setting", QJsonObject{{"lockSendMsg", 1}}}}},
+            {"g-gone", QJsonObject{{"name", "Fixture Left Group"}, {"totalMember", 3}, {"creatorId", "u-owner"}}}});
+        for (const char* id : {"u-plain", "u-blocked", "g-wait", "g-lock", "g-gone"})
+            client.conversationModel()->addConversation({.id = QString::fromLatin1(id), .name = "Fixture", .lastMessage = "fixture", .timestampStr = "10:00"});
+        client.handleGroupControlForTesting(QStringLiteral("remove_member"), QJsonObject{
+            {"groupId", "g-gone"}, {"sourceId", "u-owner"},
+            {"updateMembers", QJsonArray{QJsonObject{{"id", "u-me"}, {"dName", "Fixture Me"}}}}});
+        QVERIFY(client.blockList()->note(QStringLiteral("u-blocked"), true));
+        client.selectConversation(QStringLiteral("u-plain"), QStringLiteral("Fixture"), QString());
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        TestSupport::waitForUiSettled(window, 600);
+
+        const auto named = [window](const char* name) { return findVisualChild(window->contentItem(), QLatin1String(name)); };
+        const auto top = [](QQuickItem* item) { return item->mapToScene(QPointF(0, 0)).y(); };
+        const auto bottom = [](QQuickItem* item) { return item->mapToScene(QPointF(0, item->height())).y(); };
+        const auto action = [](QQuickItem* bar, const QString& text) {
+            QQuickItem* hit = nullptr;
+            std::function<void(QQuickItem*)> walk = [&](QQuickItem* item) {
+                if (item->isVisible() && item->property("text").toString() == text) hit = item;
+                for (QQuickItem* child : item->childItems()) walk(child);
+            };
+            walk(bar);
+            return hit;
+        };
+        const auto open = [&client, window](const char* id) {
+            client.selectConversation(QString::fromLatin1(id), QStringLiteral("Fixture"), QString());
+            TestSupport::waitForUiSettled(window, 600);
+        };
+        const auto onlyBar = [&named](const char* wanted) {
+            for (const char* name : {"antiPeekingBar", "pendingJoinBanner", "blockedBanner", "composerLockBar"})
+                if ((named(name) != nullptr) != (qstrcmp(name, wanted) == 0)) return false;
+            return true;
+        };
+
+        QTRY_VERIFY(named("messageList") != nullptr && named("composerBox") != nullptr && named("chatHeaderBar") != nullptr);
+        QQuickItem* const list = named("messageList");
+        QQuickItem* const composer = named("composerBox");
+        const qreal headerEnd = bottom(named("chatHeaderBar"));
+        QTRY_VERIFY(onlyBar(""));
+        QTRY_COMPARE(top(list), headerEnd);
+        QTRY_COMPARE(bottom(list), top(composer));
+
+        client.settings()->setAntiPeeking(true);
+        QTRY_VERIFY(onlyBar("antiPeekingBar"));
+        QTRY_COMPARE(top(list), headerEnd + 32.0);
+        QCOMPARE(top(named("antiPeekingBar")), headerEnd);
+        QCOMPARE(named("antiPeekingBar")->width(), list->width());
+        QQuickItem* turnOff = action(named("antiPeekingBar"), QStringLiteral("Tắt"));
+        QVERIFY(turnOff != nullptr);
+        QTest::mouseClick(window, Qt::LeftButton, {}, turnOff->mapToScene(QPointF(turnOff->width() / 2, turnOff->height() / 2)).toPoint());
+        QVERIFY(!client.settings()->antiPeeking());
+        QTRY_VERIFY(onlyBar(""));
+        QTRY_COMPARE(top(list), headerEnd);
+
+        open("g-wait");
+        QTRY_VERIFY(onlyBar("pendingJoinBanner"));
+        QTRY_COMPARE(top(list), headerEnd + 36.0);
+        QVERIFY(action(named("pendingJoinBanner"), QStringLiteral("2 người đang chờ phê duyệt")) != nullptr);
+        QVERIFY(named("pendingJoinReviewLink") != nullptr && named("pendingJoinReviewLink")->isVisible());
+
+        open("u-blocked");
+        QTRY_VERIFY(onlyBar("blockedBanner"));
+        QTRY_COMPARE(top(list), headerEnd);
+        QTRY_COMPARE(named("blockedBanner")->height(), 34.0 + 16.0);
+        QTRY_COMPARE(bottom(named("blockedBanner")), top(composer));
+        QCOMPARE(top(named("blockedBanner")), bottom(list));
+        QVERIFY(action(named("blockedBanner"), QStringLiteral("Bỏ chặn")) != nullptr);
+        QVERIFY(composer->isVisible());
+
+        open("g-lock");
+        QTRY_VERIFY(onlyBar("composerLockBar"));
+        QTRY_COMPARE(named("composerLockBar")->height(), 64.0);
+        QTRY_COMPARE(top(named("composerLockBar")), bottom(list));
+        QVERIFY(action(named("composerLockBar"), client.composerLockReason()) != nullptr);
+        QVERIFY(action(named("composerLockBar"), QStringLiteral("Xóa trò chuyện")) == nullptr);
+        QVERIFY(!composer->isVisible());
+
+        open("g-gone");
+        QTRY_VERIFY(onlyBar("composerLockBar"));
+        QTRY_VERIFY(action(named("composerLockBar"), QStringLiteral("Xóa trò chuyện")) != nullptr);
+
+        open("u-plain");
+        QTRY_VERIFY(onlyBar(""));
+        QTRY_VERIFY(composer->isVisible());
+        QTRY_COMPARE(top(list), headerEnd);
+        QTRY_COMPARE(bottom(list), top(composer));
+    }
+
     void testDrawnControlsAnswerMouseAndKeyboard() {
         QTest::failOnWarning(QRegularExpression(QStringLiteral("[Bb]inding loop|TypeError|ReferenceError")));
         ZaloClient client;
@@ -5108,6 +5373,79 @@ Item {
             QVERIFY(takeLog().isEmpty());
             QTest::keyClick(&window, Qt::Key_Tab);
         }
+    }
+
+    void testSettingsRowPlacesItsControls() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("[Bb]inding loop|TypeError|ReferenceError")));
+        ZaloClient client;
+        ThemeManager themeMgr;
+        const auto restore = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
+        themeMgr.setInterfaceScalePercent(100);
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        QQmlComponent comp(&engine);
+        comp.setData(R"(
+import QtQuick
+import Zalos
+Item {
+    width: 640; height: 640
+    SettingsRow { objectName: "row"; width: 480; title: "Tiêu đề mẫu"; subtitle: "Mô tả mẫu đủ dài để xuống dòng khi hàng hẹp lại"
+        Rectangle { objectName: "rowControl"; implicitWidth: 200; implicitHeight: 34 } }
+    SettingsRow { objectName: "sameText"; y: 200; width: 272; title: "Tiêu đề mẫu"; subtitle: "Mô tả mẫu đủ dài để xuống dòng khi hàng hẹp lại" }
+    SettingsRow { objectName: "badge"; y: 320; width: 480; iconName: "timer"; title: "Tiêu đề"
+        Rectangle { objectName: "badgeControl"; implicitWidth: 200; implicitHeight: 34 } }
+    SettingsRow { objectName: "plain"; y: 440; width: 480; title: "Tiêu đề" }
+    SettingsToggleRow { objectName: "toggle"; y: 500; width: 480; title: "Tiêu đề" }
+}
+)", QUrl(QStringLiteral("qrc:/qt/qml/Zalos/src/qml/SettingsRows.qml")));
+        std::unique_ptr<QObject> object(comp.create());
+        QVERIFY2(object, qPrintable(comp.errorString()));
+        auto* root = qobject_cast<QQuickItem*>(object.get());
+        QQuickWindow window;
+        window.resize(640, 640);
+        root->setParentItem(window.contentItem());
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        const auto item = [root](const char* name) { return root->findChild<QQuickItem*>(QLatin1String(name)); };
+        const auto placed = [&item](const char* control, const char* row) {
+            return item(control)->mapRectToItem(item(row), QRectF(0, 0, item(control)->width(), item(control)->height()));
+        };
+
+        QQuickItem* row = item("row");
+        QTRY_COMPARE(placed("rowControl", "row").right(), 480.0 - 12.0);
+        const qreal inlineHeight = row->height();
+        QVERIFY(qAbs(placed("rowControl", "row").center().y() - inlineHeight / 2.0) <= 1.0);
+        row->setWidth(260);
+        QTRY_COMPARE(placed("rowControl", "row").left(), 16.0);
+        const qreal textBottom = item("sameText")->height() - 10.0;
+        QTRY_VERIFY(placed("rowControl", "row").top() >= textBottom);
+        QVERIFY(row->height() > inlineHeight);
+        QVERIFY(row->boundingRect().contains(placed("rowControl", "row")));
+        row->setWidth(480);
+        QTRY_COMPARE(placed("rowControl", "row").right(), 480.0 - 12.0);
+        QTRY_COMPARE(row->height(), inlineHeight);
+
+        QTRY_COMPARE(item("badge")->height(), 36.0 + 20.0);
+        QCOMPARE(item("plain")->height(), 48.0);
+        QCOMPARE(item("toggle")->height(), 48.0);
+        TestSupport::waitForUiSettled(&window, 300);
+        const QImage shot = window.grabWindow();
+        const qreal ratio = shot.width() / qreal(window.width());
+        const auto badgeShown = [&](const char* name) {
+            const QPointF middle = item(name)->mapToScene(QPointF(0, item(name)->height() / 2.0));
+            return shot.pixel((middle + QPointF(26, 12)).toPoint() * ratio) != shot.pixel((middle + QPointF(8, 12)).toPoint() * ratio);
+        };
+        QVERIFY(badgeShown("badge"));
+        QVERIFY(!badgeShown("plain"));
+        item("badge")->setWidth(400);
+        QTRY_COMPARE(placed("badgeControl", "badge").topLeft(), QPointF(16.0, 10.0 + 36.0 + 12.0));
+        QTRY_COMPARE(item("badge")->height(), 36.0 + 12.0 + 34.0 + 20.0);
+
+        row->setWidth(600);
+        themeMgr.setInterfaceScalePercent(150);
+        QTRY_COMPARE(placed("rowControl", "row").right(), 600.0 - 18.0);
     }
 };
 

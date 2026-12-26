@@ -55,13 +55,18 @@ Rectangle {
         hoverEnabled: true
         cursorShape: segmentedOption.available ? Qt.PointingHandCursor : Qt.ForbiddenCursor
         onClicked: if (segmentedOption.available) segmentedOption.chosen()
-        ZTip {
-            id: optionTip
-            objectName: "optionTip"
-            width: Math.min(optionTip.implicitWidth, Theme.dp(300))
-            margins: Theme.dp(6)
-            shown: segmentMouse.containsMouse
-            text: segmentedOption.tip
+
+        Loader {
+            anchors.fill: segmentMouse
+            active: segmentMouse.containsMouse && segmentedOption.tip !== ""
+            sourceComponent: ZTip {
+                id: optionTip
+                objectName: "optionTip"
+                width: Math.min(optionTip.implicitWidth, Theme.dp(300))
+                margins: Theme.dp(6)
+                shown: true
+                text: segmentedOption.tip
+            }
         }
     }
 }

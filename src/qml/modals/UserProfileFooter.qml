@@ -62,7 +62,8 @@ RowLayout {
             onClicked: footerBtn.clicked()
         }
 
-        ZTip {
+        ZLazyTip {
+            host: footerBtn
             shown: footerBtnMouse.containsMouse && footerBtn.tooltipText !== ""
             openDelay: 400
             text: footerBtn.tooltipText

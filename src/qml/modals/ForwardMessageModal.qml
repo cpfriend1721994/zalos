@@ -214,7 +214,7 @@ Item {
             }
             onRowActivated: function(index: int): void {
                 const row = picker.listView.currentItem as TargetRow;
-                if (row) row.activate();
+                if (row) row.sendNow();
             }
             Keys.onDownPressed: function(event: KeyEvent): void {
                 root.focusRows();
@@ -231,19 +231,20 @@ Item {
                 required property string convLastMessage
                 width: picker.listView.width
                 rowId: targetRow.convId
-                rowName: targetRow.convName !== "" ? targetRow.convName : (targetRow.convIsGroup ? I18n.t("Nhóm", "Group") : I18n.t("Người dùng Zalo", "Zalo user"))
-                rowAvatar: targetRow.convAvatar
-                rowIsGroup: targetRow.convIsGroup
-                rowMemberCount: targetRow.convMemberCount
-                rowMembers: targetRow.convMemberAvatars
-                rowSub: targetRow.convLastMessage !== "" ? targetRow.convLastMessage : (targetRow.convIsGroup ? I18n.t("Nhóm", "Group") : I18n.t("Cá nhân", "Direct"))
+                personName: targetRow.convName !== "" ? targetRow.convName : (targetRow.convIsGroup ? I18n.t("Nhóm", "Group") : I18n.t("Người dùng Zalo", "Zalo user"))
+                avatarUrl: targetRow.convAvatar
+                isGroup: targetRow.convIsGroup
+                memberCount: targetRow.convMemberCount
+                memberAvatars: targetRow.convMemberAvatars
+                detail: targetRow.convLastMessage !== "" ? TextUtils.flattenLines(targetRow.convLastMessage)
+                        : (targetRow.convIsGroup ? I18n.t("Nhóm", "Group") : I18n.t("Cá nhân", "Direct"))
             }
             listOverlay: [
                 ZKeyList {
                     id: friendList
                     onActivated: function(index: int): void {
                         const row = friendList.currentItem as TargetRow;
-                        if (row) row.activate();
+                        if (row) row.sendNow();
                     }
                     visible: root.mode === "pickContact"
                     anchors.fill: parent
@@ -252,11 +253,12 @@ Item {
                     spacing: 4
                     T.ScrollBar.vertical: ZScrollBar { active: true; width: 6 }
                     delegate: TargetRow {
+                        id: friendRow
                         required property SocialMemberView modelData
                         width: friendList.width
-                        rowId: modelData.id
-                        rowName: modelData.name
-                        rowAvatar: modelData.avatar
+                        rowId: friendRow.modelData.id
+                        personName: friendRow.modelData.name
+                        avatarUrl: friendRow.modelData.avatar
                     }
                 },
                 ZEmptyState {
@@ -289,92 +291,48 @@ Item {
             }
         }
 
-        component TargetRow: Rectangle {
+        component TargetRow: PersonRowItem {
             id: rowItem
             property string rowId: ""
-            property string rowName: ""
-            property string rowAvatar: ""
-            property string rowSub: ""
-            property bool rowIsGroup: false
-            property var rowMembers: ZaloClient.social.noMembers
-            property int rowMemberCount: 0
-            property bool rowHidden: false
             readonly property bool sent: root.sentIds.count > 0 && root.sentIds.contains(rowItem.rowId)
             readonly property bool pending: root.pendingIds.count > 0 && root.pendingIds.contains(rowItem.rowId)
-            readonly property bool picked: picker.isSelected(rowItem.rowId)
-            function activate(): void {
-                root.sendTo(rowItem.rowId, rowItem.rowName);
+            function sendNow(): void {
+                root.sendTo(rowItem.rowId, rowItem.personName);
             }
+            objectName: "forwardTargetRow"
+            height: 52
             radius: 8
-            color: (rowHover.containsMouse || (ListView.isCurrentItem && ListView.view.activeFocus)) ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-            visible: !rowItem.rowHidden
-            height: visible ? 52 : 0
+            avatarSize: 38
+            leftInset: rowItem.checkable ? 8 - Theme.dp(4) : 8
+            rightInset: 8
+            itemSpacing: 10
+            checkable: root.canPickMany
+            checked: picker.isSelected(rowItem.rowId)
+            interactive: root.canPickMany && !rowItem.sent && !rowItem.pending
+            highlighted: rowHover.hovered || (rowItem.ListView.isCurrentItem && rowItem.ListView.view.activeFocus)
+            title: rowItem.personName
+            titleBold: true
+            detailPixelSize: Theme.fontCaption
+            trailingWidth: sendButton.width
+            onClicked: if (rowItem.interactive) picker.toggleId(rowItem.rowId)
 
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 8
+            Accessible.role: Accessible.ListItem
+            Accessible.name: rowItem.title
+            Accessible.checkable: rowItem.checkable
+            Accessible.checked: rowItem.checked
+
+            HoverHandler { id: rowHover }
+
+            ZButton {
+                id: sendButton
+                anchors.right: rowItem.right
                 anchors.rightMargin: 8
-                spacing: 10
-                Rectangle {
-                    objectName: "forwardPickMark"
-                    visible: root.canPickMany
-                    Layout.preferredWidth: Theme.dp(20)
-                    Layout.preferredHeight: Theme.dp(20)
-                    radius: width / 2
-                    color: rowItem.picked ? Theme.zaloBlue : "transparent"
-                    border.width: rowItem.picked ? 0 : 1
-                    border.color: ThemeManager.borderColor
-                    ZIcon {
-                        anchors.centerIn: parent
-                        visible: rowItem.picked
-                        name: "check"
-                        size: 14
-                        color: Theme.textOnColor
-                    }
-                }
-                ZAvatar {
-                    size: 38
-                    avatarUrl: rowItem.rowAvatar
-                    name: rowItem.rowName
-                    isGroup: rowItem.rowIsGroup
-                    memberCount: rowItem.rowMemberCount
-                    memberAvatars: rowItem.rowMembers
-                }
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 2
-                    ZText {
-                        Layout.fillWidth: true
-                        text: rowItem.rowName
-                        font.weight: Font.DemiBold
-                        elide: Text.ElideRight
-                    }
-                    ZText {
-                        visible: rowItem.rowSub.length > 0
-                        Layout.fillWidth: true
-                        text: TextUtils.flattenLines(rowItem.rowSub)
-                        font.pixelSize: Theme.fontCaption
-                        color: ThemeManager.secondaryTextColor
-                        elide: Text.ElideRight
-                        wrapMode: Text.NoWrap
-                        maximumLineCount: 1
-                    }
-                }
-                ZButton {
-                    variant: rowItem.sent ? "secondary" : "primary"
-                    enabled: !rowItem.sent && !rowItem.pending
-                    text: rowItem.sent ? I18n.t("Đã gửi", "Sent")
-                          : rowItem.pending ? I18n.t("Đang gửi", "Sending") : I18n.t("Gửi", "Send")
-                    onClicked: root.sendTo(rowItem.rowId, rowItem.rowName)
-                }
-            }
-            MouseArea {
-                id: rowHover
-                anchors.fill: parent
-                z: -1
-                hoverEnabled: true
-                cursorShape: root.canPickMany && !rowItem.sent ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onClicked: if (root.canPickMany && !rowItem.sent && !rowItem.pending) picker.toggleId(rowItem.rowId)
+                anchors.verticalCenter: rowItem.verticalCenter
+                variant: rowItem.sent ? "secondary" : "primary"
+                enabled: !rowItem.sent && !rowItem.pending
+                text: rowItem.sent ? I18n.t("Đã gửi", "Sent")
+                      : rowItem.pending ? I18n.t("Đang gửi", "Sending") : I18n.t("Gửi", "Send")
+                onClicked: rowItem.sendNow()
             }
         }
     }

@@ -140,43 +140,19 @@ Item {
         onDismissed: ZaloClient.ui.showUserProfileModal = false
     }
 
-    component ProfileIconButton: Rectangle {
-        id: iconBtn
-        property string iconName: ""
-        property string tooltipText: ""
-        signal clicked()
-
+    component ProfileIconButton: ZIconButton {
         Layout.preferredWidth: Theme.dp(36)
         Layout.preferredHeight: Theme.dp(36)
         radius: Theme.radiusSmall
-        color: iconBtnMouse.containsMouse ? ThemeManager.controlFillHoverColor : ThemeManager.controlFillColor
-        border.color: ThemeManager.controlBorderColor
-        border.width: 1
-        Behavior on color { ColorAnimation { duration: 100 } }
-        Accessible.role: Accessible.Button
-        Accessible.name: iconBtn.tooltipText
-        Accessible.onPressAction: iconBtn.clicked()
-
-        ZIcon {
-            anchors.centerIn: parent
-            name: iconBtn.iconName
-            size: 16
-            color: ThemeManager.textColor
-        }
-
-        MouseArea {
-            id: iconBtnMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: iconBtn.clicked()
-        }
-
-        ZTip {
-            shown: iconBtnMouse.containsMouse && iconBtn.tooltipText !== ""
-            openDelay: 400
-            text: iconBtn.tooltipText
-        }
+        color: ThemeManager.controlFillColor
+        hoverColor: ThemeManager.controlFillHoverColor
+        fadeDuration: 100
+        borderColor: ThemeManager.controlBorderColor
+        borderWidth: 1
+        iconSize: 16
+        pressedScale: 1.0
+        activeFocusOnTab: false
+        tooltipDelay: 400
     }
 
     ZSurface {
@@ -269,7 +245,8 @@ Item {
                         root.showProfileImage(ZaloClient.profile.cover, ZaloClient.profile.displayName);
                     }
                 }
-                ZTip {
+                ZLazyTip {
+                    host: mouseAreaTip1
                     shown: mouseAreaTip1.containsMouse && ZaloClient.profile.cover !== ""
                     openDelay: 600
                     text: I18n.t("Xem ảnh bìa", "View cover photo")
@@ -328,7 +305,8 @@ Item {
                         root.showProfileImage(ZaloClient.profile.fullAvatar !== "" ? ZaloClient.profile.fullAvatar : ZaloClient.profile.avatar, ZaloClient.profile.displayName);
                     }
                 }
-                ZTip {
+                ZLazyTip {
+                    host: mouseAreaTip3
                     shown: mouseAreaTip3.containsMouse && ZaloClient.profile.avatar !== ""
                     openDelay: 600
                     text: I18n.t("Xem ảnh đại diện", "View avatar")
@@ -565,14 +543,14 @@ Item {
                     ProfileIconButton {
                         objectName: "myQrButton"
                         iconName: "qr_code"
-                        tooltipText: I18n.t("Xem mã QR của tôi", "View my QR code")
+                        tooltip: I18n.t("Xem mã QR của tôi", "View my QR code")
                         onClicked: myQrPopup.open()
                     }
 
                     ProfileIconButton {
                         objectName: "myQrShareButton"
                         iconName: "qr_share"
-                        tooltipText: I18n.t("Chia sẻ mã QR của tôi", "Share my QR code")
+                        tooltip: I18n.t("Chia sẻ mã QR của tôi", "Share my QR code")
                         onClicked: {
                             if (ZaloClient.myQr.imageUrl !== "") {
                                 if (ZaloClient.shareMyQr()) ZaloClient.ui.showUserProfileModal = false;
@@ -587,7 +565,7 @@ Item {
                         objectName: "profileSelfShareContact"
                         visible: ZaloClient.isLoggedIn && ZaloClient.profile.userId !== ""
                         iconName: "contact_card"
-                        tooltipText: I18n.t("Chia sẻ danh thiếp của tôi", "Share my contact card")
+                        tooltip: I18n.t("Chia sẻ danh thiếp của tôi", "Share my contact card")
                         onClicked: {
                             const uid = ZaloClient.profile.userId;
                             const name = ZaloClient.profile.displayName;
@@ -600,7 +578,7 @@ Item {
                         objectName: "profileSelfBankAccounts"
                         visible: ZaloClient.isLoggedIn
                         iconName: "bank"
-                        tooltipText: I18n.t("Tài khoản ngân hàng", "Bank accounts")
+                        tooltip: I18n.t("Tài khoản ngân hàng", "Bank accounts")
                         onClicked: {
                             ZaloClient.ui.showUserProfileModal = false;
                             ZaloClient.ui.openBankAccounts("");
@@ -660,7 +638,7 @@ Item {
                         visible: !ZaloClient.profile.isSelf && ZaloClient.profile.isFriend && !ZaloClient.profile.isOfficial
                                  && ZaloClient.profile.userId !== ZaloClient.myCloudId
                         iconName: "phone"
-                        tooltipText: I18n.t("Gọi thoại", "Voice call")
+                        tooltip: I18n.t("Gọi thoại", "Voice call")
                         onClicked: {
                             ZaloClient.ui.showUserProfileModal = false;
                             ZaloClient.startCallWithUser(ZaloClient.profile.userId, ZaloClient.profile.displayName, ZaloClient.profile.avatar, false);
@@ -671,7 +649,7 @@ Item {
                         visible: !ZaloClient.profile.isSelf && ZaloClient.profile.isFriend && !ZaloClient.profile.isOfficial
                                  && ZaloClient.profile.userId !== ZaloClient.myCloudId
                         iconName: "video"
-                        tooltipText: I18n.t("Gọi video", "Video call")
+                        tooltip: I18n.t("Gọi video", "Video call")
                         onClicked: {
                             ZaloClient.ui.showUserProfileModal = false;
                             ZaloClient.startCallWithUser(ZaloClient.profile.userId, ZaloClient.profile.displayName, ZaloClient.profile.avatar, true);
@@ -682,7 +660,7 @@ Item {
                         objectName: "profileShareContact"
                         visible: ZaloClient.isLoggedIn && ZaloClient.profile.userId !== ""
                         iconName: "contact_card"
-                        tooltipText: I18n.t("Chia sẻ danh thiếp", "Share contact card")
+                        tooltip: I18n.t("Chia sẻ danh thiếp", "Share contact card")
                         onClicked: {
                             const uid = ZaloClient.profile.userId;
                             const name = ZaloClient.profile.displayName;
@@ -696,7 +674,7 @@ Item {
                         visible: ZaloClient.isLoggedIn && !ZaloClient.profile.isSelf && !ZaloClient.profile.isOfficial
                                  && ZaloClient.profile.userId !== ZaloClient.myCloudId
                         iconName: "add_to_group"
-                        tooltipText: I18n.t("Thêm vào nhóm", "Add to groups")
+                        tooltip: I18n.t("Thêm vào nhóm", "Add to groups")
                         onClicked: groupPicker.openFor(ZaloClient.profile.userId, ZaloClient.profile.displayName)
                     }
                 }
@@ -729,11 +707,8 @@ Item {
 
                         UserProfileMutualGroups {}
 
-                        Rectangle {
-                            antialiasing: true
+                        ZDivider {
                             visible: !root.isEditing && !ZaloClient.profile.isSelf
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 1
                             Layout.topMargin: Theme.dp(4)
                             color: ThemeManager.dividerColor
                         }

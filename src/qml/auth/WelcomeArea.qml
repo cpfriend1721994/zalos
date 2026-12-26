@@ -44,39 +44,16 @@ Rectangle {
         }
     }
 
-    component ChevronButton: Item {
-        id: chevron
-        property string iconName: ""
-        property string tip: ""
-        signal clicked()
+    component ChevronButton: ZIconButton {
         visible: root.showChevrons
         width: Theme.dp(44)
         height: Theme.dp(44)
-
-        Rectangle {
-            anchors.fill: parent
-            radius: width / 2
-            color: chevronMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor
-
-            ZIcon {
-                anchors.centerIn: parent
-                name: chevron.iconName
-                size: 24
-                color: ThemeManager.secondaryTextColor
-            }
-        }
-
-        MouseArea {
-            id: chevronMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: chevron.clicked()
-            ZTip {
-                shown: chevronMouse.containsMouse
-                text: chevron.tip
-            }
-        }
+        iconSize: 24
+        iconColor: ThemeManager.secondaryTextColor
+        hoverColor: ThemeManager.hoverColor
+        pressedScale: 1.0
+        activeFocusOnTab: false
+        tooltipDelay: 0
     }
 
     ShortcutLayout {
@@ -1119,7 +1096,7 @@ Rectangle {
         anchors.leftMargin: Theme.dp(20)
         anchors.verticalCenter: root.verticalCenter
         iconName: "chevron_left"
-        tip: I18n.t("Trước", "Previous")
+        tooltip: I18n.t("Trước", "Previous")
         onClicked: root.prevSlide()
     }
 
@@ -1128,7 +1105,7 @@ Rectangle {
         anchors.rightMargin: Theme.dp(20)
         anchors.verticalCenter: root.verticalCenter
         iconName: "chevron_right"
-        tip: I18n.t("Tiếp", "Next")
+        tooltip: I18n.t("Tiếp", "Next")
         onClicked: root.nextSlide()
     }
 }

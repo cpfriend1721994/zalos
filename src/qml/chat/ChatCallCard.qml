@@ -44,51 +44,21 @@ RowLayout {
             color: ThemeManager.secondaryTextColor
         }
     }
-    Rectangle {
+    ZButton {
         Layout.leftMargin: Theme.dp(6)
-        Layout.preferredHeight: Theme.dp(28)
-        Layout.preferredWidth: callBackText.implicitWidth + Theme.dp(20)
-        radius: height / 2
-        color: callBackMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
-        ZText {
-            id: callBackText
-            anchors.centerIn: parent
-            text: I18n.t("Gọi lại", "Call back")
-            font.pixelSize: Theme.fontSmall
-            color: Theme.zaloBlueTonalText
-        }
-        MouseArea {
-            id: callBackMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                if (ZaloClient.currentConversationIsGroup || card.extra.callGroup) ZaloClient.ui.openGroupCallPicker(ZaloClient.currentConversationId);
-                else if (card.extra.callVideo) ZaloClient.startVideoCall();
-                else ZaloClient.startVoiceCall();
-            }
+        variant: "chipAccent"
+        text: I18n.t("Gọi lại", "Call back")
+        onClicked: {
+            if (ZaloClient.currentConversationIsGroup || card.extra.callGroup) ZaloClient.ui.openGroupCallPicker(ZaloClient.currentConversationId);
+            else if (card.extra.callVideo) ZaloClient.startVideoCall();
+            else ZaloClient.startVoiceCall();
         }
     }
-    Rectangle {
+    ZButton {
         visible: card.extra.callJoinable
         Layout.leftMargin: Theme.dp(6)
-        Layout.preferredHeight: Theme.dp(28)
-        Layout.preferredWidth: joinText.implicitWidth + Theme.dp(20)
-        radius: height / 2
-        color: joinMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
-        ZText {
-            id: joinText
-            anchors.centerIn: parent
-            text: I18n.t("Tham gia", "Join")
-            font.pixelSize: Theme.fontSmall
-            color: Theme.zaloBlueTonalText
-        }
-        MouseArea {
-            id: joinMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: ZaloClient.calls.joinGroupCall(card.extra.callId, ZaloClient.currentConversationId, card.extra.callHostId, ZaloClient.currentConversationName, ZaloClient.currentConversationAvatar, card.extra.callJoinVideo)
-        }
+        variant: "chipAccent"
+        text: I18n.t("Tham gia", "Join")
+        onClicked: ZaloClient.calls.joinGroupCall(card.extra.callId, ZaloClient.currentConversationId, card.extra.callHostId, ZaloClient.currentConversationName, ZaloClient.currentConversationAvatar, card.extra.callJoinVideo)
     }
 }

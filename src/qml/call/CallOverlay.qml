@@ -101,39 +101,19 @@ Item {
         }
     }
 
-    component MiniButton: Rectangle {
+    component MiniButton: ZIconButton {
         id: mb
-        property string icon: ""
-        property string tip: ""
         property bool on: false
-        property bool destructive: false
-        signal clicked()
         width: Theme.dp(32)
         height: Theme.dp(32)
-        radius: width / 2
-        opacity: enabled ? 1.0 : 0.4
-        color: mb.destructive
-               ? (mbMouse.containsMouse ? "#F25558" : "#E5383B")
-               : (mbMouse.containsMouse ? "#42FFFFFF" : "#24FFFFFF")
-        ZIcon {
-            anchors.centerIn: parent
-            name: mb.icon
-            size: 16
-            color: (!mb.destructive && mb.on) ? "#E5383B" : "#FFFFFF"
-        }
-        MouseArea {
-            id: mbMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: mb.clicked()
-        }
-        ZLazyTip {
-            host: mb
-            shown: mbMouse.containsMouse && mb.tip !== ""
-            openDelay: 400
-            text: mb.tip
-        }
+        opacity: mb.enabled ? 1.0 : 0.4
+        color: "#24FFFFFF"
+        hoverColor: "#42FFFFFF"
+        iconSize: 16
+        iconColor: mb.on ? "#E5383B" : "#FFFFFF"
+        pressedScale: 1.0
+        activeFocusOnTab: false
+        tooltipDelay: 400
     }
 
     component CallStatusPill: Rectangle {
@@ -856,44 +836,45 @@ Item {
 
             MiniButton {
                 visible: root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing"
-                icon: ZaloClient.calls.muted ? "mic_off" : "mic"
+                iconName: ZaloClient.calls.muted ? "mic_off" : "mic"
                 on: !!(ZaloClient.calls.muted)
-                tip: ZaloClient.calls.muted ? I18n.t("Bật micro", "Unmute") : I18n.t("Tắt micro", "Mute")
+                tooltip: ZaloClient.calls.muted ? I18n.t("Bật micro", "Unmute") : I18n.t("Tắt micro", "Mute")
                 onClicked: ZaloClient.calls.setMuted(!ZaloClient.calls.muted)
             }
             MiniButton {
                 visible: (root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing")
-                icon: "record"
+                iconName: "record"
                 on: !!(ZaloClient.calls.recording)
-                tip: ZaloClient.calls.recording ? I18n.t("Dừng ghi âm", "Stop recording") : I18n.t("Ghi âm cuộc gọi", "Record call")
+                tooltip: ZaloClient.calls.recording ? I18n.t("Dừng ghi âm", "Stop recording") : I18n.t("Ghi âm cuộc gọi", "Record call")
                 onClicked: ZaloClient.calls.setRecording(!ZaloClient.calls.recording)
             }
             MiniButton {
                 visible: !!(ZaloClient.calls.isVideo) && (root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing")
                 enabled: !!(ZaloClient.calls.capture.cameraAvailable || ZaloClient.calls.capture.cameraOn)
-                icon: ZaloClient.calls.capture.cameraOn ? "camera" : "camera_off"
+                iconName: ZaloClient.calls.capture.cameraOn ? "camera" : "camera_off"
                 on: !(ZaloClient.calls.capture.cameraOn)
-                tip: ZaloClient.calls.capture.cameraOn ? I18n.t("Tắt camera", "Turn off camera") : I18n.t("Bật camera", "Turn on camera")
+                tooltip: ZaloClient.calls.capture.cameraOn ? I18n.t("Tắt camera", "Turn off camera") : I18n.t("Bật camera", "Turn on camera")
                 onClicked: ZaloClient.calls.capture.setCamera(!ZaloClient.calls.capture.cameraOn)
             }
             MiniButton {
                 visible: !!(ZaloClient.calls.isVideo && ZaloClient.calls.videoSupported) && root.phase === "connected"
                 enabled: !!(ZaloClient.calls.capture.screenShareAvailable || ZaloClient.calls.capture.screenShareOn || ZaloClient.calls.capture.screenSharePending)
-                icon: (root.screenShareOn || root.screenSharePending) ? "stop_screen_share" : "screen_share"
+                iconName: (root.screenShareOn || root.screenSharePending) ? "stop_screen_share" : "screen_share"
                 on: root.screenShareOn || root.screenSharePending
-                tip: (root.screenShareOn || root.screenSharePending) ? I18n.t("Dừng chia sẻ màn hình", "Stop sharing screen") : I18n.t("Chia sẻ màn hình", "Share screen")
+                tooltip: (root.screenShareOn || root.screenSharePending) ? I18n.t("Dừng chia sẻ màn hình", "Stop sharing screen") : I18n.t("Chia sẻ màn hình", "Share screen")
                 onClicked: ZaloClient.calls.capture.requestScreenShare()
             }
             MiniButton {
                 objectName: "callExpandBtn"
-                icon: "open_in_full"
-                tip: I18n.t("Phóng to", "Expand")
+                iconName: "open_in_full"
+                tooltip: I18n.t("Phóng to", "Expand")
                 onClicked: root.minimized = false
             }
             MiniButton {
-                icon: root.phase === "ended" ? "close" : "call_end"
-                destructive: true
-                tip: root.phase === "ended" ? I18n.t("Đóng", "Close") : I18n.t("Kết thúc", "End call")
+                iconName: root.phase === "ended" ? "close" : "call_end"
+                color: "#E5383B"
+                hoverColor: "#F25558"
+                tooltip: root.phase === "ended" ? I18n.t("Đóng", "Close") : I18n.t("Kết thúc", "End call")
                 onClicked: ZaloClient.calls.hangup()
             }
         }

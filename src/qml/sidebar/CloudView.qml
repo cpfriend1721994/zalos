@@ -161,31 +161,14 @@ Rectangle {
                     Repeater {
                         model: root.tabLabels
 
-                        Rectangle {
+                        ZButton {
                             id: tabChip
                             required property string modelData
                             required property int index
-                            readonly property bool on: ZaloClient.cloudItems.activeTab === tabChip.index
-
-                            height: Math.max(Theme.dp(28), tabChipText.implicitHeight + Theme.dp(10))
-                            width: tabChipText.implicitWidth + Theme.dp(20)
-                            radius: height / 2
-                            color: tabChip.on ? Theme.zaloBlueLight : ThemeManager.hoverColor
-
-                            ZText {
-                                id: tabChipText
-                                anchors.centerIn: parent
-                                text: root.tabText(tabChip.index)
-                                font.pixelSize: Theme.fontSmall
-                                font.weight: tabChip.on ? Font.DemiBold : Font.Normal
-                                color: tabChip.on ? Theme.zaloBlueTonalText : ThemeManager.textColor
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: ZaloClient.cloudItems.activeTab = tabChip.index
-                            }
+                            variant: "chipFlat"
+                            active: ZaloClient.cloudItems.activeTab === tabChip.index
+                            text: root.tabText(tabChip.index)
+                            onClicked: ZaloClient.cloudItems.activeTab = tabChip.index
                         }
                     }
                 }

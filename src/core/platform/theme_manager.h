@@ -46,6 +46,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor railBackgroundColor READ railBackgroundColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(bool railIsLight READ railIsLight NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor railForegroundColor READ railForegroundColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor railIdleIconColor READ railIdleIconColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor railSurfaceTint READ railSurfaceTint NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor railSurfaceActiveTint READ railSurfaceActiveTint NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor chatBackgroundColor READ chatBackgroundColor NOTIFY themeColorsChanged FINAL)
@@ -82,6 +83,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor accentColor READ accentColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor accentHoverColor READ accentHoverColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor accentTonalColor READ accentTonalColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor accentWashColor READ accentWashColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor accentTonalTextColor READ accentTonalTextColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor buttonFillColor READ buttonFillColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor buttonHoverColor READ buttonHoverColor NOTIFY themeColorsChanged FINAL)
@@ -254,6 +256,7 @@ public:
     QColor railBackgroundColor() const;
     bool railIsLight() const;
     QColor railForegroundColor() const;
+    QColor railIdleIconColor() const;
     QColor railSurfaceTint() const;
     QColor railSurfaceActiveTint() const;
     QColor chatBackgroundColor() const;
@@ -304,6 +307,7 @@ public:
     QColor tonalButtonTextColor() const;
     QColor accentHoverColor() const;
     QColor accentTonalColor() const;
+    QColor accentWashColor() const;
     QColor accentTonalTextColor() const;
     QColor linkColor() const;
     QColor focusRingColor() const;

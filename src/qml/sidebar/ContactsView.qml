@@ -377,37 +377,23 @@ Rectangle {
                                     ListElement { k: "group_invites"; vi: "Lời mời nhóm"; en: "Group invites" }
                                     ListElement { k: "recommended"; vi: "Gợi ý kết bạn"; en: "Recommended" }
                                 }
-                                Rectangle {
+                                ZButton {
                                     id: subTabChip
                                     objectName: "inviteSubTab_" + subTabChip.k
                                     required property string k
                                     required property string vi
                                     required property string en
-                                    readonly property bool on: root.invitesTab === subTabChip.k
-                                    height: Math.max(Theme.dp(28), subTabText.implicitHeight + Theme.dp(10))
-                                    width: subTabText.implicitWidth + Theme.dp(20)
-                                    radius: height / 2
-                                    color: subTabChip.on ? Theme.zaloBlueLight : ThemeManager.hoverColor
-                                    ZText {
-                                        id: subTabText
-                                        anchors.centerIn: parent
-                                        text: I18n.t(subTabChip.vi, subTabChip.en) + " (" + root.subTabCount(subTabChip.k) + ")"
-                                        font.pixelSize: Theme.fontSmall
-                                        font.weight: subTabChip.on ? Font.DemiBold : Font.Normal
-                                        color: subTabChip.on ? Theme.zaloBlueTonalText : ThemeManager.textColor
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            root.invitesTab = subTabChip.k;
-                                            if (subTabChip.k === "received") {
-                                                ZaloClient.friendRequests.markSeen();
-                                                ZaloClient.friendRequests.refresh();
-                                            } else if (subTabChip.k === "sent") ZaloClient.friendRequests.refreshSent();
-                                            else if (subTabChip.k === "group_invites") ZaloClient.friendRequests.refreshGroupInvites();
-                                            else if (subTabChip.k === "recommended") ZaloClient.friendRequests.refreshRecommendations();
-                                        }
+                                    variant: "chipFlat"
+                                    active: root.invitesTab === subTabChip.k
+                                    text: I18n.t(subTabChip.vi, subTabChip.en) + " (" + root.subTabCount(subTabChip.k) + ")"
+                                    onClicked: {
+                                        root.invitesTab = subTabChip.k;
+                                        if (subTabChip.k === "received") {
+                                            ZaloClient.friendRequests.markSeen();
+                                            ZaloClient.friendRequests.refresh();
+                                        } else if (subTabChip.k === "sent") ZaloClient.friendRequests.refreshSent();
+                                        else if (subTabChip.k === "group_invites") ZaloClient.friendRequests.refreshGroupInvites();
+                                        else if (subTabChip.k === "recommended") ZaloClient.friendRequests.refreshRecommendations();
                                     }
                                 }
                             }
@@ -786,45 +772,37 @@ Rectangle {
                         reuseItems: true
                         visible: root.activeCategory === "invites" && root.invitesTab === "group_invites"
                         model: ZaloClient.social.groupInvites
-                        delegate: Item {
+                        delegate: PersonRowItem {
                             id: grpInvRow
                             required property GroupInviteView modelData
                             readonly property string grpId: grpInvRow.modelData.groupId
-                            readonly property string grpName: grpInvRow.modelData.name !== "" ? grpInvRow.modelData.name : grpInvRow.grpId
-                            readonly property string grpAvatar: grpInvRow.modelData.avatar
                             readonly property string inviterName: grpInvRow.modelData.inviterName
-                            readonly property int memberCount: grpInvRow.modelData.memberCount
                             width: groupInviteList.width
                             height: Theme.dp(68)
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: Theme.dp(16)
+                            passive: true
+                            avatarSize: 40
+                            leftInset: Theme.dp(16)
+                            rightInset: Theme.dp(16)
+                            itemSpacing: Theme.dp(12)
+                            avatarUrl: grpInvRow.modelData.avatar
+                            personName: grpInvRow.modelData.name !== "" ? grpInvRow.modelData.name : grpInvRow.grpId
+                            isGroup: true
+                            title: grpInvRow.personName
+                            titleBold: true
+                            detail: (grpInvRow.inviterName !== "" ? I18n.t("Người mời: ", "Invited by: ") + grpInvRow.inviterName + " · " : "")
+                                    + grpInvRow.modelData.memberCount + " " + I18n.t("thành viên", "members")
+                            detailPixelSize: Theme.fontCaption
+                            trailingWidth: grpInvButtons.width
+
+                            Accessible.role: Accessible.ListItem
+                            Accessible.name: grpInvRow.title
+
+                            Row {
+                                id: grpInvButtons
+                                anchors.right: grpInvRow.right
                                 anchors.rightMargin: Theme.dp(16)
+                                anchors.verticalCenter: grpInvRow.verticalCenter
                                 spacing: Theme.dp(12)
-                                ZAvatar {
-                                    size: 40
-                                    avatarUrl: grpInvRow.grpAvatar
-                                    name: grpInvRow.grpName
-                                    isGroup: true
-                                }
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 2
-                                    ZText {
-                                        Layout.fillWidth: true
-                                        text: grpInvRow.grpName
-                                        elide: Text.ElideRight
-                                        font.weight: Font.DemiBold
-                                    }
-                                    ZText {
-                                        Layout.fillWidth: true
-                                        text: (grpInvRow.inviterName !== "" ? I18n.t("Người mời: ", "Invited by: ") + grpInvRow.inviterName + " · " : "")
-                                              + grpInvRow.memberCount + " " + I18n.t("thành viên", "members")
-                                        elide: Text.ElideRight
-                                        font.pixelSize: Theme.fontCaption
-                                        color: ThemeManager.secondaryTextColor
-                                    }
-                                }
                                 ZButton {
                                     variant: "primary"
                                     text: I18n.t("Tham gia", "Join")

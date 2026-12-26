@@ -80,28 +80,13 @@ ZPopupMenu {
             visible: reactionPopup.view.known
             Repeater {
                 model: reactionPopup.view.tabs
-                Rectangle {
-                    id: tabRect
+                ZButton {
+                    id: tabChip
                     required property ReactionGroupView modelData
-                    readonly property bool active: reactionPopup.tab === tabRect.modelData.emoji
-                    height: Theme.dp(28)
-                    width: tabText.implicitWidth + Theme.dp(20)
-                    radius: height / 2
-                    color: tabRect.active ? ThemeManager.selectedColor : (tabMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor)
-                    ZText {
-                        id: tabText
-                        anchors.centerIn: tabRect
-                        text: (tabRect.modelData.emoji !== "" ? tabRect.modelData.emoji : I18n.t("Tất cả", "All")) + " " + tabRect.modelData.count
-                        font.pixelSize: Theme.fontSmall
-                        font.weight: tabRect.active ? Font.DemiBold : Font.Normal
-                    }
-                    MouseArea {
-                        id: tabMouse
-                        anchors.fill: tabRect
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: reactionPopup.tabSelected(tabRect.modelData.emoji)
-                    }
+                    variant: "chip"
+                    active: reactionPopup.tab === tabChip.modelData.emoji
+                    text: (tabChip.modelData.emoji !== "" ? tabChip.modelData.emoji : I18n.t("Tất cả", "All")) + " " + tabChip.modelData.count
+                    onClicked: reactionPopup.tabSelected(tabChip.modelData.emoji)
                 }
             }
         }

@@ -91,32 +91,38 @@ Item {
         }
     }
 
-    component PersonRow: RowLayout {
+    component PersonRow: PersonRowItem {
         id: personRow
         required property SocialMemberView modelData
-        readonly property string pAvatar: personRow.modelData.avatar
-        readonly property string pName: personRow.modelData.name
-        readonly property string pId: personRow.modelData.id
         default property alias actions: actionRow.data
         Layout.fillWidth: true
-        spacing: Theme.dp(10)
-        ZAvatar {
-            size: 32
-            avatarUrl: personRow.pAvatar
-            name: personRow.pName
-            showStatusDot: false
+        Layout.preferredHeight: Math.max(personRow.contentHeight, actionRow.height)
+        passive: true
+        itemSpacing: Theme.dp(10)
+        avatarUrl: personRow.modelData.avatar
+        personName: personRow.modelData.name
+        title: personRow.modelData.name !== "" ? personRow.modelData.name : personRow.modelData.id
+        trailingWidth: actionRow.width
+
+        Accessible.role: Accessible.ListItem
+        Accessible.name: personRow.title
+
+        MouseArea {
+            anchors.left: personRow.left
+            anchors.leftMargin: Theme.dp(32) + Theme.dp(10)
+            anchors.right: actionRow.left
+            anchors.rightMargin: Theme.dp(10)
+            anchors.top: personRow.top
+            anchors.bottom: personRow.bottom
+            cursorShape: Qt.PointingHandCursor
+            onClicked: ZaloClient.viewProfile(personRow.modelData.id)
         }
-        ZText {
-            Layout.fillWidth: true
-            elide: Text.ElideRight
-            text: personRow.pName.length > 0 ? personRow.pName : personRow.pId
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: ZaloClient.viewProfile(personRow.pId)
-            }
+        Row {
+            id: actionRow
+            anchors.right: personRow.right
+            anchors.verticalCenter: personRow.verticalCenter
+            spacing: 6
         }
-        Row { id: actionRow; spacing: 6 }
     }
 
     ZModalCard {
@@ -231,7 +237,7 @@ Item {
                     }
                 }
 
-                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: ThemeManager.dividerColor }
+                ZDivider { color: ThemeManager.dividerColor }
 
                 SectionTitle { text: I18n.t("Cho phép thành viên", "Members can") }
                 RowLayout {
@@ -249,11 +255,11 @@ Item {
                 }
                 Repeater { model: root.settingsKnown ? memberRightsModel : 0; delegate: SettingRow {} }
 
-                Rectangle { visible: root.settingsKnown; Layout.fillWidth: true; Layout.preferredHeight: 1; color: ThemeManager.dividerColor }
+                ZDivider { visible: root.settingsKnown; color: ThemeManager.dividerColor }
                 SectionTitle { visible: root.settingsKnown; text: I18n.t("Chế độ nhóm", "Group mode") }
                 Repeater { model: root.settingsKnown ? groupModesModel : 0; delegate: SettingRow {} }
 
-                Rectangle { visible: root.canEdit; Layout.fillWidth: true; Layout.preferredHeight: 1; color: ThemeManager.dividerColor }
+                ZDivider { visible: root.canEdit; color: ThemeManager.dividerColor }
                 RowLayout {
                     id: pendingHeader
                     visible: root.canEdit
@@ -299,7 +305,7 @@ Item {
                     }
                 }
 
-                Rectangle { visible: root.canEdit; Layout.fillWidth: true; Layout.preferredHeight: 1; color: ThemeManager.dividerColor }
+                ZDivider { visible: root.canEdit; color: ThemeManager.dividerColor }
                 SectionTitle {
                     visible: root.canEdit
                     text: I18n.t("Chặn khỏi nhóm", "Blocked from the group")

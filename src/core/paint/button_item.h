@@ -3,6 +3,7 @@
 #include "pressable_item.h"
 
 #include <QColor>
+#include <QFont>
 #include <QString>
 
 namespace Zalos::Core::Paint {
@@ -20,6 +21,8 @@ class IconButtonItem : public PressableItem {
     Q_PROPERTY(qreal hoverScale READ hoverScale WRITE setHoverScale NOTIFY hoverScaleChanged FINAL)
     Q_PROPERTY(qreal radius READ radius WRITE setRadius NOTIFY radiusChanged FINAL)
     Q_PROPERTY(QColor color READ color WRITE setColor NOTIFY colorChanged FINAL)
+    Q_PROPERTY(QColor hoverColor READ hoverColor WRITE setHoverColor NOTIFY hoverColorChanged FINAL)
+    Q_PROPERTY(bool hoverMuted READ hoverMuted WRITE setHoverMuted NOTIFY hoverMutedChanged FINAL)
     Q_PROPERTY(QColor borderColor READ borderColor WRITE setBorderColor NOTIFY borderColorChanged FINAL)
     Q_PROPERTY(qreal borderWidth READ borderWidth WRITE setBorderWidth NOTIFY borderWidthChanged FINAL)
     Q_PROPERTY(int fadeDuration READ fadeDuration WRITE setFadeDuration NOTIFY fadeDurationChanged FINAL)
@@ -48,6 +51,10 @@ public:
     void setRadius(qreal radius) { assign(m_radius, radius, &IconButtonItem::radiusChanged); }
     QColor color() const;
     void setColor(const QColor& color) { assign(m_color, color, &IconButtonItem::colorChanged); }
+    QColor hoverColor() const { return m_hoverColor; }
+    void setHoverColor(const QColor& color) { assign(m_hoverColor, color, &IconButtonItem::hoverColorChanged); }
+    bool hoverMuted() const { return m_hoverMuted; }
+    void setHoverMuted(bool muted);
     QColor borderColor() const { return m_borderColor; }
     void setBorderColor(const QColor& color) { assign(m_borderColor, color, &IconButtonItem::borderColorChanged); }
     qreal borderWidth() const { return m_borderWidth; }
@@ -66,6 +73,8 @@ signals:
     void hoverScaleChanged();
     void radiusChanged();
     void colorChanged();
+    void hoverColorChanged();
+    void hoverMutedChanged();
     void borderColorChanged();
     void borderWidthChanged();
     void fadeDurationChanged();
@@ -74,7 +83,7 @@ protected:
     void measure() override;
     void stateChanged() override;
     void frame() override;
-    bool animating() const override { return m_scale.running() || PressableItem::animating(); }
+    bool animating() const override { return m_scale.running() || m_muting.running() || PressableItem::animating(); }
     qreal touchMargin() const override;
     void paintBack(QSGNode* parent, qreal dpr) const override;
     void paintFront(QSGNode* parent, qreal dpr) const override;
@@ -83,8 +92,10 @@ private:
     QString m_iconName;
     QColor m_iconColor;
     QColor m_color;
+    QColor m_hoverColor;
     QColor m_borderColor;
     Tween m_scale{Tween::Curve::Linear, 1.0};
+    Tween m_muting;
     qreal m_pressedScale{0.92};
     qreal m_hoverScale{1.0};
     qreal m_radius{-1.0};
@@ -94,6 +105,7 @@ private:
     bool m_iconFilled{true};
     bool m_highlighted{false};
     bool m_pressTint{true};
+    bool m_hoverMuted{false};
 };
 
 class ButtonItem : public PressableItem {
@@ -120,7 +132,7 @@ public:
     QString text() const { return m_text; }
     void setText(const QString& text) { assign(m_text, text, &ButtonItem::textChanged); }
     QString variant() const { return m_variant; }
-    void setVariant(const QString& variant) { assign(m_variant, variant, &ButtonItem::variantChanged); }
+    void setVariant(const QString& variant);
     QString iconName() const { return m_iconName; }
     void setIconName(const QString& name) { assign(m_iconName, name, &ButtonItem::iconNameChanged); }
     bool active() const { return m_active; }
@@ -140,6 +152,9 @@ protected:
     void paintFront(QSGNode* parent, qreal dpr) const override;
 
 private:
+    bool isChip() const { return m_variant.startsWith(QLatin1String("chip")); }
+    QFont labelFont() const;
+
     QString m_text;
     QString m_variant{QStringLiteral("primary")};
     QString m_iconName;

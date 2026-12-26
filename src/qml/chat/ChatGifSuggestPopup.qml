@@ -24,10 +24,6 @@ ZPopup {
     padding: Theme.dp(4)
     focus: false
     closePolicy: T.Popup.NoAutoClose
-    background: ZSurface {
-        border.color: ThemeManager.popupBorderColor
-        radius: Theme.dp(8)
-    }
     GridView {
         id: gifSuggestGrid
         objectName: "gifSuggestGrid"

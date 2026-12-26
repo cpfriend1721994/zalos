@@ -91,12 +91,7 @@ ZPopup {
             }
         }
 
-        Rectangle {
-            antialiasing: true
-            Layout.fillWidth: true
-            height: 1
-            color: ThemeManager.borderColor
-        }
+        ZDivider {}
 
         ColumnLayout {
             visible: quickMsgPopup.formOpen

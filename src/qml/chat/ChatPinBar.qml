@@ -40,38 +40,10 @@ Rectangle {
                 anchors.rightMargin: 10
                 anchors.verticalCenter: pinBody.verticalCenter
                 spacing: 6
-                Rectangle {
-                    id: pinMoreBox
+                PinListToggle {
                     visible: ZaloClient.pins.pins.length > 1
-                    Layout.preferredHeight: 26
-                    Layout.preferredWidth: pinMoreLabel.implicitWidth + 34
-                    radius: 4
-                    border.color: ThemeManager.borderColor
-                    color: pinMoreMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                    ZText {
-                        id: pinMoreLabel
-                        anchors.left: pinMoreBox.left
-                        anchors.leftMargin: 10
-                        anchors.verticalCenter: pinMoreBox.verticalCenter
-                        text: I18n.t("+%1 ghim", "+%1 pins").arg(ZaloClient.pins.pins.length - 1)
-                        font.pixelSize: Theme.fontSmall
-                        font.weight: Font.Normal
-                    }
-                    ZIcon {
-                        anchors.right: pinMoreBox.right
-                        anchors.rightMargin: 6
-                        anchors.verticalCenter: pinMoreBox.verticalCenter
-                        name: "chevron_down"
-                        size: 16
-                        color: ThemeManager.iconColor
-                    }
-                    MouseArea {
-                        id: pinMoreMouse
-                        anchors.fill: pinMoreBox
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: pinBar.expanded = true
-                    }
+                    text: I18n.t("+%1 ghim", "+%1 pins").arg(ZaloClient.pins.pins.length - 1)
+                    onClicked: pinBar.expanded = true
                 }
                 PinMoreButton {
                     id: pinBarMore

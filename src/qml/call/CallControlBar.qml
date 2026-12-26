@@ -45,76 +45,41 @@ Item {
         property real pillWidth: Math.min(76, Math.max(44, Math.floor((bar.width - 72) / 7)))
         width: pillWidth
         height: Theme.dp(56)
-        property alias tip: pb.tip
-        property alias icon: pb.icon
-        property alias on: pb.on
+        property alias tooltip: pb.tooltip
+        property alias iconName: pb.iconName
+        property bool on: false
         signal clicked()
 
-        Rectangle {
+        ZIconButton {
             id: pb
             anchors.centerIn: pbRoot
-            opacity: enabled ? 1.0 : 0.4
-            property string icon: ""
-            property string tip: ""
-            property bool on: false
+            opacity: pb.enabled ? 1.0 : 0.4
             width: pbRoot.pillWidth
             height: Theme.dp(40)
-            radius: height / 2
-            color: pbMouse.containsMouse ? "#42FFFFFF" : "#29FFFFFF"
-            border.color: "#2EFFFFFF"
-            border.width: 1
-            ZIcon {
-                anchors.centerIn: pb
-                name: pb.icon
-                size: 22
-                color: pb.on ? "#E5383B" : "#FFFFFF"
-            }
-            MouseArea {
-                id: pbMouse
-                anchors.fill: pb
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: pbRoot.clicked()
-            }
-            ZLazyTip {
-                host: pb
-                shown: pbMouse.containsMouse && pbRoot.tip !== ""
-                openDelay: 400
-                text: pbRoot.tip
-            }
+            radius: pb.height / 2
+            color: "#29FFFFFF"
+            hoverColor: "#42FFFFFF"
+            borderColor: "#2EFFFFFF"
+            borderWidth: 1
+            iconSize: 22
+            iconColor: pbRoot.on ? "#E5383B" : "#FFFFFF"
+            pressedScale: 1.0
+            activeFocusOnTab: false
+            tooltipDelay: 400
+            onClicked: pbRoot.clicked()
         }
     }
 
-    component CircleButton: Rectangle {
-        id: rb
-        property string icon: ""
-        property string tip: ""
-        property color tint: "#E5383B"
-        signal clicked()
-        property color hoverTint: "#FF474A"
+    component CircleButton: ZIconButton {
         width: Theme.dp(56)
         height: Theme.dp(56)
-        radius: width / 2
-        color: rbMouse.containsMouse ? rb.hoverTint : rb.tint
-        ZIcon {
-            anchors.centerIn: rb
-            name: rb.icon
-            size: 28
-            color: "#FFFFFF"
-        }
-        MouseArea {
-            id: rbMouse
-            anchors.fill: rb
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: rb.clicked()
-        }
-        ZLazyTip {
-            host: rb
-            shown: rbMouse.containsMouse && rb.tip !== ""
-            openDelay: 400
-            text: rb.tip
-        }
+        color: "#E5383B"
+        hoverColor: "#FF474A"
+        iconSize: 28
+        iconColor: "#FFFFFF"
+        pressedScale: 1.0
+        activeFocusOnTab: false
+        tooltipDelay: 400
     }
 
     Rectangle {
@@ -138,90 +103,90 @@ Item {
 
         CircleButton {
             visible: bar.phase === "incoming"
-            icon: "call_end"
-            tip: I18n.t("Từ chối", "Decline")
+            iconName: "call_end"
+            tooltip: I18n.t("Từ chối", "Decline")
             onClicked: ZaloClient.calls.reject()
         }
         PillButton {
             id: quickReplyBtn
             objectName: "callQuickReplyBtn"
             visible: bar.phase === "incoming" && !ZaloClient.calls.isGroup
-            icon: "arrow_up"
-            tip: I18n.t("Từ chối và gửi tin nhắn nhanh", "Decline and send a quick message")
+            iconName: "arrow_up"
+            tooltip: I18n.t("Từ chối và gửi tin nhắn nhanh", "Decline and send a quick message")
             onClicked: bar.openQuickReplyMenu(quickReplyBtn)
         }
         CircleButton {
             visible: bar.phase === "incoming" && ZaloClient.calls.canAnswer && ZaloClient.calls.isVideo
-            icon: "phone"
-            tint: Theme.zaloBlue
-            hoverTint: ThemeManager.accentLighterColor
-            tip: I18n.t("Trả lời không camera", "Answer without camera")
+            iconName: "phone"
+            color: Theme.zaloBlue
+            hoverColor: ThemeManager.accentLighterColor
+            tooltip: I18n.t("Trả lời không camera", "Answer without camera")
             onClicked: ZaloClient.calls.accept(true)
         }
         CircleButton {
             visible: bar.phase === "incoming" && ZaloClient.calls.canAnswer
-            icon: ZaloClient.calls.isVideo ? "camera" : "phone"
-            tint: Theme.onlineGreen
-            hoverTint: ThemeManager.successLighterColor
-            tip: ZaloClient.calls.isVideo ? I18n.t("Trả lời bằng video", "Answer with video") : I18n.t("Trả lời", "Answer")
+            iconName: ZaloClient.calls.isVideo ? "camera" : "phone"
+            color: Theme.onlineGreen
+            hoverColor: ThemeManager.successLighterColor
+            tooltip: ZaloClient.calls.isVideo ? I18n.t("Trả lời bằng video", "Answer with video") : I18n.t("Trả lời", "Answer")
             onClicked: ZaloClient.calls.accept(false)
         }
         PillButton {
             visible: bar.active
-            icon: ZaloClient.calls.muted ? "mic_off" : "mic"
+            iconName: ZaloClient.calls.muted ? "mic_off" : "mic"
             on: !!(ZaloClient.calls.muted)
-            tip: ZaloClient.calls.muted ? I18n.t("Bật micro", "Unmute") : I18n.t("Tắt micro", "Mute")
+            tooltip: ZaloClient.calls.muted ? I18n.t("Bật micro", "Unmute") : I18n.t("Tắt micro", "Mute")
             onClicked: ZaloClient.calls.setMuted(!ZaloClient.calls.muted)
         }
         PillButton {
             visible: bar.active
-            icon: "record"
+            iconName: "record"
             on: !!(ZaloClient.calls.recording)
-            tip: ZaloClient.calls.recording ? I18n.t("Dừng ghi âm", "Stop recording") : I18n.t("Ghi âm cuộc gọi", "Record call")
+            tooltip: ZaloClient.calls.recording ? I18n.t("Dừng ghi âm", "Stop recording") : I18n.t("Ghi âm cuộc gọi", "Record call")
             onClicked: ZaloClient.calls.setRecording(!ZaloClient.calls.recording)
         }
         PillButton {
             visible: bar.active
-            icon: ZaloClient.calls.speakerOff ? "volume_off" : "volume"
+            iconName: ZaloClient.calls.speakerOff ? "volume_off" : "volume"
             on: !!(ZaloClient.calls.speakerOff)
-            tip: ZaloClient.calls.speakerOff ? I18n.t("Bật loa", "Speaker on") : I18n.t("Tắt loa", "Speaker off")
+            tooltip: ZaloClient.calls.speakerOff ? I18n.t("Bật loa", "Speaker on") : I18n.t("Tắt loa", "Speaker off")
             onClicked: ZaloClient.calls.setSpeakerOff(!ZaloClient.calls.speakerOff)
         }
         PillButton {
             visible: bar.phase === "connected" && !ZaloClient.calls.isGroup
-            icon: "pause"
+            iconName: "pause"
             on: !!(ZaloClient.calls.held)
-            tip: ZaloClient.calls.held ? I18n.t("Tiếp tục cuộc gọi", "Resume call") : I18n.t("Giữ máy", "Hold call")
+            tooltip: ZaloClient.calls.held ? I18n.t("Tiếp tục cuộc gọi", "Resume call") : I18n.t("Giữ máy", "Hold call")
             onClicked: ZaloClient.calls.setHold(!ZaloClient.calls.held)
         }
         PillButton {
             visible: bar.phase === "connected" && !ZaloClient.calls.isVideo && !ZaloClient.calls.isGroup
-            icon: "camera"
-            tip: I18n.t("Chuyển sang video", "Switch to video")
+            iconName: "camera"
+            tooltip: I18n.t("Chuyển sang video", "Switch to video")
             onClicked: ZaloClient.calls.requestVideoUpgrade()
         }
         PillButton {
             visible: !!(ZaloClient.calls.isVideo) && bar.active
             enabled: !!(ZaloClient.calls.capture.cameraAvailable || ZaloClient.calls.capture.cameraOn)
-            icon: ZaloClient.calls.capture.cameraOn ? "camera" : "camera_off"
+            iconName: ZaloClient.calls.capture.cameraOn ? "camera" : "camera_off"
             on: !(ZaloClient.calls.capture.cameraOn)
-            tip: ZaloClient.calls.capture.cameraOn ? I18n.t("Tắt camera", "Turn off camera") : I18n.t("Bật camera", "Turn on camera")
+            tooltip: ZaloClient.calls.capture.cameraOn ? I18n.t("Tắt camera", "Turn off camera") : I18n.t("Bật camera", "Turn on camera")
             onClicked: ZaloClient.calls.capture.setCamera(!ZaloClient.calls.capture.cameraOn)
         }
         PillButton {
             visible: !!(ZaloClient.calls.isVideo && ZaloClient.calls.videoSupported) && bar.phase === "connected"
             enabled: !!(ZaloClient.calls.capture.screenShareAvailable || ZaloClient.calls.capture.screenShareOn || ZaloClient.calls.capture.screenSharePending)
-            icon: (bar.screenShareOn || bar.screenSharePending) ? "stop_screen_share" : "screen_share"
+            iconName: (bar.screenShareOn || bar.screenSharePending) ? "stop_screen_share" : "screen_share"
             on: bar.screenShareOn || bar.screenSharePending
-            tip: (bar.screenShareOn || bar.screenSharePending) ? I18n.t("Dừng chia sẻ màn hình", "Stop sharing screen") : I18n.t("Chia sẻ màn hình", "Share screen")
+            tooltip: (bar.screenShareOn || bar.screenSharePending) ? I18n.t("Dừng chia sẻ màn hình", "Stop sharing screen") : I18n.t("Chia sẻ màn hình", "Share screen")
             onClicked: ZaloClient.calls.capture.requestScreenShare()
         }
         PillButton {
             objectName: "callSettingsBtn"
             visible: bar.active
-            icon: "settings"
+            iconName: "settings"
             on: bar.deviceMenuOpen
-            tip: I18n.t("Thiết bị & âm lượng", "Devices & volume")
+            tooltip: I18n.t("Thiết bị & âm lượng", "Devices & volume")
             onClicked: bar.deviceMenuToggleRequested()
         }
         Item {
@@ -231,10 +196,10 @@ Item {
         }
         CircleButton {
             visible: bar.phase !== "incoming"
-            tint: "#EA4335"
-            hoverTint: "#FF5648"
-            icon: bar.phase === "ended" ? "close" : "call_end"
-            tip: bar.phase === "ended" ? I18n.t("Đóng", "Close") : I18n.t("Kết thúc", "End call")
+            color: "#EA4335"
+            hoverColor: "#FF5648"
+            iconName: bar.phase === "ended" ? "close" : "call_end"
+            tooltip: bar.phase === "ended" ? I18n.t("Đóng", "Close") : I18n.t("Kết thúc", "End call")
             onClicked: ZaloClient.calls.hangup()
         }
     }
