@@ -74,12 +74,6 @@ stalled-download-timeout = 300
 EOF
 
 echo "==> Building Zalos package via default.nix (${NIX_SYSTEM})..."
-if [ -n "${ZALOS_CCACHE_DIR:-}" ]; then
-    mkdir -p "${ZALOS_CCACHE_DIR}"
-    export CCACHE_DIR="${ZALOS_CCACHE_DIR}"
-    export CCACHE_BASEDIR="${WORKSPACE_DIR}"
-    export CCACHE_SLOPPINESS="time_macros,include_file_mtime"
-fi
 if command -v nix &>/dev/null; then
     NIXPKGS_REV=$(nix eval --raw --impure --expr '(builtins.fromJSON (builtins.readFile ./flake.lock)).nodes.nixpkgs.locked.rev')
     NIXPKGS_HASH=$(nix eval --raw --impure --expr '(builtins.fromJSON (builtins.readFile ./flake.lock)).nodes.nixpkgs.locked.narHash')
@@ -93,7 +87,6 @@ if command -v nix &>/dev/null; then
                 cmake = \"\${pkgs.cmake}\";
                 ninja = \"\${pkgs.ninja}\";
                 mold = \"\${pkgs.mold}\";
-                ccache = \"\${pkgs.ccache}\";
                 pkgConfig = \"\${pkgs.pkg-config}\";
                 qtHost = \"\${pkgs.qt6.qtbase}\";
                 qtDeclHost = \"\${pkgs.qt6.qtdeclarative}\";
@@ -102,7 +95,7 @@ if command -v nix &>/dev/null; then
                 makeWrapper = \"\${pkgs.makeWrapper}\";
             }
         ")
-        nix-build --no-out-link -E "let pkgs = import (builtins.fetchTarball { url = \"${NIXPKGS_TARBALL}\"; sha256 = \"${NIXPKGS_HASH}\"; }) { system = \"x86_64-linux\"; }; in with pkgs; [ cmake ninja mold ccache pkg-config qt6.qtbase qt6.qtdeclarative pkgsCross.aarch64-multiplatform.buildPackages.gcc makeWrapper ]" >/dev/null
+        nix-build --no-out-link -E "let pkgs = import (builtins.fetchTarball { url = \"${NIXPKGS_TARBALL}\"; sha256 = \"${NIXPKGS_HASH}\"; }) { system = \"x86_64-linux\"; }; in with pkgs; [ cmake ninja mold pkg-config qt6.qtbase qt6.qtdeclarative pkgsCross.aarch64-multiplatform.buildPackages.gcc makeWrapper ]" >/dev/null
         TARGET_PATHS=$(nix-build --no-out-link -E "let pkgs = import (builtins.fetchTarball { url = \"${NIXPKGS_TARBALL}\"; sha256 = \"${NIXPKGS_HASH}\"; }) { system = \"aarch64-linux\"; }; drv = import ./default.nix { inherit pkgs; }; roots = drv.buildInputs ++ [ pkgs.pulseaudio pkgs.libpulseaudio ]; closure = builtins.genericClosure { startSet = map (p: { key = p.name; val = p; }) roots; operator = item: map (q: { key = q.name; val = q; }) (item.val.propagatedBuildInputs or []); }; in builtins.concatMap (item: [ item.val item.val.out ] ++ pkgs.lib.optional (item.val ? dev) item.val.dev) closure")
         TARGET_PATHS_ARR=()
         while IFS= read -r p; do [ -n "${p}" ] && TARGET_PATHS_ARR+=("${p}"); done <<< "${TARGET_PATHS}"
@@ -117,7 +110,7 @@ if command -v nix &>/dev/null; then
             printf -v "HOST_${key^^}" '%s' "${value}"
         done
         HOST_QT_PREFIX=$(nix-build --no-out-link -E "let pkgs = import (builtins.fetchTarball { url = \"${NIXPKGS_TARBALL}\"; sha256 = \"${NIXPKGS_HASH}\"; }) { system = \"x86_64-linux\"; }; in pkgs.symlinkJoin { name = \"zalos-qt-host\"; paths = [ pkgs.qt6.qtbase pkgs.qt6.qtdeclarative ]; }")
-        export PATH="${HOST_CCACHE}/bin:${HOST_CMAKE}/bin:${HOST_NINJA}/bin:${HOST_MOLD}/bin:${HOST_PKGCONFIG}/bin:${HOST_CROSSGCC}/bin:${HOST_QTDECLHOST}/libexec:${HOST_QTHOST}/libexec:${PATH}"
+        export PATH="${HOST_CMAKE}/bin:${HOST_NINJA}/bin:${HOST_MOLD}/bin:${HOST_PKGCONFIG}/bin:${HOST_CROSSGCC}/bin:${HOST_QTDECLHOST}/libexec:${HOST_QTHOST}/libexec:${PATH}"
         ROOT_PATHS=""
         PKG_DIRS=""
         OPENH264_LIB=""
@@ -163,10 +156,6 @@ set(CMAKE_EXE_LINKER_FLAGS_INIT "${LINK_FLAGS}")
 set(CMAKE_SHARED_LINKER_FLAGS_INIT "${LINK_FLAGS}")
 set(CMAKE_MODULE_LINKER_FLAGS_INIT "${LINK_FLAGS}")
 TCEOF
-        CCACHE_FLAGS=()
-        if [ -n "${ZALOS_CCACHE_DIR:-}" ]; then
-            CCACHE_FLAGS=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
-        fi
         rm -rf /tmp/nix-cross-build /tmp/nix-result
         cmake -S "${WORKSPACE_DIR}" -B /tmp/nix-cross-build -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="${TOOLCHAIN_FILE}" \
@@ -175,8 +164,7 @@ TCEOF
             -DBUILD_TESTING=OFF \
             -DZALOS_QML_AOT=ON \
             -DZALOS_SYSTEM_OPUS=ON \
-            -DZALOS_SYSTEM_YYJSON=ON \
-            "${CCACHE_FLAGS[@]}"
+            -DZALOS_SYSTEM_YYJSON=ON
         cmake --build /tmp/nix-cross-build -j "$(nproc)"
         cmake --install /tmp/nix-cross-build
         if [ -x /tmp/nix-result/bin/zalos ]; then

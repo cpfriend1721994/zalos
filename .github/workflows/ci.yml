@@ -89,16 +89,10 @@ jobs:
             build: "bash packaging/common/build-ubuntu-all.sh"
             wrap: 'yes'
             need_binfmt: 'no'
-          - target: nix-x86_64
+          - target: nix
             base_path: zalos-nix:latest
             platform: linux/amd64
-            build: packaging/nix/build-nix.sh
-            wrap: 'no'
-            need_binfmt: 'no'
-          - target: nix-aarch64
-            base_path: zalos-nix:latest
-            platform: linux/amd64
-            build: "ZALOS_NIX_SYSTEM=aarch64-linux ZALOS_NIX_HYBRID_CROSS=1 bash packaging/nix/build-nix.sh"
+            build: "bash packaging/nix/build-nix-all.sh"
             wrap: 'no'
             need_binfmt: 'no'
     steps:
@@ -113,14 +107,6 @@ jobs:
         with:
           path: dist
           key: zalos-pkg-${{ matrix.target }}-${{ github.sha }}
-      - name: Restore ccache for ${{ matrix.target }}
-        if: startsWith(matrix.target, 'nix-') && steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: .ccache
-          key: zalos-ccache-${{ matrix.target }}-${{ github.sha }}
-          restore-keys: |
-            zalos-ccache-${{ matrix.target }}-
       - name: Use a job-private DOCKER_CONFIG
         if: steps.cache.outputs.cache-hit != 'true'
         run: echo "DOCKER_CONFIG=$RUNNER_TEMP/docker" >> "$GITHUB_ENV"
@@ -155,8 +141,6 @@ jobs:
         run: docker run --privileged --rm tonistiigi/binfmt --install arm64 || true
       - name: Build ${{ matrix.target }}
         if: steps.cache.outputs.cache-hit != 'true'
-        env:
-          ZALOS_CCACHE_HOST_DIR: ${{ startsWith(matrix.target, 'nix-') && format('{0}/.ccache', github.workspace) || '' }}
         run: bash scripts/ci-package.sh "zalos-base-${{ matrix.target }}" "${{ matrix.platform }}" "${{ matrix.build }}"
       - name: Cross-package AppImages on the host (container fallback)
         if: matrix.wrap == 'yes' && steps.cache.outputs.cache-hit != 'true'
@@ -204,7 +188,7 @@ jobs:
           ls -lh dist/
           case "${{ matrix.target }}" in
             ubuntu-*) ls dist/Zalos-*.AppImage dist/zalos_*.deb dist/zalos-*.rpm dist/zalos-*.pkg.tar.zst ;;
-            nix-*)    ls dist/zalos-*-nixos.tar.gz ;;
+            nix)      ls dist/zalos-*-x86_64-nixos.tar.gz dist/zalos-*-aarch64-nixos.tar.gz ;;
           esac
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
