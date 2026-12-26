@@ -23,8 +23,8 @@ class VoicePlayback : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
     Q_PROPERTY(QString playingVoiceId READ playingVoiceId NOTIFY changed FINAL)
-    Q_PROPERTY(qint64 voicePosition READ voicePosition NOTIFY changed FINAL)
     Q_PROPERTY(qint64 voiceDuration READ voiceDuration NOTIFY changed FINAL)
+    Q_PROPERTY(qreal voiceProgress READ voiceProgress NOTIFY changed FINAL)
     Q_PROPERTY(qreal voicePlaybackRate READ voicePlaybackRate WRITE setVoicePlaybackRate NOTIFY changed FINAL)
     Q_PROPERTY(bool voicePaused READ voicePaused NOTIFY changed FINAL)
 
@@ -44,11 +44,13 @@ public:
     QString playingVoiceId() const { return m_playingVoiceId; }
     qint64 voicePosition() const;
     qint64 voiceDuration() const;
+    qreal voiceProgress() const;
     qreal voicePlaybackRate() const { return m_playbackRate; }
     bool voicePaused() const;
 
     Q_INVOKABLE void toggleVoice(const QString& msgId, const QString& url);
-    Q_INVOKABLE void seekVoice(qint64 positionMs);
+    void seekVoice(qint64 positionMs);
+    Q_INVOKABLE void seekVoiceTo(qreal progress);
     Q_INVOKABLE void setVoicePlaybackRate(qreal rate);
 
 signals:
@@ -59,6 +61,7 @@ signals:
 private:
     QString localized(const QString& vi, const QString& en) const;
     void ensurePlayer();
+    void releaseFinishedSource();
     void initMediaControls();
     void syncMediaControls();
     void pauseVoice();

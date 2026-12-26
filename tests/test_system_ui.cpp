@@ -7,6 +7,7 @@
 #include "paint/avatar_item.h"
 #include "paint/button_item.h"
 #include "paint/icon_item.h"
+#include "paint/seek_bar_item.h"
 #include "paint/welcome_art_item.h"
 #include "platform/input_activity.h"
 #include "views/settings_views.h"
@@ -390,6 +391,147 @@ private slots:
         QCOMPARE(effectCreated, SoundEngine::externalPlayer().isEmpty()
                                     && Zalos::Core::Platform::MultimediaSupport::available());
         engine.stop();
+    }
+
+    void testVoicePlayerDropsFinishedClips() {
+        if (!Zalos::Core::Platform::MultimediaSupport::available()) QSKIP("Qt Multimedia backend is not available");
+        using Zalos::Core::Media::VoicePlayback;
+        const QString first = QUrl::fromLocalFile(SoundEngine::renderToFile(QStringLiteral("classic"))).toString();
+        const QString second = QUrl::fromLocalFile(SoundEngine::renderToFile(QStringLiteral("pop"))).toString();
+        VoicePlayback voice;
+        voice.setVoicePlaybackRate(1.5);
+        voice.toggleVoice(QStringLiteral("v1"), first);
+        auto* player = voice.findChild<QMediaPlayer*>();
+        QVERIFY(player != nullptr);
+        QTRY_VERIFY_WITH_TIMEOUT(voice.voicePosition() > 0, 5000);
+
+        player->pause();
+        QTRY_VERIFY(voice.voicePaused());
+        const qint64 pausedAt = voice.voicePosition();
+        QTest::qWait(100);
+        QCOMPARE(player->source(), QUrl(first));
+        QCOMPARE(voice.voicePosition(), pausedAt);
+        voice.toggleVoice(QStringLiteral("v1"), first);
+        QTRY_COMPARE(player->playbackState(), QMediaPlayer::PlayingState);
+
+        voice.toggleVoice(QStringLiteral("v2"), second);
+        QTest::qWait(50);
+        QCOMPARE(voice.playingVoiceId(), QStringLiteral("v2"));
+        QCOMPARE(player->source(), QUrl(second));
+        QTRY_VERIFY_WITH_TIMEOUT(voice.playingVoiceId().isEmpty(), 5000);
+        QTRY_VERIFY(player->source().isEmpty());
+
+        voice.toggleVoice(QStringLiteral("v1"), first);
+        QTRY_VERIFY_WITH_TIMEOUT(voice.voicePosition() > 0, 5000);
+        QCOMPARE(player->playbackRate(), 1.5);
+        voice.reset();
+        QTRY_VERIFY(player->source().isEmpty());
+        QVERIFY(voice.playingVoiceId().isEmpty());
+    }
+
+    void testVoicePlayerPausesSeeksAndResumes() {
+        if (!Zalos::Core::Platform::MultimediaSupport::available()) QSKIP("Qt Multimedia backend is not available");
+        using Zalos::Core::Media::VoicePlayback;
+        const QString clip = QUrl::fromLocalFile(SoundEngine::renderToFile(QStringLiteral("classic"))).toString();
+        const QString id = QStringLiteral("v1");
+        VoicePlayback voice;
+        voice.toggleVoice(id, clip);
+        QTRY_VERIFY_WITH_TIMEOUT(voice.voicePosition() > 0, 5000);
+        voice.toggleVoice(id, clip);
+        QTRY_VERIFY(voice.voicePaused());
+        QCOMPARE(voice.playingVoiceId(), id);
+        const qint64 duration = voice.voiceDuration();
+        QVERIFY(duration > 0);
+
+        voice.seekVoiceTo(0.6);
+        QTRY_VERIFY(qAbs(voice.voiceProgress() - 0.6) < 0.05);
+        QTest::qWait(100);
+        QVERIFY(voice.voicePaused());
+        QVERIFY(qAbs(voice.voiceProgress() - 0.6) < 0.05);
+
+        voice.toggleVoice(id, clip);
+        QTRY_VERIFY(!voice.voicePaused());
+        QTRY_VERIFY(voice.voicePosition() > qint64(0.6 * double(duration)));
+        QCOMPARE(voice.playingVoiceId(), id);
+
+        voice.seekVoiceTo(-1.0);
+        QTRY_VERIFY(voice.voiceProgress() < 0.5);
+        voice.reset();
+        QVERIFY(voice.playingVoiceId().isEmpty());
+        voice.toggleVoice(id, clip);
+        voice.toggleVoice(id, clip);
+        QTest::qWait(300);
+        QVERIFY(voice.playingVoiceId().isEmpty() || voice.voicePaused());
+    }
+
+    void testSeekBarDragsWithoutScrollingTheList() {
+        ThemeManager themeMgr;
+        QQmlEngine engine;
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        QQmlComponent c(&engine);
+        c.setData("import QtQuick\nimport Zalos\n"
+                  "Flickable { width: 300; height: 200; contentHeight: 900\n"
+                  "SeekBarItem { objectName: \"bar\"; x: 20; y: 40; width: 212; height: 24; position: 0.25 } }", QUrl());
+        QScopedPointer<QObject> object(c.create());
+        QVERIFY2(object, qPrintable(c.errorString()));
+        auto* list = qobject_cast<QQuickItem*>(object.data());
+        auto* bar = list->findChild<Zalos::Core::Paint::SeekBarItem*>(QStringLiteral("bar"));
+        QVERIFY(bar != nullptr);
+        QQuickWindow window;
+        window.resize(300, 200);
+        list->setParentItem(window.contentItem());
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QSignalSpy seeks(bar, &Zalos::Core::Paint::SeekBarItem::seekRequested);
+        const auto at = [&](qreal x, qreal y) { return bar->mapToScene(QPointF(x, y)).toPoint(); };
+
+        QTest::mousePress(&window, Qt::LeftButton, Qt::NoModifier, at(30, 12));
+        QTest::mouseMove(&window, at(80, 40));
+        QTest::mouseMove(&window, at(150, 90));
+        QCOMPARE(seeks.count(), 0);
+        QVERIFY(bar->pressed());
+        QVERIFY(qAbs(bar->shownPosition() - 0.72) < 0.03);
+        QCOMPARE(bar->position(), 0.25);
+        QCOMPARE(list->property("contentY").toReal(), 0.0);
+        bar->setPosition(0.3);
+        QVERIFY(qAbs(bar->shownPosition() - 0.72) < 0.03);
+        QTest::mouseRelease(&window, Qt::LeftButton, Qt::NoModifier, at(150, 90));
+        QCOMPARE(seeks.count(), 1);
+        QVERIFY(qAbs(seeks.first().first().toReal() - 0.72) < 0.03);
+        QCOMPARE(bar->shownPosition(), 0.3);
+
+        QTest::mousePress(&window, Qt::LeftButton, Qt::NoModifier, at(30, 12));
+        QTest::mouseRelease(&window, Qt::LeftButton, Qt::NoModifier, at(500, 12));
+        QCOMPARE(seeks.count(), 2);
+        QCOMPARE(seeks.last().first().toReal(), 1.0);
+
+        bar->setEnabled(false);
+        QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, at(90, 12));
+        QCOMPARE(seeks.count(), 2);
+    }
+
+    void testVoicePlayerKeepsAutoplayAndFallback() {
+        if (!Zalos::Core::Platform::MultimediaSupport::available()) QSKIP("Qt Multimedia backend is not available");
+        using Zalos::Core::Media::VoicePlayback;
+        const QString clip = QUrl::fromLocalFile(SoundEngine::renderToFile(QStringLiteral("pop"))).toString();
+        const QString missing = QUrl::fromLocalFile(QStringLiteral("/nonexistent/voice.aac")).toString();
+        VoicePlayback voice;
+        voice.setNextLookup([&](const QString& id) {
+            return id == QLatin1String("v1") ? QVariantMap{{"id", "v2"}, {"url", clip}} : QVariantMap{};
+        });
+        voice.toggleVoice(QStringLiteral("v1"), clip);
+        auto* player = voice.findChild<QMediaPlayer*>();
+        QVERIFY(player != nullptr);
+        QTRY_COMPARE_WITH_TIMEOUT(voice.playingVoiceId(), QStringLiteral("v2"), 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(voice.playingVoiceId().isEmpty(), 5000);
+        QTRY_VERIFY(player->source().isEmpty());
+
+        QSignalSpy fallback(&voice, &VoicePlayback::fallbackOpenRequested);
+        voice.toggleVoice(QStringLiteral("v3"), missing);
+        QTRY_COMPARE_WITH_TIMEOUT(fallback.count(), 1, 5000);
+        QCOMPARE(fallback.first().first().toString(), missing);
+        QTRY_VERIFY(player->source().isEmpty());
     }
 
     void testTypedQmlSingletons() {

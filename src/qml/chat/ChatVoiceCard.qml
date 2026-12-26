@@ -27,41 +27,20 @@ RowLayout {
                 host: mouseAreaTip1
                 shown: mouseAreaTip1.containsMouse
                 openDelay: 500
-                text: I18n.t("Phát / dừng tin nhắn thoại", "Play / stop voice message")
+                text: I18n.t("Phát / tạm dừng tin nhắn thoại", "Play / pause voice message")
             }
         }
     }
-    Item {
+    SeekBarItem {
         id: voiceSeek
         objectName: "voiceSeekBar"
-        Layout.preferredWidth: Theme.dp(140)
-        Layout.preferredHeight: Theme.dp(24)
-        readonly property real progress: voiceRow.playing && ZaloClient.voicePlayback.voiceDuration > 0
-            ? Math.min(1, ZaloClient.voicePlayback.voicePosition / ZaloClient.voicePlayback.voiceDuration) : 0
-        Rectangle {
-            id: voiceTrack
-            anchors.verticalCenter: voiceSeek.verticalCenter
-            width: voiceSeek.width
-            height: 4
-            radius: 2
-            color: ThemeManager.dividerColor
-            Rectangle {
-                width: voiceTrack.width * voiceSeek.progress
-                height: voiceTrack.height
-                radius: 2
-                color: Theme.zaloBlue
-            }
-        }
-        MouseArea {
-            anchors.fill: parent
-            enabled: voiceRow.playing && ZaloClient.voicePlayback.voiceDuration > 0
-            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onClicked: function(mouse: MouseEvent): void { ZaloClient.voicePlayback.seekVoice(Math.round(mouse.x / width * ZaloClient.voicePlayback.voiceDuration)); }
-        }
+        enabled: voiceRow.playing && ZaloClient.voicePlayback.voiceDuration > 0
+        position: voiceRow.playing ? ZaloClient.voicePlayback.voiceProgress : 0
+        onSeekRequested: function(target: real): void { ZaloClient.voicePlayback.seekVoiceTo(target); }
     }
     ZText {
-        readonly property int secs: voiceRow.playing && ZaloClient.voicePlayback.voiceDuration > 0
-            ? Math.round(ZaloClient.voicePlayback.voicePosition / 1000)
+        readonly property int secs: voiceSeek.enabled
+            ? Math.round(voiceSeek.shownPosition * ZaloClient.voicePlayback.voiceDuration / 1000)
             : (voiceRow.isVoice ? Math.round(voiceRow.extra.voiceDurationMs / 1000) : 0)
         visible: secs > 0 || voiceRow.playing
         text: Math.floor(secs / 60) + ":" + TextUtils.padTwo(secs % 60)

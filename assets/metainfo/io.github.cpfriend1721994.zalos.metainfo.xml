@@ -46,6 +46,7 @@
         <p>Zalos no longer keeps redrawing the window while you read older messages, so it uses less processor time and battery.</p>
         <p>The AppImage no longer leaves a helper of the old run in memory after Zalos restarts or updates itself.</p>
         <p>Scrolling in the picture viewer now moves to the next or previous picture or video; hold Ctrl to zoom.</p>
+        <p>Voice messages can be paused, and dragging their bar continues from another point.</p>
       </description>
     </release>
     <release version="1.7.3" date="2026-12-25">

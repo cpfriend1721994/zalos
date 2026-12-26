@@ -548,6 +548,8 @@ set(ZALOS_APP_SOURCES
     src/core/paint/button_item.cpp
     src/core/paint/toggle_item.h
     src/core/paint/toggle_item.cpp
+    src/core/paint/seek_bar_item.h
+    src/core/paint/seek_bar_item.cpp
     src/core/paint/welcome_art_item.h
     src/core/paint/welcome_art_item.cpp
     src/core/paint/person_row_item.h

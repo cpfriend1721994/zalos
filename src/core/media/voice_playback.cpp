@@ -34,6 +34,11 @@ qint64 VoicePlayback::voiceDuration() const {
     return m_player ? m_player->duration() : 0;
 }
 
+qreal VoicePlayback::voiceProgress() const {
+    const qint64 duration = voiceDuration();
+    return duration > 0 ? qBound(0.0, qreal(voicePosition()) / qreal(duration), 1.0) : 0.0;
+}
+
 bool VoicePlayback::voicePaused() const {
     return m_player && m_player->playbackState() == QMediaPlayer::PausedState;
 }
@@ -50,6 +55,10 @@ void VoicePlayback::seekVoice(qint64 positionMs) {
     if (m_player && !m_playingVoiceId.isEmpty()) {
         m_player->setPosition(qMax<qint64>(0, positionMs));
     }
+}
+
+void VoicePlayback::seekVoiceTo(qreal progress) {
+    seekVoice(qRound64(qBound(0.0, progress, 1.0) * qreal(voiceDuration())));
 }
 
 void VoicePlayback::pauseVoice() {
@@ -119,7 +128,10 @@ void VoicePlayback::ensurePlayer() {
         emit changed();
     });
     connect(m_player, &QMediaPlayer::playbackStateChanged, this, [this](QMediaPlayer::PlaybackState state) {
-        if (state == QMediaPlayer::StoppedState) m_playingVoiceId.clear();
+        if (state == QMediaPlayer::StoppedState) {
+            m_playingVoiceId.clear();
+            releaseFinishedSource();
+        }
         emit changed();
     });
     connect(m_player, &QMediaPlayer::mediaStatusChanged, this, [this](QMediaPlayer::MediaStatus status) {
@@ -142,12 +154,19 @@ void VoicePlayback::ensurePlayer() {
         if (!id.isEmpty()) m_errors.insert(id);
         qWarning() << "voice playback failed:" << err;
         m_playingVoiceId.clear();
+        releaseFinishedSource();
         emit changed();
         emit notice(localized("Không phát được trong ứng dụng, mở bằng trình phát của hệ thống…",
                               "Can't play it in the app; opening it with the system player…"));
         emit fallbackOpenRequested(url, QStringLiteral("voice-%1.aac").arg(id),
                                    localized("Tin nhắn thoại không tồn tại", "The voice message no longer exists"));
     });
+}
+
+void VoicePlayback::releaseFinishedSource() {
+    QMetaObject::invokeMethod(this, [this]() {
+        if (m_player && m_playingVoiceId.isEmpty()) m_player->setSource(QUrl());
+    }, Qt::QueuedConnection);
 }
 
 void VoicePlayback::toggleVoice(const QString& msgId, const QString& url) {
@@ -157,8 +176,15 @@ void VoicePlayback::toggleVoice(const QString& msgId, const QString& url) {
             resumeVoice();
             return;
         }
+        if (m_player->playbackState() == QMediaPlayer::PlayingState) {
+            pauseVoice();
+            return;
+        }
         m_startedId.clear();
+        m_playingVoiceId.clear();
         m_player->stop();
+        releaseFinishedSource();
+        emit changed();
         return;
     }
     if (!m_player && !Platform::MultimediaSupport::available()) {
