@@ -1,6 +1,7 @@
 #include "h264_codec.h"
 
 #include <QImage>
+#include <QScopeGuard>
 #include <QVarLengthArray>
 #include <QVector>
 #include <cstring>
@@ -366,25 +367,127 @@ QByteArray H264Encoder::encodeI420(const QByteArray& i420, qint64 timestampMs, b
 #endif
 }
 
+namespace {
+
+struct Crop {
+    int x{0};
+    int y{0};
+    int w{0};
+    int h{0};
+
+    Crop halved() const { return {x / 2, y / 2, w / 2, h / 2}; }
+};
+
+struct I420Planes {
+    uchar* y;
+    uchar* u;
+    uchar* v;
+    int w;
+    int h;
+};
+
+bool fitsI420(QSize source, int w, int h) {
+    return w > 0 && h > 0 && w <= kMaxI420Side && h <= kMaxI420Side && source.width() > 0 && source.height() > 0;
+}
+
+Crop cropToAspect(QSize source, int w, int h) {
+    Crop crop{0, 0, source.width(), source.height()};
+    const qreal target = qreal(w) / h;
+    const qreal aspect = qreal(crop.w) / crop.h;
+    if (aspect > target + 0.01) {
+        crop.w = qMax(2, int(crop.h * target) & ~1);
+        crop.x = ((source.width() - crop.w) / 2) & ~1;
+    } else if (aspect < target - 0.01) {
+        crop.h = qMax(2, int(crop.w / target) & ~1);
+        crop.y = ((source.height() - crop.h) / 2) & ~1;
+    }
+    return crop;
+}
+
+I420Planes planesOf(QByteArray& out, int w, int h) {
+    const int need = w * h * 3 / 2;
+    if (out.size() != need) out.resize(need);
+    auto* y = reinterpret_cast<uchar*>(out.data());
+    uchar* u = y + w * h;
+    return {y, u, u + (w / 2) * (h / 2), w, h};
+}
+
+void scalePlane(uchar* dst, int w, int h, const uchar* src, int stride, int step, const Crop& crop) {
+    if (crop.w == w && crop.h == h) {
+        for (int row = 0; row < h; ++row) {
+            const uchar* line = src + (crop.y + row) * stride + crop.x * step;
+            uchar* out = dst + row * w;
+            if (step == 1) {
+                std::memcpy(out, line, size_t(w));
+            } else {
+                for (int col = 0; col < w; ++col) out[col] = line[col * step];
+            }
+        }
+        return;
+    }
+    QVarLengthArray<int, 1280> columns(w);
+    for (int col = 0; col < w; ++col) columns[col] = (crop.x + int((qint64(col) * crop.w) / w)) * step;
+    for (int row = 0; row < h; ++row) {
+        const uchar* line = src + (crop.y + int((qint64(row) * crop.h) / h)) * stride;
+        uchar* out = dst + row * w;
+        for (int col = 0; col < w; ++col) out[col] = line[columns[col]];
+    }
+}
+
+bool planarToI420(const QVideoFrame& mapped, const Crop& crop, int w, int h, QByteArray& out) {
+    const bool interleaved = mapped.pixelFormat() == QVideoFrameFormat::Format_NV12;
+    const uchar* srcY = mapped.bits(0);
+    const uchar* srcU = mapped.bits(1);
+    const uchar* srcV = interleaved ? srcU : mapped.bits(2);
+    if (!srcY || !srcU || !srcV) return false;
+    if (interleaved) ++srcV;
+
+    const I420Planes to = planesOf(out, w, h);
+    const Crop chroma = crop.halved();
+    const int step = interleaved ? 2 : 1;
+    scalePlane(to.y, w, h, srcY, mapped.bytesPerLine(0), 1, crop);
+    scalePlane(to.u, w / 2, h / 2, srcU, mapped.bytesPerLine(1), step, chroma);
+    scalePlane(to.v, w / 2, h / 2, srcV, mapped.bytesPerLine(interleaved ? 1 : 2), step, chroma);
+    return true;
+}
+
+bool packedToI420(const QVideoFrame& mapped, const Crop& crop, int w, int h, QByteArray& out) {
+    const uchar* src = mapped.bits(0);
+    const int stride = mapped.bytesPerLine(0);
+    if (!src || stride <= 0) return false;
+
+    const bool lumaFirst = mapped.pixelFormat() == QVideoFrameFormat::Format_YUYV;
+    const int uOff = lumaFirst ? 1 : 0;
+    const int vOff = lumaFirst ? 3 : 2;
+    const I420Planes to = planesOf(out, w, h);
+    scalePlane(to.y, w, h, src + (lumaFirst ? 0 : 1), stride, 2, crop);
+
+    const int cw = w / 2;
+    QVarLengthArray<int, 640> pairs(cw);
+    for (int col = 0; col < cw; ++col) pairs[col] = ((crop.x + int((qint64(col * 2) * crop.w) / w)) & ~1) * 2;
+    for (int row = 0; row < h / 2; ++row) {
+        const int sy0 = crop.y + int((qint64(row * 2) * crop.h) / h);
+        const int sy1 = qMin(mapped.height() - 1, crop.y + int((qint64(row * 2 + 1) * crop.h) / h));
+        const uchar* line0 = src + sy0 * stride;
+        const uchar* line1 = src + sy1 * stride;
+        uchar* outU = to.u + row * cw;
+        uchar* outV = to.v + row * cw;
+        for (int col = 0; col < cw; ++col) {
+            const int pair = pairs[col];
+            outU[col] = uchar((int(line0[pair + uOff]) + int(line1[pair + uOff]) + 1) >> 1);
+            outV[col] = uchar((int(line0[pair + vOff]) + int(line1[pair + vOff]) + 1) >> 1);
+        }
+    }
+    return true;
+}
+
+}
+
 bool imageToI420Into(const QImage& source, QSize size, QByteArray& out) {
     const int w = size.width() & ~1;
     const int h = size.height() & ~1;
-    if (w <= 0 || h <= 0 || w > kMaxI420Side || h > kMaxI420Side || source.isNull()) return false;
-
-    const int srcW = source.width();
-    const int srcH = source.height();
-    if (srcW <= 0 || srcH <= 0) return false;
-
-    int cropX = 0, cropY = 0, cropW = srcW, cropH = srcH;
-    const qreal target = qreal(w) / h;
-    const qreal aspect = qreal(srcW) / srcH;
-    if (aspect > target + 0.01) {
-        cropW = qMax(2, int(srcH * target) & ~1);
-        cropX = ((srcW - cropW) / 2) & ~1;
-    } else if (aspect < target - 0.01) {
-        cropH = qMax(2, int(srcW / target) & ~1);
-        cropY = ((srcH - cropH) / 2) & ~1;
-    }
+    if (!fitsI420(source.size(), w, h)) return false;
+    const Crop crop = cropToAspect(source.size(), w, h);
 
     QImage image = source;
     if (image.format() != QImage::Format_RGB32 && image.format() != QImage::Format_ARGB32
@@ -392,25 +495,21 @@ bool imageToI420Into(const QImage& source, QSize size, QByteArray& out) {
         image = image.convertToFormat(QImage::Format_RGB32);
     }
 
-    const int need = w * h * 3 / 2;
-    if (out.size() != need) out.resize(need);
-    auto* y = reinterpret_cast<uchar*>(out.data());
-    uchar* u = y + w * h;
-    uchar* v = u + (w / 2) * (h / 2);
+    const I420Planes to = planesOf(out, w, h);
     QVarLengthArray<int, 1280> sxTable(w);
     for (int col = 0; col < w; ++col) {
-        sxTable[col] = cropX + int((qint64(col) * cropW) / w);
+        sxTable[col] = crop.x + int((qint64(col) * crop.w) / w);
     }
     const int cw = w >> 1;
     for (int row = 0; row < h; row += 2) {
-        const int sy0 = cropY + int((qint64(row) * cropH) / h);
-        const int sy1 = qMin(srcH - 1, cropY + int((qint64(row + 1) * cropH) / h));
+        const int sy0 = crop.y + int((qint64(row) * crop.h) / h);
+        const int sy1 = qMin(source.height() - 1, crop.y + int((qint64(row + 1) * crop.h) / h));
         const auto* line0 = reinterpret_cast<const QRgb*>(image.constScanLine(sy0));
         const auto* line1 = reinterpret_cast<const QRgb*>(image.constScanLine(sy1));
-        uchar* yRow0 = y + row * w;
+        uchar* yRow0 = to.y + row * w;
         uchar* yRow1 = yRow0 + w;
-        uchar* uRow = u + (row >> 1) * cw;
-        uchar* vRow = v + (row >> 1) * cw;
+        uchar* uRow = to.u + (row >> 1) * cw;
+        uchar* vRow = to.v + (row >> 1) * cw;
         for (int col = 0; col < w; col += 2) {
             const int sx0 = sxTable[col];
             const int sx1 = sxTable[col + 1];
@@ -449,156 +548,19 @@ QByteArray imageToI420(const QImage& source, QSize size) {
 bool frameToI420Into(const QVideoFrame& source, QSize size, QByteArray& out) {
     const int w = size.width() & ~1;
     const int h = size.height() & ~1;
-    if (w <= 0 || h <= 0 || w > kMaxI420Side || h > kMaxI420Side || !source.isValid()) return false;
+    if (!source.isValid() || !fitsI420(source.size(), w, h)) return false;
 
-    const int srcW = source.width();
-    const int srcH = source.height();
-    if (srcW <= 0 || srcH <= 0) return false;
-
-    int cropX = 0, cropY = 0, cropW = srcW, cropH = srcH;
-    const qreal target = qreal(w) / h;
-    const qreal aspect = qreal(srcW) / srcH;
-    if (aspect > target + 0.01) {
-        cropW = qMax(2, int(srcH * target) & ~1);
-        cropX = ((srcW - cropW) / 2) & ~1;
-    } else if (aspect < target - 0.01) {
-        cropH = qMax(2, int(srcW / target) & ~1);
-        cropY = ((srcH - cropH) / 2) & ~1;
-    }
-
-    const int need = w * h * 3 / 2;
-    const auto fmt = source.pixelFormat();
-    if (fmt == QVideoFrameFormat::Format_YUV420P || fmt == QVideoFrameFormat::Format_NV12) {
+    const auto format = source.pixelFormat();
+    const bool planar = format == QVideoFrameFormat::Format_YUV420P || format == QVideoFrameFormat::Format_NV12;
+    const bool packed = format == QVideoFrameFormat::Format_YUYV || format == QVideoFrameFormat::Format_UYVY;
+    if (planar || packed) {
         QVideoFrame mapped(source);
         if (mapped.map(QVideoFrame::ReadOnly)) {
-            const uchar* srcY = mapped.bits(0);
-            const int strideY = mapped.bytesPerLine(0);
-            const uchar* srcU = mapped.bits(1);
-            const int strideU = mapped.bytesPerLine(1);
-            const uchar* srcV = (fmt == QVideoFrameFormat::Format_YUV420P) ? mapped.bits(2) : nullptr;
-            const int strideV = (fmt == QVideoFrameFormat::Format_YUV420P) ? mapped.bytesPerLine(2) : 0;
-
-            if (srcY && srcU && (fmt == QVideoFrameFormat::Format_NV12 || srcV)) {
-                if (out.size() != need) out.resize(need);
-                auto* dstY = reinterpret_cast<uchar*>(out.data());
-                uchar* dstU = dstY + w * h;
-                uchar* dstV = dstU + (w / 2) * (h / 2);
-                const int cw = w / 2, ch = h / 2;
-
-                if (cropW == w && cropH == h) {
-                    for (int row = 0; row < h; ++row) {
-                        std::memcpy(dstY + row * w, srcY + (cropY + row) * strideY + cropX, size_t(w));
-                    }
-                    const int cx = cropX / 2, cy = cropY / 2;
-                    if (fmt == QVideoFrameFormat::Format_YUV420P) {
-                        for (int row = 0; row < ch; ++row) {
-                            std::memcpy(dstU + row * cw, srcU + (cy + row) * strideU + cx, size_t(cw));
-                            std::memcpy(dstV + row * cw, srcV + (cy + row) * strideV + cx, size_t(cw));
-                        }
-                    } else {
-                        for (int row = 0; row < ch; ++row) {
-                            const uchar* uvLine = srcU + (cy + row) * strideU + cx * 2;
-                            uchar* outU = dstU + row * cw;
-                            uchar* outV = dstV + row * cw;
-                            for (int col = 0; col < cw; ++col) {
-                                outU[col] = uvLine[col * 2];
-                                outV[col] = uvLine[col * 2 + 1];
-                            }
-                        }
-                    }
-                } else {
-                    QVarLengthArray<int, 1280> sxY(w);
-                    for (int col = 0; col < w; ++col) sxY[col] = cropX + int((qint64(col) * cropW) / w);
-                    for (int row = 0; row < h; ++row) {
-                        const int sy = cropY + int((qint64(row) * cropH) / h);
-                        const uchar* yLine = srcY + sy * strideY;
-                        uchar* outRow = dstY + row * w;
-                        for (int col = 0; col < w; ++col) {
-                            outRow[col] = yLine[sxY[col]];
-                        }
-                    }
-                    QVarLengthArray<int, 640> sxC(cw);
-                    const int cropCx = cropX / 2, cropCy = cropY / 2, cropCw = cropW / 2, cropCh = cropH / 2;
-                    for (int col = 0; col < cw; ++col) sxC[col] = cropCx + int((qint64(col) * cropCw) / cw);
-                    for (int row = 0; row < ch; ++row) {
-                        const int sy = cropCy + int((qint64(row) * cropCh) / ch);
-                        uchar* outU = dstU + row * cw;
-                        uchar* outV = dstV + row * cw;
-                        if (fmt == QVideoFrameFormat::Format_YUV420P) {
-                            const uchar* uLine = srcU + sy * strideU;
-                            const uchar* vLine = srcV + sy * strideV;
-                            for (int col = 0; col < cw; ++col) {
-                                const int sx = sxC[col];
-                                outU[col] = uLine[sx];
-                                outV[col] = vLine[sx];
-                            }
-                        } else {
-                            const uchar* uvLine = srcU + sy * strideU;
-                            for (int col = 0; col < cw; ++col) {
-                                const int sx2 = sxC[col] * 2;
-                                outU[col] = uvLine[sx2];
-                                outV[col] = uvLine[sx2 + 1];
-                            }
-                        }
-                    }
-                }
-                mapped.unmap();
-                return true;
-            }
-            mapped.unmap();
+            const auto unmap = qScopeGuard([&mapped]() { mapped.unmap(); });
+            const Crop crop = cropToAspect(source.size(), w, h);
+            if (planar ? planarToI420(mapped, crop, w, h, out) : packedToI420(mapped, crop, w, h, out)) return true;
         }
     }
-    if (fmt == QVideoFrameFormat::Format_YUYV || fmt == QVideoFrameFormat::Format_UYVY) {
-        QVideoFrame mapped(source);
-        if (mapped.map(QVideoFrame::ReadOnly)) {
-            const uchar* src = mapped.bits(0);
-            const int stride = mapped.bytesPerLine(0);
-            if (src && stride > 0) {
-                if (out.size() != need) out.resize(need);
-                auto* dstY = reinterpret_cast<uchar*>(out.data());
-                uchar* dstU = dstY + w * h;
-                uchar* dstV = dstU + (w / 2) * (h / 2);
-                const int yShift = (fmt == QVideoFrameFormat::Format_YUYV) ? 0 : 1;
-                const int uOff = (fmt == QVideoFrameFormat::Format_YUYV) ? 1 : 0;
-                const int vOff = (fmt == QVideoFrameFormat::Format_YUYV) ? 3 : 2;
-                QVarLengthArray<int, 1280> sxYByte(w);
-                for (int col = 0; col < w; ++col) {
-                    sxYByte[col] = (cropX + int((qint64(col) * cropW) / w)) * 2 + yShift;
-                }
-                for (int row = 0; row < h; ++row) {
-                    const int sy = cropY + int((qint64(row) * cropH) / h);
-                    const uchar* line = src + sy * stride;
-                    uchar* outRow = dstY + row * w;
-                    for (int col = 0; col < w; ++col) {
-                        outRow[col] = line[sxYByte[col]];
-                    }
-                }
-                const int cw = w / 2, ch = h / 2;
-                QVarLengthArray<int, 640> sxCByte(cw);
-                for (int col = 0; col < cw; ++col) {
-                    const int sx = cropX + int((qint64(col * 2) * cropW) / w);
-                    sxCByte[col] = (sx & ~1) * 2;
-                }
-                for (int row = 0; row < ch; ++row) {
-                    const int sy0 = cropY + int((qint64(row * 2) * cropH) / h);
-                    const int sy1 = qMin(srcH - 1, cropY + int((qint64(row * 2 + 1) * cropH) / h));
-                    const uchar* line0 = src + sy0 * stride;
-                    const uchar* line1 = src + sy1 * stride;
-                    uchar* outU = dstU + row * cw;
-                    uchar* outV = dstV + row * cw;
-                    for (int col = 0; col < cw; ++col) {
-                        const int pairBase = sxCByte[col];
-                        outU[col] = static_cast<uchar>((int(line0[pairBase + uOff]) + int(line1[pairBase + uOff]) + 1) >> 1);
-                        outV[col] = static_cast<uchar>((int(line0[pairBase + vOff]) + int(line1[pairBase + vOff]) + 1) >> 1);
-                    }
-                }
-                mapped.unmap();
-                return true;
-            }
-            mapped.unmap();
-        }
-    }
-
     return imageToI420Into(source.toImage(), size, out);
 }
 

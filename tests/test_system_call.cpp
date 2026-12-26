@@ -2069,6 +2069,40 @@ private slots:
         QVERIFY2(bad.isEmpty(), qPrintable(bad.join(QLatin1Char(' '))));
     }
 
+    void testVideoFramesConvertTheSameWay() {
+        const auto frameOf = [](QSize size, QVideoFrameFormat::PixelFormat format) {
+            QVideoFrame frame(QVideoFrameFormat(size, format));
+            if (!frame.map(QVideoFrame::WriteOnly)) return QVideoFrame();
+            for (int plane = 0; plane < frame.planeCount(); ++plane) {
+                uchar* bits = frame.bits(plane);
+                for (int i = 0; i < frame.mappedBytes(plane); ++i) bits[i] = uchar((i * 31 + (i >> 7) * 17 + plane * 53) & 0xff);
+            }
+            frame.unmap();
+            return frame;
+        };
+        QStringList lines;
+        const auto note = [&lines](const QString& name, QSize from, const QByteArray& out) {
+            lines << QStringLiteral("%1 %2x%3 %4").arg(name).arg(from.width()).arg(from.height())
+                         .arg(QString::fromLatin1(QCryptographicHash::hash(out, QCryptographicHash::Sha1).toHex()));
+        };
+        for (const QSize& from : {QSize(320, 180), QSize(640, 480), QSize(480, 640), QSize(800, 200)}) {
+            QImage image(from, QImage::Format_RGB32);
+            for (int row = 0; row < from.height(); ++row)
+                for (int col = 0; col < from.width(); ++col) image.setPixel(col, row, qRgb((col * 7 + row) & 255, (row * 5) & 255, (col ^ row) & 255));
+            note(QStringLiteral("rgb"), from, imageToI420(image, QSize(320, 180)));
+            for (const auto format : {QVideoFrameFormat::Format_YUV420P, QVideoFrameFormat::Format_NV12, QVideoFrameFormat::Format_YUYV,
+                                      QVideoFrameFormat::Format_UYVY})
+                note(QVideoFrameFormat::pixelFormatToString(format), from, frameToI420(frameOf(from, format), QSize(320, 180)));
+        }
+        QVERIFY(frameToI420(QVideoFrame(), QSize(320, 180)).isEmpty());
+        QVERIFY(frameToI420(frameOf(QSize(320, 180), QVideoFrameFormat::Format_NV12), QSize(0, 180)).isEmpty());
+        QFile expected(QStringLiteral(ZALOS_SOURCE_DIR "/tests/data/video_frames.txt"));
+        QVERIFY(expected.open(QIODevice::ReadOnly));
+        const QStringList recorded = QString::fromUtf8(expected.readAll()).trimmed().split(QLatin1Char('\n'));
+        QCOMPARE(recorded.size(), lines.size());
+        for (int i = 0; i < lines.size(); ++i) QCOMPARE(lines.at(i), recorded.at(i));
+    }
+
     void testScreenShareStitchAndPicker() {
         using Zalos::Core::Call::CallBridge;
         using Zalos::Core::Call::CameraSender;
