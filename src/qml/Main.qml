@@ -718,7 +718,9 @@ T.ApplicationWindow {
             spacing: Theme.dp(12)
             ZText {
                 Layout.fillWidth: true
-                text: I18n.t("Tin nhắn sẽ được thu hồi sau %1 giây", "Message will be recalled in %1 s").arg(undoRecallBar.secondsLeft)
+                text: (mainWindow.width < Theme.dp(520) ? I18n.t("%1 giây", "%1 s")
+                                                        : I18n.t("Tin nhắn sẽ được thu hồi sau %1 giây", "Message will be recalled in %1 s"))
+                      .arg(undoRecallBar.secondsLeft)
                 elide: Text.ElideRight
             }
             ZButton {
@@ -726,6 +728,12 @@ T.ApplicationWindow {
                 variant: "tonal"
                 text: I18n.t("Hoàn tác", "Undo")
                 onClicked: ZaloClient.removal.undoRecallMessage()
+            }
+            ZButton {
+                objectName: "recallNowButton"
+                variant: "danger"
+                text: I18n.t("Thu hồi ngay", "Recall now")
+                onClicked: ZaloClient.removal.commitPendingRecall()
             }
         }
     }

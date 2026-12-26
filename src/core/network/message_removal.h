@@ -46,7 +46,7 @@ public:
     Q_INVOKABLE bool canRecall(const QString& msgId) const;
     Q_INVOKABLE void recallMessage(const QString& msgId);
     Q_INVOKABLE void undoRecallMessage();
-    void commitPendingRecall();
+    Q_INVOKABLE void commitPendingRecall();
     void finishPending(int replyWaitMs);
 
     Q_INVOKABLE void deleteMessageForMe(const QString& msgId);

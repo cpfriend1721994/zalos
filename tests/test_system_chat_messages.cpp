@@ -1140,6 +1140,76 @@ private slots:
         QCOMPARE(int(store->loadMessages(kept).size()), 1);
     }
 
+    void testRecallBarRecallsAtOnceOrUndoes() {
+        const QString owner = QStringLiteral("u-rb-owner");
+        const QString peer = QStringLiteral("u-rb-peer");
+        const QString undoPath = QStringLiteral("/api/message/undo");
+        TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
+            return TestSupport::jsonEnvelope(r.target.contains(undoPath) ? 0 : 1);
+        });
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(owner);
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(owner));
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const auto own = [&](const char* id, int age) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "0"}, {"idTo", peer}, {"msgType", "webchat"},
+                               {"content", "fixture own words"}, {"ts", QString::number(now - age)}};
+        };
+        emit client.apiClient()->session()->messagesReceived(QJsonArray{own("9971", 5000), own("9972", 4000)}, false, false);
+        client.selectConversation(peer, QStringLiteral("Fixture Peer"), QString());
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1000, 760);
+        TestSupport::waitForUiSettled(window, 600);
+        auto* bar = window->findChild<QQuickItem*>(QStringLiteral("undoRecallBar"));
+        auto* undo = window->findChild<QQuickItem*>(QStringLiteral("undoRecallButton"));
+        auto* immediate = window->findChild<QQuickItem*>(QStringLiteral("recallNowButton"));
+        QVERIFY(bar && undo && immediate);
+        QVERIFY(!bar->isVisible());
+        const auto press = [&](QQuickItem* button) {
+            QTest::mouseClick(window, Qt::LeftButton, {}, button->mapToScene(button->boundingRect().center()).toPoint());
+        };
+
+        client.removal()->recallMessage(QStringLiteral("9971"));
+        QTRY_VERIFY(bar->isVisible());
+        QTest::qWait(50);
+        press(undo);
+        QTRY_VERIFY(!bar->isVisible());
+        QCOMPARE(api.count(undoPath), 0);
+
+        window->resize(360, 640);
+        TestSupport::waitForUiSettled(window, 300);
+        QElapsedTimer clock;
+        clock.start();
+        client.removal()->recallMessage(QStringLiteral("9972"));
+        QTRY_VERIFY(bar->isVisible());
+        QTest::qWait(50);
+        const QRectF frame = bar->mapRectToScene(bar->boundingRect());
+        const QRectF first = undo->mapRectToScene(undo->boundingRect());
+        const QRectF second = immediate->mapRectToScene(immediate->boundingRect());
+        QVERIFY(frame.contains(first) && frame.contains(second) && first.right() <= second.left());
+        QVERIFY(frame.width() < window->width() - ScenePaint::dp(32));
+        press(immediate);
+        QVERIFY(!bar->isVisible());
+        QTRY_COMPARE(api.count(undoPath), 1);
+        QVERIFY(clock.elapsed() < 3000);
+        QTRY_VERIFY(client.messageModel()->message(peer, QStringLiteral("9972")).isRecalled);
+        QVERIFY(!client.messageModel()->message(peer, QStringLiteral("9971")).isRecalled);
+        QTest::qWait(3200);
+        QCOMPARE(api.count(undoPath), 1);
+    }
+
     void testMessageRemovalForgetsTheAccountOnLogout() {
         const QString owner = QStringLiteral("u-rm-owner");
         const QString peer = QStringLiteral("u-rm-peer");
