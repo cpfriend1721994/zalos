@@ -34,7 +34,7 @@ LoopbackApi::Responder responderFor(Script* script) {
         }
         if (t.startsWith(QLatin1String("/account/authen/qr/waiting-scan"))) return nextReply(script->scan);
         if (t.startsWith(QLatin1String("/account/authen/qr/waiting-confirm"))) return nextReply(script->confirm);
-        if (t.startsWith(QLatin1String("/account/checksession"))) return QByteArray();
+        if (t.startsWith(QLatin1String("/account/checksession"))) return QByteArrayLiteral("ok");
         return jsonEnvelope(1);
     };
 }
@@ -80,6 +80,8 @@ private slots:
         rig.api.generateQrToken();
         QVERIFY(waitFor(confirmed) == 1);
         QTRY_COMPARE(rig.loop.count(QStringLiteral("/account/checksession")), 1);
+        QTRY_VERIFY(!rig.api.session()->imei().isEmpty());
+        QVERIFY(!rig.api.session()->userAgent().isEmpty());
 
         QCOMPARE(token.count(), 1);
         QCOMPARE(token.at(0).at(1).toString(), QStringLiteral("token-1"));

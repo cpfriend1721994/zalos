@@ -145,7 +145,9 @@ void ZaloApiClient::checkSession() {
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     req.setAttribute(kTagAttr, "qr_step7_check_session");
     req.setAttribute(kGenAttr, m_qrGeneration);
-    m_activeQrReply = m_netManager->get(req);
+    QNetworkReply* reply = m_netManager->get(req);
+    m_activeQrReply = reply;
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() { onReplyFinished(reply); });
 }
 
 void ZaloApiClient::startSessionLogin(const QString& imei, const QString& userAgent, const QString& language) {
