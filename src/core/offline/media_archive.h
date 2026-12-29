@@ -84,6 +84,7 @@ public:
     static QString accountHashOf(const QString& uid);
     static QString urlHashOf(const QString& url);
     static bool isAllowedCdnUrl(const QUrl& url, bool allowLoopback = false);
+    static bool isAllowedRedirectHop(const QUrl& url, bool allowLoopback = false);
     static bool closePartFile(QFile& out, bool writesOk);
 
     QString accountHash() const { return m_accountHash; }
@@ -178,6 +179,7 @@ private:
     QString cacheDirectory() const;
     bool isKindEnabled(const QString& kind) const;
     bool openIndexDatabase();
+    bool requeueBlockedRows();
     void closeIndexDatabase();
     void resetLookupCache();
     void rememberLookup(const QString& url, const QString& rel);
@@ -207,6 +209,7 @@ private:
     bool deferHost(const PendingTask& task, qint64 untilMs);
     bool beginWrite();
     void startTask(const PendingTask& task, const QUrl& requestUrl, int redirectsLeft);
+    void followRedirect(const PendingTask& task, const QUrl& url, int redirectsLeft);
     void markQueueState(const QString& urlHash, const QString& state, int attempts, qint64 nextRetryMs);
     void removeQueueEntry(const QString& urlHash);
     bool isRemoved(const QString& msgId, const QString& cliMsgId) const;
@@ -265,6 +268,7 @@ private:
     QTimer* m_pumpTimer{nullptr};
     QTimer* m_statsTimer{nullptr};
     QSet<QString> m_inFlight;
+    quint64 m_taskGen{0};
     QHash<QString, qint64> m_sslFailedHosts;
     qint64 m_networkHoldUntilMs{0};
     int m_unansweredInRow{0};

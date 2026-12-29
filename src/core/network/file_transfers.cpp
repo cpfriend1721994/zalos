@@ -495,7 +495,7 @@ FileTransfers::Canceller FileTransfers::download(const QString& url, const QStri
     startGuardedGet(
         [guard, origin](const QUrl& target) -> QNetworkReply* {
             if (!guard) return nullptr;
-            if (origin == Origin::Message && !Offline::MediaArchive::isAllowedCdnUrl(target)) return nullptr;
+            if (origin == Origin::Message && !Offline::MediaArchive::isAllowedRedirectHop(target)) return nullptr;
             return guard->get(target);
         },
         u, 0,

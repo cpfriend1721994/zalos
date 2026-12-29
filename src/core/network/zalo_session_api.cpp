@@ -1,6 +1,7 @@
 #include "zalo_session.h"
 #include "base/json_view.h"
 #include "base/url_policy.h"
+#include "base/zalo_hosts.h"
 #include "realtime_socket.h"
 #include "zalo_crypto.h"
 
@@ -267,22 +268,13 @@ void ZaloSession::encryptToGlobalIds(const QStringList& ids, Callback cb) {
     apiGet("profile", "/api/gid/encrypt", {{"noiseUids", QJsonArray::fromStringList(ids)}}, cb);
 }
 
-static bool hostWithin(const QString& host, QLatin1String domain) {
-    return host == domain || (host.endsWith(domain) && host.size() > domain.size()
-                              && host.at(host.size() - domain.size() - 1) == QLatin1Char('.'));
-}
-
-static bool isZaloHost(const QString& rawHost) {
-    const QString host = rawHost.toLower();
-    return hostWithin(host, QLatin1String("zalo.me")) || hostWithin(host, QLatin1String("zaloapp.com"))
-        || hostWithin(host, QLatin1String("zdn.vn")) || hostWithin(host, QLatin1String("zadn.vn"))
-        || hostWithin(host, QLatin1String("zalo.vn")) || hostWithin(host, QLatin1String("dlmd.me"))
-        || hostWithin(host, QLatin1String("dlfl.vn")) || hostWithin(host, QLatin1String("dlfl.me"));
+static bool isZaloHost(const QString& host) {
+    return isZaloMediaHost(host) || isHostWithin(host.toLower(), QLatin1String("zalo.vn"));
 }
 
 static bool isSessionCookieHost(const QString& rawHost) {
     const QString host = rawHost.toLower();
-    return hostWithin(host, QLatin1String("zalo.me")) || hostWithin(host, QLatin1String("zaloapp.com"));
+    return isHostWithin(host, QLatin1String("zalo.me")) || isHostWithin(host, QLatin1String("zaloapp.com"));
 }
 
 bool ZaloSession::sendsSessionCookies(const QUrl& url) {

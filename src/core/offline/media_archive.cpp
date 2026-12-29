@@ -2,6 +2,8 @@
 #include "network/curl_runtime.h"
 #include "network/safe_network_access_manager.h"
 #include "base/timeouts.h"
+#include "base/url_policy.h"
+#include "base/zalo_hosts.h"
 #include "media_archive.h"
 #include "core/fs/file_utils.h"
 
@@ -38,15 +40,16 @@ namespace {
 constexpr qint64 kMb = 1024LL * 1024LL;
 constexpr int kMaxRedirects = 3;
 constexpr int kIndexBusyMs = 5000;
-constexpr int kQueueVersionCurlRetry = 1;
+constexpr int kQueueFailedRequeued = 1;
+constexpr int kQueueBlockedRequeued = 2;
 constexpr int kMediaMergeRows = 100;
 constexpr int kInlineRemovals = 32;
 constexpr qint64 kMinRetryWaitMs = 1000;
 constexpr qint64 kMaxRetryWaitMs = 24LL * 60 * 60 * 1000;
 const QString kTrashPrefix = QStringLiteral(".trash-");
 
-bool hostMatchesDomain(const QString& host, const QString& domain) {
-    return host == domain || host.endsWith(QLatin1Char('.') + domain);
+bool isRenewMediaPath(const QUrl& url) {
+    return url.path().contains(QLatin1String("/renewmedia"), Qt::CaseInsensitive);
 }
 
 QString suffixFromUrlOrName(const QString& url, const QString& fileName, const QString& kind) {
@@ -183,20 +186,19 @@ bool MediaArchive::isAllowedCdnUrl(const QUrl& url, bool allowLoopback) {
     const QString scheme = url.scheme().toLower();
     const QString host = url.host().toLower();
     if (host.isEmpty()) return false;
-    const QString path = url.path().toLower();
-    if (path.contains(QStringLiteral("/renewmedia"))) return false;
+    if (isRenewMediaPath(url)) return false;
     if (allowLoopback && scheme == QLatin1String("http")
         && (host == QLatin1String("127.0.0.1") || host == QLatin1String("localhost"))) {
         return true;
     }
     if (scheme != QLatin1String("https")) return false;
-    return hostMatchesDomain(host, QStringLiteral("zdn.vn"))
-        || hostMatchesDomain(host, QStringLiteral("zadn.vn"))
-        || hostMatchesDomain(host, QStringLiteral("dlmd.me"))
-        || hostMatchesDomain(host, QStringLiteral("dlfl.vn"))
-        || hostMatchesDomain(host, QStringLiteral("dlfl.me"))
-        || hostMatchesDomain(host, QStringLiteral("zaloapp.com"))
-        || hostMatchesDomain(host, QStringLiteral("zalo.me"));
+    return isZaloMediaHost(host);
+}
+
+bool MediaArchive::isAllowedRedirectHop(const QUrl& url, bool allowLoopback) {
+    if (isAllowedCdnUrl(url, allowLoopback)) return true;
+    return url.scheme() == QLatin1String("https") && url.userInfo().isEmpty() && url.port(443) == 443
+        && !isRenewMediaPath(url) && UrlPolicy::isAllowedRemoteLiteral(url);
 }
 
 QString MediaArchive::baseDirectory() const {
@@ -253,6 +255,7 @@ void MediaArchive::unbindAccount() {
     const QList<QNetworkReply*> replies = m_activeReplies.values();
     m_activeReplies.clear();
     m_inFlight.clear();
+    ++m_taskGen;
     m_removedIds.clear();
     m_removedOrder.clear();
     m_rescueFailed.clear();
@@ -328,14 +331,40 @@ bool MediaArchive::openIndexDatabase() {
     q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_media_queue_msg ON media_queue(msg_id);"));
     q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_media_queue_cli ON media_queue(cli_msg_id) WHERE cli_msg_id <> '';"));
     q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_media_queue_conv ON media_queue(conv_id);"));
-    if (Zalos::Core::Network::Curl::available()) {
-        const int version = q.exec(QStringLiteral("PRAGMA user_version;")) && q.next() ? static_cast<int>(q.int64At(0)) : 0;
-        if (version < kQueueVersionCurlRetry
-            && q.exec(QStringLiteral("UPDATE media_queue SET state = 'pending', attempts = 0, next_retry_ms = 0 WHERE state = 'failed';"))) {
-            q.exec(QStringLiteral("PRAGMA user_version = %1;").arg(kQueueVersionCurlRetry));
+    const int repaired = q.exec(QStringLiteral("PRAGMA user_version;")) && q.next() ? static_cast<int>(q.int64At(0)) : 0;
+    q.finish();
+    int repairs = repaired;
+    if (!(repaired & kQueueFailedRequeued) && Zalos::Core::Network::Curl::available()
+        && q.exec(QStringLiteral("UPDATE media_queue SET state = 'pending', attempts = 0, next_retry_ms = 0 WHERE state = 'failed';"))) {
+        repairs |= kQueueFailedRequeued;
+    }
+    if (!(repaired & kQueueBlockedRequeued) && requeueBlockedRows()) repairs |= kQueueBlockedRequeued;
+    if (repairs != repaired) q.exec(QStringLiteral("PRAGMA user_version = %1;").arg(repairs));
+    return true;
+}
+
+bool MediaArchive::requeueBlockedRows() {
+    QStringList hashes;
+    {
+        Db::Query blocked(m_db);
+        if (!blocked.exec(QStringLiteral("SELECT url_hash, url FROM media_queue WHERE state = 'blocked';"))) return false;
+        while (blocked.next()) {
+            if (isAllowedCdnUrl(QUrl(blocked.textAt(1)), m_allowLoopbackForTesting)) hashes << blocked.textAt(0);
         }
     }
-    return true;
+    if (hashes.isEmpty()) return true;
+    Db::Transaction transaction(m_db);
+    if (!transaction.ok()) return false;
+    Db::Query update(m_db);
+    if (!update.prepare(QStringLiteral(
+            "UPDATE media_queue SET state = 'pending', attempts = 0, next_retry_ms = 0 WHERE url_hash = ?;"))) {
+        return false;
+    }
+    for (const QString& hash : std::as_const(hashes)) {
+        update.addBindValue(hash);
+        if (!update.exec()) return false;
+    }
+    return transaction.commit();
 }
 
 void MediaArchive::resetCachedQueries() {
@@ -854,7 +883,7 @@ void MediaArchive::pumpQueue() {
 }
 
 void MediaArchive::startTask(const PendingTask& task, const QUrl& requestUrl, int redirectsLeft) {
-    if (!m_nam || !isAllowedCdnUrl(requestUrl, m_allowLoopbackForTesting)) {
+    if (!m_nam || !isAllowedRedirectHop(requestUrl, m_allowLoopbackForTesting)) {
         m_inFlight.remove(task.urlHash);
         markQueueState(task.urlHash, QStringLiteral("blocked"), task.attempts, 0);
         schedulePump();
@@ -952,9 +981,9 @@ void MediaArchive::startTask(const PendingTask& task, const QUrl& requestUrl, in
         if (hasRedirect) {
             QFile::remove(partPath);
             const QUrl nextUrl = reply->url().resolved(redir.toUrl());
-            if (redirectsLeft > 0 && MediaArchive::isAllowedCdnUrl(nextUrl, self->m_allowLoopbackForTesting)) {
+            if (redirectsLeft > 0 && MediaArchive::isAllowedRedirectHop(nextUrl, self->m_allowLoopbackForTesting)) {
                 self->m_inFlight.insert(task.urlHash);
-                self->startTask(task, nextUrl, redirectsLeft - 1);
+                self->followRedirect(task, nextUrl, redirectsLeft - 1);
                 return;
             }
             self->markQueueState(task.urlHash, QStringLiteral("blocked"), task.attempts, 0);
@@ -1021,6 +1050,33 @@ void MediaArchive::startTask(const PendingTask& task, const QUrl& requestUrl, in
             self->removeQueueEntry(task.urlHash);
         } else {
             QFile::remove(destPath);
+        }
+        self->scheduleStatsRefresh();
+        self->schedulePump();
+    });
+}
+
+void MediaArchive::followRedirect(const PendingTask& task, const QUrl& url, int redirectsLeft) {
+    if (isAllowedCdnUrl(url, m_allowLoopbackForTesting)) {
+        startTask(task, url, redirectsLeft);
+        return;
+    }
+    const QPointer<MediaArchive> self(this);
+    const quint64 taskGen = m_taskGen;
+    UrlPolicy::verifyRemoteHost(url, [self, task, url, redirectsLeft, taskGen](UrlPolicy::HostCheck result) {
+        if (!self || !self->isBound() || self->m_taskGen != taskGen) return;
+        if (result == UrlPolicy::HostCheck::Allowed) {
+            self->startTask(task, url, redirectsLeft);
+            return;
+        }
+        self->m_inFlight.remove(task.urlHash);
+        if (result == UrlPolicy::HostCheck::Unresolved) {
+            self->noteNetworkResult(false);
+            const bool spent = task.attempts >= kMaxUnansweredAttempts;
+            self->markQueueState(task.urlHash, spent ? QStringLiteral("failed") : QStringLiteral("pending"), task.attempts,
+                                 spent ? 0 : QDateTime::currentMSecsSinceEpoch() + retryDelayMs(task.attempts));
+        } else {
+            self->markQueueState(task.urlHash, QStringLiteral("blocked"), task.attempts, 0);
         }
         self->scheduleStatsRefresh();
         self->schedulePump();
@@ -1202,6 +1258,7 @@ void MediaArchive::clearArchive() {
     }
     m_activeReplies.clear();
     m_inFlight.clear();
+    ++m_taskGen;
 
     Db::Query q(m_db);
     q.exec(QStringLiteral("DELETE FROM media_items;"));

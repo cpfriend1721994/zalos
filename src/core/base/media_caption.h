@@ -1,5 +1,7 @@
 #pragma once
 
+#include "zalo_hosts.h"
+
 #include <QRegularExpression>
 #include <QString>
 #include <QStringList>
@@ -17,15 +19,7 @@ inline bool isBareMediaUrl(const QString& raw) {
         || s.startsWith(QLatin1String("www."), Qt::CaseInsensitive)) {
         return true;
     }
-    for (const QLatin1String host : {
-             QLatin1String("zdn.vn"),
-             QLatin1String("zadn.vn"),
-             QLatin1String("zaloapp.com"),
-             QLatin1String("zalo.me"),
-             QLatin1String("dlmd.me"),
-             QLatin1String("dlfl.vn"),
-             QLatin1String("dlfl.me"),
-         }) {
+    for (const QLatin1String host : kZaloMediaDomains) {
         if (s.contains(host, Qt::CaseInsensitive)) return true;
     }
     static const QRegularExpression domainPath(

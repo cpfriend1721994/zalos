@@ -2412,7 +2412,8 @@ private slots:
         QVERIFY(ZaloSession::sendsSessionCookies(QUrl("https://chat.zalo.me/x")));
         QVERIFY(!ZaloSession::sendsSessionCookies(QUrl("https://f21-zpc.zdn.vn/x")));
         QVERIFY(!ZaloSession::sendsSessionCookies(QUrl("https://s1.dlmd.me/x")));
-        for (const char* url : {"http://f1.dlfl.vn/fixture.bin", "http://f1.dlfl.me/fixture.bin"}) {
+        for (const char* url : {"http://f1.dlfl.vn/fixture.bin", "http://f1.dlfl.me/fixture.bin", "http://f1.dlfl.info/fixture.bin",
+                                "http://f1.flchat.vn/fixture.bin", "http://f1.pchat.vn/fixture.bin", "http://f1.mdchat.me/fixture.bin"}) {
             QVERIFY(!ZaloSession::sendsSessionCookies(QUrl(QString::fromLatin1(url))));
             QNetworkReply* replyFile = session->getWithCookies(QUrl(QString::fromLatin1(url)));
             QVERIFY(replyFile != nullptr);
@@ -4946,7 +4947,8 @@ private slots:
         QVERIFY(!MediaArchive::isAllowedCdnUrl(QUrl(QStringLiteral("https://notzdn.vn/a.pdf"))));
         QVERIFY(!MediaArchive::isAllowedCdnUrl(QUrl(QStringLiteral("https://zdn.vn.example.invalid/a.pdf"))));
         QVERIFY(!MediaArchive::isAllowedCdnUrl(QUrl(QStringLiteral("file:///fixture/a.pdf"))));
-        for (const QString& domain : {QStringLiteral("dlfl.vn"), QStringLiteral("dlfl.me")}) {
+        for (const QString& domain : {QStringLiteral("dlfl.vn"), QStringLiteral("dlfl.me"), QStringLiteral("dlfl.info"),
+                                      QStringLiteral("flchat.vn"), QStringLiteral("pchat.vn"), QStringLiteral("mdchat.me")}) {
             const auto allowed = [](const QString& url) { return MediaArchive::isAllowedCdnUrl(QUrl(url)); };
             QVERIFY(allowed(QStringLiteral("https://%1/fixture/a.pdf").arg(domain)));
             QVERIFY(allowed(QStringLiteral("https://f1.file.%1/fixture/a.pdf").arg(domain)));
@@ -4987,6 +4989,28 @@ private slots:
         QVERIFY(!model.hasLocalEchoMediaUrl(QStringLiteral("https://f9-zpcloud.zdn.vn/fixture/photo.jpg")));
         QVERIFY(!model.hasLocalEchoMediaUrl(QStringLiteral("file:///fixture/other.png")));
         QVERIFY(!model.hasLocalEchoMediaUrl(QString()));
+    }
+
+    void testMediaRedirectHopPolicy() {
+        using Zalos::Core::Offline::MediaArchive;
+        const auto hop = [](const char* url) { return MediaArchive::isAllowedRedirectHop(QUrl(QString::fromLatin1(url))); };
+        const auto first = [](const char* url) { return MediaArchive::isAllowedCdnUrl(QUrl(QString::fromLatin1(url))); };
+        for (const char* url : {"https://cdn.fixture.example/a.pdf", "https://cdn.fixture.example:443/a.pdf", "https://8.8.8.8/a.pdf"}) {
+            QVERIFY2(hop(url), url);
+            QVERIFY2(!first(url), url);
+        }
+        QVERIFY(hop("https://f1.flchat.vn/a.pdf"));
+        for (const char* url : {"http://cdn.fixture.example/a.pdf", "http://f1.flchat.vn/a.pdf", "ftp://cdn.fixture.example/a.pdf",
+                                "file:///fixture/a.pdf", "https://user@cdn.fixture.example/a.pdf",
+                                "https://user:pass@f1.flchat.vn/a.pdf", "https://cdn.fixture.example:8443/a.pdf",
+                                "https://127.0.0.1/a.pdf", "https://10.0.0.8/a.pdf", "https://192.168.1.1/a.pdf",
+                                "https://169.254.169.254/a.pdf", "https://[::1]/a.pdf", "https://localhost/a.pdf",
+                                "https://printer.local/a.pdf", "https://nas/a.pdf", "https://f1.flchat.vn/renewmedia/1",
+                                "https://cdn.fixture.example/renewMedia/1", "http://127.0.0.1/a.pdf"}) {
+            QVERIFY2(!hop(url), url);
+        }
+        QVERIFY(MediaArchive::isAllowedRedirectHop(QUrl(QStringLiteral("http://127.0.0.1:8080/a.pdf")), true));
+        QVERIFY(!MediaArchive::isAllowedRedirectHop(QUrl(QStringLiteral("http://10.0.0.8/a.pdf")), true));
     }
 
     void testJpegVariantOfPhotoUrl() {
@@ -6114,6 +6138,114 @@ private slots:
         QVERIFY(archive.bindAccount(QStringLiteral("u-queue-retry")));
         QTRY_COMPARE_WITH_TIMEOUT(archive.pumpDelayForTesting(), -1, 3000);
         QCOMPARE(api.total(), 1);
+        archive.unbindAccount();
+    }
+
+    void testMediaQueueRequeuesBlockedRowsOnce() {
+        using Zalos::Core::Offline::MediaArchive;
+        QTemporaryDir baseDir;
+        QTemporaryDir cacheDir;
+        MediaArchive archive;
+        archive.setBaseDirectoryForTesting(baseDir.path());
+        archive.setCacheDirectoryForTesting(cacheDir.path());
+        const bool photosWere = archive.autoSavePhotos();
+        const auto restore = qScopeGuard([&archive, photosWere]() { archive.setAutoSavePhotos(photosWere); });
+        archive.setAutoSavePhotos(false);
+        const QString uid = QStringLiteral("u-queue-blocked");
+        QVERIFY(archive.bindAccount(uid));
+        const QString indexPath = archive.indexDatabasePath();
+        archive.unbindAccount();
+
+        const auto run = [&indexPath](const QString& sql) {
+            auto db = Db::Database::open(indexPath, Db::OpenMode::ReadWrite);
+            return db.isOpen() && db.exec(sql);
+        };
+        const auto row = [&indexPath](const QString& id) {
+            auto db = Db::Database::open(indexPath, Db::OpenMode::ReadWrite);
+            Db::Query q(db);
+            if (!q.prepare(QStringLiteral("SELECT state, attempts FROM media_queue WHERE msg_id = ?"))) return QString();
+            q.addBindValue(id);
+            return q.exec() && q.next() ? QStringLiteral("%1:%2").arg(q.textAt(0)).arg(q.int64At(1)) : QString();
+        };
+        const auto addBlocked = [&run](const QString& id, const QString& url) {
+            return run(QStringLiteral("INSERT INTO media_queue (url_hash, url, msg_id, conv_id, kind, attempts, state) "
+                                      "VALUES ('%1', '%2', '%3', 'conv-1', 'photos', 2, 'blocked');")
+                           .arg(MediaArchive::urlHashOf(url), url, id));
+        };
+        QVERIFY(addBlocked(QStringLiteral("m-new-host"), QStringLiteral("https://f1.flchat.vn/fixture/a.jpg")));
+        QVERIFY(addBlocked(QStringLiteral("m-redirected"), QStringLiteral("https://f1.dlfl.vn/fixture/b.jpg")));
+        QVERIFY(addBlocked(QStringLiteral("m-lookalike"), QStringLiteral("https://evilflchat.vn/fixture/c.jpg")));
+        QVERIFY(run(QStringLiteral("PRAGMA user_version = 1;")));
+
+        QVERIFY(archive.bindAccount(uid));
+        QCOMPARE(row(QStringLiteral("m-new-host")), QStringLiteral("pending:0"));
+        QCOMPARE(row(QStringLiteral("m-redirected")), QStringLiteral("pending:0"));
+        QCOMPARE(row(QStringLiteral("m-lookalike")), QStringLiteral("blocked:2"));
+        archive.unbindAccount();
+
+        QVERIFY(run(QStringLiteral("UPDATE media_queue SET state = 'blocked', attempts = 1 WHERE msg_id = 'm-redirected';")));
+        QVERIFY(archive.bindAccount(uid));
+        QCOMPARE(row(QStringLiteral("m-redirected")), QStringLiteral("blocked:1"));
+        archive.unbindAccount();
+    }
+
+    void testMediaQueueFollowsRedirects() {
+        using Zalos::Core::Offline::MediaArchive;
+        const QNetworkInformation* info = QNetworkInformation::instance();
+        if (info && info->reachability() == QNetworkInformation::Reachability::Disconnected) QSKIP("the queue sleeps while offline");
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request& request) {
+            const auto redirect = [](const QByteArray& location) -> QByteArray {
+                return "HTTP/1.1 301 Moved\r\nLocation: " + location + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            };
+            if (request.target == QLatin1String("/moved.jpg")) return redirect("/final.jpg");
+            if (request.target == QLatin1String("/loop.jpg")) return redirect("/loop.jpg");
+            if (request.target == QLatin1String("/private.jpg")) return redirect("https://10.0.0.8/fixture.jpg");
+            if (request.target == QLatin1String("/other.jpg")) return redirect("https://cdn.fixture.invalid/fixture.jpg");
+            return QByteArray("HTTP/1.1 200 OK\r\nContent-Length: 7\r\nConnection: close\r\n\r\nfixture");
+        });
+        QTemporaryDir baseDir;
+        QTemporaryDir cacheDir;
+        MediaArchive archive;
+        archive.setBaseDirectoryForTesting(baseDir.path());
+        archive.setCacheDirectoryForTesting(cacheDir.path());
+        archive.setAllowLoopbackForTesting(true);
+        const bool photosWere = archive.autoSavePhotos();
+        const auto restore = qScopeGuard([&archive, photosWere]() { archive.setAutoSavePhotos(photosWere); });
+        archive.setAutoSavePhotos(true);
+        QVERIFY(archive.bindAccount(QStringLiteral("u-queue-redirect")));
+
+        const auto enqueue = [&archive, &api](const QString& name) {
+            Zalos::Core::Models::MessageItem item;
+            item.id = QStringLiteral("m-") + name;
+            item.messageType = QStringLiteral("image");
+            item.mediaUrl = api.baseUrl() + QLatin1Char('/') + name + QStringLiteral(".jpg");
+            item.ts = 1796100000000LL;
+            archive.enqueueMessage(QStringLiteral("conv-1"), item);
+            return item.mediaUrl;
+        };
+        const auto stateOf = [&archive](const QString& name) {
+            auto db = Db::Database::open(archive.indexDatabasePath(), Db::OpenMode::ReadWrite);
+            Db::Query q(db);
+            if (!q.prepare(QStringLiteral("SELECT state FROM media_queue WHERE msg_id = ?"))) return QString();
+            q.addBindValue(QStringLiteral("m-") + name);
+            return q.exec() && q.next() ? q.textAt(0) : QString();
+        };
+
+        const QString moved = enqueue(QStringLiteral("moved"));
+        QTRY_VERIFY_WITH_TIMEOUT(!archive.localPathForUrl(moved).isEmpty(), 5000);
+        QCOMPARE(api.count(QStringLiteral("/final.jpg")), 1);
+
+        enqueue(QStringLiteral("loop"));
+        QTRY_COMPARE_WITH_TIMEOUT(stateOf(QStringLiteral("loop")), QStringLiteral("blocked"), 5000);
+        QCOMPARE(api.count(QStringLiteral("/loop.jpg")), 4);
+
+        enqueue(QStringLiteral("private"));
+        QTRY_COMPARE_WITH_TIMEOUT(stateOf(QStringLiteral("private")), QStringLiteral("blocked"), 5000);
+
+        enqueue(QStringLiteral("other"));
+        QTRY_VERIFY_WITH_TIMEOUT(archive.pumpDelayForTesting() > 5000, 30000);
+        QCOMPARE(stateOf(QStringLiteral("other")), QStringLiteral("pending"));
+        QCOMPARE(api.count(QStringLiteral("/other.jpg")), 1);
         archive.unbindAccount();
     }
 };
