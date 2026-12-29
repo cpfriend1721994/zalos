@@ -2066,6 +2066,52 @@ private slots:
         QCOMPARE(model.data(model.index(0), ConversationModel::IsOfficialRole).toBool(), true);
     }
 
+    void testConversationBatchKeepsTheOrder() {
+        ConversationModel model;
+        int ts = 110;
+        for (const char* id : {"c1", "c2", "c3", "c4"}) {
+            model.addConversation({.id = QString::fromLatin1(id), .name = "Fixture"});
+            model.recordMessage(id, "old", "", ts -= 10, false);
+        }
+        model.beginBatch();
+        model.recordMessage("c4", "hi", "", 150, false);
+        model.recordMessage("c3", "yo", "", 200, false);
+        model.endBatch();
+        QStringList ids;
+        for (int i = 0; i < model.rowCount(); ++i) ids << model.data(model.index(i), ConversationModel::IdRole).toString();
+        QCOMPARE(ids, (QStringList{"c3", "c4", "c1", "c2"}));
+    }
+
+    void testConversationBatchAnnouncesEveryRow_data() {
+        QTest::addColumn<int>("chats");
+        QTest::addColumn<bool>("filterMoves");
+        QTest::newRow("one") << 1 << false;
+        QTest::newRow("few") << 16 << false;
+        QTest::newRow("many") << 17 << false;
+        QTest::newRow("with a filter change") << 5 << true;
+    }
+
+    void testConversationBatchAnnouncesEveryRow() {
+        QFETCH(int, chats);
+        QFETCH(bool, filterMoves);
+        ConversationModel model;
+        for (int i = 0; i < 30; ++i) {
+            model.addConversation({.id = QString::number(i), .name = "Fixture"});
+            model.recordMessage(QString::number(i), "old", "", 1000 - i, false);
+        }
+        QSet<QString> told;
+        connect(&model, &QAbstractItemModel::dataChanged, this, [&](const QModelIndex& a, const QModelIndex& b) {
+            for (int r = a.row(); r <= b.row(); ++r) told.insert(model.data(model.index(r), ConversationModel::IdRole).toString());
+        });
+        QSignalSpy resets(&model, &QAbstractItemModel::modelReset);
+        model.beginBatch();
+        if (filterMoves) model.setTypeFilter(QStringLiteral("direct"));
+        for (int i = 0; i < chats; ++i) model.recordMessage(QString::number(i), "new", "", 2000 - i, true);
+        model.endBatch();
+        QCOMPARE(resets.count(), 0);
+        QCOMPARE(told.size(), chats);
+    }
+
     void testRichTextCacheIsByteBounded() {
         MessageModel model;
         const QString convId = QStringLiteral("c-rich");

@@ -4,6 +4,7 @@
 #include "base/notice_localizer.h"
 #include "base/text_fold.h"
 #include <algorithm>
+#include <utility>
 
 namespace Zalos::Core::Models {
 
@@ -110,17 +111,14 @@ void ConversationModel::beginBatch() {
 
 void ConversationModel::endBatch() {
     if (m_batchDepth == 0 || --m_batchDepth > 0) return;
-    if (m_filterDirty) {
+    const StringSet touched = std::exchange(m_pendingFilterIds, {});
+    if (m_filterDirty || touched.size() > 1) {
         applyFilter();
-    } else if (!m_pendingFilterIds.empty()) {
-        const StringSet ids = std::move(m_pendingFilterIds);
-        m_pendingFilterIds.clear();
-        constexpr int kMaxIncrementalFilterIds = 16;
-        if (ids.size() > kMaxIncrementalFilterIds) {
-            applyFilter();
-        } else {
-            for (const QString& id : ids) applyFilterFor(id, {}, true);
+        for (const QString& id : touched) {
+            if (const int row = filteredRow(id); row >= 0) emit dataChanged(index(row), index(row));
         }
+    } else if (!touched.empty()) {
+        applyFilterFor(*touched.begin(), {}, true);
     }
     if (m_unreadDirty) emitUnreadChanged();
 }
@@ -188,7 +186,6 @@ void ConversationModel::applyFilter() {
         return;
     }
     m_filterDirty = false;
-    m_pendingFilterIds.clear();
     QVector<int> next;
     next.reserve(m_allItems.size());
 
@@ -309,7 +306,7 @@ void ConversationModel::publishFiltered(QVector<int> next) {
 }
 
 void ConversationModel::applyFilterFor(const QString& convId, const QVector<int>& changedRoles, bool emitAllRoles) {
-    if (m_batchDepth > 0 && !m_resetPending && !m_filterDirty && indexOf(convId) >= 0) {
+    if (m_batchDepth > 0 && !m_resetPending && indexOf(convId) >= 0) {
         m_pendingFilterIds.insert(convId);
         return;
     }
