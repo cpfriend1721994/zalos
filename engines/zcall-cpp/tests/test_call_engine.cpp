@@ -5,6 +5,7 @@
 #include "wire/bytes.h"
 #include "wire/ipc_crypto.h"
 #include "wire/zrtp_packet.h"
+#include "zrtc_media.h"
 
 #include <qtenvironmentvariables.h>
 
@@ -15,10 +16,13 @@
 #include <QJsonObject>
 #include <QProcess>
 #include <QProcessEnvironment>
+#include <QScopeGuard>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
+
+#include <algorithm>
 
 using namespace zcall;
 
@@ -678,6 +682,106 @@ private Q_SLOTS:
 
         proc.terminate();
         if (!proc.waitForFinished(3000)) proc.kill();
+    }
+
+    void groupShareStopKeepsMediaSessionOpen() {
+        constexpr uint32_t kLocalUid = 111111111;
+        constexpr uint32_t kShareUid = 777;
+        constexpr uint32_t kCallId = 1234567890;
+        constexpr uint32_t kCallToken = 0x11223344u;
+        constexpr uint32_t kFirstShareToken = 0x55660001u;
+        constexpr uint32_t kSecondShareToken = 0x55660002u;
+
+        qputenv("ZCALL_GROUP_PING_MS", "40");
+        const auto restoreEnv = qScopeGuard([] { qunsetenv("ZCALL_GROUP_PING_MS"); });
+
+        uint32_t shareToken = kFirstShareToken;
+        QList<Unwrapped> packets;
+        QUdpSocket relay;
+        QVERIFY(relay.bind(QHostAddress::LocalHost, 0));
+        connect(&relay, &QUdpSocket::readyRead, this, [&] {
+            while (relay.hasPendingDatagrams()) {
+                QByteArray buf(int(relay.pendingDatagramSize()), Qt::Uninitialized);
+                QHostAddress addr;
+                quint16 port = 0;
+                relay.readDatagram(buf.data(), buf.size(), &addr, &port);
+                const auto p = unwrapPacket(buf);
+                if (!p) continue;
+                packets.append(*p);
+                if (p->msgType != MsgType::Control || (p->cmd != Cmd::InitCallCaller && p->cmd != Cmd::InitCallCallee)) continue;
+                ControlHeader h;
+                h.msgType = MsgType::ServerReply;
+                h.magic = kMagicByte;
+                h.cmd = p->cmd;
+                h.subCmd = p->subCmd;
+                const uint32_t token = p->uid == kShareUid ? shareToken : kCallToken;
+                relay.writeDatagram(buildControlHeader(h) + le32(0) + le32(p->callId.value_or(0)) + le32(token)
+                                        + u16String(QByteArray("203.0.113.9|5")),
+                                    addr, port);
+            }
+        });
+        const auto saw = [&packets](int msgType, uint32_t token, int cmd) {
+            return std::any_of(packets.cbegin(), packets.cend(), [=](const Unwrapped& p) {
+                return p.msgType == msgType && p.token == token && p.cmd == cmd;
+            });
+        };
+        const auto endCalls = [&packets] {
+            QList<Unwrapped> out;
+            for (const Unwrapped& p : std::as_const(packets))
+                if (p.msgType == MsgType::Control && p.cmd == Cmd::EndCall) out.append(p);
+            return out;
+        };
+        const auto sharePackets = [&packets] {
+            return int(std::count_if(packets.cbegin(), packets.cend(), [](const Unwrapped& p) {
+                return p.uid == kShareUid || p.token == kFirstShareToken || p.token == kSecondShareToken;
+            }));
+        };
+        const OutVideoFrame keyFrame{true, QByteArray::fromHex("0000000165888421a0"), true, 640, 360};
+
+        ZrtcMedia media(true);
+        const QString relayAddr = QStringLiteral("127.0.0.1:%1").arg(relay.localPort());
+        NegotiatedParams params;
+        params.group = true;
+        params.host = true;
+        params.role = QStringLiteral("caller");
+        params.sessId = QString(41, QLatin1Char('g'));
+        params.callId = kCallId;
+        params.hostCall = kLocalUid;
+        params.localUid = kLocalUid;
+        params.servers = QJsonArray{QJsonObject{{"rtpaddr", relayAddr}}};
+        media.onNegotiated(params);
+        bool ready = false;
+        media.prepare(params.role, [&ready](std::optional<InitReply> reply) { ready = reply.has_value(); });
+        QTRY_VERIFY_WITH_TIMEOUT(ready, 5000);
+        media.start(params.role, relayAddr);
+        QTRY_VERIFY_WITH_TIMEOUT(saw(MsgType::Control, kCallToken, Cmd::InitZaviPing), 5000);
+
+        media.startShare(kShareUid);
+        QTRY_VERIFY_WITH_TIMEOUT(saw(MsgType::Control, kFirstShareToken, Cmd::InitZaviPing), 5000);
+        media.sendVideoFrame(keyFrame);
+        QTRY_VERIFY_WITH_TIMEOUT(saw(MsgType::VideoRtp, kFirstShareToken, -1), 5000);
+
+        media.stopShare();
+        QTest::qWait(100);
+        const int afterStop = sharePackets();
+        QTest::qWait(200);
+        QCOMPARE(sharePackets(), afterStop);
+        QVERIFY(endCalls().isEmpty());
+
+        shareToken = kSecondShareToken;
+        media.startShare(kShareUid);
+        QTRY_VERIFY_WITH_TIMEOUT(saw(MsgType::Control, kSecondShareToken, Cmd::InitZaviPing), 5000);
+        media.sendVideoFrame(keyFrame);
+        QTRY_VERIFY_WITH_TIMEOUT(saw(MsgType::VideoRtp, kSecondShareToken, -1), 5000);
+
+        media.stop();
+        QTRY_VERIFY_WITH_TIMEOUT(!endCalls().isEmpty(), 5000);
+        QTest::qWait(100);
+        const QList<Unwrapped> ends = endCalls();
+        QCOMPARE(int(ends.size()), 1);
+        QCOMPARE(ends.first().uid, kLocalUid);
+        QCOMPARE(ends.first().token, kCallToken);
+        QCOMPARE(ends.first().callId.value_or(0), kCallId);
     }
 
     void zrtcHangupAfterInitDoesNotCrash() {

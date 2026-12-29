@@ -55,7 +55,6 @@ void ZrtcMedia::stopShare() {
     stopTimer(m_shareInitTimer);
     stopTimer(m_shareTickTimer);
     if (m_shareDrainTimer) m_shareDrainTimer->stop();
-    if (m_share->token && m_activeServer) sendShare(buildEndCallPacket(m_share->uid, m_share->token, u32mod(m_params.callId)));
     zlog(QStringLiteral("media: share peer %1 stopped, %2 frame(s) sent").arg(m_share->uid).arg(m_share->frames));
     m_share.reset();
     if (m_shareSocket) {
