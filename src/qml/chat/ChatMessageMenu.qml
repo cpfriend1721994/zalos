@@ -29,6 +29,10 @@ ZPopupMenu {
                                          && messageMenu.message.text !== ""
     readonly property bool isTranslated: ZaloClient.translator.revision >= 0
                                          && ZaloClient.translator.stateOf(messageMenu.msgId) === "done"
+    readonly property bool canTranscribe: messageMenu.message.messageType === "voice" && ZaloClient.voiceTranscriber.available
+                                          && ZaloClient.voiceTranscriber.acceptsUrl(messageMenu.message.url)
+    readonly property bool isTranscribed: ZaloClient.voiceTranscriber.revision >= 0
+                                          && ZaloClient.voiceTranscriber.stateOf(messageMenu.msgId) !== ""
     readonly property bool hasMapSubmenu: messageMenu.message.messageType === "location" && messageMenu.info.hasCoords
 
     function load(msg: var): bool {
@@ -135,6 +139,17 @@ ZPopupMenu {
             onTriggered: {
                 if (messageMenu.isTranslated) ZaloClient.translator.hide(messageMenu.msgId);
                 else messageMenu.translateRequested(messageMenu.msgId, messageMenu.message.text);
+                messageMenu.close();
+            }
+        }
+        ZMenuRow {
+            objectName: "menuTranscribeRow"
+            visible: messageMenu.canTranscribe
+            icon: "format_text"
+            label: messageMenu.isTranscribed ? I18n.t("Ẩn văn bản", "Hide text") : I18n.t("Chuyển thành văn bản", "Convert to text")
+            onTriggered: {
+                if (messageMenu.isTranscribed) ZaloClient.voiceTranscriber.hide(messageMenu.msgId);
+                else ZaloClient.voiceTranscriber.transcribe(messageMenu.msgId, messageMenu.message.url);
                 messageMenu.close();
             }
         }

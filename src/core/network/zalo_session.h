@@ -253,6 +253,7 @@ public:
                      int urgency = 0);
     static QString textPropertiesJson(const QJsonArray& styles);
     void sendDelivered(const QString& threadId, bool isGroup, const QJsonArray& msgs, Callback cb);
+    void convertVoiceToText(const QString& url, Callback cb);
     void fetchQuickMessages(Callback cb);
     void createQuickMessage(const QString& keyword, const QString& title, Callback cb);
     void updateQuickMessage(qint64 itemId, const QString& keyword, const QString& title, Callback cb);

@@ -66,6 +66,7 @@ Q_MOC_INCLUDE("network/shared_media.h")
 Q_MOC_INCLUDE("network/sticker_store.h")
 Q_MOC_INCLUDE("network/update_controller.h")
 Q_MOC_INCLUDE("network/user_profile.h")
+Q_MOC_INCLUDE("network/voice_transcriber.h")
 Q_MOC_INCLUDE("network/zalo_api_client.h")
 Q_MOC_INCLUDE("offline/data_transfer.h")
 Q_MOC_INCLUDE("offline/media_archive.h")
@@ -103,7 +104,7 @@ namespace Zalos::Core::Network {
 struct IncomingBatch;
 class AppPreferences; class BankAccounts; class FileTransfers; class FriendRequests; class MediaSaver; class PollBoard; class GifLibrary; class LinkedDevices; class QuickMessages; class ReminderBoard; class ZaloApiClient;
 class SessionService; class GroupAdmin; class LabelManager; class StickerStore; class PinBoard; class HiddenChats;
-class BusinessTools; class BankDirectory; class MessageTranslator; class UpdateController;
+class BusinessTools; class BankDirectory; class MessageTranslator; class VoiceTranscriber; class UpdateController;
 class BankCards; class ConversationActions; class Presence; class ServerSettings;
 class PeopleFinder; class BlockedUsers; class ReadState; class ReactionBoard; class MessageRemoval;
 class SharedMedia; class UserProfile; class QrLogin; class LinkOpener; class ComposerSuggestions;
@@ -137,6 +138,7 @@ class ZaloClient : public QObject, private AccountState {
     Q_PROPERTY(Zalos::Core::Network::BusinessTools* business READ business CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::BankDirectory* bankDirectory READ bankDirectory CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::MessageTranslator* translator READ translator CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Network::VoiceTranscriber* voiceTranscriber READ voiceTranscriber CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::StickerStore* stickers READ stickers CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::EmojiCatalog* emojis READ emojis CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::PinBoard* pins READ pins CONSTANT FINAL)
@@ -672,6 +674,7 @@ public:
     Q_INVOKABLE void reportAbuse(const QString& threadId, bool isGroup, int reason = 0, const QString& content = QString());
     BankDirectory* bankDirectory() const { return m_bankDirectory; }
     MessageTranslator* translator() const { return m_translator; }
+    VoiceTranscriber* voiceTranscriber() const { return m_voiceTranscriber; }
     SharedMedia* sharedMedia() const { return m_sharedMedia; }
 
 signals:
@@ -779,6 +782,7 @@ private:
     void wireLabels();
     void wireBankAccounts();
     void wireBankCards();
+    void wireVoiceTranscriber();
     void wireConversationActions();
     void wirePresence();
     void wireBusinessTools();
@@ -1109,6 +1113,7 @@ private:
     void setKikiState(const QString& state);
     BankDirectory* m_bankDirectory{nullptr};
     MessageTranslator* m_translator{nullptr};
+    VoiceTranscriber* m_voiceTranscriber{nullptr};
     UpdateController* m_updates{nullptr};
     BlockedUsers* m_blockList{nullptr};
     void wireBlockList();

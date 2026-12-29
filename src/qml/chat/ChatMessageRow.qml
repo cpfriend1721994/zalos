@@ -147,6 +147,9 @@ MessageRowItem {
                                                  || msgRow.messageType === "video" || msgRow.messageType === "link")
     readonly property string translationState: ZaloClient.translator.revision >= 0 && msgRow.translatableBody
                                               ? ZaloClient.translator.stateOf(msgRow.msgId) : ""
+    readonly property string transcriptState: ZaloClient.voiceTranscriber.revision >= 0 && !msgRow.isRecalled
+                                              && msgRow.cardKind === ChatMessageRow.CardVoice
+                                              ? ZaloClient.voiceTranscriber.stateOf(msgRow.msgId) : ""
     readonly property bool resendShown: msgRow.showStatus && msgRow.status === "failed" && msgRow.isMine
                                         && msgRow.messageType === "text" && msgRow.text !== "" && !msgRow.groupSeen
     readonly property bool groupSeen: ZaloClient.currentConversationIsGroup && msgRow.seenUids.length > 0
@@ -169,7 +172,8 @@ MessageRowItem {
     textShown: msgRow.isBubble && ((!msgRow.hasCard && msgRow.text !== "") || msgRow.isRecalled)
     dimmed: ZaloClient.settings.antiPeeking && !msgRow.hovered
     readonly property bool hostsRareParts: msgRow.unreadMarker
-                                           || (msgRow.isBubble && (((msgRow.layoutFlags & (ChatMessageRow.FlagUrgency | ChatMessageRow.FlagSharedHeader)) !== 0) || msgRow.translationState !== ""))
+                                           || (msgRow.isBubble && (((msgRow.layoutFlags & (ChatMessageRow.FlagUrgency | ChatMessageRow.FlagSharedHeader)) !== 0) || msgRow.translationState !== ""
+                                                                    || msgRow.transcriptState !== ""))
     readonly property bool hostsParts: !msgRow.isBubble || msgRow.hasMedia || msgRow.cardShown || msgRow.hostsRareParts
                                        || (msgRow.longBody && msgRow.textShown)
     authorRight: msgRow.bubbleRight
@@ -738,6 +742,8 @@ MessageRowItem {
                     href: msgRow.href
                     isVoice: msgRow.cardKind === ChatMessageRow.CardVoice
                     msgId: msgRow.msgId
+                    transcriptState: msgRow.transcriptState
+                    maxWidth: msgRow.innerMax
                 }
             }
 
@@ -841,11 +847,27 @@ MessageRowItem {
 
                     Loader {
                         id: noteLoader
-                        active: msgRow.isBubble && msgRow.translationState !== "" && (msgRow.textShown || msgRow.hasCard)
-                        sourceComponent: ChatTranslationBlock {
+                        active: msgRow.isBubble && (msgRow.translationState !== "" || msgRow.transcriptState !== "")
+                                && (msgRow.textShown || msgRow.hasCard)
+                        sourceComponent: msgRow.cardKind === ChatMessageRow.CardVoice ? transcriptComponent : translationComponent
+                    }
+
+                    Component {
+                        id: translationComponent
+                        ChatTranslationBlock {
                             msgId: msgRow.msgId
                             sourceText: msgRow.text
                             translationState: msgRow.translationState
+                            maxWidth: msgRow.innerMax
+                        }
+                    }
+
+                    Component {
+                        id: transcriptComponent
+                        ChatTranscriptBlock {
+                            msgId: msgRow.msgId
+                            voiceUrl: msgRow.href
+                            transcriptState: msgRow.transcriptState
                             maxWidth: msgRow.innerMax
                         }
                     }

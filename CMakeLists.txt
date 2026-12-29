@@ -535,6 +535,8 @@ set(ZALOS_APP_SOURCES
     src/core/network/group_admin.cpp
     src/core/network/quick_messages.h
     src/core/network/quick_messages.cpp
+    src/core/network/voice_transcriber.h
+    src/core/network/voice_transcriber.cpp
     src/core/network/label_manager.h
     src/core/network/label_manager.cpp
     src/core/network/business_tools.h
@@ -842,6 +844,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatReminderPopup.qml
         src/qml/chat/ChatMessageMenu.qml
         src/qml/chat/ChatTranslationBlock.qml
+        src/qml/chat/ChatTranscriptBlock.qml
         src/qml/chat/ChatContactCard.qml
         src/qml/chat/ChatLinkCard.qml
         src/qml/chat/ChatBankCard.qml

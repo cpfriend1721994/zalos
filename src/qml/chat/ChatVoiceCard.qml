@@ -9,6 +9,10 @@ RowLayout {
     property string href
     property bool isVoice
     property string msgId
+    property string transcriptState
+    property real maxWidth: 0
+    readonly property bool canTranscribe: voiceRow.isVoice && ZaloClient.voiceTranscriber.available
+                                          && ZaloClient.voiceTranscriber.acceptsUrl(voiceRow.href)
     spacing: 10
     readonly property bool playing: ZaloClient.voicePlayback.playingVoiceId === voiceRow.msgId
     Rectangle {
@@ -76,6 +80,20 @@ RowLayout {
                 openDelay: 500
                 text: I18n.t("Đổi tốc độ phát", "Change playback speed")
             }
+        }
+    }
+    ZIconButton {
+        objectName: "voiceTranscribeButton"
+        visible: voiceRow.canTranscribe && voiceRow.maxWidth >= Theme.dp(320)
+        Layout.preferredWidth: Theme.dp(28)
+        Layout.preferredHeight: Theme.dp(28)
+        iconName: "format_text"
+        iconSize: 18
+        iconColor: voiceRow.transcriptState !== "" ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+        tooltip: voiceRow.transcriptState !== "" ? I18n.t("Ẩn văn bản", "Hide text") : I18n.t("Chuyển thành văn bản", "Convert to text")
+        onClicked: {
+            if (voiceRow.transcriptState !== "") ZaloClient.voiceTranscriber.hide(voiceRow.msgId);
+            else ZaloClient.voiceTranscriber.transcribe(voiceRow.msgId, voiceRow.href);
         }
     }
 }

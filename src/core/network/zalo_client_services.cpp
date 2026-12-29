@@ -56,6 +56,7 @@
 #include "sync/mobile_history_sync.h"
 #include "update_controller.h"
 #include "user_profile.h"
+#include "voice_transcriber.h"
 #include "views/chat_controller_views.h"
 #include "views/chat_pin_views.h"
 #include "views/label_views.h"
@@ -862,6 +863,7 @@ void ZaloClient::wireSocialServices() {
     wireConversationActions();
     wireBankAccounts();
     wireBankCards();
+    wireVoiceTranscriber();
     wireBusinessTools();
     wireStickers();
     wireSuggestions();
@@ -932,6 +934,22 @@ void ZaloClient::wireBankCards() {
     };
     m_bankCards = registerService(new BankCards(std::move(hooks), m_bankAccounts, m_bankDirectory, m_messageModel,
                                                 m_conversationModel, m_offlineStore, this));
+}
+
+void ZaloClient::wireVoiceTranscriber() {
+    VoiceTranscriber::Hooks hooks{baseHooks()};
+    hooks.isRecalled = [this](const QString& msgId) {
+        const auto& thread = m_messageModel->threadOf(threadOfMessage(msgId));
+        return std::any_of(thread.cbegin(), thread.cend(),
+                           [&msgId](const Models::MessageItem& item) { return item.isRecalled && item.id == msgId; });
+    };
+    m_voiceTranscriber = registerService(new VoiceTranscriber(std::move(hooks), this));
+    connect(this, &ZaloClient::loginStateChanged, m_voiceTranscriber, &VoiceTranscriber::refreshAvailability);
+    connect(m_apiClient->session(), &ZaloSession::controlReceived, m_voiceTranscriber, &VoiceTranscriber::handleControl);
+    connect(m_messageModel, &QAbstractItemModel::dataChanged, m_voiceTranscriber,
+            [this](const QModelIndex&, const QModelIndex&, const QList<int>& roles) {
+                if (roles.contains(Models::MessageModel::IsRecalledRole)) m_voiceTranscriber->dropRecalled();
+            });
 }
 
 void ZaloClient::wireConversationActions() {

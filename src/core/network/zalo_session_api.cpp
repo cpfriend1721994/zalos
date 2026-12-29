@@ -341,6 +341,10 @@ QNetworkReply* ZaloSession::getWithCookies(const QUrl& requested, bool manualRed
     return reply;
 }
 
+void ZaloSession::convertVoiceToText(const QString& url, Callback cb) {
+    apiPost("ai_features", "/api/aifeatures/voice2text", {{"url", url}}, std::move(cb));
+}
+
 void ZaloSession::fetchQuickMessages(Callback cb) {
     apiGet("quick_message", "/api/quickmessage/list", {{"version", 0}, {"lang", 0}, {"imei", m_imei}}, cb);
 }
