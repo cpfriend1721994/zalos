@@ -761,13 +761,68 @@ private slots:
         client.logout();
         const auto isEmpty = [state, &peer]() {
             return !state->isMarkedUnread(peer) && state->pointOf(peer) == 0 && state->pendingSeenForTesting() == 0
-                   && state->sentSeenForTesting() == 0;
+                   && state->seenUpToForTesting(peer) == 0;
         };
         QVERIFY(isEmpty());
         api.answerHeld(marks);
         QTest::qWait(200);
         QVERIFY(isEmpty());
         QCOMPARE(marked.count(), 1);
+    }
+
+    void testReadChatDoesNotSendItsReceiptsAgain() {
+        const QString peer = QStringLiteral("u-again");
+        bool accept = true;
+        TestSupport::LoopbackApi api([&accept](const TestSupport::LoopbackApi::Request&) {
+            return TestSupport::jsonEnvelope(accept ? 0 : 1);
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        QList<QStringList> sent;
+        client.apiClient()->session()->setApiPostObserverForTesting([&sent](const QString& path, const QJsonObject& params) {
+            if (path != QLatin1String("/api/message/seenv2")) return;
+            QStringList ids;
+            const QJsonObject infos = QJsonDocument::fromJson(params.value("msgInfos").toString().toUtf8()).object();
+            for (const QJsonValue& v : infos.value("data").toArray()) ids.append(v.toObject().value("gmi").toString());
+            sent.append(ids);
+        });
+        QVector<Zalos::Core::Models::MessageItem> rows;
+        const auto receive = [&rows, &peer](int id) {
+            Zalos::Core::Models::MessageItem item;
+            item.id = QString::number(id);
+            item.senderId = peer;
+            rows.append(item);
+        };
+        for (int i = 0; i < 80; ++i) receive(8000 + i);
+        auto* state = client.readState();
+        const auto settled = [state] { return state->pendingSeenForTesting() == 0; };
+
+        state->sendSeen(peer, false, rows, {});
+        QTRY_VERIFY(settled());
+        QCOMPARE(sent.size(), 1);
+        QCOMPARE(sent.first().size(), 50);
+        QCOMPARE(state->seenUpToForTesting(peer), 8079ULL);
+
+        state->sendSeen(peer, false, rows, {});
+        QCOMPARE(sent.size(), 1);
+
+        accept = false;
+        receive(8080);
+        state->sendSeen(peer, false, rows, {});
+        QTRY_VERIFY(settled());
+        QCOMPARE(sent.size(), 2);
+        QCOMPARE(sent.last(), QStringList{QStringLiteral("8080")});
+        QCOMPARE(state->seenUpToForTesting(peer), 8079ULL);
+
+        accept = true;
+        receive(8081);
+        state->sendSeen(peer, false, rows, {});
+        QTRY_VERIFY(settled());
+        QCOMPARE(sent.size(), 3);
+        QCOMPARE(sent.last().size(), 2);
+        QCOMPARE(state->seenUpToForTesting(peer), 8081ULL);
     }
 
     void testUnreadReactionsOnOwnMessages() {

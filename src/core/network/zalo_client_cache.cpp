@@ -586,7 +586,6 @@ void ZaloClient::evictColdThreads(int maxResident) {
         if (evicted.contains(it.value())) {
             m_rawMessages.remove(it.key());
             m_reactionBoard->forget(it.key());
-            m_readState->forgetSeen(it.key());
             it = m_messageThread.erase(it);
         } else {
             ++it;
@@ -648,7 +647,6 @@ void ZaloClient::trimMemoryForBackground() {
     m_presence->trimMemory();
     m_preloadPendingIds.clear();
     m_messageThread.squeeze();
-    m_readState->trimSeen();
     releaseFreedMemory();
 }
 
