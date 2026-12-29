@@ -100,6 +100,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 * Tue Dec 29 2026 Zalos Team <dev@zalos.local> - 1.8.1-1
 - Fix QR sign-in staying on the confirmation screen after confirming on the phone.
 - Support building with FFmpeg 6.1 and report a missing or older FFmpeg at configure time.
+- Download files and pictures that Zalo moved to new servers.
+- Show leaving a group as leaving, and keep formatting when sending text with one picture.
+- Keep the camera connection when screen sharing stops in a group call.
 
 * Sun Dec 27 2026 Zalos Team <dev@zalos.local> - 1.8.0-1
 - Major startup memory and bundle size reductions (lazy Kerberos shim, ICF, removed Qt6::QuickTemplates2).

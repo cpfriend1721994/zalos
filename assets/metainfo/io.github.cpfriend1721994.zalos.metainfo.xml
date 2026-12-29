@@ -45,6 +45,9 @@
       <description>
         <p>Signing in with the QR code works again: Zalos no longer stays on the confirmation screen after you confirm on your phone.</p>
         <p>Zalos can be built from source with FFmpeg 6.1 or newer.</p>
+        <p>Files and pictures on Zalo's new servers download again.</p>
+        <p>Leaving a group yourself is no longer shown as being removed, and formatting is kept when you send text with one picture.</p>
+        <p>Your camera is no longer cut off when you stop sharing your screen in a group call.</p>
       </description>
     </release>
     <release version="1.8.0" date="2026-12-27">

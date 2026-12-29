@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Signing In With the QR Code Works Again:** in 1.8.0, after you confirmed the sign-in on your phone, Zalos stayed on "Đã xác nhận trên điện thoại. Đang đăng nhập..." and never opened your chats. It now signs in as before (#106, #107, thanks @zitsmez).
 - **Building With FFmpeg 6.1:** Zalos can now be built from source on systems that ship FFmpeg 6.1, such as Void Linux with `ffmpeg6-devel`, and plays and records with the same FFmpeg version it was built with. When FFmpeg is missing or older than 6.1, the build now stops at the start and says which version it needs, instead of failing halfway with compiler errors (#105).
+- **Files and Pictures From Zalo's New Servers:** Zalo is moving some files to new addresses that Zalos refused to download from. They now download again, and pictures and files that were skipped for this reason are fetched the next time Zalos starts.
+- **Leaving a Group Says So:** after you leave a group yourself, in Zalos or on your phone, the chat now says "Bạn đã rời nhóm" instead of saying you were removed.
+- **Formatting Kept When Sending One Picture:** bold, colors and other formatting were lost when you sent text together with a single picture. The text is now sent as its own message, followed by the picture.
+- **Camera After Sharing Your Screen in a Group Call:** when you stop sharing your screen, Zalos no longer tells the server to close your media connection, which could stop others from seeing your camera.
 
 ## [1.8.0] - 2026-12-28
 
