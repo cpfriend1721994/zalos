@@ -31,6 +31,7 @@
 #include "core/network/pin_board.h"
 #include "core/network/poll_board.h"
 #include <QPalette>
+#include <QUrlQuery>
 #include "core/network/reminder_board.h"
 #include "core/platform/screenshot_service.h"
 #include "core/network/sticker_store.h"
@@ -38,6 +39,7 @@
 #include "core/platform/ui_state.h"
 #include "core/network/user_profile.h"
 #include "core/network/zalo_api_client.h"
+#include "core/network/zalo_crypto.h"
 #include "core/network/zalo_session.h"
 #include "test_settle.h"
 #include "media/media_utils.h"
@@ -75,6 +77,42 @@ PinBoard::Hooks pinFixtureHooks(ZaloSession* session, QStringList* notices) {
     hooks.displayName = [](const QString&) { return QStringLiteral("Fixture A"); };
     return hooks;
 }
+
+class OwnStatusFixture {
+public:
+    OwnStatusFixture()
+        : m_api([this](const TestSupport::LoopbackApi::Request& r) {
+              const QUrl url(r.target);
+              const QString name = url.path().section(QLatin1Char('/'), -1);
+              if (url.path().startsWith(QLatin1String("/api/social/profile/"))
+                  && (name == QLatin1String("ping") || name == QLatin1String("deactive"))) {
+                  const QString params = QUrlQuery(url.query(QUrl::FullyEncoded))
+                                             .queryItemValue(QStringLiteral("params"), QUrl::FullyDecoded);
+                  bool ok = false;
+                  const QByteArray json = ZaloCrypto::decodeAES(
+                      QString::fromLatin1(QByteArray(32, 'A').toBase64()), params.toUtf8(), &ok);
+                  const int status = QJsonDocument::fromJson(json).object().value("status").toInt(-1);
+                  m_sent << QStringLiteral("%1 %2").arg(name).arg(ok ? status : -2);
+              }
+              return TestSupport::jsonEnvelope(0, QJsonObject{});
+          }) {
+        m_client.setMyUidForTesting(QStringLiteral("u-me"));
+        m_client.apiClient()->session()->setLoginInfoForTesting(m_api.loginInfo(QStringLiteral("u-me")));
+        m_client.setLoggedInForTesting(true);
+    }
+
+    ZaloClient& client() { return m_client; }
+    Presence* presence() { return m_client.presence(); }
+    QStringList sent() const { return m_sent; }
+    void loadSetting(int value) {
+        m_client.serverSettings()->applyServerSettings(QJsonObject{{"show_online_status", value}});
+    }
+
+private:
+    QStringList m_sent;
+    TestSupport::LoopbackApi m_api;
+    ZaloClient m_client;
+};
 
 }
 
@@ -1071,6 +1109,143 @@ private slots:
             {"id", 901}, {"cateId", 9}, {"type", 1}, {"stickerUrl", "http://example.com/901.png"}}});
         QCOMPARE(catsSpy.count(), 0);
         QSettings().remove("stickers/recent/u-sticker-backfill");
+    }
+
+    void testVoiceCallHostFallsBackOnlyWithoutMapEntry() {
+        ZaloClient client;
+        ZaloSession& session = *client.apiClient()->session();
+        session.setLoginInfoForTesting(QJsonObject{{"zpw_service_map_v3", QJsonObject{
+            {"chat", QJsonArray{"https://chat.example"}}}}});
+        QCOMPARE(session.serviceUrls("voice_call"), QStringList{"https://voicecall-wpa.zaloapp.com"});
+        session.setLoginInfoForTesting(QJsonObject{{"zpw_service_map_v3", QJsonObject{
+            {"voice_call", QJsonArray{"https://call-one.example", "https://call-two.example"}}}}});
+        QCOMPARE(session.serviceUrls("voice_call"), (QStringList{"https://call-one.example", "https://call-two.example"}));
+    }
+
+    void testCallStartIsNotSentAgainAfterLostReply() {
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+        int starts = 0;
+        int rings = 0;
+        connect(&server, &QTcpServer::newConnection, this, [&server, &starts, &rings]() {
+            while (QTcpSocket* socket = server.nextPendingConnection()) {
+                connect(socket, &QTcpSocket::readyRead, socket, [socket, &starts, &rings]() {
+                    const QByteArray request = socket->readAll();
+                    if (request.contains("/api/voicecall/requestcall?")) ++starts;
+                    if (request.contains("/api/voicecall/ringring?")) ++rings;
+                    socket->abort();
+                });
+                connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+            }
+        });
+        ZaloClient client;
+        ZaloSession* session = client.apiClient()->session();
+        session->setLoginInfoForTesting(QJsonObject{
+            {"uid", "u-me"},
+            {"zpw_enk", QString::fromLatin1(QByteArray(32, 'A').toBase64())},
+            {"zpw_service_map_v3", QJsonObject{{"voice_call", QJsonArray{
+                QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort())}}}}});
+        int failed = 0;
+        const auto done = [&failed](bool ok, const QJsonValue&, const QString&, int) {
+            if (!ok) ++failed;
+        };
+        session->apiGet(QStringLiteral("voice_call"), QStringLiteral("/api/voicecall/requestcall"), QJsonObject{{"callId", 1}}, done);
+        QTRY_COMPARE(failed, 1);
+        session->apiGet(QStringLiteral("voice_call"), QStringLiteral("/api/voicecall/ringring"), QJsonObject{{"callId", 1}}, done);
+        QTRY_COMPARE(failed, 2);
+        QVERIFY(starts > 0);
+        QVERIFY2(rings > starts, qPrintable(QStringLiteral("%1 %2").arg(rings).arg(starts)));
+    }
+
+    void testOwnStatusStaysSilentUntilSharingIsKnownToBeOn() {
+        OwnStatusFixture f;
+        f.presence()->updateOwnStatus();
+        f.presence()->keepOwnStatusForTesting();
+        f.client().setWindowViewing(false);
+        f.client().setWindowViewing(true);
+        f.client().setWindowVisible(false);
+        f.client().setWindowVisible(true);
+        f.loadSetting(0);
+        f.presence()->finishOwnStatus(200);
+        QTest::qWait(200);
+        QCOMPARE(f.sent(), QStringList());
+        QCOMPARE(f.presence()->ownStatusIntervalForTesting(), 0);
+
+        f.loadSetting(1);
+        QTRY_COMPARE(f.sent(), QStringList{"ping 2"});
+        QCOMPARE(f.presence()->ownStatusIntervalForTesting(), 60000);
+        f.presence()->keepOwnStatusForTesting();
+        QTRY_COMPARE(f.sent(), (QStringList{"ping 2", "ping 1"}));
+
+        f.client().serverSettings()->setServerSetting(QStringLiteral("show_online_status"), 0);
+        QTRY_COMPARE(f.sent(), (QStringList{"ping 2", "ping 1", "deactive 0"}));
+        QCOMPARE(f.presence()->ownStatusIntervalForTesting(), 0);
+    }
+
+    void testOwnStatusFollowsTheWindow() {
+        OwnStatusFixture f;
+        f.client().apiClient()->session()->setServerSettingsForTesting(QJsonObject{{"features", QJsonObject{
+            {"online_configs", QJsonObject{{"update_action_interval", 90000}}}}}});
+        f.loadSetting(1);
+        QTRY_COMPARE(f.sent(), QStringList{"ping 2"});
+        QCOMPARE(f.presence()->ownStatusIntervalForTesting(), 90000);
+
+        f.client().setWindowViewing(false);
+        QCOMPARE(f.presence()->ownStatusIntervalForTesting(), 0);
+        f.client().setWindowViewing(true);
+        QCOMPARE(f.presence()->ownStatusIntervalForTesting(), 90000);
+        QTest::qWait(200);
+        QCOMPARE(f.sent(), QStringList{"ping 2"});
+
+        f.client().setWindowViewing(false);
+        f.client().setWindowVisible(false);
+        QTRY_COMPARE(f.sent(), (QStringList{"ping 2", "deactive 0"}));
+        QCOMPARE(f.presence()->ownStatusIntervalForTesting(), 0);
+        f.presence()->keepOwnStatusForTesting();
+        f.presence()->updateOwnStatus();
+        QTest::qWait(200);
+        QCOMPARE(f.sent().size(), 2);
+
+        f.client().setWindowVisible(true);
+        f.client().setWindowViewing(true);
+        QTRY_COMPARE(f.sent(), (QStringList{"ping 2", "deactive 0", "ping 2"}));
+    }
+
+    void testOwnStatusEndsOnLockLogoutAndQuit() {
+        {
+            OwnStatusFixture f;
+            AppLock* lock = f.client().appLock();
+            QVERIFY(lock->setPasscode(QString(), QStringLiteral("4321")));
+            const auto cleanup = qScopeGuard([lock]() { lock->removePasscode(QStringLiteral("4321")); });
+            f.loadSetting(1);
+            QTRY_COMPARE(f.sent(), QStringList{"ping 2"});
+            lock->lock();
+            QTRY_COMPARE(f.sent(), (QStringList{"ping 2", "deactive 0"}));
+            QCOMPARE(f.presence()->ownStatusIntervalForTesting(), 0);
+            QVERIFY(lock->unlock(QStringLiteral("4321")));
+            QTRY_COMPARE(f.sent(), (QStringList{"ping 2", "deactive 0", "ping 2"}));
+        }
+        {
+            OwnStatusFixture f;
+            f.loadSetting(1);
+            QTRY_COMPARE(f.sent(), QStringList{"ping 2"});
+            f.client().logout();
+            QTRY_COMPARE(f.sent(), (QStringList{"ping 2", "deactive 0"}));
+            QCOMPARE(f.presence()->ownStatusIntervalForTesting(), 0);
+        }
+        {
+            OwnStatusFixture f;
+            f.loadSetting(1);
+            QTRY_COMPARE(f.sent(), QStringList{"ping 2"});
+            f.client().setWindowVisible(false);
+            QElapsedTimer waited;
+            waited.start();
+            f.presence()->finishOwnStatus(5000);
+            QCOMPARE(f.sent(), (QStringList{"ping 2", "deactive 0"}));
+            QVERIFY(waited.elapsed() < 5000);
+            f.presence()->finishOwnStatus(5000);
+            QCOMPARE(f.sent().size(), 2);
+        }
     }
 
     void testBoardServiceHost() {

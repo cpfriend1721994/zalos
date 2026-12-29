@@ -88,7 +88,7 @@ public:
                                  const QString& myPlainUid, const QString& myNoisedUid, int* skipped = nullptr,
                                  int startRow = 0, int maxRows = -1, QHash<QString, int>* reasons = nullptr,
                                  bool v2Rows = false);
-    enum class Wait { None, FirstConfirm, Confirm, PhoneBackup, Download, FirstBatch, BatchIdle, SessionInfo };
+    enum class Wait { None, FirstConfirm, Confirm, PhoneBackup, Download, FirstBatch, BatchIdle, SessionInfo, Link };
     static int waitMs(Wait wait);
     static Wait v2RequestWait(const QString& type);
     static int confirmWaitAfterV2SignalMs(int elapsedMs);
@@ -128,6 +128,7 @@ public:
     static bool v2BatchSeen(int indexedBatches, int batchUrls);
     void onV2RequestAcked(int err);
     void onV2RequestSent();
+    void onRealtimeStateChanged(bool connected);
     void beginV2MessageSessionForTesting(int conversations, int sessionStart, int retries);
     void beginV2ImportForTesting(const QVector<V2::ParsedSyncV2Conversation>& convs, const V2::SessionRecord& session,
                                  const QString& ownGlobalId, const QString& ownUid,
@@ -174,6 +175,13 @@ private:
     void startV2Fallback(const QString& why);
     void sendV2SessionRequest(const QString& type, int priority, const QJsonArray& queries, int ussidx,
                               bool firstOfPhase);
+    void dispatchV2Request();
+    void waitForV2Link();
+    void leaveV2LinkWait();
+    void resendV2Request();
+    void failV2LinkWait();
+    void noteV2Answer();
+    void endV2Unacknowledged();
     void releaseV2Sessions(int reason);
     void releaseV2ConversationSession();
     void sendV2ConversationRequest();
@@ -307,6 +315,12 @@ private:
     bool m_v2InFlightDownload{false};
     bool m_v2WakeUpSent{false};
     bool m_v2AwaitingAck{false};
+    QJsonObject m_v2Request;
+    bool m_v2AwaitingLink{false};
+    bool m_v2AckLost{false};
+    bool m_v2Answered{false};
+    int m_v2Resends{0};
+    QString m_v2StatusBeforeLink;
     int m_v2ExpectedBatches{-1};
     int m_v2ConvCursor{0};
     int m_v2UssIdx{0};

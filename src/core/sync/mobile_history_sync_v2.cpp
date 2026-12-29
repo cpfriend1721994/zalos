@@ -229,7 +229,7 @@ void MobileHistorySync::sendV2SessionRequest(const QString& type, int priority, 
     m_v2SeenUrls.clear();
     m_v2DownloadQueue.clear();
 
-    const QJsonObject syncData{
+    m_v2Request = QJsonObject{
         {"syncId", m_v2SyncId},
         {"syncType", 0},
         {"ek", QString::fromLatin1(m_v2Ek.pub.toBase64())},
@@ -246,21 +246,92 @@ void MobileHistorySync::sendV2SessionRequest(const QString& type, int priority, 
         {"ver", 1},
         {"ussidx", ussidx},
     };
+    m_v2AwaitingLink = false;
+    m_v2AckLost = false;
+    m_v2Answered = false;
+    m_v2Resends = 0;
 
-    ++m_generation;
-    armTimeout(v2RequestWait(type));
     m_v2OpenSyncIds.append(m_v2SyncId);
     if (type == QLatin1String("conversation")) m_v2ConversationSyncId = m_v2SyncId;
+    log(QStringLiteral("v2 590 request type=%1 ussidx=%2 queries=%3 sync=%4")
+            .arg(type).arg(ussidx).arg(queries.size()).arg(m_v2SyncId.left(8)));
+    dispatchV2Request();
+}
+
+void MobileHistorySync::dispatchV2Request() {
+    ++m_generation;
+    armTimeout(v2RequestWait(m_v2Request.value("req").toObject().value("type").toString()));
     m_v2AwaitingAck = true;
-    const bool wsSent = m_session->sendSyncV2Request(m_v2SyncId, syncData);
-    log(QStringLiteral("v2 590 sent type=%1 ussidx=%2 queries=%3 sync=%4 ws=%5")
-            .arg(type).arg(ussidx).arg(queries.size()).arg(m_v2SyncId.left(8)).arg(wsSent));
-    if (!wsSent) {
-        fail(L("Chưa kết nối được máy chủ Zalo để gửi yêu cầu đồng bộ. Vui lòng thử lại.",
-               "Not connected to Zalo's servers yet, so the sync request couldn't be sent. Please try again."));
-        m_v2AwaitingAck = false;
+    const bool wsSent = m_session->sendSyncV2Request(m_v2SyncId, m_v2Request);
+    log(QStringLiteral("v2 590 sent sync=%1 ws=%2 resends=%3").arg(m_v2SyncId.left(8)).arg(wsSent).arg(m_v2Resends));
+    if (wsSent) return;
+    m_v2AwaitingAck = false;
+    waitForV2Link();
+}
+
+void MobileHistorySync::waitForV2Link() {
+    if (m_v2Resends >= kMaxV2RequestResends) {
+        failV2LinkWait();
         return;
     }
+    log(QStringLiteral("v2 590 waits for the connection: sync=%1 ack_lost=%2").arg(m_v2SyncId.left(8)).arg(m_v2AckLost));
+    m_v2AwaitingLink = true;
+    armTimeout(Wait::Link);
+    m_v2StatusBeforeLink = m_lastStatus;
+    setState(m_state,
+             L("Mất kết nối tới máy chủ Zalo. Đang chờ kết nối lại để tiếp tục đồng bộ...",
+               "Lost the connection to Zalo. Waiting to reconnect and continue the sync..."),
+             m_lastProgress);
+}
+
+void MobileHistorySync::leaveV2LinkWait() {
+    m_v2AwaitingLink = false;
+    setState(m_state, std::exchange(m_v2StatusBeforeLink, QString()), m_lastProgress);
+}
+
+void MobileHistorySync::resendV2Request() {
+    if (!m_v2Active || !m_v2AwaitingLink || !m_session || !m_session->isRealtimeConnected()) return;
+    ++m_v2Resends;
+    leaveV2LinkWait();
+    dispatchV2Request();
+}
+
+void MobileHistorySync::failV2LinkWait() {
+    m_v2AwaitingLink = false;
+    if (m_v2AckLost) {
+        endV2Unacknowledged();
+        return;
+    }
+    fail(L("Chưa kết nối được máy chủ Zalo để gửi yêu cầu đồng bộ. Vui lòng thử lại.",
+           "Not connected to Zalo's servers yet, so the sync request couldn't be sent. Please try again."));
+}
+
+void MobileHistorySync::noteV2Answer() {
+    m_v2Answered = true;
+    if (!m_v2AwaitingLink) return;
+    log(QStringLiteral("v2 590 answered while waiting for the connection: sync=%1").arg(m_v2SyncId.left(8)));
+    armTimeout(m_v2Phase == V2Phase::Conversation ? Wait::FirstConfirm : Wait::Confirm);
+    leaveV2LinkWait();
+}
+
+void MobileHistorySync::onRealtimeStateChanged(bool connected) {
+    if (!m_v2Active) return;
+    if (m_v2AwaitingAck) {
+        m_v2AwaitingAck = false;
+        if (m_v2Answered) return;
+        m_v2AckLost = true;
+        waitForV2Link();
+    }
+    if (!connected || !m_v2AwaitingLink) return;
+    const quint64 gen = m_generation;
+    QTimer::singleShot(kLinkSettleMs, this, [this, gen]() {
+        if (gen == m_generation) resendV2Request();
+    });
+}
+
+void MobileHistorySync::endV2Unacknowledged() {
+    endV2OnStall(L("Máy chủ Zalo không nhận yêu cầu đồng bộ. Hãy thử lại sau.",
+                   "Zalo's server did not accept the sync request. Try again later."));
 }
 
 void MobileHistorySync::onV2RequestSent() {
@@ -270,8 +341,7 @@ void MobileHistorySync::onV2RequestSent() {
         if (gen != m_generation || !m_v2Active || !m_v2AwaitingAck) return;
         m_v2AwaitingAck = false;
         log(QStringLiteral("v2 590 no ack within %1 ms").arg(v2AckTimeoutMs()));
-        endV2OnStall(L("Máy chủ Zalo không nhận yêu cầu đồng bộ. Hãy thử lại sau.",
-                       "Zalo's server did not accept the sync request. Try again later."));
+        endV2Unacknowledged();
     });
 }
 
@@ -324,6 +394,7 @@ void MobileHistorySync::handleV2Control(const QString& act, const QJsonObject& d
         if (act == QLatin1String("upload_batch") && !m_v2OpenSyncIds.contains(syncId)) m_session->sendSyncV2Release(syncId, 3);
         return;
     }
+    noteV2Answer();
 
     if (act == QLatin1String("transfer_status")) {
         const int status = data.value("status").toVariant().toInt();

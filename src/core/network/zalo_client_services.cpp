@@ -628,6 +628,7 @@ void ZaloClient::wireHistorySync(ZaloSession* session) {
     m_historySync = new Sync::MobileHistorySync(session, this);
     connect(session, &ZaloSession::syncV2RequestAcked, m_historySync, &Sync::MobileHistorySync::onV2RequestAcked);
     connect(session, &ZaloSession::syncV2RequestSent, m_historySync, &Sync::MobileHistorySync::onV2RequestSent);
+    connect(session, &ZaloSession::realtimeStateChanged, m_historySync, &Sync::MobileHistorySync::onRealtimeStateChanged);
     m_historySync->setStoreHooks(
         [this](const QString& key) { return cacheUsable() ? m_offlineStore->metaValue(key) : QString(); },
         [this](const QString& key, const QString& value) {
@@ -963,7 +964,12 @@ void ZaloClient::wirePresence() {
     hooks.displayName = [this](const QString& uid) { return displayNameOf(uid); };
     hooks.blocksTyping = [this]() { return m_settings->blockTyping(); };
     hooks.windowVisible = [this]() { return m_windowVisible; };
+    hooks.windowViewing = [this]() { return m_windowViewing; };
+    hooks.locked = [this]() { return m_appLock->locked(); };
+    hooks.sharesOwnStatus = [this]() { return m_serverSettings->sharesOnlineStatus(); };
     m_presence = registerService(new Presence(std::move(hooks), m_conversationModel, m_contactModel, this));
+    connect(m_serverSettings, &ServerSettings::serverSettingsChanged, m_presence, &Presence::updateOwnStatus);
+    connect(m_appLock, &Platform::AppLock::lockedChanged, m_presence, &Presence::updateOwnStatus);
     connect(m_presence, &Presence::statusChanged, this, &ZaloClient::conversationStatusChanged);
     ZaloSession* session = m_apiClient->session();
     connect(session, &ZaloSession::typingReceived, m_presence, &Presence::handleTyping);

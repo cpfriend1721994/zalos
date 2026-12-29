@@ -675,11 +675,13 @@ void ZaloClient::setWindowVisible(bool visible) {
             m_profileRefreshTimer->stop();
         }
     }
+    m_presence->updateOwnStatus();
 }
 
 void ZaloClient::setWindowViewing(bool viewing) {
     if (m_windowViewing == viewing) return;
     m_windowViewing = viewing;
+    m_presence->updateOwnStatus();
     if (viewing) restoreLastChat();
     if (!viewing || !m_isLoggedIn || m_currentConvId.isEmpty()) return;
     if (m_readState->isMarkedUnread(m_currentConvId)) return;

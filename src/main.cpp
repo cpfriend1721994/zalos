@@ -26,6 +26,7 @@
 #include "core/network/guarded_network_access_manager.h"
 #include "core/network/link_opener.h"
 #include "core/network/message_removal.h"
+#include "core/network/presence.h"
 #include "core/network/update_controller.h"
 #include "core/network/zalo_client.h"
 #include "core/paint/scene_paint.h"
@@ -53,6 +54,7 @@ Q_IMPORT_QML_PLUGIN(ZalosPlugin)
 namespace {
 
 constexpr int kQuitReplyWaitMs = 2000;
+constexpr int kOwnStatusReplyWaitMs = 1000;
 
 void wireTrayController(Zalos::Core::Platform::SystemTrayController* trayController,
                         Zalos::Core::Network::ZaloClient* zaloClient,
@@ -172,6 +174,7 @@ void restartApplication(QQmlApplicationEngine& engine, Zalos::Core::Platform::Si
     endCalls(zaloClient);
     trayController->shutdown();
     zaloClient->removal()->finishPending(kQuitReplyWaitMs);
+    zaloClient->presence()->finishOwnStatus(kOwnStatusReplyWaitMs);
     const QString trustedAppImage = Zalos::Core::Fs::FileUtils::trustedAppImagePath();
     const QString exe = trustedAppImage.isEmpty() ? QCoreApplication::applicationFilePath() : trustedAppImage;
     singleInstance.release();
@@ -442,6 +445,7 @@ int main(int argc, char* argv[]) {
         if (zaloClient->calls()) zaloClient->calls()->shutdown();
         trayController->shutdown();
         zaloClient->removal()->finishPending(kQuitReplyWaitMs);
+        zaloClient->presence()->finishOwnStatus(kOwnStatusReplyWaitMs);
     });
 
     auto restarting = std::make_shared<bool>(false);

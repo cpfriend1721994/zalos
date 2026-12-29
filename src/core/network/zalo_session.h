@@ -275,6 +275,9 @@ public:
     void updateAutoReply(const QString& lang, qint64 id, const QString& content, bool enable,
                          qint64 startTime, qint64 endTime, int scope, const QStringList& uids, Callback cb);
     void deleteAutoReply(const QString& lang, qint64 id, Callback cb);
+    void reportActive(int status, Callback cb);
+    void reportInactive(Callback cb);
+    int activeReportIntervalMs() const;
     void getSettings(Callback cb);
     void updateSetting(const QString& type, int value, Callback cb);
     void fetchHiddenConversations(Callback cb);

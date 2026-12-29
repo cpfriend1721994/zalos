@@ -18,6 +18,8 @@ namespace Zalos::Core::Network {
 namespace {
 
 constexpr int kLogOutTimeoutMs = 4000;
+constexpr int kActiveReportMs = 60000;
+constexpr int kMinActiveReportMs = 10000;
 
 }
 
@@ -186,7 +188,7 @@ bool ZaloSession::syncV2AckOf(const QJsonObject& frame, QString* reqId, int* err
 
 bool ZaloSession::sendSyncV2Request(const QString& syncId, const QJsonObject& syncData) {
     Q_UNUSED(syncId)
-    const bool wsReady = m_ws && m_ws->state() == QAbstractSocket::ConnectedState;
+    const bool wsReady = m_realtimeReady && m_ws && m_ws->state() == QAbstractSocket::ConnectedState;
     if (wsReady) {
         sendWs(590, 0, {{"data", syncData}}, QStringLiteral("reqId"));
     }
@@ -386,6 +388,21 @@ void ZaloSession::updateAutoReply(const QString& lang, qint64 id, const QString&
 
 void ZaloSession::deleteAutoReply(const QString& lang, qint64 id, Callback cb) {
     apiPost("auto_reply", "/api/autoreply/delete", {{"cliLang", lang}, {"id", id}}, std::move(cb));
+}
+
+void ZaloSession::reportActive(int status, Callback cb) {
+    apiGet("profile", "/api/social/profile/ping", {{"status", status}, {"imei", m_imei}}, cb);
+}
+
+void ZaloSession::reportInactive(Callback cb) {
+    apiGet("profile", "/api/social/profile/deactive", {{"status", 0}, {"imei", m_imei}}, cb);
+}
+
+int ZaloSession::activeReportIntervalMs() const {
+    const int configured = jsonInt32(m_serverSettings.value(QStringLiteral("features")).toObject()
+                                         .value(QStringLiteral("online_configs")).toObject()
+                                         .value(QStringLiteral("update_action_interval")));
+    return configured > 0 ? qMax(kMinActiveReportMs, configured) : kActiveReportMs;
 }
 
 void ZaloSession::getSettings(Callback cb) {

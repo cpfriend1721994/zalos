@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QElapsedTimer>
 #include <QHash>
 #include <QSet>
 #include <QString>
@@ -27,6 +28,9 @@ public:
         std::function<QString(const QString& uid)> displayName;
         std::function<bool()> blocksTyping;
         std::function<bool()> windowVisible;
+        std::function<bool()> windowViewing;
+        std::function<bool()> locked;
+        std::function<bool()> sharesOwnStatus;
     };
 
     Presence(Hooks hooks, Models::ConversationModel* conversations, Models::ContactModel* contacts,
@@ -42,6 +46,12 @@ public:
     void refresh();
     void handlePush(const QString& userId, qint64 lastOnline, int online);
 
+    enum class OwnStatus { KeepForeground = 1, EnterForeground = 2 };
+    void updateOwnStatus();
+    void finishOwnStatus(int replyWaitMs);
+    void keepOwnStatusForTesting() { keepOwnStatus(); }
+    int ownStatusIntervalForTesting() const;
+
     void forgetLastOnline() { m_lastOnline = 0; }
     void fetchLastOnline();
     bool lastOnlineHidden() const { return m_lastOnline < 0; }
@@ -55,26 +65,35 @@ public:
 
 signals:
     void statusChanged();
+    void ownStatusSettled();
 
 private:
     static constexpr int kRefreshMs = 45000;
     static constexpr int kTypingSweepMs = 1000;
     static constexpr qint64 kTypingShownMs = 6000;
     static constexpr qint64 kTypingSendGapMs = 4000;
+    static constexpr qint64 kRefocusGapMs = 5000;
 
     void expireTyping();
     void setLastOnline(qint64 value);
+    void reportOwnStatus(OwnStatus status);
+    void keepOwnStatus();
+    void withdrawOwnStatus();
 
     Hooks m_hooks;
     Models::ConversationModel* m_conversations;
     Models::ContactModel* m_contacts;
     QTimer* m_refreshTimer;
     QTimer* m_typingTimer;
+    QTimer* m_ownStatusTimer;
     QSet<QString> m_onlineIds;
     QHash<QString, qint64> m_typingUntil;
     QHash<QString, QString> m_typingUser;
     qint64 m_lastOnline{0};
     qint64 m_lastTypingSent{0};
+    bool m_shownActive{false};
+    int m_withdrawalsInFlight{0};
+    QElapsedTimer m_ownStatusSent;
 };
 
 }

@@ -54,11 +54,13 @@
 #include "core/views/view_list_pool.h"
 #include "core/platform/qr_image_provider.h"
 #include "test_support_loopback.h"
+#include "test_support_ws.h"
 #include <QDirIterator>
 #include <QMessageAuthenticationCode>
 #include <QNetworkInformation>
 #include <QThread>
 #include <QThreadPool>
+#include <QtEndian>
 
 namespace {
 void feedV2BatchesWithoutSessionInfo(Zalos::Core::Sync::MobileHistorySync& sync) {
@@ -240,6 +242,61 @@ private:
 
     QString m_owner;
     std::unique_ptr<ZaloClient> m_client;
+};
+
+QByteArray realtimeFrame(quint16 cmd, char subCmd, const QJsonObject& body) {
+    QByteArray header(4, '\0');
+    header[0] = 1;
+    qToLittleEndian<quint16>(cmd, header.data() + 1);
+    header[3] = subCmd;
+    return header + QJsonDocument(body).toJson(QJsonDocument::Compact);
+}
+
+class V2LinkFixture {
+public:
+    V2LinkFixture()
+        : m_peer([](TestSupport::Ws::RawWsPeer& peer, const QByteArray& request) {
+              peer.write(TestSupport::Ws::acceptResponse(request)
+                         + TestSupport::Ws::serverFrame(0x82, realtimeFrame(1, 1, {{"key", "a2V5"}})));
+          }) {
+        session()->setLoginInfoForTesting(QJsonObject{
+            {"uid", "u-link-me"}, {"zpw_ws", QJsonArray{m_peer.url(QStringLiteral("/")).toString()}}});
+        sync()->setLanguage(QStringLiteral("en"));
+        QObject::connect(sync(), &Zalos::Core::Sync::MobileHistorySync::stateChanged, &m_context,
+                         [this](int, const QString& status) { m_status = status; });
+    }
+
+    ZaloSession* session() const { return m_client.apiClient()->session(); }
+    Zalos::Core::Sync::MobileHistorySync* sync() const { return m_client.historySyncForTesting(); }
+    QString status() const { return m_status; }
+    void connectRealtime() { session()->connectRealtime(); }
+    void dropRealtime() { m_peer.dropClient(); }
+
+    void requestSession(int conversationsDone) {
+        sync()->beginV2MessageSessionForTesting(6, conversationsDone, 0);
+        sync()->armTimeoutForTesting(Zalos::Core::Sync::MobileHistorySync::Wait::FirstBatch);
+        sync()->expireTimeoutForTesting();
+    }
+
+    QList<QJsonObject> requests() const {
+        QList<QJsonObject> out;
+        for (const auto& frame : m_peer.frames()) {
+            if (frame.payload.size() < 4 || qFromLittleEndian<quint16>(frame.payload.constData() + 1) != 590) continue;
+            out.append(QJsonDocument::fromJson(frame.payload.mid(4)).object());
+        }
+        return out;
+    }
+
+    void acknowledge(int err) {
+        session()->injectWsBinaryForTesting(realtimeFrame(
+            590, 0, {{"data", QJsonObject{{"reqId", requests().last().value("reqId")}, {"err", err}}}}));
+    }
+
+private:
+    QObject m_context;
+    QString m_status;
+    TestSupport::Ws::RawWsPeer m_peer;
+    ZaloClient m_client;
 };
 }
 
@@ -1730,6 +1787,117 @@ private slots:
         const QDir work(QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath(QStringLiteral("sync")));
         QDirIterator leftovers(work.path(), {QStringLiteral("v2-*.bin")}, QDir::Files, QDirIterator::Subdirectories);
         QVERIFY2(!leftovers.hasNext(), qPrintable(leftovers.next()));
+    }
+
+    void testPhoneSyncV2RequestSurvivesConnectionLoss() {
+        using MHS = Zalos::Core::Sync::MobileHistorySync;
+        V2LinkFixture link;
+        link.connectRealtime();
+        QTRY_VERIFY(link.session()->isRealtimeConnected());
+        link.requestSession(2);
+        QTRY_COMPARE(link.requests().size(), 1);
+
+        link.dropRealtime();
+        QTRY_VERIFY(link.status().contains(QStringLiteral("Waiting to reconnect")));
+        QCOMPARE(link.sync()->state(), int(MHS::PhonePreparing));
+        QCOMPARE(link.sync()->pendingWaitForTesting(), MHS::Wait::Link);
+        const int linkWaitMs = link.sync()->pendingWaitRemainingMsForTesting();
+        QVERIFY2(linkWaitMs > 0 && linkWaitMs <= 2 * 60 * 1000 + 1000, qPrintable(QString::number(linkWaitMs)));
+
+        link.connectRealtime();
+        QTRY_COMPARE(link.requests().size(), 2);
+        QCOMPARE(link.requests().at(1).value("data"), link.requests().at(0).value("data"));
+        QVERIFY(!link.status().contains(QStringLiteral("Waiting to reconnect")));
+        QCOMPARE(link.sync()->pendingWaitForTesting(), MHS::Wait::Confirm);
+        QCOMPARE(link.sync()->v2SessionRetriesForTesting(), 1);
+
+        link.acknowledge(0);
+        QTest::qWait(400);
+        QCOMPARE(link.requests().size(), 2);
+        QCOMPARE(link.sync()->state(), int(MHS::PhonePreparing));
+    }
+
+    void testPhoneSyncV2RequestWaitsForFirstConnection() {
+        using MHS = Zalos::Core::Sync::MobileHistorySync;
+        {
+            V2LinkFixture link;
+            link.requestSession(0);
+            QVERIFY2(link.status().contains(QStringLiteral("Waiting to reconnect")), qPrintable(link.status()));
+            QVERIFY(link.sync()->state() != int(MHS::Failed));
+            link.connectRealtime();
+            QTRY_COMPARE(link.requests().size(), 1);
+        }
+        {
+            V2LinkFixture link;
+            link.requestSession(0);
+            link.sync()->expireTimeoutForTesting();
+            QCOMPARE(link.sync()->state(), int(MHS::Failed));
+            QVERIFY2(link.status().contains(QStringLiteral("Not connected to Zalo's servers yet")), qPrintable(link.status()));
+        }
+        {
+            V2LinkFixture link;
+            link.requestSession(0);
+            QVERIFY(link.sync()->state() != int(MHS::Failed));
+            link.sync()->cancel();
+            QCOMPARE(link.sync()->state(), int(MHS::Idle));
+            link.connectRealtime();
+            QTRY_VERIFY(link.session()->isRealtimeConnected());
+            QTest::qWait(500);
+            QCOMPARE(link.requests().size(), 0);
+        }
+    }
+
+    void testPhoneSyncV2RequestResendsAreLimited() {
+        using MHS = Zalos::Core::Sync::MobileHistorySync;
+        V2LinkFixture link;
+        link.connectRealtime();
+        QTRY_VERIFY(link.session()->isRealtimeConnected());
+        link.requestSession(2);
+        for (int sent = 1; sent <= 3; ++sent) {
+            QTRY_COMPARE(link.requests().size(), sent);
+            QVERIFY(link.sync()->state() != int(MHS::Done));
+            link.dropRealtime();
+            QTRY_VERIFY(!link.session()->isRealtimeConnected());
+            if (sent < 3) link.connectRealtime();
+        }
+        QTRY_COMPARE(link.sync()->state(), int(MHS::Done));
+        QVERIFY2(link.status().contains(QStringLiteral("2 of 6 conversations")), qPrintable(link.status()));
+    }
+
+    void testPhoneSyncV2RequestIsNotRepeatedOnceAnswered() {
+        using MHS = Zalos::Core::Sync::MobileHistorySync;
+        {
+            V2LinkFixture link;
+            link.connectRealtime();
+            QTRY_VERIFY(link.session()->isRealtimeConnected());
+            link.requestSession(2);
+            QTRY_COMPARE(link.requests().size(), 1);
+            const QString syncId = link.requests().at(0).value("data").toObject().value("syncId").toString();
+            link.dropRealtime();
+            QTRY_VERIFY(link.status().contains(QStringLiteral("Waiting to reconnect")));
+            link.sync()->handleControl({{"act_type", "transfer_sync2"}, {"act", "transfer_status"},
+                                        {"data", QJsonObject{{"syncId", syncId}, {"status", 5}}}});
+            QCOMPARE(link.sync()->pendingWaitForTesting(), MHS::Wait::FirstBatch);
+            link.connectRealtime();
+            QTRY_VERIFY(link.session()->isRealtimeConnected());
+            QTest::qWait(500);
+            QCOMPARE(link.requests().size(), 1);
+        }
+        {
+            V2LinkFixture link;
+            link.connectRealtime();
+            QTRY_VERIFY(link.session()->isRealtimeConnected());
+            link.requestSession(2);
+            QTRY_COMPARE(link.requests().size(), 1);
+            link.acknowledge(4);
+            QTRY_COMPARE(link.sync()->state(), int(MHS::Done));
+            link.dropRealtime();
+            QTRY_VERIFY(!link.session()->isRealtimeConnected());
+            link.connectRealtime();
+            QTRY_VERIFY(link.session()->isRealtimeConnected());
+            QTest::qWait(500);
+            QCOMPARE(link.requests().size(), 1);
+        }
     }
 
     void testPhoneSyncV2RetriesSessionWithoutInfoBatch() {

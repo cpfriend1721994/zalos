@@ -38,7 +38,7 @@ MobileHistorySync::~MobileHistorySync() {
 
 void MobileHistorySync::armTimeout(Wait wait) {
     const bool confirmWait = wait == Wait::FirstConfirm || wait == Wait::Confirm;
-    if (m_v2Active && m_state == WaitingConfirm && !confirmWait && wait != Wait::Download) {
+    if (m_v2Active && m_state == WaitingConfirm && !confirmWait && wait != Wait::Download && wait != Wait::Link) {
         if (m_timeout.isActive() && (m_wait == Wait::FirstConfirm || m_wait == Wait::Confirm)) return;
         wait = m_v2Phase == V2Phase::Conversation ? Wait::FirstConfirm : Wait::Confirm;
     }
@@ -71,6 +71,7 @@ int MobileHistorySync::waitMs(Wait wait) {
     case Wait::FirstBatch:
     case Wait::SessionInfo: return kFirstBatchMs;
     case Wait::BatchIdle: return kBatchIdleMs;
+    case Wait::Link: return kLinkWaitMs;
     case Wait::None: break;
     }
     return 0;
@@ -92,7 +93,8 @@ void MobileHistorySync::onTimeout() {
         return;
     }
     const Wait expired = std::exchange(m_wait, Wait::None);
-    const bool askingUser = m_state == WaitingConfirm && expired != Wait::Download && expired != Wait::FirstConfirm;
+    const bool askingUser = m_state == WaitingConfirm && expired != Wait::Download && expired != Wait::FirstConfirm
+        && expired != Wait::Link;
     const Wait wait = askingUser ? Wait::Confirm : expired;
     switch (wait) {
     case Wait::FirstBatch:
@@ -166,6 +168,9 @@ void MobileHistorySync::onTimeout() {
         if (m_download) m_download->abort();
         endV2OnStall(L("Mạng bị gián đoạn quá lâu khi nhận tin nhắn từ điện thoại. Hãy kiểm tra kết nối rồi bấm Đồng bộ lại.",
                        "The network was down too long while receiving messages from the phone. Check your connection and choose Sync again."));
+        return;
+    case Wait::Link:
+        if (m_v2Active) failV2LinkWait();
         return;
     case Wait::SessionInfo:
     case Wait::None:
@@ -270,6 +275,13 @@ void MobileHistorySync::resetV2State() {
     m_v2SawLastBatch = false;
     m_v2InFlightDownload = false;
     m_v2WakeUpSent = false;
+    m_v2AwaitingAck = false;
+    m_v2Request = {};
+    m_v2AwaitingLink = false;
+    m_v2AckLost = false;
+    m_v2Answered = false;
+    m_v2Resends = 0;
+    m_v2StatusBeforeLink.clear();
     m_v2ExpectedBatches = -1;
     m_v2SeenBatchIdxs.clear();
     m_v2SeenUrls.clear();

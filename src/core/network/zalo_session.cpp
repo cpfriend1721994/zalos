@@ -534,6 +534,9 @@ QStringList ZaloSession::serviceUrls(const QString& service) const {
     if (urls.isEmpty() && service == QLatin1String("aext")) {
         urls = QJsonArray{QStringLiteral("https://aextra-wpa.chat.zalo.me")};
     }
+    if (urls.isEmpty() && service == QLatin1String("voice_call")) {
+        urls = QJsonArray{QStringLiteral("https://voicecall-wpa.zaloapp.com")};
+    }
     QStringList out;
     for (const QJsonValue& v : urls) {
         const QString url = v.toString();
@@ -675,7 +678,9 @@ void ZaloSession::sendApi(const QString& service, const QString& path, bool post
             || netError == QNetworkReply::HostNotFoundError
             || netError == QNetworkReply::ProxyConnectionRefusedError
             || netError == QNetworkReply::TemporaryNetworkFailureError;
-        const bool mayHaveLanded = post && status == 0 && netError != QNetworkReply::NoError && !connectPhase;
+        const bool startsCall = service == QLatin1String("voice_call")
+            && (path.endsWith(QLatin1String("/requestcall")) || path.endsWith(QLatin1String("/request")));
+        const bool mayHaveLanded = (post || startsCall) && status == 0 && netError != QNetworkReply::NoError && !connectPhase;
         if ((reply->error() != QNetworkReply::NoError || status == 404 || status == 429)
             && transient && !mayHaveLanded && attempt + 1 < maxAttempts) {
             reply->deleteLater();

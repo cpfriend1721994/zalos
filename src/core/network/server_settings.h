@@ -27,6 +27,7 @@ public:
     ServerSettings(const ServiceHooks& hooks, Models::ConversationModel* conversations, QObject* parent = nullptr);
 
     bool showOnlineStatus() const { return isOn("show_online_status"); }
+    bool sharesOnlineStatus() const { return valueOf("show_online_status", 0) != 0; }
     bool displaySeenStatus() const { return isOn("display_seen_status"); }
     bool displayOnRecommendFriend() const { return isOn("display_on_recommend_friend"); }
     bool addFriendViaPhone() const { return isOn("add_friend_via_phone"); }

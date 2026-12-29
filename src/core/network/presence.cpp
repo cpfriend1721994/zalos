@@ -7,6 +7,7 @@
 #include "zalo_session.h"
 
 #include <QDateTime>
+#include <QEventLoop>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QStringList>
@@ -18,14 +19,16 @@ namespace Zalos::Core::Network {
 
 Presence::Presence(Hooks hooks, Models::ConversationModel* conversations, Models::ContactModel* contacts, QObject* parent)
     : SessionService(hooks, parent), m_hooks(std::move(hooks)), m_conversations(conversations), m_contacts(contacts),
-      m_refreshTimer(new QTimer(this)), m_typingTimer(new QTimer(this)) {
+      m_refreshTimer(new QTimer(this)), m_typingTimer(new QTimer(this)), m_ownStatusTimer(new QTimer(this)) {
     m_refreshTimer->setInterval(kRefreshMs);
     connect(m_refreshTimer, &QTimer::timeout, this, &Presence::refresh);
     m_typingTimer->setInterval(kTypingSweepMs);
     connect(m_typingTimer, &QTimer::timeout, this, &Presence::expireTyping);
+    connect(m_ownStatusTimer, &QTimer::timeout, this, &Presence::keepOwnStatus);
 }
 
 void Presence::reset() {
+    withdrawOwnStatus();
     dropPendingReplies();
     m_refreshTimer->stop();
     m_typingTimer->stop();
@@ -43,6 +46,57 @@ void Presence::resume() {
 
 void Presence::pause() {
     m_refreshTimer->stop();
+}
+
+void Presence::updateOwnStatus() {
+    if (!session() || !m_hooks.sharesOwnStatus() || !m_hooks.windowVisible() || m_hooks.locked()) {
+        withdrawOwnStatus();
+        return;
+    }
+    if (!m_hooks.windowViewing()) {
+        m_ownStatusTimer->stop();
+        return;
+    }
+    if (m_ownStatusTimer->isActive()) return;
+    if (!m_shownActive || !m_ownStatusSent.isValid() || m_ownStatusSent.elapsed() >= kRefocusGapMs) {
+        reportOwnStatus(OwnStatus::EnterForeground);
+    }
+    m_ownStatusTimer->start(session()->activeReportIntervalMs());
+}
+
+void Presence::keepOwnStatus() {
+    if (m_ownStatusTimer->isActive()) reportOwnStatus(OwnStatus::KeepForeground);
+}
+
+void Presence::reportOwnStatus(OwnStatus status) {
+    ZaloSession* s = session();
+    if (!s) return;
+    m_shownActive = true;
+    m_ownStatusSent.start();
+    s->reportActive(static_cast<int>(status), [](bool, const QJsonValue&, const QString&, int) {});
+}
+
+void Presence::withdrawOwnStatus() {
+    m_ownStatusTimer->stop();
+    ZaloSession* s = session();
+    if (!std::exchange(m_shownActive, false) || !s) return;
+    ++m_withdrawalsInFlight;
+    s->reportInactive([self = QPointer<Presence>(this)](bool, const QJsonValue&, const QString&, int) {
+        if (self && --self->m_withdrawalsInFlight == 0) emit self->ownStatusSettled();
+    });
+}
+
+void Presence::finishOwnStatus(int replyWaitMs) {
+    withdrawOwnStatus();
+    if (m_withdrawalsInFlight == 0) return;
+    QEventLoop loop;
+    connect(this, &Presence::ownStatusSettled, &loop, &QEventLoop::quit);
+    QTimer::singleShot(replyWaitMs, &loop, &QEventLoop::quit);
+    loop.exec(QEventLoop::ExcludeUserInputEvents);
+}
+
+int Presence::ownStatusIntervalForTesting() const {
+    return m_ownStatusTimer->isActive() ? m_ownStatusTimer->interval() : 0;
 }
 
 void Presence::trimMemory() {
