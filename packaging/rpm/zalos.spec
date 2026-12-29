@@ -103,6 +103,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 - Download files and pictures that Zalo moved to new servers.
 - Show leaving a group as leaving, and keep formatting when sending text with one picture.
 - Keep the camera connection when screen sharing stops in a group call.
+- Convert voice messages to text and announce group reminders when they are due.
+- Resume interrupted downloads and phone sync after a dropped connection.
+- Skip alerts for messages already read on the phone, and report the own online status.
 
 * Sun Dec 27 2026 Zalos Team <dev@zalos.local> - 1.8.0-1
 - Major startup memory and bundle size reductions (lazy Kerberos shim, ICF, removed Qt6::QuickTemplates2).

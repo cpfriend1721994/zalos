@@ -48,6 +48,9 @@
         <p>Files and pictures on Zalo's new servers download again.</p>
         <p>Leaving a group yourself is no longer shown as being removed, and formatting is kept when you send text with one picture.</p>
         <p>Your camera is no longer cut off when you stop sharing your screen in a group call.</p>
+        <p>Voice messages can be turned into text, and group reminders are announced when they are due.</p>
+        <p>Interrupted downloads continue where they stopped, and syncing from your phone survives a dropped connection.</p>
+        <p>Messages you already read on your phone no longer alert after a reconnect, and your online status follows Zalos.</p>
       </description>
     </release>
     <release version="1.8.0" date="2026-12-27">

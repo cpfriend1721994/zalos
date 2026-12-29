@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.8.1] - 2026-12-29
 
+### Added
+
+- **Read a Voice Message as Text:** press the text button on a voice message, or right-click it and choose "Chuyển thành văn bản", and Zalo turns it into text shown under the message. You can copy the text or hide it again.
+- **Group Reminders When They Are Due:** when a reminder in a group comes due, or is 30 minutes or 1 day away, Zalos now shows a notice in the chat and a notification.
+
+### Changed
+
+- **Downloads Continue Where They Stopped:** when the connection drops while a file is downloading, Zalos picks up from the part it already has instead of starting over. If the server can't do that, or the file has changed, it downloads the whole file again.
+- **Your Online Status Follows Zalos:** friends see you online while Zalos is open on your screen, and no longer once you hide it, lock the screen or quit. This follows the online status setting of your Zalo account.
+
 ### Fixed
 
 - **Signing In With the QR Code Works Again:** in 1.8.0, after you confirmed the sign-in on your phone, Zalos stayed on "Đã xác nhận trên điện thoại. Đang đăng nhập..." and never opened your chats. It now signs in as before (#106, #107, thanks @zitsmez).
@@ -17,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Leaving a Group Says So:** after you leave a group yourself, in Zalos or on your phone, the chat now says "Bạn đã rời nhóm" instead of saying you were removed.
 - **Formatting Kept When Sending One Picture:** bold, colors and other formatting were lost when you sent text together with a single picture. The text is now sent as its own message, followed by the picture.
 - **Camera After Sharing Your Screen in a Group Call:** when you stop sharing your screen, Zalos no longer tells the server to close your media connection, which could stop others from seeing your camera.
+- **No Alerts for Messages You Already Read:** after Zalos reconnects, messages that you already read on your phone no longer show a notification or play a sound.
+- **Syncing From Your Phone Survives a Dropped Connection:** if the connection drops while Zalos is asking your phone for messages, it now waits for the connection and asks again instead of stopping.
+- **Calls When Zalo Doesn't Send a Call Server:** Zalos now uses Zalo's standard call address when the server list is missing one, instead of failing to call.
 
 ## [1.8.0] - 2026-12-28
 
