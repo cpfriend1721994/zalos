@@ -379,6 +379,56 @@ private slots:
         QVERIFY(sess->queueCursorForTesting(603, 1).isNull());
     }
 
+    void testReplayedMessagesAreMarked() {
+        TestSupport::Ws::RawWsPeer peer([](TestSupport::Ws::RawWsPeer& p, const QByteArray& request) {
+            p.write(TestSupport::Ws::acceptResponse(request));
+        });
+        QVERIFY(peer.listening());
+        QNetworkAccessManager nam;
+        SessionCookieJar jar;
+        ZaloSession session(&nam, &jar);
+        session.setLoginInfoForTesting(QJsonObject{{"uid", "u-replay-me"}, {"zpw_ws", QJsonArray{peer.url(QStringLiteral("/")).toString()}}});
+        QStringList seen;
+        connect(&session, &ZaloSession::messagesReceived, &session, [&seen](const QJsonArray& m, bool isGroup, bool, bool replayed) {
+            seen << m.first().toObject().value("msgId").toString() + (isGroup ? "g" : "u") + (replayed ? "1" : "0");
+        });
+        const auto frame = [](int cmd, int subCmd, const QJsonObject& outer) {
+            QByteArray header(4, '\0');
+            header[0] = 1;
+            qToLittleEndian<quint16>(quint16(cmd), header.data() + 1);
+            header[3] = char(subCmd);
+            return header + QJsonDocument(outer).toJson(QJsonDocument::Compact);
+        };
+        const auto text = [](const QJsonObject& data) { return QString::fromUtf8(QJsonDocument(data).toJson(QJsonDocument::Compact)); };
+        const auto put = [&](int cmd, const char* key, const char* id, bool more = false) {
+            QJsonObject data{{key, QJsonArray{QJsonObject{{"msgId", id}, {"msgType", "webchat"}}}}};
+            if (more) {
+                data.insert("more", 1);
+                data.insert("lastActionId", "800");
+            }
+            session.injectWsBinaryForTesting(frame(cmd, 0, {{"encrypt", 0}, {"data", text({{"data", data}})}}));
+        };
+
+        AppSettings::setQueueCursorsJson(QStringLiteral("u-replay-me"), QStringLiteral("{\"501_0\":\"700\",\"521_0\":\"700\"}"));
+        session.connectRealtime();
+        QTRY_VERIFY(peer.clientConnected());
+        QTRY_VERIFY(!peer.lastRequest().isEmpty());
+        QTest::qWait(30);
+        const QJsonObject queues{{"data", QJsonObject{{"qCmds", QJsonArray{QJsonObject{{"cmd", 501}, {"subCmd", 0}},
+                                                                          QJsonObject{{"cmd", 521}, {"subCmd", 0}}}}}}};
+        session.injectWsBinaryForTesting(frame(1, 1, {{"key", "fixture-key"}, {"encrypt", 0}, {"data", text(queues)}}));
+
+        put(501, "msgs", "1", true);
+        put(501, "msgs", "2");
+        put(501, "msgs", "3");
+        put(521, "groupMsgs", "4");
+        put(521, "groupMsgs", "5");
+        put(513, "msgs", "6");
+        put(570, "msgs", "7");
+        QTRY_COMPARE(seen.size(), 7);
+        QCOMPARE(seen, (QStringList{"1u1", "2u1", "3u0", "4g1", "5g0", "6u1", "7u0"}));
+    }
+
     void testRealtimeFramesReachTheRightListeners() {
         QStringList log;
         auto json = [](const QJsonValue& v) {
@@ -399,7 +449,7 @@ private slots:
         };
         on(&ZaloSession::realtimeStateChanged, [&](bool up) { return "state " + flag(up); });
         on(&ZaloSession::realtimeReplaced, [] { return QStringLiteral("replaced"); });
-        on(&ZaloSession::messagesReceived, [&](const QJsonArray& m, bool g, bool old) { return "messages " + flag(g) + flag(old) + " " + json(m); });
+        on(&ZaloSession::messagesReceived, [&](const QJsonArray& m, bool g, bool old, bool) { return "messages " + flag(g) + flag(old) + " " + json(m); });
         on(&ZaloSession::reactionsReceived, [&](const QJsonArray& r, bool g, bool live) { return "reactions " + flag(g) + flag(live) + " " + json(r); });
         on(&ZaloSession::typingReceived, [&](const QString& t, const QString& u, bool g) { return "typing " + t + " " + u + " " + flag(g); });
         on(&ZaloSession::seenReceived, [&](const QString& t, const QString& m, const QString& u, bool g) { return "seen " + t + " " + m + " " + u + " " + flag(g); });

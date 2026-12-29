@@ -106,7 +106,7 @@ class AppPreferences; class BankAccounts; class FileTransfers; class FriendReque
 class SessionService; class GroupAdmin; class LabelManager; class StickerStore; class PinBoard; class HiddenChats;
 class BusinessTools; class BankDirectory; class MessageTranslator; class VoiceTranscriber; class UpdateController;
 class BankCards; class ConversationActions; class Presence; class ServerSettings;
-class PeopleFinder; class BlockedUsers; class ReadState; class ReactionBoard; class MessageRemoval;
+class PeopleFinder; class BlockedUsers; class ReadState; class HeldNotices; struct HeldNotice; class ReactionBoard; class MessageRemoval;
 class SharedMedia; class UserProfile; class QrLogin; class LinkOpener; class ComposerSuggestions;
 class ZaloSession;
 struct ServiceHooks;
@@ -496,6 +496,7 @@ public:
     void setHiddenThreadsForTesting(const QSet<QString>& ids);
     void setHiddenPinHashForTesting(const QString& hash);
     void handleGroupControlForTesting(const QString& act, const QJsonObject& data) { handleGroupControl(act, data); }
+    void setReminderWaitForTesting(int ms) { m_reminderWaitMs = ms; }
     void reloadReadOnlyForTesting() { loadReadOnlyThreads(); }
     void setFriendsForTesting(const QSet<QString>& ids) { m_friendIds = ids; m_friendsKnown = true; syncFriendContext(); }
     QString friendlyErrorForTesting(const QString& error, int code) const { return friendlyError(error, code); }
@@ -513,6 +514,7 @@ public:
         handleSyncControl(actType, act, data, replayed);
     }
     Platform::DesktopNotifications* notificationsForTesting() const { return m_notifications; }
+    HeldNotices* heldNoticesForTesting() const { return m_heldNotices; }
     void reloadDraftsForTesting() { loadDrafts(); }
     void resolveUnknownUsersForTesting() { resolveUnknownUsers(); }
     Sync::MobileHistorySync* historySyncForTesting() const { return m_historySync; }
@@ -821,7 +823,10 @@ private:
     void loadAccountData(bool silent = false);
     void preloadRecentThreads();
     void handleSyncControl(const QString& actType, const QString& act, const QJsonValue& data, bool replayed);
-    void handleGroupControl(const QString& act, const QJsonObject& data);
+    void handleGroupControl(const QString& act, const QJsonObject& data, bool replayed = false);
+    void handleReminderDue(const QString& groupId, const QJsonObject& data, bool replayed);
+    void postReminderNotice(const QString& groupId, const QString& reminderId, const QString& text, qint64 at, bool alert);
+    bool noteReminderCard(const QString& groupId, const Models::MessageItem& item);
     void markThreadReadOnly(const QString& id, const QString& reason, qint64 ts);
     bool isGroupChatDeleted(const QString& id) const { return m_readOnlyThreads.value(id) == QLatin1String("deleted"); }
     void forgetConversation(const QString& id);
@@ -840,6 +845,7 @@ private:
     QString ttlText(qint64 ttlMs) const;
     void handleRemoteDeletes(const QJsonArray& entries, const QString& actor, bool isGroup);
     void clearThreadUpTo(const QString& threadId, const QString& lastMsgId);
+    static QString systemNoticeId(const QString& threadId, const QString& text, qint64 ts);
     void addSystemNotice(const QString& threadId, bool isGroup, const QString& text, qint64 ts,
                          const QVariantMap& extra = {});
     void loadAliases(int page = 1, QHash<QString, QString> collected = {});
@@ -929,7 +935,7 @@ private:
     void lookupCompositeMembers();
     void resolveUnknownUsers();
     QSet<QString> ingestMiniProfiles(const QJsonValue& data);
-    void handleIncomingMessages(const QJsonArray& messages, bool isGroup, bool isOld);
+    void handleIncomingMessages(const QJsonArray& messages, bool isGroup, bool isOld, bool replayed = false);
     void ingestMessage(IncomingBatch& batch, const QJsonObject& msg);
     QString refuseIncoming(IncomingBatch& batch, const QString& threadId, Models::MessageItem* item, QString* preview);
     void attachPoll(const IncomingBatch& batch, const QString& threadId, Models::MessageItem* item);
@@ -937,6 +943,9 @@ private:
                         bool fresh, bool quiet, bool alreadyRead);
     void queueNotice(IncomingBatch& batch, const QString& threadId, const Models::MessageItem& item, const QString& preview);
     void announceIncoming(const IncomingBatch& batch);
+    void wireHeldNotices();
+    bool heldStillUnread(const HeldNotice& held) const;
+    bool announceHeld(const QVector<HeldNotice>& notices, bool soundAllowed);
     void saveColdThreads(const IncomingBatch& batch);
     void mergeResidentThread(const IncomingBatch& batch, const QString& threadId, const QVector<Models::MessageItem>& items);
     void keepMergedStyles(const QString& threadId, Models::MessageItem* item, QJsonObject* raw);
@@ -1012,6 +1021,8 @@ private:
     Zalos::Core::Views::NotificationCenterModel* m_notificationCenter{nullptr};
     QTimer* m_labelDebounce{nullptr};
     ReadState* m_readState{nullptr};
+    HeldNotices* m_heldNotices{nullptr};
+    int m_reminderWaitMs{3000};
     void wireReadState();
     QElapsedTimer m_tooLongNotice;
     QTimer* m_memoryTrimTimer{nullptr};

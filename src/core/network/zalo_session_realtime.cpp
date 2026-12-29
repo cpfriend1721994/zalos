@@ -760,11 +760,11 @@ void ZaloSession::handleDataFrame(int cmd, int subCmd, const QJsonObject& data) 
     case FrameKind::UserHistory:
     case FrameKind::GroupHistory: {
         const bool isGroup = kind == FrameKind::GroupLive || kind == FrameKind::GroupHistory;
-        emitMessages(data, isGroup, kind == FrameKind::UserHistory || kind == FrameKind::GroupHistory);
+        emitMessages(data, isGroup, kind == FrameKind::UserHistory || kind == FrameKind::GroupHistory, replayed);
         break;
     }
     case FrameKind::Offline:
-        emitMessageBuckets(data, false);
+        emitMessageBuckets(data, false, replayed || cmd != WsCmd::QueueConfirm);
         break;
     case FrameKind::Reactions:
         emitReactionArrays(data, cmd != WsCmd::GroupReactions, cmd != WsCmd::UserReactions, cmd == WsCmd::LiveReactions);
@@ -816,13 +816,13 @@ void ZaloSession::rememberQueueCursor(int queueKey, const QJsonValue& cursor) {
     scheduleQueueCursorSave();
 }
 
-void ZaloSession::emitMessages(const QJsonObject& data, bool isGroup, bool isOld) {
+void ZaloSession::emitMessages(const QJsonObject& data, bool isGroup, bool isOld, bool replayed) {
     QJsonArray raw = data.value(isGroup ? "groupMsgs" : "msgs").toArray();
     if (!isGroup && !isOld) {
         for (const QJsonValue& v : officialMessagesOf(data)) raw.append(v);
     }
     const QJsonArray msgs = splitReactionMessages(raw, isGroup, !isOld);
-    if (!msgs.isEmpty() || isOld) emit messagesReceived(msgs, isGroup, isOld);
+    if (!msgs.isEmpty() || isOld) emit messagesReceived(msgs, isGroup, isOld, replayed);
 }
 
 void ZaloSession::emitActions(const QJsonArray& actions) {
@@ -927,14 +927,14 @@ QJsonArray ZaloSession::splitReactionMessages(const QJsonArray& msgs, bool isGro
     return kept;
 }
 
-void ZaloSession::emitMessageBuckets(const QJsonObject& data, bool isOld) {
+void ZaloSession::emitMessageBuckets(const QJsonObject& data, bool isOld, bool replayed) {
     QJsonArray users = data.value("msgs").toArray();
     for (const QJsonValue& v : officialMessagesOf(data)) users.append(v);
     users = splitReactionMessages(users, false, false);
     const QJsonArray groups = splitReactionMessages(data.value("groupMsgs").toArray(), true, false);
     emitReactionArrays(data, true, true, false);
-    if (!users.isEmpty()) emit messagesReceived(users, false, isOld);
-    if (!groups.isEmpty()) emit messagesReceived(groups, true, isOld);
+    if (!users.isEmpty()) emit messagesReceived(users, false, isOld, replayed);
+    if (!groups.isEmpty()) emit messagesReceived(groups, true, isOld, replayed);
 }
 
 void ZaloSession::handleControls(const QJsonArray& controls, bool replayed) {

@@ -11,6 +11,9 @@
 #include "reaction_board.h"
 #include "bank_catalog.h"
 #include "read_state.h"
+#include "held_notices.h"
+#include "incoming_batch.h"
+#include "reminder_board.h"
 #include "base/app_settings.h"
 #include "base/json_view.h"
 #include "guarded_network_access_manager.h"
@@ -24,6 +27,26 @@
 namespace Zalos::Core::Network {
 
 using namespace Detail;
+
+namespace {
+
+constexpr qint64 kMinuteMs = 60000;
+
+QString reminderKey(const QString& groupId, const QString& reminderId, qint64 minute) {
+    return groupId + QLatin1Char('|') + reminderId + QLatin1Char('|') + QString::number(minute);
+}
+
+template <typename Entries>
+QString reminderKeyNear(const Entries& entries, const QString& groupId, const QString& reminderId, qint64 ts) {
+    for (const qint64 shift : {0, -1, 1}) {
+        const QString key = reminderKey(groupId, reminderId, ts / kMinuteMs + shift);
+        if (entries.contains(key)) return key;
+    }
+    return {};
+}
+
+}
+
 void ZaloClient::resyncAfterReconnect() {
     if (!m_isLoggedIn) return;
     loadAccountData();
@@ -89,12 +112,16 @@ void ZaloClient::refreshMyCloud() {
     fetchInitialConversationHistory(cloudId);
 }
 
+QString ZaloClient::systemNoticeId(const QString& threadId, const QString& text, qint64 ts) {
+    return QStringLiteral("sys-%1-%2-%3").arg(threadId).arg(ts).arg(qHash(text), 0, 16);
+}
+
 void ZaloClient::addSystemNotice(const QString& threadId, bool isGroup, const QString& text, qint64 ts,
                                  const QVariantMap& extra) {
     if (threadId.isEmpty() || text.isEmpty() || isGroupChatDeleted(threadId)) return;
     if (ts < kMinPlausibleEpochMs) ts = QDateTime::currentMSecsSinceEpoch();
     Models::MessageItem notice;
-    notice.id = QStringLiteral("sys-%1-%2-%3").arg(threadId).arg(ts).arg(qHash(text), 0, 16);
+    notice.id = systemNoticeId(threadId, text, ts);
     notice.messageType = QStringLiteral("system");
     notice.senderId = QStringLiteral("system");
     notice.text = text;
@@ -121,8 +148,10 @@ void ZaloClient::handleRemoteDeletes(const QJsonArray& entries, const QString& a
         if ((type == 2 || type == 4) && !ownActor) continue;
         changed = true;
         if (type == 2 || type == 4) {
+            m_heldNotices->forgetUpTo(thread, target);
             clearThreadUpTo(thread, target);
         } else {
+            m_heldNotices->forget(thread, target);
             m_messageModel->removeMessage(thread, target);
             m_rawMessages.remove(target);
             if (m_offlineStore) m_offlineStore->deleteMessage(target);
@@ -151,7 +180,64 @@ void ZaloClient::clearThreadUpTo(const QString& threadId, const QString& lastMsg
     });
 }
 
-void ZaloClient::handleGroupControl(const QString& act, const QJsonObject& data) {
+void ZaloClient::handleReminderDue(const QString& groupId, const QJsonObject& data, bool replayed) {
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const ReminderBoard::Due due = ReminderBoard::dueFromJson(data, now);
+    if ((due.id.isEmpty() && due.title.isEmpty()) || (due.at == 0 && replayed)) return;
+    const qint64 at = due.at > 0 ? due.at : now;
+    const QString event = reminderKey(groupId, due.id.isEmpty() ? due.title : due.id, at / kMinuteMs) + QLatin1Char('|')
+                          + QString::number(static_cast<int>(due.lead));
+    if (m_reminderEvents.contains(event)) return;
+    m_reminderEvents.insert(event);
+
+    const QString head = due.lead == ReminderBoard::Lead::HalfHour ? L("Nhắc hẹn - 30 phút nữa", "Reminder - In 30 minutes")
+                         : due.lead == ReminderBoard::Lead::Day    ? L("Nhắc hẹn - 1 ngày nữa", "Reminder - In 1 day")
+                                                                   : L("Nhắc hẹn", "Reminder");
+    const QString text = due.title.isEmpty() ? head : head + QStringLiteral(": \"") + due.title + QLatin1Char('"');
+    const bool alert = !replayed || now - at < 2 * kMinuteMs;
+    QTimer::singleShot(m_reminderWaitMs, this, [this, gen = m_logoutGen, groupId, id = due.id, text, at, alert]() {
+        if (gen == m_logoutGen) postReminderNotice(groupId, id, text, at, alert);
+    });
+}
+
+void ZaloClient::postReminderNotice(const QString& groupId, const QString& reminderId, const QString& text, qint64 at, bool alert) {
+    if (isGroupChatDeleted(groupId) || !reminderKeyNear(m_reminderCards, groupId, reminderId, at).isEmpty()) return;
+    Models::MessageItem row;
+    row.id = systemNoticeId(groupId, text, at);
+    if (m_messageModel->contains(groupId, row.id)) return;
+    if (m_offlineStore && !m_offlineStore->savedMessageSenders({row.id}).isEmpty()) return;
+    addSystemNotice(groupId, true, text, at, reminderId.isEmpty() ? QVariantMap{} : QVariantMap{{"reminderEventId", reminderId}});
+    m_reminderNotices.insert(reminderKey(groupId, reminderId, at / kMinuteMs), row.id);
+    if (!alert) return;
+    row.messageType = QStringLiteral("system");
+    row.senderId = QStringLiteral("system");
+    row.text = text;
+    row.ts = at;
+    IncomingBatch batch{.isGroup = true, .isOld = false};
+    queueNotice(batch, groupId, row, text);
+    announceIncoming(batch);
+}
+
+bool ZaloClient::noteReminderCard(const QString& groupId, const Models::MessageItem& item) {
+    if (item.messageType != QLatin1String("ecard")) return false;
+    const QString reminderId = item.extra.value(QStringLiteral("reminderEventId")).toString();
+    if (reminderId.isEmpty()) return false;
+    bool alerted = false;
+    for (const QString& id : {reminderId, QString()}) {
+        m_reminderCards.insert(reminderKey(groupId, id, item.ts / kMinuteMs));
+        const QString key = reminderKeyNear(m_reminderNotices, groupId, id, item.ts);
+        if (key.isEmpty()) continue;
+        const QString noticeId = m_reminderNotices.take(key);
+        m_messageModel->removeMessage(groupId, noticeId);
+        if (m_offlineStore) m_offlineStore->deleteMessage(noticeId);
+        if (m_notifiedMsgIds.value(groupId) != noticeId) continue;
+        m_notifiedMsgIds.insert(groupId, item.id);
+        alerted = true;
+    }
+    return alerted;
+}
+
+void ZaloClient::handleGroupControl(const QString& act, const QJsonObject& data, bool replayed) {
     const QString gid = idOf(data.value("groupId").isUndefined() ? data.value("group_id") : data.value("groupId"));
     if (gid.isEmpty()) return;
     const QString actor = idOf(data.value("sourceId"));
@@ -225,6 +311,8 @@ void ZaloClient::handleGroupControl(const QString& act, const QJsonObject& data)
         addSystemNotice(gid, true, actor.isEmpty() || names.contains(actorName)
                                        ? L("%1 đã tham gia nhóm", "%1 joined the group").arg(who)
                                        : L("%1 đã thêm %2 vào nhóm", "%1 added %2").arg(actorName, who), ts, waveExtra);
+    } else if (act == "remind_topic") {
+        handleReminderDue(gid, data, replayed);
     } else if (act == "join_request") {
         m_groupAdmin->refreshPendingCount(gid);
     } else if (act == "leave" || act == "remove_member" || act == "block_member") {
@@ -405,7 +493,7 @@ void ZaloClient::handleSyncControl(const QString& actType, const QString& act, c
         if (m_controlRefreshTimer && !m_controlRefreshTimer->isActive()) m_controlRefreshTimer->start();
     };
     if (actType == "group") {
-        handleGroupControl(act, obj);
+        handleGroupControl(act, obj, replayed);
     } else if (actType == "alias") {
         scheduleControlRefresh(RefreshAlias);
     } else if (actType == "profile") {

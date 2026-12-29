@@ -33,6 +33,7 @@
 #include <QPalette>
 #include <QUrlQuery>
 #include "core/network/reminder_board.h"
+#include "core/platform/desktop_notifications.h"
 #include "core/platform/screenshot_service.h"
 #include "core/network/sticker_store.h"
 #include "core/platform/theme_manager.h"
@@ -2117,6 +2118,128 @@ private slots:
             {"groupTopic", QJsonObject{{"params", QStringLiteral("{\"pollId\":9911}")}}}});
         QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/poll/detail")), 1, 3000);
         QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/board/pin/list")), 2, 3000);
+    }
+
+    void testReminderDuePayloads() {
+        using Zalos::Core::Network::ReminderBoard;
+        const qint64 now = 1700000000000LL;
+        const auto due = [now](const QJsonObject& event) { return ReminderBoard::dueFromJson(event, now); };
+
+        const auto full = due(QJsonObject{{"topicId", 7001}, {"msg", "\"Fixture meeting\""}, {"remindType", 0}, {"time", "1699999999000"}});
+        QCOMPARE(full.id, QStringLiteral("7001"));
+        QCOMPARE(full.title, QStringLiteral("Fixture meeting"));
+        QVERIFY(full.lead == ReminderBoard::Lead::HalfHour);
+        QCOMPARE(full.at, 1699999999000LL);
+        QVERIFY(due(QJsonObject{{"topicId", "1"}, {"remindType", 2}}).lead == ReminderBoard::Lead::Day);
+        QVERIFY(due(QJsonObject{{"topicId", "1"}, {"remindType", 9}}).lead == ReminderBoard::Lead::Now);
+        QCOMPARE(due(QJsonObject{{"topicId", "1"}, {"startTime", 1699999998}}).at, 1699999998000LL);
+        QCOMPARE(due(QJsonObject{{"topicId", "1"}, {"remindType", 0}, {"startTime", now + 1800000}}).at, 0);
+        QCOMPARE(due(QJsonObject{{"topicId", "1"}, {"time", now + 86400000}}).at, 0);
+        const auto odd = due(QJsonObject{{"topicId", QJsonObject{}}, {"msg", QJsonArray{1}}, {"time", "soon"}, {"remindType", QJsonValue::Null}});
+        QVERIFY(odd.id.isEmpty());
+        QVERIFY(odd.title.isEmpty());
+        QCOMPARE(odd.at, 0);
+    }
+
+    void testDueGroupReminderShowsOneNoticeAndPopup() {
+        ZaloClient client;
+        client.setAppLanguage("vi");
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setReminderWaitForTesting(20);
+        const auto rows = [&client](const char* id) { return client.messageModel()->threadOf(QLatin1String(id)); };
+        const auto shown = [&client](const char* id) {
+            return client.notificationsForTesting()->shownForTesting(QStringLiteral("thread:") + QLatin1String(id));
+        };
+        const auto fire = [&client](const QJsonObject& data, bool replayed = false) {
+            client.handleSyncControlForTesting(QStringLiteral("group"), QStringLiteral("remind_topic"), data, replayed);
+        };
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        for (const char* id : {"g-due", "g-due-half", "g-due-hidden", "g-due-muted", "g-due-old"}) {
+            client.setGroupForTesting(QLatin1String(id), QStringLiteral("Fixture Due Group"), QString());
+        }
+
+        const QJsonObject event{{"group_id", "g-due"}, {"topicId", "7101"}, {"msg", "\"Fixture meeting\""}, {"creatorId", "u-owner"},
+                                {"startTime", now}, {"time", now}, {"repeat", 0}, {"remindType", 1}};
+        fire(event);
+        QTRY_COMPARE(rows("g-due").size(), 1);
+        QCOMPARE(rows("g-due").first().messageType, QStringLiteral("system"));
+        QCOMPARE(rows("g-due").first().text, QString::fromUtf8("Nhắc hẹn: \"Fixture meeting\""));
+        QCOMPARE(rows("g-due").first().extra.value("reminderEventId").toString(), QStringLiteral("7101"));
+        QTRY_COMPARE(shown("g-due"), 1);
+        QCOMPARE(client.conversationModel()->conversation(QStringLiteral("g-due")).unreadCount, 0);
+        fire(event);
+        fire(event, true);
+
+        fire(QJsonObject{{"groupId", "g-due-half"}, {"topicId", "7102"}, {"msg", ""}, {"time", now}, {"remindType", 0}});
+        QTRY_COMPARE(rows("g-due-half").size(), 1);
+        QCOMPARE(rows("g-due-half").first().text, QString::fromUtf8("Nhắc hẹn - 30 phút nữa"));
+
+        client.setHiddenThreadsForTesting({QStringLiteral("g-due-hidden")});
+        client.handleSyncControlForTesting("mute", "set", QJsonObject{{"toId", "g-due-muted"}, {"duration", 3600}, {"muteMode", 1},
+                                                                      {"systemTime", now / 1000}, {"currentTime", now / 1000}});
+        fire(QJsonObject{{"groupId", "g-due-hidden"}, {"topicId", "7103"}, {"msg", "Fixture"}, {"time", now}});
+        fire(QJsonObject{{"groupId", "g-due-muted"}, {"topicId", "7104"}, {"msg", "Fixture"}, {"time", now}});
+        fire(QJsonObject{{"groupId", "g-due-old"}, {"topicId", "7105"}, {"msg", "Fixture"}, {"time", now - 3600000}}, true);
+        QTRY_COMPARE(rows("g-due-hidden").size(), 1);
+        QTRY_COMPARE(rows("g-due-muted").size(), 1);
+        QTRY_COMPARE(rows("g-due-old").size(), 1);
+
+        fire(QJsonObject{});
+        fire(QJsonObject{{"groupId", "g-due-odd"}});
+        fire(QJsonObject{{"groupId", "g-due-odd"}, {"topicId", QJsonArray{}}, {"msg", 5}, {"time", QJsonObject{}}});
+        fire(QJsonObject{{"groupId", "g-due-odd"}, {"topicId", "7106"}, {"msg", "Fixture"}}, true);
+        QTest::qWait(100);
+        QCOMPARE(rows("g-due-odd").size(), 0);
+        QCOMPARE(rows("g-due").size(), 1);
+        QCOMPARE(shown("g-due"), 1);
+        for (const char* id : {"g-due-hidden", "g-due-muted", "g-due-old"}) QVERIFY2(shown(id) == 0, id);
+
+        fire(QJsonObject{{"groupId", "g-due-out"}, {"topicId", "7107"}, {"msg", "Fixture"}, {"time", now}});
+        client.logout();
+        QTest::qWait(100);
+        QCOMPARE(rows("g-due-out").size(), 0);
+    }
+
+    void testDueReminderMessageReplacesNotice() {
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setReminderWaitForTesting(20);
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const auto fire = [&client, now](const char* group, const char* topic) {
+            client.handleSyncControlForTesting(QStringLiteral("group"), QStringLiteral("remind_topic"),
+                                               QJsonObject{{"groupId", group}, {"topicId", topic}, {"msg", "Fixture"}, {"time", now}});
+        };
+        const auto card = [&client, now](const char* group, const char* id, const char* topic) {
+            const QJsonObject action{{"actionId", "action.open.reminder"},
+                                     {"data", QString::fromUtf8(QJsonDocument(QJsonObject{
+                                                  {"act", "remind_topic"}, {"data", QJsonObject{{"topicId", topic}}}}).toJson())}};
+            const QString params = QString::fromUtf8(QJsonDocument(QJsonObject{{"actions", QJsonArray{action}}}).toJson());
+            emit client.apiClient()->session()->messagesReceived(QJsonArray{QJsonObject{
+                {"msgId", id}, {"cliMsgId", id}, {"uidFrom", "u-system"}, {"idTo", group}, {"msgType", "chat.ecard"},
+                {"content", QJsonObject{{"title", "Fixture reminder"}, {"description", ""}, {"params", params}}},
+                {"ts", QString::number(now)}}}, true, false);
+        };
+        const auto rows = [&client](const char* id) { return client.messageModel()->threadOf(QLatin1String(id)); };
+        const auto shown = [&client](const char* id) {
+            return client.notificationsForTesting()->shownForTesting(QStringLiteral("thread:") + QLatin1String(id));
+        };
+
+        card("g-card-first", "7201", "7301");
+        fire("g-card-first", "7301");
+        fire("g-card-late", "7302");
+        QTRY_COMPARE(rows("g-card-late").size(), 1);
+        QTRY_COMPARE(shown("g-card-late"), 1);
+        card("g-card-late", "7202", "7302");
+        QTest::qWait(100);
+
+        QCOMPARE(rows("g-card-first").size(), 1);
+        QCOMPARE(rows("g-card-first").first().id, QStringLiteral("7201"));
+        QCOMPARE(rows("g-card-first").first().extra.value("reminderEventId").toString(), QStringLiteral("7301"));
+        QCOMPARE(shown("g-card-first"), 1);
+        QCOMPARE(rows("g-card-late").size(), 1);
+        QCOMPARE(rows("g-card-late").first().id, QStringLiteral("7202"));
+        QCOMPARE(shown("g-card-late"), 1);
+        QCOMPARE(client.conversationModel()->conversation(QStringLiteral("g-card-late")).unreadCount, 1);
     }
 
     void testGroupAdminFlagsRefreshComposer() {

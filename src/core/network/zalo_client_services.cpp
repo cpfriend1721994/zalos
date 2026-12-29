@@ -14,6 +14,7 @@
 #include "friend_requests.h"
 #include "gif_library.h"
 #include "group_admin.h"
+#include "held_notices.h"
 #include "hidden_chats.h"
 #include "label_manager.h"
 #include "link_opener.h"
@@ -237,6 +238,16 @@ void ZaloClient::wireReadState() {
     };
     m_readState = new ReadState(std::move(hooks), this);
     connect(m_readState, &ReadState::pointsReceived, this, &ZaloClient::applyReadPoints);
+}
+
+void ZaloClient::wireHeldNotices() {
+    HeldNotices::Hooks hooks{baseHooks()};
+    hooks.fetchPoints = [this](const QStringList& groups, const QStringList& users, HeldNotices::PointsDone done) {
+        m_readState->fetchPoints(groups, users, std::move(done));
+    };
+    hooks.stillUnread = [this](const HeldNotice& held) { return heldStillUnread(held); };
+    hooks.announce = [this](const QVector<HeldNotice>& notices, bool soundAllowed) { return announceHeld(notices, soundAllowed); };
+    m_heldNotices = registerService(new HeldNotices(std::move(hooks), this));
 }
 
 void ZaloClient::wireReactionBoard() {
@@ -850,6 +861,7 @@ void ZaloClient::wireSocialServices() {
     wirePeople();
     wireBlockList();
     wireReadState();
+    wireHeldNotices();
     wireReactionBoard();
     wireRemoval();
     wireSharedMedia();
@@ -1294,6 +1306,7 @@ void ZaloClient::wireRealtimeTimers(ZaloSession* session) {
         if (connected && m_realtimeWasUp) resyncAfterReconnect();
         if (connected) m_realtimeWasUp = true;
         if (connected) m_readState->scheduleSync();
+        if (connected) m_heldNotices->askAgain();
         if (connected) retryFailedImages();
         if (connected && !m_brokenMedia.isEmpty()) {
             m_brokenMedia.clear();

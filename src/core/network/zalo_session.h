@@ -370,7 +370,7 @@ signals:
     void realtimeStateChanged(bool connected);
     void realtimeReplaced();
     void realtimeAuthRefused(int code);
-    void messagesReceived(const QJsonArray& messages, bool isGroup, bool isOld);
+    void messagesReceived(const QJsonArray& messages, bool isGroup, bool isOld, bool replayed = false);
     void reactionsReceived(const QJsonArray& reactions, bool isGroup, bool live);
     void typingReceived(const QString& threadId, const QString& userId, bool isGroup);
     void seenReceived(const QString& threadId, const QString& msgId, const QString& userId, bool isGroup);
@@ -434,7 +434,7 @@ private:
     void handleControls(const QJsonArray& controls, bool replayed = false);
     void handleGroupEvents(const QJsonArray& events, bool replayed);
     void emitReactionArrays(const QJsonObject& data, bool users, bool groups, bool live);
-    void emitMessageBuckets(const QJsonObject& data, bool isOld);
+    void emitMessageBuckets(const QJsonObject& data, bool isOld, bool replayed);
     QUrl makeUrl(const QString& base, const QList<QPair<QString, QString>>& query, bool withVersion = true) const;
     void applyHeaders(QNetworkRequest& req, bool isPost = false) const;
     void handleApiReply(QNetworkReply* reply, Callback cb);
@@ -465,7 +465,7 @@ private:
     void handleDataFrame(int cmd, int subCmd, const QJsonObject& data);
     bool trackQueue(int cmd, int subCmd, const QJsonObject& data);
     void rememberQueueCursor(int queueKey, const QJsonValue& cursor);
-    void emitMessages(const QJsonObject& data, bool isGroup, bool isOld);
+    void emitMessages(const QJsonObject& data, bool isGroup, bool isOld, bool replayed);
     void emitActions(const QJsonArray& actions);
     void emitDelivered(const QJsonArray& delivereds, bool isGroup);
     void emitSeen(const QJsonArray& seens);

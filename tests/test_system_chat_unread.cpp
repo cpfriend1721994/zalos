@@ -9,6 +9,8 @@
 #include <QTextDocument>
 #include "core/network/reaction_board.h"
 #include "core/network/read_state.h"
+#include "core/network/held_notices.h"
+#include "core/network/zalo_session.h"
 #include "core/models/rich_composer.h"
 #include "core/network/zalo_api_client.h"
 
@@ -486,6 +488,165 @@ private slots:
             wiped.openOfflineCacheForTesting(owner);
             QCOMPARE(wiped.readState()->pointOf("u-rp-b"), 0ULL);
         }
+    }
+
+    void testReplayedMessagesAlertOnlyWhenStillUnread() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request& r) {
+            return r.target.contains(QStringLiteral("get-last-seen")) ? QByteArray() : TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        ZaloSession* session = client.apiClient()->session();
+        session->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        client.heldNoticesForTesting()->setWaitForTesting(10, 20000);
+        const auto shown = [&client](const char* id) {
+            return client.notificationsForTesting()->shownForTesting(QStringLiteral("thread:") + QLatin1String(id));
+        };
+        const auto unread = [&client](const char* id) {
+            return client.conversationModel()->conversation(QLatin1String(id)).unreadCount;
+        };
+        const auto inGroup = [](const char* id, const char* group) {
+            QJsonObject message = incomingWebchat(id, "u-hn-member", 0);
+            message.insert("idTo", group);
+            return message;
+        };
+
+        emit session->messagesReceived(QJsonArray{incomingWebchat("5101", "u-hn-read", 0), incomingWebchat("5201", "u-hn-new", 0),
+                                                  incomingWebchat("5202", "u-hn-new", 0)}, false, false, true);
+        emit session->messagesReceived(QJsonArray{inGroup("5301", "g-hn-read"), inGroup("5401", "g-hn-new")}, true, false, true);
+        QCOMPARE(client.heldNoticesForTesting()->heldThreadsForTesting(), 4);
+        QCOMPARE(unread("u-hn-read"), 1);
+        QCOMPARE(unread("u-hn-new"), 2);
+        QCOMPARE(unread("g-hn-new"), 1);
+
+        emit session->messagesReceived(QJsonArray{incomingWebchat("5501", "u-hn-live", 0)}, false, false);
+        QTRY_COMPARE(shown("u-hn-live"), 1);
+        QTRY_COMPARE(api.held(), 1);
+        for (const char* id : {"u-hn-read", "u-hn-new", "g-hn-read", "g-hn-new"}) QCOMPARE(shown(id), 0);
+
+        api.answerHeld(TestSupport::jsonEnvelope(0, QJsonObject{{"clearUnreads", QJsonArray{
+            QJsonObject{{"idTo", "u-hn-read"}, {"lastMsgId", "5101"}, {"isGroup", 0}},
+            QJsonObject{{"idTo", "g-hn-read"}, {"lastMsgId", "5301"}, {"isGroup", 1}}}}}));
+        QTRY_COMPARE(client.heldNoticesForTesting()->heldThreadsForTesting(), 0);
+        QTRY_COMPARE(shown("u-hn-new"), 1);
+        QTRY_COMPARE(shown("g-hn-new"), 1);
+        QCOMPARE(shown("u-hn-read"), 0);
+        QCOMPARE(shown("g-hn-read"), 0);
+        QTRY_COMPARE(unread("u-hn-read"), 0);
+        QTRY_COMPARE(unread("g-hn-read"), 0);
+        QCOMPARE(unread("u-hn-new"), 2);
+        QCOMPARE(unread("g-hn-new"), 1);
+        QCOMPARE(api.count(QStringLiteral("get-last-seen")), 1);
+    }
+
+    void testHeldNoticesAlertWhenReadPointsNeverArrive() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request&) { return TestSupport::jsonEnvelope(1); });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        ZaloSession* session = client.apiClient()->session();
+        session->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        auto* held = client.heldNoticesForTesting();
+        held->setWaitForTesting(10, 1500);
+        const auto shown = [&client](const char* id) {
+            return client.notificationsForTesting()->shownForTesting(QStringLiteral("thread:") + QLatin1String(id));
+        };
+
+        emit session->messagesReceived(QJsonArray{incomingWebchat("5601", "u-hf-fail", 0)}, false, false, true);
+        QTRY_VERIFY(api.count(QStringLiteral("get-last-seen")) > 0);
+        QCOMPARE(shown("u-hf-fail"), 0);
+        QTRY_COMPARE(shown("u-hf-fail"), 1);
+        QCOMPARE(held->heldThreadsForTesting(), 0);
+
+        api.setResponder([](const TestSupport::LoopbackApi::Request&) { return QByteArray(); });
+        emit session->messagesReceived(QJsonArray{incomingWebchat("5701", "u-hf-silent", 0)}, false, false, true);
+        QCOMPARE(held->heldThreadsForTesting(), 1);
+        QTRY_COMPARE(shown("u-hf-silent"), 1);
+        QCOMPARE(held->heldThreadsForTesting(), 0);
+        QCOMPARE(client.conversationModel()->conversation(QStringLiteral("u-hf-silent")).unreadCount, 1);
+    }
+
+    void testHeldNoticesAskAgainAfterSecondReconnect() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request& r) {
+            return r.target.contains(QStringLiteral("get-last-seen")) ? QByteArray() : TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        ZaloSession* session = client.apiClient()->session();
+        session->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        auto* held = client.heldNoticesForTesting();
+        held->setWaitForTesting(10, 20000);
+
+        emit session->messagesReceived(QJsonArray{incomingWebchat("5801", "u-hr-peer", 0)}, false, false, true);
+        QTRY_COMPARE(api.held(), 1);
+        emit session->realtimeStateChanged(false);
+        QCOMPARE(held->heldThreadsForTesting(), 1);
+        emit session->realtimeStateChanged(true);
+        QTRY_COMPARE(api.held(), 2);
+        api.answerHeld(TestSupport::jsonEnvelope(0, QJsonObject{{"clearUnreads", QJsonArray{
+            QJsonObject{{"idTo", "u-hr-peer"}, {"lastMsgId", "5801"}, {"isGroup", 0}}}}}));
+        QTRY_COMPARE(held->heldThreadsForTesting(), 0);
+        QTest::qWait(50);
+        QCOMPARE(client.notificationsForTesting()->shownForTesting(QStringLiteral("thread:u-hr-peer")), 0);
+    }
+
+    void testHeldNoticesFollowRecallsRemovalsAndLiveMessages() {
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        ZaloSession* session = client.apiClient()->session();
+        auto* held = client.heldNoticesForTesting();
+        held->setWaitForTesting(10, 500);
+        client.setHiddenThreadsForTesting({QStringLiteral("u-hx-hidden")});
+        const qint64 nowSec = QDateTime::currentSecsSinceEpoch();
+        client.handleSyncControlForTesting("mute", "set", QJsonObject{{"toId", "u-hx-muted"}, {"duration", 3600}, {"muteMode", 1},
+                                                                      {"systemTime", nowSec}, {"currentTime", nowSec}});
+        const auto shown = [&client](const char* id) {
+            return client.notificationsForTesting()->shownForTesting(QStringLiteral("thread:") + QLatin1String(id));
+        };
+
+        emit session->messagesReceived(QJsonArray{
+            incomingWebchat("5901", "u-hx-undo", 0), incomingWebchat("5911", "u-hx-partial", 0), incomingWebchat("5912", "u-hx-partial", 0),
+            incomingWebchat("5921", "u-hx-removed", 0), incomingWebchat("5931", "u-hx-open", 0), incomingWebchat("5941", "u-hx-live", 0),
+            incomingWebchat("5951", "u-hx-hidden", 0), incomingWebchat("5961", "u-hx-muted", 0), incomingWebchat("5971", "u-hx-reply", 0)},
+            false, false, true);
+        QCOMPARE(held->heldThreadsForTesting(), 6);
+
+        const auto undo = [](const char* id, const char* from, const char* target) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", from}, {"idTo", "u-me"}, {"msgType", "chat.undo"},
+                               {"content", QJsonObject{{"globalMsgId", target}, {"deleteMsg", 1}}}, {"ts", "1700000009000"}};
+        };
+        const QJsonObject removal{{"msgId", "5983"}, {"uidFrom", "u-hx-removed"}, {"idTo", "u-me"}, {"msgType", "chat.delete"},
+                                  {"content", QJsonArray{QJsonObject{{"uidFrom", "u-hx-removed"}, {"uidTo", "u-me"},
+                                                                     {"globalDelMsgId", "5921"}, {"type", 1}}}}};
+        emit session->messagesReceived(QJsonArray{undo("5981", "u-hx-undo", "5901"), undo("5982", "u-hx-partial", "5912"), removal},
+                                       false, false);
+        QCOMPARE(held->heldThreadsForTesting(), 4);
+        emit session->messagesReceived(QJsonArray{incomingWebchat("5942", "u-hx-live", 0), ownWebchat("5972", "u-hx-reply")}, false, false);
+        QTRY_COMPARE(shown("u-hx-live"), 1);
+        client.selectConversation(QStringLiteral("u-hx-open"), QStringLiteral("Fixture Open"), QString());
+
+        QTRY_COMPARE(held->heldThreadsForTesting(), 0);
+        QTRY_COMPARE(shown("u-hx-partial"), 1);
+        QTest::qWait(50);
+        QCOMPARE(shown("u-hx-live"), 1);
+        for (const char* id : {"u-hx-undo", "u-hx-removed", "u-hx-open", "u-hx-hidden", "u-hx-muted", "u-hx-reply"}) {
+            QVERIFY2(shown(id) == 0, id);
+        }
+    }
+
+    void testHeldNoticesEndWithLogout() {
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        auto* held = client.heldNoticesForTesting();
+        held->setWaitForTesting(10, 200);
+        emit client.apiClient()->session()->messagesReceived(QJsonArray{incomingWebchat("5991", "u-hl-peer", 0)}, false, false, true);
+        QCOMPARE(held->heldThreadsForTesting(), 1);
+        client.logout();
+        QCOMPARE(held->heldThreadsForTesting(), 0);
+        QTest::qWait(300);
+        QCOMPARE(client.notificationsForTesting()->shownForTesting(QStringLiteral("thread:u-hl-peer")), 0);
     }
 
     void testReadChatUnreadPersistedForSubChat() {

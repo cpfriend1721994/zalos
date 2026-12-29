@@ -1,5 +1,8 @@
 #include "reminder_board.h"
 
+#include "base/epoch_time.h"
+#include "base/json_view.h"
+#include "base/text_fold.h"
 #include "reminder_presets.h"
 #include "zalo_session.h"
 
@@ -100,6 +103,32 @@ QVariantMap ReminderBoard::reminderFromJson(const QJsonObject& r) {
         out.insert("myResponse", resp.value("myResp").toInt());
     }
     return out;
+}
+
+QString ReminderBoard::topicIdOf(const QJsonObject& reminder) {
+    for (const char* key : {"topicId", "reminderId", "id"}) {
+        const QString id = jsonStr(reminder.value(QLatin1String(key)));
+        if (!id.isEmpty() && id != QLatin1String("0")) return id;
+    }
+    return {};
+}
+
+ReminderBoard::Due ReminderBoard::dueFromJson(const QJsonObject& event, qint64 now) {
+    constexpr qint64 kClockSlackMs = 5 * 60 * 1000;
+    constexpr int kMaxTitle = 200;
+    Due due;
+    due.id = topicIdOf(event);
+    QString title = event.value("msg").toString().trimmed();
+    if (title.size() >= 2 && title.startsWith(QLatin1Char('"')) && title.endsWith(QLatin1Char('"'))) title = title.sliced(1, title.size() - 2);
+    if (title.trimmed().isEmpty()) title = reminderFromJson(event).value("title").toString();
+    due.title = leftWhole(title.simplified(), kMaxTitle);
+    const int kind = jsonInt32(event.value("remindType"), -1);
+    due.lead = kind == 0 ? Lead::HalfHour : (kind == 2 ? Lead::Day : Lead::Now);
+    const auto plausible = [now](qint64 at) { return at >= kMinPlausibleEpochMs && at <= now + kClockSlackMs; };
+    const qint64 sent = epochMs(jsonInt64(event.value("time")));
+    const qint64 start = epochMs(jsonInt64(event.value("startTime")));
+    due.at = plausible(sent) ? sent : (due.lead == Lead::Now && plausible(start) ? start : 0);
+    return due;
 }
 
 void ReminderBoard::mergeDetail(const QVariantMap& fields) {

@@ -16,6 +16,14 @@ class ReminderBoard : public SessionService {
     Q_PROPERTY(QVariantList items READ items NOTIFY changed FINAL)
 
 public:
+    enum class Lead { Now, HalfHour, Day };
+    struct Due {
+        QString id;
+        QString title;
+        Lead lead{Lead::Now};
+        qint64 at{0};
+    };
+
     struct Hooks : ServiceHooks {
         std::function<QString()> conversation;
         std::function<bool(const QString&)> isGroup;
@@ -43,6 +51,8 @@ public:
     Q_INVOKABLE void respond(int response);
 
     static QVariantMap reminderFromJson(const QJsonObject& reminder);
+    static QString topicIdOf(const QJsonObject& reminder);
+    static Due dueFromJson(const QJsonObject& event, qint64 now);
 
 signals:
     void changed();

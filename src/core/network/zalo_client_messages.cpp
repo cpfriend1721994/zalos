@@ -23,6 +23,7 @@
 #include "presence.h"
 #include "poll_board.h"
 #include "read_state.h"
+#include "held_notices.h"
 #include "reaction_board.h"
 #include "app_preferences.h"
 #include "bank_catalog.h"
@@ -112,7 +113,7 @@ QJsonArray composerStyles(const QVariantList& styleList, int lead, qsizetype len
 }
 
 
-void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup, bool isOld) {
+void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup, bool isOld, bool replayed) {
     if (isOld) setSyncing(false);
     if (!isOld) m_readState->deferSync();
     m_conversationModel->beginBatch();
@@ -121,7 +122,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
     if (m_mediaArchive) m_mediaArchive->beginBatch();
     IncomingRecalls recalls = recallsIn(messages, isGroup, m_myUid,
                                         {L("Tin nhắn đã bị xóa", "Message deleted"), L("Tin nhắn đã được thu hồi", "Message recalled")});
-    IncomingBatch batch{.isGroup = isGroup, .isOld = isOld, .recalls = std::move(recalls.byTarget)};
+    IncomingBatch batch{.isGroup = isGroup, .isOld = isOld, .replayed = replayed, .recalls = std::move(recalls.byTarget)};
     batch.noticeSourcesDirty = !batch.recalls.isEmpty();
 
     for (qsizetype i = 0; i < messages.size(); ++i) {
@@ -185,6 +186,7 @@ void ZaloClient::ingestMessage(IncomingBatch& batch, const QJsonObject& msg) {
         m_messageThread.insert(item.id, threadId);
         resolveDeferredContent(threadId, item, msg);
     }
+    const bool alreadyAlerted = batch.isGroup && noteReminderCard(threadId, item);
     if (!batch.isOld && !item.isMine) m_presence->stopTyping(threadId);
     ensureConversation(threadId, batch.isGroup);
     if (!item.isMine && !item.senderId.isEmpty() && !m_users.contains(item.senderId)) {
@@ -203,7 +205,15 @@ void ZaloClient::ingestMessage(IncomingBatch& batch, const QJsonObject& msg) {
     const bool alreadyRead = numericId > 0 && numericId <= m_readState->pointOf(threadId);
     recordIncoming(batch, threadId, item, preview, fresh, quiet, alreadyRead);
     if (!item.isMine && item.messageType == QLatin1String("call")) batch.noticeSourcesDirty = true;
-    if (fresh && !quiet && !alreadyRead) queueNotice(batch, threadId, item, preview);
+    if (!fresh || quiet || alreadyRead || alreadyAlerted) return;
+    const bool viewing = threadId == m_currentConvId && m_windowViewing;
+    const bool silenced = m_hiddenChats->contains(threadId) || m_conversationActions->isThreadMuted(threadId);
+    if (batch.replayed && !viewing && !silenced) {
+        if (!item.isRecalled) m_heldNotices->hold({threadId, batch.isGroup, item, preview});
+        return;
+    }
+    if (!batch.replayed) m_heldNotices->forgetThread(threadId);
+    queueNotice(batch, threadId, item, preview);
 }
 
 QString ZaloClient::refuseIncoming(IncomingBatch& batch, const QString& threadId, Models::MessageItem* item, QString* preview) {
@@ -287,6 +297,27 @@ void ZaloClient::announceIncoming(const IncomingBatch& batch) {
     }
 }
 
+bool ZaloClient::heldStillUnread(const HeldNotice& held) const {
+    if (!m_conversationModel->contains(held.threadId)) return false;
+    const qint64 expireOn = held.item.extra.value(QStringLiteral("expireOn")).toLongLong();
+    if (expireOn > 0 && expireOn <= QDateTime::currentMSecsSinceEpoch()) return false;
+    const qulonglong id = numericMessageId(held.item.id);
+    if (id == 0) return true;
+    return id > m_readState->pointOf(held.threadId) && id > numericMessageId(m_notifiedMsgIds.value(held.threadId));
+}
+
+bool ZaloClient::announceHeld(const QVector<HeldNotice>& notices, bool soundAllowed) {
+    IncomingBatch due{.isGroup = false, .isOld = false};
+    for (const HeldNotice& held : notices) {
+        IncomingBatch single{.isGroup = held.isGroup, .isOld = false};
+        queueNotice(single, held.threadId, held.item, held.preview);
+        due.notices.insert(single.notices);
+        due.playSound = due.playSound || (soundAllowed && single.playSound);
+    }
+    announceIncoming(due);
+    return due.playSound;
+}
+
 void ZaloClient::saveColdThreads(const IncomingBatch& batch) {
     for (auto it = batch.cold.cbegin(); it != batch.cold.cend(); ++it) {
         if (m_phoneImporting && isThreadResident(it.key())) m_phoneImportedResident.insert(it.key());
@@ -353,6 +384,7 @@ void ZaloClient::applyRecalls(const IncomingBatch& batch) {
         if (sender.isEmpty() || sender != recall.actor) continue;
         m_messageModel->markRecalled(recall.thread, msgId, recall.placeholder, recall.kind);
         forgetRecalledContent(msgId);
+        m_heldNotices->forget(recall.thread, msgId);
         if (m_notifiedMsgIds.value(recall.thread) == msgId) {
             m_notifiedMsgIds.remove(recall.thread);
             m_notifications->close(QStringLiteral("thread:") + recall.thread);

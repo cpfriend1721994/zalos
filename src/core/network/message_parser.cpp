@@ -4,6 +4,7 @@
 #include "base/url_policy.h"
 #include "zalo_client_internal.h"
 #include "poll_board.h"
+#include "reminder_board.h"
 #include "bank_catalog.h"
 #include "base/json_view.h"
 #include "../models/encrypted_payload.h"
@@ -632,9 +633,14 @@ bool MessageParser::handleEcard() {
     item.messageType = QStringLiteral("ecard");
     const QString ecardType = jsonStr(obj.value("type"));
     QVariantList stickers;
+    QString reminderId;
     const QJsonArray actions = objParams.value("actions").toArray();
     if (!actions.isEmpty()) {
-        const QJsonObject data = parseNestedJsonObject(actions.first().toObject().value(QLatin1String("data")));
+        const QJsonObject action = actions.first().toObject();
+        const QJsonObject data = parseNestedJsonObject(action.value(QLatin1String("data")));
+        if (jsonStringIs(action.value("actionId"), QLatin1StringView("action.open.reminder"))) {
+            reminderId = ReminderBoard::topicIdOf(data.contains("data") ? parseNestedJsonObject(data.value("data")) : data);
+        }
         for (const QJsonValue& v : data.value("stickerList").toArray()) {
             const QJsonObject s = v.toObject();
             const QString sid = idOf(s.value("id"));
@@ -659,6 +665,7 @@ bool MessageParser::handleEcard() {
                                : (desc == title ? QString() : desc)},
                   {"thumb", obj.value("thumb").toString()},
                   {"stickers", stickers}};
+    if (!reminderId.isEmpty()) item.extra.insert("reminderEventId", reminderId);
     label = L("[Thiệp] ", "[Card] ") + item.text;
     return true;
 }

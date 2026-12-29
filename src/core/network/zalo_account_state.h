@@ -152,6 +152,9 @@ struct AccountState {
     bool m_isConnected{false};
     QString m_kikiState{QStringLiteral("idle")};
     QHash<QString, LastGroupSender> m_lastGroupSender;
+    BoundedSet<QString> m_reminderEvents;
+    BoundedSet<QString> m_reminderCards;
+    BoundedHash<QString, QString> m_reminderNotices;
 };
 
 }

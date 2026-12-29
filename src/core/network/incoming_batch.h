@@ -56,6 +56,7 @@ struct NoticePlan {
 struct IncomingBatch {
     const bool isGroup;
     const bool isOld;
+    const bool replayed{false};
     QHash<QString, Recall> recalls;
     QHash<QString, QVector<Models::MessageItem>> resident;
     QHash<QString, QJsonObject> raws;

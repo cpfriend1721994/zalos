@@ -579,6 +579,8 @@ set(ZALOS_APP_SOURCES
     src/core/network/blocked_users.cpp
     src/core/network/read_state.h
     src/core/network/read_state.cpp
+    src/core/network/held_notices.h
+    src/core/network/held_notices.cpp
     src/core/network/reaction_board.h
     src/core/network/reaction_board.cpp
     src/core/network/message_removal.h

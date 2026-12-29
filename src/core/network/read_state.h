@@ -44,6 +44,7 @@ public:
     void resetPoints();
     void scheduleSync(int delayMs = 4000);
     void deferSync();
+    void fetchPoints(const QStringList& groups, const QStringList& users, std::function<void(bool ok)> done);
 
     void sendSeen(const QString& convId, bool isGroup, const QVector<Models::MessageItem>& rows,
                   const QHash<QString, QJsonObject>& raws);
@@ -82,6 +83,7 @@ private:
     static QStringList markedIdsOf(const QJsonObject& data);
     bool canSendSeen() const { return session() && !m_hooks.blocksSeen(); }
     void syncPoints();
+    void announcePoints(const QJsonValue& data);
     void pumpSeenQueue();
     void postSeen(const PendingSeen& pending);
 

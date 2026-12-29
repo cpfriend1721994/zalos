@@ -3,7 +3,6 @@
 #include "base/json_view.h"
 #include "zalo_session.h"
 
-#include <QJsonDocument>
 #include <QTimer>
 
 #include <utility>
@@ -109,11 +108,26 @@ void ReadState::syncPoints() {
                     return;
                 }
                 m_syncRetries = 0;
-                QJsonObject obj = data.toObject();
-                if (data.isString()) obj = QJsonDocument::fromJson(data.toString().toUtf8()).object();
-                emit pointsReceived(ZaloSession::readPointsOf(obj));
+                announcePoints(data);
             }));
     }
+}
+
+void ReadState::fetchPoints(const QStringList& groups, const QStringList& users, std::function<void(bool)> done) {
+    if (!session()) {
+        done(false);
+        return;
+    }
+    session()->fetchLastSeen(groups, users,
+        whileCurrent([this, done = std::move(done)](bool ok, const QJsonValue& data, const QString&, int) {
+            if (!session()) return;
+            if (ok) announcePoints(data);
+            done(ok);
+        }));
+}
+
+void ReadState::announcePoints(const QJsonValue& data) {
+    emit pointsReceived(ZaloSession::readPointsOf(jsonObjectOf(data)));
 }
 
 void ReadState::sendSeen(const QString& convId, bool isGroup, const QVector<Models::MessageItem>& rows,
