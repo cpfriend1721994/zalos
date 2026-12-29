@@ -1,6 +1,7 @@
 #include "file_transfers.h"
 
 #include "base/file_name_policy.h"
+#include "download_resume.h"
 #include "fs/file_utils.h"
 #include "guarded_network_access_manager.h"
 #include "media/media_utils.h"
@@ -20,11 +21,14 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QNetworkAccessManager>
 #include <QNetworkReply>
+#include <QNetworkRequest>
 #include <QPointer>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QThreadPool>
+#include <QTimer>
 
 #include <memory>
 #include <utility>
@@ -37,6 +41,7 @@ namespace {
 
 constexpr qint64 kMaxFetchBytes = 64LL * 1024 * 1024;
 const QString kDownloadCancelled = QStringLiteral("cancelled");
+const QString kDownloadBroken = QStringLiteral("connection_closed");
 
 QString downloadIndexKeyOf(const QString& url) {
     if (url.isEmpty()) return {};
@@ -76,6 +81,53 @@ void readLocalFileOffThread(const QPointer<FileTransfers>& guard, const QString&
 }
 
 }
+
+struct FileTransfers::Transfer {
+    QPointer<FileTransfers> owner;
+    Origin origin{Origin::Message};
+    QUrl url;
+    std::unique_ptr<QSaveFile> out;
+    std::function<void(const QString& error)> done;
+    std::function<void(qint64, qint64)> progress;
+    QPointer<QNetworkReply> reply;
+    QPointer<QNetworkAccessManager> manager;
+    QNetworkRequest answered;
+    QByteArray etag;
+    qint64 received{0};
+    qint64 total{-1};
+    qint64 shown{0};
+    int resumes{0};
+    bool resuming{false};
+    bool waiting{false};
+    bool writeFailed{false};
+    bool cancelled{false};
+
+    bool write(const QByteArray& chunk) {
+        if (chunk.isEmpty()) return true;
+        if (out->write(chunk) != chunk.size()) return false;
+        received += chunk.size();
+        if (owner && progress && received > shown) {
+            shown = received;
+            progress(received, total);
+        }
+        return true;
+    }
+
+    bool rewind() {
+        if (received > 0 && !(out->resize(0) && out->seek(0))) return false;
+        received = 0;
+        return true;
+    }
+
+    void finish(const QString& error) {
+        if (!out) return;
+        const bool keep = owner && error.isEmpty();
+        if (!keep) out->cancelWriting();
+        const bool saved = keep && out->commit();
+        out.reset();
+        if (owner) done(error.isEmpty() && !saved ? QStringLiteral("local_file_error") : error);
+    }
+};
 
 FileTransfers::FileTransfers(Hooks hooks, Offline::MediaArchive* archive, QObject* parent)
     : SessionService(hooks, parent), m_hooks(std::move(hooks)), m_archive(archive) {}
@@ -483,82 +535,118 @@ FileTransfers::Canceller FileTransfers::download(const QString& url, const QStri
         done(QStringLiteral("unsupported_url"));
         return {};
     }
-    auto out = std::make_shared<QSaveFile>(path);
+    auto out = std::make_unique<QSaveFile>(path);
     if (!out->open(QIODevice::WriteOnly)) {
         done(QStringLiteral("local_file_error"));
         return {};
     }
-    auto writeFailed = std::make_shared<bool>(false);
-    auto cancelled = std::make_shared<bool>(false);
-    auto replyRef = std::make_shared<QPointer<QNetworkReply>>();
-    QPointer<FileTransfers> guard(this);
-    startGuardedGet(
-        [guard, origin](const QUrl& target) -> QNetworkReply* {
-            if (!guard) return nullptr;
-            if (origin == Origin::Message && !Offline::MediaArchive::isAllowedRedirectHop(target)) return nullptr;
-            return guard->get(target);
-        },
-        u, 0,
-        [guard, out, writeFailed, cancelled, replyRef, done, progress](QNetworkReply* reply) {
-            if (!guard) {
-                reply->abort();
-                reply->deleteLater();
-                out->cancelWriting();
-                return;
-            }
-            *replyRef = reply;
-            if (*cancelled) {
-                reply->abort();
-                reply->deleteLater();
-                out->cancelWriting();
-                done(kDownloadCancelled);
-                return;
-            }
-            if (progress) connect(reply, &QNetworkReply::downloadProgress, guard, progress);
-            connect(reply, &QNetworkReply::readyRead, reply, [reply, out, writeFailed]() {
-                const QByteArray chunk = reply->readAll();
-                if (*writeFailed || chunk.isEmpty()) return;
-                if (out->write(chunk) != chunk.size()) {
-                    *writeFailed = true;
-                    reply->abort();
-                }
-            });
-            connect(reply, &QNetworkReply::finished, reply, [guard, reply, out, writeFailed, cancelled, done]() {
-                reply->deleteLater();
-                if (*cancelled) {
-                    out->cancelWriting();
-                    if (guard) done(kDownloadCancelled);
-                    return;
-                }
-                if (!guard) {
-                    out->cancelWriting();
-                    return;
-                }
-                const QByteArray tail = reply->readAll();
-                if (!*writeFailed && !tail.isEmpty() && out->write(tail) != tail.size()) *writeFailed = true;
-                if (*writeFailed) {
-                    out->cancelWriting();
-                    done(QStringLiteral("local_file_error"));
-                    return;
-                }
-                if (reply->error() != QNetworkReply::NoError) {
-                    out->cancelWriting();
-                    const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-                    done(http > 0 ? QStringLiteral("HTTP %1").arg(http) : reply->errorString());
-                    return;
-                }
-                done(out->commit() ? QString() : QStringLiteral("local_file_error"));
-            });
-        },
-        [guard, out, cancelled, done](const QString& error, QNetworkReply::NetworkError) {
-            out->cancelWriting();
-            if (guard) done(*cancelled ? kDownloadCancelled : error);
-        });
-    return [cancelled, replyRef]() {
-        if (*cancelled) return;
-        *cancelled = true;
-        if (*replyRef) (*replyRef)->abort();
+    const auto job = std::make_shared<Transfer>();
+    job->owner = this;
+    job->origin = origin;
+    job->url = u;
+    job->out = std::move(out);
+    job->done = std::move(done);
+    job->progress = std::move(progress);
+    requestTransfer(job);
+    return [weak = std::weak_ptr<Transfer>(job)]() {
+        const std::shared_ptr<Transfer> running = weak.lock();
+        if (!running || running->cancelled) return;
+        running->cancelled = true;
+        if (running->waiting) running->finish(kDownloadCancelled);
+        else if (running->reply) running->reply->abort();
     };
+}
+
+void FileTransfers::requestTransfer(const std::shared_ptr<Transfer>& job) {
+    startGuardedGet(
+        [job](const QUrl& target) -> QNetworkReply* {
+            if (!job->owner || job->cancelled) return nullptr;
+            if (job->origin == Origin::Message && !Offline::MediaArchive::isAllowedRedirectHop(target)) return nullptr;
+            QNetworkReply* reply = nullptr;
+            if (!job->resuming || target != job->answered.url()) reply = job->owner->get(target);
+            else if (job->manager) reply = job->manager->get(DownloadResume::requestFrom(job->answered, job->etag, job->received));
+            job->reply = reply;
+            return reply;
+        },
+        job->url, 0,
+        [job](QNetworkReply* reply) { receiveTransfer(job, reply); },
+        [job](const QString& error, QNetworkReply::NetworkError code) {
+            resumeOrFail(job, error, DownloadResume::isTransient(code));
+        });
+}
+
+void FileTransfers::receiveTransfer(const std::shared_ptr<Transfer>& job, QNetworkReply* reply) {
+    const auto drop = [&job, reply](const QString& error) {
+        reply->abort();
+        reply->deleteLater();
+        job->finish(error);
+    };
+    if (!job->owner || job->cancelled) {
+        drop(kDownloadCancelled);
+        return;
+    }
+    const DownloadResume::Head head = DownloadResume::headOf(*reply);
+    const DownloadResume::Answer answer = job->resuming
+        ? DownloadResume::answerOf(head, job->etag, job->received, job->total)
+        : DownloadResume::Answer::Restart;
+    if (answer == DownloadResume::Answer::Refuse) {
+        drop(head.status >= 400 ? QStringLiteral("HTTP %1").arg(head.status) : kDownloadBroken);
+        return;
+    }
+    if (answer == DownloadResume::Answer::Restart) {
+        if (!job->rewind()) {
+            drop(QStringLiteral("local_file_error"));
+            return;
+        }
+        job->total = DownloadResume::announcedLength(head);
+        job->etag = DownloadResume::resumableTag(head);
+        job->answered = reply->request();
+        job->manager = reply->manager();
+        job->url = job->answered.url();
+    }
+    connect(reply, &QNetworkReply::readyRead, reply, [job, reply]() {
+        const QByteArray chunk = reply->readAll();
+        if (!job->out || job->writeFailed || job->write(chunk)) return;
+        job->writeFailed = true;
+        reply->abort();
+    });
+    connect(reply, &QNetworkReply::finished, reply, [job, reply]() {
+        reply->deleteLater();
+        if (!job->owner || job->cancelled) {
+            job->finish(kDownloadCancelled);
+            return;
+        }
+        if (!job->writeFailed && !job->write(reply->readAll())) job->writeFailed = true;
+        if (job->writeFailed) {
+            job->finish(QStringLiteral("local_file_error"));
+            return;
+        }
+        if (reply->error() != QNetworkReply::NoError) {
+            const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            if (http >= 400) job->finish(QStringLiteral("HTTP %1").arg(http));
+            else resumeOrFail(job, kDownloadBroken, DownloadResume::isTransient(reply->error()));
+            return;
+        }
+        job->finish(job->total >= 0 && job->received != job->total ? kDownloadBroken : QString());
+    });
+}
+
+void FileTransfers::resumeOrFail(const std::shared_ptr<Transfer>& job, const QString& error, bool transient) {
+    if (!job->owner || job->cancelled) {
+        job->finish(kDownloadCancelled);
+        return;
+    }
+    if (!transient || job->etag.isEmpty() || job->received >= job->total || job->resumes >= DownloadResume::kMaxResumes) {
+        job->finish(error);
+        return;
+    }
+    job->waiting = true;
+    QTimer::singleShot(DownloadResume::delayMs(job->resumes++), job->owner.data(), [job]() {
+        job->waiting = false;
+        if (job->cancelled) return;
+        job->resuming = true;
+        requestTransfer(job);
+    });
 }
 
 void FileTransfers::cancel(const QString& url) {

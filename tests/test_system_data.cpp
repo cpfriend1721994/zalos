@@ -13,6 +13,7 @@
 #include "core/network/conversation_actions.h"
 #include "core/network/mute_snapshot.h"
 #include <openssl/evp.h>
+#include "core/network/download_resume.h"
 #include "core/network/file_transfers.h"
 #include "core/network/friend_requests.h"
 #include "core/fs/file_utils.h"
@@ -41,6 +42,7 @@
 #include "core/base/app_settings.h"
 #include "core/base/url_policy.h"
 #include <openssl/x509.h>
+#include "core/network/safe_network_access_manager.h"
 #include "core/network/zalo_api_client.h"
 #include "core/network/zalo_crypto.h"
 #include <tuple>
@@ -57,7 +59,9 @@
 #include "test_support_ws.h"
 #include <QDirIterator>
 #include <QMessageAuthenticationCode>
+#include <QNetworkAccessManager>
 #include <QNetworkInformation>
+#include <QNetworkProxy>
 #include <QThread>
 #include <QThreadPool>
 #include <QtEndian>
@@ -120,6 +124,95 @@ private:
     QTemporaryDir m_cache;
     Zalos::Core::Offline::MediaArchive* m_archive;
     int m_seq{0};
+};
+
+QByteArray downloadFixture(int size, int seed) {
+    QByteArray bytes(size, Qt::Uninitialized);
+    for (int i = 0; i < size; ++i) bytes[i] = static_cast<char>((i * 31 + i / 251 + seed) & 0xff);
+    return bytes;
+}
+
+QByteArray downloadAnswer(const QByteArray& status, const QByteArray& headers, const QByteArray& body, qint64 announced = -1) {
+    return "HTTP/1.1 " + status + "\r\nContent-Length: " + QByteArray::number(announced < 0 ? body.size() : announced) + "\r\n"
+           + headers + "Connection: close\r\n\r\n" + body;
+}
+
+QByteArray requestHeader(const TestSupport::LoopbackApi::Request& request, const QByteArray& lowerName) {
+    for (const QByteArray& line : request.headers.split('\n')) {
+        const qsizetype colon = line.indexOf(':');
+        if (colon > 0 && line.left(colon).trimmed().toLower() == lowerName) return line.mid(colon + 1).trimmed();
+    }
+    return {};
+}
+
+qsizetype resumeStart(const TestSupport::LoopbackApi::Request& request) {
+    const QByteArray range = requestHeader(request, "range");
+    if (!range.startsWith("bytes=") || !range.endsWith('-')) return -1;
+    bool ok = false;
+    const qlonglong start = range.mid(6, range.size() - 7).toLongLong(&ok);
+    return ok ? qsizetype(start) : -1;
+}
+
+QByteArray contentRangeHeader(qsizetype start, qsizetype total) {
+    return "Content-Range: bytes " + QByteArray::number(start) + "-" + QByteArray::number(total - 1) + "/"
+           + QByteArray::number(total) + "\r\n";
+}
+
+const QByteArray kRangedV1 = QByteArrayLiteral("Accept-Ranges: bytes\r\nETag: \"v1\"\r\n");
+
+class DownloadFixture {
+public:
+    DownloadFixture(bool throughCurl, TestSupport::LoopbackApi::Responder responder)
+        : api(std::move(responder)),
+          m_network(throughCurl ? std::make_unique<SafeNetworkAccessManager>() : std::make_unique<QNetworkAccessManager>()),
+          m_session(m_network.get(), &m_cookies),
+          m_files(hooks(), &m_archive) {
+        QNetworkProxy::setApplicationProxy(QNetworkProxy(QNetworkProxy::HttpProxy, QStringLiteral("127.0.0.1"),
+                                                         static_cast<quint16>(QUrl(api.baseUrl()).port())));
+    }
+    ~DownloadFixture() { QNetworkProxy::setApplicationProxy(QNetworkProxy(QNetworkProxy::NoProxy)); }
+
+    void start() {
+        cancel = m_files.download(QStringLiteral("http://203.0.113.7/fixture.bin"), path(), FileTransfers::Origin::Internal,
+                                  [this](const QString& result) {
+                                      ++finished;
+                                      error = result;
+                                  },
+                                  [this](qint64 received, qint64 total) { progress.append({received, total}); });
+    }
+    bool run(int timeoutMs = 20000) {
+        start();
+        return QTest::qWaitFor([this]() { return finished > 0; }, timeoutMs);
+    }
+    QString path() const { return m_dir.filePath(QStringLiteral("fixture.bin")); }
+    QByteArray saved() const {
+        QFile file(path());
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    }
+    QStringList leftovers() const { return QDir(m_dir.path()).entryList(QDir::Files | QDir::Hidden | QDir::System); }
+    bool progressNeverDrops() const {
+        return std::is_sorted(progress.cbegin(), progress.cend(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    }
+
+    TestSupport::LoopbackApi api;
+    FileTransfers::Canceller cancel;
+    QList<QPair<qint64, qint64>> progress;
+    QString error;
+    int finished{0};
+
+private:
+    FileTransfers::Hooks hooks() {
+        FileTransfers::Hooks hooks;
+        hooks.network = [this]() { return &m_session; };
+        return hooks;
+    }
+
+    QTemporaryDir m_dir;
+    std::unique_ptr<QNetworkAccessManager> m_network;
+    SessionCookieJar m_cookies;
+    ZaloSession m_session;
+    MediaArchive m_archive;
+    FileTransfers m_files;
 };
 
 constexpr qint64 kV2FixtureTs = 1700000000000LL;
@@ -6631,6 +6724,199 @@ private slots:
         QCOMPARE(stateOf(QStringLiteral("other")), QStringLiteral("pending"));
         QCOMPARE(api.count(QStringLiteral("/other.jpg")), 1);
         archive.unbindAccount();
+    }
+
+    void testDownloadResumeHeaderRules() {
+        using namespace Zalos::Core::Network::DownloadResume;
+        const Head first{200, "100", {}, "bytes", "\"v1\"", {}};
+        const auto firstWith = [&first](auto change) {
+            Head head = first;
+            change(head);
+            return resumableTag(head);
+        };
+        QCOMPARE(resumableTag(first), QByteArray("\"v1\""));
+        QCOMPARE(firstWith([](Head& h) { h.acceptRanges = "none, Bytes"; }), QByteArray("\"v1\""));
+        QCOMPARE(firstWith([](Head& h) { h.contentEncoding = "identity"; }), QByteArray("\"v1\""));
+        QVERIFY(firstWith([](Head& h) { h.status = 206; }).isEmpty());
+        QVERIFY(firstWith([](Head& h) { h.acceptRanges = "none"; }).isEmpty());
+        QVERIFY(firstWith([](Head& h) { h.acceptRanges.clear(); }).isEmpty());
+        QVERIFY(firstWith([](Head& h) { h.etag = "W/\"v1\""; }).isEmpty());
+        QVERIFY(firstWith([](Head& h) { h.etag = "v1"; }).isEmpty());
+        QVERIFY(firstWith([](Head& h) { h.etag = "\"v1\", \"v2\""; }).isEmpty());
+        QVERIFY(firstWith([](Head& h) { h.etag.clear(); }).isEmpty());
+        QVERIFY(firstWith([](Head& h) { h.contentLength.clear(); }).isEmpty());
+        QVERIFY(firstWith([](Head& h) { h.contentEncoding = "gzip"; }).isEmpty());
+        QCOMPARE(announcedLength(first), qint64(100));
+        QCOMPARE(announcedLength(Head{200, "100", "gzip", {}, {}, {}}), qint64(-1));
+        QCOMPARE(announcedLength(Head{200, "-5", {}, {}, {}, {}}), qint64(-1));
+
+        const Head next{206, "60", {}, {}, "\"v1\"", "bytes 40-99/100"};
+        const auto answerWith = [&next](auto change) {
+            Head head = next;
+            change(head);
+            return answerOf(head, "\"v1\"", 40, 100);
+        };
+        QVERIFY(answerOf(next, "\"v1\"", 40, 100) == Answer::Continue);
+        QVERIFY(answerOf(next, {}, 40, 100) == Answer::Refuse);
+        QVERIFY(answerWith([](Head& h) { h.status = 200; }) == Answer::Restart);
+        QVERIFY(answerWith([](Head& h) { h.status = 416; }) == Answer::Refuse);
+        QVERIFY(answerWith([](Head& h) { h.etag = "\"v2\""; }) == Answer::Refuse);
+        QVERIFY(answerWith([](Head& h) { h.etag.clear(); }) == Answer::Refuse);
+        QVERIFY(answerWith([](Head& h) { h.contentEncoding = "gzip"; }) == Answer::Refuse);
+        QVERIFY(answerWith([](Head& h) { h.status = 200; h.contentEncoding = "gzip"; }) == Answer::Refuse);
+        for (const char* range : {"", "bytes 39-99/100", "bytes 41-99/100", "bytes 40-98/100", "bytes 40-99/101", "bytes 40-99/*",
+                                  "bytes */100", "items 40-99/100"}) {
+            QVERIFY2(answerWith([range](Head& h) { h.contentRange = range; }) == Answer::Refuse, range);
+        }
+
+        QNetworkRequest base(QUrl(QStringLiteral("https://f9-zpcloud.zdn.vn/fixture.bin")));
+        base.setRawHeader("Accept", "*/*");
+        const QNetworkRequest resumed = requestFrom(base, "\"v1\"", 40);
+        QCOMPARE(resumed.url(), base.url());
+        QCOMPARE(resumed.rawHeader("Accept"), QByteArray("*/*"));
+        QCOMPARE(resumed.rawHeader("Range"), QByteArray("bytes=40-"));
+        QCOMPARE(resumed.rawHeader("If-Range"), QByteArray("\"v1\""));
+        QCOMPARE(resumed.rawHeader("Accept-Encoding"), QByteArray("identity"));
+
+        QVERIFY(isTransient(QNetworkReply::RemoteHostClosedError));
+        QVERIFY(isTransient(QNetworkReply::HostNotFoundError));
+        QVERIFY(!isTransient(QNetworkReply::OperationCanceledError));
+        QVERIFY(!isTransient(QNetworkReply::ContentAccessDenied));
+        QVERIFY(!isTransient(QNetworkReply::SslHandshakeFailedError));
+        QVERIFY(delayMs(0) < delayMs(1) && delayMs(1) < delayMs(2));
+    }
+
+    void testDownloadContinuesAfterTheConnectionBreaks() {
+        const QByteArray body = downloadFixture(60000, 1);
+        for (const bool throughCurl : {false, true}) {
+            QByteArray condition;
+            QByteArray encoding;
+            qsizetype start = -1;
+            DownloadFixture fixture(throughCurl, [&](const TestSupport::LoopbackApi::Request& r) {
+                if (r.sequence == 1) return downloadAnswer("200 OK", kRangedV1, body.left(20000), body.size());
+                start = resumeStart(r);
+                condition = requestHeader(r, "if-range");
+                encoding = requestHeader(r, "accept-encoding");
+                return downloadAnswer("206 Partial Content", kRangedV1 + contentRangeHeader(start, body.size()), body.mid(start));
+            });
+            QVERIFY(fixture.run());
+            QCOMPARE(fixture.error, QString());
+            QCOMPARE(fixture.api.total(), 2);
+            QVERIFY2(start > 0 && start <= 20000, qPrintable(QString::number(start)));
+            QCOMPARE(condition, QByteArray("\"v1\""));
+            QCOMPARE(encoding, QByteArray("identity"));
+            QVERIFY(fixture.saved() == body);
+            QCOMPARE(fixture.leftovers(), QStringList{QStringLiteral("fixture.bin")});
+            QVERIFY(!fixture.progress.isEmpty());
+            QVERIFY(fixture.progressNeverDrops());
+            for (const auto& step : std::as_const(fixture.progress)) QCOMPARE(step.second, qint64(body.size()));
+            QCOMPARE(fixture.progress.last().first, qint64(body.size()));
+            QCOMPARE(fixture.finished, 1);
+        }
+    }
+
+    void testDownloadRestartsWhenTheFileChanged() {
+        const QByteArray before = downloadFixture(60000, 1);
+        const QByteArray after = downloadFixture(45000, 7);
+        for (const bool throughCurl : {false, true}) {
+            DownloadFixture fixture(throughCurl, [&](const TestSupport::LoopbackApi::Request& r) {
+                if (r.sequence == 1) return downloadAnswer("200 OK", kRangedV1, before.left(20000), before.size());
+                return downloadAnswer("200 OK", "Accept-Ranges: bytes\r\nETag: \"v2\"\r\n", after);
+            });
+            QVERIFY(fixture.run());
+            QCOMPARE(fixture.error, QString());
+            QCOMPARE(fixture.api.total(), 2);
+            QVERIFY(fixture.saved() == after);
+            QVERIFY(fixture.progressNeverDrops());
+        }
+    }
+
+    void testDownloadRefusesUnsafeContinuations() {
+        const QByteArray body = downloadFixture(60000, 1);
+        const QByteArray partial = "206 Partial Content";
+        struct Case {
+            const char* name;
+            std::function<QByteArray(qsizetype start)> answer;
+            QString error;
+        };
+        const QString broken = QStringLiteral("connection_closed");
+        const QList<Case> cases{
+            {"other tag", [&](qsizetype start) {
+                 return downloadAnswer(partial, "ETag: \"v2\"\r\n" + contentRangeHeader(start, body.size()), body.mid(start));
+             }, broken},
+            {"other start", [&](qsizetype start) {
+                 return downloadAnswer(partial, kRangedV1 + contentRangeHeader(start - 1, body.size()), body.mid(start - 1));
+             }, broken},
+            {"other total", [&](qsizetype start) {
+                 return downloadAnswer(partial, kRangedV1 + contentRangeHeader(start, body.size() + 1), body.mid(start) + 'x');
+             }, broken},
+            {"no range", [&](qsizetype start) { return downloadAnswer(partial, kRangedV1, body.mid(start)); }, broken},
+            {"short body", [&](qsizetype start) {
+                 return downloadAnswer(partial, kRangedV1 + contentRangeHeader(start, body.size()), body.mid(start, 10));
+             }, broken},
+            {"http error", [&](qsizetype) { return downloadAnswer("416 Range Not Satisfiable", {}, {}); }, QStringLiteral("HTTP 416")},
+        };
+        for (const Case& c : cases) {
+            DownloadFixture fixture(false, [&](const TestSupport::LoopbackApi::Request& r) {
+                if (r.sequence == 1) return downloadAnswer("200 OK", kRangedV1, body.left(20000), body.size());
+                return c.answer(resumeStart(r));
+            });
+            QVERIFY2(fixture.run(), c.name);
+            QVERIFY2(fixture.error == c.error, qPrintable(QLatin1String(c.name) + QStringLiteral(": ") + fixture.error));
+            QVERIFY2(fixture.api.total() == 2, c.name);
+            QVERIFY2(fixture.leftovers().isEmpty(), c.name);
+        }
+    }
+
+    void testDownloadWithoutSafeRangesFailsOnce() {
+        const QByteArray body = downloadFixture(60000, 1);
+        for (const bool throughCurl : {false, true}) {
+            for (const QByteArray& headers : {QByteArray("ETag: \"v1\"\r\n"), QByteArray("Accept-Ranges: bytes\r\n"),
+                                              QByteArray("Accept-Ranges: bytes\r\nETag: W/\"v1\"\r\n")}) {
+                DownloadFixture fixture(throughCurl, [&](const TestSupport::LoopbackApi::Request&) {
+                    return downloadAnswer("200 OK", headers, body.left(20000), body.size());
+                });
+                QVERIFY(fixture.run());
+                QCOMPARE(fixture.error, QStringLiteral("connection_closed"));
+                QCOMPARE(fixture.api.total(), 1);
+                QVERIFY(fixture.leftovers().isEmpty());
+            }
+        }
+    }
+
+    void testDownloadStopsAfterThreeResumes() {
+        const QByteArray body = downloadFixture(60000, 1);
+        DownloadFixture fixture(false, [&](const TestSupport::LoopbackApi::Request& r) {
+            if (r.sequence == 1) return downloadAnswer("200 OK", kRangedV1, body.left(10000), body.size());
+            const qsizetype start = resumeStart(r);
+            return downloadAnswer("206 Partial Content", kRangedV1 + contentRangeHeader(start, body.size()), body.mid(start, 10000),
+                                  body.size() - start);
+        });
+        QVERIFY(fixture.run(40000));
+        QCOMPARE(fixture.error, QStringLiteral("connection_closed"));
+        QCOMPARE(fixture.api.total(), 1 + DownloadResume::kMaxResumes);
+        QVERIFY(fixture.progressNeverDrops());
+        QVERIFY(fixture.leftovers().isEmpty());
+    }
+
+    void testDownloadCancelWhileWaitingToResume() {
+        const QByteArray body = downloadFixture(60000, 1);
+        DownloadFixture fixture(false, [&](const TestSupport::LoopbackApi::Request&) {
+            return downloadAnswer("200 OK", kRangedV1, body.left(20000), body.size());
+        });
+        fixture.start();
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.api.total(), 1, 5000);
+        QTest::qWait(300);
+        QCOMPARE(fixture.finished, 0);
+        QVERIFY(!QFile::exists(fixture.path()));
+        QVERIFY(fixture.cancel);
+        fixture.cancel();
+        QCOMPARE(fixture.finished, 1);
+        QCOMPARE(fixture.error, QStringLiteral("cancelled"));
+        QVERIFY(fixture.leftovers().isEmpty());
+        QTest::qWait(DownloadResume::delayMs(0) + 300);
+        QCOMPARE(fixture.api.total(), 1);
+        QCOMPARE(fixture.finished, 1);
     }
 };
 

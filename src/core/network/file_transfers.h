@@ -7,6 +7,7 @@
 #include <QUrl>
 
 #include <functional>
+#include <memory>
 
 #include "session_service.h"
 
@@ -66,6 +67,11 @@ signals:
     void videoReady(const QString& originalUrl, const QString& localFileUrl, const QString& error);
 
 private:
+    struct Transfer;
+
+    static void requestTransfer(const std::shared_ptr<Transfer>& job);
+    static void receiveTransfer(const std::shared_ptr<Transfer>& job, QNetworkReply* reply);
+    static void resumeOrFail(const std::shared_ptr<Transfer>& job, const QString& error, bool transient);
     QNetworkReply* get(const QUrl& url) const;
     void fetchRemoteBytes(const QUrl& url, BytesReady done);
     bool isOwnLocalFile(const QString& path, const QString& url) const;

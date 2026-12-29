@@ -26,6 +26,7 @@ public:
         QString target;
         int sequence{0};
         QByteArray body{};
+        QByteArray headers{};
     };
     using Responder = std::function<QByteArray(const Request&)>;
 
@@ -126,7 +127,7 @@ private:
         const QByteArray firstLine = lineEnd < 0 ? headers : headers.left(lineEnd);
         const QList<QByteArray> parts = firstLine.split(' ');
         const Request request{parts.size() > 1 ? QString::fromUtf8(parts.at(1)) : QString(), int(m_requests.size()) + 1,
-                              payload.mid(headerEnd + 4)};
+                              payload.mid(headerEnd + 4), headers};
         m_requests.append(request);
         const QByteArray body = m_responder ? m_responder(request) : jsonEnvelope(1);
         if (body.isNull()) {
