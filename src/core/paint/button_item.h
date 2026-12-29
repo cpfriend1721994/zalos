@@ -112,6 +112,7 @@ private:
     bool m_iconFilled{true};
     bool m_highlighted{false};
     bool m_pressTint{true};
+    bool m_tinted{false};
     bool m_hoverMuted{false};
     bool m_overlayStyle{false};
 };

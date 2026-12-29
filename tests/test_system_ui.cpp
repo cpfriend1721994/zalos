@@ -5897,6 +5897,124 @@ Item {
         }
     }
 
+    void testIconButtonLooksIdleAgainAfterAPress() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        themeMgr.setInterfaceScalePercent(100);
+        themeMgr.setThemeMode(ThemeManager::ZaloLight);
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        QQmlComponent comp(&engine);
+        comp.setData(R"(
+import QtQuick
+import Zalos
+Item {
+    width: 200; height: 80
+    PinMoreButton { objectName: "more"; x: 40; y: 20 }
+    ZButton { objectName: "other"; x: 100; y: 20; variant: "overlayLight"; text: "A" }
+}
+)", QUrl(QStringLiteral("qrc:/qt/qml/Zalos/src/qml/PressedButton.qml")));
+        std::unique_ptr<QObject> object(comp.create());
+        QVERIFY2(object, qPrintable(comp.errorString()));
+        auto* root = qobject_cast<QQuickItem*>(object.get());
+        QVERIFY(root);
+        QQuickWindow window;
+        window.resize(200, 80);
+        root->setParentItem(window.contentItem());
+        window.show();
+        QVERIFY(QTest::qWaitForWindowActive(&window));
+        auto* more = root->findChild<IconButtonItem*>(QStringLiteral("more"));
+        auto* other = root->findChild<ButtonItem*>(QStringLiteral("other"));
+        const QPoint center = more->mapToScene(QPointF(more->width() / 2, more->height() / 2)).toPoint();
+        QTest::mouseMove(&window, QPoint(190, 5));
+        QTest::qWait(300);
+        const QImage idle = window.grabWindow();
+
+        QTest::mousePress(&window, Qt::LeftButton, {}, center);
+        QTest::qWait(150);
+        QVERIFY(window.grabWindow() != idle);
+        QTest::mouseRelease(&window, Qt::LeftButton, {}, center);
+        QTest::mouseMove(&window, QPoint(190, 5));
+        QTRY_VERIFY(!more->hovered());
+        QTRY_COMPARE_WITH_TIMEOUT(window.grabWindow(), idle, 2000);
+
+        for (QQuickItem* button : {static_cast<QQuickItem*>(more), static_cast<QQuickItem*>(other)}) {
+            button->forceActiveFocus(Qt::TabFocusReason);
+            QTRY_VERIFY_WITH_TIMEOUT(window.grabWindow() != idle, 1000);
+            button->setFocus(false);
+            QTRY_COMPARE_WITH_TIMEOUT(window.grabWindow(), idle, 1000);
+        }
+    }
+
+    void testAlbumKeepsItsTilesWhenItGrowsOrResizes() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("[Bb]inding loop|TypeError|ReferenceError")));
+        ZaloClient client;
+        ThemeManager themeMgr;
+        themeMgr.setInterfaceScalePercent(100);
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        QQmlComponent comp(&engine);
+        comp.setData(R"(
+import QtQuick
+import Zalos
+Item {
+    id: host
+    width: 700; height: 600
+    property var entries: []
+    property real room: 420
+    MediaRunView { id: view; source: host.entries }
+    ChatMediaRunGrid { objectName: "grid"; run: view; maxBubble: host.room; listWidth: 700; bubbleRight: false; inViewport: true }
+}
+)", QUrl(QStringLiteral("qrc:/qt/qml/Zalos/src/qml/AlbumGrid.qml")));
+        std::unique_ptr<QObject> object(comp.create());
+        QVERIFY2(object, qPrintable(comp.errorString()));
+        auto* root = qobject_cast<QQuickItem*>(object.get());
+        QVERIFY(root);
+        const auto entries = [](int count) {
+            QVariantList out;
+            for (int i = 0; i < count; ++i) {
+                out.append(QVariantMap{{"msgId", QString::number(7000 + i)}, {"messageType", "image"},
+                                       {"mediaUrl", QStringLiteral("https://media.example.invalid/%1.jpg").arg(i)}});
+            }
+            return out;
+        };
+        const auto tiles = [root] {
+            QList<QQuickItem*> out;
+            findVisual(root, QStringLiteral("mediaRunTile"), out);
+            return out;
+        };
+        root->setProperty("entries", entries(3));
+        const QList<QQuickItem*> first = tiles();
+        QCOMPARE(first.size(), 3);
+        auto* grid = root->findChild<QQuickItem*>(QStringLiteral("grid"));
+        QVERIFY(grid != nullptr && grid->implicitWidth() > 300);
+
+        root->setProperty("room", 300);
+        QCOMPARE(tiles(), first);
+        QVERIFY(grid->implicitWidth() > 0 && grid->implicitWidth() <= 301);
+
+        root->setProperty("entries", entries(4));
+        const QList<QQuickItem*> grown = tiles();
+        QCOMPARE(grown.size(), 4);
+        for (QQuickItem* tile : first) QVERIFY(grown.contains(tile));
+        for (QQuickItem* a : grown) {
+            for (QQuickItem* b : grown) {
+                if (a == b) continue;
+                QVERIFY(!QRectF(a->position(), a->size()).intersects(QRectF(b->position(), b->size())));
+            }
+        }
+
+        root->setProperty("entries", entries(2));
+        QTRY_COMPARE(tiles().size(), 2);
+        root->setProperty("entries", QVariantList{});
+        QTRY_VERIFY(tiles().isEmpty());
+    }
+
     void testChatNoticeBarsFollowTheirState() {
         QTest::failOnWarning(QRegularExpression(QStringLiteral("[Bb]inding loop|TypeError|ReferenceError")));
         ZaloClient client;

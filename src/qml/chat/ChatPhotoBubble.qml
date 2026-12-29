@@ -72,31 +72,33 @@ Item {
         interval: 0
         onTriggered: mediaBox.captureSize()
     }
-    ColumnLayout {
-        objectName: "mediaExpiredHint"
-        visible: mediaImg.status === Image.Error && !mediaBox.hasVideoSource
-        anchors.centerIn: parent
-        spacing: 6
-        ZIcon {
-            Layout.alignment: Qt.AlignHCenter
-            name: mediaBox.messageType === "video" ? "video" : "image"
-            size: 24
-            color: ThemeManager.secondaryTextColor
-        }
-        ZText {
-            Layout.alignment: Qt.AlignHCenter
-            text: mediaImg.status === Image.Error && mediaBox.mediaTooLarge
-                  ? I18n.t("Ảnh quá lớn để hiển thị", "Photo too large to display")
-                  : (mediaBox.messageType === "video" ? I18n.t("Không mở được video", "Couldn't open this video")
-                                                      : I18n.t("Không mở được ảnh", "Couldn't open this photo"))
-            font.pixelSize: Theme.fontSmall
-        }
-        ZText {
-            Layout.alignment: Qt.AlignHCenter
-            visible: !mediaBox.mediaTooLarge
-            text: I18n.t("Nhấn để thử lại", "Click to retry")
-            font.pixelSize: Theme.fontCaption
-            color: Theme.zaloBlue
+    Loader {
+        anchors.centerIn: mediaBox
+        active: mediaImg.status === Image.Error && !mediaBox.hasVideoSource
+        sourceComponent: ColumnLayout {
+            objectName: "mediaExpiredHint"
+            spacing: 6
+            ZIcon {
+                Layout.alignment: Qt.AlignHCenter
+                name: mediaBox.messageType === "video" ? "video" : "image"
+                size: 24
+                color: ThemeManager.secondaryTextColor
+            }
+            ZText {
+                Layout.alignment: Qt.AlignHCenter
+                text: mediaBox.mediaTooLarge
+                      ? I18n.t("Ảnh quá lớn để hiển thị", "Photo too large to display")
+                      : (mediaBox.messageType === "video" ? I18n.t("Không mở được video", "Couldn't open this video")
+                                                          : I18n.t("Không mở được ảnh", "Couldn't open this photo"))
+                font.pixelSize: Theme.fontSmall
+            }
+            ZText {
+                Layout.alignment: Qt.AlignHCenter
+                visible: !mediaBox.mediaTooLarge
+                text: I18n.t("Nhấn để thử lại", "Click to retry")
+                font.pixelSize: Theme.fontCaption
+                color: Theme.zaloBlue
+            }
         }
     }
     Rectangle {
@@ -105,14 +107,17 @@ Item {
         color: Theme.mediaHover
         visible: mediaMouse.containsMouse
     }
-    Rectangle {
-        visible: mediaBox.messageType === "video" && (mediaBox.hasVideoSource || mediaImg.status !== Image.Error)
-        anchors.centerIn: parent
-        width: Theme.dp(44)
-        height: Theme.dp(44)
-        radius: width / 2
-        color: "#8C000000"
-        ZIcon { anchors.centerIn: parent; name: "play"; size: 26; color: "#FFFFFF" }
+    Loader {
+        anchors.centerIn: mediaBox
+        active: mediaBox.messageType === "video" && (mediaBox.hasVideoSource || mediaImg.status !== Image.Error)
+        sourceComponent: Rectangle {
+            id: playBadge
+            implicitWidth: Theme.dp(44)
+            implicitHeight: Theme.dp(44)
+            radius: playBadge.width / 2
+            color: "#8C000000"
+            ZIcon { anchors.centerIn: playBadge; name: "play"; size: 26; color: "#FFFFFF" }
+        }
     }
     MouseArea {
         id: mediaMouse

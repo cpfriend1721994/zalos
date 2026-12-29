@@ -139,6 +139,7 @@ void PressableItem::itemChange(ItemChange change, const ItemChangeData& value) {
         break;
     case ItemActiveFocusHasChanged:
         stateChanged();
+        repaintBack();
         break;
     default:
         break;

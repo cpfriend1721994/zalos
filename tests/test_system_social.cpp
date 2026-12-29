@@ -3056,8 +3056,9 @@ private slots:
                 item.messageType = QStringLiteral("image");
                 item.mediaUrl = QStringLiteral("https://media.example.invalid/%1.jpg").arg(i);
             } else {
-                item.messageType = QStringLiteral("text");
-                item.text = QStringLiteral("https://link.example.invalid/page/%1").arg(i);
+                item.messageType = i == 8 ? QStringLiteral("text") : QStringLiteral("link");
+                item.href = i == 8 ? QString() : QStringLiteral("https://link.example.invalid/page/%1").arg(i);
+                item.text = QStringLiteral("Fixture first line\nsecond line\nhttps://link.example.invalid/page/%1").arg(i);
             }
             items.append(item);
         }
@@ -3077,6 +3078,27 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1040, 1000);
         if (!client.ui()->showConversationInfo()) client.ui()->toggleConversationInfo();
         TestSupport::waitForUiSettled(window, 400);
+        QList<QQuickItem*> links;
+        QTRY_VERIFY((links.clear(), findVisual(window->contentItem(), QStringLiteral("infoLinkPreview"), links), !links.isEmpty()));
+        int labels = 0;
+        for (QQuickItem* row : std::as_const(links)) {
+            for (QQuickItem* child : row->childItems()) {
+                const QVariant drawn = child->property("contentHeight");
+                if (!drawn.isValid()) continue;
+                ++labels;
+                QCOMPARE(child->property("lineCount").toInt(), 1);
+                QVERIFY(drawn.toReal() <= row->height());
+                QVERIFY(child->property("contentWidth").toReal() <= row->width());
+            }
+        }
+        QCOMPARE(labels, links.size());
+        for (QQuickItem* up = links.first()->parentItem(); up; up = up->parentItem()) {
+            if (!up->property("contentY").isValid()) continue;
+            up->setProperty("contentY", links.first()->mapToItem(up->property("contentItem").value<QQuickItem*>(), QPointF()).y() - 200);
+            break;
+        }
+        TestSupport::waitForUiSettled(window, 400);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_info_panel_links.png"));
         for (const char* section : {"reminders", "members", "media", "files", "links"}) {
             client.ui()->openConversationInfoSection(QString::fromLatin1(section));
             TestSupport::waitForUiSettled(window, 400);

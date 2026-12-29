@@ -472,16 +472,10 @@ struct ChatControllerForeign {
     QML_ANONYMOUS
 };
 
-struct MediaRunCellForeign {
+struct MediaRunCellModelForeign {
     Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::MediaRunCell)
-    QML_VALUE_TYPE(mediaRunCell)
-};
-
-struct MediaRunLayoutForeign {
-    Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::MediaRunLayout)
-    QML_VALUE_TYPE(mediaRunLayout)
+    QML_FOREIGN(Zalos::Core::Views::MediaRunCellModel)
+    QML_ANONYMOUS
 };
 
 struct ConversationSelectionForeign {

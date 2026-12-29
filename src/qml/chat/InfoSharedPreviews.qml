@@ -107,7 +107,8 @@ ColumnLayout {
                 anchors.verticalCenter: fileRow.verticalCenter
                 anchors.leftMargin: Theme.dp(6)
                 anchors.rightMargin: Theme.dp(6)
-                text: fileRow.title
+                text: TextUtils.flattenLines(fileRow.title)
+                maximumLineCount: 1
                 elide: Text.ElideMiddle
                 font.pixelSize: Theme.fontSmall
             }
@@ -126,6 +127,7 @@ ColumnLayout {
         model: previews.info.linkPreview
         delegate: Rectangle {
             id: linkRow
+            objectName: "infoLinkPreview"
             required property string title
             required property string url
             Layout.fillWidth: true
@@ -147,7 +149,8 @@ ColumnLayout {
                 anchors.verticalCenter: linkRow.verticalCenter
                 anchors.leftMargin: Theme.dp(6)
                 anchors.rightMargin: Theme.dp(6)
-                text: linkRow.title
+                text: TextUtils.flattenLines(linkRow.title)
+                maximumLineCount: 1
                 elide: Text.ElideRight
                 font.pixelSize: Theme.fontSmall
                 color: Theme.linkColor

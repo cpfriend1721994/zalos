@@ -1,5 +1,6 @@
 #pragma once
 
+#include "models/row_list_model.h"
 #include "views/view_list_pool.h"
 
 #include <QList>
@@ -95,33 +96,34 @@ private:
 };
 
 struct MediaRunCell {
-    Q_GADGET
-    Q_PROPERTY(qreal x MEMBER x CONSTANT)
-    Q_PROPERTY(qreal y MEMBER y CONSTANT)
-    Q_PROPERTY(qreal width MEMBER width CONSTANT)
-    Q_PROPERTY(qreal height MEMBER height CONSTANT)
-    Q_PROPERTY(Zalos::Core::Views::MediaTileView* tile MEMBER tile CONSTANT)
-
-public:
     qreal x{0.0};
     qreal y{0.0};
     qreal width{0.0};
     qreal height{0.0};
     MediaTileView* tile{nullptr};
-    friend bool operator==(const MediaRunCell&, const MediaRunCell&) = default;
+    QString id;
 };
 
 struct MediaRunLayout {
-    Q_GADGET
-    Q_PROPERTY(qreal width MEMBER width CONSTANT)
-    Q_PROPERTY(qreal height MEMBER height CONSTANT)
-    Q_PROPERTY(QList<Zalos::Core::Views::MediaRunCell> cells MEMBER cells CONSTANT)
-
-public:
     qreal width{0.0};
     qreal height{0.0};
     QList<MediaRunCell> cells;
-    friend bool operator==(const MediaRunLayout&, const MediaRunLayout&) = default;
+};
+
+class MediaRunCellModel : public Models::RowListModel {
+    Q_OBJECT
+
+public:
+    explicit MediaRunCellModel(QObject* parent = nullptr) : RowListModel(parent) {}
+
+    void setRows(QList<MediaRunCell> rows) { applyRows(m_rows, std::move(rows)); }
+
+private:
+    int rowTotal() const override { return int(m_rows.size()); }
+    const void* rowAt(int row) const override { return &m_rows.at(row); }
+    std::span<const Models::RowColumn> columns() const override;
+
+    QList<MediaRunCell> m_rows;
 };
 
 class MediaRunView : public QObject {
@@ -157,7 +159,7 @@ class MediaRunLayoutBox : public QObject {
     Q_PROPERTY(int revision READ revision WRITE setRevision NOTIFY changed FINAL)
     Q_PROPERTY(qreal width READ width NOTIFY layoutChanged FINAL)
     Q_PROPERTY(qreal height READ height NOTIFY layoutChanged FINAL)
-    Q_PROPERTY(QList<Zalos::Core::Views::MediaRunCell> cells READ cells NOTIFY layoutChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Views::MediaRunCellModel* cells READ cells CONSTANT FINAL)
 
 public:
     explicit MediaRunLayoutBox(QObject* parent = nullptr);
@@ -171,9 +173,9 @@ public:
     void setBubbleRight(bool value);
     int revision() const { return m_revision; }
     void setRevision(int value);
-    qreal width() const { return m_layout.width; }
-    qreal height() const { return m_layout.height; }
-    QList<MediaRunCell> cells() const { return m_layout.cells; }
+    qreal width() const { return m_width; }
+    qreal height() const { return m_height; }
+    MediaRunCellModel* cells() { return &m_cells; }
 
 signals:
     void changed();
@@ -187,7 +189,9 @@ private:
     qreal m_maxHeight{0.0};
     bool m_bubbleRight{false};
     int m_revision{0};
-    MediaRunLayout m_layout;
+    qreal m_width{0.0};
+    qreal m_height{0.0};
+    MediaRunCellModel m_cells;
 };
 
 class MessageExtraView : public QObject {
@@ -333,5 +337,4 @@ private:
 
 }
 
-Q_DECLARE_METATYPE(Zalos::Core::Views::MediaRunCell)
 Q_DECLARE_METATYPE(Zalos::Core::Views::MediaRunLayout)

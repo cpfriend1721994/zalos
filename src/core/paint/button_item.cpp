@@ -98,8 +98,11 @@ void IconButtonItem::measure() {
 void IconButtonItem::stateChanged() {
     run(m_scale, pressed() ? m_pressedScale : (hovered() ? m_hoverScale : 1.0), m_hoverScale > 1.0 ? kGrowMs : kPressMs);
     setScale(m_scale.value());
-    if (hoverColor().isValid() || (!m_color.isValid() && !m_highlighted && !(m_pressTint && pressed()))) update();
+    const bool tinted = m_pressTint && pressed();
+    const bool fades = hoverColor().isValid() || (!m_color.isValid() && !m_highlighted && !tinted);
+    if (fades && tinted == m_tinted) update();
     else repaintBack();
+    m_tinted = tinted;
 }
 
 void IconButtonItem::frame() {

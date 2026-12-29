@@ -32,13 +32,16 @@ Item {
         delegate: Item {
             id: tile
             objectName: "mediaRunTile"
-            required property mediaRunCell modelData
-            readonly property MediaTileView media: tile.modelData.tile
+            required property MediaTileView media
+            required property real cellX
+            required property real cellY
+            required property real cellWidth
+            required property real cellHeight
             readonly property bool sticker: tile.media.isSticker
-            x: tile.modelData.x
-            y: tile.modelData.y
-            width: tile.modelData.width
-            height: tile.modelData.height
+            x: tile.cellX
+            y: tile.cellY
+            width: tile.cellWidth
+            height: tile.cellHeight
             Loader {
                 id: mediaLoader
                 anchors.fill: tile
@@ -65,39 +68,43 @@ Item {
                     playing: tile.sticker && runItem.inViewport
                 }
             }
-            ColumnLayout {
-                objectName: "mediaRunExpiredHint"
-                visible: !tile.sticker && tile.tileImage !== null && tile.tileImage.status === Image.Error
+            Loader {
                 anchors.centerIn: tile
-                spacing: 6
-                ZIcon {
-                    Layout.alignment: Qt.AlignHCenter
-                    name: tile.media.messageType === "video" ? "video" : "image"
-                    size: 24
-                    color: ThemeManager.secondaryTextColor
-                }
-                ZText {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: tile.media.messageType === "video" ? I18n.t("Không mở được video", "Couldn't open this video")
-                                                             : I18n.t("Không mở được ảnh", "Couldn't open this photo")
-                    font.pixelSize: Theme.fontSmall
-                    color: ThemeManager.secondaryTextColor
-                }
-                ZText {
-                    Layout.alignment: Qt.AlignHCenter
-                    visible: !ZaloClient.isMediaTooLarge(tile.media.mediaUrl)
-                    text: I18n.t("Nhấn để thử lại", "Click to retry")
-                    font.pixelSize: Theme.fontCaption
-                    color: Theme.zaloBlue
+                active: tile.tileImage !== null && tile.tileImage.status === Image.Error
+                sourceComponent: ColumnLayout {
+                    objectName: "mediaRunExpiredHint"
+                    spacing: 6
+                    ZIcon {
+                        Layout.alignment: Qt.AlignHCenter
+                        name: tile.media.messageType === "video" ? "video" : "image"
+                        size: 24
+                        color: ThemeManager.secondaryTextColor
+                    }
+                    ZText {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: tile.media.messageType === "video" ? I18n.t("Không mở được video", "Couldn't open this video")
+                                                                 : I18n.t("Không mở được ảnh", "Couldn't open this photo")
+                        font.pixelSize: Theme.fontSmall
+                        color: ThemeManager.secondaryTextColor
+                    }
+                    ZText {
+                        Layout.alignment: Qt.AlignHCenter
+                        visible: !ZaloClient.isMediaTooLarge(tile.media.mediaUrl)
+                        text: I18n.t("Nhấn để thử lại", "Click to retry")
+                        font.pixelSize: Theme.fontCaption
+                        color: Theme.zaloBlue
+                    }
                 }
             }
-            Rectangle {
-                id: stickerPlaceholder
+            Loader {
                 anchors.fill: tile
-                visible: tile.sticker && (tile.tileSticker === null || tile.tileSticker.status !== Image.Ready)
-                radius: 12
-                color: Theme.mediaPlaceholder
-                ZIcon { anchors.centerIn: stickerPlaceholder; name: "sticker"; size: 28; color: ThemeManager.secondaryTextColor }
+                active: tile.sticker && (tile.tileSticker === null || tile.tileSticker.status !== Image.Ready)
+                sourceComponent: Rectangle {
+                    id: stickerPlaceholder
+                    radius: 12
+                    color: Theme.mediaPlaceholder
+                    ZIcon { anchors.centerIn: stickerPlaceholder; name: "sticker"; size: 28; color: ThemeManager.secondaryTextColor }
+                }
             }
             Rectangle {
                 anchors.fill: tile

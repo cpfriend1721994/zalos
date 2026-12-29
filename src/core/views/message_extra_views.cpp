@@ -263,10 +263,22 @@ MediaRunLayout MediaRunView::flatLayoutRun(qreal availableWidth, qreal maxHeight
     for (const ComputedRunRow& row : layout.rows) {
         for (MediaRunCell cell : row.cells) {
             if (bubbleRight) cell.x = std::max<qreal>(0.0, out.width - cell.x - cell.width);
+            cell.id = QString::number(reinterpret_cast<quintptr>(cell.tile));
             out.cells.append(cell);
         }
     }
     return out;
+}
+
+std::span<const Models::RowColumn> MediaRunCellModel::columns() const {
+    static constexpr Models::RowColumn kColumns[] = {
+        Models::column<&MediaRunCell::x>("cellX"),
+        Models::column<&MediaRunCell::y>("cellY"),
+        Models::column<&MediaRunCell::width>("cellWidth"),
+        Models::column<&MediaRunCell::height>("cellHeight"),
+        Models::column<&MediaRunCell::tile>("media"),
+    };
+    return kColumns;
 }
 
 MediaRunLayoutBox::MediaRunLayoutBox(QObject* parent) : QObject(parent) {}
@@ -313,8 +325,10 @@ void MediaRunLayoutBox::recompute() {
     if (m_run && m_availableWidth > 0.0 && m_maxHeight > 0.0) {
         next = m_run->flatLayoutRun(m_availableWidth, m_maxHeight, m_bubbleRight, m_revision);
     }
-    if (next == m_layout) return;
-    m_layout = std::move(next);
+    m_cells.setRows(std::move(next.cells));
+    if (m_width == next.width && m_height == next.height) return;
+    m_width = next.width;
+    m_height = next.height;
     emit layoutChanged();
 }
 
