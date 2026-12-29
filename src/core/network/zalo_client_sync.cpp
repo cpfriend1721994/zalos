@@ -229,7 +229,7 @@ void ZaloClient::handleGroupControl(const QString& act, const QJsonObject& data)
         m_groupAdmin->refreshPendingCount(gid);
     } else if (act == "leave" || act == "remove_member" || act == "block_member") {
         if (meAffected) {
-            markThreadReadOnly(gid, QStringLiteral("removed"), ts);
+            markThreadReadOnly(gid, act == "leave" ? QStringLiteral("left") : QStringLiteral("removed"), ts);
             return;
         }
         loadGroupInfo({gid});
@@ -284,15 +284,16 @@ void ZaloClient::handleGroupControl(const QString& act, const QJsonObject& data)
 
 void ZaloClient::markThreadReadOnly(const QString& id, const QString& reason, qint64 ts) {
     if (id.isEmpty() || isGroupChatDeleted(id)) return;
-    const bool fresh = m_readOnlyThreads.value(id) != reason;
+    const QString current = m_readOnlyThreads.value(id);
+    const bool disbanded = reason == QLatin1String("disbanded");
+    if (!current.isEmpty() && (current == reason || !disbanded)) return;
     m_readOnlyThreads.insert(id, reason);
     saveReadOnlyThreads();
     dropLockedDraft(id);
-    if (fresh) {
-        addSystemNotice(id, true, reason == QLatin1String("disbanded")
-                                      ? L("Trưởng nhóm đã giải tán nhóm", "The owner disbanded the group")
-                                      : L("Bạn đã được xóa khỏi nhóm", "You were removed from the group"), ts);
-    }
+    addSystemNotice(id, true, disbanded ? L("Trưởng nhóm đã giải tán nhóm", "The owner disbanded the group")
+                              : reason == QLatin1String("left")
+                                  ? L("Bạn đã rời nhóm", "You left the group")
+                                  : L("Bạn đã được xóa khỏi nhóm", "You were removed from the group"), ts);
     if (id == m_currentConvId) emit composerStateChanged();
 }
 
@@ -351,10 +352,11 @@ QString ZaloClient::composerLockReason() const {
 QString ZaloClient::composerLockReasonFor(const QString& convId) const {
     if (convId.isEmpty()) return {};
     if (m_readOnlyThreads.contains(convId)) {
-        if (m_readOnlyThreads.value(convId) == QLatin1String("disbanded")) {
+        const QString reason = m_readOnlyThreads.value(convId);
+        if (reason == QLatin1String("disbanded")) {
             return L("Trưởng nhóm đã giải tán nhóm", "The owner disbanded the group");
         }
-        if (isGroupChatDeleted(convId)) return L("Bạn đã rời nhóm", "You left the group");
+        if (reason == QLatin1String("left") || isGroupChatDeleted(convId)) return L("Bạn đã rời nhóm", "You left the group");
         return L("Bạn đã bị xóa khỏi nhóm", "You were removed from the group");
     }
     if (!isGroupThread(convId)) return {};

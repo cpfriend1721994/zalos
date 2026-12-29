@@ -531,7 +531,7 @@ public:
     QString myGroupRole(const QString& groupId) const;
     Q_INVOKABLE void sendMessageWithMentions(const QString& text, const QVariantList& mentions);
     bool sendComposedMessage(const QString& text, const QVariantList& mentions, const QVariantList& styles);
-    bool textFitsOneMessage(const QString& text, const QVariantList& styles) const;
+    bool fitsPhotoCaption(const QString& text, const QVariantList& styles) const;
     QuickMessages* quickMessages() const { return m_quickMessages; }
 
     bool kikiAvailable() const;

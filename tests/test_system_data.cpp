@@ -24,6 +24,7 @@
 #include "core/media/media_utils.h"
 #include "core/network/message_removal.h"
 #include "core/models/message_search_model.h"
+#include "core/models/message_splitter.h"
 #include "core/sync/mobile_history_sync.h"
 #include "core/sync/v2/sync_v2_frames.h"
 #include <QPalette>
@@ -37,6 +38,7 @@
 #include "core/platform/storage_manager.h"
 #include "core/platform/theme_manager.h"
 #include "core/platform/ui_state.h"
+#include "core/base/app_settings.h"
 #include "core/base/url_policy.h"
 #include <openssl/x509.h>
 #include "core/network/zalo_api_client.h"
@@ -362,6 +364,97 @@ private slots:
         QVERIFY(!client.isThreadReadOnly("g-left"));
     }
 
+    void testLeavingAGroupIsNotReportedAsRemoval() {
+        const QString me = QStringLiteral("u-out-me");
+        const QString left = QString::fromUtf8("Bạn đã rời nhóm");
+        const QString kicked = QString::fromUtf8("Bạn đã bị xóa khỏi nhóm");
+        const QString disbanded = QString::fromUtf8("Trưởng nhóm đã giải tán nhóm");
+        ZaloClient client;
+        client.setAppLanguage("vi");
+        client.setMyUidForTesting(me);
+        QJsonObject info;
+        for (const char* gid : {"g-out-app", "g-out-phone", "g-out-kick", "g-out-block", "g-out-dis"}) {
+            info.insert(QLatin1String(gid), QJsonObject{{"name", "Fixture Out Group"}, {"totalMember", 3}, {"creatorId", "u-out-owner"}});
+            client.conversationModel()->addConversation({.id = QString::fromLatin1(gid), .name = "Fixture Out Group",
+                                                         .lastMessage = "fixture", .timestampStr = "10:00"});
+        }
+        client.applyGroupInfoForTesting(info);
+        const auto control = [&](const QString& act, const QString& gid, const QString& actor) {
+            client.handleGroupControlForTesting(act, QJsonObject{
+                {"groupId", gid}, {"sourceId", actor}, {"time", "1700000000000"},
+                {"updateMembers", QJsonArray{QJsonObject{{"id", me}, {"dName", "Fixture Me"}}}}});
+        };
+        const auto noticesIn = [&client](const QString& gid) {
+            QStringList texts;
+            for (const auto& item : client.messageModel()->threadOf(gid)) {
+                if (item.messageType == QLatin1String("system")) texts << item.text;
+            }
+            return texts;
+        };
+
+        emit client.groupAdmin()->groupLeft("g-out-app", false);
+        QCOMPARE(client.composerLockReasonFor("g-out-app"), left);
+        QCOMPARE(noticesIn("g-out-app"), QStringList{left});
+        control("leave", "g-out-app", me);
+        control("remove_member", "g-out-app", "u-out-owner");
+        QCOMPARE(client.composerLockReasonFor("g-out-app"), left);
+        QCOMPARE(noticesIn("g-out-app"), QStringList{left});
+
+        client.selectConversation("g-out-phone", "Fixture Out Group", QString());
+        QSignalSpy composer(&client, &ZaloClient::composerStateChanged);
+        control("leave", "g-out-phone", me);
+        QVERIFY(composer.count() >= 1);
+        QCOMPARE(client.composerLockReason(), left);
+        QVERIFY(client.composerLockDeletable());
+        emit client.groupAdmin()->groupLeft("g-out-phone", false);
+        QCOMPARE(noticesIn("g-out-phone"), QStringList{left});
+
+        control("remove_member", "g-out-kick", "u-out-owner");
+        control("leave", "g-out-kick", me);
+        QCOMPARE(client.composerLockReasonFor("g-out-kick"), kicked);
+        QCOMPARE(noticesIn("g-out-kick").size(), 1);
+        control("block_member", "g-out-block", "u-out-owner");
+        QCOMPARE(client.composerLockReasonFor("g-out-block"), kicked);
+
+        control("disperse", "g-out-dis", "u-out-owner");
+        control("leave", "g-out-dis", me);
+        control("remove_member", "g-out-dis", "u-out-owner");
+        QCOMPARE(client.composerLockReasonFor("g-out-dis"), disbanded);
+        QCOMPARE(noticesIn("g-out-dis"), QStringList{disbanded});
+
+        {
+            ZaloClient restarted;
+            restarted.setAppLanguage("vi");
+            restarted.setMyUidForTesting(me);
+            restarted.reloadReadOnlyForTesting();
+            QCOMPARE(restarted.composerLockReasonFor("g-out-app"), left);
+            QCOMPARE(restarted.composerLockReasonFor("g-out-kick"), kicked);
+            QCOMPARE(restarted.composerLockReasonFor("g-out-dis"), disbanded);
+        }
+
+        control("join", "g-out-phone", me);
+        QVERIFY(!client.isThreadReadOnly("g-out-phone"));
+        QVERIFY(client.composerLockReason().isEmpty());
+        control("remove_member", "g-out-phone", "u-out-owner");
+        QCOMPARE(client.composerLockReason(), kicked);
+
+        const QString storedKey = QStringLiteral("readonlyThreads/u-out-old");
+        {
+            AppSettings::Scope settings;
+            settings.setValue(storedKey, QVariantMap{{"g-out-old", "removed"}, {"g-out-over", "disbanded"}, {"g-out-gone", "deleted"}});
+        }
+        ZaloClient upgraded;
+        upgraded.setAppLanguage("vi");
+        upgraded.setMyUidForTesting("u-out-old");
+        upgraded.reloadReadOnlyForTesting();
+        QCOMPARE(upgraded.composerLockReasonFor("g-out-old"), kicked);
+        QCOMPARE(upgraded.composerLockReasonFor("g-out-over"), disbanded);
+        QCOMPARE(upgraded.composerLockReasonFor("g-out-gone"), left);
+        AppSettings::Scope settings;
+        settings.remove(storedKey);
+        settings.remove(QStringLiteral("readonlyThreads/") + me);
+    }
+
     void testLeaveGroupOptionallyDeletesChat() {
         const QString me = QStringLiteral("u-lv-me");
         {
@@ -418,6 +511,7 @@ private slots:
 
         client.groupAdmin()->leaveGroup("g-lv-keep", false, false);
         QTRY_VERIFY_WITH_TIMEOUT(client.isThreadReadOnly("g-lv-keep"), 3000);
+        QCOMPARE(client.composerLockReasonFor("g-lv-keep"), QString::fromUtf8("Bạn đã rời nhóm"));
         QVERIFY(model->contains("g-lv-keep"));
         QVERIFY(stored("g-lv-keep"));
         QVERIFY(!store->loadMessages("g-lv-keep").isEmpty());
@@ -5329,6 +5423,128 @@ private slots:
         QCOMPARE(wire.first().toObject().value("pos").toInt(), 0);
         QCOMPARE(wire.first().toObject().value("len").toInt(), 8);
         QCOMPARE(wire.first().toObject().value("type").toInt(), 0);
+    }
+
+    void testStyledTextWithOnePhotoKeepsItsFormatting() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("photo_original/upload"))) {
+                return TestSupport::jsonEnvelope(0, QJsonObject{
+                    {"photoId", "p-styled"}, {"normalUrl", "https://f9-zpcloud.zdn.vn/fixture/styled.png"},
+                    {"hdUrl", "https://f9-zpcloud.zdn.vn/fixture/styled-hd.png"},
+                    {"thumbUrl", "https://f9-zpcloud.zdn.vn/fixture/styled-thumb.png"}});
+            }
+            const bool photo = r.target.contains(QStringLiteral("photo_original/send"));
+            return TestSupport::jsonEnvelope(0, QJsonObject{{"msgId", photo ? "9202" : "9201"}});
+        });
+        const QString group = QStringLiteral("g-styled");
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        QJsonObject sentText;
+        QJsonObject sentPhoto;
+        client.apiClient()->session()->setApiPostObserverForTesting([&](const QString& path, const QJsonObject& params) {
+            if (path.contains(QStringLiteral("/api/group/quote"))) sentText = params;
+            if (path.contains(QStringLiteral("photo_original/send"))) sentPhoto = params;
+        });
+        client.setGroupForTesting(group, QStringLiteral("Fixture Group"), QString());
+        client.selectConversation(group, QStringLiteral("Fixture Group"), QString());
+        MessageItem asked;
+        asked.id = QStringLiteral("9200");
+        asked.senderId = QStringLiteral("u-peer");
+        asked.senderName = QStringLiteral("Fixture Peer");
+        asked.text = QStringLiteral("fixture question");
+        asked.ts = 1700000000000LL;
+        client.messageModel()->mergeMessages(group, {asked});
+        client.insertRawMessageForTesting(group, asked.id, QJsonObject{
+            {"msgId", asked.id}, {"cliMsgId", "9200"}, {"uidFrom", "u-peer"}, {"idTo", group}, {"msgType", "webchat"},
+            {"content", asked.text}, {"ts", "1700000000000"}});
+        client.setReplyTarget(asked.id);
+        QVERIFY(!client.replyTarget().isEmpty());
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("styled.png"));
+        QVERIFY(writeFixture(path, encodedFixture("PNG", Qt::red)));
+        const QString url = QUrl::fromLocalFile(path).toString();
+
+        QTextDocument doc(QStringLiteral("  @Fixture hello "));
+        client.composer()->attachDocument(&doc);
+        const auto detach = qScopeGuard([&client]() { client.composer()->attachDocument(nullptr); });
+        QVERIFY(client.composer()->apply(QStringLiteral("b"), 11, 16));
+        client.composer()->setMentions({QVariantMap{{"uid", "u-peer"}, {"pos", 2}, {"len", 8}}});
+        client.saveComposerDraft(group, doc.toPlainText());
+        QVERIFY(client.chatController()->submitComposer(doc.toPlainText(), {url}));
+
+        const QVector<MessageItem> thread = client.messageModel()->threadOf(group);
+        QCOMPARE(thread.size(), 3);
+        const MessageItem& text = thread.at(1);
+        QCOMPARE(text.messageType, QStringLiteral("text"));
+        QCOMPARE(text.text, QStringLiteral("@Fixture hello"));
+        QCOMPARE(text.quoteMsgId, asked.id);
+        QCOMPARE(text.mentions.size(), 1);
+        QCOMPARE(text.mentions.first().pos, 0);
+        const QVariantList styles = text.extra.value(QStringLiteral("styles")).toList();
+        QCOMPARE(styles.size(), 1);
+        QCOMPARE(styles.first().toMap().value("st").toString(), QStringLiteral("b"));
+        QCOMPARE(styles.first().toMap().value("start").toInt(), 9);
+        QCOMPARE(styles.first().toMap().value("len").toInt(), 5);
+        QCOMPARE(thread.at(2).messageType, QStringLiteral("image"));
+        QVERIFY(thread.at(2).text.isEmpty());
+        QVERIFY(client.replyTarget().isEmpty());
+        QVERIFY(client.draftFor(group).isEmpty());
+        QVERIFY(client.composer()->styles().isEmpty());
+        QVERIFY(client.composer()->mentionsFor(doc.toPlainText()).isEmpty());
+
+        QTRY_VERIFY_WITH_TIMEOUT(!sentText.isEmpty() && !sentPhoto.isEmpty(), 5000);
+        QCOMPARE(sentText.value("message").toString(), QStringLiteral("@Fixture hello"));
+        QVERIFY(sentText.value("mentionInfo").toString().contains(QStringLiteral("u-peer")));
+        const QJsonArray wire = QJsonDocument::fromJson(sentText.value("textProperties").toString().toUtf8())
+                                    .object().value("styles").toArray();
+        QCOMPARE(wire.size(), 1);
+        QCOMPARE(wire.first().toObject().value("start").toInt(), 9);
+        QVERIFY(sentPhoto.value("desc").toString().isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(client.messageModel()->threadOf(group).last().id, QStringLiteral("9202"), 5000);
+
+        doc.setPlainText(QStringLiteral("hello  "));
+        QVERIFY(client.composer()->apply(QStringLiteral("b"), 5, 7));
+        QVERIFY(!client.composer()->styles().isEmpty());
+        const int before = client.messageModel()->threadSize(group);
+        QVERIFY(client.chatController()->submitComposer(doc.toPlainText(), {url}));
+        QCOMPARE(client.messageModel()->threadSize(group), before + 1);
+        QCOMPARE(client.messageModel()->threadOf(group).last().messageType, QStringLiteral("image"));
+        QCOMPARE(client.messageModel()->threadOf(group).last().text, QStringLiteral("hello"));
+        QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("photo_original/send")), 2, 5000);
+    }
+
+    void testRefusedStyledTextHoldsBackThePhoto() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request&) { return TestSupport::jsonEnvelope(1); });
+        const QString group = QStringLiteral("g-styled-long");
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        client.setGroupForTesting(group, QStringLiteral("Fixture Group"), QString());
+        client.selectConversation(group, QStringLiteral("Fixture Group"), QString());
+        client.saveComposerDraft(group, QStringLiteral("fixture draft"));
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("held.png"));
+        QVERIFY(writeFixture(path, encodedFixture("PNG", Qt::blue)));
+
+        QTextDocument doc(QStringLiteral("@Fixture ") + QString(MessageSplitter::kMaxComposerChars, QLatin1Char('a')));
+        client.composer()->attachDocument(&doc);
+        const auto detach = qScopeGuard([&client]() { client.composer()->attachDocument(nullptr); });
+        QVERIFY(client.composer()->apply(QStringLiteral("b"), 9, 14));
+        client.composer()->setMentions({QVariantMap{{"uid", "u-peer"}, {"pos", 0}, {"len", 8}}});
+        const QString text = doc.toPlainText();
+        QSignalSpy tooLong(&client, &ZaloClient::textTooLong);
+        QVERIFY(!client.chatController()->submitComposer(text, {QUrl::fromLocalFile(path).toString()}));
+        QCOMPARE(tooLong.count(), 1);
+        QVERIFY(client.messageModel()->threadOf(group).isEmpty());
+        QCOMPARE(client.draftFor(group), QStringLiteral("fixture draft"));
+        QCOMPARE(client.composer()->styles().size(), 1);
+        QCOMPARE(client.composer()->mentionsFor(text).size(), 1);
+        QTest::qWait(100);
+        QCOMPARE(api.count(QStringLiteral("photo_original")), 0);
+        client.setDraft(group, QString());
     }
 
     void testUnsentPhotosKeepTheMessageBox() {

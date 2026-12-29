@@ -25,7 +25,7 @@ bool ChatController::submitComposer(const QString& text, const QStringList& atta
                                  && m_client->fileInfoForUrl(attachmentUrls.first()).value(QStringLiteral("isImage")).toBool();
         const bool mentionedGif = singleImage && !mentions.isEmpty() && m_client->currentConversationIsGroup()
                                   && attachmentUrls.first().endsWith(QLatin1String(".gif"), Qt::CaseInsensitive);
-        if (singleImage && !mentionedGif && m_client->textFitsOneMessage(trimmed, styles)) {
+        if (singleImage && !mentionedGif && m_client->fitsPhotoCaption(text, styles)) {
             m_client->sendCaptionedPhoto(attachmentUrls.first(), text, mentions);
         } else {
             if (!trimmed.isEmpty() && !m_client->sendComposedMessage(text, mentions, styles)) return false;

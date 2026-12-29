@@ -94,6 +94,21 @@ QJsonArray composerMentions(const QVariantList& mentionList, int lead, qsizetype
     return mentions;
 }
 
+QJsonArray composerStyles(const QVariantList& styleList, int lead, qsizetype length) {
+    QJsonArray styles;
+    for (const QVariant& v : styleList) {
+        const QVariantMap m = v.toMap();
+        const QString st = m.value("st").toString();
+        int start = m.value("start").toInt() - lead;
+        int end = start + m.value("len").toInt();
+        start = qMax(0, start);
+        end = qMin(end, int(length));
+        if (!Models::RichComposer::isKnownStyle(st) || end <= start) continue;
+        styles.append(QJsonObject{{"start", start}, {"len", end - start}, {"st", st}});
+    }
+    return styles;
+}
+
 }
 
 
@@ -604,18 +619,7 @@ bool ZaloClient::sendToCurrentChat(const QString& text, const QVariantList& ment
     }
     const int lead = leadingSpaces(text);
     const QJsonArray mentions = composerMentions(mentionList, lead, cleanText.size());
-
-    QJsonArray styles;
-    for (const QVariant& v : styleList) {
-        const QVariantMap m = v.toMap();
-        const QString st = m.value("st").toString();
-        int start = m.value("start").toInt() - lead;
-        int end = start + m.value("len").toInt();
-        start = qMax(0, start);
-        end = qMin(end, int(cleanText.size()));
-        if (!Models::RichComposer::isKnownStyle(st) || end <= start) continue;
-        styles.append(QJsonObject{{"start", start}, {"len", end - start}, {"st", st}});
-    }
+    const QJsonArray styles = composerStyles(styleList, lead, cleanText.size());
     revalidateReplyTarget();
     const QJsonObject quoted = m_replyTarget.isEmpty() ? QJsonObject()
                                                        : rawMessage(m_replyTarget.value("id").toString());
@@ -630,8 +634,10 @@ void ZaloClient::sendCaptionedPhoto(const QString& fileUrlOrPath, const QString&
     setDraft(m_currentConvId, QString());
 }
 
-bool ZaloClient::textFitsOneMessage(const QString& text, const QVariantList& styles) const {
-    return Models::MessageSplitter::fitsOneMessage(text.trimmed(), QJsonArray::fromVariantList(styles));
+bool ZaloClient::fitsPhotoCaption(const QString& text, const QVariantList& styles) const {
+    const QString caption = text.trimmed();
+    return composerStyles(styles, leadingSpaces(text), caption.size()).isEmpty()
+           && Models::MessageSplitter::fitsOneMessage(caption, QJsonArray());
 }
 
 void ZaloClient::noticeTextTooLong() {

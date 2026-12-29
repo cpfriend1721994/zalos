@@ -38,6 +38,7 @@ void mergeSeenUids(QStringList* into, const QJsonArray& from);
 void mergeSeenUids(QStringList* into, const QStringList& from);
 int leadingSpaces(const QString& text);
 QJsonArray composerMentions(const QVariantList& mentionList, int lead, qsizetype length);
+QJsonArray composerStyles(const QVariantList& styleList, int lead, qsizetype length);
 
 
 constexpr int kGroupInfoBatch = 50;

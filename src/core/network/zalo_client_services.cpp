@@ -143,7 +143,7 @@ void ZaloClient::wireGroupAdmin() {
     });
     connect(m_groupAdmin, &GroupAdmin::groupLeft, this, [this](const QString& id, bool deleteChat) {
         if (deleteChat) deleteLeftGroupChat(id);
-        else markThreadReadOnly(id, QStringLiteral("removed"), QDateTime::currentMSecsSinceEpoch());
+        else markThreadReadOnly(id, QStringLiteral("left"), QDateTime::currentMSecsSinceEpoch());
     });
 }
 
