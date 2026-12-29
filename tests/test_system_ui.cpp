@@ -44,6 +44,7 @@
 #include <QQuickTextureFactory>
 #include <QStyleHints>
 #include <QSvgRenderer>
+#include "core/media/miniaudio_engine.h"
 #include "core/media/z_media_player.h"
 #include "core/media/z_video_frame.h"
 #include "core/network/reaction_board.h"
@@ -880,6 +881,81 @@ Window {
         bar->setEnabled(false);
         QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, at(90, 12));
         QCOMPARE(seeks.count(), 2);
+    }
+
+    void testPausedPlayerSleepsAndResumesInPlace() {
+        if (!Zalos::Core::Platform::MultimediaSupport::available()) QSKIP("Qt Multimedia backend is not available");
+        using Zalos::Core::Media::ZMediaPlayer;
+        Zalos::Core::Media::Audio::setNullBackendForTesting(true);
+        const auto restore = qScopeGuard([] { Zalos::Core::Media::Audio::setNullBackendForTesting(false); });
+        QTemporaryDir dir;
+        const QString clip = dir.filePath(QStringLiteral("long.wav"));
+        {
+            constexpr quint32 rate = 8000;
+            constexpr quint32 bytes = rate * 12;
+            QFile file(clip);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            QDataStream out(&file);
+            out.setByteOrder(QDataStream::LittleEndian);
+            out.writeRawData("RIFF", 4);
+            out << quint32(36 + bytes);
+            out.writeRawData("WAVEfmt ", 8);
+            out << quint32(16) << quint16(1) << quint16(1) << rate << rate << quint16(1) << quint16(8);
+            out.writeRawData("data", 4);
+            out << bytes;
+            const QByteArray silence(int(bytes), char(0x80));
+            out.writeRawData(silence.constData(), int(silence.size()));
+        }
+        const auto tasks = [] { return QDir(QStringLiteral("/proc/self/task")).entryList(QDir::Dirs | QDir::NoDotAndDotDot); };
+        const auto wakeups = [](const QStringList& ids) {
+            qint64 total = 0;
+            for (const QString& id : ids) {
+                QFile status(QStringLiteral("/proc/self/task/%1/status").arg(id));
+                if (!status.open(QIODevice::ReadOnly)) continue;
+                for (const QByteArray& line : status.readAll().split('\n')) {
+                    if (line.startsWith("voluntary_ctxt_switches:")) total += line.mid(24).trimmed().toLongLong();
+                }
+            }
+            return total;
+        };
+        const QStringList before = tasks();
+        ZMediaPlayer player;
+        player.setSource(QUrl::fromLocalFile(clip));
+        player.play();
+        QTRY_VERIFY_WITH_TIMEOUT(player.position() > 300, 5000);
+        QStringList workers = tasks();
+        for (const QString& id : before) workers.removeAll(id);
+        QVERIFY(workers.size() >= 2);
+
+        player.pause();
+        QTest::qWait(150);
+        const qint64 pausedAt = player.position();
+        const qint64 idleFrom = wakeups(workers);
+        QTest::qWait(600);
+        const qint64 idle = wakeups(workers) - idleFrom;
+        QVERIFY2(idle <= 5, qPrintable(QStringLiteral("a paused player woke %1 times").arg(idle)));
+        QCOMPARE(player.position(), pausedAt);
+
+        QElapsedTimer since;
+        since.start();
+        player.play();
+        QTest::qWait(400);
+        const qint64 moved = player.position() - pausedAt;
+        QVERIFY2(moved > 100 && moved <= since.elapsed() + 200,
+                 qPrintable(QStringLiteral("moved %1 ms in %2 ms").arg(moved).arg(since.elapsed())));
+
+        player.pause();
+        player.setPosition(9000);
+        QTest::qWait(150);
+        QCOMPARE(player.position(), 9000);
+        player.play();
+        QTRY_VERIFY(player.position() > 9000);
+        QVERIFY2(player.position() < 9900, qPrintable(QString::number(player.position())));
+        player.pause();
+        since.restart();
+        player.stop();
+        QVERIFY(since.elapsed() < 1000);
+        QCOMPARE(player.playbackState(), ZMediaPlayer::StoppedState);
     }
 
     void testVoicePlayerKeepsAutoplayAndFallback() {

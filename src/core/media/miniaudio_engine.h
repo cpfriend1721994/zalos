@@ -16,6 +16,7 @@ struct DeviceEntry {
 QList<DeviceEntry> listPlaybackDevices();
 QList<DeviceEntry> listCaptureDevices();
 bool hasCaptureDevice();
+void setNullBackendForTesting(bool enabled);
 
 class PlaybackStream {
 public:
@@ -26,6 +27,7 @@ public:
 
     bool start(int sampleRate, int channels, DataCallback callback);
     void stop();
+    bool setPaused(bool paused);
     bool isRunning() const;
 
 private:

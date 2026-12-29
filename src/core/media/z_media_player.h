@@ -125,6 +125,7 @@ private:
     void setError(Error err, const QString& text);
     void startWorker(const QString& localPath, QByteArray memoryData);
     void stopWorker();
+    void wakeWorker();
     void fetchRemote(const QUrl& url);
     void cancelDownload();
     ZVideoSink* resolvedSink() const;

@@ -10,6 +10,7 @@
 #include <QMutexLocker>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QThread>
 
 #include <algorithm>
 #include <chrono>
@@ -26,6 +27,7 @@ constexpr int kOutChannels = 2;
 constexpr size_t kMaxRingSamples = kOutSampleRate * kOutChannels * 2;
 constexpr size_t kMaxAudioPackets = 96;
 constexpr size_t kMaxVideoPackets = 96;
+constexpr int kMaxDecodeThreads = 4;
 
 using SteadyClock = std::chrono::steady_clock;
 
@@ -81,6 +83,11 @@ struct RingBuffer {
     size_t available() {
         std::lock_guard lock(mutex);
         return count;
+    }
+
+    quint64 framesPushed() {
+        std::lock_guard lock(mutex);
+        return framesConsumed + count / kOutChannels;
     }
 
     std::pair<quint64, qint64> clockSnapshot() {
@@ -220,12 +227,12 @@ struct MasterClock {
         rate = playbackRate;
     }
 
-    void anchorAudio(qint64 mediaMs, quint64 framesConsumed, double playbackRate) {
+    void anchorAudio(qint64 mediaMs, quint64 frame, double playbackRate) {
         std::lock_guard lock(mutex);
         if (!hasAudioBase) {
             hasAudioBase = true;
             audioBaseMediaMs = mediaMs;
-            audioBaseFrames = framesConsumed;
+            audioBaseFrames = frame;
         }
         rate = playbackRate;
     }
@@ -243,7 +250,7 @@ struct MasterClock {
         const qint64 nowMs = nowSteadyMs();
         std::lock_guard lock(mutex);
         if (audioRunning && hasAudioBase && lastPullMs > 0 && (nowMs - lastPullMs) < 200) {
-            const quint64 delta = frames >= audioBaseFrames ? (frames - audioBaseFrames) : 0;
+            const qint64 delta = qint64(frames) - qint64(audioBaseFrames);
             const qint64 sincePull = std::clamp<qint64>(nowMs - lastPullMs, 0, 60);
             const qint64 ms = audioBaseMediaMs
                 + qint64(double(delta) * 1000.0 * playbackRate / kOutSampleRate)
@@ -371,7 +378,7 @@ void ZMediaPlayer::setPosition(qint64 positionMs) {
     const qint64 target = qMax<qint64>(0, positionMs);
     m_positionMs.store(target);
     m_seekTargetMs.store(target);
-    m_wakeCv.notify_all();
+    wakeWorker();
     emit positionChanged(target);
 }
 
@@ -423,11 +430,16 @@ void ZMediaPlayer::cancelDownload() {
     }
 }
 
+void ZMediaPlayer::wakeWorker() {
+    { std::lock_guard lock(m_wakeMutex); }
+    m_wakeCv.notify_all();
+}
+
 void ZMediaPlayer::stopWorker() {
     ++m_generation;
     m_stopFlag.store(true);
     m_paused.store(false);
-    m_wakeCv.notify_all();
+    wakeWorker();
     if (m_worker.joinable()) m_worker.join();
     m_stopFlag.store(false);
 }
@@ -469,7 +481,7 @@ void ZMediaPlayer::play() {
     if (m_playbackState == PausedState && m_worker.joinable()) {
         m_paused.store(false);
         setState(PlayingState);
-        m_wakeCv.notify_all();
+        wakeWorker();
         return;
     }
     if (m_playbackState == PlayingState && (m_worker.joinable() || m_reply)) return;
@@ -498,7 +510,7 @@ void ZMediaPlayer::play() {
 void ZMediaPlayer::pause() {
     if (m_playbackState != PlayingState) return;
     m_paused.store(true);
-    m_wakeCv.notify_all();
+    wakeWorker();
     setState(PausedState);
 }
 
@@ -621,7 +633,7 @@ void ZMediaPlayer::workerMain(QString localPath, QByteArray memoryData, quint64 
     if (videoIdx >= 0 && videoCodec) {
         videoCtx = ff.avcodec_alloc_context3(videoCodec);
         if (videoCtx && ff.avcodec_parameters_to_context(videoCtx, fmt->streams[videoIdx]->codecpar) >= 0) {
-            videoCtx->thread_count = 0;
+            videoCtx->thread_count = qBound(1, QThread::idealThreadCount() / 2, kMaxDecodeThreads);
             videoCtx->thread_type = FF_THREAD_FRAME | FF_THREAD_SLICE;
             if (ff.avcodec_open2(videoCtx, videoCodec, nullptr) < 0) {
                 qWarning() << "ZMediaPlayer video decoder open failed";
@@ -656,7 +668,7 @@ void ZMediaPlayer::workerMain(QString localPath, QByteArray memoryData, quint64 
 
     RingBuffer ring(kMaxRingSamples);
     Audio::PlaybackStream audioOut;
-    bool audioRunning = false;
+    std::atomic<bool> audioRunning{false};
     if (audioCtx) {
         audioRunning = audioOut.start(kOutSampleRate, kOutChannels, [this, &ring](float* out, quint32 frames) -> quint32 {
             const float gain = m_muted.load() ? 0.0f : float(m_volume.load());
@@ -675,6 +687,14 @@ void ZMediaPlayer::workerMain(QString localPath, QByteArray memoryData, quint64 
     std::atomic<bool> videoDone{videoCtx == nullptr};
     std::atomic<qint64> lastReportedMs{-1};
     std::atomic<qint64> lastEmitSteadyMs{0};
+
+    std::atomic<bool> clockHeld{false};
+
+    auto onHold = [&]() { return m_paused.load() || clockHeld.load(); };
+    auto waitForResume = [&](quint64 serial) {
+        std::unique_lock lock(m_wakeMutex);
+        m_wakeCv.wait(lock, [&]() { return m_stopFlag.load() || !onHold() || serial != seekSerial.load(); });
+    };
 
     auto emitPos = [&](qint64 ms, bool force) {
         if (!force && m_paused.load()) return;
@@ -765,16 +785,13 @@ void ZMediaPlayer::workerMain(QString localPath, QByteArray memoryData, quint64 
                 const qint64 ptsMs = frameTimestampMs(ff, af, audioTb, lastPtsMs);
                 lastPtsMs = ptsMs + qint64(double(af->nb_samples) * 1000.0 / std::max(1, swrSampleRate));
                 if (audioRunning) {
-                    const auto [framesConsumed, lastPull] = ring.clockSnapshot();
-                    Q_UNUSED(lastPull);
-                    clock.anchorAudio(ptsMs, framesConsumed, rate);
+                    clock.anchorAudio(ptsMs, ring.framesPushed(), rate);
                 }
                 size_t offset = 0;
                 const size_t total = size_t(converted) * kOutChannels;
                 while (offset < total && !m_stopFlag.load() && localSerial == seekSerial.load()) {
-                    if (m_paused.load()) {
-                        std::unique_lock lock(m_wakeMutex);
-                        m_wakeCv.wait_for(lock, std::chrono::milliseconds(20));
+                    if (onHold()) {
+                        waitForResume(localSerial);
                         continue;
                     }
                     if (!audioRunning) {
@@ -806,14 +823,14 @@ void ZMediaPlayer::workerMain(QString localPath, QByteArray memoryData, quint64 
                 if (!audioQueue.pop(qp, gotEof, closed, m_stopFlag, m_paused)) {
                     if (closed) break;
                     if (gotEof) {
-                        if (audioRunning) {
-                            while (!m_stopFlag.load() && ring.available() > 0 && localSerial == seekSerial.load()) {
-                                if (videoCtx == nullptr && !m_paused.load()) {
-                                    emitPos(clock.currentMs(ring, true, m_playbackRate.load()), false);
-                                }
-                                std::unique_lock lock(m_wakeMutex);
-                                m_wakeCv.wait_for(lock, std::chrono::milliseconds(15));
+                        while (audioRunning && !m_stopFlag.load() && ring.available() > 0 && localSerial == seekSerial.load()) {
+                            if (onHold()) {
+                                waitForResume(localSerial);
+                                continue;
                             }
+                            if (videoCtx == nullptr) emitPos(clock.currentMs(ring, true, m_playbackRate.load()), false);
+                            std::unique_lock lock(m_wakeMutex);
+                            m_wakeCv.wait_for(lock, std::chrono::milliseconds(15));
                         }
                         audioDone.store(true);
                         m_wakeCv.notify_all();
@@ -943,9 +960,8 @@ void ZMediaPlayer::workerMain(QString localPath, QByteArray memoryData, quint64 
                         lastPtsMs = ptsMs + videoFrameDurMs;
                         const double rate = m_playbackRate.load();
                         while (!m_stopFlag.load() && localSerial == seekSerial.load()) {
-                            if (m_paused.load()) {
-                                std::unique_lock lock(m_wakeMutex);
-                                m_wakeCv.wait_for(lock, std::chrono::milliseconds(20));
+                            if (onHold()) {
+                                waitForResume(localSerial);
                                 continue;
                             }
                             const qint64 clockMs = clock.currentMs(ring, audioRunning, rate);
@@ -991,17 +1007,22 @@ void ZMediaPlayer::workerMain(QString localPath, QByteArray memoryData, quint64 
         }
         eof = false;
         emitPos(targetMs, true);
-        m_wakeCv.notify_all();
+        wakeWorker();
     };
 
     while (!m_stopFlag.load()) {
         const bool paused = m_paused.load();
         if (paused != wasPaused) {
             wasPaused = paused;
-            if (!paused) clock.onResume(m_positionMs.load(), m_playbackRate.load());
+            if (paused) clockHeld = true;
+            if (audioRunning && !audioOut.setPaused(paused) && !paused) audioRunning = false;
+            if (!paused) {
+                clock.onResume(m_positionMs.load(), m_playbackRate.load());
+                clockHeld = false;
+            }
             audioQueue.wakeAll();
             videoQueue.wakeAll();
-            m_wakeCv.notify_all();
+            wakeWorker();
         }
 
         const qint64 seekReq = m_seekTargetMs.exchange(-1);
@@ -1009,7 +1030,7 @@ void ZMediaPlayer::workerMain(QString localPath, QByteArray memoryData, quint64 
 
         if (paused) {
             std::unique_lock lock(m_wakeMutex);
-            m_wakeCv.wait_for(lock, std::chrono::milliseconds(30));
+            m_wakeCv.wait(lock, [this]() { return m_stopFlag.load() || !m_paused.load() || m_seekTargetMs.load() >= 0; });
             continue;
         }
 

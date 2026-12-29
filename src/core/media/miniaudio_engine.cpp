@@ -22,10 +22,16 @@ namespace {
 QMutex g_contextMutex;
 ma_context g_context;
 bool g_contextInit = false;
+bool g_nullBackend = false;
 
 bool ensureContext() {
     QMutexLocker lock(&g_contextMutex);
     if (g_contextInit) return true;
+    if (g_nullBackend) {
+        static const ma_backend kNull[] = {ma_backend_null};
+        g_contextInit = ma_context_init(kNull, 1, nullptr, &g_context) == MA_SUCCESS;
+        return g_contextInit;
+    }
 #ifdef __linux__
     static const ma_backend kBackends[] = {ma_backend_pulseaudio, ma_backend_alsa};
     const ma_result rc = ma_context_init(kBackends, sizeof(kBackends) / sizeof(kBackends[0]), nullptr, &g_context);
@@ -69,9 +75,17 @@ QList<DeviceEntry> listPlaybackDevices() { return enumerate(false); }
 QList<DeviceEntry> listCaptureDevices() { return enumerate(true); }
 bool hasCaptureDevice() { return !enumerate(true).isEmpty(); }
 
+void setNullBackendForTesting(bool enabled) {
+    QMutexLocker lock(&g_contextMutex);
+    if (g_contextInit) ma_context_uninit(&g_context);
+    g_contextInit = false;
+    g_nullBackend = enabled;
+}
+
 struct PlaybackStream::Impl {
     ma_device device{};
     bool active{false};
+    bool paused{false};
     DataCallback callback;
 };
 
@@ -122,6 +136,18 @@ void PlaybackStream::stop() {
     m_impl = nullptr;
     if (impl->active) ma_device_uninit(&impl->device);
     delete impl;
+}
+
+bool PlaybackStream::setPaused(bool paused) {
+    if (!m_impl || !m_impl->active) return false;
+    if (m_impl->paused == paused) return true;
+    const ma_result rc = paused ? ma_device_stop(&m_impl->device) : ma_device_start(&m_impl->device);
+    if (rc != MA_SUCCESS) {
+        qWarning() << "miniaudio playback pause toggle failed:" << int(rc);
+        return false;
+    }
+    m_impl->paused = paused;
+    return true;
 }
 
 bool PlaybackStream::isRunning() const { return m_impl != nullptr && m_impl->active; }
