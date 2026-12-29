@@ -58,23 +58,23 @@ bool openLib(Base::DynLib& lib, const char* const* names) {
 FFmpegApi loadOnce() {
     FFmpegApi api;
 #if defined(Q_OS_MACOS)
-    static const char* const kUtilNames[] = {"libavutil.61.dylib", "libavutil.60.dylib", "libavutil.59.dylib", "libavutil.dylib", nullptr};
-    static const char* const kSwrNames[] = {"libswresample.7.dylib", "libswresample.6.dylib", "libswresample.5.dylib", "libswresample.dylib", nullptr};
-    static const char* const kSwsNames[] = {"libswscale.10.dylib", "libswscale.9.dylib", "libswscale.8.dylib", "libswscale.dylib", nullptr};
-    static const char* const kCodecNames[] = {"libavcodec.63.dylib", "libavcodec.62.dylib", "libavcodec.61.dylib", "libavcodec.dylib", nullptr};
-    static const char* const kFormatNames[] = {"libavformat.63.dylib", "libavformat.62.dylib", "libavformat.61.dylib", "libavformat.dylib", nullptr};
+    static const char* const kUtilNames[] = {"libavutil." AV_STRINGIFY(LIBAVUTIL_VERSION_MAJOR) ".dylib", "libavutil.61.dylib", "libavutil.60.dylib", "libavutil.59.dylib", "libavutil.dylib", nullptr};
+    static const char* const kSwrNames[] = {"libswresample." AV_STRINGIFY(LIBSWRESAMPLE_VERSION_MAJOR) ".dylib", "libswresample.7.dylib", "libswresample.6.dylib", "libswresample.5.dylib", "libswresample.dylib", nullptr};
+    static const char* const kSwsNames[] = {"libswscale." AV_STRINGIFY(LIBSWSCALE_VERSION_MAJOR) ".dylib", "libswscale.10.dylib", "libswscale.9.dylib", "libswscale.8.dylib", "libswscale.dylib", nullptr};
+    static const char* const kCodecNames[] = {"libavcodec." AV_STRINGIFY(LIBAVCODEC_VERSION_MAJOR) ".dylib", "libavcodec.63.dylib", "libavcodec.62.dylib", "libavcodec.61.dylib", "libavcodec.dylib", nullptr};
+    static const char* const kFormatNames[] = {"libavformat." AV_STRINGIFY(LIBAVFORMAT_VERSION_MAJOR) ".dylib", "libavformat.63.dylib", "libavformat.62.dylib", "libavformat.61.dylib", "libavformat.dylib", nullptr};
 #elif defined(Q_OS_WIN)
-    static const char* const kUtilNames[] = {"avutil-61.dll", "avutil-60.dll", "avutil-59.dll", "avutil.dll", nullptr};
-    static const char* const kSwrNames[] = {"swresample-7.dll", "swresample-6.dll", "swresample-5.dll", "swresample.dll", nullptr};
-    static const char* const kSwsNames[] = {"swscale-10.dll", "swscale-9.dll", "swscale-8.dll", "swscale.dll", nullptr};
-    static const char* const kCodecNames[] = {"avcodec-63.dll", "avcodec-62.dll", "avcodec-61.dll", "avcodec.dll", nullptr};
-    static const char* const kFormatNames[] = {"avformat-63.dll", "avformat-62.dll", "avformat-61.dll", "avformat.dll", nullptr};
+    static const char* const kUtilNames[] = {"avutil-" AV_STRINGIFY(LIBAVUTIL_VERSION_MAJOR) ".dll", "avutil-61.dll", "avutil-60.dll", "avutil-59.dll", "avutil.dll", nullptr};
+    static const char* const kSwrNames[] = {"swresample-" AV_STRINGIFY(LIBSWRESAMPLE_VERSION_MAJOR) ".dll", "swresample-7.dll", "swresample-6.dll", "swresample-5.dll", "swresample.dll", nullptr};
+    static const char* const kSwsNames[] = {"swscale-" AV_STRINGIFY(LIBSWSCALE_VERSION_MAJOR) ".dll", "swscale-10.dll", "swscale-9.dll", "swscale-8.dll", "swscale.dll", nullptr};
+    static const char* const kCodecNames[] = {"avcodec-" AV_STRINGIFY(LIBAVCODEC_VERSION_MAJOR) ".dll", "avcodec-63.dll", "avcodec-62.dll", "avcodec-61.dll", "avcodec.dll", nullptr};
+    static const char* const kFormatNames[] = {"avformat-" AV_STRINGIFY(LIBAVFORMAT_VERSION_MAJOR) ".dll", "avformat-63.dll", "avformat-62.dll", "avformat-61.dll", "avformat.dll", nullptr};
 #else
-    static const char* const kUtilNames[] = {"libavutil.so.61", "libavutil.so.60", "libavutil.so.59", "libavutil.so", nullptr};
-    static const char* const kSwrNames[] = {"libswresample.so.7", "libswresample.so.6", "libswresample.so.5", "libswresample.so", nullptr};
-    static const char* const kSwsNames[] = {"libswscale.so.10", "libswscale.so.9", "libswscale.so.8", "libswscale.so", nullptr};
-    static const char* const kCodecNames[] = {"libavcodec.so.63", "libavcodec.so.62", "libavcodec.so.61", "libavcodec.so", nullptr};
-    static const char* const kFormatNames[] = {"libavformat.so.63", "libavformat.so.62", "libavformat.so.61", "libavformat.so", nullptr};
+    static const char* const kUtilNames[] = {"libavutil.so." AV_STRINGIFY(LIBAVUTIL_VERSION_MAJOR), "libavutil.so.61", "libavutil.so.60", "libavutil.so.59", "libavutil.so", nullptr};
+    static const char* const kSwrNames[] = {"libswresample.so." AV_STRINGIFY(LIBSWRESAMPLE_VERSION_MAJOR), "libswresample.so.7", "libswresample.so.6", "libswresample.so.5", "libswresample.so", nullptr};
+    static const char* const kSwsNames[] = {"libswscale.so." AV_STRINGIFY(LIBSWSCALE_VERSION_MAJOR), "libswscale.so.10", "libswscale.so.9", "libswscale.so.8", "libswscale.so", nullptr};
+    static const char* const kCodecNames[] = {"libavcodec.so." AV_STRINGIFY(LIBAVCODEC_VERSION_MAJOR), "libavcodec.so.63", "libavcodec.so.62", "libavcodec.so.61", "libavcodec.so", nullptr};
+    static const char* const kFormatNames[] = {"libavformat.so." AV_STRINGIFY(LIBAVFORMAT_VERSION_MAJOR), "libavformat.so.63", "libavformat.so.62", "libavformat.so.61", "libavformat.so", nullptr};
 #endif
 
     FFmpegLibs& libs = loadedLibs();

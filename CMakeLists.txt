@@ -123,8 +123,19 @@ if(DEFINED ENV{ZALOS_FFMPEG_INCLUDE_DIR} AND EXISTS "$ENV{ZALOS_FFMPEG_INCLUDE_D
 elseif(EXISTS "/opt/ffmpeg/include/libavcodec/avcodec.h")
     set(ZALOS_FFMPEG_INCLUDE_DIRS "/opt/ffmpeg/include")
 else()
-    pkg_check_modules(ZALOS_FFMPEG REQUIRED libavcodec libavformat libavutil libswresample libswscale)
-    set(ZALOS_FFMPEG_INCLUDE_DIRS ${ZALOS_FFMPEG_INCLUDE_DIRS})
+    if(PkgConfig_FOUND)
+        pkg_check_modules(ZALOS_FFMPEG
+            libavcodec>=60.31
+            libavformat>=60.16
+            libavutil>=58.29
+            libswresample>=4.12
+            libswscale>=7.5)
+    endif()
+    if(NOT ZALOS_FFMPEG_FOUND)
+        message(FATAL_ERROR "FFmpeg 6.1 or newer development files not found "
+            "(libavcodec, libavformat, libavutil, libswresample, libswscale). "
+            "Install them or set the ZALOS_FFMPEG_INCLUDE_DIR environment variable to their include directory.")
+    endif()
 endif()
 
 include(CheckIncludeFileCXX)

@@ -1,6 +1,7 @@
 # Porting Zalos to macOS, Windows, and Android
 
-Zalos is built with C++20, Qt 6.8+, SQLite, OpenSSL, `miniaudio`, Opus, and lazy-loaded FFmpeg 9.1.
+Zalos is built with C++20, Qt 6.8+, SQLite, OpenSSL, `miniaudio`, Opus, and lazy-loaded FFmpeg (9.1 in
+the release packages, 6.1 or newer when building against system libraries).
 All Linux-specific code (D-Bus, XDG Portals, Wayland/X11, V4L2, PipeWire, PulseAudio/ALSA) is isolated behind
 platform interfaces so a fork can target another operating system without rewriting the core or QML UI.
 
@@ -67,7 +68,7 @@ then wire it as a new `ZALOS_PLATFORM_BACKEND` value in `CMakeLists.txt`.
 ## Shared cross-platform libraries
 
 - **Audio playback/capture & voice messages:** `miniaudio` (`third_party/miniaudio/`) already auto-selects CoreAudio, WASAPI, and AAudio/OpenSL ES outside Linux.
-- **Voice/video decode & AAC record:** `ffmpeg_lazy.cpp` loads FFmpeg 9.1 via `Base::DynLib` with per-OS library names (`.dylib`, `.dll`, `.so`).
+- **Voice/video decode & AAC record:** `ffmpeg_lazy.cpp` loads FFmpeg (6.1 or newer, the version it was built with first) via `Base::DynLib` with per-OS library names (`.dylib`, `.dll`, `.so`).
 - **HTTP downloads:** `curl_runtime.cpp` loads libcurl via `Base::DynLib` (falls back to Qt Network if unavailable).
 - **Local database & crypto:** bundled SQLite 3.55.0 (FTS5), OpenSSL 3, zlib, liblzma, zstd, yyjson, mimalloc, Opus 1.6.1.
 
