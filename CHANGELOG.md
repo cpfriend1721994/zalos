@@ -19,6 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Downloads Continue Where They Stopped:** when the connection drops while a file is downloading, Zalos picks up from the part it already has instead of starting over. If the server can't do that, or the file has changed, it downloads the whole file again.
 - **Your Online Status Follows Zalos:** friends see you online while Zalos is open on your screen, and no longer once you hide it, lock the screen or quit. This follows the online status setting of your Zalo account.
 
+### Optimized
+
+- **Paused Videos and Voice Messages Rest:** while a video or voice message is paused, Zalos no longer keeps the processor and the sound device busy.
+- **Lighter Video Playback:** playing a video now uses at most four decoding threads instead of one for every processor core, which takes less memory.
+- **Steadier Photo Albums:** when another photo joins an album or you resize the window, the photos already shown stay in place instead of being loaded again. The error and play marks on photos are created only when they are needed.
+- **Fewer Read Receipts:** opening a chat you have already read no longer sends its read receipts again.
+
 ### Fixed
 
 - **Signing In With the QR Code Works Again:** in 1.8.0, after you confirmed the sign-in on your phone, Zalos stayed on "Đã xác nhận trên điện thoại. Đang đăng nhập..." and never opened your chats. It now signs in as before (#106, #107, thanks @zitsmez).
@@ -29,6 +36,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Camera After Sharing Your Screen in a Group Call:** when you stop sharing your screen, Zalos no longer tells the server to close your media connection, which could stop others from seeing your camera.
 - **No Alerts for Messages You Already Read:** after Zalos reconnects, messages that you already read on your phone no longer show a notification or play a sound.
 - **Syncing From Your Phone Survives a Dropped Connection:** if the connection drops while Zalos is asking your phone for messages, it now waits for the connection and asks again instead of stopping.
+- **Chat List After Many New Messages:** when many chats got new messages at once, such as after reconnecting, some rows kept showing the old message or stood in the wrong place. All of them are now updated and in order.
+- **Links With Text in the Info Panel:** a link sent together with several lines of text no longer spills over the rows around it in the conversation info panel.
+- **Buttons Stay Highlighted After a Click:** the "..." button of a pinned message, and other round buttons, no longer keep their background after you click them and close the menu.
+- **Sound and Picture After a Pause:** when you resume a video or voice message, playback no longer jumps about two seconds ahead.
 - **Calls When Zalo Doesn't Send a Call Server:** Zalos now uses Zalo's standard call address when the server list is missing one, instead of failing to call.
 
 ## [1.8.0] - 2026-12-28

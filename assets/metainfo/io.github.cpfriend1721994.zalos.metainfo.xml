@@ -51,6 +51,7 @@
         <p>Voice messages can be turned into text, and group reminders are announced when they are due.</p>
         <p>Interrupted downloads continue where they stopped, and syncing from your phone survives a dropped connection.</p>
         <p>Messages you already read on your phone no longer alert after a reconnect, and your online status follows Zalos.</p>
+        <p>The chat list stays correct after many messages arrive at once, and paused videos and voice messages no longer use the processor.</p>
       </description>
     </release>
     <release version="1.8.0" date="2026-12-27">
