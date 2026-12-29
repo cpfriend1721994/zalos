@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.8.1] - 2026-12-29
+
+### Fixed
+
+- **Signing In With the QR Code Works Again:** in 1.8.0, after you confirmed the sign-in on your phone, Zalos stayed on "Đã xác nhận trên điện thoại. Đang đăng nhập..." and never opened your chats. It now signs in as before (#106, #107, thanks @zitsmez).
+- **Building With FFmpeg 6.1:** Zalos can now be built from source on systems that ship FFmpeg 6.1, such as Void Linux with `ffmpeg6-devel`, and plays and records with the same FFmpeg version it was built with. When FFmpeg is missing or older than 6.1, the build now stops at the start and says which version it needs, instead of failing halfway with compiler errors (#105).
+
 ## [1.8.0] - 2026-12-28
 
 ### Added
