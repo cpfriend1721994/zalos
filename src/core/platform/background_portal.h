@@ -12,11 +12,16 @@ class BackgroundPortal : public QObject {
 public:
     explicit BackgroundPortal(QObject* parent = nullptr);
 
+    enum class Result { Failed, Refused, Granted };
+
     static bool inFlatpak();
-    void requestAutostart(bool enable, const QString& reason);
+    void send(bool autostart, const QString& reason);
+    void cancel();
+
+    static void setInFlatpakForTesting(int mode) { s_flatpakOverride = mode; }
 
 signals:
-    void finished(bool ok, bool autostart);
+    void finished(Zalos::Core::Platform::BackgroundPortal::Result result, bool autostart);
 
 private slots:
     void onResponse(uint response, const QVariantMap& results);
@@ -24,8 +29,8 @@ private slots:
 private:
     void clearRequest();
 
+    static inline int s_flatpakOverride{-1};
     QString m_requestPath;
-    quint64 m_seq{0};
 };
 
 }

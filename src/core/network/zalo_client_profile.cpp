@@ -21,6 +21,7 @@
 #include "platform/desktop_notifications.h"
 #include "platform/screenshot_service.h"
 #include "platform/storage_manager.h"
+#include "platform/system_power_monitor.h"
 #include "platform/system_tray.h"
 #include "platform/ui_state.h"
 #include "sync/mobile_history_sync.h"
@@ -823,6 +824,14 @@ void ZaloClient::syncOfflineData() {
     else if (m_restoringSession && m_restoreRetryTimer->isActive()) m_restoreRetryTimer->start(0);
 }
 
+bool ZaloClient::connectionPaused() const {
+    return m_apiClient->session()->isRealtimePaused();
+}
+
+void ZaloClient::resumeConnection() {
+    if (m_isLoggedIn) m_apiClient->session()->resumeRealtime();
+}
+
 void ZaloClient::notifyIncomingCallDbus(const QString& callerName) {
     Platform::DesktopNotifications::Request request;
     request.title = m_settings->antiPeeking() || m_appLock->locked() ? L("Cuộc gọi đến", "Incoming call")
@@ -938,6 +947,39 @@ void ZaloClient::notifyWindowVisibility(bool visible) {
         Platform::SystemTrayController::s_instance->setWindowVisible(visible);
     }
     syncCallTrayState();
+}
+
+bool ZaloClient::trayLost() const {
+    return m_trayWasAvailable && !m_trayLostNotified && !m_windowVisible && !trayAvailable();
+}
+
+void ZaloClient::watchTrayLoss() {
+    if (trayAvailable()) {
+        m_trayWasAvailable = true;
+        endTrayLossWatch();
+    } else if (trayLost() && !m_trayLossTimer->isActive()) {
+        m_trayLossTimer->start(m_trayLossDelayMs);
+    }
+}
+
+void ZaloClient::endTrayLossWatch() {
+    m_trayLossTimer->stop();
+    m_notifications->close(QStringLiteral("system:tray-lost"));
+}
+
+void ZaloClient::reportTrayLoss() {
+    if (!trayLost()) return;
+    m_powerMonitor->querySessionLocked([this](bool locked) {
+        if (!trayLost() || m_trayLossTimer->isActive()) return;
+        if (locked || m_calls->phase() == QLatin1String("incoming")) {
+            m_trayLossTimer->start(m_trayLossDelayMs);
+            return;
+        }
+        m_trayLostNotified = true;
+        showSystemNotification(QStringLiteral("system:tray-lost"),
+                               L("Zalos vẫn đang chạy ngầm nhưng biểu tượng trên khay không còn hiện. Bấm vào đây để mở lại.",
+                                 "Zalos is still running in the background, but its tray icon is gone. Click here to open it."), 0);
+    });
 }
 
 void ZaloClient::hideWindowToTray() {

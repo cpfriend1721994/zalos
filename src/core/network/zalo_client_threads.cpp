@@ -213,6 +213,19 @@ void ZaloClient::showMessageNotification(const QString& threadId, const QString&
     });
 }
 
+void ZaloClient::notifyWhenAway(const QString& key, const QString& text) {
+    if (!m_windowViewing && m_settings->notifyNewMessage()) showSystemNotification(key, text);
+}
+
+void ZaloClient::showSystemNotification(const QString& key, const QString& text, int timeoutMs) {
+    Platform::DesktopNotifications::Request request;
+    request.title = QStringLiteral("Zalos");
+    request.body = text;
+    request.actions = {{QStringLiteral("default"), L("Mở", "Open")}};
+    request.timeoutMs = timeoutMs;
+    m_notifications->show(key, request);
+}
+
 void ZaloClient::onNotificationAction(const QString& key, const QString& action, const QString& activationToken) {
     const bool locked = m_appLock && m_appLock->locked();
     if (key == QLatin1String("call")) {
@@ -242,6 +255,10 @@ void ZaloClient::onNotificationAction(const QString& key, const QString& action,
             m_friendRequests->accept(uid);
         }
         openFriendRequests();
+        emit windowActivationRequested(activationToken);
+        return;
+    }
+    if (key.startsWith(QLatin1String("system:"))) {
         emit windowActivationRequested(activationToken);
         return;
     }

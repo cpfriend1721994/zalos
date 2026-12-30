@@ -344,25 +344,48 @@ Rectangle {
 
         Rectangle {
             id: connBanner
+            objectName: "connectionBanner"
+            readonly property bool paused: ZaloClient.connectionPaused && ZaloClient.isLoggedIn && !ZaloClient.isOfflineMode
+            readonly property bool live: ZaloClient.isConnected && !connBanner.paused
             Layout.fillWidth: true
-            Layout.preferredHeight: visible ? Theme.dp(28) : 0
-            visible: ZaloClient.isOfflineMode || (ZaloClient.isLoggedIn && (!ZaloClient.isConnected || ZaloClient.isSyncing))
-            color: ZaloClient.isConnected ? ThemeManager.infoBackgroundColor
-                                          : ThemeManager.warningBackgroundColor
+            Layout.preferredHeight: connBanner.visible ? (connBanner.paused ? Theme.dp(40) : Theme.dp(28)) : 0
+            visible: ZaloClient.isOfflineMode || (ZaloClient.isLoggedIn && (!connBanner.live || ZaloClient.isSyncing))
+            color: connBanner.live ? ThemeManager.infoBackgroundColor
+                                   : ThemeManager.warningBackgroundColor
 
             ZText {
-                anchors.centerIn: parent
-                width: connBanner.width - Theme.dp(24)
-                horizontalAlignment: Text.AlignHCenter
+                objectName: "connectionBannerText"
+                anchors.left: connBanner.left
+                anchors.right: connBanner.right
+                anchors.verticalCenter: connBanner.verticalCenter
+                anchors.leftMargin: Theme.dp(12)
+                anchors.rightMargin: connBanner.paused ? resumeButton.width + Theme.dp(16) : Theme.dp(12)
+                horizontalAlignment: connBanner.paused ? Text.AlignLeft : Text.AlignHCenter
+                wrapMode: connBanner.paused ? Text.WordWrap : Text.NoWrap
+                maximumLineCount: connBanner.paused ? 2 : 1
                 elide: Text.ElideRight
                 text: ZaloClient.isOfflineMode
                       ? I18n.t("Ngoại tuyến · đang xem tin đã lưu trên máy", "Offline · showing messages saved on this computer")
+                      : connBanner.paused ? I18n.t("Tạm dừng vì Zalo đang mở ở nơi khác", "Paused because Zalo is open elsewhere")
                       : ZaloClient.isConnected ? I18n.t("Đang đồng bộ tin nhắn…", "Syncing messages…")
                                                : I18n.t("Đang kết nối máy chủ…", "Connecting to server…")
                 font.pixelSize: Theme.fontCaption
-                color: ZaloClient.isConnected && !ZaloClient.isOfflineMode
+                color: connBanner.live && !ZaloClient.isOfflineMode
                        ? Theme.zaloBlueTonalText
                        : (ThemeManager.isDarkMode ? Theme.goldStar : Theme.textOnWarning)
+            }
+
+            ZButton {
+                id: resumeButton
+                objectName: "resumeConnectionButton"
+                visible: connBanner.paused
+                anchors.right: connBanner.right
+                anchors.rightMargin: Theme.dp(8)
+                anchors.verticalCenter: connBanner.verticalCenter
+                height: Theme.dp(28)
+                variant: "secondary"
+                text: I18n.t("Kết nối lại", "Reconnect")
+                onClicked: ZaloClient.resumeConnection()
             }
         }
 

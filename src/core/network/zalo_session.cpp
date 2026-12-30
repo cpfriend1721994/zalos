@@ -115,7 +115,7 @@ ZaloSession::ZaloSession(QNetworkAccessManager* nam, SessionCookieJar* jar, QObj
 
 void ZaloSession::reset() {
     ++m_sessionGen;
-    m_replacedByOtherClient = false;
+    setReplacedByOtherClient(false);
     m_wsReconnectTimer.stop();
     disconnectRealtime();
     m_pendingWsFrames.clear();

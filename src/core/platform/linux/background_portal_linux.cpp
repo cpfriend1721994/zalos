@@ -9,11 +9,14 @@
 #include <QDateTime>
 #include <QStringList>
 
+#include <atomic>
+
 namespace Zalos::Core::Platform {
 
 namespace {
 
 const QString kService = QStringLiteral("org.freedesktop.portal.Desktop");
+std::atomic<quint64> g_requestSeq{0};
 
 }
 
@@ -23,14 +26,22 @@ void BackgroundPortal::clearRequest() {
     m_requestPath.clear();
 }
 
-void BackgroundPortal::requestAutostart(bool enable, const QString& reason) {
+void BackgroundPortal::cancel() {
+    if (m_requestPath.isEmpty()) return;
+    QDBusConnection::sessionBus().send(QDBusMessage::createMethodCall(kService, m_requestPath,
+                                                                      QStringLiteral("org.freedesktop.portal.Request"),
+                                                                      QStringLiteral("Close")));
+    clearRequest();
+}
+
+void BackgroundPortal::send(bool autostart, const QString& reason) {
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) {
-        emit finished(false, false);
+        emit finished(Result::Failed, false);
         return;
     }
     clearRequest();
-    const QString token = QStringLiteral("zalos_bg_%1_%2").arg(QDateTime::currentMSecsSinceEpoch()).arg(++m_seq);
+    const QString token = QStringLiteral("zalos_bg_%1_%2").arg(QDateTime::currentMSecsSinceEpoch()).arg(++g_requestSeq);
     m_requestPath = PortalRequest::objectPath(token);
     PortalRequest::listen(m_requestPath, this, SLOT(onResponse(uint,QVariantMap)));
 
@@ -39,22 +50,22 @@ void BackgroundPortal::requestAutostart(bool enable, const QString& reason) {
                                                       QStringLiteral("RequestBackground"));
     msg << QString() << QVariantMap{{QStringLiteral("handle_token"), token},
                                     {QStringLiteral("reason"), reason},
-                                    {QStringLiteral("autostart"), enable},
+                                    {QStringLiteral("autostart"), autostart},
                                     {QStringLiteral("commandline"), QStringList{QStringLiteral("zalos"), QStringLiteral("--autostart")}},
                                     {QStringLiteral("dbus-activatable"), false}};
     auto* watcher = new QDBusPendingCallWatcher(bus.asyncCall(msg), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher* w) {
         w->deleteLater();
-        if (QDBusPendingReply<QDBusObjectPath>(*w).isError()) {
-            clearRequest();
-            emit finished(false, false);
-        }
+        if (m_requestPath.isEmpty() || !QDBusPendingReply<QDBusObjectPath>(*w).isError()) return;
+        clearRequest();
+        emit finished(Result::Failed, false);
     });
 }
 
 void BackgroundPortal::onResponse(uint response, const QVariantMap& results) {
     clearRequest();
-    emit finished(response == 0, response == 0 && results.value(QStringLiteral("autostart")).toBool());
+    const Result result = response == 0 ? Result::Granted : response == 1 ? Result::Refused : Result::Failed;
+    emit finished(result, result == Result::Granted && results.value(QStringLiteral("autostart")).toBool());
 }
 
 }

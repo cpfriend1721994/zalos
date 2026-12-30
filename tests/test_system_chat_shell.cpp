@@ -43,6 +43,34 @@ private slots:
         QCOMPARE(messageCopyLine(-5, QString(), hello), hello);
     }
 
+    void testTrayExplainsPausedConnection() {
+        SystemTrayController tray;
+        tray.setLanguage(QStringLiteral("vi"));
+        const QString idle = tray.toolTip();
+        const QImage liveBadge = tray.badgeImage();
+        tray.setPaused(true);
+        QVERIFY(tray.toolTip().contains(QStringLiteral("Tạm dừng")));
+        QVERIFY(!tray.toolTip().contains(QStringLiteral("tự kết nối lại")));
+        QVERIFY(tray.badgeImage() != liveBadge);
+        tray.setLanguage(QStringLiteral("en"));
+        QVERIFY(tray.toolTip().contains(QStringLiteral("Paused")));
+        QVERIFY(!tray.toolTip().contains(QStringLiteral("automatically")));
+        tray.setLanguage(QStringLiteral("vi"));
+        tray.setPaused(false);
+        QCOMPARE(tray.toolTip(), idle);
+        QCOMPARE(tray.badgeImage(), liveBadge);
+
+        tray.setOfflineDelayForTesting(100);
+        tray.setOffline(true);
+        QVERIFY(!tray.offline());
+        QCOMPARE(tray.toolTip(), idle);
+        QTRY_VERIFY(tray.offline());
+        QVERIFY(tray.toolTip().contains(QStringLiteral("tự kết nối lại")));
+        tray.setPaused(true);
+        QVERIFY(!tray.toolTip().contains(QStringLiteral("tự kết nối lại")));
+        QVERIFY(tray.toolTip().contains(QStringLiteral("Tạm dừng")));
+    }
+
     void testFilePickerHelpersWithoutQtQuickDialogs() {
         using Zalos::Core::Platform::FilePicker;
         const auto filters = FilePicker::parseNameFilters({QStringLiteral("Hình ảnh (*.jpg *.png *.jpg)"),

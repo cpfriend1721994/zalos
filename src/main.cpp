@@ -103,8 +103,11 @@ void wireTrayController(Zalos::Core::Platform::SystemTrayController* trayControl
         trayController->setLocked(zaloClient->appLock()->locked());
     }
     auto syncTrayOffline = [zaloClient, trayController]() {
-        trayController->setOffline(zaloClient->isLoggedIn() && !zaloClient->isConnected());
+        const bool paused = zaloClient->isLoggedIn() && zaloClient->connectionPaused();
+        trayController->setPaused(paused);
+        trayController->setOffline(zaloClient->isLoggedIn() && !zaloClient->isConnected() && !paused);
     };
+    QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::connectionPausedChanged, trayController, syncTrayOffline);
     QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::connectionStateChanged, trayController, syncTrayOffline);
     QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::loginStateChanged, trayController, syncTrayOffline);
     syncTrayOffline();

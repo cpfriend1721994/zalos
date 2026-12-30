@@ -82,6 +82,12 @@ namespace Zalos::Core::Network {
 
 using namespace Detail;
 
+namespace {
+constexpr const char* kTakeoverNotice = "system:takeover";
+constexpr const char* kSessionExpiredNotice = "system:session-expired";
+constexpr const char* kScheduledFailedNotice = "system:scheduled-failed";
+}
+
 void ZaloClient::wireGroupAdmin() {
     GroupAdmin::Hooks hooks{baseHooks()};
     hooks.myRole = [this](const QString& id) { return myGroupRole(id); };
@@ -452,6 +458,17 @@ void ZaloClient::wireFriendRequests() {
             [this]() { m_social->setFriendRecommendations(m_friendRequests->recommendations()); });
 }
 
+bool ZaloClient::ensureChatOpen() {
+    if (!m_currentConvId.isEmpty()) return true;
+    if (!myCloudId().isEmpty()) {
+        openMyCloud();
+    } else if (!m_conversationModel->conversations().isEmpty()) {
+        const auto first = m_conversationModel->conversations().first();
+        selectConversation(first.id, first.name, first.avatarUrl);
+    }
+    return !m_currentConvId.isEmpty();
+}
+
 void ZaloClient::wireUiAndLogin() {
     m_ui = new Platform::UiState(this);
     m_screenshot = new Platform::ScreenshotService(this);
@@ -462,16 +479,7 @@ void ZaloClient::wireUiAndLogin() {
     connect(m_screenshot, &Platform::ScreenshotService::restoreWindowRequested, this, &ZaloClient::requestRestoreAfterScreenshot);
     connect(m_screenshot, &Platform::ScreenshotService::noticeRequested, this, &ZaloClient::notice);
     connect(m_screenshot, &Platform::ScreenshotService::sendFileRequested, this, [this](const QString& path) {
-        if (m_currentConvId.isEmpty()) {
-            const QString cloudId = myCloudId();
-            if (!cloudId.isEmpty()) {
-                openMyCloud();
-            } else if (!m_conversationModel->conversations().isEmpty()) {
-                const auto first = m_conversationModel->conversations().first();
-                selectConversation(first.id, first.name, first.avatarUrl);
-            }
-        }
-        if (m_currentConvId.isEmpty()) {
+        if (!ensureChatOpen()) {
             emit notice(L("Hãy chọn một cuộc trò chuyện để gửi ảnh.", "Select a conversation to send the image."));
             return;
         }
@@ -480,16 +488,7 @@ void ZaloClient::wireUiAndLogin() {
     });
     connect(m_screenshot, &Platform::ScreenshotService::addToDraftRequested, this, [this](const QString& path) {
         const bool chatAlreadyActive = (m_currentNavigationTab == QLatin1String("messages") && !m_currentConvId.isEmpty());
-        if (m_currentConvId.isEmpty()) {
-            const QString cloudId = myCloudId();
-            if (!cloudId.isEmpty()) {
-                openMyCloud();
-            } else if (!m_conversationModel->conversations().isEmpty()) {
-                const auto first = m_conversationModel->conversations().first();
-                selectConversation(first.id, first.name, first.avatarUrl);
-            }
-        }
-        if (m_currentConvId.isEmpty()) {
+        if (!ensureChatOpen()) {
             emit notice(L("Hãy chọn một cuộc trò chuyện để đính kèm ảnh.", "Select a conversation to attach the image."));
             return;
         }
@@ -769,6 +768,9 @@ void ZaloClient::wireServices() {
     connect(m_scheduler, &MessageScheduler::changed, this, &ZaloClient::scheduledMessagesChanged);
     connect(m_scheduler, &MessageScheduler::sendFailed, this, [this](const QString& error) {
         failNotice("Tin nhắn hẹn giờ chưa gửi được: ", "A scheduled message failed: ", error);
+        notifyWhenAway(QLatin1String(kScheduledFailedNotice),
+                       L("Có tin nhắn hẹn giờ chưa gửi được. Mở Zalos để xem và gửi lại.",
+                         "A scheduled message wasn't sent. Open Zalos to check it and send it again."));
     });
 
     m_sound = new Platform::SoundEngine(this);
@@ -1281,6 +1283,10 @@ void ZaloClient::wireVoiceRecorder() {
 void ZaloClient::wireNotifications() {
     m_notifications = new Platform::DesktopNotifications(this);
     connect(m_notifications, &Platform::DesktopNotifications::actionInvoked, this, &ZaloClient::onNotificationAction);
+    m_trayLossTimer = new QTimer(this);
+    m_trayLossTimer->setSingleShot(true);
+    connect(m_trayLossTimer, &QTimer::timeout, this, &ZaloClient::reportTrayLoss);
+    connect(this, &ZaloClient::trayAvailableChanged, this, &ZaloClient::watchTrayLoss);
     connect(m_notifications, &Platform::DesktopNotifications::replied, this, [this](const QString& key, const QString& text) {
         if (!key.startsWith(QLatin1String("thread:")) || m_appLock->locked()) return;
         const QString convId = key.mid(7);
@@ -1314,6 +1320,7 @@ void ZaloClient::wireRealtimeTimers(ZaloSession* session) {
         if (connected) m_realtimeWasUp = true;
         if (connected) m_readState->scheduleSync();
         if (connected) m_heldNotices->askAgain();
+        if (connected) m_notifications->close(QLatin1String(kSessionExpiredNotice));
         if (connected) retryFailedImages();
         if (connected && !m_brokenMedia.isEmpty()) {
             m_brokenMedia.clear();
@@ -1335,12 +1342,20 @@ void ZaloClient::wireRealtimeTimers(ZaloSession* session) {
         }
     });
     connect(session, &ZaloSession::realtimeReplaced, this, [this]() {
-        emit notice(L("Zalo đang được mở ở một trình duyệt hoặc máy tính khác nên kết nối tại đây đã tạm dừng.",
-                      "Zalo was opened in another browser or computer, so this connection was paused."));
+        const QString text = L("Zalo đang được mở ở một trình duyệt hoặc máy tính khác nên kết nối tại đây đã tạm dừng.",
+                               "Zalo was opened in another browser or computer, so this connection was paused.");
+        emit notice(text);
+        notifyWhenAway(QLatin1String(kTakeoverNotice), text);
+    });
+    connect(session, &ZaloSession::realtimePausedChanged, this, [this](bool paused) {
+        if (!paused) m_notifications->close(QLatin1String(kTakeoverNotice));
+        emit connectionPausedChanged();
     });
     connect(session, &ZaloSession::realtimeAuthRefused, this, [this](int) {
-        emit notice(L("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
-                      "Your session has expired. Please sign in again."));
+        const QString text = L("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+                               "Your session has expired. Please sign in again.");
+        emit notice(text);
+        notifyWhenAway(QLatin1String(kSessionExpiredNotice), text);
     });
 }
 

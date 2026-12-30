@@ -3578,6 +3578,26 @@ Window {
         QCOMPARE(window.visibility(), QWindow::Maximized);
     }
 
+    void testEveryWayToTheTrayIsAnnounced() {
+        QSettings().remove(QStringLiteral("window"));
+        const auto cleanup = qScopeGuard([]() { QSettings().remove(QStringLiteral("window")); });
+        QQuickWindow window;
+        Zalos::Core::Platform::WindowStateKeeper keeper;
+        QSignalSpy hidden(&keeper, &Zalos::Core::Platform::WindowStateKeeper::hiddenToTray);
+        keeper.setWindow(&window);
+        keeper.restore(true);
+        QCOMPARE(hidden.count(), 1);
+        keeper.toggle();
+        QTRY_VERIFY(window.isVisible());
+        QCOMPARE(hidden.count(), 1);
+        keeper.hideForScreenshot();
+        QCOMPARE(hidden.count(), 1);
+        keeper.restoreAfterScreenshot();
+        QTRY_VERIFY(window.isVisible());
+        keeper.hideToTray();
+        QCOMPARE(hidden.count(), 2);
+    }
+
     void testLazyPopupLifetime() {
         ThemeManager themeMgr;
         QQmlEngine engine;

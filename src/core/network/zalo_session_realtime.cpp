@@ -12,6 +12,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPointer>
 #include <QRandomGenerator>
 #include <QThreadPool>
 #include <QtEndian>
@@ -25,6 +26,7 @@ constexpr int kWsAuthCooldownFirstMs = 30000;
 constexpr int kWsAuthCooldownMaxMs = 300000;
 constexpr int kWsReconnectMaxShift = 3;
 constexpr int kWsAuthCooldownMaxShift = 4;
+constexpr quint16 kWsCloseReplaced = 3000;
 }
 
 bool ZaloSession::isWsAuthRefusalCode(int code) {
@@ -84,7 +86,6 @@ void ZaloSession::probeRealtime(int pongTimeoutMs) {
     }
     if (!m_realtimeReady) {
         disconnectRealtime();
-    m_pendingWsFrames.clear();
         connectRealtime();
         return;
     }
@@ -92,9 +93,25 @@ void ZaloSession::probeRealtime(int pongTimeoutMs) {
     m_pongWatchdog.start(pongTimeoutMs);
 }
 
+void ZaloSession::setReplacedByOtherClient(bool replaced) {
+    if (m_replacedByOtherClient == replaced) return;
+    m_replacedByOtherClient = replaced;
+    emit realtimePausedChanged(replaced);
+    if (replaced) emit realtimeReplaced();
+}
+
+void ZaloSession::resumeRealtime() {
+    if (!m_replacedByOtherClient || m_secretKey.isEmpty()) return;
+    const bool wasReady = m_realtimeReady;
+    if (m_ws) disconnectRealtime();
+    m_wsReconnectAttempts = 0;
+    if (wasReady) emit realtimeStateChanged(false);
+    connectRealtime();
+}
+
 void ZaloSession::connectRealtime() {
     m_wsReconnectTimer.stop();
-    m_replacedByOtherClient = false;
+    setReplacedByOtherClient(false);
     const QJsonArray urls = m_loginInfo.value("zpw_ws").toArray();
     if (urls.isEmpty() || m_ws) return;
 
@@ -125,8 +142,9 @@ void ZaloSession::connectRealtime() {
             m_ws->deleteLater();
             m_ws = nullptr;
         }
+        if (closeCode == kWsCloseReplaced && !m_secretKey.isEmpty()) setReplacedByOtherClient(true);
         if (wasReady) emit realtimeStateChanged(false);
-        if (m_replacedByOtherClient || closeCode == 3000 || m_secretKey.isEmpty()) return;
+        if (m_replacedByOtherClient || m_secretKey.isEmpty()) return;
         const QJsonArray all = m_loginInfo.value("zpw_ws").toArray();
         m_wsUrlIndex = all.isEmpty() ? 0 : (m_wsUrlIndex + 1) % all.size();
         scheduleWsReconnect();
@@ -673,10 +691,9 @@ bool ZaloSession::handleLinkFrame(int cmd, int subCmd, const QJsonObject& parsed
         return true;
     }
     if (cmd == WsCmd::Replaced) {
-        m_replacedByOtherClient = true;
-        emit realtimeReplaced();
-        QMetaObject::invokeMethod(this, [this]() {
-            if (m_ws) m_ws->close(3000);
+        setReplacedByOtherClient(true);
+        QMetaObject::invokeMethod(this, [this, ws = QPointer<RealtimeSocket>(m_ws)]() {
+            if (ws && ws == m_ws) ws->close(kWsCloseReplaced);
         }, Qt::QueuedConnection);
         return true;
     }

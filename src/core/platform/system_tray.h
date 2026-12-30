@@ -69,6 +69,8 @@ public:
     void setUnreadCount(int count, bool hasMentions = false, bool mutedOnly = false);
     void setOffline(bool offline);
     bool offline() const { return m_offline; }
+    void setPaused(bool paused);
+    void setOfflineDelayForTesting(int ms) { m_offlineDelay.setInterval(ms); }
     static QStringList launcherDesktopFiles();
     static QImage dimmedImage(const QImage& source);
     static QImage symbolicIconImage(const QColor& tint);
@@ -171,7 +173,8 @@ private:
     bool m_mutedOnly{false};
     bool m_antiPeeking{false};
     bool m_offline{false};
-    bool m_lastBadgeOffline{false};
+    bool m_paused{false};
+    bool m_lastBadgeDimmed{false};
     QTimer m_offlineDelay;
     bool m_notificationsEnabled{true};
     bool m_locked{false};

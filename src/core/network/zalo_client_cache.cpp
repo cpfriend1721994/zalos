@@ -673,6 +673,7 @@ void ZaloClient::dropInactiveRosters(bool keepPictureless) {
 void ZaloClient::setWindowVisible(bool visible) {
     if (m_windowVisible == visible) return;
     m_windowVisible = visible;
+    if (visible) endTrayLossWatch();
     if (visible && m_isLoggedIn) {
         m_readState->scheduleSync(1000);
         m_presence->resume();

@@ -6,4 +6,8 @@ SystemPowerMonitor::SystemPowerMonitor(QObject* parent) : QObject(parent) {}
 
 void SystemPowerMonitor::start() {}
 
+void SystemPowerMonitor::querySessionLocked(std::function<void(bool locked)> done) {
+    done(m_lockedForTesting.value_or(false));
+}
+
 }

@@ -48,6 +48,7 @@ public:
 
 signals:
     void windowChanged();
+    void hiddenToTray();
 
 private:
     QWindow::Visibility current() const;

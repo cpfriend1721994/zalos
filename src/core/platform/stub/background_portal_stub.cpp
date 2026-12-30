@@ -6,8 +6,12 @@ void BackgroundPortal::clearRequest() {
     m_requestPath.clear();
 }
 
-void BackgroundPortal::requestAutostart(bool, const QString&) {
-    emit finished(false, false);
+void BackgroundPortal::cancel() {
+    clearRequest();
+}
+
+void BackgroundPortal::send(bool, const QString&) {
+    emit finished(Result::Failed, false);
 }
 
 void BackgroundPortal::onResponse(uint, const QVariantMap&) {

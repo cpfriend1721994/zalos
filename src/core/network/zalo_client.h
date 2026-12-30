@@ -208,6 +208,7 @@ class ZaloClient : public QObject, private AccountState {
     Q_PROPERTY(bool currentConversationIsTyping READ currentConversationIsTyping NOTIFY conversationStatusChanged FINAL)
     Q_PROPERTY(bool currentConversationHasPresence READ currentConversationHasPresence NOTIFY conversationStatusChanged FINAL)
     Q_PROPERTY(bool isConnected READ isConnected NOTIFY connectionStateChanged FINAL)
+    Q_PROPERTY(bool connectionPaused READ connectionPaused NOTIFY connectionPausedChanged FINAL)
     Q_PROPERTY(QStringList currentMentionIds READ currentMentionIds NOTIFY currentMentionsChanged FINAL)
     Q_PROPERTY(Zalos::Core::Network::MessageRemoval* removal READ removal CONSTANT FINAL)
     Q_PROPERTY(int composerUrgency READ composerUrgency WRITE setComposerUrgency NOTIFY composerUrgencyChanged FINAL)
@@ -466,7 +467,10 @@ public:
     UpdateController* updates() const { return m_updates; }
     bool trayAvailable() const;
     bool launchHidden() const { return m_launchHidden; }
-    void setLaunchHidden(bool hidden) { m_launchHidden = hidden; }
+    void setLaunchHidden(bool hidden) {
+        m_launchHidden = hidden;
+        if (hidden) m_trayWasAvailable = true;
+    }
 
 
 
@@ -664,6 +668,7 @@ public:
     Q_INVOKABLE void cancelScheduledMessage(const QString& id);
     Q_INVOKABLE void retryScheduledMessage(const QString& id);
 
+    void setTrayLossDelayForTesting(int ms) { m_trayLossDelayMs = ms; }
     void setTrayAvailableForTesting(int mode) { m_trayAvailableOverride = mode; emit trayAvailableChanged(); }
     void triggerNotificationActionForTesting(const QString& key, const QString& action, const QString& token = {}) {
         onNotificationAction(key, action, token);
@@ -674,6 +679,8 @@ public:
     Q_INVOKABLE void hideWindowToTray();
 
     void syncOfflineData();
+    bool connectionPaused() const;
+    Q_INVOKABLE void resumeConnection();
 
     BlockedUsers* blockList() const { return m_blockList; }
     Q_INVOKABLE void reportAbuse(const QString& threadId, bool isGroup, int reason = 0, const QString& content = QString());
@@ -712,6 +719,7 @@ signals:
     void appLanguageChanged();
     void composerSendHintChanged();
     void connectionStateChanged(bool connected);
+    void connectionPausedChanged();
     void stickerRevisionChanged();
     void imageRetryRequested();
     void brokenMediaChanged();
@@ -900,6 +908,13 @@ private:
     void settleOwnReplies(const QHash<QString, qulonglong>& newest);
     void applyReadPoints(const QJsonArray& clearUnreads);
     void showMessageNotification(const QString& threadId, const QString& title, const QString& body);
+    void notifyWhenAway(const QString& key, const QString& text);
+    void showSystemNotification(const QString& key, const QString& text, int timeoutMs = -1);
+    bool trayLost() const;
+    void watchTrayLoss();
+    void endTrayLossWatch();
+    void reportTrayLoss();
+    bool ensureChatOpen();
     void onNotificationAction(const QString& key, const QString& action, const QString& activationToken);
     void openConversationById(const QString& id);
     void collectCurrentMentions(const QString& convId, int unreadCount);
@@ -1139,6 +1154,10 @@ private:
     void wireSharedMedia();
     bool m_launchHidden{false};
     int m_trayAvailableOverride{-1};
+    QTimer* m_trayLossTimer{nullptr};
+    int m_trayLossDelayMs{60000};
+    bool m_trayWasAvailable{false};
+    bool m_trayLostNotified{false};
 
 
     QString m_appLanguage{"en"};

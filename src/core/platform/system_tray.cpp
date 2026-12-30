@@ -419,6 +419,12 @@ void SystemTrayController::setOffline(bool offline) {
     m_offlineDelay.start();
 }
 
+void SystemTrayController::setPaused(bool paused) {
+    if (m_paused == paused) return;
+    m_paused = paused;
+    refreshIconAndTooltip();
+}
+
 void SystemTrayController::setAntiPeeking(bool on) {
     if (m_antiPeekAction && m_antiPeekAction->isChecked() != on) {
         m_antiPeekAction->setChecked(on);
@@ -451,12 +457,13 @@ void SystemTrayController::setLocked(bool locked) {
 }
 
 void SystemTrayController::refreshIconAndTooltip() {
+    const bool dimmed = m_offline || m_paused;
     const QString callKey = (!m_callPhase.isEmpty() && m_callPhase != QLatin1String("ended"))
         ? (m_callPhase == QLatin1String("connected") ? QStringLiteral("connected") : QStringLiteral("active"))
         : QString();
     if (m_unreadCount != m_lastBadgeCount || m_hasMentions != m_lastBadgeMentions || m_mutedOnly != m_lastBadgeMutedOnly
-        || m_antiPeeking != m_lastBadgeAntiPeeking || callKey != m_lastBadgeCallPhase || m_offline != m_lastBadgeOffline) {
-        m_lastBadgeOffline = m_offline;
+        || m_antiPeeking != m_lastBadgeAntiPeeking || callKey != m_lastBadgeCallPhase || dimmed != m_lastBadgeDimmed) {
+        m_lastBadgeDimmed = dimmed;
         m_lastBadgeCount = m_unreadCount;
         m_lastBadgeMentions = m_hasMentions;
         m_lastBadgeMutedOnly = m_mutedOnly;
@@ -470,12 +477,17 @@ void SystemTrayController::refreshIconAndTooltip() {
             m_badgeImage = createBadgeImage(m_unreadCount, m_hasMentions, m_mutedOnly);
             m_overlayImage = QImage();
         }
-        if (m_offline) m_badgeImage = dimmedImage(m_badgeImage);
+        if (dimmed) m_badgeImage = dimmedImage(m_badgeImage);
         notifySniIconChanged(hadOverlay || !m_overlayImage.isNull());
     }
     QString tip;
-    if (m_offline) tip += L(QStringLiteral("Đang mất kết nối, Zalos sẽ tự kết nối lại\n"),
-                            QStringLiteral("Offline, Zalos will reconnect automatically\n"));
+    if (m_paused) {
+        tip += L(QStringLiteral("Tạm dừng vì Zalo đang mở ở nơi khác. Mở Zalos để kết nối lại\n"),
+                 QStringLiteral("Paused because Zalo is open elsewhere. Open Zalos to reconnect\n"));
+    } else if (m_offline) {
+        tip += L(QStringLiteral("Đang mất kết nối, Zalos sẽ tự kết nối lại\n"),
+                 QStringLiteral("Offline, Zalos will reconnect automatically\n"));
+    }
     if (!m_callPhase.isEmpty() && m_callPhase != QLatin1String("ended")) {
         const QString peer = callPeerLabel();
         if (m_callPhase == QLatin1String("incoming")) {

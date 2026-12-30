@@ -8,6 +8,7 @@
 #include "core/network/hidden_chats.h"
 #include "core/platform/icon_image_provider.h"
 #include "test_support_loopback.h"
+#include "test_support_ws.h"
 #include "core/models/message_search_model.h"
 #include <QStyleHints>
 #include <QTcpServer>
@@ -175,6 +176,62 @@ private slots:
         QCOMPARE(actions->width(), reveal);
         row->setProperty("swipeX", 0);
         QTRY_VERIFY(find(QStringLiteral("swipePinAction")) == nullptr);
+    }
+
+    void testPausedConnectionBannerFitsAndResumes() {
+        TestSupport::Ws::RawWsPeer peer([](TestSupport::Ws::RawWsPeer& p, const QByteArray& request) {
+            p.write(TestSupport::Ws::acceptResponse(request));
+        });
+        TestSupport::LoopbackApi api;
+        QVERIFY(peer.listening() && api.isListening());
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        ZaloSession& session = *client.apiClient()->session();
+        QJsonObject info = api.loginInfo(QStringLiteral("u-me"));
+        info.insert(QStringLiteral("zpw_ws"), QJsonArray{QStringLiteral("ws://127.0.0.1:%1/").arg(peer.port())});
+        session.setLoginInfoForTesting(info);
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 720);
+        TestSupport::waitForUiSettled(window, 400);
+        auto* banner = window->findChild<QQuickItem*>("connectionBanner");
+        auto* label = window->findChild<QQuickItem*>("connectionBannerText");
+        auto* button = window->findChild<QQuickItem*>("resumeConnectionButton");
+        QVERIFY(banner != nullptr && label != nullptr && button != nullptr);
+        QVERIFY(banner->isVisible());
+        QVERIFY(!button->isVisible());
+        const QString connecting = label->property("text").toString();
+
+        session.injectWsBinaryForTesting(QByteArray("\x01\xB8\x0B\x00", 4) + QByteArray("{\"data\":\"x\"}"));
+        QVERIFY(client.connectionPaused());
+        QTRY_VERIFY(button->isVisible());
+        QVERIFY(label->property("text").toString() != connecting);
+        QVERIFY(button->activeFocusOnTab());
+        for (const QSize& size : {QSize(1280, 720), QSize(760, 600), QSize(380, 600)}) {
+            window->resize(size);
+            TestSupport::waitForUiSettled(window, 200);
+            QVERIFY(banner->isVisible());
+            QVERIFY(label->width() > 0);
+            QVERIFY(label->x() + label->width() <= button->x());
+            QVERIFY(button->x() + button->width() <= banner->width());
+            QVERIFY(label->property("contentHeight").toDouble() <= banner->height());
+            QVERIFY(button->height() <= banner->height());
+        }
+
+        QVERIFY(QMetaObject::invokeMethod(button, "click"));
+        QVERIFY(!client.connectionPaused());
+        QTRY_COMPARE(peer.accepted(), 1);
+        QTRY_VERIFY(!button->isVisible());
+        QCOMPARE(label->property("text").toString(), connecting);
     }
 
     void testHiddenPinAttemptsAreThrottled() {

@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **See How Far a File Has Been Sent, and Stop It:** while a picture or file is being sent, Zalos shows the percentage, and files also get a progress bar. Press the X on the file, or "Hủy" under a picture, to stop sending; the message is then removed.
 - **Shortcuts to Start a Call:** Ctrl+Alt+C starts a voice call and Ctrl+Alt+V starts a video call in the open chat. In a group, Ctrl+Alt+V opens the list to pick who to call. You can change both in the shortcut settings.
+- **Reconnect After Zalo Opens Elsewhere:** when Zalo is opened in another browser or computer, Zalos now says that it is paused and shows a "Kết nối lại" button. Before, it kept saying it was connecting, and you had to restart it or sign in again. Zalos still doesn't reconnect by itself, so the two don't keep pushing each other out.
+- **Important Notices While Zalos Is Hidden:** you now also get a desktop notification when the connection is paused, your session expires or a scheduled message can't be sent. They follow your new message notification setting. If the tray icon disappears while the window is hidden, a notification lets you open Zalos again.
 
 ### Changed
 
@@ -21,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Smoother Scrolling With the Mouse Wheel:** in the chat and the chat list, every notch of the wheel now moves the same distance, however fast or slowly you turn it. Before, turning it at a steady pace moved less per notch, and the list kept gliding for up to half a second after a fast spin. It now stops almost as soon as you do (#109).
 - **Faster Touchpad Scrolling That Glides:** on Wayland, scrolling with a touchpad now moves one and a half times as far as before in every list. The chat and the chat list also keep moving for a moment after you lift your fingers, and stop when you scroll again or click.
 - **Newer Build Tools:** the containers for building and testing from source now use Fedora 44, because Fedora 43 no longer gets updates. The Nix package is built from a newer nixpkgs, with Qt 6.12.1. The other downloads are built as before.
+- **Background Permission in the Flatpak Version:** the first time you hide Zalos to the tray, it asks the system for permission to keep running in the background.
 
 ### Optimized
 

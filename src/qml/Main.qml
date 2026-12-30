@@ -136,6 +136,7 @@ Window {
     WindowStateKeeper {
         id: windowState
         window: mainWindow
+        onHiddenToTray: ZaloClient.autostart.noteHiddenToTray()
     }
 
     function ensureLoginWindowHeight(): void {

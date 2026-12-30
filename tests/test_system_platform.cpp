@@ -10,6 +10,11 @@
 #include <QPainter>
 #include "core/platform/app_lock.h"
 #include "core/network/app_preferences.h"
+#include "core/network/message_scheduler.h"
+#include "core/base/app_settings.h"
+#include "core/platform/autostart.h"
+#include "core/platform/background_portal.h"
+#include "core/platform/system_power_monitor.h"
 #include "core/views/business_views.h"
 #include "core/network/business_tools.h"
 #include "core/call/call_bridge.h"
@@ -2656,6 +2661,304 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(!client.isConnected(), 10000);
         QVERIFY(!session.isRealtimeConnected());
         session.disconnectRealtime();
+    }
+
+    void testTakenOverConnectionWaitsForResume() {
+        using namespace TestSupport::Ws;
+        const QByteArray authHeader("\x01\x01\x00\x01", 4);
+        const QByteArray replacedHeader("\x01\xB8\x0B\x00", 4);
+        const QByteArray authFrame =
+            serverFrame(0x82, authHeader + QJsonDocument(QJsonObject{{"key", QStringLiteral("a2V5")}}).toJson(QJsonDocument::Compact));
+        const QByteArray replacedFrame =
+            serverFrame(0x82, replacedHeader + QJsonDocument(QJsonObject{{"data", QStringLiteral("x")}}).toJson(QJsonDocument::Compact));
+        RawWsPeer peer([authFrame](RawWsPeer& p, const QByteArray& request) { p.write(acceptResponse(request) + authFrame); });
+        TestSupport::LoopbackApi api;
+        QVERIFY(peer.listening() && api.isListening());
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        ZaloSession& session = *client.apiClient()->session();
+        QJsonObject info = api.loginInfo(QStringLiteral("u-me"));
+        info.insert(QStringLiteral("zpw_ws"), QJsonArray{QStringLiteral("ws://127.0.0.1:%1/").arg(peer.port())});
+        session.setLoginInfoForTesting(info);
+        QSignalSpy paused(&client, &ZaloClient::connectionPausedChanged);
+        QSignalSpy takenOver(&session, &ZaloSession::realtimeReplaced);
+
+        client.resumeConnection();
+        QTest::qWait(100);
+        QCOMPARE(peer.accepted(), 0);
+
+        session.connectRealtime();
+        QTRY_VERIFY_WITH_TIMEOUT(client.isConnected(), 4000);
+        QVERIFY(!client.connectionPaused());
+        client.resumeConnection();
+        QCOMPARE(peer.accepted(), 1);
+
+        peer.write(replacedFrame);
+        QTRY_VERIFY_WITH_TIMEOUT(client.connectionPaused(), 4000);
+        QCOMPARE(paused.count(), 1);
+        QCOMPARE(takenOver.count(), 1);
+        session.probeRealtime();
+        const int requestsBefore = api.total();
+        client.resumeConnection();
+        QVERIFY(!client.connectionPaused());
+        QVERIFY(!client.isConnected());
+        client.resumeConnection();
+        QTRY_VERIFY_WITH_TIMEOUT(client.isConnected(), 4000);
+        QTRY_VERIFY_WITH_TIMEOUT(api.total() > requestsBefore, 4000);
+        QTest::qWait(300);
+        QVERIFY(client.isConnected());
+        QVERIFY(!client.connectionPaused());
+        QCOMPARE(peer.accepted(), 2);
+        QCOMPARE(paused.count(), 2);
+
+        peer.write(serverFrame(0x88, closePayload(3000)));
+        QTRY_VERIFY_WITH_TIMEOUT(!client.isConnected(), 4000);
+        QVERIFY(client.connectionPaused());
+        QCOMPARE(takenOver.count(), 2);
+        QCOMPARE(session.wsReconnectRemainingMsForTesting(), -1);
+        session.probeRealtime();
+        client.syncOfflineData();
+        QTest::qWait(300);
+        QCOMPARE(peer.accepted(), 2);
+        QVERIFY(client.connectionPaused());
+
+        client.resumeConnection();
+        QTRY_VERIFY_WITH_TIMEOUT(client.isConnected(), 4000);
+        QCOMPARE(peer.accepted(), 3);
+
+        peer.write(replacedFrame);
+        QTRY_VERIFY_WITH_TIMEOUT(client.connectionPaused(), 4000);
+        client.logout();
+        QVERIFY(!client.connectionPaused());
+        client.resumeConnection();
+        QTest::qWait(200);
+        QCOMPARE(peer.accepted(), 3);
+    }
+
+    void testConnectionNoticesReachTheDesktopWhenAway() {
+        using Zalos::Core::Network::MessageScheduler;
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.settings()->setNotifyNewMessage(true);
+        ZaloSession& session = *client.apiClient()->session();
+        auto* scheduler = client.findChild<MessageScheduler*>();
+        QVERIFY(scheduler != nullptr);
+        auto* desktop = client.notificationsForTesting();
+        const QString takeover = QStringLiteral("system:takeover");
+        const QString expired = QStringLiteral("system:session-expired");
+        const QString scheduled = QStringLiteral("system:scheduled-failed");
+        QSignalSpy toasts(&client, &ZaloClient::notice);
+        const auto raiseAll = [&]() {
+            emit session.realtimeReplaced();
+            emit session.realtimeAuthRefused(600);
+            emit scheduler->sendFailed(QStringLiteral("not_logged_in"));
+        };
+
+        client.setWindowViewing(true);
+        raiseAll();
+        QCOMPARE(toasts.count(), 3);
+        for (const QString& key : {takeover, expired, scheduled}) QCOMPARE(desktop->shownForTesting(key), 0);
+
+        client.setWindowViewing(false);
+        raiseAll();
+        QCOMPARE(toasts.count(), 6);
+        for (const QString& key : {takeover, expired, scheduled}) QCOMPARE(desktop->shownForTesting(key), 1);
+
+        client.settings()->setNotifyNewMessage(false);
+        raiseAll();
+        QCOMPARE(toasts.count(), 9);
+        for (const QString& key : {takeover, expired, scheduled}) QCOMPARE(desktop->shownForTesting(key), 1);
+        client.settings()->setNotifyNewMessage(true);
+
+        QSignalSpy raise(&client, &ZaloClient::windowActivationRequested);
+        desktop->registerForTesting(scheduled, 73);
+        desktop->invokeForTesting(73, QStringLiteral("default"));
+        QCOMPARE(raise.count(), 1);
+        QVERIFY(client.currentConversationId().isEmpty());
+
+        desktop->registerForTesting(takeover, 71);
+        desktop->registerForTesting(expired, 72);
+        emit session.realtimePausedChanged(false);
+        QCOMPARE(desktop->idForTesting(takeover), 0u);
+        QCOMPARE(desktop->idForTesting(expired), 72u);
+        emit session.realtimeStateChanged(true);
+        QCOMPARE(desktop->idForTesting(expired), 0u);
+        client.setWindowViewing(true);
+    }
+
+    void testLostTrayIconIsReportedOnceWhileHidden() {
+        using Zalos::Core::Platform::SystemPowerMonitor;
+        const QString key = QStringLiteral("system:tray-lost");
+        {
+            ZaloClient client;
+            client.settings()->setNotifyNewMessage(false);
+            client.setTrayLossDelayForTesting(60);
+            auto* monitor = client.findChild<SystemPowerMonitor*>();
+            QVERIFY(monitor != nullptr);
+            monitor->setSessionLockedForTesting(false);
+            auto* desktop = client.notificationsForTesting();
+
+            client.setWindowVisible(false);
+            client.setTrayAvailableForTesting(0);
+            QTest::qWait(200);
+            QCOMPARE(desktop->shownForTesting(key), 0);
+
+            client.setWindowVisible(true);
+            client.setTrayAvailableForTesting(1);
+            client.setTrayAvailableForTesting(0);
+            QTest::qWait(200);
+            QCOMPARE(desktop->shownForTesting(key), 0);
+
+            client.setTrayAvailableForTesting(1);
+            client.setWindowVisible(false);
+            client.setTrayAvailableForTesting(0);
+            client.setTrayAvailableForTesting(1);
+            QTest::qWait(200);
+            QCOMPARE(desktop->shownForTesting(key), 0);
+
+            client.setTrayAvailableForTesting(0);
+            client.setWindowVisible(true);
+            client.setWindowVisible(false);
+            QTest::qWait(200);
+            QCOMPARE(desktop->shownForTesting(key), 0);
+
+            client.setTrayAvailableForTesting(1);
+            monitor->setSessionLockedForTesting(true);
+            client.setTrayAvailableForTesting(0);
+            QTest::qWait(300);
+            QCOMPARE(desktop->shownForTesting(key), 0);
+            monitor->setSessionLockedForTesting(false);
+            QTRY_COMPARE(desktop->shownForTesting(key), 1);
+
+            desktop->registerForTesting(key, 81);
+            QSignalSpy raise(&client, &ZaloClient::windowActivationRequested);
+            desktop->invokeForTesting(81, QStringLiteral("default"));
+            QCOMPARE(raise.count(), 1);
+            client.setTrayAvailableForTesting(1);
+            QCOMPARE(desktop->idForTesting(key), 0u);
+            QCOMPARE(desktop->shownForTesting(key), 0);
+            client.setTrayAvailableForTesting(0);
+            QTest::qWait(200);
+            QCOMPARE(desktop->shownForTesting(key), 0);
+            client.settings()->setNotifyNewMessage(true);
+        }
+        {
+            ZaloClient client;
+            client.setTrayLossDelayForTesting(60);
+            auto* monitor = client.findChild<SystemPowerMonitor*>();
+            QVERIFY(monitor != nullptr);
+            monitor->setSessionLockedForTesting(false);
+            auto* desktop = client.notificationsForTesting();
+            client.setLaunchHidden(true);
+            client.setWindowVisible(false);
+            client.calls()->injectUiLineForTesting(R"({"type":"state","phase":"incoming","video":false,"name":"Fixture Caller"})");
+            client.setTrayAvailableForTesting(0);
+            QTest::qWait(200);
+            QCOMPARE(desktop->shownForTesting(key), 0);
+            client.calls()->injectUiLineForTesting(R"({"type":"state","phase":"ended"})");
+            QTRY_COMPARE(desktop->shownForTesting(key), 1);
+            desktop->registerForTesting(key, 82);
+            client.setWindowVisible(true);
+            QCOMPARE(desktop->idForTesting(key), 0u);
+        }
+    }
+
+    void testBackgroundPermissionIsAskedOnce() {
+        using Zalos::Core::Platform::Autostart;
+        using Zalos::Core::Platform::BackgroundPortal;
+        namespace AppSettings = Zalos::Core::AppSettings;
+        const auto forget = []() {
+            for (const char* key : {"settings/flatpakAutostart", "settings/flatpakAutostartWanted", "settings/flatpakBackgroundAsked"})
+                AppSettings::removeKey(QLatin1String(key));
+        };
+        forget();
+        const auto cleanup = qScopeGuard([&forget]() {
+            BackgroundPortal::setInFlatpakForTesting(-1);
+            forget();
+        });
+        struct Sent {
+            BackgroundPortal* portal;
+            bool autostart;
+        };
+        QList<Sent> sent;
+        QStringList reasons;
+        const auto pick = [](const QString& vi, const QString&) { return vi; };
+        const auto sender = [&](BackgroundPortal* portal, bool autostart, const QString& reason) {
+            sent.append(Sent{portal, autostart});
+            reasons.append(reason);
+        };
+        const auto asked = []() { return AppSettings::readBool(QStringLiteral("settings/flatpakBackgroundAsked")); };
+
+        BackgroundPortal::setInFlatpakForTesting(0);
+        {
+            Autostart autostart(pick);
+            autostart.setPortalSenderForTesting(sender);
+            autostart.noteHiddenToTray();
+            QVERIFY(sent.isEmpty());
+        }
+        BackgroundPortal::setInFlatpakForTesting(1);
+        {
+            Autostart autostart(pick);
+            autostart.setPortalSenderForTesting(sender);
+            autostart.noteHiddenToTray();
+            QCOMPARE(sent.size(), 1);
+            emit sent.last().portal->finished(BackgroundPortal::Result::Failed, false);
+            autostart.noteHiddenToTray();
+            QCOMPARE(sent.size(), 1);
+            QVERIFY(!asked());
+        }
+        {
+            Autostart autostart(pick);
+            autostart.setPortalSenderForTesting(sender);
+            QSignalSpy notices(&autostart, &Autostart::notice);
+            QSignalSpy changes(&autostart, &Autostart::enabledChanged);
+            autostart.noteHiddenToTray();
+            autostart.noteHiddenToTray();
+            QCOMPARE(sent.size(), 2);
+            QVERIFY(!sent.last().autostart);
+            QVERIFY(!reasons.last().isEmpty());
+            emit sent.last().portal->finished(BackgroundPortal::Result::Refused, false);
+            QVERIFY(asked());
+            QCOMPARE(notices.count(), 0);
+            QCOMPARE(changes.count(), 0);
+            QVERIFY(!AppSettings::value(QStringLiteral("settings/flatpakAutostart")).isValid());
+        }
+        {
+            Autostart autostart(pick);
+            autostart.setPortalSenderForTesting(sender);
+            autostart.noteHiddenToTray();
+            QCOMPARE(sent.size(), 2);
+        }
+        forget();
+        {
+            Autostart autostart(pick);
+            autostart.setPortalSenderForTesting(sender);
+            QSignalSpy notices(&autostart, &Autostart::notice);
+            autostart.noteHiddenToTray();
+            QCOMPARE(sent.size(), 3);
+            const Sent background = sent.last();
+            autostart.setEnabled(true);
+            QCOMPARE(sent.size(), 4);
+            QVERIFY(sent.last().autostart);
+            emit background.portal->finished(BackgroundPortal::Result::Granted, false);
+            QVERIFY(!asked());
+            QVERIFY(!autostart.enabled());
+            QCOMPARE(notices.count(), 0);
+            autostart.noteHiddenToTray();
+            QCOMPARE(sent.size(), 4);
+            emit sent.last().portal->finished(BackgroundPortal::Result::Granted, true);
+            QVERIFY(autostart.enabled());
+            QVERIFY(asked());
+            QCOMPARE(notices.count(), 0);
+        }
+        AppSettings::removeKey(QStringLiteral("settings/flatpakBackgroundAsked"));
+        {
+            Autostart autostart(pick);
+            autostart.setPortalSenderForTesting(sender);
+            autostart.noteHiddenToTray();
+            QCOMPARE(sent.size(), 4);
+            QVERIFY(autostart.enabled());
+        }
     }
 
     void testUpstreamAdaptations() {

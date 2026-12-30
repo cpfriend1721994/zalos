@@ -119,6 +119,7 @@ void WindowStateKeeper::restore(bool startHidden) {
         m_window->setX(saved.rect.x());
         m_window->setY(saved.rect.y());
     }
+    if (startHidden) emit hiddenToTray();
     if (!saved.maximized) return;
     if (startHidden) m_hiddenFrom = QWindow::Maximized;
     else m_window->setProperty("visibility", QVariant::fromValue(QWindow::Maximized));
@@ -141,6 +142,7 @@ void WindowStateKeeper::hideToTray() {
     record();
     m_hiddenFrom = isLargeWindowState(m_window->visibility()) ? m_window->visibility() : QWindow::AutomaticVisibility;
     m_window->hide();
+    emit hiddenToTray();
 }
 
 void WindowStateKeeper::toggle() {

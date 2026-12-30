@@ -330,6 +330,8 @@ public:
     void connectRealtime();
     void probeRealtime(int pongTimeoutMs = Timeouts::kPongWatchdogMs);
     void disconnectRealtime();
+    void resumeRealtime();
+    bool isRealtimePaused() const { return m_replacedByOtherClient; }
     bool isRealtimeConnected() const { return m_realtimeReady; }
     void requestOldMessages(bool isGroup, const QString& lastMsgId = QString());
     void requestOldReactions(bool isGroup);
@@ -373,6 +375,7 @@ signals:
     void loginUnavailable(const QString& reason);
     void realtimeStateChanged(bool connected);
     void realtimeReplaced();
+    void realtimePausedChanged(bool paused);
     void realtimeAuthRefused(int code);
     void messagesReceived(const QJsonArray& messages, bool isGroup, bool isOld, bool replayed = false);
     void reactionsReceived(const QJsonArray& reactions, bool isGroup, bool live);
@@ -568,6 +571,7 @@ private:
     QHash<QString, QJsonObject> m_earlyFileDone;
     QList<std::shared_ptr<UploadJob>> m_uploadJobs;
     int m_chunksInFlight{0};
+    void setReplacedByOtherClient(bool replaced);
     void restoreQueueCursors();
     void saveQueueCursors();
     void flushQueueCursors();

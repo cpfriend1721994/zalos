@@ -15,6 +15,10 @@
 
 namespace Zalos::Core::Platform {
 
+namespace {
+const QString kBackgroundAskedKey = QStringLiteral("settings/flatpakBackgroundAsked");
+}
+
 Autostart::Autostart(Translate translate, QObject* parent) : QObject(parent), m_translate(std::move(translate)) {}
 
 QString Autostart::filePath() {
@@ -32,21 +36,45 @@ bool Autostart::enabled() const {
 #endif
 }
 
-void Autostart::requestFromPortal(bool value) {
-    if (!m_portal) {
-        m_portal = new BackgroundPortal(this);
-        connect(m_portal, &BackgroundPortal::finished, this, [this](bool ok, bool autostart) {
-            const bool wanted = AppSettings::value("settings/flatpakAutostartWanted", false).toBool();
-            AppSettings::setValue("settings/flatpakAutostart", ok && autostart);
-            if (wanted && !(ok && autostart)) {
-                emit notice(ok ? m_translate("Hệ thống chưa cho phép Zalos khởi động cùng máy.", "The system didn't allow Zalos to start at login.")
-                               : m_translate("Máy này chưa hỗ trợ cho Zalos khởi động cùng hệ thống.", "Starting Zalos at login isn't available on this computer."));
-            }
-            emit enabledChanged();
-        });
+void Autostart::askPortal(Ask ask, bool autostart, const QString& reason) {
+    if (m_portal) {
+        m_portal->disconnect(this);
+        m_portal->cancel();
+        m_portal->deleteLater();
     }
+    auto* portal = new BackgroundPortal(this);
+    m_portal = portal;
+    connect(portal, &BackgroundPortal::finished, this, [this, portal, ask](BackgroundPortal::Result result, bool started) {
+        portal->deleteLater();
+        m_portal = nullptr;
+        if (result != BackgroundPortal::Result::Failed) AppSettings::setValue(kBackgroundAskedKey, true);
+        if (ask != Ask::Autostart) return;
+        const bool wanted = AppSettings::value("settings/flatpakAutostartWanted", false).toBool();
+        AppSettings::setValue("settings/flatpakAutostart", started);
+        if (wanted && !started) {
+            emit notice(result == BackgroundPortal::Result::Failed
+                            ? m_translate("Máy này chưa hỗ trợ cho Zalos khởi động cùng hệ thống.", "Starting Zalos at login isn't available on this computer.")
+                            : m_translate("Hệ thống chưa cho phép Zalos khởi động cùng máy.", "The system didn't allow Zalos to start at login."));
+        }
+        emit enabledChanged();
+    });
+    if (m_portalSender) m_portalSender(portal, autostart, reason);
+    else portal->send(autostart, reason);
+}
+
+void Autostart::requestFromPortal(bool value) {
     AppSettings::setValue("settings/flatpakAutostartWanted", value);
-    m_portal->requestAutostart(value, m_translate("Mở Zalos khi đăng nhập để nhận tin nhắn", "Open Zalos at login to receive messages"));
+    askPortal(Ask::Autostart, value, m_translate("Mở Zalos khi đăng nhập để nhận tin nhắn", "Open Zalos at login to receive messages"));
+}
+
+void Autostart::noteHiddenToTray() {
+    if (m_backgroundTried || m_portal || !BackgroundPortal::inFlatpak()) return;
+    const bool autostart = enabled();
+    if (autostart || AppSettings::value(kBackgroundAskedKey, false).toBool()) return;
+    m_backgroundTried = true;
+    askPortal(Ask::Background, autostart,
+              m_translate("Giữ Zalos chạy ngầm để nhận tin nhắn và cuộc gọi",
+                          "Keep Zalos running in the background to receive messages and calls"));
 }
 
 void Autostart::setEnabled(bool value) {
