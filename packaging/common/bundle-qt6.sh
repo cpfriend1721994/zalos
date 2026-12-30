@@ -341,8 +341,9 @@ if "${READELF_BIN}" -d "${DEST_QT}/lib/libQt6Network.so.6" 2>/dev/null | grep -q
     cp "$(dirname "${BASH_SOURCE[0]}")/gssapi_shim.c" "${SHIM_TMP}/gssapi_shim.c"
     cp "$(dirname "${BASH_SOURCE[0]}")/gssapi.map" "${SHIM_TMP}/gssapi.map"
     "${CC_BIN}" -O2 -shared -fPIC "${SHIM_TMP}/gssapi_shim.c" \
-        -Wl,-soname,libgssapi_krb5.so.2 -Wl,--version-script,"${SHIM_TMP}/gssapi.map" \
-        -ldl -lpthread -o "${DEST_QT}/lib/libgssapi_krb5.so.2"
+        -Wl,-soname,libzalos-gssapi.so.2 -Wl,--version-script,"${SHIM_TMP}/gssapi.map" \
+        -ldl -lpthread -o "${DEST_QT}/lib/libzalos-gssapi.so.2"
+    patchelf --replace-needed libgssapi_krb5.so.2 libzalos-gssapi.so.2 "${DEST_QT}/lib/libQt6Network.so.6"
 fi
 
 python3 - "${DEST_QT}" "${BIN_DIR}" "${LIBEXEC_DIR}" "${STRIP_BIN}" <<'PY'
@@ -372,7 +373,7 @@ for root_dir in [bin_dir, libexec_dir, dest_qt]:
 
 def patch_one(p):
     bn = os.path.basename(p)
-    if bn == "libproxy.so.1" or bn == "libgssapi_krb5.so.2" or bn.startswith("libicu"):
+    if bn == "libproxy.so.1" or bn == "libzalos-gssapi.so.2" or bn.startswith("libicu"):
         return
     d = os.path.dirname(p)
     rel_qt = os.path.relpath(qt_lib, d)

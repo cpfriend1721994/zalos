@@ -81,6 +81,9 @@ echo "${REPORT}" | grep -v -E 'XDG_RUNTIME|propertyCache'
 echo "${REPORT}" | grep -E '^audio\.opus +libopus 1\.6\.1$' >/dev/null || { echo "❌ bundled libopus 1.6.1 missing from the call engine"; exit 1; }
 if [ "${TARGET}" = "appimage" ] || [ "${TARGET}" = "deb" ] || [ "${TARGET}" = "rpm" ]; then
     echo "${REPORT}" | grep -Eq '^qt +6\.12\.1.*\(bundled\)' || { echo "❌ expected bundled Qt 6.12.1"; exit 1; }
+    if ldconfig -p 2>/dev/null | grep -q 'libcurl\.so\.4'; then
+        echo "${REPORT}" | grep -Eq '^libcurl +libcurl/' || { echo "❌ host libcurl does not load beside the bundled libraries"; exit 1; }
+    fi
 fi
 
 echo "==> zalos --test-gui"

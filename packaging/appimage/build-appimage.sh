@@ -258,6 +258,12 @@ if command -v rsvg-convert &>/dev/null; then
 fi
 
 rm -f "${OUTPUT_DIR}/Zalos-${VERSION}-${ARCH}.AppImage" "${OUTPUT_DIR}/Zalos-${VERSION}-${ARCH}.AppImage.zsync" "${OUTPUT_DIR}/Zalos-${VERSION}-${ARCH}-AppDir.tar.gz"
+if [ "${ARCH}" = "${HOST_ARCH}" ] && [ "${ZALOS_EMULATED:-0}" != "1" ] && ldconfig -p | grep -q 'libcurl\.so\.4'; then
+    DEPS_REPORT="$(HOME=/tmp "${APP_DIR}/AppRun" --check-deps 2>/dev/null || true)"
+    grep -Eq "^libcurl +libcurl/" <<<"${DEPS_REPORT}" \
+        || { echo "❌ libcurl does not load beside the bundled libraries:"; grep '^libcurl' <<<"${DEPS_REPORT}" || true; exit 1; }
+fi
+
 BUILT=0
 LOG="/tmp/tools/appimagetool-${ARCH}.log"
 mkdir -p /tmp/tools

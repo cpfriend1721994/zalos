@@ -44,6 +44,7 @@ printf '%s\n' "${ldd_clean}" | grep -q "not found" && { echo "❌ Missing shared
 env LD_LIBRARY_PATH="$(pwd)/squashfs-root/usr/lib/openssl3-fallback" ldd squashfs-root/usr/bin/zalos | grep -q "openssl3-fallback/libcrypto.so.3" || { echo "❌ Bundled libcrypto.so.3 does not resolve from the OpenSSL 3 fallback!"; exit 1; }
 grep -aEq "Qt_6\.8_PRIVATE_API|AOTCompiledContext" squashfs-root/usr/bin/zalos || { echo "❌ QML AOT compiled symbols missing!"; exit 1; }
 ./squashfs-root/AppRun --check-deps | grep -Eq "^qt +6\.12\.1.*\(bundled\)" || { echo "❌ Expected bundled Qt 6.12.1 in --check-deps!"; exit 1; }
+./squashfs-root/AppRun --check-deps | grep -Eq "^libcurl +libcurl/" || { echo "❌ Host libcurl does not load beside the bundled libraries!"; exit 1; }
 
 echo "==> Running Headless GUI sanity test via virtual display (Xvfb)..."
 Xvfb :99 -screen 0 1024x768x24 -nolisten tcp &
