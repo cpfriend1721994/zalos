@@ -480,18 +480,22 @@ int main(int argc, char* argv[]) {
         setupWindowLifecycle(window, engine, zaloClient, renderProfile, startupClock, performRestart);
     }
     installIdleHeapDecay(zaloClient);
+    const auto releaseBuffers = [&engine]() {
+        for (QObject* obj : engine.rootObjects()) {
+            Zalos::Core::Paint::releaseWindowBuffersWhenStill(qobject_cast<QQuickWindow*>(obj));
+        }
+    };
     Zalos::Core::Platform::IdleTrim idleTrim({
         .busy = [zaloClient]() { return callInProgress(zaloClient); },
-        .light = [zaloClient, &engine]() {
+        .light = [zaloClient, &engine, releaseBuffers]() {
             if (auto* store = zaloClient->offlineStore()) store->shrinkMemory();
             engine.collectGarbage();
+            releaseBuffers();
         },
-        .deep = [zaloClient, &engine]() {
+        .deep = [zaloClient, releaseBuffers]() {
             Zalos::Core::Platform::AvatarImageProvider::releaseDecodedImages();
             zaloClient->trimIdleCaches();
-            for (QObject* obj : engine.rootObjects()) {
-                Zalos::Core::Paint::releaseWindowBuffers(qobject_cast<QQuickWindow*>(obj));
-            }
+            releaseBuffers();
         },
     });
     QObject::connect(&inputActivity, &Zalos::Core::Platform::InputActivity::used, &idleTrim,
