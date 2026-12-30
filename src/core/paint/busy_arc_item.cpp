@@ -1,4 +1,5 @@
 #include "busy_arc_item.h"
+#include "base/image_paint.h"
 
 #include <QImage>
 #include <QPainter>
@@ -20,18 +21,18 @@ QImage renderArcImage(const QSizeF& itemSize, qreal dpr, const QColor& color, qr
     QImage img(pw, ph, QImage::Format_ARGB32_Premultiplied);
     img.fill(Qt::transparent);
 
-    QPainter painter(&img);
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.scale(qreal(pw) / w, qreal(ph) / h);
+    paintOnImage(img, [&](QPainter& painter) {
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.scale(qreal(pw) / w, qreal(ph) / h);
 
-    const qreal stroke = qMax<qreal>(1.0, strokeWidth);
-    const qreal radius = qMin(w, h) * 0.5 - stroke * 0.5;
-    if (radius > 0.0) {
-        painter.setPen(QPen(color, stroke, Qt::SolidLine, Qt::RoundCap));
-        painter.setBrush(Qt::NoBrush);
-        painter.drawArc(QRectF(w * 0.5 - radius, h * 0.5 - radius, radius * 2.0, radius * 2.0), 0, -270 * 16);
-    }
-    painter.end();
+        const qreal stroke = qMax<qreal>(1.0, strokeWidth);
+        const qreal radius = qMin(w, h) * 0.5 - stroke * 0.5;
+        if (radius > 0.0) {
+            painter.setPen(QPen(color, stroke, Qt::SolidLine, Qt::RoundCap));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawArc(QRectF(w * 0.5 - radius, h * 0.5 - radius, radius * 2.0, radius * 2.0), 0, -270 * 16);
+        }
+    });
     return img;
 }
 

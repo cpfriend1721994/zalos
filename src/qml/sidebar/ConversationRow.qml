@@ -39,18 +39,15 @@ ConversationRowItem {
     readonly property bool needsRelativeTick: (conversationRow.initialNow - conversationRow.lastTs) < 604800000
 
     signal openRequested(string convId, string convName, string convAvatar)
-    signal contextMenuRequested(real x, real y)
     signal pickToggled(string convId)
     signal rangePickRequested(string convId)
 
-    property real swipeBaseX: 0
     readonly property real swipeActionWidth: Theme.dp(72)
-    readonly property real swipeRevealWidth: swipeActionWidth * (ZaloClient.serverSettings.splitPriorityInbox ? 3 : 2)
+    swipeRevealWidth: swipeActionWidth * (ZaloClient.serverSettings.splitPriorityInbox ? 3 : 2)
 
     width: listWidth
     height: rowHeight
     labelStyle: ZaloClient.settings.conversationLabelStyle
-    hovered: mouseArea.containsMouse
     selected: conversationRow.selectionMode ? conversationRow.picked
                                             : ZaloClient.currentConversationId === conversationRow.id
     title: conversationRow.name !== ""
@@ -66,7 +63,7 @@ ConversationRowItem {
                    ? I18n.t("%1 đang soạn tin...", "%1 is typing...").arg(conversationRow.typingName)
                    : I18n.t("Đang soạn tin...", "Typing...");
         }
-        if (ZaloClient.settings.antiPeeking && !mouseArea.containsMouse) return I18n.t("Nội dung đang được ẩn", "Content hidden");
+        if (ZaloClient.settings.antiPeeking && !conversationRow.hovered) return I18n.t("Nội dung đang được ẩn", "Content hidden");
         if (conversationRow.previewText !== "") return conversationRow.previewText;
         if (conversationRow.isGroup) {
             return conversationRow.memberCount > 0
@@ -88,6 +85,18 @@ ConversationRowItem {
         conversationRow.swipeX = 0;
     }
     ListView.onReused: conversationRow.reusing = false
+
+    onPrimaryClicked: function(modifiers: int): void {
+        if (conversationRow.selectionMode && (modifiers & Qt.ShiftModifier)) {
+            conversationRow.rangePickRequested(conversationRow.id);
+            return;
+        }
+        if (conversationRow.selectionMode || (modifiers & Qt.ControlModifier)) {
+            conversationRow.pickToggled(conversationRow.id);
+            return;
+        }
+        conversationRow.openRequested(conversationRow.id, conversationRow.name, conversationRow.avatarUrl);
+    }
 
     component SwipeAction: Rectangle {
         id: swipeAction
@@ -181,58 +190,5 @@ ConversationRowItem {
                 }
             }
         }
-    }
-
-    MouseArea {
-        id: mouseArea
-        x: conversationRow.swipeX
-        width: conversationRow.width
-        height: conversationRow.height
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onClicked: function(mouse: MouseEvent) {
-            if (mouse.button === Qt.RightButton) {
-                conversationRow.contextMenuRequested(mouse.x, mouse.y);
-                return;
-            }
-            if (conversationRow.swipeX < 0) {
-                conversationRow.swipeX = 0;
-                return;
-            }
-            if (conversationRow.selectionMode && (mouse.modifiers & Qt.ShiftModifier)) {
-                conversationRow.rangePickRequested(conversationRow.id);
-                return;
-            }
-            if (conversationRow.selectionMode || (mouse.modifiers & Qt.ControlModifier)) {
-                conversationRow.pickToggled(conversationRow.id);
-                return;
-            }
-            conversationRow.openRequested(conversationRow.id, conversationRow.name, conversationRow.avatarUrl);
-        }
-    }
-
-    DragHandler {
-        id: swipeHandler
-        acceptedDevices: PointerDevice.TouchScreen
-        enabled: !conversationRow.selectionMode
-        xAxis.enabled: true
-        yAxis.enabled: false
-        onActiveChanged: {
-            if (swipeHandler.active) {
-                conversationRow.swipeBaseX = conversationRow.swipeX;
-                return;
-            }
-            conversationRow.swipeX = conversationRow.swipeX < -conversationRow.swipeRevealWidth / 2 ? -conversationRow.swipeRevealWidth : 0;
-        }
-        onTranslationChanged: {
-            if (swipeHandler.active)
-                conversationRow.swipeX = Math.max(-conversationRow.swipeRevealWidth, Math.min(0, conversationRow.swipeBaseX + swipeHandler.translation.x));
-        }
-    }
-
-    Behavior on swipeX {
-        enabled: !conversationRow.reusing && !swipeHandler.active
-        NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
     }
 }

@@ -19,6 +19,7 @@ QStringList sessionBusOwnedNames();
 bool isAppImageRuntime();
 void detachFromTerminalIfNeeded();
 void markColdAnonymousMappings();
+int discardWaylandBufferPages();
 quint64 currentUserId();
 bool verifyDirOwner(const QString& path, quint64 uid);
 

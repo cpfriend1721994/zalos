@@ -49,7 +49,7 @@ if [[ "${HOST_MEM_KIB}" =~ ^[0-9]+$ ]] && [ "${HOST_MEM_KIB}" -ge 2097152 ]; the
 fi
 
 echo "==> Running ${BUILD_SCRIPT}..."
-"${DOCKER}" create --name "${CONTAINER}" --platform "${PLATFORM}" "${DOCKER_MEM_ARGS[@]}" -u 0:0 -e HOME=/tmp -e ZALOS_EMULATED="${EMULATED}" "${IMAGE}" \
+"${DOCKER}" create --name "${CONTAINER}" --platform "${PLATFORM}" "${DOCKER_MEM_ARGS[@]}" -u 0:0 -e HOME=/tmp -e ZALOS_EMULATED="${EMULATED}" -e ZALOS_CLEAN_BUILD=1 "${IMAGE}" \
     bash -eo pipefail -c "cd /workspace && ${BUILD_SCRIPT}" >/dev/null
 "${DOCKER}" start -a "${CONTAINER}"
 

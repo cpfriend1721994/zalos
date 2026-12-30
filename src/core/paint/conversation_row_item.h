@@ -37,9 +37,10 @@ class ConversationRowItem : public DrawnItem {
     Q_PROPERTY(bool selectionMode READ selectionMode WRITE setSelectionMode NOTIFY selectionModeChanged FINAL)
     Q_PROPERTY(bool picked READ picked WRITE setPicked NOTIFY pickedChanged FINAL)
     Q_PROPERTY(bool selected READ selected WRITE setSelected NOTIFY selectedChanged FINAL)
-    Q_PROPERTY(bool hovered READ hovered WRITE setHovered NOTIFY hoveredChanged FINAL)
+    Q_PROPERTY(bool hovered READ hovered NOTIFY hoveredChanged FINAL)
     Q_PROPERTY(bool reusing READ reusing WRITE setReusing NOTIFY reusingChanged FINAL)
     Q_PROPERTY(qreal swipeX READ swipeX WRITE setSwipeX NOTIFY swipeXChanged FINAL)
+    Q_PROPERTY(qreal swipeRevealWidth READ swipeRevealWidth WRITE setSwipeRevealWidth NOTIFY swipeRevealWidthChanged FINAL)
 
 public:
     struct Parts {
@@ -112,11 +113,13 @@ public:
     bool selected() const { return m_selected; }
     void setSelected(bool selected);
     bool hovered() const { return m_hovered; }
-    void setHovered(bool hovered);
     bool reusing() const { return m_reusing; }
     void setReusing(bool reusing);
     qreal swipeX() const { return m_swipeX; }
     void setSwipeX(qreal x);
+    qreal swipeRevealWidth() const { return m_swipeReveal; }
+    void setSwipeRevealWidth(qreal width);
+    bool contains(const QPointF& point) const override;
 
 signals:
     void nameChanged();
@@ -145,17 +148,33 @@ signals:
     void hoveredChanged();
     void reusingChanged();
     void swipeXChanged();
+    void swipeRevealWidthChanged();
+    void primaryClicked(int modifiers);
+    void contextMenuRequested(qreal x, qreal y);
 
 protected:
     void measure() override;
     void repaint() override;
     bool animating() const override;
+    void frame() override;
     QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data) override;
+    void hoverEnterEvent(QHoverEvent* event) override;
+    void hoverLeaveEvent(QHoverEvent* event) override;
+    void mousePressEvent(QMouseEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
+    void mouseDoubleClickEvent(QMouseEvent* event) override;
+    void mouseUngrabEvent() override;
+    void itemChange(ItemChange change, const ItemChangeData& value) override;
 
 private:
     enum Layer : quint8 { PinnedLayer, HoverLayer, SelectedLayer, LayerCount };
 
     void placeAvatar();
+    void setHovered(bool hovered);
+    void applySwipe(qreal x);
+    void settleSwipe();
+    void cancelPointer();
     void retargetLayers();
     bool layerWanted(Layer layer) const;
     QColor layerColor(Layer layer) const;
@@ -177,6 +196,10 @@ private:
     QVariantList m_memberAvatars;
     QColor m_subtitleColor;
     qreal m_swipeX{0.0};
+    qreal m_swipeReveal{0.0};
+    qreal m_swipeBase{0.0};
+    QPointF m_pressPoint;
+    Tween m_swipe{Tween::Curve::OutCubic};
     std::array<Tween, LayerCount> m_layers;
     Tween m_badgePop{Tween::Curve::OutBack, 1.0};
     int m_memberCount{0};
@@ -194,6 +217,9 @@ private:
     bool m_selected{false};
     bool m_hovered{false};
     bool m_reusing{false};
+    bool m_pointerDown{false};
+    bool m_touchPress{false};
+    bool m_dragging{false};
     bool m_contentDirty{true};
 };
 

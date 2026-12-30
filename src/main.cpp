@@ -30,6 +30,7 @@
 #include "core/network/update_controller.h"
 #include "core/network/zalo_client.h"
 #include "core/paint/scene_paint.h"
+#include "core/paint/window_buffers.h"
 #include "core/platform/app_lock.h"
 #include "core/platform/avatar_image_provider.h"
 #include "core/platform/icon_image_provider.h"
@@ -260,7 +261,10 @@ void setupWindowLifecycle(QQuickWindow* window, QQmlApplicationEngine& engine, Z
         Zalos::Core::Paint::ScenePaint::clearCaches();
         engine.trimComponentCache();
         engine.collectGarbage();
-        if (!window->isVisible()) window->releaseResources();
+        if (!window->isVisible()) {
+            window->releaseResources();
+            Zalos::Core::Paint::releaseWindowBuffers(window);
+        }
         Zalos::App::Bootstrap::markColdAnonymousMappings();
         if (const QString usage = Zalos::Core::allocatorUsage(); !usage.isEmpty()) {
             std::cerr << "[zalos] heap after background trim: " << usage.toStdString() << std::endl;
@@ -268,6 +272,7 @@ void setupWindowLifecycle(QQuickWindow* window, QQmlApplicationEngine& engine, Z
     });
     zaloClient->setWindowVisible(window->isVisible());
     const auto updateViewing = [window, zaloClient, bgTrimTimer, isWindowInactive]() {
+        Zalos::Core::Paint::noteWindowDecoration(window);
         zaloClient->setWindowViewing(window->isVisible() && window->isActive()
                                      && window->visibility() != QWindow::Minimized);
         if (isWindowInactive()) bgTrimTimer->start();
@@ -478,7 +483,13 @@ int main(int argc, char* argv[]) {
             if (auto* store = zaloClient->offlineStore()) store->shrinkMemory();
             engine.collectGarbage();
         },
-        .deep = []() { Zalos::Core::Platform::AvatarImageProvider::releaseDecodedImages(); },
+        .deep = [zaloClient, &engine]() {
+            Zalos::Core::Platform::AvatarImageProvider::releaseDecodedImages();
+            zaloClient->trimIdleCaches();
+            for (QObject* obj : engine.rootObjects()) {
+                Zalos::Core::Paint::releaseWindowBuffers(qobject_cast<QQuickWindow*>(obj));
+            }
+        },
     });
     QObject::connect(&inputActivity, &Zalos::Core::Platform::InputActivity::used, &idleTrim,
                      &Zalos::Core::Platform::IdleTrim::noteInput);

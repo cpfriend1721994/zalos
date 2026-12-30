@@ -613,11 +613,7 @@ void ZaloClient::trimMemoryForBackground() {
         evictColdThreads(m_currentConvId.isEmpty() ? 0 : 1);
     }
     m_groupMembersCache.clear();
-    const bool compositesPending = m_compositeLookupInFlight || !m_compositeLookups.isEmpty();
-    for (auto it = m_groupRosters.begin(); it != m_groupRosters.end(); ++it) {
-        if (it.key() == m_currentConvId || (compositesPending && m_groups.value(it.key()).avatar.isEmpty())) continue;
-        it->members = QStringList();
-    }
+    dropInactiveRosters(m_compositeLookupInFlight || !m_compositeLookups.isEmpty());
     m_suggestions->trimMemory();
     m_sharedMedia->clear();
     m_bankCards->trimMemory();
@@ -648,6 +644,30 @@ void ZaloClient::trimMemoryForBackground() {
     m_preloadPendingIds.clear();
     m_messageThread.squeeze();
     releaseFreedMemory();
+}
+
+void ZaloClient::trimIdleCaches() {
+    if (cacheUsable()) {
+        m_rawMessages.clear();
+        m_rawMessages.squeeze();
+        evictColdThreads(m_currentConvId.isEmpty() ? 0 : 1);
+    }
+    m_groupMembersCache.clear();
+    dropInactiveRosters(true);
+    if (m_files) m_files->dropUnusedStates();
+    if (m_conversationModel) m_conversationModel->trimMemory();
+    if (m_messageModel) m_messageModel->clearRichTextCache();
+    if (m_stickerStore) m_stickerStore->releaseInfo();
+    if (m_mediaArchive) m_mediaArchive->shrinkMemory();
+    releaseFreedMemory();
+}
+
+void ZaloClient::dropInactiveRosters(bool keepPictureless) {
+    for (auto it = m_groupRosters.begin(); it != m_groupRosters.end(); ++it) {
+        if (it.key() == m_currentConvId || (keepPictureless && m_groups.value(it.key()).avatar.isEmpty())) continue;
+        it->members = QStringList();
+        if (!m_groupLookupInFlight.contains(it.key())) m_wantedRosters.remove(it.key());
+    }
 }
 
 void ZaloClient::setWindowVisible(bool visible) {

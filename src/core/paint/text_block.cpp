@@ -38,7 +38,9 @@ QTextOption wrappingOption(const QString& text) {
 
 }
 
-TextBlock::TextBlock() = default;
+TextBlock::TextBlock() {
+    m_layout.setCacheEnabled(true);
+}
 TextBlock::~TextBlock() = default;
 
 void TextBlock::clear() {
@@ -51,6 +53,7 @@ void TextBlock::clear() {
     m_width = -1.0;
     m_height = 0.0;
     m_lineCount = 0;
+    m_unwrapped = false;
 }
 
 void TextBlock::setPlain(const QString& text, const QFont& font, int maxLines) {
@@ -92,6 +95,7 @@ void TextBlock::measurePlain() {
     }
     m_layout.endLayout();
     m_naturalWidth = qCeil(m_naturalWidth);
+    m_unwrapped = m_maxLines == 0;
 }
 
 void TextBlock::fit(qreal width) {
@@ -112,6 +116,18 @@ void TextBlock::fitPlain(qreal width) {
     m_lineCount = 0;
     qreal top = 0.0;
     const QString text = m_layout.text();
+    if (m_unwrapped && width >= m_naturalWidth && !text.isRightToLeft()) {
+        for (int i = 0; i < m_layout.lineCount(); ++i) {
+            QTextLine line = m_layout.lineAt(i);
+            line.setPosition(QPointF(line.position().x(), top));
+            top += line.height();
+        }
+        m_lineCount = m_layout.lineCount();
+        m_height = top;
+        if (m_lineCount == 0) m_height = qCeil(QFontMetricsF(m_font).height());
+        return;
+    }
+    m_unwrapped = false;
     m_layout.beginLayout();
     for (QTextLine line = m_layout.createLine(); line.isValid(); line = m_layout.createLine()) {
         line.setLineWidth(width);

@@ -1,4 +1,5 @@
 #include "icon_image_provider.h"
+#include "base/image_paint.h"
 #include "icon_paths.h"
 
 #include <QColor>
@@ -107,10 +108,11 @@ QImage IconImageProvider::render(const QString& id, const QSize& requestedSize) 
         image.fill(Qt::transparent);
         QSvgRenderer renderer(QStringLiteral(":/Zalos/assets/emoticons/%1.svg").arg(name));
         if (renderer.isValid()) {
-            QPainter painter(&image);
-            painter.setRenderHint(QPainter::Antialiasing, true);
-            painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-            renderer.render(&painter, QRectF(QPointF(0, 0), QSizeF(target)));
+            paintOnImage(image, [&](QPainter& painter) {
+                painter.setRenderHint(QPainter::Antialiasing, true);
+                painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+                renderer.render(&painter, QRectF(QPointF(0, 0), QSizeF(target)));
+            });
         }
         const int costKb = qMax(1, int((image.sizeInBytes() + 1023) / 1024));
         if (costKb <= 128) {
@@ -137,18 +139,19 @@ QImage IconImageProvider::render(const QString& id, const QSize& requestedSize) 
         }
         QImage image(target, QImage::Format_ARGB32_Premultiplied);
         image.fill(Qt::transparent);
-        QPainter painter(&image);
-        painter.setRenderHint(QPainter::Antialiasing, true);
-        painter.setPen(Qt::NoPen);
-        const QPointF center(target.width() / 2.0, target.height() / 2.0);
-        const qreal outerR = (qMin(target.width(), target.height()) - 1.0) / 2.0;
-        if (ring.isValid() && ring.alpha() > 0 && ratio < 0.999) {
-            painter.setBrush(ring);
-            painter.drawEllipse(center, outerR, outerR);
-        }
-        painter.setBrush(fill.isValid() ? fill : QColor(Qt::green));
-        const qreal innerR = outerR * ratio;
-        painter.drawEllipse(center, innerR, innerR);
+        paintOnImage(image, [&](QPainter& painter) {
+            painter.setRenderHint(QPainter::Antialiasing, true);
+            painter.setPen(Qt::NoPen);
+            const QPointF center(target.width() / 2.0, target.height() / 2.0);
+            const qreal outerR = (qMin(target.width(), target.height()) - 1.0) / 2.0;
+            if (ring.isValid() && ring.alpha() > 0 && ratio < 0.999) {
+                painter.setBrush(ring);
+                painter.drawEllipse(center, outerR, outerR);
+            }
+            painter.setBrush(fill.isValid() ? fill : QColor(Qt::green));
+            const qreal innerR = outerR * ratio;
+            painter.drawEllipse(center, innerR, innerR);
+        });
         QMutexLocker lock(&cacheMutex());
         dotCache().insert(cacheKey, new QImage(image));
         return image;
@@ -160,12 +163,13 @@ QImage IconImageProvider::render(const QString& id, const QSize& requestedSize) 
         image.fill(Qt::transparent);
         QLinearGradient gradient(0, 0, target.width(), 0);
         for (int stop = 0; stop <= 6; ++stop) gradient.setColorAt(stop / 6.0, QColor::fromHsv((stop * 60) % 360, 255, 255));
-        QPainter painter(&image);
-        painter.setRenderHint(QPainter::Antialiasing, true);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(gradient);
-        const qreal radius = qMin(target.width(), target.height()) / 2.0;
-        painter.drawRoundedRect(QRectF(QPointF(0, 0), QSizeF(target)), radius, radius);
+        paintOnImage(image, [&](QPainter& painter) {
+            painter.setRenderHint(QPainter::Antialiasing, true);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(gradient);
+            const qreal radius = qMin(target.width(), target.height()) / 2.0;
+            painter.drawRoundedRect(QRectF(QPointF(0, 0), QSizeF(target)), radius, radius);
+        });
         return image;
     }
 
@@ -190,11 +194,11 @@ QImage IconImageProvider::render(const QString& id, const QSize& requestedSize) 
     const QString path = iconPath(QStringView(id).sliced(second + 1));
     if (path.isEmpty()) return image;
     QSvgRenderer renderer(svgFor(filled, color.isValid() ? color : QColor(Qt::black), path));
-    QPainter painter(&image);
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-    renderer.render(&painter, QRectF(QPointF(0, 0), QSizeF(target)));
-    painter.end();
+    paintOnImage(image, [&](QPainter& painter) {
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        renderer.render(&painter, QRectF(QPointF(0, 0), QSizeF(target)));
+    });
     const int costKb = qMax(1, int((image.sizeInBytes() + 1023) / 1024));
     if (costKb <= 128) {
         QMutexLocker lock(&cacheMutex());

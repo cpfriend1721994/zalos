@@ -545,7 +545,7 @@ void MessageRowItem::paintContent(QSGNode* parent, qreal dpr) const {
         const QColor fill = clear ? QColor(Qt::transparent) : (m_isMine ? theme->chatBubbleMine() : theme->chatBubbleTheir());
         ScenePaint::addBox(parent, window(), m_parts.bubble,
                            {.fill = fill, .radius = qreal(ScenePaint::dp(8)), .border = theme->accentColor(),
-                            .borderWidth = m_searchHit ? 2.0 : 0.0, .squareTop = m_underMedia}, dpr);
+                            .borderWidth = m_searchHit ? 2.0 : 0.0, .squareTop = m_underMedia, .sliceSmall = true}, dpr);
     }
     if (!m_parts.quote.isEmpty()) {
         const QRectF& card = m_parts.quote;

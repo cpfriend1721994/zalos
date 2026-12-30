@@ -53,6 +53,11 @@ else
         -DZALOS_QML_AOT=ON
         -DZALOS_UNITY_BATCH_SIZE="${UNITY_BATCH_SIZE}"
     )
+    AOT_VALIDATION=ON
+    if [ "${ZALOS_CLEAN_BUILD:-0}" = "1" ]; then
+        AOT_VALIDATION=OFF
+    fi
+    CMAKE_ARGS+=(-DZALOS_AOT_VALIDATION="${AOT_VALIDATION}")
     if [ -n "${CMAKE_TOOLCHAIN_FILE:-}" ]; then
         CMAKE_ARGS+=(-DCMAKE_TOOLCHAIN_FILE="${CMAKE_TOOLCHAIN_FILE}")
     fi
@@ -272,7 +277,7 @@ if [ "${ZALOS_EMULATED:-0}" = "1" ]; then
     echo "==> Emulated arch detected: skipping appimagetool in QEMU; CI host will wrap AppDir..."
 else
     ZSTD_LEVEL="${ZALOS_APPIMAGE_ZSTD_LEVEL:-22}"
-    BLOCK_SIZE="${ZALOS_APPIMAGE_BLOCK_SIZE:-128K}"
+    BLOCK_SIZE="${ZALOS_APPIMAGE_BLOCK_SIZE:-64K}"
     UPDATE_INFO="gh-releases-zsync|cpfriend1721994|zalos|latest|Zalos-*-${ARCH}.AppImage.zsync"
     RUNTIME_ARGS=(-n -u "${UPDATE_INFO}" --comp zstd --mksquashfs-opt -processors --mksquashfs-opt "${PACK_THREADS}" --mksquashfs-opt -Xcompression-level --mksquashfs-opt "${ZSTD_LEVEL}" --mksquashfs-opt -b --mksquashfs-opt "${BLOCK_SIZE}")
 

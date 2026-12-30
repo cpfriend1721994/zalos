@@ -38,6 +38,11 @@ if [ "${ZALOS_DEB_PACK_ONLY:-0}" != "1" ]; then
         -DZALOS_QML_AOT=ON
         -DZALOS_UNITY_BATCH_SIZE="${UNITY_BATCH_SIZE}"
     )
+    AOT_VALIDATION=ON
+    if [ "${ZALOS_CLEAN_BUILD:-0}" = "1" ]; then
+        AOT_VALIDATION=OFF
+    fi
+    CMAKE_ARGS+=(-DZALOS_AOT_VALIDATION="${AOT_VALIDATION}")
     if [ -n "${CMAKE_TOOLCHAIN_FILE:-}" ]; then
         CMAKE_ARGS+=(-DCMAKE_TOOLCHAIN_FILE="${CMAKE_TOOLCHAIN_FILE}")
     fi

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "avatar_image_ops.h"
 
+#include "base/image_paint.h"
 #include "media/media_utils.h"
 
 #include <QIODevice>
@@ -78,14 +79,14 @@ QImage makeCircular(const QImage& source, int diameter) {
 
     QImage out(d, d, QImage::Format_ARGB32_Premultiplied);
     out.fill(Qt::transparent);
-    QPainter painter(&out);
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-    QPainterPath clip;
-    clip.addEllipse(QRectF(0, 0, d, d));
-    painter.setClipPath(clip);
-    painter.drawImage(QRectF(0, 0, d, d), source, srcRect);
-    painter.end();
+    paintOnImage(out, [&](QPainter& painter) {
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        QPainterPath clip;
+        clip.addEllipse(QRectF(0, 0, d, d));
+        painter.setClipPath(clip);
+        painter.drawImage(QRectF(0, 0, d, d), source, srcRect);
+    });
     return out;
 }
 
@@ -241,10 +242,10 @@ QImage makeRounded(const QImage& source, const QSize& targetSize, int radius, bo
         if (crop && (srcRect.size() != QSizeF(drawSource.size()) || outW != drawSource.width() || outH != drawSource.height())) {
             QImage out(outW, outH, QImage::Format_ARGB32_Premultiplied);
             out.fill(Qt::transparent);
-            QPainter painter(&out);
-            painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-            painter.drawImage(QRectF(0, 0, outW, outH), drawSource, srcRect);
-            painter.end();
+            paintOnImage(out, [&](QPainter& painter) {
+                painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+                painter.drawImage(QRectF(0, 0, outW, outH), drawSource, srcRect);
+            });
             return out;
         }
         return drawSource;
@@ -252,25 +253,25 @@ QImage makeRounded(const QImage& source, const QSize& targetSize, int radius, bo
 
     QImage out(outW, outH, QImage::Format_ARGB32_Premultiplied);
     out.fill(Qt::transparent);
-    QPainter painter(&out);
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-    QPainterPath clip;
-    if (topOnly) {
-        const qreal d = rPx * 2.0;
-        clip.moveTo(0.0, outH);
-        clip.lineTo(0.0, rPx);
-        clip.arcTo(QRectF(0.0, 0.0, d, d), 180.0, -90.0);
-        clip.lineTo(outW - rPx, 0.0);
-        clip.arcTo(QRectF(outW - d, 0.0, d, d), 90.0, -90.0);
-        clip.lineTo(outW, outH);
-        clip.closeSubpath();
-    } else {
-        clip.addRoundedRect(QRectF(0.0, 0.0, outW, outH), rPx, rPx);
-    }
-    painter.setClipPath(clip);
-    painter.drawImage(QRectF(0.0, 0.0, outW, outH), drawSource, srcRect);
-    painter.end();
+    paintOnImage(out, [&](QPainter& painter) {
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        QPainterPath clip;
+        if (topOnly) {
+            const qreal d = rPx * 2.0;
+            clip.moveTo(0.0, outH);
+            clip.lineTo(0.0, rPx);
+            clip.arcTo(QRectF(0.0, 0.0, d, d), 180.0, -90.0);
+            clip.lineTo(outW - rPx, 0.0);
+            clip.arcTo(QRectF(outW - d, 0.0, d, d), 90.0, -90.0);
+            clip.lineTo(outW, outH);
+            clip.closeSubpath();
+        } else {
+            clip.addRoundedRect(QRectF(0.0, 0.0, outW, outH), rPx, rPx);
+        }
+        painter.setClipPath(clip);
+        painter.drawImage(QRectF(0.0, 0.0, outW, outH), drawSource, srcRect);
+    });
     return out;
 }
 

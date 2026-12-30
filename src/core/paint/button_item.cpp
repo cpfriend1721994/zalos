@@ -167,7 +167,7 @@ void IconButtonItem::patchBack(QSGNode* back) const {
 void IconButtonItem::paintFront(QSGNode* parent, qreal dpr) const {
     const int side = ScenePaint::dp(m_iconSize);
     const QSizeF size(side, side);
-    ScenePaint::addIcon(parent, window(), m_iconName, iconColor(), QRectF(ScenePaint::centered(boundingRect(), size), size), dpr, m_iconFilled);
+    ScenePaint::addIcon(parent, window(), m_iconName, iconColor(), QRectF(ScenePaint::centered(boundingRect().translated(m_iconShift, 0.0), size), size), dpr, m_iconFilled);
 }
 
 ButtonItem::ButtonItem(QQuickItem* parent) : PressableItem(parent) {

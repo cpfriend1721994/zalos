@@ -1,6 +1,7 @@
 #include "welcome_art_item.h"
 
 #include "scene_paint.h"
+#include "base/image_paint.h"
 #include "platform/theme_manager.h"
 
 #include <QImage>
@@ -417,15 +418,15 @@ private:
         if (shown.isEmpty()) return;
         QImage image((shown.size() * dpr).toSize().expandedTo(QSize(1, 1)), QImage::Format_ARGB32_Premultiplied);
         image.fill(Qt::transparent);
-        QPainter painter(&image);
-        painter.setRenderHint(QPainter::Antialiasing, true);
-        painter.scale(image.width() / shown.width(), image.height() / shown.height());
-        painter.translate(-shown.topLeft());
-        painter.setTransform(turn, true);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(style.fill);
-        painter.drawRoundedRect(rect, style.radius, style.radius);
-        painter.end();
+        paintOnImage(image, [&](QPainter& painter) {
+            painter.setRenderHint(QPainter::Antialiasing, true);
+            painter.scale(image.width() / shown.width(), image.height() / shown.height());
+            painter.translate(-shown.topLeft());
+            painter.setTransform(turn, true);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(style.fill);
+            painter.drawRoundedRect(rect, style.radius, style.radius);
+        });
         ScenePaint::addImage(parent, m_item.window(), image, shown);
     }
 

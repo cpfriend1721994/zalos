@@ -52,6 +52,7 @@ private:
     qreal m_elidedTop{0.0};
     int m_maxLines{0};
     int m_lineCount{0};
+    bool m_unwrapped{false};
 };
 
 }

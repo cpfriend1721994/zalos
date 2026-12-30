@@ -11,6 +11,7 @@
 #include "test_support_loopback.h"
 #include "core/offline/media_archive.h"
 #include "core/platform/render_profile.h"
+#include "core/paint/window_buffers.h"
 #include "core/platform/storage_manager.h"
 #include "core/platform/theme_manager.h"
 #include "core/platform/ui_state.h"
@@ -784,6 +785,18 @@ private slots:
         small.memTotalKb = 2LL * 1024 * 1024;
         QVERIFY(RP::decide(small).basicRenderLoop);
 
+        const QByteArray partialBefore = qgetenv("QSG_SOFTWARE_RENDERER_FORCE_PARTIAL_UPDATES");
+        const QByteArray quickBefore = qgetenv("QT_QUICK_BACKEND");
+        qunsetenv("QSG_SOFTWARE_RENDERER_FORCE_PARTIAL_UPDATES");
+        RP::decide(vm).apply();
+        QCOMPARE(qgetenv("QSG_SOFTWARE_RENDERER_FORCE_PARTIAL_UPDATES"), QByteArray("1"));
+        qputenv("QSG_SOFTWARE_RENDERER_FORCE_PARTIAL_UPDATES", "0");
+        RP::decide(vm).apply();
+        QCOMPARE(qgetenv("QSG_SOFTWARE_RENDERER_FORCE_PARTIAL_UPDATES"), QByteArray("0"));
+        partialBefore.isEmpty() ? qunsetenv("QSG_SOFTWARE_RENDERER_FORCE_PARTIAL_UPDATES")
+                                : qputenv("QSG_SOFTWARE_RENDERER_FORCE_PARTIAL_UPDATES", partialBefore);
+        quickBefore.isEmpty() ? qunsetenv("QT_QUICK_BACKEND") : qputenv("QT_QUICK_BACKEND", quickBefore);
+
         RP::Inputs forced = vm;
         forced.override = "opengl";
         QCOMPARE(RP::decide(forced).backend, RP::Backend::OpenGL);
@@ -1364,6 +1377,104 @@ private slots:
         QTest::qWait(1000);
         disconnect(counter);
         QVERIFY2(frames <= 6, qPrintable(QStringLiteral("an idle chat rendered %1 frames in one second").arg(frames)));
+    }
+
+    void testPartialRepaintMatchesFullRepaint() {
+        if (qgetenv("QSG_SOFTWARE_RENDERER_FORCE_PARTIAL_UPDATES") != "1")
+            QSKIP("runs as test_system_partial_repaint at a fractional scale");
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        const qint64 base = QDateTime::currentMSecsSinceEpoch() - 200LL * 60000;
+        const auto line = [base](int id, const QString& peer, bool mine) {
+            const QString msgId = QString::number(id);
+            const QJsonValue content = QString::fromUtf8("Fixture line %1 ").arg(id).repeated(1 + (id * 7) % 6);
+            return QJsonObject{{"msgId", msgId}, {"cliMsgId", msgId},
+                               {"uidFrom", mine ? QStringLiteral("0") : peer},
+                               {"idTo", mine ? peer : QStringLiteral("u-me")}, {"msgType", "webchat"},
+                               {"content", content}, {"ts", QString::number(base + qint64(id - 71000) * 60000)}};
+        };
+        auto* session = client.apiClient()->session();
+        client.setUserForTesting("u-left", "Fixture Left", "");
+        client.setUserForTesting("u-right", "Fixture Right", "");
+        QJsonArray left;
+        QJsonArray right;
+        for (int i = 0; i < 40; ++i) {
+            left.append(line(71000 + i, QStringLiteral("u-left"), i % 3 == 0));
+            right.append(line(71100 + i, QStringLiteral("u-right"), i % 4 == 0));
+        }
+        emit session->messagesReceived(left, false, true);
+        emit session->messagesReceived(right, false, true);
+        client.selectConversation("u-left", "Fixture Left", "");
+        client.setMyUidForTesting("u-me");
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        TestSupport::waitForUiSettled(window, 600);
+        const qreal dpr = window->effectiveDevicePixelRatio();
+        QVERIFY2(!qFuzzyIsNull(dpr - qFloor(dpr)), "the scale must be fractional");
+        auto* list = window->findChild<QQuickItem*>("messageList");
+        QVERIFY(list != nullptr);
+
+        const auto staleAfter = [window](const char* step) {
+            QTest::qWait(350);
+            window->contentItem()->forceActiveFocus();
+            QTest::qWait(100);
+            const QImage incremental = window->grabWindow().convertToFormat(QImage::Format_RGB32);
+            Zalos::Core::Paint::requestFullRepaint(window);
+            const QImage full = window->grabWindow().convertToFormat(QImage::Format_RGB32);
+            if (incremental.size() != full.size()) return QStringLiteral("%1: size changed").arg(QLatin1String(step));
+            QRect stale;
+            for (int y = 0; y < full.height(); ++y) {
+                const auto* a = reinterpret_cast<const QRgb*>(incremental.constScanLine(y));
+                const auto* b = reinterpret_cast<const QRgb*>(full.constScanLine(y));
+                for (int x = 0; x < full.width(); ++x) {
+                    if (a[x] != b[x]) stale |= QRect(x, y, 1, 1);
+                }
+            }
+            if (stale.isNull()) return QString();
+            incremental.save(QStringLiteral("%1/partial_%2.png").arg(QStringLiteral(ZALOS_BUILD_DIR), QLatin1String(step)));
+            full.save(QStringLiteral("%1/full_%2.png").arg(QStringLiteral(ZALOS_BUILD_DIR), QLatin1String(step)));
+            return QStringLiteral("%1: stale pixels in %2,%3 %4x%5").arg(QLatin1String(step))
+                .arg(stale.x()).arg(stale.y()).arg(stale.width()).arg(stale.height());
+        };
+        QVERIFY(!window->grabWindow().isNull());
+
+        for (int y = 90; y < 760; y += 47) QTest::mouseMove(window, QPoint(180 + y % 60, y));
+        for (int y = 90; y < 700; y += 61) QTest::mouseMove(window, QPoint(560 + y % 300, y));
+        QTest::mouseMove(window, QPoint(640, 30));
+        QString stale = staleAfter("hover");
+        QVERIFY2(stale.isEmpty(), qPrintable(stale));
+
+        for (int i = 0; i < 8; ++i) {
+            list->setProperty("contentY", list->property("contentY").toDouble() - 37.0 - i * 3);
+            window->grabWindow();
+        }
+        stale = staleAfter("scroll");
+        QVERIFY2(stale.isEmpty(), qPrintable(stale));
+
+        client.openSettings(QStringLiteral("general"));
+        QTest::qWait(400);
+        window->grabWindow();
+        client.ui()->setProperty("showSettingsModal", false);
+        stale = staleAfter("popup");
+        QVERIFY2(stale.isEmpty(), qPrintable(stale));
+
+        client.selectConversation("u-right", "Fixture Right", "");
+        QTest::qWait(300);
+        window->grabWindow();
+        emit session->messagesReceived(QJsonArray{line(71200, QStringLiteral("u-right"), false)}, false, false);
+        stale = staleAfter("switch");
+        QVERIFY2(stale.isEmpty(), qPrintable(stale));
     }
 
     void testChatBackgroundModes() {

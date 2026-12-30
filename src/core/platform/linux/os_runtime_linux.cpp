@@ -8,6 +8,7 @@
 #include <QSocketNotifier>
 
 #include <csignal>
+#include <cstdio>
 #include <cstring>
 #include <dirent.h>
 #include <fcntl.h>
@@ -163,6 +164,21 @@ void markColdAnonymousMappings() {
             ::madvise(reinterpret_cast<void*>(start), size_t(end - start), kMadvCold);
         }
     }
+}
+
+int discardWaylandBufferPages() {
+    constexpr unsigned long kMinBufferBytes = 1024UL * 1024UL;
+    std::ifstream maps("/proc/self/maps");
+    std::string line;
+    int discarded = 0;
+    while (std::getline(maps, line)) {
+        if (line.find(" rw-s ") == std::string::npos || line.find("/memfd:wayland-shm") == std::string::npos) continue;
+        unsigned long start = 0;
+        unsigned long end = 0;
+        if (std::sscanf(line.c_str(), "%lx-%lx", &start, &end) != 2 || end < start + kMinBufferBytes) continue;
+        if (::madvise(reinterpret_cast<void*>(start), size_t(end - start), MADV_REMOVE) == 0) ++discarded;
+    }
+    return discarded;
 }
 
 quint64 currentUserId() {

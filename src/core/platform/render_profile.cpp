@@ -122,6 +122,9 @@ void RenderProfile::apply() const {
         else if (backend == Backend::Vulkan) qputenv("QSG_RHI_BACKEND", "vulkan");
         else if (backend == Backend::OpenGL) qputenv("QSG_RHI_BACKEND", "opengl");
     }
+    if (backend == Backend::Software && !envSet("QSG_SOFTWARE_RENDERER_FORCE_PARTIAL_UPDATES")) {
+        qputenv("QSG_SOFTWARE_RENDERER_FORCE_PARTIAL_UPDATES", "1");
+    }
     if (backend == Backend::Vulkan && !envSet("VK_LOADER_DRIVERS_DISABLE") && !envSet("VK_ICD_FILENAMES")
         && !envSet("VK_DRIVER_FILES")) {
         qputenv("VK_LOADER_DRIVERS_DISABLE", "*lvp_icd*,*dzn_icd*");

@@ -3018,6 +3018,70 @@ private slots:
         store->clearCache();
     }
 
+    void testClosedPictureGroupsKeepNoMemberList() {
+        const QString me = QStringLiteral("u-cg-me");
+        QJsonObject infos;
+        for (const QString& id : {QStringLiteral("g-cg-open"), QStringLiteral("g-cg-closed"), QStringLiteral("g-cg-plain")}) {
+            infos.insert(id, QJsonObject{{"name", "Fixture " + id}, {"totalMember", 3}, {"creatorId", "u-cg-owner"},
+                                         {"avt", id == QLatin1String("g-cg-plain") ? "" : "https://example.invalid/g.jpg"},
+                                         {"memVerList", QJsonArray{"u-cg-owner_0", me + "_0", "u-cg-peer_0"}}});
+        }
+        TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/group/getmg-v2")))
+                return TestSupport::jsonEnvelope(0, QJsonObject{{"gridInfoMap", infos}});
+            return TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setMyUidForTesting(me);
+        client.selectConversation("g-cg-open", "Fixture Open", "https://example.invalid/g.jpg");
+        client.applyGroupInfoForTesting(infos);
+        QCOMPARE(client.groupMembers("g-cg-open").size(), 3);
+        QCOMPARE(client.groupMembers("g-cg-plain").size(), 3);
+        QVERIFY(client.groupMembers("g-cg-closed").isEmpty());
+        QCOMPARE(client.myGroupRole("g-cg-closed"), QString("member"));
+
+        client.trimIdleCaches();
+        QCOMPARE(client.groupMembers("g-cg-open").size(), 3);
+        QCOMPARE(client.groupMembers("g-cg-plain").size(), 3);
+
+        client.setLoggedInForTesting(true);
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(me));
+        client.selectConversation("g-cg-closed", "Fixture Closed", "https://example.invalid/g.jpg");
+        QTRY_COMPARE_WITH_TIMEOUT(client.groupMembers("g-cg-closed").size(), 3, 5000);
+        QCOMPARE(api.count("/api/group/getmg-v2"), 1);
+    }
+
+    void testReceiptsAreFetchedOnceAClosedGroupGetsItsMembersBack() {
+        using Zalos::Core::Models::MessageItem;
+        const QString me = QStringLiteral("u-rc-me");
+        const QString group = QStringLiteral("g-rc");
+        const QJsonObject infos{{group, QJsonObject{{"name", "Fixture Receipts"}, {"totalMember", 2}, {"creatorId", me},
+                                                    {"avt", "https://example.invalid/g.jpg"},
+                                                    {"memVerList", QJsonArray{me + "_0", "u-rc-peer_0"}}}}};
+        TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/group/getmg-v2")))
+                return TestSupport::jsonEnvelope(0, QJsonObject{{"gridInfoMap", infos}});
+            return TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setMyUidForTesting(me);
+        client.selectConversation(group, "Fixture Receipts", "https://example.invalid/g.jpg");
+        MessageItem own;
+        own.id = QStringLiteral("8801");
+        own.senderId = me;
+        own.isMine = true;
+        own.messageType = QStringLiteral("text");
+        own.text = QStringLiteral("fixture own text");
+        own.ts = 1790000000000LL;
+        client.messageModel()->mergeMessages(group, {own});
+        client.selectConversation("u-rc-other", "Fixture Other", QString());
+        client.applyGroupInfoForTesting(infos);
+        client.setLoggedInForTesting(true);
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(me));
+        client.resyncAfterReconnectForTesting();
+        QTRY_VERIFY_WITH_TIMEOUT(api.count("/api/group/getStatusMsg") >= 1, 5000);
+    }
+
     void testTrimmedRostersKeepRightsAndAreNotRefetched() {
         const QString me = QStringLiteral("u-rt-me");
         QJsonObject versions;

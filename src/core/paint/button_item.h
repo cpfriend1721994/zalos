@@ -13,6 +13,7 @@ class IconButtonItem : public PressableItem {
     QML_NAMED_ELEMENT(IconButtonItem)
     Q_PROPERTY(QString iconName READ iconName WRITE setIconName NOTIFY iconNameChanged FINAL)
     Q_PROPERTY(int iconSize READ iconSize WRITE setIconSize NOTIFY iconSizeChanged FINAL)
+    Q_PROPERTY(qreal iconShift READ iconShift WRITE setIconShift NOTIFY iconShiftChanged FINAL)
     Q_PROPERTY(QColor iconColor READ iconColor WRITE setIconColor NOTIFY iconColorChanged FINAL)
     Q_PROPERTY(bool iconFilled READ iconFilled WRITE setIconFilled NOTIFY iconFilledChanged FINAL)
     Q_PROPERTY(bool highlighted READ highlighted WRITE setHighlighted NOTIFY highlightedChanged FINAL)
@@ -36,6 +37,8 @@ public:
     void setIconName(const QString& name) { assign(m_iconName, name, &IconButtonItem::iconNameChanged); }
     int iconSize() const { return m_iconSize; }
     void setIconSize(int size) { assign(m_iconSize, size, &IconButtonItem::iconSizeChanged); }
+    qreal iconShift() const { return m_iconShift; }
+    void setIconShift(qreal shift) { assign(m_iconShift, shift, &IconButtonItem::iconShiftChanged); }
     QColor iconColor() const;
     void setIconColor(const QColor& color) { assign(m_iconColor, color, &IconButtonItem::iconColorChanged); }
     bool iconFilled() const { return m_iconFilled; }
@@ -68,6 +71,7 @@ public:
 signals:
     void iconNameChanged();
     void iconSizeChanged();
+    void iconShiftChanged();
     void iconColorChanged();
     void iconFilledChanged();
     void highlightedChanged();
@@ -107,6 +111,7 @@ private:
     qreal m_hoverScale{1.0};
     qreal m_radius{-1.0};
     qreal m_borderWidth{0.0};
+    qreal m_iconShift{0.0};
     int m_iconSize{18};
     int m_fadeDuration{0};
     bool m_iconFilled{true};

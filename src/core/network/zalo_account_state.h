@@ -111,6 +111,8 @@ struct AccountState {
     BoundedSet<QString> m_recentIds;
     QSet<QString> m_preloadPendingIds;
     QHash<QString, GroupRoster> m_groupRosters;
+    QSet<QString> m_wantedRosters;
+    QSet<QString> m_receiptRosters;
     QHash<QString, QVariantList> m_draftMentions;
     QHash<QString, QString> m_groupVersions;
     QSet<QString> m_memberLookupInFlight;

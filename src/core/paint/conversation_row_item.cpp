@@ -6,7 +6,11 @@
 #include "platform/theme_manager.h"
 
 #include <QFontMetricsF>
+#include <QGuiApplication>
+#include <QHoverEvent>
 #include <QMatrix4x4>
+#include <QMouseEvent>
+#include <QStyleHints>
 #include <QQuickWindow>
 #include <QSGNode>
 #include <QtMath>
@@ -27,6 +31,7 @@ constexpr int kTitleSpacing = 5;
 constexpr int kLineSpacing = 4;
 constexpr int kLayerFadeMs = 130;
 constexpr int kBadgePopMs = 180;
+constexpr int kConversationSwipeMs = 160;
 
 struct FillLayer {
     QSGOpacityNode* fade{nullptr};
@@ -43,7 +48,11 @@ struct ConversationRowNode : QSGTransformNode {
 
 }
 
-ConversationRowItem::ConversationRowItem(QQuickItem* parent) : DrawnItem(parent), m_avatar(new AvatarItem(this)) {}
+ConversationRowItem::ConversationRowItem(QQuickItem* parent) : DrawnItem(parent), m_avatar(new AvatarItem(this)) {
+    setAcceptHoverEvents(true);
+    setAcceptedMouseButtons(Qt::LeftButton | Qt::RightButton);
+    setCursor(Qt::PointingHandCursor);
+}
 
 void ConversationRowItem::measure() {
     m_avatar->setAvatarSize(m_shortWindow ? 40 : 48);
@@ -103,11 +112,106 @@ void ConversationRowItem::setReusing(bool reusing) {
 }
 
 void ConversationRowItem::setSwipeX(qreal x) {
+    run(m_swipe, x, m_reusing || m_dragging ? 0 : kConversationSwipeMs);
+    applySwipe(m_swipe.value());
+}
+
+void ConversationRowItem::applySwipe(qreal x) {
     if (qFuzzyCompare(1.0 + m_swipeX, 1.0 + x)) return;
     m_swipeX = x;
     placeAvatar();
     emit swipeXChanged();
     update();
+}
+
+void ConversationRowItem::setSwipeRevealWidth(qreal width) {
+    if (qFuzzyCompare(1.0 + m_swipeReveal, 1.0 + width)) return;
+    m_swipeReveal = width;
+    emit swipeRevealWidthChanged();
+}
+
+void ConversationRowItem::frame() {
+    applySwipe(m_swipe.value());
+    update();
+}
+
+bool ConversationRowItem::contains(const QPointF& point) const {
+    return boundingRect().translated(m_swipeX, 0.0).contains(point);
+}
+
+void ConversationRowItem::hoverEnterEvent(QHoverEvent* event) {
+    setHovered(true);
+    event->accept();
+}
+
+void ConversationRowItem::hoverLeaveEvent(QHoverEvent* event) {
+    setHovered(false);
+    event->accept();
+}
+
+void ConversationRowItem::mousePressEvent(QMouseEvent* event) {
+    m_pointerDown = true;
+    m_dragging = false;
+    m_touchPress = event->pointingDevice() && event->pointingDevice()->type() == QInputDevice::DeviceType::TouchScreen;
+    m_pressPoint = event->scenePosition();
+}
+
+void ConversationRowItem::mouseMoveEvent(QMouseEvent* event) {
+    if (!m_pointerDown || !m_touchPress || m_selectionMode) return;
+    const QPointF moved = event->scenePosition() - m_pressPoint;
+    if (!m_dragging) {
+        if (qAbs(moved.x()) < QGuiApplication::styleHints()->startDragDistance() || qAbs(moved.x()) <= qAbs(moved.y())) return;
+        m_dragging = true;
+        m_swipeBase = m_swipeX;
+        setKeepMouseGrab(true);
+        setKeepTouchGrab(true);
+    }
+    setSwipeX(qBound(-m_swipeReveal, m_swipeBase + moved.x(), 0.0));
+}
+
+void ConversationRowItem::mouseReleaseEvent(QMouseEvent* event) {
+    if (!m_pointerDown) return;
+    const bool dragged = m_dragging;
+    cancelPointer();
+    const QPointF position = event->position();
+    if (dragged || !contains(position)) return;
+    if (event->button() == Qt::RightButton) {
+        emit contextMenuRequested(position.x() - m_swipeX, position.y());
+        return;
+    }
+    if (m_swipeX < 0.0) {
+        setSwipeX(0.0);
+        return;
+    }
+    emit primaryClicked(int(event->modifiers()));
+}
+
+void ConversationRowItem::mouseDoubleClickEvent(QMouseEvent*) {
+    m_pointerDown = true;
+}
+
+void ConversationRowItem::mouseUngrabEvent() {
+    cancelPointer();
+}
+
+void ConversationRowItem::cancelPointer() {
+    m_pointerDown = false;
+    if (!m_dragging) return;
+    m_dragging = false;
+    setKeepMouseGrab(false);
+    setKeepTouchGrab(false);
+    settleSwipe();
+}
+
+void ConversationRowItem::settleSwipe() {
+    setSwipeX(m_swipeX < -m_swipeReveal / 2.0 ? -m_swipeReveal : 0.0);
+}
+
+void ConversationRowItem::itemChange(ItemChange change, const ItemChangeData& value) {
+    DrawnItem::itemChange(change, value);
+    if (change != ItemVisibleHasChanged || value.boolValue) return;
+    setHovered(false);
+    cancelPointer();
 }
 
 bool ConversationRowItem::layerWanted(Layer layer) const {
@@ -135,7 +239,7 @@ void ConversationRowItem::retargetLayers() {
 }
 
 bool ConversationRowItem::animating() const {
-    return m_badgePop.running() || std::any_of(m_layers.cbegin(), m_layers.cend(), [](const Tween& layer) { return layer.running(); });
+    return m_badgePop.running() || m_swipe.running() || std::any_of(m_layers.cbegin(), m_layers.cend(), [](const Tween& layer) { return layer.running(); });
 }
 
 qreal ConversationRowItem::badgeScale() const {

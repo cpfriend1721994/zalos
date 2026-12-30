@@ -397,6 +397,8 @@ public:
     }
     void trimMessageCachesForTesting() { trimMessageCaches(); }
     void trimMemoryForBackground();
+    void trimIdleCaches();
+    void resyncAfterReconnectForTesting() { resyncAfterReconnect(); }
     Q_INVOKABLE void requestMemoryTrim();
     void setWindowVisible(bool visible);
     void setWindowViewing(bool viewing);
@@ -856,6 +858,7 @@ private:
     void sendDeliveredReceipts(const QJsonArray& msgs, bool isGroup);
     void resyncAfterReconnect();
     void backfillReceipts();
+    void fetchThreadReceipts(const QString& convId);
     void refreshMyCloud();
     bool loadOfflineCache();
     void hydrateProfilesFromStore();
@@ -876,6 +879,7 @@ private:
     bool isThreadResident(const QString& convId) const;
     void touchResidentThread(const QString& convId);
     void evictColdThreads(int maxResident = 12);
+    void dropInactiveRosters(bool keepPictureless);
     void rememberMessageId(const QString& msgId);
     void releaseFreedMemory();
     void refreshPhoneImportedThreads();

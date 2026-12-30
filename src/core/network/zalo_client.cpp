@@ -642,11 +642,13 @@ void ZaloClient::applyGroupInfo(const QJsonObject& map) {
         if (!roster.creator.isEmpty() && !roster.members.contains(roster.creator)) roster.members.prepend(roster.creator);
         if (!roster.members.isEmpty()) {
             roster.indexMembers();
+            if (it.key() != m_currentConvId && !avatar.isEmpty() && !m_wantedRosters.contains(it.key())) roster.members.clear();
             m_groupRosters.insert(it.key(), roster);
             m_groupMembersCache.remove(it.key());
             emit groupMembersChanged(it.key());
             dropLockedDraft(it.key());
             if (it.key() == m_currentConvId) emit composerStateChanged();
+            if (m_receiptRosters.remove(it.key())) fetchThreadReceipts(it.key());
         }
         updateGroupComposite(it.key());
     }
@@ -656,6 +658,7 @@ void ZaloClient::applyGroupInfo(const QJsonObject& map) {
 }
 
 void ZaloClient::requestGroupRoster(const QString& groupId) {
+    m_wantedRosters.insert(groupId);
     if (!m_isLoggedIn || m_groupLookupInFlight.contains(groupId)) return;
     m_groupLookupInFlight.insert(groupId);
     loadGroupInfo({groupId});

@@ -99,55 +99,33 @@ Rectangle {
         opacity: 0.85
     }
 
-    component FilterButton: Rectangle {
+    component FilterButton: ZIconButton {
         id: filterButton
         required property string mode
-        required property string iconName
-        required property int iconSize
-        required property color iconColor
-        required property string tip
         property int hoverOpenDelay: 0
         property real leading: 0
-        readonly property bool hovered: filterButtonMouse.containsMouse
         readonly property bool menuShown: root.filterMenuOpen && root.filterMode === filterButton.mode
         y: Math.round((tabBar.height - height) / 2)
-        width: filterButtonIcon.width + filterButton.leading + Theme.dp(14)
+        width: Theme.dp(filterButton.iconSize) + filterButton.leading + Theme.dp(14)
         height: Theme.dp(26)
         radius: height / 2
+        iconShift: filterButton.leading / 2
+        pressTint: false
+        pressedScale: 1.0
+        activeFocusOnTab: false
 
-        ZIcon {
-            id: filterButtonIcon
-            anchors.centerIn: filterButton
-            anchors.horizontalCenterOffset: filterButton.leading / 2
-            name: filterButton.iconName
-            size: filterButton.iconSize
-            color: filterButton.iconColor
+        onClicked: root.openFilterMenu(filterButton.mode)
+        onHoveredChanged: {
+            if (!filterButton.hovered) {
+                hoverOpenTimer.stop();
+                root.closeFilterMenuSoon();
+            } else if (filterButton.hoverOpenDelay > 0) hoverOpenTimer.restart();
+            else root.openFilterMenu(filterButton.mode);
         }
-
-        MouseArea {
-            id: filterButtonMouse
-            anchors.fill: filterButton
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.openFilterMenu(filterButton.mode)
-            onContainsMouseChanged: {
-                if (!filterButtonMouse.containsMouse) {
-                    hoverOpenTimer.stop();
-                    root.closeFilterMenuSoon();
-                } else if (filterButton.hoverOpenDelay > 0) hoverOpenTimer.restart();
-                else root.openFilterMenu(filterButton.mode);
-            }
-            Timer {
-                id: hoverOpenTimer
-                interval: filterButton.hoverOpenDelay
-                onTriggered: if (filterButtonMouse.containsMouse) root.openFilterMenu(filterButton.mode)
-            }
-            ZLazyTip {
-                host: filterButtonMouse
-                shown: filterButtonMouse.containsMouse
-                openDelay: 350
-                text: filterButton.tip
-            }
+        Timer {
+            id: hoverOpenTimer
+            interval: filterButton.hoverOpenDelay
+            onTriggered: if (filterButton.hovered) root.openFilterMenu(filterButton.mode)
         }
     }
 
@@ -320,7 +298,7 @@ Rectangle {
                 iconColor: labelFilterButton.hasCurrent
                            ? (labelFilterButton.currentHasColor ? labelFilterButton.currentColor : Theme.zaloBlue)
                            : (labelFilterButton.hovered ? Theme.zaloBlue : ThemeManager.secondaryTextColor)
-                tip: labelFilterButton.hasCurrent
+                tooltip: labelFilterButton.hasCurrent
                      ? (I18n.t("Thẻ: ", "Label: ") + labelFilterButton.currentText)
                      : I18n.t("Phân loại thẻ", "Filter by label")
 
@@ -350,7 +328,7 @@ Rectangle {
                      : (hasCurrent ? Theme.zaloBlueLight
                      : (typeFilterButton.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor))
                 iconColor: typeFilterButton.hasCurrent || typeFilterButton.hovered ? Theme.zaloBlue : ThemeManager.secondaryTextColor
-                tip: typeFilterButton.currentType === "group"
+                tooltip: typeFilterButton.currentType === "group"
                      ? I18n.t("Phân loại hội thoại: Chỉ hội thoại nhóm", "Conversation filter: Groups only")
                      : (typeFilterButton.currentType === "direct"
                         ? I18n.t("Phân loại hội thoại: Chỉ hội thoại cá nhân", "Conversation filter: Direct chats only")
@@ -565,16 +543,10 @@ Rectangle {
                 listWidth: convList.width
                 rowHeight: root.rowHeight
                 shortWindow: root.shortWindow
-                now: convList.initialNow
+                now: convList.now
                 initialNow: convList.initialNow
                 selectionMode: convSelection.selectionMode
                 picked: convSelection.selectionMode && convSelection.contains(convRow.id)
-                Binding {
-                    target: convRow
-                    property: "now"
-                    value: convList.now
-                    when: convRow.needsRelativeTick
-                }
                 onOpenRequested: function(convId: string, convName: string, convAvatar: string): void {
                     convList.forceActiveFocus();
                     if (ZaloClient.needsHiddenPin(convId)) ZaloClient.requestHiddenFlow("open", convId, false);

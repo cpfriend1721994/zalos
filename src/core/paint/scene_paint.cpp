@@ -1,4 +1,5 @@
 #include "scene_paint.h"
+#include "base/image_paint.h"
 
 #include "platform/icon_image_provider.h"
 #include "platform/theme_manager.h"
@@ -301,24 +302,24 @@ QImage boxImage(const QSizeF& size, const BoxStyle& style, qreal dpr) {
     }
     QImage image(pixels, QImage::Format_ARGB32_Premultiplied);
     image.fill(Qt::transparent);
-    QPainter painter(&image);
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.scale(dpr, dpr);
-    const qreal border = style.borderWidth > 0.0 && style.border.alpha() > 0 ? style.borderWidth : 0.0;
-    const QRectF outline = QRectF(QPointF(0.0, 0.0), size).adjusted(border / 2.0, border / 2.0, -border / 2.0, -border / 2.0);
-    const qreal radius = qBound<qreal>(0.0, style.radius - border / 2.0, qMin(outline.width(), outline.height()) / 2.0);
-    if (border > 0.0 && style.border.alpha() < 255) {
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(style.fill);
-        painter.drawPath(boxPath(QRectF(QPointF(0.0, 0.0), size).adjusted(border, border, -border, -border), qMax(0.0, radius - border / 2.0),
-                                 style.squareTop));
-        painter.setBrush(Qt::NoBrush);
-    } else {
-        painter.setBrush(style.fill);
-    }
-    painter.setPen(border > 0.0 ? QPen(style.border, border) : QPen(Qt::NoPen));
-    painter.drawPath(boxPath(outline, radius, style.squareTop));
-    painter.end();
+    paintOnImage(image, [&](QPainter& painter) {
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.scale(dpr, dpr);
+        const qreal border = style.borderWidth > 0.0 && style.border.alpha() > 0 ? style.borderWidth : 0.0;
+        const QRectF outline = QRectF(QPointF(0.0, 0.0), size).adjusted(border / 2.0, border / 2.0, -border / 2.0, -border / 2.0);
+        const qreal radius = qBound<qreal>(0.0, style.radius - border / 2.0, qMin(outline.width(), outline.height()) / 2.0);
+        if (border > 0.0 && style.border.alpha() < 255) {
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(style.fill);
+            painter.drawPath(boxPath(QRectF(QPointF(0.0, 0.0), size).adjusted(border, border, -border, -border), qMax(0.0, radius - border / 2.0),
+                                     style.squareTop));
+            painter.setBrush(Qt::NoBrush);
+        } else {
+            painter.setBrush(style.fill);
+        }
+        painter.setPen(border > 0.0 ? QPen(style.border, border) : QPen(Qt::NoPen));
+        painter.drawPath(boxPath(outline, radius, style.squareTop));
+    });
     const int cost = qMax(1, int(image.sizeInBytes() / 1024));
     if (cost <= kMaxBoxCacheKiB / 4) {
         QMutexLocker lock(&boxMutex());
@@ -375,7 +376,7 @@ void addBox(QSGNode* parent, QQuickWindow* window, const QRectF& rect, const Box
     const qreal corner = qCeil(qMax(style.radius, style.borderWidth));
     const bool even = wholeRatio(dpr);
     const bool sliceable = even || (style.fill.alpha() == 255 && (!bordered || style.border.alpha() == 255));
-    if (sliceable && rect.width() * rect.height() * dpr * dpr > (even ? kSliceFromPixels : kSliceFromPixelsUneven) && qMin(rect.width(), rect.height()) > 2.0 * corner) {
+    if (sliceable && rect.width() * rect.height() * dpr * dpr > (even || style.sliceSmall ? kSliceFromPixels : kSliceFromPixelsUneven) && qMin(rect.width(), rect.height()) > 2.0 * corner) {
         addSlicedBox(parent, window, rect, style, corner, dpr);
         return;
     }

@@ -19,6 +19,9 @@
 #include "core/views/notification_center_views.h"
 #include "paint/conversation_row_item.h"
 #include "paint/tile_row_item.h"
+#include "paint/layer_tab_item.h"
+#include "paint/typing_dots_item.h"
+#include "paint/z_scroll.h"
 
 namespace AppSettings = Zalos::Core::AppSettings;
 
@@ -765,6 +768,124 @@ private slots:
         QVERIFY(rowOf(shortTag.id) != nullptr);
         QVERIFY(rowOf(shortTag.id)->layoutParts().unreadBadge.isEmpty());
         QVERIFY(rowOf(shortTag.id)->layoutParts().mentionBadge.isEmpty());
+    }
+
+    void testConversationRowAnswersThePointerAndSwipes() {
+        using Zalos::Core::Paint::ConversationRowItem;
+        ThemeManager themeMgr;
+        QQuickWindow window;
+        window.resize(400, 200);
+        ConversationRowItem row;
+        row.setParentItem(window.contentItem());
+        row.setSize(QSizeF(400, 72));
+        row.setSwipeRevealWidth(144);
+        static_cast<QQmlParserStatus&>(row).componentComplete();
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+
+        QSignalSpy clicks(&row, &ConversationRowItem::primaryClicked);
+        QSignalSpy menus(&row, &ConversationRowItem::contextMenuRequested);
+        const QPoint spot(200, 36);
+        QTest::mouseMove(&window, QPoint(200, 150));
+        QTest::mouseMove(&window, spot);
+        QTRY_VERIFY(row.hovered());
+        QTest::mouseClick(&window, Qt::LeftButton, Qt::ControlModifier, spot);
+        QCOMPARE(clicks.count(), 1);
+        QVERIFY(clicks.first().at(0).toInt() & Qt::ControlModifier);
+        QTest::mouseClick(&window, Qt::RightButton, Qt::NoModifier, spot);
+        QCOMPARE(menus.count(), 1);
+        QCOMPARE(QPointF(menus.first().at(0).toReal(), menus.first().at(1).toReal()), QPointF(spot));
+
+        QTest::mousePress(&window, Qt::LeftButton, Qt::NoModifier, spot);
+        QTest::mouseMove(&window, QPoint(40, 36));
+        QTest::mouseRelease(&window, Qt::LeftButton, Qt::NoModifier, QPoint(40, 36));
+        QCOMPARE(row.swipeX(), 0.0);
+        QCOMPARE(clicks.count(), 2);
+
+        QPointingDevice* touch = QTest::createTouchDevice(QInputDevice::DeviceType::TouchScreen);
+        QTest::touchEvent(&window, touch).press(0, spot, &window);
+        QTest::touchEvent(&window, touch).move(0, QPoint(180, 36), &window);
+        QTest::touchEvent(&window, touch).move(0, QPoint(40, 36), &window);
+        QTest::touchEvent(&window, touch).release(0, QPoint(40, 36), &window);
+        QTRY_COMPARE(row.swipeX(), -144.0);
+        QCOMPARE(clicks.count(), 2);
+
+        QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, spot);
+        QTRY_COMPARE(row.swipeX(), 0.0);
+        QCOMPARE(clicks.count(), 2);
+    }
+
+    void testLayerTabTypingDotsAndScrollBarDrawThemselves() {
+        using Zalos::Core::Paint::LayerTabItem;
+        using Zalos::Core::Paint::TypingDotsItem;
+        using Zalos::Core::Paint::ZScrollBarBase;
+        ThemeManager themeMgr;
+        const auto restore = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
+        themeMgr.setInterfaceScalePercent(100);
+        QQuickWindow window;
+        window.resize(400, 300);
+
+        LayerTabItem tab;
+        tab.setParentItem(window.contentItem());
+        tab.setTitle(QStringLiteral("Fixture tab"));
+        static_cast<QQmlParserStatus&>(tab).componentComplete();
+        QCOMPARE(tab.height(), 36.0);
+        const qreal plain = tab.width();
+        QVERIFY(plain > 0.0 && tab.layoutParts().badge.isEmpty());
+        tab.setBadgeCount(3);
+        QVERIFY(tab.width() >= plain + 20.0);
+        QCOMPARE(tab.layoutParts().badge.height(), 15.0);
+        QCOMPARE(tab.layoutParts().badge.right(), tab.width());
+
+        TypingDotsItem dots;
+        dots.setParentItem(window.contentItem());
+        dots.setY(100);
+        static_cast<QQmlParserStatus&>(dots).componentComplete();
+        QCOMPARE(dots.implicitWidth(), 18.0);
+        QVERIFY(!dots.stepping());
+        dots.setRunning(true);
+        QVERIFY(dots.stepping());
+        dots.setVisible(false);
+        QVERIFY(!dots.stepping());
+        dots.setVisible(true);
+        QVERIFY(dots.stepping());
+        dots.setRunning(false);
+        QVERIFY(!dots.stepping());
+        QCOMPARE(TypingDotsItem::lift(0, 0), 0.0);
+        QCOMPARE(TypingDotsItem::lift(0, 240), 3.0);
+        QCOMPARE(TypingDotsItem::lift(0, 480), 0.0);
+        QCOMPARE(TypingDotsItem::lift(1, 140), 0.0);
+        QCOMPARE(TypingDotsItem::lift(1, 380), 3.0);
+
+        QQuickItem flick;
+        flick.setParentItem(window.contentItem());
+        flick.setY(60);
+        flick.setSize(QSizeF(100, 200));
+        flick.setProperty("contentHeight", 1000.0);
+        flick.setProperty("contentY", 0.0);
+        ZScrollBarBase bar;
+        bar.setParentItem(&flick);
+        bar.setWidth(8);
+        bar.setHeight(200);
+        bar.setFlickable(&flick);
+        bar.setSize(0.2);
+        static_cast<QQmlParserStatus&>(bar).componentComplete();
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QCOMPARE(bar.thumbRect(), QRectF(1, 1, 6, 40));
+        QVERIFY(!bar.shown());
+        QCOMPARE(bar.thumbOpacity(), 0.0);
+        bar.setActive(true);
+        QTRY_COMPARE(bar.thumbOpacity(), 0.75);
+        bar.setActive(false);
+        QTRY_COMPARE(bar.thumbOpacity(), 0.0);
+
+        QTest::mousePress(&window, Qt::LeftButton, Qt::NoModifier, QPoint(4, 70));
+        QVERIFY(bar.pressed());
+        QTest::mouseMove(&window, QPoint(4, 149));
+        QCOMPARE(flick.property("contentY").toDouble(), 400.0);
+        QTest::mouseRelease(&window, Qt::LeftButton, Qt::NoModifier, QPoint(4, 149));
+        QVERIFY(!bar.pressed());
     }
 
     void testTileRowLaysOutAndAnswersThePointer() {

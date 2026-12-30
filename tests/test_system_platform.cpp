@@ -23,6 +23,10 @@
 #include "core/platform/media_controls.h"
 #include "core/media/media_utils.h"
 #include "core/paint/scene_paint.h"
+#include "core/paint/window_buffers.h"
+#include "core/platform/os_runtime.h"
+#include "platform/avatar_image_ops.h"
+#include "core/paint/text_block.h"
 #include "core/network/message_parser.h"
 #include "multimedia_support.h"
 #include "core/network/qr_login.h"
@@ -58,10 +62,18 @@
 #include "views/annotation_canvas_item.h"
 #include "views/media_views.h"
 #include <QJSEngine>
+#include <QLoggingCategory>
 #include <QQuickImageResponse>
 #include <QSGNode>
 #include <QSGRectangleNode>
 #include <QSGRendererInterface>
+#ifdef __linux__
+#include <sys/mman.h>
+#include <unistd.h>
+#endif
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 #include <QSignalSpy>
 #include <QWindow>
 #include <QTest>
@@ -444,6 +456,112 @@ private slots:
         QCOMPARE(ScenePaint::liveTextureCountForTesting(&win), 0);
     }
 
+    void testTextBlockKeepsItsLinesWhenNothingWraps() {
+        QFont font;
+        font.setPixelSize(14);
+        Zalos::Core::Paint::TextBlock block;
+        block.setPlain(QStringLiteral("fixture first paragraph\nfixture second paragraph"), font);
+        const qreal natural = block.naturalWidth();
+        block.fit(natural + 40.0);
+        QCOMPARE(block.lineCount(), 2);
+        const qreal tall = block.height();
+        QVERIFY(tall > 0.0);
+        block.fit(natural / 4.0);
+        QVERIFY(block.lineCount() > 2);
+        QVERIFY(block.height() > tall);
+        block.fit(natural);
+        QCOMPARE(block.lineCount(), 2);
+        QCOMPARE(block.height(), tall);
+    }
+
+    void testWaylandBufferPagesAreDiscarded() {
+#ifdef __linux__
+        const auto mapBuffer = [](size_t bytes) -> unsigned char* {
+            const int fd = ::memfd_create("wayland-shm", MFD_CLOEXEC);
+            if (fd < 0) return nullptr;
+            void* data = MAP_FAILED;
+            if (::ftruncate(fd, off_t(bytes)) == 0) data = ::mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+            ::close(fd);
+            return data == MAP_FAILED ? nullptr : static_cast<unsigned char*>(data);
+        };
+        constexpr size_t kLarge = 2 * 1024 * 1024;
+        constexpr size_t kSmall = 64 * 1024;
+        unsigned char* large = mapBuffer(kLarge);
+        unsigned char* small = mapBuffer(kSmall);
+        QVERIFY(large != nullptr && small != nullptr);
+        std::memset(large, 0xab, kLarge);
+        std::memset(small, 0xab, kSmall);
+        QCOMPARE(Zalos::Core::Platform::OsRuntime::discardWaylandBufferPages(), 1);
+        QCOMPARE(int(large[0]), 0);
+        QCOMPARE(int(large[kLarge - 1]), 0);
+        QCOMPARE(int(small[0]), 0xab);
+        std::memset(large, 0x12, kLarge);
+        QCOMPARE(int(large[kLarge - 1]), 0x12);
+        ::munmap(large, kLarge);
+        ::munmap(small, kSmall);
+#else
+        QSKIP("Wayland buffers exist on Linux only");
+#endif
+    }
+
+    void testFullRepaintRequestRepaintsTheWholeWindow() {
+        QQuickWindow win;
+        win.resize(400, 300);
+        auto* bg = new BoxProbe(win.contentItem(), QRectF(0, 0, 400, 300), {.fill = QColor(14, 17, 22), .radius = 0.0});
+        bg->setSize(QSizeF(400, 300));
+        auto* dot = new BoxProbe(win.contentItem(), QRectF(10, 10, 20, 20), {.fill = QColor(230, 235, 240), .radius = 4.0});
+        dot->setSize(QSizeF(40, 40));
+        win.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&win));
+        QVERIFY(!win.grabWindow().isNull());
+        if (!win.rendererInterface() || win.rendererInterface()->graphicsApi() != QSGRendererInterface::Software)
+            QSKIP("partial updates belong to the software renderer");
+        const qreal dpr = win.effectiveDevicePixelRatio();
+        if (!qFuzzyIsNull(dpr - qFloor(dpr))) QSKIP("Qt repaints everything at this ratio");
+        QVERIFY(!Zalos::Core::Paint::releaseWindowBuffers(&win));
+
+        static QString lastRegion;
+        const QtMessageHandler previous = qInstallMessageHandler(
+            [](QtMsgType, const QMessageLogContext&, const QString& message) {
+                if (message.startsWith(QLatin1String("render QRegion"))) lastRegion = message;
+            });
+        QLoggingCategory::setFilterRules(QStringLiteral("qt.scenegraph.softwarecontext.renderer.debug=true"));
+        dot->setOpacity(0.5);
+        win.grabWindow();
+        const QString partial = lastRegion;
+        Zalos::Core::Paint::requestFullRepaint(&win);
+        win.grabWindow();
+        const QString full = lastRegion;
+        QLoggingCategory::setFilterRules(QString());
+        qInstallMessageHandler(previous);
+        QVERIFY2(!partial.isEmpty() && !partial.contains(QLatin1String("400x300")), qPrintable(partial));
+        QVERIFY2(full.contains(QLatin1String("0,0 400x300")), qPrintable(full));
+    }
+
+    void testCachedPicturesDropTheirPaintEngine() {
+#ifdef __GLIBC__
+        using Zalos::Core::Platform::AvatarImageOps::makeCircular;
+        const auto used = []() {
+            const struct mallinfo2 info = ::mallinfo2();
+            return info.uordblks + info.hblkhd;
+        };
+        QImage source(120, 120, QImage::Format_RGB32);
+        source.fill(Qt::red);
+        constexpr int kCount = 300;
+        constexpr int kSide = 60;
+        QList<QImage> kept;
+        kept.reserve(kCount);
+        makeCircular(source, kSide);
+        const size_t before = used();
+        for (int i = 0; i < kCount; ++i) kept << makeCircular(source, kSide);
+        const size_t after = used();
+        const size_t each = after > before ? (after - before) / kCount : 0;
+        QVERIFY2(each < size_t(kSide * kSide * 4 + 3072), qPrintable(QStringLiteral("%1 bytes per picture").arg(each)));
+#else
+        QSKIP("needs mallinfo2");
+#endif
+    }
+
     void testSlicedBoxLeavesNoPopupGhost() {
         QQuickWindow win;
         win.resize(600, 360);
@@ -455,6 +573,9 @@ private slots:
         auto* popup = new BoxProbe(win.contentItem(), QRectF(48, 20, 470, 300), {.fill = QColor(230, 235, 240), .radius = 8.0});
         popup->setZ(10);
         popup->setSize(QSizeF(600, 360));
+        auto* small = new BoxProbe(win.contentItem(), QRectF(68, 312, 230, 40),
+                                   {.fill = QColor(35, 42, 50), .radius = 8.0, .sliceSmall = true});
+        small->setSize(QSizeF(600, 360));
 
         win.show();
         QVERIFY(QTest::qWaitForWindowExposed(&win));
@@ -485,6 +606,15 @@ private slots:
             for (int px = cx0; px < cx1; ++px) {
                 QCOMPARE(after.pixelColor(px, py), QColor(35, 42, 50));
             }
+        }
+        for (int py = qCeil(321.0 * dpr); py < qFloor(343.0 * dpr); ++py) {
+            for (int px = qCeil(70.0 * dpr); px < qFloor(296.0 * dpr); ++px) {
+                QCOMPARE(after.pixelColor(px, py), QColor(35, 42, 50));
+            }
+        }
+        for (int px = qCeil(78.0 * dpr); px < qFloor(288.0 * dpr); ++px) {
+            QCOMPARE(after.pixelColor(px, qCeil(313.0 * dpr)), QColor(35, 42, 50));
+            QCOMPARE(after.pixelColor(px, qFloor(350.0 * dpr)), QColor(35, 42, 50));
         }
     }
 

@@ -21,6 +21,7 @@ struct BoxStyle {
     QColor border{Qt::transparent};
     qreal borderWidth{0.0};
     bool squareTop{false};
+    bool sliceSmall{false};
 };
 
 class TextLine {

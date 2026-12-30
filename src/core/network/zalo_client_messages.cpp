@@ -461,6 +461,8 @@ void ZaloClient::selectConversation(const QString& id, const QString& name, cons
     m_currentConvAvatar = !avatar.isEmpty() ? avatar : (!existing.avatarUrl.isEmpty() ? existing.avatarUrl : known.avatar);
     touchResidentThread(id);
     evictColdThreads();
+    const auto roster = m_groupRosters.constFind(id);
+    if (roster != m_groupRosters.cend() && roster->members.isEmpty()) requestGroupRoster(id);
     m_reactionBoard->prune();
     trimMessageCaches();
     m_messageModel->loadConversation(id);

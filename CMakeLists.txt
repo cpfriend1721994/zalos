@@ -177,6 +177,7 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/single_instance.h
     src/core/platform/single_instance.cpp
     src/core/base/dynlib.h
+    src/core/base/image_paint.h
     src/core/base/dynlib.cpp
     src/core/base/memory_tuning.h
     src/core/base/memory_tuning.cpp
@@ -710,6 +711,8 @@ set(ZALOS_APP_SOURCES
     src/core/platform/file_picker.cpp
     src/core/paint/busy_arc_item.h
     src/core/paint/busy_arc_item.cpp
+    src/core/paint/window_buffers.h
+    src/core/paint/window_buffers.cpp
     src/core/paint/scene_paint.h
     src/core/paint/scene_paint.cpp
     src/core/paint/icon_item.h
@@ -744,6 +747,12 @@ set(ZALOS_APP_SOURCES
     src/core/paint/poll_option_item.cpp
     src/core/paint/tile_row_item.h
     src/core/paint/tile_row_item.cpp
+    src/core/paint/layer_tab_item.h
+    src/core/paint/layer_tab_item.cpp
+    src/core/paint/typing_dots_item.h
+    src/core/paint/typing_dots_item.cpp
+    src/core/paint/z_scroll.h
+    src/core/paint/z_scroll.cpp
     src/core/paint/emoji_row_item.h
     src/core/paint/emoji_row_item.cpp
     src/core/paint/settings_row_item.h
@@ -764,8 +773,6 @@ set(ZALOS_APP_SOURCES
     src/core/platform/z_overlay.cpp
     src/core/platform/smooth_scroll.h
     src/core/platform/smooth_scroll.cpp
-    src/core/platform/z_scroll.h
-    src/core/platform/z_scroll.cpp
     src/app/qml_singletons.h
     src/app/qml_reg_models.h
     src/app/qml_reg_services.h
@@ -1094,8 +1101,16 @@ if(ZALOS_UNITY_BUILD AND NOT ZALOS_COVERAGE)
 endif()
 
 option(ZALOS_QML_AOT "Compile QML bindings to C++ (ties the binary to the build's Qt minor version)" ON)
+option(ZALOS_AOT_VALIDATION "Check compiled QML against the running Qt (turn off only for clean builds with a bundled Qt)" ON)
+if(NOT BUILD_TESTING AND NOT ZALOS_SANITIZE AND NOT ZALOS_COVERAGE AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(zalos_app PRIVATE -fno-rtti)
+endif()
 if(ZALOS_QML_AOT)
-    set_property(TARGET zalos_app PROPERTY QT_QMLCACHEGEN_ARGUMENTS)
+    if(NOT ZALOS_AOT_VALIDATION AND Qt6_VERSION VERSION_GREATER_EQUAL 6.12)
+        set_property(TARGET zalos_app PROPERTY QT_QMLCACHEGEN_ARGUMENTS "--no-aot-validation")
+    else()
+        set_property(TARGET zalos_app PROPERTY QT_QMLCACHEGEN_ARGUMENTS)
+    endif()
 else()
     set_target_properties(zalos_app PROPERTIES QT_QMLCACHEGEN_ARGUMENTS "--only-bytecode")
 endif()
@@ -1295,6 +1310,11 @@ if(BUILD_TESTING)
     add_test(NAME test_system_data_1 COMMAND test_system --suite=data --shard=1/2)
     add_test(NAME test_system_call COMMAND test_system --suite=call)
     add_test(NAME test_system_platform COMMAND test_system --suite=platform)
+    add_test(NAME test_system_scaled_slices COMMAND test_system --suite=platform testSlicedBoxLeavesNoPopupGhost)
+    set_tests_properties(test_system_scaled_slices PROPERTIES ENVIRONMENT "QT_SCALE_FACTOR=1.25")
+    add_test(NAME test_system_partial_repaint COMMAND test_system --suite=chat --shard=0/3 testPartialRepaintMatchesFullRepaint)
+    set_tests_properties(test_system_partial_repaint PROPERTIES
+        ENVIRONMENT "QT_SCALE_FACTOR=1.25;QSG_SOFTWARE_RENDERER_FORCE_PARTIAL_UPDATES=1")
     add_executable(test_qml_gates "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_qml_gates.cpp")
     set_target_properties(test_qml_gates PROPERTIES AUTOMOC ON)
     target_link_libraries(test_qml_gates PRIVATE Qt6::Core Qt6::Gui Qt6::Test)
