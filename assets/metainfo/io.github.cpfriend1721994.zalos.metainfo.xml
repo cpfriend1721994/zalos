@@ -44,7 +44,7 @@
     <release version="1.8.2" date="2026-12-30">
       <description>
         <p>Scrolling the chat and the chat list with the mouse wheel moves the same distance for every notch and stops almost as soon as you do.</p>
-        <p>Touchpad scrolling glides to a stop after you lift your fingers on Wayland.</p>
+        <p>Touchpad scrolling on Wayland is faster and glides to a stop after you lift your fingers.</p>
       </description>
     </release>
     <release version="1.8.1" date="2026-12-29">

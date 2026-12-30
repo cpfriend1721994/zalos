@@ -1749,15 +1749,15 @@ Window {
         };
 
         QVERIFY(send({0, -30}, {0, -30}, Qt::ScrollUpdate));
-        QCOMPARE(target.pixel.last(), QPoint(0, -50));
+        QCOMPARE(target.pixel.last(), QPoint(0, -75));
         QCOMPARE(target.angle.last(), QPoint(0, -50));
 
         target.pixel.clear();
         send({}, {}, Qt::ScrollBegin);
-        for (int i = 0; i < 3; ++i) send({0, 1}, {0, 1}, Qt::ScrollUpdate);
+        for (int i = 0; i < 4; ++i) send({0, 1}, {0, 1}, Qt::ScrollUpdate);
         int total = 0;
         for (const QPoint& p : std::as_const(target.pixel)) total += p.y();
-        QCOMPARE(total, 5);
+        QCOMPARE(total, 10);
 
         send({}, {0, 120}, Qt::NoScrollPhase);
         QCOMPARE(target.angle.last(), QPoint(0, 120));

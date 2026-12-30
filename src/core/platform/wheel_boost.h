@@ -11,7 +11,8 @@ class WheelBoost : public QObject {
     Q_OBJECT
 public:
     static constexpr int kMinWheelScrollLines = 5;
-    static constexpr qreal kTouchpadFactor = 5.0 / 3.0;
+    static constexpr qreal kTouchpadFactor = 2.5;
+    static constexpr qreal kTouchpadAngleFactor = 5.0 / 3.0;
 
     explicit WheelBoost(QObject* parent = nullptr);
 

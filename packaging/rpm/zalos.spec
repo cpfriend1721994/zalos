@@ -99,7 +99,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %changelog
 * Wed Dec 30 2026 Zalos Team <dev@zalos.local> - 1.8.2-1
 - Scroll the chat and the chat list by the same distance for every wheel notch, without a long glide.
-- Keep touchpad scrolling moving after the fingers are lifted on Wayland.
+- Scroll faster with a touchpad on Wayland and keep moving after the fingers are lifted.
 
 * Tue Dec 29 2026 Zalos Team <dev@zalos.local> - 1.8.1-1
 - Fix QR sign-in staying on the confirmation screen after confirming on the phone.

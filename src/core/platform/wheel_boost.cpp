@@ -23,7 +23,7 @@ bool WheelBoost::eventFilter(QObject* watched, QEvent* event) {
     const QPointF exact = QPointF(wheel->pixelDelta()) * kTouchpadFactor + m_remainder;
     const QPoint pixel = exact.toPoint();
     m_remainder = exact - QPointF(pixel);
-    const QPoint angle = (QPointF(wheel->angleDelta()) * kTouchpadFactor).toPoint();
+    const QPoint angle = (QPointF(wheel->angleDelta()) * kTouchpadAngleFactor).toPoint();
 
     QWheelEvent boosted(wheel->position(), wheel->globalPosition(), pixel, angle, wheel->buttons(),
                         wheel->modifiers(), wheel->phase(), wheel->inverted(), wheel->source(),
