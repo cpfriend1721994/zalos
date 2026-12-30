@@ -6,6 +6,7 @@
 #include "core/base/app_settings.h"
 #include "core/platform/avatar_image_provider.h"
 #include "core/platform/icon_image_provider.h"
+#include "core/platform/qr_image_provider.h"
 #include "core/network/link_opener.h"
 #include "core/network/message_removal.h"
 #include "core/paint/message_row_item.h"
@@ -328,6 +329,71 @@ private slots:
         const MessageItem c = parse(QJsonObject{{"latitude", "abc"}}, "");
         QVERIFY(c.href.isEmpty());
         QVERIFY(ZaloClient::isReparsedOnLoad("chat.location.new"));
+    }
+
+    void testBankNoteUnderIncomingMessage() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setAppLanguage(QStringLiteral("vi"));
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setUserForTesting(QStringLiteral("u-bn"), QStringLiteral("Fixture Sender"), QString());
+        const QString text = QStringLiteral("Bank\n19031234567890\nNGUYEN VAN MAU\nTECHCOMBANK");
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const auto message = [now](const QString& id, const QString& body, int offset) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "u-bn"}, {"idTo", "u-me"}, {"msgType", "webchat"},
+                               {"content", body}, {"ts", QString::number(now + offset)}};
+        };
+        emit client.apiClient()->session()->messagesReceived(
+            QJsonArray{message(QStringLiteral("99810"), QStringLiteral("Fixture greeting"), 0),
+                       message(QStringLiteral("99811"), text, 1)}, false, true);
+        client.selectConversation(QStringLiteral("u-bn"), QStringLiteral("Fixture Sender"), QString());
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImageProvider("qr", new Zalos::Core::Platform::QrImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1100, 700);
+        TestSupport::waitForUiSettled(window, 800);
+        const auto visibleItems = [window](const QString& name) {
+            QList<QQuickItem*> found;
+            QList<QQuickItem*> queue{window->contentItem()};
+            while (!queue.isEmpty()) {
+                QQuickItem* item = queue.takeFirst();
+                if (item->objectName() == name && item->isVisible()) found.append(item);
+                queue.append(item->childItems());
+            }
+            return found;
+        };
+        QCOMPARE(visibleItems(QStringLiteral("messageRow")).size(), 2);
+        const QList<QQuickItem*> notes = visibleItems(QStringLiteral("bankNoteText"));
+        QCOMPARE(notes.size(), 1);
+        QCOMPARE(notes.first()->property("text").toString(),
+                 QStringLiteral("Techcombank · 19031234567890 · NGUYEN VAN MAU"));
+        window->grabWindow().save(QStringLiteral("test_bank_note.png"));
+
+        QMetaObject::invokeMethod(visibleItems(QStringLiteral("bankNoteCopy")).value(0), "clicked");
+        QCOMPARE(QGuiApplication::clipboard()->text(), QStringLiteral("19031234567890"));
+
+        QVERIFY(visibleItems(QStringLiteral("qrPopupDetail")).isEmpty());
+        QMetaObject::invokeMethod(visibleItems(QStringLiteral("bankNoteQr")).value(0), "clicked");
+        QTRY_COMPARE(visibleItems(QStringLiteral("qrPopupDetail")).size(), 1);
+        TestSupport::waitForUiSettled(window, 400);
+        window->grabWindow().save(QStringLiteral("test_bank_note_qr.png"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(visibleItems(QStringLiteral("qrPopupDetail")).isEmpty());
+
+        QMetaObject::invokeMethod(visibleItems(QStringLiteral("bankNoteSave")).value(0), "clicked");
+        QVERIFY(client.ui()->property("showBankAccountsModal").toBool());
+        QVERIFY(client.ui()->bankPrefillText().contains(QStringLiteral("19031234567890 NGUYEN VAN MAU")));
+        client.ui()->closeBankAccounts();
     }
 
     void testMessageTranslationFlow() {

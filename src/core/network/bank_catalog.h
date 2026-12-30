@@ -18,6 +18,7 @@ QString shortNameForBin(int bin);
 QVariantList knownBanks();
 QVariantList bundledBanks();
 QList<BankHint> findHints(const QString& text, const QVariantList& serverBanks);
+QList<BankHint> findPayableHints(const QString& text, const QVariantList& serverBanks);
 BankHint bankInText(const QString& text, const QVariantList& serverBanks);
 
 }

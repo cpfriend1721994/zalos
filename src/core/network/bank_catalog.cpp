@@ -5,10 +5,13 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMutex>
 #include <QRegularExpression>
 #include <QStringList>
 
 #include <algorithm>
+#include <array>
+#include <span>
 #include <utility>
 
 namespace Zalos::Core::Network::BankCatalog {
@@ -121,6 +124,7 @@ struct MatchKey {
     int bin = 0;
     QString displayName;
     QString key;
+    QString needle;
 };
 
 struct Mention {
@@ -144,33 +148,45 @@ QList<MatchKey> buildMatchKeys(const QVariantList& serverBanks) {
         names += bank.value(QStringLiteral("keywords")).toString().split(QLatin1Char(','), Qt::SkipEmptyParts);
         for (const QString& name : std::as_const(names)) {
             const QString key = normalizeKey(name);
-            if (key.size() >= 2) keys.append({bin, display, key});
+            if (key.size() >= 2) keys.append({bin, display, key, {}});
         }
     }
     for (const KnownBank& known : kKnownBanks) {
         if (serverBins.contains(known.bin)) continue;
         const QString display = QString::fromLatin1(known.shortName);
         const QString key = normalizeKey(display);
-        if (key.size() >= 2) keys.append({known.bin, display, key});
+        if (key.size() >= 2) keys.append({known.bin, display, key, {}});
     }
     for (const BankAlias& alias : kBankAliases) {
         const QString display = shortNameForBin(alias.bin);
         for (const QString& part : QString::fromLatin1(alias.aliases).split(QLatin1Char(','))) {
             const QString key = normalizeKey(part);
-            if (key.size() >= 2) keys.append({alias.bin, display, key});
+            if (key.size() >= 2) keys.append({alias.bin, display, key, {}});
         }
     }
     return keys;
+}
+
+QList<MatchKey> matchKeysFor(const QVariantList& serverBanks) {
+    static QMutex mutex;
+    static QVariantList cachedBanks;
+    static QList<MatchKey> cachedKeys;
+    const QMutexLocker locker(&mutex);
+    if (cachedKeys.isEmpty() || !cachedBanks.isSharedWith(serverBanks)) {
+        cachedBanks = serverBanks;
+        cachedKeys = buildMatchKeys(serverBanks);
+        for (MatchKey& key : cachedKeys) key.needle = QLatin1Char(' ') + key.key + QLatin1Char(' ');
+    }
+    return cachedKeys;
 }
 
 QList<Mention> findMentions(const QString& normalized, const QList<MatchKey>& keys) {
     const QString padded = QLatin1Char(' ') + normalized + QLatin1Char(' ');
     QList<Mention> found;
     for (const MatchKey& key : keys) {
-        const QString needle = QLatin1Char(' ') + key.key + QLatin1Char(' ');
         qsizetype from = 0;
         for (;;) {
-            const qsizetype at = padded.indexOf(needle, from);
+            const qsizetype at = padded.indexOf(key.needle, from);
             if (at < 0) break;
             found.append(Mention{key, at, at + key.key.size()});
             from = at + 1;
@@ -210,21 +226,26 @@ Mention nearestMention(const QList<Mention>& mentions, qsizetype position) {
     return best;
 }
 
-bool hasAccountKeyword(const QString& normalizedPrefix) {
-    const QString padded = QLatin1Char(' ') + normalizedPrefix + QLatin1Char(' ');
-    for (const char* word : {" stk ", " tk ", " tai khoan ", " account ", " acc ", " so tk ", " so tai khoan "}) {
-        if (padded.contains(QLatin1String(word))) return true;
-    }
-    return false;
+bool containsWord(const QString& normalized, std::span<const QLatin1String> words) {
+    const QString padded = QLatin1Char(' ') + normalized + QLatin1Char(' ');
+    return std::any_of(words.begin(), words.end(), [&padded](QLatin1String word) { return padded.contains(word); });
 }
 
-bool hasPhoneKeyword(const QString& normalizedPrefix) {
-    const QString padded = QLatin1Char(' ') + normalizedPrefix + QLatin1Char(' ');
-    for (const char* word : {" sdt ", " dt ", " tel ", " phone ", " hotline ", " zalo ", " mobile ", " di dong ",
-                             " dien thoai ", " lien he "}) {
-        if (padded.contains(QLatin1String(word))) return true;
-    }
-    return false;
+bool hasAccountKeyword(const QString& normalizedPrefix) {
+    static constexpr std::array words{QLatin1String(" stk "), QLatin1String(" tk "), QLatin1String(" tai khoan "),
+                                      QLatin1String(" account "), QLatin1String(" acc ")};
+    return containsWord(normalizedPrefix, words);
+}
+
+bool hasOtherNumberKeyword(const QString& normalizedPrefix) {
+    static constexpr std::array words{
+        QLatin1String(" sdt "), QLatin1String(" dt "), QLatin1String(" tel "), QLatin1String(" phone "),
+        QLatin1String(" hotline "), QLatin1String(" zalo "), QLatin1String(" mobile "), QLatin1String(" di dong "),
+        QLatin1String(" dien thoai "), QLatin1String(" lien he "), QLatin1String(" cccd "), QLatin1String(" cmnd "),
+        QLatin1String(" can cuoc "), QLatin1String(" mst "), QLatin1String(" ma so "), QLatin1String(" ma gd "),
+        QLatin1String(" ma giao dich "), QLatin1String(" ma don "), QLatin1String(" ma van don "),
+        QLatin1String(" don hang ")};
+    return containsWord(normalizedPrefix, words);
 }
 
 bool startsWithAmountUnit(const QString& normalizedSuffix) {
@@ -243,6 +264,28 @@ bool looksLikePhone(const QString& digits) {
                || second == QLatin1Char('8') || second == QLatin1Char('9') || second == QLatin1Char('2');
     }
     if (digits.size() >= 11 && digits.size() <= 12 && digits.startsWith(QLatin1String("84"))) return true;
+    return false;
+}
+
+bool looksLikeRoundAmount(const QString& digits) {
+    return digits.size() <= 10 && !digits.startsWith(QLatin1Char('0')) && digits.endsWith(QLatin1String("000"));
+}
+
+bool mayHoldAccount(const QString& text) {
+    int digits = 0;
+    bool separated = false;
+    for (const QChar ch : text) {
+        if (ch.isDigit()) {
+            if (++digits >= 7) return true;
+            separated = false;
+        } else if (digits > 0 && !separated
+                   && (ch == QLatin1Char(' ') || ch == QLatin1Char('.') || ch == QLatin1Char('-'))) {
+            separated = true;
+        } else {
+            digits = 0;
+            separated = false;
+        }
+    }
     return false;
 }
 
@@ -312,6 +355,186 @@ QString holderWithoutBankWords(const QString& raw, const QString& bankKey) {
     return tokens.join(QLatin1Char(' '));
 }
 
+struct NearBank {
+    Mention mention;
+    qsizetype line = -1;
+    bool pure = false;
+    bool transfer = false;
+};
+
+class NearbyLines {
+public:
+    NearbyLines(const QStringList& lines, const QList<MatchKey>& keys) : m_lines(lines), m_keys(keys) {
+        qsizetype first = -1;
+        qsizetype last = -1;
+        for (qsizetype i = 0; i < lines.size(); ++i) {
+            const bool account = isAccountLine(lines.at(i));
+            m_accountLines.append(account);
+            if (!account) continue;
+            if (first < 0) first = i;
+            last = i;
+        }
+        m_several = first != last;
+        m_forward = !m_several || last + 1 < lines.size();
+        m_backward = !m_several || first > 0;
+    }
+
+    NearBank bankAround(qsizetype index) {
+        const NearBank before = m_backward ? bankTowards(index, -1) : NearBank{};
+        const NearBank after = m_forward ? bankTowards(index, 1) : NearBank{};
+        if (before.line < 0 || after.line < 0) return remember(before.line < 0 ? after : before, index);
+        if (m_step != 0) return m_step > 0 ? after : before;
+        return remember(after.line - index < index - before.line ? after : before, index);
+    }
+
+    QString holderAround(qsizetype index) {
+        const QString after = m_forward ? holderTowards(index, 1) : QString();
+        const QString before = m_backward ? holderTowards(index, -1) : QString();
+        if (!after.isEmpty() && !before.isEmpty()) {
+            if (!m_several || m_holderStep > 0) return after;
+            return m_holderStep < 0 ? before : QString();
+        }
+        if (m_holderStep == 0 && after != before) m_holderStep = before.isEmpty() ? 1 : -1;
+        return before.isEmpty() ? after : before;
+    }
+
+    bool followsOtherLabel(qsizetype index) const {
+        return index > 0 && !m_accountLines.at(index - 1) && hasOtherNumberKeyword(normalizeKey(m_lines.at(index - 1)));
+    }
+
+private:
+    static bool isAccountLine(const QString& line) {
+        for (const QRegularExpressionMatch& match : accountPattern().globalMatch(line)) {
+            const QString raw = match.captured(0);
+            const QString digits = digitsOnly(raw);
+            if (groupedAmountPattern().match(raw).hasMatch() || looksLikeRoundAmount(digits)) continue;
+            if (!looksLikePhone(digits) || hasAccountKeyword(normalizeKey(line.left(match.capturedStart())))) return true;
+        }
+        return false;
+    }
+
+    NearBank remember(const NearBank& found, qsizetype index) {
+        if (m_step == 0 && found.line >= 0) m_step = found.line > index ? 1 : -1;
+        return found;
+    }
+
+    NearBank bankTowards(qsizetype index, int step) const {
+        constexpr int kReach = 3;
+        for (int distance = 1; distance <= kReach; ++distance) {
+            const qsizetype at = index + distance * step;
+            if (at < 0 || at >= m_lines.size() || m_accountLines.at(at)) break;
+            const NearBank found = bankOnLine(at);
+            if (found.line >= 0) return found;
+        }
+        return {};
+    }
+
+    NearBank bankOnLine(qsizetype at) const {
+        static constexpr std::array transferWords{
+            QLatin1String(" ck "), QLatin1String(" stk "), QLatin1String(" tk "), QLatin1String(" chuyen khoan "),
+            QLatin1String(" tai khoan "), QLatin1String(" ngan hang "), QLatin1String(" bank ")};
+        const QString normalized = normalizeKey(m_lines.at(at));
+        for (const Mention& mention : findMentions(normalized, m_keys)) {
+            const bool pure = withoutBank(normalized, mention).isEmpty();
+            if (!pure && mention.key.key.size() < 3) continue;
+            return {mention, at, pure, containsWord(normalized, transferWords)};
+        }
+        return {};
+    }
+
+    static QString withoutBank(const QString& normalized, const Mention& mention) {
+        QString rest = QLatin1Char(' ') + normalized.left(mention.start) + QLatin1Char(' ') + normalized.mid(mention.end)
+                       + QLatin1Char(' ');
+        for (const char* filler : {" ngan hang ", " chi nhanh ", " bank ", " tmcp ", " nh ", " cn ", " pgd ", " vn "})
+            rest.replace(QLatin1String(filler), QLatin1String(" "));
+        return rest.simplified();
+    }
+
+    QString holderTowards(qsizetype index, int step) const {
+        constexpr int kReach = 2;
+        for (int distance = 1; distance <= kReach; ++distance) {
+            const qsizetype at = index + distance * step;
+            if (at < 0 || at >= m_lines.size() || m_accountLines.at(at)) break;
+            const QString holder = holderOnLine(m_lines.at(at));
+            if (!holder.isEmpty()) return holder;
+        }
+        return {};
+    }
+
+    QString holderOnLine(const QString& line) const {
+        static constexpr std::array otherPhrases{
+            QLatin1String(" chuyen khoan "), QLatin1String(" tai khoan "), QLatin1String(" noi dung "),
+            QLatin1String(" thanh toan "), QLatin1String(" cam on "), QLatin1String(" so tien "),
+            QLatin1String(" thong tin "), QLatin1String(" luu y "), QLatin1String(" chu y ")};
+        const QString normalized = normalizeKey(line);
+        if (isHolderLabel(normalized)) {
+            const QRegularExpressionMatch labelled = labelledHolderPattern().match(line);
+            if (labelled.hasMatch()) return labelled.captured(1).simplified();
+        }
+        if (containsWord(normalized, otherPhrases)) return {};
+        const QList<Mention> mentions = findMentions(normalized, m_keys);
+        if (mentions.isEmpty() || mentions.first().key.key.size() < 3) {
+            const QRegularExpressionMatch match = uppercaseLinePattern().match(line);
+            return match.hasMatch() ? match.captured(1).simplified() : QString();
+        }
+        return holderBesideBank(line, normalized, mentions.first());
+    }
+
+    static QString holderBesideBank(const QString& line, const QString& normalized, const Mention& mention) {
+        static const QRegularExpression separators(QStringLiteral("[^\\p{L}\\p{N}]+"),
+                                                   QRegularExpression::UseUnicodePropertiesOption);
+        QStringList words = line.normalized(QString::NormalizationForm_C).split(separators, Qt::SkipEmptyParts);
+        if (words.size() != normalized.count(QLatin1Char(' ')) + 1) return {};
+        const qsizetype first = normalized.left(mention.start).count(QLatin1Char(' '));
+        words.remove(first, mention.key.key.count(QLatin1Char(' ')) + 1);
+        const QString rest = holderWithoutBankWords(words.join(QLatin1Char(' ')), mention.key.key);
+        return uppercaseLinePattern().match(rest).hasMatch() ? rest : QString();
+    }
+
+    const QStringList& m_lines;
+    const QList<MatchKey>& m_keys;
+    QList<bool> m_accountLines;
+    int m_step = 0;
+    int m_holderStep = 0;
+    bool m_several = false;
+    bool m_forward = true;
+    bool m_backward = true;
+};
+
+bool hasOnlyLabels(const QString& normalizedPrefix) {
+    static const QStringList labels{QStringLiteral("bank"), QStringLiteral("banking"), QStringLiteral("so"),
+                                    QStringLiteral("number"), QStringLiteral("no"), QStringLiteral("nh"),
+                                    QStringLiteral("ngan"), QStringLiteral("hang"), QStringLiteral("ck"),
+                                    QStringLiteral("chuyen"), QStringLiteral("khoan")};
+    const QStringList words = normalizedPrefix.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    return std::all_of(words.begin(), words.end(), [](const QString& word) { return labels.contains(word); });
+}
+
+QString holderAfterNumber(const QString& suffix) {
+    const QRegularExpressionMatch match = holderPattern().match(suffix);
+    return match.hasMatch() ? match.captured(1) : QString();
+}
+
+QString holderOnNextLine(const QString& line, const QString& bankKey) {
+    const QRegularExpressionMatch match = uppercaseLinePattern().match(line);
+    if (match.hasMatch()) return holderWithoutBankWords(match.captured(1), bankKey);
+    if (!isHolderLabel(normalizeKey(line))) return {};
+    const QRegularExpressionMatch labelled = labelledHolderPattern().match(line);
+    return labelled.hasMatch() ? holderWithoutBankWords(labelled.captured(1), bankKey) : QString();
+}
+
+BankHint standaloneHint(NearbyLines& nearby, qsizetype index, const QString& number, const QString& suffix) {
+    if (number.size() < 8 || nearby.followsOtherLabel(index)) return {};
+    const QRegularExpressionMatch beside = holderPattern().match(suffix);
+    if (!normalizeKey(beside.hasMatch() ? suffix.mid(beside.capturedEnd()) : suffix).isEmpty()) return {};
+    const NearBank bank = nearby.bankAround(index);
+    if (bank.line < 0) return {};
+    const QString holder = beside.hasMatch() ? beside.captured(1).simplified() : nearby.holderAround(index);
+    if (!bank.pure && !bank.transfer && holder.isEmpty()) return {};
+    return {bank.mention.key.bin, bank.mention.key.displayName, number, holder};
+}
+
+
 }
 
 QString normalizeKey(const QString& text) {
@@ -349,7 +572,7 @@ QVariantList knownBanks() {
 BankHint bankInText(const QString& text, const QVariantList& serverBanks) {
     BankHint hint;
     QList<MatchKey> longKeys;
-    for (const MatchKey& key : buildMatchKeys(serverBanks)) {
+    for (const MatchKey& key : matchKeysFor(serverBanks)) {
         if (key.key.size() >= 3) longKeys.append(key);
     }
     const QList<Mention> mentions = findMentions(normalizeKey(text), longKeys);
@@ -376,18 +599,27 @@ QVariantList bundledBanks() {
     return banks;
 }
 
+QList<BankHint> findPayableHints(const QString& text, const QVariantList& serverBanks) {
+    QList<BankHint> hints = findHints(text, serverBanks);
+    hints.removeIf([](const BankHint& hint) { return hint.bin <= 0; });
+    return hints;
+}
+
 QList<BankHint> findHints(const QString& text, const QVariantList& serverBanks) {
     QList<BankHint> hints;
-    if (text.size() < 7 || text.size() > 4000) return hints;
-    const QList<MatchKey> keys = buildMatchKeys(serverBanks);
+    if (text.size() < 7 || text.size() > 4000 || !mayHoldAccount(text)) return hints;
+    const QList<MatchKey> keys = matchKeysFor(serverBanks);
     const QList<Mention> textMentions = findMentions(normalizeKey(text), keys);
-    const QStringList lines = text.split(QLatin1Char('\n'));
+    QStringList lines = text.split(QLatin1Char('\n'));
+    lines.removeIf([](const QString& line) { return line.trimmed().isEmpty(); });
+    NearbyLines nearby(lines, keys);
     QStringList seenNumbers;
 
     for (qsizetype index = 0; index < lines.size() && hints.size() < 4; ++index) {
         const QString& line = lines.at(index);
-        const QList<Mention> lineMentions = findMentions(normalizeKey(line), keys);
         QRegularExpressionMatchIterator it = accountPattern().globalMatch(line);
+        if (!it.hasNext()) continue;
+        const QList<Mention> lineMentions = findMentions(normalizeKey(line), keys);
         while (it.hasNext() && hints.size() < 4) {
             const QRegularExpressionMatch match = it.next();
             const QString raw = match.captured(0);
@@ -396,46 +628,30 @@ QList<BankHint> findHints(const QString& text, const QVariantList& serverBanks) 
             if (groupedAmountPattern().match(raw).hasMatch()) continue;
 
             const QString prefix = normalizeKey(line.left(match.capturedStart()));
-            const QString suffix = normalizeKey(line.mid(match.capturedEnd()));
+            const QString suffix = line.mid(match.capturedEnd());
             const bool keyword = hasAccountKeyword(prefix);
             if (!keyword) {
-                if (hasPhoneKeyword(prefix) || looksLikePhone(number)) continue;
-                if (startsWithAmountUnit(suffix)) continue;
+                if (hasOtherNumberKeyword(prefix) || looksLikePhone(number) || looksLikeRoundAmount(number)) continue;
+                if (startsWithAmountUnit(normalizeKey(suffix))) continue;
             }
 
-            Mention bank;
-            bool hasBank = false;
-            if (!lineMentions.isEmpty()) {
-                bank = nearestMention(lineMentions, prefix.size());
-                hasBank = true;
-            } else if (keyword && !textMentions.isEmpty()) {
-                bank = textMentions.first();
-                hasBank = true;
-            } else if (!keyword) {
-                continue;
-            }
-
-            QString holder;
-            const QRegularExpressionMatch holderMatch = holderPattern().match(line.mid(match.capturedEnd()));
-            if (holderMatch.hasMatch()) {
-                holder = holderWithoutBankWords(holderMatch.captured(1), bank.key.key);
-            } else if (index + 1 < lines.size()) {
-                const QString nextLine = lines.at(index + 1);
-                const QRegularExpressionMatch nextMatch = uppercaseLinePattern().match(nextLine);
-                if (nextMatch.hasMatch()) {
-                    holder = holderWithoutBankWords(nextMatch.captured(1), bank.key.key);
-                } else if (isHolderLabel(normalizeKey(nextLine))) {
-                    const QRegularExpressionMatch labelled = labelledHolderPattern().match(nextLine);
-                    if (labelled.hasMatch()) holder = holderWithoutBankWords(labelled.captured(1), bank.key.key);
-                }
-            }
-
-            seenNumbers.append(number);
             BankHint hint;
-            hint.bin = hasBank ? bank.key.bin : 0;
-            hint.bankName = hasBank ? bank.key.displayName : QString();
-            hint.accountNumber = number;
-            hint.holderName = holder;
+            if (lineMentions.isEmpty() && !keyword) {
+                if (textMentions.isEmpty() || !hasOnlyLabels(prefix)) continue;
+                hint = standaloneHint(nearby, index, number, suffix);
+                if (hint.bin <= 0) continue;
+            } else {
+                Mention bank;
+                if (!lineMentions.isEmpty()) bank = nearestMention(lineMentions, prefix.size());
+                else if (const NearBank near = nearby.bankAround(index); near.line >= 0) bank = near.mention;
+                else if (!textMentions.isEmpty()) bank = textMentions.first();
+                const QString beside = holderAfterNumber(suffix);
+                const QString holder = !beside.isEmpty() ? holderWithoutBankWords(beside, bank.key.key)
+                                       : index + 1 < lines.size() ? holderOnNextLine(lines.at(index + 1), bank.key.key)
+                                                                  : QString();
+                hint = {bank.key.bin, bank.key.displayName, number, holder};
+            }
+            seenNumbers.append(number);
             hints.append(hint);
         }
     }

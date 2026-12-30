@@ -133,6 +133,74 @@ private slots:
         QCOMPARE(keywordOnly.first().bin, 0);
     }
 
+    void bankDetectionReadsNumberAloneOnItsLine() {
+        const auto only = [](const QString& text) {
+            const QList<BankCatalog::BankHint> hints = BankCatalog::findHints(text, {});
+            return hints.size() == 1 ? hints.first() : BankCatalog::BankHint{};
+        };
+        const auto check = [&only](const QString& text, int bin, const QString& number, const QString& holder) {
+            const BankCatalog::BankHint hint = only(text);
+            QCOMPARE(hint.accountNumber, number);
+            QCOMPARE(hint.bin, bin);
+            QCOMPARE(hint.holderName, holder);
+        };
+        const QString number = QStringLiteral("19031234567890");
+        const QString holder = QStringLiteral("NGUYEN VAN MAU");
+        check(QStringLiteral("80$, tỉ giá 25.9\nBank\n19031234567890\nNGUYEN VAN MAU\nTECHCOMBANK"), 970407, number, holder);
+        check(QStringLiteral("Techcombank\n\n1903 1234 5678 90\n\nNGUYEN VAN MAU"), 970407, number, holder);
+        check(QStringLiteral("NGUYEN VAN MAU\nMB\n19031234567890"), 970422, number, holder);
+        check(QStringLiteral("19031234567890 NGUYEN VAN MAU\nNgân hàng: MB"), 970422, number, holder);
+        check(QStringLiteral("19031234567890\nNGUYEN VAN MAU - VCB"), 970436, number, holder);
+        check(QStringLiteral("19031234567890\nVIETCOMBANK TRAN THI HANG"), 970436, number, QStringLiteral("TRAN THI HANG"));
+        check(QStringLiteral("Số: 19031234567890\nChủ TK: NGUYỄN VĂN MẪU\nVietinBank"), 970415, number,
+              QStringLiteral("NGUYỄN VĂN MẪU"));
+        check(QStringLiteral("Bạn chuyển khoản qua Techcombank giúp mình\n19031234567890"), 970407, number, QString());
+    }
+
+    void bankDetectionKeepsSeveralAccountsApart() {
+        const auto read = [](const QString& text) {
+            QStringList out;
+            for (const BankCatalog::BankHint& hint : BankCatalog::findHints(text, {}))
+                out << QStringLiteral("%1/%2/%3").arg(hint.bin).arg(hint.accountNumber, hint.holderName);
+            return out;
+        };
+        const QStringList expected{QStringLiteral("970436/1111222233/NGUYEN VAN MAU"),
+                                   QStringLiteral("970407/4444555566/TRAN THI THU")};
+        QCOMPARE(read(QStringLiteral("VCB\n1111222233\nNGUYEN VAN MAU\nTechcombank\n4444555566\nTRAN THI THU")), expected);
+        QCOMPARE(read(QStringLiteral("1111222233\nNGUYEN VAN MAU\nVCB\n4444555566\nTRAN THI THU\nTechcombank")), expected);
+        QCOMPARE(read(QStringLiteral("NGUYEN VAN MAU\nVCB\n1111222233\nTRAN THI THU\nTechcombank\n4444555566")), expected);
+        QCOMPARE(read(QStringLiteral("Của mình đây\n1111222233\nNGUYEN VAN MAU\nVCB\n4444555566\nTRAN THI THU\nTechcombank")),
+                 expected);
+        QCOMPARE(read(QStringLiteral("VCB\nSTK: 1111222233\nChủ TK: NGUYEN VAN MAU\nTechcombank\nSTK: 4444555566\nChủ TK: TRAN THI THU")),
+                 expected);
+    }
+
+    void bankDetectionLeavesOtherNumbersAlone() {
+        const QStringList texts{
+            QStringLiteral("Mã đơn hàng\n123456789012\nThanh toán qua Techcombank"),
+            QStringLiteral("CCCD\n012345678901\nNGUYEN VAN MAU\nTechcombank"),
+            QStringLiteral("NGUYEN VAN MAU\n0912345678\nTechcombank"),
+            QStringLiteral("Techcombank\n15000000"),
+            QStringLiteral("Techcombank\n15.000.000"),
+            QStringLiteral("Vietcombank vừa nhận 5000000"),
+            QStringLiteral("Hôm qua ghé Techcombank đông quá\n123456789012"),
+            QStringLiteral("123456789012\nmột\nhai\nba\nTechcombank"),
+            QStringLiteral("123456789012\nNGUYEN VAN MAU"),
+            QStringLiteral("Vietcombank mã giao dịch 123456789012"),
+            QStringLiteral("Tải file 700 MB\n123456789012"),
+        };
+        for (const QString& text : texts) QVERIFY2(BankCatalog::findHints(text, {}).isEmpty(), qPrintable(text));
+    }
+
+    void bankNamesFollowTheGivenList() {
+        const QString text = QStringLiteral("Ngân hàng Mẫu\n19031234567890\nNGUYEN VAN MAU");
+        const QVariantList sample{QVariantMap{{QStringLiteral("bin"), 999999},
+                                              {QStringLiteral("shortName"), QStringLiteral("Ngân hàng Mẫu")}}};
+        QVERIFY(BankCatalog::findHints(text, {}).isEmpty());
+        QCOMPARE(BankCatalog::findHints(text, sample).size(), qsizetype(1));
+        QVERIFY(BankCatalog::findHints(text, {}).isEmpty());
+    }
+
     void vietQrCrcAndPayloadStructure() {
         QCOMPARE(VietQr::crc16Ccitt(QByteArray("123456789")), QStringLiteral("29B1"));
         const QString payload = VietQr::buildBankPayload(970436, QStringLiteral("1234567890"),

@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Shortcuts to Start a Call:** Ctrl+Alt+C starts a voice call and Ctrl+Alt+V starts a video call in the open chat. In a group, Ctrl+Alt+V opens the list to pick who to call. You can change both in the shortcut settings.
 - **Reconnect After Zalo Opens Elsewhere:** when Zalo is opened in another browser or computer, Zalos now says that it is paused and shows a "Kết nối lại" button. Before, it kept saying it was connecting, and you had to restart it or sign in again. Zalos still doesn't reconnect by itself, so the two don't keep pushing each other out.
 - **Important Notices While Zalos Is Hidden:** you now also get a desktop notification when the connection is paused, your session expires or a scheduled message can't be sent. They follow your new message notification setting. If the tray icon disappears while the window is hidden, a notification lets you open Zalos again.
+- **Bank Accounts in Messages:** when someone sends you a bank account number together with the bank name, a line under the message shows the bank, the number and the name, with "Sao chép số", "Mã QR" and "Lưu". It also works when the number, the name and the bank are on separate lines. Zalos never fills in an amount; check the details before you transfer.
 
 ### Changed
 

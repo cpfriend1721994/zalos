@@ -871,6 +871,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatContactCard.qml
         src/qml/chat/ChatLinkCard.qml
         src/qml/chat/ChatBankCard.qml
+        src/qml/chat/ChatBankNote.qml
         src/qml/chat/ChatDraftAttachmentsBar.qml
         src/qml/chat/ChatEcardCard.qml
         src/qml/chat/ChatEmptyState.qml
@@ -969,6 +970,7 @@ qt_add_qml_module(zalos_app
         src/qml/common/BankLogo.qml
         src/qml/common/BankLogoImage.qml
         src/qml/common/ZQrCode.qml
+        src/qml/common/ZQrPopup.qml
         src/qml/call/CallOverlay.qml
         src/qml/call/CallControlBar.qml
         src/qml/call/CallMiniStage.qml

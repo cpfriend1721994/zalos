@@ -9,7 +9,7 @@ ZPopupMenu {
     property bool canModerate: false
     readonly property MessageMenuMessageView message: MessageMenuMessageView {}
     readonly property MessageMenuInfoView info: MessageMenuInfoView {}
-    readonly property int bankHintCount: TextUtils.hasSixDigits(messageMenu.message.text) ? ZaloClient.bankAccounts.hintCount(messageMenu.message.text) : 0
+    readonly property int bankHintCount: ZaloClient.bankAccounts.hintCount(messageMenu.message.text)
     signal viewerRequested(string msgId)
     signal selectionRequested(string msgId)
     signal quickMessageRequested(string text)

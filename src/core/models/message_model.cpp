@@ -50,6 +50,11 @@ int layoutFlagsOf(const MessageItem& item, const QString& type, const QString& t
     return flags;
 }
 
+bool canHoldBankNote(const MessageItem& item, const QString& type) {
+    return !item.isMine && !item.isRecalled
+           && (type == QLatin1String("text") || type == QLatin1String("image") || type == QLatin1String("video"));
+}
+
 QString escapedHtml(const QString& text) {
     return text.toHtmlEscaped().replace(QLatin1Char('\n'), QStringLiteral("<br>"));
 }
@@ -346,6 +351,7 @@ MessageModel::DerivedEntry MessageModel::buildDerived(const MessageItem& item) c
     entry.rowKind = rowKindOf(type);
     entry.cardKind = cardKindOf(type);
     entry.layoutFlags = layoutFlagsOf(item, type, text, entry.cardKind, entry.extra);
+    if (m_bankTextTest && canHoldBankNote(item, type) && m_bankTextTest(text)) entry.layoutFlags |= MessageKinds::FlagBankNote;
     const bool plainLinkCard = type == QLatin1String("link") && !item.href.isEmpty();
     const bool linkNote = plainLinkCard && !entry.extra.value(QStringLiteral("linkTitle")).toString().isEmpty();
     if (entry.rowKind == MessageKinds::RowSystem || entry.cardKind == MessageKinds::CardLink)

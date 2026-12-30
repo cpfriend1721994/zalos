@@ -95,7 +95,8 @@ public:
         FlagSharedHeader = 64,
         FlagAnimatedMedia = 128,
         FlagRecallDelete = 256,
-        FlagRecallUndo = 512
+        FlagRecallUndo = 512,
+        FlagBankNote = 1024
     };
     Q_ENUM(LayoutFlag)
 };
@@ -173,6 +174,8 @@ public:
     void setSenderResolver(SenderResolver resolver) { m_senderResolver = std::move(resolver); }
     using AvatarResolver = std::function<QString(const QString& uid)>;
     void setAvatarResolver(AvatarResolver resolver) { m_avatarResolver = std::move(resolver); }
+    using BankTextTest = std::function<bool(const QString& text)>;
+    void setBankTextTest(BankTextTest test) { m_bankTextTest = std::move(test); }
     using UnreadReactionResolver = std::function<bool(const QString& msgId)>;
     void setUnreadReactionResolver(UnreadReactionResolver resolver) { m_unreadReactionResolver = std::move(resolver); }
     void refreshUnreadReactions();
@@ -332,6 +335,7 @@ private:
     StringMap<int> m_activeRowByCliId;
     SenderResolver m_senderResolver;
     AvatarResolver m_avatarResolver;
+    BankTextTest m_bankTextTest;
     UnreadReactionResolver m_unreadReactionResolver;
     bool m_english{true};
     QHash<QString, QVector<MessageItem>> m_store;

@@ -55,7 +55,6 @@ public:
     Q_INVOKABLE QString localDateText(qint64 ms) const;
     Q_INVOKABLE QString localTimeText(qint64 ms) const;
     int paletteIndex(const QString& name) const;
-    Q_INVOKABLE bool hasSixDigits(const QString& text) const;
     QString avatarInitials(const QString& text) const;
     bool isPlaceholderName(const QString& text) const;
     Q_INVOKABLE QString mediaSourceUrl(const QVariant& url) const;

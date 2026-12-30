@@ -104,6 +104,12 @@ struct BankQrViewForeign {
     QML_NAMED_ELEMENT(BankQrView)
 };
 
+struct BankNoteViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::BankNoteView)
+    QML_NAMED_ELEMENT(BankNoteView)
+};
+
 struct BankAccountDraftForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::BankAccountDraft)

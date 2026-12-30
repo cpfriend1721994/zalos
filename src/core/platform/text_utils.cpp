@@ -273,18 +273,6 @@ int TextUtils::paletteIndex(const QString& name) const {
     return hash;
 }
 
-bool TextUtils::hasSixDigits(const QString& text) const {
-    int run = 0;
-    for (const QChar ch : text) {
-        if (ch >= QLatin1Char('0') && ch <= QLatin1Char('9')) {
-            if (++run >= 6) return true;
-        } else {
-            run = 0;
-        }
-    }
-    return false;
-}
-
 bool TextUtils::isPlaceholderName(const QString& text) const {
     const QString folded = text.trimmed().toLower();
     return folded == QStringLiteral("người dùng zalo") || folded == QStringLiteral("zalo user");

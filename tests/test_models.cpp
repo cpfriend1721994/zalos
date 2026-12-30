@@ -3207,6 +3207,44 @@ private slots:
         QCOMPARE(model.data(model.index(1), MessageModel::LayoutFlagsRole).toInt(), photoFlag);
     }
 
+    void testBankNoteFlagIsTestedOncePerIncomingMessage() {
+        const QString body = QStringLiteral("Fixture bank text");
+        const auto make = [&body](const QString& id, const QString& type, bool mine, bool recalled) {
+            MessageItem item;
+            item.id = id;
+            item.messageType = type;
+            item.text = body;
+            item.isMine = mine;
+            item.isRecalled = recalled;
+            item.ts = 1000 + id.right(1).toInt();
+            return item;
+        };
+        int calls = 0;
+        MessageModel model;
+        model.setBankTextTest([&calls, &body](const QString& text) {
+            ++calls;
+            return text == body;
+        });
+        model.loadConversation(QStringLiteral("fx-bank"));
+        model.mergeMessages(QStringLiteral("fx-bank"), {make(QStringLiteral("fx-bank-1"), QStringLiteral("text"), false, false),
+                                                        make(QStringLiteral("fx-bank-2"), QStringLiteral("text"), true, false),
+                                                        make(QStringLiteral("fx-bank-3"), QStringLiteral("text"), false, true),
+                                                        make(QStringLiteral("fx-bank-4"), QStringLiteral("file"), false, false)});
+        QCOMPARE(model.rowCount(), 4);
+        calls = 0;
+        QStringList noted;
+        for (int round = 0; round < 3; ++round) {
+            for (int row = 0; row < model.rowCount(); ++row) {
+                if (round == 0 && (model.data(model.index(row), MessageModel::LayoutFlagsRole).toInt() & MessageKinds::FlagBankNote))
+                    noted << model.data(model.index(row), MessageModel::IdRole).toString();
+                model.data(model.index(row), MessageModel::RowKindRole);
+                model.data(model.index(row), MessageModel::LayoutFlagsRole);
+            }
+        }
+        QCOMPARE(noted, QStringList{QStringLiteral("fx-bank-1")});
+        QVERIFY(calls <= 1);
+    }
+
     void testExtendedLayoutFlagsAndRunHeadRole() {
         MessageModel model;
         QCOMPARE(model.roleNames().value(MessageModel::RunHeadRole), QByteArray("runHead"));

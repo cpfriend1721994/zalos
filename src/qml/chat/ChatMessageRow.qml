@@ -7,7 +7,7 @@ MessageRowItem {
 
     enum RowKind { RowBubble = 0, RowSystem = 1, RowEcard = 2, RowPoll = 3 }
     enum CardKind { CardNone = 0, CardFile = 1, CardLink = 2, CardVoice = 3, CardCall = 4, CardContact = 5, CardLocation = 6, CardBank = 7 }
-    enum LayoutFlag { FlagPhoto = 1, FlagSticker = 2, FlagBubbleless = 4, FlagJumbo = 8, FlagHasCard = 16, FlagUrgency = 32, FlagSharedHeader = 64, FlagAnimatedMedia = 128, FlagRecallDelete = 256, FlagRecallUndo = 512 }
+    enum LayoutFlag { FlagPhoto = 1, FlagSticker = 2, FlagBubbleless = 4, FlagJumbo = 8, FlagHasCard = 16, FlagUrgency = 32, FlagSharedHeader = 64, FlagAnimatedMedia = 128, FlagRecallDelete = 256, FlagRecallUndo = 512, FlagBankNote = 1024 }
 
     required property real listWidth
     required property string searchFocusId
@@ -177,9 +177,10 @@ MessageRowItem {
     underMedia: msgRow.isPhoto
     textShown: msgRow.isBubble && ((!msgRow.hasCard && msgRow.text !== "") || msgRow.isRecalled)
     dimmed: ZaloClient.settings.antiPeeking && !msgRow.hovered
+    readonly property bool bankNoted: (msgRow.layoutFlags & ChatMessageRow.FlagBankNote) !== 0
     readonly property bool hostsRareParts: msgRow.unreadMarker
                                            || (msgRow.isBubble && (((msgRow.layoutFlags & (ChatMessageRow.FlagUrgency | ChatMessageRow.FlagSharedHeader)) !== 0) || msgRow.translationState !== ""
-                                                                    || msgRow.transcriptState !== ""))
+                                                                    || msgRow.transcriptState !== "" || msgRow.bankNoted))
     readonly property bool hostsParts: !msgRow.isBubble || msgRow.hasMedia || msgRow.cardShown || msgRow.hostsRareParts
                                        || (msgRow.longBody && msgRow.textShown)
     authorRight: msgRow.bubbleRight
@@ -856,9 +857,34 @@ MessageRowItem {
 
                     Loader {
                         id: noteLoader
-                        active: msgRow.isBubble && (msgRow.translationState !== "" || msgRow.transcriptState !== "")
+                        active: msgRow.isBubble && (msgRow.translationState !== "" || msgRow.transcriptState !== "" || msgRow.bankNoted)
                                 && (msgRow.textShown || msgRow.hasCard)
-                        sourceComponent: msgRow.cardKind === ChatMessageRow.CardVoice ? transcriptComponent : translationComponent
+                        sourceComponent: msgRow.cardKind === ChatMessageRow.CardVoice ? transcriptComponent
+                                         : !msgRow.bankNoted ? translationComponent
+                                         : msgRow.translationState !== "" ? bankAndTranslationComponent : bankNoteComponent
+                    }
+
+                    Component {
+                        id: bankNoteComponent
+                        ChatBankNote {
+                            sourceText: msgRow.text
+                            maxWidth: msgRow.innerMax
+                        }
+                    }
+
+                    Component {
+                        id: bankAndTranslationComponent
+                        ColumnLayout {
+                            spacing: Theme.dp(4)
+                            Loader {
+                                Layout.fillWidth: true
+                                sourceComponent: bankNoteComponent
+                            }
+                            Loader {
+                                Layout.fillWidth: true
+                                sourceComponent: translationComponent
+                            }
+                        }
                     }
 
                     Component {

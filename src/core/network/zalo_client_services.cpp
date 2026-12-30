@@ -2,6 +2,7 @@
 #include "app_preferences.h"
 #include "bank_accounts.h"
 #include "bank_cards.h"
+#include "bank_catalog.h"
 #include "bank_directory.h"
 #include "base/app_settings.h"
 #include "base/text_fold.h"
@@ -544,6 +545,9 @@ void ZaloClient::wireUiAndLogin() {
         return qMakePair(displayNameOf(uid), m_users.value(uid).avatar);
     });
     m_messageModel->setAvatarResolver([this](const QString& uid) { return avatarOf(uid); });
+    m_messageModel->setBankTextTest([this](const QString& text) {
+        return m_bankDirectory && !BankCatalog::findPayableHints(text, m_bankDirectory->banks()).isEmpty();
+    });
     connect(this, &ZaloClient::mediaTooLargeChanged, m_messageModel, &Models::MessageModel::refreshMediaTooLarge);
     connect(m_messageModel, &QAbstractItemModel::rowsInserted, this,
             [this](const QModelIndex&, int first, int last) { queueUnknownSenders(first, last); });

@@ -126,6 +126,7 @@ class BankAccountView : public QObject {
 public:
     explicit BankAccountView(QObject* parent = nullptr);
     void apply(const QVariantMap& map);
+    void applyHint(const Network::BankCatalog::BankHint& hint);
     int accountId() const { return m_accountId; }
     int bin() const { return m_bin; }
     QString bankName() const { return m_bankName; }
@@ -160,6 +161,31 @@ signals:
     void changed();
 
 private:
+    PooledList<BankAccountView> m_accounts;
+};
+
+class BankNoteView : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(Zalos::Core::Network::BankDirectory* directory READ directory WRITE setDirectory NOTIFY changed FINAL)
+    Q_PROPERTY(QString text READ text WRITE setText NOTIFY changed FINAL)
+    Q_PROPERTY(int count READ count NOTIFY changed FINAL)
+
+public:
+    explicit BankNoteView(QObject* parent = nullptr);
+    Network::BankDirectory* directory() const { return m_directory; }
+    void setDirectory(Network::BankDirectory* directory);
+    QString text() const { return m_text; }
+    void setText(const QString& text);
+    int count() const { return static_cast<int>(m_accounts.size()); }
+    Q_INVOKABLE Zalos::Core::Views::BankAccountView* at(int index) const { return m_accounts.value(index); }
+
+signals:
+    void changed();
+
+private:
+    void refresh();
+    Network::BankDirectory* m_directory{nullptr};
+    QString m_text;
     PooledList<BankAccountView> m_accounts;
 };
 

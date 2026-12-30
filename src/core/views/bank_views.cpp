@@ -129,6 +129,14 @@ void BankAccountView::apply(const QVariantMap& map) {
     emit changed();
 }
 
+void BankAccountView::applyHint(const Network::BankCatalog::BankHint& hint) {
+    m_bin = hint.bin;
+    m_bankName = hint.bankName;
+    m_numAccBank = hint.accountNumber;
+    m_nameAccBank = hint.holderName;
+    emit changed();
+}
+
 BankAccountListView::BankAccountListView(QObject* parent) : QObject(parent) {}
 
 void BankAccountListView::apply(const QVariantList& accounts) {
@@ -139,6 +147,28 @@ void BankAccountListView::apply(const QVariantList& accounts) {
 
 void BankAccountListView::shrinkPools() {
     m_accounts.shrink();
+}
+
+BankNoteView::BankNoteView(QObject* parent) : QObject(parent) {}
+
+void BankNoteView::setDirectory(Network::BankDirectory* directory) {
+    if (m_directory == directory) return;
+    m_directory = directory;
+    refresh();
+}
+
+void BankNoteView::setText(const QString& text) {
+    if (m_text == text) return;
+    m_text = text;
+    refresh();
+}
+
+void BankNoteView::refresh() {
+    const QList<Network::BankCatalog::BankHint> hints =
+        m_directory ? Network::BankCatalog::findPayableHints(m_text, m_directory->banks()) : QList<Network::BankCatalog::BankHint>{};
+    m_accounts.resize(this, hints.size());
+    for (qsizetype i = 0; i < hints.size(); ++i) m_accounts[i]->applyHint(hints.at(i));
+    emit changed();
 }
 
 BankAccountDraft::BankAccountDraft(QObject* parent) : QObject(parent) {}
