@@ -14,6 +14,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Smoother Scrolling With the Mouse Wheel:** in the chat and the chat list, every notch of the wheel now moves the same distance, however fast or slowly you turn it. Before, turning it at a steady pace moved less per notch, and the list kept gliding for up to half a second after a fast spin. It now stops almost as soon as you do (#109).
 - **Faster Touchpad Scrolling That Glides:** on Wayland, scrolling with a touchpad now moves one and a half times as far as before in every list. The chat and the chat list also keep moving for a moment after you lift your fingers, and stop when you scroll again or click.
 
+### Optimized
+
+- **Much Less Redrawing at 125%, 150% and 175% Display Scale:** when Zalos draws without the graphics card, which is the default, it now repaints only the part of the window that changed instead of the whole window, so hovering, typing and new messages take far less processor time.
+- **Less Memory While Zalos Is Hidden or Idle:** after five idle minutes Zalos lets go of cached chat data and the member lists of groups you don't have open, and fetches them again when you need them. On Wayland it also gives the memory holding the window picture back to the system while the window is hidden or idle, when Zalos draws without the graphics card and the window frame comes from the desktop, as on KDE Plasma, or is Zalos' own.
+- **Lighter Chat List, Tabs and Scroll Bars:** chat rows, sidebar tabs, filter buttons, scroll bars and the typing dots are built from far fewer parts. The typing dots now move at 10 frames a second.
+- **Less Memory for Pictures and Messages:** avatars, icons and other pictures no longer keep drawing data after they are painted, message backgrounds at 125% and 150% are built from small shared corners, and message text is laid out fewer times.
+- **Lighter AppImage While Running:** the part of the AppImage that reads the app from its own file now uses about 4 MB less memory, for a download about 1 MB larger.
+
+### Fixed
+
+- **Safe Downloads in the AppImage Again:** in 1.8.0 and 1.8.1 the AppImage could not load your system's libcurl, so pictures, files and link previews went through the older download code, which could close Zalos on a server with a bad security certificate (#82).
+
 ## [1.8.1] - 2026-12-29
 
 ### Added
