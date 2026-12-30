@@ -622,25 +622,33 @@
         user-select: none;
       }
 
-      .app-shot {
-        display: block;
-        inline-size: 100%;
-        block-size: auto;
-        background: #FFFFFF;
-      }
-
       .app-shot-stack {
         position: relative;
+        aspect-ratio: 2080 / 1380;
       }
 
-      .app-shot-dark {
+      .app-shot-stack img {
         position: absolute;
         inset: 0;
         inline-size: 100%;
         block-size: 100%;
+      }
+
+      .app-shot {
+        background: #FFFFFF;
+      }
+
+      .app-shot-dark {
         opacity: 0;
-        transition: opacity 0.6s ease;
         background: #17181C;
+      }
+
+      .app-preview[data-fade] .app-shot-dark {
+        transition: opacity 0.6s ease;
+      }
+
+      .app-preview:not([data-ready]) .app-shot {
+        visibility: hidden;
       }
 
       .app-preview[data-shot="dark"] .app-shot-dark {
@@ -648,7 +656,7 @@
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .app-shot-dark {
+        .app-preview[data-fade] .app-shot-dark {
           transition: none;
         }
       }
@@ -1273,16 +1281,17 @@
           </dl>
         </div>
 
-        <figure class="app-preview" data-shot="light"
+        <figure class="app-preview"
           aria-label="Giao diện ứng dụng Zalos trên Linux — chế độ sáng và tối"
           data-en-aria="Zalos app interface on Linux — light and dark themes">
           <div class="app-shot-stack">
-            <img class="app-shot" src="assets/app-ui-light-vi.webp" data-en-src="assets/app-ui-light-en.webp" width="2080" height="1380" loading="eager"
+            <img class="app-shot app-shot-light" data-vi-src="assets/app-ui-light-vi.webp" data-en-src="assets/app-ui-light-en.webp" width="2080" height="1380" loading="eager"
               data-en-alt="Zalos in light theme: blue navigation rail on the left, conversation list, a group chat with a photo, a reply, a PDF file and reactions, and the one-row message box at the bottom with tools, emoji and send buttons."
               alt="Zalos ở chế độ sáng: thanh điều hướng xanh bên trái, danh sách hội thoại, khung chat nhóm với ảnh, tin trả lời, tệp PDF và cảm xúc, cùng thanh soạn tin một hàng ở dưới có nút công cụ, cảm xúc và gửi.">
-            <img class="app-shot app-shot-dark" src="assets/app-ui-dark-vi.webp" data-en-src="assets/app-ui-dark-en.webp" width="2080" height="1380" loading="eager"
+            <img class="app-shot app-shot-dark" data-vi-src="assets/app-ui-dark-vi.webp" data-en-src="assets/app-ui-dark-en.webp" width="2080" height="1380" loading="eager"
               data-en-alt="The same Zalos layout in dark theme: dark surfaces with light text and the one-row message box at the bottom."
               alt="Zalos ở chế độ tối: cùng bố cục với nền tối, chữ sáng và thanh soạn tin một hàng ở dưới.">
+            <noscript><img src="assets/app-ui-light-vi.webp" width="2080" height="1380" alt="Giao diện Zalos ở chế độ sáng."></noscript>
           </div>
         </figure>
       </div>
@@ -1948,9 +1957,11 @@ docker compose run --rm package-appimage # Package AppImage into dist/</code></p
       const meta = document.querySelector('meta[name="color-scheme"]');
       const btn = document.getElementById('themeToggle');
       const mql = window.matchMedia('(prefers-color-scheme: dark)');
-      const preview = document.querySelector('.app-preview[data-shot]');
-      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-      let introLock = false;
+      const preview = document.querySelector('.app-preview');
+      const shots = {
+        light: preview.querySelector('.app-shot-light'),
+        dark: preview.querySelector('.app-shot-dark')
+      };
 
       function renderedScheme() {
         const c = meta.content;
@@ -1958,37 +1969,39 @@ docker compose run --rm package-appimage # Package AppImage into dist/</code></p
         return mql.matches ? 'dark' : 'light';
       }
 
-      function syncIcon() {
-        btn.dataset.mode = renderedScheme();
-        if (preview && !introLock) preview.dataset.shot = renderedScheme();
+      function revealPreview() {
+        const shot = shots[preview.dataset.shot];
+        if (shot.hasAttribute('src') && shot.complete) preview.dataset.ready = '';
       }
 
+      function syncScheme() {
+        const scheme = renderedScheme();
+        btn.dataset.mode = scheme;
+        preview.dataset.shot = scheme;
+        revealPreview();
+      }
+
+      Object.values(shots).forEach((shot) => {
+        shot.addEventListener('load', revealPreview);
+        shot.addEventListener('error', revealPreview);
+      });
+
       btn.addEventListener('click', () => {
-        introLock = false;
+        preview.dataset.fade = '';
         const target = renderedScheme() === 'dark' ? 'light' : 'dark';
         meta.content = target;
         try { localStorage.setItem('color-scheme', target); } catch (_) { }
-        syncIcon();
+        syncScheme();
       });
 
-      mql.addEventListener('change', syncIcon);
+      mql.addEventListener('change', syncScheme);
       window.addEventListener('storage', (e) => {
         if (e.key !== 'color-scheme') return;
         meta.content = e.newValue === 'light' || e.newValue === 'dark' ? e.newValue : 'light dark';
-        syncIcon();
+        syncScheme();
       });
 
-      if (preview && !reducedMotion.matches) {
-        introLock = true;
-        const active = renderedScheme();
-        preview.dataset.shot = active === 'dark' ? 'light' : 'dark';
-        window.setTimeout(() => {
-          introLock = false;
-          syncIcon();
-        }, 1600);
-      }
-
-      syncIcon();
+      syncScheme();
     })();
 
     (function () {
@@ -2010,7 +2023,7 @@ docker compose run --rm package-appimage # Package AppImage into dist/</code></p
       document.querySelectorAll('[data-en-alt]').forEach((el) =>
         nodes.push({ el, kind: 'alt', vi: el.getAttribute('alt'), en: el.getAttribute('data-en-alt') }));
       document.querySelectorAll('[data-en-src]').forEach((el) =>
-        nodes.push({ el, kind: 'src', vi: el.getAttribute('src'), en: el.getAttribute('data-en-src') }));
+        nodes.push({ el, kind: 'src', vi: el.getAttribute('data-vi-src'), en: el.getAttribute('data-en-src') }));
 
       let current = 'vi';
 
