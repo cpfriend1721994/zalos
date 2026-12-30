@@ -22,6 +22,7 @@ Item {
     anchors.fill: parent
     readonly property bool canEdit: ZaloClient.groupAdmin.canAdminister
     readonly property bool settingsKnown: ZaloClient.social.groupSettings.known
+    readonly property real listLimit: Math.min(Theme.dp(320), Math.round(root.height / 2))
 
     ListModel {
         id: memberRightsModel
@@ -99,15 +100,17 @@ Item {
 
     component PersonRow: PersonRowItem {
         id: personRow
-        required property SocialMemberView modelData
+        objectName: "groupPersonRow"
+        required property string uid
+        required property string name
+        required property string avatar
         default property alias actions: actionRow.data
-        Layout.fillWidth: true
-        Layout.preferredHeight: Math.max(personRow.contentHeight, actionRow.height)
+        height: Math.max(personRow.contentHeight, actionRow.height)
         passive: true
         itemSpacing: Theme.dp(10)
-        avatarUrl: personRow.modelData.avatar
-        personName: personRow.modelData.name
-        title: personRow.modelData.name !== "" ? personRow.modelData.name : personRow.modelData.id
+        avatarUrl: personRow.avatar
+        personName: personRow.name
+        title: personRow.name !== "" ? personRow.name : personRow.uid
         trailingWidth: actionRow.width
 
         Accessible.role: Accessible.ListItem
@@ -121,7 +124,7 @@ Item {
             anchors.top: personRow.top
             anchors.bottom: personRow.bottom
             cursorShape: Qt.PointingHandCursor
-            onClicked: ZaloClient.viewProfile(personRow.modelData.id)
+            onClicked: ZaloClient.viewProfile(personRow.uid)
         }
         Row {
             id: actionRow
@@ -129,6 +132,20 @@ Item {
             anchors.verticalCenter: personRow.verticalCenter
             spacing: 6
         }
+    }
+
+    component PersonList: ListView {
+        id: personList
+        readonly property real rowWidth: personList.width - (personList.contentHeight > personList.height ? Theme.dp(12) : 0)
+        visible: root.canEdit && personList.count > 0
+        Layout.fillWidth: true
+        Layout.preferredHeight: Math.min(personList.contentHeight, root.listLimit)
+        clip: true
+        reuseItems: true
+        spacing: Theme.dp(6)
+        boundsBehavior: Flickable.StopAtBounds
+        highlightFollowsCurrentItem: false
+        ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
     }
 
     ZModalCard {
@@ -264,41 +281,44 @@ Item {
                     Layout.fillWidth: true
                     SectionTitle {
                         text: I18n.t("Yêu cầu tham gia", "Join requests")
-                              + (ZaloClient.social.groupPending.length > 0 ? " (" + ZaloClient.social.groupPending.length + ")" : "")
+                              + (ZaloClient.social.groupPending.count > 0 ? " (" + ZaloClient.social.groupPending.count + ")" : "")
                     }
                     ZButton {
-                        visible: ZaloClient.social.groupPending.length > 1
+                        visible: ZaloClient.social.groupPending.count > 1
                         variant: "tonal"
                         text: I18n.t("Duyệt tất cả", "Approve all")
                         onClicked: ZaloClient.groupAdmin.reviewAll(true)
                     }
                 }
                 ZLoadingRow {
-                    visible: root.canEdit && ZaloClient.social.groupPending.length === 0 && !ZaloClient.groupAdmin.pendingLoaded && !ZaloClient.groupAdmin.pendingFailed
+                    visible: root.canEdit && ZaloClient.social.groupPending.count === 0 && !ZaloClient.groupAdmin.pendingLoaded && !ZaloClient.groupAdmin.pendingFailed
                     text: I18n.t("Đang tải…", "Loading…")
                 }
                 SettingsSectionHint {
-                    visible: root.canEdit && ZaloClient.social.groupPending.length === 0 && !ZaloClient.groupAdmin.pendingLoaded && ZaloClient.groupAdmin.pendingFailed
+                    visible: root.canEdit && ZaloClient.social.groupPending.count === 0 && !ZaloClient.groupAdmin.pendingLoaded && ZaloClient.groupAdmin.pendingFailed
                     text: I18n.t("Chưa tải được danh sách. Hãy mở lại để thử lại.", "Couldn't load the list. Reopen to try again.")
                 }
                 SettingsSectionHint {
-                    visible: root.canEdit && ZaloClient.social.groupPending.length === 0 && ZaloClient.groupAdmin.pendingLoaded
+                    visible: root.canEdit && ZaloClient.social.groupPending.count === 0 && ZaloClient.groupAdmin.pendingLoaded
                     text: ZaloClient.social.groupSettings.flag("joinAppr") ? I18n.t("Không có yêu cầu nào đang chờ.", "No pending requests.")
                           : I18n.t("Bật “Phê duyệt thành viên mới” để duyệt từng người trước khi vào nhóm.",
                                    "Turn on “Approve new members” to review people before they join.")
                 }
-                Repeater {
-                    model: root.canEdit ? ZaloClient.social.groupPending : 0
+                PersonList {
+                    id: pendingList
+                    objectName: "groupPendingList"
+                    model: root.canEdit ? ZaloClient.social.groupPending : null
                     delegate: PersonRow {
                         id: pendingRow
+                        width: pendingList.rowWidth
                         ZButton {
                             text: I18n.t("Duyệt", "Approve")
-                            onClicked: ZaloClient.groupAdmin.reviewRequest(pendingRow.modelData.id, true)
+                            onClicked: ZaloClient.groupAdmin.reviewRequest(pendingRow.uid, true)
                         }
                         ZButton {
                             variant: "secondary"
                             text: I18n.t("Từ chối", "Decline")
-                            onClicked: ZaloClient.groupAdmin.reviewRequest(pendingRow.modelData.id, false)
+                            onClicked: ZaloClient.groupAdmin.reviewRequest(pendingRow.uid, false)
                         }
                     }
                 }
@@ -307,29 +327,32 @@ Item {
                 SectionTitle {
                     visible: root.canEdit
                     text: I18n.t("Chặn khỏi nhóm", "Blocked from the group")
-                          + (ZaloClient.social.groupBlocked.length > 0 ? " (" + ZaloClient.social.groupBlocked.length + ")" : "")
+                          + (ZaloClient.social.groupBlocked.count > 0 ? " (" + ZaloClient.social.groupBlocked.count + ")" : "")
                 }
                 ZLoadingRow {
-                    visible: root.canEdit && ZaloClient.social.groupBlocked.length === 0 && !ZaloClient.groupAdmin.blockedLoaded && !ZaloClient.groupAdmin.blockedFailed
+                    visible: root.canEdit && ZaloClient.social.groupBlocked.count === 0 && !ZaloClient.groupAdmin.blockedLoaded && !ZaloClient.groupAdmin.blockedFailed
                     text: I18n.t("Đang tải…", "Loading…")
                 }
                 SettingsSectionHint {
-                    visible: root.canEdit && ZaloClient.social.groupBlocked.length === 0 && !ZaloClient.groupAdmin.blockedLoaded && ZaloClient.groupAdmin.blockedFailed
+                    visible: root.canEdit && ZaloClient.social.groupBlocked.count === 0 && !ZaloClient.groupAdmin.blockedLoaded && ZaloClient.groupAdmin.blockedFailed
                     text: I18n.t("Chưa tải được danh sách. Hãy mở lại để thử lại.", "Couldn't load the list. Reopen to try again.")
                 }
                 SettingsSectionHint {
-                    visible: root.canEdit && ZaloClient.social.groupBlocked.length === 0 && ZaloClient.groupAdmin.blockedLoaded
+                    visible: root.canEdit && ZaloClient.social.groupBlocked.count === 0 && ZaloClient.groupAdmin.blockedLoaded
                     text: I18n.t("Chưa chặn ai. Người bị chặn không thể tự tham gia lại nhóm.",
                                  "Nobody is blocked. Blocked people cannot join the group again.")
                 }
-                Repeater {
-                    model: root.canEdit ? ZaloClient.social.groupBlocked : 0
+                PersonList {
+                    id: blockedList
+                    objectName: "groupBlockedList"
+                    model: root.canEdit ? ZaloClient.social.groupBlocked : null
                     delegate: PersonRow {
                         id: blockedRow
+                        width: blockedList.rowWidth
                         ZButton {
                             variant: "secondary"
                             text: I18n.t("Bỏ chặn", "Unblock")
-                            onClicked: ZaloClient.groupAdmin.setBlocked(ZaloClient.groupAdmin.groupId, blockedRow.modelData.id, false)
+                            onClicked: ZaloClient.groupAdmin.setBlocked(ZaloClient.groupAdmin.groupId, blockedRow.uid, false)
                         }
                     }
                 }

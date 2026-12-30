@@ -223,13 +223,15 @@ private:
     QList<SocialMemberView*> m_shown;
 };
 
+class LocalPeopleModel;
+
 class SocialViews : public QObject {
     Q_OBJECT
     Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::SocialUserView> sentRequests READ sentRequests NOTIFY sentRequestsChanged FINAL)
     Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::GroupInviteView> groupInvites READ groupInvites NOTIFY groupInvitesChanged FINAL)
     Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::SocialUserView> friendRecommendations READ friendRecommendations NOTIFY friendRecommendationsChanged FINAL)
-    Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::SocialMemberView> groupPending READ groupPending NOTIFY groupPendingChanged FINAL)
-    Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::SocialMemberView> groupBlocked READ groupBlocked NOTIFY groupBlockedChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Views::LocalPeopleModel* groupPending READ groupPending CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Views::LocalPeopleModel* groupBlocked READ groupBlocked CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Views::GroupPreviewView* groupPreview READ groupPreview CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Views::GroupSettingsView* groupSettings READ groupSettings CONSTANT FINAL)
     Q_PROPERTY(QVariantList noMembers READ noMembers CONSTANT FINAL)
@@ -239,8 +241,8 @@ public:
     QQmlListProperty<SocialUserView> sentRequests();
     QQmlListProperty<GroupInviteView> groupInvites();
     QQmlListProperty<SocialUserView> friendRecommendations();
-    QQmlListProperty<SocialMemberView> groupPending();
-    QQmlListProperty<SocialMemberView> groupBlocked();
+    LocalPeopleModel* groupPending() const { return m_groupPending; }
+    LocalPeopleModel* groupBlocked() const { return m_groupBlocked; }
     GroupPreviewView* groupPreview() const { return m_groupPreview; }
     GroupSettingsView* groupSettings() const { return m_groupSettings; }
     QVariantList noMembers() const { return {}; }
@@ -263,15 +265,13 @@ signals:
     void sentRequestsChanged();
     void groupInvitesChanged();
     void friendRecommendationsChanged();
-    void groupPendingChanged();
-    void groupBlockedChanged();
 
 private:
     PooledList<SocialUserView> m_sentRequests;
     PooledList<GroupInviteView> m_groupInvites;
     PooledList<SocialUserView> m_friendRecommendations;
-    PooledList<SocialMemberView> m_groupPending;
-    PooledList<SocialMemberView> m_groupBlocked;
+    LocalPeopleModel* m_groupPending{nullptr};
+    LocalPeopleModel* m_groupBlocked{nullptr};
     GroupPreviewView* m_groupPreview{nullptr};
     GroupSettingsView* m_groupSettings{nullptr};
 };

@@ -30,23 +30,13 @@ Rectangle {
         anchors.rightMargin: Theme.dp(12)
         spacing: Theme.dp(4)
 
-        ZSearchField {
+        PanelSearchField {
             id: searchInput
             objectName: "sidebarSearchInput"
             boxObjectName: "sidebarSearchBox"
             focusOnBoxPress: true
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.dp(36)
-            cornerRadius: Theme.dp(8)
-            fillColor: ThemeManager.pinnedColor
-            focusFillColor: ThemeManager.surfaceColor
-            idleBorderColor: "transparent"
-            iconSize: 16
-            iconGap: Theme.dp(6)
-            font.pixelSize: Theme.fontBody
-            placeholderText: I18n.t("Tìm kiếm", "Search")
-            placeholderTextColor: ThemeManager.secondaryTextColor
-            placeholderOnFocus: false
             debounceInterval: 0
             clearable: true
             clearObjectName: "sidebarSearchClear"

@@ -187,6 +187,8 @@ QStringList MemberRoster::ids() const {
 
 SocialViews::SocialViews(QObject* parent)
     : QObject(parent),
+      m_groupPending(new LocalPeopleModel(this)),
+      m_groupBlocked(new LocalPeopleModel(this)),
       m_groupPreview(new GroupPreviewView(this)),
       m_groupSettings(new GroupSettingsView(this)) {}
 
@@ -200,14 +202,6 @@ QQmlListProperty<GroupInviteView> SocialViews::groupInvites() {
 
 QQmlListProperty<SocialUserView> SocialViews::friendRecommendations() {
     return m_friendRecommendations.qmlProperty(this);
-}
-
-QQmlListProperty<SocialMemberView> SocialViews::groupPending() {
-    return m_groupPending.qmlProperty(this);
-}
-
-QQmlListProperty<SocialMemberView> SocialViews::groupBlocked() {
-    return m_groupBlocked.qmlProperty(this);
 }
 
 void SocialViews::setSentRequests(const QVariantList& rows) {
@@ -226,13 +220,11 @@ void SocialViews::setFriendRecommendations(const QVariantList& rows) {
 }
 
 void SocialViews::setGroupPending(const QVariantList& rows) {
-    syncRows(m_groupPending, this, rows);
-    emit groupPendingChanged();
+    m_groupPending->setRows(rows);
 }
 
 void SocialViews::setGroupBlocked(const QVariantList& rows) {
-    syncRows(m_groupBlocked, this, rows);
-    emit groupBlockedChanged();
+    m_groupBlocked->setRows(rows);
 }
 
 QString SocialViews::phoneDigits(const QString& text) {
@@ -313,8 +305,6 @@ void SocialViews::shrinkPools() {
     m_sentRequests.shrink();
     m_groupInvites.shrink();
     m_friendRecommendations.shrink();
-    m_groupPending.shrink();
-    m_groupBlocked.shrink();
     if (m_groupPreview) m_groupPreview->shrinkPools();
 }
 

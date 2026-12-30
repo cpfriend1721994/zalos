@@ -99,7 +99,6 @@ void TestQmlGates::qmlStyle() {
     const QRegularExpression staticText(QStringLiteral(R"re(^(I18n\.t\(.*\)|"[^"]*"|qsTr\(.*\))\s*$)re"));
     const QRegularExpression versionedImport(QStringLiteral(R"re(^import\s+Qt[A-Za-z.]+\s+[0-9])re"));
     const QRegularExpression bannedDialogRe(QStringLiteral(R"re(import\s+QtQuick\.Dialogs|\b(FileDialog|FolderDialog|MessageDialog)\b)re"));
-    const QRegularExpression boundTriggerRe(QStringLiteral(R"re(\bdelegate:|^\s*component\s+|\bRepeater\s*\{)re"));
     const QRegularExpression r18BanRe(QStringLiteral(R"re(qsTr\(|qsTranslate\(|qsTrId\(|console\.(log|debug|info|warn|error)\(|Qt\.callLater\(|font\.pointSize:|\bToolTip\.|\bmodel\.[a-zA-Z_])re"));
     const QRegularExpression sourceCompEffectRe(QStringLiteral(R"re(sourceComponent:.*\bZVideoView\b)re"));
     const QRegularExpression sectionPropRe(QStringLiteral(R"re(^\s*section\.property\s*:\s*(.+)$)re"));
@@ -110,7 +109,7 @@ void TestQmlGates::qmlStyle() {
         const QStringList lines = readLines(qmlDir + QLatin1Char('/') + name);
         const QString base = name.mid(name.lastIndexOf(QLatin1Char('/')) + 1);
         const QString fullText = lines.join(QLatin1Char('\n'));
-        if (boundTriggerRe.match(fullText).hasMatch() && !fullText.contains(QStringLiteral("pragma ComponentBehavior: Bound")))
+        if (!fullText.contains(QStringLiteral("pragma ComponentBehavior: Bound")))
             errors << QStringLiteral("%1: R17 missing pragma ComponentBehavior: Bound").arg(name);
         for (int i = 0; i < lines.size(); ++i) {
             const QString& line = lines[i];

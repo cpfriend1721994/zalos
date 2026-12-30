@@ -2362,6 +2362,82 @@ private slots:
         QVERIFY(client.groupAdmin()->manageFocus().isEmpty());
     }
 
+    void testLargeGroupListsBuildOnlyVisibleRows() {
+        const auto people = [](const QString& prefix, const QString& idKey, const QString& nameKey) {
+            QJsonArray out;
+            for (int i = 0; i < 200; ++i) {
+                out.append(QJsonObject{{idKey, QStringLiteral("%1-%2").arg(prefix).arg(i)},
+                                       {nameKey, QStringLiteral("Fixture Person %1").arg(i)}, {"avatar", ""}});
+            }
+            return out;
+        };
+        TestSupport::LoopbackApi api([&people](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/group/pending-mems/list"))) {
+                return TestSupport::jsonEnvelope(0, QJsonObject{{"users", people(QStringLiteral("u-pend"), QStringLiteral("uid"), QStringLiteral("dpn"))}});
+            }
+            if (r.target.contains(QStringLiteral("/api/group/pending-mems/review"))) return TestSupport::jsonEnvelope(0, QJsonObject{});
+            if (r.target.contains(QStringLiteral("/api/group/blockedmems/list"))) {
+                return TestSupport::jsonEnvelope(0, QJsonObject{{"blocked_members", people(QStringLiteral("u-block"), QStringLiteral("id"), QStringLiteral("dName"))}});
+            }
+            return TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        client.applyGroupInfoForTesting(QJsonObject{
+            {"g-large", QJsonObject{{"name", "Fixture Large Group"}, {"totalMember", 2}, {"creatorId", "u-me"},
+                                    {"memVerList", QJsonArray{"u-me_0", "u-peer_0"}}}}});
+
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
+        QQmlComponent comp(&engine);
+        comp.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("GroupManageModal"));
+        QVERIFY2(comp.isReady(), qPrintable(comp.errorString()));
+
+        QQuickWindow win;
+        win.setWidth(960);
+        win.setHeight(640);
+        client.groupAdmin()->openManage(QStringLiteral("g-large"));
+        std::unique_ptr<QObject> dialog(comp.createWithInitialProperties({{QStringLiteral("parent"), QVariant::fromValue(win.contentItem())}}));
+        QVERIFY2(dialog != nullptr, qPrintable(comp.errorString()));
+        win.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&win));
+
+        const auto rowsIn = [](QQuickItem* list) {
+            QList<QQuickItem*> rows;
+            auto* content = list->property("contentItem").value<QQuickItem*>();
+            if (!content) return rows;
+            for (QQuickItem* child : content->childItems()) {
+                if (child->objectName() == QLatin1String("groupPersonRow")) rows.append(child);
+            }
+            return rows;
+        };
+        for (const char* name : {"groupPendingList", "groupBlockedList"}) {
+            auto* list = dialog->findChild<QQuickItem*>(QString::fromLatin1(name));
+            QVERIFY2(list != nullptr, name);
+            QTRY_COMPARE_WITH_TIMEOUT(list->property("count").toInt(), 200, 3000);
+            QTRY_VERIFY2(!rowsIn(list).isEmpty(), name);
+            QTRY_VERIFY2(list->height() > 0.0 && list->height() <= 320.0, name);
+            QTest::qWait(100);
+            QVERIFY2(rowsIn(list).size() < 40, qPrintable(QStringLiteral("%1 built %2 rows").arg(QLatin1String(name)).arg(rowsIn(list).size())));
+        }
+
+        auto* pending = dialog->findChild<QQuickItem*>(QStringLiteral("groupPendingList"));
+        QVERIFY(QMetaObject::invokeMethod(pending, "positionViewAtIndex", Q_ARG(int, 100), Q_ARG(int, 0)));
+        QTRY_VERIFY(pending->property("contentY").toReal() > 1000.0);
+        const qreal before = pending->property("contentY").toReal();
+        client.groupAdmin()->reviewRequest(QStringLiteral("u-pend-102"), true);
+        QTRY_COMPARE_WITH_TIMEOUT(pending->property("count").toInt(), 199, 3000);
+        QTest::qWait(50);
+        QVERIFY2(qAbs(pending->property("contentY").toReal() - before) < 1.0,
+                 qPrintable(QStringLiteral("scrolled from %1 to %2").arg(before).arg(pending->property("contentY").toReal())));
+    }
+
     void testMemberCountOpensMembersDetail() {
         Zalos::Core::Platform::UiState ui;
         QSignalSpy requested(&ui, &Zalos::Core::Platform::UiState::conversationInfoSectionRequested);

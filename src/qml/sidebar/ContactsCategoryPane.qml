@@ -116,21 +116,11 @@ Item {
                 Layout.rightMargin: Theme.dp(12)
                 spacing: Theme.dp(4)
 
-                ZSearchField {
+                PanelSearchField {
                     id: contactsSearch
                     objectName: "contactsSearch"
                     Layout.fillWidth: true
                     Layout.preferredHeight: Theme.dp(36)
-                    cornerRadius: Theme.dp(8)
-                    fillColor: ThemeManager.pinnedColor
-                    focusFillColor: ThemeManager.surfaceColor
-                    idleBorderColor: "transparent"
-                    iconSize: 16
-                    iconGap: Theme.dp(6)
-                    font.pixelSize: Theme.fontBody
-                    placeholderText: I18n.t("Tìm kiếm", "Search")
-                    placeholderTextColor: ThemeManager.secondaryTextColor
-                    placeholderOnFocus: false
                     onSearchRequested: function(query: string): void { ZaloClient.contactModel.setSearchFilter(query); }
                     Component.onCompleted: contactsSearch.text = ZaloClient.contactModel.searchQuery
                 }
