@@ -224,4 +224,33 @@ QString VoiceTranscriber::errorOf(const QString& msgId) const {
     return entry.error.isEmpty() && entry.errorCode == 0 ? QString() : err(entry.error, entry.errorCode);
 }
 
+QString VoiceTranscriber::noteText(const QString& state, bool partial, const QString& errorDetail, bool english) const {
+    const auto pick = [english](const QString& vi, const QString& en) { return english ? en : vi; };
+    if (state == kTranscribeLoading)
+        return pick(QStringLiteral("Đang chuyển thành văn bản…"), QStringLiteral("Converting to text…"));
+    if (state == kTranscribeDone) {
+        return partial ? pick(QStringLiteral("Zalo chỉ trả về một phần nội dung"), QStringLiteral("Zalo returned only part of the text"))
+                       : pick(QStringLiteral("Chuyển thành văn bản bởi Zalo"), QStringLiteral("Converted to text by Zalo"));
+    }
+    if (state == kTranscribeEmpty)
+        return pick(QStringLiteral("Không nhận ra lời nói trong tin nhắn thoại này"),
+                    QStringLiteral("No speech was recognized in this voice message"));
+    if (state == kTranscribeMissing)
+        return pick(QStringLiteral("Không chuyển được vì Zalo không còn giữ tin nhắn thoại này"),
+                    QStringLiteral("Can't convert because Zalo no longer keeps this voice message"));
+    if (state == kTranscribeLimited)
+        return pick(QStringLiteral("Bạn đã chuyển quá nhiều tin nhắn thoại, vui lòng thử lại sau"),
+                    QStringLiteral("You've converted too many voice messages, please try again later"));
+    if (state == kTranscribeTimeout)
+        return pick(QStringLiteral("Zalo chưa trả về kết quả, vui lòng thử lại"),
+                    QStringLiteral("Zalo hasn't returned a result, please try again"));
+    if (state == kTranscribeUnavailable)
+        return pick(QStringLiteral("Zalo chưa hỗ trợ chuyển thành văn bản cho tài khoản này"),
+                    QStringLiteral("Zalo doesn't offer voice to text for this account yet"));
+    if (errorDetail.isEmpty())
+        return pick(QStringLiteral("Không thể chuyển tin nhắn thoại thành văn bản"), QStringLiteral("Can't convert voice message to text"));
+    return pick(QStringLiteral("Không thể chuyển tin nhắn thoại thành văn bản: "),
+                QStringLiteral("Can't convert voice message to text: ")) + errorDetail;
+}
+
 }

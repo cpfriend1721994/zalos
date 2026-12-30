@@ -120,4 +120,26 @@ void BusinessAutoReplyView::apply(const QVariantMap& map, bool english) {
     emit changed();
 }
 
+BusinessAutoReplyDraft::BusinessAutoReplyDraft(QObject* parent) : QObject(parent) {}
+
+void BusinessAutoReplyDraft::startCreate() {
+    m_state = {};
+    emit changed();
+}
+
+void BusinessAutoReplyDraft::startEdit(BusinessAutoReplyView* rule, int minutesPerStep) {
+    if (!rule || minutesPerStep <= 0) return;
+    m_state.ruleId = rule->ruleId();
+    m_state.scope = rule->scope();
+    m_state.scopeEditable = rule->scopeEditable();
+    m_state.scopeLabel = rule->scopeLabel();
+    m_state.enable = rule->enable();
+    m_state.content = rule->content();
+    m_state.scopeIndex = rule->scopeIndex();
+    m_state.rangeIndex = rule->allDay() ? 0 : 1;
+    m_state.startIndex = rule->startMinute() / minutesPerStep;
+    m_state.endIndex = rule->endMinute() / minutesPerStep;
+    emit changed();
+}
+
 }

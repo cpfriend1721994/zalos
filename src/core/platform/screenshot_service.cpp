@@ -127,6 +127,30 @@ void ScreenshotService::setLanguage(const QString& language) {
     m_language = language;
 }
 
+QString ScreenshotService::hintText(const QString& tool, const QString& captureMode, bool hasCrop, bool english) const {
+    struct Hint {
+        const char* tool;
+        const char* vi;
+        const char* en;
+    };
+    static constexpr Hint kHints[] = {
+        {"mosaic", "Kéo chuột trên ảnh để che mờ thông tin nhạy cảm", "Drag across the image to blur sensitive details"},
+        {"arrow", "Kéo chuột trên ảnh để vẽ mũi tên", "Drag across the image to draw an arrow"},
+        {"rect", "Kéo chuột trên ảnh để vẽ khung", "Drag across the image to draw a rectangle"},
+        {"pen", "Kéo chuột trên ảnh để vẽ bằng bút", "Drag across the image to draw freehand"},
+        {"text", "Bấm vào ảnh để nhập chữ, Enter để xong", "Click the image to type, Enter to finish"},
+    };
+    for (const Hint& hint : kHints) {
+        if (tool == QLatin1String(hint.tool)) return QString::fromUtf8(english ? hint.en : hint.vi);
+    }
+    if (captureMode == QLatin1String("window_region") && !hasCrop) {
+        return english ? QStringLiteral("Drag across the image to select a region of the Zalos window")
+                       : QStringLiteral("Kéo chuột trên ảnh để chọn vùng cửa sổ Zalos cần chụp");
+    }
+    return english ? QStringLiteral("Drag across the image to crop the selected region")
+                   : QStringLiteral("Kéo chuột trên ảnh để cắt vùng mong muốn");
+}
+
 void ScreenshotService::setCaptureDelaySeconds(int seconds) {
     const int normalized = normalizedCaptureDelay(seconds);
     if (normalized == m_captureDelaySeconds) return;

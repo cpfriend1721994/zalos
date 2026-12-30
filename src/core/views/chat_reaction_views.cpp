@@ -1,6 +1,14 @@
 #include "views/chat_reaction_views.h"
 
+#include <QDateTime>
+
 namespace Zalos::Core::Views {
+
+namespace {
+
+constexpr double kReopenGuardMs = 300.0;
+
+}
 
 ReactionGroupView::ReactionGroupView(QObject* parent) : QObject(parent) {}
 
@@ -71,6 +79,18 @@ QQmlListProperty<ReactionPersonView> ReactionDetailView::shownPeople() {
 void ReactionDetailView::shrinkPools() {
     m_tabs.shrink();
     m_people.shrink();
+}
+
+bool ReactionDetailView::justClosed(const QString& messageId, const QString& closedId, double hiddenAt) const {
+    return closedId == messageId && double(QDateTime::currentMSecsSinceEpoch()) - hiddenAt < kReopenGuardMs;
+}
+
+void ReactionDetailView::placeAt(bool touch, bool pillHovered, qreal center, qreal top, qreal bottom) {
+    m_pinned = touch || !pillHovered;
+    m_anchorCenter = center;
+    m_anchorTop = top;
+    m_anchorBottom = bottom;
+    emit placed();
 }
 
 }

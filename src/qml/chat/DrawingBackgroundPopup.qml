@@ -33,24 +33,7 @@ ZPopup {
     }
     function dragCorner(corner: string, px: real, py: real): void {
         if (!bgPopup.pictureReady) return;
-        const right = cropFrame.x + cropFrame.width;
-        const bottom = cropFrame.y + cropFrame.height;
-        const maxRight = bgPopup.paintX + bgPopup.paintW;
-        const maxBottom = bgPopup.paintY + bgPopup.paintH;
-        const anchorLeft = corner === "br" || corner === "tr";
-        const anchorTop = corner === "br" || corner === "bl";
-        const anchorX = anchorLeft ? cropFrame.x : right;
-        const anchorY = anchorTop ? cropFrame.y : bottom;
-        const rawW = anchorLeft ? px - anchorX : anchorX - px;
-        const maxWX = anchorLeft ? maxRight - anchorX : anchorX - bgPopup.paintX;
-        const maxWY = (anchorTop ? maxBottom - anchorY : anchorY - bgPopup.paintY) * 1.5;
-        const maxW = maxWX < maxWY ? maxWX : maxWY;
-        let w = rawW < maxW ? rawW : maxW;
-        w = w < 40 ? 40 : w;
-        cropFrame.width = w;
-        cropFrame.height = w / 1.5;
-        cropFrame.x = anchorLeft ? anchorX : anchorX - w;
-        cropFrame.y = anchorTop ? anchorY : anchorY - cropFrame.height;
+        ImageViewerState.dragCropCorner(cropFrame, corner, px, py, bgPopup.paintX, bgPopup.paintY, bgPopup.paintW, bgPopup.paintH);
     }
     function applyCrop(): void {
         if (!bgPopup.pictureReady) return;

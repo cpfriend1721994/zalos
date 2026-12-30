@@ -70,6 +70,7 @@ public:
                                             const QString& destinationUrl = QString(),
                                             qreal rotationAngle = 0.0);
     Q_INVOKABLE void cancelPendingExports();
+    Q_INVOKABLE bool copyEdited(const QString& sourceUrl, bool isVideo, const QString& outputPath, qreal rotationAngle);
 
 signals:
     void screenshotChanged();

@@ -58,12 +58,13 @@ Item {
         readonly property real transferred: fileCard.uploading ? fileCardBox.uploadState.progress : fileCard.fileState.progress
         readonly property bool hasLocalPath: fileCard.fileState.hasLocalPath
         readonly property string ext: TextUtils.fileExtension(fileCardBox.text || "")
+        readonly property string typeColor: TextUtils.fileTypeColor(fileCard.ext)
         Rectangle {
             id: fileIconBox
             Layout.preferredWidth: Theme.dp(40)
             Layout.preferredHeight: Theme.dp(48)
             radius: Theme.dp(6)
-            color: Theme.fileTypeColor(fileCard.ext)
+            color: fileCard.typeColor
             ZText {
                 anchors.centerIn: parent
                 width: fileIconBox.width - Theme.dp(4)

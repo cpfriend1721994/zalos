@@ -6,6 +6,9 @@
 
 #include <QVariantMap>
 
+#include <iterator>
+#include <span>
+
 namespace Zalos::Core::Views {
 
 namespace {
@@ -37,6 +40,37 @@ const QList<GroupSpec>& groupSpecs() {
           QStringLiteral("app.screenshotWindow"), QStringLiteral("app.hide"), QStringLiteral("app.quit"), QStringLiteral("app.shortcuts")}},
     };
     return specs;
+}
+
+struct BuiltInSound {
+    const char* key;
+    const char* vi;
+    const char* en;
+};
+
+constexpr BuiltInSound kMessageSounds[] = {
+    {"pop", "Bong bóng pop", "Pop"},
+    {"bubble", "Bọt nước", "Bubble"},
+    {"chime", "Chuông thanh", "Chime"},
+    {"bell", "Chuông ngân", "Bell"},
+    {"digital", "Kỹ thuật số", "Digital"},
+    {"positive", "Tích cực", "Positive"},
+    {"confirm", "Xác nhận", "Confirm"},
+    {"magic", "Phép thuật", "Magic"},
+};
+
+constexpr BuiltInSound kCallSounds[] = {
+    {"classic", "Điện thoại văn phòng (mặc định)", "Classic (default)"},
+    {"marimba", "Marimba du dương", "Marimba"},
+    {"digital_ring", "Chuông kỹ thuật số", "Digital Ring"},
+    {"soft", "Giai điệu nhẹ nhàng", "Soft"},
+    {"none", "Tắt âm chờ", "Off (silent)"},
+};
+
+std::span<const BuiltInSound> builtInSounds(const QString& soundType) {
+    if (soundType == QLatin1String("ringback")) return kCallSounds;
+    if (soundType == QLatin1String("ringtone")) return std::span<const BuiltInSound>(kCallSounds).first(std::size(kCallSounds) - 1);
+    return kMessageSounds;
 }
 
 }
@@ -140,6 +174,13 @@ void OptionListModel::append(const QString& value, const QString& label, const Q
     m_rows.append(Row{value, label, family});
     endInsertRows();
     emit countChanged();
+}
+
+void OptionListModel::fillSounds(const QString& soundType, const QVariantList& systemSounds, bool english) {
+    clear();
+    for (const BuiltInSound& sound : builtInSounds(soundType))
+        append(QString::fromLatin1(sound.key), QString::fromUtf8(english ? sound.en : sound.vi));
+    appendKeyLabelRows(systemSounds);
 }
 
 void OptionListModel::appendKeyLabelRows(const QVariantList& rows) {

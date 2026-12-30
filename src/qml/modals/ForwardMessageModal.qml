@@ -11,7 +11,8 @@ Item {
 
     property string filterText: ""
     readonly property string mode: ZaloClient.ui.forwardMode
-    readonly property IdSet sentIds: IdSet {}
+    readonly property ForwardSender forwarder: ForwardSender {}
+    readonly property IdSet sentIds: root.forwarder.sentIds
     readonly property ForwardTargetModel targetModel: ForwardTargetModel {}
     MemberRoster {
         id: friendRoster
@@ -25,7 +26,7 @@ Item {
     }
 
 
-    readonly property IdSet pendingIds: IdSet {}
+    readonly property IdSet pendingIds: root.forwarder.pendingIds
     readonly property bool canPickMany: root.mode !== "pickContact"
 
     function sendPicked(): void {
@@ -53,22 +54,7 @@ Item {
     }
 
     function sendTo(id: string, name: string): void {
-        if (id === "" || root.sentIds.contains(id) || root.pendingIds.contains(id)) return;
-        if (root.mode === "card") {
-            ZaloClient.sendContactCard(id, ZaloClient.ui.forwardCardUid, "");
-        } else if (root.mode === "qrImage") {
-            ZaloClient.sendFileToConversation(id, ZaloClient.ui.forwardFilePath);
-        } else if (root.mode === "pickContact") {
-            ZaloClient.sendContactCard(ZaloClient.currentConversationId, id, name);
-        } else {
-            root.pendingIds.add(id);
-            if (root.mode === "messages") ZaloClient.forwardMessagesTo(id);
-            else if (root.mode === "share") ZaloClient.shareMessage(id, ZaloClient.ui.forwardSourceMsgId);
-            else ZaloClient.forwardMessage(id, ZaloClient.ui.forwardSourceMsgId);
-            return;
-        }
-        root.sentIds.add(id);
-        if (root.mode === "pickContact") root.closeModal();
+        if (root.forwarder.sendTo(id, name)) root.closeModal();
     }
 
     onModeChanged: root.refreshAll()

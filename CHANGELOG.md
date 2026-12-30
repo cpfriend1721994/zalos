@@ -36,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Hiding a Chat No Longer Hangs:** after you hide or unhide a chat, or set, change or remove the PIN, the PIN window now closes or shows the result. Since 1.4.3 it could stay on the waiting circle with no way to close it.
+- **Your Own Sound File Shows in the List:** when you use your own file as a message sound, ringtone or waiting tone, the settings now show its name instead of the first built-in sound.
 - **Expired Files Say So Before You Pick a Folder:** "Lưu thành…" on a file that Zalo no longer keeps now tells you right away, instead of asking where to save it and failing afterwards.
 - **One Sound for Many Reactions:** when someone taps several reactions on the same message in a row, Zalos plays the notification sound once instead of for every tap.
 - **Programs Disguised as Other Files:** Zalos now also looks inside a downloaded file before opening it. A program with no file extension, or one named like a document, opens its folder instead of running.

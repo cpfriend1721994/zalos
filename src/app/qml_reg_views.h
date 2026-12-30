@@ -13,12 +13,14 @@
 #include "views/conversation_info_view.h"
 #include "views/conversation_selection.h"
 #include "views/file_state_views.h"
+#include "views/forward_sender.h"
 #include "views/label_views.h"
 #include "views/map_views.h"
 #include "views/media_views.h"
 #include "views/message_extra_views.h"
 #include "views/message_selection.h"
 #include "views/notification_center_views.h"
+#include "views/scroll_reveal.h"
 #include "views/settings_views.h"
 #include "views/sidebar_search_views.h"
 #include "views/social_views.h"
@@ -42,14 +44,14 @@ struct ConversationMenuStateForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::ConversationMenuState)
     QML_NAMED_ELEMENT(ConversationMenuState)
-    QML_UNCREATABLE("Read it from ZaloClient.conversationActions.menuStateOf")
+    QML_UNCREATABLE("Read it from ZaloClient.conversationActions.menuState")
 };
 
 struct ConversationBulkStateForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::ConversationBulkState)
     QML_NAMED_ELEMENT(ConversationBulkState)
-    QML_UNCREATABLE("Read it from ZaloClient.conversationActions.bulkStateOf")
+    QML_UNCREATABLE("Read it from ZaloClient.conversationActions.bulkState")
 };
 
 struct ShortcutKeysViewForeign {
@@ -102,12 +104,6 @@ struct BankQrViewForeign {
     QML_NAMED_ELEMENT(BankQrView)
 };
 
-struct BankHintsViewForeign {
-    Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::BankHintsView)
-    QML_NAMED_ELEMENT(BankHintsView)
-};
-
 struct BankAccountDraftForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::BankAccountDraft)
@@ -118,13 +114,6 @@ struct BankSearchViewForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::BankSearchView)
     QML_NAMED_ELEMENT(BankSearchView)
-};
-
-struct BankHintViewForeign {
-    Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::BankHintView)
-    QML_NAMED_ELEMENT(BankHintView)
-    QML_UNCREATABLE("Read it from BankHintsView.first")
 };
 
 struct BankRowViewForeign {
@@ -174,6 +163,12 @@ struct BusinessAutoReplyViewForeign {
     QML_FOREIGN(Zalos::Core::Views::BusinessAutoReplyView)
     QML_NAMED_ELEMENT(BusinessAutoReplyView)
     QML_UNCREATABLE("Read it from ZaloClient.business.autoReplies")
+};
+
+struct BusinessAutoReplyDraftForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::BusinessAutoReplyDraft)
+    QML_NAMED_ELEMENT(BusinessAutoReplyDraft)
 };
 
 struct SidebarSearchControllerForeign {
@@ -512,6 +507,18 @@ struct ForwardTargetModelForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::ForwardTargetModel)
     QML_NAMED_ELEMENT(ForwardTargetModel)
+};
+
+struct ForwardSenderForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ForwardSender)
+    QML_NAMED_ELEMENT(ForwardSender)
+};
+
+struct ScrollRevealForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ScrollReveal)
+    QML_NAMED_ELEMENT(ScrollReveal)
 };
 
 struct GroupInviteModelForeign {

@@ -20,21 +20,6 @@ ColumnLayout {
         ? ZaloClient.translator.languageName(ZaloClient.translator.sourceOf(block.msgId), I18n.currentLanguage === "en") : ""
     readonly property string targetName: ZaloClient.translator.languageName(ZaloClient.translator.targetLanguage, I18n.currentLanguage === "en")
 
-    function noteText(): string {
-        switch (block.translationState) {
-        case "loading": return I18n.t("Đang dịch…", "Translating…");
-        case "done": return block.sourceName !== ""
-                ? I18n.t("Dịch từ " + block.sourceName + " · Google", "Translated from " + block.sourceName + " · Google")
-                : I18n.t("Dịch bởi Google", "Translated by Google");
-        case "same": return I18n.t("Tin này đã là " + block.targetName, "This message is already in " + block.targetName);
-        case "nothing": return I18n.t("Tin này không có gì để dịch", "Nothing to translate in this message");
-        case "toolong": return I18n.t("Tin này quá dài để dịch", "This message is too long to translate");
-        case "limited": return I18n.t("Google đang giới hạn lượt dịch, vui lòng thử lại sau", "Google is limiting translations, please try again later");
-        case "offline": return I18n.t("Chưa dịch được, vui lòng kiểm tra kết nối mạng", "Couldn't translate, please check your connection");
-        default: return I18n.t("Chưa dịch được", "Couldn't translate");
-        }
-    }
-
     spacing: Theme.dp(4)
 
     ZDivider {}
@@ -53,7 +38,8 @@ ColumnLayout {
         objectName: "translationNote"
         Layout.fillWidth: true
         Layout.maximumWidth: block.maxWidth
-        text: block.noteText()
+        text: ZaloClient.translator.noteText(block.translationState, block.sourceName, block.targetName,
+                                             I18n.currentLanguage === "en")
         wrapMode: Text.Wrap
         font.pixelSize: Theme.fontSmall
         color: ThemeManager.secondaryTextColor

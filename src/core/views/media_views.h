@@ -10,6 +10,7 @@
 #include <QList>
 #include <QObject>
 #include <QQmlListProperty>
+#include <QQuickItem>
 #include <QString>
 #include <QStringList>
 #include <QVariant>
@@ -170,6 +171,8 @@ class ImageViewerState : public QObject {
     Q_PROPERTY(qreal angle READ angle NOTIFY angleChanged FINAL)
     Q_PROPERTY(bool fullResDecode READ fullResDecode NOTIFY fullResDecodeChanged FINAL)
     Q_PROPERTY(bool annotating READ annotating WRITE setAnnotating NOTIFY annotatingChanged FINAL)
+    Q_PROPERTY(bool videoFetching READ videoFetching NOTIFY videoFetchChanged FINAL)
+    Q_PROPERTY(bool videoFetchError READ videoFetchError NOTIFY videoFetchChanged FINAL)
 
 public:
     static constexpr qint64 kSwipeStepMs = 250;
@@ -200,7 +203,14 @@ public:
     bool fullResDecode() const { return m_fullResDecode; }
     bool annotating() const { return m_annotating; }
     void setAnnotating(bool value);
+    bool videoFetching() const { return m_videoFetching; }
+    bool videoFetchError() const { return m_videoFetchError; }
 
+    Q_INVOKABLE void beginVideoFetch();
+    Q_INVOKABLE void resetVideoFetch();
+    Q_INVOKABLE QString finishVideoFetch(const QString& originalUrl, const QString& localUrl, const QString& error);
+    Q_INVOKABLE void dragCropCorner(QQuickItem* frame, const QString& corner, qreal x, qreal y,
+                                    qreal pictureX, qreal pictureY, qreal pictureWidth, qreal pictureHeight) const;
     Q_INVOKABLE int wheelStep(int angle, int pixel, int phase);
     Q_INVOKABLE void setZoom(qreal value);
     Q_INVOKABLE void zoomBy(qreal factor);
@@ -240,6 +250,7 @@ signals:
     void angleChanged();
     void fullResDecodeChanged();
     void annotatingChanged();
+    void videoFetchChanged();
     void viewResetRequested();
     void drawingReady(const QString& filePath);
 
@@ -257,6 +268,7 @@ private:
     void setCurrentIsVideo(bool value);
     void setCurrentIsAnimated(bool value);
     void setFullResDecode(bool value);
+    void setVideoFetch(bool fetching, bool failed);
 
     ImageViewerEntries* m_entries;
     WheelSteps m_wheel{kSwipeStepMs};
@@ -279,6 +291,8 @@ private:
     bool m_composing{false};
     bool m_fullResDecode{false};
     bool m_annotating{false};
+    bool m_videoFetching{false};
+    bool m_videoFetchError{false};
 };
 
 class GifGridModel : public Models::RowListModel {

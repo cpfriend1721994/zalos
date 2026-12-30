@@ -64,6 +64,17 @@ void PollBoard::create(const QString& groupId, const QString& question, const QS
         }));
 }
 
+void PollBoard::createFromDraft(const QString& groupId, const QString& question, Models::PollCreateDraft* draft) {
+    if (!draft || draft->submitting()) return;
+    const QString problem = draftError(question, draft->options());
+    if (!problem.isEmpty()) {
+        notice(problem);
+        return;
+    }
+    draft->setSubmitting(true);
+    create(groupId, question, draft->options(), draft->requestSettings(QDateTime::currentMSecsSinceEpoch()));
+}
+
 void PollBoard::openDialog(qint64 pollId, const QString& groupId, bool voters) {
     if (pollId <= 0) return;
     if (!groupId.isEmpty()) m_groups.insert(pollId, groupId);

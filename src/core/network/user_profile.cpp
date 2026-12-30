@@ -283,6 +283,14 @@ void UserProfile::setFeedBlocked(bool blocked) {
     }));
 }
 
+bool UserProfile::hasEdits(const QString& name, int gender, const QString& dob, const QString& bio) const {
+    return name != displayName() || gender != this->gender() || (!dob.isEmpty() && dob != this->dob()) || bio != this->bio();
+}
+
+void UserProfile::saveEdits(const QString& name, int gender, const QString& dob, const QString& bio) {
+    updateMyProfile(name, gender, dob.isEmpty() ? this->dob() : dob, bio);
+}
+
 void UserProfile::updateMyProfile(const QString& name, int gender, const QString& dob, const QString& bio) {
     if (name.trimmed().isEmpty()) {
         notice(t("Tên hiển thị không được để trống", "Display name cannot be empty"));

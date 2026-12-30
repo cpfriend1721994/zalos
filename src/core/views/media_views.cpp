@@ -10,6 +10,9 @@ namespace Zalos::Core::Views {
 
 namespace {
 
+constexpr qreal kCropAspect = 1.5;
+constexpr qreal kMinCropWidth = 40.0;
+
 int intOr(const QVariantMap& map, const QString& key, int fallback) {
     const QVariant value = map.value(key);
     if (!truthy(value)) return fallback;
@@ -213,6 +216,46 @@ void ImageViewerState::setFullResDecode(bool value) {
     if (m_fullResDecode == value) return;
     m_fullResDecode = value;
     emit fullResDecodeChanged();
+}
+
+void ImageViewerState::setVideoFetch(bool fetching, bool failed) {
+    if (m_videoFetching == fetching && m_videoFetchError == failed) return;
+    m_videoFetching = fetching;
+    m_videoFetchError = failed;
+    emit videoFetchChanged();
+}
+
+void ImageViewerState::beginVideoFetch() {
+    setVideoFetch(true, false);
+}
+
+void ImageViewerState::resetVideoFetch() {
+    setVideoFetch(false, false);
+}
+
+QString ImageViewerState::finishVideoFetch(const QString& originalUrl, const QString& localUrl, const QString& error) {
+    if (originalUrl != m_currentUrl) return {};
+    const bool failed = !error.isEmpty() || localUrl.isEmpty();
+    setVideoFetch(false, failed);
+    return failed ? QString() : localUrl;
+}
+
+void ImageViewerState::dragCropCorner(QQuickItem* frame, const QString& corner, qreal x, qreal y,
+                                      qreal pictureX, qreal pictureY, qreal pictureWidth, qreal pictureHeight) const {
+    if (!frame) return;
+    const bool right = corner == QLatin1String("br") || corner == QLatin1String("tr");
+    const bool bottom = corner == QLatin1String("br") || corner == QLatin1String("bl");
+    const qreal anchorX = right ? frame->x() : frame->x() + frame->width();
+    const qreal anchorY = bottom ? frame->y() : frame->y() + frame->height();
+    const qreal wanted = right ? x - anchorX : anchorX - x;
+    const qreal roomX = right ? pictureX + pictureWidth - anchorX : anchorX - pictureX;
+    const qreal roomY = bottom ? pictureY + pictureHeight - anchorY : anchorY - pictureY;
+    const qreal width = std::max(std::min({wanted, roomX, roomY * kCropAspect}), kMinCropWidth);
+    const qreal height = width / kCropAspect;
+    frame->setWidth(width);
+    frame->setHeight(height);
+    frame->setX(right ? anchorX : anchorX - width);
+    frame->setY(bottom ? anchorY : anchorY - height);
 }
 
 int ImageViewerState::wheelStep(int angle, int pixel, int phase) {

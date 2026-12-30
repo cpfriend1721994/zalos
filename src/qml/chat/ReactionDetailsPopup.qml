@@ -11,14 +11,10 @@ ZPopupMenu {
     required property real areaWidth
     required property real areaHeight
     property ChatReactionPill pill: null
-    property bool pinned: false
     property string closedId: ""
-    property real anchorCenter: 0
-    property real anchorTop: 0
-    property real anchorBottom: 0
     readonly property real gap: Theme.dp(6)
-    readonly property real roomAbove: reactionPopup.anchorTop - reactionPopup.gap - Theme.dp(8)
-    readonly property real roomBelow: reactionPopup.areaHeight - reactionPopup.anchorBottom - reactionPopup.gap - Theme.dp(8)
+    readonly property real roomAbove: reactionPopup.view.anchorTop - reactionPopup.gap - Theme.dp(8)
+    readonly property real roomBelow: reactionPopup.areaHeight - reactionPopup.view.anchorBottom - reactionPopup.gap - Theme.dp(8)
     readonly property bool below: reactionPopup.roomAbove < Theme.dp(160) && reactionPopup.roomBelow > reactionPopup.roomAbove
     readonly property real listLimit: Math.max(Theme.dp(46), Math.min(Theme.dp(240), (reactionPopup.below ? reactionPopup.roomBelow : reactionPopup.roomAbove)
                                                                       - reactionTabs.implicitHeight - reactionContent.spacing
@@ -26,14 +22,11 @@ ZPopupMenu {
     signal tabSelected(string emoji)
 
     function openAt(target: ChatReactionPill, center: real, top: real, bottom: real): void {
-        if (InputActivity.touchActive && reactionPopup.closedId === reactionPopup.messageId
-                && TextUtils.nowMs() - reactionPopup.hiddenAt < 300) return;
+        if (InputActivity.touchActive
+                && reactionPopup.view.justClosed(reactionPopup.messageId, reactionPopup.closedId, reactionPopup.hiddenAt)) return;
         if (reactionPopup.pill !== null && reactionPopup.pill !== target) reactionPopup.pill.detailsOpen = false;
         reactionPopup.pill = target;
-        reactionPopup.pinned = InputActivity.touchActive || target === null || !target.hovered;
-        reactionPopup.anchorCenter = center;
-        reactionPopup.anchorTop = top;
-        reactionPopup.anchorBottom = bottom;
+        reactionPopup.view.placeAt(InputActivity.touchActive, target !== null && target.hovered, center, top, bottom);
         reactionPopup.open();
         if (target !== null) target.detailsOpen = true;
     }
@@ -45,9 +38,9 @@ ZPopupMenu {
     maxMenuWidth: reactionPopup.minMenuWidth
     cornerRadius: Theme.dp(16)
     x: Math.round(Math.max(Theme.dp(8), Math.min(reactionPopup.areaWidth - reactionPopup.width - Theme.dp(8),
-                                                 reactionPopup.anchorCenter - reactionPopup.width / 2)))
-    y: Math.round(reactionPopup.below ? reactionPopup.anchorBottom + reactionPopup.gap
-                                      : reactionPopup.anchorTop - reactionPopup.height - reactionPopup.gap)
+                                                 reactionPopup.view.anchorCenter - reactionPopup.width / 2)))
+    y: Math.round(reactionPopup.below ? reactionPopup.view.anchorBottom + reactionPopup.gap
+                                      : reactionPopup.view.anchorTop - reactionPopup.height - reactionPopup.gap)
     onPillChanged: if (reactionPopup.pill === null) reactionPopup.close()
     onClosed: {
         reactionPopup.closedId = reactionPopup.messageId;
@@ -62,7 +55,7 @@ ZPopupMenu {
     }
     Timer {
         interval: 250
-        running: reactionPopup.opened && !reactionPopup.pinned && !popupHover.hovered
+        running: reactionPopup.opened && !reactionPopup.view.pinned && !popupHover.hovered
                  && reactionPopup.pill !== null && !reactionPopup.pill.hovered
         onTriggered: reactionPopup.close()
     }

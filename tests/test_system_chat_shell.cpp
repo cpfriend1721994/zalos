@@ -21,6 +21,15 @@
 #include "core/network/zalo_api_client.h"
 #include "paint/avatar_item.h"
 #include "core/network/message_copy_format.h"
+#include "core/network/bank_directory.h"
+#include "core/network/message_translator.h"
+#include "core/network/pin_board.h"
+#include "core/network/voice_transcriber.h"
+#include "core/platform/popup_placement.h"
+#include "core/views/chat_composer_views.h"
+#include "core/views/chat_controller_views.h"
+#include "core/views/chat_reaction_views.h"
+#include "core/views/chat_scroll_views.h"
 
 class TestSystemChatShell : public QObject {
     Q_OBJECT
@@ -106,6 +115,240 @@ private slots:
         QCOMPARE(picker.fileMode(), FilePicker::OpenFile);
         QVERIFY(picker.selectedFile().isEmpty());
         QVERIFY(!picker.busy());
+    }
+
+    void testSwitchingChatsKeepsDraftAndAttachments() {
+        const QString first = QStringLiteral("u-switch-a");
+        const QString second = QStringLiteral("u-switch-b");
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-switch-me"));
+        selectConversationSettled(client, first, QStringLiteral("Fixture A"), QString());
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        QQmlComponent component(&engine);
+        component.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("ChatArea"));
+        QVERIFY2(component.isReady(), qPrintable(component.errorString()));
+        const std::unique_ptr<QObject> chat(component.create());
+        QVERIFY(chat != nullptr);
+        auto* input = chat->findChild<QObject*>(QStringLiteral("msgInput"));
+        auto* composer = chat->findChild<QObject*>(QStringLiteral("composerBox"));
+        QVERIFY(input != nullptr && composer != nullptr);
+        QCOMPARE(chat->property("draftConvId").toString(), first);
+
+        emit client.clipboardAttachmentsReady(QVariantList{QVariantMap{{QStringLiteral("url"), QStringLiteral("file:///synthetic/a.png")},
+                                                                       {QStringLiteral("name"), QStringLiteral("a.png")}}});
+        QVERIFY(composer->property("hasDraft").toBool());
+        chat->setProperty("showInChatSearch", true);
+
+        selectConversationSettled(client, second, QStringLiteral("Fixture B"), QString());
+        QTRY_COMPARE(chat->property("draftConvId").toString(), second);
+        QVERIFY(!chat->property("showInChatSearch").toBool());
+        QCOMPARE(input->property("text").toString(), QString());
+        QVERIFY(!composer->property("hasDraft").toBool());
+        QVERIFY(!composer->property("loadingDraft").toBool());
+        input->setProperty("text", QStringLiteral("Fixture unsent"));
+
+        selectConversationSettled(client, first, QStringLiteral("Fixture A"), QString());
+        QTRY_COMPARE(chat->property("draftConvId").toString(), first);
+        QCOMPARE(client.draftFor(second), QStringLiteral("Fixture unsent"));
+        QCOMPARE(input->property("text").toString(), QString());
+        QVERIFY(composer->property("hasDraft").toBool());
+
+        selectConversationSettled(client, second, QStringLiteral("Fixture B"), QString());
+        QTRY_COMPARE(chat->property("draftConvId").toString(), second);
+        QCOMPARE(input->property("text").toString(), QStringLiteral("Fixture unsent"));
+        QCOMPARE(input->property("cursorPosition").toInt(), 14);
+    }
+
+    void testOpenConversationOrdersScrollAndDate() {
+        Zalos::Core::Views::ChatScrollPolicy policy;
+        QStringList steps;
+        using Policy = Zalos::Core::Views::ChatScrollPolicy;
+        connect(&policy, &Policy::followEndRequested, this, [&steps](bool deferred) {
+            steps << (deferred ? QStringLiteral("follow") : QStringLiteral("follow now"));
+        });
+        connect(&policy, &Policy::dateRefreshRequested, this, [&steps]() { steps << QStringLiteral("date"); });
+        connect(&policy, &Policy::rowScrollRequested, this, [&steps](int row) { steps << QStringLiteral("row %1").arg(row); });
+        QVERIFY(policy.settled());
+        policy.openConversation(0);
+        QCOMPARE(steps, QStringList({QStringLiteral("date"), QStringLiteral("row 0")}));
+        QVERIFY(!policy.stickToBottom());
+        QVERIFY(!policy.settled());
+        steps.clear();
+        policy.openConversation(-1);
+        QCOMPARE(steps, QStringList({QStringLiteral("follow"), QStringLiteral("date")}));
+        QVERIFY(policy.stickToBottom());
+        QTRY_VERIFY(policy.settled());
+    }
+
+    void testFloatingDateFollowsTopRow() {
+        Zalos::Core::Views::ChatScrollPolicy policy;
+        const QString day = QStringLiteral("Fixture day");
+        QVERIFY(!policy.showDate(100, QString(), false));
+        QVERIFY(!policy.dateShown());
+        QVERIFY(policy.showDate(100, day, false));
+        QVERIFY(policy.dateShown());
+        QCOMPARE(policy.dateLabel(), day);
+        QVERIFY(policy.showDate(100, QStringLiteral("Fixture ignored"), true));
+        QVERIFY(!policy.dateShown());
+        QCOMPARE(policy.dateLabel(), day);
+        QVERIFY(policy.showDate(100, day, false));
+        QVERIFY(!policy.showDate(200, QString(), true));
+        QVERIFY(policy.dateShown());
+        QVERIFY(policy.wantsDate(49, 3));
+        QVERIFY(policy.dateShown());
+        QVERIFY(!policy.wantsDate(48, 3));
+        QVERIFY(!policy.dateShown());
+        QVERIFY(policy.showDate(100, day, false));
+        QVERIFY(!policy.wantsDate(49, 0));
+        QVERIFY(!policy.dateShown());
+        policy.openConversation(-1);
+        QVERIFY(policy.showDate(100, QStringLiteral("Fixture other"), false));
+        QCOMPARE(policy.dateLabel(), QStringLiteral("Fixture other"));
+    }
+
+    void testReplyStepRevealsRowOrEnd() {
+        using Zalos::Core::Views::ChatRevealFlow;
+        MessageModel model;
+        MessageItem item;
+        item.id = QStringLiteral("7001");
+        item.ts = QDateTime::currentMSecsSinceEpoch();
+        item.text = QStringLiteral("Fixture");
+        model.loadConversation(QStringLiteral("u-step"));
+        model.mergeMessages(QStringLiteral("u-step"), {item});
+        ChatRevealFlow flow;
+        flow.setModel(&model);
+        QSignalSpy shown(&flow, &ChatRevealFlow::shown);
+        QSignalSpy atEnd(&flow, &ChatRevealFlow::endRequested);
+        flow.showReply(item.id, -1);
+        QCOMPARE(shown.count(), 1);
+        QCOMPARE(shown.at(0), (QVariantList{0, item.id, int(ChatRevealFlow::None), int(ChatRevealFlow::Stay)}));
+        flow.showReply(QStringLiteral("7999"), 1);
+        flow.showReply(QString(), -1);
+        QCOMPARE(shown.count(), 1);
+        QCOMPARE(atEnd.count(), 0);
+        flow.showReply(QString(), 1);
+        QCOMPARE(atEnd.count(), 1);
+    }
+
+    void testComposerBankHintAndEmojiSpacing() {
+        BankDirectory directory;
+        Zalos::Core::Views::ChatComposerView view;
+        view.setBankDirectory(&directory);
+        QSignalSpy changed(&view, &Zalos::Core::Views::ChatComposerView::bankHintChanged);
+        view.readBankHint(QStringLiteral("Vietcombank 12345"));
+        QCOMPARE(changed.count(), 0);
+        const QString text = QStringLiteral("Vietcombank 0123456789012 NGUYEN VAN A");
+        view.readBankHint(text);
+        QCOMPARE(changed.count(), 1);
+        QCOMPARE(view.bankHintBin(), 970436);
+        QCOMPARE(view.bankHintNumber(), QStringLiteral("0123456789012"));
+        QCOMPARE(view.bankHintHolder(), QStringLiteral("NGUYEN VAN A"));
+        view.readBankHint(text);
+        QCOMPARE(changed.count(), 1);
+        view.readBankHint(QString());
+        QCOMPARE(changed.count(), 2);
+        QCOMPARE(view.bankHintNumber(), QString());
+
+        const QString smile = QString::fromUtf8("🙂");
+        const QString token = QStringLiteral(":-)");
+        const QString letter = QStringLiteral("a");
+        const QString blank = QStringLiteral(" ");
+        QCOMPARE(view.spacedEmoji(smile, letter, letter), smile);
+        QCOMPARE(view.spacedEmoji(token, QString(), QString()), QStringLiteral(":-) "));
+        QCOMPARE(view.spacedEmoji(token, letter, letter), QStringLiteral(" :-) "));
+        QCOMPARE(view.spacedEmoji(token, blank, blank), token);
+    }
+
+    void testChatNoteTextsInBothLanguages() {
+        ZaloClient client;
+        const auto* voice = client.voiceTranscriber();
+        const QString error = QStringLiteral("Fixture error");
+        QCOMPARE(voice->noteText(QStringLiteral("done"), false, QString(), true), QStringLiteral("Converted to text by Zalo"));
+        QCOMPARE(voice->noteText(QStringLiteral("done"), true, QString(), false), QStringLiteral("Zalo chỉ trả về một phần nội dung"));
+        QCOMPARE(voice->noteText(QStringLiteral("failed"), false, error, false),
+                 QStringLiteral("Không thể chuyển tin nhắn thoại thành văn bản: Fixture error"));
+        QCOMPARE(voice->noteText(QStringLiteral("failed"), false, QString(), true), QStringLiteral("Can't convert voice message to text"));
+        const auto* translator = client.translator();
+        const QString language = QStringLiteral("Fixture");
+        QCOMPARE(translator->noteText(QStringLiteral("done"), language, QString(), true), QStringLiteral("Translated from Fixture · Google"));
+        QCOMPARE(translator->noteText(QStringLiteral("done"), QString(), QString(), false), QStringLiteral("Dịch bởi Google"));
+        QCOMPARE(translator->noteText(QStringLiteral("same"), QString(), language, false), QStringLiteral("Tin này đã là Fixture"));
+        QCOMPARE(translator->noteText(QStringLiteral("failed"), QString(), QString(), true), QStringLiteral("Couldn't translate"));
+        const auto* pins = client.pins();
+        QCOMPARE(pins->topicText(language, 32, false), QStringLiteral("[Hình ảnh] Fixture"));
+        QCOMPARE(pins->topicText(QString(), 32, true), QStringLiteral("[Photo]"));
+        QCOMPARE(pins->topicText(language, 1, true), language);
+        QCOMPARE(pins->topicText(QString(), 1, false), QStringLiteral("[Tin nhắn]"));
+    }
+
+    void testChatMenuPlacement() {
+        const PopupPlacement placement;
+        QQuickItem area;
+        area.setSize(QSizeF(300, 500));
+        QQuickItem anchor(&area);
+        anchor.setSize(QSizeF(30, 20));
+        anchor.setPosition(QPointF(280, 400));
+        QCOMPARE(placement.aboveLeft(&anchor, &area, 100, 300, 4), 180.0);
+        QCOMPARE(placement.aboveTop(&anchor, &area, 150, 4), 246.0);
+        anchor.setPosition(QPointF(2, 50));
+        QCOMPARE(placement.aboveLeft(&anchor, &area, 100, 300, 4), 8.0);
+        QCOMPARE(placement.aboveTop(&anchor, &area, 150, 4), 8.0);
+        anchor.setPosition(QPointF(200, 100));
+        QQuickItem menu(&area);
+        menu.setSize(QSizeF(120, 80));
+        placement.placeUnderCorner(&menu, &anchor, &area, 4);
+        QCOMPARE(menu.position(), QPointF(110, 124));
+    }
+
+    void testReactionDetailsPlacement() {
+        Zalos::Core::Views::ReactionDetailView view;
+        const QString id = QStringLiteral("7101");
+        const double now = double(QDateTime::currentMSecsSinceEpoch());
+        QVERIFY(view.justClosed(id, id, now));
+        QVERIFY(!view.justClosed(id, id, now - 1000));
+        QVERIFY(!view.justClosed(id, QString(), now));
+        view.placeAt(false, true, 10, 20, 30);
+        QVERIFY(!view.pinned());
+        QCOMPARE(view.anchorCenter(), 10.0);
+        QCOMPARE(view.anchorTop(), 20.0);
+        QCOMPARE(view.anchorBottom(), 30.0);
+        view.placeAt(false, false, 10, 20, 30);
+        QVERIFY(view.pinned());
+        view.placeAt(true, true, 10, 20, 30);
+        QVERIFY(view.pinned());
+    }
+
+    void testSaveConversationInfoSendsOnlyChanges() {
+        ZaloClient client;
+        ConversationItem group;
+        group.id = QStringLiteral("g-info");
+        group.name = QStringLiteral("Fixture Group");
+        group.isGroup = true;
+        client.conversationModel()->upsertConversation(group);
+        auto* controller = client.chatController();
+        const QString about = QStringLiteral("Fixture about");
+        const QString photo = QStringLiteral("/synthetic/group.png");
+
+        selectConversationSettled(client, QStringLiteral("u-info"), QStringLiteral("Fixture Peer"), QString());
+        QVERIFY(!client.currentConversationIsGroup());
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        controller->saveConversationInfo(QStringLiteral(" Fixture Peer "), about, QString(), photo);
+        QCOMPARE(notices.count(), 0);
+        controller->saveConversationInfo(QStringLiteral("Fixture Alias"), about, QString(), photo);
+        QCOMPARE(notices.count(), 1);
+
+        selectConversationSettled(client, group.id, group.name, QString());
+        QVERIFY(client.currentConversationIsGroup());
+        notices.clear();
+        controller->saveConversationInfo(QStringLiteral("  "), about + QLatin1Char(' '), about, QString());
+        QCOMPARE(notices.count(), 0);
+        controller->saveConversationInfo(QStringLiteral("Fixture Renamed"), QString(), about, photo);
+        QCOMPARE(notices.count(), 3);
     }
 
     void testAuthenticUserAccountSessionAndResponsiveLayout() {

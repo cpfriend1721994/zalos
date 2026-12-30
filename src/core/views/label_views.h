@@ -78,27 +78,43 @@ private:
 
 class ConversationMenuState : public QObject {
     Q_OBJECT
+    Q_PROPERTY(QString convId READ convId NOTIFY changed FINAL)
     Q_PROPERTY(bool pinned READ pinned NOTIFY changed FINAL)
     Q_PROPERTY(bool muted READ muted NOTIFY changed FINAL)
     Q_PROPERTY(bool unread READ unread NOTIFY changed FINAL)
+    Q_PROPERTY(bool marked READ marked NOTIFY changed FINAL)
+    Q_PROPERTY(bool revealed READ revealed NOTIFY changed FINAL)
+    Q_PROPERTY(bool selectable READ selectable NOTIFY changed FINAL)
     Q_PROPERTY(int labelId READ labelId NOTIFY changed FINAL)
 
 public:
+    struct Snapshot {
+        QString convId;
+        bool pinned{false};
+        bool muted{false};
+        bool unread{false};
+        bool marked{false};
+        bool revealed{false};
+        bool selectable{false};
+        int labelId{0};
+    };
+
     explicit ConversationMenuState(QObject* parent = nullptr);
-    void apply(const QVariantMap& map);
-    bool pinned() const { return m_pinned; }
-    bool muted() const { return m_muted; }
-    bool unread() const { return m_unread; }
-    int labelId() const { return m_labelId; }
+    void apply(const Snapshot& snapshot);
+    QString convId() const { return m_state.convId; }
+    bool pinned() const { return m_state.pinned; }
+    bool muted() const { return m_state.muted; }
+    bool unread() const { return m_state.unread; }
+    bool marked() const { return m_state.marked; }
+    bool revealed() const { return m_state.revealed; }
+    bool selectable() const { return m_state.selectable; }
+    int labelId() const { return m_state.labelId; }
 
 signals:
     void changed();
 
 private:
-    bool m_pinned{false};
-    bool m_muted{false};
-    bool m_unread{false};
-    int m_labelId{0};
+    Snapshot m_state;
 };
 
 class ConversationBulkState : public QObject {

@@ -18,6 +18,14 @@
 #include "core/models/cloud_items_model.h"
 #include "core/platform/input_activity.h"
 #include "core/views/notification_center_views.h"
+#include "core/network/media_saver.h"
+#include "core/platform/screenshot_service.h"
+#include "core/platform/text_utils.h"
+#include "core/platform/ui_state.h"
+#include "core/views/annotation_canvas_item.h"
+#include "core/views/hidden_pin_flow.h"
+#include "core/views/media_views.h"
+#include "core/views/ui_actions.h"
 #include "paint/conversation_row_item.h"
 #include "paint/tile_row_item.h"
 #include "paint/layer_tab_item.h"
@@ -25,6 +33,12 @@
 #include "paint/z_scroll.h"
 
 namespace AppSettings = Zalos::Core::AppSettings;
+
+static void clearHiddenPinAttempts() {
+    AppSettings::Scope settings;
+    settings.remove(QStringLiteral("security/hiddenPinFailures"));
+    settings.remove(QStringLiteral("security/hiddenPinBlockedUntil"));
+}
 
 class TestSystemChatSidebar : public QObject {
     Q_OBJECT
@@ -235,12 +249,7 @@ private slots:
     }
 
     void testHiddenPinAttemptsAreThrottled() {
-        const auto clearPersisted = []() {
-            AppSettings::Scope settings;
-            settings.remove(QStringLiteral("security/hiddenPinFailures"));
-            settings.remove(QStringLiteral("security/hiddenPinBlockedUntil"));
-        };
-        clearPersisted();
+        clearHiddenPinAttempts();
         HiddenChats chats(nullptr);
         chats.applyRemotePin(HiddenChats::pinDigest("2468"));
         for (const char* partial : {"1", "12", "123"}) QVERIFY(!chats.revealForQuery(partial));
@@ -269,7 +278,220 @@ private slots:
         QVERIFY(expired.revealForQuery(QStringLiteral("2468")));
         AppSettings::Scope settings;
         QVERIFY(!settings.contains(QStringLiteral("security/hiddenPinFailures")));
-        clearPersisted();
+        clearHiddenPinAttempts();
+    }
+
+    void testHiddenPinFlowSteps() {
+        using Zalos::Core::Views::HiddenPinFlow;
+        clearHiddenPinAttempts();
+        ZaloClient client;
+        HiddenChats* chats = client.hiddenChats();
+        client.setHiddenPinHashForTesting(HiddenChats::pinDigest("2468"));
+        HiddenPinFlow flow;
+        flow.setEnglish(true);
+        flow.setActive(true);
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        QSignalSpy closed(&flow, &HiddenPinFlow::closeRequested);
+        QSignalSpy rejected(&flow, &HiddenPinFlow::rejected);
+        const auto start = [&flow](const char* name, bool bypass = false) {
+            return flow.start(QString::fromLatin1(name), QStringLiteral("u-pin"), QStringLiteral("Fixture Pin"), bypass);
+        };
+        const auto submitPending = [&flow](const char* pin) {
+            flow.setActive(false);
+            flow.submit(QString::fromLatin1(pin));
+            flow.setActive(true);
+        };
+
+        QVERIFY(!start("other"));
+        QCOMPARE(flow.step(), HiddenPinFlow::NoStep);
+        QVERIFY(start("hide"));
+        QCOMPARE(flow.step(), HiddenPinFlow::HideStep);
+        QVERIFY(flow.pinStep());
+        flow.submit(QStringLiteral("2468"));
+        QVERIFY(!flow.busy());
+        QCOMPARE(rejected.count(), 1);
+        QCOMPARE(flow.error(), QStringLiteral("Couldn't hide the conversation. Please try again."));
+
+        submitPending("2468");
+        QVERIFY(flow.busy());
+        QVERIFY(flow.error().isEmpty());
+        emit chats->opFinished(QStringLiteral("unhide"), true);
+        QVERIFY(flow.busy());
+        emit chats->opFinished(QStringLiteral("hide"), true);
+        QVERIFY(!flow.busy());
+        QCOMPARE(closed.count(), 1);
+        QCOMPARE(notices.last().first().toString(), QStringLiteral("\"Fixture Pin\" is now hidden"));
+
+        QVERIFY(start("open"));
+        flow.submit(QStringLiteral("2468"));
+        QCOMPARE(closed.count(), 2);
+        QCOMPARE(chats->unlockedId(), QStringLiteral("u-pin"));
+
+        QVERIFY(start("unhide", true));
+        QCOMPARE(flow.step(), HiddenPinFlow::ConfirmUnhideStep);
+        QVERIFY(!flow.pinStep());
+        QCOMPARE(flow.body(), QStringLiteral("Show the conversation Fixture Pin again?"));
+
+        QVERIFY(start("setPin"));
+        for (int i = 0; i < 6; ++i) {
+            flow.submit(QStringLiteral("1111"));
+            QCOMPARE(flow.step(), HiddenPinFlow::ConfirmPinStep);
+            flow.submit(QStringLiteral("2222"));
+            QCOMPARE(flow.step(), HiddenPinFlow::SetPinStep);
+            QCOMPARE(flow.error(), QStringLiteral("Wrong PIN. Please try again."));
+        }
+        QCOMPARE(chats->retryAfterSeconds(), 0);
+        flow.submit(QStringLiteral("1111"));
+        flow.submit(QStringLiteral("1111"));
+        QVERIFY(!flow.busy());
+        QCOMPARE(flow.step(), HiddenPinFlow::SetPinStep);
+
+        QVERIFY(start("changePin"));
+        flow.submit(QStringLiteral("2468"));
+        QCOMPARE(flow.step(), HiddenPinFlow::NewPinStep);
+        flow.submit(QStringLiteral("1357"));
+        QCOMPARE(flow.step(), HiddenPinFlow::ConfirmNewPinStep);
+        submitPending("1357");
+        emit chats->opFinished(QStringLiteral("pin"), true);
+        QCOMPARE(closed.count(), 3);
+        QCOMPARE(notices.last().first().toString(), QStringLiteral("PIN changed"));
+
+        QVERIFY(start("open"));
+        for (const char* wrong : {"0001", "0002", "0003", "0004"}) {
+            flow.submit(QString::fromLatin1(wrong));
+            QCOMPARE(flow.error(), QStringLiteral("Wrong PIN. Please try again."));
+        }
+        QCOMPARE(chats->retryAfterSeconds(), 0);
+        flow.submit(QStringLiteral("0005"));
+        QVERIFY(chats->retryAfterSeconds() > 0);
+        QVERIFY(flow.error().startsWith(QStringLiteral("Too many wrong attempts.")));
+        flow.submit(QStringLiteral("2468"));
+        QVERIFY(flow.error().startsWith(QStringLiteral("Too many wrong attempts.")));
+        QCOMPARE(closed.count(), 3);
+
+        client.setHiddenPinHashForTesting(QString());
+        QVERIFY(start("hide"));
+        QCOMPARE(flow.step(), HiddenPinFlow::IntroStep);
+        QVERIFY(flow.error().isEmpty());
+        flow.choosePin();
+        flow.submit(QStringLiteral("1111"));
+        submitPending("1111");
+        emit chats->opFinished(QStringLiteral("pin"), true);
+        QVERIFY(flow.busy());
+        emit chats->opFinished(QStringLiteral("hide"), true);
+        QVERIFY(!flow.busy());
+        QCOMPARE(flow.step(), HiddenPinFlow::HiddenStep);
+        QVERIFY(flow.body().contains(QStringLiteral("Fixture Pin")));
+        QSignalSpy texts(&flow, &HiddenPinFlow::textChanged);
+        flow.setEnglish(false);
+        QCOMPARE(texts.count(), 1);
+        QCOMPARE(flow.title(), QStringLiteral("Ẩn trò chuyện thành công"));
+        clearHiddenPinAttempts();
+    }
+
+    void testUiActions() {
+        ZaloClient client;
+        const Zalos::Core::Views::UiActions actions;
+        QCOMPARE(actions.sliderValue(50, 100, 0, 10, 0, 0), 5.0);
+        QCOMPARE(actions.sliderValue(54, 100, 0, 10, 2, 0), 6.0);
+        QCOMPARE(actions.sliderValue(-10, 100, 1, 10, 0, 5), 1.0);
+        QCOMPARE(actions.sliderValue(500, 100, 1, 10, 0, 5), 10.0);
+        QCOMPARE(actions.sliderValue(50, 0, 0, 10, 0, 3), 3.0);
+        QCOMPARE(actions.sliderValue(50, 100, 10, 10, 0, 3), 3.0);
+
+        QCOMPARE(actions.welcomeButtonText(4, 0, true, true), QStringLiteral("Turn off anti-peeking"));
+        QCOMPARE(actions.welcomeButtonText(4, 0, false, false), QStringLiteral("Bật chống nhìn trộm"));
+        QCOMPARE(actions.welcomeButtonIcon(4, 2), QStringLiteral("shield"));
+        QVERIFY(actions.welcomeButtonText(0, 1, false, true).isEmpty());
+        QVERIFY(actions.welcomeButtonText(6, 0, false, true).isEmpty());
+        actions.runWelcomeButton(1, 1);
+        QVERIFY(client.ui()->showSettingsModal());
+        QCOMPARE(client.ui()->settingsInitialTab(), QStringLiteral("data"));
+        QCOMPARE(client.ui()->settingsInitialSection(), QStringLiteral("autosave"));
+        client.ui()->closeSettings();
+        const bool peeking = client.settings()->antiPeeking();
+        actions.runWelcomeButton(4, 0);
+        QCOMPARE(client.settings()->antiPeeking(), !peeking);
+        actions.runWelcomeButton(4, 0);
+        QCOMPARE(client.settings()->antiPeeking(), peeking);
+        actions.runWelcomeButton(5, 0);
+        QVERIFY(client.ui()->showShortcutsHelp());
+        client.ui()->setShowShortcutsHelp(false);
+
+        QQmlEngine engine;
+        for (const char* type : {"TextInput", "TextEdit"}) {
+            QQmlComponent component(&engine);
+            component.setData(QByteArray("import QtQuick\n") + type + " { text: \"alpha beta\" }", QUrl());
+            const std::unique_ptr<QObject> object(component.create());
+            auto* input = qobject_cast<QQuickItem*>(object.get());
+            QVERIFY2(input != nullptr, qPrintable(component.errorString()));
+            actions.editText(input, QStringLiteral("delete"), 0, 6);
+            QCOMPARE(input->property("text").toString(), QStringLiteral("beta"));
+            actions.editText(input, QStringLiteral("selectAll"), 0, 0);
+            QCOMPARE(input->property("selectedText").toString(), QStringLiteral("beta"));
+            actions.editText(input, QStringLiteral("deleteLater"), 0, 0);
+            QCOMPARE(input->property("text").toString(), QStringLiteral("beta"));
+            actions.editText(input, QStringLiteral("cut"), 0, 0);
+            QVERIFY(input->property("text").toString().isEmpty());
+            actions.editText(input, QStringLiteral("undo"), 0, 0);
+            QCOMPARE(input->property("text").toString(), QStringLiteral("beta"));
+        }
+    }
+
+    void testPictureViewerHelpers() {
+        ZaloClient client;
+        Zalos::Core::Views::ImageViewerState viewer;
+        QQuickItem frame;
+        frame.setPosition(QPointF(100, 100));
+        frame.setSize(QSizeF(90, 60));
+        viewer.dragCropCorner(&frame, QStringLiteral("br"), 220, 0, 0, 0, 300, 300);
+        QCOMPARE(QRectF(frame.position(), frame.size()), QRectF(100, 100, 120, 80));
+        viewer.dragCropCorner(&frame, QStringLiteral("br"), 999, 0, 0, 0, 250, 300);
+        QCOMPARE(QRectF(frame.position(), frame.size()), QRectF(100, 100, 150, 100));
+        viewer.dragCropCorner(&frame, QStringLiteral("tl"), 190, 0, 0, 0, 300, 300);
+        QCOMPARE(QRectF(frame.position(), frame.size()), QRectF(190, 160, 60, 40));
+        viewer.dragCropCorner(&frame, QStringLiteral("tl"), 999, 0, 0, 0, 300, 300);
+        QCOMPARE(frame.width(), 40.0);
+        QCOMPARE(frame.x(), 210.0);
+        QCOMPARE(frame.y() + frame.height(), 200.0);
+
+        const QString url = QStringLiteral("https://example.test/clip.mp4");
+        const QString local = QStringLiteral("file:///tmp/clip.mp4");
+        viewer.show(QVariantList{QVariantMap{{QStringLiteral("url"), url}}}, 0);
+        QCOMPARE(viewer.currentUrl(), url);
+        viewer.beginVideoFetch();
+        QVERIFY(viewer.finishVideoFetch(QStringLiteral("https://example.test/other.mp4"), local, QString()).isEmpty());
+        QVERIFY(viewer.videoFetching());
+        QVERIFY(viewer.finishVideoFetch(url, QString(), QString()).isEmpty());
+        QVERIFY(!viewer.videoFetching() && viewer.videoFetchError());
+        viewer.beginVideoFetch();
+        QVERIFY(viewer.videoFetching() && !viewer.videoFetchError());
+        QCOMPARE(viewer.finishVideoFetch(url, local, QString()), local);
+        QVERIFY(!viewer.videoFetching() && !viewer.videoFetchError());
+
+        const auto* saver = client.mediaSaver();
+        const QString picture = QStringLiteral("https://example.test/photo.jpg");
+        QCOMPARE(saver->viewerSaveUrl(picture, false, false), saver->photoSaveUrl(picture));
+        QCOMPARE(saver->viewerSaveUrl(url, true, true), saver->mediaSaveUrl(url));
+        QVERIFY(saver->viewerSaveUrl(picture, true, false) != saver->photoSaveUrl(picture));
+
+        auto* shots = client.screenshot();
+        QCOMPARE(shots->hintText(QStringLiteral("pen"), QStringLiteral("window"), false, true),
+                 QStringLiteral("Drag across the image to draw freehand"));
+        QCOMPARE(shots->hintText(QStringLiteral("crop"), QStringLiteral("window_region"), false, true),
+                 QStringLiteral("Drag across the image to select a region of the Zalos window"));
+        QCOMPARE(shots->hintText(QStringLiteral("crop"), QStringLiteral("window_region"), true, false),
+                 QStringLiteral("Kéo chuột trên ảnh để cắt vùng mong muốn"));
+
+        Zalos::Core::Views::AnnotationCanvasItem canvas;
+        QVERIFY(!canvas.copyEdited(picture, false, QStringLiteral("unused.png"), 0.0));
+        canvas.setScreenshot(shots);
+        QVERIFY(canvas.copyEdited(picture, false, QStringLiteral("unused.png"), 0.0));
+        canvas.setScreenshot(nullptr);
+
+        const Zalos::Core::Platform::TextUtils utils;
+        QCOMPARE(utils.fileTypeColor(QStringLiteral("pdf")), QStringLiteral("#E2574C"));
+        QCOMPARE(utils.fileTypeColor(QStringLiteral("unknown")), QStringLiteral("#8A94A6"));
     }
 
     void testHiddenConversationsZaloStyle() {

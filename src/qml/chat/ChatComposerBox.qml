@@ -39,10 +39,6 @@ Rectangle {
     readonly property string redoShortcut: ZaloClient.shortcuts.primaryText("edit.redo")
 
     property bool loadingDraft: false
-    property int bankHintBin: 0
-    property string bankHintName: ""
-    property string bankHintNumber: ""
-    property string bankHintHolder: ""
 
     height: calculatedHeight
     implicitHeight: calculatedHeight
@@ -61,15 +57,12 @@ Rectangle {
     }
     FontMetrics { id: composerMetrics; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSubtitle }
 
-    BankHintsView {
-        id: bankHints
-        directory: ZaloClient.bankDirectory
-    }
-
     readonly property ChatComposerView suggestSource: ChatComposerView {
         client: ZaloClient
         groupId: ZaloClient.currentConversationId
+        bankDirectory: ZaloClient.bankDirectory
     }
+    readonly property ChatSuggestController suggestions: suggest
     ChatSuggestController {
         id: suggest
         source: composer.suggestSource
@@ -112,13 +105,9 @@ Rectangle {
 
     function insertEmoji(emoji: string): void {
         const pos = msgInput.cursorPosition;
-        let text = emoji;
-        if (composer.suggestSource.isPrintableToken(emoji)) {
-            const before = pos > 0 ? msgInput.getText(pos - 1, pos) : "";
-            const after = msgInput.getText(pos, pos + 1);
-            if (before.length > 0 && !composer.suggestSource.hasWhitespace(before)) text = " " + text;
-            if (after.length === 0 || !composer.suggestSource.hasWhitespace(after)) text = text + " ";
-        }
+        const before = pos > 0 ? msgInput.getText(pos - 1, pos) : "";
+        const after = msgInput.getText(pos, pos + 1);
+        const text = composer.suggestSource.spacedEmoji(emoji, before, after);
         msgInput.insert(pos, text);
         msgInput.forceActiveFocus();
     }
@@ -127,11 +116,9 @@ Rectangle {
         draftSaveTimer.stop();
         composer.draftConvId = ZaloClient.currentConversationId;
         composer.loadingDraft = true;
-        ZaloClient.composer.resetPreedit();
-        msgInput.text = composer.draftConvId !== "" ? ZaloClient.draftFor(composer.draftConvId) : "";
+        msgInput.text = ZaloClient.chatController.beginDraft(composer.draftConvId);
         msgInput.cursorPosition = msgInput.text.length;
-        ZaloClient.composer.clearFormatting(0, 0);
-        ZaloClient.restoreDraftMentions(composer.draftConvId);
+        ZaloClient.chatController.finishDraft(composer.draftConvId, composer.drafts.rows);
         composer.loadingDraft = false;
     }
 
@@ -150,10 +137,6 @@ Rectangle {
         if (draftSaveTimer.running && composer.draftConvId !== "") ZaloClient.saveComposerDraft(composer.draftConvId, msgInput.text);
     }
 
-    function closeSuggestions(): void {
-        suggest.close();
-    }
-
     function composedText(): string {
         return TextUtils.withPreedit(msgInput.text, msgInput.preeditText, msgInput.cursorPosition);
     }
@@ -168,24 +151,6 @@ Rectangle {
 
     function acceptSuggestion(at: int): void {
         suggest.accept(at, composer.composedText(), composer.cursorPos());
-    }
-
-    function refreshBankHint(): void {
-        const text = msgInput.text;
-        if (!composer.suggestSource.hasDigitRun(text, 6)) {
-            composer.bankHintNumber = "";
-            return;
-        }
-        bankHints.text = text;
-        if (bankHints.count === 0) {
-            composer.bankHintNumber = "";
-            return;
-        }
-        const hint = bankHints.first;
-        composer.bankHintBin = hint.bin;
-        composer.bankHintName = hint.bankName;
-        composer.bankHintHolder = hint.holderName;
-        composer.bankHintNumber = hint.accountNumber;
     }
 
     function handleSubmit(): void {
@@ -245,7 +210,7 @@ Rectangle {
 
         Loader {
             id: bankChipLoader
-            active: composer.bankHintNumber !== ""
+            active: composer.suggestSource.bankHintNumber !== ""
             visible: active
             Layout.fillWidth: true
             Layout.leftMargin: Theme.dp(12)
@@ -253,12 +218,12 @@ Rectangle {
             Layout.topMargin: Theme.dp(4)
             Layout.preferredHeight: bankChipLoader.implicitHeight
             sourceComponent: ComposerBankChips {
-                bin: composer.bankHintBin
-                bankName: composer.bankHintName
-                accountNumber: composer.bankHintNumber
-                canSend: composer.bankHintBin > 0 && ZaloClient.currentConversationId !== ""
+                bin: composer.suggestSource.bankHintBin
+                bankName: composer.suggestSource.bankHintName
+                accountNumber: composer.suggestSource.bankHintNumber
+                canSend: composer.suggestSource.bankHintBin > 0 && ZaloClient.currentConversationId !== ""
                 onSendRequested: {
-                    ZaloClient.bankCards.sendBankCard(composer.bankHintBin, composer.bankHintNumber, composer.bankHintHolder);
+                    ZaloClient.bankCards.sendBankCard(composer.suggestSource.bankHintBin, composer.suggestSource.bankHintNumber, composer.suggestSource.bankHintHolder);
                     msgInput.clear();
                 }
                 onSaveRequested: ZaloClient.ui.openBankAccounts(msgInput.text)
@@ -410,7 +375,7 @@ Rectangle {
 
                         onTextChanged: {
                             composer.updateSuggestions();
-                            composer.refreshBankHint();
+                            composer.suggestSource.readBankHint(msgInput.text);
                             if (msgInput.preeditText === "") {
                                 ZaloClient.suggestions.updateStickers(msgInput.text);
                                 ZaloClient.suggestions.updatePhoneCard(msgInput.text);

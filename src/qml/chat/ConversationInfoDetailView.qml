@@ -379,7 +379,6 @@ Item {
                 compact: true
                 itemType: "file"
                 fileExt: fileItem.ext
-                fileColor: Theme.fileTypeColor(fileItem.ext)
                 headline: fileItem.title
                 detail: fileItem.fileSizeText !== "" && fileItem.timeText !== ""
                         ? fileItem.fileSizeText + " · " + fileItem.timeText

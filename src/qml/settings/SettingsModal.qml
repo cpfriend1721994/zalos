@@ -20,7 +20,6 @@ Item {
 
     readonly property bool compact: dialogCard.width < Math.max(Theme.dp(500), navRail.naturalWidth + Theme.dp(260))
 
-    property string pendingSection: ""
 
     function openTab(index: int): void {
         const tab = tabRepeater.itemAt(index) as NavTab;
@@ -49,47 +48,30 @@ Item {
 
     function applyInitialTab(): void {
         root.openInitialTab();
-        pendingSection = ZaloClient.ui.settingsInitialSection;
-        pendingScrollY = -1;
-        scrollToPendingSection(0);
+        sectionReveal.start(ZaloClient.ui.settingsInitialSection);
+        root.scrollToPendingSection();
     }
 
     onCurrentTabChanged: settingsScroll.contentY = 0
 
-    property int pendingScrollAttempt: 0
-    property real pendingScrollY: -1
+    ScrollReveal {
+        id: sectionReveal
+    }
     Timer {
         id: pendingScrollTimer
         interval: 16
-        onTriggered: root.scrollToPendingSection(root.pendingScrollAttempt)
+        onTriggered: root.scrollToPendingSection()
     }
 
-    function scrollToPendingSection(attempt: int): void {
-        if (pendingSection === "") return;
-        const page = currentTab === "data" ? (tabLoader.item as SettingsDataTab) : null;
+    function scrollToPendingSection(): void {
+        const page = root.currentTab === "data" ? (tabLoader.item as SettingsDataTab) : null;
         const target = !page ? null
-            : (pendingSection === "backup" ? page.backupSectionItem
-               : (pendingSection === "autosave" ? page.autoSaveSectionItem : null));
-        if (!target || target.height <= 0 || target.y <= 0) {
-            if (attempt < 8) {
-                root.pendingScrollAttempt = attempt + 1;
-                pendingScrollTimer.restart();
-            }
-            return;
-        }
-        const flick = settingsScroll;
-        const pad = contentContainer.topPadding;
-        const maxY = flick.contentHeight - flick.height;
-        const y = PopupPlacement.mapY(target, contentContainer, 0, 0) - pad;
-        flick.contentY = Math.max(0, Math.min(y, maxY));
-        const settled = Math.abs(y - pendingScrollY) < 1;
-        pendingScrollY = y;
-        if ((y > maxY || !settled) && attempt < 8) {
-            root.pendingScrollAttempt = attempt + 1;
-            pendingScrollTimer.restart();
-            return;
-        }
-        pendingSection = "";
+            : (sectionReveal.section === "backup" ? page.backupSectionItem
+               : (sectionReveal.section === "autosave" ? page.autoSaveSectionItem : null));
+        const maxY = settingsScroll.contentHeight - settingsScroll.height;
+        const moved = sectionReveal.revealItem(target, contentContainer, contentContainer.topPadding, maxY);
+        if (moved) settingsScroll.contentY = sectionReveal.contentY;
+        if (sectionReveal.triesLeft > 0) pendingScrollTimer.restart();
     }
 
     function onShown(): void {
@@ -388,7 +370,9 @@ Item {
                             source: root.currentPage !== "" ? Qt.resolvedUrl(root.currentPage) : ""
                             onLoaded: {
                                 contentContainer.syncTabProps();
-                                if (root.currentTab === "data") root.scrollToPendingSection(0);
+                                if (root.currentTab !== "data") return;
+                                sectionReveal.start(sectionReveal.section);
+                                root.scrollToPendingSection();
                             }
                         }
                     }

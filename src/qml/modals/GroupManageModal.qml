@@ -42,26 +42,20 @@ Item {
 
     function close(): void { ZaloClient.groupAdmin.closeManage(); }
 
-    property int pendingFocusAttempts: 0
-    readonly property int pendingFocusLimit: 30
+    ScrollReveal {
+        id: pendingReveal
+        triesLeft: 30
+    }
     function revealPending(): void {
-        root.pendingFocusAttempts += 1;
-        const flick = scroll;
-        if (!flick) return;
-        if (flick.dragging || flick.flicking) {
-            root.pendingFocusAttempts = root.pendingFocusLimit;
-            return;
-        }
-        if (!pendingHeader.visible) return;
-        const maxY = Math.max(0, flick.contentHeight - flick.height);
-        flick.contentY = Math.min(pendingHeader.y, maxY);
-        if (root.settingsKnown && ZaloClient.groupAdmin.pendingLoaded && pendingHeader.y <= maxY)
-            root.pendingFocusAttempts = root.pendingFocusLimit;
+        const maxY = scroll.contentHeight - scroll.height;
+        const loaded = root.settingsKnown && ZaloClient.groupAdmin.pendingLoaded;
+        const moved = pendingReveal.revealHeader(pendingHeader, maxY, loaded, scroll.dragging || scroll.flicking);
+        if (moved) scroll.contentY = pendingReveal.contentY;
     }
     Timer {
         interval: 60
         repeat: true
-        running: ZaloClient.groupAdmin.manageFocus === "pending" && root.pendingFocusAttempts < root.pendingFocusLimit
+        running: ZaloClient.groupAdmin.manageFocus === "pending" && pendingReveal.triesLeft > 0
         onTriggered: root.revealPending()
     }
 

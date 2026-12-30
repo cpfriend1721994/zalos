@@ -1,7 +1,9 @@
 #pragma once
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QPointer>
+#include <QString>
 
 #include "../models/message_model.h"
 
@@ -23,6 +25,8 @@ class ChatScrollPolicy : public QObject {
     Q_PROPERTY(bool historyExhausted READ historyExhausted WRITE setHistoryExhausted FINAL)
     Q_PROPERTY(bool stickToBottom READ stickToBottom NOTIFY stickToBottomChanged FINAL)
     Q_PROPERTY(int newBelow READ newBelow NOTIFY newBelowChanged FINAL)
+    Q_PROPERTY(QString dateLabel READ dateLabel NOTIFY dateLabelChanged FINAL)
+    Q_PROPERTY(bool dateShown READ dateShown NOTIFY dateShownChanged FINAL)
 
 public:
     explicit ChatScrollPolicy(QObject* parent = nullptr);
@@ -54,6 +58,8 @@ public:
 
     bool stickToBottom() const { return m_stickToBottom; }
     int newBelow() const { return m_newBelow; }
+    QString dateLabel() const { return m_dateLabel; }
+    bool dateShown() const { return m_dateShown; }
 
     Q_INVOKABLE void beginAutoScroll();
     Q_INVOKABLE void endAutoScroll();
@@ -61,7 +67,12 @@ public:
     Q_INVOKABLE qreal endTargetY(qreal current) const;
     Q_INVOKABLE qreal scrolledY(qreal delta) const;
     Q_INVOKABLE void noteUserScroll(qreal y);
-    Q_INVOKABLE void beginConversation(bool stick);
+    void beginConversation(bool stick);
+    Q_INVOKABLE void openConversation(int scrollRow);
+    Q_INVOKABLE bool settled() const;
+    Q_INVOKABLE bool wantsDate(qreal distance, int rows);
+    Q_INVOKABLE bool showDate(double ts, const QString& label, bool separatorAtTop);
+    Q_INVOKABLE void hideDate();
     Q_INVOKABLE void beginReveal(int row);
     Q_INVOKABLE qreal revealContentY(qreal itemY, qreal itemHeight, qreal overlayTop) const;
     Q_INVOKABLE int markerScrollRow(int row);
@@ -74,6 +85,10 @@ public:
 signals:
     void stickToBottomChanged();
     void newBelowChanged();
+    void dateLabelChanged();
+    void dateShownChanged();
+    void dateRefreshRequested();
+    void rowScrollRequested(int row);
     void loadOlderRequested();
     void followEndRequested(bool deferred);
     void revealSettleRequested(int row);
@@ -86,6 +101,7 @@ private:
     qreal maxRevealY() const;
     void setStick(bool value);
     void setNewBelow(int value);
+    void setDateShown(bool value);
     void checkAtEnd();
     bool wantsOlder() const;
     void requestOlder();
@@ -113,6 +129,10 @@ private:
     int m_newBelow{0};
     int m_revealRow{-1};
     int m_revealSettles{0};
+    QElapsedTimer m_opened;
+    double m_dateTs{-1};
+    QString m_dateLabel;
+    bool m_dateShown{false};
 };
 
 class ChatRevealFlow : public QObject {
@@ -132,6 +152,7 @@ public:
 
     Q_INVOKABLE void start(int kind, const QString& msgId, const QString& cliMsgId = QString(), int after = Stay);
     Q_INVOKABLE void beginReactionWalk();
+    Q_INVOKABLE void showReply(const QString& msgId, int direction);
     Q_INVOKABLE void finish(const QString& msgId);
     void resolve(const QString& msgId, int row, const QString& rowMsgId);
 
@@ -141,6 +162,7 @@ signals:
     void shown(int row, const QString& msgId, int kind, int after);
     void missing();
     void nextReactionNeeded();
+    void endRequested();
 
 private:
     QPointer<Models::MessageModel> m_model;

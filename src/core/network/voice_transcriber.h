@@ -42,6 +42,7 @@ public:
     Q_INVOKABLE QString textOf(const QString& msgId) const;
     Q_INVOKABLE bool isPartial(const QString& msgId) const;
     Q_INVOKABLE QString errorOf(const QString& msgId) const;
+    Q_INVOKABLE QString noteText(const QString& state, bool partial, const QString& errorDetail, bool english) const;
 
     void setTimeoutsForTesting(int submitMs, int resultMs) {
         m_submitTimeoutMs = submitMs;

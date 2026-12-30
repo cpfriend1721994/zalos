@@ -1,5 +1,7 @@
 #include "models/poll_view.h"
 
+#include <array>
+
 namespace Zalos::Core::Models {
 
 namespace {
@@ -349,6 +351,27 @@ void PollCreateDraft::removeOption(int index) {
 void PollCreateDraft::reset() {
     m_options = QStringList{QString(), QString()};
     notifyChanged();
+    m_settings = {};
+    emit settingsChanged();
+    setSubmitting(false);
+}
+
+void PollCreateDraft::setSubmitting(bool submitting) {
+    if (m_submitting == submitting) return;
+    m_submitting = submitting;
+    emit submittingChanged();
+}
+
+QVariantMap PollCreateDraft::requestSettings(qint64 nowMs) const {
+    static constexpr std::array<qint64, 5> kDeadlineMs{0, 3600000, 86400000, 259200000, 604800000};
+    const int index = m_settings.deadlineIndex;
+    const qint64 span = index >= 0 && index < int(kDeadlineMs.size()) ? kDeadlineMs[size_t(index)] : 0;
+    return {{QStringLiteral("allowMultiChoices"), m_settings.multiChoice},
+            {QStringLiteral("allowAddNewOption"), m_settings.allowAddOption && !m_settings.hideResults},
+            {QStringLiteral("hideVotePreview"), m_settings.hideResults},
+            {QStringLiteral("isAnonymous"), m_settings.hideVoters},
+            {QStringLiteral("pinAct"), m_settings.pinToTop},
+            {QStringLiteral("expiredTime"), span > 0 ? nowMs + span : qint64(0)}};
 }
 
 void PollCreateDraft::notifyChanged() {

@@ -3,6 +3,7 @@
 #include "icon_item.h"
 #include "scene_paint.h"
 #include "platform/input_activity.h"
+#include "platform/text_utils.h"
 #include "platform/theme_manager.h"
 
 #include <QFontMetricsF>
@@ -78,6 +79,10 @@ QString TileRowItem::tileIcon() const {
     if (m_itemType == QLatin1String("voice")) return QStringLiteral("mic");
     if (m_itemType == QLatin1String("link") || m_itemType == QLatin1String("video") || isBank()) return m_itemType;
     return QStringLiteral("image");
+}
+
+QColor TileRowItem::fileColor() const {
+    return QColor(Platform::TextUtils().fileTypeColor(m_fileExt));
 }
 
 QString TileRowItem::tileText() const {
@@ -227,7 +232,7 @@ void TileRowItem::paintBack(QSGNode* parent, qreal dpr) const {
 void TileRowItem::paintTile(QSGNode* parent, qreal dpr) const {
     const auto* theme = ThemeManager::s_instance;
     if (isFile()) {
-        ScenePaint::addBox(parent, window(), m_parts.tile, {.fill = m_fileColor, .radius = qreal(ScenePaint::dp(m_compact ? 4 : 6))}, dpr);
+        ScenePaint::addBox(parent, window(), m_parts.tile, {.fill = fileColor(), .radius = qreal(ScenePaint::dp(m_compact ? 4 : 6))}, dpr);
         const ScenePaint::TextLine line(tileText(), tinyFont(QFont::DemiBold), m_parts.tile.width() - ScenePaint::dp(4));
         ScenePaint::addText(parent, window(), line, ScenePaint::centered(m_parts.tile, QSizeF(line.width(), line.height())), Qt::white);
         return;

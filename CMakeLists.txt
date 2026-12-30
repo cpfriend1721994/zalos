@@ -772,6 +772,14 @@ set(ZALOS_APP_SOURCES
     src/core/paint/conversation_row_item.cpp
     src/core/views/annotation_canvas_item.h
     src/core/views/annotation_canvas_item.cpp
+    src/core/views/hidden_pin_flow.h
+    src/core/views/hidden_pin_flow.cpp
+    src/core/views/ui_actions.h
+    src/core/views/ui_actions.cpp
+    src/core/views/forward_sender.h
+    src/core/views/forward_sender.cpp
+    src/core/views/scroll_reveal.h
+    src/core/views/scroll_reveal.cpp
     src/core/platform/z_overlay.h
     src/core/platform/z_overlay.cpp
     src/core/platform/smooth_scroll.h

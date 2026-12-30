@@ -21,7 +21,6 @@ class TileRowItem : public PressableItem {
     Q_PROPERTY(QString itemType READ itemType WRITE setItemType NOTIFY itemTypeChanged FINAL)
     Q_PROPERTY(QString icon READ icon WRITE setIcon NOTIFY iconChanged FINAL)
     Q_PROPERTY(QString fileExt READ fileExt WRITE setFileExt NOTIFY fileExtChanged FINAL)
-    Q_PROPERTY(QColor fileColor READ fileColor WRITE setFileColor NOTIFY fileColorChanged FINAL)
     Q_PROPERTY(QString overline READ overline WRITE setOverline NOTIFY overlineChanged FINAL)
     Q_PROPERTY(QString headline READ headline WRITE setHeadline NOTIFY headlineChanged FINAL)
     Q_PROPERTY(QString detail READ detail WRITE setDetail NOTIFY detailChanged FINAL)
@@ -58,8 +57,7 @@ public:
     void setIcon(const QString& name) { assign(m_icon, name, &TileRowItem::iconChanged); }
     QString fileExt() const { return m_fileExt; }
     void setFileExt(const QString& ext) { assign(m_fileExt, ext, &TileRowItem::fileExtChanged); }
-    QColor fileColor() const { return m_fileColor; }
-    void setFileColor(const QColor& color) { assign(m_fileColor, color, &TileRowItem::fileColorChanged); }
+    QColor fileColor() const;
     QString overline() const { return m_overline; }
     void setOverline(const QString& text) { assign(m_overline, text, &TileRowItem::overlineChanged); }
     QString headline() const { return m_headline; }
@@ -83,7 +81,6 @@ signals:
     void itemTypeChanged();
     void iconChanged();
     void fileExtChanged();
-    void fileColorChanged();
     void overlineChanged();
     void headlineChanged();
     void detailChanged();
@@ -124,7 +121,6 @@ private:
     QString m_headline;
     QString m_detail;
     QString m_timeText;
-    QColor m_fileColor;
     bool m_card{false};
     bool m_compact{false};
     bool m_seen{true};

@@ -75,17 +75,12 @@ Item {
     }
     function saveProfile(): void {
         if (root.profileSaving) return;
-        const name = nameField.text;
-        const bio = statusField.text;
-        const dob = infoRows.birthdayText === "" ? ZaloClient.profile.dob : infoRows.birthdayText;
-        const gender = infoRows.genderValue;
-        if (name === ZaloClient.profile.displayName && gender === ZaloClient.profile.gender
-                && dob === ZaloClient.profile.dob && bio === ZaloClient.profile.bio) {
+        if (!ZaloClient.profile.hasEdits(nameField.text, infoRows.genderValue, infoRows.birthdayText, statusField.text)) {
             root.isEditing = false;
             return;
         }
         root.profileSaving = true;
-        ZaloClient.profile.updateMyProfile(name, gender, dob, bio);
+        ZaloClient.profile.saveEdits(nameField.text, infoRows.genderValue, infoRows.birthdayText, statusField.text);
     }
     function cancelEditing(): bool {
         if (!root.isEditing) return false;

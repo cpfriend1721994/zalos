@@ -46,7 +46,13 @@
 #include "media/media_utils.h"
 #include "paint/avatar_item.h"
 #include "paint/poll_option_item.h"
+#include "core/network/business_tools.h"
+#include "views/business_views.h"
 #include "views/conversation_info_view.h"
+#include "views/forward_sender.h"
+#include "views/label_views.h"
+#include "views/scroll_reveal.h"
+#include "views/settings_views.h"
 #include "views/media_views.h"
 #include "views/notification_center_views.h"
 #include "models/poll_view.h"
@@ -4794,6 +4800,311 @@ Item {
         QCOMPARE(left.size(), 1);
         QCOMPARE(left.first().toMap().value("text").toString(), QStringLiteral("fixture second"));
         QCOMPARE(left.first().toMap().value("state").toString(), QStringLiteral("failed"));
+    }
+
+    void testPollDraftBuildsTheRequest() {
+        ZaloClient client;
+        PollCreateDraft draft;
+        const QVariantMap plain = draft.requestSettings(1000);
+        QCOMPARE(plain.value("allowMultiChoices").toBool(), true);
+        QCOMPARE(plain.value("allowAddNewOption").toBool(), true);
+        QCOMPARE(plain.value("hideVotePreview").toBool(), false);
+        QCOMPARE(plain.value("isAnonymous").toBool(), false);
+        QCOMPARE(plain.value("pinAct").toBool(), false);
+        QCOMPARE(plain.value("expiredTime").toLongLong(), qint64(0));
+
+        const int revision = draft.revision();
+        draft.setHideResults(true);
+        draft.setHideVoters(true);
+        draft.setPinToTop(true);
+        draft.setMultiChoice(false);
+        draft.setDeadlineIndex(1);
+        QCOMPARE(draft.revision(), revision);
+        const QVariantMap changed = draft.requestSettings(1000);
+        QCOMPARE(changed.value("allowMultiChoices").toBool(), false);
+        QCOMPARE(changed.value("allowAddNewOption").toBool(), false);
+        QCOMPARE(changed.value("hideVotePreview").toBool(), true);
+        QCOMPARE(changed.value("isAnonymous").toBool(), true);
+        QCOMPARE(changed.value("pinAct").toBool(), true);
+        QCOMPARE(changed.value("expiredTime").toLongLong(), qint64(3601000));
+        draft.setDeadlineIndex(99);
+        QCOMPARE(draft.requestSettings(1000).value("expiredTime").toLongLong(), qint64(0));
+
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        client.polls()->createFromDraft(QStringLiteral("g-draft"), QString(), &draft);
+        QCOMPARE(notices.count(), 1);
+        QVERIFY(!draft.submitting());
+        draft.setOption(0, QStringLiteral("One"));
+        draft.setOption(1, QStringLiteral("Two"));
+        client.polls()->createFromDraft(QStringLiteral("g-draft"), QStringLiteral("Fixture question"), &draft);
+        QCOMPARE(notices.count(), 2);
+        QVERIFY(draft.submitting());
+        client.polls()->createFromDraft(QStringLiteral("g-draft"), QStringLiteral("Fixture question"), &draft);
+        QCOMPARE(notices.count(), 2);
+
+        draft.reset();
+        QVERIFY(!draft.submitting());
+        QVERIFY(draft.multiChoice());
+        QVERIFY(draft.allowAddOption());
+        QVERIFY(!draft.hideResults());
+        QVERIFY(!draft.hideVoters());
+        QVERIFY(!draft.pinToTop());
+        QCOMPARE(draft.deadlineIndex(), 0);
+    }
+
+    void testMemberFormTracksItsOwnRequest() {
+        ZaloClient client;
+        GroupAdmin* admin = client.groupAdmin();
+        QSignalSpy done(admin, &GroupAdmin::memberFormDone);
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        const QStringList members{QStringLiteral("u-a"), QStringLiteral("u-b")};
+
+        admin->createGroup(QStringLiteral("Fixture Outside"), members);
+        QVERIFY(admin->memberFormError().isEmpty());
+
+        admin->submitMemberForm(QString(), QStringLiteral("Fixture Form"), members);
+        QVERIFY(!admin->memberFormBusy());
+        QVERIFY(!admin->memberFormError().isEmpty());
+        admin->resetMemberForm();
+        QVERIFY(admin->memberFormError().isEmpty());
+
+        admin->submitMemberForm(QStringLiteral("g-form"), QString(), members);
+        QVERIFY(!admin->memberFormBusy());
+        QVERIFY(!admin->memberFormError().isEmpty());
+        QCOMPARE(done.count(), 0);
+        QCOMPARE(notices.count(), 0);
+        admin->resetMemberForm();
+
+        emit admin->groupMembersAddFinished(true, QStringLiteral("fixture ignored"));
+        QCOMPARE(done.count(), 0);
+        QCOMPARE(notices.count(), 0);
+
+        admin->submitMemberForm(QStringLiteral("g-form"), QString(), {});
+        QVERIFY(admin->memberFormBusy());
+        emit admin->groupMembersAddFinished(true, QStringLiteral("fixture added"));
+        QVERIFY(!admin->memberFormBusy());
+        QVERIFY(admin->memberFormError().isEmpty());
+        QCOMPARE(done.count(), 1);
+        QCOMPARE(notices.count(), 1);
+        QCOMPARE(notices.first().first().toString(), QStringLiteral("fixture added"));
+
+        admin->submitMemberForm(QStringLiteral("g-form"), QString(), {});
+        emit admin->groupCreateFinished(false, QString());
+        QVERIFY(!admin->memberFormError().isEmpty());
+        QCOMPARE(done.count(), 1);
+    }
+
+    void testConversationMenuTargets() {
+        ZaloClient client;
+        ConversationItem item;
+        item.id = QStringLiteral("u-menu");
+        item.name = QStringLiteral("Fixture Menu");
+        item.isPinned = true;
+        item.unreadCount = 2;
+        item.labelId = 7;
+        client.conversationModel()->setConversations({item});
+        auto* actions = client.conversationActions();
+        const Zalos::Core::Views::ConversationMenuState* state = actions->menuState();
+        QSignalSpy changed(state, &Zalos::Core::Views::ConversationMenuState::changed);
+
+        actions->showMenuFor(QStringLiteral("u-menu"), true);
+        QCOMPARE(state->convId(), QStringLiteral("u-menu"));
+        QVERIFY(state->pinned());
+        QVERIFY(!state->muted());
+        QVERIFY(state->unread());
+        QVERIFY(!state->marked());
+        QVERIFY(state->revealed());
+        QVERIFY(!state->selectable());
+        QCOMPARE(state->labelId(), 7);
+
+        actions->showMenuForRow(QStringLiteral("u-menu"), false, true, false, 3, false);
+        QVERIFY(!state->pinned());
+        QVERIFY(state->muted());
+        QVERIFY(!state->unread());
+        QVERIFY(!state->revealed());
+        QVERIFY(state->selectable());
+        QCOMPARE(state->labelId(), 3);
+        actions->showMenuForRow(QStringLiteral("u-menu"), false, true, false, 3, false);
+        QCOMPARE(changed.count(), 3);
+
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        QVERIFY(!actions->showBulkMenuFor({QStringLiteral("missing")}));
+        QCOMPARE(notices.count(), 1);
+        QVERIFY(actions->showBulkMenuFor({QStringLiteral("u-menu")}));
+        QCOMPARE(notices.count(), 1);
+        QCOMPARE(actions->bulkState()->count(), 1);
+        QVERIFY(actions->bulkState()->allPinned());
+    }
+
+    void testAutoReplyDraftStartsFromTheRule() {
+        using Zalos::Core::Views::BusinessAutoReplyDraft;
+        using Zalos::Core::Views::BusinessAutoReplyView;
+        BusinessAutoReplyDraft draft;
+        QVERIFY(!draft.editing());
+        QVERIFY(draft.enable());
+        QCOMPARE(draft.scopeFor(1), 1);
+
+        const QDate day(2026, 1, 5);
+        BusinessAutoReplyView rule;
+        rule.apply(QVariantMap{{"id", 42}, {"content", "Fixture reply"}, {"enable", false}, {"scope", 2},
+                               {"startTime", QDateTime(day, QTime(8, 30)).toMSecsSinceEpoch()},
+                               {"endTime", QDateTime(day, QTime(17, 0)).toMSecsSinceEpoch()}}, true);
+        draft.startEdit(&rule, 30);
+        QVERIFY(draft.editing());
+        QCOMPARE(draft.ruleId(), qint64(42));
+        QVERIFY(!draft.enable());
+        QCOMPARE(draft.content(), QStringLiteral("Fixture reply"));
+        QVERIFY(!draft.scopeEditable());
+        QCOMPARE(draft.scopeLabel(), rule.scopeLabel());
+        QCOMPARE(draft.scopeFor(1), 2);
+        QCOMPARE(draft.rangeIndex(), 1);
+        QCOMPARE(draft.startIndex(), rule.startMinute() / 30);
+        QCOMPARE(draft.endIndex(), rule.endMinute() / 30);
+
+        draft.startCreate();
+        QVERIFY(!draft.editing());
+        QVERIFY(draft.enable());
+        QVERIFY(draft.content().isEmpty());
+        QVERIFY(draft.scopeEditable());
+        QVERIFY(draft.scopeLabel().isEmpty());
+        QCOMPARE(draft.rangeIndex(), 0);
+        QCOMPARE(draft.startIndex(), 0);
+        QCOMPARE(draft.endIndex(), 0);
+    }
+
+    void testScrollRevealTries() {
+        using Zalos::Core::Views::ScrollReveal;
+        QQuickItem content;
+        QQuickItem target(&content);
+        ScrollReveal reveal;
+        reveal.start(QString());
+        QCOMPARE(reveal.triesLeft(), 0);
+        QVERIFY(!reveal.revealItem(&target, &content, 0, 500));
+
+        reveal.start(QStringLiteral("backup"));
+        QCOMPARE(reveal.triesLeft(), 9);
+        QVERIFY(!reveal.revealItem(nullptr, &content, 0, 500));
+        QVERIFY(!reveal.revealItem(&target, &content, 0, 500));
+        target.setHeight(20);
+        target.setY(300);
+        QVERIFY(reveal.revealItem(&target, &content, 4, 200));
+        QCOMPARE(reveal.contentY(), 200.0);
+        QVERIFY(reveal.triesLeft() > 0);
+        QVERIFY(reveal.revealItem(&target, &content, 4, 500));
+        QCOMPARE(reveal.contentY(), 296.0);
+        QCOMPARE(reveal.triesLeft(), 0);
+        QVERIFY(reveal.section().isEmpty());
+
+        reveal.start(QStringLiteral("backup"));
+        QVERIFY(reveal.revealItem(&target, &content, 4, 500));
+        QCOMPARE(reveal.triesLeft(), 8);
+        target.setY(340);
+        QVERIFY(reveal.revealItem(&target, &content, 4, 500));
+        QCOMPARE(reveal.triesLeft(), 7);
+        QVERIFY(reveal.revealItem(&target, &content, 4, 500));
+        QCOMPARE(reveal.triesLeft(), 0);
+        reveal.start(QStringLiteral("backup"));
+        for (int i = 0; i < 9; ++i) reveal.revealItem(nullptr, &content, 0, 500);
+        QCOMPARE(reveal.triesLeft(), 0);
+        QCOMPARE(reveal.section(), QStringLiteral("backup"));
+        reveal.start(reveal.section());
+        QCOMPARE(reveal.triesLeft(), 9);
+
+        reveal.setTriesLeft(30);
+        target.setVisible(false);
+        QVERIFY(!reveal.revealHeader(&target, 100, true, false));
+        QCOMPARE(reveal.triesLeft(), 29);
+        target.setVisible(true);
+        QVERIFY(reveal.revealHeader(&target, 100, true, false));
+        QCOMPARE(reveal.contentY(), 100.0);
+        QCOMPARE(reveal.triesLeft(), 28);
+        QVERIFY(reveal.revealHeader(&target, 400, false, false));
+        QCOMPARE(reveal.contentY(), 340.0);
+        QCOMPARE(reveal.triesLeft(), 27);
+        QVERIFY(reveal.revealHeader(&target, 400, true, false));
+        QCOMPARE(reveal.triesLeft(), 0);
+        reveal.setTriesLeft(30);
+        QVERIFY(!reveal.revealHeader(&target, 400, true, true));
+        QCOMPARE(reveal.triesLeft(), 0);
+    }
+
+    void testSettingsTextTables() {
+        ThemeManager theme;
+        const QStringList presets{"custom", "sky",  "indigo", "teal",   "emerald", "amber",
+                                  "orange", "rose", "pink",   "violet", "brown",   "gray"};
+        const QString blue = theme.accentPresetLabel(QStringLiteral("blue"), false);
+        QSet<QString> labels{blue};
+        QSet<QString> swatches{theme.accentPresetSwatch(QStringLiteral("blue"))};
+        for (const QString& preset : presets) {
+            labels.insert(theme.accentPresetLabel(preset, false));
+            QVERIFY(theme.accentPresetLabel(preset, true) != theme.accentPresetLabel(QStringLiteral("blue"), true));
+            if (preset != QLatin1String("custom")) swatches.insert(theme.accentPresetSwatch(preset));
+        }
+        QCOMPARE(labels.size(), presets.size() + 1);
+        QCOMPARE(swatches.size(), presets.size());
+        QCOMPARE(theme.accentPresetSwatch(QStringLiteral("custom")), theme.customAccentHex());
+        QCOMPARE(theme.accentPresetSwatch(QStringLiteral("blue")), QStringLiteral("#0068ff"));
+        QCOMPARE(theme.accentPresetSwatch(QStringLiteral("brown")), QStringLiteral("#8b5e3c"));
+
+        Zalos::Core::Views::OptionListModel options;
+        const QVariantList system{QVariantMap{{"key", "system:/fixture.oga"}, {"label", "Fixture Sound"}}};
+        options.fillSounds(QStringLiteral("noti"), system, true);
+        QCOMPARE(options.rowCount(), 9);
+        QCOMPARE(options.valueAt(0), QStringLiteral("pop"));
+        QCOMPARE(options.valueAt(8), QStringLiteral("system:/fixture.oga"));
+        options.fillSounds(QStringLiteral("ringtone"), {}, true);
+        QCOMPARE(options.rowCount(), 4);
+        QCOMPARE(options.valueAt(3), QStringLiteral("soft"));
+        options.fillSounds(QStringLiteral("ringback"), system, false);
+        QCOMPARE(options.rowCount(), 6);
+        QCOMPARE(options.valueAt(4), QStringLiteral("none"));
+
+        AppLock lock;
+        const QString set = QStringLiteral("set");
+        const QString remove = QStringLiteral("remove");
+        QVERIFY(lock.applyPasscodeAction(set, QString(), QStringLiteral("4321")));
+        QVERIFY(!lock.applyPasscodeAction(QStringLiteral("change"), QStringLiteral("0000"), QStringLiteral("8765")));
+        QVERIFY(lock.applyPasscodeAction(QStringLiteral("change"), QStringLiteral("4321"), QStringLiteral("8765")));
+        QVERIFY(!lock.applyPasscodeAction(remove, QStringLiteral("4321"), QString()));
+        QVERIFY(lock.applyPasscodeAction(remove, QStringLiteral("8765"), QString()));
+        QVERIFY(!lock.hasPasscode());
+        QCOMPARE(lock.passcodeActionText(remove, true, true), QStringLiteral("Passcode removed."));
+        QCOMPARE(lock.passcodeActionText(set, true, true), QStringLiteral("Passcode saved."));
+        QCOMPARE(lock.passcodeActionText(set, false, true), lock.passcodeActionText(remove, false, true));
+    }
+
+    void testProfileEditsAndForwardTargets() {
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.viewProfile(QStringLiteral("u-me"));
+        const UserProfile* profile = client.profile();
+        const QString name = profile->displayName();
+        const QString bio = profile->bio();
+        QVERIFY(!profile->hasEdits(name, profile->gender(), QString(), bio));
+        QVERIFY(!profile->hasEdits(name, profile->gender(), profile->dob(), bio));
+        QVERIFY(profile->hasEdits(name + QStringLiteral(" x"), profile->gender(), QString(), bio));
+        QVERIFY(profile->hasEdits(name, profile->gender() + 1, QString(), bio));
+        QVERIFY(profile->hasEdits(name, profile->gender(), QStringLiteral("02/03/1994"), bio));
+        QVERIFY(profile->hasEdits(name, profile->gender(), QString(), bio + QStringLiteral(" x")));
+
+        Zalos::Core::Views::ForwardSender sender;
+        client.ui()->openForward({QStringLiteral("card"), {}, {}, {}, QStringLiteral("u-card"), {}});
+        QVERIFY(!sender.sendTo(QString(), QString()));
+        QCOMPARE(sender.sentIds()->count(), 0);
+        QVERIFY(!sender.sendTo(QStringLiteral("u-one"), QStringLiteral("Fixture One")));
+        QVERIFY(sender.sentIds()->contains(QStringLiteral("u-one")));
+        QCOMPARE(sender.pendingIds()->count(), 0);
+
+        client.ui()->openForward({QStringLiteral("message"), QStringLiteral("missing"), {}, {}, {}, {}});
+        QVERIFY(!sender.sendTo(QStringLiteral("u-two"), QStringLiteral("Fixture Two")));
+        QVERIFY(sender.pendingIds()->contains(QStringLiteral("u-two")));
+        QVERIFY(!sender.sentIds()->contains(QStringLiteral("u-two")));
+
+        client.selectConversation(QStringLiteral("u-peer"), QStringLiteral("Fixture Peer"), QString());
+        client.ui()->openForward({QStringLiteral("pickContact"), {}, {}, {}, {}, {}});
+        QVERIFY(sender.sendTo(QStringLiteral("u-three"), QStringLiteral("Fixture Three")));
+        QVERIFY(sender.sentIds()->contains(QStringLiteral("u-three")));
+        QVERIFY(!sender.sendTo(QStringLiteral("u-three"), QStringLiteral("Fixture Three")));
     }
 };
 

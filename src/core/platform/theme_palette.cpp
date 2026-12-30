@@ -496,6 +496,28 @@ QColor ThemeManager::tonalButtonHoverColor() const {
     return fill;
 }
 
+QString ThemeManager::accentPresetSwatch(const QString& preset) const {
+    return (preset == QLatin1String("custom") ? m_customAccent : accentPresetBaseColor(preset)).name();
+}
+
+QString ThemeManager::accentPresetLabel(const QString& preset, bool english) const {
+    struct Label {
+        const char* preset;
+        const char* vi;
+        const char* en;
+    };
+    static constexpr Label kLabels[] = {
+        {"custom", "Tùy chọn", "Custom"}, {"sky", "Xanh da trời", "Sky"},   {"indigo", "Chàm", "Indigo"},
+        {"teal", "Xanh ngọc", "Teal"},    {"emerald", "Lục bảo", "Emerald"}, {"amber", "Hổ phách", "Amber"},
+        {"orange", "Cam", "Orange"},      {"rose", "Đỏ hoa hồng", "Rose"},  {"pink", "Hồng", "Pink"},
+        {"violet", "Tím", "Violet"},      {"brown", "Nâu", "Brown"},        {"gray", "Xám", "Gray"},
+    };
+    for (const Label& label : kLabels) {
+        if (preset == QLatin1String(label.preset)) return QString::fromUtf8(english ? label.en : label.vi);
+    }
+    return english ? QStringLiteral("Zalo Blue") : QStringLiteral("Xanh Zalo");
+}
+
 QColor ThemeManager::presetColorOn(const QColor& surface, bool dark) const {
     if (m_accentPreset != QLatin1String("custom")) return accentPresetBaseColor(m_accentPreset);
     return ensureContrast(m_customAccent, surface, 3.0, dark);

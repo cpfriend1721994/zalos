@@ -378,6 +378,15 @@ int TextUtils::fileTypeIndex(const QString& ext) const {
     return kIndex.value(ext, 12);
 }
 
+QString TextUtils::fileTypeColor(const QString& ext) const {
+    static const QString kColors[] = {
+        QStringLiteral("#2B579A"), QStringLiteral("#217346"), QStringLiteral("#D24726"), QStringLiteral("#E2574C"),
+        QStringLiteral("#2E9E6B"), QStringLiteral("#8E6E53"), QStringLiteral("#7E57C2"), QStringLiteral("#EC407A"),
+        QStringLiteral("#0288D1"), QStringLiteral("#D97706"), QStringLiteral("#00897B"), QStringLiteral("#607D8B"),
+        QStringLiteral("#8A94A6"),
+    };
+    return kColors[fileTypeIndex(ext)];
+}
 
 QString TextUtils::relativeTime(double ts, const QString& fallback, double nowMs, bool english) const {
     if (ts < 946684800000.0) return fallback;

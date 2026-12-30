@@ -72,6 +72,7 @@ public:
     ScreenshotAnnotationModel* annotations() const { return m_annotations; }
 
     void setLanguage(const QString& language);
+    Q_INVOKABLE QString hintText(const QString& tool, const QString& captureMode, bool hasCrop, bool english) const;
 
     Q_INVOKABLE void registerWindow(QQuickWindow* window);
     Q_INVOKABLE void registerChatItem(QQuickItem* item);

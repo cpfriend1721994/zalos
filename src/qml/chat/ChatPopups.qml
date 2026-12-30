@@ -71,13 +71,9 @@ Item {
 
     function placeComposerMore(menu: ComposerMoreMenu, anchor: Item): void {
         if (!popups.toolsOnTop || !anchor || !anchor.visible) return;
-        const px = PopupPlacement.mapX(anchor, popups, 0, 0);
-        const py = PopupPlacement.mapY(anchor, popups, 0, 0);
         const h = Math.max(menu.height, menu.implicitHeight);
-        const w = menu.width;
-        const x = px + w > popups.chatColumnWidth - Theme.menuGap ? px - w : px;
-        const ax = Math.max(8, Math.min(x, popups.chatColumnWidth - w - Theme.menuGap));
-        const ay = Math.max(8, Math.min(py - h - Theme.menuGap, popups.height - h - 8));
+        const ax = PopupPlacement.aboveLeft(anchor, popups, menu.width, popups.chatColumnWidth, Theme.menuGap);
+        const ay = PopupPlacement.aboveTop(anchor, popups, h, Theme.menuGap);
         menu.anchoredX = ax;
         menu.anchoredY = ay;
     }

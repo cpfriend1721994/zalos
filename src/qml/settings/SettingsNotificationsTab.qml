@@ -13,39 +13,18 @@ ColumnLayout {
     OptionListModel { id: ringbackOptions }
 
     function appendCustomSound(list: OptionListModel, key: string): void {
-        if (key.length === 0 || list.indexOfValue(key) >= 0) return;
+        if (key === "" || list.valueAt(list.indexOfValue(key)) === key) return;
         const name = ZaloClient.soundPreview.customSoundLabel(key);
         if (name !== "") list.append(key, I18n.t("Tệp tùy chỉnh: %1", "Custom: %1").arg(name));
     }
 
     function refreshSoundOptions(): void {
-        messageSoundOptions.clear();
-        messageSoundOptions.append("pop", I18n.t("Bong bóng pop", "Pop"));
-        messageSoundOptions.append("bubble", I18n.t("Bọt nước", "Bubble"));
-        messageSoundOptions.append("chime", I18n.t("Chuông thanh", "Chime"));
-        messageSoundOptions.append("bell", I18n.t("Chuông ngân", "Bell"));
-        messageSoundOptions.append("digital", I18n.t("Kỹ thuật số", "Digital"));
-        messageSoundOptions.append("positive", I18n.t("Tích cực", "Positive"));
-        messageSoundOptions.append("confirm", I18n.t("Xác nhận", "Confirm"));
-        messageSoundOptions.append("magic", I18n.t("Phép thuật", "Magic"));
-        if (notificationsTab.systemSounds) messageSoundOptions.appendKeyLabelRows(notificationsTab.systemSounds);
+        const english = I18n.currentLanguage === "en";
+        messageSoundOptions.fillSounds("noti", ZaloClient.soundPreview.systemSounds, english);
         notificationsTab.appendCustomSound(messageSoundOptions, ZaloClient.settings.selectedNotiSound);
-
-        ringtoneOptions.clear();
-        ringtoneOptions.append("classic", I18n.t("Điện thoại văn phòng (mặc định)", "Classic (default)"));
-        ringtoneOptions.append("marimba", I18n.t("Marimba du dương", "Marimba"));
-        ringtoneOptions.append("digital_ring", I18n.t("Chuông kỹ thuật số", "Digital Ring"));
-        ringtoneOptions.append("soft", I18n.t("Giai điệu nhẹ nhàng", "Soft"));
-        if (notificationsTab.systemSounds) ringtoneOptions.appendKeyLabelRows(notificationsTab.systemSounds);
+        ringtoneOptions.fillSounds("ringtone", ZaloClient.soundPreview.systemSounds, english);
         notificationsTab.appendCustomSound(ringtoneOptions, ZaloClient.settings.selectedRingtone);
-
-        ringbackOptions.clear();
-        ringbackOptions.append("classic", I18n.t("Điện thoại văn phòng (mặc định)", "Classic (default)"));
-        ringbackOptions.append("marimba", I18n.t("Marimba du dương", "Marimba"));
-        ringbackOptions.append("digital_ring", I18n.t("Chuông kỹ thuật số", "Digital Ring"));
-        ringbackOptions.append("soft", I18n.t("Giai điệu nhẹ nhàng", "Soft"));
-        ringbackOptions.append("none", I18n.t("Tắt âm chờ", "Off (silent)"));
-        if (notificationsTab.systemSounds) ringbackOptions.appendKeyLabelRows(notificationsTab.systemSounds);
+        ringbackOptions.fillSounds("ringback", ZaloClient.soundPreview.systemSounds, english);
         notificationsTab.appendCustomSound(ringbackOptions, ZaloClient.settings.selectedRingback);
     }
 

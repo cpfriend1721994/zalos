@@ -78,44 +78,6 @@ void BankQrView::refresh() {
     setText(Network::VietQr::buildBankPayload(m_bin, m_account, m_holder, 0, QString()));
 }
 
-BankHintView::BankHintView(QObject* parent) : QObject(parent) {}
-
-void BankHintView::apply(const Network::BankCatalog::BankHint& hint) {
-    m_bin = hint.bin;
-    m_bankName = hint.bankName;
-    m_accountNumber = hint.accountNumber;
-    m_holderName = hint.holderName;
-    emit changed();
-}
-
-BankHintsView::BankHintsView(QObject* parent) : QObject(parent) {}
-
-void BankHintsView::setText(const QString& text) {
-    m_text = text;
-    refresh();
-}
-
-void BankHintsView::setDirectory(Network::BankDirectory* directory) {
-    if (m_directory) disconnect(m_directory, &Network::BankDirectory::changed, this, &BankHintsView::refresh);
-    m_directory = directory;
-    if (m_directory) connect(m_directory, &Network::BankDirectory::changed, this, &BankHintsView::refresh);
-    refresh();
-}
-
-void BankHintsView::refresh() {
-    const QList<Network::BankCatalog::BankHint> hints = m_directory
-        ? Network::BankCatalog::findHints(m_text, m_directory->banks())
-        : QList<Network::BankCatalog::BankHint>{};
-    m_hints.resize(this, hints.size());
-    m_hints.shrink(8);
-    for (qsizetype i = 0; i < hints.size(); ++i) m_hints[i]->apply(hints.at(i));
-    emit changed();
-}
-
-void BankHintsView::shrinkPools() {
-    m_hints.shrink();
-}
-
 BankRowView::BankRowView(QObject* parent) : QObject(parent) {}
 
 void BankRowView::apply(const QVariantMap& map) {

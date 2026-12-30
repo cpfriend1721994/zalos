@@ -28,6 +28,8 @@ class ReadState;
 class ConversationActions : public SessionService {
     Q_OBJECT
     QML_ANONYMOUS
+    Q_PROPERTY(Zalos::Core::Views::ConversationMenuState* menuState READ menuState CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Views::ConversationBulkState* bulkState READ bulkState CONSTANT FINAL)
 
 public:
     struct Hooks : ServiceHooks {
@@ -50,8 +52,12 @@ public:
 
     void reset() override;
 
-    Q_INVOKABLE Zalos::Core::Views::ConversationMenuState* menuStateOf(const QString& convId);
-    Q_INVOKABLE Zalos::Core::Views::ConversationBulkState* bulkStateOf(const QStringList& ids);
+    Views::ConversationMenuState* menuState() const { return m_menuState; }
+    Views::ConversationBulkState* bulkState() const { return m_bulkState; }
+    Q_INVOKABLE void showMenuForRow(const QString& convId, bool pinned, bool muted, bool unread, int labelId, bool revealed);
+    Q_INVOKABLE void showMenuFor(const QString& convId, bool revealed);
+    Q_INVOKABLE bool showBulkMenuFor(const QStringList& ids);
+    Views::ConversationBulkState* bulkStateOf(const QStringList& ids);
     QStringList selectableConversationIds(const QStringList& ids) const;
 
     Q_INVOKABLE void pinConversation(const QString& id);

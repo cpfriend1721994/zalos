@@ -18,26 +18,6 @@ ColumnLayout {
     readonly property bool isPartial: block.isDone && ZaloClient.voiceTranscriber.isPartial(block.msgId)
     readonly property string errorDetail: block.transcriptState === "failed" ? ZaloClient.voiceTranscriber.errorOf(block.msgId) : ""
 
-    function noteText(): string {
-        switch (block.transcriptState) {
-        case "loading": return I18n.t("Đang chuyển thành văn bản…", "Converting to text…");
-        case "done": return block.isPartial
-                ? I18n.t("Zalo chỉ trả về một phần nội dung", "Zalo returned only part of the text")
-                : I18n.t("Chuyển thành văn bản bởi Zalo", "Converted to text by Zalo");
-        case "empty": return I18n.t("Không nhận ra lời nói trong tin nhắn thoại này", "No speech was recognized in this voice message");
-        case "missing": return I18n.t("Không chuyển được vì Zalo không còn giữ tin nhắn thoại này",
-                                      "Can't convert because Zalo no longer keeps this voice message");
-        case "limited": return I18n.t("Bạn đã chuyển quá nhiều tin nhắn thoại, vui lòng thử lại sau",
-                                      "You've converted too many voice messages, please try again later");
-        case "timeout": return I18n.t("Zalo chưa trả về kết quả, vui lòng thử lại", "Zalo hasn't returned a result, please try again");
-        case "unavailable": return I18n.t("Zalo chưa hỗ trợ chuyển thành văn bản cho tài khoản này",
-                                          "Zalo doesn't offer voice to text for this account yet");
-        default: return block.errorDetail !== ""
-                ? I18n.t("Không thể chuyển tin nhắn thoại thành văn bản: ", "Can't convert voice message to text: ") + block.errorDetail
-                : I18n.t("Không thể chuyển tin nhắn thoại thành văn bản", "Can't convert voice message to text");
-        }
-    }
-
     spacing: Theme.dp(4)
 
     ZDivider {}
@@ -56,7 +36,8 @@ ColumnLayout {
         objectName: "transcriptNote"
         Layout.fillWidth: true
         Layout.maximumWidth: block.maxWidth
-        text: block.noteText()
+        text: ZaloClient.voiceTranscriber.noteText(block.transcriptState, block.isPartial, block.errorDetail,
+                                                   I18n.currentLanguage === "en")
         wrapMode: Text.Wrap
         font.pixelSize: Theme.fontSmall
         color: ThemeManager.secondaryTextColor

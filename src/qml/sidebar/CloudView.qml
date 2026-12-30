@@ -263,7 +263,6 @@ Rectangle {
                     headline: itemCard.label
                     detail: itemCard.fileSize > 0 ? "• " + TextUtils.fileSize(itemCard.fileSize, I18n.currentLanguage === "en") : ""
                     fileExt: itemCard.itemType === "file" ? TextUtils.fileExtension(itemCard.title) : ""
-                    fileColor: Theme.fileTypeColor(itemCard.fileExt)
                     highlighted: itemCard.ListView.isCurrentItem && cloudList.activeFocus
                     pictureShown: picture.item !== null && (picture.item as Item).visible
                     onClicked: ZaloClient.cloudItems.click(itemCard.index)

@@ -70,11 +70,8 @@ void LabelRowsView::refresh() {
 
 ConversationMenuState::ConversationMenuState(QObject* parent) : QObject(parent) {}
 
-void ConversationMenuState::apply(const QVariantMap& map) {
-    m_pinned = map.value(QStringLiteral("pinned")).toBool();
-    m_muted = map.value(QStringLiteral("muted")).toBool();
-    m_unread = map.value(QStringLiteral("unread")).toBool();
-    m_labelId = map.value(QStringLiteral("labelId")).toInt();
+void ConversationMenuState::apply(const Snapshot& snapshot) {
+    m_state = snapshot;
     emit changed();
 }
 

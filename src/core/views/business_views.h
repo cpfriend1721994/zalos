@@ -168,4 +168,52 @@ private:
     QStringList m_uids;
 };
 
+class BusinessAutoReplyDraft : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool editing READ editing NOTIFY changed FINAL)
+    Q_PROPERTY(bool scopeEditable READ scopeEditable NOTIFY changed FINAL)
+    Q_PROPERTY(QString scopeLabel READ scopeLabel NOTIFY changed FINAL)
+    Q_PROPERTY(bool enable READ enable NOTIFY changed FINAL)
+    Q_PROPERTY(QString content READ content NOTIFY changed FINAL)
+    Q_PROPERTY(int scopeIndex READ scopeIndex NOTIFY changed FINAL)
+    Q_PROPERTY(int rangeIndex READ rangeIndex NOTIFY changed FINAL)
+    Q_PROPERTY(int startIndex READ startIndex NOTIFY changed FINAL)
+    Q_PROPERTY(int endIndex READ endIndex NOTIFY changed FINAL)
+
+public:
+    explicit BusinessAutoReplyDraft(QObject* parent = nullptr);
+    Q_INVOKABLE void startCreate();
+    Q_INVOKABLE void startEdit(Zalos::Core::Views::BusinessAutoReplyView* rule, int minutesPerStep);
+    qint64 ruleId() const { return m_state.ruleId; }
+    bool editing() const { return m_state.ruleId > 0; }
+    int scopeFor(int pickedIndex) const { return m_state.scopeEditable ? pickedIndex : m_state.scope; }
+    bool scopeEditable() const { return m_state.scopeEditable; }
+    QString scopeLabel() const { return m_state.scopeLabel; }
+    bool enable() const { return m_state.enable; }
+    QString content() const { return m_state.content; }
+    int scopeIndex() const { return m_state.scopeIndex; }
+    int rangeIndex() const { return m_state.rangeIndex; }
+    int startIndex() const { return m_state.startIndex; }
+    int endIndex() const { return m_state.endIndex; }
+
+signals:
+    void changed();
+
+private:
+    struct State {
+        qint64 ruleId{0};
+        int scope{0};
+        bool scopeEditable{true};
+        QString scopeLabel;
+        bool enable{true};
+        QString content;
+        int scopeIndex{0};
+        int rangeIndex{0};
+        int startIndex{0};
+        int endIndex{0};
+    };
+
+    State m_state;
+};
+
 }

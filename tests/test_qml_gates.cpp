@@ -102,6 +102,8 @@ void TestQmlGates::qmlStyle() {
     const QRegularExpression r18BanRe(QStringLiteral(R"re(qsTr\(|qsTranslate\(|qsTrId\(|console\.(log|debug|info|warn|error)\(|Qt\.callLater\(|font\.pointSize:|\bToolTip\.|\bmodel\.[a-zA-Z_])re"));
     const QRegularExpression sourceCompEffectRe(QStringLiteral(R"re(sourceComponent:.*\bZVideoView\b)re"));
     const QRegularExpression sectionPropRe(QStringLiteral(R"re(^\s*section\.property\s*:\s*(.+)$)re"));
+    const QRegularExpression functionOpenRe(QStringLiteral(R"re(^(\s*)function\s+(\w+)\s*\()re"));
+    constexpr qsizetype kMaxFunctionLines = 10;
     const QRegularExpression staticStringLitRe(QStringLiteral(R"re(^"[^"]*"$)re"));
 
     QStringList errors;
@@ -131,6 +133,15 @@ void TestQmlGates::qmlStyle() {
             if (const QRegularExpressionMatch sp = sectionPropRe.match(line); sp.hasMatch()
                 && !staticStringLitRe.match(sp.captured(1).trimmed()).hasMatch())
                 errors << QStringLiteral("%1: R22 dynamic section.property binding (crashes ListView with reuseItems; keep static and hide section.delegate)").arg(where);
+            if (const QRegularExpressionMatch fn = functionOpenRe.match(line);
+                fn.hasMatch() && !line.trimmed().endsWith(QLatin1Char('}'))) {
+                const QString closing = fn.captured(1) + QLatin1Char('}');
+                qsizetype last = i + 1;
+                while (last < lines.size() && !lines[last].startsWith(closing)) ++last;
+                if (const qsizetype length = last - i + 1; length > kMaxFunctionLines)
+                    errors << QStringLiteral("%1: R25 function %2 has %3 lines (over %4: move the logic to C++)")
+                                  .arg(where, fn.captured(2)).arg(length).arg(kMaxFunctionLines);
+            }
             const QRegularExpressionMatch control = bareControl.match(line);
             if (control.hasMatch() && !base.startsWith(QLatin1Char('Z'))) {
                 bool hasBackground = false;

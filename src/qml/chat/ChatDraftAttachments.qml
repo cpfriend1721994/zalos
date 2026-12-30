@@ -33,10 +33,6 @@ QtObject {
         ZaloClient.parkDraftAttachments(convId, drafts.rows.takeRows());
     }
 
-    function restore(convId: string): void {
-        drafts.rows.addRows(ZaloClient.takeParkedAttachments(convId));
-    }
-
     function removeAt(index: int): void {
         drafts.rows.removeAt(index);
     }

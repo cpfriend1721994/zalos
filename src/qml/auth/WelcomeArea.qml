@@ -32,9 +32,10 @@ Rectangle {
         objectName: "welcomeSlideButton" + slideButton.slot
         visible: slideButton.text !== ""
         variant: "tonal"
-        iconName: root.slideButtonIcon(slideButton.slot)
-        text: root.slideButtonText(slideButton.slot)
-        onClicked: root.runSlideButton(slideButton.slot)
+        iconName: UiActions.welcomeButtonIcon(root.currentSlide, slideButton.slot)
+        text: UiActions.welcomeButtonText(root.currentSlide, slideButton.slot, ZaloClient.settings.antiPeeking,
+                                          I18n.currentLanguage === "en")
+        onClicked: UiActions.runWelcomeButton(root.currentSlide, slideButton.slot)
     }
 
     ShortcutLayout {
@@ -57,47 +58,6 @@ Rectangle {
         return shortcutLayout.chipsFor(keys);
     }
 
-    function slideButtonText(slot: int): string {
-        switch (root.currentSlide) {
-        case 0: return slot === 0 ? I18n.t("Nhạc chuông cuộc gọi", "Call ringtones") : "";
-        case 1: return slot === 0 ? I18n.t("Đồng bộ từ điện thoại", "Sync from your phone")
-                     : (slot === 1 ? I18n.t("Tự lưu media", "Auto-save media") : "");
-        case 2: return slot === 0 ? I18n.t("Mở kho tệp", "Open my files")
-                     : (slot === 1 ? I18n.t("Thư mục tải về", "Downloads folder") : "");
-        case 3: return slot === 0 ? I18n.t("Cài đặt trò chuyện", "Chat settings") : "";
-        case 4: return slot === 0 ? (ZaloClient.settings.antiPeeking ? I18n.t("Tắt chống nhìn trộm", "Turn off anti-peeking")
-                                                           : I18n.t("Bật chống nhìn trộm", "Turn on anti-peeking"))
-                     : (slot === 1 ? I18n.t("Khóa Zalos", "Lock Zalos") : (slot === 2 ? I18n.t("Quyền riêng tư", "Privacy settings") : ""));
-        case 5: return slot === 0 ? I18n.t("Xem phím tắt", "Keyboard shortcuts") : "";
-        default: return "";
-        }
-    }
-    function slideButtonIcon(slot: int): string {
-        switch (root.currentSlide) {
-        case 0: return "bell";
-        case 1: return slot === 0 ? "refresh" : "folder";
-        case 2: return slot === 0 ? "cloud" : "download";
-        case 3: return "chat";
-        case 4: return slot === 0 ? "eye" : (slot === 1 ? "lock" : "shield");
-        case 5: return "keyboard";
-        default: return "";
-        }
-    }
-    function runSlideButton(slot: int): void {
-        switch (root.currentSlide) {
-        case 0: ZaloClient.openSettings("notifications"); return;
-        case 1: ZaloClient.openSettings(slot === 0 ? "data" : "data:autosave"); return;
-        case 2: if (slot === 0) ZaloClient.openMyCloud(); else ZaloClient.openSettings("general"); return;
-        case 3: ZaloClient.openSettings("chat"); return;
-        case 4:
-            if (slot === 0) ZaloClient.settings.antiPeeking = !ZaloClient.settings.antiPeeking;
-            else if (slot === 1) ZaloClient.appLock.lock();
-            else ZaloClient.openSettings("privacy");
-            return;
-        case 5: UiWindow.shortcutsRequested(); return;
-        default: return;
-        }
-    }
     function slideLabel(index: int): string {
         switch (index) {
         case 0: return I18n.t("Cuộc gọi HD", "HD Calls");

@@ -58,6 +58,7 @@ public:
     Q_INVOKABLE QString sourceOf(const QString& msgId) const;
     Q_INVOKABLE QString languageName(const QString& code, bool english) const;
     Q_INVOKABLE QString webUrl(const QString& text) const;
+    Q_INVOKABLE QString noteText(const QString& state, const QString& sourceName, const QString& targetName, bool english) const;
 
     static std::optional<Translation> parsePrimary(const QByteArray& body);
     static std::optional<Translation> parseFallback(const QByteArray& body);

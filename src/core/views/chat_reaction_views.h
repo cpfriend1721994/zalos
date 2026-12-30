@@ -70,6 +70,10 @@ class ReactionDetailView : public QObject {
     Q_PROPERTY(QString tab READ tab WRITE setTab NOTIFY changed FINAL)
     Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::ReactionGroupView> tabs READ tabs NOTIFY changed FINAL)
     Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::ReactionPersonView> shownPeople READ shownPeople NOTIFY changed FINAL)
+    Q_PROPERTY(bool pinned READ pinned NOTIFY placed FINAL)
+    Q_PROPERTY(qreal anchorCenter READ anchorCenter NOTIFY placed FINAL)
+    Q_PROPERTY(qreal anchorTop READ anchorTop NOTIFY placed FINAL)
+    Q_PROPERTY(qreal anchorBottom READ anchorBottom NOTIFY placed FINAL)
 
 public:
     explicit ReactionDetailView(QObject* parent = nullptr);
@@ -81,9 +85,16 @@ public:
     QQmlListProperty<ReactionGroupView> tabs();
     QQmlListProperty<ReactionPersonView> shownPeople();
     void shrinkPools();
+    bool pinned() const { return m_pinned; }
+    qreal anchorCenter() const { return m_anchorCenter; }
+    qreal anchorTop() const { return m_anchorTop; }
+    qreal anchorBottom() const { return m_anchorBottom; }
+    Q_INVOKABLE bool justClosed(const QString& messageId, const QString& closedId, double hiddenAt) const;
+    Q_INVOKABLE void placeAt(bool touch, bool pillHovered, qreal center, qreal top, qreal bottom);
 
 signals:
     void changed();
+    void placed();
 
 private:
     void rebuildShown();
@@ -94,6 +105,10 @@ private:
     PooledList<ReactionGroupView> m_tabs;
     PooledList<ReactionPersonView> m_people;
     QList<ReactionPersonView*> m_shown;
+    qreal m_anchorCenter{0};
+    qreal m_anchorTop{0};
+    qreal m_anchorBottom{0};
+    bool m_pinned{false};
 };
 
 }

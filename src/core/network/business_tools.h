@@ -137,6 +137,8 @@ public:
                                      bool allDay, int startMinute, int endMinute);
     Q_INVOKABLE void updateAutoReply(qint64 id, const QString& content, bool enable, int scope,
                                      bool allDay, int startMinute, int endMinute);
+    Q_INVOKABLE void saveAutoReply(Zalos::Core::Views::BusinessAutoReplyDraft* draft, const QString& content, bool enable,
+                                   int scopeIndex, bool allDay, int startMinute, int endMinute);
     Q_INVOKABLE void deleteAutoReply(qint64 id);
 
     void reset();

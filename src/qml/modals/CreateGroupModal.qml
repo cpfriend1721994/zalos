@@ -15,9 +15,8 @@ Item {
     }
     property string filterText: ""
     readonly property int friendCount: friendRoster.allCount
-    property bool creating: false
-    property string resultMessage: ""
-    property bool resultOk: false
+    readonly property bool creating: ZaloClient.groupAdmin.memberFormBusy
+    readonly property string resultMessage: ZaloClient.groupAdmin.memberFormError
     readonly property string addGroupId: ZaloClient.ui.addMembersGroupId
     readonly property string trimmedGroupName: TextUtils.trimmed(groupNameInput.text)
     readonly property bool addMode: root.addGroupId !== ""
@@ -32,9 +31,7 @@ Item {
     function resetState(): void {
         picker.clearSelection();
         root.filterText = "";
-        root.creating = false;
-        root.resultMessage = "";
-        root.resultOk = false;
+        ZaloClient.groupAdmin.resetMemberForm();
         groupNameInput.text = "";
         picker.clearSearch();
         friendRoster.setAll(ZaloClient.friendsForCard("", root.addGroupId));
@@ -47,21 +44,13 @@ Item {
     }
 
     function submit(): void {
-        if (!root.canCreate)
-            return;
-        root.creating = true;
-        root.resultMessage = "";
-        if (root.addMode) {
-            const memberIds = picker.selectedIds();
-            const gid = root.addGroupId;
-            ZaloClient.groupAdmin.addMembersToGroup(gid, memberIds);
-        } else {
-            const memberIds = picker.selectedIds();
-            ZaloClient.groupAdmin.createGroup(root.trimmedGroupName, memberIds);
-        }
+        if (!root.canCreate) return;
+        const memberIds = picker.selectedIds();
+        ZaloClient.groupAdmin.submitMemberForm(root.addGroupId, root.trimmedGroupName, memberIds);
     }
 
     Component.onCompleted: visibleChanged()
+    Component.onDestruction: ZaloClient.groupAdmin.resetMemberForm()
     onVisibleChanged: {
         if (visible)
             root.resetState();
@@ -73,32 +62,7 @@ Item {
 
     Connections {
         target: ZaloClient.groupAdmin
-        function onGroupCreateFinished(ok: bool, message: string): void {
-            if (!root.creating)
-                return;
-            root.creating = false;
-            root.resultOk = ok;
-            if (ok) {
-                root.closeModal();
-            } else {
-                root.resultMessage = (message && message.length > 0)
-                        ? message
-                        : I18n.t("Không thể tạo nhóm. Vui lòng thử lại.",
-                                 "Could not create the group. Please try again.");
-            }
-        }
-        function onGroupMembersAddFinished(ok: bool, message: string): void {
-            if (!root.creating)
-                return;
-            root.creating = false;
-            root.resultOk = ok;
-            if (ok) {
-                ZaloClient.showNotice(message);
-                root.closeModal();
-            } else {
-                root.resultMessage = message;
-            }
-        }
+        function onMemberFormDone(): void { root.closeModal(); }
     }
 
     ZModalScrim {
@@ -201,7 +165,7 @@ Item {
             Layout.fillWidth: true
             text: root.resultMessage
             font.pixelSize: Theme.fontSmall
-            color: root.resultOk ? Theme.onlineGreen : Theme.badgeRed
+            color: Theme.badgeRed
             wrapMode: Text.WordWrap
         }
 

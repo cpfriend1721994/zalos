@@ -44,7 +44,17 @@ QString GroupAdmin::normalizeGroupLink(const QString& url) {
     return m.hasMatch() ? QStringLiteral("https://zalo.me/g/") + m.captured(1) : QString();
 }
 
-GroupAdmin::GroupAdmin(Hooks hooks, QObject* parent) : SessionService(hooks, parent), m_hooks(std::move(hooks)) {}
+GroupAdmin::GroupAdmin(Hooks hooks, QObject* parent) : SessionService(hooks, parent), m_hooks(std::move(hooks)) {
+    connect(this, &GroupAdmin::groupCreateFinished, this, [this](bool ok, const QString& message) {
+        settleMemberForm(ok, message.isEmpty() ? t("Không thể tạo nhóm. Vui lòng thử lại.",
+                                                   "Could not create the group. Please try again.")
+                                               : message);
+    });
+    connect(this, &GroupAdmin::groupMembersAddFinished, this, [this](bool ok, const QString& message) {
+        if (ok && m_memberFormBusy) notice(message);
+        settleMemberForm(ok, message);
+    });
+}
 
 bool GroupAdmin::isAdminOf(const QString& groupId) const {
     if (groupId.isEmpty() || !m_hooks.myRole) return false;
@@ -644,6 +654,30 @@ void GroupAdmin::inviteToGroups(const QString& userId, const QStringList& groupI
             notice(t("Đã thêm vào %1 nhóm, %2 nhóm không thêm được", "Added to %1 group(s), %2 failed")
                        .arg(done.size()).arg(failed.size()));
     }));
+}
+
+void GroupAdmin::setMemberForm(bool busy, const QString& error) {
+    if (m_memberFormBusy == busy && m_memberFormError == error) return;
+    m_memberFormBusy = busy;
+    m_memberFormError = error;
+    emit memberFormChanged();
+}
+
+void GroupAdmin::settleMemberForm(bool ok, const QString& error) {
+    if (!m_memberFormBusy) return;
+    setMemberForm(false, ok ? QString() : error);
+    if (ok) emit memberFormDone();
+}
+
+void GroupAdmin::resetMemberForm() {
+    setMemberForm(false, QString());
+}
+
+void GroupAdmin::submitMemberForm(const QString& addToGroupId, const QString& name, const QStringList& memberIds) {
+    if (m_memberFormBusy) return;
+    setMemberForm(true, QString());
+    if (addToGroupId.isEmpty()) createGroup(name, memberIds);
+    else addMembersToGroup(addToGroupId, memberIds);
 }
 
 void GroupAdmin::finishCreate(bool ok, const QString& message) {

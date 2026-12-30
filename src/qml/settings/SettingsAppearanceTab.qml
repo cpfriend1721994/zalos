@@ -13,24 +13,6 @@ ColumnLayout {
     property bool colorPickerOpen: false
     readonly property list<string> accentPresets: ["blue", "sky", "indigo", "teal", "emerald", "amber", "orange", "rose", "pink", "violet", "brown", "gray"]
 
-    function accentLabel(preset: string): string {
-        switch (preset) {
-        case "custom": return I18n.t("Tùy chọn", "Custom");
-        case "sky": return I18n.t("Xanh da trời", "Sky");
-        case "indigo": return I18n.t("Chàm", "Indigo");
-        case "teal": return I18n.t("Xanh ngọc", "Teal");
-        case "emerald": return I18n.t("Lục bảo", "Emerald");
-        case "amber": return I18n.t("Hổ phách", "Amber");
-        case "orange": return I18n.t("Cam", "Orange");
-        case "rose": return I18n.t("Đỏ hoa hồng", "Rose");
-        case "pink": return I18n.t("Hồng", "Pink");
-        case "violet": return I18n.t("Tím", "Violet");
-        case "brown": return I18n.t("Nâu", "Brown");
-        case "gray": return I18n.t("Xám", "Gray");
-        default: return I18n.t("Xanh Zalo", "Zalo Blue");
-        }
-    }
-
     function refreshFontOptions(): void {
         fontOptions.clear();
         const desktop = ThemeManager.desktopFontFamily;
@@ -38,24 +20,6 @@ ColumnLayout {
         fontOptions.append(":desktop", desktop !== "" ? I18n.t("Theo hệ thống (%1)", "Follow system (%1)").arg(desktop)
                                                           : I18n.t("Theo hệ thống", "Follow system"), desktop);
         fontOptions.appendFontFamilies(ThemeManager.availableFontFamilies(), ThemeManager.fontChoice);
-    }
-
-    function accentSwatch(preset: string): color {
-        switch (preset) {
-        case "custom": return ThemeManager.customAccentHex;
-        case "sky": return "#0284C7";
-        case "indigo": return "#4F46E5";
-        case "teal": return "#0D9488";
-        case "emerald": return "#059669";
-        case "amber": return "#D97706";
-        case "orange": return "#EA580C";
-        case "rose": return "#E11D48";
-        case "pink": return "#DB2777";
-        case "violet": return "#7C3AED";
-        case "brown": return "#8B5E3C";
-        case "gray": return "#6B7280";
-        default: return "#0068FF";
-        }
     }
 
     Component.onCompleted: appearanceTab.refreshFontOptions()
@@ -293,12 +257,12 @@ ColumnLayout {
                             id: accentSwatchItem
                             required property string modelData
                             readonly property bool isSelected: ThemeManager.accentPreset === accentSwatchItem.modelData
-                            readonly property color swatchColor: appearanceTab.accentSwatch(accentSwatchItem.modelData)
+                            readonly property string swatchColor: ThemeManager.accentPresetSwatch(accentSwatchItem.modelData)
 
                             width: Theme.dp(34)
                             height: Theme.dp(34)
                             Accessible.role: Accessible.RadioButton
-                            Accessible.name: appearanceTab.accentLabel(accentSwatchItem.modelData)
+                            Accessible.name: ThemeManager.accentPresetLabel(accentSwatchItem.modelData, I18n.currentLanguage === "en")
                             Accessible.checkable: true
                             Accessible.checked: accentSwatchItem.isSelected
                             Accessible.onPressAction: ThemeManager.setAccentPreset(accentSwatchItem.modelData)
@@ -343,7 +307,7 @@ ColumnLayout {
                         width: Theme.dp(34)
                         height: Theme.dp(34)
                         Accessible.role: Accessible.Button
-                        Accessible.name: appearanceTab.accentLabel("custom")
+                        Accessible.name: ThemeManager.accentPresetLabel("custom", I18n.currentLanguage === "en")
                         Accessible.checkable: true
                         Accessible.checked: customSwatchItem.isSelected
                         Accessible.onPressAction: appearanceTab.colorPickerOpen = true

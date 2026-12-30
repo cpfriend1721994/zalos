@@ -62,7 +62,8 @@ public:
     Q_INVOKABLE QString roundedMediaSourceUrl(const QVariant& url, int radiusPx, bool topOnly, bool crop, int boxW, int boxH,
                                               int blurPx = 0, const QColor& tint = QColor(),
                                               int tintContrast = 0) const;
-    Q_INVOKABLE int fileTypeIndex(const QString& ext) const;
+    int fileTypeIndex(const QString& ext) const;
+    Q_INVOKABLE QString fileTypeColor(const QString& ext) const;
     Q_INVOKABLE QString relativeTime(double ts, const QString& fallback, double nowMs, bool english) const;
     Q_INVOKABLE QString dayKeyLabel(const QString& key, bool english) const;
     Q_INVOKABLE QStringList stringsOf(const QVariantList& rows, const QString& key) const;

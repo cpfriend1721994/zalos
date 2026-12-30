@@ -38,6 +38,8 @@ class GroupAdmin : public SessionService {
     Q_PROPERTY(bool blockedFailed READ blockedFailed NOTIFY blockedChanged FINAL)
     Q_PROPERTY(bool joinOpen READ joinOpen NOTIFY joinChanged FINAL)
     Q_PROPERTY(QVariantMap preview READ preview NOTIFY joinChanged FINAL)
+    Q_PROPERTY(bool memberFormBusy READ memberFormBusy NOTIFY memberFormChanged FINAL)
+    Q_PROPERTY(QString memberFormError READ memberFormError NOTIFY memberFormChanged FINAL)
 
 public:
     struct Hooks : ServiceHooks {
@@ -83,6 +85,8 @@ public:
     bool blockedFailed() const { return m_blockedFailed; }
     bool joinOpen() const { return m_joinOpen; }
     QVariantMap preview() const { return m_preview; }
+    bool memberFormBusy() const { return m_memberFormBusy; }
+    QString memberFormError() const { return m_memberFormError; }
 
     void rememberSettings(const QString& groupId, const QJsonObject& setting);
     void rememberGroupMeta(const QString& groupId, int type, int subType, int maxMember);
@@ -108,6 +112,8 @@ public:
 
     Q_INVOKABLE void inviteToGroups(const QString& userId, const QStringList& groupIds);
 
+    Q_INVOKABLE void resetMemberForm();
+    Q_INVOKABLE void submitMemberForm(const QString& addToGroupId, const QString& name, const QStringList& memberIds);
     Q_INVOKABLE void createGroup(const QString& name, const QStringList& members);
     Q_INVOKABLE void changeGroupName(const QString& groupId, const QString& newName);
     Q_INVOKABLE void changeGroupDescription(const QString& groupId, const QString& desc);
@@ -139,6 +145,8 @@ signals:
     void pendingCountChanged(const QString& groupId);
     void blockedChanged();
     void joinChanged();
+    void memberFormChanged();
+    void memberFormDone();
     void groupCreateFinished(bool ok, const QString& message);
     void groupMembersAddFinished(bool ok, const QString& message);
     void groupCreated(const QString& groupId, const QString& name);
@@ -163,6 +171,8 @@ private:
     void applyPending(const QJsonObject& data);
     void applyBlocked(const QJsonObject& data);
     void applyPreview(const QString& link, const QJsonObject& data);
+    void setMemberForm(bool busy, const QString& error);
+    void settleMemberForm(bool ok, const QString& error);
     void finishCreate(bool ok, const QString& message);
     void finishAdd(bool ok, const QString& message);
     void failCreate(const QString& error, int code);
@@ -203,6 +213,8 @@ private:
 
     bool m_createPending{false};
     bool m_addPending{false};
+    bool m_memberFormBusy{false};
+    QString m_memberFormError;
 };
 
 }

@@ -854,6 +854,14 @@ void BusinessTools::updateAutoReply(qint64 id, const QString& content, bool enab
         autoReplyChanged("Đã cập nhật cấu hình trả lời tự động", "Auto reply updated"));
 }
 
+void BusinessTools::saveAutoReply(Views::BusinessAutoReplyDraft* draft, const QString& content, bool enable,
+                                  int scopeIndex, bool allDay, int startMinute, int endMinute) {
+    if (!draft) return;
+    const int scope = draft->scopeFor(scopeIndex);
+    if (draft->editing()) updateAutoReply(draft->ruleId(), content, enable, scope, allDay, startMinute, endMinute);
+    else createAutoReply(content, enable, scope, allDay, startMinute, endMinute);
+}
+
 void BusinessTools::deleteAutoReply(qint64 id) {
     if (id <= 0 || !session()) return;
     session()->deleteAutoReply(language(), id,

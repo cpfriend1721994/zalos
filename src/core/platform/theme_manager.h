@@ -179,6 +179,8 @@ public:
     Q_INVOKABLE void setAccentPreset(const QString& preset);
     QString customAccentHex() const { return m_customAccent.name(QColor::HexRgb); }
     bool customAccentAdjusted() const;
+    Q_INVOKABLE QString accentPresetSwatch(const QString& preset) const;
+    Q_INVOKABLE QString accentPresetLabel(const QString& preset, bool english) const;
     Q_INVOKABLE bool setCustomAccent(const QString& hex);
     Q_INVOKABLE QString hexFromHsv(qreal h, qreal s, qreal v) const;
     Q_INVOKABLE qreal hueOfHex(const QString& hex) const;

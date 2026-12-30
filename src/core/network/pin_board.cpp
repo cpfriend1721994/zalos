@@ -54,6 +54,24 @@ QString PinBoard::detailText(const QString& topicId) const {
     return detail(topicId).value(QStringLiteral("text")).toString();
 }
 
+QString PinBoard::topicText(const QString& title, int msgType, bool english) const {
+    const auto pick = [english](const QString& vi, const QString& en) { return english ? en : vi; };
+    QString tag;
+    switch (msgType) {
+    case 31: tag = pick(QStringLiteral("[Tin nhắn thoại]"), QStringLiteral("[Voice message]")); break;
+    case 32: tag = pick(QStringLiteral("[Hình ảnh]"), QStringLiteral("[Photo]")); break;
+    case 36: tag = QStringLiteral("[Sticker]"); break;
+    case 37: tag = pick(QStringLiteral("[Hình vẽ]"), QStringLiteral("[Doodle]")); break;
+    case 43: tag = pick(QStringLiteral("[Vị trí]"), QStringLiteral("[Location]")); break;
+    case 44: tag = QStringLiteral("[Video]"); break;
+    case 46: tag = QStringLiteral("[File]"); break;
+    case 49: tag = QStringLiteral("[GIF]"); break;
+    default: break;
+    }
+    if (tag.isEmpty()) return title.isEmpty() ? pick(QStringLiteral("[Tin nhắn]"), QStringLiteral("[Message]")) : title;
+    return title.isEmpty() ? tag : tag + QLatin1Char(' ') + title;
+}
+
 QVariantMap PinBoard::detail(const QString& topicId) const {
     QVariantMap out;
     for (const QVariant& v : m_boards.value(m_current).topics) {

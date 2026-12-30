@@ -11,13 +11,9 @@ ZMenuRow {
 
     function openSubmenu(): void {
         if (subMenuRow.owner === null) return;
-        if (subMenuRow.submenuItem === null) {
-            const created = subMenuRow.submenu.createObject(subMenuRow) as ZSubMenu;
-            if (created === null) return;
-            created.row = subMenuRow;
-            created.owner = subMenuRow.owner;
-            subMenuRow.submenuItem = created;
-        }
+        if (subMenuRow.submenuItem === null)
+            subMenuRow.submenuItem = UiActions.createSubMenu(subMenuRow.submenu, subMenuRow, subMenuRow.owner) as ZSubMenu;
+        if (subMenuRow.submenuItem === null) return;
         subMenuRow.owner.switchSubmenu(subMenuRow.submenuItem);
         subMenuRow.submenuItem.show();
     }

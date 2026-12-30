@@ -77,14 +77,11 @@ Item {
         menu.open();
     }
     function openMemberMenu(anchor: Item, id: string, name: string, role: string): void {
-        const px = PopupPlacement.mapX(anchor, ZOverlay.overlay, anchor.width, anchor.height);
-        const py = PopupPlacement.mapY(anchor, ZOverlay.overlay, anchor.width, anchor.height);
         popups.menuMemberId = id;
         popups.menuMemberName = name;
         popups.menuMemberRole = role;
         const menu = popups.memberMenuPopup();
-        menu.x = px - menu.width;
-        menu.y = py + Theme.dp(4);
+        PopupPlacement.placeUnderCorner(menu, anchor, ZOverlay.overlay, Theme.dp(4));
         menu.open();
     }
     function openReminderEditor(id: string, title: string, emoji: string, whenMs: real, repeat: int): void {

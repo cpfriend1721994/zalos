@@ -13,7 +13,7 @@
 
 Q_MOC_INCLUDE("models/poll_view.h")
 
-namespace Zalos::Core::Models { class PollView; class PollVoteDraft; }
+namespace Zalos::Core::Models { class PollCreateDraft; class PollView; class PollVoteDraft; }
 
 namespace Zalos::Core::Network {
 
@@ -41,6 +41,7 @@ public:
     void reset();
 
     Q_INVOKABLE void create(const QString& groupId, const QString& question, const QStringList& options, const QVariantMap& settings);
+    Q_INVOKABLE void createFromDraft(const QString& groupId, const QString& question, Zalos::Core::Models::PollCreateDraft* draft);
     Q_INVOKABLE QString draftError(const QString& question, const QStringList& options) const;
     Q_INVOKABLE void submitChoices(qint64 pollId, const QVariantList& selectedIds, const QStringList& newOptions, const QVariantList& newVoted);
     Q_INVOKABLE void submitDraft(qint64 pollId, Zalos::Core::Models::PollVoteDraft* draft);

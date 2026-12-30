@@ -18,8 +18,6 @@ ZDialog {
 
     property url pendingAvatarUrl: ""
     property string pendingAvatarPath: ""
-    property string saveNewName: ""
-    property string saveNewDesc: ""
 
     function openEditor(): void {
         nameField.text = ZaloClient.currentConversationName;
@@ -29,33 +27,9 @@ ZDialog {
         infoEditDialog.open();
     }
 
-    function sameText(a: string, b: string): bool {
-        return a === b;
-    }
-
     function save(): void {
-        infoEditDialog.saveNewName = TextUtils.trimmed(nameField.text);
-        const oldName = TextUtils.trimmed(ZaloClient.currentConversationName);
-        const nameChanged = !infoEditDialog.sameText(infoEditDialog.saveNewName, oldName);
-        const nameToSave = infoEditDialog.saveNewName;
-        if (nameChanged) {
-            if (ZaloClient.currentConversationIsGroup) {
-                if (nameToSave !== "") ZaloClient.groupAdmin.changeGroupName(ZaloClient.currentConversationId, nameToSave);
-            } else {
-                ZaloClient.changeFriendAlias(ZaloClient.currentConversationId, nameToSave);
-            }
-        }
-        infoEditDialog.saveNewDesc = TextUtils.trimmed(descArea.text);
-        const oldDesc = TextUtils.trimmed(infoEditDialog.groupDesc);
-        const descChanged = !infoEditDialog.sameText(infoEditDialog.saveNewDesc, oldDesc);
-        const rawDesc = descArea.text;
-        if (ZaloClient.currentConversationIsGroup && descChanged) {
-            ZaloClient.groupAdmin.changeGroupDescription(ZaloClient.currentConversationId, rawDesc);
-        }
-        const avatarPath = infoEditDialog.pendingAvatarPath;
-        if (ZaloClient.currentConversationIsGroup && avatarPath !== "") {
-            ZaloClient.groupAdmin.changeGroupAvatar(ZaloClient.currentConversationId, avatarPath);
-        }
+        ZaloClient.chatController.saveConversationInfo(nameField.text, descArea.text, infoEditDialog.groupDesc,
+                                                       infoEditDialog.pendingAvatarPath);
         infoEditDialog.pendingAvatarUrl = "";
         infoEditDialog.pendingAvatarPath = "";
         infoEditDialog.close();

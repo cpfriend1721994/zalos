@@ -112,6 +112,8 @@ public:
     void reset();
 
     Q_INVOKABLE void setFeedBlocked(bool blocked);
+    Q_INVOKABLE bool hasEdits(const QString& name, int gender, const QString& dob, const QString& bio) const;
+    Q_INVOKABLE void saveEdits(const QString& name, int gender, const QString& dob, const QString& bio);
     Q_INVOKABLE void updateMyProfile(const QString& name, int gender, const QString& dob, const QString& bio);
     Q_INVOKABLE void changeMyAvatar(const QString& fileUrlOrPath);
     Q_INVOKABLE void loadMyAvatarHistory();

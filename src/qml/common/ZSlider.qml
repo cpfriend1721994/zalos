@@ -28,17 +28,11 @@ Item {
     implicitHeight: Theme.dp(24)
 
     function applyPoint(px: real): void {
-        if (control.availableWidth <= 0 || control.to <= control.from) return;
-        const frac = Math.max(0.0, Math.min(1.0, (px - control.leftPadding) / control.availableWidth));
-        let next = control.from + frac * (control.to - control.from);
-        if (control.stepSize > 0) {
-            next = control.from + Math.round((next - control.from) / control.stepSize) * control.stepSize;
-            next = Math.max(control.from, Math.min(control.to, next));
-        }
-        if (Math.abs(control.value - next) > 1e-9) {
-            control.value = next;
-            control.moved();
-        }
+        const next = UiActions.sliderValue(px - control.leftPadding, control.availableWidth, control.from, control.to,
+                                           control.stepSize, control.value);
+        if (next === control.value) return;
+        control.value = next;
+        control.moved();
     }
 
     function attachBackground(): void {

@@ -30,7 +30,6 @@ private slots:
         client.selectConversation(QStringLiteral("u-ctl-b"), QStringLiteral("Fixture Controller B"), QString());
         const QVariantMap result = client.chatController()->switchConversation(QString(), QString());
         QCOMPARE(result.value(QStringLiteral("scrollRow")).toInt(), -1);
-        QCOMPARE(result.value(QStringLiteral("stickToBottom")).toBool(), true);
     }
 
     void testSwitchConversationSavesPreviousDraft() {

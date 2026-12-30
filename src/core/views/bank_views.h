@@ -65,58 +65,6 @@ private:
     QString m_holder;
 };
 
-class BankHintView : public QObject {
-    Q_OBJECT
-    Q_PROPERTY(int bin READ bin NOTIFY changed FINAL)
-    Q_PROPERTY(QString bankName READ bankName NOTIFY changed FINAL)
-    Q_PROPERTY(QString accountNumber READ accountNumber NOTIFY changed FINAL)
-    Q_PROPERTY(QString holderName READ holderName NOTIFY changed FINAL)
-
-public:
-    explicit BankHintView(QObject* parent = nullptr);
-    void apply(const Network::BankCatalog::BankHint& hint);
-    int bin() const { return m_bin; }
-    QString bankName() const { return m_bankName; }
-    QString accountNumber() const { return m_accountNumber; }
-    QString holderName() const { return m_holderName; }
-
-signals:
-    void changed();
-
-private:
-    int m_bin{0};
-    QString m_bankName;
-    QString m_accountNumber;
-    QString m_holderName;
-};
-
-class BankHintsView : public QObject {
-    Q_OBJECT
-    Q_PROPERTY(QString text READ text WRITE setText NOTIFY changed FINAL)
-    Q_PROPERTY(Zalos::Core::Network::BankDirectory* directory READ directory WRITE setDirectory NOTIFY changed FINAL)
-    Q_PROPERTY(int count READ count NOTIFY changed FINAL)
-    Q_PROPERTY(Zalos::Core::Views::BankHintView* first READ first NOTIFY changed FINAL)
-
-public:
-    explicit BankHintsView(QObject* parent = nullptr);
-    QString text() const { return m_text; }
-    void setText(const QString& text);
-    Network::BankDirectory* directory() const { return m_directory; }
-    void setDirectory(Network::BankDirectory* directory);
-    int count() const { return static_cast<int>(m_hints.size()); }
-    BankHintView* first() const { return m_hints.value(0); }
-    void shrinkPools();
-
-signals:
-    void changed();
-
-private:
-    void refresh();
-    QString m_text;
-    Network::BankDirectory* m_directory{nullptr};
-    PooledList<BankHintView> m_hints;
-};
-
 class BankRowView : public QObject {
     Q_OBJECT
     Q_PROPERTY(int bin READ bin NOTIFY changed FINAL)

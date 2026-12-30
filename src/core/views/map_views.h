@@ -117,12 +117,10 @@ public:
 class ConversationSwitchView : public MapView {
     Q_OBJECT
     Q_PROPERTY(int scrollRow READ scrollRow NOTIFY changed FINAL)
-    Q_PROPERTY(bool stickToBottom READ stickToBottom NOTIFY changed FINAL)
 
 public:
     explicit ConversationSwitchView(QObject* parent = nullptr) : MapView(parent) {}
     int scrollRow() const { return integer("scrollRow"); }
-    bool stickToBottom() const { return flag("stickToBottom"); }
 };
 
 class MessageMenuMessageView : public MapView {

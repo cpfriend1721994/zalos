@@ -13,14 +13,6 @@ Item {
         id: draft
     }
     readonly property int optionCount: draft.count
-    property bool multiChoice: true
-    property bool allowAddOption: true
-    property bool hideResults: false
-    property bool hideVoters: false
-    property bool pinToTop: false
-    property int deadlineIndex: 0
-    property bool submitting: false
-    readonly property list<real> deadlineMs: [0, 3600000, 86400000, 259200000, 604800000]
     readonly property string problem: ZaloClient.polls.draftError(questionInput.text, draft.options)
     readonly property bool touched: questionInput.length > 0
 
@@ -47,52 +39,20 @@ Item {
     function reset(): void {
         questionInput.text = "";
         draft.reset();
-        root.multiChoice = true;
-        root.allowAddOption = true;
-        root.hideResults = false;
-        root.hideVoters = false;
-        root.pinToTop = false;
-        root.deadlineIndex = 0;
-        root.submitting = false;
     }
     function closeModal(): void {
-        root.submitting = false;
+        draft.submitting = false;
         ZaloClient.ui.closeCreatePollModal();
         root.reset();
     }
     function create(): void {
-        if (root.submitting) return;
-        const problem = root.problem;
-        if (problem !== "") {
-            ZaloClient.notice(problem);
-            return;
-        }
-        root.submitting = true;
-        const nowMs = TextUtils.nowMs();
-        const ms = root.deadlineMs[root.deadlineIndex];
-        const expiredTime = ms > 0 ? nowMs + ms : 0;
-        const question = TextUtils.trimmed(questionInput.text);
-        const conversationId = ZaloClient.currentConversationId;
-        const options = draft.options;
-        const allowMulti = root.multiChoice;
-        const allowNew = root.allowAddOption && !root.hideResults;
-        const hideVotes = root.hideResults;
-        const anonymous = root.hideVoters;
-        const pinAct = root.pinToTop;
-        ZaloClient.polls.create(conversationId, question, options, {
-            allowMultiChoices: allowMulti,
-            allowAddNewOption: allowNew,
-            hideVotePreview: hideVotes,
-            isAnonymous: anonymous,
-            pinAct: pinAct,
-            expiredTime: expiredTime
-        });
+        ZaloClient.polls.createFromDraft(ZaloClient.currentConversationId, questionInput.text, draft);
     }
 
     Connections {
         target: ZaloClient
         function onNotice(message: string): void {
-            root.submitting = false;
+            draft.submitting = false;
         }
     }
 
@@ -102,7 +62,7 @@ Item {
             root.reset();
             questionInput.forceActiveFocus();
         } else {
-            root.submitting = false;
+            draft.submitting = false;
         }
     }
 
@@ -220,31 +180,31 @@ Item {
                         SettingRow {
                             objectName: "pollPinRow"
                             title: I18n.t("Ghim lên đầu trò chuyện", "Pin to the top of the chat")
-                            checked: root.pinToTop
-                            onToggled: root.pinToTop = !root.pinToTop
+                            checked: draft.pinToTop
+                            onToggled: draft.pinToTop = !draft.pinToTop
                         }
                         SettingRow {
                             title: I18n.t("Chọn nhiều phương án", "Allow multiple choices")
-                            checked: root.multiChoice
-                            onToggled: root.multiChoice = !root.multiChoice
+                            checked: draft.multiChoice
+                            onToggled: draft.multiChoice = !draft.multiChoice
                         }
                         SettingRow {
                             objectName: "pollAddOptionRow"
                             title: I18n.t("Có thể thêm phương án", "Members can add options")
-                            enabled: !root.hideResults
-                            checked: root.allowAddOption && !root.hideResults
-                            onToggled: root.allowAddOption = !root.allowAddOption
+                            enabled: !draft.hideResults
+                            checked: draft.allowAddOption && !draft.hideResults
+                            onToggled: draft.allowAddOption = !draft.allowAddOption
                         }
                         SettingRow {
                             objectName: "pollHideResultsRow"
                             title: I18n.t("Ẩn kết quả khi chưa bình chọn", "Hide results until voted")
-                            checked: root.hideResults
-                            onToggled: root.hideResults = !root.hideResults
+                            checked: draft.hideResults
+                            onToggled: draft.hideResults = !draft.hideResults
                         }
                         SettingRow {
                             title: I18n.t("Ẩn người bình chọn", "Hide voters")
-                            checked: root.hideVoters
-                            onToggled: root.hideVoters = !root.hideVoters
+                            checked: draft.hideVoters
+                            onToggled: draft.hideVoters = !draft.hideVoters
                         }
                         SettingsRow {
                             id: deadlineRow
@@ -260,8 +220,8 @@ Item {
                                     I18n.t("1 ngày", "1 day"), I18n.t("3 ngày", "3 days"), I18n.t("7 ngày", "7 days")]
                                 chromeMinimumWidth: Theme.dp(150)
                                 model: deadlineBox.labels
-                                currentIndex: root.deadlineIndex
-                                onActivated: function(index: int): void { root.deadlineIndex = index; }
+                                currentIndex: draft.deadlineIndex
+                                onActivated: function(index: int): void { draft.deadlineIndex = index; }
                             }
                         }
                     }
@@ -294,7 +254,7 @@ Item {
                 objectName: "pollCreateButton"
                 variant: "primary"
                 text: I18n.t("Tạo bình chọn", "Create poll")
-                enabled: root.problem === "" && !root.submitting
+                enabled: root.problem === "" && !draft.submitting
                 onClicked: root.create()
             }
         }

@@ -184,6 +184,29 @@ QString MessageTranslator::languageName(const QString& code, bool english) const
     return {};
 }
 
+QString MessageTranslator::noteText(const QString& state, const QString& sourceName, const QString& targetName,
+                                    bool english) const {
+    const auto pick = [english](const QString& vi, const QString& en) { return english ? en : vi; };
+    if (state == QLatin1String("loading")) return pick(QStringLiteral("Đang dịch…"), QStringLiteral("Translating…"));
+    if (state == QLatin1String("done")) {
+        if (sourceName.isEmpty()) return pick(QStringLiteral("Dịch bởi Google"), QStringLiteral("Translated by Google"));
+        return pick(QStringLiteral("Dịch từ "), QStringLiteral("Translated from ")) + sourceName + QStringLiteral(" · Google");
+    }
+    if (state == QLatin1String("same"))
+        return pick(QStringLiteral("Tin này đã là "), QStringLiteral("This message is already in ")) + targetName;
+    if (state == QLatin1String("nothing"))
+        return pick(QStringLiteral("Tin này không có gì để dịch"), QStringLiteral("Nothing to translate in this message"));
+    if (state == QLatin1String("toolong"))
+        return pick(QStringLiteral("Tin này quá dài để dịch"), QStringLiteral("This message is too long to translate"));
+    if (state == QLatin1String("limited"))
+        return pick(QStringLiteral("Google đang giới hạn lượt dịch, vui lòng thử lại sau"),
+                    QStringLiteral("Google is limiting translations, please try again later"));
+    if (state == QLatin1String("offline"))
+        return pick(QStringLiteral("Chưa dịch được, vui lòng kiểm tra kết nối mạng"),
+                    QStringLiteral("Couldn't translate, please check your connection"));
+    return pick(QStringLiteral("Chưa dịch được"), QStringLiteral("Couldn't translate"));
+}
+
 QString MessageTranslator::webUrl(const QString& text) const {
     QString shortened = text.left(kMaxWebChars);
     if (!shortened.isEmpty() && shortened.back().isHighSurrogate()) shortened.chop(1);

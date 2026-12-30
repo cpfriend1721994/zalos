@@ -43,6 +43,7 @@ public:
     Q_INVOKABLE QString mediaSaveUrl(const QString& url) const;
     Q_INVOKABLE QString photoSaveUrl(const QString& url) const;
     Q_INVOKABLE QString editedPhotoSaveUrl(const QString& url) const;
+    Q_INVOKABLE QString viewerSaveUrl(const QString& url, bool drawnOn, bool isVideo) const;
     Q_INVOKABLE QString annotatedImagePath() const;
     Q_INVOKABLE QString doodlePath() const;
     Q_INVOKABLE QString blankDrawing(const QString& colorHex = QStringLiteral("#FFFFFF")) const;

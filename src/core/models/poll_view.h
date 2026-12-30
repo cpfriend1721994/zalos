@@ -246,9 +246,31 @@ class PollCreateDraft : public QObject {
     Q_PROPERTY(QStringList options READ options NOTIFY changed FINAL)
     Q_PROPERTY(int count READ count NOTIFY changed FINAL)
     Q_PROPERTY(int revision READ revision NOTIFY changed FINAL)
+    Q_PROPERTY(bool multiChoice READ multiChoice WRITE setMultiChoice NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool allowAddOption READ allowAddOption WRITE setAllowAddOption NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool hideResults READ hideResults WRITE setHideResults NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool hideVoters READ hideVoters WRITE setHideVoters NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool pinToTop READ pinToTop WRITE setPinToTop NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(int deadlineIndex READ deadlineIndex WRITE setDeadlineIndex NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool submitting READ submitting WRITE setSubmitting NOTIFY submittingChanged FINAL)
 
 public:
     explicit PollCreateDraft(QObject* parent = nullptr);
+    bool multiChoice() const { return m_settings.multiChoice; }
+    void setMultiChoice(bool on) { change(m_settings.multiChoice, on); }
+    bool allowAddOption() const { return m_settings.allowAddOption; }
+    void setAllowAddOption(bool on) { change(m_settings.allowAddOption, on); }
+    bool hideResults() const { return m_settings.hideResults; }
+    void setHideResults(bool on) { change(m_settings.hideResults, on); }
+    bool hideVoters() const { return m_settings.hideVoters; }
+    void setHideVoters(bool on) { change(m_settings.hideVoters, on); }
+    bool pinToTop() const { return m_settings.pinToTop; }
+    void setPinToTop(bool on) { change(m_settings.pinToTop, on); }
+    int deadlineIndex() const { return m_settings.deadlineIndex; }
+    void setDeadlineIndex(int index) { change(m_settings.deadlineIndex, index); }
+    bool submitting() const { return m_submitting; }
+    void setSubmitting(bool submitting);
+    QVariantMap requestSettings(qint64 nowMs) const;
     QStringList options() const { return m_options; }
     int count() const { return static_cast<int>(m_options.size()); }
     int revision() const { return m_revision; }
@@ -260,12 +282,31 @@ public:
 
 signals:
     void changed();
+    void settingsChanged();
+    void submittingChanged();
 
 private:
+    struct Settings {
+        bool multiChoice{true};
+        bool allowAddOption{true};
+        bool hideResults{false};
+        bool hideVoters{false};
+        bool pinToTop{false};
+        int deadlineIndex{0};
+    };
+
+    template <typename T>
+    void change(T& field, T value) {
+        if (field == value) return;
+        field = value;
+        emit settingsChanged();
+    }
     void notifyChanged();
 
     QStringList m_options;
     int m_revision{0};
+    Settings m_settings;
+    bool m_submitting{false};
 };
 
 }

@@ -2,6 +2,7 @@
 
 #include "models/rich_composer.h"
 #include "base/text_fold.h"
+#include "network/bank_directory.h"
 
 #include <QMetaObject>
 #include <QObject>
@@ -24,6 +25,27 @@ QVariantList quickMessagesOf(QObject* client) {
     if (!client) return {};
     QObject* service = client->property("quickMessages").value<QObject*>();
     return service ? service->property("items").toList() : QVariantList{};
+}
+
+constexpr int kHintDigitRun = 6;
+
+bool hasDigitRun(const QString& text, int count) {
+    int run = 0;
+    for (const QChar c : text) {
+        run = (c >= QLatin1Char('0') && c <= QLatin1Char('9')) ? run + 1 : 0;
+        if (run >= count) return true;
+    }
+    return false;
+}
+
+bool isPrintableToken(const QString& text) {
+    return !text.isEmpty() && std::all_of(text.cbegin(), text.cend(), [](QChar c) {
+        return c.unicode() >= 0x21 && c.unicode() <= 0x7e;
+    });
+}
+
+bool hasWhitespace(const QString& text) {
+    return std::any_of(text.cbegin(), text.cend(), [](QChar c) { return c.isSpace() || c.unicode() == 0xFEFF; });
 }
 
 }
@@ -131,6 +153,8 @@ DraftAttachmentModel::Entry DraftAttachmentModel::entryOf(const QVariantMap& row
 
 ChatComposerView::ChatComposerView(QObject* parent) : ChatSuggestView(parent) {}
 
+ChatComposerView::~ChatComposerView() = default;
+
 void ChatComposerView::setClient(QObject* client) {
     if (m_client == client) return;
     m_client = client;
@@ -197,28 +221,35 @@ QVariantList ChatComposerView::quickMatches(const QString& query, int limit) con
     return out;
 }
 
-bool ChatComposerView::hasDigitRun(const QString& text, int count) const {
-    int run = 0;
-    for (const QChar c : text) {
-        run = (c >= QLatin1Char('0') && c <= QLatin1Char('9')) ? run + 1 : 0;
-        if (run >= count) return true;
-    }
-    return count <= 0;
+Network::BankDirectory* ChatComposerView::bankDirectory() const {
+    return m_bankDirectory.data();
 }
 
-bool ChatComposerView::isPrintableToken(const QString& text) const {
-    if (text.isEmpty()) return false;
-    for (const QChar c : text) {
-        if (c.unicode() < 0x21 || c.unicode() > 0x7e) return false;
-    }
-    return true;
+void ChatComposerView::setBankDirectory(Network::BankDirectory* directory) {
+    if (m_bankDirectory == directory) return;
+    m_bankDirectory = directory;
+    emit bankDirectoryChanged();
 }
 
-bool ChatComposerView::hasWhitespace(const QString& text) const {
-    for (const QChar c : text) {
-        if (c.isSpace() || c.unicode() == 0xFEFF) return true;
-    }
-    return false;
+void ChatComposerView::readBankHint(const QString& text) {
+    const QList<Network::BankCatalog::BankHint> hints = m_bankDirectory && hasDigitRun(text, kHintDigitRun)
+        ? Network::BankCatalog::findHints(text, m_bankDirectory->banks())
+        : QList<Network::BankCatalog::BankHint>{};
+    Network::BankCatalog::BankHint next = m_bankHint;
+    if (hints.isEmpty()) next.accountNumber.clear();
+    else next = hints.first();
+    if (next.bin == m_bankHint.bin && next.bankName == m_bankHint.bankName
+        && next.accountNumber == m_bankHint.accountNumber && next.holderName == m_bankHint.holderName) return;
+    m_bankHint = next;
+    emit bankHintChanged();
+}
+
+QString ChatComposerView::spacedEmoji(const QString& emoji, const QString& before, const QString& after) const {
+    if (!isPrintableToken(emoji)) return emoji;
+    QString text = emoji;
+    if (!before.isEmpty() && !hasWhitespace(before)) text.prepend(QLatin1Char(' '));
+    if (after.isEmpty() || !hasWhitespace(after)) text.append(QLatin1Char(' '));
+    return text;
 }
 
 }

@@ -50,23 +50,10 @@ ZPopupMenu {
 
     function act(kind: string): void {
         menu.itemTarget.forceActiveFocus();
-        if (menu.inputTarget !== null) {
-            if (kind === "undo") menu.inputTarget.undo();
-            else if (kind === "redo") menu.inputTarget.redo();
-            else if (kind === "cut") menu.inputTarget.cut();
-            else if (kind === "copy") menu.inputTarget.copy();
-            else if (kind === "paste") menu.inputTarget.paste();
-            else if (kind === "delete") menu.inputTarget.remove(menu.inputTarget.selectionStart, menu.inputTarget.selectionEnd);
-            else if (kind === "selectAll") menu.inputTarget.selectAll();
-        } else if (menu.editTarget !== null) {
-            if (kind === "undo") menu.editTarget.undo();
-            else if (kind === "redo") menu.editTarget.redo();
-            else if (kind === "cut") menu.editTarget.cut();
-            else if (kind === "copy") menu.editTarget.copy();
-            else if (kind === "paste") menu.editTarget.paste();
-            else if (kind === "delete") menu.editTarget.remove(menu.editTarget.selectionStart, menu.editTarget.selectionEnd);
-            else if (kind === "selectAll") menu.editTarget.selectAll();
-        }
+        if (menu.inputTarget !== null)
+            UiActions.editText(menu.inputTarget, kind, menu.inputTarget.selectionStart, menu.inputTarget.selectionEnd);
+        else if (menu.editTarget !== null)
+            UiActions.editText(menu.editTarget, kind, menu.editTarget.selectionStart, menu.editTarget.selectionEnd);
         menu.close();
     }
 

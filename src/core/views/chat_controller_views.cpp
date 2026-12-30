@@ -3,7 +3,11 @@
 #include "models/message_model.h"
 #include "models/rich_composer.h"
 #include "network/bank_directory.h"
+#include "network/group_admin.h"
 #include "network/zalo_client.h"
+#include "views/chat_composer_views.h"
+#include "views/chat_suggest_controller.h"
+#include "views/message_selection.h"
 
 namespace Zalos::Core::Views {
 
@@ -64,16 +68,44 @@ QString ChatController::bankPrefill(const QString& text, int bin, const QString&
     return parts.isEmpty() ? text : parts.join(QLatin1Char(' '));
 }
 
-QVariantMap ChatController::switchConversation(const QString& previousConvId, const QString& previousDraft) {
+QVariantMap ChatController::switchConversation(const QString& previousConvId, const QString& previousDraft,
+                                               MessageSelection* selection, ChatSuggestController* suggestions,
+                                               DraftAttachmentModel* attachments) {
+    if (selection) selection->exit();
+    if (suggestions) suggestions->close();
+    if (attachments) m_client->parkDraftAttachments(previousConvId, attachments->takeRows());
     if (!previousConvId.isEmpty()) m_client->saveComposerDraft(previousConvId, previousDraft);
     const int markerRow = m_client->messageModel()->unreadMarkerRow();
     const QString anchorId = markerRow < 0 ? m_client->scrollAnchor(m_client->currentConversationId()) : QString();
     const int anchorRow = anchorId.isEmpty() ? -1 : m_client->messageModel()->rowOfMessage(anchorId);
     const int scrollRow = markerRow >= 0 ? markerRow : anchorRow;
-    return {
-        {QStringLiteral("scrollRow"), scrollRow},
-        {QStringLiteral("stickToBottom"), markerRow < 0 && anchorRow < 0},
-    };
+    return {{QStringLiteral("scrollRow"), scrollRow}};
+}
+
+QString ChatController::beginDraft(const QString& convId) {
+    m_client->composer()->resetPreedit();
+    return convId.isEmpty() ? QString() : m_client->draftFor(convId);
+}
+
+void ChatController::finishDraft(const QString& convId, DraftAttachmentModel* attachments) {
+    m_client->composer()->clearFormatting(0, 0);
+    m_client->restoreDraftMentions(convId);
+    if (attachments) attachments->addRows(m_client->takeParkedAttachments(convId));
+}
+
+void ChatController::saveConversationInfo(const QString& name, const QString& description,
+                                          const QString& shownDescription, const QString& avatarPath) {
+    const QString convId = m_client->currentConversationId();
+    const bool isGroup = m_client->currentConversationIsGroup();
+    const QString newName = name.trimmed();
+    if (newName != m_client->currentConversationName().trimmed()) {
+        if (!isGroup) m_client->changeFriendAlias(convId, newName);
+        else if (!newName.isEmpty()) m_client->groupAdmin()->changeGroupName(convId, newName);
+    }
+    if (!isGroup) return;
+    if (description.trimmed() != shownDescription.trimmed())
+        m_client->groupAdmin()->changeGroupDescription(convId, description);
+    if (!avatarPath.isEmpty()) m_client->groupAdmin()->changeGroupAvatar(convId, avatarPath);
 }
 
 }

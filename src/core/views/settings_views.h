@@ -92,6 +92,7 @@ public:
 
     Q_INVOKABLE void clear();
     Q_INVOKABLE void append(const QString& value, const QString& label, const QString& family = QString());
+    Q_INVOKABLE void fillSounds(const QString& soundType, const QVariantList& systemSounds, bool english);
     Q_INVOKABLE void appendKeyLabelRows(const QVariantList& rows);
     Q_INVOKABLE void appendFontFamilies(const QStringList& families, const QString& choice);
     Q_INVOKABLE int indexOfValue(const QString& value) const;

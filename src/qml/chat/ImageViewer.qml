@@ -58,49 +58,15 @@ Rectangle {
             ImageViewerState.close();
         }
     }
-    function screenshotHintText(tool: string): string {
-        if (tool === "mosaic") {
-            return I18n.t("Kéo chuột trên ảnh để che mờ thông tin nhạy cảm", "Drag across the image to blur sensitive details");
-        }
-        if (tool === "arrow") {
-            return I18n.t("Kéo chuột trên ảnh để vẽ mũi tên", "Drag across the image to draw an arrow");
-        }
-        if (tool === "rect") {
-            return I18n.t("Kéo chuột trên ảnh để vẽ khung", "Drag across the image to draw a rectangle");
-        }
-        if (tool === "pen") {
-            return I18n.t("Kéo chuột trên ảnh để vẽ bằng bút", "Drag across the image to draw freehand");
-        }
-        if (tool === "text") {
-            return I18n.t("Bấm vào ảnh để nhập chữ, Enter để xong", "Click the image to type, Enter to finish");
-        }
-        if (ZaloClient.screenshot.captureMode === "window_region" && !ZaloClient.screenshot.hasCrop) {
-            return I18n.t("Kéo chuột trên ảnh để chọn vùng cửa sổ Zalos cần chụp", "Drag across the image to select a region of the Zalos window");
-        }
-        return I18n.t("Kéo chuột trên ảnh để cắt vùng mong muốn", "Drag across the image to crop the selected region");
-    }
     function openSaveDialog(): void {
-        if (root.screenshotMode) {
-            saveDialog.currentFile = ZaloClient.files.timestampedFileUrl("zalos-screenshot.png");
-            saveDialog.open();
-            return;
-        }
-        saveDialog.currentFile = root.strokeCount > 0 && !root.isVideo
-            ? ZaloClient.mediaSaver.editedPhotoSaveUrl(root.currentUrl)
-            : root.isVideo ? ZaloClient.mediaSaver.mediaSaveUrl(root.currentUrl)
-                           : ZaloClient.mediaSaver.photoSaveUrl(root.currentUrl);
+        saveDialog.currentFile = root.screenshotMode
+            ? ZaloClient.files.timestampedFileUrl("zalos-screenshot.png")
+            : ZaloClient.mediaSaver.viewerSaveUrl(root.currentUrl, root.strokeCount > 0, root.isVideo);
         saveDialog.open();
     }
     function copyCurrentImage(): void {
-        if (root.screenshotMode) {
-            ZaloClient.screenshot.copyToClipboard();
-            return;
-        }
-        if (root.strokeCount > 0 && !root.isVideo) {
-            annotationCanvas.exportAnnotatedImage("copy", root.currentUrl, ZaloClient.mediaSaver.annotatedImagePath(), "", root.angle);
-        } else {
+        if (!annotationCanvas.copyEdited(root.currentUrl, root.isVideo, ZaloClient.mediaSaver.annotatedImagePath(), root.angle))
             ZaloClient.mediaSaver.copyImage(root.currentUrl);
-        }
     }
     function printCurrentImage(): void {
         if (root.strokeCount > 0 && !root.isVideo) {
@@ -174,13 +140,11 @@ Rectangle {
         ZaloClient.mediaSaver.saveBatch(ImageViewerState.entries.saveItems(ImageViewerState.selectedIndexes));
     }
     property ZMediaPlayer videoPlayer: null
-    property bool videoFetching: false
-    property bool videoFetchError: false
     readonly property bool videoPlaying: !!videoPlayer && videoPlayer.playbackState === ZMediaPlayer.PlayingState
-    readonly property bool videoLoading: root.videoFetching || (root.videoPlayer !== null && (root.videoPlayer.mediaStatus === ZMediaPlayer.LoadingMedia
+    readonly property bool videoLoading: ImageViewerState.videoFetching || (root.videoPlayer !== null && (root.videoPlayer.mediaStatus === ZMediaPlayer.LoadingMedia
                                                            || root.videoPlayer.mediaStatus === ZMediaPlayer.BufferingMedia))
     readonly property bool videoFailed: (root.isVideo && !ZaloClient.multimediaAvailable)
-                                        || root.videoFetchError
+                                        || ImageViewerState.videoFetchError
                                         || (root.videoPlayer !== null && root.videoPlayer.hasError)
     readonly property bool videoMuted: !videoPlayer || videoPlayer.muted
     readonly property real videoPosition: videoPlayer ? videoPlayer.position : 0
@@ -223,16 +187,14 @@ Rectangle {
     }
     function stopVideo(): void { if (videoPlayer) videoPlayer.stop(); }
     function releaseVideo(): void {
-        videoFetching = false;
-        videoFetchError = false;
+        ImageViewerState.resetVideoFetch();
         if (!videoPlayer) return;
         videoPlayer.stop();
         videoPlayer.source = "";
     }
     function loadVideo(): void {
         if (!ZaloClient.multimediaAvailable) return;
-        root.videoFetchError = false;
-        root.videoFetching = true;
+        ImageViewerState.beginVideoFetch();
         ZaloClient.files.prepareVideo(root.currentUrl);
     }
 
@@ -295,16 +257,12 @@ Rectangle {
     Connections {
         target: ZaloClient.files
         function onVideoReady(originalUrl: string, localFileUrl: string, error: string): void {
-            if (!root.isVideo || originalUrl !== root.currentUrl) return;
-            root.videoFetching = false;
-            if (error !== "" || localFileUrl === "") {
-                root.videoFetchError = true;
-                return;
-            }
-            root.videoFetchError = false;
+            if (!root.isVideo) return;
+            const file = ImageViewerState.finishVideoFetch(originalUrl, localFileUrl, error);
+            if (file === "") return;
             if (!root.videoPlayer) root.videoPlayer = videoPlayerComponent.createObject(root) as ZMediaPlayer;
             if (!root.videoPlayer) return;
-            root.videoPlayer.source = localFileUrl;
+            root.videoPlayer.source = file;
             root.startVideo();
         }
     }
@@ -987,7 +945,8 @@ Rectangle {
             width: Math.min(implicitWidth, root.width - Theme.dp(56))
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
-            text: root.screenshotHintText(annotationCanvas.tool)
+            text: ZaloClient.screenshot.hintText(annotationCanvas.tool, ZaloClient.screenshot.captureMode,
+                                                 ZaloClient.screenshot.hasCrop, I18n.currentLanguage === "en")
             color: "#E5E7EB"
             font.pixelSize: Theme.fontCaption
         }

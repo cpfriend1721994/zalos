@@ -608,10 +608,6 @@ Window {
         source: active ? Qt.resolvedUrl("settings/ShortcutsDialog.qml") : ""
     }
     Connections {
-        target: UiWindow
-        function onShortcutsRequested(): void { ZaloClient.ui.showShortcutsHelp = true; }
-    }
-    Connections {
         target: shortcutsHelpLoader.item
         ignoreUnknownSignals: true
         function onCloseRequested(): void { ZaloClient.ui.showShortcutsHelp = false; }

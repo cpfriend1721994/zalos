@@ -104,6 +104,16 @@ bool AppLock::removePasscode(const QString& current) {
     return true;
 }
 
+bool AppLock::applyPasscodeAction(const QString& action, const QString& current, const QString& passcode) {
+    return action == QLatin1String("remove") ? removePasscode(current) : setPasscode(current, passcode);
+}
+
+QString AppLock::passcodeActionText(const QString& action, bool ok, bool english) const {
+    if (!ok) return english ? QStringLiteral("The current passcode is wrong") : QStringLiteral("Mã hiện tại không đúng");
+    if (action == QLatin1String("remove")) return english ? QStringLiteral("Passcode removed.") : QStringLiteral("Đã xóa mã khóa.");
+    return english ? QStringLiteral("Passcode saved.") : QStringLiteral("Đã lưu mã khóa.");
+}
+
 void AppLock::forgetPasscode() {
     m_failures = 0;
     m_blockedUntil = 0;

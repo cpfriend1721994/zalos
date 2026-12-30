@@ -109,9 +109,37 @@ ConversationActions::StepDone ConversationActions::bulkTally(qsizetype total, co
     };
 }
 
-Views::ConversationMenuState* ConversationActions::menuStateOf(const QString& convId) {
-    m_menuState->apply(m_conversations->menuState(convId));
-    return m_menuState;
+void ConversationActions::showMenuForRow(const QString& convId, bool pinned, bool muted, bool unread, int labelId,
+                                         bool revealed) {
+    Views::ConversationMenuState::Snapshot snap;
+    snap.convId = convId;
+    snap.pinned = pinned;
+    snap.muted = muted;
+    snap.unread = unread;
+    snap.marked = m_readState->isMarkedUnread(convId);
+    snap.revealed = revealed;
+    snap.selectable = true;
+    snap.labelId = labelId;
+    m_menuState->apply(snap);
+}
+
+void ConversationActions::showMenuFor(const QString& convId, bool revealed) {
+    const QVariantMap row = m_conversations->menuState(convId);
+    Views::ConversationMenuState::Snapshot snap;
+    snap.convId = convId;
+    snap.pinned = row.value(QStringLiteral("pinned")).toBool();
+    snap.muted = row.value(QStringLiteral("muted")).toBool();
+    snap.unread = row.value(QStringLiteral("unread")).toBool();
+    snap.marked = m_readState->isMarkedUnread(convId);
+    snap.revealed = revealed;
+    snap.labelId = row.value(QStringLiteral("labelId")).toInt();
+    m_menuState->apply(snap);
+}
+
+bool ConversationActions::showBulkMenuFor(const QStringList& ids) {
+    if (bulkStateOf(ids)->count() > 0) return true;
+    notice(t("Hãy chọn ít nhất một hội thoại", "Select at least one conversation"));
+    return false;
 }
 
 Views::ConversationBulkState* ConversationActions::bulkStateOf(const QStringList& ids) {

@@ -11,6 +11,8 @@ constexpr qreal kFollowNear = 48.0;
 constexpr qreal kScrollSlack = 0.5;
 constexpr qreal kOlderViewports = 1.5;
 constexpr int kRevealSettles = 2;
+constexpr qreal kDateHiddenNear = 48.0;
+constexpr qint64 kOpenSettleMs = 1000;
 
 }
 
@@ -46,6 +48,12 @@ void ChatScrollPolicy::setNewBelow(int value) {
     if (value == m_newBelow) return;
     m_newBelow = value;
     emit newBelowChanged();
+}
+
+void ChatScrollPolicy::setDateShown(bool value) {
+    if (value == m_dateShown) return;
+    m_dateShown = value;
+    emit dateShownChanged();
 }
 
 void ChatScrollPolicy::checkAtEnd() {
@@ -168,6 +176,44 @@ void ChatScrollPolicy::beginConversation(bool stick) {
     setStick(stick);
 }
 
+void ChatScrollPolicy::openConversation(int scrollRow) {
+    const bool stick = scrollRow < 0;
+    m_opened.start();
+    beginConversation(stick);
+    if (stick) emit followEndRequested(true);
+    m_dateTs = -1;
+    hideDate();
+    emit dateRefreshRequested();
+    if (!stick) emit rowScrollRequested(scrollRow);
+}
+
+bool ChatScrollPolicy::settled() const {
+    return !m_opened.isValid() || m_opened.hasExpired(kOpenSettleMs - 1);
+}
+
+bool ChatScrollPolicy::wantsDate(qreal distance, int rows) {
+    if (distance > kDateHiddenNear && rows > 0) return true;
+    hideDate();
+    return false;
+}
+
+bool ChatScrollPolicy::showDate(double ts, const QString& label, bool separatorAtTop) {
+    if (ts != m_dateTs) {
+        if (label.isEmpty()) return false;
+        m_dateTs = ts;
+        if (label != m_dateLabel) {
+            m_dateLabel = label;
+            emit dateLabelChanged();
+        }
+    }
+    setDateShown(!separatorAtTop);
+    return true;
+}
+
+void ChatScrollPolicy::hideDate() {
+    setDateShown(false);
+}
+
 void ChatScrollPolicy::beginReveal(int row) {
     setStick(false);
     m_revealRow = row;
@@ -222,6 +268,15 @@ void ChatRevealFlow::start(int kind, const QString& msgId, const QString& cliMsg
 void ChatRevealFlow::beginReactionWalk() {
     m_reactionBudget = kReactionSkips;
     emit nextReactionNeeded();
+}
+
+void ChatRevealFlow::showReply(const QString& msgId, int direction) {
+    if (msgId.isEmpty()) {
+        if (direction > 0) emit endRequested();
+        return;
+    }
+    const int row = m_model ? m_model->rowOfMessage(msgId) : -1;
+    if (row >= 0) emit shown(row, msgId, None, Stay);
 }
 
 void ChatRevealFlow::setModel(Models::MessageModel* model) {

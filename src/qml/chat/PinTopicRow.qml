@@ -35,23 +35,6 @@ Rectangle {
         if (topicRow.topicType === 3) return Theme.onlineGreen;
         return Theme.zaloBlue;
     }
-    function contentText(): string {
-        const title = topicView.title;
-        let tag = "";
-        switch (topicView.msgType) {
-        case 31: tag = I18n.t("[Tin nhắn thoại]", "[Voice message]"); break;
-        case 32: tag = I18n.t("[Hình ảnh]", "[Photo]"); break;
-        case 36: tag = I18n.t("[Sticker]", "[Sticker]"); break;
-        case 37: tag = I18n.t("[Hình vẽ]", "[Doodle]"); break;
-        case 43: tag = I18n.t("[Vị trí]", "[Location]"); break;
-        case 44: tag = I18n.t("[Video]", "[Video]"); break;
-        case 46: tag = I18n.t("[File]", "[File]"); break;
-        case 49: tag = I18n.t("[GIF]", "[GIF]"); break;
-        default: break;
-        }
-        if (tag.length === 0) return title !== "" ? title : I18n.t("[Tin nhắn]", "[Message]");
-        return title !== "" ? tag + " " + title : tag;
-    }
 
     color: topicRow.hoverable && topicRowHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
     HoverHandler { id: topicRowHover }
@@ -120,7 +103,7 @@ Rectangle {
                 }
                 ZText {
                     Layout.fillWidth: true
-                    text: topicRow.contentText()
+                    text: ZaloClient.pins.topicText(topicView.title, topicView.msgType, I18n.currentLanguage === "en")
                     maximumLineCount: 1
                     elide: Text.ElideRight
                     font.pixelSize: Theme.fontSmall

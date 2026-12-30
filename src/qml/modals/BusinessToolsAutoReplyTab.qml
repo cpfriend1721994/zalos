@@ -6,10 +6,9 @@ import Zalos
 Item {
     signal deleteRuleRequested(ruleId: real)
     id: autoReplyTab
-    property real editingId: 0
-    property int editingScope: 0
-    property bool editingScopeEditable: true
-    property string editingScopeLabel: ""
+    BusinessAutoReplyDraft {
+        id: draft
+    }
     property bool formOpen: false
     readonly property bool customRange: ruleRangeCombo.currentIndex === 1
     readonly property int startMinute: ruleStartCombo.currentIndex * ZaloClient.business.autoReplyTimeStep
@@ -17,53 +16,28 @@ Item {
     readonly property bool rangeValid: !autoReplyTab.customRange || autoReplyTab.startMinute !== autoReplyTab.endMinute
 
     function startCreate(): void {
-        autoReplyTab.editingId = 0;
-        autoReplyTab.editingScope = 0;
-        autoReplyTab.editingScopeEditable = true;
-        autoReplyTab.editingScopeLabel = "";
-        ruleSwitch.checked = true;
-        ruleContent.text = "";
-        ruleScopeCombo.currentIndex = 0;
-        ruleRangeCombo.currentIndex = 0;
-        ruleStartCombo.currentIndex = 0;
-        ruleEndCombo.currentIndex = 0;
-        autoReplyTab.formOpen = true;
+        draft.startCreate();
+        autoReplyTab.showDraft();
     }
 
     function startEdit(r: BusinessAutoReplyView): void {
-        autoReplyTab.editingId = r.ruleId;
-        autoReplyTab.editingScope = r.scope;
-        autoReplyTab.editingScopeEditable = r.scopeEditable;
-        autoReplyTab.editingScopeLabel = r.scopeLabel;
-        ruleSwitch.checked = r.enable;
-        ruleContent.text = r.content;
-        ruleScopeCombo.currentIndex = r.scopeIndex;
-        ruleRangeCombo.currentIndex = r.allDay ? 0 : 1;
-        ruleStartCombo.currentIndex = Math.floor(r.startMinute / ZaloClient.business.autoReplyTimeStep);
-        ruleEndCombo.currentIndex = Math.floor(r.endMinute / ZaloClient.business.autoReplyTimeStep);
+        draft.startEdit(r, ZaloClient.business.autoReplyTimeStep);
+        autoReplyTab.showDraft();
+    }
+
+    function showDraft(): void {
+        ruleSwitch.checked = draft.enable;
+        ruleContent.text = draft.content;
+        ruleScopeCombo.currentIndex = draft.scopeIndex;
+        ruleRangeCombo.currentIndex = draft.rangeIndex;
+        ruleStartCombo.currentIndex = draft.startIndex;
+        ruleEndCombo.currentIndex = draft.endIndex;
         autoReplyTab.formOpen = true;
     }
 
     function save(): void {
-        const scope = autoReplyTab.editingScopeEditable ? ruleScopeCombo.currentIndex : autoReplyTab.editingScope;
-        if (autoReplyTab.editingId > 0) {
-            ZaloClient.business.updateAutoReply(
-                autoReplyTab.editingId,
-                ruleContent.text,
-                ruleSwitch.checked,
-                scope,
-                !autoReplyTab.customRange,
-                autoReplyTab.startMinute,
-                autoReplyTab.endMinute);
-        } else {
-            ZaloClient.business.createAutoReply(
-                ruleContent.text,
-                ruleSwitch.checked,
-                scope,
-                !autoReplyTab.customRange,
-                autoReplyTab.startMinute,
-                autoReplyTab.endMinute);
-        }
+        ZaloClient.business.saveAutoReply(draft, ruleContent.text, ruleSwitch.checked, ruleScopeCombo.currentIndex,
+                                          !autoReplyTab.customRange, autoReplyTab.startMinute, autoReplyTab.endMinute);
         autoReplyTab.formOpen = false;
     }
 
@@ -90,7 +64,7 @@ Item {
             ZButton {
                 text: "+ " + I18n.t("Thêm quy tắc", "Add Rule")
                 onClicked: {
-                    if (autoReplyTab.formOpen && autoReplyTab.editingId === 0) {
+                    if (autoReplyTab.formOpen && !draft.editing) {
                         autoReplyTab.formOpen = false;
                     } else {
                         autoReplyTab.startCreate();
@@ -141,15 +115,15 @@ Item {
                     }
                     ZComboBox {
                         id: ruleScopeCombo
-                        visible: autoReplyTab.editingScopeEditable
+                        visible: draft.scopeEditable
                         Layout.fillWidth: true
                         model: ZaloClient.business.autoReplyScopeLabels
                     }
                     ZText {
-                        visible: !autoReplyTab.editingScopeEditable
+                        visible: !draft.scopeEditable
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
-                        text: I18n.t("%1 (Zalos chưa hỗ trợ đổi đối tượng này)", "%1 (Zalos can't change this audience yet)").arg(autoReplyTab.editingScopeLabel)
+                        text: I18n.t("%1 (Zalos chưa hỗ trợ đổi đối tượng này)", "%1 (Zalos can't change this audience yet)").arg(draft.scopeLabel)
                         font.pixelSize: Theme.fontSmall
                     }
                 }
@@ -213,7 +187,7 @@ Item {
                         onClicked: autoReplyTab.formOpen = false
                     }
                     ZButton {
-                        text: autoReplyTab.editingId > 0
+                        text: draft.editing
                               ? I18n.t("Cập nhật", "Update")
                               : I18n.t("Lưu quy tắc", "Save Rule")
                         enabled: !TextUtils.isBlank(ruleContent.text) && autoReplyTab.rangeValid

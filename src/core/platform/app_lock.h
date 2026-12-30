@@ -34,6 +34,8 @@ public:
 
     Q_INVOKABLE bool setPasscode(const QString& current, const QString& passcode);
     Q_INVOKABLE bool removePasscode(const QString& current);
+    Q_INVOKABLE bool applyPasscodeAction(const QString& action, const QString& current, const QString& passcode);
+    Q_INVOKABLE QString passcodeActionText(const QString& action, bool ok, bool english) const;
     Q_INVOKABLE void lock();
     Q_INVOKABLE bool unlock(const QString& passcode);
     void forgetPasscode();

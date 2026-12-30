@@ -41,27 +41,20 @@ Rectangle {
             revealSettleTimer.row = row;
             revealSettleTimer.restart();
         }
+        onDateRefreshRequested: root.updateFloatingDate(messageList.distanceToEnd)
+        onRowScrollRequested: function(row: int): void {
+            convScrollTimer.row = row;
+            convScrollTimer.restart();
+        }
     }
     Timer { id: followEndTimer; interval: 0; onTriggered: messageList.scrollToEnd() }
-    property real floatingDateTs: -1
     function updateFloatingDate(distance: real): void {
-        if (distance <= 48 || messageList.count === 0) {
-            floatingDatePill.shown = false;
-            return;
-        }
+        if (!scrollPolicy.wantsDate(distance, messageList.count)) return;
         const viewTop = messageList.contentY + floatingDatePill.anchors.topMargin;
         const row = messageList.itemAt(messageList.width / 2, viewTop + floatingDatePill.height + 4) as ChatMessageRow;
         if (!row) return;
-        const ts = row.ts || 0;
-        if (ts !== root.floatingDateTs) {
-            const label = TextUtils.dayLabel(ts, I18n.currentLanguage === "en");
-            if (label === "") return;
-            root.floatingDateTs = ts;
-            floatingDatePill.label = label;
-        }
-        const separatorAtTop = row.dateSeparator && row.y >= viewTop - 8;
-        floatingDatePill.shown = !separatorAtTop;
-        floatingDateTimer.restart();
+        const label = TextUtils.dayLabel(row.ts, I18n.currentLanguage === "en");
+        if (scrollPolicy.showDate(row.ts, label, row.dateSeparator && row.y >= viewTop - 8)) floatingDateTimer.restart();
     }
 
     Timer { id: resettingClearTimer; interval: 0; onTriggered: scrollPolicy.endReset() }
@@ -179,17 +172,13 @@ Rectangle {
 
     property alias draftConvId: composerBox.draftConvId
     property string touchActionMsgId: ""
-    property double convSwitchAt: 0
     MessageSelection {
         id: selection
     }
     Timer {
         id: scrollAnchorTimer
         interval: 400
-        onTriggered: {
-            if (TextUtils.nowMs() - root.convSwitchAt < 1000) return;
-            root.saveScrollAnchor(ZaloClient.currentConversationId);
-        }
+        onTriggered: if (scrollPolicy.settled()) root.saveScrollAnchor(ZaloClient.currentConversationId)
     }
     function saveScrollAnchor(convId: string): void {
         if (convId === "") return;
@@ -216,6 +205,7 @@ Rectangle {
         model: ZaloClient.messageModel
         onRequested: function(msgId: string): void { ZaloClient.requestReveal(msgId); }
         onNextReactionNeeded: root.revealNextReaction()
+        onEndRequested: messageList.scrollToEnd()
         onMissing: ZaloClient.showNotice(I18n.t("Tin nhắn này không có trong lịch sử đã lưu trên máy.",
                                                 "This message is not in the history stored on this device."))
         onShown: function(row: int, msgId: string, kind: int, after: int): void {
@@ -285,10 +275,7 @@ Rectangle {
 
     Component.onCompleted: {
         ZaloClient.screenshot.registerChatItem(root);
-        if (ZaloClient.currentConversationId !== "") {
-            composerBox.loadDraft();
-            draftAttachments.restore(root.draftConvId);
-        }
+        if (ZaloClient.currentConversationId !== "") composerBox.loadDraft();
         draftAttachments.drainPending();
     }
 
@@ -351,14 +338,7 @@ Rectangle {
     }
     function stepReply(direction: int): void {
         const id = root.stepReplyId(direction);
-        if (id !== "") {
-            const row = ZaloClient.messageModel.rowOfMessage(id);
-            if (row >= 0) {
-                root.revealAndFlash(row, id);
-            }
-        } else if (direction > 0) {
-            messageList.scrollToEnd();
-        }
+        reveal.showReply(id, direction);
         composerBox.focusInput();
     }
     Shortcut {
@@ -402,24 +382,11 @@ Rectangle {
             root.foundMsgId = "";
             if (ZaloClient.currentConversationId !== "" && ZaloClient.currentConversationId === root.draftConvId) return;
             root.closeSearch();
-            selection.exit();
-            composerBox.closeSuggestions();
-            draftAttachments.park(root.draftConvId);
-            switchSource.source = ZaloClient.chatController.switchConversation(root.draftConvId, composerBox.input.text);
+            switchSource.source = ZaloClient.chatController.switchConversation(root.draftConvId, composerBox.input.text, selection,
+                                                                               composerBox.suggestions, draftAttachments.rows);
             composerBox.loadDraft();
-            draftAttachments.restore(root.draftConvId);
             pinBar.expanded = false;
-            root.convSwitchAt = TextUtils.nowMs();
-            scrollPolicy.beginConversation(switchSource.stickToBottom);
-            if (switchSource.stickToBottom) stickyFollowTimer.restart();
-            root.floatingDateTs = -1;
-            floatingDatePill.shown = false;
-            root.updateFloatingDate(messageList.distanceToEnd);
-            const scrollRow = switchSource.scrollRow;
-            if (scrollRow >= 0) {
-                convScrollTimer.row = scrollRow;
-                convScrollTimer.restart();
-            }
+            scrollPolicy.openConversation(switchSource.scrollRow);
         }
         function onClipboardAttachmentsReady(items: var): void {
             draftAttachments.addRows(items);
@@ -620,8 +587,8 @@ Rectangle {
             Rectangle {
                 id: floatingDatePill
                 objectName: "floatingDatePill"
-                property string label: ""
-                property bool shown: false
+                readonly property string label: scrollPolicy.dateLabel
+                readonly property bool shown: scrollPolicy.dateShown
                 z: 5
                 anchors.top: messageList.top
                 anchors.topMargin: pinBar.visible ? Theme.dp(56) + Theme.dp(8) : Theme.dp(8)
@@ -645,7 +612,7 @@ Rectangle {
                 Timer {
                     id: floatingDateTimer
                     interval: 1200
-                    onTriggered: floatingDatePill.shown = false
+                    onTriggered: scrollPolicy.hideDate()
                 }
             }
 

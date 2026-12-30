@@ -128,6 +128,24 @@ void PopupPlacement::placeSubMenuAt(QObject* subMenu, QQuickItem* parentMenu, QQ
     subMenu->setProperty("y", pos.y());
 }
 
+void PopupPlacement::placeUnderCorner(QQuickItem* menu, QQuickItem* anchor, QQuickItem* overlay, double gap) const {
+    if (menu == nullptr || anchor == nullptr) return;
+    const QPointF corner = anchor->mapToItem(overlay, QPointF(anchor->width(), anchor->height()));
+    menu->setX(corner.x() - menu->width());
+    menu->setY(corner.y() + gap);
+}
+
+double PopupPlacement::aboveLeft(QQuickItem* anchor, QQuickItem* area, double menuWidth, double limitWidth, double gap) const {
+    const double px = mapX(anchor, area, 0, 0);
+    const double x = px + menuWidth > limitWidth - gap ? px - menuWidth : px;
+    return std::max(kEdge, std::min(x, limitWidth - menuWidth - gap));
+}
+
+double PopupPlacement::aboveTop(QQuickItem* anchor, QQuickItem* area, double menuHeight, double gap) const {
+    const double areaHeight = area != nullptr ? area->height() : 0.0;
+    return std::max(kEdge, std::min(mapY(anchor, area, 0, 0) - menuHeight - gap, areaHeight - menuHeight - kEdge));
+}
+
 void PopupPlacement::snapPopupBackground(QObject* popup) const {
     if (popup == nullptr) return;
     thread_local bool s_snapping = false;

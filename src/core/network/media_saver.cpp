@@ -122,6 +122,11 @@ QString MediaSaver::editedPhotoSaveUrl(const QString& url) const {
         mediaSaveDirectory(), photoFileName(url), QDateTime::currentDateTime())).toString();
 }
 
+QString MediaSaver::viewerSaveUrl(const QString& url, bool drawnOn, bool isVideo) const {
+    if (isVideo) return mediaSaveUrl(url);
+    return drawnOn ? editedPhotoSaveUrl(url) : photoSaveUrl(url);
+}
+
 QString MediaSaver::annotatedImagePath() const {
     QString base = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
     if (base.isEmpty()) base = QDir::tempPath();

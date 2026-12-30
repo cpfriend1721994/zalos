@@ -37,15 +37,11 @@ ZDialog {
     function save(): void {
         if (!root.canSave) return;
         root.error = "";
-        const ok = root.action === "remove"
-            ? ZaloClient.appLock.removePasscode(currentField.text)
-            : ZaloClient.appLock.setPasscode(currentField.text, newField.text);
-        if (!ok) {
-            root.error = I18n.t("Mã hiện tại không đúng", "The current passcode is wrong");
+        if (!ZaloClient.appLock.applyPasscodeAction(root.action, currentField.text, newField.text)) {
+            root.error = ZaloClient.appLock.passcodeActionText(root.action, false, I18n.currentLanguage === "en");
             return;
         }
-        ZaloClient.showNotice(root.action === "remove" ? I18n.t("Đã xóa mã khóa.", "Passcode removed.")
-                                                      : I18n.t("Đã lưu mã khóa.", "Passcode saved."));
+        ZaloClient.showNotice(ZaloClient.appLock.passcodeActionText(root.action, true, I18n.currentLanguage === "en"));
         root.close();
     }
 

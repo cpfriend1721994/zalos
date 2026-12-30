@@ -57,6 +57,7 @@ public:
     Q_INVOKABLE void moveToTop(const QString& topicId);
     Q_INVOKABLE QVariantMap detail(const QString& topicId) const;
     Q_INVOKABLE QString detailText(const QString& topicId) const;
+    Q_INVOKABLE QString topicText(const QString& title, int msgType, bool english) const;
     QStringList previewUrls(const QString& topicId) const;
 
     void forget(const QString& convId) { m_boards.remove(convId); }

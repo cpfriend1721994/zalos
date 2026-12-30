@@ -520,6 +520,16 @@ void AnnotationCanvasItem::cancelPendingExports() {
     ++m_cancelGen;
 }
 
+bool AnnotationCanvasItem::copyEdited(const QString& sourceUrl, bool isVideo, const QString& outputPath, qreal rotationAngle) {
+    if (m_screenshot) {
+        m_screenshot->copyToClipboard();
+        return true;
+    }
+    if (m_strokes.isEmpty() || isVideo) return false;
+    exportAnnotatedImage(QStringLiteral("copy"), sourceUrl, outputPath, QString(), rotationAngle);
+    return true;
+}
+
 void AnnotationCanvasItem::exportAnnotatedImage(const QString& action,
                                                 const QString& sourceUrl,
                                                 const QString& outputPath,
