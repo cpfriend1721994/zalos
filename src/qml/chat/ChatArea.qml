@@ -27,7 +27,7 @@ Rectangle {
         bottomMargin: messageList.bottomMargin
         viewHeight: messageList.height
         count: messageList.count
-        moving: messageList.moving
+        moving: messageList.ZScroll.scrolling
         flicking: messageList.flicking
         atYBeginning: messageList.atYBeginning
         loadingHistory: ZaloClient.isLoadingHistory
@@ -204,9 +204,8 @@ Rectangle {
     }
     Connections {
         target: messageList
-        function onMovementEnded(): void { scrollAnchorTimer.restart(); }
         function onViewportYChanged(): void {
-            if (!messageList.moving && !messageList.flicking && scrollPolicy.scrollIdle()) {
+            if (!messageList.ZScroll.scrolling && scrollPolicy.scrollIdle()) {
                 scrollAnchorTimer.restart();
             }
         }
@@ -704,6 +703,7 @@ Rectangle {
                     }
                 }
 
+                ZScroll.smooth: true
                 ZScroll.vertical: ZScrollBar {
                     objectName: "messageScrollBar"
                     policy: ZScroll.AsNeeded
@@ -727,7 +727,10 @@ Rectangle {
                     root.updateFloatingDate(messageList.distanceToEnd);
                 }
                 onViewportYChanged: messageList.refreshFloatingDate()
-                onMovementEnded: messageList.refreshFloatingDate()
+                ZScroll.onScrollEnded: {
+                    messageList.refreshFloatingDate();
+                    scrollAnchorTimer.restart();
+                }
                 Connections {
                     target: ZaloClient.messageModel
                     function onIncomingAppended(count: int): void {
@@ -772,7 +775,7 @@ Rectangle {
                     listWidth: messageList.width
                     viewportY: messageList.viewportY
                     viewportHeight: messageList.height
-                    scrolling: messageList.moving || messageList.flicking
+                    scrolling: messageList.ZScroll.scrolling
                     selectionMode: selection.selectionMode
                     selected: selection.selectionMode && selection.contains(msgId)
                     onSelectionToggled: function(id: string): void { selection.toggle(id); }

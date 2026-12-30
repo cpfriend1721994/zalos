@@ -33,6 +33,7 @@
 #include "test_support_loopback.h"
 #include "core/models/message_search_model.h"
 #include "core/platform/middle_autoscroll.h"
+#include "core/platform/smooth_scroll.h"
 #include "multimedia_support.h"
 #include "core/network/pin_board.h"
 #include <QDBusMetaType>
@@ -1773,6 +1774,114 @@ Window {
         WheelBoost::applyWheelScrollLines(hints);
         QCOMPARE(hints->wheelScrollLines(), 8);
         hints->setWheelScrollLines(original);
+    }
+
+    void testSmoothScrollCoversTheSameDistanceAtAnyPace() {
+        using Zalos::Core::Platform::SmoothScroll;
+        QCOMPARE(SmoothScroll::wheelDistance(-120, 5), 120.0);
+        QCOMPARE(SmoothScroll::wheelDistance(15, 5), -15.0);
+        QCOMPARE(SmoothScroll::stepFor(100, 0, 30), 0.0);
+        QVERIFY(SmoothScroll::stepFor(100, 90, SmoothScroll::kWheelTauMs) > 94.0);
+        const qreal half = SmoothScroll::stepFor(100, 8, 30);
+        QVERIFY(qAbs(half + SmoothScroll::stepFor(100 - half, 8, 30) - SmoothScroll::stepFor(100, 16, 30)) < 0.001);
+
+        QQmlEngine engine;
+        QQmlComponent comp(&engine);
+        comp.setData("import QtQuick\nimport Zalos\nWindow { width: 300; height: 300; visible: true\n"
+                     "  ListView { id: view; objectName: \"list\"; anchors.fill: parent; topMargin: 10; bottomMargin: 5\n"
+                     "    property bool scrolling: view.ZScroll.scrolling\n"
+                     "    property int ended: 0\n"
+                     "    ZScroll.smooth: true\n"
+                     "    ZScroll.onScrollEnded: view.ended++\n"
+                     "    boundsBehavior: Flickable.StopAtBounds\n"
+                     "    model: 200; delegate: Item { width: 300; height: 40 } } }",
+                     QUrl());
+        std::unique_ptr<QObject> root(comp.create());
+        QVERIFY2(root, qPrintable(comp.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(root.get());
+        QVERIFY(window);
+        auto* list = window->findChild<QQuickItem*>("list");
+        QVERIFY(list);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        const auto y = [list]() { return list->property("contentY").toReal(); };
+        const auto scrolling = [list]() { return list->property("scrolling").toBool(); };
+
+        ulong stamp = 1000;
+        const auto wheel = [&](int angle, int pixel = 0, Qt::ScrollPhase phase = Qt::NoScrollPhase, int gap = 8) {
+            QWheelEvent e(QPointF(150, 150), window->mapToGlobal(QPointF(150, 150)), QPoint(0, pixel), QPoint(0, angle),
+                          Qt::NoButton, Qt::NoModifier, phase, false,
+                          phase == Qt::NoScrollPhase ? Qt::MouseEventNotSynthesized : Qt::MouseEventSynthesizedBySystem);
+            e.setTimestamp(stamp += gap);
+            QCoreApplication::sendEvent(window, &e);
+        };
+        const qreal notch = SmoothScroll::wheelDistance(-120, QGuiApplication::styleHints()->wheelScrollLines());
+
+        list->setProperty("contentY", 1000.0);
+        for (const int gap : {0, 20, 60, 150}) {
+            const qreal from = y();
+            const int ended = list->property("ended").toInt();
+            for (int i = 0; i < 5; ++i) {
+                wheel(-120);
+                if (gap) QTest::qWait(gap);
+            }
+            QVERIFY(scrolling());
+            QTRY_VERIFY(!scrolling());
+            QCOMPARE(y() - from, 5 * notch);
+            QVERIFY(list->property("ended").toInt() > ended);
+        }
+
+        qreal from = y();
+        for (int i = 0; i < 16; ++i) wheel(15);
+        QTRY_VERIFY(!scrolling());
+        QCOMPARE(y() - from, -2 * notch);
+
+        from = y();
+        wheel(-120);
+        wheel(-120);
+        wheel(120);
+        QTRY_VERIFY(!scrolling());
+        QCOMPARE(y() - from, -notch);
+
+        wheel(-120);
+        list->setProperty("contentY", 500.0);
+        QVERIFY(!scrolling());
+        QTest::qWait(60);
+        QCOMPARE(y(), 500.0);
+
+        list->setProperty("contentY", 20.0);
+        for (int i = 0; i < 3; ++i) wheel(120);
+        QTRY_VERIFY(!scrolling());
+        QCOMPARE(y(), -10.0);
+        wheel(120);
+        QVERIFY(!scrolling());
+
+        const auto swipe = [&](int restMs) {
+            wheel(0, 0, Qt::ScrollBegin);
+            for (int i = 0; i < 12; ++i) wheel(-20, -20, Qt::ScrollUpdate);
+            wheel(0, 0, Qt::ScrollEnd, restMs);
+        };
+        list->setProperty("contentY", 1000.0);
+        swipe(300);
+        QTRY_VERIFY(!scrolling());
+        const qreal dragged = y() - 1000.0;
+        QVERIFY2(dragged > 100 && dragged < 260, qPrintable(QString::number(dragged)));
+
+        list->setProperty("contentY", 1000.0);
+        swipe(8);
+        QVERIFY(scrolling());
+        QTRY_VERIFY_WITH_TIMEOUT(!scrolling(), 6000);
+        QVERIFY2(y() - 1000.0 > dragged + 300, qPrintable(QString::number(y() - 1000.0)));
+
+        list->setProperty("contentY", 1000.0);
+        swipe(8);
+        QTest::qWait(60);
+        QVERIFY(scrolling());
+        QTest::mousePress(window, Qt::LeftButton, {}, QPoint(150, 150));
+        const qreal held = y();
+        QTest::qWait(80);
+        QCOMPARE(y(), held);
+        QTest::mouseRelease(window, Qt::LeftButton, {}, QPoint(150, 150));
+        QTRY_VERIFY(!scrolling());
     }
 
     void testMiddleAutoScrollHoldAndToggle() {

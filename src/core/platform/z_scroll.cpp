@@ -1,7 +1,11 @@
 #include "platform/z_scroll.h"
 
+#include "platform/smooth_scroll.h"
+
 #include <QMetaMethod>
 #include <QVariant>
+
+#include <utility>
 
 namespace Zalos::Core::Platform {
 
@@ -88,9 +92,25 @@ void ZScrollAttached::syncHorizontal() {
 
 void ZScrollAttached::syncMoving() {
     if (!m_flickable) return;
-    const bool active = m_flickable->property("moving").toBool();
+    const bool active = m_flickable->property("moving").toBool() || (m_smooth && m_smooth->active());
     if (m_vertical) m_vertical->setActive(active);
     if (m_horizontal) m_horizontal->setActive(active);
+    if (m_scrolling == active) return;
+    m_scrolling = active;
+    emit scrollingChanged();
+    if (!active) emit scrollEnded();
+}
+
+void ZScrollAttached::setSmooth(bool smooth) {
+    if (!m_flickable || smooth == (m_smooth != nullptr)) return;
+    if (smooth) {
+        m_smooth = new SmoothScroll(m_flickable, this);
+        connect(m_smooth, &SmoothScroll::activeChanged, this, &ZScrollAttached::syncMoving);
+    } else {
+        delete std::exchange(m_smooth, nullptr);
+        syncMoving();
+    }
+    emit smoothChanged();
 }
 
 void ZScrollAttached::setVertical(ZScrollBarBase* bar) {

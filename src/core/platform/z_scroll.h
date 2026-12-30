@@ -6,6 +6,8 @@
 
 namespace Zalos::Core::Platform {
 
+class SmoothScroll;
+
 class ZScrollBarBase : public QQuickItem {
     Q_OBJECT
     QML_NAMED_ELEMENT(ZScrollBarBase)
@@ -54,6 +56,8 @@ class ZScrollAttached : public QObject {
     QML_ANONYMOUS
     Q_PROPERTY(Zalos::Core::Platform::ZScrollBarBase* vertical READ vertical WRITE setVertical NOTIFY verticalChanged FINAL)
     Q_PROPERTY(Zalos::Core::Platform::ZScrollBarBase* horizontal READ horizontal WRITE setHorizontal NOTIFY horizontalChanged FINAL)
+    Q_PROPERTY(bool smooth READ smooth WRITE setSmooth NOTIFY smoothChanged FINAL)
+    Q_PROPERTY(bool scrolling READ scrolling NOTIFY scrollingChanged FINAL)
 
 public:
     explicit ZScrollAttached(QObject* parent = nullptr);
@@ -65,9 +69,16 @@ public:
     ZScrollBarBase* horizontal() const { return m_horizontal.data(); }
     void setHorizontal(ZScrollBarBase* bar);
 
+    bool smooth() const { return m_smooth != nullptr; }
+    void setSmooth(bool smooth);
+    bool scrolling() const { return m_scrolling; }
+
 signals:
     void verticalChanged();
     void horizontalChanged();
+    void smoothChanged();
+    void scrollingChanged();
+    void scrollEnded();
 
 private slots:
     void syncVertical();
@@ -82,6 +93,8 @@ private:
     QPointer<ZScrollBarBase> m_vertical;
     QPointer<ZScrollBarBase> m_horizontal;
     QObject* m_visibleArea{nullptr};
+    SmoothScroll* m_smooth{nullptr};
+    bool m_scrolling{false};
 };
 
 class ZScroll : public QObject {

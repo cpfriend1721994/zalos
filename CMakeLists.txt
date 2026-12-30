@@ -762,6 +762,8 @@ set(ZALOS_APP_SOURCES
     src/core/views/annotation_canvas_item.cpp
     src/core/platform/z_overlay.h
     src/core/platform/z_overlay.cpp
+    src/core/platform/smooth_scroll.h
+    src/core/platform/smooth_scroll.cpp
     src/core/platform/z_scroll.h
     src/core/platform/z_scroll.cpp
     src/app/qml_singletons.h

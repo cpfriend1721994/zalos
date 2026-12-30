@@ -490,6 +490,7 @@ Rectangle {
                 event.accepted = convSelection.selectionMode;
                 if (convSelection.selectionMode) convSelection.exit();
             }
+            ZScroll.smooth: true
             ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
             visible: convList.count > 0 && (!root.searching || root.searchTab === "chats")
             Layout.fillWidth: true
@@ -543,7 +544,7 @@ Rectangle {
             }
 
             property bool pinnedToTop: true
-            onMovementEnded: convList.pinnedToTop = convList.atYBeginning
+            ZScroll.onScrollEnded: convList.pinnedToTop = convList.atYBeginning
             Timer {
                 id: beginningTimer
                 interval: 0
