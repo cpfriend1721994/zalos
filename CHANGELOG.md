@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Smoother Scrolling With the Mouse Wheel:** in the chat and the chat list, every notch of the wheel now moves the same distance, however fast or slowly you turn it. Before, turning it at a steady pace moved less per notch, and the list kept gliding for up to half a second after a fast spin. It now stops almost as soon as you do (#109).
 - **Faster Touchpad Scrolling That Glides:** on Wayland, scrolling with a touchpad now moves one and a half times as far as before in every list. The chat and the chat list also keep moving for a moment after you lift your fingers, and stop when you scroll again or click.
+- **Newer Build Tools:** the containers for building and testing from source now use Fedora 44, because Fedora 43 no longer gets updates. The Nix package is built from a newer nixpkgs, with Qt 6.12.1. The other downloads are built as before.
 
 ### Optimized
 

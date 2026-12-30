@@ -1,6 +1,6 @@
 services:
   build:
-    image: localhost/zalos-fedora:43
+    image: localhost/zalos-fedora:44
     build:
       context: .
       dockerfile: Dockerfile
@@ -15,7 +15,7 @@ services:
       "
 
   test:
-    image: localhost/zalos-fedora:43
+    image: localhost/zalos-fedora:44
     build:
       context: .
       dockerfile: Dockerfile
@@ -46,7 +46,7 @@ services:
     command: bash -c "bash /workspace/packaging/deb/build-deb.sh && bash /workspace/packaging/rpm/build-rpm-prebuilt.sh"
 
   package-rpm-source:
-    image: localhost/zalos-fedora:43
+    image: localhost/zalos-fedora:44
     build:
       context: .
       dockerfile: Dockerfile
@@ -87,7 +87,7 @@ services:
     command: bash /workspace/packaging/nix/build-nix.sh
 
   gui-check:
-    image: localhost/zalos-fedora:43
+    image: localhost/zalos-fedora:44
     build:
       context: .
       dockerfile: Dockerfile
@@ -124,7 +124,7 @@ services:
     command: bash /workspace/scripts/test-fedora-rpm.sh
 
   test-fedora-gui:
-    image: localhost/zalos-fedora:43
+    image: localhost/zalos-fedora:44
     build:
       context: .
       dockerfile: Dockerfile
@@ -149,7 +149,7 @@ services:
       "
 
   test-appimage:
-    image: localhost/zalos-fedora:43
+    image: localhost/zalos-fedora:44
     build:
       context: .
       dockerfile: Dockerfile
@@ -159,7 +159,7 @@ services:
     command: bash /workspace/scripts/test-appimage.sh
 
   test-appimage-gui:
-    image: localhost/zalos-fedora:43
+    image: localhost/zalos-fedora:44
     build:
       context: .
       dockerfile: Dockerfile
@@ -326,7 +326,7 @@ services:
     command: bash /workspace/scripts/test-deb.sh
 
   package-rpm-arm64:
-    image: localhost/zalos-fedora-arm64:43
+    image: localhost/zalos-fedora-arm64:44
     platform: linux/arm64
     build:
       context: .

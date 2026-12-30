@@ -1,11 +1,11 @@
 # syntax=docker/dockerfile:1
-ARG FEDORA_VERSION=43
+ARG FEDORA_VERSION=44
 FROM docker.io/library/fedora:${FEDORA_VERSION}
 
 ARG TARGETARCH
 
 LABEL maintainer="Zalos Developers"
-LABEL description="Containerized Qt 6.12.1 development and packaging environment (Fedora 43 base) for Zalos"
+LABEL description="Containerized Qt 6.12.1 development and packaging environment (Fedora 44 base) for Zalos"
 
 ENV QT_QPA_PLATFORM=offscreen
 
