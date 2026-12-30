@@ -984,6 +984,7 @@ private:
     ReactionBoard* m_reactionBoard{nullptr};
     void wireReactionBoard();
     bool m_phoneImporting{false};
+    bool m_phoneImportedRows{false};
     int m_brokenMediaRevision{0};
     int m_imageRetryRevision{0};
     ComposerSuggestions* m_suggestions{nullptr};

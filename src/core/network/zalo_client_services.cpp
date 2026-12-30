@@ -652,8 +652,14 @@ void ZaloClient::wireHistorySync(ZaloSession* session) {
             if (cacheUsable()) m_offlineStore->saveSyncCheckpoints(marks);
         });
     connect(m_historySync, &Sync::MobileHistorySync::stateChanged, this,
-            [this](int state, const QString& status, int progress) {
+            [this, session](int state, const QString& status, int progress) {
                 setMobileSyncState(state, status, progress);
+                const bool ended = state == Sync::MobileHistorySync::Idle || state == Sync::MobileHistorySync::Done
+                                   || state == Sync::MobileHistorySync::Failed;
+                if (ended && std::exchange(m_phoneImportedRows, false)) {
+                    session->requestOldReactions(false);
+                    session->requestOldReactions(true);
+                }
                 if (state == Sync::MobileHistorySync::Idle) refreshPhoneImportedThreads();
                 if (state == Sync::MobileHistorySync::Done || state == Sync::MobileHistorySync::Failed) {
                     refreshPhoneImportedThreads();
@@ -663,6 +669,7 @@ void ZaloClient::wireHistorySync(ZaloSession* session) {
             });
     connect(m_historySync, &Sync::MobileHistorySync::messagesImported, this,
             [this](const QJsonArray& imported, bool isGroup) {
+                if (!imported.isEmpty()) m_phoneImportedRows = true;
                 int alreadySaved = 0;
                 QHash<QString, QString> senderFixes;
                 const QJsonArray fresh =

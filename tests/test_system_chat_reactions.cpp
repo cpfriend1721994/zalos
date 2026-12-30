@@ -6,6 +6,8 @@
 #include "core/platform/avatar_image_provider.h"
 #include "core/platform/icon_image_provider.h"
 #include "test_support_loopback.h"
+#include "test_support_ws.h"
+#include "core/sync/mobile_history_sync.h"
 #include "core/network/pin_board.h"
 #include <QGlyphRun>
 #include <QTextLayout>
@@ -149,6 +151,119 @@ private slots:
 
         client.reactionBoard()->receive(QJsonArray{frame("u-a", "/-strong", 3, "ev-new", now - 1000)}, true);
         QCOMPARE(client.reactionBoard()->details("m-rr").value("total").toInt(), 1);
+    }
+
+    void testReactionBeforeItsMessageAttachesByClientId_data() {
+        QTest::addColumn<bool>("cached");
+        QTest::addColumn<bool>("chatOpen");
+        QTest::newRow("saved, chat open") << true << true;
+        QTest::newRow("saved, chat opened later") << true << false;
+        QTest::newRow("memory only") << false << true;
+    }
+
+    void testReactionBeforeItsMessageAttachesByClientId() {
+        QFETCH(bool, cached);
+        QFETCH(bool, chatOpen);
+        const QString owner = QStringLiteral("u-park-owner");
+        const QString peer = QStringLiteral("u-park-peer");
+        const QString other = QStringLiteral("u-park-other");
+        {
+            ZaloOfflineStore store;
+            store.clearCache();
+            store.bindOwner(owner);
+        }
+        ZaloClient client;
+        if (cached) client.openOfflineCacheForTesting(owner);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(owner);
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        auto* session = client.apiClient()->session();
+        auto* board = client.reactionBoard();
+        auto reaction = [&](const QString& icon, int rType, const QString& eventId, const QString& cliMsgId, qint64 ts) {
+            return QJsonObject{{"uidFrom", peer}, {"idTo", owner}, {"msgId", eventId}, {"ts", QString::number(ts)},
+                               {"content", QJsonObject{{"rIcon", icon}, {"rType", rType},
+                                                       {"rMsg", QJsonArray{QJsonObject{{"gMsgID", "0"}, {"cMsgID", cliMsgId}}}}}}};
+        };
+        auto message = [&](const QString& id, const QString& cliMsgId, const QString& from, const QString& to) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", cliMsgId}, {"uidFrom", from}, {"idTo", to}, {"msgType", "webchat"},
+                               {"content", "fixture old words"}, {"ts", QString::number(now - 60000)}};
+        };
+        if (chatOpen) client.selectConversation(peer, QStringLiteral("Fixture Peer"), QString());
+
+        const QJsonArray early{reaction("/-heart", 5, "ev-park-1", "55001", now - 50000),
+                               reaction("/-strong", 3, "ev-park-2", "55002", now - 50000),
+                               reaction("", -1, "ev-park-3", "55002", now - 40000)};
+        emit session->reactionsReceived(early, false, false);
+        emit session->messagesReceived(QJsonArray{message("9101", "55001", other, owner)}, false, true);
+        emit session->messagesReceived(QJsonArray{message("9001", "55001", "0", peer), message("9002", "55002", "0", peer)},
+                                       false, true);
+        if (!chatOpen) client.selectConversation(peer, QStringLiteral("Fixture Peer"), QString());
+
+        QTRY_COMPARE(client.messageModel()->message(peer, "9001").reaction, QString::fromUtf8("❤️"));
+        QCOMPARE(client.messageModel()->message(peer, "9002").reaction, QString());
+        QCOMPARE(board->details("9101").value("total").toInt(), 0);
+
+        emit session->reactionsReceived(early, false, false);
+        QCOMPARE(board->details("9001").value("total").toInt(), 1);
+        QCOMPARE(board->details("9002").value("total").toInt(), 0);
+        if (!cached) return;
+        QCOMPARE(board->unreadCount(), 1);
+        QVERIFY(board->hasUnread(QStringLiteral("9001")));
+        Db::Query q(client.offlineStore()->databaseForTesting());
+        QVERIFY(q.exec(QStringLiteral("SELECT COUNT(*) FROM reaction_events WHERE msg_id <> '9001'")) && q.next());
+        QCOMPARE(q.value(0).toInt(), 0);
+        q.finish();
+        client.offlineStore()->clearCache();
+    }
+
+    void testPhoneSyncAsksForOldReactionsAgain() {
+        using Sync = Zalos::Core::Sync::MobileHistorySync;
+        const QString owner = QStringLiteral("u-resync-owner");
+        TestSupport::Ws::RawWsPeer peer([](TestSupport::Ws::RawWsPeer& p, const QByteArray& request) {
+            p.write(TestSupport::Ws::acceptResponse(request));
+        });
+        QVERIFY(peer.listening());
+        ZaloClient client;
+        client.setMyUidForTesting(owner);
+        auto* session = client.apiClient()->session();
+        session->setLoginInfoForTesting(QJsonObject{{"uid", owner}, {"zpw_ws", QJsonArray{peer.url(QStringLiteral("/")).toString()}}});
+        session->connectRealtime();
+        QTRY_VERIFY(peer.clientConnected());
+        QTRY_VERIFY(!peer.lastRequest().isEmpty());
+        QTest::qWait(30);
+        const auto frame = [](int cmd, int subCmd, const QJsonObject& outer) {
+            QByteArray header(4, '\0');
+            header[0] = 1;
+            qToLittleEndian<quint16>(quint16(cmd), header.data() + 1);
+            header[3] = char(subCmd);
+            return header + QJsonDocument(outer).toJson(QJsonDocument::Compact);
+        };
+        const QJsonObject queues{{"data", QJsonObject{{"qCmds", QJsonArray{QJsonObject{{"cmd", 610}, {"subCmd", 1}},
+                                                                           QJsonObject{{"cmd", 611}, {"subCmd", 1}}}}}}};
+        session->injectWsBinaryForTesting(frame(1, 1, {{"key", "fixture-key"}, {"encrypt", 0},
+            {"data", QString::fromUtf8(QJsonDocument(queues).toJson(QJsonDocument::Compact))}}));
+        const auto asked = [&peer](int cmd) {
+            int count = 0;
+            for (const auto& f : peer.frames()) {
+                if (f.payload.size() < 4 || qFromLittleEndian<quint16>(f.payload.constData() + 1) != cmd) continue;
+                if (QJsonDocument::fromJson(f.payload.mid(4)).object().value("first").toBool()) ++count;
+            }
+            return count;
+        };
+        QTRY_COMPARE(asked(610), 1);
+        QTRY_COMPARE(asked(611), 1);
+
+        auto* sync = client.historySyncForTesting();
+        emit sync->stateChanged(Sync::Failed, QStringLiteral("fixture"), 0);
+        emit sync->messagesImported(QJsonArray{QJsonObject{{"msgId", "9201"}, {"cliMsgId", "56001"}, {"uidFrom", "u-resync-peer"},
+            {"idTo", owner}, {"msgType", "webchat"}, {"content", "fixture"}, {"ts", "1700000000000"}}}, false);
+        emit sync->stateChanged(Sync::Done, QStringLiteral("fixture"), 100);
+        emit sync->stateChanged(Sync::Idle, QString(), 0);
+        QTRY_COMPARE(asked(610), 2);
+        QTRY_COMPARE(asked(611), 2);
+        QTest::qWait(50);
+        QCOMPARE(asked(610), 2);
+        QCOMPARE(asked(611), 2);
     }
 
     void testReactionBoardForgetsTheAccountOnLogout() {

@@ -80,12 +80,13 @@ private:
     void dropPending(const QString& msgId, const QString& icon);
     void clearOf(const QString& msgId, const QString& uid, qint64 clearTs = 0);
     void refreshSummary(const QString& convId, const QString& msgId);
+    bool adoptParked(const QString& convId, const QString& parkedId, const QString& msgId);
     void flushProbes();
 
     Hooks m_hooks;
     QHash<QString, QVector<Offline::ZaloOfflineStore::ReactionEvent>> m_events;
     BoundedHash<QString, qint64> m_clearedTs;
-    QHash<QString, QStringList> m_probes;
+    QHash<QString, QHash<QString, QString>> m_probes;
     bool m_probeScheduled{false};
     QStringList m_unreadIds;
     QString m_unreadIcon;

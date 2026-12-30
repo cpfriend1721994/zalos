@@ -394,6 +394,8 @@ void ZaloSession::requestOldMessages(bool isGroup, const QString& lastMsgId) {
 void ZaloSession::requestOldReactions(bool isGroup) {
     const int cmd = isGroup ? 611 : 610;
     if (!canPullQueue(cmd, 1)) return;
+    m_pullPages.remove((cmd << 8) | 1);
+    m_pullRequested.remove((cmd << 8) | 1);
     sendWs(cmd, 1, {{"first", true}, {"lastId", QJsonValue(QJsonValue::Null)}, {"preIds", QJsonArray()}});
 }
 

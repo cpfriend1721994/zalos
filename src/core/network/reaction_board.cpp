@@ -11,6 +11,7 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QMap>
+#include <QSet>
 #include <QThreadPool>
 #include <QTimer>
 
@@ -33,6 +34,12 @@ int reactionTypeOf(const QJsonValue& value) {
         return ok ? type : -1;
     }
     return -1;
+}
+
+bool isUsableId(const QString& id) { return !id.isEmpty() && id != QLatin1String("0"); }
+
+QString parkedIdOf(const QString& convId, const QString& cliMsgId) {
+    return QStringLiteral("cli:%1:%2").arg(convId, cliMsgId);
 }
 }
 
@@ -210,7 +217,7 @@ void ReactionBoard::receive(const QJsonArray& reactions, bool isGroup, bool live
                 if (resolved.isEmpty() && store) {
                     resolved = store->resolveMessageIdByCliId(convId, cliMsgId);
                 }
-                if (!resolved.isEmpty()) msgId = resolved;
+                msgId = resolved.isEmpty() ? parkedIdOf(convId, cliMsgId) : resolved;
             }
             if (removal) {
                 clearOf(msgId, uidFrom, ts);
@@ -382,16 +389,36 @@ void ReactionBoard::refreshSummary(const QString& convId, const QString& msgId) 
     if (auto* store = m_hooks.store()) store->setMessageReaction(msgId, summary);
 }
 
+bool ReactionBoard::adoptParked(const QString& convId, const QString& parkedId, const QString& msgId) {
+    const QVector<Offline::ZaloOfflineStore::ReactionEvent> parked = eventsOf(parkedId);
+    m_events.remove(parkedId);
+    for (const auto& e : parked) addEvent(msgId, e.uid, e.icon, e.eventId, e.ts);
+    auto* store = m_hooks.store();
+    return store && store->settleParkedReactions(parkedId, msgId, m_hooks.messages()->message(convId, msgId).isMine);
+}
+
 void ReactionBoard::refreshSummaries(const QString& convId, const QStringList& ids) {
     if (convId.isEmpty() || ids.isEmpty()) return;
     const bool probe = m_hooks.cacheUsable();
-    QStringList unknown;
-    for (const QString& id : ids) {
-        if (!m_events.value(id).isEmpty()) refreshSummary(convId, id);
-        else if (probe && !id.isEmpty()) unknown.append(id);
+    const QSet<QString> wanted(ids.cbegin(), ids.cend());
+    QHash<QString, QString> parkedIds;
+    for (const auto& item : m_hooks.messages()->threadOf(convId)) {
+        if (isUsableId(item.cliMsgId) && wanted.contains(item.id)) parkedIds.insert(item.id, parkedIdOf(convId, item.cliMsgId));
     }
+    QHash<QString, QString> unknown;
+    bool unreadDirty = false;
+    for (const QString& id : ids) {
+        const QString parkedId = parkedIds.value(id);
+        if (!parkedId.isEmpty()) {
+            if (!m_events.value(parkedId).isEmpty()) unreadDirty |= adoptParked(convId, parkedId, id);
+            else if (probe) unknown.insert(parkedId, id);
+        }
+        if (!m_events.value(id).isEmpty()) refreshSummary(convId, id);
+        else if (probe && !id.isEmpty()) unknown.insert(id, id);
+    }
+    if (unreadDirty) refreshUnread();
     if (unknown.isEmpty()) return;
-    m_probes[convId].append(unknown);
+    m_probes[convId].insert(unknown);
     if (m_probeScheduled) return;
     m_probeScheduled = true;
     QTimer::singleShot(0, this, &ReactionBoard::flushProbes);
@@ -399,30 +426,34 @@ void ReactionBoard::refreshSummaries(const QString& convId, const QStringList& i
 
 void ReactionBoard::flushProbes() {
     m_probeScheduled = false;
-    QHash<QString, QStringList> probes = std::exchange(m_probes, {});
+    QHash<QString, QHash<QString, QString>> probes = std::exchange(m_probes, {});
     if (probes.isEmpty() || !m_hooks.cacheUsable()) return;
     const QString dbPath = m_hooks.store()->databasePath();
     if (dbPath.isEmpty()) return;
-    const auto apply = whileCurrent([this](const QHash<QString, QSet<QString>>& reacted) {
+    const auto apply = whileCurrent([this](const QHash<QString, QHash<QString, QString>>& reacted) {
         if (!m_hooks.cacheUsable()) return;
         Offline::ZaloOfflineStore* store = m_hooks.store();
         store->beginBatch();
+        bool unreadDirty = false;
         for (auto it = reacted.cbegin(); it != reacted.cend(); ++it) {
-            for (const QString& id : it.value()) {
-                if (m_hooks.messages()->contains(it.key(), id)) refreshSummary(it.key(), id);
+            for (auto hit = it.value().cbegin(); hit != it.value().cend(); ++hit) {
+                if (!m_hooks.messages()->contains(it.key(), hit.value())) continue;
+                if (hit.key() != hit.value()) unreadDirty |= adoptParked(it.key(), hit.key(), hit.value());
+                refreshSummary(it.key(), hit.value());
             }
         }
         store->endBatch();
         prune();
+        if (unreadDirty) refreshUnread();
     });
     QThreadPool::globalInstance()->start([dbPath, apply, probes = std::move(probes)]() {
-        QHash<QString, QSet<QString>> reacted;
+        QHash<QString, QHash<QString, QString>> reacted;
         {
             Db::Database db = Db::Database::open(dbPath, Db::OpenMode::ReadOnly);
             if (db.isOpen()) {
                 for (auto it = probes.cbegin(); it != probes.cend(); ++it) {
-                    QSet<QString> found = Offline::ZaloOfflineStore::reactedMessageIds(db, it.value());
-                    if (!found.isEmpty()) reacted.insert(it.key(), std::move(found));
+                    const QSet<QString> found = Offline::ZaloOfflineStore::reactedMessageIds(db, it.value().keys());
+                    for (const QString& id : found) reacted[it.key()].insert(id, it.value().value(id));
                 }
             }
         }

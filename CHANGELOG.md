@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Older Reactions Show Up on Older Messages:** a reaction that reached Zalos before its message is now kept and shown once the message arrives. After you sync messages from your phone, Zalos also asks Zalo for older reactions again. Zalo decides how far back they go (#110).
 - **Safe Downloads in the AppImage Again:** in 1.8.0 and 1.8.1 the AppImage could not load your system's libcurl, so pictures, files and link previews went through the older download code, which could close Zalos on a server with a bad security certificate (#82).
 
 ## [1.8.1] - 2026-12-29

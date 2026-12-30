@@ -76,6 +76,24 @@ bool ZaloOfflineStore::removeUnreadReactions(const QString& msgId, const QString
     return q.exec() && q.numRowsAffected() > 0;
 }
 
+bool ZaloOfflineStore::settleParkedReactions(const QString& parkedId, const QString& msgId, bool keepUnread) {
+    if (!m_db.isOpen() || parkedId.isEmpty() || msgId.isEmpty() || parkedId == msgId) return false;
+    Db::Query events(m_db);
+    events.prepare(QStringLiteral("DELETE FROM reaction_events WHERE msg_id = :p;"));
+    events.bindValue(QStringLiteral(":p"), parkedId);
+    events.exec();
+    bool moved = false;
+    if (keepUnread) {
+        Db::Query unread(m_db);
+        unread.prepare(QStringLiteral("UPDATE OR IGNORE unread_reactions SET msg_id = :m WHERE msg_id = :p;"));
+        unread.bindValue(QStringLiteral(":m"), msgId);
+        unread.bindValue(QStringLiteral(":p"), parkedId);
+        moved = unread.exec() && unread.numRowsAffected() > 0;
+    }
+    const bool removed = removeUnreadReactions(parkedId);
+    return moved || removed;
+}
+
 QVector<ZaloOfflineStore::UnreadReaction> ZaloOfflineStore::unreadReactionsOf(const QString& convId) const {
     QVector<UnreadReaction> out;
     if (!m_db.isOpen() || convId.isEmpty()) return out;

@@ -3614,7 +3614,10 @@ private slots:
             }}
         };
         client.reactionBoard()->receive(QJsonArray{rMsgWithZeroGMsg}, false);
-        const QVariantMap d = client.reactionBoard()->details("c-client-target");
+        emit client.apiClient()->session()->messagesReceived(QJsonArray{
+            QJsonObject{{"msgId", "m-late-target"}, {"cliMsgId", "c-client-target"}, {"uidFrom", "u-friend"}, {"idTo", "u-me"},
+                        {"msgType", "webchat"}, {"content", "fixture late target"}, {"ts", "1700000000000"}}}, false, true);
+        const QVariantMap d = client.reactionBoard()->details("m-late-target");
         QVERIFY(d.value("known").toBool());
         QCOMPARE(d.value("total").toInt(), 1);
         QCOMPARE(d.value("people").toList().first().toMap().value("uid").toString(), QString("u-friend"));

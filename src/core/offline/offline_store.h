@@ -273,6 +273,7 @@ public:
     bool addUnreadReaction(const QString& convId, const QString& msgId, const QString& eventId, const QString& uid,
                            const QString& icon, qint64 ts);
     bool removeUnreadReactions(const QString& msgId, const QString& uid = QString());
+    bool settleParkedReactions(const QString& parkedId, const QString& msgId, bool keepUnread);
     QVector<UnreadReaction> unreadReactionsOf(const QString& convId) const;
     struct UnreadReactionRow {
         QString convId;
