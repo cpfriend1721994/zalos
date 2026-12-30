@@ -36,7 +36,6 @@ public:
     ~CallEngineProcess() override;
 
     void setEnginePath(const QString& path) { m_enginePath = path; }
-    const QString& enginePath() const { return m_enginePath; }
 
     bool ensureKeyFile();
     bool start(const Callbacks& callbacks);
@@ -48,7 +47,6 @@ public:
     bool isEngineReady() const { return m_engineReady; }
     void setEngineReady(bool ready) { m_engineReady = ready; }
     quint64 gen() const { return m_engineGen; }
-    void bumpGen() { ++m_engineGen; }
     int pendingCount() const { return int(m_pending.size()); }
 
     bool deferUntilRetired(std::function<void()> startFn);

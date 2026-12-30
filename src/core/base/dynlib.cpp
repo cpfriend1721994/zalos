@@ -16,19 +16,15 @@ DynLib::~DynLib() {
 }
 
 DynLib::DynLib(DynLib&& other) noexcept
-    : m_handle(other.m_handle),
-      m_loadedName(other.m_loadedName) {
+    : m_handle(other.m_handle) {
     other.m_handle = nullptr;
-    other.m_loadedName = nullptr;
 }
 
 DynLib& DynLib::operator=(DynLib&& other) noexcept {
     if (this != &other) {
         close();
         m_handle = other.m_handle;
-        m_loadedName = other.m_loadedName;
         other.m_handle = nullptr;
-        other.m_loadedName = nullptr;
     }
     return *this;
 }
@@ -43,14 +39,12 @@ bool DynLib::open(const char* name, bool lazy, bool global) {
     HMODULE mod = ::LoadLibraryW(reinterpret_cast<LPCWSTR>(wide.utf16()));
     if (!mod) return false;
     m_handle = static_cast<void*>(mod);
-    m_loadedName = name;
     return true;
 #else
     int flags = (lazy ? RTLD_LAZY : RTLD_NOW) | (global ? RTLD_GLOBAL : RTLD_LOCAL);
     void* handle = ::dlopen(name, flags);
     if (!handle) return false;
     m_handle = handle;
-    m_loadedName = name;
     return true;
 #endif
 }
@@ -70,7 +64,6 @@ void DynLib::close() {
     ::dlclose(m_handle);
 #endif
     m_handle = nullptr;
-    m_loadedName = nullptr;
 }
 
 void* DynLib::symbol(const char* name) const {

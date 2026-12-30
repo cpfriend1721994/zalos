@@ -39,16 +39,6 @@ struct PooledList {
         }
     }
 
-    T* acquire(QObject* parent) {
-        return pool.isEmpty() ? new T(parent) : pool.takeLast();
-    }
-
-    void append(T* item) { active.append(item); }
-
-    void popLast() {
-        if (!active.isEmpty()) pool.append(active.takeLast());
-    }
-
     void clear() {
         while (!active.isEmpty()) pool.append(active.takeLast());
     }

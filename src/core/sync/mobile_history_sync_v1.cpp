@@ -14,10 +14,8 @@
 #include <QJsonDocument>
 #include <QNetworkReply>
 #include <QPointer>
-#include <QStandardPaths>
 #include <QThread>
 #include <QTimer>
-#include <QUuid>
 
 #include <openssl/bio.h>
 #include <openssl/evp.h>
@@ -133,13 +131,7 @@ void MobileHistorySync::download() {
     const QUrl url(m_url);
     log(QStringLiteral("download starting attempt=%1 scheme=%2 host=%3 query=%4")
             .arg(m_downloadAttempt).arg(url.scheme(), url.host()).arg(int(url.hasQuery())));
-    if (m_workDir.isEmpty()) {
-        m_workDir = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
-                        .filePath(QStringLiteral("sync/%1").arg(QUuid::createUuid().toString(QUuid::Id128)));
-        QDir().mkpath(m_workDir);
-        QFile::setPermissions(m_workDir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
-    }
-    auto file = std::make_shared<QFile>(QDir(m_workDir).filePath(QStringLiteral("backup.zdb")));
+    auto file = std::make_shared<QFile>(QDir(workDir()).filePath(QStringLiteral("backup.zdb")));
     if (!file->open(QIODevice::WriteOnly)) {
         fail(L("Không ghi được bản sao lưu vào máy.", "Couldn't save the backup on this computer."));
         return;

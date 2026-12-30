@@ -193,11 +193,7 @@ void ReactionBoard::receive(const QJsonArray& reactions, bool isGroup, bool live
         const QJsonObject content = r.value("content").toObject();
         QString icon = content.value("rIcon").toString();
         const int rType = reactionTypeOf(content.value("rType"));
-        if (icon.isEmpty() && rType >= 0) {
-            for (const auto& def : kReactions) {
-                if (def.rType == rType) { icon = QString::fromLatin1(def.icon); break; }
-            }
-        }
+        if (icon.isEmpty() && rType >= 0) icon = reactionIcon(rType);
         QString eventId = idOf(r.value("msgId"));
         if (eventId.isEmpty()) eventId = idOf(r.value("actionId"));
         if (eventId.isEmpty()) eventId = idOf(r.value("cliMsgId"));
@@ -376,13 +372,7 @@ void ReactionBoard::refreshSummary(const QString& convId, const QString& msgId) 
         if (!counts.contains(emoji)) order.append(emoji);
         counts[emoji]++;
     }
-    std::stable_sort(order.begin(), order.end(), [&counts](const QString& a, const QString& b) {
-        return counts.value(a) > counts.value(b);
-    });
-    int total = 0;
-    for (int n : std::as_const(counts)) total += n;
-    const QString summary = order.isEmpty() ? QString()
-        : order.mid(0, 3).join("") + (total > 1 ? " " + QString::number(total) : QString());
+    const QString summary = reactionSummary(counts, std::move(order));
     const Models::MessageItem current = m_hooks.messages()->message(convId, msgId);
     if (!current.id.isEmpty() && current.reaction == summary) return;
     m_hooks.messages()->setReaction(convId, msgId, summary);

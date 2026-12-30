@@ -39,7 +39,6 @@ class ZOverlay : public QObject {
 public:
     static ZOverlayAttached* qmlAttachedProperties(QObject* object);
     static QQuickItem* overlayFor(QQuickWindow* window);
-    static QQuickItem* overlayForItem(QQuickItem* item);
     static void registerOpenPopup(ZPopupBase* popup);
     static void unregisterOpenPopup(ZPopupBase* popup);
     static void updateModalDim(QQuickWindow* window);

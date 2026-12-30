@@ -194,7 +194,7 @@ private:
     void failV2Stream(const V2BatchStream& stream);
     void appendV2Conversations(const QVector<V2::ParsedSyncV2Conversation>& convs);
     void noteV2RowsHeld();
-    QString v2WorkDir();
+    QString workDir();
     void resolveV2Ids(const QStringList& ids, int attempt);
     void finishImport();
     void importRows();

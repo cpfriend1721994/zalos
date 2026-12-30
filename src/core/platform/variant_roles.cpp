@@ -37,11 +37,6 @@ bool VariantRoles::roleBool(const QVariant& item, const QString& role) const {
     return item.toMap().value(role).toBool();
 }
 
-double VariantRoles::roleNumber(const QVariant& item, const QString& role) const {
-    if (role.isEmpty() || item.typeId() != QMetaType::QVariantMap) return 0.0;
-    return item.toMap().value(role).toDouble();
-}
-
 QObject* VariantRoles::asItemModel(const QVariant& model) const {
     return qobject_cast<QAbstractItemModel*>(model.value<QObject*>());
 }

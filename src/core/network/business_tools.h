@@ -3,6 +3,7 @@
 #include <QtQml/qqmlregistration.h>
 
 #include <QDateTime>
+#include <QJsonValue>
 #include <QObject>
 #include <QPair>
 #include <QQmlListProperty>
@@ -155,6 +156,9 @@ signals:
     void limitReached(const QString& title, const QString& message);
 
 private:
+    using ApiReply = std::function<void(bool, const QJsonValue&, const QString&, int)>;
+    using ProductSave = std::function<void(ZaloSession* session, const QStringList& photoUrls, ApiReply done)>;
+
     QString myUid() const;
     QString language() const;
     bool english() const;
@@ -175,6 +179,10 @@ private:
     void clearProductForm();
     void setSavingProduct(bool saving);
     void resolveProductPhotos(const QStringList& photos, std::function<void(bool, const QStringList&, const QString&, int)> done);
+    void saveProduct(const QString& catalogId, const QStringList& photos, const QString& savedVi,
+                     const QString& savedEn, ProductSave save);
+    ApiReply onSuccess(std::function<void(const QJsonValue&)> done);
+    ApiReply autoReplyChanged(const QString& vi, const QString& en);
 
     static constexpr int kCatalogPageLimit = 20;
     static constexpr int kMaxCatalogPages = 25;

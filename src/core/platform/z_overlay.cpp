@@ -195,10 +195,6 @@ QQuickItem* ZOverlay::overlayFor(QQuickWindow* window) {
     return state.overlay;
 }
 
-QQuickItem* ZOverlay::overlayForItem(QQuickItem* item) {
-    return item ? overlayFor(item->window()) : nullptr;
-}
-
 void ZOverlay::registerOpenPopup(ZPopupBase* popup) {
     if (!popup || !popup->window()) return;
     QQuickWindow* win = popup->window();

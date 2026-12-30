@@ -4,29 +4,12 @@
 
 #include <utility>
 
-#include "models/list_diff.h"
-
 namespace Zalos::Core::Call {
 
 namespace {
 
 constexpr qint64 kSpeakerHoldMs = 2000;
 constexpr qint64 kSpeakerSwitchGapMs = 3000;
-
-QVector<int> diffGroupTileRoles(const GroupCallTileItem& a, const GroupCallTileItem& b) {
-    QVector<int> roles;
-    if (a.sid != b.sid) roles << GroupCallTileModel::SidRole;
-    if (a.name != b.name) roles << GroupCallTileModel::NameRole;
-    if (a.avatar != b.avatar) roles << GroupCallTileModel::AvatarRole;
-    if (a.hasVideo != b.hasVideo) roles << GroupCallTileModel::HasVideoRole;
-    if (a.camOff != b.camOff) roles << GroupCallTileModel::CamOffRole;
-    if (a.shared != b.shared) roles << GroupCallTileModel::SharedRole;
-    if (a.memberState != b.memberState) roles << GroupCallTileModel::MemberStateRole;
-    if (a.muted != b.muted) roles << GroupCallTileModel::MutedRole;
-    if (a.stripIndex != b.stripIndex) roles << GroupCallTileModel::StripIndexRole;
-    if (a.speaking != b.speaking) roles << GroupCallTileModel::SpeakingRole;
-    return roles;
-}
 
 }
 
@@ -208,7 +191,6 @@ void GroupCallTileModel::updateFeatured() {
 }
 
 void GroupCallTileModel::setTiles(QVector<GroupCallTileItem> next) {
-    const int prevCount = static_cast<int>(m_items.size());
     const QString prevViewMode = m_viewMode;
     const int prevPinnedSid = m_pinnedSid;
     const int prevPresenterSid = m_presenterSid;
@@ -257,35 +239,7 @@ void GroupCallTileModel::setTiles(QVector<GroupCallTileItem> next) {
         item.stripIndex = isStrip ? stripCounter++ : 0;
     }
 
-    if (!m_items.isEmpty() || !next.isEmpty()) {
-        Models::ListDiffOps<GroupCallTileItem> ops;
-        ops.reset = [this](QVector<GroupCallTileItem>&& value) {
-            beginResetModel();
-            m_items = std::move(value);
-            endResetModel();
-        };
-        ops.removeRows = [this](int first, int last, const std::function<void()>& mutate) {
-            beginRemoveRows(QModelIndex(), first, last);
-            mutate();
-            endRemoveRows();
-        };
-        ops.moveRow = [this](int from, int to, const std::function<void()>& mutate) {
-            beginMoveRows(QModelIndex(), from, from, QModelIndex(), to);
-            mutate();
-            endMoveRows();
-        };
-        ops.insertRows = [this](int first, int last, const std::function<void()>& mutate) {
-            beginInsertRows(QModelIndex(), first, last);
-            mutate();
-            endInsertRows();
-        };
-        ops.changed = [this](int row, const QVector<int>& roles) {
-            emit dataChanged(index(row), index(row), roles);
-        };
-        Models::applyKeyedListDiff(m_items, std::move(next), diffGroupTileRoles, ops);
-    }
-
-    if (prevCount != static_cast<int>(m_items.size())) emit countChanged();
+    applyRows(m_items, std::move(next));
     if (prevViewMode != m_viewMode || prevPinnedSid != m_pinnedSid
         || prevPresenterSid != m_presenterSid || prevFocusSid != curFocusSid) {
         emit layoutChanged();

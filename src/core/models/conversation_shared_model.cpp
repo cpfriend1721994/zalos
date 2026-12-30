@@ -1,6 +1,5 @@
 #include "conversation_shared_model.h"
 
-#include "list_diff.h"
 #include "base/byte_format.h"
 #include "base/text_fold.h"
 
@@ -463,6 +462,58 @@ int ConversationSharedModel::countForCategory(const QString& category) const {
     return m_customCategoryCounts.value(normCat, 0);
 }
 
+template <typename Entry>
+ListDiffOps<Entry> ConversationSharedModel::mirrorOps(int start, const QVector<Entry>& cur) {
+    const int oldCount = int(cur.size());
+    ListDiffOps<Entry> ops;
+    ops.reset = [this, start, oldCount](QVector<Entry>&& value) {
+        if (start == 0 && oldCount == int(m_items.size())) {
+            beginResetModel();
+            m_items.clear();
+            m_items.reserve(value.size());
+            for (Entry& entry : value) m_items.append(std::move(entry.item));
+            updateCategoryCounts();
+            endResetModel();
+            return;
+        }
+        beginRemoveRows(QModelIndex(), start, start + oldCount - 1);
+        m_items.remove(start, oldCount);
+        updateCategoryCounts();
+        endRemoveRows();
+        if (!value.isEmpty()) {
+            beginInsertRows(QModelIndex(), start, start + int(value.size()) - 1);
+            m_items.insert(start, value.size(), ConversationSharedItem{});
+            for (qsizetype k = 0; k < value.size(); ++k) m_items[start + k] = std::move(value[k].item);
+            endInsertRows();
+        }
+    };
+    ops.removeRows = [this, start](int first, int last, const std::function<void()>& mutate) {
+        beginRemoveRows(QModelIndex(), start + first, start + last);
+        mutate();
+        m_items.remove(start + first, last - first + 1);
+        endRemoveRows();
+    };
+    ops.moveRow = [this, start](int from, int to, const std::function<void()>& mutate) {
+        beginMoveRows(QModelIndex(), start + from, start + from, QModelIndex(), start + to);
+        mutate();
+        m_items.move(start + from, start + to);
+        endMoveRows();
+    };
+    ops.insertRows = [this, start, &cur](int first, int last, const std::function<void()>& mutate) {
+        beginInsertRows(QModelIndex(), start + first, start + last);
+        mutate();
+        const int count = last - first + 1;
+        m_items.insert(start + first, count, ConversationSharedItem{});
+        for (int k = 0; k < count; ++k) m_items[start + first + k] = cur.at(first + k).item;
+        endInsertRows();
+    };
+    ops.changed = [this, start, &cur](int row, const QVector<int>& roles) {
+        m_items[start + row] = cur.at(row).item;
+        emit dataChanged(index(start + row), index(start + row), roles);
+    };
+    return ops;
+}
+
 void ConversationSharedModel::setCategoryTypedItems(const QString& category, QVector<ConversationSharedItem> items) {
     const QString normCat = normalizeCategory(category);
     if (normCat.isEmpty()) return;
@@ -540,52 +591,7 @@ void ConversationSharedModel::setCategoryTypedItems(const QString& category, QVe
             nextSlice.append({std::move(key), std::move(item)});
         }
 
-        ListDiffOps<DiffEntry> ops;
-        ops.reset = [this, start, oldCount](QVector<DiffEntry>&& value) {
-            if (start == 0 && oldCount == int(m_items.size())) {
-                beginResetModel();
-                m_items.clear();
-                m_items.reserve(value.size());
-                for (DiffEntry& entry : value) m_items.append(std::move(entry.item));
-                updateCategoryCounts();
-                endResetModel();
-                return;
-            }
-            beginRemoveRows(QModelIndex(), start, start + oldCount - 1);
-            m_items.remove(start, oldCount);
-            updateCategoryCounts();
-            endRemoveRows();
-            if (!value.isEmpty()) {
-                beginInsertRows(QModelIndex(), start, start + int(value.size()) - 1);
-                m_items.insert(start, value.size(), ConversationSharedItem{});
-                for (qsizetype k = 0; k < value.size(); ++k) m_items[start + k] = std::move(value[k].item);
-                endInsertRows();
-            }
-        };
-        ops.removeRows = [this, start](int first, int last, const std::function<void()>& mutate) {
-            beginRemoveRows(QModelIndex(), start + first, start + last);
-            mutate();
-            m_items.remove(start + first, last - first + 1);
-            endRemoveRows();
-        };
-        ops.moveRow = [this, start](int from, int to, const std::function<void()>& mutate) {
-            beginMoveRows(QModelIndex(), start + from, start + from, QModelIndex(), start + to);
-            mutate();
-            m_items.move(start + from, start + to);
-            endMoveRows();
-        };
-        ops.insertRows = [this, start, &curSlice](int first, int last, const std::function<void()>& mutate) {
-            beginInsertRows(QModelIndex(), start + first, start + last);
-            mutate();
-            const int count = last - first + 1;
-            m_items.insert(start + first, count, ConversationSharedItem{});
-            for (int k = 0; k < count; ++k) m_items[start + first + k] = curSlice.at(first + k).item;
-            endInsertRows();
-        };
-        ops.changed = [this, start, &curSlice](int row, const QVector<int>& roles) {
-            m_items[start + row] = curSlice.at(row).item;
-            emit dataChanged(index(start + row), index(start + row), roles);
-        };
+        const ListDiffOps<DiffEntry> ops = mirrorOps(start, curSlice);
         applyKeyedListDiff(curSlice, std::move(nextSlice), diffEntryRoles, ops);
         updateCategoryCounts();
     }
@@ -720,39 +726,13 @@ void ConversationSharedModel::publishAll(QVector<ConversationSharedItem> next) {
             nextEntries.append({std::move(key), std::move(item)});
         }
 
-        ListDiffOps<DiffEntry> ops;
-        ops.reset = [this](QVector<DiffEntry>&& value) {
-            beginResetModel();
-            m_items.clear();
-            m_items.reserve(value.size());
-            for (DiffEntry& entry : value) m_items.append(std::move(entry.item));
-            updateCategoryCounts();
-            endResetModel();
-        };
+        ListDiffOps<DiffEntry> ops = mirrorOps(0, curEntries);
         ops.removeRows = [this](int first, int last, const std::function<void()>& mutate) {
             beginRemoveRows(QModelIndex(), first, last);
             mutate();
             m_items.remove(first, last - first + 1);
             updateCategoryCounts();
             endRemoveRows();
-        };
-        ops.moveRow = [this](int from, int to, const std::function<void()>& mutate) {
-            beginMoveRows(QModelIndex(), from, from, QModelIndex(), to);
-            mutate();
-            m_items.move(from, to);
-            endMoveRows();
-        };
-        ops.insertRows = [this, &curEntries](int first, int last, const std::function<void()>& mutate) {
-            beginInsertRows(QModelIndex(), first, last);
-            mutate();
-            const int count = last - first + 1;
-            m_items.insert(first, count, ConversationSharedItem{});
-            for (int k = 0; k < count; ++k) m_items[first + k] = curEntries.at(first + k).item;
-            endInsertRows();
-        };
-        ops.changed = [this, &curEntries](int row, const QVector<int>& roles) {
-            m_items[row] = curEntries.at(row).item;
-            emit dataChanged(index(row), index(row), roles);
         };
         applyKeyedListDiff(curEntries, std::move(nextEntries), diffEntryRoles, ops);
         updateCategoryCounts();

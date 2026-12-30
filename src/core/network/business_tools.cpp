@@ -645,35 +645,61 @@ void BusinessTools::createCatalog(const QString& name) {
         notice(t("Bạn đã nhập quá số kí tự cho phép", "Exceed character limit"));
         return;
     }
-    QPointer<BusinessTools> self(this);
-    const quint64 sessionGen = m_generation;
-    session()->createCatalog(trimmed, [self, sessionGen](bool ok, const QJsonValue& data, const QString& err, int code) {
-        if (!self || self->m_generation != sessionGen) return;
-        if (!ok) {
-            self->notice(self->err(err, code));
-            return;
-        }
+    session()->createCatalog(trimmed, onSuccess([this](const QJsonValue& data) {
         const QString createdId = idOf(data.toObject().value(QLatin1String("item")).toObject().value(QLatin1String("id")));
-        if (!createdId.isEmpty()) self->m_selectedCatalogId = createdId;
-        self->notice(self->t("Đã tạo danh mục sản phẩm", "Catalog created"));
-        self->loadCatalogs();
-    });
+        if (!createdId.isEmpty()) m_selectedCatalogId = createdId;
+        notice(t("Đã tạo danh mục sản phẩm", "Catalog created"));
+        loadCatalogs();
+    }));
 }
 
 void BusinessTools::deleteCatalog(const QString& catalogId) {
     if (catalogId.isEmpty() || !session()) return;
     if (!checkCanDeleteCatalog()) return;
-    QPointer<BusinessTools> self(this);
-    const quint64 sessionGen = m_generation;
-    session()->deleteCatalog(catalogId, [self, sessionGen, catalogId](bool ok, const QJsonValue&, const QString& err, int code) {
+    session()->deleteCatalog(catalogId, onSuccess([this, catalogId](const QJsonValue&) {
+        if (m_selectedCatalogId == catalogId) m_selectedCatalogId.clear();
+        notice(t("Đã xóa danh mục", "Catalog deleted"));
+        loadCatalogs();
+    }));
+}
+
+BusinessTools::ApiReply BusinessTools::onSuccess(std::function<void(const QJsonValue&)> done) {
+    return [self = QPointer<BusinessTools>(this), sessionGen = m_generation, done = std::move(done)](
+               bool ok, const QJsonValue& data, const QString& error, int code) {
         if (!self || self->m_generation != sessionGen) return;
         if (!ok) {
+            self->notice(self->err(error, code));
+            return;
+        }
+        done(data);
+    };
+}
+
+void BusinessTools::saveProduct(const QString& catalogId, const QStringList& photos, const QString& savedVi,
+                                const QString& savedEn, ProductSave save) {
+    clearProductForm();
+    setSavingProduct(true);
+    QPointer<BusinessTools> self(this);
+    const quint64 sessionGen = m_generation;
+    resolveProductPhotos(photos, [self, sessionGen, catalogId, savedVi, savedEn, save = std::move(save)](
+                                     bool ok, const QStringList& urls, const QString& err, int code) {
+        if (!self || self->m_generation != sessionGen) return;
+        if (!ok || !self->session()) {
+            self->setSavingProduct(false);
             self->notice(self->err(err, code));
             return;
         }
-        if (self->m_selectedCatalogId == catalogId) self->m_selectedCatalogId.clear();
-        self->notice(self->t("Đã xóa danh mục", "Catalog deleted"));
-        self->loadCatalogs();
+        save(self->session(), urls,
+             [self, sessionGen, catalogId, savedVi, savedEn](bool saved, const QJsonValue&, const QString& saveErr, int saveCode) {
+                 if (!self || self->m_generation != sessionGen) return;
+                 self->setSavingProduct(false);
+                 if (!saved) {
+                     self->notice(self->err(saveErr, saveCode));
+                     return;
+                 }
+                 self->notice(self->t(savedVi, savedEn));
+                 self->selectCatalog(catalogId);
+             });
     });
 }
 
@@ -687,30 +713,10 @@ bool BusinessTools::createProduct(const QString& catalogId, const QString& name,
     const QString d = description.trimmed();
     if (!productFieldsValid(n, p, d)) return false;
     const QStringList photos = m_formOpen && m_formProductId.isEmpty() ? m_formPhotos : QStringList();
-    clearProductForm();
-    setSavingProduct(true);
-    QPointer<BusinessTools> self(this);
-    const quint64 sessionGen = m_generation;
-    resolveProductPhotos(photos, [self, sessionGen, cid, n, p, d](bool ok, const QStringList& urls, const QString& err, int code) {
-        if (!self || self->m_generation != sessionGen) return;
-        if (!ok || !self->session()) {
-            self->setSavingProduct(false);
-            self->notice(self->err(err, code));
-            return;
-        }
-        self->session()->createProductCatalog(
-            cid, n, p, d, urls,
-            [self, sessionGen, cid](bool saved, const QJsonValue&, const QString& saveErr, int saveCode) {
-                if (!self || self->m_generation != sessionGen) return;
-                self->setSavingProduct(false);
-                if (!saved) {
-                    self->notice(self->err(saveErr, saveCode));
-                    return;
-                }
-                self->notice(self->t("Đã thêm sản phẩm vào danh mục", "Product added to catalog"));
-                self->selectCatalog(cid);
-            });
-    });
+    saveProduct(cid, photos, "Đã thêm sản phẩm vào danh mục", "Product added to catalog",
+                [cid, n, p, d](ZaloSession* target, const QStringList& urls, ApiReply done) {
+                    target->createProductCatalog(cid, n, p, d, urls, std::move(done));
+                });
     return true;
 }
 
@@ -734,31 +740,10 @@ bool BusinessTools::updateProduct(const QString& catalogId, const QString& produ
             }
         }
     }
-    clearProductForm();
-    setSavingProduct(true);
-    QPointer<BusinessTools> self(this);
-    const quint64 sessionGen = m_generation;
-    resolveProductPhotos(photos, [self, sessionGen, cid, productId, n, p, d, createTime](
-                                     bool ok, const QStringList& urls, const QString& err, int code) {
-        if (!self || self->m_generation != sessionGen) return;
-        if (!ok || !self->session()) {
-            self->setSavingProduct(false);
-            self->notice(self->err(err, code));
-            return;
-        }
-        self->session()->updateProductCatalog(
-            cid, productId, n, p, d, urls, createTime,
-            [self, sessionGen, cid](bool saved, const QJsonValue&, const QString& saveErr, int saveCode) {
-                if (!self || self->m_generation != sessionGen) return;
-                self->setSavingProduct(false);
-                if (!saved) {
-                    self->notice(self->err(saveErr, saveCode));
-                    return;
-                }
-                self->notice(self->t("Đã cập nhật sản phẩm", "Product updated"));
-                self->selectCatalog(cid);
-            });
-    });
+    saveProduct(cid, photos, "Đã cập nhật sản phẩm", "Product updated",
+                [cid, productId, n, p, d, createTime](ZaloSession* target, const QStringList& urls, ApiReply done) {
+                    target->updateProductCatalog(cid, productId, n, p, d, urls, createTime, std::move(done));
+                });
     return true;
 }
 
@@ -773,21 +758,12 @@ void BusinessTools::deleteProducts(const QString& catalogId, const QStringList& 
         if (!id.isEmpty() && !ids.contains(id)) ids.append(id);
     }
     if (cid.isEmpty() || ids.isEmpty() || !session()) return;
-    QPointer<BusinessTools> self(this);
-    const quint64 sessionGen = m_generation;
     const int count = int(ids.size());
-    session()->deleteProductCatalog(
-        cid, ids,
-        [self, sessionGen, cid, count](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!self || self->m_generation != sessionGen) return;
-            if (!ok) {
-                self->notice(self->err(err, code));
-                return;
-            }
-            self->notice(count == 1 ? self->t("Đã xóa sản phẩm", "Product deleted")
-                                    : self->t("Đã xóa %1 sản phẩm", "Deleted %1 products").arg(count));
-            self->selectCatalog(cid);
-        });
+    session()->deleteProductCatalog(cid, ids, onSuccess([this, cid, count](const QJsonValue&) {
+        notice(count == 1 ? t("Đã xóa sản phẩm", "Product deleted")
+                          : t("Đã xóa %1 sản phẩm", "Deleted %1 products").arg(count));
+        selectCatalog(cid);
+    }));
 }
 
 void BusinessTools::deleteSelectedProducts() {
@@ -837,6 +813,13 @@ void BusinessTools::applyAutoReplies(const QVariantList& rules) {
     for (qsizetype i = 0; i < rules.size(); ++i) m_autoReplies[i]->apply(rules.at(i).toMap(), en);
 }
 
+BusinessTools::ApiReply BusinessTools::autoReplyChanged(const QString& vi, const QString& en) {
+    return onSuccess([this, vi, en](const QJsonValue&) {
+        notice(t(vi, en));
+        loadAutoReplies();
+    });
+}
+
 void BusinessTools::createAutoReply(const QString& content, bool enable, int scope,
                                     bool allDay, int startMinute, int endMinute) {
     const QString trimmed = content.trimmed();
@@ -844,19 +827,9 @@ void BusinessTools::createAutoReply(const QString& content, bool enable, int sco
     if (!autoReplyRangeValid(allDay, startMinute, endMinute)) return;
     const QPair<qint64, qint64> window =
         autoReplyWindow(allDay, startMinute, endMinute, QDateTime::currentDateTime());
-    QPointer<BusinessTools> self(this);
-    const quint64 sessionGen = m_generation;
     session()->createAutoReply(
         language(), trimmed, enable, window.first, window.second, scope, {},
-        [self, sessionGen](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!self || self->m_generation != sessionGen) return;
-            if (!ok) {
-                self->notice(self->err(err, code));
-                return;
-            }
-            self->notice(self->t("Đã tạo cấu hình trả lời tự động", "Auto reply created"));
-            self->loadAutoReplies();
-        });
+        autoReplyChanged("Đã tạo cấu hình trả lời tự động", "Auto reply created"));
 }
 
 void BusinessTools::updateAutoReply(qint64 id, const QString& content, bool enable, int scope,
@@ -876,34 +849,15 @@ void BusinessTools::updateAutoReply(qint64 id, const QString& content, bool enab
     if (!autoReplyRangeValid(allDay, startMinute, endMinute)) return;
     const QPair<qint64, qint64> window =
         autoReplyWindow(allDay, startMinute, endMinute, QDateTime::currentDateTime());
-    QPointer<BusinessTools> self(this);
-    const quint64 sessionGen = m_generation;
     session()->updateAutoReply(
         language(), id, trimmed, enable, window.first, window.second, scope, uids,
-        [self, sessionGen](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!self || self->m_generation != sessionGen) return;
-            if (!ok) {
-                self->notice(self->err(err, code));
-                return;
-            }
-            self->notice(self->t("Đã cập nhật cấu hình trả lời tự động", "Auto reply updated"));
-            self->loadAutoReplies();
-        });
+        autoReplyChanged("Đã cập nhật cấu hình trả lời tự động", "Auto reply updated"));
 }
 
 void BusinessTools::deleteAutoReply(qint64 id) {
     if (id <= 0 || !session()) return;
-    QPointer<BusinessTools> self(this);
-    const quint64 sessionGen = m_generation;
-    session()->deleteAutoReply(language(), id, [self, sessionGen](bool ok, const QJsonValue&, const QString& err, int code) {
-        if (!self || self->m_generation != sessionGen) return;
-        if (!ok) {
-            self->notice(self->err(err, code));
-            return;
-        }
-        self->notice(self->t("Đã xóa cấu hình trả lời tự động", "Auto reply deleted"));
-        self->loadAutoReplies();
-    });
+    session()->deleteAutoReply(language(), id,
+                               autoReplyChanged("Đã xóa cấu hình trả lời tự động", "Auto reply deleted"));
 }
 
 }

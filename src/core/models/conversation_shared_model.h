@@ -17,6 +17,8 @@
 
 #include <array>
 
+#include "list_diff.h"
+
 namespace Zalos::Core::Models {
 
 enum class SharedCategory : quint8 {
@@ -165,6 +167,8 @@ signals:
 
 private:
     void publishAll(QVector<ConversationSharedItem> next);
+    template <typename Entry>
+    ListDiffOps<Entry> mirrorOps(int start, const QVector<Entry>& cur);
     void updateCategoryCounts();
 
     QVector<ConversationSharedItem> m_items;

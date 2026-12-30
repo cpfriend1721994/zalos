@@ -20,7 +20,6 @@ public:
 
     bool isOpen() const { return m_handle != nullptr; }
     void* symbol(const char* name) const;
-    const char* loadedName() const { return m_loadedName; }
 
     template <typename Fn>
     bool bind(const char* name, Fn& out) const {
@@ -30,7 +29,6 @@ public:
 
 private:
     void* m_handle{nullptr};
-    const char* m_loadedName{nullptr};
 };
 
 }

@@ -61,7 +61,7 @@ void MobileHistorySync::beginV2ImportForTesting(const QVector<V2::ParsedSyncV2Co
 }
 
 QString MobileHistorySync::receiveV2BatchForTesting(const QByteArray& bytes, bool last) {
-    const QString path = QDir(v2WorkDir()).filePath(QStringLiteral("v2-%1.bin").arg(++m_v2SpoolSeq));
+    const QString path = QDir(workDir()).filePath(QStringLiteral("v2-%1.bin").arg(++m_v2SpoolSeq));
     if (!spoolV2Batch(path, bytes)) return {};
     m_v2SeenBatchIdxs.insert(int(m_v2SeenBatchIdxs.size()));
     if (last) {
@@ -1049,7 +1049,7 @@ int MobileHistorySync::nextV2DownloadIndex() const {
 }
 
 std::shared_ptr<QFile> MobileHistorySync::openV2Spool() {
-    auto spool = std::make_shared<QFile>(QDir(v2WorkDir()).filePath(QStringLiteral("v2-%1.bin").arg(++m_v2SpoolSeq)));
+    auto spool = std::make_shared<QFile>(QDir(workDir()).filePath(QStringLiteral("v2-%1.bin").arg(++m_v2SpoolSeq)));
     if (!spool->open(QIODevice::WriteOnly | QIODevice::Truncate)) return {};
     spool->setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     return spool;
@@ -1172,7 +1172,7 @@ void MobileHistorySync::keepV2Batch(const QByteArray& bytes) {
         return;
     }
     const quint64 gen = m_generation;
-    const QString path = QDir(v2WorkDir()).filePath(QStringLiteral("v2-%1-%2.bin").arg(gen).arg(++m_v2SpoolSeq));
+    const QString path = QDir(workDir()).filePath(QStringLiteral("v2-%1-%2.bin").arg(gen).arg(++m_v2SpoolSeq));
     const QPointer<MobileHistorySync> self(this);
     QThreadPool::globalInstance()->start([self, gen, path, bytes]() {
         const bool ok = spoolV2Batch(path, bytes);
@@ -1192,7 +1192,7 @@ void MobileHistorySync::keepV2Batch(const QByteArray& bytes) {
     });
 }
 
-QString MobileHistorySync::v2WorkDir() {
+QString MobileHistorySync::workDir() {
     if (m_workDir.isEmpty()) {
         m_workDir = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
                         .filePath(QStringLiteral("sync/%1").arg(QUuid::createUuid().toString(QUuid::Id128)));

@@ -41,7 +41,6 @@ public:
     void resetTools();
     void stop();
     bool exhausted() const;
-    bool decoding() const { return m_grabDecoding; }
     const QImage& lastCapturedDesktop() const { return m_lastCapturedDesktop; }
 
     void startWaylandGrab(std::function<void(std::function<void()>)> runOffThread,

@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <utility>
 
 namespace Zalos::Core::Network::Detail {
 
@@ -61,12 +62,27 @@ inline const QHash<int, const ReactionDef*>& reactionsByType() {
     return map;
 }
 
+inline QString reactionIcon(int rType) {
+    const auto* r = reactionsByType().value(rType, nullptr);
+    return r ? QString::fromLatin1(r->icon) : QString();
+}
+
 inline QString reactionEmoji(const QString& icon) {
     if (const auto* r = reactionsByIcon().value(icon, nullptr)) return QString::fromUtf8(r->emoji);
     for (const QChar ch : icon) {
         if (ch.unicode() > 127) return icon;
     }
     return QStringLiteral("•");
+}
+
+inline QString reactionSummary(const QMap<QString, int>& counts, QStringList order) {
+    std::stable_sort(order.begin(), order.end(), [&counts](const QString& a, const QString& b) {
+        return counts.value(a) > counts.value(b);
+    });
+
+    int total = 0;
+    for (int n : counts) total += n;
+    return order.mid(0, 3).join(QString()) + (total > 1 ? QLatin1Char(' ') + QString::number(total) : QString());
 }
 
 inline QString parseReactionSnapshot(const QJsonObject& msg) {
@@ -98,11 +114,7 @@ inline QString parseReactionSnapshot(const QJsonObject& msg) {
                 if (!ok || rType < 0) continue;
                 const int n = tit.value().toVariant().toInt();
                 if (n <= 0) continue;
-                QString icon;
-                for (const auto& def : kReactions) {
-                    if (def.rType == rType) { icon = QString::fromLatin1(def.icon); break; }
-                }
-                const QString emoji = reactionEmoji(icon);
+                const QString emoji = reactionEmoji(reactionIcon(rType));
                 if (!counts.contains(emoji)) order.append(emoji);
                 counts[emoji] += n;
             }
@@ -129,13 +141,7 @@ inline QString parseReactionSnapshot(const QJsonObject& msg) {
 
     if (counts.isEmpty()) return {};
 
-    std::stable_sort(order.begin(), order.end(), [&counts](const QString& a, const QString& b) {
-        return counts.value(a) > counts.value(b);
-    });
-
-    int total = 0;
-    for (int n : std::as_const(counts)) total += n;
-    return order.mid(0, 3).join(QString()) + (total > 1 ? QLatin1Char(' ') + QString::number(total) : QString());
+    return reactionSummary(counts, std::move(order));
 }
 
 }

@@ -169,108 +169,66 @@ void PortalScreenCast::closePortalSession() {
     QDBusConnection::sessionBus().asyncCall(msg);
 }
 
-void PortalScreenCast::callCreateSession() {
+void PortalScreenCast::requestPortal(Stage stage, const QString& method, const QString& token,
+                                     const QVariantList& arguments, const QString& errorCode) {
     QDBusConnection bus = QDBusConnection::sessionBus();
+    m_stage = stage;
+    bindPortalRequest(QStringLiteral("/org/freedesktop/portal/desktop/request/%1/%2")
+                          .arg(portalSenderName(bus), token));
+
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        QStringLiteral("org.freedesktop.portal.Desktop"),
+        QStringLiteral("/org/freedesktop/portal/desktop"),
+        QStringLiteral("org.freedesktop.portal.ScreenCast"),
+        method);
+    msg.setArguments(arguments);
+
+    const quint64 gen = m_generation;
+    const QPointer<PortalScreenCast> self(this);
+    auto* watcher = new QDBusPendingCallWatcher(bus.asyncCall(msg), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this,
+            [this, self, gen, stage, errorCode](QDBusPendingCallWatcher* w) {
+        w->deleteLater();
+        if (!self || gen != m_generation || m_stage != stage) return;
+        if (w->isError()) {
+            stop();
+            emit failed(errorCode);
+            return;
+        }
+        QDBusPendingReply<QDBusObjectPath> reply = *w;
+        if (reply.isValid() && !reply.value().path().isEmpty() && reply.value().path() != m_requestPath) {
+            bindPortalRequest(reply.value().path());
+        }
+    });
+}
+
+void PortalScreenCast::callCreateSession() {
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     const QString token = QStringLiteral("zalos_sc_req_%1_%2").arg(now).arg(m_generation.load());
     const QString sessionToken = QStringLiteral("zalos_sc_sess_%1_%2").arg(now).arg(m_generation.load());
-    m_stage = Stage::CreateSession;
-    bindPortalRequest(QStringLiteral("/org/freedesktop/portal/desktop/request/%1/%2")
-                          .arg(portalSenderName(bus), token));
-
-    QDBusMessage msg = QDBusMessage::createMethodCall(
-        QStringLiteral("org.freedesktop.portal.Desktop"),
-        QStringLiteral("/org/freedesktop/portal/desktop"),
-        QStringLiteral("org.freedesktop.portal.ScreenCast"),
-        QStringLiteral("CreateSession"));
-    msg << QVariantMap{{QStringLiteral("handle_token"), token},
-                       {QStringLiteral("session_handle_token"), sessionToken}};
-
-    const quint64 gen = m_generation;
-    const QPointer<PortalScreenCast> self(this);
-    auto* watcher = new QDBusPendingCallWatcher(bus.asyncCall(msg), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, self, gen](QDBusPendingCallWatcher* w) {
-        w->deleteLater();
-        if (!self || gen != m_generation || m_stage != Stage::CreateSession) return;
-        if (w->isError()) {
-            stop();
-            emit failed(QStringLiteral("portal_create_session_failed"));
-            return;
-        }
-        QDBusPendingReply<QDBusObjectPath> reply = *w;
-        if (reply.isValid() && !reply.value().path().isEmpty() && reply.value().path() != m_requestPath) {
-            bindPortalRequest(reply.value().path());
-        }
-    });
+    const QVariantMap options{{QStringLiteral("handle_token"), token},
+                              {QStringLiteral("session_handle_token"), sessionToken}};
+    requestPortal(Stage::CreateSession, QStringLiteral("CreateSession"), token, {QVariant(options)},
+                  QStringLiteral("portal_create_session_failed"));
 }
 
 void PortalScreenCast::callSelectSources() {
-    QDBusConnection bus = QDBusConnection::sessionBus();
     const QString token = QStringLiteral("zalos_sc_sel_%1_%2").arg(QDateTime::currentMSecsSinceEpoch()).arg(m_generation.load());
-    m_stage = Stage::SelectSources;
-    bindPortalRequest(QStringLiteral("/org/freedesktop/portal/desktop/request/%1/%2")
-                          .arg(portalSenderName(bus), token));
-
-    QDBusMessage msg = QDBusMessage::createMethodCall(
-        QStringLiteral("org.freedesktop.portal.Desktop"),
-        QStringLiteral("/org/freedesktop/portal/desktop"),
-        QStringLiteral("org.freedesktop.portal.ScreenCast"),
-        QStringLiteral("SelectSources"));
-    msg << QDBusObjectPath(m_sessionHandle)
-        << QVariantMap{{QStringLiteral("handle_token"), token},
-                       {QStringLiteral("types"), quint32(3)},
-                       {QStringLiteral("multiple"), false},
-                       {QStringLiteral("cursor_mode"), quint32(2)}};
-
-    const quint64 gen = m_generation;
-    const QPointer<PortalScreenCast> self(this);
-    auto* watcher = new QDBusPendingCallWatcher(bus.asyncCall(msg), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, self, gen](QDBusPendingCallWatcher* w) {
-        w->deleteLater();
-        if (!self || gen != m_generation || m_stage != Stage::SelectSources) return;
-        if (w->isError()) {
-            stop();
-            emit failed(QStringLiteral("portal_select_sources_failed"));
-            return;
-        }
-        QDBusPendingReply<QDBusObjectPath> reply = *w;
-        if (reply.isValid() && !reply.value().path().isEmpty() && reply.value().path() != m_requestPath) {
-            bindPortalRequest(reply.value().path());
-        }
-    });
+    const QVariantMap options{{QStringLiteral("handle_token"), token},
+                              {QStringLiteral("types"), quint32(3)},
+                              {QStringLiteral("multiple"), false},
+                              {QStringLiteral("cursor_mode"), quint32(2)}};
+    requestPortal(Stage::SelectSources, QStringLiteral("SelectSources"), token,
+                  {QVariant::fromValue(QDBusObjectPath(m_sessionHandle)), QVariant(options)},
+                  QStringLiteral("portal_select_sources_failed"));
 }
 
 void PortalScreenCast::callStart() {
-    QDBusConnection bus = QDBusConnection::sessionBus();
     const QString token = QStringLiteral("zalos_sc_start_%1_%2").arg(QDateTime::currentMSecsSinceEpoch()).arg(m_generation.load());
-    m_stage = Stage::Start;
-    bindPortalRequest(QStringLiteral("/org/freedesktop/portal/desktop/request/%1/%2")
-                          .arg(portalSenderName(bus), token));
-
-    QDBusMessage msg = QDBusMessage::createMethodCall(
-        QStringLiteral("org.freedesktop.portal.Desktop"),
-        QStringLiteral("/org/freedesktop/portal/desktop"),
-        QStringLiteral("org.freedesktop.portal.ScreenCast"),
-        QStringLiteral("Start"));
-    msg << QDBusObjectPath(m_sessionHandle) << QString()
-        << QVariantMap{{QStringLiteral("handle_token"), token}};
-
-    const quint64 gen = m_generation;
-    const QPointer<PortalScreenCast> self(this);
-    auto* watcher = new QDBusPendingCallWatcher(bus.asyncCall(msg), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, self, gen](QDBusPendingCallWatcher* w) {
-        w->deleteLater();
-        if (!self || gen != m_generation || m_stage != Stage::Start) return;
-        if (w->isError()) {
-            stop();
-            emit failed(QStringLiteral("portal_start_failed"));
-            return;
-        }
-        QDBusPendingReply<QDBusObjectPath> reply = *w;
-        if (reply.isValid() && !reply.value().path().isEmpty() && reply.value().path() != m_requestPath) {
-            bindPortalRequest(reply.value().path());
-        }
-    });
+    const QVariantMap options{{QStringLiteral("handle_token"), token}};
+    requestPortal(Stage::Start, QStringLiteral("Start"), token,
+                  {QVariant::fromValue(QDBusObjectPath(m_sessionHandle)), QVariant(QString()), QVariant(options)},
+                  QStringLiteral("portal_start_failed"));
 }
 
 void PortalScreenCast::onPortalResponse(uint response, const QVariantMap& results) {

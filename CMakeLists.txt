@@ -695,6 +695,8 @@ set(ZALOS_APP_SOURCES
     src/core/platform/theme_color_math.h
     src/core/platform/theme_color_math.cpp
     src/core/platform/theme_fonts.cpp
+    src/core/platform/theme_system_p.h
+    src/core/platform/theme_system.cpp
     src/core/platform/text_utils.cpp
     src/core/platform/popup_placement.cpp
     src/core/platform/lazy_popup.h

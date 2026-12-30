@@ -6,6 +6,7 @@
 #include <QImage>
 #include <QObject>
 #include <QString>
+#include <QVariantList>
 #include <QVariantMap>
 
 #include <atomic>
@@ -69,6 +70,8 @@ private:
         Streaming
     };
 
+    void requestPortal(Stage stage, const QString& method, const QString& token,
+                       const QVariantList& arguments, const QString& errorCode);
     void callCreateSession();
     void callSelectSources();
     void callStart();
