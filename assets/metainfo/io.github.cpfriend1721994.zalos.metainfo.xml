@@ -41,6 +41,12 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.8.2" date="2026-12-30">
+      <description>
+        <p>Scrolling the chat and the chat list with the mouse wheel moves the same distance for every notch and stops almost as soon as you do.</p>
+        <p>Touchpad scrolling glides to a stop after you lift your fingers on Wayland.</p>
+      </description>
+    </release>
     <release version="1.8.1" date="2026-12-29">
       <description>
         <p>Signing in with the QR code works again: Zalos no longer stays on the confirmation screen after you confirm on your phone.</p>

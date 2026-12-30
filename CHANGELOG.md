@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.8.2] - 2026-12-30
+
+### Changed
+
+- **Smoother Scrolling With the Mouse Wheel:** in the chat and the chat list, every notch of the wheel now moves the same distance, however fast or slowly you turn it. Before, turning it at a steady pace moved less per notch, and the list kept gliding for up to half a second after a fast spin. It now stops almost as soon as you do (#109).
+- **Touchpad Scrolling Glides:** on Wayland, the chat and the chat list now keep moving for a moment after you lift your fingers, and stop when you scroll again or click.
+
 ## [1.8.1] - 2026-12-29
 
 ### Added

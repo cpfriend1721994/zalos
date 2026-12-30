@@ -2,7 +2,7 @@
 
 pkgs.stdenv.mkDerivation rec {
   pname = "zalos";
-  version = "1.8.1";
+  version = "1.8.2";
 
   src = pkgs.lib.cleanSourceWith {
     src = pkgs.lib.fileset.toSource {
