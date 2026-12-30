@@ -16,6 +16,8 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonObject>
+#include <QMimeDatabase>
+#include <QMimeType>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QPointer>
@@ -23,6 +25,7 @@
 #include <QStandardPaths>
 #include <QTimer>
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <utility>
@@ -271,7 +274,22 @@ bool LinkOpener::isRiskyToOpen(const QString& path) {
         QStringLiteral("run"), QStringLiteral("bin"), QStringLiteral("appimage"), QStringLiteral("py"), QStringLiteral("pl"),
         QStringLiteral("ps1"), QStringLiteral("vbs"), QStringLiteral("lnk"), QStringLiteral("flatpakref"),
         QStringLiteral("flatpakrepo")};
-    return kRisky.contains(QFileInfo(path).suffix().toLower());
+    const QFileInfo info(path);
+    if (kRisky.contains(info.suffix().toLower())) return true;
+    if (!info.isFile()) return false;
+    const QMimeDatabase types;
+    const QMimeType content = types.mimeTypeForFile(info, QMimeDatabase::MatchContent);
+    if (content.inherits(QStringLiteral("text/plain")) && !types.mimeTypesForFileName(info.fileName()).isEmpty()) return false;
+    static const QStringList kRunnable{
+        QStringLiteral("application/x-executable"), QStringLiteral("application/x-pie-executable"),
+        QStringLiteral("application/x-sharedlib"), QStringLiteral("application/x-object"),
+        QStringLiteral("application/vnd.appimage"), QStringLiteral("application/x-iso9660-appimage"),
+        QStringLiteral("application/x-ms-dos-executable"), QStringLiteral("application/x-msdownload"),
+        QStringLiteral("application/vnd.microsoft.portable-executable"), QStringLiteral("application/x-dosexec"),
+        QStringLiteral("application/x-ms-shortcut"), QStringLiteral("application/x-desktop"),
+        QStringLiteral("application/x-shellscript"), QStringLiteral("application/x-perl"),
+        QStringLiteral("text/x-python"), QStringLiteral("text/x-python3")};
+    return std::any_of(kRunnable.cbegin(), kRunnable.cend(), [&content](const QString& name) { return content.inherits(name); });
 }
 
 bool LinkOpener::openLocalFile(const QString& path) {

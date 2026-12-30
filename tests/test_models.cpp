@@ -11,6 +11,7 @@
 #include "models/message_merge.h"
 #include "models/contact_model.h"
 #include "base/dense_hash.h"
+#include "base/repeat_gate.h"
 #include "base/text_fold.h"
 #include "models/encrypted_payload.h"
 #include "models/emoji_catalog.h"
@@ -3705,6 +3706,18 @@ private slots:
         QCOMPARE(filter.count(), 1);
         filter.setSearchQuery(QStringLiteral("nonexistent"));
         QCOMPARE(filter.count(), 0);
+    }
+
+    void testRepeatGateStaysQuietUntilThePause()
+    {
+        RepeatGate gate(10000);
+        QVERIFY(gate.pass(QStringLiteral("a"), 1000));
+        QVERIFY(!gate.pass(QStringLiteral("a"), 2000));
+        QVERIFY(gate.pass(QStringLiteral("b"), 2000));
+        QVERIFY(!gate.pass(QStringLiteral("a"), 11500));
+        QVERIFY(!gate.pass(QStringLiteral("a"), 21499));
+        QCOMPARE(gate.size(), 1);
+        QVERIFY(gate.pass(QStringLiteral("a"), 31499));
     }
 };
 

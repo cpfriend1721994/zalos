@@ -269,6 +269,18 @@ std::optional<SignalRequest> groupRequest(int command, const QJsonObject& d) {
 }
 }
 
+bool placedByOwnAccount(const QString& act, const QJsonObject& data, const QString& ownUid) {
+    const auto idAt = [&data](QLatin1StringView key) {
+        const QString id = data.value(key).toVariant().toString();
+        return id == QLatin1String("0") ? QString() : id;
+    };
+    if (act == QLatin1String("request")) return !ownUid.isEmpty() && idAt(QLatin1StringView("uidN")) == ownUid;
+    if (act != QLatin1String("group_request")) return false;
+    const QString receiver = idAt(QLatin1StringView("receiverId"));
+    return !receiver.isEmpty()
+        && (receiver == idAt(QLatin1StringView("fromId")) || receiver == idAt(QLatin1StringView("hostCall")));
+}
+
 QJsonObject groupEndParams(const QJsonObject& d) {
     return picked(d, {"calleeId", "callId", "callType", "hostCall", "data", "partners", "groupId"});
 }

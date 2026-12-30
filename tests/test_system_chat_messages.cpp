@@ -1,4 +1,5 @@
 #include "test_system_chat_support.h"
+#include "core/network/file_transfers.h"
 #include "core/platform/system_tray.h"
 #include "core/base/media_caption.h"
 #include "core/network/app_preferences.h"
@@ -238,6 +239,52 @@ private slots:
         QTRY_VERIFY(rowOf(QStringLiteral("99809")) == nullptr);
         QTRY_COMPARE(client.messageModel()->rowCount(), before);
         QVERIFY(client.messageModel()->message(QStringLiteral("u-parts"), QStringLiteral("99809")).id.isEmpty());
+
+        const auto uploadRow = [&](const QString& id, const QString& type, const QString& text, const QString& media) {
+            MessageItem upload;
+            upload.id = id;
+            upload.cliMsgId = id;
+            upload.ts = now + id.toLongLong();
+            upload.messageType = type;
+            upload.text = text;
+            upload.mediaUrl = media;
+            upload.isMine = true;
+            upload.senderId = QStringLiteral("u-me");
+            upload.status = QStringLiteral("sending");
+            return upload;
+        };
+        client.messageModel()->mergeMessages(QStringLiteral("u-parts"), {
+            uploadRow(QStringLiteral("99810"), QStringLiteral("file"), QStringLiteral("fixture.zip"), QString()),
+            uploadRow(QStringLiteral("99811"), QStringLiteral("image"), QString(), QStringLiteral("https://example.invalid/upload.jpg"))});
+        const QString fileId = QStringLiteral("99810");
+        const QString photoId = QStringLiteral("99811");
+        QStringList cancelled;
+        for (const QString& id : {fileId, photoId})
+            client.files()->beginUpload(id, [&cancelled, id]() { cancelled.append(id); });
+        client.files()->setUploadProgress(photoId, 0.42);
+        client.files()->setUploadProgress(fileId, 0.42);
+        const auto pressAt = [&](QQuickItem* item, bool rightEdge) {
+            TestSupport::waitForUiSettled(window, 300);
+            const QRectF box = item->mapRectToScene(item->boundingRect());
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                              QPointF(rightEdge ? box.right() - 6 : box.center().x(), box.center().y()).toPoint());
+        };
+        QTRY_VERIFY(rowOf(photoId) != nullptr && rowOf(fileId) != nullptr);
+        QTRY_VERIFY(rowOf(photoId)->property("uploading").toBool());
+        QVERIFY(rowOf(fileId)->property("uploading").toBool());
+        QVERIFY(!rowOf(fileId)->property("cancelShown").toBool());
+        QQuickItem* photoCancel = nullptr;
+        QTRY_VERIFY((photoCancel = shown(rowOf(photoId), QStringLiteral("resendStatus"))) != nullptr);
+        QVERIFY(photoCancel->property("text").toString().contains(QStringLiteral("42%")));
+        pressAt(photoCancel, true);
+        QTRY_COMPARE(cancelled, QStringList{photoId});
+        QVERIFY(shown(rowOf(fileId), QStringLiteral("fileProgressBar")) != nullptr);
+        QQuickItem* fileCancel = shown(rowOf(fileId), QStringLiteral("fileDownloadButton"));
+        QVERIFY(fileCancel != nullptr);
+        pressAt(fileCancel, false);
+        QTRY_COMPARE(cancelled.size(), 2);
+        client.files()->endUpload(fileId);
+        QTRY_VERIFY(shown(rowOf(fileId), QStringLiteral("fileProgressBar")) == nullptr);
     }
 
     void testGroupSenderNamesResolveAtDisplayTime() {

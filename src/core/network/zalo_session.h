@@ -57,6 +57,9 @@ public:
     static QString defaultUserAgent();
 
     using Callback = std::function<void(bool ok, const QJsonValue& data, const QString& error, int errorCode)>;
+    using UploadProgress = std::function<void(double ratio)>;
+    static constexpr int kMaxParallelChunks = 4;
+    static inline const QString kUploadCancelled = QStringLiteral("upload_cancelled");
     void fetchGifs(const QString& keyword, int offset, Callback cb);
 
     explicit ZaloSession(QNetworkAccessManager* nam, SessionCookieJar* jar, QObject* parent = nullptr);
@@ -127,7 +130,8 @@ public:
 
     void sendAttachment(const QString& threadId, bool isGroup, const QString& filePath, const QString& caption,
                         Callback cb, const QString& sendClientId = QString(), qint64 ttl = 0,
-                        const QJsonObject& photoExtras = {});
+                        const QJsonObject& photoExtras = {}, UploadProgress progress = {});
+    bool cancelUpload(const QString& clientId);
     void sendGif(const QString& threadId, bool isGroup, const QString& filePath, const QString& fileName,
                  int width, int height, const QString& caption, Callback cb,
                  const QString& sendClientId = QString(), qint64 ttl = 0);
@@ -508,7 +512,13 @@ private:
     void uploadChunks(const QString& threadId, bool isGroup, const QString& filePath, const QString& fileName,
                       UploadKind kind, int width, int height, const QString& caption, Callback cb,
                       const QString& sendClientId = QString(), qint64 ttl = 0,
-                      const QJsonObject& photoExtras = {});
+                      const QJsonObject& photoExtras = {}, UploadProgress progress = {});
+    struct UploadJob;
+    void pumpUpload(const std::shared_ptr<UploadJob>& job);
+    void readUploadChunk(const std::shared_ptr<UploadJob>& job, int index);
+    void postUploadChunk(const std::shared_ptr<UploadJob>& job, int index, const QByteArray& chunk);
+    void releaseUploadChunk(const std::shared_ptr<UploadJob>& job);
+    void failUpload(const std::shared_ptr<UploadJob>& job, const QString& error, int code);
     int sharefileSetting(const char* key, int fallback) const;
 
     QNetworkAccessManager* m_nam{nullptr};
@@ -556,6 +566,8 @@ private:
     QHash<QString, int> m_preferredHost;
     QHash<QString, std::function<void(const QJsonObject& fileData)>> m_uploadWaiters;
     QHash<QString, QJsonObject> m_earlyFileDone;
+    QList<std::shared_ptr<UploadJob>> m_uploadJobs;
+    int m_chunksInFlight{0};
     void restoreQueueCursors();
     void saveQueueCursors();
     void flushQueueCursors();

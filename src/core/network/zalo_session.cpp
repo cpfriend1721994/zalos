@@ -800,7 +800,7 @@ int ZaloSession::sharefileSetting(const char* key, int fallback) const {
 
 void ZaloSession::sendAttachment(const QString& threadId, bool isGroup, const QString& filePath,
                                  const QString& caption, Callback cb, const QString& sendClientId, qint64 ttl,
-                                 const QJsonObject& photoExtras) {
+                                 const QJsonObject& photoExtras, UploadProgress progress) {
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly)) {
         cb(false, {}, QStringLiteral("file_unreadable"), -1);
@@ -832,7 +832,7 @@ void ZaloSession::sendAttachment(const QString& threadId, bool isGroup, const QS
     }
     const UploadKind kind = isImage ? UploadKind::Photo : (isVideo ? UploadKind::Video : UploadKind::File);
     uploadChunks(threadId, isGroup, filePath, info.fileName(), kind,
-                 size.width(), size.height(), caption, cb, sendClientId, ttl, photoExtras);
+                 size.width(), size.height(), caption, cb, sendClientId, ttl, photoExtras, std::move(progress));
 }
 
 ZaloSession::GifUpload ZaloSession::prepareGifUpload(const QString& filePath) {
@@ -1003,18 +1003,54 @@ void ZaloSession::sendVoice(const QString& threadId, bool isGroup, const QString
                  clientId, ttl);
 }
 
+struct ZaloSession::UploadJob {
+    QString clientId;
+    QString url;
+    QString threadType;
+    QString fileName;
+    QJsonObject params;
+    std::unique_ptr<QFile> source;
+    QCryptographicHash md5{QCryptographicHash::Md5};
+    bool hashed{false};
+    bool over{false};
+    bool reading{false};
+    int chunkSize{0};
+    int totalChunk{0};
+    int nextChunk{0};
+    int inFlight{0};
+    int shownPercent{-1};
+    qint64 totalSize{0};
+    qint64 sentSize{0};
+    quint64 gen{0};
+    QHash<QNetworkReply*, qint64> sending;
+    UploadProgress progress;
+    Callback failed;
+    std::function<void(const QJsonObject& res, const QString& checksum)> uploaded;
+
+    void report() {
+        if (!progress || over) return;
+        qint64 sent = sentSize;
+        for (const qint64 part : std::as_const(sending)) sent += part;
+        const int percent = int(qBound(qint64(0), sent * 100 / totalSize, qint64(99)));
+        if (percent <= shownPercent) return;
+        shownPercent = percent;
+        progress(percent / 100.0);
+    }
+};
+
 void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QString& filePath,
                                const QString& fileName, UploadKind kind, int width, int height, const QString& caption,
                                Callback cb, const QString& sendClientId, qint64 ttl,
-                               const QJsonObject& photoExtras) {
+                               const QJsonObject& photoExtras, UploadProgress progress) {
     const bool isProduct = kind == UploadKind::ProductPhoto;
     const bool isImage = kind == UploadKind::Photo || isProduct;
-    auto source = std::make_shared<QFile>(filePath);
-    if (!source->open(QIODevice::ReadOnly) || source->size() <= 0) {
+    auto job = std::make_shared<UploadJob>();
+    job->source = std::make_unique<QFile>(filePath);
+    if (!job->source->open(QIODevice::ReadOnly) || job->source->size() <= 0) {
         cb(false, {}, QStringLiteral("file_unreadable"), -1);
         return;
     }
-    const qint64 totalSize = source->size();
+    const qint64 totalSize = job->source->size();
     const int chunkSize = qMax(65536, sharefileSetting("chunk_size_file", 3145728));
     const int totalChunk = int((totalSize + chunkSize - 1) / chunkSize);
     const qint64 clientId = sendClientId.isEmpty() ? QDateTime::currentMSecsSinceEpoch() : sendClientId.toLongLong();
@@ -1049,226 +1085,283 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
     if (kind == UploadKind::Voice) baseParams["fileType"] = fileName.endsWith(".amr") ? "amr" : "aac";
 
     const quint64 gen = m_sessionGen;
-    auto md5 = std::make_shared<QCryptographicHash>(QCryptographicHash::Md5);
-    auto hashedChunk = std::make_shared<int>(0);
-    auto uploadOne = std::make_shared<std::function<void(int)>>();
-    const std::weak_ptr<std::function<void(int)>> weakUpload = uploadOne;
-    QPointer<ZaloSession> self(this);
-    *uploadOne = [=, this](int index) {
-        if (gen != m_sessionGen) {
-            cb(false, {}, QStringLiteral("not_logged_in"), -1);
+    job->clientId = sendClientId;
+    job->url = uploadUrl;
+    if (!isProduct) job->threadType = isGroup ? QStringLiteral("11") : QStringLiteral("2");
+    job->fileName = fileName;
+    job->params = baseParams;
+    job->hashed = !isImage;
+    job->chunkSize = chunkSize;
+    job->totalChunk = totalChunk;
+    job->totalSize = totalSize;
+    job->gen = gen;
+    job->progress = std::move(progress);
+    job->failed = cb;
+    job->uploaded = [this, gen, cb, isProduct, isImage, kind, clientId, sendClientId, caption, width, height, totalSize,
+                     ttl, photoExtras, isGroup, threadId, fileName](const QJsonObject& res, const QString& checksum) {
+        if (isProduct) {
+            if (res.value("normalUrl").toString().isEmpty() && res.value("hdUrl").toString().isEmpty()) {
+                cb(false, {}, QStringLiteral("upload_rejected"), -1);
+                return;
+            }
+            cb(true, res, {}, 0);
             return;
         }
-        const auto keep = weakUpload.lock();
-        if (!keep) return;
-        QThreadPool::globalInstance()->start([=, this]() {
-            QByteArray chunk;
-            if (source->seek(qint64(index) * chunkSize)) chunk = source->read(chunkSize);
-            if (!chunk.isEmpty() && !isImage && *hashedChunk == index) {
-                md5->addData(chunk);
-                ++(*hashedChunk);
+        if (isImage) {
+            QJsonObject send{
+                {"photoId", res.value("photoId")},
+                {"clientId", QString::number(clientId)},
+                {"desc", caption},
+                {"width", width},
+                {"height", height},
+                {"rawUrl", res.value("normalUrl")},
+                {"hdUrl", res.value("hdUrl")},
+                {"thumbUrl", res.value("thumbUrl")},
+                {"hdSize", QString::number(totalSize)},
+                {"zsource", -1},
+                {"ttl", ttl},
+                {"jcp", "{\"convertible\":\"jxl\"}"},
+            };
+            for (auto it = photoExtras.constBegin(); it != photoExtras.constEnd(); ++it)
+                send.insert(it.key(), it.value());
+            if (isGroup) {
+                send["grid"] = threadId;
+                send["oriUrl"] = res.value("normalUrl");
+            } else {
+                send["toid"] = threadId;
+                send["normalUrl"] = res.value("normalUrl");
             }
-            QObject* app = QCoreApplication::instance();
-            if (!app) return;
-            QMetaObject::invokeMethod(
-                app,
-                [=, this]() {
-                    if (!self) return;
-                    if (gen != self->m_sessionGen) {
-                        cb(false, {}, QStringLiteral("not_logged_in"), -1);
-                        return;
-                    }
-                    if (chunk.isEmpty()) {
-                        cb(false, {}, QStringLiteral("file_unreadable"), -1);
-                        return;
-                    }
-                    QJsonObject params = baseParams;
-                    params["chunkId"] = index + 1;
-                    const QString encrypted = ZaloCrypto::encodeAES(QByteArrayView(m_secretKeyBytes), compactJson(params).toUtf8());
-                    QList<QPair<QString, QString>> query;
-                    if (!isProduct) query.append(qMakePair(QStringLiteral("type"), QString(isGroup ? "11" : "2")));
-                    query.append(qMakePair(QStringLiteral("params"), encrypted));
-                    QNetworkRequest req(makeUrl(uploadUrl, query));
-                    applyHeaders(req, false);
-                    req.setHeader(QNetworkRequest::ContentTypeHeader, QVariant());
-
-                    auto* multi = new QHttpMultiPart(QHttpMultiPart::FormDataType);
-                    QHttpPart part;
-                    part.setHeader(QNetworkRequest::ContentTypeHeader, "application/octet-stream");
-                    part.setHeader(QNetworkRequest::ContentDispositionHeader,
-                                   QStringLiteral("form-data; name=\"chunkContent\"; filename=\"%1\"")
-                                       .arg(sanitizeUploadFilename(fileName)));
-                    part.setBody(chunk);
-                    multi->append(part);
-
-                    QNetworkReply* reply = m_nam->post(req, multi);
-                    multi->setParent(reply);
-                    connect(reply, &QNetworkReply::finished, this,
-                            [this, reply, gen, cb, index, totalChunk, keep, source, md5, isProduct, isImage, kind,
-                             clientId, sendClientId, caption, width, height, totalSize, ttl, photoExtras, isGroup,
-                             threadId, fileName]() {
-                        if (gen != m_sessionGen) {
-                            reply->deleteLater();
-                            cb(false, {}, QStringLiteral("not_logged_in"), -1);
-                            return;
-                        }
-                        handleApiReply(reply,
-                                       [this, gen, cb, index, totalChunk, keep, source, md5, isProduct, isImage, kind,
-                                        clientId, sendClientId, caption, width, height, totalSize, ttl, photoExtras,
-                                        isGroup, threadId, fileName](bool ok, const QJsonValue& data,
-                                                                     const QString& error, int code) {
-                            if (gen != m_sessionGen) {
-                                cb(false, {}, QStringLiteral("not_logged_in"), -1);
-                                return;
-                            }
-                            if (!ok) {
-                                cb(false, {}, error, code);
-                                return;
-                            }
-                            if (index + 1 < totalChunk) {
-                                (*keep)(index + 1);
-                                return;
-                            }
-                            const QJsonObject res = data.toObject();
-                            if (isProduct) {
-                                source->close();
-                                if (res.value("normalUrl").toString().isEmpty() && res.value("hdUrl").toString().isEmpty()) {
-                                    cb(false, {}, QStringLiteral("upload_rejected"), -1);
-                                    return;
-                                }
-                                cb(true, res, {}, 0);
-                                return;
-                            }
-                            if (isImage) {
-                                QJsonObject send{
-                                    {"photoId", res.value("photoId")},
-                                    {"clientId", QString::number(clientId)},
-                                    {"desc", caption},
-                                    {"width", width},
-                                    {"height", height},
-                                    {"rawUrl", res.value("normalUrl")},
-                                    {"hdUrl", res.value("hdUrl")},
-                                    {"thumbUrl", res.value("thumbUrl")},
-                                    {"hdSize", QString::number(totalSize)},
-                                    {"zsource", -1},
-                                    {"ttl", ttl},
-                                    {"jcp", "{\"convertible\":\"jxl\"}"},
-                                };
-                                for (auto it = photoExtras.constBegin(); it != photoExtras.constEnd(); ++it)
-                                    send.insert(it.key(), it.value());
-                                if (isGroup) {
-                                    send["grid"] = threadId;
-                                    send["oriUrl"] = res.value("normalUrl");
-                                } else {
-                                    send["toid"] = threadId;
-                                    send["normalUrl"] = res.value("normalUrl");
-                                }
-                                const QString cdnUrl = res.value("normalUrl").toString().isEmpty()
-                                                           ? res.value("hdUrl").toString()
-                                                           : res.value("normalUrl").toString();
-                                apiPost("file", QString("/api/%1/photo_original/send?").arg(isGroup ? "group" : "message"),
-                                        send, [cb, cdnUrl](bool ok, const QJsonValue& data, const QString& error, int errorCode) {
-                                            QJsonObject out = data.toObject();
-                                            if (ok && !cdnUrl.isEmpty()) out["cdnUrl"] = cdnUrl;
-                                            cb(ok, out, error, errorCode);
-                                        }, {{"nretry", "0"}});
-                                return;
-                            }
-                            const QString fileId = res.value("fileId").toVariant().toString();
-                            if (fileId.isEmpty() || fileId == "-1") {
-                                cb(false, {}, QStringLiteral("upload_rejected"), -1);
-                                return;
-                            }
-                            const QString checksum = QString::fromLatin1(md5->result().toHex());
-                            source->close();
-                            auto awaitFileDone = [this, cb, gen](const QString& fid, std::function<void(const QJsonObject&)> onDone) {
-                    if (gen != m_sessionGen) {
-                        cb(false, {}, QStringLiteral("not_logged_in"), -1);
-                        return;
-                    }
-                    const auto early = m_earlyFileDone.constFind(fid);
-                    if (early != m_earlyFileDone.constEnd()) {
-                        const QJsonObject data = early.value();
-                        m_earlyFileDone.erase(early);
-                        onDone(data);
-                        return;
-                    }
-                    m_uploadWaiters.insert(fid, std::move(onDone));
-                    QTimer::singleShot(120000, this, [this, fid, cb, gen]() {
-                        if (m_uploadWaiters.remove(fid) > 0) {
-                            cb(false, {}, gen == m_sessionGen ? QStringLiteral("upload_timeout") : QStringLiteral("not_logged_in"), -1);
-                        }
-                    });
-                };
-                if (kind == UploadKind::Voice) {
-                    awaitFileDone(fileId, [this, gen, cb, totalSize, ttl, sendClientId, isGroup, threadId](const QJsonObject& fileData) {
-                        if (gen != m_sessionGen) {
-                            cb(false, {}, QStringLiteral("not_logged_in"), -1);
-                            return;
-                        }
-                        const QString aac = fileData.value("aac").toString();
-                        const QString amr = fileData.value("amr").toString();
-                        const QString voiceUrl = !amr.isEmpty() ? amr : !aac.isEmpty() ? aac
-                                                                     : fileData.value("url").toString();
-                        if (voiceUrl.isEmpty()) {
-                            cb(false, {}, QStringLiteral("upload_rejected"), -1);
-                            return;
-                        }
-                        const QJsonObject info{{"voiceUrl", voiceUrl},
-                                               {"m4aUrl", !aac.isEmpty() ? aac : voiceUrl},
-                                               {"fileSize", totalSize}};
-                        QJsonObject send{
-                            {"ttl", ttl},
-                            {"zsource", -1},
-                            {"msgType", 3},
-                            {"clientId", sendClientId.isEmpty() ? QString::number(QDateTime::currentMSecsSinceEpoch())
-                                                                : sendClientId},
-                            {"msgInfo", compactJson(info)},
-                            {"imei", m_imei},
-                        };
-                        if (isGroup) {
-                            send["grid"] = threadId;
-                            send["visibility"] = 0;
-                        } else {
-                            send["toId"] = threadId;
-                        }
-                        apiPost("file", QString("/api/%1/forward?").arg(isGroup ? "group" : "message"),
-                                send, cb, {{"nretry", "0"}});
-                    });
+            const QString cdnUrl = res.value("normalUrl").toString().isEmpty()
+                                       ? res.value("hdUrl").toString()
+                                       : res.value("normalUrl").toString();
+            apiPost("file", QString("/api/%1/photo_original/send?").arg(isGroup ? "group" : "message"),
+                    send, [cb, cdnUrl](bool ok, const QJsonValue& data, const QString& error, int errorCode) {
+                        QJsonObject out = data.toObject();
+                        if (ok && !cdnUrl.isEmpty()) out["cdnUrl"] = cdnUrl;
+                        cb(ok, out, error, errorCode);
+                    }, {{"nretry", "0"}});
+            return;
+        }
+        const QString fileId = res.value("fileId").toVariant().toString();
+        if (fileId.isEmpty() || fileId == "-1") {
+            cb(false, {}, QStringLiteral("upload_rejected"), -1);
+            return;
+        }
+        auto awaitFileDone = [this, cb, gen](const QString& fid, std::function<void(const QJsonObject&)> onDone) {
+            if (gen != m_sessionGen) {
+                cb(false, {}, QStringLiteral("not_logged_in"), -1);
+                return;
+            }
+            const auto early = m_earlyFileDone.constFind(fid);
+            if (early != m_earlyFileDone.constEnd()) {
+                const QJsonObject data = early.value();
+                m_earlyFileDone.erase(early);
+                onDone(data);
+                return;
+            }
+            m_uploadWaiters.insert(fid, std::move(onDone));
+            QTimer::singleShot(120000, this, [this, fid, cb, gen]() {
+                if (m_uploadWaiters.remove(fid) > 0) {
+                    cb(false, {}, gen == m_sessionGen ? QStringLiteral("upload_timeout") : QStringLiteral("not_logged_in"), -1);
+                }
+            });
+        };
+        if (kind == UploadKind::Voice) {
+            awaitFileDone(fileId, [this, gen, cb, totalSize, ttl, sendClientId, isGroup, threadId](const QJsonObject& fileData) {
+                if (gen != m_sessionGen) {
+                    cb(false, {}, QStringLiteral("not_logged_in"), -1);
                     return;
                 }
-                awaitFileDone(fileId, [this, gen, cb, fileId, checksum, fileName, totalSize, res, ttl, isGroup, threadId](const QJsonObject& fileData) {
-                    if (gen != m_sessionGen) {
-                        cb(false, {}, QStringLiteral("not_logged_in"), -1);
-                        return;
-                    }
-                    const QString fileUrl = fileData.value("url").toString();
-                    QJsonObject send{
-                        {"fileId", fileId},
-                        {"checksum", checksum},
-                        {"checksumSha", ""},
-                        {"extention", QFileInfo(fileName).suffix()},
-                        {"totalSize", totalSize},
-                        {"fileName", fileName},
-                        {"clientId", res.value("clientFileId")},
-                        {"fType", 1},
-                        {"fileCount", 0},
-                        {"fdata", "{}"},
-                        {"fileUrl", fileUrl},
-                        {"zsource", -1},
-                        {"ttl", ttl},
-                    };
-                    send[isGroup ? "grid" : "toid"] = threadId;
-                    apiPost("file", QString("/api/%1/asyncfile/msg?").arg(isGroup ? "group" : "message"),
-                            send, cb, {{"nretry", "0"}});
-                        });
-                    });
-                });
-            },
-            Qt::QueuedConnection);
+                const QString aac = fileData.value("aac").toString();
+                const QString amr = fileData.value("amr").toString();
+                const QString voiceUrl = !amr.isEmpty() ? amr : !aac.isEmpty() ? aac
+                                                             : fileData.value("url").toString();
+                if (voiceUrl.isEmpty()) {
+                    cb(false, {}, QStringLiteral("upload_rejected"), -1);
+                    return;
+                }
+                const QJsonObject info{{"voiceUrl", voiceUrl},
+                                       {"m4aUrl", !aac.isEmpty() ? aac : voiceUrl},
+                                       {"fileSize", totalSize}};
+                QJsonObject send{
+                    {"ttl", ttl},
+                    {"zsource", -1},
+                    {"msgType", 3},
+                    {"clientId", sendClientId.isEmpty() ? QString::number(QDateTime::currentMSecsSinceEpoch())
+                                                        : sendClientId},
+                    {"msgInfo", compactJson(info)},
+                    {"imei", m_imei},
+                };
+                if (isGroup) {
+                    send["grid"] = threadId;
+                    send["visibility"] = 0;
+                } else {
+                    send["toId"] = threadId;
+                }
+                apiPost("file", QString("/api/%1/forward?").arg(isGroup ? "group" : "message"),
+                        send, cb, {{"nretry", "0"}});
+            });
+            return;
+        }
+        awaitFileDone(fileId, [this, gen, cb, fileId, checksum, fileName, totalSize, res, ttl, isGroup, threadId](const QJsonObject& fileData) {
+            if (gen != m_sessionGen) {
+                cb(false, {}, QStringLiteral("not_logged_in"), -1);
+                return;
+            }
+            const QString fileUrl = fileData.value("url").toString();
+            QJsonObject send{
+                {"fileId", fileId},
+                {"checksum", checksum},
+                {"checksumSha", ""},
+                {"extention", QFileInfo(fileName).suffix()},
+                {"totalSize", totalSize},
+                {"fileName", fileName},
+                {"clientId", res.value("clientFileId")},
+                {"fType", 1},
+                {"fileCount", 0},
+                {"fdata", "{}"},
+                {"fileUrl", fileUrl},
+                {"zsource", -1},
+                {"ttl", ttl},
+            };
+            send[isGroup ? "grid" : "toid"] = threadId;
+            apiPost("file", QString("/api/%1/asyncfile/msg?").arg(isGroup ? "group" : "message"),
+                    send, cb, {{"nretry", "0"}});
         });
     };
-    (*uploadOne)(0);
+    m_uploadJobs.append(job);
+    pumpUpload(job);
+}
+
+void ZaloSession::pumpUpload(const std::shared_ptr<UploadJob>& job) {
+    while (!job->over && job->nextChunk < job->totalChunk) {
+        const bool last = job->nextChunk + 1 == job->totalChunk;
+        if (job->inFlight > 0 && (last || job->reading || m_chunksInFlight >= kMaxParallelChunks)) return;
+        readUploadChunk(job, job->nextChunk++);
+    }
+}
+
+void ZaloSession::readUploadChunk(const std::shared_ptr<UploadJob>& job, int index) {
+    ++job->inFlight;
+    ++m_chunksInFlight;
+    job->reading = true;
+    QPointer<ZaloSession> self(this);
+    QThreadPool::globalInstance()->start([self, job, index]() {
+        QByteArray chunk;
+        if (job->source->seek(qint64(index) * job->chunkSize)) chunk = job->source->read(job->chunkSize);
+        if (job->hashed && !chunk.isEmpty()) job->md5.addData(chunk);
+        QObject* app = QCoreApplication::instance();
+        if (!app) return;
+        QMetaObject::invokeMethod(
+            app,
+            [self, job, index, chunk]() {
+                if (!self) return;
+                job->reading = false;
+                if (job->over || job->gen != self->m_sessionGen || chunk.isEmpty()) {
+                    self->releaseUploadChunk(job);
+                    self->failUpload(job, job->gen != self->m_sessionGen ? QStringLiteral("not_logged_in")
+                                                                         : QStringLiteral("file_unreadable"), -1);
+                    return;
+                }
+                self->postUploadChunk(job, index, chunk);
+                self->pumpUpload(job);
+            },
+            Qt::QueuedConnection);
+    });
+}
+
+void ZaloSession::postUploadChunk(const std::shared_ptr<UploadJob>& job, int index, const QByteArray& chunk) {
+    QJsonObject params = job->params;
+    params["chunkId"] = index + 1;
+    const QString encrypted = ZaloCrypto::encodeAES(QByteArrayView(m_secretKeyBytes), compactJson(params).toUtf8());
+    QList<QPair<QString, QString>> query;
+    if (!job->threadType.isEmpty()) query.append(qMakePair(QStringLiteral("type"), job->threadType));
+    query.append(qMakePair(QStringLiteral("params"), encrypted));
+    QNetworkRequest req(makeUrl(job->url, query));
+    applyHeaders(req, false);
+    req.setHeader(QNetworkRequest::ContentTypeHeader, QVariant());
+
+    auto* multi = new QHttpMultiPart(QHttpMultiPart::FormDataType);
+    QHttpPart part;
+    part.setHeader(QNetworkRequest::ContentTypeHeader, "application/octet-stream");
+    part.setHeader(QNetworkRequest::ContentDispositionHeader,
+                   QStringLiteral("form-data; name=\"chunkContent\"; filename=\"%1\"")
+                       .arg(sanitizeUploadFilename(job->fileName)));
+    part.setBody(chunk);
+    multi->append(part);
+
+    QNetworkReply* reply = m_nam->post(req, multi);
+    multi->setParent(reply);
+    const qint64 size = chunk.size();
+    job->sending.insert(reply, 0);
+    connect(reply, &QNetworkReply::uploadProgress, this, [job, reply, size](qint64 sent, qint64) {
+        const auto it = job->sending.find(reply);
+        if (it == job->sending.end()) return;
+        it.value() = qBound(it.value(), sent, size);
+        job->report();
+    });
+    connect(reply, &QNetworkReply::finished, this, [this, job, reply, index, size]() {
+        if (job->over || job->gen != m_sessionGen) {
+            reply->deleteLater();
+            job->sending.remove(reply);
+            releaseUploadChunk(job);
+            failUpload(job, QStringLiteral("not_logged_in"), -1);
+            return;
+        }
+        handleApiReply(reply, [this, job, reply, index, size](bool ok, const QJsonValue& data, const QString& error, int code) {
+            job->sending.remove(reply);
+            releaseUploadChunk(job);
+            if (job->over) return;
+            if (job->gen != m_sessionGen) {
+                failUpload(job, QStringLiteral("not_logged_in"), -1);
+                return;
+            }
+            if (!ok) {
+                failUpload(job, error, code);
+                return;
+            }
+            job->sentSize += size;
+            if (index + 1 < job->totalChunk) {
+                job->report();
+                pumpUpload(job);
+                return;
+            }
+            job->over = true;
+            m_uploadJobs.removeOne(job);
+            job->source->close();
+            if (job->progress) job->progress(1.0);
+            job->uploaded(data.toObject(), QString::fromLatin1(job->md5.result().toHex()));
+        });
+    });
+}
+
+void ZaloSession::releaseUploadChunk(const std::shared_ptr<UploadJob>& job) {
+    --job->inFlight;
+    --m_chunksInFlight;
+    const auto waiting = m_uploadJobs;
+    for (const std::shared_ptr<UploadJob>& other : waiting) {
+        if (other != job) pumpUpload(other);
+    }
+}
+
+void ZaloSession::failUpload(const std::shared_ptr<UploadJob>& job, const QString& error, int code) {
+    if (job->over) return;
+    job->over = true;
+    m_uploadJobs.removeOne(job);
+    const QList<QNetworkReply*> replies = job->sending.keys();
+    for (QNetworkReply* reply : replies) reply->abort();
+    job->failed(false, {}, error, code);
+}
+
+bool ZaloSession::cancelUpload(const QString& clientId) {
+    if (clientId.isEmpty()) return false;
+    const auto jobs = m_uploadJobs;
+    for (const std::shared_ptr<UploadJob>& job : jobs) {
+        if (job->clientId != clientId) continue;
+        failUpload(job, kUploadCancelled, 0);
+        return true;
+    }
+    return false;
 }
 
 namespace {

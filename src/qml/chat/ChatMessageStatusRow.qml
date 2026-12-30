@@ -10,14 +10,17 @@ MessageFooterItem {
     required property list<string> seenAvatars
     required property string statusLabel
     required property bool resendShown
+    required property bool cancelShown
+    readonly property bool actionShown: root.resendShown || root.cancelShown
 
     signal seenDetailsRequested(var uids)
     signal resendRequested()
+    signal cancelRequested()
 
-    statusDrawn: !root.resendShown
+    statusDrawn: !root.actionShown
 
     Loader {
-        active: root.timeHovered || root.seenCount > 0 || root.resendShown
+        active: root.timeHovered || root.seenCount > 0 || root.actionShown
         anchors.fill: root
         sourceComponent: Item {
             id: extras
@@ -131,16 +134,20 @@ MessageFooterItem {
             Loader {
                 x: root.statusX
                 y: Math.round((extras.height - height) / 2)
-                active: root.resendShown
+                active: root.actionShown
                 sourceComponent: Text {
                     objectName: "resendStatus"
                     textFormat: Text.StyledText
-                    text: root.statusLabel + " <a href=\"resend\">" + I18n.t("Gửi lại", "Resend") + "</a>"
+                    text: root.statusLabel + " <a href=\"action\">"
+                          + (root.resendShown ? I18n.t("Gửi lại", "Resend") : I18n.t("Hủy", "Cancel")) + "</a>"
                     linkColor: Theme.zaloBlue
-                    onLinkActivated: root.resendRequested()
+                    onLinkActivated: {
+                        if (root.resendShown) root.resendRequested();
+                        else root.cancelRequested();
+                    }
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
-                    color: Theme.badgeRed
+                    color: root.statusColor
                 }
             }
         }

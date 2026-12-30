@@ -148,14 +148,24 @@ void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const 
         extras.insert("mentionInfo", QString::fromUtf8(QJsonDocument(wire).toJson(QJsonDocument::Compact)));
     }
     m_messageModel->mergeMessages(convId, {local});
+    const Models::ConversationItem before = m_conversationModel->conversation(convId);
     m_conversationModel->recordMessage(convId, isImage ? L("[Hình ảnh]", "[Photo]") : (isVideo ? L("[Video] ", "[Video] ") + info.fileName() : L("[Tệp] ", "[File] ") + info.fileName()),
                                        L("Bạn: ", "You: "), local.ts, false);
 
     const QString localId = local.id;
     const QString cliMsgId = local.cliMsgId;
     const qint64 ttl = m_conversationActions->conversationAutoDelete(convId);
+    if (!isGif) m_files->beginUpload(localId, [this, cliMsgId]() { m_apiClient->session()->cancelUpload(cliMsgId); });
     m_apiClient->session()->sendAttachment(convId, isGroup, path, isImage ? caption.trimmed() : QString(),
-        [this, convId, localId](bool ok, const QJsonValue& data, const QString& error, int code) {
+        [this, convId, localId, before, ts = local.ts](bool ok, const QJsonValue& data, const QString& error, int code) {
+            m_files->endUpload(localId);
+            if (!ok && error == ZaloSession::kUploadCancelled) {
+                m_messageModel->removeMessage(convId, localId);
+                if (m_conversationModel->lastTsOf(convId) == ts)
+                    m_conversationModel->recordMessage(convId, before.lastMessage, before.senderPrefix, ts, false);
+                emit notice(L("Đã hủy gửi tệp", "Sending cancelled"));
+                return;
+            }
             if (!ok) {
                 m_messageModel->setStatus(convId, localId, QStringLiteral("failed"));
                 QString reason = friendlyError(error, code);
@@ -169,7 +179,7 @@ void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const 
             if (!cdnUrl.isEmpty()) m_messageModel->setMedia(convId, localId, cdnUrl);
             m_messageModel->setStatus(convId, localId, QStringLiteral("sent"));
             if (!serverId.isEmpty()) m_messageModel->confirmMessage(convId, localId, serverId);
-        }, cliMsgId, ttl, extras);
+        }, cliMsgId, ttl, extras, [this, localId](double ratio) { m_files->setUploadProgress(localId, ratio); });
 }
 
 void ZaloClient::sendStickerItem(qint64 stickerId, qint64 cateId, int type) {
@@ -242,7 +252,10 @@ void ZaloClient::showReactionNotification(const QString& convId, const QString& 
     if (activeHere) return;
     const bool callRinging = m_calls
         && (m_calls->phase() == QLatin1String("incoming") || m_calls->phase() == QLatin1String("outgoing"));
-    if (m_settings->notifySound() && !callRinging) m_sound->play("notification", m_settings->selectedNotiSound());
+    if (m_settings->notifySound() && !callRinging
+        && m_reactionSounds.pass(convId + QLatin1Char(':') + msgId + QLatin1Char(':') + uid, QDeadlineTimer::current().deadline())) {
+        m_sound->play("notification", m_settings->selectedNotiSound());
+    }
     const bool hide = m_settings->antiPeeking() || m_appLock->locked();
     const bool group = isGroupThread(convId);
     const QString who = displayNameOf(uid);

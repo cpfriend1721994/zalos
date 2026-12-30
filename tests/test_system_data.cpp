@@ -18,6 +18,7 @@
 #include "core/network/friend_requests.h"
 #include "core/fs/file_utils.h"
 #include "core/network/group_admin.h"
+#include "core/network/link_opener.h"
 #include "core/network/incoming_batch.h"
 #include <lzma.h>
 #include "core/offline/media_archive.h"
@@ -52,6 +53,7 @@
 #include "core/views/chat_controller_views.h"
 #include "core/views/chat_reaction_views.h"
 #include "core/views/bank_views.h"
+#include "core/views/file_state_views.h"
 #include "core/views/social_views.h"
 #include "core/views/view_list_pool.h"
 #include "core/platform/qr_image_provider.h"
@@ -180,6 +182,13 @@ public:
                                   },
                                   [this](qint64 received, qint64 total) { progress.append({received, total}); });
     }
+    void check() {
+        m_files.checkAvailable(QStringLiteral("http://203.0.113.7/fixture.bin"), FileTransfers::Origin::Internal,
+                               [this](const QString& result) {
+                                   ++finished;
+                                   error = result;
+                               });
+    }
     bool run(int timeoutMs = 20000) {
         start();
         return QTest::qWaitFor([this]() { return finished > 0; }, timeoutMs);
@@ -213,6 +222,53 @@ private:
     ZaloSession m_session;
     MediaArchive m_archive;
     FileTransfers m_files;
+};
+
+constexpr int kUploadChunk = 65536;
+
+class UploadFixture {
+public:
+    explicit UploadFixture(const QString& conv) : convId(conv), api([](const TestSupport::LoopbackApi::Request& r) {
+        if (r.target.contains(QStringLiteral("/upload"))) return QByteArray();
+        return TestSupport::jsonEnvelope(0, QJsonObject{{"msgId", "9300"}});
+    }) {
+        client.setAppLanguage(QStringLiteral("en"));
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        ZaloSession* session = client.apiClient()->session();
+        session->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        session->setServerSettingsForTesting(QJsonObject{
+            {"features", QJsonObject{{"sharefile", QJsonObject{{"chunk_size_file", kUploadChunk}}}}}});
+        session->setApiPostObserverForTesting([this](const QString& path, const QJsonObject& params) {
+            if (path.contains(QStringLiteral("asyncfile/msg"))) sent = params;
+        });
+        client.setUserForTesting(convId, QStringLiteral("Fixture Peer"), QString());
+        client.selectConversation(convId, QStringLiteral("Fixture Peer"), QString());
+    }
+
+    QString send(const QString& name, int chunks) {
+        bytes = downloadFixture(kUploadChunk * (chunks - 1) + 100, 7);
+        for (int i = 0; i < chunks; ++i) bytes[i * kUploadChunk] = char('a' + i);
+        const QString path = dir.filePath(name);
+        if (!writeFixture(path, bytes)) return {};
+        client.sendFileToConversation(convId, QUrl::fromLocalFile(path).toString());
+        const auto& thread = client.messageModel()->threadOf(convId);
+        return thread.isEmpty() ? QString() : thread.last().id;
+    }
+    int uploads() const { return api.count(QStringLiteral("asyncfile/upload")); }
+    char lastPart() const {
+        const QByteArray body = api.lastRequest().body;
+        const qsizetype start = body.indexOf("\r\n\r\n");
+        return start < 0 || start + 4 >= body.size() ? '\0' : body.at(start + 4);
+    }
+    QString status(const QString& id) const { return client.messageModel()->message(convId, id).status; }
+
+    QString convId;
+    TestSupport::LoopbackApi api;
+    ZaloClient client;
+    QTemporaryDir dir;
+    QByteArray bytes;
+    QJsonObject sent;
 };
 
 constexpr qint64 kV2FixtureTs = 1700000000000LL;
@@ -5916,6 +5972,187 @@ private slots:
         QCOMPARE(client.messageModel()->threadOf(group).size(), 1);
         QCOMPARE(client.messageModel()->threadOf(group).last().text, text);
         client.composer()->attachDocument(nullptr);
+    }
+
+    void testLargeFileUploadsInParallelWithTheLastPartAlone() {
+        UploadFixture upload(QStringLiteral("u-upload-a"));
+        const QByteArray partDone = TestSupport::jsonEnvelope(0, QJsonObject{{"fileId", -1}});
+        const QString id = upload.send(QStringLiteral("large.bin"), 7);
+        QVERIFY(!id.isEmpty());
+        auto* state = upload.client.files()->uploadOf(id);
+        QVERIFY(state->downloading());
+        QList<double> shown;
+        connect(state, &Zalos::Core::Views::FileStateView::changed, state, [&shown, state]() {
+            if (state->downloading()) shown.append(state->progress());
+        });
+        QTRY_COMPARE_WITH_TIMEOUT(upload.api.held(), 4, 5000);
+        QTRY_VERIFY(state->progress() > 0.5);
+        QTest::qWait(150);
+        QCOMPARE(upload.uploads(), 4);
+
+        upload.api.answerHeld(partDone);
+        QTRY_COMPARE_WITH_TIMEOUT(upload.api.held(), 2, 5000);
+        QTest::qWait(150);
+        QCOMPARE(upload.uploads(), 6);
+        QVERIFY(upload.lastPart() != 'g');
+
+        upload.api.answerHeld(partDone);
+        QTRY_COMPARE_WITH_TIMEOUT(upload.api.held(), 1, 5000);
+        QCOMPARE(upload.lastPart(), 'g');
+        QCOMPARE(upload.uploads(), 7);
+        QVERIFY(state->downloading());
+
+        upload.api.answerHeld(TestSupport::jsonEnvelope(0, QJsonObject{{"fileId", "f-1"}, {"clientFileId", "c-1"}}));
+        QTRY_VERIFY(!state->downloading());
+        QCOMPARE(upload.status(id), QStringLiteral("sending"));
+        QVERIFY(std::is_sorted(shown.cbegin(), shown.cend()));
+        QVERIFY(!shown.isEmpty() && shown.last() < 1.0);
+        upload.client.files()->cancelUpload(id);
+        QCOMPARE(upload.status(id), QStringLiteral("sending"));
+
+        upload.client.apiClient()->session()->handleControlsForTesting(QJsonArray{QJsonObject{{"content", QJsonObject{
+            {"act_type", "file_done"}, {"fileId", "f-1"}, {"data", QJsonObject{{"url", "https://f9-zpcloud.zdn.vn/fixture/large.bin"}}}}}}});
+        QTRY_VERIFY(!upload.sent.isEmpty());
+        QCOMPARE(upload.sent.value("checksum").toString(),
+                 QString::fromLatin1(QCryptographicHash::hash(upload.bytes, QCryptographicHash::Md5).toHex()));
+        QTRY_COMPARE(upload.client.messageModel()->threadOf(upload.convId).last().status, QStringLiteral("sent"));
+    }
+
+    void testUploadsShareTheParallelLimitAndFailOnce() {
+        UploadFixture upload(QStringLiteral("u-upload-b"));
+        const QString first = upload.send(QStringLiteral("first.bin"), 6);
+        const QString second = upload.send(QStringLiteral("second.bin"), 6);
+        QTRY_COMPARE_WITH_TIMEOUT(upload.api.held(), 4, 5000);
+        QTest::qWait(150);
+        QCOMPARE(upload.uploads(), 4);
+
+        QSignalSpy notices(&upload.client, &ZaloClient::notice);
+        upload.api.setResponder([](const TestSupport::LoopbackApi::Request&) { return TestSupport::jsonEnvelope(114); });
+        upload.api.answerHeld(TestSupport::jsonEnvelope(114));
+        QTRY_COMPARE_WITH_TIMEOUT(upload.status(first), QStringLiteral("failed"), 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(upload.status(second), QStringLiteral("failed"), 5000);
+        QTest::qWait(150);
+        QCOMPARE(notices.count(), 2);
+        QVERIFY(!upload.client.files()->uploadOf(first)->downloading());
+        QVERIFY(!upload.client.files()->uploadOf(second)->downloading());
+    }
+
+    void testCancelledUploadStopsAndLeavesNoMessage() {
+        using Zalos::Core::Models::MessageItem;
+        UploadFixture upload(QStringLiteral("u-upload-c"));
+        Zalos::Core::Models::ConversationItem conv;
+        conv.id = upload.convId;
+        conv.name = QStringLiteral("Fixture Peer");
+        conv.lastMessage = QStringLiteral("fixture earlier words");
+        conv.lastTs = 1700000000000LL;
+        upload.client.conversationModel()->upsertConversation(conv);
+        const QString id = upload.send(QStringLiteral("stop.bin"), 8);
+        QCOMPARE(upload.client.conversationModel()->conversation(upload.convId).lastMessage, QStringLiteral("[File] stop.bin"));
+        QTRY_COMPARE_WITH_TIMEOUT(upload.api.held(), 4, 5000);
+
+        QSignalSpy notices(&upload.client, &ZaloClient::notice);
+        upload.client.files()->cancelUpload(id);
+        QCOMPARE(notices.count(), 1);
+        QCOMPARE(notices.first().first().toString(), QStringLiteral("Sending cancelled"));
+        QVERIFY(upload.client.messageModel()->message(upload.convId, id).id.isEmpty());
+        QCOMPARE(upload.client.conversationModel()->conversation(upload.convId).lastMessage, conv.lastMessage);
+        QTRY_COMPARE(upload.api.held(), 0);
+        QTest::qWait(150);
+        QCOMPARE(upload.uploads(), 4);
+        QCOMPARE(notices.count(), 1);
+
+        const QString next = upload.send(QStringLiteral("next.bin"), 3);
+        QTRY_COMPARE_WITH_TIMEOUT(upload.api.held(), 2, 5000);
+        QCOMPARE(upload.status(next), QStringLiteral("sending"));
+    }
+
+    void testFilesThatRunProgramsAreSpottedByContent() {
+        using Zalos::Core::Network::LinkOpener;
+        QTemporaryDir dir;
+        const auto risky = [&dir](const QString& name, const QByteArray& bytes) {
+            const QString path = dir.filePath(name);
+            return writeFixture(path, bytes) && LinkOpener::isRiskyToOpen(path);
+        };
+        QByteArray elf("\x7f" "ELF\x02\x01\x01", 7);
+        elf.append(QByteArray(9, '\0')).append(QByteArray("\x02\x00\x3e\x00\x01\x00\x00\x00", 8)).append(QByteArray(200, '\0'));
+        QVERIFY(risky(QStringLiteral("fixture"), elf));
+        QVERIFY(risky(QStringLiteral("fixture.pdf"), elf));
+        QVERIFY(risky(QStringLiteral("fixture-script"), "#!/bin/sh\necho fixture\n"));
+        QVERIFY(risky(QStringLiteral("fixture.sh"), "echo fixture\n"));
+        QVERIFY(!risky(QStringLiteral("fixture.txt"), "#!/bin/sh\necho fixture\n"));
+        QVERIFY(!risky(QStringLiteral("fixture-notes"), "plain fixture words\n"));
+        QVERIFY(!risky(QStringLiteral("fixture.png"), encodedFixture("PNG", Qt::red)));
+        QVERIFY(!risky(QStringLiteral("real.pdf"), "%PDF-1.7\nfixture\n"));
+        QVERIFY(!LinkOpener::isRiskyToOpen(dir.filePath(QStringLiteral("missing"))));
+        QVERIFY(LinkOpener::isRiskyToOpen(dir.filePath(QStringLiteral("missing.exe"))));
+    }
+
+    void testSaveDialogsOpenInTheLastFolder() {
+        ZaloClient client;
+        QTemporaryDir downloads;
+        QTemporaryDir chosen;
+        client.files()->setDirectory(QUrl::fromLocalFile(downloads.path()).toString());
+        const auto restore = qScopeGuard([&client]() { client.files()->setDirectory(QString()); });
+        const auto folderOf = [](const QString& url) { return QFileInfo(QUrl(url).toLocalFile()).absolutePath(); };
+        const QString photo = QStringLiteral("https://f9-zpcloud.zdn.vn/fixture/last.png");
+        const QString name = QStringLiteral("fixture.docx");
+        const QString pictures = folderOf(client.mediaSaver()->photoSaveUrl(photo));
+        QCOMPARE(folderOf(client.mediaSaver()->fileSaveUrl(name)), downloads.path());
+
+        client.mediaSaver()->saveMedia(QStringLiteral("https://fixture.example.invalid/a.docx"),
+                                       QUrl::fromLocalFile(chosen.filePath(name)).toString());
+        QCOMPARE(client.mediaSaver()->fileSaveUrl(name), QUrl::fromLocalFile(chosen.filePath(name)).toString());
+        QCOMPARE(folderOf(client.mediaSaver()->photoSaveUrl(photo)), chosen.path());
+        QCOMPARE(folderOf(client.mediaSaver()->mediaSaveUrl(photo)), chosen.path());
+        QCOMPARE(folderOf(client.files()->fileUrl(name)), downloads.path());
+
+        client.files()->setDirectory(QUrl::fromLocalFile(downloads.path()).toString());
+        QCOMPARE(folderOf(client.mediaSaver()->fileSaveUrl(name)), downloads.path());
+        QCOMPARE(folderOf(client.mediaSaver()->photoSaveUrl(photo)), pictures);
+
+        QTemporaryDir gone;
+        client.mediaSaver()->savePhoto(QStringLiteral("https://fixture.example.invalid/a.png"),
+                                       QUrl::fromLocalFile(gone.filePath(QStringLiteral("a.png"))).toString());
+        QCOMPARE(folderOf(client.mediaSaver()->photoSaveUrl(photo)), gone.path());
+        QVERIFY(gone.remove());
+        QCOMPARE(folderOf(client.mediaSaver()->photoSaveUrl(photo)), pictures);
+    }
+
+    void testExpiredFileIsKnownBeforeSaving() {
+        for (const bool throughCurl : {true, false}) {
+            for (const QByteArray& status : {QByteArray("404 Not Found"), QByteArray("403 Forbidden"), QByteArray("410 Gone")}) {
+                DownloadFixture gone(throughCurl, [&status](const auto&) { return downloadAnswer(status, {}, "gone"); });
+                gone.check();
+                QTRY_COMPARE_WITH_TIMEOUT(gone.finished, 1, 5000);
+                QVERIFY2(FileTransfers::isGoneError(gone.error), qPrintable(gone.error));
+            }
+            DownloadFixture busy(throughCurl, [](const auto&) { return downloadAnswer("503 Busy", {}, "busy"); });
+            busy.check();
+            QTRY_COMPARE_WITH_TIMEOUT(busy.finished, 1, 5000);
+            QVERIFY(!FileTransfers::isGoneError(busy.error));
+
+            DownloadFixture there(throughCurl, [](const auto&) { return downloadAnswer("200 OK", {}, downloadFixture(500000, 3)); });
+            there.check();
+            QTRY_COMPARE_WITH_TIMEOUT(there.finished, 1, 5000);
+            QCOMPARE(there.error, QString());
+            QVERIFY(there.leftovers().isEmpty());
+        }
+        DownloadFixture silent(false, [](const auto&) { return QByteArray(); });
+        silent.check();
+        QTRY_COMPARE_WITH_TIMEOUT(silent.finished, 1, FileTransfers::kAvailabilityWaitMs + 3000);
+        QCOMPARE(silent.error, QString());
+        QTRY_COMPARE(silent.api.held(), 0);
+        QCOMPARE(silent.finished, 1);
+
+        ZaloClient client;
+        PhotoArchiveFixture archive(client);
+        const QString kept = QStringLiteral("https://f9-zpcloud.zdn.vn/fixture/kept.png");
+        QVERIFY(archive.add(kept, encodedFixture("PNG", Qt::red)));
+        QSignalSpy ready(client.mediaSaver(), &Zalos::Core::Network::MediaSaver::saveReady);
+        client.mediaSaver()->prepareSave(kept, QStringLiteral("kept.png"));
+        QCOMPARE(ready.count(), 1);
+        QCOMPARE(ready.first().at(0).toString(), kept);
+        QCOMPARE(ready.first().at(1).toString(), QStringLiteral("kept.png"));
     }
 
     void testForwardedJxlPhotoIsUploadedAsPhoto() {

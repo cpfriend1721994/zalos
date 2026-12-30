@@ -29,7 +29,7 @@ const QList<GroupSpec>& groupSpecs() {
          {QStringLiteral("composer.replyPrevious"), QStringLiteral("composer.replyNext"),
           QStringLiteral("composer.voice")}},
         {QStringLiteral("call"),
-         {QStringLiteral("call.answer"), QStringLiteral("call.decline"), QStringLiteral("call.toggleMic"),
+         {QStringLiteral("call.startVoice"), QStringLiteral("call.startVideo"), QStringLiteral("call.answer"), QStringLiteral("call.decline"), QStringLiteral("call.toggleMic"),
           QStringLiteral("call.toggleCamera"), QStringLiteral("call.hangup")}},
         {QStringLiteral("interface"),
          {QStringLiteral("privacy.antiPeeking"), QStringLiteral("app.zoomIn"), QStringLiteral("app.zoomOut"),

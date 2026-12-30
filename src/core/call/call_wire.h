@@ -40,6 +40,7 @@ struct SignalRequest {
     QJsonObject params;
 };
 std::optional<SignalRequest> signalRequest(int command, const QJsonObject& d, const QString& imei);
+bool placedByOwnAccount(const QString& act, const QJsonObject& data, const QString& ownUid);
 QJsonObject groupEndParams(const QJsonObject& d);
 QByteArray encodeFrame(const QJsonObject& frame, const QByteArray& key);
 QList<QJsonObject> decodeFrames(QByteArray& buffer, const QByteArray& key, FrameChunks* chunks);

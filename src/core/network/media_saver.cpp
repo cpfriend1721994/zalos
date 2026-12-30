@@ -1,5 +1,6 @@
 #include "media_saver.h"
 
+#include "base/app_settings.h"
 #include "base/file_name_policy.h"
 #include "file_transfers.h"
 #include "fs/file_utils.h"
@@ -35,7 +36,22 @@ using namespace Detail;
 
 namespace {
 
+const QString kLastSaveDir = QStringLiteral("settings/lastSaveDir");
+
+QString lastSaveDirectory() {
+    const QString dir = AppSettings::value(kLastSaveDir).toString();
+    return !dir.isEmpty() && QFileInfo(dir).isDir() ? dir : QString();
+}
+
+void rememberSaveDirectory(const QString& filePath) {
+    if (Fs::FileUtils::sandboxed()) return;
+    const QString dir = QFileInfo(filePath).absolutePath();
+    if (QFileInfo(dir).isDir()) AppSettings::setValue(kLastSaveDir, dir);
+}
+
 QString mediaSaveDirectory() {
+    const QString last = lastSaveDirectory();
+    if (!last.isEmpty()) return last;
     QString dir = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
     if (dir.isEmpty() || !QDir(dir).exists()) dir = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
     if (dir.isEmpty()) dir = QDir::homePath();
@@ -61,7 +77,31 @@ struct MediaSaver::Batch {
 };
 
 MediaSaver::MediaSaver(Hooks hooks, FileTransfers* files, QObject* parent)
-    : SessionService(hooks, parent), m_hooks(std::move(hooks)), m_files(files) {}
+    : SessionService(hooks, parent), m_hooks(std::move(hooks)), m_files(files) {
+    connect(m_files, &FileTransfers::directoryChanged, this, []() {
+        AppSettings::Scope settings;
+        settings.remove(kLastSaveDir);
+    });
+}
+
+void MediaSaver::prepareSave(const QString& url, const QString& name) {
+    const quint64 seq = ++m_prepareSeq;
+    const QPointer<MediaSaver> guard(this);
+    m_files->checkAvailable(url, FileTransfers::Origin::Message, [guard, seq, url, name](const QString& error) {
+        if (!guard || seq != guard->m_prepareSeq) return;
+        if (FileTransfers::isGoneError(error)) {
+            guard->notice(guard->t("File không còn tồn tại trên hệ thống", "The file no longer exists on the server"));
+            return;
+        }
+        emit guard->saveReady(url, name);
+    });
+}
+
+QString MediaSaver::fileSaveUrl(const QString& name) const {
+    const QString safe = FileNamePolicy::sanitize(name);
+    const QString last = lastSaveDirectory();
+    return last.isEmpty() ? m_files->fileUrl(safe) : QUrl::fromLocalFile(QDir(last).filePath(safe)).toString();
+}
 
 QString MediaSaver::photoFileName(const QString& url) {
     const QFileInfo name(FileTransfers::mediaFileName(url));
@@ -144,6 +184,7 @@ void MediaSaver::saveMedia(const QString& url, const QString& destinationFileUrl
         notice(t("Không lưu được tệp đa phương tiện", "Couldn't save the media file"));
         return;
     }
+    rememberSaveDirectory(dest);
     m_files->download(url, dest, FileTransfers::Origin::Message, [this, dest](const QString& error) {
         if (!error.isEmpty()) {
             notice(t("Không lưu được tệp đa phương tiện", "Couldn't save the media file")
@@ -198,6 +239,7 @@ void MediaSaver::savePhoto(const QString& url, const QString& destinationFileUrl
         notice(t("Không lưu được ảnh", "Couldn't save the picture"));
         return;
     }
+    rememberSaveDirectory(dest);
     const QFileInfo info(dest);
     if (info.suffix().isEmpty()) {
         dest = Fs::FileUtils::uniqueFilePath(info.absolutePath(),

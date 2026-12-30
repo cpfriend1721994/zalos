@@ -95,7 +95,6 @@ Rectangle {
         if (id !== "") reveal.start(ChatRevealFlow.Search, id);
     }
     property string savingUrl: ""
-    property string savingName: ""
 
     property bool focusSearchPending: false
     function openSearch(): void {
@@ -371,6 +370,21 @@ Rectangle {
         sequences: ZaloClient.shortcuts.keySequences("composer.replyNext")
         enabled: root.visible && composerBox.visible && !UiWindow.anyModalOpen && ZaloClient.replyTarget.id !== undefined
         onActivated: root.stepReply(1)
+    }
+    readonly property bool callShortcutsLive: root.visible && ZaloClient.currentConversationCanCall && ZaloClient.calls.phase === ""
+                                              && !UiWindow.anyModalOpen && !ImageViewerState.open && !ZaloClient.appLock.locked
+    Shortcut {
+        sequences: ZaloClient.shortcuts.keySequences("call.startVoice")
+        enabled: root.callShortcutsLive && !ZaloClient.currentConversationIsGroup
+        onActivated: ZaloClient.startVoiceCall()
+    }
+    Shortcut {
+        sequences: ZaloClient.shortcuts.keySequences("call.startVideo")
+        enabled: root.callShortcutsLive
+        onActivated: {
+            if (ZaloClient.currentConversationIsGroup) ZaloClient.ui.openGroupCallPicker(ZaloClient.currentConversationId);
+            else ZaloClient.startVideoCall();
+        }
     }
     Shortcut {
         sequence: "Esc"
@@ -1167,12 +1181,11 @@ Rectangle {
         onSelectionRequested: function(msgId: string): void { selection.enter(msgId); }
         onSaveImageRequested: function(url: string): void {
             root.savingUrl = url;
+            saveImageDialog.currentFile = ZaloClient.mediaSaver.photoSaveUrl(url);
             saveImageDialog.open();
         }
         onSaveFileRequested: function(url: string, name: string): void {
-            root.savingUrl = url;
-            root.savingName = name;
-            saveFileDialog.open();
+            ZaloClient.mediaSaver.prepareSave(url, name);
         }
         onDeleteSelectedAccepted: {
             ZaloClient.removal.deleteMessagesForMe(selection.selectedIds);
@@ -1180,11 +1193,20 @@ Rectangle {
         }
     }
 
+    Connections {
+        target: ZaloClient.mediaSaver
+        function onSaveReady(url: string, name: string): void {
+            root.savingUrl = url;
+            saveFileDialog.currentFile = name !== "" ? ZaloClient.mediaSaver.fileSaveUrl(name)
+                                                     : ZaloClient.mediaSaver.mediaSaveUrl(url);
+            saveFileDialog.open();
+        }
+    }
+
     ZFilePicker {
         id: saveImageDialog
         title: I18n.t("Lưu ảnh", "Save picture")
         fileMode: ZFilePicker.SaveFile
-        currentFile: ZaloClient.mediaSaver.photoSaveUrl(root.savingUrl)
         onAccepted: ZaloClient.mediaSaver.savePhoto(root.savingUrl, root.fileUrlText(selectedFile))
     }
 
@@ -1192,8 +1214,6 @@ Rectangle {
         id: saveFileDialog
         title: I18n.t("Lưu tệp", "Save file")
         fileMode: ZFilePicker.SaveFile
-        currentFile: root.savingName !== "" ? ZaloClient.files.fileUrl(root.savingName)
-                                            : ZaloClient.mediaSaver.mediaSaveUrl(root.savingUrl)
         onAccepted: ZaloClient.mediaSaver.saveMedia(root.savingUrl, root.fileUrlText(selectedFile))
     }
 

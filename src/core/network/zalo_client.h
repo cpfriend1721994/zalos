@@ -20,6 +20,7 @@ class QJSEngine;
 #include <QVariantMap>
 #include <memory>
 
+#include "base/repeat_gate.h"
 #include "models/conversation_model.h"
 #include "models/message_model.h"
 #include "models/contact_model.h"
@@ -993,6 +994,7 @@ private:
     bool m_windowVisible{true};
     bool m_windowViewing{true};
     Platform::SoundEngine* m_sound{nullptr};
+    RepeatGate m_reactionSounds{10000};
     AppPreferences* m_settings{nullptr};
     Platform::RenderSettings* m_render{nullptr};
     Platform::SoundPreview* m_soundPreview{nullptr};

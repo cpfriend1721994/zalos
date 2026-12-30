@@ -9,8 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.8.2] - 2026-12-30
 
+### Added
+
+- **See How Far a File Has Been Sent, and Stop It:** while a picture or file is being sent, Zalos shows the percentage, and files also get a progress bar. Press the X on the file, or "Hủy" under a picture, to stop sending; the message is then removed.
+- **Shortcuts to Start a Call:** Ctrl+Alt+C starts a voice call and Ctrl+Alt+V starts a video call in the open chat. In a group, Ctrl+Alt+V opens the list to pick who to call. You can change both in the shortcut settings.
+
 ### Changed
 
+- **Faster Sending of Large Files:** files over 3 MB are now sent in up to four parts at the same time instead of one after another.
+- **Save Dialogs Remember Your Folder:** saving a picture, video or file now starts in the folder you last saved to. Choosing another download folder in the settings starts over from there. The Flatpak and Snap versions keep starting in the usual folder.
 - **Smoother Scrolling With the Mouse Wheel:** in the chat and the chat list, every notch of the wheel now moves the same distance, however fast or slowly you turn it. Before, turning it at a steady pace moved less per notch, and the list kept gliding for up to half a second after a fast spin. It now stops almost as soon as you do (#109).
 - **Faster Touchpad Scrolling That Glides:** on Wayland, scrolling with a touchpad now moves one and a half times as far as before in every list. The chat and the chat list also keep moving for a moment after you lift your fingers, and stop when you scroll again or click.
 - **Newer Build Tools:** the containers for building and testing from source now use Fedora 44, because Fedora 43 no longer gets updates. The Nix package is built from a newer nixpkgs, with Qt 6.12.1. The other downloads are built as before.
@@ -26,6 +33,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Expired Files Say So Before You Pick a Folder:** "Lưu thành…" on a file that Zalo no longer keeps now tells you right away, instead of asking where to save it and failing afterwards.
+- **One Sound for Many Reactions:** when someone taps several reactions on the same message in a row, Zalos plays the notification sound once instead of for every tap.
+- **Programs Disguised as Other Files:** Zalos now also looks inside a downloaded file before opening it. A program with no file extension, or one named like a document, opens its folder instead of running.
+- **Your Own Calls No Longer Ring Here:** a call you place from your phone or another computer is no longer shown as an incoming call in Zalos.
 - **Older Reactions Show Up on Older Messages:** a reaction that reached Zalos before its message is now kept and shown once the message arrives. After you sync messages from your phone, Zalos also asks Zalo for older reactions again. Zalo decides how far back they go (#110).
 - **Safe Downloads in the AppImage Again:** in 1.8.0 and 1.8.1 the AppImage could not load your system's libcurl, so pictures, files and link previews went through the older download code, which could close Zalos on a server with a bad security certificate (#82).
 

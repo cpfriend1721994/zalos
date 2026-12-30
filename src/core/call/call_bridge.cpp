@@ -798,6 +798,7 @@ void CallBridge::handleVoipControl(const QJsonObject& rawContent) {
 
     const bool incoming = act == "request" || act == "group_request";
     if (incoming && ts > 0 && QDateTime::currentMSecsSinceEpoch() - ts > 60000) return;
+    if (CallWire::placedByOwnAccount(act, content.value("data").toObject(), m_local.value("id").toString())) return;
     if (incoming) {
         content["inCallStatus"] = m_activePeer.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue("zalo");
     }

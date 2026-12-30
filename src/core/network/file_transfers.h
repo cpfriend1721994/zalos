@@ -27,6 +27,7 @@ class FileTransfers : public SessionService {
 
 public:
     static constexpr int kMaxIdleStates = 256;
+    static constexpr int kAvailabilityWaitMs = 4000;
     enum class Origin { Message, Internal };
     using Canceller = std::function<void()>;
     using BytesReady = std::function<void(const QByteArray& data, const QString& error)>;
@@ -44,6 +45,10 @@ public:
     Canceller download(const QString& url, const QString& path, Origin origin, std::function<void(const QString& error)> done,
                        std::function<void(qint64, qint64)> progress = {});
     void openRemote(const QString& url, const QString& fileName, const QString& goneText, bool openAfter);
+    void checkAvailable(const QString& url, Origin origin, std::function<void(const QString& error)> done);
+    void beginUpload(const QString& msgId, Canceller cancel);
+    void setUploadProgress(const QString& msgId, double ratio);
+    void endUpload(const QString& msgId);
     void reset();
     void dropUnusedStates();
 
@@ -51,6 +56,8 @@ public:
     Q_INVOKABLE void save(const QString& url, const QString& fileName);
     Q_INVOKABLE void cancel(const QString& url);
     Q_INVOKABLE Zalos::Core::Views::FileStateView* stateOf(const QString& url);
+    Q_INVOKABLE Zalos::Core::Views::FileStateView* uploadOf(const QString& msgId);
+    Q_INVOKABLE void cancelUpload(const QString& msgId);
     Q_INVOKABLE void reveal(const QString& path);
     Q_INVOKABLE void setDirectory(const QString& urlOrPath);
     Q_INVOKABLE QString fileUrl(const QString& fileName) const;

@@ -43,6 +43,8 @@ constexpr qint64 kMaxFetchBytes = 64LL * 1024 * 1024;
 const QString kDownloadCancelled = QStringLiteral("cancelled");
 const QString kDownloadBroken = QStringLiteral("connection_closed");
 
+QString uploadKeyOf(const QString& msgId) { return QStringLiteral("upload:") + msgId; }
+
 QString downloadIndexKeyOf(const QString& url) {
     if (url.isEmpty()) return {};
     return QStringLiteral("downloadIndex/")
@@ -137,6 +139,79 @@ void FileTransfers::reset() {
     m_progress.clear();
     m_cancels.clear();
     resetStates();
+}
+
+void FileTransfers::beginUpload(const QString& msgId, Canceller cancel) {
+    const QString key = uploadKeyOf(msgId);
+    m_progress.insert(key, 0.0);
+    m_cancels.insert(key, std::move(cancel));
+    refreshState(key, false);
+}
+
+void FileTransfers::setUploadProgress(const QString& msgId, double ratio) {
+    const QString key = uploadKeyOf(msgId);
+    if (!m_progress.contains(key)) return;
+    if (ratio >= 1.0) {
+        endUpload(msgId);
+        return;
+    }
+    m_progress.insert(key, qMax(0.0, ratio));
+    refreshState(key, false);
+}
+
+void FileTransfers::endUpload(const QString& msgId) {
+    const QString key = uploadKeyOf(msgId);
+    m_cancels.remove(key);
+    if (m_progress.remove(key)) refreshState(key, false);
+}
+
+Zalos::Core::Views::FileStateView* FileTransfers::uploadOf(const QString& msgId) { return stateOf(uploadKeyOf(msgId)); }
+
+void FileTransfers::cancelUpload(const QString& msgId) { cancel(uploadKeyOf(msgId)); }
+
+void FileTransfers::checkAvailable(const QString& url, Origin origin, std::function<void(const QString& error)> done) {
+    const QUrl target(url);
+    const QString known = knownDownloadPath(downloadIndexKeyOf(url));
+    const QString archived = m_archive->localPathForUrl(url);
+    if ((!known.isEmpty() && QFileInfo::exists(known)) || (!archived.isEmpty() && QFileInfo::exists(archived))
+        || !UrlPolicy::isWebUrl(target) || (origin == Origin::Message && !Offline::MediaArchive::isAllowedCdnUrl(target))) {
+        done(QString());
+        return;
+    }
+    struct Check {
+        bool over{false};
+        QPointer<QNetworkReply> reply;
+        std::function<void(const QString& error)> done;
+        void finish(const QString& error) {
+            if (over) return;
+            over = true;
+            done(error);
+        }
+    };
+    const auto check = std::make_shared<Check>();
+    check->done = std::move(done);
+    const QPointer<FileTransfers> self(this);
+    QTimer::singleShot(kAvailabilityWaitMs, this, [check]() {
+        check->finish(QString());
+        if (check->reply) check->reply->abort();
+    });
+    startGuardedGet(
+        [self, check, origin](const QUrl& hop) -> QNetworkReply* {
+            if (!self || check->over) return nullptr;
+            if (origin == Origin::Message && !Offline::MediaArchive::isAllowedRedirectHop(hop)) return nullptr;
+            check->reply = self->get(hop);
+            return check->reply;
+        },
+        target, 0,
+        [self, check](QNetworkReply* reply) {
+            const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            reply->abort();
+            reply->deleteLater();
+            if (self) check->finish(status >= 400 ? QStringLiteral("HTTP %1").arg(status) : QString());
+        },
+        [self, check](const QString& error, QNetworkReply::NetworkError) {
+            if (self) check->finish(error);
+        });
 }
 
 QNetworkReply* FileTransfers::get(const QUrl& url) const {

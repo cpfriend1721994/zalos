@@ -3515,6 +3515,15 @@ Window {
         QCOMPARE(map.label(QStringLiteral("chat.next"), false), QStringLiteral("Hội thoại tiếp theo"));
         QCOMPARE(map.label(QStringLiteral("edit.selectAll"), true), QStringLiteral("Select all"));
         QCOMPARE(map.label(QStringLiteral("made.up"), true), QStringLiteral("made.up"));
+        QCOMPARE(map.primaryText(QStringLiteral("call.startVoice")), QStringLiteral("Ctrl+Alt+C"));
+        QCOMPARE(map.primaryText(QStringLiteral("call.startVideo")), QStringLiteral("Ctrl+Alt+V"));
+        QSet<QString> taken;
+        for (const QString& command : commands) {
+            for (const QString& key : map.keys(command)) {
+                QVERIFY2(!taken.contains(key), qPrintable(command));
+                taken.insert(key);
+            }
+        }
 
         Zalos::Core::Views::ShortcutLayout layout;
         layout.setShortcuts(&map);

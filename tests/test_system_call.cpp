@@ -1901,6 +1901,34 @@ private slots:
         }
     }
 
+    void testCallsPlacedByThisAccountDoNotRing() {
+        using Zalos::Core::Call::CallWire::placedByOwnAccount;
+        const QString request = QStringLiteral("request");
+        const QString group = QStringLiteral("group_request");
+        const QString me = QStringLiteral("u-me");
+        QVERIFY(placedByOwnAccount(request, QJsonObject{{"uidN", "u-me"}}, me));
+        QVERIFY(!placedByOwnAccount(request, QJsonObject{{"uidN", "u-peer"}}, me));
+        QVERIFY(!placedByOwnAccount(request, QJsonObject{}, me));
+        QVERIFY(!placedByOwnAccount(request, QJsonObject{{"uidN", ""}}, QString()));
+        QVERIFY(!placedByOwnAccount(QStringLiteral("answer"), QJsonObject{{"uidN", "u-me"}}, me));
+        QVERIFY(placedByOwnAccount(group, QJsonObject{{"fromId", 501}, {"receiverId", 501}}, me));
+        QVERIFY(placedByOwnAccount(group, QJsonObject{{"fromId", 0}, {"hostCall", "501"}, {"receiverId", 501}}, me));
+        QVERIFY(!placedByOwnAccount(group, QJsonObject{{"fromId", 502}, {"hostCall", 502}, {"receiverId", 501}}, me));
+        QVERIFY(!placedByOwnAccount(group, QJsonObject{{"fromId", 0}, {"receiverId", 0}}, me));
+        QVERIFY(!placedByOwnAccount(group, QJsonObject{}, me));
+
+        CallBridge bridge(nullptr);
+        bridge.setLocalUser(me, QStringLiteral("Fixture Me"), QString());
+        QSignalSpy groupCalls(&bridge, &CallBridge::groupCallIncoming);
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        bridge.handleVoipControl(QJsonObject{{"act", "request"}, {"data", QJsonObject{{"callId", "7001"}, {"uidN", "u-me"}, {"ts", now}}}});
+        bridge.handleVoipControl(QJsonObject{{"act", "group_request"}, {"data", QJsonObject{
+            {"id", "7002"}, {"groupId", "601"}, {"fromId", 501}, {"receiverId", 501}, {"ts", now}}}});
+        QVERIFY(bridge.findChild<QProcess*>() == nullptr);
+        QCOMPARE(groupCalls.count(), 0);
+        QCOMPARE(bridge.phase(), QString());
+    }
+
     void testCallEndAndNotificationRecovery() {
         {
             ZaloClient client;

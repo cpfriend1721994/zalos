@@ -150,6 +150,11 @@ MessageRowItem {
     readonly property string transcriptState: ZaloClient.voiceTranscriber.revision >= 0 && !msgRow.isRecalled
                                               && msgRow.cardKind === ChatMessageRow.CardVoice
                                               ? ZaloClient.voiceTranscriber.stateOf(msgRow.msgId) : ""
+    readonly property FileStateView uploadState: msgRow.status === "sending" && msgRow.isMine && !msgRow.runHead
+                                                 && (msgRow.messageType === "file" || msgRow.messageType === "image")
+                                                 ? ZaloClient.files.uploadOf(msgRow.msgId) : null
+    readonly property bool uploading: msgRow.uploadState !== null && msgRow.uploadState.downloading
+    readonly property bool cancelShown: msgRow.uploading && msgRow.showStatus && msgRow.cardKind !== ChatMessageRow.CardFile
     readonly property bool resendShown: msgRow.showStatus && msgRow.status === "failed" && msgRow.isMine
                                         && msgRow.messageType === "text" && msgRow.text !== "" && !msgRow.groupSeen
     readonly property bool groupSeen: ZaloClient.currentConversationIsGroup && msgRow.seenUids.length > 0
@@ -158,6 +163,7 @@ MessageRowItem {
     readonly property bool actionBarShown: !msgRow.scrolling && (msgRow.hovered || msgRow.touchActionsShown) && msgRow.actionsAllowed
 
     function statusLabel(): string {
+        if (msgRow.uploading) return I18n.t("Đang gửi %1%", "Sending %1%").arg(Math.round(msgRow.uploadState.progress * 100));
         if (msgRow.status === "sending") return I18n.t("Đang gửi", "Sending");
         if (msgRow.status === "seen") return I18n.t("Đã xem", "Seen");
         if (msgRow.status === "failed") return I18n.t("Gửi lỗi", "Failed");
@@ -195,10 +201,11 @@ MessageRowItem {
     seenSlot: msgRow.isMine && ZaloClient.currentConversationIsGroup
     seenCount: msgRow.seenSlot ? msgRow.seenUids.length : 0
     statusText: !msgRow.showStatus || msgRow.groupSeen ? ""
-                : (msgRow.resendShown ? msgRow.statusLabel() + " " + I18n.t("Gửi lại", "Resend") : msgRow.statusLabel())
+                : (msgRow.resendShown ? msgRow.statusLabel() + " " + I18n.t("Gửi lại", "Resend")
+                   : msgRow.cancelShown ? msgRow.statusLabel() + " " + I18n.t("Hủy", "Cancel") : msgRow.statusLabel())
     statusColor: msgRow.status === "failed" ? Theme.badgeRed
                  : (msgRow.status === "seen" ? Theme.zaloBlue : ThemeManager.secondaryTextColor)
-    footerHosted: (msgRow.lastInGroup || msgRow.showStatus) && (msgRow.seenCount > 0 || msgRow.resendShown)
+    footerHosted: (msgRow.lastInGroup || msgRow.showStatus) && (msgRow.seenCount > 0 || msgRow.resendShown || msgRow.cancelShown)
     searchHit: msgRow.isSearchHit
     rowSelectionMode: msgRow.selectionMode
     rowSelected: msgRow.selected
@@ -679,6 +686,8 @@ MessageRowItem {
             Component {
                 id: fileCardComponent
                 ChatFileCard {
+                    msgId: msgRow.msgId
+                    uploadState: msgRow.uploadState
                     href: msgRow.href
                     mediaUrl: msgRow.mediaUrl
                     text: msgRow.text
@@ -953,12 +962,14 @@ MessageRowItem {
             seenSlot: msgRow.seenSlot
             seenCount: msgRow.seenCount
             resendShown: msgRow.resendShown
+            cancelShown: msgRow.cancelShown
             time: msgRow.time
             ts: msgRow.ts
             seenUids: msgRow.seenUids
             seenAvatars: msgRow.seenAvatars
             statusLabel: msgRow.statusLabel()
             onSeenDetailsRequested: function(uids: var): void { msgRow.openSeenDetailsRequested(uids); }
+            onCancelRequested: ZaloClient.files.cancelUpload(msgRow.msgId)
             onResendRequested: ZaloClient.resendFailedText(msgRow.msgId, msgRow.text)
         }
     }

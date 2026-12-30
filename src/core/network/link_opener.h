@@ -33,6 +33,7 @@ public:
     static QUrl externalUrl(const QString& url);
     static QString forwardableLocalPath(const QString& mediaUrl);
     static bool isAppOnlyLink(const QString& url);
+    static bool isRiskyToOpen(const QString& path);
 
     QString mapUrlFor(const QString& provider, double lat, double lng, const QString& label = QString()) const;
     bool openDeepLink(const QString& url);
@@ -51,7 +52,6 @@ public:
 private:
     static constexpr int kScanUrlWaitMs = 2500;
 
-    static bool isRiskyToOpen(const QString& path);
     bool locked() const { return m_hooks.locked && m_hooks.locked(); }
     void runDeepLink(const DeepLink& link);
     void resolveQrProfileLink(const QString& url);

@@ -5,6 +5,8 @@ import Zalos
 
 Item {
     id: fileCardBox
+    required property string msgId
+    required property FileStateView uploadState
     required property string href
     required property string mediaUrl
     required property string text
@@ -51,6 +53,9 @@ Item {
         spacing: Theme.dp(12)
         property bool actionHovered: false
         readonly property FileStateView fileState: ZaloClient.files.stateOf(fileCardBox.fileUrl)
+        readonly property bool uploading: fileCardBox.uploadState !== null && fileCardBox.uploadState.downloading
+        readonly property bool transferring: fileCard.uploading || fileCard.fileState.downloading
+        readonly property real transferred: fileCard.uploading ? fileCardBox.uploadState.progress : fileCard.fileState.progress
         readonly property bool hasLocalPath: fileCard.fileState.hasLocalPath
         readonly property string ext: TextUtils.fileExtension(fileCardBox.text || "")
         Rectangle {
@@ -84,7 +89,9 @@ Item {
             }
             ZText {
                 Layout.fillWidth: true
-                text: fileCard.fileState.downloading
+                text: fileCard.uploading
+                      ? I18n.t("Đang gửi %1%", "Sending %1%").arg(Math.round(fileCard.transferred * 100))
+                      : fileCard.fileState.downloading
                       ? I18n.t("Đang tải %1%", "Downloading %1%").arg(Math.round(fileCard.fileState.progress * 100))
                       : (fileCard.hasLocalPath ? TextUtils.fileSize(fileCardBox.fileSize, I18n.currentLanguage === "en") + I18n.t(" · Đã tải", " · Downloaded")
                                                : TextUtils.fileSize(fileCardBox.fileSize, I18n.currentLanguage === "en"))
@@ -94,13 +101,13 @@ Item {
             Rectangle {
                 id: fileProgressTrack
                 objectName: "fileProgressBar"
-                visible: fileCard.fileState.downloading
+                visible: fileCard.transferring
                 Layout.fillWidth: true
                 Layout.preferredHeight: 3
                 radius: 1.5
                 color: ThemeManager.dividerColor
                 Rectangle {
-                    width: fileProgressTrack.width * fileCard.fileState.progress
+                    width: fileProgressTrack.width * fileCard.transferred
                     height: fileProgressTrack.height
                     radius: 1.5
                     color: Theme.zaloBlue
@@ -164,16 +171,19 @@ Item {
                 Layout.preferredWidth: Theme.dp(32)
                 Layout.preferredHeight: Theme.dp(32)
                 radius: Theme.dp(4)
-                iconName: fileCard.fileState.downloading ? "close" : "download"
+                iconName: fileCard.transferring ? "close" : "download"
                 iconSize: 20
                 iconColor: ThemeManager.secondaryTextColor
-                tooltip: fileCard.fileState.downloading
+                tooltip: fileCard.uploading
+                         ? I18n.t("Hủy gửi", "Cancel sending")
+                         : fileCard.fileState.downloading
                          ? I18n.t("Hủy", "Cancel")
                          : fileCardBox.isVideoFile
                            ? I18n.t("Tải video về (lưu trong Tải xuống/Zalos)", "Download video (saved in Downloads/Zalos)")
                            : I18n.t("Tải tệp về (lưu trong Tải xuống/Zalos)", "Download file (saved in Downloads/Zalos)")
                 onClicked: {
-                    if (fileCard.fileState.downloading) ZaloClient.files.cancel(fileCardBox.fileUrl);
+                    if (fileCard.uploading) ZaloClient.files.cancelUpload(fileCardBox.msgId);
+                    else if (fileCard.fileState.downloading) ZaloClient.files.cancel(fileCardBox.fileUrl);
                     else ZaloClient.files.save(fileCardBox.fileUrl, fileCardBox.text);
                 }
             }
