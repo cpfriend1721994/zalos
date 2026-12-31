@@ -7,6 +7,7 @@
 #include "core/platform/desktop_notifications.h"
 #include "core/network/hidden_chats.h"
 #include "core/platform/icon_image_provider.h"
+#include "core/platform/icon_paths.h"
 #include "test_support_loopback.h"
 #include "test_support_ws.h"
 #include "core/models/message_search_model.h"
@@ -397,6 +398,13 @@ private slots:
         QCOMPARE(actions.welcomeButtonText(4, 0, false, false), QStringLiteral("Bật chống nhìn trộm"));
         QCOMPARE(actions.welcomeButtonIcon(4, 2), QStringLiteral("shield"));
         QVERIFY(actions.welcomeButtonText(0, 1, false, true).isEmpty());
+        for (int slide = 0; slide < Views::WelcomeSlides().count(); ++slide) {
+            for (int slot = 0; slot < 3; ++slot) {
+                if (actions.welcomeButtonText(slide, slot, false, true).isEmpty()) continue;
+                const QString icon = actions.welcomeButtonIcon(slide, slot);
+                QVERIFY2(!Zalos::Core::Platform::iconPath(icon).isEmpty(), qPrintable(icon));
+            }
+        }
         QVERIFY(actions.welcomeButtonText(6, 0, false, true).isEmpty());
         actions.runWelcomeButton(1, 1);
         QVERIFY(client.ui()->showSettingsModal());

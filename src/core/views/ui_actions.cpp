@@ -27,7 +27,7 @@ constexpr WelcomeButton kWelcomeButtons[] = {
     {0, 0, "bell", "Nhạc chuông cuộc gọi", "Call ringtones"},
     {1, 0, "refresh", "Đồng bộ từ điện thoại", "Sync from your phone"},
     {1, 1, "folder", "Tự lưu media", "Auto-save media"},
-    {2, 0, "cloud", "Mở kho tệp", "Open my files"},
+    {2, 0, "my_docs", "Mở kho tệp", "Open my files"},
     {2, 1, "download", "Thư mục tải về", "Downloads folder"},
     {3, 0, "chat", "Cài đặt trò chuyện", "Chat settings"},
     {4, 0, "eye", "Bật chống nhìn trộm", "Turn on anti-peeking"},
