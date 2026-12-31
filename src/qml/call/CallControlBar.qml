@@ -92,7 +92,7 @@ Item {
             id: quickReplyBtn
             objectName: "callQuickReplyBtn"
             visible: bar.phase === "incoming" && !ZaloClient.calls.isGroup
-            iconName: "arrow_up"
+            iconName: "chevron_up"
             tooltip: I18n.t("Từ chối và gửi tin nhắn nhanh", "Decline and send a quick message")
             onClicked: bar.openQuickReplyMenu(quickReplyBtn)
         }
@@ -106,7 +106,7 @@ Item {
         }
         CircleButton {
             visible: bar.phase === "incoming" && ZaloClient.calls.canAnswer
-            iconName: ZaloClient.calls.isVideo ? "camera" : "phone"
+            iconName: ZaloClient.calls.isVideo ? "video" : "phone"
             color: Theme.onlineGreen
             hoverColor: ThemeManager.successLighterColor
             tooltip: ZaloClient.calls.isVideo ? I18n.t("Trả lời bằng video", "Answer with video") : I18n.t("Trả lời", "Answer")
@@ -121,14 +121,14 @@ Item {
         }
         PillButton {
             visible: bar.phase === "connected" && !ZaloClient.calls.isVideo && !ZaloClient.calls.isGroup
-            iconName: "camera"
+            iconName: "video"
             tooltip: I18n.t("Chuyển sang video", "Switch to video")
             onClicked: ZaloClient.calls.requestVideoUpgrade()
         }
         PillButton {
             visible: !!(ZaloClient.calls.isVideo) && bar.active
             enabled: !!(ZaloClient.calls.capture.cameraAvailable || ZaloClient.calls.capture.cameraOn)
-            iconName: ZaloClient.calls.capture.cameraOn ? "camera" : "camera_off"
+            iconName: ZaloClient.calls.capture.cameraOn ? "video" : "video_off"
             activeDanger: !(ZaloClient.calls.capture.cameraOn)
             tooltip: ZaloClient.calls.capture.cameraOn ? I18n.t("Tắt camera", "Turn off camera") : I18n.t("Bật camera", "Turn on camera")
             onClicked: ZaloClient.calls.capture.setCamera(!ZaloClient.calls.capture.cameraOn)

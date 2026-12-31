@@ -164,7 +164,7 @@ ZSurface {
 
             DeviceSection {
                 visible: menu.cameraShown
-                iconName: "camera"
+                iconName: "video"
                 labelText: I18n.t("Camera", "Camera")
             }
 

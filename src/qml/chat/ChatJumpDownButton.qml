@@ -22,7 +22,7 @@ Rectangle {
 
     ZIcon {
         anchors.centerIn: root
-        name: "arrow_down"
+        name: "chevron_down"
         size: 18
         color: ThemeManager.buttonTextColor
     }

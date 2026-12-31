@@ -200,7 +200,7 @@ Item {
 
             ProfileIconButton {
                 objectName: "myQrShareButton"
-                iconName: "qr_share"
+                iconName: "share"
                 tooltip: I18n.t("Chia sẻ mã QR của tôi", "Share my QR code")
                 onClicked: {
                     if (ZaloClient.profile.myQr.imageUrl !== "") {

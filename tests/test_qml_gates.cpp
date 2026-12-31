@@ -287,6 +287,30 @@ void TestQmlGates::qmlStyle() {
         }
     }
 
+    const QRegularExpression iconRow(QStringLiteral(R"re(^\s*\{"([a-z_0-9]+)", QLatin1StringView\("([^"]*)"\)\},$)re"));
+    const QRegularExpression iconUse(QStringLiteral(R"re(icon|name:|layer\(|[?:] ")re"), QRegularExpression::CaseInsensitiveOption);
+    QSet<QString> drawnIcons;
+    QDirIterator sources(QStringLiteral(ZALOS_SOURCE_DIR "/src"), {QStringLiteral("*.qml"), QStringLiteral("*.cpp"), QStringLiteral("*.h")}, QDir::Files, QDirIterator::Subdirectories);
+    while (sources.hasNext()) {
+        const QString path = sources.next();
+        if (path.endsWith(QLatin1String("/icon_paths.cpp"))) continue;
+        for (const QString& line : readLines(path)) {
+            if (!line.contains(iconUse)) continue;
+            for (auto it = quotedIcon.globalMatch(line); it.hasNext();) drawnIcons.insert(it.next().captured(1));
+        }
+    }
+    QHash<QString, QString> iconByShape;
+    for (const QString& line : iconLines) {
+        const QRegularExpressionMatch row = iconRow.match(line);
+        if (!row.hasMatch()) continue;
+        const QString name = row.captured(1);
+        if (!drawnIcons.contains(name)) errors << QStringLiteral("icon_paths.cpp: R26 icon \"%1\" is not used").arg(name);
+        const QString twin = iconByShape.value(row.captured(2));
+        if (!twin.isEmpty()) errors << QStringLiteral("icon_paths.cpp: R26 \"%1\" and \"%2\" are the same drawing").arg(twin, name);
+        iconByShape.insert(row.captured(2), name);
+    }
+    QVERIFY(!iconByShape.isEmpty());
+
     const QString cmakeText = readLines(QStringLiteral(ZALOS_SOURCE_DIR) + QStringLiteral("/CMakeLists.txt")).join(QLatin1Char('\n'));
     for (const QString& name : qmlFiles(qmlDir)) {
         if (!cmakeText.contains(QStringLiteral("src/qml/") + name))

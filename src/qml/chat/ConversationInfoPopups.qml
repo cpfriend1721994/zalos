@@ -219,7 +219,7 @@ Item {
                 spacing: Theme.dp(2)
                 ZMenuRow {
                     visible: popups.myRole === "owner"
-                    icon: popups.menuMemberRole === "admin" ? "group_remove" : "user_check"
+                    icon: popups.menuMemberRole === "admin" ? "shield_off" : "user_check"
                     label: popups.menuMemberRole === "admin" ? I18n.t("Gỡ quyền phó nhóm", "Remove as deputy")
                                                              : I18n.t("Thêm làm phó nhóm", "Make deputy")
                     onTriggered: {
@@ -238,7 +238,7 @@ Item {
                     }
                 }
                 ZMenuRow {
-                    icon: "group_remove"
+                    icon: "user_remove"
                     danger: true
                     label: I18n.t("Xóa khỏi nhóm", "Remove from group")
                     onTriggered: {

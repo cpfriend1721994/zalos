@@ -185,7 +185,7 @@ ColumnLayout {
                     Layout.preferredWidth: insideRow.optionWidth
                     label: I18n.t("Biểu tượng thẻ", "Tag icon")
                     tip: label
-                    icon: "tag"
+                    icon: "label"
                     selected: ZaloClient.settings.labelFolderBadge === "tag"
                     onChosen: ZaloClient.settings.labelFolderBadge = "tag"
                 }

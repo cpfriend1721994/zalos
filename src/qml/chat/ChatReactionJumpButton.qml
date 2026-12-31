@@ -23,7 +23,7 @@ ZSurface {
         id: content
         anchors.centerIn: parent
         spacing: Theme.dp(8)
-        ZIcon { anchors.verticalCenter: content.verticalCenter; name: "arrow_up"; size: 16; color: Theme.zaloBlue }
+        ZIcon { anchors.verticalCenter: content.verticalCenter; name: "chevron_up"; size: 16; color: Theme.zaloBlue }
         Rectangle {
             antialiasing: true
             anchors.verticalCenter: content.verticalCenter

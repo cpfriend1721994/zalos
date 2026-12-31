@@ -108,7 +108,7 @@ Item {
             MiniButton {
                 visible: !!(ZaloClient.calls.isVideo) && (miniStage.phase === "connected" || miniStage.phase === "connecting" || miniStage.phase === "outgoing")
                 enabled: !!(ZaloClient.calls.capture.cameraAvailable || ZaloClient.calls.capture.cameraOn)
-                iconName: ZaloClient.calls.capture.cameraOn ? "camera" : "camera_off"
+                iconName: ZaloClient.calls.capture.cameraOn ? "video" : "video_off"
                 activeDanger: !(ZaloClient.calls.capture.cameraOn)
                 tooltip: ZaloClient.calls.capture.cameraOn ? I18n.t("Tắt camera", "Turn off camera") : I18n.t("Bật camera", "Turn on camera")
                 onClicked: ZaloClient.calls.capture.setCamera(!ZaloClient.calls.capture.cameraOn)

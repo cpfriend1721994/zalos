@@ -120,7 +120,7 @@ void MenuRowItem::paintFront(QSGNode* parent, qreal dpr) const {
         ScenePaint::addIcon(parent, window(), QStringLiteral("check"), theme->uiLinkColor(), parts.check, dpr);
     }
     if (!parts.arrow.isEmpty()) {
-        ScenePaint::addIcon(parent, window(), QStringLiteral("chevron_right_small"), muted, parts.arrow, dpr);
+        ScenePaint::addIcon(parent, window(), QStringLiteral("chevron_right"), muted, parts.arrow, dpr);
     }
 }
 

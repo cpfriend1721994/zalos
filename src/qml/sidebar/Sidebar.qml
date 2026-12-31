@@ -281,7 +281,7 @@ Rectangle {
                 objectName: "labelFilterButton"
                 mode: "label"
                 hoverOpenDelay: 180
-                iconName: "tag"
+                iconName: "label"
                 iconSize: 15
                 leading: labelFilterButton.hasCurrent ? labelFilterDot.width + 4 : 0
                 anchors.right: typeFilterButton.left

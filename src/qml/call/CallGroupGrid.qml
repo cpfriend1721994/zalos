@@ -156,7 +156,7 @@ Item {
                     }
                     ZIcon {
                         visible: memberTile.camOff
-                        name: "camera_off"
+                        name: "video_off"
                         size: 14
                         color: "#FFFFFF"
                         anchors.verticalCenter: badgeRow.verticalCenter

@@ -132,8 +132,8 @@ Rectangle {
 
         ListModel {
             id: searchStepModel
-            ListElement { icon: "arrow_up"; step: -1; vi: "Kết quả trước"; en: "Previous result" }
-            ListElement { icon: "arrow_down"; step: 1; vi: "Kết quả sau"; en: "Next result" }
+            ListElement { icon: "chevron_up"; step: -1; vi: "Kết quả trước"; en: "Previous result" }
+            ListElement { icon: "chevron_down"; step: 1; vi: "Kết quả sau"; en: "Next result" }
         }
         Repeater {
             model: searchStepModel

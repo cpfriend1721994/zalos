@@ -117,7 +117,7 @@ RowLayout {
     ProfileFooterButton {
         objectName: "profileRemoveFriend"
         visible: !ZaloClient.profile.isSelf && ZaloClient.profile.isFriend
-        iconName: "group_remove"
+        iconName: "user_remove"
         iconColor: Theme.badgeRed
         textColor: Theme.badgeRed
         hoverBg: ThemeManager.errorBackgroundColor

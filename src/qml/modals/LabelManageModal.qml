@@ -160,13 +160,13 @@ Item {
                         color: ThemeManager.secondaryTextColor
                     }
                     IconAction {
-                        icon: "arrow_up"
+                        icon: "chevron_up"
                         tip: I18n.t("Lên", "Up")
                         enabled: labelRow.index > 0 && !ZaloClient.labels.busy
                         onTriggered: ZaloClient.labels.move(labelRow.labelRowId, -1)
                     }
                     IconAction {
-                        icon: "arrow_down"
+                        icon: "chevron_down"
                         tip: I18n.t("Xuống", "Down")
                         enabled: labelRow.index < ZaloClient.labelRows.count - 1 && !ZaloClient.labels.busy
                         onTriggered: ZaloClient.labels.move(labelRow.labelRowId, 1)
