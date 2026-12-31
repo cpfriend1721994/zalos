@@ -12,6 +12,7 @@
 #include "core/models/message_search_model.h"
 #include <QStyleHints>
 #include <QTcpServer>
+#include "core/platform/text_utils.h"
 #include "core/platform/theme_manager.h"
 #include "core/network/zalo_api_client.h"
 #include "core/views/conversation_selection.h"
@@ -1259,6 +1260,7 @@ private slots:
     void testTileRowLaysOutAndAnswersThePointer() {
         using Zalos::Core::Paint::TileRowItem;
         namespace ScenePaint = Zalos::Core::Paint::ScenePaint;
+        Zalos::Core::Platform::TextUtils sharedWords;
         ThemeManager themeMgr;
         const auto restore = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
         themeMgr.setInterfaceScalePercent(100);
@@ -1298,6 +1300,9 @@ private slots:
         };
         window.show();
         QVERIFY(QTest::qWaitForWindowExposed(&window));
+        const Zalos::Core::Platform::TextUtils* const words = &sharedWords;
+        QTRY_VERIFY(!window.grabWindow().isNull());
+        QCOMPARE(Zalos::Core::Platform::TextUtils::s_instance, words);
         for (const auto& [type, icon] : icons) {
             row.setItemType(type);
             QCOMPARE(row.tileIcon(), icon);

@@ -82,7 +82,8 @@ QString TileRowItem::tileIcon() const {
 }
 
 QColor TileRowItem::fileColor() const {
-    return QColor(Platform::TextUtils().fileTypeColor(m_fileExt));
+    const auto* text = Platform::TextUtils::s_instance;
+    return text ? QColor(text->fileTypeColor(m_fileExt)) : QColor();
 }
 
 QString TileRowItem::tileText() const {
