@@ -22,6 +22,7 @@ Rectangle {
         spacing: Theme.dp(4)
         clip: true
         model: stickerSuggestStrip.suggestions
+        ZSideWheel { list: stickerSuggestList }
         delegate: Rectangle {
             id: suggestCell
             required property var modelData

@@ -6,6 +6,7 @@ import Zalos
 ZSurface {
     id: root
     property bool searchFocused: false
+    property bool focusSearch: true
     width: root.parent ? Math.min(Theme.dp(380), root.parent.width - Theme.dp(32)) : Theme.dp(380)
     height: Math.min(root.parent ? root.parent.height - Theme.dp(32) : Theme.dp(420), Theme.dp(420))
     radius: Theme.dp(12)
@@ -74,6 +75,7 @@ ZSurface {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
+                            root.focusSearch = true;
                             root.tab = tabItem.index;
                             if (tabItem.index === 1) {
                                 ZaloClient.stickers.load();
@@ -243,7 +245,11 @@ ZSurface {
                 id: stickerSearch
                 Layout.fillWidth: true
                 onActiveFocusChanged: root.searchFocused = stickerSearch.activeFocus
-                Component.onCompleted: stickerSearch.forceActiveFocus()
+                Component.onCompleted: if (root.focusSearch) stickerSearch.forceActiveFocus()
+                Connections {
+                    target: root
+                    function onFocusSearchChanged(): void { if (root.focusSearch) stickerSearch.forceActiveFocus(); }
+                }
                 Component.onDestruction: if (root.searchFocused) root.searchFocused = false
                 placeholderText: I18n.t("Tìm sticker (ví dụ: chào, cảm ơn, haha)", "Search stickers (e.g. hello, thanks)")
                 onAccepted: {
@@ -431,6 +437,7 @@ ZSurface {
                 clip: true
                 reuseItems: true
                 model: stickerCategories.categories
+                ZSideWheel { list: packBar; onScrolled: function(contentX: real): void { packBar.savedX = contentX; } }
                 property real savedX: 0
                 onContentXChanged: {
                     if (packBar.moving || packBar.dragging) packBar.savedX = packBar.contentX;
@@ -507,7 +514,11 @@ ZSurface {
                 objectName: "gifSearch"
                 Layout.fillWidth: true
                 onActiveFocusChanged: root.searchFocused = gifSearch.activeFocus
-                Component.onCompleted: gifSearch.forceActiveFocus()
+                Component.onCompleted: if (root.focusSearch) gifSearch.forceActiveFocus()
+                Connections {
+                    target: root
+                    function onFocusSearchChanged(): void { if (root.focusSearch) gifSearch.forceActiveFocus(); }
+                }
                 Component.onDestruction: if (root.searchFocused) root.searchFocused = false
                 placeholderText: I18n.t("Tìm ảnh GIF", "Search GIFs")
                 onTextChanged: gifSearchTimer.restart()
@@ -533,6 +544,7 @@ ZSurface {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 model: VariantRowModel { rows: ZaloClient.gifs.categories }
+                ZSideWheel { list: gifCategoryList }
                 delegate: Rectangle {
                     id: gifCatChip
                     required property string name

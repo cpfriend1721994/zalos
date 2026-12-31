@@ -70,6 +70,8 @@ class ReactionDetailView : public QObject {
     Q_PROPERTY(QString tab READ tab WRITE setTab NOTIFY changed FINAL)
     Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::ReactionGroupView> tabs READ tabs NOTIFY changed FINAL)
     Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::ReactionPersonView> shownPeople READ shownPeople NOTIFY changed FINAL)
+    Q_PROPERTY(qreal othersTextWidth READ othersTextWidth NOTIFY changed FINAL)
+    Q_PROPERTY(qreal ownTextWidth READ ownTextWidth NOTIFY changed FINAL)
     Q_PROPERTY(bool pinned READ pinned NOTIFY placed FINAL)
     Q_PROPERTY(qreal anchorCenter READ anchorCenter NOTIFY placed FINAL)
     Q_PROPERTY(qreal anchorTop READ anchorTop NOTIFY placed FINAL)
@@ -85,6 +87,8 @@ public:
     QQmlListProperty<ReactionGroupView> tabs();
     QQmlListProperty<ReactionPersonView> shownPeople();
     void shrinkPools();
+    qreal othersTextWidth() const { return widestText(false); }
+    qreal ownTextWidth() const { return widestText(true); }
     bool pinned() const { return m_pinned; }
     qreal anchorCenter() const { return m_anchorCenter; }
     qreal anchorTop() const { return m_anchorTop; }
@@ -98,6 +102,7 @@ signals:
 
 private:
     void rebuildShown();
+    qreal widestText(bool own) const;
 
     bool m_known{false};
     int m_total{0};

@@ -9,8 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.8.3] - 2026-12-31
 
+### Added
+
+- **Scroll the Emoji Bars With the Mouse Wheel:** turn the wheel or swipe the touchpad over the bar of reactions on a message to see more of them. It also works on the suggested stickers above the message box and on the sticker packs and GIF topics. The chat behind stays where it is.
+
 ### Changed
 
+- **Full Names in "Who Reacted":** the list of people who reacted to a message now gets wider to fit the longest name instead of cutting it short.
 - **Typed Smileys Match Zalo PC:** `:)))`, `=)))`, `=))`, `;)`, `<3`, `:/`, `:-)`, `:-(`, `:-D`, `:-P` and `:-/` now stay as you typed them, because Zalo on the computer doesn't turn them into pictures. Zalo's own codes such as `:)`, `:))`, `:D`, `:v` and `/-heart`, and everything in the emoji picker, still show as pictures (#113).
 
 ### Fixed

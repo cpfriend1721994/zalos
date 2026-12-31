@@ -329,8 +329,6 @@ set(ZALOS_COMMON_SOURCES
     src/core/views/message_extra_views.cpp
     src/core/views/chat_pin_views.h
     src/core/views/chat_pin_views.cpp
-    src/core/views/chat_reaction_views.h
-    src/core/views/chat_reaction_views.cpp
     src/core/views/chat_suggest_views.h
     src/core/views/chat_suggest_views.cpp
     src/core/views/file_state_views.h
@@ -770,6 +768,8 @@ set(ZALOS_APP_SOURCES
     src/core/paint/text_block.cpp
     src/core/paint/conversation_row_item.h
     src/core/paint/conversation_row_item.cpp
+    src/core/views/chat_reaction_views.h
+    src/core/views/chat_reaction_views.cpp
     src/core/views/annotation_canvas_item.h
     src/core/views/annotation_canvas_item.cpp
     src/core/views/hidden_pin_flow.h
@@ -1033,6 +1033,7 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZScrollBar.qml
         src/qml/common/ZScrollView.qml
         src/qml/common/ZBusyIndicator.qml
+        src/qml/common/ZSideWheel.qml
         src/qml/common/ZSkeletonRows.qml
         src/qml/common/ZSlider.qml
         src/qml/common/ZSurface.qml

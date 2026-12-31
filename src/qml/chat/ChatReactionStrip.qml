@@ -11,6 +11,8 @@ RowLayout {
     Layout.fillWidth: true
     spacing: 0
 
+    ZSideWheel { id: stripWheel; list: reactList }
+
     Rectangle {
         id: reactPrev
         readonly property bool usable: !reactList.atXBeginning
@@ -26,12 +28,13 @@ RowLayout {
             hoverEnabled: true
             enabled: reactPrev.usable
             cursorShape: Qt.PointingHandCursor
-            onClicked: reactList.scrollBy(-3)
+            onClicked: stripWheel.glideBy(-3 * Theme.dp(34))
         }
     }
 
     ListView {
         id: reactList
+        objectName: "reactionStripList"
         Layout.preferredWidth: 6 * Theme.dp(34)
         Layout.preferredHeight: Theme.dp(32)
         orientation: ListView.Horizontal
@@ -39,13 +42,6 @@ RowLayout {
         spacing: Theme.dp(2)
         boundsBehavior: Flickable.StopAtBounds
         model: ZaloClient.reactionBoard.options()
-        function scrollBy(items: int): void {
-            const target = Math.max(0, Math.min(reactList.contentWidth - reactList.width,
-                                                reactList.contentX + items * Theme.dp(34)));
-            reactScroll.to = target;
-            reactScroll.restart();
-        }
-        NumberAnimation { id: reactScroll; target: reactList; property: "contentX"; duration: 180; easing.type: Easing.OutCubic }
         delegate: Rectangle {
             id: reactItem
             ReactionOptionView {
@@ -83,7 +79,7 @@ RowLayout {
             hoverEnabled: true
             enabled: reactNext.usable
             cursorShape: Qt.PointingHandCursor
-            onClicked: reactList.scrollBy(3)
+            onClicked: stripWheel.glideBy(3 * Theme.dp(34))
         }
     }
 }

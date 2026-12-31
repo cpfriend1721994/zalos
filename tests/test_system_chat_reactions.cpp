@@ -15,6 +15,7 @@
 #include "core/network/user_profile.h"
 #include "core/platform/ui_state.h"
 #include "core/platform/theme_manager.h"
+#include "core/paint/scene_paint.h"
 #include "core/network/zalo_api_client.h"
 
 class TestSystemChatReactions : public QObject {
@@ -24,6 +25,154 @@ private slots:
     void initTestCase() { systemTestSetup(); }
     void init() { systemTestPerTest(); }
     void cleanupTestCase() { systemTestTeardown(); }
+
+    void testWheelMovesTheReactionBar() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        QQmlComponent component(&engine);
+        component.setData(R"(import QtQuick
+import Zalos
+Window {
+    width: 320; height: 240; visible: true
+    Flickable {
+        objectName: "chatBehind"
+        width: 320; height: 240; contentHeight: 2000; contentY: 500
+        ChatReactionStrip { objectName: "strip"; y: 600; x: 20; msgId: "m-fixture" }
+    }
+})", QUrl());
+        QScopedPointer<QObject> root(component.create());
+        QVERIFY2(!root.isNull(), qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(root.data());
+        auto* list = window->findChild<QQuickItem*>(QStringLiteral("reactionStripList"));
+        auto* strip = window->findChild<QQuickItem*>(QStringLiteral("strip"));
+        auto* behind = window->findChild<QQuickItem*>(QStringLiteral("chatBehind"));
+        QVERIFY(list != nullptr && strip != nullptr && behind != nullptr);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QTRY_VERIFY(list->property("contentWidth").toDouble() > list->width() + 40);
+        const auto x = [list]() { return list->property("contentX").toDouble(); };
+        const double end = list->property("contentWidth").toDouble() - list->width();
+        ulong stamp = 5000;
+        const auto turn = [&](const QQuickItem* over, QPoint pixels, QPoint angle) {
+            const QPointF at = over->mapToScene(QPointF(over->width() / 2, over->height() / 2));
+            QWheelEvent wheel(at, window->mapToGlobal(at), pixels, angle, Qt::NoButton, Qt::NoModifier,
+                              pixels.isNull() ? Qt::NoScrollPhase : Qt::ScrollUpdate, false);
+            wheel.setTimestamp(stamp += 200);
+            QCoreApplication::sendEvent(window, &wheel);
+        };
+
+        QCOMPARE(x(), 0.0);
+        turn(list, {}, {0, -120});
+        QTRY_COMPARE(x(), qMin(72.0, end));
+        turn(list, {}, {0, 120});
+        QTRY_COMPARE(x(), 0.0);
+        for (int i = 0; i < qCeil(end / 72.0) + 1; ++i) turn(list, {}, {0, -120});
+        QTRY_COMPARE(x(), end);
+        turn(list, {}, {0, -120});
+        QTest::qWait(250);
+        QCOMPARE(x(), end);
+        turn(list, {0, 30}, {0, 60});
+        QCOMPARE(x(), end - 30.0);
+        const QQuickItem* arrow = strip->childItems().constFirst();
+        turn(arrow, {}, {0, 120});
+        QTRY_VERIFY(x() < end - 60.0);
+        QCOMPARE(behind->property("contentY").toDouble(), 500.0);
+    }
+
+    void testPeopleMenuStretchesToTheLongestName() {
+        const QString peer = QStringLiteral("u-wide-peer");
+        const QString name = QStringLiteral("Fixture Person With A Rather Long Display Name Number One");
+        ZaloClient client;
+        ThemeManager themeMgr;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-wide-me"));
+        client.selectConversation(peer, QStringLiteral("Fixture Peer"), QString());
+        MessageItem item;
+        item.id = QStringLiteral("64101");
+        item.cliMsgId = item.id;
+        item.isMine = true;
+        item.text = QStringLiteral("Fixture wide menu");
+        item.ts = QDateTime::currentMSecsSinceEpoch() - 60000;
+        client.messageModel()->mergeMessages(peer, {item});
+        const auto reactAs = [&](const QString& uid) {
+            client.reactionBoard()->receive(QJsonArray{
+                QJsonObject{{"uidFrom", uid}, {"idTo", peer}, {"content", QJsonObject{{"rIcon", "/-heart"}, {"rType", 5},
+                    {"rMsg", QJsonArray{QJsonObject{{"gMsgID", "64101"}}}}}}}}, false);
+        };
+        client.setUserForTesting(QStringLiteral("u-wide-short"), QStringLiteral("Fixture"), QString());
+        reactAs(QStringLiteral("0"));
+        reactAs(QStringLiteral("u-wide-short"));
+
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        QQmlComponent component(&engine);
+        component.setData(R"(import QtQuick
+import Zalos
+Window {
+    id: host
+    width: 900; height: 460; visible: true
+    ReactionDetailsPopup {
+        id: reactions
+        messageId: "64101"; view: ZaloClient.reactionBoard.detailView("64101"); tab: ""; areaWidth: host.width; areaHeight: 440
+    }
+    function show(): void { ZaloClient.reactionBoard.detailView("64101"); reactions.openAt(null, host.width / 2, 300, 330); }
+})", QUrl());
+        QScopedPointer<QObject> root(component.create());
+        QVERIFY2(!root.isNull(), qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(root.data());
+        QVERIFY(window != nullptr && QTest::qWaitForWindowExposed(window));
+        auto* menu = window->findChild<QObject*>(QStringLiteral("reactionDetailsPopup"));
+        QVERIFY(menu != nullptr);
+        const auto width = [menu]() { return menu->property("width").toDouble(); };
+        for (const int percent : {100, 150}) {
+            themeMgr.setInterfaceScalePercent(percent);
+            const auto dp = [&](int px) { return qRound(px * themeMgr.uiScale()); };
+            client.setUserForTesting(peer, QStringLiteral("Fixture"), QString());
+            reactAs(peer);
+            QMetaObject::invokeMethod(window, "show");
+            QTRY_VERIFY(menu->property("opened").toBool());
+            const double narrow = width();
+            QVERIFY2(narrow >= dp(240) && narrow < dp(400), qPrintable(QString::number(narrow)));
+
+            client.setUserForTesting(peer, name, QString());
+            QMetaObject::invokeMethod(window, "show");
+            QTRY_VERIFY2(width() > narrow + dp(60), qPrintable(QString::number(width())));
+            QVERIFY(width() < window->width() - dp(16));
+            TestSupport::waitForUiSettled(window, 200);
+            auto* list = menu->property("contentItem").value<QQuickItem*>()->findChild<QQuickItem*>(QStringLiteral("reactionPeopleList"));
+            QVERIFY(list != nullptr);
+            int seen = 0;
+            for (QQuickItem* row : list->property("contentItem").value<QQuickItem*>()->childItems()) {
+                const QString title = row->property("title").toString();
+                if (title.isEmpty() || !row->isVisible()) continue;
+                ++seen;
+                namespace Paint = Zalos::Core::Paint;
+                const Paint::ScenePaint::TextLine text(title, Paint::ScenePaint::uiFont(Paint::ScenePaint::fontPx(13, 10)));
+                const Paint::ScenePaint::TextLine note(row->property("note").toString(),
+                                                       Paint::ScenePaint::uiFont(row->property("notePixelSize").toInt()));
+                const double trailing = row->property("trailingWidth").toDouble();
+                const double room = row->width() - 2 * dp(6) - dp(34) - dp(10) - (trailing > 0 ? trailing + dp(10) : note.width() + 5);
+                QVERIFY2(text.naturalWidth() <= room, qPrintable(QStringLiteral("%1: %2 > %3").arg(title).arg(text.naturalWidth()).arg(room)));
+            }
+            QCOMPARE(seen, 3);
+            window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/reaction_people_wide_%1.png").arg(percent));
+
+            const int full = window->width();
+            window->resize(dp(260), 460);
+            QTRY_COMPARE(width(), double(dp(260) - dp(16)));
+            window->resize(full, 460);
+            QTRY_VERIFY(width() > narrow + dp(60));
+            QMetaObject::invokeMethod(menu, "close");
+            QTRY_VERIFY(!menu->property("opened").toBool());
+        }
+        themeMgr.setInterfaceScalePercent(100);
+    }
 
     void testReactionJumpKeepsMessageBelowPinBar() {
         const QString owner = QStringLiteral("u-reaction-jump-owner");

@@ -19,6 +19,11 @@ ZPopupMenu {
     readonly property real listLimit: Math.max(Theme.dp(46), Math.min(Theme.dp(240), (reactionPopup.below ? reactionPopup.roomBelow : reactionPopup.roomAbove)
                                                                       - reactionTabs.implicitHeight - reactionContent.spacing
                                                                       - reactionPopup.topPadding - reactionPopup.bottomPadding))
+    readonly property real othersWidth: reactionPopup.view.othersTextWidth + Theme.dp(6)
+    readonly property real ownWidth: reactionPopup.view.ownTextWidth > 0
+                                     ? reactionPopup.view.ownTextWidth + removeSize.implicitWidth + 2 * Theme.dp(10) : 0
+    readonly property real rowsWidth: Math.ceil(Math.max(reactionPopup.othersWidth, reactionPopup.ownWidth)) + Theme.dp(34) + Theme.dp(10)
+                                      + 2 * Theme.dp(6) + 2 + reactionPopup.leftPadding + reactionPopup.rightPadding
     signal tabSelected(string emoji)
 
     function openAt(target: ChatReactionPill, center: real, top: real, bottom: real): void {
@@ -34,7 +39,7 @@ ZPopupMenu {
     objectName: "reactionDetailsPopup"
     closePolicy: reactionPopup.pill !== null && reactionPopup.pill.hovered
                  ? ZPopupBase.CloseOnEscape : ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside
-    minMenuWidth: Math.min(reactionPopup.areaWidth - Theme.dp(16), Theme.dp(240))
+    minMenuWidth: Math.min(reactionPopup.areaWidth - Theme.dp(16), Math.max(Theme.dp(240), reactionPopup.rowsWidth))
     maxMenuWidth: reactionPopup.minMenuWidth
     cornerRadius: Theme.dp(16)
     x: Math.round(Math.max(Theme.dp(8), Math.min(reactionPopup.areaWidth - reactionPopup.width - Theme.dp(8),
@@ -64,6 +69,12 @@ ZPopupMenu {
         id: reactionContent
         spacing: Theme.dp(6)
         HoverHandler { id: popupHover; margin: Theme.dp(6) }
+        ZButton {
+            id: removeSize
+            visible: false
+            variant: "secondary"
+            text: I18n.t("Gỡ", "Remove")
+        }
 
         Flow {
             id: reactionTabs
@@ -93,6 +104,7 @@ ZPopupMenu {
         }
         ListView {
             id: reactionList
+            objectName: "reactionPeopleList"
             ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
             Layout.fillWidth: true
             Layout.preferredHeight: Math.min(reactionList.contentHeight, reactionPopup.listLimit)

@@ -1,12 +1,31 @@
 #include "views/chat_reaction_views.h"
 
+#include "platform/theme_manager.h"
+
 #include <QDateTime>
+#include <QFont>
+#include <QFontMetricsF>
+#include <QtMath>
 
 namespace Zalos::Core::Views {
 
 namespace {
 
 constexpr double kReopenGuardMs = 300.0;
+constexpr int kNameFont = 13;
+constexpr int kNoteFont = 15;
+
+QFontMetricsF metricsFor(int basePixelSize) {
+    QFont font;
+    qreal scale = 1.0;
+    if (const auto* theme = Platform::ThemeManager::s_instance) {
+        const QString family = theme->systemFontFamily();
+        font.setFamily(family.isEmpty() ? theme->appFontFamily() : family);
+        scale = theme->uiScale();
+    }
+    font.setPixelSize(qMax(11, qRound(basePixelSize * scale)));
+    return QFontMetricsF(font);
+}
 
 }
 
@@ -74,6 +93,19 @@ QQmlListProperty<ReactionGroupView> ReactionDetailView::tabs() {
 
 QQmlListProperty<ReactionPersonView> ReactionDetailView::shownPeople() {
     return qmlListProperty(this, &m_shown);
+}
+
+qreal ReactionDetailView::widestText(bool own) const {
+    const QFontMetricsF names = metricsFor(kNameFont);
+    const QFontMetricsF notes = metricsFor(kNoteFont);
+    const qreal suffix = own ? qMax(names.horizontalAdvance(QStringLiteral(" (Bạn)")), names.horizontalAdvance(QStringLiteral(" (You)"))) : 0.0;
+    qreal widest = 0.0;
+    for (const ReactionPersonView* person : m_people.active) {
+        if (person->isMe() != own) continue;
+        const QString note = person->emojis() + QLatin1Char(' ') + QString::number(person->count());
+        widest = qMax(widest, names.horizontalAdvance(person->name()) + suffix + notes.horizontalAdvance(note));
+    }
+    return qCeil(widest);
 }
 
 void ReactionDetailView::shrinkPools() {
