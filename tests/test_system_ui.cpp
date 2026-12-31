@@ -1136,7 +1136,10 @@ Window {
         const QVariant savedMode = settings.value("appearance/themeMode");
         const QVariant savedLight = settings.value("appearance/lightVariant");
         const QVariant savedDark = settings.value("appearance/darkVariant");
-        auto restore = qScopeGuard([&settings, savedMode, savedLight, savedDark]() {
+        const QVariant savedCustom = settings.value("appearance/customAccent");
+        const QVariant savedPreset = settings.value("appearance/accentPreset");
+        const QVariant savedSystemAccent = settings.value("appearance/cachedAccentColor");
+        auto restore = qScopeGuard([&settings, savedMode, savedLight, savedDark, savedCustom, savedPreset, savedSystemAccent]() {
             const auto put = [&settings](const char* key, const QVariant& v) {
                 if (v.isValid()) settings.setValue(key, v);
                 else settings.remove(key);
@@ -1144,6 +1147,9 @@ Window {
             put("appearance/themeMode", savedMode);
             put("appearance/lightVariant", savedLight);
             put("appearance/darkVariant", savedDark);
+            put("appearance/customAccent", savedCustom);
+            put("appearance/accentPreset", savedPreset);
+            put("appearance/cachedAccentColor", savedSystemAccent);
         });
         settings.remove("appearance/lightVariant");
         settings.remove("appearance/darkVariant");
@@ -1220,6 +1226,41 @@ Window {
                      qPrintable(QStringLiteral("%1,%2 %3x%4").arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height())));
         }
         QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(window->findChild<QQuickItem*>(QStringLiteral("accentCustomInput")) == nullptr);
+
+        auto* swatches = window->findChild<QQuickItem*>(QStringLiteral("accentSwatchGrid"));
+        auto* lastSwatch = window->findChild<QQuickItem*>(QStringLiteral("accentCustomSwatch"));
+        QVERIFY(swatches != nullptr && lastSwatch != nullptr);
+        for (const int width : {1040, 620, 1040}) {
+            window->resize(width, 760);
+            TestSupport::waitForUiSettled(window, 200);
+            qreal rightEdge = 0;
+            for (const QQuickItem* item : swatches->childItems()) rightEdge = qMax(rightEdge, item->x() + item->width());
+            QVERIFY2(qAbs(rightEdge - swatches->width()) < 1.0,
+                     qPrintable(QStringLiteral("window %1: swatches end at %2 of %3").arg(width).arg(rightEdge).arg(swatches->width())));
+            window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_accent_swatches_%1.png").arg(width));
+        }
+        QCOMPARE(lastSwatch->y(), 0.0);
+
+        const auto systemAccentBecomes = [&themeMgr](double r, double g, double b) {
+            themeMgr.onPortalSettingChanged(QStringLiteral("org.freedesktop.appearance"), QStringLiteral("accent-color"),
+                                            QDBusVariant(QVariantList{r, g, b}));
+        };
+        systemAccentBecomes(0.2, 0.4, 0.6);
+        QCOMPARE(themeMgr.systemAccentHex(), QStringLiteral("#336699"));
+        QVERIFY(themeMgr.accentPreset() != QLatin1String("custom"));
+        click("accentFromSystemButton");
+        QTRY_COMPARE(themeMgr.accentPreset(), QStringLiteral("custom"));
+        QCOMPARE(themeMgr.customAccentHex(), QStringLiteral("#336699"));
+        QCOMPARE(settings.value("appearance/customAccent").toString(), QStringLiteral("#336699"));
+        QTest::qWait(150);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_accent_from_system.png"));
+        systemAccentBecomes(0.6, 0.2, 0.4);
+        QCOMPARE(themeMgr.customAccentHex(), QStringLiteral("#336699"));
+        click("accentFromSystemButton");
+        QTRY_COMPARE(themeMgr.customAccentHex(), QStringLiteral("#993366"));
+        QCOMPARE(themeMgr.accentPreset(), QStringLiteral("custom"));
+        themeMgr.setAccentPreset(QStringLiteral("blue"));
 
         themeMgr.setThemeMode(ThemeManager::SystemTheme);
         QTRY_VERIFY(!section->isVisible());

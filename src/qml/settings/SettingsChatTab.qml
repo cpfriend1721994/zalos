@@ -176,6 +176,35 @@ ColumnLayout {
         }
 
         SettingsRow {
+            id: composerPickerRow
+            objectName: "composerPickerRow"
+            grouped: true
+            title: I18n.t("Biểu tượng, sticker, GIF", "Emoji, stickers, GIFs")
+
+            readonly property real optionWidth: Math.min(Theme.dp(110), (composerPickerRow.width - Theme.dp(36)) / 2)
+
+            SettingsSegmentedBar {
+                objectName: "composerPickerOptions"
+
+                SettingsSegmentedOption {
+                    objectName: "composerPickerMergedOption"
+                    Layout.preferredWidth: composerPickerRow.optionWidth
+                    label: I18n.t("Gộp một nút", "One button")
+                    selected: !ZaloClient.settings.composerPickerSplit
+                    onChosen: ZaloClient.settings.composerPickerSplit = false
+                }
+
+                SettingsSegmentedOption {
+                    objectName: "composerPickerSplitOption"
+                    Layout.preferredWidth: composerPickerRow.optionWidth
+                    label: I18n.t("Hiện cả ba", "All three")
+                    selected: ZaloClient.settings.composerPickerSplit
+                    onChosen: ZaloClient.settings.composerPickerSplit = true
+                }
+            }
+        }
+
+        SettingsRow {
             id: defaultReactionRow
             objectName: "defaultReactionRow"
             grouped: true

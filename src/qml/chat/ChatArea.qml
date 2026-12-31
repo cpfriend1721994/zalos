@@ -957,10 +957,10 @@ Rectangle {
             onAttachHoveredChanged: {
                 if (!composerBox.attachHovered) popups.closeComposerMoreSoon();
             }
-            onEmojiRequested: root.openEmojiPicker(0)
-            onEmojiHoveredChanged: {
-                if (composerBox.emojiHovered && !root.emojiPickerOpen) root.openEmojiPicker(0);
-                else if (!composerBox.emojiHovered && root.emojiPickerOpen) emojiLeaveTimer.restart();
+            onPickerRequested: function(tab: int): void { root.openEmojiPicker(tab); }
+            onHoveredPickerTabChanged: {
+                if (composerBox.hoveredPickerTab >= 0) root.hoverEmojiPicker(composerBox.hoveredPickerTab);
+                else if (root.emojiPickerOpen) emojiLeaveTimer.restart();
             }
             onFormatMenuRequested: function(kind: string, anchor: Item): void {
                 if (kind === "size") popups.openFormatPopup(popups.fontSizeMenu(), anchor);
@@ -1051,9 +1051,19 @@ Rectangle {
 
     property bool emojiPickerOpen: false
     property int emojiPickerTab: 0
+    property bool emojiPickerByHover: false
     property bool emojiPopupHovered: false
     property EmojiPickerPopup activeEmojiPicker: null
     function openEmojiPicker(tab: int): void {
+        root.emojiPickerByHover = false;
+        root.showEmojiPicker(tab);
+    }
+    function hoverEmojiPicker(tab: int): void {
+        if (root.emojiPickerOpen && !composerBox.pickerSplit) return;
+        if (!root.emojiPickerOpen) root.emojiPickerByHover = true;
+        root.showEmojiPicker(tab);
+    }
+    function showEmojiPicker(tab: int): void {
         root.emojiPickerTab = tab;
         if (root.emojiPickerOpen && root.activeEmojiPicker !== null) {
             root.activeEmojiPicker.tab = tab;
@@ -1075,7 +1085,7 @@ Rectangle {
     Timer {
         id: emojiLeaveTimer
         interval: 220
-        onTriggered: if (!composerBox.emojiHovered && !root.emojiPopupHovered && !root.emojiSearchFocused()) root.closeEmojiPicker()
+        onTriggered: if (composerBox.hoveredPickerTab < 0 && !root.emojiPopupHovered && !root.emojiSearchFocused()) root.closeEmojiPicker()
     }
     Connections {
         target: ZaloClient
@@ -1106,6 +1116,7 @@ Rectangle {
             contentItem: EmojiPickerPopup {
                 id: emojiPicker
                 tab: root.emojiPickerTab
+                focusSearch: emojiPopup.opened && !root.emojiPickerByHover
                 HoverHandler {
                     id: emojiPickerHover
                     onHoveredChanged: {

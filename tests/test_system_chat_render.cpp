@@ -114,7 +114,7 @@ private slots:
             }
         };
         checkGroup("chatLookGroup", {"chatBackgroundRow", "backgroundImageRow", "backgroundOpacityRow", "messageLayoutRow",
-                                     "composerToolsRow", "defaultReactionRow"});
+                                     "composerToolsRow", "composerPickerRow", "defaultReactionRow"});
         checkGroup("chatOptionsGroup", {"sendKeyRow", "mapProviderRow", "translationRow"});
         for (const auto* name : {"ownSideRightOption", "ownSideLeftOption", "sendKeyEnterOption", "sendKeyCtrlEnterOption"})
             QVERIFY2(find(QString::fromLatin1(name))->width() >= 80, name);
@@ -418,11 +418,70 @@ private slots:
         TestSupport::waitForUiSettled(window, 600);
         QVERIFY(find("privacyLocalSwitches") != nullptr && find("privacyAccountSwitches") != nullptr);
         QTRY_VERIFY(fits());
-        const qreal spare = find("settingsScroll")->height() - find("settingsScroll")->property("contentHeight").toDouble();
-        QVERIFY2(spare <= 8.0, qPrintable(QStringLiteral("%1 px left under the longest tab").arg(spare)));
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_privacy_compact.png"));
         client.settings()->setNotifyNewMessage(savedMessages);
         client.settings()->setNotifySound(savedSound);
+    }
+
+    void testSettingsWindowFitsItsLongestTab() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        client.setLoggedInForTesting(true);
+        const QString savedBackground = client.settings()->chatBackgroundMode();
+        const QString savedLanguage = client.appLanguage();
+        const auto restore = qScopeGuard([&]() {
+            client.settings()->setChatBackgroundMode(savedBackground);
+            client.setAppLanguage(savedLanguage);
+            themeMgr.setInterfaceScalePercent(100);
+        });
+        client.setAppLanguage(QStringLiteral("vi"));
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1700, 1400);
+        const auto find = [window](const char* name) { return window->findChild<QQuickItem*>(QString::fromLatin1(name)); };
+        const QStringList tabs{QStringLiteral("general"), QStringLiteral("appearance"), QStringLiteral("navigation"), QStringLiteral("conversations"),
+                               QStringLiteral("chat"), QStringLiteral("notifications"), QStringLiteral("privacy"), QStringLiteral("security"),
+                               QStringLiteral("data"), QStringLiteral("cache"), QStringLiteral("about")};
+        qreal plainHeight = 0;
+        for (const int scale : {100, 125, 150}) {
+            themeMgr.setInterfaceScalePercent(scale);
+            for (const char* background : {"none", "custom"}) {
+                client.settings()->setChatBackgroundMode(QString::fromLatin1(background));
+                qreal spare = 10000;
+                qreal height = 0;
+                for (const QString& tab : tabs) {
+                    client.openSettings(tab);
+                    TestSupport::waitForUiSettled(window, 250);
+                    QQuickItem* scroll = find("settingsScroll");
+                    const qreal left = scroll->height() - scroll->property("contentHeight").toDouble();
+                    const QString where = QStringLiteral("%1 at %2% with background %3").arg(tab).arg(scale).arg(QLatin1String(background));
+                    QVERIFY2(left >= -1.0, qPrintable(QStringLiteral("%1 needs %2 px more").arg(where).arg(-left)));
+                    spare = qMin(spare, left);
+                    const qreal frame = find("settingsDialogBorder")->height();
+                    if (height == 0) height = frame;
+                    QVERIFY2(qAbs(frame - height) < 0.5, qPrintable(QStringLiteral("%1 changes the height to %2").arg(where).arg(frame)));
+                    if (tab == QLatin1String("chat"))
+                        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_fit_%1_%2.png").arg(scale).arg(QLatin1String(background)));
+                }
+                qInfo("settings window at %d%% with background %s: %.0f px, %.0f px spare", scale, background, height, spare);
+                QVERIFY2(spare <= 1.0, qPrintable(QStringLiteral("%1 px left under the longest tab at %2%").arg(spare).arg(scale)));
+                QCOMPARE(find("mapProviderCombo")->property("font").value<QFont>().pixelSize(),
+                         qRound(13 * scale / 100.0));
+                if (scale == 100 && plainHeight == 0) plainHeight = height;
+                if (scale == 150 && QLatin1String(background) == QLatin1String("none"))
+                    QVERIFY(qAbs(height - plainHeight * 1.5) <= plainHeight * 0.05);
+            }
+        }
+        window->resize(1700, 1000);
+        TestSupport::waitForUiSettled(window, 250);
+        QVERIFY(find("settingsDialogBorder")->height() <= 1000 - 2 * 16);
     }
 
     void testSecurityCardStatusPlacement() {
@@ -1231,7 +1290,47 @@ private slots:
             QMetaObject::invokeMethod(chatArea, "openEmojiPicker", Q_ARG(int, 2));
             QCOMPARE(chatArea->property("emojiPickerTab").toInt(), 2);
             chatArea->setProperty("emojiPickerOpen", false);
-            QTest::qWait(100);
+            window->resize(1100, 700);
+            TestSupport::waitForUiSettled(window, 200);
+
+            auto* stickerBtn = window->findChild<QQuickItem*>("composerStickerButton");
+            auto* gifBtn = window->findChild<QQuickItem*>("composerGifButton");
+            auto* input = window->findChild<QQuickItem*>("msgInput");
+            QVERIFY(stickerBtn != nullptr && gifBtn != nullptr && input != nullptr);
+            QVERIFY(!stickerBtn->isVisible() && !gifBtn->isVisible());
+            const qreal mergedX = emojiBtn->mapToScene(QPointF(0, 0)).x();
+            client.settings()->setComposerPickerSplit(true);
+            const auto restorePickers = qScopeGuard([&client]() { client.settings()->setComposerPickerSplit(false); });
+            TestSupport::waitForUiSettled(window, 200);
+            QVERIFY(emojiBtn->isVisible() && stickerBtn->isVisible() && gifBtn->isVisible());
+            const auto centerOf = [](const QQuickItem* item) {
+                return item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
+            };
+            QCOMPARE(gifBtn->mapToScene(QPointF(0, 0)).x(), mergedX);
+            QVERIFY(centerOf(emojiBtn).x() < centerOf(stickerBtn).x() && centerOf(stickerBtn).x() < centerOf(gifBtn).x());
+            window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/test_chat_composer_three_pickers.png"));
+
+            input->forceActiveFocus();
+            QTest::mouseMove(window, centerOf(stickerBtn));
+            QTRY_VERIFY(chatArea->property("emojiPickerOpen").toBool());
+            QCOMPARE(chatArea->property("emojiPickerTab").toInt(), 1);
+            QTest::qWait(150);
+            QVERIFY2(!chatArea->property("activeEmojiPicker").value<QObject*>()->property("searchFocused").toBool(),
+                     "passing over a button must not take the typing focus");
+            QTest::mouseMove(window, centerOf(gifBtn));
+            QTRY_COMPARE(chatArea->property("emojiPickerTab").toInt(), 2);
+            QTest::mouseMove(window, QPoint(centerOf(input).x(), centerOf(input).y()));
+            QTRY_VERIFY(!chatArea->property("emojiPickerOpen").toBool());
+
+            QMetaObject::invokeMethod(stickerBtn, "clicked");
+            QTRY_VERIFY(chatArea->property("emojiPickerOpen").toBool());
+            QCOMPARE(chatArea->property("emojiPickerTab").toInt(), 1);
+            QTRY_VERIFY(chatArea->property("activeEmojiPicker").value<QObject*>()->property("searchFocused").toBool());
+            chatArea->setProperty("emojiPickerOpen", false);
+            client.settings()->setComposerPickerSplit(false);
+            TestSupport::waitForUiSettled(window, 200);
+            QCOMPARE(emojiBtn->mapToScene(QPointF(0, 0)).x(), mergedX);
+            QVERIFY(!stickerBtn->isVisible() && !gifBtn->isVisible());
         }
 
         window->resize(1100, 700);

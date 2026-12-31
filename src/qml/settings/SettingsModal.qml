@@ -175,8 +175,9 @@ Item {
         id: dialogCard
         anchors.centerIn: parent
         readonly property bool fullWindow: root.compactWindow || root.shortWindow
+        readonly property real fittingHeight: contentFrame.headerHeight + contentContainer.longestHeight + 2 * contentFrame.anchors.margins
         width: fullWindow ? root.width : Math.max(0, Math.min(root.width - Theme.dp(32), Theme.dp(880)))
-        height: fullWindow ? root.height : Math.max(0, Math.min(root.height - Theme.dp(32), Theme.dp(688)))
+        height: fullWindow ? root.height : Math.max(0, Math.min(root.height - Theme.dp(32), dialogCard.fittingHeight))
         radius: fullWindow ? 0 : Theme.radiusLarge
         color: ThemeManager.controlFillColor
         border.width: 0
@@ -340,10 +341,13 @@ Item {
                     Item {
                         id: contentContainer
                         width: settingsScroll.availableWidth
-                        implicitHeight: tabLoader.implicitHeight + contentContainer.topPadding + contentContainer.contentPadding
+                        implicitHeight: contentContainer.showsChat ? contentContainer.longestHeight
+                                                           : tabLoader.implicitHeight + contentContainer.topPadding + contentContainer.contentPadding
 
                         readonly property int contentPadding: root.compact ? Theme.dp(14) : Theme.dp(24)
                         readonly property int topPadding: Theme.dp(4)
+                        readonly property bool showsChat: root.currentTab === "chat"
+                        readonly property real longestHeight: Math.ceil(chatLoader.implicitHeight) + contentContainer.topPadding + contentContainer.contentPadding
 
                         function syncTabProps(): void {
                             if (!tabLoader.item) return;
@@ -363,11 +367,21 @@ Item {
                         }
 
                         Loader {
+                            id: chatLoader
+                            x: contentContainer.contentPadding
+                            y: contentContainer.topPadding
+                            width: contentContainer.width - 2 * contentContainer.contentPadding
+                            enabled: contentContainer.showsChat
+                            opacity: contentContainer.showsChat ? 1 : 0
+                            sourceComponent: SettingsChatTab {}
+                        }
+
+                        Loader {
                             id: tabLoader
                             x: contentContainer.contentPadding
                             y: contentContainer.topPadding
                             width: contentContainer.width - 2 * contentContainer.contentPadding
-                            source: root.currentPage !== "" ? Qt.resolvedUrl(root.currentPage) : ""
+                            source: root.currentPage !== "" && root.currentPage !== "SettingsChatTab.qml" ? Qt.resolvedUrl(root.currentPage) : ""
                             onLoaded: {
                                 contentContainer.syncTabProps();
                                 if (root.currentTab !== "data") return;

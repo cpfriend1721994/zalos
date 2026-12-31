@@ -168,12 +168,16 @@ Rectangle {
             ZIcon { name: "edit"; size: 16; color: ThemeManager.secondaryTextColor }
         }
 
-        ZIcon {
-            x: quickEmoji.x - width - Theme.dp(12)
-            y: Math.round(quickEmoji.y + (quickEmoji.height - height) / 2)
-            name: "sticker"
-            size: 16
-            color: ThemeManager.secondaryTextColor
+        Row {
+            id: pickerIcons
+            objectName: "chatPreviewPickers"
+            x: quickEmoji.x - pickerIcons.width - Theme.dp(12)
+            y: Math.round(quickEmoji.y + (quickEmoji.height - pickerIcons.height) / 2)
+            spacing: Theme.dp(12)
+
+            ZIcon { name: "sticker"; size: 16; color: ThemeManager.secondaryTextColor }
+            ZIcon { visible: ZaloClient.settings.composerPickerSplit; name: "sticker_square"; size: 16; color: ThemeManager.secondaryTextColor }
+            ZIcon { visible: ZaloClient.settings.composerPickerSplit; name: "gif"; size: 16; color: ThemeManager.secondaryTextColor }
         }
 
         ZIcon {

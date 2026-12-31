@@ -36,6 +36,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(int darkVariant READ darkVariant WRITE setDarkVariant NOTIFY themeVariantChanged FINAL)
     Q_PROPERTY(QString accentPreset READ accentPreset WRITE setAccentPreset NOTIFY accentPresetChanged FINAL)
     Q_PROPERTY(QString customAccentHex READ customAccentHex NOTIFY accentPresetChanged FINAL)
+    Q_PROPERTY(QString systemAccentHex READ systemAccentHex NOTIFY systemAccentColorChanged FINAL)
     Q_PROPERTY(bool customAccentAdjusted READ customAccentAdjusted NOTIFY customAccentAdjustedChanged FINAL)
     Q_PROPERTY(QString systemFontFamily READ systemFontFamily WRITE setSystemFontFamily NOTIFY systemFontFamilyChanged FINAL)
     Q_PROPERTY(QString appFontFamily READ appFontFamily NOTIFY systemFontFamilyChanged FINAL)
@@ -177,6 +178,7 @@ public:
     Q_INVOKABLE void setDarkVariant(int variant);
     QString accentPreset() const { return m_accentPreset; }
     Q_INVOKABLE void setAccentPreset(const QString& preset);
+    QString systemAccentHex() const { return m_systemAccentColor.isValid() ? m_systemAccentColor.name(QColor::HexRgb) : QString(); }
     QString customAccentHex() const { return m_customAccent.name(QColor::HexRgb); }
     bool customAccentAdjusted() const;
     Q_INVOKABLE QString accentPresetSwatch(const QString& preset) const;

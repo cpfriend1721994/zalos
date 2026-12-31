@@ -283,6 +283,23 @@ private slots:
             QCOMPARE(first->property("selected").toBool(), true);
             QCOMPARE(second->property("selected").toBool(), false);
         };
+        auto* pickerRow = tabItem->findChild<QQuickItem*>(QStringLiteral("composerPickerRow"));
+        auto* previewPickers = tabItem->findChild<QQuickItem*>(QStringLiteral("chatPreviewPickers"));
+        QVERIFY(pickerRow != nullptr && previewPickers != nullptr);
+        QVERIFY(!client.settings()->composerPickerSplit());
+        const auto previewIcons = [previewPickers]() {
+            const QList<QQuickItem*> icons = previewPickers->childItems();
+            return std::count_if(icons.cbegin(), icons.cend(), [](const QQuickItem* icon) { return icon->isVisible(); });
+        };
+        QCOMPARE(previewIcons(), 1);
+        client.settings()->setComposerPickerSplit(true);
+        QCOMPARE(previewIcons(), 3);
+        {
+            ZaloClient reopened;
+            QVERIFY(reopened.settings()->composerPickerSplit());
+        }
+        checkOptionPair(QStringLiteral("composerPickerMergedOption"), QStringLiteral("composerPickerSplitOption"));
+        QVERIFY(!client.settings()->composerPickerSplit());
         checkOptionPair(QStringLiteral("ownSideRightOption"), QStringLiteral("ownSideLeftOption"));
         QCOMPARE(client.settings()->ownMessageSide(), QStringLiteral("right"));
         auto* bubble = tabItem->findChild<QQuickItem*>(QStringLiteral("chatPreviewOwnBubble"));

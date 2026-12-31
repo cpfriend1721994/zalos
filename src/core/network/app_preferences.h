@@ -35,6 +35,7 @@ class AppPreferences : public QObject {
     Q_PROPERTY(bool labelFolderShowCount READ labelFolderShowCount WRITE setLabelFolderShowCount NOTIFY labelFolderShowCountChanged FINAL)
     Q_PROPERTY(QString conversationLabelStyle READ conversationLabelStyle WRITE setConversationLabelStyle NOTIFY conversationLabelStyleChanged FINAL)
     Q_PROPERTY(bool composerToolsOnTop READ composerToolsOnTop WRITE setComposerToolsOnTop NOTIFY composerToolsOnTopChanged FINAL)
+    Q_PROPERTY(bool composerPickerSplit READ composerPickerSplit WRITE setComposerPickerSplit NOTIFY composerPickerSplitChanged FINAL)
     Q_PROPERTY(QString sendKey READ sendKey WRITE setSendKey NOTIFY sendKeyChanged FINAL)
     Q_PROPERTY(QString mapProvider READ mapProvider WRITE setMapProvider NOTIFY mapProviderChanged FINAL)
     Q_PROPERTY(bool showBusinessButton READ showBusinessButton WRITE setShowBusinessButton NOTIFY showBusinessButtonChanged FINAL)
@@ -98,6 +99,8 @@ public:
     void setConversationLabelStyle(const QString& value);
     bool composerToolsOnTop() const { return m_composerToolsOnTop; }
     void setComposerToolsOnTop(bool value);
+    bool composerPickerSplit() const { return m_composerPickerSplit; }
+    void setComposerPickerSplit(bool value);
     QString sendKey() const { return m_sendKey; }
     void setSendKey(const QString& value);
     QString mapProvider() const { return m_mapProvider; }
@@ -162,6 +165,7 @@ signals:
     void labelFolderShowCountChanged();
     void conversationLabelStyleChanged();
     void composerToolsOnTopChanged();
+    void composerPickerSplitChanged();
     void sendKeyChanged();
     void mapProviderChanged();
     void showBusinessButtonChanged();
@@ -204,6 +208,7 @@ private:
     bool m_labelFolderShowCount{false};
     QString m_conversationLabelStyle{QStringLiteral("icon")};
     bool m_composerToolsOnTop{false};
+    bool m_composerPickerSplit{false};
     QString m_sendKey{QStringLiteral("enter")};
     QString m_mapProvider{QStringLiteral("google")};
     bool m_showBusinessButton{true};

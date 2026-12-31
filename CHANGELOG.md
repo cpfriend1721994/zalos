@@ -11,10 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Use Your Desktop's Accent Color:** Settings → "Giao diện" → "Màu nhấn" has a new "Lấy màu hệ thống" button on the right. It takes the accent color your desktop uses now and sets it as your custom color.
+- **Emoji, Stickers and GIFs as Three Buttons:** Settings → "Trò chuyện" → "Biểu tượng, sticker, GIF", right below "Công cụ soạn tin", chooses between one button for all three, as before, and a separate button for each next to the message box.
 - **Scroll the Emoji Bars With the Mouse Wheel:** turn the wheel or swipe the touchpad over the bar of reactions on a message to see more of them. It also works on the suggested stickers above the message box and on the sticker packs and GIF topics. The chat behind stays where it is.
 
 ### Changed
 
+- **Settings Window Fits Its Content:** the settings window is now exactly as tall as its longest page, "Trò chuyện", and follows the interface scale, so no page needs scrolling unless the Zalos window is too small.
 - **Full Names in "Who Reacted":** the list of people who reacted to a message now gets wider to fit the longest name instead of cutting it short.
 - **Typed Smileys Match Zalo PC:** `:)))`, `=)))`, `=))`, `;)`, `<3`, `:/`, `:-)`, `:-(`, `:-D`, `:-P` and `:-/` now stay as you typed them, because Zalo on the computer doesn't turn them into pictures. Zalo's own codes such as `:)`, `:))`, `:D`, `:v` and `/-heart`, and everything in the emoji picker, still show as pictures (#113).
 

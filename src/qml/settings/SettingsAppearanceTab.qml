@@ -241,14 +241,35 @@ ColumnLayout {
                 anchors.rightMargin: Theme.dp(12)
                 spacing: Theme.dp(8)
 
-                ZText {
-                    Layout.fillWidth: true
-                    text: I18n.t("Màu nhấn", "Accent color")
-                }
-
-                Flow {
+                RowLayout {
                     Layout.fillWidth: true
                     spacing: Theme.dp(8)
+
+                    ZText {
+                        Layout.fillWidth: true
+                        text: I18n.t("Màu nhấn", "Accent color")
+                    }
+
+                    ZButton {
+                        objectName: "accentFromSystemButton"
+                        visible: ThemeManager.systemAccentHex !== ""
+                        variant: "secondary"
+                        text: I18n.t("Lấy màu hệ thống", "Use system color")
+                        onClicked: ThemeManager.setCustomAccent(ThemeManager.systemAccentHex)
+                    }
+                }
+
+                Grid {
+                    id: accentGrid
+                    objectName: "accentSwatchGrid"
+                    readonly property real swatchSize: Theme.dp(34)
+                    readonly property int fitting: Math.max(2, Math.floor((accentGrid.width + Theme.dp(8)) / (accentGrid.swatchSize + Theme.dp(8))))
+                    Layout.fillWidth: true
+                    Layout.leftMargin: -Theme.dp(4)
+                    Layout.rightMargin: -Theme.dp(4)
+                    columns: Math.min(appearanceTab.accentPresets.length + 1, accentGrid.fitting)
+                    columnSpacing: Math.max(0, (accentGrid.width - accentGrid.columns * accentGrid.swatchSize) / (accentGrid.columns - 1))
+                    rowSpacing: Theme.dp(8)
 
                     Repeater {
                         model: appearanceTab.accentPresets

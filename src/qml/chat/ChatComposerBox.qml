@@ -17,10 +17,11 @@ Rectangle {
     readonly property ZTextArea input: msgInput
     readonly property bool toolsOnTop: ZaloClient.settings.composerToolsOnTop
     readonly property bool attachHovered: attachButton.hovered
-    readonly property bool emojiHovered: emojiButton.hovered
+    readonly property bool pickerSplit: ZaloClient.settings.composerPickerSplit
+    readonly property int hoveredPickerTab: emojiButton.hovered ? 0 : (stickerButton.hovered ? 1 : (gifButton.hovered ? 2 : -1))
 
     signal moreRequested(Item anchor)
-    signal emojiRequested()
+    signal pickerRequested(int tab)
     signal formatMenuRequested(string kind, Item anchor)
     signal listPageRequested(int direction)
     signal listFocusRequested(KeyEvent event)
@@ -474,7 +475,28 @@ Rectangle {
                 objectName: "composerEmojiButton"
                 Layout.alignment: Qt.AlignVCenter
                 iconName: "sticker"
-                onClicked: composer.emojiRequested()
+                Accessible.name: I18n.t("Biểu tượng cảm xúc", "Emoji")
+                onClicked: composer.pickerRequested(0)
+            }
+
+            ZIconButton {
+                id: stickerButton
+                objectName: "composerStickerButton"
+                visible: composer.pickerSplit
+                Layout.alignment: Qt.AlignVCenter
+                iconName: "sticker_square"
+                Accessible.name: I18n.t("Sticker", "Sticker")
+                onClicked: composer.pickerRequested(1)
+            }
+
+            ZIconButton {
+                id: gifButton
+                objectName: "composerGifButton"
+                visible: composer.pickerSplit
+                Layout.alignment: Qt.AlignVCenter
+                iconName: "gif"
+                Accessible.name: I18n.t("GIF", "GIF")
+                onClicked: composer.pickerRequested(2)
             }
 
             ComposerSendButtons {

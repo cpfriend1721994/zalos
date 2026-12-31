@@ -87,6 +87,7 @@ void AppPreferences::load() {
     m_labelFolderShowCount = flag("settings/labelFolderShowCount", false);
     m_conversationLabelStyle = choice("settings/conversationLabelStyle", kLabelStyles);
     m_composerToolsOnTop = flag("settings/composerToolsOnTop", !flag("settings/composerCompact", true));
+    m_composerPickerSplit = flag("settings/composerPickerSplit", false);
     m_sendKey = choice("settings/sendKey", kSendKeys);
     m_mapProvider = choice("settings/mapProvider", kMapProviders);
     m_showBusinessButton = flag("settings/showBusinessButton", true);
@@ -186,6 +187,10 @@ void AppPreferences::setConversationLabelStyle(const QString& value) {
 
 void AppPreferences::setComposerToolsOnTop(bool value) {
     assign(m_composerToolsOnTop, value, "settings/composerToolsOnTop", &AppPreferences::composerToolsOnTopChanged);
+}
+
+void AppPreferences::setComposerPickerSplit(bool value) {
+    assign(m_composerPickerSplit, value, "settings/composerPickerSplit", &AppPreferences::composerPickerSplitChanged);
 }
 
 void AppPreferences::setSendKey(const QString& value) {

@@ -14,6 +14,8 @@ Item {
     property int highlightedIndex: control.currentIndex
     property real chromeMinimumWidth: Theme.dp(160)
     property font font
+    font.family: Theme.fontFamily
+    font.pixelSize: Theme.fontBody
     property int modelRevision: 0
     readonly property int count: VariantRoles.modelCount(control.model) + (control.modelRevision * 0)
     readonly property string displayText: control.modelRevision >= 0 ? VariantRoles.modelTextAt(control.model, control.currentIndex, control.textRole) : ""
@@ -56,11 +58,6 @@ Item {
                             Math.ceil(control.longestLabelWidth) + Theme.dp(10 + 26 + 8) + (control.iconRole !== "" ? Theme.dp(24) : 0))
     Layout.minimumWidth: control.implicitWidth
     focus: true
-
-    Component.onCompleted: {
-        if (control.font.family === "") control.font.family = Theme.fontFamily;
-        if (control.font.pixelSize <= 0) control.font.pixelSize = Theme.fontBody;
-    }
 
     Keys.onDownPressed: function(event: KeyEvent): void {
         if (control.count <= 0) return;
