@@ -3127,6 +3127,36 @@ private slots:
         QCOMPARE(api.count("/api/group/getmg-v2"), 1);
     }
 
+    void testGroupPhotoChangeWithoutAddressIsLookedUp() {
+        const QString me = QStringLiteral("u-gp-me");
+        const QString group = QStringLiteral("g-gp");
+        const QString fresh = QStringLiteral("https://example.invalid/new.jpg");
+        TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
+            if (!r.target.contains(QStringLiteral("/api/group/getmg-v2"))) return TestSupport::jsonEnvelope(1);
+            return TestSupport::jsonEnvelope(0, QJsonObject{{"gridInfoMap", QJsonObject{{group, QJsonObject{
+                {"name", "Fixture Photo"}, {"totalMember", 2}, {"avt", fresh}}}}}});
+        });
+        ZaloClient client;
+        client.setMyUidForTesting(me);
+        client.setLoggedInForTesting(true);
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(me));
+        ConversationItem item;
+        item.id = group;
+        item.name = QStringLiteral("Fixture Photo");
+        item.isGroup = true;
+        item.avatarUrl = QStringLiteral("https://example.invalid/old.jpg");
+        client.conversationModel()->upsertConversation(item);
+        client.setGroupForTesting(group, item.name, item.avatarUrl);
+
+        client.handleGroupControlForTesting("update_avatar", QJsonObject{{"groupId", group}, {"avt", "https://example.invalid/sent.jpg"}});
+        QCOMPARE(client.conversationModel()->conversation(group).avatarUrl, QStringLiteral("https://example.invalid/sent.jpg"));
+        QCOMPARE(api.count("/api/group/getmg-v2"), 0);
+
+        client.handleGroupControlForTesting("update_avatar", QJsonObject{{"groupId", group}});
+        QTRY_COMPARE(client.conversationModel()->conversation(group).avatarUrl, fresh);
+        QCOMPARE(api.count("/api/group/getmg-v2"), 1);
+    }
+
     void testReceiptsAreFetchedOnceAClosedGroupGetsItsMembersBack() {
         using Zalos::Core::Models::MessageItem;
         const QString me = QStringLiteral("u-rc-me");

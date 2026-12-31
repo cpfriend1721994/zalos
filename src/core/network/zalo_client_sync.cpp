@@ -298,6 +298,8 @@ void ZaloClient::handleGroupControl(const QString& act, const QJsonObject& data,
             m_groups[gid].avatar = avatar;
             if (const QString full = data.value("fullAvt").toString(); !full.isEmpty()) rememberFullAvatar(gid, full, avatar);
             applyProfileToConversation(gid);
+        } else {
+            loadGroupInfo({gid});
         }
         addSystemNotice(gid, true, L("%1 đã đổi ảnh đại diện nhóm", "%1 changed the group photo").arg(actorName), ts);
     } else if (act == "join") {
