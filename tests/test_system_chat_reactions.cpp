@@ -262,6 +262,17 @@ Window {
         QQuickItem* const content0 = window->contentItem();
         QTRY_VERIFY(byType(content0, "ChatJumpDownButton") != nullptr);
         QTRY_COMPARE(byType(content0, "ChatJumpDownButton")->opacity(), 1.0);
+        {
+            QQuickItem* jump = byType(content0, "ChatJumpDownButton");
+            QTRY_COMPARE(jump->scale(), 1.0);
+            QQuickItem* glow = findVisible(jump, QStringLiteral("jumpDownGlow"));
+            QVERIFY(glow != nullptr);
+            QCOMPARE(glow->opacity(), 0.0);
+            QTest::mouseMove(window, jump->mapToScene(QPointF(jump->width() / 2, jump->height() / 2)).toPoint());
+            QTRY_VERIFY(glow->opacity() > 0.1);
+            QTest::qWait(200);
+            QCOMPARE(jump->scale(), 1.0);
+        }
         QVERIFY(QMetaObject::invokeMethod(chatArea, "jumpToBottom"));
         QTRY_VERIFY(byType(content0, "ChatJumpDownButton") == nullptr);
 
