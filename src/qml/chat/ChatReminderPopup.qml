@@ -62,16 +62,8 @@ ZPopup {
             Layout.fillWidth: true
             onTextChanged: ZaloClient.composer.followMentionCopy(scheduleContentInput.text, scheduleContentInput.cursorPosition)
             placeholderText: I18n.t("Nội dung tin nhắn...", "Message...")
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
-            color: ThemeManager.textColor
             placeholderTextColor: ThemeManager.secondaryTextColor
-            background: Rectangle {
-                color: ThemeManager.inputFillColor
-                border.color: scheduleContentInput.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
-                border.width: 1
-                radius: 4
-            }
         }
 
         ZCaption {

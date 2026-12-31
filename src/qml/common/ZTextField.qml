@@ -11,7 +11,7 @@ FocusScope {
     property real rightPadding: Theme.dp10
     property real topPadding: 0
     property real bottomPadding: 0
-    property Item background: defaultBg
+    property bool framed: true
     property alias text: input.text
     property alias length: input.length
     property alias preeditText: input.preeditText
@@ -39,40 +39,18 @@ FocusScope {
     function copy(): void { input.copy(); }
     function paste(): void { input.paste(); }
     function cut(): void { input.cut(); }
-    function attachBackground(): void {
-        const bg = control.background;
-        if (bg === null || bg === defaultBg) return;
-        bg.parent = control;
-        bg.z = -1;
-    }
 
     implicitHeight: Theme.dp36
     implicitWidth: Theme.dp(180)
-    Component.onCompleted: control.attachBackground()
-    onBackgroundChanged: control.attachBackground()
 
     Rectangle {
-        id: defaultBg
-        visible: control.background === defaultBg
+        visible: control.framed
         anchors.fill: control
         z: -1
         radius: Theme.radiusSmall
         color: ThemeManager.inputFillColor
         border.width: 1
         border.color: control.activeFocus ? Theme.zaloBlue : ThemeManager.controlBorderColor
-    }
-
-    Binding {
-        target: control.background
-        property: "width"
-        when: control.background !== null && control.background !== defaultBg
-        value: control.width
-    }
-    Binding {
-        target: control.background
-        property: "height"
-        when: control.background !== null && control.background !== defaultBg
-        value: control.height
     }
 
     TextInput {

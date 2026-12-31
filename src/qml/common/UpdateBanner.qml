@@ -152,81 +152,52 @@ Rectangle {
     LazyPopup {
         id: notesLazy
         destroyOnClose: true
-        ZPopup {
+        ZDialog {
             id: notesPopup
             objectName: "updateNotesPopup"
             parent: ZOverlay.overlay
             x: ZOverlay.overlay ? Math.round((ZOverlay.overlay.width - notesPopup.width) / 2) : 0
             y: ZOverlay.overlay ? Math.round((ZOverlay.overlay.height - notesPopup.height) / 2) : 0
-            width: Math.min(ZOverlay.overlay ? ZOverlay.overlay.width - 32 : 480, 480)
-            height: Math.min(ZOverlay.overlay ? ZOverlay.overlay.height - 40 : 520, 520)
-            modal: true
-            padding: 16
-            closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside
-            background: Rectangle {
-                color: ThemeManager.surfaceColor
-                radius: 12
-                border.color: ThemeManager.popupBorderColor
+            width: Math.min(ZOverlay.overlay ? ZOverlay.overlay.width - Theme.dp32 : Theme.dp(480), Theme.dp(480))
+            height: Math.min(ZOverlay.overlay ? ZOverlay.overlay.height - Theme.dp40 : Theme.dp(520), Theme.dp(520))
+            title: I18n.t("Có gì mới trong Zalos %1", "What's new in Zalos %1").arg(ZaloClient.updates.latestVersion)
+
+            ZScrollView {
+                id: notesScroll
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                contentWidth: availableWidth
+
+                ZText {
+                    width: notesScroll.contentWidth
+                    text: ZaloClient.updates.updateNotes
+                    wrapMode: Text.WordWrap
+                    lineHeight: 1.2
+                }
             }
-            contentItem: ColumnLayout {
-                spacing: 12
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
 
-                    ZText {
-                        Layout.fillWidth: true
-                        text: I18n.t("Có gì mới trong Zalos %1", "What's new in Zalos %1").arg(ZaloClient.updates.latestVersion)
-                        elide: Text.ElideRight
-                        font.pixelSize: Theme.fontSubtitle
-                        font.weight: Font.DemiBold
-                    }
-
-                    ZIconButton {
-                        iconName: "close"
-                        iconSize: 16
-                        tooltip: I18n.t("Đóng", "Close")
-                        onClicked: notesPopup.close()
-                    }
+                ZButton {
+                    variant: "secondary"
+                    iconName: "open_external"
+                    text: I18n.t("Trang phát hành", "Release page")
+                    onClicked: ZaloClient.links.openExternalUrl(ZaloClient.updates.updateUrl)
                 }
 
-                ZScrollView {
-                    id: notesScroll
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    clip: true
-                    contentWidth: availableWidth
+                Item { Layout.fillWidth: true }
 
-                    ZText {
-                        width: notesScroll.contentWidth
-                        text: ZaloClient.updates.updateNotes
-                        wrapMode: Text.WordWrap
-                        lineHeight: 1.2
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    ZButton {
-                        variant: "secondary"
-                        iconName: "open_external"
-                        text: I18n.t("Trang phát hành", "Release page")
-                        onClicked: ZaloClient.links.openExternalUrl(ZaloClient.updates.updateUrl)
-                    }
-
-                    Item { Layout.fillWidth: true }
-
-                    ZButton {
-                        visible: ZaloClient.updates.updateAvailable && !ZaloClient.updates.updatingApp && !ZaloClient.updates.updateInstalledRestartRequired
-                        text: ZaloClient.updates.canInAppUpdate ? I18n.t("Cập nhật", "Update") : I18n.t("Tải về", "Download")
-                        onClicked: {
-                            notesPopup.close();
-                            if (ZaloClient.updates.canInAppUpdate) ZaloClient.updates.installAvailableUpdate();
-                            else ZaloClient.links.openExternalUrl(ZaloClient.updates.updateUrl);
-                        }
+                ZButton {
+                    variant: "primary"
+                    visible: ZaloClient.updates.updateAvailable && !ZaloClient.updates.updatingApp && !ZaloClient.updates.updateInstalledRestartRequired
+                    text: ZaloClient.updates.canInAppUpdate ? I18n.t("Cập nhật", "Update") : I18n.t("Tải về", "Download")
+                    onClicked: {
+                        notesPopup.close();
+                        if (ZaloClient.updates.canInAppUpdate) ZaloClient.updates.installAvailableUpdate();
+                        else ZaloClient.links.openExternalUrl(ZaloClient.updates.updateUrl);
                     }
                 }
             }

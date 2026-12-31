@@ -112,7 +112,7 @@ FocusScope {
             leftPadding: 0
             rightPadding: 0
             clip: true
-            background: null
+            framed: false
             onAccepted: box.accepted()
             onTextEdited: box.textEdited()
             onTextChanged: {

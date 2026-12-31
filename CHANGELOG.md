@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Resend Stickers:** a sticker that failed to send now has "Gửi lại".
 - **A Preview When a Photo Can't Be Loaded:** if the original photo can't be loaded, for example because Zalo no longer keeps it, the photo viewer now shows the smaller picture from the chat and says so. "Thử lại" is still there.
 - **A Title Above Personal Details:** a profile now has a "Thông tin cá nhân" title above the phone number, gender and birthday, in the same style as "Nhóm chung".
+- **Same Look for More Pop-ups:** the pinned message, release notes and schedule message pop-ups now use the same frame, title and fields as the other Zalos dialogs.
 
 ### Optimized
 

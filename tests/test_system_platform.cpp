@@ -2361,6 +2361,33 @@ private slots:
         QVERIFY(!client.rendererBackend().isEmpty());
     }
 
+    void testUpdateNotesOpenFromTheBanner() {
+        CannedNetwork network;
+        network.pages.insert(QStringLiteral("latest"), QJsonDocument(QJsonObject{
+            {"tag_name", "v99.0.0"}, {"body", "- Fixture change one\n- Fixture change two"}, {"assets", QJsonArray{}}}).toJson(QJsonDocument::Compact));
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.updates()->useNetworkForTesting(&network, Zalos::Core::Platform::PackageKind::AppImage);
+        QQmlApplicationEngine engine;
+        prepareEngine(engine);
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        client.updates()->checkForUpdates();
+        QTRY_VERIFY_WITH_TIMEOUT(client.updates()->updateBannerVisible(), 3000);
+        QVERIFY(!client.updates()->updateNotes().isEmpty());
+        QTRY_VERIFY(window->findChild<QQuickItem*>(QStringLiteral("updateBannerNotes")) != nullptr);
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QQuickItem*>(QStringLiteral("updateBannerNotes")), "clicked"));
+        QTRY_VERIFY(window->findChild<QObject*>(QStringLiteral("updateNotesPopup")) != nullptr);
+        QPointer<QObject> notes = window->findChild<QObject*>(QStringLiteral("updateNotesPopup"));
+        QTRY_VERIFY(notes->property("opened").toBool());
+        QVERIFY(notes->property("title").toString().contains(QStringLiteral("99.0.0")));
+        TestSupport::waitForUiSettled(window, 300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_update_notes.png"));
+        QVERIFY(QMetaObject::invokeMethod(notes, "close"));
+        QTRY_VERIFY(notes.isNull());
+    }
+
     void testAppUpdaterPolicyAndVerify() {
         using namespace Zalos::Core::Platform;
         QCOMPARE(detectPackageKind(QStringLiteral("/tmp/Zalos.AppImage"), QStringLiteral("/usr/bin/zalos"), true, true), PackageKind::AppImage);
