@@ -7,9 +7,11 @@
 #include "platform/desktop_notifications.h"
 #include "platform/sound_engine.h"
 #include "platform/sound_preview.h"
+#include "platform/ui_state.h"
 
 #include <QDateTime>
 #include <QPointer>
+#include <QSet>
 #include <QTimer>
 
 namespace Zalos::Core::Network {
@@ -74,6 +76,50 @@ void ZaloClient::wireCalls(ZaloSession* session) {
     connect(m_calls, &Call::CallBridge::groupCallStarted, this, &ZaloClient::onGroupCallStarted);
     connect(m_calls, &Call::CallBridge::groupCallIncoming, this, &ZaloClient::onGroupCallIncoming);
     connect(m_calls, &Call::CallBridge::callFinished, this, &ZaloClient::onCallFinished);
+    connect(m_calls, &Call::CallBridge::inviteChanged, this, [this]() {
+        if (m_ui->groupCallInviting() && m_calls->inviteRoom() < 0) m_ui->closeGroupCallPicker();
+    });
+}
+
+void ZaloClient::openGroupCallInvite() {
+    if (m_calls->inviteRoom() > 0) m_ui->openGroupCallPicker(m_calls->groupConversationId(), true);
+}
+
+bool ZaloClient::groupRosterLoaded(const QString& groupId) const {
+    const auto it = m_groupRosters.constFind(groupId);
+    return it != m_groupRosters.cend() && !it->members.isEmpty();
+}
+
+QVariantList ZaloClient::groupCallCandidates(const QString& groupId) {
+    const QVariantList members = groupMembers(groupId);
+    if (!m_ui->groupCallInviting()) return members;
+    const QStringList busy = m_calls->busyInvitees();
+    QVariantList free;
+    for (const QVariant& item : members) {
+        const QVariantMap m = item.toMap();
+        if (!m.value(QStringLiteral("isMe")).toBool() && !busy.contains(m.value(QStringLiteral("id")).toString())) free.append(item);
+    }
+    return free;
+}
+
+void ZaloClient::submitGroupCallPicker(const QStringList& memberIds) {
+    const QString groupId = m_ui->groupCallPickerId();
+    if (groupId.isEmpty()) return;
+    if (m_ui->groupCallInviting()) {
+        const QSet<QString> wanted(memberIds.cbegin(), memberIds.cend());
+        QVariantList chosen;
+        const QVariantList candidates = groupCallCandidates(groupId);
+        for (const QVariant& item : candidates)
+            if (wanted.contains(item.toMap().value(QStringLiteral("id")).toString())) chosen.append(item);
+        if (chosen.isEmpty()) {
+            emit notice(L("Những người này đã có trong cuộc gọi.", "These people are already in the call."));
+            return;
+        }
+        m_calls->inviteToGroupCall(chosen);
+    } else {
+        startGroupCallWith(groupId, memberIds);
+    }
+    m_ui->closeGroupCallPicker();
 }
 
 void ZaloClient::onCallStateChanged() {

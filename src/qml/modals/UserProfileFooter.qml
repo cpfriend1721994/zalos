@@ -5,7 +5,6 @@ import Zalos
 
 RowLayout {
     id: profileFooter
-    required property FriendCard card
     signal reportRequested()
     signal blockRequested()
     signal unfriendRequested()
@@ -33,18 +32,8 @@ RowLayout {
     spacing: Theme.dp6
 
     ProfileFooterButton {
-        objectName: "profileToggleClose"
-        visible: profileFooter.card.known
-        iconName: profileFooter.card.close ? "star" : "star_outline"
-        iconColor: profileFooter.card.close ? Theme.zaloBlue : ThemeManager.secondaryTextColor
-        text: profileFooter.card.closeLabel
-        tooltip: profileFooter.card.closeTip
-        onClicked: profileFooter.card.toggleClose()
-    }
-
-    ProfileFooterButton {
         objectName: "profileReportAbuse"
-        visible: !profileFooter.card.known && ZaloClient.isLoggedIn && !ZaloClient.profile.isSelf && !ZaloClient.profile.isOfficial
+        visible: ZaloClient.isLoggedIn && !ZaloClient.profile.isSelf && !ZaloClient.profile.isOfficial
                  && ZaloClient.profile.userId !== ZaloClient.myCloudId
         iconName: "flag"
         text: I18n.t("Báo cáo", "Report")
@@ -54,7 +43,6 @@ RowLayout {
 
     ProfileFooterButton {
         objectName: "profileBlockUser"
-        visible: !profileFooter.card.known || ZaloClient.profile.isBlocked
         iconName: ZaloClient.profile.isBlocked ? "check" : "block"
         iconColor: ZaloClient.profile.isBlocked ? Theme.onlineGreen : ThemeManager.secondaryTextColor
         textColor: ZaloClient.profile.isBlocked ? Theme.onlineGreen : ThemeManager.textColor

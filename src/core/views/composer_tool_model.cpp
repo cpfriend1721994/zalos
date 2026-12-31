@@ -25,6 +25,7 @@ struct ToolSpec {
 constexpr ToolSpec kTools[] = {
     {.id = "Image", .icon = "image", .pinned = true, .titleVi = "Gửi ảnh", .titleEn = "Send image", .tipVi = "Gửi hình ảnh", .tipEn = "Send image"},
     {.id = "File", .icon = "clip", .pinned = true, .titleVi = "Gửi tệp", .titleEn = "Send file", .tipVi = "Đính kèm tệp tin", .tipEn = "Attach file"},
+    {.id = "Folder", .icon = "folder", .titleVi = "Gửi thư mục", .titleEn = "Send folder"},
     {.id = "Contact", .icon = "contact_card", .scope = Scope::Conversation, .titleVi = "Gửi danh thiếp", .titleEn = "Send a contact card"},
     {.id = "Bank", .icon = "bank", .scope = Scope::Conversation, .titleVi = "Gửi thông tin chuyển khoản", .titleEn = "Send bank transfer details"},
     {.id = "Doodle", .icon = "edit", .pinned = true, .titleVi = "Vẽ hình", .titleEn = "Draw"},

@@ -105,6 +105,7 @@ Rectangle {
         switch (toolId) {
         case "Image": imageFileDialog.open(); break;
         case "File": documentFileDialog.open(); break;
+        case "Folder": folderDialog.open(); break;
         case "Doodle": root.openDrawing(); break;
         case "Format": composerBox.formattingActive = !composerBox.formattingActive; break;
         default: popups.openTool(toolId);
@@ -627,6 +628,8 @@ Rectangle {
             Layout.preferredHeight: Theme.dp56
             sourceComponent: ChatSelectionBar {
                 selectedCount: selection.count
+                offersRecall: selection.offersRecall
+                canRecall: selection.canRecall
                 onExitRequested: selection.exit()
                 onCopyRequested: {
                     if (ZaloClient.copyMessages(selection.selectedIds) !== "") ZaloClient.showNotice(I18n.t("Đã sao chép", "Copied"));
@@ -637,6 +640,7 @@ Rectangle {
                     selection.exit();
                 }
                 onSaveRequested: { if (ZaloClient.mediaSaver.saveMessages(selection.selectedIds)) selection.exit(); }
+                onRecallRequested: Confirm.recallSelectedMessages(selection)
                 onDeleteRequested: Confirm.deleteSelectedMessages(selection)
             }
         }
@@ -864,6 +868,13 @@ Rectangle {
         title: I18n.t("Chọn tệp tin đính kèm", "Select document to attach")
         fileMode: ZFilePicker.OpenFiles
         nameFilters: [I18n.t("Tất cả các tệp (*.*)", "All files (*.*)")]
+        onAccepted: draftAttachments.addFiles(selectedFiles)
+    }
+
+    ZFilePicker {
+        id: folderDialog
+        title: I18n.t("Chọn thư mục để gửi", "Select folder to send")
+        fileMode: ZFilePicker.SelectFolder
         onAccepted: draftAttachments.addFiles(selectedFiles)
     }
 

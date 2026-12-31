@@ -495,7 +495,7 @@ Window {
     LazyOverlay { z: 905; active: ZaloClient.ui.labelMembersId > 0; source: active ? Qt.resolvedUrl("modals/LabelMembersModal.qml") : "" }
     LazyOverlay { active: ZaloClient.ui.showForwardModal; source: active ? Qt.resolvedUrl("modals/ForwardMessageModal.qml") : "" }
     LazyOverlay { active: ZaloClient.ui.showCreatePollModal; source: active ? Qt.resolvedUrl("modals/CreatePollModal.qml") : "" }
-    LazyOverlay { active: ZaloClient.ui.groupCallPickerId !== ""; source: active ? Qt.resolvedUrl("modals/GroupCallPickerModal.qml") : "" }
+    LazyOverlay { z: ZaloClient.ui.groupCallInviting ? 2100 : 900; active: ZaloClient.ui.groupCallPickerId !== ""; source: active ? Qt.resolvedUrl("modals/GroupCallPickerModal.qml") : "" }
     LazyOverlay { id: pollOverlay; z: 905; active: ZaloClient.polls.dialogId > 0; source: active ? Qt.resolvedUrl("modals/PollVoteDialog.qml") : "" }
     LazyOverlay { active: ZaloClient.groupAdmin.manageOpen; source: active ? Qt.resolvedUrl("modals/GroupManageModal.qml") : "" }
     LazyOverlay { active: ZaloClient.groupAdmin.joinOpen; source: active ? Qt.resolvedUrl("modals/GroupJoinModal.qml") : "" }

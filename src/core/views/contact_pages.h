@@ -26,7 +26,6 @@ class ContactPages : public Models::RowListModel {
     Q_PROPERTY(QString glyph READ glyph NOTIFY changed FINAL)
     Q_PROPERTY(bool showsToday READ showsToday NOTIFY changed FINAL)
     Q_PROPERTY(QString emptyTitle READ emptyTitle NOTIFY changed FINAL)
-    Q_PROPERTY(QString emptyHint READ emptyHint NOTIFY changed FINAL)
     Q_PROPERTY(QString emptyGlyph READ emptyGlyph NOTIFY changed FINAL)
 
 public:
@@ -36,11 +35,9 @@ public:
     QString glyph() const;
     bool showsToday() const;
     QString emptyTitle() const;
-    QString emptyHint() const;
     QString emptyGlyph() const;
 
     Q_INVOKABLE void open(const QString& key);
-    Q_INVOKABLE void toggleClose(const QString& uid);
 
 signals:
     void changed();
@@ -81,8 +78,8 @@ public:
     bool quiet() const;
 
     Q_INVOKABLE void open(const QString& section, const QString& uid);
-    Q_INVOKABLE void dismiss(const QString& section, const QString& uid);
-    Q_INVOKABLE void showAll(const QString& section);
+    Q_INVOKABLE void dismiss(const QString& uid);
+    Q_INVOKABLE void showAll();
 
 signals:
     void changed();
@@ -93,11 +90,7 @@ private:
     void refresh();
     Platform::BoardPerson person(const QString& uid) const;
     People birthdays(const QDate& today) const;
-    People closeFriends() const;
-    People online() const;
-    People toGreet(const QDate& today) const;
     People quietFriends(qint64 now) const;
-    People suggestions(qint64 now) const;
     QStringList byActivity(const std::function<bool(const QString&)>& wanted) const;
     void greet(const QString& uid);
 

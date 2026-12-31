@@ -1,9 +1,11 @@
 #include "sticker_store.h"
 
+#include "ai_stickers.h"
 #include "base/json_view.h"
 #include "zalo_session.h"
 #include "base/text_fold.h"
 
+#include <QDateTime>
 #include <QDir>
 #include <QJsonObject>
 #include <QFile>
@@ -25,6 +27,9 @@ namespace {
 
 constexpr int kMaxStickerInfo = 2000;
 constexpr int kMaxStickerInFlight = 4;
+constexpr int kPackHiddenFromStore = 5;
+constexpr int kPackPrivate = 6;
+constexpr int kPackExclusive = 7;
 
 QByteArray packInfo(const QJsonObject& info) {
     return QJsonDocument(info).toJson(QJsonDocument::Compact);
@@ -38,6 +43,11 @@ bool writeStickerInfo(const QString& path, const QHash<QString, QByteArray>& inf
     if (!f.open(QIODevice::WriteOnly)) return false;
     f.write(QJsonDocument(o).toJson(QJsonDocument::Compact));
     return f.commit();
+}
+
+QJsonObject packOf(const QJsonValue& detail) {
+    const QJsonObject root = detail.toObject();
+    return root.value("cate").isObject() ? root.value("cate").toObject() : root;
 }
 
 }
@@ -81,6 +91,8 @@ StickerStore::StickerStore(Hooks hooks, QObject* parent) : SessionService(hooks,
     m_saveTimer.setSingleShot(true);
     m_saveTimer.setInterval(2000);
     connect(&m_saveTimer, &QTimer::timeout, this, &StickerStore::saveCache);
+    connect(this, &StickerStore::stickersChanged, this, &StickerStore::packChanged);
+    connect(this, &StickerStore::categoriesChanged, this, &StickerStore::packChanged);
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
     setCacheFile(dir.isEmpty() ? QString() : dir + "/sticker-info.json");
 }
@@ -189,6 +201,7 @@ QVariantList StickerStore::recent() const {
 QString StickerStore::currentCategoryName() const {
     if (!m_query.isEmpty()) return QString();
     if (m_current == kRecentId) return tr("Gần đây");
+    if (m_current == kAiId) return QStringLiteral("Zalo AI Sticker");
     return m_catalog.value(m_current).value(QStringLiteral("name")).toString();
 }
 
@@ -204,6 +217,8 @@ QVariantList StickerStore::categories() const {
     };
     if (!recent().isEmpty())
         out.append(QVariantMap{{"id", kRecentId}, {"name", tr("Gần đây")}, {"iconUrl", QString()}});
+    if (!m_ai.isEmpty())
+        out.append(QVariantMap{{"id", kAiId}, {"name", QStringLiteral("Zalo AI Sticker")}, {"iconUrl", m_ai.first().toMap().value("url")}});
     for (int id : m_personal) {
         if (seen.contains(id)) continue;
         seen.append(id);
@@ -224,7 +239,48 @@ void StickerStore::setStickers(int cateId, const QVariantList& list, const QStri
     emit stickersChanged();
 }
 
+void StickerStore::refreshPersonal() {
+    ZaloSession* s = session();
+    if (!s || m_personalSaves > 0) return;
+    QPointer<StickerStore> self(this);
+    const quint64 gen = m_resetGen;
+    const quint64 edit = m_personalEdit;
+    busy(1);
+    s->fetchPersonalStickerList([self, gen, edit](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!self || gen != self->m_resetGen) return;
+        self->busy(-1);
+        const QJsonObject list = data.toObject();
+        const bool complete = list.value(QStringLiteral("sticker_cates")).isArray() || list.contains(QStringLiteral("version"));
+        if (ok && complete && edit == self->m_personalEdit) self->applyPersonal(list);
+    });
+}
+
+void StickerStore::refreshAi() {
+    const bool fresh = m_aiExpiresAt > QDateTime::currentMSecsSinceEpoch();
+    if (fresh) return;
+    if (!m_ai.isEmpty()) {
+        m_ai.clear();
+        if (m_current == kAiId) setStickers(kRecentId, recent());
+        emit categoriesChanged();
+    }
+    ZaloSession* s = session();
+    if (!s || m_aiLoading) return;
+    m_aiLoading = true;
+    QPointer<StickerStore> self(this);
+    const quint64 gen = m_resetGen;
+    s->fetchAiStickers([self, gen](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!self || gen != self->m_resetGen) return;
+        self->m_aiLoading = false;
+        if (!ok) return;
+        const QJsonObject o = data.toObject();
+        self->m_ai = AiStickers::fromList(o.value("stickers").toArray());
+        self->m_aiExpiresAt = AiStickers::expiryOf(o.value("expired_time"), QDateTime::currentMSecsSinceEpoch());
+        if (!self->m_ai.isEmpty()) emit self->categoriesChanged();
+    });
+}
+
 void StickerStore::load() {
+    refreshAi();
     if (m_loaded) {
         if (m_query.isEmpty()) selectCategory(m_current);
         return;
@@ -238,12 +294,7 @@ void StickerStore::load() {
     setStickers(kRecentId, recent());
     QPointer<StickerStore> self(this);
     const quint64 gen = m_resetGen;
-    busy(1);
-    s->fetchPersonalStickerList([self, gen](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!self || gen != self->m_resetGen) return;
-        self->busy(-1);
-        if (ok) self->applyPersonal(data.toObject());
-    });
+    refreshPersonal();
     busy(1);
     s->fetchStickerCategories([self, gen](bool ok, const QJsonValue& data, const QString&, int) {
         if (!self || gen != self->m_resetGen) return;
@@ -278,6 +329,7 @@ void StickerStore::load() {
 }
 
 void StickerStore::applyPersonal(const QJsonObject& data) {
+    m_personalKnown = true;
     m_personal.clear();
     if (data.contains(QStringLiteral("version")))
         m_personalVersion = data.value(QStringLiteral("version")).toVariant().toInt();
@@ -288,6 +340,10 @@ void StickerStore::applyPersonal(const QJsonObject& data) {
     emit categoriesChanged();
     backfillCategories();
     if (m_current == kRecentId && m_stickers.isEmpty() && !m_personal.isEmpty()) selectCategory(m_personal.first());
+    if (m_query.isEmpty() && isPersonalCategory(m_current) && m_packProblems.value(m_current).closed) {
+        m_packProblems.remove(m_current);
+        selectCategory(m_current);
+    }
 }
 
 void StickerStore::applyCatalog(const QJsonArray& cates) {
@@ -325,20 +381,78 @@ void StickerStore::backfillCategories() {
             if (!self || gen != self->m_resetGen) return;
             self->m_cateDetailInFlight.remove(cid);
             if (!ok) return;
-            const QJsonObject root = data.toObject();
-            const QJsonObject c = root.value("cate").isObject() ? root.value("cate").toObject() : root;
-            const QString name = c.value("name").toString();
-            QString iconUrl = c.value("iconUrl").toString();
-            if (iconUrl.isEmpty()) iconUrl = c.value("thumbImg").toString();
-            if (iconUrl.startsWith(QStringLiteral("http://")))
-                iconUrl.replace(0, 7, QStringLiteral("https://"));
-            if (iconUrl.isEmpty()) iconUrl = self->m_catalog.value(cid).value(QStringLiteral("iconUrl")).toString();
-            if (name.isEmpty() && iconUrl.isEmpty()) return;
-            self->m_catalog.insert(cid, {{"id", cid}, {"name", name}, {"iconUrl", iconUrl}});
-            emit self->categoriesChanged();
-            if (self->m_current == cid) emit self->stickersChanged();
+            self->rememberPack(cid, packOf(data));
         });
     }
+}
+
+bool StickerStore::rememberPack(int cateId, const QJsonObject& pack) {
+    const QString name = pack.value("name").toString();
+    QString iconUrl = pack.value("iconUrl").toString();
+    if (iconUrl.isEmpty()) iconUrl = pack.value("thumbImg").toString();
+    if (iconUrl.startsWith(QStringLiteral("http://")))
+        iconUrl.replace(0, 7, QStringLiteral("https://"));
+    if (iconUrl.isEmpty()) iconUrl = m_catalog.value(cateId).value(QStringLiteral("iconUrl")).toString();
+    if (name.isEmpty() && iconUrl.isEmpty()) return false;
+    m_catalog.insert(cateId, {{"id", cateId}, {"name", name}, {"iconUrl", iconUrl}});
+    emit categoriesChanged();
+    if (m_current == cateId) emit stickersChanged();
+    return true;
+}
+
+void StickerStore::openPack(int cateId) {
+    if (cateId <= 0) return;
+    ++m_searchSeq;
+    m_query.clear();
+    if (m_loaded) refreshPersonal();
+    else load();
+    m_packProblems.remove(cateId);
+    if (!isPersonalCategory(cateId) && !m_byCategory.contains(cateId)) checkPack(cateId);
+    selectCategory(cateId);
+    emit packRequested();
+}
+
+void StickerStore::checkPack(int cateId) {
+    ZaloSession* s = session();
+    if (!s || m_packChecks.contains(cateId)) return;
+    m_packChecks.insert(cateId);
+    busy(1);
+    QPointer<StickerStore> self(this);
+    const quint64 gen = m_resetGen;
+    s->fetchStickerCategoryDetail(cateId, [self, cateId, gen](bool ok, const QJsonValue& data, const QString& error, int code) {
+        if (!self || gen != self->m_resetGen) return;
+        self->m_packChecks.remove(cateId);
+        self->applyPackDetail(cateId, ok, data, error, code);
+        self->busy(-1);
+    });
+}
+
+void StickerStore::applyPackDetail(int cateId, bool ok, const QJsonValue& data, const QString& error, int code) {
+    if (!ok) {
+        m_packProblems.insert(cateId, {t("Không tải được bộ sticker: ", "Couldn't load the sticker pack: ") + err(error, code), false});
+    } else {
+        const QJsonObject pack = packOf(data);
+        const bool found = rememberPack(cateId, pack);
+        const int hidden = jsonInt32(pack.value(pack.contains("is_hidden") ? "is_hidden" : "isHidden"));
+        const bool closed = !found || (hidden != 0 && hidden != kPackHiddenFromStore);
+        if (closed && !isPersonalCategory(cateId)) {
+            const bool restricted = found && (hidden == kPackPrivate || hidden == kPackExclusive);
+            m_packProblems.insert(cateId, {restricted ? t("Không thể xem bộ sticker này.", "This sticker pack can't be viewed.")
+                                                      : t("Bộ sticker này không tồn tại.", "This sticker pack doesn't exist."), true});
+        }
+    }
+    if (m_current != cateId || !m_query.isEmpty()) return;
+    if (m_packProblems.contains(cateId)) setStickers(cateId, {});
+    else selectCategory(cateId);
+}
+
+bool StickerStore::packToggleShown() const {
+    if (!m_query.isEmpty() || m_current <= 0 || !m_personalKnown) return false;
+    return packSaved() || (!m_packChecks.contains(m_current) && !m_packProblems.contains(m_current));
+}
+
+QString StickerStore::packProblem() const {
+    return m_query.isEmpty() ? m_packProblems.value(m_current).text : QString();
 }
 
 bool StickerStore::isPersonalCategory(int cateId) const {
@@ -346,25 +460,33 @@ bool StickerStore::isPersonalCategory(int cateId) const {
 }
 
 void StickerStore::togglePersonalCategory(int cateId) {
-    if (cateId <= 0) return;
+    ZaloSession* s = session();
+    if (cateId <= 0 || !s || !m_personalKnown) return;
     const QList<int> prev = m_personal;
+    const quint64 edit = ++m_personalEdit;
     if (m_personal.contains(cateId)) m_personal.removeAll(cateId);
     else m_personal.append(cateId);
     emit categoriesChanged();
-    ZaloSession* s = session();
-    if (!s) return;
+    ++m_personalSaves;
     QPointer<StickerStore> self(this);
     const quint64 gen = m_resetGen;
     s->updatePersonalStickers(m_personalVersion, m_personal,
-                              [self, gen, prev](bool ok, const QJsonValue& data, const QString&, int) {
+                              [self, gen, edit, prev](bool ok, const QJsonValue& data, const QString& error, int code) {
         if (!self || gen != self->m_resetGen) return;
+        --self->m_personalSaves;
         if (!ok) {
-            self->m_personal = prev;
-            emit self->categoriesChanged();
+            if (edit == self->m_personalEdit) {
+                self->m_personal = prev;
+                emit self->categoriesChanged();
+                self->refreshPersonal();
+            }
+            self->failNotice("Không cập nhật được bộ sticker: ", "Couldn't update your sticker packs: ", error, code);
             return;
         }
-        const int nextVer = data.toObject().value(QStringLiteral("version")).toVariant().toInt();
+        const QJsonObject o = data.toObject();
+        const int nextVer = o.value(QStringLiteral("version")).toVariant().toInt();
         if (nextVer > 0) self->m_personalVersion = nextVer;
+        if (edit == self->m_personalEdit && o.value(QStringLiteral("sticker_cates")).isArray()) self->applyPersonal(o);
     });
 }
 
@@ -373,20 +495,34 @@ void StickerStore::selectCategory(int cateId) {
         setStickers(kRecentId, recent());
         return;
     }
+    if (cateId == kAiId) {
+        setStickers(kAiId, m_ai);
+        return;
+    }
     if (m_byCategory.contains(cateId)) {
         setStickers(cateId, m_byCategory.value(cateId));
         return;
     }
+    const bool closed = m_packProblems.value(cateId).closed;
+    if (!closed) m_packProblems.remove(cateId);
     setStickers(cateId, {});
     ZaloSession* s = session();
-    if (!s) return;
+    if (!s || closed || m_packChecks.contains(cateId) || m_packFetches.contains(cateId)) return;
+    m_packFetches.insert(cateId);
     busy(1);
     QPointer<StickerStore> self(this);
     const quint64 gen = m_resetGen;
-    s->fetchCategoryStickers(cateId, [self, cateId, gen](bool ok, const QJsonValue& data, const QString&, int) {
+    s->fetchCategoryStickers(cateId, [self, cateId, gen](bool ok, const QJsonValue& data, const QString& error, int code) {
         if (!self || gen != self->m_resetGen) return;
+        self->m_packFetches.remove(cateId);
+        if (ok) {
+            self->applyCategory(cateId, data);
+        } else {
+            self->m_packProblems.insert(cateId, {self->t("Không tải được bộ sticker: ", "Couldn't load the sticker pack: ")
+                                                     + self->err(error, code), false});
+            emit self->packChanged();
+        }
         self->busy(-1);
-        if (ok) self->applyCategory(cateId, data);
     });
 }
 
@@ -696,6 +832,10 @@ void StickerStore::loadHelloStickers() {
 }
 
 void StickerStore::send(const QVariantMap& sticker) {
+    if (AiStickers::isAiSticker(sticker)) {
+        if (m_hooks.sendAi) m_hooks.sendAi(sticker);
+        return;
+    }
     const qint64 id = sticker.value("id").toLongLong();
     if (id <= 0) return;
     if (m_hooks.send) m_hooks.send(id, sticker.value("cateId").toLongLong(), sticker.value("type").toInt());
@@ -728,7 +868,16 @@ void StickerStore::reset() {
     m_loading = 0;
     m_personal.clear();
     m_personalVersion = 0;
+    m_personalKnown = false;
+    ++m_personalEdit;
+    m_personalSaves = 0;
     m_cateDetailInFlight.clear();
+    m_packChecks.clear();
+    m_packFetches.clear();
+    m_packProblems.clear();
+    m_ai.clear();
+    m_aiExpiresAt = 0;
+    m_aiLoading = false;
     m_catalog.clear();
     m_catalogOrder.clear();
     m_excludedCates.clear();

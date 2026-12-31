@@ -178,7 +178,6 @@ Item {
     FriendCard {
         id: friendCard
         uid: ZaloClient.profile.userId
-        onViewerRequested: function(items: var, index: int): void { ImageViewerState.show(items, index); }
     }
 
     Component {
@@ -278,8 +277,16 @@ Item {
         id: card
         anchors.centerIn: parent
         width: Math.max(0, Math.min(root.width - Theme.dp32, Math.max(Theme.dp(396), footerLoader.implicitWidth + 48)))
-        height: Math.max(0, Math.min(root.height - Theme.dp40,
-                avatarBorder.y + avatarBorder.height + bodyScroll.anchors.topMargin + bodyColumn.implicitHeight + bodyScroll.anchors.bottomMargin))
+        objectName: "profileCard"
+        readonly property real room: Math.max(1, root.height - Theme.dp40)
+        readonly property real chromeHeight: avatarBorder.height + avatarBorder.anchors.topMargin + body.anchors.topMargin + body.bottomGap
+        readonly property real fixedHeight: card.chromeHeight + bodyColumn.implicitHeight
+                                            + (footerColumn.visible ? body.spacing + footerColumn.implicitHeight : 0)
+                                            + (mutualGroups.shown ? body.spacing + mutualGroups.headHeight : 0)
+        readonly property real coverHeight: Math.max(Theme.dp52, Math.min(120, card.room - card.fixedHeight - mutualGroups.wantedListHeight))
+        readonly property real contentHeight: card.coverHeight + card.chromeHeight + body.implicitHeight
+        height: card.contentHeight
+        scale: Math.min(1, card.room / Math.max(1, card.contentHeight))
         Behavior on height { NumberAnimation { duration: 200; easing.type: Easing.OutQuad } }
         radius: Theme.radiusLarge
         clip: true
@@ -295,26 +302,8 @@ Item {
             anchors.leftMargin: card.border.width
             anchors.rightMargin: card.border.width
             readonly property real innerRadius: Math.max(0, card.radius - card.border.width)
-            property real actionsBottom: 0
-            height: Math.max(coverArea.height, coverBackdrop.actionsBottom + Theme.dp20)
+            height: Math.max(coverArea.height, body.y + actionRow.y + actionRow.height + Theme.dp20)
             clip: true
-
-            function refreshActionsBottom(): void {
-                coverBackdrop.actionsBottom = actionRow.mapToItem(card, 0, actionRow.height).y;
-            }
-
-            Component.onCompleted: coverBackdrop.refreshActionsBottom()
-
-            Connections {
-                target: actionRow
-                function onYChanged(): void { coverBackdrop.refreshActionsBottom(); }
-                function onHeightChanged(): void { coverBackdrop.refreshActionsBottom(); }
-            }
-
-            Connections {
-                target: ZaloClient.profile
-                function onChanged(): void { coverBackdrop.refreshActionsBottom(); }
-            }
 
             Rectangle {
                 anchors.fill: coverBackdrop
@@ -343,7 +332,7 @@ Item {
             anchors.top: card.top
             anchors.left: card.left
             anchors.right: card.right
-            height: 120
+            height: card.coverHeight
             clip: true
 
             MouseArea {
@@ -451,22 +440,21 @@ Item {
             onAccepted: ZaloClient.profile.changeMyAvatar(TextUtils.urlText(selectedFile))
         }
 
-        ZScrollView {
-            id: bodyScroll
+        Column {
+            id: body
+            readonly property real bottomGap: 16
+            objectName: "profileBody"
+            spacing: Theme.dp12
             anchors.top: avatarBorder.bottom
             anchors.topMargin: 8
             anchors.left: card.left
             anchors.right: card.right
-            anchors.bottom: card.bottom
             anchors.leftMargin: 20
             anchors.rightMargin: 20
-            anchors.bottomMargin: 16
-            clip: true
-            contentWidth: availableWidth
 
             ColumnLayout {
                 id: bodyColumn
-                width: bodyScroll.availableWidth
+                width: body.width
                 spacing: 12
 
                 ColumnLayout {
@@ -619,17 +607,8 @@ Item {
                     UserProfileInfoRows {
                         id: infoRows
                         editing: root.isEditing
+                        chattedSince: friendCard.chattedSince
                     }
-
-                    Loader {
-                        active: friendCard.known
-                        visible: active
-                        Layout.fillWidth: true
-                        Layout.topMargin: Theme.dp8
-                        sourceComponent: UserProfileFriendPanel { card: friendCard }
-                    }
-
-                    Item { Layout.preferredHeight: Theme.dp8 }
 
                     UserProfileAvatarHistory {
                         editing: root.isEditing
@@ -638,36 +617,33 @@ Item {
                             root.openAvatarDeleteConfirm(photoId);
                         }
                     }
+                }
+            }
 
-                    ColumnLayout {
-                        visible: !ZaloClient.profile.isSelf
-                        Layout.fillWidth: true
-                        spacing: 8
+            UserProfileMutualGroups {
+                id: mutualGroups
+                width: body.width
+                rowLimit: Math.floor((card.room - card.fixedHeight - card.coverHeight + mutualGroups.rowGap)
+                                     / (mutualGroups.rowHeight + mutualGroups.rowGap))
+            }
 
-                        Loader {
-                            active: !ZaloClient.profile.isSelf
-                            Layout.fillWidth: true
-                            sourceComponent: ColumnLayout {
-                                spacing: 8
-                                UserProfileMutualGroups {}
-                                ZDivider {
-                                    Layout.topMargin: Theme.dp4
-                                    color: ThemeManager.dividerColor
-                                }
-                            }
-                        }
+            ColumnLayout {
+                id: footerColumn
+                visible: !ZaloClient.profile.isSelf
+                width: body.width
+                spacing: Theme.dp12
 
-                        Loader {
-                            id: footerLoader
-                            active: !ZaloClient.profile.isSelf
-                            Layout.fillWidth: true
-                            sourceComponent: UserProfileFooter {
-                                card: friendCard
-                                onReportRequested: Confirm.reportUser(ZaloClient.profile.userId)
-                                onBlockRequested: Confirm.blockUser(ZaloClient.profile.userId)
-                                onUnfriendRequested: Confirm.unfriend(ZaloClient.profile.userId)
-                            }
-                        }
+                ZDivider { color: ThemeManager.dividerColor }
+
+                Loader {
+                    id: footerLoader
+                    active: !ZaloClient.profile.isSelf
+                    Layout.fillWidth: true
+                    sourceComponent: UserProfileFooter {
+                        objectName: "profileFooter"
+                        onReportRequested: Confirm.reportUser(ZaloClient.profile.userId)
+                        onBlockRequested: Confirm.blockUser(ZaloClient.profile.userId)
+                        onUnfriendRequested: Confirm.unfriend(ZaloClient.profile.userId)
                     }
                 }
             }

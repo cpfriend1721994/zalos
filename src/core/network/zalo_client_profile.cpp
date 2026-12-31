@@ -12,6 +12,7 @@
 #include "media/media_utils.h"
 #include "base/text_fold.h"
 #include "base/file_name_policy.h"
+#include "base/folder_message.h"
 #include "network/hidden_chats.h"
 #include "network/pin_board.h"
 #include "base/url_policy.h"
@@ -296,17 +297,19 @@ void ZaloClient::openForwardModal(const QString& msgId, const QString& previewTe
 QVariantMap ZaloClient::fileInfoForUrl(const QString& fileUrlOrPath) {
     const QUrl url(fileUrlOrPath);
     const QString path = url.isLocalFile() ? url.toLocalFile() : fileUrlOrPath;
-    const QFileInfo fi(path);
-    const QString ext = fi.suffix().toLower();
+    const bool isFolder = QFileInfo(path).isDir();
+    const QFileInfo fi(isFolder ? QDir::cleanPath(path) : path);
+    const QString ext = isFolder ? QString() : fi.suffix().toLower();
     const bool isImg = FileNamePolicy::isImageExt(ext);
     const bool isVid = FileNamePolicy::isVideoExt(ext);
     QVariantMap item;
-    item["url"] = url.isLocalFile() ? url.toString() : QUrl::fromLocalFile(path).toString();
+    item["url"] = url.isLocalFile() && !isFolder ? url.toString() : QUrl::fromLocalFile(fi.filePath()).toString();
     item["path"] = path;
     item["name"] = fi.fileName();
     item["isImage"] = isImg;
     item["isVideo"] = isVid;
-    item["size"] = fi.size();
+    item["isFolder"] = isFolder;
+    item["size"] = isFolder ? 0 : fi.size();
     return item;
 }
 
@@ -586,6 +589,15 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
     }
     local.isForwarded = true;
     local.senderAvatar = m_userAvatar;
+    QJsonObject folderWire;
+    const QVariantMap sourceExtra = m_messageModel->message(threadOfMessage(msgId), msgId).extra();
+    if (msgType == QLatin1String("file") && sourceExtra.contains(FolderMessage::kFilesKey)) {
+        const int files = sourceExtra.value(FolderMessage::kFilesKey).toInt();
+        const QString data = sourceExtra.value(FolderMessage::kDataKey).toString();
+        folderWire = FolderMessage::wireOf(files, data.isEmpty() ? FolderMessage::dataOf(files, 0) : data);
+        local.insertExtra(FolderMessage::kFilesKey, files);
+        local.insertExtra(FolderMessage::kDataKey, data);
+    }
 
     for (auto it = shareOrigin.cbegin(); it != shareOrigin.cend(); ++it) local.insertExtra(it.key(), it.value());
     m_messageModel->mergeMessages(targetThreadId, {local});
@@ -647,13 +659,13 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
         if (!localPath.isEmpty()) {
             m_apiClient->session()->sendAttachment(targetThreadId, isGroup, localPath, cleanCaption,
                 [finish](bool ok, const QJsonValue& data, const QString& err, int code) { finish(ok, data, err, code); },
-                cliId);
+                cliId, 0, folderWire);
         } else if (!archivedPath.isEmpty()
                    && !(msgType == QLatin1String("image") && UrlPolicy::isWebUrl(sourceUrl)
                         && Media::MediaUtils::imageFormatOf(archivedPath) == "jxl")) {
             m_apiClient->session()->sendAttachment(targetThreadId, isGroup, archivedPath, cleanCaption,
                 [finish](bool ok, const QJsonValue& data, const QString& err, int code) { finish(ok, data, err, code); },
-                cliId);
+                cliId, 0, folderWire);
         } else if (!sourceUrl.isEmpty() && (sourceUrl.startsWith("http://") || sourceUrl.startsWith("https://"))) {
             QString name = msgType == QLatin1String("file") ? QFileInfo(text.trimmed()).fileName() : QString();
             if (name.isEmpty()) {
@@ -668,7 +680,7 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
                                         .filePath(QStringLiteral("zalos_fwd_%1_%2").arg(now).arg(++m_localSeq));
             QDir().mkpath(tempDir);
             const QString tempPath = QDir(tempDir).filePath(name);
-            const auto sendFile = [this, targetThreadId, isGroup, cleanCaption, tempDir, cliId, finish](const QString& err, const QString& readyPath) {
+            const auto sendFile = [this, targetThreadId, isGroup, cleanCaption, tempDir, cliId, finish, folderWire](const QString& err, const QString& readyPath) {
                 if (!err.isEmpty()) {
                     QDir(tempDir).removeRecursively();
                     finish(false, {}, err, 0);
@@ -684,7 +696,7 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
                         QDir(tempDir).removeRecursively();
                         finish(ok, res, sErr, code);
                     },
-                    cliId);
+                    cliId, 0, folderWire);
             };
             if (msgType == QLatin1String("image")) {
                 m_mediaSaver->exportPhoto(sourceUrl, tempPath, [this, guard, archivedPath, tempPath, sendFile](const MediaSaver::PhotoExport& result) {
@@ -708,6 +720,10 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
         } else {
             finish(false, {}, QStringLiteral("media_unavailable"), 0);
         }
+    } else if (const QVariantMap aiSticker = item.value("aiSticker").toMap(); isStickerForward && !aiSticker.isEmpty()) {
+        m_apiClient->session()->sendAiSticker(targetThreadId, isGroup, aiSticker,
+            [finish](bool ok, const QJsonValue& data, const QString& err, int code) { finish(ok, data, err, code); },
+            cliId);
     } else if (isStickerForward) {
         m_apiClient->session()->sendSticker(targetThreadId, isGroup, item.value("stickerId").toLongLong(),
             item.value("stickerCateId").toLongLong(), item.value("stickerType").toInt(),

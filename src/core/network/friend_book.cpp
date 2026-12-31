@@ -2,7 +2,6 @@
 
 #include "zalo_session.h"
 #include "core/base/memory_tuning.h"
-#include "core/base/text_fold.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -19,10 +18,6 @@ namespace Zalos::Core::Network {
 namespace {
 
 constexpr qint64 kActivityFreshMs = 60000;
-constexpr int kFirstReminderDelayMs = 60000;
-constexpr int kReminderEveryMs = 1800000;
-constexpr int kQuietUntilHour = 8;
-constexpr int kQuietFromHour = 22;
 constexpr int kProfileBatch = 100;
 constexpr int kMaxProfileBatches = 10;
 
@@ -45,26 +40,17 @@ QDate FriendBook::Birthday::onOrAfter(const QDate& from) const {
     return next >= from ? next : in(from.year() + 1);
 }
 
-FriendBook::FriendBook(Hooks hooks, QObject* parent) : SessionService(hooks, parent), m_hooks(std::move(hooks)) {
-    m_reminderTimer.setTimerType(Qt::VeryCoarseTimer);
-    connect(&m_reminderTimer, &QTimer::timeout, this, [this]() {
-        m_reminderTimer.setInterval(kReminderEveryMs);
-        announceReminders(QDateTime::currentDateTime());
-    });
-}
+FriendBook::FriendBook(Hooks hooks, QObject* parent) : SessionService(hooks, parent), m_hooks(std::move(hooks)) {}
 
 void FriendBook::reset() {
     dropPendingReplies();
-    m_records.clear();
-    m_foldedNotes.clear();
-    m_reminderTimer.stop();
+    m_hiddenAt.clear();
     m_birthdays.clear();
     m_activity.clear();
     m_activityAge.invalidate();
     m_activityRunning = false;
     m_birthdaysAsked = false;
     m_account.clear();
-    emit contactsChanged();
     emit changed();
 }
 
@@ -73,14 +59,8 @@ void FriendBook::load() {
     const auto* store = m_hooks.store();
     if (account.isEmpty() || account == m_account || !store) return;
     m_account = account;
-    m_records = store->loadFriendBook(account);
-    m_foldedNotes.clear();
-    for (auto it = m_records.cbegin(); it != m_records.cend(); ++it) {
-        if (!it->note.isEmpty()) m_foldedNotes.insert(it.key(), foldForSearch(it->note));
-    }
-    restartReminders();
+    m_hiddenAt = store->loadHiddenFromQuiet(account);
     m_birthdays = store->loadBirthdays();
-    emit contactsChanged();
     emit changed();
 }
 
@@ -127,113 +107,21 @@ void FriendBook::askMissingBirthdays() {
     }
 }
 
-void FriendBook::update(const QString& uid, const Offline::FriendRecord& record) {
-    if (record == Offline::FriendRecord{}) m_records.remove(uid);
-    else m_records.insert(uid, record);
-    if (auto* store = m_hooks.store()) store->saveFriendRecord(m_hooks.account(), uid, record);
-}
-
-void FriendBook::setClose(const QString& uid, bool close) {
-    Offline::FriendRecord record = m_records.value(uid);
-    if (uid.isEmpty() || record.close == close) return;
-    record.close = close;
-    update(uid, record);
-    emit contactsChanged();
-    emit changed();
-}
-
 void FriendBook::hideFromQuiet(const QString& uid) {
-    Offline::FriendRecord record = m_records.value(uid);
-    record.quietTs = qMax<qint64>(1, lastContact(uid));
-    update(uid, record);
+    if (uid.isEmpty()) return;
+    const qint64 hiddenAt = qMax<qint64>(1, lastContact(uid));
+    m_hiddenAt.insert(uid, hiddenAt);
+    if (auto* store = m_hooks.store()) store->saveHiddenFromQuiet(m_hooks.account(), uid, hiddenAt);
     emit changed();
 }
 
 bool FriendBook::hiddenFromQuiet(const QString& uid) const {
-    const qint64 hiddenAt = m_records.value(uid).quietTs;
+    const qint64 hiddenAt = m_hiddenAt.value(uid);
     return hiddenAt > 0 && lastContact(uid) <= hiddenAt;
-}
-
-void FriendBook::setNote(const QString& uid, const QString& note) {
-    Offline::FriendRecord record = m_records.value(uid);
-    const QString text = note.trimmed();
-    if (uid.isEmpty() || record.note == text) return;
-    record.note = text;
-    if (text.isEmpty()) m_foldedNotes.remove(uid);
-    else m_foldedNotes.insert(uid, foldForSearch(text));
-    update(uid, record);
-    emit contactsChanged();
-    emit changed();
-}
-
-bool FriendBook::noteMatches(const QString& uid, const QStringList& terms, const QString& foldedName) const {
-    const QString note = foldedNote(uid);
-    return !note.isEmpty() && containsAllTerms(foldedName + QLatin1Char(' ') + note, terms);
 }
 
 qint64 FriendBook::lastContact(const QString& uid) const {
     return qMax(m_activity.value(uid).lastTs, m_hooks.lastMessageTs(uid));
-}
-
-void FriendBook::setReminderDays(const QString& uid, int days) {
-    Offline::FriendRecord record = m_records.value(uid);
-    if (uid.isEmpty() || days < 0 || record.remindDays == days) return;
-    record.remindDays = days;
-    record.remindFrom = days > 0 ? QDateTime::currentMSecsSinceEpoch() : 0;
-    record.remindShown = 0;
-    update(uid, record);
-    restartReminders();
-    emit changed();
-}
-
-void FriendBook::remindLater(const QString& uid) {
-    Offline::FriendRecord record = m_records.value(uid);
-    if (record.remindDays == 0) return;
-    record.remindFrom = QDateTime::currentMSecsSinceEpoch();
-    update(uid, record);
-    emit changed();
-}
-
-QDate FriendBook::reminderDay(const QString& uid) const {
-    const Offline::FriendRecord record = m_records.value(uid);
-    if (record.remindDays == 0) return {};
-    return QDateTime::fromMSecsSinceEpoch(qMax(record.remindFrom, lastContact(uid))).date().addDays(record.remindDays);
-}
-
-QStringList FriendBook::dueReminders(const QDate& today) const {
-    QList<std::pair<QDate, QString>> due;
-    for (auto it = m_records.cbegin(); it != m_records.cend(); ++it) {
-        if (it->remindDays == 0 || !m_hooks.friends().contains(it.key()) || outOfSight(it.key())) continue;
-        if (const QDate day = reminderDay(it.key()); day <= today) due.append({day, it.key()});
-    }
-    std::ranges::sort(due);
-    QStringList uids;
-    for (const auto& entry : std::as_const(due)) uids.append(entry.second);
-    return uids;
-}
-
-void FriendBook::announceReminders(const QDateTime& now) {
-    if (!m_hooks.signedIn() || now.time().hour() < kQuietUntilHour || now.time().hour() >= kQuietFromHour) return;
-    QStringList fresh;
-    for (const QString& uid : dueReminders(now.date())) {
-        Offline::FriendRecord record = m_records.value(uid);
-        if (record.remindShown >= reminderDay(uid).startOfDay().toMSecsSinceEpoch()) continue;
-        record.remindShown = now.toMSecsSinceEpoch();
-        update(uid, record);
-        fresh.append(uid);
-    }
-    if (fresh.isEmpty()) return;
-    emit changed();
-    emit remindersDue(fresh);
-}
-
-void FriendBook::restartReminders() {
-    const bool wanted = std::ranges::any_of(m_records, [](const Offline::FriendRecord& record) { return record.remindDays > 0; });
-    if (!wanted) m_reminderTimer.stop();
-    else if (!m_reminderTimer.isActive()) {
-        m_reminderTimer.start(kFirstReminderDelayMs);
-        refreshActivity();
-    }
 }
 
 void FriendBook::refreshActivity() {

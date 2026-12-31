@@ -7,10 +7,13 @@ Rectangle {
     id: selectionBar
     objectName: "selectionBar"
     required property int selectedCount
+    required property bool offersRecall
+    required property bool canRecall
     signal exitRequested()
     signal copyRequested()
     signal forwardRequested()
     signal saveRequested()
+    signal recallRequested()
     signal deleteRequested()
     color: ThemeManager.surfaceColor
     Rectangle { anchors.left: selectionBar.left; anchors.right: selectionBar.right; anchors.top: selectionBar.top; height: 1; color: ThemeManager.dividerColor }
@@ -52,6 +55,14 @@ Rectangle {
             iconName: "download"
             tooltip: I18n.t("Lưu ảnh và tệp về máy", "Save pictures and files")
             onClicked: selectionBar.saveRequested()
+        }
+        ZIconButton {
+            objectName: "selectionRecallButton"
+            visible: selectionBar.offersRecall
+            enabled: selectionBar.canRecall
+            iconName: "undo"
+            tooltip: I18n.t("Thu hồi", "Recall")
+            onClicked: selectionBar.recallRequested()
         }
         ZIconButton {
             objectName: "selectionDeleteButton"

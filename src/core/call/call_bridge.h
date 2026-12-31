@@ -58,6 +58,7 @@ class CallBridge : public QObject {
     Q_PROPERTY(bool isVideo READ isVideo NOTIFY stateChanged FINAL)
     Q_PROPERTY(bool isGroup READ isGroup NOTIFY stateChanged FINAL)
     Q_PROPERTY(QQmlListProperty<Zalos::Core::Call::CallMemberView> groupMembers READ groupMembers NOTIFY stateChanged FINAL)
+    Q_PROPERTY(int inviteRoom READ inviteRoom NOTIFY inviteChanged FINAL)
     Q_PROPERTY(bool peerCamOff READ peerCamOff NOTIFY stateChanged FINAL)
     Q_PROPERTY(bool peerSharing READ peerSharing NOTIFY stateChanged FINAL)
     Q_PROPERTY(bool weakNetwork READ weakNetwork NOTIFY stateChanged FINAL)
@@ -136,6 +137,10 @@ public:
                         const QVariantList& groupMemberAvatars = {}, int groupMemberCount = 0);
     Q_INVOKABLE void joinGroupCall(const QString& callId, const QString& groupId, const QString& hostId,
                                    const QString& name, const QString& avatar, bool isVideo = false);
+    int inviteRoom() const { return m_invite.value(QLatin1String("room")).toInt(-1); }
+    QStringList busyInvitees() const;
+    QString groupConversationId() const { return m_groupConvId; }
+    void inviteToGroupCall(const QVariantList& members);
     Q_INVOKABLE void setHold(bool on);
     Q_INVOKABLE void requestVideoUpgrade();
     Q_INVOKABLE void respondVideoUpgrade(bool accept);
@@ -173,6 +178,7 @@ public:
 signals:
     void availabilityChanged();
     void stateChanged();
+    void inviteChanged();
     void incomingCall(const QString& peerName);
     void groupCallStarted(const QString& groupId, bool isVideo);
     void groupCallIncoming(const QString& conversationId, const QString& callId, const QString& callerId);
@@ -243,7 +249,9 @@ private:
     CallCapture::Link captureLink();
     bool m_cameraOffAnnounced{false};
     bool deferUntilEngineRetired(std::function<void()> start);
+    void publishState();
     void syncStateViews();
+    void syncInvite();
     void syncGroupVideoViews();
     void syncGroupTiles();
     QVector<GroupCallTileItem> buildGroupTiles() const;
@@ -259,6 +267,7 @@ private:
     std::atomic<int> m_pendingVideoFrames{0};
 
     QJsonObject m_ui;
+    QJsonObject m_invite;
     QString m_activePeer;
     QJsonValue m_activeCallId;
     int m_activeCallType{0};

@@ -4,6 +4,8 @@
 #include "core/platform/avatar_image_provider.h"
 #include "core/platform/icon_image_provider.h"
 #include "core/models/message_search_model.h"
+#include "core/models/recent_search_model.h"
+#include "core/network/hidden_chats.h"
 #include "core/platform/theme_manager.h"
 #include "core/platform/ui_state.h"
 #include "core/network/zalo_api_client.h"
@@ -15,6 +17,23 @@ QStringList messageIdsOf(const QVector<ZaloOfflineStore::SearchHit>& hits) {
     QStringList out;
     for (const auto& hit : hits) out << hit.msgId;
     return out;
+}
+
+QStringList recentNames(const ZaloClient& client) {
+    QStringList names;
+    const auto* recent = client.recentSearches();
+    for (int row = 0; row < recent->count(); ++row) names << recent->row(row).convName;
+    return names;
+}
+
+QString savedRecent(const ZaloClient& client) {
+    return client.offlineStore()->metaValue(ZaloOfflineStore::kRecentSearchesKey);
+}
+
+void addRecentPeople(ZaloClient& client) {
+    for (int i = 0; i < 7; ++i)
+        client.setUserForTesting(QStringLiteral("u-recent-%1").arg(i), QStringLiteral("Fixture Person %1").arg(i), QString());
+    client.setGroupForTesting(QStringLiteral("g-recent"), QStringLiteral("Fixture Team"), QString());
 }
 
 }
@@ -304,6 +323,274 @@ private slots:
         QVERIFY(!search.searching());
         QCOMPARE(search.peopleCount(), 0);
         QTRY_COMPARE(search.tab(), QStringLiteral("chats"));
+    }
+
+    void testRecentSearchesOrderAndSecrets() {
+        const QString owner = QStringLiteral("u-recent-owner");
+        const QString person = QStringLiteral("u-recent-2");
+        {
+            ZaloOfflineStore store;
+            store.bindOwner(owner);
+        }
+        {
+            ZaloClient client;
+            client.openOfflineCacheForTesting(owner);
+            addRecentPeople(client);
+            auto* recent = client.recentSearches();
+            QCOMPARE(recent->count(), 0);
+            for (int i = 0; i < 6; ++i) recent->addChat(QStringLiteral("u-recent-%1").arg(i));
+            QCOMPARE(recentNames(client), (QStringList{"Fixture Person 5", "Fixture Person 4", "Fixture Person 3",
+                                                       "Fixture Person 2", "Fixture Person 1"}));
+            recent->addChat(person);
+            QCOMPARE(recent->count(), 5);
+            QCOMPARE(recentNames(client).constFirst(), QStringLiteral("Fixture Person 2"));
+
+            recent->addKeyword(QStringLiteral(" lunch  plan "), QStringLiteral("u-recent-1"));
+            QCOMPARE(recentNames(client).constFirst(), QStringLiteral("lunch plan"));
+            QCOMPARE(recent->row(0).avatarIcon, QStringLiteral("search"));
+            recent->addKeyword(QStringLiteral("LUNCH plan"), QStringLiteral("g-recent"));
+            QCOMPARE(recent->count(), 6);
+            QCOMPARE(recentNames(client).constFirst(), QStringLiteral("LUNCH plan"));
+            recent->addKeyword(QStringLiteral("4821"), QStringLiteral("u-recent-1"));
+            QCOMPARE(recent->count(), 6);
+
+            client.setUserForTesting(person, QStringLiteral("Fixture Renamed"), QString());
+            recent->setWatched(true);
+            QVERIFY(recentNames(client).contains(QStringLiteral("Fixture Renamed")));
+            QVERIFY(!recentNames(client).contains(QStringLiteral("Fixture Person 2")));
+
+            client.setHiddenThreadsForTesting({person, QStringLiteral("g-recent")});
+            QCOMPARE(recentNames(client), (QStringList{"Fixture Person 5", "Fixture Person 4", "Fixture Person 3", "Fixture Person 1"}));
+            recent->addChat(person);
+            recent->addKeyword(QStringLiteral("renamed"), QStringLiteral("u-recent-1"));
+            QCOMPARE(recent->count(), 4);
+            client.setHiddenThreadsForTesting({});
+            recent->addKeyword(QStringLiteral("renamed"), QStringLiteral("u-recent-1"));
+            client.setHiddenThreadsForTesting({person, QStringLiteral("g-recent")});
+            client.setUserForTesting(person, QStringLiteral("Fixture Again"), QString());
+            client.setHiddenThreadsForTesting({person});
+            QVERIFY(!recentNames(client).contains(QStringLiteral("renamed")));
+            client.setHiddenThreadsForTesting({});
+            QCOMPARE(recentNames(client).constFirst(), QStringLiteral("renamed"));
+            recent->removeRow(0);
+            client.setHiddenThreadsForTesting({person, QStringLiteral("g-recent")});
+            QCOMPARE(recent->count(), 4);
+            QVERIFY(!savedRecent(client).contains(QStringLiteral("renamed"), Qt::CaseInsensitive));
+            QVERIFY(!savedRecent(client).contains(QStringLiteral("4821")));
+            QVERIFY(!savedRecent(client).contains(QStringLiteral("Fixture")));
+        }
+        {
+            ZaloClient client;
+            client.openOfflineCacheForTesting(owner);
+            addRecentPeople(client);
+            auto* recent = client.recentSearches();
+            recent->setWatched(true);
+            QCOMPARE(recentNames(client), (QStringList{"Fixture Person 5", "Fixture Person 4", "Fixture Person 3", "Fixture Person 1"}));
+            client.setHiddenThreadsForTesting({});
+            QCOMPARE(recentNames(client), (QStringList{"LUNCH plan", "Fixture Person 2", "Fixture Person 5",
+                                                       "Fixture Person 4", "Fixture Person 3", "Fixture Person 1"}));
+
+            QTemporaryDir dir;
+            const QString copy = dir.filePath(QStringLiteral("copy.db"));
+            QVERIFY(ZaloOfflineStore::snapshotAt(client.offlineStore()->databasePath(), copy, owner));
+            QVERIFY(!savedRecent(client).isEmpty());
+            QVERIFY(ZaloOfflineStore(copy).metaValue(ZaloOfflineStore::kRecentSearchesKey).isEmpty());
+
+            recent->removeRow(1);
+            QVERIFY(!recentNames(client).contains(QStringLiteral("Fixture Person 2")));
+            client.setHiddenThreadsForTesting({QStringLiteral("u-recent-5")});
+            client.hiddenChats()->applyRemoteReset();
+            QVERIFY(!recentNames(client).contains(QStringLiteral("Fixture Person 5")));
+            recent->clearAll();
+            QCOMPARE(recent->count(), 0);
+            recent->addChat(person);
+            QCOMPARE(recent->count(), 1);
+            client.logout(false);
+            QCOMPARE(recent->count(), 0);
+            QVERIFY(savedRecent(client).isEmpty());
+        }
+    }
+
+    void testRecentSearchesStayWithTheirAccount() {
+        {
+            ZaloOfflineStore store;
+            store.bindOwner(QStringLiteral("u-recent-a"));
+        }
+        {
+            ZaloClient client;
+            client.openOfflineCacheForTesting(QStringLiteral("u-recent-a"));
+            addRecentPeople(client);
+            client.recentSearches()->addChat(QStringLiteral("u-recent-1"));
+            QCOMPARE(client.recentSearches()->count(), 1);
+        }
+        {
+            ZaloOfflineStore store;
+            store.bindOwner(QStringLiteral("u-recent-b"));
+        }
+        ZaloClient client;
+        client.openOfflineCacheForTesting(QStringLiteral("u-recent-b"));
+        addRecentPeople(client);
+        client.recentSearches()->setWatched(true);
+        QCOMPARE(client.recentSearches()->count(), 0);
+    }
+
+    void testSidebarSearchRecordsOnlyWhatWasOpened() {
+        using Zalos::Core::Network::HiddenChats;
+        using Zalos::Core::Views::SidebarSearchController;
+        const QString hidden = QStringLiteral("u-recent-3");
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        addRecentPeople(client);
+        SidebarSearchController search;
+        search.setClient(&client);
+        QSignalSpy cleared(&search, &SidebarSearchController::clearRequested);
+        QSignalSpy typed(&search, &SidebarSearchController::inputRequested);
+        const auto type = [&search](const QString& text) { search.setInput(text, QString(), int(text.size())); };
+
+        search.setEngaged(true);
+        QVERIFY(!search.recentShown());
+        search.noteOpened(QStringLiteral("u-recent-1"));
+        QCOMPARE(client.recentSearches()->count(), 0);
+
+        type(QStringLiteral("person"));
+        QTRY_VERIFY(search.searching());
+        QCOMPARE(client.recentSearches()->count(), 0);
+        search.openPerson(QStringLiteral("u-recent-1"), QStringLiteral("Fixture Person 1"), QString(), false);
+        QCOMPARE(client.currentConversationId(), QStringLiteral("u-recent-1"));
+        QCOMPARE(cleared.count(), 1);
+        search.openMessage(QStringLiteral("u-recent-1"), QStringLiteral("9001"));
+        QCOMPARE(recentNames(client), (QStringList{"person", "Fixture Person 1"}));
+        QVERIFY(!search.recentShown());
+        type(QString());
+        QVERIFY(search.recentShown());
+
+        client.setHiddenPinHashForTesting(HiddenChats::pinDigest(QStringLiteral("4821")));
+        client.setHiddenThreadsForTesting({hidden});
+        type(QStringLiteral("4821"));
+        QTRY_COMPARE(client.hiddenSearch()->count(), 1);
+        client.openHiddenConversation(hidden);
+        search.noteOpened(hidden);
+        search.openMessage(QStringLiteral("u-recent-1"), QStringLiteral("9001"));
+        type(QStringLiteral("person 3"));
+        QTRY_COMPARE(search.query(), QStringLiteral("person 3"));
+        search.openMessage(QStringLiteral("u-recent-1"), QStringLiteral("9001"));
+        type(QString());
+        QCOMPARE(recentNames(client), (QStringList{"Fixture Person 1"}));
+
+        client.setHiddenThreadsForTesting({});
+        QCOMPARE(recentNames(client), (QStringList{"person", "Fixture Person 1"}));
+        search.openRecent(0);
+        QCOMPARE(typed.count(), 1);
+        QCOMPARE(typed.constFirst().constFirst().toString(), QStringLiteral("person"));
+        cleared.clear();
+        search.openRecent(1);
+        QCOMPARE(client.currentConversationId(), QStringLiteral("u-recent-1"));
+        QCOMPARE(cleared.count(), 1);
+        search.openRecent(7);
+        search.removeRecent(7);
+        QCOMPARE(client.recentSearches()->count(), 2);
+        search.clearRecent();
+        QVERIFY(!search.recentShown());
+        QCOMPARE(cleared.count(), 2);
+    }
+
+    void testRecentSearchPanelKeyboardAndButtons() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("[Bb]inding loop|TypeError|ReferenceError")));
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        addRecentPeople(client);
+        QQmlApplicationEngine engine;
+        auto* window = openMainWindow(engine, QSize(1280, 800));
+        QVERIFY(window != nullptr);
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        TestSupport::waitForUiSettled(window, 300);
+        const auto visible = [window](const char* name) { return findVisible(window->contentItem(), QLatin1String(name)); };
+        const auto pressFirst = [window](const char* name) {
+            auto* button = findVisible(window->contentItem(), QLatin1String(name));
+            return button && QMetaObject::invokeMethod(button, "clicked");
+        };
+        const auto clickFirst = [window](const char* name) {
+            auto* target = findVisible(window->contentItem(), QLatin1String(name));
+            if (!target) return false;
+            const QPoint at = target->mapToScene(QPointF(target->width() / 2.0, target->height() / 2.0)).toPoint();
+            QTest::mouseMove(window, at);
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, at);
+            return true;
+        };
+
+        QQuickItem* field = visible("sidebarSearchInput");
+        QVERIFY(field != nullptr);
+        QVERIFY(visible("conversationsEmptyState") != nullptr);
+        field->forceActiveFocus();
+        QTRY_VERIFY(field->hasActiveFocus());
+        TestSupport::waitForUiSettled(window, 200);
+        QVERIFY(visible("recentSearchList") == nullptr);
+        QVERIFY(visible("sidebarSearchClear") == nullptr);
+        QVERIFY(visible("conversationsEmptyState") != nullptr);
+
+        auto* recent = client.recentSearches();
+        recent->addChat(QStringLiteral("g-recent"));
+        recent->addChat(QStringLiteral("u-recent-1"));
+        recent->addChat(QStringLiteral("u-recent-2"));
+        recent->addKeyword(QStringLiteral("lunch"), QStringLiteral("u-recent-1"));
+        QTRY_VERIFY(visible("recentSearchList") != nullptr);
+        QVERIFY(visible("conversationsEmptyState") == nullptr);
+        QVERIFY(visible("sidebarSearchClear") != nullptr);
+        const int savedMode = themeMgr.themeMode();
+        for (const int mode : {0, 1}) {
+            themeMgr.setThemeMode(mode);
+            TestSupport::waitForUiSettled(window, 300);
+            window->grabWindow().save(mode == 0 ? QStringLiteral(ZALOS_BUILD_DIR "/ui_recent_search_light.png")
+                                                : QStringLiteral(ZALOS_BUILD_DIR "/ui_recent_search_dark.png"));
+        }
+        themeMgr.setThemeMode(savedMode);
+
+        QTest::keyClick(window, Qt::Key_Down);
+        QTRY_VERIFY(visible("recentSearchList") && visible("recentSearchList")->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Delete);
+        QCOMPARE(recentNames(client), (QStringList{"Fixture Person 2", "Fixture Person 1", "Fixture Team"}));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(field->hasActiveFocus());
+        QVERIFY(visible("recentSearchList") != nullptr);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(visible("recentSearchList") == nullptr);
+        QVERIFY(!field->hasActiveFocus());
+
+        field->forceActiveFocus();
+        QTRY_VERIFY(visible("recentSearchList") != nullptr);
+        QTest::keyClick(window, Qt::Key_Down);
+        QTRY_VERIFY(visible("recentSearchList") && visible("recentSearchList")->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Down);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_COMPARE(client.currentConversationId(), QStringLiteral("u-recent-1"));
+        QTRY_VERIFY(visible("recentSearchList") == nullptr);
+        QCOMPARE(recentNames(client).constFirst(), QStringLiteral("Fixture Person 1"));
+
+        field->forceActiveFocus();
+        QTRY_VERIFY(visible("recentSearchList") != nullptr);
+        QVERIFY(pressFirst("sidebarSearchClear"));
+        QTRY_VERIFY(visible("recentSearchList") == nullptr);
+        field->forceActiveFocus();
+        QTRY_VERIFY(visible("recentSearchRemove") != nullptr);
+        QVERIFY(clickFirst("recentSearchRemove"));
+        QTRY_COMPARE(recent->count(), 2);
+        QVERIFY(visible("recentSearchList") != nullptr);
+        QVERIFY(pressFirst("recentSearchClearAll"));
+        QTRY_VERIFY(visible("recentSearchList") == nullptr);
+        QCOMPARE(recent->count(), 0);
+
+        recent->addKeyword(QStringLiteral("lunch"), QStringLiteral("u-recent-1"));
+        field->forceActiveFocus();
+        QTRY_VERIFY(visible("recentSearchRow") != nullptr);
+        QVERIFY(clickFirst("recentSearchRow"));
+        QTRY_COMPARE(client.conversationModel()->searchQuery(), QStringLiteral("lunch"));
+        QCOMPARE(field->property("text").toString(), QStringLiteral("lunch"));
+        QVERIFY(field->hasActiveFocus());
+        QTRY_VERIFY(visible("recentSearchList") == nullptr);
     }
 
     void testSearchFieldsClearButton() {

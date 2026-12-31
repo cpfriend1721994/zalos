@@ -2,6 +2,7 @@
 
 #include "models/conversation_model.h"
 #include "models/message_search_model.h"
+#include "models/recent_search_model.h"
 #include "network/people_finder.h"
 #include "network/zalo_client.h"
 #include "views/social_views.h"
@@ -39,11 +40,15 @@ void SidebarSearchController::setClient(QObject* client) {
                     this, &SidebarSearchController::refreshCounts),
             connect(m_client->hiddenSearch(), &Models::MessageSearchModel::countChanged,
                     this, &SidebarSearchController::refreshCounts),
+            connect(m_client->recentSearches(), &Models::RecentSearchModel::countChanged,
+                    this, &SidebarSearchController::refreshRecent),
         };
     }
+    if (m_client) m_client->recentSearches()->setWatched(m_engaged);
     emit clientChanged();
     refreshQuery();
     refreshCounts();
+    refreshRecent();
 }
 
 void SidebarSearchController::setListCount(int count) {
@@ -102,6 +107,7 @@ void SidebarSearchController::refreshQuery() {
     const bool wasSearching = searching();
     m_query = query;
     emit queryChanged();
+    refreshRecent();
     if (wasSearching != searching()) pickTab();
 }
 
@@ -156,10 +162,67 @@ void SidebarSearchController::openFirstPersonHit() {
     }
     if (m_client->openFirstPeopleHit()) {
         m_pendingFirstHit = false;
+        noteOpened(m_client->currentConversationId());
         emit clearRequested();
     } else {
         m_pendingFirstHit = true;
     }
+}
+
+void SidebarSearchController::setEngaged(bool engaged) {
+    if (m_engaged == engaged) return;
+    m_engaged = engaged;
+    if (m_client) m_client->recentSearches()->setWatched(engaged);
+    emit engagedChanged();
+    refreshRecent();
+}
+
+void SidebarSearchController::refreshRecent() {
+    const bool shown = m_client && m_engaged && !searching() && m_client->recentSearches()->count() > 0;
+    if (m_recentShown == shown) return;
+    m_recentShown = shown;
+    emit recentShownChanged();
+    if (!shown && m_engaged && !searching()) emit clearRequested();
+}
+
+void SidebarSearchController::openPerson(const QString& id, const QString& name, const QString& avatar, bool isGroup) {
+    if (!m_client) return;
+    m_client->openSearchResult(id, name, avatar, isGroup);
+    noteOpened(id);
+    emit clearRequested();
+}
+
+void SidebarSearchController::openMessage(const QString& convId, const QString& msgId) {
+    if (!m_client) return;
+    if (searching()) m_client->recentSearches()->addKeyword(m_query, convId);
+    m_client->openMessageFromSearch(convId, msgId);
+}
+
+void SidebarSearchController::noteOpened(const QString& id) {
+    if (m_client && searching()) m_client->recentSearches()->addChat(id);
+}
+
+void SidebarSearchController::openRecent(int row) {
+    if (!m_client) return;
+    Models::RecentSearchModel* recent = m_client->recentSearches();
+    const Models::RecentSearchModel::Row hit = recent->row(row);
+    if (hit.id.isEmpty()) return;
+    if (hit.convId.isEmpty()) {
+        recent->touch(hit.id);
+        emit inputRequested(hit.convName);
+        return;
+    }
+    emit clearRequested();
+    recent->touch(hit.id);
+    m_client->openSearchResult(hit.convId, hit.convName, hit.avatar, hit.isGroup);
+}
+
+void SidebarSearchController::removeRecent(int row) {
+    if (m_client) m_client->recentSearches()->removeRow(row);
+}
+
+void SidebarSearchController::clearRecent() {
+    if (m_client) m_client->recentSearches()->clearAll();
 }
 
 }

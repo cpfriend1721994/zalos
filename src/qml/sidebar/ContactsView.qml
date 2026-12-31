@@ -42,18 +42,15 @@ Rectangle {
 
     component SocialRow: PersonRowItem {
         id: socialRow
-        required property SocialUserView modelData
+        property string uid
         height: Theme.dp60
         avatarSize: 40
         leftInset: Theme.dp22
         rightInset: Theme.dp22
         itemSpacing: Theme.dp10
-        avatarUrl: socialRow.modelData.avatar
-        personName: socialRow.modelData.name
         title: socialRow.personName
         titleBold: true
-        detail: socialRow.modelData.message
-        onClicked: if (socialRow.modelData.uid !== "") ZaloClient.viewProfile(socialRow.modelData.uid)
+        onClicked: if (socialRow.uid !== "") ZaloClient.viewProfile(socialRow.uid)
     }
 
     RowLayout {
@@ -266,7 +263,12 @@ Rectangle {
                         ZScroll.vertical: ZScrollBar {}
                         delegate: SocialRow {
                             id: sentRow
+                            required property SocialUserView modelData
                             width: sentList.width
+                            uid: sentRow.modelData.uid
+                            avatarUrl: sentRow.modelData.avatar
+                            personName: sentRow.modelData.name
+                            detail: sentRow.modelData.message
                             trailingWidth: cancelReqBtn.width
                             ZButton {
                                 id: cancelReqBtn
@@ -346,7 +348,6 @@ Rectangle {
                             required isOnline
                             required property string category
                             required property string subtitle
-                            required property bool isClose
                             readonly property bool isInvite: contactRow.category === "invites"
                             readonly property bool canShareCard: !contactRow.isGroup && !contactRow.isInvite
                                                                  && contactRow.category !== "deleted" && contactRow.id !== ZaloClient.myCloudId
@@ -365,7 +366,7 @@ Rectangle {
                             showStatusDot: true
                             title: contactRow.name
                             titlePixelSize: Theme.fontBodyLarge
-                            detail: contactRow.subtitle !== "" ? contactRow.subtitle
+                            detail: contactRow.isInvite ? contactRow.subtitle
                                     : (contactRow.isGroup && contactRow.memberCount > 0 ? contactRow.memberCount + I18n.t(" thành viên", " members") : "")
                             detailLines: contactRow.isInvite ? 2 : 1
                             trailingWidth: contactButtons.width
@@ -437,16 +438,6 @@ Rectangle {
                                         tooltip: I18n.t("Xem hồ sơ", "View profile")
                                         iconSize: 16
                                         onClicked: ZaloClient.viewProfile(contactRow.id)
-                                    }
-
-                                    ZIconButton {
-                                        objectName: "contactToggleClose"
-                                        visible: !root.compact && contactRow.category === "friends"
-                                        iconName: contactRow.isClose ? "star" : "star_outline"
-                                        tooltip: contactRow.isClose ? I18n.t("Bỏ khỏi bạn thân", "Remove from close friends")
-                                                                    : I18n.t("Thêm vào bạn thân", "Add to close friends")
-                                        iconSize: 16
-                                        onClicked: pages.toggleClose(contactRow.id)
                                     }
 
                                     ZIconButton {
@@ -558,6 +549,8 @@ Rectangle {
 
                     ListView {
                         id: recommList
+                        objectName: "friendRecommendationList"
+                        highlightFollowsCurrentItem: false
                         ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
                         anchors.fill: parent
                         clip: true
@@ -569,20 +562,38 @@ Rectangle {
                         delegate: SocialRow {
                             id: recRow
                             objectName: "friendRecommendationRow"
-                            readonly property bool reqSent: recRow.modelData.isSent
+                            required uid
+                            required property string name
+                            required property string avatar
+                            required property string subtitle
+                            required property bool isSent
                             width: recommList.width
-                            personName: recRow.modelData.name !== "" ? recRow.modelData.name : recRow.modelData.uid
-                            trailingWidth: recAddBtn.width
-                            ZButton {
-                                id: recAddBtn
-                                objectName: "friendRecommendationAdd"
+                            avatarUrl: recRow.avatar
+                            personName: recRow.name
+                            detail: recRow.subtitle
+                            trailingWidth: recButtons.width
+                            Row {
+                                id: recButtons
                                 anchors.right: recRow.right
                                 anchors.rightMargin: Theme.dp22
                                 anchors.verticalCenter: recRow.verticalCenter
-                                variant: "primary"
-                                enabled: !recRow.reqSent
-                                text: recRow.reqSent ? I18n.t("Đã gửi", "Sent") : I18n.t("Kết bạn", "Add friend")
-                                onClicked: ZaloClient.people.sendFriendRequest(recRow.modelData.uid, I18n.t("Xin chào, kết bạn với mình nhé!", "Hi, let's connect on Zalo!"))
+                                spacing: Theme.dp6
+                                ZButton {
+                                    objectName: "friendRecommendationAdd"
+                                    anchors.verticalCenter: recButtons.verticalCenter
+                                    variant: "primary"
+                                    enabled: !recRow.isSent
+                                    text: recRow.isSent ? I18n.t("Đã gửi", "Sent") : I18n.t("Kết bạn", "Add friend")
+                                    onClicked: ZaloClient.people.sendFriendRequest(recRow.uid, I18n.t("Xin chào, kết bạn với mình nhé!", "Hi, let's connect on Zalo!"))
+                                }
+                                ZIconButton {
+                                    objectName: "friendRecommendationRemove"
+                                    anchors.verticalCenter: recButtons.verticalCenter
+                                    iconName: "close"
+                                    iconSize: 16
+                                    tooltip: I18n.t("Xóa gợi ý kết bạn", "Remove suggestion")
+                                    onClicked: ZaloClient.friendRequests.removeRecommendation(recRow.uid)
+                                }
                             }
                         }
                     }
@@ -594,7 +605,6 @@ Rectangle {
                         visible: root.showingContacts && !pages.showsToday && contactsList.count === 0 && !ZaloClient.isSyncing
                         iconName: pages.emptyGlyph
                         title: pages.emptyTitle
-                        subtitle: pages.emptyHint
                         actionText: !ZaloClient.isSyncing && ZaloClient.isLoggedIn && root.activeCategory !== "invites" ? I18n.t("Tải lại", "Reload") : ""
                         onActionTriggered: {
                             ZaloClient.refreshContacts();

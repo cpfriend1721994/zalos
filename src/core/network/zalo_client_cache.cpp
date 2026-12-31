@@ -3,6 +3,7 @@
 #include "base/epoch_time.h"
 #include "network/label_manager.h"
 #include "media/voice_playback.h"
+#include "models/recent_search_model.h"
 #include "gif_library.h"
 #include "message_translator.h"
 #include "pin_board.h"
@@ -31,6 +32,7 @@
 #include "bank_catalog.h"
 #include "read_state.h"
 #include "shared_media.h"
+#include "ai_stickers.h"
 #include "sticker_store.h"
 #include "base/app_settings.h"
 #include "core/base/memory_tuning.h"
@@ -57,6 +59,7 @@ bool ZaloClient::loadOfflineCache() {
     if (m_dataTransfer) m_dataTransfer->refreshEstimateAsync();
     loadDrafts();
     m_friendBook->load();
+    m_recentSearches->load();
     hydrateProfilesFromStore();
     const bool hasConversations = hydrateConversations();
     migrateCachedParses();
@@ -536,6 +539,7 @@ void ZaloClient::resolveDeferredContent(const QString& convId, const Models::Mes
     if (item.type() == Models::MessageType::Sticker && !item.extra().contains(QStringLiteral("sticker"))) {
         const qint64 stickerId = raw.value(QLatin1String("content")).toObject().value(QLatin1String("id")).toVariant().toLongLong();
         if (stickerId > 0) resolveSticker(convId, item.id, stickerId);
+        else if (const QVariantMap sticker = AiStickers::fromRaw(raw); !sticker.isEmpty()) m_messageModel->setSticker(convId, item.id, sticker);
     } else if (item.type() == Models::MessageType::Bankcard) {
         m_bankCards->resolve(convId, item);
     }

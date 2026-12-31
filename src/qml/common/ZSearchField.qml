@@ -43,6 +43,7 @@ FocusScope {
     property string boxObjectName: ""
     property int debounceInterval: 150
     readonly property bool hasInput: field.length > 0 || field.preeditText !== ""
+    property bool clearOffered: box.hasInput
 
     signal accepted()
     signal textEdited()
@@ -128,7 +129,7 @@ FocusScope {
         ZIconButton {
             id: clearButton
             objectName: box.clearObjectName
-            visible: box.clearable && box.hasInput
+            visible: box.clearable && box.clearOffered
             Layout.preferredWidth: box.clearSize
             Layout.preferredHeight: box.clearSize
             width: box.clearSize

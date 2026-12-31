@@ -13,6 +13,7 @@
 #include "core/network/poll_board.h"
 #include <QClipboard>
 #include <QQuickImageProvider>
+#include <algorithm>
 #include <atomic>
 #include "core/network/shared_media.h"
 #include "core/platform/theme_manager.h"
@@ -28,7 +29,10 @@
 #include "test_support_loopback.h"
 #include "core/models/message_search_model.h"
 #include "core/paint/menu_row_item.h"
+#include "core/platform/confirm_service.h"
+#include "core/views/confirm_actions.h"
 #include "core/views/message_selection.h"
+#include "core/views/message_extra_views.h"
 
 namespace {
 
@@ -457,6 +461,73 @@ private slots:
         QVERIFY(changed.count() >= 1);
         QCOMPARE(m->data(m->index(0), MessageModel::SenderNameRole).toString(), QString("Fixture Member"));
         QCOMPARE(m->data(m->index(0), MessageModel::SenderAvatarRole).toString(), QString("https://example.com/a.png"));
+    }
+
+    void testReceivedFolderIsNotAPlainFile() {
+        ZaloClient client;
+        client.setAppLanguage("en");
+        const QString details = QString::fromUtf8(R"({"type":1,"cntImg":1,"total":4,"ver":2,"suffix":"[ZaloPC_Folder]"})");
+        const auto parse = [&client](const QJsonObject& params, const QString& title) {
+            return client.toMessageItemForTesting(QJsonObject{
+                {"msgId", "9971"}, {"uidFrom", "u-dir-1"}, {"idTo", "u-dir-me"}, {"msgType", "share.file"},
+                {"ts", "1700000000000"},
+                {"content", QJsonObject{{"title", title}, {"href", "https://f9-zpcloud.zdn.vn/fixture/dir.zip"},
+                                        {"params", QString::fromUtf8(QJsonDocument(params).toJson(QJsonDocument::Compact))}}}}, false);
+        };
+        const MessageItem folder = parse(QJsonObject{{"fileSize", "2048"}, {"fileExt", "zip"}, {"fType", 2}, {"fileCount", 4},
+                                                     {"fdata", details}}, "Fixture trip.zip");
+        QCOMPARE(folder.messageType(), QString("file"));
+        QCOMPARE(folder.text, QString("Fixture trip.zip"));
+        QCOMPARE(folder.fileSize(), 2048);
+        QCOMPARE(folder.extra().value("folderFiles", -1).toInt(), 4);
+        QCOMPARE(folder.extra().value("folderData").toString(), details);
+        const MessageItem bare = parse(QJsonObject{{"fileExt", "zip"}, {"fType", 2}, {"fileCount", 3}}, "Fixture trip.zip");
+        QCOMPARE(bare.extra().value("folderFiles", -1).toInt(), 3);
+        QVERIFY(!bare.extra().contains("folderData"));
+        const MessageItem plain = parse(QJsonObject{{"fileExt", "zip"}, {"fType", 1}, {"fileCount", 0}, {"fdata", "{}"}}, "Fixture trip.zip");
+        QVERIFY(!plain.extra().contains("folderFiles"));
+
+        Zalos::Core::Views::MessageExtraView view;
+        view.setSource(folder.extra());
+        QCOMPARE(view.folderFiles(), 4);
+        view.setSource(plain.extra());
+        QCOMPARE(view.folderFiles(), -1);
+    }
+
+    void testFolderMessageIsStillAFolderAfterReopening() {
+        const QString owner = QStringLiteral("u-dir-owner");
+        const QString peer = QStringLiteral("u-dir-peer");
+        {
+            ZaloOfflineStore store;
+            store.clearCache();
+            store.bindOwner(owner);
+        }
+        const auto file = [&peer](const char* id, int kind) {
+            const QJsonObject params{{"fileSize", "2048"}, {"fileExt", "zip"}, {"fType", kind}, {"fileCount", 4}};
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", peer}, {"idTo", "0"}, {"msgType", "share.file"},
+                               {"ts", QString::number(QDateTime::currentMSecsSinceEpoch() - 5000)},
+                               {"content", QJsonObject{{"title", "Fixture trip.zip"}, {"href", "https://f9-zpcloud.zdn.vn/fixture/dir.zip"},
+                                                       {"params", QString::fromUtf8(QJsonDocument(params).toJson(QJsonDocument::Compact))}}}};
+        };
+        const auto filesOf = [&peer](ZaloClient& client, const char* id) {
+            return client.messageModel()->message(peer, QLatin1String(id)).extra().value(QStringLiteral("folderFiles"), -1).toInt();
+        };
+        {
+            ZaloClient client;
+            client.setMyUidForTesting(owner);
+            client.openOfflineCacheForTesting(owner);
+            client.setLoggedInForTesting(true);
+            emit client.apiClient()->session()->messagesReceived(QJsonArray{file("9981", 2), file("9982", 1)}, false, false);
+            client.selectConversation(peer, QString(), QString());
+            QTRY_COMPARE(filesOf(client, "9981"), 4);
+        }
+        ZaloClient reopened;
+        reopened.setMyUidForTesting(owner);
+        QVERIFY(reopened.openOfflineCacheForTesting(owner));
+        selectConversationSettled(reopened, peer, QStringLiteral("Fixture Peer"), QString());
+        QTRY_VERIFY(!reopened.messageModel()->message(peer, QStringLiteral("9982")).id.isEmpty());
+        QCOMPARE(filesOf(reopened, "9981"), 4);
+        QCOMPARE(filesOf(reopened, "9982"), -1);
     }
 
     void testLocationMessageCard() {
@@ -1883,6 +1954,236 @@ Window {
         QTRY_VERIFY(client.messageModel()->message(peer, QStringLiteral("9972")).isRecalled);
         QVERIFY(!client.messageModel()->message(peer, QStringLiteral("9971")).isRecalled);
         QTest::qWait(3200);
+        QCOMPARE(api.count(undoPath), 1);
+    }
+
+    void testPickedMessagesAreRecalledTogether() {
+        const QString owner = QStringLiteral("u-rt-owner");
+        const QString peer = QStringLiteral("u-rt-peer");
+        const QString undoPath = QStringLiteral("/api/message/multi_undo");
+        int code = 0;
+        TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
+            return TestSupport::jsonEnvelope(r.target.contains(undoPath) ? code : 1);
+        });
+        ZaloClient client;
+        client.setAppLanguage(QStringLiteral("vi"));
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(owner);
+        auto* session = client.apiClient()->session();
+        session->setLoginInfoForTesting(api.loginInfo(owner));
+        session->setServerSettingsForTesting(QJsonObject{{"chat", QJsonObject{{"time_undomsg", 3600}}}});
+        QJsonObject sent;
+        session->setApiPostObserverForTesting([&](const QString& path, const QJsonObject& params) {
+            if (path == undoPath) sent = params;
+        });
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const auto message = [&](const QString& id, const QString& from, qint64 age) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", QStringLiteral("5") + id}, {"uidFrom", from},
+                               {"idTo", from == QLatin1String("0") ? peer : QStringLiteral("0")}, {"msgType", "webchat"},
+                               {"content", "fixture words"}, {"ts", QString::number(now - age)}};
+        };
+        QJsonArray batch{message(QStringLiteral("9500"), QStringLiteral("0"), 7200000),
+                         message(QStringLiteral("9501"), peer, 900000)};
+        for (int i = 0; i < 60; ++i) batch.append(message(QString::number(9600 + i), QStringLiteral("0"), 600000 - i * 1000));
+        emit session->messagesReceived(batch, false, false);
+        client.selectConversation(peer, QString(), QString());
+
+        Zalos::Core::Views::MessageSelection picks;
+        Zalos::Core::Views::ConfirmActions actions;
+        const auto* confirm = client.ui()->confirm();
+        QSignalSpy asked(confirm, &Zalos::Core::Platform::ConfirmService::requested);
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        const auto isRecalled = [&](const char* id) { return client.messageModel()->message(peer, QString::fromLatin1(id)).isRecalled; };
+
+        QVERIFY(picks.offersRecall());
+        QVERIFY(!picks.canRecall());
+        picks.toggle(QStringLiteral("9600"));
+        QVERIFY(picks.canRecall());
+        for (const char* other : {"9500", "9501"}) {
+            picks.toggle(QString::fromLatin1(other));
+            QVERIFY2(!picks.canRecall(), other);
+            picks.toggle(QString::fromLatin1(other));
+            QVERIFY2(picks.canRecall(), other);
+        }
+
+        for (int i = 1; i < 51; ++i) picks.toggle(QString::number(9600 + i));
+        QCOMPARE(picks.count(), 51);
+        actions.recallSelectedMessages(&picks);
+        QCOMPARE(asked.count(), 0);
+        QCOMPARE(notices.count(), 1);
+        QVERIFY(notices.last().value(0).toString().contains(QStringLiteral("50")));
+        QVERIFY(!client.removal()->recallMessages(peer, picks.selectedIds()));
+        QVERIFY(picks.selectionMode());
+        QCOMPARE(api.count(undoPath), 0);
+
+        picks.exit();
+        picks.toggle(QStringLiteral("9600"));
+        picks.toggle(QStringLiteral("9601"));
+        code = 301;
+        notices.clear();
+        actions.recallSelectedMessages(&picks);
+        QCOMPARE(confirm->name(), QStringLiteral("recallSelectedDialog"));
+        QCOMPARE(api.count(undoPath), 0);
+        client.ui()->confirm()->accept();
+        QVERIFY(!picks.selectionMode());
+        QVERIFY(!client.removal()->canRecall(QStringLiteral("9600")));
+        const auto refused = [&] {
+            return std::any_of(notices.cbegin(), notices.cend(), [](const QList<QVariant>& shown) {
+                return shown.value(0).toString().contains(QStringLiteral("24 giờ"));
+            });
+        };
+        QTRY_VERIFY(refused());
+        QVERIFY(!isRecalled("9600") && !isRecalled("9601"));
+        QVERIFY(client.removal()->canRecall(QStringLiteral("9600")));
+
+        code = 0;
+        client.removal()->recallMessage(QStringLiteral("9600"));
+        picks.toggle(QStringLiteral("9600"));
+        picks.toggle(QStringLiteral("9601"));
+        actions.recallSelectedMessages(&picks);
+        client.ui()->confirm()->accept();
+        QVERIFY(client.removal()->pendingRecallMessage().isEmpty());
+        QVERIFY(!picks.selectionMode());
+        QVERIFY(!isRecalled("9600"));
+        QTRY_VERIFY(isRecalled("9600") && isRecalled("9601"));
+        QVERIFY(!isRecalled("9602"));
+        QCOMPARE(api.count(undoPath), 2);
+        QCOMPARE(sent.value("toid").toString(), peer);
+        const QJsonArray entries = sent.value("msgs").toArray();
+        QCOMPARE(entries.size(), 2);
+        QSet<QString> targets;
+        QSet<qint64> clientIds;
+        for (const QJsonValue& entry : entries) {
+            const QString id = entry.toObject().value("globalMsgId").toString();
+            QCOMPARE(entry.toObject().value("cliMsgIdUndo").toString(), QStringLiteral("5") + id);
+            targets.insert(id);
+            clientIds.insert(entry.toObject().value("cliMsgId").toInteger());
+        }
+        QCOMPARE(targets, (QSet<QString>{QStringLiteral("9600"), QStringLiteral("9601")}));
+        QCOMPARE(clientIds.size(), 2);
+        QVERIFY(!clientIds.contains(0));
+
+        picks.toggle(QStringLiteral("9602"));
+        QVERIFY(picks.canRecall());
+        actions.recallSelectedMessages(&picks);
+        QSignalSpy pickChanged(&picks, &Zalos::Core::Views::MessageSelection::changed);
+        client.messageModel()->markRecalled(peer, QStringLiteral("9602"), QStringLiteral("Fixture recalled"));
+        QVERIFY(pickChanged.count() > 0);
+        QVERIFY(!picks.canRecall());
+        notices.clear();
+        client.ui()->confirm()->accept();
+        QCOMPARE(notices.count(), 1);
+        QVERIFY(picks.selectionMode());
+        QCOMPARE(api.count(undoPath), 2);
+        session->setApiPostObserverForTesting({});
+    }
+
+    void testRecallingTogetherSurvivesLeavingTheChat() {
+        const QString owner = QStringLiteral("u-rl-owner");
+        const QString group = QStringLiteral("8800");
+        const QString undoPath = QStringLiteral("/api/group/multi_undomsg");
+        TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
+            return r.target.contains(undoPath) ? QByteArray() : TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(owner);
+        auto* session = client.apiClient()->session();
+        session->setLoginInfoForTesting(api.loginInfo(owner));
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const auto own = [&](const char* id, int age) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "0"}, {"idTo", group}, {"msgType", "webchat"},
+                               {"content", "fixture own words"}, {"ts", QString::number(now - age)}};
+        };
+        emit session->messagesReceived(QJsonArray{own("9701", 5000), own("9702", 4000), own("9703", 3000)}, true, false);
+        client.selectConversation(group, QString(), QString());
+        auto* removal = client.removal();
+        auto* messages = client.messageModel();
+        QSignalSpy recalled(removal, &MessageRemoval::recalled);
+        QSignalSpy notices(&client, &ZaloClient::notice);
+
+        const QStringList first{QStringLiteral("9701"), QStringLiteral("9702")};
+        QVERIFY(removal->recallMessages(group, first));
+        QTRY_COMPARE(api.held(), 1);
+        QVERIFY(!removal->canRecallTogether(group, first));
+        QVERIFY(!removal->recallMessages(group, first));
+        removal->recallMessage(first.constFirst());
+        QVERIFY(removal->pendingRecallMessage().isEmpty());
+        client.openWelcomeScreen();
+        api.answerHeld(TestSupport::jsonEnvelope(0));
+        QTRY_COMPARE(recalled.count(), 2);
+        for (const auto& call : std::as_const(recalled)) QCOMPARE(call.value(0).toString(), group);
+        QVERIFY(messages->message(group, QStringLiteral("9701")).isRecalled);
+        QVERIFY(!messages->message(group, QStringLiteral("9703")).isRecalled);
+
+        QVERIFY(removal->recallMessages(group, {QStringLiteral("9703")}));
+        QTRY_COMPARE(api.held(), 1);
+        notices.clear();
+        client.logout();
+        api.answerHeld(TestSupport::jsonEnvelope(0));
+        QTest::qWait(200);
+        QCOMPARE(recalled.count(), 2);
+        for (const auto& shown : std::as_const(notices))
+            QVERIFY(!shown.value(0).toString().contains(QString::fromUtf8("thu hồi")));
+    }
+
+    void testSelectionBarOffersRecallForOwnMessages() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("[Bb]inding loop|TypeError|ReferenceError")));
+        const QString owner = QStringLiteral("u-rs-owner");
+        const QString peer = QStringLiteral("u-rs-peer");
+        const QString undoPath = QStringLiteral("/api/message/multi_undo");
+        TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
+            return TestSupport::jsonEnvelope(r.target.contains(undoPath) ? 0 : 1);
+        });
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(owner);
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(owner));
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const auto message = [&](const char* id, const QString& from, int age) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", from},
+                               {"idTo", from == QLatin1String("0") ? peer : QStringLiteral("0")}, {"msgType", "webchat"},
+                               {"content", "fixture words"}, {"ts", QString::number(now - age)}};
+        };
+        client.selectConversation(peer, QStringLiteral("Fixture Peer"), QString());
+        emit client.apiClient()->session()->messagesReceived(
+            QJsonArray{message("9801", QStringLiteral("0"), 1500000), message("9802", peer, 1000000),
+                       message("9803", QStringLiteral("0"), 500000)}, false, true);
+
+        QQmlApplicationEngine engine;
+        auto* window = openMainWindow(engine, QSize(1100, 1000));
+        QVERIFY(window != nullptr);
+        TestSupport::waitForUiSettled(window, 600);
+        auto* list = window->findChild<QQuickItem*>(QStringLiteral("messageList"));
+        QVERIFY(list != nullptr);
+        const auto press = [&](const QString& id, Qt::KeyboardModifiers modifiers) {
+            QQuickItem* row = nullptr;
+            for (QQuickItem* child : list->property("contentItem").value<QQuickItem*>()->childItems())
+                if (child->property("msgId").toString() == id) row = child;
+            QVERIFY(row != nullptr);
+            QTest::mouseClick(window, Qt::LeftButton, modifiers, row->mapToScene(QPointF(row->width() / 2, 20)).toPoint());
+        };
+        const auto button = [&]() { return findVisible(window->contentItem(), QStringLiteral("selectionRecallButton")); };
+
+        QVERIFY(button() == nullptr);
+        press(QStringLiteral("9801"), Qt::ControlModifier);
+        QTRY_VERIFY(button() != nullptr);
+        QVERIFY(button()->isEnabled());
+        press(QStringLiteral("9802"), Qt::NoModifier);
+        QTRY_VERIFY(!button()->isEnabled());
+        press(QStringLiteral("9802"), Qt::NoModifier);
+        QTRY_VERIFY(button()->isEnabled());
+        press(QStringLiteral("9803"), Qt::NoModifier);
+        TestSupport::waitForUiSettled(window, 300);
+        QVERIFY(QMetaObject::invokeMethod(button(), "click"));
+        QCOMPARE(client.ui()->confirm()->name(), QStringLiteral("recallSelectedDialog"));
+        client.ui()->confirm()->accept();
+        QTRY_VERIFY(button() == nullptr);
+        QTRY_VERIFY(client.messageModel()->message(peer, QStringLiteral("9801")).isRecalled);
+        QVERIFY(client.messageModel()->message(peer, QStringLiteral("9803")).isRecalled);
+        QVERIFY(!client.messageModel()->message(peer, QStringLiteral("9802")).isRecalled);
         QCOMPARE(api.count(undoPath), 1);
     }
 
@@ -3394,6 +3695,12 @@ Window {
         document->setProperty("saved", true);
         QVERIFY(inside(document, "fileOpenButton") && inside(document, "fileRevealButton"));
         QCOMPARE(findVisible(document, QStringLiteral("fileOpenButton"))->property("tooltip").toString(), QStringLiteral("Mở tệp"));
+        document->setProperty("folderFiles", 3);
+        QVERIFY(inside(document, "fileOpenButton") && inside(document, "fileDownloadButton"));
+        QVERIFY(findVisible(document, QStringLiteral("fileRevealButton")) == nullptr);
+        QCOMPARE(findVisible(document, QStringLiteral("fileOpenButton"))->property("tooltip").toString(), QStringLiteral("Mở thư mục"));
+        document->setProperty("folderFiles", -1);
+        QVERIFY(inside(document, "fileRevealButton"));
         QQuickItem* clipCard = cardIn(1);
         QVERIFY(clipCard->property("isVideo").toBool());
         QVERIFY(inside(clipCard, "filePlayButton") && inside(clipCard, "fileDownloadButton"));

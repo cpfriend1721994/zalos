@@ -7,6 +7,7 @@ ZModal {
     id: root
     cardHeight: Theme.dp(560)
     title: root.mode === "qrImage" ? I18n.t("Chia sẻ mã QR", "Share QR code")
+           : root.mode === "screenshot" ? I18n.t("Gửi ảnh chụp màn hình", "Send screenshot")
            : root.mode === "card" ? I18n.t("Chia sẻ danh thiếp", "Share contact card")
            : root.mode === "pickContact" ? I18n.t("Gửi danh thiếp", "Send a contact card")
            : root.mode === "share" ? I18n.t("Chia sẻ tin nhắn", "Share message")
@@ -26,9 +27,7 @@ ZModal {
     readonly property bool canPickMany: root.mode !== "pickContact"
 
     function sendPicked(): void {
-        const ids = picker.selectedIds();
-        ZaloClient.sendForwardToMany(ids);
-        ZaloClient.ui.closeForwardModal();
+        ZaloClient.sendForwardToMany(picker.selectedIds());
     }
 
     Connections {
@@ -87,6 +86,7 @@ ZModal {
     Rectangle {
         Layout.fillWidth: true
         id: forwardPreviewCard
+        visible: root.mode !== "screenshot"
         height: Math.min(68, previewCol.implicitHeight + 16)
         radius: 6
         color: ThemeManager.cardBackgroundColor

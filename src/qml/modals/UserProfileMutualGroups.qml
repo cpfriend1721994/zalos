@@ -6,13 +6,18 @@ import Zalos
 ColumnLayout {
     id: mutualGroupsBox
     objectName: "mutualGroupsBox"
-    visible: mutualGroupsBox.groupModel.count > 0 && !ZaloClient.profile.isSelf
+    readonly property bool shown: mutualGroupsBox.groupModel.count > 0 && !ZaloClient.profile.isSelf
+    visible: mutualGroupsBox.shown
     Layout.fillWidth: true
     spacing: 6
     property bool mutualExpanded: false
     readonly property int totalCount: mutualGroupsBox.groupModel.count
-    readonly property int collapsedRows: 3
-    readonly property int expandedRows: 5
+    property int rowLimit: 5
+    readonly property int collapsedRows: Math.max(1, Math.min(3, mutualGroupsBox.rowLimit))
+    readonly property int expandedRows: Math.max(1, Math.min(5, mutualGroupsBox.rowLimit))
+    readonly property int wantedRows: Math.min(mutualGroupsBox.totalCount, mutualGroupsBox.mutualExpanded ? 5 : 3)
+    readonly property real wantedListHeight: mutualGroupsBox.wantedRows * (mutualGroupsBox.rowHeight + mutualGroupsBox.rowGap)
+    readonly property real headHeight: groupsHead.implicitHeight + mutualGroupsBox.spacing
     readonly property int rowHeight: Theme.dp36
     readonly property int rowGap: Theme.dp4
     readonly property ProfileGroupModel groupModel: ProfileGroupModel {
@@ -28,6 +33,7 @@ ColumnLayout {
     }
 
     RowLayout {
+        id: groupsHead
         Layout.fillWidth: true
         ZHint {
             Layout.fillWidth: true
@@ -35,10 +41,10 @@ ColumnLayout {
             font.weight: Font.DemiBold
         }
         ZText {
-            visible: mutualGroupsBox.totalCount > 3
+            visible: mutualGroupsBox.totalCount > mutualGroupsBox.collapsedRows
             text: mutualGroupsBox.mutualExpanded
                   ? I18n.t("Thu gọn", "Collapse")
-                  : I18n.t("Xem thêm (+%1)", "Show all (+%1)").arg(mutualGroupsBox.totalCount - 3)
+                  : I18n.t("Xem thêm (+%1)", "Show all (+%1)").arg(mutualGroupsBox.totalCount - mutualGroupsBox.collapsedRows)
             font.weight: Font.DemiBold
             font.pixelSize: Theme.fontSmall
             color: Theme.zaloBlue
@@ -63,10 +69,10 @@ ColumnLayout {
         reuseItems: true
         spacing: mutualGroupsBox.rowGap
         boundsBehavior: Flickable.StopAtBounds
-        interactive: mutualGroupsBox.mutualExpanded && mutualGroupsBox.totalCount > 3
+        interactive: mutualGroupsBox.mutualExpanded && mutualGroupsBox.totalCount > mutualGroupsBox.collapsedRows
         model: mutualGroupsBox.groupModel.limited
         ZScroll.vertical: ZScrollBar {
-            policy: mutualGroupsBox.mutualExpanded && mutualGroupsBox.totalCount > 3
+            policy: mutualGroupsBox.mutualExpanded && mutualGroupsBox.totalCount > mutualGroupsBox.collapsedRows
                     ? ZScroll.AsNeeded : ZScroll.AlwaysOff
         }
         delegate: PersonRowItem {
@@ -78,7 +84,7 @@ ColumnLayout {
             required property int groupMemberCount
             ListView.onPooled: mutGrpRow.reusing = true
             ListView.onReused: mutGrpRow.reusing = false
-            width: mutGrpList.width - (mutualGroupsBox.mutualExpanded && mutualGroupsBox.totalCount > 3 ? Theme.dp8 : 0)
+            width: mutGrpList.width - (mutualGroupsBox.mutualExpanded && mutualGroupsBox.totalCount > mutualGroupsBox.collapsedRows ? Theme.dp8 : 0)
             height: Theme.dp36
             radius: Theme.dp6
             fillColor: ThemeManager.inputFillColor

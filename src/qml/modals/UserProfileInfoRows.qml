@@ -8,6 +8,7 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: 12
     property bool editing: false
+    property string chattedSince: ""
     property int genderValue: 0
     readonly property alias birthdayText: birthdayField.text
 
@@ -67,11 +68,6 @@ ColumnLayout {
             selectedTextColor: ThemeManager.selectionTextColor
             wrapMode: TextEdit.Wrap
         }
-    }
-
-    ZText {
-        text: I18n.t("Thông tin cá nhân", "Personal Information")
-        font.weight: Font.DemiBold
     }
 
     ZLoadingRow {
@@ -148,5 +144,13 @@ ColumnLayout {
             Layout.fillWidth: true
             placeholderText: "dd/MM/yyyy"
         }
+    }
+
+    InfoField {
+        objectName: "profileChattedSince"
+        visible: !ZaloClient.profile.loading && infoRows.chattedSince !== ""
+        icon: "chat"
+        label: I18n.t("Nhắn từ", "Chat since")
+        value: infoRows.chattedSince
     }
 }

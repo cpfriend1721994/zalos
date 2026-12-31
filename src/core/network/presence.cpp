@@ -120,12 +120,14 @@ void Presence::refresh() {
     ZaloSession* s = session();
     if (!s || !m_hooks.windowVisible()) return;
     s->fetchFriendOnlines(whileCurrent([this](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok || !m_hooks.windowVisible()) return;
-        QSet<QString> online;
-        for (const QJsonValue& v : data.toObject().value("onlines").toArray()) {
-            online.insert(idOf(v.toObject().value("userId")));
+        if (!m_hooks.windowVisible()) return;
+        if (ok) {
+            QSet<QString> online;
+            for (const QJsonValue& v : data.toObject().value("onlines").toArray()) {
+                online.insert(idOf(v.toObject().value("userId")));
+            }
+            setOnlineIds(online);
         }
-        setOnlineIds(online);
         const QString current = m_hooks.currentConversation();
         if (!current.isEmpty() && !m_hooks.isGroup(current) && !m_onlineIds.contains(current)) fetchLastOnline();
     }));

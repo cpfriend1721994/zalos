@@ -1,5 +1,6 @@
 #include "test_system_support.h"
 #include "core/network/link_opener.h"
+#include "core/views/social_views.h"
 #include "core/offline/offline_store.h"
 #include "core/platform/system_tray.h"
 #include "core/call/call_wire.h"
@@ -2165,6 +2166,13 @@ private slots:
             {{"endedWithDuration", {}, 0, -5, {}}, "Cuộc gọi đã kết thúc · 00:00", "Call ended · 00:00"},
             {{"memberNoAnswer", an, 0, 0, {}}, "An không trả lời", "An did not answer"},
             {{"memberNoAnswer", {}, 0, 0, {}}, "Một thành viên không trả lời", "A member did not answer"},
+            {{"memberDeclined", an, 0, 0, {}}, "An đã từ chối", "An declined"},
+            {{"memberDeclined", {}, 0, 0, {}}, "Một thành viên đã từ chối", "A member declined"},
+            {{"memberBusy", an, 0, 0, {}}, "An đang bận", "An is busy"},
+            {{"memberNotJoined", an, 0, 0, {}}, "An không tham gia cuộc gọi", "An did not join the call"},
+            {{"groupInviteFailed", an, 0, 0, {}}, "Chưa mời được An. Thử lại sau.", "Couldn't invite An. Try again later."},
+            {{"groupInviteFailed", {}, 0, 0, {}}, "Chưa mời được thành viên này. Thử lại sau.", "Couldn't invite this member. Try again later."},
+            {{"groupFull", {}, 0, 0, {}}, "Cuộc gọi đã đủ người", "The call is full"},
             {{"incomingGroupInvite", an, 0, 0, {}}, "An mời bạn vào cuộc gọi nhóm", "An invited you to a group call"},
             {{"incomingGroupInvite", {}, 0, 0, {}}, "Ai đó mời bạn vào cuộc gọi nhóm", "Someone invited you to a group call"},
             {{"incomingGroupUnsupported", an, 0, 0, {}}, "An đang gọi nhóm. Gọi nhóm chưa được hỗ trợ trên Linux.",
@@ -2642,6 +2650,111 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(!calls->capture()->screenPickerOpen(), 1000);
         QTRY_VERIFY2(calls->capture()->findChildren<CallScreenSourceView*>().isEmpty(), "closing the picker must free its previews");
         calls->hangup();
+    }
+
+    void testGroupCallInvitePicksOnlyFreeMembers() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.applyGroupInfoForTesting(QJsonObject{{"g-invite", QJsonObject{
+            {"name", "Fixture Group"}, {"totalMember", 4}, {"creatorId", "u-me"},
+            {"memVerList", QJsonArray{"u-me_0", "u-1_0", "u-2_0", "u-3_0"}}}}});
+        auto* calls = client.calls();
+        QVERIFY(calls->isAvailable());
+        calls->recordUiActionsForTesting();
+        const auto invites = [calls]() {
+            QList<QJsonArray> out;
+            for (const QJsonObject& action : calls->sentUiActionsForTesting())
+                if (action.value("action").toString() == QLatin1String("invite")) out.append(action.value("people").toArray());
+            return out;
+        };
+        const auto candidates = [&client]() {
+            QStringList ids;
+            for (const QVariant& row : client.groupCallCandidates(QStringLiteral("g-invite"))) ids << row.toMap().value("id").toString();
+            ids.sort();
+            return ids;
+        };
+
+        calls->startGroupCall(QStringLiteral("g-invite"), QStringLiteral("Fixture Group"), QString(),
+                              {QVariantMap{{QStringLiteral("id"), QStringLiteral("u-1")}, {QStringLiteral("name"), QStringLiteral("Alice")}}}, false);
+        QCOMPARE(calls->inviteRoom(), -1);
+        client.openGroupCallInvite();
+        QVERIFY(client.ui()->groupCallPickerId().isEmpty());
+
+        calls->injectUiLineForTesting(R"({"type":"state","phase":"connected","group":true,"since":1,"invite":{"busy":["u-1"],"room":0}})");
+        client.openGroupCallInvite();
+        QVERIFY(client.ui()->groupCallPickerId().isEmpty());
+
+        calls->injectUiLineForTesting(R"({"type":"state","phase":"connected","group":true,"since":1,"invite":{"busy":["u-1"],"room":2}})");
+        QCOMPARE(calls->inviteRoom(), 2);
+        client.openGroupCallInvite();
+        QCOMPARE(client.ui()->groupCallPickerId(), QStringLiteral("g-invite"));
+        QVERIFY(client.ui()->groupCallInviting());
+        QVERIFY(client.groupRosterLoaded(QStringLiteral("g-invite")));
+        QCOMPARE(candidates(), (QStringList{"u-2", "u-3"}));
+
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        client.submitGroupCallPicker({QStringLiteral("u-1")});
+        QCOMPARE(notices.count(), 1);
+        QCOMPARE(client.ui()->groupCallPickerId(), QStringLiteral("g-invite"));
+        Zalos::Core::Views::MemberRoster roster;
+        roster.setAll(client.groupCallCandidates(QStringLiteral("g-invite")));
+        QCOMPARE(roster.present({QStringLiteral("u-1"), QStringLiteral("u-3")}), QStringList{QStringLiteral("u-3")});
+
+        client.submitGroupCallPicker({QStringLiteral("u-1"), QStringLiteral("u-2")});
+        client.submitGroupCallPicker({QStringLiteral("u-1"), QStringLiteral("u-2")});
+        QCOMPARE(invites().size(), 1);
+        QCOMPARE(invites().first().size(), 1);
+        QCOMPARE(invites().first().at(0).toObject().value("id").toString(), QStringLiteral("u-2"));
+        QVERIFY(client.ui()->groupCallPickerId().isEmpty());
+
+        client.openGroupCallInvite();
+        QVERIFY(client.ui()->groupCallInviting());
+        calls->injectUiLineForTesting(R"({"type":"close","statusCode":"groupEnded"})");
+        QCOMPARE(calls->inviteRoom(), -1);
+        QVERIFY(client.ui()->groupCallPickerId().isEmpty());
+        QVERIFY(!client.ui()->groupCallInviting());
+
+        calls->injectUiLineForTesting(R"({"type":"state","phase":"connected","name":"Alice","since":1,"group":false})");
+        QCOMPARE(calls->inviteRoom(), -1);
+    }
+
+    void testGroupCallInviteButtonAndNotice() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.applyGroupInfoForTesting(QJsonObject{{"g-invite", QJsonObject{
+            {"name", "Fixture Group"}, {"totalMember", 3}, {"creatorId", "u-me"},
+            {"memVerList", QJsonArray{"u-me_0", "u-1_0", "u-2_0"}}}}});
+        QQmlApplicationEngine engine;
+        auto* window = openMainWindow(engine, QSize(1280, 800));
+        QVERIFY(window != nullptr);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto* calls = client.calls();
+        const auto item = [window](const char* name) { return window->findChild<QQuickItem*>(QLatin1String(name)); };
+
+        calls->injectUiLineForTesting(R"({"type":"state","phase":"connected","name":"Alice","since":1})");
+        QTRY_VERIFY_WITH_TIMEOUT(item("callInviteBtn") != nullptr, 2000);
+        QVERIFY(!item("callInviteBtn")->isVisible());
+
+        calls->injectUiLineForTesting(
+            R"({"type":"state","phase":"connected","group":true,"name":"Fixture Group","since":1,"members":[{"src":7001,"name":"An","state":"incall"}],"invite":{"busy":["u-1"],"room":0},"noticeCode":"memberDeclined","noticeParams":{"inviter":"An"}})");
+        QTRY_VERIFY_WITH_TIMEOUT(item("callInviteBtn")->isVisible(), 1000);
+        QVERIFY(!item("callInviteBtn")->isEnabled());
+        QTRY_VERIFY_WITH_TIMEOUT(item("callGroupNotice") != nullptr && item("callGroupNotice")->isVisible(), 1000);
+
+        calls->injectUiLineForTesting(
+            R"({"type":"state","phase":"connected","group":true,"name":"Fixture Group","since":1,"members":[{"src":7001,"name":"An","state":"incall"}],"invite":{"busy":["u-1"],"room":6}})");
+        QTRY_VERIFY_WITH_TIMEOUT(item("callInviteBtn")->isEnabled(), 1000);
+        QVERIFY(!item("callGroupNotice")->isVisible());
+        client.ui()->openGroupCallPicker(QStringLiteral("g-invite"), true);
+        QTRY_VERIFY_WITH_TIMEOUT(item("groupCallPickerSubmit") != nullptr, 2000);
+        QVERIFY(!item("groupCallPickerSubmit")->isEnabled());
+        calls->injectUiLineForTesting(R"({"type":"close","statusCode":"groupEnded"})");
+        QTRY_VERIFY_WITH_TIMEOUT(item("groupCallPickerSubmit") == nullptr, 2000);
     }
 
     void testGroupCallEndedUiAndBubble() {

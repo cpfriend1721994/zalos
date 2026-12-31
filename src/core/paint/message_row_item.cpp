@@ -183,7 +183,9 @@ MessageRowItem::Look MessageRowItem::look() const {
     const bool failed = m_data.status == QLatin1String("failed");
     next.statusLabel = statusLabelNow();
     next.cancelShown = uploading() && m_data.showStatus && cardKind() != Kinds::CardFile;
-    next.resendShown = m_data.showStatus && failed && mine && messageType() == QLatin1String("text") && !text().isEmpty() && !groupSeen;
+    const bool resendable = (messageType() == QLatin1String("text") && !text().isEmpty())
+                            || (isSticker() && !m_data.extra.toMap().value(QStringLiteral("sticker")).toMap().isEmpty());
+    next.resendShown = m_data.showStatus && failed && mine && resendable && !groupSeen;
     next.footer.timeText = lastInGroup() ? time() : QString();
     next.footer.seenSlot = mine && group;
     next.footer.seenCount = next.footer.seenSlot ? int(m_data.seenUids.size()) : 0;

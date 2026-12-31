@@ -311,10 +311,8 @@ ZSurface {
                     anchors { left: stickerPane.left; right: stickerPane.right; top: stickerPane.top }
                     spacing: Theme.dp6
                     readonly property int currentCat: ZaloClient.stickers.currentCategory
-                    readonly property bool showPackToggle: ZaloClient.stickers.searchQuery === "" && stickerHeader.currentCat > 0
-                    readonly property bool isPersonal: stickerHeader.showPackToggle
-                                                       && (ZaloClient.stickers.categories.length >= 0)
-                                                       && ZaloClient.stickers.isPersonalCategory(stickerHeader.currentCat)
+                    readonly property bool showPackToggle: ZaloClient.stickers.packToggleShown
+                    readonly property bool isPersonal: ZaloClient.stickers.packSaved
                     readonly property string headerText: ZaloClient.stickers.searchQuery !== ""
                                                        ? I18n.t("Kết quả tìm kiếm", "Search results")
                                                        : (stickerPane.showingHello
@@ -414,6 +412,7 @@ ZSurface {
                     iconName: "sticker"
                     title: ZaloClient.stickers.loading ? ""
                            : !ZaloClient.isLoggedIn ? I18n.t("Cần kết nối tới Zalo để dùng sticker.", "Connect to Zalo to use stickers.")
+                           : ZaloClient.stickers.packProblem !== "" ? ZaloClient.stickers.packProblem
                            : ZaloClient.stickers.searchQuery !== "" ? I18n.t("Không tìm thấy sticker phù hợp.", "No matching stickers.")
                            : ZaloClient.stickers.categories.length === 0 ? I18n.t("Nhập từ khóa rồi nhấn Enter để tìm sticker.", "Type a keyword and press Enter.")
                            : I18n.t("Bộ sticker này chưa có gì.", "This pack is empty.")

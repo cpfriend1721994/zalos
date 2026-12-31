@@ -432,6 +432,7 @@ MessageRowItem {
                     fileUrl: msgRow.href !== "" ? msgRow.href : msgRow.mediaUrl
                     fileName: msgRow.text
                     fileSize: msgRow.fileSize
+                    folderFiles: rowExtra.folderFiles
                     innerMax: msgRow.innerMax
                     onViewerRequested: msgRow.openViewerRequested(msgRow.msgId)
                 }

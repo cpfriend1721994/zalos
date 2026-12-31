@@ -167,9 +167,10 @@ void UiState::closeBankAccounts() {
     emit bankAccountsModalChanged();
 }
 
-void UiState::openGroupCallPicker(const QString& groupId) {
-    if (groupId.isEmpty() || m_groupCallPickerId == groupId) return;
+void UiState::openGroupCallPicker(const QString& groupId, bool inviting) {
+    if (groupId.isEmpty() || (m_groupCallPickerId == groupId && m_groupCallInviting == inviting)) return;
     m_groupCallPickerId = groupId;
+    m_groupCallInviting = inviting;
     emit groupCallPickerChanged();
 }
 
@@ -188,6 +189,7 @@ void UiState::closeLabelMembers() {
 void UiState::closeGroupCallPicker() {
     if (m_groupCallPickerId.isEmpty()) return;
     m_groupCallPickerId.clear();
+    m_groupCallInviting = false;
     emit groupCallPickerChanged();
 }
 

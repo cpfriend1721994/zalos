@@ -8,6 +8,7 @@
 #include "network/message_translator.h"
 #include "network/pin_board.h"
 #include "network/reminder_board.h"
+#include "network/sticker_store.h"
 #include "network/voice_transcriber.h"
 #include "network/zalo_client.h"
 #include "platform/ui_state.h"
@@ -99,6 +100,10 @@ void MessageMenuModel::addMedia(MenuRows& rows) {
     if (ZaloClient::isServerMessageId(id)) {
         rows.add(QStringLiteral("selectMessagesRow"), "check", L("Chọn nhiều tin nhắn", "Select messages"),
                  [this, id] { emit selectionRequested(id); });
+    }
+    if (const int pack = m_info.stickerPack(); pack > 0 && m_client->composerLockReason().isEmpty()) {
+        rows.add(QStringLiteral("menuStickerPackRow"), "sticker", L("Xem bộ sticker", "View sticker pack"),
+                 [stickers = m_client->stickers(), pack] { stickers->openPack(pack); });
     }
     if (url.isEmpty()) return;
     const bool image = type == QLatin1String("image");

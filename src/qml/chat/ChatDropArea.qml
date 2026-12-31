@@ -30,7 +30,7 @@ DropArea {
         border.color: Theme.zaloBlue
         ZText {
             anchors.centerIn: parent
-            text: I18n.t("Thả tệp, ảnh hoặc chữ vào đây để thêm vào tin nhắn", "Drop files, photos or text here to add them to your message")
+            text: I18n.t("Thả tệp, thư mục, ảnh hoặc chữ vào đây để thêm vào tin nhắn", "Drop files, folders, photos or text here to add them to your message")
             font.pixelSize: Theme.fontTitleLarge
             font.weight: Font.DemiBold
             color: Theme.zaloBlue

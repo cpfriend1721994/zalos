@@ -5,6 +5,7 @@
 #include "bank_catalog.h"
 #include "bank_directory.h"
 #include "base/app_settings.h"
+#include "base/folder_message.h"
 #include "base/text_fold.h"
 #include "blocked_users.h"
 #include "business_tools.h"
@@ -32,6 +33,7 @@
 #include "models/emoji_catalog.h"
 #include "models/message_search_model.h"
 #include "models/message_splitter.h"
+#include "models/recent_search_model.h"
 #include "models/rich_composer.h"
 #include "offline/data_transfer.h"
 #include "offline/media_archive.h"
@@ -41,6 +43,7 @@
 #include "platform/avatar_image_provider.h"
 #include "platform/desktop_notifications.h"
 #include "platform/file_picker.h"
+#include "platform/screenshot_key.h"
 #include "platform/screenshot_service.h"
 #include "platform/shortcut_map.h"
 #include "platform/sound_engine.h"
@@ -90,6 +93,7 @@ namespace {
 constexpr const char* kTakeoverNotice = "system:takeover";
 constexpr const char* kSessionExpiredNotice = "system:session-expired";
 constexpr const char* kScheduledFailedNotice = "system:scheduled-failed";
+constexpr const char* kScreenshotNotice = "system:screenshot";
 }
 
 void ZaloClient::wireGroupAdmin() {
@@ -483,8 +487,12 @@ void ZaloClient::wireUiAndLogin() {
     connect(m_screenshot, &Platform::ScreenshotService::restoreWindowRequested, this, &ZaloClient::requestRestoreAfterScreenshot);
     connect(m_screenshot, &Platform::ScreenshotService::noticeRequested, this, &ZaloClient::notice);
     connect(m_screenshot, &Platform::ScreenshotService::sendFileRequested, this, [this](const QString& path) {
-        if (!ensureChatOpen()) {
-            emit notice(L("Hãy chọn một cuộc trò chuyện để gửi ảnh.", "Select a conversation to send the image."));
+        if (!canSendFiles()) {
+            m_screenshot->keepPreview();
+            return;
+        }
+        if (m_currentConvId.isEmpty()) {
+            m_ui->openForward({QStringLiteral("screenshot"), {}, {}, L("Ảnh chụp màn hình", "Screenshot"), {}, path});
             return;
         }
         setCurrentNavigationTab(QStringLiteral("messages"));
@@ -789,6 +797,7 @@ void ZaloClient::wireServices() {
     m_chatSearchShortcut = new Views::ShortcutKeysView(this);
     m_chatSearchShortcut->apply(m_shortcuts->keys(QStringLiteral("chat.search")));
     m_appLock = new Platform::AppLock(this);
+    wireScreenshotKey();
     wireLinks();
     connect(m_appLock, &Platform::AppLock::lockedChanged, this, &ZaloClient::restoreLastChat, Qt::QueuedConnection);
     connect(this, &ZaloClient::loginStateChanged, this, &ZaloClient::restoreLastChat, Qt::QueuedConnection);
@@ -837,6 +846,50 @@ void ZaloClient::wireServices() {
         emit notificationSourcesChanged();
         if (!msg.isEmpty()) emit notice(msg);
     });
+}
+
+void ZaloClient::wireScreenshotKey() {
+    m_screenshotKey = new Platform::ScreenshotKey([this](const QString& vi, const QString& en) { return L(vi, en); }, this);
+    m_screenshotKey->setPreferredKeys(m_shortcuts->primaryText(QStringLiteral("app.screenshot")));
+    connect(m_screenshotKey, &Platform::ScreenshotKey::notice, this, &ZaloClient::notice);
+    connect(m_screenshotKey, &Platform::ScreenshotKey::pressed, this, &ZaloClient::captureFromKey);
+    connect(this, &ZaloClient::appLanguageChanged, m_screenshotKey, &Platform::ScreenshotKey::changed);
+    connect(m_screenshot, &Platform::ScreenshotService::stateChanged, this, [this]() {
+        if (!m_capturingFromKey) return;
+        if (m_screenshot->busy()) {
+            if (m_screenshot->countdownSeconds() == 1) m_notifications->close(QLatin1String(kScreenshotNotice));
+            return;
+        }
+        QMetaObject::invokeMethod(this, &ZaloClient::finishCaptureFromKey, Qt::QueuedConnection);
+    });
+    connect(m_screenshot, &Platform::ScreenshotService::noticeRequested, this, [this](const QString& text) {
+        const bool waiting = m_screenshot->busy() && m_screenshot->countdownSeconds() == 0;
+        if (m_capturingFromKey && !m_windowViewing && !waiting && !m_screenshot->previewOpen())
+            showSystemNotification(QLatin1String(kScreenshotNotice), text);
+    });
+}
+
+void ZaloClient::captureFromKey(const QString& activationToken) {
+    if (m_screenshot->busy()) return;
+    const bool signedIn = m_isLoggedIn || m_isOfflineMode;
+    if (!signedIn || m_appLock->locked() || m_screenshot->previewOpen()) {
+        if (!signedIn && !m_restoringSession && !m_appLock->locked())
+            emit notice(L("Đăng nhập Zalos để chụp màn hình.", "Sign in to Zalos to take a screenshot."));
+        emit windowActivationRequested(activationToken);
+        return;
+    }
+    m_captureActivationToken = activationToken;
+    m_capturingFromKey = true;
+    requestScreenshot(false);
+}
+
+void ZaloClient::finishCaptureFromKey() {
+    if (!m_capturingFromKey || m_screenshot->busy()) return;
+    m_capturingFromKey = false;
+    const QString token = std::exchange(m_captureActivationToken, QString());
+    if (!m_screenshot->previewOpen()) return;
+    if (m_appLock->locked() || !(m_isLoggedIn || m_isOfflineMode)) m_screenshot->closePreview();
+    emit windowActivationRequested(token);
 }
 
 void ZaloClient::wireLinks() {
@@ -900,6 +953,7 @@ void ZaloClient::wireSocialServices() {
     wireMessageSearch();
     wirePeopleSearch();
     wireHiddenChats();
+    wireRecentSearches();
     wireSearchGroupPictures();
     wireReminders();
     m_notificationCenter = new Views::NotificationCenterModel(this, this);
@@ -1032,10 +1086,7 @@ void ZaloClient::wireFriendBook() {
         return m_conversationModel->contains(uid) ? m_conversationModel->conversation(uid).lastTs : 0;
     };
     hooks.outOfSight = [this](const QString& uid) { return m_hiddenChats->contains(uid) || m_blockList->contains(uid); };
-    hooks.signedIn = [this]() { return m_isLoggedIn; };
     m_friendBook = registerService(new FriendBook(std::move(hooks), this));
-    connect(m_friendBook, &FriendBook::contactsChanged, this, &ZaloClient::rebuildContacts);
-    connect(m_friendBook, &FriendBook::remindersDue, this, &ZaloClient::showKeepInTouchNotification);
 }
 
 void ZaloClient::wireBusinessTools() {
@@ -1052,6 +1103,7 @@ void ZaloClient::wireStickers() {
         m_files->fetchBytes(url, std::move(done));
     };
     hooks.send = [this](qint64 id, qint64 cateId, int type) { sendStickerItem(id, cateId, type); };
+    hooks.sendAi = [this](const QVariantMap& sticker) { postSticker(sticker); };
     hooks.account = [this]() { return m_myUid; };
     m_stickerStore = registerService(new StickerStore(std::move(hooks), this));
 
@@ -1146,18 +1198,13 @@ void ZaloClient::wirePeopleSearch() {
         if (foldedNames.size() > m_users.size() + m_groups.size()) foldedNames.clear();
         auto add = [&](const QString& id, const Profile& p, bool isGroup, const QString& label) {
             if (id.isEmpty() || p.name.isEmpty() || id == m_myUid || m_hiddenChats->contains(id)) return;
-            const bool listed = m_conversationModel->contains(id);
-            const bool noted = !m_friendBook->foldedNote(id).isEmpty();
-            if (listed && !noted) return;
+            if (m_conversationModel->contains(id)) return;
             auto folded = foldedNames.constFind(p.name);
             if (folded == foldedNames.cend()) folded = foldedNames.insert(p.name, foldForSearch(p.name));
-            const bool named = containsAllTerms(folded.value(), terms);
-            const bool byNote = !named && noted && m_friendBook->noteMatches(id, terms, folded.value());
-            if (!byNote && (listed || !named)) return;
+            if (!containsAllTerms(folded.value(), terms)) return;
             const QString sub = isGroup ? (p.memberCount > 0 ? L("Nhóm · %1 thành viên", "Group · %1 members").arg(p.memberCount)
                                                              : L("Nhóm", "Group"))
-                                        : byNote ? L("Ghi chú: %1", "Note: %1").arg(m_friendBook->note(id).simplified())
-                                                 : label;
+                                        : label;
             out.append({QString(), id, p.name, p.avatar, isGroup, QString(), sub, 0});
         };
         QSet<QString> seen;
@@ -1227,6 +1274,55 @@ void ZaloClient::wireHiddenChats() {
     connect(this, &ZaloClient::currentConversationChanged, this, [this]() {
         m_hiddenChats->relockUnless(m_currentConvId);
     });
+}
+
+void ZaloClient::wireRecentSearches() {
+    using Models::RecentSearchModel;
+    const auto nameOf = [this](const QString& id) {
+        const QString listed = m_conversationModel->conversation(id).name;
+        if (!listed.isEmpty()) return listed;
+        return isGroupThread(id) ? m_groups.value(id).name : displayNameOf(id);
+    };
+    RecentSearchModel::Hooks hooks;
+    hooks.load = [this]() {
+        return cacheUsable() ? m_offlineStore->metaValue(Offline::ZaloOfflineStore::kRecentSearchesKey) : QString();
+    };
+    hooks.save = [this](const QString& saved) {
+        if (cacheUsable()) m_offlineStore->setMetaValue(Offline::ZaloOfflineStore::kRecentSearchesKey, saved);
+    };
+    hooks.contact = [this, nameOf](const QString& id) {
+        const Models::ConversationItem conv = m_conversationModel->conversation(id);
+        RecentSearchModel::Contact contact;
+        contact.name = nameOf(id);
+        contact.isGroup = isGroupThread(id);
+        const Profile known = contact.isGroup ? m_groups.value(id) : m_users.value(id);
+        contact.avatar = conv.avatarUrl.isEmpty() ? known.avatar : conv.avatarUrl;
+        if (!contact.isGroup) return contact;
+        if (contact.avatar.isEmpty()) contact.memberAvatars = m_conversationModel->memberAvatars(id);
+        contact.memberCount = known.memberCount > 0 ? known.memberCount : conv.memberCount;
+        return contact;
+    };
+    hooks.hiddenChat = [this](const QString& id) { return m_hiddenChats->contains(id); };
+    hooks.anyHidden = [this]() { return !m_hiddenChats->threads().isEmpty(); };
+    hooks.secretKeyword = [this, nameOf](const QString& keyword) {
+        if (HiddenChats::couldBePin(keyword)) return true;
+        const QStringList terms = foldTerms(keyword);
+        const QSet<QString>& hidden = m_hiddenChats->threads();
+        return std::any_of(hidden.cbegin(), hidden.cend(), [&nameOf, &terms](const QString& id) {
+            return containsAllTerms(foldForSearch(nameOf(id)), terms);
+        });
+    };
+    m_recentSearches = new RecentSearchModel(std::move(hooks), this);
+    connect(m_hiddenChats, &HiddenChats::threadsChanged, m_recentSearches, &RecentSearchModel::syncHidden);
+    connect(m_hiddenChats, &HiddenChats::dropRequested, m_recentSearches, &RecentSearchModel::forgetHidden);
+    connect(m_conversationModel, &Models::ConversationModel::memberAvatarsChanged, m_recentSearches, &RecentSearchModel::refreshSoon);
+    for (const QAbstractItemModel* names : {static_cast<const QAbstractItemModel*>(m_conversationModel),
+                                            static_cast<const QAbstractItemModel*>(m_contactModel)}) {
+        connect(names, &QAbstractItemModel::dataChanged, m_recentSearches, &RecentSearchModel::refreshSoon);
+        connect(names, &QAbstractItemModel::rowsInserted, m_recentSearches, &RecentSearchModel::refreshSoon);
+        connect(names, &QAbstractItemModel::rowsRemoved, m_recentSearches, &RecentSearchModel::refreshSoon);
+        connect(names, &QAbstractItemModel::modelReset, m_recentSearches, &RecentSearchModel::refreshSoon);
+    }
 }
 
 void ZaloClient::wireReminders() {
@@ -1419,6 +1515,12 @@ void ZaloClient::wireFiles() {
     FileTransfers::Hooks files{baseHooks()};
     files.network = [this]() { return m_apiClient ? m_apiClient->session() : nullptr; };
     files.isLocalEcho = [this](const QString& url) { return m_messageModel && m_messageModel->hasLocalEchoMediaUrl(url); };
+    files.isFolder = [this](const QString& url) {
+        const QVector<Models::MessageItem>& thread = m_messageModel->threadOf(m_currentConvId);
+        return std::any_of(thread.cbegin(), thread.cend(), [&url](const Models::MessageItem& item) {
+            return item.href() == url && item.extra().contains(FolderMessage::kFilesKey);
+        });
+    };
     files.openLocal = [this](const QString& path) { return m_links->openLocalFile(path); };
     m_files = registerService(new FileTransfers(std::move(files), m_mediaArchive, this));
     MediaSaver::Hooks media{baseHooks()};

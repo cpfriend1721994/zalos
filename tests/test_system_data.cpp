@@ -17,6 +17,7 @@
 #include "core/network/file_transfers.h"
 #include "core/network/friend_requests.h"
 #include "core/fs/file_utils.h"
+#include "core/fs/folder_zip.h"
 #include "core/network/group_admin.h"
 #include "core/network/link_opener.h"
 #include "core/network/incoming_batch.h"
@@ -213,6 +214,7 @@ private:
     FileTransfers::Hooks hooks() {
         FileTransfers::Hooks hooks;
         hooks.network = [this]() { return &m_session; };
+        hooks.isFolder = [](const QString&) { return false; };
         return hooks;
     }
 
@@ -6149,6 +6151,162 @@ private slots:
         const QString next = upload.send(QStringLiteral("next.bin"), 3);
         QTRY_COMPARE_WITH_TIMEOUT(upload.api.held(), 2, 5000);
         QCOMPARE(upload.status(next), QStringLiteral("sending"));
+    }
+
+    void testFolderGoesOutAsOneMessage() {
+        UploadFixture upload(QStringLiteral("u-folder-a"));
+        Zalos::Core::Models::ConversationItem conv;
+        conv.id = upload.convId;
+        conv.name = QStringLiteral("Fixture Peer");
+        conv.lastMessage = QStringLiteral("fixture earlier words");
+        conv.lastTs = 1700000000000LL;
+        upload.client.conversationModel()->upsertConversation(conv);
+        const auto temps = []() {
+            return QDir(Zalos::Core::Platform::StorageManager::privateTempDir()).entryList({QStringLiteral("zalos_dir_*")}, QDir::Dirs).size();
+        };
+        const auto lastId = [&upload]() {
+            const auto& thread = upload.client.messageModel()->threadOf(upload.convId);
+            return thread.isEmpty() ? QString() : thread.last().id;
+        };
+        const qsizetype before = temps();
+        QSignalSpy notices(&upload.client, &ZaloClient::notice);
+        const QString folder = upload.dir.filePath(QStringLiteral("Fixture trip"));
+        QVERIFY(QDir().mkpath(folder + QStringLiteral("/inner")));
+        upload.client.sendFileToConversation(upload.convId, QUrl::fromLocalFile(folder).toString());
+        QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 1, 5000);
+        QCOMPARE(notices.first().first().toString(), QStringLiteral("An empty folder can't be sent."));
+        QVERIFY(lastId().isEmpty());
+
+        QVERIFY(writeFixture(folder + QStringLiteral("/inner/one.png"), "one"));
+        QVERIFY(writeFixture(folder + QStringLiteral("/two.txt"), "two"));
+        upload.client.sendFileToConversation(upload.convId, QUrl::fromLocalFile(folder).toString());
+        QTRY_COMPARE_WITH_TIMEOUT(upload.api.held(), 1, 5000);
+        const QString id = lastId();
+        const auto message = upload.client.messageModel()->message(upload.convId, id);
+        QCOMPARE(message.text, QStringLiteral("Fixture trip.zip"));
+        QCOMPARE(message.extra().value(QStringLiteral("folderFiles")).toInt(), 2);
+        QCOMPARE(message.fileSize(), 6);
+        QCOMPARE(upload.client.conversationModel()->conversation(upload.convId).lastMessage, QStringLiteral("[Folder] Fixture trip"));
+        QVERIFY(upload.client.files()->uploadOf(id)->downloading());
+        QCOMPARE(temps(), before + 1);
+
+        upload.api.answerHeld(TestSupport::jsonEnvelope(0, QJsonObject{{"fileId", "f-d1"}, {"clientFileId", "c-d1"}}));
+        QTRY_VERIFY(!upload.client.files()->uploadOf(id)->downloading());
+        QVERIFY(upload.sent.isEmpty());
+        QCOMPARE(upload.status(id), QStringLiteral("sending"));
+        upload.client.apiClient()->session()->handleControlsForTesting(QJsonArray{QJsonObject{{"content", QJsonObject{
+            {"act_type", "file_done"}, {"fileId", "f-d1"}, {"data", QJsonObject{{"url", "https://f9-zpcloud.zdn.vn/fixture/trip.zip"}}}}}}});
+        QTRY_VERIFY(!upload.sent.isEmpty());
+        QCOMPARE(upload.sent.value("fileName").toString(), QStringLiteral("Fixture trip.zip"));
+        QCOMPARE(upload.sent.value("extention").toString(), QStringLiteral("zip"));
+        QCOMPARE(upload.sent.value("fType").toInt(), 2);
+        QCOMPARE(upload.sent.value("fileCount").toInt(), 2);
+        const QJsonObject details = QJsonDocument::fromJson(upload.sent.value("fdata").toString().toUtf8()).object();
+        QCOMPARE(details.value("total").toInt(), 2);
+        QCOMPARE(details.value("cntImg").toInt(), 1);
+        QCOMPARE(details.value("suffix").toString(), QStringLiteral("[ZaloPC_Folder]"));
+        QTRY_COMPARE(upload.client.messageModel()->threadOf(upload.convId).last().status(), QStringLiteral("sent"));
+        QTRY_COMPARE(temps(), before);
+    }
+
+    void testFolderRefusedOrCancelledCleansUp() {
+        UploadFixture upload(QStringLiteral("u-folder-b"));
+        const auto temps = []() {
+            return QDir(Zalos::Core::Platform::StorageManager::privateTempDir()).entryList({QStringLiteral("zalos_dir_*")}, QDir::Dirs).size();
+        };
+        const auto lastId = [&upload]() {
+            const auto& thread = upload.client.messageModel()->threadOf(upload.convId);
+            return thread.isEmpty() ? QString() : thread.last().id;
+        };
+        const qsizetype before = temps();
+        const QString folder = upload.dir.filePath(QStringLiteral("Fixture trip"));
+        QVERIFY(QDir().mkpath(folder));
+        QVERIFY(writeFixture(folder + QStringLiteral("/two.txt"), "two"));
+        QSignalSpy notices(&upload.client, &ZaloClient::notice);
+        const QString folderUrl = QUrl::fromLocalFile(folder).toString();
+        QVERIFY(upload.client.canSendFiles({folderUrl}));
+
+        upload.client.sendFileToConversation(upload.convId, folderUrl);
+        QTRY_COMPARE_WITH_TIMEOUT(upload.api.held(), 1, 5000);
+        const QString cancelled = lastId();
+        upload.client.files()->cancelUpload(cancelled);
+        QTRY_COMPARE(notices.count(), 1);
+        QCOMPARE(notices.first().first().toString(), QStringLiteral("Sending cancelled"));
+        QVERIFY(upload.client.messageModel()->message(upload.convId, cancelled).id.isEmpty());
+        QTRY_COMPARE(temps(), before);
+        QTRY_COMPARE(upload.api.held(), 0);
+
+        upload.client.sendFileToConversation(upload.convId, folderUrl);
+        QTRY_COMPARE_WITH_TIMEOUT(upload.api.held(), 1, 5000);
+        const QString refused = lastId();
+        upload.api.setResponder([](const TestSupport::LoopbackApi::Request&) { return TestSupport::jsonEnvelope(114); });
+        upload.api.answerHeld(TestSupport::jsonEnvelope(114));
+        QTRY_COMPARE_WITH_TIMEOUT(upload.status(refused), QStringLiteral("failed"), 5000);
+        QCOMPARE(notices.count(), 2);
+        QVERIFY(notices.last().first().toString().startsWith(QStringLiteral("Couldn't send the folder: ")));
+        QVERIFY(!upload.client.files()->uploadOf(refused)->downloading());
+        QTRY_COMPARE(temps(), before);
+    }
+
+    void testFoldersAndFilesGoOutTogether() {
+        UploadFixture upload(QStringLiteral("u-folder-c"));
+        const QString folder = upload.dir.filePath(QStringLiteral("Shots.png"));
+        const QString file = upload.dir.filePath(QStringLiteral("note.txt"));
+        QVERIFY(QDir().mkpath(folder));
+        QVERIFY(writeFixture(folder + QStringLiteral("/one.txt"), "one"));
+        QVERIFY(writeFixture(file, "note"));
+        upload.client.sendPhotoAlbum({QUrl::fromLocalFile(folder).toString(), QUrl::fromLocalFile(file).toString()});
+        QTRY_COMPARE_WITH_TIMEOUT(upload.api.held(), 2, 5000);
+        QStringList names;
+        for (const auto& message : upload.client.messageModel()->threadOf(upload.convId)) names.append(message.text);
+        names.sort();
+        QCOMPARE(names, (QStringList{QStringLiteral("Shots.png.zip"), QStringLiteral("note.txt")}));
+    }
+
+    void testReceivedFolderIsUnpackedNextToDownloads() {
+        namespace Fs = Zalos::Core::Fs;
+        ZaloClient client;
+        client.setAppLanguage(QStringLiteral("en"));
+        QTemporaryDir downloads;
+        client.files()->setDirectory(QUrl::fromLocalFile(downloads.path()).toString());
+        const auto restore = qScopeGuard([&client]() { client.files()->setDirectory(QString()); });
+        QTemporaryDir incoming(Zalos::Core::Platform::StorageManager::privateTempDir() + QStringLiteral("/fixture_dir_XXXXXX"));
+        const QString source = incoming.filePath(QStringLiteral("Trip"));
+        QVERIFY(QDir().mkpath(source));
+        QVERIFY(writeFixture(source + QStringLiteral("/one.txt"), "one"));
+        const std::atomic_bool stop{false};
+        const QString zip = incoming.filePath(QStringLiteral("trip.zip"));
+        QCOMPARE(int(Fs::packFolder(Fs::listFolder(source, stop), zip, stop).error), int(Fs::FolderError::None));
+        const QString broken = incoming.filePath(QStringLiteral("broken.zip"));
+        QVERIFY(writeFixture(broken, "not an archive"));
+
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        const QString url = QUrl::fromLocalFile(zip).toString();
+        auto* state = client.files()->stateOf(url);
+        client.files()->save(url, QStringLiteral("Trip.zip"), true);
+        QVERIFY(state->downloading());
+        client.files()->save(url, QStringLiteral("Trip.zip"), true);
+        QCOMPARE(notices.last().first().toString(), QStringLiteral("The folder is still downloading..."));
+        const QString unpacked = QDir(downloads.path()).filePath(QStringLiteral("Trip"));
+        QTRY_COMPARE_WITH_TIMEOUT(state->path(), unpacked, 5000);
+        QVERIFY(!state->downloading());
+        QCOMPARE(notices.last().first().toString(), QStringLiteral("Downloaded to ") + unpacked);
+        QVERIFY(QFileInfo::exists(unpacked + QStringLiteral("/one.txt")));
+
+        client.files()->save(url, QStringLiteral("Trip.zip"), true);
+        QCOMPARE(notices.last().first().toString(), QStringLiteral("Folder is already saved at ") + unpacked);
+
+        const QString brokenUrl = QUrl::fromLocalFile(broken).toString();
+        client.files()->save(brokenUrl, QStringLiteral("Trip.zip"), true);
+        QTRY_COMPARE_WITH_TIMEOUT(notices.last().first().toString(),
+                                  QStringLiteral("The received folder is damaged and can't be opened."), 5000);
+        QVERIFY(!client.files()->stateOf(brokenUrl)->downloading());
+
+        client.files()->save(brokenUrl, QStringLiteral("Trip.zip"), true);
+        client.files()->cancel(brokenUrl);
+        QTRY_COMPARE_WITH_TIMEOUT(notices.last().first().toString(), QStringLiteral("Download cancelled"), 5000);
+        const QDir saved(downloads.path());
+        QCOMPARE(saved.entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot), QStringList{QStringLiteral("Trip")});
     }
 
     void testFilesThatRunProgramsAreSpottedByContent() {

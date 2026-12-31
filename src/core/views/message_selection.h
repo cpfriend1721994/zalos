@@ -16,6 +16,8 @@ class MessageSelection : public QObject {
     Q_PROPERTY(bool selectionMode READ selectionMode NOTIFY changed FINAL)
     Q_PROPERTY(QStringList selectedIds READ selectedIds NOTIFY changed FINAL)
     Q_PROPERTY(int count READ count NOTIFY changed FINAL)
+    Q_PROPERTY(bool offersRecall READ offersRecall NOTIFY changed FINAL)
+    Q_PROPERTY(bool canRecall READ canRecall NOTIFY changed FINAL)
 
 public:
     explicit MessageSelection(QObject* parent = nullptr);
@@ -24,6 +26,8 @@ public:
     bool selectionMode() const { return m_selectionMode; }
     QStringList selectedIds() const { return m_set.ids(); }
     int count() const { return m_set.count(); }
+    bool offersRecall() const;
+    bool canRecall() const;
     QString anchorId() const { return m_anchorId; }
 
     Q_INVOKABLE void enter(const QString& msgId);

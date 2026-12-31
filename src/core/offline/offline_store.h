@@ -24,17 +24,6 @@ namespace Zalos::Core::Offline {
 
 class OfflineBackfillThread;
 
-struct FriendRecord {
-    bool close{false};
-    qint64 quietTs{0};
-    QString note{};
-    int remindDays{0};
-    qint64 remindFrom{0};
-    qint64 remindShown{0};
-
-    friend bool operator==(const FriendRecord&, const FriendRecord&) = default;
-};
-
 struct ChatActivity {
     int messages{0};
     qint64 firstTs{0};
@@ -118,6 +107,7 @@ public:
     Db::Database& databaseForTesting() { return m_db; }
 
     static constexpr int kReparseChunkRows = 500;
+    static constexpr QLatin1String kRecentSearchesKey{"recent_searches"};
     static constexpr const char* kSqlCreateMessagesFts =
         "CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(body, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');";
 
@@ -313,8 +303,8 @@ public:
     QString messageText(const QString& msgId) const;
     bool setMessageReaction(const QString& msgId, const QString& summary);
     QVector<CachedProfile> loadProfiles();
-    QHash<QString, FriendRecord> loadFriendBook(const QString& owner) const;
-    bool saveFriendRecord(const QString& owner, const QString& uid, const FriendRecord& record);
+    QHash<QString, qint64> loadHiddenFromQuiet(const QString& owner) const;
+    bool saveHiddenFromQuiet(const QString& owner, const QString& uid, qint64 ts);
     QHash<QString, QString> loadBirthdays() const;
     void saveBirthdays(const QHash<QString, QString>& days);
     static QHash<QString, ChatActivity> chatActivityAt(const QString& dbPath);
@@ -370,7 +360,6 @@ private:
     void resetCachedQueries();
     bool claimMerge(MergeResult& result);
     bool mergeByRowid(MergeRun& run, const QString& table, const std::function<bool(const QString& range)>& work);
-    bool mergeFriendBook(MergeRun& run);
     bool mergeMessageChunk(MergeRun& run, const QString& range, bool hasSeenUids, bool hasExpireOn);
     void closeDatabase();
     bool beginWriteTransaction();

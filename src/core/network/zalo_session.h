@@ -124,6 +124,8 @@ public:
     void addReaction(const QString& threadId, bool isGroup, const QJsonObject& msg, const QString& rIcon, int rType,
                      Callback cb);
     void undoMessage(const QString& threadId, bool isGroup, const QJsonObject& msg, Callback cb);
+    void undoMessages(const QString& threadId, bool isGroup, const QJsonArray& msgs, Callback cb);
+    qint64 recallWindowMs() const;
     void deleteMessage(const QString& threadId, bool isGroup, const QJsonObject& msg, bool onlyMe, Callback cb);
     void sendSeen(const QString& threadId, bool isGroup, const QJsonArray& msgs, Callback cb);
     void sendTyping(const QString& threadId, bool isGroup, Callback cb);
@@ -147,11 +149,14 @@ public:
     void uploadVoiceClip(const QString& threadId, bool isGroup, const QString& filePath, const QString& clientId, Callback cb);
     void sendSticker(const QString& threadId, bool isGroup, qint64 stickerId, qint64 cateId, int type, Callback cb,
                      const QString& cliMsgId = QString(), qint64 ttl = 0);
+    void sendAiSticker(const QString& threadId, bool isGroup, const QVariantMap& sticker, Callback cb,
+                       const QString& cliMsgId = QString(), qint64 ttl = 0);
     void uploadProfileAvatar(const QString& imagePath, Callback cb);
     void uploadProductPhoto(const QString& filePath, Callback cb);
     void uploadGroupAvatar(const QString& groupId, const QString& imagePath, Callback cb);
     void searchStickers(const QString& keyword, Callback cb);
     void fetchStickerDetail(qint64 stickerId, Callback cb);
+    void fetchAiStickers(Callback cb);
     void fetchStickerSuggestKeywords(Callback cb);
     void fetchGiphyCategories(Callback cb);
     void fetchStickerCategories(Callback cb);
@@ -170,6 +175,7 @@ public:
     void updateLabels(const QJsonArray& labelData, qint64 version, Callback cb);
     void fetchUserQr(const QStringList& userIds, Callback cb);
     void fetchFriendRecommendations(Callback cb);
+    void removeFriendRecommendation(const QString& userId, int source, int type, Callback cb);
     void acceptFriendRequest(const QString& userId, Callback cb);
     void rejectFriendRequest(const QString& userId, Callback cb);
     void fetchSentFriendRequests(Callback cb);

@@ -3,9 +3,7 @@
 #include "base/app_settings.h"
 #include "background_portal.h"
 #include "desktop_entry.h"
-#include "fs/file_utils.h"
 
-#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -90,7 +88,7 @@ void Autostart::setEnabled(bool value) {
     } else {
         const QString exe = qEnvironmentVariableIsSet("SNAP")
                                 ? qEnvironmentVariable("SNAP_NAME", QStringLiteral("zalos"))
-                                : (Fs::FileUtils::trustedAppImagePath().isEmpty() ? QCoreApplication::applicationFilePath() : Fs::FileUtils::trustedAppImagePath());
+                                : launchCommandPath();
         QDir().mkpath(QFileInfo(path).absolutePath());
         QFile file(path);
         if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {

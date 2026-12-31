@@ -244,11 +244,6 @@ QVector<SharedItem> SharedMedia::storedItems(const QString& convId, std::optiona
     return out;
 }
 
-QVector<SharedItem> SharedMedia::recentPictures(const QString& convId, int limit) const {
-    const QVector<SharedItem> shared = items(convId, SharedKind::Media, limit);
-    return shared.isEmpty() && !convId.isEmpty() ? storedItems(convId, SharedKind::Media, limit) : shared;
-}
-
 QVector<SharedItem> SharedMedia::cloudItems(const QString& kind) const {
     const QString cloudId = m_hooks.cloudId();
     if (cloudId.isEmpty() || !session()) return {};

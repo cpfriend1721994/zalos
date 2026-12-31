@@ -46,6 +46,10 @@ QString HiddenChats::pinDigest(const QString& pin) {
     return QString::fromLatin1(QCryptographicHash::hash(pin.toUtf8(), QCryptographicHash::Md5).toHex());
 }
 
+bool HiddenChats::couldBePin(const QString& text) {
+    return isPinShaped(text);
+}
+
 int HiddenChats::retryAfterSeconds() const {
     const qint64 left = m_blockedUntil - QDateTime::currentMSecsSinceEpoch();
     return left > 0 ? int((left + 999) / 1000) : 0;

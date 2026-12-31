@@ -37,7 +37,7 @@ ZSurface {
                 required property string url
                 required property string name
                 required property bool isImage
-                required property bool isVideo
+                required property string glyph
                 required property int index
                 width: draftChip.isImage ? Theme.dp56 : Math.min(Theme.dp(180), draftNameText.implicitWidth + Theme.dp48)
                 height: Theme.dp56
@@ -66,7 +66,7 @@ ZSurface {
                     anchors.rightMargin: Theme.dp24
                     spacing: Theme.dp6
                     ZIcon {
-                        name: draftChip.isVideo ? "video" : "file"
+                        name: draftChip.glyph
                         size: 18
                         color: Theme.zaloBlue
                     }

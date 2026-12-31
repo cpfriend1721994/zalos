@@ -62,9 +62,7 @@ QVariant ContactModel::data(const QModelIndex& index, int role) const {
         case CategoryRole:
             return item.category;
         case SubtitleRole:
-            return item.foldedNote.isEmpty() || !m_searchQuery.isEmpty() ? item.subtitle : QString();
-        case IsCloseRole:
-            return item.isClose;
+            return item.subtitle;
         default:
             return QVariant();
     }
@@ -79,15 +77,13 @@ QHash<int, QByteArray> ContactModel::roleNames() const {
         {IsGroupRole, "isGroup"},
         {MemberCountRole, "memberCount"},
         {CategoryRole, "category"},
-        {SubtitleRole, "subtitle"},
-        {IsCloseRole, "isClose"}
+        {SubtitleRole, "subtitle"}
     };
     return kRoles;
 }
 
 void ContactModel::recomputeCounts() {
     int friends = 0;
-    int close = 0;
     int groups = 0;
     int invites = 0;
     int oas = 0;
@@ -98,12 +94,10 @@ void ContactModel::recomputeCounts() {
         if (item.category == QLatin1String("oa")) ++oas;
         if (item.category == QLatin1String("strangers")) ++strangers;
         if (!item.isGroup && item.category == QLatin1String("friends")) ++friends;
-        if (item.isClose) ++close;
         if (item.isGroup || item.category == QLatin1String("groups")) ++groups;
         if (item.category == QLatin1String("invites")) ++invites;
     }
     m_friendCount = friends;
-    m_closeCount = close;
     m_groupCount = groups;
     m_inviteCount = invites;
     m_oaCount = oas;
@@ -121,10 +115,8 @@ void ContactModel::setCategoryFilter(const QString& category) {
 
 void ContactModel::setSearchFilter(const QString& query) {
     if (m_searchQuery != query) {
-        const bool toggled = m_searchQuery.isEmpty() != query.isEmpty();
         m_searchQuery = query;
         applyFilter();
-        if (toggled && !m_filteredIndices.isEmpty()) emit dataChanged(index(0), index(int(m_filteredIndices.size()) - 1), {SubtitleRole});
         emit filterChanged();
     }
 }
@@ -145,7 +137,6 @@ QVector<int> diffContactRoles(const ContactItem& a, const ContactItem& b) {
     if (a.memberCount != b.memberCount) roles << ContactModel::MemberCountRole;
     if (a.category != b.category) roles << ContactModel::CategoryRole;
     if (a.subtitle != b.subtitle) roles << ContactModel::SubtitleRole;
-    if (a.isClose != b.isClose) roles << ContactModel::IsCloseRole;
     return roles;
 }
 }
@@ -240,7 +231,6 @@ void ContactModel::publishFiltered(QVector<int> next, const QVector<ContactItem>
 }
 
 bool ContactModel::inCategory(const ContactItem& item) const {
-    if (m_activeCategory == QLatin1String("close")) return item.isClose;
     if (m_activeCategory == QLatin1String("today")) return item.category == QLatin1String("friends");
     return m_activeCategory.isEmpty() || item.category == m_activeCategory;
 }
@@ -255,8 +245,7 @@ void ContactModel::applyFilter(const QVector<ContactItem>* prevAll) {
         if (!inCategory(item)) continue;
         const bool matchesSearch = !hasQuery
             || (terms.isEmpty() ? item.name.contains(m_searchQuery, Qt::CaseInsensitive)
-                                : containsAllTerms(item.foldedName, terms)
-                                      || (!item.foldedNote.isEmpty() && containsAllTerms(item.foldedName + QLatin1Char(' ') + item.foldedNote, terms)));
+                                : containsAllTerms(item.foldedName, terms));
         if (matchesSearch) next.append(i);
     }
 
@@ -274,8 +263,7 @@ bool ContactModel::sameContacts(const QVector<ContactItem>& items) const {
         const ContactItem* theirs = denseValue(byId, mine.id, static_cast<const ContactItem*>(nullptr));
         if (!theirs || theirs->name != mine.name || theirs->avatarUrl != mine.avatarUrl || theirs->isGroup != mine.isGroup
             || theirs->isOnline != mine.isOnline
-            || theirs->memberCount != mine.memberCount || theirs->category != mine.category || theirs->subtitle != mine.subtitle
-            || theirs->isClose != mine.isClose)
+            || theirs->memberCount != mine.memberCount || theirs->category != mine.category || theirs->subtitle != mine.subtitle)
             return false;
     }
     return true;
@@ -341,7 +329,6 @@ void ContactModel::clearAll() {
     m_index.clear();
     m_filteredRow.clear();
     m_friendCount = 0;
-    m_closeCount = 0;
     m_groupCount = 0;
     m_inviteCount = 0;
     m_oaCount = 0;

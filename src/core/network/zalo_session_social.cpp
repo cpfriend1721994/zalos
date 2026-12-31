@@ -98,6 +98,10 @@ void ZaloSession::fetchFriendRecommendations(Callback cb) {
     apiGet("friend", "/api/friend/recommendsv2/list", {{"imei", m_imei}}, cb);
 }
 
+void ZaloSession::removeFriendRecommendation(const QString& userId, int source, int type, Callback cb) {
+    apiPost("friend", "/api/friend/recommendsv2/remove", {{"uid", userId}, {"src", source}, {"type", type}}, cb);
+}
+
 void ZaloSession::acceptFriendRequest(const QString& userId, Callback cb) {
     apiPost("friend", "/api/friend/accept", {{"fid", userId}, {"language", m_language}}, cb);
 }
@@ -333,6 +337,10 @@ void ZaloSession::fetchStickerSuggestKeywords(Callback cb) {
 
 void ZaloSession::fetchStickerDetail(qint64 stickerId, Callback cb) {
     apiGet("sticker", "/api/message/sticker/sticker_detail", {{"sid", stickerId}}, cb);
+}
+
+void ZaloSession::fetchAiStickers(Callback cb) {
+    apiGet("sticker", "/api/message/sticker/ai/list", {{"imei", m_imei}}, cb);
 }
 
 void ZaloSession::fetchStickerCategories(Callback cb) {

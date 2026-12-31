@@ -173,6 +173,7 @@ void AvatarItem::measure() {
     m_scaledSize = scaled;
     setImplicitSize(scaled, scaled);
     emit scaledSizeChanged();
+    markContentDirty();
     loadAll();
 }
 

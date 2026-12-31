@@ -132,9 +132,12 @@ struct FileTransfers::Transfer {
 };
 
 FileTransfers::FileTransfers(Hooks hooks, Offline::MediaArchive* archive, QObject* parent)
-    : SessionService(hooks, parent), m_hooks(std::move(hooks)), m_archive(archive) {}
+    : SessionService(hooks, parent), m_hooks(std::move(hooks)), m_archive(archive) {
+    if (auto* app = QCoreApplication::instance()) connect(app, &QCoreApplication::aboutToQuit, this, [this]() { stopFolderJobs(); });
+}
 
 void FileTransfers::reset() {
+    stopFolderJobs();
     m_inFlight.clear();
     m_progress.clear();
     m_cancels.clear();
@@ -309,11 +312,19 @@ QString FileTransfers::timestampedFileUrl(const QString& fileName) const {
         directory(), fileName, QDateTime::currentDateTime())).toString();
 }
 
-void FileTransfers::open(const QString& url, const QString& fileName) {
+void FileTransfers::open(const QString& url, const QString& fileName, bool folder) {
+    if (folder || m_hooks.isFolder(url)) {
+        openFolder(url, fileName, downloadIndexKeyOf(url), true);
+        return;
+    }
     openRemote(url, fileName, t("File không còn tồn tại trên hệ thống", "The file no longer exists on the server"), true);
 }
 
-void FileTransfers::save(const QString& url, const QString& fileName) {
+void FileTransfers::save(const QString& url, const QString& fileName, bool folder) {
+    if (folder || m_hooks.isFolder(url)) {
+        openFolder(url, fileName, downloadIndexKeyOf(url), false);
+        return;
+    }
     openRemote(url, fileName, t("File không còn tồn tại trên hệ thống", "The file no longer exists on the server"), false);
 }
 
@@ -503,7 +514,7 @@ void FileTransfers::applyState(Views::FileStateView* view, bool recheckPath) {
         const QFileInfo info(known);
         const bool present = !known.isEmpty() && info.exists();
         path = present ? known : QString();
-        size = present ? info.size() : 0;
+        size = present && info.isFile() ? info.size() : 0;
     }
     view->apply(downloading, downloading ? *progress : 0.0, path, size);
 }

@@ -4,7 +4,9 @@
 #include "models/message_model.h"
 #include "zalo_session.h"
 
+#include <QDateTime>
 #include <QEventLoop>
+#include <QJsonArray>
 #include <QTimer>
 
 #include <algorithm>
@@ -35,6 +37,7 @@ void MessageRemoval::reset() {
     dropPendingReplies();
     undoRecallMessage();
     m_recallsInFlight = 0;
+    m_recallingTogether.clear();
     m_msgDeletesInFlight = 0;
     m_deletesInFlight.clear();
     m_pendingMsgDeleteTimer->stop();
@@ -61,15 +64,59 @@ QString MessageRemoval::undoTargetOf(const QJsonObject& msg) {
 }
 
 bool MessageRemoval::canRecall(const QString& msgId) const {
-    if (!Models::MessageModel::isServerId(msgId)) return false;
+    if (!Models::MessageModel::isServerId(msgId) || m_recallingTogether.contains(msgId)) return false;
     const QJsonObject raw = m_hooks.rawMessage(msgId);
     if (raw.isEmpty()) return false;
     const QString from = idOf(raw.value("uidFrom"));
     return from == "0" || from == m_hooks.myUid();
 }
 
+bool MessageRemoval::canRecallTogether(const QString& convId, const QStringList& msgIds) const {
+    const Models::MessageModel* model = m_hooks.messages ? m_hooks.messages() : nullptr;
+    const ZaloSession* active = session();
+    if (!model || !active || msgIds.isEmpty()) return false;
+    const qint64 windowMs = active->recallWindowMs();
+    const qint64 oldest = windowMs > 0 ? QDateTime::currentMSecsSinceEpoch() - windowMs : 0;
+    return std::all_of(msgIds.cbegin(), msgIds.cend(), [&](const QString& msgId) {
+        const Models::MessageItem item = model->message(convId, msgId);
+        return !item.id.isEmpty() && item.isMine && !item.isRecalled && !item.isE2EE && !item.cliMsgId.isEmpty()
+               && item.type() != Models::MessageType::Call && item.ts > oldest && canRecall(msgId);
+    });
+}
+
+bool MessageRemoval::recallMessages(const QString& convId, const QStringList& msgIds) {
+    if (msgIds.size() > kMaxRecallTogether || !canRecallTogether(convId, msgIds)) {
+        notice(t("Có tin nhắn đã chọn không thu hồi được nữa.", "Some selected messages can no longer be recalled."));
+        return false;
+    }
+    if (msgIds.contains(m_pendingRecallId)) undoRecallMessage();
+    QJsonArray entries;
+    qint64 clientId = QDateTime::currentMSecsSinceEpoch();
+    for (const QString& msgId : msgIds) {
+        entries.append(QJsonObject{{"cliMsgId", clientId++},
+                                   {"cliMsgIdUndo", m_hooks.rawMessage(msgId).value("cliMsgId")},
+                                   {"globalMsgId", msgId}});
+        m_recallingTogether.claim(msgId);
+    }
+    ++m_recallsInFlight;
+    emit recallingTogetherChanged();
+    session()->undoMessages(convId, m_hooks.isGroup(convId), entries,
+        whileCurrent([this, convId, msgIds](bool ok, const QJsonValue&, const QString& error, int code) {
+            --m_recallsInFlight;
+            for (const QString& msgId : msgIds) m_recallingTogether.release(msgId);
+            if (ok) {
+                for (const QString& msgId : msgIds) emit recalled(convId, msgId, t("Tin nhắn đã được thu hồi", "Message recalled"));
+            } else {
+                failNotice("Không thu hồi được các tin nhắn: ", "Couldn't recall the messages: ", error, code);
+            }
+            emit recallingTogetherChanged();
+            if (!hasOpenWork()) emit settled();
+        }));
+    return true;
+}
+
 void MessageRemoval::recallMessage(const QString& msgId) {
-    if (!Models::MessageModel::isServerId(msgId)) return;
+    if (!Models::MessageModel::isServerId(msgId) || m_recallingTogether.contains(msgId)) return;
     if (m_hooks.rawMessage(msgId).isEmpty() || !session()) return;
     if (msgId == m_pendingRecallId) return;
     commitPendingRecall();

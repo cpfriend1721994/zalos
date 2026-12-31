@@ -33,7 +33,6 @@ public:
 
     void fetch(const QString& convId);
     QVector<Models::SharedItem> items(const QString& convId, Models::SharedKind kind, int limit = 60) const;
-    QVector<Models::SharedItem> recentPictures(const QString& convId, int limit) const;
     void forget(const QString& convId) { m_serverItems.remove(convId); }
     void clear() { m_serverItems.clear(); }
 

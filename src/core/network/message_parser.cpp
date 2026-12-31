@@ -1,6 +1,8 @@
 #include "message_parser.h"
 
+#include "ai_stickers.h"
 #include "base/epoch_time.h"
+#include "base/folder_message.h"
 #include "base/url_policy.h"
 #include "zalo_client_internal.h"
 #include "poll_board.h"
@@ -163,6 +165,9 @@ QString MessageParser::quotePreviewText(const QJsonObject& quote) const {
         if (msgText.startsWith(L("[Tập tin]", "[File]"))) return msgText;
         const QString name = firstNonEmpty({meta.value(QLatin1String("fileName")).toString(), params.value(QLatin1String("fileName")).toString(),
                                             meta.value(QLatin1String("title")).toString(), params.value(QLatin1String("mediaTitle")).toString()});
+        const bool folder = jsonInt32(params.value(QLatin1String("fType"))) == FolderMessage::kWireType
+                            || jsonInt32(meta.value(QLatin1String("fType"))) == FolderMessage::kWireType;
+        if (folder) return withDetail(L("[Thư mục]", "[Folder]"), isWebUrl(name) ? QString() : FolderMessage::titleOf(name));
         return withDetail(L("[Tập tin]", "[File]"), isWebUrl(name) ? QString() : name);
     }
     if (photoType || isImageUrlOrName(msgRaw) || (msgText.isEmpty() && isImageUrlOrName(href)))
@@ -321,6 +326,7 @@ void MessageParser::parseQuote() {
             else if (original.type() == Models::MessageType::Video) qText = L("[Video]", "[Video]");
             else if (original.type() == Models::MessageType::Voice) qText = L("[Tin nhắn thoại]", "[Voice message]");
             else if (original.type() == Models::MessageType::Sticker) qText = L("[Nhãn dán]", "[Sticker]");
+            else if (original.extra().contains(FolderMessage::kFilesKey)) qText = L("[Thư mục] ", "[Folder] ") + FolderMessage::titleOf(original.text);
             else if (original.type() == Models::MessageType::File) qText = L("[Tập tin] ", "[File] ") + original.text;
             else if (!original.text.trimmed().isEmpty()) qText = original.text.trimmed();
         }
@@ -504,6 +510,13 @@ bool MessageParser::handleActionList() {
 
 bool MessageParser::handlePhoto() {
     if (type != QLatin1String("chat.photo") && type != QLatin1String("chat.gif") && type != QLatin1String("chat.doodle")) return false;
+    if (const QVariantMap sticker = AiStickers::fromPhoto(obj, objParams, propertyExt); !sticker.isEmpty()) {
+        item.setMessageType(Models::MessageType::Sticker);
+        item.setMediaUrl(sticker.value(QStringLiteral("url")).toString());
+        item.insertExtra(QStringLiteral("sticker"), sticker);
+        label = L("[Sticker]", "[Sticker]");
+        return true;
+    }
     item.setMessageType(Models::MessageType::Image);
     QString mediaUrl = pickString(obj, {"thumb", "thumbUrl", "hd"});
     QString href = pickString(obj, {"href", "hdUrl", "oriUrl", "normalUrl", "url"});
@@ -544,6 +557,13 @@ bool MessageParser::handleSharedFile() {
     item.text = title;
     item.setFileSize(jsonInt64(objParams.value("fileSize")));
     label = L("[Tệp] ", "[File] ") + item.text;
+    if (jsonInt32(objParams.value("fType")) != FolderMessage::kWireType) return true;
+    const QString data = objParams.value("fdata").toString();
+    const QJsonObject details = parseNestedJsonObject(objParams.value("fdata"));
+    const int files = jsonInt32(details.contains("total") ? details.value("total") : objParams.value("fileCount"));
+    item.insertExtra(FolderMessage::kFilesKey, qMax(0, files));
+    if (!data.isEmpty() && data.size() <= FolderMessage::kMaxDataChars) item.insertExtra(FolderMessage::kDataKey, data);
+    label = L("[Thư mục] ", "[Folder] ") + FolderMessage::titleOf(item.text);
     return true;
 }
 

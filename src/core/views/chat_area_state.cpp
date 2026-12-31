@@ -114,7 +114,9 @@ EmojiPickerState::EmojiPickerState(QObject* parent) : QObject(parent), m_client(
     connect(&m_leaveTimer, &QTimer::timeout, this, [this]() {
         if (m_buttonTab < 0 && !m_popupHovered && !m_searching) setOpen(false);
     });
-    if (m_client) connect(m_client, &Network::ZaloClient::userInputReceived, this, &EmojiPickerState::closeAfterInput);
+    if (!m_client) return;
+    connect(m_client, &Network::ZaloClient::userInputReceived, this, &EmojiPickerState::closeAfterInput);
+    connect(m_client->stickers(), &Network::StickerStore::packRequested, this, [this]() { show(1); });
 }
 
 void EmojiPickerState::setOpen(bool open) {

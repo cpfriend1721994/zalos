@@ -18,6 +18,8 @@ using namespace Detail;
 namespace {
 constexpr int kIncomingRequestType = 2;
 constexpr int kGroupInvitePage = 20;
+constexpr int kUnknownRecommendation = -1;
+constexpr qint64 kDoubleClickMs = 400;
 }
 
 FriendRequests::FriendRequests(Hooks hooks, QObject* parent) : SessionService(hooks, parent), m_hooks(std::move(hooks)) {}
@@ -33,6 +35,8 @@ void FriendRequests::reset() {
     m_sent.clear();
     m_groupInvites.clear();
     m_recommendations.clear();
+    m_removedRecommendations.clear();
+    m_sinceRemoval.invalidate();
     m_sentLoading = false;
     m_groupInvitesLoading = false;
     m_recommendationsLoading = false;
@@ -253,6 +257,12 @@ void FriendRequests::deleteGroupInvite(const QString& groupId, bool blockFuture)
     }));
 }
 
+QVariantList FriendRequests::recommendations() const {
+    QVariantList shown = m_recommendations;
+    shown.removeIf([this](const QVariant& row) { return m_removedRecommendations.contains(row.toMap().value("id").toString()); });
+    return shown;
+}
+
 void FriendRequests::refreshRecommendations() {
     ZaloSession* s = session();
     if (!s) return;
@@ -263,18 +273,41 @@ void FriendRequests::refreshRecommendations() {
         if (ok) {
             m_recommendations.clear();
             for (const QJsonValue& value : data.toObject().value("recommItems").toArray()) {
-                const QJsonObject item = value.toObject();
-                const QJsonObject info = item.value("dataInfo").toObject();
+                const QJsonObject info = value.toObject().value("dataInfo").toObject();
                 const QString uid = info.value("userId").toString();
                 if (uid.isEmpty() || m_hooks.isKnownContact(uid)) continue;
+                if (info.value("recommType").toInt() == kIncomingRequestType) continue;
+                const QString name = pickName(info);
                 m_recommendations.append(QVariantMap{{"id", uid},
-                                                     {"name", pickName(info)},
+                                                     {"name", name.isEmpty() ? uid : name},
                                                      {"avatar", info.value("avatar").toString()},
-                                                     {"message", item.value("recommInfo").toObject().value("message").toString()},
-                                                     {"isSent", info.value("isSeenFriendReq").toBool()}});
+                                                     {"subtitle", info.value("recommInfo").toObject().value("message").toString()},
+                                                     {"isSent", info.value("isSeenFriendReq").toBool()},
+                                                     {"source", info.value("recommSrc").toInt(kUnknownRecommendation)},
+                                                     {"type", info.value("recommType").toInt(kUnknownRecommendation)}});
             }
         }
         emit recommendationsChanged();
+    }));
+}
+
+void FriendRequests::removeRecommendation(const QString& uid) {
+    ZaloSession* s = session();
+    if (!s || uid.isEmpty() || m_removedRecommendations.contains(uid)) return;
+    if (m_sinceRemoval.isValid() && !m_sinceRemoval.hasExpired(kDoubleClickMs)) return;
+    const auto found = std::find_if(m_recommendations.cbegin(), m_recommendations.cend(),
+                                    [&uid](const QVariant& row) { return row.toMap().value("id").toString() == uid; });
+    if (found == m_recommendations.cend()) return;
+    const QVariantMap person = found->toMap();
+    m_sinceRemoval.start();
+    m_removedRecommendations.insert(uid);
+    emit recommendationsChanged();
+    s->removeFriendRecommendation(uid, person.value("source").toInt(), person.value("type").toInt(),
+                                  whileCurrent([this, uid](bool ok, const QJsonValue&, const QString& error, int code) {
+        if (ok) return;
+        m_removedRecommendations.remove(uid);
+        emit recommendationsChanged();
+        failNotice("Không xóa được gợi ý kết bạn: ", "Couldn't remove the suggestion: ", error, code);
     }));
 }
 

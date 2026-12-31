@@ -17,6 +17,7 @@ ColumnLayout {
         SettingToggle { setting: "startHiddenToggle" }
         SettingToggle { setting: "closeToTrayToggle" }
         SettingToggle { setting: "trayMonochromeToggle" }
+        SettingToggle { setting: "screenshotKeyToggle" }
         SettingToggle { setting: "customWindowFrameRow" }
     }
 

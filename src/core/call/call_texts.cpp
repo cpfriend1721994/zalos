@@ -24,6 +24,11 @@ constexpr StatusRow kStatusRows[] = {
     {"recipientUnreachable", "Người nhận không liên lạc được", "The recipient can't be reached"},
     {"recipientNoAnswer", "Người nhận không trả lời", "No answer"},
     {"memberNoAnswer", "%1 không trả lời", "%1 did not answer"},
+    {"memberDeclined", "%1 đã từ chối", "%1 declined"},
+    {"memberBusy", "%1 đang bận", "%1 is busy"},
+    {"memberNotJoined", "%1 không tham gia cuộc gọi", "%1 did not join the call"},
+    {"groupInviteFailed", "Chưa mời được %1. Thử lại sau.", "Couldn't invite %1. Try again later."},
+    {"groupFull", "Cuộc gọi đã đủ người", "The call is full"},
     {"recipientDeclined", "Người nhận đã từ chối cuộc gọi", "The recipient declined the call"},
     {"callFailed", "Không gọi được", "Couldn't place the call"},
     {"serverUnreachable", "Không kết nối được máy chủ cuộc gọi", "Couldn't reach the call server"},
@@ -88,8 +93,9 @@ QString callStatusText(const CallNotice& notice, bool english) {
     if (notice.code == QLatin1String("groupParticipants")) return text.arg(notice.count).arg(participantNames(notice.names, english));
     if (notice.code == QLatin1String("endedWithDuration")) return text.arg(clockText(notice.duration));
     if (!notice.inviter.isEmpty()) return text.arg(notice.inviter);
-    return text.arg(notice.code == QLatin1String("memberNoAnswer") ? pick(english, "Một thành viên", "A member")
-                                                                   : pick(english, "Ai đó", "Someone"));
+    if (notice.code == QLatin1String("groupInviteFailed")) return text.arg(pick(english, "thành viên này", "this member"));
+    return text.arg(notice.code.startsWith(QLatin1String("member")) ? pick(english, "Một thành viên", "A member")
+                                                                    : pick(english, "Ai đó", "Someone"));
 }
 
 QString callPhaseText(const QString& phase, bool video, bool group, const CallNotice& status, bool english) {

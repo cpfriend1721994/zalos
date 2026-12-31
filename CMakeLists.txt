@@ -232,6 +232,9 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/portal_request.h
     src/core/platform/background_portal.h
     src/core/platform/background_portal.cpp
+    src/core/platform/shortcut_portal.h
+    src/core/platform/screenshot_key.h
+    src/core/platform/screenshot_key.cpp
     src/core/platform/print_portal.h
     src/core/platform/print_portal.cpp
     src/core/platform/media_controls.h
@@ -273,6 +276,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/network/deep_link.cpp
     src/core/models/message_search_model.h
     src/core/models/message_search_model.cpp
+    src/core/models/recent_search_model.h
+    src/core/models/recent_search_model.cpp
     src/core/models/shared_item.h
     src/core/models/cloud_items_model.h
     src/core/models/cloud_items_model.cpp
@@ -361,6 +366,9 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/notification_icon.cpp
     src/core/offline/pc_backup.h
     src/core/offline/pc_backup.cpp
+    src/core/base/folder_message.h
+    src/core/fs/folder_zip.h
+    src/core/fs/folder_zip.cpp
 )
 
 if(ZALOS_PLATFORM_BACKEND STREQUAL "linux")
@@ -380,6 +388,8 @@ if(ZALOS_PLATFORM_BACKEND STREQUAL "linux")
         src/core/platform/linux/portal_request_linux.cpp
         src/core/platform/linux/theme_system_linux.cpp
         src/core/platform/linux/background_portal_linux.cpp
+        src/core/platform/linux/shortcut_portal_dbus.h
+        src/core/platform/linux/shortcut_portal_linux.cpp
         src/core/platform/linux/browser_session_reader_linux.cpp
         src/core/platform/linux/vulkan_probe_linux.cpp
         src/core/platform/linux/dependency_report_linux.cpp
@@ -399,6 +409,7 @@ else()
         src/core/platform/stub/portal_request_stub.cpp
         src/core/platform/stub/theme_system_stub.cpp
         src/core/platform/stub/background_portal_stub.cpp
+        src/core/platform/stub/shortcut_portal_stub.cpp
         src/core/platform/stub/browser_session_reader_stub.cpp
         src/core/platform/stub/vulkan_probe_stub.cpp
         src/core/platform/stub/dependency_report_stub.cpp
@@ -556,6 +567,8 @@ set(ZALOS_APP_SOURCES
     src/core/platform/screenshot_service.cpp
     src/core/platform/screenshot_annotations.h
     src/core/platform/screenshot_annotations.cpp
+    src/core/network/ai_stickers.h
+    src/core/network/ai_stickers.cpp
     src/core/network/sticker_store.h
     src/core/network/sticker_store.cpp
     src/core/network/session_service.h
@@ -791,8 +804,6 @@ set(ZALOS_APP_SOURCES
     src/core/paint/text_pair_item.cpp
     src/core/paint/tile_item.h
     src/core/paint/tile_item.cpp
-    src/core/paint/fact_row_item.h
-    src/core/paint/fact_row_item.cpp
     src/core/paint/people_board_item.h
     src/core/paint/people_board_item.cpp
     src/core/paint/tile_row_item.h
@@ -809,7 +820,6 @@ set(ZALOS_APP_SOURCES
     src/core/paint/settings_row_item.cpp
     src/core/platform/menu_entry.h
     src/core/platform/people_board.h
-    src/core/platform/person_facts.h
     src/core/paint/menu_row_item.h
     src/core/paint/menu_row_item.cpp
     src/core/paint/message_footer_item.h
@@ -854,6 +864,8 @@ set(ZALOS_APP_SOURCES
     src/app/qml_reg_models.h
     src/app/qml_reg_services.h
     src/app/qml_reg_views.h
+    src/core/network/file_transfers_folders.cpp
+    src/core/network/zalo_client_folders.cpp
 )
 
 if(ZALOS_PLATFORM_BACKEND STREQUAL "linux")
@@ -1016,7 +1028,6 @@ qt_add_qml_module(zalos_app
         src/qml/modals/UserProfileModal.qml
         src/qml/modals/UserProfileInfoRows.qml
         src/qml/modals/UserProfileAvatarHistory.qml
-        src/qml/modals/UserProfileFriendPanel.qml
         src/qml/modals/UserProfileMutualGroups.qml
         src/qml/modals/UserProfileFooter.qml
         src/qml/modals/LabelMembersModal.qml
@@ -1321,6 +1332,7 @@ if(BUILD_TESTING)
     zalos_add_unit_test(test_qr_encoder APP_DEFINES)
     zalos_add_unit_test(test_models APP_DEFINES LIBS Qt6::Qml)
     zalos_add_unit_test(test_chat_scroll_policy)
+    zalos_add_unit_test(test_folder_zip NO_PCH LIBS ZLIB::ZLIB)
 
     zalos_add_unit_test(test_protocol APP_DEFINES LIBS OpenSSL::Crypto ZLIB::ZLIB)
     zalos_add_unit_test(test_errors APP_DEFINES)
@@ -1340,6 +1352,10 @@ if(BUILD_TESTING)
         target_link_libraries(test_mpris_bus PRIVATE zalos_test_pch)
         target_precompile_headers(test_mpris_bus REUSE_FROM zalos_test_pch)
         add_test(NAME test_mpris_bus COMMAND dbus-run-session -- $<TARGET_FILE:test_mpris_bus>)
+        add_executable(test_shortcut_bus tests/test_shortcut_bus.cpp)
+        target_link_libraries(test_shortcut_bus PRIVATE zalos_test_pch)
+        target_precompile_headers(test_shortcut_bus REUSE_FROM zalos_test_pch)
+        add_test(NAME test_shortcut_bus COMMAND dbus-run-session -- $<TARGET_FILE:test_shortcut_bus>)
     endif()
     add_test(NAME test_fuzz COMMAND test_fuzz)
     add_test(NAME test_spec COMMAND test_spec)

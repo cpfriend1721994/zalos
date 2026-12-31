@@ -2,6 +2,7 @@
 #include "app_preferences.h"
 #include "call/call_bridge.h"
 #include "media/voice_playback.h"
+#include "models/recent_search_model.h"
 #include "models/rich_composer.h"
 #include "base/text_fold.h"
 #include "network/message_translator.h"
@@ -192,6 +193,7 @@ void ZaloClient::onSessionLoggedIn() {
     }
     loadDrafts();
     m_friendBook->load();
+    m_recentSearches->load();
     if (m_mediaArchive) m_mediaArchive->bindAccount(m_myUid);
     if (m_dataTransfer) m_dataTransfer->refreshEstimateAsync();
     m_cachedUid = m_myUid;
@@ -393,6 +395,7 @@ void ZaloClient::logout(bool clearMedia) {
     if (m_offlineStore) m_offlineStore->setMetaValue(QLatin1String(kLastChatMetaKey), QString());
     m_suggestions->reset();
     m_hiddenChats->reset();
+    m_recentSearches->reset();
     for (QTimer* timer : {m_compositeLookupTimer, m_profileRefreshTimer, m_userLookupTimer, m_groupLookupTimer,
                           m_controlRefreshTimer, m_labelDebounce, m_expiryTimer, m_reconnectProbeTimer,
                           m_friendEventDebounce, m_rebuildContactsTimer, m_cloudPushDebounce,
@@ -1105,9 +1108,6 @@ void ZaloClient::rebuildContactsNow() {
         c.avatarUrl = p.avatar;
         c.isOnline = m_presence->isOnline(uid);
         c.category = "friends";
-        c.isClose = m_friendBook->isClose(uid);
-        c.subtitle = m_friendBook->note(uid).simplified();
-        c.foldedNote = m_friendBook->foldedNote(uid);
         items.append(c);
     }
     for (auto it = m_groups.cbegin(); it != m_groups.cend(); ++it) {

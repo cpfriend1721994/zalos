@@ -58,6 +58,7 @@ QVariantMap ChatController::menuInfoFor(const QString& msgId) const {
         {QStringLiteral("bankName"), item.value(QStringLiteral("bankName")).toString()},
         {QStringLiteral("bankAccount"), item.value(QStringLiteral("bankAccount")).toString()},
         {QStringLiteral("bankHolder"), item.value(QStringLiteral("bankHolder")).toString()},
+        {QStringLiteral("stickerPack"), item.value(QStringLiteral("stickerCateId")).toInt()},
     };
 }
 

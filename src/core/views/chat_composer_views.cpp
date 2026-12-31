@@ -59,6 +59,7 @@ std::span<const Models::RowColumn> DraftAttachmentModel::columns() const {
         Models::column<&Entry::isImage>("isImage"),
         Models::column<&Entry::isVideo>("isVideo"),
         Models::column<&Entry::size>("fileSize"),
+        Models::column<&Entry::glyph>("glyph"),
     };
     return kColumns;
 }
@@ -113,6 +114,7 @@ QVariantList DraftAttachmentModel::takeRows() {
                                {QStringLiteral("name"), entry.name},
                                {QStringLiteral("isImage"), entry.isImage},
                                {QStringLiteral("isVideo"), entry.isVideo},
+                               {QStringLiteral("isFolder"), entry.isFolder},
                                {QStringLiteral("size"), entry.size}});
     }
     clear();
@@ -148,6 +150,8 @@ DraftAttachmentModel::Entry DraftAttachmentModel::entryOf(const QVariantMap& row
     entry.isImage = row.value(QStringLiteral("isImage")).toBool();
     entry.isVideo = row.value(QStringLiteral("isVideo")).toBool();
     entry.size = row.value(QStringLiteral("size")).toLongLong();
+    entry.isFolder = row.value(QStringLiteral("isFolder")).toBool();
+    entry.glyph = entry.isFolder ? QStringLiteral("folder") : entry.isVideo ? QStringLiteral("video") : QStringLiteral("file");
     return entry;
 }
 

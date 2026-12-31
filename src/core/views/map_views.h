@@ -105,6 +105,7 @@ public:
     bool canForward() const { return flag("canForward"); }
     bool canCopy() const { return flag("canCopy"); }
     int albumCount() const { return integer("albumCount"); }
+    int stickerPack() const { return integer("stickerPack"); }
     bool hasCoords() const { return flag("hasCoords"); }
     qreal lat() const { return num("lat"); }
     qreal lng() const { return num("lng"); }

@@ -12,7 +12,7 @@
 
 namespace Zalos::Core::Network {
 
-inline constexpr int kMessageParseVersion = 9;
+inline constexpr int kMessageParseVersion = 10;
 
 namespace Detail {
 void applyRecalled(Models::MessageItem* item, const QString& text, const QString& kind, bool dropExtra);

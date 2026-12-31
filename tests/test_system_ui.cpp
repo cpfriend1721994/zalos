@@ -5408,6 +5408,7 @@ Window {
         const QString id = QStringLiteral("fixture-1");
         const std::function<void()> calls[] = {
             [&] { actions.deleteForEveryone(id); }, [&] { actions.deleteSelectedMessages(&messages); },
+            [&] { actions.recallSelectedMessages(&messages); },
             [&] { actions.deleteCloudItems({id}); }, [&] { actions.deleteConversation(id); },
             [&] { actions.deleteConversations({id}, &conversations); }, [&] { actions.markAllRead(); },
             [&] { actions.reportMessage(id); }, [&] { actions.reportUser(id); }, [&] { actions.blockUser(id); },

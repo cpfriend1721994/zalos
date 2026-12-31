@@ -15,7 +15,7 @@ FileCardItem {
     downloading: card.fileState.downloading
     progress: card.uploadState !== null && card.uploadState.downloading ? card.uploadState.progress : card.fileState.progress
     saved: card.fileState.hasLocalPath
-    onOpenRequested: ZaloClient.files.open(card.fileUrl, card.fileName)
+    onOpenRequested: ZaloClient.files.open(card.fileUrl, card.fileName, card.folderFiles >= 0)
     onRevealRequested: ZaloClient.files.reveal(card.fileState.path)
     onPlayRequested: {
         if (card.fileUrl !== "") card.viewerRequested();
@@ -23,6 +23,6 @@ FileCardItem {
     onTransferRequested: {
         if (card.uploading) ZaloClient.files.cancelUpload(card.msgId);
         else if (card.downloading) ZaloClient.files.cancel(card.fileUrl);
-        else ZaloClient.files.save(card.fileUrl, card.fileName);
+        else ZaloClient.files.save(card.fileUrl, card.fileName, card.folderFiles >= 0);
     }
 }

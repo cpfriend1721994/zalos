@@ -28,6 +28,7 @@ public:
 
     Q_INVOKABLE void deleteForEveryone(const QString& msgId);
     Q_INVOKABLE void deleteSelectedMessages(Zalos::Core::Views::MessageSelection* selection);
+    Q_INVOKABLE void recallSelectedMessages(Zalos::Core::Views::MessageSelection* selection);
     Q_INVOKABLE void deleteCloudItems(const QStringList& msgIds);
     Q_INVOKABLE void deleteConversation(const QString& convId);
     Q_INVOKABLE void deleteConversations(const QStringList& convIds, Zalos::Core::Views::ConversationSelection* selection);

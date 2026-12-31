@@ -246,6 +246,7 @@ class MessageExtraView : public QObject {
     Q_PROPERTY(QString pollTextVi READ pollTextVi NOTIFY changed FINAL)
     Q_PROPERTY(QString pollTextEn READ pollTextEn NOTIFY changed FINAL)
     Q_PROPERTY(bool pollAnonActor READ pollAnonActor NOTIFY changed FINAL)
+    Q_PROPERTY(int folderFiles READ folderFiles NOTIFY changed FINAL)
 
 public:
     explicit MessageExtraView(QObject* parent = nullptr);
@@ -294,6 +295,7 @@ public:
     QString pollTextVi() const { return m_map.value(QStringLiteral("pollTextVi")).toString(); }
     QString pollTextEn() const { return m_map.value(QStringLiteral("pollTextEn")).toString(); }
     bool pollAnonActor() const { return m_map.value(QStringLiteral("pollAnonActor")).toBool(); }
+    int folderFiles() const { return m_map.value(QStringLiteral("folderFiles"), -1).toInt(); }
     int waveCount() const { return static_cast<int>(m_waveIds.size()); }
     int waveNameCount() const { return static_cast<int>(m_waveNames.size()); }
     QString sharedMsgId() const { return m_sharedMsgId; }

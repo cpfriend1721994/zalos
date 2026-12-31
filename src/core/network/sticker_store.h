@@ -31,9 +31,13 @@ class StickerStore : public SessionService {
     Q_PROPERTY(QString searchQuery READ searchQuery NOTIFY stickersChanged FINAL)
     Q_PROPERTY(QVariantList birthdayStickers READ birthdayStickers NOTIFY birthdayStickersChanged FINAL)
     Q_PROPERTY(QVariantList helloStickers READ helloStickers NOTIFY helloStickersChanged FINAL)
+    Q_PROPERTY(bool packToggleShown READ packToggleShown NOTIFY packChanged FINAL)
+    Q_PROPERTY(bool packSaved READ packSaved NOTIFY packChanged FINAL)
+    Q_PROPERTY(QString packProblem READ packProblem NOTIFY packChanged FINAL)
 
 public:
     static constexpr int kRecentId = -1;
+    static constexpr int kAiId = -2;
     static constexpr int kMaxRecent = 24;
     static constexpr int kMaxSearch = 24;
     static constexpr int kBirthdaySuggestions = 8;
@@ -42,6 +46,7 @@ public:
     struct Hooks : ServiceHooks {
         std::function<void(const QString&, std::function<void(const QByteArray&, const QString&)>)> fetchBytes;
         std::function<void(qint64, qint64, int)> send;
+        std::function<void(const QVariantMap&)> sendAi;
         std::function<QString()> account;
     };
 
@@ -59,6 +64,9 @@ public:
     QString searchQuery() const { return m_query; }
     QVariantList birthdayStickers() const { return m_birthday; }
     QVariantList helloStickers() const { return m_hello; }
+    bool packToggleShown() const;
+    bool packSaved() const { return isPersonalCategory(m_current); }
+    QString packProblem() const;
 
     QVariantMap info(const QString& stickerId) const;
     void remember(const QVariantMap& info);
@@ -75,6 +83,7 @@ public:
     Q_INVOKABLE void loadHelloStickers();
     Q_INVOKABLE bool isPersonalCategory(int cateId) const;
     Q_INVOKABLE void togglePersonalCategory(int cateId);
+    void openPack(int cateId);
     void lookup(const QString& keyword, int limit, std::function<void(const QVariantList&)> done);
     QString suggestKeyword(const QString& draft, const QString& fallback);
     static QString matchSuggestKeyword(const QString& draft, const QSet<QString>& keywords, int maxWords);
@@ -95,12 +104,24 @@ signals:
     void loadingChanged();
     void birthdayStickersChanged();
     void helloStickersChanged();
+    void packChanged();
+    void packRequested();
 
 private:
+    struct PackProblem {
+        QString text;
+        bool closed{false};
+    };
+
     void applyPersonal(const QJsonObject& data);
     void applyCatalog(const QJsonArray& cates);
     void applyCategory(int cateId, const QJsonValue& data);
     void backfillCategories();
+    void refreshPersonal();
+    bool rememberPack(int cateId, const QJsonObject& pack);
+    void checkPack(int cateId);
+    void applyPackDetail(int cateId, bool ok, const QJsonValue& data, const QString& error, int code);
+    void refreshAi();
     void setStickers(int cateId, const QVariantList& list, const QString& query = QString());
     void busy(int delta);
     QVariantList recent() const;
@@ -111,7 +132,16 @@ private:
     Hooks m_hooks;
     QList<int> m_personal;
     int m_personalVersion{0};
+    bool m_personalKnown{false};
+    quint64 m_personalEdit{0};
+    int m_personalSaves{0};
     QSet<int> m_cateDetailInFlight;
+    QSet<int> m_packChecks;
+    QSet<int> m_packFetches;
+    QHash<int, PackProblem> m_packProblems;
+    QVariantList m_ai;
+    qint64 m_aiExpiresAt{0};
+    bool m_aiLoading{false};
     QHash<int, QVariantMap> m_catalog;
     QList<int> m_catalogOrder;
     QList<int> m_excludedCates;

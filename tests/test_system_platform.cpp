@@ -37,6 +37,7 @@
 #include "multimedia_support.h"
 #include "core/network/qr_login.h"
 #include "core/platform/render_profile.h"
+#include "core/platform/screenshot_key.h"
 #include "core/platform/screenshot_service.h"
 #include "core/network/zalo_session.h"
 #include "core/platform/single_instance.h"
@@ -3930,6 +3931,79 @@ private slots:
             client.screenshot()->resetEdits();
             QVERIFY(!client.screenshot()->canReset());
         }
+    }
+
+    void testScreenshotKeyCapturesFromAnyApp() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QImage picture(64, 48, QImage::Format_ARGB32);
+        picture.fill(Qt::darkGreen);
+        QVERIFY(picture.save(dir.filePath(QStringLiteral("picture.png"))));
+        const auto installTool = [&dir](const QByteArray& body) {
+            QFile tool(dir.filePath(QStringLiteral("spectacle")));
+            QVERIFY(tool.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            tool.write("#!/bin/sh\n" + body + "\n");
+            tool.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        };
+        const QByteArray savedPath = qgetenv("PATH");
+        qputenv("PATH", QFile::encodeName(dir.path()) + ':' + savedPath);
+        const auto restorePath = qScopeGuard([&savedPath]() { qputenv("PATH", savedPath); });
+        installTool("/bin/cp '" + QFile::encodeName(dir.filePath(QStringLiteral("picture.png"))) + "' \"$5\"");
+
+        ZaloClient client;
+        auto* shots = client.screenshot();
+        const auto press = [&client](const char* token) { emit client.screenshotKey()->pressed(QString::fromLatin1(token)); };
+        QSignalSpy raised(&client, &ZaloClient::windowActivationRequested);
+        QSignalSpy notices(&client, &ZaloClient::notice);
+
+        client.setLoggedInForTesting(false);
+        press("signed-out");
+        QVERIFY(!shots->busy());
+        QCOMPARE(raised.count(), 1);
+        QCOMPARE(notices.count(), 1);
+
+        client.setLoggedInForTesting(true);
+        press("first");
+        QVERIFY(shots->busy());
+        press("repeat");
+        QCOMPARE(raised.count(), 1);
+        QTRY_COMPARE(raised.count(), 2);
+        QCOMPARE(raised.last().constFirst().toString(), QStringLiteral("first"));
+        QVERIFY(shots->previewOpen() && !shots->busy());
+
+        press("preview");
+        QVERIFY(shots->previewOpen() && !shots->busy());
+        QCOMPARE(raised.count(), 3);
+
+        QVERIFY(client.currentConversationId().isEmpty());
+        client.setLoggedInForTesting(false);
+        shots->sendToChat();
+        QCOMPARE(notices.count(), 2);
+        QVERIFY(shots->previewOpen() && !client.ui()->showForwardModal());
+        client.setLoggedInForTesting(true);
+        shots->sendToChat();
+        QVERIFY(client.ui()->showForwardModal());
+        QCOMPARE(client.ui()->forwardMode(), QStringLiteral("screenshot"));
+        QVERIFY(QFile::exists(client.ui()->forwardFilePath()));
+        QFile::remove(client.ui()->forwardFilePath());
+        client.ui()->closeForwardModal();
+        QVERIFY(!shots->previewOpen());
+
+        installTool("exit 1");
+        press("cancelled");
+        QVERIFY(shots->busy());
+        QTRY_VERIFY(!shots->busy());
+        QTest::qWait(50);
+        QVERIFY(!shots->previewOpen());
+        QCOMPARE(raised.count(), 3);
+
+        client.appLock()->setPasscode("", "4321");
+        client.appLock()->lock();
+        press("locked");
+        QVERIFY(!shots->busy());
+        QCOMPARE(raised.count(), 4);
+        QVERIFY(client.appLock()->unlock("4321"));
+        QVERIFY(client.appLock()->removePasscode("4321"));
     }
 
     void testScreenshotPreviewProvider() {

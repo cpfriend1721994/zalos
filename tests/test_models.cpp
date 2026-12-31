@@ -254,7 +254,7 @@ private slots:
         QCOMPARE(namesOf(Zalos::Core::Views::LabelCandidateModel()), QByteArray("convId convName convAvatar convIsGroup labelId foldedName"));
         QCOMPARE(namesOf(Zalos::Core::Views::ForwardTargetModel()), QByteArray("convId convName convAvatar convIsGroup convMemberCount convMemberAvatars convLastMessage foldedName"));
         QCOMPARE(namesOf(Zalos::Core::Views::GroupInviteModel()), QByteArray("groupId groupName groupAvatar groupMemberCount groupIsMember foldedName"));
-        QCOMPARE(namesOf(Zalos::Core::Views::LocalPeopleModel()), QByteArray("uid name avatar isFriend subtitle"));
+        QCOMPARE(namesOf(Zalos::Core::Views::LocalPeopleModel()), QByteArray("uid name avatar isFriend subtitle isSent"));
         QCOMPARE(namesOf(Zalos::Core::Views::ProfileGroupModel()), QByteArray("groupId groupName groupAvatar groupMemberCount"));
         QCOMPARE(namesOf(Zalos::Core::Views::AvatarHistoryModel()), QByteArray("photoId thumb url"));
         QCOMPARE(namesOf(Zalos::Core::Views::OptionListModel()), QByteArray("value label family"));
@@ -262,7 +262,7 @@ private slots:
         QCOMPARE(namesOf(Zalos::Core::Views::StickerGridModel()), QByteArray("stickerId cateId stickerType url animatedUrl spriteUrl frames duration stickerText stickerData"));
         QCOMPARE(namesOf(Zalos::Core::Views::KikiChatModel()), QByteArray("isUser text isNotice templateTitle"));
         QCOMPARE(namesOf(Zalos::Core::Views::ChatSearchHitModel()), QByteArray("msgId avatar senderName text ts"));
-        QCOMPARE(namesOf(Zalos::Core::Views::DraftAttachmentModel()), QByteArray("url name isImage isVideo fileSize"));
+        QCOMPARE(namesOf(Zalos::Core::Views::DraftAttachmentModel()), QByteArray("url name isImage isVideo fileSize glyph"));
         QCOMPARE(namesOf(MessageSearchModel([](const QString&) { return QVector<MessageSearchModel::Hit>(); })), QByteArray("msgId convId convName avatar isGroup senderName text ts memberAvatars memberCount"));
     }
 
@@ -282,7 +282,7 @@ private slots:
         QCOMPARE(people.data(people.index(0), LocalPeopleModel::IsFriendRole), QVariant(true));
         QCOMPARE(people.data(people.index(1), LocalPeopleModel::SubtitleRole), QVariant(QString("s2")));
         QVERIFY(!people.data(people.index(0), Qt::DisplayRole).isValid());
-        QVERIFY(!people.data(people.index(0), LocalPeopleModel::SubtitleRole + 1).isValid());
+        QVERIFY(!people.data(people.index(0), LocalPeopleModel::IsSentRole + 1).isValid());
         QVERIFY(!people.data(QModelIndex(), LocalPeopleModel::UidRole).isValid());
         people.setRows({person("1", "An", true), person("2", "Binh", true)});
         QCOMPARE(changes.size(), 1);

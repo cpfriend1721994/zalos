@@ -1,5 +1,7 @@
 #include "zalo_session.h"
 
+#include "ai_stickers.h"
+
 #include <QDateTime>
 #include <QJsonObject>
 
@@ -32,6 +34,21 @@ void ZaloSession::sendSticker(const QString& threadId, bool isGroup, qint64 stic
     params[isGroup ? "grid" : "toid"] = threadId;
     if (isGroup) apiPost("group", "/api/group/sticker", params, cb, {{"nretry", "0"}});
     else apiPost("chat", "/api/message/sticker", params, cb, {{"nretry", "0"}});
+}
+
+void ZaloSession::sendAiSticker(const QString& threadId, bool isGroup, const QVariantMap& sticker, Callback cb,
+                                const QString& cliMsgId, qint64 ttl) {
+    QJsonObject params = AiStickers::sendParams(sticker);
+    params["clientId"] = cliMsgId.isEmpty() ? QDateTime::currentMSecsSinceEpoch() : cliMsgId.toLongLong();
+    params["zsource"] = -1;
+    params["ttl"] = ttl;
+    if (isGroup) {
+        params["grid"] = threadId;
+        params["visibility"] = 0;
+    } else {
+        params["toId"] = threadId;
+    }
+    apiPost("file", isGroup ? "/api/group/photo_url" : "/api/message/photo_url", params, cb, {{"nretry", "0"}});
 }
 
 void ZaloSession::parseLink(const QString& link, Callback cb) {

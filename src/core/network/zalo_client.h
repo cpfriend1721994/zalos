@@ -33,6 +33,7 @@ Q_MOC_INCLUDE("media/voice_recorder.h")
 Q_MOC_INCLUDE("models/cloud_items_model.h")
 Q_MOC_INCLUDE("models/emoji_catalog.h")
 Q_MOC_INCLUDE("models/message_search_model.h")
+Q_MOC_INCLUDE("models/recent_search_model.h")
 Q_MOC_INCLUDE("models/rich_composer.h")
 Q_MOC_INCLUDE("network/app_preferences.h")
 Q_MOC_INCLUDE("network/bank_accounts.h")
@@ -88,12 +89,12 @@ Q_MOC_INCLUDE("views/social_views.h")
 
 namespace Zalos::Core::Call { class CallBridge; }
 namespace Zalos::Core::Media { class VoiceRecorder; class VoicePlayback; }
-namespace Zalos::Core::Models { class PollView; class PollVoteDraft; class RichComposer; class MessageSearchModel; class CloudItemsModel; class EmojiCatalog; struct MessagePiece; }
+namespace Zalos::Core::Models { class PollView; class PollVoteDraft; class RichComposer; class MessageSearchModel; class CloudItemsModel; class EmojiCatalog; class RecentSearchModel; struct MessagePiece; }
 namespace Zalos::Core::Offline { class MediaArchive; class DataTransfer; }
 namespace Zalos::Core::Platform {
 class DesktopNotifications; class SystemTrayController; class BackgroundPortal; class PrintPortal; class SoundEngine;
 class SystemPowerMonitor;
-class AppLock; class Autostart; class RenderSettings; class SoundPreview; class ShortcutMap; class StorageManager; class ScreenshotService; class UiState; struct ForwardRequest;
+class AppLock; class Autostart; class RenderSettings; class SoundPreview; class ShortcutMap; class StorageManager; class ScreenshotService; class ScreenshotKey; class UiState; struct ForwardRequest;
 }
 namespace Zalos::Core::Views {
 class LabelRowsView; class ShortcutKeysView; class BankAccountListView; class QrCodeView;
@@ -101,6 +102,7 @@ class SocialViews; class SocialUserView; class PinDetailView; class ReminderDeta
 class FileStateView; class ChatController; class NotificationCenterModel;
 }
 namespace Zalos::Core::Sync { class MobileHistorySync; }
+namespace Zalos::Core::Fs { enum class FolderError : quint8; struct FolderListing; }
 namespace Zalos::Core::Network {
 
 struct IncomingBatch;
@@ -111,6 +113,7 @@ class BankCards; class ConversationActions; class Presence; class ServerSettings
 class PeopleFinder; class BlockedUsers; class ReadState; class HeldNotices; struct HeldNotice; class ReactionBoard; class MessageRemoval;
 class SharedMedia; class UserProfile; class QrLogin; class LinkOpener; class ComposerSuggestions;
 class ZaloSession;
+class FolderSendJob;
 struct ServiceHooks;
 }
 
@@ -148,6 +151,7 @@ class ZaloClient : public QObject, private AccountState {
     Q_PROPERTY(Zalos::Core::Models::MessageSearchModel* messageSearch READ messageSearch CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::MessageSearchModel* peopleSearch READ peopleSearch CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::MessageSearchModel* hiddenSearch READ hiddenSearch CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Models::RecentSearchModel* recentSearches READ recentSearches CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::CloudItemsModel* cloudItems READ cloudItems CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::PeopleFinder* people READ people CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::BlockedUsers* blockList READ blockList CONSTANT FINAL)
@@ -322,6 +326,7 @@ public:
     Zalos::Core::Views::SocialViews* social() const { return m_social; }
     Platform::UiState* ui() const { return m_ui; }
     Platform::ScreenshotService* screenshot() const { return m_screenshot; }
+    Platform::ScreenshotKey* screenshotKey() const { return m_screenshotKey; }
     BusinessTools* business() const { return m_business; }
     StickerStore* stickers() const { return m_stickerStore; }
     Models::EmojiCatalog* emojis() const { return m_emojiCatalog; }
@@ -329,6 +334,7 @@ public:
     Models::MessageSearchModel* messageSearch() const { return m_messageSearch; }
     Models::MessageSearchModel* peopleSearch() const { return m_peopleSearch; }
     Models::MessageSearchModel* hiddenSearch() const { return m_hiddenSearch; }
+    Models::RecentSearchModel* recentSearches() const { return m_recentSearches; }
     Models::CloudItemsModel* cloudItems() const { return m_cloudItems; }
     HiddenChats* hiddenChats() const { return m_hiddenChats; }
     static bool isReparsedOnLoad(const QString& msgType);
@@ -368,6 +374,10 @@ public:
     Q_INVOKABLE void startCallWithUser(const QString& userId, const QString& name, const QString& avatar, bool isVideo);
     void startGroupCall(bool isVideo = false);
     Q_INVOKABLE void startGroupCallWith(const QString& groupId, const QStringList& memberIds);
+    Q_INVOKABLE void openGroupCallInvite();
+    Q_INVOKABLE QVariantList groupCallCandidates(const QString& groupId);
+    Q_INVOKABLE bool groupRosterLoaded(const QString& groupId) const;
+    Q_INVOKABLE void submitGroupCallPicker(const QStringList& memberIds);
     bool isConnected() const { return m_isConnected; }
 
     Models::ConversationModel* conversationModel() const { return m_conversationModel; }
@@ -599,6 +609,7 @@ public:
     Q_INVOKABLE void openForwardAlbum(const QString& msgId, const QString& previewText = QString());
     void sendForwardRequest(const QString& target, const Platform::ForwardRequest& request);
     void forwardMessageIdsTo(const QString& targetThreadId, const QStringList& ids);
+    bool canSendFiles();
     Q_INVOKABLE void sendForwardToMany(const QStringList& targets);
     Q_INVOKABLE void sendGifFromUrl(const QString& url);
     Q_INVOKABLE void setComposerUrgency(int urgency);
@@ -786,7 +797,6 @@ private:
     void restoreLastChat();
     void notifyIncomingCallDbus(const QString& callerName);
     void showFriendRequestNotification(const QString& uid, const QString& name, const QString& avatar, const QString& message);
-    void showKeepInTouchNotification(const QStringList& uids);
     void saveSession();
     void loadSession();
     QString L(const QString& vi, const QString& en) const { return m_appLanguage == "en" ? en : vi; }
@@ -815,6 +825,7 @@ private:
     void wireMessageSearch();
     void wirePeopleSearch();
     void wireHiddenChats();
+    void wireRecentSearches();
     void wireSearchGroupPictures();
     void wireReminders();
     void wireConversationChanges();
@@ -1002,6 +1013,7 @@ private:
     void sendSeenForCurrent();
     void loadLabels();
     void dropHiddenConversationsLocally(const QSet<QString>& ids);
+    void postSticker(const QVariantMap& sticker);
     void resolveSticker(const QString& convId, const QString& msgId, qint64 stickerId);
     void resolveDeferredContent(const QString& convId, const Models::MessageItem& item, const QJsonObject& raw);
     QString threadOfMessage(const QString& msgId) const;
@@ -1094,6 +1106,12 @@ private:
     LabelManager* m_labelManager{nullptr};
     Platform::UiState* m_ui{nullptr};
     Platform::ScreenshotService* m_screenshot{nullptr};
+    Platform::ScreenshotKey* m_screenshotKey{nullptr};
+    QString m_captureActivationToken;
+    bool m_capturingFromKey{false};
+    void wireScreenshotKey();
+    void captureFromKey(const QString& activationToken);
+    void finishCaptureFromKey();
     BusinessTools* m_business{nullptr};
     StickerStore* m_stickerStore{nullptr};
     Models::EmojiCatalog* m_emojiCatalog{nullptr};
@@ -1109,6 +1127,12 @@ private:
     FileTransfers* m_files{nullptr};
     MediaSaver* m_mediaSaver{nullptr};
     void wireFiles();
+    void sendFolderTo(const QString& convId, bool isGroup, const QString& path);
+    void packFolderAndSend(FolderSendJob* owner, const QString& convId, bool isGroup, const QString& title,
+                           const Fs::FolderListing& listing);
+    void settleAttachment(const QString& convId, const QString& localId, const Models::ConversationItem& before, qint64 ts,
+                          bool ok, const QJsonValue& data, const QString& error, int code);
+    QString folderProblemText(Fs::FolderError error, const QString& culprit) const;
     void wireFriendRequests();
     void wirePolls();
     void wireModals();
@@ -1118,6 +1142,7 @@ private:
     Models::MessageSearchModel* m_messageSearch{nullptr};
     Models::MessageSearchModel* m_peopleSearch{nullptr};
     Models::MessageSearchModel* m_hiddenSearch{nullptr};
+    Models::RecentSearchModel* m_recentSearches{nullptr};
     Models::CloudItemsModel* m_cloudItems{nullptr};
     PeopleFinder* m_people{nullptr};
     void wirePeople();

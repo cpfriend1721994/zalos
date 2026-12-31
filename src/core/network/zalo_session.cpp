@@ -679,7 +679,8 @@ void ZaloSession::sendApi(const QString& service, const QString& path, bool post
             || netError == QNetworkReply::ProxyConnectionRefusedError
             || netError == QNetworkReply::TemporaryNetworkFailureError;
         const bool startsCall = service == QLatin1String("voice_call")
-            && (path.endsWith(QLatin1String("/requestcall")) || path.endsWith(QLatin1String("/request")));
+            && (path.endsWith(QLatin1String("/requestcall")) || path.endsWith(QLatin1String("/request"))
+                || path.endsWith(QLatin1String("/adduser")));
         const bool mayHaveLanded = (post || startsCall) && status == 0 && netError != QNetworkReply::NoError && !connectPhase;
         if ((reply->error() != QNetworkReply::NoError || status == 404 || status == 429)
             && transient && !mayHaveLanded && attempt + 1 < maxAttempts) {
@@ -1213,7 +1214,7 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
             });
             return;
         }
-        awaitFileDone(fileId, [this, gen, cb, fileId, checksum, fileName, totalSize, res, ttl, isGroup, threadId](const QJsonObject& fileData) {
+        awaitFileDone(fileId, [this, gen, cb, fileId, checksum, fileName, totalSize, res, ttl, isGroup, threadId, photoExtras](const QJsonObject& fileData) {
             if (gen != m_sessionGen) {
                 cb(false, {}, QStringLiteral("not_logged_in"), -1);
                 return;
@@ -1234,6 +1235,9 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
                 {"zsource", -1},
                 {"ttl", ttl},
             };
+            if (photoExtras.contains(QStringLiteral("fType"))) {
+                for (auto it = photoExtras.constBegin(); it != photoExtras.constEnd(); ++it) send.insert(it.key(), it.value());
+            }
             send[isGroup ? "grid" : "toid"] = threadId;
             apiPost("file", QString("/api/%1/asyncfile/msg?").arg(isGroup ? "group" : "message"),
                     send, cb, {{"nretry", "0"}});

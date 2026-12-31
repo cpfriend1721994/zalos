@@ -4,6 +4,7 @@
 #include "button_item.h"
 #include "scene_paint.h"
 #include "seek_bar_item.h"
+#include "base/folder_message.h"
 #include "platform/language.h"
 #include "platform/text_utils.h"
 #include "platform/theme_manager.h"
@@ -226,7 +227,7 @@ void FileCardItem::setFileName(const QString& name) {
 bool FileCardItem::actionShown(Action action) const {
     switch (action) {
     case OpenAction: return m_saved && !m_isVideo;
-    case RevealAction: return m_saved;
+    case RevealAction: return m_saved && !isFolder();
     case PlayAction: return m_isVideo;
     default: return true;
     }
@@ -267,6 +268,7 @@ void FileCardItem::dressTransfer(IconButtonItem* item) const {
     item->setIconName(transferring() ? QStringLiteral("close") : QStringLiteral("download"));
     item->setTooltip(m_uploading     ? L("Hủy gửi", "Cancel sending")
                      : m_downloading ? L("Hủy", "Cancel")
+                     : isFolder()    ? L("Tải thư mục về (lưu trong Tải xuống/Zalos)", "Download folder (saved in Downloads/Zalos)")
                      : m_isVideo     ? L("Tải video về (lưu trong Tải xuống/Zalos)", "Download video (saved in Downloads/Zalos)")
                                      : L("Tải tệp về (lưu trong Tải xuống/Zalos)", "Download file (saved in Downloads/Zalos)"));
 }
@@ -288,7 +290,7 @@ int FileCardItem::placeActions() {
         item->setSize(QSizeF(side, side));
         item->setPosition(QPointF(width() - side - count * (side + gap), middleOf(boundingRect(), side)));
         if (theme) item->setIconColor(action == PlayAction ? theme->accentColor() : theme->secondaryTextColor());
-        if (action == OpenAction) item->setTooltip(L("Mở tệp", "Open file"));
+        if (action == OpenAction) item->setTooltip(isFolder() ? L("Mở thư mục", "Open folder") : L("Mở tệp", "Open file"));
         else if (action == RevealAction) item->setTooltip(L("Mở thư mục chứa tệp", "Show in folder"));
         else if (action == PlayAction) item->setTooltip(L("Xem video", "Watch video"));
         else dressTransfer(item);
@@ -297,12 +299,18 @@ int FileCardItem::placeActions() {
     return count;
 }
 
+QString FileCardItem::title() const { return isFolder() ? FolderMessage::titleOf(m_fileName) : m_fileName; }
+
 QString FileCardItem::statusText() const {
     const int percent = qRound(m_progress * 100.0);
     if (m_uploading) return L("Đang gửi %1%", "Sending %1%").arg(percent);
     if (m_downloading) return L("Đang tải %1%", "Downloading %1%").arg(percent);
     const auto* text = TextUtils::s_instance;
-    const QString size = text ? text->fileSize(m_fileSize, Platform::Language::instance().english()) : QString();
+    QString size = text ? text->fileSize(m_fileSize, Platform::Language::instance().english()) : QString();
+    if (m_folderFiles > 0) {
+        const QString files = m_folderFiles == 1 ? L("1 tệp", "1 file") : L("%1 tệp", "%1 files").arg(m_folderFiles);
+        size = m_fileSize > 0.0 ? files + QStringLiteral(" · ") + size : files;
+    }
     return m_saved ? size + L(" · Đã tải", " · Downloaded") : size;
 }
 
@@ -311,7 +319,7 @@ void FileCardItem::measure() {
     const qreal gap = ScenePaint::dp(kFileGap);
     const qreal actions = count * ScenePaint::dp(kFileAction) + (count - 1) * ScenePaint::dp(kFileActionGap);
     const qreal chrome = ScenePaint::dp(kFileIconWidth) + ScenePaint::dp(28) + actions;
-    m_name.setPlain(m_fileName, titleFont(), 2);
+    m_name.setPlain(title(), titleFont(), 2);
     setImplicitWidth(qMin(m_innerMax, qMax<qreal>(ScenePaint::dp(kFileMinWidth), qCeil(m_name.naturalWidth()) + chrome)));
 
     const qreal left = ScenePaint::dp(kFileIconWidth) + gap;
@@ -340,23 +348,29 @@ void FileCardItem::syncTip() {
     auto* tips = TooltipController::s_instance;
     if (!tips) return;
     const bool onAction = std::any_of(m_actions.cbegin(), m_actions.cend(), [](const IconButtonItem* item) { return item && item->hovered(); });
-    if (hovered() && !onAction) tips->show(this, m_fileName, kFileTipDelay);
+    if (hovered() && !onAction) tips->show(this, title(), kFileTipDelay);
     else tips->hide(this);
 }
 
 void FileCardItem::paintBack(QSGNode* parent, qreal dpr) const {
+    const auto* theme = ThemeManager::s_instance;
     const QSizeF size(ScenePaint::dp(kFileIconWidth), ScenePaint::dp(kFileIconHeight));
     ScenePaint::addBox(parent, window(), QRectF(QPointF(0.0, middleOf(boundingRect(), size.height())), size),
-                       {.fill = m_typeColor, .radius = qreal(ScenePaint::dp(6))}, dpr);
+                       {.fill = isFolder() && theme ? theme->accentColor() : m_typeColor, .radius = qreal(ScenePaint::dp(6))}, dpr);
 }
 
-void FileCardItem::paintFront(QSGNode* parent, qreal) const {
+void FileCardItem::paintFront(QSGNode* parent, qreal dpr) const {
     const auto* theme = ThemeManager::s_instance;
     const QSizeF size(ScenePaint::dp(kFileIconWidth), ScenePaint::dp(kFileIconHeight));
     const QRectF icon(QPointF(0.0, middleOf(boundingRect(), size.height())), size);
-    const QString kind = (m_extension.isEmpty() ? QStringLiteral("file") : m_extension).toUpper().left(4);
-    addMiddle(parent, window(), ScenePaint::TextLine(kind, ScenePaint::uiFont(ScenePaint::fontPx(10, 8), QFont::DemiBold), size.width() - ScenePaint::dp(4)),
-              icon, Qt::white);
+    if (isFolder()) {
+        const QSizeF glyph(ScenePaint::dp(24), ScenePaint::dp(24));
+        ScenePaint::addIcon(parent, window(), QStringLiteral("folder"), Qt::white, QRectF(ScenePaint::centered(icon, glyph), glyph), dpr);
+    } else {
+        const QString kind = (m_extension.isEmpty() ? QStringLiteral("file") : m_extension).toUpper().left(4);
+        addMiddle(parent, window(), ScenePaint::TextLine(kind, ScenePaint::uiFont(ScenePaint::fontPx(10, 8), QFont::DemiBold), size.width() - ScenePaint::dp(4)),
+                  icon, Qt::white);
+    }
     const qreal left = size.width() + ScenePaint::dp(kFileGap);
     m_name.paint(parent, window(), QPointF(left, m_textTop), theme->textColor(), theme->uiLinkColor());
     ScenePaint::addText(parent, window(), ScenePaint::TextLine(statusText(), noteFont(), m_textWidth),

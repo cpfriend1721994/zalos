@@ -139,6 +139,14 @@ Item {
             iconSize: 22
         }
         PillButton {
+            objectName: "callInviteBtn"
+            visible: bar.active && ZaloClient.calls.inviteRoom >= 0
+            enabled: ZaloClient.calls.inviteRoom > 0
+            iconName: "user_add"
+            tooltip: I18n.t("Thêm người", "Add people")
+            onClicked: ZaloClient.openGroupCallInvite()
+        }
+        PillButton {
             id: callSettingsBtn
             objectName: "callSettingsBtn"
             visible: bar.active

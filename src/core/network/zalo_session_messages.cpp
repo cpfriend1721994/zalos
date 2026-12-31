@@ -166,6 +166,15 @@ void ZaloSession::undoMessage(const QString& threadId, bool isGroup, const QJson
     else apiPost("chat", "/api/message/undo", params, cb);
 }
 
+void ZaloSession::undoMessages(const QString& threadId, bool isGroup, const QJsonArray& msgs, Callback cb) {
+    apiPost(isGroup ? "group" : "chat", isGroup ? "/api/group/multi_undomsg" : "/api/message/multi_undo",
+            QJsonObject{{isGroup ? "grid" : "toid", threadId}, {"msgs", msgs}}, cb);
+}
+
+qint64 ZaloSession::recallWindowMs() const {
+    return m_serverSettings.value("chat").toObject().value("time_undomsg").toVariant().toLongLong() * 1000;
+}
+
 void ZaloSession::deleteMessage(const QString& threadId, bool isGroup, const QJsonObject& msg, bool onlyMe,
                                 Callback cb) {
     QString owner = msg.value("uidFrom").toVariant().toString();

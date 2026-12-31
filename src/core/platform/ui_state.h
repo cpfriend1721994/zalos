@@ -45,6 +45,7 @@ class UiState : public QObject {
     Q_PROPERTY(bool showBankAccountsModal READ showBankAccountsModal NOTIFY bankAccountsModalChanged FINAL)
     Q_PROPERTY(QString bankPrefillText READ bankPrefillText NOTIFY bankAccountsModalChanged FINAL)
     Q_PROPERTY(QString groupCallPickerId READ groupCallPickerId NOTIFY groupCallPickerChanged FINAL)
+    Q_PROPERTY(bool groupCallInviting READ groupCallInviting NOTIFY groupCallPickerChanged FINAL)
     Q_PROPERTY(int labelMembersId READ labelMembersId NOTIFY labelMembersChanged FINAL)
     Q_PROPERTY(bool showShortcutsHelp READ showShortcutsHelp WRITE setShowShortcutsHelp NOTIFY shortcutsHelpChanged FINAL)
     Q_PROPERTY(Zalos::Core::Platform::ConfirmService* confirm READ confirm CONSTANT FINAL)
@@ -123,10 +124,11 @@ public:
     Q_INVOKABLE void closeBankAccounts();
 
     QString groupCallPickerId() const { return m_groupCallPickerId; }
+    bool groupCallInviting() const { return m_groupCallInviting; }
     int labelMembersId() const { return m_labelMembersId; }
     Q_INVOKABLE void setLabelMembers(int labelId);
     Q_INVOKABLE void closeLabelMembers();
-    Q_INVOKABLE void openGroupCallPicker(const QString& groupId);
+    Q_INVOKABLE void openGroupCallPicker(const QString& groupId, bool inviting = false);
     Q_INVOKABLE void closeGroupCallPicker();
 
     void reset();
@@ -168,6 +170,7 @@ private:
     bool m_showBankAccountsModal{false};
     QString m_bankPrefillText;
     QString m_groupCallPickerId;
+    bool m_groupCallInviting{false};
     int m_labelMembersId{0};
     bool m_showShortcutsHelp{false};
     std::vector<Overlay> m_overlays;

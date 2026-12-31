@@ -213,6 +213,7 @@ public:
     Q_INVOKABLE void showAll();
     Q_INVOKABLE void filterByName(const QString& query);
     Q_INVOKABLE QStringList ids() const;
+    Q_INVOKABLE QStringList present(const QStringList& wanted) const;
 
 signals:
     void changed();
@@ -229,7 +230,7 @@ class SocialViews : public QObject {
     Q_OBJECT
     Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::SocialUserView> sentRequests READ sentRequests NOTIFY sentRequestsChanged FINAL)
     Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::GroupInviteView> groupInvites READ groupInvites NOTIFY groupInvitesChanged FINAL)
-    Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::SocialUserView> friendRecommendations READ friendRecommendations NOTIFY friendRecommendationsChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Views::LocalPeopleModel* friendRecommendations READ friendRecommendations CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Views::LocalPeopleModel* groupPending READ groupPending CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Views::LocalPeopleModel* groupBlocked READ groupBlocked CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Views::GroupPreviewView* groupPreview READ groupPreview CONSTANT FINAL)
@@ -240,7 +241,7 @@ public:
     explicit SocialViews(QObject* parent = nullptr);
     QQmlListProperty<SocialUserView> sentRequests();
     QQmlListProperty<GroupInviteView> groupInvites();
-    QQmlListProperty<SocialUserView> friendRecommendations();
+    LocalPeopleModel* friendRecommendations() const { return m_friendRecommendations; }
     LocalPeopleModel* groupPending() const { return m_groupPending; }
     LocalPeopleModel* groupBlocked() const { return m_groupBlocked; }
     GroupPreviewView* groupPreview() const { return m_groupPreview; }
@@ -264,12 +265,11 @@ public:
 signals:
     void sentRequestsChanged();
     void groupInvitesChanged();
-    void friendRecommendationsChanged();
 
 private:
     PooledList<SocialUserView> m_sentRequests;
     PooledList<GroupInviteView> m_groupInvites;
-    PooledList<SocialUserView> m_friendRecommendations;
+    LocalPeopleModel* m_friendRecommendations{nullptr};
     LocalPeopleModel* m_groupPending{nullptr};
     LocalPeopleModel* m_groupBlocked{nullptr};
     GroupPreviewView* m_groupPreview{nullptr};
@@ -474,6 +474,7 @@ public:
         AvatarRole,
         IsFriendRole,
         SubtitleRole,
+        IsSentRole,
     };
 
     explicit LocalPeopleModel(QObject* parent = nullptr);
@@ -494,6 +495,7 @@ private:
         QString avatar;
         bool isFriend{false};
         QString subtitle;
+        bool isSent{false};
     };
 
     QList<Entry> m_rows;

@@ -48,8 +48,6 @@ constexpr int kBirthdayDays = 7;
 constexpr int kQuietDays = 60;
 constexpr int kQuietMessages = 20;
 constexpr int kQuietShown = 6;
-constexpr int kEnoughCloseFriends = 3;
-constexpr int kSuggested = 5;
 constexpr qint64 kDayMs = 86400000;
 
 constexpr ContactPageSpec kPages[] = {
@@ -57,9 +55,6 @@ constexpr ContactPageSpec kPages[] = {
      .empty = {"Hôm nay chưa có gì mới", "Nothing new today"}, .emptyIcon = "today"},
     {.key = "friends", .icon = "user", .label = {"Bạn bè", "Friends"}, .chip = {"Bạn bè", "Friends"},
      .title = {"Danh sách bạn bè", "Friends list"}, .empty = {"Danh bạ chưa có bạn bè", "No friends yet"}, .count = &ContactModel::friendCount},
-    {.key = "close", .icon = "star", .label = {"Bạn thân", "Close friends"}, .chip = {"Bạn thân", "Close"},
-     .title = {"Bạn thân", "Close friends"}, .empty = {"Bạn chưa chọn bạn thân", "You haven't picked any close friends"},
-     .emptyIcon = "star", .count = &ContactModel::closeCount},
     {.key = "groups", .icon = "group", .label = {"Nhóm và cộng đồng", "Groups and communities"}, .chip = {"Nhóm", "Groups"},
      .title = {"Danh sách nhóm và cộng đồng", "Joined groups and communities"},
      .empty = {"Bạn chưa tham gia nhóm nào", "You haven't joined any groups"}, .emptyIcon = "group_add", .count = &ContactModel::groupCount},
@@ -155,11 +150,6 @@ QString ContactPages::emptyTitle() const {
     return searching() ? L("Không tìm thấy kết quả phù hợp", "No matching results") : page().empty.now();
 }
 
-QString ContactPages::emptyHint() const {
-    if (searching() || latin(page().key) != QLatin1String("close")) return {};
-    return L("Bấm ngôi sao bên cạnh tên trong danh sách bạn bè để thêm vào đây.", "Press the star next to a name in the friends list to add it here.");
-}
-
 QString ContactPages::emptyGlyph() const {
     return searching() ? QStringLiteral("search") : latin(page().emptyIcon);
 }
@@ -170,10 +160,6 @@ void ContactPages::open(const QString& key) {
     if (key != QLatin1String("invites")) return;
     m_client->friendRequests()->markSeen();
     m_client->friendRequests()->refresh();
-}
-
-void ContactPages::toggleClose(const QString& uid) {
-    if (m_client) m_client->friendBook()->setClose(uid, !m_client->friendBook()->isClose(uid));
 }
 
 FriendsToday::FriendsToday(QObject* parent) : QObject(parent), m_client(ZaloClient::s_instance) {
@@ -233,55 +219,15 @@ QStringList FriendsToday::byActivity(const std::function<bool(const QString&)>& 
     return ids;
 }
 
-FriendsToday::People FriendsToday::closeFriends() const {
-    People people;
-    for (const QString& uid : byActivity([this](const QString& id) { return m_book->isClose(id); })) people.append(person(uid));
-    return people;
-}
-
-FriendsToday::People FriendsToday::online() const {
-    People people;
-    for (const QString& uid : byActivity([this](const QString& id) { return m_client->presence()->isOnline(id); })) people.append(person(uid));
-    return people;
-}
-
-FriendsToday::People FriendsToday::toGreet(const QDate& today) const {
-    People people;
-    for (const QString& uid : m_book->dueReminders(today)) {
-        BoardPerson someone = person(uid);
-        someone.detail = L("Hỏi thăm", "Say hello");
-        someone.accent = true;
-        people.append(someone);
-    }
-    return people;
-}
-
 FriendsToday::People FriendsToday::quietFriends(qint64 now) const {
     const auto quiet = [&](const QString& uid) {
         return m_book->activity(uid).messages >= kQuietMessages && now - m_book->lastContact(uid) >= kQuietDays * kDayMs
-            && !m_book->hiddenFromQuiet(uid) && m_book->reminderDays(uid) == 0 && !m_book->outOfSight(uid);
+            && !m_book->hiddenFromQuiet(uid) && !m_book->outOfSight(uid);
     };
     People people;
     for (const QString& uid : byActivity(quiet).mid(0, kQuietShown)) {
         BoardPerson someone = person(uid);
         someone.detail = sinceLabel((now - m_book->lastContact(uid)) / kDayMs);
-        people.append(someone);
-    }
-    return people;
-}
-
-FriendsToday::People FriendsToday::suggestions(qint64 now) const {
-    if (m_client->contactModel()->closeCount() >= kEnoughCloseFriends) return {};
-    const auto likely = [&](const QString& uid) {
-        const auto activity = m_book->activity(uid);
-        return activity.messages >= kQuietMessages && now - activity.lastTs < kQuietDays * kDayMs && !m_book->isClose(uid)
-            && !m_book->outOfSight(uid);
-    };
-    People people;
-    for (const QString& uid : byActivity(likely).mid(0, kSuggested)) {
-        BoardPerson someone = person(uid);
-        someone.detail = L("+ Thêm", "+ Add");
-        someone.accent = true;
         people.append(someone);
     }
     return people;
@@ -300,17 +246,9 @@ void FriendsToday::refresh() {
     add({.key = QStringLiteral("birthday"), .title = L("Sinh nhật", "Birthdays"),
          .hint = today ? L("Bấm vào người có sinh nhật hôm nay để viết lời chúc.", "Click someone whose birthday is today to write a wish.") : QString(),
          .dismissTip = {}, .maxRows = 2, .people = celebrating});
-    add({.key = QStringLiteral("remind"), .title = L("Đến lúc hỏi thăm", "Time to keep in touch"),
-         .hint = L("Tự ẩn khi hai bạn nhắn tin cho nhau.", "Goes away once you two chat."),
-         .dismissTip = L("Để lần sau", "Next time"), .maxRows = 2, .people = toGreet(now.date())});
-    add({.key = QStringLiteral("close"), .title = L("Bạn thân", "Close friends"), .hint = {}, .dismissTip = {}, .maxRows = 2, .people = closeFriends()});
-    add({.key = QStringLiteral("online"), .title = L("Đang hoạt động", "Active now"), .hint = {}, .dismissTip = {}, .maxRows = 2, .people = online()});
     add({.key = QStringLiteral("quiet"), .title = L("Lâu rồi chưa nói chuyện", "It's been a while"),
          .hint = L("Tính theo tin nhắn đã lưu trên máy này.", "Based on messages saved on this computer."),
          .dismissTip = L("Ẩn", "Hide"), .maxRows = 1, .people = quietFriends(nowMs)});
-    add({.key = QStringLiteral("suggested"), .title = L("Gợi ý bạn thân", "Suggested close friends"),
-         .hint = L("Những người bạn nhắn tin nhiều nhất gần đây.", "The people you have chatted with most lately."),
-         .dismissTip = {}, .maxRows = 1, .people = suggestions(nowMs)});
     const QDateTime tomorrow = now.date().addDays(1).startOfDay();
     m_midnight.start(int(now.msecsTo(tomorrow)) + 1000);
     if (board == m_board) return;
@@ -329,10 +267,6 @@ void FriendsToday::greet(const QString& uid) {
 
 void FriendsToday::open(const QString& section, const QString& uid) {
     if (!m_client || uid.isEmpty()) return;
-    if (section == QLatin1String("suggested")) {
-        m_book->setClose(uid, true);
-        return;
-    }
     const auto birthday = section == QLatin1String("birthday") ? m_book->birthday(uid) : std::nullopt;
     const QDate today = QDate::currentDate();
     const bool celebrates = birthday && birthday->onOrAfter(today) == today;
@@ -341,15 +275,12 @@ void FriendsToday::open(const QString& section, const QString& uid) {
     if (celebrates) m_client->suggestions()->updateStickers(L("sinh nhật", "birthday"));
 }
 
-void FriendsToday::showAll(const QString& section) {
-    const bool close = section == QLatin1String("close");
-    if (m_client) m_client->contactModel()->setCategoryFilter(close ? QStringLiteral("close") : QStringLiteral("friends"));
+void FriendsToday::showAll() {
+    if (m_client) m_client->contactModel()->setCategoryFilter(latin(kPages[kFriendsPage].key));
 }
 
-void FriendsToday::dismiss(const QString& section, const QString& uid) {
-    if (!m_book) return;
-    if (section == QLatin1String("remind")) m_book->remindLater(uid);
-    else m_book->hideFromQuiet(uid);
+void FriendsToday::dismiss(const QString& uid) {
+    if (m_book) m_book->hideFromQuiet(uid);
 }
 
 }

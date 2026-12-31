@@ -15,6 +15,7 @@ Q_MOC_INCLUDE("views/file_state_views.h")
 
 class QNetworkReply;
 
+namespace Zalos::Core::Fs { enum class FolderError : quint8; }
 namespace Zalos::Core::Offline { class MediaArchive; }
 namespace Zalos::Core::Views { class FileStateView; }
 
@@ -35,10 +36,12 @@ public:
     struct Hooks : ServiceHooks {
         std::function<ZaloSession*()> network;
         std::function<bool(const QString& url)> isLocalEcho;
+        std::function<bool(const QString& url)> isFolder;
         std::function<bool(const QString& path)> openLocal;
     };
 
     FileTransfers(Hooks hooks, Offline::MediaArchive* archive, QObject* parent = nullptr);
+    ~FileTransfers() override;
 
     QString directory() const;
     void fetchBytes(const QString& url, BytesReady done);
@@ -52,8 +55,8 @@ public:
     void reset();
     void dropUnusedStates();
 
-    Q_INVOKABLE void open(const QString& url, const QString& fileName);
-    Q_INVOKABLE void save(const QString& url, const QString& fileName);
+    Q_INVOKABLE void open(const QString& url, const QString& fileName, bool folder = false);
+    Q_INVOKABLE void save(const QString& url, const QString& fileName, bool folder = false);
     Q_INVOKABLE void cancel(const QString& url);
     Q_INVOKABLE Zalos::Core::Views::FileStateView* stateOf(const QString& url);
     Q_INVOKABLE Zalos::Core::Views::FileStateView* uploadOf(const QString& msgId);
@@ -75,6 +78,7 @@ signals:
 
 private:
     struct Transfer;
+    struct FolderJob;
 
     static void requestTransfer(const std::shared_ptr<Transfer>& job);
     static void receiveTransfer(const std::shared_ptr<Transfer>& job, QNetworkReply* reply);
@@ -89,12 +93,19 @@ private:
     void ensureDownloadIndex() const;
     QString knownDownloadPath(const QString& key) const;
     void rememberDownload(const QString& key, const QString& path);
+    void openFolder(const QString& url, const QString& fileName, const QString& key, bool openAfter);
+    void unpackFolder(const std::shared_ptr<FolderJob>& job, const QString& zipPath);
+    void showFolderProgress(const std::shared_ptr<FolderJob>& job, double ratio);
+    void closeFolderJob(const std::shared_ptr<FolderJob>& job);
+    void stopFolderJobs();
+    QString folderProblem(Fs::FolderError error) const;
 
     Hooks m_hooks;
     Offline::MediaArchive* m_archive;
     QSet<QString> m_inFlight;
     QHash<QString, double> m_progress;
     QHash<QString, Canceller> m_cancels;
+    QHash<QString, std::shared_ptr<FolderJob>> m_folderJobs;
     QHash<QString, Views::FileStateView*> m_states;
     QStringList m_stateOrder;
     QSet<QString> m_staleStates;

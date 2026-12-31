@@ -33,6 +33,7 @@ public:
 
     void setHooks(Hooks hooks) { m_hooks = std::move(hooks); }
     static QString pinDigest(const QString& pin);
+    static bool couldBePin(const QString& text);
 
     const QSet<QString>& threads() const { return m_threads; }
     bool contains(const QString& id) const { return m_threads.contains(id); }

@@ -249,7 +249,7 @@ Window {
     }
     Component.onCompleted: {
         for (let i = 0; i < 45; ++i) {
-            comboModel.append({ label: "Option " + i, icon: i % 2 === 0 ? "star" : "heart", fontFamily: "Sans" });
+            comboModel.append({ label: "Option " + i, icon: i % 2 === 0 ? "flag" : "heart", fontFamily: "Sans" });
         }
     }
     function mutateRows(): void {

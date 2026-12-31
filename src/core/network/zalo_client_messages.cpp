@@ -690,6 +690,13 @@ void ZaloClient::resendFailedText(const QString& localId, const QString& text) {
     const QString convId = m_currentConvId;
     const Models::MessageItem item = m_messageModel->message(convId, localId);
     const bool known = !item.id.isEmpty();
+    if (known && item.type() == Models::MessageType::Sticker) {
+        const QVariantMap sticker = item.extra().value(QStringLiteral("sticker")).toMap();
+        if (sticker.isEmpty() || !m_isLoggedIn) return;
+        m_messageModel->removeMessage(convId, localId);
+        postSticker(sticker);
+        return;
+    }
     const QString cleanText = known ? item.text : text.trimmed();
     if (cleanText.trimmed().isEmpty()) return;
     QJsonArray mentions;

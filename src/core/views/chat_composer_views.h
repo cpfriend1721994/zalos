@@ -22,7 +22,7 @@ class DraftAttachmentModel : public Models::RowListModel {
     Q_OBJECT
 
 public:
-    enum Role { UrlRole = Qt::UserRole + 1, NameRole, IsImageRole, IsVideoRole, FileSizeRole };
+    enum Role { UrlRole = Qt::UserRole + 1, NameRole, IsImageRole, IsVideoRole, FileSizeRole, GlyphRole };
 
     explicit DraftAttachmentModel(QObject* parent = nullptr);
 
@@ -47,6 +47,8 @@ private:
         bool isImage{false};
         bool isVideo{false};
         qint64 size{0};
+        bool isFolder{false};
+        QString glyph;
     };
     int indexOfUrl(const QString& url) const;
     static Entry entryOf(const QVariantMap& row);

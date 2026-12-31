@@ -292,7 +292,7 @@ void StorageManager::cleanTemporaryFiles() {
         for (const QFileInfo& fi : dirs) {
             if (stale(fi, kMaxAgeMs)) QDir(fi.absoluteFilePath()).removeRecursively();
         }
-        const QFileInfoList staging = dir.entryInfoList({QStringLiteral("zbak-*"), QStringLiteral("zlzip-*")},
+        const QFileInfoList staging = dir.entryInfoList({QStringLiteral("zbak-*"), QStringLiteral("zlzip-*"), QStringLiteral("zalos_dir_*")},
                                                         QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks);
         for (const QFileInfo& fi : staging) {
             if (stale(fi, kDayMaxAgeMs)) QDir(fi.absoluteFilePath()).removeRecursively();

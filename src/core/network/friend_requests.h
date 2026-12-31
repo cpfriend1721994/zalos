@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QElapsedTimer>
 #include <QJsonObject>
 #include <QSet>
 #include <QVariantList>
@@ -38,7 +39,7 @@ public:
     bool sentLoading() const { return m_sentLoading; }
     QVariantList groupInvites() const { return m_groupInvites; }
     bool groupInvitesLoading() const { return m_groupInvitesLoading; }
-    QVariantList recommendations() const { return m_recommendations; }
+    QVariantList recommendations() const;
     bool recommendationsLoading() const { return m_recommendationsLoading; }
 
     void expect(const QString& uid);
@@ -55,6 +56,7 @@ public:
     Q_INVOKABLE void joinGroup(const QString& groupId);
     Q_INVOKABLE void deleteGroupInvite(const QString& groupId, bool blockFuture = false);
     Q_INVOKABLE void refreshRecommendations();
+    Q_INVOKABLE void removeRecommendation(const QString& uid);
 
 signals:
     void incomingChanged();
@@ -90,6 +92,8 @@ private:
     QVariantList m_sent;
     QVariantList m_groupInvites;
     QVariantList m_recommendations;
+    QSet<QString> m_removedRecommendations;
+    QElapsedTimer m_sinceRemoval;
     bool m_sentLoading{false};
     bool m_groupInvitesLoading{false};
     bool m_recommendationsLoading{false};

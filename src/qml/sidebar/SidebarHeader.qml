@@ -7,17 +7,25 @@ Rectangle {
     id: header
 
     required property bool canFocusConversationList
+    required property bool recentShown
+    readonly property bool searchFocused: searchInput.activeFocus
     signal queryChanged(string text, string preedit, int cursorPos)
     signal cancelPendingHitRequested()
     signal openFirstPersonHitRequested()
     signal focusConversationListRequested()
     signal notificationsRequested()
+    signal closeRequested()
 
     implicitHeight: Theme.dp56
     color: ThemeManager.hoverClearColor
 
-    function clearSearch(): void {
+    function closeSearch(): void {
+        searchInput.focus = false;
         searchInput.text = "";
+    }
+    function search(text: string): void {
+        searchInput.text = text;
+        searchInput.forceActiveFocus();
     }
     function focusSearch(): void {
         searchInput.forceActiveFocus();
@@ -46,7 +54,9 @@ Rectangle {
             clearIconColor: ThemeManager.secondaryTextColor
             refocusOnClear: false
             resetInputMethodOnClear: true
-            onCleared: searchInput.focus = false
+            clearOffered: searchInput.hasInput || header.recentShown
+            clearTooltip: header.recentShown ? I18n.t("Đóng", "Close") : I18n.t("Xóa tìm kiếm", "Clear search")
+            onCleared: header.closeRequested()
             iconOverlay: ZIcon {
                 objectName: "hiddenUnreadDot"
                 visible: ZaloClient.hiddenChats.hiddenUnread
@@ -82,7 +92,7 @@ Rectangle {
                 event.accepted = true;
             }
             onActiveFocusChanged: if (searchInput.activeFocus && ZaloClient.hiddenChats.hiddenUnread) ZaloClient.hiddenChats.dismissUnread()
-            Keys.onEscapePressed: { InputMethodControl.reset(); searchInput.text = ""; searchInput.focus = false; }
+            Keys.onEscapePressed: { InputMethodControl.reset(); header.closeRequested(); }
         }
 
         ZIconButton {

@@ -436,8 +436,10 @@ void ScreenshotService::sendToChat() {
         emit noticeRequested(L(QStringLiteral("Không thể lưu ảnh chụp để gửi"), QStringLiteral("Unable to save screenshot for sending")));
         return;
     }
+    m_keepPreview = false;
     emit sendFileRequested(path);
-    closePreview();
+    if (m_keepPreview) QFile::remove(path);
+    else closePreview();
 }
 
 void ScreenshotService::addToDraft() {

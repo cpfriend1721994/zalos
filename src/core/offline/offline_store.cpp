@@ -214,8 +214,6 @@ bool ZaloOfflineStore::initializeDatabase(const QString& customPath) {
     ensureColumns(m_db, "profiles", {{"is_oa", "INTEGER DEFAULT 0"}});
 
     createFriendBook();
-    ensureColumns(m_db, "friend_book", {{"note", "TEXT NOT NULL DEFAULT ''"}, {"remind_days", "INTEGER NOT NULL DEFAULT 0"},
-                                        {"remind_from", "INTEGER NOT NULL DEFAULT 0"}, {"remind_shown", "INTEGER NOT NULL DEFAULT 0"}});
 
     q.exec(QStringLiteral("DROP TABLE IF EXISTS recalled_archive;"));
 

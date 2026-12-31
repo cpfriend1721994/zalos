@@ -169,6 +169,44 @@ private slots:
         }
     }
 
+    void testPackOpensInThePicker() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.selectConversation(QStringLiteral("u-pack"), QStringLiteral("Fixture Pack Chat"), QString());
+        client.stickers()->applyPersonalForTesting(QJsonObject{{"sticker_cates", QJsonArray{}}, {"version", 3}});
+        client.stickers()->applyCatalogForTesting(QJsonArray{QJsonObject{{"id", 42}, {"name", "Fixture Pack"}}});
+        QJsonArray stickers;
+        for (int i = 1; i <= 12; ++i) stickers.append(QJsonObject{{"id", 1000 + i}, {"cateId", 42}, {"stickerUrl", "qrc:/none.png"}});
+        client.stickers()->applyCategoryForTesting(42, stickers);
+
+        QQmlApplicationEngine engine;
+        auto* window = openMainWindow(engine, QSize(1100, 760));
+        QVERIFY(window != nullptr);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QQuickItem* chatArea = nullptr;
+        QTRY_VERIFY((chatArea = window->findChild<QQuickItem*>(QStringLiteral("chatArea"))) != nullptr);
+        TestSupport::waitForUiSettled(window, 300);
+        client.stickers()->openPack(42);
+        QVERIFY(chatArea->property("emojiPickerOpen").toBool());
+        QCOMPARE(chatArea->property("emojiPickerTab").toInt(), 1);
+        QCOMPARE(client.stickers()->stickers().size(), 12);
+        QVERIFY(client.stickers()->packToggleShown());
+        TestSupport::waitForUiSettled(window, 300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/test_sticker_pack_preview.png"));
+        chatArea->setProperty("emojiPickerOpen", false);
+        QTest::qWait(50);
+
+        client.stickers()->openPack(43);
+        QTRY_VERIFY(!client.stickers()->packProblem().isEmpty());
+        QVERIFY(chatArea->property("emojiPickerOpen").toBool());
+        TestSupport::waitForUiSettled(window, 300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/test_sticker_pack_unavailable.png"));
+    }
+
     void testDictationBarFollowsTheSpeech() {
         QTemporaryDir takes;
         QVERIFY(takes.isValid());
@@ -1474,6 +1512,19 @@ private slots:
         QCOMPARE(drafts.data(drafts.index(0), DraftAttachmentModel::NameRole).toString(), QStringLiteral("b.pdf"));
         drafts.clear();
         QCOMPARE(drafts.count(), 0);
+
+        ZaloClient client;
+        QTemporaryDir folders;
+        const QString named = folders.filePath(QStringLiteral("Mẫu.png"));
+        QVERIFY(QDir().mkpath(named));
+        const QVariantMap folder = client.fileInfoForUrl(QUrl::fromLocalFile(named + QLatin1Char('/')).toString());
+        QCOMPARE(folder.value(QStringLiteral("name")).toString(), QStringLiteral("Mẫu.png"));
+        QVERIFY(folder.value(QStringLiteral("isFolder")).toBool() && !folder.value(QStringLiteral("isImage")).toBool());
+        drafts.addRow(folder);
+        drafts.addRow(client.fileInfoForUrl(folders.filePath(QStringLiteral("clip.mp4"))));
+        drafts.addRows(drafts.takeRows());
+        QCOMPARE(drafts.data(drafts.index(0), DraftAttachmentModel::GlyphRole).toString(), QStringLiteral("folder"));
+        QCOMPARE(drafts.data(drafts.index(1), DraftAttachmentModel::GlyphRole).toString(), QStringLiteral("video"));
     }
 
     void testComposerCapsAtNineLinesAndScrolls() {
@@ -1603,7 +1654,9 @@ private slots:
             }
             return QVariant();
         };
-        QCOMPARE(tools.count(), 12);
+        QCOMPARE(tools.count(), 13);
+        QVERIFY(value("Folder", "shown").toBool());
+        QCOMPARE(value("Folder", "title").toString(), QStringLiteral("Gửi thư mục"));
         QVERIFY(value("Image", "shown").toBool() && !value("Contact", "shown").toBool() && !value("Poll", "shown").toBool());
 
         client.selectConversation(QStringLiteral("u-tools"), QStringLiteral("Fixture Tools"), QString());

@@ -275,6 +275,7 @@ bool LinkOpener::isRiskyToOpen(const QString& path) {
         QStringLiteral("ps1"), QStringLiteral("vbs"), QStringLiteral("lnk"), QStringLiteral("flatpakref"),
         QStringLiteral("flatpakrepo")};
     const QFileInfo info(path);
+    if (info.isDir()) return false;
     if (kRisky.contains(info.suffix().toLower())) return true;
     if (!info.isFile()) return false;
     const QMimeDatabase types;

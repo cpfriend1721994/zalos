@@ -10,6 +10,7 @@
 #include "models/message_model.h"
 #include "models/message_search_model.h"
 #include "models/poll_view.h"
+#include "models/recent_search_model.h"
 #include "models/rich_composer.h"
 #include "models/row_list_model.h"
 #include "models/selection_set.h"
@@ -96,6 +97,12 @@ struct MessageKindsForeign {
 struct MessageSearchModelForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Models::MessageSearchModel)
+    QML_ANONYMOUS
+};
+
+struct RecentSearchModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Models::RecentSearchModel)
     QML_ANONYMOUS
 };
 

@@ -8,7 +8,8 @@ Item {
     required property string searchTab
     readonly property bool peopleShown: results.searching && results.searchTab === "people" && ZaloClient.peopleSearch.count > 0
     readonly property bool messagesShown: results.searching && results.searchTab === "messages" && ZaloClient.messageSearch.count > 0
-    signal searchClearRequested()
+    signal personRequested(string convId, string name, string avatar, bool isGroup)
+    signal messageRequested(string convId, string msgId)
     signal conversationMenuRequested(string convId, Item source, real x, real y)
     signal messageMenuRequested(string msgId, string convId, string text, Item source, real x, real y)
     visible: results.peopleShown || results.messagesShown
@@ -30,10 +31,7 @@ Item {
                 id: personRow
                 width: peopleHitList.width
                 height: Theme.dp56
-                onClicked: {
-                    ZaloClient.openSearchResult(personRow.convId, personRow.convName, personRow.avatar, personRow.isGroup);
-                    results.searchClearRequested();
-                }
+                onClicked: results.personRequested(personRow.convId, personRow.convName, personRow.avatar, personRow.isGroup)
                 onContextRequested: function(x: real, y: real): void {
                     results.conversationMenuRequested(personRow.convId, personRow, x, y);
                 }
@@ -63,7 +61,7 @@ Item {
                 height: Theme.dp60
                 detail: (hitRow.senderName !== "" ? hitRow.senderName + ": " : "") + hitRow.text
                 note: TextUtils.formatLocalTime(hitRow.ts, "dd/MM/yy")
-                onClicked: ZaloClient.openMessageFromSearch(hitRow.convId, hitRow.msgId)
+                onClicked: results.messageRequested(hitRow.convId, hitRow.msgId)
                 onContextRequested: function(x: real, y: real): void {
                     results.messageMenuRequested(hitRow.msgId, hitRow.convId, hitRow.text, hitRow, x, y);
                 }

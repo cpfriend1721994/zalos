@@ -40,6 +40,8 @@ public:
         std::function<void(const QString& convId)> deleteConversation;
     };
 
+    static constexpr int kMaxRecallTogether = 50;
+
     explicit MessageRemoval(Hooks hooks, QObject* parent = nullptr);
 
     void reset();
@@ -49,6 +51,8 @@ public:
     QString pendingRecallMessage() const { return m_pendingRecallId; }
     Q_INVOKABLE bool canRecall(const QString& msgId) const;
     Q_INVOKABLE void recallMessage(const QString& msgId);
+    bool canRecallTogether(const QString& convId, const QStringList& msgIds) const;
+    bool recallMessages(const QString& convId, const QStringList& msgIds);
     Q_INVOKABLE void undoRecallMessage();
     Q_INVOKABLE void commitPendingRecall();
     void finishPending(int replyWaitMs);
@@ -73,6 +77,7 @@ public:
 
 signals:
     void pendingRecallChanged();
+    void recallingTogetherChanged();
     void settled();
     void pendingDeleteChanged();
     void pendingMessageDeleteChanged();
@@ -106,6 +111,7 @@ private:
     QString m_pendingRecallConvId;
     QTimer* m_recallTimer{nullptr};
     int m_recallsInFlight{0};
+    InFlightKeys m_recallingTogether;
     int m_msgDeletesInFlight{0};
     InFlightKeys m_deletesInFlight;
     QVector<PendingMessageDelete> m_pendingMsgDeletes;

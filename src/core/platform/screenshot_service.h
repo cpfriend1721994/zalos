@@ -54,6 +54,8 @@ public:
     bool busy() const { return m_busy; }
     int captureDelaySeconds() const { return m_captureDelaySeconds; }
     void setCaptureDelaySeconds(int seconds);
+    int countdownSeconds() const { return m_countdownSeconds; }
+    void keepPreview() { m_keepPreview = true; }
     bool previewOpen() const { return m_previewOpen; }
     QString previewUrl() const { return m_previewUrl; }
     QString previewPath() const;
@@ -157,6 +159,7 @@ private:
     bool m_windowHiddenForCapture{false};
 
     bool m_previewOpen{false};
+    bool m_keepPreview{false};
     QString m_previewUrl;
     mutable QString m_previewPath;
     QString m_captureMode{QStringLiteral("window")};

@@ -60,7 +60,12 @@ Rectangle {
     }
     function openLookupChat(uid: string, name: string, avatar: string): void {
         ZaloClient.openConversationWithContact(uid, name, avatar);
-        sidebarHeader.clearSearch();
+        sidebarSearch.noteOpened(uid);
+        root.closeSearch();
+    }
+    function closeSearch(): void {
+        sidebarHeader.closeSearch();
+        recentLoader.focus = false;
     }
     ConversationSelection {
         id: convSelection
@@ -78,7 +83,9 @@ Rectangle {
         id: sidebarSearch
         client: ZaloClient
         listCount: convList.count
-        onClearRequested: sidebarHeader.clearSearch()
+        engaged: sidebarHeader.searchFocused || recentLoader.activeFocus
+        onClearRequested: root.closeSearch()
+        onInputRequested: function(text: string): void { sidebarHeader.search(text); }
     }
     readonly property string trimmedSearchQuery: sidebarSearch.query
     readonly property bool searching: sidebarSearch.searching
@@ -147,13 +154,16 @@ Rectangle {
             id: sidebarHeader
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.dp56
-            canFocusConversationList: convList.visible && convList.count > 0
+            recentShown: sidebarSearch.recentShown
+            canFocusConversationList: sidebarSearch.recentShown || (convList.visible && convList.count > 0)
             onQueryChanged: function(text: string, preedit: string, cursorPos: int): void {
                 sidebarSearch.setInput(text, preedit, cursorPos);
             }
             onCancelPendingHitRequested: sidebarSearch.cancelPendingHit()
             onOpenFirstPersonHitRequested: sidebarSearch.openFirstPersonHit()
+            onCloseRequested: root.closeSearch()
             onFocusConversationListRequested: {
+                if (sidebarSearch.recentShown) { recentLoader.forceActiveFocus(); return; }
                 convList.forceActiveFocus();
                 if (ZaloClient.currentConversationId === "") convList.selectRow(0);
             }
@@ -212,7 +222,7 @@ Rectangle {
 
         Item {
             id: tabBar
-            visible: !root.searching
+            visible: !root.searching && !sidebarSearch.recentShown
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.dp36
 
@@ -362,6 +372,77 @@ Rectangle {
             }
         }
 
+        Loader {
+            id: recentLoader
+            active: sidebarSearch.recentShown
+            visible: active
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            sourceComponent: ZKeyList {
+                id: recentList
+                objectName: "recentSearchList"
+                focus: true
+                clip: true
+                pageRowHeight: Theme.dp(52)
+                boundsBehavior: Flickable.StopAtBounds
+                ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
+                model: ZaloClient.recentSearches
+                onActivated: function(index: int): void { sidebarSearch.openRecent(index); }
+                Keys.onDeletePressed: sidebarSearch.removeRecent(recentList.currentIndex)
+                Keys.onEscapePressed: sidebarHeader.focusSearch()
+
+                header: Item {
+                    id: recentHeader
+                    width: recentList.width
+                    height: Theme.dp(34)
+
+                    ZText {
+                        anchors.left: recentHeader.left
+                        anchors.leftMargin: Theme.dp16
+                        anchors.verticalCenter: recentHeader.verticalCenter
+                        text: I18n.t("Tìm gần đây", "Recent searches")
+                        font.weight: Font.DemiBold
+                    }
+                    ZLinkText {
+                        objectName: "recentSearchClearAll"
+                        anchors.right: recentHeader.right
+                        anchors.rightMargin: Theme.dp16
+                        anchors.verticalCenter: recentHeader.verticalCenter
+                        hitMargin: Theme.dp6
+                        text: I18n.t("Xóa tất cả", "Clear all")
+                        onClicked: sidebarSearch.clearRecent()
+                    }
+                }
+
+                delegate: SidebarSearchHitDelegate {
+                    id: recentRow
+                    required property int index
+                    required avatarIcon
+                    objectName: "recentSearchRow"
+                    width: recentList.width
+                    height: Theme.dp(52)
+                    hasContextMenu: false
+                    highlighted: recentHover.hovered || (recentRow.ListView.isCurrentItem && recentList.activeFocus)
+                    trailingWidth: recentRemove.width
+                    onClicked: sidebarSearch.openRecent(recentRow.index)
+
+                    HoverHandler { id: recentHover }
+
+                    ZIconButton {
+                        id: recentRemove
+                        objectName: "recentSearchRemove"
+                        anchors.right: recentRow.right
+                        anchors.rightMargin: Theme.dp12
+                        anchors.verticalCenter: recentRow.verticalCenter
+                        iconName: "close"
+                        iconSize: 12
+                        tooltip: I18n.t("Xóa khỏi tìm gần đây", "Remove from recent searches")
+                        onClicked: sidebarSearch.removeRecent(recentRow.index)
+                    }
+                }
+            }
+        }
+
         ZText {
             visible: root.searching && root.searchTab === "chats" && ZaloClient.hiddenSearch.count > 0
             Layout.fillWidth: true
@@ -417,14 +498,18 @@ Rectangle {
             pageOverlap: 1
             onRowRequested: function(row: int) { if (!convSelection.selectionMode) convList.selectRow(row); }
             onExtendRequested: function(delta: int): void { convSelection.extendBy(delta, convList.count); }
-            onActivated: function(index: int) { if (!convSelection.selectionMode && ZaloClient.currentConversationId !== "") root.focusChatRequested(); }
+            onActivated: function(index: int) {
+                if (convSelection.selectionMode || ZaloClient.currentConversationId === "") return;
+                sidebarSearch.noteOpened(ZaloClient.currentConversationId);
+                root.focusChatRequested();
+            }
             Keys.onEscapePressed: function(event: KeyEvent) {
                 event.accepted = convSelection.selectionMode;
                 if (convSelection.selectionMode) convSelection.exit();
             }
             ZScroll.smooth: true
             ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
-            visible: convList.count > 0 && (!root.searching || root.searchTab === "chats")
+            visible: convList.count > 0 && !sidebarSearch.recentShown && (!root.searching || root.searchTab === "chats")
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
@@ -461,7 +546,10 @@ Rectangle {
                 onOpenRequested: function(convId: string, convName: string, convAvatar: string): void {
                     convList.forceActiveFocus();
                     if (ZaloClient.needsHiddenPin(convId)) ZaloClient.requestHiddenFlow("open", convId, false);
-                    else ZaloClient.selectConversation(convId, convName, convAvatar);
+                    else {
+                        sidebarSearch.noteOpened(convId);
+                        ZaloClient.selectConversation(convId, convName, convAvatar);
+                    }
                 }
                 onPickToggled: function(convId: string): void {
                     convList.forceActiveFocus();
@@ -495,7 +583,10 @@ Rectangle {
             sourceComponent: SidebarSearchResults {
                 searching: root.searching
                 searchTab: root.searchTab
-                onSearchClearRequested: sidebarHeader.clearSearch()
+                onPersonRequested: function(convId: string, name: string, avatar: string, isGroup: bool): void {
+                    sidebarSearch.openPerson(convId, name, avatar, isGroup);
+                }
+                onMessageRequested: function(convId: string, msgId: string): void { sidebarSearch.openMessage(convId, msgId); }
                 onConversationMenuRequested: function(convId: string, source: Item, x: real, y: real): void {
                     root.openConvMenuFor(convId, false, source, x, y);
                 }
@@ -507,7 +598,7 @@ Rectangle {
 
         Loader {
             id: conversationEmptyLoader
-            active: root.searching ? sidebarSearch.tabHits === 0 : convList.count === 0
+            active: root.searching ? sidebarSearch.tabHits === 0 : convList.count === 0 && !sidebarSearch.recentShown
             visible: active
             Layout.fillWidth: true
             Layout.fillHeight: true

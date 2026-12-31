@@ -57,6 +57,24 @@ void ConfirmActions::deleteSelectedMessages(MessageSelection* selection) {
         });
 }
 
+void ConfirmActions::recallSelectedMessages(MessageSelection* selection) {
+    ZaloClient* client = ZaloClient::s_instance;
+    if (!selection || !client) return;
+    const QStringList ids = selection->selectedIds();
+    constexpr int kMost = Network::MessageRemoval::kMaxRecallTogether;
+    if (ids.size() > kMost) {
+        client->showNotice(L("Chỉ thu hồi được tối đa %1 tin nhắn cùng lúc", "You can recall up to %1 messages at a time").arg(kMost));
+        return;
+    }
+    ask({.name = QStringLiteral("recallSelectedDialog"),
+         .title = L("Thu hồi %1 tin nhắn với mọi người?", "Recall %1 messages for everyone?").arg(ids.size()),
+         .message = L("Người khác sẽ không còn xem được các tin nhắn này.", "Other people will no longer see these messages."),
+         .okText = L("Thu hồi", "Recall")},
+        [ids, convId = client->currentConversationId(), selection = QPointer(selection)](ZaloClient& target) {
+            if (target.removal()->recallMessages(convId, ids) && selection) selection->exit();
+        });
+}
+
 void ConfirmActions::deleteCloudItems(const QStringList& msgIds) {
     if (msgIds.isEmpty()) return;
     ask({.name = QStringLiteral("cloudDeleteDialog"),

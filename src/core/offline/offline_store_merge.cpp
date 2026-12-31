@@ -76,6 +76,11 @@ bool ZaloOfflineStore::snapshotAt(const QString& dbPath, const QString& destPath
     q.bindText(1, holder);
     q.exec();
     q.finish();
+    const QString recentSearches(kRecentSearchesKey);
+    q.prepare(QStringLiteral("DELETE FROM meta WHERE key = ?1;"));
+    q.bindText(1, recentSearches);
+    q.exec();
+    q.finish();
     const bool indexed = q.exec(QStringLiteral("SELECT 1 FROM sqlite_master WHERE name = 'messages_fts';")) && q.next();
     q.finish();
     return !indexed || (q.exec(QStringLiteral("INSERT INTO messages_fts(messages_fts) VALUES('optimize');"))
@@ -602,23 +607,6 @@ bool ZaloOfflineStore::mergeMessageChunk(MergeRun& run, const QString& range, bo
     return true;
 }
 
-bool ZaloOfflineStore::mergeFriendBook(MergeRun& run) {
-    const QString table = QStringLiteral("friend_book");
-    const bool hasNotes = snapshotHasColumn(m_db, table, QStringLiteral("note"));
-    const QString extras = hasNotes ? QStringLiteral("note, remind_days, remind_from, remind_shown") : QStringLiteral("'', 0, 0, 0");
-    return mergeByRowid(run, table, [&](const QString& range) {
-        Db::Query q(m_db);
-        return q.exec(QStringLiteral("INSERT INTO friend_book (owner, uid, is_close, quiet_ts, note, remind_days, remind_from, remind_shown) "
-                                     "SELECT owner, uid, is_close, quiet_ts, %1 FROM imp.friend_book WHERE rowid %2 "
-                                     "ON CONFLICT (owner, uid) DO UPDATE SET "
-                                     "note = CASE WHEN note = '' THEN excluded.note ELSE note END, "
-                                     "remind_from = CASE WHEN remind_days = 0 THEN excluded.remind_from ELSE remind_from END, "
-                                     "remind_shown = CASE WHEN remind_days = 0 THEN excluded.remind_shown ELSE remind_shown END, "
-                                     "remind_days = CASE WHEN remind_days = 0 THEN excluded.remind_days ELSE remind_days END;")
-                          .arg(extras, range)) || run.fail(q);
-    });
-}
-
 ZaloOfflineStore::MergeResult ZaloOfflineStore::mergeFromSnapshot(const QString& snapshotPath, const MergeOptions& options) {
     MergeResult res;
     if (!m_db.isOpen()) {
@@ -697,7 +685,9 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergeFromSnapshot(const QString&
         || !copyColumns(QStringLiteral("reaction_events"), QStringLiteral("msg_id, uid, icon, event_id, ts"))
         || !copyColumns(QStringLiteral("unread_reactions"), QStringLiteral("conv_id, msg_id, event_id, uid, icon, ts")))
         return res;
-    if (snapshotHasTable(m_db, QStringLiteral("friend_book")) && !mergeFriendBook(run)) return res;
+    if (snapshotHasTable(m_db, QStringLiteral("friend_book"))
+        && !copyColumns(QStringLiteral("friend_book"), QStringLiteral("owner, uid, quiet_ts")))
+        return res;
     res.ok = true;
     return res;
 }

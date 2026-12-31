@@ -1,6 +1,7 @@
 #include "views/message_selection.h"
 
 #include "models/message_model.h"
+#include "network/message_removal.h"
 
 namespace Zalos::Core::Views {
 
@@ -10,6 +11,19 @@ MessageSelection::MessageSelection(QObject* parent) : QObject(parent) {
     m_client = client;
     m_set.setMaxCount(kLimit);
     connect(&m_set, &Models::SelectionSet::changed, this, &MessageSelection::changed);
+    connect(client->removal(), &Network::MessageRemoval::recallingTogetherChanged, this, &MessageSelection::changed);
+    connect(client->messageModel(), &QAbstractItemModel::dataChanged, this,
+            [this](const QModelIndex&, const QModelIndex&, const QList<int>& roles) {
+                if (m_selectionMode && roles.contains(int(Models::MessageModel::IsRecalledRole))) emit changed();
+            });
+}
+
+bool MessageSelection::offersRecall() const {
+    return m_client && m_client->currentConversationId() != m_client->myCloudId();
+}
+
+bool MessageSelection::canRecall() const {
+    return m_client && m_client->removal()->canRecallTogether(m_client->currentConversationId(), m_set.ids());
 }
 
 void MessageSelection::enter(const QString& msgId) {

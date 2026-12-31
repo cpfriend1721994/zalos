@@ -82,6 +82,7 @@ class FileCardItem : public PressableItem {
     Q_PROPERTY(bool downloading READ downloading WRITE setDownloading NOTIFY downloadingChanged FINAL)
     Q_PROPERTY(bool saved READ saved WRITE setSaved NOTIFY savedChanged FINAL)
     Q_PROPERTY(bool isVideo READ isVideo NOTIFY fileNameChanged FINAL)
+    Q_PROPERTY(int folderFiles READ folderFiles WRITE setFolderFiles NOTIFY folderFilesChanged FINAL)
 
 public:
     explicit FileCardItem(QQuickItem* parent = nullptr);
@@ -102,6 +103,8 @@ public:
     bool saved() const { return m_saved; }
     void setSaved(bool saved) { assign(m_saved, saved, &FileCardItem::savedChanged); }
     bool isVideo() const { return m_isVideo; }
+    int folderFiles() const { return m_folderFiles; }
+    void setFolderFiles(int files) { assign(m_folderFiles, files, &FileCardItem::folderFilesChanged); }
 
 signals:
     void fileNameChanged();
@@ -111,6 +114,7 @@ signals:
     void uploadingChanged();
     void downloadingChanged();
     void savedChanged();
+    void folderFilesChanged();
     void openRequested();
     void revealRequested();
     void playRequested();
@@ -127,6 +131,8 @@ private:
     enum Action : quint8 { OpenAction, RevealAction, PlayAction, TransferAction, ActionCount };
 
     bool transferring() const { return m_uploading || m_downloading; }
+    bool isFolder() const { return m_folderFiles >= 0; }
+    QString title() const;
     bool actionShown(Action action) const;
     int placeActions();
     IconButtonItem* button(Action action);
@@ -149,6 +155,7 @@ private:
     bool m_downloading{false};
     bool m_saved{false};
     bool m_isVideo{false};
+    int m_folderFiles{-1};
 };
 
 class VoiceCardItem : public PressableItem {

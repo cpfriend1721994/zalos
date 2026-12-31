@@ -9,6 +9,7 @@
 #include "offline/media_archive.h"
 #include "platform/app_lock.h"
 #include "platform/render_settings.h"
+#include "platform/screenshot_key.h"
 #include "platform/storage_manager.h"
 #include "platform/theme_manager.h"
 
@@ -20,8 +21,8 @@
 
 namespace Zalos::Core::Network {
 
-enum class Source { Preferences, Server, Autostart, Render, Updates, Client, Translator, Theme, Lock, Archive, Storage };
-enum class When { Always, Tray, TrayAutostart, LoggedIn, InAppUpdates, Accelerated };
+enum class Source { Preferences, Server, Autostart, Render, Updates, Client, Translator, Theme, Lock, Archive, Storage, ScreenshotKey };
+enum class When { Always, Tray, TrayAutostart, LoggedIn, InAppUpdates, Accelerated, ScreenshotKey };
 
 struct SettingText {
     const char* vi{""};
@@ -164,6 +165,8 @@ constexpr SettingSpec kSettings[] = {
     {"closeToTrayToggle", Source::Preferences, "closeToTray",
      {"Đóng cửa sổ thì thu nhỏ vào khay", "Closing the window keeps it in the tray"}, {}, When::Tray},
     {"trayMonochromeToggle", Source::Preferences, "trayMonochrome", {"Biểu tượng khay đơn sắc", "Monochrome tray icon"}, {}, When::Tray},
+    {"screenshotKeyToggle", Source::ScreenshotKey, "enabled",
+     {"Phím chụp màn hình ở mọi ứng dụng", "Screenshot shortcut in every app"}, {}, When::ScreenshotKey},
     {"customWindowFrameRow", Source::Preferences, "customWindowFrame", {"Dùng khung cửa sổ của Zalos", "Use Zalos window frame"}, {}},
     {"hardwareAccelerationToggle", Source::Render, "hardwareAcceleration",
      {"Tăng tốc phần cứng (GPU)", "Hardware acceleration (GPU)"}, {}},
@@ -324,6 +327,7 @@ QObject* SettingEntry::source() const {
     case Source::Lock: return m_client->appLock();
     case Source::Archive: return m_client->mediaArchive();
     case Source::Storage: return m_client->storage();
+    case Source::ScreenshotKey: return m_client->screenshotKey();
     }
     return nullptr;
 }
@@ -354,6 +358,7 @@ void SettingEntry::setName(const QString& name) {
     if (m_spec->when == When::LoggedIn) follow(m_client, "isLoggedIn");
     if (m_spec->when == When::InAppUpdates) follow(m_client->updates(), "inAppUpdateSupported");
     refresh();
+    if (m_spec->source == Source::ScreenshotKey) m_client->screenshotKey()->probe();
 }
 
 bool SettingEntry::available() const {
@@ -364,6 +369,7 @@ bool SettingEntry::available() const {
     case When::LoggedIn: return m_client->isLoggedIn();
     case When::InAppUpdates: return m_client->updates()->inAppUpdateSupported();
     case When::Accelerated: return m_client->render()->hardwareAcceleration();
+    case When::ScreenshotKey: return m_client->screenshotKey()->available() || m_client->screenshotKey()->enabled();
     }
     return true;
 }
@@ -373,6 +379,7 @@ QString SettingEntry::subtitleNow(bool english) const {
     for (const SettingOption& option : m_spec->options) {
         if (m_value == QLatin1String(option.value) && *option.hint.vi) return text(option.hint);
     }
+    if (m_spec->source == Source::ScreenshotKey) return m_client->screenshotKey()->hint();
     if (m_spec->source == Source::Translator) return text(m_spec->subtitle).arg(m_client->translator()->languageName(m_value, english));
     if (m_spec->source != Source::Archive || !m_spec->options.empty()) return text(m_spec->subtitle);
     if (!on()) return text({"Không tự lưu", "Not saved"});

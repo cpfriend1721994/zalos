@@ -11,7 +11,6 @@
 #include "platform/desktop_notifications.h"
 #include "platform/notification_icon.h"
 #include "zalo_client_internal.h"
-#include "friend_book.h"
 #include "friend_requests.h"
 #include "app_preferences.h"
 #include "base/background_job.h"
@@ -248,22 +247,6 @@ void ZaloClient::onNotificationAction(const QString& key, const QString& action,
         QTimer::singleShot(300, this, [self, convId, msgId]() {
             if (self && self->m_currentConvId == convId) emit self->reactionJumpRequested(msgId);
         });
-        return;
-    }
-    if (key.startsWith(QLatin1String("keep_in_touch:"))) {
-        const QString uid = key.mid(14);
-        if (action == QLatin1String("later")) {
-            if (!locked) m_friendBook->remindLater(uid);
-            m_notifications->close(key);
-            return;
-        }
-        if (uid.isEmpty()) {
-            m_contactModel->setCategoryFilter(QStringLiteral("today"));
-            setCurrentNavigationTab(QStringLiteral("contacts"));
-        } else {
-            openConversationWithContact(uid, displayNameOf(uid), avatarOf(uid));
-        }
-        emit windowActivationRequested(activationToken);
         return;
     }
     if (key.startsWith(QLatin1String("friend_request:"))) {

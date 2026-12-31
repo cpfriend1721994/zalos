@@ -1,6 +1,10 @@
 #include "views/social_views.h"
 
+#include <QSet>
+
+#include <algorithm>
 #include <functional>
+#include <iterator>
 #include <utility>
 
 #include "models/list_diff.h"
@@ -185,8 +189,17 @@ QStringList MemberRoster::ids() const {
     return out;
 }
 
+QStringList MemberRoster::present(const QStringList& wanted) const {
+    const QStringList listed = ids();
+    const QSet<QString> known(listed.cbegin(), listed.cend());
+    QStringList out;
+    std::ranges::copy_if(wanted, std::back_inserter(out), [&known](const QString& id) { return known.contains(id); });
+    return out;
+}
+
 SocialViews::SocialViews(QObject* parent)
     : QObject(parent),
+      m_friendRecommendations(new LocalPeopleModel(this)),
       m_groupPending(new LocalPeopleModel(this)),
       m_groupBlocked(new LocalPeopleModel(this)),
       m_groupPreview(new GroupPreviewView(this)),
@@ -200,10 +213,6 @@ QQmlListProperty<GroupInviteView> SocialViews::groupInvites() {
     return m_groupInvites.qmlProperty(this);
 }
 
-QQmlListProperty<SocialUserView> SocialViews::friendRecommendations() {
-    return m_friendRecommendations.qmlProperty(this);
-}
-
 void SocialViews::setSentRequests(const QVariantList& rows) {
     syncRows(m_sentRequests, this, rows);
     emit sentRequestsChanged();
@@ -215,8 +224,7 @@ void SocialViews::setGroupInvites(const QVariantList& rows) {
 }
 
 void SocialViews::setFriendRecommendations(const QVariantList& rows) {
-    syncRows(m_friendRecommendations, this, rows);
-    emit friendRecommendationsChanged();
+    m_friendRecommendations->setRows(rows);
 }
 
 void SocialViews::setGroupPending(const QVariantList& rows) {
@@ -304,7 +312,6 @@ void SocialViews::setGroupSettings(const QVariantMap& map) {
 void SocialViews::shrinkPools() {
     m_sentRequests.shrink();
     m_groupInvites.shrink();
-    m_friendRecommendations.shrink();
     if (m_groupPreview) m_groupPreview->shrinkPools();
 }
 
@@ -572,6 +579,7 @@ std::span<const Models::RowColumn> LocalPeopleModel::columns() const {
         Models::column<&Entry::avatar>("avatar"),
         Models::column<&Entry::isFriend>("isFriend"),
         Models::column<&Entry::subtitle>("subtitle"),
+        Models::column<&Entry::isSent>("isSent"),
     };
     return kColumns;
 }
@@ -589,6 +597,7 @@ void LocalPeopleModel::setRows(const QVariantList& rows) {
         entry.avatar = map.value(QStringLiteral("avatar")).toString();
         entry.isFriend = map.value(QStringLiteral("isFriend")).toBool();
         entry.subtitle = map.value(QStringLiteral("subtitle")).toString();
+        entry.isSent = map.value(QStringLiteral("isSent")).toBool();
         next.append(std::move(entry));
     }
     applyRows(m_rows, std::move(next));

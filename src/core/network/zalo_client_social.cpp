@@ -1,5 +1,7 @@
 #include "base/epoch_time.h"
+#include "base/folder_message.h"
 #include "base/image_failures.h"
+#include "ai_stickers.h"
 #include "message_copy_format.h"
 #include "call/call_bridge.h"
 #include "models/cloud_items_model.h"
@@ -69,7 +71,7 @@ bool ZaloClient::canSendFiles(const QStringList& fileUrls) {
     for (const QString& fileUrl : fileUrls) {
         const QUrl url(fileUrl);
         const QFileInfo info(url.isLocalFile() ? url.toLocalFile() : fileUrl);
-        if (info.isFile() && info.isReadable()) continue;
+        if (info.isReadable() && (info.isFile() || (info.isDir() && info.isExecutable()))) continue;
         emit notice(L("Không đọc được tệp \"%1\" nên chưa gửi. Hãy bỏ tệp này rồi gửi lại.",
                       "Couldn't read \"%1\", so nothing was sent. Remove that file and send again.").arg(info.fileName()));
         return false;
@@ -80,7 +82,8 @@ bool ZaloClient::canSendFiles(const QStringList& fileUrls) {
 void ZaloClient::sendPhotoAlbum(const QStringList& fileUrls) {
     QStringList photos;
     for (const QString& u : fileUrls) {
-        const QString ext = QFileInfo(QUrl(u).isLocalFile() ? QUrl(u).toLocalFile() : u).suffix().toLower();
+        const QFileInfo info(QUrl(u).isLocalFile() ? QUrl(u).toLocalFile() : u);
+        const QString ext = info.isDir() ? QString() : info.suffix().toLower();
         if (ext == "jpg" || ext == "jpeg" || ext == "png" || ext == "webp") photos << u;
     }
     if (photos.size() < 2) {
@@ -117,6 +120,10 @@ void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const 
     const QUrl url(fileUrlOrPath);
     const QString path = url.isLocalFile() ? url.toLocalFile() : fileUrlOrPath;
     const QFileInfo info(path);
+    if (info.isDir()) {
+        sendFolderTo(convId, isGroup, path);
+        return;
+    }
     if (!info.isFile()) {
         emit notice(L("Không đọc được tệp đã chọn.", "Couldn't read the selected file."));
         return;
@@ -160,31 +167,46 @@ void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const 
     if (!isGif) m_files->beginUpload(localId, [this, cliMsgId]() { m_apiClient->session()->cancelUpload(cliMsgId); });
     m_apiClient->session()->sendAttachment(convId, isGroup, path, isImage ? caption.trimmed() : QString(),
         [this, convId, localId, before, ts = local.ts](bool ok, const QJsonValue& data, const QString& error, int code) {
-            m_files->endUpload(localId);
-            if (!ok && error == ZaloSession::kUploadCancelled) {
-                m_messageModel->removeMessage(convId, localId);
-                if (m_conversationModel->lastTsOf(convId) == ts)
-                    m_conversationModel->recordMessage(convId, before.lastMessage, before.senderPrefix, ts, false);
-                emit notice(L("Đã hủy gửi tệp", "Sending cancelled"));
-                return;
-            }
-            if (!ok) {
-                m_messageModel->setStatus(convId, localId, QStringLiteral("failed"));
-                QString reason = friendlyError(error, code);
-                if (code == -2) reason = L("tệp quá lớn", "the file is too large");
-                else if (code == -3) reason = L("định dạng tệp bị Zalo chặn", "Zalo blocks this file type");
-                emit notice(L("Không gửi được tệp: ", "Couldn't send the file: ") + reason);
-                return;
-            }
-            const QString serverId = idOf(data.toObject().value("msgId"));
-            const QString cdnUrl = data.toObject().value("cdnUrl").toString();
-            if (!cdnUrl.isEmpty()) m_messageModel->setMedia(convId, localId, cdnUrl);
-            m_messageModel->setStatus(convId, localId, QStringLiteral("sent"));
-            if (!serverId.isEmpty()) m_messageModel->confirmMessage(convId, localId, serverId);
+            settleAttachment(convId, localId, before, ts, ok, data, error, code);
         }, cliMsgId, ttl, extras, [this, localId](double ratio) { m_files->setUploadProgress(localId, ratio); });
 }
 
+void ZaloClient::settleAttachment(const QString& convId, const QString& localId, const Models::ConversationItem& before, qint64 ts,
+                                  bool ok, const QJsonValue& data, const QString& error, int code) {
+    const bool folder = m_messageModel->message(convId, localId).extra().contains(FolderMessage::kFilesKey);
+    m_files->endUpload(localId);
+    if (!ok && error == ZaloSession::kUploadCancelled) {
+        m_messageModel->removeMessage(convId, localId);
+        if (m_conversationModel->lastTsOf(convId) == ts)
+            m_conversationModel->recordMessage(convId, before.lastMessage, before.senderPrefix, ts, false);
+        emit notice(folder ? L("Đã hủy gửi thư mục", "Sending cancelled") : L("Đã hủy gửi tệp", "Sending cancelled"));
+        return;
+    }
+    if (!ok) {
+        m_messageModel->setStatus(convId, localId, QStringLiteral("failed"));
+        QString reason = friendlyError(error, code);
+        if (code == -2) reason = L("tệp quá lớn", "the file is too large");
+        else if (code == -3) reason = L("định dạng tệp bị Zalo chặn", "Zalo blocks this file type");
+        emit notice((folder ? L("Không gửi được thư mục: ", "Couldn't send the folder: ")
+                            : L("Không gửi được tệp: ", "Couldn't send the file: ")) + reason);
+        return;
+    }
+    const QString serverId = idOf(data.toObject().value("msgId"));
+    const QString cdnUrl = data.toObject().value("cdnUrl").toString();
+    if (!cdnUrl.isEmpty()) m_messageModel->setMedia(convId, localId, cdnUrl);
+    m_messageModel->setStatus(convId, localId, QStringLiteral("sent"));
+    if (!serverId.isEmpty()) m_messageModel->confirmMessage(convId, localId, serverId);
+}
+
 void ZaloClient::sendStickerItem(qint64 stickerId, qint64 cateId, int type) {
+    QVariantMap sticker = m_stickerStore->info(QString::number(stickerId));
+    sticker.insert(QStringLiteral("id"), QString::number(stickerId));
+    sticker.insert(QStringLiteral("cateId"), cateId);
+    sticker.insert(QStringLiteral("type"), type);
+    postSticker(sticker);
+}
+
+void ZaloClient::postSticker(const QVariantMap& sticker) {
     if (m_currentConvId.isEmpty() || !m_isLoggedIn) return;
     const QString convId = m_currentConvId;
     const bool isGroup = currentConversationIsGroup();
@@ -193,23 +215,30 @@ void ZaloClient::sendStickerItem(qint64 stickerId, qint64 cateId, int type) {
     const QString cliMsgId = local.cliMsgId;
     local.setMessageType(Models::MessageType::Sticker);
     local.text = L("[Sticker]", "[Sticker]");
-    local.setMediaUrl(stickerThumb(QString::number(stickerId)));
+    local.setMediaUrl(sticker.value(QStringLiteral("url")).toString());
+    local.insertExtra(QStringLiteral("sticker"), sticker);
     m_messageModel->mergeMessages(convId, {local});
     m_conversationModel->recordMessage(convId, L("[Sticker]", "[Sticker]"), L("Bạn: ", "You: "), local.ts, false);
 
     const QString localId = local.id;
     const qint64 ttl = m_conversationActions->conversationAutoDelete(convId);
-    m_apiClient->session()->sendSticker(convId, isGroup, stickerId, cateId, type,
-        [this, convId, localId](bool ok, const QJsonValue& data, const QString& error, int code) {
-            if (ok) {
-                m_messageModel->setStatus(convId, localId, QStringLiteral("sent"));
-                const QString serverId = idOf(data.toObject().value("msgId"));
-                if (!serverId.isEmpty()) m_messageModel->confirmMessage(convId, localId, serverId);
-            } else {
-                m_messageModel->setStatus(convId, localId, QStringLiteral("failed"));
-                failNotice("Không gửi được sticker: ", "Couldn't send the sticker: ", error, code);
-            }
-        }, cliMsgId, ttl);
+    const auto done = [this, convId, localId](bool ok, const QJsonValue& data, const QString& error, int code) {
+        if (ok) {
+            m_messageModel->setStatus(convId, localId, QStringLiteral("sent"));
+            const QString serverId = idOf(data.toObject().value("msgId"));
+            if (!serverId.isEmpty()) m_messageModel->confirmMessage(convId, localId, serverId);
+        } else {
+            m_messageModel->setStatus(convId, localId, QStringLiteral("failed"));
+            failNotice("Không gửi được sticker: ", "Couldn't send the sticker: ", error, code);
+        }
+    };
+    if (AiStickers::isAiSticker(sticker)) {
+        m_apiClient->session()->sendAiSticker(convId, isGroup, sticker, done, cliMsgId, ttl);
+        return;
+    }
+    m_apiClient->session()->sendSticker(convId, isGroup, sticker.value(QStringLiteral("id")).toLongLong(),
+                                        sticker.value(QStringLiteral("cateId")).toLongLong(),
+                                        sticker.value(QStringLiteral("type")).toInt(), done, cliMsgId, ttl);
 }
 
 QString ZaloClient::stickerThumb(const QString& stickerId) const {
@@ -358,15 +387,22 @@ void ZaloClient::openForwardAlbum(const QString& msgId, const QString& previewTe
 
 void ZaloClient::sendForwardRequest(const QString& target, const Platform::ForwardRequest& request) {
     if (request.mode == QLatin1String("card")) sendContactCard(target, request.cardUid, QString());
-    else if (request.mode == QLatin1String("qrImage")) sendFileToConversation(target, request.filePath);
+    else if (!request.filePath.isEmpty()) sendFileToConversation(target, request.filePath);
     else if (request.mode == QLatin1String("messages")) forwardMessageIdsTo(target, request.sourceMsgIds);
     else if (request.mode == QLatin1String("share")) shareMessage(target, request.sourceMsgId);
     else forwardMessage(target, request.sourceMsgId);
 }
 
+bool ZaloClient::canSendFiles() {
+    if (!m_isLoggedIn) emit notice(L("Đang ngoại tuyến nên chưa gửi được tệp. Hãy gửi lại khi đã kết nối.",
+                                     "You're offline, so the file wasn't sent. Try again when you're connected."));
+    return m_isLoggedIn;
+}
+
 void ZaloClient::sendForwardToMany(const QStringList& targets) {
     if (targets.isEmpty()) return;
     const Platform::ForwardRequest request = m_ui->forwardRequest();
+    if (!request.filePath.isEmpty() && !canSendFiles()) return;
     m_ui->closeForwardModal();
     auto queue = std::make_shared<QStringList>(targets);
     auto step = std::make_shared<std::function<void()>>();
@@ -750,24 +786,6 @@ void ZaloClient::showFriendRequestNotification(const QString& uid, const QString
     }
 
     emit friendRequestArrived(uid, displaySender, hide ? QString() : avatar, displayMsg);
-}
-
-void ZaloClient::showKeepInTouchNotification(const QStringList& uids) {
-    if (!m_isLoggedIn || !m_notifications || uids.isEmpty()) return;
-    const bool hide = m_settings->antiPeeking() || (m_appLock && m_appLock->locked());
-    const bool alone = uids.size() == 1;
-    constexpr int kNamed = 3;
-    QStringList names;
-    for (const QString& uid : uids.first(qMin<qsizetype>(kNamed, uids.size()))) names.append(displayNameOf(uid));
-    QString people = names.join(QStringLiteral(", "));
-    if (uids.size() > kNamed) people += L(" và %1 người nữa", " and %1 more").arg(uids.size() - kNamed);
-
-    Platform::DesktopNotifications::Request request;
-    request.title = L("Đến lúc hỏi thăm", "Time to keep in touch");
-    request.body = hide ? L("Bạn có lời nhắc hỏi thăm bạn bè", "You have a reminder to say hello to a friend") : people;
-    request.actions = {{QStringLiteral("default"), alone ? L("Nhắn tin", "Chat") : L("Xem", "View")}};
-    if (alone) request.actions.append({QStringLiteral("later"), L("Để lần sau", "Next time")});
-    m_notifications->show(QStringLiteral("keep_in_touch:") + (alone ? uids.first() : QString()), request);
 }
 
 void ZaloClient::openFriendRequests() {

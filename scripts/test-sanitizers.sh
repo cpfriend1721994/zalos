@@ -10,12 +10,12 @@ case "${MODE}" in
     address)
         SANITIZE="address;undefined"
         BUILD_DIR="build-asan"
-        SUITES="test_crypto test_models test_protocol test_errors test_sync_v2 test_qr_encoder test_fuzz test_spec test_qr_login test_mpris_bus test_e2e"
+        SUITES="test_crypto test_models test_protocol test_errors test_sync_v2 test_qr_encoder test_fuzz test_spec test_qr_login test_mpris_bus test_shortcut_bus test_e2e"
         ;;
     thread)
         SANITIZE="thread"
         BUILD_DIR="build-tsan"
-        SUITES="test_qr_login test_mpris_bus test_e2e test_fuzz"
+        SUITES="test_qr_login test_mpris_bus test_shortcut_bus test_e2e test_fuzz"
         ;;
     *)
         echo "usage: $0 address|thread" >&2

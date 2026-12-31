@@ -41,6 +41,7 @@
 #include "core/platform/os_runtime.h"
 #include "core/platform/qr_image_provider.h"
 #include "core/platform/render_profile.h"
+#include "core/platform/screenshot_key.h"
 #include "core/platform/screenshot_service.h"
 #include "core/platform/single_instance.h"
 #include "core/platform/storage_manager.h"
@@ -473,6 +474,7 @@ int main(int argc, char* argv[]) {
     };
     QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::restartRequested, &app, performRestart);
     zaloClient->updates()->startUpdateSchedule();
+    if (!options.diagnostic()) zaloClient->screenshotKey()->restore();
     QObject::connect(&swipeBack, &Zalos::Core::Platform::SwipeBack::swipeBack, zaloClient,
                      &Zalos::Core::Network::ZaloClient::swipeBackRequested);
     QObject::connect(&wheelZoom, &Zalos::Core::Platform::WheelZoom::zoomStep, zaloClient,

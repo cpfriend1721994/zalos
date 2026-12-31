@@ -577,7 +577,8 @@ int MessageModel::actionsFor(const MessageItem& item) {
         break;
     case MessageType::Sticker:
         actions = ActionReply | ActionMenu;
-        if (item.extra().value(QStringLiteral("sticker")).toMap().value(QStringLiteral("id")).toLongLong() > 0)
+        if (const QVariantMap sticker = item.extra().value(QStringLiteral("sticker")).toMap();
+            sticker.value(QStringLiteral("id")).toLongLong() > 0 || sticker.value(QStringLiteral("aiId")).toLongLong() > 0)
             actions |= ActionForward;
         break;
     case MessageType::Voice:
@@ -640,6 +641,7 @@ QVariantMap MessageModel::getMessageById(const QString& msgId) const {
             {"stickerId", stickerMap.value(QStringLiteral("id")).toLongLong()},
             {"stickerCateId", stickerMap.value(QStringLiteral("cateId")).toLongLong()},
             {"stickerType", stickerMap.value(QStringLiteral("type")).toInt()},
+            {"aiSticker", stickerMap.contains(QStringLiteral("aiId")) ? stickerMap : QVariantMap()},
             {"uid", ex.value(QStringLiteral("uid")).toString()},
             {"phone", ex.value(QStringLiteral("phone")).toString()}
         };

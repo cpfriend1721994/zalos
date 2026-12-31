@@ -21,6 +21,8 @@ class SidebarSearchController : public QObject {
     Q_PROPERTY(int peopleCount READ peopleCount NOTIFY countsChanged FINAL)
     Q_PROPERTY(int messageCount READ messageCount NOTIFY countsChanged FINAL)
     Q_PROPERTY(int tabHits READ tabHits NOTIFY countsChanged FINAL)
+    Q_PROPERTY(bool engaged READ engaged WRITE setEngaged NOTIFY engagedChanged FINAL)
+    Q_PROPERTY(bool recentShown READ recentShown NOTIFY recentShownChanged FINAL)
 
 public:
     explicit SidebarSearchController(QObject* parent = nullptr);
@@ -37,11 +39,20 @@ public:
     int peopleCount() const;
     int messageCount() const;
     int tabHits() const;
+    bool engaged() const { return m_engaged; }
+    void setEngaged(bool engaged);
+    bool recentShown() const { return m_recentShown; }
 
     Q_INVOKABLE void setInput(const QString& text, const QString& preedit, int cursor);
     Q_INVOKABLE void selectTab(const QString& tab);
     Q_INVOKABLE void openFirstPersonHit();
     Q_INVOKABLE void cancelPendingHit();
+    Q_INVOKABLE void openPerson(const QString& id, const QString& name, const QString& avatar, bool isGroup);
+    Q_INVOKABLE void openMessage(const QString& convId, const QString& msgId);
+    Q_INVOKABLE void noteOpened(const QString& id);
+    Q_INVOKABLE void openRecent(int row);
+    Q_INVOKABLE void removeRecent(int row);
+    Q_INVOKABLE void clearRecent();
 
 signals:
     void clientChanged();
@@ -49,11 +60,15 @@ signals:
     void tabChanged();
     void countsChanged();
     void clearRequested();
+    void engagedChanged();
+    void recentShownChanged();
+    void inputRequested(const QString& text);
 
 private:
     void applyInput();
     void refreshQuery();
     void refreshCounts();
+    void refreshRecent();
     void onPeopleCountChanged();
     void pickTab();
     void setTab(const QString& tab);
@@ -68,6 +83,8 @@ private:
     int m_listCount{0};
     bool m_tabPicked{false};
     bool m_pendingFirstHit{false};
+    bool m_engaged{false};
+    bool m_recentShown{false};
 };
 
 }

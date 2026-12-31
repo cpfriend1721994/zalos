@@ -115,8 +115,8 @@ CallStageItem {
         property alias text: stripText.text
         Layout.alignment: Qt.AlignHCenter
         Layout.maximumWidth: Math.min(420, root.width - 32)
-        Layout.preferredWidth: stripText.implicitWidth + 24
-        Layout.preferredHeight: stripText.implicitHeight + 12
+        implicitWidth: stripText.implicitWidth + 24
+        implicitHeight: stripText.implicitHeight + 12
         radius: 10
         ZText {
             id: stripText
@@ -473,6 +473,18 @@ CallStageItem {
             text: I18n.t("Người kia đang chia sẻ màn hình", "The other person is sharing their screen")
             fontSize: Theme.fontSmall
             fontWeight: Font.Medium
+        }
+
+        MessageStrip {
+            objectName: "callGroupNotice"
+            z: 5
+            anchors.horizontalCenter: stage.horizontalCenter
+            anchors.top: stage.top
+            anchors.topMargin: Theme.dp56
+            width: Math.min(implicitWidth, 420, stage.width - 32)
+            visible: !root.minimized && root.groupVideoShown && callTexts.noticeText !== ""
+            color: "#D9D93333"
+            text: callTexts.noticeText
         }
 
         Row {

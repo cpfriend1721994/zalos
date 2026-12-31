@@ -118,7 +118,8 @@ Item {
             ZText {
                 id: notJoinedText
                 visible: memberTile.memberState !== "incall"
-                text: I18n.t("Chưa vào cuộc gọi", "Not joined yet")
+                text: memberTile.memberState === "ringing" ? I18n.t("Đang đổ chuông...", "Ringing...")
+                                                           : I18n.t("Chưa vào cuộc gọi", "Not joined yet")
                 color: "#FFFFFF"
                 x: (memberTile.width - notJoinedText.width) / 2
                 y: memberTile.height / 2 + Math.min(memberTile.width, memberTile.height) * 0.3
