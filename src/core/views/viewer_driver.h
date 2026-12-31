@@ -84,6 +84,8 @@ class ViewerDriver : public QObject, public QQmlParserStatus {
     Q_PROPERTY(QString title READ title NOTIFY changed FINAL)
     Q_PROPERTY(QString subtitle READ subtitle NOTIFY changed FINAL)
     Q_PROPERTY(QString failure READ failure NOTIFY changed FINAL)
+    Q_PROPERTY(QString preview READ preview NOTIFY changed FINAL)
+    Q_PROPERTY(QString previewNotice READ previewNotice NOTIFY changed FINAL)
     Q_PROPERTY(QString saveTitle READ saveTitle NOTIFY changed FINAL)
     Q_PROPERTY(QStringList saveFilters READ saveFilters NOTIFY changed FINAL)
     Q_PROPERTY(bool reloading READ reloading NOTIFY reloadingChanged FINAL)
@@ -112,6 +114,8 @@ public:
     QString title() const;
     QString subtitle() const;
     QString failure() const;
+    QString preview() const;
+    QString previewNotice() const;
     QString saveTitle() const;
     QStringList saveFilters() const;
     bool reloading() const { return m_reloading; }

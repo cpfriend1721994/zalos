@@ -1,4 +1,5 @@
 #include "test_system_support.h"
+#include "test_settle.h"
 #include "core/network/update_controller.h"
 #include "core/network/label_manager.h"
 #include "core/network/link_opener.h"
@@ -4228,6 +4229,25 @@ private slots:
         auto* still = child("viewerStillPhoto");
         QVERIFY(still != nullptr);
         QTRY_VERIFY_WITH_TIMEOUT(still->property("paintedWidth").toReal() > 0, 3000);
+        QTRY_VERIFY_WITH_TIMEOUT(child("imageViewerRetryButton") == nullptr, 2000);
+
+        auto* preview = child("viewerPreviewPhoto");
+        auto* notice = child("viewerPreviewNotice");
+        QVERIFY(preview != nullptr && notice != nullptr);
+        QVERIFY(!preview->isVisible() && !notice->isVisible());
+        const QString gone = QUrl::fromLocalFile(dir.filePath(QStringLiteral("gone.png"))).toString();
+        const QString small = QUrl::fromLocalFile(present).toString();
+        state->show(QVariantList{QVariantMap{{QStringLiteral("url"), gone}, {QStringLiteral("thumb"), small}}, item(present)}, 0);
+        QTRY_VERIFY_WITH_TIMEOUT(preview->isVisible() && preview->property("paintedWidth").toReal() > 0, 3000);
+        QVERIFY(notice->isVisible());
+        QTRY_VERIFY_WITH_TIMEOUT(child("imageViewerRetryButton") != nullptr, 2000);
+        QCOMPARE(state->currentUrl(), gone);
+        TestSupport::waitForUiSettled(&window, 200);
+        const QRectF shownNotice = notice->mapRectToItem(viewer, QRectF(0, 0, notice->width(), notice->height()));
+        QVERIFY(shownNotice.top() > viewer->height() / 2 && shownNotice.bottom() <= viewer->height());
+        window.grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_viewer_preview.png"));
+        state->setIndex(1);
+        QTRY_VERIFY_WITH_TIMEOUT(!preview->isVisible() && !notice->isVisible(), 3000);
         QTRY_VERIFY_WITH_TIMEOUT(child("imageViewerRetryButton") == nullptr, 2000);
 
         QVERIFY(child("imageViewerMultiFlick") == nullptr);

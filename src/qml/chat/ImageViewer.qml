@@ -99,8 +99,10 @@ Rectangle {
             height: stage.height
             readonly property string animSourceText: TextUtils.urlText(animPhoto.source)
             readonly property bool animReady: animSourceText !== "" && animPhoto.status === Image.Ready
-            readonly property real paintedWidth: animReady ? animPhoto.paintedWidth : stillPhoto.paintedWidth
-            readonly property real paintedHeight: animReady ? animPhoto.paintedHeight : stillPhoto.paintedHeight
+            readonly property real paintedWidth: animReady ? animPhoto.paintedWidth
+                                              : previewPhoto.shown ? previewPhoto.paintedWidth : stillPhoto.paintedWidth
+            readonly property real paintedHeight: animReady ? animPhoto.paintedHeight
+                                               : previewPhoto.shown ? previewPhoto.paintedHeight : stillPhoto.paintedHeight
             readonly property int status: animReady ? Image.Ready
                                           : (animSourceText !== "" && animPhoto.status === Image.Loading) ? Image.Loading
                                           : stillPhoto.status
@@ -124,6 +126,23 @@ Rectangle {
                 mipmap: true
                 sourceSize.width: root.screenshotMode ? 2048 : (root.fullResDecode ? 0 : root.decodeSide)
                 sourceSize.height: root.screenshotMode ? 2048 : (root.fullResDecode ? 0 : root.decodeSide)
+            }
+
+            Image {
+                id: previewPhoto
+                objectName: "viewerPreviewPhoto"
+                readonly property bool shown: previewPhoto.status === Image.Ready
+                anchors.fill: photo
+                autoTransform: true
+                visible: previewPhoto.shown
+                source: photo.status === Image.Error ? TextUtils.mediaSourceUrl(viewer.preview) : ""
+                asynchronous: true
+                cache: false
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                mipmap: true
+                sourceSize.width: root.decodeSide
+                sourceSize.height: root.decodeSide
             }
 
             AnimatedImage {
@@ -237,14 +256,24 @@ Rectangle {
             visible: (!root.isVideo && photo.status === Image.Loading) || (root.isVideo && viewer.video.loading)
             running: visible && (Window.window ? (Window.window.visible && Window.window.visibility !== Window.Minimized) : true)
         }
+        Rectangle {
+            objectName: "viewerPreviewNotice"
+            visible: previewPhoto.shown
+            anchors.fill: failureNotice
+            anchors.margins: -Theme.dp10
+            radius: Theme.radiusLarge
+            color: "#A6000000"
+        }
         Loader {
-            anchors.centerIn: parent
+            id: failureNotice
+            anchors.horizontalCenter: stage.horizontalCenter
+            y: previewPhoto.shown ? stage.height - failureNotice.height - Theme.dp16 : (stage.height - failureNotice.height) / 2
             active: (!root.isVideo && photo.status === Image.Error) || (root.isVideo && viewer.video.failed)
             sourceComponent: ColumnLayout {
                 spacing: 10
                 ZText {
                     Layout.alignment: Qt.AlignHCenter
-                    text: viewer.failure
+                    text: previewPhoto.shown ? viewer.previewNotice : viewer.failure
                     color: "#CFD3D8"
                     font.pixelSize: Theme.fontBodyLarge
                 }

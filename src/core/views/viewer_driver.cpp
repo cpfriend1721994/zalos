@@ -177,7 +177,8 @@ void ViewerDriver::connectSource() {
     m_annotating = m_source->annotating();
     for (const auto signal : {&State::countChanged, &State::selectedIndexesChanged, &State::currentIsVideoChanged,
                               &State::currentIsAnimatedChanged, &State::currentSenderNameChanged,
-                              &State::currentIsMineChanged, &State::currentTsChanged, &State::angleChanged}) {
+                              &State::currentIsMineChanged, &State::currentTsChanged, &State::angleChanged,
+                              &State::itemsChanged, &State::indexChanged}) {
         connect(m_source, signal, this, &ViewerDriver::changed);
     }
     connect(m_source, &State::annotatingChanged, this, &ViewerDriver::syncAnnotating);
@@ -259,6 +260,16 @@ QString ViewerDriver::failure() const {
     return m_client && m_client->multimediaAvailable()
         ? L("Không phát được video trực tiếp trong ứng dụng", "Couldn't play the video in-app")
         : L("Máy này chưa phát được video", "Video playback isn't available on this computer");
+}
+
+QString ViewerDriver::preview() const {
+    if (m_screenshotMode || !m_source || isVideo()) return {};
+    const ImageViewerEntry* entry = m_source->entries()->at(m_source->index());
+    return entry && entry->thumb() != entry->url() ? entry->thumb() : QString();
+}
+
+QString ViewerDriver::previewNotice() const {
+    return L("Không tải được ảnh gốc, đang hiện bản xem trước", "Couldn't load the original, showing the preview");
 }
 
 QString ViewerDriver::saveTitle() const {
