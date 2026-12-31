@@ -28,9 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Uses Less Memory:** Zalos now keeps fewer profile pictures ready in memory, limits the member lists it keeps by the number of people instead of the number of groups, stores sticker details in a smaller form, closes unused image connections after a minute, and gives back memory that is only needed while starting. Pictures you scroll far back to may take a moment longer to appear.
 - **Lighter Chats:** messages, the file, voice, call and contact cards, reactions, and the reply, typing and unread bars are now drawn directly instead of being put together from many small parts, so an open chat needs a little less memory.
-- **Lighter Menus and Settings:** right-click menus, "…" menus and the simple switches in the settings now build only the rows they show. Drop-down lists, emoji, pinned messages, mutual groups and poll voters now reuse their rows while you scroll.
+- **Lighter Menus and Settings:** right-click menus, "…" menus, the settings pages and the business tools now build only the rows they show. Chips, tabs and small buttons are drawn directly, like the messages. Drop-down lists, emoji, pinned messages, mutual groups and poll voters now reuse their rows while you scroll.
 - **Less Memory for Message Text and Pictures:** message backgrounds share their rounded corners, messages with links or mentions are laid out in a simpler way, and profile pictures no longer keep a second copy after they are painted.
-- **Smaller App:** the AppImage is about 3% smaller than 1.8.2, and Zalos takes about 6 MB less memory right after it opens.
+- **Smaller App:** the AppImage is about 4% smaller than 1.8.2, and Zalos takes about 6 MB less memory right after it opens.
 
 ### Fixed
 
