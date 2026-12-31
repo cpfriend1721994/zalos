@@ -11,12 +11,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Today in Contacts:** Contacts now opens on a new "Hôm nay" page. It shows birthdays today and in the next 7 days, your close friends, friends who are active now, and people you used to chat with a lot but haven't for two months. Clicking someone whose birthday is today opens the chat with a wish already typed and birthday stickers ready; nothing is sent until you send it.
-- **Close Friends:** press the star next to a friend in Contacts, or on their profile, to add them to "Bạn thân". Zalos also suggests a few people you chat with most.
-- **Private Notes:** write down things to remember about a friend on their profile, such as a shirt size or their kids' names. Searching finds friends by their notes too.
-- **Keep-in-Touch Reminders:** on a friend's profile, "Nhắc hỏi thăm" reminds you when the two of you haven't chatted for a week, 2 weeks, a month or 3 months. The reminder shows on "Hôm nay" and as a desktop notification, and starts over whenever you chat.
-- **You and This Person:** a friend's profile now shows how many messages you have exchanged and since when, the days left until their birthday, the number of shared groups and your latest shared pictures. Messages are counted from what is saved on this computer.
-- **Only for You:** close friends, notes and reminders stay on this computer, are kept separately for each account and are included in backups. The other person can't see them.
+- **Today in Contacts:** Contacts now opens on a new "Hôm nay" page. It shows birthdays today and in the next 7 days, and people you used to chat with a lot but haven't for two months. Clicking someone whose birthday is today opens the chat with a wish already typed and birthday stickers ready; nothing is sent until you send it.
+- **Since When You've Been Chatting:** a profile now has a "Nhắn từ" line under the birthday, with the month of your first message and the number of messages, counted from what is saved on this computer.
+- **Recall Several Messages at Once:** select your own messages and press "Thu hồi" in the bar at the bottom to take back up to 50 of them for everyone, like in Zalo on the computer. The button is available when every selected message can still be recalled.
+- **Send and Receive Folders:** drop a folder on a chat, or press "…" → "Gửi thư mục", to send it in one message like Zalo on the computer, up to 800 MB. A folder someone sends you shows its name and number of files; click it and Zalos saves it next to your downloads and opens it, without replacing anything already there. Folders with unsafe contents are not unpacked.
+- **Add People to a Group Call:** while hosting a group call, press the new "Thêm người" button to invite more members of the group. The list leaves out people who are already in the call or being called, and Zalos tells you when someone declines, is busy or doesn't answer.
+- **Recent Searches:** click the empty search box to see the people, groups and keywords you last opened from search. Remove one or clear them all. They stay on this computer, and hidden chats never show up there.
+- **See a Sticker's Pack:** right-click a sticker in a chat and choose "Xem bộ sticker" to open the pack it belongs to. You can send its stickers, or add the pack to yours or remove it.
+- **Zalo AI Stickers:** if your account has AI stickers, they appear as their own section in the sticker panel. AI stickers you receive now look like stickers instead of photos.
+- **Take a Screenshot From Any App:** Settings → "Chung" → "Phím chụp màn hình ở mọi ứng dụng" lets the screenshot shortcut work while you are using another app or Zalos is hidden in the tray. Your desktop asks which keys to use. The switch only appears on desktops that support it, such as recent KDE Plasma and GNOME.
+- **Remove a Friend Suggestion:** press "×" next to someone in "Gợi ý kết bạn" and they leave the list right away.
 - **Record as Text:** while recording from "…" → "Ghi âm", you can now choose between "Gửi bản ghi âm" and "Gửi dạng văn bản", like in Zalo on the phone. With text, press "Xong" and Zalo turns what you said into text and puts it in the message box, so you can check it before sending. Zalos remembers your choice, and you can switch while you speak. Enter finishes a recording and Esc cancels it. The choice appears only when Zalo offers speech to text for your account; the recording is then sent to Zalo to be converted, but not to the person you are chatting with.
 - **Use Your Desktop's Accent Color:** Settings → "Giao diện" → "Màu nhấn" has a new "Lấy màu hệ thống" button on the right. It takes the accent color your desktop uses now and sets it as your custom color.
 - **Emoji, Stickers and GIFs as Three Buttons:** Settings → "Trò chuyện" → "Biểu tượng, sticker, GIF", right below "Công cụ soạn tin", chooses between one button for all three, as before, and a separate button for each next to the message box.
@@ -25,10 +29,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Settings Window Fits Its Content:** the settings window is now exactly as tall as its longest page, "Trò chuyện", and follows the interface scale, so no page needs scrolling unless the Zalos window is too small.
+- **Profiles Without Scrolling:** a profile always fits in the window. When the window is low, the cover photo gets shorter and fewer shared groups are listed first.
 - **Clearer Icons:** seven icons that were drawn badly now look right, such as "Xóa khỏi nhóm", "Thêm vào nhóm", muted chats and the color palette. "Gỡ quyền phó nhóm" has its own icon, so it no longer looks like "Xóa khỏi nhóm" in the same menu, and the OpenStreetMap icon is easier to recognize at small sizes.
 - **Calmer "Latest Messages" Button:** pointing at the round button that takes you back to the newest message now only makes it brighter; it no longer grows.
 - **Full Names in "Who Reacted":** the list of people who reacted to a message now gets wider to fit the longest name instead of cutting it short. Names, emojis and buttons in it are now the same size as the text in the chat.
 - **Typed Smileys Match Zalo PC:** `:)))`, `=)))`, `=))`, `;)`, `<3`, `:/`, `:-)`, `:-(`, `:-D`, `:-P` and `:-/` now stay as you typed them, because Zalo on the computer doesn't turn them into pictures. Zalo's own codes such as `:)`, `:))`, `:D`, `:v` and `/-heart`, and everything in the emoji picker, still show as pictures (#113).
+- **Screenshots Ask Who to Send To:** pressing "Gửi" on a screenshot when no chat is open now lets you choose the chat instead of picking one for you.
+- **Resend Stickers:** a sticker that failed to send now has "Gửi lại".
 
 ### Optimized
 
@@ -49,6 +56,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Drafts Keep Their Formatting:** bold, colors, sizes and lists in an unsent message are still there when you come back to the chat or restart Zalos.
 - **No More Flicker on New KDE Versions:** after Zalos came back from the tray or was left alone for a minute, the window could keep jumping between old and new pictures until you moved it to another monitor or resized it. Zalos no longer clears picture memory that the desktop is still reading.
 - **Map Preview No Longer Loads Forever:** some networks block the OpenStreetMap server that the map picture of a shared location comes from, and the card kept spinning. Zalos now uses the German OpenStreetMap server when the first one can't be used. If neither works, the card says so and tries again when the connection comes back.
+- **Sticker Packs Stay in Your List:** adding or removing a sticker pack before your list had loaded could replace the list saved in your account. Zalos now waits for it.
+- **Friend Suggestions Without Duplicates:** people who already sent you a friend request no longer show up as suggestions too, and the reason for a suggestion is shown again.
+- **Profile Pictures Follow the Interface Scale:** after changing the interface scale, profile pictures made of initials stayed at the old size until Zalos was restarted.
+- **Group Call Screen Keeps Up:** the group call screen could show the previous list of people until the next change in the call.
+- **"Last Seen" Stays Current:** the "Truy cập … trước" line above an open chat was only looked up when you opened the chat. Zalos now checks it again about every 45 seconds while the window is visible.
 
 ## [1.8.2] - 2026-12-30
 
