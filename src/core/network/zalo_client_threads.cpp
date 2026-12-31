@@ -11,6 +11,7 @@
 #include "platform/desktop_notifications.h"
 #include "platform/notification_icon.h"
 #include "zalo_client_internal.h"
+#include "friend_book.h"
 #include "friend_requests.h"
 #include "app_preferences.h"
 #include "base/background_job.h"
