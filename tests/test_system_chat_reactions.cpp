@@ -142,13 +142,19 @@ Window {
             TestSupport::waitForUiSettled(window, 200);
             auto* list = menu->property("contentItem").value<QQuickItem*>()->findChild<QQuickItem*>(QStringLiteral("reactionPeopleList"));
             QVERIFY(list != nullptr);
+            const int chatPx = Zalos::Core::Paint::ScenePaint::fontPx(14, 11);
+            const QQuickItem* tab = findVisible(window->contentItem(), QStringLiteral("reactionTab"));
+            QVERIFY(tab != nullptr);
+            QCOMPARE(tab->property("fontPx").toInt(), chatPx);
             int seen = 0;
             for (QQuickItem* row : list->property("contentItem").value<QQuickItem*>()->childItems()) {
                 const QString title = row->property("title").toString();
                 if (title.isEmpty() || !row->isVisible()) continue;
                 ++seen;
                 namespace Paint = Zalos::Core::Paint;
-                const Paint::ScenePaint::TextLine text(title, Paint::ScenePaint::uiFont(Paint::ScenePaint::fontPx(13, 10)));
+                QCOMPARE(row->property("titlePixelSize").toInt(), chatPx);
+                QCOMPARE(row->property("notePixelSize").toInt(), chatPx);
+                const Paint::ScenePaint::TextLine text(title, Paint::ScenePaint::uiFont(chatPx));
                 const Paint::ScenePaint::TextLine note(row->property("note").toString(),
                                                        Paint::ScenePaint::uiFont(row->property("notePixelSize").toInt()));
                 const double trailing = row->property("trailingWidth").toDouble();

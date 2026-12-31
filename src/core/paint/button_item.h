@@ -134,6 +134,7 @@ class ButtonItem : public PressableItem {
     Q_PROPERTY(QString variant READ variant WRITE setVariant NOTIFY variantChanged FINAL)
     Q_PROPERTY(QString iconName READ iconName WRITE setIconName NOTIFY iconNameChanged FINAL)
     Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged FINAL)
+    Q_PROPERTY(int fontPx READ fontPx WRITE setFontPx NOTIFY fontPxChanged FINAL)
 
 public:
     struct Colors {
@@ -156,12 +157,15 @@ public:
     void setIconName(const QString& name) { assign(m_iconName, name, &ButtonItem::iconNameChanged); }
     bool active() const { return m_active; }
     void setActive(bool active) { assign(m_active, active, &ButtonItem::activeChanged); }
+    int fontPx() const { return m_fontPx; }
+    void setFontPx(int px) { assign(m_fontPx, px, &ButtonItem::fontPxChanged); }
 
 signals:
     void textChanged();
     void variantChanged();
     void iconNameChanged();
     void activeChanged();
+    void fontPxChanged();
 
 protected:
     void measure() override;
@@ -183,6 +187,7 @@ private:
     QString m_variant{QStringLiteral("primary")};
     QString m_iconName;
     Tween m_tint;
+    int m_fontPx{0};
     bool m_active{false};
 };
 

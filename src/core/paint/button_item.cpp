@@ -185,9 +185,10 @@ void ButtonItem::setVariant(const QString& variant) {
 }
 
 QFont ButtonItem::labelFont() const {
-    if (isChip()) return ScenePaint::uiFont(ScenePaint::fontPx(12, 9), m_active ? QFont::DemiBold : QFont::Normal);
-    if (isOverlay() && !isFlatOverlay()) return ScenePaint::uiFont(ScenePaint::fontPx(12, 9), QFont::Medium);
-    return ScenePaint::uiFont(ScenePaint::fontPx(13, 10));
+    const bool small = isChip() || (isOverlay() && !isFlatOverlay());
+    const int px = m_fontPx > 0 ? m_fontPx : small ? ScenePaint::fontPx(12, 9) : ScenePaint::fontPx(13, 10);
+    if (isChip()) return ScenePaint::uiFont(px, m_active ? QFont::DemiBold : QFont::Normal);
+    return ScenePaint::uiFont(px, small ? QFont::Medium : QFont::Normal);
 }
 
 ButtonItem::Colors ButtonItem::colors() const {
