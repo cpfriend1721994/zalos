@@ -625,9 +625,14 @@ Rectangle {
 
         BarSlot {
             active: selection.selectionMode
-            Layout.preferredHeight: Theme.dp56
+            Layout.preferredHeight: Theme.dp44
+            Layout.leftMargin: Theme.dp10
+            Layout.rightMargin: Theme.dp10
+            Layout.topMargin: Theme.dp6
+            Layout.bottomMargin: Theme.dp8
             sourceComponent: ChatSelectionBar {
                 selectedCount: selection.count
+                limit: selection.limit
                 offersRecall: selection.offersRecall
                 canRecall: selection.canRecall
                 onExitRequested: selection.exit()

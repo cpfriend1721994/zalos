@@ -9,6 +9,7 @@
 #include "core/platform/qr_image_provider.h"
 #include "core/network/link_opener.h"
 #include "core/network/message_removal.h"
+#include "core/paint/avatar_item.h"
 #include "core/paint/message_row_item.h"
 #include "core/network/poll_board.h"
 #include <QClipboard>
@@ -2185,6 +2186,221 @@ Window {
         QVERIFY(client.messageModel()->message(peer, QStringLiteral("9803")).isRecalled);
         QVERIFY(!client.messageModel()->message(peer, QStringLiteral("9802")).isRecalled);
         QCOMPARE(api.count(undoPath), 1);
+    }
+
+    void testMessageSelectionBarAndMessageHighlight() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("[Bb]inding loop|TypeError|ReferenceError")));
+        const QString owner = QStringLiteral("u-hl-owner");
+        const QString peer = QStringLiteral("u-hl-peer");
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setThemeMode(ThemeManager::ZaloLight);
+        themeMgr.setDarkMode(false);
+        const QString prevLang = client.appLanguage();
+        const auto restoreLang = qScopeGuard([&] { client.setAppLanguage(prevLang); });
+        client.setAppLanguage(QStringLiteral("vi"));
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(owner);
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const auto message = [&](const char* id, const QString& from, int age, const char* text) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", from},
+                               {"idTo", from == QLatin1String("0") ? peer : QStringLiteral("0")}, {"msgType", "webchat"},
+                               {"content", text}, {"ts", QString::number(now - age)}};
+        };
+        client.selectConversation(peer, QStringLiteral("Fixture Highlight"), QString());
+        emit client.apiClient()->session()->messagesReceived(
+            QJsonArray{message("9901", peer, 1500000, "Fixture peer message"),
+                       message("9902", QStringLiteral("0"), 1000000, "Fixture own message"),
+                       message("9903", peer, 500000, "Fixture unselected peer")}, false, true);
+
+        QQmlApplicationEngine engine;
+        auto* window = openMainWindow(engine, QSize(1100, 720));
+        QVERIFY(window != nullptr);
+        TestSupport::waitForUiSettled(window, 600);
+        auto* list = window->findChild<QQuickItem*>(QStringLiteral("messageList"));
+        QVERIFY(list != nullptr);
+        const auto rowOf = [&](const QString& id) -> Zalos::Core::Paint::MessageRowItem* {
+            for (QQuickItem* child : list->property("contentItem").value<QQuickItem*>()->childItems()) {
+                if (child->property("msgId").toString() == id)
+                    return qobject_cast<Zalos::Core::Paint::MessageRowItem*>(child);
+            }
+            return nullptr;
+        };
+        const auto press = [&](const QString& id, Qt::KeyboardModifiers modifiers) {
+            auto* row = rowOf(id);
+            QVERIFY(row != nullptr);
+            QTest::mouseClick(window, Qt::LeftButton, modifiers, row->mapToScene(QPointF(row->width() / 2, 20)).toPoint());
+        };
+        const auto countLabel = [&]() { return findVisible(window->contentItem(), QStringLiteral("messageSelectionCount")); };
+        const auto cancelButton = [&]() { return findVisible(window->contentItem(), QStringLiteral("selectionCancelButton")); };
+
+        auto* initialPeerRow = rowOf(QStringLiteral("9901"));
+        QVERIFY(initialPeerRow != nullptr);
+        const qreal plainBubbleLeft = initialPeerRow->layoutParts().bubble.left();
+
+        press(QStringLiteral("9901"), Qt::ControlModifier);
+        QTRY_VERIFY(countLabel() != nullptr);
+        QCOMPARE(countLabel()->property("text").toString(), QString::fromUtf8("Đã chọn 1/100"));
+        press(QStringLiteral("9901"), Qt::NoModifier);
+        QTRY_COMPARE(countLabel()->property("text").toString(), QString::fromUtf8("Bấm vào tin nhắn để chọn"));
+        press(QStringLiteral("9901"), Qt::NoModifier);
+        press(QStringLiteral("9902"), Qt::NoModifier);
+        QTRY_COMPARE(countLabel()->property("text").toString(), QString::fromUtf8("Đã chọn 2/100"));
+
+        auto* peerRow = rowOf(QStringLiteral("9901"));
+        auto* ownRow = rowOf(QStringLiteral("9902"));
+        QVERIFY(peerRow != nullptr && ownRow != nullptr);
+        QVERIFY(peerRow->avatar() != nullptr);
+        QVERIFY2(peerRow->avatar()->x() >= 40.0, qPrintable(QString::number(peerRow->avatar()->x())));
+        QVERIFY2(peerRow->layoutParts().bubble.left() >= plainBubbleLeft + 20.0,
+                 qPrintable(QString::number(peerRow->layoutParts().bubble.left()) + " vs " + QString::number(plainBubbleLeft)));
+
+        const auto nearColor = [](const QColor& a, const QColor& b, int tol = 8) {
+            return qAbs(a.red() - b.red()) <= tol && qAbs(a.green() - b.green()) <= tol && qAbs(a.blue() - b.blue()) <= tol;
+        };
+        const auto verifyTheme = [&](bool dark, const char* shotName) {
+            themeMgr.setThemeMode(dark ? ThemeManager::ZaloDark : ThemeManager::ZaloLight);
+            themeMgr.setDarkMode(dark);
+            TestSupport::waitForUiSettled(window, 400);
+            const QImage frame = window->grabWindow();
+            QVERIFY(!frame.isNull());
+            if (qEnvironmentVariableIsSet("ZALOS_SAVE_SEL_SHOTS")) {
+                const QString dir = qEnvironmentVariable("ZALOS_BUILD_DIR", QStringLiteral("."));
+                frame.save(dir + QLatin1Char('/') + QString::fromLatin1(shotName));
+            }
+            const qreal dpr = frame.devicePixelRatio() > 0.0 ? frame.devicePixelRatio() : 1.0;
+            const auto pixelAt = [&](const QQuickItem* item, const QPointF& local) {
+                const QPointF scene = item->mapToScene(local);
+                return frame.pixelColor(qRound(scene.x() * dpr), qRound(scene.y() * dpr));
+            };
+            const QColor chatBg = themeMgr.chatBackgroundColor();
+            const QRectF peerBubble = peerRow->layoutParts().bubble;
+            const QRectF ownBubble = ownRow->layoutParts().bubble;
+            const QColor peerOutside = pixelAt(peerRow, QPointF(peerRow->width() - 40.0, peerBubble.center().y()));
+            const QColor ownOutside = pixelAt(ownRow, QPointF(ownBubble.left() - 180.0, ownBubble.center().y()));
+            QVERIFY2(nearColor(peerOutside, chatBg), qPrintable(peerOutside.name() + " vs " + chatBg.name()));
+            QVERIFY2(nearColor(ownOutside, chatBg), qPrintable(ownOutside.name() + " vs " + chatBg.name()));
+            const QColor peerInside = pixelAt(peerRow, QPointF(peerBubble.left() + 4.0, peerBubble.top() + 4.0));
+            const QColor ownInside = pixelAt(ownRow, QPointF(ownBubble.left() + 4.0, ownBubble.top() + 4.0));
+            QVERIFY2(!nearColor(peerInside, themeMgr.chatBubbleTheir(), 4),
+                     qPrintable(peerInside.name() + " vs " + themeMgr.chatBubbleTheir().name()));
+            QVERIFY2(!nearColor(ownInside, themeMgr.chatBubbleMine(), 4),
+                     qPrintable(ownInside.name() + " vs " + themeMgr.chatBubbleMine().name()));
+        };
+        verifyTheme(false, "sel_light.png");
+        verifyTheme(true, "sel_dark.png");
+
+        QVERIFY(cancelButton() != nullptr);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          cancelButton()->mapToScene(QPointF(cancelButton()->width() / 2.0, cancelButton()->height() / 2.0)).toPoint());
+        QTRY_VERIFY(countLabel() == nullptr);
+        QVERIFY(!peerRow->property("selectionMode").toBool());
+        QCOMPARE(peerRow->layoutParts().bubble.left(), plainBubbleLeft);
+        TestSupport::waitForUiSettled(window, 400);
+        const QImage afterCancel = window->grabWindow();
+        QVERIFY(!afterCancel.isNull());
+        const qreal afterDpr = afterCancel.devicePixelRatio() > 0.0 ? afterCancel.devicePixelRatio() : 1.0;
+        const auto afterPixel = [&](const QQuickItem* item, const QPointF& local) {
+            const QPointF scene = item->mapToScene(local);
+            return afterCancel.pixelColor(qRound(scene.x() * afterDpr), qRound(scene.y() * afterDpr));
+        };
+        const QColor bg = themeMgr.chatBackgroundColor();
+        const QColor peerTick = afterPixel(peerRow, QPointF(13.0, peerRow->layoutParts().bubble.center().y()));
+        const QColor ownTick = afterPixel(ownRow, QPointF(22.0, ownRow->layoutParts().bubble.center().y()));
+        QVERIFY2(nearColor(peerTick, bg), qPrintable(peerTick.name() + " vs " + bg.name()));
+        QVERIFY2(nearColor(ownTick, bg), qPrintable(ownTick.name() + " vs " + bg.name()));
+    }
+
+    void testSelectionCancelClearsTicksOnNewlyCreatedRows() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("[Bb]inding loop|TypeError|ReferenceError")));
+        const QString owner = QStringLiteral("u-nt-owner");
+        const QString peer = QStringLiteral("u-nt-peer");
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setThemeMode(ThemeManager::ZaloLight);
+        themeMgr.setDarkMode(false);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(owner);
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        QJsonArray batch;
+        for (int i = 0; i < 40; ++i) {
+            const bool mine = (i % 2) == 1;
+            const QString id = QString::number(88000 + i);
+            batch.append(QJsonObject{{"msgId", id}, {"cliMsgId", id},
+                                     {"uidFrom", mine ? QStringLiteral("0") : peer},
+                                     {"idTo", mine ? peer : QStringLiteral("0")}, {"msgType", "webchat"},
+                                     {"content", mine ? QStringLiteral("Fixture own %1").arg(i) : QStringLiteral("Fixture peer %1").arg(i)},
+                                     {"ts", QString::number(now - qint64(40 - i) * 60000)}});
+        }
+        client.selectConversation(peer, QStringLiteral("Fixture New Rows"), QString());
+        emit client.apiClient()->session()->messagesReceived(batch, false, true);
+
+        QQmlApplicationEngine engine;
+        auto* window = openMainWindow(engine, QSize(1100, 720));
+        QVERIFY(window != nullptr);
+        TestSupport::waitForUiSettled(window, 600);
+        auto* list = window->findChild<QQuickItem*>(QStringLiteral("messageList"));
+        QVERIFY(list != nullptr);
+        const auto rowOf = [&](const QString& id) -> Zalos::Core::Paint::MessageRowItem* {
+            for (QQuickItem* child : list->property("contentItem").value<QQuickItem*>()->childItems()) {
+                if (child->property("msgId").toString() == id)
+                    return qobject_cast<Zalos::Core::Paint::MessageRowItem*>(child);
+            }
+            return nullptr;
+        };
+        const auto press = [&](const QString& id, Qt::KeyboardModifiers modifiers) {
+            auto* row = rowOf(id);
+            QVERIFY(row != nullptr);
+            const QPoint pt = row->mapToScene(QPointF(row->width() / 2.0, row->layoutParts().bubble.center().y())).toPoint();
+            QTest::mouseClick(window, Qt::LeftButton, modifiers, pt);
+        };
+        const auto cancelButton = [&]() { return findVisible(window->contentItem(), QStringLiteral("selectionCancelButton")); };
+
+        QVERIFY(rowOf(QStringLiteral("88002")) == nullptr);
+        press(QStringLiteral("88039"), Qt::ControlModifier);
+        QTRY_VERIFY(cancelButton() != nullptr);
+
+        list->setProperty("contentY", list->property("originY").toDouble());
+        TestSupport::waitForUiSettled(window, 400);
+        QTRY_VERIFY(rowOf(QStringLiteral("88002")) != nullptr && rowOf(QStringLiteral("88003")) != nullptr);
+        QTRY_VERIFY(rowOf(QStringLiteral("88004")) != nullptr);
+
+        press(QStringLiteral("88002"), Qt::NoModifier);
+        press(QStringLiteral("88003"), Qt::NoModifier);
+        auto* peerRow = rowOf(QStringLiteral("88002"));
+        auto* ownRow = rowOf(QStringLiteral("88003"));
+        auto* otherPeerRow = rowOf(QStringLiteral("88004"));
+        QTRY_VERIFY(peerRow->property("selected").toBool() && ownRow->property("selected").toBool());
+        QVERIFY(!otherPeerRow->property("selected").toBool());
+        QVERIFY(peerRow->property("selectionMode").toBool());
+
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          cancelButton()->mapToScene(QPointF(cancelButton()->width() / 2.0, cancelButton()->height() / 2.0)).toPoint());
+        QTRY_VERIFY(cancelButton() == nullptr);
+        TestSupport::waitForUiSettled(window, 400);
+
+        const auto nearColor = [](const QColor& a, const QColor& b, int tol = 8) {
+            return qAbs(a.red() - b.red()) <= tol && qAbs(a.green() - b.green()) <= tol && qAbs(a.blue() - b.blue()) <= tol;
+        };
+        const QImage frame = window->grabWindow();
+        QVERIFY(!frame.isNull());
+        const qreal dpr = frame.devicePixelRatio() > 0.0 ? frame.devicePixelRatio() : 1.0;
+        const auto pixelAt = [&](const QQuickItem* item, const QPointF& local) {
+            const QPointF scene = item->mapToScene(local);
+            return frame.pixelColor(qRound(scene.x() * dpr), qRound(scene.y() * dpr));
+        };
+        const QColor bg = themeMgr.chatBackgroundColor();
+        for (auto* row : {peerRow, ownRow, otherPeerRow}) {
+            QVERIFY(!row->property("selectionMode").toBool());
+            QVERIFY(!row->property("selected").toBool());
+            const qreal probeX = row->isMine() ? 22.0 : 13.0;
+            const QColor tick = pixelAt(row, QPointF(probeX, row->layoutParts().bubble.center().y()));
+            QVERIFY2(nearColor(tick, bg), qPrintable(row->msgId() + ": " + tick.name() + " vs " + bg.name()));
+        }
+        if (peerRow->avatar()) QVERIFY2(peerRow->avatar()->x() <= 20.0, qPrintable(QString::number(peerRow->avatar()->x())));
+        if (otherPeerRow->avatar()) QVERIFY2(otherPeerRow->avatar()->x() <= 20.0, qPrintable(QString::number(otherPeerRow->avatar()->x())));
     }
 
     void testMessageRemovalForgetsTheAccountOnLogout() {

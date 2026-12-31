@@ -3,6 +3,8 @@
 #include "models/message_model.h"
 #include "network/message_removal.h"
 
+#include <utility>
+
 namespace Zalos::Core::Views {
 
 MessageSelection::MessageSelection(QObject* parent) : QObject(parent) {
@@ -27,21 +29,20 @@ bool MessageSelection::canRecall() const {
 }
 
 void MessageSelection::enter(const QString& msgId) {
-    m_set.clear();
     m_anchorId.clear();
-    if (!m_selectionMode) {
-        m_selectionMode = true;
-        emit changed();
-    }
+    const bool wasSelecting = std::exchange(m_selectionMode, true);
+    const bool hadItems = m_set.count() > 0;
+    m_set.clear();
+    if (!wasSelecting && !hadItems) emit changed();
     if (canPick(msgId)) toggle(msgId);
 }
 
 void MessageSelection::exit() {
     m_anchorId.clear();
+    const bool wasSelecting = std::exchange(m_selectionMode, false);
+    const bool hadItems = m_set.count() > 0;
     m_set.clear();
-    if (!m_selectionMode) return;
-    m_selectionMode = false;
-    emit changed();
+    if (wasSelecting && !hadItems) emit changed();
 }
 
 void MessageSelection::toggle(const QString& msgId) {

@@ -2,7 +2,6 @@
 
 #include "avatar_item.h"
 #include "scene_paint.h"
-#include "toggle_item.h"
 #include "platform/language.h"
 #include "platform/text_utils.h"
 #include "platform/theme_manager.h"
@@ -163,6 +162,7 @@ MessageRowItem::Look MessageRowItem::look() const {
     const bool mine = isMine();
     const bool groupSeen = group && !m_data.seenUids.isEmpty();
     next.authorRight = mine && (!m_scope || m_scope->ownRight);
+    next.selectionMode = selectionMode();
     next.recallText = m_data.has(Kinds::FlagRecallDelete) ? L("Tin nhắn đã bị xóa", "Message deleted")
                       : m_data.has(Kinds::FlagRecallUndo) ? L("Tin nhắn đã thu hồi", "Message recalled")
                                                           : m_data.displayText;
@@ -218,8 +218,7 @@ void MessageRowItem::sync() {
 }
 
 void MessageRowItem::syncContext() {
-    const bool selecting = std::exchange(m_selecting, selectionMode());
-    if (selecting != m_selecting || look() != m_look) {
+    if (look() != m_look) {
         sync();
         return;
     }
@@ -532,10 +531,15 @@ void MessageRowItem::prepareText() {
     else m_quote.clear();
 }
 
+qreal MessageRowItem::avatarLeft() const {
+    return selectionMode() ? ScenePaint::dp(12) + ScenePaint::dp(20) + ScenePaint::dp(8) : ScenePaint::dp(16);
+}
+
 MessageRowItem::Parts MessageRowItem::arrange() {
     Parts parts;
     const int avatarSide = ScenePaint::dp(kAvatarSize);
-    const qreal columnLeft = ScenePaint::dp(16) + avatarSide + kColumnSpacing;
+    const qreal left = avatarLeft();
+    const qreal columnLeft = left + avatarSide + kColumnSpacing;
     const qreal columnRight = width() - kMineMargin;
     const auto place = [&](qreal partWidth) { return m_look.authorRight ? columnRight - partWidth : columnLeft; };
 
@@ -559,7 +563,7 @@ MessageRowItem::Parts MessageRowItem::arrange() {
     }
 
     const qreal top = y;
-    if (!m_look.authorRight && m_data.firstInGroup) parts.avatar = QRectF(ScenePaint::dp(16), top, avatarSide, avatarSide);
+    if (!m_look.authorRight && m_data.firstInGroup) parts.avatar = QRectF(left, top, avatarSide, avatarSide);
     const qreal headHeight = hostedSize(HeadPart).height();
     y += headHeight;
     qreal senderHeight = 0.0;
@@ -625,7 +629,7 @@ void MessageRowItem::arrangeBubble(Parts& parts, qreal top) {
     }
     const qreal bubbleWidth = isPhoto() ? parts.media.width() : qRound(qMin(inner + spareX, bubbleCap));
     inner = qMax<qreal>(0.0, bubbleWidth - spareX);
-    const qreal bubbleLeft = m_look.authorRight ? width() - kMineMargin - bubbleWidth : ScenePaint::dp(16) + ScenePaint::dp(kAvatarSize) + kColumnSpacing;
+    const qreal bubbleLeft = m_look.authorRight ? width() - kMineMargin - bubbleWidth : avatarLeft() + ScenePaint::dp(kAvatarSize) + kColumnSpacing;
     const qreal left = bubbleLeft + padX;
 
     const qreal first = top + padY;
@@ -851,11 +855,26 @@ void MessageRowItem::paintContent(QSGNode* parent, qreal dpr) const {
     }
     const bool jumbo = m_data.jumboEmojiSize > 0;
     const bool clear = jumbo || bareBody();
+    const bool picked = selectionMode() && m_selected;
+    const QColor highlight = theme->focusRingColor();
+    const qreal corner = ScenePaint::dp(8);
+    const qreal contentCorner = bareBody() ? ScenePaint::dp(16) : corner;
+    if (picked && !m_parts.content.isEmpty()) {
+        QColor glow = highlight;
+        glow.setAlphaF(theme->isDarkMode() ? 0.24f : 0.16f);
+        const qreal halo = ScenePaint::dp(4);
+        ScenePaint::addBox(parent, window(), m_parts.content.adjusted(-halo, -halo, halo, halo),
+                           {.fill = glow, .radius = contentCorner + halo, .sliceSmall = true}, dpr);
+        const qreal ring = 2.0;
+        ScenePaint::addBox(parent, window(), m_parts.content.adjusted(-ring, -ring, ring, ring),
+                           {.fill = Qt::transparent, .radius = contentCorner + ring, .border = highlight, .borderWidth = ring, .sliceSmall = true}, dpr);
+    }
     if (!bubbleHidden() && (!clear || m_look.searchHit)) {
-        const QColor fill = clear ? QColor(Qt::transparent) : (m_data.isMine ? theme->chatBubbleMine() : theme->chatBubbleTheir());
+        QColor fill = clear ? QColor(Qt::transparent) : (m_data.isMine ? theme->chatBubbleMine() : theme->chatBubbleTheir());
+        if (picked && !clear) fill = ScenePaint::blend(fill, highlight, theme->isDarkMode() ? 0.22 : 0.16);
         ScenePaint::addBox(parent, window(), m_parts.bubble,
-                           {.fill = fill, .radius = qreal(ScenePaint::dp(8)), .border = theme->accentColor(),
-                            .borderWidth = m_look.searchHit ? 2.0 : 0.0, .squareTop = isPhoto(), .sliceSmall = true}, dpr);
+                           {.fill = fill, .radius = corner, .border = theme->accentColor(),
+                            .borderWidth = (m_look.searchHit && !picked) ? 2.0 : 0.0, .squareTop = isPhoto(), .sliceSmall = true}, dpr);
     }
     if (!m_parts.quote.isEmpty()) {
         const QRectF& card = m_parts.quote;
@@ -884,16 +903,21 @@ void MessageRowItem::paintReplyHint(QSGNode* parent, qreal dpr) const {
 
 void MessageRowItem::paintSelectionOverlay(QSGNode* parent, qreal dpr) const {
     const auto* theme = ThemeManager::s_instance;
-    if (!theme) return;
-    if (selectionMode() && m_selected) {
-        ScenePaint::addBox(parent, window(), boundingRect(), {.fill = theme->selectedColor()}, dpr);
-    }
-    if (selectionMode() && selectable()) {
-        const int side = ScenePaint::dp(18);
-        const qreal y = !m_parts.bubble.isEmpty() ? m_parts.bubble.center().y() - side / 2.0 : qRound((height() - side) / 2.0);
-        ToggleItem::paintCheck(parent, window(), QRectF(ScenePaint::dp(6), y, side, side),
-                               {.checked = m_selected, .enabled = true, .round = true}, dpr);
-    }
+    if (!theme || !selectionMode() || !selectable()) return;
+    const int side = ScenePaint::dp(20);
+    const QRectF target = !m_parts.content.isEmpty() ? m_parts.content : m_parts.plain;
+    const qreal y = !target.isEmpty() ? target.center().y() - side / 2.0 : qRound((height() - side) / 2.0);
+    const QRectF mark(ScenePaint::dp(12), y, side, side);
+    const QColor accent = theme->accentColor();
+    ScenePaint::addBox(parent, window(), mark,
+                       {.fill = m_selected ? accent : theme->surfaceColor(),
+                        .radius = mark.width() / 2.0,
+                        .border = m_selected ? accent : theme->borderColor(),
+                        .borderWidth = 1.0}, dpr);
+    if (!m_selected) return;
+    const qreal checkSide = ScenePaint::dp(13);
+    ScenePaint::addIcon(parent, window(), QStringLiteral("check"), Qt::white,
+                        QRectF(ScenePaint::centered(mark, QSizeF(checkSide, checkSide)), QSizeF(checkSide, checkSide)), dpr);
 }
 
 QSGNode* MessageRowItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) {

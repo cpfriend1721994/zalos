@@ -163,6 +163,7 @@ public:
         bool authorRight{false};
         bool searchHit{false};
         bool flashing{false};
+        bool selectionMode{false};
         bool resendShown{false};
         bool cancelShown{false};
         bool footerHosted{false};
@@ -400,6 +401,7 @@ private:
     void widenHosted();
     void placeHosted();
     bool drawsText() const { return textShown() && !longBody(); }
+    qreal avatarLeft() const;
     void prepareText();
     Parts arrange();
     void arrangeBubble(Parts& parts, qreal top);
@@ -435,7 +437,6 @@ private:
     bool m_quickReactBarOpen{false};
     bool m_inViewport{true};
     bool m_reactionShown{false};
-    bool m_selecting{false};
     QPointer<QQuickItem> m_selectedBody;
     bool m_dimmed{false};
     bool m_settling{false};

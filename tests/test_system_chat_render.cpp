@@ -1474,6 +1474,39 @@ private slots:
         stale = staleAfter("scroll");
         QVERIFY2(stale.isEmpty(), qPrintable(stale));
 
+        const auto visibleRows = [&]() {
+            QList<QQuickItem*> rows;
+            const QRectF view(list->mapToScene(QPointF(0, 0)), list->size());
+            for (QQuickItem* child : list->property("contentItem").value<QQuickItem*>()->childItems()) {
+                if (child->property("msgId").toString().isEmpty() || !child->isVisible()) continue;
+                const QRectF box = child->mapRectToScene(child->boundingRect());
+                if (box.top() >= view.top() + 40.0 && box.bottom() <= view.bottom() - 40.0) rows.append(child);
+            }
+            return rows;
+        };
+        QQuickItem* peerPick = nullptr;
+        QQuickItem* ownPick = nullptr;
+        for (QQuickItem* row : visibleRows()) {
+            if (!peerPick && !row->property("isMine").toBool()) peerPick = row;
+            else if (!ownPick && row->property("isMine").toBool()) ownPick = row;
+        }
+        QVERIFY(peerPick != nullptr && ownPick != nullptr);
+        const auto clickRow = [window](QQuickItem* row, Qt::KeyboardModifiers mods) {
+            const QPoint pt = row->mapToScene(QPointF(row->width() / 2.0, qMin(20.0, row->height() / 2.0))).toPoint();
+            QTest::mouseClick(window, Qt::LeftButton, mods, pt);
+        };
+        clickRow(peerPick, Qt::ControlModifier);
+        QTRY_VERIFY_WITH_TIMEOUT(findVisible(window->contentItem(), QStringLiteral("selectionCancelButton")) != nullptr, 5000);
+        clickRow(ownPick, Qt::NoModifier);
+        window->grabWindow();
+        QQuickItem* cancelBtn = findVisible(window->contentItem(), QStringLiteral("selectionCancelButton"));
+        QVERIFY(cancelBtn != nullptr);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          cancelBtn->mapToScene(QPointF(cancelBtn->width() / 2.0, cancelBtn->height() / 2.0)).toPoint());
+        QTest::mouseMove(window, QPoint(640, 30));
+        stale = staleAfter("selection_cancel");
+        QVERIFY2(stale.isEmpty(), qPrintable(stale));
+
         client.openSettings(QStringLiteral("general"));
         QTest::qWait(400);
         window->grabWindow();
