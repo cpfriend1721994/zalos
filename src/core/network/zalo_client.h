@@ -786,6 +786,7 @@ private:
     void restoreLastChat();
     void notifyIncomingCallDbus(const QString& callerName);
     void showFriendRequestNotification(const QString& uid, const QString& name, const QString& avatar, const QString& message);
+    void showKeepInTouchNotification(const QStringList& uids);
     void saveSession();
     void loadSession();
     QString L(const QString& vi, const QString& en) const { return m_appLanguage == "en" ? en : vi; }

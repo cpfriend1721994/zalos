@@ -62,7 +62,7 @@ QVariant ContactModel::data(const QModelIndex& index, int role) const {
         case CategoryRole:
             return item.category;
         case SubtitleRole:
-            return item.subtitle;
+            return item.foldedNote.isEmpty() || !m_searchQuery.isEmpty() ? item.subtitle : QString();
         case IsCloseRole:
             return item.isClose;
         default:
@@ -121,8 +121,10 @@ void ContactModel::setCategoryFilter(const QString& category) {
 
 void ContactModel::setSearchFilter(const QString& query) {
     if (m_searchQuery != query) {
+        const bool toggled = m_searchQuery.isEmpty() != query.isEmpty();
         m_searchQuery = query;
         applyFilter();
+        if (toggled && !m_filteredIndices.isEmpty()) emit dataChanged(index(0), index(int(m_filteredIndices.size()) - 1), {SubtitleRole});
         emit filterChanged();
     }
 }
@@ -253,7 +255,8 @@ void ContactModel::applyFilter(const QVector<ContactItem>* prevAll) {
         if (!inCategory(item)) continue;
         const bool matchesSearch = !hasQuery
             || (terms.isEmpty() ? item.name.contains(m_searchQuery, Qt::CaseInsensitive)
-                                : containsAllTerms(item.foldedName, terms));
+                                : containsAllTerms(item.foldedName, terms)
+                                      || (!item.foldedNote.isEmpty() && containsAllTerms(item.foldedName + QLatin1Char(' ') + item.foldedNote, terms)));
         if (matchesSearch) next.append(i);
     }
 

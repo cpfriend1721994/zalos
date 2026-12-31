@@ -1,12 +1,9 @@
 #include "views/contact_pages.h"
 
 #include "models/contact_model.h"
-#include "models/conversation_model.h"
-#include "network/blocked_users.h"
 #include "network/composer_suggestions.h"
 #include "network/friend_book.h"
 #include "network/friend_requests.h"
-#include "network/hidden_chats.h"
 #include "network/presence.h"
 #include "network/zalo_client.h"
 #include "platform/language.h"
@@ -248,18 +245,26 @@ FriendsToday::People FriendsToday::online() const {
     return people;
 }
 
+FriendsToday::People FriendsToday::toGreet(const QDate& today) const {
+    People people;
+    for (const QString& uid : m_book->dueReminders(today)) {
+        BoardPerson someone = person(uid);
+        someone.detail = L("Hỏi thăm", "Say hello");
+        someone.accent = true;
+        people.append(someone);
+    }
+    return people;
+}
+
 FriendsToday::People FriendsToday::quietFriends(qint64 now) const {
-    const auto lastTs = [this](const QString& uid) {
-        return qMax(m_book->activity(uid).lastTs, m_client->conversationModel()->conversation(uid).lastTs);
-    };
     const auto quiet = [&](const QString& uid) {
-        return m_book->activity(uid).messages >= kQuietMessages && now - lastTs(uid) >= kQuietDays * kDayMs && !m_book->hiddenFromQuiet(uid)
-            && !m_client->hiddenChats()->contains(uid) && !m_client->blockList()->contains(uid);
+        return m_book->activity(uid).messages >= kQuietMessages && now - m_book->lastContact(uid) >= kQuietDays * kDayMs
+            && !m_book->hiddenFromQuiet(uid) && m_book->reminderDays(uid) == 0 && !m_book->outOfSight(uid);
     };
     People people;
     for (const QString& uid : byActivity(quiet).mid(0, kQuietShown)) {
         BoardPerson someone = person(uid);
-        someone.detail = sinceLabel((now - lastTs(uid)) / kDayMs);
+        someone.detail = sinceLabel((now - m_book->lastContact(uid)) / kDayMs);
         people.append(someone);
     }
     return people;
@@ -270,7 +275,7 @@ FriendsToday::People FriendsToday::suggestions(qint64 now) const {
     const auto likely = [&](const QString& uid) {
         const auto activity = m_book->activity(uid);
         return activity.messages >= kQuietMessages && now - activity.lastTs < kQuietDays * kDayMs && !m_book->isClose(uid)
-            && !m_client->hiddenChats()->contains(uid) && !m_client->blockList()->contains(uid);
+            && !m_book->outOfSight(uid);
     };
     People people;
     for (const QString& uid : byActivity(likely).mid(0, kSuggested)) {
@@ -295,6 +300,9 @@ void FriendsToday::refresh() {
     add({.key = QStringLiteral("birthday"), .title = L("Sinh nhật", "Birthdays"),
          .hint = today ? L("Bấm vào người có sinh nhật hôm nay để viết lời chúc.", "Click someone whose birthday is today to write a wish.") : QString(),
          .dismissTip = {}, .maxRows = 2, .people = celebrating});
+    add({.key = QStringLiteral("remind"), .title = L("Đến lúc hỏi thăm", "Time to keep in touch"),
+         .hint = L("Tự ẩn khi hai bạn nhắn tin cho nhau.", "Goes away once you two chat."),
+         .dismissTip = L("Để lần sau", "Next time"), .maxRows = 2, .people = toGreet(now.date())});
     add({.key = QStringLiteral("close"), .title = L("Bạn thân", "Close friends"), .hint = {}, .dismissTip = {}, .maxRows = 2, .people = closeFriends()});
     add({.key = QStringLiteral("online"), .title = L("Đang hoạt động", "Active now"), .hint = {}, .dismissTip = {}, .maxRows = 2, .people = online()});
     add({.key = QStringLiteral("quiet"), .title = L("Lâu rồi chưa nói chuyện", "It's been a while"),
@@ -338,8 +346,10 @@ void FriendsToday::showAll(const QString& section) {
     if (m_client) m_client->contactModel()->setCategoryFilter(close ? QStringLiteral("close") : QStringLiteral("friends"));
 }
 
-void FriendsToday::dismiss(const QString& uid) {
-    if (m_book) m_book->hideFromQuiet(uid);
+void FriendsToday::dismiss(const QString& section, const QString& uid) {
+    if (!m_book) return;
+    if (section == QLatin1String("remind")) m_book->remindLater(uid);
+    else m_book->hideFromQuiet(uid);
 }
 
 }

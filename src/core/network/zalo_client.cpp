@@ -1106,6 +1106,8 @@ void ZaloClient::rebuildContactsNow() {
         c.isOnline = m_presence->isOnline(uid);
         c.category = "friends";
         c.isClose = m_friendBook->isClose(uid);
+        c.subtitle = m_friendBook->note(uid).simplified();
+        c.foldedNote = m_friendBook->foldedNote(uid);
         items.append(c);
     }
     for (auto it = m_groups.cbegin(); it != m_groups.cend(); ++it) {

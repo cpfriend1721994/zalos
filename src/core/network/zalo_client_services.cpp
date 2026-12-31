@@ -1028,8 +1028,13 @@ void ZaloClient::wireFriendBook() {
     hooks.store = [this]() { return m_offlineStore; };
     hooks.account = [this]() { return m_myUid; };
     hooks.friends = [this]() -> const QSet<QString>& { return m_friendIds; };
+    hooks.lastMessageTs = [this](const QString& uid) {
+        return m_conversationModel->contains(uid) ? m_conversationModel->conversation(uid).lastTs : 0;
+    };
+    hooks.outOfSight = [this](const QString& uid) { return m_hiddenChats->contains(uid) || m_blockList->contains(uid); };
     m_friendBook = registerService(new FriendBook(std::move(hooks), this));
-    connect(m_friendBook, &FriendBook::closeChanged, this, &ZaloClient::rebuildContacts);
+    connect(m_friendBook, &FriendBook::contactsChanged, this, &ZaloClient::rebuildContacts);
+    connect(m_friendBook, &FriendBook::remindersDue, this, &ZaloClient::showKeepInTouchNotification);
 }
 
 void ZaloClient::wireBusinessTools() {
@@ -1140,13 +1145,18 @@ void ZaloClient::wirePeopleSearch() {
         if (foldedNames.size() > m_users.size() + m_groups.size()) foldedNames.clear();
         auto add = [&](const QString& id, const Profile& p, bool isGroup, const QString& label) {
             if (id.isEmpty() || p.name.isEmpty() || id == m_myUid || m_hiddenChats->contains(id)) return;
-            if (m_conversationModel->contains(id)) return;
+            const bool listed = m_conversationModel->contains(id);
+            const bool noted = !m_friendBook->foldedNote(id).isEmpty();
+            if (listed && !noted) return;
             auto folded = foldedNames.constFind(p.name);
             if (folded == foldedNames.cend()) folded = foldedNames.insert(p.name, foldForSearch(p.name));
-            if (!containsAllTerms(folded.value(), terms)) return;
+            const bool named = containsAllTerms(folded.value(), terms);
+            const bool byNote = !named && noted && m_friendBook->noteMatches(id, terms, folded.value());
+            if (!byNote && (listed || !named)) return;
             const QString sub = isGroup ? (p.memberCount > 0 ? L("Nhóm · %1 thành viên", "Group · %1 members").arg(p.memberCount)
                                                              : L("Nhóm", "Group"))
-                                        : label;
+                                        : byNote ? L("Ghi chú: %1", "Note: %1").arg(m_friendBook->note(id).simplified())
+                                                 : label;
             out.append({QString(), id, p.name, p.avatar, isGroup, QString(), sub, 0});
         };
         QSet<QString> seen;

@@ -21,7 +21,7 @@ Flickable {
         inset: Theme.dp12
         board: today.board
         onOpened: function(section: string, uid: string): void { today.open(section, uid); }
-        onDismissed: function(section: string, uid: string): void { today.dismiss(uid); }
+        onDismissed: function(section: string, uid: string): void { today.dismiss(section, uid); }
         onMoreRequested: function(section: string): void { today.showAll(section); }
     }
 

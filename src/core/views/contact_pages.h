@@ -81,7 +81,7 @@ public:
     bool quiet() const;
 
     Q_INVOKABLE void open(const QString& section, const QString& uid);
-    Q_INVOKABLE void dismiss(const QString& uid);
+    Q_INVOKABLE void dismiss(const QString& section, const QString& uid);
     Q_INVOKABLE void showAll(const QString& section);
 
 signals:
@@ -95,6 +95,7 @@ private:
     People birthdays(const QDate& today) const;
     People closeFriends() const;
     People online() const;
+    People toGreet(const QDate& today) const;
     People quietFriends(qint64 now) const;
     People suggestions(qint64 now) const;
     QStringList byActivity(const std::function<bool(const QString&)>& wanted) const;

@@ -27,6 +27,10 @@ class OfflineBackfillThread;
 struct FriendRecord {
     bool close{false};
     qint64 quietTs{0};
+    QString note{};
+    int remindDays{0};
+    qint64 remindFrom{0};
+    qint64 remindShown{0};
 
     friend bool operator==(const FriendRecord&, const FriendRecord&) = default;
 };
@@ -366,6 +370,7 @@ private:
     void resetCachedQueries();
     bool claimMerge(MergeResult& result);
     bool mergeByRowid(MergeRun& run, const QString& table, const std::function<bool(const QString& range)>& work);
+    bool mergeFriendBook(MergeRun& run);
     bool mergeMessageChunk(MergeRun& run, const QString& range, bool hasSeenUids, bool hasExpireOn);
     void closeDatabase();
     bool beginWriteTransaction();

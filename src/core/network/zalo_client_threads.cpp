@@ -249,6 +249,22 @@ void ZaloClient::onNotificationAction(const QString& key, const QString& action,
         });
         return;
     }
+    if (key.startsWith(QLatin1String("keep_in_touch:"))) {
+        const QString uid = key.mid(14);
+        if (action == QLatin1String("later")) {
+            if (!locked) m_friendBook->remindLater(uid);
+            m_notifications->close(key);
+            return;
+        }
+        if (uid.isEmpty()) {
+            m_contactModel->setCategoryFilter(QStringLiteral("today"));
+            setCurrentNavigationTab(QStringLiteral("contacts"));
+        } else {
+            openConversationWithContact(uid, displayNameOf(uid), avatarOf(uid));
+        }
+        emit windowActivationRequested(activationToken);
+        return;
+    }
     if (key.startsWith(QLatin1String("friend_request:"))) {
         const QString uid = key.mid(15);
         if (action == QLatin1String("accept") && !locked && !uid.isEmpty()) {

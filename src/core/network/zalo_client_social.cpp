@@ -752,6 +752,24 @@ void ZaloClient::showFriendRequestNotification(const QString& uid, const QString
     emit friendRequestArrived(uid, displaySender, hide ? QString() : avatar, displayMsg);
 }
 
+void ZaloClient::showKeepInTouchNotification(const QStringList& uids) {
+    if (!m_isLoggedIn || !m_notifications || uids.isEmpty()) return;
+    const bool hide = m_settings->antiPeeking() || (m_appLock && m_appLock->locked());
+    const bool alone = uids.size() == 1;
+    constexpr int kNamed = 3;
+    QStringList names;
+    for (const QString& uid : uids.first(qMin<qsizetype>(kNamed, uids.size()))) names.append(displayNameOf(uid));
+    QString people = names.join(QStringLiteral(", "));
+    if (uids.size() > kNamed) people += L(" và %1 người nữa", " and %1 more").arg(uids.size() - kNamed);
+
+    Platform::DesktopNotifications::Request request;
+    request.title = L("Đến lúc hỏi thăm", "Time to keep in touch");
+    request.body = hide ? L("Bạn có lời nhắc hỏi thăm bạn bè", "You have a reminder to say hello to a friend") : people;
+    request.actions = {{QStringLiteral("default"), alone ? L("Nhắn tin", "Chat") : L("Xem", "View")}};
+    if (alone) request.actions.append({QStringLiteral("later"), L("Để lần sau", "Next time")});
+    m_notifications->show(QStringLiteral("keep_in_touch:") + (alone ? uids.first() : QString()), request);
+}
+
 void ZaloClient::openFriendRequests() {
     setCurrentNavigationTab(QStringLiteral("contacts"));
     if (m_contactModel) m_contactModel->setCategoryFilter(QStringLiteral("invites"));

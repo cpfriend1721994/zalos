@@ -25,10 +25,13 @@ QHash<QString, FriendRecord> ZaloOfflineStore::loadFriendBook(const QString& own
     QHash<QString, FriendRecord> records;
     if (!m_db.isOpen() || owner.isEmpty()) return records;
     Db::Query q(m_db);
-    q.prepare(QStringLiteral("SELECT uid, is_close, quiet_ts FROM friend_book WHERE owner = ?1;"));
+    q.prepare(QStringLiteral("SELECT uid, is_close, quiet_ts, note, remind_days, remind_from, remind_shown FROM friend_book WHERE owner = ?1;"));
     q.bindText(1, owner);
     if (!q.exec()) return records;
-    while (q.next()) records.insert(q.textAt(0), {q.int64At(1) != 0, q.int64At(2)});
+    while (q.next()) {
+        records.insert(q.textAt(0), {.close = q.int64At(1) != 0, .quietTs = q.int64At(2), .note = q.textAt(3),
+                                     .remindDays = int(q.int64At(4)), .remindFrom = q.int64At(5), .remindShown = q.int64At(6)});
+    }
     return records;
 }
 
@@ -38,9 +41,14 @@ bool ZaloOfflineStore::saveFriendRecord(const QString& owner, const QString& uid
     if (record == FriendRecord{}) {
         q.prepare(QStringLiteral("DELETE FROM friend_book WHERE owner = ?1 AND uid = ?2;"));
     } else {
-        q.prepare(QStringLiteral("INSERT OR REPLACE INTO friend_book (owner, uid, is_close, quiet_ts) VALUES (?1, ?2, ?3, ?4);"));
+        q.prepare(QStringLiteral("INSERT OR REPLACE INTO friend_book (owner, uid, is_close, quiet_ts, note, remind_days, "
+                                 "remind_from, remind_shown) VALUES (?1, ?2, ?3, ?4, COALESCE(?5, ''), ?6, ?7, ?8);"));
         q.bindInt64(3, record.close ? 1 : 0);
         q.bindInt64(4, record.quietTs);
+        q.bindText(5, record.note);
+        q.bindInt64(6, record.remindDays);
+        q.bindInt64(7, record.remindFrom);
+        q.bindInt64(8, record.remindShown);
     }
     q.bindText(1, owner);
     q.bindText(2, uid);

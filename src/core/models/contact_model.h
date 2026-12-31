@@ -20,6 +20,7 @@ struct ContactItem {
     QString category{"friends"};
     QString subtitle;
     QString foldedName;
+    QString foldedNote;
     bool isClose{false};
 };
 

@@ -365,7 +365,7 @@ Rectangle {
                             showStatusDot: true
                             title: contactRow.name
                             titlePixelSize: Theme.fontBodyLarge
-                            detail: contactRow.isInvite ? contactRow.subtitle
+                            detail: contactRow.subtitle !== "" ? contactRow.subtitle
                                     : (contactRow.isGroup && contactRow.memberCount > 0 ? contactRow.memberCount + I18n.t(" thành viên", " members") : "")
                             detailLines: contactRow.isInvite ? 2 : 1
                             trailingWidth: contactButtons.width
