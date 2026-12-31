@@ -3,10 +3,15 @@
 #include "core/views/chat_composer_views.h"
 #include "core/platform/desktop_notifications.h"
 #include "core/platform/icon_image_provider.h"
+#include "core/platform/theme_manager.h"
+#include "core/views/chat_controller_views.h"
 #include "core/network/label_manager.h"
 #include "core/network/conversation_actions.h"
 #include "test_support_loopback.h"
+#include <QQuickTextDocument>
+#include <QTextBlock>
 #include <QTextDocument>
+#include <QTextList>
 #include "core/network/reaction_board.h"
 #include "core/network/read_state.h"
 #include "core/network/held_notices.h"
@@ -988,6 +993,84 @@ private slots:
         QCOMPARE(inputObj->property("text").toString(), QString::fromUtf8("nháp mở lần đầu"));
     }
 
+    void testDraftKeepsFormatting() {
+        const QString owner = QStringLiteral("u-fmt-owner");
+        const QString a = QStringLiteral("u-fmt-a");
+        const QString b = QStringLiteral("u-fmt-b");
+        const QString key = QStringLiteral("draftStyles/%1/%2").arg(owner, a);
+        ZaloClient client;
+        ThemeManager themeMgr;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(owner);
+        ConversationItem first;
+        first.id = a;
+        first.name = QStringLiteral("Fixture A");
+        ConversationItem second;
+        second.id = b;
+        second.name = QStringLiteral("Fixture B");
+        client.conversationModel()->setConversations({first, second});
+        client.selectConversation(a, first.name, QString());
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        QObject* input = nullptr;
+        QTRY_VERIFY((input = engine.rootObjects().first()->findChild<QObject*>(QStringLiteral("msgInput"))) != nullptr);
+        RichComposer* composer = client.composer();
+        const auto open = [&](const ConversationItem& item) {
+            client.selectConversation(item.id, item.name, QString());
+            return QTest::qWaitFor([&]() { return input->property("text").toString() == client.draftFor(item.id); }, 3000);
+        };
+
+        QVERIFY(input->setProperty("text", QStringLiteral("bold red\none\ntwo")));
+        QVERIFY(composer->apply(QStringLiteral("b"), 0, 4));
+        QVERIFY(composer->apply(QStringLiteral("c_db342e"), 5, 8));
+        composer->toggleList(QStringLiteral("lst_2"), 9, 16);
+        const QVariantList styles = composer->styles();
+        QCOMPARE(styles.size(), 4);
+        QTRY_VERIFY(QSettings().contains(key));
+
+        QVERIFY(open(second));
+        QVERIFY(composer->styles().isEmpty());
+        QVERIFY(input->setProperty("text", QStringLiteral("plain")));
+        QVERIFY(open(first));
+        QCOMPARE(composer->styles(), styles);
+        auto* quickDocument = input->property("textDocument").value<QQuickTextDocument*>();
+        QVERIFY(quickDocument != nullptr);
+        const QTextDocument* doc = quickDocument->textDocument();
+        QCOMPARE(doc->findBlock(9).textList(), doc->findBlock(13).textList());
+        QVERIFY(!doc->isUndoAvailable());
+        QVERIFY(open(second));
+        QCOMPARE(client.draftFor(b), QStringLiteral("plain"));
+        QVERIFY(composer->styles().isEmpty());
+
+        client.conversationModel()->clearDrafts();
+        client.reloadDraftsForTesting();
+        QVERIFY(open(first));
+        QCOMPARE(composer->styles(), styles);
+        QVERIFY(client.chatController()->submitComposer(input->property("text").toString(), {}));
+        QCOMPARE(client.messageModel()->threadOf(a).last().extra.value(QStringLiteral("styles")).toList().size(), 4);
+        QVERIFY(client.draftFor(a).isEmpty());
+        QVERIFY(!QSettings().contains(key));
+
+        client.setDraftWithMentions(a, QStringLiteral("bold"), {}, {QVariantMap{{"start", 0}, {"len", 9}, {"st", "b"}},
+                                                                    QVariantMap{{"start", 0}, {"len", 2}, {"st", "bogus"}},
+                                                                    QVariantMap{{"start", 7}, {"len", 2}, {"st", "i"}}});
+        QVERIFY(QSettings().contains(key));
+        {
+            QSettings settings;
+            settings.setValue(QStringLiteral("drafts/%1/%2").arg(owner, a), QStringLiteral("edited elsewhere"));
+        }
+        client.reloadDraftsForTesting();
+        QVERIFY(!QSettings().contains(key));
+        client.setDraft(a, QString());
+        client.setDraft(b, QString());
+    }
+
     void testDraftKeepsMentions() {
         const QString owner = QStringLiteral("u-tag-owner");
         const QString group = QStringLiteral("g-tag");
@@ -1005,7 +1088,7 @@ private slots:
         client.applyGroupInfoForTesting(roster({"u-tag-owner_0", "u-tag-a_0", "u-tag-b_0"}, 3));
         const auto restored = [&]() {
             doc.setPlainText(client.draftFor(group));
-            client.restoreDraftMentions(group);
+            client.restoreDraftMarks(group);
             return client.composer()->mentionsFor(client.draftFor(group));
         };
 
@@ -1021,7 +1104,7 @@ private slots:
 
         client.setDraftWithMentions(group, text, {first, second});
         client.composer()->clearMentions();
-        client.restoreDraftMentions(group);
+        client.restoreDraftMarks(group);
         client.saveComposerDraft(group, text);
         client.reloadDraftsForTesting();
         QCOMPARE(restored(), (QVariantList{first, second}));

@@ -44,6 +44,7 @@ public:
     Q_INVOKABLE void clearFormatting(int start, int end);
     Q_INVOKABLE void refresh(int start, int end);
     QVariantList styles() const;
+    void restoreStyles(const QVariantList& styles);
     Q_INVOKABLE bool sendsOnKey(int key, int modifiers) const;
     Q_INVOKABLE QString actionForKey(int key, int modifiers) const;
     void setCtrlEnterSends(bool enabled);
@@ -78,6 +79,7 @@ private:
     };
 
     QTextDocument* document() const { return m_document.data(); }
+    void addStyles(const QVariantList& styles);
     void onContentsChange(int position, int removed, int added);
     void repaintMentions();
     void trackMentions(int position, int removed, int added);

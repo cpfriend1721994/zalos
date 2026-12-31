@@ -114,6 +114,7 @@ struct AccountState {
     QSet<QString> m_wantedRosters;
     QSet<QString> m_receiptRosters;
     QHash<QString, QVariantList> m_draftMentions;
+    QHash<QString, QVariantList> m_draftStyles;
     QHash<QString, QString> m_groupVersions;
     QSet<QString> m_memberLookupInFlight;
     QSet<QString> m_compositeLookups;

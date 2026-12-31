@@ -5897,6 +5897,73 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("photo_original/send")), 2, 5000);
     }
 
+    void testReplyGoesWithTheMessageItWasPickedFor() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request&) { return TestSupport::jsonEnvelope(1); });
+        const QString group = QStringLiteral("g-reply-a");
+        const QString other = QStringLiteral("g-reply-b");
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        client.setGroupForTesting(group, QStringLiteral("Fixture A"), QString());
+        client.setGroupForTesting(other, QStringLiteral("Fixture B"), QString());
+        client.selectConversation(group, QStringLiteral("Fixture A"), QString());
+        MessageItem asked;
+        asked.id = QStringLiteral("9400");
+        asked.senderId = QStringLiteral("u-peer");
+        asked.text = QStringLiteral("fixture question");
+        asked.ts = 1700000000000LL;
+        client.messageModel()->mergeMessages(group, {asked});
+        client.insertRawMessageForTesting(group, asked.id, QJsonObject{
+            {"msgId", asked.id}, {"cliMsgId", "9400"}, {"uidFrom", "u-peer"}, {"idTo", group}, {"msgType", "webchat"},
+            {"content", asked.text}, {"ts", "1700000000000"}});
+        QTemporaryDir dir;
+        const QString photo = dir.filePath(QStringLiteral("reply.png"));
+        const QString note = dir.filePath(QStringLiteral("reply.txt"));
+        QVERIFY(writeFixture(photo, encodedFixture("PNG", Qt::red)));
+        QVERIFY(writeFixture(note, QByteArray("fixture")));
+        const auto quotesOf = [&](const QString& text, const QStringList& paths) {
+            client.setReplyTarget(asked.id);
+            const bool replying = !client.replyTarget().isEmpty();
+            const qsizetype from = client.messageModel()->threadOf(group).size();
+            QStringList urls;
+            for (const QString& path : paths) urls << QUrl::fromLocalFile(path).toString();
+            const bool sent = client.chatController()->submitComposer(text, urls)
+                              && client.chatController()->submitComposer(QStringLiteral("next"), {});
+            QStringList out;
+            const QVector<MessageItem> thread = client.messageModel()->threadOf(group);
+            for (qsizetype i = from; i < thread.size(); ++i)
+                out << thread.at(i).messageType + QLatin1Char(':') + thread.at(i).text + QLatin1Char(':') + thread.at(i).quoteMsgId;
+            return replying && sent ? out : QStringList();
+        };
+        const QString answer = QStringLiteral("answer");
+        const QString next = QStringLiteral("text:next:");
+        QCOMPARE(quotesOf(answer, {photo}), QStringList({"text:answer:9400", "image::", next}));
+        QCOMPARE(quotesOf(QString(), {photo}), QStringList({"image::", next}));
+        QCOMPARE(quotesOf(QString(), {note}), QStringList({"file:reply.txt:", next}));
+        QCOMPARE(quotesOf(answer, {note}), QStringList({"text:answer:9400", "file:reply.txt:", next}));
+        QCOMPARE(quotesOf(answer, {}), QStringList({"text:answer:9400", next}));
+        QVERIFY(client.chatController()->submitComposer(answer, {QUrl::fromLocalFile(photo).toString()}));
+        QCOMPARE(client.messageModel()->threadOf(group).last().text, answer);
+
+        client.setReplyTarget(asked.id);
+        QVERIFY(!client.replyTarget().isEmpty());
+        client.selectConversation(group, QStringLiteral("Fixture A"), QString());
+        QVERIFY(!client.replyTarget().isEmpty());
+        client.selectConversation(other, QStringLiteral("Fixture B"), QString());
+        QVERIFY(client.replyTarget().isEmpty());
+        client.setReplyTarget(asked.id);
+        QVERIFY(client.replyTarget().isEmpty());
+        QVERIFY(client.chatController()->submitComposer(answer, {}));
+        QCOMPARE(client.messageModel()->threadOf(other).size(), 1);
+        QVERIFY(client.messageModel()->threadOf(other).last().quoteMsgId.isEmpty());
+        client.selectConversation(group, QStringLiteral("Fixture A"), QString());
+        client.setReplyTarget(asked.id);
+        QVERIFY(!client.replyTarget().isEmpty());
+        client.openWelcomeScreen();
+        QVERIFY(client.replyTarget().isEmpty());
+    }
+
     void testRefusedStyledTextHoldsBackThePhoto() {
         TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request&) { return TestSupport::jsonEnvelope(1); });
         const QString group = QStringLiteral("g-styled-long");

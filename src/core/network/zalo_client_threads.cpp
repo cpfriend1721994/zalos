@@ -344,13 +344,48 @@ QVariantList draftMentionsFromJson(const QString& draft, const QString& json) {
     return cleanDraftMentions(draft, out);
 }
 
+QString draftStylesGroup(const QString& uid) { return QStringLiteral("draftStyles/") + uid; }
+
+QVariantList cleanDraftStyles(const QString& draft, const QVariantList& styles) {
+    QVariantList out;
+    const int size = int(draft.size());
+    for (const QVariant& v : styles) {
+        const QVariantMap m = v.toMap();
+        const QString st = m.value(QStringLiteral("st")).toString();
+        const int start = m.value(QStringLiteral("start"), -1).toInt();
+        const int len = qMin(m.value(QStringLiteral("len")).toInt(), size - start);
+        if (start < 0 || len <= 0 || !Models::RichComposer::isKnownStyle(st)) continue;
+        out.append(QVariantMap{{QStringLiteral("start"), start}, {QStringLiteral("len"), len}, {QStringLiteral("st"), st}});
+    }
+    return out;
+}
+
+QString draftStylesJson(const QString& draft, const QVariantList& styles) {
+    const QJsonObject out{{QStringLiteral("size"), int(draft.size())},
+                          {QStringLiteral("styles"), QJsonArray::fromVariantList(styles)}};
+    return QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact));
+}
+
+QVariantList draftStylesFromJson(const QString& draft, const QString& json) {
+    const QJsonObject saved = QJsonDocument::fromJson(json.toUtf8()).object();
+    if (saved.value(QStringLiteral("size")).toInt(-1) != draft.size()) return {};
+    return cleanDraftStyles(draft, saved.value(QStringLiteral("styles")).toArray().toVariantList());
+}
+
+void storeDraftMarks(const QString& group, const QString& convId, const QString& json) {
+    AppSettings::Scope settings(group);
+    if (json.isEmpty()) settings.remove(convId);
+    else settings.setValue(convId, json);
+}
+
 }
 
 void ZaloClient::setDraft(const QString& convId, const QString& text) {
     setDraftWithMentions(convId, text, {});
 }
 
-void ZaloClient::setDraftWithMentions(const QString& convId, const QString& text, const QVariantList& mentions) {
+void ZaloClient::setDraftWithMentions(const QString& convId, const QString& text, const QVariantList& mentions,
+                                      const QVariantList& styles) {
     if (convId.isEmpty()) return;
     if (text.size() > Models::MessageSplitter::kMaxComposerChars) {
         noticeTextTooLong();
@@ -358,26 +393,31 @@ void ZaloClient::setDraftWithMentions(const QString& convId, const QString& text
     }
     const QString clean = text.trimmed().isEmpty() || !composerLockReasonFor(convId).isEmpty() ? QString() : text;
     const QVariantList tags = cleanDraftMentions(clean, mentions);
+    const QVariantList marks = cleanDraftStyles(clean, styles);
     const bool sameText = m_conversationModel->draft(convId) == clean;
     const bool sameTags = m_draftMentions.value(convId) == tags;
-    if (sameText && (sameTags || clean.isEmpty())) return;
+    const bool sameMarks = m_draftStyles.value(convId) == marks;
+    if (sameText && ((sameTags && sameMarks) || clean.isEmpty())) return;
     m_conversationModel->setDraft(convId, clean);
     if (tags.isEmpty()) m_draftMentions.remove(convId);
     else m_draftMentions.insert(convId, tags);
+    if (marks.isEmpty()) m_draftStyles.remove(convId);
+    else m_draftStyles.insert(convId, marks);
     if (m_myUid.isEmpty()) return;
     if (!sameText) {
         AppSettings::Scope settings(QStringLiteral("drafts/") + m_myUid);
         if (clean.isEmpty()) settings.remove(convId);
         else settings.setValue(convId, clean);
     }
-    if (tags.isEmpty() && sameTags) return;
-    AppSettings::Scope settings(draftMentionsGroup(m_myUid));
-    if (tags.isEmpty()) settings.remove(convId);
-    else settings.setValue(convId, draftMentionsJson(clean, tags));
+    if (!tags.isEmpty() || !sameTags)
+        storeDraftMarks(draftMentionsGroup(m_myUid), convId, tags.isEmpty() ? QString() : draftMentionsJson(clean, tags));
+    if (!marks.isEmpty() || !sameMarks)
+        storeDraftMarks(draftStylesGroup(m_myUid), convId, marks.isEmpty() ? QString() : draftStylesJson(clean, marks));
 }
 
 void ZaloClient::saveComposerDraft(const QString& convId, const QString& text) {
-    setDraftWithMentions(convId, text, m_composer->mentionsFor(text));
+    const QVariantList styles = m_composer->plainLength() == text.size() ? m_composer->styles() : QVariantList();
+    setDraftWithMentions(convId, text, m_composer->mentionsFor(text), styles);
 }
 
 QVariantList ZaloClient::currentMembersOnly(const QString& convId, const QVariantList& mentions) const {
@@ -392,7 +432,8 @@ QVariantList ZaloClient::currentMembersOnly(const QString& convId, const QVarian
     return out;
 }
 
-void ZaloClient::restoreDraftMentions(const QString& convId) {
+void ZaloClient::restoreDraftMarks(const QString& convId) {
+    m_composer->restoreStyles(m_draftStyles.value(convId));
     m_composer->setMentions(isGroupThread(convId) ? currentMembersOnly(convId, m_draftMentions.value(convId)) : QVariantList());
 }
 
@@ -407,6 +448,7 @@ QString ZaloClient::draftFor(const QString& convId) const {
 void ZaloClient::loadDrafts() {
     m_conversationModel->clearDrafts();
     m_draftMentions.clear();
+    m_draftStyles.clear();
     if (m_myUid.isEmpty()) return;
     AppSettings::Scope settings(QStringLiteral("drafts/") + m_myUid);
     for (const QString& convId : settings.childKeys()) {
@@ -422,6 +464,12 @@ void ZaloClient::loadDrafts() {
         const QVariantList tags = draftMentionsFromJson(draftFor(convId), tagSettings.value(convId).toString());
         if (tags.isEmpty()) tagSettings.remove(convId);
         else m_draftMentions.insert(convId, tags);
+    }
+    AppSettings::Scope styleSettings(draftStylesGroup(m_myUid));
+    for (const QString& convId : styleSettings.childKeys()) {
+        const QVariantList marks = draftStylesFromJson(draftFor(convId), styleSettings.value(convId).toString());
+        if (marks.isEmpty()) styleSettings.remove(convId);
+        else m_draftStyles.insert(convId, marks);
     }
 }
 

@@ -670,13 +670,45 @@ void RichComposer::applyStyles(QTextDocument* document, const QVariantList& styl
     if (!document) return;
     RichComposer helper;
     helper.attachDocument(document);
+    helper.addStyles(styles);
+}
+
+void RichComposer::restoreStyles(const QVariantList& styles) {
+    QTextDocument* doc = document();
+    if (!doc) return;
+    clearFormatting(0, 0);
+    addStyles(styles);
+    doc->clearUndoRedoStacks();
+    m_undoSteps = doc->availableUndoSteps();
+    m_newCommand = false;
+    refresh(plainLength(), plainLength());
+}
+
+void RichComposer::addStyles(const QVariantList& styles) {
+    QTextDocument* document = m_document.data();
+    if (!document) return;
     QVariantList tokens;
+    int openList = -1;
     for (const QVariant& v : styles) {
         const QVariantMap m = v.toMap();
         const QString joined = m.value("st").toString();
         for (const QStringView token : QStringView(joined).split(QLatin1Char(','), Qt::SkipEmptyParts)) {
             QVariantMap one = m;
-            one.insert(QStringLiteral("st"), token.trimmed().toString());
+            const QString st = token.trimmed().toString();
+            one.insert(QStringLiteral("st"), st);
+            if (st.startsWith(QLatin1String("lst_"))) {
+                const int start = one.value("start").toInt();
+                if (openList >= 0) {
+                    QVariantMap list = tokens.at(openList).toMap();
+                    const int from = list.value("start").toInt();
+                    if (list.value("st").toString() == st && from + list.value("len").toInt() + 1 == start) {
+                        list.insert(QStringLiteral("len"), start + one.value("len").toInt() - from);
+                        tokens[openList] = list;
+                        continue;
+                    }
+                }
+                openList = int(tokens.size());
+            }
             tokens.append(one);
         }
     }
@@ -687,7 +719,7 @@ void RichComposer::applyStyles(QTextDocument* document, const QVariantList& styl
         const int end = start + m.value("len").toInt();
         if (end <= start || !isKnownStyle(st)) continue;
         if (st.startsWith(QLatin1String("lst_"))) {
-            helper.toggleList(st, start, end);
+            toggleList(st, start, end);
         } else if (const int level = parseIndentLevel(st); level > 0) {
             for (QTextBlock b = document->findBlock(start); b.isValid(); b = b.next()) {
                 if (QTextList* l = b.textList()) l->remove(b);

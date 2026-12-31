@@ -421,6 +421,7 @@ void ZaloClient::resetHistoryLoading() {
 
 void ZaloClient::openWelcomeScreen() {
     resetHistoryLoading();
+    clearReplyTarget();
     m_currentConvId.clear();
     m_currentConvName.clear();
     m_currentConvAvatar.clear();
@@ -451,7 +452,10 @@ void ZaloClient::restoreLastChat() {
 }
 
 void ZaloClient::selectConversation(const QString& id, const QString& name, const QString& avatar) {
-    if (id != m_currentConvId) resetHistoryLoading();
+    if (id != m_currentConvId) {
+        resetHistoryLoading();
+        clearReplyTarget();
+    }
     m_currentConvId = id;
     m_conversationModel->setCurrentConversationId(id);
     rememberLastChat(id);
@@ -914,7 +918,7 @@ void ZaloClient::sendTextNow(const QString& convId, bool isGroup, const QString&
 
 void ZaloClient::setReplyTarget(const QString& msgId) {
     const QVariantMap msg = m_messageModel->getMessageById(msgId);
-    if (msg.isEmpty() || rawMessage(msgId).isEmpty()
+    if (msg.isEmpty() || rawMessage(msgId).isEmpty() || threadOfMessage(msgId) != m_currentConvId
         || !(msg.value("actions").toInt() & Models::MessageModel::ActionReply)) {
         clearReplyTarget();
         return;
@@ -928,7 +932,7 @@ void ZaloClient::setReplyTarget(const QString& msgId) {
     QString sender = msg.value("isMine").toBool() ? L("Bạn", "You") : msg.value("senderName").toString();
     if (sender.isEmpty()) sender = m_users.value(msg.value("senderId").toString()).name;
     if (sender.isEmpty() && !currentConversationIsGroup()) sender = m_currentConvName;
-    m_replyTarget = {{"id", msgId}, {"senderName", sender}, {"text", text}};
+    m_replyTarget = {{"id", msgId}, {"senderName", sender}, {"text", text}, {"convId", m_currentConvId}};
     emit replyTargetChanged();
 }
 
@@ -942,8 +946,14 @@ void ZaloClient::revalidateReplyTarget() {
     if (m_replyTarget.isEmpty()) return;
     const QString id = m_replyTarget.value(QStringLiteral("id")).toString();
     const QVariantMap msg = m_messageModel->getMessageById(id);
-    if (msg.isEmpty() || rawMessage(id).isEmpty() || !(msg.value("actions").toInt() & Models::MessageModel::ActionReply))
+    if (m_replyTarget.value(QStringLiteral("convId")).toString() != m_currentConvId || msg.isEmpty()
+        || rawMessage(id).isEmpty() || !(msg.value("actions").toInt() & Models::MessageModel::ActionReply))
         clearReplyTarget();
+}
+
+bool ZaloClient::hasReplyTarget() {
+    revalidateReplyTarget();
+    return !m_replyTarget.isEmpty();
 }
 
 void ZaloClient::forgetRecalledContent(const QString& msgId) {

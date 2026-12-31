@@ -556,9 +556,10 @@ public:
     Q_INVOKABLE void openWelcomeScreen();
     Q_INVOKABLE void selectConversation(const QString& id, const QString& name, const QString& avatar);
     void setDraft(const QString& convId, const QString& text);
-    void setDraftWithMentions(const QString& convId, const QString& text, const QVariantList& mentions);
+    void setDraftWithMentions(const QString& convId, const QString& text, const QVariantList& mentions,
+                              const QVariantList& styles = {});
     Q_INVOKABLE void saveComposerDraft(const QString& convId, const QString& text);
-    Q_INVOKABLE void restoreDraftMentions(const QString& convId);
+    Q_INVOKABLE void restoreDraftMarks(const QString& convId);
     QVariantList currentMembersOnly(const QString& convId, const QVariantList& mentions) const;
     Q_INVOKABLE QString draftFor(const QString& convId) const;
     Q_INVOKABLE void sendMessage(const QString& text);
@@ -662,6 +663,7 @@ public:
 
     Q_INVOKABLE void setReplyTarget(const QString& msgId);
     Q_INVOKABLE void clearReplyTarget();
+    bool hasReplyTarget();
     Q_INVOKABLE QString stepReplyTarget(int direction);
 
     Q_INVOKABLE bool scheduleMessage(const QString& text, qint64 sendAtMs);

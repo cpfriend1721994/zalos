@@ -129,7 +129,7 @@ Rectangle {
         composer.loadingDraft = true;
         msgInput.text = d;
         msgInput.cursorPosition = msgInput.text.length;
-        ZaloClient.restoreDraftMentions(composer.draftConvId);
+        ZaloClient.restoreDraftMarks(composer.draftConvId);
         composer.loadingDraft = false;
     }
 

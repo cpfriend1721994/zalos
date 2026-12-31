@@ -29,11 +29,12 @@ bool ChatController::submitComposer(const QString& text, const QStringList& atta
                                  && m_client->fileInfoForUrl(attachmentUrls.first()).value(QStringLiteral("isImage")).toBool();
         const bool mentionedGif = singleImage && !mentions.isEmpty() && m_client->currentConversationIsGroup()
                                   && attachmentUrls.first().endsWith(QLatin1String(".gif"), Qt::CaseInsensitive);
-        if (singleImage && !mentionedGif && m_client->fitsPhotoCaption(text, styles)) {
+        if (singleImage && !mentionedGif && !m_client->hasReplyTarget() && m_client->fitsPhotoCaption(text, styles)) {
             m_client->sendCaptionedPhoto(attachmentUrls.first(), text, mentions);
         } else {
             if (!trimmed.isEmpty() && !m_client->sendComposedMessage(text, mentions, styles)) return false;
             m_client->sendPhotoAlbum(attachmentUrls);
+            m_client->clearReplyTarget();
         }
     }
     composer->resetPreedit();
@@ -88,8 +89,7 @@ QString ChatController::beginDraft(const QString& convId) {
 }
 
 void ChatController::finishDraft(const QString& convId, DraftAttachmentModel* attachments) {
-    m_client->composer()->clearFormatting(0, 0);
-    m_client->restoreDraftMentions(convId);
+    m_client->restoreDraftMarks(convId);
     if (attachments) attachments->addRows(m_client->takeParkedAttachments(convId));
 }
 
