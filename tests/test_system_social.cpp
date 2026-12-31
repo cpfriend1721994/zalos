@@ -38,6 +38,7 @@
 #include "core/network/ai_stickers.h"
 #include "core/network/sticker_store.h"
 #include "core/platform/theme_manager.h"
+#include "core/models/recent_search_model.h"
 #include "core/platform/ui_state.h"
 #include "core/network/user_profile.h"
 #include "core/network/zalo_api_client.h"
@@ -5582,13 +5583,104 @@ Item {
         QCOMPARE(boardPeople(today.board(), QStringLiteral("quiet")), QStringList{QStringLiteral("u-today-3")});
         QCOMPARE(today.board().sections.size(), 2);
 
-        today.dismiss(QStringLiteral("u-today-3"));
+        today.dismiss(QStringLiteral("quiet"), QStringLiteral("u-today-3"));
         QVERIFY(boardPeople(today.board(), QStringLiteral("quiet")).isEmpty());
 
         client.setHiddenThreadsForTesting({QStringLiteral("u-today-3")});
         client.friendBook()->setActivityForTesting({{QStringLiteral("u-today-3"),
             {400, 0, QDateTime::currentMSecsSinceEpoch() - 100 * qint64(86400000)}}});
         QVERIFY(boardPeople(today.board(), QStringLiteral("quiet")).isEmpty());
+    }
+
+    void testTodayBoardListsRecentSearches() {
+        const QString recent = QStringLiteral("recent");
+        ZaloClient client;
+        seedFriendsForToday(client);
+        client.setGroupForTesting(QStringLiteral("g-today"), QStringLiteral("Fixture Team"), QString());
+        Zalos::Core::Views::FriendsToday today;
+        QVERIFY(boardPeople(today.board(), recent).isEmpty());
+
+        client.recentSearches()->addChat(QStringLiteral("u-today-2"));
+        client.recentSearches()->addKeyword(QStringLiteral("fixture words"), QString());
+        client.recentSearches()->addChat(QStringLiteral("g-today"));
+        QCOMPARE(boardPeople(today.board(), recent),
+                 (QStringList{QStringLiteral("chat:g-today"), QStringLiteral("chat:u-today-2"), QStringLiteral("word:fixture words")}));
+        QCOMPARE(today.board().sections.at(1).key, recent);
+        const auto people = today.board().sections.at(1).people;
+        QVERIFY(people.at(0).isGroup);
+        QVERIFY(people.at(1).online);
+        QCOMPARE(people.at(2).icon, QStringLiteral("search"));
+
+        client.setUserForTesting(QStringLiteral("u-today-2"), QStringLiteral("Chi Renamed"), QString());
+        client.rebuildContactsForTesting();
+        QTRY_COMPARE(today.board().sections.at(1).people.at(1).name, QStringLiteral("Chi Renamed"));
+
+        client.setHiddenThreadsForTesting({QStringLiteral("u-today-2")});
+        client.recentSearches()->syncHidden();
+        QVERIFY(!boardPeople(today.board(), recent).contains(QStringLiteral("chat:u-today-2")));
+
+        QSignalSpy searches(client.ui(), &Zalos::Core::Platform::UiState::searchRequested);
+        client.setCurrentNavigationTab(QStringLiteral("contacts"));
+        today.open(recent, QStringLiteral("word:fixture words"));
+        QCOMPARE(searches.count(), 1);
+        QCOMPARE(searches.first().first().toString(), QStringLiteral("fixture words"));
+        QCOMPARE(client.currentNavigationTab(), QStringLiteral("messages"));
+
+        today.dismiss(recent, QStringLiteral("word:fixture words"));
+        QCOMPARE(boardPeople(today.board(), recent), QStringList{QStringLiteral("chat:g-today")});
+        today.open(recent, QStringLiteral("chat:g-today"));
+        QCOMPARE(client.currentConversationId(), QStringLiteral("g-today"));
+    }
+
+    void testTodayPageOpensARecentSearch() {
+        const QString recent = QStringLiteral("recent");
+        ZaloClient client;
+        seedFriendsForToday(client);
+        client.setGroupForTesting(QStringLiteral("g-today"), QStringLiteral("Fixture Team"), QString());
+        for (const char* word : {"fixture one", "fixture two", "fixture three", "fixture four"})
+            client.recentSearches()->addKeyword(QLatin1String(word), QString());
+        for (const char* chat : {"u-today-0", "u-today-1", "u-today-2", "g-today"}) client.recentSearches()->addChat(QLatin1String(chat));
+        QQmlApplicationEngine engine;
+        auto* window = openMainWindow(engine, QSize(1040, 760));
+        QVERIFY(window != nullptr);
+        const auto openToday = [&]() {
+            client.setCurrentNavigationTab(QStringLiteral("contacts"));
+            client.contactModel()->setCategoryFilter(QStringLiteral("today"));
+            TestSupport::waitForUiSettled(window, 400);
+            return window->findChild<Zalos::Core::Paint::PeopleBoardItem*>(QStringLiteral("friendsTodayBoard"));
+        };
+        const auto press = [window](Zalos::Core::Paint::PersonCellItem* cell) {
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, cell->mapToScene(QPointF(30, 40)).toPoint());
+        };
+        const auto findCell = [&recent](Zalos::Core::Paint::PeopleBoardItem* board, const QString& id) {
+            const auto cells = board->cellsForTesting(recent);
+            const auto found = std::ranges::find_if(cells, [&id](const auto* cell) { return cell->person().uid == id; });
+            return found == cells.cend() ? nullptr : *found;
+        };
+        auto* board = openToday();
+        QVERIFY(board != nullptr && findCell(board, QStringLiteral("chat:g-today")) != nullptr);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_contacts_today_recent.png"));
+
+        auto* input = window->findChild<QQuickItem*>(QStringLiteral("sidebarSearchInput"));
+        QVERIFY(input != nullptr);
+        auto* word = findCell(board, QStringLiteral("word:fixture four"));
+        QVERIFY(word != nullptr);
+        press(word);
+        QTRY_COMPARE(input->property("text").toString(), QStringLiteral("fixture four"));
+        QCOMPARE(client.currentNavigationTab(), QStringLiteral("messages"));
+        QVERIFY(input->hasActiveFocus());
+
+        board = openToday();
+        QVERIFY(board != nullptr);
+        press(findCell(board, QStringLiteral("chat:g-today")));
+        QTRY_COMPARE(client.currentConversationId(), QStringLiteral("g-today"));
+
+        window->resize(window->minimumWidth(), 760);
+        QTRY_VERIFY(!input->isVisible());
+        client.startSearch(QStringLiteral("fixture one"));
+        QTRY_COMPARE(input->property("text").toString(), QStringLiteral("fixture one"));
+        QTRY_VERIFY(input->isVisible() && input->hasActiveFocus());
+        QVERIFY(client.currentConversationId().isEmpty());
     }
 
     void testProfileShowsSinceWhenYouChat() {

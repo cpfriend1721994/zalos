@@ -1,6 +1,7 @@
 #include "views/contact_pages.h"
 
 #include "models/contact_model.h"
+#include "models/recent_search_model.h"
 #include "network/composer_suggestions.h"
 #include "network/friend_book.h"
 #include "network/friend_requests.h"
@@ -66,6 +67,8 @@ constexpr ContactPageSpec kPages[] = {
 };
 
 constexpr int kFriendsPage = 1;
+
+constexpr QLatin1String kRecentSection("recent");
 
 QString latin(const char* text) { return QString::fromLatin1(text); }
 
@@ -163,10 +166,16 @@ FriendsToday::FriendsToday(QObject* parent) : QObject(parent), m_client(ZaloClie
     connect(m_book, &FriendBook::changed, this, &FriendsToday::refresh);
     connect(m_client->presence(), &Network::Presence::statusChanged, this, &FriendsToday::refresh);
     connect(m_client->contactModel(), &ContactModel::countChanged, this, &FriendsToday::refresh);
+    m_client->recentSearches()->setWatched(this, true);
+    connect(m_client->recentSearches(), &Models::RecentSearchModel::rowsChanged, this, &FriendsToday::refresh);
     m_midnight.setSingleShot(true);
     connect(&m_midnight, &QTimer::timeout, this, &FriendsToday::refresh);
     m_book->refreshActivity();
     refresh();
+}
+
+FriendsToday::~FriendsToday() {
+    if (m_client) m_client->recentSearches()->setWatched(this, false);
 }
 
 BoardPerson FriendsToday::person(const QString& uid) const {
@@ -227,6 +236,18 @@ FriendsToday::People FriendsToday::quietFriends(qint64 now) const {
     return people;
 }
 
+FriendsToday::People FriendsToday::recentSearches() const {
+    People chats;
+    People words;
+    for (const auto& row : m_client->recentSearches()->rows()) {
+        const bool chat = !row.convId.isEmpty();
+        (chat ? chats : words).append({.uid = row.id, .name = row.convName, .avatarUrl = row.avatar, .detail = {}, .tip = row.convName,
+                                       .icon = row.avatarIcon, .memberAvatars = row.memberAvatars, .memberCount = row.memberCount,
+                                       .isGroup = row.isGroup, .online = chat && !row.isGroup && m_client->presence()->isOnline(row.convId)});
+    }
+    return chats + words;
+}
+
 void FriendsToday::refresh() {
     if (!m_client) return;
     const QDateTime now = QDateTime::currentDateTime();
@@ -240,6 +261,8 @@ void FriendsToday::refresh() {
     add({.key = QStringLiteral("birthday"), .title = L("Sinh nhật", "Birthdays"),
          .hint = today ? L("Bấm vào người có sinh nhật hôm nay để viết lời chúc.", "Click someone whose birthday is today to write a wish.") : QString(),
          .dismissTip = {}, .maxRows = 2, .people = celebrating});
+    add({.key = kRecentSection, .title = L("Tìm gần đây", "Recent searches"), .hint = {},
+         .dismissTip = L("Xóa khỏi tìm gần đây", "Remove from recent searches"), .maxRows = 2, .people = recentSearches()});
     add({.key = QStringLiteral("quiet"), .title = L("Lâu rồi chưa nói chuyện", "It's been a while"),
          .hint = L("Tính theo tin nhắn đã lưu trên máy này.", "Based on messages saved on this computer."),
          .dismissTip = L("Ẩn", "Hide"), .maxRows = 1, .people = quietFriends(nowMs)});
@@ -261,6 +284,10 @@ void FriendsToday::greet(const QString& uid) {
 
 void FriendsToday::open(const QString& section, const QString& uid) {
     if (!m_client || uid.isEmpty()) return;
+    if (section == kRecentSection) {
+        m_client->openRecentSearch(uid);
+        return;
+    }
     const auto birthday = section == QLatin1String("birthday") ? m_book->birthday(uid) : std::nullopt;
     const QDate today = QDate::currentDate();
     const bool celebrates = birthday && birthday->onOrAfter(today) == today;
@@ -269,12 +296,16 @@ void FriendsToday::open(const QString& section, const QString& uid) {
     if (celebrates) m_client->suggestions()->updateStickers(L("sinh nhật", "birthday"));
 }
 
-void FriendsToday::showAll() {
-    if (m_client) m_client->contactModel()->setCategoryFilter(latin(kPages[kFriendsPage].key));
+void FriendsToday::showAll(const QString& section) {
+    if (!m_client) return;
+    if (section == kRecentSection) m_client->startSearch(QString());
+    else m_client->contactModel()->setCategoryFilter(latin(kPages[kFriendsPage].key));
 }
 
-void FriendsToday::dismiss(const QString& uid) {
-    if (m_book) m_book->hideFromQuiet(uid);
+void FriendsToday::dismiss(const QString& section, const QString& uid) {
+    if (!m_client) return;
+    if (section == kRecentSection) m_client->recentSearches()->remove(uid);
+    else m_book->hideFromQuiet(uid);
 }
 
 }

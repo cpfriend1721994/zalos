@@ -62,6 +62,10 @@ void PersonCellItem::show(const BoardPerson& person, const QString& dismissTip) 
     m_avatar->setName(person.name);
     m_avatar->setIsOnline(person.online);
     m_avatar->setAvatarUrl(person.avatarUrl);
+    m_avatar->setIconName(person.icon);
+    m_avatar->setIsGroup(person.isGroup);
+    m_avatar->setMemberAvatars(person.memberAvatars);
+    m_avatar->setMemberCount(person.memberCount);
     setTooltip(person.tip);
     refresh();
 }

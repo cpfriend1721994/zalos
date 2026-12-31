@@ -355,7 +355,7 @@ private slots:
             QCOMPARE(recent->count(), 6);
 
             client.setUserForTesting(person, QStringLiteral("Fixture Renamed"), QString());
-            recent->setWatched(true);
+            recent->setWatched(&client, true);
             QVERIFY(recentNames(client).contains(QStringLiteral("Fixture Renamed")));
             QVERIFY(!recentNames(client).contains(QStringLiteral("Fixture Person 2")));
 
@@ -384,7 +384,7 @@ private slots:
             client.openOfflineCacheForTesting(owner);
             addRecentPeople(client);
             auto* recent = client.recentSearches();
-            recent->setWatched(true);
+            recent->setWatched(&client, true);
             QCOMPARE(recentNames(client), (QStringList{"Fixture Person 5", "Fixture Person 4", "Fixture Person 3", "Fixture Person 1"}));
             client.setHiddenThreadsForTesting({});
             QCOMPARE(recentNames(client), (QStringList{"LUNCH plan", "Fixture Person 2", "Fixture Person 5",
@@ -430,7 +430,7 @@ private slots:
         ZaloClient client;
         client.openOfflineCacheForTesting(QStringLiteral("u-recent-b"));
         addRecentPeople(client);
-        client.recentSearches()->setWatched(true);
+        client.recentSearches()->setWatched(&client, true);
         QCOMPARE(client.recentSearches()->count(), 0);
     }
 

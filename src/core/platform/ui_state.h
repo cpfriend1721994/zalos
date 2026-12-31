@@ -150,6 +150,7 @@ signals:
     void shortcutsHelpChanged();
     void modalStateChanged();
     void profileCloseRequested();
+    void searchRequested(const QString& text);
     void pollCloseRequested();
 
 private:

@@ -4,6 +4,7 @@
 #include "ai_stickers.h"
 #include "message_copy_format.h"
 #include "call/call_bridge.h"
+#include "models/recent_search_model.h"
 #include "models/cloud_items_model.h"
 #include "models/message_search_model.h"
 #include "base/text_fold.h"
@@ -623,6 +624,20 @@ void ZaloClient::openSearchResult(const QString& id, const QString& name, const 
     }
     setCurrentNavigationTab("messages");
     selectConversation(id, name, avatar);
+}
+
+void ZaloClient::startSearch(const QString& text) {
+    setCurrentNavigationTab(QStringLiteral("messages"));
+    emit m_ui->searchRequested(text);
+}
+
+void ZaloClient::openRecentSearch(const QString& id) {
+    const QList<Models::RecentSearchModel::Row> rows = m_recentSearches->rows();
+    const auto hit = std::ranges::find(rows, id, &Models::RecentSearchModel::Row::id);
+    if (hit == rows.cend()) return;
+    m_recentSearches->touch(id);
+    if (hit->convId.isEmpty()) startSearch(hit->convName);
+    else openSearchResult(hit->convId, hit->convName, hit->avatar, hit->isGroup);
 }
 
 void ZaloClient::openMessageFromSearch(const QString& convId, const QString& msgId) {

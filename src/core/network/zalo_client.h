@@ -337,6 +337,8 @@ public:
     Models::MessageSearchModel* peopleSearch() const { return m_peopleSearch; }
     Models::MessageSearchModel* hiddenSearch() const { return m_hiddenSearch; }
     Models::RecentSearchModel* recentSearches() const { return m_recentSearches; }
+    void openRecentSearch(const QString& id);
+    void startSearch(const QString& text);
     Models::CloudItemsModel* cloudItems() const { return m_cloudItems; }
     HiddenChats* hiddenChats() const { return m_hiddenChats; }
     static bool isReparsedOnLoad(const QString& msgType);

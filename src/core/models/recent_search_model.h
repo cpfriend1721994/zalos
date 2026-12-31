@@ -3,6 +3,7 @@
 #include <QtQml/qqmlregistration.h>
 
 #include <QList>
+#include <QSet>
 #include <QString>
 #include <QTimer>
 #include <QVariantList>
@@ -43,6 +44,8 @@ public:
         bool isGroup{false};
         QVariantList memberAvatars;
         int memberCount{0};
+
+        friend bool operator==(const Row&, const Row&) = default;
     };
 
     explicit RecentSearchModel(Hooks hooks, QObject* parent = nullptr);
@@ -52,13 +55,18 @@ public:
     void addChat(const QString& chat);
     void addKeyword(const QString& keyword, const QString& chat);
     void touch(const QString& id);
-    void removeRow(int row);
+    void removeRow(int row) { remove(m_rows.value(row).id); }
+    void remove(const QString& id);
     void clearAll();
     void syncHidden();
     void forgetHidden();
-    void setWatched(bool watched);
+    void setWatched(const QObject* viewer, bool watched);
     void refreshSoon();
     Row row(int row) const { return m_rows.value(row); }
+    const QList<Row>& rows() const { return m_rows; }
+
+signals:
+    void rowsChanged();
 
 private:
     struct Entry {
@@ -84,7 +92,7 @@ private:
     QList<Entry> m_entries;
     QList<Row> m_rows;
     QTimer m_refreshTimer;
-    bool m_watched{false};
+    QSet<const QObject*> m_viewers;
 };
 
 }

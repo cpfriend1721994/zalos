@@ -3,6 +3,7 @@
 #include <QList>
 #include <QObject>
 #include <QString>
+#include <QVariantList>
 #include <QtQml/qqmlregistration.h>
 
 namespace Zalos::Core::Platform {
@@ -13,6 +14,10 @@ struct BoardPerson {
     QString avatarUrl;
     QString detail;
     QString tip;
+    QString icon;
+    QVariantList memberAvatars;
+    int memberCount{0};
+    bool isGroup{false};
     bool online{false};
     bool accent{false};
 

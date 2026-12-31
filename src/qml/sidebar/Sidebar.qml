@@ -85,7 +85,10 @@ Rectangle {
         listCount: convList.count
         engaged: sidebarHeader.searchFocused || recentLoader.activeFocus
         onClearRequested: root.closeSearch()
-        onInputRequested: function(text: string): void { sidebarHeader.search(text); }
+        onInputRequested: function(text: string): void {
+            if (!root.visible) ZaloClient.openWelcomeScreen();
+            sidebarHeader.search(text);
+        }
     }
     readonly property string trimmedSearchQuery: sidebarSearch.query
     readonly property bool searching: sidebarSearch.searching

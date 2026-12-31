@@ -111,8 +111,7 @@ void RecentSearchModel::touch(const QString& id) {
     add(entry);
 }
 
-void RecentSearchModel::removeRow(int row) {
-    const QString id = m_rows.value(row).id;
+void RecentSearchModel::remove(const QString& id) {
     if (id.isEmpty()) return;
     m_entries.removeIf([&id](const Entry& entry) { return entry.id() == id; });
     save();
@@ -143,13 +142,17 @@ void RecentSearchModel::forgetHidden() {
     refresh();
 }
 
-void RecentSearchModel::setWatched(bool watched) {
-    m_watched = watched;
-    if (watched) refresh();
+void RecentSearchModel::setWatched(const QObject* viewer, bool watched) {
+    if (!watched) {
+        m_viewers.remove(viewer);
+        return;
+    }
+    m_viewers.insert(viewer);
+    refresh();
 }
 
 void RecentSearchModel::refreshSoon() {
-    if (m_watched) m_refreshTimer.start();
+    if (!m_viewers.isEmpty()) m_refreshTimer.start();
 }
 
 RecentSearchModel::Row RecentSearchModel::chatRow(const Entry& entry) const {
@@ -182,7 +185,10 @@ void RecentSearchModel::refresh() {
             words.append(row);
         }
     }
-    applyRows(m_rows, words + chats);
+    words += chats;
+    if (words == m_rows) return;
+    applyRows(m_rows, std::move(words));
+    emit rowsChanged();
 }
 
 }

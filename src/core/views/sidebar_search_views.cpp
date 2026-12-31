@@ -5,6 +5,7 @@
 #include "models/recent_search_model.h"
 #include "network/people_finder.h"
 #include "network/zalo_client.h"
+#include "platform/ui_state.h"
 #include "views/social_views.h"
 
 #include <algorithm>
@@ -42,9 +43,10 @@ void SidebarSearchController::setClient(QObject* client) {
                     this, &SidebarSearchController::refreshCounts),
             connect(m_client->recentSearches(), &Models::RecentSearchModel::countChanged,
                     this, &SidebarSearchController::refreshRecent),
+            connect(m_client->ui(), &Platform::UiState::searchRequested, this, &SidebarSearchController::inputRequested),
         };
     }
-    if (m_client) m_client->recentSearches()->setWatched(m_engaged);
+    if (m_client) m_client->recentSearches()->setWatched(this, m_engaged);
     emit clientChanged();
     refreshQuery();
     refreshCounts();
@@ -172,7 +174,7 @@ void SidebarSearchController::openFirstPersonHit() {
 void SidebarSearchController::setEngaged(bool engaged) {
     if (m_engaged == engaged) return;
     m_engaged = engaged;
-    if (m_client) m_client->recentSearches()->setWatched(engaged);
+    if (m_client) m_client->recentSearches()->setWatched(this, engaged);
     emit engagedChanged();
     refreshRecent();
 }
@@ -204,17 +206,9 @@ void SidebarSearchController::noteOpened(const QString& id) {
 
 void SidebarSearchController::openRecent(int row) {
     if (!m_client) return;
-    Models::RecentSearchModel* recent = m_client->recentSearches();
-    const Models::RecentSearchModel::Row hit = recent->row(row);
-    if (hit.id.isEmpty()) return;
-    if (hit.convId.isEmpty()) {
-        recent->touch(hit.id);
-        emit inputRequested(hit.convName);
-        return;
-    }
-    emit clearRequested();
-    recent->touch(hit.id);
-    m_client->openSearchResult(hit.convId, hit.convName, hit.avatar, hit.isGroup);
+    const Models::RecentSearchModel::Row hit = m_client->recentSearches()->row(row);
+    if (!hit.convId.isEmpty()) emit clearRequested();
+    m_client->openRecentSearch(hit.id);
 }
 
 void SidebarSearchController::removeRecent(int row) {

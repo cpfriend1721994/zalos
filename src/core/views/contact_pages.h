@@ -73,13 +73,14 @@ class FriendsToday : public QObject {
 
 public:
     explicit FriendsToday(QObject* parent = nullptr);
+    ~FriendsToday() override;
 
     Platform::PeopleBoard board() const { return m_board; }
     bool quiet() const;
 
     Q_INVOKABLE void open(const QString& section, const QString& uid);
-    Q_INVOKABLE void dismiss(const QString& uid);
-    Q_INVOKABLE void showAll();
+    Q_INVOKABLE void dismiss(const QString& section, const QString& uid);
+    Q_INVOKABLE void showAll(const QString& section);
 
 signals:
     void changed();
@@ -91,6 +92,7 @@ private:
     Platform::BoardPerson person(const QString& uid) const;
     People birthdays(const QDate& today) const;
     People quietFriends(qint64 now) const;
+    People recentSearches() const;
     QStringList byActivity(const std::function<bool(const QString&)>& wanted) const;
     void greet(const QString& uid);
 

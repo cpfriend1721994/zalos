@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Today in Contacts:** Contacts now opens on a new "Hôm nay" page. It shows birthdays today and in the next 7 days, and people you used to chat with a lot but haven't for two months. Clicking someone whose birthday is today opens the chat with a wish already typed and birthday stickers ready; nothing is sent until you send it.
+- **Today in Contacts:** Contacts now opens on a new "Hôm nay" page. It shows birthdays today and in the next 7 days, your recent searches, and people you used to chat with a lot but haven't for two months. Clicking someone whose birthday is today opens the chat with a wish already typed and birthday stickers ready; nothing is sent until you send it.
 - **Since When You've Been Chatting:** a profile now has a "Nhắn từ" line under the birthday, with the month of your first message and the number of messages, counted from what is saved on this computer.
 - **Recall Several Messages at Once:** select your own messages and press "Thu hồi" in the bar at the bottom to take back up to 50 of them for everyone, like in Zalo on the computer. The button is available when every selected message can still be recalled.
 - **Send and Receive Folders:** drop a folder on a chat, or press "…" → "Gửi thư mục", to send it in one message like Zalo on the computer, up to 800 MB. A folder someone sends you shows its name and number of files; click it and Zalos saves it next to your downloads and opens it, without replacing anything already there. Folders with unsafe contents are not unpacked.
