@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Today in Contacts:** Contacts now opens on a new "Hôm nay" page. It shows birthdays today and in the next 7 days, your close friends, friends who are active now, and people you used to chat with a lot but haven't for two months. Clicking someone whose birthday is today opens the chat with a wish already typed and birthday stickers ready; nothing is sent until you send it.
+- **Close Friends:** press the star next to a friend in Contacts, or on their profile, to add them to "Bạn thân". Zalos also suggests a few people you chat with most.
+- **Private Notes:** write down things to remember about a friend on their profile, such as a shirt size or their kids' names. Searching finds friends by their notes too.
+- **Keep-in-Touch Reminders:** on a friend's profile, "Nhắc hỏi thăm" reminds you when the two of you haven't chatted for a week, 2 weeks, a month or 3 months. The reminder shows on "Hôm nay" and as a desktop notification, and starts over whenever you chat.
+- **You and This Person:** a friend's profile now shows how many messages you have exchanged and since when, the days left until their birthday, the number of shared groups and your latest shared pictures. Messages are counted from what is saved on this computer.
+- **Only for You:** close friends, notes and reminders stay on this computer, are kept separately for each account and are included in backups. The other person can't see them.
 - **Record as Text:** while recording from "…" → "Ghi âm", you can now choose between "Gửi bản ghi âm" and "Gửi dạng văn bản", like in Zalo on the phone. With text, press "Xong" and Zalo turns what you said into text and puts it in the message box, so you can check it before sending. Zalos remembers your choice, and you can switch while you speak. Enter finishes a recording and Esc cancels it. The choice appears only when Zalo offers speech to text for your account; the recording is then sent to Zalo to be converted, but not to the person you are chatting with.
 - **Use Your Desktop's Accent Color:** Settings → "Giao diện" → "Màu nhấn" has a new "Lấy màu hệ thống" button on the right. It takes the accent color your desktop uses now and sets it as your custom color.
 - **Emoji, Stickers and GIFs as Three Buttons:** Settings → "Trò chuyện" → "Biểu tượng, sticker, GIF", right below "Công cụ soạn tin", chooses between one button for all three, as before, and a separate button for each next to the message box.
