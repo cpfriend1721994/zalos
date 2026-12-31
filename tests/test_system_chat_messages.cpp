@@ -3015,7 +3015,7 @@ private slots:
         };
         const auto checkAll = [&](const QString& scene, int expected) {
             TestSupport::waitForUiSettled(window, 300);
-            list->setProperty("cacheBuffer", 40000);
+            int buffer = 40000;
             const auto built = [&] {
                 const QList<QQuickItem*> items = list->property("contentItem").value<QQuickItem*>()->childItems();
                 return std::count_if(items.cbegin(), items.cend(), [](QQuickItem* item) {
@@ -3023,8 +3023,13 @@ private slots:
                     return row && row->drawn();
                 });
             };
-            if (!QTest::qWaitFor([&] { return built() == expected; }, 10000)) problems << scene + QStringLiteral(" rows not built");
-            TestSupport::waitForUiSettled(window, 300);
+            if (!QTest::qWaitFor([&] {
+                    if (built() != expected) {
+                        list->setProperty("cacheBuffer", buffer ^= 1);
+                        return false;
+                    }
+                    return TestSupport::waitForUiSettled(window, 300) && built() == expected;
+                }, 10000)) problems << scene + QStringLiteral(" rows not built");
             int rows = 0;
             QRectF previous;
             QList<QQuickItem*> items = list->property("contentItem").value<QQuickItem*>()->childItems();

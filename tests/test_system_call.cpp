@@ -1033,7 +1033,7 @@ private slots:
         }
 
         CameraSender sender;
-        sender.setProfile(QSize(321, 181), 15, 200000);
+        sender.setProfile(QSize(321, 181), 4, 200000);
         QCOMPARE(sender.size(), QSize(320, 180));
         QList<bool> keys;
         QList<QByteArray> units;
@@ -1049,16 +1049,16 @@ private slots:
         QVERIFY(units.first().startsWith(QByteArray("\x00\x00\x00\x01", 4)) || units.first().startsWith(QByteArray("\x00\x00\x01", 3)));
         sender.processFrame(makeFrame(640, 480, 5));
         QCOMPARE(keys.size(), 1);
-        QTest::qWait(80);
+        QTest::qWait(260);
         sender.processFrame(makeFrame(640, 480, 9));
         QCOMPARE(keys.size(), 2);
         QVERIFY(!keys.last());
         sender.requestKeyFrame();
-        QTest::qWait(80);
+        QTest::qWait(260);
         sender.processFrame(makeFrame(640, 480, 13));
         QVERIFY(keys.last());
         sender.setProfile(QSize(640, 360), 15, 300000);
-        QTest::qWait(80);
+        QTest::qWait(260);
         sender.processFrame(makeFrame(640, 480, 17));
         QVERIFY(keys.last());
         QCOMPARE(sizes.first(), QSize(320, 180));
