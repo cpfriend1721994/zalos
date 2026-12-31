@@ -373,6 +373,24 @@ private Q_SLOTS:
             QVERIFY(!applyRinging(c, {kA}));
             QVERIFY(!takePlaceholder(c, kA));
         }
+        {
+            Call c = outgoing(2);
+            QVERIFY(takePlaceholder(c, kB).has_value());
+            Member early;
+            early.state = QStringLiteral("ringing");
+            c.setMember(MemberKey::ofUid(kB), early);
+            const QHash<double, QString> ids = addedInvites(QJsonArray(), QJsonObject{{a, kA}, {b, kB}, {QStringLiteral("9"), 7}}, {a, b});
+            QCOMPARE(ids.size(), 2);
+            bindInvitees(c, ids);
+            QCOMPARE(int(c.members.size()), 2);
+            QCOMPARE(nameOf(c, kA), QStringLiteral("Fixture A"));
+            QCOMPARE(nameOf(c, kB), QStringLiteral("Fixture B"));
+            QCOMPARE(c.member(MemberKey::ofUid(kB))->state, QStringLiteral("ringing"));
+            QCOMPARE(activeMembers(c), 2);
+            QCOMPARE(inviteUid(c, b), kB);
+        }
+        QCOMPARE(failedInvites(QJsonObject{{"failedId", QJsonObject{{a, -1}}}, {"noise", QJsonObject{{b, -1}}}}, {a, b}), (QStringList{a, b}));
+        QVERIFY(failedInvites(QJsonObject{{"failedId", QJsonObject()}, {"noise", QJsonObject{{a, kA}}}}, {a, b}).isEmpty());
     }
 
     void rtp() {

@@ -24,6 +24,8 @@ void EngineCore::onGroupControl(const QString& act, const QJsonObject& d) {
     const QJsonValue id = d.contains("id") ? d.value("id") : d.value("callId");
     if (!id.isUndefined() && num(id) != c->callId) return;
     const double who = jsOr0(num(js::truthy(d.value("userId")) ? d.value("userId") : d.value("fromId")));
+    if (act == QLatin1String("group_add_user")) return groupUsersAdded(d);
+    if (who != 0 && who != c->localUid && groupRefused(who, act, d)) return;
     if (act == QLatin1String("group_broadcast")) {
         if (who != 0 && who != c->localUid)
             groupMember(who, MemberInfo{num(d.value("callState")) == 3 ? QStringLiteral("incall") : QStringLiteral("ringing"),
@@ -61,7 +63,10 @@ void EngineCore::onGroupControl(const QString& act, const QJsonObject& d) {
             groupFinish(c->state == QLatin1String("connected") ? 50 : 0, QStringLiteral("groupEnded"), false, true);
             return;
         }
-        if (who != 0) groupMemberLeft(who, act);
+        if (who == 0) return;
+        const Member* m = c->member(MemberKey::ofUid(who));
+        if (m ? memberWaiting(*m) : c->inviteIdByUid.contains(who)) groupMemberGone(MemberKey::ofUid(who), QStringLiteral("memberNotJoined"));
+        else groupMemberLeft(who, act);
         return;
     }
     log(QStringLiteral("group control %1").arg(act));
@@ -537,6 +542,7 @@ void EngineCore::groupMember(double uid, const MemberInfo& info) {
     }
     c->setMember(key, next);
     if (info.state && *info.state == QLatin1String("incall")) {
+        c->member(key)->joined = true;
         c->answered = true;
         if (c->ringTimer) {
             c->ringTimer->stop();
@@ -612,35 +618,31 @@ void EngineCore::groupPresence(const QJsonArray& partners) {
     const CallPtr c = m_call;
     if (!c || !c->group) return;
     constexpr double kNoAnswerMs = 50000;
+    constexpr double kFreshRingMs = 10000;
     const double t = now();
     QVector<double> present;
+    QHash<double, QString> refused;
     for (const QJsonValue& v : partners) {
         const QJsonObject p = v.toObject();
-        if (num(p.value("callState")) == 3) present.push_back(num(p.value("userId")));
+        const double state = num(p.value("callState"));
+        if (state == 3) present.push_back(num(p.value("userId")));
+        else if (state == 5 || state == 6) refused.insert(jsOr0(num(p.value("userId"))), memberStateCode(p.value("callState")));
     }
     QVector<std::pair<double, QString>> absent;
-    QVector<std::pair<double, QString>> noAnswer;
+    std::vector<std::pair<MemberKey, QString>> gone;
     for (auto& [k, m] : c->members) {
-        if (!k.numeric) continue;
-        if (m.state == QLatin1String("ringing") || m.state == QLatin1String("calling")) {
-            if (m.ringSince <= 0) m.ringSince = t;
-            else if (t - m.ringSince >= kNoAnswerMs) noAnswer.append({k.uid, m.name});
+        if (memberWaiting(m)) {
+            const double waited = m.ringSince > 0 ? t - m.ringSince : 0;
+            if (k.numeric && m.ringSince <= 0) m.ringSince = t;
+            else if (waited >= kNoAnswerMs) gone.emplace_back(k, QStringLiteral("memberNoAnswer"));
+            else if (k.numeric && waited >= kFreshRingMs && refused.contains(k.uid)) gone.emplace_back(k, refused.value(k.uid));
             continue;
         }
+        if (!k.numeric) continue;
         if (m.state == QLatin1String("incall") && !partners.isEmpty() && !present.contains(k.uid))
             absent.append({k.uid, m.name});
     }
-    for (const auto& [uid, name] : noAnswer) {
-        m_ui->notice(QStringLiteral("memberNoAnswer"), QJsonObject{{"inviter", name}});
-        std::weak_ptr<Call> weak = c;
-        later(5000, [this, weak] {
-            const CallPtr c = weak.lock();
-            if (!c || m_call != c) return;
-            if (c->audioNotice.isEmpty()) m_ui->clearNotice();
-            else m_ui->notice(c->audioNotice);
-        });
-        groupMemberLeft(uid, QStringLiteral("noAnswer"));
-    }
+    for (const auto& [key, code] : gone) groupMemberGone(key, code);
     for (const auto& [uid, name] : absent) groupMemberLeft(uid, QStringLiteral("roster"));
 }
 
@@ -680,6 +682,7 @@ void EngineCore::groupStatus() {
         const double since = c->answered && !names.isEmpty() ? c->startedAt : 0;
         m_ui->status(code, since, params);
     }
+    groupInviteToUi();
 }
 
 void EngineCore::groupEnded(const QString& why) {

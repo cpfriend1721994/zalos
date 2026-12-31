@@ -802,6 +802,10 @@ void EngineCore::onRecvSignal(const QString& command, const QJsonObject& data) {
         }
         return;
     }
+    if (command == QLatin1String("12435")) {
+        groupInviteAnswered(data);
+        return;
+    }
     if (command == QLatin1String("411") || command == QLatin1String("413")) {
         onHoldReply(command == QLatin1String("411"), data);
         return;

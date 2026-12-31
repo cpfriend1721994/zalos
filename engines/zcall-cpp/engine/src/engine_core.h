@@ -44,6 +44,7 @@ struct Member {
     bool muted{false};
     bool camOff{false};
     double ringSince{0};
+    bool joined{false};
 };
 
 struct MemberInfo {
@@ -130,6 +131,9 @@ struct Call {
     QString statusText;
     bool hasStatusText{false};
     std::map<uint32_t, MemberVideo> videos;
+    QHash<QString, QStringList> invitesInFlight;
+    QString inviteKey;
+    int noticeTurn{0};
 
     Member* member(const MemberKey& k);
     void setMember(const MemberKey& k, const Member& m);
@@ -189,6 +193,7 @@ public:
     void uiHold(bool on) override;
     void uiVideoUpgradeRequest() override;
     void uiVideoUpgradeResponse(bool accept) override;
+    void uiInvite(const QJsonArray& people) override;
 
 private:
     using CallPtr = std::shared_ptr<Call>;
@@ -260,6 +265,12 @@ private:
     void groupPresence(const QJsonArray& partners);
     void groupCheckEmpty(const QString& why);
     void groupStatus();
+    void groupInviteAnswered(const QJsonObject& data);
+    void groupUsersAdded(const QJsonObject& d);
+    bool groupRefused(double uid, const QString& act, const QJsonObject& d);
+    void groupMemberGone(const MemberKey& key, const QString& code);
+    void groupMemberNotice(const QString& code, const QString& name = QString());
+    void groupInviteToUi();
     void groupEnded(const QString& why);
     void groupHangup(const QString& why);
     void groupCancel(const QString& why);

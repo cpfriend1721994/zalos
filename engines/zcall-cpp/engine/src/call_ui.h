@@ -65,6 +65,7 @@ public:
     virtual void uiHold(bool on) = 0;
     virtual void uiVideoUpgradeRequest() = 0;
     virtual void uiVideoUpgradeResponse(bool accept) = 0;
+    virtual void uiInvite(const QJsonArray&) {}
 };
 
 class CallUi {

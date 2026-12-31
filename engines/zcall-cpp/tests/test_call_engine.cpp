@@ -74,6 +74,76 @@ public:
     bool started{false};
     std::function<void(std::optional<InitReply>)> ready;
 };
+
+class GroupUiProbe : public HeadlessUi {
+public:
+    bool rich() const override { return true; }
+    void incoming(const UiIncoming&, AcceptFn onAccept, RejectFn) override { accept = std::move(onAccept); }
+    void members(const QJsonArray& list) override { shown = list; }
+    void notice(const QString& code, const QJsonObject& params) override { notices << code + QLatin1Char(':') + params.value("inviter").toString(); }
+    void extra(const QString& key, const QJsonValue& value) override {
+        if (key == QLatin1String("invite")) invite = value.toObject();
+    }
+    QString stateOf(const QString& name) const {
+        for (const QJsonValue& v : shown)
+            if (v.toObject().value("name").toString() == name) return v.toObject().value("state").toString();
+        return {};
+    }
+
+    AcceptFn accept;
+    QJsonArray shown;
+    QStringList notices;
+    QJsonObject invite;
+};
+
+struct GroupHost {
+    const QString a{QStringLiteral("1111111111111111111")};
+    const QString b{QStringLiteral("2222222222222222222")};
+    const QString c{QStringLiteral("3333333333333333333")};
+    double time{100000};
+    QList<QJsonObject> frames;
+    MuteProbe media;
+    GroupUiProbe ui;
+    EngineCore core{[this](const QJsonObject& f) { frames.append(f); }, &media, &ui, true};
+    double callId{0};
+
+    static QJsonObject person(const QString& id, const char* name) { return {{"id", id}, {"name", QLatin1String(name)}, {"avatar", ""}}; }
+    QList<QJsonObject> signalsOf(int command) const {
+        QList<QJsonObject> out;
+        for (const QJsonObject& f : frames)
+            if (f.value("type").toString() == QLatin1String("sendSignal") && f.value("command").toInt() == command)
+                out.append(f.value("data").toObject());
+        return out;
+    }
+    void reply(int command, const QJsonObject& data) {
+        core.onZaloFrame(QJsonObject{{"type", "recvSignal"}, {"command", command}, {"data", data}});
+    }
+    void control(const char* act, int uid, QJsonObject data = {}) {
+        data.insert("id", callId);
+        data.insert("userId", uid);
+        core.onZaloFrame(QJsonObject{{"type", "control"}, {"data", QJsonObject{{"act", QLatin1String(act)}, {"data", data}}}});
+    }
+    void begin(int maxUsers) {
+        core.setClock(EngineClock{[this] { return time; }, [this] { return time; }});
+        core.onZaloFrame(QJsonObject{
+            {"type", "request"},
+            {"command", "makeCall"},
+            {"data", QJsonObject{{"type", 6},
+                                 {"groupInfo", QJsonObject{{"id", "g-1"}, {"name", "Fixture Group"}, {"maxUsers", maxUsers}}},
+                                 {"partner", QJsonArray{person(a, "Fixture A")}}}}});
+        callId = signalsOf(12433).value(0).value("callId").toDouble();
+        reply(12433, QJsonObject{{"hostCall", 900},
+                                 {"params", QJsonObject{{"status", 0}, {"toId", QJsonArray{501}}, {"noise", QJsonObject{{a, 501}}},
+                                                        {"callSetting", QJsonObject{{"session", "s-1"},
+                                                                                    {"servers", QJsonArray{QJsonObject{{"rtpaddr", "10.0.0.1:4200"}}}}}}}}});
+        if (media.ready) media.ready(std::nullopt);
+        control("group_answer", 501);
+    }
+    void matched(const QString& id, int uid) {
+        reply(12435, QJsonObject{{"calleeId", id}, {"status", 0},
+                                 {"params", QJsonObject{{"status", 1}, {"toId", QJsonArray()}, {"noise", QJsonObject{{id, uid}}}}}});
+    }
+};
 }
 
 class TestCallEngine : public QObject {
@@ -1022,6 +1092,105 @@ private Q_SLOTS:
         holdReply(413);
         QVERIFY(media.muted);
         QCOMPARE(peerMicState(), 1);
+    }
+
+    void groupInviteAsksOnceAndFollowsTheAnswer() {
+        GroupHost host;
+        host.begin(4);
+        QCOMPARE(host.ui.stateOf(QStringLiteral("Fixture A")), QStringLiteral("incall"));
+        QCOMPARE(host.ui.invite, (QJsonObject{{"busy", QJsonArray{host.a}}, {"room", 2}}));
+
+        const QJsonArray people{GroupHost::person(host.b, "Fixture B"), GroupHost::person(host.b, "Fixture B"),
+                                GroupHost::person(host.a, "Fixture A")};
+        host.core.uiInvite(people);
+        host.core.uiInvite(people);
+        const QList<QJsonObject> sent = host.signalsOf(12435);
+        QCOMPARE(sent.size(), 1);
+        QCOMPARE(sent.first().keys(), (QStringList{"callId", "callType", "calleeId", "data", "hostCall", "partners", "session"}));
+        QCOMPARE(sent.first().value("callId").toDouble(), host.callId);
+        QCOMPARE(sent.first().value("callType").toInt(), 1);
+        QCOMPARE(sent.first().value("calleeId").toString(), host.b);
+        QCOMPARE(sent.first().value("hostCall").toInt(), 900);
+        QCOMPARE(sent.first().value("session").toString(), QStringLiteral("s-1"));
+        QCOMPARE(QJsonDocument::fromJson(sent.first().value("partners").toString().toUtf8()).array(), QJsonArray{host.b});
+        QCOMPARE(QJsonDocument::fromJson(sent.first().value("data").toString().toUtf8()).object(),
+                 (QJsonObject{{"groupId", "g-1"}, {"groupName", "Fixture Group"}, {"hostCall", 900}, {"maxUsers", 4},
+                              {"noiseId", QJsonArray{host.b}}}));
+        QCOMPARE(host.ui.stateOf(QStringLiteral("Fixture B")), QStringLiteral("calling"));
+        QCOMPARE(host.ui.invite.value("room").toInt(), 1);
+
+        host.matched(host.b, 502);
+        QCOMPARE(host.ui.stateOf(QStringLiteral("Fixture B")), QStringLiteral("calling"));
+        host.control("group_ring_ring", 502);
+        QCOMPARE(host.ui.stateOf(QStringLiteral("Fixture B")), QStringLiteral("ringing"));
+        host.control("group_answer", 502);
+        QCOMPARE(host.ui.stateOf(QStringLiteral("Fixture B")), QStringLiteral("incall"));
+        QVERIFY(host.ui.notices.isEmpty());
+
+        host.core.uiInvite({GroupHost::person(host.c, "Fixture C")});
+        QCOMPARE(host.ui.invite.value("room").toInt(), 0);
+        host.core.uiInvite({GroupHost::person(QStringLiteral("4444444444444444444"), "Fixture D")});
+        QCOMPARE(host.signalsOf(12435).size(), 2);
+        QCOMPARE(host.ui.notices, QStringList{"groupFull:"});
+        QCOMPARE(host.ui.stateOf(QStringLiteral("Fixture D")), QString());
+    }
+
+    void groupInviteShowsWhyNobodyCame() {
+        GroupHost host;
+        host.begin(8);
+        const QJsonArray person{GroupHost::person(host.c, "Fixture C")};
+        const QString name = QStringLiteral("Fixture C");
+
+        host.core.uiInvite(person);
+        host.reply(12435, QJsonObject{{"calleeId", host.c}, {"status", -1}, {"failed", true}});
+        QCOMPARE(host.ui.stateOf(name), QString());
+        QCOMPARE(host.ui.notices, QStringList{"groupInviteFailed:Fixture C"});
+
+        host.core.uiInvite(person);
+        host.matched(host.c, 503);
+        host.control("group_ring_ring", 503);
+        host.control("group_reject", 503);
+        QCOMPARE(host.ui.stateOf(name), QString());
+        QCOMPARE(host.ui.notices.last(), QStringLiteral("memberDeclined:Fixture C"));
+        QCOMPARE(host.ui.invite.value("busy").toArray(), QJsonArray{host.a});
+
+        host.core.uiInvite(person);
+        QCOMPARE(host.signalsOf(12435).size(), 3);
+        QCOMPARE(host.ui.stateOf(name), QStringLiteral("calling"));
+        host.matched(host.c, 503);
+        const QJsonObject present{{"data", QJsonObject{{"error", 0}, {"partnerInfo", QJsonArray{QJsonObject{{"userId", 501}, {"callState", 3}}}}}}};
+        host.time += 40000;
+        host.reply(12097, present);
+        QCOMPARE(host.ui.stateOf(name), QStringLiteral("calling"));
+        host.time += 11000;
+        host.reply(12097, present);
+        QCOMPARE(host.ui.stateOf(name), QString());
+        QCOMPARE(host.ui.notices.last(), QStringLiteral("memberNoAnswer:Fixture C"));
+        QCOMPARE(host.ui.stateOf(QStringLiteral("Fixture A")), QStringLiteral("incall"));
+        QVERIFY(host.core.inCall());
+    }
+
+    void groupGuestSeesNewPeopleButCannotInvite() {
+        GroupHost guest;
+        guest.callId = 77;
+        guest.control("group_request", 501, QJsonObject{
+            {"receiverId", 900}, {"hostCall", 501}, {"groupId", 5}, {"groupName", "Fixture Group"},
+            {"callSetting", QJsonObject{{"session", "s-1"}, {"servers", QJsonArray{QJsonObject{{"rtpaddr", "10.0.0.1:4200"}}}}}},
+            {"partnerInfo", QJsonArray{QJsonObject{{"userId", 501}, {"name", "Fixture A"}, {"callState", 3}}}}});
+        QVERIFY(guest.ui.accept != nullptr);
+        guest.ui.accept(false);
+        QVERIFY(guest.media.ready != nullptr);
+        guest.media.ready(std::nullopt);
+        guest.core.uiInvite({GroupHost::person(guest.b, "Fixture B")});
+        QVERIFY(guest.signalsOf(12435).isEmpty());
+        QVERIFY(guest.ui.invite.isEmpty());
+
+        guest.control("group_add_user", 501, QJsonObject{
+            {"toId", QJsonArray{504}},
+            {"partnerInfo", QJsonArray{QJsonObject{{"userId", 504}, {"name", "Fixture D"}, {"callState", 0}}}}});
+        QCOMPARE(guest.ui.stateOf(QStringLiteral("Fixture D")), QStringLiteral("calling"));
+        guest.control("group_answer", 504);
+        QCOMPARE(guest.ui.stateOf(QStringLiteral("Fixture D")), QStringLiteral("incall"));
     }
 
     void cleanupTestCase() {

@@ -350,6 +350,8 @@ void ElectronCallUi::onAction(const QJsonObject& m) {
         m_listener->uiVideoUpgradeRequest();
     } else if (action == QLatin1String("upgradeResponse")) {
         m_listener->uiVideoUpgradeResponse(m.value("accept").toBool());
+    } else if (action == QLatin1String("invite")) {
+        m_listener->uiInvite(m.value("people").toArray());
     } else if (action == QLatin1String("record")) {
         m_state.insert("recording", m.value("on").toBool());
         m_listener->uiRecord(m.value("on").toBool());

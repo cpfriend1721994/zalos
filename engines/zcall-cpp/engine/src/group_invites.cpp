@@ -142,4 +142,143 @@ bool applyRinging(Call& c, const QVector<double>& uids) {
     return changed;
 }
 
+bool memberWaiting(const Member& m) { return m.state == QLatin1String("ringing") || m.state == QLatin1String("calling"); }
+
+bool memberActive(const Member& m) { return m.state == QLatin1String("incall") || memberWaiting(m); }
+
+QString memberStateCode(const QJsonValue& callState) {
+    const double state = num(callState);
+    if (state == 4) return QStringLiteral("memberNotJoined");
+    if (state == 5) return QStringLiteral("memberDeclined");
+    if (state == 6) return QStringLiteral("memberNoAnswer");
+    return {};
+}
+
+int activeMembers(const Call& c) {
+    int count = 0;
+    for (const auto& [k, m] : c.members) {
+        if (c.shareScreenId != 0 && k.numeric && k.uid == c.shareScreenId) continue;
+        if (memberActive(m)) ++count;
+    }
+    return count;
+}
+
+double inviteUid(const Call& c, const QString& id) {
+    for (auto it = c.inviteIdByUid.cbegin(); it != c.inviteIdByUid.cend(); ++it)
+        if (it.value() == id) return it.key();
+    return 0;
+}
+
+QStringList busyInviteIds(const Call& c) {
+    QStringList busy;
+    QSet<QString> gone;
+    bool stranger = false;
+    for (const auto& [k, m] : c.members) {
+        if (c.shareScreenId != 0 && k.numeric && k.uid == c.shareScreenId) continue;
+        const QString id = k.numeric ? c.inviteIdByUid.value(k.uid) : k.str;
+        if (!memberActive(m)) gone.insert(id);
+        else if (id.isEmpty()) stranger = true;
+        else if (!busy.contains(id)) busy << id;
+    }
+    if (!stranger) return busy;
+    for (const QString& id : c.invited)
+        if (!gone.contains(id) && !busy.contains(id)) busy << id;
+    return busy;
+}
+
+void addInvitee(Call& c, const Call::InvitePartner& person) {
+    if (!c.invited.contains(person.id)) c.invited << person.id;
+    if (!c.invitePartners) c.invitePartners.emplace();
+    for (const Call::InvitePartner& p : *c.invitePartners)
+        if (p.id == person.id) return;
+    c.invitePartners->push_back(person);
+}
+
+QHash<double, QString> addedInvites(const QJsonValue& toIdRaw, const QJsonValue& noiseRaw, const QStringList& asked) {
+    const QJsonValue noise = jsonValueOf(noiseRaw);
+    if (!noise.isObject()) return inviteIdsByUid(toIdRaw, noise, asked);
+    const QJsonObject all = noise.toObject();
+    QJsonObject kept;
+    for (auto it = all.begin(); it != all.end(); ++it)
+        if (asked.contains(it.key()) || asked.contains(str(it.value()))) kept.insert(it.key(), it.value());
+    return inviteIdsByUid(toIdRaw, kept, asked);
+}
+
+QHash<double, QString> announcedInvites(const QJsonObject& notice) {
+    QHash<double, QString> out;
+    const QJsonObject ids = jsonValueOf(notice.value(QStringLiteral("mapNoiseId"))).toObject();
+    for (auto it = ids.begin(); it != ids.end(); ++it) {
+        const double uid = jsOr0(num(it.value()));
+        if (uid > 0 && !it.key().isEmpty()) out.insert(uid, it.key());
+    }
+    return out;
+}
+
+QStringList failedInvites(const QJsonObject& body, const QStringList& asked) {
+    QStringList out;
+    const auto note = [&out, &asked](const QString& id) {
+        if (asked.contains(id) && !out.contains(id)) out << id;
+    };
+    const QJsonValue failed = jsonValueOf(body.value(QStringLiteral("failedId")));
+    const QJsonArray list = failed.toArray();
+    for (const QJsonValue& v : list) note(str(v));
+    const QJsonObject byId = failed.toObject();
+    for (auto it = byId.begin(); it != byId.end(); ++it) {
+        note(it.key());
+        note(str(it.value()));
+    }
+    const QJsonObject noise = jsonValueOf(body.value(QStringLiteral("noise"))).toObject();
+    for (auto it = noise.begin(); it != noise.end(); ++it)
+        if (num(it.value()) < 0) note(it.key());
+    return out;
+}
+
+void bindInvitees(Call& c, const QHash<double, QString>& ids) {
+    const auto skipped = [&c](double uid) { return uid == c.localUid || (c.shareScreenId != 0 && uid == c.shareScreenId); };
+    for (auto it = ids.cbegin(); it != ids.cend(); ++it)
+        if (!skipped(it.key())) c.inviteIdByUid.insert(it.key(), it.value());
+    for (auto it = ids.cbegin(); it != ids.cend(); ++it) {
+        if (skipped(it.key())) continue;
+        const MemberKey byUid = MemberKey::ofUid(it.key());
+        const MemberKey byId = MemberKey::ofStr(it.value());
+        std::optional<Member> waiting;
+        if (const Member* m = c.member(byId)) waiting = *m;
+        c.removeMember(byId);
+        if (!waiting && c.invitePartners) {
+            for (const Call::InvitePartner& p : *c.invitePartners) {
+                if (p.id != it.value()) continue;
+                Member m;
+                m.name = p.name;
+                m.avatar = p.avatar;
+                m.state = QStringLiteral("calling");
+                m.camOff = true;
+                waiting = m;
+                break;
+            }
+            if (Member* known = c.member(byUid)) {
+                if (waiting && known->name.isEmpty()) {
+                    known->name = waiting->name;
+                    known->avatar = waiting->avatar;
+                }
+                continue;
+            }
+        }
+        if (!waiting) continue;
+        Member* known = c.member(byUid);
+        if (!known) {
+            c.setMember(byUid, *waiting);
+            continue;
+        }
+        if (known->name.isEmpty()) {
+            known->name = waiting->name;
+            known->avatar = waiting->avatar;
+        }
+        if (memberActive(*waiting) && !memberActive(*known)) {
+            known->state = waiting->state;
+            known->ringSince = waiting->ringSince;
+            known->joined = false;
+        }
+    }
+}
+
 }
