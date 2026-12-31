@@ -12,6 +12,7 @@ public:
     static QImage render(const QString& id, const QSize& requestedSize);
     static QByteArray svgFor(bool filled, const QColor& color, const QString& pathData);
     static void clearCaches();
+    static int cachedKiB();
 };
 
 }

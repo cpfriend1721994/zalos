@@ -98,13 +98,26 @@ private slots:
         QCOMPARE(report.value(QStringLiteral("arena_purge_mult")), QStringLiteral("1"));
     }
 
-    void testUsageReportsCommit() {
-        const QString usage = Zalos::Core::allocatorUsage();
-        QVERIFY2(usage.startsWith(QLatin1String("rss=")), qPrintable(usage));
-        const qsizetype at = usage.indexOf(QLatin1String(" commit="));
-        QVERIFY2(at > 0, qPrintable(usage));
-        const QString commit = usage.mid(at + 8).section(QLatin1String("MiB"), 0, 0);
-        QVERIFY2(commit.toDouble() > 0.0, qPrintable(usage));
+    void testBlocksAreCountedBySize() {
+        const auto valueOf = [](const QString& report, const QString& key) {
+            return report.section(QLatin1Char(' ') + key + QLatin1Char('='), 1).section(QLatin1String("MiB"), 0, 0).toDouble();
+        };
+        const auto blocks = []() { return QLatin1Char(' ') + Zalos::Core::allocatorBlocks(); };
+        const QString before = blocks();
+        QVERIFY2(before.startsWith(QLatin1String(" used=")), qPrintable(before));
+        QVERIFY2(valueOf(before, QStringLiteral("held")) > 0.0, qPrintable(before));
+        std::vector<void*> small(16 * 1024);
+        for (void*& block : small) block = std::malloc(512);
+        void* big = std::malloc(4 * 1024 * 1024);
+        std::memset(big, 1, 4 * 1024 * 1024);
+        const QString during = blocks();
+        std::free(big);
+        for (void* block : small) std::free(block);
+        const QString after = blocks();
+        const QString all = before + during + after;
+        QVERIFY2(valueOf(during, QStringLiteral("up_to_1K")) - valueOf(before, QStringLiteral("up_to_1K")) > 6.0, qPrintable(all));
+        QVERIFY2(valueOf(during, QStringLiteral("larger")) - valueOf(before, QStringLiteral("larger")) > 3.5, qPrintable(all));
+        QVERIFY2(valueOf(during, QStringLiteral("used")) - valueOf(after, QStringLiteral("used")) > 9.0, qPrintable(all));
     }
 
     void testWorkerCollectReturnsMemory() {

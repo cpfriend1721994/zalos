@@ -72,6 +72,11 @@ void IconImageProvider::clearCaches() {
     emoticonCache().clear();
 }
 
+int IconImageProvider::cachedKiB() {
+    QMutexLocker lock(&cacheMutex());
+    return int(svgIconCache().totalCost() + dotCache().totalCost() + emoticonCache().totalCost());
+}
+
 QByteArray IconImageProvider::svgFor(bool filled, const QColor& color, const QString& pathData) {
     const QString rgb = color.name(QColor::HexRgb);
     const QString alpha = QString::number(color.alphaF(), 'f', 3);

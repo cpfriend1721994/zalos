@@ -222,6 +222,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/idle_trim.h
     src/core/platform/input_activity.h
     src/core/platform/idle_trim.cpp
+    src/core/platform/memory_map.h
+    src/core/platform/memory_map.cpp
     src/core/platform/input_activity.cpp
     src/core/platform/input_method_control.h
     src/core/platform/input_method_control.cpp

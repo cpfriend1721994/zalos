@@ -318,6 +318,11 @@ void Database::releaseMemory()
     if (isOpen()) sqlite3_db_release_memory(m_shared->handle);
 }
 
+qint64 Database::memoryInUse()
+{
+    return sqlite3_memory_used();
+}
+
 QString Database::pragma(QStringView name) const
 {
     Query query(*this);

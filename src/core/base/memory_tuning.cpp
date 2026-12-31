@@ -12,11 +12,15 @@
 
 #if defined(__linux__) && defined(__ELF__)
 #include <mimalloc.h>
+#include <mimalloc-stats.h>
 
 #pragma weak mi_option_set_default
 #pragma weak mi_option_get
 #pragma weak mi_collect
-#pragma weak mi_process_info
+#pragma weak mi_stats_get
+#pragma weak mi_stats_get_bin_size
+#pragma weak mi_theap_get_default
+#pragma weak mi_theap_stats_merge_to_heap
 #endif
 
 namespace Zalos::Core {
@@ -91,16 +95,26 @@ QString allocatorReport() {
 #endif
 }
 
-QString allocatorUsage() {
+QString allocatorBlocks() {
 #if defined(__linux__) && defined(__ELF__)
-    if (!mi_process_info) return {};
-    size_t currentRss = 0;
-    size_t peakRss = 0;
-    size_t currentCommit = 0;
-    size_t peakCommit = 0;
-    mi_process_info(nullptr, nullptr, nullptr, &currentRss, &peakRss, &currentCommit, &peakCommit, nullptr);
-    return QStringLiteral("rss=%1MiB peak_rss=%2MiB commit=%3MiB peak_commit=%4MiB")
-        .arg(mebibytes(currentRss), mebibytes(peakRss), mebibytes(currentCommit), mebibytes(peakCommit));
+    if (!mi_stats_get || !mi_stats_get_bin_size || !mi_theap_get_default || !mi_theap_stats_merge_to_heap) return {};
+    mi_theap_stats_merge_to_heap(mi_theap_get_default());
+    mi_stats_t_decl(stats);
+    if (!mi_stats_get(&stats)) return {};
+    size_t small = 0;
+    size_t medium = 0;
+    size_t large = static_cast<size_t>(qMax<int64_t>(0, stats.malloc_huge.current));
+    for (size_t bin = 0; bin < MI_BIN_SINGLETON; ++bin) {
+        const size_t blockSize = mi_stats_get_bin_size(bin);
+        const size_t bytes = static_cast<size_t>(qMax<int64_t>(0, stats.malloc_bins[bin].current)) * blockSize;
+        if (blockSize <= 1024) small += bytes;
+        else if (blockSize <= 32 * 1024) medium += bytes;
+        else large += bytes;
+    }
+    const size_t held = static_cast<size_t>(qMax<int64_t>(0, stats.page_committed.current));
+    return QStringLiteral("used=%1MiB held=%2MiB up_to_1K=%3MiB up_to_32K=%4MiB larger=%5MiB pages=%6 abandoned=%7 threads=%8")
+        .arg(mebibytes(small + medium + large), mebibytes(held), mebibytes(small), mebibytes(medium), mebibytes(large))
+        .arg(stats.pages.current).arg(stats.pages_abandoned.current).arg(stats.threads.current);
 #else
     return {};
 #endif

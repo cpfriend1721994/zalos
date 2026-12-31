@@ -443,6 +443,9 @@ public:
     void markDeliveredUpTo(const QString& convId, const QString& msgId);
     bool contains(const QString& convId, const QString& msgId) const;
     int threadSize(const QString& convId) const { return int(threadOf(convId).size()); }
+    int residentThreadCount() const { return int(m_store.size()) + (m_currentConvId.isEmpty() ? 0 : 1); }
+    qsizetype residentMessageCount() const;
+    qsizetype textCacheBytes() const { return m_richTextLru.totalCost() + m_derivedLru.totalCost(); }
     bool hasAnyMessages() const {
         if (!m_items.isEmpty()) return true;
         for (const auto& list : m_store) {

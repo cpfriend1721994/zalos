@@ -36,6 +36,7 @@
 #include "core/platform/icon_image_provider.h"
 #include "core/platform/idle_trim.h"
 #include "core/platform/input_activity.h"
+#include "core/platform/memory_map.h"
 #include "core/platform/middle_autoscroll.h"
 #include "core/platform/os_runtime.h"
 #include "core/platform/qr_image_provider.h"
@@ -57,6 +58,7 @@ namespace {
 constexpr int kQuitReplyWaitMs = 2000;
 constexpr int kOwnStatusReplyWaitMs = 1000;
 constexpr int kStartupPagesReleaseMs = 10000;
+constexpr qint64 kMemoryLogEveryMs = 10 * 60 * 1000;
 
 void wireTrayController(Zalos::Core::Platform::SystemTrayController* trayController,
                         Zalos::Core::Network::ZaloClient* zaloClient,
@@ -213,6 +215,15 @@ bool callInProgress(Zalos::Core::Network::ZaloClient* zaloClient) {
     return calls && !calls->phase().isEmpty() && calls->phase() != QLatin1String("ended");
 }
 
+void logMemory(const char* moment, const Zalos::Core::Network::ZaloClient* zaloClient) {
+    const QString map = Zalos::Core::Platform::MemoryMap::ofThisProcess().report();
+    if (map.isEmpty()) return;
+    std::cerr << "[zalos] memory " << moment << ": " << map.toStdString()
+              << "\n[zalos]   blocks: " << Zalos::Core::allocatorBlocks().toStdString()
+              << "\n[zalos]   caches: " << zaloClient->cacheCounts().toStdString()
+              << " boxes=" << Zalos::Core::Paint::ScenePaint::cachedBoxKiB() << "KiB" << std::endl;
+}
+
 void installIdleHeapDecay(Zalos::Core::Network::ZaloClient* zaloClient) {
     auto* dispatcher = QCoreApplication::eventDispatcher();
     if (!dispatcher) return;
@@ -262,16 +273,14 @@ void setupWindowLifecycle(QQuickWindow* window, QQmlApplicationEngine& engine, Z
     QObject::connect(bgTrimTimer, &QTimer::timeout, window, [window, &engine, zaloClient, isWindowInactive]() {
         if (!isWindowInactive() || callInProgress(zaloClient)) return;
         Zalos::Core::Paint::releaseWindowBuffers(window);
-        std::cerr << "[zalos] cached before background trim: " << zaloClient->cacheCounts().toStdString() << std::endl;
+        logMemory("before background trim", zaloClient);
         zaloClient->trimMemoryForBackground();
         Zalos::Core::Paint::ScenePaint::clearCaches();
         engine.trimComponentCache();
         engine.collectGarbage();
         if (!window->isVisible()) window->releaseResources();
         Zalos::App::Bootstrap::markColdAnonymousMappings();
-        if (const QString usage = Zalos::Core::allocatorUsage(); !usage.isEmpty()) {
-            std::cerr << "[zalos] heap after background trim: " << usage.toStdString() << std::endl;
-        }
+        logMemory("after background trim", zaloClient);
     });
     zaloClient->setWindowVisible(window->isVisible());
     const auto updateViewing = [window, zaloClient, bgTrimTimer, isWindowInactive]() {
@@ -482,7 +491,11 @@ int main(int argc, char* argv[]) {
     installIdleHeapDecay(zaloClient);
     Zalos::Core::Platform::IdleTrim idleTrim({
         .busy = [zaloClient]() { return callInProgress(zaloClient); },
-        .light = [zaloClient, &engine]() {
+        .light = [zaloClient, &engine, sinceMemoryLog = QElapsedTimer()]() mutable {
+            if (!sinceMemoryLog.isValid() || sinceMemoryLog.elapsed() > kMemoryLogEveryMs) {
+                sinceMemoryLog.start();
+                logMemory("while idle", zaloClient);
+            }
             if (auto* store = zaloClient->offlineStore()) store->shrinkMemory();
             engine.collectGarbage();
             Zalos::Core::Platform::OsRuntime::releaseRelocationPages();
@@ -490,6 +503,7 @@ int main(int argc, char* argv[]) {
         .deep = [zaloClient]() {
             Zalos::Core::Platform::AvatarImageProvider::releaseDecodedImages();
             zaloClient->trimIdleCaches();
+            logMemory("after idle trim", zaloClient);
         },
     });
     QObject::connect(&inputActivity, &Zalos::Core::Platform::InputActivity::used, &idleTrim,

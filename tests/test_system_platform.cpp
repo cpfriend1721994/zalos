@@ -29,6 +29,7 @@
 #include "core/media/media_utils.h"
 #include "core/paint/scene_paint.h"
 #include "core/paint/window_buffers.h"
+#include "core/platform/memory_map.h"
 #include "core/platform/os_runtime.h"
 #include "platform/avatar_image_ops.h"
 #include "core/paint/text_block.h"
@@ -678,6 +679,35 @@ private slots:
         ::munmap(small, kSmall);
 #else
         QSKIP("Wayland buffers exist on Linux only");
+#endif
+    }
+
+    void testMemoryMapSortsMappingsByOwner() {
+        using Zalos::Core::Platform::MemoryMap;
+        const QByteArray smaps =
+            "7f0000000000-7f0000100000 rw-p 00000000 00:00 0 \nRss:                1024 kB\nAnonymous:          1024 kB\n"
+            "7f0000200000-7f0000300000 rw-s 00000000 00:01 77                         /memfd:wayland-shm (deleted)\nRss: 2048 kB\n"
+            "7f0000400000-7f0000500000 r-xp 00001000 fd:00 12                         /opt/fixture/zalos\nRss: 300 kB\nAnonymous: 0 kB\n"
+            "7f0000600000-7f0000700000 rw-p 00001000 fd:00 13                         /opt/fixture/lib/libFixture.so.6\nRss: 40 kB\nAnonymous: 8 kB\n"
+            "7f0000800000-7f0000900000 r--p 00000000 fd:00 14                         /opt/fixture/My Font.ttf\nRss: 16 kB\n"
+            "7ffc00000000-7ffc00100000 rw-p 00000000 00:00 0                          [stack]\nRss: 32 kB\nAnonymous: 32 kB\n"
+            "7f0000a00000-7f0000b00000 r--p 00000000 fd:00 15                         /opt/fixture/data.bin\nRss: 4 kB\n";
+        const MemoryMap map = MemoryMap::parse(smaps, "/opt/fixture/zalos");
+        QCOMPARE(map.mappings, 7);
+        QCOMPARE(map.heapKb, 1024);
+        QCOMPARE(map.windowBuffersKb, 2048);
+        QCOMPARE(map.appKb, 300);
+        QCOMPARE(map.librariesKb, 40);
+        QCOMPARE(map.writtenPagesKb, 8);
+        QCOMPARE(map.fontsKb, 16);
+        QCOMPARE(map.stackKb, 32);
+        QCOMPARE(map.otherKb, 4);
+        QCOMPARE(map.totalKb(), 3464);
+        QVERIFY(MemoryMap().report().isEmpty());
+#ifdef __linux__
+        const MemoryMap own = MemoryMap::ofThisProcess();
+        QVERIFY(own.heapKb > 0 && own.appKb > 0 && own.librariesKb > 0);
+        QVERIFY2(own.report().startsWith(QStringLiteral("total=")), qPrintable(own.report()));
 #endif
     }
 

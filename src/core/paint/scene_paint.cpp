@@ -333,6 +333,11 @@ void clearCaches() {
     boxCache().clear();
 }
 
+int cachedBoxKiB() {
+    QMutexLocker lock(&boxMutex());
+    return int(boxCache().totalCost());
+}
+
 qsizetype liveTextureCountForTesting(QQuickWindow* window) {
     QMutexLocker lock(&textureMutex());
     const TextureMap textures = windowTextureCaches().value(window).byKey;

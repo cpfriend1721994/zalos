@@ -44,6 +44,7 @@ public:
     qint64 lastInsertRowId() const;
     int changes() const;
     void releaseMemory();
+    static qint64 memoryInUse();
     void pollWhenBusy(int timeoutMs);
     void giveUpWhen(const std::atomic<bool>* stop);
     static void waitForWriteTurn(int maxMs);

@@ -10,6 +10,12 @@ QVector<MessageItem>& MessageModel::threadFor(const QString& convId) {
     return m_store[convId];
 }
 
+qsizetype MessageModel::residentMessageCount() const {
+    qsizetype count = m_items.size();
+    for (const QVector<MessageItem>& thread : m_store) count += thread.size();
+    return count;
+}
+
 const QVector<MessageItem>& MessageModel::threadOf(const QString& convId) const {
     static const QVector<MessageItem> kEmpty;
     if (!convId.isEmpty() && convId == m_currentConvId) return m_items;

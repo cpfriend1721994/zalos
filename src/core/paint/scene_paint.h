@@ -57,6 +57,7 @@ QImage iconImage(const QString& name, const QColor& color, bool filled, int size
 QImage dotImage(const QColor& ring, const QColor& fill, int innerPermille, int sizePx);
 QImage boxImage(const QSizeF& size, const BoxStyle& style, qreal dpr);
 void clearCaches();
+int cachedBoxKiB();
 qsizetype liveTextureCountForTesting(QQuickWindow* window);
 void clearWindowTexturesForTesting(QQuickWindow* window);
 

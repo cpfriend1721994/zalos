@@ -652,10 +652,18 @@ void ZaloClient::trimMemoryForBackground() {
 QString ZaloClient::cacheCounts() const {
     qsizetype rosterMembers = 0;
     for (const GroupRoster& roster : std::as_const(m_groupRosters)) rosterMembers += roster.memberKeys.size();
-    return QStringLiteral("people=%1 friends=%2 groups=%3 roster_members=%4 stickers=%5 images=%6KiB")
+    return QStringLiteral("people=%1 friends=%2 groups=%3 roster_members=%4 stickers=%5 images=%6KiB icons=%7KiB "
+                          "chats=%8 open_chats=%9 messages=%10 message_text=%11KiB raw_messages=%12 database=%13KiB")
         .arg(m_users.size()).arg(m_friendIds.size()).arg(m_groups.size()).arg(rosterMembers)
         .arg(m_stickerStore ? m_stickerStore->residentInfoCount() : 0)
-        .arg(Platform::AvatarImageProvider::decodedImageKiB());
+        .arg(Platform::AvatarImageProvider::decodedImageKiB())
+        .arg(Platform::IconImageProvider::cachedKiB())
+        .arg(m_conversationModel->conversations().size())
+        .arg(m_messageModel->residentThreadCount())
+        .arg(m_messageModel->residentMessageCount())
+        .arg(m_messageModel->textCacheBytes() / 1024)
+        .arg(m_rawMessages.size())
+        .arg(Db::Database::memoryInUse() / 1024);
 }
 
 void ZaloClient::trimIdleCaches() {

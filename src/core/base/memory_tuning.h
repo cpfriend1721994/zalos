@@ -7,7 +7,7 @@ namespace Zalos::Core {
 void configureAllocator();
 void configureThreadPool();
 QString allocatorReport();
-QString allocatorUsage();
+QString allocatorBlocks();
 void configureJsHeapLimit();
 void decayProcessHeap();
 void releaseThreadHeap();
