@@ -232,12 +232,6 @@ struct GroupSettingsViewForeign {
     QML_UNCREATABLE("Read it from ZaloClient.social.groupSettings")
 };
 
-struct IdSetForeign {
-    Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::IdSet)
-    QML_NAMED_ELEMENT(IdSet)
-};
-
 struct MemberRosterForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::MemberRoster)
@@ -396,18 +390,6 @@ struct PinTopicViewForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::PinTopicView)
     QML_NAMED_ELEMENT(PinTopicView)
-};
-
-struct MessageMenuInfoViewForeign {
-    Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::MessageMenuInfoView)
-    QML_NAMED_ELEMENT(MessageMenuInfoView)
-};
-
-struct MessageMenuMessageViewForeign {
-    Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::MessageMenuMessageView)
-    QML_NAMED_ELEMENT(MessageMenuMessageView)
 };
 
 struct ChatItemViewForeign {
@@ -637,12 +619,6 @@ struct StickerGridModelForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::StickerGridModel)
     QML_NAMED_ELEMENT(StickerGridModel)
-};
-
-struct KikiChatModelForeign {
-    Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::KikiChatModel)
-    QML_NAMED_ELEMENT(KikiChatModel)
 };
 
 struct ChatSearchHitModelForeign {

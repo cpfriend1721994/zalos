@@ -104,37 +104,6 @@ bool GroupSettingsView::flag(const QString& key) const {
     return value.typeId() == QMetaType::Bool && value.toBool();
 }
 
-IdSet::IdSet(QObject* parent) : QObject(parent) {}
-
-void IdSet::add(const QString& id) {
-    if (m_ids.contains(id)) return;
-    m_ids.append(id);
-    emit changed();
-}
-
-void IdSet::remove(const QString& id) {
-    if (m_ids.removeAll(id) > 0) emit changed();
-}
-
-void IdSet::toggle(const QString& id) {
-    if (m_ids.contains(id)) remove(id);
-    else add(id);
-}
-
-void IdSet::clear() {
-    if (m_ids.isEmpty()) return;
-    m_ids.clear();
-    emit changed();
-}
-
-void IdSet::replace(const QStringList& ids) {
-    m_ids.clear();
-    for (const QString& id : ids) {
-        if (!m_ids.contains(id)) m_ids.append(id);
-    }
-    emit changed();
-}
-
 MemberRoster::MemberRoster(QObject* parent) : QObject(parent) {}
 
 QQmlListProperty<SocialMemberView> MemberRoster::all() {

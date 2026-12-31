@@ -33,12 +33,10 @@ QFont cellNameFont() { return ScenePaint::uiFont(ScenePaint::fontPx(12, 9)); }
 QFont cellDetailFont() { return ScenePaint::uiFont(ScenePaint::fontPx(11, 8)); }
 QFont headingFont() { return ScenePaint::uiFont(ScenePaint::fontPx(14, 11), QFont::DemiBold); }
 
-qreal fontHeight(const QFont& font) { return qCeil(QFontMetricsF(font).height()); }
-
 void addCellText(QSGNode* parent, QQuickWindow* window, const QString& text, const QFont& font, const QRectF& area, const QColor& color) {
     if (text.isEmpty()) return;
     const ScenePaint::TextLine line(text, font, area.width());
-    ScenePaint::addText(parent, window, line, ScenePaint::centered(area, QSizeF(line.width(), line.height())), color);
+    ScenePaint::addCenteredText(parent, window, line, area, color);
 }
 
 }
@@ -50,7 +48,7 @@ PersonCellItem::PersonCellItem(QQuickItem* parent) : PressableItem(parent), m_av
 }
 
 QSizeF PersonCellItem::cellSize(bool withDetail) {
-    const qreal height = ScenePaint::dp(kCellAvatar) + 3 * ScenePaint::dp(kCellPad) + fontHeight(cellNameFont()) + (withDetail ? fontHeight(cellDetailFont()) : 0.0);
+    const qreal height = ScenePaint::dp(kCellAvatar) + 3 * ScenePaint::dp(kCellPad) + ScenePaint::lineHeight(cellNameFont()) + (withDetail ? ScenePaint::lineHeight(cellDetailFont()) : 0.0);
     return {qreal(ScenePaint::dp(kPersonCellWidth)), height};
 }
 
@@ -134,9 +132,9 @@ void PersonCellItem::paintFront(QSGNode* parent, qreal dpr) const {
         ScenePaint::addBox(parent, window(), round, {.fill = theme->accentTonalColor(), .radius = side / 2.0}, dpr);
         addCellText(parent, window(), QLatin1Char('+') + QString::number(m_more), headingFont(), round, theme->accentTonalTextColor());
     }
-    const QRectF name(pad / 2, side + 2 * pad, width() - pad, fontHeight(cellNameFont()));
+    const QRectF name(pad / 2, side + 2 * pad, width() - pad, ScenePaint::lineHeight(cellNameFont()));
     addCellText(parent, window(), m_more > 0 ? L("Xem tất cả", "See all") : m_person.name, cellNameFont(), name, theme->textColor());
-    const QRectF detail(name.left(), name.bottom(), name.width(), fontHeight(cellDetailFont()));
+    const QRectF detail(name.left(), name.bottom(), name.width(), ScenePaint::lineHeight(cellDetailFont()));
     addCellText(parent, window(), m_person.detail, cellDetailFont(), detail, m_person.accent ? theme->linkColor() : theme->secondaryTextColor());
 }
 
@@ -167,7 +165,7 @@ PersonCellItem* PeopleBoardItem::cell(qsizetype index) {
 
 qreal PeopleBoardItem::placeSection(const BoardSection& section, qreal top, qsizetype& used) {
     m_headings.append({section.title, section.hint, QPointF(m_inset + ScenePaint::dp(kCellPad), top)});
-    top += fontHeight(headingFont()) + (section.hint.isEmpty() ? 0.0 : fontHeight(cellDetailFont())) + ScenePaint::dp(kHeadingGap);
+    top += ScenePaint::lineHeight(headingFont()) + (section.hint.isEmpty() ? 0.0 : ScenePaint::lineHeight(cellDetailFont())) + ScenePaint::dp(kHeadingGap);
     const bool detailed = std::ranges::any_of(section.people, [](const BoardPerson& person) { return !person.detail.isEmpty(); });
     const QSizeF size = PersonCellItem::cellSize(detailed);
     const qsizetype columns = qMax<qsizetype>(1, qFloor((width() - 2 * m_inset) / size.width()));
@@ -249,7 +247,7 @@ QSGNode* PeopleBoardItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*
         ScenePaint::addText(root, window(), title, heading.position, theme->textColor());
         if (heading.hint.isEmpty()) continue;
         const ScenePaint::TextLine hint(heading.hint, cellDetailFont(), room);
-        ScenePaint::addText(root, window(), hint, heading.position + QPointF(0.0, fontHeight(headingFont())), theme->secondaryTextColor());
+        ScenePaint::addText(root, window(), hint, heading.position + QPointF(0.0, ScenePaint::lineHeight(headingFont())), theme->secondaryTextColor());
     }
     return root;
 }

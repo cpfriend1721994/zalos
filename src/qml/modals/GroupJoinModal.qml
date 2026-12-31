@@ -102,7 +102,6 @@ ZModal {
                         ZAvatar {
                             id: previewMemberAvatar
                             required property SocialMemberView modelData
-     property string mName: previewMemberAvatar.modelData.name
                             size: 28
                             avatarUrl: previewMemberAvatar.modelData.avatar
                             name: previewMemberAvatar.modelData.name

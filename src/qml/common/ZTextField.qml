@@ -11,7 +11,6 @@ FocusScope {
     property real rightPadding: Theme.dp10
     property real topPadding: 0
     property real bottomPadding: 0
-    property real padding: 0
     property Item background: defaultBg
     property alias text: input.text
     property alias length: input.length
@@ -34,7 +33,6 @@ FocusScope {
     property alias selectByMouse: input.selectByMouse
     signal accepted()
     signal textEdited()
-    signal editingFinished()
 
     function selectAll(): void { input.selectAll(); }
     function clear(): void { input.clear(); }
@@ -95,7 +93,6 @@ FocusScope {
         clip: true
         onAccepted: control.accepted()
         onTextEdited: control.textEdited()
-        onEditingFinished: control.editingFinished()
         ZEditMenuTap { field: input }
     }
 

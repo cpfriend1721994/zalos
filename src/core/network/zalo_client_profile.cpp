@@ -250,7 +250,7 @@ void ZaloClient::shareMessage(const QString& targetThreadId, const QString& msgI
 }
 
 void ZaloClient::openShareModal(const QString& msgId, const QString& previewText) {
-    if (!(m_messageModel->getMessageById(msgId).value("actions").toInt() & Models::MessageModel::ActionForward)) {
+    if (!(m_messageModel->actionsOf(msgId) & Models::MessageModel::ActionForward)) {
         emit notice(L("Không thể chia sẻ tin nhắn này", "This message can't be shared"));
         return;
     }
@@ -282,7 +282,7 @@ void ZaloClient::restoreSharedOrigins() {
 }
 
 void ZaloClient::openForwardModal(const QString& msgId, const QString& previewText) {
-    if (!(m_messageModel->getMessageById(msgId).value("actions").toInt() & Models::MessageModel::ActionForward)) {
+    if (!(m_messageModel->actionsOf(msgId) & Models::MessageModel::ActionForward)) {
         emit notice(L("Không thể chuyển tiếp tin nhắn này", "This message can't be forwarded"));
         return;
     }

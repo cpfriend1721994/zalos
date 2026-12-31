@@ -7,6 +7,7 @@
 #include "network/label_manager.h"
 #include "network/link_opener.h"
 #include "network/zalo_client.h"
+#include "platform/language.h"
 #include "platform/screenshot_service.h"
 #include "platform/shortcut_map.h"
 #include "platform/ui_state.h"
@@ -16,6 +17,7 @@
 namespace Zalos::Core::Views {
 
 using Network::ZaloClient;
+using Platform::L;
 
 namespace {
 

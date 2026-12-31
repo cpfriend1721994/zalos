@@ -5,7 +5,6 @@ import Zalos
 
 Rectangle {
     id: root
-    readonly property bool compactWindow: (Window.window ? Window.window.width : 1000) < Theme.dp(720)
     readonly property bool shortWindow: (Window.window ? Window.window.height : 800) < Theme.dp(600)
     readonly property real menuMaxWidth: (Window.window ? Window.window.width : 1000) - Theme.dp16
     readonly property int rowHeight: root.shortWindow ? Theme.dp60 : Theme.dp(72)

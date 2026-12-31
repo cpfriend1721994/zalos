@@ -11,6 +11,7 @@
 #include "network/sticker_store.h"
 #include "network/voice_transcriber.h"
 #include "network/zalo_client.h"
+#include "platform/language.h"
 #include "platform/ui_state.h"
 #include "views/chat_controller_views.h"
 #include "views/confirm_actions.h"
@@ -18,6 +19,7 @@
 namespace Zalos::Core::Views {
 
 using Network::ZaloClient;
+using Platform::L;
 
 namespace {
 

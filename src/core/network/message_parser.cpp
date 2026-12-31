@@ -100,14 +100,6 @@ bool isGenericWebLine(const QString& text) {
     return t == QStringLiteral("Bạn có một tin nhắn mới") || t == QStringLiteral("You have a new message");
 }
 
-QString firstStringOf(const QJsonObject& o, std::initializer_list<const char*> keys) {
-    for (const char* key : keys) {
-        const QString v = o.value(QLatin1String(key)).toString().trimmed();
-        if (!v.isEmpty()) return v;
-    }
-    return {};
-}
-
 }
 
 QString recalledText(bool deleted, bool english) {
@@ -743,13 +735,13 @@ bool MessageParser::handleWebContent() {
     w.templateId = objParams.value("item").toObject().value("zinstantdata_id").toString();
     w.webType = jsonInt32(objParams.value("type"));
     const QJsonObject mainBody = mainContentOf();
-    w.mainTitle = firstStringOf(mainBody, {"title"});
-    w.mainDesc = firstStringOf(mainBody, {"description"});
-    w.mainImg = firstStringOf(mainBody, {"imgUrl"});
+    w.mainTitle = Detail::pickString(mainBody, {"title"});
+    w.mainDesc = Detail::pickString(mainBody, {"description"});
+    w.mainImg = Detail::pickString(mainBody, {"imgUrl"});
     for (const QJsonValue& b : mainBody.value(QLatin1String("buttons")).toArray()) {
         const QJsonObject button = b.toObject();
-        const QString label = firstStringOf(button, {"title", "actionTitle"});
-        const QString url = firstStringOf(button, {"actionUrl", "url", "href"});
+        const QString label = Detail::pickString(button, {"title", "actionTitle"});
+        const QString url = Detail::pickString(button, {"actionUrl", "url", "href"});
         if (label.isEmpty() && url.isEmpty()) continue;
         w.mainButtonLabel = label;
         w.mainButtonUrl = UrlPolicy::isWebUrl(url) ? url : QString();

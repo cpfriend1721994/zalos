@@ -81,7 +81,6 @@ protected:
         (connect(sender, changes, this, &ActionMenuModel::refresh, Qt::UniqueConnection), ...);
     }
 
-    static QString L(const char* vi, const char* en);
 
     QPointer<Network::ZaloClient> m_client;
 

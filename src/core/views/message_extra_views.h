@@ -196,7 +196,6 @@ class MessageExtraView : public QObject {
     Q_PROPERTY(int urgency READ urgency NOTIFY changed FINAL)
     Q_PROPERTY(qreal mediaWidth READ mediaWidth NOTIFY changed FINAL)
     Q_PROPERTY(qreal mediaHeight READ mediaHeight NOTIFY changed FINAL)
-    Q_PROPERTY(QString recall READ recall NOTIFY changed FINAL)
     Q_PROPERTY(QVariant stickerInfo READ stickerInfo NOTIFY changed FINAL)
     Q_PROPERTY(bool suggestStickers READ suggestStickers NOTIFY changed FINAL)
     Q_PROPERTY(QVariantList stickers READ stickers NOTIFY changed FINAL)
@@ -252,7 +251,6 @@ public:
     int urgency() const { return m_urgency; }
     qreal mediaWidth() const { return m_mediaWidth; }
     qreal mediaHeight() const { return m_mediaHeight; }
-    QString recall() const { return m_recall; }
     QVariant stickerInfo() const { return m_stickerInfo; }
     bool suggestStickers() const { return m_suggestStickers; }
     QVariantList stickers() const { return m_stickers; }
@@ -313,7 +311,6 @@ private:
     int m_urgency{0};
     qreal m_mediaWidth{0.0};
     qreal m_mediaHeight{0.0};
-    QString m_recall;
     QVariant m_stickerInfo;
     bool m_suggestStickers{false};
     QVariantList m_waveIds;

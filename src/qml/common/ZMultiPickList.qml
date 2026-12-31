@@ -7,12 +7,9 @@ ColumnLayout {
     id: picker
 
     property alias maxCount: selectionSet.maxCount
-    readonly property SelectionSet selection: selectionSet
     readonly property int selectedCount: selectionSet.count
 
-    property alias searchField: searchInput
     property string searchObjectName: ""
-    property alias searchText: searchInput.text
     property alias searchPlaceholder: searchInput.placeholderText
     property alias searchShowIcon: searchInput.showIcon
     property alias searchClearable: searchInput.clearable
@@ -42,7 +39,6 @@ ColumnLayout {
     property alias model: list.model
     property alias delegate: list.delegate
     property alias listSpacing: list.spacing
-    property alias reuseItems: list.reuseItems
     property alias listVisible: list.visible
     readonly property alias count: list.count
     property real listMinHeight: 80
@@ -53,7 +49,6 @@ ColumnLayout {
     property real rowHorizontalInset: Theme.dp8
     property real rowItemSpacing: Theme.dp12
 
-    readonly property alias emptyState: empty
     property alias listOverlay: listBox.data
     property string emptyObjectName: ""
     property bool emptyVisible: list.count === 0

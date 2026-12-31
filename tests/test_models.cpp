@@ -260,7 +260,6 @@ private slots:
         QCOMPARE(namesOf(Zalos::Core::Views::OptionListModel()), QByteArray("value label family"));
         QCOMPARE(namesOf(Zalos::Core::Views::GifGridModel()), QByteArray("gifId preview url gifWidth gifHeight"));
         QCOMPARE(namesOf(Zalos::Core::Views::StickerGridModel()), QByteArray("stickerId cateId stickerType url animatedUrl spriteUrl frames duration stickerText stickerData"));
-        QCOMPARE(namesOf(Zalos::Core::Views::KikiChatModel()), QByteArray("isUser text isNotice templateTitle"));
         QCOMPARE(namesOf(Zalos::Core::Views::ChatSearchHitModel()), QByteArray("msgId avatar senderName text ts"));
         QCOMPARE(namesOf(Zalos::Core::Views::DraftAttachmentModel()), QByteArray("url name isImage isVideo fileSize glyph"));
         QCOMPARE(namesOf(MessageSearchModel([](const QString&) { return QVector<MessageSearchModel::Hit>(); })), QByteArray("msgId convId convName avatar isGroup senderName text ts memberAvatars memberCount"));

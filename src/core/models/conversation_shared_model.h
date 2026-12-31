@@ -162,7 +162,6 @@ public:
 signals:
     void countChanged();
     void englishChanged();
-    void categoryCountsChanged();
     void linkPreviewsChanged();
 
 private:

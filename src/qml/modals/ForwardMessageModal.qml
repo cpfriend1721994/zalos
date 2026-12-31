@@ -17,13 +17,13 @@ ZModal {
     property string filterText: ""
     readonly property string mode: ZaloClient.ui.forwardMode
     readonly property ForwardSender forwarder: ForwardSender {}
-    readonly property IdSet sentIds: root.forwarder.sentIds
+    readonly property SelectionSet sentIds: root.forwarder.sentIds
     readonly property ForwardTargetModel targetModel: ForwardTargetModel {}
     MemberRoster {
         id: friendRoster
     }
 
-    readonly property IdSet pendingIds: root.forwarder.pendingIds
+    readonly property SelectionSet pendingIds: root.forwarder.pendingIds
     readonly property bool canPickMany: root.mode !== "pickContact"
 
     function sendPicked(): void {

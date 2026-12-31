@@ -143,7 +143,7 @@ QJsonObject toPc(const QJsonObject& wire, const QString& uid, bool group) {
     pc["toUid"] = conversation;
     if (!original && (type == "chat.photo" || type == "chat.gif" || type == "chat.doodle" || type == "chat.video.msg")) {
         auto body = wire.value("content").toObject();
-        const auto params = body.value("params").isString() ? QJsonDocument::fromJson(body.value("params").toString().toUtf8()).object() : body.value("params").toObject();
+        const auto params = jsonObjectOf(body.value("params"));
         QString originalUrl = params.value("hd").toString();
         if (originalUrl.isEmpty()) originalUrl = body.value("href").toString();
         body["oriUrl"] = originalUrl;

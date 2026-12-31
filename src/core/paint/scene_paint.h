@@ -48,6 +48,7 @@ qreal uiScale();
 int dp(int px);
 int fontPx(int basePx, int minimumPx);
 QFont uiFont(int pixelSize, QFont::Weight weight = QFont::Normal);
+qreal lineHeight(const QFont& font);
 qreal pixelRatio(const QQuickItem* item);
 bool nativeText();
 QPointF centered(const QRectF& area, const QSizeF& size);
@@ -68,5 +69,7 @@ void addBox(QSGNode* parent, QQuickWindow* window, const QRectF& rect, const Box
 void addIcon(QSGNode* parent, QQuickWindow* window, const QString& name, const QColor& color, const QRectF& rect, qreal dpr, bool filled = true);
 QSGTextNode* createTextNode(QQuickWindow* window, const QColor& color);
 void addText(QSGNode* parent, QQuickWindow* window, const TextLine& line, const QPointF& position, const QColor& color);
+void addCenteredText(QSGNode* parent, QQuickWindow* window, const TextLine& line, const QRectF& area, const QColor& color);
+void addPickMark(QSGNode* parent, QQuickWindow* window, const QRectF& mark, bool picked, qreal dpr);
 
 }

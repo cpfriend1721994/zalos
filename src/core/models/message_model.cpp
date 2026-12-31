@@ -626,6 +626,22 @@ bool MessageModel::isServerId(const QString& msgId) {
     return !msgId.isEmpty() && !isLocalEcho(msgId) && !msgId.contains(QLatin1Char('_'));
 }
 
+int MessageModel::actionsOf(const QString& msgId) const {
+    const MessageItem* item = heldMessage(msgId);
+    return item ? actionsFor(*item) : 0;
+}
+
+const MessageItem* MessageModel::heldMessage(const QString& msgId) const {
+    const int activeRow = denseValue(m_activeRowById, msgId, -1);
+    if (activeRow >= 0 && activeRow < m_items.size()) return &m_items.at(activeRow);
+    for (auto it = m_store.constBegin(); it != m_store.constEnd(); ++it) {
+        for (const auto& item : it.value()) {
+            if (item.id == msgId) return &item;
+        }
+    }
+    return nullptr;
+}
+
 QVariantMap MessageModel::getMessageById(const QString& msgId) const {
     auto toMap = [this](const MessageItem& item) -> QVariantMap {
         const int actions = actionsFor(item);
@@ -668,16 +684,8 @@ QVariantMap MessageModel::getMessageById(const QString& msgId) const {
             {"phone", ex.value(QStringLiteral("phone")).toString()}
         };
     };
-    const int activeRow = denseValue(m_activeRowById, msgId, -1);
-    if (activeRow >= 0 && activeRow < m_items.size()) {
-        return toMap(m_items.at(activeRow));
-    }
-    for (auto it = m_store.constBegin(); it != m_store.constEnd(); ++it) {
-        for (const auto& item : it.value()) {
-            if (item.id == msgId) return toMap(item);
-        }
-    }
-    return {};
+    const MessageItem* item = heldMessage(msgId);
+    return item ? toMap(*item) : QVariantMap();
 }
 
 void MessageModel::setUiScale(qreal scale) {

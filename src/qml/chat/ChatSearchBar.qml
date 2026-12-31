@@ -36,12 +36,8 @@ Rectangle {
     }
 
     function runSearch(): void {
-        const pre = inChatSearchInput.preeditText;
-        const pos = Math.max(0, Math.min(inChatSearchInput.cursorPosition, inChatSearchInput.length));
-        const q = (pre !== "")
-                  ? TextUtils.substring(inChatSearchInput.text, 0, pos) + pre + TextUtils.substring(inChatSearchInput.text, pos, inChatSearchInput.length)
-                  : inChatSearchInput.text;
-        ZaloClient.requestConversationHits(q);
+        ZaloClient.requestConversationHits(TextUtils.withPreedit(inChatSearchInput.text, inChatSearchInput.preeditText,
+                                                                 inChatSearchInput.cursorPosition));
     }
 
     function applyHits(hits: var): void {

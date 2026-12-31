@@ -199,7 +199,7 @@ void LabelFolderItem::paintFront(QSGNode* parent, qreal dpr) const {
     if (m_badge == QLatin1String("initials")) {
         const int pixels = qMax(metrics.initialsMinimum, qFloor(width() * 0.34));
         const ScenePaint::TextLine line(m_initials, ScenePaint::uiFont(pixels, QFont::Medium), width() - metrics.initialsInset);
-        ScenePaint::addText(parent, window(), line, ScenePaint::centered(area, QSizeF(line.width(), line.height())), inkColor());
+        ScenePaint::addCenteredText(parent, window(), line, area, inkColor());
     } else {
         const qreal side = ScenePaint::dp(metrics.icon);
         const QSizeF size(side, side);
@@ -222,7 +222,7 @@ void LabelFolderItem::paintFront(QSGNode* parent, qreal dpr) const {
         const QRectF pill(width() + overhang - pillWidth, -overhang, pillWidth, pillHeight);
         ScenePaint::addBox(parent, window(), pill,
                            {.fill = theme->surfaceColor(), .radius = pillHeight / 2.0, .border = theme->railBackgroundColor(), .borderWidth = 1.0}, dpr);
-        ScenePaint::addText(parent, window(), line, ScenePaint::centered(pill, QSizeF(line.width(), line.height())), theme->textColor());
+        ScenePaint::addCenteredText(parent, window(), line, pill, theme->textColor());
     }
 }
 

@@ -45,10 +45,6 @@ QFont typingFont() {
     return font;
 }
 
-void addCentered(QSGNode* parent, QQuickWindow* window, const ScenePaint::TextLine& line, const QRectF& area, const QColor& ink) {
-    ScenePaint::addText(parent, window, line, ScenePaint::centered(area, QSizeF(line.width(), line.height())), ink);
-}
-
 }
 
 ReactionPillItem::ReactionPillItem(QQuickItem* parent) : PressableItem(parent) {
@@ -100,7 +96,7 @@ void ReactionPillItem::paintBack(QSGNode* parent, qreal dpr) const {
 }
 
 void ReactionPillItem::paintFront(QSGNode* parent, qreal) const {
-    addCentered(parent, window(), ScenePaint::TextLine(m_reaction, chromeSmall()), boundingRect(), ThemeManager::s_instance->textColor());
+    ScenePaint::addCenteredText(parent, window(), ScenePaint::TextLine(m_reaction, chromeSmall()), boundingRect(), ThemeManager::s_instance->textColor());
 }
 
 UnreadBarItem::UnreadBarItem(QQuickItem* parent) : PressableItem(parent) {
@@ -122,7 +118,7 @@ void UnreadBarItem::paintBack(QSGNode* parent, qreal dpr) const {
     const QSizeF pill(line.width() + ScenePaint::dp(24), ScenePaint::dp(22));
     ScenePaint::addBox(parent, window(), QRectF(ScenePaint::centered(area, pill), pill),
                        {.fill = theme->accentTonalColor(), .radius = qreal(ScenePaint::dp(11))}, dpr);
-    addCentered(parent, window(), line, area, theme->accentTonalTextColor());
+    ScenePaint::addCenteredText(parent, window(), line, area, theme->accentTonalTextColor());
 }
 
 TypingPillItem::TypingPillItem(QQuickItem* parent) : PressableItem(parent), m_dots(new TypingDotsItem(this)) {

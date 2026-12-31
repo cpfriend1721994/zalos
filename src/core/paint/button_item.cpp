@@ -300,7 +300,7 @@ void ButtonItem::paintFront(QSGNode* parent, qreal dpr) const {
     }
     if (m_text.isEmpty()) return;
     const QRectF slot(row.x() + lead, row.y(), line.width(), row.height());
-    ScenePaint::addText(parent, window(), line, ScenePaint::centered(slot, QSizeF(line.width(), line.height())), ink);
+    ScenePaint::addCenteredText(parent, window(), line, slot, ink);
 }
 
 }

@@ -1,6 +1,7 @@
 #include "text_utils.h"
 
 #include "base/byte_format.h"
+#include "base/epoch_time.h"
 #include "base/notice_localizer.h"
 #include "base/text_fold.h"
 
@@ -45,7 +46,7 @@ bool TextUtils::isBlank(const QString& text) const {
 }
 
 QString TextUtils::dayLabel(double ts, bool english) const {
-    if (ts <= 0 || ts < 946684800000.0) return {};
+    if (ts < double(kMinPlausibleEpochMs)) return {};
     const QDate day = QDateTime::fromMSecsSinceEpoch(qint64(ts)).date();
     const qint64 diff = day.daysTo(QDate::currentDate());
     if (diff == 0) return english ? QStringLiteral("Today") : QStringLiteral("Hôm nay");
@@ -54,13 +55,13 @@ QString TextUtils::dayLabel(double ts, bool english) const {
 }
 
 QString TextUtils::dateLabel(double ts, bool english) const {
-    if (ts <= 0 || ts < 946684800000.0) return {};
+    if (ts < double(kMinPlausibleEpochMs)) return {};
     const QDateTime when = QDateTime::fromMSecsSinceEpoch(qint64(ts));
     return when.toString(QStringLiteral("HH:mm")) + QLatin1Char(' ') + dayLabel(ts, english);
 }
 
 QString TextUtils::searchDate(double ts) const {
-    if (ts < 946684800000.0) return {};
+    if (ts < double(kMinPlausibleEpochMs)) return {};
     const QDateTime when = QDateTime::fromMSecsSinceEpoch(qint64(ts));
     if (when.date() == QDate::currentDate()) return when.toString(QStringLiteral("HH:mm"));
     return when.date().toString(QStringLiteral("dd/MM/yy"));
@@ -234,12 +235,12 @@ QString TextUtils::lower(const QString& text) const {
 }
 
 QString TextUtils::formatLocalTime(double ts, const QString& format) const {
-    if (ts < 946684800000.0) return {};
+    if (ts < double(kMinPlausibleEpochMs)) return {};
     return QDateTime::fromMSecsSinceEpoch(qint64(ts)).toString(format);
 }
 
 QString TextUtils::fullTimestamp(double ts, const QString& fallback) const {
-    if (!(ts >= 946684800000.0)) return fallback;
+    if (!(ts >= double(kMinPlausibleEpochMs))) return fallback;
     return formatLocalTime(ts, QStringLiteral("HH:mm:ss dd/MM/yyyy"));
 }
 
@@ -373,7 +374,7 @@ QString TextUtils::fileTypeColor(const QString& ext) const {
 }
 
 QString TextUtils::relativeTime(double ts, const QString& fallback, double nowMs, bool english) const {
-    if (ts < 946684800000.0) return fallback;
+    if (ts < double(kMinPlausibleEpochMs)) return fallback;
     const qint64 diffMin = qint64(std::floor((nowMs - ts) / 60000.0));
     if (diffMin < 1) return english ? QStringLiteral("Now") : QStringLiteral("Vừa xong");
     if (diffMin < 60) return QString::number(diffMin) + (english ? QStringLiteral(" min") : QStringLiteral(" phút"));

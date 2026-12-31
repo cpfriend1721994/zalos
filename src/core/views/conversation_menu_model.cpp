@@ -5,12 +5,14 @@
 #include "network/read_state.h"
 #include "network/server_settings.h"
 #include "network/zalo_client.h"
+#include "platform/language.h"
 #include "views/confirm_actions.h"
 #include "views/label_views.h"
 
 namespace Zalos::Core::Views {
 
 using Network::ZaloClient;
+using Platform::L;
 
 namespace {
 

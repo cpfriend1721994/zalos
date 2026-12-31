@@ -301,14 +301,6 @@ class GifGridModel : public Models::RowListModel {
     Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged FINAL)
 
 public:
-    enum Role {
-        GifIdRole = Qt::UserRole + 1,
-        PreviewRole,
-        UrlRole,
-        GifWidthRole,
-        GifHeightRole,
-    };
-
     explicit GifGridModel(QObject* parent = nullptr);
 
     QVariantList source() const;
@@ -391,50 +383,12 @@ private:
     bool m_active{true};
 };
 
-class KikiChatModel : public Models::RowListModel {
-    Q_OBJECT
-
-public:
-    enum Role {
-        IsUserRole = Qt::UserRole + 1,
-        TextRole,
-        IsNoticeRole,
-        TemplateTitleRole,
-    };
-
-    explicit KikiChatModel(QObject* parent = nullptr);
-
-    Q_INVOKABLE void clear();
-
-private:
-    int rowTotal() const override { return int(m_entries.size()); }
-    const void* rowAt(int row) const override { return &m_entries.at(row); }
-    std::span<const Models::RowColumn> columns() const override;
-
-    struct Entry {
-        bool isUser{false};
-        QString text;
-        bool isNotice{false};
-        QString templateTitle;
-    };
-
-    QList<Entry> m_entries;
-};
-
 class ChatSearchHitModel : public Models::RowListModel {
     Q_OBJECT
     Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged FINAL)
     Q_PROPERTY(QStringList msgIds READ msgIds NOTIFY hitsChanged FINAL)
 
 public:
-    enum Role {
-        MsgIdRole = Qt::UserRole + 1,
-        AvatarRole,
-        SenderNameRole,
-        TextRole,
-        TsRole,
-    };
-
     explicit ChatSearchHitModel(QObject* parent = nullptr);
 
     bool active() const { return m_active; }

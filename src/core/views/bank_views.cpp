@@ -113,10 +113,6 @@ void BankSearchView::refresh() {
     emit changed();
 }
 
-void BankSearchView::shrinkPools() {
-    m_rows.shrink();
-}
-
 BankAccountView::BankAccountView(QObject* parent) : QObject(parent) {}
 
 void BankAccountView::apply(const QVariantMap& map) {

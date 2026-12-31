@@ -758,7 +758,6 @@ void DataTransfer::applyEstimate(const ZaloOfflineStore::ExportSummary& dbSum, c
 
     if (m_estimate != next) {
         m_estimate = next;
-        ++m_estimateRevision;
         emit estimateChanged();
     }
 }

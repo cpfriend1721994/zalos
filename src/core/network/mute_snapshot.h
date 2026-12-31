@@ -68,7 +68,7 @@ inline QString muteEntryId(const QJsonObject& e) {
 }
 
 inline MuteSnapshot parseMuteSnapshot(const QJsonValue& value, qint64 localNowSec) {
-    const QJsonObject obj = value.isString() ? QJsonDocument::fromJson(value.toString().toUtf8()).object() : value.toObject();
+    const QJsonObject obj = jsonObjectOf(value);
     MuteSnapshot out;
     if (jsonInt(obj.value("error_code")) != 0) return out;
     out.valid = obj.value("chatEntries").isArray() || obj.value("groupChatEntries").isArray();

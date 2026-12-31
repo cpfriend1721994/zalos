@@ -3921,8 +3921,6 @@ private slots:
 
         Zalos::Core::Views::SocialViews social;
         social.shrinkPools();
-        Zalos::Core::Views::BankSearchView bankSearch;
-        bankSearch.shrinkPools();
         Zalos::Core::Views::BankAccountListView bankAccounts;
         bankAccounts.shrinkPools();
         Zalos::Core::Views::ReactionDetailView reactions;

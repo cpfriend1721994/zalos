@@ -844,7 +844,7 @@ void MessageRowItem::paintDate(QSGNode* parent, qreal dpr) const {
     ScenePaint::addBox(parent, window(), m_parts.datePill,
                        {.fill = ThemeManager::s_instance->timestampColor(), .radius = qreal(ScenePaint::dp(10))}, dpr);
     const ScenePaint::TextLine line(m_look.dateText, smallFont());
-    ScenePaint::addText(parent, window(), line, ScenePaint::centered(m_parts.datePill, QSizeF(line.width(), line.height())), Qt::white);
+    ScenePaint::addCenteredText(parent, window(), line, m_parts.datePill, Qt::white);
 }
 
 void MessageRowItem::paintContent(QSGNode* parent, qreal dpr) const {
@@ -902,22 +902,11 @@ void MessageRowItem::paintReplyHint(QSGNode* parent, qreal dpr) const {
 }
 
 void MessageRowItem::paintSelectionOverlay(QSGNode* parent, qreal dpr) const {
-    const auto* theme = ThemeManager::s_instance;
-    if (!theme || !selectionMode() || !selectable()) return;
+    if (!selectionMode() || !selectable()) return;
     const int side = ScenePaint::dp(20);
     const QRectF target = !m_parts.content.isEmpty() ? m_parts.content : m_parts.plain;
     const qreal y = !target.isEmpty() ? target.center().y() - side / 2.0 : qRound((height() - side) / 2.0);
-    const QRectF mark(ScenePaint::dp(12), y, side, side);
-    const QColor accent = theme->accentColor();
-    ScenePaint::addBox(parent, window(), mark,
-                       {.fill = m_selected ? accent : theme->surfaceColor(),
-                        .radius = mark.width() / 2.0,
-                        .border = m_selected ? accent : theme->borderColor(),
-                        .borderWidth = 1.0}, dpr);
-    if (!m_selected) return;
-    const qreal checkSide = ScenePaint::dp(13);
-    ScenePaint::addIcon(parent, window(), QStringLiteral("check"), Qt::white,
-                        QRectF(ScenePaint::centered(mark, QSizeF(checkSide, checkSide)), QSizeF(checkSide, checkSide)), dpr);
+    ScenePaint::addPickMark(parent, window(), QRectF(ScenePaint::dp(12), y, side, side), m_selected, dpr);
 }
 
 QSGNode* MessageRowItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) {

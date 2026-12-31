@@ -5,7 +5,7 @@
 
 namespace Zalos::Core::Views {
 
-ForwardSender::ForwardSender(QObject* parent) : QObject(parent), m_sent(new IdSet(this)), m_pending(new IdSet(this)) {}
+ForwardSender::ForwardSender(QObject* parent) : QObject(parent), m_sent(new Models::SelectionSet(this)), m_pending(new Models::SelectionSet(this)) {}
 
 bool ForwardSender::sendTo(const QString& id, const QString& name) {
     Network::ZaloClient* client = Network::ZaloClient::s_instance;

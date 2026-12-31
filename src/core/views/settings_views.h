@@ -87,7 +87,6 @@ class OptionListModel : public Models::RowListModel {
     Q_OBJECT
 
 public:
-    enum Role { ValueRole = Qt::UserRole + 1, LabelRole, FamilyRole };
     explicit OptionListModel(QObject* parent = nullptr);
 
     Q_INVOKABLE void clear();

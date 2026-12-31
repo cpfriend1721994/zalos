@@ -62,10 +62,8 @@ class WorkerConnection {
 public:
     WorkerConnection(const QString& dbPath, bool writable) {
         if (dbPath.isEmpty() || !QFileInfo::exists(dbPath)) return;
-        m_db = Db::Database::open(dbPath, Db::OpenMode::ReadWriteCreate);
-        if (!m_db.isOpen()) return;
-        m_db.applyOptions({});
-        if (!writable) m_db.exec(u"PRAGMA query_only=ON;");
+        m_db = Db::Database::open(dbPath, writable ? Db::OpenMode::ReadWriteCreate : Db::OpenMode::ReadOnly);
+        if (m_db.isOpen()) m_db.applyOptions({});
     }
     WorkerConnection(const WorkerConnection&) = delete;
     WorkerConnection& operator=(const WorkerConnection&) = delete;

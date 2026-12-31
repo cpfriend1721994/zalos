@@ -1,4 +1,5 @@
 #include "bank_catalog.h"
+#include "base/text_fold.h"
 
 #include <QFile>
 #include <QHash>
@@ -328,15 +329,6 @@ bool isHolderLabel(const QString& normalizedLine) {
     return false;
 }
 
-QString digitsOnly(const QString& raw) {
-    QString out;
-    out.reserve(raw.size());
-    for (const QChar ch : raw) {
-        if (ch.isDigit()) out.append(ch);
-    }
-    return out;
-}
-
 QString holderWithoutBankWords(const QString& raw, const QString& bankKey) {
     static const QStringList kBankWords{QStringLiteral("bank"), QStringLiteral("ngan"), QStringLiteral("hang"),
                                         QStringLiteral("tmcp"), QStringLiteral("chi"), QStringLiteral("nhanh"),
@@ -406,7 +398,7 @@ private:
     static bool isAccountLine(const QString& line) {
         for (const QRegularExpressionMatch& match : accountPattern().globalMatch(line)) {
             const QString raw = match.captured(0);
-            const QString digits = digitsOnly(raw);
+            const QString digits = keepDigits(raw);
             if (groupedAmountPattern().match(raw).hasMatch() || looksLikeRoundAmount(digits)) continue;
             if (!looksLikePhone(digits) || hasAccountKeyword(normalizeKey(line.left(match.capturedStart())))) return true;
         }
@@ -623,7 +615,7 @@ QList<BankHint> findHints(const QString& text, const QVariantList& serverBanks) 
         while (it.hasNext() && hints.size() < 4) {
             const QRegularExpressionMatch match = it.next();
             const QString raw = match.captured(0);
-            const QString number = digitsOnly(raw);
+            const QString number = keepDigits(raw);
             if (number.size() < 7 || number.size() > 19 || seenNumbers.contains(number)) continue;
             if (groupedAmountPattern().match(raw).hasMatch()) continue;
 

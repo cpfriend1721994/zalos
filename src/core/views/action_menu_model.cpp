@@ -49,11 +49,6 @@ ActionMenuModel::ActionMenuModel(QObject* parent) : RowListModel(parent), m_clie
     if (m_client) follow(m_client.data(), &Network::ZaloClient::appLanguageChanged);
 }
 
-QString ActionMenuModel::L(const char* vi, const char* en) {
-    const Network::ZaloClient* client = Network::ZaloClient::s_instance;
-    return QString::fromUtf8(client && client->appLanguage() == QLatin1String("en") ? en : vi);
-}
-
 std::span<const Models::RowColumn> ActionMenuModel::columns() const {
     static constexpr Models::RowColumn kColumns[] = {Models::column<&Row::entry>("entry")};
     return kColumns;

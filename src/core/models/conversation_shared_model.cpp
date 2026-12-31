@@ -1,6 +1,7 @@
 #include "conversation_shared_model.h"
 
 #include "base/byte_format.h"
+#include "base/epoch_time.h"
 #include "base/text_fold.h"
 
 #include <QDateTime>
@@ -14,7 +15,6 @@ namespace Zalos::Core::Models {
 
 namespace {
 
-constexpr double kSharedEpochFloorMs = 946684800000.0;
 
 struct DiffEntry {
     QString id;
@@ -447,7 +447,6 @@ void ConversationSharedModel::clear() {
     m_customCategoryCounts.clear();
     endResetModel();
     emit countChanged();
-    emit categoryCountsChanged();
     if (m_hasLinkPreviews) {
         m_hasLinkPreviews = false;
         emit linkPreviewsChanged();
@@ -564,7 +563,6 @@ void ConversationSharedModel::setCategoryTypedItems(const QString& category, QVe
     }
 
     const int prevTotal = int(m_items.size());
-    const int prevCatCount = oldCount;
 
     if (oldCount == 0 && !items.isEmpty()) {
         const int insertAt = int(m_items.size());
@@ -597,7 +595,6 @@ void ConversationSharedModel::setCategoryTypedItems(const QString& category, QVe
     }
 
     if (int(m_items.size()) != prevTotal) emit countChanged();
-    if (countForCategory(normCat) != prevCatCount) emit categoryCountsChanged();
 }
 
 const ConversationSharedItem* ConversationSharedModel::itemAtRow(int row) const {
@@ -666,7 +663,7 @@ QString ConversationSharedModel::formatFileSizeText(double bytes) {
 }
 
 QString ConversationSharedModel::formatTimestampText(double timestampMs) {
-    if (timestampMs < kSharedEpochFloorMs) return {};
+    if (timestampMs < double(kMinPlausibleEpochMs)) return {};
     return QDateTime::fromMSecsSinceEpoch(qint64(timestampMs)).toString(QStringLiteral("dd/MM/yyyy HH:mm"));
 }
 
@@ -680,7 +677,7 @@ QString ConversationSharedModel::formatDueText(double timestampMs, bool english)
 }
 
 QString ConversationSharedModel::formatMonthText(double timestampMs, bool english) {
-    if (timestampMs < kSharedEpochFloorMs) return {};
+    if (timestampMs < double(kMinPlausibleEpochMs)) return {};
     const QDate date = QDateTime::fromMSecsSinceEpoch(qint64(timestampMs)).date();
     if (english) return QLocale(QLocale::English).toString(date, QStringLiteral("MMMM yyyy"));
     return QStringLiteral("Tháng %1, %2").arg(date.month()).arg(date.year());
@@ -705,8 +702,6 @@ void ConversationSharedModel::publishAll(QVector<ConversationSharedItem> next) {
     }
 
     const int prevTotal = int(m_items.size());
-    const auto prevCounts = m_categoryCounts;
-    const QHash<QString, int> prevCustomCounts = m_customCategoryCounts;
 
     if (m_items.isEmpty() || next.isEmpty()) {
         beginResetModel();
@@ -739,7 +734,6 @@ void ConversationSharedModel::publishAll(QVector<ConversationSharedItem> next) {
     }
 
     if (int(m_items.size()) != prevTotal) emit countChanged();
-    if (m_categoryCounts != prevCounts || m_customCategoryCounts != prevCustomCounts) emit categoryCountsChanged();
 }
 
 void ConversationSharedModel::updateCategoryCounts() {

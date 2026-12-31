@@ -538,26 +538,6 @@ void StickerGridModel::setActive(bool active) {
     showRows(m_active, active, !m_items.isEmpty(), [this] { emit activeChanged(); });
 }
 
-KikiChatModel::KikiChatModel(QObject* parent) : RowListModel(parent) {}
-
-std::span<const Models::RowColumn> KikiChatModel::columns() const {
-    static constexpr Models::RowColumn kColumns[] = {
-        Models::column<&Entry::isUser>("isUser"),
-        Models::column<&Entry::text>("text"),
-        Models::column<&Entry::isNotice>("isNotice"),
-        Models::column<&Entry::templateTitle>("templateTitle"),
-    };
-    return kColumns;
-}
-
-void KikiChatModel::clear() {
-    if (m_entries.isEmpty()) return;
-    beginResetModel();
-    m_entries.clear();
-    endResetModel();
-    emit countChanged();
-}
-
 ChatSearchHitModel::ChatSearchHitModel(QObject* parent) : RowListModel(parent) {}
 
 std::span<const Models::RowColumn> ChatSearchHitModel::columns() const {

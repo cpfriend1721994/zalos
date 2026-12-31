@@ -80,7 +80,6 @@ class MessageRowItem : public DrawnItem {
     Q_PROPERTY(QString timeText READ timeText NOTIFY rowChanged FINAL)
     Q_PROPERTY(bool seenSlot READ seenSlot NOTIFY rowChanged FINAL)
     Q_PROPERTY(int seenCount READ seenCount NOTIFY rowChanged FINAL)
-    Q_PROPERTY(QString recallText READ recallText NOTIFY rowChanged FINAL)
     Q_PROPERTY(QString senderLabel READ senderLabel NOTIFY rowChanged FINAL)
     Q_PROPERTY(QString dateText READ dateText NOTIFY rowChanged FINAL)
     Q_PROPERTY(bool awaitsUpload READ awaitsUpload NOTIFY rowChanged FINAL)

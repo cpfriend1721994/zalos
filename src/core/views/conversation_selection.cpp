@@ -3,6 +3,7 @@
 #include "models/conversation_model.h"
 #include "network/conversation_actions.h"
 #include "network/hidden_chats.h"
+#include "platform/language.h"
 
 #include <algorithm>
 
@@ -118,12 +119,8 @@ void ConversationSelection::setCursor(const QString& convId) {
 
 void ConversationSelection::notifyLimit() {
     if (!m_client) return;
-    m_client->showNotice(L(QStringLiteral("Chỉ chọn được tối đa %1 hội thoại cùng lúc"),
-                           QStringLiteral("You can select up to %1 conversations at a time")).arg(kLimit));
-}
-
-QString ConversationSelection::L(const QString& vi, const QString& en) const {
-    return m_client && m_client->appLanguage() == QLatin1String("en") ? en : vi;
+    m_client->showNotice(Platform::L("Chỉ chọn được tối đa %1 hội thoại cùng lúc",
+                                     "You can select up to %1 conversations at a time").arg(kLimit));
 }
 
 }

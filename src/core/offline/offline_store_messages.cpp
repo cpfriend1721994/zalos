@@ -1,6 +1,7 @@
 #include "offline_store.h"
 
 #include "offline_store_internal.h"
+#include "base/epoch_time.h"
 #include "base/url_policy.h"
 
 #include <QDateTime>
@@ -463,7 +464,7 @@ struct MessageRowReader {
         item.setMessageType(q.textAt(7));
         item.setMediaUrl(q.textAt(8));
         item.ts = q.int64At(9);
-        if (item.ts < 946684800000LL) item.timeStr.clear();
+        if (item.ts < kMinPlausibleEpochMs) item.timeStr.clear();
         item.senderId = internShared(q.textAt(10));
         item.senderAvatar = internShared(q.textAt(11));
         item.setStatus(q.textAt(12));

@@ -4,6 +4,7 @@
 #include "button_item.h"
 #include "scene_paint.h"
 #include "seek_bar_item.h"
+#include "base/file_name_policy.h"
 #include "base/folder_message.h"
 #include "platform/language.h"
 #include "platform/text_utils.h"
@@ -67,10 +68,6 @@ qreal middleOf(const QRectF& area, qreal height) {
     return ScenePaint::centered(area, QSizeF(0.0, height)).y();
 }
 
-void addMiddle(QSGNode* parent, QQuickWindow* window, const ScenePaint::TextLine& line, const QRectF& area, const QColor& ink) {
-    ScenePaint::addText(parent, window, line, ScenePaint::centered(area, QSizeF(line.width(), line.height())), ink);
-}
-
 void explain(PressableItem* item, const char* vi, const char* en, int delay) {
     auto* tips = TooltipController::s_instance;
     if (!tips) return;
@@ -127,7 +124,7 @@ protected:
         ScenePaint::addBox(parent, window(), boundingRect(), {.fill = hovered() ? theme->hoverColor() : theme->inputFillColor(), .radius = kSpeedHeight / 2.0}, dpr);
     }
     void paintFront(QSGNode* parent, qreal) const override {
-        addMiddle(parent, window(), ScenePaint::TextLine(m_label, speedFont()), boundingRect(), ThemeManager::s_instance->textColor());
+        ScenePaint::addCenteredText(parent, window(), ScenePaint::TextLine(m_label, speedFont()), boundingRect(), ThemeManager::s_instance->textColor());
     }
 
 private:
@@ -211,15 +208,13 @@ FileCardItem::~FileCardItem() {
 }
 
 void FileCardItem::setFileName(const QString& name) {
-    static const QSet<QString> kVideos{QStringLiteral("mp4"), QStringLiteral("mov"), QStringLiteral("webm"),
-                                       QStringLiteral("mkv"), QStringLiteral("m4v"), QStringLiteral("avi")};
     if (m_fileName == name) return;
     m_fileName = name;
     if (const auto* text = TextUtils::s_instance) {
         m_extension = text->fileExtension(name);
         m_typeColor = QColor(text->fileTypeColor(m_extension));
     }
-    m_isVideo = kVideos.contains(m_extension);
+    m_isVideo = FileNamePolicy::isVideoExt(m_extension);
     refresh();
     emit fileNameChanged();
 }
@@ -368,7 +363,7 @@ void FileCardItem::paintFront(QSGNode* parent, qreal dpr) const {
         ScenePaint::addIcon(parent, window(), QStringLiteral("folder"), Qt::white, QRectF(ScenePaint::centered(icon, glyph), glyph), dpr);
     } else {
         const QString kind = (m_extension.isEmpty() ? QStringLiteral("file") : m_extension).toUpper().left(4);
-        addMiddle(parent, window(), ScenePaint::TextLine(kind, ScenePaint::uiFont(ScenePaint::fontPx(10, 8), QFont::DemiBold), size.width() - ScenePaint::dp(4)),
+        ScenePaint::addCenteredText(parent, window(), ScenePaint::TextLine(kind, ScenePaint::uiFont(ScenePaint::fontPx(10, 8), QFont::DemiBold), size.width() - ScenePaint::dp(4)),
                   icon, Qt::white);
     }
     const qreal left = size.width() + ScenePaint::dp(kFileGap);

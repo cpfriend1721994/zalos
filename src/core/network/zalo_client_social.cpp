@@ -377,7 +377,7 @@ void ZaloClient::openForwardAlbum(const QString& msgId, const QString& previewTe
     const QStringList ids = m_messageModel->albumIds(msgId);
     int forwardable = 0;
     for (const QString& id : ids) {
-        if (m_messageModel->getMessageById(id).value("actions").toInt() & Models::MessageModel::ActionForward) ++forwardable;
+        if (m_messageModel->actionsOf(id) & Models::MessageModel::ActionForward) ++forwardable;
     }
     if (forwardable < 2) {
         openForwardModal(msgId, previewText);

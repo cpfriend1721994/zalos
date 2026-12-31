@@ -23,6 +23,15 @@ inline QString flattenLineBreaks(const QString& text) {
     return out;
 }
 
+inline QString keepDigits(const QString& raw) {
+    QString out;
+    out.reserve(raw.size());
+    for (const QChar ch : raw) {
+        if (ch.isDigit()) out.append(ch);
+    }
+    return out;
+}
+
 inline QString leftWhole(const QString& text, qsizetype maxChars) {
     if (maxChars <= 0) return {};
     if (text.size() <= maxChars) return text;

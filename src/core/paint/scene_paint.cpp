@@ -435,4 +435,26 @@ void addText(QSGNode* parent, QQuickWindow* window, const TextLine& line, const 
     parent->appendChildNode(node);
 }
 
+void addCenteredText(QSGNode* parent, QQuickWindow* window, const TextLine& line, const QRectF& area, const QColor& color) {
+    addText(parent, window, line, centered(area, QSizeF(line.width(), line.height())), color);
+}
+
+void addPickMark(QSGNode* parent, QQuickWindow* window, const QRectF& mark, bool picked, qreal dpr) {
+    const auto* theme = ThemeManager::s_instance;
+    if (!theme) return;
+    const QColor accent = theme->accentColor();
+    addBox(parent, window, mark,
+           {.fill = picked ? accent : theme->surfaceColor(),
+            .radius = mark.width() / 2.0,
+            .border = picked ? accent : theme->borderColor(),
+            .borderWidth = 1.0}, dpr);
+    if (!picked) return;
+    const QSizeF side(dp(13), dp(13));
+    addIcon(parent, window, QStringLiteral("check"), Qt::white, QRectF(centered(mark, side), side), dpr);
+}
+
+qreal lineHeight(const QFont& font) {
+    return qCeil(QFontMetricsF(font).height());
+}
+
 }

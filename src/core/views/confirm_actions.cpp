@@ -14,6 +14,7 @@
 #include "network/user_profile.h"
 #include "network/zalo_client.h"
 #include "platform/confirm_service.h"
+#include "platform/language.h"
 #include "platform/ui_state.h"
 
 #include <QPointer>
@@ -23,11 +24,7 @@
 namespace Zalos::Core::Views {
 
 using Network::ZaloClient;
-
-QString ConfirmActions::L(const QString& vi, const QString& en) {
-    const ZaloClient* client = ZaloClient::s_instance;
-    return client && client->appLanguage() == QLatin1String("en") ? en : vi;
-}
+using Platform::L;
 
 void ConfirmActions::ask(Platform::ConfirmRequest request, Action action) {
     const QPointer<ZaloClient> client = ZaloClient::s_instance;

@@ -51,7 +51,6 @@ private:
 
     void startHop(const QUrl& url);
     void handleHead(int hop, const Head& head);
-    void handleData(int hop, const QByteArray& chunk);
     void handleDataBatch(int hop, const QList<QByteArray>& chunks);
     void handleDone(int hop, const Curl::Result& result);
     void followRedirect();

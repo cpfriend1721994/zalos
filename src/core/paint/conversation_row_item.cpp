@@ -384,18 +384,7 @@ void ConversationRowItem::paintContent(QSGNode* root, const Parts& parts, qreal 
     if (!theme) return;
     const QColor accent = theme->accentColor();
     const QColor muted = theme->secondaryTextColor();
-    if (!parts.pickMark.isEmpty()) {
-        const ScenePaint::BoxStyle style{.fill = m_picked ? accent : theme->surfaceColor(),
-                                         .radius = parts.pickMark.width() / 2.0,
-                                         .border = m_picked ? accent : theme->borderColor(),
-                                         .borderWidth = 1.0};
-        ScenePaint::addBox(root, window(), parts.pickMark, style, dpr);
-        const qreal side = ScenePaint::dp(13);
-        if (m_picked) {
-            ScenePaint::addIcon(root, window(), QStringLiteral("check"), Qt::white,
-                                QRectF(ScenePaint::centered(parts.pickMark, QSizeF(side, side)), QSizeF(side, side)), dpr);
-        }
-    }
+    if (!parts.pickMark.isEmpty()) ScenePaint::addPickMark(root, window(), parts.pickMark, m_picked, dpr);
     ScenePaint::addText(root, window(), ScenePaint::TextLine(m_title, titleFont(), parts.title.width()),
                         parts.title.topLeft(), theme->textColor());
     if (!parts.time.isEmpty()) {

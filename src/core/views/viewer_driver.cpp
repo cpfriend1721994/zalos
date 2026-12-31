@@ -1,5 +1,6 @@
 #include "views/viewer_driver.h"
 
+#include "base/epoch_time.h"
 #include "media/z_media_player.h"
 #include "network/file_transfers.h"
 #include "network/media_saver.h"
@@ -23,7 +24,6 @@ namespace {
 
 constexpr double kZoomIn = 1.25;
 constexpr double kZoomOut = 0.8;
-constexpr double kFirstRealTs = 946684800000.0;
 
 }
 
@@ -245,7 +245,7 @@ QString ViewerDriver::title() const {
 QString ViewerDriver::subtitle() const {
     if (!m_screenshotMode) {
         const double ts = m_source ? m_source->currentTs() : 0.0;
-        return ts < kFirstRealTs ? QString()
+        return ts < double(kMinPlausibleEpochMs) ? QString()
                                  : QDateTime::fromMSecsSinceEpoch(qint64(ts)).toString(QStringLiteral("HH:mm dd/MM/yyyy"));
     }
     const ScreenshotService* shot = m_client->screenshot();

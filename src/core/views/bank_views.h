@@ -101,7 +101,6 @@ public:
     void setLimit(int limit);
     int count() const { return static_cast<int>(m_rows.size()); }
     Q_INVOKABLE Zalos::Core::Views::BankRowView* at(int index) const { return m_rows.value(index); }
-    void shrinkPools();
 
 signals:
     void changed();

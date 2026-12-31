@@ -394,6 +394,7 @@ public:
         ActionMenu = 0x10
     };
     static int actionsFor(const MessageItem& item);
+    const MessageItem* heldMessage(const QString& msgId) const;
     QVariantMap displayExtra(const MessageItem& item) const;
     static bool isServerId(const QString& msgId);
     static constexpr qint64 kMediaRunGapMs = 5 * 60 * 1000;
@@ -487,6 +488,7 @@ public:
     QString currentConversationId() const { return m_currentConvId; }
 
     QVariantMap getMessageById(const QString& msgId) const;
+    int actionsOf(const QString& msgId) const;
     Q_INVOKABLE int rowOfMessage(const QString& msgId) const;
     QString replyStep(const QString& fromId, int direction) const;
     Q_INVOKABLE QVariantList mediaItems() const;

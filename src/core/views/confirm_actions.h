@@ -54,7 +54,6 @@ public:
 private:
     using Action = std::function<void(Network::ZaloClient&)>;
 
-    static QString L(const QString& vi, const QString& en);
     static void ask(Platform::ConfirmRequest request, Action action);
 };
 

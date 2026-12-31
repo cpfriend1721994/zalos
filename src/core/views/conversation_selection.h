@@ -50,7 +50,6 @@ private:
     void setAnchor(const QString& convId);
     void setCursor(const QString& convId);
     void notifyLimit();
-    QString L(const QString& vi, const QString& en) const;
 
     QPointer<Network::ZaloClient> m_client;
     Models::SelectionSet* m_set;

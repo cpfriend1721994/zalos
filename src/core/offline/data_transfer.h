@@ -28,7 +28,6 @@ class DataTransfer : public QObject {
     Q_PROPERTY(bool exporting READ exporting NOTIFY stateChanged FINAL)
     Q_PROPERTY(qreal progress READ progress NOTIFY progressChanged FINAL)
     Q_PROPERTY(QString statusText READ statusText NOTIFY stateChanged FINAL)
-    Q_PROPERTY(int estimateRevision READ estimateRevision NOTIFY estimateChanged FINAL)
 
 public:
     explicit DataTransfer(ZaloOfflineStore* offlineStore, MediaArchive* mediaArchive, QObject* parent = nullptr);
@@ -39,7 +38,6 @@ public:
     qreal progress() const { return m_progress; }
     QString statusText() const { return m_statusText; }
     QVariantMap estimate() const { return m_estimate; }
-    int estimateRevision() const { return m_estimateRevision; }
 
     void setAppVersion(const QString& version) { m_appVersion = version; }
     static void setLanguage(const QString& language);
@@ -121,7 +119,6 @@ private:
     qreal m_progress{0.0};
     QString m_statusText;
     QVariantMap m_estimate;
-    int m_estimateRevision{0};
     quint64 m_estimateSeq{0};
     void applyEstimate(const ZaloOfflineStore::ExportSummary& dbSum, const QVariantMap& kStats);
     std::shared_ptr<std::atomic<bool>> m_cancelled{std::make_shared<std::atomic<bool>>(false)};

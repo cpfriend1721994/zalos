@@ -555,7 +555,7 @@ void AvatarItem::paintDisc(QSGNode* root, qreal dpr) const {
     if (!isGroup() && !isMyDocs() && !isUnnamed() && m_iconName.isEmpty() && !initials.isEmpty()) {
         const int pixels = qMax(9, int(m_scaledSize * (initials.size() > 1 ? 0.36 : 0.42)));
         const ScenePaint::TextLine line(initials, ScenePaint::uiFont(pixels, QFont::DemiBold));
-        ScenePaint::addText(root, window(), line, ScenePaint::centered(box, QSizeF(line.width(), line.height())), Qt::white);
+        ScenePaint::addCenteredText(root, window(), line, box, Qt::white);
         return;
     }
     const QString icon = !m_iconName.isEmpty() ? m_iconName
@@ -592,7 +592,7 @@ void AvatarItem::paintMembers(QSGNode* root, qreal dpr) {
                 } else {
                     const ScenePaint::TextLine line(textUtils().avatarInitials(member.name).left(1),
                                                     ScenePaint::uiFont(qMax(7, int(cell * 0.45)), QFont::DemiBold));
-                    ScenePaint::addText(root, window(), line, ScenePaint::centered(box, QSizeF(line.width(), line.height())), Qt::white);
+                    ScenePaint::addCenteredText(root, window(), line, box, Qt::white);
                 }
             }
         } else if (member.state == PictureState::None && !member.url.isEmpty()) {
@@ -604,7 +604,7 @@ void AvatarItem::paintMembers(QSGNode* root, qreal dpr) {
         } else if (!pending) {
             const ScenePaint::TextLine line(textUtils().avatarInitials(member.name).left(1),
                                             ScenePaint::uiFont(qMax(7, int(cell * 0.45)), QFont::DemiBold));
-            ScenePaint::addText(root, window(), line, ScenePaint::centered(box, QSizeF(line.width(), line.height())), Qt::white);
+            ScenePaint::addCenteredText(root, window(), line, box, Qt::white);
         }
     }
     if (m_memberCount <= kMaxMembers) return;
@@ -613,7 +613,7 @@ void AvatarItem::paintMembers(QSGNode* root, qreal dpr) {
     const bool capped = m_memberCount > 99;
     const ScenePaint::TextLine line(capped ? QStringLiteral("99+") : QString::number(m_memberCount),
                                     ScenePaint::uiFont(qMax(7, int(cell * (capped ? 0.32 : 0.42)))));
-    ScenePaint::addText(root, window(), line, ScenePaint::centered(box, QSizeF(line.width(), line.height())),
+    ScenePaint::addCenteredText(root, window(), line, box,
                         theme ? theme->secondaryTextColor() : QColor(Qt::darkGray));
 }
 

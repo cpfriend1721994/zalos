@@ -26,7 +26,6 @@ Item {
         function onRowsRemoved(): void { control.modelRevision += 1; }
         function onDataChanged(): void { control.modelRevision += 1; }
     }
-    readonly property string currentText: control.displayText
     Component.onCompleted: control.modelRevision += 1
     readonly property bool hovered: comboMouse.containsMouse
     readonly property real availableWidth: Math.max(0, control.width - Theme.dp34)

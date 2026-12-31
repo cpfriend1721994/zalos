@@ -458,7 +458,7 @@ private:
             const QRectF cap(QPointF(left, rect.y()), keySize(part, line));
             ScenePaint::addBox(parent, m_item.window(), cap,
                                {.fill = colorOf(Tone::Surface), .radius = qreal(ScenePaint::dp(8)), .border = ink, .borderWidth = 1.5}, dpr);
-            ScenePaint::addText(parent, m_item.window(), line, ScenePaint::centered(cap, QSizeF(line.width(), line.height())), ink);
+            ScenePaint::addCenteredText(parent, m_item.window(), line, cap, ink);
             left = cap.right() + ScenePaint::dp(kInnerGap);
         }
     }

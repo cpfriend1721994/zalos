@@ -4,6 +4,7 @@
 #include "core/base/json_view.h"
 #include "core/base/url_policy.h"
 #include "core/base/media_caption.h"
+#include "core/base/text_fold.h"
 #include "core/network/message_parser.h"
 #include "core/db/sqlite_db.h"
 #include "core/fs/file_utils.h"
@@ -270,9 +271,8 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
         if (c.id.isEmpty()) { c.id = conv; c.isGroup = group; c.name = group ? conv : item.senderName; }
         if (c.name.isEmpty()) c.name = conv;
         if (item.ts >= c.lastTs) {
-            static const QRegularExpression breaks(QStringLiteral("[\\r\\n\\x{2028}\\x{2029}]+"));
             c.lastTs = item.ts;
-            QString preview = QString(item.text).replace(breaks, QStringLiteral(" "));
+            QString preview = flattenLineBreaks(item.text);
             if (preview.isEmpty()) preview = parsedPreview;
             c.lastMessage = preview;
             c.timestampStr = item.timeStr;

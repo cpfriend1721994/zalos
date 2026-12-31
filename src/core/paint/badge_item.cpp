@@ -36,7 +36,7 @@ void BadgeItem::paint(QSGNode* parent, QQuickWindow* window, const QRectF& rect,
                        {.fill = theme ? theme->badgeColor() : QColor(Qt::red), .radius = rect.height() / 2.0,
                         .border = border, .borderWidth = borderWidth}, dpr);
     const ScenePaint::TextLine line(label(count), font);
-    ScenePaint::addText(parent, window, line, ScenePaint::centered(rect, QSizeF(line.width(), line.height())), Qt::white);
+    ScenePaint::addCenteredText(parent, window, line, rect, Qt::white);
 }
 
 QFont BadgeItem::labelFont() const {

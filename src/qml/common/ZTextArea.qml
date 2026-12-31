@@ -9,9 +9,6 @@ TextEdit {
     property real leftPadding: 0
     property real rightPadding: 0
     property real topPadding: 0
-    property real bottomPadding: 0
-    property real padding: 0
-    property Item background: null
     color: ThemeManager.textColor
     selectionColor: ThemeManager.accentColor
     selectedTextColor: ThemeManager.selectionTextColor

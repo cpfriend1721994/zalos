@@ -85,18 +85,6 @@ public:
 
 class MessageMenuInfoView : public MapView {
     Q_OBJECT
-    Q_PROPERTY(bool hasMenu READ hasMenu NOTIFY changed FINAL)
-    Q_PROPERTY(bool canReply READ canReply NOTIFY changed FINAL)
-    Q_PROPERTY(bool canForward READ canForward NOTIFY changed FINAL)
-    Q_PROPERTY(bool canCopy READ canCopy NOTIFY changed FINAL)
-    Q_PROPERTY(int albumCount READ albumCount NOTIFY changed FINAL)
-    Q_PROPERTY(bool hasCoords READ hasCoords NOTIFY changed FINAL)
-    Q_PROPERTY(qreal lat READ lat NOTIFY changed FINAL)
-    Q_PROPERTY(qreal lng READ lng NOTIFY changed FINAL)
-    Q_PROPERTY(qreal bankBin READ bankBin NOTIFY changed FINAL)
-    Q_PROPERTY(QString bankName READ bankName NOTIFY changed FINAL)
-    Q_PROPERTY(QString bankAccount READ bankAccount NOTIFY changed FINAL)
-    Q_PROPERTY(QString bankHolder READ bankHolder NOTIFY changed FINAL)
 
 public:
     explicit MessageMenuInfoView(QObject* parent = nullptr) : MapView(parent) {}
@@ -117,12 +105,6 @@ public:
 
 class MessageMenuMessageView : public MapView {
     Q_OBJECT
-    Q_PROPERTY(QString messageId READ messageId NOTIFY changed FINAL)
-    Q_PROPERTY(QString text READ text NOTIFY changed FINAL)
-    Q_PROPERTY(bool isMine READ isMine NOTIFY changed FINAL)
-    Q_PROPERTY(QString messageType READ messageType NOTIFY changed FINAL)
-    Q_PROPERTY(QString url READ url NOTIFY changed FINAL)
-    Q_PROPERTY(QString selection READ selection NOTIFY changed FINAL)
 
 public:
     explicit MessageMenuMessageView(QObject* parent = nullptr) : MapView(parent) {}

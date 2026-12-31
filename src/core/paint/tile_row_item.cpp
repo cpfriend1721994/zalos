@@ -55,10 +55,6 @@ QFont tinyFont(QFont::Weight weight = QFont::Normal) {
     return ScenePaint::uiFont(ScenePaint::fontPx(10, 8), weight);
 }
 
-qreal lineHeight(const QFont& font) {
-    return qCeil(QFontMetricsF(font).height());
-}
-
 QSizeF square(int px) {
     const qreal side = ScenePaint::dp(px);
     return {side, side};
@@ -105,8 +101,8 @@ TileRowItem::Parts TileRowItem::compactParts() const {
     parts.tile = QRectF(QPointF(ScenePaint::dp(kCompactInset), ScenePaint::centered(area, tile).y()), tile);
     const qreal left = parts.tile.right() + ScenePaint::dp(kTileCompactGap);
     const qreal room = qMax(0.0, width() - ScenePaint::dp(kCompactInset) - left);
-    const qreal big = lineHeight(headlineFont());
-    const qreal small = m_detail.isEmpty() ? 0.0 : lineHeight(detailFont());
+    const qreal big = ScenePaint::lineHeight(headlineFont());
+    const qreal small = m_detail.isEmpty() ? 0.0 : ScenePaint::lineHeight(detailFont());
     const qreal gap = m_detail.isEmpty() ? 0.0 : 1.0;
     const qreal top = ScenePaint::centered(area, QSizeF(0.0, big + gap + small)).y();
     parts.headline = QRectF(left, top, room, big);
@@ -135,8 +131,8 @@ void TileRowItem::measure() {
     right = qMax(left, right);
 
     const qreal gap = m_card ? kCardLineGap : ScenePaint::dp(kLineGap);
-    const qreal small = lineHeight(detailFont());
-    const qreal big = lineHeight(headlineFont());
+    const qreal small = ScenePaint::lineHeight(detailFont());
+    const qreal big = ScenePaint::lineHeight(headlineFont());
     const qreal total = big + gap + small + (m_card ? 0.0 : small + gap);
     qreal top = ScenePaint::centered(boundingRect(), QSizeF(0.0, total)).y();
     if (!m_card) {
@@ -235,7 +231,7 @@ void TileRowItem::paintTile(QSGNode* parent, qreal dpr) const {
     if (isFile()) {
         ScenePaint::addBox(parent, window(), m_parts.tile, {.fill = fileColor(), .radius = qreal(ScenePaint::dp(m_compact ? 4 : 6))}, dpr);
         const ScenePaint::TextLine line(tileText(), tinyFont(QFont::DemiBold), m_parts.tile.width() - ScenePaint::dp(4));
-        ScenePaint::addText(parent, window(), line, ScenePaint::centered(m_parts.tile, QSizeF(line.width(), line.height())), Qt::white);
+        ScenePaint::addCenteredText(parent, window(), line, m_parts.tile, Qt::white);
         return;
     }
     if (m_compact) {

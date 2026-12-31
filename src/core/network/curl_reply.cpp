@@ -310,16 +310,6 @@ void CurlReply::handleHead(int hop, const Head& head) {
     emit metaDataChanged();
 }
 
-void CurlReply::handleData(int hop, const QByteArray& chunk) {
-    if (hop != m_hop || m_done || m_redirecting || chunk.isEmpty()) return;
-    m_chunks.push_back(chunk);
-    m_bufferedBytes += chunk.size();
-    m_received += chunk.size();
-    emit readyRead();
-    if (m_done) return;
-    emit downloadProgress(m_received, m_total);
-}
-
 void CurlReply::handleDataBatch(int hop, const QList<QByteArray>& chunks) {
     if (hop != m_hop || m_done || m_redirecting || chunks.isEmpty()) return;
     qint64 added = 0;

@@ -175,28 +175,6 @@ private:
     bool m_known{false};
 };
 
-class IdSet : public QObject {
-    Q_OBJECT
-    Q_PROPERTY(int count READ count NOTIFY changed FINAL)
-
-public:
-    explicit IdSet(QObject* parent = nullptr);
-    int count() const { return static_cast<int>(m_ids.size()); }
-    Q_INVOKABLE bool contains(const QString& id) const { return m_ids.contains(id); }
-    Q_INVOKABLE void add(const QString& id);
-    Q_INVOKABLE void remove(const QString& id);
-    Q_INVOKABLE void toggle(const QString& id);
-    Q_INVOKABLE void clear();
-    Q_INVOKABLE void replace(const QStringList& ids);
-    Q_INVOKABLE QStringList ids() const { return m_ids; }
-
-signals:
-    void changed();
-
-private:
-    QStringList m_ids;
-};
-
 class MemberRoster : public QObject {
     Q_OBJECT
     Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::SocialMemberView> all READ all NOTIFY changed FINAL)
@@ -365,15 +343,6 @@ class LabelCandidateModel : public FilteredRowModel {
     Q_OBJECT
 
 public:
-    enum Role {
-        ConvIdRole = Qt::UserRole + 1,
-        ConvNameRole,
-        ConvAvatarRole,
-        ConvIsGroupRole,
-        LabelIdRole,
-        FoldedNameRole,
-    };
-
     explicit LabelCandidateModel(QObject* parent = nullptr);
 
     void setRows(QList<LabelCandidate> rows) { applyRows(m_rows, std::move(rows)); }
@@ -443,15 +412,6 @@ class GroupInviteModel : public FilteredRowModel {
     Q_OBJECT
 
 public:
-    enum Role {
-        GroupIdRole = Qt::UserRole + 1,
-        GroupNameRole,
-        GroupAvatarRole,
-        GroupMemberCountRole,
-        GroupIsMemberRole,
-        FoldedNameRole,
-    };
-
     explicit GroupInviteModel(QObject* parent = nullptr);
 
     void setRows(QList<GroupInviteTarget> rows) { applyRows(m_rows, std::move(rows)); }
@@ -506,13 +466,6 @@ class ProfileGroupModel : public Models::RowListModel {
     Q_PROPERTY(Zalos::Core::Views::RowLimitProxyModel* limited READ limited CONSTANT FINAL)
 
 public:
-    enum Role {
-        GroupIdRole = Qt::UserRole + 1,
-        GroupNameRole,
-        GroupAvatarRole,
-        GroupMemberCountRole,
-    };
-
     explicit ProfileGroupModel(QObject* parent = nullptr);
 
     QVariantList rows() const;
@@ -547,12 +500,6 @@ class AvatarHistoryModel : public Models::RowListModel {
     Q_PROPERTY(QVariantList rows READ rows WRITE setRows NOTIFY rowsChanged FINAL)
 
 public:
-    enum Role {
-        PhotoIdRole = Qt::UserRole + 1,
-        ThumbRole,
-        UrlRole,
-    };
-
     explicit AvatarHistoryModel(QObject* parent = nullptr);
 
 

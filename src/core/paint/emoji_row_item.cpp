@@ -134,7 +134,7 @@ QSGNode* EmojiRowItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) {
                                          QRectF(ScenePaint::centered(cell, box), box));
                 } else if (col < m_glyphs.size() && !m_glyphs.at(col).isEmpty()) {
                     const ScenePaint::TextLine line(m_glyphs.at(col), emojiFont);
-                    ScenePaint::addText(root, window(), line, ScenePaint::centered(cell, QSizeF(line.width(), line.height())),
+                    ScenePaint::addCenteredText(root, window(), line, cell,
                                         theme->textColor());
                 }
             }

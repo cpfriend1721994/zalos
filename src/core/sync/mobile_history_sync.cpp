@@ -1,6 +1,7 @@
 #include "mobile_history_sync.h"
 #include "mobile_history_sync_internal.h"
 
+#include "base/json_view.h"
 #include "network/error_catalog.h"
 #include "network/zalo_session.h"
 #include "sync/v2/sync_v2_fallback.h"
@@ -362,8 +363,7 @@ void MobileHistorySync::start(const QString& myNoisedUid, const QString& pcName)
 void MobileHistorySync::handleControl(const QJsonObject& content) {
     const QString actType = content.value("act_type").toString();
     const QString act = content.value("act").toString();
-    const QJsonValue raw = content.value("data");
-    const QJsonObject data = raw.isString() ? QJsonDocument::fromJson(raw.toString().toUtf8()).object() : raw.toObject();
+    const QJsonObject data = jsonObjectOf(content.value("data"));
     const bool ours = !m_keys.publicKeyBase64.isEmpty() && data.value("public_key").toString() == m_keys.publicKeyBase64;
     const bool active = m_state == WaitingConfirm || m_state == PhonePreparing;
     log(QStringLiteral("event act_type=%1 act=%2 state=%3 ours=%4 user_action=%5 status=%6 error_code=%7 sync_id=%8 batch=%9")

@@ -5,17 +5,9 @@
 #include <QString>
 
 #include "base/json_view.h"
+#include "base/text_fold.h"
 
 namespace Zalos::Core::Network::Detail {
-
-inline QString keepDigits(const QString& raw) {
-    QString out;
-    out.reserve(raw.size());
-    for (const QChar ch : raw) {
-        if (ch.isDigit()) out.append(ch);
-    }
-    return out;
-}
 
 inline QString pickName(const QJsonObject& obj) {
     for (const char* key : {"displayName", "display_name", "zaloName", "zalo_name", "name", "username"}) {
@@ -34,11 +26,7 @@ inline QString pickAvatar(const QJsonObject& obj) {
 }
 
 inline QString normalizeDisplayPhone(const QString& raw) {
-    QString digits;
-    digits.reserve(raw.size());
-    for (const QChar ch : raw) {
-        if (ch.isDigit()) digits.append(ch);
-    }
+    const QString digits = keepDigits(raw);
     if (digits.startsWith(QLatin1String("84")) && digits.size() >= 11 && digits.size() <= 12
         && digits.at(2) != QLatin1Char('0')) {
         return QLatin1Char('0') + digits.mid(2);

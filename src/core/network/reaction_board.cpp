@@ -24,7 +24,6 @@ using namespace Detail;
 
 namespace {
 constexpr qint64 kNotifyWindowMs = 120000;
-constexpr int kMaxClearedTs = 4096;
 
 int reactionTypeOf(const QJsonValue& value) {
     if (value.isDouble()) return value.toInt(-1);
@@ -69,7 +68,7 @@ void ReactionBoard::react(const QString& msgId, const QString& reactionKey) {
     if (!Models::MessageModel::isServerId(msgId)) return;
     const QJsonObject raw = m_hooks.rawMessage(msgId);
     if (raw.isEmpty() || !session()) return;
-    if (!(m_hooks.messages()->getMessageById(msgId).value("actions").toInt() & Models::MessageModel::ActionReact)) return;
+    if (!(m_hooks.messages()->actionsOf(msgId) & Models::MessageModel::ActionReact)) return;
     const ReactionDef* def = nullptr;
     for (const auto& r : kReactions) {
         if (reactionKey == QLatin1String(r.key)) def = &r;
@@ -352,9 +351,6 @@ void ReactionBoard::dropPending(const QString& msgId, const QString& icon) {
 void ReactionBoard::clearOf(const QString& msgId, const QString& uid, qint64 clearTs) {
     const qint64 clearedAt = clearTs > 0 ? clearTs : QDateTime::currentMSecsSinceEpoch();
     const QString key = msgId + QLatin1Char('|') + uid;
-    if (!m_clearedTs.contains(key) && m_clearedTs.size() >= kMaxClearedTs) {
-        m_clearedTs.removeOldest();
-    }
     qint64& mark = m_clearedTs[key];
     mark = qMax(mark, clearedAt);
     auto& events = eventsOf(msgId);

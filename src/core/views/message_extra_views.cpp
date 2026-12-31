@@ -378,7 +378,6 @@ void MessageExtraView::refresh() {
     m_urgency = static_cast<int>(numberOf(map, QStringLiteral("urgency")));
     m_mediaWidth = numberOf(map, QStringLiteral("mediaW"));
     m_mediaHeight = numberOf(map, QStringLiteral("mediaH"));
-    m_recall = textOf(map, QStringLiteral("recall"));
     m_stickerInfo = objectOrEmpty(map, QStringLiteral("sticker"));
     m_suggestStickers = flagOf(map, QStringLiteral("suggestStickers"));
     m_waveIds = map.value(QStringLiteral("waveIds")).toList();

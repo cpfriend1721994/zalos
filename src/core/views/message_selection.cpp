@@ -2,6 +2,7 @@
 
 #include "models/message_model.h"
 #include "network/message_removal.h"
+#include "platform/language.h"
 
 #include <utility>
 
@@ -85,10 +86,8 @@ bool MessageSelection::canPick(const QString& msgId) const {
 
 void MessageSelection::add(const QStringList& ids) {
     if (m_set.addAll(ids) || !m_client) return;
-    const QString text = m_client->appLanguage() == QLatin1String("en")
-                             ? QStringLiteral("You can select up to %1 messages at a time")
-                             : QStringLiteral("Chỉ chọn được tối đa %1 tin nhắn cùng lúc");
-    m_client->showNotice(text.arg(kLimit));
+    m_client->showNotice(Platform::L("Chỉ chọn được tối đa %1 tin nhắn cùng lúc",
+                                     "You can select up to %1 messages at a time").arg(kLimit));
 }
 
 }
