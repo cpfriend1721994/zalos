@@ -40,6 +40,7 @@ protected:
     virtual void frame() { update(); }
 
     void refresh();
+    void followLanguage();
     void run(Tween& tween, qreal target, int duration);
     virtual void markThemeDirty() {}
     virtual Access access() const { return {}; }

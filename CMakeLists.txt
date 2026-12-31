@@ -185,6 +185,7 @@ set(ZALOS_COMMON_SOURCES
     src/core/base/zstd_util.cpp
     src/core/base/image_failures.h
     src/core/base/image_failures.cpp
+    src/core/base/message_row_data.h
     src/core/base/notice_localizer.h
     src/core/network/message_scheduler.h
     src/core/network/message_scheduler.cpp
@@ -543,6 +544,8 @@ set(ZALOS_APP_SOURCES
     src/core/network/business_tools.cpp
     src/core/platform/confirm_service.h
     src/core/platform/confirm_service.cpp
+    src/core/platform/language.h
+    src/core/platform/language.cpp
     src/core/platform/tooltip_controller.h
     src/core/platform/tooltip_controller.cpp
     src/core/platform/ui_state.h
@@ -762,6 +765,11 @@ set(ZALOS_APP_SOURCES
     src/core/paint/label_folder_item.cpp
     src/core/paint/centered_flow_item.h
     src/core/paint/centered_flow_item.cpp
+    src/core/paint/chat_card_items.h
+    src/core/paint/chat_card_items.cpp
+    src/core/paint/chat_chrome_items.h
+    src/core/paint/chat_chrome_items.cpp
+    src/core/paint/message_row_scope.h
     src/core/paint/person_row_item.h
     src/core/paint/person_row_item.cpp
     src/core/paint/poll_option_item.h
@@ -904,12 +912,9 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatPinBar.qml
         src/qml/chat/PinListToggle.qml
         src/qml/chat/ChatQuickReactButton.qml
-        src/qml/chat/ChatReactionPill.qml
         src/qml/chat/ChatReactionStrip.qml
-        src/qml/chat/ChatReplyBar.qml
         src/qml/chat/ChatScheduledStrip.qml
         src/qml/chat/ChatSelectionBar.qml
-        src/qml/chat/ChatTypingPill.qml
         src/qml/chat/ComposerBankChips.qml
         src/qml/chat/ComposerFontSizePopup.qml
         src/qml/chat/ComposerFormatToolbar.qml
@@ -1013,7 +1018,6 @@ qt_add_qml_module(zalos_app
         src/qml/call/CallVideoSlot.qml
         src/qml/chat/ChatJumpDownButton.qml
         src/qml/chat/ChatReactionJumpButton.qml
-        src/qml/chat/ChatUnreadBar.qml
         src/qml/chat/ChatPollBlock.qml
         src/qml/chat/ComposerMoreMenu.qml
         src/qml/auth/LockScreen.qml

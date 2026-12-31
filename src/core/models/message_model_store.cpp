@@ -101,7 +101,7 @@ void MessageModel::setSender(const QString& convId, const QString& msgId, const 
     apply(m_items[row]);
     resetRunStarts(qMax(0, oldStart));
     const int last = int(m_items.size()) - 1;
-    emit dataChanged(index(qMax(0, qMin(oldStart, row - 1))), index(qMin(last, row + 1)),
+    emitRows(index(qMax(0, qMin(oldStart, row - 1))), index(qMin(last, row + 1)),
                      {SenderIdRole, SenderNameRole, SenderAvatarRole, FirstInGroupRole, LastInGroupRole, MediaRunRole,
                       InMediaRunRole, RunHeadRole});
     refreshRunsAround(row);
@@ -150,7 +150,7 @@ void MessageModel::markOwnUpTo(const QString& convId, const QString& msgId, cons
         if (first < 0) first = i;
         last = i;
     }
-    if (active && first >= 0) emit dataChanged(index(first), index(last), {StatusRole});
+    if (active && first >= 0) emitRows(index(first), index(last), {StatusRole});
 }
 
 bool MessageModel::contains(const QString& convId, const QString& msgId) const {
@@ -318,7 +318,7 @@ void MessageModel::removeMessagesUpTo(const QString& convId, const QString& last
         rebuildActiveIndex();
         endRemoveRows();
         if (!m_items.isEmpty()) {
-            emit dataChanged(index(0), index(0), {FirstInGroupRole, DateSeparatorRole});
+            emitRows(index(0), index(0), {FirstInGroupRole, DateSeparatorRole});
             refreshRunsAround(0);
         }
     } else {
@@ -430,7 +430,7 @@ void MessageModel::setSharedOrigin(const QString& msgId, const QVariantMap& orig
     const int row = denseValue(m_activeRowById, msgId, -1);
     if (row >= 0 && row < m_items.size()) {
         const QModelIndex idx = index(row, 0);
-        emit dataChanged(idx, idx, {ExtraRole, RowKindRole, CardKindRole, LayoutFlagsRole, LinkifiedTextRole, LinkifiedDescRole});
+        emitRows(idx, idx, {ExtraRole, RowKindRole, CardKindRole, LayoutFlagsRole, LinkifiedTextRole, LinkifiedDescRole});
     }
 }
 
@@ -446,7 +446,7 @@ void MessageModel::refreshPollCards(const QString& convId) {
         if (pollId > 0) seen.insert(pollId);
         if (m.pollCard == card) continue;
         m.pollCard = card;
-        if (isActive) emit dataChanged(index(i), index(i), {PollCardRole});
+        if (isActive) emitRows(index(i), index(i), {PollCardRole});
     }
 }
 
@@ -467,7 +467,7 @@ void MessageModel::setPollData(qint64 pollId, const QVariantMap& data, const QSt
             if (!matches(m_items[i])) continue;
             applyPoll(m_items[i]);
             resetRunStarts(i);
-            emit dataChanged(index(i), index(i), {PollDataRole, TextRole, RichTextRole, HasRichMarkupRole});
+            emitRows(index(i), index(i), {PollDataRole, TextRole, RichTextRole, HasRichMarkupRole});
         }
     }
     if (!convId.isEmpty()) {

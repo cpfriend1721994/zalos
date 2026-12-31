@@ -20,6 +20,7 @@
 #include "platform/app_lock.h"
 #include "platform/avatar_image_provider.h"
 #include "platform/desktop_notifications.h"
+#include "platform/language.h"
 #include "platform/shortcut_map.h"
 #include "platform/sound_engine.h"
 #include "platform/ui_state.h"
@@ -935,6 +936,7 @@ void ZaloClient::startGroupCallWith(const QString& groupId, const QStringList& m
 void ZaloClient::setAppLanguage(const QString& lang) {
     if (m_appLanguage != lang && (lang == "vi" || lang == "en")) {
         m_appLanguage = lang;
+        Platform::Language::instance().setEnglish(lang == QLatin1String("en"));
         m_messageModel->setEnglish(lang == QLatin1String("en"));
         m_conversationModel->setEnglish(lang == QLatin1String("en"));
         m_apiClient->setLanguage(lang);

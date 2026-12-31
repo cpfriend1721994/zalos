@@ -20,23 +20,22 @@ ConversationRowItem {
     required isTyping
     required tag
     required tagColor
-    required property bool isHidden
+    required isHidden
     required property bool isArchived
-    required property string previewText
-    required property string typingName
-    required property string draft
-    required property string lastMessage
-    required property double lastTs
-    required property string timestamp
+    required previewText
+    required typingName
+    required draft
+    required lastMessage
+    required lastTs
+    required timestamp
     required property int labelId
     required property real listWidth
     required property int rowHeight
-    required property double now
-    required property double initialNow
+    required now
+    required initialNow
     required shortWindow
     required selectionMode
     required picked
-    readonly property bool needsRelativeTick: (conversationRow.initialNow - conversationRow.lastTs) < 604800000
 
     signal openRequested(string convId, string convName, string convAvatar)
     signal pickToggled(string convId)
@@ -48,37 +47,8 @@ ConversationRowItem {
     width: listWidth
     height: rowHeight
     labelStyle: ZaloClient.settings.conversationLabelStyle
-    selected: conversationRow.selectionMode ? conversationRow.picked
-                                            : ZaloClient.currentConversationId === conversationRow.id
-    title: conversationRow.name !== ""
-           ? conversationRow.name
-           : (conversationRow.isGroup ? I18n.t("Nhóm chưa đặt tên", "Unnamed group") : I18n.t("Người dùng Zalo", "Zalo user"))
-    timeText: TextUtils.relativeTime(conversationRow.lastTs, conversationRow.timestamp,
-                                     conversationRow.needsRelativeTick ? conversationRow.now : conversationRow.initialNow,
-                                     I18n.currentLanguage === "en")
-    subtitle: {
-        if (conversationRow.isHidden) return I18n.t("Trò chuyện ẩn", "Hidden conversation");
-        if (conversationRow.isTyping) {
-            return conversationRow.typingName !== ""
-                   ? I18n.t("%1 đang soạn tin...", "%1 is typing...").arg(conversationRow.typingName)
-                   : I18n.t("Đang soạn tin...", "Typing...");
-        }
-        if (ZaloClient.settings.antiPeeking && !conversationRow.hovered) return I18n.t("Nội dung đang được ẩn", "Content hidden");
-        if (conversationRow.previewText !== "") return conversationRow.previewText;
-        if (conversationRow.isGroup) {
-            return conversationRow.memberCount > 0
-                   ? (conversationRow.memberCount + I18n.t(" thành viên", " members"))
-                   : I18n.t("Chưa có tin nhắn", "No messages yet");
-        }
-        if (conversationRow.isOnline) {
-            return I18n.t("Đang hoạt động", "Active now");
-        }
-        return I18n.t("Chưa có tin nhắn", "No messages yet");
-    }
-    subtitleColor: conversationRow.isTyping ? Theme.zaloBlue
-                  : (conversationRow.draft !== "" && conversationRow.id !== ZaloClient.currentConversationId) ? Theme.badgeRed
-                  : (conversationRow.lastMessage === "" && conversationRow.isOnline) ? Theme.onlineGreen
-                  : (conversationRow.unreadCount > 0 ? ThemeManager.textColor : ThemeManager.secondaryTextColor)
+    isCurrent: ZaloClient.currentConversationId === conversationRow.id
+    contentHidden: ZaloClient.settings.antiPeeking
 
     ListView.onPooled: {
         conversationRow.reusing = true;

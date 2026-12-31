@@ -629,6 +629,27 @@ Rectangle {
                 }
             }
 
+            MessageRowScope {
+                id: rowScope
+                group: ZaloClient.currentConversationIsGroup
+                loggedIn: ZaloClient.isLoggedIn
+                ownRight: ZaloClient.settings.ownMessageSide === "right"
+                antiPeeking: ZaloClient.settings.antiPeeking
+                windowActive: messageList.Window.active
+                selectionMode: selection.selectionMode
+                unreadReactions: ZaloClient.reactionBoard.unreadCount
+                peerName: ZaloClient.currentConversationName
+                peerAvatar: ZaloClient.currentConversationAvatar
+                ownName: ZaloClient.currentUserName
+                ownAvatar: ZaloClient.currentUserAvatar
+                searchFocusId: root.searchFocusId !== "" ? root.searchFocusId : root.foundMsgId
+                flashMsgId: root.flashMsgId
+                viewportY: messageList.viewportY
+                viewportHeight: messageList.height
+                scrolling: messageList.ZScroll.scrolling
+                touchActionMsgId: root.touchActionMsgId
+            }
+
             ListView {
                 id: messageList
                 visible: !root.docsMode
@@ -772,16 +793,10 @@ Rectangle {
                 }
 
                 delegate: ChatMessageRow {
-                    listWidth: messageList.width
-                    viewportY: messageList.viewportY
-                    viewportHeight: messageList.height
-                    scrolling: messageList.ZScroll.scrolling
-                    selectionMode: selection.selectionMode
+                    width: messageList.width
+                    scope: rowScope
                     selected: selection.selectionMode && selection.contains(msgId)
                     onSelectionToggled: function(id: string): void { selection.toggle(id); }
-                    searchFocusId: root.searchFocusId !== "" ? root.searchFocusId : root.foundMsgId
-                    flashMsgId: root.flashMsgId
-                    touchActionMsgId: root.touchActionMsgId
                     onTouchActionRequested: function(touchMsgId: string): void { root.touchActionMsgId = touchMsgId; }
                     onFocusComposerRequested: composerBox.focusInput()
                     onTextClicked: messageList.dropTextSelection()
@@ -822,6 +837,9 @@ Rectangle {
                 anchors.leftMargin: 16
                 anchors.bottomMargin: 3
                 z: 10
+                typing: ZaloClient.currentConversationIsTyping
+                animated: UiWindow.showing
+                status: ZaloClient.currentConversationStatus
             }
 
         }
@@ -834,6 +852,8 @@ Rectangle {
         BarSlot {
             active: ZaloClient.replyTarget.id !== undefined
             sourceComponent: ChatReplyBar {
+                senderName: ZaloClient.replyTarget.senderName || ""
+                text: ZaloClient.replyTarget.text || ""
                 onJumpRequested: {
                     if (ZaloClient.replyTarget.id)
                         root.jumpToMessage(ZaloClient.replyTarget.id, "", ChatRevealFlow.Stay);

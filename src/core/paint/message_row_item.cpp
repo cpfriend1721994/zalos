@@ -3,6 +3,8 @@
 #include "avatar_item.h"
 #include "scene_paint.h"
 #include "toggle_item.h"
+#include "platform/language.h"
+#include "platform/text_utils.h"
 #include "platform/theme_manager.h"
 
 #include <QHoverEvent>
@@ -17,7 +19,9 @@
 
 namespace Zalos::Core::Paint {
 
+using Platform::L;
 using Platform::ThemeManager;
+using Kinds = Models::MessageKinds;
 
 namespace {
 
@@ -36,10 +40,19 @@ constexpr int kReactionHeight = 12;
 constexpr int kDimMs = 150;
 constexpr qreal kDimmed = 0.08;
 constexpr int kSettleRounds = 4;
+constexpr int kRowGap = 14;
+constexpr int kReplyIcon = 18;
+constexpr int kSwipeReply = 64;
+constexpr int kSwipeBackMs = 160;
+constexpr int kRise = 12;
+constexpr int kRiseMs = 220;
+constexpr int kAppearMs = 200;
+constexpr qreal kViewportSlack = 120.0;
 
 struct RowNode : QSGTransformNode {
     QSGTransformNode* shift{nullptr};
     QSGOpacityNode* fade{nullptr};
+    QSGOpacityNode* reply{nullptr};
 };
 
 QFont smallFont(QFont::Weight weight = QFont::Normal) {
@@ -56,14 +69,12 @@ QMatrix4x4 offset(qreal x, qreal y) {
 
 MessageRowItem::MessageRowItem(QQuickItem* parent) : DrawnItem(parent) {
     if (auto* theme = ThemeManager::s_instance) {
-        connect(theme, &ThemeManager::uiScaleChanged, this, [this]() {
-            if (m_maxBubble <= 0.0) emit maxBubbleChanged();
-        });
+        connect(theme, &ThemeManager::uiScaleChanged, this, &MessageRowItem::maxBubbleChanged);
     }
+    followLanguage();
 }
 
 qreal MessageRowItem::maxBubble() const {
-    if (m_maxBubble > 0.0) return m_maxBubble;
     const qreal w = width();
     const qreal cap = ScenePaint::dp(560);
     const qreal minSpan = qMax<qreal>(ScenePaint::dp(120), w - ScenePaint::dp(72));
@@ -71,8 +82,309 @@ qreal MessageRowItem::maxBubble() const {
     return qMin(cap, qMin(minSpan, share));
 }
 
+void MessageRowItem::setRowData(const Models::MessageRowData& data) {
+    if (m_data == data) return;
+    const bool payload = m_data.extra != data.extra || m_data.pollData != data.pollData || m_data.mediaRun != data.mediaRun
+                         || m_data.seenUids != data.seenUids || m_data.seenAvatars != data.seenAvatars;
+    m_data = data;
+    m_textDirty = true;
+    sync();
+    if (payload) emit payloadChanged();
+}
+
+void MessageRowItem::setScope(MessageRowScope* scope) {
+    if (m_scope == scope) return;
+    if (m_scope) disconnect(m_scope, nullptr, this, nullptr);
+    m_scope = scope;
+    if (scope) {
+        connect(scope, &MessageRowScope::contextChanged, this, &MessageRowItem::syncContext);
+        connect(scope, &MessageRowScope::viewportChanged, this, &MessageRowItem::syncViewport);
+        connect(scope, &MessageRowScope::activityChanged, this, &MessageRowItem::syncActivity);
+    }
+    emit scopeChanged();
+    sync();
+}
+
+qreal MessageRowItem::innerMax() const {
+    return maxBubble() - ScenePaint::dp(24);
+}
+
+bool MessageRowItem::hasMedia() const {
+    if (runHead() || isSticker()) return true;
+    return isPhoto() && (!mediaUrl().isEmpty() || (messageType() == QLatin1String("video") && !href().isEmpty()));
+}
+
+bool MessageRowItem::cardShown() const {
+    return cardKind() != Kinds::CardNone && (!isRecalled() || cardKind() == Kinds::CardFile || isCall());
+}
+
 bool MessageRowItem::longBody() const {
-    return !m_isRecalled && m_text.size() > kLongBody;
+    return !isRecalled() && m_data.text.size() > kLongBody;
+}
+
+bool MessageRowItem::translatable() const {
+    static const QStringList kinds{QStringLiteral("text"), QStringLiteral("image"), QStringLiteral("video"), QStringLiteral("link")};
+    return !isRecalled() && kinds.contains(messageType()) && !m_data.text.trimmed().isEmpty();
+}
+
+bool MessageRowItem::awaitsUpload() const {
+    return isMine() && !runHead() && m_data.status == QLatin1String("sending")
+           && (messageType() == QLatin1String("file") || messageType() == QLatin1String("image"));
+}
+
+bool MessageRowItem::headed() const {
+    return framed() && m_data.has(Kinds::FlagUrgency | Kinds::FlagSharedHeader);
+}
+
+bool MessageRowItem::noted() const {
+    return framed() && (textShown() || hasCard()) && (bankNoted() || !m_translationState.isEmpty() || !m_transcriptState.isEmpty());
+}
+
+bool MessageRowItem::hostsRareParts() const {
+    return unreadMarker() || headed() || noted();
+}
+
+bool MessageRowItem::hostsParts() const {
+    return drawn() && (!framed() || hasMedia() || cardShown() || hostsRareParts() || (longBody() && textShown()));
+}
+
+QString MessageRowItem::statusLabelNow() const {
+    if (uploading()) return L("Đang gửi %1%", "Sending %1%").arg(qRound(m_uploadProgress * 100.0));
+    if (m_data.status == QLatin1String("sending")) return L("Đang gửi", "Sending");
+    if (m_data.status == QLatin1String("seen")) return L("Đã xem", "Seen");
+    if (m_data.status == QLatin1String("failed")) return L("Gửi lỗi", "Failed");
+    return L("Đã gửi", "Sent");
+}
+
+MessageRowItem::Look MessageRowItem::look() const {
+    Look next;
+    const auto* theme = ThemeManager::s_instance;
+    const bool group = m_scope && m_scope->group;
+    const bool mine = isMine();
+    const bool groupSeen = group && !m_data.seenUids.isEmpty();
+    next.authorRight = mine && (!m_scope || m_scope->ownRight);
+    next.recallText = m_data.has(Kinds::FlagRecallDelete) ? L("Tin nhắn đã bị xóa", "Message deleted")
+                      : m_data.has(Kinds::FlagRecallUndo) ? L("Tin nhắn đã thu hồi", "Message recalled")
+                                                          : m_data.displayText;
+    if (m_scope) {
+        next.authorAvatar = mine ? m_scope->ownAvatar : !senderAvatar().isEmpty() || group ? senderAvatar() : m_scope->peerAvatar;
+        next.authorName = mine ? m_scope->ownName : !senderName().isEmpty() || group ? senderName() : m_scope->peerName;
+        next.searchHit = !msgId().isEmpty() && msgId() == m_scope->searchFocusId;
+        next.flashing = !msgId().isEmpty() && msgId() == m_scope->flashMsgId;
+    }
+    if (!mine && group && firstInGroup()) {
+        next.senderLabel = senderName();
+        if (next.senderLabel.isEmpty() && !senderId().isEmpty() && senderId() != QLatin1String("system"))
+            next.senderLabel = L("Người dùng Zalo", "Zalo user");
+    }
+    if (const auto* words = Platform::TextUtils::s_instance; words && dateSeparator())
+        next.dateText = words->dateLabel(ts(), Platform::Language::instance().english());
+
+    const bool failed = m_data.status == QLatin1String("failed");
+    next.statusLabel = statusLabelNow();
+    next.cancelShown = uploading() && m_data.showStatus && cardKind() != Kinds::CardFile;
+    next.resendShown = m_data.showStatus && failed && mine && messageType() == QLatin1String("text") && !text().isEmpty() && !groupSeen;
+    next.footer.timeText = lastInGroup() ? time() : QString();
+    next.footer.seenSlot = mine && group;
+    next.footer.seenCount = next.footer.seenSlot ? int(m_data.seenUids.size()) : 0;
+    if (m_data.showStatus && !groupSeen) {
+        next.footer.statusText = next.statusLabel;
+        if (next.resendShown) next.footer.statusText += QLatin1Char(' ') + L("Gửi lại", "Resend");
+        else if (next.cancelShown) next.footer.statusText += QLatin1Char(' ') + L("Hủy", "Cancel");
+    }
+    if (theme) {
+        next.footer.statusColor = failed ? theme->badgeColor()
+                                  : m_data.status == QLatin1String("seen") ? theme->accentColor() : theme->secondaryTextColor();
+    }
+    next.footerHosted = (lastInGroup() || m_data.showStatus) && (next.footer.seenCount > 0 || next.resendShown || next.cancelShown);
+    return next;
+}
+
+void MessageRowItem::sync() {
+    Look next = look();
+    if (next.recallText != m_look.recallText) m_textDirty = true;
+    m_look = std::move(next);
+    m_layoutDirty = true;
+    setVisible(drawn());
+    refresh();
+    syncHeight();
+    emit rowChanged();
+    emit hostingChanged();
+    syncDim();
+    syncActions();
+    syncViewport();
+}
+
+void MessageRowItem::syncContext() {
+    const bool selecting = std::exchange(m_selecting, selectionMode());
+    if (selecting != m_selecting || look() != m_look) {
+        sync();
+        return;
+    }
+    syncDim();
+    syncActions();
+    syncViewport();
+}
+
+void MessageRowItem::syncActivity() {
+    if (m_scope && m_scope->scrolling) setSelectingText(false);
+    syncActions();
+}
+
+void MessageRowItem::syncHeight() {
+    if (!isComponentComplete()) return;
+    setHeight(drawn() ? m_parts.height + ScenePaint::dp(lastInGroup() ? 10 : 2) + ScenePaint::dp(kRowGap) : 0.0);
+}
+
+void MessageRowItem::syncActions() {
+    const bool still = m_scope && !m_scope->scrolling;
+    Actions next;
+    next.touch = actionsAllowed() && m_scope && !msgId().isEmpty() && m_scope->touchActionMsgId == msgId();
+    next.bar = still && actionsAllowed() && (m_hovered || next.touch);
+    next.quickReact = still && m_data.canReact && m_scope->loggedIn && (m_hovered || m_quickReactBarOpen);
+    if (next == m_actions) return;
+    m_actions = next;
+    emit actionsChanged();
+}
+
+void MessageRowItem::syncDim() {
+    const bool dimmed = m_scope && m_scope->antiPeeking && !m_hovered;
+    if (m_dimmed == dimmed) return;
+    m_dimmed = dimmed;
+    run(m_dim, dimmed ? kDimmed : 1.0, kDimMs);
+    frame();
+}
+
+void MessageRowItem::syncViewport() {
+    const bool tracked = isSticker() || runHead() || m_data.has(Kinds::FlagAnimatedMedia) || (isMine() && m_scope && m_scope->unreadReactions > 0);
+    bool inside = true;
+    if (tracked && m_scope && m_scope->viewportHeight > 0.0) {
+        const qreal top = m_scope->viewportY;
+        inside = y() + height() >= top - kViewportSlack && y() <= top + m_scope->viewportHeight + kViewportSlack;
+    }
+    if (std::exchange(m_inViewport, inside) != inside) emit inViewportChanged();
+    syncSeen();
+}
+
+void MessageRowItem::syncSeen() {
+    const bool shown = isComponentComplete() && m_scope && isMine() && m_data.hasUnreadReaction && m_scope->unreadReactions > 0
+                       && m_scope->windowActive && isVisible() && m_inViewport;
+    if (std::exchange(m_reactionShown, shown) != shown && shown) emit reactionSeen();
+}
+
+void MessageRowItem::componentComplete() {
+    DrawnItem::componentComplete();
+    syncHeight();
+    syncViewport();
+    if (m_data.status == QLatin1String("sending")) enter();
+}
+
+void MessageRowItem::enter() {
+    m_rise.jump(ScenePaint::dp(kRise));
+    m_appear.jump(0.0);
+    run(m_rise, 0.0, kRiseMs);
+    run(m_appear, 1.0, kAppearMs);
+    frame();
+}
+
+void MessageRowItem::applyMotion() {
+    const qreal rise = m_rise.value();
+    const qreal appear = m_appear.value();
+    if (rise != m_shiftY || appear != m_contentOpacity) {
+        m_shiftY = rise;
+        m_contentOpacity = appear;
+        placeAvatar();
+        emit motionChanged();
+    }
+    if (const qreal back = m_swipe.value(); m_swipeReturning && back != m_shiftX) {
+        m_shiftX = back;
+        placeAvatar();
+        emit swipeOffsetChanged();
+    }
+}
+
+void MessageRowItem::shift() {
+    placeAvatar();
+    placeHosted();
+    update();
+    emit swipeOffsetChanged();
+}
+
+void MessageRowItem::setSwipeOffset(qreal offset) {
+    m_swipe.jump(offset);
+    if (m_shiftX == offset) return;
+    m_shiftX = offset;
+    shift();
+}
+
+void MessageRowItem::setSwipeReturning(bool returning) {
+    if (m_swipeReturning == returning) return;
+    m_swipeReturning = returning;
+    emit swipeReturningChanged();
+    if (!returning) return;
+    m_swipe.jump(m_shiftX);
+    run(m_swipe, 0.0, kSwipeBackMs);
+    frame();
+}
+
+void MessageRowItem::setTranslationState(const QString& state) {
+    if (m_translationState == state) return;
+    m_translationState = state;
+    emit hostingChanged();
+}
+
+void MessageRowItem::setTranscriptState(const QString& state) {
+    if (m_transcriptState == state) return;
+    m_transcriptState = state;
+    emit hostingChanged();
+}
+
+void MessageRowItem::setUploadProgress(qreal progress) {
+    if (m_uploadProgress == progress) return;
+    m_uploadProgress = progress;
+    sync();
+}
+
+void MessageRowItem::setSelected(bool selected) {
+    if (m_selected == selected) return;
+    m_selected = selected;
+    repaint();
+    emit selectedChanged();
+}
+
+void MessageRowItem::setSelectingText(bool selecting) {
+    if (m_selectingText == selecting) return;
+    m_selectingText = selecting;
+    if (!selecting) setBodyHidden(false);
+    emit selectingTextChanged();
+}
+
+void MessageRowItem::setBodyHidden(bool hidden) {
+    if (m_bodyHidden == hidden) return;
+    m_bodyHidden = hidden;
+    repaint();
+    emit bodyHiddenChanged();
+}
+
+void MessageRowItem::setSelectedBody(QQuickItem* body) {
+    if (m_selectedBody == body) return;
+    m_selectedBody = body;
+    emit selectedBodyChanged();
+}
+
+void MessageRowItem::setQuickReactBarOpen(bool open) {
+    if (m_quickReactBarOpen == open) return;
+    m_quickReactBarOpen = open;
+    syncActions();
+    emit actionsChanged();
+}
+
+QVariant MessageRowItem::menuInfo() const {
+    const auto* words = Platform::TextUtils::s_instance;
+    const QString selection = m_selectedBody && words ? words->selectionText(m_selectedBody->property("selectedText").toString()) : QString();
+    return QVariantMap{{QStringLiteral("id"), msgId()}, {QStringLiteral("text"), text()}, {QStringLiteral("isMine"), isMine()},
+                       {QStringLiteral("selection"), selection}, {QStringLiteral("messageType"), messageType()},
+                       {QStringLiteral("url"), href().isEmpty() ? mediaUrl() : href()}};
 }
 
 void MessageRowItem::repaint() {
@@ -80,26 +392,23 @@ void MessageRowItem::repaint() {
     update();
 }
 
-void MessageRowItem::move(qreal& field, qreal value, void (MessageRowItem::*changed)()) {
-    if (qFuzzyCompare(1.0 + field, 1.0 + value)) return;
-    field = value;
-    placeAvatar();
-    placeHosted();
-    update();
-    emit (this->*changed)();
-    if (&field == &m_contentOpacity) emit partOpacityChanged();
-}
-
 void MessageRowItem::markThemeDirty() {
+    m_look = look();
     m_textDirty = true;
     m_layoutDirty = true;
+    emit rowChanged();
+}
+
+DrawnItem::Access MessageRowItem::access() const {
+    if (!drawn() || !textShown()) return {};
+    return {.role = QAccessible::StaticText, .name = bodyText()};
 }
 
 void MessageRowItem::measure() {
-    m_wasDrawn = m_drawn;
-    setAcceptHoverEvents(m_drawn);
-    setAcceptedMouseButtons(m_drawn ? Qt::LeftButton | Qt::RightButton : Qt::NoButton);
-    if (m_drawn) {
+    m_wasDrawn = drawn();
+    setAcceptHoverEvents(drawn());
+    setAcceptedMouseButtons(drawn() ? Qt::LeftButton | Qt::RightButton : Qt::NoButton);
+    if (drawn()) {
         if (m_textDirty) {
             prepareText();
             m_textDirty = false;
@@ -126,13 +435,14 @@ void MessageRowItem::settle() {
     m_settling = true;
     for (int round = 0; round < kSettleRounds; ++round) {
         m_settleAgain = false;
-        m_parts = m_drawn ? arrange() : Parts();
+        m_parts = drawn() ? arrange() : Parts();
         widenHosted();
         if (!m_settleAgain) break;
     }
     m_settling = false;
     placeAvatar();
     placeHosted();
+    syncHeight();
     emit layoutChanged();
     if (!qFuzzyCompare(1.0 + oldHeight, 1.0 + m_parts.height)) emit contentHeightChanged();
 }
@@ -195,35 +505,28 @@ void MessageRowItem::placeHosted() {
     put(NotePart, m_parts.note.topLeft() + shift, partOpacity());
 }
 
-void MessageRowItem::setDimmed(bool value) {
-    if (m_dimmed == value) return;
-    m_dimmed = value;
-    run(m_dim, value ? kDimmed : 1.0, kDimMs);
-    frame();
-    emit dimmedChanged();
-}
-
 void MessageRowItem::frame() {
+    applyMotion();
     placeHosted();
     update();
     emit partOpacityChanged();
 }
 
 void MessageRowItem::prepareText() {
-    const int bodyPx = !m_isRecalled && m_jumboEmojiSize > 0 ? m_jumboEmojiSize : ScenePaint::fontPx(14, 11);
+    const int bodyPx = !m_data.isRecalled && m_data.jumboEmojiSize > 0 ? m_data.jumboEmojiSize : ScenePaint::fontPx(14, 11);
     QFont font = ScenePaint::uiFont(bodyPx);
-    font.setItalic(m_isRecalled);
+    font.setItalic(m_data.isRecalled);
     if (!drawsText()) {
         m_body.clear();
-    } else if (!m_isRecalled && m_hasRichMarkup) {
+    } else if (!m_data.isRecalled && m_data.hasRichMarkup) {
         const auto* theme = ThemeManager::s_instance;
         const QString link = theme ? theme->uiLinkColorHex() : QStringLiteral("#0068ff");
         const QColor linkColor = theme ? theme->uiLinkColor() : QColor(QStringLiteral("#0068ff"));
-        m_body.setRich(QStringLiteral("<style>a{color:%1;text-decoration:none}</style>").arg(link) + m_richText, font, linkColor);
+        m_body.setRich(QStringLiteral("<style>a{color:%1;text-decoration:none}</style>").arg(link) + m_data.richText, font, linkColor);
     } else {
-        m_body.setPlain(m_isRecalled ? m_recallText : m_text, font);
+        m_body.setPlain(m_data.isRecalled ? m_look.recallText : m_data.text, font);
     }
-    if (m_framed && m_quoteShown) m_quote.setPlain(m_quoteDisplayText, smallFont(), kQuoteLines);
+    if (framed() && quoteShown()) m_quote.setPlain(m_data.quoteDisplayText, smallFont(), kQuoteLines);
     else m_quote.clear();
 }
 
@@ -232,11 +535,11 @@ MessageRowItem::Parts MessageRowItem::arrange() {
     const int avatarSide = ScenePaint::dp(kAvatarSize);
     const qreal columnLeft = ScenePaint::dp(16) + avatarSide + kColumnSpacing;
     const qreal columnRight = width() - kMineMargin;
-    const auto place = [&](qreal partWidth) { return m_authorRight ? columnRight - partWidth : columnLeft; };
+    const auto place = [&](qreal partWidth) { return m_look.authorRight ? columnRight - partWidth : columnLeft; };
 
     qreal y = 0.0;
-    if (!m_dateText.isEmpty()) {
-        const ScenePaint::TextLine line(m_dateText, smallFont());
+    if (!m_look.dateText.isEmpty()) {
+        const ScenePaint::TextLine line(m_look.dateText, smallFont());
         const QRectF area(0.0, kDateTopMargin, width(), ScenePaint::dp(30));
         const QSizeF pill(line.width() + kDatePadding, ScenePaint::dp(22));
         parts.datePill = QRectF(ScenePaint::centered(area, pill), pill);
@@ -246,7 +549,7 @@ MessageRowItem::Parts MessageRowItem::arrange() {
         parts.unread = QRectF(0.0, y + kUnreadTopMargin, width(), unread.height());
         y = parts.unread.bottom() + kPartSpacing;
     }
-    if (!m_framed) {
+    if (!framed()) {
         const qreal plain = hostedSize(PlainPart).height();
         if (plain > 0.0) parts.plain = QRectF(0.0, y, width(), plain);
         parts.height = plain > 0.0 ? parts.plain.bottom() : qMax(0.0, y - kPartSpacing);
@@ -254,14 +557,14 @@ MessageRowItem::Parts MessageRowItem::arrange() {
     }
 
     const qreal top = y;
-    if (!m_authorRight && m_firstInGroup) parts.avatar = QRectF(ScenePaint::dp(16), top, avatarSide, avatarSide);
+    if (!m_look.authorRight && m_data.firstInGroup) parts.avatar = QRectF(ScenePaint::dp(16), top, avatarSide, avatarSide);
     const qreal headHeight = hostedSize(HeadPart).height();
     y += headHeight;
     qreal senderHeight = 0.0;
     const qreal bubbleCap = maxBubble();
-    if (!m_senderLabel.isEmpty()) {
+    if (!m_look.senderLabel.isEmpty()) {
         const qreal widest = qMin(bubbleCap, qMax<qreal>(ScenePaint::dp(120), width() * 0.7));
-        const ScenePaint::TextLine line(m_senderLabel, smallFont(), widest);
+        const ScenePaint::TextLine line(m_look.senderLabel, smallFont(), widest);
         parts.sender = QRectF(columnLeft, y, line.width(), line.height());
         senderHeight = line.height() + kPartSpacing;
         y += senderHeight;
@@ -272,30 +575,30 @@ MessageRowItem::Parts MessageRowItem::arrange() {
         parts.content = parts.media;
         y = parts.media.bottom();
     }
-    if (!m_bubbleHidden) {
+    if (!bubbleHidden()) {
         arrangeBubble(parts, y);
         parts.content = parts.media.isEmpty() ? parts.bubble : parts.media.united(parts.bubble);
         y = parts.bubble.bottom();
     }
-    if (!m_reaction.isEmpty()) y += kReactionHeight;
+    if (!m_data.reaction.isEmpty()) y += kReactionHeight;
     m_footerMetrics = {};
-    if (m_lastInGroup || m_showStatus) {
-        m_footerMetrics = MessageFooterItem::metricsOf(m_footer);
+    if (m_data.lastInGroup || m_data.showStatus) {
+        m_footerMetrics = MessageFooterItem::metricsOf(m_look.footer);
         const QSizeF size = m_footerMetrics.size;
         parts.footer = QRectF(place(size.width()), y + kPartSpacing, size.width(), size.height());
         y = parts.footer.bottom();
     }
     if (headHeight > 0.0) parts.head = QRectF(place(qFloor(bubbleCap)), top, qFloor(bubbleCap), headHeight);
-    parts.height = m_authorRight ? y : qMax(y, top + avatarSide);
+    parts.height = m_look.authorRight ? y : qMax(y, top + avatarSide);
     return parts;
 }
 
 void MessageRowItem::arrangeBubble(Parts& parts, qreal top) {
-    const bool jumbo = m_jumboEmojiSize > 0;
-    const int padX = m_bareBody ? 0 : ScenePaint::dp(jumbo ? 4 : 12);
-    const int padY = m_bareBody ? 0 : ScenePaint::dp(m_underMedia ? 7 : (jumbo ? 2 : 8));
-    const int spareX = m_bareBody ? 0 : ScenePaint::dp(jumbo ? 8 : 24);
-    const int spareY = m_bareBody ? 0 : ScenePaint::dp(m_underMedia ? 17 : (jumbo ? 4 : 16));
+    const bool jumbo = m_data.jumboEmojiSize > 0;
+    const int padX = bareBody() ? 0 : ScenePaint::dp(jumbo ? 4 : 12);
+    const int padY = bareBody() ? 0 : ScenePaint::dp(isPhoto() ? 7 : (jumbo ? 2 : 8));
+    const int spareX = bareBody() ? 0 : ScenePaint::dp(jumbo ? 8 : 24);
+    const int spareY = bareBody() ? 0 : ScenePaint::dp(isPhoto() ? 17 : (jumbo ? 4 : 16));
     const qreal bubbleCap = maxBubble();
     const qreal innerMax = bubbleCap - ScenePaint::dp(24);
     const int gap = ScenePaint::dp(4);
@@ -305,22 +608,22 @@ void MessageRowItem::arrangeBubble(Parts& parts, qreal top) {
     qreal textNatural = drawsText() ? qMin(m_body.naturalWidth(), innerMax) : 0.0;
     qreal quoteSenderHeight = 0.0;
     qreal inner = 0.0;
-    if (m_underMedia) {
+    if (isPhoto()) {
         inner = qMax<qreal>(0.0, parts.media.width() - spareX);
         textNatural = qMin(textNatural, inner);
     } else {
         inner = qMax(textNatural, body.width());
         if (noteHeight > 0.0) inner = qMax(inner, qMin(m_hosted[NotePart]->implicitWidth(), innerMax));
     }
-    if (m_quoteShown) {
-        const ScenePaint::TextLine sender(m_quoteSender, smallFont(QFont::DemiBold));
+    if (quoteShown()) {
+        const ScenePaint::TextLine sender(m_data.quoteSender, smallFont(QFont::DemiBold));
         quoteSenderHeight = sender.height();
         const qreal wanted = qMin(qMax(sender.naturalWidth(), m_quote.naturalWidth()) + 18.0, innerMax);
-        if (!m_underMedia) inner = qMax(inner, qMax(wanted, qMin<qreal>(kQuoteMinWidth, innerMax)));
+        if (!isPhoto()) inner = qMax(inner, qMax(wanted, qMin<qreal>(kQuoteMinWidth, innerMax)));
     }
-    const qreal bubbleWidth = m_underMedia ? parts.media.width() : qRound(qMin(inner + spareX, bubbleCap));
+    const qreal bubbleWidth = isPhoto() ? parts.media.width() : qRound(qMin(inner + spareX, bubbleCap));
     inner = qMax<qreal>(0.0, bubbleWidth - spareX);
-    const qreal bubbleLeft = m_authorRight ? width() - kMineMargin - bubbleWidth : ScenePaint::dp(16) + ScenePaint::dp(kAvatarSize) + kColumnSpacing;
+    const qreal bubbleLeft = m_look.authorRight ? width() - kMineMargin - bubbleWidth : ScenePaint::dp(16) + ScenePaint::dp(kAvatarSize) + kColumnSpacing;
     const qreal left = bubbleLeft + padX;
 
     const qreal first = top + padY;
@@ -331,7 +634,7 @@ void MessageRowItem::arrangeBubble(Parts& parts, qreal top) {
         y = rect.bottom();
         return rect;
     };
-    if (m_quoteShown) {
+    if (quoteShown()) {
         m_quote.fit(qMax<qreal>(0.0, inner - 18.0));
         parts.quote = stack(QSizeF(inner, quoteSenderHeight + 1.0 + m_quote.height() + 10.0));
         parts.quoteSender = QRectF(parts.quote.x() + 10.0, parts.quote.y() + 5.0, qMax<qreal>(0.0, inner - 18.0), quoteSenderHeight);
@@ -360,8 +663,8 @@ void MessageRowItem::placeAvatar() {
         m_avatar->setShowStatusDot(false);
     }
     m_avatar->setVisible(true);
-    m_avatar->setName(m_authorName);
-    m_avatar->setAvatarUrl(m_authorAvatar);
+    m_avatar->setName(m_look.authorName);
+    m_avatar->setAvatarUrl(m_look.authorAvatar);
     m_avatar->setPosition(m_parts.avatar.topLeft() + QPointF(m_shiftX, m_shiftY));
     m_avatar->setOpacity(m_contentOpacity);
 }
@@ -371,18 +674,18 @@ QString MessageRowItem::linkAt(const QPointF& position) const {
 }
 
 MessageRowItem::Zone MessageRowItem::zoneAt(const QPointF& position) const {
-    if (!m_drawn) return Zone::None;
-    if (!m_senderId.isEmpty() && m_parts.avatar.contains(position)) return Zone::Avatar;
+    if (!drawn()) return Zone::None;
+    if (!m_data.senderId.isEmpty() && m_parts.avatar.contains(position)) return Zone::Avatar;
     if (m_parts.sender.contains(position)) return Zone::Sender;
     if (m_parts.quote.contains(position)) return Zone::Quote;
     if (m_parts.text.contains(position)) return linkAt(position).isEmpty() ? Zone::Body : Zone::Link;
-    if (!m_footerHosted && QRectF(m_parts.footer.topLeft(), QSizeF(m_footerMetrics.timeWidth, m_parts.footer.height())).contains(position))
+    if (!m_look.footerHosted && QRectF(m_parts.footer.topLeft(), QSizeF(m_footerMetrics.timeWidth, m_parts.footer.height())).contains(position))
         return Zone::Time;
     return Zone::None;
 }
 
 bool MessageRowItem::isSelectableAt(qreal x, qreal y) const {
-    return !m_isRecalled && zoneAt(QPointF(x, y)) == Zone::Body;
+    return !m_data.isRecalled && zoneAt(QPointF(x, y)) == Zone::Body;
 }
 
 void MessageRowItem::setZone(Zone zone) {
@@ -394,7 +697,7 @@ void MessageRowItem::setZone(Zone zone) {
     case Zone::Sender:
     case Zone::Quote:
     case Zone::Link: setCursor(Qt::PointingHandCursor); break;
-    case Zone::Body: setCursor(m_isRecalled ? Qt::ArrowCursor : Qt::IBeamCursor); break;
+    case Zone::Body: setCursor(m_data.isRecalled ? Qt::ArrowCursor : Qt::IBeamCursor); break;
     default: unsetCursor(); break;
     }
     const auto highlights = [](Zone part) { return part == Zone::Sender || part == Zone::Quote; };
@@ -406,6 +709,8 @@ void MessageRowItem::setHovered(bool hovered) {
     if (m_hovered == hovered) return;
     m_hovered = hovered;
     emit hoveredChanged();
+    syncDim();
+    syncActions();
 }
 
 void MessageRowItem::trackHover(const QPointF& position) {
@@ -432,7 +737,7 @@ void MessageRowItem::hoverLeaveEvent(QHoverEvent* event) {
 void MessageRowItem::mousePressEvent(QMouseEvent* event) {
     m_pressedZone = Zone::None;
     m_selectionPressed = false;
-    if (m_selectionMode && m_selectionSelectable && event->button() == Qt::LeftButton) {
+    if (selectionMode() && selectable() && event->button() == Qt::LeftButton) {
         m_selectionPressed = true;
         event->accept();
         return;
@@ -446,7 +751,7 @@ void MessageRowItem::mousePressEvent(QMouseEvent* event) {
                                && event->source() == Qt::MouseEventNotSynthesized;
         m_textDragging = false;
         m_textPressedTwice = false;
-        m_textPressed = fromMouse && !m_isRecalled && (zone == Zone::Body || zone == Zone::Link);
+        m_textPressed = fromMouse && !m_data.isRecalled && (zone == Zone::Body || zone == Zone::Link);
         m_textPressPoint = event->position();
         if (m_textPressed) setKeepMouseGrab(true);
     }
@@ -483,7 +788,7 @@ void MessageRowItem::endTextPress() {
 
 void MessageRowItem::mouseReleaseEvent(QMouseEvent* event) {
     if (std::exchange(m_selectionPressed, false)) {
-        if (boundingRect().contains(event->position())) emit rowSelectionToggled();
+        if (boundingRect().contains(event->position())) emit selectionToggled(msgId());
         return;
     }
     const bool textClick = m_textPressed && !m_textDragging && !m_textPressedTwice;
@@ -493,12 +798,12 @@ void MessageRowItem::mouseReleaseEvent(QMouseEvent* event) {
     const Zone zone = std::exchange(m_pressedZone, Zone::None);
     const QString link = std::exchange(m_pressedLink, QString());
     if (std::exchange(m_menuPressed, false)) {
-        if (!m_isRecalled && m_parts.bubble.contains(position)) emit menuClicked(position.x(), position.y());
+        if (!m_data.isRecalled && m_parts.bubble.contains(position)) emit menuClicked(position.x(), position.y());
         return;
     }
     if (zone == Zone::None || zoneAt(position) != zone) return;
     if (zone == Zone::Avatar || zone == Zone::Sender) emit authorClicked();
-    else if (zone == Zone::Quote && m_quoteOpens) emit quoteClicked();
+    else if (zone == Zone::Quote && !quoteMsgId().isEmpty()) emit quoteClicked();
     else if (zone == Zone::Link && link == linkAt(position)) emit linkClicked(link);
 }
 
@@ -511,8 +816,9 @@ void MessageRowItem::mouseUngrabEvent() {
 
 void MessageRowItem::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) {
     QQuickItem::geometryChange(newGeometry, oldGeometry);
+    if (newGeometry.y() != oldGeometry.y() || newGeometry.height() != oldGeometry.height()) syncViewport();
     if (!qFuzzyCompare(1.0 + newGeometry.width(), 1.0 + oldGeometry.width())) {
-        if (m_maxBubble <= 0.0) emit maxBubbleChanged();
+        emit maxBubbleChanged();
         m_layoutDirty = true;
         refresh();
     }
@@ -524,29 +830,30 @@ void MessageRowItem::itemChange(ItemChange change, const ItemChangeData& value) 
         setHovered(false);
         setZone(Zone::None);
     }
+    if (change == ItemVisibleHasChanged) syncSeen();
 }
 
 void MessageRowItem::paintDate(QSGNode* parent, qreal dpr) const {
-    if (m_dateText.isEmpty()) return;
+    if (m_look.dateText.isEmpty()) return;
     ScenePaint::addBox(parent, window(), m_parts.datePill,
                        {.fill = ThemeManager::s_instance->timestampColor(), .radius = qreal(ScenePaint::dp(10))}, dpr);
-    const ScenePaint::TextLine line(m_dateText, smallFont());
+    const ScenePaint::TextLine line(m_look.dateText, smallFont());
     ScenePaint::addText(parent, window(), line, ScenePaint::centered(m_parts.datePill, QSizeF(line.width(), line.height())), Qt::white);
 }
 
 void MessageRowItem::paintContent(QSGNode* parent, qreal dpr) const {
     const auto* theme = ThemeManager::s_instance;
-    if (!m_senderLabel.isEmpty()) {
-        ScenePaint::addText(parent, window(), ScenePaint::TextLine(m_senderLabel, smallFont(), m_parts.sender.width()),
+    if (!m_look.senderLabel.isEmpty()) {
+        ScenePaint::addText(parent, window(), ScenePaint::TextLine(m_look.senderLabel, smallFont(), m_parts.sender.width()),
                             m_parts.sender.topLeft(), m_zone == Zone::Sender ? theme->accentColor() : theme->secondaryTextColor());
     }
-    const bool jumbo = m_jumboEmojiSize > 0;
-    const bool clear = jumbo || m_bareBody;
-    if (!m_bubbleHidden && (!clear || m_searchHit)) {
-        const QColor fill = clear ? QColor(Qt::transparent) : (m_isMine ? theme->chatBubbleMine() : theme->chatBubbleTheir());
+    const bool jumbo = m_data.jumboEmojiSize > 0;
+    const bool clear = jumbo || bareBody();
+    if (!bubbleHidden() && (!clear || m_look.searchHit)) {
+        const QColor fill = clear ? QColor(Qt::transparent) : (m_data.isMine ? theme->chatBubbleMine() : theme->chatBubbleTheir());
         ScenePaint::addBox(parent, window(), m_parts.bubble,
                            {.fill = fill, .radius = qreal(ScenePaint::dp(8)), .border = theme->accentColor(),
-                            .borderWidth = m_searchHit ? 2.0 : 0.0, .squareTop = m_underMedia, .sliceSmall = true}, dpr);
+                            .borderWidth = m_look.searchHit ? 2.0 : 0.0, .squareTop = isPhoto(), .sliceSmall = true}, dpr);
     }
     if (!m_parts.quote.isEmpty()) {
         const QRectF& card = m_parts.quote;
@@ -555,25 +862,31 @@ void MessageRowItem::paintContent(QSGNode* parent, qreal dpr) const {
         ScenePaint::addBox(parent, window(), QRectF(card.x(), card.y(), 3.0, card.height()),
                            {.fill = theme->accentColor(), .radius = 1.5}, dpr);
         ScenePaint::addText(parent, window(),
-                            ScenePaint::TextLine(m_quoteSender, smallFont(QFont::DemiBold), m_parts.quoteSender.width()),
+                            ScenePaint::TextLine(m_data.quoteSender, smallFont(QFont::DemiBold), m_parts.quoteSender.width()),
                             m_parts.quoteSender.topLeft(), theme->textColor());
         m_quote.paint(parent, window(), m_parts.quoteText.topLeft(), theme->secondaryTextColor(), theme->uiLinkColor());
     }
     if (!m_bodyHidden && drawsText()) {
-        m_body.paint(parent, window(), m_parts.text.topLeft(), m_isRecalled ? theme->secondaryTextColor() : theme->textColor(),
+        m_body.paint(parent, window(), m_parts.text.topLeft(), m_data.isRecalled ? theme->secondaryTextColor() : theme->textColor(),
                      theme->uiLinkColor());
     }
-    if (!m_footerHosted && !m_parts.footer.isEmpty())
-        MessageFooterItem::paint(parent, window(), m_footer, m_footerMetrics, m_parts.footer);
+    if (!m_look.footerHosted && !m_parts.footer.isEmpty())
+        MessageFooterItem::paint(parent, window(), m_look.footer, m_footerMetrics, m_parts.footer);
+}
+
+void MessageRowItem::paintReplyHint(QSGNode* parent, qreal dpr) const {
+    const int side = ScenePaint::dp(kReplyIcon);
+    const QRectF icon(ScenePaint::dp(12), (height() - ScenePaint::dp(kRowGap) - side) / 2.0, side, side);
+    ScenePaint::addIcon(parent, window(), QStringLiteral("reply"), ThemeManager::s_instance->accentColor(), icon, dpr);
 }
 
 void MessageRowItem::paintSelectionOverlay(QSGNode* parent, qreal dpr) const {
     const auto* theme = ThemeManager::s_instance;
     if (!theme) return;
-    if (m_selectionMode && m_selected) {
+    if (selectionMode() && m_selected) {
         ScenePaint::addBox(parent, window(), boundingRect(), {.fill = theme->selectedColor()}, dpr);
     }
-    if (m_selectionMode && m_selectionSelectable) {
+    if (selectionMode() && selectable()) {
         const int side = ScenePaint::dp(18);
         const qreal y = !m_parts.bubble.isEmpty() ? m_parts.bubble.center().y() - side / 2.0 : qRound((height() - side) / 2.0);
         ToggleItem::paintCheck(parent, window(), QRectF(ScenePaint::dp(6), y, side, side),
@@ -583,7 +896,7 @@ void MessageRowItem::paintSelectionOverlay(QSGNode* parent, qreal dpr) const {
 
 QSGNode* MessageRowItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) {
     auto* root = static_cast<RowNode*>(oldNode);
-    if (!m_drawn || !window() || !ThemeManager::s_instance || width() <= 0.0) {
+    if (!drawn() || !window() || !ThemeManager::s_instance || width() <= 0.0) {
         delete root;
         m_contentDirty = true;
         return nullptr;
@@ -595,7 +908,7 @@ QSGNode* MessageRowItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*)
         paintSelectionOverlay(root, dpr);
         paintDate(root, dpr);
         root->fade = new QSGOpacityNode;
-        if (m_framed) paintContent(root->fade, dpr);
+        if (framed()) paintContent(root->fade, dpr);
         root->shift = new QSGTransformNode;
         root->shift->appendChildNode(root->fade);
         root->appendChildNode(root->shift);
@@ -604,6 +917,12 @@ QSGNode* MessageRowItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*)
     const QMatrix4x4 moved = offset(m_shiftX, m_shiftY);
     if (root->shift->matrix() != moved) root->shift->setMatrix(moved);
     root->fade->setOpacity(partOpacity());
+    if (m_shiftX > 0.0 && !root->reply) {
+        root->reply = new QSGOpacityNode;
+        paintReplyHint(root->reply, ScenePaint::pixelRatio(this));
+        root->appendChildNode(root->reply);
+    }
+    if (root->reply) root->reply->setOpacity(qBound(0.0, m_shiftX / ScenePaint::dp(kSwipeReply), 1.0));
     return root;
 }
 

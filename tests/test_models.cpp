@@ -181,6 +181,64 @@ class TestModels : public QObject {
     Q_OBJECT
 
 private slots:
+    void testRowSnapshotFollowsTheRoles() {
+        MessageModel model;
+        QSignalSpy changes(&model, &QAbstractItemModel::dataChanged);
+        QVector<MessageItem> items;
+        for (int i = 0; i < 4; ++i) {
+            MessageItem m;
+            m.id = QStringLiteral("snap-%1").arg(i);
+            m.senderId = i < 2 ? QStringLiteral("u-a") : QStringLiteral("u-b");
+            m.senderName = QStringLiteral("Fixture %1").arg(i / 2);
+            m.text = i == 1 ? QStringLiteral("https://example.invalid/fixture") : QStringLiteral("Fixture line");
+            m.ts = 1760000000000 + i * 20000;
+            m.timeStr = QStringLiteral("10:0%1").arg(i);
+            m.isMine = i >= 2;
+            m.setStatus(m.isMine ? MessageStatus::Sent : MessageStatus::None);
+            items.append(m);
+        }
+        items[3].setQuoteMsgId(QStringLiteral("snap-0"));
+        items[3].setQuoteText(QStringLiteral("Fixture quote"));
+        model.loadConversation(QStringLiteral("c-snap"));
+        model.mergeMessages(QStringLiteral("c-snap"), items);
+        QCOMPARE(model.rowCount(), 4);
+
+        const auto check = [&model]() {
+            for (int row = 0; row < model.rowCount(); ++row) {
+                const QModelIndex at = model.index(row);
+                const auto snapshot = at.data(MessageModel::RowDataRole).value<MessageRowData>();
+                QVERIFY(snapshot == model.rowData(row));
+                QCOMPARE(snapshot.id, at.data(MessageModel::IdRole).toString());
+                QCOMPARE(snapshot.text, at.data(MessageModel::TextRole).toString());
+                QCOMPARE(snapshot.richText, at.data(MessageModel::RichTextRole).toString());
+                QCOMPARE(snapshot.senderName, at.data(MessageModel::SenderNameRole).toString());
+                QCOMPARE(snapshot.status, at.data(MessageModel::StatusRole).toString());
+                QCOMPARE(snapshot.reaction, at.data(MessageModel::ReactionRole).toString());
+                QCOMPARE(snapshot.quoteText, at.data(MessageModel::QuoteTextRole).toString());
+                QCOMPARE(snapshot.firstInGroup, at.data(MessageModel::FirstInGroupRole).toBool());
+                QCOMPARE(snapshot.lastInGroup, at.data(MessageModel::LastInGroupRole).toBool());
+                QCOMPARE(snapshot.dateSeparator, at.data(MessageModel::DateSeparatorRole).toBool());
+                QCOMPARE(snapshot.layoutFlags, at.data(MessageModel::LayoutFlagsRole).toInt());
+                QCOMPARE(snapshot.isRecalled, at.data(MessageModel::IsRecalledRole).toBool());
+            }
+        };
+        check();
+        changes.clear();
+        model.setReaction(QStringLiteral("c-snap"), QStringLiteral("snap-0"), QStringLiteral("👍 1"));
+        model.setStatus(QStringLiteral("c-snap"), QStringLiteral("snap-3"), QStringLiteral("seen"));
+        model.markRecalled(QStringLiteral("c-snap"), QStringLiteral("snap-1"), QStringLiteral("Fixture gone"));
+        QVERIFY(changes.count() >= 3);
+        for (const QList<QVariant>& change : std::as_const(changes)) {
+            const auto roles = change.at(2).value<QList<int>>();
+            QVERIFY(roles.isEmpty() || roles.contains(int(MessageModel::RowDataRole)));
+        }
+        check();
+        QCOMPARE(model.rowData(0).reaction, QStringLiteral("👍 1"));
+        QCOMPARE(model.rowData(3).status, QStringLiteral("seen"));
+        QVERIFY(model.rowData(1).isRecalled);
+        QVERIFY(model.rowData(-1) == MessageRowData());
+    }
+
     void testRowListModelsKeepTheirRoles() {
         const auto namesOf = [](const QAbstractListModel& model) {
             const QHash<int, QByteArray> names = model.roleNames();

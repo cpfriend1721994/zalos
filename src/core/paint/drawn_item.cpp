@@ -1,5 +1,6 @@
 #include "drawn_item.h"
 
+#include "platform/language.h"
 #include "platform/theme_manager.h"
 
 #include <QGuiApplication>
@@ -65,7 +66,7 @@ void DrawnItem::syncAccess() {
         m_access->attached = role.object();
         m_access->ownRole = m_access->attached->property("role").toInt() == QAccessible::NoRole;
         m_access->ownName = m_access->attached->property("name").toString().isEmpty();
-        m_access->attached->setProperty("focusable", true);
+        if (state.role != QAccessible::StaticText) m_access->attached->setProperty("focusable", true);
         connect(m_access->attached, state.checkable ? SIGNAL(toggleAction()) : SIGNAL(pressAction()), this, SLOT(accessClick()));
     }
     QObject* attached = m_access->attached;
@@ -83,6 +84,10 @@ void DrawnItem::onThemeChanged() {
         return;
     }
     refresh();
+}
+
+void DrawnItem::followLanguage() {
+    connect(&Platform::Language::instance(), &Platform::Language::changed, this, &DrawnItem::onThemeChanged);
 }
 
 void DrawnItem::refresh() {

@@ -40,6 +40,7 @@
 #include "offline/media_archive.h"
 #include "platform/app_lock.h"
 #include "platform/desktop_notifications.h"
+#include "platform/language.h"
 #include "platform/screenshot_service.h"
 #include "platform/system_power_monitor.h"
 #include "platform/ui_state.h"
@@ -131,6 +132,7 @@ void ZaloClient::loadSession() {
 
     m_appLanguage = settings.value("settings/language", "en").toString();
     if (m_screenshot) m_screenshot->setLanguage(m_appLanguage);
+    Platform::Language::instance().setEnglish(m_appLanguage == QLatin1String("en"));
     m_messageModel->setEnglish(m_appLanguage == QLatin1String("en"));
     m_conversationModel->setEnglish(m_appLanguage == QLatin1String("en"));
 

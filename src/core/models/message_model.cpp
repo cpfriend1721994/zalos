@@ -227,25 +227,25 @@ int MessageModel::rowCount(const QModelIndex& parent) const {
 
 void MessageModel::refreshSenders() {
     if (m_items.isEmpty()) return;
-    emit dataChanged(index(0), index(int(m_items.size()) - 1), {SenderNameRole, SenderAvatarRole, SeenAvatarsRole});
+    emitRows(index(0), index(int(m_items.size()) - 1), {SenderNameRole, SenderAvatarRole, SeenAvatarsRole});
 }
 
 void MessageModel::refreshUnreadReactions() {
     if (m_items.isEmpty()) return;
-    emit dataChanged(index(0), index(int(m_items.size()) - 1), {HasUnreadReactionRole});
+    emitRows(index(0), index(int(m_items.size()) - 1), {HasUnreadReactionRole});
 }
 
 void MessageModel::setEnglish(bool english) {
     if (m_english == english) return;
     m_english = english;
     if (m_items.isEmpty()) return;
-    emit dataChanged(index(0), index(int(m_items.size()) - 1), {DisplayTextRole, QuoteDisplayTextRole});
+    emitRows(index(0), index(int(m_items.size()) - 1), {DisplayTextRole, QuoteDisplayTextRole});
 }
 
 void MessageModel::refreshMediaTooLarge(const QString& url) {
     if (url.isEmpty()) return;
     for (int row = 0; row < m_items.size(); ++row) {
-        if (m_items.at(row).mediaUrl() == url) emit dataChanged(index(row), index(row), {MediaTooLargeRole});
+        if (m_items.at(row).mediaUrl() == url) emitRows(index(row), index(row), {MediaTooLargeRole});
     }
 }
 
@@ -334,6 +334,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
         case LayoutFlagsRole: return derivedOf(item)->layoutFlags;
         case LinkifiedTextRole: return derivedOf(item)->linkifiedText;
         case LinkifiedDescRole: return derivedOf(item)->linkifiedDesc;
+        case RowDataRole: return QVariant::fromValue(rowData(index.row()));
         case HasUnreadReactionRole: return m_unreadReactionResolver ? m_unreadReactionResolver(item.id) : false;
         case SeenUidsRole: return item.seenUids();
         case InMediaRunRole: return joinsPrevious(index.row());
@@ -358,6 +359,72 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
         }
         default: return {};
     }
+}
+
+MessageRowData MessageModel::rowData(int row) const {
+    MessageRowData out;
+    if (row < 0 || row >= m_items.size()) return out;
+    const auto& item = m_items.at(row);
+    const QModelIndex at = index(row);
+    const auto text = [&](int role) { return data(at, role).toString(); };
+    const auto flag = [&](int role) { return data(at, role).toBool(); };
+    out.id = item.id;
+    out.senderId = item.senderId;
+    out.senderName = text(SenderNameRole);
+    out.senderAvatar = text(SenderAvatarRole);
+    out.text = text(TextRole);
+    out.displayText = text(DisplayTextRole);
+    out.messageType = text(MessageTypeRole);
+    out.status = item.status();
+    out.time = item.timeStr;
+    out.href = item.href();
+    out.mediaUrl = item.mediaUrl();
+    out.reaction = item.reaction;
+    out.quoteMsgId = item.quoteMsgId();
+    out.quoteSender = item.quoteSender();
+    out.quoteText = item.quoteText();
+    out.quoteDisplayText = text(QuoteDisplayTextRole);
+    out.pollData = item.pollData();
+    out.mediaRun = data(at, MediaRunRole);
+    out.seenUids = item.seenUids();
+    out.seenAvatars = data(at, SeenAvatarsRole).toStringList();
+    out.ts = double(item.ts);
+    out.fileSize = double(item.fileSize());
+    out.jumboEmojiSize = data(at, JumboEmojiSizeRole).toInt();
+    const RichTextEntry rich = buildRichTextEntry(item);
+    out.richText = rich.html;
+    out.hasRichMarkup = rich.hasRichMarkup;
+    const DerivedEntry* derived = derivedOf(item);
+    out.extra = derived->extra;
+    out.rowKind = derived->rowKind;
+    out.cardKind = derived->cardKind;
+    out.layoutFlags = derived->layoutFlags;
+    out.linkifiedText = derived->linkifiedText;
+    out.linkifiedDesc = derived->linkifiedDesc;
+    out.isMine = item.isMine;
+    out.isRecalled = item.isRecalled;
+    out.pollCard = item.pollCard;
+    out.dateSeparator = flag(DateSeparatorRole);
+    out.firstInGroup = flag(FirstInGroupRole);
+    out.lastInGroup = flag(LastInGroupRole);
+    out.inMediaRun = flag(InMediaRunRole);
+    out.runHead = flag(RunHeadRole);
+    out.showStatus = flag(ShowStatusRole);
+    out.unreadMarker = flag(UnreadMarkerRole);
+    out.hasUnreadReaction = flag(HasUnreadReactionRole);
+    const int actions = actionsFor(item);
+    out.canReact = (actions & ActionReact) != 0;
+    out.canReply = (actions & ActionReply) != 0;
+    out.canForward = (actions & ActionForward) != 0;
+    out.hasMenu = (actions & ActionMenu) != 0;
+    out.isLocal = flag(IsLocalRole);
+    out.mediaTooLarge = flag(MediaTooLargeRole);
+    return out;
+}
+
+void MessageModel::emitRows(const QModelIndex& from, const QModelIndex& to, QList<int> roles) {
+    if (!roles.isEmpty()) roles.append(RowDataRole);
+    emit dataChanged(from, to, roles);
 }
 
 QHash<int, QByteArray> MessageModel::roleNames() const {
@@ -409,7 +476,8 @@ QHash<int, QByteArray> MessageModel::roleNames() const {
         {LinkifiedTextRole, "linkifiedText"},
         {LinkifiedDescRole, "linkifiedDesc"},
         {HasUnreadReactionRole, "hasUnreadReaction"},
-        {RunHeadRole, "runHead"}
+        {RunHeadRole, "runHead"},
+        {RowDataRole, "rowData"}
     };
     return kRoles;
 }
@@ -429,8 +497,8 @@ void MessageModel::refreshTimeAround(int row) {
     const int from = qMax(0, row - 1);
     const int to = qMin(int(m_items.size()) - 1, row + 1);
     resetRunStarts(row);
-    emit dataChanged(index(row), index(row), {TimeRole, TimestampRole});
-    emit dataChanged(index(from), index(to), {FirstInGroupRole, LastInGroupRole, DateSeparatorRole});
+    emitRows(index(row), index(row), {TimeRole, TimestampRole});
+    emitRows(index(from), index(to), {FirstInGroupRole, LastInGroupRole, DateSeparatorRole});
     for (int r = from; r <= to; ++r) refreshRunsAround(r);
 }
 
@@ -594,7 +662,7 @@ void MessageModel::setUiScale(qreal scale) {
     m_uiScale = clamped;
     m_richTextLru.clear();
     if (!m_items.isEmpty()) {
-        emit dataChanged(index(0), index(m_items.size() - 1), {RichTextRole, HasRichMarkupRole, JumboEmojiSizeRole});
+        emitRows(index(0), index(m_items.size() - 1), {RichTextRole, HasRichMarkupRole, JumboEmojiSizeRole});
     }
 }
 

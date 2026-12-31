@@ -2,6 +2,7 @@
 
 #include <QtQml/qqmlregistration.h>
 
+#include "base/message_row_data.h"
 #include "base/dense_hash.h"
 #include <QAbstractListModel>
 #include <QCache>
@@ -329,30 +330,6 @@ private:
     static const QStringList& emptyStringList();
 };
 
-class MessageKinds {
-    Q_GADGET
-public:
-    enum RowKind { RowBubble = 0, RowSystem = 1, RowEcard = 2, RowPoll = 3 };
-    Q_ENUM(RowKind)
-    enum CardKind { CardNone = 0, CardFile = 1, CardLink = 2, CardVoice = 3, CardCall = 4, CardContact = 5,
-                    CardLocation = 6, CardBank = 7 };
-    Q_ENUM(CardKind)
-    enum LayoutFlag {
-        FlagPhoto = 1,
-        FlagSticker = 2,
-        FlagBubbleless = 4,
-        FlagJumbo = 8,
-        FlagHasCard = 16,
-        FlagUrgency = 32,
-        FlagSharedHeader = 64,
-        FlagAnimatedMedia = 128,
-        FlagRecallDelete = 256,
-        FlagRecallUndo = 512,
-        FlagBankNote = 1024
-    };
-    Q_ENUM(LayoutFlag)
-};
-
 class MessageModel : public QAbstractListModel {
     Q_OBJECT
     QML_ANONYMOUS
@@ -407,7 +384,8 @@ public:
         LinkifiedTextRole,
         LinkifiedDescRole,
         HasUnreadReactionRole,
-        RunHeadRole
+        RunHeadRole,
+        RowDataRole
     };
     enum Action {
         ActionReact = 0x1,
@@ -443,6 +421,8 @@ public:
 
     int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
+    MessageRowData rowData(int row) const;
+    void emitRows(const QModelIndex& from, const QModelIndex& to, QList<int> roles = {});
     QHash<int, QByteArray> roleNames() const override;
 
     void mergeMessages(const QString& convId, const QVector<MessageItem>& items);

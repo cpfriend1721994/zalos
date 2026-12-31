@@ -100,7 +100,7 @@ bool MessageModel::moveRowsIntoOrder(const QVector<int>& changedRows) {
     std::sort(rows.begin(), rows.end());
     rows.erase(std::unique(rows.begin(), rows.end()), rows.end());
     for (int row : std::as_const(rows)) {
-        emit dataChanged(index(row), index(row),
+        emitRows(index(row), index(row),
                          {FirstInGroupRole, LastInGroupRole, DateSeparatorRole, ShowStatusRole, UnreadMarkerRole});
     }
     for (int row : std::as_const(rows)) refreshRunsAround(row);
@@ -177,7 +177,7 @@ void MessageModel::enrichKnownRow(MergeBatch& batch, int row, const MessageItem&
         known.insertExtra(key, animated);
         known.invalidateDerived();
         if (batch.shown(row)) {
-            emit dataChanged(index(row), index(row), {ExtraRole, MediaRunRole, LayoutFlagsRole});
+            emitRows(index(row), index(row), {ExtraRole, MediaRunRole, LayoutFlagsRole});
             refreshRunsAround(row);
         }
     }
@@ -209,7 +209,7 @@ void MessageModel::replaceRow(MergeBatch& batch, int row, const MessageItem& inc
     }
     if (oldId != existing.id) m_richTextLru.remove(oldId);
     if (batch.shown(row)) {
-        emit dataChanged(index(row), index(row));
+        emitRows(index(row), index(row));
         refreshRunsAround(row);
     }
     if (existing.ts != oldTs) settleTime(batch, row, oldTs, wasProvisional);
@@ -357,7 +357,7 @@ void MessageModel::prependRows(QVector<MessageItem> sorted, int count) {
     rebuildActiveIndex();
     endInsertRows();
     if (count >= m_items.size()) return;
-    emit dataChanged(index(count), index(count), {FirstInGroupRole, DateSeparatorRole});
+    emitRows(index(count), index(count), {FirstInGroupRole, DateSeparatorRole});
     refreshRunsAround(count);
     emit olderPrepended(count);
 }
@@ -372,10 +372,10 @@ void MessageModel::insertRowsAt(int at, QVector<MessageItem> added) {
     recomputeLastMineRow();
     rebuildActiveIndex();
     endInsertRows();
-    if (at > 0) emit dataChanged(index(at - 1), index(at - 1), {LastInGroupRole});
-    emit dataChanged(index(at + count), index(at + count), {FirstInGroupRole, DateSeparatorRole});
+    if (at > 0) emitRows(index(at - 1), index(at - 1), {LastInGroupRole});
+    emitRows(index(at + count), index(at + count), {FirstInGroupRole, DateSeparatorRole});
     if (prevMine >= 0 && prevMine < at && m_lastMineRow >= at) {
-        emit dataChanged(index(prevMine), index(prevMine), {ShowStatusRole});
+        emitRows(index(prevMine), index(prevMine), {ShowStatusRole});
     }
     refreshRunsAround(at);
     refreshRunsAround(at + count);
@@ -419,9 +419,9 @@ void MessageModel::appendRows(QVector<MessageItem> added) {
     recomputeLastMineRow();
     endInsertRows();
     if (before > 0) {
-        emit dataChanged(index(before - 1), index(before - 1), {LastInGroupRole});
+        emitRows(index(before - 1), index(before - 1), {LastInGroupRole});
         if (prevMine >= 0 && prevMine != m_lastMineRow && prevMine < m_items.size()) {
-            emit dataChanged(index(prevMine), index(prevMine), {ShowStatusRole});
+            emitRows(index(prevMine), index(prevMine), {ShowStatusRole});
         }
         refreshRunsAround(before);
     }
@@ -460,7 +460,7 @@ void MessageModel::clearUnreadMarker() {
     resetRunStarts(0);
     const int row = denseValue(m_activeRowById, old, -1);
     if (row >= 0 && row < m_items.size()) {
-        emit dataChanged(index(row), index(row), {UnreadMarkerRole});
+        emitRows(index(row), index(row), {UnreadMarkerRole});
     }
     emit unreadMarkerChanged(-1);
 }
@@ -474,7 +474,7 @@ void MessageModel::placeUnreadMarker() {
         m_pendingUnread = 0;
         m_unreadMarkerId = item.id;
         resetRunStarts(0);
-        emit dataChanged(index(row), index(row), {UnreadMarkerRole});
+        emitRows(index(row), index(row), {UnreadMarkerRole});
         emit unreadMarkerChanged(row);
         return;
     }
@@ -515,7 +515,7 @@ void MessageModel::confirmMessage(const QString& convId, const QString& localId,
             m_sharedOrigins.erase(it);
             m_sharedOrigins.insert(serverId, origin);
         }
-        emit dataChanged(index(row), index(row), {IdRole, IsLocalRole, CanReactRole, CanReplyRole, CanForwardRole});
+        emitRows(index(row), index(row), {IdRole, IsLocalRole, CanReactRole, CanReplyRole, CanForwardRole});
         refreshRunsAround(row);
     }
 }
@@ -554,13 +554,13 @@ void MessageModel::removeMessage(const QString& convId, const QString& msgId) {
             emit unreadMarkerChanged(-1);
         }
         if (row < m_items.size()) {
-            emit dataChanged(index(row), index(row), {FirstInGroupRole, DateSeparatorRole, UnreadMarkerRole});
+            emitRows(index(row), index(row), {FirstInGroupRole, DateSeparatorRole, UnreadMarkerRole});
         }
         if (row > 0 && row - 1 < m_items.size()) {
-            emit dataChanged(index(row - 1), index(row - 1), {LastInGroupRole, ShowStatusRole});
+            emitRows(index(row - 1), index(row - 1), {LastInGroupRole, ShowStatusRole});
         }
         if (wasMine && m_lastMineRow >= 0 && m_lastMineRow != row - 1) {
-            emit dataChanged(index(m_lastMineRow), index(m_lastMineRow), {ShowStatusRole});
+            emitRows(index(m_lastMineRow), index(m_lastMineRow), {ShowStatusRole});
         }
         refreshRunsAround(qMin(row, int(m_items.size()) - 1));
     }

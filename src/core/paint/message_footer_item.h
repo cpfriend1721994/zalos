@@ -28,6 +28,8 @@ public:
         int seenCount{0};
         bool seenSlot{false};
         bool statusDrawn{true};
+
+        friend bool operator==(const Content&, const Content&) = default;
     };
     struct Metrics {
         qreal timeWidth{0.0};

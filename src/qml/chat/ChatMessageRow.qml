@@ -4,14 +4,14 @@ import QtQuick.Layouts
 import Zalos
 
 MessageRowItem {
+    id: msgRow
+    objectName: "messageRow"
 
     enum RowKind { RowBubble = 0, RowSystem = 1, RowEcard = 2, RowPoll = 3 }
     enum CardKind { CardNone = 0, CardFile = 1, CardLink = 2, CardVoice = 3, CardCall = 4, CardContact = 5, CardLocation = 6, CardBank = 7 }
-    enum LayoutFlag { FlagPhoto = 1, FlagSticker = 2, FlagBubbleless = 4, FlagJumbo = 8, FlagHasCard = 16, FlagUrgency = 32, FlagSharedHeader = 64, FlagAnimatedMedia = 128, FlagRecallDelete = 256, FlagRecallUndo = 512, FlagBankNote = 1024 }
 
-    required property real listWidth
-    required property string searchFocusId
-    required property string flashMsgId
+    required rowData
+    readonly property FileStateView uploadState: msgRow.awaitsUpload ? ZaloClient.files.uploadOf(msgRow.msgId) : null
 
     signal focusComposerRequested()
     signal openMessageMenuRequested(Item item, var msg, real mx, real my)
@@ -21,204 +21,16 @@ MessageRowItem {
     signal openSeenDetailsRequested(var uids)
     signal openViewerRequested(string msgId)
     signal jumpToMessageRequested(string msgId, string cliMsgId)
-    signal selectionToggled(string msgId)
-    property bool selectionMode: false
-    property bool selected: false
-    property var pendingMenuInfo: null
 
-
-    id: msgRow
-    objectName: "messageRow"
-    property bool sendEntering: false
-    Component.onCompleted: msgRow.sendEntering = msgRow.status === "sending"
-    width: msgRow.listWidth
-    visible: !msgRow.inMediaRun
-    readonly property real rowGap: Theme.dp(14)
-    height: msgRow.inMediaRun ? 0 : msgRow.contentHeight + (msgRow.lastInGroup ? Theme.dp(10) : Theme.dp(2)) + msgRow.rowGap
-    property real viewportY: 0
-    property real viewportHeight: 0
-    readonly property bool hasAnimatedMedia: (msgRow.layoutFlags & ChatMessageRow.FlagAnimatedMedia) !== 0
-    readonly property bool inViewport: {
-        if (!msgRow.isSticker && !msgRow.runHead && !msgRow.hasAnimatedMedia
-                && !(msgRow.isMine && ZaloClient.reactionBoard.unreadCount > 0)) return true;
-        if (msgRow.viewportHeight > 0) {
-            return msgRow.y + msgRow.height >= msgRow.viewportY - 120
-                && msgRow.y <= msgRow.viewportY + msgRow.viewportHeight + 120;
-        }
-        const lv = msgRow.ListView.view;
-        return !lv || (msgRow.y + msgRow.height >= lv.contentY && msgRow.y <= lv.contentY + lv.height);
-    }
-    readonly property bool unseenReactionShown: msgRow.isMine && ZaloClient.reactionBoard.unreadCount > 0
-                                               && msgRow.hasUnreadReaction
-                                               && msgRow.visible && msgRow.inViewport && msgRow.Window.active
-    onUnseenReactionShownChanged: if (msgRow.unseenReactionShown) ZaloClient.reactionBoard.markSeenLater(msgRow.msgId)
-
-    required property string messageType
-    required property int rowKind
-    required property int cardKind
-    required property int layoutFlags
-    required property string linkifiedText
-    required property string linkifiedDesc
-    required property bool hasUnreadReaction
-    required isMine
-    required text
-    required property string quoteText
-    required property string msgId
-    required property string href
-    required property string mediaUrl
-    required property var mediaRun
-    required property bool dateSeparator
-    required firstInGroup
-    required property bool inMediaRun
-    required property bool runHead
-    required isRecalled
-    required lastInGroup
-    required showStatus
-    required property bool unreadMarker
-    required property string quoteMsgId
-    required quoteSender
-    required reaction
-    required richText
-    required hasRichMarkup
-    required jumboEmojiSize
-    required property string senderAvatar
-    required senderId
-    required property string senderName
-    required property string status
-    required property string time
-    required property real fileSize
-    required property real ts
-    required property list<string> seenUids
-    required property var extra
-    required property var pollData
-    required property bool pollCard
-    required property bool canReact
-    required property bool canReply
-    required property bool canForward
-    required property bool hasMenu
-    required property bool isLocal
-    required property string displayText
-    required quoteDisplayText
-    required property bool mediaTooLarge
-    required property list<string> seenAvatars
-
-    property bool scrolling: false
-    property bool selectingText: false
-    property TextEdit selectedBody: null
-    onSelectingTextChanged: if (!msgRow.selectingText) msgRow.bodyHidden = false
-    property bool quickReactBarOpen: false
-    onScrollingChanged: {
-        if (msgRow.scrolling) msgRow.selectingText = false;
-    }
-    property string touchActionMsgId: ""
-    readonly property bool actionsAllowed: msgRow.hasMenu && !msgRow.isSystem && (!msgRow.isLocal || msgRow.isCall)
-    readonly property bool touchActionsShown: msgRow.actionsAllowed && msgRow.touchActionMsgId !== ""
-                                              && msgRow.touchActionMsgId === msgRow.msgId
-    readonly property real swipeReplyDistance: Theme.dp(64)
-    readonly property real swipeMaxDistance: Theme.dp(88)
-    property real swipeOffset: 0
-    property bool swipeReturning: false
-    property real sendRise: 0
-    property real sendOpacity: 1
-    readonly property bool mine: isMine
-    readonly property bool bubbleRight: ZaloClient.settings.ownMessageSide === "right" && msgRow.mine
-    readonly property bool isPhoto: (msgRow.layoutFlags & ChatMessageRow.FlagPhoto) !== 0
-    readonly property bool isSticker: (msgRow.layoutFlags & ChatMessageRow.FlagSticker) !== 0
-    readonly property bool isSystem: msgRow.rowKind === ChatMessageRow.RowSystem
-    readonly property bool isPoll: msgRow.rowKind === ChatMessageRow.RowPoll
-    readonly property bool isBubble: msgRow.rowKind === ChatMessageRow.RowBubble
-    readonly property bool hasMedia: msgRow.runHead || msgRow.isSticker
-                                     || (msgRow.isPhoto && (msgRow.mediaUrl !== "" || (msgRow.messageType === "video" && msgRow.href !== "")))
-    readonly property bool flashing: msgRow.flashMsgId !== "" && msgRow.msgId === msgRow.flashMsgId
-    readonly property bool isCall: msgRow.cardKind === ChatMessageRow.CardCall
-    readonly property bool hasCard: (msgRow.layoutFlags & ChatMessageRow.FlagHasCard) !== 0
-    readonly property bool cardShown: msgRow.cardKind !== ChatMessageRow.CardNone
-                                      && (!msgRow.isRecalled || msgRow.cardKind === ChatMessageRow.CardFile || msgRow.isCall)
-    readonly property bool bubbleless: (msgRow.layoutFlags & ChatMessageRow.FlagBubbleless) !== 0
-    readonly property bool contactBubbleless: msgRow.cardKind === ChatMessageRow.CardContact && !msgRow.isRecalled
-    readonly property bool isJumboEmoji: (msgRow.layoutFlags & ChatMessageRow.FlagJumbo) !== 0
-    readonly property real innerMax: msgRow.maxBubble - Theme.dp(24)
-    readonly property bool isSearchHit: msgRow.searchFocusId !== "" && msgId === msgRow.searchFocusId
-    readonly property bool translatableBody: !msgRow.isRecalled && TextUtils.trimmed(msgRow.text) !== ""
-                                             && (msgRow.messageType === "text" || msgRow.messageType === "image"
-                                                 || msgRow.messageType === "video" || msgRow.messageType === "link")
-    readonly property string translationState: ZaloClient.translator.revision >= 0 && msgRow.translatableBody
-                                              ? ZaloClient.translator.stateOf(msgRow.msgId) : ""
-    readonly property string transcriptState: ZaloClient.voiceTranscriber.revision >= 0 && !msgRow.isRecalled
-                                              && msgRow.cardKind === ChatMessageRow.CardVoice
-                                              ? ZaloClient.voiceTranscriber.stateOf(msgRow.msgId) : ""
-    readonly property FileStateView uploadState: msgRow.status === "sending" && msgRow.isMine && !msgRow.runHead
-                                                 && (msgRow.messageType === "file" || msgRow.messageType === "image")
-                                                 ? ZaloClient.files.uploadOf(msgRow.msgId) : null
-    readonly property bool uploading: msgRow.uploadState !== null && msgRow.uploadState.downloading
-    readonly property bool cancelShown: msgRow.uploading && msgRow.showStatus && msgRow.cardKind !== ChatMessageRow.CardFile
-    readonly property bool resendShown: msgRow.showStatus && msgRow.status === "failed" && msgRow.isMine
-                                        && msgRow.messageType === "text" && msgRow.text !== "" && !msgRow.groupSeen
-    readonly property bool groupSeen: ZaloClient.currentConversationIsGroup && msgRow.seenUids.length > 0
-    readonly property bool quickReactShown: !msgRow.scrolling && msgRow.canReact && ZaloClient.isLoggedIn
-                                            && (msgRow.hovered || msgRow.quickReactBarOpen)
-    readonly property bool actionBarShown: !msgRow.scrolling && (msgRow.hovered || msgRow.touchActionsShown) && msgRow.actionsAllowed
-
-    function statusLabel(): string {
-        if (msgRow.uploading) return I18n.t("Đang gửi %1%", "Sending %1%").arg(Math.round(msgRow.uploadState.progress * 100));
-        if (msgRow.status === "sending") return I18n.t("Đang gửi", "Sending");
-        if (msgRow.status === "seen") return I18n.t("Đã xem", "Seen");
-        if (msgRow.status === "failed") return I18n.t("Gửi lỗi", "Failed");
-        return I18n.t("Đã gửi", "Sent");
-    }
-
-    drawn: !msgRow.inMediaRun
-    framed: msgRow.isBubble
-    bubbleHidden: msgRow.bubbleless
-    bareBody: msgRow.contactBubbleless
-    underMedia: msgRow.isPhoto
-    textShown: msgRow.isBubble && ((!msgRow.hasCard && msgRow.text !== "") || msgRow.isRecalled)
-    dimmed: ZaloClient.settings.antiPeeking && !msgRow.hovered
-    readonly property bool bankNoted: (msgRow.layoutFlags & ChatMessageRow.FlagBankNote) !== 0
-    readonly property bool hostsRareParts: msgRow.unreadMarker
-                                           || (msgRow.isBubble && (((msgRow.layoutFlags & (ChatMessageRow.FlagUrgency | ChatMessageRow.FlagSharedHeader)) !== 0) || msgRow.translationState !== ""
-                                                                    || msgRow.transcriptState !== "" || msgRow.bankNoted))
-    readonly property bool hostsParts: !msgRow.isBubble || msgRow.hasMedia || msgRow.cardShown || msgRow.hostsRareParts
-                                       || (msgRow.longBody && msgRow.textShown)
-    authorRight: msgRow.bubbleRight
-    recallText: (msgRow.layoutFlags & ChatMessageRow.FlagRecallDelete) !== 0 ? I18n.t("Tin nhắn đã bị xóa", "Message deleted")
-                : (msgRow.layoutFlags & ChatMessageRow.FlagRecallUndo) !== 0 ? I18n.t("Tin nhắn đã thu hồi", "Message recalled") : msgRow.displayText
-    authorAvatar: msgRow.isMine ? ZaloClient.currentUserAvatar
-                  : (msgRow.senderAvatar !== "" ? msgRow.senderAvatar
-                     : (ZaloClient.currentConversationIsGroup ? "" : ZaloClient.currentConversationAvatar))
-    authorName: msgRow.isMine ? ZaloClient.currentUserName
-                : (msgRow.senderName !== "" ? msgRow.senderName
-                   : (ZaloClient.currentConversationIsGroup ? "" : ZaloClient.currentConversationName))
-    senderLabel: !msgRow.isMine && ZaloClient.currentConversationIsGroup && msgRow.firstInGroup
-                 ? (msgRow.senderName !== "" ? msgRow.senderName
-                    : (msgRow.senderId !== "" && msgRow.senderId !== "system" ? I18n.t("Người dùng Zalo", "Zalo user") : "")) : ""
-    dateText: msgRow.dateSeparator ? TextUtils.dateLabel(msgRow.ts, I18n.currentLanguage === "en") : ""
-    quoteShown: msgRow.quoteMsgId !== "" || msgRow.quoteText !== ""
-    quoteOpens: msgRow.quoteMsgId !== ""
-    timeText: msgRow.lastInGroup ? msgRow.time : ""
-    seenSlot: msgRow.isMine && ZaloClient.currentConversationIsGroup
-    seenCount: msgRow.seenSlot ? msgRow.seenUids.length : 0
-    statusText: !msgRow.showStatus || msgRow.groupSeen ? ""
-                : (msgRow.resendShown ? msgRow.statusLabel() + " " + I18n.t("Gửi lại", "Resend")
-                   : msgRow.cancelShown ? msgRow.statusLabel() + " " + I18n.t("Hủy", "Cancel") : msgRow.statusLabel())
-    statusColor: msgRow.status === "failed" ? Theme.badgeRed
-                 : (msgRow.status === "seen" ? Theme.zaloBlue : ThemeManager.secondaryTextColor)
-    footerHosted: (msgRow.lastInGroup || msgRow.showStatus) && (msgRow.seenCount > 0 || msgRow.resendShown || msgRow.cancelShown)
-    searchHit: msgRow.isSearchHit
-    rowSelectionMode: msgRow.selectionMode
-    rowSelected: msgRow.selected
-    selectionSelectable: msgRow.hasMenu && (!msgRow.isLocal || msgRow.isCall)
-    onRowSelectionToggled: msgRow.selectionToggled(msgRow.msgId)
-    shiftX: msgRow.swipeOffset
-    shiftY: msgRow.sendRise
-    contentOpacity: msgRow.sendOpacity
+    translationState: msgRow.translatable && ZaloClient.translator.revision >= 0 ? ZaloClient.translator.stateOf(msgRow.msgId) : ""
+    transcriptState: msgRow.cardKind === ChatMessageRow.CardVoice && !msgRow.isRecalled && ZaloClient.voiceTranscriber.revision >= 0
+                     ? ZaloClient.voiceTranscriber.stateOf(msgRow.msgId) : ""
+    uploadProgress: msgRow.uploadState !== null && msgRow.uploadState.downloading ? msgRow.uploadState.progress : -1
+    onReactionSeen: ZaloClient.reactionBoard.markSeenLater(msgRow.msgId)
     onAuthorClicked: { if (msgRow.senderId !== "") ZaloClient.viewProfile(msgRow.senderId); }
     onQuoteClicked: msgRow.jumpToMessageRequested(msgRow.quoteMsgId, ZaloClient.quoteFallbackId(msgRow.msgId, msgRow.quoteMsgId))
     onLinkClicked: function(link: string): void { msgRow.openLink(link); }
     onMenuClicked: function(x: real, y: real): void { msgRow.openMessageMenuRequested(msgRow, msgRow.menuInfo(), x, y); }
-    Accessible.role: Accessible.StaticText
-    Accessible.ignored: !msgRow.drawn || !msgRow.textShown
-    Accessible.name: msgRow.isRecalled ? msgRow.recallText : msgRow.text
 
     function openLink(link: string): void {
         if (TextUtils.startsWith(link, "zalos-mention:")) {
@@ -232,7 +44,7 @@ MessageRowItem {
         const localX = x - msgRow.textBox.x;
         const localY = y - msgRow.textBox.y;
         msgRow.selectingText = true;
-        const edit = msgRow.selectedBody;
+        const edit = msgRow.selectedBody as TextEdit;
         if (edit === null) return;
         edit.cursorPosition = edit.positionAt(localX, localY);
         edit.selectWord();
@@ -242,18 +54,11 @@ MessageRowItem {
         const left = msgRow.textBox.x;
         const top = msgRow.textBox.y;
         msgRow.selectingText = true;
-        const edit = msgRow.selectedBody;
+        const edit = msgRow.selectedBody as TextEdit;
         if (edit === null) return;
         edit.cursorPosition = edit.positionAt(fromX - left, fromY - top);
         edit.moveCursorSelection(edit.positionAt(toX - left, toY - top), TextEdit.SelectCharacters);
     }
-    function menuInfo(): var {
-        return { id: msgRow.msgId, text: msgRow.text, isMine: msgRow.isMine,
-                                       selection: msgRow.selectedBody !== null ? TextUtils.selectionText(msgRow.selectedBody.selectedText) : "",
-                                       messageType: msgRow.messageType,
-                                       url: msgRow.href !== "" ? msgRow.href : msgRow.mediaUrl };
-    }
-
     onTextDoubleClicked: function(x: real, y: real): void {
         if (msgRow.drawn && !msgRow.isRecalled && msgRow.isSelectableAt(x, y)) msgRow.selectWordAt(x, y);
     }
@@ -269,9 +74,8 @@ MessageRowItem {
                 onTapped: msgRow.touchActionRequested(msgRow.touchActionsShown ? "" : msgRow.msgId)
                 onLongPressed: {
                     if (msgRow.isRecalled) return;
-                    msgRow.pendingMenuInfo = msgRow.menuInfo();
                     msgRow.touchActionRequested("");
-                    msgRow.openMessageMenuRequested(msgRow, msgRow.pendingMenuInfo, point.position.x, point.position.y);
+                    msgRow.openMessageMenuRequested(msgRow, msgRow.menuInfo(), point.position.x, point.position.y);
                 }
             }
 
@@ -295,12 +99,12 @@ MessageRowItem {
                 yAxis.enabled: false
                 onTranslationChanged: {
                     if (swipeReplyHandler.active)
-                        msgRow.swipeOffset = Math.max(0, Math.min(msgRow.swipeMaxDistance, swipeReplyHandler.translation.x));
+                        msgRow.swipeOffset = Math.max(0, Math.min(Theme.dp(88), swipeReplyHandler.translation.x));
                 }
                 onActiveChanged: {
                     msgRow.swipeReturning = !swipeReplyHandler.active;
                     if (swipeReplyHandler.active) return;
-                    const triggered = msgRow.swipeOffset >= msgRow.swipeReplyDistance;
+                    const triggered = msgRow.swipeOffset >= Theme.dp(64);
                     if (triggered) {
                         ZaloClient.setReplyTarget(msgRow.msgId);
                         msgRow.focusComposerRequested();
@@ -313,7 +117,7 @@ MessageRowItem {
     Loader {
         active: msgRow.flashing
         anchors.fill: parent
-        anchors.bottomMargin: msgRow.rowGap
+        anchors.bottomMargin: Theme.dp(14)
         z: -1
         sourceComponent: Rectangle {
             id: flashRect
@@ -331,50 +135,7 @@ MessageRowItem {
     }
 
     Loader {
-        active: msgRow.swipeOffset > 0 || msgRow.sendEntering
-        anchors.fill: parent
-        z: 50
-        sourceComponent: Item {
-            ZIcon {
-                x: Theme.dp(12)
-                y: (msgRow.height - msgRow.rowGap - height) / 2
-                visible: msgRow.swipeOffset > 0
-                opacity: Math.min(1, msgRow.swipeOffset / msgRow.swipeReplyDistance)
-                name: "reply"
-                size: 18
-                color: Theme.zaloBlue
-            }
-            NumberAnimation {
-                target: msgRow
-                property: "swipeOffset"
-                to: 0
-                duration: 160
-                easing.type: Easing.OutCubic
-                running: msgRow.swipeReturning
-            }
-            NumberAnimation {
-                target: msgRow
-                property: "sendRise"
-                from: Theme.dp(12)
-                to: 0
-                duration: 220
-                easing.type: Easing.OutCubic
-                running: msgRow.sendEntering
-            }
-            NumberAnimation {
-                target: msgRow
-                property: "sendOpacity"
-                from: 0
-                to: 1
-                duration: 200
-                easing.type: Easing.OutQuad
-                running: msgRow.sendEntering
-            }
-        }
-    }
-
-    Loader {
-        active: msgRow.drawn && msgRow.hostsParts
+        active: msgRow.hostsParts
         anchors.fill: parent
         sourceComponent: Item {
             Component.onCompleted: {
@@ -385,7 +146,7 @@ MessageRowItem {
 
             Loader {
                 id: plainLoader
-                active: !msgRow.isBubble && !(msgRow.isPoll && msgRow.isRecalled)
+                active: !msgRow.framed && !(msgRow.rowKind === ChatMessageRow.RowPoll && msgRow.isRecalled)
                 sourceComponent: {
                     switch (msgRow.rowKind) {
                     case ChatMessageRow.RowSystem: return systemRowComponent;
@@ -497,7 +258,7 @@ MessageRowItem {
                         senderAvatar: msgRow.senderAvatar
                         senderName: msgRow.senderName
                         text: msgRow.text
-                        listWidth: msgRow.listWidth
+                        listWidth: msgRow.width
                         linkifiedDesc: msgRow.linkifiedDesc
                     }
                 }
@@ -506,11 +267,11 @@ MessageRowItem {
             Component {
                 id: pollRowComponent
                 Item {
-                    implicitWidth: msgRow.listWidth
+                    implicitWidth: msgRow.width
                     implicitHeight: pollBlock.implicitHeight + 12
                     ChatPollBlock {
                         id: pollBlock
-                        width: msgRow.listWidth
+                        width: msgRow.width
                         y: 6
                         isMine: msgRow.isMine
                         senderName: msgRow.senderName
@@ -518,14 +279,14 @@ MessageRowItem {
                         extra: rowExtra
                         showCard: msgRow.pollCard
                         question: msgRow.text
-                        availableWidth: msgRow.listWidth
+                        availableWidth: msgRow.width
                     }
                 }
             }
 
             Loader {
                 id: mediaLoader
-                active: msgRow.isBubble && msgRow.hasMedia
+                active: msgRow.framed && msgRow.hasMedia
                 sourceComponent: msgRow.runHead ? runComponent : (msgRow.isSticker ? stickerComponent : photoComponent)
             }
 
@@ -539,9 +300,9 @@ MessageRowItem {
                     mediaTooLarge: msgRow.mediaTooLarge
                     ts: msgRow.ts
                     maxBubble: msgRow.maxBubble
-                    listWidth: msgRow.listWidth
+                    listWidth: msgRow.width
                     inViewport: msgRow.inViewport
-                    bubbleless: msgRow.bubbleless
+                    bubbleless: msgRow.bubbleHidden
                     onMenuRequested: function(item: Item, mx: real, my: real): void {
                         msgRow.openMessageMenuRequested(item, msgRow.menuInfo(), mx, my);
                     }
@@ -609,8 +370,8 @@ MessageRowItem {
                         id: runGrid
                         run: runView
                         maxBubble: msgRow.maxBubble
-                        listWidth: msgRow.listWidth
-                        bubbleRight: msgRow.bubbleRight
+                        listWidth: msgRow.width
+                        bubbleRight: msgRow.authorRight
                         inViewport: msgRow.inViewport
                         onMenuRequested: function(item: Item, info: var, mx: real, my: real): void {
                             msgRow.openMessageMenuRequested(item, info, mx, my);
@@ -626,7 +387,7 @@ MessageRowItem {
 
             Loader {
                 id: bodyLoader
-                active: msgRow.isBubble && (msgRow.cardShown || (msgRow.longBody && msgRow.textShown))
+                active: msgRow.framed && (msgRow.cardShown || (msgRow.longBody && msgRow.textShown))
                 width: {
                     if (!msgRow.cardShown) return Math.min(bodyLoader.implicitWidth, msgRow.innerMax);
                     switch (msgRow.cardKind) {
@@ -681,9 +442,8 @@ MessageRowItem {
                 ChatFileCard {
                     msgId: msgRow.msgId
                     uploadState: msgRow.uploadState
-                    href: msgRow.href
-                    mediaUrl: msgRow.mediaUrl
-                    text: msgRow.text
+                    fileUrl: msgRow.href !== "" ? msgRow.href : msgRow.mediaUrl
+                    fileName: msgRow.text
                     fileSize: msgRow.fileSize
                     innerMax: msgRow.innerMax
                     onViewerRequested: msgRow.openViewerRequested(msgRow.msgId)
@@ -694,8 +454,8 @@ MessageRowItem {
                 id: contactCardComponent
                 ChatContactCard {
                     extra: rowExtra
-                    mediaUrl: msgRow.mediaUrl
-                    text: msgRow.text
+                    avatarUrl: msgRow.mediaUrl
+                    name: msgRow.text
                 }
             }
 
@@ -727,7 +487,7 @@ MessageRowItem {
                     href: msgRow.href
                     isLocation: msgRow.cardKind === ChatMessageRow.CardLocation
                     mediaUrl: msgRow.mediaUrl
-                    mine: msgRow.mine
+                    mine: msgRow.isMine
                     senderAvatar: msgRow.senderAvatar
                     senderName: msgRow.senderName
                     text: msgRow.text
@@ -742,9 +502,8 @@ MessageRowItem {
                 ChatVoiceCard {
                     extra: rowExtra
                     href: msgRow.href
-                    isVoice: msgRow.cardKind === ChatMessageRow.CardVoice
                     msgId: msgRow.msgId
-                    transcriptState: msgRow.transcriptState
+                    transcribed: msgRow.transcriptState !== ""
                     maxWidth: msgRow.innerMax
                 }
             }
@@ -753,7 +512,6 @@ MessageRowItem {
                 id: callCardComponent
                 ChatCallCard {
                     extra: rowExtra
-                    isCall: msgRow.isCall
                     text: msgRow.text
                     time: msgRow.time
                 }
@@ -776,7 +534,7 @@ MessageRowItem {
 
                     Loader {
                         id: headLoader
-                        active: msgRow.isBubble && (msgRow.layoutFlags & (ChatMessageRow.FlagUrgency | ChatMessageRow.FlagSharedHeader)) !== 0
+                        active: msgRow.headed
                         sourceComponent: ColumnLayout {
                             spacing: 0
 
@@ -791,7 +549,7 @@ MessageRowItem {
                                     Row {
                                         id: shareRow
                                         y: (shareHeader.height - shareRow.height) / 2
-                                        x: msgRow.bubbleRight ? Math.max(0, shareHeader.width - shareRow.width) : 0
+                                        x: msgRow.authorRight ? Math.max(0, shareHeader.width - shareRow.width) : 0
                                         spacing: Theme.dp(6)
                                         Item {
                                             id: shareAvatarBox
@@ -822,7 +580,7 @@ MessageRowItem {
                             Loader {
                                 active: rowExtra.urgency > 0
                                 visible: active
-                                Layout.alignment: msgRow.bubbleRight ? Qt.AlignRight : Qt.AlignLeft
+                                Layout.alignment: msgRow.authorRight ? Qt.AlignRight : Qt.AlignLeft
                                 Layout.bottomMargin: 4
                                 sourceComponent: Rectangle {
                                     id: urgencyBadge
@@ -847,8 +605,7 @@ MessageRowItem {
 
                     Loader {
                         id: noteLoader
-                        active: msgRow.isBubble && (msgRow.translationState !== "" || msgRow.transcriptState !== "" || msgRow.bankNoted)
-                                && (msgRow.textShown || msgRow.hasCard)
+                        active: msgRow.noted
                         sourceComponent: msgRow.cardKind === ChatMessageRow.CardVoice ? transcriptComponent
                                          : !msgRow.bankNoted ? translationComponent
                                          : msgRow.translationState !== "" ? bankAndTranslationComponent : bankNoteComponent
@@ -907,14 +664,14 @@ MessageRowItem {
     }
 
     Loader {
-        active: msgRow.drawn && msgRow.isBubble && (msgRow.footerHosted || msgRow.timeHovered || msgRow.reaction !== "" || msgRow.quickReactShown
+        active: msgRow.drawn && msgRow.framed && (msgRow.footerHosted || msgRow.timeHovered || msgRow.reaction !== "" || msgRow.quickReactShown
                                  || msgRow.actionBarShown || msgRow.selectingText)
         anchors.fill: parent
         sourceComponent: Item {
             Loader {
                 active: msgRow.footerHosted
-                x: msgRow.footerBox.x + msgRow.shiftX
-                y: msgRow.footerBox.y + msgRow.shiftY
+                x: msgRow.footerBox.x + msgRow.swipeOffset
+                y: msgRow.footerBox.y + msgRow.sendRise
                 opacity: msgRow.partOpacity
                 sourceComponent: statusRowComponent
             }
@@ -937,12 +694,12 @@ MessageRowItem {
             }
             Loader {
                 active: msgRow.reaction !== "" || msgRow.quickReactShown
-                x: msgRow.bubbleRight ? 0 : msgRow.contentBox.x
+                x: msgRow.authorRight ? 0 : msgRow.contentBox.x
                 y: msgRow.contentBox.y + msgRow.contentBox.height
                 opacity: msgRow.partOpacity
                 z: 2
                 sourceComponent: ChatMessageReactions {
-                    contentEdge: msgRow.bubbleRight ? msgRow.contentBox.x + msgRow.contentBox.width : msgRow.contentBox.width
+                    contentEdge: msgRow.authorRight ? msgRow.contentBox.x + msgRow.contentBox.width : msgRow.contentBox.width
                     reaction: msgRow.reaction
                     msgId: msgRow.msgId
                     quickShown: msgRow.quickReactShown
@@ -954,7 +711,7 @@ MessageRowItem {
                 active: msgRow.actionBarShown
                 y: msgRow.actionsTop
                 x: Math.max(8, Math.min(msgRow.width - width - 8,
-                                        msgRow.bubbleRight ? msgRow.contentBox.x - width - 8 : msgRow.contentBox.x + msgRow.contentBox.width + 8))
+                                        msgRow.authorRight ? msgRow.contentBox.x - width - 8 : msgRow.contentBox.x + msgRow.contentBox.width + 8))
                 sourceComponent: actionBarComponent
             }
             Loader {
@@ -983,7 +740,7 @@ MessageRowItem {
             ts: msgRow.ts
             seenUids: msgRow.seenUids
             seenAvatars: msgRow.seenAvatars
-            statusLabel: msgRow.statusLabel()
+            statusLabel: msgRow.statusLabel
             onSeenDetailsRequested: function(uids: var): void { msgRow.openSeenDetailsRequested(uids); }
             onCancelRequested: ZaloClient.files.cancelUpload(msgRow.msgId)
             onResendRequested: ZaloClient.resendFailedText(msgRow.msgId, msgRow.text)
@@ -1023,7 +780,7 @@ MessageRowItem {
             wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
             text: msgRow.hasRichMarkup ? (Theme.linkStyle + msgRow.richText) : msgRow.text
             font.family: Theme.fontFamily
-            font.pixelSize: msgRow.isJumboEmoji ? msgRow.jumboEmojiSize : Theme.fontBodyLarge
+            font.pixelSize: msgRow.jumboEmojiSize > 0 ? msgRow.jumboEmojiSize : Theme.fontBodyLarge
             color: ThemeManager.textColor
             selectionColor: ThemeManager.accentColor
             selectedTextColor: ThemeManager.selectionTextColor

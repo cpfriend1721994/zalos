@@ -106,7 +106,7 @@ void MessageModel::refreshRunsAround(int row) {
     while (to < last && runPairsWithPrevious(to + 1)) ++to;
     from = qMax(0, qMin(from, row - 1));
     to = qMin(last, qMax(to, row + 1));
-    emit dataChanged(index(from), index(to), {MediaRunRole, InMediaRunRole, RunHeadRole, LastInGroupRole});
+    emitRows(index(from), index(to), {MediaRunRole, InMediaRunRole, RunHeadRole, LastInGroupRole});
 }
 
 int MessageModel::mediaIndexOf(const QString& msgId) const {

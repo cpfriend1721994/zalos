@@ -63,7 +63,7 @@ void updateItem(QHash<QString, QVector<MessageItem>>& store, QVector<MessageItem
         fn(visible[row]);
         visible[row].invalidateDerived();
         model->resetRunStarts(row);
-        emit model->dataChanged(model->index(row), model->index(row), roles);
+        model->emitRows(model->index(row), model->index(row), roles);
         if (roles.contains(MessageModel::TextRole) || roles.contains(MessageModel::MessageTypeRole)
             || roles.contains(MessageModel::MediaUrlRole) || roles.contains(MessageModel::IsRecalledRole))
             model->refreshRunsAround(row);

@@ -364,18 +364,20 @@ private slots:
         QTRY_COMPARE(sent->property("sendRise").toDouble(), 0.0);
 
         QQuickItem* row = rowOf(QStringLiteral("99802"));
-        QVERIFY(!row->property("rowSelectionMode").toBool());
+        auto* scope = row->property("scope").value<QObject*>();
+        QVERIFY(scope != nullptr);
+        QVERIFY(!row->property("selectionMode").toBool());
         row->setProperty("swipeOffset", 40.0);
         row->setProperty("swipeReturning", true);
         QTRY_COMPARE(row->property("swipeOffset").toDouble(), 0.0);
         const qreal plainHeight = row->height();
-        row->setProperty("selectionMode", true);
+        scope->setProperty("selectionMode", true);
         row->setProperty("selected", true);
-        QTRY_VERIFY(row->property("rowSelectionMode").toBool());
-        QTRY_VERIFY(row->property("rowSelected").toBool());
+        QTRY_VERIFY(row->property("selectionMode").toBool());
+        QTRY_VERIFY(row->property("selected").toBool());
         QCOMPARE(row->height(), plainHeight);
-        row->setProperty("selectionMode", false);
-        QTRY_VERIFY(!row->property("rowSelectionMode").toBool());
+        scope->setProperty("selectionMode", false);
+        QTRY_VERIFY(!row->property("selectionMode").toBool());
 
         client.messageModel()->setStatus(QStringLiteral("u-parts"), QStringLiteral("99809"), QStringLiteral("failed"));
         QQuickItem* resend = nullptr;
@@ -3242,6 +3244,185 @@ Window {
         QVERIFY(translated->bubbleBox().height() > alone.height());
         checkRow(translated, QStringLiteral("translated"));
         QVERIFY2(problems.isEmpty(), qPrintable(problems.join(QLatin1Char('\n'))));
+    }
+
+    void testMessageRowFollowsItsScope() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        QQuickWindow window;
+        window.resize(700, 500);
+        window.show();
+        MessageRowScope scope;
+        MessageRowItem row(window.contentItem());
+        QSignalSpy seen(&row, &MessageRowItem::reactionSeen);
+        QSignalSpy redraws(&row, &MessageRowItem::rowChanged);
+        const auto set = [&scope](const char* name, const QVariant& value) { QVERIFY(scope.setProperty(name, value)); };
+        row.setWidth(600);
+        row.setScope(&scope);
+        MessageRowData data;
+        data.id = QStringLiteral("99950");
+        data.senderId = QStringLiteral("u-1");
+        data.text = QStringLiteral("Tin mẫu");
+        data.messageType = QStringLiteral("text");
+        data.status = QStringLiteral("sent");
+        data.firstInGroup = data.lastInGroup = data.showStatus = true;
+        data.isMine = data.hasUnreadReaction = data.hasMenu = data.canReact = true;
+        row.setRowData(data);
+        QVERIFY(row.height() > 20.0);
+        QVERIFY(row.authorRight());
+        set("ownRight", false);
+        QVERIFY(!row.authorRight());
+
+        set("viewportHeight", 500.0);
+        set("unreadReactions", 1);
+        QCOMPARE(seen.count(), 0);
+        set("viewportY", 5000.0);
+        QVERIFY(!row.inViewport());
+        set("windowActive", true);
+        QCOMPARE(seen.count(), 0);
+        set("viewportY", 0.0);
+        QVERIFY(row.inViewport());
+        QCOMPARE(seen.count(), 1);
+
+        set("touchActionMsgId", data.id);
+        QVERIFY(row.touchActionsShown() && row.actionBarShown() && !row.quickReactShown());
+        row.setSelectingText(true);
+        row.setBodyHidden(true);
+        set("scrolling", true);
+        QVERIFY(row.touchActionsShown() && !row.actionBarShown());
+        QVERIFY(!row.selectingText() && !row.bodyHidden());
+        set("scrolling", false);
+        set("loggedIn", true);
+        row.setQuickReactBarOpen(true);
+        QVERIFY(row.quickReactShown());
+
+        set("flashMsgId", data.id);
+        set("searchFocusId", data.id);
+        QVERIFY(row.flashing());
+        redraws.clear();
+        set("flashMsgId", QStringLiteral("99951"));
+        QVERIFY(!row.flashing());
+        QCOMPARE(redraws.count(), 1);
+        set("flashMsgId", QStringLiteral("99952"));
+        QCOMPARE(redraws.count(), 1);
+
+        row.setUploadProgress(0.42);
+        QVERIFY(row.statusLabel().contains(QStringLiteral("42%")));
+        QVERIFY(row.cancelShown() && row.footerHosted());
+        row.setUploadProgress(-1.0);
+        QVERIFY(!row.cancelShown() && !row.footerHosted());
+
+        data.inMediaRun = true;
+        row.setRowData(data);
+        QCOMPARE(row.height(), 0.0);
+        QVERIFY(!row.isVisible());
+        data.inMediaRun = false;
+        row.setRowData(data);
+        QVERIFY(row.height() > 20.0 && row.isVisible());
+    }
+
+    void testChatCardsDrawThemselves() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        const auto restore = qScopeGuard([&themeMgr] { themeMgr.setThemeMode(ThemeManager::ZaloLight); });
+        themeMgr.setInterfaceScalePercent(100);
+        client.setAppLanguage(QStringLiteral("vi"));
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setUserForTesting(QStringLiteral("u-cards"), QStringLiteral("Người mẫu"), QString());
+        QVector<MessageItem> items;
+        const auto add = [&items](const QString& type, const QString& text, bool mine) -> MessageItem& {
+            MessageItem m;
+            m.id = QString::number(99900 + items.size());
+            m.cliMsgId = m.id;
+            m.ts = 1760000000000 + items.size() * 1000;
+            m.timeStr = QStringLiteral("11:10");
+            m.setMessageType(type);
+            m.text = text;
+            m.isMine = mine;
+            m.senderId = mine ? QStringLiteral("u-me") : QStringLiteral("u-cards");
+            items.append(m);
+            return items.last();
+        };
+        MessageItem& file = add(QStringLiteral("file"), QStringLiteral("Bao-cao-mau-co-ten-rat-dai-de-kiem-tra-xuong-dong-trong-the-tep-dinh-kem-cua-hang.pdf"), false);
+        file.setHref(QStringLiteral("https://example.invalid/bao-cao.pdf"));
+        file.setFileSize(123456);
+        MessageItem& clip = add(QStringLiteral("file"), QStringLiteral("clip.mp4"), true);
+        clip.setHref(QStringLiteral("https://example.invalid/clip.mp4"));
+        clip.setFileSize(5000000);
+        MessageItem& voice = add(QStringLiteral("voice"), QStringLiteral("Tin nhắn thoại"), false);
+        voice.setHref(QStringLiteral("https://example.invalid/a.m4a"));
+        voice.insertExtra(QStringLiteral("durationMs"), 65000);
+        MessageItem& call = add(QStringLiteral("call"), QStringLiteral("Cuộc gọi nhỡ"), false);
+        call.insertExtra(QStringLiteral("missed"), true);
+        add(QStringLiteral("call"), QStringLiteral("Cuộc gọi thoại"), true).insertExtra(QStringLiteral("duration"), QStringLiteral("01:20"));
+        MessageItem& contact = add(QStringLiteral("card"), QStringLiteral("Người trong danh thiếp"), false);
+        contact.insertExtra(QStringLiteral("phone"), QStringLiteral("0900000000"));
+        contact.insertExtra(QStringLiteral("uid"), QStringLiteral("u-contact"));
+        client.messageModel()->mergeMessages(QStringLiteral("u-cards"), items);
+        client.selectConversation(QStringLiteral("u-cards"), QStringLiteral("Người mẫu"), QString());
+
+        QQmlApplicationEngine engine;
+        auto* window = openMainWindow(engine, QSize(1100, 900));
+        QVERIFY(window != nullptr);
+        for (const int mode : {int(ThemeManager::ZaloLight), int(ThemeManager::ZaloDark)}) {
+            themeMgr.setThemeMode(mode);
+            TestSupport::waitForUiSettled(window, 600);
+            window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/chat_cards_%1.png").arg(mode == ThemeManager::ZaloLight ? "light" : "dark"));
+        }
+
+        const auto rowOf = [window](int index) -> QQuickItem* {
+            auto* list = window->findChild<QQuickItem*>(QStringLiteral("messageList"));
+            for (QQuickItem* row : list->property("contentItem").value<QQuickItem*>()->childItems())
+                if (row->property("msgId").toString() == QString::number(99900 + index)) return row;
+            return nullptr;
+        };
+        const auto cardIn = [&rowOf](int index) { return rowOf(index)->property("bodyPart").value<QQuickItem*>()->childItems().value(0); };
+        const auto inside = [](QQuickItem* card, const char* name) {
+            QQuickItem* item = findVisible(card, QString::fromLatin1(name));
+            return item && QRectF(QPointF(), card->size()).contains(item->mapRectToItem(card, QRectF(QPointF(), item->size())));
+        };
+
+        QQuickItem* document = cardIn(0);
+        QVERIFY(document != nullptr);
+        QVERIFY(document->width() <= document->property("innerMax").toReal());
+        QVERIFY(document->height() > ScenePaint::dp(48));
+        QVERIFY(inside(document, "fileDownloadButton"));
+        QVERIFY(findVisible(document, QStringLiteral("filePlayButton")) == nullptr);
+        QVERIFY(findVisible(document, QStringLiteral("fileOpenButton")) == nullptr);
+        document->setProperty("saved", true);
+        QVERIFY(inside(document, "fileOpenButton") && inside(document, "fileRevealButton"));
+        QCOMPARE(findVisible(document, QStringLiteral("fileOpenButton"))->property("tooltip").toString(), QStringLiteral("Mở tệp"));
+        QQuickItem* clipCard = cardIn(1);
+        QVERIFY(clipCard->property("isVideo").toBool());
+        QVERIFY(inside(clipCard, "filePlayButton") && inside(clipCard, "fileDownloadButton"));
+
+        QQuickItem* voiceCard = cardIn(2);
+        QVERIFY(inside(voiceCard, "voicePlayButton") && inside(voiceCard, "voiceSeekBar"));
+        QVERIFY(findVisible(voiceCard, QStringLiteral("voiceSpeedChip")) == nullptr);
+        const qreal idleWidth = voiceCard->implicitWidth();
+        QSignalSpy rates(voiceCard, SIGNAL(rateRequested(qreal)));
+        voiceCard->setProperty("playing", true);
+        QQuickItem* speed = findVisible(voiceCard, QStringLiteral("voiceSpeedChip"));
+        QVERIFY(speed != nullptr && voiceCard->implicitWidth() > idleWidth);
+        QMetaObject::invokeMethod(speed, "click");
+        QCOMPARE(rates.count(), 1);
+        QCOMPARE(rates.first().at(0).toReal(), 1.5);
+        voiceCard->setProperty("playing", false);
+        QCOMPARE(voiceCard->implicitWidth(), idleWidth);
+
+        QQuickItem* contactCard = cardIn(5);
+        QCOMPARE(contactCard->property("phone").toString(), QStringLiteral("0900000000"));
+        QVERIFY(inside(contactCard, "contactCardMessageButton") && inside(contactCard, "contactCardProfileButton"));
+        QGuiApplication::clipboard()->clear();
+        const qreal side = ScenePaint::dp(14);
+        QTest::mouseClick(window, Qt::LeftButton, {}, contactCard->mapToScene(QPointF(contactCard->width() - side * 1.5, ScenePaint::dp(72) - ScenePaint::dp(12) - side / 2.0)).toPoint());
+        QCOMPARE(QGuiApplication::clipboard()->text(), QStringLiteral("0900000000"));
+
+        client.setAppLanguage(QStringLiteral("en"));
+        QCOMPARE(findVisible(contactCard, QStringLiteral("contactCardMessageButton"))->property("text").toString(), QStringLiteral("Message"));
+        QCOMPARE(findVisible(document, QStringLiteral("fileOpenButton"))->property("tooltip").toString(), QStringLiteral("Open file"));
     }
 
     void testDeleteForMeUndoAndRollback() {

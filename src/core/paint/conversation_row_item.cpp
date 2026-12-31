@@ -3,6 +3,8 @@
 #include "avatar_item.h"
 #include "badge_item.h"
 #include "scene_paint.h"
+#include "platform/language.h"
+#include "platform/text_utils.h"
 #include "platform/theme_manager.h"
 
 #include <QFontMetricsF>
@@ -21,6 +23,7 @@
 
 namespace Zalos::Core::Paint {
 
+using Platform::L;
 using Platform::ThemeManager;
 
 namespace {
@@ -32,6 +35,7 @@ constexpr int kLineSpacing = 4;
 constexpr int kLayerFadeMs = 130;
 constexpr int kBadgePopMs = 180;
 constexpr int kConversationSwipeMs = 160;
+constexpr double kRelativeSpanMs = 604800000.0;
 
 struct FillLayer {
     QSGOpacityNode* fade{nullptr};
@@ -52,9 +56,61 @@ ConversationRowItem::ConversationRowItem(QQuickItem* parent) : DrawnItem(parent)
     setAcceptHoverEvents(true);
     setAcceptedMouseButtons(Qt::LeftButton | Qt::RightButton);
     setCursor(Qt::PointingHandCursor);
+    followLanguage();
+}
+
+void ConversationRowItem::setNow(double now) {
+    if (m_now == now) return;
+    m_now = now;
+    if (m_initialNow - m_lastTs < kRelativeSpanMs) refresh();
+    emit nowChanged();
+}
+
+QString ConversationRowItem::subtitleNow() const {
+    if (m_hidden) return L("Trò chuyện ẩn", "Hidden conversation");
+    if (m_typing && !m_typingName.isEmpty()) return L("%1 đang soạn tin...", "%1 is typing...").arg(m_typingName);
+    if (m_typing) return L("Đang soạn tin...", "Typing...");
+    if (m_contentHidden && !m_hovered) return L("Nội dung đang được ẩn", "Content hidden");
+    if (!m_previewText.isEmpty()) return m_previewText;
+    if (m_group && m_memberCount > 0) return QString::number(m_memberCount) + L(" thành viên", " members");
+    if (!m_group && m_online) return L("Đang hoạt động", "Active now");
+    return L("Chưa có tin nhắn", "No messages yet");
+}
+
+QColor ConversationRowItem::subtitleInk() const {
+    const auto* theme = ThemeManager::s_instance;
+    if (!theme) return m_subtitleColor;
+    if (m_typing) return theme->accentColor();
+    if (!m_draft.isEmpty() && !m_current) return theme->badgeColor();
+    if (m_lastMessage.isEmpty() && m_online) return theme->successColor();
+    return m_unread > 0 ? theme->textColor() : theme->secondaryTextColor();
+}
+
+void ConversationRowItem::describe() {
+    const bool selected = m_selectionMode ? m_picked : m_current;
+    if (std::exchange(m_selected, selected) != selected) {
+        emit selectedChanged();
+        retargetLayers();
+    }
+    const QString title = !m_name.isEmpty() ? m_name
+                          : m_group         ? L("Nhóm chưa đặt tên", "Unnamed group")
+                                            : L("Người dùng Zalo", "Zalo user");
+    const bool ticks = m_initialNow - m_lastTs < kRelativeSpanMs;
+    const auto* text = Platform::TextUtils::s_instance;
+    const QString time = text ? text->relativeTime(m_lastTs, m_timestamp, ticks ? m_now : m_initialNow, Platform::Language::instance().english())
+                              : m_timestamp;
+    const QString subtitle = subtitleNow();
+    const QColor ink = subtitleInk();
+    if (m_title == title && m_timeText == time && m_subtitle == subtitle && m_subtitleColor == ink) return;
+    m_title = title;
+    m_timeText = time;
+    m_subtitle = subtitle;
+    m_subtitleColor = ink;
+    emit textsChanged();
 }
 
 void ConversationRowItem::measure() {
+    describe();
     m_avatar->setAvatarSize(m_shortWindow ? 40 : 48);
     m_avatar->setName(m_name);
     m_avatar->setIsGroup(m_group);
@@ -90,17 +146,11 @@ void ConversationRowItem::setUnreadCount(int count) {
     run(m_badgePop, 1.0, kBadgePopMs);
 }
 
-void ConversationRowItem::setSelected(bool selected) {
-    if (m_selected == selected) return;
-    m_selected = selected;
-    emit selectedChanged();
-    retargetLayers();
-}
-
 void ConversationRowItem::setHovered(bool hovered) {
     if (m_hovered == hovered) return;
     m_hovered = hovered;
     emit hoveredChanged();
+    if (m_contentHidden) refresh();
     retargetLayers();
 }
 

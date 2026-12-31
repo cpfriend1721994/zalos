@@ -28,19 +28,30 @@ class ConversationRowItem : public DrawnItem {
     Q_PROPERTY(QString tag READ tag WRITE setTag NOTIFY tagChanged FINAL)
     Q_PROPERTY(QString tagColor READ tagColor WRITE setTagColor NOTIFY tagColorChanged FINAL)
     Q_PROPERTY(QString labelStyle READ labelStyle WRITE setLabelStyle NOTIFY labelStyleChanged FINAL)
-    Q_PROPERTY(QString title READ title WRITE setTitle NOTIFY titleChanged FINAL)
-    Q_PROPERTY(QString subtitle READ subtitle WRITE setSubtitle NOTIFY subtitleChanged FINAL)
-    Q_PROPERTY(QColor subtitleColor READ subtitleColor WRITE setSubtitleColor NOTIFY subtitleColorChanged FINAL)
+    Q_PROPERTY(QString title READ title NOTIFY textsChanged FINAL)
+    Q_PROPERTY(QString subtitle READ subtitle NOTIFY textsChanged FINAL)
+    Q_PROPERTY(QColor subtitleColor READ subtitleColor NOTIFY textsChanged FINAL)
     Q_PROPERTY(bool isTyping READ isTyping WRITE setIsTyping NOTIFY isTypingChanged FINAL)
-    Q_PROPERTY(QString timeText READ timeText WRITE setTimeText NOTIFY timeTextChanged FINAL)
+    Q_PROPERTY(QString timeText READ timeText NOTIFY textsChanged FINAL)
     Q_PROPERTY(bool shortWindow READ shortWindow WRITE setShortWindow NOTIFY shortWindowChanged FINAL)
     Q_PROPERTY(bool selectionMode READ selectionMode WRITE setSelectionMode NOTIFY selectionModeChanged FINAL)
     Q_PROPERTY(bool picked READ picked WRITE setPicked NOTIFY pickedChanged FINAL)
-    Q_PROPERTY(bool selected READ selected WRITE setSelected NOTIFY selectedChanged FINAL)
+    Q_PROPERTY(bool selected READ selected NOTIFY selectedChanged FINAL)
     Q_PROPERTY(bool hovered READ hovered NOTIFY hoveredChanged FINAL)
     Q_PROPERTY(bool reusing READ reusing WRITE setReusing NOTIFY reusingChanged FINAL)
     Q_PROPERTY(qreal swipeX READ swipeX WRITE setSwipeX NOTIFY swipeXChanged FINAL)
     Q_PROPERTY(qreal swipeRevealWidth READ swipeRevealWidth WRITE setSwipeRevealWidth NOTIFY swipeRevealWidthChanged FINAL)
+    Q_PROPERTY(bool isCurrent READ isCurrent WRITE setIsCurrent NOTIFY isCurrentChanged FINAL)
+    Q_PROPERTY(bool isHidden READ isHidden WRITE setIsHidden NOTIFY isHiddenChanged FINAL)
+    Q_PROPERTY(bool contentHidden READ contentHidden WRITE setContentHidden NOTIFY contentHiddenChanged FINAL)
+    Q_PROPERTY(QString previewText READ previewText WRITE setPreviewText NOTIFY previewTextChanged FINAL)
+    Q_PROPERTY(QString typingName READ typingName WRITE setTypingName NOTIFY typingNameChanged FINAL)
+    Q_PROPERTY(QString draft READ draft WRITE setDraft NOTIFY draftChanged FINAL)
+    Q_PROPERTY(QString lastMessage READ lastMessage WRITE setLastMessage NOTIFY lastMessageChanged FINAL)
+    Q_PROPERTY(double lastTs READ lastTs WRITE setLastTs NOTIFY lastTsChanged FINAL)
+    Q_PROPERTY(QString timestamp READ timestamp WRITE setTimestamp NOTIFY timestampChanged FINAL)
+    Q_PROPERTY(double now READ now WRITE setNow NOTIFY nowChanged FINAL)
+    Q_PROPERTY(double initialNow READ initialNow WRITE setInitialNow NOTIFY initialNowChanged FINAL)
 
 public:
     struct Parts {
@@ -95,15 +106,33 @@ public:
     QString labelStyle() const { return m_labelStyle; }
     void setLabelStyle(const QString& style) { assign(m_labelStyle, style, &ConversationRowItem::labelStyleChanged); }
     QString title() const { return m_title; }
-    void setTitle(const QString& title) { assign(m_title, title, &ConversationRowItem::titleChanged); }
     QString subtitle() const { return m_subtitle; }
-    void setSubtitle(const QString& subtitle) { assign(m_subtitle, subtitle, &ConversationRowItem::subtitleChanged); }
     QColor subtitleColor() const { return m_subtitleColor; }
-    void setSubtitleColor(const QColor& color) { assign(m_subtitleColor, color, &ConversationRowItem::subtitleColorChanged); }
     bool isTyping() const { return m_typing; }
     void setIsTyping(bool typing) { assign(m_typing, typing, &ConversationRowItem::isTypingChanged); }
     QString timeText() const { return m_timeText; }
-    void setTimeText(const QString& text) { assign(m_timeText, text, &ConversationRowItem::timeTextChanged); }
+    bool isCurrent() const { return m_current; }
+    void setIsCurrent(bool value) { assign(m_current, value, &ConversationRowItem::isCurrentChanged); }
+    bool isHidden() const { return m_hidden; }
+    void setIsHidden(bool value) { assign(m_hidden, value, &ConversationRowItem::isHiddenChanged); }
+    bool contentHidden() const { return m_contentHidden; }
+    void setContentHidden(bool value) { assign(m_contentHidden, value, &ConversationRowItem::contentHiddenChanged); }
+    QString previewText() const { return m_previewText; }
+    void setPreviewText(const QString& value) { assign(m_previewText, value, &ConversationRowItem::previewTextChanged); }
+    QString typingName() const { return m_typingName; }
+    void setTypingName(const QString& value) { assign(m_typingName, value, &ConversationRowItem::typingNameChanged); }
+    QString draft() const { return m_draft; }
+    void setDraft(const QString& value) { assign(m_draft, value, &ConversationRowItem::draftChanged); }
+    QString lastMessage() const { return m_lastMessage; }
+    void setLastMessage(const QString& value) { assign(m_lastMessage, value, &ConversationRowItem::lastMessageChanged); }
+    double lastTs() const { return m_lastTs; }
+    void setLastTs(double value) { assign(m_lastTs, value, &ConversationRowItem::lastTsChanged); }
+    QString timestamp() const { return m_timestamp; }
+    void setTimestamp(const QString& value) { assign(m_timestamp, value, &ConversationRowItem::timestampChanged); }
+    double now() const { return m_now; }
+    void setNow(double now);
+    double initialNow() const { return m_initialNow; }
+    void setInitialNow(double value) { assign(m_initialNow, value, &ConversationRowItem::initialNowChanged); }
     bool shortWindow() const { return m_shortWindow; }
     void setShortWindow(bool shortWindow) { assign(m_shortWindow, shortWindow, &ConversationRowItem::shortWindowChanged); }
     bool selectionMode() const { return m_selectionMode; }
@@ -111,7 +140,6 @@ public:
     bool picked() const { return m_picked; }
     void setPicked(bool picked) { assign(m_picked, picked, &ConversationRowItem::pickedChanged); }
     bool selected() const { return m_selected; }
-    void setSelected(bool selected);
     bool hovered() const { return m_hovered; }
     bool reusing() const { return m_reusing; }
     void setReusing(bool reusing);
@@ -136,11 +164,19 @@ signals:
     void tagChanged();
     void tagColorChanged();
     void labelStyleChanged();
-    void titleChanged();
-    void subtitleChanged();
-    void subtitleColorChanged();
+    void textsChanged();
     void isTypingChanged();
-    void timeTextChanged();
+    void isCurrentChanged();
+    void isHiddenChanged();
+    void contentHiddenChanged();
+    void previewTextChanged();
+    void typingNameChanged();
+    void draftChanged();
+    void lastMessageChanged();
+    void lastTsChanged();
+    void timestampChanged();
+    void nowChanged();
+    void initialNowChanged();
     void shortWindowChanged();
     void selectionModeChanged();
     void pickedChanged();
@@ -170,6 +206,9 @@ protected:
 private:
     enum Layer : quint8 { PinnedLayer, HoverLayer, SelectedLayer, LayerCount };
 
+    void describe();
+    QString subtitleNow() const;
+    QColor subtitleInk() const;
     void placeAvatar();
     void setHovered(bool hovered);
     void applySwipe(qreal x);
@@ -193,6 +232,17 @@ private:
     QString m_title;
     QString m_subtitle;
     QString m_timeText;
+    bool m_current{false};
+    bool m_hidden{false};
+    bool m_contentHidden{false};
+    QString m_previewText;
+    QString m_typingName;
+    QString m_draft;
+    QString m_lastMessage;
+    double m_lastTs{0.0};
+    QString m_timestamp;
+    double m_now{0.0};
+    double m_initialNow{0.0};
     QVariantList m_memberAvatars;
     QColor m_subtitleColor;
     qreal m_swipeX{0.0};
