@@ -1119,6 +1119,18 @@ private slots:
         store.applyCategoryForTesting(9, QJsonArray{QJsonObject{
             {"id", 901}, {"cateId", 9}, {"type", 1}, {"stickerUrl", "http://example.com/901.png"}}});
         QCOMPARE(catsSpy.count(), 0);
+
+        store.reset();
+        store.loadHelloStickers();
+        store.reset();
+        QSignalSpy helloSpy(&store, &StickerStore::helloStickersChanged);
+        QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/message/sticker/suggestion")), 2, 3000);
+        QTest::qWait(100);
+        QCOMPARE(helloSpy.count(), 0);
+        QVERIFY(store.helloStickers().isEmpty());
+        store.loadHelloStickers();
+        QTRY_COMPARE_WITH_TIMEOUT(store.helloStickers().size(), 1, 3000);
+        QCOMPARE(helloSpy.count(), 1);
         QSettings().remove("stickers/recent/u-sticker-backfill");
     }
 

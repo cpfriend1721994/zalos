@@ -216,7 +216,6 @@ private:
     bool m_catalogRegistered{false};
     bool m_catalogRegisterTried{false};
     bool m_catalogBusyRetried{false};
-    quint64 m_generation{0};
     int m_pkgId{0};
     QStringList m_formPhotos;
     QString m_formProductId;

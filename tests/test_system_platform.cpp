@@ -3479,6 +3479,17 @@ private slots:
         QVERIFY(business->catalogUnavailable());
         QCOMPARE(business->catalogCount(), 0);
         QCOMPARE(posts.size(), 0);
+
+        business->loadAutoReplies();
+        business->reset();
+        QSignalSpy changes(business, &Zalos::Core::Network::BusinessTools::dataChanged);
+        QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/autoreply/list")), 1, 4000);
+        QTest::qWait(100);
+        QCOMPARE(changes.count(), 0);
+        business->loadAutoReplies();
+        QVERIFY(business->loading());
+        QTRY_VERIFY_WITH_TIMEOUT(!business->loading(), 4000);
+        QCOMPARE(changes.count(), 2);
     }
 
     void testBusinessCatalogLimitsPhotoAndShare() {

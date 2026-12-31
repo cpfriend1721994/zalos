@@ -314,11 +314,8 @@ void BusinessTools::resolveProductPhotos(const QStringList& photos,
                                          std::function<void(bool, const QStringList&, const QString&, int)> done) {
     auto resolved = std::make_shared<QStringList>();
     auto step = std::make_shared<std::function<void(int)>>();
-    QPointer<BusinessTools> self(this);
-    const quint64 sessionGen = m_generation;
     const std::weak_ptr<std::function<void(int)>> weakStep = step;
-    *step = [self, sessionGen, photos, resolved, weakStep, done](int index) {
-        if (!self || self->m_generation != sessionGen) return;
+    *step = whileCurrent([this, photos, resolved, weakStep, done](int index) {
         const auto keep = weakStep.lock();
         if (!keep) return;
         if (index >= photos.size()) {
@@ -331,14 +328,14 @@ void BusinessTools::resolveProductPhotos(const QStringList& photos,
             (*keep)(index + 1);
             return;
         }
-        ZaloSession* s = self->session();
+        ZaloSession* s = session();
         if (!s) {
             done(false, {}, QStringLiteral("not_logged_in"), -1);
             return;
         }
-        s->uploadProductPhoto(url.toLocalFile(), [keep, resolved, index, done](bool ok, const QJsonValue& data, const QString& err, int code) {
+        s->uploadProductPhoto(url.toLocalFile(), [keep, resolved, index, done](bool ok, const QJsonValue& data, const QString& error, int code) {
             if (!ok) {
-                done(false, {}, err, code);
+                done(false, {}, error, code);
                 return;
             }
             const QJsonObject res = data.toObject();
@@ -346,7 +343,7 @@ void BusinessTools::resolveProductPhotos(const QStringList& photos,
             resolved->append(normal.isEmpty() ? res.value(QLatin1String("hdUrl")).toString() : normal);
             (*keep)(index + 1);
         });
-    };
+    });
     (*step)(0);
 }
 
@@ -410,7 +407,7 @@ void BusinessTools::retranslate() {
 }
 
 void BusinessTools::reset() {
-    ++m_generation;
+    dropPendingReplies();
     ++m_catalogLoadGen;
     m_loading = false;
     m_profileData.clear();
@@ -435,21 +432,18 @@ void BusinessTools::loadProfile() {
     if (!session() || myUid().isEmpty()) return;
     m_loading = true;
     emit dataChanged();
-    QPointer<BusinessTools> self(this);
-    const quint64 sessionGen = m_generation;
-    session()->fetchBizAccount(myUid(), [self, sessionGen](bool ok, const QJsonValue& data, const QString& err, int code) {
-        if (!self || self->m_generation != sessionGen) return;
-        self->m_loading = false;
+    session()->fetchBizAccount(myUid(), whileCurrent([this](bool ok, const QJsonValue& data, const QString& error, int code) {
+        m_loading = false;
         if (!ok) {
-            if (code != 0) self->notice(self->err(err, code));
-            emit self->dataChanged();
+            if (code != 0) notice(err(error, code));
+            emit dataChanged();
             return;
         }
         const QJsonObject obj = data.toObject();
         const QJsonObject biz = obj.value(QLatin1String("biz")).toObject();
         const QJsonObject startPage = obj.value(QLatin1String("setting_start_page")).toObject();
         const int pkgId = obj.value(QLatin1String("pkgId")).toVariant().toInt();
-        self->m_profileData = QVariantMap{
+        m_profileData = QVariantMap{
             {"pkgId", pkgId},
             {"cate", biz.value(QLatin1String("cate")).toVariant().toInt()},
             {"addr", biz.value(QLatin1String("addr")).toString()},
@@ -458,11 +452,11 @@ void BusinessTools::loadProfile() {
             {"desc", biz.value(QLatin1String("desc")).toString()},
             {"ctaCatalog", startPage.value(QLatin1String("cta_catalog")).toString()}
         };
-        self->m_profileView->apply(self->m_profileData, self->english());
-        if (pkgId > 0 && !self->m_hasPackage) self->m_hasPackage = true;
-        emit self->packageChanged();
-        emit self->dataChanged();
-    });
+        m_profileView->apply(m_profileData, english());
+        if (pkgId > 0 && !m_hasPackage) m_hasPackage = true;
+        emit packageChanged();
+        emit dataChanged();
+    }));
 }
 
 void BusinessTools::loadCatalogs() {
@@ -501,58 +495,55 @@ void BusinessTools::failCatalogLoad(const QString& message) {
 void BusinessTools::registerCatalogThenLoad(quint64 gen) {
     if (!session()) return;
     m_catalogRegisterTried = true;
-    QPointer<BusinessTools> self(this);
-    const quint64 sessionGen = m_generation;
-    session()->registerCatalog(true, [self, sessionGen, gen](bool ok, const QJsonValue&, const QString& err, int code) {
-        if (!self || gen != self->m_catalogLoadGen || self->m_generation != sessionGen) return;
+    session()->registerCatalog(true, whileCurrent([this, gen](bool ok, const QJsonValue&, const QString& error, int code) {
+        if (gen != m_catalogLoadGen) return;
         if (!ok) {
             if (code == kCatalogRegisterUnavailableErr) {
-                self->failCatalogLoad(self->t("Tính năng hiện đang không khả dụng, vui lòng thử lại sau.",
+                failCatalogLoad(t("Tính năng hiện đang không khả dụng, vui lòng thử lại sau.",
                                                "This feature is not available right now, please retry later."));
             } else {
-                self->failCatalogLoad(self->err(err, code));
+                failCatalogLoad(err(error, code));
             }
             return;
         }
-        self->m_catalogRegistered = true;
-        self->fetchCatalogPage(0, {}, gen);
-    });
+        m_catalogRegistered = true;
+        fetchCatalogPage(0, {}, gen);
+    }));
 }
 
 void BusinessTools::fetchCatalogPage(int page, QVariantList collected, quint64 gen) {
     if (!session()) return;
-    QPointer<BusinessTools> self(this);
-    const quint64 sessionGen = m_generation;
     session()->fetchCatalogList(page, kCatalogPageLimit,
-        [self, sessionGen, page, collected, gen](bool ok, const QJsonValue& data, const QString& err, int code) mutable {
-        if (!self || gen != self->m_catalogLoadGen || self->m_generation != sessionGen) return;
+        whileCurrent([this, page, collected, gen](bool ok, const QJsonValue& data, const QString& error, int code) {
+        if (gen != m_catalogLoadGen) return;
         if (!ok) {
             if (page > 0 && !collected.isEmpty()) {
-                self->applyCatalogs(collected);
+                applyCatalogs(collected);
                 return;
             }
-            if (code == kCatalogNotRegisteredErr && !self->m_catalogRegisterTried) {
-                self->registerCatalogThenLoad(gen);
+            if (code == kCatalogNotRegisteredErr && !m_catalogRegisterTried) {
+                registerCatalogThenLoad(gen);
                 return;
             }
-            if (code == kCatalogBusyErr && !self->m_catalogBusyRetried) {
-                self->m_catalogBusyRetried = true;
-                self->fetchCatalogPage(0, {}, gen);
+            if (code == kCatalogBusyErr && !m_catalogBusyRetried) {
+                m_catalogBusyRetried = true;
+                fetchCatalogPage(0, {}, gen);
                 return;
             }
-            self->failCatalogLoad(self->err(err, code));
+            failCatalogLoad(err(error, code));
             return;
         }
         const QJsonObject obj = data.toObject();
         QSet<QString> seen;
-        for (const QVariant& c : std::as_const(collected)) seen.insert(c.toMap().value(QStringLiteral("id")).toString());
+        QVariantList merged = collected;
+        for (const QVariant& c : std::as_const(merged)) seen.insert(c.toMap().value(QStringLiteral("id")).toString());
         const QJsonArray items = obj.value(QLatin1String("items")).toArray();
         for (const QJsonValue& v : items) {
             const QJsonObject c = v.toObject();
             const QString id = idOf(c.value(QLatin1String("id")));
             if (id.isEmpty() || seen.contains(id)) continue;
             seen.insert(id);
-            collected.append(QVariantMap{
+            merged.append(QVariantMap{
                 {"id", id},
                 {"name", c.value(QLatin1String("name")).toString()},
                 {"isDefault", c.value(QLatin1String("isDefault")).toBool()},
@@ -562,11 +553,11 @@ void BusinessTools::fetchCatalogPage(int page, QVariantList collected, quint64 g
         }
         const bool hasMore = obj.value(QLatin1String("has_more")).toVariant().toInt() != 0;
         if (hasMore && !items.isEmpty() && page + 1 < kMaxCatalogPages) {
-            self->fetchCatalogPage(page + 1, std::move(collected), gen);
+            fetchCatalogPage(page + 1, std::move(merged), gen);
             return;
         }
-        self->applyCatalogs(collected);
-    });
+        applyCatalogs(merged);
+    }));
 }
 
 void BusinessTools::applyCatalogs(const QVariantList& cats) {
@@ -614,21 +605,20 @@ void BusinessTools::selectCatalog(const QString& catalogId) {
 void BusinessTools::fetchProductPage(const QString& catalogId, int page, const QString& lastProductId,
                                      QVariantList collected) {
     if (!session()) return;
-    QPointer<BusinessTools> self(this);
-    const quint64 sessionGen = m_generation;
     session()->fetchProductCatalogList(catalogId, page, kProductPageLimit, lastProductId,
-        [self, sessionGen, catalogId, page, collected](bool ok, const QJsonValue& data, const QString& err, int code) mutable {
-        if (!self || self->m_generation != sessionGen || self->m_selectedCatalogId != catalogId) return;
+        whileCurrent([this, catalogId, page, collected](bool ok, const QJsonValue& data, const QString& error, int code) {
+        if (m_selectedCatalogId != catalogId) return;
         if (!ok) {
-            self->m_loading = false;
-            if (page > 0) self->applyProducts(collected, catalogId);
-            else self->notice(self->err(err, code));
-            emit self->dataChanged();
+            m_loading = false;
+            if (page > 0) applyProducts(collected, catalogId);
+            else notice(err(error, code));
+            emit dataChanged();
             return;
         }
         const QJsonObject obj = data.toObject();
         QSet<QString> seen;
-        for (const QVariant& p : std::as_const(collected)) seen.insert(p.toMap().value(QStringLiteral("productId")).toString());
+        QVariantList merged = collected;
+        for (const QVariant& p : std::as_const(merged)) seen.insert(p.toMap().value(QStringLiteral("productId")).toString());
         const QJsonArray items = obj.value(QLatin1String("items")).toArray();
         QString firstId;
         for (const QJsonValue& v : items) {
@@ -645,7 +635,7 @@ void BusinessTools::fetchProductPage(const QString& catalogId, int page, const Q
             }
             const QString currency = p.value(QLatin1String("currency_unit")).toString(QStringLiteral("₫"));
             const QString price = p.value(QLatin1String("price")).toVariant().toString();
-            collected.append(QVariantMap{
+            merged.append(QVariantMap{
                 {"productId", pid},
                 {"catalogId", idOf(p.value(QLatin1String("catalog_id")))},
                 {"name", p.value(QLatin1String("product_name")).toString()},
@@ -659,13 +649,13 @@ void BusinessTools::fetchProductPage(const QString& catalogId, int page, const Q
         }
         const bool hasMore = obj.value(QLatin1String("has_more")).toVariant().toInt() != 0;
         if (hasMore && !firstId.isEmpty() && page + 1 < kMaxCatalogPages) {
-            self->fetchProductPage(catalogId, page + 1, firstId, std::move(collected));
+            fetchProductPage(catalogId, page + 1, firstId, std::move(merged));
             return;
         }
-        self->m_loading = false;
-        self->applyProducts(collected, catalogId);
-        emit self->dataChanged();
-    });
+        m_loading = false;
+        applyProducts(merged, catalogId);
+        emit dataChanged();
+    }));
 }
 
 void BusinessTools::createCatalog(const QString& name) {
@@ -695,43 +685,38 @@ void BusinessTools::deleteCatalog(const QString& catalogId) {
 }
 
 BusinessTools::ApiReply BusinessTools::onSuccess(std::function<void(const QJsonValue&)> done) {
-    return [self = QPointer<BusinessTools>(this), sessionGen = m_generation, done = std::move(done)](
+    return whileCurrent([this, done = std::move(done)](
                bool ok, const QJsonValue& data, const QString& error, int code) {
-        if (!self || self->m_generation != sessionGen) return;
         if (!ok) {
-            self->notice(self->err(error, code));
+            notice(err(error, code));
             return;
         }
         done(data);
-    };
+    });
 }
 
 void BusinessTools::saveProduct(const QString& catalogId, const QStringList& photos, const QString& savedVi,
                                 const QString& savedEn, ProductSave save) {
     clearProductForm();
     setSavingProduct(true);
-    QPointer<BusinessTools> self(this);
-    const quint64 sessionGen = m_generation;
-    resolveProductPhotos(photos, [self, sessionGen, catalogId, savedVi, savedEn, save = std::move(save)](
-                                     bool ok, const QStringList& urls, const QString& err, int code) {
-        if (!self || self->m_generation != sessionGen) return;
-        if (!ok || !self->session()) {
-            self->setSavingProduct(false);
-            self->notice(self->err(err, code));
+    resolveProductPhotos(photos, whileCurrent([this, catalogId, savedVi, savedEn, save = std::move(save)](
+                                     bool ok, const QStringList& urls, const QString& error, int code) {
+        if (!ok || !session()) {
+            setSavingProduct(false);
+            notice(err(error, code));
             return;
         }
-        save(self->session(), urls,
-             [self, sessionGen, catalogId, savedVi, savedEn](bool saved, const QJsonValue&, const QString& saveErr, int saveCode) {
-                 if (!self || self->m_generation != sessionGen) return;
-                 self->setSavingProduct(false);
+        save(session(), urls,
+             whileCurrent([this, catalogId, savedVi, savedEn](bool saved, const QJsonValue&, const QString& saveErr, int saveCode) {
+                 setSavingProduct(false);
                  if (!saved) {
-                     self->notice(self->err(saveErr, saveCode));
+                     notice(err(saveErr, saveCode));
                      return;
                  }
-                 self->notice(self->t(savedVi, savedEn));
-                 self->selectCatalog(catalogId);
-             });
-    });
+                 notice(t(savedVi, savedEn));
+                 selectCatalog(catalogId);
+             }));
+    }));
 }
 
 bool BusinessTools::createProduct(const QString& catalogId, const QString& name,
@@ -809,14 +794,11 @@ void BusinessTools::loadAutoReplies() {
     if (!session()) return;
     m_loading = true;
     emit dataChanged();
-    QPointer<BusinessTools> self(this);
-    const quint64 sessionGen = m_generation;
-    session()->fetchAutoReplyList(language(), [self, sessionGen](bool ok, const QJsonValue& data, const QString& err, int code) {
-        if (!self || self->m_generation != sessionGen) return;
-        self->m_loading = false;
+    session()->fetchAutoReplyList(language(), whileCurrent([this](bool ok, const QJsonValue& data, const QString& error, int code) {
+        m_loading = false;
         if (!ok) {
-            self->notice(self->err(err, code));
-            emit self->dataChanged();
+            notice(err(error, code));
+            emit dataChanged();
             return;
         }
         QVariantList rules;
@@ -833,9 +815,9 @@ void BusinessTools::loadAutoReplies() {
                 {"uids", r.value(QLatin1String("uids")).toVariant().toStringList()}
             });
         }
-        self->applyAutoReplies(rules);
-        emit self->dataChanged();
-    });
+        applyAutoReplies(rules);
+        emit dataChanged();
+    }));
 }
 
 void BusinessTools::applyAutoReplies(const QVariantList& rules) {
