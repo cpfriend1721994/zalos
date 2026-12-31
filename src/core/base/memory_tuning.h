@@ -5,6 +5,7 @@
 namespace Zalos::Core {
 
 void configureAllocator();
+void configureThreadPool();
 QString allocatorReport();
 QString allocatorUsage();
 void configureJsHeapLimit();

@@ -595,7 +595,7 @@ private slots:
                 m.cliMsgId = m.id;
                 m.ts = t0 - qint64(1000 - i) * 60000;
                 m.timeStr = QStringLiteral("10:00");
-                m.messageType = QStringLiteral("text");
+                m.setMessageType(MessageType::Text);
                 m.text = QStringLiteral("Fixture line ").repeated(1 + (i * 7) % 23);
                 m.isMine = i % 3 == 0;
                 m.senderId = m.isMine ? owner : peer;
@@ -707,26 +707,26 @@ private slots:
         emit client.calls()->groupCallStarted(QStringLiteral("g-row"), true);
         MessageItem row = lastRow();
         QVERIFY(row.id.startsWith(QLatin1String("gcall-start-")));
-        QCOMPARE(row.messageType, QStringLiteral("call"));
+        QCOMPARE(row.messageType(), QStringLiteral("call"));
         QCOMPARE(row.senderId, QStringLiteral("u-row-me"));
         QVERIFY(row.isMine);
         QCOMPARE(row.text, client.appLanguage() == QLatin1String("en") ? QStringLiteral("Outgoing group call") : QStringLiteral("Cuộc gọi nhóm đi"));
-        QCOMPARE(row.extra, (QVariantMap{{"video", true}, {"missed", false}, {"outgoing", true}, {"seconds", 0}, {"duration", QString()}, {"group", true}}));
+        QCOMPARE(row.extra(), (QVariantMap{{"video", true}, {"missed", false}, {"outgoing", true}, {"seconds", 0}, {"duration", QString()}, {"group", true}}));
         QVERIFY(preview(QStringLiteral("g-row")).contains(row.text));
 
         emit client.calls()->groupCallIncoming(QStringLiteral("g-row"), QStringLiteral("77"), QString());
         row = lastRow();
         QCOMPARE(row.id, QStringLiteral("gcall-in-77"));
         QVERIFY(!row.isMine);
-        QCOMPARE(row.extra.value("outgoing").toBool(), false);
-        QCOMPARE(row.extra.value("group").toBool(), true);
+        QCOMPARE(row.extra().value("outgoing").toBool(), false);
+        QCOMPARE(row.extra().value("group").toBool(), true);
 
         emit client.calls()->callFinished(QStringLiteral("g-row"), true, 5, false, true);
         row = lastRow();
         QVERIFY(row.id.startsWith(QLatin1String("gcall-")));
-        QCOMPARE(row.messageType, QStringLiteral("system"));
+        QCOMPARE(row.messageType(), QStringLiteral("system"));
         QCOMPARE(row.senderId, QStringLiteral("system"));
-        QVERIFY(row.extra.isEmpty());
+        QVERIFY(row.extra().isEmpty());
 
         client.selectConversation(QStringLiteral("u-row-peer"), QStringLiteral("Fixture Peer"), QString());
         QStringList texts;
@@ -736,13 +736,13 @@ private slots:
                     emit client.calls()->callFinished(QStringLiteral("u-row-peer"), outgoing, seconds, video, false);
                     row = lastRow();
                     QVERIFY(row.id.startsWith(QLatin1String("local-call-")));
-                    QCOMPARE(row.messageType, QStringLiteral("call"));
+                    QCOMPARE(row.messageType(), QStringLiteral("call"));
                     QCOMPARE(row.isMine, outgoing);
                     QCOMPARE(row.senderId, outgoing ? QStringLiteral("u-row-me") : QStringLiteral("u-row-peer"));
-                    QCOMPARE(row.extra.value("missed").toBool(), seconds == 0);
-                    QCOMPARE(row.extra.value("video").toBool(), video);
-                    QCOMPARE(row.extra.value("group").toBool(), false);
-                    QCOMPARE(row.extra.value("duration").toString().isEmpty(), seconds == 0);
+                    QCOMPARE(row.extra().value("missed").toBool(), seconds == 0);
+                    QCOMPARE(row.extra().value("video").toBool(), video);
+                    QCOMPARE(row.extra().value("group").toBool(), false);
+                    QCOMPARE(row.extra().value("duration").toString().isEmpty(), seconds == 0);
                     texts << row.text;
                     QTest::qWait(2);
                 }
@@ -1340,11 +1340,12 @@ private slots:
         client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
         MessageItem peer;
         peer.id = QStringLiteral("m-peer-file");
-        peer.messageType = QStringLiteral("file");
+        peer.setMessageType(MessageType::File);
         peer.senderId = QStringLiteral("u-peer");
         peer.text = QStringLiteral("fixture.pdf");
-        peer.mediaUrl = QUrl::fromLocalFile(secretPath).toString();
-        peer.href = peer.mediaUrl;
+        const QString secretUrl = QUrl::fromLocalFile(secretPath).toString();
+        peer.setMediaUrl(secretUrl);
+        peer.setHref(secretUrl);
         peer.ts = 1700000000000LL;
         client.messageModel()->mergeMessages(QStringLiteral("u-peer"), {peer});
         client.forwardMessage(QStringLiteral("u-target"), QStringLiteral("m-peer-file"));
@@ -1420,7 +1421,7 @@ private slots:
         QCOMPARE(client.ui()->showForwardModal(), false);
         MessageItem source;
         source.id = "fwd-src-1";
-        source.messageType = "text";
+        source.setMessageType(MessageType::Text);
         source.text = "Tin nhắn gốc";
         source.ts = QDateTime::currentMSecsSinceEpoch();
         client.messageModel()->mergeMessages("conv-1", {source});
@@ -1524,13 +1525,13 @@ private slots:
             localOutgoing.cliMsgId = QStringLiteral("99001");
             localOutgoing.ts = QDateTime::currentMSecsSinceEpoch() + 2;
             localOutgoing.isMine = true;
-            localOutgoing.messageType = QStringLiteral("bankcard");
+            localOutgoing.setMessageType(MessageType::Bankcard);
             localOutgoing.text = QStringLiteral("Vietcombank · 5566778899");
-            localOutgoing.extra = {{"binBank", 970436},
+            localOutgoing.setExtra({{"binBank", 970436},
                                    {"bankName", QStringLiteral("Vietcombank")},
                                    {"accountNumber", QStringLiteral("5566778899")},
                                    {"accountHolder", QStringLiteral("LE VAN D")},
-                                   {"desc", QStringLiteral("LE VAN D")}};
+                                   {"desc", QStringLiteral("LE VAN D")}});
             client.messageModel()->mergeMessages(QStringLiteral("u-bank-peer"), {localOutgoing});
 
             const QJsonObject echoRaw{
@@ -1547,7 +1548,7 @@ private slots:
             };
             emit client.apiClient()->session()->messagesReceived(QJsonArray{echoRaw}, false, false);
             const auto confirmed = client.messageModel()->message(QStringLiteral("u-bank-peer"), QStringLiteral("77003"));
-            QCOMPARE(confirmed.extra.value(QStringLiteral("accountHolder")).toString(), QStringLiteral("LE VAN D"));
+            QCOMPARE(confirmed.extra().value(QStringLiteral("accountHolder")).toString(), QStringLiteral("LE VAN D"));
 
             QHash<QString, QJsonObject> reloadedRaws;
             const auto reloaded = client.offlineStore()->loadMessages(QStringLiteral("u-bank-peer"), &reloadedRaws, 50);
@@ -1582,7 +1583,7 @@ private slots:
             };
             emit client.apiClient()->session()->messagesReceived(QJsonArray{noHolderRaw}, false, false);
             QCOMPARE(client.messageModel()->message(QStringLiteral("u-bank-peer"), QStringLiteral("77004"))
-                         .extra.value(QStringLiteral("accountHolder")).toString(), QString());
+                         .extra().value(QStringLiteral("accountHolder")).toString(), QString());
 
             client.bankAccounts()->setAccountsForTesting({QVariantMap{
                 {QStringLiteral("accountId"), 11},
@@ -1593,7 +1594,7 @@ private slots:
                 {QStringLiteral("isDefault"), true}
             }});
             const auto backfilled = client.messageModel()->message(QStringLiteral("u-bank-peer"), QStringLiteral("77004"));
-            QCOMPARE(backfilled.extra.value(QStringLiteral("accountHolder")).toString(), QStringLiteral("PHAM VAN E"));
+            QCOMPARE(backfilled.extra().value(QStringLiteral("accountHolder")).toString(), QStringLiteral("PHAM VAN E"));
 
             QHash<QString, QJsonObject> backfilledRaws;
             client.offlineStore()->loadMessages(QStringLiteral("u-bank-peer"), &backfilledRaws, 50);

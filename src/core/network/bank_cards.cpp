@@ -30,9 +30,10 @@ QString bankCardText(const QString& bankName, const QString& accountNumber) {
 }
 
 BankCardFields bankCardOf(const Models::MessageItem& item) {
-    return {item.extra.value(QStringLiteral("binBank")).toInt(), item.extra.value(QStringLiteral("bankName")).toString(),
-            item.extra.value(QStringLiteral("accountNumber")).toString(),
-            item.extra.value(QStringLiteral("accountHolder")).toString()};
+    const QVariantMap& ex = item.extra();
+    return {ex.value(QStringLiteral("binBank")).toInt(), ex.value(QStringLiteral("bankName")).toString(),
+            ex.value(QStringLiteral("accountNumber")).toString(),
+            ex.value(QStringLiteral("accountHolder")).toString()};
 }
 
 }
@@ -69,8 +70,8 @@ bool BankCards::fillHolder(Models::MessageItem* item) const {
     if (!card.accountHolder.isEmpty()) return false;
     const QString holder = m_accounts->holderOf(card.binBank, card.accountNumber);
     if (holder.isEmpty()) return false;
-    item->extra.insert(QStringLiteral("accountHolder"), holder);
-    item->extra.insert(QStringLiteral("desc"), holder);
+    item->insertExtra(QStringLiteral("accountHolder"), holder);
+    item->insertExtra(QStringLiteral("desc"), holder);
     return true;
 }
 
@@ -81,13 +82,13 @@ void BankCards::sendBankCard(int binBank, const QString& numAccBank, const QStri
     if (!s || convId.isEmpty() || binBank <= 0 || accountNumber.isEmpty()) return;
     const BankCardFields card{binBank, m_directory->shortName(binBank), accountNumber, nameAccBank.trimmed().toUpper()};
     Models::MessageItem local = m_hooks.newOutgoing(convId);
-    local.messageType = QStringLiteral("bankcard");
+    local.setMessageType(Models::MessageType::Bankcard);
     local.text = bankCardText(card.bankName, card.accountNumber);
-    local.extra = {{"binBank", card.binBank},
+    local.setExtra({{"binBank", card.binBank},
                    {"bankName", card.bankName},
                    {"accountNumber", card.accountNumber},
                    {"accountHolder", card.accountHolder},
-                   {"desc", card.accountHolder}};
+                   {"desc", card.accountHolder}});
     m_messages->mergeMessages(convId, {local});
     m_conversations->recordMessage(convId, local.text, QString(), local.ts, false);
     s->sendBankCard(convId, m_hooks.isGroup(convId), binBank, accountNumber, nameAccBank.trimmed(),
@@ -112,7 +113,7 @@ void BankCards::backfillHolders() {
     for (const QString& convId : m_hooks.openThreads()) {
         for (Models::MessageItem& item : m_messages->bankCardMessages(convId)) {
             if (!fillHolder(&item)) continue;
-            m_messages->setMessageExtra(convId, item.id, QString(), item.extra);
+            m_messages->setMessageExtra(convId, item.id, QString(), item.extra());
             if (!batchStarted && m_hooks.cacheUsable()) batchStarted = m_store->beginBatch();
             save(convId, m_messages->message(convId, item.id), m_hooks.rawMessage(item.id), bankCardOf(item));
         }
@@ -127,7 +128,7 @@ void BankCards::restoreHolder(const QString& convId, Models::MessageItem* row, c
 void BankCards::keepMerged(const QString& convId, Models::MessageItem* item, QJsonObject* raw) {
     Models::MessageItem merged = m_messages->message(convId, item->id);
     if (merged.id.isEmpty()) return;
-    if (fillHolder(&merged)) m_messages->setMessageExtra(convId, merged.id, QString(), merged.extra);
+    if (fillHolder(&merged)) m_messages->setMessageExtra(convId, merged.id, QString(), merged.extra());
     const BankCardFields card = bankCardOf(merged);
     if (card.accountHolder.isEmpty() && card.accountNumber.isEmpty()) return;
     *raw = remember(convId, merged, *raw, card);
@@ -137,7 +138,7 @@ void BankCards::keepMerged(const QString& convId, Models::MessageItem* item, QJs
 void BankCards::resolve(const QString& convId, const Models::MessageItem& item) {
     const BankCardFields card = bankCardOf(item);
     if (!card.accountNumber.isEmpty() && !card.accountHolder.isEmpty()) return;
-    const QString dataUrl = item.extra.value(QStringLiteral("dataUrl")).toString();
+    const QString dataUrl = item.extra().value(QStringLiteral("dataUrl")).toString();
     if (!session() || convId.isEmpty() || item.id.isEmpty() || dataUrl.isEmpty()) return;
     const QString key = convId + QLatin1Char(':') + item.id;
     if (m_resolved.contains(key) || m_fetching.contains(key)) return;

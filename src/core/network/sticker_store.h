@@ -64,6 +64,7 @@ public:
     void remember(const QVariantMap& info);
     void setCacheFile(const QString& path);
     void releaseInfo();
+    Q_INVOKABLE void trimMemory();
     int residentInfoCount() const { return int(m_info.size()); }
 
     Q_INVOKABLE void load();
@@ -86,6 +87,7 @@ public:
     void applyPersonalForTesting(const QJsonObject& data) { applyPersonal(data); }
     void applyCatalogForTesting(const QJsonArray& cates) { applyCatalog(cates); }
     void applyCategoryForTesting(int cateId, const QJsonValue& data) { applyCategory(cateId, data); }
+    int residentCategoryCountForTesting() const { return int(m_byCategory.size()); }
 
 signals:
     void categoriesChanged();

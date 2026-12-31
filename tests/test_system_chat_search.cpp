@@ -76,7 +76,7 @@ private slots:
             MessageItem m;
             m.id = id;
             m.text = text;
-            m.messageType = type;
+            m.setMessageType(type);
             m.senderName = sender;
             m.ts = ts;
             return m;
@@ -124,7 +124,7 @@ private slots:
         for (int i = 0; i < 40; ++i) {
             MessageItem m;
             m.id = QStringLiteral("81%1").arg(i, 3, 10, QLatin1Char('0'));
-            m.messageType = QStringLiteral("text");
+            m.setMessageType(MessageType::Text);
             m.text = i % 10 == 0 ? QStringLiteral("Fixture needle") : QStringLiteral("Fixture filler");
             m.ts = QDateTime(QDate(2026, 12, 1 + i % 20), QTime(9, 0)).toMSecsSinceEpoch();
             QVERIFY(store.saveMessage(QStringLiteral("c-plan"), m));

@@ -95,7 +95,7 @@ private slots:
         QCOMPARE(parsed, 7);
         QVERIFY2(touched.isEmpty(), "importing must store what the live parser shows");
         QHash<QString, QString> types;
-        for (const auto& item : staged.loadMessages("42")) types.insert(item.messageType, item.text);
+        for (const auto& item : staged.loadMessages("42")) types.insert(item.messageType(), item.text);
         QCOMPARE(types.value("location"), QString::fromUtf8("Vị trí được chia sẻ"));
         QCOMPARE(types.value("call"), QString::fromUtf8("Cuộc gọi video nhỡ"));
         QCOMPARE(types.value("file"), QStringLiteral("report.pdf"));
@@ -109,7 +109,7 @@ private slots:
             Zalos::Core::Models::MessageItem item;
             item.id = id;
             item.senderId = sender;
-            item.messageType = "text";
+            item.setMessageType(u"text");
             item.text = "fixture " + id;
             item.ts = ts;
             return item;
@@ -192,7 +192,7 @@ private slots:
             Zalos::Core::Models::MessageItem item;
             item.id = "1" + conv;
             item.senderId = conv;
-            item.messageType = "text";
+            item.setMessageType(u"text");
             item.text = conv == "42" ? "visiblefixture" : "hiddenfixture";
             item.ts = 1796100000000;
             QVERIFY(store.saveMessage(conv, item));
@@ -224,7 +224,7 @@ private slots:
         Zalos::Core::Models::MessageItem item;
         item.id = "101";
         item.senderId = "42";
-        item.messageType = "text";
+        item.setMessageType(u"text");
         item.text = "fixture";
         item.ts = 1796100000000;
         QVERIFY(source.saveMessage("42", item));
@@ -317,7 +317,7 @@ private slots:
         Zalos::Core::Models::MessageItem message;
         message.id = "101";
         message.senderId = "42";
-        message.messageType = "text";
+        message.setMessageType(u"text");
         message.ts = QDateTime::currentMSecsSinceEpoch();
         QVERIFY(store.saveMessage("42", message, {{"msgType", "chat.unmapped.fixture"}}, true));
         const auto destination = tmp.filePath("existing.zl.zip");
@@ -353,7 +353,7 @@ private slots:
             Zalos::Core::Models::MessageItem message;
             message.id = conv == QLatin1String("42") ? QStringLiteral("101") : QStringLiteral("102");
             message.senderId = conv;
-            message.messageType = "text";
+            message.setMessageType(u"text");
             message.text = "fixture " + conv;
             message.ts = QDateTime::currentMSecsSinceEpoch();
             QVERIFY(store.saveMessage(conv, message, {{"msgType", "webchat"}, {"content", message.text}}, false));
@@ -393,9 +393,9 @@ private slots:
         item.id = "101";
         item.cliMsgId = "201";
         item.senderId = "42";
-        item.messageType = "image";
-        item.href = oldUrl;
-        item.mediaUrl = oldThumb;
+        item.setMessageType(u"image");
+        item.setHref(oldUrl);
+        item.setMediaUrl(oldThumb);
         item.ts = 1796100000000LL;
         QVERIFY(store.saveMessage("42", item, PcBackup::toWire(record), false));
         const ZaloOfflineStore::AttachmentCandidate candidate{"42", "image", "101", "pc-101", oldThumb, oldUrl, newUrl, newUrl, 10};
@@ -415,26 +415,26 @@ private slots:
         Zalos::Core::Models::MessageItem item;
         item.id = "101";
         item.senderId = "42";
-        item.messageType = "image";
-        item.href = rescued;
-        item.mediaUrl = rescued;
+        item.setMessageType(u"image");
+        item.setHref(rescued);
+        item.setMediaUrl(rescued);
         item.ts = 1796100000000LL;
         QVERIFY(store.saveMessage("42", item, {{"msgType", "chat.photo"}, {"content", QJsonObject{{"href", rescued}}}}, false));
-        item.href = expired;
-        item.mediaUrl = expired;
+        item.setHref(expired);
+        item.setMediaUrl(expired);
         QVERIFY(store.saveMessage("42", item, {{"msgType", "chat.photo"}, {"content", QJsonObject{{"href", expired}}}}, false));
         auto stored = store.loadMessages("42");
         QCOMPARE(stored.size(), 1);
-        QCOMPARE(stored.first().href, rescued);
-        QCOMPARE(stored.first().mediaUrl, rescued);
+        QCOMPARE(stored.first().href(), rescued);
+        QCOMPARE(stored.first().mediaUrl(), rescued);
         QCOMPARE(store.rawMessage("101").value("content").toObject().value("href").toString(), rescued);
         const QString fresh = "https://example.test/fresh.jpg";
         store.setArchivedLookup([rescued, fresh](const QString& url) { return url == rescued || url == fresh; });
-        item.href = fresh;
-        item.mediaUrl = fresh;
+        item.setHref(fresh);
+        item.setMediaUrl(fresh);
         QVERIFY(store.saveMessage("42", item, {{"msgType", "chat.photo"}, {"content", QJsonObject{{"href", fresh}}}}, false));
         stored = store.loadMessages("42");
-        QCOMPARE(stored.first().href, fresh);
+        QCOMPARE(stored.first().href(), fresh);
     }
     void pcExportDoesNotAppendExtensionToSelectedPath() {
         QTemporaryDir tmp;
@@ -528,9 +528,9 @@ private slots:
             item.id = id;
             item.cliMsgId = cli;
             item.senderId = "42";
-            item.messageType = type;
-            item.mediaUrl = href;
-            item.href = href;
+            item.setMessageType(type);
+            item.setMediaUrl(href);
+            item.setHref(href);
             item.text = "kept " + id;
             item.ts = now;
             item.isRecalled = recalled;
@@ -590,28 +590,28 @@ private slots:
         QHash<QString, Zalos::Core::Models::MessageItem> byId;
         for (const auto& item : store.loadMessages("42")) byId.insert(item.id, item);
         QCOMPARE(byId.size(), 9);
-        QCOMPARE(byId.value("7181097191608_000").quoteMsgId, QString("9001"));
+        QCOMPARE(byId.value("7181097191608_000").quoteMsgId(), QString("9001"));
         QCOMPARE(store.rawMessage("7181097191608_000").value("quote").toObject().value("msgId").toString(), QString("9001"));
-        QCOMPARE(byId.value("9007").href, QString("https://example.test/pc-h-thumb.jpg"));
-        QCOMPARE(byId.value("9007").mediaUrl, QString("https://example.test/pc-h-thumb.jpg"));
-        QCOMPARE(byId.value("9008").href, QString("https://example.test/pc-i.jpg"));
-        QCOMPARE(byId.value("9008").mediaUrl, QString("https://example.test/pc-i.jpg"));
+        QCOMPARE(byId.value("9007").href(), QString("https://example.test/pc-h-thumb.jpg"));
+        QCOMPARE(byId.value("9007").mediaUrl(), QString("https://example.test/pc-h-thumb.jpg"));
+        QCOMPARE(byId.value("9008").href(), QString("https://example.test/pc-i.jpg"));
+        QCOMPARE(byId.value("9008").mediaUrl(), QString("https://example.test/pc-i.jpg"));
         QCOMPARE(store.rawMessage("9008").value("content").toObject().value("href").toString(), QString("https://example.test/pc-i.jpg"));
         QCOMPARE(store.rawMessage("9008").value("content").toObject().value("thumb").toString(), QString("https://example.test/pc-i.jpg"));
         QCOMPARE(store.rawMessage("9001").value("content").toObject().value("href").toString(), QString("https://example.test/pc-a.jpg"));
         QCOMPARE(store.loadMessages("43").size(), 1);
-        QCOMPARE(byId.value("9001").href, QString("https://example.test/pc-a.jpg"));
+        QCOMPARE(byId.value("9001").href(), QString("https://example.test/pc-a.jpg"));
         QCOMPARE(byId.value("9001").text, QString("kept 9001"));
-        QCOMPARE(byId.value("9001").messageType, QString("image"));
+        QCOMPARE(byId.value("9001").messageType(), QString("image"));
         QCOMPARE(byId.value("9001").senderId, QString("42"));
         QCOMPARE(byId.value("9001").ts, now);
         QVERIFY(byId.value("9002").isRecalled);
-        QVERIFY(byId.value("9002").href.isEmpty());
+        QVERIFY(byId.value("9002").href().isEmpty());
         QVERIFY(!store.rawMessage("9002").contains("content"));
-        QCOMPARE(byId.value("9003").href, QString("https://example.test/expired-c.pdf"));
-        QCOMPARE(byId.value("9004").href, urlE);
-        QCOMPARE(byId.value("9006").href, QString("https://example.test/expired-g.jpg"));
-        const QString local = archive.localPathForUrl(byId.value("9001").href);
+        QCOMPARE(byId.value("9003").href(), QString("https://example.test/expired-c.pdf"));
+        QCOMPARE(byId.value("9004").href(), urlE);
+        QCOMPARE(byId.value("9006").href(), QString("https://example.test/expired-g.jpg"));
+        const QString local = archive.localPathForUrl(byId.value("9001").href());
         QVERIFY2(!local.isEmpty(), "the restored link must open the imported file");
 
         ZaloOfflineStore::AttachmentCandidate unsafe{"42", "image", "9006", "x", {}, {}, "file:///etc/passwd", "file:///etc/passwd", 1};
@@ -619,21 +619,22 @@ private slots:
 
         auto archived = [&](const QString& url) { return !archive.localPathForUrl(url).isEmpty(); };
         auto rebuilt = byId.value("9001");
-        rebuilt.href = "https://example.test/expired-a.jpg";
-        rebuilt.mediaUrl = rebuilt.href;
+        rebuilt.setHref("https://example.test/expired-a.jpg");
+        rebuilt.setMediaUrl(rebuilt.href());
         ZaloOfflineStore::keepArchivedAttachment(byId.value("9001"), &rebuilt, archived);
-        QCOMPARE(rebuilt.href, QString("https://example.test/pc-a.jpg"));
+        QCOMPARE(rebuilt.href(), QString("https://example.test/pc-a.jpg"));
         qint64 after = 0; QSet<QString> touched;
         store.reparseStoredChunk([](const QJsonObject& raw, bool, Zalos::Core::Models::MessageItem* out) {
-            out->messageType = "image";
+            out->setMessageType(u"image");
             out->text = "kept " + raw.value("content").toObject().value("href").toString().section('/', -1).section('.', 0, 0);
-            out->href = raw.value("content").toObject().value("href").toString();
-            out->mediaUrl = out->href;
+            const QString parsedHref = raw.value("content").toObject().value("href").toString();
+            out->setHref(parsedHref);
+            out->setMediaUrl(parsedHref);
             return true;
         }, after, 500, touched, archived);
         QCOMPARE(store.loadMessages("42").constFirst().id.isEmpty(), false);
         for (const auto& item : store.loadMessages("42"))
-            if (item.id == "9001") QCOMPARE(item.href, QString("https://example.test/pc-a.jpg"));
+            if (item.id == "9001") QCOMPARE(item.href(), QString("https://example.test/pc-a.jpg"));
 
         {
             const QString snap = tmp.filePath("export.db");
@@ -652,12 +653,12 @@ private slots:
         {
             Zalos::Core::Models::MessageModel model;
             auto stale = byId.value("9001");
-            stale.href = "https://example.test/expired-a.jpg";
-            stale.mediaUrl = stale.href;
+            stale.setHref("https://example.test/expired-a.jpg");
+            stale.setMediaUrl(stale.href());
             model.mergeMessages("42", {stale});
             const auto& fresh = byId.value("9001");
-            model.setAttachment("42", "9001", fresh.mediaUrl, fresh.href, fresh.fileSize);
-            QCOMPARE(model.threadOf("42").at(0).href, QString("https://example.test/pc-a.jpg"));
+            model.setAttachment("42", "9001", fresh.mediaUrl(), fresh.href(), fresh.fileSize());
+            QCOMPARE(model.threadOf("42").at(0).href(), QString("https://example.test/pc-a.jpg"));
         }
         archive.removeForMessage("42", "9001");
         QVERIFY2(!QFileInfo::exists(local), "deleting the kept message must remove the restored file");
@@ -691,8 +692,8 @@ private slots:
         QCOMPARE(archive.mergeImportedMedia(content, QDir(content).filePath("media_index.db")), 1);
         const auto messages = store.loadMessages("42");
         QCOMPARE(messages.size(), 1);
-        QVERIFY2(!archive.localPathForUrl(messages.first().href).isEmpty(), "the message must open the archived photo");
-        QVERIFY2(!archive.localPathForUrl(messages.first().mediaUrl).isEmpty(), "the preview must use the archived photo");
+        QVERIFY2(!archive.localPathForUrl(messages.first().href()).isEmpty(), "the message must open the archived photo");
+        QVERIFY2(!archive.localPathForUrl(messages.first().mediaUrl()).isEmpty(), "the preview must use the archived photo");
         const auto raw = store.rawMessage("7181097191701_000").value("content").toObject();
         QVERIFY2(!archive.localPathForUrl(raw.value("href").toString()).isEmpty(), "reparsing must keep the archived photo");
     }
@@ -729,8 +730,8 @@ private slots:
         QVERIFY2(merge.ok, qPrintable(merge.error));
         QHash<QString, Zalos::Core::Models::MessageItem> byId;
         for (const auto& item : store.loadMessages("42")) byId.insert(item.id, item);
-        QCOMPARE(byId.value("7181097191712_000").href, shared);
-        QCOMPARE(byId.value("7181097191713_000").href, normal);
+        QCOMPARE(byId.value("7181097191712_000").href(), shared);
+        QCOMPARE(byId.value("7181097191713_000").href(), normal);
     }
     void importExportMerge() {
         QTemporaryDir tmp;
@@ -779,7 +780,7 @@ private slots:
         Zalos::Core::Models::MessageItem notice;
         notice.id = "sys-99-local-notice";
         notice.senderId = "system";
-        notice.messageType = "system";
+        notice.setMessageType(u"system");
         notice.text = "Local system notice";
         notice.ts = now;
         QVERIFY(store.saveMessage("99", notice, {}, true));
@@ -956,7 +957,7 @@ private slots:
             Zalos::Core::Models::MessageItem item;
             item.id = conv == hidden ? QStringLiteral("msg-hiddenfixture") : QStringLiteral("142");
             item.senderId = conv;
-            item.messageType = "text";
+            item.setMessageType(u"text");
             item.text = conv == hidden ? "text hiddenfixture" : "visiblefixture";
             item.ts = 1796100000000;
             QVERIFY(store.saveMessage(conv, item));
@@ -1027,7 +1028,7 @@ private slots:
         Zalos::Core::Models::MessageItem item;
         item.id = "142";
         item.senderId = "42";
-        item.messageType = "text";
+        item.setMessageType(u"text");
         item.text = "fixture";
         item.ts = 1796100000000;
         QVERIFY(store.saveMessage("42", item));

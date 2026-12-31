@@ -47,6 +47,7 @@ public:
     QString hoveredCode() const {
         return (m_hoveredCol >= 0 && m_hoveredCol < m_codes.size()) ? m_codes.at(m_hoveredCol) : QString();
     }
+    Q_INVOKABLE void clearHover();
 
 signals:
     void isHeaderChanged();
@@ -67,6 +68,7 @@ protected:
     void mouseReleaseEvent(QMouseEvent* event) override;
     void mouseDoubleClickEvent(QMouseEvent* event) override;
     void mouseUngrabEvent() override;
+    void itemChange(ItemChange change, const ItemChangeData& value) override;
     QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) override;
 
 private:

@@ -118,7 +118,7 @@ bool ZaloClient::hydrateConversations() {
             if (latest != latestByConv.cend()) {
                 const auto& last = *latest;
                 item.senderPrefix = previewPrefixFor(last, true);
-                if (!last.isMine && last.messageType != QLatin1String("system") && !last.senderId.isEmpty()) {
+                if (!last.isMine && last.type() != Models::MessageType::System && !last.senderId.isEmpty()) {
                     m_lastGroupSender.insert(item.id, {last.senderId, item.lastTs});
                     if (item.senderPrefix.isEmpty() && !m_users.contains(last.senderId)) {
                         m_pendingUserLookups.insert(last.senderId);
@@ -182,7 +182,7 @@ void ZaloClient::migrateCachedParses() {
                 && !raw.contains("propertyExt") && !raw.contains("params")) return false;
             QString thread, preview;
             *out = toMessageItem(raw, isGroup, &thread, &preview);
-            return out->messageType != QLatin1String("poll_update");
+            return out->messageType() != QLatin1String("poll_update");
         };
     struct Cursor {
         qint64 afterRowId{0};
@@ -495,23 +495,26 @@ void ZaloClient::mergeCacheRows(const QString& convId, QVector<Models::MessageIt
     for (Models::MessageItem& row : rows) {
         const QJsonObject raw = raws.value(row.id);
         if (!raw.isEmpty() && !row.isRecalled) {
-            mergeSeenUids(&row.seenUids, raw.value(QLatin1String("seenUids")).toArray());
+            const QJsonArray rawSeen = raw.value(QLatin1String("seenUids")).toArray();
+            if (!rawSeen.isEmpty()) mergeSeenUids(&row.mutableSeenUids(), rawSeen);
             const QString type = raw.value("msgType").toString();
             if (raw.contains("mentions") || raw.contains("quote") || raw.contains("textProperties")
                 || raw.contains("propertyExt") || raw.contains("params") || rawHasRtfContent(raw) || isReparsedOnLoad(type)) {
                 QString thread, preview;
                 Models::MessageItem rebuilt = toMessageItem(raw, isGroup, &thread, &preview);
-                if (rebuilt.messageType == QLatin1String("poll_update")) continue;
+                if (rebuilt.messageType() == QLatin1String("poll_update")) continue;
                 rebuilt.id = row.id;
-                rebuilt.status = row.status;
+                rebuilt.setStatus(row.status());
                 rebuilt.reaction = row.reaction;
                 Offline::ZaloOfflineStore::keepArchivedAttachment(row, &rebuilt, archivedUrl());
-                mergeSeenUids(&rebuilt.seenUids, row.seenUids);
+                if (!row.seenUids().isEmpty()) mergeSeenUids(&rebuilt.mutableSeenUids(), row.seenUids());
                 row = std::move(rebuilt);
             }
         }
-        if (!row.seenUids.isEmpty() && row.isMine && row.status.isEmpty()) row.status = QStringLiteral("seen");
-        if (row.messageType == QLatin1String("bankcard")) m_bankCards->restoreHolder(convId, &row, raws.value(row.id));
+        if (!row.seenUids().isEmpty() && row.isMine && row.statusKind() == Models::MessageStatus::None) {
+            row.setStatus(Models::MessageStatus::Seen);
+        }
+        if (row.type() == Models::MessageType::Bankcard) m_bankCards->restoreHolder(convId, &row, raws.value(row.id));
     }
     m_messageModel->mergeMessages(convId, rows);
     if (m_offlineStore) m_offlineStore->beginBatch();
@@ -528,10 +531,10 @@ void ZaloClient::mergeCacheRows(const QString& convId, QVector<Models::MessageIt
 }
 
 void ZaloClient::resolveDeferredContent(const QString& convId, const Models::MessageItem& item, const QJsonObject& raw) {
-    if (item.messageType == QLatin1String("sticker") && !item.extra.contains(QStringLiteral("sticker"))) {
+    if (item.type() == Models::MessageType::Sticker && !item.extra().contains(QStringLiteral("sticker"))) {
         const qint64 stickerId = raw.value(QLatin1String("content")).toObject().value(QLatin1String("id")).toVariant().toLongLong();
         if (stickerId > 0) resolveSticker(convId, item.id, stickerId);
-    } else if (item.messageType == QLatin1String("bankcard")) {
+    } else if (item.type() == Models::MessageType::Bankcard) {
         m_bankCards->resolve(convId, item);
     }
 }

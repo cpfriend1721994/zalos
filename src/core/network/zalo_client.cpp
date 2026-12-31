@@ -871,8 +871,8 @@ QVariantMap ZaloClient::nextVoiceAfter(const QString& msgId) const {
     if (conv.isEmpty()) return {};
     bool after = false;
     for (const auto& m : m_messageModel->threadOf(conv)) {
-        if (after && m.messageType == QLatin1String("voice") && !m.isRecalled && !m.href.isEmpty())
-            return {{QStringLiteral("id"), m.id}, {QStringLiteral("url"), m.href}};
+        if (after && m.type() == Models::MessageType::Voice && !m.isRecalled && !m.href().isEmpty())
+            return {{QStringLiteral("id"), m.id}, {QStringLiteral("url"), m.href()}};
         if (m.id == msgId) after = true;
     }
     return {};
@@ -1062,7 +1062,7 @@ void ZaloClient::queueUnknownSenders(int first, int last) {
     for (int row = qMax(0, first); row <= last && row < thread.size(); ++row) {
         const auto& item = thread.at(row);
         maybeQueue(item.senderId);
-        for (const auto& men : item.mentions) {
+        for (const auto& men : item.mentions()) {
             maybeQueue(men.uid);
         }
         if (!m_rawMessages.isEmpty()) {
@@ -1207,7 +1207,7 @@ QString ZaloClient::resolvedSenderName(const Models::MessageItem& item) const {
 
 QString ZaloClient::previewPrefixFor(const Models::MessageItem& item, bool isGroup) const {
     if (item.isMine) return L("Bạn: ", "You: ");
-    if (isGroup && item.messageType != QLatin1String("system")) {
+    if (isGroup && item.type() != Models::MessageType::System) {
         const QString name = resolvedSenderName(item);
         if (!name.isEmpty()) return name + QStringLiteral(": ");
     }

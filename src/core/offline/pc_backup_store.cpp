@@ -148,10 +148,10 @@ Models::MessageItem stored(const QJsonObject& wire, bool group, const Network::M
                                        deleted ? QStringLiteral("delete") : QStringLiteral("undo"), true);
         *preview = item.text;
     }
-    if (item.isRecalled) item.fileSize = 0;
-    UrlPolicy::sanitizeRemoteReferences(&item.mediaUrl, &item.href, &item.extra);
-    if (item.messageType == "image" || item.messageType == "video")
-        item.text = sanitizeMediaCaption(item.text, {item.mediaUrl, item.href});
+    if (item.isRecalled) item.setFileSize(0);
+    item.sanitizeRemoteReferences();
+    if (item.type() == Models::MessageType::Image || item.type() == Models::MessageType::Video)
+        item.text = sanitizeMediaCaption(item.text, {item.mediaUrl(), item.href()});
     return item;
 }
 bool writeLine(QFile& file, const QJsonObject& row) {
@@ -277,15 +277,17 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
             c.lastMessage = preview;
             c.timestampStr = item.timeStr;
         }
-        const QString kind = item.messageType == "image" ? "photos" : item.messageType == "video" ? "videos"
-            : item.messageType == "file" ? "files" : item.messageType == "voice" ? "voice" : "";
+        const QString kind = item.type() == Models::MessageType::Image ? "photos"
+            : item.type() == Models::MessageType::Video ? "videos"
+            : item.type() == Models::MessageType::File ? "files"
+            : item.type() == Models::MessageType::Voice ? "voice" : "";
         if (kind.isEmpty()) return save();
         const auto body = jsonObjectOf(row.value("message"));
         QStringList urls{body.value("oriUrl").toString(), body.value("hdUrl").toString(), body.value("normalUrl").toString()};
         if (kind == "videos") {
             urls << body.value("href").toString();
         } else {
-            urls << item.href << item.mediaUrl << body.value("thumbUrl").toString();
+            urls << item.href() << item.mediaUrl() << body.value("thumbUrl").toString();
         }
         QSet<QString> archived;
         for (const auto& ref : urls) {
@@ -364,17 +366,17 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
         if (full.isEmpty()) full = *archived.cbegin();
         const QString thumb = body.value("thumbUrl").toString();
         const QString preview = has(thumb) ? UrlPolicy::sanitizeRemoteReference(thumb) : full;
-        const bool replaceHref = !has(item.href);
-        const bool replacePreview = !has(item.mediaUrl);
+        const bool replaceHref = !has(item.href());
+        const bool replacePreview = !has(item.mediaUrl());
         if (!replaceHref && !replacePreview) return save();
         const auto contentValue = wire.value("content");
         QJsonObject contentObject = jsonObjectOf(contentValue);
         if (replaceHref) {
-            item.href = full;
+            item.setHref(full);
             if (contentObject.contains("href")) contentObject["href"] = full;
         }
         if (replacePreview) {
-            item.mediaUrl = preview;
+            item.setMediaUrl(preview);
             if (contentObject.contains("thumb")) contentObject["thumb"] = preview;
         }
         if (contentValue.isString()) wire["content"] = QString::fromUtf8(QJsonDocument(contentObject).toJson(QJsonDocument::Compact));

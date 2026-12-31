@@ -49,8 +49,8 @@ MessageItem runImage(int i)
     m.id = QStringLiteral("run-%1").arg(i);
     m.cliMsgId = QStringLiteral("cli-run-%1").arg(i);
     m.senderId = QStringLiteral("u-new");
-    m.messageType = QStringLiteral("image");
-    m.mediaUrl = QStringLiteral("https://cdn.example/run-%1.jpg").arg(i);
+    m.setMessageType(MessageType::Image);
+    m.setMediaUrl(QStringLiteral("https://cdn.example/run-%1.jpg").arg(i));
     m.ts = runBaseMs() + i * 1000LL;
     return m;
 }
@@ -113,7 +113,7 @@ MessageItem ownLocal(const QString& cliMsgId, qint64 ts)
     m.senderId = QStringLiteral("u-me");
     m.isMine = true;
     m.text = QStringLiteral("fixture ") + cliMsgId;
-    m.status = QStringLiteral("sending");
+    m.setStatus(MessageStatus::Sending);
     m.ts = ts;
     m.tsOrigin = TsOrigin::Provisional;
     return m;
@@ -123,7 +123,7 @@ MessageItem ownServerCopy(const QString& id, const QString& cliMsgId, qint64 ts)
 {
     MessageItem m = ownLocal(cliMsgId, ts);
     m.id = id;
-    m.status = QStringLiteral("sent");
+    m.setStatus(MessageStatus::Sent);
     m.timeStr = QStringLiteral("srv-") + id;
     m.tsOrigin = TsOrigin::Server;
     return m;
@@ -296,7 +296,7 @@ private slots:
 
         MessageItem named = runImage(10);
         named.id = QStringLiteral("named");
-        named.messageType = QStringLiteral("text");
+        named.setMessageType(MessageType::Text);
         named.senderName = QStringLiteral("Old Name");
         named.senderAvatar = QStringLiteral("https://cdn.example/old.png");
         model.mergeMessages(QStringLiteral("c-run"), {named});
@@ -371,9 +371,9 @@ private slots:
         MessageModel model;
         model.loadConversation("t");
         MessageItem echo1; echo1.id = "local-1-1"; echo1.cliMsgId = "1700000000001"; echo1.text = "ok"; echo1.ts = 10;
-        echo1.isMine = true; echo1.status = "sending";
+        echo1.isMine = true; echo1.setStatus(MessageStatus::Sending);
         MessageItem echo2; echo2.id = "local-1-2"; echo2.cliMsgId = "1700000000002"; echo2.text = "ok"; echo2.ts = 11;
-        echo2.isMine = true; echo2.status = "sending";
+        echo2.isMine = true; echo2.setStatus(MessageStatus::Sending);
         model.mergeMessages("t", {echo1, echo2});
 
         MessageItem server; server.id = "5002"; server.cliMsgId = "1700000000002"; server.text = "ok"; server.ts = 11;
@@ -411,7 +411,7 @@ private slots:
             MessageItem m;
             m.id = QString::number(60000 + minute);
             m.cliMsgId = m.id;
-            m.messageType = QStringLiteral("text");
+            m.setMessageType(MessageType::Text);
             m.text = QStringLiteral("fixture");
             m.isMine = mine;
             m.senderId = mine ? QStringLiteral("0") : conv;
@@ -460,10 +460,10 @@ private slots:
         const auto make = [](const QString& id, const QString& type, qint64 ts, const QString& account = QString()) {
             MessageItem m;
             m.id = id;
-            m.messageType = type;
+            m.setMessageType(type);
             m.ts = ts;
             m.isMine = true;
-            if (!account.isEmpty()) m.extra.insert("accountNumber", account);
+            if (!account.isEmpty()) m.insertExtra(QStringLiteral("accountNumber"), account);
             return m;
         };
         const qint64 t0 = 1700000000000;
@@ -492,36 +492,36 @@ private slots:
         MessageItem known;
         known.id = "local-1";
         known.text = "fixture";
-        known.status = "seen";
+        known.setStatus(MessageStatus::Seen);
         known.reaction = "x";
         known.ts = 10;
         known.tsOrigin = TsOrigin::Server;
-        known.seenUids = {"u1", "u2"};
-        known.mentions = {{"u1", 0, 3}};
-        known.extra = {{"animatedUrl", "https://fixture.invalid/a.gif"}, {"styles", QVariantList{1}}};
+        known.setSeenUids({"u1", "u2"});
+        known.setMentions({{"u1", 0, 3}});
+        known.setExtra({{"animatedUrl", "https://fixture.invalid/a.gif"}, {"styles", QVariantList{1}}});
         MessageItem fresh;
         fresh.id = "9001";
         fresh.text = "fixture";
-        fresh.status = "sent";
+        fresh.setStatus(MessageStatus::Sent);
         fresh.ts = 5;
-        fresh.seenUids = {"u2", "u3"};
+        fresh.setSeenUids({"u2", "u3"});
 
         MessageItem merged = mergedMessage(known, fresh);
         QCOMPARE(merged.id, QStringLiteral("9001"));
-        QCOMPARE(merged.status, QStringLiteral("seen"));
+        QCOMPARE(merged.status(), QStringLiteral("seen"));
         QCOMPARE(merged.reaction, QStringLiteral("x"));
         QCOMPARE(merged.ts, 10);
-        QCOMPARE(merged.seenUids, (QStringList{"u2", "u3", "u1"}));
-        QCOMPARE(merged.mentions, known.mentions);
-        QCOMPARE(merged.extra.value("animatedUrl"), known.extra.value("animatedUrl"));
+        QCOMPARE(merged.seenUids(), (QStringList{"u2", "u3", "u1"}));
+        QCOMPARE(merged.mentions(), known.mentions());
+        QCOMPARE(merged.extra().value("animatedUrl"), known.extra().value("animatedUrl"));
 
-        fresh.status.clear();
-        QCOMPARE(mergedMessage(known, fresh).status, QStringLiteral("sent"));
+        fresh.setStatus(MessageStatus::None);
+        QCOMPARE(mergedMessage(known, fresh).status(), QStringLiteral("sent"));
         known.id = "9001";
-        QCOMPARE(mergedMessage(known, fresh).status, QStringLiteral("seen"));
+        QCOMPARE(mergedMessage(known, fresh).status(), QStringLiteral("seen"));
         fresh.text = "changed";
         merged = mergedMessage(known, fresh);
-        QVERIFY(merged.mentions.isEmpty());
+        QVERIFY(merged.mentions().isEmpty());
         known.isRecalled = true;
         merged = mergedMessage(known, fresh);
         QVERIFY(merged.isRecalled);
@@ -554,10 +554,10 @@ private slots:
         local.ts = 1700000000000;
         local.isMine = true;
         local.senderId = "u-me";
-        local.status = "sending";
-        local.messageType = "bankcard";
+        local.setStatus(MessageStatus::Sending);
+        local.setMessageType(MessageType::Bankcard);
         local.text = "ACB · 19176667";
-        local.extra = {{"accountNumber", "19176667"}};
+        local.setExtra({{"accountNumber", "19176667"}});
         model.mergeMessages("c-bank", {local});
         QCOMPARE(model.rowCount(), 1);
 
@@ -571,9 +571,9 @@ private slots:
         echo.ts = 1700000000000;
         echo.isMine = true;
         echo.senderId = "u-me";
-        echo.messageType = "bankcard";
+        echo.setMessageType(MessageType::Bankcard);
         echo.text = "ACB 19176667";
-        echo.extra = {{"accountNumber", "19176667"}};
+        echo.setExtra({{"accountNumber", "19176667"}});
         model.mergeMessages("c-bank", {echo});
         QCOMPARE(model.rowCount(), 1);
     }
@@ -587,10 +587,10 @@ private slots:
         local.ts = 1700000000000;
         local.isMine = true;
         local.senderId = "u-me";
-        local.status = "sending";
-        local.messageType = "bankcard";
+        local.setStatus(MessageStatus::Sending);
+        local.setMessageType(MessageType::Bankcard);
         local.text = "ACB · 19176667";
-        local.extra = {{"accountNumber", "19176667"}, {"bankName", "ACB"}, {"binBank", 970416}, {"accountHolder", "FIXTURE HOLDER"}};
+        local.setExtra({{"accountNumber", "19176667"}, {"bankName", "ACB"}, {"binBank", 970416}, {"accountHolder", "FIXTURE HOLDER"}});
         model.mergeMessages("c-bank-echo", {local});
 
         MessageItem echo;
@@ -599,9 +599,9 @@ private slots:
         echo.ts = 1700000002000;
         echo.isMine = true;
         echo.senderId = "u-me";
-        echo.messageType = "bankcard";
+        echo.setMessageType(MessageType::Bankcard);
         echo.text = "Thông tin chuyển khoản";
-        echo.extra = {{"desc", "Open Zalo on your phone"}};
+        echo.setExtra({{"desc", "Open Zalo on your phone"}});
         model.mergeMessages("c-bank-echo", {echo});
         QCOMPARE(model.rowCount(), 1);
         QCOMPARE(model.data(model.index(0), MessageModel::IdRole).toString(), QStringLiteral("srv-bank-echo"));
@@ -738,11 +738,11 @@ private slots:
         MessageItem j1; j1.id = QStringLiteral("j1"); j1.ts = 1; j1.text = QStringLiteral(":v");
         MessageItem j2; j2.id = QStringLiteral("j2"); j2.ts = 2; j2.text = QStringLiteral("😄 ❤️");
         MessageItem j3; j3.id = QStringLiteral("j3"); j3.ts = 3; j3.text = QStringLiteral("😄 ❤️ :v");
-        MessageItem jQuoted; jQuoted.id = QStringLiteral("jq"); jQuoted.ts = 4; jQuoted.text = QStringLiteral("😄"); jQuoted.quoteText = QStringLiteral("ref");
+        MessageItem jQuoted; jQuoted.id = QStringLiteral("jq"); jQuoted.ts = 4; jQuoted.text = QStringLiteral("😄"); jQuoted.setQuoteText(QStringLiteral("ref"));
         MessageItem jMent; jMent.id = QStringLiteral("jm"); jMent.ts = 5; jMent.text = QStringLiteral("😄");
-        jMent.mentions.append({QStringLiteral("u1"), 0, 1});
+        jMent.mutableMentions().append({QStringLiteral("u1"), 0, 1});
         MessageItem jStyled; jStyled.id = QStringLiteral("js"); jStyled.ts = 6; jStyled.text = QStringLiteral("😄");
-        jStyled.extra.insert(QStringLiteral("styles"), QVariantList{QVariantMap{{"start", 0}, {"len", 2}, {"st", "b"}}});
+        jStyled.insertExtra(QStringLiteral("styles"), QVariantList{QVariantMap{{"start", 0}, {"len", 2}, {"st", "b"}}});
         jm.mergeMessages(QStringLiteral("c-jumbo"), {j1, j2, j3, jQuoted, jMent, jStyled});
 
         QCOMPARE(jm.data(jm.index(0), MessageModel::JumboEmojiSizeRole).toInt(), 44);
@@ -806,8 +806,8 @@ private slots:
         local.ts = 1700000000000;
         local.isMine = true;
         local.senderId = "u-me";
-        local.status = "sending";
-        local.messageType = "text";
+        local.setStatus(MessageStatus::Sending);
+        local.setMessageType(MessageType::Text);
         local.text = "hello";
         model.mergeMessages("c-share", {local});
         const QVariantMap origin{{"sharedConvId", "c-src"}, {"sharedMsgId", "m-src"}, {"sharedName", "Me"}};
@@ -824,8 +824,8 @@ private slots:
     void testSpecialConversationMessagesKeepCopyForwardAndMenu() {
         MessageItem link;
         link.id = "srv-link";
-        link.messageType = "link";
-        link.extra = {{"template", true}};
+        link.setMessageType(MessageType::Link);
+        link.setExtra({{"template", true}});
         const int linkActions = MessageModel::actionsFor(link);
         QVERIFY(linkActions & MessageModel::ActionCopy);
         QVERIFY(linkActions & MessageModel::ActionForward);
@@ -834,19 +834,19 @@ private slots:
 
         MessageItem bank;
         bank.id = "srv-bank";
-        bank.messageType = "bankcard";
+        bank.setMessageType(MessageType::Bankcard);
         QVERIFY(MessageModel::actionsFor(bank) & MessageModel::ActionForward);
 
         MessageItem card;
         card.id = "srv-card";
-        card.messageType = "card";
+        card.setMessageType(MessageType::Card);
         QVERIFY(MessageModel::actionsFor(card) & MessageModel::ActionForward);
 
         MessageItem sticker;
         sticker.id = "srv-sticker";
-        sticker.messageType = "sticker";
+        sticker.setMessageType(MessageType::Sticker);
         QVERIFY(!(MessageModel::actionsFor(sticker) & MessageModel::ActionForward));
-        sticker.extra = {{"sticker", QVariantMap{{"id", 42}, {"cateId", 7}, {"type", 1}}}};
+        sticker.setExtra({{"sticker", QVariantMap{{"id", 42}, {"cateId", 7}, {"type", 1}}}});
         QVERIFY(MessageModel::actionsFor(sticker) & MessageModel::ActionForward);
 
         MessageItem echo = sticker;
@@ -933,7 +933,7 @@ private slots:
         m.text = "Hello group";
         m.ts = 1000;
         m.isMine = true;
-        m.status = "sent";
+        m.setStatus(MessageStatus::Sent);
         model.mergeMessages("g-1", {m});
 
         QCOMPARE(model.data(model.index(0), MessageModel::SeenUidsRole).toStringList().size(), 0);
@@ -995,7 +995,7 @@ private slots:
     void testQuoteRoles() {
         MessageModel model;
         model.loadConversation("t");
-        MessageItem m; m.id = "1"; m.text = "reply"; m.quoteMsgId = "0"; m.quoteSender = "Fixture"; m.quoteText = "orig";
+        MessageItem m; m.id = "1"; m.text = "reply"; m.setQuoteMsgId("0"); m.setQuoteSender("Fixture"); m.setQuoteText("orig");
         model.mergeMessages("t", {m});
         QCOMPARE(model.data(model.index(0), MessageModel::QuoteTextRole).toString(), QString("orig"));
         QCOMPARE(model.data(model.index(0), MessageModel::QuoteSenderRole).toString(), QString("Fixture"));
@@ -1010,8 +1010,8 @@ private slots:
         auto actions = [](const QString& type, const QString& id = QStringLiteral("1"), const QVariantMap& extra = {}) {
             MessageItem m;
             m.id = id;
-            m.messageType = type;
-            m.extra = extra;
+            m.setMessageType(type);
+            m.setExtra(extra);
             return MessageModel::actionsFor(m);
         };
         QCOMPARE(actions("text"), React | Reply | Forward | Copy | Menu);
@@ -1038,9 +1038,9 @@ private slots:
 
         MessageModel model;
         model.loadConversation("t");
-        MessageItem call; call.id = "c1"; call.messageType = "call"; call.text = "Fixture call";
-        MessageItem text; text.id = "t1"; text.messageType = "text"; text.text = "hello";
-        text.extra.insert(QStringLiteral("styles"), QVariantList{QVariantMap{{"start", 0}, {"len", 5}, {"st", "b"}}});
+        MessageItem call; call.id = "c1"; call.setMessageType(MessageType::Call); call.text = "Fixture call";
+        MessageItem text; text.id = "t1"; text.setMessageType(MessageType::Text); text.text = "hello";
+        text.insertExtra(QStringLiteral("styles"), QVariantList{QVariantMap{{"start", 0}, {"len", 5}, {"st", "b"}}});
         model.mergeMessages("t", {call, text});
         const QModelIndex callIdx = model.index(model.rowOfMessage("c1"));
         const QModelIndex textIdx = model.index(model.rowOfMessage("t1"));
@@ -1079,7 +1079,7 @@ private slots:
         auto item = [](const char* id, const char* type, qint64 ts) {
             MessageItem m;
             m.id = QString::fromLatin1(id);
-            m.messageType = QString::fromLatin1(type);
+            m.setMessageType(QString::fromLatin1(type));
             m.text = QStringLiteral("fixture");
             m.ts = ts;
             return m;
@@ -1143,8 +1143,8 @@ private slots:
         const qint64 base = runBaseMs();
         model.loadConversation(conv);
         MessageItem local = ownLocal(QStringLiteral("701"), base);
-        local.mentions.append({QStringLiteral("u-peer"), 0, 3});
-        local.extra.insert(QStringLiteral("styles"), QVariantList{QVariantMap{{"start", 0}, {"len", 3}, {"st", "b"}}});
+        local.mutableMentions().append({QStringLiteral("u-peer"), 0, 3});
+        local.insertExtra(QStringLiteral("styles"), QVariantList{QVariantMap{{"start", 0}, {"len", 3}, {"st", "b"}}});
         model.mergeMessages(conv, {peerMessage(QStringLiteral("101"), base)});
         model.mergeMessages(conv, {local});
         model.mergeMessages(conv, {peerMessage(QStringLiteral("102"), base + 2000)});
@@ -1163,10 +1163,10 @@ private slots:
         const MessageItem settled = model.message(conv, QStringLiteral("201"));
         QCOMPARE(settled.ts, base + 5000);
         QCOMPARE(settled.timeStr, QStringLiteral("srv-201"));
-        QCOMPARE(settled.status, QStringLiteral("seen"));
+        QCOMPARE(settled.status(), QStringLiteral("seen"));
         QCOMPARE(settled.reaction, QStringLiteral("fixture-reaction"));
-        QCOMPARE(settled.mentions.size(), 1);
-        QCOMPARE(settled.extra.value(QStringLiteral("styles")).toList().size(), 1);
+        QCOMPARE(settled.mentions().size(), 1);
+        QCOMPARE(settled.extra().value(QStringLiteral("styles")).toList().size(), 1);
         QVERIFY(model.data(model.index(2), MessageModel::ShowStatusRole).toBool());
         QVERIFY(!model.data(model.index(1), MessageModel::ShowStatusRole).toBool());
     }
@@ -1340,8 +1340,8 @@ private slots:
         QCOMPARE(model.message(conv, QStringLiteral("202")).ts, base + 3000);
         QCOMPARE(model.latestOwnMessageIdAtOrBefore(conv, base + 3000), QStringLiteral("201"));
         model.markDeliveredUpTo(conv, QStringLiteral("201"));
-        QCOMPARE(model.message(conv, QStringLiteral("201")).status, QStringLiteral("delivered"));
-        QCOMPARE(model.message(conv, QStringLiteral("202")).status, QStringLiteral("sent"));
+        QCOMPARE(model.message(conv, QStringLiteral("201")).status(), QStringLiteral("delivered"));
+        QCOMPARE(model.message(conv, QStringLiteral("202")).status(), QStringLiteral("sent"));
     }
 
     void testServerCopyAndNewMessageInOneBatchStaySorted() {
@@ -1472,8 +1472,8 @@ private slots:
         MessageItem a; a.id = "1"; a.senderId = "u"; a.ts = day;
         MessageItem b; b.id = "2"; b.senderId = "u"; b.ts = day + 60000;
         MessageItem c; c.id = "3"; c.senderId = "u"; c.ts = day + 60000 + 31 * 60000;
-        MessageItem d; d.id = "4"; d.isMine = true; d.senderId = "me"; d.ts = day + 86400000; d.status = "sent";
-        MessageItem e; e.id = "5"; e.isMine = true; e.senderId = "me"; e.ts = day + 86400000 + 1000; e.status = "seen";
+        MessageItem d; d.id = "4"; d.isMine = true; d.senderId = "me"; d.ts = day + 86400000; d.setStatus(MessageStatus::Sent);
+        MessageItem e; e.id = "5"; e.isMine = true; e.senderId = "me"; e.ts = day + 86400000 + 1000; e.setStatus(MessageStatus::Seen);
         model.mergeMessages("t", {a, b, c, d, e});
         auto role = [&](int row, int r) { return model.data(model.index(row), r).toBool(); };
         QVERIFY(role(0, MessageModel::FirstInGroupRole));
@@ -1500,11 +1500,11 @@ private slots:
     void testMediaItemsForViewer() {
         MessageModel model;
         model.loadConversation("t");
-        MessageItem p1; p1.id = "1"; p1.ts = 1; p1.messageType = "image"; p1.mediaUrl = "file:///thumb1.png"; p1.href = "file:///full1.png";
+        MessageItem p1; p1.id = "1"; p1.ts = 1; p1.setMessageType(MessageType::Image); p1.setMediaUrl("file:///thumb1.png"); p1.setHref("file:///full1.png");
         MessageItem t1; t1.id = "2"; t1.ts = 2; t1.text = "hi";
-        MessageItem p2; p2.id = "3"; p2.ts = 3; p2.messageType = "image"; p2.mediaUrl = "file:///only-thumb.png";
-        MessageItem v1; v1.id = "4"; v1.ts = 4; v1.messageType = "video"; v1.mediaUrl = "file:///vthumb.png"; v1.href = "file:///clip.mp4";
-        MessageItem gone; gone.id = "5"; gone.ts = 5; gone.messageType = "image"; gone.mediaUrl = "x"; gone.isRecalled = true;
+        MessageItem p2; p2.id = "3"; p2.ts = 3; p2.setMessageType(MessageType::Image); p2.setMediaUrl("file:///only-thumb.png");
+        MessageItem v1; v1.id = "4"; v1.ts = 4; v1.setMessageType(MessageType::Video); v1.setMediaUrl("file:///vthumb.png"); v1.setHref("file:///clip.mp4");
+        MessageItem gone; gone.id = "5"; gone.ts = 5; gone.setMessageType(MessageType::Image); gone.setMediaUrl("x"); gone.isRecalled = true;
         model.mergeMessages("t", {p1, t1, p2, v1, gone});
         const QVariantList items = model.mediaItems();
         QCOMPARE(items.size(), 3);
@@ -1741,7 +1741,7 @@ private slots:
         MessageModel model;
         MessageItem pollItem;
         pollItem.id = "poll1";
-        pollItem.messageType = "poll";
+        pollItem.setMessageType(MessageType::Poll);
         pollItem.text = "Trưa nay ăn gì?";
         pollItem.ts = 1000;
 
@@ -1757,7 +1757,7 @@ private slots:
         QVariantMap opt2{{"option_id", 2}, {"content", "Phở bò"}, {"votes", 0}, {"voted", false}};
         optList << opt1 << opt2;
         pData["options"] = optList;
-        pollItem.pollData = pData;
+        pollItem.setPollData(pData);
 
         model.mergeMessages("g1", {pollItem});
         model.loadConversation("g1");
@@ -2225,14 +2225,14 @@ private slots:
 
     void testMessageModelActiveIndexAndTargetedPollData() {
         MessageModel model;
-        MessageItem p1; p1.id = "10"; p1.cliMsgId = "c10"; p1.messageType = "poll"; p1.text = QStringLiteral("Ăn gì?"); p1.ts = 100;
-        p1.pollData = {{"poll_id", 77LL}, {"question", QStringLiteral("Ăn gì?")}};
+        MessageItem p1; p1.id = "10"; p1.cliMsgId = "c10"; p1.setMessageType(MessageType::Poll); p1.text = QStringLiteral("Ăn gì?"); p1.ts = 100;
+        p1.setPollData({{"poll_id", 77LL}, {"question", QStringLiteral("Ăn gì?")}});
         MessageItem m1; m1.id = "20"; m1.cliMsgId = "c20"; m1.text = "unread1"; m1.ts = 200;
         MessageItem m2; m2.id = "30"; m2.cliMsgId = "c30"; m2.text = "unread2"; m2.ts = 300;
         model.mergeMessages("g1", {p1, m1, m2});
 
-        MessageItem p2; p2.id = "99"; p2.messageType = "poll"; p2.text = QStringLiteral("Uống gì?"); p2.ts = 100;
-        p2.pollData = {{"poll_id", 77LL}, {"question", QStringLiteral("Uống gì?")}};
+        MessageItem p2; p2.id = "99"; p2.setMessageType(MessageType::Poll); p2.text = QStringLiteral("Uống gì?"); p2.ts = 100;
+        p2.setPollData({{"poll_id", 77LL}, {"question", QStringLiteral("Uống gì?")}});
         model.mergeMessages("g2", {p2});
 
         model.loadConversation("g1");
@@ -2283,9 +2283,10 @@ private slots:
     }
 
     void testMessageItemPackingAndStringInterning() {
-        const size_t expectedSize = 16 * sizeof(QString) + 4 * sizeof(qint64) + 2 * sizeof(QVariantMap)
-                                  + sizeof(QVector<MessageMention>) + sizeof(QStringList) + 16;
+        const size_t expectedSize = 9 * sizeof(QString) + 2 * sizeof(qint64)
+                                  + sizeof(QSharedDataPointer<MessageExtras>) + 16;
         QCOMPARE(sizeof(MessageItem), expectedSize);
+        QVERIFY(sizeof(MessageItem) <= 272);
         const QString t1 = MessageModel::internMessageType(QStringLiteral("image"));
         const QString t2 = MessageModel::internMessageType(QStringLiteral("image"));
         QCOMPARE(t1.constData(), t2.constData());
@@ -2307,8 +2308,8 @@ private slots:
             MessageItem m;
             m.id = QStringLiteral("img-%1").arg(i);
             m.senderId = QStringLiteral("u-1");
-            m.messageType = QStringLiteral("image");
-            m.mediaUrl = QStringLiteral("https://cdn.example/%1.jpg").arg(i);
+            m.setMessageType(MessageType::Image);
+            m.setMediaUrl(QStringLiteral("https://cdn.example/%1.jpg").arg(i));
             m.ts = 1700000000000LL + i * 1000LL;
             batch.append(m);
         }
@@ -2333,8 +2334,8 @@ private slots:
             MessageItem m;
             m.id = QStringLiteral("run-%1").arg(i);
             m.senderId = QStringLiteral("u-1");
-            m.messageType = QStringLiteral("image");
-            m.mediaUrl = QStringLiteral("https://cdn.example/run-%1.jpg").arg(i);
+            m.setMessageType(MessageType::Image);
+            m.setMediaUrl(QStringLiteral("https://cdn.example/run-%1.jpg").arg(i));
             m.ts = 1700000000000LL + i * 1000LL;
             return m;
         };
@@ -2364,7 +2365,7 @@ private slots:
         QVector<MessageItem> rows;
         for (int i = 0; i < 3; ++i) rows.append(runImage(i));
         rows[1].text = QStringLiteral("fixture-token");
-        rows[1].mediaUrl = QStringLiteral("fixture-token");
+        rows[1].setMediaUrl(QStringLiteral("fixture-token"));
         model.loadConversation(conv);
         model.mergeMessages(conv, rows);
         const QModelIndex mid = model.index(1);
@@ -2401,25 +2402,25 @@ private slots:
         MessageItem vidFile;
         vidFile.id = QStringLiteral("f-mp4");
         vidFile.senderId = QStringLiteral("u-1");
-        vidFile.messageType = QStringLiteral("file");
+        vidFile.setMessageType(MessageType::File);
         vidFile.text = QStringLiteral("clip.mp4");
-        vidFile.href = QStringLiteral("https://cdn.example/clip.mp4");
+        vidFile.setHref(QStringLiteral("https://cdn.example/clip.mp4"));
         vidFile.ts = 1700000001000LL;
 
         MessageItem movFile;
         movFile.id = QStringLiteral("f-mov");
         movFile.senderId = QStringLiteral("u-1");
-        movFile.messageType = QStringLiteral("file");
+        movFile.setMessageType(MessageType::File);
         movFile.text = QStringLiteral("attachment-1");
-        movFile.href = QStringLiteral("https://cdn.example/video/sample.MOV?token=123");
+        movFile.setHref(QStringLiteral("https://cdn.example/video/sample.MOV?token=123"));
         movFile.ts = 1700000002000LL;
 
         MessageItem docFile;
         docFile.id = QStringLiteral("f-pdf");
         docFile.senderId = QStringLiteral("u-1");
-        docFile.messageType = QStringLiteral("file");
+        docFile.setMessageType(MessageType::File);
         docFile.text = QStringLiteral("notes.pdf");
-        docFile.href = QStringLiteral("https://cdn.example/notes.pdf");
+        docFile.setHref(QStringLiteral("https://cdn.example/notes.pdf"));
         docFile.ts = 1700000003000LL;
 
         model.mergeMessages(QStringLiteral("c-vid"), {vidFile, movFile, docFile});
@@ -2439,7 +2440,7 @@ private slots:
         oldLocal.id = QStringLiteral("local-call-%1").arg(t0 - 300000);
         oldLocal.senderId = QStringLiteral("me");
         oldLocal.isMine = true;
-        oldLocal.messageType = QStringLiteral("call");
+        oldLocal.setMessageType(MessageType::Call);
         oldLocal.text = QStringLiteral("Cuộc gọi thoại đi");
         oldLocal.ts = t0 - 300000;
 
@@ -2447,7 +2448,7 @@ private slots:
         recentLocal.id = QStringLiteral("local-call-%1").arg(t0);
         recentLocal.senderId = QStringLiteral("me");
         recentLocal.isMine = true;
-        recentLocal.messageType = QStringLiteral("call");
+        recentLocal.setMessageType(MessageType::Call);
         recentLocal.text = QStringLiteral("Cuộc gọi video đi đã hủy");
         recentLocal.ts = t0;
 
@@ -2460,10 +2461,10 @@ private slots:
         serverCall.cliMsgId = QStringLiteral("1795515002000");
         serverCall.senderId = QStringLiteral("me");
         serverCall.isMine = true;
-        serverCall.messageType = QStringLiteral("call");
+        serverCall.setMessageType(MessageType::Call);
         serverCall.text = QStringLiteral("Cuộc gọi video đi");
         serverCall.ts = t0 + 2000;
-        serverCall.extra = {{QStringLiteral("video"), true}, {QStringLiteral("outgoing"), true}, {QStringLiteral("seconds"), 5}};
+        serverCall.setExtra({{QStringLiteral("video"), true}, {QStringLiteral("outgoing"), true}, {QStringLiteral("seconds"), 5}});
 
         model.mergeMessages(QStringLiteral("c-call"), {serverCall});
         QCOMPARE(model.rowCount(), 2);
@@ -2477,10 +2478,10 @@ private slots:
         groupStart.id = QStringLiteral("gcall-start-%1-abcd").arg(t0 + 10000);
         groupStart.senderId = QStringLiteral("me");
         groupStart.isMine = true;
-        groupStart.messageType = QStringLiteral("call");
+        groupStart.setMessageType(MessageType::Call);
         groupStart.text = QStringLiteral("Cuộc gọi nhóm đi");
         groupStart.ts = t0 + 10000;
-        groupStart.extra = {{QStringLiteral("video"), true}, {QStringLiteral("outgoing"), true}, {QStringLiteral("group"), true}};
+        groupStart.setExtra({{QStringLiteral("video"), true}, {QStringLiteral("outgoing"), true}, {QStringLiteral("group"), true}});
 
         model.mergeMessages(QStringLiteral("g-call"), {groupStart});
         model.loadConversation(QStringLiteral("g-call"));
@@ -2491,10 +2492,10 @@ private slots:
         serverGroupCall.cliMsgId = QStringLiteral("1795515012000");
         serverGroupCall.senderId = QStringLiteral("me");
         serverGroupCall.isMine = true;
-        serverGroupCall.messageType = QStringLiteral("call");
+        serverGroupCall.setMessageType(MessageType::Call);
         serverGroupCall.text = QStringLiteral("Cuộc gọi nhóm đi");
         serverGroupCall.ts = t0 + 12000;
-        serverGroupCall.extra = {{QStringLiteral("video"), false}, {QStringLiteral("outgoing"), true}, {QStringLiteral("group"), true}};
+        serverGroupCall.setExtra({{QStringLiteral("video"), false}, {QStringLiteral("outgoing"), true}, {QStringLiteral("group"), true}});
 
         model.mergeMessages(QStringLiteral("g-call"), {serverGroupCall});
         QCOMPARE(model.rowCount(), 1);
@@ -2677,7 +2678,7 @@ private slots:
         MessageItem caption;
         caption.id = QStringLiteral("run-text");
         caption.senderId = QStringLiteral("u-new");
-        caption.messageType = QStringLiteral("text");
+        caption.setMessageType(MessageType::Text);
         caption.text = QStringLiteral("Fixture caption");
         caption.ts = runBaseMs() + 19500;
         model.mergeMessages(conv, {caption});
@@ -2754,11 +2755,11 @@ private slots:
         quoted.id = QStringLiteral("srv-run-10");
         quoted.cliMsgId = QStringLiteral("cli-run-10");
         quoted.senderId = QStringLiteral("u-new");
-        quoted.messageType = QStringLiteral("image");
-        quoted.mediaUrl = QStringLiteral("https://cdn.example/run-10.jpg");
-        quoted.quoteMsgId = QStringLiteral("run-3");
-        quoted.quoteSender = QStringLiteral("Fixture Sender");
-        quoted.quoteText = QStringLiteral("Fixture quoted");
+        quoted.setMessageType(MessageType::Image);
+        quoted.setMediaUrl(QStringLiteral("https://cdn.example/run-10.jpg"));
+        quoted.setQuoteMsgId(QStringLiteral("run-3"));
+        quoted.setQuoteSender(QStringLiteral("Fixture Sender"));
+        quoted.setQuoteText(QStringLiteral("Fixture quoted"));
         quoted.ts = runBaseMs() + 10000;
         model.mergeMessages(conv, {quoted});
         QCOMPARE(model.rowCount(), 40);
@@ -2778,9 +2779,9 @@ private slots:
         MessageItem poll;
         poll.id = QStringLiteral("run-poll");
         poll.senderId = QStringLiteral("u-new");
-        poll.messageType = QStringLiteral("poll");
+        poll.setMessageType(MessageType::Poll);
         poll.text = QStringLiteral("Fixture question");
-        poll.pollData = {{"poll_id", 77LL}, {"question", QStringLiteral("Fixture question")}};
+        poll.setPollData({{"poll_id", 77LL}, {"question", QStringLiteral("Fixture question")}});
         poll.ts = runBaseMs() + 20500;
         model.mergeMessages(conv, {poll});
         QCOMPARE(model.rowCount(), 41);
@@ -3106,7 +3107,7 @@ private slots:
             m.cliMsgId = QStringLiteral("cli-") + id;
             m.senderId = isMine ? QStringLiteral("u-me") : QStringLiteral("u-peer");
             m.isMine = isMine;
-            m.messageType = QStringLiteral("text");
+            m.setMessageType(MessageType::Text);
             m.text = QStringLiteral("msg ") + id;
             m.ts = ts;
             return m;
@@ -3139,7 +3140,7 @@ private slots:
         notice.id = QStringLiteral("fx-kind-system");
         notice.cliMsgId = QStringLiteral("cli-fx-kind-system");
         notice.senderId = QStringLiteral("system");
-        notice.messageType = QStringLiteral("system");
+        notice.setMessageType(MessageType::System);
         notice.text = QStringLiteral("Fixture notice");
         notice.ts = 2000;
         MessageModel model;
@@ -3195,18 +3196,18 @@ private slots:
         bare.id = QStringLiteral("fx-kind-link");
         bare.cliMsgId = QStringLiteral("cli-fx-kind-link");
         bare.senderId = QStringLiteral("u-fx-b");
-        bare.messageType = QStringLiteral("link");
+        bare.setMessageType(MessageType::Link);
         bare.text = QStringLiteral("Fixture guide https://example.com/a");
-        bare.extra.insert(QStringLiteral("desc"), QStringLiteral("Fixture see example.com/x"));
+        bare.insertExtra(QStringLiteral("desc"), QStringLiteral("Fixture see example.com/x"));
         bare.ts = 1000;
         MessageItem hrefCard;
         hrefCard.id = QStringLiteral("fx-kind-link-href");
         hrefCard.cliMsgId = QStringLiteral("cli-fx-kind-link-href");
         hrefCard.senderId = QStringLiteral("u-fx-b");
-        hrefCard.messageType = QStringLiteral("link");
+        hrefCard.setMessageType(MessageType::Link);
         hrefCard.text = QStringLiteral("Fixture <b>title</b>");
-        hrefCard.href = QStringLiteral("https://example.com/b");
-        hrefCard.extra.insert(QStringLiteral("desc"), QStringLiteral("Fixture <i>desc</i>"));
+        hrefCard.setHref(QStringLiteral("https://example.com/b"));
+        hrefCard.insertExtra(QStringLiteral("desc"), QStringLiteral("Fixture <i>desc</i>"));
         hrefCard.ts = 2000;
         MessageModel model;
         model.loadConversation(QStringLiteral("fx-link"));
@@ -3235,15 +3236,15 @@ private slots:
         bare.id = QStringLiteral("fx-kind-photo");
         bare.cliMsgId = QStringLiteral("cli-fx-kind-photo");
         bare.senderId = QStringLiteral("u-fx-c");
-        bare.messageType = QStringLiteral("image");
-        bare.mediaUrl = QStringLiteral("https://cdn.example/fx-photo.jpg");
+        bare.setMessageType(MessageType::Image);
+        bare.setMediaUrl(QStringLiteral("https://cdn.example/fx-photo.jpg"));
         bare.ts = 1000;
         MessageItem captioned;
         captioned.id = QStringLiteral("fx-kind-photo-cap");
         captioned.cliMsgId = QStringLiteral("cli-fx-kind-photo-cap");
         captioned.senderId = QStringLiteral("u-fx-c");
-        captioned.messageType = QStringLiteral("image");
-        captioned.mediaUrl = QStringLiteral("https://cdn.example/fx-photo-cap.jpg");
+        captioned.setMessageType(MessageType::Image);
+        captioned.setMediaUrl(QStringLiteral("https://cdn.example/fx-photo-cap.jpg"));
         captioned.text = QStringLiteral("Fixture caption");
         captioned.ts = 2000;
         MessageModel model;
@@ -3264,7 +3265,7 @@ private slots:
         const auto make = [&body](const QString& id, const QString& type, bool mine, bool recalled) {
             MessageItem item;
             item.id = id;
-            item.messageType = type;
+            item.setMessageType(type);
             item.text = body;
             item.isMine = mine;
             item.isRecalled = recalled;
@@ -3305,7 +3306,7 @@ private slots:
         urgent.id = QStringLiteral("fx-flag-urgent");
         urgent.senderId = QStringLiteral("u-fx-f");
         urgent.text = QStringLiteral("Fixture urgent");
-        urgent.extra.insert(QStringLiteral("urgency"), 2);
+        urgent.insertExtra(QStringLiteral("urgency"), 2);
         urgent.ts = 1000;
 
         MessageItem shared;
@@ -3317,9 +3318,9 @@ private slots:
         MessageItem animated;
         animated.id = QStringLiteral("fx-flag-anim");
         animated.senderId = QStringLiteral("u-fx-f");
-        animated.messageType = QStringLiteral("image");
-        animated.mediaUrl = QStringLiteral("https://cdn.example/anim-thumb.jpg");
-        animated.extra.insert(QStringLiteral("animatedUrl"), QStringLiteral("https://cdn.example/anim.webp"));
+        animated.setMessageType(MessageType::Image);
+        animated.setMediaUrl(QStringLiteral("https://cdn.example/anim-thumb.jpg"));
+        animated.insertExtra(QStringLiteral("animatedUrl"), QStringLiteral("https://cdn.example/anim.webp"));
         animated.ts = 3000;
 
         MessageItem recalledDelete;
@@ -3327,7 +3328,7 @@ private slots:
         recalledDelete.senderId = QStringLiteral("u-fx-f");
         recalledDelete.text = QStringLiteral("Fixture deleted");
         recalledDelete.isRecalled = true;
-        recalledDelete.extra.insert(QStringLiteral("recall"), QStringLiteral("delete"));
+        recalledDelete.insertExtra(QStringLiteral("recall"), QStringLiteral("delete"));
         recalledDelete.ts = 4000;
 
         MessageItem recalledUndo;
@@ -3335,7 +3336,7 @@ private slots:
         recalledUndo.senderId = QStringLiteral("u-fx-f");
         recalledUndo.text = QStringLiteral("Fixture recalled");
         recalledUndo.isRecalled = true;
-        recalledUndo.extra.insert(QStringLiteral("recall"), QStringLiteral("undo"));
+        recalledUndo.insertExtra(QStringLiteral("recall"), QStringLiteral("undo"));
         recalledUndo.ts = 5000;
 
         model.loadConversation(QStringLiteral("fx-flags"));
@@ -3384,9 +3385,9 @@ private slots:
         card.id = QStringLiteral("fx-derive-link");
         card.cliMsgId = QStringLiteral("cli-fx-derive-link");
         card.senderId = QStringLiteral("u-fx-e");
-        card.messageType = QStringLiteral("link");
+        card.setMessageType(MessageType::Link);
         card.text = QStringLiteral("Fixture card");
-        card.extra.insert(QStringLiteral("desc"), QStringLiteral("Fixture plain desc"));
+        card.insertExtra(QStringLiteral("desc"), QStringLiteral("Fixture plain desc"));
         card.ts = 1000;
         MessageModel model;
         model.loadConversation(QStringLiteral("fx-derive"));
@@ -3415,7 +3416,7 @@ private slots:
         photo.id = QStringLiteral("fx-recall-photo");
         photo.cliMsgId = QStringLiteral("cli-fx-recall-photo");
         photo.senderId = QStringLiteral("u-fx-r");
-        photo.messageType = QStringLiteral("image");
+        photo.setMessageType(MessageType::Image);
         photo.ts = 1000;
         MessageModel model;
         model.loadConversation(QStringLiteral("fx-recall"));
@@ -3679,7 +3680,7 @@ private slots:
             m.id = id;
             m.ts = ts;
             m.isMine = true;
-            m.status = status;
+            m.setStatus(status);
             return m;
         };
         MessageItem incoming;
@@ -3697,20 +3698,20 @@ private slots:
         });
 
         model.markDeliveredUpTo(QStringLiteral("c-read"), QStringLiteral("m2"));
-        QCOMPARE(model.message(QStringLiteral("c-read"), QStringLiteral("m1")).status, QStringLiteral("delivered"));
-        QCOMPARE(model.message(QStringLiteral("c-read"), QStringLiteral("local-1")).status, QStringLiteral("sending"));
-        QCOMPARE(model.message(QStringLiteral("c-read"), QStringLiteral("m2")).status, QStringLiteral("delivered"));
-        QCOMPARE(model.message(QStringLiteral("c-read"), QStringLiteral("m3")).status, QStringLiteral("sent"));
+        QCOMPARE(model.message(QStringLiteral("c-read"), QStringLiteral("m1")).status(), QStringLiteral("delivered"));
+        QCOMPARE(model.message(QStringLiteral("c-read"), QStringLiteral("local-1")).status(), QStringLiteral("sending"));
+        QCOMPARE(model.message(QStringLiteral("c-read"), QStringLiteral("m2")).status(), QStringLiteral("delivered"));
+        QCOMPARE(model.message(QStringLiteral("c-read"), QStringLiteral("m3")).status(), QStringLiteral("sent"));
 
         model.markSeenUpTo(QStringLiteral("c-read"), QStringLiteral("m1"));
-        QCOMPARE(model.message(QStringLiteral("c-read"), QStringLiteral("m1")).status, QStringLiteral("seen"));
+        QCOMPARE(model.message(QStringLiteral("c-read"), QStringLiteral("m1")).status(), QStringLiteral("seen"));
         model.markDeliveredUpTo(QStringLiteral("c-read"), QStringLiteral("m2"));
-        QCOMPARE(model.message(QStringLiteral("c-read"), QStringLiteral("m1")).status, QStringLiteral("seen"));
+        QCOMPARE(model.message(QStringLiteral("c-read"), QStringLiteral("m1")).status(), QStringLiteral("seen"));
 
         model.loadConversation(QStringLiteral("c-other"));
         model.markSeenUpTo(QStringLiteral("c-read"), QStringLiteral("m3"));
-        QCOMPARE(model.message(QStringLiteral("c-read"), QStringLiteral("m2")).status, QStringLiteral("seen"));
-        QCOMPARE(model.message(QStringLiteral("c-read"), QStringLiteral("m3")).status, QStringLiteral("seen"));
+        QCOMPARE(model.message(QStringLiteral("c-read"), QStringLiteral("m2")).status(), QStringLiteral("seen"));
+        QCOMPARE(model.message(QStringLiteral("c-read"), QStringLiteral("m3")).status(), QStringLiteral("seen"));
     }
 
     void testMergeMessagesSingleFastPath() {
@@ -3722,7 +3723,7 @@ private slots:
         first.id = QStringLiteral("100");
         first.ts = 1000;
         first.text = QStringLiteral("hello");
-        first.extra = {{"urgency", 1}};
+        first.setExtra({{"urgency", 1}});
         model.mergeMessages(QStringLiteral("c-fast"), {first});
         QCOMPARE(model.rowCount(), 1);
         QCOMPARE(model.rowOfMessage(QStringLiteral("100")), 0);
@@ -3730,7 +3731,7 @@ private slots:
         QCOMPARE(model.data(model.index(0), MessageModel::ExtraRole).toMap().value("urgency").toInt(), 1);
 
         MessageItem dup = first;
-        dup.extra.insert(QStringLiteral("animatedUrl"), QStringLiteral("https://cdn.example/a.gif"));
+        dup.insertExtra(QStringLiteral("animatedUrl"), QStringLiteral("https://cdn.example/a.gif"));
         model.mergeMessages(QStringLiteral("c-fast"), {dup});
         QCOMPARE(model.rowCount(), 1);
         QCOMPARE(model.data(model.index(0), MessageModel::ExtraRole).toMap().value("animatedUrl").toString(),
@@ -3808,6 +3809,74 @@ private slots:
         QVERIFY(!gate.pass(QStringLiteral("a"), 21499));
         QCOMPARE(gate.size(), 1);
         QVERIFY(gate.pass(QStringLiteral("a"), 31499));
+    }
+    void testMessageItemCompactionAndLazyExtras()
+    {
+        static_assert(sizeof(MessageItem) <= 272);
+        QVERIFY(sizeof(MessageItem) <= 272);
+
+        MessageItem plain;
+        plain.id = QStringLiteral("m-1");
+        plain.text = QStringLiteral("Fixture plain text");
+        plain.setMessageType(MessageType::Text);
+        plain.setStatus(MessageStatus::Sent);
+        QVERIFY(!plain.hasExtras());
+        QCOMPARE(plain.type(), MessageType::Text);
+        QCOMPARE(plain.messageType(), QStringLiteral("text"));
+        QCOMPARE(plain.statusKind(), MessageStatus::Sent);
+        QCOMPARE(plain.status(), QStringLiteral("sent"));
+
+        plain.setMediaUrl(QString());
+        plain.setHref(QString());
+        plain.setQuoteMsgId(QString());
+        plain.setQuoteSender(QString());
+        plain.setQuoteText(QString());
+        plain.setFileSize(0);
+        plain.setExpireOn(0);
+        plain.setMentions({});
+        plain.setSeenUids({});
+        plain.setExtra({});
+        plain.setPollData({});
+        QVERIFY(!plain.hasExtras());
+
+        plain.setMessageType(u"webchat");
+        QVERIFY(plain.hasExtras());
+        QCOMPARE(plain.type(), MessageType::Custom);
+        QCOMPARE(plain.messageType(), QStringLiteral("webchat"));
+
+        plain.setMessageType(MessageType::Poll);
+        QCOMPARE(plain.type(), MessageType::Poll);
+        QCOMPARE(plain.messageType(), QStringLiteral("poll"));
+
+        MessageItem customStatus;
+        customStatus.setStatus(u"queued");
+        QVERIFY(customStatus.hasExtras());
+        QCOMPARE(customStatus.statusKind(), MessageStatus::Custom);
+        QCOMPARE(customStatus.status(), QStringLiteral("queued"));
+
+        MessageItem a;
+        a.setMessageType(MessageType::Image);
+        a.setMediaUrl(QStringLiteral("https://cdn.example/a.jpg"));
+        a.insertExtra(QStringLiteral("w"), 100);
+        a.setFileSize(2048);
+        QVERIFY(a.hasExtras());
+
+        MessageItem b = a;
+        b.setMediaUrl(QStringLiteral("https://cdn.example/b.jpg"));
+        b.insertExtra(QStringLiteral("w"), 200);
+        b.setFileSize(4096);
+        QCOMPARE(a.mediaUrl(), QStringLiteral("https://cdn.example/a.jpg"));
+        QCOMPARE(a.extra().value(QStringLiteral("w")).toInt(), 100);
+        QCOMPARE(a.fileSize(), 2048);
+        QCOMPARE(b.mediaUrl(), QStringLiteral("https://cdn.example/b.jpg"));
+        QCOMPARE(b.extra().value(QStringLiteral("w")).toInt(), 200);
+        QCOMPARE(b.fileSize(), 4096);
+
+        b.clearExtras();
+        b.setStatus(MessageStatus::Delivered);
+        QVERIFY(!b.hasExtras());
+        QCOMPARE(b.statusKind(), MessageStatus::Delivered);
+        QCOMPARE(a.mediaUrl(), QStringLiteral("https://cdn.example/a.jpg"));
     }
 };
 

@@ -19,9 +19,9 @@ inline qint64 localDay(const MessageItem& m) {
 }
 
 inline QString displayText(const MessageItem& item) {
-    if (item.messageType != QLatin1String("image") && item.messageType != QLatin1String("video")) return item.text;
+    if (item.type() != MessageType::Image && item.type() != MessageType::Video) return item.text;
     if (item.captionCache == 0) return {};
-    const QString caption = Zalos::Core::sanitizeMediaCaption(item.text, {item.mediaUrl, item.href});
+    const QString caption = Zalos::Core::sanitizeMediaCaption(item.text, {item.mediaUrl(), item.href()});
     item.captionCache = caption.isEmpty() ? 0 : 1;
     return caption;
 }
@@ -31,15 +31,15 @@ inline bool earlier(const MessageItem& a, const MessageItem& b) {
 }
 
 inline QString displayMessageType(const MessageItem& item) {
-    if (item.messageType != QLatin1String("text") && item.messageType != QLatin1String("call")) return item.messageType;
+    if (item.type() != MessageType::Text && item.type() != MessageType::Call) return item.messageType();
     const QString text = item.text.trimmed();
     const bool groupEnded = text == QStringLiteral("Cuộc gọi nhóm đã kết thúc")
         || text.compare(QStringLiteral("Group call ended"), Qt::CaseInsensitive) == 0
         || text.compare(QStringLiteral("Group call end"), Qt::CaseInsensitive) == 0;
-    if (groupEnded && (item.messageType == QLatin1String("text")
-                       || (item.messageType == QLatin1String("call") && item.extra.value(QStringLiteral("group")).toBool())))
+    if (groupEnded && (item.type() == MessageType::Text
+                       || (item.type() == MessageType::Call && item.extra().value(QStringLiteral("group")).toBool())))
         return QStringLiteral("system");
-    return item.messageType;
+    return item.messageType();
 }
 
 template <typename Fn>

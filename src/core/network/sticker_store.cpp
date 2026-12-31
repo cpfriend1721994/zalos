@@ -132,6 +132,7 @@ void StickerStore::saveCache() {
 }
 
 void StickerStore::releaseInfo() {
+    QHash<int, QVariantList>{}.swap(m_byCategory);
     if (m_info.isEmpty() || m_cacheFile.isEmpty()) return;
     if (m_infoUnsaved || !QFile::exists(m_cacheFile)) {
         m_saveTimer.stop();
@@ -141,6 +142,16 @@ void StickerStore::releaseInfo() {
     m_info = {};
     m_infoOrder = {};
     m_cacheLoaded = false;
+}
+
+void StickerStore::trimMemory() {
+    releaseInfo();
+    m_recentCache.clear();
+    m_recentUid.clear();
+    if (m_query.isEmpty() && !m_stickers.isEmpty()) {
+        QVariantList{}.swap(m_stickers);
+        emit stickersChanged();
+    }
 }
 
 void StickerStore::remember(const QVariantMap& info) {
@@ -288,6 +299,7 @@ void StickerStore::applyCatalog(const QJsonArray& cates) {
         if (iconUrl.isEmpty()) iconUrl = c.value("thumbImg").toString();
         if (iconUrl.startsWith(QStringLiteral("http://")))
             iconUrl.replace(0, 7, QStringLiteral("https://"));
+        if (iconUrl.isEmpty()) iconUrl = m_catalog.value(id).value(QStringLiteral("iconUrl")).toString();
         m_catalog.insert(id, {{"id", id}, {"name", c.value("name").toString()}, {"iconUrl", iconUrl}});
         if (!m_catalogOrder.contains(id)) m_catalogOrder.append(id);
     }
@@ -320,6 +332,7 @@ void StickerStore::backfillCategories() {
             if (iconUrl.isEmpty()) iconUrl = c.value("thumbImg").toString();
             if (iconUrl.startsWith(QStringLiteral("http://")))
                 iconUrl.replace(0, 7, QStringLiteral("https://"));
+            if (iconUrl.isEmpty()) iconUrl = self->m_catalog.value(cid).value(QStringLiteral("iconUrl")).toString();
             if (name.isEmpty() && iconUrl.isEmpty()) return;
             self->m_catalog.insert(cid, {{"id", cid}, {"name", name}, {"iconUrl", iconUrl}});
             emit self->categoriesChanged();
@@ -386,9 +399,22 @@ void StickerStore::applyCategory(int cateId, const QJsonValue& data) {
         remember(info);
         list.append(info);
     }
+    const QString firstUrl = !list.isEmpty()
+        ? list.first().toMap().value(QStringLiteral("url")).toString()
+        : QString();
     const bool hadIcon = !m_catalog.value(cateId).value(QStringLiteral("iconUrl")).toString().isEmpty();
-    const bool gainedIcon = !hadIcon && !list.isEmpty()
-        && !list.first().toMap().value(QStringLiteral("url")).toString().isEmpty();
+    const bool gainedIcon = !hadIcon && !firstUrl.isEmpty();
+    if (gainedIcon) {
+        if (auto it = m_catalog.find(cateId); it != m_catalog.end()) {
+            it->insert(QStringLiteral("iconUrl"), firstUrl);
+        } else {
+            m_catalog.insert(cateId, QVariantMap{
+                {QStringLiteral("id"), cateId},
+                {QStringLiteral("name"), QString()},
+                {QStringLiteral("iconUrl"), firstUrl},
+            });
+        }
+    }
     m_byCategory.insert(cateId, list);
     if (m_current == cateId && m_query.isEmpty()) setStickers(cateId, list);
     if (gainedIcon) emit categoriesChanged();
@@ -446,14 +472,15 @@ void StickerStore::lookup(const QString& keyword, int limit, std::function<void(
         return;
     }
     QPointer<StickerStore> self(this);
-    auto finish = [self, done](const QList<qint64>& ids) {
-        if (!self) return;
+    const quint64 gen = m_resetGen;
+    auto finish = [self, gen, done](const QList<qint64>& ids) {
+        if (!self || gen != self->m_resetGen) return;
         constexpr int kMaxInFlight = 4;
         auto results = std::make_shared<QHash<qint64, QVariantMap>>();
         auto pending = std::make_shared<QList<qint64>>();
         auto inFlight = std::make_shared<int>(0);
-        auto publish = [self, ids, results, done]() {
-            if (!self) return;
+        auto publish = [self, gen, ids, results, done]() {
+            if (!self || gen != self->m_resetGen) return;
             QVariantList list;
             for (qint64 id : ids) {
                 if (results->contains(id)) list.append(results->value(id));
@@ -475,8 +502,8 @@ void StickerStore::lookup(const QString& keyword, int limit, std::function<void(
         }
         auto pump = std::make_shared<std::function<void()>>();
         std::weak_ptr<std::function<void()>> weakPump = pump;
-        *pump = [self, pending, inFlight, results, publish, weakPump]() {
-            if (!self) return;
+        *pump = [self, gen, pending, inFlight, results, publish, weakPump]() {
+            if (!self || gen != self->m_resetGen) return;
             ZaloSession* s2 = self->session();
             while (*inFlight < kMaxInFlight && !pending->isEmpty()) {
                 if (!s2) {
@@ -486,8 +513,9 @@ void StickerStore::lookup(const QString& keyword, int limit, std::function<void(
                 const qint64 id = pending->takeFirst();
                 ++*inFlight;
                 const auto keepAlive = weakPump.lock();
-                s2->fetchStickerDetail(id, [self, id, results, pending, inFlight, publish, keepAlive](bool ok, const QJsonValue& d, const QString&, int) {
-                    if (self && ok) {
+                s2->fetchStickerDetail(id, [self, gen, id, results, pending, inFlight, publish, keepAlive](bool ok, const QJsonValue& d, const QString&, int) {
+                    if (!self || gen != self->m_resetGen) return;
+                    if (ok) {
                         const QVariantMap info = describe(d.toObject());
                         if (!info.isEmpty()) {
                             self->remember(info);
@@ -502,8 +530,8 @@ void StickerStore::lookup(const QString& keyword, int limit, std::function<void(
         };
         (*pump)();
     };
-    s->searchStickers(keyword, [self, finish, keyword, limit](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!self) return;
+    s->searchStickers(keyword, [self, gen, finish, keyword, limit](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!self || gen != self->m_resetGen) return;
         QList<qint64> ids;
         QJsonArray suggested = ok ? data.toObject().value("sugg_sticker").toArray() : QJsonArray();
         if (suggested.isEmpty() && ok)
@@ -518,7 +546,8 @@ void StickerStore::lookup(const QString& keyword, int limit, std::function<void(
             finish(ids);
             return;
         }
-        session->searchStickerIds(keyword, limit, [finish, limit](bool ok2, const QJsonValue& d2, const QString&, int) {
+        session->searchStickerIds(keyword, limit, [self, gen, finish, limit](bool ok2, const QJsonValue& d2, const QString&, int) {
+            if (!self || gen != self->m_resetGen) return;
             QList<qint64> found;
             for (const QJsonValue& v : (ok2 ? stickerArray(d2) : QJsonArray())) {
                 const qint64 id = v.toObject().value("sticker_id").toVariant().toLongLong();

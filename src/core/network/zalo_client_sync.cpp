@@ -126,10 +126,10 @@ void ZaloClient::addSystemNotice(const QString& threadId, bool isGroup, const QS
     if (ts < kMinPlausibleEpochMs) ts = QDateTime::currentMSecsSinceEpoch();
     Models::MessageItem notice;
     notice.id = systemNoticeId(threadId, text, ts);
-    notice.messageType = QStringLiteral("system");
+    notice.setMessageType(Models::MessageType::System);
     notice.senderId = QStringLiteral("system");
     notice.text = text;
-    notice.extra = extra;
+    notice.setExtra(extra);
     notice.ts = ts;
     notice.timeStr = QDateTime::fromMSecsSinceEpoch(ts).toString("HH:mm");
     if (isThreadResident(threadId) || !cacheUsable()) m_messageModel->mergeMessages(threadId, {notice});
@@ -213,7 +213,7 @@ void ZaloClient::postReminderNotice(const QString& groupId, const QString& remin
     addSystemNotice(groupId, true, text, at, reminderId.isEmpty() ? QVariantMap{} : QVariantMap{{"reminderEventId", reminderId}});
     m_reminderNotices.insert(reminderKey(groupId, reminderId, at / kMinuteMs), row.id);
     if (!alert) return;
-    row.messageType = QStringLiteral("system");
+    row.setMessageType(Models::MessageType::System);
     row.senderId = QStringLiteral("system");
     row.text = text;
     row.ts = at;
@@ -223,8 +223,8 @@ void ZaloClient::postReminderNotice(const QString& groupId, const QString& remin
 }
 
 bool ZaloClient::noteReminderCard(const QString& groupId, const Models::MessageItem& item) {
-    if (item.messageType != QLatin1String("ecard")) return false;
-    const QString reminderId = item.extra.value(QStringLiteral("reminderEventId")).toString();
+    if (item.type() != Models::MessageType::Ecard) return false;
+    const QString reminderId = item.extra().value(QStringLiteral("reminderEventId")).toString();
     if (reminderId.isEmpty()) return false;
     bool alerted = false;
     for (const QString& id : {reminderId, QString()}) {

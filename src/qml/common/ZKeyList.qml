@@ -15,6 +15,7 @@ ListView {
 
     activeFocusOnTab: true
     highlightFollowsCurrentItem: false
+    reuseItems: true
 
     TapHandler {
         gesturePolicy: TapHandler.ReleaseWithinBounds

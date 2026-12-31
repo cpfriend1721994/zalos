@@ -527,33 +527,34 @@ void MediaArchive::rekeyMessage(const QString& convId, const QString& cliMsgId, 
 
 void MediaArchive::enqueueMessage(const QString& convId, const Models::MessageItem& item) {
     if (!isBound() || convId.isEmpty() || item.id.isEmpty() || item.isRecalled) return;
-    const QString t = item.messageType;
-    const bool isMedia = t == QLatin1String("image") || t == QLatin1String("video")
-        || t == QLatin1String("voice") || t == QLatin1String("file");
+    const Models::MessageType t = item.type();
+    const bool isMedia = t == Models::MessageType::Image || t == Models::MessageType::Video
+        || t == Models::MessageType::Voice || t == Models::MessageType::File;
     if (!isMedia) return;
     if (!item.cliMsgId.isEmpty()) rekeyMessage(convId, item.cliMsgId, item.id);
-    if (item.expireOn > 0) return;
-    if (t == QLatin1String("image")) {
-        const QString thumb = item.mediaUrl;
-        const QString full = item.href.isEmpty() ? thumb : item.href;
-        if (!full.isEmpty()) queueUrl(convId, item.id, item.cliMsgId, QStringLiteral("photos"), full, QStringLiteral(""), item.fileSize, item.ts);
-        if (!thumb.isEmpty() && thumb != full) {
-            queueUrl(convId, item.id, item.cliMsgId, QStringLiteral("photos"), thumb, QStringLiteral(""), 0, item.ts);
+    if (item.expireOn() > 0) return;
+    const QString& mediaUrl = item.mediaUrl();
+    const QString& href = item.href();
+    const qint64 fileSize = item.fileSize();
+    if (t == Models::MessageType::Image) {
+        const QString& full = href.isEmpty() ? mediaUrl : href;
+        if (!full.isEmpty()) queueUrl(convId, item.id, item.cliMsgId, QStringLiteral("photos"), full, QStringLiteral(""), fileSize, item.ts);
+        if (!mediaUrl.isEmpty() && mediaUrl != full) {
+            queueUrl(convId, item.id, item.cliMsgId, QStringLiteral("photos"), mediaUrl, QStringLiteral(""), 0, item.ts);
         }
-    } else if (t == QLatin1String("video")) {
-        if (!item.href.isEmpty()) queueUrl(convId, item.id, item.cliMsgId, QStringLiteral("videos"), item.href, item.text, item.fileSize, item.ts);
-        if (!item.mediaUrl.isEmpty() && item.mediaUrl != item.href) {
-            queueUrl(convId, item.id, item.cliMsgId, QStringLiteral("photos"), item.mediaUrl, QStringLiteral(""), 0, item.ts);
+    } else if (t == Models::MessageType::Video) {
+        if (!href.isEmpty()) queueUrl(convId, item.id, item.cliMsgId, QStringLiteral("videos"), href, item.text, fileSize, item.ts);
+        if (!mediaUrl.isEmpty() && mediaUrl != href) {
+            queueUrl(convId, item.id, item.cliMsgId, QStringLiteral("photos"), mediaUrl, QStringLiteral(""), 0, item.ts);
         }
-    } else if (t == QLatin1String("voice")) {
-        const QString audioUrl = item.href.isEmpty() ? item.mediaUrl : item.href;
-        if (!audioUrl.isEmpty()) queueUrl(convId, item.id, item.cliMsgId, QStringLiteral("voice"), audioUrl, QStringLiteral(""), item.fileSize, item.ts);
-    } else if (t == QLatin1String("file")) {
-        const QString fileUrl = item.href.isEmpty() ? item.mediaUrl : item.href;
-        const QString name = item.extra.value(QStringLiteral("fileName")).toString().isEmpty()
-                                 ? item.text
-                                 : item.extra.value(QStringLiteral("fileName")).toString();
-        if (!fileUrl.isEmpty()) queueUrl(convId, item.id, item.cliMsgId, QStringLiteral("files"), fileUrl, name, item.fileSize, item.ts);
+    } else if (t == Models::MessageType::Voice) {
+        const QString& audioUrl = href.isEmpty() ? mediaUrl : href;
+        if (!audioUrl.isEmpty()) queueUrl(convId, item.id, item.cliMsgId, QStringLiteral("voice"), audioUrl, QStringLiteral(""), fileSize, item.ts);
+    } else if (t == Models::MessageType::File) {
+        const QString& fileUrl = href.isEmpty() ? mediaUrl : href;
+        const QString extraName = item.extra().value(QStringLiteral("fileName")).toString();
+        const QString& name = extraName.isEmpty() ? item.text : extraName;
+        if (!fileUrl.isEmpty()) queueUrl(convId, item.id, item.cliMsgId, QStringLiteral("files"), fileUrl, name, fileSize, item.ts);
     }
 }
 

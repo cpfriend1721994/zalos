@@ -45,7 +45,7 @@ QVariant ConversationModel::data(const QModelIndex& index, int role) const {
         case IsTypingRole: return item.isTyping;
         case TypingNameRole: return denseValue(m_typing, item.id);
         case DraftRole: return denseValue(m_drafts, item.id);
-        case MemberAvatarsRole: return denseValue(m_memberAvatars, item.id);
+        case MemberAvatarsRole: return memberAvatars(item.id);
         case HasUnreadMentionRole: return item.hasUnreadMention;
         case IsHiddenRole: return m_hiddenIds.contains(item.id);
         case IsOfficialRole: return isOfficialAccount(item);
@@ -844,13 +844,47 @@ void ConversationModel::setDraft(const QString& convId, const QString& text) {
     if (row >= 0) emit dataChanged(index(row), index(row), {DraftRole, PreviewTextRole});
 }
 
-void ConversationModel::setMemberAvatars(const QString& convId, const QVariantList& members) {
-    if (denseValue(m_memberAvatars, convId) == members) return;
-    if (members.isEmpty()) m_memberAvatars.erase(convId);
-    else m_memberAvatars.insert_or_assign(convId, members);
+void ConversationModel::setMemberThumbnails(const QString& convId, const std::array<MemberThumb, 4>& members, int count) {
+    MemberAvatarGroup next;
+    const int clamped = qBound(0, count, 4);
+    next.count = static_cast<quint8>(clamped);
+    for (int i = 0; i < clamped; ++i) next.items[size_t(i)] = members[size_t(i)];
+    const auto it = m_memberAvatars.find(convId);
+    if (next.count == 0) {
+        if (it == m_memberAvatars.end()) return;
+        m_memberAvatars.erase(it);
+    } else {
+        if (it != m_memberAvatars.end() && it->second == next) return;
+        m_memberAvatars.insert_or_assign(convId, std::move(next));
+    }
     const int row = filteredRow(convId);
     if (row >= 0) emit dataChanged(index(row), index(row), {MemberAvatarsRole});
     emit memberAvatarsChanged(convId);
+}
+
+void ConversationModel::setMemberAvatars(const QString& convId, const QVariantList& members) {
+    std::array<MemberThumb, 4> packed{};
+    const int count = qMin(4, int(members.size()));
+    for (int i = 0; i < count; ++i) {
+        const QVariantMap map = members.at(i).toMap();
+        packed[size_t(i)] = MemberThumb{
+            map.value(QStringLiteral("avatar")).toString(),
+            map.value(QStringLiteral("name")).toString(),
+        };
+    }
+    setMemberThumbnails(convId, packed, count);
+}
+
+QVariantList ConversationModel::memberAvatars(const QString& convId) const {
+    const auto it = m_memberAvatars.find(convId);
+    if (it == m_memberAvatars.end() || it->second.count == 0) return {};
+    QVariantList out;
+    out.reserve(it->second.count);
+    for (quint8 i = 0; i < it->second.count; ++i) {
+        const MemberThumb& t = it->second.items[i];
+        out.append(QVariantMap{{QStringLiteral("avatar"), t.avatar}, {QStringLiteral("name"), t.name}});
+    }
+    return out;
 }
 
 void ConversationModel::clearDrafts() {

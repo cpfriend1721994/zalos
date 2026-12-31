@@ -4,6 +4,7 @@
 
 #include <QImage>
 #include <QPointer>
+#include <QSize>
 #include <QVariantList>
 
 #include <array>
@@ -11,6 +12,7 @@
 #include <optional>
 
 class QQuickImageResponse;
+class QQuickWindow;
 
 namespace Zalos::Core::Paint {
 
@@ -69,6 +71,7 @@ public:
     int shownMembers() const { return m_shownMembers; }
     int readyMembers() const;
     int requestedPixels() const { return m_picture.pixels; }
+    int cpuImageCountForTesting() const;
     bool statusDotShown() const;
     QColor statusDotColor() const;
 
@@ -87,6 +90,7 @@ protected:
     void timerEvent(QTimerEvent* event) override;
     QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data) override;
     void itemChange(ItemChange change, const ItemChangeData& value) override;
+    void releaseResources() override;
 
 private:
     static constexpr int kMaxMembers = 4;
@@ -95,7 +99,9 @@ private:
         QString url;
         QString name;
         QPointer<QQuickImageResponse> response;
-        QImage image;
+        mutable QImage image;
+        QSize imageSize;
+        qint64 textureKey{0};
         int pixels{0};
         PictureState state{PictureState::None};
         bool retryable{false};
@@ -105,6 +111,7 @@ private:
     bool isUnnamed() const;
     bool showsVerifiedBadge() const;
     bool imagePending() const;
+    bool hasWaitingPicture() const;
     int memberCells() const;
     int cellSize() const;
     QPointF cellPosition(int index) const;
@@ -117,12 +124,18 @@ private:
     void load(Picture& picture, int logicalSize);
     void finish(Picture& picture, const QImage& image);
     void drop(Picture& picture);
+    void resetPictureForRelease(Picture& picture);
     void pictureSettled(Picture& picture);
     void reload();
     void scheduleRetry();
+    void scheduleReloadIfTextureLost();
+    void reloadIfTextureLost();
+    void connectWindow(QQuickWindow* win);
+    void onSceneGraphInvalidated();
 
+    bool paintPicture(QSGNode* parent, const Picture& picture, const QRectF& rect);
     void paintDisc(QSGNode* root, qreal dpr) const;
-    void paintMembers(QSGNode* root, qreal dpr) const;
+    void paintMembers(QSGNode* root, qreal dpr);
     void paintBadges(QSGNode* root, qreal dpr) const;
 
     Picture m_picture;
@@ -132,6 +145,8 @@ private:
     QString m_iconName;
     std::optional<bool> m_isGroup;
     QMetaObject::Connection m_retryRequest;
+    QMetaObject::Connection m_sceneInvalidatedConn;
+    QPointer<QQuickWindow> m_connectedWindow;
     QBasicTimer m_slowTimer;
     QBasicTimer m_retryTimer;
     Tween m_fade{Tween::Curve::Linear, 1.0};
@@ -147,6 +162,7 @@ private:
     bool m_loadSlow{false};
     bool m_retrying{false};
     bool m_contentDirty{true};
+    bool m_reloadQueued{false};
 };
 
 }

@@ -397,7 +397,7 @@ private slots:
         auto* msgModel = client.messageModel();
         msgModel->setReaction("u-new", "1", QString::fromUtf8("❤️👍 2"));
         QCOMPARE(msgModel->data(msgModel->index(0), MessageModel::ReactionRole).toString(), QString::fromUtf8("❤️👍 2"));
-        MessageItem mine; mine.id = "3"; mine.ts = now + 1000; mine.text = "mine"; mine.isMine = true; mine.status = "sent";
+        MessageItem mine; mine.id = "3"; mine.ts = now + 1000; mine.text = "mine"; mine.isMine = true; mine.setStatus(MessageStatus::Sent);
         msgModel->mergeMessages("u-new", {mine});
         msgModel->markSeenUpTo("u-new", "3");
         QCOMPARE(msgModel->data(msgModel->index(2), MessageModel::StatusRole).toString(), QString("seen"));
@@ -575,9 +575,9 @@ private slots:
         QVERIFY(client.ui()->showForwardModal());
         client.ui()->closeForwardModal();
         {
-            MessageItem call; call.id = "9960"; call.ts = now + 4000; call.messageType = "call"; call.text = "Fixture call";
-            MessageItem sticker; sticker.id = "9961"; sticker.ts = now + 5000; sticker.messageType = "sticker";
-            sticker.mediaUrl = "https://example.invalid/s.png";
+            MessageItem call; call.id = "9960"; call.ts = now + 4000; call.setMessageType(MessageType::Call); call.text = "Fixture call";
+            MessageItem sticker; sticker.id = "9961"; sticker.ts = now + 5000; sticker.setMessageType(MessageType::Sticker);
+            sticker.setMediaUrl("https://example.invalid/s.png");
             client.messageModel()->mergeMessages("u-new", {call, sticker});
             QSignalSpy notices(&client, &ZaloClient::notice);
             QCOMPARE(client.copyMessages({"1", "9960"}), stamp(now - 1000) + QStringLiteral(" first"));
@@ -594,10 +594,10 @@ private slots:
             QCOMPARE(notices.count(), 4);
         }
         {
-            MessageItem a; a.id = "9970"; a.ts = now - 600000; a.messageType = "image"; a.mediaUrl = "https://example.invalid/1.jpg";
-            a.senderId = "u-album"; a.extra.insert("groupLayoutId", "L1");
-            MessageItem b = a; b.id = "9971"; b.ts = now; b.mediaUrl = "https://example.invalid/2.jpg";
-            MessageItem c = a; c.id = "9972"; c.ts = now + 1000; c.mediaUrl = "https://example.invalid/3.jpg"; c.extra.insert("groupLayoutId", "L2");
+            MessageItem a; a.id = "9970"; a.ts = now - 600000; a.setMessageType(MessageType::Image); a.setMediaUrl("https://example.invalid/1.jpg");
+            a.senderId = "u-album"; a.insertExtra("groupLayoutId", "L1");
+            MessageItem b = a; b.id = "9971"; b.ts = now; b.setMediaUrl("https://example.invalid/2.jpg");
+            MessageItem c = a; c.id = "9972"; c.ts = now + 1000; c.setMediaUrl("https://example.invalid/3.jpg"); c.insertExtra("groupLayoutId", "L2");
             MessageModel albums;
             albums.loadConversation("album-fixture");
             albums.mergeMessages("album-fixture", {a, b, c});

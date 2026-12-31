@@ -130,10 +130,11 @@ void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const 
 
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     Models::MessageItem local = newLocalOutgoingItem(convId, now);
-    local.messageType = Zalos::Core::FileNamePolicy::localAttachmentType(ext);
-    local.mediaUrl = (isImage || isVideo) ? QUrl::fromLocalFile(path).toString() : QString();
-    if (isGif) local.extra.insert(QStringLiteral("animatedUrl"), local.mediaUrl);
-    if (!album.isEmpty()) local.extra.insert(QStringLiteral("groupLayoutId"), album.value("groupLayoutId").toString());
+    local.setMessageType(Zalos::Core::FileNamePolicy::localAttachmentType(ext));
+    const QString localMediaUrl = (isImage || isVideo) ? QUrl::fromLocalFile(path).toString() : QString();
+    local.setMediaUrl(localMediaUrl);
+    if (isGif) local.insertExtra(QStringLiteral("animatedUrl"), localMediaUrl);
+    if (!album.isEmpty()) local.insertExtra(QStringLiteral("groupLayoutId"), album.value("groupLayoutId").toString());
     local.text = isImage ? caption.trimmed() : info.fileName();
     QJsonObject extras = album;
     if (isGroup && isImage && !isGif && !mentions.isEmpty()) {
@@ -141,7 +142,7 @@ void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const 
         for (const QJsonValue& v : mentions) {
             QJsonObject mention = v.toObject();
             const QString uid = mention.value("uid").toString();
-            local.mentions.append({uid, mention.value("pos").toInt(), mention.value("len").toInt()});
+            local.mutableMentions().append({uid, mention.value("pos").toInt(), mention.value("len").toInt()});
             mention.insert("type", uid == QLatin1String("-1") ? 1 : 0);
             wire.append(mention);
         }
@@ -189,9 +190,9 @@ void ZaloClient::sendStickerItem(qint64 stickerId, qint64 cateId, int type) {
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     Models::MessageItem local = newLocalOutgoingItem(convId, now);
     const QString cliMsgId = local.cliMsgId;
-    local.messageType = QStringLiteral("sticker");
+    local.setMessageType(Models::MessageType::Sticker);
     local.text = L("[Sticker]", "[Sticker]");
-    local.mediaUrl = stickerThumb(QString::number(stickerId));
+    local.setMediaUrl(stickerThumb(QString::number(stickerId)));
     m_messageModel->mergeMessages(convId, {local});
     m_conversationModel->recordMessage(convId, L("[Sticker]", "[Sticker]"), L("Bạn: ", "You: "), local.ts, false);
 

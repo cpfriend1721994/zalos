@@ -218,7 +218,8 @@ void MessageRowItem::prepareText() {
     } else if (!m_isRecalled && m_hasRichMarkup) {
         const auto* theme = ThemeManager::s_instance;
         const QString link = theme ? theme->uiLinkColorHex() : QStringLiteral("#0068ff");
-        m_body.setRich(QStringLiteral("<style>a{color:%1;text-decoration:none}</style>").arg(link) + m_richText, font);
+        const QColor linkColor = theme ? theme->uiLinkColor() : QColor(QStringLiteral("#0068ff"));
+        m_body.setRich(QStringLiteral("<style>a{color:%1;text-decoration:none}</style>").arg(link) + m_richText, font, linkColor);
     } else {
         m_body.setPlain(m_isRecalled ? m_recallText : m_text, font);
     }

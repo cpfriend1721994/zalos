@@ -83,6 +83,18 @@ void EmojiRowItem::mouseUngrabEvent() {
     m_pressedCol = -1;
 }
 
+void EmojiRowItem::clearHover() {
+    m_pressedCol = -1;
+    setHoveredCol(-1);
+}
+
+void EmojiRowItem::itemChange(ItemChange change, const ItemChangeData& value) {
+    if (change == ItemVisibleHasChanged && !value.boolValue) {
+        clearHover();
+    }
+    DrawnItem::itemChange(change, value);
+}
+
 QSGNode* EmojiRowItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) {
     auto* root = static_cast<QSGNode*>(oldNode);
     if (!window() || !ThemeManager::s_instance || width() <= 0.0 || height() <= 0.0) {

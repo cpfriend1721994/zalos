@@ -152,8 +152,11 @@ QImage IconImageProvider::render(const QString& id, const QSize& requestedSize) 
             const qreal innerR = outerR * ratio;
             painter.drawEllipse(center, innerR, innerR);
         });
-        QMutexLocker lock(&cacheMutex());
-        dotCache().insert(cacheKey, new QImage(image));
+        const int costKb = qMax(1, int((image.sizeInBytes() + 1023) / 1024));
+        if (costKb <= 64) {
+            QMutexLocker lock(&cacheMutex());
+            dotCache().insert(cacheKey, new QImage(image), costKb);
+        }
         return image;
     }
 

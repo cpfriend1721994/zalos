@@ -327,8 +327,8 @@ private slots:
                                     {"thumb", "https://example.invalid/static.webp"}}}
         };
         const MessageItem webpItem = client.toMessageItemForTesting(staticWebp, false);
-        QCOMPARE(webpItem.messageType, QStringLiteral("image"));
-        QVERIFY(webpItem.extra.value("animatedUrl").toString().isEmpty());
+        QCOMPARE(webpItem.messageType(), QStringLiteral("image"));
+        QVERIFY(webpItem.extra().value("animatedUrl").toString().isEmpty());
 
         const QJsonObject animGif{
             {"msgId", "7102"}, {"uidFrom", "u-p1"}, {"idTo", "u-me"},
@@ -337,8 +337,8 @@ private slots:
                                     {"thumb", "https://example.invalid/anim.jpg"}}}
         };
         const MessageItem gifItem = client.toMessageItemForTesting(animGif, false);
-        QCOMPARE(gifItem.messageType, QStringLiteral("image"));
-        QCOMPARE(gifItem.extra.value("animatedUrl").toString(), QStringLiteral("https://example.invalid/anim.gif"));
+        QCOMPARE(gifItem.messageType(), QStringLiteral("image"));
+        QCOMPARE(gifItem.extra().value("animatedUrl").toString(), QStringLiteral("https://example.invalid/anim.gif"));
 
         const QJsonObject zgifMsg{
             {"msgId", "7103"}, {"uidFrom", "u-p1"}, {"idTo", "g-gif"},
@@ -347,8 +347,8 @@ private slots:
                                     {"thumb", "https://zchat-search.zadn.vn/8884179135713762630_png"}}}
         };
         const MessageItem zgifItem = client.toMessageItemForTesting(zgifMsg, true);
-        QCOMPARE(zgifItem.messageType, QStringLiteral("image"));
-        QCOMPARE(zgifItem.extra.value("animatedUrl").toString(),
+        QCOMPARE(zgifItem.messageType(), QStringLiteral("image"));
+        QCOMPARE(zgifItem.extra().value("animatedUrl").toString(),
                  QStringLiteral("https://zchat-search.zadn.vn/8884179135713762630_gif"));
 
         {
@@ -369,9 +369,9 @@ private slots:
             MessageItem cachedGif;
             cachedGif.id = QStringLiteral("msg-gif-902");
             cachedGif.senderId = QStringLiteral("u-ts-peer");
-            cachedGif.messageType = QStringLiteral("image");
-            cachedGif.mediaUrl = QStringLiteral("https://zgif-v2.zdn.vn/thumb.png");
-            cachedGif.href = QStringLiteral("https://zgif-v2.zdn.vn/anim.gif");
+            cachedGif.setMessageType(MessageType::Image);
+            cachedGif.setMediaUrl(QStringLiteral("https://zgif-v2.zdn.vn/thumb.png"));
+            cachedGif.setHref(QStringLiteral("https://zgif-v2.zdn.vn/anim.gif"));
             cachedGif.ts = 1700000123457LL;
             QVERIFY(store.saveMessage(QStringLiteral("u-ts-peer"), cachedGif, zgifMsg, true));
 
@@ -386,10 +386,10 @@ private slots:
             for (const MessageItem& r : reloaded) {
                 if (r.id == QStringLiteral("msg-gif-902")) {
                     foundGif = true;
-                    QCOMPARE(r.extra.value("animatedUrl").toString(), cachedGif.href);
+                    QCOMPARE(r.extra().value("animatedUrl").toString(), cachedGif.href());
                 } else if (r.id == QStringLiteral("msg-webp-903")) {
                     foundWebp = true;
-                    QVERIFY(r.extra.value("animatedUrl").toString().isEmpty());
+                    QVERIFY(r.extra().value("animatedUrl").toString().isEmpty());
                 }
             }
             QVERIFY(foundGif);
@@ -398,7 +398,7 @@ private slots:
             MessageModel gifModel;
             gifModel.loadConversation(QStringLiteral("u-ts-peer"));
             MessageItem staleGif = gifItem;
-            staleGif.extra.remove(QStringLiteral("animatedUrl"));
+            staleGif.removeExtra(QStringLiteral("animatedUrl"));
             gifModel.mergeMessages(QStringLiteral("u-ts-peer"), {staleGif});
             QVERIFY(gifModel.data(gifModel.index(0), MessageModel::ExtraRole).toMap().value("animatedUrl").toString().isEmpty());
             QSignalSpy backfillSpy(&gifModel, &MessageModel::dataChanged);

@@ -381,6 +381,7 @@ int main(int argc, char* argv[]) {
     QGuiApplication app(argc, argv);
     QNetworkProxyFactory::setUseSystemConfiguration(true);
     QImageReader::setAllocationLimit(64);
+    Zalos::Core::configureThreadPool();
     describeApplication(app);
     Zalos::Core::Platform::WheelBoost::applyWheelScrollLines(app.styleHints());
     Zalos::Core::Platform::WheelBoost wheelBoost;

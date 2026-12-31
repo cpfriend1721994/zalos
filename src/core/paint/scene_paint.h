@@ -58,8 +58,10 @@ QImage dotImage(const QColor& ring, const QColor& fill, int innerPermille, int s
 QImage boxImage(const QSizeF& size, const BoxStyle& style, qreal dpr);
 void clearCaches();
 qsizetype liveTextureCountForTesting(QQuickWindow* window);
+void clearWindowTexturesForTesting(QQuickWindow* window);
 
 QSGImageNode* addImage(QSGNode* parent, QQuickWindow* window, const QImage& image, const QRectF& rect);
+bool addCachedTexture(QSGNode* parent, QQuickWindow* window, qint64 imageCacheKey, const QSize& imageSize, const QRectF& rect);
 QSGNode* addFill(QSGNode* parent, QQuickWindow* window, const QRectF& rect, const QColor& color);
 void addBox(QSGNode* parent, QQuickWindow* window, const QRectF& rect, const BoxStyle& style, qreal dpr);
 void addIcon(QSGNode* parent, QQuickWindow* window, const QString& name, const QColor& color, const QRectF& rect, qreal dpr, bool filled = true);

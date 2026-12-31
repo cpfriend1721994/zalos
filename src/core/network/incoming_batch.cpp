@@ -37,7 +37,8 @@ IncomingRecalls recallsIn(const QJsonArray& messages, bool isGroup, const QStrin
 }
 
 bool mentionsUser(const Models::MessageItem& item, const QString& myUid) {
-    return !myUid.isEmpty() && std::any_of(item.mentions.cbegin(), item.mentions.cend(), [&myUid](const Models::MessageMention& mention) {
+    const auto& mentions = item.mentions();
+    return !myUid.isEmpty() && std::any_of(mentions.cbegin(), mentions.cend(), [&myUid](const Models::MessageMention& mention) {
         return mention.uid == myUid || mention.uid == QLatin1String("-1");
     });
 }
@@ -49,7 +50,7 @@ NoticePlan noticePlan(const NoticeRules& rules, const NoticeScene& scene) {
 
 PendingNotice noticeFor(const Models::MessageItem& item, const QString& groupName, bool isGroup, const QString& sender,
                         const QString& preview) {
-    const bool named = isGroup && item.messageType != QLatin1String("system") && !sender.isEmpty();
+    const bool named = isGroup && item.type() != Models::MessageType::System && !sender.isEmpty();
     return {isGroup ? groupName : sender, named ? sender + QStringLiteral(": ") + preview : preview, item.id};
 }
 

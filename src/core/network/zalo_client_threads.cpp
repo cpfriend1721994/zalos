@@ -280,10 +280,10 @@ void ZaloClient::sendVoiceMessage(const QString& convId, const QString& filePath
     const bool isGroup = isGroupThread(convId);
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     Models::MessageItem local = newLocalOutgoingItem(convId, now);
-    local.messageType = QStringLiteral("voice");
+    local.setMessageType(Models::MessageType::Voice);
     local.text = L("Tin nhắn thoại", "Voice message");
-    local.href = QUrl::fromLocalFile(filePath).toString();
-    local.extra = QVariantMap{{"durationMs", durationMs}};
+    local.setHref(QUrl::fromLocalFile(filePath).toString());
+    local.setExtra(QVariantMap{{"durationMs", durationMs}});
     local.senderAvatar = m_userAvatar;
     m_messageModel->mergeMessages(convId, {local});
     m_conversationModel->recordMessage(convId, L("[Tin nhắn thoại]", "[Voice message]"), L("Bạn: ", "You: "), local.ts, false);
@@ -508,7 +508,7 @@ void ZaloClient::collectCurrentMentions(const QString& convId, int unreadCount) 
         for (auto it = thread.crbegin(); it != thread.crend() && seen < unreadCount; ++it) {
             if (it->isMine) continue;
             ++seen;
-            for (const auto& men : it->mentions) {
+            for (const auto& men : it->mentions()) {
                 if (men.uid == m_myUid || men.uid == QLatin1String("-1")) {
                     ids.prepend(it->id);
                     break;

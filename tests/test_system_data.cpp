@@ -113,9 +113,9 @@ public:
         if (!writeFixture(m_cache.path() + QStringLiteral("/avatars/") + key, bytes)) return false;
         Zalos::Core::Models::MessageItem item;
         item.id = QStringLiteral("m-photo-fixture-%1").arg(++m_seq);
-        item.messageType = QStringLiteral("image");
-        item.mediaUrl = url;
-        item.href = url;
+        item.setMessageType(Zalos::Core::Models::MessageType::Image);
+        item.setMediaUrl(url);
+        item.setHref(url);
         item.ts = 1700000000000LL + m_seq;
         m_archive->enqueueMessage(QStringLiteral("c-photo-fixture"), item);
         return QTest::qWaitFor([&]() { return !m_archive->localPathForUrl(url).isEmpty(); }, 5000);
@@ -261,7 +261,7 @@ public:
         const qsizetype start = body.indexOf("\r\n\r\n");
         return start < 0 || start + 4 >= body.size() ? '\0' : body.at(start + 4);
     }
-    QString status(const QString& id) const { return client.messageModel()->message(convId, id).status; }
+    QString status(const QString& id) const { return client.messageModel()->message(convId, id).status(); }
 
     QString convId;
     TestSupport::LoopbackApi api;
@@ -593,7 +593,7 @@ private slots:
         const auto noticesIn = [&client](const QString& gid) {
             QStringList texts;
             for (const auto& item : client.messageModel()->threadOf(gid)) {
-                if (item.messageType == QLatin1String("system")) texts << item.text;
+                if (item.type() == MessageType::System) texts << item.text;
             }
             return texts;
         };
@@ -803,10 +803,10 @@ private slots:
         MessageItem item;
         item.id = "9001";
         QVERIFY(!mentionsUser(item, "u-me"));
-        item.mentions = {{"u-me", 0, 3}};
+        item.setMentions({{"u-me", 0, 3}});
         QVERIFY(mentionsUser(item, "u-me"));
         QVERIFY(!mentionsUser(item, "u-other"));
-        item.mentions = {{"-1", 0, 3}};
+        item.setMentions({{"-1", 0, 3}});
         QVERIFY(mentionsUser(item, "u-other"));
         QVERIFY(!mentionsUser(item, QString()));
 
@@ -825,7 +825,7 @@ private slots:
         QCOMPARE(noticeFor(item, "Fixture Group", true, "Sender", "hi").title, QStringLiteral("Fixture Group"));
         QCOMPARE(noticeFor(item, QString(), false, "Sender", "hi").title, QStringLiteral("Sender"));
         QCOMPARE(noticeFor(item, QString(), false, "Sender", "hi").body, QStringLiteral("hi"));
-        item.messageType = "system";
+        item.setMessageType(MessageType::System);
         QCOMPARE(noticeFor(item, "Fixture Group", true, "Sender", "hi").body, QStringLiteral("hi"));
     }
 
@@ -878,26 +878,26 @@ private slots:
         auto quoted = [&](const QJsonObject& quote) {
             QJsonObject m = msg("9950", "webchat", QString("fixture reply"), 0);
             m.insert("quote", quote);
-            return client.toMessageItemForTesting(m, false).quoteText;
+            return client.toMessageItemForTesting(m, false).quoteText();
         };
         QCOMPARE(quoted(QJsonObject{{"msg", "fixture plain"}}), QString("fixture plain"));
         const MessageItem sizedPhoto = client.toMessageItemForTesting(msg("9960", "chat.photo",
             QJsonObject{{"thumb", "https://example.invalid/t.jpg"}, {"params", "{\"width\":\"1280\",\"height\":960}"}}, 0), false);
-        QCOMPARE(sizedPhoto.extra.value("mediaW").toInt(), 1280);
-        QCOMPARE(sizedPhoto.extra.value("mediaH").toInt(), 960);
+        QCOMPARE(sizedPhoto.extra().value("mediaW").toInt(), 1280);
+        QCOMPARE(sizedPhoto.extra().value("mediaH").toInt(), 960);
         const MessageItem sizedVideo = client.toMessageItemForTesting(msg("9961", "chat.video.msg",
             QJsonObject{{"thumb", "https://example.invalid/v.jpg"}, {"params", "{\"video_width\":720,\"video_height\":1280}"}}, 0), false);
-        QCOMPARE(sizedVideo.extra.value("mediaH").toInt(), 1280);
+        QCOMPARE(sizedVideo.extra().value("mediaH").toInt(), 1280);
         const MessageItem unsized = client.toMessageItemForTesting(msg("9962", "chat.photo",
             QJsonObject{{"thumb", "https://example.invalid/u.jpg"}, {"params", "{\"width\":0}"}}, 0), false);
-        QVERIFY(!unsized.extra.contains("mediaW"));
+        QVERIFY(!unsized.extra().contains("mediaW"));
         const MessageItem albumPhoto = client.toMessageItemForTesting(msg("9963", "chat.photo",
             QJsonObject{{"thumb", "https://example.invalid/a.jpg"}, {"params", "{\"group_layout_id\":\"777\"}"}}, 0), false);
-        QCOMPARE(albumPhoto.extra.value("groupLayoutId").toString(), QString("777"));
+        QCOMPARE(albumPhoto.extra().value("groupLayoutId").toString(), QString("777"));
         QJsonObject urgentRaw = msg("9964", "webchat", QString("fixture urgent"), 0);
         urgentRaw.insert("metaData", QJsonObject{{"urgency", 2}});
-        QCOMPARE(client.toMessageItemForTesting(urgentRaw, false).extra.value("urgency").toInt(), 2);
-        QVERIFY(!client.toMessageItemForTesting(msg("9965", "webchat", QString("fixture normal"), 0), false).extra.contains("urgency"));
+        QCOMPARE(client.toMessageItemForTesting(urgentRaw, false).extra().value("urgency").toInt(), 2);
+        QVERIFY(!client.toMessageItemForTesting(msg("9965", "webchat", QString("fixture normal"), 0), false).extra().contains("urgency"));
         client.setComposerUrgency(5);
         QCOMPARE(client.composerUrgency(), 0);
         client.setComposerUrgency(1);
@@ -929,7 +929,7 @@ private slots:
         QVERIFY(client.toMessageItemForTesting(early, false).timeStr.isEmpty());
         const MessageItem video = client.toMessageItemForTesting(msg("9910", "chat.video.msg",
             QJsonObject{{"href", "https://example.invalid/v.mp4"}, {"params", "{\"fileSize\":\"2048\"}"}}, 0), false);
-        QCOMPARE(video.fileSize, qint64(2048));
+        QCOMPARE(video.fileSize(), qint64(2048));
 
         QCOMPARE(client.friendlyErrorForTesting("x", 126), QString::fromUtf8("Tài khoản đã ngừng hoạt động."));
         QCOMPARE(client.friendlyErrorForTesting("x", 164), QString::fromUtf8("Bạn không còn là thành viên trong nhóm này"));
@@ -960,7 +960,7 @@ private slots:
             stale.id = "9971";
             stale.senderId = "u-mig-peer";
             stale.text = QString::fromUtf8("[Nội dung web của Zalo]");
-            stale.messageType = "text";
+            stale.setMessageType(MessageType::Text);
             stale.ts = 1700000000000LL;
             const QJsonObject raw{{"msgId", "9971"}, {"uidFrom", "u-mig-peer"}, {"idTo", "u-mig-owner"},
                                   {"msgType", "chat.webcontent"}, {"ts", "1700000000000"},
@@ -982,7 +982,7 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(store->metaValue("parse_version"), QString::number(kMessageParseVersion), 5000);
         const auto rows = store->loadMessages("u-mig-peer");
         QCOMPARE(rows.size(), 1);
-        QCOMPARE(rows.first().messageType, QString("system"));
+        QCOMPARE(rows.first().messageType(), QString("system"));
         QCOMPARE(rows.first().text, QString::fromUtf8("Bạn đã trở thành thành viên của nhóm"));
         QCOMPARE(store->searchMessages(QString::fromUtf8("Nội dung web")).size(), 0);
         QCOMPARE(client.conversationModel()->conversation("u-mig-peer").lastMessage,
@@ -994,20 +994,20 @@ private slots:
         };
         const MessageItem bank = parse("chat.webcontent", QJsonObject{{"title", "Fixture bank"}, {"href", ""},
             {"action", "zinstant.bankcard"}, {"params", "{\"item\":{\"zinstantdata_id\":\"templateId=11845\"}}"}});
-        QCOMPARE(bank.messageType, QString("bankcard"));
+        QCOMPARE(bank.messageType(), QString("bankcard"));
         QCOMPARE(bank.text, QString("Fixture bank"));
         const MessageItem devices = parse("chat.list.action", QJsonArray{QJsonObject{
             {"title", "Fixture login alert"}, {"href", ""}, {"action", "action.open.logindevices"}}});
-        QCOMPARE(devices.messageType, QString("link"));
-        QVERIFY(devices.href.isEmpty());
+        QCOMPARE(devices.messageType(), QString("link"));
+        QVERIFY(devices.href().isEmpty());
         QCOMPARE(devices.text, QString("Fixture login alert"));
-        QCOMPARE(parse("chat.list.action", QJsonArray{}).messageType, QString("link"));
+        QCOMPARE(parse("chat.list.action", QJsonArray{}).messageType(), QString("link"));
 
         const MessageItem todo = parse("chat.todo", QJsonObject{{"message", "Hop 15 gi"},
             {"params", "{\"topicId\":\"4242\"}"}});
-        QCOMPARE(todo.messageType, QString("system"));
+        QCOMPARE(todo.messageType(), QString("system"));
         QCOMPARE(todo.text, QString("Hop 15 gi"));
-        QCOMPARE(todo.extra.value("reminderEventId").toString(), QString("4242"));
+        QCOMPARE(todo.extra().value("reminderEventId").toString(), QString("4242"));
         QCOMPARE(parse("chat.todo", QJsonObject{{"message", QJsonObject{{"message", "Nho uong thuoc"}}}}).text,
                  QString("Nho uong thuoc"));
         QCOMPARE(parse("chat.todo", QJsonObject{{"title", "Cuoc hop giao ban"}}).text, QString("Cuoc hop giao ban"));
@@ -1082,7 +1082,7 @@ private slots:
         msg.timeStr = "12:31";
         msg.isMine = true;
         msg.isE2EE = false;
-        msg.messageType = "text";
+        msg.setMessageType(Zalos::Core::Models::MessageType::Text);
 
         bool savedMsg = store.saveMessage("test-conv-sqlite", msg);
         QVERIFY(savedMsg);
@@ -1098,7 +1098,7 @@ private slots:
         other.id = "msg-sqlite-2";
         other.senderId = "u-wrong";
         other.text = "x";
-        other.messageType = "text";
+        other.setMessageType(Zalos::Core::Models::MessageType::Text);
         QVERIFY(store.saveMessage("test-conv-sqlite", other));
         QCOMPARE(store.correctMessageSenders({{"msg-sqlite-2", "u-right"}, {"msg-sqlite-1", "u-right"}}), 1);
         QCOMPARE(store.savedMessageSenders({"msg-sqlite-2"}).value("msg-sqlite-2"), QStringLiteral("u-right"));
@@ -1116,6 +1116,24 @@ private slots:
                                   QJsonObject{{"msgId", "msg-sqlite-4"}, {"uidFrom", "u-wrong"}, {"quote", QJsonObject{}}}));
         QCOMPARE(store.correctMessageSenders({{"msg-sqlite-4", "u-right"}}), 1);
         QCOMPARE(store.rawMessage("msg-sqlite-4").value("uidFrom").toString(), QStringLiteral("u-right"));
+
+        ZaloClient parserClient;
+        parserClient.setMyUidForTesting(QStringLiteral("u-sqlite-me"));
+        const Zalos::Core::Models::MessageItem parsedPlain = parserClient.toMessageItemForTesting(
+            QJsonObject{{"msgId", "msg-sqlite-plain"}, {"cliMsgId", "cli-sqlite-plain"},
+                        {"uidFrom", "u-sqlite-peer"}, {"idTo", "u-sqlite-me"},
+                        {"msgType", "webchat"}, {"content", "Tin nhan thuong"},
+                        {"ts", "1700000000000"}},
+            false);
+        QCOMPARE(parsedPlain.type(), Zalos::Core::Models::MessageType::Text);
+        QVERIFY(!parsedPlain.hasExtras());
+        QVERIFY(store.saveMessage(QStringLiteral("test-conv-sqlite-plain"), parsedPlain));
+        const QVector<Zalos::Core::Models::MessageItem> reloadedPlain =
+            store.loadMessages(QStringLiteral("test-conv-sqlite-plain"));
+        QCOMPARE(reloadedPlain.size(), 1);
+        QCOMPARE(reloadedPlain.first().type(), Zalos::Core::Models::MessageType::Text);
+        QCOMPARE(reloadedPlain.first().text, QStringLiteral("Tin nhan thuong"));
+        QVERIFY(!reloadedPlain.first().hasExtras());
 
         store.setOfflineActive(true);
         QCOMPARE(store.syncState(), QString("DISCONNECTED"));
@@ -1137,7 +1155,7 @@ private slots:
             m.cliMsgId = id + QStringLiteral("-cli");
             m.senderId = QStringLiteral("u-recall-peer");
             m.text = secret + QLatin1Char(' ') + id;
-            m.messageType = QStringLiteral("text");
+            m.setMessageType(MessageType::Text);
             m.ts = 1000;
             m.timeStr = QStringLiteral("00:00");
             return m;
@@ -1190,7 +1208,7 @@ private slots:
             m.id = id;
             m.senderId = sender;
             m.text = QStringLiteral("Fixture body ") + id;
-            m.messageType = QStringLiteral("text");
+            m.setMessageType(MessageType::Text);
             m.ts = 5000;
             return m;
         };
@@ -1247,7 +1265,7 @@ private slots:
             QVERIFY(store.saveConversation(conv));
             MessageItem later; later.id = "502"; later.text = "second"; later.ts = 2000; later.senderId = "u-fixture-peer";
             MessageItem earlier; earlier.id = "501"; earlier.text = "first"; earlier.ts = 1000; earlier.isMine = true;
-            earlier.status = "seen"; earlier.quoteText = "q"; earlier.quoteSender = "Fixture";
+            earlier.setStatus(MessageStatus::Seen); earlier.setQuoteText("q"); earlier.setQuoteSender("Fixture");
             const QJsonObject raw{{"msgId", "502"}, {"uidFrom", "u-fixture-peer"}, {"idTo", "0"}, {"content", "second"}};
             QVERIFY(store.saveMessage("u-fixture-peer", later, raw, false));
             QVERIFY(store.saveMessage("u-fixture-peer", earlier, {}, false));
@@ -1261,8 +1279,8 @@ private slots:
             const auto msgs = store.loadMessages("u-fixture-peer", &raws);
             QCOMPARE(msgs.size(), 2);
             QCOMPARE(msgs.at(0).id, QString("501"));
-            QCOMPARE(msgs.at(0).status, QString("seen"));
-            QCOMPARE(msgs.at(0).quoteText, QString("q"));
+            QCOMPARE(msgs.at(0).status(), QString("seen"));
+            QCOMPARE(msgs.at(0).quoteText(), QString("q"));
             QCOMPARE(msgs.at(1).reaction, QString::fromUtf8("❤️"));
             QCOMPARE(raws.value("502").value("content").toString(), QString("second"));
             QCOMPARE(store.loadConversations().first().lastTs, qint64(2000));
@@ -1317,7 +1335,7 @@ private slots:
                 item.senderId = isMine ? owner : QStringLiteral("u-mention-peer");
                 item.isMine = isMine;
                 item.isRecalled = isRecalled;
-                item.messageType = QStringLiteral("text");
+                item.setMessageType(MessageType::Text);
                 QJsonObject raw{{"msgId", msgId}, {"uidFrom", item.senderId}, {"idTo", convId}, {"msgType", "webchat"},
                                 {"content", "Fixture"}, {"ts", QString::number(item.ts)}};
                 if (!mentions.isEmpty()) raw.insert(QStringLiteral("mentions"), mentions);
@@ -1825,7 +1843,7 @@ private slots:
         MessageItem m;
         m.id = "9001";
         m.text = "x";
-        m.messageType = "text";
+        m.setMessageType(MessageType::Text);
         m.ts = 1000;
         QVERIFY(store.saveMessage("u-ids", m));
         QCOMPARE(store.existingMessageIds({"9001", "9002"}), QSet<QString>{"9001"});
@@ -3126,7 +3144,7 @@ private slots:
         own.id = QStringLiteral("8801");
         own.senderId = me;
         own.isMine = true;
-        own.messageType = QStringLiteral("text");
+        own.setMessageType(MessageType::Text);
         own.text = QStringLiteral("fixture own text");
         own.ts = 1790000000000LL;
         client.messageModel()->mergeMessages(group, {own});
@@ -3306,7 +3324,7 @@ private slots:
         unsaved.id = "8702";
         unsaved.text = "sent, not echoed yet";
         unsaved.isMine = true;
-        unsaved.messageType = "text";
+        unsaved.setMessageType(Zalos::Core::Models::MessageType::Text);
         unsaved.ts = base + 20;
         client.messageModel()->mergeMessages("u-ku-a", {unsaved});
         emit client.historySyncForTesting()->messagesImported(QJsonArray{msg("8700", 0)}, false);
@@ -4464,7 +4482,7 @@ private slots:
         store.bindOwner("u-stats-fixture");
         const auto base = store.saveStats();
         Zalos::Core::Models::MessageItem a;
-        a.id = "stats-a"; a.senderName = "Fixture"; a.text = "one"; a.messageType = "text"; a.senderId = "u-peer"; a.cliMsgId = "cli-7";
+        a.id = "stats-a"; a.senderName = "Fixture"; a.text = "one"; a.setMessageType(Zalos::Core::Models::MessageType::Text); a.senderId = "u-peer"; a.cliMsgId = "cli-7";
         QVERIFY(store.saveMessage("stats-conv", a, {}, false));
         QVERIFY(store.saveMessage("stats-conv", a, {}, false));
         Zalos::Core::Models::MessageItem b = a;
@@ -4697,9 +4715,9 @@ private slots:
                                                    "\"thumbUrl\":\"https://cdn.example/th.jpg\","
                                                    "\"description\":\"Ảnh nhóm\"}")}},
             true);
-        QCOMPARE(stringPhoto.messageType, QStringLiteral("image"));
-        QCOMPARE(stringPhoto.mediaUrl, QStringLiteral("https://cdn.example/th.jpg"));
-        QCOMPARE(stringPhoto.href, QStringLiteral("https://cdn.example/norm.jpg"));
+        QCOMPARE(stringPhoto.messageType(), QStringLiteral("image"));
+        QCOMPARE(stringPhoto.mediaUrl(), QStringLiteral("https://cdn.example/th.jpg"));
+        QCOMPARE(stringPhoto.href(), QStringLiteral("https://cdn.example/norm.jpg"));
         QCOMPARE(stringPhoto.text, QString::fromUtf8("Ảnh nhóm"));
 
         const MessageItem hdPlaceholder = parseClient.toMessageItemForTesting(
@@ -4712,9 +4730,9 @@ private slots:
                                                 {"description", "https://cdn.example/desc-url"},
                                                 {"hdUrl", "https://cdn.example/hd.jpg"}}}},
             true);
-        QCOMPARE(hdPlaceholder.messageType, QStringLiteral("image"));
-        QCOMPARE(hdPlaceholder.mediaUrl, QStringLiteral("https://cdn.example/hd.jpg"));
-        QCOMPARE(hdPlaceholder.href, QStringLiteral("https://cdn.example/hd.jpg"));
+        QCOMPARE(hdPlaceholder.messageType(), QStringLiteral("image"));
+        QCOMPARE(hdPlaceholder.mediaUrl(), QStringLiteral("https://cdn.example/hd.jpg"));
+        QCOMPARE(hdPlaceholder.href(), QStringLiteral("https://cdn.example/hd.jpg"));
         QVERIFY(hdPlaceholder.text.isEmpty());
 
         {
@@ -4726,7 +4744,7 @@ private slots:
             stale.id = "2000";
             stale.senderId = "u-peer";
             stale.text = QString();
-            stale.messageType = "image";
+            stale.setMessageType(MessageType::Image);
             stale.ts = 1730000000800LL;
             const QJsonObject raw{
                 {"msgId", "2000"},
@@ -4746,9 +4764,9 @@ private slots:
             QTRY_COMPARE_WITH_TIMEOUT(store->metaValue("parse_version"), QString::number(kMessageParseVersion), 5000);
             const auto rows = store->loadMessages("g-photo");
             QCOMPARE(rows.size(), 1);
-            QCOMPARE(rows.first().messageType, QStringLiteral("image"));
-            QCOMPARE(rows.first().mediaUrl, QStringLiteral("https://cdn.example/th2000.jpg"));
-            QCOMPARE(rows.first().href, QStringLiteral("https://cdn.example/full2000.jpg"));
+            QCOMPARE(rows.first().messageType(), QStringLiteral("image"));
+            QCOMPARE(rows.first().mediaUrl(), QStringLiteral("https://cdn.example/th2000.jpg"));
+            QCOMPARE(rows.first().href(), QStringLiteral("https://cdn.example/full2000.jpg"));
             store->clearCache();
         }
 
@@ -5456,10 +5474,10 @@ private slots:
         MessageModel model;
         MessageItem echo;
         echo.id = QStringLiteral("local-fixture-1");
-        echo.mediaUrl = QStringLiteral("file:///fixture/local-photo.png");
+        echo.setMediaUrl(QStringLiteral("file:///fixture/local-photo.png"));
         MessageItem remote;
         remote.id = QStringLiteral("fixture-2");
-        remote.mediaUrl = QStringLiteral("https://f9-zpcloud.zdn.vn/fixture/photo.jpg");
+        remote.setMediaUrl(QStringLiteral("https://f9-zpcloud.zdn.vn/fixture/photo.jpg"));
         model.mergeMessages(QStringLiteral("c-fixture"), {echo, remote});
         QVERIFY(model.hasLocalEchoMediaUrl(QStringLiteral("file:///fixture/local-photo.png")));
         QVERIFY(!model.hasLocalEchoMediaUrl(QStringLiteral("https://f9-zpcloud.zdn.vn/fixture/photo.jpg")));
@@ -5599,17 +5617,19 @@ private slots:
             MessageItem photo;
             photo.id = QStringLiteral("81%1").arg(i);
             photo.senderId = QStringLiteral("u-album-fixture");
-            photo.messageType = QStringLiteral("image");
-            photo.mediaUrl = QStringLiteral("https://f9-zpcloud.zdn.vn/fixture/album-%1.png").arg(i);
-            photo.href = photo.mediaUrl;
+            photo.setMessageType(MessageType::Image);
+            const QString albumPhotoUrl = QStringLiteral("https://f9-zpcloud.zdn.vn/fixture/album-%1.png").arg(i);
+            photo.setMediaUrl(albumPhotoUrl);
+            photo.setHref(albumPhotoUrl);
             photo.ts = 1700000000000LL + i * 1000;
-            photo.extra.insert(QStringLiteral("groupLayoutId"), i < 3 ? QStringLiteral("L1") : QStringLiteral("L2"));
+            photo.insertExtra(QStringLiteral("groupLayoutId"), i < 3 ? QStringLiteral("L1") : QStringLiteral("L2"));
             if (i == 1) photo.text = QStringLiteral("Fixture caption");
-            if (i != 2) QVERIFY(archive.add(photo.href, encodedFixture("PNG", QColor(10 * i, 0, 0))));
+            if (i != 2) QVERIFY(archive.add(photo.href(), encodedFixture("PNG", QColor(10 * i, 0, 0))));
             photos.append(photo);
         }
-        photos[2].mediaUrl = QStringLiteral("https://fixture.example.invalid/blocked.png");
-        photos[2].href = photos[2].mediaUrl;
+        const QString blockedPhotoUrl = QStringLiteral("https://fixture.example.invalid/blocked.png");
+        photos[2].setMediaUrl(blockedPhotoUrl);
+        photos[2].setHref(blockedPhotoUrl);
         client.messageModel()->mergeMessages(QStringLiteral("u-album-fixture"), photos);
         QCOMPARE(client.messageModel()->albumUrls(QStringLiteral("811")).size(), 3);
         QCOMPARE(client.messageModel()->albumUrls(QStringLiteral("813")).size(), 1);
@@ -5627,7 +5647,7 @@ private slots:
         QCOMPARE(QDir(folders.first().filePath()).entryList(QDir::Files, QDir::Name),
                  QStringList({QStringLiteral("01.png"), QStringLiteral("02.png")}));
 
-        client.mediaSaver()->saveBatch({QVariantMap{{"url", photos[2].href}}});
+        client.mediaSaver()->saveBatch({QVariantMap{{"url", photos[2].href()}}});
         QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 5, 5000);
         QVERIFY(notices.last().first().toString().startsWith(QStringLiteral("Không lưu được ảnh nào")));
         QCOMPARE(QDir(downloads.path()).entryList(QDir::Dirs | QDir::NoDotAndDotDot).size(), 1);
@@ -5647,10 +5667,10 @@ private slots:
             MessageItem m;
             m.id = id;
             m.senderId = QStringLiteral("u-pick-fixture");
-            m.messageType = type;
+            m.setMessageType(type);
             m.text = text;
-            m.href = url;
-            m.mediaUrl = type == QLatin1String("image") ? url : QString();
+            m.setHref(url);
+            m.setMediaUrl(type == QLatin1String("image") ? url : QString());
             m.ts = 1700000000000LL + id.toLongLong() * 1000;
             return m;
         };
@@ -5664,7 +5684,7 @@ private slots:
             add(QStringLiteral("906"), QStringLiteral("file"), QStringLiteral("not-picked.pdf"), base + QStringLiteral("pick-d.pdf")),
             add(QStringLiteral("907"), QStringLiteral("file"), QStringLiteral("recalled.pdf"), base + QStringLiteral("pick-e.pdf"))};
         items.last().isRecalled = true;
-        for (int i = 1; i < items.size(); ++i) QVERIFY(archive.add(items.at(i).href, encodedFixture("PNG", QColor(10 * i, 0, 0))));
+        for (int i = 1; i < items.size(); ++i) QVERIFY(archive.add(items.at(i).href(), encodedFixture("PNG", QColor(10 * i, 0, 0))));
         client.messageModel()->mergeMessages(QStringLiteral("u-pick-fixture"), items);
 
         QSignalSpy notices(&client, &ZaloClient::notice);
@@ -5698,8 +5718,8 @@ private slots:
             MessageItem photo;
             photo.id = QStringLiteral("82%1").arg(i, 2, 10, QLatin1Char('0'));
             photo.senderId = QStringLiteral("u-grid");
-            photo.messageType = QStringLiteral("image");
-            photo.mediaUrl = QStringLiteral("https://example.invalid/%1.jpg").arg(i);
+            photo.setMessageType(MessageType::Image);
+            photo.setMediaUrl(QStringLiteral("https://example.invalid/%1.jpg").arg(i));
             photo.ts = 1700000000000LL + i * 1000;
             photos.append(photo);
         }
@@ -5718,10 +5738,10 @@ private slots:
             MessageItem photo;
             photo.id = QStringLiteral("84%1").arg(i);
             photo.senderId = QStringLiteral("u-fwd-album");
-            photo.messageType = QStringLiteral("image");
-            photo.mediaUrl = QStringLiteral("https://example.invalid/fwd-%1.jpg").arg(i);
+            photo.setMessageType(MessageType::Image);
+            photo.setMediaUrl(QStringLiteral("https://example.invalid/fwd-%1.jpg").arg(i));
             photo.ts = 1700000000000LL + i * 1000;
-            photo.extra.insert(QStringLiteral("groupLayoutId"), i < 3 ? QStringLiteral("L1") : QStringLiteral("L2"));
+            photo.insertExtra(QStringLiteral("groupLayoutId"), i < 3 ? QStringLiteral("L1") : QStringLiteral("L2"));
             photos.append(photo);
         }
         client.messageModel()->mergeMessages(QStringLiteral("u-fwd-album"), photos);
@@ -5745,8 +5765,8 @@ private slots:
             MessageItem item;
             item.id = QStringLiteral("85%1").arg(i);
             item.senderId = QStringLiteral("u-fwd-mixed");
-            item.messageType = i < 2 ? QStringLiteral("image") : QStringLiteral("sticker");
-            item.mediaUrl = QStringLiteral("https://example.invalid/mixed-%1.png").arg(i);
+            item.setMessageType(i < 2 ? MessageType::Image : MessageType::Sticker);
+            item.setMediaUrl(QStringLiteral("https://example.invalid/mixed-%1.png").arg(i));
             item.ts = 1700000000000LL + i * 1000;
             mixed.append(item);
         }
@@ -5793,9 +5813,9 @@ private slots:
         const auto& thread = client.messageModel()->threadOf(QStringLiteral("g-caption"));
         QVERIFY(!thread.isEmpty());
         QCOMPARE(thread.last().text, QStringLiteral("@Fixture hello"));
-        QCOMPARE(thread.last().mentions.size(), 1);
-        QCOMPARE(thread.last().mentions.first().uid, QStringLiteral("u-peer"));
-        QCOMPARE(thread.last().mentions.first().pos, 0);
+        QCOMPARE(thread.last().mentions().size(), 1);
+        QCOMPARE(thread.last().mentions().first().uid, QStringLiteral("u-peer"));
+        QCOMPARE(thread.last().mentions().first().pos, 0);
 
         QTRY_VERIFY_WITH_TIMEOUT(!sent.isEmpty(), 5000);
         QCOMPARE(sent.value("desc").toString(), QStringLiteral("@Fixture hello"));
@@ -5859,17 +5879,17 @@ private slots:
         const QVector<MessageItem> thread = client.messageModel()->threadOf(group);
         QCOMPARE(thread.size(), 3);
         const MessageItem& text = thread.at(1);
-        QCOMPARE(text.messageType, QStringLiteral("text"));
+        QCOMPARE(text.messageType(), QStringLiteral("text"));
         QCOMPARE(text.text, QStringLiteral("@Fixture hello"));
-        QCOMPARE(text.quoteMsgId, asked.id);
-        QCOMPARE(text.mentions.size(), 1);
-        QCOMPARE(text.mentions.first().pos, 0);
-        const QVariantList styles = text.extra.value(QStringLiteral("styles")).toList();
+        QCOMPARE(text.quoteMsgId(), asked.id);
+        QCOMPARE(text.mentions().size(), 1);
+        QCOMPARE(text.mentions().first().pos, 0);
+        const QVariantList styles = text.extra().value(QStringLiteral("styles")).toList();
         QCOMPARE(styles.size(), 1);
         QCOMPARE(styles.first().toMap().value("st").toString(), QStringLiteral("b"));
         QCOMPARE(styles.first().toMap().value("start").toInt(), 9);
         QCOMPARE(styles.first().toMap().value("len").toInt(), 5);
-        QCOMPARE(thread.at(2).messageType, QStringLiteral("image"));
+        QCOMPARE(thread.at(2).messageType(), QStringLiteral("image"));
         QVERIFY(thread.at(2).text.isEmpty());
         QVERIFY(client.replyTarget().isEmpty());
         QVERIFY(client.draftFor(group).isEmpty());
@@ -5892,7 +5912,7 @@ private slots:
         const int before = client.messageModel()->threadSize(group);
         QVERIFY(client.chatController()->submitComposer(doc.toPlainText(), {url}));
         QCOMPARE(client.messageModel()->threadSize(group), before + 1);
-        QCOMPARE(client.messageModel()->threadOf(group).last().messageType, QStringLiteral("image"));
+        QCOMPARE(client.messageModel()->threadOf(group).last().messageType(), QStringLiteral("image"));
         QCOMPARE(client.messageModel()->threadOf(group).last().text, QStringLiteral("hello"));
         QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("photo_original/send")), 2, 5000);
     }
@@ -5933,7 +5953,7 @@ private slots:
             QStringList out;
             const QVector<MessageItem> thread = client.messageModel()->threadOf(group);
             for (qsizetype i = from; i < thread.size(); ++i)
-                out << thread.at(i).messageType + QLatin1Char(':') + thread.at(i).text + QLatin1Char(':') + thread.at(i).quoteMsgId;
+                out << thread.at(i).messageType() + QLatin1Char(':') + thread.at(i).text + QLatin1Char(':') + thread.at(i).quoteMsgId();
             return replying && sent ? out : QStringList();
         };
         const QString answer = QStringLiteral("answer");
@@ -5956,7 +5976,7 @@ private slots:
         QVERIFY(client.replyTarget().isEmpty());
         QVERIFY(client.chatController()->submitComposer(answer, {}));
         QCOMPARE(client.messageModel()->threadOf(other).size(), 1);
-        QVERIFY(client.messageModel()->threadOf(other).last().quoteMsgId.isEmpty());
+        QVERIFY(client.messageModel()->threadOf(other).last().quoteMsgId().isEmpty());
         client.selectConversation(group, QStringLiteral("Fixture A"), QString());
         client.setReplyTarget(asked.id);
         QVERIFY(!client.replyTarget().isEmpty());
@@ -6080,7 +6100,7 @@ private slots:
         QTRY_VERIFY(!upload.sent.isEmpty());
         QCOMPARE(upload.sent.value("checksum").toString(),
                  QString::fromLatin1(QCryptographicHash::hash(upload.bytes, QCryptographicHash::Md5).toHex()));
-        QTRY_COMPARE(upload.client.messageModel()->threadOf(upload.convId).last().status, QStringLiteral("sent"));
+        QTRY_COMPARE(upload.client.messageModel()->threadOf(upload.convId).last().status(), QStringLiteral("sent"));
     }
 
     void testUploadsShareTheParallelLimitAndFailOnce() {
@@ -6235,9 +6255,9 @@ private slots:
         MessageItem photo;
         photo.id = QStringLiteral("8301");
         photo.senderId = QStringLiteral("u-peer");
-        photo.messageType = QStringLiteral("image");
-        photo.mediaUrl = url;
-        photo.href = url;
+        photo.setMessageType(MessageType::Image);
+        photo.setMediaUrl(url);
+        photo.setHref(url);
         photo.ts = 1700000000000LL;
         client.messageModel()->mergeMessages(QStringLiteral("u-peer"), {photo});
         client.forwardMessage(QStringLiteral("u-target"), QStringLiteral("8301"));
@@ -6367,9 +6387,9 @@ private slots:
 
         MessageItem cachedMsg;
         cachedMsg.id = QStringLiteral("m-cache-1");
-        cachedMsg.messageType = QStringLiteral("image");
-        cachedMsg.mediaUrl = cachedUrl;
-        cachedMsg.href = cachedUrl;
+        cachedMsg.setMessageType(MessageType::Image);
+        cachedMsg.setMediaUrl(cachedUrl);
+        cachedMsg.setHref(cachedUrl);
         cachedMsg.ts = 500;
         archive->enqueueMessage(QStringLiteral("conv-1"), cachedMsg);
         QTRY_VERIFY_WITH_TIMEOUT(!archive->localPathForUrl(cachedUrl).isEmpty(), 5000);
@@ -6377,11 +6397,11 @@ private slots:
         const QString selfDestructUrl = cdnBase + QStringLiteral("/self-destruct.jpg");
         MessageItem selfDestructMsg;
         selfDestructMsg.id = QStringLiteral("m-self-destruct-1");
-        selfDestructMsg.messageType = QStringLiteral("image");
-        selfDestructMsg.mediaUrl = selfDestructUrl;
-        selfDestructMsg.href = selfDestructUrl;
+        selfDestructMsg.setMessageType(MessageType::Image);
+        selfDestructMsg.setMediaUrl(selfDestructUrl);
+        selfDestructMsg.setHref(selfDestructUrl);
         selfDestructMsg.ts = 600;
-        selfDestructMsg.expireOn = QDateTime::currentMSecsSinceEpoch() + 60000;
+        selfDestructMsg.setExpireOn(QDateTime::currentMSecsSinceEpoch() + 60000);
         archive->enqueueMessage(QStringLiteral("conv-1"), selfDestructMsg);
         QTest::qWait(300);
         QVERIFY(archive->localPathForUrl(selfDestructUrl).isEmpty());
@@ -6398,25 +6418,25 @@ private slots:
         MessageItem newerMsg;
         newerMsg.id = QStringLiteral("c-new");
         newerMsg.cliMsgId = QStringLiteral("c-new");
-        newerMsg.messageType = QStringLiteral("image");
-        newerMsg.mediaUrl = newUrl;
-        newerMsg.href = newUrl;
+        newerMsg.setMessageType(MessageType::Image);
+        newerMsg.setMediaUrl(newUrl);
+        newerMsg.setHref(newUrl);
         newerMsg.ts = 2000;
         archive->enqueueMessage(QStringLiteral("conv-1"), newerMsg);
 
         MessageItem olderMsg;
         olderMsg.id = QStringLiteral("m-old");
-        olderMsg.messageType = QStringLiteral("image");
-        olderMsg.mediaUrl = oldUrl;
-        olderMsg.href = oldUrl;
+        olderMsg.setMessageType(MessageType::Image);
+        olderMsg.setMediaUrl(oldUrl);
+        olderMsg.setHref(oldUrl);
         olderMsg.ts = 1000;
         archive->enqueueMessage(QStringLiteral("conv-1"), olderMsg);
 
         MessageItem bigFileMsg;
         bigFileMsg.id = QStringLiteral("m-big");
-        bigFileMsg.messageType = QStringLiteral("file");
-        bigFileMsg.href = bigUrl;
-        bigFileMsg.fileSize = 0;
+        bigFileMsg.setMessageType(MessageType::File);
+        bigFileMsg.setHref(bigUrl);
+        bigFileMsg.setFileSize(0);
         bigFileMsg.ts = 3000;
         archive->enqueueMessage(QStringLiteral("conv-1"), bigFileMsg);
 
@@ -6468,9 +6488,9 @@ private slots:
         const QString sharedUrl = cdnBase + QStringLiteral("/shared.bin");
         MessageItem sharedA;
         sharedA.id = QStringLiteral("m-shared-a");
-        sharedA.messageType = QStringLiteral("file");
-        sharedA.href = sharedUrl;
-        sharedA.fileSize = 5 * 1024 * 1024;
+        sharedA.setMessageType(MessageType::File);
+        sharedA.setHref(sharedUrl);
+        sharedA.setFileSize(5 * 1024 * 1024);
         sharedA.ts = 4000;
         archive->enqueueMessage(QStringLiteral("conv-shared-a"), sharedA);
         MessageItem sharedB = sharedA;
@@ -6487,8 +6507,8 @@ private slots:
         const QString slowUrl = cdnBase + QStringLiteral("/slow.bin");
         MessageItem slowMsg;
         slowMsg.id = QStringLiteral("m-slow");
-        slowMsg.messageType = QStringLiteral("file");
-        slowMsg.href = slowUrl;
+        slowMsg.setMessageType(MessageType::File);
+        slowMsg.setHref(slowUrl);
         slowMsg.ts = 4500;
         archive->enqueueMessage(QStringLiteral("conv-slow"), slowMsg);
         QTRY_VERIFY_WITH_TIMEOUT(requestOrder.contains(QStringLiteral("/slow.bin")), 5000);
@@ -6505,9 +6525,9 @@ private slots:
 
         MessageItem keepMsg;
         keepMsg.id = QStringLiteral("m-keep");
-        keepMsg.messageType = QStringLiteral("image");
-        keepMsg.mediaUrl = oldUrl;
-        keepMsg.href = oldUrl;
+        keepMsg.setMessageType(MessageType::Image);
+        keepMsg.setMediaUrl(oldUrl);
+        keepMsg.setHref(oldUrl);
         keepMsg.ts = 1500;
         archive->enqueueMessage(QStringLiteral("conv-keep"), keepMsg);
         QTRY_VERIFY_WITH_TIMEOUT(!archive->localPathForUrl(oldUrl).isEmpty(), 5000);
@@ -6561,9 +6581,9 @@ private slots:
         msg.senderId = QStringLiteral("u-peer-x");
         msg.senderName = QStringLiteral("Peer Export");
         msg.text = QStringLiteral("photo caption");
-        msg.messageType = QStringLiteral("image");
-        msg.mediaUrl = photoUrl;
-        msg.href = photoUrl;
+        msg.setMessageType(MessageType::Image);
+        msg.setMediaUrl(photoUrl);
+        msg.setHref(photoUrl);
         msg.ts = 5000;
         QVERIFY(client.offlineStore()->saveMessage(conv.id, msg, {}, false));
         client.mediaArchive()->enqueueMessage(conv.id, msg);
@@ -6653,7 +6673,7 @@ private slots:
         item.id = QStringLiteral("msg-zstd-1");
         item.senderId = QStringLiteral("u-peer");
         item.text = QStringLiteral("fixture zstd payload");
-        item.messageType = QStringLiteral("text");
+        item.setMessageType(MessageType::Text);
         const QJsonObject rawObj{
             {QStringLiteral("msgId"), QStringLiteral("msg-zstd-1")},
             {QStringLiteral("uidFrom"), QStringLiteral("u-peer")},
@@ -6708,7 +6728,7 @@ private slots:
             m.cliMsgId = QStringLiteral("cli-") + id;
             m.senderId = isMine ? QStringLiteral("u-me") : QStringLiteral("u-peer");
             m.isMine = isMine;
-            m.messageType = QStringLiteral("text");
+            m.setMessageType(MessageType::Text);
             m.text = QStringLiteral("msg ") + id;
             m.ts = ts;
             QCOMPARE(store.saveMessage(convId, m), !id.startsWith(QLatin1String("local-")));
@@ -6750,12 +6770,12 @@ private slots:
             {"params", QStringLiteral(R"({"styles":[{"start":0,"len":5,"st":"b"}]})")}
         };
         const MessageItem item = client.toMessageItemForTesting(raw, false);
-        QCOMPARE(item.extra.value(QStringLiteral("styles")).toList().size(), 1);
+        QCOMPARE(item.extra().value(QStringLiteral("styles")).toList().size(), 1);
         QVERIFY(client.offlineStore()->saveMessage(convId, item, raw, false));
 
         selectConversationSettled(client, convId, QStringLiteral("Styled Peer"), QString());
         const MessageItem reloaded = client.messageModel()->message(convId, QStringLiteral("88001"));
-        QCOMPARE(reloaded.extra.value(QStringLiteral("styles")).toList().size(), 1);
+        QCOMPARE(reloaded.extra().value(QStringLiteral("styles")).toList().size(), 1);
         QVERIFY(client.messageModel()->data(client.messageModel()->index(0, 0), MessageModel::RichTextRole)
                     .toString().contains(QStringLiteral("<b>Hello</b>")));
     }
@@ -6951,8 +6971,8 @@ private slots:
         const auto photo = [](const QString& id, const QString& url) {
             Zalos::Core::Models::MessageItem item;
             item.id = id;
-            item.messageType = QStringLiteral("image");
-            item.mediaUrl = url;
+            item.setMessageType(Zalos::Core::Models::MessageType::Image);
+            item.setMediaUrl(url);
             item.ts = 1796100000000LL;
             return item;
         };
@@ -7063,11 +7083,11 @@ private slots:
         const auto enqueue = [&archive, &api](const QString& name) {
             Zalos::Core::Models::MessageItem item;
             item.id = QStringLiteral("m-") + name;
-            item.messageType = QStringLiteral("image");
-            item.mediaUrl = api.baseUrl() + QLatin1Char('/') + name + QStringLiteral(".jpg");
+            item.setMessageType(Zalos::Core::Models::MessageType::Image);
+            item.setMediaUrl(api.baseUrl() + QLatin1Char('/') + name + QStringLiteral(".jpg"));
             item.ts = 1796100000000LL;
             archive.enqueueMessage(QStringLiteral("conv-1"), item);
-            return item.mediaUrl;
+            return item.mediaUrl();
         };
         const auto stateOf = [&archive](const QString& name) {
             auto db = Db::Database::open(archive.indexDatabasePath(), Db::OpenMode::ReadWrite);

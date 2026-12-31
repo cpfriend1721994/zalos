@@ -11,6 +11,8 @@
 #include <QVariantMap>
 #include <QDateTime>
 
+#include <array>
+
 namespace Zalos::Core::Models {
 
 struct ConversationItem {
@@ -49,6 +51,12 @@ class ConversationModel : public QAbstractListModel {
     Q_PROPERTY(int archivedUnreadCount READ archivedUnreadCount NOTIFY unreadCountChanged FINAL)
 
 public:
+    struct MemberThumb {
+        QString avatar;
+        QString name;
+        bool operator==(const MemberThumb&) const = default;
+    };
+
     enum Roles {
         IdRole = Qt::UserRole + 1,
         NameRole,
@@ -140,7 +148,8 @@ public:
     QString draft(const QString& convId) const { return denseValue(m_drafts, convId); }
     void clearDrafts();
     void setMemberAvatars(const QString& convId, const QVariantList& members);
-    QVariantList memberAvatars(const QString& convId) const { return denseValue(m_memberAvatars, convId); }
+    void setMemberThumbnails(const QString& convId, const std::array<MemberThumb, 4>& members, int count);
+    QVariantList memberAvatars(const QString& convId) const;
     void updateLastMessage(const QString& convId, const QString& message, const QString& timeStr,
                            const QString& senderPrefix = QString(), bool updatePrefix = false);
     void clearUnread(const QString& convId);
@@ -180,10 +189,16 @@ private:
     mutable StringMap<QString> m_foldCache;
     bool m_unreadDirty{false};
 
+    struct MemberAvatarGroup {
+        std::array<MemberThumb, 4> items{};
+        quint8 count{0};
+        bool operator==(const MemberAvatarGroup&) const = default;
+    };
+
     QVector<ConversationItem> m_allItems;
     StringMap<QString> m_drafts;
     StringMap<QString> m_typing;
-    StringMap<QVariantList> m_memberAvatars;
+    StringMap<MemberAvatarGroup> m_memberAvatars;
     QVector<int> m_filteredIndices;
     QString m_activeCategory{"priority"};
     QString m_searchQuery;

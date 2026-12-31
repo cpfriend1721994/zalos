@@ -6,12 +6,16 @@
 #include <QAbstractListModel>
 #include <QCache>
 #include <QPair>
-#include <atomic>
-#include <functional>
+#include <QSharedData>
+#include <QSharedDataPointer>
 #include <QString>
+#include <QStringList>
 #include <QStringView>
+#include <QVariantMap>
 #include <QVector>
 #include <QHash>
+#include <atomic>
+#include <functional>
 
 namespace Zalos::Core::Models {
 
@@ -24,40 +28,76 @@ struct MessageMention {
 
 enum class TsOrigin : quint8 { Provisional, Stored, Server };
 
+enum class MessageType : quint8 {
+    Text = 0,
+    Image,
+    File,
+    Sticker,
+    Voice,
+    Video,
+    Location,
+    Ecard,
+    System,
+    Link,
+    Bankcard,
+    Call,
+    Card,
+    Poll,
+    Custom
+};
+
+enum class MessageStatus : quint8 {
+    None = 0,
+    Sending,
+    Sent,
+    Delivered,
+    Seen,
+    Failed,
+    Custom
+};
+
+struct MessageExtras : public QSharedData {
+    QString mediaUrl;
+    QString href;
+    QString quoteMsgId;
+    QString quoteSender;
+    QString quoteText;
+    QString customMessageType;
+    QString customStatus;
+    QVariantMap pollData;
+    QVariantMap extra;
+    QVector<MessageMention> mentions;
+    QStringList seenUids;
+    qint64 fileSize{0};
+    qint64 expireOn{0};
+};
+
 struct MessageItem {
     QString id;
     QString senderName;
     QString text;
     QString timeStr;
     QString reaction;
-    QString messageType{QStringLiteral("text")};
-    QString mediaUrl;
     QString senderId;
     QString senderAvatar;
-    QString status;
     QString cliMsgId;
-    QString quoteMsgId;
-    QString quoteSender;
-    QString quoteText;
-    QString href;
-    QVariantMap pollData;
-    QVariantMap extra;
-    QVector<MessageMention> mentions;
-    QStringList seenUids;
     mutable QString layoutIdCache;
-    qint64 expireOn{0};
     qint64 ts{0};
-    qint64 fileSize{0};
+    mutable quint64 derivedRevision{nextDerivedRevision()};
+    QSharedDataPointer<MessageExtras> m_extras;
     mutable qint32 dayCache{-1};
     mutable qint16 jumboCache{-1};
     mutable qint8 captionCache{-1};
+    TsOrigin tsOrigin{TsOrigin::Stored};
     bool isMine{false};
     bool isE2EE{false};
     bool isForwarded{false};
     bool isRecalled{false};
     bool pollCard{true};
-    TsOrigin tsOrigin{TsOrigin::Stored};
     mutable bool layoutIdCached{false};
+    MessageType m_type{MessageType::Text};
+    MessageStatus m_status{MessageStatus::None};
+
     static quint64 nextDerivedRevision() {
         static std::atomic<quint64> seq{0};
         return seq.fetch_add(1, std::memory_order_relaxed) + 1;
@@ -74,7 +114,219 @@ struct MessageItem {
         layoutIdCache.clear();
         derivedRevision = nextDerivedRevision();
     }
-    mutable quint64 derivedRevision{nextDerivedRevision()};
+
+    static MessageType parseMessageType(QStringView type);
+    static QString messageTypeName(MessageType type);
+    static MessageStatus parseStatus(QStringView status);
+    static QString statusName(MessageStatus status);
+
+    bool hasExtras() const { return m_extras.constData() != nullptr; }
+    MessageExtras* ensureExtras() {
+        if (!m_extras) m_extras = new MessageExtras;
+        return m_extras.data();
+    }
+    void clearExtras() {
+        m_extras.reset();
+        if (m_type == MessageType::Custom) m_type = MessageType::Text;
+        if (m_status == MessageStatus::Custom) m_status = MessageStatus::None;
+    }
+
+    MessageType type() const { return m_type; }
+    MessageStatus statusKind() const { return m_status; }
+
+    QString messageType() const {
+        if (m_type == MessageType::Custom) {
+            const MessageExtras* ex = m_extras.constData();
+            return ex ? ex->customMessageType : QString();
+        }
+        return messageTypeName(m_type);
+    }
+    void setMessageType(MessageType type) {
+        m_type = type;
+        const MessageExtras* ex = m_extras.constData();
+        if (type != MessageType::Custom && ex && !ex->customMessageType.isEmpty()) {
+            ensureExtras()->customMessageType.clear();
+        }
+    }
+    void setMessageType(QStringView type) {
+        const MessageType parsed = parseMessageType(type);
+        m_type = parsed;
+        const MessageExtras* ex = m_extras.constData();
+        if (parsed == MessageType::Custom) {
+            const QString custom = type.toString();
+            if (!ex || ex->customMessageType != custom) ensureExtras()->customMessageType = custom;
+        } else if (ex && !ex->customMessageType.isEmpty()) {
+            ensureExtras()->customMessageType.clear();
+        }
+    }
+
+    QString status() const {
+        if (m_status == MessageStatus::Custom) {
+            const MessageExtras* ex = m_extras.constData();
+            return ex ? ex->customStatus : QString();
+        }
+        return statusName(m_status);
+    }
+    void setStatus(MessageStatus status) {
+        m_status = status;
+        const MessageExtras* ex = m_extras.constData();
+        if (status != MessageStatus::Custom && ex && !ex->customStatus.isEmpty()) {
+            ensureExtras()->customStatus.clear();
+        }
+    }
+    void setStatus(QStringView status) {
+        const MessageStatus parsed = parseStatus(status);
+        m_status = parsed;
+        const MessageExtras* ex = m_extras.constData();
+        if (parsed == MessageStatus::Custom) {
+            const QString custom = status.toString();
+            if (!ex || ex->customStatus != custom) ensureExtras()->customStatus = custom;
+        } else if (ex && !ex->customStatus.isEmpty()) {
+            ensureExtras()->customStatus.clear();
+        }
+    }
+
+    const QString& mediaUrl() const {
+        const MessageExtras* ex = m_extras.constData();
+        return ex ? ex->mediaUrl : emptyString();
+    }
+    void setMediaUrl(const QString& value) {
+        const MessageExtras* ex = m_extras.constData();
+        if (!ex && value.isEmpty()) return;
+        if (ex && ex->mediaUrl == value) return;
+        ensureExtras()->mediaUrl = value;
+    }
+
+    const QString& href() const {
+        const MessageExtras* ex = m_extras.constData();
+        return ex ? ex->href : emptyString();
+    }
+    void setHref(const QString& value) {
+        const MessageExtras* ex = m_extras.constData();
+        if (!ex && value.isEmpty()) return;
+        if (ex && ex->href == value) return;
+        ensureExtras()->href = value;
+    }
+
+    const QString& quoteMsgId() const {
+        const MessageExtras* ex = m_extras.constData();
+        return ex ? ex->quoteMsgId : emptyString();
+    }
+    void setQuoteMsgId(const QString& value) {
+        const MessageExtras* ex = m_extras.constData();
+        if (!ex && value.isEmpty()) return;
+        if (ex && ex->quoteMsgId == value) return;
+        ensureExtras()->quoteMsgId = value;
+    }
+
+    const QString& quoteSender() const {
+        const MessageExtras* ex = m_extras.constData();
+        return ex ? ex->quoteSender : emptyString();
+    }
+    void setQuoteSender(const QString& value) {
+        const MessageExtras* ex = m_extras.constData();
+        if (!ex && value.isEmpty()) return;
+        if (ex && ex->quoteSender == value) return;
+        ensureExtras()->quoteSender = value;
+    }
+
+    const QString& quoteText() const {
+        const MessageExtras* ex = m_extras.constData();
+        return ex ? ex->quoteText : emptyString();
+    }
+    void setQuoteText(const QString& value) {
+        const MessageExtras* ex = m_extras.constData();
+        if (!ex && value.isEmpty()) return;
+        if (ex && ex->quoteText == value) return;
+        ensureExtras()->quoteText = value;
+    }
+
+    const QVariantMap& pollData() const {
+        const MessageExtras* ex = m_extras.constData();
+        return ex ? ex->pollData : emptyMap();
+    }
+    void setPollData(const QVariantMap& value) {
+        const MessageExtras* ex = m_extras.constData();
+        if (!ex && value.isEmpty()) return;
+        if (ex && ex->pollData == value) return;
+        ensureExtras()->pollData = value;
+    }
+
+    const QVariantMap& extra() const {
+        const MessageExtras* ex = m_extras.constData();
+        return ex ? ex->extra : emptyMap();
+    }
+    void setExtra(const QVariantMap& value) {
+        const MessageExtras* ex = m_extras.constData();
+        if (!ex && value.isEmpty()) return;
+        if (ex && ex->extra == value) return;
+        ensureExtras()->extra = value;
+    }
+    QVariantMap& mutableExtra() { return ensureExtras()->extra; }
+    void insertExtra(const QString& key, const QVariant& value) {
+        const MessageExtras* ex = m_extras.constData();
+        if (ex && ex->extra.contains(key) && ex->extra.value(key) == value) return;
+        ensureExtras()->extra.insert(key, value);
+    }
+    void removeExtra(const QString& key) {
+        const MessageExtras* ex = m_extras.constData();
+        if (!ex || !ex->extra.contains(key)) return;
+        ensureExtras()->extra.remove(key);
+    }
+
+    const QVector<MessageMention>& mentions() const {
+        const MessageExtras* ex = m_extras.constData();
+        return ex ? ex->mentions : emptyMentions();
+    }
+    void setMentions(const QVector<MessageMention>& value) {
+        const MessageExtras* ex = m_extras.constData();
+        if (!ex && value.isEmpty()) return;
+        if (ex && ex->mentions == value) return;
+        ensureExtras()->mentions = value;
+    }
+    QVector<MessageMention>& mutableMentions() { return ensureExtras()->mentions; }
+
+    const QStringList& seenUids() const {
+        const MessageExtras* ex = m_extras.constData();
+        return ex ? ex->seenUids : emptyStringList();
+    }
+    void setSeenUids(const QStringList& value) {
+        const MessageExtras* ex = m_extras.constData();
+        if (!ex && value.isEmpty()) return;
+        if (ex && ex->seenUids == value) return;
+        ensureExtras()->seenUids = value;
+    }
+    QStringList& mutableSeenUids() { return ensureExtras()->seenUids; }
+
+    qint64 fileSize() const {
+        const MessageExtras* ex = m_extras.constData();
+        return ex ? ex->fileSize : 0;
+    }
+    void setFileSize(qint64 value) {
+        const MessageExtras* ex = m_extras.constData();
+        if (!ex && value == 0) return;
+        if (ex && ex->fileSize == value) return;
+        ensureExtras()->fileSize = value;
+    }
+
+    qint64 expireOn() const {
+        const MessageExtras* ex = m_extras.constData();
+        return ex ? ex->expireOn : 0;
+    }
+    void setExpireOn(qint64 value) {
+        const MessageExtras* ex = m_extras.constData();
+        if (!ex && value == 0) return;
+        if (ex && ex->expireOn == value) return;
+        ensureExtras()->expireOn = value;
+    }
+
+    void sanitizeRemoteReferences();
+
+private:
+    static const QString& emptyString();
+    static const QVariantMap& emptyMap();
+    static const QVector<MessageMention>& emptyMentions();
+    static const QStringList& emptyStringList();
 };
 
 class MessageKinds {

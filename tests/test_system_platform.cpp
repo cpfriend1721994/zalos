@@ -556,6 +556,101 @@ private slots:
         QCOMPARE(block.height(), tall);
     }
 
+    void testTextBlockRichFastPathAndDocumentFallback() {
+        QFont font;
+        font.setPixelSize(14);
+        const QColor linkColor(QStringLiteral("#0068ff"));
+        Zalos::Core::Paint::TextBlock block;
+
+        block.setRich(QStringLiteral("<style>a{color:#0068ff;text-decoration:none}</style>"
+                                     "<a href=\"https://example.test/path?a=1&amp;b=2\">example link</a>"),
+                      font, linkColor);
+        QVERIFY(!block.usesDocumentForTesting());
+        const qreal linkNatural = block.naturalWidth();
+        QVERIFY(linkNatural > 0.0);
+        block.fit(linkNatural + 60.0);
+        QCOMPARE(block.lineCount(), 1);
+        QVERIFY(block.height() > 0.0);
+        QCOMPARE(block.anchorAt(QPointF(8.0, block.height() / 2.0)),
+                 QStringLiteral("https://example.test/path?a=1&b=2"));
+        QCOMPARE(block.anchorAt(QPointF(linkNatural + 30.0, block.height() / 2.0)), QString());
+        QCOMPARE(block.anchorAt(QPointF(8.0, block.height() + 10.0)), QString());
+
+        block.fit(linkNatural / 2.0);
+        QVERIFY(block.lineCount() >= 2);
+        QCOMPARE(block.anchorAt(QPointF(6.0, 6.0)),
+                 QStringLiteral("https://example.test/path?a=1&b=2"));
+
+        block.setRich(QStringLiteral("<a href=\"zalos-mention:u1\">@An</a> fixture tail"), font, linkColor);
+        QVERIFY(!block.usesDocumentForTesting());
+        block.fit(block.naturalWidth() + 40.0);
+        QCOMPARE(block.lineCount(), 1);
+        QCOMPARE(block.anchorAt(QPointF(6.0, block.height() / 2.0)), QStringLiteral("zalos-mention:u1"));
+        QCOMPARE(block.anchorAt(QPointF(block.naturalWidth() - 4.0, block.height() / 2.0)), QString());
+
+        block.setPlain(QStringLiteral("@An fixture tail"), font);
+        QVERIFY(!block.usesDocumentForTesting());
+        block.fit(block.naturalWidth() + 40.0);
+        QCOMPARE(block.anchorAt(QPointF(6.0, block.height() / 2.0)), QString());
+
+        block.setRich(QStringLiteral("<span style=\"color:#ff00aa;font-size:18px;\"><b><i><u><s>hi</s></u></i></b></span>"
+                                     "<br><span style=\"font-size:19px;\">😄</span>"),
+                      font, linkColor);
+        QVERIFY(!block.usesDocumentForTesting());
+        block.fit(400.0);
+        QCOMPARE(block.lineCount(), 2);
+        QVERIFY(block.height() > 0.0);
+
+        block.setRich(QStringLiteral("<img src=\"image://icon/pacman/19\" width=\"19\" height=\"19\" align=\"top\"/>"), font);
+        QVERIFY(block.usesDocumentForTesting());
+        block.fit(300.0);
+        QVERIFY(block.lineCount() >= 1);
+        QVERIFY(block.height() > 0.0);
+
+        block.setRich(QString::fromUtf8("\u00A0\u00A0indented"), font);
+        QVERIFY(block.usesDocumentForTesting());
+
+        block.setRich(QStringLiteral("&nbsp;indented"), font);
+        QVERIFY(block.usesDocumentForTesting());
+
+        block.setRich(QStringLiteral("<ul><li>one</li></ul>"), font);
+        QVERIFY(block.usesDocumentForTesting());
+
+        block.setRich(QStringLiteral("<span style=\"font-family:monospace;\">code</span>"), font);
+        QVERIFY(block.usesDocumentForTesting());
+
+        const QString sameAnchorHtml = QStringLiteral("<a href=\"https://example.test/same\">same</a>");
+        block.setRich(sameAnchorHtml, font, linkColor);
+        QVERIFY(!block.usesDocumentForTesting());
+        block.fit(block.naturalWidth() + 40.0);
+        QCOMPARE(block.anchorAt(QPointF(6.0, block.height() / 2.0)), QStringLiteral("https://example.test/same"));
+        block.setPlain(sameAnchorHtml, font);
+        QVERIFY(!block.usesDocumentForTesting());
+        block.fit(block.naturalWidth() + 40.0);
+        QCOMPARE(block.anchorAt(QPointF(6.0, block.height() / 2.0)), QString());
+
+        const QString sameDocHtml = QStringLiteral("<ul><li>same doc</li></ul>");
+        block.setRich(sameDocHtml, font, linkColor);
+        QVERIFY(block.usesDocumentForTesting());
+        block.setPlain(sameDocHtml, font);
+        QVERIFY(!block.usesDocumentForTesting());
+
+        block.setPlain(QStringLiteral("line 1\nline 2\nline 3"), font, 2);
+        block.fit(300.0);
+        QCOMPARE(block.lineCount(), 2);
+        QVERIFY(block.elided());
+
+        block.setRich(QStringLiteral("<b>line 1</b><br><i>line 2</i><br><u>line 3</u>"), font, linkColor);
+        QVERIFY(!block.usesDocumentForTesting());
+        block.fit(300.0);
+        QCOMPARE(block.lineCount(), 3);
+        QVERIFY(!block.elided());
+
+        block.clear();
+        QVERIFY(!block.usesDocumentForTesting());
+        QVERIFY(block.isEmpty());
+    }
+
     void testWaylandBufferPagesAreDiscarded() {
 #ifdef __linux__
         const auto mapBuffer = [](size_t bytes) -> unsigned char* {
@@ -1810,25 +1905,25 @@ private slots:
             peerMsg("9801", "share.file", QJsonObject{{"title", "fixture.pdf"},
                                                      {"href", "file:///home/fixture/.local/share/Zalos/Zalos/session.json"},
                                                      {"params", "{\"fileExt\":\"pdf\"}"}}), false);
-        QCOMPARE(file.messageType, QStringLiteral("file"));
-        QVERIFY(file.mediaUrl.isEmpty());
-        QVERIFY(file.href.isEmpty());
+        QCOMPARE(file.messageType(), QStringLiteral("file"));
+        QVERIFY(file.mediaUrl().isEmpty());
+        QVERIFY(file.href().isEmpty());
         const MessageItem photo = client.toMessageItemForTesting(
             peerMsg("9802", "chat.photo", QJsonObject{{"thumb", ".local/share/Zalos/Zalos/session.json"}, {"href", "/etc/hosts"}}), false);
-        QVERIFY(photo.mediaUrl.isEmpty());
-        QVERIFY(photo.href.isEmpty());
+        QVERIFY(photo.mediaUrl().isEmpty());
+        QVERIFY(photo.href().isEmpty());
         const MessageItem gif = client.toMessageItemForTesting(
             peerMsg("9803", "chat.gif", QJsonObject{{"thumb", "file:///tmp/fixture.gif"}, {"href", "file:///tmp/fixture.gif"}}), false);
-        QVERIFY(!gif.extra.contains(QStringLiteral("animatedUrl")));
+        QVERIFY(!gif.extra().contains(QStringLiteral("animatedUrl")));
         const MessageItem remote = client.toMessageItemForTesting(
             peerMsg("9804", "chat.photo", QJsonObject{{"thumb", "https://f.invalid/t.jpg"}, {"href", "https://f.invalid/h.jpg"}}), false);
-        QCOMPARE(remote.mediaUrl, QStringLiteral("https://f.invalid/t.jpg"));
-        QCOMPARE(remote.href, QStringLiteral("https://f.invalid/h.jpg"));
+        QCOMPARE(remote.mediaUrl(), QStringLiteral("https://f.invalid/t.jpg"));
+        QCOMPARE(remote.href(), QStringLiteral("https://f.invalid/h.jpg"));
         QJsonObject own = peerMsg("9805", "chat.photo", QJsonObject{{"thumb", "file:///tmp/fixture-own.png"},
                                                                     {"href", "file:///tmp/fixture-own.png"}});
         own.insert("uidFrom", "0");
         own.insert("idTo", "u-peer");
-        QCOMPARE(client.toMessageItemForTesting(own, false).mediaUrl, QStringLiteral("file:///tmp/fixture-own.png"));
+        QCOMPARE(client.toMessageItemForTesting(own, false).mediaUrl(), QStringLiteral("file:///tmp/fixture-own.png"));
 
         QVERIFY(PinBoard::mediaCandidates(QVariantMap{{"msgType", 32}, {"thumb", "file:///etc/hosts"}, {"href", "/etc/hosts"}},
                                           {}, true).isEmpty());
@@ -2625,11 +2720,11 @@ private slots:
                 }}
             };
             const auto item = client.toMessageItemForTesting(raw, false);
-            QCOMPARE(item.messageType, QStringLiteral("location"));
-            QCOMPARE(item.mediaUrl, QStringLiteral("https://example.test/map-thumb.png"));
-            QVERIFY(item.extra.value("hasCoords").toBool());
-            QVERIFY(qAbs(item.extra.value("lat").toDouble() - 21.028511) < 1e-5);
-            QVERIFY(qAbs(item.extra.value("lng").toDouble() - 105.854444) < 1e-5);
+            QCOMPARE(item.messageType(), QStringLiteral("location"));
+            QCOMPARE(item.mediaUrl(), QStringLiteral("https://example.test/map-thumb.png"));
+            QVERIFY(item.extra().value("hasCoords").toBool());
+            QVERIFY(qAbs(item.extra().value("lat").toDouble() - 21.028511) < 1e-5);
+            QVERIFY(qAbs(item.extra().value("lng").toDouble() - 105.854444) < 1e-5);
         }
 
         {
@@ -3134,9 +3229,9 @@ private slots:
 
             Zalos::Core::Models::MessageItem linkMsg;
             linkMsg.id = QStringLiteral("m-link-1");
-            linkMsg.messageType = QStringLiteral("link");
+            linkMsg.setMessageType(Zalos::Core::Models::MessageType::Link);
             linkMsg.text = QStringLiteral("Sample article title");
-            linkMsg.href = QStringLiteral("https://example.test/article");
+            linkMsg.setHref(QStringLiteral("https://example.test/article"));
             linkMsg.ts = 1700000000000LL;
             client.messageModel()->loadConversation(QStringLiteral("u-src"));
             client.messageModel()->mergeMessages(QStringLiteral("u-src"), {linkMsg});

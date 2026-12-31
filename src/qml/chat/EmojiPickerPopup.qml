@@ -184,6 +184,10 @@ ZSurface {
                         required property int index
                         width: ListView.view ? ListView.view.width - 8 : emojiListContainer.width - 8
                         height: rowDelegate.isHeader ? 24 : 40
+                        ListView.onPooled: {
+                            if (emojiRow.hoveredCode !== "" && emojiSectionList.hoveredCode === emojiRow.hoveredCode) emojiSectionList.hoveredCode = "";
+                            emojiRow.clearHover();
+                        }
 
                         EmojiRowItem {
                             id: emojiRow
@@ -455,14 +459,17 @@ ZSurface {
                 delegate: Rectangle {
                     id: pack
                     required property StickerCategoryView modelData
-                    readonly property int packId: pack.modelData.packId
-                    readonly property string packIconUrl: pack.modelData.iconUrl
-                    readonly property string packName: pack.modelData.name
+                    readonly property int packId: pack.modelData ? pack.modelData.packId : -1
+                    readonly property string packIconUrl: pack.modelData ? pack.modelData.iconUrl : ""
+                    readonly property string packName: pack.modelData ? pack.modelData.name : ""
                     readonly property bool active: ZaloClient.stickers.searchQuery === "" && ZaloClient.stickers.currentCategory === pack.packId
+                    property bool reusing: false
+                    ListView.onPooled: pack.reusing = true
+                    ListView.onReused: pack.reusing = false
                     width: Theme.dp(40)
                     height: Theme.dp(40)
                     radius: Theme.dp(8)
-                    color: pack.active ? ThemeManager.selectedColor : (packMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
+                    color: pack.active ? ThemeManager.selectedColor : (!pack.reusing && packMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
                     ZIcon {
                         visible: pack.packId === -1
                         anchors.centerIn: parent
@@ -492,7 +499,7 @@ ZSurface {
                     }
                     ZLazyTip {
                         host: pack
-                        shown: packMouse.containsMouse && (pack.packName !== "" || pack.packId === -1)
+                        shown: !pack.reusing && packMouse.containsMouse && (pack.packName !== "" || pack.packId === -1)
                         text: pack.packId === -1 ? I18n.t("Gần đây", "Recent") : pack.packName
                     }
                 }
@@ -538,24 +545,29 @@ ZSurface {
                 orientation: ListView.Horizontal
                 spacing: Theme.dp(6)
                 clip: true
+                reuseItems: true
                 boundsBehavior: Flickable.StopAtBounds
-                model: VariantRowModel { rows: ZaloClient.gifs.categories }
+                model: ZaloClient.gifs.categories.length
                 ZSideWheel { list: gifCategoryList }
                 delegate: Rectangle {
                     id: gifCatChip
-                    required property string name
-                    required property string enName
-                    required property string query
-                    readonly property bool selected: TextUtils.trimmed(gifSearch.text) === gifCatChip.query
+                    required property int index
+                    readonly property string catName: VariantRoles.indexedRoleText(ZaloClient.gifs.categories, gifCatChip.index, "name")
+                    readonly property string catEnName: VariantRoles.indexedRoleText(ZaloClient.gifs.categories, gifCatChip.index, "enName")
+                    readonly property string catQuery: VariantRoles.indexedRoleText(ZaloClient.gifs.categories, gifCatChip.index, "query")
+                    readonly property bool selected: TextUtils.trimmed(gifSearch.text) === gifCatChip.catQuery
+                    property bool reusing: false
+                    ListView.onPooled: gifCatChip.reusing = true
+                    ListView.onReused: gifCatChip.reusing = false
                     height: gifCategoryList.height
                     width: gifCatText.implicitWidth + Theme.dp(20)
                     radius: height / 2
                     color: gifCatChip.selected ? ThemeManager.accentTonalColor
-                                               : (gifCatMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.inputFillColor)
+                                               : (!gifCatChip.reusing && gifCatMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.inputFillColor)
                     ZText {
                         id: gifCatText
                         anchors.centerIn: parent
-                        text: I18n.currentLanguage === "en" ? gifCatChip.enName : gifCatChip.name
+                        text: I18n.currentLanguage === "en" ? gifCatChip.catEnName : gifCatChip.catName
                         font.pixelSize: Theme.fontCaption
                         color: gifCatChip.selected ? Theme.zaloBlueTonalText : ThemeManager.textColor
                     }
@@ -565,7 +577,7 @@ ZSurface {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            const next = gifCatChip.selected ? "" : gifCatChip.query;
+                            const next = gifCatChip.selected ? "" : gifCatChip.catQuery;
                             gifSearch.text = next;
                             gifSearchTimer.stop();
                             ZaloClient.gifs.search(next);

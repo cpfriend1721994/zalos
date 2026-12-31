@@ -4,6 +4,8 @@
 #include <QByteArray>
 #include <QFile>
 #include <QStringList>
+#include <QThread>
+#include <QThreadPool>
 #include <QtEnvironmentVariables>
 
 #include <iterator>
@@ -50,6 +52,12 @@ void configureAllocator() {
     mi_option_set_default(mi_option_arena_purge_mult, 1);
     mi_option_set_default(mi_option_page_commit_on_demand, 1);
 #endif
+}
+
+void configureThreadPool() {
+    const int cores = qMax(1, QThread::idealThreadCount());
+    QThreadPool::globalInstance()->setMaxThreadCount(qBound(2, cores, 4));
+    QThreadPool::globalInstance()->setExpiryTimeout(10000);
 }
 
 QString allocatorReport() {

@@ -19,7 +19,7 @@ using namespace Detail;
 namespace {
 Models::MessageItem callRowAt(qint64 ts) {
     Models::MessageItem row;
-    row.messageType = QStringLiteral("call");
+    row.setMessageType(Models::MessageType::Call);
     row.ts = ts;
     row.timeStr = QDateTime::fromMSecsSinceEpoch(ts).toString("HH:mm");
     return row;
@@ -117,7 +117,7 @@ void ZaloClient::onGroupCallStarted(const QString& groupId, bool isVideo) {
     row.senderId = m_myUid.isEmpty() ? QStringLiteral("0") : m_myUid;
     row.senderName = L("Tôi", "Me");
     row.text = L("Cuộc gọi nhóm đi", "Outgoing group call");
-    row.extra = extraOf({.video = isVideo, .outgoing = true, .group = true});
+    row.setExtra(extraOf({.video = isVideo, .outgoing = true, .group = true}));
     postCallRow(groupId, row, L("Bạn: ", "You: "), true);
 }
 
@@ -130,7 +130,7 @@ void ZaloClient::postIncomingGroupCall(const QString& convId, const QString& cal
     row.senderName = callerName;
     row.senderAvatar = callerId.isEmpty() ? QString() : avatarOf(callerId);
     row.text = L("Cuộc gọi nhóm đến", "Incoming group call");
-    row.extra = extraOf({.group = true});
+    row.setExtra(extraOf({.group = true}));
     if (!callerId.isEmpty() && callerId != m_myUid && callerName.isEmpty()) {
         m_pendingUserLookups.insert(callerId);
         if (m_isLoggedIn) m_userLookupTimer->start();
@@ -176,7 +176,7 @@ void ZaloClient::postFinishedCall(const QString& convId, bool outgoing, int seco
     row.isMine = outgoing;
     row.senderName = outgoing ? L("Tôi", "Me") : displayNameOf(convId);
     if (groupCall) {
-        row.messageType = QStringLiteral("system");
+        row.setMessageType(Models::MessageType::System);
         row.senderId = QStringLiteral("system");
         row.text = L("Cuộc gọi nhóm đã kết thúc", "Group call ended");
     } else {
@@ -188,8 +188,8 @@ void ZaloClient::postFinishedCall(const QString& convId, bool outgoing, int seco
         }
         row.senderId = outgoing ? (m_myUid.isEmpty() ? QStringLiteral("0") : m_myUid) : convId;
         row.text = finishedCallText(isVideo, outgoing, missed);
-        row.extra = extraOf({.video = isVideo, .missed = missed, .outgoing = outgoing, .seconds = seconds,
-                             .duration = duration, .group = isGroupThread(convId)});
+        row.setExtra(extraOf({.video = isVideo, .missed = missed, .outgoing = outgoing, .seconds = seconds,
+                             .duration = duration, .group = isGroupThread(convId)}));
     }
     const QString theirPrefix = row.senderName.isEmpty() ? QString() : row.senderName + ": ";
     postCallRow(convId, row, outgoing ? L("Bạn: ", "You: ") : theirPrefix, groupCall);

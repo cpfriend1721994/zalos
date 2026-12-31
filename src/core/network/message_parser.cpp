@@ -62,11 +62,11 @@ namespace Detail {
 
 void applyRecalled(Models::MessageItem* item, const QString& text, const QString& kind, bool dropExtra) {
     item->isRecalled = true;
-    item->messageType = QStringLiteral("text");
-    item->mediaUrl.clear();
-    item->href.clear();
-    if (dropExtra) item->extra.clear();
-    item->extra.insert(QStringLiteral("recall"), kind);
+    item->setMessageType(Models::MessageType::Text);
+    item->setMediaUrl(QString());
+    item->setHref(QString());
+    if (dropExtra) item->clearExtras();
+    item->insertExtra(QStringLiteral("recall"), kind);
     item->text = text;
 }
 
@@ -188,7 +188,7 @@ void MessageParser::callLogItem(bool missed) {
         : (jsonStringIs(obj.value("action"), QLatin1StringView("recommened.calling")));
     const int seconds = params.contains("duration") ? params.value("duration").toInt()
                                                     : obj.value("duration").toInt();
-    item.messageType = QStringLiteral("call");
+    item.setMessageType(Models::MessageType::Call);
     if (missed) {
         if (outgoing) {
             item.text = seconds == 0
@@ -209,8 +209,8 @@ void MessageParser::callLogItem(bool missed) {
         duration = seconds >= 60 ? L("%1 phút %2 giây", "%1 min %2 s").arg(seconds / 60).arg(seconds % 60)
                                  : L("%1 giây", "%1 s").arg(seconds);
     }
-    item.extra = {{"video", video}, {"missed", missed}, {"outgoing", outgoing}, {"seconds", seconds},
-                   {"duration", duration}};
+    item.setExtra({{"video", video}, {"missed", missed}, {"outgoing", outgoing}, {"seconds", seconds},
+                   {"duration", duration}});
     label = "[" + item.text + "]";
 }
 
@@ -287,7 +287,7 @@ void MessageParser::parseHeader() {
     item.ts = jsonInt64(msg.value("ts"));
     item.timeStr = formatHourMinute(item.ts);
     item.isMine = isSelf;
-    item.status = isSelf ? QStringLiteral("sent") : QString();
+    item.setStatus(isSelf ? Models::MessageStatus::Sent : Models::MessageStatus::None);
     item.senderId = isSelf ? c.myUid() : uidFrom;
     parseSender();
 }
@@ -295,13 +295,14 @@ void MessageParser::parseHeader() {
 void MessageParser::parseQuote() {
     const QJsonObject quote = msg.value("quote").toObject();
     if (quote.isEmpty()) return;
-    item.quoteMsgId = idOf(quote.value("globalMsgId"));
-    if (item.quoteMsgId.isEmpty() || item.quoteMsgId == QLatin1String("0")) {
-        item.quoteMsgId = idOf(quote.value("msgId"));
+    QString qMsgId = idOf(quote.value("globalMsgId"));
+    if (qMsgId.isEmpty() || qMsgId == QLatin1String("0")) {
+        qMsgId = idOf(quote.value("msgId"));
     }
-    if (item.quoteMsgId.isEmpty() || item.quoteMsgId == QLatin1String("0")) {
-        item.quoteMsgId = idOf(quote.value("cliMsgId"));
+    if (qMsgId.isEmpty() || qMsgId == QLatin1String("0")) {
+        qMsgId = idOf(quote.value("cliMsgId"));
     }
+    item.setQuoteMsgId(qMsgId);
     const QString owner = idOf(quote.value("ownerId"));
     QString qSender;
     if (!c.myUid().isEmpty() && owner == c.myUid()) {
@@ -310,27 +311,28 @@ void MessageParser::parseQuote() {
         qSender = c.displayName(owner);
         if (qSender.isEmpty()) qSender = quote.value("fromD").toString();
     }
-    item.quoteSender = qSender;
-    item.quoteText = quotePreviewText(quote);
-    if ((item.quoteText == L("[Tin nhắn]", "[Message]") || item.quoteText == L("[Tệp đính kèm]", "[Attachment]"))
-        && !item.quoteMsgId.isEmpty()) {
-        const Models::MessageItem original = c.storedMessage(threadId, item.quoteMsgId);
+    item.setQuoteSender(qSender);
+    QString qText = quotePreviewText(quote);
+    if ((qText == L("[Tin nhắn]", "[Message]") || qText == L("[Tệp đính kèm]", "[Attachment]"))
+        && !qMsgId.isEmpty()) {
+        const Models::MessageItem original = c.storedMessage(threadId, qMsgId);
         if (!original.id.isEmpty() && !original.isRecalled) {
-            if (original.messageType == QLatin1String("image")) item.quoteText = L("[Hình ảnh]", "[Photo]");
-            else if (original.messageType == QLatin1String("video")) item.quoteText = L("[Video]", "[Video]");
-            else if (original.messageType == QLatin1String("voice")) item.quoteText = L("[Tin nhắn thoại]", "[Voice message]");
-            else if (original.messageType == QLatin1String("sticker")) item.quoteText = L("[Nhãn dán]", "[Sticker]");
-            else if (original.messageType == QLatin1String("file")) item.quoteText = L("[Tập tin] ", "[File] ") + original.text;
-            else if (!original.text.trimmed().isEmpty()) item.quoteText = original.text.trimmed();
+            if (original.type() == Models::MessageType::Image) qText = L("[Hình ảnh]", "[Photo]");
+            else if (original.type() == Models::MessageType::Video) qText = L("[Video]", "[Video]");
+            else if (original.type() == Models::MessageType::Voice) qText = L("[Tin nhắn thoại]", "[Voice message]");
+            else if (original.type() == Models::MessageType::Sticker) qText = L("[Nhãn dán]", "[Sticker]");
+            else if (original.type() == Models::MessageType::File) qText = L("[Tập tin] ", "[File] ") + original.text;
+            else if (!original.text.trimmed().isEmpty()) qText = original.text.trimmed();
         }
     }
+    item.setQuoteText(qText);
 }
 
 void MessageParser::parseUrgency() {
     int urgency = jsonInt32(msg.value("urgency"));
     if (urgency == 0) urgency = jsonInt32(parseNestedJsonObject(msg.value("metaData")).value("urgency"));
     if (urgency == 0) urgency = jsonInt32(propertyExt.value("urgency"));
-    if (urgency == 1 || urgency == 2) item.extra.insert(QStringLiteral("urgency"), urgency);
+    if (urgency == 1 || urgency == 2) item.insertExtra(QStringLiteral("urgency"), urgency);
 }
 
 void MessageParser::parseSender() {
@@ -415,7 +417,7 @@ bool MessageParser::applyStyles(const QJsonObject& props) {
         styles.append(QVariantMap{{"start", start}, {"len", len}, {"st", o.value(QLatin1String("st")).toString()}});
     }
     if (styles.isEmpty()) return false;
-    item.extra.insert(QStringLiteral("styles"), styles);
+    item.insertExtra(QStringLiteral("styles"), styles);
     return true;
 }
 
@@ -434,7 +436,7 @@ void MessageParser::applyPropertyExtStyle() {
     if (tokens.isEmpty()) return;
     const QVariantList styles{QVariantMap{{"start", 0}, {"len", int(item.text.size())},
                                           {"st", tokens.join(QStringLiteral(","))}}};
-    item.extra.insert(QStringLiteral("styles"), styles);
+    item.insertExtra(QStringLiteral("styles"), styles);
 }
 
 bool MessageParser::handleText() {
@@ -442,7 +444,7 @@ bool MessageParser::handleText() {
     item.text = content.toString();
     label = item.text;
     if (!msg.contains(QLatin1String("quote")) && (isFriendSystemNoticeText(item.text) || isPinSystemNoticeText(item.text))) {
-        item.messageType = QStringLiteral("system");
+        item.setMessageType(Models::MessageType::System);
     }
     if (!applyStyles(parseNestedJsonObject(msg.value(QLatin1String("textProperties"))))
         && !applyStyles(parseNestedJsonObject(msg.value(QLatin1String("params"))))
@@ -459,7 +461,7 @@ bool MessageParser::handleRtf() {
         || !objTextProps.value(QLatin1String("styles")).toArray().isEmpty()
         || !obj.value(QLatin1String("styles")).toArray().isEmpty();
     if (!isRtf) return false;
-    item.messageType = QStringLiteral("text");
+    item.setMessageType(Models::MessageType::Text);
     item.text = obj.value(QLatin1String("title")).toString();
     if (item.text.isEmpty()) item.text = obj.value(QLatin1String("text")).toString();
     if (item.text.isEmpty()) item.text = obj.value(QLatin1String("description")).toString();
@@ -476,7 +478,7 @@ bool MessageParser::handleRtf() {
 
 bool MessageParser::handleActionList() {
     if (obj.isEmpty() || !jsonStringIs(obj.value("action"), QLatin1StringView("msginfo.actionlist"))) return false;
-    item.messageType = QStringLiteral("system");
+    item.setMessageType(Models::MessageType::System);
     const QJsonObject msgMap = objParams.value(QLatin1String("msg")).toObject().isEmpty()
         ? objParams.value(QLatin1String("customMsg")).toObject().value(QLatin1String("msg")).toObject()
         : objParams.value(QLatin1String("msg")).toObject();
@@ -502,31 +504,34 @@ bool MessageParser::handleActionList() {
 
 bool MessageParser::handlePhoto() {
     if (type != QLatin1String("chat.photo") && type != QLatin1String("chat.gif") && type != QLatin1String("chat.doodle")) return false;
-    item.messageType = QStringLiteral("image");
-    item.mediaUrl = pickString(obj, {"thumb", "thumbUrl", "hd"});
-    item.href = pickString(obj, {"href", "hdUrl", "oriUrl", "normalUrl", "url"});
-    if (item.mediaUrl.isEmpty()) item.mediaUrl = item.href;
-    if (item.href.isEmpty()) item.href = item.mediaUrl;
+    item.setMessageType(Models::MessageType::Image);
+    QString mediaUrl = pickString(obj, {"thumb", "thumbUrl", "hd"});
+    QString href = pickString(obj, {"href", "hdUrl", "oriUrl", "normalUrl", "url"});
+    if (mediaUrl.isEmpty()) mediaUrl = href;
+    if (href.isEmpty()) href = mediaUrl;
+    item.setMediaUrl(mediaUrl);
+    item.setHref(href);
     item.text = captionOf(obj);
     storeDeclaredMediaSize(&item, objParams, "width", "height");
     if (const QString layout = jsonStr(objParams.value("group_layout_id")); !layout.isEmpty() && layout != QLatin1String("0"))
-        item.extra.insert(QStringLiteral("groupLayoutId"), layout);
-    if (Offline::ZaloOfflineStore::isAnimatedImageHref(type, item.href))
-        item.extra.insert("animatedUrl", item.href);
+        item.insertExtra(QStringLiteral("groupLayoutId"), layout);
+    if (Offline::ZaloOfflineStore::isAnimatedImageHref(type, href))
+        item.insertExtra(QStringLiteral("animatedUrl"), href);
     label = L("[Hình ảnh]", "[Photo]");
     return true;
 }
 
 bool MessageParser::handleSharedFile() {
     if (type != QLatin1String("share.file")) return false;
-    item.messageType = QStringLiteral("file");
-    item.mediaUrl = obj.value("href").toString();
-    item.href = item.mediaUrl;
+    item.setMessageType(Models::MessageType::File);
+    const QString href = obj.value("href").toString();
+    item.setMediaUrl(href);
+    item.setHref(href);
     QString title = obj.value("title").toString().trimmed();
     QString ext = objParams.value("fileExt").toString().trimmed();
     while (ext.startsWith('.')) ext.remove(0, 1);
     if (title.isEmpty() || title.compare(QLatin1String("renewMedia"), Qt::CaseInsensitive) == 0) {
-        const QString urlFile = QUrl(item.href).fileName();
+        const QString urlFile = QUrl(href).fileName();
         if (!urlFile.isEmpty() && urlFile.compare(QLatin1String("renewMedia"), Qt::CaseInsensitive) != 0) {
             title = urlFile;
         } else {
@@ -537,18 +542,18 @@ bool MessageParser::handleSharedFile() {
         title += QLatin1Char('.') + ext;
     }
     item.text = title;
-    item.fileSize = jsonInt64(objParams.value("fileSize"));
+    item.setFileSize(jsonInt64(objParams.value("fileSize")));
     label = L("[Tệp] ", "[File] ") + item.text;
     return true;
 }
 
 bool MessageParser::handleSticker() {
     if (type != QLatin1String("chat.sticker")) return false;
-    item.messageType = QStringLiteral("sticker");
+    item.setMessageType(Models::MessageType::Sticker);
     const QVariantMap info = c.stickerInfo(idOf(obj.value("id")));
     if (!info.isEmpty()) {
-        item.mediaUrl = info.value("url").toString();
-        item.extra.insert("sticker", info);
+        item.setMediaUrl(info.value("url").toString());
+        item.insertExtra(QStringLiteral("sticker"), info);
     }
     label = L("[Sticker]", "[Sticker]");
     return true;
@@ -556,11 +561,12 @@ bool MessageParser::handleSticker() {
 
 bool MessageParser::handleVoice() {
     if (type != QLatin1String("chat.voice")) return false;
-    item.messageType = QStringLiteral("voice");
-    item.href = objParams.value("m4a").toString();
-    if (item.href.isEmpty()) item.href = obj.value("href").toString();
-    item.fileSize = jsonInt64(objParams.value("fileSize"));
-    item.extra = {{"durationMs", jsonInt64(objParams.value("duration"))}};
+    item.setMessageType(Models::MessageType::Voice);
+    QString href = objParams.value("m4a").toString();
+    if (href.isEmpty()) href = obj.value("href").toString();
+    item.setHref(href);
+    item.setFileSize(jsonInt64(objParams.value("fileSize")));
+    item.setExtra({{"durationMs", jsonInt64(objParams.value("duration"))}});
     item.text = L("Tin nhắn thoại", "Voice message");
     label = L("[Tin nhắn thoại]", "[Voice message]");
     return true;
@@ -568,11 +574,11 @@ bool MessageParser::handleVoice() {
 
 bool MessageParser::handleVideo() {
     if (type != QLatin1String("chat.video.msg")) return false;
-    item.messageType = QStringLiteral("video");
-    item.mediaUrl = obj.value("thumb").toString();
-    item.href = obj.value("href").toString();
+    item.setMessageType(Models::MessageType::Video);
+    item.setMediaUrl(obj.value("thumb").toString());
+    item.setHref(obj.value("href").toString());
     item.text = captionOf(obj);
-    item.fileSize = jsonInt64(objParams.value("fileSize"));
+    item.setFileSize(jsonInt64(objParams.value("fileSize")));
     storeDeclaredMediaSize(&item, objParams, "video_width", "video_height");
     label = L("[Video]", "[Video]");
     return true;
@@ -610,27 +616,27 @@ bool MessageParser::handleLocation() {
     const QString coords = hasCoords ? QStringLiteral("%1, %2").arg(lat, 0, 'f', 6).arg(lng, 0, 'f', 6) : QString();
     const QString title = field("title");
     const QString thumb = field("thumb");
-    item.messageType = QStringLiteral("location");
+    item.setMessageType(Models::MessageType::Location);
     item.text = !title.isEmpty() ? title : L("Vị trí được chia sẻ", "Shared location");
-    if (!thumb.isEmpty()) item.mediaUrl = thumb;
+    if (!thumb.isEmpty()) item.setMediaUrl(thumb);
     if (hasCoords) {
-        item.href = QStringLiteral("https://www.google.com/maps?q=%1,%2").arg(lat, 0, 'f', 6).arg(lng, 0, 'f', 6);
+        item.setHref(QStringLiteral("https://www.google.com/maps?q=%1,%2").arg(lat, 0, 'f', 6).arg(lng, 0, 'f', 6));
     } else {
         const QString rawHref = field("href");
-        if (!rawHref.isEmpty()) item.href = rawHref;
+        if (!rawHref.isEmpty()) item.setHref(rawHref);
     }
-    item.extra = {{"desc", field("description")},
+    item.setExtra({{"desc", field("description")},
                   {"coords", coords},
                   {"lat", hasCoords ? lat : 0.0},
                   {"lng", hasCoords ? lng : 0.0},
-                  {"hasCoords", hasCoords}};
+                  {"hasCoords", hasCoords}});
     label = L("[Vị trí] ", "[Location] ") + item.text;
     return true;
 }
 
 bool MessageParser::handleEcard() {
     if (type != QLatin1String("chat.ecard")) return false;
-    item.messageType = QStringLiteral("ecard");
+    item.setMessageType(Models::MessageType::Ecard);
     const QString ecardType = jsonStr(obj.value("type"));
     QVariantList stickers;
     QString reminderId;
@@ -658,14 +664,14 @@ bool MessageParser::handleEcard() {
         item.text = title.isEmpty() ? L("Thiệp", "Card") : title;
     }
     const QString desc = obj.value("description").toString();
-    item.extra = {{"ecardType", ecardType},
+    item.setExtra({{"ecardType", ecardType},
                   {"desc", ecardType == QLatin1String("1") && !stickers.isEmpty()
                                ? L("Gửi ngay sticker dưới đây thay lời chúc mừng",
                                    "Send one of these stickers as your wishes")
                                : (desc == title ? QString() : desc)},
                   {"thumb", obj.value("thumb").toString()},
-                  {"stickers", stickers}};
-    if (!reminderId.isEmpty()) item.extra.insert("reminderEventId", reminderId);
+                  {"stickers", stickers}});
+    if (!reminderId.isEmpty()) item.insertExtra(QStringLiteral("reminderEventId"), reminderId);
     label = L("[Thiệp] ", "[Card] ") + item.text;
     return true;
 }
@@ -677,13 +683,13 @@ bool MessageParser::handleListAction() {
         const QString title = first.value("title").toString();
         const QString desc = first.value("description").toString();
         if (isGroup) {
-            item.messageType = QStringLiteral("system");
+            item.setMessageType(Models::MessageType::System);
             item.text = !title.isEmpty() ? title : desc;
         } else {
-            item.messageType = QStringLiteral("link");
+            item.setMessageType(Models::MessageType::Link);
             item.text = !title.isEmpty() ? title : desc;
-            item.mediaUrl = first.value("thumb").toString();
-            item.extra = {{"desc", desc == item.text ? QString() : desc}, {"domain", QString()}, {"template", true}};
+            item.setMediaUrl(first.value("thumb").toString());
+            item.setExtra({{"desc", desc == item.text ? QString() : desc}, {"domain", QString()}, {"template", true}});
         }
         if (item.text.isEmpty()) item.text = unsupportedText();
         label = item.text;
@@ -693,12 +699,12 @@ bool MessageParser::handleListAction() {
     const QJsonObject first = cards.isEmpty() ? obj : cards.first().toObject();
     const QString title = first.value("title").toString();
     const QString href = first.value("href").toString();
-    item.messageType = QStringLiteral("link");
-    item.href = href;
-    item.mediaUrl = first.value("thumb").toString();
+    item.setMessageType(Models::MessageType::Link);
+    item.setHref(href);
+    item.setMediaUrl(first.value("thumb").toString());
     item.text = title.isEmpty() ? href : title;
     const QString desc = first.value("description").toString();
-    item.extra = {{"desc", desc == title ? QString() : desc}, {"domain", QUrl(href).host()}, {"template", true}};
+    item.setExtra({{"desc", desc == title ? QString() : desc}, {"domain", QUrl(href).host()}, {"template", true}});
     label = L("[Liên kết] ", "[Link] ") + item.text;
     return true;
 }
@@ -756,7 +762,7 @@ bool MessageParser::handleWebContent() {
 }
 
 void MessageParser::webBankCard(const WebContent& w) {
-    item.messageType = QStringLiteral("bankcard");
+    item.setMessageType(Models::MessageType::Bankcard);
     item.text = !w.localized.isEmpty() ? w.localized : (!w.title.isEmpty() ? w.title : L("Thông tin chuyển khoản", "Bank transfer details"));
     const QJsonObject rootObj{{"obj", obj}, {"params", objParams}};
     BankCardFields card = extractBankCardFields(rootObj, item.text);
@@ -774,36 +780,36 @@ void MessageParser::webBankCard(const WebContent& w) {
     if (!card.accountNumber.isEmpty() && !card.accountHolder.isEmpty()) {
         desc = card.accountHolder;
     }
-    item.extra = {{"desc", desc},
+    item.setExtra({{"desc", desc},
                   {"binBank", card.binBank},
                   {"bankName", card.bankName},
                   {"accountNumber", card.accountNumber},
                   {"accountHolder", card.accountHolder},
-                  {"dataUrl", dataUrl}};
+                  {"dataUrl", dataUrl}});
     label = card.accountNumber.isEmpty() ? item.text
             : (card.bankName.isEmpty() ? card.accountNumber : card.bankName + QStringLiteral(" · ") + card.accountNumber);
 }
 
 void MessageParser::webBirthday(const WebContent& w) {
-    item.messageType = QStringLiteral("ecard");
+    item.setMessageType(Models::MessageType::Ecard);
     const QString who = c.senderName(item);
     item.text = !w.localized.isEmpty() ? w.localized
               : (!who.isEmpty() ? L("Hôm nay là sinh nhật của %1", "Today is %1's birthday").arg(who)
                                 : (w.title.isEmpty() ? L("Sinh nhật", "Birthday") : w.title));
-    item.extra = {{"ecardType", QStringLiteral("1")},
+    item.setExtra({{"ecardType", QStringLiteral("1")},
                   {"desc", L("Gửi ngay sticker dưới đây thay lời chúc mừng", "Send one of these stickers as your wishes")},
                   {"thumb", QString()},
                   {"stickers", QVariantList{}},
-                  {"suggestStickers", true}};
+                  {"suggestStickers", true}});
     label = L("[Sinh nhật] ", "[Birthday] ") + item.text;
 }
 
 void MessageParser::webLinkTemplate(const WebContent& w) {
     const QString body = w.localized.trimmed();
     const qsizetype cut = body.indexOf(QLatin1Char('\n'));
-    item.messageType = QStringLiteral("link");
+    item.setMessageType(Models::MessageType::Link);
     item.text = cut > 0 ? body.left(cut).trimmed() : body;
-    item.mediaUrl = linkThumb();
+    item.setMediaUrl(linkThumb());
     const QString bodyDesc = cut > 0 ? body.mid(cut + 1).trimmed() : QString();
     const QString desc = !bodyDesc.isEmpty() ? bodyDesc : linkSummary(item.text);
     QString buttonLabel = objParams.value("actionTitle").toString();
@@ -815,11 +821,11 @@ void MessageParser::webLinkTemplate(const WebContent& w) {
         if (!at.isEmpty()) { buttonLabel = at; if (!au.isEmpty()) buttonUrl = au; break; }
     }
     if (buttonUrl.isEmpty() && !w.href.isEmpty()) buttonUrl = w.href;
-    item.href = buttonUrl;
-    item.extra = {{"desc", desc},
+    item.setHref(buttonUrl);
+    item.setExtra({{"desc", desc},
                   {"domain", buttonUrl.isEmpty() ? QString() : QUrl(buttonUrl).host()},
                   {"actionLabel", buttonLabel},
-                  {"template", true}};
+                  {"template", true}});
     label = item.text;
 }
 
@@ -835,7 +841,7 @@ QJsonObject MessageParser::mainContentOf() const {
 }
 
 void MessageParser::webMainContentCard(const WebContent& w) {
-    item.messageType = QStringLiteral("link");
+    item.setMessageType(Models::MessageType::Link);
     QString title = w.mainTitle;
     QString desc = w.mainDesc.trimmed();
     if (title.isEmpty()) {
@@ -845,24 +851,25 @@ void MessageParser::webMainContentCard(const WebContent& w) {
     }
     if (desc == title) desc.clear();
     item.text = title;
-    item.mediaUrl = UrlPolicy::isWebUrl(w.mainImg) ? w.mainImg : QString();
-    item.href = !w.mainButtonUrl.isEmpty() ? w.mainButtonUrl : w.href;
-    item.extra = {{"desc", desc},
-                  {"domain", item.href.isEmpty() ? QString() : QUrl(item.href).host()},
+    item.setMediaUrl(UrlPolicy::isWebUrl(w.mainImg) ? w.mainImg : QString());
+    const QString href = !w.mainButtonUrl.isEmpty() ? w.mainButtonUrl : w.href;
+    item.setHref(href);
+    item.setExtra({{"desc", desc},
+                  {"domain", href.isEmpty() ? QString() : QUrl(href).host()},
                   {"actionLabel", w.mainButtonLabel},
-                  {"template", true}};
+                  {"template", true}});
     label = item.text;
 }
 
 void MessageParser::webLocalizedNotice(const WebContent& w) {
-    item.messageType = QStringLiteral("system");
+    item.setMessageType(Models::MessageType::System);
     item.text = w.localized;
     for (const QJsonValue& a : objParams.value("actions").toArray()) {
         const QJsonObject act = a.toObject();
         if (!jsonStringIs(act.value("actionType"), QLatin1StringView("action.open.calendar.event"))) continue;
         const QJsonObject data = parseNestedJsonObject(act.value(QLatin1String("actionData")));
         const QString eventId = idOf(data.value("eventId"));
-        if (!eventId.isEmpty()) item.extra.insert("reminderEventId", eventId);
+        if (!eventId.isEmpty()) item.insertExtra(QStringLiteral("reminderEventId"), eventId);
     }
     label = item.text;
 }
@@ -871,23 +878,23 @@ void MessageParser::webFallback(const WebContent& w) {
     const QString& title = w.title;
     const int webType = w.webType;
     if (!w.href.isEmpty()) {
-        item.messageType = QStringLiteral("link");
-        item.href = w.href;
-        item.mediaUrl = linkThumb();
+        item.setMessageType(Models::MessageType::Link);
+        item.setHref(w.href);
+        item.setMediaUrl(linkThumb());
         item.text = title.isEmpty() ? L("Nội dung web của Zalo", "Zalo web content") : title;
-        item.extra = {{"desc", linkSummary(title)}, {"domain", QUrl(w.href).host()}, {"template", true}};
+        item.setExtra({{"desc", linkSummary(title)}, {"domain", QUrl(w.href).host()}, {"template", true}});
         label = L("[Liên kết] ", "[Link] ") + item.text;
     } else if (!isGroup && webType != 6 && webType != 16 && webType != 19 && !isFriendSystemNoticeText(title)) {
-        item.messageType = QStringLiteral("link");
-        item.mediaUrl = linkThumb();
+        item.setMessageType(Models::MessageType::Link);
+        item.setMediaUrl(linkThumb());
         const QString desc = webType == 34 && !title.isEmpty() ? title : obj.value("description").toString();
         item.text = webType == 34 ? L("Zalo gửi thông báo về an toàn tài khoản của bạn", "Zalo sent an account safety notice")
                   : !title.isEmpty() ? title
                   : (!desc.isEmpty() ? desc : unsupportedText());
-        item.extra = {{"desc", desc == item.text ? QString() : desc}, {"domain", QString()}, {"template", true}};
+        item.setExtra({{"desc", desc == item.text ? QString() : desc}, {"domain", QString()}, {"template", true}});
         label = item.text;
     } else {
-        item.messageType = QStringLiteral("system");
+        item.setMessageType(Models::MessageType::System);
         if (webType == 6) {
             item.text = title.contains(QLatin1String("created"), Qt::CaseInsensitive)
                             ? L("Bạn vừa tạo nhóm", "You just created the group")
@@ -911,10 +918,10 @@ bool MessageParser::handleTodo() {
     QString text = rawMessage.isString() ? rawMessage.toString() : rawMessage.toObject().value("message").toString();
     if (text.isEmpty()) text = obj.value("title").toString();
     if (text.isEmpty()) text = obj.value("description").toString();
-    item.messageType = QStringLiteral("system");
+    item.setMessageType(Models::MessageType::System);
     item.text = text.isEmpty() ? L("Nhắc nhở", "Reminder") : text;
     const QString topicId = idOf(objParams.value("topicId").isUndefined() ? objParams.value("id") : objParams.value("topicId"));
-    if (!topicId.isEmpty()) item.extra.insert("reminderEventId", topicId);
+    if (!topicId.isEmpty()) item.insertExtra(QStringLiteral("reminderEventId"), topicId);
     label = item.text;
     return true;
 }
@@ -942,17 +949,17 @@ bool MessageParser::handleRecommended() {
 }
 
 void MessageParser::recommendedCard() {
-    item.messageType = QStringLiteral("card");
+    item.setMessageType(Models::MessageType::Card);
     item.text = obj.value("title").toString();
-    item.mediaUrl = obj.value("thumb").toString();
+    item.setMediaUrl(obj.value("thumb").toString());
     const QJsonObject desc = parseNestedJsonObject(obj.value(QLatin1String("description")));
     const QJsonValue params = obj.value("params");
     QString uid = params.isString() ? params.toString() : idOf(params);
     if (uid.startsWith('{')) uid = idOf(objParams.value("uid"));
-    item.href = obj.value("href").toString();
-    item.extra = {{"uid", uid}, {"phone", jsonStr(desc.value("phone"))},
+    item.setHref(obj.value("href").toString());
+    item.setExtra({{"uid", uid}, {"phone", jsonStr(desc.value("phone"))},
                   {"qrCodeUrl", desc.value("qrCodeUrl").toString()},
-                  {"official", jsonStringIs(obj.value("action"), QLatin1StringView("recommened.vip"))}};
+                  {"official", jsonStringIs(obj.value("action"), QLatin1StringView("recommened.vip"))}});
     if (item.text.isEmpty()) item.text = L("Danh thiếp", "Contact card");
     label = L("[Danh thiếp] ", "[Contact card] ") + item.text;
 }
@@ -979,29 +986,29 @@ void MessageParser::recommendedLink() {
     const QString href = linkHrefOf(obj, objParams);
     const QString mediaTitle = objParams.value(QLatin1String("mediaTitle")).toString().trimmed();
     const QString src = objParams.value(QLatin1String("src")).toString().trimmed();
-    item.messageType = QStringLiteral("link");
-    item.href = href;
-    item.mediaUrl = linkThumb();
+    item.setMessageType(Models::MessageType::Link);
+    item.setHref(href);
+    item.setMediaUrl(linkThumb());
     item.text = title.isEmpty() ? (mediaTitle.isEmpty() ? href : mediaTitle) : title;
     const QString cardTitle = mediaTitle.isEmpty() ? item.text : mediaTitle;
-    item.extra = {{"desc", linkSummary(cardTitle)},
-                  {"domain", src.isEmpty() || src.contains(QLatin1Char('/')) ? QUrl(href).host() : src}};
-    if (cardTitle != item.text) item.extra.insert(QStringLiteral("linkTitle"), cardTitle);
+    item.setExtra({{"desc", linkSummary(cardTitle)},
+                  {"domain", src.isEmpty() || src.contains(QLatin1Char('/')) ? QUrl(href).host() : src}});
+    if (cardTitle != item.text) item.insertExtra(QStringLiteral("linkTitle"), cardTitle);
     label = L("[Liên kết] ", "[Link] ") + cardTitle;
 }
 
 bool MessageParser::handlePoll() {
     if (type != QLatin1String("group.poll") && type != QLatin1String("chat.poll") && !obj.contains("poll_id")) return false;
     const QString action = obj.value("action").toString();
-    item.messageType = QStringLiteral("poll");
+    item.setMessageType(Models::MessageType::Poll);
     const QString q = obj.value("question").toString(objParams.value("question").toString());
     item.text = q.isEmpty() ? L("Cuộc bình chọn", "Poll") : q;
     label = L("[Bình chọn] ", "[Poll] ") + item.text;
     qint64 pollId = jsonInt64(obj.value("poll_id"));
     if (pollId <= 0) pollId = jsonInt64(objParams.value("pollId"));
     if (pollId <= 0) pollId = jsonInt64(objParams.value("poll_id"));
-    item.pollData = QVariantMap{{"poll_id", pollId}, {"question", item.text}, {"loaded", false}};
-    if (const QVariantMap view = pollId > 0 ? c.pollView(pollId) : QVariantMap(); !view.isEmpty()) item.pollData = view;
+    item.setPollData(QVariantMap{{"poll_id", pollId}, {"question", item.text}, {"loaded", false}});
+    if (const QVariantMap view = pollId > 0 ? c.pollView(pollId) : QVariantMap(); !view.isEmpty()) item.setPollData(view);
     const bool created = action.isEmpty() || action == QLatin1String("create");
     const QJsonObject templates = objParams.value("msg").toObject();
     QString vi = templates.value("vi").toString();
@@ -1016,23 +1023,23 @@ bool MessageParser::handlePoll() {
     enText.remove(QStringLiteral("A member"));
     if (viText.trimmed().isEmpty()) viText = created ? QStringLiteral("tạo cuộc bình chọn mới") : QStringLiteral("cập nhật cuộc bình chọn");
     if (enText.trimmed().isEmpty()) enText = created ? QStringLiteral("created a new poll") : QStringLiteral("updated the poll");
-    item.extra.insert(QStringLiteral("pollTextVi"), viText.simplified());
-    item.extra.insert(QStringLiteral("pollTextEn"), enText.simplified());
-    item.extra.insert(QStringLiteral("pollAnonActor"), anonymousActor);
-    if (!created) item.extra.insert(QStringLiteral("pollEvent"), action);
+    item.insertExtra(QStringLiteral("pollTextVi"), viText.simplified());
+    item.insertExtra(QStringLiteral("pollTextEn"), enText.simplified());
+    item.insertExtra(QStringLiteral("pollAnonActor"), anonymousActor);
+    if (!created) item.insertExtra(QStringLiteral("pollEvent"), action);
     return true;
 }
 
 bool MessageParser::handleContact() {
     if (type != QLatin1String("chat.contact") && msg.value("msgType").toInt() != 6 && !obj.contains("contactUid")) return false;
-    item.messageType = QStringLiteral("card");
+    item.setMessageType(Models::MessageType::Card);
     const QString uid = idOf(obj.value("contactUid"));
     QString cName = obj.value("contactName").toString();
     if (cName.isEmpty()) cName = c.displayName(uid);
     item.text = cName.isEmpty() ? L("Danh thiếp", "Contact card") : cName;
-    item.mediaUrl = c.avatar(uid);
-    item.extra = {{"uid", uid}, {"phone", jsonStr(obj.value("phone"))},
-                  {"qrCodeUrl", obj.value("qrCodeUrl").toString()}};
+    item.setMediaUrl(c.avatar(uid));
+    item.setExtra({{"uid", uid}, {"phone", jsonStr(obj.value("phone"))},
+                  {"qrCodeUrl", obj.value("qrCodeUrl").toString()}});
     label = L("[Danh thiếp] ", "[Contact Card] ") + item.text;
     return true;
 }
@@ -1052,25 +1059,28 @@ void MessageParser::finalize(QString* preview) {
                       undo ? QStringLiteral("undo") : QStringLiteral("delete"), true);
         label = item.text;
     }
-    if (item.messageType == QLatin1String("text") && isGroupCallEndedText(item.text)) {
+    if (item.type() == Models::MessageType::Text && isGroupCallEndedText(item.text)) {
         applyGroupCallCard(item, label, true, english);
     }
 
-    for (const QJsonValue& v : msg.value("mentions").toArray()) {
-        const QJsonObject m = v.toObject();
-        Models::MessageMention mention;
-        mention.uid = idOf(m.value("uid"));
-        mention.pos = m.value("pos").toInt(-1);
-        mention.len = m.value("len").toInt();
-        if (mention.pos >= 0 && mention.len > 0 && mention.pos + mention.len <= item.text.size()) {
-            item.mentions.append(mention);
+    const QJsonArray rawMentions = msg.value("mentions").toArray();
+    if (!rawMentions.isEmpty()) {
+        for (const QJsonValue& v : rawMentions) {
+            const QJsonObject m = v.toObject();
+            Models::MessageMention mention;
+            mention.uid = idOf(m.value("uid"));
+            mention.pos = m.value("pos").toInt(-1);
+            mention.len = m.value("len").toInt();
+            if (mention.pos >= 0 && mention.len > 0 && mention.pos + mention.len <= item.text.size()) {
+                item.mutableMentions().append(mention);
+            }
         }
     }
 
     item.isE2EE = msg.value(QLatin1String("e2eeStatus")).toInt() > 0 || msg.value(QLatin1String("e2ee")).toBool()
         || msg.contains(QLatin1String("e2eeExt")) || type == QLatin1String("chat.e2ee.replace")
         || (msg.contains(QLatin1String("params")) && msg.value(QLatin1String("params")).toString().contains(QLatin1String("e2ee")));
-    if (item.isE2EE && (item.messageType.isEmpty() || item.messageType == QLatin1String("text"))
+    if (item.isE2EE && item.type() == Models::MessageType::Text
         && (item.text.trimmed().isEmpty() || Models::isEncryptedPayload(item.text))) {
         item.text = L("Tin nhắn này được mã hóa đầu cuối nên chưa hiển thị được trên Zalos.",
                       "This message is end-to-end encrypted, so Zalos can't show it yet.");
@@ -1083,10 +1093,10 @@ void MessageParser::finalize(QString* preview) {
         *preview = leftWhole(compact, kPreviewChars);
     }
     if (const qint64 expireOn = Offline::ZaloOfflineStore::expiryOf(msg, item.ts); expireOn > 0) {
-        item.extra.insert(QStringLiteral("expireOn"), expireOn);
-        item.expireOn = expireOn;
-    } else if (item.extra.contains(QStringLiteral("expireOn"))) {
-        item.expireOn = item.extra.value(QStringLiteral("expireOn")).toLongLong();
+        item.insertExtra(QStringLiteral("expireOn"), expireOn);
+        item.setExpireOn(expireOn);
+    } else if (item.extra().contains(QStringLiteral("expireOn"))) {
+        item.setExpireOn(item.extra().value(QStringLiteral("expireOn")).toLongLong());
     }
 
     auto hasFw = [](const QJsonValue& v) {
@@ -1104,10 +1114,15 @@ void MessageParser::finalize(QString* preview) {
     const QString snapshotReaction = parseReactionSnapshot(msg);
     if (!snapshotReaction.isEmpty()) item.reaction = snapshotReaction;
 
-    mergeSeenUids(&item.seenUids, msg.value(QLatin1String("seenUids")).toArray());
-    if (!item.seenUids.isEmpty() && item.isMine && item.status.isEmpty()) item.status = QStringLiteral("seen");
+    const QJsonArray rawSeenUids = msg.value(QLatin1String("seenUids")).toArray();
+    if (!rawSeenUids.isEmpty()) {
+        mergeSeenUids(&item.mutableSeenUids(), rawSeenUids);
+    }
+    if (!item.seenUids().isEmpty() && item.isMine && item.statusKind() == Models::MessageStatus::None) {
+        item.setStatus(Models::MessageStatus::Seen);
+    }
 
-    if (!item.isMine) UrlPolicy::sanitizeRemoteReferences(&item.mediaUrl, &item.href, &item.extra);
+    if (!item.isMine && item.hasExtras()) item.sanitizeRemoteReferences();
 }
 
 }

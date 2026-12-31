@@ -60,6 +60,7 @@ ColumnLayout {
                                 ? visibleRows * mutualGroupsBox.rowHeight + (visibleRows - 1) * mutualGroupsBox.rowGap
                                 : 0
         clip: true
+        reuseItems: true
         spacing: mutualGroupsBox.rowGap
         boundsBehavior: Flickable.StopAtBounds
         interactive: mutualGroupsBox.mutualExpanded && mutualGroupsBox.totalCount > 3
@@ -75,6 +76,8 @@ ColumnLayout {
             required property string groupName
             required property string groupAvatar
             required property int groupMemberCount
+            ListView.onPooled: mutGrpRow.reusing = true
+            ListView.onReused: mutGrpRow.reusing = false
             width: mutGrpList.width - (mutualGroupsBox.mutualExpanded && mutualGroupsBox.totalCount > 3 ? Theme.dp(8) : 0)
             height: Theme.dp(36)
             radius: Theme.dp(6)

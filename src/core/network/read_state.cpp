@@ -157,12 +157,13 @@ void ReadState::sendSeen(const QString& convId, bool isGroup, const QVector<Mode
                 continue;
             }
         }
+        const QString msgType = it->messageType();
         QJsonObject item{
             {"cliMsgId", it->cliMsgId.isEmpty() ? it->id : it->cliMsgId},
             {"msgId", it->id},
             {"uidFrom", it->senderId.isEmpty() ? convId : it->senderId},
             {"idTo", isGroup ? convId : QStringLiteral("0")},
-            {"msgType", it->messageType.isEmpty() ? QStringLiteral("webchat") : it->messageType},
+            {"msgType", msgType.isEmpty() ? QStringLiteral("webchat") : msgType},
             {"st", 0},
             {"at", 0},
             {"cmd", 510},

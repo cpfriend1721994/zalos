@@ -912,7 +912,7 @@ private slots:
             msg.senderId = QStringLiteral("u-friend");
             msg.senderName = QString();
             msg.text = QStringLiteral("Tin cuoi trong nhom");
-            msg.messageType = QStringLiteral("text");
+            msg.setMessageType(MessageType::Text);
             msg.ts = 1700000400000LL;
             store.saveMessage(QStringLiteral("g-backfill"), msg, QJsonObject(), true);
         }
@@ -1383,16 +1383,16 @@ private slots:
             item.senderId = QStringLiteral("u-me");
             item.isMine = true;
             item.ts = QDateTime(QDate(2024, 2, 10 + i), QTime(9, 30)).toMSecsSinceEpoch();
-            item.messageType = types.at(i);
+            item.setMessageType(types.at(i));
             if (i == 0) {
                 item.text = QStringLiteral("fixture-report.pdf");
-                item.href = QStringLiteral("https://files.example.invalid/0.pdf");
-                item.fileSize = 48000;
+                item.setHref(QStringLiteral("https://files.example.invalid/0.pdf"));
+                item.setFileSize(48000);
             } else if (i == 1) {
-                item.mediaUrl = QUrl::fromLocalFile(picturePath).toString();
+                item.setMediaUrl(QUrl::fromLocalFile(picturePath).toString());
             } else if (i == 3) {
                 item.text = QStringLiteral("Fixture bank card");
-                item.extra.insert(QStringLiteral("binBank"), 970436);
+                item.insertExtra(QStringLiteral("binBank"), 970436);
             } else {
                 item.text = QStringLiteral("https://link.example.invalid/page");
             }

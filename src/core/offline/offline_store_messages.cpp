@@ -82,7 +82,7 @@ QVector<ZaloOfflineStore::ReadTail> ZaloOfflineStore::readTailsAt(const QString&
                     item.id = incoming.textAt(0);
                     item.cliMsgId = incoming.textAt(1);
                     item.senderId = incoming.textAt(2);
-                    item.messageType = incoming.textAt(3);
+                    item.setMessageType(incoming.textAt(3));
                     item.ts = incoming.int64At(4);
                     const QJsonObject raw = decodeRaw(incoming.value(5));
                     if (!raw.isEmpty()) tail.raws.insert(item.id, raw);
@@ -250,9 +250,9 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
         Models::MessageItem placeholder = item;
         placeholder.isRecalled = true;
         placeholder.text = tomb.text;
-        placeholder.messageType = QStringLiteral("text");
-        placeholder.mediaUrl.clear();
-        placeholder.href.clear();
+        placeholder.setMessageType(Models::MessageType::Text);
+        placeholder.setMediaUrl(QString());
+        placeholder.setHref(QString());
         return saveMessage(convId, placeholder, raw, isGroup);
     }
     BatchScope batch(this);
@@ -286,9 +286,9 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
     QString storedSeenUids;
     QString storedText;
     if (found) {
-        stored.mediaUrl = m_messageExistsQuery->textAt(0);
-        stored.href = m_messageExistsQuery->textAt(1);
-        stored.fileSize = m_messageExistsQuery->int64At(2);
+        stored.setMediaUrl(m_messageExistsQuery->textAt(0));
+        stored.setHref(m_messageExistsQuery->textAt(1));
+        stored.setFileSize(m_messageExistsQuery->int64At(2));
         storedRecalled = m_messageExistsQuery->int64At(3) != 0;
         storedSender = m_messageExistsQuery->textAt(4);
         storedSeenUids = m_messageExistsQuery->textAt(5);
@@ -305,13 +305,13 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
     const bool existed = found && !replacePlaceholder;
     const bool recalled = item.isRecalled || (existed && storedRecalled);
     std::optional<Models::MessageItem> kept;
-    static const QSet<QString> attachmentTypes{QStringLiteral("image"), QStringLiteral("video"),
-                                               QStringLiteral("file"), QStringLiteral("voice")};
-    if (existed && m_archived && !recalled && attachmentTypes.contains(item.messageType)) {
-        if (stored.mediaUrl != item.mediaUrl || stored.href != item.href) {
+    static const QSet<Models::MessageType> attachmentTypes{
+        Models::MessageType::Image, Models::MessageType::Video, Models::MessageType::File, Models::MessageType::Voice};
+    if (existed && m_archived && !recalled && attachmentTypes.contains(item.type())) {
+        if (stored.mediaUrl() != item.mediaUrl() || stored.href() != item.href()) {
             Models::MessageItem rebuilt = item;
             keepArchivedAttachment(stored, &rebuilt, m_archived);
-            if (rebuilt.mediaUrl != item.mediaUrl || rebuilt.href != item.href) kept = std::move(rebuilt);
+            if (rebuilt.mediaUrl() != item.mediaUrl() || rebuilt.href() != item.href()) kept = std::move(rebuilt);
         }
     }
     const Models::MessageItem& out = kept ? *kept : item;
@@ -354,28 +354,29 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
     q.bindInt64(6, item.isMine ? 1 : 0);
     q.bindInt64(7, item.isE2EE ? 1 : 0);
     bindNullableText(q, 8, item.reaction);
-    bindNullableText(q, 9, item.messageType);
-    bindNullableText(q, 10, recalled ? QString() : out.mediaUrl);
+    bindNullableText(q, 9, item.messageType());
+    bindNullableText(q, 10, recalled ? QString() : out.mediaUrl());
     q.bindInt64(11, item.ts);
     bindNullableText(q, 12, item.senderId);
     bindNullableText(q, 13, item.senderAvatar);
-    bindNullableText(q, 14, item.status);
+    bindNullableText(q, 14, item.status());
     q.bindInt64(15, item.isRecalled ? 1 : 0);
     bindNullableText(q, 16, item.cliMsgId);
-    bindNullableText(q, 17, item.quoteMsgId);
-    bindNullableText(q, 18, item.quoteSender);
-    bindNullableText(q, 19, item.quoteText);
+    bindNullableText(q, 17, item.quoteMsgId());
+    bindNullableText(q, 18, item.quoteSender());
+    bindNullableText(q, 19, item.quoteText());
     q.bindInt64(20, isGroup ? 1 : 0);
     const QByteArray encoded = kept ? QByteArray() : encodeRaw(recalled ? recalledRaw(raw) : raw);
     bindNullableBlob(q, 21, encoded);
-    bindNullableText(q, 22, recalled ? QString() : out.href);
-    q.bindInt64(23, recalled ? 0 : out.fileSize);
+    bindNullableText(q, 22, recalled ? QString() : out.href());
+    q.bindInt64(23, recalled ? 0 : out.fileSize());
     q.bindInt64(24, expiryOf(raw, item.ts));
     QStringList seenUidsToSave;
-    if (existed && !item.seenUids.isEmpty()) {
-        seenUidsToSave = mergeSeenUids(storedSeenUids.split(QLatin1Char(','), Qt::SkipEmptyParts), item.seenUids);
-    } else if (!item.seenUids.isEmpty()) {
-        seenUidsToSave = mergeSeenUids({}, item.seenUids);
+    const QStringList& itemSeenUids = item.seenUids();
+    if (existed && !itemSeenUids.isEmpty()) {
+        seenUidsToSave = mergeSeenUids(storedSeenUids.split(QLatin1Char(','), Qt::SkipEmptyParts), itemSeenUids);
+    } else if (!itemSeenUids.isEmpty()) {
+        seenUidsToSave = mergeSeenUids({}, itemSeenUids);
     }
     bindNullableText(q, 25, seenUidsToSave.join(QLatin1Char(',')));
     if (!q.exec()) {
@@ -459,28 +460,28 @@ struct MessageRowReader {
         item.isMine = static_cast<int>(q.int64At(4)) == 1;
         item.isE2EE = static_cast<int>(q.int64At(5)) == 1;
         item.reaction = q.textAt(6);
-        item.messageType = Models::MessageModel::internMessageType(q.textAt(7));
-        item.mediaUrl = q.textAt(8);
+        item.setMessageType(q.textAt(7));
+        item.setMediaUrl(q.textAt(8));
         item.ts = q.int64At(9);
         if (item.ts < 946684800000LL) item.timeStr.clear();
         item.senderId = internShared(q.textAt(10));
         item.senderAvatar = internShared(q.textAt(11));
-        item.status = Models::MessageModel::internStatus(q.textAt(12));
+        item.setStatus(q.textAt(12));
         item.isRecalled = static_cast<int>(q.int64At(13)) == 1;
         item.cliMsgId = q.textAt(14);
-        item.quoteMsgId = q.textAt(15);
-        item.quoteSender = internShared(q.textAt(16));
-        item.quoteText = q.textAt(17);
-        item.href = q.textAt(19);
-        item.fileSize = q.int64At(20);
+        item.setQuoteMsgId(q.textAt(15));
+        item.setQuoteSender(internShared(q.textAt(16)));
+        item.setQuoteText(q.textAt(17));
+        item.setHref(q.textAt(19));
+        item.setFileSize(q.int64At(20));
         const QString seenColumn = q.textAt(22);
-        if (!seenColumn.isEmpty()) item.seenUids = seenColumn.split(QLatin1Char(','), Qt::SkipEmptyParts);
+        if (!seenColumn.isEmpty()) item.mutableSeenUids() = seenColumn.split(QLatin1Char(','), Qt::SkipEmptyParts);
         const QJsonObject raw = raws ? ZaloOfflineStore::decodeRaw(q.value(18)) : QJsonObject();
         const QString msgType = raws ? raw.value(QLatin1String("msgType")).toString() : QString();
-        if (item.messageType == QLatin1String("image") && ZaloOfflineStore::isAnimatedImageHref(msgType, item.href)) {
-            item.extra.insert(QStringLiteral("animatedUrl"), item.href);
+        if (item.type() == Models::MessageType::Image && ZaloOfflineStore::isAnimatedImageHref(msgType, item.href())) {
+            item.insertExtra(QStringLiteral("animatedUrl"), item.href());
         }
-        if (!item.isMine) UrlPolicy::sanitizeRemoteReferences(&item.mediaUrl, &item.href, &item.extra);
+        if (!item.isMine && item.hasExtras()) item.sanitizeRemoteReferences();
         if (raws && !raw.isEmpty()) raws->insert(item.id, raw);
         return item;
     }
@@ -578,11 +579,11 @@ bool ZaloOfflineStore::reparseStoredChunk(const StoredReparseFn& fn, qint64& aft
             Models::MessageItem item;
             if (!fn(raw, static_cast<int>(r.int64At(3)) == 1, &item)) continue;
             Models::MessageItem stored;
-            stored.mediaUrl = r.textAt(7);
-            stored.href = r.textAt(8);
+            stored.setMediaUrl(r.textAt(7));
+            stored.setHref(r.textAt(8));
             keepArchivedAttachment(stored, &item, archived);
-            if (item.text == r.textAt(5) && item.messageType == r.textAt(6) &&
-                item.mediaUrl == r.textAt(7) && item.href == r.textAt(8)) {
+            if (item.text == r.textAt(5) && item.messageType() == r.textAt(6) &&
+                item.mediaUrl() == r.textAt(7) && item.href() == r.textAt(8)) {
                 continue;
             }
             updates.append({r.textAt(1), r.textAt(2), item});
@@ -599,9 +600,9 @@ bool ZaloOfflineStore::reparseStoredChunk(const StoredReparseFn& fn, qint64& aft
     w.prepare(QStringLiteral("UPDATE messages SET text = :text, message_type = :type, href = :href, media_url = :media WHERE id = :id;"));
     for (const Update& u : std::as_const(updates)) {
         w.bindValue(QStringLiteral(":text"), u.item.text);
-        w.bindValue(QStringLiteral(":type"), u.item.messageType);
-        w.bindValue(QStringLiteral(":href"), u.item.href);
-        w.bindValue(QStringLiteral(":media"), u.item.mediaUrl);
+        w.bindValue(QStringLiteral(":type"), u.item.messageType());
+        w.bindValue(QStringLiteral(":href"), u.item.href());
+        w.bindValue(QStringLiteral(":media"), u.item.mediaUrl());
         w.bindValue(QStringLiteral(":id"), u.id);
         if (!w.exec()) continue;
         indexMessage(u.id, u.item);

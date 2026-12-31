@@ -171,7 +171,7 @@ void ZaloClient::ingestMessage(IncomingBatch& batch, const QJsonObject& msg) {
         ++m_ingestDrops[reason];
         return;
     }
-    if (item.messageType == QLatin1String("poll")) attachPoll(batch, threadId, &item);
+    if (item.type() == Models::MessageType::Poll) attachPoll(batch, threadId, &item);
 
     const bool replayOfPreloaded = !batch.isOld && m_preloadPendingIds.remove(item.id) > 0 && m_readState->pointOf(threadId) == 0;
     const bool alreadySeen = !replayOfPreloaded && (m_messageThread.contains(item.id) || m_recentIds.contains(item.id));
@@ -200,11 +200,11 @@ void ZaloClient::ingestMessage(IncomingBatch& batch, const QJsonObject& msg) {
             batch.ownNewest[threadId] = qMax(batch.ownNewest.value(threadId), ownId);
         }
     }
-    const bool quiet = isQuietMessageType(msg.value("msgType").toString()) || item.extra.contains(QStringLiteral("pollEvent"));
+    const bool quiet = isQuietMessageType(msg.value("msgType").toString()) || item.extra().contains(QStringLiteral("pollEvent"));
     const qulonglong numericId = numericMessageId(item.id);
     const bool alreadyRead = numericId > 0 && numericId <= m_readState->pointOf(threadId);
     recordIncoming(batch, threadId, item, preview, fresh, quiet, alreadyRead);
-    if (!item.isMine && item.messageType == QLatin1String("call")) batch.noticeSourcesDirty = true;
+    if (!item.isMine && item.type() == Models::MessageType::Call) batch.noticeSourcesDirty = true;
     if (!fresh || quiet || alreadyRead || alreadyAlerted) return;
     const bool viewing = threadId == m_currentConvId && m_windowViewing;
     const bool silenced = m_hiddenChats->contains(threadId) || m_conversationActions->isThreadMuted(threadId);
@@ -236,7 +236,7 @@ QString ZaloClient::refuseIncoming(IncomingBatch& batch, const QString& threadId
             batch.recalls.erase(recall);
         }
     }
-    const qint64 expireOn = item->extra.value(QStringLiteral("expireOn")).toLongLong();
+    const qint64 expireOn = item->extra().value(QStringLiteral("expireOn")).toLongLong();
     if (expireOn <= 0 || expireOn > QDateTime::currentMSecsSinceEpoch()) return {};
     if (m_offlineStore) m_offlineStore->deleteMessage(item->id);
     if (m_mediaArchive) m_mediaArchive->removeForMessage(threadId, item->id, item->cliMsgId);
@@ -245,11 +245,11 @@ QString ZaloClient::refuseIncoming(IncomingBatch& batch, const QString& threadId
 }
 
 void ZaloClient::attachPoll(const IncomingBatch& batch, const QString& threadId, Models::MessageItem* item) {
-    const qint64 pollId = item->pollData.value(QStringLiteral("poll_id")).toLongLong();
+    const qint64 pollId = item->pollData().value(QStringLiteral("poll_id")).toLongLong();
     if (pollId <= 0) return;
     m_polls->setGroup(pollId, threadId);
-    if (m_polls->contains(pollId)) item->pollData = m_polls->view(pollId);
-    if (item->extra.contains(QStringLiteral("pollEvent")) && !batch.isOld) m_polls->refresh(pollId, true);
+    if (m_polls->contains(pollId)) item->setPollData(m_polls->view(pollId));
+    if (item->extra().contains(QStringLiteral("pollEvent")) && !batch.isOld) m_polls->refresh(pollId, true);
 }
 
 void ZaloClient::recordIncoming(const IncomingBatch& batch, const QString& threadId, const Models::MessageItem& item,
@@ -259,7 +259,7 @@ void ZaloClient::recordIncoming(const IncomingBatch& batch, const QString& threa
         m_conversationModel->replaceLastTs(threadId, m_messageModel->provisionalTsOf(threadId, item.id, item.cliMsgId), item.ts);
     }
     if (batch.isGroup && item.ts >= m_conversationModel->lastTsOf(threadId)) {
-        if (!item.isMine && item.messageType != QLatin1String("system") && !item.senderId.isEmpty()) {
+        if (!item.isMine && item.type() != Models::MessageType::System && !item.senderId.isEmpty()) {
             m_lastGroupSender.insert(threadId, {item.senderId, item.ts});
         } else {
             m_lastGroupSender.remove(threadId);
@@ -299,7 +299,7 @@ void ZaloClient::announceIncoming(const IncomingBatch& batch) {
 
 bool ZaloClient::heldStillUnread(const HeldNotice& held) const {
     if (!m_conversationModel->contains(held.threadId)) return false;
-    const qint64 expireOn = held.item.extra.value(QStringLiteral("expireOn")).toLongLong();
+    const qint64 expireOn = held.item.extra().value(QStringLiteral("expireOn")).toLongLong();
     if (expireOn > 0 && expireOn <= QDateTime::currentMSecsSinceEpoch()) return false;
     const qulonglong id = numericMessageId(held.item.id);
     if (id == 0) return true;
@@ -338,8 +338,8 @@ void ZaloClient::mergeResidentThread(const IncomingBatch& batch, const QString& 
     for (const Models::MessageItem& item : items) {
         Models::MessageItem saved = item;
         QJsonObject raw = batch.raws.value(item.id);
-        if (item.messageType == QLatin1String("bankcard")) m_bankCards->keepMerged(threadId, &saved, &raw);
-        else if (item.messageType == QLatin1String("text")) keepMergedStyles(threadId, &saved, &raw);
+        if (item.type() == Models::MessageType::Bankcard) m_bankCards->keepMerged(threadId, &saved, &raw);
+        else if (item.type() == Models::MessageType::Text) keepMergedStyles(threadId, &saved, &raw);
         if (m_offlineStore) m_offlineStore->saveMessage(threadId, saved, raw, batch.isGroup);
         if (m_mediaArchive) m_mediaArchive->enqueueMessage(threadId, saved);
         ids.append(item.id);
@@ -349,10 +349,10 @@ void ZaloClient::mergeResidentThread(const IncomingBatch& batch, const QString& 
 }
 
 void ZaloClient::keepMergedStyles(const QString& threadId, Models::MessageItem* item, QJsonObject* raw) {
-    if (!item->extra.value(QStringLiteral("styles")).toList().isEmpty()) return;
+    if (!item->extra().value(QStringLiteral("styles")).toList().isEmpty()) return;
     const Models::MessageItem existing = m_messageModel->message(threadId, item->id);
     if (existing.id.isEmpty()) return;
-    const QVariantList styles = existing.extra.value(QStringLiteral("styles")).toList();
+    const QVariantList styles = existing.extra().value(QStringLiteral("styles")).toList();
     if (styles.isEmpty()) return;
     raw->insert(QStringLiteral("textProperties"), QJsonObject{{QStringLiteral("styles"), QJsonArray::fromVariantList(styles)},
                                                               {QStringLiteral("ver"), 0}});
@@ -698,17 +698,17 @@ void ZaloClient::resendFailedText(const QString& localId, const QString& text) {
     QVariantMap quoteView;
     int urgency = 0;
     if (known) {
-        for (const Models::MessageMention& m : item.mentions) {
+        for (const Models::MessageMention& m : item.mentions()) {
             mentions.append(QJsonObject{{"uid", m.uid}, {"pos", m.pos}, {"len", m.len}});
         }
-        styles = QJsonArray::fromVariantList(item.extra.value(QStringLiteral("styles")).toList());
-        urgency = item.extra.value(QStringLiteral("urgency")).toInt();
-        if (!item.quoteMsgId.isEmpty()) {
-            quoted = rawMessage(item.quoteMsgId);
+        styles = QJsonArray::fromVariantList(item.extra().value(QStringLiteral("styles")).toList());
+        urgency = item.extra().value(QStringLiteral("urgency")).toInt();
+        if (!item.quoteMsgId().isEmpty()) {
+            quoted = rawMessage(item.quoteMsgId());
             if (!quoted.isEmpty()) {
-                quoteView = {{QStringLiteral("id"), item.quoteMsgId},
-                             {QStringLiteral("senderName"), item.quoteSender},
-                             {QStringLiteral("text"), item.quoteText}};
+                quoteView = {{QStringLiteral("id"), item.quoteMsgId()},
+                             {QStringLiteral("senderName"), item.quoteSender()},
+                             {QStringLiteral("text"), item.quoteText()}};
             }
         }
     }
@@ -727,7 +727,7 @@ Models::MessageItem ZaloClient::newLocalOutgoingItem(const QString& convId, qint
     local.isMine = true;
     local.senderId = m_myUid;
     local.senderName = m_userName;
-    local.status = QStringLiteral("sending");
+    local.setStatus(Models::MessageStatus::Sending);
     return local;
 }
 
@@ -759,18 +759,18 @@ bool ZaloClient::sendTextTo(const QString& convId, bool isGroup, const QString& 
         if (isGroup) {
             for (const QJsonValue& v : piece.mentions) {
                 const QJsonObject o = v.toObject();
-                local.mentions.append({o.value("uid").toString(), o.value("pos").toInt(), o.value("len").toInt()});
+                local.mutableMentions().append({o.value("uid").toString(), o.value("pos").toInt(), o.value("len").toInt()});
             }
         }
-        if (!piece.styles.isEmpty()) local.extra.insert("styles", piece.styles.toVariantList());
+        if (!piece.styles.isEmpty()) local.insertExtra(QStringLiteral("styles"), piece.styles.toVariantList());
         if (first && urgency > 0) {
-            local.extra.insert(QStringLiteral("urgency"), urgency);
+            local.insertExtra(QStringLiteral("urgency"), urgency);
             m_pendingUrgency.insert(local.cliMsgId, urgency);
         }
         if (first && !quoted.isEmpty()) {
-            local.quoteMsgId = quoteInfo.value("id").toString();
-            local.quoteSender = quoteInfo.value("senderName").toString();
-            local.quoteText = quoteInfo.value("text").toString();
+            local.setQuoteMsgId(quoteInfo.value("id").toString());
+            local.setQuoteSender(quoteInfo.value("senderName").toString());
+            local.setQuoteText(quoteInfo.value("text").toString());
         }
         queue.append({local.id, local.cliMsgId, piece.text, isGroup ? piece.mentions : QJsonArray(), piece.styles,
                       first ? quoted : QJsonObject()});

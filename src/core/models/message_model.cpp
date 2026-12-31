@@ -2,11 +2,132 @@
 
 #include "base/image_failures.h"
 #include "base/notice_localizer.h"
+#include "base/url_policy.h"
 
 #include <QMetaType>
 #include <QRegularExpression>
 
 namespace Zalos::Core::Models {
+
+const QString& MessageItem::emptyString() {
+    static const QString kEmpty;
+    return kEmpty;
+}
+
+const QVariantMap& MessageItem::emptyMap() {
+    static const QVariantMap kEmpty;
+    return kEmpty;
+}
+
+const QVector<MessageMention>& MessageItem::emptyMentions() {
+    static const QVector<MessageMention> kEmpty;
+    return kEmpty;
+}
+
+const QStringList& MessageItem::emptyStringList() {
+    static const QStringList kEmpty;
+    return kEmpty;
+}
+
+MessageType MessageItem::parseMessageType(QStringView type) {
+    if (type.isEmpty() || type == u"text") return MessageType::Text;
+    if (type == u"image") return MessageType::Image;
+    if (type == u"file") return MessageType::File;
+    if (type == u"sticker") return MessageType::Sticker;
+    if (type == u"voice") return MessageType::Voice;
+    if (type == u"video") return MessageType::Video;
+    if (type == u"location") return MessageType::Location;
+    if (type == u"ecard") return MessageType::Ecard;
+    if (type == u"system") return MessageType::System;
+    if (type == u"link") return MessageType::Link;
+    if (type == u"bankcard") return MessageType::Bankcard;
+    if (type == u"call") return MessageType::Call;
+    if (type == u"card") return MessageType::Card;
+    if (type == u"poll") return MessageType::Poll;
+    return MessageType::Custom;
+}
+
+QString MessageItem::messageTypeName(MessageType type) {
+    static const QString kText = QStringLiteral("text");
+    static const QString kImage = QStringLiteral("image");
+    static const QString kFile = QStringLiteral("file");
+    static const QString kSticker = QStringLiteral("sticker");
+    static const QString kVoice = QStringLiteral("voice");
+    static const QString kVideo = QStringLiteral("video");
+    static const QString kLocation = QStringLiteral("location");
+    static const QString kEcard = QStringLiteral("ecard");
+    static const QString kSystem = QStringLiteral("system");
+    static const QString kLink = QStringLiteral("link");
+    static const QString kBankcard = QStringLiteral("bankcard");
+    static const QString kCall = QStringLiteral("call");
+    static const QString kCard = QStringLiteral("card");
+    static const QString kPoll = QStringLiteral("poll");
+    switch (type) {
+    case MessageType::Text: return kText;
+    case MessageType::Image: return kImage;
+    case MessageType::File: return kFile;
+    case MessageType::Sticker: return kSticker;
+    case MessageType::Voice: return kVoice;
+    case MessageType::Video: return kVideo;
+    case MessageType::Location: return kLocation;
+    case MessageType::Ecard: return kEcard;
+    case MessageType::System: return kSystem;
+    case MessageType::Link: return kLink;
+    case MessageType::Bankcard: return kBankcard;
+    case MessageType::Call: return kCall;
+    case MessageType::Card: return kCard;
+    case MessageType::Poll: return kPoll;
+    case MessageType::Custom: return {};
+    }
+    return kText;
+}
+
+MessageStatus MessageItem::parseStatus(QStringView status) {
+    if (status.isEmpty()) return MessageStatus::None;
+    if (status == u"sending") return MessageStatus::Sending;
+    if (status == u"sent") return MessageStatus::Sent;
+    if (status == u"delivered") return MessageStatus::Delivered;
+    if (status == u"seen") return MessageStatus::Seen;
+    if (status == u"failed") return MessageStatus::Failed;
+    return MessageStatus::Custom;
+}
+
+QString MessageItem::statusName(MessageStatus status) {
+    static const QString kSending = QStringLiteral("sending");
+    static const QString kSent = QStringLiteral("sent");
+    static const QString kDelivered = QStringLiteral("delivered");
+    static const QString kSeen = QStringLiteral("seen");
+    static const QString kFailed = QStringLiteral("failed");
+    switch (status) {
+    case MessageStatus::None: return {};
+    case MessageStatus::Sending: return kSending;
+    case MessageStatus::Sent: return kSent;
+    case MessageStatus::Delivered: return kDelivered;
+    case MessageStatus::Seen: return kSeen;
+    case MessageStatus::Failed: return kFailed;
+    case MessageStatus::Custom: return {};
+    }
+    return {};
+}
+
+void MessageItem::sanitizeRemoteReferences() {
+    const MessageExtras* ex = m_extras.constData();
+    if (!ex) return;
+    const QString cleanMedia = UrlPolicy::sanitizeRemoteReference(ex->mediaUrl);
+    const QString cleanHref = UrlPolicy::sanitizeRemoteReference(ex->href);
+    const QString animatedKey = QStringLiteral("animatedUrl");
+    const bool hasAnim = ex->extra.contains(animatedKey);
+    const QString cleanAnim = hasAnim ? UrlPolicy::sanitizeRemoteReference(ex->extra.value(animatedKey).toString()) : QString();
+    const bool animChanged = hasAnim && (cleanAnim.isEmpty() || cleanAnim != ex->extra.value(animatedKey).toString());
+    if (cleanMedia == ex->mediaUrl && cleanHref == ex->href && !animChanged) return;
+    MessageExtras* mut = ensureExtras();
+    mut->mediaUrl = cleanMedia;
+    mut->href = cleanHref;
+    if (hasAnim) {
+        if (cleanAnim.isEmpty()) mut->extra.remove(animatedKey);
+        else mut->extra.insert(animatedKey, cleanAnim);
+    }
+}
 
 namespace {
 constexpr qint64 kGroupBreakMs = 30 * 60 * 1000;
@@ -36,7 +157,7 @@ int layoutFlagsOf(const MessageItem& item, const QString& type, const QString& t
     const bool sticker = type == QLatin1String("sticker");
     if (photo) flags |= MessageKinds::FlagPhoto;
     if (sticker) flags |= MessageKinds::FlagSticker;
-    if ((photo && text.isEmpty() && item.quoteText.isEmpty()) || sticker) flags |= MessageKinds::FlagBubbleless;
+    if ((photo && text.isEmpty() && item.quoteText().isEmpty()) || sticker) flags |= MessageKinds::FlagBubbleless;
     if (cardKind != MessageKinds::CardNone) flags |= MessageKinds::FlagHasCard;
     if (Detail::itemJumboEmojiSize(item) > 0) flags |= MessageKinds::FlagJumbo;
     if (extra.value(QStringLiteral("urgency")).toInt() > 0) flags |= MessageKinds::FlagUrgency;
@@ -124,7 +245,7 @@ void MessageModel::setEnglish(bool english) {
 void MessageModel::refreshMediaTooLarge(const QString& url) {
     if (url.isEmpty()) return;
     for (int row = 0; row < m_items.size(); ++row) {
-        if (m_items.at(row).mediaUrl == url) emit dataChanged(index(row), index(row), {MediaTooLargeRole});
+        if (m_items.at(row).mediaUrl() == url) emit dataChanged(index(row), index(row), {MediaTooLargeRole});
     }
 }
 
@@ -146,7 +267,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
         case IsMineRole: return item.isMine;
         case ReactionRole: return item.reaction;
         case MessageTypeRole: return Detail::displayMessageType(item);
-        case MediaUrlRole: return item.mediaUrl;
+        case MediaUrlRole: return item.mediaUrl();
         case TimestampRole: return item.ts;
         case SenderIdRole: return item.senderId;
         case SenderAvatarRole:
@@ -154,15 +275,15 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
                 && item.senderId != QLatin1String("system"))
                 return m_senderResolver(item.senderId).second;
             return item.senderAvatar;
-        case StatusRole: return item.status;
+        case StatusRole: return item.status();
         case IsRecalledRole: return item.isRecalled;
-        case PollDataRole: return item.pollData;
+        case PollDataRole: return item.pollData();
         case PollCardRole: return item.pollCard;
-        case QuoteMsgIdRole: return item.quoteMsgId;
-        case QuoteSenderRole: return item.quoteSender;
-        case QuoteTextRole: return item.quoteText;
-        case HrefRole: return item.href;
-        case FileSizeRole: return item.fileSize;
+        case QuoteMsgIdRole: return item.quoteMsgId();
+        case QuoteSenderRole: return item.quoteSender();
+        case QuoteTextRole: return item.quoteText();
+        case HrefRole: return item.href();
+        case FileSizeRole: return item.fileSize();
         case FirstInGroupRole: {
             if (index.row() == 0 || !drawsBubble(item)) return true;
             const auto& prev = m_items.at(index.row() - 1);
@@ -197,12 +318,13 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
         case HasMenuRole: return (actionsFor(item) & ActionMenu) != 0;
         case IsLocalRole: return item.id.startsWith(QLatin1String("local-"));
         case DisplayTextRole: return localizeNotice(Detail::displayText(item), m_english);
-        case QuoteDisplayTextRole: return localizeNotice(item.quoteText, m_english);
-        case MediaTooLargeRole: return ImageFailures::isTooLarge(item.mediaUrl);
+        case QuoteDisplayTextRole: return localizeNotice(item.quoteText(), m_english);
+        case MediaTooLargeRole: return ImageFailures::isTooLarge(item.mediaUrl());
         case SeenAvatarsRole: {
+            const QStringList& uids = item.seenUids();
             QStringList avatars;
-            avatars.reserve(item.seenUids.size());
-            for (const QString& uid : item.seenUids)
+            avatars.reserve(uids.size());
+            for (const QString& uid : uids)
                 avatars.append(m_avatarResolver ? m_avatarResolver(uid) : QString());
             return avatars;
         }
@@ -213,7 +335,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
         case LinkifiedTextRole: return derivedOf(item)->linkifiedText;
         case LinkifiedDescRole: return derivedOf(item)->linkifiedDesc;
         case HasUnreadReactionRole: return m_unreadReactionResolver ? m_unreadReactionResolver(item.id) : false;
-        case SeenUidsRole: return item.seenUids;
+        case SeenUidsRole: return item.seenUids();
         case InMediaRunRole: return joinsPrevious(index.row());
         case RunHeadRole: {
             const int row = index.row();
@@ -226,9 +348,10 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
             QVariantList tiles;
             for (int r = row; r < m_items.size() && tiles.size() < 16 && (r == row || joinsPrevious(r)); ++r) {
                 const auto& t = m_items.at(r);
-                tiles.append(QVariantMap{{"msgId", t.id}, {"messageType", t.messageType}, {"mediaUrl", t.mediaUrl},
-                                         {"href", t.href}, {"animatedUrl", t.extra.value("animatedUrl")}, {"sticker", t.extra.value("sticker")},
-                                         {"mediaW", t.extra.value("mediaW")}, {"mediaH", t.extra.value("mediaH")},
+                const QVariantMap& tex = t.extra();
+                tiles.append(QVariantMap{{"msgId", t.id}, {"messageType", t.messageType()}, {"mediaUrl", t.mediaUrl()},
+                                         {"href", t.href()}, {"animatedUrl", tex.value("animatedUrl")}, {"sticker", tex.value("sticker")},
+                                         {"mediaW", tex.value("mediaW")}, {"mediaH", tex.value("mediaH")},
                                          {"isMine", t.isMine}, {"senderName", t.senderName}, {"ts", t.ts}});
             }
             return tiles;
@@ -292,8 +415,8 @@ QHash<int, QByteArray> MessageModel::roleNames() const {
 }
 
 bool MessageModel::drawsBubble(const MessageItem& item) {
-    return item.messageType != QLatin1String("system") && item.messageType != QLatin1String("ecard")
-           && item.messageType != QLatin1String("poll");
+    return item.type() != MessageType::System && item.type() != MessageType::Ecard
+           && item.type() != MessageType::Poll;
 }
 
 void MessageModel::clearRichTextCache() {
@@ -312,10 +435,10 @@ void MessageModel::refreshTimeAround(int row) {
 }
 
 QVariantMap MessageModel::displayExtra(const MessageItem& item) const {
-    if (m_sharedOrigins.isEmpty()) return item.extra;
+    if (m_sharedOrigins.isEmpty()) return item.extra();
     const auto origin = m_sharedOrigins.constFind(item.id);
-    if (origin == m_sharedOrigins.constEnd()) return item.extra;
-    QVariantMap extra = item.extra;
+    if (origin == m_sharedOrigins.constEnd()) return item.extra();
+    QVariantMap extra = item.extra();
     for (auto it = origin->cbegin(); it != origin->cend(); ++it) extra.insert(it.key(), it.value());
     return extra;
 }
@@ -352,7 +475,7 @@ MessageModel::DerivedEntry MessageModel::buildDerived(const MessageItem& item) c
     entry.cardKind = cardKindOf(type);
     entry.layoutFlags = layoutFlagsOf(item, type, text, entry.cardKind, entry.extra);
     if (m_bankTextTest && canHoldBankNote(item, type) && m_bankTextTest(text)) entry.layoutFlags |= MessageKinds::FlagBankNote;
-    const bool plainLinkCard = type == QLatin1String("link") && !item.href.isEmpty();
+    const bool plainLinkCard = type == QLatin1String("link") && !item.href().isEmpty();
     const bool linkNote = plainLinkCard && !entry.extra.value(QStringLiteral("linkTitle")).toString().isEmpty();
     if (entry.rowKind == MessageKinds::RowSystem || entry.cardKind == MessageKinds::CardLink)
         entry.linkifiedText = plainLinkCard && !linkNote ? escapedHtml(text) : linkifyPlain(text);
@@ -365,30 +488,44 @@ MessageModel::DerivedEntry MessageModel::buildDerived(const MessageItem& item) c
 
 int MessageModel::actionsFor(const MessageItem& item) {
     if (item.isRecalled) return 0;
-    const QString& type = item.messageType;
     int actions = 0;
-    if (type == QLatin1String("text") || type == QLatin1String("image") || type == QLatin1String("video")) {
+    switch (item.type()) {
+    case MessageType::Text:
+    case MessageType::Image:
+    case MessageType::Video:
         actions = ActionReact | ActionReply | ActionForward | ActionCopy | ActionMenu;
-    } else if (type == QLatin1String("link")) {
-        actions = item.extra.value(QStringLiteral("template")).toBool()
+        break;
+    case MessageType::Link:
+        actions = item.extra().value(QStringLiteral("template")).toBool()
                       ? ActionForward | ActionCopy | ActionMenu
                       : ActionReact | ActionReply | ActionForward | ActionCopy | ActionMenu;
-    } else if (type == QLatin1String("file")) {
+        break;
+    case MessageType::File:
         actions = ActionReact | ActionReply | ActionForward | ActionMenu;
-    } else if (type == QLatin1String("location")) {
+        break;
+    case MessageType::Location:
+    case MessageType::Card:
         actions = ActionReply | ActionForward | ActionMenu;
-    } else if (type == QLatin1String("card")) {
-        actions = ActionReply | ActionForward | ActionMenu;
-    } else if (type == QLatin1String("sticker")) {
+        break;
+    case MessageType::Sticker:
         actions = ActionReply | ActionMenu;
-        if (item.extra.value(QStringLiteral("sticker")).toMap().value(QStringLiteral("id")).toLongLong() > 0)
+        if (item.extra().value(QStringLiteral("sticker")).toMap().value(QStringLiteral("id")).toLongLong() > 0)
             actions |= ActionForward;
-    } else if (type == QLatin1String("voice")) {
+        break;
+    case MessageType::Voice:
         actions = ActionReply | ActionMenu;
-    } else if (type == QLatin1String("call")) {
+        break;
+    case MessageType::Call:
         actions = ActionMenu;
-    } else if (type == QLatin1String("bankcard")) {
+        break;
+    case MessageType::Bankcard:
         actions = ActionForward | ActionMenu;
+        break;
+    case MessageType::Ecard:
+    case MessageType::System:
+    case MessageType::Poll:
+    case MessageType::Custom:
+        break;
     }
     if (!isServerId(item.id)) actions &= ActionCopy | ActionMenu;
     return actions;
@@ -405,6 +542,8 @@ QVariantMap MessageModel::getMessageById(const QString& msgId) const {
                                 && item.senderId != QLatin1String("system");
         const QString senderName = item.senderName.isEmpty() && resolvable ? m_senderResolver(item.senderId).first : item.senderName;
         const QString senderAvatar = item.senderAvatar.isEmpty() && resolvable ? m_senderResolver(item.senderId).second : item.senderAvatar;
+        const QVariantMap& ex = item.extra();
+        const QVariantMap stickerMap = ex.value(QStringLiteral("sticker")).toMap();
         return {
             {"id", item.id},
             {"senderName", senderName},
@@ -412,9 +551,9 @@ QVariantMap MessageModel::getMessageById(const QString& msgId) const {
             {"text", item.text},
             {"time", item.timeStr},
             {"isMine", item.isMine},
-            {"messageType", item.messageType},
-            {"mediaUrl", item.mediaUrl},
-            {"href", item.href},
+            {"messageType", item.messageType()},
+            {"mediaUrl", item.mediaUrl()},
+            {"href", item.href()},
             {"ts", item.ts},
             {"senderId", item.senderId},
             {"actions", actions},
@@ -423,18 +562,18 @@ QVariantMap MessageModel::getMessageById(const QString& msgId) const {
             {"canForward", (actions & ActionForward) != 0},
             {"canCopy", (actions & ActionCopy) != 0},
             {"hasMenu", (actions & ActionMenu) != 0},
-            {"hasCoords", item.extra.value(QStringLiteral("hasCoords")).toBool()},
-            {"lat", item.extra.value(QStringLiteral("lat")).toDouble()},
-            {"lng", item.extra.value(QStringLiteral("lng")).toDouble()},
-            {"bankBin", item.extra.value(QStringLiteral("binBank")).toInt()},
-            {"bankName", item.extra.value(QStringLiteral("bankName")).toString()},
-            {"bankAccount", item.extra.value(QStringLiteral("accountNumber")).toString()},
-            {"bankHolder", item.extra.value(QStringLiteral("accountHolder")).toString()},
-            {"stickerId", item.extra.value(QStringLiteral("sticker")).toMap().value(QStringLiteral("id")).toLongLong()},
-            {"stickerCateId", item.extra.value(QStringLiteral("sticker")).toMap().value(QStringLiteral("cateId")).toLongLong()},
-            {"stickerType", item.extra.value(QStringLiteral("sticker")).toMap().value(QStringLiteral("type")).toInt()},
-            {"uid", item.extra.value(QStringLiteral("uid")).toString()},
-            {"phone", item.extra.value(QStringLiteral("phone")).toString()}
+            {"hasCoords", ex.value(QStringLiteral("hasCoords")).toBool()},
+            {"lat", ex.value(QStringLiteral("lat")).toDouble()},
+            {"lng", ex.value(QStringLiteral("lng")).toDouble()},
+            {"bankBin", ex.value(QStringLiteral("binBank")).toInt()},
+            {"bankName", ex.value(QStringLiteral("bankName")).toString()},
+            {"bankAccount", ex.value(QStringLiteral("accountNumber")).toString()},
+            {"bankHolder", ex.value(QStringLiteral("accountHolder")).toString()},
+            {"stickerId", stickerMap.value(QStringLiteral("id")).toLongLong()},
+            {"stickerCateId", stickerMap.value(QStringLiteral("cateId")).toLongLong()},
+            {"stickerType", stickerMap.value(QStringLiteral("type")).toInt()},
+            {"uid", ex.value(QStringLiteral("uid")).toString()},
+            {"phone", ex.value(QStringLiteral("phone")).toString()}
         };
     };
     const int activeRow = denseValue(m_activeRowById, msgId, -1);
@@ -481,50 +620,13 @@ int MessageModel::rowOfMessage(const QString& msgId) const {
 }
 
 QString MessageModel::internMessageType(QStringView type) {
-    static const QString kText = QStringLiteral("text");
-    static const QString kImage = QStringLiteral("image");
-    static const QString kFile = QStringLiteral("file");
-    static const QString kSticker = QStringLiteral("sticker");
-    static const QString kVoice = QStringLiteral("voice");
-    static const QString kVideo = QStringLiteral("video");
-    static const QString kLocation = QStringLiteral("location");
-    static const QString kEcard = QStringLiteral("ecard");
-    static const QString kSystem = QStringLiteral("system");
-    static const QString kLink = QStringLiteral("link");
-    static const QString kBankcard = QStringLiteral("bankcard");
-    static const QString kCall = QStringLiteral("call");
-    static const QString kCard = QStringLiteral("card");
-    static const QString kPoll = QStringLiteral("poll");
-    if (type.isEmpty() || type == kText) return kText;
-    if (type == kImage) return kImage;
-    if (type == kFile) return kFile;
-    if (type == kSticker) return kSticker;
-    if (type == kVoice) return kVoice;
-    if (type == kVideo) return kVideo;
-    if (type == kLocation) return kLocation;
-    if (type == kEcard) return kEcard;
-    if (type == kSystem) return kSystem;
-    if (type == kLink) return kLink;
-    if (type == kBankcard) return kBankcard;
-    if (type == kCall) return kCall;
-    if (type == kCard) return kCard;
-    if (type == kPoll) return kPoll;
-    return type.toString();
+    const MessageType parsed = MessageItem::parseMessageType(type);
+    return parsed == MessageType::Custom ? type.toString() : MessageItem::messageTypeName(parsed);
 }
 
 QString MessageModel::internStatus(QStringView status) {
-    if (status.isEmpty()) return {};
-    static const QString kSent = QStringLiteral("sent");
-    static const QString kDelivered = QStringLiteral("delivered");
-    static const QString kSeen = QStringLiteral("seen");
-    static const QString kSending = QStringLiteral("sending");
-    static const QString kFailed = QStringLiteral("failed");
-    if (status == kSent) return kSent;
-    if (status == kDelivered) return kDelivered;
-    if (status == kSeen) return kSeen;
-    if (status == kSending) return kSending;
-    if (status == kFailed) return kFailed;
-    return status.toString();
+    const MessageStatus parsed = MessageItem::parseStatus(status);
+    return parsed == MessageStatus::Custom ? status.toString() : MessageItem::statusName(parsed);
 }
 
 }

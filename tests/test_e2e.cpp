@@ -567,11 +567,11 @@ private slots:
         m1.text = "hello";
         m1.isMine = true;
         m1.ts = 1000;
-        m1.status = "delivered";
-        m1.seenUids = {"101", "102"};
+        m1.setStatus(u"delivered");
+        m1.setSeenUids({"101", "102"});
         QVERIFY(store.saveMessage("g-seen", m1, {}, true));
 
-        m1.seenUids = {"0", "102", "103"};
+        m1.setSeenUids({"0", "102", "103"});
         QVERIFY(store.saveMessage("g-seen", m1, {}, true));
 
         MessageItem m2;
@@ -580,7 +580,7 @@ private slots:
         m2.text = "second";
         m2.isMine = true;
         m2.ts = 2000;
-        m2.status = "sent";
+        m2.setStatus(u"sent");
         QVERIFY(store.saveMessage("g-seen", m2, {}, true));
 
         const QString snapPath = tmp.filePath("snap.db");
@@ -588,13 +588,13 @@ private slots:
             Zalos::Core::Offline::ZaloOfflineStore snap;
             QVERIFY(snap.initializeDatabase(snapPath));
             MessageItem sm1 = m1;
-            sm1.status = "sent";
-            sm1.seenUids = {"104", "101", "0"};
+            sm1.setStatus(u"sent");
+            sm1.setSeenUids({"104", "101", "0"});
             QVERIFY(snap.saveMessage("g-seen", sm1, {}, true));
 
             MessageItem sm2 = m2;
-            sm2.status = "seen";
-            sm2.seenUids.clear();
+            sm2.setStatus(u"seen");
+            sm2.setSeenUids({});
             QVERIFY(snap.saveMessage("g-seen", sm2, {}, true));
         }
 
@@ -604,10 +604,10 @@ private slots:
         const auto loaded = store.loadMessages("g-seen");
         QCOMPARE(loaded.size(), 2);
         QCOMPARE(loaded[0].id, QString("m-seen-1"));
-        QCOMPARE(loaded[0].seenUids, QStringList({"101", "102", "103", "104"}));
-        QCOMPARE(loaded[0].status, QString("seen"));
+        QCOMPARE(loaded[0].seenUids(), QStringList({"101", "102", "103", "104"}));
+        QCOMPARE(loaded[0].status(), QString("seen"));
         QCOMPARE(loaded[1].id, QString("m-seen-2"));
-        QCOMPARE(loaded[1].status, QString("seen"));
+        QCOMPARE(loaded[1].status(), QString("seen"));
     }
 
     void testRecentUnreadReactionsCarryMessageText() {
@@ -648,7 +648,7 @@ private slots:
             m.isMine = mine;
             m.senderId = mine ? QString("me") : QString("peer");
             m.text = id;
-            m.status = status;
+            m.setStatus(status);
             return m;
         };
         QVERIFY(store.saveMessage("u-peer", makeMsg("d1", 1000, true, "sent"), {}, false));
@@ -661,7 +661,7 @@ private slots:
         const auto loaded = store.loadMessages("u-peer");
         QCOMPARE(loaded.size(), 4);
         QHash<QString, QString> statuses;
-        for (const auto& m : loaded) statuses.insert(m.id, m.status);
+        for (const auto& m : loaded) statuses.insert(m.id, m.status());
         QCOMPARE(statuses.value("d1"), QString("seen"));
         QCOMPARE(statuses.value("d2"), QString("seen"));
         QCOMPARE(statuses.value("d3"), QString("sent"));

@@ -455,9 +455,9 @@ void ZaloClient::startContactCard(const QString& targetThreadId, const QString& 
 
     Models::MessageItem local = newLocalOutgoingItem(targetThreadId, now);
     local.text = name.isEmpty() ? L("Danh thiếp", "Contact card") : name;
-    local.messageType = QStringLiteral("card");
-    local.mediaUrl = avatar;
-    local.extra = {{"uid", contactId}, {"phone", phone}};
+    local.setMessageType(Models::MessageType::Card);
+    local.setMediaUrl(avatar);
+    local.setExtra({{"uid", contactId}, {"phone", phone}});
     local.senderAvatar = m_userAvatar;
     m_messageModel->mergeMessages(targetThreadId, {local});
     m_conversationModel->recordMessage(targetThreadId, L("[Danh thiếp] ", "[Contact card] ") + local.text,
@@ -574,20 +574,20 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
     Models::MessageItem local = newLocalOutgoingItem(targetThreadId, now);
     const QString cliId = local.cliMsgId;
     local.text = resolvedText;
-    local.messageType = isMediaForward || isBankForward || isStickerForward ? msgType : QStringLiteral("text");
-    local.mediaUrl = mediaUrl;
+    local.setMessageType(isMediaForward || isBankForward || isStickerForward ? QStringView(msgType) : u"text");
+    local.setMediaUrl(mediaUrl);
     if (isBankForward) {
         const QString holder = item.value("bankHolder").toString();
-        local.extra = {{"binBank", item.value("bankBin").toInt()},
+        local.setExtra({{"binBank", item.value("bankBin").toInt()},
                        {"bankName", item.value("bankName").toString()},
                        {"accountNumber", item.value("bankAccount").toString()},
                        {"accountHolder", holder},
-                       {"desc", holder}};
+                       {"desc", holder}});
     }
     local.isForwarded = true;
     local.senderAvatar = m_userAvatar;
 
-    for (auto it = shareOrigin.cbegin(); it != shareOrigin.cend(); ++it) local.extra.insert(it.key(), it.value());
+    for (auto it = shareOrigin.cbegin(); it != shareOrigin.cend(); ++it) local.insertExtra(it.key(), it.value());
     m_messageModel->mergeMessages(targetThreadId, {local});
     m_conversationModel->recordMessage(targetThreadId, text.isEmpty() ? L("[Tệp đính kèm]", "[Attachment]") : text, L("Bạn: ", "You: "), local.ts, false);
 

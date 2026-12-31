@@ -52,12 +52,17 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
+                reuseItems: true
                 boundsBehavior: Flickable.StopAtBounds
                 model: ZaloClient.pins.pins
                 delegate: PinTopicRow {
                     id: pinPanelRow
                     required property var modelData
                     required property int index
+                    property bool reusing: false
+                    ListView.onPooled: pinPanelRow.reusing = true
+                    ListView.onReused: pinPanelRow.reusing = false
+                    hoverable: !pinPanelRow.reusing
                     width: pinPanelList.width
                     height: Theme.dp(56)
                     topic: pinPanelRow.modelData

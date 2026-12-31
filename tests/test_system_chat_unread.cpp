@@ -95,7 +95,7 @@ private slots:
             resaved.id = "9961";
             resaved.senderId = owner;
             resaved.isMine = true;
-            resaved.messageType = "webchat";
+            resaved.setMessageType(u"webchat");
             resaved.text = "fixture group seen";
             resaved.ts = QDateTime::currentMSecsSinceEpoch();
             QVERIFY(client.offlineStore()->saveMessage("g-seen", resaved,
@@ -1046,7 +1046,7 @@ private slots:
         QVERIFY(open(first));
         QCOMPARE(composer->styles(), styles);
         QVERIFY(client.chatController()->submitComposer(input->property("text").toString(), {}));
-        QCOMPARE(client.messageModel()->threadOf(a).last().extra.value(QStringLiteral("styles")).toList().size(), 4);
+        QCOMPARE(client.messageModel()->threadOf(a).last().extra().value(QStringLiteral("styles")).toList().size(), 4);
         QVERIFY(client.draftFor(a).isEmpty());
         QVERIFY(!QSettings().contains(key));
 

@@ -290,10 +290,10 @@ QString emoticonHtml(const QString& text, int emojiPx) {
 }
 
 int computeJumboEmojiSize(const MessageItem& item) {
-    if (item.messageType != QLatin1String("text") || item.isRecalled
-        || !item.quoteMsgId.isEmpty() || !item.quoteText.isEmpty()
-        || !item.mentions.isEmpty()
-        || !item.extra.value(QStringLiteral("styles")).toList().isEmpty()) {
+    if (item.type() != MessageType::Text || item.isRecalled
+        || !item.quoteMsgId().isEmpty() || !item.quoteText().isEmpty()
+        || !item.mentions().isEmpty()
+        || !item.extra().value(QStringLiteral("styles")).toList().isEmpty()) {
         return 0;
     }
     return MessageModel::jumboEmojiSizeFor(item.text);
@@ -333,10 +333,10 @@ MessageModel::RichTextEntry MessageModel::buildRichTextEntry(const MessageItem& 
                    .arg(jumboPx * 3 / 4)
                    .arg(emoticonHtml(text, jumboPx));
     } else {
-        const QVariantList styles = item.extra.value("styles").toList();
+        const QVariantList styles = item.extra().value(QStringLiteral("styles")).toList();
         html = !styles.isEmpty()
-            ? styledHtml(text, item.mentions, styles, m_uiScale)
-            : (item.mentions.isEmpty() ? linkify(text, m_uiScale) : linkify(text, item.mentions, m_uiScale));
+            ? styledHtml(text, item.mentions(), styles, m_uiScale)
+            : (item.mentions().isEmpty() ? linkify(text, m_uiScale) : linkify(text, item.mentions(), m_uiScale));
     }
     const bool rich = htmlHasRichMarkup(html, text);
     if (!rich) html.clear();

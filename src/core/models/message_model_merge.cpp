@@ -172,9 +172,9 @@ void MessageModel::settleTime(MergeBatch& batch, int row, qint64 oldTs, bool was
 void MessageModel::enrichKnownRow(MergeBatch& batch, int row, const MessageItem& incoming) {
     const QString key = QStringLiteral("animatedUrl");
     MessageItem& known = batch.at(row);
-    const QString animated = incoming.extra.value(key).toString();
-    if (!animated.isEmpty() && known.extra.value(key).toString().isEmpty()) {
-        known.extra.insert(key, animated);
+    const QString animated = incoming.extra().value(key).toString();
+    if (!animated.isEmpty() && known.extra().value(key).toString().isEmpty()) {
+        known.insertExtra(key, animated);
         known.invalidateDerived();
         if (batch.shown(row)) {
             emit dataChanged(index(row), index(row), {ExtraRole, MediaRunRole, LayoutFlagsRole});
@@ -229,7 +229,7 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
     if (items.size() == 1) {
         const MessageItem& m = items.constFirst();
         if (m.id.isEmpty()) return;
-        const bool hasPoll = m.messageType == QLatin1String("poll");
+        const bool hasPoll = m.type() == MessageType::Poll;
         const auto pollCards = qScopeGuard([this, hasPoll, &convId]() {
             if (hasPoll) refreshPollCards(convId);
         });
@@ -284,7 +284,7 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
         }
     }
     const bool hasPoll = std::any_of(items.cbegin(), items.cend(),
-                                     [](const MessageItem& m) { return m.messageType == QLatin1String("poll"); });
+                                     [](const MessageItem& m) { return m.type() == MessageType::Poll; });
     const auto pollCards = qScopeGuard([this, hasPoll, &convId]() {
         if (hasPoll) refreshPollCards(convId);
     });
@@ -429,8 +429,8 @@ void MessageModel::appendRows(QVector<MessageItem> added) {
     bool outgoing = false;
     for (int row = before; row < m_items.size(); ++row) {
         const MessageItem& item = m_items.at(row);
-        if (!item.isMine && item.messageType != QLatin1String("system")) ++incoming;
-        if (item.isMine && item.status == QLatin1String("sending") && isLocalEcho(item.id)) outgoing = true;
+        if (!item.isMine && item.type() != MessageType::System) ++incoming;
+        if (item.isMine && item.statusKind() == MessageStatus::Sending && isLocalEcho(item.id)) outgoing = true;
     }
     if (incoming > 0) emit incomingAppended(incoming);
     if (outgoing) emit outgoingAppended();
@@ -469,7 +469,7 @@ void MessageModel::placeUnreadMarker() {
     int seen = 0;
     for (int row = m_items.size() - 1; row >= 0; --row) {
         const MessageItem& item = m_items.at(row);
-        if (item.isMine || item.messageType == QLatin1String("system")) continue;
+        if (item.isMine || item.type() == MessageType::System) continue;
         if (++seen < m_pendingUnread) continue;
         m_pendingUnread = 0;
         m_unreadMarkerId = item.id;

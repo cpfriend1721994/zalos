@@ -25,11 +25,11 @@ void applyGroupCallCard(Models::MessageItem& item, QString& label, bool ended, b
                         const QString& hostId, bool video) {
     if (ended) {
         item.text = english ? QStringLiteral("Group call ended") : QStringLiteral("Cuộc gọi nhóm đã kết thúc");
-        item.messageType = QStringLiteral("system");
+        item.setMessageType(Models::MessageType::System);
         item.senderId = QStringLiteral("system");
-        item.mediaUrl.clear();
-        item.href.clear();
-        item.extra.clear();
+        item.setMediaUrl(QString());
+        item.setHref(QString());
+        item.clearExtras();
         label = item.text;
         return;
     }
@@ -38,17 +38,17 @@ void applyGroupCallCard(Models::MessageItem& item, QString& label, bool ended, b
     } else {
         item.text = english ? QStringLiteral("Incoming group call") : QStringLiteral("Cuộc gọi nhóm đến");
     }
-    item.messageType = QStringLiteral("call");
-    item.mediaUrl.clear();
-    item.href.clear();
-    item.extra = {{"video", false}, {"missed", false}, {"outgoing", item.isMine}, {"seconds", 0},
-                  {"duration", QString()}, {"group", true}};
+    item.setMessageType(Models::MessageType::Call);
+    item.setMediaUrl(QString());
+    item.setHref(QString());
+    item.setExtra({{"video", false}, {"missed", false}, {"outgoing", item.isMine}, {"seconds", 0},
+                  {"duration", QString()}, {"group", true}});
     label = item.text;
     if (!ended && !callId.isEmpty()) {
-        item.extra.insert(QStringLiteral("joinable"), true);
-        item.extra.insert(QStringLiteral("callId"), callId);
-        item.extra.insert(QStringLiteral("hostId"), hostId);
-        item.extra.insert(QStringLiteral("joinVideo"), video);
+        item.insertExtra(QStringLiteral("joinable"), true);
+        item.insertExtra(QStringLiteral("callId"), callId);
+        item.insertExtra(QStringLiteral("hostId"), hostId);
+        item.insertExtra(QStringLiteral("joinVideo"), video);
     }
 }
 
@@ -121,8 +121,8 @@ void storeDeclaredMediaSize(Models::MessageItem* item, const QJsonObject& params
     const qint64 w = params.value(QLatin1String(wKey)).toVariant().toLongLong();
     const qint64 h = params.value(QLatin1String(hKey)).toVariant().toLongLong();
     if (w <= 0 || h <= 0 || w > 20000 || h > 20000) return;
-    item->extra.insert(QStringLiteral("mediaW"), int(w));
-    item->extra.insert(QStringLiteral("mediaH"), int(h));
+    item->insertExtra(QStringLiteral("mediaW"), int(w));
+    item->insertExtra(QStringLiteral("mediaH"), int(h));
 }
 
 QString quoteTypeOf(const QJsonObject& quote) {

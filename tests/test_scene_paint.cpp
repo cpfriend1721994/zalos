@@ -1,0 +1,294 @@
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QGuiApplication>
+#include <QImage>
+#include <QQmlContext>
+#include <QQmlEngine>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QSGNode>
+#include <QSGRendererInterface>
+#include <QScopeGuard>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QUrl>
+#include <QVariantList>
+#include <QVariantMap>
+
+#include <memory>
+#include <vector>
+
+#include "core/paint/avatar_item.h"
+#include "core/paint/scene_paint.h"
+#include "core/platform/avatar_image_provider.h"
+#include "core/platform/icon_image_provider.h"
+#include "core/platform/render_settings.h"
+#include "core/platform/theme_manager.h"
+
+using namespace Zalos::Core::Paint;
+using namespace Zalos::Core::Platform;
+
+namespace {
+
+class BoxProbe : public QQuickItem {
+public:
+    BoxProbe(QQuickItem* parent, const QRectF& rect, const ScenePaint::BoxStyle& style)
+        : QQuickItem(parent), m_rect(rect), m_style(style) {
+        setFlag(ItemHasContents, true);
+        setSize(QSizeF(rect.right() + 16.0, rect.bottom() + 16.0));
+    }
+
+protected:
+    QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) override {
+        delete oldNode;
+        auto* root = new QSGNode;
+        ScenePaint::addBox(root, window(), m_rect, m_style, ScenePaint::pixelRatio(this));
+        return root;
+    }
+
+private:
+    QRectF m_rect;
+    ScenePaint::BoxStyle m_style;
+};
+
+class TestAvatarItem : public AvatarItem {
+public:
+    using AvatarItem::AvatarItem;
+    void complete() { componentComplete(); }
+    void triggerReleaseResources() { releaseResources(); }
+};
+
+bool writePng(const QString& path, const QColor& color) {
+    QImage image(64, 64, QImage::Format_ARGB32_Premultiplied);
+    image.fill(color);
+    return image.save(path, "PNG");
+}
+
+}
+
+class TestScenePaint : public QObject {
+    Q_OBJECT
+
+private slots:
+    void initTestCase() {
+        RenderSettings::disableVulkanProbeForTesting();
+        QCoreApplication::setOrganizationName(QStringLiteral("Zalos"));
+        QCoreApplication::setApplicationName(QStringLiteral("ZalosApp"));
+        ScenePaint::clearCaches();
+        AvatarImageProvider::clearMemCache();
+        IconImageProvider::clearCaches();
+    }
+
+    void cleanup() {
+        ScenePaint::clearCaches();
+        AvatarImageProvider::clearMemCache();
+        IconImageProvider::clearCaches();
+    }
+
+    void testSlicedBoxSharesCornerTexture() {
+        QQuickWindow win;
+        win.resize(480, 360);
+        win.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&win));
+
+        const ScenePaint::BoxStyle style{.fill = QColor(35, 42, 50), .radius = 8.0, .sliceSmall = true};
+        const qsizetype expected = (win.rendererInterface()
+                                    && win.rendererInterface()->graphicsApi() == QSGRendererInterface::Software)
+                                       ? 2
+                                       : 1;
+        QList<BoxProbe*> probes;
+        for (int i = 0; i < 12; ++i) {
+            probes.append(new BoxProbe(win.contentItem(), QRectF(0.0, 0.0, 240.0, 120.0), style));
+        }
+        QVERIFY(!win.grabWindow().isNull());
+        QCOMPARE(ScenePaint::liveTextureCountForTesting(&win), expected);
+
+        while (probes.size() > 6) delete probes.takeLast();
+        QVERIFY(!win.grabWindow().isNull());
+        QCOMPARE(ScenePaint::liveTextureCountForTesting(&win), expected);
+
+        qDeleteAll(probes);
+        probes.clear();
+        QVERIFY(!win.grabWindow().isNull());
+        QCOMPARE(ScenePaint::liveTextureCountForTesting(&win), 0);
+    }
+
+    void testAvatarReleasesCpuImageAfterUploadAndReloadsFromDiskCache() {
+        const QString url1 = QStringLiteral("https://example.invalid/scene-paint-avatar-1.png");
+        const QString url2 = QStringLiteral("https://example.invalid/scene-paint-avatar-2.png");
+        const QString cache1 = AvatarImageProvider::cacheDirectory() + QLatin1Char('/') + AvatarImageProvider::cacheKey(QUrl(url1));
+        const QString cache2 = AvatarImageProvider::cacheDirectory() + QLatin1Char('/') + AvatarImageProvider::cacheKey(QUrl(url2));
+        QVERIFY(writePng(cache1, QColor(0x22, 0x66, 0xCC)));
+        QVERIFY(writePng(cache2, QColor(0x22, 0x99, 0x55)));
+        const auto cleanupCache = qScopeGuard([&]() {
+            QFile::remove(cache1);
+            QFile::remove(cache2);
+            AvatarImageProvider::clearMemCache();
+        });
+
+        ThemeManager theme;
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("icon"), new IconImageProvider);
+
+        QQuickWindow win;
+        win.resize(240, 240);
+        win.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&win));
+        QQmlEngine::setContextForObject(win.contentItem(), engine.rootContext());
+
+        auto* avatar = new TestAvatarItem(win.contentItem());
+        avatar->setAvatarSize(48);
+        avatar->setSize(QSizeF(48.0, 48.0));
+        avatar->setName(QStringLiteral("Fixture User"));
+        avatar->setAvatarUrl(url1);
+        avatar->complete();
+
+        QTRY_VERIFY_WITH_TIMEOUT(avatar->hasImage(), 5000);
+        QVERIFY(!win.grabWindow().isNull());
+        QCOMPARE(avatar->cpuImageCountForTesting(), 0);
+        QVERIFY(avatar->hasImage());
+        QVERIFY(ScenePaint::liveTextureCountForTesting(&win) > 0);
+
+        avatar->setIsOnline(true);
+        QVERIFY(!win.grabWindow().isNull());
+        QCOMPARE(avatar->cpuImageCountForTesting(), 0);
+        QVERIFY(avatar->hasImage());
+        QVERIFY(ScenePaint::liveTextureCountForTesting(&win) > 0);
+
+        ScenePaint::clearWindowTexturesForTesting(&win);
+        avatar->setIsOnline(false);
+        QVERIFY(!win.grabWindow().isNull());
+        QCoreApplication::processEvents();
+        QTRY_VERIFY_WITH_TIMEOUT(avatar->hasImage(), 5000);
+        QVERIFY(!win.grabWindow().isNull());
+        QCOMPARE(avatar->cpuImageCountForTesting(), 0);
+        QVERIFY(ScenePaint::liveTextureCountForTesting(&win) > 0);
+
+        emit win.sceneGraphInvalidated();
+        QCoreApplication::processEvents();
+        QTRY_VERIFY_WITH_TIMEOUT(avatar->hasImage(), 5000);
+        QVERIFY(!win.grabWindow().isNull());
+        QCOMPARE(avatar->cpuImageCountForTesting(), 0);
+        QVERIFY(ScenePaint::liveTextureCountForTesting(&win) > 0);
+
+        win.hide();
+        win.releaseResources();
+        if (avatar->hasImage()) avatar->triggerReleaseResources();
+        ScenePaint::clearWindowTexturesForTesting(&win);
+        AvatarImageProvider::clearMemCache();
+        QCOMPARE(avatar->cpuImageCountForTesting(), 0);
+        QVERIFY(!avatar->hasImage());
+        QCOMPARE(ScenePaint::liveTextureCountForTesting(&win), 0);
+
+        win.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&win));
+        QVERIFY(!win.grabWindow().isNull());
+        QCoreApplication::processEvents();
+        QTRY_VERIFY_WITH_TIMEOUT(avatar->hasImage(), 5000);
+        QVERIFY(!win.grabWindow().isNull());
+        QCOMPARE(avatar->cpuImageCountForTesting(), 0);
+        QVERIFY(ScenePaint::liveTextureCountForTesting(&win) > 0);
+
+        delete avatar;
+        QVERIFY(!win.grabWindow().isNull());
+        QCOMPARE(ScenePaint::liveTextureCountForTesting(&win), 0);
+
+        auto* group = new TestAvatarItem(win.contentItem());
+        group->setAvatarSize(48);
+        group->setSize(QSizeF(48.0, 48.0));
+        group->setIsGroup(true);
+        group->setMemberCount(2);
+        group->setMemberAvatars({
+            QVariantMap{{QStringLiteral("name"), QStringLiteral("Member A")}, {QStringLiteral("avatar"), url1}},
+            QVariantMap{{QStringLiteral("name"), QStringLiteral("Member B")}, {QStringLiteral("avatar"), url2}},
+        });
+        group->complete();
+
+        QTRY_COMPARE_WITH_TIMEOUT(group->readyMembers(), 2, 5000);
+        QVERIFY(!win.grabWindow().isNull());
+        QCOMPARE(group->cpuImageCountForTesting(), 0);
+        QCOMPARE(group->readyMembers(), 2);
+        QVERIFY(ScenePaint::liveTextureCountForTesting(&win) > 0);
+
+        group->setShowStatusDot(true);
+        QVERIFY(!win.grabWindow().isNull());
+        QCOMPARE(group->cpuImageCountForTesting(), 0);
+        QCOMPARE(group->readyMembers(), 2);
+
+        win.hide();
+        win.releaseResources();
+        if (group->readyMembers() > 0) group->triggerReleaseResources();
+        ScenePaint::clearWindowTexturesForTesting(&win);
+        AvatarImageProvider::clearMemCache();
+        QCOMPARE(group->cpuImageCountForTesting(), 0);
+        QCOMPARE(group->readyMembers(), 0);
+        QCOMPARE(ScenePaint::liveTextureCountForTesting(&win), 0);
+
+        win.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&win));
+        QVERIFY(!win.grabWindow().isNull());
+        QCoreApplication::processEvents();
+        QTRY_COMPARE_WITH_TIMEOUT(group->readyMembers(), 2, 5000);
+        QVERIFY(!win.grabWindow().isNull());
+        QCOMPARE(group->cpuImageCountForTesting(), 0);
+        QVERIFY(ScenePaint::liveTextureCountForTesting(&win) > 0);
+
+        delete group;
+        QVERIFY(!win.grabWindow().isNull());
+        QCOMPARE(ScenePaint::liveTextureCountForTesting(&win), 0);
+    }
+
+    void testDotCacheRespectsKiBBudget() {
+        IconImageProvider::clearCaches();
+        const QImage small1 = IconImageProvider::render(QStringLiteral("dot/transparent/%23112233/1000"), QSize(16, 16));
+        const QImage small2 = IconImageProvider::render(QStringLiteral("dot/transparent/%23112233/1000"), QSize(16, 16));
+        QVERIFY(!small1.isNull());
+        QCOMPARE(small2.cacheKey(), small1.cacheKey());
+
+        const QImage red1 = IconImageProvider::render(QStringLiteral("dot/transparent/%23ff0000/1000"), QSize(128, 128));
+        const QImage red2 = IconImageProvider::render(QStringLiteral("dot/transparent/%23ff0000/1000"), QSize(128, 128));
+        QCOMPARE(red2.cacheKey(), red1.cacheKey());
+
+        const QImage green = IconImageProvider::render(QStringLiteral("dot/transparent/%2300ff00/1000"), QSize(128, 128));
+        QVERIFY(!green.isNull());
+        const QImage red3 = IconImageProvider::render(QStringLiteral("dot/transparent/%23ff0000/1000"), QSize(128, 128));
+        QVERIFY(red3.cacheKey() != red1.cacheKey());
+
+        const QImage big1 = IconImageProvider::render(QStringLiteral("dot/transparent/%230000ff/1000"), QSize(256, 256));
+        const QImage big2 = IconImageProvider::render(QStringLiteral("dot/transparent/%230000ff/1000"), QSize(256, 256));
+        QVERIFY(!big1.isNull());
+        QVERIFY(big2.cacheKey() != big1.cacheKey());
+
+        IconImageProvider::clearCaches();
+        const QImage small3 = IconImageProvider::render(QStringLiteral("dot/transparent/%23112233/1000"), QSize(16, 16));
+        QVERIFY(small3.cacheKey() != small1.cacheKey());
+    }
+};
+
+int main(int argc, char** argv) {
+    QTemporaryDir isolatedHome(QDir::tempPath() + QStringLiteral("/zalos-test-scene-paint-XXXXXX"));
+    if (isolatedHome.isValid()) {
+        const QString base = isolatedHome.path();
+        const QString configDir = base + QStringLiteral("/config");
+        const QString dataDir = base + QStringLiteral("/data");
+        const QString cacheDir = base + QStringLiteral("/cache");
+        const QString runtimeDir = base + QStringLiteral("/runtime");
+        QDir().mkpath(configDir);
+        QDir().mkpath(dataDir);
+        QDir().mkpath(cacheDir);
+        QDir().mkpath(runtimeDir);
+        QFile::setPermissions(runtimeDir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+        qputenv("HOME", base.toUtf8());
+        qputenv("XDG_CONFIG_HOME", configDir.toUtf8());
+        qputenv("XDG_DATA_HOME", dataDir.toUtf8());
+        qputenv("XDG_CACHE_HOME", cacheDir.toUtf8());
+        qputenv("XDG_RUNTIME_DIR", runtimeDir.toUtf8());
+    }
+    QGuiApplication app(argc, argv);
+    TestScenePaint test;
+    return QTest::qExec(&test, argc, argv);
+}
+
+#include "test_scene_paint.moc"

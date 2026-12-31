@@ -26,11 +26,11 @@ void MessageModel::markRecalled(const QString& convId, const QString& msgId, con
     Detail::updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId, [&](MessageItem& m) {
         m.isRecalled = true;
         m.text = placeholder;
-        m.extra.remove(QStringLiteral("styles"));
-        m.extra.insert(QStringLiteral("recall"), kind);
-        m.messageType = internMessageType(u"text");
-        m.mediaUrl.clear();
-        m.href.clear();
+        m.removeExtra(QStringLiteral("styles"));
+        m.insertExtra(QStringLiteral("recall"), kind);
+        m.setMessageType(MessageType::Text);
+        m.setMediaUrl(QString());
+        m.setHref(QString());
         m.reaction.clear();
     }, this, {IsRecalledRole, TextRole, DisplayTextRole, RichTextRole, HasRichMarkupRole, JumboEmojiSizeRole,
               MessageTypeRole, MediaUrlRole, HrefRole, ExtraRole, ReactionRole,
@@ -40,26 +40,26 @@ void MessageModel::markRecalled(const QString& convId, const QString& msgId, con
 
 void MessageModel::setMedia(const QString& convId, const QString& msgId, const QString& mediaUrl) {
     Detail::updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId,
-                       [&](MessageItem& m) { m.mediaUrl = mediaUrl; }, this, {MediaUrlRole});
+                       [&](MessageItem& m) { m.setMediaUrl(mediaUrl); }, this, {MediaUrlRole});
 }
 
 void MessageModel::setAttachment(const QString& convId, const QString& msgId, const QString& mediaUrl, const QString& href,
                                  qint64 fileSize) {
     Detail::updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId, [&](MessageItem& m) {
-        if (!mediaUrl.isEmpty()) m.mediaUrl = mediaUrl;
+        if (!mediaUrl.isEmpty()) m.setMediaUrl(mediaUrl);
         if (!href.isEmpty()) {
-            m.href = href;
-            if (m.extra.contains(QStringLiteral("animatedUrl"))) m.extra.insert(QStringLiteral("animatedUrl"), href);
+            m.setHref(href);
+            if (m.extra().contains(QStringLiteral("animatedUrl"))) m.insertExtra(QStringLiteral("animatedUrl"), href);
         }
-        if (fileSize > 0) m.fileSize = fileSize;
+        if (fileSize > 0) m.setFileSize(fileSize);
     }, this, {MediaUrlRole, HrefRole, FileSizeRole, ExtraRole, MediaRunRole,
               RowKindRole, CardKindRole, LayoutFlagsRole, LinkifiedTextRole, LinkifiedDescRole});
 }
 
 void MessageModel::setSticker(const QString& convId, const QString& msgId, const QVariantMap& info) {
     Detail::updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId, [&](MessageItem& m) {
-        m.mediaUrl = info.value("url").toString();
-        m.extra.insert("sticker", info);
+        m.setMediaUrl(info.value("url").toString());
+        m.insertExtra(QStringLiteral("sticker"), info);
     }, this, {MediaUrlRole, ExtraRole});
 }
 
@@ -67,7 +67,7 @@ void MessageModel::setMessageExtra(const QString& convId, const QString& msgId, 
     Detail::updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId, [&](MessageItem& m) {
         if (!text.isEmpty()) m.text = text;
         for (auto it = extra.cbegin(); it != extra.cend(); ++it) {
-            m.extra.insert(it.key(), it.value());
+            m.insertExtra(it.key(), it.value());
         }
     }, this, {TextRole, RichTextRole, HasRichMarkupRole, JumboEmojiSizeRole, ExtraRole,
               RowKindRole, CardKindRole, LayoutFlagsRole, LinkifiedTextRole, LinkifiedDescRole});
@@ -75,7 +75,7 @@ void MessageModel::setMessageExtra(const QString& convId, const QString& msgId, 
 
 void MessageModel::setStatus(const QString& convId, const QString& msgId, const QString& status) {
     Detail::updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId,
-                       [&](MessageItem& m) { m.status = status; }, this, {StatusRole});
+                       [&](MessageItem& m) { m.setStatus(status); }, this, {StatusRole});
 }
 
 void MessageModel::setSender(const QString& convId, const QString& msgId, const QString& senderId) {
@@ -114,9 +114,9 @@ void MessageModel::markSeenUpTo(const QString& convId, const QString& msgId) {
 void MessageModel::recordGroupSeen(const QString& convId, const QString& msgId, const QString& userId) {
     if (userId.isEmpty()) return;
     Detail::updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId, [&](MessageItem& m) {
-        if (!m.seenUids.contains(userId)) {
-            m.seenUids.append(userId);
-            m.status = QStringLiteral("seen");
+        if (!m.seenUids().contains(userId)) {
+            m.mutableSeenUids().append(userId);
+            m.setStatus(MessageStatus::Seen);
         }
     }, this, {SeenUidsRole, SeenAvatarsRole, StatusRole});
 }
@@ -138,13 +138,15 @@ void MessageModel::markOwnUpTo(const QString& convId, const QString& msgId, cons
     }
     const int end = targetRow < 0 ? int(thread.size()) : targetRow + 1;
     const bool delivered = status == QLatin1String("delivered");
+    const MessageStatus newStatus = MessageItem::parseStatus(status);
     int first = -1;
     int last = -1;
     for (int i = 0; i < end; ++i) {
         const MessageItem& m = std::as_const(thread)[i];
-        if (!m.isMine || m.status == QLatin1String("seen") || m.id.startsWith(QLatin1String("local-"))) continue;
-        if (delivered && m.status == QLatin1String("delivered")) continue;
-        thread[i].status = status;
+        if (!m.isMine || m.statusKind() == MessageStatus::Seen || m.id.startsWith(QLatin1String("local-"))) continue;
+        if (delivered && m.statusKind() == MessageStatus::Delivered) continue;
+        if (newStatus == MessageStatus::Custom) thread[i].setStatus(status);
+        else thread[i].setStatus(newStatus);
         if (first < 0) first = i;
         last = i;
     }
@@ -232,7 +234,7 @@ MessageItem MessageModel::message(const QString& convId, const QString& msgId) c
 QVector<MessageItem> MessageModel::bankCardMessages(const QString& convId) const {
     QVector<MessageItem> out;
     for (const auto& m : threadOf(convId)) {
-        if (m.messageType == QLatin1String("bankcard")) out.append(m);
+        if (m.type() == MessageType::Bankcard) out.append(m);
     }
     return out;
 }
@@ -261,7 +263,7 @@ bool MessageModel::hasLocalEchoMediaUrl(const QString& mediaUrl) const {
     if (mediaUrl.isEmpty()) return false;
     const auto isEcho = [&mediaUrl](const QVector<MessageItem>& thread) {
         return std::any_of(thread.cbegin(), thread.cend(), [&mediaUrl](const MessageItem& m) {
-            return m.mediaUrl == mediaUrl && m.id.startsWith(QLatin1String("local-"));
+            return m.mediaUrl() == mediaUrl && m.id.startsWith(QLatin1String("local-"));
         });
     };
     if (isEcho(m_items)) return true;
@@ -438,8 +440,8 @@ void MessageModel::refreshPollCards(const QString& convId) {
     QSet<qint64> seen;
     for (int i = int(thread.size()) - 1; i >= 0; --i) {
         MessageItem& m = thread[i];
-        if (m.messageType != QLatin1String("poll")) continue;
-        const qint64 pollId = m.pollData.value(QStringLiteral("poll_id")).toLongLong();
+        if (m.type() != MessageType::Poll) continue;
+        const qint64 pollId = m.pollData().value(QStringLiteral("poll_id")).toLongLong();
         const bool card = pollId <= 0 || !seen.contains(pollId);
         if (pollId > 0) seen.insert(pollId);
         if (m.pollCard == card) continue;
@@ -451,10 +453,10 @@ void MessageModel::refreshPollCards(const QString& convId) {
 void MessageModel::setPollData(qint64 pollId, const QVariantMap& data, const QString& convId) {
     if (pollId <= 0) return;
     auto matches = [pollId](const MessageItem& item) {
-        return item.messageType == QLatin1String("poll") && item.pollData.value("poll_id").toLongLong() == pollId;
+        return item.type() == MessageType::Poll && item.pollData().value("poll_id").toLongLong() == pollId;
     };
     auto applyPoll = [&](MessageItem& item) {
-        item.pollData = data;
+        item.setPollData(data);
         if (!data.value("question").toString().isEmpty()) {
             item.text = data.value("question").toString();
             item.invalidateDerived();

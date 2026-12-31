@@ -669,15 +669,15 @@ private slots:
             {"msgId", "c1"}, {"uidFrom", "u-a"}, {"idTo", "u-me"}, {"msgType", "chat.recommended"}, {"ts", "1700000000000"},
             {"content", QJsonObject{{"action", "recommened.user"}, {"title", "Fixture Person"}, {"thumb", "https://example.com/a.jpg"},
                                     {"params", "u-card"}, {"description", QString::fromUtf8(QJsonDocument(QJsonObject{{"phone", "0900000000"}, {"qrCodeUrl", "https://example.com/qr"}}).toJson(QJsonDocument::Compact))}}}}, false);
-        QCOMPARE(card.messageType, QString("card"));
+        QCOMPARE(card.messageType(), QString("card"));
         QCOMPARE(card.text, QString("Fixture Person"));
-        QCOMPARE(card.extra.value("uid").toString(), QString("u-card"));
-        QCOMPARE(card.extra.value("phone").toString(), QString("0900000000"));
-        QCOMPARE(card.mediaUrl, QString("https://example.com/a.jpg"));
+        QCOMPARE(card.extra().value("uid").toString(), QString("u-card"));
+        QCOMPARE(card.extra().value("phone").toString(), QString("0900000000"));
+        QCOMPARE(card.mediaUrl(), QString("https://example.com/a.jpg"));
         const MessageItem link = client.toMessageItemForTesting(QJsonObject{
             {"msgId", "l1"}, {"uidFrom", "u-a"}, {"idTo", "u-me"}, {"msgType", "chat.recommended"}, {"ts", "1700000000000"},
             {"content", QJsonObject{{"action", "recommened.link"}, {"title", "Page"}, {"href", "https://example.com"}}}}, false);
-        QCOMPARE(link.messageType, QString("link"));
+        QCOMPARE(link.messageType(), QString("link"));
 
         client.selectConversation("u-a", "A", "");
         client.openShareCard("u-card", "Fixture Person");
@@ -1022,8 +1022,8 @@ private slots:
         client.stickers()->remember(b);
         const MessageItem m = client.toMessageItemForTesting(QJsonObject{{"msgId", "s-1"}, {"uidFrom", "u-a"}, {"idTo", "u-me"},
             {"msgType", "chat.sticker"}, {"ts", "1700000000000"}, {"content", QJsonObject{{"id", 12}, {"catId", 5}}}}, false);
-        QCOMPARE(m.extra.value("sticker").toMap().value("frames").toInt(), 16);
-        QCOMPARE(m.mediaUrl, QString("https://example.com/t.png"));
+        QCOMPARE(m.extra().value("sticker").toMap().value("frames").toInt(), 16);
+        QCOMPARE(m.mediaUrl(), QString("https://example.com/t.png"));
         {
             QTemporaryDir dir2;
             QVERIFY(dir2.isValid());
@@ -2165,9 +2165,9 @@ private slots:
                                 {"startTime", now}, {"time", now}, {"repeat", 0}, {"remindType", 1}};
         fire(event);
         QTRY_COMPARE(rows("g-due").size(), 1);
-        QCOMPARE(rows("g-due").first().messageType, QStringLiteral("system"));
+        QCOMPARE(rows("g-due").first().messageType(), QStringLiteral("system"));
         QCOMPARE(rows("g-due").first().text, QString::fromUtf8("Nhắc hẹn: \"Fixture meeting\""));
-        QCOMPARE(rows("g-due").first().extra.value("reminderEventId").toString(), QStringLiteral("7101"));
+        QCOMPARE(rows("g-due").first().extra().value("reminderEventId").toString(), QStringLiteral("7101"));
         QTRY_COMPARE(shown("g-due"), 1);
         QCOMPARE(client.conversationModel()->conversation(QStringLiteral("g-due")).unreadCount, 0);
         fire(event);
@@ -2237,7 +2237,7 @@ private slots:
 
         QCOMPARE(rows("g-card-first").size(), 1);
         QCOMPARE(rows("g-card-first").first().id, QStringLiteral("7201"));
-        QCOMPARE(rows("g-card-first").first().extra.value("reminderEventId").toString(), QStringLiteral("7301"));
+        QCOMPARE(rows("g-card-first").first().extra().value("reminderEventId").toString(), QStringLiteral("7301"));
         QCOMPARE(shown("g-card-first"), 1);
         QCOMPARE(rows("g-card-late").size(), 1);
         QCOMPARE(rows("g-card-late").first().id, QStringLiteral("7202"));
@@ -2815,8 +2815,8 @@ private slots:
             item.cliMsgId = id;
             item.senderId = QStringLiteral("u-a");
             item.ts = 1710000000000LL + id.toLongLong();
-            item.messageType = QStringLiteral("image");
-            item.mediaUrl = QStringLiteral("https://media.example.invalid/%1.jpg").arg(id);
+            item.setMessageType(MessageType::Image);
+            item.setMediaUrl(QStringLiteral("https://media.example.invalid/%1.jpg").arg(id));
             return item;
         };
 
@@ -3112,16 +3112,16 @@ private slots:
             item.senderId = QStringLiteral("u-m01");
             item.ts = QDateTime(QDate(2024, i < 4 ? 2 : 3, 10 + i), QTime(9, 30)).toMSecsSinceEpoch();
             if (i % 3 == 0) {
-                item.messageType = QStringLiteral("file");
+                item.setMessageType(MessageType::File);
                 item.text = QStringLiteral("fixture-report-%1.pdf").arg(i);
-                item.href = QStringLiteral("https://files.example.invalid/%1.pdf").arg(i);
-                item.fileSize = 48000 + i;
+                item.setHref(QStringLiteral("https://files.example.invalid/%1.pdf").arg(i));
+                item.setFileSize(48000 + i);
             } else if (i % 3 == 1) {
-                item.messageType = QStringLiteral("image");
-                item.mediaUrl = QStringLiteral("https://media.example.invalid/%1.jpg").arg(i);
+                item.setMessageType(MessageType::Image);
+                item.setMediaUrl(QStringLiteral("https://media.example.invalid/%1.jpg").arg(i));
             } else {
-                item.messageType = i == 8 ? QStringLiteral("text") : QStringLiteral("link");
-                item.href = i == 8 ? QString() : QStringLiteral("https://link.example.invalid/page/%1").arg(i);
+                item.setMessageType(i == 8 ? MessageType::Text : MessageType::Link);
+                item.setHref(i == 8 ? QString() : QStringLiteral("https://link.example.invalid/page/%1").arg(i));
                 item.text = QStringLiteral("Fixture first line\nsecond line\nhttps://link.example.invalid/page/%1").arg(i);
             }
             items.append(item);

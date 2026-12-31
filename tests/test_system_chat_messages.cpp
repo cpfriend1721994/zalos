@@ -126,7 +126,7 @@ private slots:
                             {"ts", "1700000000000"}, {"content", "Fixture"}, {"propertyExt", propertyExt}};
             for (auto it = props.constBegin(); it != props.constEnd(); ++it) msg.insert(it.key(), it.value());
             QStringList out;
-            for (const QVariant& v : client.toMessageItemForTesting(msg, false).extra.value("styles").toList()) {
+            for (const QVariant& v : client.toMessageItemForTesting(msg, false).extra().value("styles").toList()) {
                 const QVariantMap m = v.toMap();
                 out << QStringLiteral("%1+%2 %3").arg(m.value("start").toInt()).arg(m.value("len").toInt()).arg(m.value("st").toString());
             }
@@ -307,7 +307,7 @@ private slots:
             m.id = id;
             m.cliMsgId = id;
             m.ts = now - 60000 + items.size() * 1000;
-            m.messageType = type;
+            m.setMessageType(type);
             m.text = text;
             m.senderId = QStringLiteral("u-parts");
             items.append(m);
@@ -318,13 +318,13 @@ private slots:
         add(QStringLiteral("99803"), QStringLiteral("system"), QStringLiteral("Fixture notice"));
         for (int i = 0; i < 3; ++i) {
             MessageItem& photo = add(QString::number(99804 + i), QStringLiteral("image"), QString());
-            photo.mediaUrl = QStringLiteral("https://example.invalid/%1.jpg").arg(i);
-            photo.extra.insert(QStringLiteral("groupLayoutId"), QStringLiteral("L1"));
+            photo.setMediaUrl(QStringLiteral("https://example.invalid/%1.jpg").arg(i));
+            photo.insertExtra(QStringLiteral("groupLayoutId"), QStringLiteral("L1"));
         }
         MessageItem& sending = add(QStringLiteral("99809"), QStringLiteral("text"), QStringLiteral("Fixture sending"));
         sending.isMine = true;
         sending.senderId = QStringLiteral("u-me");
-        sending.status = QStringLiteral("sending");
+        sending.setStatus(MessageStatus::Sending);
         client.messageModel()->mergeMessages(QStringLiteral("u-parts"), items);
         client.selectConversation(QStringLiteral("u-parts"), QStringLiteral("Fixture Parts"), QString());
 
@@ -396,12 +396,12 @@ private slots:
             upload.id = id;
             upload.cliMsgId = id;
             upload.ts = now + id.toLongLong();
-            upload.messageType = type;
+            upload.setMessageType(type);
             upload.text = text;
-            upload.mediaUrl = media;
+            upload.setMediaUrl(media);
             upload.isMine = true;
             upload.senderId = QStringLiteral("u-me");
-            upload.status = QStringLiteral("sending");
+            upload.setStatus(MessageStatus::Sending);
             return upload;
         };
         client.messageModel()->mergeMessages(QStringLiteral("u-parts"), {
@@ -469,15 +469,15 @@ private slots:
         };
         const MessageItem a = parse(QJsonObject{{"latitude", "10.762622"}, {"longitude", "106.660172"},
                                                 {"description", "Fixture street"}}, "Fixture place");
-        QCOMPARE(a.messageType, QString("location"));
+        QCOMPARE(a.messageType(), QString("location"));
         QCOMPARE(a.text, QString("Fixture place"));
-        QCOMPARE(a.href, QString("https://www.google.com/maps?q=10.762622,106.660172"));
-        QCOMPARE(a.extra.value("desc").toString(), QString("Fixture street"));
+        QCOMPARE(a.href(), QString("https://www.google.com/maps?q=10.762622,106.660172"));
+        QCOMPARE(a.extra().value("desc").toString(), QString("Fixture street"));
         const MessageItem b = parse(QJsonObject{{"latitude", 21.0285}, {"longitude", 105.8542}}, "");
         QCOMPARE(b.text, QString::fromUtf8("Vị trí được chia sẻ"));
-        QCOMPARE(b.extra.value("coords").toString(), QString("21.028500, 105.854200"));
+        QCOMPARE(b.extra().value("coords").toString(), QString("21.028500, 105.854200"));
         const MessageItem c = parse(QJsonObject{{"latitude", "abc"}}, "");
-        QVERIFY(c.href.isEmpty());
+        QVERIFY(c.href().isEmpty());
         QVERIFY(ZaloClient::isReparsedOnLoad("chat.location.new"));
     }
 
@@ -1239,16 +1239,16 @@ Window {
                                      {"msg", QJsonObject{{"vi", QString::fromUtf8("Có thành viên tham gia cuộc bình chọn %2$s")},
                                                          {"en", "A member voted in the poll %2$s"}}}};
         const auto created = client.toMessageItemForTesting(pollMsg("9001", "create", createParams), true);
-        QCOMPARE(created.messageType, QStringLiteral("poll"));
-        QCOMPARE(created.pollData.value("poll_id").toLongLong(), 77LL);
-        QVERIFY(!created.extra.contains("pollEvent"));
-        QCOMPARE(created.extra.value("pollTextVi").toString(), QString::fromUtf8("tạo cuộc bình chọn mới"));
+        QCOMPARE(created.messageType(), QStringLiteral("poll"));
+        QCOMPARE(created.pollData().value("poll_id").toLongLong(), 77LL);
+        QVERIFY(!created.extra().contains("pollEvent"));
+        QCOMPARE(created.extra().value("pollTextVi").toString(), QString::fromUtf8("tạo cuộc bình chọn mới"));
         const auto voted = client.toMessageItemForTesting(pollMsg("9002", "vote", voteParams), true);
-        QCOMPARE(voted.messageType, QStringLiteral("poll"));
-        QCOMPARE(voted.extra.value("pollEvent").toString(), QStringLiteral("vote"));
-        QVERIFY(voted.extra.value("pollAnonActor").toBool());
-        QCOMPARE(voted.extra.value("pollTextVi").toString(), QString::fromUtf8("tham gia cuộc bình chọn"));
-        QCOMPARE(voted.extra.value("pollTextEn").toString(), QStringLiteral("voted in the poll"));
+        QCOMPARE(voted.messageType(), QStringLiteral("poll"));
+        QCOMPARE(voted.extra().value("pollEvent").toString(), QStringLiteral("vote"));
+        QVERIFY(voted.extra().value("pollAnonActor").toBool());
+        QCOMPARE(voted.extra().value("pollTextVi").toString(), QString::fromUtf8("tham gia cuộc bình chọn"));
+        QCOMPARE(voted.extra().value("pollTextEn").toString(), QStringLiteral("voted in the poll"));
 
         MessageModel model;
         model.mergeMessages("g-poll", {created});
@@ -1267,8 +1267,8 @@ Window {
         partner.id = "stream-2"; partner.cliMsgId = "cli-stream-2"; partner.senderId = "u-partner";
         partner.text = "Tin nhắn phản hồi từ đối tác"; partner.ts = 200;
         MessageItem att;
-        att.id = "stream-3"; att.cliMsgId = "cli-stream-3"; att.senderId = "u-me"; att.messageType = "image";
-        att.text = "bang_gia_gpu.png"; att.mediaUrl = "https://cdn.example.com/gpu.png"; att.isMine = true; att.ts = 300;
+        att.id = "stream-3"; att.cliMsgId = "cli-stream-3"; att.senderId = "u-me"; att.setMessageType(MessageType::Image);
+        att.text = "bang_gia_gpu.png"; att.setMediaUrl("https://cdn.example.com/gpu.png"); att.isMine = true; att.ts = 300;
         model.loadConversation("stream-conv");
         model.mergeMessages("stream-conv", {mine, partner, att});
         QCOMPARE(model.rowCount(), 3);
@@ -1330,10 +1330,10 @@ Window {
         QCOMPARE(sent.at(0).id, QStringLiteral("9301"));
         QCOMPARE(sent.at(1).text, QStringLiteral("fixture one"));
         QCOMPARE(sent.at(2).text, QStringLiteral("fixture two"));
-        QCOMPARE(sent.at(3).messageType, QStringLiteral("card"));
+        QCOMPARE(sent.at(3).messageType(), QStringLiteral("card"));
         QVERIFY(sent.at(1).ts > serverNow);
         QVERIFY(sent.at(1).cliMsgId.toLongLong() < serverNow);
-        QCOMPARE(model->threadOf(QStringLiteral("u-idle")).constLast().messageType, QStringLiteral("card"));
+        QCOMPARE(model->threadOf(QStringLiteral("u-idle")).constLast().messageType(), QStringLiteral("card"));
         QCOMPARE(client.conversationModel()->conversation(QStringLiteral("u-late")).lastMessage.contains(QStringLiteral("Fixture Card")), true);
 
         model->confirmMessage(QStringLiteral("u-late"), sent.at(1).id, QStringLiteral("9303"));
@@ -1345,7 +1345,7 @@ Window {
         QCOMPARE(settled.at(1).ts, serverNow + 2000);
         QCOMPARE(settled.at(2).id, QStringLiteral("9304"));
         QCOMPARE(settled.at(2).ts, serverNow + 3000);
-        QCOMPARE(settled.at(3).messageType, QStringLiteral("card"));
+        QCOMPARE(settled.at(3).messageType(), QStringLiteral("card"));
     }
 
     void testOwnMessageAheadOfServerClockSettles() {
@@ -1430,16 +1430,16 @@ Window {
                                             QJsonObject{{"dpn", "Fixture Me"}, {"uid", "u-me"}}}}}},
             {"actions", QJsonArray{QJsonObject{{"actionType", "action.open.calendar.event"},
                                                {"actionData", QJsonObject{{"eventId", "8801"}}}}}}}, "Fixture title");
-        QCOMPARE(reminder.messageType, QString("system"));
+        QCOMPARE(reminder.messageType(), QString("system"));
         QCOMPARE(reminder.text, QString::fromUtf8("Fixture Member đã tạo nhắc hẹn mới cho Bạn"));
-        QCOMPARE(reminder.extra.value("reminderEventId").toString(), QString("8801"));
+        QCOMPARE(reminder.extra().value("reminderEventId").toString(), QString("8801"));
         QCOMPARE(parse(QJsonObject{{"type", 6}}, "You became group member").text,
                  QString::fromUtf8("Bạn đã trở thành thành viên của nhóm"));
         QCOMPARE(parse(QJsonObject{{"type", 6}}, "You just created the group").text, QString::fromUtf8("Bạn vừa tạo nhóm"));
         const MessageItem owner = parse(QJsonObject{{"type", 19}}, "You were appointed as new group owner");
-        QCOMPARE(owner.messageType, QString("system"));
+        QCOMPARE(owner.messageType(), QString("system"));
         QCOMPARE(owner.text, QString::fromUtf8("Bạn được bổ nhiệm làm trưởng nhóm"));
-        QCOMPARE(parse(QJsonObject{{"type", 34}}, "Fixture safety").messageType, QString("system"));
+        QCOMPARE(parse(QJsonObject{{"type", 34}}, "Fixture safety").messageType(), QString("system"));
         QCOMPARE(parse(QJsonObject{{"type", 77}}, "").text,
                  QString::fromUtf8("Tin nhắn chưa hỗ trợ hiển thị trên phiên bản hiện tại"));
         QCOMPARE(parse(QJsonObject{{"type", 77}}, "Fixture other").text, QString("Fixture other"));
@@ -1453,35 +1453,35 @@ Window {
         const MessageItem oaNotice = parseOne("chat.webcontent", QJsonObject{
             {"title", "Fixture OA title"}, {"description", "Fixture OA body"}, {"href", ""},
             {"params", QString::fromUtf8(QJsonDocument(QJsonObject{{"type", 2}}).toJson(QJsonDocument::Compact))}}, 17459000);
-        QCOMPARE(oaNotice.messageType, QString("link"));
-        QVERIFY(oaNotice.href.isEmpty());
+        QCOMPARE(oaNotice.messageType(), QString("link"));
+        QVERIFY(oaNotice.href().isEmpty());
         QCOMPARE(oaNotice.text, QString("Fixture OA title"));
-        QCOMPARE(oaNotice.extra.value("desc").toString(), QString("Fixture OA body"));
-        QVERIFY(!oaNotice.extra.contains("expireOn"));
+        QCOMPARE(oaNotice.extra().value("desc").toString(), QString("Fixture OA body"));
+        QVERIFY(!oaNotice.extra().contains("expireOn"));
         const MessageItem oaList = parseOne("chat.list.action", QJsonObject{
             {"title", "Fixture login notice"}, {"description", "Fixture device line"}, {"href", ""},
             {"action", "action.open.logindevices"}, {"type", "l.a.header.only"}}, 0);
-        QCOMPARE(oaList.messageType, QString("link"));
-        QCOMPARE(oaList.extra.value("desc").toString(), QString("Fixture device line"));
+        QCOMPARE(oaList.messageType(), QString("link"));
+        QCOMPARE(oaList.extra().value("desc").toString(), QString("Fixture device line"));
         const QJsonObject tmplParams{{"type", 2}, {"customMsg", QJsonObject{{"msg", QJsonObject{
             {"vi", "Fixture headline"}, {"en", "Fixture headline"}}}}}};
         const MessageItem tmpl = parseOne("chat.webcontent", QJsonObject{
             {"title", ""}, {"description", "Fixture template summary"}, {"thumb", "https://example.invalid/tmpl.jpg"},
             {"href", "https://example.invalid/tmpl"},
             {"params", QString::fromUtf8(QJsonDocument(tmplParams).toJson(QJsonDocument::Compact))}}, 0);
-        QCOMPARE(tmpl.messageType, QString("link"));
+        QCOMPARE(tmpl.messageType(), QString("link"));
         QCOMPARE(tmpl.text, QString("Fixture headline"));
-        QCOMPARE(tmpl.extra.value("desc").toString(), QString("Fixture template summary"));
-        QCOMPARE(tmpl.mediaUrl, QString("https://example.invalid/tmpl.jpg"));
+        QCOMPARE(tmpl.extra().value("desc").toString(), QString("Fixture template summary"));
+        QCOMPARE(tmpl.mediaUrl(), QString("https://example.invalid/tmpl.jpg"));
         const MessageItem plainLink = parseOne("chat.webcontent", QJsonObject{
             {"title", "Fixture article"}, {"description", "Fixture article summary"}, {"thumbUrl", "https://example.invalid/a.jpg"},
             {"href", "https://example.invalid/article"}, {"params", "{}"}}, 0);
-        QCOMPARE(plainLink.messageType, QString("link"));
-        QCOMPARE(plainLink.mediaUrl, QString("https://example.invalid/a.jpg"));
-        QCOMPARE(plainLink.extra.value("desc").toString(), QString("Fixture article summary"));
+        QCOMPARE(plainLink.messageType(), QString("link"));
+        QCOMPARE(plainLink.mediaUrl(), QString("https://example.invalid/a.jpg"));
+        QCOMPARE(plainLink.extra().value("desc").toString(), QString("Fixture article summary"));
         QCOMPARE(client.toMessageItemForTesting(QJsonObject{
             {"msgId", "7302"}, {"uidFrom", "u-oa-fixture"}, {"idTo", "g-fixture"}, {"msgType", "chat.list.action"},
-            {"ts", "1700000000000"}, {"content", QJsonObject{{"title", "Fixture group line"}, {"href", ""}}}}, true).messageType,
+            {"ts", "1700000000000"}, {"content", QJsonObject{{"title", "Fixture group line"}, {"href", ""}}}}, true).messageType(),
             QString("system"));
         auto customParams = [](int type, const QString& tpl, const QString& vi) {
             return QString::fromUtf8(QJsonDocument(QJsonObject{{"type", type}, {"item", QJsonObject{{"zinstantdata_id", tpl}}},
@@ -1489,12 +1489,12 @@ Window {
         };
         const MessageItem accepted = parseOne("chat.webcontent", QJsonObject{{"title", "Fixture"}, {"href", ""},
             {"params", customParams(9, "", QString::fromUtf8("Fixture Friend đã đồng ý kết bạn"))}}, 0);
-        QCOMPARE(accepted.messageType, QString("system"));
+        QCOMPARE(accepted.messageType(), QString("system"));
         const MessageItem order = parseOne("chat.webcontent", QJsonObject{{"title", "Fixture"}, {"href", ""},
             {"params", customParams(27, "templateId=10904", QString::fromUtf8("Fixture greeting\nFixture order line"))}}, 0);
-        QCOMPARE(order.messageType, QString("link"));
+        QCOMPARE(order.messageType(), QString("link"));
         QCOMPARE(order.text, QString("Fixture greeting"));
-        QCOMPARE(order.extra.value("desc").toString(), QString("Fixture order line"));
+        QCOMPARE(order.extra().value("desc").toString(), QString("Fixture order line"));
         QCOMPARE(parseOne("chat.webcontent", QJsonObject{{"title", "Fixture safety"}, {"href", ""},
             {"params", QString::fromUtf8(QJsonDocument(QJsonObject{{"type", 34}}).toJson(QJsonDocument::Compact))}}, 0).text,
             QString::fromUtf8("Zalo gửi thông báo về an toàn tài khoản của bạn"));
@@ -1543,12 +1543,12 @@ Window {
                 {"content", QJsonObject{{"title", ""}, {"href", ""}, {"params", params}}}}, false);
         };
         auto expectCard = [](const MessageItem& card) {
-            QCOMPARE(card.messageType, QString("link"));
+            QCOMPARE(card.messageType(), QString("link"));
             QCOMPARE(card.text, QString::fromUtf8("Shop Mẫu - Ưu đãi tháng"));
-            QCOMPARE(card.extra.value("desc").toString(), QString::fromUtf8("Giảm 20% cho đơn hàng đầu tiên"));
-            QCOMPARE(card.mediaUrl, QString("https://cdn.example.invalid/banner.jpg"));
-            QCOMPARE(card.href, QString("https://shop.example.invalid/offer"));
-            QCOMPARE(card.extra.value("actionLabel").toString(), QString::fromUtf8("Xem ưu đãi"));
+            QCOMPARE(card.extra().value("desc").toString(), QString::fromUtf8("Giảm 20% cho đơn hàng đầu tiên"));
+            QCOMPARE(card.mediaUrl(), QString("https://cdn.example.invalid/banner.jpg"));
+            QCOMPARE(card.href(), QString("https://shop.example.invalid/offer"));
+            QCOMPARE(card.extra().value("actionLabel").toString(), QString::fromUtf8("Xem ưu đãi"));
         };
 
         const QString bundleText = QString::fromUtf8(QJsonDocument(bundleWith(mainContent)).toJson(QJsonDocument::Compact));
@@ -1556,9 +1556,9 @@ Window {
         expectCard(parseCard(webParams(QJsonValue(bundleWith(mainContent)), genericVi)));
 
         const MessageItem noBundle = parseCard(webParams(QJsonValue(), genericVi));
-        QCOMPARE(noBundle.messageType, QString("link"));
+        QCOMPARE(noBundle.messageType(), QString("link"));
         QCOMPARE(noBundle.text, genericVi);
-        QVERIFY(noBundle.mediaUrl.isEmpty());
+        QVERIFY(noBundle.mediaUrl().isEmpty());
 
         const MessageItem realLine = parseCard(webParams(QJsonValue(bundleWith(mainContent)), QString::fromUtf8("Fixture greeting")));
         QCOMPARE(realLine.text, QString("Fixture greeting"));
@@ -1568,7 +1568,7 @@ Window {
             unsafeMain.insert("imgUrl", unsafe);
             const MessageItem card = parseCard(webParams(QJsonValue(bundleWith(unsafeMain)), genericVi));
             QCOMPARE(card.text, QString::fromUtf8("Shop Mẫu - Ưu đãi tháng"));
-            QVERIFY(card.mediaUrl.isEmpty());
+            QVERIFY(card.mediaUrl().isEmpty());
         }
     }
 
@@ -1587,66 +1587,66 @@ Window {
         auto link = client.toMessageItemForTesting(base("chat.recommended", QJsonObject{
             {"action", "recommened.link"}, {"title", "Fixture page"}, {"description", "About the fixture"},
             {"href", "https://example.org/a"}, {"thumb", "https://example.org/t.jpg"}, {"params", "{}"}}), false);
-        QCOMPARE(link.messageType, QString("link"));
+        QCOMPARE(link.messageType(), QString("link"));
         QCOMPARE(link.text, QString("Fixture page"));
-        QCOMPARE(link.href, QString("https://example.org/a"));
-        QCOMPARE(link.mediaUrl, QString("https://example.org/t.jpg"));
-        QCOMPARE(link.extra.value("domain").toString(), QString("example.org"));
-        QCOMPARE(link.extra.value("desc").toString(), QString("About the fixture"));
-        QVERIFY(!link.extra.contains("linkTitle"));
+        QCOMPARE(link.href(), QString("https://example.org/a"));
+        QCOMPARE(link.mediaUrl(), QString("https://example.org/t.jpg"));
+        QCOMPARE(link.extra().value("domain").toString(), QString("example.org"));
+        QCOMPARE(link.extra().value("desc").toString(), QString("About the fixture"));
+        QVERIFY(!link.extra().contains("linkTitle"));
 
         auto shared = client.toMessageItemForTesting(base("chat.recommended", QJsonObject{
             {"action", "recommened.link"}, {"title", "https://short.example.org/x1"},
             {"description", "1 Fixture Street, Fixture City"}, {"href", "https://short.example.org/x1"}, {"thumb", ""},
             {"params", params({{"mediaTitle", "Fixture Place · Hotel"}, {"src", "www.example.org"}})}}), false);
-        QCOMPARE(shared.messageType, QString("link"));
+        QCOMPARE(shared.messageType(), QString("link"));
         QCOMPARE(shared.text, QString("https://short.example.org/x1"));
-        QCOMPARE(shared.extra.value("linkTitle").toString(), QString("Fixture Place · Hotel"));
-        QCOMPARE(shared.extra.value("desc").toString(), QString("1 Fixture Street, Fixture City"));
-        QCOMPARE(shared.extra.value("domain").toString(), QString("www.example.org"));
+        QCOMPARE(shared.extra().value("linkTitle").toString(), QString("Fixture Place · Hotel"));
+        QCOMPARE(shared.extra().value("desc").toString(), QString("1 Fixture Street, Fixture City"));
+        QCOMPARE(shared.extra().value("domain").toString(), QString("www.example.org"));
 
         auto call = client.toMessageItemForTesting(base("chat.recommended", QJsonObject{
             {"action", "recommened.calltime"}, {"title", "sendBubbleMessage"}, {"description", ""}, {"href", ""},
             {"thumb", ""}, {"params", params({{"calltype", 1}, {"duration", 125}, {"isCaller", 1}})}}), false);
-        QCOMPARE(call.messageType, QString("call"));
-        QVERIFY(call.extra.value("video").toBool());
-        QVERIFY(call.extra.value("outgoing").toBool());
-        QVERIFY(!call.extra.value("missed").toBool());
-        QCOMPARE(call.extra.value("seconds").toInt(), 125);
+        QCOMPARE(call.messageType(), QString("call"));
+        QVERIFY(call.extra().value("video").toBool());
+        QVERIFY(call.extra().value("outgoing").toBool());
+        QVERIFY(!call.extra().value("missed").toBool());
+        QCOMPARE(call.extra().value("seconds").toInt(), 125);
         QVERIFY(!call.text.contains("sendBubbleMessage"));
         auto missed = client.toMessageItemForTesting(base("chat.recommended", QJsonObject{
             {"action", "recommened.misscall"}, {"title", "Missed call"}, {"description", ""}, {"href", ""},
             {"thumb", ""}, {"params", params({{"calltype", 0}, {"duration", 0}, {"isCaller", 0}, {"reason", 2}})}}), false);
-        QCOMPARE(missed.messageType, QString("call"));
-        QVERIFY(missed.extra.value("missed").toBool());
-        QVERIFY(!missed.extra.value("video").toBool());
+        QCOMPARE(missed.messageType(), QString("call"));
+        QVERIFY(missed.extra().value("missed").toBool());
+        QVERIFY(!missed.extra().value("video").toBool());
 
         auto calling = client.toMessageItemForTesting(base("chat.recommended", QJsonObject{
             {"action", "recommened.calling"}, {"title", "Cuộc gọi đi"}, {"description", "Cuộc gọi đi"}, {"href", ""},
             {"thumb", ""}, {"duration", 14}, {"params", "{}"}}), false);
-        QCOMPARE(calling.messageType, QString("call"));
-        QVERIFY(calling.extra.value("outgoing").toBool());
-        QVERIFY(!calling.extra.value("missed").toBool());
-        QCOMPARE(calling.extra.value("seconds").toInt(), 14);
+        QCOMPARE(calling.messageType(), QString("call"));
+        QVERIFY(calling.extra().value("outgoing").toBool());
+        QVERIFY(!calling.extra().value("missed").toBool());
+        QCOMPARE(calling.extra().value("seconds").toInt(), 14);
 
         auto receiveCall = client.toMessageItemForTesting(base("chat.recommended", QJsonObject{
             {"action", "recommened.receivecall"}, {"title", "Cuộc gọi đến"}, {"description", "Cuộc gọi đến"}, {"href", ""},
             {"thumb", ""}, {"params", "{\"isEnableCallback\":1}"}}), false);
-        QCOMPARE(receiveCall.messageType, QString("call"));
-        QVERIFY(!receiveCall.extra.value("outgoing").toBool());
-        QVERIFY(!receiveCall.extra.value("missed").toBool());
+        QCOMPARE(receiveCall.messageType(), QString("call"));
+        QVERIFY(!receiveCall.extra().value("outgoing").toBool());
+        QVERIFY(!receiveCall.extra().value("missed").toBool());
 
         auto voice = client.toMessageItemForTesting(base("chat.voice", QJsonObject{
             {"action", ""}, {"title", ""}, {"description", ""}, {"href", "https://example.org/v.aac"}, {"thumb", ""},
             {"params", params({{"duration", 12672}, {"fileSize", 1000}, {"m4a", ""}})}}), false);
-        QCOMPARE(voice.messageType, QString("voice"));
-        QCOMPARE(voice.href, QString("https://example.org/v.aac"));
-        QCOMPARE(voice.extra.value("durationMs").toLongLong(), 12672);
+        QCOMPARE(voice.messageType(), QString("voice"));
+        QCOMPARE(voice.href(), QString("https://example.org/v.aac"));
+        QCOMPARE(voice.extra().value("durationMs").toLongLong(), 12672);
 
         auto phoneVoice = client.toMessageItemForTesting(base("chat.voice", QJsonObject{
             {"action", ""}, {"title", ""}, {"description", ""}, {"href", "https://example.org/v.amr"}, {"thumb", ""},
             {"params", params({{"duration", 3000}, {"m4a", "https://example.org/v.aac"}})}}), false);
-        QCOMPARE(phoneVoice.href, QString("https://example.org/v.aac"));
+        QCOMPARE(phoneVoice.href(), QString("https://example.org/v.aac"));
 
         Zalos::Core::Network::ZaloSession* voiceSession = client.apiClient()->session();
         voiceSession->handleControlsForTesting(QJsonArray{QJsonObject{{"content", QJsonObject{
@@ -1660,24 +1660,24 @@ Window {
                                                               {"params", params({{"pollId", 4242}})}});
         pollMsg["idTo"] = "g-fixture";
         auto poll = client.toMessageItemForTesting(pollMsg, true);
-        QCOMPARE(poll.messageType, QString("poll"));
-        QCOMPARE(poll.pollData.value("poll_id").toLongLong(), 4242);
+        QCOMPARE(poll.messageType(), QString("poll"));
+        QCOMPARE(poll.pollData().value("poll_id").toLongLong(), 4242);
         pollMsg["content"] = QJsonObject{{"action", "vote"}, {"params", params({{"pollId", 4242}})}};
         const auto pollEvent = client.toMessageItemForTesting(pollMsg, true);
-        QCOMPARE(pollEvent.messageType, QString("poll"));
-        QCOMPARE(pollEvent.extra.value("pollEvent").toString(), QString("vote"));
+        QCOMPARE(pollEvent.messageType(), QString("poll"));
+        QCOMPARE(pollEvent.extra().value("pollEvent").toString(), QString("vote"));
 
         QJsonObject mentionMsg = base("webchat", QString("@Fixture hi"));
         mentionMsg["idTo"] = "g-fixture";
         mentionMsg["mentions"] = QJsonArray{QJsonObject{{"uid", "u-peer2"}, {"pos", 0}, {"len", 8}, {"type", 0}}};
         auto mention = client.toMessageItemForTesting(mentionMsg, true);
-        QCOMPARE(mention.mentions.size(), 1);
-        const QString html = MessageModel::linkify(mention.text, mention.mentions);
+        QCOMPARE(mention.mentions().size(), 1);
+        const QString html = MessageModel::linkify(mention.text, mention.mentions());
         QVERIFY(html.contains("zalos-mention:u-peer2"));
         QVERIFY(html.contains("@Fixture"));
         QVERIFY(html.endsWith(" hi"));
         mentionMsg["mentions"] = QJsonArray{QJsonObject{{"uid", "u-x"}, {"pos", 5}, {"len", 99}}};
-        QCOMPARE(client.toMessageItemForTesting(mentionMsg, true).mentions.size(), 0);
+        QCOMPARE(client.toMessageItemForTesting(mentionMsg, true).mentions().size(), 0);
 
         QSignalSpy rosterSpy(&client, &ZaloClient::groupMembersChanged);
         client.applyGroupInfoForTesting(QJsonObject{{"g-fixture", QJsonObject{
@@ -2034,8 +2034,8 @@ Window {
         for (int i = 1; i <= 2; ++i) {
             MessageItem file;
             file.id = QStringLiteral("l-%1").arg(i);
-            file.messageType = QStringLiteral("file");
-            file.href = QStringLiteral("https://example.org/local-%1").arg(i);
+            file.setMessageType(MessageType::File);
+            file.setHref(QStringLiteral("https://example.org/local-%1").arg(i));
             file.ts = 1700000000000LL + i * 2000;
             local.append(file);
         }
@@ -2071,10 +2071,10 @@ Window {
         const auto add = [&items](const char* id, const char* type, const QString& text, const char* href, const char* media) {
             MessageItem item;
             item.id = QString::fromLatin1(id);
-            item.messageType = QString::fromLatin1(type);
+            item.setMessageType(QString::fromLatin1(type));
             item.text = text;
-            item.href = QString::fromLatin1(href);
-            item.mediaUrl = QString::fromLatin1(media);
+            item.setHref(QString::fromLatin1(href));
+            item.setMediaUrl(QString::fromLatin1(media));
             item.senderId = QStringLiteral("u-me");
             item.isMine = true;
             item.ts = 1700000000000LL + items.size() * 1000;
@@ -2085,14 +2085,14 @@ Window {
         add("k3", "image", QString(), "", "");
         add("k4", "location", QStringLiteral("Fixture Place"), "https://example.org/map", "");
         add("k5", "bankcard", QString(), "", "");
-        items.last().extra.insert(QStringLiteral("binBank"), 970400);
+        items.last().insertExtra(QStringLiteral("binBank"), 970400);
         add("k6", "voice", QString(), "https://example.org/a.m4a", "");
         add("k7", "voice", QStringLiteral("Fixture Silent"), "", "");
         add("k8", "link", QString(), "https://example.org/page", "");
         add("k9", "text", QStringLiteral("(http://example.org/y)"), "", "");
         add("k10", "text", QStringLiteral("no address here"), "", "");
         add("k11", "file", QStringLiteral("report.pdf"), "https://example.org/report", "");
-        items.last().fileSize = 70;
+        items.last().setFileSize(70);
         client.messageModel()->mergeMessages(cloud, items);
 
         const auto* shared = client.sharedMedia();
@@ -2190,10 +2190,10 @@ Window {
 
     void testSharedItemsAndPollDetail() {
         MessageModel model;
-        MessageItem photo; photo.id = "1"; photo.messageType = "image"; photo.mediaUrl = "https://example.org/p.jpg"; photo.ts = 1;
-        MessageItem file; file.id = "2"; file.messageType = "file"; file.text = "a.pdf"; file.href = "https://example.org/a.pdf"; file.ts = 2;
+        MessageItem photo; photo.id = "1"; photo.setMessageType(MessageType::Image); photo.setMediaUrl("https://example.org/p.jpg"); photo.ts = 1;
+        MessageItem file; file.id = "2"; file.setMessageType(MessageType::File); file.text = "a.pdf"; file.setHref("https://example.org/a.pdf"); file.ts = 2;
         MessageItem text; text.id = "3"; text.text = "see https://example.org/x."; text.ts = 3;
-        MessageItem poll; poll.id = "4"; poll.messageType = "poll"; poll.pollData = {{"poll_id", 7}}; poll.ts = 4;
+        MessageItem poll; poll.id = "4"; poll.setMessageType(MessageType::Poll); poll.setPollData({{"poll_id", 7}}); poll.ts = 4;
         model.mergeMessages("c", {photo, file, text, poll});
         model.loadConversation("c");
         model.setPollData(7, {{"poll_id", 7}, {"question", "Fixture?"}, {"loaded", true}, {"num_vote", 2}});
@@ -2242,7 +2242,7 @@ Window {
             }}
         };
         const auto item1 = client.toMessageItemForTesting(actionListMsg, false);
-        QCOMPARE(item1.messageType, QStringLiteral("system"));
+        QCOMPARE(item1.messageType(), QStringLiteral("system"));
         QCOMPARE(item1.text, QString::fromUtf8("Bạn vừa kết bạn với Andy Tran"));
 
         const QJsonObject webContentNoType9{
@@ -2262,7 +2262,7 @@ Window {
             }}
         };
         const auto item2 = client.toMessageItemForTesting(webContentNoType9, false);
-        QCOMPARE(item2.messageType, QStringLiteral("system"));
+        QCOMPARE(item2.messageType(), QStringLiteral("system"));
         QCOMPARE(item2.text, QString::fromUtf8("Bạn vừa kết bạn với Andy Tran"));
 
         const QJsonObject plainFriendMsg{
@@ -2274,7 +2274,7 @@ Window {
             {"content", QString::fromUtf8("Bạn vừa kết bạn với Andy Tran")}
         };
         const auto item3 = client.toMessageItemForTesting(plainFriendMsg, false);
-        QCOMPARE(item3.messageType, QStringLiteral("system"));
+        QCOMPARE(item3.messageType(), QStringLiteral("system"));
         QCOMPARE(item3.text, QString::fromUtf8("Bạn vừa kết bạn với Andy Tran"));
 
         ZaloOfflineStore store;
@@ -2284,7 +2284,7 @@ Window {
         Zalos::Core::Models::MessageItem stale;
         stale.id = QStringLiteral("m-fr-1");
         stale.senderId = QStringLiteral("u-andy");
-        stale.messageType = QStringLiteral("text");
+        stale.setMessageType(MessageType::Text);
         stale.text = QString::fromUtf8("Bạn vừa kết bạn với Andy Tran");
         stale.ts = 1700000001000LL;
         QVERIFY(store.saveMessage(QStringLiteral("u-andy"), stale, actionListMsg));
@@ -2302,7 +2302,7 @@ Window {
         QVERIFY(touched.contains(QStringLiteral("u-andy")));
         const auto reloaded = store.loadMessages(QStringLiteral("u-andy"), nullptr, 10);
         QCOMPARE(reloaded.size(), 1);
-        QCOMPARE(reloaded.first().messageType, QStringLiteral("system"));
+        QCOMPARE(reloaded.first().messageType(), QStringLiteral("system"));
     }
 
     void testPhotoShareNoUrlLeak() {
@@ -2335,7 +2335,7 @@ Window {
         const QJsonObject wire = Zalos::Core::Offline::PcBackup::toWire(pcRec);
         QCOMPARE(wire.value(QStringLiteral("msgType")).toString(), QStringLiteral("chat.photo"));
         const auto storedItem = client.toMessageItemForTesting(wire, false);
-        QCOMPARE(storedItem.messageType, QStringLiteral("image"));
+        QCOMPARE(storedItem.messageType(), QStringLiteral("image"));
         QCOMPARE(storedItem.text, QString());
 
         const QJsonObject rawPhoto{
@@ -2352,7 +2352,7 @@ Window {
             }}
         };
         const auto parsedPhoto = client.toMessageItemForTesting(rawPhoto, false);
-        QCOMPARE(parsedPhoto.messageType, QStringLiteral("image"));
+        QCOMPARE(parsedPhoto.messageType(), QStringLiteral("image"));
         QCOMPARE(parsedPhoto.text, QString());
 
         using Zalos::Core::Models::MessageItem;
@@ -2361,9 +2361,9 @@ Window {
         MessageItem polluted1;
         polluted1.id = QStringLiteral("p-1");
         polluted1.senderId = QStringLiteral("u-peer");
-        polluted1.messageType = QStringLiteral("image");
-        polluted1.mediaUrl = cdnUrl;
-        polluted1.href = cdnUrl;
+        polluted1.setMessageType(MessageType::Image);
+        polluted1.setMediaUrl(cdnUrl);
+        polluted1.setHref(cdnUrl);
         polluted1.text = cdnUrl;
         polluted1.ts = 1700000007000LL;
         MessageItem polluted2 = polluted1;
@@ -2377,8 +2377,8 @@ Window {
         QCOMPARE(model.data(model.index(0), MessageModel::MediaRunRole).toList().size(), 2);
 
         client.selectConversation(QStringLiteral("u-peer"), QStringLiteral("Peer"), QString());
-        polluted1.mediaUrl = QStringLiteral("http://127.0.0.1:9/photo.jpg");
-        polluted1.href = polluted1.mediaUrl;
+        polluted1.setMediaUrl(QStringLiteral("http://127.0.0.1:9/photo.jpg"));
+        polluted1.setHref(polluted1.mediaUrl());
         client.messageModel()->mergeMessages(QStringLiteral("u-peer"), {polluted1});
         QSignalSpy fwdSpy(&client, &ZaloClient::forwardResult);
         client.forwardMessage(QStringLiteral("u-target"), QStringLiteral("p-1"));
@@ -2422,7 +2422,7 @@ Window {
             }}
         };
         const auto parsedPhonePhoto = client.toMessageItemForTesting(phonePhoto, false);
-        QCOMPARE(parsedPhonePhoto.messageType, QStringLiteral("image"));
+        QCOMPARE(parsedPhonePhoto.messageType(), QStringLiteral("image"));
         QCOMPARE(parsedPhonePhoto.text, QString());
 
         MessageItem phoneCached = parsedPhonePhoto;
@@ -2446,8 +2446,8 @@ Window {
             }}
         };
         const auto parsedQuote = client.toMessageItemForTesting(quotedPhonePhoto, false);
-        QVERIFY(!parsedQuote.quoteText.contains(QStringLiteral("/storage/emulated")));
-        QVERIFY(parsedQuote.quoteText == QStringLiteral("[Hình ảnh]") || parsedQuote.quoteText == QStringLiteral("[Photo]"));
+        QVERIFY(!parsedQuote.quoteText().contains(QStringLiteral("/storage/emulated")));
+        QVERIFY(parsedQuote.quoteText() == QStringLiteral("[Hình ảnh]") || parsedQuote.quoteText() == QStringLiteral("[Photo]"));
     }
 
     void testForwardAlbumMenuRow() {
@@ -2464,11 +2464,11 @@ Window {
             Zalos::Core::Models::MessageItem photo;
             photo.id = QStringLiteral("99%1").arg(i);
             photo.senderId = QStringLiteral("u-fwd-menu");
-            photo.messageType = QStringLiteral("image");
-            photo.mediaUrl = QStringLiteral("http://127.0.0.1:9/fixture-album-%1.png").arg(i);
-            photo.href = photo.mediaUrl;
+            photo.setMessageType(MessageType::Image);
+            photo.setMediaUrl(QStringLiteral("http://127.0.0.1:9/fixture-album-%1.png").arg(i));
+            photo.setHref(photo.mediaUrl());
             photo.ts = 1700000000000LL + (i < 3 ? i * 1000 : 3600000);
-            if (i < 3) photo.extra.insert(QStringLiteral("groupLayoutId"), QStringLiteral("L-menu"));
+            if (i < 3) photo.insertExtra(QStringLiteral("groupLayoutId"), QStringLiteral("L-menu"));
             photos.append(photo);
         }
         client.messageModel()->mergeMessages(QStringLiteral("u-fwd-menu"), photos);
@@ -2526,11 +2526,11 @@ Window {
             m.cliMsgId = m.id;
             m.ts = QDateTime::currentMSecsSinceEpoch() - 6000000 + items.size() * 400000;
             m.timeStr = QStringLiteral("10:00");
-            m.messageType = type;
+            m.setMessageType(type);
             m.text = QStringLiteral("Fixture line");
             m.isMine = mine;
             m.senderId = mine ? QStringLiteral("u-me") : QStringLiteral("u-pick");
-            m.status = mine ? QStringLiteral("sent") : QString();
+            m.setStatus(mine ? MessageStatus::Sent : MessageStatus::None);
             items.append(m);
             return items.last();
         };
@@ -2601,7 +2601,7 @@ Window {
             m.id = QString::number(66000 + items.size());
             m.cliMsgId = m.id;
             m.ts = 1700000000000 + items.size() * 1000;
-            m.messageType = type;
+            m.setMessageType(type);
             m.senderId = QStringLiteral("u-range");
             m.text = type == QLatin1String("text") ? QStringLiteral("Fixture") : QString();
             items.append(m);
@@ -2610,8 +2610,8 @@ Window {
         add(QStringLiteral("text"));
         for (int i = 0; i < 3; ++i) {
             MessageItem& photo = add(QStringLiteral("image"));
-            photo.mediaUrl = QStringLiteral("https://example.invalid/%1.jpg").arg(i);
-            photo.extra.insert(QStringLiteral("groupLayoutId"), QStringLiteral("L1"));
+            photo.setMediaUrl(QStringLiteral("https://example.invalid/%1.jpg").arg(i));
+            photo.insertExtra(QStringLiteral("groupLayoutId"), QStringLiteral("L1"));
         }
         for (int i = 0; i < 150; ++i) add(QStringLiteral("text"));
         client.messageModel()->mergeMessages(QStringLiteral("u-range"), items);
@@ -2729,23 +2729,23 @@ Window {
             m.isMine = mine;
             m.senderId = mine ? QStringLiteral("u-me") : QStringLiteral("u-peer");
             m.senderName = mine ? QString() : QStringLiteral("Người mẫu");
-            m.status = mine ? QStringLiteral("sent") : QString();
+            m.setStatus(mine ? MessageStatus::Sent : MessageStatus::None);
             items.append(m);
             return items.last();
         };
         add(QStringLiteral("Dòng chữ mẫu"), false);
         MessageItem& quoted = add(QStringLiteral("Trả lời"), false);
-        quoted.quoteMsgId = QStringLiteral("78000");
-        quoted.quoteSender = QStringLiteral("Người mẫu");
-        quoted.quoteText = QStringLiteral("Dòng chữ mẫu");
+        quoted.setQuoteMsgId(QStringLiteral("78000"));
+        quoted.setQuoteSender(QStringLiteral("Người mẫu"));
+        quoted.setQuoteText(QStringLiteral("Dòng chữ mẫu"));
         add(QStringLiteral("https://example.invalid/duong-dan"), false);
         MessageItem& recalled = add(QStringLiteral("Đã gỡ"), true);
         recalled.isRecalled = true;
-        recalled.extra.insert(QStringLiteral("recall"), QStringLiteral("undo"));
+        recalled.insertExtra(QStringLiteral("recall"), QStringLiteral("undo"));
         add(QStringLiteral("Tin của tôi"), true);
         MessageItem& photo = add(QStringLiteral("Chú thích mẫu"), false);
-        photo.messageType = QStringLiteral("image");
-        photo.mediaUrl = QStringLiteral("https://example.invalid/anh.jpg");
+        photo.setMessageType(MessageType::Image);
+        photo.setMediaUrl(QStringLiteral("https://example.invalid/anh.jpg"));
         client.messageModel()->mergeMessages(QStringLiteral("g-mouse"), items);
         ConversationItem group;
         group.id = QStringLiteral("g-mouse");
@@ -2935,7 +2935,7 @@ Window {
                 m.isMine = mine;
                 m.senderId = mine ? QStringLiteral("u-me") : QStringLiteral("u-1");
                 m.senderName = mine ? QString() : QStringLiteral("Người mẫu");
-                m.status = mine ? QStringLiteral("sent") : QString();
+                m.setStatus(mine ? MessageStatus::Sent : MessageStatus::None);
                 items.append(m);
                 return items.last();
             };
@@ -2949,34 +2949,34 @@ Window {
             add(QStringLiteral("😀"), false);
             add(QStringLiteral("😀👍"), true);
             MessageItem& bold = add(QStringLiteral("Chữ đậm và chữ đỏ trong cùng một tin"), true);
-            bold.extra.insert(QStringLiteral("styles"), QVariantList{QVariantMap{{"start", 0}, {"len", 7}, {"st", "b"}},
+            bold.insertExtra(QStringLiteral("styles"), QVariantList{QVariantMap{{"start", 0}, {"len", 7}, {"st", "b"}},
                                                                     QVariantMap{{"start", 11}, {"len", 6}, {"st", "c_db342e,i"}}});
             MessageItem& quoted = add(QStringLiteral("Trả lời"), false);
-            quoted.quoteMsgId = conv + QStringLiteral("100");
-            quoted.quoteSender = QStringLiteral("Người mẫu");
-            quoted.quoteText = QStringLiteral("Chào");
+            quoted.setQuoteMsgId(conv + QStringLiteral("100"));
+            quoted.setQuoteSender(QStringLiteral("Người mẫu"));
+            quoted.setQuoteText(QStringLiteral("Chào"));
             MessageItem& longQuote = add(longText, true);
-            longQuote.quoteMsgId = conv + QStringLiteral("101");
-            longQuote.quoteSender = QStringLiteral("Người mẫu có một cái tên rất dài");
-            longQuote.quoteText = longText + longText;
+            longQuote.setQuoteMsgId(conv + QStringLiteral("101"));
+            longQuote.setQuoteSender(QStringLiteral("Người mẫu có một cái tên rất dài"));
+            longQuote.setQuoteText(longText + longText);
             MessageItem& lines = add(QStringLiteral("Trích nhiều dòng"), true);
-            lines.quoteMsgId = conv + QStringLiteral("102");
-            lines.quoteSender = QStringLiteral("Bạn");
-            lines.quoteText = QStringLiteral("một\nhai\nba");
+            lines.setQuoteMsgId(conv + QStringLiteral("102"));
+            lines.setQuoteSender(QStringLiteral("Bạn"));
+            lines.setQuoteText(QStringLiteral("một\nhai\nba"));
             MessageItem& recalled = add(QStringLiteral("Đã gỡ"), false);
             recalled.isRecalled = true;
-            recalled.extra.insert(QStringLiteral("recall"), QStringLiteral("undo"));
+            recalled.insertExtra(QStringLiteral("recall"), QStringLiteral("undo"));
             MessageItem& liked = add(QStringLiteral("Được thả tim"), false);
             liked.reaction = QStringLiteral("❤ 2");
             MessageItem& likedMine = add(QStringLiteral("Tôi cũng được thả tim"), true);
             likedMine.reaction = QStringLiteral("👍 1");
-            add(QStringLiteral("Tin bị lỗi"), true).status = QStringLiteral("failed");
+            add(QStringLiteral("Tin bị lỗi"), true).setStatus(MessageStatus::Failed);
             MessageItem& last = add(QStringLiteral("Tin cuối"), true);
-            last.status = QStringLiteral("seen");
+            last.setStatus(MessageStatus::Seen);
             if (group) {
                 for (int i = 0; i < 7; ++i) {
-                    items[items.size() - 3].seenUids.append(QStringLiteral("u-%1").arg(i + 1));
-                    last.seenUids.append(QStringLiteral("u-%1").arg(i + 1));
+                    items[items.size() - 3].mutableSeenUids().append(QStringLiteral("u-%1").arg(i + 1));
+                    last.mutableSeenUids().append(QStringLiteral("u-%1").arg(i + 1));
                 }
             }
             client.messageModel()->mergeMessages(conv, items);
@@ -3006,66 +3006,66 @@ Window {
             m.cliMsgId = m.id;
             m.ts = 1760000000000 + bodies.size() * 400000 + (bodies.size() / 9) * 90000000LL;
             m.timeStr = QStringLiteral("11:%1").arg(10 + bodies.size());
-            m.messageType = type;
+            m.setMessageType(type);
             m.text = text;
             m.isMine = mine;
             m.senderId = mine ? QStringLiteral("u-me") : QStringLiteral("u-1");
             m.senderName = mine ? QString() : QStringLiteral("Người mẫu");
-            m.status = mine ? QStringLiteral("sent") : QString();
+            m.setStatus(mine ? MessageStatus::Sent : MessageStatus::None);
             bodies.append(m);
             return bodies.last();
         };
         const auto sized = [&](MessageItem& item, bool portrait) {
-            item.mediaUrl = portrait ? tall : wide;
-            item.extra.insert(QStringLiteral("mediaW"), portrait ? 300 : 640);
-            item.extra.insert(QStringLiteral("mediaH"), portrait ? 500 : 360);
+            item.setMediaUrl(portrait ? tall : wide);
+            item.insertExtra(QStringLiteral("mediaW"), portrait ? 300 : 640);
+            item.insertExtra(QStringLiteral("mediaH"), portrait ? 500 : 360);
         };
         for (const bool mine : {false, true}) {
             sized(body(QStringLiteral("image"), QString(), mine), false);
             sized(body(QStringLiteral("image"), QStringLiteral("Chú thích ngắn"), mine), true);
             MessageItem& captioned = body(QStringLiteral("image"), longText, mine);
             sized(captioned, false);
-            captioned.quoteMsgId = QStringLiteral("5000");
-            captioned.quoteSender = QStringLiteral("Người mẫu");
-            captioned.quoteText = longText;
+            captioned.setQuoteMsgId(QStringLiteral("5000"));
+            captioned.setQuoteSender(QStringLiteral("Người mẫu"));
+            captioned.setQuoteText(longText);
             captioned.reaction = QStringLiteral("❤ 2");
-            body(QStringLiteral("sticker"), QString(), mine).mediaUrl = tall;
+            body(QStringLiteral("sticker"), QString(), mine).setMediaUrl(tall);
             for (int i = 0; i < 3; ++i) {
                 MessageItem& tile = body(QStringLiteral("image"), QString(), mine);
                 sized(tile, i == 1);
                 tile.ts = bodies.at(bodies.size() - 1 - i).ts + i * 1000;
-                tile.extra.insert(QStringLiteral("groupLayoutId"), mine ? QStringLiteral("L1") : QStringLiteral("L2"));
+                tile.insertExtra(QStringLiteral("groupLayoutId"), mine ? QStringLiteral("L1") : QStringLiteral("L2"));
             }
             MessageItem& file = body(QStringLiteral("file"), QStringLiteral("Bao-cao-mau.pdf"), mine);
-            file.href = QStringLiteral("https://example.invalid/Bao-cao-mau.pdf");
-            file.fileSize = 123456;
+            file.setHref(QStringLiteral("https://example.invalid/Bao-cao-mau.pdf"));
+            file.setFileSize(123456);
             MessageItem& gone = body(QStringLiteral("file"), QStringLiteral("Da-go.pdf"), mine);
             gone.isRecalled = true;
-            gone.extra.insert(QStringLiteral("recall"), QStringLiteral("undo"));
+            gone.insertExtra(QStringLiteral("recall"), QStringLiteral("undo"));
             MessageItem& link = body(QStringLiteral("link"), QStringLiteral("Trang mẫu có tên dài"), mine);
-            link.href = QStringLiteral("https://example.invalid/trang");
-            link.extra.insert(QStringLiteral("desc"), longText);
+            link.setHref(QStringLiteral("https://example.invalid/trang"));
+            link.insertExtra(QStringLiteral("desc"), longText);
             MessageItem& voice = body(QStringLiteral("voice"), QStringLiteral("Tin nhắn thoại"), mine);
-            voice.href = QStringLiteral("https://example.invalid/a.m4a");
+            voice.setHref(QStringLiteral("https://example.invalid/a.m4a"));
             MessageItem& call = body(QStringLiteral("call"), QStringLiteral("Cuộc gọi thoại"), mine);
-            call.extra.insert(QStringLiteral("duration"), QStringLiteral("01:20"));
-            body(QStringLiteral("card"), QStringLiteral("Người trong danh thiếp"), mine).extra.insert(QStringLiteral("phone"), QStringLiteral("0900000000"));
+            call.insertExtra(QStringLiteral("duration"), QStringLiteral("01:20"));
+            body(QStringLiteral("card"), QStringLiteral("Người trong danh thiếp"), mine).insertExtra(QStringLiteral("phone"), QStringLiteral("0900000000"));
             MessageItem& bank = body(QStringLiteral("bankcard"), QStringLiteral("ACB · 19176667"), mine);
-            bank.extra = {{"accountNumber", "19176667"}, {"bankName", "ACB"}, {"binBank", 970416}, {"accountHolder", "FIXTURE HOLDER"}};
+            bank.setExtra({{"accountNumber", "19176667"}, {"bankName", "ACB"}, {"binBank", 970416}, {"accountHolder", "FIXTURE HOLDER"}});
             MessageItem& place = body(QStringLiteral("location"), QStringLiteral("Địa điểm mẫu"), mine);
-            place.extra = {{"lat", 10.5}, {"lng", 106.5}};
-            place.quoteMsgId = QStringLiteral("5000");
-            place.quoteSender = QStringLiteral("Người mẫu");
-            place.quoteText = QStringLiteral("Ở đâu");
-            body(QStringLiteral("text"), QStringLiteral("Ừ"), mine).extra.insert(QStringLiteral("urgency"), 1);
-            body(QStringLiteral("text"), longText, mine).extra.insert(QStringLiteral("urgency"), 2);
-            body(QStringLiteral("text"), QStringLiteral("Được chia sẻ"), mine).extra =
-                {{"sharedMsgId", "5000"}, {"sharedConvId", "u-1"}, {"sharedConvName", "Nhóm mẫu"}, {"sharedName", "Người mẫu"}};
+            place.setExtra({{"lat", 10.5}, {"lng", 106.5}});
+            place.setQuoteMsgId(QStringLiteral("5000"));
+            place.setQuoteSender(QStringLiteral("Người mẫu"));
+            place.setQuoteText(QStringLiteral("Ở đâu"));
+            body(QStringLiteral("text"), QStringLiteral("Ừ"), mine).insertExtra(QStringLiteral("urgency"), 1);
+            body(QStringLiteral("text"), longText, mine).insertExtra(QStringLiteral("urgency"), 2);
+            body(QStringLiteral("text"), QStringLiteral("Được chia sẻ"), mine).setExtra(
+                {{"sharedMsgId", "5000"}, {"sharedConvId", "u-1"}, {"sharedConvName", "Nhóm mẫu"}, {"sharedName", "Người mẫu"}});
             body(QStringLiteral("system"), QStringLiteral("Người mẫu đã đổi tên nhóm"), false);
-            body(QStringLiteral("ecard"), QStringLiteral("Chúc mừng sinh nhật"), false).extra.insert(QStringLiteral("desc"), QStringLiteral("Lời chúc mẫu"));
+            body(QStringLiteral("ecard"), QStringLiteral("Chúc mừng sinh nhật"), false).insertExtra(QStringLiteral("desc"), QStringLiteral("Lời chúc mẫu"));
             MessageItem& poll = body(QStringLiteral("poll"), QStringLiteral("Đi đâu?"), mine);
-            poll.pollData = {{"poll_id", 77 + int(mine)}, {"question", "Đi đâu?"},
-                             {"options", QVariantList{QVariantMap{{"content", "Biển"}, {"option_id", 1}}, QVariantMap{{"content", "Núi"}, {"option_id", 2}}}}};
+            poll.setPollData({{"poll_id", 77 + int(mine)}, {"question", "Đi đâu?"},
+                             {"options", QVariantList{QVariantMap{{"content", "Biển"}, {"option_id", 1}}, QVariantMap{{"content", "Núi"}, {"option_id", 2}}}}});
         }
         body(QStringLiteral("text"), longText.repeated(62), false);
         body(QStringLiteral("text"), QStringLiteral("Tin mới một"), false);

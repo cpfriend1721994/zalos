@@ -2419,19 +2419,19 @@ Window {
         const QString u2 = QUrl::fromLocalFile(p2).toString();
         MessageItem m1;
         m1.id = QStringLiteral("m-img-1");
-        m1.messageType = QStringLiteral("image");
+        m1.setMessageType(MessageType::Image);
         m1.senderId = conv.id;
         m1.senderName = conv.name;
-        m1.mediaUrl = u1;
-        m1.href = u1;
+        m1.setMediaUrl(u1);
+        m1.setHref(u1);
         m1.ts = 1700000000000LL;
         MessageItem m2;
         m2.id = QStringLiteral("m-img-2");
-        m2.messageType = QStringLiteral("image");
+        m2.setMessageType(MessageType::Image);
         m2.senderId = conv.id;
         m2.senderName = conv.name;
-        m2.mediaUrl = u2;
-        m2.href = u2;
+        m2.setMediaUrl(u2);
+        m2.setHref(u2);
         m2.ts = 1700001000000LL;
         client.messageModel()->mergeMessages(conv.id, {m1, m2});
 
@@ -2563,8 +2563,8 @@ Window {
         MessageItem video;
         video.id = QStringLiteral("m-video-without-thumb");
         video.senderId = conv.id;
-        video.messageType = QStringLiteral("video");
-        video.href = QUrl::fromLocalFile(dir.filePath(QStringLiteral("fixture.mp4"))).toString();
+        video.setMessageType(MessageType::Video);
+        video.setHref(QUrl::fromLocalFile(dir.filePath(QStringLiteral("fixture.mp4"))).toString());
         video.ts = 1700003000000LL;
         client.messageModel()->mergeMessages(conv.id, {video});
         QTRY_COMPARE_WITH_TIMEOUT(findItems(QStringLiteral("mediaClickArea")).size(), 3, 3000);
@@ -2574,17 +2574,17 @@ Window {
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, videoCenter);
         QTRY_VERIFY_WITH_TIMEOUT(!findItems(QStringLiteral("imageViewerRoot")).isEmpty(), 2000);
         auto* videoViewer = findItems(QStringLiteral("imageViewerRoot")).first();
-        QCOMPARE(videoViewer->property("currentUrl").toString(), video.href);
+        QCOMPARE(videoViewer->property("currentUrl").toString(), video.href());
         QVERIFY(videoViewer->property("isVideo").toBool());
         QVERIFY(rightClicksOpenNothing());
         roll(middle, 120, Qt::ControlModifier);
-        QCOMPARE(videoViewer->property("currentUrl").toString(), video.href);
+        QCOMPARE(videoViewer->property("currentUrl").toString(), video.href());
         QCOMPARE(videoViewer->property("zoom").toDouble(), 1.0);
         roll(middle, 120);
         QCOMPARE(videoViewer->property("currentUrl").toString(), u2);
         QVERIFY(!videoViewer->property("isVideo").toBool());
         roll(middle, -120);
-        QCOMPARE(videoViewer->property("currentUrl").toString(), video.href);
+        QCOMPARE(videoViewer->property("currentUrl").toString(), video.href());
 
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY_WITH_TIMEOUT(findItems(QStringLiteral("imageViewerRoot")).isEmpty(), 1000);

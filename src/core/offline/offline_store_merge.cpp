@@ -99,16 +99,15 @@ ZaloOfflineStore::ExportSummary ZaloOfflineStore::exportSummaryAt(const QString&
 void ZaloOfflineStore::keepArchivedAttachment(const Models::MessageItem& stored, Models::MessageItem* rebuilt,
                                               const ArchivedFn& archived) {
     if (!archived || !rebuilt) return;
-    auto keep = [&](const QString& storedUrl, QString* rebuiltUrl) {
-        if (storedUrl.isEmpty() || storedUrl == *rebuiltUrl) return false;
-        if (!archived(storedUrl) || (!rebuiltUrl->isEmpty() && archived(*rebuiltUrl))) return false;
-        *rebuiltUrl = storedUrl;
-        return true;
+    auto keep = [&](const QString& storedUrl, const QString& currentUrl) -> std::optional<QString> {
+        if (storedUrl.isEmpty() || storedUrl == currentUrl) return std::nullopt;
+        if (!archived(storedUrl) || (!currentUrl.isEmpty() && archived(currentUrl))) return std::nullopt;
+        return storedUrl;
     };
-    keep(stored.href, &rebuilt->href);
-    if (stored.fileSize > 0 && !stored.href.isEmpty() && rebuilt->href == stored.href && archived(stored.href))
-        rebuilt->fileSize = stored.fileSize;
-    keep(stored.mediaUrl, &rebuilt->mediaUrl);
+    if (const auto keptHref = keep(stored.href(), rebuilt->href())) rebuilt->setHref(*keptHref);
+    if (stored.fileSize() > 0 && !stored.href().isEmpty() && rebuilt->href() == stored.href() && archived(stored.href()))
+        rebuilt->setFileSize(stored.fileSize());
+    if (const auto keptMedia = keep(stored.mediaUrl(), rebuilt->mediaUrl())) rebuilt->setMediaUrl(*keptMedia);
 }
 
 bool ZaloOfflineStore::restoreAttachment(const AttachmentCandidate& candidate) {

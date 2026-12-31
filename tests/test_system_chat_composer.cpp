@@ -689,23 +689,23 @@ private slots:
         const MessageItem styled = client.toMessageItemForTesting(QJsonObject{
             {"msgId", "s1"}, {"uidFrom", "u-a"}, {"idTo", "u-me"}, {"msgType", "webchat"}, {"content", "Hi there"},
             {"ts", "1700000000000"}, {"params", R"({"styles":[{"start":0,"len":2,"st":"u"},{"start":5,"len":99,"st":"b"}]})"}}, false);
-        QCOMPARE(styled.extra.value("styles").toList().size(), 1);
+        QCOMPARE(styled.extra().value("styles").toList().size(), 1);
 
         const MessageItem gif = client.toMessageItemForTesting(QJsonObject{
             {"msgId", "g1"}, {"uidFrom", "u-a"}, {"idTo", "u-me"}, {"msgType", "chat.gif"}, {"ts", "1700000000000"},
             {"content", QJsonObject{{"thumb", "https://example.com/t.jpg"}, {"href", "https://example.com/a.gif"},
                                     {"params", "{\"width\":200,\"height\":200}"}}}}, false);
-        QCOMPARE(gif.mediaUrl, QString("https://example.com/t.jpg"));
-        QCOMPARE(gif.extra.value("animatedUrl").toString(), QString("https://example.com/a.gif"));
+        QCOMPARE(gif.mediaUrl(), QString("https://example.com/t.jpg"));
+        QCOMPARE(gif.extra().value("animatedUrl").toString(), QString("https://example.com/a.gif"));
         const MessageItem photo = client.toMessageItemForTesting(QJsonObject{
             {"msgId", "p1"}, {"uidFrom", "u-a"}, {"idTo", "u-me"}, {"msgType", "chat.photo"}, {"ts", "1700000000000"},
             {"content", QJsonObject{{"thumb", "https://example.com/t.jpg"}, {"href", "https://example.com/o.jpg"}}}}, false);
-        QVERIFY(!photo.extra.contains("animatedUrl"));
+        QVERIFY(!photo.extra().contains("animatedUrl"));
 
         MessageModel model;
         auto tile = [](const QString& id, const QString& type, qint64 ts, const QString& sender = "u-a") {
             MessageItem m;
-            m.id = id; m.messageType = type; m.ts = ts; m.senderId = sender; m.mediaUrl = "https://example.com/" + id;
+            m.id = id; m.setMessageType(type); m.ts = ts; m.senderId = sender; m.setMediaUrl("https://example.com/" + id);
             return m;
         };
         const qint64 t0 = QDateTime(QDate(2026, 10, 30), QTime(13, 41)).toMSecsSinceEpoch();
@@ -893,7 +893,7 @@ private slots:
             item.senderId = QStringLiteral("u-me");
             item.senderName = QStringLiteral("Fixture Me");
             item.text = QStringLiteral("Fixture forwarded line");
-            item.messageType = QStringLiteral("text");
+            item.setMessageType(MessageType::Text);
             item.ts = 1700000700000LL;
             item.isMine = true;
             return item;
@@ -978,7 +978,7 @@ private slots:
         client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
         MessageItem source;
         source.id = QStringLiteral("fwd-guard-1");
-        source.messageType = QStringLiteral("text");
+        source.setMessageType(MessageType::Text);
         source.senderId = QStringLiteral("u-peer");
         source.text = QStringLiteral("Fixture forward text");
         source.ts = 1700000000000LL;

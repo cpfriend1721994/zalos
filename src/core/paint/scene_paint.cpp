@@ -168,19 +168,19 @@ void addSlicedBox(QSGNode* parent, QQuickWindow* window, const QRectF& rect, con
     }
     if (corner <= 0.0) return;
     const QImage disc = boxImage(QSizeF(2.0 * corner, 2.0 * corner), style, dpr);
-    QSGTexture* texture = window->createTextureFromImage(
-        disc, QQuickWindow::CreateTextureOptions(QQuickWindow::TextureHasAlphaChannel) | QQuickWindow::TextureCanUseAtlas);
+    const std::shared_ptr<QSGTexture> texture = acquireTexture(window, disc);
     if (!texture) return;
     const QSizeF half = QSizeF(disc.size()) / 2.0;
     for (int i = 0; i < 4; ++i) {
         const bool right = i % 2 != 0;
         const bool bottom = i > 1;
         QSGImageNode* node = window->createImageNode();
-        node->setOwnsTexture(i == 0);
-        node->setTexture(texture);
+        node->setOwnsTexture(false);
+        node->setTexture(texture.get());
         node->setFiltering(QSGTexture::Linear);
         node->setSourceRect(QRectF(QPointF(right ? half.width() : 0.0, bottom ? half.height() : 0.0), half));
         node->setRect(QRectF(right ? rect.right() - corner : rect.x(), bottom ? rect.bottom() - corner : rect.y(), corner, corner));
+        if (i == 0) node->appendChildNode(new TextureRefNode(texture));
         parent->appendChildNode(node);
     }
 }
@@ -339,8 +339,12 @@ qsizetype liveTextureCountForTesting(QQuickWindow* window) {
     return std::count_if(textures.cbegin(), textures.cend(), [](const std::weak_ptr<QSGTexture>& entry) { return !entry.expired(); });
 }
 
+void clearWindowTexturesForTesting(QQuickWindow* window) {
+    forgetWindowTextures(window);
+}
+
 QSGImageNode* addImage(QSGNode* parent, QQuickWindow* window, const QImage& image, const QRectF& rect) {
-    if (!window || image.isNull() || rect.isEmpty()) return nullptr;
+    if (!parent || !window || image.isNull() || rect.isEmpty()) return nullptr;
     const std::shared_ptr<QSGTexture> texture = acquireTexture(window, image);
     if (!texture) return nullptr;
     QSGImageNode* node = window->createImageNode();
@@ -352,6 +356,27 @@ QSGImageNode* addImage(QSGNode* parent, QQuickWindow* window, const QImage& imag
     node->appendChildNode(new TextureRefNode(texture));
     parent->appendChildNode(node);
     return node;
+}
+
+bool addCachedTexture(QSGNode* parent, QQuickWindow* window, qint64 imageCacheKey, const QSize& imageSize, const QRectF& rect) {
+    if (!parent || !window || imageCacheKey == 0 || imageSize.isEmpty() || rect.isEmpty()) return false;
+    std::shared_ptr<QSGTexture> texture;
+    {
+        QMutexLocker lock(&textureMutex());
+        const auto it = windowTextureCaches().constFind(window);
+        if (it == windowTextureCaches().cend()) return false;
+        texture = it->byKey.value(imageCacheKey).lock();
+    }
+    if (!texture) return false;
+    QSGImageNode* node = window->createImageNode();
+    node->setOwnsTexture(false);
+    node->setTexture(texture.get());
+    node->setFiltering(QSGTexture::Linear);
+    node->setSourceRect(QRectF(QPointF(0.0, 0.0), QSizeF(imageSize)));
+    node->setRect(rect);
+    node->appendChildNode(new TextureRefNode(texture));
+    parent->appendChildNode(node);
+    return true;
 }
 
 QSGNode* addFill(QSGNode* parent, QQuickWindow* window, const QRectF& rect, const QColor& color) {

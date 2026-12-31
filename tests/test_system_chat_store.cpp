@@ -77,7 +77,7 @@ void seedFixtureMessages(ZaloOfflineStore& store, int count, const QJsonObject& 
         MessageItem m;
         m.id = QStringLiteral("bf-%1").arg(i);
         m.text = isSystem ? QStringLiteral("Fixture system note %1").arg(i) : QStringLiteral("Fixture resume %1").arg(i);
-        m.messageType = isSystem ? QStringLiteral("system") : QStringLiteral("text");
+        m.setMessageType(isSystem ? MessageType::System : MessageType::Text);
         m.senderName = QStringLiteral("Fixture");
         m.ts = 1000 + i;
         store.saveMessage(QStringLiteral("u-bf"), m, raw);
@@ -126,7 +126,7 @@ private slots:
                 MessageItem m;
                 m.id = id;
                 m.text = text;
-                m.messageType = "text";
+                m.setMessageType(MessageType::Text);
                 m.senderName = "Fixture";
                 m.ts = ts;
                 return m;
@@ -195,7 +195,7 @@ private slots:
             m.id = id;
             m.cliMsgId = QStringLiteral("9") + id;
             m.text = QStringLiteral("Fixture snapshot %1").arg(id);
-            m.messageType = QStringLiteral("text");
+            m.setMessageType(MessageType::Text);
             m.ts = id.toLongLong();
             return m;
         };
@@ -224,7 +224,7 @@ private slots:
         QVERIFY(store.ftsReady());
         MessageItem m;
         m.id = QStringLiteral("7201");
-        m.messageType = QStringLiteral("text");
+        m.setMessageType(MessageType::Text);
         m.ts = 1000;
         m.text = QStringLiteral("fixture before");
         QVERIFY(store.saveMessage(QStringLiteral("u-edit"), m));
@@ -251,7 +251,7 @@ private slots:
             MessageItem m;
             m.id = id;
             m.text = QStringLiteral("Fixture bound");
-            m.messageType = QStringLiteral("text");
+            m.setMessageType(MessageType::Text);
             m.ts = ts;
             return store.saveMessage(conv, m);
         };
@@ -287,7 +287,7 @@ private slots:
                 MessageItem m;
                 m.id = QString::number(100000 + i);
                 m.text = QStringLiteral("Chunk fixture %1").arg(i);
-                m.messageType = QStringLiteral("text");
+                m.setMessageType(MessageType::Text);
                 m.senderName = QStringLiteral("Fixture");
                 m.ts = 2000 + i;
                 store.saveMessage(QStringLiteral("u-chunk"), m);
@@ -342,7 +342,7 @@ private slots:
         MessageItem late;
         late.id = QStringLiteral("bf-26");
         late.text = QStringLiteral("Fixture resume late");
-        late.messageType = QStringLiteral("text");
+        late.setMessageType(MessageType::Text);
         late.senderName = QStringLiteral("Fixture");
         late.ts = 2026;
         QVERIFY(store.saveMessage(QStringLiteral("u-bf"), late));
@@ -401,7 +401,7 @@ private slots:
         m.id = QStringLiteral("prep-1");
         m.senderId = QStringLiteral("u-prep");
         m.text = QStringLiteral("fixture prepare");
-        m.messageType = QStringLiteral("text");
+        m.setMessageType(MessageType::Text);
         m.ts = 1796100000000LL;
         QVERIFY(runFixtureSql(path, {QStringLiteral("DROP TABLE messages_fts;")}));
         QVERIFY(!store.saveMessage(QStringLiteral("c-prep"), m, {}, false));
@@ -493,7 +493,7 @@ private slots:
             MessageItem timed;
             timed.id = QStringLiteral("bf-ttl-1");
             timed.text = QStringLiteral("Fixture timed");
-            timed.messageType = QStringLiteral("text");
+            timed.setMessageType(MessageType::Text);
             timed.senderName = QStringLiteral("Fixture");
             timed.ts = 5000;
             QVERIFY(store.saveMessage(QStringLiteral("u-bf"), timed, QJsonObject{{"msgId", "bf-ttl-1"}, {"ttl", 60000}}));

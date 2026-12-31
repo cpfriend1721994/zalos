@@ -55,32 +55,33 @@ QString firstLinkIn(const QString& text) {
 
 std::optional<SharedItem> sharedItemFrom(const Models::MessageItem& m, SharedKind list) {
     if (m.isRecalled) return std::nullopt;
-    const bool plainLink = list == SharedKind::Link && m.messageType != QLatin1String("link");
-    if (!plainLink && sharedListOf(m.messageType) != list) return std::nullopt;
+    const QString msgType = m.messageType();
+    const bool plainLink = list == SharedKind::Link && m.type() != Models::MessageType::Link;
+    if (!plainLink && sharedListOf(msgType) != list) return std::nullopt;
     SharedItem item;
     item.kind = list;
     item.id = m.id;
     item.ts = m.ts;
     item.title = m.text;
-    item.url = m.href;
+    item.url = m.href();
     switch (list) {
     case SharedKind::Media:
     case SharedKind::Video:
-        if (m.mediaUrl.isEmpty()) return std::nullopt;
-        item.thumb = m.mediaUrl;
-        if (item.url.isEmpty()) item.url = m.mediaUrl;
-        if (m.messageType == QLatin1String("video")) {
+        if (m.mediaUrl().isEmpty()) return std::nullopt;
+        item.thumb = m.mediaUrl();
+        if (item.url.isEmpty()) item.url = m.mediaUrl();
+        if (m.type() == Models::MessageType::Video) {
             item.kind = SharedKind::Video;
-            item.fileSize = m.fileSize;
+            item.fileSize = m.fileSize();
         }
         break;
     case SharedKind::File:
-        if (item.url.isEmpty()) item.url = m.mediaUrl;
-        item.fileSize = m.fileSize;
+        if (item.url.isEmpty()) item.url = m.mediaUrl();
+        item.fileSize = m.fileSize();
         break;
     case SharedKind::Voice:
         if (item.url.isEmpty()) return std::nullopt;
-        item.fileSize = m.fileSize;
+        item.fileSize = m.fileSize();
         break;
     case SharedKind::Link:
         if (plainLink) {
@@ -89,15 +90,15 @@ std::optional<SharedItem> sharedItemFrom(const Models::MessageItem& m, SharedKin
             item.title = item.url;
         } else {
             if (item.title.isEmpty()) item.title = item.url;
-            item.thumb = m.mediaUrl;
+            item.thumb = m.mediaUrl();
         }
         break;
     case SharedKind::Map:
-        item.thumb = m.mediaUrl;
+        item.thumb = m.mediaUrl();
         break;
     case SharedKind::Bank:
         item.url.clear();
-        item.binBank = m.extra.value(QStringLiteral("binBank")).toInt();
+        item.binBank = m.extra().value(QStringLiteral("binBank")).toInt();
         break;
     }
     return item;
@@ -248,7 +249,7 @@ QVector<SharedItem> SharedMedia::cloudItems(const QString& kind) const {
     } else {
         const QVector<Models::MessageItem> stored = m_hooks.storedMessages(cloudId, 300);
         for (auto it = stored.crbegin(); it != stored.crend(); ++it) {
-            std::optional<SharedItem> item = sharedItemFrom(*it, sharedListOf(it->messageType));
+            std::optional<SharedItem> item = sharedItemFrom(*it, sharedListOf(it->messageType()));
             if (!item || (wanted && item->kind != *wanted)) continue;
             item->senderName = m_hooks.senderName(*it);
             item->timeText = it->timeStr;

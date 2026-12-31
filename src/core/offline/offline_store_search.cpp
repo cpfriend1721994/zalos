@@ -13,7 +13,7 @@ using namespace StoreInternal;
 void ZaloOfflineStore::indexMessage(const QString& msgId, const Models::MessageItem& item, qint64 newRowid) {
     if (!m_ftsAvailable) return;
     if (newRowid > 0) {
-        if (item.isRecalled || item.text.trimmed().isEmpty() || item.messageType == QLatin1String("system")) return;
+        if (item.isRecalled || item.text.trimmed().isEmpty() || item.type() == Models::MessageType::System) return;
         Db::cached(m_ftsInsertQuery, m_db, QStringLiteral("INSERT INTO messages_fts (rowid, body) VALUES (?1, ?2);"));
         m_ftsInsertQuery->bindInt64(1, newRowid);
         bindNullableText(*m_ftsInsertQuery, 2, foldForSearch(item.text));
@@ -29,7 +29,7 @@ void ZaloOfflineStore::indexMessage(const QString& msgId, const Models::MessageI
     const bool recalled = item.isRecalled || m_ftsRowidQuery->int64At(1) == 1;
     m_ftsRowidQuery->finish();
 
-    const bool shouldIndex = !(recalled || item.text.trimmed().isEmpty() || item.messageType == QLatin1String("system"));
+    const bool shouldIndex = !(recalled || item.text.trimmed().isEmpty() || item.type() == Models::MessageType::System);
     const QString body = shouldIndex ? foldForSearch(item.text) : QString();
 
     Db::cached(m_ftsCheckQuery, m_db, QStringLiteral("SELECT body FROM messages_fts WHERE rowid = ?1 LIMIT 1;"));

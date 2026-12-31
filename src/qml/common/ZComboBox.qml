@@ -137,6 +137,7 @@ Item {
         contentItem: ListView {
             id: popupList
             clip: true
+            reuseItems: true
             implicitWidth: Math.ceil(control.longestLabelWidth) + Theme.dp(20) + (control.iconRole !== "" ? Theme.dp(24) : 0)
             implicitHeight: Math.min(Theme.dp(240), popupList.contentHeight)
             spacing: Theme.dp(2)
@@ -148,10 +149,13 @@ Item {
                 objectName: "comboBoxItem"
                 readonly property Item contentItem: rowContent
                 required property int index
+                property bool reusing: false
+                ListView.onPooled: row.reusing = true
+                ListView.onReused: row.reusing = false
                 width: row.ListView.view ? row.ListView.view.width : control.width
                 height: Theme.dp(34)
                 radius: Theme.radiusSmall
-                color: rowMouse.containsMouse || control.highlightedIndex === row.index
+                color: (!row.reusing && rowMouse.containsMouse) || control.highlightedIndex === row.index
                        ? ThemeManager.hoverColor
                        : (control.currentIndex === row.index ? ThemeManager.selectedColor : ThemeManager.hoverClearColor)
                 RowLayout {
@@ -164,7 +168,7 @@ Item {
                         id: delegateIcon
                         visible: control.iconRole !== "" && delegateIcon.name !== ""
                         Layout.alignment: Qt.AlignVCenter
-                        name: VariantRoles.indexedRoleText(control.model, row.index, control.iconRole)
+                        name: control.modelRevision >= 0 ? VariantRoles.indexedRoleText(control.model, row.index, control.iconRole) : ""
                         size: 16
                         color: control.currentIndex === row.index ? Theme.zaloBlueTonalText : ThemeManager.iconColor
                     }
@@ -172,9 +176,11 @@ Item {
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignVCenter
                         textFormat: Text.PlainText
-                        text: control.textAt(row.index)
+                        text: control.modelRevision >= 0 ? control.textAt(row.index) : ""
                         color: ThemeManager.textColor
-                        font.family: VariantRoles.familyAt(control.model, row.index, control.fontFamilyRole, rowMouse.containsMouse || control.currentIndex === row.index, control.font.family)
+                        font.family: control.modelRevision >= 0
+                                     ? VariantRoles.familyAt(control.model, row.index, control.fontFamilyRole, (!row.reusing && rowMouse.containsMouse) || control.currentIndex === row.index, control.font.family)
+                                     : control.font.family
                         font.pixelSize: control.font.pixelSize
                         verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
