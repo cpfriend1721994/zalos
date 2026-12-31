@@ -58,6 +58,11 @@ bool isTransientFetchError(QNetworkReply::NetworkError error, int httpStatus) {
     const int code = static_cast<int>(error);
     return (code >= 1 && code < 200) || (code >= 400 && code < 500);
 }
+const QString kMapTileBase = QStringLiteral("https://tile.openstreetmap.org/");
+const QString kMapTileMirrorBase = QStringLiteral("https://tile.openstreetmap.de/");
+bool s_mapMirrorFirst = false;
+AvatarImageProvider::GuardedGet s_guardedGet = &Zalos::Core::Network::startGuardedGet;
+
 QMutex s_localMediaMutex;
 std::function<QString(const QString&)> s_localMediaResolver;
 
@@ -294,7 +299,7 @@ public:
         }
 
         QNetworkRequest req(url);
-        if (url.host().endsWith(QLatin1String("openstreetmap.org"), Qt::CaseInsensitive)) {
+        if (AvatarImageProvider::isMapTile(url)) {
 #ifdef ZALOS_APP_VERSION
             req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Zalos/") + QLatin1String(ZALOS_APP_VERSION));
 #else
@@ -332,7 +337,9 @@ public:
             auto& waiters = inflight()[key];
             const bool running = !waiters.isEmpty();
             waiters.append(weak);
-            if (!running) fetch(nam, req, cachePath, true);
+            if (running) return;
+            if (s_mapMirrorFirst && fetchFromMirror(nam, req, key, cachePath)) return;
+            fetch(nam, req, key, cachePath, true);
         }, Qt::QueuedConnection);
     }
 
@@ -341,22 +348,36 @@ public:
         return map;
     }
 
-    static void fetch(QNetworkAccessManager* nam, QNetworkRequest req, const QString& cachePath, bool allowRetry) {
+    static bool fetchFromMirror(QNetworkAccessManager* nam, QNetworkRequest req, const QString& key, const QString& cachePath) {
+        const QUrl mirror = AvatarImageProvider::mapTileMirror(req.url());
+        if (mirror.isEmpty()) return false;
+        req.setUrl(mirror);
+        fetch(nam, req, key, cachePath, true);
+        return true;
+    }
+
+    static void noteMapTileFailure(const QUrl& url, const QString& key, bool unreachable) {
+        if (!AvatarImageProvider::isMapTile(QUrl(key))) return;
+        s_mapMirrorFirst = unreachable && url.toString() == key;
+    }
+
+    static void fetch(QNetworkAccessManager* nam, QNetworkRequest req, const QString& key, const QString& cachePath, bool allowRetry) {
         QNetworkRequest manual(req);
         manual.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
-        const QString key = req.url().toString();
-        Zalos::Core::Network::startGuardedGet(
+        s_guardedGet(
             [nam, manual](const QUrl& target) {
                 QNetworkRequest next(manual);
                 next.setUrl(target);
                 return nam->get(next);
             },
             req.url(), 0,
-            [nam, req, cachePath, allowRetry](QNetworkReply* reply) { watchFetch(nam, req, reply, cachePath, allowRetry); },
+            [nam, req, key, cachePath, allowRetry](QNetworkReply* reply) { watchFetch(nam, req, reply, key, cachePath, allowRetry); },
             [nam, req, key, cachePath, allowRetry](const QString& error, QNetworkReply::NetworkError code) {
                 const bool transient = isTransientFetchError(code, 0);
+                noteMapTileFailure(req.url(), key, transient);
+                if (fetchFromMirror(nam, req, key, cachePath)) return;
                 if (transient && allowRetry) {
-                    QTimer::singleShot(kRetryDelayMs, nam, [nam, req, cachePath]() { fetch(nam, req, cachePath, false); });
+                    QTimer::singleShot(kRetryDelayMs, nam, [nam, req, key, cachePath]() { fetch(nam, req, key, cachePath, false); });
                     return;
                 }
                 ImageFailures::markTransient(key, transient);
@@ -368,7 +389,7 @@ public:
     }
 
     static void watchFetch(QNetworkAccessManager* nam, const QNetworkRequest& req, QNetworkReply* reply,
-                           const QString& cachePath, bool allowRetry) {
+                           const QString& key, const QString& cachePath, bool allowRetry) {
         reply->setReadBufferSize(kMaxAvatarBytes + 1);
         auto tooLarge = std::make_shared<bool>(false);
         QObject::connect(reply, &QNetworkReply::downloadProgress, reply, [reply, tooLarge](qint64 got, qint64 total) {
@@ -383,9 +404,8 @@ public:
                 reply->abort();
             }
         });
-        QObject::connect(reply, &QNetworkReply::finished, reply, [nam, req, reply, cachePath, allowRetry, tooLarge]() {
+        QObject::connect(reply, &QNetworkReply::finished, reply, [nam, req, reply, key, cachePath, allowRetry, tooLarge]() {
             reply->deleteLater();
-            const QString key = req.url().toString();
             const QNetworkReply::NetworkError error = reply->error();
             const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
             const bool transient = !*tooLarge && isTransientFetchError(error, httpStatus);
@@ -394,8 +414,12 @@ public:
                                        || error == QNetworkReply::TemporaryNetworkFailureError
                                        || error == QNetworkReply::TimeoutError
                                        || httpStatus == 429 || httpStatus >= 500);
+            if (error != QNetworkReply::NoError) {
+                noteMapTileFailure(req.url(), key, transient && httpStatus == 0);
+                if (fetchFromMirror(nam, req, key, cachePath)) return;
+            }
             if (retryable && allowRetry) {
-                QTimer::singleShot(kRetryDelayMs, nam, [nam, req, cachePath]() { fetch(nam, req, cachePath, false); });
+                QTimer::singleShot(kRetryDelayMs, nam, [nam, req, key, cachePath]() { fetch(nam, req, key, cachePath, false); });
                 return;
             }
             const auto waiters = inflight().take(key);
@@ -637,6 +661,20 @@ void AvatarImageProvider::boxBlur(QImage& image, int radius) {
 QImage AvatarImageProvider::makeRounded(const QImage& source, const QSize& targetSize, int radius, bool topOnly,
                                         bool crop, const QSize& boxSize, int blur, QRgb tint, int tintContrast) {
     return AvatarImageOps::makeRounded(source, targetSize, radius, topOnly, crop, boxSize, blur, tint, tintContrast);
+}
+
+bool AvatarImageProvider::isMapTile(const QUrl& url) {
+    return url.toString().startsWith(kMapTileBase);
+}
+
+QUrl AvatarImageProvider::mapTileMirror(const QUrl& url) {
+    const QString text = url.toString();
+    return text.startsWith(kMapTileBase) ? QUrl(kMapTileMirrorBase + text.mid(kMapTileBase.size())) : QUrl();
+}
+
+void AvatarImageProvider::setGuardedGetForTesting(GuardedGet get) {
+    s_guardedGet = get ? std::move(get) : GuardedGet(&Zalos::Core::Network::startGuardedGet);
+    s_mapMirrorFirst = false;
 }
 
 void AvatarImageProvider::setLocalMediaResolver(std::function<QString(const QString&)> resolver) {

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QNetworkReply>
 #include <QQuickAsyncImageProvider>
 #include <QSize>
 #include <QString>
@@ -12,6 +13,10 @@ namespace Zalos::Core::Platform {
 
 class AvatarImageProvider : public QQuickAsyncImageProvider {
 public:
+    using GuardedGet = std::function<void(const std::function<QNetworkReply*(const QUrl&)>& fetch, const QUrl& url, int hop,
+                                          std::function<void(QNetworkReply*)> onReply,
+                                          std::function<void(const QString&, QNetworkReply::NetworkError)> onError)>;
+
     explicit AvatarImageProvider(bool circular = true);
     ~AvatarImageProvider() override;
 
@@ -35,6 +40,9 @@ public:
     static void releaseDecodedImages();
     static void setLocalMediaResolver(std::function<QString(const QString&)> resolver);
     static QString resolveLocalMedia(const QString& url);
+    static bool isMapTile(const QUrl& url);
+    static QUrl mapTileMirror(const QUrl& url);
+    static void setGuardedGetForTesting(GuardedGet get);
 
 private:
     bool m_circular{true};

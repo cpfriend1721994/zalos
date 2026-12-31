@@ -410,6 +410,82 @@ private slots:
         AvatarImageProvider::clearMemCache();
     }
 
+    void testMapTilesFallBackToTheMirror() {
+        const QUrl tile(QStringLiteral("https://tile.openstreetmap.org/15/26037/14446.png"));
+        const QUrl mirrored(QStringLiteral("https://tile.openstreetmap.de/15/26037/14446.png"));
+        QCOMPARE(AvatarImageProvider::mapTileMirror(tile), mirrored);
+        QVERIFY(AvatarImageProvider::mapTileMirror(mirrored).isEmpty());
+        QVERIFY(AvatarImageProvider::mapTileMirror(QUrl(QStringLiteral("https://cdn.example/15/1/1.png"))).isEmpty());
+
+        QByteArray png;
+        {
+            QImage image(16, 16, QImage::Format_RGB32);
+            image.fill(Qt::darkGreen);
+            QBuffer out(&png);
+            QVERIFY(out.open(QIODevice::WriteOnly) && image.save(&out, "PNG"));
+        }
+        const QByteArray refused("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        enum class Host { Up, Refuses, Unresolved };
+        Host primary = Host::Unresolved;
+        Host mirror = Host::Up;
+        QStringList asked;
+        TestSupport::LoopbackApi server([&](const TestSupport::LoopbackApi::Request& request) {
+            const Host host = request.target.startsWith(QLatin1String("/tile.openstreetmap.org/")) ? primary : mirror;
+            return host == Host::Up ? png : refused;
+        });
+        AvatarImageProvider::setGuardedGetForTesting([&](const auto& fetch, const QUrl& url, int, auto onReply, auto onError) {
+            asked << url.host();
+            if ((url.host().endsWith(QLatin1String(".org")) ? primary : mirror) == Host::Unresolved) {
+                onError(QStringLiteral("host_not_found"), QNetworkReply::HostNotFoundError);
+                return;
+            }
+            onReply(fetch(QUrl(server.baseUrl() + QLatin1Char('/') + url.host() + url.path())));
+        });
+        const auto restore = qScopeGuard([]() {
+            AvatarImageProvider::setGuardedGetForTesting({});
+            AvatarImageProvider::clearMemCache();
+        });
+        const QString org = QStringLiteral("tile.openstreetmap.org");
+        const QString de = QStringLiteral("tile.openstreetmap.de");
+        const auto loads = [&asked](int row) {
+            asked.clear();
+            const QString url = QStringLiteral("https://tile.openstreetmap.org/15/3/%1.png").arg(row);
+            QFile::remove(AvatarImageProvider::cacheDirectory() + QLatin1Char('/') + AvatarImageProvider::cacheKey(QUrl(url)));
+            AvatarImageProvider provider(false);
+            const QScopedPointer<QQuickImageResponse> response(provider.requestImageResponse(url, QSize(16, 16)));
+            QSignalSpy finished(response.data(), &QQuickImageResponse::finished);
+            return finished.wait(8000) && response->errorString().isEmpty();
+        };
+
+        QVERIFY(loads(1));
+        QCOMPARE(asked, (QStringList{org, de}));
+        const QByteArray headers = server.lastRequest().headers.toLower();
+        QVERIFY(headers.contains("user-agent: zalos/"));
+        QVERIFY(!headers.contains("referer:"));
+        QVERIFY(loads(2));
+        QCOMPARE(asked, QStringList{de});
+
+        mirror = Host::Refuses;
+        QVERIFY(!loads(3));
+        QCOMPARE(asked, QStringList{de});
+        primary = Host::Up;
+        QVERIFY(loads(3));
+        QCOMPARE(asked, QStringList{org});
+
+        primary = Host::Refuses;
+        mirror = Host::Up;
+        QVERIFY(loads(4));
+        QCOMPARE(asked, (QStringList{org, de}));
+        QVERIFY(loads(5));
+        QCOMPARE(asked, (QStringList{org, de}));
+
+        primary = Host::Unresolved;
+        mirror = Host::Unresolved;
+        QVERIFY(!loads(6));
+        QCOMPARE(asked, (QStringList{org, de, de}));
+        QVERIFY(ImageFailures::isTransient(QStringLiteral("https://tile.openstreetmap.org/15/3/6.png")));
+    }
+
     void testDecodedImagesAreCachedReadyToUpload() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());

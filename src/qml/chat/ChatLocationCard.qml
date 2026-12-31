@@ -62,23 +62,39 @@ ColumnLayout {
             id: osmGrid
             visible: !locCard.thumbOk && locCard.hasCoords
             anchors.fill: parent
+            property int loadingTiles: 0
             property int readyTiles: 0
+            readonly property bool failed: osmGrid.visible && osmGrid.loadingTiles === 0 && osmGrid.readyTiles === 0
             readonly property real xf: locCard.osmTileXf(locCard.lng)
             readonly property real yf: locCard.osmTileYf(locCard.lat)
             readonly property int tx: Math.floor(osmGrid.xf)
             readonly property int ty: Math.floor(osmGrid.yf)
             readonly property real fx: osmGrid.xf - osmGrid.tx
             readonly property real fy: osmGrid.yf - osmGrid.ty
-            onTxChanged: osmGrid.readyTiles = 0
-            onTyChanged: osmGrid.readyTiles = 0
             Loader {
-                anchors.centerIn: parent
-                active: osmGrid.visible && osmGrid.readyTiles === 0
+                objectName: "mapBusyLoader"
+                anchors.centerIn: osmGrid
+                active: osmGrid.visible && osmGrid.loadingTiles > 0 && osmGrid.readyTiles === 0
                 source: active ? Qt.resolvedUrl("../common/ZBusyIndicator.qml") : ""
+            }
+            ZText {
+                objectName: "mapFailedText"
+                visible: osmGrid.failed
+                anchors.top: osmGrid.verticalCenter
+                anchors.topMargin: Theme.dp(16)
+                anchors.horizontalCenter: osmGrid.horizontalCenter
+                text: I18n.t("Không tải được bản đồ", "Couldn't load the map")
+                font.pixelSize: Theme.fontSmall
+                color: ThemeManager.secondaryTextColor
             }
             Repeater {
                 model: !locCard.thumbOk && locCard.hasCoords ? 9 : 0
+                onItemRemoved: {
+                    osmGrid.loadingTiles = 0;
+                    osmGrid.readyTiles = 0;
+                }
                 Image {
+                    id: tile
                     required property int index
                     readonly property int dx: (index % 3) - 1
                     readonly property int dy: Math.floor(index / 3) - 1
@@ -93,8 +109,18 @@ ColumnLayout {
                     sourceSize.height: 256
                     asynchronous: true
                     cache: false
-                    onStatusChanged: if (status === Image.Ready) osmGrid.readyTiles = osmGrid.readyTiles + 1
-                    source: onMap ? "image://media/" + TextUtils.urlEncode(
+                    property bool reloading: false
+                    readonly property bool loading: tile.status === Image.Loading
+                    readonly property bool ready: tile.status === Image.Ready
+                    readonly property int retryRevision: ZaloClient.imageRetryRevision
+                    onLoadingChanged: osmGrid.loadingTiles = osmGrid.loadingTiles + (tile.loading ? 1 : -1)
+                    onReadyChanged: osmGrid.readyTiles = osmGrid.readyTiles + (tile.ready ? 1 : -1)
+                    onRetryRevisionChanged: {
+                        if (tile.status !== Image.Error) return;
+                        tile.reloading = true;
+                        tile.reloading = false;
+                    }
+                    source: onMap && !tile.reloading ? "image://media/" + TextUtils.urlEncode(
                         "https://tile.openstreetmap.org/15/" + tileX + "/" + tileY + ".png") : ""
                 }
             }
@@ -141,7 +167,7 @@ ColumnLayout {
         }
 
         Rectangle {
-            visible: !locCard.thumbOk && locCard.hasCoords
+            visible: osmGrid.visible && osmGrid.readyTiles > 0
             anchors.right: mapBox.right
             anchors.bottom: mapBox.bottom
             anchors.margins: 4

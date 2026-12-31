@@ -12,6 +12,8 @@
 #include "core/paint/message_row_item.h"
 #include "core/network/poll_board.h"
 #include <QClipboard>
+#include <QQuickImageProvider>
+#include <atomic>
 #include "core/network/shared_media.h"
 #include "core/platform/theme_manager.h"
 #include "core/platform/ui_state.h"
@@ -25,6 +27,21 @@
 #include "core/views/message_selection.h"
 
 namespace {
+
+class MapTileFixture : public QQuickImageProvider {
+public:
+    MapTileFixture() : QQuickImageProvider(QQuickImageProvider::Image, QQmlImageProviderBase::ForceAsynchronousImageLoading) {}
+    QImage requestImage(const QString&, QSize* size, const QSize&) override {
+        ++requests;
+        if (!online) return {};
+        QImage tile(256, 256, QImage::Format_RGB32);
+        tile.fill(Qt::darkGreen);
+        *size = tile.size();
+        return tile;
+    }
+    std::atomic<bool> online{false};
+    std::atomic<int> requests{0};
+};
 
 struct VoiceTranscriptFixture {
     QByteArray reply;
@@ -329,6 +346,62 @@ private slots:
         const MessageItem c = parse(QJsonObject{{"latitude", "abc"}}, "");
         QVERIFY(c.href.isEmpty());
         QVERIFY(ZaloClient::isReparsedOnLoad("chat.location.new"));
+    }
+
+    void testMapPreviewStopsLoadingWhenTilesFail() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        QQmlEngine engine;
+        auto* tiles = new MapTileFixture;
+        engine.addImageProvider(QStringLiteral("media"), tiles);
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        QQmlComponent component(&engine);
+        component.setData(R"(import QtQuick
+import Zalos
+Window {
+    id: host
+    width: 360; height: 280; visible: true
+    property var place: ({ hasCoords: true, lat: 10.5, lng: 106.5 })
+    MessageExtraView { id: placeView; source: host.place }
+    ChatLocationCard { objectName: "card"; width: 320; extra: placeView; isLocation: true; text: "Fixture place" }
+})", QUrl());
+        QScopedPointer<QObject> root(component.create());
+        QVERIFY2(!root.isNull(), qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(root.data());
+        QVERIFY(window != nullptr);
+        auto* busy = window->findChild<QQuickItem*>(QStringLiteral("mapBusyLoader"));
+        auto* failed = window->findChild<QQuickItem*>(QStringLiteral("mapFailedText"));
+        QVERIFY(busy != nullptr && failed != nullptr);
+        QVERIFY(busy->property("active").toBool());
+
+        QTRY_VERIFY(!busy->property("active").toBool());
+        QVERIFY(tiles->requests > 0);
+        QTRY_VERIFY(failed->isVisible());
+        QVERIFY(!failed->property("text").toString().isEmpty());
+        TestSupport::waitForUiSettled(window, 100);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/test_map_preview_failed.png"));
+
+        tiles->online = true;
+        client.retryFailedImages();
+        QTRY_VERIFY(!busy->property("active").toBool() && !failed->isVisible());
+        TestSupport::waitForUiSettled(window, 100);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/test_map_preview_loaded.png"));
+
+        QVERIFY(root->setProperty("place", QVariantMap{{"hasCoords", true}, {"lat", 21.0}, {"lng", 105.8}}));
+        QTest::qWait(200);
+        QTRY_VERIFY(!busy->property("active").toBool() && !failed->isVisible());
+        tiles->online = false;
+        QVERIFY(root->setProperty("place", QVariantMap{{"hasCoords", true}, {"lat", 16.0}, {"lng", 108.2}}));
+        QTRY_VERIFY(failed->isVisible() && !busy->property("active").toBool());
+        QVERIFY(root->setProperty("place", QVariantMap{{"hasCoords", false}}));
+        QTRY_VERIFY(!failed->isVisible());
+        tiles->online = true;
+        QVERIFY(root->setProperty("place", QVariantMap{{"hasCoords", true}, {"lat", 16.0}, {"lng", 108.2}}));
+        QTest::qWait(200);
+        QTRY_VERIFY(!busy->property("active").toBool() && !failed->isVisible());
     }
 
     void testBankNoteUnderIncomingMessage() {

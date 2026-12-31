@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Replying With One Picture Keeps the Quote:** a reply with text and one picture was sent without the quote, and the quote then stuck to your next message. The quote now goes with the text, and the picture follows.
 - **Drafts Keep Their Formatting:** bold, colors, sizes and lists in an unsent message are still there when you come back to the chat or restart Zalos.
 - **No More Flicker on New KDE Versions:** after Zalos came back from the tray or was left alone for a minute, the window could keep jumping between old and new pictures until you moved it to another monitor or resized it. Zalos no longer clears picture memory that the desktop is still reading.
+- **Map Preview No Longer Loads Forever:** some networks block the OpenStreetMap server that the map picture of a shared location comes from, and the card kept spinning. Zalos now uses the German OpenStreetMap server when the first one can't be used. If neither works, the card says so and tries again when the connection comes back.
 
 ## [1.8.2] - 2026-12-30
 
