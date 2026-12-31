@@ -374,12 +374,6 @@ struct ChatSuggestControllerForeign {
     QML_NAMED_ELEMENT(ChatSuggestController)
 };
 
-struct ChatScrollPolicyForeign {
-    Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::ChatScrollPolicy)
-    QML_NAMED_ELEMENT(ChatScrollPolicy)
-};
-
 struct ChatRevealFlowForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::ChatRevealFlow)
@@ -408,12 +402,6 @@ struct MessageMenuInfoViewForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::MessageMenuInfoView)
     QML_NAMED_ELEMENT(MessageMenuInfoView)
-};
-
-struct ConversationSwitchViewForeign {
-    Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::ConversationSwitchView)
-    QML_NAMED_ELEMENT(ConversationSwitchView)
 };
 
 struct MessageMenuMessageViewForeign {

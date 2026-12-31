@@ -114,15 +114,6 @@ public:
     QString bankHolder() const { return str("bankHolder"); }
 };
 
-class ConversationSwitchView : public MapView {
-    Q_OBJECT
-    Q_PROPERTY(int scrollRow READ scrollRow NOTIFY changed FINAL)
-
-public:
-    explicit ConversationSwitchView(QObject* parent = nullptr) : MapView(parent) {}
-    int scrollRow() const { return integer("scrollRow"); }
-};
-
 class MessageMenuMessageView : public MapView {
     Q_OBJECT
     Q_PROPERTY(QString messageId READ messageId NOTIFY changed FINAL)

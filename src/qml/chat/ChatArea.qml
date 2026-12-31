@@ -6,8 +6,17 @@ import Zalos
 Rectangle {
     id: root
     readonly property bool compactWindow: (Window.window ? Window.window.width : 1000) < Theme.dp(720)
-    property bool docsView: false
-    readonly property bool docsMode: root.docsView && ZaloClient.currentConversationId === ZaloClient.myCloudId
+    property alias docsView: area.docsWanted
+    property alias showInChatSearch: area.searchOpen
+    property alias searchHits: area.hits
+    property alias searchCursor: area.cursor
+    readonly property string searchFocusId: area.hitId
+    readonly property string flashMsgId: driver.flashMsgId
+    readonly property string foundMsgId: driver.foundMsgId
+    property alias emojiPickerOpen: picker.open
+    readonly property int emojiPickerTab: picker.tab
+    property alias emojiPopupHovered: picker.popupHovered
+    property EmojiPickerPopup activeEmojiPicker: null
     objectName: "chatArea"
     color: ThemeManager.chatBackgroundColor
     signal focusSidebarRequested()
@@ -15,118 +24,59 @@ Rectangle {
         composerBox.focusInput();
     }
 
-    property bool showInChatSearch: false
     property alias isFormattingActive: composerBox.formattingActive
-    ConversationSwitchView { id: switchSource }
-    ChatScrollPolicy {
-        id: scrollPolicy
-        contentY: messageList.contentY
-        originY: messageList.originY
-        contentHeight: messageList.contentHeight
-        topMargin: messageList.topMargin
-        bottomMargin: messageList.bottomMargin
-        viewHeight: messageList.height
-        count: messageList.count
+    MessageListDriver {
+        id: driver
+        list: messageList
         moving: messageList.ZScroll.scrolling
-        flicking: messageList.flicking
-        atYBeginning: messageList.atYBeginning
-        loadingHistory: ZaloClient.isLoadingHistory
-        historyExhausted: ZaloClient.historyExhausted
-        onLoadOlderRequested: ZaloClient.loadOlderMessages()
-        onFollowEndRequested: function(deferred: bool): void {
-            if (deferred) stickyFollowTimer.restart();
-            else messageList.scrollToEnd();
-        }
-        onRevealSettleRequested: function(row: int): void {
-            revealSettleTimer.row = row;
-            revealSettleTimer.restart();
-        }
-        onDateRefreshRequested: root.updateFloatingDate(messageList.distanceToEnd)
-        onRowScrollRequested: function(row: int): void {
-            convScrollTimer.row = row;
-            convScrollTimer.restart();
+        draftConvId: composerBox.draftConvId
+        lineStep: Theme.dp64
+        revealTop: (pinBar.visible ? pinBar.height : 0) + (area.searchOpen ? 54 : 0) + 12
+        dateTop: floatingDatePill.anchors.topMargin
+        dateHeight: floatingDatePill.height
+        onRevealed: function(after: int): void {
+            if (after === ChatRevealFlow.ClosePin) popups.closePinDetail();
+            pinBar.expanded = false;
         }
     }
-    Timer { id: followEndTimer; interval: 0; onTriggered: messageList.scrollToEnd() }
-    function updateFloatingDate(distance: real): void {
-        if (!scrollPolicy.wantsDate(distance, messageList.count)) return;
-        const viewTop = messageList.contentY + floatingDatePill.anchors.topMargin;
-        const row = messageList.itemAt(messageList.width / 2, viewTop + floatingDatePill.height + 4) as ChatMessageRow;
-        if (!row) return;
-        const label = TextUtils.dayLabel(row.ts, I18n.currentLanguage === "en");
-        if (scrollPolicy.showDate(row.ts, label, row.dateSeparator && row.y >= viewTop - 8)) floatingDateTimer.restart();
+    ChatAreaState {
+        id: area
+        selection: selection
+        resultsOpen: root.chatSearchBar !== null && root.chatSearchBar.resultsOpen
+        infoCovers: root.infoOverlay
+        onSearchOpening: driver.clearFound()
+        onSearchFocusRequested: root.focusSearchBar()
+        onSearchClosing: if (root.chatSearchBar !== null) root.chatSearchBar.reset()
+        onResultsCloseRequested: root.chatSearchBar.closeResults()
     }
-
-    Timer { id: resettingClearTimer; interval: 0; onTriggered: scrollPolicy.endReset() }
-    component DeferredRowScroll: Timer {
-        property int row: 0
-        interval: 0
-        onTriggered: messageList.positionViewAtIndex(row, ListView.Beginning)
+    EmojiPickerState {
+        id: picker
+        split: composerBox.pickerSplit
+        buttonTab: composerBox.hoveredPickerTab
+        searching: root.activeEmojiPicker !== null && root.activeEmojiPicker.searchFocused
+        onTabShown: function(tab: int): void { if (root.activeEmojiPicker !== null) root.activeEmojiPicker.tab = tab; }
     }
-    DeferredRowScroll { id: markerScrollTimer }
-    DeferredRowScroll { id: convScrollTimer }
-    DeferredRowScroll { id: resetScrollTimer }
-    DeferredRowScroll { id: prependScrollTimer }
-
-    function followEndIfSticky(): void {
-        if (messageList.stickToBottom) messageList.scrollToEnd();
-    }
-    Timer { id: stickyFollowTimer; interval: 0; onTriggered: root.followEndIfSticky() }
-    Timer { id: revealSettleTimer; property int row: -1; interval: 0; onTriggered: root.placeRevealedRow(row) }
     readonly property int infoPanelWidth: root.compactWindow ? width : Math.min(Theme.dp(310), width)
     readonly property bool infoOverlay: ZaloClient.ui.showConversationInfo && (root.compactWindow || width < Theme.dp(660))
     readonly property real chatColumnWidth: width - (ZaloClient.ui.showConversationInfo && !root.infoOverlay ? root.infoPanelWidth : 0)
     readonly property bool headerSearchOverflow: root.chatColumnWidth < Theme.dp(420)
     readonly property bool headerOverflow: root.compactWindow || root.headerSearchOverflow
     readonly property bool composerOverflow: root.chatColumnWidth < Theme.dp(ZaloClient.currentConversationIsGroup ? 470 : 400)
-    property list<string> searchHits: []
-    property int searchCursor: -1
-    readonly property string searchFocusId: root.searchCursor >= 0 && root.searchCursor < root.searchHits.length ? root.searchHits[root.searchCursor] : ""
     readonly property ChatSearchBar chatSearchBar: searchBarLoader.item as ChatSearchBar
 
-    function showSearchHit(): void {
-        const id = root.searchFocusId;
-        if (id !== "") reveal.start(ChatRevealFlow.Search, id);
-    }
     property string savingUrl: ""
 
-    property bool focusSearchPending: false
-    function openSearch(): void {
-        root.docsView = false;
-        root.foundMsgId = "";
-        root.showInChatSearch = true;
-        if (root.chatSearchBar !== null) root.chatSearchBar.focusInput();
-        else root.focusSearchPending = true;
+    function showSearchHit(): void { driver.showHit(area.hitId); }
+    function openSearch(): void { area.openSearch(); }
+    function closeSearch(): void { area.closeSearch(); }
+    function focusSearchBar(): void {
+        if (root.chatSearchBar !== null && area.takeSearchFocus()) root.chatSearchBar.focusInput();
+    }
+    function goBack(): bool {
+        return UiWindow.isChatFocused && !UiWindow.anyModalOpen && !ImageViewerState.open && area.goBack();
     }
 
-    function closeSearch(): void {
-        root.focusSearchPending = false;
-        if (root.chatSearchBar !== null) root.chatSearchBar.reset();
-        root.searchHits = [];
-        root.searchCursor = -1;
-        root.showInChatSearch = false;
-    }
-
-    function handleEscape(): bool {
-        if (selection.selectionMode) { selection.exit(); return true; }
-        if (root.chatSearchBar !== null && root.chatSearchBar.resultsOpen) { root.chatSearchBar.closeResults(); return true; }
-        if (root.showInChatSearch) { root.closeSearch(); return true; }
-        if (ZaloClient.replyTarget.id !== undefined) { ZaloClient.clearReplyTarget(); return true; }
-        if (root.infoOverlay && ZaloClient.ui.showConversationInfo) { ZaloClient.ui.showConversationInfo = false; return true; }
-        return false;
-    }
-
-    function compactBack(): bool {
-        if (!UiWindow.isChatFocused || UiWindow.anyModalOpen || ZaloClient.appLock.locked || ImageViewerState.open) return false;
-        if (ZaloClient.ui.showConversationInfo) {
-            ZaloClient.ui.showConversationInfo = false;
-            return true;
-        }
-        ZaloClient.openWelcomeScreen();
-        return true;
-    }
-
-    Keys.onEscapePressed: function(event: KeyEvent): void { event.accepted = root.compactBack(); }
+    Keys.onEscapePressed: function(event: KeyEvent): void { event.accepted = root.goBack(); }
 
     Connections {
         target: messageList
@@ -134,16 +84,6 @@ Rectangle {
         function onContentYChanged(): void { popups.closeReactionDetails(); }
     }
 
-    function openHeaderTarget(): void {
-        if (!ZaloClient.currentConversationIsGroup) ZaloClient.viewProfile(ZaloClient.currentConversationId);
-        else ZaloClient.ui.toggleConversationInfo();
-    }
-
-    function itemTopInRoot(item: Item): real {
-        let y = 0;
-        for (let p = item; p && p !== root; p = p.parent) y += p.y;
-        return y;
-    }
     function openReactionDetails(msgId: string, anchor: Item): void {
         popups.openReactionDetails(msgId, anchor);
     }
@@ -185,99 +125,10 @@ Rectangle {
     MessageSelection {
         id: selection
     }
-    Timer {
-        id: scrollAnchorTimer
-        interval: 400
-        onTriggered: if (scrollPolicy.settled()) root.saveScrollAnchor(ZaloClient.currentConversationId)
-    }
-    function topMessageId(): string {
-        const idx = messageList.indexAt(20, messageList.contentY + messageList.topMargin + 4);
-        const item = idx >= 0 ? (messageList.itemAtIndex(idx) as ChatMessageRow) : null;
-        return item ? item.msgId : "";
-    }
-    function saveScrollAnchor(convId: string): void {
-        if (convId === "") return;
-        if (messageList.stickToBottom || messageList.distanceToEnd < 48) {
-            ZaloClient.setScrollAnchor(convId, "");
-            return;
-        }
-        const topId = root.topMessageId();
-        if (topId !== "") ZaloClient.setScrollAnchor(convId, topId);
-    }
-    Connections {
-        target: messageList
-        function onViewportYChanged(): void {
-            if (!messageList.ZScroll.scrolling && scrollPolicy.scrollIdle()) {
-                scrollAnchorTimer.restart();
-            }
-        }
-    }
-    property string flashMsgId: ""
-    property var viewerMediaItems: null
-    ChatRevealFlow {
-        id: reveal
-        model: ZaloClient.messageModel
-        onRequested: function(msgId: string): void { ZaloClient.requestReveal(msgId); }
-        onNextReactionNeeded: root.revealNextReaction()
-        onEndRequested: messageList.scrollToEnd()
-        onMissing: ZaloClient.showNotice(I18n.t("Tin nhắn này không có trong lịch sử đã lưu trên máy.",
-                                                "This message is not in the history stored on this device."))
-        onShown: function(row: int, msgId: string, kind: int, after: int): void {
-            if (kind === ChatRevealFlow.Found) root.foundMsgId = msgId;
-            root.revealAndFlash(row, msgId);
-            if (after === ChatRevealFlow.ClosePin) popups.closePinDetail();
-            if (after !== ChatRevealFlow.Stay) pinBar.expanded = false;
-        }
-    }
-    function jumpToMessage(msgId: string, cliMsgId: string, after: int): void {
-        reveal.start(ChatRevealFlow.Jump, msgId, cliMsgId, after);
-    }
-    function flashMessage(msgId: string): void {
-        root.flashMsgId = "";
-        root.flashMsgId = msgId;
-        flashTimer.restart();
-    }
-    Timer { id: flashTimer; interval: 900; onTriggered: root.flashMsgId = "" }
-    property string foundMsgId: ""
-    Timer { id: revealSearchTimer; property string msgId: ""; interval: 0; onTriggered: reveal.start(ChatRevealFlow.Found, msgId) }
-
-    function revealOverlayTop(): real {
-        return (pinBar.visible ? pinBar.height : 0) + (root.showInChatSearch ? 42 + 12 : 0) + 12;
-    }
-    function revealMessageAtRow(row: int): void {
-        const valid = row >= 0 && row < messageList.count;
-        scrollPolicy.beginReveal(valid ? row : -1);
-        if (!valid) return;
-        if (!messageList.itemAtIndex(row)) messageList.positionViewAtIndex(row, ListView.Center);
-        root.placeRevealedRow(row);
-    }
-    function placeRevealedRow(row: int): void {
-        const item = messageList.itemAtIndex(row);
-        if (!item) return;
-        messageList.contentY = scrollPolicy.revealContentY(item.y, item.height, root.revealOverlayTop());
-    }
-
-    function goToNextUnreadReaction(): void {
-        reveal.beginReactionWalk();
-    }
-    function revealNextReaction(): void {
-        root.revealReaction(ZaloClient.reactionBoard.nextUnreadId());
-    }
-    function revealReaction(msgId: string): void {
-        if (msgId === "") return;
-        reveal.start(ChatRevealFlow.Reaction, msgId);
-        ZaloClient.reactionBoard.markSeen(msgId);
-    }
-    Connections {
-        target: ZaloClient.messageSearch
-        function onCountChanged(): void {
-            if (ZaloClient.messageSearch.count === 0) root.foundMsgId = "";
-        }
-    }
-    function jumpToBottom(): void {
-        messageList.scrollToEnd();
-        scrollPolicy.clearNewBelow();
-    }
+    function jumpToMessage(msgId: string, cliMsgId: string, after: int): void { driver.jumpToMessage(msgId, cliMsgId, after); }
+    function goToNextUnreadReaction(): void { driver.showNextReaction(); }
+    function revealAndFlash(row: int, msgId: string): void { driver.showRow(row, msgId); }
+    function jumpToBottom(): void { driver.jumpToBottom(); }
 
     Component.onCompleted: {
         ZaloClient.screenshot.registerChatItem(root);
@@ -299,14 +150,6 @@ Rectangle {
         id: draftAttachments
     }
 
-    function stepReplyId(direction: int): string {
-        return ZaloClient.stepReplyTarget(direction);
-    }
-
-    function copiedText(): string {
-        return ZaloClient.copyMessages(selection.selectedIds);
-    }
-
     function sendPhoneCard(): void {
         if (ZaloClient.suggestions.sendPhoneCard()) composerBox.input.clear();
         composerBox.focusInput();
@@ -319,14 +162,9 @@ Rectangle {
         }
     }
 
-    function mediaItemsOf(): var {
-        return ZaloClient.messageModel.mediaItems();
-    }
     function openViewer(msgId: string): void {
-        root.viewerMediaItems = root.mediaItemsOf();
-        const idx = ZaloClient.messageModel.mediaIndexOf(msgId);
-        const start = Math.max(0, idx);
-        ImageViewerState.show(root.viewerMediaItems, start);
+        const start = Math.max(0, ZaloClient.messageModel.mediaIndexOf(msgId));
+        ImageViewerState.show(ZaloClient.messageModel.mediaItems(), start);
     }
 
     Shortcut {
@@ -334,13 +172,8 @@ Rectangle {
         enabled: root.visible
         onActivated: root.openSearch()
     }
-    function revealAndFlash(row: int, msgId: string): void {
-        root.revealMessageAtRow(row);
-        root.flashMessage(msgId);
-    }
     function stepReply(direction: int): void {
-        const id = root.stepReplyId(direction);
-        reveal.showReply(id, direction);
+        driver.showReply(direction);
         composerBox.focusInput();
     }
     Shortcut {
@@ -372,40 +205,23 @@ Rectangle {
         sequence: "Esc"
         enabled: root.visible && !UiWindow.anyModalOpen && !ImageViewerState.open
                  && !(ZaloClient.calls.capture.screenPickerOpen)
-                 && (selection.selectionMode || root.showInChatSearch || ZaloClient.replyTarget.id !== undefined)
-        onActivated: root.handleEscape()
+                 && (selection.selectionMode || area.searchOpen || ZaloClient.replyTarget.id !== undefined)
+        onActivated: area.escape()
     }
     Connections {
         target: ZaloClient
-        function onRevealRequested(msgId: string): void { revealSearchTimer.msgId = msgId; revealSearchTimer.restart(); }
-        function onRevealFinished(msgId: string, outcome: int): void { reveal.finish(msgId); }
-        function onSwipeBackRequested(): void { root.compactBack(); }
-        function onReactionJumpRequested(msgId: string): void {
-            reveal.start(ChatRevealFlow.ReactionJump, msgId);
-            ZaloClient.reactionBoard.markSeen(msgId);
-        }
-        function onUserInputReceived(): void {
-            if (root.emojiPickerOpen && !root.emojiSearchFocused()
-                    && !(root.activeEmojiPicker !== null && root.emojiPopupHovered)) root.closeEmojiPicker();
-        }
+        function onSwipeBackRequested(): void { root.goBack(); }
         function onCurrentConversationChanged(): void {
-            root.foundMsgId = "";
             if (ZaloClient.currentConversationId !== "" && ZaloClient.currentConversationId === root.draftConvId) return;
-            root.closeSearch();
-            switchSource.source = ZaloClient.chatController.switchConversation(root.draftConvId, composerBox.input.text, selection,
-                                                                               composerBox.suggestions, draftAttachments.rows);
+            area.closeSearch();
+            driver.leaveConversation(composerBox.input.text, selection, composerBox.suggestions, draftAttachments.rows);
             composerBox.loadDraft();
             pinBar.expanded = false;
-            scrollPolicy.openConversation(switchSource.scrollRow);
+            driver.showConversation();
         }
         function onClipboardAttachmentsReady(items: var): void {
             draftAttachments.addRows(items);
         }
-    }
-
-    Connections {
-        target: ZaloClient
-        function onCurrentConversationChanged(): void { root.docsView = false; }
     }
 
     component BarSlot: Loader {
@@ -427,17 +243,14 @@ Rectangle {
                 id: chatHeaderBar
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.dp56
-                docsOpen: root.docsMode
-                onDocsToggleRequested: {
-                    if (!root.docsView && root.showInChatSearch) root.closeSearch();
-                    root.docsView = !root.docsView;
-                }
+                docsOpen: area.docsShown
+                onDocsToggleRequested: area.toggleDocs()
                 compactWindow: root.compactWindow
                 headerOverflow: root.headerOverflow
                 headerSearchOverflow: root.headerSearchOverflow
-                searchOpen: root.showInChatSearch
-                onHeaderTargetRequested: root.openHeaderTarget()
-                onSearchToggled: root.showInChatSearch && !root.docsMode ? root.closeSearch() : root.openSearch()
+                searchOpen: area.searchOpen
+                onHeaderTargetRequested: area.openHeaderTarget()
+                onSearchToggled: area.toggleSearch()
                 onMoreRequested: function(anchor: Item): void { popups.openHeaderMore(anchor); }
             }
 
@@ -445,21 +258,14 @@ Rectangle {
                 id: searchBarLoader
                 Layout.fillWidth: true
                 Layout.preferredHeight: searchBarLoader.active ? Theme.dp(42) : 0
-                active: root.showInChatSearch
+                active: area.searchOpen
                 visible: searchBarLoader.active
-                onLoaded: {
-                    const bar = searchBarLoader.item as ChatSearchBar;
-                    if (bar === null) return;
-                    if (root.focusSearchPending) {
-                        root.focusSearchPending = false;
-                        bar.focusInput();
-                    }
-                }
+                onLoaded: root.focusSearchBar()
                 sourceComponent: ChatSearchBar {
                     id: loadedSearchBar
                     availableHeight: root.height
-                    onHitsChanged: root.searchHits = loadedSearchBar.hits
-                    onCursorChanged: root.searchCursor = loadedSearchBar.cursor
+                    onHitsChanged: area.hits = loadedSearchBar.hits
+                    onCursorChanged: area.cursor = loadedSearchBar.cursor
                     onHitRequested: root.showSearchHit()
                     onCloseRequested: root.closeSearch()
                 }
@@ -563,8 +369,8 @@ Rectangle {
             ChatJumpButtons {
                 messageCount: messageList.count
                 listHeight: messageList.height
-                distanceToEnd: messageList.distanceToEnd
-                newBelow: scrollPolicy.newBelow
+                distanceToEnd: driver.distance
+                newBelow: driver.newBelow
                 onJumpToBottomRequested: root.jumpToBottom()
                 onMentionJumpRequested: function(msgId: string): void {
                     root.jumpToMessage(msgId, "", ChatRevealFlow.Stay);
@@ -600,8 +406,8 @@ Rectangle {
             Rectangle {
                 id: floatingDatePill
                 objectName: "floatingDatePill"
-                readonly property string label: scrollPolicy.dateLabel
-                readonly property bool shown: scrollPolicy.dateShown
+                readonly property string label: driver.dateLabel
+                readonly property bool shown: driver.dateShown
                 z: 5
                 anchors.top: messageList.top
                 anchors.topMargin: pinBar.visible ? Theme.dp56 + Theme.dp8 : Theme.dp8
@@ -621,12 +427,6 @@ Rectangle {
                     color: "#FFFFFF"
                     font.pixelSize: Theme.fontSmall
                 }
-
-                Timer {
-                    id: floatingDateTimer
-                    interval: 1200
-                    onTriggered: scrollPolicy.hideDate()
-                }
             }
 
             MessageRowScope {
@@ -642,9 +442,9 @@ Rectangle {
                 peerAvatar: ZaloClient.currentConversationAvatar
                 ownName: ZaloClient.currentUserName
                 ownAvatar: ZaloClient.currentUserAvatar
-                searchFocusId: root.searchFocusId !== "" ? root.searchFocusId : root.foundMsgId
-                flashMsgId: root.flashMsgId
-                viewportY: messageList.viewportY
+                searchFocusId: area.hitId !== "" ? area.hitId : driver.foundMsgId
+                flashMsgId: driver.flashMsgId
+                viewportY: driver.viewportY
                 viewportHeight: messageList.height
                 scrolling: messageList.ZScroll.scrolling
                 touchActionMsgId: root.touchActionMsgId
@@ -652,7 +452,7 @@ Rectangle {
 
             ListView {
                 id: messageList
-                visible: !root.docsMode
+                visible: !area.docsShown
                 objectName: "messageList"
                 activeFocusOnTab: true
                 anchors.fill: parent
@@ -673,50 +473,20 @@ Rectangle {
                 reuseItems: false
                 highlightFollowsCurrentItem: false
                 cacheBuffer: Math.round(Math.max(Theme.dp(600), height * 0.75))
-                readonly property real viewportY: Math.floor(contentY / 120) * 120
                 spacing: 0
                 topMargin: pinBar.visible ? Theme.dp16 + Theme.dp56 : Theme.dp16
                 bottomMargin: 5
 
-                function scrollMessagesBy(deltaY: real): void {
-                    if (messageList.count <= 0) return;
-                    const nextY = scrollPolicy.scrolledY(deltaY);
-                    messageList.contentY = nextY;
-                    scrollPolicy.noteUserScroll(nextY);
-                    if (deltaY < 0 && nextY <= messageList.originY + Theme.dp(80)) ZaloClient.loadOlderMessages();
-                }
-                Keys.onUpPressed: function(event: KeyEvent): void { messageList.scrollMessagesBy(-Theme.dp64); event.accepted = true; }
-                Keys.onDownPressed: function(event: KeyEvent): void { messageList.scrollMessagesBy(Theme.dp64); event.accepted = true; }
-                Keys.onPressed: function(event: KeyEvent): void {
-                    const page = Math.max(Theme.dp(120), messageList.height * 0.85);
-                    if (event.key === Qt.Key_PageUp) {
-                        messageList.scrollMessagesBy(-page);
-                        event.accepted = true;
-                    } else if (event.key === Qt.Key_PageDown) {
-                        messageList.scrollMessagesBy(page);
-                        event.accepted = true;
-                    } else if (event.key === Qt.Key_Home) {
-                        messageList.scrollMessagesBy(-(messageList.contentHeight + messageList.height));
-                        event.accepted = true;
-                    } else if (event.key === Qt.Key_End) {
-                        root.jumpToBottom();
-                        event.accepted = true;
-                    } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && composerBox.visible) {
-                        composerBox.focusInput();
-                        event.accepted = true;
-                    } else if (event.key === Qt.Key_Left && event.modifiers === Qt.NoModifier && !UiWindow.isChatFocused) {
+                function pressKey(event: KeyEvent): void {
+                    const action = driver.pressKey(event.key, event.modifiers, event.text, composerBox.visible, UiWindow.isChatFocused);
+                    event.accepted = action !== MessageListDriver.Ignored;
+                    if (action === MessageListDriver.ToSidebar || (action === MessageListDriver.Escape && !area.escape()))
                         root.focusSidebarRequested();
-                        event.accepted = true;
-                    } else if (event.key === Qt.Key_Escape && !UiWindow.isChatFocused) {
-                        if (!root.handleEscape()) root.focusSidebarRequested();
-                        event.accepted = true;
-                    } else if (composerBox.visible && event.text !== "" && event.text >= " "
-                               && (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) === 0) {
-                        composerBox.focusInput();
-                        composerBox.insertText(event.text);
-                        event.accepted = true;
-                    }
+                    if (action !== MessageListDriver.ToComposer && action !== MessageListDriver.TypeInComposer) return;
+                    composerBox.focusInput();
+                    if (action === MessageListDriver.TypeInComposer) composerBox.insertText(event.text);
                 }
+                Keys.onPressed: function(event: KeyEvent): void { messageList.pressKey(event); }
 
                 ZScroll.smooth: true
                 ZScroll.vertical: ZScrollBar {
@@ -728,57 +498,11 @@ Rectangle {
                     NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 150; easing.type: Easing.OutQuad }
                 }
 
-                function scrollToEnd(): void {
-                    scrollPolicy.beginAutoScroll();
-                    messageList.positionViewAtEnd();
-                    messageList.contentY = scrollPolicy.endTargetY(messageList.contentY);
-                    scrollPolicy.endAutoScroll();
-                }
-
-                readonly property bool stickToBottom: scrollPolicy.stickToBottom
-                readonly property real distanceToEnd: Math.max(0, originY + contentHeight + bottomMargin - height - contentY)
-                function refreshFloatingDate(): void {
-                    if (!scrollPolicy.scrollIdle() || messageList.count === 0) return;
-                    root.updateFloatingDate(messageList.distanceToEnd);
-                }
-                onViewportYChanged: messageList.refreshFloatingDate()
-                ZScroll.onScrollEnded: {
-                    messageList.refreshFloatingDate();
-                    scrollAnchorTimer.restart();
-                }
-                Connections {
-                    target: ZaloClient.messageModel
-                    function onIncomingAppended(count: int): void {
-                        scrollPolicy.noteIncoming(count);
-                    }
-                    function onOutgoingAppended(): void {
-                        root.jumpToBottom();
-                        stickyFollowTimer.restart();
-                    }
-                    function onUnreadMarkerChanged(row: int): void {
-                        const scrollRow = scrollPolicy.markerScrollRow(row);
-                        if (scrollRow < 0) return;
-                        markerScrollTimer.row = scrollRow;
-                        markerScrollTimer.restart();
-                    }
-                    function onModelAboutToBeReset(): void {
-                        root.saveScrollAnchor(root.draftConvId);
-                        scrollPolicy.beginReset(root.topMessageId());
-                    }
-                    function onModelReset(): void {
-                        const row = scrollPolicy.rowAfterReset(ZaloClient.messageModel.rowOfMessage(scrollPolicy.resetAnchor()));
-                        resetScrollTimer.row = row;
-                        if (row >= 0) resetScrollTimer.restart();
-                        else stickyFollowTimer.restart();
-                        resettingClearTimer.restart();
-                    }
-                    function onOlderPrepended(count: int): void {
-                        const row = scrollPolicy.rowAfterPrepend(count, messageList.headerItem ? messageList.headerItem.height : 0);
-                        if (row < 0) return;
-                        prependScrollTimer.row = row;
-                        prependScrollTimer.restart();
-                    }
-                }
+                function scrollMessagesBy(deltaY: real): void { driver.scrollBy(deltaY); }
+                function scrollToEnd(): void { driver.scrollToEnd(); }
+                readonly property bool stickToBottom: driver.stickToBottom
+                readonly property real distanceToEnd: driver.distance
+                ZScroll.onScrollEnded: driver.scrollEnded()
 
                 header: Item {
                     width: messageList.width
@@ -818,11 +542,8 @@ Rectangle {
                 anchors.rightMargin: Theme.dp14
                 acceptedButtons: Qt.LeftButton
                 onPressed: function(mouse: MouseEvent): void {
-                    const ranged = (mouse.modifiers & Qt.ShiftModifier) !== 0;
-                    const row = ranged || (mouse.modifiers & Qt.ControlModifier) !== 0
-                                ? messageList.itemAt(mouse.x, mouse.y + messageList.contentY) as ChatMessageRow : null;
-                    mouse.accepted = row !== null && !(ranged && row.selectingText) && selection.canPick(row.msgId);
-                    messagePickArea.pressedId = mouse.accepted ? row.msgId : "";
+                    messagePickArea.pressedId = driver.pickedAt(mouse.x, mouse.y, mouse.modifiers);
+                    mouse.accepted = messagePickArea.pressedId !== "" && selection.canPick(messagePickArea.pressedId);
                 }
                 onClicked: function(mouse: MouseEvent): void {
                     messageList.forceActiveFocus();
@@ -908,7 +629,7 @@ Rectangle {
                 selectedCount: selection.count
                 onExitRequested: selection.exit()
                 onCopyRequested: {
-                    if (root.copiedText() !== "") ZaloClient.showNotice(I18n.t("Đã sao chép", "Copied"));
+                    if (ZaloClient.copyMessages(selection.selectedIds) !== "") ZaloClient.showNotice(I18n.t("Đã sao chép", "Copied"));
                     selection.exit();
                 }
                 onForwardRequested: {
@@ -956,39 +677,25 @@ Rectangle {
                     onMoreRequested: function(anchor: Item): void { root.openComposerMore(anchor); }
                 }
             }
-            onFormattingActiveChanged: {
-                if (messageList.stickToBottom || messageList.distanceToEnd < 48) followEndTimer.restart();
-            }
+            onFormattingActiveChanged: driver.keepEnd()
             onMoreRequested: function(anchor: Item): void { root.openComposerMore(anchor); }
             onAttachHoveredChanged: {
                 if (!composerBox.attachHovered) popups.closeComposerMoreSoon();
             }
             onPickerRequested: function(tab: int): void { root.openEmojiPicker(tab); }
-            onHoveredPickerTabChanged: {
-                if (composerBox.hoveredPickerTab >= 0) root.hoverEmojiPicker(composerBox.hoveredPickerTab);
-                else if (root.emojiPickerOpen) emojiLeaveTimer.restart();
-            }
             onFormatMenuRequested: function(kind: string, anchor: Item): void { popups.openFormatMenu(kind, anchor); }
-            onListPageRequested: function(direction: int): void {
-                messageList.scrollMessagesBy(direction * Math.max(Theme.dp(120), messageList.height * 0.85));
-            }
+            onListPageRequested: function(direction: int): void { driver.scrollPage(direction); }
             onListFocusRequested: function(event: KeyEvent): void {
                 event.accepted = messageList.visible;
                 if (!messageList.visible) return;
                 messageList.forceActiveFocus();
-                messageList.scrollMessagesBy(-Theme.dp64);
+                driver.scrollBy(-Theme.dp64);
             }
             onEscapePressed: function(event: KeyEvent): void {
-                if (root.handleEscape()) {
-                    event.accepted = true;
-                    return;
-                }
-                if (!UiWindow.isChatFocused) {
-                    root.focusSidebarRequested();
-                    event.accepted = true;
-                    return;
-                }
-                event.accepted = false;
+                event.accepted = true;
+                if (area.escape()) return;
+                if (UiWindow.isChatFocused) event.accepted = false;
+                else root.focusSidebarRequested();
             }
         }
     }
@@ -1004,7 +711,7 @@ Rectangle {
 
     Loader {
         id: docsLoader
-        active: root.docsMode
+        active: area.docsShown
         visible: active
         z: 4
         anchors.top: root.top
@@ -1047,88 +754,45 @@ Rectangle {
         onLoaded: if (item) item.objectName = "conversationInfoPanel"
     }
 
-    property bool emojiPickerOpen: false
-    property int emojiPickerTab: 0
-    property bool emojiPickerByHover: false
-    property bool emojiPopupHovered: false
-    property EmojiPickerPopup activeEmojiPicker: null
-    function openEmojiPicker(tab: int): void {
-        root.emojiPickerByHover = false;
-        root.showEmojiPicker(tab);
-    }
-    function hoverEmojiPicker(tab: int): void {
-        if (root.emojiPickerOpen && !composerBox.pickerSplit) return;
-        if (!root.emojiPickerOpen) root.emojiPickerByHover = true;
-        root.showEmojiPicker(tab);
-    }
-    function showEmojiPicker(tab: int): void {
-        root.emojiPickerTab = tab;
-        if (root.emojiPickerOpen && root.activeEmojiPicker !== null) {
-            root.activeEmojiPicker.tab = tab;
-            root.preparePickerTab(tab);
-            return;
-        }
-        root.emojiPickerOpen = true;
-    }
-    function preparePickerTab(tab: int): void {
-        if (tab === 1) ZaloClient.stickers.load();
-        else if (tab === 2 && ZaloClient.gifs.results.length === 0) ZaloClient.gifs.search("");
-    }
-    function emojiSearchFocused(): bool {
-        return root.activeEmojiPicker !== null ? root.activeEmojiPicker.searchFocused : false;
-    }
-    function closeEmojiPicker(): void {
-        root.emojiPickerOpen = false;
-    }
-    Timer {
-        id: emojiLeaveTimer
-        interval: 220
-        onTriggered: if (composerBox.hoveredPickerTab < 0 && !root.emojiPopupHovered && !root.emojiSearchFocused()) root.closeEmojiPicker()
-    }
+    function openEmojiPicker(tab: int): void { picker.show(tab); }
     Loader {
-        active: root.emojiPickerOpen
+        active: picker.open
         sourceComponent: ZPopup {
             id: emojiPopup
             parent: root
             x: root.chatColumnWidth - width - Theme.menuGap
-            y: Math.max(16, root.itemTopInRoot(composerBox) - height - Theme.menuGap)
+            y: Math.max(16, composerBox.y - height - Theme.menuGap)
             width: Math.min(Theme.dp(380), root.chatColumnWidth - 32)
             height: Math.min(root.height - 32, Theme.dp(420))
             padding: 0
             Component.onCompleted: emojiPopup.open()
             onClosed: {
-                root.emojiPopupHovered = false;
+                picker.popupHovered = false;
                 root.activeEmojiPicker = null;
-                root.emojiPickerOpen = false;
+                picker.open = false;
             }
             background: Item {}
             contentItem: EmojiPickerPopup {
                 id: emojiPicker
-                tab: root.emojiPickerTab
-                focusSearch: emojiPopup.opened && !root.emojiPickerByHover
+                tab: picker.tab
+                focusSearch: emojiPopup.opened && !picker.byHover
                 HoverHandler {
                     id: emojiPickerHover
-                    onHoveredChanged: {
-                        root.emojiPopupHovered = emojiPickerHover.hovered;
-                        if (!emojiPickerHover.hovered) emojiLeaveTimer.restart();
-                    }
+                    onHoveredChanged: picker.popupHovered = emojiPickerHover.hovered
                 }
-                Component.onCompleted: {
-                    root.activeEmojiPicker = emojiPicker;
-                    root.preparePickerTab(root.emojiPickerTab);
-                }
+                Component.onCompleted: root.activeEmojiPicker = emojiPicker
                 Component.onDestruction: if (root.activeEmojiPicker === emojiPicker) root.activeEmojiPicker = null
                 onEmojiSelected: function(emoji: string): void {
                     composerBox.insertEmoji(emoji);
                 }
                 onStickerSelected: function(sticker: var): void {
                     ZaloClient.stickers.send(sticker);
-                    root.emojiPickerOpen = false;
+                    picker.open = false;
                     composerBox.focusInput();
                 }
                 onGifSelected: function(url: string): void {
                     ZaloClient.sendGifFromUrl(url);
-                    root.emojiPickerOpen = false;
+                    picker.open = false;
                     composerBox.focusInput();
                 }
             }
@@ -1211,7 +875,7 @@ Rectangle {
         TapHandler {
             acceptedButtons: Qt.BackButton
             gesturePolicy: TapHandler.DragThreshold
-            onTapped: root.compactBack()
+            onTapped: root.goBack()
         }
     }
 }

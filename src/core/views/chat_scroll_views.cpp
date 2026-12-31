@@ -291,9 +291,7 @@ void ChatRevealFlow::showReply(const QString& msgId, int direction) {
 }
 
 void ChatRevealFlow::setModel(Models::MessageModel* model) {
-    if (m_model == model) return;
     m_model = model;
-    emit modelChanged();
 }
 
 void ChatRevealFlow::finish(const QString& msgId) {

@@ -28,10 +28,10 @@ public:
     Q_INVOKABLE QVariantMap menuInfoFor(const QString& msgId) const;
     Q_INVOKABLE QString bankPrefill(const QString& text, int bin, const QString& bankName, const QString& account,
                                     const QString& holder) const;
-    Q_INVOKABLE QVariantMap switchConversation(const QString& previousConvId, const QString& previousDraft,
-                                               Zalos::Core::Views::MessageSelection* selection = nullptr,
-                                               Zalos::Core::Views::ChatSuggestController* suggestions = nullptr,
-                                               Zalos::Core::Views::DraftAttachmentModel* attachments = nullptr);
+    Q_INVOKABLE int switchConversation(const QString& previousConvId, const QString& previousDraft,
+                                       Zalos::Core::Views::MessageSelection* selection = nullptr,
+                                       Zalos::Core::Views::ChatSuggestController* suggestions = nullptr,
+                                       Zalos::Core::Views::DraftAttachmentModel* attachments = nullptr);
     Q_INVOKABLE QString beginDraft(const QString& convId);
     Q_INVOKABLE void finishDraft(const QString& convId, Zalos::Core::Views::DraftAttachmentModel* attachments);
     Q_INVOKABLE void saveConversationInfo(const QString& name, const QString& description,

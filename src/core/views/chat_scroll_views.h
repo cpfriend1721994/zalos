@@ -11,18 +11,7 @@ namespace Zalos::Core::Views {
 
 class ChatScrollPolicy : public QObject {
     Q_OBJECT
-    Q_PROPERTY(qreal contentY READ contentY WRITE setContentY FINAL)
-    Q_PROPERTY(qreal originY READ originY WRITE setOriginY FINAL)
-    Q_PROPERTY(qreal contentHeight READ contentHeight WRITE setContentHeight FINAL)
-    Q_PROPERTY(qreal topMargin READ topMargin WRITE setTopMargin FINAL)
-    Q_PROPERTY(qreal bottomMargin READ bottomMargin WRITE setBottomMargin FINAL)
-    Q_PROPERTY(qreal viewHeight READ viewHeight WRITE setViewHeight FINAL)
-    Q_PROPERTY(int count READ count WRITE setCount FINAL)
     Q_PROPERTY(bool moving READ moving WRITE setMoving FINAL)
-    Q_PROPERTY(bool flicking READ flicking WRITE setFlicking FINAL)
-    Q_PROPERTY(bool atYBeginning READ atYBeginning WRITE setAtYBeginning FINAL)
-    Q_PROPERTY(bool loadingHistory READ loadingHistory WRITE setLoadingHistory FINAL)
-    Q_PROPERTY(bool historyExhausted READ historyExhausted WRITE setHistoryExhausted FINAL)
     Q_PROPERTY(bool stickToBottom READ stickToBottom NOTIFY stickToBottomChanged FINAL)
     Q_PROPERTY(int newBelow READ newBelow NOTIFY newBelowChanged FINAL)
     Q_PROPERTY(QString dateLabel READ dateLabel NOTIFY dateLabelChanged FINAL)
@@ -61,28 +50,29 @@ public:
     QString dateLabel() const { return m_dateLabel; }
     bool dateShown() const { return m_dateShown; }
 
-    Q_INVOKABLE void beginAutoScroll();
-    Q_INVOKABLE void endAutoScroll();
-    Q_INVOKABLE bool scrollIdle() const;
-    Q_INVOKABLE qreal endTargetY(qreal current) const;
-    Q_INVOKABLE qreal scrolledY(qreal delta) const;
-    Q_INVOKABLE void noteUserScroll(qreal y);
+    void beginAutoScroll();
+    void endAutoScroll();
+    bool scrollIdle() const;
+    qreal endTargetY(qreal current) const;
+    qreal scrolledY(qreal delta) const;
+    void noteUserScroll(qreal y);
     void beginConversation(bool stick);
-    Q_INVOKABLE void openConversation(int scrollRow);
-    Q_INVOKABLE bool settled() const;
-    Q_INVOKABLE bool wantsDate(qreal distance, int rows);
-    Q_INVOKABLE bool showDate(double ts, const QString& label, bool separatorAtTop);
-    Q_INVOKABLE void hideDate();
-    Q_INVOKABLE void beginReveal(int row);
-    Q_INVOKABLE qreal revealContentY(qreal itemY, qreal itemHeight, qreal overlayTop) const;
-    Q_INVOKABLE int markerScrollRow(int row);
-    Q_INVOKABLE void noteIncoming(int added);
-    Q_INVOKABLE void clearNewBelow();
-    Q_INVOKABLE void beginReset(const QString& topMsgId);
-    Q_INVOKABLE QString resetAnchor() const { return m_resetAnchor; }
-    Q_INVOKABLE void endReset();
-    Q_INVOKABLE int rowAfterReset(int anchorRow) const;
-    Q_INVOKABLE int rowAfterPrepend(int added, qreal headerHeight) const;
+    void openConversation(int scrollRow);
+    bool settled() const;
+    qreal distanceToEnd() const;
+    bool wantsDate(qreal distance, int rows);
+    bool showDate(double ts, const QString& label, bool separatorAtTop);
+    void hideDate();
+    void beginReveal(int row);
+    qreal revealContentY(qreal itemY, qreal itemHeight, qreal overlayTop) const;
+    int markerScrollRow(int row);
+    void noteIncoming(int added);
+    void clearNewBelow();
+    void beginReset(const QString& topMsgId);
+    QString resetAnchor() const { return m_resetAnchor; }
+    void endReset();
+    int rowAfterReset(int anchorRow) const;
+    int rowAfterPrepend(int added, qreal headerHeight) const;
 
 signals:
     void stickToBottomChanged();
@@ -98,7 +88,6 @@ signals:
 private:
     qreal endY() const;
     qreal scrollMaxY() const;
-    qreal distanceToEnd() const;
     qreal minRevealY() const;
     qreal maxRevealY() const;
     void setStick(bool value);
@@ -141,7 +130,6 @@ private:
 
 class ChatRevealFlow : public QObject {
     Q_OBJECT
-    Q_PROPERTY(Zalos::Core::Models::MessageModel* model READ model WRITE setModel NOTIFY modelChanged FINAL)
 
 public:
     enum Kind { None = 0, Jump = 1, Search = 2, Found = 3, Reaction = 4, ReactionJump = 5 };
@@ -154,14 +142,13 @@ public:
     Models::MessageModel* model() const { return m_model.data(); }
     void setModel(Models::MessageModel* model);
 
-    Q_INVOKABLE void start(int kind, const QString& msgId, const QString& cliMsgId = QString(), int after = Stay);
-    Q_INVOKABLE void beginReactionWalk();
-    Q_INVOKABLE void showReply(const QString& msgId, int direction);
-    Q_INVOKABLE void finish(const QString& msgId);
+    void start(int kind, const QString& msgId, const QString& cliMsgId = QString(), int after = Stay);
+    void beginReactionWalk();
+    void showReply(const QString& msgId, int direction);
+    void finish(const QString& msgId);
     void resolve(const QString& msgId, int row, const QString& rowMsgId);
 
 signals:
-    void modelChanged();
     void requested(const QString& msgId);
     void shown(int row, const QString& msgId, int kind, int after);
     void missing();

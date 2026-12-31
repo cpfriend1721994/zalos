@@ -2,7 +2,11 @@
 #include <QClipboard>
 #include <QMimeData>
 #include "core/network/bank_directory.h"
+#include "core/platform/ui_state.h"
+#include "core/views/chat_area_state.h"
 #include "core/views/chat_controller_views.h"
+#include "core/views/message_list_driver.h"
+#include "core/views/message_selection.h"
 
 class TestSystemChatController : public QObject {
     Q_OBJECT
@@ -28,8 +32,7 @@ private slots:
         client.setLoggedInForTesting(true);
         client.setMyUidForTesting(QStringLiteral("u-ctl-me"));
         client.selectConversation(QStringLiteral("u-ctl-b"), QStringLiteral("Fixture Controller B"), QString());
-        const QVariantMap result = client.chatController()->switchConversation(QString(), QString());
-        QCOMPARE(result.value(QStringLiteral("scrollRow")).toInt(), -1);
+        QCOMPARE(client.chatController()->switchConversation(QString(), QString()), -1);
     }
 
     void testSwitchConversationSavesPreviousDraft() {
@@ -55,6 +58,110 @@ private slots:
         client.parkDraftAttachments(QStringLiteral("u-ctl-a"), rows);
         client.logout(false);
         QVERIFY(client.takeParkedAttachments(QStringLiteral("u-ctl-a")).isEmpty());
+    }
+
+    void testEscapeLeavesOneThingAtATime() {
+        using Zalos::Core::Views::ChatAreaState;
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        Zalos::Core::Views::MessageSelection selection;
+        ChatAreaState area;
+        area.setProperty("selection", QVariant::fromValue(&selection));
+        QSignalSpy closeResults(&area, &ChatAreaState::resultsCloseRequested);
+        QVERIFY(!area.escape());
+
+        area.openSearch();
+        area.setHits({QStringLiteral("7001"), QStringLiteral("7002")});
+        area.setCursor(1);
+        QCOMPARE(area.hitId(), QStringLiteral("7002"));
+        area.setProperty("resultsOpen", true);
+        selection.enter(QString());
+        client.ui()->setShowConversationInfo(true);
+        area.setProperty("infoCovers", true);
+
+        QVERIFY(area.escape());
+        QVERIFY(!selection.selectionMode() && area.searchOpen());
+        QVERIFY(area.escape());
+        QCOMPARE(closeResults.count(), 1);
+        area.setProperty("resultsOpen", false);
+        QVERIFY(area.escape());
+        QVERIFY(!area.searchOpen() && area.hitId().isEmpty() && client.ui()->showConversationInfo());
+        QVERIFY(area.escape());
+        QVERIFY(!client.ui()->showConversationInfo());
+    }
+
+    void testSearchFocusIsHandedOverOnce() {
+        using Zalos::Core::Views::ChatAreaState;
+        ZaloClient client;
+        ChatAreaState area;
+        QSignalSpy focus(&area, &ChatAreaState::searchFocusRequested);
+        const auto bar = connect(&area, &ChatAreaState::searchOpenChanged, &area, [&area]() {
+            if (area.searchOpen()) QVERIFY(area.takeSearchFocus());
+        });
+        area.openSearch();
+        QCOMPARE(focus.count(), 0);
+        QVERIFY(!area.takeSearchFocus());
+        disconnect(bar);
+        area.openSearch();
+        QCOMPARE(focus.count(), 1);
+        area.closeSearch();
+        QVERIFY(!area.takeSearchFocus());
+        area.toggleDocs();
+        QVERIFY(area.docsWanted());
+        area.toggleSearch();
+        QVERIFY(area.searchOpen() && !area.docsWanted());
+        area.toggleDocs();
+        QVERIFY(!area.searchOpen() && area.docsWanted());
+    }
+
+    void testEmojiPickerFollowsButtonsAndPointer() {
+        using Zalos::Core::Views::EmojiPickerState;
+        ZaloClient client;
+        EmojiPickerState picker;
+        QSignalSpy shown(&picker, &EmojiPickerState::tabShown);
+        picker.setButtonTab(1);
+        QVERIFY(picker.isOpen() && picker.byHover());
+        QCOMPARE(picker.tab(), 1);
+        picker.setButtonTab(2);
+        QCOMPARE(picker.tab(), 1);
+        picker.setProperty("split", true);
+        picker.setButtonTab(0);
+        QCOMPARE(picker.tab(), 0);
+        QCOMPARE(shown.count(), 1);
+        picker.setPopupHovered(true);
+        picker.setButtonTab(-1);
+        QTest::qWait(300);
+        QVERIFY(picker.isOpen());
+        emit client.userInputReceived();
+        QVERIFY(picker.isOpen());
+        picker.setPopupHovered(false);
+        QTRY_VERIFY(!picker.isOpen());
+        picker.show(2);
+        QVERIFY(picker.isOpen() && !picker.byHover());
+        picker.setProperty("searching", true);
+        emit client.userInputReceived();
+        QVERIFY(picker.isOpen());
+        picker.setProperty("searching", false);
+        emit client.userInputReceived();
+        QVERIFY(!picker.isOpen());
+    }
+
+    void testListKeysScrollTypeOrLeave() {
+        using Zalos::Core::Views::MessageListDriver;
+        ZaloClient client;
+        MessageListDriver driver;
+        const auto press = [&driver](int key, int modifiers, const QString& text, bool composer, bool chatFocused) {
+            return driver.pressKey(key, modifiers, text, composer, chatFocused);
+        };
+        QCOMPARE(press(Qt::Key_PageDown, 0, {}, true, false), int(MessageListDriver::Handled));
+        QCOMPARE(press(Qt::Key_Return, 0, QStringLiteral("\r"), true, false), int(MessageListDriver::ToComposer));
+        QCOMPARE(press(Qt::Key_Return, 0, QStringLiteral("\r"), false, false), int(MessageListDriver::Ignored));
+        QCOMPARE(press(Qt::Key_Left, 0, {}, true, false), int(MessageListDriver::ToSidebar));
+        QCOMPARE(press(Qt::Key_Left, 0, {}, true, true), int(MessageListDriver::Ignored));
+        QCOMPARE(press(Qt::Key_Escape, 0, QStringLiteral("\x1b"), true, false), int(MessageListDriver::Escape));
+        QCOMPARE(press(Qt::Key_A, 0, QStringLiteral("a"), true, false), int(MessageListDriver::TypeInComposer));
+        QCOMPARE(press(Qt::Key_A, Qt::ControlModifier, QStringLiteral("a"), true, false), int(MessageListDriver::Ignored));
+        QCOMPARE(press(Qt::Key_A, 0, QStringLiteral("a"), false, false), int(MessageListDriver::Ignored));
     }
 
     void testPastedTableStaysText() {
