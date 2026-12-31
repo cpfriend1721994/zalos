@@ -178,6 +178,7 @@ Item {
     FriendCard {
         id: friendCard
         uid: ZaloClient.profile.userId
+        onViewerRequested: function(items: var, index: int): void { ImageViewerState.show(items, index); }
     }
 
     Component {
@@ -626,6 +627,14 @@ Item {
                     UserProfileInfoRows {
                         id: infoRows
                         editing: root.isEditing
+                    }
+
+                    Loader {
+                        active: friendCard.known
+                        visible: active
+                        Layout.fillWidth: true
+                        Layout.topMargin: Theme.dp8
+                        sourceComponent: UserProfileFriendPanel { card: friendCard }
                     }
 
                     Item { Layout.preferredHeight: Theme.dp8 }

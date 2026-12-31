@@ -45,6 +45,7 @@
 #include "test_settle.h"
 #include "media/media_utils.h"
 #include "paint/avatar_item.h"
+#include "paint/fact_row_item.h"
 #include "paint/people_board_item.h"
 #include "paint/poll_option_item.h"
 #include "core/network/friend_book.h"
@@ -5126,6 +5127,28 @@ Item {
         QVERIFY(other.loadFriendBook(QStringLiteral("u-b")).isEmpty());
     }
 
+    void testRestoreFillsOnlyBlankNotes() {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("notes.db"));
+        const QString me = QStringLiteral("u-a");
+        ZaloOfflineStore store(path);
+        store.bindOwner(me);
+        QVERIFY(store.saveFriendRecord(me, QStringLiteral("u-1"), {.note = QStringLiteral("size L"), .remindDays = 7, .remindFrom = 5}));
+        QVERIFY(store.saveFriendRecord(me, QStringLiteral("u-2"), {.note = QStringLiteral("old"), .remindDays = 30}));
+        const QString snapshot = dir.filePath(QStringLiteral("copy.db"));
+        QVERIFY(ZaloOfflineStore::snapshotAt(path, snapshot, me));
+
+        ZaloOfflineStore other(dir.filePath(QStringLiteral("other.db")));
+        QVERIFY(other.saveFriendRecord(me, QStringLiteral("u-1"), {.close = true}));
+        QVERIFY(other.saveFriendRecord(me, QStringLiteral("u-2"), {.note = QStringLiteral("new"), .remindDays = 14}));
+        QVERIFY(other.mergeFromSnapshot(snapshot).ok);
+        const auto merged = other.loadFriendBook(me);
+        const Zalos::Core::Offline::FriendRecord filled{.close = true, .note = QStringLiteral("size L"), .remindDays = 7, .remindFrom = 5};
+        QVERIFY(merged.value(QStringLiteral("u-1")) == filled);
+        QCOMPARE(merged.value(QStringLiteral("u-2")).note, QStringLiteral("new"));
+        QCOMPARE(merged.value(QStringLiteral("u-2")).remindDays, 14);
+    }
+
     void testChatActivityCountsEachConversation() {
         QTemporaryDir dir;
         const QString path = dir.filePath(QStringLiteral("activity.db"));
@@ -5163,7 +5186,7 @@ Item {
         QVERIFY(boardPeople(today.board(), QStringLiteral("suggested")).isEmpty());
         QVERIFY(client.currentConversationId().isEmpty());
 
-        today.dismiss(QStringLiteral("u-today-3"));
+        today.dismiss(QStringLiteral("quiet"), QStringLiteral("u-today-3"));
         QVERIFY(boardPeople(today.board(), QStringLiteral("quiet")).isEmpty());
 
         client.setHiddenThreadsForTesting({QStringLiteral("u-today-3")});
@@ -5179,6 +5202,162 @@ Item {
         card.setUid(QStringLiteral("u-stranger"));
         card.toggleClose();
         QVERIFY(!card.known() && !card.close());
+    }
+
+    void testKeepInTouchReminderFollowsTheChat() {
+        ZaloClient client;
+        seedFriendsForToday(client);
+        auto* book = client.friendBook();
+        const QString uid = QStringLiteral("u-today-3");
+        const QDate today = QDate::currentDate();
+        const auto morning = [&today](int days) { return QDateTime(today.addDays(days), QTime(9, 0)); };
+        QSignalSpy announced(book, &Zalos::Core::Network::FriendBook::remindersDue);
+
+        book->setReminderDays(uid, 7);
+        QCOMPARE(book->reminderDay(uid), today.addDays(7));
+        QVERIFY(book->dueReminders(today.addDays(6)).isEmpty());
+        QCOMPARE(book->dueReminders(today.addDays(7)), QStringList{uid});
+        book->announceReminders(QDateTime(today.addDays(7), QTime(3, 0)));
+        QCOMPARE(announced.count(), 0);
+        book->announceReminders(morning(7));
+        book->announceReminders(morning(8));
+        QCOMPARE(announced.count(), 1);
+        QCOMPARE(announced.first().first().toStringList(), QStringList{uid});
+
+        const auto activityOn = [&](int days) {
+            book->setActivityForTesting({{uid, {400, 0, morning(days).toMSecsSinceEpoch()}}});
+        };
+        activityOn(8);
+        QCOMPARE(book->reminderDay(uid), today.addDays(15));
+        book->announceReminders(morning(15));
+        QCOMPARE(announced.count(), 2);
+
+        client.setHiddenThreadsForTesting({uid});
+        QVERIFY(book->dueReminders(today.addDays(40)).isEmpty());
+        client.setHiddenThreadsForTesting({});
+        book->setReminderDays(uid, 0);
+        QVERIFY(!book->reminderDay(uid).isValid());
+    }
+
+    void testDueReminderShowsOnTodayUntilLater() {
+        ZaloClient client;
+        seedFriendsForToday(client);
+        const QString uid = QStringLiteral("u-today-3");
+        auto* store = client.offlineStore();
+        QVERIFY(store != nullptr);
+        const qint64 longAgo = QDateTime::currentMSecsSinceEpoch() - 20 * qint64(86400000);
+        QVERIFY(store->saveFriendRecord(QStringLiteral("u-me"), uid, {.remindDays = 14, .remindFrom = longAgo}));
+        client.friendBook()->reset();
+        client.friendBook()->load();
+        Zalos::Core::Views::FriendsToday today;
+        QCOMPARE(boardPeople(today.board(), QStringLiteral("remind")), QStringList{uid});
+        today.dismiss(QStringLiteral("remind"), uid);
+        QVERIFY(boardPeople(today.board(), QStringLiteral("remind")).isEmpty());
+        QCOMPARE(client.friendBook()->reminderDay(uid), QDate::currentDate().addDays(14));
+        client.friendBook()->setReminderDays(uid, 0);
+    }
+
+    void testReminderNoticeOpensTheChatOrWaits() {
+        ZaloClient client;
+        seedFriendsForToday(client);
+        const QString uid = QStringLiteral("u-today-3");
+        client.friendBook()->setReminderDays(uid, 7);
+        client.triggerNotificationActionForTesting(QStringLiteral("keep_in_touch:"), QStringLiteral("default"), QString());
+        QCOMPARE(client.currentNavigationTab(), QStringLiteral("contacts"));
+        QCOMPARE(client.contactModel()->activeCategory(), QStringLiteral("today"));
+        client.triggerNotificationActionForTesting(QStringLiteral("keep_in_touch:") + uid, QStringLiteral("later"), QString());
+        QVERIFY(client.currentConversationId().isEmpty());
+        client.triggerNotificationActionForTesting(QStringLiteral("keep_in_touch:") + uid, QStringLiteral("default"), QString());
+        QCOMPARE(client.currentConversationId(), uid);
+        client.friendBook()->setReminderDays(uid, 0);
+    }
+
+    void testFriendCardShowsSavedPictures() {
+        ZaloClient client;
+        seedFriendsForToday(client);
+        const QString uid = QStringLiteral("u-today-2");
+        for (int i = 0; i < 7; ++i) {
+            Zalos::Core::Models::MessageItem item;
+            item.id = QString::number(5000 + i);
+            item.setMessageType(MessageType::Image);
+            item.setMediaUrl(QStringLiteral("https://media.example.invalid/%1.jpg").arg(i));
+            item.ts = 1700000000000LL + i * 1000;
+            QVERIFY(client.offlineStore()->saveMessage(uid, item));
+        }
+        Zalos::Core::Views::FriendCard card;
+        QSignalSpy viewer(&card, &Zalos::Core::Views::FriendCard::viewerRequested);
+        card.setUid(uid);
+        QCOMPARE(card.photos()->rowCount(), 5);
+        card.openPhoto(QStringLiteral("5005"));
+        QCOMPARE(viewer.count(), 1);
+        QCOMPARE(viewer.first().at(1).toInt(), 1);
+        QCOMPARE(viewer.first().first().toList().first().toMap().value(QStringLiteral("url")).toString(),
+                 QStringLiteral("https://media.example.invalid/6.jpg"));
+        card.setUid(QStringLiteral("u-stranger"));
+        QCOMPARE(card.photos()->rowCount(), 0);
+    }
+
+    void testPrivateNoteIsSearchable() {
+        ZaloClient client;
+        seedFriendsForToday(client);
+        const QString uid = QStringLiteral("u-today-1");
+        client.friendBook()->setNote(uid, QStringLiteral("Thích cà phê,\nsize M"));
+        client.rebuildContactsForTesting();
+        auto* contacts = client.contactModel();
+        contacts->setCategoryFilter(QStringLiteral("friends"));
+        const auto detail = [contacts](int row) { return contacts->data(contacts->index(row), Zalos::Core::Models::ContactModel::SubtitleRole).toString(); };
+        QVERIFY(detail(1).isEmpty());
+        contacts->setSearchFilter(QStringLiteral("ca phe"));
+        QCOMPARE(contacts->count(), 1);
+        QCOMPARE(contacts->idAtRow(0), uid);
+        QCOMPARE(detail(0), QStringLiteral("Thích cà phê, size M"));
+        contacts->setSearchFilter(QStringLiteral("binh size"));
+        QCOMPARE(contacts->count(), 1);
+        contacts->setSearchFilter(QString());
+        client.friendBook()->setNote(uid, QString());
+        client.rebuildContactsForTesting();
+        contacts->setSearchFilter(QStringLiteral("ca phe"));
+        QCOMPARE(contacts->count(), 0);
+    }
+
+    void testProfileShowsYouAndThisPerson() {
+        ZaloClient client;
+        seedFriendsForToday(client);
+        QQmlApplicationEngine engine;
+        auto* window = openMainWindow(engine, QSize(1040, 760));
+        QVERIFY(window != nullptr);
+        const QString uid = QStringLiteral("u-today-4");
+        client.friendBook()->setNote(uid, QString());
+        client.friendBook()->setReminderDays(uid, 0);
+        client.viewProfile(uid);
+        QTRY_VERIFY(window->findChild<QQuickItem*>(QStringLiteral("friendFacts")) != nullptr);
+        TestSupport::waitForUiSettled(window, 600);
+        auto* facts = window->findChild<Zalos::Core::Paint::FactRowItem*>(QStringLiteral("friendFacts"));
+        QVERIFY(facts != nullptr && facts->height() > 0);
+        QCOMPARE(facts->facts().list.first().value, QStringLiteral("300"));
+
+        auto* note = window->findChild<QQuickItem*>(QStringLiteral("friendNote"));
+        QVERIFY(note != nullptr);
+        note->forceActiveFocus();
+        for (const char key : {'t', 'r', 'a'}) QTest::keyClick(window, key);
+        QTRY_COMPARE(client.friendBook()->note(uid), QStringLiteral("tra"));
+
+        auto* pace = window->findChild<QQuickItem*>(QStringLiteral("friendReminder"));
+        QVERIFY(pace != nullptr);
+        QCOMPARE(pace->property("currentIndex").toInt(), 0);
+        client.friendBook()->setReminderDays(uid, 14);
+        QTRY_COMPARE(pace->property("currentIndex").toInt(), 2);
+        TestSupport::waitForUiSettled(window, 300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_profile_friend.png"));
+
+        client.friendBook()->setNote(QStringLiteral("u-today-3"), QStringLiteral("other"));
+        client.viewProfile(QStringLiteral("u-today-3"));
+        QTRY_COMPARE(window->findChild<QQuickItem*>(QStringLiteral("friendNote"))->property("text").toString(), QStringLiteral("other"));
+        QCOMPARE(client.friendBook()->note(uid), QStringLiteral("tra"));
+        for (const QString& person : {uid, QStringLiteral("u-today-3")}) {
+            client.friendBook()->setNote(person, QString());
+            client.friendBook()->setReminderDays(person, 0);
+        }
     }
 
     void testTodayPageShowsPeopleAndWritesAWish() {

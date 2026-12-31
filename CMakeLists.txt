@@ -791,6 +791,8 @@ set(ZALOS_APP_SOURCES
     src/core/paint/text_pair_item.cpp
     src/core/paint/tile_item.h
     src/core/paint/tile_item.cpp
+    src/core/paint/fact_row_item.h
+    src/core/paint/fact_row_item.cpp
     src/core/paint/people_board_item.h
     src/core/paint/people_board_item.cpp
     src/core/paint/tile_row_item.h
@@ -807,6 +809,7 @@ set(ZALOS_APP_SOURCES
     src/core/paint/settings_row_item.cpp
     src/core/platform/menu_entry.h
     src/core/platform/people_board.h
+    src/core/platform/person_facts.h
     src/core/paint/menu_row_item.h
     src/core/paint/menu_row_item.cpp
     src/core/paint/message_footer_item.h
@@ -1013,6 +1016,7 @@ qt_add_qml_module(zalos_app
         src/qml/modals/UserProfileModal.qml
         src/qml/modals/UserProfileInfoRows.qml
         src/qml/modals/UserProfileAvatarHistory.qml
+        src/qml/modals/UserProfileFriendPanel.qml
         src/qml/modals/UserProfileMutualGroups.qml
         src/qml/modals/UserProfileFooter.qml
         src/qml/modals/LabelMembersModal.qml
