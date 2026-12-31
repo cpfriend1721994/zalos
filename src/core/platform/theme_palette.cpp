@@ -59,11 +59,11 @@ constexpr ZaloPalette kLightHighContrast{
 
 constexpr ZaloPalette kLightAtmosphere{
     .accent = 0xFF0068FF, .accentHover = 0xFF0045AD, .accentTonal = 0xFFE5F1FF, .accentTonalText = 0xFF0045AD,
-    .rail = 0xFF005AE0, .chat = 0xFFE0E6EE, .surface = 0xFFF8F9FB, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFFFFFFF,
-    .text = 0xFF081B3A, .secondaryText = 0xFF4F5D72, .border = 0x1A000000, .bubbleMine = 0xFFE5F1FF,
-    .bubbleTheir = 0xFFFFFFFF, .hover = 0x0F000000, .selected = 0xFFD9E9FF, .pinned = 0xFFE3E6EA,
-    .inputFill = 0xFFE1E6EE, .inputFillHover = 0xFFD5DCE7, .controlFill = 0xFFEAEEF4, .controlFillHover = 0xFFDFE5EE,
-    .controlBorder = 0x2E000000, .mediaPlaceholder = 0xFFD2DAE5, .divider = 0x18000000, .placeholder = 0xFF4F5D72,
+    .rail = 0xFF005AE0, .chat = 0xFFD8DBE0, .surface = 0xFFF8F9FB, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFFFFFFF,
+    .text = 0xFF081B3A, .secondaryText = 0xFF465468, .border = 0x1A000000, .bubbleMine = 0xFFECF4FF,
+    .bubbleTheir = 0xFFFFFFFF, .hover = 0x0F000000, .selected = 0xFFD9E9FF, .pinned = 0xFFE2E5EA,
+    .inputFill = 0xFFDCE1E8, .inputFillHover = 0xFFD0D7E1, .controlFill = 0xFFEAEEF4, .controlFillHover = 0xFFDFE5EE,
+    .controlBorder = 0x2E000000, .mediaPlaceholder = 0xFFC0C6CE, .divider = 0x18000000, .placeholder = 0xFF465468,
     .icon = 0xFF536278, .link = 0xFF005AE0, .focusRing = 0xFF0068FF, .railHover = 0x26000000, .railSelected = 0x40000000,
     .timestamp = 0x80000000, .uiAccent = 0xFF0068FF, .activeness = 0xFF0068FF, .uiLink = 0xFF0068FF,
     .reactionSurface = 0xFFFFFFFF, .inactiveSubtle = 0xFF737D8A, .inactiveDisabled = 0xFFDBDBDB, .activeDisabled = 0xFFADD1FF,
@@ -264,10 +264,13 @@ QColor ThemeManager::previewColor(int mode, int variant, const QString& role) co
         return QColor::fromRgba(p->rail);
     }
     if (role == QLatin1String("chat")) {
-        return atmosphere ? tintLightBase(p->chat, acc, 0.09) : QColor::fromRgba(p->chat);
+        return atmosphere ? tintLightBase(p->chat, acc, 0.06) : QColor::fromRgba(p->chat);
     }
     if (role == QLatin1String("bubbleMine")) {
         if (ownAccent) {
+            if (atmosphere) {
+                return compositeOver(QColor(acc.red(), acc.green(), acc.blue(), 24), QColor(Qt::white));
+            }
             const QColor chatBg = QColor::fromRgba(p->chat);
             const int alpha = mode == ZaloDark ? 75 : 42;
             return QColor::fromRgbF(
@@ -658,7 +661,7 @@ QColor ThemeManager::railSurfaceActiveTint() const {
 }
 
 QColor ThemeManager::computeChatBackgroundColor() const {
-    if (const ZaloPalette* p = zaloPalette()) return paletteTint(p->chat, 0.09);
+    if (const ZaloPalette* p = zaloPalette()) return paletteTint(p->chat, 0.06);
     if (m_isDarkMode) {
         const QColor base = systemPaletteColor(QPalette::Base);
         if (base.isValid()) return base;
@@ -738,6 +741,9 @@ QColor ThemeManager::borderColor() const {
 QColor ThemeManager::chatBubbleMine() const {
     if (hasCustomAccent()) {
         const QColor acc = accentColor();
+        if (!m_isDarkMode && m_themeMode == ZaloLight && m_lightVariant == LightAtmosphere) {
+            return compositeOver(QColor(acc.red(), acc.green(), acc.blue(), 24), QColor(Qt::white));
+        }
         return compositeOver(QColor(acc.red(), acc.green(), acc.blue(), m_isDarkMode ? 75 : 42),
                              m_isDarkMode ? chatBackgroundColor() : surfaceColor());
     }

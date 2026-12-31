@@ -3232,6 +3232,23 @@ Window {
             if (mode == 0 && variant == ThemeManager::LightAtmosphere) {
                 const QColor blueSurface = tm.surfaceColor();
                 const QColor blueChat = tm.chatBackgroundColor();
+                const QStringList presets{QStringLiteral("blue"), QStringLiteral("teal"), QStringLiteral("emerald"),
+                                          QStringLiteral("amber"), QStringLiteral("orange"), QStringLiteral("rose"),
+                                          QStringLiteral("pink"), QStringLiteral("violet"), QStringLiteral("brown"),
+                                          QStringLiteral("gray")};
+                for (const QString& preset : presets) {
+                    tm.setAccentPreset(preset);
+                    const double mineGap = ThemeManager::oklabLightness(tm.chatBubbleMine())
+                                           - ThemeManager::oklabLightness(tm.chatBackgroundColor());
+                    const double theirGap = ThemeManager::oklabLightness(tm.chatBubbleTheir())
+                                            - ThemeManager::oklabLightness(tm.chatBubbleMine());
+                    QVERIFY2(mineGap >= 0.07, qPrintable(preset + QStringLiteral(": mine-chat ") + QString::number(mineGap)));
+                    QVERIFY2(theirGap >= 0.02, qPrintable(preset + QStringLiteral(": their-mine ") + QString::number(theirGap)));
+                    QVERIFY2(ThemeManager::contrastRatio(tm.textColor(), tm.chatBubbleMine()) >= 7.0, qPrintable(preset));
+                    QVERIFY2(ThemeManager::contrastRatio(tm.secondaryTextColor(), tm.chatBackgroundColor()) >= 4.5, qPrintable(preset));
+                    QCOMPARE(tm.previewColor(0, ThemeManager::LightAtmosphere, QStringLiteral("chat")), tm.chatBackgroundColor());
+                    QCOMPARE(tm.previewColor(0, ThemeManager::LightAtmosphere, QStringLiteral("bubbleMine")), tm.chatBubbleMine());
+                }
                 tm.setAccentPreset(QStringLiteral("rose"));
                 QVERIFY(tm.surfaceColor() != blueSurface);
                 QVERIFY(tm.chatBackgroundColor() != blueChat);
