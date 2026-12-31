@@ -1032,6 +1032,7 @@ void ZaloClient::wireFriendBook() {
         return m_conversationModel->contains(uid) ? m_conversationModel->conversation(uid).lastTs : 0;
     };
     hooks.outOfSight = [this](const QString& uid) { return m_hiddenChats->contains(uid) || m_blockList->contains(uid); };
+    hooks.signedIn = [this]() { return m_isLoggedIn; };
     m_friendBook = registerService(new FriendBook(std::move(hooks), this));
     connect(m_friendBook, &FriendBook::contactsChanged, this, &ZaloClient::rebuildContacts);
     connect(m_friendBook, &FriendBook::remindersDue, this, &ZaloClient::showKeepInTouchNotification);

@@ -5218,7 +5218,10 @@ Item {
         QVERIFY(book->dueReminders(today.addDays(6)).isEmpty());
         QCOMPARE(book->dueReminders(today.addDays(7)), QStringList{uid});
         book->announceReminders(QDateTime(today.addDays(7), QTime(3, 0)));
+        client.setLoggedInForTesting(false);
+        book->announceReminders(morning(7));
         QCOMPARE(announced.count(), 0);
+        client.setLoggedInForTesting(true);
         book->announceReminders(morning(7));
         book->announceReminders(morning(8));
         QCOMPARE(announced.count(), 1);

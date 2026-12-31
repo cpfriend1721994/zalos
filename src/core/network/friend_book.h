@@ -30,6 +30,7 @@ public:
         std::function<const QSet<QString>&()> friends;
         std::function<qint64(const QString& uid)> lastMessageTs;
         std::function<bool(const QString& uid)> outOfSight;
+        std::function<bool()> signedIn;
     };
 
     struct Birthday {

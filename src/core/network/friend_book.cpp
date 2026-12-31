@@ -213,7 +213,7 @@ QStringList FriendBook::dueReminders(const QDate& today) const {
 }
 
 void FriendBook::announceReminders(const QDateTime& now) {
-    if (now.time().hour() < kQuietUntilHour || now.time().hour() >= kQuietFromHour) return;
+    if (!m_hooks.signedIn() || now.time().hour() < kQuietUntilHour || now.time().hour() >= kQuietFromHour) return;
     QStringList fresh;
     for (const QString& uid : dueReminders(now.date())) {
         Offline::FriendRecord record = m_records.value(uid);
