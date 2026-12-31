@@ -643,7 +643,7 @@ private slots:
         QVERIFY(MessageModel::linkify(QStringLiteral("hay :v")).contains(QStringLiteral("width=\"19\" height=\"19\"")));
         QVERIFY(MessageModel::linkify(QStringLiteral("hay :V")).contains(QStringLiteral("image://icon/pacman/19")));
         QVERIFY(MessageModel::linkify(QStringLiteral("peace :v:")).contains(QString::fromUtf8("✌️")));
-        QVERIFY(MessageModel::linkify(QStringLiteral("haha =))")).contains(QString::fromUtf8("🤣")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("haha :>")).contains(QString::fromUtf8("🤣")));
         QVERIFY(MessageModel::linkify(QStringLiteral("gui /-loveu")).contains(QString::fromUtf8("🤟")));
         QVERIFY(MessageModel::linkify(QStringLiteral("ngau 8-) va b-)")).contains(QString::fromUtf8("😎")));
         QVERIFY(MessageModel::linkify(QStringLiteral("ngau 8-) va b-)")).contains(QString::fromUtf8("😀")));
@@ -656,8 +656,11 @@ private slots:
         QVERIFY(MessageModel::linkify(QStringLiteral("cam on /-thanks _()_")).contains(QString::fromUtf8("🙏")));
         QVERIFY(MessageModel::linkify(QStringLiteral("12:30")).contains(QStringLiteral("12:30")));
         QVERIFY(MessageModel::linkify(QStringLiteral("https://a.b:8080/v")).contains(QStringLiteral("8080/v")));
-        QVERIFY(!MessageModel::linkify(QStringLiteral(":))))")).contains(QString::fromUtf8("😆")));
-        QVERIFY(!MessageModel::linkify(QStringLiteral("=))))")).contains(QString::fromUtf8("🤣")));
+        for (const char* typed : {":)))", ":))))", "=))", "=)))", ":-)", ":-(", ":-D", ":-d", ":-P", ":-p", ":-/", ":/", ";)", "<3", "/--|", "$ -)"}) {
+            const QString code = QString::fromLatin1(typed);
+            QCOMPARE(MessageModel::linkify(code), code.toHtmlEscaped());
+            QCOMPARE(MessageModel::jumboEmojiSizeFor(code), 0);
+        }
         QVERIFY(!MessageModel::linkify(QStringLiteral("(:))")).contains(QStringLiteral("image://icon/cool-laugh")));
         QVERIFY(!MessageModel::linkify(QStringLiteral(":))!")).contains(QStringLiteral("image://icon/cool-laugh")));
         QVERIFY(MessageModel::linkify(QStringLiteral("hi :)) ok")).contains(QStringLiteral("image://icon/cool-laugh/19")));
@@ -681,8 +684,6 @@ private slots:
         }
         QCOMPARE(MessageModel::jumboEmojiSizeFor(QStringLiteral(":))")), 44);
         QCOMPARE(MessageModel::jumboEmojiSizeFor(QStringLiteral(":)) :v")), 36);
-        QVERIFY(MessageModel::linkify(QStringLiteral("hi :))) ok")).contains(QString::fromUtf8("😆")));
-        QVERIFY(MessageModel::linkify(QStringLiteral("hi =)) ok")).contains(QString::fromUtf8("🤣")));
 
         const QString mixed = MessageModel::linkify(
             QStringLiteral("Xin chao 123 😄 ❤️ 👍🏽 🇻🇳 👨‍👩‍👧‍👦 1️⃣ 12:30"));
@@ -2061,7 +2062,7 @@ private slots:
         QCOMPARE(model.rowCount(), 0);
 
         QCOMPARE(MessageModel::linkify(QStringLiteral("plain text")), QStringLiteral("plain text"));
-        QVERIFY(MessageModel::linkify(QStringLiteral("hi :-) :v")).contains(QStringLiteral("🙂")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("hi :) :v")).contains(QStringLiteral("🙂")));
         QVERIFY(MessageModel::linkify(QStringLiteral("hi :v")).contains(QStringLiteral("image://icon/pacman/19")));
         QCOMPARE(MessageModel::linkify(QStringLiteral("https://example.com/path?q=:)&x=1")),
                  QStringLiteral("<a href=\"https://example.com/path?q=:)&amp;x=1\">https://example.com/path?q=:)&amp;x=1</a>"));
