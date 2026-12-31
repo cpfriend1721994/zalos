@@ -36,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Typed Smileys Match Zalo PC:** `:)))`, `=)))`, `=))`, `;)`, `<3`, `:/`, `:-)`, `:-(`, `:-D`, `:-P` and `:-/` now stay as you typed them, because Zalo on the computer doesn't turn them into pictures. Zalo's own codes such as `:)`, `:))`, `:D`, `:v` and `/-heart`, and everything in the emoji picker, still show as pictures (#113).
 - **Screenshots Ask Who to Send To:** pressing "Gửi" on a screenshot when no chat is open now lets you choose the chat instead of picking one for you.
 - **Resend Stickers:** a sticker that failed to send now has "Gửi lại".
+- **A Preview When a Photo Can't Be Loaded:** if the original photo can't be loaded, for example because Zalo no longer keeps it, the photo viewer now shows the smaller picture from the chat and says so. "Thử lại" is still there.
+- **A Title Above Personal Details:** a profile now has a "Thông tin cá nhân" title above the phone number, gender and birthday, in the same style as "Nhóm chung".
 
 ### Optimized
 
@@ -60,6 +62,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Friend Suggestions Without Duplicates:** people who already sent you a friend request no longer show up as suggestions too, and the reason for a suggestion is shown again.
 - **Profile Pictures Follow the Interface Scale:** after changing the interface scale, profile pictures made of initials stayed at the old size until Zalos was restarted.
 - **Group Call Screen Keeps Up:** the group call screen could show the previous list of people until the next change in the call.
+- **Deleted Messages Stay Hidden While You Can Undo:** after deleting a message only for yourself, going through many chats and coming back within a few seconds could show it again.
+- **New Group Photos Show Up:** when Zalo reports a new group photo without saying where it is, Zalos now looks it up instead of keeping the old one.
 - **"Last Seen" Stays Current:** the "Truy cập … trước" line above an open chat was only looked up when you opened the chat. Zalos now checks it again about every 45 seconds while the window is visible.
 
 ## [1.8.2] - 2026-12-30
