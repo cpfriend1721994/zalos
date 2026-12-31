@@ -62,10 +62,8 @@ ZDialog {
                     memberAvatars: ZaloClient.groupComposite(ZaloClient.currentConversationId, ZaloClient.currentConversationMemberCount)
                 }
 
-                ZText {
+                ZCaption {
                     Layout.alignment: Qt.AlignHCenter
-                    font.pixelSize: Theme.fontCaption
-                    color: ThemeManager.secondaryTextColor
                     text: I18n.t("Hiện tại", "Current")
                 }
             }
@@ -107,10 +105,8 @@ ZDialog {
                     }
                 }
 
-                ZText {
+                ZCaption {
                     Layout.alignment: Qt.AlignHCenter
-                    font.pixelSize: Theme.fontCaption
-                    color: ThemeManager.secondaryTextColor
                     text: infoEditDialog.pendingAvatarPath !== "" ? I18n.t("Mới", "New")
                                                                        : I18n.t("Chưa chọn", "Not chosen")
                 }

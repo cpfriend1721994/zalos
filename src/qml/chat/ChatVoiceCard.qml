@@ -42,14 +42,12 @@ RowLayout {
         position: voiceRow.playing ? ZaloClient.voicePlayback.voiceProgress : 0
         onSeekRequested: function(target: real): void { ZaloClient.voicePlayback.seekVoiceTo(target); }
     }
-    ZText {
+    ZHint {
         readonly property int secs: voiceSeek.enabled
             ? Math.round(voiceSeek.shownPosition * ZaloClient.voicePlayback.voiceDuration / 1000)
             : (voiceRow.isVoice ? Math.round(voiceRow.extra.voiceDurationMs / 1000) : 0)
         visible: secs > 0 || voiceRow.playing
         text: Math.floor(secs / 60) + ":" + TextUtils.padTwo(secs % 60)
-        font.pixelSize: Theme.fontSmall
-        color: ThemeManager.secondaryTextColor
     }
     Rectangle {
         objectName: "voiceSpeedChip"

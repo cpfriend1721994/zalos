@@ -63,12 +63,10 @@ Item {
                 font.weight: cat.selected ? Font.DemiBold : Font.Normal
                 color: cat.selected ? Theme.zaloBlue : ThemeManager.textColor
             }
-            ZText {
+            ZHint {
                 objectName: "catCountText_" + cat.key
                 text: cat.count
                 visible: cat.count > 0 && !cat.highlightBadge
-                font.pixelSize: Theme.fontSmall
-                color: ThemeManager.secondaryTextColor
             }
             ZBadge {
                 objectName: "catBadge_" + cat.key

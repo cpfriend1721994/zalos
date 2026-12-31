@@ -26,7 +26,7 @@ ColumnLayout {
         }
     }
 
-    SettingsSectionHint {
+    ZNote {
         Layout.leftMargin: Theme.dp(4)
         text: I18n.t("Giúp mở ảnh, video nhanh hơn, dọn đi không mất tin nhắn hay media đã lưu",
                      "Opens photos and videos faster, clearing it keeps messages and saved media")
@@ -47,7 +47,6 @@ ColumnLayout {
 
         SettingsRow {
             objectName: "cacheAgeRow"
-            grouped: true
             title: I18n.t("Tự dọn sau", "Auto-clear after")
             subtitle: I18n.t("Ảnh đại diện, video tạm cũ hơn mức này sẽ được dọn", "Clears avatars and temporary videos older than this")
             ZComboBox {
@@ -62,7 +61,6 @@ ColumnLayout {
 
         SettingsRow {
             objectName: "cacheLimitRow"
-            grouped: true
             title: I18n.t("Giới hạn mỗi loại", "Limit per kind")
             subtitle: I18n.t("Ảnh đại diện hoặc video tạm vượt mức này sẽ bớt mục cũ nhất", "The oldest avatars or temporary videos are cleared first")
             ZComboBox {

@@ -128,13 +128,11 @@ ColumnLayout {
         }
     }
 
-    ZText {
+    ZCaption {
         id: countLabel
         objectName: picker.countObjectName
         visible: picker.showCountLabel
         Layout.fillWidth: true
-        font.pixelSize: Theme.fontCaption
-        color: ThemeManager.secondaryTextColor
     }
 
     Item {

@@ -28,22 +28,9 @@ Item {
             model: ZaloClient.peopleSearch
             delegate: SidebarSearchHitDelegate {
                 id: personRow
-                required property string convId
-                required property string convName
-                required property string avatar
-                required property bool isGroup
-                required property list<var> memberAvatars
-                required property int memberCount
-                required property string text
                 width: peopleHitList.width
                 height: Theme.dp(56)
-                hitAvatar: personRow.avatar
-                hitTitle: personRow.convName
-                hitSubtitle: personRow.text
-                hitIsGroup: personRow.isGroup
-                hitMemberAvatars: personRow.memberAvatars
-                hitMemberCount: personRow.memberCount
-                onActivated: {
+                onClicked: {
                     ZaloClient.openSearchResult(personRow.convId, personRow.convName, personRow.avatar, personRow.isGroup);
                     results.searchClearRequested();
                 }
@@ -70,25 +57,13 @@ Item {
             delegate: SidebarSearchHitDelegate {
                 id: hitRow
                 required property string msgId
-                required property string convId
-                required property string convName
-                required property string avatar
-                required property bool isGroup
-                required property list<var> memberAvatars
-                required property int memberCount
                 required property string senderName
-                required property string text
                 required property real ts
                 width: messageHitList.width
                 height: Theme.dp(60)
-                hitAvatar: hitRow.avatar
-                hitTitle: hitRow.convName
-                hitSubtitle: (hitRow.senderName !== "" ? hitRow.senderName + ": " : "") + hitRow.text
-                hitDate: TextUtils.formatLocalTime(hitRow.ts, "dd/MM/yy")
-                hitIsGroup: hitRow.isGroup
-                hitMemberAvatars: hitRow.memberAvatars
-                hitMemberCount: hitRow.memberCount
-                onActivated: ZaloClient.openMessageFromSearch(hitRow.convId, hitRow.msgId)
+                detail: (hitRow.senderName !== "" ? hitRow.senderName + ": " : "") + hitRow.text
+                note: TextUtils.formatLocalTime(hitRow.ts, "dd/MM/yy")
+                onClicked: ZaloClient.openMessageFromSearch(hitRow.convId, hitRow.msgId)
                 onContextRequested: function(x: real, y: real): void {
                     results.messageMenuRequested(hitRow.msgId, hitRow.convId, hitRow.text, hitRow, x, y);
                 }

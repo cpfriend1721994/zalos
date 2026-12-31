@@ -7,41 +7,12 @@ ColumnLayout {
     id: securityTab
     spacing: Theme.dp(12)
 
-    component StatusPill: Rectangle {
-        id: pill
+    component StatusPill: ZPill {
+        id: statusPill
         property bool active: false
-        property string label: ""
-        Layout.preferredWidth: pillText.implicitWidth + Theme.dp(16)
-        Layout.preferredHeight: Theme.dp(24)
-        Layout.alignment: Qt.AlignVCenter
-        radius: Theme.radiusRound
-        color: pill.active ? Theme.zaloBlueLight : ThemeManager.hoverColor
-
-        ZText {
-            id: pillText
-            anchors.centerIn: parent
-            text: pill.label
-            font.pixelSize: Theme.fontCaption
-            font.weight: Font.DemiBold
-            color: pill.active ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
-        }
-    }
-
-    component SectionBadge: Rectangle {
-        id: badge
-        property string iconName: "shield"
-        Layout.preferredWidth: Theme.dp(36)
-        Layout.preferredHeight: Theme.dp(36)
-        Layout.alignment: Qt.AlignVCenter
-        radius: width / 2
-        color: Theme.zaloBlueLight
-
-        ZIcon {
-            anchors.centerIn: parent
-            name: badge.iconName
-            size: 18
-            color: Theme.zaloBlueTonalText
-        }
+        implicitHeight: Theme.dp(24)
+        color: statusPill.active ? Theme.zaloBlueLight : ThemeManager.hoverColor
+        textColor: statusPill.active ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
     }
 
     component CardHeader: Flow {
@@ -61,10 +32,8 @@ ColumnLayout {
             width: headerBadge.width
             height: Math.max(headerBadge.height, headerTexts.implicitHeight)
 
-            SectionBadge {
+            ZIconBadge {
                 id: headerBadge
-                width: Theme.dp(36)
-                height: Theme.dp(36)
                 anchors.verticalCenter: badgeSlot.verticalCenter
                 iconName: cardHeader.iconName
             }
@@ -84,12 +53,8 @@ ColumnLayout {
                 font.weight: Font.DemiBold
             }
 
-            ZText {
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
+            ZNote {
                 text: cardHeader.hint
-                font.pixelSize: Theme.fontSmall
-                color: ThemeManager.secondaryTextColor
             }
         }
 
@@ -127,9 +92,9 @@ ColumnLayout {
             StatusPill {
                 objectName: "sessionStatusPill"
                 active: sessionCard.sessionProtected
-                label: sessionCard.sessionProtected
-                       ? I18n.t("Đã mã hoá", "Encrypted")
-                       : I18n.t("Chưa mã hoá", "Not encrypted")
+                text: sessionCard.sessionProtected
+                      ? I18n.t("Đã mã hoá", "Encrypted")
+                      : I18n.t("Chưa mã hoá", "Not encrypted")
             }
         }
     }
@@ -152,7 +117,7 @@ ColumnLayout {
                 objectName: "passcodeStatusPill"
                 visible: ZaloClient.appLock.hasPasscode
                 active: true
-                label: I18n.t("Đang bật", "Enabled")
+                text: I18n.t("Đang bật", "Enabled")
             }
 
             ZButton {
@@ -222,7 +187,6 @@ ColumnLayout {
     }
 
     SettingsGroupCard {
-        id: hiddenCard
         padding: Theme.dp(14)
         spacing: Theme.dp(12)
 
@@ -239,7 +203,7 @@ ColumnLayout {
                 objectName: "hiddenPinStatusPill"
                 visible: ZaloClient.hiddenChats.hasHiddenPin
                 active: true
-                label: I18n.t("Đã đặt PIN", "PIN set")
+                text: I18n.t("Đã đặt PIN", "PIN set")
             }
 
             ZButton {
@@ -273,7 +237,6 @@ ColumnLayout {
     }
 
     SettingsGroupCard {
-        id: devicesCard
         visible: ZaloClient.isLoggedIn
         padding: Theme.dp(14)
         spacing: Theme.dp(12)
@@ -284,7 +247,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: Theme.dp(12)
 
-            SectionBadge {
+            ZIconBadge {
                 iconName: "laptop"
             }
 
@@ -299,13 +262,9 @@ ColumnLayout {
                     font.weight: Font.DemiBold
                 }
 
-                ZText {
-                    Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
+                ZNote {
                     text: I18n.t("Theo dõi thiết bị đang dùng tài khoản Zalo của bạn",
                                  "Review devices currently linked to your Zalo account")
-                    font.pixelSize: Theme.fontSmall
-                    color: ThemeManager.secondaryTextColor
                 }
             }
 
@@ -358,31 +317,19 @@ ColumnLayout {
                         font.weight: Font.DemiBold
                     }
 
-                    ZText {
+                    ZCaption {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         text: ZaloClient.currentDeviceSummary
                               + (ZaloClient.devices.currentTimeText !== "" ? " · " + ZaloClient.devices.currentTimeText : "")
-                        font.pixelSize: Theme.fontCaption
-                        color: ThemeManager.secondaryTextColor
                     }
                 }
 
-                Rectangle {
-                    Layout.alignment: Qt.AlignVCenter
-                    Layout.preferredWidth: thisDeviceText.implicitWidth + Theme.dp(16)
-                    Layout.preferredHeight: Theme.dp(24)
-                    radius: Theme.radiusRound
+                ZPill {
+                    implicitHeight: Theme.dp(24)
+                    text: I18n.t("Thiết bị này", "This device")
+                    textColor: Theme.textOnColor
                     color: Theme.zaloBlue
-
-                    ZText {
-                        id: thisDeviceText
-                        anchors.centerIn: parent
-                        text: I18n.t("Thiết bị này", "This device")
-                        font.pixelSize: Theme.fontCaption
-                        font.weight: Font.DemiBold
-                        color: Theme.textOnColor
-                    }
                 }
             }
         }
@@ -392,13 +339,9 @@ ColumnLayout {
             text: I18n.t("Đang tải danh sách thiết bị…", "Loading devices…")
         }
 
-        ZText {
+        ZNote {
             visible: devicesRepeater.count === 0 && !ZaloClient.devices.loading
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
             text: I18n.t("Chưa có thiết bị liên kết nào khác", "No other linked devices")
-            font.pixelSize: Theme.fontSmall
-            color: ThemeManager.secondaryTextColor
         }
 
         Repeater {
@@ -490,16 +433,14 @@ ColumnLayout {
                             StatusPill {
                                 visible: !devRow.isCompanion
                                 active: true
-                                label: I18n.t("Thiết bị chính", "Primary")
+                                text: I18n.t("Thiết bị chính", "Primary")
                             }
                         }
 
-                        ZText {
+                        ZCaption {
                             Layout.fillWidth: true
                             text: devRow.metaLine
                             elide: Text.ElideRight
-                            font.pixelSize: Theme.fontCaption
-                            color: ThemeManager.secondaryTextColor
                         }
                     }
                 }

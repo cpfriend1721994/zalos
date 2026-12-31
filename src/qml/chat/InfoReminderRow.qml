@@ -48,12 +48,10 @@ Rectangle {
                 wrapMode: Text.WordWrap
                 maximumLineCount: reminderRow.titleLines
             }
-            ZText {
+            ZCaption {
                 Layout.fillWidth: true
                 visible: reminderRow.dueText !== ""
                 text: reminderRow.dueText
-                font.pixelSize: Theme.fontCaption
-                color: ThemeManager.secondaryTextColor
             }
         }
         ZIconButton {

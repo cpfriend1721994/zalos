@@ -66,7 +66,7 @@ ZPopupMenu {
                 checkable: true
                 label: I18n.t("Tất cả hội thoại", "All conversations")
                 checked: ZaloClient.conversationModel.labelFilter === 0
-                onTriggered: { ZaloClient.conversationModel.setLabelFilter(0); typeFilterMenu.close(); }
+                onTriggered: ZaloClient.conversationModel.setLabelFilter(0)
             }
             Repeater {
                 model: ZaloClient.labelRows.rows
@@ -78,14 +78,14 @@ ZPopupMenu {
                     dotColor: labelRow.modelData.dotColor
                     label: labelRow.modelData.text
                     checked: ZaloClient.conversationModel.labelFilter === labelRow.modelData.id
-                    onTriggered: { ZaloClient.conversationModel.setLabelFilter(labelRow.modelData.id); typeFilterMenu.close(); }
+                    onTriggered: ZaloClient.conversationModel.setLabelFilter(labelRow.modelData.id)
                 }
             }
             ZMenuDivider {}
             ZMenuRow {
                 icon: "edit"
                 label: I18n.t("Quản lý thẻ phân loại", "Manage labels")
-                onTriggered: { typeFilterMenu.close(); ZaloClient.labels.manageOpen = true; }
+                onTriggered: ZaloClient.labels.manageOpen = true
             }
         }
     }
@@ -99,7 +99,7 @@ ZPopupMenu {
                 checkable: true
                 label: I18n.t("Tất cả hội thoại", "All conversations")
                 checked: typeFilterMenu.currentType === "all"
-                onTriggered: { ZaloClient.conversationModel.setTypeFilter("all"); typeFilterMenu.close(); }
+                onTriggered: ZaloClient.conversationModel.setTypeFilter("all")
             }
             ZMenuRow {
                 icon: "group"
@@ -107,14 +107,14 @@ ZPopupMenu {
                 objectName: "typeFilterGroup"
                 label: I18n.t("Chỉ hội thoại nhóm", "Groups only")
                 checked: typeFilterMenu.currentType === "group"
-                onTriggered: { ZaloClient.conversationModel.setTypeFilter("group"); typeFilterMenu.close(); }
+                onTriggered: ZaloClient.conversationModel.setTypeFilter("group")
             }
             ZMenuRow {
                 icon: "user"
                 checkable: true
                 label: I18n.t("Chỉ hội thoại cá nhân", "Direct chats only")
                 checked: typeFilterMenu.currentType === "direct"
-                onTriggered: { ZaloClient.conversationModel.setTypeFilter("direct"); typeFilterMenu.close(); }
+                onTriggered: ZaloClient.conversationModel.setTypeFilter("direct")
             }
             ZMenuRow {
                 icon: "user_check"
@@ -122,7 +122,7 @@ ZPopupMenu {
                 objectName: "typeFilterFriend"
                 label: I18n.t("Chỉ hội thoại bạn bè", "Friends only")
                 checked: typeFilterMenu.currentType === "friend"
-                onTriggered: { ZaloClient.conversationModel.setTypeFilter("friend"); typeFilterMenu.close(); }
+                onTriggered: ZaloClient.conversationModel.setTypeFilter("friend")
             }
             ZMenuRow {
                 icon: "person_search"
@@ -130,7 +130,7 @@ ZPopupMenu {
                 objectName: "typeFilterStranger"
                 label: I18n.t("Chỉ hội thoại người lạ", "Strangers only")
                 checked: typeFilterMenu.currentType === "stranger"
-                onTriggered: { ZaloClient.conversationModel.setTypeFilter("stranger"); typeFilterMenu.close(); }
+                onTriggered: ZaloClient.conversationModel.setTypeFilter("stranger")
             }
             ZMenuDivider {}
             ZMenuRow {
@@ -138,7 +138,7 @@ ZPopupMenu {
                 enabled: ZaloClient.conversationModel.totalUnreadCount > 0
                 icon: "check"
                 label: I18n.t("Đánh dấu đã đọc", "Mark as read")
-                onTriggered: { typeFilterMenu.close(); typeFilterMenu.markAllReadRequested(); }
+                onTriggered: typeFilterMenu.markAllReadRequested()
             }
         }
     }

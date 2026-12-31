@@ -18,22 +18,14 @@ Loader {
     sourceComponent: ColumnLayout {
         spacing: Theme.spacingSmall
 
-        Rectangle {
+        ZIconBadge {
             objectName: "emptyStateIcon"
             Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: Theme.dp(64)
-            Layout.preferredHeight: Theme.dp(64)
             Layout.bottomMargin: Theme.spacingTiny
-            radius: Theme.dp(32)
             visible: root.iconName !== "" && !root.busy
-            color: Theme.zaloBlueLight
-
-            ZIcon {
-                anchors.centerIn: parent
-                name: root.iconName
-                size: 28
-                color: Theme.zaloBlueTonalText
-            }
+            size: Theme.dp(64)
+            iconName: root.iconName
+            iconSize: 28
         }
 
         ZBusyIndicator {
@@ -52,14 +44,10 @@ Loader {
             font.weight: Font.DemiBold
         }
 
-        ZText {
-            Layout.fillWidth: true
+        ZNote {
             visible: root.subtitle !== ""
             horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.WordWrap
             text: root.subtitle
-            font.pixelSize: Theme.fontSmall
-            color: ThemeManager.secondaryTextColor
         }
 
         ZButton {

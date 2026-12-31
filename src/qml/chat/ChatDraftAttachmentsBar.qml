@@ -19,11 +19,9 @@ ZSurface {
         anchors.rightMargin: 14
         spacing: 10
 
-        ZText {
+        ZHint {
             text: I18n.t("Đính kèm:", "Attachments:") + " (" + draftAttachmentsBar.count + ")"
-            font.pixelSize: Theme.fontSmall
             font.weight: Font.DemiBold
-            color: ThemeManager.secondaryTextColor
         }
 
         ListView {

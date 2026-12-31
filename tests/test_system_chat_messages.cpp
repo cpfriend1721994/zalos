@@ -648,7 +648,7 @@ Window {
         QVERIFY(menuRow != nullptr);
         QCOMPARE(menuRow->property("label").toString(), QStringLiteral("Dịch"));
         window->grabWindow().save(QStringLiteral("test_translate_menu.png"));
-        QMetaObject::invokeMethod(menuRow, "triggered");
+        QMetaObject::invokeMethod(menuRow, "trigger");
         TestSupport::waitForUiSettled(window, 400);
         auto* dialog = window->findChild<QObject*>(QStringLiteral("translateConsentDialog"));
         QVERIFY(dialog != nullptr);
@@ -662,7 +662,9 @@ Window {
         openMenu();
         menuRow = visibleItem(QStringLiteral("menuTranslateRow"));
         QVERIFY(menuRow != nullptr);
-        QMetaObject::invokeMethod(menuRow, "triggered");
+        QMetaObject::invokeMethod(menuRow, "trigger");
+        dialog = window->findChild<QObject*>(QStringLiteral("translateConsentDialog"));
+        QVERIFY(dialog != nullptr);
         QMetaObject::invokeMethod(dialog, "accept");
         QTRY_COMPARE(translator->stateOf(QStringLiteral("99710")), QStringLiteral("done"));
         QCOMPARE(api.total(), 1);
@@ -679,7 +681,7 @@ Window {
         menuRow = visibleItem(QStringLiteral("menuTranslateRow"));
         QVERIFY(menuRow != nullptr);
         QCOMPARE(menuRow->property("label").toString(), QStringLiteral("Ẩn bản dịch"));
-        QMetaObject::invokeMethod(menuRow, "triggered");
+        QMetaObject::invokeMethod(menuRow, "trigger");
         QVERIFY(translator->stateOf(QStringLiteral("99710")).isEmpty());
         TestSupport::waitForUiSettled(window, 400);
         QVERIFY(visibleItem(QStringLiteral("translationText")) == nullptr);
@@ -747,7 +749,7 @@ Window {
         TestSupport::waitForUiSettled(window, 400);
         QQuickItem* menuRow = visibleItem(QStringLiteral("menuTranslateRow"));
         QVERIFY(menuRow != nullptr);
-        QMetaObject::invokeMethod(menuRow, "triggered");
+        QMetaObject::invokeMethod(menuRow, "trigger");
         TestSupport::waitForUiSettled(window, 400);
         auto* dialog = window->findChild<QObject*>(QStringLiteral("translateConsentDialog"));
         QVERIFY(dialog != nullptr);
@@ -977,7 +979,7 @@ Window {
             QQuickItem* menuRow = shown("menuTranscribeRow");
             QVERIFY(menuRow != nullptr);
             QCOMPARE(menuRow->property("label").toString(), expectedLabel);
-            QMetaObject::invokeMethod(menuRow, "triggered");
+            QMetaObject::invokeMethod(menuRow, "trigger");
             TestSupport::waitForUiSettled(window, 400);
         };
 
@@ -2375,6 +2377,8 @@ Window {
         QCOMPARE(model.data(model.index(0), MessageModel::MediaRunRole).toList().size(), 2);
 
         client.selectConversation(QStringLiteral("u-peer"), QStringLiteral("Peer"), QString());
+        polluted1.mediaUrl = QStringLiteral("http://127.0.0.1:9/photo.jpg");
+        polluted1.href = polluted1.mediaUrl;
         client.messageModel()->mergeMessages(QStringLiteral("u-peer"), {polluted1});
         QSignalSpy fwdSpy(&client, &ZaloClient::forwardResult);
         client.forwardMessage(QStringLiteral("u-target"), QStringLiteral("p-1"));
@@ -2495,7 +2499,7 @@ Window {
         QVERIFY(albumRow != nullptr);
         QVERIFY(shownItem(QStringLiteral("menuForwardRow")) != nullptr);
         QCOMPARE(albumRow->property("label").toString(), QStringLiteral("Chuyển tiếp tất cả 3 ảnh"));
-        QVERIFY(QMetaObject::invokeMethod(albumRow, "triggered"));
+        QVERIFY(QMetaObject::invokeMethod(albumRow, "trigger"));
         QCOMPARE(client.ui()->forwardMode(), QStringLiteral("messages"));
         QCOMPARE(client.ui()->forwardSourceMsgIds(),
                  QStringList({QStringLiteral("990"), QStringLiteral("991"), QStringLiteral("992")}));
@@ -2844,7 +2848,7 @@ Window {
         const QStringList copyLabels{QStringLiteral("Sao chép đoạn chọn"), QStringLiteral("Copy selection")};
         QVERIFY(copyLabels.contains(copyRow->property("label").toString()));
         QGuiApplication::clipboard()->clear();
-        QVERIFY(QMetaObject::invokeMethod(copyRow, "triggered"));
+        QVERIFY(QMetaObject::invokeMethod(copyRow, "trigger"));
         QCOMPARE(QGuiApplication::clipboard()->text(), picked);
         TestSupport::waitForUiSettled(window, 300);
         QVERIFY(first->property("bodyHidden").toBool());

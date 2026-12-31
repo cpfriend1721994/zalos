@@ -16,7 +16,6 @@ class SettingsRowItem : public PressableItem {
     Q_PROPERTY(QString subtitle READ subtitle WRITE setSubtitle NOTIFY subtitleChanged FINAL)
     Q_PROPERTY(QString iconName READ iconName WRITE setIconName NOTIFY iconNameChanged FINAL)
     Q_PROPERTY(bool singleLine READ singleLine WRITE setSingleLine NOTIFY singleLineChanged FINAL)
-    Q_PROPERTY(bool grouped READ grouped WRITE setGrouped NOTIFY groupedChanged FINAL)
     Q_PROPERTY(qreal trailingWidth READ trailingWidth WRITE setTrailingWidth NOTIFY trailingWidthChanged FINAL)
     Q_PROPERTY(qreal trailingHeight READ trailingHeight WRITE setTrailingHeight NOTIFY trailingHeightChanged FINAL)
     Q_PROPERTY(qreal trailingX READ trailingX NOTIFY trailingXChanged FINAL)
@@ -34,8 +33,6 @@ public:
     void setIconName(const QString& name) { assign(m_iconName, name, &SettingsRowItem::iconNameChanged); }
     bool singleLine() const { return m_singleLine; }
     void setSingleLine(bool single) { assign(m_singleLine, single, &SettingsRowItem::singleLineChanged); }
-    bool grouped() const { return m_grouped; }
-    void setGrouped(bool grouped) { assign(m_grouped, grouped, &SettingsRowItem::groupedChanged); }
     qreal trailingWidth() const { return m_trailingWidth; }
     void setTrailingWidth(qreal width) { assign(m_trailingWidth, width, &SettingsRowItem::trailingWidthChanged); }
     qreal trailingHeight() const { return m_trailingHeight; }
@@ -48,7 +45,6 @@ signals:
     void subtitleChanged();
     void iconNameChanged();
     void singleLineChanged();
-    void groupedChanged();
     void trailingWidthChanged();
     void trailingHeightChanged();
     void trailingXChanged();
@@ -76,7 +72,6 @@ private:
     qreal m_trailingWidth{0.0};
     qreal m_trailingHeight{0.0};
     bool m_singleLine{false};
-    bool m_grouped{false};
 };
 
 }

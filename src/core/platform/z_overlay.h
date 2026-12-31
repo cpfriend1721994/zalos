@@ -42,6 +42,7 @@ public:
     static void registerOpenPopup(ZPopupBase* popup);
     static void unregisterOpenPopup(ZPopupBase* popup);
     static void updateModalDim(QQuickWindow* window);
+    static void closeMenusAround(const QQuickItem* row);
 };
 
 class ZPopupBase : public QQuickItem {

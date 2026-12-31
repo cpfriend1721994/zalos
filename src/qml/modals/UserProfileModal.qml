@@ -6,63 +6,42 @@ import Zalos
 Item {
     id: root
     property string pendingAvatarPhotoId: ""
-    function openUnfriendConfirm(): void {
-        unfriendConfirmLazy.open();
-    }
     function openAvatarDeleteConfirm(photoId: string): void {
         root.pendingAvatarPhotoId = photoId;
         avatarDeleteConfirmLazy.open();
     }
-    function openBlockConfirm(): void {
-        blockConfirmLazy.open();
-    }
-    function openReportConfirm(): void {
-        reportConfirmLazy.open();
-    }
-    LazyPopup {
+    ZLazyConfirm {
         id: unfriendConfirmLazy
-        destroyOnClose: true
-        ZConfirmDialog {
-            danger: true
-            title: I18n.t("Xóa bạn này?", "Unfriend this person?")
-            message: I18n.t("Người này sẽ bị xóa khỏi danh sách bạn bè của bạn. Bạn có thể gửi lời mời lại sau.", "This person will be removed from your friends. You can send a new request later.")
-            okText: I18n.t("Xóa bạn", "Unfriend")
-            onAccepted: ZaloClient.removeFriend(ZaloClient.profile.userId)
-        }
+        danger: true
+        title: I18n.t("Xóa bạn này?", "Unfriend this person?")
+        message: I18n.t("Người này sẽ bị xóa khỏi danh sách bạn bè của bạn. Bạn có thể gửi lời mời lại sau.", "This person will be removed from your friends. You can send a new request later.")
+        okText: I18n.t("Xóa bạn", "Unfriend")
+        onAccepted: ZaloClient.removeFriend(ZaloClient.profile.userId)
     }
-    LazyPopup {
+    ZLazyConfirm {
         id: avatarDeleteConfirmLazy
-        destroyOnClose: true
-        ZConfirmDialog {
-            objectName: "avatarDeleteConfirmDialog"
-            danger: true
-            title: I18n.t("Xóa ảnh đại diện này?", "Delete this profile picture?")
-            okText: I18n.t("Xóa", "Delete")
-            onAccepted: ZaloClient.profile.deleteMyAvatar(root.pendingAvatarPhotoId)
-        }
+        dialogName: "avatarDeleteConfirmDialog"
+        danger: true
+        title: I18n.t("Xóa ảnh đại diện này?", "Delete this profile picture?")
+        okText: I18n.t("Xóa", "Delete")
+        onAccepted: ZaloClient.profile.deleteMyAvatar(root.pendingAvatarPhotoId)
     }
-    LazyPopup {
+    ZLazyConfirm {
         id: blockConfirmLazy
-        destroyOnClose: true
-        ZConfirmDialog {
-            objectName: "blockConfirmDialog"
-            danger: true
-            title: I18n.t("Chặn người này?", "Block this person?")
-            message: I18n.t("Người này sẽ không gửi được tin nhắn hay gọi cho bạn. Bạn có thể bỏ chặn bất cứ lúc nào.", "This person will not be able to message or call you. You can unblock them at any time.")
-            okText: I18n.t("Chặn", "Block")
-            onAccepted: ZaloClient.blockList.block(ZaloClient.profile.userId)
-        }
+        dialogName: "blockConfirmDialog"
+        danger: true
+        title: I18n.t("Chặn người này?", "Block this person?")
+        message: I18n.t("Người này sẽ không gửi được tin nhắn hay gọi cho bạn. Bạn có thể bỏ chặn bất cứ lúc nào.", "This person will not be able to message or call you. You can unblock them at any time.")
+        okText: I18n.t("Chặn", "Block")
+        onAccepted: ZaloClient.blockList.block(ZaloClient.profile.userId)
     }
-    LazyPopup {
+    ZLazyConfirm {
         id: reportConfirmLazy
-        destroyOnClose: true
-        ZConfirmDialog {
-            danger: true
-            title: I18n.t("Báo cáo người này?", "Report this person?")
-            message: I18n.t("Báo cáo sẽ được gửi tới Zalo để xem xét. Bạn có thể chặn người này ngay bây giờ.", "The report will be sent to Zalo for review. You can block this person right away.")
-            okText: I18n.t("Báo cáo", "Report")
-            onAccepted: ZaloClient.reportAbuse(ZaloClient.profile.userId, false, 0, "")
-        }
+        danger: true
+        title: I18n.t("Báo cáo người này?", "Report this person?")
+        message: I18n.t("Báo cáo sẽ được gửi tới Zalo để xem xét. Bạn có thể chặn người này ngay bây giờ.", "The report will be sent to Zalo for review. You can block this person right away.")
+        okText: I18n.t("Báo cáo", "Report")
+        onAccepted: ZaloClient.reportAbuse(ZaloClient.profile.userId, false, 0, "")
     }
     function beginEditing(): void {
         root.syncDrafts(true);
@@ -88,8 +67,6 @@ Item {
         return true;
     }
     anchors.fill: parent
-    visible: ZaloClient.ui.showUserProfileModal
-    z: 999
 
     property bool isEditing: false
     property bool profileSaving: false
@@ -139,14 +116,9 @@ Item {
         ImageViewerState.show(root.profileImageItems, 0);
     }
 
-    Component.onCompleted: visibleChanged()
-    onVisibleChanged: {
-        if (!visible) {
-            isEditing = false;
-        } else {
-            root.syncDrafts(true);
-            if (ZaloClient.profile.isSelf) ZaloClient.profile.loadMyAvatarHistory();
-        }
+    Component.onCompleted: {
+        root.syncDrafts(true);
+        if (ZaloClient.profile.isSelf) ZaloClient.profile.loadMyAvatarHistory();
     }
 
     Connections {
@@ -195,7 +167,7 @@ Item {
                 objectName: "myQrButton"
                 iconName: "qr_code"
                 tooltip: I18n.t("Xem mã QR của tôi", "View my QR code")
-                onClicked: root.openMyQr()
+                onClicked: myQrPopupLazy.open()
             }
 
             ProfileIconButton {
@@ -326,7 +298,7 @@ Item {
                          && ZaloClient.profile.userId !== ZaloClient.myCloudId
                 iconName: "add_to_group"
                 tooltip: I18n.t("Thêm vào nhóm", "Add to groups")
-                onClicked: root.openGroupPicker(ZaloClient.profile.userId, ZaloClient.profile.displayName)
+                onClicked: (groupPickerLazy.ensure() as AddToGroupsPopup).openFor(ZaloClient.profile.userId, ZaloClient.profile.displayName)
             }
         }
     }
@@ -578,27 +550,17 @@ Item {
                             placeholderText: I18n.t("Tên hiển thị", "Display name")
                         }
 
-                        Rectangle {
-                            Layout.preferredHeight: 22
-                            Layout.preferredWidth: badgeTxt.implicitWidth + 12
-                            radius: 11
-                            color: ZaloClient.profile.isSelf || !ZaloClient.profile.isInactive
-                                   ? Theme.zaloBlueLight
-                                   : ThemeManager.hoverColor
-
-                            ZText {
-                                id: badgeTxt
-                                anchors.centerIn: parent
-                                text: ZaloClient.profile.isSelf
-                                      ? I18n.t("Bạn", "You")
-                                      : ZaloClient.profile.isInactive ? I18n.t("Tài khoản đã ngừng hoạt động", "Account no longer active")
-                                      : (ZaloClient.profile.isOfficial ? I18n.t("Tài khoản chính thức", "Official account")
-                                         : (ZaloClient.profile.isFriend ? I18n.t("Bạn bè", "Friend") : I18n.t("Người lạ", "Stranger")))
-                                font.pixelSize: Theme.fontCaption
-                                font.weight: Font.DemiBold
-                                color: ZaloClient.profile.isSelf || !ZaloClient.profile.isInactive
-                                       ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
-                            }
+                        ZPill {
+                            readonly property bool dimmed: !ZaloClient.profile.isSelf && ZaloClient.profile.isInactive
+                            implicitHeight: 22
+                            sidePadding: 6
+                            color: dimmed ? ThemeManager.hoverColor : Theme.zaloBlueLight
+                            textColor: dimmed ? ThemeManager.secondaryTextColor : Theme.zaloBlueTonalText
+                            text: ZaloClient.profile.isSelf
+                                  ? I18n.t("Bạn", "You")
+                                  : ZaloClient.profile.isInactive ? I18n.t("Tài khoản đã ngừng hoạt động", "Account no longer active")
+                                  : (ZaloClient.profile.isOfficial ? I18n.t("Tài khoản chính thức", "Official account")
+                                     : (ZaloClient.profile.isFriend ? I18n.t("Bạn bè", "Friend") : I18n.t("Người lạ", "Stranger")))
                         }
                     }
 
@@ -664,12 +626,10 @@ Item {
                     }
                 }
 
-                ZText {
+                ZCaption {
                     visible: ZaloClient.profile.isSelf && root.isEditing
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
-                    font.pixelSize: Theme.fontCaption
-                    color: ThemeManager.secondaryTextColor
                     text: I18n.t("Ảnh bìa chỉ đổi được trong ứng dụng Zalo trên điện thoại.",
                                  "The cover photo can only be changed in the Zalo app on your phone.")
                 }
@@ -723,9 +683,9 @@ Item {
                             active: !ZaloClient.profile.isSelf
                             Layout.fillWidth: true
                             sourceComponent: UserProfileFooter {
-                                onReportRequested: root.openReportConfirm()
-                                onBlockRequested: root.openBlockConfirm()
-                                onUnfriendRequested: root.openUnfriendConfirm()
+                                onReportRequested: reportConfirmLazy.open()
+                                onBlockRequested: blockConfirmLazy.open()
+                                onUnfriendRequested: unfriendConfirmLazy.open()
                             }
                         }
                     }
@@ -734,9 +694,6 @@ Item {
         }
     }
 
-    function openMyQr(): void {
-        myQrPopupLazy.open();
-    }
     LazyPopup {
         id: myQrPopupLazy
         ZDialog {
@@ -765,14 +722,12 @@ Item {
                 fillMode: Image.PreserveAspectFit
             }
 
-            ZText {
+            ZCaption {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 text: I18n.t("Bạn bè có thể tìm và kết nối với bạn khi quét mã QR này. Chia sẻ để có nhiều bạn hơn.",
                              "Friends can find and connect with you by scanning this QR code. Share it to get more friends.")
-                font.pixelSize: Theme.fontCaption
-                color: ThemeManager.secondaryTextColor
             }
 
             RowLayout {
@@ -813,23 +768,9 @@ Item {
         }
     }
 
-    property string pendingGroupUid: ""
-    property string pendingGroupName: ""
-    function openGroupPicker(uid: string, name: string): void {
-        root.pendingGroupUid = uid;
-        root.pendingGroupName = name;
-        groupPickerLoader.active = true;
-        if (groupPickerLoader.item) (groupPickerLoader.item as AddToGroupsPopup).openFor(uid, name);
-    }
-    Loader {
-        id: groupPickerLoader
-        active: false
-        source: active ? Qt.resolvedUrl("AddToGroupsPopup.qml") : ""
-        onLoaded: (item as AddToGroupsPopup).openFor(root.pendingGroupUid, root.pendingGroupName)
-    }
-    Connections {
-        target: groupPickerLoader.item
-        ignoreUnknownSignals: true
-        function onClosed(): void { groupPickerLoader.active = false; }
+    LazyPopup {
+        id: groupPickerLazy
+        destroyOnClose: true
+        AddToGroupsPopup {}
     }
 }

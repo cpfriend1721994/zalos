@@ -4,6 +4,7 @@
 #include "core/platform/avatar_image_provider.h"
 #include "core/views/chat_composer_views.h"
 #include "core/views/chat_suggest_controller.h"
+#include "core/views/composer_tool_model.h"
 #include "core/platform/icon_image_provider.h"
 #include "core/network/link_opener.h"
 #include "core/network/voice_dictation.h"
@@ -207,7 +208,7 @@ private slots:
         const auto restoreMode = qScopeGuard([&client]() { client.settings()->setVoiceAsText(false); });
         client.settings()->setVoiceAsText(false);
         QTest::mouseClick(window, Qt::LeftButton, {}, item("composerAttachButton")->mapToScene(QPointF(8, 8)).toPoint());
-        QTRY_VERIFY(item("composerMoreVoiceRow") != nullptr && item("composerMoreVoiceRow")->isVisible());
+        QTRY_VERIFY(findVisible(window->contentItem(), QStringLiteral("composerMoreVoiceRow")) != nullptr);
         shot("menu");
         QTest::keyClick(window, Qt::Key_Escape);
         TestSupport::waitForUiSettled(window, 200);
@@ -1557,11 +1558,11 @@ private slots:
 
         QVERIFY(QMetaObject::invokeMethod(chatArea, "openComposerMore", Q_ARG(QQuickItem*, chatArea)));
         QObject* menu = window->findChild<QObject*>(QStringLiteral("composerMoreMenu"));
-        QObject* noteRow = window->findChild<QObject*>(QStringLiteral("composerMoreCreateNote"));
-        QVERIFY(menu != nullptr && noteRow != nullptr);
+        QVERIFY(menu != nullptr);
         QTRY_VERIFY_WITH_TIMEOUT(menu->property("opened").toBool(), 2000);
-        QVERIFY(noteRow->property("visible").toBool());
-        QVERIFY(QMetaObject::invokeMethod(noteRow, "triggered"));
+        QQuickItem* noteRow = findVisible(window->contentItem(), QStringLiteral("composerMoreCreateNote"));
+        QVERIFY(noteRow != nullptr);
+        QVERIFY(QMetaObject::invokeMethod(noteRow, "trigger"));
 
         QObject* dialog = window->findChild<QObject*>(QStringLiteral("createNoteDialog"));
         QObject* input = window->findChild<QObject*>(QStringLiteral("createNoteInput"));
@@ -1579,7 +1580,58 @@ private slots:
         client.selectConversation(QStringLiteral("u-note-peer"), QStringLiteral("Fixture Note Peer"), QString());
         QVERIFY(QMetaObject::invokeMethod(chatArea, "openComposerMore", Q_ARG(QQuickItem*, chatArea)));
         QTRY_VERIFY_WITH_TIMEOUT(menu->property("opened").toBool(), 2000);
-        QVERIFY(!noteRow->property("visible").toBool());
+        QVERIFY(findVisible(window->contentItem(), QStringLiteral("composerMoreDoodleRow")) != nullptr);
+        QVERIFY(findVisible(window->contentItem(), QStringLiteral("composerMoreCreateNote")) == nullptr);
+    }
+
+    void testComposerToolsFollowConversationAndState() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setUserForTesting(QStringLiteral("u-tools"), QStringLiteral("Fixture Tools"), QString());
+        client.setGroupForTesting(QStringLiteral("g-tools"), QStringLiteral("Fixture Tools Group"), QString());
+
+        Zalos::Core::Views::ComposerToolModel tools;
+        QSignalSpy resets(&tools, &QAbstractItemModel::modelReset);
+        QSignalSpy requested(&tools, &Zalos::Core::Views::ComposerToolModel::toolRequested);
+        const auto value = [&tools](const char* toolId, const char* role) {
+            const int idRole = tools.roleNames().key("toolId");
+            for (int row = 0; row < tools.count(); ++row) {
+                const QModelIndex index = tools.index(row);
+                if (tools.data(index, idRole).toString() == QLatin1String(toolId)) return tools.data(index, tools.roleNames().key(role));
+            }
+            return QVariant();
+        };
+        QCOMPARE(tools.count(), 12);
+        QVERIFY(value("Image", "shown").toBool() && !value("Contact", "shown").toBool() && !value("Poll", "shown").toBool());
+
+        client.selectConversation(QStringLiteral("u-tools"), QStringLiteral("Fixture Tools"), QString());
+        QVERIFY(value("Contact", "shown").toBool() && value("Bank", "shown").toBool() && !value("Note", "shown").toBool());
+        client.selectConversation(QStringLiteral("g-tools"), QStringLiteral("Fixture Tools Group"), QString());
+        QVERIFY(value("Poll", "shown").toBool() && value("Note", "shown").toBool());
+
+        QCOMPARE(value("Urgency", "title").toString(), QStringLiteral("Đánh dấu tin Quan trọng"));
+        tools.run(QStringLiteral("Urgency"));
+        QCOMPARE(client.composerUrgency(), 1);
+        QCOMPARE(value("Urgency", "urgency").toInt(), 1);
+        QCOMPARE(value("Urgency", "title").toString(), QStringLiteral("Đánh dấu tin Khẩn cấp"));
+        tools.setEnglish(true);
+        QCOMPARE(value("Urgency", "title").toString(), QStringLiteral("Mark as Urgent"));
+        QCOMPARE(value("Urgency", "tip").toString(), QStringLiteral("Mark as Important / Urgent"));
+
+        QVERIFY(!value("Format", "lit").toBool());
+        tools.setFormatting(true);
+        QVERIFY(value("Format", "lit").toBool());
+        QCOMPARE(value("Format", "title").toString(), QStringLiteral("Hide message formatting"));
+        QCOMPARE(value("Format", "tip").toString(), QStringLiteral("Format message"));
+        QCOMPARE(value("Voice", "usable").toBool(), client.voiceRecorder()->available());
+
+        QCOMPARE(requested.count(), 0);
+        tools.run(QStringLiteral("Image"));
+        QCOMPARE(requested.count(), 1);
+        QCOMPARE(requested.first().first().toString(), QStringLiteral("Image"));
+        QCOMPARE(resets.count(), 0);
+        client.setComposerUrgency(0);
     }
 
     void testEditMenuBuiltOnFirstRightClick() {

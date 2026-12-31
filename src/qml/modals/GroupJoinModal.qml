@@ -3,75 +3,36 @@ import QtQuick
 import QtQuick.Layouts
 import Zalos
 
-Item {
+ZModal {
     id: root
-    anchors.fill: parent
+    cardWidth: Theme.dp(420)
+    title: I18n.t("Vào nhóm qua link", "Join group via link")
+    headerIcon: "link"
+    closeLayoutSize: Theme.dp(28)
+    closeIconColor: ThemeManager.iconColor
+    onCloseRequested: ZaloClient.groupAdmin.closeJoin()
     readonly property GroupPreviewView preview: ZaloClient.social.groupPreview
-    readonly property string previewGroupId: root.preview.groupId
-    readonly property string previewLink: root.preview.link
-    readonly property bool previewLoading: root.preview.loading
-    readonly property string previewError: root.preview.error
-    readonly property string previewAvatar: root.preview.avatar
-    readonly property string previewName: root.preview.name
-    readonly property int previewTotalMember: root.preview.totalMember
-    readonly property string previewDesc: root.preview.desc
-    readonly property bool previewNeedsApproval: root.preview.needsApproval
-    readonly property bool previewIsMember: root.preview.isMember
-    readonly property bool previewJoining: root.preview.joining
-    readonly property bool hasGroup: root.previewGroupId.length > 0
-
-    function close(): void { ZaloClient.groupAdmin.closeJoin(); }
 
     Component.onCompleted: {
-        linkField.text = root.previewLink;
+        linkField.text = root.preview.link;
         if (linkField.length === 0) linkField.forceActiveFocus();
     }
 
-    ZModalScrim {
-        onDismissed: root.close()
-    }
-
-    ZModalCard {
-        width: Math.min(root.width - Theme.dp(32), Theme.dp(420))
-        height: Math.min(root.height - Theme.dp(40), content.implicitHeight + Theme.dp(40))
-        showHeader: false
+    Flickable {
+        id: joinFlick
+        ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        Layout.preferredHeight: content.implicitHeight
+        contentWidth: width
+        contentHeight: content.implicitHeight
         clip: true
+        boundsBehavior: Flickable.StopAtBounds
 
-        Flickable {
-            id: joinFlick
-            ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            contentWidth: width
-            contentHeight: content.implicitHeight
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-
-            ColumnLayout {
-                id: content
-                width: joinFlick.contentItem.width
-                spacing: 12
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-                ZIcon { name: "link"; size: 20; color: Theme.zaloBlue }
-                ZText {
-                    Layout.fillWidth: true
-                    text: I18n.t("Vào nhóm qua link", "Join group via link")
-                    font.pixelSize: Theme.fontTitle
-                    font.weight: Font.DemiBold
-                }
-                ZIconButton {
-                    Layout.preferredWidth: Theme.dp(28)
-                    Layout.preferredHeight: Theme.dp(28)
-                    iconName: "close"
-                    iconSize: 16
-                    iconColor: ThemeManager.iconColor
-                    tooltip: I18n.t("Đóng", "Close")
-                    onClicked: root.close()
-                }
-            }
+        ColumnLayout {
+            id: content
+            width: joinFlick.contentItem.width
+            spacing: 12
 
             RowLayout {
                 Layout.fillWidth: true
@@ -85,69 +46,53 @@ Item {
                 ZButton {
                     variant: "secondary"
                     text: I18n.t("Xem", "Open")
-                    enabled: !TextUtils.isBlank(linkField.text) && !root.previewLoading
+                    enabled: !TextUtils.isBlank(linkField.text) && !root.preview.loading
                     onClicked: ZaloClient.groupAdmin.previewLink(linkField.text)
                 }
             }
 
-            RowLayout {
-                id: groupJoinLoadingRow
-                visible: root.previewLoading
-                Layout.fillWidth: true
-                spacing: Theme.dp(8)
-                ZBusyIndicator {
-                    width: Theme.dp(16)
-                    height: Theme.dp(16)
-                    running: groupJoinLoadingRow.visible
-                }
-                ZText {
-                    text: I18n.t("Đang tải thông tin nhóm…", "Loading the group…")
-                    font.pixelSize: Theme.fontSmall
-                    color: ThemeManager.secondaryTextColor
-                }
+            ZLoadingRow {
+                visible: root.preview.loading
+                text: I18n.t("Đang tải thông tin nhóm…", "Loading the group…")
             }
             ZText {
-                visible: root.previewError.length > 0
+                visible: root.preview.error !== ""
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: root.previewError
+                text: root.preview.error
                 font.pixelSize: Theme.fontSmall
                 color: Theme.badgeRed
             }
 
             ColumnLayout {
-                visible: root.hasGroup
+                visible: root.preview.groupId !== ""
                 Layout.fillWidth: true
                 spacing: 8
                 ZAvatar {
                     Layout.alignment: Qt.AlignHCenter
                     size: 72
-                    avatarUrl: root.previewAvatar
-                    name: root.previewName
+                    avatarUrl: root.preview.avatar
+                    name: root.preview.name
                     showStatusDot: false
                 }
-                ZText {
+                ZTitle {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
-                    text: root.previewName
-                    font.pixelSize: Theme.fontTitle
-                    font.weight: Font.DemiBold
+                    text: root.preview.name
                 }
-                ZText {
+                ZHint {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
-                    text: I18n.t("%1 thành viên", "%1 members").arg(root.previewTotalMember)
-                    font.pixelSize: Theme.fontSmall
-                    color: ThemeManager.secondaryTextColor
+                    text: I18n.t("%1 thành viên", "%1 members").arg(root.preview.totalMember)
                 }
                 ZRichText {
-                    visible: root.previewDesc.length > 0
+                    visible: root.preview.desc !== ""
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
                     maximumLineCount: 4
-                    source: root.previewDesc
+                    source: root.preview.desc
                 }
                 Row {
                     Layout.alignment: Qt.AlignHCenter
@@ -157,35 +102,31 @@ Item {
                         ZAvatar {
                             id: previewMemberAvatar
                             required property SocialMemberView modelData
-                            readonly property string mAvatar: previewMemberAvatar.modelData.avatar
-                            readonly property string mName: previewMemberAvatar.modelData.name
+     property string mName: previewMemberAvatar.modelData.name
                             size: 28
-                            avatarUrl: previewMemberAvatar.mAvatar
-                            name: previewMemberAvatar.mName
+                            avatarUrl: previewMemberAvatar.modelData.avatar
+                            name: previewMemberAvatar.modelData.name
                             showStatusDot: false
                         }
                     }
                 }
-                ZText {
-                    visible: root.previewNeedsApproval && !root.previewIsMember
+                ZHint {
+                    visible: root.preview.needsApproval && !root.preview.isMember
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
                     text: I18n.t("Nhóm cần trưởng hoặc phó nhóm duyệt trước khi bạn vào nhóm.",
                                  "The owner or a deputy must approve you before you join.")
-                    font.pixelSize: Theme.fontSmall
-                    color: ThemeManager.secondaryTextColor
                 }
                 ZButton {
                     Layout.fillWidth: true
-                    enabled: !root.previewJoining
-                    text: root.previewIsMember ? I18n.t("Mở nhóm", "Open group")
-                          : root.previewJoining ? I18n.t("Đang tham gia…", "Joining…")
-                          : root.previewNeedsApproval ? I18n.t("Gửi yêu cầu tham gia", "Ask to join")
+                    enabled: !root.preview.joining
+                    text: root.preview.isMember ? I18n.t("Mở nhóm", "Open group")
+                          : root.preview.joining ? I18n.t("Đang tham gia…", "Joining…")
+                          : root.preview.needsApproval ? I18n.t("Gửi yêu cầu tham gia", "Ask to join")
                           : I18n.t("Tham gia nhóm", "Join group")
                     onClicked: ZaloClient.groupAdmin.join()
                 }
-            }
             }
         }
     }

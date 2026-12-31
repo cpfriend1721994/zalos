@@ -33,32 +33,15 @@ ZPopupMenu {
         menu.open();
     }
 
-    function applyFormatStyle(st: string): void {
-        menu.close();
-        menu.formatStyleRequested(st);
-    }
-
-    function applyFormatList(st: string): void {
-        menu.close();
-        menu.formatListRequested(st);
-    }
-
-    function applyClearFormatting(): void {
-        menu.close();
-        menu.clearFormattingRequested();
-    }
-
     function act(kind: string): void {
         menu.itemTarget.forceActiveFocus();
         if (menu.inputTarget !== null)
             UiActions.editText(menu.inputTarget, kind, menu.inputTarget.selectionStart, menu.inputTarget.selectionEnd);
         else if (menu.editTarget !== null)
             UiActions.editText(menu.editTarget, kind, menu.editTarget.selectionStart, menu.editTarget.selectionEnd);
-        menu.close();
     }
 
     contentItem: ColumnLayout {
-        id: menuCol
         spacing: Theme.dp(2)
 
         ZMenuRow {
@@ -116,7 +99,7 @@ ZPopupMenu {
                     label: I18n.t("In đậm", "Bold")
                     shortcut: "Ctrl+B"
                     enabled: menu.hasSelection
-                    onTriggered: menu.applyFormatStyle("b")
+                    onTriggered: menu.formatStyleRequested("b")
                 }
                 ZMenuRow {
                     objectName: "editFormatItalic"
@@ -124,7 +107,7 @@ ZPopupMenu {
                     label: I18n.t("In nghiêng", "Italic")
                     shortcut: "Ctrl+I"
                     enabled: menu.hasSelection
-                    onTriggered: menu.applyFormatStyle("i")
+                    onTriggered: menu.formatStyleRequested("i")
                 }
                 ZMenuRow {
                     objectName: "editFormatUnderline"
@@ -132,7 +115,7 @@ ZPopupMenu {
                     label: I18n.t("Gạch chân", "Underline")
                     shortcut: "Ctrl+U"
                     enabled: menu.hasSelection
-                    onTriggered: menu.applyFormatStyle("u")
+                    onTriggered: menu.formatStyleRequested("u")
                 }
                 ZMenuRow {
                     objectName: "editFormatStrike"
@@ -140,39 +123,39 @@ ZPopupMenu {
                     label: I18n.t("Gạch ngang", "Strikethrough")
                     shortcut: "Ctrl+Shift+X"
                     enabled: menu.hasSelection
-                    onTriggered: menu.applyFormatStyle("s")
+                    onTriggered: menu.formatStyleRequested("s")
                 }
                 ZMenuDivider {}
                 ZMenuRow {
                     icon: "format_size"
                     label: I18n.t("Chữ rất lớn", "Giant text")
                     enabled: menu.hasSelection
-                    onTriggered: menu.applyFormatStyle("f_20")
+                    onTriggered: menu.formatStyleRequested("f_20")
                 }
                 ZMenuRow {
                     icon: "format_size"
                     label: I18n.t("Chữ lớn", "Large text")
                     enabled: menu.hasSelection
-                    onTriggered: menu.applyFormatStyle("f_18")
+                    onTriggered: menu.formatStyleRequested("f_18")
                 }
                 ZMenuRow {
                     icon: "format_size"
                     label: I18n.t("Chữ nhỏ", "Small text")
                     enabled: menu.hasSelection
-                    onTriggered: menu.applyFormatStyle("f_13")
+                    onTriggered: menu.formatStyleRequested("f_13")
                 }
                 ZMenuDivider {}
                 ZMenuRow {
                     icon: "format_list_bulleted"
                     label: I18n.t("Danh sách gạch đầu dòng", "Bulleted list")
                     enabled: menu.editable
-                    onTriggered: menu.applyFormatList("lst_1")
+                    onTriggered: menu.formatListRequested("lst_1")
                 }
                 ZMenuRow {
                     icon: "format_list_numbered"
                     label: I18n.t("Danh sách đánh số", "Numbered list")
                     enabled: menu.editable
-                    onTriggered: menu.applyFormatList("lst_2")
+                    onTriggered: menu.formatListRequested("lst_2")
                 }
                 ZMenuDivider {}
                 ZMenuRow {
@@ -181,7 +164,7 @@ ZPopupMenu {
                     label: I18n.t("Xóa định dạng", "Clear formatting")
                     shortcut: "Ctrl+Shift+N"
                     enabled: menu.hasText
-                    onTriggered: menu.applyClearFormatting()
+                    onTriggered: menu.clearFormattingRequested()
                 }
             }
         }

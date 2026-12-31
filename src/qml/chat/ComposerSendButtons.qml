@@ -44,34 +44,18 @@ Item {
         }
     }
 
-    Rectangle {
+    ZIconButton {
         id: sendButton
         anchors.fill: parent
         visible: buttons.hasDraft
-        radius: Theme.dp(15)
+        activeFocusOnTab: false
         color: "transparent"
-        scale: sendMouse.pressed ? 0.88 : (sendMouse.containsMouse ? 1.1 : 1.0)
-        Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutBack } }
-
-        ZIcon {
-            anchors.centerIn: parent
-            name: "send"
-            size: 20
-            color: sendMouse.pressed ? Theme.zaloBlueHover : Theme.zaloBlue
-        }
-
-        MouseArea {
-            id: sendMouse
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            hoverEnabled: true
-            onClicked: buttons.sendRequested()
-            ZLazyTip {
-                host: sendMouse
-                shown: sendMouse.containsMouse
-                openDelay: 350
-                text: I18n.t("Gửi tin nhắn", "Send message")
-            }
-        }
+        hoverScale: 1.1
+        pressedScale: 0.88
+        iconName: "send"
+        iconSize: 20
+        iconColor: sendButton.pressed ? Theme.zaloBlueHover : Theme.zaloBlue
+        tooltip: I18n.t("Gửi tin nhắn", "Send message")
+        onClicked: buttons.sendRequested()
     }
 }

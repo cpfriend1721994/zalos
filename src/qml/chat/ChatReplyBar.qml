@@ -32,11 +32,9 @@ ZSurface {
                     font.weight: Font.DemiBold
                     text: I18n.t("Trả lời ", "Replying to ") + (ZaloClient.replyTarget.senderName || "")
                 }
-                ZText {
+                ZHint {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
-                    font.pixelSize: Theme.fontSmall
-                    color: ThemeManager.secondaryTextColor
                     text: ZaloClient.replyTarget.text || ""
                 }
             }

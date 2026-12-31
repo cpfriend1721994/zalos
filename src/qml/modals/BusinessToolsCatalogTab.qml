@@ -83,7 +83,6 @@ Item {
         }
 
         Flickable {
-            id: catFlick
             visible: ZaloClient.business.catalogCount > 0
             Layout.fillWidth: true
             Layout.preferredHeight: catStrip.implicitHeight + Theme.dp(4)
@@ -102,10 +101,7 @@ Item {
                     Rectangle {
                         id: catChip
                         required property BusinessCatalogView modelData
-                        readonly property string cid: catChip.modelData.catalogId
-                        readonly property string cname: catChip.modelData.name
-                        readonly property bool active: cid === ZaloClient.business.selectedCatalogId
-                        readonly property bool isDefault: catChip.modelData.isDefault
+                        readonly property bool active: catChip.modelData.catalogId === ZaloClient.business.selectedCatalogId
                         readonly property bool shareable: catChip.modelData.path !== ""
                         height: Math.max(Theme.dp(28), catChipRow.implicitHeight + Theme.dp(10))
                         width: catChipRow.implicitWidth + Theme.dp(20)
@@ -117,7 +113,7 @@ Item {
                             anchors.centerIn: catChip
                             spacing: Theme.dp(6)
                             ZText {
-                                text: catChip.cname
+                                text: catChip.modelData.name
                                 font.pixelSize: Theme.fontSmall
                                 font.weight: catChip.active ? Font.DemiBold : Font.Normal
                                 color: catChip.active ? ThemeManager.accentTonalTextColor : ThemeManager.textColor
@@ -140,7 +136,7 @@ Item {
                                     anchors.fill: catShareButton
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: ZaloClient.business.copyCatalogLink(catChip.cid)
+                                    onClicked: ZaloClient.business.copyCatalogLink(catChip.modelData.catalogId)
                                 }
                                 ZLazyTip {
                                     host: catShareMouse
@@ -150,7 +146,7 @@ Item {
                                 }
                             }
                             Rectangle {
-                                visible: !catChip.isDefault
+                                visible: !catChip.modelData.isDefault
                                 width: Theme.dp(14)
                                 height: Theme.dp(14)
                                 radius: width / 2
@@ -167,7 +163,7 @@ Item {
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
-                                        if (ZaloClient.business.checkCanDeleteCatalog()) catalogTab.deleteCatalogRequested(catChip.cid);
+                                        if (ZaloClient.business.checkCanDeleteCatalog()) catalogTab.deleteCatalogRequested(catChip.modelData.catalogId);
                                     }
                                 }
                             }
@@ -176,7 +172,7 @@ Item {
                             z: -1
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: ZaloClient.business.selectCatalog(catChip.cid)
+                            onClicked: ZaloClient.business.selectCatalog(catChip.modelData.catalogId)
                         }
                     }
                 }
@@ -249,13 +245,11 @@ Item {
                     maximumLength: ZaloClient.business.limitDescription
                     placeholderText: I18n.t("Mô tả sản phẩm, khuyến mãi...", "Description, discount...")
                 }
-                ZText {
+                ZHint {
                     Layout.fillWidth: true
                     text: I18n.t("Ảnh sản phẩm (%1/%2)", "Product photo (%1/%2)")
                           .arg(ZaloClient.business.productFormPhotoCount)
                           .arg(ZaloClient.business.limitPhotosPerProduct)
-                    font.pixelSize: Theme.fontSmall
-                    color: ThemeManager.secondaryTextColor
                 }
                 Flow {
                     Layout.fillWidth: true
@@ -419,19 +413,12 @@ Item {
                 delegate: Rectangle {
                     id: prodRow
                     required property BusinessProductView modelData
-                    readonly property string pImg: prodRow.modelData.image
-                    readonly property string pName: prodRow.modelData.name
-                    readonly property string pDesc: prodRow.modelData.description
-                    readonly property string pPriceLabel: prodRow.modelData.priceLabel
-                    readonly property string pCatId: prodRow.modelData.catalogId
-                    readonly property string pId: prodRow.modelData.productId
-                    readonly property bool pSelected: prodRow.modelData.selected
                     width: prodList.width
                     height: Theme.dp(74)
                     radius: Theme.dp(8)
                     color: ThemeManager.cardBackgroundColor
                     border.color: Theme.zaloBlue
-                    border.width: prodRow.pSelected ? 1 : 0
+                    border.width: prodRow.modelData.selected ? 1 : 0
 
                     RowLayout {
                         anchors.fill: parent
@@ -439,9 +426,9 @@ Item {
                         spacing: Theme.dp(10)
 
                         ZCheckBox {
-                            checked: prodRow.pSelected
+                            checked: prodRow.modelData.selected
                             onToggled: function(value: bool): void {
-                                ZaloClient.business.setProductSelected(prodRow.pId, value);
+                                ZaloClient.business.setProductSelected(prodRow.modelData.productId, value);
                             }
                         }
 
@@ -452,13 +439,13 @@ Item {
                             color: ThemeManager.mediaPlaceholderColor
                             clip: true
                             ZRoundedImage {
-                                visible: prodRow.pImg !== ""
+                                visible: prodRow.modelData.image !== ""
                                 anchors.fill: parent
                                 radius: Theme.dp(6)
-                                source: prodRow.pImg
+                                source: prodRow.modelData.image
                             }
                             ZIcon {
-                                visible: prodRow.pImg === ""
+                                visible: prodRow.modelData.image === ""
                                 anchors.centerIn: parent
                                 name: "catalog"
                                 size: 22
@@ -471,19 +458,19 @@ Item {
                             spacing: 2
                             ZText {
                                 Layout.fillWidth: true
-                                text: prodRow.pName
+                                text: prodRow.modelData.name
                                 font.weight: Font.DemiBold
                                 elide: Text.ElideRight
                             }
                             ZRichText {
                                 Layout.fillWidth: true
-                                source: prodRow.pDesc
+                                source: prodRow.modelData.description
                                 font.pixelSize: Theme.fontCaption
                                 color: ThemeManager.secondaryTextColor
                             }
                             ZText {
                                 Layout.fillWidth: true
-                                text: prodRow.pPriceLabel
+                                text: prodRow.modelData.priceLabel
                                 font.pixelSize: Theme.fontSmall
                                 font.weight: Font.DemiBold
                                 color: Theme.zaloBlue
@@ -494,10 +481,10 @@ Item {
                         ZButton {
                             text: I18n.t("Gửi vào chat", "Send")
                             onClicked: ZaloClient.sendProductToCurrentChat(
-                                prodRow.pName,
-                                prodRow.pPriceLabel,
-                                prodRow.pDesc,
-                                prodRow.pImg)
+                                prodRow.modelData.name,
+                                prodRow.modelData.priceLabel,
+                                prodRow.modelData.description,
+                                prodRow.modelData.image)
                         }
                         ZButton {
                             variant: "secondary"
@@ -507,7 +494,7 @@ Item {
                         ZButton {
                             variant: "danger"
                             text: I18n.t("Xóa", "Delete")
-                            onClicked: catalogTab.deleteProductRequested(prodRow.pCatId, prodRow.pId)
+                            onClicked: catalogTab.deleteProductRequested(prodRow.modelData.catalogId, prodRow.modelData.productId)
                         }
                     }
                 }

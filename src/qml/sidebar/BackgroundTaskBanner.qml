@@ -58,12 +58,10 @@ Rectangle {
                          : I18n.t("Đang nhập dữ liệu", "Importing data"))
             }
 
-            ZText {
+            ZHint {
                 objectName: "backgroundTaskPercent"
                 visible: !banner.waiting
                 text: banner.percent + "%"
-                font.pixelSize: Theme.fontSmall
-                color: ThemeManager.secondaryTextColor
             }
         }
 
@@ -75,13 +73,11 @@ Rectangle {
             value: Math.max(0.02, banner.fraction)
         }
 
-        ZText {
+        ZCaption {
             Layout.fillWidth: true
             elide: Text.ElideRight
             text: I18n.t("Bạn vẫn dùng Zalos bình thường được. Bấm để xem chi tiết.",
                          "You can keep using Zalos. Click for details.")
-            font.pixelSize: Theme.fontCaption
-            color: ThemeManager.secondaryTextColor
         }
     }
 

@@ -26,9 +26,6 @@ MessageRowItem {
     property bool selected: false
     property var pendingMenuInfo: null
 
-    function fullTimestamp(ts: real, fallback: string): string {
-        return TextUtils.fullTimestamp(ts, fallback);
-    }
 
     id: msgRow
     objectName: "messageRow"
@@ -377,7 +374,6 @@ MessageRowItem {
     }
 
     Loader {
-        id: partsLoader
         active: msgRow.drawn && msgRow.hostsParts
         anchors.fill: parent
         sourceComponent: Item {
@@ -431,15 +427,13 @@ MessageRowItem {
                         }
                     }
 
-                    ZText {
+                    ZCaption {
                         opacity: msgRow.hovered ? 1 : 0
                         Layout.fillWidth: true
                         Layout.leftMargin: 40
                         Layout.rightMargin: 40
                         horizontalAlignment: Text.AlignHCenter
-                        text: msgRow.fullTimestamp(msgRow.ts, msgRow.time)
-                        font.pixelSize: Theme.fontCaption
-                        color: ThemeManager.secondaryTextColor
+                        text: TextUtils.fullTimestamp(msgRow.ts, msgRow.time)
                     }
 
                     Rectangle {
@@ -579,13 +573,11 @@ MessageRowItem {
                             anchors.centerIn: stickerPlaceholder
                             spacing: 6
                             ZIcon { anchors.horizontalCenter: stickerFallbackCol.horizontalCenter; name: "sticker"; size: 32; color: ThemeManager.secondaryTextColor }
-                            ZText {
+                            ZCaption {
                                 anchors.horizontalCenter: stickerFallbackCol.horizontalCenter
                                 text: stickerImage.status === Image.Loading ? I18n.t("Đang tải…", "Loading…")
                                       : stickerImage.status === Image.Error ? I18n.t("Không tải được", "Couldn't load")
                                       : I18n.t("Sticker", "Sticker")
-                                color: ThemeManager.secondaryTextColor
-                                font.pixelSize: Theme.fontCaption
                             }
                         }
                     }
@@ -818,11 +810,9 @@ MessageRowItem {
                                                 onClicked: ZaloClient.openMessageFromSearch(rowExtra.sharedConvId, rowExtra.sharedMsgId)
                                             }
                                         }
-                                        ZText {
+                                        ZCaption {
                                             width: Math.min(implicitWidth, shareHeader.width - Theme.dp(40))
                                             text: I18n.t("Đã chia sẻ từ ", "Shared from ") + rowExtra.sharedConvName
-                                            font.pixelSize: Theme.fontCaption
-                                            color: ThemeManager.secondaryTextColor
                                             elide: Text.ElideRight
                                         }
                                     }
@@ -941,7 +931,7 @@ MessageRowItem {
                         host: timeTipArea
                         shown: true
                         openDelay: 300
-                        text: msgRow.fullTimestamp(msgRow.ts, msgRow.time)
+                        text: TextUtils.fullTimestamp(msgRow.ts, msgRow.time)
                     }
                 }
             }

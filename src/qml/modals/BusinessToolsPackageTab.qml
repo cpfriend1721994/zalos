@@ -40,27 +40,20 @@ Flickable {
                 anchors.fill: parent
                 anchors.margins: Theme.dp(18)
                 spacing: Theme.dp(14)
-                Rectangle {
-                    width: Theme.dp(44)
-                    height: Theme.dp(44)
-                    radius: width / 2
-                    color: pkgTab.pkgActive ? "#33FFFFFF" : ThemeManager.accentTonalColor
-                    ZIcon {
-                        anchors.centerIn: parent
-                        name: "biz_tools"
-                        size: 24
-                        color: pkgTab.pkgActive ? Theme.textOnColor : ThemeManager.accentTonalTextColor
-                    }
+                ZIconBadge {
+                    size: Theme.dp(44)
+                    color: pkgTab.pkgActive ? "#33FFFFFF" : Theme.zaloBlueLight
+                    iconName: "biz_tools"
+                    iconSize: 24
+                    iconColor: pkgTab.pkgActive ? Theme.textOnColor : Theme.zaloBlueTonalText
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 4
-                    ZText {
+                    ZTitle {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         text: ZaloClient.business.packageTitle
-                        font.pixelSize: Theme.fontTitle
-                        font.weight: Font.DemiBold
                         color: pkgTab.pkgActive ? Theme.textOnColor : ThemeManager.textColor
                     }
                     ZText {

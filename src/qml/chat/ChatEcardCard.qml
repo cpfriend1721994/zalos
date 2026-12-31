@@ -66,7 +66,6 @@ ZSurface {
         }
 
         ListView {
-            id: ecardStickers
             visible: ecardCard.stickerCount > 0
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.dp(64)

@@ -36,14 +36,12 @@ ColumnLayout {
             spacing: Theme.dp(2)
             onNumberChanged: qrLoader.active = false
 
-            ZText {
+            ZHint {
                 objectName: "bankNoteText"
                 Layout.fillWidth: true
                 Layout.maximumWidth: note.maxWidth
                 text: accountRow.summary
                 wrapMode: Text.Wrap
-                font.pixelSize: Theme.fontSmall
-                color: ThemeManager.secondaryTextColor
             }
 
             Flow {

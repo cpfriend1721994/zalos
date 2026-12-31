@@ -34,15 +34,13 @@ ColumnLayout {
         font.pixelSize: Theme.fontBodyLarge
     }
 
-    ZText {
+    ZHint {
         objectName: "translationNote"
         Layout.fillWidth: true
         Layout.maximumWidth: block.maxWidth
         text: ZaloClient.translator.noteText(block.translationState, block.sourceName, block.targetName,
                                              I18n.currentLanguage === "en")
         wrapMode: Text.Wrap
-        font.pixelSize: Theme.fontSmall
-        color: ThemeManager.secondaryTextColor
     }
 
     Flow {

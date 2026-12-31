@@ -108,10 +108,8 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
-                    ZText {
+                    ZHint {
                         text: I18n.t("Đối tượng:", "Scope:")
-                        font.pixelSize: Theme.fontSmall
-                        color: ThemeManager.secondaryTextColor
                     }
                     ZComboBox {
                         id: ruleScopeCombo
@@ -130,10 +128,8 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
-                    ZText {
+                    ZHint {
                         text: I18n.t("Thời gian:", "Time:")
-                        font.pixelSize: Theme.fontSmall
-                        color: ThemeManager.secondaryTextColor
                     }
                     ZComboBox {
                         id: ruleRangeCombo
@@ -146,10 +142,8 @@ Item {
                     visible: autoReplyTab.customRange
                     Layout.fillWidth: true
                     spacing: 8
-                    ZText {
+                    ZHint {
                         text: I18n.t("Từ", "From")
-                        font.pixelSize: Theme.fontSmall
-                        color: ThemeManager.secondaryTextColor
                     }
                     ZComboBox {
                         id: ruleStartCombo
@@ -157,10 +151,8 @@ Item {
                         measureLabels: false
                         model: ZaloClient.business.autoReplyTimeLabels
                     }
-                    ZText {
+                    ZHint {
                         text: I18n.t("đến", "to")
-                        font.pixelSize: Theme.fontSmall
-                        color: ThemeManager.secondaryTextColor
                     }
                     ZComboBox {
                         id: ruleEndCombo
@@ -213,13 +205,6 @@ Item {
                 delegate: Rectangle {
                     id: ruleRow
                     required property BusinessAutoReplyView modelData
-                    readonly property real rId: ruleRow.modelData.ruleId
-                    readonly property bool rEnable: ruleRow.modelData.enable
-                    readonly property string rContent: ruleRow.modelData.content
-                    readonly property int rScope: ruleRow.modelData.scope
-                    readonly property bool rAllDay: ruleRow.modelData.allDay
-                    readonly property int rStartMinute: ruleRow.modelData.startMinute
-                    readonly property int rEndMinute: ruleRow.modelData.endMinute
                     width: autoList.width
                     height: ruleInner.implicitHeight + 20
                     radius: 8
@@ -233,16 +218,16 @@ Item {
                         spacing: 10
 
                         ZSwitch {
-                            checked: ruleRow.rEnable
+                            checked: ruleRow.modelData.enable
                             onToggled: function(val: bool): void {
                                 ZaloClient.business.updateAutoReply(
-                                    ruleRow.rId,
-                                    ruleRow.rContent,
+                                    ruleRow.modelData.ruleId,
+                                    ruleRow.modelData.content,
                                     val,
-                                    ruleRow.rScope,
-                                    ruleRow.rAllDay,
-                                    ruleRow.rStartMinute,
-                                    ruleRow.rEndMinute);
+                                    ruleRow.modelData.scope,
+                                    ruleRow.modelData.allDay,
+                                    ruleRow.modelData.startMinute,
+                                    ruleRow.modelData.endMinute);
                             }
                         }
 
@@ -251,16 +236,14 @@ Item {
                             spacing: 3
                             ZRichText {
                                 Layout.fillWidth: true
-                                source: ruleRow.rContent
+                                source: ruleRow.modelData.content
                                 wrapMode: Text.Wrap
                                 maximumLineCount: 3
                                 font.weight: Font.Medium
                             }
-                            ZText {
+                            ZCaption {
                                 Layout.fillWidth: true
                                 text: ruleRow.modelData.scopeLabel + " · " + ruleRow.modelData.timeRangeLabel
-                                font.pixelSize: Theme.fontCaption
-                                color: ThemeManager.secondaryTextColor
                             }
                         }
 
@@ -272,7 +255,7 @@ Item {
                         ZButton {
                             variant: "danger"
                             text: I18n.t("Xóa", "Delete")
-                            onClicked: autoReplyTab.deleteRuleRequested(ruleRow.rId)
+                            onClicked: autoReplyTab.deleteRuleRequested(ruleRow.modelData.ruleId)
                         }
                     }
                 }

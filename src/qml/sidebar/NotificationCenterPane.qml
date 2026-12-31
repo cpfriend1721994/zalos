@@ -6,6 +6,7 @@ import Zalos
 Rectangle {
     id: root
 
+    readonly property list<string> filterKeys: ["reminder", "friendRequest", "missedCall", "reaction"]
     signal closeRequested()
 
     objectName: "notificationCenterPane"
@@ -29,20 +30,6 @@ Rectangle {
     function openItem(index: int): void {
         ZaloClient.notificationCenter.activate(index);
         root.closeRequested();
-    }
-
-    component LayerDivider: Item {
-        width: 1
-        height: tabRow.height
-
-        Rectangle {
-            antialiasing: true
-            anchors.centerIn: parent
-            width: 1
-            height: Theme.dp(12)
-            color: ThemeManager.borderColor
-            opacity: 0.85
-        }
     }
 
     Component.onCompleted: ZaloClient.notificationCenter.refresh()
@@ -75,11 +62,9 @@ Rectangle {
                 onClicked: root.closeRequested()
             }
 
-            ZText {
+            ZTitle {
                 Layout.fillWidth: true
                 text: I18n.t("Thông báo", "Notifications")
-                font.pixelSize: Theme.fontTitle
-                font.weight: Font.DemiBold
                 elide: Text.ElideRight
             }
 
@@ -93,57 +78,26 @@ Rectangle {
             }
         }
 
-        Flickable {
-            id: tabFlick
+        TabStrip {
             objectName: "notificationTabBar"
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.dp(36)
             Layout.leftMargin: Theme.dp(12)
             Layout.rightMargin: Theme.dp(12)
-            clip: true
-            contentWidth: tabRow.implicitWidth
-            contentHeight: height
-            flickableDirection: Flickable.HorizontalFlick
-            boundsBehavior: Flickable.StopAtBounds
-            interactive: contentWidth > width
+            spacing: Theme.dp(8) * 2 + 1
 
-            Row {
-                id: tabRow
-                height: tabFlick.height
-                spacing: Theme.dp(8)
+            Repeater {
+                model: root.filterKeys
 
                 LayerTab {
-                    objectName: "notificationTab_reminder"
-                    title: root.labelFor("reminder")
-                    selected: ZaloClient.notificationCenter.filter === "reminder"
-                    onClicked: ZaloClient.notificationCenter.toggleFilter("reminder")
-                }
-
-                LayerDivider {}
-
-                LayerTab {
-                    objectName: "notificationTab_friendRequest"
-                    title: root.labelFor("friendRequest")
-                    selected: ZaloClient.notificationCenter.filter === "friendRequest"
-                    onClicked: ZaloClient.notificationCenter.toggleFilter("friendRequest")
-                }
-
-                LayerDivider {}
-
-                LayerTab {
-                    objectName: "notificationTab_missedCall"
-                    title: root.labelFor("missedCall")
-                    selected: ZaloClient.notificationCenter.filter === "missedCall"
-                    onClicked: ZaloClient.notificationCenter.toggleFilter("missedCall")
-                }
-
-                LayerDivider {}
-
-                LayerTab {
-                    objectName: "notificationTab_reaction"
-                    title: root.labelFor("reaction")
-                    selected: ZaloClient.notificationCenter.filter === "reaction"
-                    onClicked: ZaloClient.notificationCenter.toggleFilter("reaction")
+                    id: filterTab
+                    required property string modelData
+                    required property int index
+                    objectName: "notificationTab_" + filterTab.modelData
+                    divided: filterTab.index > 0
+                    title: root.labelFor(filterTab.modelData)
+                    selected: ZaloClient.notificationCenter.filter === filterTab.modelData
+                    onClicked: ZaloClient.notificationCenter.toggleFilter(filterTab.modelData)
                 }
             }
         }
@@ -203,7 +157,7 @@ Rectangle {
             }
         }
 
-        ZText {
+        ZCaption {
             objectName: "notificationCenterHint"
             Layout.fillWidth: true
             Layout.leftMargin: Theme.dp(16)
@@ -212,8 +166,6 @@ Rectangle {
             wrapMode: Text.WordWrap
             text: I18n.t("Nhắc hẹn chỉ hiện với cuộc trò chuyện đang mở. Trạng thái đã xem được lưu trên máy này.",
                          "Reminders show only for the open chat. Seen status is saved on this computer.")
-            font.pixelSize: Theme.fontCaption
-            color: ThemeManager.secondaryTextColor
         }
     }
 }

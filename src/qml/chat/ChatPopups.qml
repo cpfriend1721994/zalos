@@ -18,10 +18,7 @@ Item {
 
     signal searchRequested()
     signal addToGroupsRequested()
-    signal imageRequested()
-    signal fileRequested()
-    signal drawingRequested()
-    signal formattingToggleRequested()
+    signal toolRequested(string toolId)
     signal styleChosen(string st)
     signal jumpRequested(string msgId, string cliMsgId, int after)
     signal viewerRequested(string msgId)
@@ -42,13 +39,14 @@ Item {
     property string mapPickerFallbackHref: ""
 
     property string deleteEveryoneMsgId: ""
+    property string reportText: ""
     property string translateMsgId: ""
     property string translateText: ""
 
     property string pinDetailTopicId: ""
     property var pinMenuTopicValue: ({})
     property int pinMenuTopicIndex: 0
-
+    property var menuMessage: null
 
     Timer { id: composerRepositionTimer; interval: 0; onTriggered: popups.repositionComposerMore() }
 
@@ -91,24 +89,10 @@ Item {
     function closeReactionDetails(): void { reactionPopupLazy.close(); }
     function closePinDetail(): void { pinDetailLazy.close(); }
 
-    function headerMorePopup(): ZPopupMenu { return headerMoreMenuLazy.ensure() as ZPopupMenu; }
-
-    function pinMenuPopup(): ZPopupMenu { return pinItemMenuLazy.ensure() as ZPopupMenu; }
-
-    function reactionPopupWindow(): ReactionDetailsPopup { return reactionPopupLazy.ensure() as ReactionDetailsPopup; }
-
-    function mapPickerMenuPopup(): ZPopupMenu { return mapPickerMenuLazy.ensure() as ZPopupMenu; }
-
-    function messageMenuPopup(): ChatMessageMenu { return messageMenuLazy.ensure() as ChatMessageMenu; }
-
-    function fontSizeMenu(): ZPopupMenu { return fontSizePopupLazy.ensure() as ZPopupMenu; }
-
-    function textColorMenu(): ZPopupMenu { return textColorPopupLazy.ensure() as ZPopupMenu; }
-
     function openDeleteSelected(): void { deleteSelectedDialogLazy.open(); }
 
     function openHeaderMore(anchor: Item): void {
-        const menu = popups.headerMorePopup();
+        const menu = headerMoreMenuLazy.ensure() as ZPopupMenu;
         const p = popups.mappedPoint(anchor, anchor.width, anchor.height);
         const menuWidth = menu.width;
         popups.placePopup(menu, p.x - menuWidth, p.y + 4);
@@ -128,7 +112,7 @@ Item {
         popups.mapPickerLng = lng;
         popups.mapPickerLabel = label;
         popups.mapPickerFallbackHref = fallbackHref;
-        const menu = popups.mapPickerMenuPopup();
+        const menu = mapPickerMenuLazy.ensure() as ZPopupMenu;
         const p = popups.mappedPoint(anchor, 0, anchor.height + Theme.dp(4));
         popups.placePopup(menu, p.x, p.y);
         menu.open();
@@ -138,7 +122,7 @@ Item {
         popups.reactionMsgId = msgId;
         popups.reactionTab = "";
         ZaloClient.reactionBoard.detailView(msgId);
-        const popup = popups.reactionPopupWindow();
+        const popup = reactionPopupLazy.ensure() as ReactionDetailsPopup;
         const pill = anchor as ChatReactionPill;
         const h = anchor.height;
         const p = popups.mappedPoint(anchor, anchor.width / 2, 0);
@@ -163,8 +147,10 @@ Item {
         reminderPopupLazy.open();
     }
 
-    function openCreateNote(): void {
-        createNoteDialogLazy.open();
+    function openTool(toolId: string): void {
+        if (toolId === "Reminder") popups.openReminder();
+        else if (toolId === "QuickMessage") popups.openQuickMessage();
+        else if (toolId === "Note") createNoteDialogLazy.open();
     }
 
     function requestTranslation(msgId: string, text: string): void {
@@ -177,20 +163,19 @@ Item {
         translateConsentDialogLazy.open();
     }
 
-    function openFormatPopup(popup: ZPopupMenu, anchor: Item): void {
-        popup.parent = anchor;
-        popup.x = 0;
-        popup.y = -popup.implicitHeight - 6;
-        popup.open();
+    function openFormatMenu(kind: string, anchor: Item): void {
+        const menu = (kind === "size" ? fontSizePopupLazy.ensure() : textColorPopupLazy.ensure()) as ZPopupMenu;
+        menu.parent = anchor;
+        menu.x = 0;
+        menu.y = -menu.implicitHeight - 6;
+        menu.open();
     }
 
-    property var menuMessage: null
     function openMessageMenu(item: Item, msg: var, mx: real, my: real): void {
-        popups.menuMessage = msg;
-        const menu = popups.messageMenuPopup();
-        const shown = menu.load(popups.menuMessage);
         popups.menuMessage = null;
-        if (!shown) return;
+        popups.menuMessage = msg;
+        const menu = messageMenuLazy.ensure() as ChatMessageMenu;
+        if (!menu.hasRows) return;
         const p = popups.mappedPoint(item, mx, my);
         popups.placePopup(menu, p.x, p.y);
         menu.open();
@@ -211,7 +196,7 @@ Item {
     function openPinMenu(topic: var, index: int, anchorItem: Item): void {
         popups.pinMenuTopicValue = topic;
         popups.pinMenuTopicIndex = index;
-        const menu = popups.pinMenuPopup();
+        const menu = pinItemMenuLazy.ensure() as ZPopupMenu;
         const p = popups.mappedPoint(anchorItem, anchorItem.width, anchorItem.height);
         popups.placePopup(menu, p.x - menu.width, p.y + 4);
         menu.open();
@@ -219,6 +204,7 @@ Item {
 
     LazyPopup {
         id: headerMoreMenuLazy
+        destroyOnClose: true
         ChatHeaderMoreMenu {
             searchOverflow: popups.headerSearchOverflow
             canAddMembers: popups.canAddMembers
@@ -236,18 +222,13 @@ Item {
             attachHovered: popups.attachHovered
             isFormattingActive: popups.isFormattingActive
             onRepositionRequested: popups.repositionComposerMore()
-            onImageRequested: popups.imageRequested()
-            onFileRequested: popups.fileRequested()
-            onDrawingRequested: popups.drawingRequested()
-            onReminderRequested: popups.openReminder()
-            onNoteRequested: popups.openCreateNote()
-            onQuickMessageRequested: popups.openQuickMessage()
-            onFormattingToggleRequested: popups.formattingToggleRequested()
+            onToolRequested: function(toolId: string): void { popups.toolRequested(toolId); }
         }
     }
 
     LazyPopup {
         id: pinDetailLazy
+        destroyOnClose: true
         PinDetailPopup {
             topicId: popups.pinDetailTopicId
             hostWidth: popups.width
@@ -263,6 +244,7 @@ Item {
 
     LazyPopup {
         id: pinItemMenuLazy
+        destroyOnClose: true
         ZPopupMenu {
             id: pinItemMenu
             objectName: "pinItemMenu"
@@ -282,31 +264,25 @@ Item {
                     visible: pinItemMenu.topicMsgId !== ""
                     icon: "open_external"
                     label: I18n.t("Xem trong chat", "Show in chat")
-                    onTriggered: {
-                        pinItemMenu.close();
-                        popups.jumpRequested(pinItemMenu.topicMsgId, pinItemMenu.topicCliMsgId, ChatRevealFlow.CollapsePin);
-                    }
+                    onTriggered: popups.jumpRequested(pinItemMenu.topicMsgId, pinItemMenu.topicCliMsgId, ChatRevealFlow.CollapsePin)
                 }
                 ZMenuRow {
                     visible: pinItemMenu.topicTitle !== ""
                     icon: "copy"
                     label: I18n.t("Sao chép", "Copy")
-                    onTriggered: {
-                        pinItemMenu.close();
-                        popups.copyPinText(ZaloClient.pins.detailText(pinItemMenu.topicId) || pinItemMenu.topicTitle);
-                    }
+                    onTriggered: popups.copyPinText(ZaloClient.pins.detailText(pinItemMenu.topicId) || pinItemMenu.topicTitle)
                 }
                 ZMenuRow {
                     visible: pinItemMenu.topicIndex > 0
                     icon: "vertical_align_top"
                     label: I18n.t("Đưa lên đầu", "Pin to top")
-                    onTriggered: { ZaloClient.pins.moveToTop(pinItemMenu.topicId); pinItemMenu.close(); }
+                    onTriggered: ZaloClient.pins.moveToTop(pinItemMenu.topicId)
                 }
                 ZMenuRow {
                     icon: "pin"
                     danger: true
                     label: I18n.t("Bỏ ghim", "Unpin")
-                    onTriggered: { ZaloClient.pins.unpin(pinItemMenu.topicId); pinItemMenu.close(); }
+                    onTriggered: ZaloClient.pins.unpin(pinItemMenu.topicId)
                 }
             }
         }
@@ -326,6 +302,7 @@ Item {
 
     LazyPopup {
         id: seenPopupLazy
+        destroyOnClose: true
         SeenByPopup {
             uids: popups.seenDetailsUids
             areaWidth: popups.width
@@ -335,18 +312,27 @@ Item {
 
     LazyPopup {
         id: mapPickerMenuLazy
-        ChatMapPickerMenu {
-            onProviderChosen: function(provider: string): void {
-                ZaloClient.links.openLocationInMap(provider, popups.mapPickerLat, popups.mapPickerLng,
-                                             popups.mapPickerLabel, popups.mapPickerFallbackHref);
+        destroyOnClose: true
+        ZHoverMenu {
+            objectName: "locationMapPickerMenu"
+            closeOnLeave: false
+            minMenuWidth: Theme.dp(180)
+            ChatMapProviderRows {
+                namePrefix: "mapPickItem_"
+                onChosen: function(provider: string): void {
+                    ZaloClient.links.openLocationInMap(provider, popups.mapPickerLat, popups.mapPickerLng,
+                                                 popups.mapPickerLabel, popups.mapPickerFallbackHref);
+                }
             }
         }
     }
 
     LazyPopup {
         id: messageMenuLazy
+        destroyOnClose: true
         ChatMessageMenu {
             input: popups.input
+            pickedMessage: popups.menuMessage
             onViewerRequested: function(msgId: string): void { popups.viewerRequested(msgId); }
             onSelectionRequested: function(msgId: string): void { popups.selectionRequested(msgId); }
             onQuickMessageRequested: function(text: string): void { popups.openQuickMessageWithText(text); }
@@ -357,11 +343,16 @@ Item {
                 popups.deleteEveryoneMsgId = msgId;
                 deleteEveryoneDialogLazy.open();
             }
+            onReportRequested: function(text: string): void {
+                popups.reportText = text;
+                reportDialogLazy.open();
+            }
         }
     }
 
     LazyPopup {
         id: fontSizePopupLazy
+        destroyOnClose: true
         ComposerFontSizePopup {
             onStyleChosen: function(st: string): void { popups.styleChosen(st); }
         }
@@ -369,6 +360,7 @@ Item {
 
     LazyPopup {
         id: textColorPopupLazy
+        destroyOnClose: true
         ComposerTextColorPopup {
             onStyleChosen: function(st: string): void { popups.styleChosen(st); }
         }
@@ -376,6 +368,7 @@ Item {
 
     LazyPopup {
         id: quickMsgPopupLazy
+        destroyOnClose: true
         ChatQuickMessagePopup {
             host: popups
             input: popups.input
@@ -384,6 +377,7 @@ Item {
 
     LazyPopup {
         id: reminderPopupLazy
+        destroyOnClose: true
         ChatReminderPopup {
             objectName: "reminderPopup"
             host: popups
@@ -391,34 +385,37 @@ Item {
         }
     }
 
-    LazyPopup {
+    ZLazyConfirm {
         id: deleteEveryoneDialogLazy
-        ZConfirmDialog {
-            id: deleteEveryoneDialog
-            objectName: "deleteEveryoneDialog"
-            parent: popups
-            danger: true
-            title: I18n.t("Xóa tin nhắn với mọi người?", "Delete for everyone?")
-            message: I18n.t("Tin nhắn sẽ bị xóa khỏi nhóm với tất cả thành viên.", "The message is removed from the group for every member.")
-            okText: I18n.t("Xóa", "Delete")
-            onAccepted: ZaloClient.removal.deleteMessageForEveryone(popups.deleteEveryoneMsgId)
-        }
+        dialogName: "deleteEveryoneDialog"
+        danger: true
+        title: I18n.t("Xóa tin nhắn với mọi người?", "Delete for everyone?")
+        message: I18n.t("Tin nhắn sẽ bị xóa khỏi nhóm với tất cả thành viên.", "The message is removed from the group for every member.")
+        okText: I18n.t("Xóa", "Delete")
+        onAccepted: ZaloClient.removal.deleteMessageForEveryone(popups.deleteEveryoneMsgId)
     }
 
-    LazyPopup {
+    ZLazyConfirm {
+        id: reportDialogLazy
+        dialogName: "reportMessageConfirmDialog"
+        maxWidth: 340
+        danger: true
+        title: I18n.t("Báo cáo tin nhắn này?", "Report this message?")
+        message: I18n.t("Tin nhắn sẽ được gửi tới Zalo để xem xét.", "The message will be sent to Zalo for review.")
+        okText: I18n.t("Báo cáo", "Report")
+        onAccepted: ZaloClient.reportAbuse(ZaloClient.currentConversationId, ZaloClient.currentConversationIsGroup, 0, popups.reportText)
+    }
+
+    ZLazyConfirm {
         id: translateConsentDialogLazy
-        ZConfirmDialog {
-            id: translateConsentDialog
-            objectName: "translateConsentDialog"
-            parent: popups
-            title: I18n.t("Dịch tin nhắn bằng Google?", "Translate messages with Google?")
-            message: I18n.t("Nội dung tin bạn chọn dịch sẽ được gửi tới Google. Zalos không gửi tin nào khác. Bạn có thể tắt trong Cài đặt → Trò chuyện.",
-                            "The text of messages you choose to translate is sent to Google. Zalos sends no other messages. You can turn this off in Settings → Chat.")
-            okText: I18n.t("Đồng ý và dịch", "Agree and translate")
-            onAccepted: {
-                ZaloClient.translator.acceptConsent();
-                ZaloClient.translator.translate(popups.translateMsgId, popups.translateText);
-            }
+        dialogName: "translateConsentDialog"
+        title: I18n.t("Dịch tin nhắn bằng Google?", "Translate messages with Google?")
+        message: I18n.t("Nội dung tin bạn chọn dịch sẽ được gửi tới Google. Zalos không gửi tin nào khác. Bạn có thể tắt trong Cài đặt → Trò chuyện.",
+                        "The text of messages you choose to translate is sent to Google. Zalos sends no other messages. You can turn this off in Settings → Chat.")
+        okText: I18n.t("Đồng ý và dịch", "Agree and translate")
+        onAccepted: {
+            ZaloClient.translator.acceptConsent();
+            ZaloClient.translator.translate(popups.translateMsgId, popups.translateText);
         }
     }
 
@@ -444,17 +441,13 @@ Item {
         }
     }
 
-    LazyPopup {
+    ZLazyConfirm {
         id: deleteSelectedDialogLazy
-        ZConfirmDialog {
-            id: deleteSelectedDialog
-            objectName: "deleteSelectedDialog"
-            parent: popups
-            danger: true
-            title: I18n.t("Xóa %1 tin nhắn ở phía bạn?", "Delete %1 messages for you?").arg(popups.selectedCount)
-            message: I18n.t("Người khác vẫn thấy các tin nhắn này.", "Other people still see these messages.")
-            okText: I18n.t("Xóa", "Delete")
-            onAccepted: popups.deleteSelectedAccepted()
-        }
+        dialogName: "deleteSelectedDialog"
+        danger: true
+        title: I18n.t("Xóa %1 tin nhắn ở phía bạn?", "Delete %1 messages for you?").arg(popups.selectedCount)
+        message: I18n.t("Người khác vẫn thấy các tin nhắn này.", "Other people still see these messages.")
+        okText: I18n.t("Xóa", "Delete")
+        onAccepted: popups.deleteSelectedAccepted()
     }
 }

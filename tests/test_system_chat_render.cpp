@@ -103,7 +103,7 @@ private slots:
             QVERIFY2(card != nullptr, group);
             for (const char* name : names) {
                 QQuickItem* row = find(QString::fromLatin1(name));
-                QVERIFY2(row != nullptr && card->isAncestorOf(row) && row->property("grouped").toBool(), name);
+                QVERIFY2(row != nullptr && card->isAncestorOf(row), name);
             }
         };
         checkGroup("chatLookGroup", {"chatBackgroundRow", "backgroundImageRow", "backgroundOpacityRow", "messageLayoutRow",

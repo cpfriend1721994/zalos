@@ -18,6 +18,7 @@ class MenuRowItem : public PressableItem {
     Q_PROPERTY(bool showDot READ showDot WRITE setShowDot NOTIFY showDotChanged FINAL)
     Q_PROPERTY(bool checkable READ checkable WRITE setCheckable NOTIFY checkableChanged FINAL)
     Q_PROPERTY(bool checked READ checked WRITE setChecked NOTIFY checkedChanged FINAL)
+    Q_PROPERTY(bool keepsMenuOpen READ keepsMenuOpen WRITE setKeepsMenuOpen NOTIFY keepsMenuOpenChanged FINAL)
     Q_PROPERTY(bool hasSubmenu READ hasSubmenu WRITE setHasSubmenu NOTIFY hasSubmenuChanged FINAL)
 
 public:
@@ -51,8 +52,12 @@ public:
     void setCheckable(bool checkable) { assign(m_checkable, checkable, &MenuRowItem::checkableChanged); }
     bool checked() const { return m_checked; }
     void setChecked(bool checked) { assign(m_checked, checked, &MenuRowItem::checkedChanged); }
+    bool keepsMenuOpen() const { return m_keepsMenuOpen; }
+    void setKeepsMenuOpen(bool keep) { assign(m_keepsMenuOpen, keep, &MenuRowItem::keepsMenuOpenChanged); }
     bool hasSubmenu() const { return m_hasSubmenu; }
     void setHasSubmenu(bool hasSubmenu) { assign(m_hasSubmenu, hasSubmenu, &MenuRowItem::hasSubmenuChanged); }
+
+    Q_INVOKABLE void trigger();
 
 signals:
     void iconChanged();
@@ -63,11 +68,12 @@ signals:
     void showDotChanged();
     void checkableChanged();
     void checkedChanged();
+    void keepsMenuOpenChanged();
     void hasSubmenuChanged();
     void triggered();
 
 protected:
-    void activate() override { emit triggered(); }
+    void activate() override { trigger(); }
     void measure() override;
     void paintBack(QSGNode* parent, qreal dpr) const override;
     void paintFront(QSGNode* parent, qreal dpr) const override;
@@ -83,6 +89,7 @@ private:
     bool m_showDot{false};
     bool m_checkable{false};
     bool m_checked{false};
+    bool m_keepsMenuOpen{false};
     bool m_hasSubmenu{false};
 };
 

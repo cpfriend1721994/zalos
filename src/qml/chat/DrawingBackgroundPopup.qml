@@ -48,10 +48,8 @@ ZPopup {
     onClosed: bgPopup.closedRequested()
     margins: Theme.dp(8)
     width: Theme.dp(480)
-    padding: Theme.dp(12)
     modal: true
     focus: true
-    closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside
     x: ZOverlay.overlay ? Math.round((ZOverlay.overlay.width - bgPopup.width) / 2) : 0
     y: ZOverlay.overlay ? Math.round((ZOverlay.overlay.height - bgPopup.height) / 2) : 0
 
@@ -168,11 +166,9 @@ ZPopup {
                 Item { Layout.fillWidth: true }
             }
 
-            ZText {
+            ZCaption {
                 Layout.fillWidth: true
                 text: I18n.t("Màu đang chọn: ", "Selected: ") + I18n.t(bgPopup.pickedNameVi, bgPopup.pickedNameEn)
-                font.pixelSize: Theme.fontCaption
-                color: ThemeManager.secondaryTextColor
             }
 
             Rectangle {
@@ -216,14 +212,12 @@ ZPopup {
                 text: I18n.t("Chưa chọn ảnh nào", "No picture chosen yet")
                 color: ThemeManager.secondaryTextColor
             }
-            ZText {
+            ZCaption {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 text: I18n.t("Chọn ảnh từ máy, rồi kéo khung để lấy phần làm nền (tỉ lệ 3:2)",
                              "Pick a picture from your computer, then drag the frame over the part to use (3:2)")
-                font.pixelSize: Theme.fontCaption
-                color: ThemeManager.secondaryTextColor
             }
             ZButton {
                 Layout.alignment: Qt.AlignHCenter
@@ -265,13 +259,6 @@ ZPopup {
                     sourceSize.width: 2048
                     sourceSize.height: 2048
                     onStatusChanged: if (cropImage.status === Image.Ready) bgPopup.fitFrame()
-                }
-
-                ZText {
-                    anchors.centerIn: cropArea
-                    visible: !bgPopup.hasPicture
-                    text: I18n.t("Chọn ảnh để cắt phần làm nền", "Pick a picture to crop the background from")
-                    color: ThemeManager.secondaryTextColor
                 }
 
                 Rectangle {

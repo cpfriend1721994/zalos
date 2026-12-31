@@ -143,12 +143,14 @@ void IconButtonItem::paintBack(QSGNode* parent, qreal dpr) const {
     if (idle.isValid() && idle.alpha() > 0) {
         ScenePaint::addBox(parent, window(), boundingRect(), {.fill = idle, .radius = r}, dpr);
     }
-    if (overlay.isValid() && overlay.alpha() > 0) {
+    const auto addFade = [&](const QColor& fill, qreal opacity) {
         auto* fade = new QSGOpacityNode;
-        fade->setOpacity(overlayOpacity());
-        ScenePaint::addBox(fade, window(), boundingRect(), {.fill = overlay, .radius = r}, dpr);
+        fade->setOpacity(opacity);
+        ScenePaint::addBox(fade, window(), boundingRect(), {.fill = fill, .radius = r}, dpr);
         parent->appendChildNode(fade);
-    }
+    };
+    if (m_mutedColor.isValid()) addFade(m_mutedColor, m_muting.value());
+    if (overlay.isValid() && overlay.alpha() > 0) addFade(overlay, overlayOpacity());
     if (borderWidth > 0.0 && border.alpha() > 0) {
         ScenePaint::addBox(parent, window(), boundingRect(),
                            {.fill = Qt::transparent, .radius = r, .border = border, .borderWidth = borderWidth}, dpr);
@@ -156,11 +158,11 @@ void IconButtonItem::paintBack(QSGNode* parent, qreal dpr) const {
 }
 
 void IconButtonItem::patchBack(QSGNode* back) const {
+    bool muted = m_mutedColor.isValid();
     for (QSGNode* child = back->firstChild(); child; child = child->nextSibling()) {
-        if (child->type() == QSGNode::OpacityNodeType) {
-            static_cast<QSGOpacityNode*>(child)->setOpacity(overlayOpacity());
-            return;
-        }
+        if (child->type() != QSGNode::OpacityNodeType) continue;
+        static_cast<QSGOpacityNode*>(child)->setOpacity(muted ? m_muting.value() : overlayOpacity());
+        muted = false;
     }
 }
 

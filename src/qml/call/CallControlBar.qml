@@ -178,10 +178,7 @@ Item {
                     }
                     Layout.fillWidth: true
                     label: replyView.text
-                    onTriggered: {
-                        ZaloClient.calls.rejectWithQuickReply(replyView.quickId);
-                        quickReplyMenu.close();
-                    }
+                    onTriggered: ZaloClient.calls.rejectWithQuickReply(replyView.quickId)
                 }
             }
         }

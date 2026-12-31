@@ -36,11 +36,9 @@ ZDialog {
 
     onAboutToShow: root.reload()
 
-    ZText {
+    ZCaption {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
-        font.pixelSize: Theme.fontCaption
-        color: ThemeManager.secondaryTextColor
         text: I18n.t("Chỉ xóa ảnh, video, tệp và tin thoại đã tự lưu trên máy này, tin nhắn vẫn còn trong hội thoại và trên tài khoản Zalo",
                      "Only removes photos, videos, files and voice messages saved on this computer; messages stay in the chat and on your Zalo account")
     }
@@ -59,10 +57,8 @@ ZDialog {
 
         Item { Layout.fillWidth: true }
 
-        ZText {
+        ZCaption {
             objectName: "conversationStorageCount"
-            font.pixelSize: Theme.fontCaption
-            color: ThemeManager.secondaryTextColor
             text: root.pickedSet.count > 0
                   ? I18n.t("Đã chọn %1 · %2", "%1 selected · %2").arg(root.pickedSet.count)
                         .arg(ZaloClient.storage.formatBytes(root.pickedBytes))
@@ -105,13 +101,11 @@ ZDialog {
             trailingWidth: usageSize.width
             onToggled: root.pickedSet.toggle(usageRow.convId)
 
-            ZText {
+            ZHint {
                 id: usageSize
                 anchors.right: usageRow.right
                 anchors.rightMargin: Theme.dp(10)
                 anchors.verticalCenter: usageRow.verticalCenter
-                font.pixelSize: Theme.fontSmall
-                color: ThemeManager.secondaryTextColor
                 text: ZaloClient.storage.formatBytes(usageRow.usageBytes)
             }
         }

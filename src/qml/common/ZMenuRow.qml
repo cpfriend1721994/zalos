@@ -13,5 +13,5 @@ MenuRowItem {
     Accessible.name: row.label
     Accessible.checkable: row.checkable
     Accessible.checked: row.checked
-    Accessible.onPressAction: row.triggered()
+    Accessible.onPressAction: row.trigger()
 }

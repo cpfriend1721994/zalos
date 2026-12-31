@@ -98,7 +98,6 @@ ColumnLayout {
                     Layout.fillWidth: true
                 }
                 BankLogoImage {
-                    id: bankLogo
                     bin: bankCardBox.binBank
                     logoHeight: Theme.dp(18)
                     Layout.alignment: Qt.AlignRight | Qt.AlignTop
@@ -134,13 +133,11 @@ ColumnLayout {
                 }
             }
 
-            ZText {
+            ZHint {
                 objectName: "bankCardHolder"
                 visible: bankCardBox.hasDetails && bankCardBox.accHolder !== ""
                 Layout.fillWidth: true
                 text: bankCardBox.accHolder
-                font.pixelSize: Theme.fontSmall
-                color: ThemeManager.secondaryTextColor
                 elide: Text.ElideRight
             }
 
@@ -176,13 +173,11 @@ ColumnLayout {
                 maximumLineCount: 2
                 elide: Text.ElideRight
             }
-            ZText {
+            ZHint {
                 visible: !bankCardBox.hasDetails
                 Layout.fillWidth: true
                 text: bankCardBox.isBankCard ? bankCardBox.extra.bankDesc : ""
                 wrapMode: Text.Wrap
-                font.pixelSize: Theme.fontSmall
-                color: ThemeManager.secondaryTextColor
             }
         }
     }

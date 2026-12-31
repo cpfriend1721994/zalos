@@ -35,13 +35,11 @@ RowLayout {
             font.weight: Font.DemiBold
             color: card.isCall && card.extra.callMissed ? Theme.badgeRed : ThemeManager.textColor
         }
-        ZText {
+        ZHint {
             Layout.fillWidth: true
             elide: Text.ElideRight
             visible: text !== ""
             text: card.isCall ? card.callMeta : ""
-            font.pixelSize: Theme.fontSmall
-            color: ThemeManager.secondaryTextColor
         }
     }
     ZButton {

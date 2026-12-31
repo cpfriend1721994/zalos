@@ -3,8 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 
 QtObject {
-    id: root
-
     property string currentLanguage: "en"
 
     signal languageChanged(string lang)

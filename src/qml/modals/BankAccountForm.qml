@@ -39,12 +39,10 @@ ColumnLayout {
         limit: 6
     }
 
-    ZText {
+    ZCaption {
         Layout.fillWidth: true
         text: I18n.t("Dán tin nhắn chuyển khoản để tự điền", "Paste a transfer message to fill in automatically")
-        font.pixelSize: Theme.fontCaption
         font.weight: Font.DemiBold
-        color: ThemeManager.secondaryTextColor
     }
 
     ZTextField {
@@ -111,13 +109,11 @@ ColumnLayout {
                     font.weight: Font.Bold
                     color: Theme.zaloBlueTonalText
                 }
-                ZText {
+                ZHint {
                     Layout.fillWidth: true
                     text: form.draft.holder !== "" ? form.draft.holder
                                                      : I18n.t("Chưa có tên chủ tài khoản", "Account holder not set")
                     elide: Text.ElideRight
-                    font.pixelSize: Theme.fontSmall
-                    color: ThemeManager.secondaryTextColor
                 }
             }
             ZIconButton {
@@ -133,13 +129,11 @@ ColumnLayout {
         }
     }
 
-    ZText {
+    ZCaption {
         visible: form.draft.bin === 0
         Layout.fillWidth: true
         text: I18n.t("Ngân hàng", "Bank")
-        font.pixelSize: Theme.fontCaption
         font.weight: Font.DemiBold
-        color: ThemeManager.secondaryTextColor
     }
     ZTextField {
         id: bankSearchInput
@@ -186,12 +180,10 @@ ColumnLayout {
         }
     }
 
-    ZText {
+    ZCaption {
         Layout.fillWidth: true
         text: I18n.t("Số tài khoản", "Account number")
-        font.pixelSize: Theme.fontCaption
         font.weight: Font.DemiBold
-        color: ThemeManager.secondaryTextColor
     }
     ZTextField {
         id: numberInput
@@ -211,12 +203,10 @@ ColumnLayout {
         color: Theme.badgeRed
     }
 
-    ZText {
+    ZCaption {
         Layout.fillWidth: true
         text: I18n.t("Tên chủ tài khoản", "Account holder")
-        font.pixelSize: Theme.fontCaption
         font.weight: Font.DemiBold
-        color: ThemeManager.secondaryTextColor
     }
     ZTextField {
         id: holderInput

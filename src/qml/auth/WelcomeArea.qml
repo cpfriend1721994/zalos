@@ -162,7 +162,7 @@ Rectangle {
                 }
             }
 
-            ZText {
+            ZTitle {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
@@ -185,8 +185,6 @@ Rectangle {
                         default: return "";
                     }
                 }
-                font.pixelSize: Theme.fontTitle
-                font.weight: Font.DemiBold
                 color: Theme.zaloBlue
             }
 

@@ -5,13 +5,17 @@ import Zalos
 
 Rectangle {
     id: segmentedOption
+    property string value: ""
     property string label: ""
-    property bool selected: false
+    readonly property SettingsSegmentedBar bar: segmentedOption.parent ? (segmentedOption.parent.parent as SettingsSegmentedBar) : null
+    property bool selected: segmentedOption.bar !== null && segmentedOption.bar.value === segmentedOption.value
     property bool available: true
     property string tip: ""
     property string icon: ""
     signal chosen()
 
+    onChosen: if (segmentedOption.bar) segmentedOption.bar.picked(segmentedOption.value)
+    Layout.preferredWidth: segmentedOption.bar ? segmentedOption.bar.optionWidth : -1
     Layout.fillWidth: true
     Layout.fillHeight: true
     implicitHeight: segmentedOption.icon !== "" ? Theme.dp(28) : Math.max(Theme.dp(28), segmentLabel.implicitHeight + Theme.dp(8))

@@ -4,8 +4,28 @@ import QtQuick.Layouts
 import Zalos
 
 ColumnLayout {
-    id: aboutTab
     spacing: Theme.dp(12)
+
+    component MetaRow: RowLayout {
+        id: metaRow
+        property string label: ""
+        property string value: ""
+        property color valueColor: ThemeManager.textColor
+        Layout.fillWidth: true
+
+        ZText {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            wrapMode: Text.WordWrap
+            text: metaRow.label
+            color: ThemeManager.secondaryTextColor
+        }
+        ZText {
+            text: metaRow.value
+            font.weight: Font.DemiBold
+            color: metaRow.valueColor
+        }
+    }
 
     SettingsGroupCard {
         padding: Theme.dp(16)
@@ -26,100 +46,42 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Theme.dp(3)
 
-                ZText {
+                ZTitle {
                     text: "Zalos v" + ZaloClient.appVersion
-                    font.pixelSize: Theme.fontTitle
-                    font.weight: Font.DemiBold
                 }
 
-                ZText {
-                    Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
+                ZNote {
                     text: I18n.t("Ứng dụng Zalo không chính thức cho Linux, viết bằng C++/Qt6 (mã nguồn mở MIT)",
                                  "An unofficial Zalo client for Linux, built with C++/Qt6 (MIT open source)")
-                    font.pixelSize: Theme.fontSmall
-                    color: ThemeManager.secondaryTextColor
                 }
             }
         }
     }
 
-    Rectangle {
-        id: aboutMetaCard
-        Layout.fillWidth: true
-        Layout.preferredHeight: aboutMetaCol.implicitHeight + Theme.dp(28)
-        radius: Theme.radiusMedium
-        color: ThemeManager.cardBackgroundColor
+    SettingsGroupCard {
+        leftPadding: Theme.dp(16)
+        rightPadding: Theme.dp(16)
+        verticalPadding: Theme.dp(14)
+        spacing: Theme.dp(10)
 
-        ColumnLayout {
-            id: aboutMetaCol
-            anchors.left: aboutMetaCard.left
-            anchors.right: aboutMetaCard.right
-            anchors.verticalCenter: aboutMetaCard.verticalCenter
-            anchors.margins: Theme.dp(16)
-            spacing: Theme.dp(10)
-
-            RowLayout {
-                Layout.fillWidth: true
-                ZText {
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    wrapMode: Text.WordWrap
-                    text: I18n.t("Tăng tốc phần cứng (GPU)", "Hardware acceleration (GPU)")
-                    color: ThemeManager.secondaryTextColor
-                }
-                ZText {
-                    text: ZaloClient.render.hardwareAcceleration
-                          ? I18n.t("Đang bật", "Enabled")
-                          : I18n.t("Đang tắt", "Disabled")
-                    font.weight: Font.DemiBold
-                    color: ZaloClient.render.hardwareAcceleration ? Theme.linkColor : ThemeManager.textColor
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                ZText {
-                    Layout.fillWidth: true
-                    text: I18n.t("Bộ kết xuất đồ họa", "Graphics renderer")
-                    color: ThemeManager.secondaryTextColor
-                }
-                ZText {
-                    text: ZaloClient.rendererBackend
-                    font.weight: Font.DemiBold
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                ZText {
-                    Layout.fillWidth: true
-                    text: I18n.t("Phiên bản Qt & nền tảng", "Qt version & platform")
-                    wrapMode: Text.WordWrap
-                    color: ThemeManager.secondaryTextColor
-                }
-                ZText {
-                    text: "Qt " + ZaloClient.qtRuntimeVersion + " (" + ZaloClient.platformName + ")"
-                    font.weight: Font.DemiBold
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                ZText {
-                    Layout.fillWidth: true
-                    text: I18n.t("Chủ đề giao diện", "Theme mode")
-                    color: ThemeManager.secondaryTextColor
-                }
-                ZText {
-                    text: ThemeManager.themeMode === 1
-                          ? I18n.t("Tối", "Dark")
-                          : (ThemeManager.themeMode === 2
-                             ? I18n.t("Theo hệ thống", "System")
-                             : I18n.t("Sáng", "Light"))
-                    font.weight: Font.DemiBold
-                }
-            }
+        MetaRow {
+            label: I18n.t("Tăng tốc phần cứng (GPU)", "Hardware acceleration (GPU)")
+            value: ZaloClient.render.hardwareAcceleration ? I18n.t("Đang bật", "Enabled") : I18n.t("Đang tắt", "Disabled")
+            valueColor: ZaloClient.render.hardwareAcceleration ? Theme.linkColor : ThemeManager.textColor
+        }
+        MetaRow {
+            label: I18n.t("Bộ kết xuất đồ họa", "Graphics renderer")
+            value: ZaloClient.rendererBackend
+        }
+        MetaRow {
+            label: I18n.t("Phiên bản Qt & nền tảng", "Qt version & platform")
+            value: "Qt " + ZaloClient.qtRuntimeVersion + " (" + ZaloClient.platformName + ")"
+        }
+        MetaRow {
+            label: I18n.t("Chủ đề giao diện", "Theme mode")
+            value: ThemeManager.themeMode === 1
+                   ? I18n.t("Tối", "Dark")
+                   : (ThemeManager.themeMode === 2 ? I18n.t("Theo hệ thống", "System") : I18n.t("Sáng", "Light"))
         }
     }
 
@@ -128,7 +90,6 @@ ColumnLayout {
 
         SettingsRow {
             objectName: "updateCheckRow"
-            grouped: true
             title: I18n.t("Tự động kiểm tra cập nhật", "Check for updates automatically")
             subtitle: ZaloClient.updates.lastUpdateCheckText
             ZComboBox {
@@ -144,7 +105,6 @@ ColumnLayout {
 
         SettingsToggleRow {
             objectName: "autoInstallRow"
-            grouped: true
             visible: ZaloClient.updates.inAppUpdateSupported
             title: I18n.t("Tự động tải và cài bản mới", "Download and install updates automatically")
             subtitle: I18n.t("Tự tải, kiểm tra và cài đặt khi có bản mới",
@@ -228,25 +188,19 @@ ColumnLayout {
             color: ZaloClient.updates.updateAvailable ? Theme.linkColor : ThemeManager.secondaryTextColor
         }
 
-        ZText {
+        ZNote {
             objectName: "updateStoreNote"
             visible: ZaloClient.updates.updateManagedByStore
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
             text: I18n.t("Bản cài từ Snap Store hoặc Flathub sẽ tự cập nhật qua cửa hàng",
                          "Snap Store and Flathub builds update via the store")
-            font.pixelSize: Theme.fontSmall
-            color: ThemeManager.secondaryTextColor
         }
 
-        ZText {
+        ZCaption {
             visible: ZaloClient.updates.updateAvailable && ZaloClient.updates.packageKind === "nix"
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: I18n.t("Cập nhật bản Nix bằng nix flake update",
                          "Update Nix builds with nix flake update")
-            font.pixelSize: Theme.fontCaption
-            color: ThemeManager.secondaryTextColor
         }
     }
 

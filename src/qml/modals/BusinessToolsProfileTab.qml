@@ -50,11 +50,9 @@ Flickable {
                 anchors.fill: parent
                 anchors.margins: 10
                 spacing: 3
-                ZText {
+                ZCaption {
                     Layout.fillWidth: true
                     text: infoBox.label
-                    font.pixelSize: Theme.fontCaption
-                    color: ThemeManager.secondaryTextColor
                 }
                 ZText {
                     Layout.fillWidth: true
@@ -108,13 +106,11 @@ Flickable {
             linkUrl: publicUrl
         }
 
-        ZText {
+        ZCaption {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Chỉnh sửa thông tin hồ sơ kinh doanh hiện chỉ thực hiện trên Zalo điện thoại/web (Zalo chưa cho phép cập nhật hồ sơ từ máy tính).",
                          "Editing business profile fields is only supported on Zalo mobile/web (Zalo doesn't allow updating it from a computer yet).")
-            font.pixelSize: Theme.fontCaption
-            color: ThemeManager.secondaryTextColor
         }
     }
 }

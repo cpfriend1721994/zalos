@@ -2,19 +2,14 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Zalos
 
-Flickable {
+TabStrip {
     id: tabs
     required property string currentTab
     required property int chatCount
     required property int peopleCount
     required property int messageCount
     signal tabSelected(string tab)
-    clip: true
-    contentWidth: searchTabRow.implicitWidth
-    contentHeight: height
-    flickableDirection: Flickable.HorizontalFlick
-    boundsBehavior: Flickable.StopAtBounds
-    interactive: contentWidth > width
+    spacing: Theme.dp(6)
 
     component SearchTab: Rectangle {
         id: stab
@@ -23,7 +18,7 @@ Flickable {
         readonly property bool selected: tabs.currentTab === stab.tabKey
         required property int hits
         objectName: "searchTab_" + stab.tabKey
-        anchors.verticalCenter: searchTabRow.verticalCenter
+        anchors.verticalCenter: tabs.row.verticalCenter
         height: Theme.dp(28)
         width: stabRow.implicitWidth + Theme.dp(18)
         radius: Theme.radiusRound
@@ -72,27 +67,21 @@ Flickable {
         }
     }
 
-    Row {
-        id: searchTabRow
-        height: tabs.contentItem.height
-        spacing: Theme.dp(6)
+    SearchTab {
+        tabKey: "chats"
+        title: I18n.t("Trò chuyện", "Chats")
+        hits: tabs.chatCount
+    }
 
-        SearchTab {
-            tabKey: "chats"
-            title: I18n.t("Trò chuyện", "Chats")
-            hits: tabs.chatCount
-        }
+    SearchTab {
+        tabKey: "people"
+        title: I18n.t("Liên hệ & nhóm", "Contacts & groups")
+        hits: tabs.peopleCount
+    }
 
-        SearchTab {
-            tabKey: "people"
-            title: I18n.t("Liên hệ & nhóm", "Contacts & groups")
-            hits: tabs.peopleCount
-        }
-
-        SearchTab {
-            tabKey: "messages"
-            title: I18n.t("Tin nhắn", "Messages")
-            hits: tabs.messageCount
-        }
+    SearchTab {
+        tabKey: "messages"
+        title: I18n.t("Tin nhắn", "Messages")
+        hits: tabs.messageCount
     }
 }

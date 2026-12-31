@@ -204,7 +204,7 @@ Rectangle {
         contentItem: ColumnLayout {
             spacing: 0
 
-            ZText {
+            ZHint {
                 id: resultsHeader
                 Layout.fillWidth: true
                 Layout.leftMargin: 16
@@ -212,9 +212,7 @@ Rectangle {
                 Layout.topMargin: 12
                 Layout.bottomMargin: 10
                 text: I18n.t("%1 kết quả trong cuộc trò chuyện", "%1 results in this conversation").arg(bar.hits.length)
-                font.pixelSize: Theme.fontSmall
                 font.weight: Font.DemiBold
-                color: ThemeManager.secondaryTextColor
             }
 
             ListView {

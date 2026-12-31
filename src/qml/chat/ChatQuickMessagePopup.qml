@@ -27,14 +27,12 @@ ZPopup {
         qmKeywordField.text = "";
         qmTextField.text = "";
     }
-    onClosed: quickMsgPopup.closeQuickForm()
     margins: Theme.dp(8)
     width: Math.min(Theme.dp(320), quickMsgPopup.host.width - Theme.dp(24))
     height: Math.min(quickMsgCol.implicitHeight + Theme.dp(16), Math.max(Theme.dp(160), quickMsgPopup.host.height - Theme.dp(40)))
     padding: Theme.dp(8)
     modal: true
     focus: true
-    closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside
     anchors.centerIn: parent
     background: ZSurface {
         border.color: ThemeManager.popupBorderColor

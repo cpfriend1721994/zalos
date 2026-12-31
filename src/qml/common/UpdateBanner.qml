@@ -18,10 +18,6 @@ Rectangle {
     implicitHeight: visible ? content.implicitHeight + 20 : 0
     color: ThemeManager.infoBackgroundColor
 
-    function openNotes(): void {
-        notesLazy.open();
-    }
-
     function titleText(): string {
         if (root.showWhatsNew)
             return I18n.t("Zalos đã được cập nhật lên %1", "Zalos was updated to %1").arg(ZaloClient.updates.whatsNewVersion);
@@ -78,13 +74,11 @@ Rectangle {
                     font.weight: Font.DemiBold
                 }
 
-                ZText {
+                ZCaption {
                     visible: text !== ""
                     Layout.fillWidth: true
                     text: root.subtitleText()
                     wrapMode: Text.WordWrap
-                    font.pixelSize: Theme.fontCaption
-                    color: ThemeManager.secondaryTextColor
                 }
             }
 
@@ -148,7 +142,7 @@ Rectangle {
                 text: root.showWhatsNew ? I18n.t("Có gì mới", "What's new") : I18n.t("Xem thay đổi", "What changed")
                 onClicked: {
                     if (root.showWhatsNew) ZaloClient.links.openExternalUrl(ZaloClient.updates.whatsNewUrl);
-                    else if (ZaloClient.updates.updateNotes !== "") root.openNotes();
+                    else if (ZaloClient.updates.updateNotes !== "") notesLazy.open();
                     else ZaloClient.links.openExternalUrl(ZaloClient.updates.updateUrl);
                 }
             }

@@ -3,23 +3,35 @@ import QtQuick
 import QtQuick.Layouts
 import Zalos
 
-Item {
+ZModal {
     id: root
-    function openUpgradeConfirm(): void {
-        upgradeConfirmLazy.open();
+    cardWidth: Theme.dp(560)
+    edgeMargin: Theme.dp(24)
+    cardHeight: root.headerImplicitHeight + manageBody.implicitHeight + Theme.dp(44)
+    title: I18n.t("Quản lý nhóm", "Manage group")
+    headerIcon: "settings"
+    contentMargins: Theme.dp(16)
+    contentSpacing: Theme.dp(8)
+    closeLayoutSize: Theme.dp(28)
+    closeIconColor: ThemeManager.iconColor
+    headerTrailing: ZIconButton {
+        Layout.preferredWidth: Theme.dp(28)
+        Layout.preferredHeight: Theme.dp(28)
+        iconName: "refresh"
+        iconSize: 16
+        iconColor: ThemeManager.iconColor
+        tooltip: I18n.t("Tải lại", "Reload")
+        onClicked: ZaloClient.groupAdmin.reload()
     }
-    LazyPopup {
+    onCloseRequested: ZaloClient.groupAdmin.closeManage()
+    ZLazyConfirm {
         id: upgradeConfirmLazy
-        destroyOnClose: true
-        ZConfirmDialog {
-            danger: true
-            title: I18n.t("Nâng cấp thành Cộng đồng?", "Upgrade to a Community?")
-            message: I18n.t("Nhóm sẽ thành Cộng đồng và không thể chuyển lại thành nhóm thường.", "The group becomes a Community and cannot go back to a regular group.")
-            okText: I18n.t("Nâng cấp", "Upgrade")
-            onAccepted: ZaloClient.groupAdmin.upgradeGroupToCommunity(ZaloClient.groupAdmin.groupId)
-        }
+        danger: true
+        title: I18n.t("Nâng cấp thành Cộng đồng?", "Upgrade to a Community?")
+        message: I18n.t("Nhóm sẽ thành Cộng đồng và không thể chuyển lại thành nhóm thường.", "The group becomes a Community and cannot go back to a regular group.")
+        okText: I18n.t("Nâng cấp", "Upgrade")
+        onAccepted: ZaloClient.groupAdmin.upgradeGroupToCommunity(ZaloClient.groupAdmin.groupId)
     }
-    anchors.fill: parent
     readonly property bool canEdit: ZaloClient.groupAdmin.canAdminister
     readonly property bool settingsKnown: ZaloClient.social.groupSettings.known
     readonly property real listLimit: Math.min(Theme.dp(320), Math.round(root.height / 2))
@@ -40,8 +52,6 @@ Item {
         ListElement { sKey: "enableMsgHistory"; sInverted: false; sVi: "Cho phép thành viên mới đọc tin nhắn gần nhất"; sEn: "New members can read recent messages" }
     }
 
-    function close(): void { ZaloClient.groupAdmin.closeManage(); }
-
     ScrollReveal {
         id: pendingReveal
         triesLeft: 30
@@ -57,10 +67,6 @@ Item {
         repeat: true
         running: ZaloClient.groupAdmin.manageFocus === "pending" && pendingReveal.triesLeft > 0
         onTriggered: root.revealPending()
-    }
-
-    ZModalScrim {
-        onDismissed: root.close()
     }
 
     component SectionTitle: ZText {
@@ -142,255 +148,231 @@ Item {
         ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
     }
 
-    ZModalCard {
-        id: card
-        width: Math.min(root.width - Theme.dp(32), Theme.dp(560))
-        height: Math.min(root.height - Theme.dp(24), card.headerImplicitHeight + manageBody.implicitHeight + Theme.dp(44))
-        title: I18n.t("Quản lý nhóm", "Manage group")
-        headerIcon: "settings"
-        contentMargins: Theme.dp(16)
-        contentSpacing: Theme.dp(8)
-        closeLayoutSize: Theme.dp(28)
-        closeIconColor: ThemeManager.iconColor
-        onCloseRequested: root.close()
-        headerTrailing: ZIconButton {
-            Layout.preferredWidth: Theme.dp(28)
-            Layout.preferredHeight: Theme.dp(28)
-            iconName: "refresh"
-            iconSize: 16
-            iconColor: ThemeManager.iconColor
-            tooltip: I18n.t("Tải lại", "Reload")
-            onClicked: ZaloClient.groupAdmin.reload()
-        }
+    ZScrollView {
+        id: scroll
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        clip: true
+        contentWidth: availableWidth
 
-        ZScrollView {
-            id: scroll
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            clip: true
-            contentWidth: availableWidth
+        ColumnLayout {
+            id: manageBody
+            width: scroll.availableWidth
+            spacing: Theme.dp(6)
 
-            ColumnLayout {
-                id: manageBody
-                width: scroll.availableWidth
-                spacing: Theme.dp(6)
-
-                SectionTitle { text: I18n.t("Link tham gia nhóm", "Group invite link") }
-                ZLoadingRow {
-                    visible: !ZaloClient.groupAdmin.link.loaded && ZaloClient.groupAdmin.link.error !== true && ZaloClient.isLoggedIn
-                    text: I18n.t("Đang tải…", "Loading…")
-                }
-                SettingsSectionHint {
-                    visible: !ZaloClient.groupAdmin.link.loaded && ZaloClient.groupAdmin.link.error !== true && !ZaloClient.isLoggedIn
-                    text: I18n.t("Cần kết nối tới Zalo", "Connect to Zalo first")
-                }
-                SettingsSectionHint {
-                    visible: ZaloClient.groupAdmin.link.error === true
-                    text: I18n.t("Không tải được link tham gia. Kiểm tra kết nối rồi thử lại.",
-                                 "The invite link could not be loaded. Check your connection and try again.")
-                }
-                Flow {
-                    Layout.fillWidth: true
-                    spacing: 8
-                    visible: ZaloClient.groupAdmin.link.error === true
-                    ZButton {
-                        variant: "secondary"
-                        iconName: "refresh"
-                        text: I18n.t("Thử lại", "Retry")
-                        onClicked: ZaloClient.groupAdmin.retryLink()
-                    }
-                }
-                Rectangle {
-                    visible: ZaloClient.groupAdmin.link.enabled === true && ZaloClient.groupAdmin.link.error !== true
-                    Layout.fillWidth: true
-                    implicitHeight: linkText.implicitHeight + 16
-                    radius: 6
-                    color: ThemeManager.inputFillColor
-                    border.color: ThemeManager.borderColor
-                    ZText {
-                        id: linkText
-                        anchors.fill: parent
-                        anchors.margins: 8
-                        text: ZaloClient.groupAdmin.link.link || ""
-                        elide: Text.ElideMiddle
-                        verticalAlignment: Text.AlignVCenter
-                        color: Theme.linkColor
-                    }
-                }
-                SettingsSectionHint {
-                    visible: ZaloClient.groupAdmin.link.loaded === true && ZaloClient.groupAdmin.link.enabled !== true && ZaloClient.groupAdmin.link.error !== true
-                    text: root.canEdit ? I18n.t("Link tham gia đang tắt. Bật để mọi người có link đều xin vào được nhóm.",
-                                                "The invite link is off. Turn it on so anyone with the link can ask to join.")
-                                       : I18n.t("Nhóm chưa bật link tham gia.", "This group has no invite link.")
-                }
-                Flow {
-                    Layout.fillWidth: true
-                    spacing: 8
-                    visible: ZaloClient.groupAdmin.link.loaded === true && ZaloClient.groupAdmin.link.error !== true
-                    ZButton {
-                        visible: ZaloClient.groupAdmin.link.enabled === true
-                        variant: "tonal"
-                        iconName: "copy"
-                        text: I18n.t("Sao chép link", "Copy link")
-                        onClicked: ZaloClient.groupAdmin.copyLink()
-                    }
-                    ZButton {
-                        visible: root.canEdit && ZaloClient.groupAdmin.link.error !== true
-                        variant: ZaloClient.groupAdmin.link.enabled === true ? "secondary" : "primary"
-                        iconName: ZaloClient.groupAdmin.link.enabled === true ? "refresh" : "link"
-                        text: ZaloClient.groupAdmin.link.enabled === true ? I18n.t("Tạo link mới", "New link")
-                                                               : I18n.t("Bật link tham gia", "Turn on invite link")
-                        onClicked: ZaloClient.groupAdmin.createLink()
-                    }
-                    ZButton {
-                        visible: root.canEdit && ZaloClient.groupAdmin.link.enabled === true
-                        variant: "secondary"
-                        text: I18n.t("Tắt link", "Turn off link")
-                        onClicked: ZaloClient.groupAdmin.disableLink()
-                    }
-                }
-
-                ZDivider { color: ThemeManager.dividerColor }
-
-                SectionTitle { text: I18n.t("Cho phép thành viên", "Members can") }
-                ZLoadingRow {
-                    visible: !root.settingsKnown
-                    text: I18n.t("Đang tải cài đặt nhóm…", "Loading group settings…")
-                }
-                SettingsSectionHint {
-                    visible: root.settingsKnown && !root.canEdit
-                    text: I18n.t("Chỉ trưởng hoặc phó nhóm thay đổi được các cài đặt này.",
-                                 "Only the owner or deputies can change these settings.")
-                }
-                Repeater { model: root.settingsKnown ? memberRightsModel : 0; delegate: SettingRow {} }
-
-                ZDivider { visible: root.settingsKnown; color: ThemeManager.dividerColor }
-                SectionTitle { visible: root.settingsKnown; text: I18n.t("Chế độ nhóm", "Group mode") }
-                Repeater { model: root.settingsKnown ? groupModesModel : 0; delegate: SettingRow {} }
-
-                ZDivider { visible: root.canEdit; color: ThemeManager.dividerColor }
-                RowLayout {
-                    id: pendingHeader
-                    visible: root.canEdit
-                    Layout.fillWidth: true
-                    SectionTitle {
-                        text: I18n.t("Yêu cầu tham gia", "Join requests")
-                              + (ZaloClient.social.groupPending.count > 0 ? " (" + ZaloClient.social.groupPending.count + ")" : "")
-                    }
-                    ZButton {
-                        visible: ZaloClient.social.groupPending.count > 1
-                        variant: "tonal"
-                        text: I18n.t("Duyệt tất cả", "Approve all")
-                        onClicked: ZaloClient.groupAdmin.reviewAll(true)
-                    }
-                }
-                ZLoadingRow {
-                    visible: root.canEdit && ZaloClient.social.groupPending.count === 0 && !ZaloClient.groupAdmin.pendingLoaded && !ZaloClient.groupAdmin.pendingFailed
-                    text: I18n.t("Đang tải…", "Loading…")
-                }
-                SettingsSectionHint {
-                    visible: root.canEdit && ZaloClient.social.groupPending.count === 0 && !ZaloClient.groupAdmin.pendingLoaded && ZaloClient.groupAdmin.pendingFailed
-                    text: I18n.t("Chưa tải được danh sách. Hãy mở lại để thử lại.", "Couldn't load the list. Reopen to try again.")
-                }
-                SettingsSectionHint {
-                    visible: root.canEdit && ZaloClient.social.groupPending.count === 0 && ZaloClient.groupAdmin.pendingLoaded
-                    text: ZaloClient.social.groupSettings.flag("joinAppr") ? I18n.t("Không có yêu cầu nào đang chờ.", "No pending requests.")
-                          : I18n.t("Bật “Phê duyệt thành viên mới” để duyệt từng người trước khi vào nhóm.",
-                                   "Turn on “Approve new members” to review people before they join.")
-                }
-                PersonList {
-                    id: pendingList
-                    objectName: "groupPendingList"
-                    model: root.canEdit ? ZaloClient.social.groupPending : null
-                    delegate: PersonRow {
-                        id: pendingRow
-                        width: pendingList.rowWidth
-                        ZButton {
-                            text: I18n.t("Duyệt", "Approve")
-                            onClicked: ZaloClient.groupAdmin.reviewRequest(pendingRow.uid, true)
-                        }
-                        ZButton {
-                            variant: "secondary"
-                            text: I18n.t("Từ chối", "Decline")
-                            onClicked: ZaloClient.groupAdmin.reviewRequest(pendingRow.uid, false)
-                        }
-                    }
-                }
-
-                ZDivider { visible: root.canEdit; color: ThemeManager.dividerColor }
-                SectionTitle {
-                    visible: root.canEdit
-                    text: I18n.t("Chặn khỏi nhóm", "Blocked from the group")
-                          + (ZaloClient.social.groupBlocked.count > 0 ? " (" + ZaloClient.social.groupBlocked.count + ")" : "")
-                }
-                ZLoadingRow {
-                    visible: root.canEdit && ZaloClient.social.groupBlocked.count === 0 && !ZaloClient.groupAdmin.blockedLoaded && !ZaloClient.groupAdmin.blockedFailed
-                    text: I18n.t("Đang tải…", "Loading…")
-                }
-                SettingsSectionHint {
-                    visible: root.canEdit && ZaloClient.social.groupBlocked.count === 0 && !ZaloClient.groupAdmin.blockedLoaded && ZaloClient.groupAdmin.blockedFailed
-                    text: I18n.t("Chưa tải được danh sách. Hãy mở lại để thử lại.", "Couldn't load the list. Reopen to try again.")
-                }
-                SettingsSectionHint {
-                    visible: root.canEdit && ZaloClient.social.groupBlocked.count === 0 && ZaloClient.groupAdmin.blockedLoaded
-                    text: I18n.t("Chưa chặn ai. Người bị chặn không thể tự tham gia lại nhóm.",
-                                 "Nobody is blocked. Blocked people cannot join the group again.")
-                }
-                PersonList {
-                    id: blockedList
-                    objectName: "groupBlockedList"
-                    model: root.canEdit ? ZaloClient.social.groupBlocked : null
-                    delegate: PersonRow {
-                        id: blockedRow
-                        width: blockedList.rowWidth
-                        ZButton {
-                            variant: "secondary"
-                            text: I18n.t("Bỏ chặn", "Unblock")
-                            onClicked: ZaloClient.groupAdmin.setBlocked(ZaloClient.groupAdmin.groupId, blockedRow.uid, false)
-                        }
-                    }
-                }
-                Item { Layout.preferredHeight: 4 }
-
-                Rectangle {
-                    visible: ZaloClient.groupAdmin.isCommunity
-                    Layout.fillWidth: true
-                    implicitHeight: communityStatusRow.implicitHeight + Theme.dp(16)
-                    radius: Theme.radiusSmall
-                    color: ThemeManager.inputFillColor
-                    border.color: ThemeManager.borderColor
-                    border.width: 1
-
-                    RowLayout {
-                        id: communityStatusRow
-                        anchors.fill: parent
-                        anchors.margins: Theme.dp(8)
-                        spacing: Theme.dp(8)
-                        ZIcon { name: "group"; size: 16; color: Theme.zaloBlue }
-                        ZText {
-                            Layout.fillWidth: true
-                            wrapMode: Text.Wrap
-                            font.pixelSize: Theme.fontSmall
-                            color: ThemeManager.secondaryTextColor
-                            text: ZaloClient.groupAdmin.maxMember > 0
-                                  ? I18n.t("Nhóm này đang hoạt động ở chế độ Cộng đồng (tối đa ",
-                                           "This group is a Community (up to ")
-                                    + ZaloClient.groupAdmin.maxMember
-                                    + I18n.t(" thành viên).", " members).")
-                                  : I18n.t("Nhóm này đang hoạt động ở chế độ Cộng đồng.",
-                                           "This group is a Community.")
-                        }
-                    }
-                }
-
+            SectionTitle { text: I18n.t("Link tham gia nhóm", "Group invite link") }
+            ZLoadingRow {
+                visible: !ZaloClient.groupAdmin.link.loaded && ZaloClient.groupAdmin.link.error !== true && ZaloClient.isLoggedIn
+                text: I18n.t("Đang tải…", "Loading…")
+            }
+            ZNote {
+                visible: !ZaloClient.groupAdmin.link.loaded && ZaloClient.groupAdmin.link.error !== true && !ZaloClient.isLoggedIn
+                text: I18n.t("Cần kết nối tới Zalo", "Connect to Zalo first")
+            }
+            ZNote {
+                visible: ZaloClient.groupAdmin.link.error === true
+                text: I18n.t("Không tải được link tham gia. Kiểm tra kết nối rồi thử lại.",
+                             "The invite link could not be loaded. Check your connection and try again.")
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 8
+                visible: ZaloClient.groupAdmin.link.error === true
                 ZButton {
-                    visible: ZaloClient.groupAdmin.isOwner && !ZaloClient.groupAdmin.isCommunity
-                    Layout.fillWidth: true
                     variant: "secondary"
-                    iconName: "group_add"
-                    text: I18n.t("Nâng cấp thành Cộng đồng", "Upgrade to Community")
-                    onClicked: root.openUpgradeConfirm()
+                    iconName: "refresh"
+                    text: I18n.t("Thử lại", "Retry")
+                    onClicked: ZaloClient.groupAdmin.retryLink()
                 }
+            }
+            Rectangle {
+                visible: ZaloClient.groupAdmin.link.enabled === true && ZaloClient.groupAdmin.link.error !== true
+                Layout.fillWidth: true
+                implicitHeight: linkText.implicitHeight + 16
+                radius: 6
+                color: ThemeManager.inputFillColor
+                border.color: ThemeManager.borderColor
+                ZText {
+                    id: linkText
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    text: ZaloClient.groupAdmin.link.link || ""
+                    elide: Text.ElideMiddle
+                    verticalAlignment: Text.AlignVCenter
+                    color: Theme.linkColor
+                }
+            }
+            ZNote {
+                visible: ZaloClient.groupAdmin.link.loaded === true && ZaloClient.groupAdmin.link.enabled !== true && ZaloClient.groupAdmin.link.error !== true
+                text: root.canEdit ? I18n.t("Link tham gia đang tắt. Bật để mọi người có link đều xin vào được nhóm.",
+                                            "The invite link is off. Turn it on so anyone with the link can ask to join.")
+                                   : I18n.t("Nhóm chưa bật link tham gia.", "This group has no invite link.")
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 8
+                visible: ZaloClient.groupAdmin.link.loaded === true && ZaloClient.groupAdmin.link.error !== true
+                ZButton {
+                    visible: ZaloClient.groupAdmin.link.enabled === true
+                    variant: "tonal"
+                    iconName: "copy"
+                    text: I18n.t("Sao chép link", "Copy link")
+                    onClicked: ZaloClient.groupAdmin.copyLink()
+                }
+                ZButton {
+                    visible: root.canEdit && ZaloClient.groupAdmin.link.error !== true
+                    variant: ZaloClient.groupAdmin.link.enabled === true ? "secondary" : "primary"
+                    iconName: ZaloClient.groupAdmin.link.enabled === true ? "refresh" : "link"
+                    text: ZaloClient.groupAdmin.link.enabled === true ? I18n.t("Tạo link mới", "New link")
+                                                           : I18n.t("Bật link tham gia", "Turn on invite link")
+                    onClicked: ZaloClient.groupAdmin.createLink()
+                }
+                ZButton {
+                    visible: root.canEdit && ZaloClient.groupAdmin.link.enabled === true
+                    variant: "secondary"
+                    text: I18n.t("Tắt link", "Turn off link")
+                    onClicked: ZaloClient.groupAdmin.disableLink()
+                }
+            }
+
+            ZDivider { color: ThemeManager.dividerColor }
+
+            SectionTitle { text: I18n.t("Cho phép thành viên", "Members can") }
+            ZLoadingRow {
+                visible: !root.settingsKnown
+                text: I18n.t("Đang tải cài đặt nhóm…", "Loading group settings…")
+            }
+            ZNote {
+                visible: root.settingsKnown && !root.canEdit
+                text: I18n.t("Chỉ trưởng hoặc phó nhóm thay đổi được các cài đặt này.",
+                             "Only the owner or deputies can change these settings.")
+            }
+            Repeater { model: root.settingsKnown ? memberRightsModel : 0; delegate: SettingRow {} }
+
+            ZDivider { visible: root.settingsKnown; color: ThemeManager.dividerColor }
+            SectionTitle { visible: root.settingsKnown; text: I18n.t("Chế độ nhóm", "Group mode") }
+            Repeater { model: root.settingsKnown ? groupModesModel : 0; delegate: SettingRow {} }
+
+            ZDivider { visible: root.canEdit; color: ThemeManager.dividerColor }
+            RowLayout {
+                id: pendingHeader
+                visible: root.canEdit
+                Layout.fillWidth: true
+                SectionTitle {
+                    text: I18n.t("Yêu cầu tham gia", "Join requests")
+                          + (ZaloClient.social.groupPending.count > 0 ? " (" + ZaloClient.social.groupPending.count + ")" : "")
+                }
+                ZButton {
+                    visible: ZaloClient.social.groupPending.count > 1
+                    variant: "tonal"
+                    text: I18n.t("Duyệt tất cả", "Approve all")
+                    onClicked: ZaloClient.groupAdmin.reviewAll(true)
+                }
+            }
+            ZLoadingRow {
+                visible: root.canEdit && ZaloClient.social.groupPending.count === 0 && !ZaloClient.groupAdmin.pendingLoaded && !ZaloClient.groupAdmin.pendingFailed
+                text: I18n.t("Đang tải…", "Loading…")
+            }
+            ZNote {
+                visible: root.canEdit && ZaloClient.social.groupPending.count === 0 && !ZaloClient.groupAdmin.pendingLoaded && ZaloClient.groupAdmin.pendingFailed
+                text: I18n.t("Chưa tải được danh sách. Hãy mở lại để thử lại.", "Couldn't load the list. Reopen to try again.")
+            }
+            ZNote {
+                visible: root.canEdit && ZaloClient.social.groupPending.count === 0 && ZaloClient.groupAdmin.pendingLoaded
+                text: ZaloClient.social.groupSettings.flag("joinAppr") ? I18n.t("Không có yêu cầu nào đang chờ.", "No pending requests.")
+                      : I18n.t("Bật “Phê duyệt thành viên mới” để duyệt từng người trước khi vào nhóm.",
+                               "Turn on “Approve new members” to review people before they join.")
+            }
+            PersonList {
+                id: pendingList
+                objectName: "groupPendingList"
+                model: root.canEdit ? ZaloClient.social.groupPending : null
+                delegate: PersonRow {
+                    id: pendingRow
+                    width: pendingList.rowWidth
+                    ZButton {
+                        text: I18n.t("Duyệt", "Approve")
+                        onClicked: ZaloClient.groupAdmin.reviewRequest(pendingRow.uid, true)
+                    }
+                    ZButton {
+                        variant: "secondary"
+                        text: I18n.t("Từ chối", "Decline")
+                        onClicked: ZaloClient.groupAdmin.reviewRequest(pendingRow.uid, false)
+                    }
+                }
+            }
+
+            ZDivider { visible: root.canEdit; color: ThemeManager.dividerColor }
+            SectionTitle {
+                visible: root.canEdit
+                text: I18n.t("Chặn khỏi nhóm", "Blocked from the group")
+                      + (ZaloClient.social.groupBlocked.count > 0 ? " (" + ZaloClient.social.groupBlocked.count + ")" : "")
+            }
+            ZLoadingRow {
+                visible: root.canEdit && ZaloClient.social.groupBlocked.count === 0 && !ZaloClient.groupAdmin.blockedLoaded && !ZaloClient.groupAdmin.blockedFailed
+                text: I18n.t("Đang tải…", "Loading…")
+            }
+            ZNote {
+                visible: root.canEdit && ZaloClient.social.groupBlocked.count === 0 && !ZaloClient.groupAdmin.blockedLoaded && ZaloClient.groupAdmin.blockedFailed
+                text: I18n.t("Chưa tải được danh sách. Hãy mở lại để thử lại.", "Couldn't load the list. Reopen to try again.")
+            }
+            ZNote {
+                visible: root.canEdit && ZaloClient.social.groupBlocked.count === 0 && ZaloClient.groupAdmin.blockedLoaded
+                text: I18n.t("Chưa chặn ai. Người bị chặn không thể tự tham gia lại nhóm.",
+                             "Nobody is blocked. Blocked people cannot join the group again.")
+            }
+            PersonList {
+                id: blockedList
+                objectName: "groupBlockedList"
+                model: root.canEdit ? ZaloClient.social.groupBlocked : null
+                delegate: PersonRow {
+                    id: blockedRow
+                    width: blockedList.rowWidth
+                    ZButton {
+                        variant: "secondary"
+                        text: I18n.t("Bỏ chặn", "Unblock")
+                        onClicked: ZaloClient.groupAdmin.setBlocked(ZaloClient.groupAdmin.groupId, blockedRow.uid, false)
+                    }
+                }
+            }
+            Item { Layout.preferredHeight: 4 }
+
+            Rectangle {
+                visible: ZaloClient.groupAdmin.isCommunity
+                Layout.fillWidth: true
+                implicitHeight: communityStatusRow.implicitHeight + Theme.dp(16)
+                radius: Theme.radiusSmall
+                color: ThemeManager.inputFillColor
+                border.color: ThemeManager.borderColor
+                border.width: 1
+
+                RowLayout {
+                    id: communityStatusRow
+                    anchors.fill: parent
+                    anchors.margins: Theme.dp(8)
+                    spacing: Theme.dp(8)
+                    ZIcon { name: "group"; size: 16; color: Theme.zaloBlue }
+                    ZHint {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: ZaloClient.groupAdmin.maxMember > 0
+                              ? I18n.t("Nhóm này đang hoạt động ở chế độ Cộng đồng (tối đa ",
+                                       "This group is a Community (up to ")
+                                + ZaloClient.groupAdmin.maxMember
+                                + I18n.t(" thành viên).", " members).")
+                              : I18n.t("Nhóm này đang hoạt động ở chế độ Cộng đồng.",
+                                       "This group is a Community.")
+                    }
+                }
+            }
+
+            ZButton {
+                visible: ZaloClient.groupAdmin.isOwner && !ZaloClient.groupAdmin.isCommunity
+                Layout.fillWidth: true
+                variant: "secondary"
+                iconName: "group_add"
+                text: I18n.t("Nâng cấp thành Cộng đồng", "Upgrade to Community")
+                onClicked: upgradeConfirmLazy.open()
             }
         }
     }

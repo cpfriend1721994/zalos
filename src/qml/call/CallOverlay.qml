@@ -542,15 +542,13 @@ CallStageItem {
             border.color: ThemeManager.borderColor
             visible: !root.minimized && callTexts.videoNoteText !== ""
 
-            ZText {
+            ZCaption {
                 id: videoNote
                 anchors.centerIn: parent
                 width: videoNoteBox.width - 20
                 wrapMode: Text.Wrap
                 horizontalAlignment: Text.AlignHCenter
                 text: callTexts.videoNoteText
-                color: ThemeManager.secondaryTextColor
-                font.pixelSize: Theme.fontCaption
             }
     }
     }

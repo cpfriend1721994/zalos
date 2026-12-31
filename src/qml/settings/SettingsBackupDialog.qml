@@ -67,11 +67,11 @@ ZDialog {
         ZaloClient.dataTransfer.refreshEstimateAsync();
     }
 
-    component StepHint: ZText {
-        Layout.fillWidth: true
-        wrapMode: Text.WordWrap
-        font.pixelSize: Theme.fontSmall
-        color: ThemeManager.secondaryTextColor
+    component ExportTile: SettingsMediaTile {
+        id: exportTile
+        width: exportTiles.tileWidth
+        checked: true
+        onToggled: function(value: bool): void { exportTile.checked = value; }
     }
 
     component SummaryLine: RowLayout {
@@ -151,12 +151,10 @@ ZDialog {
                     font.weight: Font.DemiBold
                     color: targetOption.selected ? Theme.zaloBlueTonalText : ThemeManager.textColor
                 }
-                ZText {
+                ZCaption {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: targetOption.hint
-                    font.pixelSize: Theme.fontCaption
-                    color: ThemeManager.secondaryTextColor
                 }
             }
 
@@ -235,7 +233,7 @@ ZDialog {
                         Layout.fillWidth: true
                         spacing: Theme.dp(10)
 
-                        StepHint {
+                        ZNote {
                             text: I18n.t("Không gồm trò chuyện ẩn", "Hidden chats are not included")
                         }
 
@@ -244,59 +242,44 @@ ZDialog {
                             objectName: "exportTiles"
                             count: 5
 
-                            SettingsMediaTile {
+                            ExportTile {
                                 id: expMessages
                                 objectName: "expMessagesTile"
-                                width: exportTiles.tileWidth
                                 iconName: "chat"
                                 label: I18n.t("Tin nhắn", "Messages")
-                                checked: true
                                 caption: root.sizeOf(true, false, false, false, false)
-                                onToggled: function(v: bool): void { expMessages.checked = v; }
                             }
-                            SettingsMediaTile {
+                            ExportTile {
                                 id: expPhotos
                                 objectName: "expPhotosTile"
-                                width: exportTiles.tileWidth
                                 iconName: "image"
                                 label: I18n.t("Ảnh", "Photos")
-                                checked: true
                                 caption: root.sizeOf(false, true, false, false, false)
-                                onToggled: function(v: bool): void { expPhotos.checked = v; }
                             }
-                            SettingsMediaTile {
+                            ExportTile {
                                 id: expVideos
                                 objectName: "expVideosTile"
-                                width: exportTiles.tileWidth
                                 iconName: "video"
                                 label: I18n.t("Video", "Videos")
-                                checked: true
                                 caption: root.sizeOf(false, false, true, false, false)
-                                onToggled: function(v: bool): void { expVideos.checked = v; }
                             }
-                            SettingsMediaTile {
+                            ExportTile {
                                 id: expFiles
                                 objectName: "expFilesTile"
-                                width: exportTiles.tileWidth
                                 iconName: "file"
                                 label: I18n.t("Tệp", "Files")
-                                checked: true
                                 caption: root.sizeOf(false, false, false, true, false)
-                                onToggled: function(v: bool): void { expFiles.checked = v; }
                             }
-                            SettingsMediaTile {
+                            ExportTile {
                                 id: expVoice
                                 objectName: "expVoiceTile"
-                                width: exportTiles.tileWidth
                                 iconName: "mic"
                                 label: I18n.t("Tin thoại", "Voice")
-                                checked: true
                                 caption: root.sizeOf(false, false, false, false, true)
-                                onToggled: function(v: bool): void { expVoice.checked = v; }
                             }
                         }
 
-                        StepHint {
+                        ZNote {
                             objectName: "exportTotalLabel"
                             text: root.anyPicked ? I18n.t("Tổng khoảng %1", "About %1 in total").arg(root.totalSize)
                                                  : I18n.t("Hãy chọn ít nhất một loại", "Choose at least one kind")
@@ -356,7 +339,7 @@ ZDialog {
                             visible: root.running && ZaloClient.dataTransfer.busy
                         }
 
-                        StepHint {
+                        ZNote {
                             visible: root.running
                             text: I18n.t("Bạn có thể đóng cửa sổ này, việc sao lưu vẫn tiếp tục", "You can close this window, the backup keeps going")
                         }

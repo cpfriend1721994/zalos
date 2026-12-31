@@ -459,7 +459,6 @@ Rectangle {
                 }
 
                 Loader {
-                    id: suggestPopupLoader
                     active: suggest.mode !== "" && msgInput.activeFocus
                     sourceComponent: suggest.mode === "gif" ? gifSuggestComp : textSuggestComp
                 }

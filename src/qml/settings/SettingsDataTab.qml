@@ -26,7 +26,7 @@ ColumnLayout {
         Layout.topMargin: Theme.dp(12)
         text: I18n.t("Tự lưu media về máy", "Auto-save media locally")
     }
-    SettingsSectionHint {
+    ZNote {
         Layout.leftMargin: Theme.dp(4)
         Layout.topMargin: Theme.dp(-4)
         text: I18n.t("Giữ sẵn một bản trên máy này để vẫn xem được khi liên kết hết hạn",
@@ -82,7 +82,6 @@ ColumnLayout {
 
         SettingsRow {
             objectName: "autoSaveLimitRow"
-            grouped: true
             title: I18n.t("Giới hạn mỗi video, tệp", "Limit per video or file")
             subtitle: I18n.t("Lớn hơn mức này sẽ không tự lưu", "Anything larger is not auto-saved")
             ZComboBox {
@@ -98,7 +97,6 @@ ColumnLayout {
 
         SettingsRow {
             objectName: "mediaArchiveSummaryCard"
-            grouped: true
             title: I18n.t("Đã tự lưu", "Auto-saved so far")
             subtitle: ZaloClient.storage.formatBytes(ZaloClient.mediaArchive.totalBytes) + " · " + ZaloClient.mediaArchive.totalFiles + I18n.t(" tệp", " files")
                       + (ZaloClient.mediaArchive.pendingCount > 0
@@ -109,13 +107,13 @@ ColumnLayout {
                 variant: "secondary"
                 text: I18n.t("Theo hội thoại", "By chat")
                 enabled: ZaloClient.mediaArchive.totalBytes > 0
-                onClicked: dataTab.openStorageDialog()
+                onClicked: storageDialogLazy.open()
             }
             ZButton {
                 variant: "danger"
                 text: I18n.t("Xóa hết", "Clear all")
                 enabled: ZaloClient.mediaArchive.totalBytes > 0
-                onClicked: dataTab.openClearArchiveDialog()
+                onClicked: clearArchiveDialogLazy.open()
             }
         }
     }
@@ -131,7 +129,6 @@ ColumnLayout {
 
         SettingsRow {
             objectName: "backupRow"
-            grouped: true
             title: I18n.t("Tệp sao lưu", "Backup file")
             subtitle: I18n.t("Lưu dữ liệu ra tệp để cất giữ hoặc mang sang máy khác, khi nhập thì tin đang có vẫn giữ nguyên",
                              "Save your data to a file to keep or move to another computer, importing keeps existing messages")
@@ -141,7 +138,7 @@ ColumnLayout {
                 variant: "secondary"
                 text: I18n.t("Sao lưu…", "Back up…")
                 enabled: !ZaloClient.dataTransfer.busy
-                onClicked: dataTab.openBackupDialog()
+                onClicked: backupDialogLazy.open()
             }
             ZButton {
                 objectName: "importBackupButton"
@@ -156,20 +153,6 @@ ColumnLayout {
     SettingsTransferStatus {
         objectName: "transferStatusCard"
         visible: ZaloClient.dataTransfer.busy || ZaloClient.dataTransfer.statusText !== ""
-    }
-
-
-    function openBackupDialog(): void {
-        backupDialogLazy.open();
-    }
-    function openImportConsent(): void {
-        importConsentLazy.open();
-    }
-    function openStorageDialog(): void {
-        storageDialogLazy.open();
-    }
-    function openClearArchiveDialog(): void {
-        clearArchiveDialogLazy.open();
     }
 
     LazyPopup {
@@ -188,7 +171,7 @@ ColumnLayout {
         onAccepted: {
             importBackupPicker.pickedFile = TextUtils.urlText(importBackupPicker.selectedFile);
             if (backupFileCheck.isPcBackupArchive(importBackupPicker.pickedFile))
-                dataTab.openImportConsent();
+                importConsentLazy.open();
             else
                 ZaloClient.dataTransfer.startImport(importBackupPicker.pickedFile);
         }
@@ -206,15 +189,13 @@ ColumnLayout {
         ConversationStorageDialog {}
     }
 
-    LazyPopup {
+    ZLazyConfirm {
         id: clearArchiveDialogLazy
-        ZConfirmDialog {
-            danger: true
-            title: I18n.t("Xóa kho media đã tự lưu?", "Clear auto-saved media archive?")
-            message: I18n.t("Chỉ xóa tệp trong kho tự lưu; tin nhắn và thư mục Tải xuống không bị ảnh hưởng.",
-                            "Clears auto-saved files only; messages and Downloads are untouched.")
-            okText: I18n.t("Xóa kho", "Clear")
-            onAccepted: ZaloClient.mediaArchive.clearArchive()
-        }
+        danger: true
+        title: I18n.t("Xóa kho media đã tự lưu?", "Clear auto-saved media archive?")
+        message: I18n.t("Chỉ xóa tệp trong kho tự lưu; tin nhắn và thư mục Tải xuống không bị ảnh hưởng.",
+                        "Clears auto-saved files only; messages and Downloads are untouched.")
+        okText: I18n.t("Xóa kho", "Clear")
+        onAccepted: ZaloClient.mediaArchive.clearArchive()
     }
 }

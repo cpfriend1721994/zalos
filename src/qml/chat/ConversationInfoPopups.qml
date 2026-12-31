@@ -125,18 +125,15 @@ Item {
         }
     }
 
-    LazyPopup {
+    ZLazyConfirm {
         id: blockUserLazy
-        destroyOnClose: true
-        ZConfirmDialog {
-            objectName: "blockUserConfirmDialog"
-            danger: true
-            title: I18n.t("Chặn người này?", "Block this person?")
-            message: I18n.t("Người này sẽ không gửi được tin nhắn hay gọi cho bạn. Bạn có thể bỏ chặn bất cứ lúc nào.",
-                            "This person will not be able to message or call you. You can unblock at any time.")
-            okText: I18n.t("Chặn", "Block")
-            onAccepted: ZaloClient.blockList.block(ZaloClient.currentConversationId)
-        }
+        dialogName: "blockUserConfirmDialog"
+        danger: true
+        title: I18n.t("Chặn người này?", "Block this person?")
+        message: I18n.t("Người này sẽ không gửi được tin nhắn hay gọi cho bạn. Bạn có thể bỏ chặn bất cứ lúc nào.",
+                        "This person will not be able to message or call you. You can unblock at any time.")
+        okText: I18n.t("Chặn", "Block")
+        onAccepted: ZaloClient.blockList.block(ZaloClient.currentConversationId)
     }
 
     LazyPopup {
@@ -150,22 +147,22 @@ Item {
                 ZMenuRow {
                     objectName: "reportReasonSensitive"
                     label: I18n.t("Nội dung nhạy cảm", "Sensitive content")
-                    onTriggered: { reportMenu.close(); ZaloClient.reportAbuse(ZaloClient.currentConversationId, false, 1, ""); }
+                    onTriggered: ZaloClient.reportAbuse(ZaloClient.currentConversationId, false, 1, "")
                 }
                 ZMenuRow {
                     objectName: "reportReasonAnnoy"
                     label: I18n.t("Làm phiền", "Harassment")
-                    onTriggered: { reportMenu.close(); ZaloClient.reportAbuse(ZaloClient.currentConversationId, false, 2, ""); }
+                    onTriggered: ZaloClient.reportAbuse(ZaloClient.currentConversationId, false, 2, "")
                 }
                 ZMenuRow {
                     objectName: "reportReasonFraud"
                     label: I18n.t("Lừa đảo", "Fraud")
-                    onTriggered: { reportMenu.close(); ZaloClient.reportAbuse(ZaloClient.currentConversationId, false, 3, ""); }
+                    onTriggered: ZaloClient.reportAbuse(ZaloClient.currentConversationId, false, 3, "")
                 }
                 ZMenuRow {
                     objectName: "reportReasonOther"
                     label: I18n.t("Lý do khác…", "Other reason…")
-                    onTriggered: { reportMenu.close(); reportOtherLazy.open(); }
+                    onTriggered: reportOtherLazy.open()
                 }
             }
         }
@@ -223,7 +220,6 @@ Item {
                     label: popups.menuMemberRole === "admin" ? I18n.t("Gỡ quyền phó nhóm", "Remove as deputy")
                                                              : I18n.t("Thêm làm phó nhóm", "Make deputy")
                     onTriggered: {
-                        memberMenu.close();
                         ZaloClient.groupAdmin.setGroupDeputy(ZaloClient.currentConversationId, popups.menuMemberId,
                                                              popups.menuMemberRole !== "admin");
                     }
@@ -232,45 +228,33 @@ Item {
                     visible: popups.myRole === "owner"
                     icon: "shield"
                     label: I18n.t("Chuyển quyền trưởng nhóm", "Transfer ownership")
-                    onTriggered: {
-                        memberMenu.close();
-                        popups.askConfirm("owner", popups.menuMemberId, popups.menuMemberName);
-                    }
+                    onTriggered: popups.askConfirm("owner", popups.menuMemberId, popups.menuMemberName)
                 }
                 ZMenuRow {
                     icon: "user_remove"
                     danger: true
                     label: I18n.t("Xóa khỏi nhóm", "Remove from group")
-                    onTriggered: {
-                        memberMenu.close();
-                        popups.askConfirm("kick", popups.menuMemberId, popups.menuMemberName);
-                    }
+                    onTriggered: popups.askConfirm("kick", popups.menuMemberId, popups.menuMemberName)
                 }
                 ZMenuRow {
                     icon: "block"
                     danger: true
                     label: I18n.t("Chặn khỏi nhóm", "Block from group")
-                    onTriggered: {
-                        memberMenu.close();
-                        popups.askConfirm("block", popups.menuMemberId, popups.menuMemberName);
-                    }
+                    onTriggered: popups.askConfirm("block", popups.menuMemberId, popups.menuMemberName)
                 }
             }
         }
     }
 
-    LazyPopup {
+    ZLazyConfirm {
         id: reminderRemoveLazy
-        destroyOnClose: true
-        ZConfirmDialog {
-            objectName: "removeReminderConfirmDialog"
-            maxWidth: 320
-            danger: true
-            title: I18n.t("Xóa nhắc hẹn này?", "Delete this reminder?")
-            message: I18n.t("Nhắc hẹn sẽ bị xóa cho mọi thành viên trong nhóm.", "The reminder will be removed for every member of the group.")
-            okText: I18n.t("Xóa", "Delete")
-            onAccepted: ZaloClient.reminderBoard.remove(popups.reminderRemoveId)
-        }
+        dialogName: "removeReminderConfirmDialog"
+        maxWidth: 320
+        danger: true
+        title: I18n.t("Xóa nhắc hẹn này?", "Delete this reminder?")
+        message: I18n.t("Nhắc hẹn sẽ bị xóa cho mọi thành viên trong nhóm.", "The reminder will be removed for every member of the group.")
+        okText: I18n.t("Xóa", "Delete")
+        onAccepted: ZaloClient.reminderBoard.remove(popups.reminderRemoveId)
     }
 
     LazyPopup {

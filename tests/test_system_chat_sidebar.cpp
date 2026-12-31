@@ -1084,6 +1084,11 @@ private slots:
         QVERIFY(tab.width() >= plain + 20.0);
         QCOMPARE(tab.layoutParts().badge.height(), 15.0);
         QCOMPARE(tab.layoutParts().badge.right(), tab.width());
+        QVERIFY(tab.layoutParts().divider.isEmpty());
+        const qreal undivided = tab.width();
+        tab.setDivided(true);
+        QCOMPARE(tab.width(), undivided);
+        QCOMPARE(tab.layoutParts().divider, QRectF(-9, 12, 1, 12));
 
         TypingDotsItem dots;
         dots.setParentItem(window.contentItem());

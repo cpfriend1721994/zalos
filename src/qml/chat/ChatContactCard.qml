@@ -82,7 +82,6 @@ Rectangle {
         height: Theme.dp(72)
 
         MouseArea {
-            id: cardHeaderMouse
             anchors.fill: parent
             enabled: contactCard.uid !== ""
             cursorShape: contactCard.uid !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
@@ -109,7 +108,6 @@ Rectangle {
         }
 
         ZText {
-            id: cardName
             anchors.left: cardAvatar.right
             anchors.leftMargin: Theme.dp(10)
             anchors.right: cardHeader.right

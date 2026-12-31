@@ -7,7 +7,6 @@ Rectangle {
     id: soundPicker
     property string title: ""
     property string soundType: ""
-    property bool allowCustomFile: true
     property OptionListModel options: OptionListModel {}
     property string selectedKey: ""
     signal picked(string key)
@@ -58,18 +57,16 @@ Rectangle {
         }
 
         RowLayout {
-            id: soundRow
             Layout.fillWidth: !soundPicker.wideRow
             Layout.alignment: soundPicker.wideRow ? (Qt.AlignRight | Qt.AlignVCenter) : Qt.AlignLeft
             spacing: Theme.dp(6)
 
             ZComboBox {
-                id: soundCombo
                 measureLabels: false
                 chromeMinimumWidth: Theme.dp(120)
                 Layout.preferredWidth: soundPicker.wideRow
                                        ? Math.min(Theme.dp(230), Math.max(Theme.dp(150), soundPicker.width * 0.42))
-                                       : Math.max(Theme.dp(120), Math.min(soundLayout.width - Theme.dp(soundPicker.allowCustomFile ? 76 : 40), Theme.dp(320)))
+                                       : Math.max(Theme.dp(120), Math.min(soundLayout.width - Theme.dp(76), Theme.dp(320)))
                 Layout.preferredHeight: Math.max(Theme.dp(34), implicitHeight)
                 model: soundPicker.options
                 textRole: "label"
@@ -78,8 +75,6 @@ Rectangle {
             }
 
             ZIconButton {
-                id: browseBtn
-                visible: soundPicker.allowCustomFile
                 iconName: "folder"
                 iconSize: 18
                 iconColor: ThemeManager.secondaryTextColor
@@ -88,7 +83,6 @@ Rectangle {
             }
 
             ZIconButton {
-                id: previewBtn
                 enabled: !soundPicker.isMuted
                 opacity: enabled ? 1.0 : 0.45
                 iconName: soundPicker.previewing ? "stop" : "volume"

@@ -129,7 +129,7 @@ Window {
         ZaloClient.screenshot.registerWindow(mainWindow)
         I18n.setLanguage(ZaloClient.appLanguage)
         windowState.restore(ZaloClient.launchHidden)
-        ZaloClient.notifyWindowVisibility(mainWindow.visible && mainWindow.visibility !== Window.Hidden)
+        ZaloClient.notifyWindowVisibility(mainWindow.onScreen)
         mainWindow.ensureLoginWindowHeight()
     }
 
@@ -144,8 +144,8 @@ Window {
             windowState.growHeight((loginLoader.item as LoginView).requiredContentHeight);
     }
 
-    onVisibilityChanged: ZaloClient.notifyWindowVisibility(mainWindow.visible && mainWindow.visibility !== Window.Hidden)
-    onVisibleChanged: ZaloClient.notifyWindowVisibility(mainWindow.visible && mainWindow.visibility !== Window.Hidden)
+    readonly property bool onScreen: mainWindow.visible && mainWindow.visibility !== Window.Hidden
+    onOnScreenChanged: ZaloClient.notifyWindowVisibility(mainWindow.onScreen)
 
     Connections {
         target: ZaloClient
@@ -612,35 +612,23 @@ Window {
         function onCloseRequested(): void { ZaloClient.ui.showShortcutsHelp = false; }
     }
 
-    Loader {
-        id: appLinkPopupLoader
-        active: false
+    LazyPopup {
+        id: appLinkLazy
         source: Qt.resolvedUrl("modals/AppLinkPopup.qml")
+        destroyOnClose: true
     }
-    Connections {
-        target: appLinkPopupLoader.item
-        ignoreUnknownSignals: true
-        function onClosed(): void { appLinkPopupLoader.active = false; }
-    }
-    Loader {
-        id: hiddenPinPopupLoader
-        active: false
+    LazyPopup {
+        id: hiddenPinLazy
         source: Qt.resolvedUrl("chat/HiddenPinPopup.qml")
-    }
-    Connections {
-        target: hiddenPinPopupLoader.item
-        ignoreUnknownSignals: true
-        function onClosed(): void { hiddenPinPopupLoader.active = false; }
+        destroyOnClose: true
     }
     Connections {
         target: ZaloClient
         function onAppOnlyLinkRequested(url: string, title: string, thumb: string): void {
-            appLinkPopupLoader.active = true;
-            (appLinkPopupLoader.item as AppLinkPopup).show(url, title, thumb);
+            (appLinkLazy.ensure() as AppLinkPopup).show(url, title, thumb);
         }
         function onHiddenFlowRequested(flow: string, convId: string, convName: string, bypass: bool): void {
-            hiddenPinPopupLoader.active = true;
-            (hiddenPinPopupLoader.item as HiddenPinPopup).start(flow, convId, convName, bypass);
+            (hiddenPinLazy.ensure() as HiddenPinPopup).start(flow, convId, convName, bypass);
         }
     }
 
@@ -667,8 +655,8 @@ Window {
         target: ZaloClient.appLock
         function onLockedChanged(): void {
             if (!ZaloClient.appLock.locked) return;
-            if (appLinkPopupLoader.item) (appLinkPopupLoader.item as AppLinkPopup).close();
-            if (hiddenPinPopupLoader.item) (hiddenPinPopupLoader.item as HiddenPinPopup).close();
+            appLinkLazy.close();
+            hiddenPinLazy.close();
             ZaloClient.screenshot.closePreview();
         }
     }

@@ -47,12 +47,10 @@ Rectangle {
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
             }
-            ZText {
+            ZCaption {
                 visible: friendToast.requestMessage !== ""
                 Layout.fillWidth: true
                 text: friendToast.requestMessage
-                font.pixelSize: Theme.fontCaption
-                color: ThemeManager.secondaryTextColor
                 elide: Text.ElideRight
             }
         }

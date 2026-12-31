@@ -9,9 +9,6 @@ ZPopup {
     required property real hostHeight
     signal jumpRequested(string msgId, string cliMsgId)
     signal copyRequested(string text)
-    function urlText(u: url): string {
-        return "" + u;
-    }
     id: pinDetailPopup
     objectName: "pinDetailPopup"
     parent: ZOverlay.overlay
@@ -28,7 +25,7 @@ ZPopup {
     readonly property int detailType: pinView.detailType
     readonly property int imageCount: pinView.images.length
     readonly property string image: ZaloClient.brokenMediaRevision >= 0 ? pinDetailPopup.firstUsable() : ""
-    readonly property bool imageShown: pinDetailImage.status === Image.Ready && pinDetailPopup.urlText(pinDetailImage.source) !== ""
+    readonly property bool imageShown: pinDetailImage.status === Image.Ready && TextUtils.urlText(pinDetailImage.source) !== ""
     function firstUsable(): string {
         const list = pinView.images;
         for (let i = 0; i < list.length; ++i) {
@@ -48,7 +45,6 @@ ZPopup {
     height: Math.min(pinDetailPopup.hostHeight - 60, pinDetailColumn.implicitHeight + 2 * padding)
     modal: true
     padding: 16
-    closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside
     background: Rectangle { color: ThemeManager.surfaceColor; radius: 12; border.color: ThemeManager.popupBorderColor }
     contentItem: ColumnLayout {
         id: pinDetailColumn
@@ -90,13 +86,11 @@ ZPopup {
                 pinDetailPopup.close();
             }
         }
-        ZText {
+        ZHint {
             Layout.fillWidth: true
             visible: pinDetailPopup.senderName !== ""
             text: I18n.t("Người gửi: ", "From: ") + pinDetailPopup.senderName
             elide: Text.ElideRight
-            font.pixelSize: Theme.fontSmall
-            color: ThemeManager.secondaryTextColor
         }
         Item {
             visible: pinDetailPopup.imageCount > 0
@@ -125,13 +119,11 @@ ZPopup {
                         size: 28
                         color: ThemeManager.secondaryTextColor
                     }
-                    ZText {
+                    ZHint {
                         anchors.horizontalCenter: pinImagePlaceholderCol.horizontalCenter
                         text: pinDetailImage.status === Image.Error
                               ? I18n.t("Ảnh không còn khả dụng · Bấm để thử lại", "Picture no longer available · Click to retry")
                               : I18n.t("Đang tải ảnh…", "Loading picture…")
-                        font.pixelSize: Theme.fontSmall
-                        color: ThemeManager.secondaryTextColor
                     }
                 }
             }
@@ -193,15 +185,13 @@ ZPopup {
             elide: Text.ElideMiddle
             onClicked: ZaloClient.links.openLink(pinDetailPopup.href)
         }
-        ZText {
+        ZCaption {
             Layout.fillWidth: true
             visible: !pinDetailPopup.pinView.isLocal && pinDetailPopup.pinView.msgId !== ""
             text: I18n.t("Tin nhắn gốc không có trong lịch sử đã tải; nội dung lấy từ danh sách ghim.",
                          "The original message is not in the loaded history; the content comes from the pinboard.")
             wrapMode: Text.Wrap
-            font.pixelSize: Theme.fontCaption
             font.italic: true
-            color: ThemeManager.secondaryTextColor
         }
         RowLayout {
             Layout.fillWidth: true

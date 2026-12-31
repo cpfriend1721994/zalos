@@ -23,11 +23,9 @@ ZSurface {
         Layout.topMargin: Theme.dp(6)
         spacing: Theme.dp(6)
         ZIcon { name: devSection.iconName; size: 15; color: ThemeManager.secondaryTextColor }
-        ZText {
+        ZHint {
             Layout.fillWidth: true
             text: devSection.labelText
-            color: ThemeManager.secondaryTextColor
-            font.pixelSize: Theme.fontSmall
             font.weight: Font.DemiBold
         }
     }
@@ -91,25 +89,21 @@ ZSurface {
                 }
             }
 
-            ZText {
+            ZCaption {
                 objectName: "callNoiseSuppressionHint"
                 visible: !ZaloClient.calls.devices.noiseSuppressionAvailable
                 Layout.fillWidth: true
                 text: I18n.t("Không khử được tiếng ồn với thiết lập âm thanh hiện tại", "Noise suppression is not available with the current audio setup")
                 wrapMode: Text.Wrap
-                color: ThemeManager.secondaryTextColor
-                font.pixelSize: Theme.fontCaption
             }
 
             RowLayout {
                 Layout.fillWidth: true
                 Layout.topMargin: Theme.dp(4)
                 spacing: Theme.dp(8)
-                ZText {
+                ZCaption {
                     Layout.fillWidth: true
                     text: I18n.t("Âm lượng micro", "Microphone volume")
-                    color: ThemeManager.secondaryTextColor
-                    font.pixelSize: Theme.fontCaption
                 }
                 ZText {
                     text: TextUtils.numberText(ZaloClient.calls.devices.micVolume) + "%"

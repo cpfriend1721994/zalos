@@ -33,7 +33,6 @@ Rectangle {
         spacing: Theme.dp(10)
 
         ZIconButton {
-            id: btnBack
             visible: bar.compactWindow
             iconName: "arrow_left"
             iconSize: 16
@@ -43,7 +42,6 @@ Rectangle {
         }
 
         ZAvatar {
-            id: headerAvatar
             objectName: "chatHeaderAvatar"
             size: 40
             avatarUrl: ZaloClient.currentConversationAvatar
@@ -145,7 +143,6 @@ Rectangle {
             spacing: 4
 
             ZIconButton {
-                id: btnAddToGroups
                 objectName: "headerAddToGroupsButton"
                 visible: ZaloClient.currentConversationCanCreateGroup && !ZaloClient.currentConversationIsGroup && !bar.headerOverflow
                 iconName: "add_to_group"
@@ -155,7 +152,6 @@ Rectangle {
             }
 
             ZIconButton {
-                id: btnShareCard
                 objectName: "headerShareCardButton"
                 visible: ZaloClient.currentConversationCanShareContact && !bar.headerOverflow
                 iconName: "contact_card"
@@ -165,7 +161,6 @@ Rectangle {
             }
 
             ZIconButton {
-                id: btnCopyGroupLink
                 objectName: "headerCopyGroupLinkButton"
                 visible: ZaloClient.currentConversationIsGroup && !bar.headerOverflow
                 iconName: "link"
@@ -175,7 +170,6 @@ Rectangle {
             }
 
             ZIconButton {
-                id: btnSearch
                 visible: !bar.headerSearchOverflow
                 iconName: "search"
                 iconColor: bar.searchOpen ? Theme.zaloBlue : ThemeManager.textColor
@@ -186,7 +180,6 @@ Rectangle {
             }
 
             ZIconButton {
-                id: btnVoiceCall
                 visible: ZaloClient.currentConversationCanCall && !ZaloClient.currentConversationIsGroup
                 iconName: "phone"
                 tooltip: I18n.t("Cuộc gọi thoại", "Voice call")
@@ -194,7 +187,6 @@ Rectangle {
             }
 
             ZIconButton {
-                id: btnVideoCall
                 visible: ZaloClient.currentConversationCanCall
                 iconName: "video"
                 tooltip: ZaloClient.currentConversationIsGroup
@@ -207,7 +199,6 @@ Rectangle {
             }
 
             ZIconButton {
-                id: btnOpenDocs
                 objectName: "headerOpenDocsButton"
                 visible: ZaloClient.currentConversationId !== ""
                          && ZaloClient.currentConversationId === ZaloClient.myCloudId
@@ -221,7 +212,6 @@ Rectangle {
             }
 
             ZIconButton {
-                id: btnInfo
                 visible: !bar.headerOverflow
                 iconName: "sidebar_panel"
                 iconColor: ZaloClient.ui.showConversationInfo ? Theme.zaloBlue : ThemeManager.textColor

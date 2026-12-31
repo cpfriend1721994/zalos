@@ -1,7 +1,9 @@
 #include "lazy_popup.h"
 
 #include <QDebug>
+#include <QQmlEngine>
 #include <QQuickItem>
+#include <QQuickWindow>
 
 namespace Zalos::Core::Platform {
 
@@ -10,15 +12,18 @@ bool LazyPopup::opened() const {
 }
 
 QObject* LazyPopup::ensure() {
+    if (!m_item && !m_popup && !m_source.isEmpty()) m_popup = new QQmlComponent(qmlEngine(this), m_source, this);
     if (m_item || !m_popup) return m_item;
-    QObject* created = m_popup->beginCreate(m_popup->creationContext());
+    QQmlContext* declared = m_popup->creationContext();
+    QObject* created = m_popup->beginCreate(declared ? declared : qmlContext(this));
     if (!created) {
         qWarning().noquote() << "LazyPopup:" << m_popup->errorString();
         return nullptr;
     }
     created->setParent(parent());
     QObject* host = parent();
-    while (host && !qobject_cast<QQuickItem*>(host)) host = host->parent();
+    while (host && !qobject_cast<QQuickItem*>(host) && !qobject_cast<QQuickWindow*>(host)) host = host->parent();
+    if (auto* window = qobject_cast<QQuickWindow*>(host)) host = window->contentItem();
     if (host) created->setProperty("parent", QVariant::fromValue(static_cast<QQuickItem*>(host)));
     m_popup->completeCreate();
     m_item = created;

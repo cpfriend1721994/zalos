@@ -24,6 +24,7 @@ class IconButtonItem : public PressableItem {
     Q_PROPERTY(QColor color READ color WRITE setColor NOTIFY colorChanged FINAL)
     Q_PROPERTY(QColor hoverColor READ hoverColor WRITE setHoverColor NOTIFY hoverColorChanged FINAL)
     Q_PROPERTY(bool hoverMuted READ hoverMuted WRITE setHoverMuted NOTIFY hoverMutedChanged FINAL)
+    Q_PROPERTY(QColor mutedColor READ mutedColor WRITE setMutedColor NOTIFY mutedColorChanged FINAL)
     Q_PROPERTY(QColor borderColor READ borderColor WRITE setBorderColor NOTIFY borderColorChanged FINAL)
     Q_PROPERTY(qreal borderWidth READ borderWidth WRITE setBorderWidth NOTIFY borderWidthChanged FINAL)
     Q_PROPERTY(bool overlayStyle READ overlayStyle WRITE setOverlayStyle NOTIFY overlayStyleChanged FINAL)
@@ -59,6 +60,8 @@ public:
     void setHoverColor(const QColor& color) { assign(m_hoverColor, color, &IconButtonItem::hoverColorChanged); }
     bool hoverMuted() const { return m_hoverMuted; }
     void setHoverMuted(bool muted);
+    QColor mutedColor() const { return m_mutedColor; }
+    void setMutedColor(const QColor& color) { assign(m_mutedColor, color, &IconButtonItem::mutedColorChanged); }
     QColor borderColor() const { return m_borderColor; }
     void setBorderColor(const QColor& color) { assign(m_borderColor, color, &IconButtonItem::borderColorChanged); }
     qreal borderWidth() const { return m_borderWidth; }
@@ -82,6 +85,7 @@ signals:
     void colorChanged();
     void hoverColorChanged();
     void hoverMutedChanged();
+    void mutedColorChanged();
     void borderColorChanged();
     void borderWidthChanged();
     void overlayStyleChanged();
@@ -104,6 +108,7 @@ private:
     QColor m_iconColor;
     QColor m_color;
     QColor m_hoverColor;
+    QColor m_mutedColor;
     QColor m_borderColor;
     Tween m_scale{Tween::Curve::Linear, 1.0};
     Tween m_muting;

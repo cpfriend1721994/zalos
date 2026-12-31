@@ -16,6 +16,9 @@ constexpr int kLayerTabSpacing = 4;
 constexpr int kLayerTabBadgeMin = 16;
 constexpr int kLayerTabBadgeHeight = 15;
 constexpr int kLayerTabBadgePad = 8;
+constexpr int kLayerTabDividerGap = 8;
+constexpr int kLayerTabDividerHeight = 12;
+constexpr float kLayerTabDividerOpacity = 0.85f;
 constexpr qreal kLayerTabUnderline = 2.0;
 
 QFont layerTabBadgeFont() {
@@ -48,6 +51,8 @@ void LayerTabItem::measure() {
         const int badgeHeight = ScenePaint::dp(kLayerTabBadgeHeight);
         m_parts.badge = QRectF(titleWidth + ScenePaint::dp(kLayerTabSpacing), middle(badgeHeight), badgeWidth, badgeHeight);
     }
+    const int dividerHeight = ScenePaint::dp(kLayerTabDividerHeight);
+    m_parts.divider = m_divided ? QRectF(-ScenePaint::dp(kLayerTabDividerGap) - 1, middle(dividerHeight), 1.0, dividerHeight) : QRectF();
     m_parts.underline = QRectF(0.0, height() - kLayerTabUnderline, width(), kLayerTabUnderline);
 }
 
@@ -62,6 +67,9 @@ void LayerTabItem::paintFront(QSGNode* parent, qreal dpr) const {
         const ScenePaint::TextLine count(QString::number(m_badgeCount), layerTabBadgeFont());
         ScenePaint::addText(parent, window(), count, ScenePaint::centered(m_parts.badge, QSizeF(count.width(), count.height())), Qt::white);
     }
+    QColor line = theme->borderColor();
+    line.setAlphaF(line.alphaF() * kLayerTabDividerOpacity);
+    ScenePaint::addFill(parent, window(), m_parts.divider, line);
     if (m_selected) ScenePaint::addFill(parent, window(), m_parts.underline, accent);
 }
 

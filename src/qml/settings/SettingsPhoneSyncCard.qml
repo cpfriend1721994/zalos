@@ -34,19 +34,13 @@ Rectangle {
             readonly property bool sideBySide: phoneHead.buttonVisible
                 && phoneHead.textSpace - phoneHead.spacing - phoneButton.implicitWidth >= Theme.dp(180)
 
-            Rectangle {
+            ZIconBadge {
                 id: phoneBadge
-                width: Theme.dp(48)
-                height: Theme.dp(48)
-                radius: width / 2
+                size: Theme.dp(48)
                 color: phoneSync.done ? Theme.onlineGreen : (phoneSync.failed ? Theme.badgeRed : Theme.zaloBlue)
-
-                ZIcon {
-                    anchors.centerIn: parent
-                    name: phoneSync.done ? "check" : (phoneSync.failed ? "priority_high" : "smartphone")
-                    size: 24
-                    color: Theme.textOnColor
-                }
+                iconName: phoneSync.done ? "check" : (phoneSync.failed ? "priority_high" : "smartphone")
+                iconSize: 24
+                iconColor: Theme.textOnColor
             }
 
             ColumnLayout {
@@ -70,14 +64,10 @@ Rectangle {
                     font.weight: Font.DemiBold
                 }
 
-                ZText {
-                    Layout.fillWidth: true
+                ZNote {
                     text: ZaloClient.mobileSyncStatus !== "" ? ZaloClient.mobileSyncStatus
                         : I18n.t("Đưa tin nhắn cũ sang máy này, chỉ cần xác nhận trên điện thoại",
                                  "Bring older messages to this computer, just confirm on your phone")
-                    wrapMode: Text.WordWrap
-                    font.pixelSize: Theme.fontSmall
-                    color: ThemeManager.secondaryTextColor
                 }
 
                 Item { Layout.fillHeight: true }

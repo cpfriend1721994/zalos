@@ -52,6 +52,13 @@ void PersonRowItem::setPassive(bool passive) {
     emit passiveChanged();
 }
 
+void PersonRowItem::setHasContextMenu(bool enabled) {
+    if (m_contextMenu == enabled) return;
+    m_contextMenu = enabled;
+    setAcceptedMouseButtons(enabled ? Qt::LeftButton | Qt::RightButton : Qt::LeftButton);
+    emit hasContextMenuChanged();
+}
+
 void PersonRowItem::setHighlighted(bool highlighted) {
     if (m_highlighted == highlighted) return;
     m_highlighted = highlighted;
@@ -150,6 +157,17 @@ void PersonRowItem::hoverMoveEvent(QHoverEvent* event) {
 void PersonRowItem::mousePressEvent(QMouseEvent* event) {
     m_avatarPressed = m_avatarOpens && m_parts.avatar.contains(event->position());
     PressableItem::mousePressEvent(event);
+}
+
+void PersonRowItem::mouseReleaseEvent(QMouseEvent* event) {
+    if (event->button() != Qt::RightButton) {
+        PressableItem::mouseReleaseEvent(event);
+        return;
+    }
+    const bool inside = pressed() && contains(event->position());
+    mouseUngrabEvent();
+    m_avatarPressed = false;
+    if (inside) emit contextRequested(event->position().x(), event->position().y());
 }
 
 void PersonRowItem::activate() {

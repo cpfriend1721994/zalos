@@ -83,23 +83,12 @@ ColumnLayout {
         font.weight: Font.DemiBold
     }
 
-    RowLayout {
-        id: profileLoadingRow
+    ZLoadingRow {
         visible: ZaloClient.profile.loading
-        Layout.fillWidth: true
         Layout.topMargin: Theme.dp(6)
         Layout.bottomMargin: Theme.dp(6)
-        spacing: Theme.dp(8)
-        ZBusyIndicator {
-            width: Theme.dp(18)
-            height: Theme.dp(18)
-            running: profileLoadingRow.visible
-        }
-        ZText {
-            Layout.fillWidth: true
-            text: I18n.t("Đang tải thông tin cá nhân…", "Loading profile details…")
-            color: ThemeManager.secondaryTextColor
-        }
+        textSize: Theme.fontBody
+        text: I18n.t("Đang tải thông tin cá nhân…", "Loading profile details…")
     }
 
     InfoField {

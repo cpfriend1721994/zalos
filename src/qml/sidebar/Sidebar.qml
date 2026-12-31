@@ -91,14 +91,6 @@ Rectangle {
         }
     }
 
-    component TabDivider: Rectangle {
-        anchors.verticalCenter: tabRow.verticalCenter
-        width: 1
-        height: 12
-        color: ThemeManager.borderColor
-        opacity: 0.85
-    }
-
     component FilterButton: ZIconButton {
         id: filterButton
         required property string mode
@@ -133,6 +125,7 @@ Rectangle {
         id: vtab
         property string viewKey: ""
         selected: ZaloClient.conversationModel.viewMode === vtab.viewKey
+        onClicked: ZaloClient.conversationModel.setViewMode(vtab.viewKey)
     }
 
     Shortcut {
@@ -216,63 +209,36 @@ Rectangle {
             id: tabBar
             visible: !root.searching
             Layout.fillWidth: true
-            readonly property list<string> tabTitles: [
-                ZaloClient.serverSettings.splitPriorityInbox ? I18n.t("Ưu tiên", "Priority") : I18n.t("Tất cả", "All"),
-                I18n.t("Chưa đọc", "Unread"),
-                I18n.t("Khác", "Other"),
-                I18n.t("Nhắn tôi", "Direct")
-            ]
             Layout.preferredHeight: Theme.dp(36)
 
-            Flickable {
-                id: tabScroll
+            TabStrip {
                 anchors.left: tabBar.left
                 anchors.leftMargin: Theme.dp(14)
                 anchors.right: labelFilterButton.left
                 anchors.rightMargin: Theme.dp(6)
                 anchors.top: tabBar.top
                 height: Theme.dp(36)
-                clip: true
-                contentWidth: tabRow.implicitWidth
-                contentHeight: height
-                flickableDirection: Flickable.HorizontalFlick
-                boundsBehavior: Flickable.StopAtBounds
-                interactive: contentWidth > width
+                spacing: Theme.dp(8) * 2 + 1
 
-                Row {
-                    id: tabRow
-                    height: tabScroll.contentItem.height
-                    spacing: Theme.dp(8)
-
-                    ViewCategoryTab {
-                        categoryKey: ""
-                        title: tabBar.tabTitles[0]
-                    }
-
-                    TabDivider {}
-
-                    ViewTab {
-                        visible: ZaloClient.serverSettings.splitPriorityInbox
-                        viewKey: "archived"
-                        title: tabBar.tabTitles[2]
-                        badgeCount: ZaloClient.conversationModel.archivedUnreadCount
-                        onClicked: ZaloClient.conversationModel.setViewMode("archived")
-                    }
-
-                    TabDivider { visible: ZaloClient.serverSettings.splitPriorityInbox }
-
-                    ViewCategoryTab {
-                        categoryKey: "unread"
-                        title: tabBar.tabTitles[1]
-                    }
-
-                    TabDivider {}
-
-                    ViewTab {
-                        viewKey: "direct"
-                        title: tabBar.tabTitles[3]
-                        onClicked: ZaloClient.conversationModel.setViewMode("direct")
-                    }
+                ViewCategoryTab {
+                    title: ZaloClient.serverSettings.splitPriorityInbox ? I18n.t("Ưu tiên", "Priority") : I18n.t("Tất cả", "All")
+                }
+                ViewTab {
+                    visible: ZaloClient.serverSettings.splitPriorityInbox
+                    divided: true
+                    viewKey: "archived"
+                    title: I18n.t("Khác", "Other")
+                    badgeCount: ZaloClient.conversationModel.archivedUnreadCount
+                }
+                ViewCategoryTab {
+                    divided: true
+                    categoryKey: "unread"
+                    title: I18n.t("Chưa đọc", "Unread")
+                }
+                ViewTab {
+                    divided: true
+                    viewKey: "direct"
+                    title: I18n.t("Nhắn tôi", "Direct")
                 }
             }
 
@@ -444,23 +410,10 @@ Rectangle {
                 reuseItems: true
                 delegate: SidebarSearchHitDelegate {
                     id: hiddenRow
-                    required property string convId
-                    required property string convName
-                    required property string avatar
-                    required property bool isGroup
-                    required property list<var> memberAvatars
-                    required property int memberCount
-                    required property string text
                     width: hiddenHitList.width
                     height: Theme.dp(64)
-                    hitAvatarSize: 40
-                    hitAvatar: hiddenRow.avatar
-                    hitTitle: hiddenRow.convName
-                    hitSubtitle: hiddenRow.text
-                    hitIsGroup: hiddenRow.isGroup
-                    hitMemberAvatars: hiddenRow.memberAvatars
-                    hitMemberCount: hiddenRow.memberCount
-                    onActivated: ZaloClient.openHiddenConversation(hiddenRow.convId, "")
+                    avatarSize: 40
+                    onClicked: ZaloClient.openHiddenConversation(hiddenRow.convId, "")
                     onContextRequested: function(x: real, y: real): void {
                         root.openConvMenuFor(hiddenRow.convId, true, hiddenRow, x, y);
                     }
@@ -707,18 +660,14 @@ Rectangle {
         }
     }
 
-    LazyPopup {
+    ZLazyConfirm {
         id: markAllReadLazy
-        destroyOnClose: true
-        ZConfirmDialog {
-            id: markAllReadDialog
-            objectName: "markAllReadDialog"
-            title: I18n.t("Đánh dấu đã đọc?", "Mark as read?")
-            message: I18n.t("Mọi tin nhắn trong danh sách đang hiển thị sẽ được đánh dấu là đã đọc.",
-                            "All messages in the conversations shown will be marked as read.")
-            okText: I18n.t("Đánh dấu", "Mark")
-            onAccepted: ZaloClient.conversationActions.markAllConversationsRead()
-        }
+        dialogName: "markAllReadDialog"
+        title: I18n.t("Đánh dấu đã đọc?", "Mark as read?")
+        message: I18n.t("Mọi tin nhắn trong danh sách đang hiển thị sẽ được đánh dấu là đã đọc.",
+                        "All messages in the conversations shown will be marked as read.")
+        okText: I18n.t("Đánh dấu", "Mark")
+        onAccepted: ZaloClient.conversationActions.markAllConversationsRead()
     }
 
     Loader {

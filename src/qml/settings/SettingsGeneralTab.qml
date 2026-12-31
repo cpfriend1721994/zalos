@@ -4,52 +4,45 @@ import QtQuick.Layouts
 import Zalos
 
 ColumnLayout {
-    id: generalTab
     spacing: Theme.dp(12)
-
-    function chooseLanguage(code: string): void {
-        ZaloClient.setAppLanguage(code);
-        I18n.setLanguage(code);
-    }
 
     SettingsGroupCard {
         objectName: "generalAppGroup"
 
         SettingsRow {
             objectName: "languageRow"
-            grouped: true
             title: I18n.t("Ngôn ngữ", "Language")
 
             SettingsSegmentedBar {
                 objectName: "languageOptions"
+                maxOptionWidth: Theme.dp(100)
+                value: I18n.currentLanguage
+                onPicked: function(choice: string): void {
+                    ZaloClient.setAppLanguage(choice);
+                    I18n.setLanguage(choice);
+                }
 
                 SettingsSegmentedOption {
                     objectName: "languageOptionVi"
-                    Layout.preferredWidth: Theme.dp(100)
+                    value: "vi"
                     label: "Tiếng Việt"
-                    selected: I18n.currentLanguage === "vi"
-                    onChosen: generalTab.chooseLanguage("vi")
                 }
 
                 SettingsSegmentedOption {
                     objectName: "languageOptionEn"
-                    Layout.preferredWidth: Theme.dp(100)
+                    value: "en"
                     label: "English"
-                    selected: I18n.currentLanguage === "en"
-                    onChosen: generalTab.chooseLanguage("en")
                 }
             }
         }
         SettingsToggleRow {
             objectName: "autostartToggle"
-            grouped: true
             title: I18n.t("Khởi động cùng hệ thống", "Start with the system")
             checked: ZaloClient.autostart.enabled
             onToggled: function(value: bool): void { ZaloClient.autostart.enabled = value; }
         }
         SettingsToggleRow {
             objectName: "startHiddenToggle"
-            grouped: true
             visible: ZaloClient.trayAvailable && ZaloClient.autostart.enabled
             title: I18n.t("Khởi động ẩn trong khay hệ thống", "Start hidden in the system tray")
             checked: ZaloClient.settings.startHiddenInTray
@@ -57,7 +50,6 @@ ColumnLayout {
         }
         SettingsToggleRow {
             objectName: "closeToTrayToggle"
-            grouped: true
             visible: ZaloClient.trayAvailable
             title: I18n.t("Đóng cửa sổ thì thu nhỏ vào khay", "Closing the window keeps it in the tray")
             checked: ZaloClient.settings.closeToTray
@@ -65,7 +57,6 @@ ColumnLayout {
         }
         SettingsToggleRow {
             objectName: "trayMonochromeToggle"
-            grouped: true
             visible: ZaloClient.trayAvailable
             title: I18n.t("Biểu tượng khay đơn sắc", "Monochrome tray icon")
             checked: ZaloClient.settings.trayMonochrome
@@ -73,7 +64,6 @@ ColumnLayout {
         }
         SettingsToggleRow {
             objectName: "customWindowFrameRow"
-            grouped: true
             title: I18n.t("Dùng khung cửa sổ của Zalos", "Use Zalos window frame")
             checked: ZaloClient.settings.customWindowFrame
             onToggled: function(value: bool): void { ZaloClient.settings.customWindowFrame = value; }
@@ -85,7 +75,6 @@ ColumnLayout {
 
         SettingsRow {
             objectName: "downloadFolderRow"
-            grouped: true
             title: I18n.t("Thư mục tải về", "Downloads folder")
             subtitle: ZaloClient.files.directory
             ZButton {
@@ -112,7 +101,6 @@ ColumnLayout {
         }
         SettingsRow {
             objectName: "recordingsFolderRow"
-            grouped: true
             title: I18n.t("Bản ghi âm cuộc gọi", "Call recordings")
             ZButton {
                 variant: "secondary"
@@ -130,7 +118,6 @@ ColumnLayout {
 
         SettingsToggleRow {
             objectName: "hardwareAccelerationToggle"
-            grouped: true
             title: I18n.t("Tăng tốc phần cứng (GPU)", "Hardware acceleration (GPU)")
             subtitle: ZaloClient.render.accelerationFailed
                       ? I18n.t("Đã tự tắt vì gặp lỗi ở lần mở trước, có thể bật lại để thử",
@@ -141,7 +128,6 @@ ColumnLayout {
         SettingsRow {
             id: renderBackendRow
             objectName: "renderBackendRow"
-            grouped: true
             readonly property bool wantProbe: ZaloClient.render.hardwareAcceleration
             onWantProbeChanged: if (renderBackendRow.wantProbe) ZaloClient.render.probeVulkanSupport()
             Component.onCompleted: if (renderBackendRow.wantProbe) ZaloClient.render.probeVulkanSupport()
@@ -163,23 +149,22 @@ ColumnLayout {
             title: I18n.t("Cách vẽ giao diện", "Rendering method")
             SettingsSegmentedBar {
                 objectName: "renderBackendOptions"
+                maxOptionWidth: Theme.dp(100)
+                value: ZaloClient.render.backendChoice === "vulkan" ? "vulkan" : "opengl"
+                onPicked: function(choice: string): void { ZaloClient.render.backendChoice = choice; }
 
                 SettingsSegmentedOption {
                     objectName: "renderOpenGlOption"
-                    Layout.preferredWidth: Theme.dp(100)
+                    value: "opengl"
                     label: "OpenGL"
-                    selected: ZaloClient.render.backendChoice !== "vulkan"
-                    onChosen: ZaloClient.render.backendChoice = "opengl"
                 }
 
                 SettingsSegmentedOption {
                     objectName: "renderVulkanOption"
-                    Layout.preferredWidth: Theme.dp(100)
+                    value: "vulkan"
                     label: "Vulkan"
                     available: ZaloClient.render.vulkanSupport === 1
                     tip: renderBackendRow.vulkanTip
-                    selected: ZaloClient.render.backendChoice === "vulkan"
-                    onChosen: ZaloClient.render.backendChoice = "vulkan"
                 }
             }
         }

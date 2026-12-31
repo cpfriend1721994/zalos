@@ -12,11 +12,9 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: Theme.dp(8)
 
-    ZText {
+    ZHint {
         visible: avatarHistorySection.historyModel.count > 0
         text: I18n.t("Ảnh đại diện trước đây", "Previous avatars")
-        font.pixelSize: Theme.fontSmall
-        color: ThemeManager.secondaryTextColor
         Layout.topMargin: 4
     }
 
@@ -52,15 +50,15 @@ ColumnLayout {
                     text: I18n.t("Dùng lại ảnh này", "Use this avatar again")
                 }
             }
-            Rectangle {
+            ZIconBadge {
                 visible: avatarHistorySection.editing
                 anchors.top: avatarCell.top
                 anchors.right: avatarCell.right
-                width: Theme.dp(18)
-                height: Theme.dp(18)
-                radius: width / 2
+                size: Theme.dp(18)
                 color: "#99000000"
-                ZIcon { anchors.centerIn: parent; name: "close"; size: 10; color: "#FFFFFF" }
+                iconName: "close"
+                iconSize: 10
+                iconColor: "#FFFFFF"
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor

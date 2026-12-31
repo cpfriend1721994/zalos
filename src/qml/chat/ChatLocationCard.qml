@@ -77,15 +77,13 @@ ColumnLayout {
                 active: osmGrid.visible && osmGrid.loadingTiles > 0 && osmGrid.readyTiles === 0
                 source: active ? Qt.resolvedUrl("../common/ZBusyIndicator.qml") : ""
             }
-            ZText {
+            ZHint {
                 objectName: "mapFailedText"
                 visible: osmGrid.failed
                 anchors.top: osmGrid.verticalCenter
                 anchors.topMargin: Theme.dp(16)
                 anchors.horizontalCenter: osmGrid.horizontalCenter
                 text: I18n.t("Không tải được bản đồ", "Couldn't load the map")
-                font.pixelSize: Theme.fontSmall
-                color: ThemeManager.secondaryTextColor
             }
             Repeater {
                 model: !locCard.thumbOk && locCard.hasCoords ? 9 : 0
@@ -208,15 +206,13 @@ ColumnLayout {
                 font.pixelSize: Theme.fontBodyLarge
                 font.weight: Font.DemiBold
             }
-            ZText {
+            ZHint {
                 visible: text !== ""
                 Layout.fillWidth: true
                 text: locCard.isLocation ? (locCard.extra.locationDesc || locCard.extra.locationCoords) : ""
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
                 elide: Text.ElideRight
-                font.pixelSize: Theme.fontSmall
-                color: ThemeManager.secondaryTextColor
             }
             ZLinkText {
                 id: chooseMapLink

@@ -34,14 +34,12 @@ ColumnLayout {
             height: Theme.dp(16)
             running: membersLoadingRow.visible && visible
         }
-        ZText {
+        ZHint {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: !ZaloClient.isLoggedIn ? I18n.t("Cần kết nối để xem thành viên", "Connect to see members")
                   : ZaloClient.currentConversationMemberCount > 0 ? I18n.t("Đang tải danh sách thành viên…", "Loading members…")
                   : I18n.t("Chưa có thành viên nào", "No members yet")
-            font.pixelSize: Theme.fontSmall
-            color: ThemeManager.secondaryTextColor
         }
     }
 

@@ -1400,7 +1400,8 @@ Window {
                 QTRY_VERIFY(client.isMediaBroken("http://127.0.0.1:9/fixture-expired-thumb.jpg"));
                 QVERIFY(QMetaObject::invokeMethod(chatArea, "openPinDetail", Q_ARG(QString, "t2")));
                 shot("pins_detail_expired_" + suffix);
-                QVERIFY(QMetaObject::invokeMethod(detail, "close"));
+                detail = window->findChild<QObject*>("pinDetailPopup");
+                QVERIFY(detail != nullptr && QMetaObject::invokeMethod(detail, "close"));
                 client.pins()->applyListForTesting(conv, QJsonObject{{"version", 4}, {"data", QJsonArray{}}}, false);
                 QVERIFY(!bar->property("visible").toBool());
             }
@@ -3615,14 +3616,15 @@ Window {
         objectName: "host"
         LazyPopup { objectName: "kept"; ZPopup { objectName: "keptPopup"; width: 50; height: 50 } }
         LazyPopup { objectName: "dropped"; destroyOnClose: true; ZPopup { objectName: "droppedPopup"; width: 50; height: 50 } }
+        LazyPopup { objectName: "remote"; destroyOnClose: true; source: "qrc:/Zalos/src/qml/common/ZPopup.qml" }
     }
 })", QUrl());
         QScopedPointer<QObject> window(component.create());
         QVERIFY2(window, qPrintable(component.errorString()));
         auto* host = window->findChild<QQuickItem*>(QStringLiteral("host"));
         QVERIFY(host != nullptr);
-        for (const bool dropped : {false, true}) {
-            QObject* lazy = window->findChild<QObject*>(dropped ? QStringLiteral("dropped") : QStringLiteral("kept"));
+        for (const char* name : {"kept", "dropped", "remote"}) {
+            QObject* lazy = window->findChild<QObject*>(QLatin1String(name));
             QVERIFY(lazy != nullptr);
             QVERIFY(lazy->property("item").value<QObject*>() == nullptr);
             QVERIFY(QMetaObject::invokeMethod(lazy, "close"));
@@ -3634,7 +3636,7 @@ Window {
             QTRY_VERIFY(lazy->property("opened").toBool());
             QVERIFY(QMetaObject::invokeMethod(lazy, "close"));
             QTRY_VERIFY(!lazy->property("opened").toBool());
-            if (dropped) QTRY_VERIFY(popup.isNull());
+            if (QLatin1String(name) != QLatin1String("kept")) QTRY_VERIFY(popup.isNull());
             QCOMPARE(lazy->property("item").value<QObject*>(), popup.data());
             QVERIFY(QMetaObject::invokeMethod(lazy, "open"));
             QTRY_VERIFY(lazy->property("opened").toBool());
@@ -5734,6 +5736,7 @@ Item {
     ZIconButton { objectName: "tinted"; x: 80; y: 20; iconName: "search"; hoverColor: Qt.rgba(1, 1, 1, 46 / 255); fadeDuration: 100 }
     ZIconButton { objectName: "filled"; x: 140; y: 20; iconName: "search"; color: Qt.rgba(229 / 255, 56 / 255, 59 / 255, 1); hoverColor: Qt.rgba(1, 71 / 255, 74 / 255, 1) }
     ZIconButton { objectName: "muted"; x: 200; y: 20; iconName: "search"; color: Qt.rgba(0, 104 / 255, 1, 1); hoverColor: Qt.rgba(1, 1, 1, 46 / 255); hoverMuted: true }
+    ZIconButton { objectName: "current"; x: 260; y: 20; iconName: "search"; color: "transparent"; hoverColor: Qt.rgba(1, 1, 1, 0.2); mutedColor: Qt.rgba(229 / 255, 56 / 255, 59 / 255, 1); fadeDuration: 100 }
 }
 )", QUrl(QStringLiteral("qrc:/qt/qml/Zalos/src/qml/IconButtonHover.qml")));
         std::unique_ptr<QObject> object(comp.create());
@@ -5777,6 +5780,18 @@ Item {
         QCOMPARE(fill("muted"), qRgb(0x00, 0x68, 0xFF));
         QVERIFY(item("muted")->setProperty("hoverMuted", false));
         QCOMPARE(fill("muted"), qRgba(255, 255, 255, 0x2E));
+
+        QTest::mouseMove(&window, QPoint(390, 90));
+        const auto edge = [&] {
+            const QImage grab = window.grabWindow();
+            const QPointF spot = item("current")->mapToScene(QPointF(4, item("current")->height() / 2)) * grab.devicePixelRatio();
+            return grab.pixel(spot.toPoint());
+        };
+        const QRgb bare = edge();
+        QVERIFY(item("current")->setProperty("hoverMuted", true));
+        QTRY_COMPARE_WITH_TIMEOUT(edge(), qRgb(0xE5, 0x38, 0x3B), 1000);
+        QVERIFY(item("current")->setProperty("hoverMuted", false));
+        QTRY_COMPARE_WITH_TIMEOUT(edge(), bare, 1000);
 
         themeMgr.setThemeMode(ThemeManager::ZaloDark);
         QCOMPARE(themeMgr.railIdleIconColor().rgb(), themeMgr.railForegroundColor().rgb());
@@ -6171,6 +6186,8 @@ Item {
     ZPickRow { objectName: "pick"; x: 20; y: 140; width: 300; name: "Người mẫu"; onToggled: parent.note("pick") }
     PersonRowItem { objectName: "person"; x: 20; y: 200; width: 300; height: 50; title: "Người mẫu"; avatarOpens: true
         onClicked: parent.note("person"); onAvatarClicked: parent.note("avatar") }
+    PersonRowItem { objectName: "hit"; x: 20; y: 330; width: 300; height: 40; title: "Người mẫu"; hasContextMenu: true
+        onClicked: parent.note("hit"); onContextRequested: function(x: real, y: real): void { parent.note("menu " + x + " " + y); } }
     SettingsToggleRow { objectName: "setting"; x: 20; y: 270; width: 360; title: "Tiêu đề"; onToggled: function(value) { parent.note("setting " + value); } }
 }
 )", QUrl(QStringLiteral("qrc:/qt/qml/Zalos/src/qml/DrawnControls.qml")));
@@ -6195,13 +6212,17 @@ Item {
         const QList<std::pair<const char*, QStringList>> answers{
             {"icon", {QStringLiteral("icon")}}, {"button", {QStringLiteral("button")}}, {"switch", {QStringLiteral("switch true")}},
             {"check", {QStringLiteral("check true")}}, {"radio", {QStringLiteral("radio")}}, {"pick", {QStringLiteral("pick")}},
-            {"person", {QStringLiteral("person")}}, {"setting", {}}};
+            {"person", {QStringLiteral("person")}}, {"hit", {QStringLiteral("hit")}}, {"setting", {}}};
         for (const auto& [name, expected] : answers) {
             QTest::mouseClick(&window, Qt::LeftButton, {}, center(name));
             QCOMPARE(takeLog(), expected);
         }
         QTest::mouseClick(&window, Qt::LeftButton, {}, item("person")->mapToScene(QPointF(10, 25)).toPoint());
         QCOMPARE(takeLog(), QStringList{QStringLiteral("avatar")});
+        QTest::mouseClick(&window, Qt::RightButton, {}, center("person"));
+        QVERIFY(takeLog().isEmpty());
+        QTest::mouseClick(&window, Qt::RightButton, {}, center("hit"));
+        QCOMPARE(takeLog(), QStringList{QStringLiteral("menu 150 20")});
         QTest::mouseClick(&window, Qt::LeftButton, {}, item("setting")->mapToScene(QPointF(330, 24)).toPoint());
         QCOMPARE(takeLog(), QStringList{QStringLiteral("setting true")});
 
@@ -6238,6 +6259,68 @@ Item {
             QVERIFY(takeLog().isEmpty());
             QTest::keyClick(&window, Qt::Key_Tab);
         }
+    }
+
+    void testMenuRowsCloseTheirMenuBeforeActing() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        QQmlEngine engine;
+        prepareEngine(engine);
+        QQmlComponent comp(&engine);
+        comp.setData(R"(
+import QtQuick
+import QtQuick.Layouts
+import Zalos
+Item {
+    id: scene
+    width: 640; height: 480
+    property string log: ""
+    function openAll(): void { mainMenu.open(); subMenu.open(); }
+    ZHoverMenu {
+        id: mainMenu
+        objectName: "mainMenu"
+        closeOnLeave: false
+        ZMenuRow { objectName: "plainRow"; label: "Fixture"; onTriggered: scene.log += mainMenu.opened ? "open " : "closed " }
+        ZMenuRow { objectName: "stayRow"; keepsMenuOpen: true; label: "Fixture"; onTriggered: scene.log += mainMenu.opened ? "open " : "closed " }
+    }
+    ZSubMenu {
+        id: subMenu
+        objectName: "subMenu"
+        parent: scene
+        closeOnLeave: false
+        owner: mainMenu
+        ZMenuRow { objectName: "subRow"; label: "Fixture"; onTriggered: scene.log += subMenu.opened || mainMenu.opened ? "open " : "closed " }
+    }
+}
+)", QUrl(QStringLiteral("qrc:/qt/qml/Zalos/src/qml/MenuRows.qml")));
+        std::unique_ptr<QObject> object(comp.create());
+        QVERIFY2(object, qPrintable(comp.errorString()));
+        auto* root = qobject_cast<QQuickItem*>(object.get());
+        QQuickWindow window;
+        window.resize(640, 480);
+        root->setParentItem(window.contentItem());
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QObject* menu = root->findChild<QObject*>(QStringLiteral("mainMenu"));
+        QObject* sub = root->findChild<QObject*>(QStringLiteral("subMenu"));
+        QVERIFY(menu && sub);
+        const auto trigger = [&](const char* name) {
+            QObject* row = root->findChild<QObject*>(QLatin1String(name));
+            return row && QMetaObject::invokeMethod(row, "trigger");
+        };
+
+        QVERIFY(QMetaObject::invokeMethod(menu, "open"));
+        QVERIFY(trigger("stayRow"));
+        QVERIFY(menu->property("opened").toBool());
+        QVERIFY(trigger("plainRow"));
+        QVERIFY(!menu->property("opened").toBool());
+
+        QVERIFY(QMetaObject::invokeMethod(root, "openAll"));
+        QVERIFY(menu->property("opened").toBool() && sub->property("opened").toBool());
+        QVERIFY(trigger("subRow"));
+        QVERIFY(!menu->property("opened").toBool());
+        QVERIFY(!sub->property("opened").toBool());
+        QCOMPARE(root->property("log").toString(), QStringLiteral("open closed closed "));
     }
 
     void testSettingsRowPlacesItsControls() {
@@ -6282,7 +6365,7 @@ Item {
         QVERIFY(qAbs(placed("rowControl", "row").center().y() - inlineHeight / 2.0) <= 1.0);
         row->setWidth(260);
         QTRY_COMPARE(placed("rowControl", "row").left(), 16.0);
-        const qreal textBottom = item("sameText")->height() - 10.0;
+        const qreal textBottom = item("sameText")->height() - 8.0;
         QTRY_VERIFY(placed("rowControl", "row").top() >= textBottom);
         QVERIFY(row->height() > inlineHeight);
         QVERIFY(row->boundingRect().contains(placed("rowControl", "row")));
@@ -6290,9 +6373,9 @@ Item {
         QTRY_COMPARE(placed("rowControl", "row").right(), 480.0 - 12.0);
         QTRY_COMPARE(row->height(), inlineHeight);
 
-        QTRY_COMPARE(item("badge")->height(), 36.0 + 20.0);
-        QCOMPARE(item("plain")->height(), 48.0);
-        QCOMPARE(item("toggle")->height(), 48.0);
+        QTRY_COMPARE(item("badge")->height(), 36.0 + 16.0);
+        QCOMPARE(item("plain")->height(), 42.0);
+        QCOMPARE(item("toggle")->height(), 42.0);
         TestSupport::waitForUiSettled(&window, 300);
         const QImage shot = window.grabWindow();
         const qreal ratio = shot.width() / qreal(window.width());
@@ -6303,8 +6386,8 @@ Item {
         QVERIFY(badgeShown("badge"));
         QVERIFY(!badgeShown("plain"));
         item("badge")->setWidth(400);
-        QTRY_COMPARE(placed("badgeControl", "badge").topLeft(), QPointF(16.0, 10.0 + 36.0 + 12.0));
-        QTRY_COMPARE(item("badge")->height(), 36.0 + 12.0 + 34.0 + 20.0);
+        QTRY_COMPARE(placed("badgeControl", "badge").topLeft(), QPointF(16.0, 8.0 + 36.0 + 12.0));
+        QTRY_COMPARE(item("badge")->height(), 36.0 + 12.0 + 34.0 + 16.0);
 
         row->setWidth(600);
         themeMgr.setInterfaceScalePercent(150);

@@ -140,17 +140,17 @@ Rectangle {
                     ZMenuRow {
                         icon: "user_add"
                         label: I18n.t("Tìm & thêm bạn", "Find & add friend")
-                        onTriggered: { friendMenu.close(); ZaloClient.ui.openAddFriend(); }
+                        onTriggered: ZaloClient.ui.openAddFriend()
                     }
                     ZMenuRow {
                         icon: "group_add"
                         label: I18n.t("Tạo nhóm", "Create group")
-                        onTriggered: { friendMenu.close(); ZaloClient.ui.openCreateGroup(); }
+                        onTriggered: ZaloClient.ui.openCreateGroup()
                     }
                     ZMenuRow {
                         icon: "link"
                         label: I18n.t("Vào nhóm qua link", "Join group via link")
-                        onTriggered: { friendMenu.close(); ZaloClient.groupAdmin.openJoin(""); }
+                        onTriggered: ZaloClient.groupAdmin.openJoin("")
                     }
                 }
             }

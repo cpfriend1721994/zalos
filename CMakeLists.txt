@@ -674,6 +674,8 @@ set(ZALOS_APP_SOURCES
     src/core/views/chat_suggest_controller.cpp
     src/core/views/chat_controller_views.h
     src/core/views/chat_controller_views.cpp
+    src/core/views/composer_tool_model.h
+    src/core/views/composer_tool_model.cpp
     src/core/views/conversation_info_view.h
     src/core/views/conversation_info_view.cpp
     src/core/views/label_views.h
@@ -878,7 +880,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatFileCard.qml
         src/qml/chat/ChatGifSuggestPopup.qml
         src/qml/chat/ChatHeaderMoreMenu.qml
-        src/qml/chat/ChatMapPickerMenu.qml
+        src/qml/chat/ChatMapProviderRows.qml
         src/qml/chat/ChatMediaRunGrid.qml
         src/qml/chat/ChatMessageStatusRow.qml
         src/qml/chat/ChatPhotoBubble.qml
@@ -904,6 +906,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/InfoReminderRow.qml
         src/qml/chat/InfoSectionHeader.qml
         src/qml/chat/InfoSharedPreviews.qml
+        src/qml/chat/InfoMediaCell.qml
         src/qml/chat/ReactionDetailsPopup.qml
         src/qml/chat/SeenByPopup.qml
         src/qml/chat/ChatLocationCard.qml
@@ -934,7 +937,6 @@ qt_add_qml_module(zalos_app
         src/qml/settings/SettingsSecurityTab.qml
         src/qml/settings/PasscodePopup.qml
         src/qml/settings/SettingsSectionTitle.qml
-        src/qml/settings/SettingsSectionHint.qml
         src/qml/settings/SettingsMediaTile.qml
         src/qml/settings/SettingsTileFlow.qml
         src/qml/settings/SettingsRow.qml
@@ -956,6 +958,11 @@ qt_add_qml_module(zalos_app
         src/qml/modals/AddToGroupsPopup.qml
         src/qml/modals/MyDocsProfileModal.qml
         src/qml/common/ZConfirmDialog.qml
+        src/qml/common/ZLazyConfirm.qml
+        src/qml/common/ZHint.qml
+        src/qml/common/ZCaption.qml
+        src/qml/common/ZNote.qml
+        src/qml/common/ZTitle.qml
         src/qml/modals/AddFriendModal.qml
         src/qml/modals/CreateGroupModal.qml
         src/qml/modals/GroupCallPickerModal.qml
@@ -1002,7 +1009,9 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZLazyTip.qml
         src/qml/sidebar/SearchHitRow.qml
         src/qml/common/ZModalScrim.qml
-        src/qml/common/ZModalCard.qml
+        src/qml/common/ZModal.qml
+        src/qml/common/ZIconBadge.qml
+        src/qml/common/ZPill.qml
         src/qml/common/ZSearchField.qml
         src/qml/common/ZPickRow.qml
         src/qml/common/ZPollOptionRow.qml
@@ -1066,6 +1075,8 @@ qt_add_qml_module(zalos_app
         src/qml/sidebar/CloudView.qml
         src/qml/sidebar/NotificationCenterPane.qml
         src/qml/sidebar/LayerTab.qml
+        src/qml/sidebar/TabStrip.qml
+        src/qml/sidebar/ScrollMenu.qml
         src/qml/modals/KikiView.qml
         src/qml/modals/BankAccountsModal.qml
         src/qml/modals/BankAccountForm.qml

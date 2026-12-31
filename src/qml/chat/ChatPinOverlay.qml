@@ -19,7 +19,6 @@ Rectangle {
         onWheel: function(wheel: WheelEvent): void { wheel.accepted = true }
     }
     Rectangle {
-        id: pinPanel
         anchors.top: overlay.top
         anchors.left: overlay.left
         anchors.right: overlay.right

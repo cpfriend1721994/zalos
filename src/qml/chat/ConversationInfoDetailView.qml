@@ -95,7 +95,7 @@ Item {
         }
     }
 
-    component MonthHeader: ZText {
+    component MonthHeader: ZCaption {
         id: monthHeader
         required property string section
         objectName: "infoMonthHeader"
@@ -103,9 +103,7 @@ Item {
         leftPadding: Theme.dp(4)
         verticalAlignment: Text.AlignVCenter
         text: monthHeader.section
-        font.pixelSize: Theme.fontCaption
         font.weight: Font.DemiBold
-        color: ThemeManager.secondaryTextColor
     }
 
     onSectionChanged: {
@@ -119,7 +117,6 @@ Item {
         spacing: 0
 
         Rectangle {
-            id: detailHeader
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.dp(48)
             color: ThemeManager.surfaceColor
@@ -226,7 +223,6 @@ Item {
             }
 
             Loader {
-                id: sectionLoader
                 anchors.fill: detailBody
                 anchors.leftMargin: detailView.section === "media" ? Theme.dp(16) : Theme.dp(12)
                 anchors.rightMargin: detailView.section === "media" ? Theme.dp(16) - Theme.dp(4) : 0
@@ -315,46 +311,13 @@ Item {
             reuseItems: true
             ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
             model: detailView.filteredModel
-            delegate: Item {
-                id: mediaCell
-                required property string msgId
-                required property string thumb
-                required property bool isVideo
+            delegate: InfoMediaCell {
                 width: mediaGrid.cellWidth - mediaGrid.gap
                 height: mediaGrid.cellHeight - mediaGrid.gap
-                Rectangle {
-                    anchors.fill: parent
-                    radius: Theme.dp(4)
-                    color: Theme.mediaPlaceholder
-                    ZIcon {
-                        anchors.centerIn: parent
-                        visible: mediaThumb.status !== Image.Ready && !mediaCell.isVideo
-                        name: "image"
-                        size: 20
-                        color: ThemeManager.secondaryTextColor
-                    }
-                }
-                Image {
-                    id: mediaThumb
-                    anchors.fill: parent
-                    source: mediaCell.thumb !== "" ? MediaSource.toSource(mediaCell.thumb) : ""
-                    asynchronous: true
-                    fillMode: Image.PreserveAspectCrop
-                    sourceSize.width: 180
-                    clip: true
-                }
-                ZIcon {
-                    visible: mediaCell.isVideo
-                    anchors.centerIn: parent
-                    name: "play"
-                    size: 20
-                    color: "#FFFFFF"
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: detailView.openViewerRequested(mediaCell.msgId)
-                }
+                radius: Theme.dp(4)
+                color: Theme.mediaPlaceholder
+                decodeWidth: 180
+                onOpened: function(msgId: string): void { detailView.openViewerRequested(msgId); }
             }
         }
     }

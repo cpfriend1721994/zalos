@@ -67,14 +67,12 @@ Rectangle {
                     wrapMode: Text.WordWrap
                     text: I18n.t("Tỉ lệ giao diện", "Interface scale")
                 }
-                ZText {
+                ZCaption {
                     objectName: "interfaceScaleHint"
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: I18n.t("Phóng to hoặc thu nhỏ chữ, biểu tượng và giao diện",
                                  "Scale text, icons, and layout")
-                    font.pixelSize: Theme.fontCaption
-                    color: ThemeManager.secondaryTextColor
                 }
             }
 
@@ -86,19 +84,11 @@ Rectangle {
                 text: "150%"
             }
 
-            Rectangle {
+            ZPill {
                 Layout.preferredWidth: Math.ceil(scalePillMetrics.advanceWidth) + Theme.dp(16)
                 Layout.preferredHeight: Theme.dp(24)
-                radius: Theme.radiusRound
-                color: Theme.zaloBlueLight
-
-                ZText {
-                    anchors.centerIn: parent
-                    text: Math.round(scaleSlider.value) + "%"
-                    font.weight: Font.DemiBold
-                    font.pixelSize: Theme.fontSmall
-                    color: Theme.zaloBlueTonalText
-                }
+                text: Math.round(scaleSlider.value) + "%"
+                textSize: Theme.fontSmall
             }
 
             ZButton {
@@ -162,10 +152,7 @@ Rectangle {
                         }
                     }
 
-                    Keys.onUpPressed: function(event: KeyEvent): void { ZaloClient.settings.stepInterfaceScale(1); event.accepted = true; }
-                    Keys.onRightPressed: function(event: KeyEvent): void { ZaloClient.settings.stepInterfaceScale(1); event.accepted = true; }
-                    Keys.onDownPressed: function(event: KeyEvent): void { ZaloClient.settings.stepInterfaceScale(-1); event.accepted = true; }
-                    Keys.onLeftPressed: function(event: KeyEvent): void { ZaloClient.settings.stepInterfaceScale(-1); event.accepted = true; }
+                    Keys.forwardTo: [scaleCard]
 
                     background: Item {
                         id: scaleBackground

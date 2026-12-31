@@ -161,6 +161,15 @@ Rectangle {
         }
         ImageViewerState.openDrawing(blank);
     }
+    function openTool(toolId: string): void {
+        switch (toolId) {
+        case "Image": imageFileDialog.open(); break;
+        case "File": documentFileDialog.open(); break;
+        case "Doodle": root.openDrawing(); break;
+        case "Format": composerBox.formattingActive = !composerBox.formattingActive; break;
+        default: popups.openTool(toolId);
+        }
+    }
     function openReminder(): void {
         popups.openReminder();
     }
@@ -265,14 +274,6 @@ Rectangle {
             if (ZaloClient.messageSearch.count === 0) root.foundMsgId = "";
         }
     }
-    Connections {
-        target: ZaloClient
-        function onReactionJumpRequested(msgId: string): void {
-            reveal.start(ChatRevealFlow.ReactionJump, msgId);
-            ZaloClient.reactionBoard.markSeen(msgId);
-        }
-    }
-
     function jumpToBottom(): void {
         messageList.scrollToEnd();
         scrollPolicy.clearNewBelow();
@@ -296,10 +297,6 @@ Rectangle {
 
     ChatDraftAttachments {
         id: draftAttachments
-    }
-
-    function fileUrlText(u: url): string {
-        return "" + u;
     }
 
     function stepReplyId(direction: int): string {
@@ -383,6 +380,14 @@ Rectangle {
         function onRevealRequested(msgId: string): void { revealSearchTimer.msgId = msgId; revealSearchTimer.restart(); }
         function onRevealFinished(msgId: string, outcome: int): void { reveal.finish(msgId); }
         function onSwipeBackRequested(): void { root.compactBack(); }
+        function onReactionJumpRequested(msgId: string): void {
+            reveal.start(ChatRevealFlow.ReactionJump, msgId);
+            ZaloClient.reactionBoard.markSeen(msgId);
+        }
+        function onUserInputReceived(): void {
+            if (root.emojiPickerOpen && !root.emojiSearchFocused()
+                    && !(root.activeEmojiPicker !== null && root.emojiPopupHovered)) root.closeEmojiPicker();
+        }
         function onCurrentConversationChanged(): void {
             root.foundMsgId = "";
             if (ZaloClient.currentConversationId !== "" && ZaloClient.currentConversationId === root.draftConvId) return;
@@ -396,6 +401,17 @@ Rectangle {
         function onClipboardAttachmentsReady(items: var): void {
             draftAttachments.addRows(items);
         }
+    }
+
+    Connections {
+        target: ZaloClient
+        function onCurrentConversationChanged(): void { root.docsView = false; }
+    }
+
+    component BarSlot: Loader {
+        id: slot
+        Layout.fillWidth: true
+        visible: slot.active
     }
 
     RowLayout {
@@ -434,8 +450,6 @@ Rectangle {
                 onLoaded: {
                     const bar = searchBarLoader.item as ChatSearchBar;
                     if (bar === null) return;
-                    bar.hits = root.searchHits;
-                    bar.cursor = root.searchCursor;
                     if (root.focusSearchPending) {
                         root.focusSearchPending = false;
                         bar.focusInput();
@@ -451,10 +465,8 @@ Rectangle {
                 }
             }
 
-        Loader {
-            Layout.fillWidth: true
+        BarSlot {
             active: ZaloClient.settings.antiPeeking
-            visible: active
             sourceComponent: ChatNoticeBar {
                 id: antiPeekingBar
                 readonly property string shortcutKey: ZaloClient.primaryShortcutKey("privacy.antiPeeking") || "Ctrl+Shift+H"
@@ -471,10 +483,8 @@ Rectangle {
             }
         }
 
-        Loader {
-            Layout.fillWidth: true
+        BarSlot {
             active: ZaloClient.currentConversationIsGroup && ZaloClient.currentGroupPendingCount > 0
-            visible: active
             sourceComponent: ChatNoticeBar {
                 objectName: "pendingJoinBanner"
                 implicitHeight: Theme.dp(36)
@@ -505,11 +515,9 @@ Rectangle {
                     height: Theme.dp(26)
                     running: chatLoadingCenter.visible
                 }
-                ZText {
+                ZHint {
                     Layout.alignment: Qt.AlignHCenter
                     text: I18n.t("Đang tải tin nhắn…", "Loading messages…")
-                    font.pixelSize: Theme.fontSmall
-                    color: ThemeManager.secondaryTextColor
                 }
             }
 
@@ -818,17 +826,13 @@ Rectangle {
 
         }
 
-        Loader {
-            Layout.fillWidth: true
+        BarSlot {
             active: ZaloClient.scheduledMessages.length > 0
-            visible: active
             sourceComponent: ChatScheduledStrip {}
         }
 
-        Loader {
-            Layout.fillWidth: true
+        BarSlot {
             active: ZaloClient.replyTarget.id !== undefined
-            visible: active
             sourceComponent: ChatReplyBar {
                 onJumpRequested: {
                     if (ZaloClient.replyTarget.id)
@@ -838,10 +842,8 @@ Rectangle {
             }
         }
 
-        Loader {
-            Layout.fillWidth: true
+        BarSlot {
             active: draftAttachments.count > 0 && ZaloClient.composerLockReason === ""
-            visible: active
             sourceComponent: ChatDraftAttachmentsBar {
                 rows: draftAttachments.rows
                 count: draftAttachments.count
@@ -851,10 +853,8 @@ Rectangle {
             }
         }
 
-        Loader {
-            Layout.fillWidth: true
+        BarSlot {
             active: ZaloClient.currentConversationBlocked && ZaloClient.composerLockReason === ""
-            visible: active
             sourceComponent: ChatNoticeBar {
                 objectName: "blockedBanner"
                 color: ThemeManager.hoverColor
@@ -867,10 +867,8 @@ Rectangle {
             }
         }
 
-        Loader {
-            Layout.fillWidth: true
+        BarSlot {
             active: ZaloClient.composerLockReason !== ""
-            visible: active
             sourceComponent: ChatNoticeBar {
                 objectName: "composerLockBar"
                 implicitHeight: 64
@@ -883,10 +881,8 @@ Rectangle {
             }
         }
 
-        Loader {
+        BarSlot {
             active: selection.selectionMode
-            visible: active
-            Layout.fillWidth: true
             Layout.preferredHeight: Theme.dp(56)
             sourceComponent: ChatSelectionBar {
                 selectedCount: selection.count
@@ -904,10 +900,8 @@ Rectangle {
             }
         }
 
-        Loader {
-            Layout.fillWidth: true
+        BarSlot {
             active: ZaloClient.suggestions.stickers.length > 0 && ZaloClient.composerLockReason === "" && !selection.selectionMode
-            visible: active
             sourceComponent: ChatStickerSuggestStrip {
                 suggestions: ZaloClient.suggestions.stickers
                 active: true
@@ -918,10 +912,8 @@ Rectangle {
             }
         }
 
-        Loader {
+        BarSlot {
             active: ZaloClient.suggestions.phoneCardUid !== "" && ZaloClient.composerLockReason === "" && !selection.selectionMode
-            visible: active
-            Layout.fillWidth: true
             Layout.preferredHeight: Theme.dp(48)
             sourceComponent: ChatPhoneCardSuggest {
                 onSendRequested: root.sendPhoneCard()
@@ -940,13 +932,7 @@ Rectangle {
                     overflow: root.composerOverflow
                     formattingActive: composerBox.formattingActive
                     moreMenuOpen: composerBox.moreMenuOpen
-                    onImageRequested: imageFileDialog.open()
-                    onFileRequested: documentFileDialog.open()
-                    onReminderRequested: root.openReminder()
-                    onNoteRequested: popups.openCreateNote()
-                    onQuickMessageRequested: root.openQuickMessage()
-                    onDoodleRequested: root.openDrawing()
-                    onFormattingToggled: composerBox.formattingActive = !composerBox.formattingActive
+                    onToolRequested: function(toolId: string): void { root.openTool(toolId); }
                     onMoreRequested: function(anchor: Item): void { root.openComposerMore(anchor); }
                 }
             }
@@ -962,10 +948,7 @@ Rectangle {
                 if (composerBox.hoveredPickerTab >= 0) root.hoverEmojiPicker(composerBox.hoveredPickerTab);
                 else if (root.emojiPickerOpen) emojiLeaveTimer.restart();
             }
-            onFormatMenuRequested: function(kind: string, anchor: Item): void {
-                if (kind === "size") popups.openFormatPopup(popups.fontSizeMenu(), anchor);
-                else popups.openFormatPopup(popups.textColorMenu(), anchor);
-            }
+            onFormatMenuRequested: function(kind: string, anchor: Item): void { popups.openFormatMenu(kind, anchor); }
             onListPageRequested: function(direction: int): void {
                 messageList.scrollMessagesBy(direction * Math.max(Theme.dp(120), messageList.height * 0.85));
             }
@@ -1017,11 +1000,6 @@ Rectangle {
         target: docsLoader.item
         ignoreUnknownSignals: true
         function onMessageRequested(): void { root.docsView = false; }
-    }
-
-    Connections {
-        target: ZaloClient
-        function onCurrentConversationChanged(): void { root.docsView = false; }
     }
 
     Rectangle {
@@ -1087,15 +1065,7 @@ Rectangle {
         interval: 220
         onTriggered: if (composerBox.hoveredPickerTab < 0 && !root.emojiPopupHovered && !root.emojiSearchFocused()) root.closeEmojiPicker()
     }
-    Connections {
-        target: ZaloClient
-        function onUserInputReceived(): void {
-            if (root.emojiPickerOpen && !root.emojiSearchFocused()
-                    && !(root.activeEmojiPicker !== null && root.emojiPopupHovered)) root.closeEmojiPicker();
-        }
-    }
     Loader {
-        id: emojiPopupLoader
         active: root.emojiPickerOpen
         sourceComponent: ZPopup {
             id: emojiPopup
@@ -1105,7 +1075,6 @@ Rectangle {
             width: Math.min(Theme.dp(380), root.chatColumnWidth - 32)
             height: Math.min(root.height - 32, Theme.dp(420))
             padding: 0
-            closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside
             Component.onCompleted: emojiPopup.open()
             onClosed: {
                 root.emojiPopupHovered = false;
@@ -1160,10 +1129,7 @@ Rectangle {
         selectedCount: selection.count
         onSearchRequested: root.openSearch()
         onAddToGroupsRequested: chatHeaderBar.openAddToGroups()
-        onImageRequested: imageFileDialog.open()
-        onFileRequested: documentFileDialog.open()
-        onDrawingRequested: root.openDrawing()
-        onFormattingToggleRequested: composerBox.formattingActive = !composerBox.formattingActive
+        onToolRequested: function(toolId: string): void { root.openTool(toolId); }
         onStyleChosen: function(st: string): void { composerBox.runAction(st); }
         onJumpRequested: function(msgId: string, cliMsgId: string, after: int): void { root.jumpToMessage(msgId, cliMsgId, after); }
         onViewerRequested: function(msgId: string): void { root.openViewer(msgId); }
@@ -1196,14 +1162,14 @@ Rectangle {
         id: saveImageDialog
         title: I18n.t("Lưu ảnh", "Save picture")
         fileMode: ZFilePicker.SaveFile
-        onAccepted: ZaloClient.mediaSaver.savePhoto(root.savingUrl, root.fileUrlText(selectedFile))
+        onAccepted: ZaloClient.mediaSaver.savePhoto(root.savingUrl, TextUtils.urlText(selectedFile))
     }
 
     ZFilePicker {
         id: saveFileDialog
         title: I18n.t("Lưu tệp", "Save file")
         fileMode: ZFilePicker.SaveFile
-        onAccepted: ZaloClient.mediaSaver.saveMedia(root.savingUrl, root.fileUrlText(selectedFile))
+        onAccepted: ZaloClient.mediaSaver.saveMedia(root.savingUrl, TextUtils.urlText(selectedFile))
     }
 
     ZFilePicker {

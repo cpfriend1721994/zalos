@@ -39,7 +39,6 @@ ColumnLayout {
     readonly property string shortQuestion: root.question.length > 50 ? TextUtils.substring(root.question, 0, 50) + "…" : root.question
     readonly property real cardWidth: Math.min(Theme.dp(360), root.availableWidth - Theme.dp(48))
     readonly property bool canPick: root.loaded && root.poll.canVote
-    readonly property bool multiChoice: root.poll.allowMultiChoices
     readonly property bool joined: root.poll.joined
     readonly property list<string> noOptions: []
     readonly property list<var> noVoted: []
@@ -102,12 +101,10 @@ ColumnLayout {
             font.weight: Font.DemiBold
         }
 
-        ZText {
+        ZHint {
             Layout.maximumWidth: Math.max(Theme.dp(80), root.availableWidth - Theme.dp(280))
             wrapMode: Text.Wrap
             text: root.actionText + (root.shortQuestion !== "" ? " “" + root.shortQuestion + "”" : "")
-            font.pixelSize: Theme.fontSmall
-            color: ThemeManager.secondaryTextColor
         }
 
         ZLinkText {
@@ -158,14 +155,12 @@ ColumnLayout {
                 font.weight: Font.DemiBold
             }
 
-            ZText {
+            ZHint {
                 readonly property string value: I18n.t(root.settingsVi, root.settingsEn)
                 visible: value !== ""
                 Layout.fillWidth: true
                 text: value
                 wrapMode: Text.Wrap
-                font.pixelSize: Theme.fontSmall
-                color: ThemeManager.secondaryTextColor
             }
 
             ZLinkText {
@@ -177,11 +172,9 @@ ColumnLayout {
                 onClicked: root.openDialog(true)
             }
 
-            ZText {
+            ZHint {
                 visible: !root.loaded
                 text: I18n.t("Đang tải bình chọn…", "Loading poll…")
-                font.pixelSize: Theme.fontSmall
-                color: ThemeManager.secondaryTextColor
             }
 
             Repeater {
@@ -215,20 +208,16 @@ ColumnLayout {
                 }
             }
 
-            ZText {
+            ZHint {
                 visible: root.loaded && root.optionCount > 3
                 text: I18n.t("+" + (root.optionCount - 3) + " phương án khác", "+" + (root.optionCount - 3) + " more options")
-                font.pixelSize: Theme.fontSmall
-                color: ThemeManager.secondaryTextColor
             }
 
-            ZText {
+            ZHint {
                 visible: root.lockReason === "closed" || root.lockReason === "expired"
                 text: root.lockReason === "closed" ? I18n.t("Bình chọn đã khóa", "Poll closed")
                                                          : I18n.t("Bình chọn đã hết hạn", "Poll ended")
-                font.pixelSize: Theme.fontSmall
                 font.weight: Font.DemiBold
-                color: ThemeManager.secondaryTextColor
             }
 
             ZButton {

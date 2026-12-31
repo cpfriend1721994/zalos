@@ -681,7 +681,6 @@ Rectangle {
             }
 
             Flickable {
-                id: toolsFlick
                 objectName: "imageViewerToolsFlick"
                 visible: !root.multiSelect
                 Layout.fillWidth: true

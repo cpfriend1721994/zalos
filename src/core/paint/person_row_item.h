@@ -34,6 +34,7 @@ class PersonRowItem : public PressableItem {
     Q_PROPERTY(bool checkEnabled READ checkEnabled WRITE setCheckEnabled NOTIFY checkEnabledChanged FINAL)
     Q_PROPERTY(bool interactive READ interactive WRITE setInteractive NOTIFY interactiveChanged FINAL)
     Q_PROPERTY(bool passive READ passive WRITE setPassive NOTIFY passiveChanged FINAL)
+    Q_PROPERTY(bool hasContextMenu READ hasContextMenu WRITE setHasContextMenu NOTIFY hasContextMenuChanged FINAL)
     Q_PROPERTY(bool highlighted READ highlighted WRITE setHighlighted NOTIFY highlightedChanged FINAL)
     Q_PROPERTY(bool selectedFill READ selectedFill WRITE setSelectedFill NOTIFY selectedFillChanged FINAL)
     Q_PROPERTY(bool reusing READ reusing WRITE setReusing NOTIFY reusingChanged FINAL)
@@ -109,6 +110,8 @@ public:
     void setInteractive(bool interactive);
     bool passive() const { return m_passive; }
     void setPassive(bool passive);
+    bool hasContextMenu() const { return m_contextMenu; }
+    void setHasContextMenu(bool enabled);
     bool highlighted() const { return m_highlighted; }
     void setHighlighted(bool highlighted);
     bool selectedFill() const { return m_selectedFill; }
@@ -168,6 +171,7 @@ signals:
     void checkEnabledChanged();
     void interactiveChanged();
     void passiveChanged();
+    void hasContextMenuChanged();
     void highlightedChanged();
     void selectedFillChanged();
     void reusingChanged();
@@ -188,6 +192,7 @@ signals:
     void detailColorChanged();
     void contentHeightChanged();
     void avatarClicked();
+    void contextRequested(qreal x, qreal y);
 
 protected:
     void activate() override;
@@ -200,6 +205,7 @@ protected:
     void paintFront(QSGNode* parent, qreal dpr) const override;
     void hoverMoveEvent(QHoverEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
 
 private:
     QFont titleFont() const;
@@ -247,6 +253,7 @@ private:
     bool m_checkEnabled{true};
     bool m_interactive{true};
     bool m_passive{false};
+    bool m_contextMenu{false};
     bool m_highlighted{false};
     bool m_selectedFill{false};
     bool m_reusing{false};

@@ -7,6 +7,10 @@ ZSurface {
     border.width: 0
     id: scheduledStrip
     implicitHeight: schedCol.implicitHeight + 12
+    component ActionLink: ZLinkText {
+        color: Theme.zaloBlue
+        font.underline: false
+    }
     ColumnLayout {
         id: schedCol
         anchors.fill: scheduledStrip
@@ -35,30 +39,16 @@ ZSurface {
                            : schedView.sendState === "waiting" ? I18n.t("Đang chờ mạng · ", "Waiting for network · ") : "")
                           + TextUtils.formatLocalTime(schedView.sendAt, "HH:mm dd/MM") + " — " + schedView.text
                 }
-                ZText {
-                    id: retryScheduled
+                ActionLink {
                     objectName: "retryScheduled"
                     visible: schedView.sendState === "failed"
                     text: I18n.t("Gửi lại", "Resend")
-                    font.pixelSize: Theme.fontSmall
-                    color: Theme.zaloBlue
-                    MouseArea {
-                        anchors.fill: retryScheduled
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: ZaloClient.retryScheduledMessage(schedView.messageId)
-                    }
+                    onClicked: ZaloClient.retryScheduledMessage(schedView.messageId)
                 }
-                ZText {
-                    id: cancelScheduled
+                ActionLink {
                     visible: schedView.sendState !== "sending"
                     text: I18n.t("Hủy", "Cancel")
-                    font.pixelSize: Theme.fontSmall
-                    color: Theme.zaloBlue
-                    MouseArea {
-                        anchors.fill: cancelScheduled
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: ZaloClient.cancelScheduledMessage(schedView.messageId)
-                    }
+                    onClicked: ZaloClient.cancelScheduledMessage(schedView.messageId)
                 }
             }
         }

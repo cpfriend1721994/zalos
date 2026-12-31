@@ -30,12 +30,10 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 8
 
-            ZText {
+            ZTitle {
                 Layout.fillWidth: true
                 text: I18n.t("Chọn màn hình để chia sẻ", "Choose a screen to share")
                 color: "#FFFFFF"
-                font.pixelSize: Theme.fontTitle
-                font.weight: Font.DemiBold
                 elide: Text.ElideRight
             }
 

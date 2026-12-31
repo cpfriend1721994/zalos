@@ -32,15 +32,13 @@ ColumnLayout {
         font.pixelSize: Theme.fontBodyLarge
     }
 
-    ZText {
+    ZHint {
         objectName: "transcriptNote"
         Layout.fillWidth: true
         Layout.maximumWidth: block.maxWidth
         text: ZaloClient.voiceTranscriber.noteText(block.transcriptState, block.isPartial, block.errorDetail,
                                                    I18n.currentLanguage === "en")
         wrapMode: Text.Wrap
-        font.pixelSize: Theme.fontSmall
-        color: ThemeManager.secondaryTextColor
     }
 
     Flow {

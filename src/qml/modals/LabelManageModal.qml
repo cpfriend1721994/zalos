@@ -3,17 +3,23 @@ import QtQuick
 import QtQuick.Layouts
 import Zalos
 
-Item {
+ZModal {
     id: root
-    anchors.fill: parent
+    cardWidth: Theme.dp(460)
+    cardHeight: Theme.dp(600)
+    title: I18n.t("Quản lý thẻ phân loại", "Manage labels")
+    headerIcon: "edit"
+    contentMargins: Theme.dp(20)
+    closeButtonSize: Theme.dp(26)
+    closeIconSize: 15
+    closeIconColor: ThemeManager.iconColor
+    onCloseRequested: ZaloClient.labels.manageOpen = false
     property int editingId: 0
     property string newColor: ZaloClient.labels.palette[0]
     property string editColor: ""
     property string error: ""
     property int deleteId: 0
     property string deleteName: ""
-
-    function close(): void { ZaloClient.labels.manageOpen = false; }
 
     function addLabel(): void {
         root.error = ZaloClient.labels.create(newName.text, root.newColor);
@@ -28,14 +34,6 @@ Item {
     function cancelEdit(): void {
         root.error = "";
         root.editingId = 0;
-    }
-
-    function openDeleteDialog(): void {
-        deleteDialogLazy.open();
-    }
-
-    ZModalScrim {
-        onDismissed: root.close()
     }
 
     component Swatches: Row {
@@ -85,204 +83,181 @@ Item {
         onClicked: action.triggered()
     }
 
-    ZModalCard {
-        width: Math.min(root.width - Theme.dp(32), Theme.dp(460))
-        height: Math.min(root.height - Theme.dp(40), Theme.dp(600))
-        title: I18n.t("Quản lý thẻ phân loại", "Manage labels")
-        headerIcon: "edit"
-        contentMargins: Theme.dp(20)
-        closeButtonSize: Theme.dp(26)
-        closeIconSize: 15
-        closeIconColor: ThemeManager.iconColor
-        onCloseRequested: root.close()
+    ZHint {
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        text: I18n.t("Gắn thẻ phân loại cho hội thoại bằng chuột phải trong danh sách tin nhắn. Thẻ phân loại được đồng bộ với Zalo trên các thiết bị khác.",
+                     "Assign labels to conversations by right-clicking them in the chat list. Labels sync with Zalo on your other devices.")
+    }
 
-        ZText {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: I18n.t("Gắn thẻ phân loại cho hội thoại bằng chuột phải trong danh sách tin nhắn. Thẻ phân loại được đồng bộ với Zalo trên các thiết bị khác.",
-                         "Assign labels to conversations by right-clicking them in the chat list. Labels sync with Zalo on your other devices.")
-            font.pixelSize: Theme.fontSmall
-            color: ThemeManager.secondaryTextColor
-        }
+    ZEmptyState {
+        Layout.fillWidth: true
+        visible: !ZaloClient.labels.loaded || ZaloClient.labelRows.count === 0
+        busy: !ZaloClient.labels.loaded && ZaloClient.isLoggedIn
+        iconName: "label"
+        title: !ZaloClient.labels.loaded
+               ? (ZaloClient.isLoggedIn ? I18n.t("Đang tải thẻ phân loại…", "Loading labels…")
+                                        : I18n.t("Cần kết nối tới Zalo", "Connect to Zalo first"))
+               : I18n.t("Chưa có thẻ phân loại nào", "No labels yet")
+        subtitle: ZaloClient.labels.loaded
+                  ? I18n.t("Thêm thẻ phân loại để sắp xếp các cuộc trò chuyện.", "Add a label to organize your conversations.")
+                  : ""
+    }
 
-        ZEmptyState {
-            Layout.fillWidth: true
-            visible: !ZaloClient.labels.loaded || ZaloClient.labelRows.count === 0
-            busy: !ZaloClient.labels.loaded && ZaloClient.isLoggedIn
-            iconName: "label"
-            title: !ZaloClient.labels.loaded
-                   ? (ZaloClient.isLoggedIn ? I18n.t("Đang tải thẻ phân loại…", "Loading labels…")
-                                            : I18n.t("Cần kết nối tới Zalo", "Connect to Zalo first"))
-                   : I18n.t("Chưa có thẻ phân loại nào", "No labels yet")
-            subtitle: ZaloClient.labels.loaded
-                      ? I18n.t("Thêm thẻ phân loại để sắp xếp các cuộc trò chuyện.", "Add a label to organize your conversations.")
-                      : ""
-        }
+    ListView {
+        id: list
+        ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        clip: true
+        spacing: 2
+        model: ZaloClient.labelRows.rows
+        delegate: Rectangle {
+            id: labelRow
+            required property LabelView modelData
+            required property int index
+            readonly property bool editing: root.editingId === labelRow.modelData.id
+            width: list.width
+            height: editing ? editLoader.implicitHeight + Theme.dp(16) : Theme.dp(44)
+            radius: Theme.radiusMedium
+            color: rowHover.hovered || editing ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+            HoverHandler { id: rowHover }
 
-        ListView {
-            id: list
-            ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            clip: true
-            spacing: 2
-            model: ZaloClient.labelRows.rows
-            delegate: Rectangle {
-                id: labelRow
-                required property LabelView modelData
-                required property int index
-                readonly property int labelRowId: labelRow.modelData.id
-                readonly property string labelRowColor: labelRow.modelData.color
-                readonly property string labelRowText: labelRow.modelData.text
-                readonly property int labelRowCount: labelRow.modelData.count
-                readonly property bool editing: root.editingId === labelRow.labelRowId
-                width: list.width
-                height: editing ? editLoader.implicitHeight + Theme.dp(16) : Theme.dp(44)
-                radius: Theme.radiusMedium
-                color: rowHover.hovered || editing ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                HoverHandler { id: rowHover }
+            RowLayout {
+                visible: !labelRow.editing
+                anchors.fill: parent
+                anchors.leftMargin: Theme.dp(10)
+                anchors.rightMargin: Theme.dp(6)
+                spacing: Theme.dp(10)
+                Rectangle { Layout.preferredWidth: Theme.dp(14); Layout.preferredHeight: Theme.dp(14); radius: width / 2; color: labelRow.modelData.color }
+                ZText {
+                    Layout.fillWidth: true
+                    text: labelRow.modelData.text
+                    elide: Text.ElideRight
+                }
+                ZCaption {
+                    text: I18n.t("%1 hội thoại", "%1 chats").arg(labelRow.modelData.count)
+                }
+                IconAction {
+                    icon: "chevron_up"
+                    tip: I18n.t("Lên", "Up")
+                    enabled: labelRow.index > 0 && !ZaloClient.labels.busy
+                    onTriggered: ZaloClient.labels.move(labelRow.modelData.id, -1)
+                }
+                IconAction {
+                    icon: "chevron_down"
+                    tip: I18n.t("Xuống", "Down")
+                    enabled: labelRow.index < ZaloClient.labelRows.count - 1 && !ZaloClient.labels.busy
+                    onTriggered: ZaloClient.labels.move(labelRow.modelData.id, 1)
+                }
+                IconAction {
+                    icon: "edit"
+                    tip: I18n.t("Sửa", "Edit")
+                    onTriggered: {
+                        root.error = "";
+                        root.editColor = labelRow.modelData.color;
+                        root.editingId = labelRow.modelData.id;
+                    }
+                }
+                IconAction {
+                    icon: "trash"
+                    danger: true
+                    tip: I18n.t("Xóa", "Delete")
+                    onTriggered: {
+                        root.deleteId = labelRow.modelData.id;
+                        root.deleteName = labelRow.modelData.text;
+                        deleteDialogLazy.open();
+                    }
+                }
+            }
 
-                RowLayout {
-                    visible: !labelRow.editing
-                    anchors.fill: parent
-                    anchors.leftMargin: Theme.dp(10)
-                    anchors.rightMargin: Theme.dp(6)
-                    spacing: Theme.dp(10)
-                    Rectangle { Layout.preferredWidth: Theme.dp(14); Layout.preferredHeight: Theme.dp(14); radius: width / 2; color: labelRow.labelRowColor }
-                    ZText {
+            Loader {
+                id: editLoader
+                active: labelRow.editing
+                anchors.left: labelRow.left
+                anchors.right: labelRow.right
+                anchors.top: labelRow.top
+                anchors.margins: 8
+                sourceComponent: ColumnLayout {
+                    spacing: 8
+                    ZTextField {
+                        id: editName
                         Layout.fillWidth: true
-                        text: labelRow.labelRowText
-                        elide: Text.ElideRight
-                    }
-                    ZText {
-                        text: I18n.t("%1 hội thoại", "%1 chats").arg(labelRow.labelRowCount)
-                        font.pixelSize: Theme.fontCaption
-                        color: ThemeManager.secondaryTextColor
-                    }
-                    IconAction {
-                        icon: "chevron_up"
-                        tip: I18n.t("Lên", "Up")
-                        enabled: labelRow.index > 0 && !ZaloClient.labels.busy
-                        onTriggered: ZaloClient.labels.move(labelRow.labelRowId, -1)
-                    }
-                    IconAction {
-                        icon: "chevron_down"
-                        tip: I18n.t("Xuống", "Down")
-                        enabled: labelRow.index < ZaloClient.labelRows.count - 1 && !ZaloClient.labels.busy
-                        onTriggered: ZaloClient.labels.move(labelRow.labelRowId, 1)
-                    }
-                    IconAction {
-                        icon: "edit"
-                        tip: I18n.t("Sửa", "Edit")
-                        onTriggered: {
-                            root.error = "";
-                            root.editColor = labelRow.labelRowColor;
-                            root.editingId = labelRow.labelRowId;
+                        maximumLength: ZaloClient.labels.maxNameLength
+                        onAccepted: root.saveEdit(editName.text)
+                        Component.onCompleted: {
+                            editName.text = labelRow.modelData.text;
+                            editName.forceActiveFocus();
                         }
                     }
-                    IconAction {
-                        icon: "trash"
-                        danger: true
-                        tip: I18n.t("Xóa", "Delete")
-                        onTriggered: {
-                            root.deleteId = labelRow.labelRowId;
-                            root.deleteName = labelRow.labelRowText;
-                            root.openDeleteDialog();
-                        }
+                    Swatches {
+                        selected: root.editColor
+                        onPicked: function(c: string): void { root.editColor = c; }
                     }
-                }
-
-                Loader {
-                    id: editLoader
-                    active: labelRow.editing
-                    anchors.left: labelRow.left
-                    anchors.right: labelRow.right
-                    anchors.top: labelRow.top
-                    anchors.margins: 8
-                    sourceComponent: ColumnLayout {
-                        spacing: 8
-                        ZTextField {
-                            id: editName
-                            Layout.fillWidth: true
-                            maximumLength: ZaloClient.labels.maxNameLength
-                            onAccepted: root.saveEdit(editName.text)
-                            Component.onCompleted: {
-                                editName.text = labelRow.labelRowText;
-                                editName.forceActiveFocus();
-                            }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Item { Layout.fillWidth: true }
+                        ZButton {
+                            variant: "secondary"
+                            text: I18n.t("Hủy", "Cancel")
+                            onClicked: root.cancelEdit()
                         }
-                        Swatches {
-                            selected: root.editColor
-                            onPicked: function(c: string): void { root.editColor = c; }
-                        }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Item { Layout.fillWidth: true }
-                            ZButton {
-                                variant: "secondary"
-                                text: I18n.t("Hủy", "Cancel")
-                                onClicked: root.cancelEdit()
-                            }
-                            ZButton {
-                                text: I18n.t("Lưu", "Save")
-                                enabled: !ZaloClient.labels.busy
-                                onClicked: root.saveEdit(editName.text)
-                            }
+                        ZButton {
+                            text: I18n.t("Lưu", "Save")
+                            enabled: !ZaloClient.labels.busy
+                            onClicked: root.saveEdit(editName.text)
                         }
                     }
                 }
             }
-        }
-
-        ZDivider { color: ThemeManager.dividerColor }
-
-        ZText {
-            text: I18n.t("Thêm thẻ phân loại", "Add label")
-                  + " (" + ZaloClient.labelRows.count + "/" + ZaloClient.labels.maxLabels + ")"
-            font.weight: Font.DemiBold
-        }
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 8
-            ZTextField {
-                id: newName
-                Layout.fillWidth: true
-                placeholderText: I18n.t("Tên thẻ phân loại", "Label name")
-                maximumLength: ZaloClient.labels.maxNameLength
-                enabled: ZaloClient.labels.loaded && ZaloClient.labelRows.count < ZaloClient.labels.maxLabels
-                onAccepted: root.addLabel()
-            }
-            ZButton {
-                text: I18n.t("Thêm", "Add")
-                enabled: newName.enabled && !TextUtils.isBlank(newName.text) && !ZaloClient.labels.busy
-                onClicked: root.addLabel()
-            }
-        }
-        Swatches {
-            selected: root.newColor
-            onPicked: function(c: string): void { root.newColor = c; }
-        }
-        ZText {
-            visible: root.error.length > 0
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: root.error
-            font.pixelSize: Theme.fontSmall
-            color: Theme.badgeRed
         }
     }
 
-    LazyPopup {
-        id: deleteDialogLazy
-        destroyOnClose: true
-        ZConfirmDialog {
-            maxWidth: 340
-            danger: true
-            title: I18n.t("Xóa thẻ phân loại?", "Delete label?")
-            message: I18n.t("Thẻ “%1” sẽ bị gỡ khỏi mọi hội thoại trên tất cả thiết bị.",
-                            "“%1” is removed from every conversation on all devices.").arg(root.deleteName)
-            okText: I18n.t("Xóa", "Delete")
-            onAccepted: ZaloClient.labels.remove(root.deleteId)
+    ZDivider { color: ThemeManager.dividerColor }
+
+    ZText {
+        text: I18n.t("Thêm thẻ phân loại", "Add label")
+              + " (" + ZaloClient.labelRows.count + "/" + ZaloClient.labels.maxLabels + ")"
+        font.weight: Font.DemiBold
+    }
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 8
+        ZTextField {
+            id: newName
+            Layout.fillWidth: true
+            placeholderText: I18n.t("Tên thẻ phân loại", "Label name")
+            maximumLength: ZaloClient.labels.maxNameLength
+            enabled: ZaloClient.labels.loaded && ZaloClient.labelRows.count < ZaloClient.labels.maxLabels
+            onAccepted: root.addLabel()
         }
+        ZButton {
+            text: I18n.t("Thêm", "Add")
+            enabled: newName.enabled && !TextUtils.isBlank(newName.text) && !ZaloClient.labels.busy
+            onClicked: root.addLabel()
+        }
+    }
+    Swatches {
+        selected: root.newColor
+        onPicked: function(c: string): void { root.newColor = c; }
+    }
+    ZText {
+        visible: root.error.length > 0
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        text: root.error
+        font.pixelSize: Theme.fontSmall
+        color: Theme.badgeRed
+    }
+
+    ZLazyConfirm {
+        id: deleteDialogLazy
+        maxWidth: 340
+        danger: true
+        title: I18n.t("Xóa thẻ phân loại?", "Delete label?")
+        message: I18n.t("Thẻ “%1” sẽ bị gỡ khỏi mọi hội thoại trên tất cả thiết bị.",
+                        "“%1” is removed from every conversation on all devices.").arg(root.deleteName)
+        okText: I18n.t("Xóa", "Delete")
+        onAccepted: ZaloClient.labels.remove(root.deleteId)
     }
 }

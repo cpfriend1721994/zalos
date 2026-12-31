@@ -3,33 +3,44 @@ import QtQuick
 import QtQuick.Layouts
 import Zalos
 
-Item {
+ZModal {
     id: root
-    anchors.fill: parent
-    z: 230
+    cardName: "pollVoteCard"
+    title: root.votersPage
+           ? I18n.t(root.poll.voterCount + " người bình chọn", root.poll.voterCount + " voters")
+           : I18n.t("Bình chọn", "Poll")
+    headerIcon: root.votersPage ? "" : "poll"
+    leadingVisible: root.votersPage
+    titleBadge: root.votersPage ? "" : root.statusBadge
+    contentMargins: 18
+    closeLayoutSize: Theme.dp(28)
+    headerDivider: true
+    headerDividerColor: ThemeManager.dividerColor
+    headerTrailing: ZIconButton {
+        objectName: "pollShareButton"
+        visible: root.poll.loaded && !root.votersPage
+        Layout.preferredWidth: Theme.dp(28)
+        Layout.preferredHeight: Theme.dp(28)
+        iconName: "share"
+        iconSize: 16
+        iconColor: ThemeManager.secondaryTextColor
+        tooltip: I18n.t("Gửi vào nhóm", "Share to group")
+        onClicked: ZaloClient.polls.share(root.pollId)
+    }
+    headerLeading: ZIconButton {
+        Layout.preferredWidth: Theme.dp(28)
+        Layout.preferredHeight: Theme.dp(28)
+        iconName: "arrow_left"
+        iconSize: 16
+        iconColor: ThemeManager.secondaryTextColor
+        onClicked: root.showVotersPage(false)
+    }
+    onCloseRequested: root.requestClose()
     focus: true
 
     readonly property real pollId: ZaloClient.polls.dialogId
     readonly property PollView poll: ZaloClient.polls.object(root.pollId)
-    readonly property bool loaded: root.poll.loaded
-    readonly property bool multi: root.poll.allowMultiChoices
-    readonly property bool canVote: root.poll.canVote
-    readonly property bool hideResults: root.poll.hideResults
     readonly property bool canViewVoters: root.poll.canViewVoters
-    readonly property bool canAddOption: root.poll.canAddOption
-    readonly property bool canManage: root.poll.canManage
-    readonly property bool closed: root.poll.closed
-    readonly property bool joined: root.poll.joined
-    readonly property bool anonymous: root.poll.isAnonymous
-    readonly property bool hidePreview: root.poll.isHideVotePreview
-    readonly property string settingsVi: root.loaded ? root.poll.settingsFullVi : ""
-    readonly property string settingsEn: root.loaded ? root.poll.settingsFullEn : ""
-    readonly property bool creatorIsMe: root.poll.creatorIsMe
-    readonly property int voterCount: root.poll.voterCount
-    readonly property real createdTime: root.poll.createdTime
-    readonly property string question: root.poll.question
-    readonly property string creatorName: root.poll.creatorName
-    readonly property string lockReason: root.poll.lockReason
     PollVoteDraft {
         id: draft
         poll: root.poll
@@ -58,13 +69,13 @@ Item {
         ZaloClient.polls.submitDraft(root.pollId, draft);
     }
     function requestClose(): void {
-        if (root.hasChange && root.canVote) root.openDiscardConfirm();
+        if (root.hasChange && root.poll.canVote) discardConfirmLazy.open();
         else ZaloClient.polls.closeDialog();
     }
-    readonly property string statusBadge: root.lockReason === "closed" ? I18n.t("Đã đóng", "Closed")
-        : (root.lockReason === "expired" ? I18n.t("Đã hết hạn", "Ended") : "")
+    readonly property string statusBadge: root.poll.lockReason === "closed" ? I18n.t("Đã đóng", "Closed")
+        : (root.poll.lockReason === "expired" ? I18n.t("Đã hết hạn", "Ended") : "")
     function reasonText(): string {
-        if (root.lockReason === "after_vote") return I18n.t("Không thể thay đổi bình chọn", "You can't change your vote");
+        if (root.poll.lockReason === "after_vote") return I18n.t("Không thể thay đổi bình chọn", "You can't change your vote");
         return "";
     }
 
@@ -74,416 +85,325 @@ Item {
     }
     Keys.onEscapePressed: root.requestClose()
 
-    ZModalScrim {
-        onDismissed: root.requestClose()
+    ZEmptyState {
+        visible: !root.poll.loaded
+        Layout.fillWidth: true
+        Layout.topMargin: Theme.dp(44)
+        Layout.bottomMargin: Theme.dp(44)
+        busy: true
+        subtitle: I18n.t("Đang tải bình chọn…", "Loading poll…")
     }
 
-    ZModalCard {
-        id: card
-        width: Math.min(root.width - Theme.dp(32), Theme.dp(480))
-        height: Math.min(root.height - Theme.dp(40), card.contentImplicitHeight + card.contentMargins * 2)
-        objectName: "pollVoteCard"
-        title: root.votersPage
-               ? I18n.t(root.voterCount + " người bình chọn", root.voterCount + " voters")
-               : I18n.t("Bình chọn", "Poll")
-        titleBadge: root.votersPage ? "" : root.statusBadge
-        contentMargins: 18
-        closeLayoutSize: Theme.dp(28)
-        headerDivider: true
-        headerDividerColor: ThemeManager.dividerColor
-        onCloseRequested: root.requestClose()
-        headerTrailing: [
-            ZIconButton {
-                objectName: "pollShareButton"
-                visible: root.loaded && !root.votersPage
-                Layout.preferredWidth: Theme.dp(28)
-                Layout.preferredHeight: Theme.dp(28)
-                iconName: "share"
-                iconSize: 16
-                iconColor: ThemeManager.secondaryTextColor
-                tooltip: I18n.t("Gửi vào nhóm", "Share to group")
-                onClicked: ZaloClient.polls.share(root.pollId)
+    StackLayout {
+        visible: root.poll.loaded
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        Layout.preferredHeight: !root.votersPage ? voteColumn.implicitHeight
+                                : (root.canViewVoters ? Math.max(Theme.dp(160), votersList.contentHeight) : votersHiddenText.implicitHeight)
+        currentIndex: root.votersPage ? 1 : 0
+
+        ZScrollView {
+            id: voteScroll
+            clip: true
+            contentWidth: availableWidth
+
+            ColumnLayout {
+                id: voteColumn
+                width: voteScroll.availableWidth
+                spacing: 10
+
+                ZRichText {
+                    Layout.fillWidth: true
+                    source: root.poll.question
+                    elide: Text.ElideNone
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Theme.fontTitle
+                    font.weight: Font.DemiBold
+                }
+
+                ZHint {
+                    visible: root.poll.creatorName !== ""
+                    Layout.fillWidth: true
+                    text: I18n.t("Tạo bởi ", "Created by ")
+                          + (root.poll.creatorIsMe ? I18n.t("Bạn", "you") : root.poll.creatorName)
+                          + (root.poll.createdTime > 0
+                             ? " · " + TextUtils.localDateText(root.poll.createdTime) : "")
+                    elide: Text.ElideRight
+                }
+
+                ZHint {
+                    Layout.fillWidth: true
+                    text: I18n.t(root.poll.settingsFullVi, root.poll.settingsFullEn)
+                    elide: Text.ElideRight
+                    wrapMode: Text.Wrap
+                }
+
+                ZLinkText {
+                    visible: root.poll.voterCount > 0
+                    text: I18n.t(root.poll.voterCount + " người bình chọn", root.poll.voterCount + " voters")
+                          + (root.canViewVoters ? "  ›" : "")
+                    interactive: root.canViewVoters
+                    color: root.canViewVoters ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+                    onClicked: root.showVotersPage(true)
+                }
+
+                Rectangle {
+                    id: reasonBox
+                    readonly property string message: root.reasonText().length > 0 ? root.reasonText()
+                        : (root.poll.isHideVotePreview && !root.poll.joined && root.statusBadge === ""
+                           ? I18n.t("Bạn chỉ thấy kết quả sau khi bình chọn và không thể thay đổi lựa chọn.",
+                                    "You'll see the results after voting, and you can't change your vote.")
+                           : "")
+                    visible: message.length > 0
+                    Layout.fillWidth: true
+                    implicitHeight: reasonLbl.implicitHeight + 16
+                    radius: 8
+                    color: ThemeManager.inputFillColor
+                    ZText {
+                        id: reasonLbl
+                        anchors.left: reasonBox.left
+                        anchors.right: reasonBox.right
+                        anchors.verticalCenter: reasonBox.verticalCenter
+                        anchors.margins: 10
+                        text: reasonBox.message
+                        wrapMode: Text.Wrap
+                        font.pixelSize: Theme.fontSmall
+                    }
+                }
+
+                Repeater {
+                    model: root.poll.options
+                    delegate: ZPollOptionRow {
+                        id: optRow
+                        required property PollOptionView modelData
+                        objectName: "pollDialogOption"
+                        enabled: root.poll.canVote
+                        text: optRow.modelData.content
+                        mark: !root.poll.canVote ? PollOptionItem.Tick : (root.poll.allowMultiChoices ? PollOptionItem.CheckBox : PollOptionItem.Radio)
+                        checked: root.poll.canVote ? draft.revision >= 0 && draft.isSelected(optRow.modelData.optionId) : optRow.modelData.voted
+                        showResult: !root.poll.hideResults
+                        anonymous: root.poll.isAnonymous
+                        weight: optRow.modelData.weight
+                        votes: optRow.modelData.votes
+                        percent: optRow.modelData.percent
+                        faces: optRow.modelData.preview
+                        onClicked: draft.toggle(optRow.modelData.optionId)
+                    }
+                }
+
+                Repeater {
+                    model: draft.addedTexts
+                    delegate: ZPollOptionRow {
+                        id: addedRow
+                        required property string modelData
+                        required property int index
+                        objectName: "pollDialogAdded"
+                        added: true
+                        text: addedRow.modelData + I18n.t("  (mới)", "  (new)")
+                        mark: root.poll.allowMultiChoices ? PollOptionItem.CheckBox : PollOptionItem.Radio
+                        checked: draft.revision >= 0 && draft.isAddedVoted(addedRow.index)
+                        trailingWidth: Theme.dp(40)
+                        onClicked: draft.toggleAdded(addedRow.index)
+
+                        ZIconButton {
+                            objectName: "pollDialogRemove"
+                            anchors.right: addedRow.right
+                            anchors.rightMargin: Theme.dp(6)
+                            anchors.verticalCenter: addedRow.verticalCenter
+                            width: Theme.dp(26)
+                            height: Theme.dp(26)
+                            iconName: "close"
+                            iconSize: 14
+                            iconColor: ThemeManager.secondaryTextColor
+                            tooltip: I18n.t("Bỏ phương án này", "Remove this option")
+                            onClicked: draft.removeAdded(addedRow.index)
+                        }
+                    }
+                }
+
+                RowLayout {
+                    id: addOptRow
+                    visible: root.poll.canAddOption
+                    Layout.fillWidth: true
+                    spacing: 8
+                    function submitNew(): void {
+                        InputMethodControl.commit();
+                        root.addOption(newOptionInput.text);
+                        newOptionInput.text = "";
+                    }
+                    ZTextField {
+                        id: newOptionInput
+                        Layout.fillWidth: true
+                        maximumLength: 120
+                        placeholderText: I18n.t("Thêm phương án", "Add an option")
+                        onAccepted: addOptRow.submitNew()
+                    }
+                    ZButton {
+                        variant: "secondary"
+                        text: I18n.t("Thêm", "Add")
+                        enabled: newOptionInput.length > 0
+                        onClicked: addOptRow.submitNew()
+                    }
+                }
             }
-        ]
-        headerLeading: [
-            ZIconButton {
-                visible: root.votersPage
-                Layout.preferredWidth: Theme.dp(28)
-                Layout.preferredHeight: Theme.dp(28)
-                iconName: "arrow_left"
-                iconSize: 16
-                iconColor: ThemeManager.secondaryTextColor
-                onClicked: root.showVotersPage(false)
-            },
-            ZIcon {
-                visible: !root.votersPage
-                name: "poll"
-                size: 20
-                color: Theme.zaloBlue
-            }
-        ]
+        }
 
         Item {
-            id: pollLoadingBox
-            visible: !root.loaded
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.preferredHeight: Theme.dp(140)
-            ColumnLayout {
-                anchors.centerIn: parent
-                spacing: Theme.dp(10)
-                ZBusyIndicator {
-                    Layout.alignment: Qt.AlignHCenter
-                    running: pollLoadingBox.visible
-                }
-                ZText {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: I18n.t("Đang tải bình chọn…", "Loading poll…")
-                    color: ThemeManager.secondaryTextColor
-                }
+            id: votersPagePane
+
+            ZText {
+                id: votersHiddenText
+                visible: !root.canViewVoters
+                anchors.top: votersPagePane.top
+                anchors.left: votersPagePane.left
+                anchors.right: votersPagePane.right
+                wrapMode: Text.Wrap
+                text: root.poll.isAnonymous
+                      ? I18n.t("Người tham gia không thể thấy người khác bình chọn.", "Participants can't see who voted.")
+                      : I18n.t("Bạn chỉ thấy người bình chọn sau khi đã bình chọn.", "You'll see the voters after you vote.")
+                color: ThemeManager.secondaryTextColor
             }
-        }
 
-        StackLayout {
-            visible: root.loaded
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.preferredHeight: !root.votersPage ? voteColumn.implicitHeight
-                                    : (root.canViewVoters ? Math.max(Theme.dp(160), votersList.contentHeight) : votersHiddenText.implicitHeight)
-            currentIndex: root.votersPage ? 1 : 0
-
-            ZScrollView {
-                id: voteScroll
+            ListView {
+                id: votersList
+                visible: root.canViewVoters
+                anchors.fill: parent
                 clip: true
-                contentWidth: availableWidth
+                reuseItems: true
+                cacheBuffer: 160
+                boundsBehavior: Flickable.StopAtBounds
+                ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
+                model: draft.voters
+                delegate: Loader {
+                    id: voterEntry
+                    required property string kind
+                    required property string label
+                    required property string avatar
+                    required property bool isMe
+                    required property int votes
+                    required property int percent
+                    required property real weight
+                    width: votersList.width
+                    height: voterEntry.kind === "header" ? Theme.dp(54) : (voterEntry.kind === "empty" ? Theme.dp(30) : Theme.dp(46))
+                    sourceComponent: voterEntry.kind === "header" ? voterHeader : (voterEntry.kind === "empty" ? voterEmpty : voterPerson)
 
-                ColumnLayout {
-                    id: voteColumn
-                    width: voteScroll.availableWidth
-                    spacing: 10
-
-                    ZRichText {
-                        Layout.fillWidth: true
-                        source: root.question
-                        elide: Text.ElideNone
-                        wrapMode: Text.Wrap
-                        font.pixelSize: Theme.fontTitle
-                        font.weight: Font.DemiBold
-                    }
-
-                    ZText {
-                        visible: root.creatorName !== ""
-                        Layout.fillWidth: true
-                        text: I18n.t("Tạo bởi ", "Created by ")
-                              + (root.creatorIsMe ? I18n.t("Bạn", "you") : root.creatorName)
-                              + (root.createdTime > 0
-                                 ? " · " + TextUtils.localDateText(root.createdTime) : "")
-                        elide: Text.ElideRight
-                        font.pixelSize: Theme.fontSmall
-                        color: ThemeManager.secondaryTextColor
-                    }
-
-                    ZText {
-                        Layout.fillWidth: true
-                        text: I18n.t(root.settingsVi, root.settingsEn)
-                        elide: Text.ElideRight
-                        wrapMode: Text.Wrap
-                        font.pixelSize: Theme.fontSmall
-                        color: ThemeManager.secondaryTextColor
-                    }
-
-                    ZLinkText {
-                        visible: root.voterCount > 0
-                        text: I18n.t(root.voterCount + " người bình chọn", root.voterCount + " voters")
-                              + (root.canViewVoters ? "  ›" : "")
-                        interactive: root.canViewVoters
-                        color: root.canViewVoters ? Theme.zaloBlue : ThemeManager.secondaryTextColor
-                        onClicked: root.showVotersPage(true)
-                    }
-
-                    Rectangle {
-                        id: reasonBox
-                        readonly property string message: root.reasonText().length > 0 ? root.reasonText()
-                            : (root.hidePreview && !root.joined && root.statusBadge === ""
-                               ? I18n.t("Bạn chỉ thấy kết quả sau khi bình chọn và không thể thay đổi lựa chọn.",
-                                        "You'll see the results after voting, and you can't change your vote.")
-                               : "")
-                        visible: message.length > 0
-                        Layout.fillWidth: true
-                        implicitHeight: reasonLbl.implicitHeight + 16
-                        radius: 8
-                        color: ThemeManager.inputFillColor
-                        ZText {
-                            id: reasonLbl
-                            anchors.left: reasonBox.left
-                            anchors.right: reasonBox.right
-                            anchors.verticalCenter: reasonBox.verticalCenter
-                            anchors.margins: 10
-                            text: reasonBox.message
-                            wrapMode: Text.Wrap
-                            font.pixelSize: Theme.fontSmall
-                        }
-                    }
-
-                    Repeater {
-                        model: root.poll.options
-                        delegate: ZPollOptionRow {
-                            id: optRow
-                            required property PollOptionView modelData
-                            objectName: "pollDialogOption"
-                            enabled: root.canVote
-                            text: optRow.modelData.content
-                            mark: !root.canVote ? PollOptionItem.Tick : (root.multi ? PollOptionItem.CheckBox : PollOptionItem.Radio)
-                            checked: root.canVote ? draft.revision >= 0 && draft.isSelected(optRow.modelData.optionId) : optRow.modelData.voted
-                            showResult: !root.hideResults
-                            anonymous: root.anonymous
-                            weight: optRow.modelData.weight
-                            votes: optRow.modelData.votes
-                            percent: optRow.modelData.percent
-                            faces: optRow.modelData.preview
-                            onClicked: draft.toggle(optRow.modelData.optionId)
-                        }
-                    }
-
-                    Repeater {
-                        model: draft.addedTexts
-                        delegate: ZPollOptionRow {
-                            id: addedRow
-                            required property string modelData
-                            required property int index
-                            objectName: "pollDialogAdded"
-                            added: true
-                            text: addedRow.modelData + I18n.t("  (mới)", "  (new)")
-                            mark: root.multi ? PollOptionItem.CheckBox : PollOptionItem.Radio
-                            checked: draft.revision >= 0 && draft.isAddedVoted(addedRow.index)
-                            trailingWidth: Theme.dp(40)
-                            onClicked: draft.toggleAdded(addedRow.index)
-
-                            ZIconButton {
-                                objectName: "pollDialogRemove"
-                                anchors.right: addedRow.right
-                                anchors.rightMargin: Theme.dp(6)
-                                anchors.verticalCenter: addedRow.verticalCenter
-                                width: Theme.dp(26)
-                                height: Theme.dp(26)
-                                iconName: "close"
-                                iconSize: 14
-                                iconColor: ThemeManager.secondaryTextColor
-                                tooltip: I18n.t("Bỏ phương án này", "Remove this option")
-                                onClicked: draft.removeAdded(addedRow.index)
-                            }
-                        }
-                    }
-
-                    RowLayout {
-                        id: addOptRow
-                        visible: root.canAddOption
-                        Layout.fillWidth: true
-                        spacing: 8
-                        function submitNew(): void {
-                            InputMethodControl.commit();
-                            root.addOption(newOptionInput.text);
-                            newOptionInput.text = "";
-                        }
-                        ZTextField {
-                            id: newOptionInput
-                            Layout.fillWidth: true
-                            maximumLength: 120
-                            placeholderText: I18n.t("Thêm phương án", "Add an option")
-                            onAccepted: addOptRow.submitNew()
-                        }
-                        ZButton {
-                            variant: "secondary"
-                            text: I18n.t("Thêm", "Add")
-                            enabled: newOptionInput.length > 0
-                            onClicked: addOptRow.submitNew()
-                        }
-                    }
-                }
-            }
-
-            Item {
-                id: votersPagePane
-
-                ZText {
-                    id: votersHiddenText
-                    visible: !root.canViewVoters
-                    anchors.top: votersPagePane.top
-                    anchors.left: votersPagePane.left
-                    anchors.right: votersPagePane.right
-                    wrapMode: Text.Wrap
-                    text: root.anonymous
-                          ? I18n.t("Người tham gia không thể thấy người khác bình chọn.", "Participants can't see who voted.")
-                          : I18n.t("Bạn chỉ thấy người bình chọn sau khi đã bình chọn.", "You'll see the voters after you vote.")
-                    color: ThemeManager.secondaryTextColor
-                }
-
-                ListView {
-                    id: votersList
-                    visible: root.canViewVoters
-                    anchors.fill: parent
-                    clip: true
-                    reuseItems: true
-                    cacheBuffer: 160
-                    boundsBehavior: Flickable.StopAtBounds
-                    ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
-                    model: draft.voters
-                    delegate: Loader {
-                        id: voterEntry
-                        required property string kind
-                        required property string label
-                        required property string avatar
-                        required property bool isMe
-                        required property int votes
-                        required property int percent
-                        required property real weight
-                        width: votersList.width
-                        height: voterEntry.kind === "header" ? Theme.dp(54) : (voterEntry.kind === "empty" ? Theme.dp(30) : Theme.dp(46))
-                        sourceComponent: voterEntry.kind === "header" ? voterHeader : (voterEntry.kind === "empty" ? voterEmpty : voterPerson)
-
-                        Component {
-                            id: voterHeader
-                            Item {
-                                id: headerBox
-                                RowLayout {
-                                    anchors.left: headerBox.left
-                                    anchors.right: headerBox.right
-                                    anchors.top: headerBox.top
-                                    anchors.topMargin: voterEntry.height - Theme.dp(6) - Theme.dp(44)
-                                    spacing: Theme.dp(8)
-                                    ZText {
-                                        Layout.fillWidth: true
-                                        text: voterEntry.label
-                                        elide: Text.ElideRight
-                                        font.weight: Font.DemiBold
-                                    }
-                                    Rectangle {
-                                        id: votesPill
-                                        Layout.preferredHeight: Theme.dp(20)
-                                        Layout.preferredWidth: pillText.implicitWidth + Theme.dp(16)
-                                        radius: Theme.dp(10)
-                                        color: Theme.zaloBlueLight
-                                        ZText {
-                                            id: pillText
-                                            anchors.centerIn: votesPill
-                                            text: voterEntry.votes + " · " + voterEntry.percent + "%"
-                                            font.pixelSize: Theme.fontSmall
-                                            font.weight: Font.DemiBold
-                                            color: Theme.zaloBlueTonalText
-                                        }
-                                    }
+                    Component {
+                        id: voterHeader
+                        Item {
+                            id: headerBox
+                            RowLayout {
+                                anchors.left: headerBox.left
+                                anchors.right: headerBox.right
+                                anchors.top: headerBox.top
+                                anchors.topMargin: voterEntry.height - Theme.dp(6) - Theme.dp(44)
+                                spacing: Theme.dp(8)
+                                ZText {
+                                    Layout.fillWidth: true
+                                    text: voterEntry.label
+                                    elide: Text.ElideRight
+                                    font.weight: Font.DemiBold
                                 }
+                                ZPill {
+                                    text: voterEntry.votes + " · " + voterEntry.percent + "%"
+                                    textSize: Theme.fontSmall
+                                }
+                            }
+                            Rectangle {
+                                id: voterBar
+                                anchors.left: headerBox.left
+                                anchors.right: headerBox.right
+                                anchors.bottom: headerBox.bottom
+                                anchors.bottomMargin: Theme.dp(6)
+                                height: Theme.dp(4)
+                                radius: Theme.dp(2)
+                                color: ThemeManager.inputFillColor
                                 Rectangle {
-                                    id: voterBar
-                                    anchors.left: headerBox.left
-                                    anchors.right: headerBox.right
-                                    anchors.bottom: headerBox.bottom
-                                    anchors.bottomMargin: Theme.dp(6)
-                                    height: Theme.dp(4)
+                                    width: voterBar.width * voterEntry.weight
+                                    height: voterBar.height
                                     radius: Theme.dp(2)
-                                    color: ThemeManager.inputFillColor
-                                    Rectangle {
-                                        width: voterBar.width * voterEntry.weight
-                                        height: voterBar.height
-                                        radius: Theme.dp(2)
-                                        color: Theme.zaloBlue
-                                    }
+                                    color: Theme.zaloBlue
                                 }
                             }
                         }
+                    }
 
-                        Component {
-                            id: voterEmpty
-                            ZText {
-                                leftPadding: Theme.dp(42)
-                                verticalAlignment: Text.AlignVCenter
-                                text: voterEntry.label
-                                elide: Text.ElideRight
-                                font.pixelSize: Theme.fontSmall
-                                color: ThemeManager.secondaryTextColor
-                            }
+                    Component {
+                        id: voterEmpty
+                        ZHint {
+                            leftPadding: Theme.dp(42)
+                            verticalAlignment: Text.AlignVCenter
+                            text: voterEntry.label
+                            elide: Text.ElideRight
                         }
+                    }
 
-                        Component {
-                            id: voterPerson
-                            PersonRowItem {
-                                id: personRow
-                                passive: true
-                                itemSpacing: Theme.dp(10)
-                                avatarUrl: voterEntry.avatar
-                                personName: voterEntry.label
-                                title: voterEntry.label + (voterEntry.isMe ? I18n.t(" (Bạn)", " (You)") : "")
+                    Component {
+                        id: voterPerson
+                        PersonRowItem {
+                            id: personRow
+                            passive: true
+                            itemSpacing: Theme.dp(10)
+                            avatarUrl: voterEntry.avatar
+                            personName: voterEntry.label
+                            title: voterEntry.label + (voterEntry.isMe ? I18n.t(" (Bạn)", " (You)") : "")
 
-                                Accessible.role: Accessible.ListItem
-                                Accessible.name: personRow.title
-                            }
+                            Accessible.role: Accessible.ListItem
+                            Accessible.name: personRow.title
                         }
                     }
                 }
             }
         }
+    }
 
-        Flow {
-            id: pollActions
-            objectName: "pollActions"
-            readonly property bool showLock: root.canManage && !root.closed
-            readonly property real naturalWidth: (pollActions.showLock ? pollLockButton.implicitWidth : 0)
-                + (root.canVote ? pollSubmitButton.implicitWidth : 0)
-                + (pollActions.showLock && root.canVote ? pollActions.spacing : 0)
-            visible: root.loaded && !root.votersPage && (pollActions.showLock || root.canVote)
-            Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: Math.min(card.width - card.contentMargins * 2, Math.ceil(pollActions.naturalWidth))
-            spacing: Theme.dp(8)
+    Flow {
+        id: pollActions
+        objectName: "pollActions"
+        readonly property bool showLock: root.poll.canManage && !root.poll.closed
+        readonly property real naturalWidth: (pollActions.showLock ? pollLockButton.implicitWidth : 0)
+            + (root.poll.canVote ? pollSubmitButton.implicitWidth : 0)
+            + (pollActions.showLock && root.poll.canVote ? pollActions.spacing : 0)
+        visible: root.poll.loaded && !root.votersPage && (pollActions.showLock || root.poll.canVote)
+        Layout.alignment: Qt.AlignHCenter
+        Layout.preferredWidth: Math.min(root.contentWidth, Math.ceil(pollActions.naturalWidth))
+        spacing: Theme.dp(8)
 
-            ZButton {
-                id: pollLockButton
-                visible: pollActions.showLock
-                variant: "secondary"
-                iconName: "lock"
-                text: I18n.t("Khóa bình chọn", "Close poll")
-                onClicked: root.openLockConfirm()
-            }
-            ZButton {
-                id: pollSubmitButton
-                objectName: "pollSubmitButton"
-                visible: root.canVote
-                variant: "primary"
-                iconName: "check"
-                text: I18n.t("Bình chọn", "Vote")
-                enabled: root.hasChange
-                onClicked: root.submit()
-            }
+        ZButton {
+            id: pollLockButton
+            visible: pollActions.showLock
+            variant: "secondary"
+            iconName: "lock"
+            text: I18n.t("Khóa bình chọn", "Close poll")
+            onClicked: lockConfirmLazy.open()
+        }
+        ZButton {
+            id: pollSubmitButton
+            objectName: "pollSubmitButton"
+            visible: root.poll.canVote
+            variant: "primary"
+            iconName: "check"
+            text: I18n.t("Bình chọn", "Vote")
+            enabled: root.hasChange
+            onClicked: root.submit()
         }
     }
 
-    function openLockConfirm(): void {
-        lockConfirmLazy.open();
-    }
-    function openDiscardConfirm(): void {
-        discardConfirmLazy.open();
-    }
-    LazyPopup {
+    ZLazyConfirm {
         id: lockConfirmLazy
-        destroyOnClose: true
-        ZConfirmDialog {
-            title: I18n.t("Khóa bình chọn?", "Close this poll?")
-            message: I18n.t("Sau khi khóa, mọi người sẽ không thể bình chọn nữa.", "Once closed, nobody can vote anymore.")
-            okText: I18n.t("Khóa bình chọn", "Close poll")
-            danger: true
-            onAccepted: ZaloClient.polls.lock(root.pollId)
-        }
+        title: I18n.t("Khóa bình chọn?", "Close this poll?")
+        message: I18n.t("Sau khi khóa, mọi người sẽ không thể bình chọn nữa.", "Once closed, nobody can vote anymore.")
+        okText: I18n.t("Khóa bình chọn", "Close poll")
+        danger: true
+        onAccepted: ZaloClient.polls.lock(root.pollId)
     }
-    LazyPopup {
+    ZLazyConfirm {
         id: discardConfirmLazy
-        destroyOnClose: true
-        ZConfirmDialog {
-            title: I18n.t("Thoát bình chọn?", "Leave the poll?")
-            message: I18n.t("Bạn chưa lưu bình chọn của mình. Thoát bình chọn?", "Your vote isn't saved yet. Leave anyway?")
-            okText: I18n.t("Thoát", "Leave")
-            onAccepted: {
-                draft.markClean();
-                ZaloClient.polls.closeDialog();
-            }
+        title: I18n.t("Thoát bình chọn?", "Leave the poll?")
+        message: I18n.t("Bạn chưa lưu bình chọn của mình. Thoát bình chọn?", "Your vote isn't saved yet. Leave anyway?")
+        okText: I18n.t("Thoát", "Leave")
+        onAccepted: {
+            draft.markClean();
+            ZaloClient.polls.closeDialog();
         }
     }
 }

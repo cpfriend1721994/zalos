@@ -15,7 +15,6 @@ Rectangle {
     Timer {
         id: loginNoticeTimer
         interval: 3000
-        repeat: false
         onTriggered: {
             root.loginNoticeVisible = false;
             ZaloClient.clearLoginError();
@@ -46,6 +45,21 @@ Rectangle {
             } else if (!ZaloClient.hasLoginError) {
                 root.loginNoticeVisible = false;
             }
+        }
+    }
+
+    component LanguageLink: ZText {
+        id: languageLink
+        required property string code
+        readonly property bool current: I18n.currentLanguage === languageLink.code
+        font.pixelSize: Theme.fontSmall
+        font.weight: languageLink.current ? Font.DemiBold : Font.Normal
+        color: languageLink.current ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: { ZaloClient.setAppLanguage(languageLink.code); I18n.setLanguage(languageLink.code); }
         }
     }
 
@@ -105,31 +119,8 @@ Rectangle {
                     RowLayout {
                         spacing: 12
 
-                        ZText {
-                            text: "Tiếng Việt"
-                            font.pixelSize: Theme.fontSmall
-                            font.weight: (I18n.currentLanguage === "vi") ? Font.DemiBold : Font.Normal
-                            color: I18n.currentLanguage === "vi" ? Theme.zaloBlue : ThemeManager.secondaryTextColor
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: { ZaloClient.setAppLanguage("vi"); I18n.setLanguage("vi"); }
-                            }
-                        }
-
-                        ZText {
-                            text: "English"
-                            font.pixelSize: Theme.fontSmall
-                            font.weight: (I18n.currentLanguage === "en") ? Font.DemiBold : Font.Normal
-                            color: I18n.currentLanguage === "en" ? Theme.zaloBlue : ThemeManager.secondaryTextColor
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: { ZaloClient.setAppLanguage("en"); I18n.setLanguage("en"); }
-                            }
-                        }
+                        LanguageLink { code: "vi"; text: "Tiếng Việt" }
+                        LanguageLink { code: "en"; text: "English" }
                     }
                 }
 
@@ -145,288 +136,267 @@ Rectangle {
                         anchors.left: loginCard.left
                         anchors.right: loginCard.right
                         anchors.margins: 20
-                        spacing: 16
+                        spacing: 12
+
+                        ZText {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
+                            text: I18n.t("Đăng nhập qua mã QR", "Sign in with QR code")
+                            font.weight: Font.DemiBold
+                            font.pixelSize: Theme.fontSubtitle
+                        }
 
                         ColumnLayout {
+                            visible: ZaloClient.qrLogin.step === 0
                             Layout.fillWidth: true
-                            spacing: 16
+                            spacing: 10
 
-                            ColumnLayout {
-                                id: qrColumn
-                                Layout.fillWidth: true
-                                Layout.alignment: Qt.AlignTop
-                                spacing: 12
-
-                                ZText {
-                                    Layout.fillWidth: true
-                                    Layout.minimumWidth: 0
-                                    horizontalAlignment: Text.AlignHCenter
-                                    wrapMode: Text.WordWrap
-                                    text: I18n.t("Đăng nhập qua mã QR", "Sign in with QR code")
-                                    font.weight: Font.DemiBold
-                                    font.pixelSize: Theme.fontSubtitle
-                                }
+                            Rectangle {
+                                Layout.alignment: Qt.AlignHCenter
+                                Layout.preferredWidth: root.qrSide + Theme.dp(20)
+                                id: qrCardFrame
+                                Layout.preferredHeight: qrCardColumn.implicitHeight + Theme.dp(20)
+                                radius: 12
+                                color: "#FFFFFF"
+                                border.color: ThemeManager.borderColor
+                                border.width: 1
 
                                 ColumnLayout {
-                                    visible: ZaloClient.qrLogin.step === 0
-                                    Layout.fillWidth: true
-                                    spacing: 10
+                                    id: qrCardColumn
+                                    anchors.top: qrCardFrame.top
+                                    anchors.left: qrCardFrame.left
+                                    anchors.right: qrCardFrame.right
+                                    anchors.margins: Theme.dp(10)
+                                    spacing: 6
 
-                                    Rectangle {
+                                    Item {
                                         Layout.alignment: Qt.AlignHCenter
-                                        Layout.preferredWidth: root.qrSide + Theme.dp(20)
-                                        id: qrCardFrame
-                                        Layout.preferredHeight: qrCardColumn.implicitHeight + Theme.dp(20)
-                                        radius: 12
-                                        color: "#FFFFFF"
-                                        border.color: ThemeManager.borderColor
-                                        border.width: 1
+                                        Layout.preferredWidth: root.qrSide
+                                        Layout.preferredHeight: root.qrSide
 
-                                        ColumnLayout {
-                                            id: qrCardColumn
-                                            anchors.top: qrCardFrame.top
-                                            anchors.left: qrCardFrame.left
-                                            anchors.right: qrCardFrame.right
-                                            anchors.margins: Theme.dp(10)
-                                            spacing: 6
+                                        Image {
+                                            id: qrServerImage
+                                            anchors.fill: parent
+                                            visible: ZaloClient.qrLogin.imageUrl !== "" && status === Image.Ready
+                                            source: ZaloClient.qrLogin.imageUrl
+                                            fillMode: Image.PreserveAspectFit
+                                            asynchronous: true
+                                            sourceSize.width: 640
+                                            sourceSize.height: 640
+                                            smooth: true
+                                            antialiasing: true
+                                        }
 
-                                            Item {
-                                                Layout.alignment: Qt.AlignHCenter
-                                                Layout.preferredWidth: root.qrSide
-                                                Layout.preferredHeight: root.qrSide
+                                        Image {
+                                            anchors.fill: parent
+                                            visible: !qrServerImage.visible
+                                            source: ZaloClient.qrLogin.renderedUrl
+                                            asynchronous: true
+                                            smooth: false
+                                            fillMode: Image.PreserveAspectFit
+                                        }
 
-                                                Image {
-                                                    id: qrServerImage
-                                                    anchors.fill: parent
-                                                    visible: ZaloClient.qrLogin.imageUrl !== "" && status === Image.Ready
-                                                    source: ZaloClient.qrLogin.imageUrl
-                                                    fillMode: Image.PreserveAspectFit
-                                                    asynchronous: true
-                                                    sourceSize.width: 640
-                                                    sourceSize.height: 640
-                                                    smooth: true
-                                                    antialiasing: true
+                                        Rectangle {
+                                            id: qrShimmer
+                                            objectName: "qrLoadingShimmer"
+                                            anchors.fill: parent
+                                            anchors.margins: 8
+                                            radius: 10
+                                            color: ThemeManager.inputFillColor
+                                            clip: true
+                                            visible: !qrServerImage.visible && ZaloClient.qrLogin.size <= 0 && ZaloClient.qrLogin.secondsRemaining > 0
+
+                                            Rectangle {
+                                                id: qrShimmerBand
+                                                width: qrShimmer.width * 0.55
+                                                height: qrShimmer.height
+                                                x: -width
+                                                gradient: Gradient {
+                                                    orientation: Gradient.Horizontal
+                                                    GradientStop { position: 0.0; color: "#00FFFFFF" }
+                                                    GradientStop { position: 0.5; color: "#CCFFFFFF" }
+                                                    GradientStop { position: 1.0; color: "#00FFFFFF" }
                                                 }
 
-                                                Image {
-                                                    id: qrImage
-                                                    anchors.fill: parent
-                                                    visible: !qrServerImage.visible
-                                                    source: ZaloClient.qrLogin.renderedUrl
-                                                    asynchronous: true
-                                                    smooth: false
-                                                    fillMode: Image.PreserveAspectFit
+                                                NumberAnimation on x {
+                                                    from: -qrShimmerBand.width
+                                                    to: qrShimmer.width
+                                                    duration: 1400
+                                                    loops: Animation.Infinite
+                                                    running: qrShimmer.visible && root.visible && UiWindow.showing
+                                                }
+                                            }
+
+                                            ZHint {
+                                                anchors.horizontalCenter: qrShimmer.horizontalCenter
+                                                anchors.bottom: qrShimmer.bottom
+                                                anchors.bottomMargin: 12
+                                                width: qrShimmer.width - 24
+                                                horizontalAlignment: Text.AlignHCenter
+                                                wrapMode: Text.WordWrap
+                                                text: I18n.t("Đang tải mã QR…", "Loading QR code…")
+                                            }
+                                        }
+
+                                        MouseArea {
+                                            id: qrHoverArea
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            acceptedButtons: Qt.NoButton
+                                            ZLazyTip {
+                                                host: qrHoverArea
+                                                shown: qrHoverArea.containsMouse && ZaloClient.qrLogin.secondsRemaining > 0
+                                                text: I18n.t("Mở Zalo trên điện thoại và quét mã này", "Open Zalo on your phone and scan this code")
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            id: qrExpiredOverlay
+                                            anchors.fill: parent
+                                            visible: ZaloClient.qrLogin.secondsRemaining <= 0
+                                            color: "#E5FFFFFF"
+                                            radius: 8
+
+                                            ColumnLayout {
+                                                anchors.centerIn: parent
+                                                width: qrExpiredOverlay.width - 24
+                                                spacing: 8
+
+                                                Text {
+                                                    font.family: Theme.fontFamily
+                                                    Layout.alignment: Qt.AlignHCenter
+                                                    text: "⌛"
+                                                    font.pixelSize: Theme.fontDisplay
+                                                }
+
+                                                ZText {
+                                                    Layout.fillWidth: true
+                                                    horizontalAlignment: Text.AlignHCenter
+                                                    wrapMode: Text.WordWrap
+                                                    text: I18n.t("Mã QR đã hết hạn", "QR code expired")
+                                                    font.pixelSize: Theme.fontSmall
+                                                    font.weight: Font.DemiBold
+                                                    color: Theme.badgeRed
                                                 }
 
                                                 Rectangle {
-                                                    id: qrShimmer
-                                                    objectName: "qrLoadingShimmer"
-                                                    anchors.fill: parent
-                                                    anchors.margins: 8
-                                                    radius: 10
-                                                    color: ThemeManager.inputFillColor
-                                                    clip: true
-                                                    visible: !qrServerImage.visible && ZaloClient.qrLogin.size <= 0 && ZaloClient.qrLogin.secondsRemaining > 0
-
-                                                    Rectangle {
-                                                        id: qrShimmerBand
-                                                        width: qrShimmer.width * 0.55
-                                                        height: qrShimmer.height
-                                                        x: -width
-                                                        gradient: Gradient {
-                                                            orientation: Gradient.Horizontal
-                                                            GradientStop { position: 0.0; color: "#00FFFFFF" }
-                                                            GradientStop { position: 0.5; color: "#CCFFFFFF" }
-                                                            GradientStop { position: 1.0; color: "#00FFFFFF" }
-                                                        }
-
-                                                        NumberAnimation on x {
-                                                            from: -qrShimmerBand.width
-                                                            to: qrShimmer.width
-                                                            duration: 1400
-                                                            loops: Animation.Infinite
-                                                            running: qrShimmer.visible && root.visible && UiWindow.showing
-                                                        }
-                                                    }
+                                                    Layout.alignment: Qt.AlignHCenter
+                                                    Layout.preferredWidth: refreshLabel.implicitWidth + 28
+                                                    Layout.preferredHeight: 30
+                                                    radius: 6
+                                                    color: refreshMouse.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlue
 
                                                     ZText {
-                                                        anchors.horizontalCenter: qrShimmer.horizontalCenter
-                                                        anchors.bottom: qrShimmer.bottom
-                                                        anchors.bottomMargin: 12
-                                                        width: qrShimmer.width - 24
-                                                        horizontalAlignment: Text.AlignHCenter
-                                                        wrapMode: Text.WordWrap
-                                                        text: I18n.t("Đang tải mã QR…", "Loading QR code…")
-                                                        font.pixelSize: Theme.fontSmall
-                                                        color: ThemeManager.secondaryTextColor
-                                                    }
-                                                }
-
-                                                MouseArea {
-                                                    id: qrHoverArea
-                                                    anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    acceptedButtons: Qt.NoButton
-                                                    ZLazyTip {
-                                                        host: qrHoverArea
-                                                        shown: qrHoverArea.containsMouse && ZaloClient.qrLogin.secondsRemaining > 0
-                                                        text: I18n.t("Mở Zalo trên điện thoại và quét mã này", "Open Zalo on your phone and scan this code")
-                                                    }
-                                                }
-
-                                                Rectangle {
-                                                    id: qrExpiredOverlay
-                                                    anchors.fill: parent
-                                                    visible: ZaloClient.qrLogin.secondsRemaining <= 0
-                                                    color: "#E5FFFFFF"
-                                                    radius: 8
-
-                                                    ColumnLayout {
+                                                        id: refreshLabel
                                                         anchors.centerIn: parent
-                                                        width: qrExpiredOverlay.width - 24
-                                                        spacing: 8
+                                                        text: I18n.t("Lấy mã mới", "Get new code")
+                                                        color: Theme.textOnColor
+                                                        font.pixelSize: Theme.fontCaption
+                                                        font.weight: Font.DemiBold
+                                                    }
 
-                                                        Text {
-                                                            font.family: Theme.fontFamily
-                                                            Layout.alignment: Qt.AlignHCenter
-                                                            text: "⌛"
-                                                            font.pixelSize: Theme.fontDisplay
-                                                        }
-
-                                                        ZText {
-                                                            Layout.fillWidth: true
-                                                            horizontalAlignment: Text.AlignHCenter
-                                                            wrapMode: Text.WordWrap
-                                                            text: I18n.t("Mã QR đã hết hạn", "QR code expired")
-                                                            font.pixelSize: Theme.fontSmall
-                                                            font.weight: Font.DemiBold
-                                                            color: Theme.badgeRed
-                                                        }
-
-                                                        Rectangle {
-                                                            Layout.alignment: Qt.AlignHCenter
-                                                            Layout.preferredWidth: refreshLabel.implicitWidth + 28
-                                                            Layout.preferredHeight: 30
-                                                            radius: 6
-                                                            color: refreshMouse.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlue
-
-                                                            ZText {
-                                                                id: refreshLabel
-                                                                anchors.centerIn: parent
-                                                                text: I18n.t("Lấy mã mới", "Get new code")
-                                                                color: Theme.textOnColor
-                                                                font.pixelSize: Theme.fontCaption
-                                                                font.weight: Font.DemiBold
-                                                            }
-
-                                                            MouseArea {
-                                                                id: refreshMouse
-                                                                anchors.fill: parent
-                                                                hoverEnabled: true
-                                                                cursorShape: Qt.PointingHandCursor
-                                                                onClicked: ZaloClient.qrLogin.refresh()
-                                                            }
-                                                        }
+                                                    MouseArea {
+                                                        id: refreshMouse
+                                                        anchors.fill: parent
+                                                        hoverEnabled: true
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onClicked: ZaloClient.qrLogin.refresh()
                                                     }
                                                 }
                                             }
                                         }
+                                    }
+                                }
+                            }
+
+                            ZText {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.WordWrap
+                                text: ZaloClient.qrLogin.secondsRemaining > 0
+                                      ? I18n.t("Mã có hiệu lực trong ", "Code valid for ") + ZaloClient.qrLogin.secondsRemaining + I18n.t(" giây", " s")
+                                      : I18n.t("Mã đã hết hạn, vui lòng bấm \"Lấy mã mới\"", "The code has expired. Please click \"Get new code\"")
+                                font.pixelSize: Theme.fontCaption
+                                font.weight: (ZaloClient.qrLogin.secondsRemaining <= 0) ? Font.DemiBold : Font.Normal
+                                color: ZaloClient.qrLogin.secondsRemaining > 0 ? ThemeManager.secondaryTextColor : Theme.badgeRed
+                            }
+                        }
+
+                        ColumnLayout {
+                            visible: ZaloClient.qrLogin.step === 1
+                            Layout.fillWidth: true
+                            spacing: 12
+
+                            Rectangle {
+                                Layout.alignment: Qt.AlignHCenter
+                                Layout.preferredWidth: root.qrSide + Theme.dp(20)
+                                id: scannedCard
+                                Layout.preferredHeight: scannedColumn.implicitHeight + 36
+                                radius: 12
+                                color: ThemeManager.surfaceColor
+                                border.color: Theme.zaloBlue
+                                border.width: 1
+
+                                ColumnLayout {
+                                    id: scannedColumn
+                                    anchors.centerIn: parent
+                                    width: scannedCard.width - 28
+                                    spacing: 10
+
+                                    ZAvatar {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        size: 64
+                                        avatarUrl: ZaloClient.qrLogin.scannedUserAvatar
+                                        name: ZaloClient.qrLogin.scannedUserName
                                     }
 
                                     ZText {
                                         Layout.fillWidth: true
+                                        visible: ZaloClient.qrLogin.scannedUserName !== ""
                                         horizontalAlignment: Text.AlignHCenter
-                                        wrapMode: Text.WordWrap
-                                        text: ZaloClient.qrLogin.secondsRemaining > 0
-                                              ? I18n.t("Mã có hiệu lực trong ", "Code valid for ") + ZaloClient.qrLogin.secondsRemaining + I18n.t(" giây", " s")
-                                              : I18n.t("Mã đã hết hạn, vui lòng bấm \"Lấy mã mới\"", "The code has expired. Please click \"Get new code\"")
-                                        font.pixelSize: Theme.fontCaption
-                                        font.weight: (ZaloClient.qrLogin.secondsRemaining <= 0) ? Font.DemiBold : Font.Normal
-                                        color: ZaloClient.qrLogin.secondsRemaining > 0 ? ThemeManager.secondaryTextColor : Theme.badgeRed
-                                    }
-                                }
-
-                                ColumnLayout {
-                                    visible: ZaloClient.qrLogin.step === 1
-                                    Layout.fillWidth: true
-                                    spacing: 12
-
-                                    Rectangle {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        Layout.preferredWidth: root.qrSide + Theme.dp(20)
-                                        id: scannedCard
-                                        Layout.preferredHeight: scannedColumn.implicitHeight + 36
-                                        radius: 12
-                                        color: ThemeManager.surfaceColor
-                                        border.color: Theme.zaloBlue
-                                        border.width: 1
-
-                                        ColumnLayout {
-                                            id: scannedColumn
-                                            anchors.centerIn: parent
-                                            width: scannedCard.width - 28
-                                            spacing: 10
-
-                                            ZAvatar {
-                                                Layout.alignment: Qt.AlignHCenter
-                                                size: 64
-                                                avatarUrl: ZaloClient.qrLogin.scannedUserAvatar
-                                                name: ZaloClient.qrLogin.scannedUserName
-                                            }
-
-                                            ZText {
-                                                Layout.fillWidth: true
-                                                visible: ZaloClient.qrLogin.scannedUserName !== ""
-                                                horizontalAlignment: Text.AlignHCenter
-                                                elide: Text.ElideRight
-                                                text: ZaloClient.qrLogin.scannedUserName
-                                                font.pixelSize: Theme.fontBodyLarge
-                                                font.weight: Font.DemiBold
-                                            }
-
-                                            ZText {
-                                                Layout.fillWidth: true
-                                                horizontalAlignment: Text.AlignHCenter
-                                                wrapMode: Text.WordWrap
-                                                text: I18n.t("Xác nhận đăng nhập trên điện thoại của bạn", "Confirm the login on your phone")
-                                                font.pixelSize: Theme.fontSmall
-                                                color: ThemeManager.secondaryTextColor
-                                            }
-                                        }
-                                    }
-
-                                    ZLinkText {
-                                        Layout.fillWidth: true
-                                        horizontalAlignment: Text.AlignHCenter
+                                        elide: Text.ElideRight
+                                        text: ZaloClient.qrLogin.scannedUserName
+                                        font.pixelSize: Theme.fontBodyLarge
                                         font.weight: Font.DemiBold
-                                        color: Theme.zaloBlue
-                                        text: I18n.t("Quay lại", "Go back")
-                                        onClicked: ZaloClient.qrLogin.cancelScan()
                                     }
-                                }
 
-                                ZButton {
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 40
-                                    variant: "tonal"
-                                    text: I18n.t("Đăng nhập bằng phiên trình duyệt", "Sign in with browser session")
-                                    onClicked: {
-                                        ZaloClient.clearLoginError();
-                                        ZaloClient.syncFromBrowserSession();
+                                    ZNote {
+                                        horizontalAlignment: Text.AlignHCenter
+                                        text: I18n.t("Xác nhận đăng nhập trên điện thoại của bạn", "Confirm the login on your phone")
                                     }
                                 }
+                            }
+
+                            ZLinkText {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                font.weight: Font.DemiBold
+                                color: Theme.zaloBlue
+                                text: I18n.t("Quay lại", "Go back")
+                                onClicked: ZaloClient.qrLogin.cancelScan()
+                            }
+                        }
+
+                        ZButton {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 40
+                            variant: "tonal"
+                            text: I18n.t("Đăng nhập bằng phiên trình duyệt", "Sign in with browser session")
+                            onClicked: {
+                                ZaloClient.clearLoginError();
+                                ZaloClient.syncFromBrowserSession();
                             }
                         }
                     }
                 }
 
-                ZText {
+                ZCaption {
                     objectName: "loginVersion"
                     Layout.alignment: Qt.AlignHCenter
                     Layout.topMargin: 4
                     text: "Zalos v" + ZaloClient.appVersion
-                    font.pixelSize: Theme.fontCaption
-                    color: ThemeManager.secondaryTextColor
                 }
             }
         }

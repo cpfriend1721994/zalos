@@ -6,6 +6,7 @@ import Zalos
 RowLayout {
     id: loadingRow
     property alias text: label.text
+    property alias textSize: label.font.pixelSize
 
     Layout.fillWidth: true
     spacing: Theme.dp(8)
@@ -16,11 +17,7 @@ RowLayout {
         running: loadingRow.visible
     }
 
-    ZText {
+    ZNote {
         id: label
-        Layout.fillWidth: true
-        wrapMode: Text.WordWrap
-        font.pixelSize: Theme.fontSmall
-        color: ThemeManager.secondaryTextColor
     }
 }

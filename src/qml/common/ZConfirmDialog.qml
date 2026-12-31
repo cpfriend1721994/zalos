@@ -56,13 +56,11 @@ ZPopup {
             root.accept();
         }
 
-        ZText {
+        ZTitle {
             Layout.fillWidth: true
             visible: root.title !== ""
             text: root.title
             wrapMode: Text.Wrap
-            font.pixelSize: Theme.fontTitle
-            font.weight: Font.DemiBold
         }
 
         ColumnLayout {

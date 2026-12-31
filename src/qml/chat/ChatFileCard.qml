@@ -88,7 +88,7 @@ Item {
                 font.pixelSize: Theme.fontBodyLarge
                 font.weight: Font.DemiBold
             }
-            ZText {
+            ZHint {
                 Layout.fillWidth: true
                 text: fileCard.uploading
                       ? I18n.t("Đang gửi %1%", "Sending %1%").arg(Math.round(fileCard.transferred * 100))
@@ -96,8 +96,6 @@ Item {
                       ? I18n.t("Đang tải %1%", "Downloading %1%").arg(Math.round(fileCard.fileState.progress * 100))
                       : (fileCard.hasLocalPath ? TextUtils.fileSize(fileCardBox.fileSize, I18n.currentLanguage === "en") + I18n.t(" · Đã tải", " · Downloaded")
                                                : TextUtils.fileSize(fileCardBox.fileSize, I18n.currentLanguage === "en"))
-                font.pixelSize: Theme.fontSmall
-                color: ThemeManager.secondaryTextColor
             }
             Rectangle {
                 id: fileProgressTrack

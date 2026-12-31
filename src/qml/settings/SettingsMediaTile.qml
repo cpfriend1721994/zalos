@@ -52,13 +52,11 @@ Rectangle {
             color: mediaTile.checked ? Theme.zaloBlueTonalText : ThemeManager.textColor
         }
 
-        ZText {
+        ZCaption {
             width: tileColumn.width
             horizontalAlignment: Text.AlignHCenter
             text: mediaTile.caption
             elide: Text.ElideRight
-            font.pixelSize: Theme.fontCaption
-            color: ThemeManager.secondaryTextColor
         }
     }
 
@@ -70,24 +68,16 @@ Rectangle {
         border.color: mediaTile.checked || mediaTile.activeFocus || tileMouse.containsMouse ? Theme.zaloBlue : ThemeManager.borderColor
     }
 
-    Rectangle {
-        id: checkBadge
+    ZIconBadge {
         x: mediaTile.width - width - Theme.dp(6)
         y: Theme.dp(6)
-        width: Theme.dp(16)
-        height: Theme.dp(16)
-        radius: width / 2
+        size: Theme.dp(16)
         color: mediaTile.checked ? Theme.zaloBlue : "transparent"
         border.width: mediaTile.checked ? 0 : 1.5
         border.color: Theme.inactiveSubtle
-
-        ZIcon {
-            anchors.centerIn: parent
-            visible: mediaTile.checked
-            name: "check"
-            size: 12
-            color: Theme.textOnColor
-        }
+        iconName: mediaTile.checked ? "check" : ""
+        iconSize: 12
+        iconColor: Theme.textOnColor
     }
 
     MouseArea {

@@ -8,9 +8,12 @@ Rectangle {
     default property alias rows: groupColumn.data
     property alias spacing: groupColumn.spacing
     property real padding: 0
+    property real leftPadding: groupCard.padding
+    property real rightPadding: groupCard.padding
+    property real verticalPadding: groupCard.padding > 0 ? groupCard.padding : Theme.dp(4)
 
     Layout.fillWidth: true
-    implicitHeight: groupColumn.implicitHeight + (groupCard.padding > 0 ? groupCard.padding * 2 : Theme.dp(8))
+    implicitHeight: groupColumn.implicitHeight + groupCard.verticalPadding * 2
     radius: Theme.radiusMedium
     color: ThemeManager.cardBackgroundColor
 
@@ -19,8 +22,8 @@ Rectangle {
         anchors.left: groupCard.left
         anchors.right: groupCard.right
         anchors.verticalCenter: groupCard.verticalCenter
-        anchors.leftMargin: groupCard.padding
-        anchors.rightMargin: groupCard.padding
+        anchors.leftMargin: groupCard.leftPadding
+        anchors.rightMargin: groupCard.rightPadding
         spacing: 0
     }
 }

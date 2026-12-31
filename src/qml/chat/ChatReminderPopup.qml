@@ -16,10 +16,8 @@ ZPopup {
     margins: Theme.dp(8)
     width: Math.min(Theme.dp(320), reminderPopup.host.width - Theme.dp(24))
     height: Math.min(reminderCol.implicitHeight + Theme.dp(24), Math.max(Theme.dp(180), reminderPopup.host.height - Theme.dp(40)))
-    padding: Theme.dp(12)
     modal: true
     focus: true
-    closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside
     anchors.centerIn: parent
     background: ZSurface {
         border.color: ThemeManager.popupBorderColor
@@ -76,10 +74,8 @@ ZPopup {
             }
         }
 
-        ZText {
+        ZCaption {
             text: I18n.t("Gửi lúc:", "Send at:")
-            font.pixelSize: Theme.fontCaption
-            color: ThemeManager.secondaryTextColor
         }
 
         GridLayout {
@@ -125,13 +121,11 @@ ZPopup {
             }
         }
 
-        ZText {
+        ZCaption {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Tin nhắn được gửi từ máy này, nên Zalos cần đang mở và đăng nhập vào thời điểm đó.",
                          "The message is sent from this computer, so Zalos must be running and signed in at that time.")
-            font.pixelSize: Theme.fontCaption
-            color: ThemeManager.secondaryTextColor
         }
         }
     }

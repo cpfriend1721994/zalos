@@ -5,7 +5,6 @@ import Zalos
 
 ColumnLayout {
     id: notificationsTab
-    property var systemSounds
     spacing: Theme.dp(8)
 
     OptionListModel { id: messageSoundOptions }
@@ -29,8 +28,11 @@ ColumnLayout {
     }
 
     Component.onCompleted: notificationsTab.refreshSoundOptions()
-    onSystemSoundsChanged: notificationsTab.refreshSoundOptions()
 
+    Connections {
+        target: ZaloClient.soundPreview
+        function onSystemSoundsChanged(): void { notificationsTab.refreshSoundOptions() }
+    }
     Connections {
         target: I18n
         function onLanguageChanged(): void { notificationsTab.refreshSoundOptions() }
@@ -47,28 +49,24 @@ ColumnLayout {
 
         SettingsToggleRow {
             objectName: "notifyNewMessageToggle"
-            grouped: true
             title: I18n.t("Tin nhắn mới", "New messages")
             checked: ZaloClient.settings.notifyNewMessage
             onToggled: function(value: bool): void { ZaloClient.settings.notifyNewMessage = value; }
         }
         SettingsToggleRow {
             objectName: "notifyReactionsToggle"
-            grouped: true
             title: I18n.t("Cảm xúc với tin nhắn của bạn", "Reactions to your messages")
             checked: ZaloClient.settings.notifyReactions
             onToggled: function(value: bool): void { ZaloClient.settings.notifyReactions = value; }
         }
         SettingsToggleRow {
             objectName: "notifyFriendRequestsToggle"
-            grouped: true
             title: I18n.t("Lời mời kết bạn", "Friend requests")
             checked: ZaloClient.settings.notifyFriendRequests
             onToggled: function(value: bool): void { ZaloClient.settings.notifyFriendRequests = value; }
         }
         SettingsToggleRow {
             objectName: "notifyWhileOpenToggle"
-            grouped: true
             title: I18n.t("Báo tin nhắn cả khi đang mở Zalos", "Notify about messages while Zalos is open")
             checked: ZaloClient.settings.notifyWhileOpen
             onToggled: function(value: bool): void { ZaloClient.settings.notifyWhileOpen = value; }
@@ -83,7 +81,6 @@ ColumnLayout {
     SettingsGroupCard {
         SettingsToggleRow {
             objectName: "notifySoundToggle"
-            grouped: true
             title: I18n.t("Phát âm thanh khi có thông báo", "Play a sound for notifications")
             checked: ZaloClient.settings.notifySound
             onToggled: function(value: bool): void { ZaloClient.settings.notifySound = value; }

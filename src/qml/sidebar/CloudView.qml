@@ -103,7 +103,7 @@ Rectangle {
             Layout.preferredHeight: tabFlick.height + Theme.dp(20)
             color: ThemeManager.pinBarColor
 
-            Flickable {
+            TabStrip {
                 id: tabFlick
                 objectName: "cloudSubTabsBar"
                 anchors.left: tabBarFrame.left
@@ -111,32 +111,19 @@ Rectangle {
                 anchors.verticalCenter: tabBarFrame.verticalCenter
                 anchors.leftMargin: Theme.dp(20)
                 anchors.rightMargin: Theme.dp(20)
-                height: tabRow.implicitHeight + Theme.dp(4)
-                clip: true
-                contentWidth: tabRow.implicitWidth
-                contentHeight: tabRow.implicitHeight
-                flickableDirection: Flickable.HorizontalFlick
-                boundsBehavior: Flickable.StopAtBounds
-                interactive: contentWidth > width
+                spacing: Theme.dp(6)
 
-                Row {
-                    id: tabRow
-                    height: implicitHeight
-                    anchors.verticalCenter: tabFlick.contentItem.verticalCenter
-                    spacing: Theme.dp(6)
+                Repeater {
+                    model: root.tabLabels
 
-                    Repeater {
-                        model: root.tabLabels
-
-                        ZButton {
-                            id: tabChip
-                            required property string modelData
-                            required property int index
-                            variant: "chipFlat"
-                            active: ZaloClient.cloudItems.activeTab === tabChip.index
-                            text: root.tabText(tabChip.index)
-                            onClicked: ZaloClient.cloudItems.activeTab = tabChip.index
-                        }
+                    ZButton {
+                        id: tabChip
+                        required property string modelData
+                        required property int index
+                        variant: "chipFlat"
+                        active: ZaloClient.cloudItems.activeTab === tabChip.index
+                        text: root.tabText(tabChip.index)
+                        onClicked: ZaloClient.cloudItems.activeTab = tabChip.index
                     }
                 }
             }
@@ -229,15 +216,13 @@ Rectangle {
                     width: cloudList.width
                     height: ZaloClient.cloudItems.groupedByDay ? Theme.dp(28) : 0
 
-                    ZText {
+                    ZCaption {
                         visible: ZaloClient.cloudItems.groupedByDay
                         anchors.left: daySection.left
                         anchors.verticalCenter: daySection.verticalCenter
                         anchors.leftMargin: Theme.dp(4)
                         text: TextUtils.dayKeyLabel(daySection.section, I18n.currentLanguage === "en")
-                        font.pixelSize: Theme.fontCaption
                         font.weight: Font.DemiBold
-                        color: ThemeManager.secondaryTextColor
                     }
                 }
 
@@ -345,7 +330,7 @@ Rectangle {
                     label: ZaloClient.cloudItems.menuCount > 1
                            ? I18n.t("Chuyển tiếp " + ZaloClient.cloudItems.menuCount + " tin nhắn", "Forward " + ZaloClient.cloudItems.menuCount + " messages")
                            : I18n.t("Chuyển tiếp", "Forward")
-                    onTriggered: { root.forwardMenuTargets(); itemMenu.close(); }
+                    onTriggered: root.forwardMenuTargets()
                 }
 
                 ZMenuRow {
@@ -354,7 +339,7 @@ Rectangle {
                     visible: ZaloClient.cloudItems.menuCount === 1
                     icon: "chat"
                     label: I18n.t("Mở tin nhắn", "Open message")
-                    onTriggered: { root.openMenuMessage(); itemMenu.close(); }
+                    onTriggered: root.openMenuMessage()
                 }
 
                 ZMenuRow {
@@ -363,7 +348,7 @@ Rectangle {
                     visible: ZaloClient.cloudItems.menuCount === 1 && ZaloClient.cloudItems.selectedCount === 0
                     icon: "check"
                     label: I18n.t("Chọn nhiều", "Select multiple")
-                    onTriggered: { root.selectMenuTarget(); itemMenu.close(); }
+                    onTriggered: root.selectMenuTarget()
                 }
 
                 ZMenuRow {
@@ -375,23 +360,21 @@ Rectangle {
                     label: ZaloClient.cloudItems.menuCount > 1
                            ? I18n.t("Xóa %1 mục", "Delete %1 items").arg(ZaloClient.cloudItems.menuCount)
                            : I18n.t("Xóa", "Delete")
-                    onTriggered: { itemMenu.close(); root.requestDelete(ZaloClient.cloudItems.menuTargets); }
+                    onTriggered: root.requestDelete(ZaloClient.cloudItems.menuTargets)
                 }
             }
         }
     }
 
-    LazyPopup {
+    ZLazyConfirm {
         id: deleteDialogLazy
-        ZConfirmDialog {
-            objectName: "cloudDeleteDialog"
-            danger: true
-            title: I18n.t("Xóa %1 mục khỏi Tài liệu của tôi?", "Delete %1 items from My Documents?").arg(root.pendingDeleteIds.length)
-            message: I18n.t("Thao tác này chỉ xóa ở phía bạn.", "This only deletes them on your side.")
-            okText: I18n.t("Xóa", "Delete")
+        dialogName: "cloudDeleteDialog"
+        danger: true
+        title: I18n.t("Xóa %1 mục khỏi Tài liệu của tôi?", "Delete %1 items from My Documents?").arg(root.pendingDeleteIds.length)
+        message: I18n.t("Thao tác này chỉ xóa ở phía bạn.", "This only deletes them on your side.")
+        okText: I18n.t("Xóa", "Delete")
 
-            onAccepted: root.confirmDelete()
-            onRejected: root.pendingDeleteIds = []
-        }
+        onAccepted: root.confirmDelete()
+        onRejected: root.pendingDeleteIds = []
     }
 }

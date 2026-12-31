@@ -8,10 +8,7 @@ Item {
     readonly property bool compactWindow: (Window.window ? Window.window.width : 1000) < Theme.dp(720)
     readonly property bool shortWindow: (Window.window ? Window.window.height : 800) < Theme.dp(600)
     anchors.fill: parent
-    visible: ZaloClient.ui.showSettingsModal
-    z: 998
 
-    readonly property var systemSounds: ZaloClient.soundPreview.systemSounds
     property int currentIndex: -1
     property string currentTab: ""
     property string currentPage: ""
@@ -19,7 +16,6 @@ Item {
     property string titleEn: ""
 
     readonly property bool compact: dialogCard.width < Math.max(Theme.dp(500), navRail.naturalWidth + Theme.dp(260))
-
 
     function openTab(index: int): void {
         const tab = tabRepeater.itemAt(index) as NavTab;
@@ -74,17 +70,10 @@ Item {
         if (sectionReveal.triesLeft > 0) pendingScrollTimer.restart();
     }
 
-    function onShown(): void {
-        applyInitialTab();
+    Component.onCompleted: {
+        root.applyInitialTab();
         tabFlick.forceActiveFocus();
         ZaloClient.soundPreview.loadSystemSounds();
-    }
-
-    Component.onCompleted: {
-        if (visible) root.onShown();
-    }
-    onVisibleChanged: {
-        if (visible) root.onShown();
     }
 
     Connections {
@@ -291,7 +280,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: contentFrame.headerHeight
 
-                    ZText {
+                    ZTitle {
                         objectName: "settingsPageTitle"
                         anchors.left: settingsCloseBar.left
                         anchors.right: closeButton.left
@@ -299,8 +288,6 @@ Item {
                         anchors.rightMargin: Theme.dp(8)
                         anchors.verticalCenter: settingsCloseBar.verticalCenter
                         text: I18n.t(root.titleVi, root.titleEn)
-                        font.pixelSize: Theme.fontTitle
-                        font.weight: Font.DemiBold
                         elide: Text.ElideRight
                     }
 
@@ -355,15 +342,12 @@ Item {
                                 (tabLoader.item as SettingsAppearanceTab).compact = root.compact;
                             } else if (root.currentTab === "navigation") {
                                 (tabLoader.item as SettingsNavigationTab).compact = root.compact;
-                            } else if (root.currentTab === "notifications") {
-                                (tabLoader.item as SettingsNotificationsTab).systemSounds = root.systemSounds;
                             }
                         }
 
                         Connections {
                             target: root
                             function onCompactChanged(): void { contentContainer.syncTabProps(); }
-                            function onSystemSoundsChanged(): void { contentContainer.syncTabProps(); }
                         }
 
                         Loader {

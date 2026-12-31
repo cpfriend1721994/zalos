@@ -13,23 +13,23 @@ RowLayout {
 
     ZSideWheel { id: stripWheel; list: reactList }
 
-    Rectangle {
-        id: reactPrev
-        readonly property bool usable: !reactList.atXBeginning
+    component GlideButton: ZIconButton {
+        id: glide
         Layout.preferredWidth: Theme.dp(20)
         Layout.preferredHeight: Theme.dp(32)
+        activeFocusOnTab: false
+        opacity: glide.enabled ? 1.0 : 0.3
         radius: Theme.dp(10)
-        color: reactPrevMouse.containsMouse && usable ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-        opacity: usable ? 1.0 : 0.3
-        ZIcon { anchors.centerIn: parent; name: "chevron_left"; size: 16; color: ThemeManager.secondaryTextColor }
-        MouseArea {
-            id: reactPrevMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            enabled: reactPrev.usable
-            cursorShape: Qt.PointingHandCursor
-            onClicked: stripWheel.glideBy(-3 * Theme.dp(34))
-        }
+        iconSize: 16
+        iconColor: ThemeManager.secondaryTextColor
+        pressTint: false
+        pressedScale: 1.0
+    }
+
+    GlideButton {
+        enabled: !reactList.atXBeginning
+        iconName: "chevron_left"
+        onClicked: stripWheel.glideBy(-3 * Theme.dp(34))
     }
 
     ListView {
@@ -64,22 +64,9 @@ RowLayout {
         }
     }
 
-    Rectangle {
-        id: reactNext
-        readonly property bool usable: !reactList.atXEnd
-        Layout.preferredWidth: Theme.dp(20)
-        Layout.preferredHeight: Theme.dp(32)
-        radius: Theme.dp(10)
-        color: reactNextMouse.containsMouse && usable ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-        opacity: usable ? 1.0 : 0.3
-        ZIcon { anchors.centerIn: parent; name: "chevron_right"; size: 16; color: ThemeManager.secondaryTextColor }
-        MouseArea {
-            id: reactNextMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            enabled: reactNext.usable
-            cursorShape: Qt.PointingHandCursor
-            onClicked: stripWheel.glideBy(3 * Theme.dp(34))
-        }
+    GlideButton {
+        enabled: !reactList.atXEnd
+        iconName: "chevron_right"
+        onClicked: stripWheel.glideBy(3 * Theme.dp(34))
     }
 }

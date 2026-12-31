@@ -3,7 +3,6 @@ import QtQuick
 import Zalos
 
 ZConfirmDialog {
-    id: pcConsent
     objectName: "pcBackupConsentDialog"
     maxWidth: 380
     title: I18n.t("Dùng bản sao lưu Zalo PC?", "Use a Zalo PC backup?")

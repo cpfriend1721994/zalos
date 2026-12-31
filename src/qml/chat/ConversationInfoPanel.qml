@@ -6,7 +6,6 @@ import Zalos
 Rectangle {
     id: root
     readonly property bool compactWindow: (Window.window ? Window.window.width : 1000) < Theme.dp(720)
-    readonly property bool shortWindow: (Window.window ? Window.window.height : 800) < Theme.dp(600)
     clip: true
     color: ThemeManager.surfaceColor
 
@@ -33,13 +32,12 @@ Rectangle {
         property string iconName: ""
         property string caption: ""
         property bool active: false
-        property bool actionEnabled: true
         property bool danger: false
         readonly property int circleSize: Math.min(Theme.dp(36), Math.max(Theme.dp(28), root.quickActionWidth - Theme.dp(6)))
         signal triggered()
 
         spacing: Theme.dp(6)
-        Layout.preferredWidth: Theme.dp(76)
+        Layout.preferredWidth: root.quickActionWidth
         Layout.alignment: Qt.AlignTop
 
         ZIconButton {
@@ -48,23 +46,21 @@ Rectangle {
             Layout.alignment: Qt.AlignHCenter
             Layout.preferredWidth: qa.circleSize
             Layout.preferredHeight: qa.circleSize
-            enabled: qa.actionEnabled
-            opacity: qa.actionEnabled ? 1.0 : 0.5
+            enabled: infoView.hasConversation
+            opacity: qaCircle.enabled ? 1.0 : 0.5
             iconName: qa.iconName
             iconColor: qa.danger ? Theme.badgeRed : (qa.active ? ThemeManager.accentTonalTextColor : ThemeManager.textColor)
             color: qa.active ? ThemeManager.accentTonalColor
                              : (qaCircle.hovered ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor)
             pressedScale: 1.0
             Accessible.name: qa.caption
-            onClicked: if (qa.actionEnabled) qa.triggered()
+            onClicked: qa.triggered()
         }
 
-        ZText {
+        ZCaption {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             text: qa.caption
-            font.pixelSize: Theme.fontCaption
-            color: ThemeManager.secondaryTextColor
             wrapMode: Text.WordWrap
             maximumLineCount: 2
             elide: Text.ElideRight
@@ -114,21 +110,14 @@ Rectangle {
                 width: bodyScroll.width
                 spacing: Theme.dp(10)
 
-                RowLayout {
+                ZIconButton {
+                    objectName: "infoBackButton"
                     visible: root.compactWindow
-                    Layout.fillWidth: true
                     Layout.leftMargin: Theme.dp(8)
-                    Layout.rightMargin: Theme.dp(16)
-                    spacing: 0
-
-                    ZIconButton {
-                        objectName: "infoBackButton"
-                        visible: root.compactWindow
-                        iconName: "arrow_left"
-                        iconSize: 16
-                        tooltip: I18n.t("Quay lại cuộc trò chuyện", "Back to the chat")
-                        onClicked: ZaloClient.ui.toggleConversationInfo()
-                    }
+                    iconName: "arrow_left"
+                    iconSize: 16
+                    tooltip: I18n.t("Quay lại cuộc trò chuyện", "Back to the chat")
+                    onClicked: ZaloClient.ui.toggleConversationInfo()
                 }
 
                 ColumnLayout {
@@ -183,7 +172,6 @@ Rectangle {
                     }
 
                     RowLayout {
-                        id: nameEditRow
                         Layout.alignment: Qt.AlignHCenter
                         Layout.fillWidth: true
                         Layout.topMargin: Theme.dp(4)
@@ -195,12 +183,10 @@ Rectangle {
                             Layout.preferredHeight: Theme.dp(24)
                         }
 
-                        ZText {
+                        ZTitle {
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
                             text: ZaloClient.currentConversationIsDeleted ? I18n.t("Người dùng Zalo", "Zalo user") : ZaloClient.currentConversationName
-                            font.weight: Font.DemiBold
-                            font.pixelSize: Theme.fontTitle
                             wrapMode: Text.WordWrap
                             maximumLineCount: 2
                             elide: Text.ElideRight
@@ -235,25 +221,18 @@ Rectangle {
                             anchors.centerIn: parent
                             spacing: Theme.dp(4)
                             ZIcon { name: "group"; size: 12; color: Theme.zaloBlue }
-                            ZText {
-                                font.pixelSize: Theme.fontCaption
+                            ZCaption {
                                 font.weight: Font.Medium
-                                color: ThemeManager.secondaryTextColor
                                 text: I18n.t("Cộng đồng", "Community")
                             }
                         }
                     }
 
-                    ZText {
-                        id: groupDescText
+                    ZNote {
                         visible: ZaloClient.currentConversationIsGroup && infoView.groupDesc !== ""
-                        Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.WordWrap
                         maximumLineCount: 3
                         elide: Text.ElideRight
-                        font.pixelSize: Theme.fontSmall
-                        color: ThemeManager.secondaryTextColor
                         text: infoView.groupDesc
                     }
                 }
@@ -268,8 +247,6 @@ Rectangle {
                     columnSpacing: Theme.dp(6)
 
                     QuickAction {
-                        Layout.preferredWidth: root.quickActionWidth
-                        actionEnabled: infoView.hasConversation
                         iconName: root.isMuted ? "bell_off" : "bell"
                         active: root.isMuted
                         caption: root.isMuted ? I18n.t("Bật thông báo", "Unmute") : I18n.t("Tắt thông báo", "Mute")
@@ -277,8 +254,6 @@ Rectangle {
                     }
 
                     QuickAction {
-                        Layout.preferredWidth: root.quickActionWidth
-                        actionEnabled: infoView.hasConversation
                         iconName: "pin"
                         active: root.isPinned
                         caption: root.isPinned ? I18n.t("Bỏ ghim", "Unpin") : I18n.t("Ghim hội thoại", "Pin chat")
@@ -287,9 +262,7 @@ Rectangle {
 
                     QuickAction {
                         objectName: "infoHideRow"
-                        Layout.preferredWidth: root.quickActionWidth
                         visible: infoView.showHide
-                        actionEnabled: infoView.hasConversation
                         iconName: infoView.hiddenNow ? "eye" : "eye_off"
                         caption: infoView.hiddenNow ? I18n.t("Bỏ ẩn", "Unhide") : I18n.t("Ẩn trò chuyện", "Hide chat")
                         onTriggered: ZaloClient.requestHiddenFlow(infoView.hiddenNow ? "unhide" : "hide",
@@ -298,9 +271,7 @@ Rectangle {
 
                     QuickAction {
                         objectName: "infoAddMemberAction"
-                        Layout.preferredWidth: root.quickActionWidth
                         visible: infoView.showAdd
-                        actionEnabled: infoView.hasConversation
                         iconName: "user_add"
                         caption: I18n.t("Thêm thành viên", "Add member")
                         onTriggered: ZaloClient.ui.openAddMembers(ZaloClient.currentConversationId)
@@ -308,20 +279,15 @@ Rectangle {
 
                     QuickAction {
                         objectName: "infoManageGroupAction"
-                        Layout.preferredWidth: root.quickActionWidth
                         visible: infoView.showManage
-                        actionEnabled: infoView.hasConversation
                         iconName: "settings"
                         caption: I18n.t("Quản lý nhóm", "Manage group")
                         onTriggered: ZaloClient.groupAdmin.openManage(ZaloClient.currentConversationId)
                     }
 
                     QuickAction {
-                        id: blockAction
                         objectName: "infoBlockAction"
-                        Layout.preferredWidth: root.quickActionWidth
                         visible: infoView.showBlockReport
-                        actionEnabled: infoView.hasConversation
                         active: ZaloClient.currentConversationBlocked
                         iconName: "block"
                         caption: ZaloClient.currentConversationBlocked ? I18n.t("Bỏ chặn", "Unblock") : I18n.t("Chặn", "Block")
@@ -333,9 +299,7 @@ Rectangle {
 
                     QuickAction {
                         objectName: "infoDeleteHistoryAction"
-                        Layout.preferredWidth: root.quickActionWidth
                         visible: infoView.showDeleteHistory
-                        actionEnabled: infoView.hasConversation
                         danger: true
                         iconName: "trash"
                         caption: I18n.t("Xóa hội thoại", "Delete conversation")
@@ -345,9 +309,7 @@ Rectangle {
                     QuickAction {
                         id: reportAction
                         objectName: "infoReportAction"
-                        Layout.preferredWidth: root.quickActionWidth
                         visible: infoView.showBlockReport
-                        actionEnabled: infoView.hasConversation
                         danger: true
                         iconName: "flag"
                         caption: I18n.t("Báo xấu", "Report")
@@ -356,9 +318,7 @@ Rectangle {
 
                     QuickAction {
                         objectName: "infoDisbandGroupAction"
-                        Layout.preferredWidth: root.quickActionWidth
                         visible: infoView.showDisband
-                        actionEnabled: infoView.hasConversation
                         danger: true
                         iconName: "group_disband"
                         caption: I18n.t("Giải tán", "Disband")
@@ -367,9 +327,7 @@ Rectangle {
 
                     QuickAction {
                         objectName: "infoLeaveGroupAction"
-                        Layout.preferredWidth: root.quickActionWidth
                         visible: infoView.showLeave
-                        actionEnabled: infoView.hasConversation
                         danger: true
                         iconName: "logout"
                         caption: I18n.t("Rời nhóm", "Leave group")
@@ -474,7 +432,6 @@ Rectangle {
         }
 
         Loader {
-            id: detailLoader
             objectName: "infoDetailLoader"
             Layout.fillWidth: true
             Layout.fillHeight: true

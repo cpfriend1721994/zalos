@@ -29,12 +29,10 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        ZText {
+        ZHint {
             Layout.fillWidth: true
             text: I18n.t("Nhóm chung", "Mutual groups") + " (" + mutualGroupsBox.totalCount + ")"
             font.weight: Font.DemiBold
-            font.pixelSize: Theme.fontSmall
-            color: ThemeManager.secondaryTextColor
         }
         ZText {
             visible: mutualGroupsBox.totalCount > 3

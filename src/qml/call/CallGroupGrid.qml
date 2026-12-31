@@ -31,10 +31,7 @@ Item {
         required property string mode
         checkable: true
         checked: ZaloClient.calls.groupTiles.viewMode === modeRow.mode
-        onTriggered: {
-            ZaloClient.calls.groupTiles.setLayoutMode(modeRow.mode);
-            layoutMenu.close();
-        }
+        onTriggered: ZaloClient.calls.groupTiles.setLayoutMode(modeRow.mode)
     }
 
     ZPopupMenu {

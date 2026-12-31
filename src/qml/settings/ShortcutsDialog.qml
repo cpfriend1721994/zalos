@@ -3,12 +3,17 @@ import QtQuick
 import QtQuick.Layouts
 import Zalos
 
-Item {
+ZModal {
     id: root
+    cardName: "shortcutsDialogCard"
+    cardWidth: Math.max(Theme.dp(440), root.requiredColumnWidth * root.columnCount + root.columnGap * (root.columnCount - 1) + Theme.dp(40))
+    cardHeight: Theme.dp(40) + root.headerImplicitHeight + 12 + noteText.implicitHeight + 12 + columns.implicitHeight
+    title: I18n.t("Phím tắt", "Keyboard shortcuts")
+    headerIcon: "keyboard"
+    contentMargins: Theme.dp(20)
+    closeButtonSize: Theme.dp(32)
+    closeIconColor: ThemeManager.textColor
     objectName: "shortcutsDialog"
-    anchors.fill: parent
-
-    signal closeRequested()
 
     property real rowWidthMax: 0
     readonly property real columnGap: Theme.dp(24)
@@ -25,10 +30,6 @@ Item {
     ShortcutLayout {
         id: shortcutLayout
         shortcuts: ZaloClient.shortcuts
-    }
-
-    ZModalScrim {
-        onDismissed: root.closeRequested()
     }
 
     component KeyChip: Rectangle {
@@ -139,66 +140,49 @@ Item {
         }
     }
 
-    ZModalCard {
-        id: shortcutsCard
-        objectName: "shortcutsDialogCard"
-        width: Math.min(root.width - Theme.dp(32),
-                        Math.max(Theme.dp(440), root.requiredColumnWidth * root.columnCount + root.columnGap * (root.columnCount - 1) + Theme.dp(40)))
-        height: Math.min(root.height - Theme.dp(40),
-                         Theme.dp(40) + shortcutsCard.headerImplicitHeight + 12 + noteText.implicitHeight + 12 + columns.implicitHeight)
-        title: I18n.t("Phím tắt", "Keyboard shortcuts")
-        headerIcon: "keyboard"
-        contentMargins: Theme.dp(20)
-        closeButtonSize: Theme.dp(32)
-        closeIconColor: ThemeManager.textColor
-        onCloseRequested: root.closeRequested()
+    ZHint {
+        id: noteText
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        text: I18n.t("Có thể đổi phím tắt trong tệp shortcuts-custom.json ở thư mục cấu hình Zalos",
+                     "Shortcuts can be changed in shortcuts-custom.json in the Zalos config folder")
+    }
 
-        ZText {
-            id: noteText
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: I18n.t("Có thể đổi phím tắt trong tệp shortcuts-custom.json ở thư mục cấu hình Zalos",
-                         "Shortcuts can be changed in shortcuts-custom.json in the Zalos config folder")
-            font.pixelSize: Theme.fontSmall
-            color: ThemeManager.secondaryTextColor
-        }
+    Flickable {
+        id: shortcutsFlick
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        clip: true
+        contentWidth: width
+        contentHeight: columns.implicitHeight
+        boundsBehavior: Flickable.StopAtBounds
+        ZScroll.vertical: ZScrollBar { width: 6 }
 
-        Flickable {
-            id: shortcutsFlick
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            clip: true
-            contentWidth: width
-            contentHeight: columns.implicitHeight
-            boundsBehavior: Flickable.StopAtBounds
-            ZScroll.vertical: ZScrollBar { width: 6 }
+        Row {
+            id: columns
+            width: shortcutsFlick.width
+            spacing: root.columnGap
 
-            Row {
-                id: columns
-                width: shortcutsFlick.width
-                spacing: root.columnGap
+            readonly property real columnWidth: Math.floor((columns.width - columns.spacing * (root.columnCount - 1)) / root.columnCount)
 
-                readonly property real columnWidth: Math.floor((columns.width - columns.spacing * (root.columnCount - 1)) / root.columnCount)
+            Repeater {
+                model: 3
 
-                Repeater {
-                    model: 3
+                Column {
+                    id: shortcutColumn
+                    required property int index
+                    visible: shortcutColumn.index < root.columnCount
+                    width: columns.columnWidth
+                    spacing: Theme.dp(16)
 
-                    Column {
-                        id: shortcutColumn
-                        required property int index
-                        visible: shortcutColumn.index < root.columnCount
-                        width: columns.columnWidth
-                        spacing: Theme.dp(16)
-
-                        Repeater {
-                            model: shortcutColumn.visible
-                                   ? Math.max(0, Math.min(root.groupsPerColumn, shortcutLayout.groupCount - shortcutColumn.index * root.groupsPerColumn))
-                                   : 0
-                            delegate: ShortcutGroup {
-                                required property int index
-                                groupData: shortcutLayout.groupAt(shortcutColumn.index * root.groupsPerColumn + index)
-                                width: shortcutColumn.width
-                            }
+                    Repeater {
+                        model: shortcutColumn.visible
+                               ? Math.max(0, Math.min(root.groupsPerColumn, shortcutLayout.groupCount - shortcutColumn.index * root.groupsPerColumn))
+                               : 0
+                        delegate: ShortcutGroup {
+                            required property int index
+                            groupData: shortcutLayout.groupAt(shortcutColumn.index * root.groupsPerColumn + index)
+                            width: shortcutColumn.width
                         }
                     }
                 }

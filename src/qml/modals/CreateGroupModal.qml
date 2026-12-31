@@ -3,11 +3,13 @@ import QtQuick
 import QtQuick.Layouts
 import Zalos
 
-Item {
+ZModal {
     id: root
-    visible: ZaloClient.ui.showCreateGroupModal
-    anchors.fill: parent
-    z: 200
+    edgeMargin: Theme.dp(32)
+    cardHeight: Theme.dp(560)
+    title: root.addMode ? I18n.t("Thêm thành viên", "Add members") : I18n.t("Tạo nhóm", "Create group")
+    headerDivider: true
+    onCloseRequested: ZaloClient.ui.closeCreateGroup()
 
     readonly property int selectedCount: picker.selectedCount
     MemberRoster {
@@ -38,166 +40,133 @@ Item {
         root.updateFilteredFriends();
     }
 
-    function closeModal(): void {
-        root.resetState();
-        ZaloClient.ui.closeCreateGroup();
-    }
-
     function submit(): void {
         if (!root.canCreate) return;
         const memberIds = picker.selectedIds();
         ZaloClient.groupAdmin.submitMemberForm(root.addGroupId, root.trimmedGroupName, memberIds);
     }
 
-    Component.onCompleted: visibleChanged()
+    Component.onCompleted: root.resetState()
     Component.onDestruction: ZaloClient.groupAdmin.resetMemberForm()
-    onVisibleChanged: {
-        if (visible)
-            root.resetState();
-    }
-    onAddGroupIdChanged: {
-        if (visible)
-            root.resetState();
-    }
+    onAddGroupIdChanged: if (ZaloClient.ui.showCreateGroupModal) root.resetState()
 
     Connections {
         target: ZaloClient.groupAdmin
-        function onMemberFormDone(): void { root.closeModal(); }
+        function onMemberFormDone(): void { ZaloClient.ui.closeCreateGroup(); }
     }
 
-    ZModalScrim {
-        onDismissed: root.closeModal()
-    }
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 12
+        visible: !root.addMode
 
-    ZModalCard {
-        id: modalCard
-        width: Math.min(root.width - Theme.dp(32), Theme.dp(480))
-        height: Math.min(root.height - Theme.dp(32), Theme.dp(560))
-        title: root.addMode ? I18n.t("Thêm thành viên", "Add members") : I18n.t("Tạo nhóm", "Create group")
-        headerDivider: true
-        onCloseRequested: root.closeModal()
+        ZIconBadge {
+            size: Theme.dp(40)
+            color: ThemeManager.hoverColor
+            border.color: ThemeManager.borderColor
+            border.width: 1
+            iconName: "group_add"
+            iconSize: 20
+            iconColor: ThemeManager.secondaryTextColor
+        }
 
-        RowLayout {
+        Rectangle {
             Layout.fillWidth: true
-            spacing: 12
-            visible: !root.addMode
+            Layout.preferredHeight: Theme.dp(40)
+            radius: Theme.dp(8)
+            color: (ThemeManager.hoverColor)
+            border.color: groupNameInput.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
+            border.width: groupNameInput.activeFocus ? 2 : 1
 
-            Rectangle {
-                Layout.preferredWidth: Theme.dp(40)
-                Layout.preferredHeight: Theme.dp(40)
-                radius: Theme.dp(20)
-                color: (ThemeManager.hoverColor)
-                border.color: ThemeManager.borderColor
-                border.width: 1
+            TextInput {
+                id: groupNameInput
+                selectionColor: ThemeManager.accentColor
+                selectedTextColor: ThemeManager.selectionTextColor
+                ZEditMenuTap { field: groupNameInput }
+                anchors.fill: parent
+                anchors.leftMargin: 10
+                anchors.rightMargin: 10
+                color: ThemeManager.textColor
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontBody
+                verticalAlignment: TextInput.AlignVCenter
+                selectByMouse: true
+                clip: true
 
-                ZIcon {
-                    anchors.centerIn: parent
-                    name: root.addMode ? "user_add" : "group_add"
-                    size: 20
-                    color: ThemeManager.secondaryTextColor
-                }
-            }
-
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Theme.dp(40)
-                radius: Theme.dp(8)
-                color: (ThemeManager.hoverColor)
-                border.color: groupNameInput.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
-                border.width: groupNameInput.activeFocus ? 2 : 1
-
-                TextInput {
-                    id: groupNameInput
-                    selectionColor: ThemeManager.accentColor
-                    selectedTextColor: ThemeManager.selectionTextColor
-                    ZEditMenuTap { field: groupNameInput }
+                ZText {
                     anchors.fill: parent
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 10
-                    color: ThemeManager.textColor
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
-                    verticalAlignment: TextInput.AlignVCenter
-                    selectByMouse: true
-                    clip: true
-
-                    ZText {
-                        anchors.fill: parent
-                        verticalAlignment: Text.AlignVCenter
-                        text: I18n.t("Đặt tên nhóm", "Group name")
-                        color: ThemeManager.secondaryTextColor
-                        elide: Text.ElideRight
-                        visible: !groupNameInput.text && !groupNameInput.activeFocus
-                    }
+                    verticalAlignment: Text.AlignVCenter
+                    text: I18n.t("Đặt tên nhóm", "Group name")
+                    color: ThemeManager.secondaryTextColor
+                    elide: Text.ElideRight
+                    visible: !groupNameInput.text && !groupNameInput.activeFocus
                 }
             }
         }
+    }
 
-        ZMultiPickList {
-            id: picker
+    ZMultiPickList {
+        id: picker
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        searchCornerRadius: Theme.dp(8)
+        searchFillColor: ThemeManager.hoverColor
+        searchIdleBorderColor: ThemeManager.borderColor
+        searchFontPixelSize: Theme.fontSmall
+        searchPlaceholder: I18n.t("Tìm bạn bè theo tên", "Search friends by name")
+        searchPlaceholderTextColor: ThemeManager.secondaryTextColor
+        model: friendRoster.shown
+        emptyObjectName: "createGroupEmptyState"
+        emptyBusy: ZaloClient.isSyncing && root.friendCount === 0
+        emptyIconName: root.friendCount === 0 ? "user_add" : "search"
+        emptyTitle: (ZaloClient.isSyncing && root.friendCount === 0)
+                    ? I18n.t("Đang tải danh sách bạn bè…", "Loading friends…")
+                    : (root.friendCount === 0
+                       ? I18n.t("Chưa có bạn bè nào", "No friends yet")
+                       : I18n.t("Không tìm thấy bạn bè phù hợp", "No matching friends"))
+        emptySubtitle: (!ZaloClient.isSyncing && root.friendCount === 0)
+                       ? I18n.t("Hãy kết bạn trước khi tạo nhóm.", "Add some friends before creating a group.") : ""
+        onSearchRequested: function(query: string): void {
+            root.filterText = query;
+            root.updateFilteredFriends();
+        }
+    }
+
+    ZText {
+        visible: root.resultMessage !== ""
+        Layout.fillWidth: true
+        text: root.resultMessage
+        font.pixelSize: Theme.fontSmall
+        color: Theme.badgeRed
+        wrapMode: Text.WordWrap
+    }
+
+    ZDivider {}
+
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 8
+
+        ZHint {
             Layout.fillWidth: true
-            Layout.fillHeight: true
-            searchCornerRadius: Theme.dp(8)
-            searchFillColor: ThemeManager.hoverColor
-            searchIdleBorderColor: ThemeManager.borderColor
-            searchFontPixelSize: Theme.fontSmall
-            searchPlaceholder: I18n.t("Tìm bạn bè theo tên", "Search friends by name")
-            searchPlaceholderTextColor: ThemeManager.secondaryTextColor
-            model: friendRoster.shown
-            emptyObjectName: "createGroupEmptyState"
-            emptyBusy: ZaloClient.isSyncing && root.friendCount === 0
-            emptyIconName: root.friendCount === 0 ? "user_add" : "search"
-            emptyTitle: (ZaloClient.isSyncing && root.friendCount === 0)
-                        ? I18n.t("Đang tải danh sách bạn bè…", "Loading friends…")
-                        : (root.friendCount === 0
-                           ? I18n.t("Chưa có bạn bè nào", "No friends yet")
-                           : I18n.t("Không tìm thấy bạn bè phù hợp", "No matching friends"))
-            emptySubtitle: (!ZaloClient.isSyncing && root.friendCount === 0)
-                           ? I18n.t("Hãy kết bạn trước khi tạo nhóm.", "Add some friends before creating a group.") : ""
-            onSearchRequested: function(query: string): void {
-                root.filterText = query;
-                root.updateFilteredFriends();
-            }
+            text: root.selectedCount >= root.minMembers
+                  ? I18n.t("Đã chọn " + root.selectedCount + " bạn", root.selectedCount + " friends selected")
+                  : I18n.t("Chọn ít nhất " + root.minMembers + " bạn", "Select at least " + root.minMembers + " friends")
+            elide: Text.ElideRight
         }
 
-        ZText {
-            visible: root.resultMessage !== ""
-            Layout.fillWidth: true
-            text: root.resultMessage
-            font.pixelSize: Theme.fontSmall
-            color: Theme.badgeRed
-            wrapMode: Text.WordWrap
+        ZButton {
+            variant: "secondary"
+            text: I18n.t("Hủy", "Cancel")
+            onClicked: ZaloClient.ui.closeCreateGroup()
         }
 
-        ZDivider {}
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 8
-
-            ZText {
-                Layout.fillWidth: true
-                text: root.selectedCount >= root.minMembers
-                      ? I18n.t("Đã chọn " + root.selectedCount + " bạn", root.selectedCount + " friends selected")
-                      : I18n.t("Chọn ít nhất " + root.minMembers + " bạn", "Select at least " + root.minMembers + " friends")
-                font.pixelSize: Theme.fontSmall
-                color: ThemeManager.secondaryTextColor
-                elide: Text.ElideRight
-            }
-
-            ZButton {
-                variant: "secondary"
-                text: I18n.t("Hủy", "Cancel")
-                onClicked: root.closeModal()
-            }
-
-            ZButton {
-                variant: "primary"
-                enabled: root.canCreate
-                text: root.creating ? (root.addMode ? I18n.t("Đang thêm...", "Adding...") : I18n.t("Đang tạo...", "Creating..."))
-                                    : (root.addMode ? I18n.t("Thêm", "Add") : I18n.t("Tạo nhóm", "Create group"))
-                onClicked: root.submit()
-            }
+        ZButton {
+            variant: "primary"
+            enabled: root.canCreate
+            text: root.creating ? (root.addMode ? I18n.t("Đang thêm...", "Adding...") : I18n.t("Đang tạo...", "Creating..."))
+                                : (root.addMode ? I18n.t("Thêm", "Add") : I18n.t("Tạo nhóm", "Create group"))
+            onClicked: root.submit()
         }
     }
 }

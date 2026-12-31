@@ -80,12 +80,10 @@ Item {
                         size: 24
                         color: ThemeManager.secondaryTextColor
                     }
-                    ZText {
+                    ZHint {
                         Layout.alignment: Qt.AlignHCenter
                         text: tile.media.messageType === "video" ? I18n.t("Không mở được video", "Couldn't open this video")
                                                                  : I18n.t("Không mở được ảnh", "Couldn't open this photo")
-                        font.pixelSize: Theme.fontSmall
-                        color: ThemeManager.secondaryTextColor
                     }
                     ZText {
                         Layout.alignment: Qt.AlignHCenter

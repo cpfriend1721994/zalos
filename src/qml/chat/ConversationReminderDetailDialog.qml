@@ -96,25 +96,21 @@ ZDialog {
             x: reminderEmoji.visible ? Math.ceil(reminderEmoji.implicitWidth) + Theme.dp(10) : 0
             width: reminderHeading.width - reminderHeadingText.x
             spacing: Theme.dp(4)
-            ZText {
+            ZTitle {
                 objectName: "reminderDetailTitle"
                 width: reminderHeadingText.width
                 text: reminderDetailDialog.reminderDetail.title
                 wrapMode: Text.Wrap
                 maximumLineCount: 6
                 elide: Text.ElideRight
-                font.pixelSize: Theme.fontTitle
-                font.weight: Font.DemiBold
             }
-            ZText {
+            ZHint {
                 objectName: "reminderDetailDue"
                 width: reminderHeadingText.width
                 visible: reminderDetailDialog.reminderDetail.startTime > 0
                 text: reminderDetailDialog.dueLabel(reminderDetailDialog.reminderDetail.startTime)
                       + (reminderDetailDialog.repeatLabel(reminderDetailDialog.reminderDetail.repeat) !== "" ? " · " + reminderDetailDialog.repeatLabel(reminderDetailDialog.reminderDetail.repeat) : "")
                 wrapMode: Text.Wrap
-                font.pixelSize: Theme.fontSmall
-                color: ThemeManager.secondaryTextColor
             }
         }
     }
@@ -143,12 +139,10 @@ ZDialog {
         }
     }
 
-    ZText {
+    ZCaption {
         Layout.fillWidth: true
         visible: reminderDetailDialog.reminderDetail.loading
         text: I18n.t("Đang tải…", "Loading…")
-        font.pixelSize: Theme.fontCaption
-        color: ThemeManager.secondaryTextColor
     }
 
     Flickable {
@@ -171,7 +165,6 @@ ZDialog {
             policy: ZScroll.AlwaysOn
         }
         ColumnLayout {
-            id: reminderPeopleCol
             width: reminderPeopleFlick.width - Theme.dp(12)
             height: reminderPeopleFlick.listHeight
             spacing: 0
@@ -207,13 +200,11 @@ ZDialog {
         }
     }
 
-    component ReminderGroupLabel: ZText {
+    component ReminderGroupLabel: ZCaption {
         Layout.fillWidth: true
         Layout.preferredHeight: Theme.dp(26)
         verticalAlignment: Text.AlignVCenter
-        font.pixelSize: Theme.fontCaption
         font.weight: Font.DemiBold
-        color: ThemeManager.secondaryTextColor
     }
 
     component ReminderPersonRow: RowLayout {

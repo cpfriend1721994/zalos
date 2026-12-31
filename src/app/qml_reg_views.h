@@ -10,6 +10,7 @@
 #include "views/chat_reaction_views.h"
 #include "views/chat_scroll_views.h"
 #include "views/chat_suggest_controller.h"
+#include "views/composer_tool_model.h"
 #include "views/conversation_info_view.h"
 #include "views/conversation_selection.h"
 #include "views/file_state_views.h"
@@ -441,6 +442,12 @@ struct SharedPreviewModelForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::SharedPreviewModel)
     QML_ANONYMOUS
+};
+
+struct ComposerToolModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ComposerToolModel)
+    QML_NAMED_ELEMENT(ComposerToolModel)
 };
 
 struct ConversationInfoViewForeign {

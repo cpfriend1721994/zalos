@@ -3,6 +3,7 @@
 #include "platform/input_activity.h"
 #include "scene_paint.h"
 #include "platform/theme_manager.h"
+#include "platform/z_overlay.h"
 
 #include <QQuickWindow>
 
@@ -33,6 +34,11 @@ MenuRowItem::MenuRowItem(QQuickItem* parent) : PressableItem(parent) {
     if (auto* input = InputActivity::s_instance) {
         connect(input, &InputActivity::touchActiveChanged, this, &MenuRowItem::refresh);
     }
+}
+
+void MenuRowItem::trigger() {
+    if (!m_keepsMenuOpen && !m_hasSubmenu) Platform::ZOverlay::closeMenusAround(this);
+    emit triggered();
 }
 
 void MenuRowItem::measure() {

@@ -27,20 +27,16 @@ Item {
             showStatusDot: false
         }
 
-        ZText {
+        ZTitle {
             Layout.alignment: Qt.AlignHCenter
             Layout.maximumWidth: emptyState.nameMaxWidth
             elide: Text.ElideRight
             text: ZaloClient.currentConversationName
-            font.weight: Font.DemiBold
-            font.pixelSize: Theme.fontTitle
         }
 
-        ZText {
+        ZHint {
             Layout.alignment: Qt.AlignHCenter
             text: I18n.t("Chưa có tin nhắn nào trong cuộc trò chuyện này.", "No messages in this conversation yet.")
-            font.pixelSize: Theme.fontSmall
-            color: ThemeManager.secondaryTextColor
         }
 
         Rectangle {

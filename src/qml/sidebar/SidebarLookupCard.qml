@@ -56,12 +56,10 @@ Rectangle {
                     font.weight: Font.DemiBold
                 }
 
-                ZText {
+                ZCaption {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
                     text: card.query
-                    font.pixelSize: Theme.fontCaption
-                    color: ThemeManager.secondaryTextColor
                 }
             }
 
@@ -85,12 +83,10 @@ Rectangle {
                 running: card.lookup.busy && UiWindow.showing
             }
 
-            ZText {
+            ZHint {
                 Layout.fillWidth: true
                 elide: Text.ElideRight
                 text: I18n.t("Đang tìm trên Zalo…", "Searching on Zalo…")
-                font.pixelSize: Theme.fontSmall
-                color: ThemeManager.secondaryTextColor
             }
         }
 
@@ -125,7 +121,7 @@ Rectangle {
                     font.weight: Font.DemiBold
                 }
 
-                ZText {
+                ZCaption {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
                     text: card.lookup.user.isFriend
@@ -133,8 +129,6 @@ Rectangle {
                           : (card.lookup.user.subtitle !== ""
                              ? card.lookup.user.subtitle
                              : I18n.t("Người dùng Zalo", "Zalo user"))
-                    font.pixelSize: Theme.fontCaption
-                    color: ThemeManager.secondaryTextColor
                 }
             }
 

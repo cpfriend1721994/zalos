@@ -2708,7 +2708,7 @@ private slots:
         QVERIFY(parentRow->property("hasSubmenu").toBool());
         QVERIFY(window->findChild<QObject*>(QStringLiteral("muteSubMenu")) == nullptr);
 
-        QVERIFY(QMetaObject::invokeMethod(parentRow, "triggered"));
+        QVERIFY(QMetaObject::invokeMethod(parentRow, "trigger"));
         QObject* subMenu = window->findChild<QObject*>(QStringLiteral("muteSubMenu"));
         QVERIFY(subMenu != nullptr);
         QTRY_VERIFY(subMenu->property("opened").toBool());
@@ -4136,7 +4136,10 @@ Item {
         QVERIFY(!client.people()->sidebar()->hasResult());
 
         client.ui()->closeAddFriend();
+        modalObj.reset();
         client.ui()->openAddFriend();
+        modalObj.reset(comp.create());
+        QVERIFY(modalObj != nullptr);
         QVERIFY(!search->hasResult());
         QVERIFY(search->query().isEmpty());
         client.ui()->closeAddFriend();

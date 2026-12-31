@@ -30,51 +30,42 @@ ColumnLayout {
         Layout.topMargin: Theme.dp(4)
 
         SettingsRow {
-            id: backgroundRow
             objectName: "chatBackgroundRow"
-            grouped: true
             title: I18n.t("Hình nền", "Background")
             subtitle: chatTab.backgroundMode === "avatar" ? I18n.t("Mỗi cuộc trò chuyện một ảnh", "One picture per chat")
                     : chatTab.backgroundMode === "custom" ? I18n.t("Một ảnh cho tất cả", "One picture for all chats")
                     : I18n.t("Nền trơn theo giao diện", "Plain, follows the theme")
 
-            readonly property real optionWidth: Math.min(Theme.dp(110), (backgroundRow.width - Theme.dp(44)) / 3)
-
             SettingsSegmentedBar {
                 objectName: "backgroundOptions"
+                value: chatTab.backgroundMode
+                onPicked: function(choice: string): void {
+                    if (choice === "custom" && !chatTab.hasBackgroundImage) chatBackgroundDialog.open();
+                    else ZaloClient.settings.chatBackgroundMode = choice;
+                }
 
                 SettingsSegmentedOption {
                     objectName: "backgroundNoneOption"
-                    Layout.preferredWidth: backgroundRow.optionWidth
+                    value: "none"
                     label: I18n.t("Mặc định", "Default")
-                    selected: chatTab.backgroundMode === "none"
-                    onChosen: ZaloClient.settings.chatBackgroundMode = "none"
                 }
 
                 SettingsSegmentedOption {
                     objectName: "backgroundAvatarOption"
-                    Layout.preferredWidth: backgroundRow.optionWidth
+                    value: "avatar"
                     label: I18n.t("Ảnh đại diện", "Avatar")
-                    selected: chatTab.backgroundMode === "avatar"
-                    onChosen: ZaloClient.settings.chatBackgroundMode = "avatar"
                 }
 
                 SettingsSegmentedOption {
                     objectName: "backgroundCustomOption"
-                    Layout.preferredWidth: backgroundRow.optionWidth
+                    value: "custom"
                     label: chatTab.hasBackgroundImage ? I18n.t("Ảnh của bạn", "Your image") : I18n.t("Chọn ảnh…", "Choose…")
-                    selected: chatTab.backgroundMode === "custom"
-                    onChosen: {
-                        if (chatTab.hasBackgroundImage) ZaloClient.settings.chatBackgroundMode = "custom";
-                        else chatBackgroundDialog.open();
-                    }
                 }
             }
         }
 
         SettingsRow {
             objectName: "backgroundImageRow"
-            grouped: true
             visible: chatTab.backgroundMode === "custom"
             title: I18n.t("Ảnh đang dùng", "Current image")
 
@@ -95,7 +86,6 @@ ColumnLayout {
 
         SettingsRow {
             objectName: "backgroundOpacityRow"
-            grouped: true
             visible: chatTab.backgroundMode !== "none"
             title: I18n.t("Độ đậm của hình nền", "Background strength")
 
@@ -118,88 +108,70 @@ ColumnLayout {
         }
 
         SettingsRow {
-            id: messageLayoutRow
             objectName: "messageLayoutRow"
-            grouped: true
             title: I18n.t("Vị trí tin nhắn", "Message layout")
-
-            readonly property real optionWidth: Math.min(Theme.dp(110), (messageLayoutRow.width - Theme.dp(36)) / 2)
 
             SettingsSegmentedBar {
                 objectName: "messageLayoutOptions"
+                value: ZaloClient.settings.ownMessageSide
+                onPicked: function(choice: string): void { ZaloClient.settings.ownMessageSide = choice; }
 
                 SettingsSegmentedOption {
                     objectName: "ownSideRightOption"
-                    Layout.preferredWidth: messageLayoutRow.optionWidth
+                    value: "right"
                     label: I18n.t("Hai bên", "Two sides")
-                    selected: ZaloClient.settings.ownMessageSide === "right"
-                    onChosen: ZaloClient.settings.ownMessageSide = "right"
                 }
 
                 SettingsSegmentedOption {
                     objectName: "ownSideLeftOption"
-                    Layout.preferredWidth: messageLayoutRow.optionWidth
+                    value: "left"
                     label: I18n.t("Một bên", "One side")
-                    selected: ZaloClient.settings.ownMessageSide === "left"
-                    onChosen: ZaloClient.settings.ownMessageSide = "left"
                 }
             }
         }
 
         SettingsRow {
-            id: composerToolsRow
             objectName: "composerToolsRow"
-            grouped: true
             title: I18n.t("Công cụ soạn tin", "Message tools")
-
-            readonly property real optionWidth: Math.min(Theme.dp(110), (composerToolsRow.width - Theme.dp(36)) / 2)
 
             SettingsSegmentedBar {
                 objectName: "composerToolsOptions"
+                value: ZaloClient.settings.composerToolsOnTop ? "top" : "button"
+                onPicked: function(choice: string): void { ZaloClient.settings.composerToolsOnTop = choice === "top"; }
 
                 SettingsSegmentedOption {
                     objectName: "composerToolsButtonOption"
-                    Layout.preferredWidth: composerToolsRow.optionWidth
+                    value: "button"
                     label: I18n.t("Nút bên trái", "Left button")
-                    selected: !ZaloClient.settings.composerToolsOnTop
-                    onChosen: ZaloClient.settings.composerToolsOnTop = false
                 }
 
                 SettingsSegmentedOption {
                     objectName: "composerToolsTopOption"
-                    Layout.preferredWidth: composerToolsRow.optionWidth
+                    value: "top"
                     label: I18n.t("Hàng bên trên", "Top row")
-                    selected: ZaloClient.settings.composerToolsOnTop
-                    onChosen: ZaloClient.settings.composerToolsOnTop = true
                 }
             }
         }
 
         SettingsRow {
-            id: composerPickerRow
             objectName: "composerPickerRow"
-            grouped: true
             title: I18n.t("Biểu tượng, sticker, GIF", "Emoji, stickers, GIFs")
-
-            readonly property real optionWidth: Math.min(Theme.dp(110), (composerPickerRow.width - Theme.dp(36)) / 2)
 
             SettingsSegmentedBar {
                 objectName: "composerPickerOptions"
+                value: ZaloClient.settings.composerPickerSplit ? "split" : "merged"
+                onPicked: function(choice: string): void { ZaloClient.settings.composerPickerSplit = choice === "split"; }
 
                 SettingsSegmentedOption {
                     objectName: "composerPickerMergedOption"
-                    Layout.preferredWidth: composerPickerRow.optionWidth
+                    value: "merged"
                     label: I18n.t("Gộp một nút", "One button")
-                    selected: !ZaloClient.settings.composerPickerSplit
-                    onChosen: ZaloClient.settings.composerPickerSplit = false
                 }
 
                 SettingsSegmentedOption {
                     objectName: "composerPickerSplitOption"
-                    Layout.preferredWidth: composerPickerRow.optionWidth
+                    value: "split"
                     label: I18n.t("Hiện cả ba", "All three")
-                    selected: ZaloClient.settings.composerPickerSplit
-                    onChosen: ZaloClient.settings.composerPickerSplit = true
                 }
             }
         }
@@ -207,7 +179,6 @@ ColumnLayout {
         SettingsRow {
             id: defaultReactionRow
             objectName: "defaultReactionRow"
-            grouped: true
             title: I18n.t("Biểu tượng cảm xúc mặc định", "Default quick emoji")
 
             Row {
@@ -352,39 +323,32 @@ ColumnLayout {
         Layout.topMargin: Theme.dp(4)
 
         SettingsRow {
-            grouped: true
-            id: sendKeyRow
             objectName: "sendKeyRow"
             title: I18n.t("Phím gửi", "Send key")
             subtitle: ZaloClient.settings.sendKey === "ctrlEnter"
                 ? I18n.t("Ctrl+Enter gửi tin nhắn, Enter xuống dòng", "Ctrl+Enter sends the message, Enter starts a new line")
                 : I18n.t("Enter gửi tin nhắn, Shift+Enter xuống dòng", "Enter sends the message, Shift+Enter starts a new line")
 
-            readonly property real optionWidth: Math.min(Theme.dp(110), (sendKeyRow.width - Theme.dp(36)) / 2)
-
             SettingsSegmentedBar {
                 objectName: "sendKeyOptions"
+                value: ZaloClient.settings.sendKey
+                onPicked: function(choice: string): void { ZaloClient.settings.sendKey = choice; }
 
                 SettingsSegmentedOption {
                     objectName: "sendKeyEnterOption"
-                    Layout.preferredWidth: sendKeyRow.optionWidth
+                    value: "enter"
                     label: "Enter"
-                    selected: ZaloClient.settings.sendKey === "enter"
-                    onChosen: ZaloClient.settings.sendKey = "enter"
                 }
 
                 SettingsSegmentedOption {
                     objectName: "sendKeyCtrlEnterOption"
-                    Layout.preferredWidth: sendKeyRow.optionWidth
+                    value: "ctrlEnter"
                     label: "Ctrl+Enter"
-                    selected: ZaloClient.settings.sendKey === "ctrlEnter"
-                    onChosen: ZaloClient.settings.sendKey = "ctrlEnter"
                 }
             }
         }
 
         SettingsRow {
-            grouped: true
             objectName: "mapProviderRow"
             title: I18n.t("Bản đồ mặc định", "Default map")
             subtitle: I18n.t("Dịch vụ mở khi nhấn vào tin nhắn vị trí",
@@ -394,39 +358,24 @@ ColumnLayout {
                 id: mapProviderCombo
                 objectName: "mapProviderCombo"
                 chromeMinimumWidth: translationCombo.implicitWidth
+                readonly property list<string> providers: ["google", "apple", "osm", "here", "waze", "vietmap"]
                 readonly property list<var> options: [
-                    { provider: "google", title: "Google Maps", iconName: "map_google" },
-                    { provider: "apple", title: "Apple Maps", iconName: "map_apple" },
-                    { provider: "osm", title: "OpenStreetMap", iconName: "map_osm" },
-                    { provider: "here", title: "HERE WeGo", iconName: "map_here" },
-                    { provider: "waze", title: "Waze", iconName: "map_waze" },
-                    { provider: "vietmap", title: "Vietmap", iconName: "map_vietmap" }
+                    { title: "Google Maps", iconName: "map_google" },
+                    { title: "Apple Maps", iconName: "map_apple" },
+                    { title: "OpenStreetMap", iconName: "map_osm" },
+                    { title: "HERE WeGo", iconName: "map_here" },
+                    { title: "Waze", iconName: "map_waze" },
+                    { title: "Vietmap", iconName: "map_vietmap" }
                 ]
                 model: mapProviderCombo.options
                 textRole: "title"
                 iconRole: "iconName"
-                currentIndex: {
-                    const cur = ZaloClient.settings.mapProvider;
-                    if (cur === "apple") return 1;
-                    if (cur === "osm") return 2;
-                    if (cur === "here") return 3;
-                    if (cur === "waze") return 4;
-                    if (cur === "vietmap") return 5;
-                    return 0;
-                }
-                onActivated: function(idx: int): void {
-                    if (idx === 1) ZaloClient.settings.mapProvider = "apple";
-                    else if (idx === 2) ZaloClient.settings.mapProvider = "osm";
-                    else if (idx === 3) ZaloClient.settings.mapProvider = "here";
-                    else if (idx === 4) ZaloClient.settings.mapProvider = "waze";
-                    else if (idx === 5) ZaloClient.settings.mapProvider = "vietmap";
-                    else ZaloClient.settings.mapProvider = "google";
-                }
+                currentIndex: Math.max(0, mapProviderCombo.providers.indexOf(ZaloClient.settings.mapProvider))
+                onActivated: function(idx: int): void { ZaloClient.settings.mapProvider = mapProviderCombo.providers[idx]; }
             }
         }
 
         SettingsRow {
-            grouped: true
             id: translationRow
             objectName: "translationRow"
             readonly property string targetName: ZaloClient.translator.languageName(ZaloClient.translator.targetLanguage, I18n.currentLanguage === "en")

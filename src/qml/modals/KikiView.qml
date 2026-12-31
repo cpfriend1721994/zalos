@@ -38,19 +38,9 @@ Rectangle {
                 anchors.rightMargin: Theme.dp(20)
                 spacing: Theme.dp(12)
 
-                Rectangle {
-                    id: headerBadge
-                    Layout.preferredWidth: Theme.dp(36)
-                    Layout.preferredHeight: Theme.dp(36)
-                    radius: headerBadge.width / 2
-                    color: ThemeManager.accentTonalColor
-
-                    ZIcon {
-                        anchors.centerIn: headerBadge
-                        name: "kiki"
-                        size: 20
-                        color: ThemeManager.accentTonalTextColor
-                    }
+                ZIconBadge {
+                    iconName: "kiki"
+                    iconSize: 20
                 }
 
                 ZText {
@@ -105,7 +95,6 @@ Rectangle {
                 }
 
                 Rectangle {
-                    id: previewInput
                     anchors.left: previewFrame.left
                     anchors.right: previewFrame.right
                     anchors.bottom: previewFrame.bottom

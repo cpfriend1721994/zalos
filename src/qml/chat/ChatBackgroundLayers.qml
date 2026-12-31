@@ -8,7 +8,6 @@ Item {
     anchors.fill: parent
 
     Image {
-        id: bgImage
         z: -1
         anchors.fill: backgroundLayers
         clip: true
@@ -23,7 +22,6 @@ Item {
     }
 
     ZRoundedImage {
-        id: avatarBgImage
         z: -1
         anchors.fill: backgroundLayers
         clip: true

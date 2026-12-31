@@ -92,7 +92,6 @@ ZSurface {
         ZDivider {}
 
         Loader {
-            id: tabLoader
             Layout.fillWidth: true
             Layout.fillHeight: true
             sourceComponent: root.tab === 0 ? emojiTabComp : (root.tab === 1 ? stickerTabComp : gifTabComp)
@@ -182,7 +181,6 @@ ZSurface {
                         required property bool isHeader
                         required property string nameVi
                         required property string nameEn
-                        required property int cellCount
                         required property int index
                         width: ListView.view ? ListView.view.width - 8 : emojiListContainer.width - 8
                         height: rowDelegate.isHeader ? 24 : 40
@@ -320,12 +318,10 @@ ZSurface {
                                                           : ZaloClient.stickers.currentCategoryName)
                     visible: stickerHeader.headerText !== "" || stickerHeader.showPackToggle
 
-                    ZText {
+                    ZHint {
                         Layout.fillWidth: true
                         text: stickerHeader.headerText
-                        font.pixelSize: Theme.fontSmall
                         font.weight: Font.DemiBold
-                        color: ThemeManager.secondaryTextColor
                         elide: Text.ElideRight
                     }
 

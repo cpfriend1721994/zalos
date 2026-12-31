@@ -30,7 +30,7 @@ ZPopupMenu {
                 checkable: true
                 checked: sizeRow.current
                 label: I18n.t(sizeRow.vi, sizeRow.en)
-                onTriggered: { fontSizePopup.styleChosen(sizeRow.st); fontSizePopup.close(); }
+                onTriggered: fontSizePopup.styleChosen(sizeRow.st)
             }
         }
     }

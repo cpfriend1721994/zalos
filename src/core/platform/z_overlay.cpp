@@ -221,6 +221,21 @@ void ZOverlay::unregisterOpenPopup(ZPopupBase* popup) {
     }
 }
 
+void ZOverlay::closeMenusAround(const QQuickItem* row) {
+    if (!row || !row->window()) return;
+    const auto state = overlayStates().constFind(row->window());
+    if (state == overlayStates().cend()) return;
+    QPointer<ZPopupBase> menu;
+    for (const auto& popup : state->popups) {
+        if (popup && popup->contentItem() && popup->contentItem()->isAncestorOf(row)) menu = popup;
+    }
+    while (menu) {
+        QPointer<ZPopupBase> owner = qobject_cast<ZPopupBase*>(menu->property("owner").value<QObject*>());
+        menu->close();
+        menu = owner;
+    }
+}
+
 void ZOverlay::updateModalDim(QQuickWindow* window) {
     if (!window) return;
     auto it = overlayStates().find(window);
