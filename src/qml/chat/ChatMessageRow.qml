@@ -104,7 +104,7 @@ MessageRowItem {
                 onActiveChanged: {
                     msgRow.swipeReturning = !swipeReplyHandler.active;
                     if (swipeReplyHandler.active) return;
-                    const triggered = msgRow.swipeOffset >= Theme.dp(64);
+                    const triggered = msgRow.swipeOffset >= Theme.dp64;
                     if (triggered) {
                         ZaloClient.setReplyTarget(msgRow.msgId);
                         msgRow.focusComposerRequested();
@@ -117,7 +117,7 @@ MessageRowItem {
     Loader {
         active: msgRow.flashing
         anchors.fill: parent
-        anchors.bottomMargin: Theme.dp(14)
+        anchors.bottomMargin: Theme.dp14
         z: -1
         sourceComponent: Rectangle {
             id: flashRect
@@ -208,8 +208,8 @@ MessageRowItem {
                         Layout.alignment: Qt.AlignHCenter
                         Layout.topMargin: 4
                         Layout.bottomMargin: 4
-                        implicitWidth: waveLabel.implicitWidth + Theme.dp(24)
-                        implicitHeight: Theme.dp(28)
+                        implicitWidth: waveLabel.implicitWidth + Theme.dp24
+                        implicitHeight: Theme.dp28
                         radius: height / 2
                         color: waveMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.surfaceColor
                         border.color: ThemeManager.borderColor
@@ -545,16 +545,16 @@ MessageRowItem {
                                 sourceComponent: Item {
                                     id: shareHeader
                                     objectName: "sharedFromHeader"
-                                    height: Theme.dp(28)
+                                    height: Theme.dp28
                                     Row {
                                         id: shareRow
                                         y: (shareHeader.height - shareRow.height) / 2
                                         x: msgRow.authorRight ? Math.max(0, shareHeader.width - shareRow.width) : 0
-                                        spacing: Theme.dp(6)
+                                        spacing: Theme.dp6
                                         Item {
                                             id: shareAvatarBox
-                                            width: Theme.dp(22)
-                                            height: Theme.dp(22)
+                                            width: Theme.dp22
+                                            height: Theme.dp22
                                             ZAvatar {
                                                 anchors.fill: shareAvatarBox
                                                 size: 22
@@ -569,7 +569,7 @@ MessageRowItem {
                                             }
                                         }
                                         ZCaption {
-                                            width: Math.min(implicitWidth, shareHeader.width - Theme.dp(40))
+                                            width: Math.min(implicitWidth, shareHeader.width - Theme.dp40)
                                             text: I18n.t("Đã chia sẻ từ ", "Shared from ") + rowExtra.sharedConvName
                                             elide: Text.ElideRight
                                         }
@@ -622,7 +622,7 @@ MessageRowItem {
                     Component {
                         id: bankAndTranslationComponent
                         ColumnLayout {
-                            spacing: Theme.dp(4)
+                            spacing: Theme.dp4
                             Loader {
                                 Layout.fillWidth: true
                                 sourceComponent: bankNoteComponent

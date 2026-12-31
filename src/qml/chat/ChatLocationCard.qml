@@ -81,7 +81,7 @@ ColumnLayout {
                 objectName: "mapFailedText"
                 visible: osmGrid.failed
                 anchors.top: osmGrid.verticalCenter
-                anchors.topMargin: Theme.dp(16)
+                anchors.topMargin: Theme.dp16
                 anchors.horizontalCenter: osmGrid.horizontalCenter
                 text: I18n.t("Không tải được bản đồ", "Couldn't load the map")
             }
@@ -132,8 +132,8 @@ ColumnLayout {
             spacing: 0
             Rectangle {
                 anchors.horizontalCenter: markerColumn.horizontalCenter
-                width: Theme.dp(36)
-                height: Theme.dp(36)
+                width: Theme.dp36
+                height: Theme.dp36
                 radius: width / 2
                 color: Theme.zaloBlue
                 border.color: "#FFFFFF"
@@ -185,11 +185,11 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: Theme.dp(10)
+        spacing: Theme.dp10
         Rectangle {
             visible: !locCard.hasMap
-            Layout.preferredWidth: Theme.dp(40)
-            Layout.preferredHeight: Theme.dp(40)
+            Layout.preferredWidth: Theme.dp40
+            Layout.preferredHeight: Theme.dp40
             radius: width / 2
             color: Theme.zaloBlueLight
             ZIcon { anchors.centerIn: parent; name: "location"; size: 20; color: Theme.zaloBlueTonalText }

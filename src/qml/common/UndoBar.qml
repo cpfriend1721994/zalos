@@ -13,16 +13,16 @@ ZSurface {
     default property alias extraActions: undoBarRow.data
     signal undoRequested()
 
-    width: Math.min(undoBar.room, undoBarRow.implicitWidth + Theme.dp(24))
-    height: Theme.dp(44)
-    radius: Theme.dp(8)
+    width: Math.min(undoBar.room, undoBarRow.implicitWidth + Theme.dp24)
+    height: Theme.dp44
+    radius: Theme.dp8
 
     RowLayout {
         id: undoBarRow
         anchors.fill: undoBar
-        anchors.leftMargin: Theme.dp(16)
-        anchors.rightMargin: Theme.dp(8)
-        spacing: Theme.dp(12)
+        anchors.leftMargin: Theme.dp16
+        anchors.rightMargin: Theme.dp8
+        spacing: Theme.dp12
 
         ZText {
             Layout.fillWidth: true

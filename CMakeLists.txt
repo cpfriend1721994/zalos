@@ -765,6 +765,10 @@ set(ZALOS_APP_SOURCES
     src/core/paint/label_folder_item.cpp
     src/core/paint/centered_flow_item.h
     src/core/paint/centered_flow_item.cpp
+    src/core/platform/theme_tokens.h
+    src/core/platform/theme_tokens.cpp
+    src/core/platform/ui_window.h
+    src/core/platform/ui_window.cpp
     src/core/paint/chat_card_items.h
     src/core/paint/chat_card_items.cpp
     src/core/paint/chat_chrome_items.h
@@ -839,7 +843,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(zalos_app PRIVATE $<$<CONFIG:Release>:-Os>)
 endif()
 
-set_source_files_properties(src/qml/common/Theme.qml src/qml/common/I18n.qml src/qml/common/UiWindow.qml src/qml/common/MediaSource.qml
+set_source_files_properties(src/qml/common/Theme.qml src/qml/common/I18n.qml
     PROPERTIES
         QT_QML_SINGLETON_TYPE TRUE
 )
@@ -935,7 +939,6 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatVoiceCard.qml
         src/qml/chat/ChatCallCard.qml
         src/qml/common/Theme.qml
-        src/qml/common/UiWindow.qml
         src/qml/auth/LoginView.qml
         src/qml/settings/SettingsModal.qml
         src/qml/settings/SettingsDataTab.qml
@@ -1078,7 +1081,6 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ImageViewerAnnotateBar.qml
         src/qml/chat/ImageViewerThumbStrip.qml
         src/qml/common/ZRoundedImage.qml
-        src/qml/common/MediaSource.qml
         src/qml/common/ZSticker.qml
         src/qml/modals/AppLinkPopup.qml
         src/qml/chat/HiddenPinPopup.qml
@@ -1158,6 +1160,14 @@ if(ZALOS_QML_AOT)
     endif()
 else()
     set_target_properties(zalos_app PROPERTIES QT_QMLCACHEGEN_ARGUMENTS "--only-bytecode")
+endif()
+
+if(ZALOS_QML_AOT AND NOT BUILD_TESTING AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    get_target_property(ZALOS_COMPILED_QML zalos_app SOURCES)
+    list(FILTER ZALOS_COMPILED_QML INCLUDE REGEX "/qmlcache/.*_qml\\.cpp$")
+    set_source_files_properties(${ZALOS_COMPILED_QML} PROPERTIES
+        SKIP_PRECOMPILE_HEADERS ON
+        COMPILE_OPTIONS "-fno-exceptions;-fno-asynchronous-unwind-tables;-fno-unwind-tables")
 endif()
 
 target_link_libraries(zalos_app PUBLIC

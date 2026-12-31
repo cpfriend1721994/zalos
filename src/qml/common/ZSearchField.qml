@@ -20,9 +20,9 @@ FocusScope {
     property bool showIcon: true
     property real iconSize: 15
     property color iconColor: ThemeManager.secondaryTextColor
-    property real startInset: Theme.dp(10)
-    property real iconGap: Theme.dp(8)
-    property real endInset: Theme.dp(10)
+    property real startInset: Theme.dp10
+    property real iconGap: Theme.dp8
+    property real endInset: Theme.dp10
     property color fillColor: ThemeManager.inputFillColor
     property color focusFillColor: box.fillColor
     property color idleBorderColor: ThemeManager.controlBorderColor
@@ -31,8 +31,8 @@ FocusScope {
     property real cornerRadius: Theme.radiusSmall
     property bool clearable: false
     property string clearObjectName: ""
-    property real clearSize: Theme.dp(28)
-    property real clearInset: Theme.dp(4)
+    property real clearSize: Theme.dp28
+    property real clearInset: Theme.dp4
     property real clearGap: 4
     property int clearIconSize: 12
     property color clearIconColor: ThemeManager.textColor
@@ -61,7 +61,7 @@ FocusScope {
     }
 
     implicitWidth: row.implicitWidth + row.anchors.leftMargin + row.anchors.rightMargin
-    implicitHeight: Theme.dp(36)
+    implicitHeight: Theme.dp36
 
     Rectangle {
         anchors.fill: box

@@ -39,10 +39,10 @@ ZSurface {
                 required property bool isImage
                 required property bool isVideo
                 required property int index
-                width: draftChip.isImage ? Theme.dp(56) : Math.min(Theme.dp(180), draftNameText.implicitWidth + Theme.dp(48))
-                height: Theme.dp(56)
+                width: draftChip.isImage ? Theme.dp56 : Math.min(Theme.dp(180), draftNameText.implicitWidth + Theme.dp48)
+                height: Theme.dp56
                 y: Math.round((draftList.height - draftChip.height) / 2)
-                radius: Theme.dp(6)
+                radius: Theme.dp6
                 color: ThemeManager.hoverColor
                 border.color: ThemeManager.borderColor
                 border.width: 1
@@ -62,9 +62,9 @@ ZSurface {
                 RowLayout {
                     visible: !draftChip.isImage
                     anchors.fill: draftChip
-                    anchors.leftMargin: Theme.dp(8)
-                    anchors.rightMargin: Theme.dp(24)
-                    spacing: Theme.dp(6)
+                    anchors.leftMargin: Theme.dp8
+                    anchors.rightMargin: Theme.dp24
+                    spacing: Theme.dp6
                     ZIcon {
                         name: draftChip.isVideo ? "video" : "file"
                         size: 18
@@ -92,9 +92,9 @@ ZSurface {
                     objectName: "draftRemoveBadge"
                     anchors.top: draftChip.top
                     anchors.right: draftChip.right
-                    anchors.margins: Theme.dp(2)
-                    width: Theme.dp(18)
-                    height: Theme.dp(18)
+                    anchors.margins: Theme.dp2
+                    width: Theme.dp18
+                    height: Theme.dp18
                     radius: width / 2
                     color: removeDraftMouse.containsMouse ? Theme.badgeRed : "#99000000"
                     ZIcon { anchors.centerIn: removeDraftBadge; name: "close"; size: 10; color: "#FFFFFF" }

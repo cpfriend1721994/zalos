@@ -20,7 +20,7 @@ ColumnLayout {
         ? ZaloClient.translator.languageName(ZaloClient.translator.sourceOf(block.msgId), I18n.currentLanguage === "en") : ""
     readonly property string targetName: ZaloClient.translator.languageName(ZaloClient.translator.targetLanguage, I18n.currentLanguage === "en")
 
-    spacing: Theme.dp(4)
+    spacing: Theme.dp4
 
     ZDivider {}
 
@@ -46,7 +46,7 @@ ColumnLayout {
     Flow {
         Layout.fillWidth: true
         Layout.maximumWidth: block.maxWidth
-        spacing: Theme.dp(12)
+        spacing: Theme.dp12
 
         ZLinkText {
             objectName: "translationRetry"

@@ -46,7 +46,7 @@ ZPopup {
     }
 
     onClosed: bgPopup.closedRequested()
-    margins: Theme.dp(8)
+    margins: Theme.dp8
     width: Theme.dp(480)
     modal: true
     focus: true
@@ -78,11 +78,11 @@ ZPopup {
     }
 
     contentItem: ColumnLayout {
-        spacing: Theme.dp(12)
+        spacing: Theme.dp12
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Theme.dp(8)
+            spacing: Theme.dp8
 
             ZText {
                 Layout.fillWidth: true
@@ -102,7 +102,7 @@ ZPopup {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Theme.dp(8)
+            spacing: Theme.dp8
 
             ZButton {
                 objectName: "drawingBackgroundModeColor"
@@ -123,7 +123,7 @@ ZPopup {
         ColumnLayout {
             visible: bgPopup.mode === 0
             Layout.fillWidth: true
-            spacing: Theme.dp(10)
+            spacing: Theme.dp10
 
             ZText {
                 Layout.fillWidth: true
@@ -134,7 +134,7 @@ ZPopup {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Theme.dp(10)
+                spacing: Theme.dp10
 
                 Repeater {
                     model: swatchModel
@@ -144,8 +144,8 @@ ZPopup {
                         required property string nameVi
                         required property string nameEn
                         readonly property bool selected: bgPopup.pickedColor === swatchTile.swatch
-                        Layout.preferredWidth: Theme.dp(38)
-                        Layout.preferredHeight: Theme.dp(38)
+                        Layout.preferredWidth: Theme.dp38
+                        Layout.preferredHeight: Theme.dp38
                         radius: width / 2
                         color: swatchTile.swatch
                         border.width: swatchTile.selected ? 3 : 1
@@ -202,7 +202,7 @@ ZPopup {
             visible: bgPopup.mode === 1 && !bgPopup.hasPicture
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.dp(300)
-            spacing: Theme.dp(12)
+            spacing: Theme.dp12
 
             Item { Layout.fillHeight: true }
 
@@ -232,7 +232,7 @@ ZPopup {
         ColumnLayout {
             visible: bgPopup.mode === 1 && bgPopup.hasPicture
             Layout.fillWidth: true
-            spacing: Theme.dp(10)
+            spacing: Theme.dp10
 
             ZText {
                 Layout.fillWidth: true
@@ -289,8 +289,8 @@ ZPopup {
                     visible: bgPopup.pictureReady
                     x: corner.cx - width / 2
                     y: corner.cy - height / 2
-                    width: Theme.dp(16)
-                    height: Theme.dp(16)
+                    width: Theme.dp16
+                    height: Theme.dp16
                     radius: width / 2
                     color: "#FFFFFF"
                     border.color: Theme.zaloBlue
@@ -314,7 +314,7 @@ ZPopup {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Theme.dp(8)
+                spacing: Theme.dp8
 
                 ZButton {
                     variant: "secondary"
@@ -333,7 +333,7 @@ ZPopup {
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.topMargin: Theme.dp(4)
+            Layout.topMargin: Theme.dp4
             Item { Layout.fillWidth: true }
             ZButton {
                 variant: "secondary"

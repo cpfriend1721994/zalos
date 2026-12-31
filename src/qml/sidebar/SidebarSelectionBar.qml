@@ -14,15 +14,15 @@ Rectangle {
     signal cancelRequested()
 
     visible: bar.selectionMode
-    implicitHeight: Theme.dp(44)
-    radius: Theme.dp(8)
+    implicitHeight: Theme.dp44
+    radius: Theme.dp8
     color: Theme.zaloBlueLight
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: Theme.dp(12)
-        anchors.rightMargin: Theme.dp(6)
-        spacing: Theme.dp(6)
+        anchors.leftMargin: Theme.dp12
+        anchors.rightMargin: Theme.dp6
+        spacing: Theme.dp6
 
         ZText {
             objectName: "conversationSelectionCount"
@@ -39,7 +39,7 @@ Rectangle {
             id: selectionActionsButton
             objectName: "conversationSelectionActions"
             variant: "primary"
-            implicitHeight: Theme.dp(30)
+            implicitHeight: Theme.dp30
             enabled: bar.count > 0
             text: I18n.t("Thao tác", "Actions")
             onClicked: bar.actionsRequested(selectionActionsButton)
@@ -48,7 +48,7 @@ Rectangle {
         ZButton {
             objectName: "conversationSelectionCancel"
             variant: "tonal"
-            implicitHeight: Theme.dp(30)
+            implicitHeight: Theme.dp30
             text: I18n.t("Hủy", "Cancel")
             onClicked: bar.cancelRequested()
         }

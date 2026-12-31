@@ -134,7 +134,7 @@ ZModal {
         Layout.fillHeight: true
         searchObjectName: "forwardSearch"
         listObjectName: "forwardTargetList"
-        searchCornerRadius: Theme.dp(6)
+        searchCornerRadius: Theme.dp6
         searchIconSize: 16
         searchIdleBorderColor: ThemeManager.borderColor
         searchFocusBorderColor: ThemeManager.accentColor
@@ -142,9 +142,9 @@ ZModal {
                                                        : I18n.t("Tìm kiếm hội thoại hoặc liên hệ...", "Search conversations or contacts...")
         searchPlaceholderTextColor: ThemeManager.secondaryTextColor
         searchClearable: true
-        searchClearSize: Theme.dp(32)
-        searchClearInset: Theme.dp(10)
-        searchClearGap: Theme.dp(8)
+        searchClearSize: Theme.dp32
+        searchClearInset: Theme.dp10
+        searchClearGap: Theme.dp8
         searchClearIconColor: ThemeManager.secondaryTextColor
         searchClearTooltip: I18n.t("Xóa nội dung tìm kiếm", "Clear search")
         searchRefocusOnClear: false
@@ -258,7 +258,7 @@ ZModal {
         height: 52
         radius: 8
         avatarSize: 38
-        leftInset: rowItem.checkable ? 8 - Theme.dp(4) : 8
+        leftInset: rowItem.checkable ? 8 - Theme.dp4 : 8
         rightInset: 8
         itemSpacing: 10
         checkable: root.canPickMany

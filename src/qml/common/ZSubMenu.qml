@@ -11,7 +11,7 @@ ZHoverMenu {
     function place(): void {
         const overlay = ZOverlay.overlay;
         if (overlay === null || subMenu.row === null || subMenu.owner === null) return;
-        const overlap = -Theme.dp(4);
+        const overlap = -Theme.dp4;
         PopupPlacement.placeSubMenuAt(subMenu, subMenu.owner.background, subMenu.row, overlay, overlap);
     }
     function show(): void {

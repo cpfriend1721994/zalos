@@ -23,8 +23,8 @@ Rectangle {
     signal resetRequested()
     signal doneRequested()
 
-    height: Theme.dp(44)
-    width: Math.min(bar.maxBarWidth, annotateRow.implicitWidth + Theme.dp(28))
+    height: Theme.dp44
+    width: Math.min(bar.maxBarWidth, annotateRow.implicitWidth + Theme.dp28)
     radius: height / 2
     clip: true
     color: "#E0141414"
@@ -38,8 +38,8 @@ Rectangle {
         property string tool: ""
         readonly property bool current: bar.currentTool === atb.tool
         y: Math.round((annotateRow.height - height) / 2)
-        width: Theme.dp(32)
-        height: Theme.dp(32)
+        width: Theme.dp32
+        height: Theme.dp32
         iconColor: "#FFFFFF"
         color: atb.current ? Theme.zaloBlue : ThemeManager.hoverClearColor
         hoverColor: "#26FFFFFF"
@@ -62,8 +62,8 @@ Rectangle {
     Flickable {
         id: annotateFlick
         anchors.fill: bar
-        anchors.leftMargin: Theme.dp(14)
-        anchors.rightMargin: Theme.dp(14)
+        anchors.leftMargin: Theme.dp14
+        anchors.rightMargin: Theme.dp14
         contentWidth: annotateRow.implicitWidth
         contentHeight: height
         clip: true
@@ -75,16 +75,16 @@ Rectangle {
             id: annotateRow
             objectName: "imageViewerAnnotateRow"
             y: Math.round((annotateFlick.height - height) / 2)
-            height: Theme.dp(32)
-            spacing: Theme.dp(8)
+            height: Theme.dp32
+            spacing: Theme.dp8
 
             AnnotateToolBtn { objectName: "screenshotMosaicButton"; visible: bar.screenshotMode; tool: "mosaic"; iconName: "eye_off"; tooltip: I18n.t("Che mờ vùng nhạy cảm", "Blur sensitive area") }
             AnnotateToolBtn { objectName: "screenshotCropButton"; visible: bar.screenshotMode; tool: "crop"; iconName: "crop"; tooltip: I18n.t("Cắt ảnh", "Crop") }
             BarActionBtn {
                 objectName: "screenshotFrameButton"
                 visible: bar.screenshotMode
-                width: Theme.dp(32)
-                height: Theme.dp(32)
+                width: Theme.dp32
+                height: Theme.dp32
                 iconName: "palette"
                 color: bar.styledFrame ? Theme.zaloBlue : ThemeManager.hoverClearColor
                 hoverMuted: bar.styledFrame
@@ -96,7 +96,7 @@ Rectangle {
                 visible: bar.screenshotMode
                 y: Math.round((annotateRow.height - height) / 2)
                 width: 1
-                height: Theme.dp(24)
+                height: Theme.dp24
                 color: "#33FFFFFF"
             }
 
@@ -108,7 +108,7 @@ Rectangle {
             Rectangle {
                 y: Math.round((annotateRow.height - height) / 2)
                 width: 1
-                height: Theme.dp(24)
+                height: Theme.dp24
                 color: "#33FFFFFF"
             }
 
@@ -127,8 +127,8 @@ Rectangle {
                     id: swatchBtn
                     required property string hex
                     y: Math.round((annotateRow.height - height) / 2)
-                    width: Theme.dp(22)
-                    height: Theme.dp(22)
+                    width: Theme.dp22
+                    height: Theme.dp22
                     radius: width / 2
                     color: swatchBtn.hex
                     border.color: swatchBtn.hex === bar.drawHex ? "#FFFFFF" : "#4C000000"
@@ -145,7 +145,7 @@ Rectangle {
             Rectangle {
                 y: Math.round((annotateRow.height - height) / 2)
                 width: 1
-                height: Theme.dp(24)
+                height: Theme.dp24
                 color: "#33FFFFFF"
             }
 

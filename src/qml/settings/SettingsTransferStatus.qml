@@ -4,14 +4,14 @@ import QtQuick.Layouts
 import Zalos
 
 SettingsGroupCard {
-    leftPadding: Theme.dp(16)
-    rightPadding: Theme.dp(12)
-    verticalPadding: Theme.dp(10)
-    spacing: Theme.dp(8)
+    leftPadding: Theme.dp16
+    rightPadding: Theme.dp12
+    verticalPadding: Theme.dp10
+    spacing: Theme.dp8
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: Theme.dp(12)
+        spacing: Theme.dp12
 
         ZText {
             Layout.fillWidth: true

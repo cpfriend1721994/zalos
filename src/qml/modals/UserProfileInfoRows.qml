@@ -23,7 +23,7 @@ ColumnLayout {
         readonly property bool selected: infoRows.genderValue === genderOption.optionValue
 
         Layout.fillWidth: true
-        Layout.preferredHeight: Theme.dp(34)
+        Layout.preferredHeight: Theme.dp34
         radius: Theme.radiusSmall
         color: genderOption.selected ? Theme.zaloBlueLight : ThemeManager.inputFillColor
         border.color: genderOption.selected ? Theme.zaloBlue : ThemeManager.controlBorderColor
@@ -85,8 +85,8 @@ ColumnLayout {
 
     ZLoadingRow {
         visible: ZaloClient.profile.loading
-        Layout.topMargin: Theme.dp(6)
-        Layout.bottomMargin: Theme.dp(6)
+        Layout.topMargin: Theme.dp6
+        Layout.bottomMargin: Theme.dp6
         textSize: Theme.fontBody
         text: I18n.t("Đang tải thông tin cá nhân…", "Loading profile details…")
     }
@@ -109,8 +109,8 @@ ColumnLayout {
 
         ZIconButton {
             visible: ZaloClient.profile.phone !== ""
-            Layout.preferredWidth: Theme.dp(24)
-            Layout.preferredHeight: Theme.dp(24)
+            Layout.preferredWidth: Theme.dp24
+            Layout.preferredHeight: Theme.dp24
             iconName: "copy"
             iconSize: 14
             iconColor: ThemeManager.secondaryTextColor
@@ -131,7 +131,7 @@ ColumnLayout {
         RowLayout {
             visible: infoRows.editing
             Layout.fillWidth: true
-            spacing: Theme.dp(8)
+            spacing: Theme.dp8
 
             GenderOption {
                 optionValue: 0

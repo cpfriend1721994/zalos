@@ -28,7 +28,7 @@ Item {
     }
     readonly property string currentText: control.displayText
     readonly property bool hovered: comboMouse.containsMouse
-    readonly property real availableWidth: Math.max(0, control.width - Theme.dp(34))
+    readonly property real availableWidth: Math.max(0, control.width - Theme.dp34)
     readonly property real longestLabelWidth: control.measureLabels && control.count > 0
         ? TextUtils.maxModelTextWidth(control.model, control.textRole, control.font)
         : 0
@@ -53,9 +53,9 @@ Item {
         }
     }
 
-    implicitHeight: Theme.dp(34)
+    implicitHeight: Theme.dp34
     implicitWidth: Math.max(control.chromeMinimumWidth,
-                            Math.ceil(control.longestLabelWidth) + Theme.dp(10 + 26 + 8) + (control.iconRole !== "" ? Theme.dp(24) : 0))
+                            Math.ceil(control.longestLabelWidth) + Theme.dp(10 + 26 + 8) + (control.iconRole !== "" ? Theme.dp24 : 0))
     Layout.minimumWidth: control.implicitWidth
     focus: true
 
@@ -84,11 +84,11 @@ Item {
 
     RowLayout {
         anchors.fill: control
-        spacing: Theme.dp(8)
+        spacing: Theme.dp8
         ZIcon {
             id: comboIcon
             visible: control.iconRole !== "" && comboIcon.name !== ""
-            Layout.leftMargin: Theme.dp(10)
+            Layout.leftMargin: Theme.dp10
             Layout.alignment: Qt.AlignVCenter
             name: VariantRoles.indexedRoleText(control.model, control.currentIndex, control.iconRole)
             size: 16
@@ -96,8 +96,8 @@ Item {
         }
         Text {
             Layout.fillWidth: true
-            Layout.leftMargin: control.iconRole !== "" ? 0 : Theme.dp(10)
-            Layout.rightMargin: Theme.dp(26)
+            Layout.leftMargin: control.iconRole !== "" ? 0 : Theme.dp10
+            Layout.rightMargin: Theme.dp26
             Layout.alignment: Qt.AlignVCenter
             textFormat: Text.PlainText
             text: control.displayText
@@ -110,7 +110,7 @@ Item {
 
     ZIcon {
         anchors.right: control.right
-        anchors.rightMargin: Theme.dp(8)
+        anchors.rightMargin: Theme.dp8
         anchors.verticalCenter: control.verticalCenter
         name: "chevron_down"
         size: 14
@@ -131,16 +131,16 @@ Item {
 
     ZPopupMenu {
         id: comboPopup
-        y: control.height + Theme.dp(4)
+        y: control.height + Theme.dp4
         minMenuWidth: control.width
         maxMenuWidth: Math.max(control.width, Theme.dp(360))
         contentItem: ListView {
             id: popupList
             clip: true
             reuseItems: true
-            implicitWidth: Math.ceil(control.longestLabelWidth) + Theme.dp(20) + (control.iconRole !== "" ? Theme.dp(24) : 0)
+            implicitWidth: Math.ceil(control.longestLabelWidth) + Theme.dp20 + (control.iconRole !== "" ? Theme.dp24 : 0)
             implicitHeight: Math.min(Theme.dp(240), popupList.contentHeight)
-            spacing: Theme.dp(2)
+            spacing: Theme.dp2
             model: comboPopup.visible ? control.model : null
             currentIndex: control.highlightedIndex
             ZScroll.vertical: ZScrollBar {}
@@ -153,7 +153,7 @@ Item {
                 ListView.onPooled: row.reusing = true
                 ListView.onReused: row.reusing = false
                 width: row.ListView.view ? row.ListView.view.width : control.width
-                height: Theme.dp(34)
+                height: Theme.dp34
                 radius: Theme.radiusSmall
                 color: (!row.reusing && rowMouse.containsMouse) || control.highlightedIndex === row.index
                        ? ThemeManager.hoverColor
@@ -161,9 +161,9 @@ Item {
                 RowLayout {
                     id: rowContent
                     anchors.fill: row
-                    anchors.leftMargin: Theme.dp(10)
-                    anchors.rightMargin: Theme.dp(10)
-                    spacing: Theme.dp(8)
+                    anchors.leftMargin: Theme.dp10
+                    anchors.rightMargin: Theme.dp10
+                    spacing: Theme.dp8
                     ZIcon {
                         id: delegateIcon
                         visible: control.iconRole !== "" && delegateIcon.name !== ""

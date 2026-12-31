@@ -147,7 +147,7 @@ Item {
                     }
                     ZComboBox {
                         id: ruleStartCombo
-                        chromeMinimumWidth: Theme.dp(96)
+                        chromeMinimumWidth: Theme.dp96
                         measureLabels: false
                         model: ZaloClient.business.autoReplyTimeLabels
                     }
@@ -156,7 +156,7 @@ Item {
                     }
                     ZComboBox {
                         id: ruleEndCombo
-                        chromeMinimumWidth: Theme.dp(96)
+                        chromeMinimumWidth: Theme.dp96
                         measureLabels: false
                         model: ZaloClient.business.autoReplyTimeLabels
                     }

@@ -16,7 +16,7 @@ Rectangle {
     signal removeRequested()
 
     implicitHeight: Math.max(Theme.dp(reminderRow.minimumHeight), rowContent.implicitHeight + Theme.dp(reminderRow.contentPadding))
-    radius: Theme.dp(6)
+    radius: Theme.dp6
     color: rowHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
 
     HoverHandler { id: rowHover }
@@ -30,9 +30,9 @@ Rectangle {
     RowLayout {
         id: rowContent
         anchors.fill: reminderRow
-        anchors.leftMargin: Theme.dp(4)
-        anchors.rightMargin: Theme.dp(4)
-        spacing: Theme.dp(8)
+        anchors.leftMargin: Theme.dp4
+        anchors.rightMargin: Theme.dp4
+        spacing: Theme.dp8
 
         ZIcon {
             name: "reminder"
@@ -56,8 +56,8 @@ Rectangle {
         }
         ZIconButton {
             id: removeButton
-            Layout.preferredWidth: Theme.dp(26)
-            Layout.preferredHeight: Theme.dp(26)
+            Layout.preferredWidth: Theme.dp26
+            Layout.preferredHeight: Theme.dp26
             opacity: rowHover.hovered || removeButton.activeFocus || InputActivity.touchActive ? 1 : 0
             iconName: "trash"
             iconSize: 14

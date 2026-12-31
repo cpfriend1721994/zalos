@@ -92,7 +92,7 @@ Window {
         id: globalTooltip
         objectName: "globalTooltip"
         parent: ZOverlay.overlay
-        width: Math.min(globalTooltip.implicitWidth, Theme.dp(300), mainWindow.width - Theme.dp(12))
+        width: Math.min(globalTooltip.implicitWidth, Theme.dp(300), mainWindow.width - Theme.dp12)
         readonly property Item target: Tooltips.target
         readonly property real anchorX: globalTooltip.target !== null && ZOverlay.overlay !== null
                                         ? PopupPlacement.mapX(globalTooltip.target, ZOverlay.overlay, 0, 0) : 0
@@ -100,13 +100,13 @@ Window {
                                         ? PopupPlacement.mapY(globalTooltip.target, ZOverlay.overlay, 0, 0) : 0
         readonly property real targetWidth: globalTooltip.target !== null ? globalTooltip.target.width : 0
         readonly property real targetHeight: globalTooltip.target !== null ? globalTooltip.target.height : 0
-        x: Math.round(Math.max(Theme.dp(6), Math.min(mainWindow.width - width - Theme.dp(6),
+        x: Math.round(Math.max(Theme.dp6, Math.min(mainWindow.width - width - Theme.dp6,
                                                      globalTooltip.anchorX + (globalTooltip.targetWidth - width) / 2)))
         y: {
-            const above = globalTooltip.anchorY - height - Theme.dp(6);
-            if (above >= Theme.dp(6)) return Math.round(above);
-            return Math.round(Math.min(mainWindow.height - height - Theme.dp(6),
-                                       globalTooltip.anchorY + globalTooltip.targetHeight + Theme.dp(6)));
+            const above = globalTooltip.anchorY - height - Theme.dp6;
+            if (above >= Theme.dp6) return Math.round(above);
+            return Math.round(Math.min(mainWindow.height - height - Theme.dp6,
+                                       globalTooltip.anchorY + globalTooltip.targetHeight + Theme.dp6));
         }
         shown: globalTooltip.target !== null && Tooltips.text !== ""
         openDelay: Tooltips.delay
@@ -320,10 +320,10 @@ Window {
                 onShortcutsRequested: ZaloClient.ui.showShortcutsHelp = true
                 onLogoutRequested: mainWindow.openLogoutDialog()
                 visible: !mainWindow.isChatFocused
-                Layout.preferredWidth: mainWindow.isCompactMode ? Theme.dp(52) : Theme.railWidth
+                Layout.preferredWidth: mainWindow.isCompactMode ? Theme.dp52 : Theme.railWidth
                 z: 10
-                Layout.minimumWidth: mainWindow.isCompactMode ? Theme.dp(52) : Theme.railWidth
-                Layout.maximumWidth: mainWindow.isCompactMode ? Theme.dp(52) : Theme.railWidth
+                Layout.minimumWidth: mainWindow.isCompactMode ? Theme.dp52 : Theme.railWidth
+                Layout.maximumWidth: mainWindow.isCompactMode ? Theme.dp52 : Theme.railWidth
                 Layout.fillHeight: true
             }
 
@@ -473,24 +473,24 @@ Window {
         active: false
         z: 2502
         anchors.right: mainWindow.contentItem.right
-        anchors.rightMargin: Theme.dp(16)
+        anchors.rightMargin: Theme.dp16
         anchors.top: mainWindow.contentItem.top
-        anchors.topMargin: Theme.dp(16)
+        anchors.topMargin: Theme.dp16
         sourceComponent: FriendRequestToast {
             objectName: "friendRequestToast"
-            room: mainWindow.contentItem.width - Theme.dp(32)
+            room: mainWindow.contentItem.width - Theme.dp32
             onCloseRequested: friendToastLoader.active = false
         }
     }
 
     Column {
         id: bottomBars
-        readonly property real room: mainWindow.contentItem.width - Theme.dp(32)
+        readonly property real room: mainWindow.contentItem.width - Theme.dp32
         z: 2501
         anchors.horizontalCenter: mainWindow.contentItem.horizontalCenter
         anchors.bottom: mainWindow.contentItem.bottom
-        anchors.bottomMargin: Theme.dp(24) + mainWindow.callBarInset
-        spacing: Theme.dp(8)
+        anchors.bottomMargin: Theme.dp24 + mainWindow.callBarInset
+        spacing: Theme.dp8
 
         Loader {
             active: ZaloClient.removal.pendingRecallMessage !== ""
@@ -555,15 +555,15 @@ Window {
             objectName: "noticeBox"
             visible: false
             anchors.horizontalCenter: bottomBars.horizontalCenter
-            width: Math.min(bottomBars.room, noticeText.implicitWidth + Theme.dp(32))
-            height: noticeText.implicitHeight + Theme.dp(20)
-            radius: Theme.dp(8)
+            width: Math.min(bottomBars.room, noticeText.implicitWidth + Theme.dp32)
+            height: noticeText.implicitHeight + Theme.dp20
+            radius: Theme.dp8
 
             ZText {
                 id: noticeText
                 objectName: "noticeText"
                 anchors.centerIn: noticeBox
-                width: Math.min(implicitWidth, noticeBox.width - Theme.dp(32))
+                width: Math.min(implicitWidth, noticeBox.width - Theme.dp32)
                 wrapMode: Text.Wrap
                 horizontalAlignment: Text.AlignHCenter
                 font.pixelSize: Theme.fontSmall

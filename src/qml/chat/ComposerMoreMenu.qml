@@ -18,8 +18,8 @@ ZHoverMenu {
     id: composerMoreMenu
     objectName: "composerMoreMenu"
     triggerHovered: composerMoreMenu.attachHovered
-    x: composerMoreMenu.toolsOnTop ? anchoredX : Theme.dp(12)
-    y: composerMoreMenu.toolsOnTop ? anchoredY : Math.max(8, composerMoreMenu.composerTop - height - Theme.dp(12))
+    x: composerMoreMenu.toolsOnTop ? anchoredX : Theme.dp12
+    y: composerMoreMenu.toolsOnTop ? anchoredY : Math.max(8, composerMoreMenu.composerTop - height - Theme.dp12)
     onImplicitHeightChanged: composerMoreMenu.repositionIfOpen()
 
     function repositionIfOpen(): void {

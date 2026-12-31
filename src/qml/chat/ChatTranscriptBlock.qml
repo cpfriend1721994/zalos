@@ -18,7 +18,7 @@ ColumnLayout {
     readonly property bool isPartial: block.isDone && ZaloClient.voiceTranscriber.isPartial(block.msgId)
     readonly property string errorDetail: block.transcriptState === "failed" ? ZaloClient.voiceTranscriber.errorOf(block.msgId) : ""
 
-    spacing: Theme.dp(4)
+    spacing: Theme.dp4
 
     ZDivider {}
 
@@ -44,7 +44,7 @@ ColumnLayout {
     Flow {
         Layout.fillWidth: true
         Layout.maximumWidth: block.maxWidth
-        spacing: Theme.dp(12)
+        spacing: Theme.dp12
 
         ZLinkText {
             objectName: "transcriptCopy"

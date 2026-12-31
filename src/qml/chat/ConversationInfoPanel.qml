@@ -11,7 +11,7 @@ Rectangle {
 
     readonly property bool isPinned: ZaloClient.currentConversationPinned
     readonly property bool isMuted: ZaloClient.currentConversationMuted
-    readonly property int quickActionWidth: Math.max(Theme.dp(48), Math.min(Theme.dp(84), Math.floor((width - Theme.dp(24) - Theme.dp(6) * (infoView.actionColumns - 1)) / infoView.actionColumns)))
+    readonly property int quickActionWidth: Math.max(Theme.dp48, Math.min(Theme.dp(84), Math.floor((width - Theme.dp24 - Theme.dp6 * (infoView.actionColumns - 1)) / infoView.actionColumns)))
     readonly property list<var> ttlLabels: [I18n.t("Tắt", "Off"), I18n.t("1 ngày", "1 day"),
         I18n.t("7 ngày", "7 days"), I18n.t("14 ngày", "14 days")]
     readonly property list<var> noMemberAvatars: []
@@ -33,10 +33,10 @@ Rectangle {
         property string caption: ""
         property bool active: false
         property bool danger: false
-        readonly property int circleSize: Math.min(Theme.dp(36), Math.max(Theme.dp(28), root.quickActionWidth - Theme.dp(6)))
+        readonly property int circleSize: Math.min(Theme.dp36, Math.max(Theme.dp28, root.quickActionWidth - Theme.dp6))
         signal triggered()
 
-        spacing: Theme.dp(6)
+        spacing: Theme.dp6
         Layout.preferredWidth: root.quickActionWidth
         Layout.alignment: Qt.AlignTop
 
@@ -75,9 +75,9 @@ Rectangle {
         property alias contentSpacing: cardColumn.spacing
 
         Layout.fillWidth: true
-        Layout.leftMargin: Theme.dp(10)
-        Layout.rightMargin: Theme.dp(10)
-        implicitHeight: cardColumn.implicitHeight + Theme.dp(12)
+        Layout.leftMargin: Theme.dp10
+        Layout.rightMargin: Theme.dp10
+        implicitHeight: cardColumn.implicitHeight + Theme.dp12
         radius: Theme.radiusMedium
         color: ThemeManager.cardBackgroundColor
 
@@ -86,9 +86,9 @@ Rectangle {
             anchors.left: card.left
             anchors.right: card.right
             anchors.verticalCenter: card.verticalCenter
-            anchors.leftMargin: Theme.dp(6)
-            anchors.rightMargin: Theme.dp(6)
-            spacing: Theme.dp(4)
+            anchors.leftMargin: Theme.dp6
+            anchors.rightMargin: Theme.dp6
+            spacing: Theme.dp4
         }
     }
 
@@ -108,12 +108,12 @@ Rectangle {
 
             ColumnLayout {
                 width: bodyScroll.width
-                spacing: Theme.dp(10)
+                spacing: Theme.dp10
 
                 ZIconButton {
                     objectName: "infoBackButton"
                     visible: root.compactWindow
-                    Layout.leftMargin: Theme.dp(8)
+                    Layout.leftMargin: Theme.dp8
                     iconName: "arrow_left"
                     iconSize: 16
                     tooltip: I18n.t("Quay lại cuộc trò chuyện", "Back to the chat")
@@ -122,10 +122,10 @@ Rectangle {
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    Layout.topMargin: Theme.dp(24)
-                    Layout.leftMargin: Theme.dp(16)
-                    Layout.rightMargin: Theme.dp(16)
-                    spacing: Theme.dp(8)
+                    Layout.topMargin: Theme.dp24
+                    Layout.leftMargin: Theme.dp16
+                    Layout.rightMargin: Theme.dp16
+                    spacing: Theme.dp8
 
                     Item {
                         objectName: "infoAvatarBox"
@@ -174,13 +174,13 @@ Rectangle {
                     RowLayout {
                         Layout.alignment: Qt.AlignHCenter
                         Layout.fillWidth: true
-                        Layout.topMargin: Theme.dp(4)
-                        spacing: Theme.dp(8)
+                        Layout.topMargin: Theme.dp4
+                        spacing: Theme.dp8
 
                         Item {
                             visible: renameButton.visible
-                            Layout.preferredWidth: Theme.dp(24)
-                            Layout.preferredHeight: Theme.dp(24)
+                            Layout.preferredWidth: Theme.dp24
+                            Layout.preferredHeight: Theme.dp24
                         }
 
                         ZTitle {
@@ -195,8 +195,8 @@ Rectangle {
                         ZIconButton {
                             id: renameButton
                             visible: infoView.canRename
-                            Layout.preferredWidth: Theme.dp(24)
-                            Layout.preferredHeight: Theme.dp(24)
+                            Layout.preferredWidth: Theme.dp24
+                            Layout.preferredHeight: Theme.dp24
                             iconName: "edit"
                             iconSize: 14
                             iconColor: ThemeManager.secondaryTextColor
@@ -209,9 +209,9 @@ Rectangle {
                     Rectangle {
                         visible: infoView.isCommunity
                         Layout.alignment: Qt.AlignHCenter
-                        implicitWidth: communityBadgeRow.implicitWidth + Theme.dp(16)
-                        implicitHeight: communityBadgeRow.implicitHeight + Theme.dp(6)
-                        radius: Theme.dp(10)
+                        implicitWidth: communityBadgeRow.implicitWidth + Theme.dp16
+                        implicitHeight: communityBadgeRow.implicitHeight + Theme.dp6
+                        radius: Theme.dp10
                         color: ThemeManager.inputFillColor
                         border.color: ThemeManager.borderColor
                         border.width: 1
@@ -219,7 +219,7 @@ Rectangle {
                         RowLayout {
                             id: communityBadgeRow
                             anchors.centerIn: parent
-                            spacing: Theme.dp(4)
+                            spacing: Theme.dp4
                             ZIcon { name: "group"; size: 12; color: Theme.zaloBlue }
                             ZCaption {
                                 font.weight: Font.Medium
@@ -240,11 +240,11 @@ Rectangle {
                 GridLayout {
                     objectName: "infoQuickActions"
                     Layout.alignment: Qt.AlignHCenter
-                    Layout.topMargin: Theme.dp(8)
-                    Layout.bottomMargin: Theme.dp(4)
+                    Layout.topMargin: Theme.dp8
+                    Layout.bottomMargin: Theme.dp4
                     columns: infoView.actionColumns
-                    rowSpacing: Theme.dp(8)
-                    columnSpacing: Theme.dp(6)
+                    rowSpacing: Theme.dp8
+                    columnSpacing: Theme.dp6
 
                     QuickAction {
                         iconName: root.isMuted ? "bell_off" : "bell"
@@ -337,17 +337,17 @@ Rectangle {
 
                 InfoCard {
                     visible: infoView.hasConversation
-                    contentSpacing: Theme.dp(6)
+                    contentSpacing: Theme.dp6
 
                     RowLayout {
                         objectName: "autoDeleteSection"
                         visible: infoView.hasConversation && !ZaloClient.currentConversationIsCloud && !ZaloClient.currentConversationIsOfficial
                         Layout.fillWidth: true
-                        Layout.leftMargin: Theme.dp(4)
-                        Layout.rightMargin: Theme.dp(4)
-                        Layout.topMargin: Theme.dp(2)
-                        Layout.bottomMargin: Theme.dp(2)
-                        spacing: Theme.dp(8)
+                        Layout.leftMargin: Theme.dp4
+                        Layout.rightMargin: Theme.dp4
+                        Layout.topMargin: Theme.dp2
+                        Layout.bottomMargin: Theme.dp2
+                        spacing: Theme.dp8
 
                         ZIcon { name: "timer"; size: 16; color: Theme.zaloBlue }
                         ZText {
@@ -369,7 +369,7 @@ Rectangle {
                     ColumnLayout {
                         visible: infoView.hasConversation
                         Layout.fillWidth: true
-                        spacing: Theme.dp(4)
+                        spacing: Theme.dp4
 
                         InfoSectionHeader {
                             objectName: "infoSectionReminders"
@@ -427,7 +427,7 @@ Rectangle {
                     }
                 }
 
-                Item { Layout.preferredHeight: Theme.dp(12) }
+                Item { Layout.preferredHeight: Theme.dp12 }
             }
         }
 

@@ -9,16 +9,16 @@ Rectangle {
     property bool zoomable: false
     property string zoomCaption: ""
 
-    implicitWidth: Theme.dp(96)
+    implicitWidth: Theme.dp96
     implicitHeight: implicitWidth
     color: "#FFFFFF"
-    radius: Theme.dp(4)
+    radius: Theme.dp4
 
     Image {
         anchors.fill: parent
-        anchors.margins: Theme.dp(4)
-        sourceSize.width: width > 0 ? width : Theme.dp(96)
-        sourceSize.height: height > 0 ? height : Theme.dp(96)
+        anchors.margins: Theme.dp4
+        sourceSize.width: width > 0 ? width : Theme.dp96
+        sourceSize.height: height > 0 ? height : Theme.dp96
         source: root.imageUrl
         asynchronous: true
         smooth: false

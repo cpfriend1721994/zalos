@@ -104,7 +104,7 @@ Item {
         popups.mapPickerLabel = label;
         popups.mapPickerFallbackHref = fallbackHref;
         const menu = mapPickerMenuLazy.ensure() as ZPopupMenu;
-        const p = popups.mappedPoint(anchor, 0, anchor.height + Theme.dp(4));
+        const p = popups.mappedPoint(anchor, 0, anchor.height + Theme.dp4);
         popups.placePopup(menu, p.x, p.y);
         menu.open();
     }
@@ -190,7 +190,7 @@ Item {
             id: headerMoreMenu
             objectName: "headerMoreMenu"
             contentItem: ColumnLayout {
-                spacing: Theme.dp(2)
+                spacing: Theme.dp2
                 ZActionRows {
                     owner: headerMoreMenu
                     actions: ChatMenuModel {
@@ -251,7 +251,7 @@ Item {
             readonly property string topicCliMsgId: pinMenuTopic.cliMsgId
             readonly property string topicTitle: pinMenuTopic.title
             contentItem: ColumnLayout {
-                spacing: Theme.dp(2)
+                spacing: Theme.dp2
                 ZMenuRow {
                     visible: pinItemMenu.topicMsgId !== ""
                     icon: "open_external"

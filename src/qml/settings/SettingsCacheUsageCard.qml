@@ -28,10 +28,10 @@ SettingsGroupCard {
         return dark ? "#e24d8b" : "#ee7fac";
     }
 
-    leftPadding: Theme.dp(16)
-    rightPadding: Theme.dp(12)
-    verticalPadding: Theme.dp(14)
-    spacing: Theme.dp(12)
+    leftPadding: Theme.dp16
+    rightPadding: Theme.dp12
+    verticalPadding: Theme.dp14
+    spacing: Theme.dp12
 
     VariantRowModel {
         id: kindRows
@@ -41,7 +41,7 @@ SettingsGroupCard {
     Flow {
         id: usageHead
         Layout.fillWidth: true
-        spacing: Theme.dp(12)
+        spacing: Theme.dp12
         readonly property real totalSpace: usageHead.width - clearAllButton.width - usageHead.spacing
 
         ColumnLayout {
@@ -76,13 +76,13 @@ SettingsGroupCard {
         id: usageBar
         objectName: "cacheUsageBar"
         readonly property int segmentGap: 2
-        readonly property real minSegment: Theme.dp(4)
+        readonly property real minSegment: Theme.dp4
         readonly property int usedKinds: ZaloClient.storage.cacheUsedKinds
         readonly property real sharedWidth: Math.max(0, usageBar.width - usageBar.usedKinds * usageBar.minSegment
                                                         - Math.max(0, usageBar.usedKinds - 1) * usageBar.segmentGap)
         Layout.fillWidth: true
-        Layout.preferredHeight: Theme.dp(12)
-        radius: Theme.dp(4)
+        Layout.preferredHeight: Theme.dp12
+        radius: Theme.dp4
         color: usageBar.usedKinds > 0 ? ThemeManager.hoverClearColor : ThemeManager.hoverColor
 
         Row {
@@ -100,14 +100,14 @@ SettingsGroupCard {
                     visible: segment.itemBytes > 0
                     width: usageBar.minSegment + usageBar.sharedWidth * segment.itemShare
                     height: usageBar.height
-                    radius: Math.min(Theme.dp(4), segment.width / 2)
+                    radius: Math.min(Theme.dp4, segment.width / 2)
                     color: usageCard.colorFor(segment.itemKey, ThemeManager.isDarkMode)
 
                     MouseArea {
                         id: segmentMouse
                         anchors.fill: parent
-                        anchors.topMargin: -Theme.dp(6)
-                        anchors.bottomMargin: -Theme.dp(6)
+                        anchors.topMargin: -Theme.dp6
+                        anchors.bottomMargin: -Theme.dp6
                         hoverEnabled: true
                         acceptedButtons: Qt.NoButton
                     }
@@ -136,16 +136,16 @@ SettingsGroupCard {
                 required property real itemBytes
                 readonly property bool used: kindRow.itemBytes > 0
                 width: kindColumn.width
-                height: Math.max(Theme.dp(38), kindLabel.implicitHeight + Theme.dp(10))
+                height: Math.max(Theme.dp38, kindLabel.implicitHeight + Theme.dp10)
 
                 RowLayout {
                     anchors.fill: parent
-                    spacing: Theme.dp(10)
+                    spacing: Theme.dp10
 
                     Rectangle {
-                        Layout.preferredWidth: Theme.dp(10)
-                        Layout.preferredHeight: Theme.dp(10)
-                        radius: Theme.dp(3)
+                        Layout.preferredWidth: Theme.dp10
+                        Layout.preferredHeight: Theme.dp10
+                        radius: Theme.dp3
                         opacity: kindRow.used ? 1 : 0.35
                         color: usageCard.colorFor(kindRow.itemKey, ThemeManager.isDarkMode)
                     }

@@ -11,7 +11,7 @@ ZPopupMenu {
     minMenuWidth: 0
 
     contentItem: RowLayout {
-        spacing: Theme.dp(8)
+        spacing: Theme.dp8
         ListModel {
             id: textColorModel
             ListElement { st: "c_"; hex: ""; vi: "Mặc định"; en: "Default" }
@@ -29,8 +29,8 @@ ZPopupMenu {
                 required property string vi
                 required property string en
                 readonly property bool current: (ZaloClient.composer.active.color || "c_") === swatch.st
-                width: Theme.dp(28)
-                height: Theme.dp(28)
+                width: Theme.dp28
+                height: Theme.dp28
                 radius: width / 2
                 color: swatch.hex !== "" ? swatch.hex : ThemeManager.textColor
                 border.color: swatch.current ? Theme.zaloBlue : ThemeManager.borderColor

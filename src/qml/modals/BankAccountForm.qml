@@ -71,8 +71,8 @@ ColumnLayout {
         objectName: "bankPreviewCard"
         visible: form.draft.bin > 0 || form.draft.number !== ""
         Layout.fillWidth: true
-        implicitHeight: previewRow.implicitHeight + Theme.dp(20)
-        radius: Theme.dp(10)
+        implicitHeight: previewRow.implicitHeight + Theme.dp20
+        radius: Theme.dp10
         color: ThemeManager.inputFillColor
         border.color: ThemeManager.borderColor
         border.width: 1
@@ -80,7 +80,7 @@ ColumnLayout {
         RowLayout {
             id: previewRow
             anchors.fill: parent
-            anchors.margins: Theme.dp(10)
+            anchors.margins: Theme.dp10
             spacing: 10
             ZQrCode {
                 objectName: "bankPreviewQr"
@@ -118,8 +118,8 @@ ColumnLayout {
             }
             ZIconButton {
                 visible: form.draft.bin > 0
-                width: Theme.dp(26)
-                height: Theme.dp(26)
+                width: Theme.dp26
+                height: Theme.dp26
                 iconName: "close"
                 iconSize: 14
                 iconColor: ThemeManager.secondaryTextColor
@@ -151,18 +151,18 @@ ColumnLayout {
             required property int index
             readonly property BankRowView row: bankRows.at(bankRow.index)
             Layout.fillWidth: true
-            implicitHeight: Theme.dp(40)
+            implicitHeight: Theme.dp40
             radius: Theme.radiusSmall
             color: bankMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: Theme.dp(8)
-                anchors.rightMargin: Theme.dp(8)
+                anchors.leftMargin: Theme.dp8
+                anchors.rightMargin: Theme.dp8
                 spacing: 10
                 BankLogo {
                     bin: bankRow.row.bin
                     shortName: bankRow.row.shortName
-                    size: Theme.dp(28)
+                    size: Theme.dp28
                 }
                 ZText {
                     Layout.fillWidth: true

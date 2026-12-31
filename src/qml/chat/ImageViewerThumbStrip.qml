@@ -8,9 +8,9 @@ ListView {
     signal thumbClicked(int index, int modifiers)
 
     reuseItems: true
-    height: Theme.dp(56)
+    height: Theme.dp56
     orientation: ListView.Horizontal
-    spacing: Theme.dp(8)
+    spacing: Theme.dp8
     clip: true
     model: ImageViewerState.items
     currentIndex: ImageViewerState.index
@@ -21,9 +21,9 @@ ListView {
         id: thumbTile
         required property ImageViewerEntry modelData
         required property int index
-        width: Theme.dp(56)
-        height: Theme.dp(56)
-        radius: Theme.dp(6)
+        width: Theme.dp56
+        height: Theme.dp56
+        radius: Theme.dp6
         color: "transparent"
         border.width: thumbTile.index === ImageViewerState.index ? 2 : 0
         border.color: "#FFFFFF"
@@ -32,7 +32,7 @@ ListView {
         Image {
             anchors.fill: thumbTile
             anchors.margins: 2
-            source: MediaSource.toSource(thumbTile.modelData.thumb !== "" ? thumbTile.modelData.thumb : thumbTile.modelData.url)
+            source: TextUtils.mediaSourceUrl(thumbTile.modelData.thumb !== "" ? thumbTile.modelData.thumb : thumbTile.modelData.url)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             sourceSize.width: 112
@@ -41,8 +41,8 @@ ListView {
         Rectangle {
             visible: thumbTile.modelData.isVideo
             anchors.centerIn: thumbTile
-            width: Theme.dp(22)
-            height: Theme.dp(22)
+            width: Theme.dp22
+            height: Theme.dp22
             radius: width / 2
             color: "#99000000"
             ZIcon {
@@ -56,9 +56,9 @@ ListView {
             visible: ImageViewerState.selectedCount > 0 && ImageViewerState.isSelected(thumbTile.index)
             anchors.top: thumbTile.top
             anchors.right: thumbTile.right
-            anchors.margins: Theme.dp(3)
-            width: Theme.dp(18)
-            height: Theme.dp(18)
+            anchors.margins: Theme.dp3
+            width: Theme.dp18
+            height: Theme.dp18
             radius: width / 2
             color: Theme.zaloBlue
             ZIcon {

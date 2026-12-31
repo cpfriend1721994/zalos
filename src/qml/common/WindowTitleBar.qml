@@ -25,7 +25,7 @@ Rectangle {
         else if (action === "close") root.window.close();
     }
 
-    implicitHeight: Theme.dp(36)
+    implicitHeight: Theme.dp36
     color: ThemeManager.titleBarColor
 
     Item {
@@ -51,8 +51,8 @@ Rectangle {
         required property string modelData
         objectName: modelData === "minimize" ? "titleBarMinimize"
                                              : (modelData === "maximize" ? "titleBarMaximize" : "titleBarClose")
-        width: Theme.dp(24)
-        height: Theme.dp(24)
+        width: Theme.dp24
+        height: Theme.dp24
         radius: width / 2
         iconName: modelData === "minimize"
                   ? "window_minimize"
@@ -71,9 +71,9 @@ Rectangle {
         id: leftButtonsRow
         objectName: "titleBarLeftButtons"
         anchors.left: root.left
-        anchors.leftMargin: Theme.dp(6)
+        anchors.leftMargin: Theme.dp6
         anchors.verticalCenter: root.verticalCenter
-        spacing: Theme.dp(6)
+        spacing: Theme.dp6
         visible: leftRepeater.count > 0
 
         Repeater {
@@ -87,25 +87,25 @@ Rectangle {
         id: appIcon
         objectName: "windowTitleIcon"
         x: root.iconOnRight
-           ? Math.max(0, root.width - width - Theme.dp(10))
-           : (leftRepeater.count > 0 ? (leftButtonsRow.x + leftButtonsRow.width + Theme.dp(8)) : Theme.dp(10))
+           ? Math.max(0, root.width - width - Theme.dp10)
+           : (leftRepeater.count > 0 ? (leftButtonsRow.x + leftButtonsRow.width + Theme.dp8) : Theme.dp10)
         anchors.verticalCenter: root.verticalCenter
         source: "qrc:/Zalos/assets/icons/zalos.svg"
-        sourceSize.width: Math.ceil(Theme.dp(16) * Screen.devicePixelRatio)
-        sourceSize.height: Math.ceil(Theme.dp(16) * Screen.devicePixelRatio)
-        width: Theme.dp(16)
-        height: Theme.dp(16)
+        sourceSize.width: Math.ceil(Theme.dp16 * Screen.devicePixelRatio)
+        sourceSize.height: Math.ceil(Theme.dp16 * Screen.devicePixelRatio)
+        width: Theme.dp16
+        height: Theme.dp16
         smooth: true
     }
 
     ZText {
         objectName: "windowTitleText"
         readonly property real minX: root.iconOnRight
-                                     ? (leftButtonsRow.x + leftButtonsRow.width + Theme.dp(8))
-                                     : (appIcon.x + appIcon.width + Theme.dp(8))
+                                     ? (leftButtonsRow.x + leftButtonsRow.width + Theme.dp8)
+                                     : (appIcon.x + appIcon.width + Theme.dp8)
         readonly property real maxX: root.iconOnRight
-                                     ? (appIcon.x - Theme.dp(8))
-                                     : (rightRepeater.count > 0 ? (rightButtonsRow.x - Theme.dp(8)) : (root.width - Theme.dp(10)))
+                                     ? (appIcon.x - Theme.dp8)
+                                     : (rightRepeater.count > 0 ? (rightButtonsRow.x - Theme.dp8) : (root.width - Theme.dp10))
         x: Math.max(minX, Math.min((root.width - width) / 2, maxX - width))
         width: Math.min(implicitWidth, Math.max(0, maxX - minX))
         anchors.verticalCenter: root.verticalCenter
@@ -119,9 +119,9 @@ Rectangle {
         id: rightButtonsRow
         objectName: "titleBarRightButtons"
         anchors.right: root.right
-        anchors.rightMargin: Theme.dp(6)
+        anchors.rightMargin: Theme.dp6
         anchors.verticalCenter: root.verticalCenter
-        spacing: Theme.dp(6)
+        spacing: Theme.dp6
         visible: rightRepeater.count > 0
 
         Repeater {

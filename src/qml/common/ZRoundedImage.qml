@@ -42,9 +42,9 @@ Item {
                                        : Math.max(0, Math.ceil(root.height / 16) * 16)
     readonly property string sourceText: TextUtils.urlText(root.source)
     readonly property string resolvedSource: (root.blur > 0 || root.tint.a > 0)
-        ? MediaSource.toFrostedRoundedSource(root.source, root.roundedRadius, root.topOnly, root.cropMode,
+        ? TextUtils.roundedMediaSourceUrl(root.source, root.roundedRadius, root.topOnly, root.cropMode,
                                              root.roundedBoxW, root.roundedBoxH, root.blur, root.tint, root.tintContrast)
-        : MediaSource.toRoundedSource(root.source, root.roundedRadius, root.topOnly, root.cropMode,
+        : TextUtils.roundedMediaSourceUrl(root.source, root.roundedRadius, root.topOnly, root.cropMode,
                                       root.roundedBoxW, root.roundedBoxH)
 
     function decodeEdge(px: real): int {
@@ -106,8 +106,8 @@ Item {
         visible: !root.ready ? (root.loadSlow || img.status !== Image.Loading) : img.opacity < 1.0
         Loader {
             anchors.centerIn: parent
-            width: Theme.dp(20)
-            height: Theme.dp(20)
+            width: Theme.dp20
+            height: Theme.dp20
             active: img.status === Image.Loading && root.loadSlow
                     && !root.animReady && root.width >= 48 && root.height >= 48
                     && root.visible && UiWindow.showing

@@ -33,7 +33,7 @@ ZModal {
     }
 
     component SectionLabel: ZHint {
-        Layout.topMargin: Theme.dp(6)
+        Layout.topMargin: Theme.dp6
         font.weight: Font.DemiBold
     }
 
@@ -64,13 +64,13 @@ ZModal {
         ColumnLayout {
             id: pollBody
             width: bodyScroll.availableWidth
-            spacing: Theme.dp(8)
+            spacing: Theme.dp8
 
             ZTextField {
                 id: questionInput
                 objectName: "pollQuestionInput"
                 Layout.fillWidth: true
-                implicitHeight: Theme.dp(44)
+                implicitHeight: Theme.dp44
                 maximumLength: 200
                 placeholderText: I18n.t("Đặt câu hỏi bình chọn", "Ask a question")
                 font.pixelSize: Theme.fontBodyLarge
@@ -94,7 +94,7 @@ ZModal {
                     id: pollOptionRow
                     required property int index
                     Layout.fillWidth: true
-                    spacing: Theme.dp(4)
+                    spacing: Theme.dp4
 
                     ZTextField {
                         objectName: "pollOptionInput" + pollOptionRow.index
@@ -108,8 +108,8 @@ ZModal {
                     }
 
                     ZIconButton {
-                        Layout.preferredWidth: Theme.dp(28)
-                        Layout.preferredHeight: Theme.dp(28)
+                        Layout.preferredWidth: Theme.dp28
+                        Layout.preferredHeight: Theme.dp28
                         visible: root.optionCount > 2
                         iconName: "close"
                         iconSize: 14
@@ -137,7 +137,7 @@ ZModal {
                 id: settingsCard
                 Layout.fillWidth: true
                 implicitHeight: settingsColumn.implicitHeight
-                radius: Theme.dp(8)
+                radius: Theme.dp8
                 color: "transparent"
                 border.color: ThemeManager.borderColor
                 border.width: 1
@@ -179,7 +179,7 @@ ZModal {
                     SettingsRow {
                         id: deadlineRow
                         singleLine: true
-                        Layout.preferredHeight: deadlineRow.trailingX > Theme.dp(16) ? Theme.dp(44) : -1
+                        Layout.preferredHeight: deadlineRow.trailingX > Theme.dp16 ? Theme.dp44 : -1
                         title: I18n.t("Thời hạn", "Deadline")
 
                         ZComboBox {
@@ -209,7 +209,7 @@ ZModal {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: Theme.dp(8)
+        spacing: Theme.dp8
 
         Item { Layout.fillWidth: true }
 

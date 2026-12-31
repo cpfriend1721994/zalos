@@ -9,7 +9,7 @@ Rectangle {
     readonly property UserLookup lookup: ZaloClient.people.sidebar
     readonly property bool phoneQuery: ZaloClient.social.looksLikePhone(card.query)
     signal chatRequested(string uid, string name, string avatar)
-    implicitHeight: lookupCardCol.implicitHeight + Theme.dp(20)
+    implicitHeight: lookupCardCol.implicitHeight + Theme.dp20
     radius: Theme.radiusMedium
     color: ThemeManager.cardBackgroundColor
     border.color: card.lookup.hasResult ? Theme.zaloBlue : "transparent"
@@ -20,17 +20,17 @@ Rectangle {
         anchors.left: card.left
         anchors.right: card.right
         anchors.verticalCenter: card.verticalCenter
-        anchors.margins: Theme.dp(10)
-        spacing: Theme.dp(8)
+        anchors.margins: Theme.dp10
+        spacing: Theme.dp8
 
         RowLayout {
             visible: !card.lookup.hasResult && !card.lookup.busy
             Layout.fillWidth: true
-            spacing: Theme.dp(8)
+            spacing: Theme.dp8
 
             Rectangle {
-                Layout.preferredWidth: Theme.dp(32)
-                Layout.preferredHeight: Theme.dp(32)
+                Layout.preferredWidth: Theme.dp32
+                Layout.preferredHeight: Theme.dp32
                 radius: width / 2
                 color: Theme.zaloBlueLight
 
@@ -66,7 +66,7 @@ Rectangle {
             ZButton {
                 objectName: "sidebarLookupTriggerButton"
                 variant: "tonal"
-                implicitHeight: Theme.dp(28)
+                implicitHeight: Theme.dp28
                 text: I18n.t("Tìm", "Find")
                 onClicked: card.lookup.find(card.query)
             }
@@ -75,11 +75,11 @@ Rectangle {
         RowLayout {
             visible: card.lookup.busy
             Layout.fillWidth: true
-            spacing: Theme.dp(8)
+            spacing: Theme.dp8
 
             ZBusyIndicator {
-                Layout.preferredWidth: Theme.dp(20)
-                Layout.preferredHeight: Theme.dp(20)
+                Layout.preferredWidth: Theme.dp20
+                Layout.preferredHeight: Theme.dp20
                 running: card.lookup.busy && UiWindow.showing
             }
 
@@ -102,7 +102,7 @@ Rectangle {
         RowLayout {
             visible: card.lookup.hasResult
             Layout.fillWidth: true
-            spacing: Theme.dp(10)
+            spacing: Theme.dp10
 
             ZAvatar {
                 size: 38
@@ -112,7 +112,7 @@ Rectangle {
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: Theme.dp(2)
+                spacing: Theme.dp2
 
                 ZText {
                     Layout.fillWidth: true
@@ -134,7 +134,7 @@ Rectangle {
 
             ZButton {
                 variant: "primary"
-                implicitHeight: Theme.dp(28)
+                implicitHeight: Theme.dp28
                 text: I18n.t("Nhắn tin", "Chat")
                 onClicked: card.chatRequested(card.lookup.user.uid, card.lookup.user.name, card.lookup.user.avatar)
             }

@@ -11,7 +11,7 @@ ColumnLayout {
     required property string menuOpenFor
     signal detailRequested()
     signal memberMenuRequested(Item anchor, string id, string name, string role)
-    spacing: Theme.dp(4)
+    spacing: Theme.dp4
 
     InfoSectionHeader {
         objectName: "infoSectionMembers"
@@ -25,13 +25,13 @@ ColumnLayout {
         id: membersLoadingRow
         visible: section.membersCount === 0
         Layout.fillWidth: true
-        Layout.leftMargin: Theme.dp(4)
-        Layout.rightMargin: Theme.dp(4)
-        spacing: Theme.dp(8)
+        Layout.leftMargin: Theme.dp4
+        Layout.rightMargin: Theme.dp4
+        spacing: Theme.dp8
         ZBusyIndicator {
             visible: ZaloClient.isLoggedIn && ZaloClient.currentConversationMemberCount > 0
-            width: Theme.dp(16)
-            height: Theme.dp(16)
+            width: Theme.dp16
+            height: Theme.dp16
             running: membersLoadingRow.visible && visible
         }
         ZHint {

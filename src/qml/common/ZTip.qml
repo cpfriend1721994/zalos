@@ -10,13 +10,13 @@ ZPopupBase {
     readonly property bool wantsOpen: pop.shown && pop.text !== "" && !InputActivity.touchActive
 
     x: Math.round(((pop.parent ? pop.parent.width : 0) - pop.width) / 2)
-    y: -height - Theme.dp(6)
+    y: -height - Theme.dp6
     closePolicy: ZPopupBase.NoAutoClose
-    padding: Theme.dp(8)
+    padding: Theme.dp8
     z: 99999
     background: ZSurface {
         border.color: ThemeManager.popupBorderColor
-        radius: Theme.dp(6)
+        radius: Theme.dp6
     }
     contentItem: ZText {
         text: pop.text

@@ -13,9 +13,9 @@ ZPopup {
         scheduleContentInput.text = reminderPopup.input.text;
         ZaloClient.composer.beginMentionCopy(scheduleContentInput.text);
     }
-    margins: Theme.dp(8)
-    width: Math.min(Theme.dp(320), reminderPopup.host.width - Theme.dp(24))
-    height: Math.min(reminderCol.implicitHeight + Theme.dp(24), Math.max(Theme.dp(180), reminderPopup.host.height - Theme.dp(40)))
+    margins: Theme.dp8
+    width: Math.min(Theme.dp(320), reminderPopup.host.width - Theme.dp24)
+    height: Math.min(reminderCol.implicitHeight + Theme.dp24, Math.max(Theme.dp(180), reminderPopup.host.height - Theme.dp40))
     modal: true
     focus: true
     anchors.centerIn: parent
@@ -93,8 +93,8 @@ ZPopup {
                     required property real offset
                     required property int hour
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Theme.dp(28)
-                    radius: Theme.dp(4)
+                    Layout.preferredHeight: Theme.dp28
+                    radius: Theme.dp4
                     enabled: !TextUtils.isBlank(scheduleContentInput.text)
                     opacity: enabled ? 1 : 0.5
                     color: schedMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor

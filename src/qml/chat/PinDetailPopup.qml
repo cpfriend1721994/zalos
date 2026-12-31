@@ -67,8 +67,8 @@ ZPopup {
                 font.weight: Font.DemiBold
             }
             ZIconButton {
-                Layout.preferredWidth: Theme.dp(28)
-                Layout.preferredHeight: Theme.dp(28)
+                Layout.preferredWidth: Theme.dp28
+                Layout.preferredHeight: Theme.dp28
                 iconName: "close"
                 iconSize: 16
                 iconColor: ThemeManager.iconColor
@@ -131,7 +131,7 @@ ZPopup {
                 id: pinDetailImage
                 anchors.fill: parent
                 visible: pinDetailPopup.imageShown
-                source: pinDetailPopup.image !== "" ? MediaSource.toSource(pinDetailPopup.image) : ""
+                source: pinDetailPopup.image !== "" ? TextUtils.mediaSourceUrl(pinDetailPopup.image) : ""
                 sourceSize.width: 720
                 fillMode: Image.PreserveAspectFit
                 horizontalAlignment: Image.AlignLeft

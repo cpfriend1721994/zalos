@@ -5,7 +5,7 @@ import Zalos
 
 ZModal {
     id: root
-    edgeMargin: Theme.dp(32)
+    edgeMargin: Theme.dp32
     cardHeight: Theme.dp(560)
     title: root.addMode ? I18n.t("Thêm thành viên", "Add members") : I18n.t("Tạo nhóm", "Create group")
     headerDivider: true
@@ -61,7 +61,7 @@ ZModal {
         visible: !root.addMode
 
         ZIconBadge {
-            size: Theme.dp(40)
+            size: Theme.dp40
             color: ThemeManager.hoverColor
             border.color: ThemeManager.borderColor
             border.width: 1
@@ -72,8 +72,8 @@ ZModal {
 
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.dp(40)
-            radius: Theme.dp(8)
+            Layout.preferredHeight: Theme.dp40
+            radius: Theme.dp8
             color: (ThemeManager.hoverColor)
             border.color: groupNameInput.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
             border.width: groupNameInput.activeFocus ? 2 : 1
@@ -109,7 +109,7 @@ ZModal {
         id: picker
         Layout.fillWidth: true
         Layout.fillHeight: true
-        searchCornerRadius: Theme.dp(8)
+        searchCornerRadius: Theme.dp8
         searchFillColor: ThemeManager.hoverColor
         searchIdleBorderColor: ThemeManager.borderColor
         searchFontPixelSize: Theme.fontSmall

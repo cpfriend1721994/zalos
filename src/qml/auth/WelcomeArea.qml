@@ -16,8 +16,8 @@ Rectangle {
 
     component ChevronButton: ZIconButton {
         visible: root.showChevrons
-        width: Theme.dp(44)
-        height: Theme.dp(44)
+        width: Theme.dp44
+        height: Theme.dp44
         iconSize: 24
         iconColor: ThemeManager.secondaryTextColor
         hoverColor: ThemeManager.hoverColor
@@ -248,7 +248,7 @@ Rectangle {
                 objectName: "welcomeDiscover"
                 Layout.fillWidth: true
                 Layout.minimumHeight: firstSlideButton.implicitHeight
-                spacing: Theme.dp(8)
+                spacing: Theme.dp8
 
                 SlideButton { id: firstSlideButton; slot: 0 }
                 SlideButton { slot: 1 }
@@ -259,7 +259,7 @@ Rectangle {
 
     ChevronButton {
         anchors.left: root.left
-        anchors.leftMargin: Theme.dp(20)
+        anchors.leftMargin: Theme.dp20
         anchors.verticalCenter: root.verticalCenter
         iconName: "chevron_left"
         tooltip: I18n.t("Trước", "Previous")
@@ -268,7 +268,7 @@ Rectangle {
 
     ChevronButton {
         anchors.right: root.right
-        anchors.rightMargin: Theme.dp(20)
+        anchors.rightMargin: Theme.dp20
         anchors.verticalCenter: root.verticalCenter
         iconName: "chevron_right"
         tooltip: I18n.t("Tiếp", "Next")

@@ -17,11 +17,11 @@ PersonRowItem {
         && (memberHover.hovered || (memberRow.menuOpenFor !== "" && memberRow.menuOpenFor === memberRow.memberId))
     signal menuRequested(Item anchor)
 
-    height: Math.max(Theme.dp(44), memberRow.contentHeight + Theme.dp(8))
-    radius: Theme.dp(6)
-    leftInset: Theme.dp(4)
-    rightInset: Theme.dp(4)
-    itemSpacing: Theme.dp(8)
+    height: Math.max(Theme.dp44, memberRow.contentHeight + Theme.dp8)
+    radius: Theme.dp6
+    leftInset: Theme.dp4
+    rightInset: Theme.dp4
+    itemSpacing: Theme.dp8
     lineSpacing: 0
     avatarUrl: memberRow.memberAvatar
     personName: memberRow.memberName
@@ -33,7 +33,7 @@ PersonRowItem {
     detailColor: Theme.zaloBlue
     detailPixelSize: Theme.fontCaption
     highlighted: memberHover.hovered
-    trailingWidth: memberRow.menuShown ? Theme.dp(26) : 0
+    trailingWidth: memberRow.menuShown ? Theme.dp26 : 0
     onClicked: if (!memberRow.memberIsMe) ZaloClient.viewProfile(memberRow.memberId)
 
     Accessible.role: Accessible.ListItem
@@ -44,12 +44,12 @@ PersonRowItem {
     Loader {
         active: memberRow.menuShown
         anchors.right: memberRow.right
-        anchors.rightMargin: Theme.dp(4)
+        anchors.rightMargin: Theme.dp4
         anchors.verticalCenter: memberRow.verticalCenter
         sourceComponent: ZIconButton {
             id: moreBtn
-            width: Theme.dp(26)
-            height: Theme.dp(26)
+            width: Theme.dp26
+            height: Theme.dp26
             iconName: "more_horiz"
             iconSize: 16
             iconColor: ThemeManager.secondaryTextColor

@@ -91,7 +91,7 @@ Rectangle {
             id: tabBarFrame
             objectName: "cloudSubTabsFrame"
             Layout.fillWidth: true
-            Layout.preferredHeight: tabFlick.height + Theme.dp(20)
+            Layout.preferredHeight: tabFlick.height + Theme.dp20
             color: ThemeManager.pinBarColor
 
             TabStrip {
@@ -100,9 +100,9 @@ Rectangle {
                 anchors.left: tabBarFrame.left
                 anchors.right: tabBarFrame.right
                 anchors.verticalCenter: tabBarFrame.verticalCenter
-                anchors.leftMargin: Theme.dp(20)
-                anchors.rightMargin: Theme.dp(20)
-                spacing: Theme.dp(6)
+                anchors.leftMargin: Theme.dp20
+                anchors.rightMargin: Theme.dp20
+                spacing: Theme.dp6
 
                 Repeater {
                     model: root.tabLabels
@@ -122,10 +122,10 @@ Rectangle {
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.leftMargin: Theme.dp(20)
-            Layout.rightMargin: Theme.dp(20)
-            Layout.topMargin: Theme.dp(10)
-            spacing: Theme.dp(10)
+            Layout.leftMargin: Theme.dp20
+            Layout.rightMargin: Theme.dp20
+            Layout.topMargin: Theme.dp10
+            spacing: Theme.dp10
 
             ZSearchField {
                 id: searchField
@@ -148,11 +148,11 @@ Rectangle {
         RowLayout {
             objectName: "cloudSelectionBar"
             Layout.fillWidth: true
-            Layout.leftMargin: Theme.dp(20)
-            Layout.rightMargin: Theme.dp(20)
-            Layout.topMargin: Theme.dp(8)
+            Layout.leftMargin: Theme.dp20
+            Layout.rightMargin: Theme.dp20
+            Layout.topMargin: Theme.dp8
             visible: ZaloClient.cloudItems.selectedCount > 0
-            spacing: Theme.dp(10)
+            spacing: Theme.dp10
 
             ZText {
                 Layout.fillWidth: true
@@ -205,13 +205,13 @@ Rectangle {
                     id: daySection
                     required property string section
                     width: cloudList.width
-                    height: ZaloClient.cloudItems.groupedByDay ? Theme.dp(28) : 0
+                    height: ZaloClient.cloudItems.groupedByDay ? Theme.dp28 : 0
 
                     ZCaption {
                         visible: ZaloClient.cloudItems.groupedByDay
                         anchors.left: daySection.left
                         anchors.verticalCenter: daySection.verticalCenter
-                        anchors.leftMargin: Theme.dp(4)
+                        anchors.leftMargin: Theme.dp4
                         text: TextUtils.dayKeyLabel(daySection.section, I18n.currentLanguage === "en")
                         font.weight: Font.DemiBold
                     }
@@ -247,10 +247,10 @@ Rectangle {
 
                     Loader {
                         id: picture
-                        x: Theme.dp(10)
+                        x: Theme.dp10
                         anchors.verticalCenter: itemCard.verticalCenter
                         width: Theme.dp(42)
-                        height: itemCard.isBank ? Theme.dp(18) : Theme.dp(42)
+                        height: itemCard.isBank ? Theme.dp18 : Theme.dp(42)
                         active: itemCard.isBank || itemCard.hasThumb
                         sourceComponent: itemCard.isBank ? bankLogo : thumbnail
                     }
@@ -259,7 +259,7 @@ Rectangle {
                         id: thumbnail
                         Image {
                             visible: status === Image.Ready
-                            source: MediaSource.toSource(itemCard.thumb)
+                            source: TextUtils.mediaSourceUrl(itemCard.thumb)
                             sourceSize.width: 84
                             sourceSize.height: 84
                             asynchronous: true
@@ -271,7 +271,7 @@ Rectangle {
                         id: bankLogo
                         BankLogoImage {
                             bin: itemCard.binBank
-                            logoHeight: Theme.dp(18)
+                            logoHeight: Theme.dp18
                         }
                     }
                 }

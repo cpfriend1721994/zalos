@@ -5,7 +5,7 @@ import Zalos
 
 ColumnLayout {
     id: dataTab
-    spacing: Theme.dp(8)
+    spacing: Theme.dp8
     readonly property Item autoSaveSectionItem: autoSaveTitle
     readonly property Item backupSectionItem: backupTitle
 
@@ -23,11 +23,11 @@ ColumnLayout {
 
     SettingsSectionTitle {
         id: autoSaveTitle
-        Layout.topMargin: Theme.dp(12)
+        Layout.topMargin: Theme.dp12
         text: I18n.t("Tự lưu media về máy", "Auto-save media locally")
     }
     ZNote {
-        Layout.leftMargin: Theme.dp(4)
+        Layout.leftMargin: Theme.dp4
         Layout.topMargin: Theme.dp(-4)
         text: I18n.t("Giữ sẵn một bản trên máy này để vẫn xem được khi liên kết hết hạn",
                      "Keeps a copy on this computer so it stays viewable after links expire")
@@ -78,7 +78,7 @@ ColumnLayout {
 
     SettingsGroupCard {
         objectName: "autoSaveGroup"
-        Layout.topMargin: Theme.dp(4)
+        Layout.topMargin: Theme.dp4
 
         SettingsRow {
             objectName: "autoSaveLimitRow"
@@ -120,7 +120,7 @@ ColumnLayout {
 
     SettingsSectionTitle {
         id: backupTitle
-        Layout.topMargin: Theme.dp(12)
+        Layout.topMargin: Theme.dp12
         text: I18n.t("Sao lưu & chuyển máy", "Backup & transfer")
     }
 

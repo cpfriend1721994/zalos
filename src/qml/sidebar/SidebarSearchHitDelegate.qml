@@ -18,9 +18,9 @@ PersonRowItem {
     title: hit.convName
     detail: hit.text
     titleBold: true
-    leftInset: Theme.dp(16)
-    rightInset: Theme.dp(12)
-    itemSpacing: Theme.dp(10)
+    leftInset: Theme.dp16
+    rightInset: Theme.dp12
+    itemSpacing: Theme.dp10
     showStatusDot: true
     interactive: false
     highlighted: hit.hovered

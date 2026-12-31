@@ -13,11 +13,11 @@ Item {
     signal deviceMenuToggleRequested()
 
     readonly property bool active: bar.phase === "connected" || bar.phase === "connecting" || bar.phase === "outgoing"
-    readonly property int buttonBottomMargin: Theme.dp(24)
-    readonly property int circleSize: Theme.dp(56)
-    readonly property int pillSize: Math.min(Theme.dp(48), Math.max(Theme.dp(38), Math.floor((bar.width - Theme.dp(116)) / 8)))
+    readonly property int buttonBottomMargin: Theme.dp24
+    readonly property int circleSize: Theme.dp56
+    readonly property int pillSize: Math.min(Theme.dp48, Math.max(Theme.dp38, Math.floor((bar.width - Theme.dp(116)) / 8)))
     readonly property int controlsTop: bar.height - bar.buttonBottomMargin - bar.circleSize
-    height: bar.buttonBottomMargin + bar.circleSize + Theme.dp(12)
+    height: bar.buttonBottomMargin + bar.circleSize + Theme.dp12
 
     onPhaseChanged: quickReplyMenu.close()
 
@@ -30,7 +30,7 @@ Item {
 
     function placeQuickReplyMenu(): void {
         if (bar.quickReplyAnchor === null) return;
-        PopupPlacement.placeMenuAtItem(quickReplyMenu, bar.quickReplyAnchor, ZOverlay.overlay, 0, -Theme.dp(14));
+        PopupPlacement.placeMenuAtItem(quickReplyMenu, bar.quickReplyAnchor, ZOverlay.overlay, 0, -Theme.dp14);
     }
 
     component PillButton: CallActionButton {
@@ -53,7 +53,7 @@ Item {
         anchors.horizontalCenter: bar.horizontalCenter
         anchors.bottom: bar.bottom
         anchors.bottomMargin: bar.buttonBottomMargin
-        spacing: bar.width < 560 ? Theme.dp(8) : Theme.dp(12)
+        spacing: bar.width < 560 ? Theme.dp8 : Theme.dp12
         baselineOffset: 0
 
         CallActionButton {
@@ -160,7 +160,7 @@ Item {
 
             ZText {
                 Layout.fillWidth: true
-                Layout.margins: Theme.dp(8)
+                Layout.margins: Theme.dp8
                 visible: bar.quickReplies.length === 0
                 wrapMode: Text.Wrap
                 color: ThemeManager.secondaryTextColor

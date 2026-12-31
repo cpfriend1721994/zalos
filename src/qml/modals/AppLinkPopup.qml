@@ -8,13 +8,13 @@ ZDialog {
     objectName: "appLinkPopup"
     parent: ZOverlay.overlay
     anchors.centerIn: parent
-    margins: Theme.dp(8)
-    width: Math.min(Theme.dp(360), root.overlayItem ? root.overlayItem.width - Theme.dp(32) : Theme.dp(360))
-    height: Math.min(root.implicitHeight, root.overlayItem ? root.overlayItem.height - Theme.dp(24) : Theme.dp(485))
+    margins: Theme.dp8
+    width: Math.min(Theme.dp(360), root.overlayItem ? root.overlayItem.width - Theme.dp32 : Theme.dp(360))
+    height: Math.min(root.implicitHeight, root.overlayItem ? root.overlayItem.height - Theme.dp24 : Theme.dp(485))
     title: I18n.t("Nội dung chỉ mở được trong ứng dụng Zalo", "This content opens only in the Zalo app")
     titlePixelSize: Theme.fontSubtitle
     showClose: false
-    padding: Theme.dp(20)
+    padding: Theme.dp20
     contentSpacing: 12
 
     property string url: ""
@@ -55,8 +55,8 @@ ZDialog {
 
                 Image {
                     visible: root.thumb !== ""
-                    Layout.preferredWidth: Theme.dp(64)
-                    Layout.preferredHeight: Theme.dp(64)
+                    Layout.preferredWidth: Theme.dp64
+                    Layout.preferredHeight: Theme.dp64
                     source: root.thumb
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
@@ -84,7 +84,7 @@ ZDialog {
 
                 Image {
                     anchors.fill: parent
-                    anchors.margins: Theme.dp(8)
+                    anchors.margins: Theme.dp8
                     source: linkQr.imageUrl
                     asynchronous: true
                     smooth: false

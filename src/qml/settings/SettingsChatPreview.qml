@@ -13,8 +13,8 @@ Rectangle {
     readonly property string backgroundSource: preview.backgroundMode === "avatar" ? preview.avatarSource
         : (preview.backgroundMode === "custom" && ZaloClient.settings.chatBackgroundImage !== ""
            ? "file://" + ZaloClient.settings.chatBackgroundImage : "")
-    readonly property real gutter: Theme.dp(14)
-    readonly property real bubbleLeft: preview.gutter + Theme.dp(34)
+    readonly property real gutter: Theme.dp14
+    readonly property real bubbleLeft: preview.gutter + Theme.dp34
 
     Layout.fillWidth: true
     implicitHeight: Theme.dp(156)
@@ -49,8 +49,8 @@ Rectangle {
         Rectangle {
             x: preview.gutter
             y: messageArea.blockTop
-            width: Theme.dp(26)
-            height: Theme.dp(26)
+            width: Theme.dp26
+            height: Theme.dp26
             radius: width / 2
             color: Theme.zaloBlue
 
@@ -67,35 +67,35 @@ Rectangle {
             x: preview.bubbleLeft
             y: messageArea.blockTop
             width: Theme.dp(170)
-            height: Theme.dp(38)
-            radius: Theme.dp(10)
+            height: Theme.dp38
+            radius: Theme.dp10
             color: ThemeManager.chatBubbleTheir
 
             Rectangle {
-                x: Theme.dp(12)
+                x: Theme.dp12
                 y: Theme.dp(11)
                 width: Theme.dp(140)
-                height: Theme.dp(5)
+                height: Theme.dp5
                 radius: height / 2
                 color: ThemeManager.placeholderColor
                 opacity: 0.5
             }
 
             Rectangle {
-                x: Theme.dp(12)
-                y: Theme.dp(22)
+                x: Theme.dp12
+                y: Theme.dp22
                 width: Theme.dp(92)
-                height: Theme.dp(5)
+                height: Theme.dp5
                 radius: height / 2
                 color: ThemeManager.placeholderColor
                 opacity: 0.5
             }
 
             Rectangle {
-                x: peerBubble.width - width - Theme.dp(8)
+                x: peerBubble.width - width - Theme.dp8
                 y: peerBubble.height - height / 2
-                width: Theme.dp(24)
-                height: Theme.dp(18)
+                width: Theme.dp24
+                height: Theme.dp18
                 radius: height / 2
                 color: ThemeManager.cardBackgroundColor
                 border.width: 1
@@ -126,17 +126,17 @@ Rectangle {
         Rectangle {
             objectName: "chatPreviewOwnBubble"
             x: preview.ownOnLeft ? preview.bubbleLeft : preview.width - width - preview.gutter
-            y: messageArea.blockTop + Theme.dp(52)
+            y: messageArea.blockTop + Theme.dp52
             width: Theme.dp(130)
-            height: Theme.dp(28)
-            radius: Theme.dp(10)
+            height: Theme.dp28
+            radius: Theme.dp10
             color: ThemeManager.chatBubbleMine
 
             Rectangle {
-                x: Theme.dp(12)
-                y: Theme.dp(12)
+                x: Theme.dp12
+                y: Theme.dp12
                 width: Theme.dp(106)
-                height: Theme.dp(5)
+                height: Theme.dp5
                 radius: height / 2
                 color: ThemeManager.placeholderColor
                 opacity: 0.5
@@ -149,7 +149,7 @@ Rectangle {
         objectName: "chatPreviewComposer"
         y: preview.height - height
         width: preview.width
-        height: preview.toolsOnTop ? Theme.dp(56) : Theme.dp(34)
+        height: preview.toolsOnTop ? Theme.dp56 : Theme.dp34
         bottomLeftRadius: preview.radius
         bottomRightRadius: preview.radius
         color: ThemeManager.chatChromeColor
@@ -158,8 +158,8 @@ Rectangle {
             objectName: "chatPreviewTools"
             visible: preview.toolsOnTop
             x: preview.gutter
-            y: Theme.dp(8)
-            spacing: Theme.dp(14)
+            y: Theme.dp8
+            spacing: Theme.dp14
 
             ZIcon { name: "image"; size: 16; color: ThemeManager.secondaryTextColor }
             ZIcon { name: "clip"; size: 16; color: ThemeManager.secondaryTextColor }
@@ -171,9 +171,9 @@ Rectangle {
         Row {
             id: pickerIcons
             objectName: "chatPreviewPickers"
-            x: quickEmoji.x - pickerIcons.width - Theme.dp(12)
+            x: quickEmoji.x - pickerIcons.width - Theme.dp12
             y: Math.round(quickEmoji.y + (quickEmoji.height - pickerIcons.height) / 2)
-            spacing: Theme.dp(12)
+            spacing: Theme.dp12
 
             ZIcon { name: "sticker"; size: 16; color: ThemeManager.secondaryTextColor }
             ZIcon { visible: ZaloClient.settings.composerPickerSplit; name: "sticker_square"; size: 16; color: ThemeManager.secondaryTextColor }
@@ -193,7 +193,7 @@ Rectangle {
             x: preview.toolsOnTop ? preview.gutter : preview.bubbleLeft
             y: Math.round(quickEmoji.y + (quickEmoji.height - height) / 2)
             width: Theme.dp(150)
-            height: Theme.dp(5)
+            height: Theme.dp5
             radius: height / 2
             color: ThemeManager.placeholderColor
             opacity: 0.5
@@ -207,7 +207,7 @@ Rectangle {
             text: ZaloClient.settings.defaultReactionEmoji
             textFormat: Text.PlainText
             font.family: Theme.fontFamily
-            font.pixelSize: Theme.dp(16)
+            font.pixelSize: Theme.dp16
             renderType: Text.NativeRendering
         }
     }

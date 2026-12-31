@@ -8,8 +8,8 @@ ZPopup {
     property Item anchorItem: null
     parent: customAccentPopup.anchorItem
     x: customAccentPopup.anchorItem ? (customAccentPopup.anchorItem.width - customAccentPopup.width) : 0
-    y: customAccentPopup.anchorItem ? (customAccentPopup.anchorItem.height + Theme.dp(6)) : 0
-    margins: Theme.dp(8)
+    y: customAccentPopup.anchorItem ? (customAccentPopup.anchorItem.height + Theme.dp6) : 0
+    margins: Theme.dp8
     width: Theme.dp(220) + customAccentPopup.leftPadding + customAccentPopup.rightPadding
     height: customAccentBody.implicitHeight + customAccentPopup.topPadding + customAccentPopup.bottomPadding
     closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside
@@ -39,13 +39,13 @@ ZPopup {
     ColumnLayout {
         id: customAccentBody
         width: Theme.dp(220)
-        spacing: Theme.dp(10)
+        spacing: Theme.dp10
 
         Rectangle {
             id: svField
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.dp(140)
-            radius: Theme.dp(6)
+            radius: Theme.dp6
             clip: true
             color: customAccentPopup.hueHex
 
@@ -73,7 +73,7 @@ ZPopup {
             }
 
             Rectangle {
-                width: Theme.dp(14)
+                width: Theme.dp14
                 height: width
                 radius: width / 2
                 x: customAccentPopup.pickSat * svField.width - width / 2
@@ -94,7 +94,7 @@ ZPopup {
         Item {
             id: hueBar
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.dp(14)
+            Layout.preferredHeight: Theme.dp14
 
             function pickHueAt(mx: real): void {
                 customAccentPopup.pickHue = Math.max(0, Math.min(1, mx / hueBar.width));
@@ -108,7 +108,7 @@ ZPopup {
             }
 
             Rectangle {
-                width: Theme.dp(16)
+                width: Theme.dp16
                 height: width
                 radius: width / 2
                 x: customAccentPopup.pickHue * hueBar.width - width / 2
@@ -128,11 +128,11 @@ ZPopup {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Theme.dp(8)
+            spacing: Theme.dp8
 
             Rectangle {
-                Layout.preferredWidth: Theme.dp(28)
-                Layout.preferredHeight: Theme.dp(28)
+                Layout.preferredWidth: Theme.dp28
+                Layout.preferredHeight: Theme.dp28
                 radius: width / 2
                 color: customAccentPopup.pickedColor
                 border.width: 1

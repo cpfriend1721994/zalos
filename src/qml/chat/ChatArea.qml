@@ -426,7 +426,7 @@ Rectangle {
             ChatHeaderBar {
                 id: chatHeaderBar
                 Layout.fillWidth: true
-                Layout.preferredHeight: Theme.dp(56)
+                Layout.preferredHeight: Theme.dp56
                 docsOpen: root.docsMode
                 onDocsToggleRequested: {
                     if (!root.docsView && root.showInChatSearch) root.closeSearch();
@@ -471,7 +471,7 @@ Rectangle {
                 id: antiPeekingBar
                 readonly property string shortcutKey: ZaloClient.primaryShortcutKey("privacy.antiPeeking") || "Ctrl+Shift+H"
                 objectName: "antiPeekingBar"
-                implicitHeight: Theme.dp(32)
+                implicitHeight: Theme.dp32
                 color: Theme.zaloBlueLight
                 iconName: "eye_off"
                 iconColor: Theme.zaloBlueTonalText
@@ -487,7 +487,7 @@ Rectangle {
             active: ZaloClient.currentConversationIsGroup && ZaloClient.currentGroupPendingCount > 0
             sourceComponent: ChatNoticeBar {
                 objectName: "pendingJoinBanner"
-                implicitHeight: Theme.dp(36)
+                implicitHeight: Theme.dp36
                 bottomInset: 1
                 iconName: "user_add"
                 iconColor: Theme.zaloBlue
@@ -508,11 +508,11 @@ Rectangle {
                 id: chatLoadingCenter
                 anchors.centerIn: parent
                 visible: messageList.count === 0 && (ZaloClient.isLoadingHistory || ZaloClient.isSyncing)
-                spacing: Theme.dp(10)
+                spacing: Theme.dp10
                 ZBusyIndicator {
                     Layout.alignment: Qt.AlignHCenter
-                    width: Theme.dp(26)
-                    height: Theme.dp(26)
+                    width: Theme.dp26
+                    height: Theme.dp26
                     running: chatLoadingCenter.visible
                 }
                 ZHint {
@@ -529,7 +529,7 @@ Rectangle {
                 width: Math.min(chatBodyArea.width - 40, 360)
                 onWantedChanged: if (!emptyStateLoader.wanted) emptyStateLoader.active = false
                 sourceComponent: ChatEmptyState {
-                    nameMaxWidth: root.width - Theme.dp(48)
+                    nameMaxWidth: root.width - Theme.dp48
                     onHelloRequested: ZaloClient.sendMessage("👋 Xin chào!")
                 }
                 Timer {
@@ -604,11 +604,11 @@ Rectangle {
                 readonly property bool shown: scrollPolicy.dateShown
                 z: 5
                 anchors.top: messageList.top
-                anchors.topMargin: pinBar.visible ? Theme.dp(56) + Theme.dp(8) : Theme.dp(8)
+                anchors.topMargin: pinBar.visible ? Theme.dp56 + Theme.dp8 : Theme.dp8
                 anchors.horizontalCenter: messageList.horizontalCenter
                 width: floatingDateText.implicitWidth + 20
-                height: Theme.dp(22)
-                radius: Theme.dp(10)
+                height: Theme.dp22
+                radius: Theme.dp10
                 color: Theme.timestampPill
                 opacity: shown ? 1 : 0
                 visible: opacity > 0 && label !== ""
@@ -675,7 +675,7 @@ Rectangle {
                 cacheBuffer: Math.round(Math.max(Theme.dp(600), height * 0.75))
                 readonly property real viewportY: Math.floor(contentY / 120) * 120
                 spacing: 0
-                topMargin: pinBar.visible ? Theme.dp(16) + Theme.dp(56) : Theme.dp(16)
+                topMargin: pinBar.visible ? Theme.dp16 + Theme.dp56 : Theme.dp16
                 bottomMargin: 5
 
                 function scrollMessagesBy(deltaY: real): void {
@@ -685,8 +685,8 @@ Rectangle {
                     scrollPolicy.noteUserScroll(nextY);
                     if (deltaY < 0 && nextY <= messageList.originY + Theme.dp(80)) ZaloClient.loadOlderMessages();
                 }
-                Keys.onUpPressed: function(event: KeyEvent): void { messageList.scrollMessagesBy(-Theme.dp(64)); event.accepted = true; }
-                Keys.onDownPressed: function(event: KeyEvent): void { messageList.scrollMessagesBy(Theme.dp(64)); event.accepted = true; }
+                Keys.onUpPressed: function(event: KeyEvent): void { messageList.scrollMessagesBy(-Theme.dp64); event.accepted = true; }
+                Keys.onDownPressed: function(event: KeyEvent): void { messageList.scrollMessagesBy(Theme.dp64); event.accepted = true; }
                 Keys.onPressed: function(event: KeyEvent): void {
                     const page = Math.max(Theme.dp(120), messageList.height * 0.85);
                     if (event.key === Qt.Key_PageUp) {
@@ -782,11 +782,11 @@ Rectangle {
 
                 header: Item {
                     width: messageList.width
-                    height: ZaloClient.isLoadingHistory ? Theme.dp(36) : 0
+                    height: ZaloClient.isLoadingHistory ? Theme.dp36 : 0
                     ZBusyIndicator {
                         anchors.centerIn: parent
-                        width: Theme.dp(24)
-                        height: Theme.dp(24)
+                        width: Theme.dp24
+                        height: Theme.dp24
                         visible: ZaloClient.isLoadingHistory
                         running: visible && root.visible && UiWindow.showing
                     }
@@ -815,7 +815,7 @@ Rectangle {
                 property string pressedId: ""
                 visible: messageList.visible
                 anchors.fill: messageList
-                anchors.rightMargin: Theme.dp(14)
+                anchors.rightMargin: Theme.dp14
                 acceptedButtons: Qt.LeftButton
                 onPressed: function(mouse: MouseEvent): void {
                     const ranged = (mouse.modifiers & Qt.ShiftModifier) !== 0;
@@ -903,7 +903,7 @@ Rectangle {
 
         BarSlot {
             active: selection.selectionMode
-            Layout.preferredHeight: Theme.dp(56)
+            Layout.preferredHeight: Theme.dp56
             sourceComponent: ChatSelectionBar {
                 selectedCount: selection.count
                 onExitRequested: selection.exit()
@@ -934,7 +934,7 @@ Rectangle {
 
         BarSlot {
             active: ZaloClient.suggestions.phoneCardUid !== "" && ZaloClient.composerLockReason === "" && !selection.selectionMode
-            Layout.preferredHeight: Theme.dp(48)
+            Layout.preferredHeight: Theme.dp48
             sourceComponent: ChatPhoneCardSuggest {
                 onSendRequested: root.sendPhoneCard()
             }
@@ -976,7 +976,7 @@ Rectangle {
                 event.accepted = messageList.visible;
                 if (!messageList.visible) return;
                 messageList.forceActiveFocus();
-                messageList.scrollMessagesBy(-Theme.dp(64));
+                messageList.scrollMessagesBy(-Theme.dp64);
             }
             onEscapePressed: function(event: KeyEvent): void {
                 if (root.handleEscape()) {
@@ -1008,7 +1008,7 @@ Rectangle {
         visible: active
         z: 4
         anchors.top: root.top
-        anchors.topMargin: Theme.dp(56)
+        anchors.topMargin: Theme.dp56
         anchors.bottom: root.bottom
         anchors.left: root.left
         anchors.right: root.right

@@ -13,14 +13,14 @@ ZModal {
     leadingVisible: root.votersPage
     titleBadge: root.votersPage ? "" : root.statusBadge
     contentMargins: 18
-    closeLayoutSize: Theme.dp(28)
+    closeLayoutSize: Theme.dp28
     headerDivider: true
     headerDividerColor: ThemeManager.dividerColor
     headerTrailing: ZIconButton {
         objectName: "pollShareButton"
         visible: root.poll.loaded && !root.votersPage
-        Layout.preferredWidth: Theme.dp(28)
-        Layout.preferredHeight: Theme.dp(28)
+        Layout.preferredWidth: Theme.dp28
+        Layout.preferredHeight: Theme.dp28
         iconName: "share"
         iconSize: 16
         iconColor: ThemeManager.secondaryTextColor
@@ -28,8 +28,8 @@ ZModal {
         onClicked: ZaloClient.polls.share(root.pollId)
     }
     headerLeading: ZIconButton {
-        Layout.preferredWidth: Theme.dp(28)
-        Layout.preferredHeight: Theme.dp(28)
+        Layout.preferredWidth: Theme.dp28
+        Layout.preferredHeight: Theme.dp28
         iconName: "arrow_left"
         iconSize: 16
         iconColor: ThemeManager.secondaryTextColor
@@ -88,8 +88,8 @@ ZModal {
     ZEmptyState {
         visible: !root.poll.loaded
         Layout.fillWidth: true
-        Layout.topMargin: Theme.dp(44)
-        Layout.bottomMargin: Theme.dp(44)
+        Layout.topMargin: Theme.dp44
+        Layout.bottomMargin: Theme.dp44
         busy: true
         subtitle: I18n.t("Đang tải bình chọn…", "Loading poll…")
     }
@@ -204,16 +204,16 @@ ZModal {
                         text: addedRow.modelData + I18n.t("  (mới)", "  (new)")
                         mark: root.poll.allowMultiChoices ? ZPollOptionRow.CheckBox : ZPollOptionRow.Radio
                         checked: draft.revision >= 0 && draft.isAddedVoted(addedRow.index)
-                        trailingWidth: Theme.dp(40)
+                        trailingWidth: Theme.dp40
                         onClicked: draft.toggleAdded(addedRow.index)
 
                         ZIconButton {
                             objectName: "pollDialogRemove"
                             anchors.right: addedRow.right
-                            anchors.rightMargin: Theme.dp(6)
+                            anchors.rightMargin: Theme.dp6
                             anchors.verticalCenter: addedRow.verticalCenter
-                            width: Theme.dp(26)
-                            height: Theme.dp(26)
+                            width: Theme.dp26
+                            height: Theme.dp26
                             iconName: "close"
                             iconSize: 14
                             iconColor: ThemeManager.secondaryTextColor
@@ -286,7 +286,7 @@ ZModal {
                     required property int percent
                     required property real weight
                     width: votersList.width
-                    height: voterEntry.kind === "header" ? Theme.dp(54) : (voterEntry.kind === "empty" ? Theme.dp(30) : Theme.dp(46))
+                    height: voterEntry.kind === "header" ? Theme.dp(54) : (voterEntry.kind === "empty" ? Theme.dp30 : Theme.dp(46))
                     sourceComponent: voterEntry.kind === "header" ? voterHeader : (voterEntry.kind === "empty" ? voterEmpty : voterPerson)
 
                     Component {
@@ -297,8 +297,8 @@ ZModal {
                                 anchors.left: headerBox.left
                                 anchors.right: headerBox.right
                                 anchors.top: headerBox.top
-                                anchors.topMargin: voterEntry.height - Theme.dp(6) - Theme.dp(44)
-                                spacing: Theme.dp(8)
+                                anchors.topMargin: voterEntry.height - Theme.dp6 - Theme.dp44
+                                spacing: Theme.dp8
                                 ZText {
                                     Layout.fillWidth: true
                                     text: voterEntry.label
@@ -315,14 +315,14 @@ ZModal {
                                 anchors.left: headerBox.left
                                 anchors.right: headerBox.right
                                 anchors.bottom: headerBox.bottom
-                                anchors.bottomMargin: Theme.dp(6)
-                                height: Theme.dp(4)
-                                radius: Theme.dp(2)
+                                anchors.bottomMargin: Theme.dp6
+                                height: Theme.dp4
+                                radius: Theme.dp2
                                 color: ThemeManager.inputFillColor
                                 Rectangle {
                                     width: voterBar.width * voterEntry.weight
                                     height: voterBar.height
-                                    radius: Theme.dp(2)
+                                    radius: Theme.dp2
                                     color: Theme.zaloBlue
                                 }
                             }
@@ -344,7 +344,7 @@ ZModal {
                         PersonRowItem {
                             id: personRow
                             passive: true
-                            itemSpacing: Theme.dp(10)
+                            itemSpacing: Theme.dp10
                             avatarUrl: voterEntry.avatar
                             personName: voterEntry.label
                             title: voterEntry.label + (voterEntry.isMe ? I18n.t(" (Bạn)", " (You)") : "")
@@ -368,7 +368,7 @@ ZModal {
         visible: root.poll.loaded && !root.votersPage && (pollActions.showLock || root.poll.canVote)
         Layout.alignment: Qt.AlignHCenter
         Layout.preferredWidth: Math.min(root.contentWidth, Math.ceil(pollActions.naturalWidth))
-        spacing: Theme.dp(8)
+        spacing: Theme.dp8
 
         ZButton {
             id: pollLockButton

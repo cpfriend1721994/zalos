@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import Zalos
 
 ColumnLayout {
-    spacing: Theme.dp(8)
+    spacing: Theme.dp8
 
     SettingsGroupCard {
         objectName: "conversationsGroup"

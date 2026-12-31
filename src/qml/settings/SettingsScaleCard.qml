@@ -8,7 +8,7 @@ Rectangle {
     objectName: "interfaceScaleRow"
     readonly property list<int> scaleMilestones: [80, 100, 125, 150]
     Layout.fillWidth: true
-    implicitHeight: scaleCol.implicitHeight + Theme.dp(24)
+    implicitHeight: scaleCol.implicitHeight + Theme.dp24
     radius: Theme.radiusMedium
     color: ThemeManager.cardBackgroundColor
     activeFocusOnTab: true
@@ -49,17 +49,17 @@ Rectangle {
         anchors.left: scaleCard.left
         anchors.right: scaleCard.right
         anchors.verticalCenter: scaleCard.verticalCenter
-        anchors.leftMargin: Theme.dp(16)
-        anchors.rightMargin: Theme.dp(12)
-        spacing: Theme.dp(10)
+        anchors.leftMargin: Theme.dp16
+        anchors.rightMargin: Theme.dp12
+        spacing: Theme.dp10
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Theme.dp(8)
+            spacing: Theme.dp8
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: Theme.dp(2)
+                spacing: Theme.dp2
 
                 ZText {
                     objectName: "interfaceScaleTitle"
@@ -85,8 +85,8 @@ Rectangle {
             }
 
             ZPill {
-                Layout.preferredWidth: Math.ceil(scalePillMetrics.advanceWidth) + Theme.dp(16)
-                Layout.preferredHeight: Theme.dp(24)
+                Layout.preferredWidth: Math.ceil(scalePillMetrics.advanceWidth) + Theme.dp16
+                Layout.preferredHeight: Theme.dp24
                 text: Math.round(scaleSlider.value) + "%"
                 textSize: Theme.fontSmall
             }
@@ -94,7 +94,7 @@ Rectangle {
             ZButton {
                 objectName: "interfaceScaleResetButton"
                 variant: "tonal"
-                implicitHeight: Theme.dp(26)
+                implicitHeight: Theme.dp26
                 visible: ZaloClient.settings.interfaceScale !== 100
                 enabled: ZaloClient.settings.interfaceScale !== 100
                 text: I18n.t("Đặt lại", "Reset")
@@ -104,7 +104,7 @@ Rectangle {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Theme.dp(8)
+            spacing: Theme.dp8
 
             ZIconButton {
                 objectName: "interfaceScaleZoomOut"
@@ -121,13 +121,13 @@ Rectangle {
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: Theme.dp(4)
+                spacing: Theme.dp4
 
                 ZSlider {
                     id: scaleSlider
                     objectName: "interfaceScaleSlider"
                     Layout.fillWidth: true
-                    implicitHeight: Theme.dp(24)
+                    implicitHeight: Theme.dp24
                     from: 80
                     to: 150
                     stepSize: 5
@@ -159,13 +159,13 @@ Rectangle {
                         x: scaleSlider.leftPadding
                         y: scaleSlider.topPadding + scaleSlider.availableHeight / 2 - height / 2
                         width: scaleSlider.availableWidth
-                        height: Theme.dp(12)
+                        height: Theme.dp12
 
                         Rectangle {
                             id: scaleTrack
                             anchors.verticalCenter: scaleBackground.verticalCenter
                             width: scaleBackground.width
-                            height: Theme.dp(4)
+                            height: Theme.dp4
                             radius: height / 2
                             color: ThemeManager.controlBorderColor
 
@@ -184,8 +184,8 @@ Rectangle {
                                 readonly property real ratio: index / 14.0
                                 x: Math.round(ratio * (scaleBackground.width - width))
                                 anchors.verticalCenter: scaleBackground.verticalCenter
-                                width: index % 5 === 0 ? Theme.dp(3) : Theme.dp(2)
-                                height: index % 5 === 0 ? Theme.dp(10) : Theme.dp(6)
+                                width: index % 5 === 0 ? Theme.dp3 : Theme.dp2
+                                height: index % 5 === 0 ? Theme.dp10 : Theme.dp6
                                 radius: width / 2
                                 color: ratio <= scaleSlider.visualPosition ? Theme.zaloBlue : ThemeManager.secondaryTextColor
                                 opacity: ratio <= scaleSlider.visualPosition ? 0.9 : 0.45
@@ -196,8 +196,8 @@ Rectangle {
                     handle: Rectangle {
                         x: scaleSlider.leftPadding + scaleSlider.visualPosition * (scaleSlider.availableWidth - width)
                         y: scaleSlider.topPadding + scaleSlider.availableHeight / 2 - height / 2
-                        width: Theme.dp(16)
-                        height: Theme.dp(16)
+                        width: Theme.dp16
+                        height: Theme.dp16
                         radius: width / 2
                         color: scaleSlider.pressed ? Theme.zaloBlueHover : Theme.zaloBlue
                         border.color: ThemeManager.surfaceColor
@@ -208,7 +208,7 @@ Rectangle {
                 Item {
                     id: milestoneRow
                     Layout.fillWidth: true
-                    implicitHeight: Theme.dp(18)
+                    implicitHeight: Theme.dp18
 
                     Repeater {
                         model: scaleCard.scaleMilestones
@@ -218,7 +218,7 @@ Rectangle {
                             readonly property real posRatio: (modelData - 80) / 70.0
                             readonly property bool isCurrent: Math.round(scaleSlider.value) === modelData
                             x: Math.max(0, Math.min(milestoneRow.width - width, posRatio * milestoneRow.width - width / 2))
-                            width: milestoneLabel.implicitWidth + Theme.dp(8)
+                            width: milestoneLabel.implicitWidth + Theme.dp8
                             height: milestoneRow.height
 
                             ZText {

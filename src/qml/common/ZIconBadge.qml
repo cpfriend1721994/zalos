@@ -8,7 +8,7 @@ Rectangle {
     property string iconName: ""
     property int iconSize: 18
     property color iconColor: Theme.zaloBlueTonalText
-    property real size: Theme.dp(36)
+    property real size: Theme.dp36
 
     implicitWidth: badge.size
     implicitHeight: badge.size

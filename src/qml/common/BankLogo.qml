@@ -6,7 +6,7 @@ Item {
     id: root
     property int bin: 0
     property string shortName: ""
-    property int size: Theme.dp(34)
+    property int size: Theme.dp34
     readonly property string logoUrl: (ZaloClient.bankDirectory.logoRevision,
                                        root.bin > 0 ? ZaloClient.bankDirectory.logoSource(root.bin) : "")
 
@@ -16,7 +16,7 @@ Item {
     Rectangle {
         id: plate
         anchors.fill: parent
-        radius: Theme.dp(6)
+        radius: Theme.dp6
         color: Theme.logoPlate
         border.color: ThemeManager.borderColor
         border.width: 1
@@ -24,7 +24,7 @@ Item {
 
         Image {
             anchors.fill: parent
-            anchors.margins: Theme.dp(4)
+            anchors.margins: Theme.dp4
             visible: root.logoUrl !== ""
             source: root.logoUrl
             fillMode: Image.PreserveAspectFit
@@ -39,7 +39,7 @@ Item {
             anchors.centerIn: parent
             visible: root.logoUrl === ""
             text: root.shortName !== "" ? root.shortName : "•"
-            width: plate.width - Theme.dp(8)
+            width: plate.width - Theme.dp8
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
             font.capitalization: Font.AllUppercase

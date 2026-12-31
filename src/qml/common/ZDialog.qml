@@ -13,13 +13,13 @@ ZPopup {
     property bool showClose: true
     property bool closeEnabled: true
     property real cornerRadius: Theme.radiusLarge
-    property real contentSpacing: Theme.dp(14)
+    property real contentSpacing: Theme.dp14
     default property alias content: body.data
     property alias headerTrailing: trailingSlot.data
 
     modal: true
     focus: true
-    padding: Theme.dp(22)
+    padding: Theme.dp22
     closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside
 
     background: ZSurface {
@@ -34,12 +34,12 @@ ZPopup {
         RowLayout {
             Layout.fillWidth: true
             visible: root.title !== "" || root.showClose
-            spacing: Theme.dp(8)
+            spacing: Theme.dp8
 
             Item {
                 visible: root.titleCentered && root.showClose
-                Layout.preferredWidth: Theme.dp(32)
-                Layout.preferredHeight: Theme.dp(32)
+                Layout.preferredWidth: Theme.dp32
+                Layout.preferredHeight: Theme.dp32
             }
 
             ZIcon {
@@ -62,7 +62,7 @@ ZPopup {
             RowLayout {
                 id: trailingSlot
                 visible: trailingSlot.children.length > 0
-                spacing: Theme.dp(4)
+                spacing: Theme.dp4
             }
 
             ZIconButton {

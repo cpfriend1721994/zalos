@@ -7,7 +7,7 @@ ZModal {
     id: root
     cardName: "groupCallPickerCard"
     cardWidth: Theme.dp(440)
-    edgeMargin: Theme.dp(32)
+    edgeMargin: Theme.dp32
     title: I18n.t("Chọn người tham gia cuộc gọi", "Choose who to call")
     headerDivider: true
     onCloseRequested: ZaloClient.ui.closeGroupCallPicker()
@@ -63,7 +63,7 @@ ZModal {
         Layout.fillWidth: true
         Layout.fillHeight: true
         maxCount: root.maxOthers
-        searchCornerRadius: Theme.dp(8)
+        searchCornerRadius: Theme.dp8
         searchFillColor: ThemeManager.hoverColor
         searchIdleBorderColor: ThemeManager.borderColor
         searchFontPixelSize: Theme.fontSmall

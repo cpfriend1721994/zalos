@@ -23,7 +23,7 @@ ZPopupMenu {
 
     contentItem: ColumnLayout {
         id: rowColumn
-        spacing: Theme.dp(2)
+        spacing: Theme.dp2
         HoverHandler {
             id: menuHover
             onHoveredChanged: if (!menuHover.hovered) hoverMenu.scheduleClose()

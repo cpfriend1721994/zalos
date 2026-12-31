@@ -25,14 +25,14 @@ Rectangle {
                                        && ZaloClient.soundPreview.sound === soundPicker.selectedKey
 
     Layout.fillWidth: true
-    implicitHeight: soundLayout.implicitHeight + Theme.dp(16)
+    implicitHeight: soundLayout.implicitHeight + Theme.dp16
     color: ThemeManager.hoverClearColor
 
     Rectangle {
         antialiasing: true
         visible: soundPicker.y > 0
-        x: Theme.dp(16)
-        width: Math.max(0, soundPicker.width - Theme.dp(28))
+        x: Theme.dp16
+        width: Math.max(0, soundPicker.width - Theme.dp28)
         height: 1
         color: ThemeManager.dividerColor
     }
@@ -42,11 +42,11 @@ Rectangle {
         anchors.left: soundPicker.left
         anchors.right: soundPicker.right
         anchors.verticalCenter: soundPicker.verticalCenter
-        anchors.leftMargin: Theme.dp(16)
-        anchors.rightMargin: Theme.dp(12)
+        anchors.leftMargin: Theme.dp16
+        anchors.rightMargin: Theme.dp12
         columns: soundPicker.wideRow ? 2 : 1
-        columnSpacing: Theme.dp(12)
-        rowSpacing: Theme.dp(6)
+        columnSpacing: Theme.dp12
+        rowSpacing: Theme.dp6
 
         ZText {
             Layout.fillWidth: true
@@ -59,7 +59,7 @@ Rectangle {
         RowLayout {
             Layout.fillWidth: !soundPicker.wideRow
             Layout.alignment: soundPicker.wideRow ? (Qt.AlignRight | Qt.AlignVCenter) : Qt.AlignLeft
-            spacing: Theme.dp(6)
+            spacing: Theme.dp6
 
             ZComboBox {
                 measureLabels: false
@@ -67,7 +67,7 @@ Rectangle {
                 Layout.preferredWidth: soundPicker.wideRow
                                        ? Math.min(Theme.dp(230), Math.max(Theme.dp(150), soundPicker.width * 0.42))
                                        : Math.max(Theme.dp(120), Math.min(soundLayout.width - Theme.dp(76), Theme.dp(320)))
-                Layout.preferredHeight: Math.max(Theme.dp(34), implicitHeight)
+                Layout.preferredHeight: Math.max(Theme.dp34, implicitHeight)
                 model: soundPicker.options
                 textRole: "label"
                 currentIndex: soundPicker.options.count > 0 ? soundPicker.options.indexOfValue(soundPicker.selectedKey) : 0

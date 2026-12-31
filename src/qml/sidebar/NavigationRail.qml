@@ -14,7 +14,7 @@ Rectangle {
     readonly property bool compact: width < Theme.railWidth
     property bool portraitWindow: false
     readonly property bool clickOnlyMenus: root.compact || root.portraitWindow
-    readonly property int buttonSize: compact ? Theme.dp(40) : Theme.dp(48)
+    readonly property int buttonSize: compact ? Theme.dp40 : Theme.dp48
     readonly property int iconSize: compact ? 22 : 24
     readonly property bool foldersShown: ZaloClient.settings.showLabelFolders && ZaloClient.labelRows.count > 0
     readonly property string folderStyle: ZaloClient.settings.labelFolderStyle
@@ -33,8 +33,8 @@ Rectangle {
 
     component RailMenu: ZHoverMenu {
         closeOnLeave: !root.clickOnlyMenus
-        x: root.width + Theme.dp(6)
-        sideOffset: root.width + Theme.dp(6)
+        x: root.width + Theme.dp6
+        sideOffset: root.width + Theme.dp6
     }
 
     component RailButton: ZIconButton {
@@ -42,8 +42,8 @@ Rectangle {
         property bool active: false
 
         Layout.alignment: Qt.AlignHCenter
-        Layout.preferredWidth: root.compact ? Theme.dp(40) : Theme.dp(44)
-        Layout.preferredHeight: root.compact ? Theme.dp(40) : Theme.dp(44)
+        Layout.preferredWidth: root.compact ? Theme.dp40 : Theme.dp44
+        Layout.preferredHeight: root.compact ? Theme.dp40 : Theme.dp44
         activeFocusOnTab: false
         iconSize: root.iconSize
         iconColor: btn.active ? (ThemeManager.isDarkMode ? ThemeManager.railForegroundColor : ThemeManager.accentColor)
@@ -76,16 +76,16 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.topMargin: Theme.dp(20)
-        anchors.bottomMargin: Theme.dp(12)
-        spacing: Theme.dp(4)
+        anchors.topMargin: Theme.dp20
+        anchors.bottomMargin: Theme.dp12
+        spacing: Theme.dp4
 
         Item {
             id: accountAvatarBox
             Layout.alignment: Qt.AlignHCenter
             Layout.preferredWidth: root.buttonSize
             Layout.preferredHeight: root.buttonSize
-            Layout.bottomMargin: Theme.dp(16)
+            Layout.bottomMargin: Theme.dp16
 
             ZAvatar {
                 objectName: "railAvatar"
@@ -158,7 +158,7 @@ Rectangle {
             onClicked: root.pressMenu(snipMenuLazy)
         }
 
-        ZMenuDivider { color: ThemeManager.railDividerColor; visible: root.foldersShown; Layout.leftMargin: Theme.dp(10); Layout.rightMargin: Theme.dp(10); Layout.topMargin: Theme.dp(4); Layout.bottomMargin: Theme.dp(4) }
+        ZMenuDivider { color: ThemeManager.railDividerColor; visible: root.foldersShown; Layout.leftMargin: Theme.dp10; Layout.rightMargin: Theme.dp10; Layout.topMargin: Theme.dp4; Layout.bottomMargin: Theme.dp4 }
 
         Flickable {
             id: folderFlick
@@ -240,7 +240,7 @@ Rectangle {
             id: labelMenu
             objectName: "labelFolderMenu"
             closeOnLeave: false
-            y: Math.max(Theme.dp(12), Math.min(root.height - height - Theme.dp(12), root.labelMenuTop - Theme.dp(6)))
+            y: Math.max(Theme.dp12, Math.min(root.height - height - Theme.dp12, root.labelMenuTop - Theme.dp6))
             ZActionRows {
                 owner: labelMenu
                 actions: ShellMenuModel { menu: ShellMenuModel.LabelFolder; labelId: root.labelMenuLabelId }
@@ -255,7 +255,7 @@ Rectangle {
             id: accountMenu
             objectName: "accountMenu"
             triggerHovered: avatarMouse.containsMouse
-            y: Theme.dp(12)
+            y: Theme.dp12
 
             ZMenuRow {
                 id: accountProfileRow
@@ -267,7 +267,7 @@ Rectangle {
                 ZAvatar {
                     objectName: "accountMenuAvatar"
                     anchors.verticalCenter: accountProfileRow.verticalCenter
-                    x: Theme.dp(8)
+                    x: Theme.dp8
                     size: 20
                     avatarUrl: ZaloClient.currentUserAvatar
                     name: ZaloClient.currentUserName
@@ -292,7 +292,7 @@ Rectangle {
             id: snipMenu
             objectName: "snipMenu"
             triggerHovered: snipButton.hovered
-            y: Math.min(root.height - height - Theme.dp(12), Math.max(Theme.dp(12), snipButton.y))
+            y: Math.min(root.height - height - Theme.dp12, Math.max(Theme.dp12, snipButton.y))
             ZActionRows { owner: snipMenu; actions: ShellMenuModel { menu: ShellMenuModel.Screenshot } }
         }
     }
@@ -304,7 +304,7 @@ Rectangle {
             id: bizMenu
             objectName: "bizMenu"
             triggerHovered: bizButton.hovered
-            y: Math.min(root.height - height - Theme.dp(12), Math.max(Theme.dp(12), bizButton.y - height / 2))
+            y: Math.min(root.height - height - Theme.dp12, Math.max(Theme.dp12, bizButton.y - height / 2))
             ZActionRows { owner: bizMenu; actions: ShellMenuModel { menu: ShellMenuModel.Business } }
         }
     }

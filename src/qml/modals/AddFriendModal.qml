@@ -5,14 +5,14 @@ import Zalos
 
 ZModal {
     id: root
-    edgeMargin: Theme.dp(32)
+    edgeMargin: Theme.dp32
     title: I18n.t("Tìm & thêm bạn", "Find & add people")
     subtitle: I18n.t("Tìm theo tên trong danh bạ và nhóm chung. Để tìm người lạ trên Zalo, nhập số điện thoại hoặc @username.",
                      "Search by name in your contacts and shared groups. To find anyone on Zalo, enter a phone number or @username.")
     headerBadge: "user_add"
     headerDivider: true
-    contentMargins: Theme.dp(20)
-    contentSpacing: Theme.dp(14)
+    contentMargins: Theme.dp20
+    contentSpacing: Theme.dp14
     onCloseRequested: root.closeModal()
     objectName: "addFriendModal"
 
@@ -57,11 +57,11 @@ ZModal {
         ColumnLayout {
             id: bodyLayout
             width: bodyScroll.availableWidth
-            spacing: Theme.dp(12)
+            spacing: Theme.dp12
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Theme.dp(6)
+                spacing: Theme.dp6
 
                 Repeater {
                     model: modeModel
@@ -72,7 +72,7 @@ ZModal {
                         required property string en
                         readonly property bool on: root.finder.mode === modePill.key
                         Layout.fillWidth: true
-                        Layout.preferredHeight: Theme.dp(32)
+                        Layout.preferredHeight: Theme.dp32
                         radius: Theme.radiusRound
                         color: modePill.on ? Theme.zaloBlueLight
                                            : (modeMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.cardBackgroundColor)
@@ -103,7 +103,7 @@ ZModal {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Theme.dp(8)
+                spacing: Theme.dp8
 
                 ZTextField {
                     id: searchInput
@@ -139,7 +139,7 @@ ZModal {
                 id: searchErrorCard
                 visible: root.finder.error !== "" && !root.finder.busy
                 Layout.fillWidth: true
-                implicitHeight: errorText.implicitHeight + Theme.dp(16)
+                implicitHeight: errorText.implicitHeight + Theme.dp16
                 radius: Theme.radiusSmall
                 color: ThemeManager.errorBackgroundColor
                 border.color: Theme.badgeRed
@@ -150,7 +150,7 @@ ZModal {
                     anchors.left: searchErrorCard.left
                     anchors.right: searchErrorCard.right
                     anchors.verticalCenter: searchErrorCard.verticalCenter
-                    anchors.margins: Theme.dp(10)
+                    anchors.margins: Theme.dp10
                     text: root.finder.error
                     color: Theme.badgeRed
                     font.pixelSize: Theme.fontSmall
@@ -161,7 +161,7 @@ ZModal {
             ColumnLayout {
                 visible: root.finder.matches.count > 0
                 Layout.fillWidth: true
-                spacing: Theme.dp(6)
+                spacing: Theme.dp6
 
                 ZHint {
                     Layout.fillWidth: true
@@ -181,7 +181,7 @@ ZModal {
                         required property string subtitle
 
                         Layout.fillWidth: true
-                        implicitHeight: localRowLayout.implicitHeight + Theme.dp(14)
+                        implicitHeight: localRowLayout.implicitHeight + Theme.dp14
                         radius: Theme.radiusMedium
                         color: localHover.containsMouse ? ThemeManager.hoverColor : ThemeManager.cardBackgroundColor
                         border.color: ThemeManager.borderColor
@@ -200,8 +200,8 @@ ZModal {
                             anchors.left: localRow.left
                             anchors.right: localRow.right
                             anchors.verticalCenter: localRow.verticalCenter
-                            anchors.margins: Theme.dp(10)
-                            spacing: Theme.dp(10)
+                            anchors.margins: Theme.dp10
+                            spacing: Theme.dp10
 
                             ZAvatar {
                                 size: 38
@@ -211,7 +211,7 @@ ZModal {
 
                             ColumnLayout {
                                 Layout.fillWidth: true
-                                spacing: Theme.dp(2)
+                                spacing: Theme.dp2
 
                                 ZText {
                                     Layout.fillWidth: true
@@ -229,7 +229,7 @@ ZModal {
 
                             ZButton {
                                 variant: "tonal"
-                                implicitHeight: Theme.dp(28)
+                                implicitHeight: Theme.dp28
                                 text: I18n.t("Nhắn tin", "Chat")
                                 onClicked: {
                                     ZaloClient.openConversationWithContact(localRow.uid, localRow.name, localRow.avatar);
@@ -255,7 +255,7 @@ ZModal {
                 id: resultCard
                 visible: root.finder.hasResult
                 Layout.fillWidth: true
-                implicitHeight: resultLayout.implicitHeight + Theme.dp(24)
+                implicitHeight: resultLayout.implicitHeight + Theme.dp24
                 radius: Theme.radiusMedium
                 color: ThemeManager.cardBackgroundColor
                 border.color: Theme.zaloBlue
@@ -266,8 +266,8 @@ ZModal {
                     anchors.left: resultCard.left
                     anchors.right: resultCard.right
                     anchors.verticalCenter: resultCard.verticalCenter
-                    anchors.margins: Theme.dp(12)
-                    spacing: Theme.dp(12)
+                    anchors.margins: Theme.dp12
+                    spacing: Theme.dp12
 
                     Item {
                         Layout.fillWidth: true
@@ -276,7 +276,7 @@ ZModal {
                         RowLayout {
                             id: foundProfileRow
                             anchors.fill: parent
-                            spacing: Theme.dp(12)
+                            spacing: Theme.dp12
 
                             ZAvatar {
                                 size: 48
@@ -286,7 +286,7 @@ ZModal {
 
                             ColumnLayout {
                                 Layout.fillWidth: true
-                                spacing: Theme.dp(2)
+                                spacing: Theme.dp2
 
                                 ZText {
                                     Layout.fillWidth: true
@@ -341,7 +341,7 @@ ZModal {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: Theme.dp(8)
+                        spacing: Theme.dp8
 
                         Item { Layout.fillWidth: true }
 

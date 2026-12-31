@@ -8,9 +8,9 @@ ZDialog {
     objectName: "conversationStorageDialog"
     parent: ZOverlay.overlay
     anchors.centerIn: parent
-    width: Math.min(Theme.dp(440), ZOverlay.overlay.width - Theme.dp(32))
+    width: Math.min(Theme.dp(440), ZOverlay.overlay.width - Theme.dp32)
     title: I18n.t("Dữ liệu theo hội thoại", "Data by chat")
-    contentSpacing: Theme.dp(10)
+    contentSpacing: Theme.dp10
 
     property list<var> usageRows: []
     readonly property SelectionSet pickedSet: SelectionSet {}
@@ -46,7 +46,7 @@ ZDialog {
     RowLayout {
         Layout.fillWidth: true
         visible: root.usageModel.count > 0
-        spacing: Theme.dp(8)
+        spacing: Theme.dp8
 
         ZCheckBox {
             objectName: "conversationStorageSelectAll"
@@ -85,8 +85,8 @@ ZDialog {
             required property real usageBytes
             required property int usageFiles
             width: usageList.width
-            height: Theme.dp(48)
-            rightInset: Theme.dp(10)
+            height: Theme.dp48
+            rightInset: Theme.dp10
             lineSpacing: 0
             activeFocusOnTab: true
             highlighted: usageRow.activeFocus
@@ -104,7 +104,7 @@ ZDialog {
             ZHint {
                 id: usageSize
                 anchors.right: usageRow.right
-                anchors.rightMargin: Theme.dp(10)
+                anchors.rightMargin: Theme.dp10
                 anchors.verticalCenter: usageRow.verticalCenter
                 text: ZaloClient.storage.formatBytes(usageRow.usageBytes)
             }
@@ -112,7 +112,7 @@ ZDialog {
 
         ZEmptyState {
             anchors.centerIn: parent
-            width: usageList.contentItem.width - Theme.dp(24)
+            width: usageList.contentItem.width - Theme.dp24
             visible: usageList.count === 0
             iconName: "folder"
             title: I18n.t("Chưa có dữ liệu đã lưu theo hội thoại", "No saved chat data yet")
@@ -121,7 +121,7 @@ ZDialog {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: Theme.dp(8)
+        spacing: Theme.dp8
 
         Item { Layout.fillWidth: true }
 

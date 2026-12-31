@@ -42,11 +42,11 @@ Rectangle {
     component SocialRow: PersonRowItem {
         id: socialRow
         required property SocialUserView modelData
-        height: Theme.dp(60)
+        height: Theme.dp60
         avatarSize: 40
-        leftInset: Theme.dp(22)
-        rightInset: Theme.dp(22)
-        itemSpacing: Theme.dp(10)
+        leftInset: Theme.dp22
+        rightInset: Theme.dp22
+        itemSpacing: Theme.dp10
         avatarUrl: socialRow.modelData.avatar
         personName: socialRow.modelData.name
         title: socialRow.personName
@@ -84,7 +84,7 @@ Rectangle {
                 Rectangle {
                     id: detailHeader
                     Layout.fillWidth: true
-                    implicitHeight: Math.max(Theme.dp(56), headerRow.implicitHeight + Theme.dp(12))
+                    implicitHeight: Math.max(Theme.dp56, headerRow.implicitHeight + Theme.dp12)
                     color: ThemeManager.chatChromeColor
 
                     RowLayout {
@@ -129,17 +129,17 @@ Rectangle {
                 RowLayout {
                     visible: root.activeCategory === "invites" || compactSearch.active
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.max(Theme.dp(44), subTabs.row.implicitHeight + Theme.dp(12))
-                    Layout.leftMargin: Theme.dp(20)
-                    Layout.rightMargin: Theme.dp(20)
-                    spacing: Theme.dp(12)
+                    Layout.preferredHeight: Math.max(Theme.dp44, subTabs.row.implicitHeight + Theme.dp12)
+                    Layout.leftMargin: Theme.dp20
+                    Layout.rightMargin: Theme.dp20
+                    spacing: Theme.dp12
 
                     TabStrip {
                         id: subTabs
                         objectName: "inviteSubTabsBar"
                         visible: root.activeCategory === "invites"
                         Layout.fillWidth: true
-                        spacing: Theme.dp(6)
+                        spacing: Theme.dp6
 
                         Repeater {
                             model: ListModel {
@@ -176,13 +176,13 @@ Rectangle {
                         visible: active
                         Layout.fillWidth: root.activeCategory !== "invites"
                         Layout.preferredWidth: Math.min(Theme.dp(200), root.width * 0.45)
-                        Layout.preferredHeight: Theme.dp(32)
+                        Layout.preferredHeight: Theme.dp32
                         sourceComponent: ZSearchField {
                             id: compactSearchField
                             objectName: "contactsCompactSearch"
                             showIcon: false
-                            startInset: Theme.dp(8)
-                            endInset: Theme.dp(8)
+                            startInset: Theme.dp8
+                            endInset: Theme.dp8
                             placeholderText: I18n.t("Tìm kiếm", "Search")
                             font.pixelSize: Theme.fontSmall
                             onSearchRequested: function(query: string): void { ZaloClient.contactModel.setSearchFilter(query); }
@@ -196,10 +196,10 @@ Rectangle {
                     objectName: "pendingInvitesBanner"
                     visible: root.activeCategory === "friends" && ZaloClient.friendRequests.unreadCount > 0
                     Layout.fillWidth: true
-                    Layout.leftMargin: Theme.dp(20)
-                    Layout.rightMargin: Theme.dp(20)
-                    Layout.bottomMargin: Theme.dp(8)
-                    implicitHeight: Math.max(Theme.dp(44), pendingBannerRow.implicitHeight + Theme.dp(14))
+                    Layout.leftMargin: Theme.dp20
+                    Layout.rightMargin: Theme.dp20
+                    Layout.bottomMargin: Theme.dp8
+                    implicitHeight: Math.max(Theme.dp44, pendingBannerRow.implicitHeight + Theme.dp14)
                     radius: Theme.radiusMedium
                     color: Theme.zaloBlueLight
 
@@ -208,9 +208,9 @@ Rectangle {
                         anchors.left: pendingInvitesBanner.left
                         anchors.right: pendingInvitesBanner.right
                         anchors.verticalCenter: pendingInvitesBanner.verticalCenter
-                        anchors.leftMargin: Theme.dp(14)
-                        anchors.rightMargin: Theme.dp(10)
-                        spacing: Theme.dp(10)
+                        anchors.leftMargin: Theme.dp14
+                        anchors.rightMargin: Theme.dp10
+                        spacing: Theme.dp10
 
                         ZIcon {
                             name: "user_check"
@@ -267,7 +267,7 @@ Rectangle {
                             ZButton {
                                 id: cancelReqBtn
                                 anchors.right: sentRow.right
-                                anchors.rightMargin: Theme.dp(22)
+                                anchors.rightMargin: Theme.dp22
                                 anchors.verticalCenter: sentRow.verticalCenter
                                 variant: "danger"
                                 text: I18n.t("Thu hồi", "Cancel")
@@ -315,15 +315,15 @@ Rectangle {
                             id: sectionHost
                             required property string section
                             width: contactsList.width
-                            height: root.showSections ? Theme.dp(32) : 0
+                            height: root.showSections ? Theme.dp32 : 0
                             clip: true
 
                             ZText {
                                 objectName: "contactSectionHeader"
                                 visible: root.showSections
                                 width: sectionHost.width
-                                height: visible ? Theme.dp(32) : 0
-                                leftPadding: Theme.dp(20)
+                                height: visible ? Theme.dp32 : 0
+                                leftPadding: Theme.dp20
                                 verticalAlignment: Text.AlignVCenter
                                 text: visible ? TextUtils.upper(sectionHost.section) : ""
                                 font.weight: Font.DemiBold
@@ -350,11 +350,11 @@ Rectangle {
                             ListView.onReused: contactRow.reusing = false
 
                             width: contactsList.width
-                            height: contactRow.isInvite ? Math.max(Theme.dp(76), contactRow.contentHeight + Theme.dp(16)) : Theme.dp(64)
+                            height: contactRow.isInvite ? Math.max(Theme.dp(76), contactRow.contentHeight + Theme.dp16) : Theme.dp64
                             avatarSize: 44
-                            leftInset: Theme.dp(20)
-                            rightInset: Theme.dp(20)
-                            itemSpacing: Theme.dp(12)
+                            leftInset: Theme.dp20
+                            rightInset: Theme.dp20
+                            itemSpacing: Theme.dp12
                             personName: contactRow.category === "deleted" ? "" : contactRow.name
                             memberAvatars: contactRow.isGroup ? ZaloClient.groupComposite(contactRow.id, contactRow.memberCount) : ZaloClient.social.noMembers
                             showStatusDot: true
@@ -377,10 +377,10 @@ Rectangle {
 
                             Loader {
                                 active: contactRow.avatarHovered
-                                x: Theme.dp(20)
+                                x: Theme.dp20
                                 y: (contactRow.height - height) / 2
-                                width: Theme.dp(44)
-                                height: Theme.dp(44)
+                                width: Theme.dp44
+                                height: Theme.dp44
                                 sourceComponent: Item {
                                     id: avatarTipArea
                                     objectName: "contactAvatarTipArea"
@@ -398,7 +398,7 @@ Rectangle {
                                 id: contactButtons
                                 active: contactRow.isInvite || (!contactRow.reusing && contactRowHover.hovered)
                                 anchors.right: contactRow.right
-                                anchors.rightMargin: Theme.dp(20)
+                                anchors.rightMargin: Theme.dp20
                                 anchors.verticalCenter: contactRow.verticalCenter
                                 sourceComponent: contactRow.isInvite ? inviteButtons : personButtons
                             }
@@ -406,7 +406,7 @@ Rectangle {
                             Component {
                                 id: inviteButtons
                                 Row {
-                                    spacing: Theme.dp(6)
+                                    spacing: Theme.dp6
                                     ZButton {
                                         variant: "secondary"
                                         text: I18n.t("Từ chối", "Decline")
@@ -423,7 +423,7 @@ Rectangle {
                             Component {
                                 id: personButtons
                                 Row {
-                                    spacing: Theme.dp(4)
+                                    spacing: Theme.dp4
 
                                     ZIconButton {
                                         objectName: "contactViewProfile"
@@ -505,9 +505,9 @@ Rectangle {
                             height: Theme.dp(68)
                             passive: true
                             avatarSize: 40
-                            leftInset: Theme.dp(16)
-                            rightInset: Theme.dp(16)
-                            itemSpacing: Theme.dp(12)
+                            leftInset: Theme.dp16
+                            rightInset: Theme.dp16
+                            itemSpacing: Theme.dp12
                             avatarUrl: grpInvRow.modelData.avatar
                             personName: grpInvRow.modelData.name !== "" ? grpInvRow.modelData.name : grpInvRow.grpId
                             isGroup: true
@@ -524,9 +524,9 @@ Rectangle {
                             Row {
                                 id: grpInvButtons
                                 anchors.right: grpInvRow.right
-                                anchors.rightMargin: Theme.dp(16)
+                                anchors.rightMargin: Theme.dp16
                                 anchors.verticalCenter: grpInvRow.verticalCenter
-                                spacing: Theme.dp(12)
+                                spacing: Theme.dp12
                                 ZButton {
                                     variant: "primary"
                                     text: I18n.t("Tham gia", "Join")
@@ -562,7 +562,7 @@ Rectangle {
                                 id: recAddBtn
                                 objectName: "friendRecommendationAdd"
                                 anchors.right: recRow.right
-                                anchors.rightMargin: Theme.dp(22)
+                                anchors.rightMargin: Theme.dp22
                                 anchors.verticalCenter: recRow.verticalCenter
                                 variant: "primary"
                                 enabled: !recRow.reqSent

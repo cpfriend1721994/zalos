@@ -15,13 +15,13 @@ ZPopup {
     signal chosen(int index)
 
     id: suggestPopup
-    margins: Theme.dp(8)
+    margins: Theme.dp8
     visible: suggestPopup.count > 0 && suggestPopup.mode !== "gif" && suggestPopup.composerFocused
-    x: Theme.dp(12)
-    y: Math.max(-suggestPopup.composerY + Theme.dp(8), -suggestPopup.height - Theme.dp(8))
-    width: Math.min(Theme.dp(360), suggestPopup.hostWidth - Theme.dp(24))
-    height: Math.min(suggestList.contentHeight, Math.max(Theme.dp(120), suggestPopup.areaHeight - Theme.dp(96)), 8 * Theme.dp(44)) + Theme.dp(8)
-    padding: Theme.dp(4)
+    x: Theme.dp12
+    y: Math.max(-suggestPopup.composerY + Theme.dp8, -suggestPopup.height - Theme.dp8)
+    width: Math.min(Theme.dp(360), suggestPopup.hostWidth - Theme.dp24)
+    height: Math.min(suggestList.contentHeight, Math.max(Theme.dp(120), suggestPopup.areaHeight - Theme.dp96), 8 * Theme.dp44) + Theme.dp8
+    padding: Theme.dp4
     focus: false
     closePolicy: ZPopupBase.NoAutoClose
     ListView {
@@ -44,11 +44,11 @@ ZPopup {
                 source: sugRow.modelData
             }
             width: suggestList.width
-            height: Theme.dp(44)
-            radius: Theme.dp(6)
-            leftInset: Theme.dp(8)
-            rightInset: Theme.dp(8)
-            itemSpacing: Theme.dp(8)
+            height: Theme.dp44
+            radius: Theme.dp6
+            leftInset: Theme.dp8
+            rightInset: Theme.dp8
+            itemSpacing: Theme.dp8
             lineSpacing: 0
             highlighted: sugRow.index === suggestPopup.index
             avatarSize: sugRow.mention ? 28 : 0

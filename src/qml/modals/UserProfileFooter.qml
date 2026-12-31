@@ -18,12 +18,12 @@ RowLayout {
         property color iconColor: ThemeManager.secondaryTextColor
         property color hoverBg: ThemeManager.inputFillHoverColor
         signal clicked()
-        readonly property real contentWidth: Theme.dp(14) + Theme.dp(5) + footerLabel.implicitWidth + Theme.dp(20)
+        readonly property real contentWidth: Theme.dp14 + Theme.dp5 + footerLabel.implicitWidth + Theme.dp20
 
         Layout.fillWidth: true
         Layout.minimumWidth: footerBtn.contentWidth
         Layout.preferredWidth: footerBtn.contentWidth
-        Layout.preferredHeight: Theme.dp(32)
+        Layout.preferredHeight: Theme.dp32
         radius: Theme.radiusSmall
         color: footerBtnMouse.containsMouse ? footerBtn.hoverBg : ThemeManager.inputFillColor
         Behavior on color { ColorAnimation { duration: 100 } }
@@ -34,7 +34,7 @@ RowLayout {
         Row {
             id: buttonRow
             anchors.centerIn: parent
-            spacing: Theme.dp(5)
+            spacing: Theme.dp5
             ZIcon {
                 anchors.verticalCenter: buttonRow.verticalCenter
                 name: footerBtn.iconName
@@ -44,7 +44,7 @@ RowLayout {
             ZText {
                 id: footerLabel
                 anchors.verticalCenter: buttonRow.verticalCenter
-                width: Math.min(implicitWidth, footerBtn.width - Theme.dp(14) - Theme.dp(5) - Theme.dp(16))
+                width: Math.min(implicitWidth, footerBtn.width - Theme.dp14 - Theme.dp5 - Theme.dp16)
                 elide: Text.ElideRight
                 text: footerBtn.label
                 font.pixelSize: Theme.fontSmall
@@ -69,7 +69,7 @@ RowLayout {
         }
     }
 
-    spacing: Theme.dp(6)
+    spacing: Theme.dp6
 
     ProfileFooterButton {
         objectName: "profileReportAbuse"

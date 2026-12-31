@@ -106,19 +106,19 @@ Item {
         }
 
         Layout.fillWidth: true
-        implicitWidth: Theme.dp(12) + tabIcon.scaledSize + Theme.dp(10)
+        implicitWidth: Theme.dp12 + tabIcon.scaledSize + Theme.dp10
                        + Math.max(Math.ceil(tabMetrics.advanceWidth), Math.ceil(tabMetrics.boundingRect.width))
-                       + Theme.dp(14)
-        Layout.preferredHeight: Theme.dp(38)
-        Layout.topMargin: tabItem.startsGroup ? Theme.dp(12) : 0
-        radius: Theme.dp(8)
+                       + Theme.dp14
+        Layout.preferredHeight: Theme.dp38
+        Layout.topMargin: tabItem.startsGroup ? Theme.dp12 : 0
+        radius: Theme.dp8
         color: active ? (ThemeManager.selectedColor)
                       : (tabMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor)
 
         ZIcon {
             id: tabIcon
             objectName: "settingsNavIcon"
-            x: root.compact ? Math.round((tabItem.width - width) / 2) : Theme.dp(12)
+            x: root.compact ? Math.round((tabItem.width - width) / 2) : Theme.dp12
             anchors.verticalCenter: tabItem.verticalCenter
             name: tabItem.iconName
             size: 18
@@ -129,9 +129,9 @@ Item {
             objectName: "settingsNavLabel"
             visible: !root.compact
             anchors.left: tabIcon.right
-            anchors.leftMargin: Theme.dp(10)
+            anchors.leftMargin: Theme.dp10
             anchors.right: tabItem.right
-            anchors.rightMargin: Theme.dp(10)
+            anchors.rightMargin: Theme.dp10
             anchors.verticalCenter: tabItem.verticalCenter
             text: tabItem.tabLabel
             font.weight: tabItem.active ? Font.DemiBold : Font.Normal
@@ -165,8 +165,8 @@ Item {
         anchors.centerIn: parent
         readonly property bool fullWindow: root.compactWindow || root.shortWindow
         readonly property real fittingHeight: contentFrame.headerHeight + contentContainer.longestHeight + 2 * contentFrame.anchors.margins
-        width: fullWindow ? root.width : Math.max(0, Math.min(root.width - Theme.dp(32), Theme.dp(880)))
-        height: fullWindow ? root.height : Math.max(0, Math.min(root.height - Theme.dp(32), dialogCard.fittingHeight))
+        width: fullWindow ? root.width : Math.max(0, Math.min(root.width - Theme.dp32, Theme.dp(880)))
+        height: fullWindow ? root.height : Math.max(0, Math.min(root.height - Theme.dp32, dialogCard.fittingHeight))
         radius: fullWindow ? 0 : Theme.radiusLarge
         color: ThemeManager.controlFillColor
         border.width: 0
@@ -180,7 +180,7 @@ Item {
 
         Item {
             id: contentFrame
-            readonly property int headerHeight: Theme.dp(56)
+            readonly property int headerHeight: Theme.dp56
             anchors.fill: parent
             anchors.margins: dialogCard.fullWindow ? 0 : 1
 
@@ -189,12 +189,12 @@ Item {
                 objectName: "settingsNavRail"
                 readonly property int naturalWidth: Math.max(
                     Theme.dp(208),
-                    Math.ceil(tabColumn.implicitWidth) + Theme.dp(20) + (tabFlick.contentHeight > tabFlick.height ? Theme.dp(8) : 0)
+                    Math.ceil(tabColumn.implicitWidth) + Theme.dp20 + (tabFlick.contentHeight > tabFlick.height ? Theme.dp8 : 0)
                 )
                 anchors.left: contentFrame.left
                 anchors.top: contentFrame.top
                 anchors.bottom: contentFrame.bottom
-                width: root.compact ? Theme.dp(56) : navRail.naturalWidth
+                width: root.compact ? Theme.dp56 : navRail.naturalWidth
                 topLeftRadius: Math.max(0, dialogCard.radius - 1)
                 bottomLeftRadius: Math.max(0, dialogCard.radius - 1)
                 color: ThemeManager.surfaceColor
@@ -205,8 +205,8 @@ Item {
                     anchors.left: navRail.left
                     anchors.right: navRail.right
                     anchors.top: navRail.top
-                    anchors.leftMargin: Theme.dp(22)
-                    anchors.rightMargin: Theme.dp(10)
+                    anchors.leftMargin: Theme.dp22
+                    anchors.rightMargin: Theme.dp10
                     height: contentFrame.headerHeight
                     verticalAlignment: Text.AlignVCenter
                     text: I18n.t("Cài đặt", "Settings")
@@ -219,10 +219,10 @@ Item {
                     id: tabFlick
                     ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
                     anchors.fill: navRail
-                    anchors.topMargin: root.compact ? Theme.dp(8) : contentFrame.headerHeight
-                    anchors.bottomMargin: Theme.dp(10)
-                    anchors.leftMargin: root.compact ? Theme.dp(6) : Theme.dp(10)
-                    anchors.rightMargin: root.compact ? Theme.dp(6) : Theme.dp(10)
+                    anchors.topMargin: root.compact ? Theme.dp8 : contentFrame.headerHeight
+                    anchors.bottomMargin: Theme.dp10
+                    anchors.leftMargin: root.compact ? Theme.dp6 : Theme.dp10
+                    anchors.rightMargin: root.compact ? Theme.dp6 : Theme.dp10
                     contentHeight: tabColumn.implicitHeight
                     boundsBehavior: Flickable.StopAtBounds
                     clip: true
@@ -237,7 +237,7 @@ Item {
                     ColumnLayout {
                         id: tabColumn
                         width: tabFlick.width
-                        spacing: Theme.dp(2)
+                        spacing: Theme.dp2
 
                         Repeater {
                             id: tabRepeater
@@ -284,8 +284,8 @@ Item {
                         objectName: "settingsPageTitle"
                         anchors.left: settingsCloseBar.left
                         anchors.right: closeButton.left
-                        anchors.leftMargin: contentContainer.contentPadding + Theme.dp(4)
-                        anchors.rightMargin: Theme.dp(8)
+                        anchors.leftMargin: contentContainer.contentPadding + Theme.dp4
+                        anchors.rightMargin: Theme.dp8
                         anchors.verticalCenter: settingsCloseBar.verticalCenter
                         text: I18n.t(root.titleVi, root.titleEn)
                         elide: Text.ElideRight
@@ -303,10 +303,10 @@ Item {
                     ZIconButton {
                         id: closeButton
                         anchors.right: settingsCloseBar.right
-                        anchors.rightMargin: Theme.dp(12)
+                        anchors.rightMargin: Theme.dp12
                         anchors.verticalCenter: settingsCloseBar.verticalCenter
-                        width: Theme.dp(32)
-                        height: Theme.dp(32)
+                        width: Theme.dp32
+                        height: Theme.dp32
                         iconName: "close"
                         iconSize: 14
                         iconColor: ThemeManager.secondaryTextColor
@@ -331,8 +331,8 @@ Item {
                         implicitHeight: contentContainer.showsChat ? contentContainer.longestHeight
                                                            : tabLoader.implicitHeight + contentContainer.topPadding + contentContainer.contentPadding
 
-                        readonly property int contentPadding: root.compact ? Theme.dp(14) : Theme.dp(24)
-                        readonly property int topPadding: Theme.dp(4)
+                        readonly property int contentPadding: root.compact ? Theme.dp14 : Theme.dp24
+                        readonly property int topPadding: Theme.dp4
                         readonly property bool showsChat: root.currentTab === "chat"
                         readonly property real longestHeight: Math.ceil(chatLoader.implicitHeight) + contentContainer.topPadding + contentContainer.contentPadding
 

@@ -5,7 +5,7 @@ import Zalos
 
 ColumnLayout {
     id: chatTab
-    spacing: Theme.dp(8)
+    spacing: Theme.dp8
 
     readonly property bool hasBackgroundImage: ZaloClient.settings.chatBackgroundImage !== ""
     readonly property string backgroundMode: ZaloClient.settings.chatBackgroundMode
@@ -27,7 +27,7 @@ ColumnLayout {
 
     SettingsGroupCard {
         objectName: "chatLookGroup"
-        Layout.topMargin: Theme.dp(4)
+        Layout.topMargin: Theme.dp4
 
         SettingsRow {
             objectName: "chatBackgroundRow"
@@ -100,7 +100,7 @@ ColumnLayout {
             }
 
             ZText {
-                Layout.preferredWidth: Theme.dp(36)
+                Layout.preferredWidth: Theme.dp36
                 horizontalAlignment: Text.AlignRight
                 text: Math.round(ZaloClient.settings.chatBackgroundOpacity * 100) + "%"
                 color: ThemeManager.secondaryTextColor
@@ -120,10 +120,10 @@ ColumnLayout {
             Row {
                 id: defaultEmojiRow
                 objectName: "defaultEmojiRow"
-                readonly property real slotSize: Math.min(Theme.dp(34),
-                                                          Math.floor((defaultReactionRow.width - Theme.dp(28) - spacing * reactionRepeater.count)
+                readonly property real slotSize: Math.min(Theme.dp34,
+                                                          Math.floor((defaultReactionRow.width - Theme.dp28 - spacing * reactionRepeater.count)
                                                                      / (reactionRepeater.count + 1)))
-                spacing: Theme.dp(4)
+                spacing: Theme.dp4
 
                 Repeater {
                     id: reactionRepeater
@@ -207,14 +207,14 @@ ColumnLayout {
                             id: moreReactionPopup
                             parent: moreReactionTile
                             x: moreReactionTile.width - moreReactionPopup.width
-                            y: moreReactionTile.height + Theme.dp(6)
-                            margins: Theme.dp(8)
+                            y: moreReactionTile.height + Theme.dp6
+                            margins: Theme.dp8
                             closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside
 
                             Flow {
                                 objectName: "allReactionsFlow"
-                                width: Math.min(9 * Theme.dp(34) + 8 * Theme.dp(4), chatTab.width - Theme.dp(48))
-                                spacing: Theme.dp(4)
+                                width: Math.min(9 * Theme.dp34 + 8 * Theme.dp4, chatTab.width - Theme.dp48)
+                                spacing: Theme.dp4
 
                                 Repeater {
                                     model: VariantRowModel { rows: ZaloClient.reactionBoard.options() }
@@ -223,8 +223,8 @@ ColumnLayout {
                                         objectName: "allReactionOption"
                                         required property string key
                                         required property string emoji
-                                        width: Theme.dp(34)
-                                        height: Theme.dp(34)
+                                        width: Theme.dp34
+                                        height: Theme.dp34
                                         radius: width / 2
                                         color: allReactionMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.cardBackgroundColor
 
@@ -256,7 +256,7 @@ ColumnLayout {
 
     SettingsGroupCard {
         objectName: "chatOptionsGroup"
-        Layout.topMargin: Theme.dp(4)
+        Layout.topMargin: Theme.dp4
 
         SettingChoice { setting: "sendKeyRow" }
 

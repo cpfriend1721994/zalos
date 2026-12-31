@@ -76,9 +76,9 @@ Rectangle {
                 Rectangle {
                     objectName: "pinTopicThumb"
                     visible: topicRow.thumbCount > 0
-                    Layout.preferredWidth: Theme.dp(18)
-                    Layout.preferredHeight: Theme.dp(18)
-                    radius: Theme.dp(4)
+                    Layout.preferredWidth: Theme.dp18
+                    Layout.preferredHeight: Theme.dp18
+                    radius: Theme.dp4
                     clip: true
                     color: Theme.mediaPlaceholder
                     ZIcon {
@@ -92,7 +92,7 @@ Rectangle {
                     Image {
                         id: topicThumb
                         anchors.fill: parent
-                        source: topicRow.thumb !== "" ? MediaSource.toSource(topicRow.thumb) : ""
+                        source: topicRow.thumb !== "" ? TextUtils.mediaSourceUrl(topicRow.thumb) : ""
                         sourceSize.width: 36
                         sourceSize.height: 36
                         fillMode: Image.PreserveAspectCrop

@@ -9,7 +9,7 @@ ColumnLayout {
     required property string sourceText
     required property real maxWidth
 
-    spacing: Theme.dp(4)
+    spacing: Theme.dp4
 
     BankNoteView {
         id: found
@@ -33,7 +33,7 @@ ColumnLayout {
                                               + (accountRow.holder !== "" ? " · " + accountRow.holder : "")
 
             Layout.fillWidth: true
-            spacing: Theme.dp(2)
+            spacing: Theme.dp2
             onNumberChanged: qrLoader.active = false
 
             ZHint {
@@ -47,7 +47,7 @@ ColumnLayout {
             Flow {
                 Layout.fillWidth: true
                 Layout.maximumWidth: note.maxWidth
-                spacing: Theme.dp(12)
+                spacing: Theme.dp12
 
                 ZLinkText {
                     objectName: "bankNoteCopy"

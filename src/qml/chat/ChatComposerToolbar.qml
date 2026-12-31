@@ -17,9 +17,9 @@ Rectangle {
         id: tool
         property bool active: false
         property int alert: 0
-        width: Theme.dp(28)
-        height: Theme.dp(28)
-        radius: Theme.dp(4)
+        width: Theme.dp28
+        height: Theme.dp28
+        radius: Theme.dp4
         color: "transparent"
         pressedScale: 0.94
         iconColor: tool.alert === 2 ? Theme.badgeRed
@@ -38,9 +38,9 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: Theme.dp(6)
-        anchors.rightMargin: Theme.dp(12)
-        spacing: Theme.dp(6)
+        anchors.leftMargin: Theme.dp6
+        anchors.rightMargin: Theme.dp12
+        spacing: Theme.dp6
 
         Repeater {
             model: tools

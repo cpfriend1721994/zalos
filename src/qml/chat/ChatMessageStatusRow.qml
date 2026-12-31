@@ -49,7 +49,7 @@ MessageFooterItem {
                     id: groupSeenBox
                     readonly property int uidCount: root.seenCount
                     implicitWidth: groupSeenRow.implicitWidth
-                    implicitHeight: Theme.dp(16)
+                    implicitHeight: Theme.dp16
                     function avatarAt(index: int): string {
                         if (index < 0 || index >= root.seenAvatars.length) return "";
                         return root.seenAvatars[root.seenAvatars.length - 1 - index];
@@ -57,8 +57,8 @@ MessageFooterItem {
 
                     Row {
                         id: groupSeenRow
-                        spacing: -Theme.dp(6)
-                        height: Theme.dp(16)
+                        spacing: -Theme.dp6
+                        height: Theme.dp16
 
                         Repeater {
                             model: Math.min(4, groupSeenBox.uidCount)
@@ -67,8 +67,8 @@ MessageFooterItem {
                                 required property int index
                                 readonly property string avatarUrl: groupSeenBox.avatarAt(seenAvatarItem.index)
                                 z: 10 - seenAvatarItem.index
-                                width: Theme.dp(16)
-                                height: Theme.dp(16)
+                                width: Theme.dp16
+                                height: Theme.dp16
                                 radius: width / 2
                                 color: ThemeManager.chatBubbleMine
                                 border.color: ThemeManager.surfaceColor
@@ -96,8 +96,8 @@ MessageFooterItem {
                         Rectangle {
                             visible: groupSeenBox.uidCount > 4
                             z: 20
-                            width: Theme.dp(16)
-                            height: Theme.dp(16)
+                            width: Theme.dp16
+                            height: Theme.dp16
                             radius: width / 2
                             color: ThemeManager.hoverColor
                             border.color: ThemeManager.surfaceColor

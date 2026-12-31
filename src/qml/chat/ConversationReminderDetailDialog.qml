@@ -27,7 +27,7 @@ ZDialog {
     }
 
     readonly property real overlayHeight: ZOverlay.overlay !== null ? ZOverlay.overlay.height : reminderDetailDialog.hostHeight
-    readonly property int visiblePeople: Math.max(3, Math.min(7, Math.floor((reminderDetailDialog.overlayHeight - Theme.dp(330)) / Theme.dp(36))))
+    readonly property int visiblePeople: Math.max(3, Math.min(7, Math.floor((reminderDetailDialog.overlayHeight - Theme.dp(330)) / Theme.dp36)))
     readonly property int acceptedTotal: reminderDetailDialog.reminderDetail.accepted.length
     readonly property int rejectedTotal: reminderDetailDialog.reminderDetail.rejected.length
     readonly property int hiddenPeople: Math.max(0, reminderDetailDialog.acceptedTotal + reminderDetailDialog.rejectedTotal
@@ -42,13 +42,13 @@ ZDialog {
     x: ZOverlay.overlay ? Math.round((ZOverlay.overlay.width - reminderDetailDialog.width) / 2) : 0
     y: ZOverlay.overlay ? Math.round((ZOverlay.overlay.height - reminderDetailDialog.height) / 2) : 0
     focus: true
-    width: Math.min((ZOverlay.overlay !== null ? ZOverlay.overlay.width : reminderDetailDialog.hostWidth) - Theme.dp(32), Theme.dp(480))
+    width: Math.min((ZOverlay.overlay !== null ? ZOverlay.overlay.width : reminderDetailDialog.hostWidth) - Theme.dp32, Theme.dp(480))
     property real fitHeight: Theme.dp(200)
-    height: Math.min(reminderDetailDialog.overlayHeight - Theme.dp(24), reminderDetailDialog.fitHeight)
-    onImplicitContentHeightChanged: reminderDetailDialog.fitHeight = reminderDetailDialog.implicitContentHeight + Theme.dp(36)
-    padding: Theme.dp(18)
-    cornerRadius: Theme.dp(12)
-    contentSpacing: Theme.dp(12)
+    height: Math.min(reminderDetailDialog.overlayHeight - Theme.dp24, reminderDetailDialog.fitHeight)
+    onImplicitContentHeightChanged: reminderDetailDialog.fitHeight = reminderDetailDialog.implicitContentHeight + Theme.dp36
+    padding: Theme.dp18
+    cornerRadius: Theme.dp12
+    contentSpacing: Theme.dp12
     title: I18n.t("Nhắc hẹn", "Reminder")
     headerIcon: "reminder"
     headerDivider: true
@@ -93,9 +93,9 @@ ZDialog {
         }
         Column {
             id: reminderHeadingText
-            x: reminderEmoji.visible ? Math.ceil(reminderEmoji.implicitWidth) + Theme.dp(10) : 0
+            x: reminderEmoji.visible ? Math.ceil(reminderEmoji.implicitWidth) + Theme.dp10 : 0
             width: reminderHeading.width - reminderHeadingText.x
-            spacing: Theme.dp(4)
+            spacing: Theme.dp4
             ZTitle {
                 objectName: "reminderDetailTitle"
                 width: reminderHeadingText.width
@@ -118,7 +118,7 @@ ZDialog {
     RowLayout {
         Layout.fillWidth: true
         visible: reminderDetailDialog.reminderDetail.isGroup
-        spacing: Theme.dp(8)
+        spacing: Theme.dp8
         ZButton {
             objectName: "reminderAccept"
             Layout.fillWidth: true
@@ -150,12 +150,12 @@ ZDialog {
         objectName: "reminderPeople"
         readonly property int labelCount: (reminderDetailDialog.rejectedShown > 0 ? 1 : 0)
             + (reminderDetailDialog.acceptedTotal > 0 && reminderDetailDialog.rejectedTotal > 0 ? 1 : 0)
-        readonly property real listHeight: (reminderDetailDialog.acceptedShown + reminderDetailDialog.rejectedShown) * Theme.dp(36)
-            + reminderPeopleFlick.labelCount * Theme.dp(26)
+        readonly property real listHeight: (reminderDetailDialog.acceptedShown + reminderDetailDialog.rejectedShown) * Theme.dp36
+            + reminderPeopleFlick.labelCount * Theme.dp26
         readonly property bool overflowing: reminderPeopleFlick.listHeight > reminderPeopleFlick.height + 1
         Layout.fillWidth: true
         Layout.preferredHeight: Math.min(reminderPeopleFlick.listHeight,
-            reminderDetailDialog.visiblePeople * Theme.dp(36) + reminderPeopleFlick.labelCount * Theme.dp(26))
+            reminderDetailDialog.visiblePeople * Theme.dp36 + reminderPeopleFlick.labelCount * Theme.dp26)
         visible: reminderDetailDialog.reminderDetail.isGroup && reminderDetailDialog.acceptedTotal + reminderDetailDialog.rejectedTotal > 0
         contentHeight: reminderPeopleFlick.listHeight
         clip: true
@@ -165,7 +165,7 @@ ZDialog {
             policy: ZScroll.AlwaysOn
         }
         ColumnLayout {
-            width: reminderPeopleFlick.width - Theme.dp(12)
+            width: reminderPeopleFlick.width - Theme.dp12
             height: reminderPeopleFlick.listHeight
             spacing: 0
             ReminderGroupLabel {
@@ -193,7 +193,7 @@ ZDialog {
         visible: reminderPeopleFlick.visible && reminderDetailDialog.hiddenPeople > 0
         text: reminderDetailDialog.peopleExpanded ? I18n.t("Thu gọn", "Show less")
               : I18n.t("Xem thêm", "Show more") + " (" + reminderDetailDialog.hiddenPeople + ")"
-        hitMargin: Theme.dp(4)
+        hitMargin: Theme.dp4
         onClicked: {
             reminderPeopleFlick.contentY = 0;
             reminderDetailDialog.peopleExpanded = !reminderDetailDialog.peopleExpanded;
@@ -202,7 +202,7 @@ ZDialog {
 
     component ReminderGroupLabel: ZCaption {
         Layout.fillWidth: true
-        Layout.preferredHeight: Theme.dp(26)
+        Layout.preferredHeight: Theme.dp26
         verticalAlignment: Text.AlignVCenter
         font.weight: Font.DemiBold
     }
@@ -213,8 +213,8 @@ ZDialog {
         required property string name
         required property string avatar
         Layout.fillWidth: true
-        Layout.preferredHeight: Theme.dp(36)
-        spacing: Theme.dp(10)
+        Layout.preferredHeight: Theme.dp36
+        spacing: Theme.dp10
         ZAvatar {
             size: 28
             avatarUrl: personRow.avatar

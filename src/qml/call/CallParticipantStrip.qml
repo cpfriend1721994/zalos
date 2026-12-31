@@ -20,11 +20,11 @@ Row {
             readonly property string lastWord: partCol.member ? partCol.member.lastWord : ""
             readonly property string memberState: partCol.member ? partCol.member.state : ""
             readonly property bool muted: partCol.member ? partCol.member.muted : false
-            spacing: Theme.dp(4)
+            spacing: Theme.dp4
             Item {
                 id: memberAvatarBox
-                width: Theme.dp(48)
-                height: Theme.dp(48)
+                width: Theme.dp48
+                height: Theme.dp48
                 anchors.horizontalCenter: partCol.horizontalCenter
                 ZAvatar {
                     anchors.fill: memberAvatarBox
@@ -35,9 +35,9 @@ Row {
                 Rectangle {
                     id: mutedBadge
                     visible: partCol.muted
-                    width: Theme.dp(16)
-                    height: Theme.dp(16)
-                    radius: Theme.dp(8)
+                    width: Theme.dp16
+                    height: Theme.dp16
+                    radius: Theme.dp8
                     anchors.top: memberAvatarBox.top
                     anchors.right: memberAvatarBox.right
                     color: "#99000000"
@@ -49,8 +49,8 @@ Row {
                     }
                 }
                 Rectangle {
-                    width: Theme.dp(14)
-                    height: Theme.dp(14)
+                    width: Theme.dp14
+                    height: Theme.dp14
                     radius: Theme.dp(7)
                     anchors.bottom: memberAvatarBox.bottom
                     anchors.right: memberAvatarBox.right

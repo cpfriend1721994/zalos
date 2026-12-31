@@ -12,8 +12,8 @@ Rectangle {
     required property bool canSend
     signal sendRequested()
     signal saveRequested()
-    implicitHeight: bankRow.implicitHeight + Theme.dp(14)
-    radius: Theme.dp(10)
+    implicitHeight: bankRow.implicitHeight + Theme.dp14
+    radius: Theme.dp10
     color: ThemeManager.accentWashColor
 
     Rectangle {
@@ -27,13 +27,13 @@ Rectangle {
     RowLayout {
         id: bankRow
         anchors.fill: bankChipBar
-        anchors.leftMargin: Theme.dp(12)
-        anchors.rightMargin: Theme.dp(8)
-        spacing: Theme.dp(10)
+        anchors.leftMargin: Theme.dp12
+        anchors.rightMargin: Theme.dp8
+        spacing: Theme.dp10
 
         BankLogoImage {
             bin: bankChipBar.bin
-            logoHeight: Theme.dp(22)
+            logoHeight: Theme.dp22
             Layout.alignment: Qt.AlignVCenter
         }
         ColumnLayout {

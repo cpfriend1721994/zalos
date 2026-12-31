@@ -300,8 +300,8 @@ Rectangle {
         anchors.bottom: videoControls.visible ? videoControls.top : (strip.visible ? strip.top : root.bottom)
         anchors.left: root.left
         anchors.right: root.right
-        anchors.topMargin: annotationBarLoader.visible ? Theme.dp(64) : 16
-        anchors.bottomMargin: (root.screenshotMode && annotationCanvas.drawing) ? Theme.dp(48) : 16
+        anchors.topMargin: annotationBarLoader.visible ? Theme.dp64 : 16
+        anchors.bottomMargin: (root.screenshotMode && annotationCanvas.drawing) ? Theme.dp48 : 16
         anchors.leftMargin: 16
         anchors.rightMargin: 16
         clip: true
@@ -330,7 +330,7 @@ Rectangle {
                 autoTransform: true
                 visible: !photo.animReady
                 source: root.screenshotMode ? ZaloClient.screenshot.previewUrl
-                        : (!root.isVideo && !root.reloading ? MediaSource.toSource(root.currentUrl) : "")
+                        : (!root.isVideo && !root.reloading ? TextUtils.mediaSourceUrl(root.currentUrl) : "")
                 asynchronous: true
                 cache: false
                 fillMode: Image.PreserveAspectFit
@@ -419,8 +419,8 @@ Rectangle {
                 Rectangle {
                     visible: !root.videoPlaying && !root.videoFailed
                     anchors.centerIn: videoTap
-                    width: Theme.dp(64)
-                    height: Theme.dp(64)
+                    width: Theme.dp64
+                    height: Theme.dp64
                     radius: width / 2
                     color: "#99000000"
                     ZIcon { anchors.centerIn: parent; name: "play"; size: 32; color: "#FFFFFF" }
@@ -509,8 +509,8 @@ Rectangle {
                 required property bool atLeft
                 overlayStyle: true
                 visible: root.count > 1
-                width: Theme.dp(44)
-                height: Theme.dp(44)
+                width: Theme.dp44
+                height: Theme.dp44
                 anchors.verticalCenter: stage.verticalCenter
                 x: navBtn.atLeft ? 0 : stage.width - width
                 iconName: navBtn.icon
@@ -527,10 +527,10 @@ Rectangle {
         active: root.isVideo
         visible: active
         anchors.bottom: strip.visible ? strip.top : root.bottom
-        anchors.bottomMargin: strip.visible ? Theme.dp(8) : Theme.dp(16)
+        anchors.bottomMargin: strip.visible ? Theme.dp8 : Theme.dp16
         anchors.horizontalCenter: root.horizontalCenter
-        width: Math.min(root.width - Theme.dp(48), Theme.dp(640))
-        height: Theme.dp(44)
+        width: Math.min(root.width - Theme.dp48, Theme.dp(640))
+        height: Theme.dp44
         sourceComponent: Rectangle {
             id: videoBar
             radius: height / 2
@@ -539,9 +539,9 @@ Rectangle {
 
             RowLayout {
                 anchors.fill: videoBar
-                anchors.leftMargin: Theme.dp(12)
-                anchors.rightMargin: Theme.dp(14)
-                spacing: Theme.dp(10)
+                anchors.leftMargin: Theme.dp12
+                anchors.rightMargin: Theme.dp14
+                spacing: Theme.dp10
 
                 ZIconButton {
                     overlayStyle: true
@@ -569,7 +569,7 @@ Rectangle {
                         x: seekSlider.leftPadding
                         y: seekSlider.topPadding + seekSlider.availableHeight / 2 - height / 2
                         implicitWidth: Theme.dp(200)
-                        implicitHeight: Theme.dp(4)
+                        implicitHeight: Theme.dp4
                         width: seekSlider.availableWidth
                         height: implicitHeight
                         radius: height / 2
@@ -584,8 +584,8 @@ Rectangle {
                     handle: Rectangle {
                         x: seekSlider.leftPadding + seekSlider.visualPosition * (seekSlider.availableWidth - width)
                         y: seekSlider.topPadding + seekSlider.availableHeight / 2 - height / 2
-                        implicitWidth: Theme.dp(12)
-                        implicitHeight: Theme.dp(12)
+                        implicitWidth: Theme.dp12
+                        implicitHeight: Theme.dp12
                         radius: width / 2
                         color: "#FFFFFF"
                     }
@@ -609,20 +609,20 @@ Rectangle {
         anchors.top: root.top
         anchors.left: root.left
         anchors.right: root.right
-        height: Theme.dp(56)
+        height: Theme.dp56
         color: "#59000000"
         MouseArea { anchors.fill: parent }
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: Theme.dp(20)
-            anchors.rightMargin: Theme.dp(12)
-            spacing: Theme.dp(6)
+            anchors.leftMargin: Theme.dp20
+            anchors.rightMargin: Theme.dp12
+            spacing: Theme.dp6
 
             ColumnLayout {
                 spacing: 0
                 Layout.fillWidth: true
-                Layout.minimumWidth: Theme.dp(60)
+                Layout.minimumWidth: Theme.dp60
                 ZText {
                     text: root.screenshotMode ? I18n.t("Xem trước ảnh chụp", "Screenshot preview")
                                               : (ImageViewerState.currentIsMine ? I18n.t("Bạn", "You") : ImageViewerState.currentSenderName)
@@ -650,16 +650,16 @@ Rectangle {
                 visible: root.count > 1
                 text: (ImageViewerState.index + 1) + " / " + root.count
                 color: "#CFD3D8"
-                Layout.rightMargin: Theme.dp(12)
+                Layout.rightMargin: Theme.dp12
             }
 
             component ToolButtonIcon: ZIconButton {
                 id: tb
                 property bool active: false
-                width: Theme.dp(36)
-                height: Theme.dp(36)
-                Layout.preferredWidth: Theme.dp(36)
-                Layout.preferredHeight: Theme.dp(36)
+                width: Theme.dp36
+                height: Theme.dp36
+                Layout.preferredWidth: Theme.dp36
+                Layout.preferredHeight: Theme.dp36
                 iconSize: 20
                 overlayStyle: true
                 color: tb.active ? Theme.zaloBlue : ThemeManager.hoverClearColor
@@ -686,11 +686,11 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredWidth: toolsStrip.implicitWidth
                 Layout.minimumWidth: 0
-                Layout.preferredHeight: Theme.dp(36)
+                Layout.preferredHeight: Theme.dp36
                 Layout.maximumWidth: toolsStrip.implicitWidth
                 clip: true
                 contentWidth: toolsStrip.implicitWidth
-                contentHeight: Theme.dp(36)
+                contentHeight: Theme.dp36
                 flickableDirection: Flickable.HorizontalFlick
                 boundsBehavior: Flickable.StopAtBounds
                 interactive: contentWidth > width
@@ -698,8 +698,8 @@ Rectangle {
                 Row {
                     id: toolsStrip
                     objectName: "imageViewerToolsStrip"
-                    height: Theme.dp(36)
-                    spacing: Theme.dp(4)
+                    height: Theme.dp36
+                    spacing: Theme.dp4
 
                     ToolButtonIcon { visible: !root.isVideo; iconName: "zoom_out"; tooltip: I18n.t("Thu nhỏ (− hoặc Ctrl+cuộn chuột)", "Zoom out (− or Ctrl+scroll)"); onClicked: ImageViewerState.zoomBy(0.8) }
                     ToolButtonLabel { visible: !root.isVideo; text: Math.round(root.zoom * 100) + "%"; tip: I18n.t("Vừa khung (0)", "Fit (0)"); onClicked: ImageViewerState.fitView() }
@@ -782,31 +782,31 @@ Rectangle {
                 visible: active
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                Layout.preferredHeight: Theme.dp(36)
+                Layout.preferredHeight: Theme.dp36
                 Layout.maximumWidth: multiLoader.implicitWidth
                 sourceComponent: Flickable {
                     objectName: "imageViewerMultiFlick"
                     implicitWidth: multiTools.implicitWidth
                     clip: true
                     contentWidth: multiTools.implicitWidth
-                    contentHeight: Theme.dp(36)
+                    contentHeight: Theme.dp36
                     flickableDirection: Flickable.HorizontalFlick
                     boundsBehavior: Flickable.StopAtBounds
                     interactive: contentWidth > width
 
                     Row {
                         id: multiTools
-                        height: Theme.dp(36)
-                        spacing: Theme.dp(4)
+                        height: Theme.dp36
+                        spacing: Theme.dp4
 
                         ZText {
                             width: implicitWidth
-                            height: Theme.dp(36)
+                            height: Theme.dp36
                             verticalAlignment: Text.AlignVCenter
                             text: I18n.t("Đã chọn " + ImageViewerState.selectedCount, "Selected " + ImageViewerState.selectedCount)
                             color: "#FFFFFF"
-                            leftPadding: Theme.dp(6)
-                            rightPadding: Theme.dp(6)
+                            leftPadding: Theme.dp6
+                            rightPadding: Theme.dp6
                         }
                         ToolButtonLabel {
                             objectName: "selectAllAction"
@@ -849,9 +849,9 @@ Rectangle {
         id: strip
         visible: root.count > 1
         anchors.bottom: root.bottom
-        anchors.bottomMargin: Theme.dp(12)
+        anchors.bottomMargin: Theme.dp12
         anchors.horizontalCenter: root.horizontalCenter
-        width: Math.min(root.width - Theme.dp(48), root.count * Theme.dp(64))
+        width: Math.min(root.width - Theme.dp48, root.count * Theme.dp64)
         onThumbClicked: function(index: int, modifiers: int): void {
             root.thumbClicked(index, modifiers);
         }
@@ -892,13 +892,13 @@ Rectangle {
     Loader {
         id: annotationBarLoader
         anchors.top: topBar.bottom
-        anchors.topMargin: Theme.dp(10)
+        anchors.topMargin: Theme.dp10
         anchors.horizontalCenter: root.horizontalCenter
         z: 10
         active: root.annotating && !root.isVideo
         visible: active
         sourceComponent: ImageViewerAnnotateBar {
-            maxBarWidth: root.width - Theme.dp(24)
+            maxBarWidth: root.width - Theme.dp24
             currentTool: annotationCanvas.tool
             drawHex: annotationCanvas.strokeColor
             strokeCount: root.strokeCount
@@ -928,20 +928,20 @@ Rectangle {
         objectName: "screenshotModeHint"
         visible: root.screenshotMode && annotationCanvas.drawing
         anchors.bottom: root.bottom
-        anchors.bottomMargin: Theme.dp(12)
+        anchors.bottomMargin: Theme.dp12
         anchors.horizontalCenter: root.horizontalCenter
         z: 10
         radius: height / 2
         color: "#CC141414"
         border.color: "#26FFFFFF"
         border.width: 1
-        implicitWidth: Math.min(root.width - Theme.dp(32), hintText.implicitWidth + Theme.dp(24))
-        implicitHeight: Theme.dp(28)
+        implicitWidth: Math.min(root.width - Theme.dp32, hintText.implicitWidth + Theme.dp24)
+        implicitHeight: Theme.dp28
 
         ZText {
             id: hintText
             anchors.centerIn: parent
-            width: Math.min(implicitWidth, root.width - Theme.dp(56))
+            width: Math.min(implicitWidth, root.width - Theme.dp56)
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
             text: ZaloClient.screenshot.hintText(annotationCanvas.tool, ZaloClient.screenshot.captureMode,

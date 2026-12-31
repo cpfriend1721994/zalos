@@ -10,8 +10,8 @@ Rectangle {
     property bool checked: false
     signal toggled(bool checked)
 
-    height: tileColumn.implicitHeight + Theme.dp(20)
-    radius: Theme.dp(10)
+    height: tileColumn.implicitHeight + Theme.dp20
+    radius: Theme.dp10
     color: mediaTile.checked ? Theme.zaloBlueLight : ThemeManager.cardBackgroundColor
     activeFocusOnTab: true
     Keys.onSpacePressed: function(event: KeyEvent): void {
@@ -33,9 +33,9 @@ Rectangle {
         id: tileColumn
         anchors.left: mediaTile.left
         anchors.right: mediaTile.right
-        anchors.margins: Theme.dp(6)
+        anchors.margins: Theme.dp6
         anchors.verticalCenter: mediaTile.verticalCenter
-        spacing: Theme.dp(2)
+        spacing: Theme.dp2
 
         ZIcon {
             anchors.horizontalCenter: tileColumn.horizontalCenter
@@ -69,9 +69,9 @@ Rectangle {
     }
 
     ZIconBadge {
-        x: mediaTile.width - width - Theme.dp(6)
-        y: Theme.dp(6)
-        size: Theme.dp(16)
+        x: mediaTile.width - width - Theme.dp6
+        y: Theme.dp6
+        size: Theme.dp16
         color: mediaTile.checked ? Theme.zaloBlue : "transparent"
         border.width: mediaTile.checked ? 0 : 1.5
         border.color: Theme.inactiveSubtle

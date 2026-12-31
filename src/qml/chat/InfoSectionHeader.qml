@@ -14,7 +14,7 @@ Rectangle {
     signal addRequested()
 
     Layout.fillWidth: true
-    implicitHeight: Theme.dp(32)
+    implicitHeight: Theme.dp32
     radius: Theme.radiusSmall
     color: headerMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
 
@@ -27,9 +27,9 @@ Rectangle {
     }
     RowLayout {
         anchors.fill: header
-        anchors.leftMargin: Theme.dp(4)
-        anchors.rightMargin: Theme.dp(4)
-        spacing: Theme.dp(8)
+        anchors.leftMargin: Theme.dp4
+        anchors.rightMargin: Theme.dp4
+        spacing: Theme.dp8
         ZIcon { name: header.iconName; size: 16; color: Theme.zaloBlue }
         ZText {
             Layout.fillWidth: true
@@ -38,8 +38,8 @@ Rectangle {
         }
         ZIconButton {
             visible: header.showAdd
-            Layout.preferredWidth: Theme.dp(26)
-            Layout.preferredHeight: Theme.dp(26)
+            Layout.preferredWidth: Theme.dp26
+            Layout.preferredHeight: Theme.dp26
             iconName: "plus"
             iconSize: 15
             iconColor: Theme.zaloBlue

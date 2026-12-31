@@ -47,11 +47,11 @@ ColumnLayout {
     readonly property alias count: list.count
     property real listMinHeight: 80
     property real listPreferredHeight: -1
-    property real rowHeight: Theme.dp(52)
+    property real rowHeight: Theme.dp52
     property int avatarSize: 36
-    property real rowRadius: Theme.dp(8)
-    property real rowHorizontalInset: Theme.dp(8)
-    property real rowItemSpacing: Theme.dp(12)
+    property real rowRadius: Theme.dp8
+    property real rowHorizontalInset: Theme.dp8
+    property real rowItemSpacing: Theme.dp12
 
     readonly property alias emptyState: empty
     property alias listOverlay: listBox.data
@@ -61,7 +61,7 @@ ColumnLayout {
     property alias emptyIconName: empty.iconName
     property alias emptyTitle: empty.title
     property alias emptySubtitle: empty.subtitle
-    property real emptyWidth: Math.min(list.width - Theme.dp(32), 320)
+    property real emptyWidth: Math.min(list.width - Theme.dp32, 320)
 
     property bool showFooter: false
     property bool showFooterDivider: false
@@ -103,7 +103,7 @@ ColumnLayout {
         if (list.currentIndex < 0 && list.count > 0) list.currentIndex = 0;
     }
 
-    spacing: Theme.dp(10)
+    spacing: Theme.dp10
 
     SelectionSet {
         id: selectionSet
@@ -113,7 +113,7 @@ ColumnLayout {
         id: searchInput
         objectName: picker.searchObjectName
         Layout.fillWidth: true
-        Layout.preferredHeight: Theme.dp(36)
+        Layout.preferredHeight: Theme.dp36
         placeholderOnFocus: false
         onSearchRequested: function(query: string): void {
             picker.searchRequested(query);
@@ -161,7 +161,7 @@ ColumnLayout {
                 readonly property bool selected: selectionSet.count > 0 && selectionSet.contains(defaultRow.memberId)
                 readonly property bool blocked: !defaultRow.selected && selectionSet.maxCount > 0 && selectionSet.count >= selectionSet.maxCount
                 width: list.width
-                height: Math.max(picker.rowHeight, defaultRow.contentHeight + Theme.dp(10))
+                height: Math.max(picker.rowHeight, defaultRow.contentHeight + Theme.dp10)
                 radius: picker.rowRadius
                 opacity: defaultRow.blocked ? 0.5 : 1.0
                 interactive: !defaultRow.blocked
@@ -192,6 +192,6 @@ ColumnLayout {
         id: footerRow
         visible: picker.showFooter
         Layout.fillWidth: true
-        spacing: Theme.dp(8)
+        spacing: Theme.dp8
     }
 }

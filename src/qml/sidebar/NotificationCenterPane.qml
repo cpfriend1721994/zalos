@@ -49,10 +49,10 @@ Rectangle {
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.dp(56)
-            Layout.leftMargin: Theme.dp(12)
-            Layout.rightMargin: Theme.dp(12)
-            spacing: Theme.dp(8)
+            Layout.preferredHeight: Theme.dp56
+            Layout.leftMargin: Theme.dp12
+            Layout.rightMargin: Theme.dp12
+            spacing: Theme.dp8
 
             ZIconButton {
                 objectName: "notificationCenterBack"
@@ -71,7 +71,7 @@ Rectangle {
             ZButton {
                 objectName: "notificationMarkAllSeen"
                 variant: "tonal"
-                implicitHeight: Theme.dp(28)
+                implicitHeight: Theme.dp28
                 text: I18n.t("Đã xem tất cả", "Mark all as seen")
                 enabled: ZaloClient.notificationCenter.unseenCount > 0
                 onClicked: ZaloClient.notificationCenter.markAllSeen()
@@ -81,10 +81,10 @@ Rectangle {
         TabStrip {
             objectName: "notificationTabBar"
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.dp(36)
-            Layout.leftMargin: Theme.dp(12)
-            Layout.rightMargin: Theme.dp(12)
-            spacing: Theme.dp(8) * 2 + 1
+            Layout.preferredHeight: Theme.dp36
+            Layout.leftMargin: Theme.dp12
+            Layout.rightMargin: Theme.dp12
+            spacing: Theme.dp8 * 2 + 1
 
             Repeater {
                 model: root.filterKeys
@@ -111,10 +111,10 @@ Rectangle {
                 id: centerList
                 objectName: "notificationCenterList"
                 anchors.fill: parent
-                anchors.leftMargin: Theme.dp(8)
-                anchors.rightMargin: Theme.dp(8)
-                anchors.topMargin: Theme.dp(4)
-                anchors.bottomMargin: Theme.dp(4)
+                anchors.leftMargin: Theme.dp8
+                anchors.rightMargin: Theme.dp8
+                anchors.topMargin: Theme.dp4
+                anchors.bottomMargin: Theme.dp4
                 clip: true
                 reuseItems: true
                 spacing: 0
@@ -147,7 +147,7 @@ Rectangle {
                 objectName: "notificationCenterEmpty"
                 anchors.horizontalCenter: listArea.horizontalCenter
                 anchors.verticalCenter: listArea.verticalCenter
-                width: listArea.width - Theme.dp(48)
+                width: listArea.width - Theme.dp48
                 visible: ZaloClient.notificationCenter.count === 0
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
@@ -160,9 +160,9 @@ Rectangle {
         ZCaption {
             objectName: "notificationCenterHint"
             Layout.fillWidth: true
-            Layout.leftMargin: Theme.dp(16)
-            Layout.rightMargin: Theme.dp(16)
-            Layout.bottomMargin: Theme.dp(10)
+            Layout.leftMargin: Theme.dp16
+            Layout.rightMargin: Theme.dp16
+            Layout.bottomMargin: Theme.dp10
             wrapMode: Text.WordWrap
             text: I18n.t("Nhắc hẹn chỉ hiện với cuộc trò chuyện đang mở. Trạng thái đã xem được lưu trên máy này.",
                          "Reminders show only for the open chat. Seen status is saved on this computer.")

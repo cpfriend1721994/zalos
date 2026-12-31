@@ -25,7 +25,7 @@ Item {
     signal moved()
 
     implicitWidth: Theme.dp(160)
-    implicitHeight: Theme.dp(24)
+    implicitHeight: Theme.dp24
 
     function applyPoint(px: real): void {
         const next = UiActions.sliderValue(px - control.leftPadding, control.availableWidth, control.from, control.to,
@@ -60,7 +60,7 @@ Item {
         x: control.leftPadding
         y: control.topPadding + control.availableHeight / 2 - height / 2
         width: control.availableWidth
-        height: Theme.dp(4)
+        height: Theme.dp4
         radius: height / 2
         color: ThemeManager.controlBorderColor
 
@@ -77,8 +77,8 @@ Item {
         z: 1
         x: control.leftPadding + control.visualPosition * (control.availableWidth - width)
         y: control.topPadding + control.availableHeight / 2 - height / 2
-        width: Theme.dp(16)
-        height: Theme.dp(16)
+        width: Theme.dp16
+        height: Theme.dp16
         radius: width / 2
     }
 

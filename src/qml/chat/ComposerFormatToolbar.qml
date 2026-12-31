@@ -11,7 +11,7 @@ Rectangle {
     required property string redoShortcut
     signal actionTriggered(string st, Item anchor)
     signal closeRequested()
-    Layout.preferredHeight: rtfToolbar.active ? Theme.dp(34) : 0
+    Layout.preferredHeight: rtfToolbar.active ? Theme.dp34 : 0
     visible: rtfToolbar.active || Layout.preferredHeight > 0
     clip: true
     color: ThemeManager.cardBackgroundColor
@@ -39,11 +39,11 @@ Rectangle {
 
     Loader {
         anchors.fill: rtfToolbar
-        anchors.leftMargin: Theme.dp(10)
-        anchors.rightMargin: Theme.dp(10)
+        anchors.leftMargin: Theme.dp10
+        anchors.rightMargin: Theme.dp10
         active: rtfToolbar.active || rtfToolbar.Layout.preferredHeight > 0
         sourceComponent: RowLayout {
-            spacing: Theme.dp(4)
+            spacing: Theme.dp4
 
             FormatStateView {
                 id: fmtView
@@ -65,9 +65,9 @@ Rectangle {
                                                : fmtButton.st === "size" ? fmtView.size !== ""
                                                : fmtButton.st === "color" ? fmtButton.fmtColor !== ""
                                                : fmtView.isOn(fmtButton.st)
-                    Layout.preferredWidth: Theme.dp(26)
-                    Layout.preferredHeight: Theme.dp(26)
-                    radius: Theme.dp(4)
+                    Layout.preferredWidth: Theme.dp26
+                    Layout.preferredHeight: Theme.dp26
+                    radius: Theme.dp4
                     color: fmtButton.on || fmtButton.pressed ? ThemeManager.selectedColor
                            : fmtButton.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     iconName: fmtButton.icon
@@ -91,8 +91,8 @@ Rectangle {
                 objectName: "formatToolbarClose"
                 iconName: "close"
                 iconSize: 14
-                width: Theme.dp(24)
-                height: Theme.dp(24)
+                width: Theme.dp24
+                height: Theme.dp24
                 tooltip: I18n.t("Tắt định dạng tin nhắn", "Hide message formatting")
                 onClicked: rtfToolbar.closeRequested()
             }

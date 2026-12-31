@@ -12,16 +12,16 @@ Rectangle {
     signal forwardRequested()
     signal menuRequested(Item anchor, real x, real y)
 
-    width: actionRow.implicitWidth + Theme.dp(8)
-    height: Theme.dp(28)
-    radius: Theme.dp(6)
+    width: actionRow.implicitWidth + Theme.dp8
+    height: Theme.dp28
+    radius: Theme.dp6
     color: Theme.reactionBackground
     border.color: ThemeManager.borderColor
     border.width: 1
     Row {
         id: actionRow
         anchors.centerIn: parent
-        spacing: Theme.dp(2)
+        spacing: Theme.dp2
         ListModel {
             id: actionModel
             ListElement { icon: "reply"; vi: "Trả lời"; en: "Reply"; act: "reply" }
@@ -37,9 +37,9 @@ Rectangle {
                 required property string en
                 required property string act
                 visible: actionBtn.act === "more" || (actionBtn.act === "reply" ? root.canReply : root.canForward)
-                width: Theme.dp(26)
-                height: Theme.dp(24)
-                radius: Theme.dp(4)
+                width: Theme.dp26
+                height: Theme.dp24
+                radius: Theme.dp4
                 color: actMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                 ZIcon { anchors.centerIn: parent; name: actionBtn.icon; size: 16; color: ThemeManager.secondaryTextColor }
                 MouseArea {

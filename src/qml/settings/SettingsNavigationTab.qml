@@ -6,7 +6,7 @@ import Zalos
 ColumnLayout {
     id: navTab
     property bool compact: false
-    spacing: Theme.dp(8)
+    spacing: Theme.dp8
 
     component PreviewLabel: LabelFolderItem {
         enabled: false
@@ -21,7 +21,7 @@ ColumnLayout {
         readonly property bool selected: ZaloClient.settings.labelFolderStyle === tile.styleMode
 
         Layout.fillWidth: true
-        spacing: Theme.dp(6)
+        spacing: Theme.dp6
 
         Rectangle {
             id: tileBox
@@ -33,7 +33,7 @@ ColumnLayout {
 
             Row {
                 anchors.centerIn: parent
-                spacing: Theme.dp(12)
+                spacing: Theme.dp12
 
                 PreviewLabel { style: tile.styleMode; dotColor: "#E5484D"; initials: "CV"; count: ZaloClient.settings.labelFolderShowCount ? 3 : 0; active: true }
                 PreviewLabel { style: tile.styleMode; dotColor: "#2B974F"; initials: "KH"; count: ZaloClient.settings.labelFolderShowCount ? 2 : 0 }
@@ -57,7 +57,7 @@ ColumnLayout {
         RowLayout {
             Layout.alignment: Qt.AlignHCenter
             Layout.maximumWidth: tile.width
-            spacing: Theme.dp(4)
+            spacing: Theme.dp4
 
             ZRadio {
                 checked: tile.selected
@@ -86,7 +86,7 @@ ColumnLayout {
     }
 
     SettingsSectionTitle {
-        Layout.topMargin: Theme.dp(12)
+        Layout.topMargin: Theme.dp12
         visible: ZaloClient.settings.showLabelFolders
         text: I18n.t("Giao diện thẻ phân loại", "Label style")
     }
@@ -96,8 +96,8 @@ ColumnLayout {
         Layout.fillWidth: true
         columns: navTab.compact ? 2 : 4
         uniformCellWidths: true
-        columnSpacing: Theme.dp(8)
-        rowSpacing: Theme.dp(8)
+        columnSpacing: Theme.dp8
+        rowSpacing: Theme.dp8
 
         LabelStyleTile {
             objectName: "folderStyleClassicOption"
@@ -126,7 +126,7 @@ ColumnLayout {
 
     SettingsGroupCard {
         objectName: "labelFolderGroup"
-        Layout.topMargin: Theme.dp(4)
+        Layout.topMargin: Theme.dp4
         visible: ZaloClient.settings.showLabelFolders
 
         SettingToggle { setting: "labelFolderCountRow" }

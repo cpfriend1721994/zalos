@@ -42,15 +42,15 @@ Item {
         Rectangle {
             id: helloButton
             Layout.alignment: Qt.AlignHCenter
-            width: Math.max(Theme.dp(140), helloBtnRow.implicitWidth + Theme.dp(28))
-            height: Theme.dp(36)
+            width: Math.max(Theme.dp(140), helloBtnRow.implicitWidth + Theme.dp28)
+            height: Theme.dp36
             radius: height / 2
             color: helloBtnMouse.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlue
 
             RowLayout {
                 id: helloBtnRow
                 anchors.centerIn: helloButton
-                spacing: Theme.dp(6)
+                spacing: Theme.dp6
                 Text { font.family: Theme.fontFamily; text: "👋"; font.pixelSize: Theme.fontBodyLarge }
                 ZText {
                     text: I18n.t("Gửi lời chào", "Say hello")

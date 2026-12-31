@@ -12,7 +12,7 @@ Rectangle {
     readonly property bool cancellable: phoneSync.syncState === 1 || phoneSync.syncState === 2
 
     Layout.fillWidth: true
-    implicitHeight: phoneColumn.implicitHeight + Theme.dp(32)
+    implicitHeight: phoneColumn.implicitHeight + Theme.dp32
     radius: Theme.radiusLarge
     color: Theme.zaloBlueLight
 
@@ -21,14 +21,14 @@ Rectangle {
         anchors.left: phoneSync.left
         anchors.right: phoneSync.right
         anchors.verticalCenter: phoneSync.verticalCenter
-        anchors.leftMargin: Theme.dp(16)
-        anchors.rightMargin: Theme.dp(16)
-        spacing: Theme.dp(12)
+        anchors.leftMargin: Theme.dp16
+        anchors.rightMargin: Theme.dp16
+        spacing: Theme.dp12
 
         Flow {
             id: phoneHead
             Layout.fillWidth: true
-            spacing: Theme.dp(14)
+            spacing: Theme.dp14
             readonly property bool buttonVisible: !phoneSync.active || phoneSync.cancellable
             readonly property real textSpace: phoneHead.width - phoneBadge.width - phoneHead.spacing
             readonly property bool sideBySide: phoneHead.buttonVisible
@@ -36,7 +36,7 @@ Rectangle {
 
             ZIconBadge {
                 id: phoneBadge
-                size: Theme.dp(48)
+                size: Theme.dp48
                 color: phoneSync.done ? Theme.onlineGreen : (phoneSync.failed ? Theme.badgeRed : Theme.zaloBlue)
                 iconName: phoneSync.done ? "check" : (phoneSync.failed ? "priority_high" : "smartphone")
                 iconSize: 24
@@ -48,7 +48,7 @@ Rectangle {
                                 ? phoneHead.textSpace - phoneHead.spacing - phoneButton.implicitWidth
                                 : phoneHead.textSpace)
                 height: Math.max(implicitHeight, phoneBadge.height)
-                spacing: Theme.dp(2)
+                spacing: Theme.dp2
 
                 Item { Layout.fillHeight: true }
 
@@ -99,7 +99,7 @@ Rectangle {
         ZProgressBar {
             visible: phoneSync.active
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.dp(6)
+            Layout.preferredHeight: Theme.dp6
             value: ZaloClient.mobileSyncProgress / 100.0
         }
     }

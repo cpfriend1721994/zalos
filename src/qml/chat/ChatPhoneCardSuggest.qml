@@ -7,13 +7,13 @@ Rectangle {
     id: phoneCardSuggest
     objectName: "phoneCardSuggest"
     signal sendRequested()
-    radius: Theme.dp(8)
+    radius: Theme.dp8
     color: ThemeManager.inputFillColor
     RowLayout {
         anchors.fill: phoneCardSuggest
-        anchors.leftMargin: Theme.dp(10)
-        anchors.rightMargin: Theme.dp(6)
-        spacing: Theme.dp(8)
+        anchors.leftMargin: Theme.dp10
+        anchors.rightMargin: Theme.dp6
+        spacing: Theme.dp8
         ZAvatar {
             size: 32
             avatarUrl: ZaloClient.suggestions.phoneCardAvatar

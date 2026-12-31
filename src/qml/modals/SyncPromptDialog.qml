@@ -6,15 +6,15 @@ import Zalos
 ZModal {
     cardWidth: Theme.dp(420)
     showHeader: false
-    contentMargins: Theme.dp(24)
-    contentSpacing: Theme.dp(14)
+    contentMargins: Theme.dp24
+    contentSpacing: Theme.dp14
     shade: 0.45
 
     ZIconBadge {
         Layout.alignment: Qt.AlignHCenter
         iconName: "refresh"
         iconSize: 28
-        size: Theme.dp(56)
+        size: Theme.dp56
     }
     ZTitle {
         Layout.fillWidth: true

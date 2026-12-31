@@ -23,7 +23,7 @@ Item {
         readonly property bool selected: pane.activeCategory === cat.key
 
         Layout.fillWidth: true
-        implicitHeight: Math.max(Theme.dp(48), categoryRow.implicitHeight + Theme.dp(12))
+        implicitHeight: Math.max(Theme.dp48, categoryRow.implicitHeight + Theme.dp12)
         color: ThemeManager.hoverClearColor
 
         Rectangle {
@@ -46,9 +46,9 @@ Item {
             anchors.left: cat.left
             anchors.right: cat.right
             anchors.verticalCenter: cat.verticalCenter
-            anchors.leftMargin: Theme.dp(20)
-            anchors.rightMargin: Theme.dp(20)
-            spacing: Theme.dp(12)
+            anchors.leftMargin: Theme.dp20
+            anchors.rightMargin: Theme.dp20
+            spacing: Theme.dp12
 
             ZIcon {
                 name: cat.icon
@@ -109,16 +109,16 @@ Item {
 
             RowLayout {
                 Layout.fillWidth: true
-                Layout.preferredHeight: Theme.dp(56)
-                Layout.leftMargin: Theme.dp(16)
-                Layout.rightMargin: Theme.dp(12)
-                spacing: Theme.dp(4)
+                Layout.preferredHeight: Theme.dp56
+                Layout.leftMargin: Theme.dp16
+                Layout.rightMargin: Theme.dp12
+                spacing: Theme.dp4
 
                 PanelSearchField {
                     id: contactsSearch
                     objectName: "contactsSearch"
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Theme.dp(36)
+                    Layout.preferredHeight: Theme.dp36
                     onSearchRequested: function(query: string): void { ZaloClient.contactModel.setSearchFilter(query); }
                     Component.onCompleted: contactsSearch.text = ZaloClient.contactModel.searchQuery
                 }
@@ -191,7 +191,7 @@ Item {
         sourceComponent: Flow {
             id: chipsFlow
             width: pane.width
-            spacing: Theme.dp(4)
+            spacing: Theme.dp4
 
         ListModel {
             id: categoryChipModel
@@ -213,15 +213,15 @@ Item {
                 required property string en
                 readonly property bool selected: pane.activeCategory === chipItem.key
                 readonly property bool showBadge: chipItem.key === "invites" && ZaloClient.friendRequests.unreadCount > 0
-                width: chipRow.implicitWidth + Theme.dp(20)
-                height: Math.max(Theme.dp(28), chipRow.implicitHeight + Theme.dp(10))
+                width: chipRow.implicitWidth + Theme.dp20
+                height: Math.max(Theme.dp28, chipRow.implicitHeight + Theme.dp10)
                 radius: height / 2
                 color: chipItem.selected ? Theme.zaloBlue : ThemeManager.hoverColor
 
                 Row {
                     id: chipRow
                     anchors.centerIn: parent
-                    spacing: Theme.dp(6)
+                    spacing: Theme.dp6
 
                     ZText {
                         id: chipText

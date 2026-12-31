@@ -6,17 +6,17 @@ import Zalos
 ZModal {
     id: root
     cardWidth: Theme.dp(560)
-    edgeMargin: Theme.dp(24)
-    cardHeight: root.headerImplicitHeight + manageBody.implicitHeight + Theme.dp(44)
+    edgeMargin: Theme.dp24
+    cardHeight: root.headerImplicitHeight + manageBody.implicitHeight + Theme.dp44
     title: I18n.t("Quản lý nhóm", "Manage group")
     headerIcon: "settings"
-    contentMargins: Theme.dp(16)
-    contentSpacing: Theme.dp(8)
-    closeLayoutSize: Theme.dp(28)
+    contentMargins: Theme.dp16
+    contentSpacing: Theme.dp8
+    closeLayoutSize: Theme.dp28
     closeIconColor: ThemeManager.iconColor
     headerTrailing: ZIconButton {
-        Layout.preferredWidth: Theme.dp(28)
-        Layout.preferredHeight: Theme.dp(28)
+        Layout.preferredWidth: Theme.dp28
+        Layout.preferredHeight: Theme.dp28
         iconName: "refresh"
         iconSize: 16
         iconColor: ThemeManager.iconColor
@@ -63,7 +63,7 @@ ZModal {
 
     component SectionTitle: ZText {
         Layout.fillWidth: true
-        Layout.topMargin: Theme.dp(2)
+        Layout.topMargin: Theme.dp2
         font.pixelSize: Theme.fontBodyLarge
         font.weight: Font.DemiBold
     }
@@ -99,7 +99,7 @@ ZModal {
         default property alias actions: actionRow.data
         height: Math.max(personRow.contentHeight, actionRow.height)
         passive: true
-        itemSpacing: Theme.dp(10)
+        itemSpacing: Theme.dp10
         avatarUrl: personRow.avatar
         personName: personRow.name
         title: personRow.name !== "" ? personRow.name : personRow.uid
@@ -110,9 +110,9 @@ ZModal {
 
         MouseArea {
             anchors.left: personRow.left
-            anchors.leftMargin: Theme.dp(32) + Theme.dp(10)
+            anchors.leftMargin: Theme.dp32 + Theme.dp10
             anchors.right: actionRow.left
-            anchors.rightMargin: Theme.dp(10)
+            anchors.rightMargin: Theme.dp10
             anchors.top: personRow.top
             anchors.bottom: personRow.bottom
             cursorShape: Qt.PointingHandCursor
@@ -128,13 +128,13 @@ ZModal {
 
     component PersonList: ListView {
         id: personList
-        readonly property real rowWidth: personList.width - (personList.contentHeight > personList.height ? Theme.dp(12) : 0)
+        readonly property real rowWidth: personList.width - (personList.contentHeight > personList.height ? Theme.dp12 : 0)
         visible: root.canEdit && personList.count > 0
         Layout.fillWidth: true
         Layout.preferredHeight: Math.min(personList.contentHeight, root.listLimit)
         clip: true
         reuseItems: true
-        spacing: Theme.dp(6)
+        spacing: Theme.dp6
         boundsBehavior: Flickable.StopAtBounds
         highlightFollowsCurrentItem: false
         ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
@@ -150,7 +150,7 @@ ZModal {
         ColumnLayout {
             id: manageBody
             width: scroll.availableWidth
-            spacing: Theme.dp(6)
+            spacing: Theme.dp6
 
             SectionTitle { text: I18n.t("Link tham gia nhóm", "Group invite link") }
             ZLoadingRow {
@@ -332,7 +332,7 @@ ZModal {
             Rectangle {
                 visible: ZaloClient.groupAdmin.isCommunity
                 Layout.fillWidth: true
-                implicitHeight: communityStatusRow.implicitHeight + Theme.dp(16)
+                implicitHeight: communityStatusRow.implicitHeight + Theme.dp16
                 radius: Theme.radiusSmall
                 color: ThemeManager.inputFillColor
                 border.color: ThemeManager.borderColor
@@ -341,8 +341,8 @@ ZModal {
                 RowLayout {
                     id: communityStatusRow
                     anchors.fill: parent
-                    anchors.margins: Theme.dp(8)
-                    spacing: Theme.dp(8)
+                    anchors.margins: Theme.dp8
+                    spacing: Theme.dp8
                     ZIcon { name: "group"; size: 16; color: Theme.zaloBlue }
                     ZHint {
                         Layout.fillWidth: true

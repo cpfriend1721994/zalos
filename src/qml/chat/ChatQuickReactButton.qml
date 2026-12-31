@@ -49,10 +49,10 @@ Rectangle {
         id: quickReactBar
         objectName: "quickReactBar"
         x: Math.round((quickLikeButton.width - width) / 2)
-        y: -height - Theme.dp(6)
+        y: -height - Theme.dp6
         minMenuWidth: 0
-        margins: Theme.dp(4)
-        padding: Theme.dp(4)
+        margins: Theme.dp4
+        padding: Theme.dp4
         cornerRadius: height / 2
         onOpened: quickLikeButton.barOpened()
         onClosed: quickLikeButton.barClosed()

@@ -18,7 +18,7 @@ ZPopupMenu {
     }
 
     contentItem: ColumnLayout {
-        spacing: Theme.dp(2)
+        spacing: Theme.dp2
         ZActionRows { actions: menu.actions; owner: menu }
     }
 }

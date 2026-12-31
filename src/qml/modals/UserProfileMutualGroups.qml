@@ -13,8 +13,8 @@ ColumnLayout {
     readonly property int totalCount: mutualGroupsBox.groupModel.count
     readonly property int collapsedRows: 3
     readonly property int expandedRows: 5
-    readonly property int rowHeight: Theme.dp(36)
-    readonly property int rowGap: Theme.dp(4)
+    readonly property int rowHeight: Theme.dp36
+    readonly property int rowGap: Theme.dp4
     readonly property ProfileGroupModel groupModel: ProfileGroupModel {
         rows: ZaloClient.profile.relatedGroups
         maxRows: mutualGroupsBox.mutualExpanded ? 0 : mutualGroupsBox.collapsedRows
@@ -78,13 +78,13 @@ ColumnLayout {
             required property int groupMemberCount
             ListView.onPooled: mutGrpRow.reusing = true
             ListView.onReused: mutGrpRow.reusing = false
-            width: mutGrpList.width - (mutualGroupsBox.mutualExpanded && mutualGroupsBox.totalCount > 3 ? Theme.dp(8) : 0)
-            height: Theme.dp(36)
-            radius: Theme.dp(6)
+            width: mutGrpList.width - (mutualGroupsBox.mutualExpanded && mutualGroupsBox.totalCount > 3 ? Theme.dp8 : 0)
+            height: Theme.dp36
+            radius: Theme.dp6
             fillColor: ThemeManager.inputFillColor
-            leftInset: Theme.dp(10)
-            rightInset: Theme.dp(10)
-            itemSpacing: Theme.dp(8)
+            leftInset: Theme.dp10
+            rightInset: Theme.dp10
+            itemSpacing: Theme.dp8
             avatarSize: 24
             avatarUrl: mutGrpRow.groupAvatar
             personName: mutGrpRow.groupName

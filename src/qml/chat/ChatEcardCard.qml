@@ -68,18 +68,18 @@ ZSurface {
         ListView {
             visible: ecardCard.stickerCount > 0
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.dp(64)
+            Layout.preferredHeight: Theme.dp64
             orientation: ListView.Horizontal
-            spacing: Theme.dp(6)
+            spacing: Theme.dp6
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             model: ecardCard.extra.stickerViews
             delegate: Rectangle {
                 id: ecardSticker
                 required property StickerEntryView modelData
-                width: Theme.dp(64)
-                height: Theme.dp(64)
-                radius: Theme.dp(8)
+                width: Theme.dp64
+                height: Theme.dp64
+                radius: Theme.dp8
                 color: ecardStickerMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                 Image {
                     anchors.fill: parent

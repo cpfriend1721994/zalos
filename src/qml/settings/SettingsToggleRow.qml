@@ -14,7 +14,7 @@ SettingsRowItem {
     ZSwitch {
         id: toggleSwitch
         anchors.right: toggleRow.right
-        anchors.rightMargin: Theme.dp(12)
+        anchors.rightMargin: Theme.dp12
         anchors.verticalCenter: toggleRow.verticalCenter
         checked: toggleRow.checked
         Accessible.name: toggleRow.title

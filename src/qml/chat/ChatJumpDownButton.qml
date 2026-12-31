@@ -9,9 +9,9 @@ Rectangle {
     property bool shown: false
     signal clicked()
 
-    width: Theme.dp(40)
-    height: Theme.dp(40)
-    radius: Theme.dp(20)
+    width: Theme.dp40
+    height: Theme.dp40
+    radius: Theme.dp20
     color: ThemeManager.buttonFillColor
     visible: root.opacity > 0
     opacity: root.shown ? 1.0 : 0.0
@@ -40,7 +40,7 @@ Rectangle {
         visible: root.newCount > 0
         anchors.horizontalCenter: root.horizontalCenter
         anchors.bottom: root.top
-        anchors.bottomMargin: -Theme.dp(8)
+        anchors.bottomMargin: -Theme.dp8
     }
 
     MouseArea {

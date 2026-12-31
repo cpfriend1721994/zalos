@@ -25,13 +25,13 @@ ColumnLayout {
     readonly property string headerLabel: bankCardBox.shortBankName !== ""
                                           ? bankCardBox.shortBankName
                                           : I18n.t("Thông tin chuyển khoản", "Bank transfer details")
-    readonly property real qrEdge: bankQr.size > 0 ? Math.min(Theme.dp(84), Math.max(Theme.dp(64), detailsCol.implicitHeight)) : 0
+    readonly property real qrEdge: bankQr.size > 0 ? Math.min(Theme.dp(84), Math.max(Theme.dp64, detailsCol.implicitHeight)) : 0
     implicitWidth: Math.max(Theme.dp(300),
-                            (bankCardBox.qrEdge > 0 ? bankCardBox.qrEdge + Theme.dp(10) : 0)
+                            (bankCardBox.qrEdge > 0 ? bankCardBox.qrEdge + Theme.dp10 : 0)
                             + Math.max(Math.ceil(headerMetrics.advanceWidth),
                                        Math.ceil(holderMetrics.advanceWidth),
-                                       Math.ceil(accNumMetrics.advanceWidth) + Theme.dp(34))
-                            + Theme.dp(8))
+                                       Math.ceil(accNumMetrics.advanceWidth) + Theme.dp34)
+                            + Theme.dp8)
     TextMetrics {
         id: headerMetrics
         font.family: Theme.fontFamily
@@ -61,7 +61,7 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: Theme.dp(10)
+        spacing: Theme.dp10
 
         ZQrCode {
             objectName: "bankCardQr"
@@ -99,7 +99,7 @@ ColumnLayout {
                 }
                 BankLogoImage {
                     bin: bankCardBox.binBank
-                    logoHeight: Theme.dp(18)
+                    logoHeight: Theme.dp18
                     Layout.alignment: Qt.AlignRight | Qt.AlignTop
                     HoverHandler {
                         id: logoHover

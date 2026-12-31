@@ -8,10 +8,10 @@ Rectangle {
     property string text: ""
     property color textColor: Theme.zaloBlueTonalText
     property real textSize: Theme.fontCaption
-    property real sidePadding: Theme.dp(8)
+    property real sidePadding: Theme.dp8
 
     implicitWidth: label.implicitWidth + pill.sidePadding * 2
-    implicitHeight: Theme.dp(20)
+    implicitHeight: Theme.dp20
     radius: pill.height / 2
     color: Theme.zaloBlueLight
 

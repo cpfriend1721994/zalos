@@ -112,8 +112,8 @@ Item {
         active: mediaBox.messageType === "video" && (mediaBox.hasVideoSource || mediaImg.status !== Image.Error)
         sourceComponent: Rectangle {
             id: playBadge
-            implicitWidth: Theme.dp(44)
-            implicitHeight: Theme.dp(44)
+            implicitWidth: Theme.dp44
+            implicitHeight: Theme.dp44
             radius: playBadge.width / 2
             color: "#8C000000"
             ZIcon { anchors.centerIn: playBadge; name: "play"; size: 26; color: "#FFFFFF" }

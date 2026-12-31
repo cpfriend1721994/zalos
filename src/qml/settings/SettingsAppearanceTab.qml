@@ -6,7 +6,7 @@ import Zalos
 ColumnLayout {
     id: appearanceTab
     property bool compact: false
-    spacing: Theme.dp(8)
+    spacing: Theme.dp8
 
     OptionListModel { id: fontOptions }
 
@@ -39,11 +39,11 @@ ColumnLayout {
     ColumnLayout {
         objectName: "themeSection"
         Layout.fillWidth: true
-        spacing: Theme.dp(12)
+        spacing: Theme.dp12
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Theme.dp(12)
+            spacing: Theme.dp12
 
             SettingsPreviewOption {
                 label: I18n.t("Zalo Sáng", "Zalo Light")
@@ -104,10 +104,10 @@ ColumnLayout {
             readonly property int current: dark ? ThemeManager.darkVariant : ThemeManager.lightVariant
             readonly property list<string> variants: ["standard", "alternate", "contrast", "tinted"]
             visible: ThemeManager.themeMode === 0 || ThemeManager.themeMode === 1
-            leftPadding: Theme.dp(16)
-            rightPadding: Theme.dp(12)
-            verticalPadding: Theme.dp(12)
-            spacing: Theme.dp(8)
+            leftPadding: Theme.dp16
+            rightPadding: Theme.dp12
+            verticalPadding: Theme.dp12
+            spacing: Theme.dp8
 
             ZText {
                 Layout.fillWidth: true
@@ -187,14 +187,14 @@ ColumnLayout {
         SettingsGroupCard {
             objectName: "accentPresetSection"
             visible: ThemeManager.themeMode === 0 || ThemeManager.themeMode === 1
-            leftPadding: Theme.dp(16)
-            rightPadding: Theme.dp(12)
-            verticalPadding: Theme.dp(12)
-            spacing: Theme.dp(8)
+            leftPadding: Theme.dp16
+            rightPadding: Theme.dp12
+            verticalPadding: Theme.dp12
+            spacing: Theme.dp8
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Theme.dp(8)
+                spacing: Theme.dp8
 
                 ZText {
                     Layout.fillWidth: true
@@ -213,14 +213,14 @@ ColumnLayout {
             Grid {
                 id: accentGrid
                 objectName: "accentSwatchGrid"
-                readonly property real swatchSize: Theme.dp(34)
-                readonly property int fitting: Math.max(2, Math.floor((accentGrid.width + Theme.dp(8)) / (accentGrid.swatchSize + Theme.dp(8))))
+                readonly property real swatchSize: Theme.dp34
+                readonly property int fitting: Math.max(2, Math.floor((accentGrid.width + Theme.dp8) / (accentGrid.swatchSize + Theme.dp8)))
                 Layout.fillWidth: true
-                Layout.leftMargin: -Theme.dp(4)
-                Layout.rightMargin: -Theme.dp(4)
+                Layout.leftMargin: -Theme.dp4
+                Layout.rightMargin: -Theme.dp4
                 columns: Math.min(appearanceTab.accentPresets.length + 1, accentGrid.fitting)
                 columnSpacing: Math.max(0, (accentGrid.width - accentGrid.columns * accentGrid.swatchSize) / (accentGrid.columns - 1))
-                rowSpacing: Theme.dp(8)
+                rowSpacing: Theme.dp8
 
                 Repeater {
                     model: appearanceTab.accentPresets
@@ -231,8 +231,8 @@ ColumnLayout {
                         readonly property bool isSelected: ThemeManager.accentPreset === accentSwatchItem.modelData
                         readonly property string swatchColor: ThemeManager.accentPresetSwatch(accentSwatchItem.modelData)
 
-                        width: Theme.dp(34)
-                        height: Theme.dp(34)
+                        width: Theme.dp34
+                        height: Theme.dp34
                         Accessible.role: Accessible.RadioButton
                         Accessible.name: ThemeManager.accentPresetLabel(accentSwatchItem.modelData, I18n.currentLanguage === "en")
                         Accessible.checkable: true
@@ -249,8 +249,8 @@ ColumnLayout {
 
                         Rectangle {
                             anchors.centerIn: parent
-                            width: Theme.dp(26)
-                            height: Theme.dp(26)
+                            width: Theme.dp26
+                            height: Theme.dp26
                             radius: width / 2
                             color: accentSwatchItem.swatchColor
 
@@ -276,8 +276,8 @@ ColumnLayout {
                     id: customSwatchItem
                     objectName: "accentCustomSwatch"
                     readonly property bool isSelected: ThemeManager.accentPreset === "custom"
-                    width: Theme.dp(34)
-                    height: Theme.dp(34)
+                    width: Theme.dp34
+                    height: Theme.dp34
                     Accessible.role: Accessible.Button
                     Accessible.name: ThemeManager.accentPresetLabel("custom", I18n.currentLanguage === "en")
                     Accessible.checkable: true
@@ -295,10 +295,10 @@ ColumnLayout {
                     Image {
                         objectName: "accentCustomSwatchImage"
                         anchors.centerIn: parent
-                        width: Theme.dp(26)
-                        height: Theme.dp(26)
+                        width: Theme.dp26
+                        height: Theme.dp26
                         source: "image://icon/hue"
-                        sourceSize: Qt.size(Theme.dp(26), Theme.dp(26))
+                        sourceSize: Qt.size(Theme.dp26, Theme.dp26)
                     }
 
                     MouseArea {
@@ -318,7 +318,7 @@ ColumnLayout {
     }
 
     SettingsSectionTitle {
-        Layout.topMargin: Theme.dp(12)
+        Layout.topMargin: Theme.dp12
         text: I18n.t("Kích thước & phông chữ", "Size & font")
     }
 
@@ -326,7 +326,7 @@ ColumnLayout {
 
     SettingsGroupCard {
         objectName: "fontGroup"
-        Layout.topMargin: Theme.dp(4)
+        Layout.topMargin: Theme.dp4
 
         SettingsRow {
             id: fontChoiceRow
@@ -338,7 +338,7 @@ ColumnLayout {
             ZComboBox {
                 id: fontChoiceBox
                 objectName: "fontChoiceBox"
-                chromeMinimumWidth: Math.min(Theme.dp(240), Math.max(Theme.dp(140), fontChoiceRow.width - Theme.dp(28)))
+                chromeMinimumWidth: Math.min(Theme.dp(240), Math.max(Theme.dp(140), fontChoiceRow.width - Theme.dp28))
                 Layout.fillWidth: true
                 Layout.maximumWidth: Theme.dp(420)
                 measureLabels: false

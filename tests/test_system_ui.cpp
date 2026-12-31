@@ -5439,6 +5439,44 @@ Window {
         client.ui()->confirm()->dismiss();
     }
 
+    void testSizesAndWindowStateComeFromOnePlace() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        const auto restore = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
+        QQmlEngine engine;
+        prepareEngine(engine);
+        QQmlComponent component(&engine);
+        component.setData(R"(
+import QtQuick
+import Zalos
+Window {
+    id: window
+    width: 400; height: 300; visible: false
+    readonly property var tokens: [Theme.dp2, Theme.dp5, Theme.dp8, Theme.dp14, Theme.dp28, Theme.dp96, Theme.menuGap, Theme.fontSmall]
+    readonly property var computed: [Theme.dp(2), Theme.dp(5), Theme.dp(8), Theme.dp(14), Theme.dp(28), Theme.dp(96), Theme.dp(10), Math.max(9, Math.round(12 * Theme.uiScale))]
+    readonly property bool showing: UiWindow.showing
+    Component.onCompleted: UiWindow.window = window
+})", QUrl());
+        QScopedPointer<QQuickWindow> window(qobject_cast<QQuickWindow*>(component.create()));
+        QVERIFY2(window, qPrintable(component.errorString()));
+        QVariantList previous;
+        for (const int scale : {100, 125, 150, 85}) {
+            themeMgr.setInterfaceScalePercent(scale);
+            const QVariantList tokens = window->property("tokens").value<QJSValue>().toVariant().toList();
+            QCOMPARE(tokens.size(), 8);
+            QCOMPARE(tokens, window->property("computed").value<QJSValue>().toVariant().toList());
+            QVERIFY(tokens != previous);
+            previous = tokens;
+        }
+        QVERIFY(!window->property("showing").toBool());
+        window->show();
+        QTRY_VERIFY(window->property("showing").toBool());
+        window->showMinimized();
+        QTRY_VERIFY(!window->property("showing").toBool());
+        window->showNormal();
+        QTRY_VERIFY(window->property("showing").toBool());
+    }
+
     void testDrawnControlsTellScreenReadersWhatTheyAre() {
         ZaloClient client;
         ThemeManager themeMgr;

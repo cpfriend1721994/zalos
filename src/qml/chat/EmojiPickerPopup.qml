@@ -7,9 +7,9 @@ ZSurface {
     id: root
     property bool searchFocused: false
     property bool focusSearch: true
-    width: root.parent ? Math.min(Theme.dp(380), root.parent.width - Theme.dp(32)) : Theme.dp(380)
-    height: Math.min(root.parent ? root.parent.height - Theme.dp(32) : Theme.dp(420), Theme.dp(420))
-    radius: Theme.dp(12)
+    width: root.parent ? Math.min(Theme.dp(380), root.parent.width - Theme.dp32) : Theme.dp(380)
+    height: Math.min(root.parent ? root.parent.height - Theme.dp32 : Theme.dp(420), Theme.dp(420))
+    radius: Theme.dp12
     clip: true
 
     signal emojiSelected(string emoji)
@@ -309,7 +309,7 @@ ZSurface {
                 RowLayout {
                     id: stickerHeader
                     anchors { left: stickerPane.left; right: stickerPane.right; top: stickerPane.top }
-                    spacing: Theme.dp(6)
+                    spacing: Theme.dp6
                     readonly property int currentCat: ZaloClient.stickers.currentCategory
                     readonly property bool showPackToggle: ZaloClient.stickers.searchQuery === "" && stickerHeader.currentCat > 0
                     readonly property bool isPersonal: stickerHeader.showPackToggle
@@ -332,8 +332,8 @@ ZSurface {
                     Rectangle {
                         id: packToggleBtn
                         visible: stickerHeader.showPackToggle
-                        implicitWidth: packToggleText.implicitWidth + Theme.dp(14)
-                        implicitHeight: Theme.dp(22)
+                        implicitWidth: packToggleText.implicitWidth + Theme.dp14
+                        implicitHeight: Theme.dp22
                         radius: height / 2
                         color: stickerHeader.isPersonal
                                ? ThemeManager.accentTonalColor
@@ -431,9 +431,9 @@ ZSurface {
                 id: packBar
                 visible: ZaloClient.stickers.categories.length > 0
                 Layout.fillWidth: true
-                Layout.preferredHeight: Theme.dp(40)
+                Layout.preferredHeight: Theme.dp40
                 orientation: ListView.Horizontal
-                spacing: Theme.dp(4)
+                spacing: Theme.dp4
                 clip: true
                 reuseItems: true
                 model: stickerCategories.categories
@@ -466,9 +466,9 @@ ZSurface {
                     property bool reusing: false
                     ListView.onPooled: pack.reusing = true
                     ListView.onReused: pack.reusing = false
-                    width: Theme.dp(40)
-                    height: Theme.dp(40)
-                    radius: Theme.dp(8)
+                    width: Theme.dp40
+                    height: Theme.dp40
+                    radius: Theme.dp8
                     color: pack.active ? ThemeManager.selectedColor : (!pack.reusing && packMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
                     ZIcon {
                         visible: pack.packId === -1
@@ -481,7 +481,7 @@ ZSurface {
                         visible: pack.packId !== -1
                         anchors.fill: parent
                         anchors.margins: 5
-                        source: MediaSource.toSource(pack.packIconUrl)
+                        source: TextUtils.mediaSourceUrl(pack.packIconUrl)
                         asynchronous: true
                         fillMode: Image.PreserveAspectFit
                         sourceSize.width: 64
@@ -541,9 +541,9 @@ ZSurface {
                 objectName: "gifCategoryList"
                 visible: gifCategoryList.count > 0
                 Layout.fillWidth: true
-                Layout.preferredHeight: visible ? Theme.dp(28) : 0
+                Layout.preferredHeight: visible ? Theme.dp28 : 0
                 orientation: ListView.Horizontal
-                spacing: Theme.dp(6)
+                spacing: Theme.dp6
                 clip: true
                 reuseItems: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -560,7 +560,7 @@ ZSurface {
                     ListView.onPooled: gifCatChip.reusing = true
                     ListView.onReused: gifCatChip.reusing = false
                     height: gifCategoryList.height
-                    width: gifCatText.implicitWidth + Theme.dp(20)
+                    width: gifCatText.implicitWidth + Theme.dp20
                     radius: height / 2
                     color: gifCatChip.selected ? ThemeManager.accentTonalColor
                                                : (!gifCatChip.reusing && gifCatMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.inputFillColor)

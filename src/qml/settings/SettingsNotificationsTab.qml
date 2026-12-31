@@ -5,7 +5,7 @@ import Zalos
 
 ColumnLayout {
     id: notificationsTab
-    spacing: Theme.dp(8)
+    spacing: Theme.dp8
 
     OptionListModel { id: messageSoundOptions }
     OptionListModel { id: ringtoneOptions }
@@ -54,7 +54,7 @@ ColumnLayout {
     }
 
     SettingsSectionTitle {
-        Layout.topMargin: Theme.dp(12)
+        Layout.topMargin: Theme.dp12
         text: I18n.t("Âm thanh", "Sounds")
     }
 

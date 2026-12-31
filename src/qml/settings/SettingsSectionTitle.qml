@@ -4,6 +4,6 @@ import QtQuick.Layouts
 import Zalos
 
 ZNote {
-    Layout.leftMargin: Theme.dp(4)
+    Layout.leftMargin: Theme.dp4
     font.weight: Font.DemiBold
 }

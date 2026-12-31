@@ -10,8 +10,8 @@ ZSurface {
     property string tipText: I18n.t("Tới tin nhắn có cảm xúc chưa xem", "Go to unseen reactions")
     signal clicked()
 
-    width: content.implicitWidth + Theme.dp(20)
-    height: Theme.dp(38)
+    width: content.implicitWidth + Theme.dp20
+    height: Theme.dp38
     radius: Theme.dp(19)
     visible: opacity > 0
     opacity: shown ? 1.0 : 0.0
@@ -22,20 +22,20 @@ ZSurface {
     Row {
         id: content
         anchors.centerIn: parent
-        spacing: Theme.dp(8)
+        spacing: Theme.dp8
         ZIcon { anchors.verticalCenter: content.verticalCenter; name: "chevron_up"; size: 16; color: Theme.zaloBlue }
         Rectangle {
             antialiasing: true
             anchors.verticalCenter: content.verticalCenter
             width: 1
-            height: Theme.dp(18)
+            height: Theme.dp18
             color: ThemeManager.dividerColor
         }
         Item {
             id: glyphBox
             anchors.verticalCenter: content.verticalCenter
-            width: Theme.dp(16)
-            height: Theme.dp(16)
+            width: Theme.dp16
+            height: Theme.dp16
             readonly property bool isMentionGlyph: root.emoji === "@"
             Text {
                 anchors.centerIn: parent
@@ -59,9 +59,9 @@ ZSurface {
         count: root.count
         visible: root.count > 1
         anchors.right: root.right
-        anchors.rightMargin: -Theme.dp(4)
+        anchors.rightMargin: -Theme.dp4
         anchors.bottom: root.top
-        anchors.bottomMargin: -Theme.dp(10)
+        anchors.bottomMargin: -Theme.dp10
     }
 
     MouseArea {

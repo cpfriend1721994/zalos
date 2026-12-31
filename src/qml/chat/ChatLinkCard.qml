@@ -27,7 +27,7 @@ ColumnLayout {
         visible: card.mediaUrl !== "" && linkPreviewImg.status !== Image.Error
         Layout.fillWidth: true
         Layout.preferredHeight: visible ? 150 : 0
-        radius: Theme.dp(6)
+        radius: Theme.dp6
         color: Theme.mediaPlaceholder
         clip: true
         Loader {
@@ -38,7 +38,7 @@ ColumnLayout {
         Image {
             id: linkPreviewImg
             anchors.fill: parent
-            source: MediaSource.toSource(card.mediaUrl)
+            source: TextUtils.mediaSourceUrl(card.mediaUrl)
             asynchronous: true
             fillMode: Image.PreserveAspectCrop
             sourceSize.width: 320

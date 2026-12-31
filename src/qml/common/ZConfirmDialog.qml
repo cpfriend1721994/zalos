@@ -31,15 +31,15 @@ ZPopup {
     y: ZOverlay.overlay ? Math.round((ZOverlay.overlay.height - root.height) / 2) : 0
     modal: true
     focus: true
-    width: (ZOverlay.overlay && ZOverlay.overlay.width > Theme.dp(24))
-           ? Math.min(ZOverlay.overlay.width - Theme.dp(24), Math.max(Theme.dp(240), Theme.dp(root.maxWidth)))
+    width: (ZOverlay.overlay && ZOverlay.overlay.width > Theme.dp24)
+           ? Math.min(ZOverlay.overlay.width - Theme.dp24, Math.max(Theme.dp(240), Theme.dp(root.maxWidth)))
            : Theme.dp(root.maxWidth)
     padding: Theme.spacingLarge
     closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside
 
     background: ZSurface {
         border.color: ThemeManager.popupBorderColor
-        radius: Theme.dp(12)
+        radius: Theme.dp12
     }
 
     contentItem: ColumnLayout {
@@ -66,7 +66,7 @@ ZPopup {
         ColumnLayout {
             id: body
             Layout.fillWidth: true
-            spacing: Theme.dp(10)
+            spacing: Theme.dp10
 
             ZText {
                 Layout.fillWidth: true
@@ -79,7 +79,7 @@ ZPopup {
         RowLayout {
             Layout.fillWidth: true
             Layout.topMargin: Theme.spacingTiny
-            spacing: Theme.dp(10)
+            spacing: Theme.dp10
             Item { Layout.fillWidth: true }
             ZButton {
                 visible: root.showCancel

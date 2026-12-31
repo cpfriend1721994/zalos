@@ -8,7 +8,7 @@ ZDialog {
     objectName: "hiddenPinPopup"
     parent: ZOverlay.overlay
     anchors.centerIn: parent
-    width: Math.min(Theme.dp(380), ZOverlay.overlay ? ZOverlay.overlay.width - Theme.dp(32) : Theme.dp(380))
+    width: Math.min(Theme.dp(380), ZOverlay.overlay ? ZOverlay.overlay.width - Theme.dp32 : Theme.dp(380))
     closePolicy: pinFlow.busy ? ZPopupBase.NoAutoClose : (ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside)
     title: pinFlow.title
     titleCentered: true
@@ -51,8 +51,8 @@ ZDialog {
     Item {
         visible: pinFlow.pinStep
         Layout.alignment: Qt.AlignHCenter
-        Layout.preferredWidth: 4 * Theme.dp(44) + 3 * Theme.dp(12)
-        Layout.preferredHeight: Theme.dp(52)
+        Layout.preferredWidth: 4 * Theme.dp44 + 3 * Theme.dp12
+        Layout.preferredHeight: Theme.dp52
 
         TextInput {
             font.family: Theme.fontFamily
@@ -73,14 +73,14 @@ ZDialog {
 
         Row {
             anchors.centerIn: parent
-            spacing: Theme.dp(12)
+            spacing: Theme.dp12
             Repeater {
                 model: 4
                 Rectangle {
                     id: pinSlot
                     required property int index
-                    width: Theme.dp(44)
-                    height: Theme.dp(52)
+                    width: Theme.dp44
+                    height: Theme.dp52
                     radius: Theme.radiusMedium
                     color: ThemeManager.inputFillColor
                     border.width: 1
@@ -131,8 +131,8 @@ ZDialog {
         visible: pinFlow.busy
         running: pinFlow.busy
         Layout.alignment: Qt.AlignHCenter
-        Layout.preferredWidth: Theme.dp(28)
-        Layout.preferredHeight: Theme.dp(28)
+        Layout.preferredWidth: Theme.dp28
+        Layout.preferredHeight: Theme.dp28
     }
 
     RowLayout {

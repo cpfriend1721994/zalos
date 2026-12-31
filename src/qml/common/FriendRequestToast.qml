@@ -17,7 +17,7 @@ Rectangle {
     }
 
     width: Math.min(friendToast.room, Theme.dp(360))
-    height: friendToastRow.implicitHeight + Theme.dp(18)
+    height: friendToastRow.implicitHeight + Theme.dp18
     radius: Theme.radiusMedium
     color: ThemeManager.surfaceColor
     border.color: Theme.zaloBlue
@@ -26,9 +26,9 @@ Rectangle {
     RowLayout {
         id: friendToastRow
         anchors.fill: friendToast
-        anchors.leftMargin: Theme.dp(12)
-        anchors.rightMargin: Theme.dp(10)
-        spacing: Theme.dp(10)
+        anchors.leftMargin: Theme.dp12
+        anchors.rightMargin: Theme.dp10
+        spacing: Theme.dp10
 
         ZIcon {
             name: "user_add"
@@ -37,7 +37,7 @@ Rectangle {
         }
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: Theme.dp(2)
+            spacing: Theme.dp2
             ZText {
                 Layout.fillWidth: true
                 text: friendToast.senderName !== ""
@@ -65,8 +65,8 @@ Rectangle {
         }
         ZIconButton {
             iconName: "close"
-            width: Theme.dp(24)
-            height: Theme.dp(24)
+            width: Theme.dp24
+            height: Theme.dp24
             iconSize: 14
             tooltip: I18n.t("Đóng", "Close")
             onClicked: friendToast.closeRequested()

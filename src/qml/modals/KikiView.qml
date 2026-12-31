@@ -29,14 +29,14 @@ Rectangle {
         Rectangle {
             id: header
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.dp(56)
+            Layout.preferredHeight: Theme.dp56
             color: ThemeManager.chatChromeColor
 
             RowLayout {
                 anchors.fill: header
-                anchors.leftMargin: Theme.dp(20)
-                anchors.rightMargin: Theme.dp(20)
-                spacing: Theme.dp(12)
+                anchors.leftMargin: Theme.dp20
+                anchors.rightMargin: Theme.dp20
+                spacing: Theme.dp12
 
                 ZIconBadge {
                     iconName: "kiki"
@@ -64,9 +64,9 @@ Rectangle {
                 objectName: "kikiPreview"
                 color: ThemeManager.surfaceColor
                 anchors.centerIn: body
-                width: Math.min(body.width - Theme.dp(40), Theme.dp(640))
-                height: Math.min(body.height - Theme.dp(40), Theme.dp(460))
-                radius: Theme.dp(12)
+                width: Math.min(body.width - Theme.dp40, Theme.dp(640))
+                height: Math.min(body.height - Theme.dp40, Theme.dp(460))
+                radius: Theme.dp12
                 clip: true
 
                 Column {
@@ -74,8 +74,8 @@ Rectangle {
                     anchors.left: previewFrame.left
                     anchors.right: previewFrame.right
                     anchors.top: previewFrame.top
-                    anchors.margins: Theme.dp(24)
-                    spacing: Theme.dp(14)
+                    anchors.margins: Theme.dp24
+                    spacing: Theme.dp14
                     opacity: 0.5
 
                     Repeater {
@@ -88,7 +88,7 @@ Rectangle {
                             x: previewRow.mine ? previewBody.width - previewRow.width : 0
                             width: previewBody.width * previewRow.w
                             height: Theme.dp(previewRow.h)
-                            radius: Theme.dp(12)
+                            radius: Theme.dp12
                             color: previewRow.mine ? ThemeManager.accentTonalColor : ThemeManager.inputFillColor
                         }
                     }
@@ -98,8 +98,8 @@ Rectangle {
                     anchors.left: previewFrame.left
                     anchors.right: previewFrame.right
                     anchors.bottom: previewFrame.bottom
-                    anchors.margins: Theme.dp(20)
-                    height: Theme.dp(44)
+                    anchors.margins: Theme.dp20
+                    height: Theme.dp44
                     radius: height / 2
                     color: ThemeManager.inputFillColor
                     opacity: 0.5
@@ -109,9 +109,9 @@ Rectangle {
                     id: statusCard
                     objectName: "kikiStatusCard"
                     anchors.centerIn: previewFrame
-                    width: Math.min(previewFrame.width - Theme.dp(40), Theme.dp(380))
-                    height: statusColumn.implicitHeight + Theme.dp(40)
-                    radius: Theme.dp(12)
+                    width: Math.min(previewFrame.width - Theme.dp40, Theme.dp(380))
+                    height: statusColumn.implicitHeight + Theme.dp40
+                    radius: Theme.dp12
                     color: ThemeManager.surfaceAlpha96Color
                     border.color: ThemeManager.borderColor
                     border.width: 1
@@ -121,7 +121,7 @@ Rectangle {
                         anchors.left: statusCard.left
                         anchors.right: statusCard.right
                         anchors.top: statusCard.top
-                        anchors.margins: Theme.dp(20)
+                        anchors.margins: Theme.dp20
                         spacing: Theme.spacingMedium
 
                         ZEmptyState {

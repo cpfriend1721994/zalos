@@ -10,7 +10,7 @@ ColumnLayout {
     signal deleteRequested(photoId: string)
     visible: ZaloClient.profile.isSelf && historyModel.count > 0
     Layout.fillWidth: true
-    spacing: Theme.dp(8)
+    spacing: Theme.dp8
 
     ZHint {
         visible: avatarHistorySection.historyModel.count > 0
@@ -21,9 +21,9 @@ ColumnLayout {
     ListView {
         visible: avatarHistorySection.historyModel.count > 0
         Layout.fillWidth: true
-        Layout.preferredHeight: Theme.dp(64)
+        Layout.preferredHeight: Theme.dp64
         orientation: ListView.Horizontal
-        spacing: Theme.dp(8)
+        spacing: Theme.dp8
         clip: true
         model: avatarHistorySection.historyModel
         delegate: Item {
@@ -31,11 +31,11 @@ ColumnLayout {
             required property string thumb
             required property string url
             required property string photoId
-            width: Theme.dp(60)
-            height: Theme.dp(60)
+            width: Theme.dp60
+            height: Theme.dp60
             ZRoundedImage {
                 anchors.fill: parent
-                radius: Theme.dp(8)
+                radius: Theme.dp8
                 source: avatarCell.thumb !== "" ? avatarCell.thumb : avatarCell.url
             }
             MouseArea {
@@ -54,7 +54,7 @@ ColumnLayout {
                 visible: avatarHistorySection.editing
                 anchors.top: avatarCell.top
                 anchors.right: avatarCell.right
-                size: Theme.dp(18)
+                size: Theme.dp18
                 color: "#99000000"
                 iconName: "close"
                 iconSize: 10

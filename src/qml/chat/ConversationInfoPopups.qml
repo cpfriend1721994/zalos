@@ -79,7 +79,7 @@ Item {
         popups.menuMemberName = name;
         popups.menuMemberRole = role;
         const menu = popups.memberMenuPopup();
-        PopupPlacement.placeUnderCorner(menu, anchor, ZOverlay.overlay, Theme.dp(4));
+        PopupPlacement.placeUnderCorner(menu, anchor, ZOverlay.overlay, Theme.dp4);
         menu.open();
     }
     function openReminderEditor(id: string, title: string, emoji: string, whenMs: real, repeat: int): void {
@@ -129,7 +129,7 @@ Item {
             id: reportMenu
             objectName: "reportAbuseMenu"
             contentItem: ColumnLayout {
-                spacing: Theme.dp(2)
+                spacing: Theme.dp2
                 ZActionRows {
                     owner: reportMenu
                     actions: ChatMenuModel {
@@ -168,7 +168,7 @@ Item {
             objectName: "memberMenu"
             parent: ZOverlay.overlay
             contentItem: ColumnLayout {
-                spacing: Theme.dp(2)
+                spacing: Theme.dp2
                 ZActionRows {
                     owner: memberMenu
                     actions: ChatMenuModel {

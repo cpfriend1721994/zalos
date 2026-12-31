@@ -99,8 +99,8 @@ Item {
         id: monthHeader
         required property string section
         objectName: "infoMonthHeader"
-        height: monthHeader.section !== "" ? Theme.dp(28) : 0
-        leftPadding: Theme.dp(4)
+        height: monthHeader.section !== "" ? Theme.dp28 : 0
+        leftPadding: Theme.dp4
         verticalAlignment: Text.AlignVCenter
         text: monthHeader.section
         font.weight: Font.DemiBold
@@ -118,14 +118,14 @@ Item {
 
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.dp(48)
+            Layout.preferredHeight: Theme.dp48
             color: ThemeManager.surfaceColor
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: Theme.dp(8)
-                anchors.rightMargin: Theme.dp(8)
-                spacing: Theme.dp(6)
+                anchors.leftMargin: Theme.dp8
+                anchors.rightMargin: Theme.dp8
+                spacing: Theme.dp6
 
                 ZIconButton {
                     objectName: "infoDetailBack"
@@ -211,7 +211,7 @@ Item {
 
             ZEmptyState {
                 anchors.centerIn: detailBody
-                width: Math.min(detailBody.width - Theme.dp(32), Theme.dp(260))
+                width: Math.min(detailBody.width - Theme.dp32, Theme.dp(260))
                 visible: detailView.filteredModel.count === 0
                 iconName: detailView.searchQuery !== "" ? "search" : detailView.emptyIcon
                 title: detailView.searchQuery !== ""
@@ -224,8 +224,8 @@ Item {
 
             Loader {
                 anchors.fill: detailBody
-                anchors.leftMargin: detailView.section === "media" ? Theme.dp(16) : Theme.dp(12)
-                anchors.rightMargin: detailView.section === "media" ? Theme.dp(16) - Theme.dp(4) : 0
+                anchors.leftMargin: detailView.section === "media" ? Theme.dp16 : Theme.dp12
+                anchors.rightMargin: detailView.section === "media" ? Theme.dp16 - Theme.dp4 : 0
                 visible: detailView.filteredModel.count > 0
                 sourceComponent: {
                     switch (detailView.section) {
@@ -242,7 +242,7 @@ Item {
     }
 
     component SectionList: ListView {
-        spacing: Theme.dp(2)
+        spacing: Theme.dp2
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         reuseItems: true
@@ -259,7 +259,7 @@ Item {
                 required property string title
                 required property real startTime
                 required property string id
-                width: remindersList.width - Theme.dp(12)
+                width: remindersList.width - Theme.dp12
                 height: remItem.implicitHeight
                 reminderId: remItem.id
                 reminderTitle: remItem.title
@@ -290,7 +290,7 @@ Item {
                 memberRole: memberItem.role !== "" ? memberItem.role : "member"
                 memberIsMe: memberItem.isMe
                 myRole: detailView.info.myRole
-                width: membersList.width - Theme.dp(12)
+                width: membersList.width - Theme.dp12
                 onMenuRequested: function(anchor: Item): void {
                     detailView.memberMenuRequested(anchor, memberItem.memberId, memberItem.memberName, memberItem.memberRole);
                 }
@@ -303,7 +303,7 @@ Item {
         GridView {
             id: mediaGrid
             readonly property int cols: 4
-            readonly property int gap: Theme.dp(4)
+            readonly property int gap: Theme.dp4
             cellWidth: Math.floor(width / cols)
             cellHeight: cellWidth
             clip: true
@@ -314,7 +314,7 @@ Item {
             delegate: InfoMediaCell {
                 width: mediaGrid.cellWidth - mediaGrid.gap
                 height: mediaGrid.cellHeight - mediaGrid.gap
-                radius: Theme.dp(4)
+                radius: Theme.dp4
                 color: Theme.mediaPlaceholder
                 decodeWidth: 180
                 onOpened: function(msgId: string): void { detailView.openViewerRequested(msgId); }
@@ -337,8 +337,8 @@ Item {
                 required property string fileSizeText
                 required timeText
                 objectName: "infoFileRow"
-                width: filesList.width - Theme.dp(12)
-                height: Theme.dp(48)
+                width: filesList.width - Theme.dp12
+                height: Theme.dp48
                 compact: true
                 itemType: "file"
                 fileExt: fileItem.ext
@@ -368,8 +368,8 @@ Item {
                 property bool previewFailed: false
                 readonly property bool showPreview: linkItem.wantsPreview && !linkItem.previewFailed
                 objectName: "infoLinkRow"
-                width: linksList.width - Theme.dp(12)
-                height: (linkItem.showPreview ? previewLoader.height + Theme.dp(6) : 0) + Theme.dp(44)
+                width: linksList.width - Theme.dp12
+                height: (linkItem.showPreview ? previewLoader.height + Theme.dp6 : 0) + Theme.dp44
                 compact: true
                 itemType: "link"
                 icon: "link"
@@ -381,20 +381,20 @@ Item {
                     id: previewLoader
                     active: linkItem.wantsPreview
                     visible: linkItem.showPreview
-                    x: Theme.dp(4)
-                    y: Theme.dp(4)
-                    width: linkItem.width - Theme.dp(8)
+                    x: Theme.dp4
+                    y: Theme.dp4
+                    width: linkItem.width - Theme.dp8
                     height: Math.round(previewLoader.width * 9 / 16)
                     sourceComponent: Rectangle {
                         id: previewBox
                         objectName: "infoLinkPreview"
-                        radius: Theme.dp(6)
+                        radius: Theme.dp6
                         color: Theme.mediaPlaceholder
                         clip: true
                         Image {
                             id: previewImage
                             anchors.fill: previewBox
-                            source: MediaSource.toSource(linkItem.thumb)
+                            source: TextUtils.mediaSourceUrl(linkItem.thumb)
                             asynchronous: true
                             fillMode: Image.PreserveAspectCrop
                             sourceSize.width: 480

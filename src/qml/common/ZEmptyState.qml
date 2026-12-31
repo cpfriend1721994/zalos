@@ -23,7 +23,7 @@ Loader {
             Layout.alignment: Qt.AlignHCenter
             Layout.bottomMargin: Theme.spacingTiny
             visible: root.iconName !== "" && !root.busy
-            size: Theme.dp(64)
+            size: Theme.dp64
             iconName: root.iconName
             iconSize: 28
         }

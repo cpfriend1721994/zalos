@@ -8,7 +8,7 @@ ColumnLayout {
     required property ConversationInfoView info
     signal sectionRequested(string section)
     signal openViewerRequested(string msgId)
-    spacing: Theme.dp(4)
+    spacing: Theme.dp4
 
     component PreviewRow: Rectangle {
         id: previewRow
@@ -18,7 +18,7 @@ ColumnLayout {
         property bool elideEnd: false
         signal opened()
         Layout.fillWidth: true
-        implicitHeight: Theme.dp(28)
+        implicitHeight: Theme.dp28
         radius: Theme.radiusSmall
         color: rowMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
 
@@ -34,8 +34,8 @@ ColumnLayout {
             anchors.left: previewRow.left
             anchors.right: previewRow.right
             anchors.verticalCenter: previewRow.verticalCenter
-            anchors.leftMargin: Theme.dp(6)
-            anchors.rightMargin: Theme.dp(6)
+            anchors.leftMargin: Theme.dp6
+            anchors.rightMargin: Theme.dp6
             text: TextUtils.flattenLines(previewRow.title)
             maximumLineCount: 1
             elide: previewRow.elideEnd ? Text.ElideRight : Text.ElideMiddle
@@ -54,9 +54,9 @@ ColumnLayout {
     GridLayout {
         visible: previews.info.sharedMediaCount > 0
         Layout.fillWidth: true
-        Layout.leftMargin: Theme.dp(4)
-        Layout.rightMargin: Theme.dp(4)
-        Layout.bottomMargin: Theme.dp(4)
+        Layout.leftMargin: Theme.dp4
+        Layout.rightMargin: Theme.dp4
+        Layout.bottomMargin: Theme.dp4
         columns: 4
         columnSpacing: 4
         rowSpacing: 4
@@ -74,7 +74,7 @@ ColumnLayout {
 
     InfoSectionHeader {
         objectName: "infoSectionFiles"
-        Layout.topMargin: Theme.dp(4)
+        Layout.topMargin: Theme.dp4
         iconName: "file"
         title: I18n.t("File", "Files")
         count: previews.info.sharedFilesCount
@@ -90,7 +90,7 @@ ColumnLayout {
 
     InfoSectionHeader {
         objectName: "infoSectionLinks"
-        Layout.topMargin: Theme.dp(4)
+        Layout.topMargin: Theme.dp4
         iconName: "link"
         title: I18n.t("Link", "Links")
         count: previews.info.sharedLinksCount

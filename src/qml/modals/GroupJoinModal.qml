@@ -8,7 +8,7 @@ ZModal {
     cardWidth: Theme.dp(420)
     title: I18n.t("Vào nhóm qua link", "Join group via link")
     headerIcon: "link"
-    closeLayoutSize: Theme.dp(28)
+    closeLayoutSize: Theme.dp28
     closeIconColor: ThemeManager.iconColor
     onCloseRequested: ZaloClient.groupAdmin.closeJoin()
     readonly property GroupPreviewView preview: ZaloClient.social.groupPreview

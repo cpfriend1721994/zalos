@@ -64,7 +64,7 @@ Rectangle {
     }
 
     readonly property int requiredContentHeight: Math.ceil(mainContainer.implicitHeight + 48)
-    readonly property real qrSide: Math.min(Theme.dp(320), loginCard.width - Theme.dp(60))
+    readonly property real qrSide: Math.min(Theme.dp(320), loginCard.width - Theme.dp60)
 
     ZScrollView {
         id: scroll
@@ -155,9 +155,9 @@ Rectangle {
 
                             Rectangle {
                                 Layout.alignment: Qt.AlignHCenter
-                                Layout.preferredWidth: root.qrSide + Theme.dp(20)
+                                Layout.preferredWidth: root.qrSide + Theme.dp20
                                 id: qrCardFrame
-                                Layout.preferredHeight: qrCardColumn.implicitHeight + Theme.dp(20)
+                                Layout.preferredHeight: qrCardColumn.implicitHeight + Theme.dp20
                                 radius: 12
                                 color: "#FFFFFF"
                                 border.color: ThemeManager.borderColor
@@ -168,7 +168,7 @@ Rectangle {
                                     anchors.top: qrCardFrame.top
                                     anchors.left: qrCardFrame.left
                                     anchors.right: qrCardFrame.right
-                                    anchors.margins: Theme.dp(10)
+                                    anchors.margins: Theme.dp10
                                     spacing: 6
 
                                     Item {
@@ -331,7 +331,7 @@ Rectangle {
 
                             Rectangle {
                                 Layout.alignment: Qt.AlignHCenter
-                                Layout.preferredWidth: root.qrSide + Theme.dp(20)
+                                Layout.preferredWidth: root.qrSide + Theme.dp20
                                 id: scannedCard
                                 Layout.preferredHeight: scannedColumn.implicitHeight + 36
                                 radius: 12

@@ -13,12 +13,12 @@ Rectangle {
     MouseArea { anchors.fill: recordingBar }
     RowLayout {
         anchors.fill: recordingBar
-        anchors.leftMargin: Theme.dp(16)
-        anchors.rightMargin: Theme.dp(16)
-        spacing: Theme.dp(12)
+        anchors.leftMargin: Theme.dp16
+        anchors.rightMargin: Theme.dp16
+        spacing: Theme.dp12
         Rectangle {
-            Layout.preferredWidth: Theme.dp(12)
-            Layout.preferredHeight: Theme.dp(12)
+            Layout.preferredWidth: Theme.dp12
+            Layout.preferredHeight: Theme.dp12
             radius: width / 2
             color: Theme.badgeRed
             SequentialAnimation on opacity {
@@ -48,7 +48,7 @@ Rectangle {
             SettingsSegmentedOption {
                 id: voiceOption
                 objectName: "recordingAsVoice"
-                Layout.preferredWidth: recordingBar.roomy ? Theme.dp(112) : Theme.dp(36)
+                Layout.preferredWidth: recordingBar.roomy ? Theme.dp(112) : Theme.dp36
                 label: I18n.t("Gửi bản ghi âm", "Send recording")
                 icon: recordingBar.roomy ? "" : "mic"
                 tip: recordingBar.roomy ? "" : voiceOption.label
@@ -58,7 +58,7 @@ Rectangle {
             SettingsSegmentedOption {
                 id: textOption
                 objectName: "recordingAsText"
-                Layout.preferredWidth: recordingBar.roomy ? Theme.dp(128) : Theme.dp(36)
+                Layout.preferredWidth: recordingBar.roomy ? Theme.dp(128) : Theme.dp36
                 label: I18n.t("Gửi dạng văn bản", "Send as text")
                 icon: recordingBar.roomy ? "" : "speech_to_text"
                 tip: recordingBar.roomy ? "" : textOption.label

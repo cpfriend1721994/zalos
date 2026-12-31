@@ -9,9 +9,9 @@ ZDialog {
     parent: ZOverlay.overlay
     x: root.parent ? Math.round((root.parent.width - root.width) / 2) : 0
     y: Math.round((root.overlayHeight - root.height) / 2)
-    width: Math.round(Math.min(Theme.dp(564), ZOverlay.overlay.width - Theme.dp(32)))
+    width: Math.round(Math.min(Theme.dp(564), ZOverlay.overlay.width - Theme.dp32))
     title: I18n.t("Sao lưu dữ liệu", "Back up data")
-    contentSpacing: Theme.dp(12)
+    contentSpacing: Theme.dp12
 
     readonly property real overlayHeight: root.parent ? root.parent.height : 0
     property int step: 1
@@ -79,7 +79,7 @@ ZDialog {
         property string name: ""
         property string value: ""
         Layout.fillWidth: true
-        spacing: Theme.dp(12)
+        spacing: Theme.dp12
 
         ZText {
             Layout.preferredWidth: Theme.dp(84)
@@ -109,8 +109,8 @@ ZDialog {
         }
 
         Layout.fillWidth: true
-        implicitHeight: targetRow.implicitHeight + Theme.dp(24)
-        radius: Theme.dp(10)
+        implicitHeight: targetRow.implicitHeight + Theme.dp24
+        radius: Theme.dp10
         opacity: targetOption.available ? 1 : 0.5
         color: targetOption.selected ? Theme.zaloBlueLight : ThemeManager.cardBackgroundColor
         border.width: targetOption.selected || targetOption.activeFocus ? 2 : 1
@@ -130,10 +130,10 @@ ZDialog {
             id: targetRow
             anchors.left: targetOption.left
             anchors.right: targetOption.right
-            anchors.leftMargin: Theme.dp(14)
-            anchors.rightMargin: Theme.dp(12)
+            anchors.leftMargin: Theme.dp14
+            anchors.rightMargin: Theme.dp12
             anchors.verticalCenter: targetOption.verticalCenter
-            spacing: Theme.dp(12)
+            spacing: Theme.dp12
 
             ZIcon {
                 name: targetOption.iconName
@@ -143,7 +143,7 @@ ZDialog {
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: Theme.dp(2)
+                spacing: Theme.dp2
                 ZText {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
@@ -181,22 +181,22 @@ ZDialog {
         ColumnLayout {
             id: wizardColumn
             width: root.availableWidth
-            spacing: Theme.dp(12)
+            spacing: Theme.dp12
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: Theme.dp(8)
+                spacing: Theme.dp8
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: Theme.dp(4)
+                    spacing: Theme.dp4
                     Repeater {
                         model: 3
                         Rectangle {
                             id: stepBar
                             required property int index
                             Layout.fillWidth: true
-                            Layout.preferredHeight: Theme.dp(4)
+                            Layout.preferredHeight: Theme.dp4
                             radius: height / 2
                             color: stepBar.index < root.step ? Theme.zaloBlue : ThemeManager.borderColor
                         }
@@ -231,7 +231,7 @@ ZDialog {
                     ColumnLayout {
                         visible: root.step === 1
                         Layout.fillWidth: true
-                        spacing: Theme.dp(10)
+                        spacing: Theme.dp10
 
                         ZNote {
                             text: I18n.t("Không gồm trò chuyện ẩn", "Hidden chats are not included")
@@ -289,7 +289,7 @@ ZDialog {
                     ColumnLayout {
                         visible: root.step === 2
                         Layout.fillWidth: true
-                        spacing: Theme.dp(10)
+                        spacing: Theme.dp10
 
                         TargetOption {
                             objectName: "backupTargetZalos"
@@ -317,7 +317,7 @@ ZDialog {
                     ColumnLayout {
                         visible: root.step === 3
                         Layout.fillWidth: true
-                        spacing: Theme.dp(10)
+                        spacing: Theme.dp10
 
                         SummaryLine {
                             objectName: "backupSummaryContent"
@@ -348,7 +348,7 @@ ZDialog {
                             objectName: "backupResultRow"
                             visible: root.resultText !== ""
                             Layout.fillWidth: true
-                            spacing: Theme.dp(10)
+                            spacing: Theme.dp10
 
                             ZIcon {
                                 Layout.alignment: Qt.AlignTop
@@ -375,7 +375,7 @@ ZDialog {
                     id: footerFlow
                     width: root.availableWidth
                     layoutDirection: Qt.RightToLeft
-                    spacing: Theme.dp(8)
+                    spacing: Theme.dp8
 
                     ZButton {
                         objectName: "backupNextButton"

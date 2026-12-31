@@ -9,11 +9,11 @@ RowLayout {
     property alias textSize: label.font.pixelSize
 
     Layout.fillWidth: true
-    spacing: Theme.dp(8)
+    spacing: Theme.dp8
 
     ZBusyIndicator {
-        width: Theme.dp(16)
-        height: Theme.dp(16)
+        width: Theme.dp16
+        height: Theme.dp16
         running: loadingRow.visible
     }
 

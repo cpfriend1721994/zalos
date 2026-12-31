@@ -7,7 +7,7 @@ Flickable {
     default property alias entries: tabRow.data
     property alias row: tabRow
     property alias spacing: tabRow.spacing
-    implicitHeight: tabRow.implicitHeight + Theme.dp(4)
+    implicitHeight: tabRow.implicitHeight + Theme.dp4
     clip: true
     contentWidth: tabRow.implicitWidth
     contentHeight: strip.height

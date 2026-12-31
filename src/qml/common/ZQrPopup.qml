@@ -12,17 +12,17 @@ ZPopup {
     parent: ZOverlay.overlay
     anchors.centerIn: parent
     modal: true
-    padding: Theme.dp(20)
+    padding: Theme.dp20
     closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside
     Component.onCompleted: zoom.open()
 
     background: ZSurface {
         border.color: ThemeManager.popupBorderColor
-        radius: Theme.dp(16)
+        radius: Theme.dp16
     }
 
     contentItem: ColumnLayout {
-        spacing: Theme.dp(12)
+        spacing: Theme.dp12
         ZText {
             Layout.alignment: Qt.AlignHCenter
             visible: zoom.caption !== ""

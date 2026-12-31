@@ -27,10 +27,10 @@ ZPopup {
         qmKeywordField.text = "";
         qmTextField.text = "";
     }
-    margins: Theme.dp(8)
-    width: Math.min(Theme.dp(320), quickMsgPopup.host.width - Theme.dp(24))
-    height: Math.min(quickMsgCol.implicitHeight + Theme.dp(16), Math.max(Theme.dp(160), quickMsgPopup.host.height - Theme.dp(40)))
-    padding: Theme.dp(8)
+    margins: Theme.dp8
+    width: Math.min(Theme.dp(320), quickMsgPopup.host.width - Theme.dp24)
+    height: Math.min(quickMsgCol.implicitHeight + Theme.dp16, Math.max(Theme.dp(160), quickMsgPopup.host.height - Theme.dp40))
+    padding: Theme.dp8
     modal: true
     focus: true
     anchors.centerIn: parent
@@ -73,8 +73,8 @@ ZPopup {
                 font.weight: Font.DemiBold
             }
             ZIconButton {
-                width: Theme.dp(26)
-                height: Theme.dp(26)
+                width: Theme.dp26
+                height: Theme.dp26
                 iconName: "plus"
                 iconSize: 16
                 iconColor: Theme.zaloBlue
@@ -155,8 +155,8 @@ ZPopup {
                 }
                 required property var modelData
                 Layout.fillWidth: true
-                height: Math.max(Theme.dp(40), qmRowLayout.implicitHeight + Theme.dp(8))
-                radius: Theme.dp(4)
+                height: Math.max(Theme.dp40, qmRowLayout.implicitHeight + Theme.dp8)
+                radius: Theme.dp4
                 color: qmMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
 
                 MouseArea {
@@ -175,9 +175,9 @@ ZPopup {
                 RowLayout {
                     id: qmRowLayout
                     anchors.fill: parent
-                    anchors.leftMargin: Theme.dp(8)
-                    anchors.rightMargin: Theme.dp(4)
-                    spacing: Theme.dp(4)
+                    anchors.leftMargin: Theme.dp8
+                    anchors.rightMargin: Theme.dp4
+                    spacing: Theme.dp4
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
@@ -198,8 +198,8 @@ ZPopup {
                     }
                     ZIconButton {
                         id: quickEditButton
-                        Layout.preferredWidth: Theme.dp(26)
-                        Layout.preferredHeight: Theme.dp(26)
+                        Layout.preferredWidth: Theme.dp26
+                        Layout.preferredHeight: Theme.dp26
                         iconName: "edit"
                         iconSize: 14
                         iconColor: ThemeManager.secondaryTextColor
@@ -208,8 +208,8 @@ ZPopup {
                         onClicked: quickMsgPopup.openQuickForm(quickView.quickId, quickView.keyword, quickView.text)
                     }
                     ZIconButton {
-                        Layout.preferredWidth: Theme.dp(26)
-                        Layout.preferredHeight: Theme.dp(26)
+                        Layout.preferredWidth: Theme.dp26
+                        Layout.preferredHeight: Theme.dp26
                         iconName: "trash"
                         iconSize: 14
                         iconColor: Theme.badgeRed

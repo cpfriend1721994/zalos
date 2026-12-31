@@ -4,7 +4,7 @@ import Zalos
 
 Item {
     id: menus
-    readonly property real menuHeightLimit: Math.max(Theme.dp(140), menus.height - Theme.dp(24))
+    readonly property real menuHeightLimit: Math.max(Theme.dp(140), menus.height - Theme.dp24)
     property ConversationSelection selection: null
     property string menuHitMsgId: ""
     property string menuHitConvId: ""

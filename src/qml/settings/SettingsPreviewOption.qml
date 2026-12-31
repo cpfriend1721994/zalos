@@ -13,7 +13,7 @@ ColumnLayout {
 
     Layout.fillWidth: true
     Layout.preferredWidth: Theme.dp(140)
-    spacing: Theme.dp(8)
+    spacing: Theme.dp8
 
     Rectangle {
         id: previewFrame

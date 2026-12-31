@@ -92,8 +92,8 @@ CallStageItem {
         property color textColor: ThemeManager.textColor
         property int fontSize: Theme.fontBody
         property int fontWeight: Font.Normal
-        property int padX: Theme.dp(20)
-        property int pillHeight: Theme.dp(26)
+        property int padX: Theme.dp20
+        property int pillHeight: Theme.dp26
         implicitHeight: pill.pillHeight
         implicitWidth: pillText.implicitWidth + pill.padX
         radius: height / 2
@@ -143,7 +143,7 @@ CallStageItem {
                           : 0
         y: root.minimized ? Math.max(8, Math.min(root.pipY, root.height - height - 8)) : 0
         width: root.minimized ? Theme.dp(300) : root.width
-        height: root.minimized ? (root.miniHasVideo ? Theme.dp(200) : Theme.dp(96)) : root.height
+        height: root.minimized ? (root.miniHasVideo ? Theme.dp(200) : Theme.dp96) : root.height
         radius: root.minimized ? 14 : 0
         color: root.minimized ? ThemeManager.cardBackgroundColor : ThemeManager.chatBackgroundColor
         border.width: root.minimized ? 1 : 0
@@ -251,9 +251,9 @@ CallStageItem {
                          && ZaloClient.calls.groupTiles.presenterSid !== 0 && ZaloClient.calls.groupTiles.viewMode === "auto"
                 anchors.top: stage.top
                 anchors.horizontalCenter: stage.horizontalCenter
-                anchors.topMargin: Theme.dp(10)
-                height: Theme.dp(30)
-                width: presentText.implicitWidth + Theme.dp(28)
+                anchors.topMargin: Theme.dp10
+                height: Theme.dp30
+                width: presentText.implicitWidth + Theme.dp28
                 radius: height / 2
                 color: "#CC202124"
 
@@ -283,15 +283,15 @@ CallStageItem {
                 id: callTopLeftBadges
                 anchors.left: stage.left
                 anchors.top: stage.top
-                anchors.margins: Theme.dp(14)
-                spacing: Theme.dp(6)
+                anchors.margins: Theme.dp14
+                spacing: Theme.dp6
                 visible: !root.minimized && root.phase === "connected"
 
                 Rectangle {
                     id: callTimerPill
                     objectName: "callTimerPill"
-                    height: Theme.dp(34)
-                    width: callTimerText.implicitWidth + Theme.dp(24)
+                    height: Theme.dp34
+                    width: callTimerText.implicitWidth + Theme.dp24
                     radius: height / 2
                     color: ThemeManager.surfaceColor
                     border.width: 1
@@ -314,7 +314,7 @@ CallStageItem {
                     textColor: Theme.warningColor
                     fontSize: Theme.fontCaption
                     fontWeight: Font.Medium
-                    padX: Theme.dp(18)
+                    padX: Theme.dp18
                 }
             }
 
@@ -467,8 +467,8 @@ CallStageItem {
         CallStatusPill {
             anchors.horizontalCenter: stage.horizontalCenter
             anchors.top: stage.top
-            anchors.topMargin: Theme.dp(12)
-            padX: Theme.dp(24)
+            anchors.topMargin: Theme.dp12
+            padX: Theme.dp24
             visible: !root.minimized && !!(ZaloClient.calls.peerSharing && root.phase === "connected")
             text: I18n.t("Người kia đang chia sẻ màn hình", "The other person is sharing their screen")
             fontSize: Theme.fontSmall
@@ -480,8 +480,8 @@ CallStageItem {
             z: 5
             anchors.right: stage.right
             anchors.top: stage.top
-            anchors.margins: Theme.dp(14)
-            spacing: Theme.dp(8)
+            anchors.margins: Theme.dp14
+            spacing: Theme.dp8
             visible: !root.minimized && root.phase !== "incoming" && root.phase !== "ended"
 
             OverlayActionButton {
@@ -578,14 +578,14 @@ CallStageItem {
         z: 7
         active: !root.minimized && root.deviceMenuOpen && root.phase !== "ended" && root.phase !== "incoming"
         visible: active
-        readonly property real menuBottom: bar.y + bar.controlsTop - Theme.dp(12)
-        width: Math.min(Theme.dp(340), callCard.width - Theme.dp(24))
-        height: Math.min(Theme.dp(440), Math.max(Theme.dp(120), deviceMenuLoader.menuBottom - Theme.dp(12)), deviceMenuLoader.implicitHeight)
+        readonly property real menuBottom: bar.y + bar.controlsTop - Theme.dp12
+        width: Math.min(Theme.dp(340), callCard.width - Theme.dp24)
+        height: Math.min(Theme.dp(440), Math.max(Theme.dp(120), deviceMenuLoader.menuBottom - Theme.dp12), deviceMenuLoader.implicitHeight)
         readonly property real anchorRight: (bar.settingsButton !== null && bar.width >= 0 && callCard.width >= 0 && root.deviceMenuOpen)
             ? PopupPlacement.mapX(bar.settingsButton, callCard, bar.settingsButton.width, 0)
-            : (callCard.width - Theme.dp(16))
-        x: Math.max(Theme.dp(12), Math.min(deviceMenuLoader.anchorRight - deviceMenuLoader.width, callCard.width - deviceMenuLoader.width - Theme.dp(12)))
-        y: Math.max(Theme.dp(12), deviceMenuLoader.menuBottom - deviceMenuLoader.height)
+            : (callCard.width - Theme.dp16)
+        x: Math.max(Theme.dp12, Math.min(deviceMenuLoader.anchorRight - deviceMenuLoader.width, callCard.width - deviceMenuLoader.width - Theme.dp12))
+        y: Math.max(Theme.dp12, deviceMenuLoader.menuBottom - deviceMenuLoader.height)
         sourceComponent: CallDeviceMenu {}
     }
 

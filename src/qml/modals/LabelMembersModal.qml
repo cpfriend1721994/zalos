@@ -8,9 +8,9 @@ ZDialog {
     objectName: "labelMembersDialog"
     parent: ZOverlay.overlay
     anchors.centerIn: parent
-    width: Math.min(Theme.dp(420), ZOverlay.overlay.width - Theme.dp(32))
+    width: Math.min(Theme.dp(420), ZOverlay.overlay.width - Theme.dp32)
     title: I18n.t("Hội thoại trong thẻ “%1”", "Chats in “%1”").arg(root.labelName)
-    contentSpacing: Theme.dp(10)
+    contentSpacing: Theme.dp10
     onClosed: ZaloClient.ui.closeLabelMembers()
 
     readonly property int labelId: ZaloClient.ui.labelMembersId
@@ -46,7 +46,7 @@ ZDialog {
         listObjectName: "labelMembersList"
         listPreferredHeight: Theme.dp(340)
         model: root.candidateModel.filtered
-        emptyWidth: picker.listView.width - Theme.dp(24)
+        emptyWidth: picker.listView.width - Theme.dp24
         emptyIconName: "search"
         emptyTitle: I18n.t("Không tìm thấy hội thoại", "No matching chats")
         showFooter: true

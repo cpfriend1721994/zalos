@@ -5,7 +5,7 @@ import Zalos
 
 ColumnLayout {
     id: cacheTab
-    spacing: Theme.dp(8)
+    spacing: Theme.dp8
     property bool usageLoading: true
 
     function refresh(): void {
@@ -27,7 +27,7 @@ ColumnLayout {
     }
 
     ZNote {
-        Layout.leftMargin: Theme.dp(4)
+        Layout.leftMargin: Theme.dp4
         text: I18n.t("Giúp mở ảnh, video nhanh hơn, dọn đi không mất tin nhắn hay media đã lưu",
                      "Opens photos and videos faster, clearing it keeps messages and saved media")
     }
@@ -38,7 +38,7 @@ ColumnLayout {
     }
 
     SettingsSectionTitle {
-        Layout.topMargin: Theme.dp(12)
+        Layout.topMargin: Theme.dp12
         text: I18n.t("Tự động dọn", "Automatic cleanup")
     }
 

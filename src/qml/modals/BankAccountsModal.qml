@@ -14,8 +14,8 @@ ZModal {
     headerLeading: ZIconButton {
         objectName: "bankBackButton"
         visible: root.viewMode === "form"
-        width: Theme.dp(28)
-        height: Theme.dp(28)
+        width: Theme.dp28
+        height: Theme.dp28
         iconName: "arrow_left"
         iconSize: 16
         iconColor: ThemeManager.secondaryTextColor
@@ -31,7 +31,7 @@ ZModal {
     property string qrHolder: ""
     readonly property bool inConversation: ZaloClient.currentConversationId !== ""
     readonly property int listVisibleRows: Math.max(5, Math.min(7, ZaloClient.bankAccounts.list.count))
-    readonly property real listPreferredHeight: root.listVisibleRows * Theme.dp(74) + (root.listVisibleRows - 1) * Theme.dp(10) + Theme.dp(128)
+    readonly property real listPreferredHeight: root.listVisibleRows * Theme.dp(74) + (root.listVisibleRows - 1) * Theme.dp10 + Theme.dp(128)
     BankQrView {
         id: accountQrView
         bin: root.qrBin
@@ -123,7 +123,7 @@ ZModal {
                         required property int index
                         readonly property BankAccountView account: ZaloClient.bankAccounts.list.at(accountRow.index)
                         Layout.fillWidth: true
-                        implicitHeight: accountContent.implicitHeight + Theme.dp(16)
+                        implicitHeight: accountContent.implicitHeight + Theme.dp16
                         radius: Theme.radiusSmall
                         color: ThemeManager.inputFillColor
                         border.color: ThemeManager.borderColor
@@ -132,12 +132,12 @@ ZModal {
                         RowLayout {
                             id: accountContent
                             anchors.fill: parent
-                            anchors.margins: Theme.dp(8)
+                            anchors.margins: Theme.dp8
                             spacing: 10
                             BankLogo {
                                 bin: accountRow.account.bin
                                 shortName: accountRow.account.bankName
-                                size: Theme.dp(34)
+                                size: Theme.dp34
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true
@@ -174,8 +174,8 @@ ZModal {
                             }
                             ZIconButton {
                                 objectName: "bankRowQrButton"
-                                width: Theme.dp(28)
-                                height: Theme.dp(28)
+                                width: Theme.dp28
+                                height: Theme.dp28
                                 iconName: "qr_code"
                                 iconSize: 16
                                 iconColor: ThemeManager.secondaryTextColor
@@ -183,8 +183,8 @@ ZModal {
                                 onClicked: root.openAccountQr(accountRow.account)
                             }
                             ZIconButton {
-                                width: Theme.dp(28)
-                                height: Theme.dp(28)
+                                width: Theme.dp28
+                                height: Theme.dp28
                                 iconName: "edit"
                                 iconSize: 16
                                 iconColor: ThemeManager.secondaryTextColor
@@ -192,8 +192,8 @@ ZModal {
                                 onClicked: root.startEdit(accountRow.account)
                             }
                             ZIconButton {
-                                width: Theme.dp(28)
-                                height: Theme.dp(28)
+                                width: Theme.dp28
+                                height: Theme.dp28
                                 iconName: "trash"
                                 iconSize: 16
                                 iconColor: ThemeManager.secondaryTextColor
@@ -231,17 +231,17 @@ ZModal {
             parent: ZOverlay.overlay
             anchors.centerIn: parent
             showClose: false
-            padding: Theme.dp(20)
-            contentSpacing: Theme.dp(12)
+            padding: Theme.dp20
+            contentSpacing: Theme.dp12
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Theme.dp(10)
+                spacing: Theme.dp10
 
                 BankLogo {
                     bin: root.qrBin
                     shortName: root.qrBankName
-                    size: Theme.dp(30)
+                    size: Theme.dp30
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -254,7 +254,7 @@ ZModal {
                         font.weight: Font.DemiBold
                     }
                     RowLayout {
-                        spacing: Theme.dp(4)
+                        spacing: Theme.dp4
                         ZText {
                             text: root.qrAccount
                             font.pixelSize: Theme.fontSubtitle
@@ -262,8 +262,8 @@ ZModal {
                             color: Theme.zaloBlueTonalText
                         }
                         ZIconButton {
-                            width: Theme.dp(24)
-                            height: Theme.dp(24)
+                            width: Theme.dp24
+                            height: Theme.dp24
                             iconName: "copy"
                             iconSize: 14
                             iconColor: Theme.zaloBlueTonalText
@@ -276,8 +276,8 @@ ZModal {
                     }
                 }
                 ZIconButton {
-                    width: Theme.dp(28)
-                    height: Theme.dp(28)
+                    width: Theme.dp28
+                    height: Theme.dp28
                     iconName: "close"
                     iconSize: 16
                     iconColor: ThemeManager.secondaryTextColor

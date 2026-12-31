@@ -8,7 +8,7 @@ ZPopupMenu {
     readonly property bool empty: messageMenu.actions.count === 0
 
     contentItem: ColumnLayout {
-        spacing: Theme.dp(2)
+        spacing: Theme.dp2
         ZActionRows { actions: messageMenu.actions; owner: messageMenu }
     }
 }

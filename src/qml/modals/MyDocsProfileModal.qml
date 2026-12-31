@@ -44,20 +44,20 @@ ZModal {
         Layout.fillHeight: true
         Layout.preferredHeight: bodyFlick.contentHeight
         contentWidth: width
-        contentHeight: bodyColumn.implicitHeight + Theme.dp(24)
+        contentHeight: bodyColumn.implicitHeight + Theme.dp24
         clip: true
 
         ColumnLayout {
             id: bodyColumn
             width: bodyFlick.contentItem.width
-            spacing: Theme.dp(16)
+            spacing: Theme.dp16
 
             RowLayout {
                 Layout.fillWidth: true
-                Layout.leftMargin: Theme.dp(12)
-                Layout.rightMargin: Theme.dp(12)
-                Layout.topMargin: Theme.dp(12)
-                spacing: Theme.dp(8)
+                Layout.leftMargin: Theme.dp12
+                Layout.rightMargin: Theme.dp12
+                Layout.topMargin: Theme.dp12
+                spacing: Theme.dp8
 
                 ZIconButton {
                     iconName: "arrow_left"
@@ -76,9 +76,9 @@ ZModal {
 
             ColumnLayout {
                 Layout.fillWidth: true
-                Layout.leftMargin: Theme.dp(24)
-                Layout.rightMargin: Theme.dp(24)
-                spacing: Theme.dp(10)
+                Layout.leftMargin: Theme.dp24
+                Layout.rightMargin: Theme.dp24
+                spacing: Theme.dp10
 
                 ZAvatar {
                     Layout.alignment: Qt.AlignHCenter
@@ -106,9 +106,9 @@ ZModal {
             Rectangle {
                 id: overviewCard
                 Layout.fillWidth: true
-                Layout.leftMargin: Theme.dp(16)
-                Layout.rightMargin: Theme.dp(16)
-                implicitHeight: overviewColumn.implicitHeight + Theme.dp(24)
+                Layout.leftMargin: Theme.dp16
+                Layout.rightMargin: Theme.dp16
+                implicitHeight: overviewColumn.implicitHeight + Theme.dp24
                 radius: Theme.radiusMedium
                 color: ThemeManager.inputFillColor
 
@@ -117,8 +117,8 @@ ZModal {
                     anchors.left: overviewCard.left
                     anchors.right: overviewCard.right
                     anchors.top: overviewCard.top
-                    anchors.margins: Theme.dp(12)
-                    spacing: Theme.dp(8)
+                    anchors.margins: Theme.dp12
+                    spacing: Theme.dp8
 
                     ZText {
                         text: I18n.t("Tổng quan", "Overview")

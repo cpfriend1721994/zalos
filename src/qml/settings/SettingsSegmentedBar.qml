@@ -16,18 +16,18 @@ Rectangle {
     default property alias options: optionGrid.data
     signal picked(string choice)
 
-    implicitWidth: optionGrid.implicitWidth + Theme.dp(6)
-    implicitHeight: optionGrid.implicitHeight + Theme.dp(6)
+    implicitWidth: optionGrid.implicitWidth + Theme.dp6
+    implicitHeight: optionGrid.implicitHeight + Theme.dp6
     radius: Theme.radiusMedium
     color: ThemeManager.controlFillColor
 
     GridLayout {
         id: optionGrid
-        x: Theme.dp(3)
-        y: Theme.dp(3)
-        width: segmentedBar.width - Theme.dp(6)
+        x: Theme.dp3
+        y: Theme.dp3
+        width: segmentedBar.width - Theme.dp6
         columns: segmentedBar.columns
-        columnSpacing: Theme.dp(2)
-        rowSpacing: Theme.dp(2)
+        columnSpacing: Theme.dp2
+        rowSpacing: Theme.dp2
     }
 }

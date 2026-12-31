@@ -39,8 +39,8 @@ Rectangle {
 
             ZIconButton {
                 id: pickerClose
-                width: Theme.dp(30)
-                height: Theme.dp(30)
+                width: Theme.dp30
+                height: Theme.dp30
                 iconName: "close"
                 iconSize: 16
                 iconColor: Theme.textOnColor
@@ -125,9 +125,9 @@ Rectangle {
                                     visible: srcCard.isSelected
                                     anchors.top: srcThumb.top
                                     anchors.right: srcThumb.right
-                                    anchors.margins: Theme.dp(6)
-                                    width: Theme.dp(22)
-                                    height: Theme.dp(22)
+                                    anchors.margins: Theme.dp6
+                                    width: Theme.dp22
+                                    height: Theme.dp22
                                     radius: width / 2
                                     color: Theme.zaloBlue
                                     ZIcon {

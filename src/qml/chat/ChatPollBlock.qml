@@ -37,7 +37,7 @@ ColumnLayout {
                                                                                      : root.senderName)
     readonly property string actionText: I18n.t(root.pollTextVi, root.pollTextEn)
     readonly property string shortQuestion: root.question.length > 50 ? TextUtils.substring(root.question, 0, 50) + "…" : root.question
-    readonly property real cardWidth: Math.min(Theme.dp(360), root.availableWidth - Theme.dp(48))
+    readonly property real cardWidth: Math.min(Theme.dp(360), root.availableWidth - Theme.dp48)
     readonly property bool canPick: root.loaded && root.poll.canVote
     readonly property bool joined: root.poll.joined
     readonly property list<string> noOptions: []
@@ -182,8 +182,8 @@ ColumnLayout {
                 delegate: Rectangle {
                     required property int index
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Theme.dp(36)
-                    radius: Theme.dp(8)
+                    Layout.preferredHeight: Theme.dp36
+                    radius: Theme.dp8
                     color: ThemeManager.inputFillColor
                 }
             }

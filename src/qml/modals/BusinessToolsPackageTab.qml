@@ -23,8 +23,8 @@ Flickable {
 
         Rectangle {
             Layout.fillWidth: true
-            height: Math.max(Theme.dp(100), pkgCardLayout.implicitHeight + Theme.dp(36))
-            radius: Theme.dp(12)
+            height: Math.max(Theme.dp(100), pkgCardLayout.implicitHeight + Theme.dp36)
+            radius: Theme.dp12
             color: ThemeManager.cardBackgroundColor
             gradient: pkgTab.pkgActive ? pkgActiveGradient : null
 
@@ -38,10 +38,10 @@ Flickable {
             RowLayout {
                 id: pkgCardLayout
                 anchors.fill: parent
-                anchors.margins: Theme.dp(18)
-                spacing: Theme.dp(14)
+                anchors.margins: Theme.dp18
+                spacing: Theme.dp14
                 ZIconBadge {
-                    size: Theme.dp(44)
+                    size: Theme.dp44
                     color: pkgTab.pkgActive ? "#33FFFFFF" : Theme.zaloBlueLight
                     iconName: "biz_tools"
                     iconSize: 24
@@ -81,8 +81,8 @@ Flickable {
                 property string label: ""
                 spacing: 10
                 Rectangle {
-                    width: Theme.dp(20)
-                    height: Theme.dp(20)
+                    width: Theme.dp20
+                    height: Theme.dp20
                     radius: width / 2
                     color: "transparent"
                     Rectangle {

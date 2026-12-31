@@ -26,19 +26,19 @@ ZDialog {
         Layout.fillHeight: true
         clip: true
         reuseItems: true
-        spacing: Theme.dp(2)
+        spacing: Theme.dp2
         model: seenPopup.uids
         delegate: PersonRowItem {
             id: seenPersonRow
             required property string modelData
             readonly property string uid: seenPersonRow.modelData
             width: seenList.width
-            height: Math.max(Theme.dp(46), seenPersonRow.contentHeight + Theme.dp(8))
-            radius: Theme.dp(8)
+            height: Math.max(Theme.dp(46), seenPersonRow.contentHeight + Theme.dp8)
+            radius: Theme.dp8
             avatarSize: 34
-            leftInset: Theme.dp(6)
-            rightInset: Theme.dp(6)
-            itemSpacing: Theme.dp(10)
+            leftInset: Theme.dp6
+            rightInset: Theme.dp6
+            itemSpacing: Theme.dp10
             avatarUrl: ZaloClient.avatarOf(seenPersonRow.uid)
             personName: ZaloClient.displayNameOf(seenPersonRow.uid) || seenPersonRow.uid
             title: seenPersonRow.personName

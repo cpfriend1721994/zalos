@@ -12,18 +12,18 @@ ZPopupMenu {
     required property real areaHeight
     property ChatReactionPill pill: null
     property string closedId: ""
-    readonly property real gap: Theme.dp(6)
-    readonly property real roomAbove: reactionPopup.view.anchorTop - reactionPopup.gap - Theme.dp(8)
-    readonly property real roomBelow: reactionPopup.areaHeight - reactionPopup.view.anchorBottom - reactionPopup.gap - Theme.dp(8)
+    readonly property real gap: Theme.dp6
+    readonly property real roomAbove: reactionPopup.view.anchorTop - reactionPopup.gap - Theme.dp8
+    readonly property real roomBelow: reactionPopup.areaHeight - reactionPopup.view.anchorBottom - reactionPopup.gap - Theme.dp8
     readonly property bool below: reactionPopup.roomAbove < Theme.dp(160) && reactionPopup.roomBelow > reactionPopup.roomAbove
     readonly property real listLimit: Math.max(Theme.dp(46), Math.min(Theme.dp(240), (reactionPopup.below ? reactionPopup.roomBelow : reactionPopup.roomAbove)
                                                                       - reactionTabs.implicitHeight - reactionContent.spacing
                                                                       - reactionPopup.topPadding - reactionPopup.bottomPadding))
-    readonly property real othersWidth: reactionPopup.view.othersTextWidth + Theme.dp(6)
+    readonly property real othersWidth: reactionPopup.view.othersTextWidth + Theme.dp6
     readonly property real ownWidth: reactionPopup.view.ownTextWidth > 0
-                                     ? reactionPopup.view.ownTextWidth + removeSize.implicitWidth + 2 * Theme.dp(10) : 0
-    readonly property real rowsWidth: Math.ceil(Math.max(reactionPopup.othersWidth, reactionPopup.ownWidth)) + Theme.dp(34) + Theme.dp(10)
-                                      + 2 * Theme.dp(6) + 2 + reactionPopup.leftPadding + reactionPopup.rightPadding
+                                     ? reactionPopup.view.ownTextWidth + removeSize.implicitWidth + 2 * Theme.dp10 : 0
+    readonly property real rowsWidth: Math.ceil(Math.max(reactionPopup.othersWidth, reactionPopup.ownWidth)) + Theme.dp34 + Theme.dp10
+                                      + 2 * Theme.dp6 + 2 + reactionPopup.leftPadding + reactionPopup.rightPadding
     signal tabSelected(string emoji)
 
     function openAt(target: ChatReactionPill, center: real, top: real, bottom: real): void {
@@ -39,10 +39,10 @@ ZPopupMenu {
     objectName: "reactionDetailsPopup"
     closePolicy: reactionPopup.pill !== null && reactionPopup.pill.hovered
                  ? ZPopupBase.CloseOnEscape : ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside
-    minMenuWidth: Math.min(reactionPopup.areaWidth - Theme.dp(16), Math.max(Theme.dp(240), reactionPopup.rowsWidth))
+    minMenuWidth: Math.min(reactionPopup.areaWidth - Theme.dp16, Math.max(Theme.dp(240), reactionPopup.rowsWidth))
     maxMenuWidth: reactionPopup.minMenuWidth
-    cornerRadius: Theme.dp(16)
-    x: Math.round(Math.max(Theme.dp(8), Math.min(reactionPopup.areaWidth - reactionPopup.width - Theme.dp(8),
+    cornerRadius: Theme.dp16
+    x: Math.round(Math.max(Theme.dp8, Math.min(reactionPopup.areaWidth - reactionPopup.width - Theme.dp8,
                                                  reactionPopup.view.anchorCenter - reactionPopup.width / 2)))
     y: Math.round(reactionPopup.below ? reactionPopup.view.anchorBottom + reactionPopup.gap
                                       : reactionPopup.view.anchorTop - reactionPopup.height - reactionPopup.gap)
@@ -67,8 +67,8 @@ ZPopupMenu {
 
     contentItem: ColumnLayout {
         id: reactionContent
-        spacing: Theme.dp(6)
-        HoverHandler { id: popupHover; margin: Theme.dp(6) }
+        spacing: Theme.dp6
+        HoverHandler { id: popupHover; margin: Theme.dp6 }
         ZButton {
             id: removeSize
             visible: false
@@ -80,7 +80,7 @@ ZPopupMenu {
         Flow {
             id: reactionTabs
             Layout.fillWidth: true
-            spacing: Theme.dp(6)
+            spacing: Theme.dp6
             visible: reactionPopup.view.known
             Repeater {
                 model: reactionPopup.view.tabs
@@ -122,12 +122,12 @@ ZPopupMenu {
                     ? reactionPopup.tab + " " + personRow.modelData.countOf(reactionPopup.tab)
                     : personRow.modelData.emojis + (personRow.modelData.count > 1 ? " " + personRow.modelData.count : "")
                 width: reactionList.width
-                height: Math.max(Theme.dp(46), personRow.contentHeight + Theme.dp(8))
-                radius: Theme.dp(8)
+                height: Math.max(Theme.dp(46), personRow.contentHeight + Theme.dp8)
+                radius: Theme.dp8
                 avatarSize: 34
-                leftInset: Theme.dp(6)
-                rightInset: Theme.dp(6)
-                itemSpacing: Theme.dp(10)
+                leftInset: Theme.dp6
+                rightInset: Theme.dp6
+                itemSpacing: Theme.dp10
                 interactive: !personRow.modelData.isMe
                 avatarUrl: personRow.modelData.avatar
                 personName: personRow.modelData.name

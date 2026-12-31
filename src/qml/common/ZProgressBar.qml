@@ -11,7 +11,7 @@ Item {
         ? Math.max(0.0, Math.min(1.0, (control.value - control.from) / (control.to - control.from)))
         : 0.0
     implicitWidth: Theme.dp(200)
-    implicitHeight: Theme.dp(6)
+    implicitHeight: Theme.dp6
 
     Rectangle {
         anchors.fill: control

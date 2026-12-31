@@ -14,13 +14,13 @@ ZPopup {
     required property real areaHeight
     signal chosen(int index)
 
-    margins: Theme.dp(8)
+    margins: Theme.dp8
     visible: gifSuggestPopup.mode === "gif" && gifSuggestPopup.composerFocused
-    x: Theme.dp(12)
-    y: Math.max(-gifSuggestPopup.composerY + Theme.dp(8), -height - Theme.dp(8))
-    width: Math.min(Theme.dp(360), gifSuggestPopup.hostWidth - Theme.dp(24))
-    height: Math.max(Theme.dp(160), Math.min(Theme.dp(300), gifSuggestPopup.areaHeight - Theme.dp(96)))
-    padding: Theme.dp(4)
+    x: Theme.dp12
+    y: Math.max(-gifSuggestPopup.composerY + Theme.dp8, -height - Theme.dp8)
+    width: Math.min(Theme.dp(360), gifSuggestPopup.hostWidth - Theme.dp24)
+    height: Math.max(Theme.dp(160), Math.min(Theme.dp(300), gifSuggestPopup.areaHeight - Theme.dp96))
+    padding: Theme.dp4
     focus: false
     closePolicy: ZPopupBase.NoAutoClose
     GridView {
@@ -45,12 +45,12 @@ ZPopup {
             required property int index
             width: GridView.view.cellWidth
             height: GridView.view.cellHeight
-            radius: Theme.dp(6)
+            radius: Theme.dp6
             clip: true
             color: gifSugCell.index === gifSuggestPopup.index || gifSugMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
             AnimatedImage {
                 anchors.fill: gifSugCell
-                anchors.margins: Theme.dp(4)
+                anchors.margins: Theme.dp4
                 source: gifSugView.preview
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
@@ -68,7 +68,7 @@ ZPopup {
     }
     ZEmptyState {
         anchors.centerIn: gifSuggestPopup.contentItem
-        width: gifSuggestPopup.width - Theme.dp(24)
+        width: gifSuggestPopup.width - Theme.dp24
         visible: gifSuggestPopup.count === 0
         busy: ZaloClient.gifs.loading
         iconName: "gif"

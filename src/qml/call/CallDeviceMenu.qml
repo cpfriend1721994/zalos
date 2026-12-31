@@ -11,8 +11,8 @@ ZSurface {
     readonly property list<string> systemDeviceOnly: [menu.systemDeviceLabel]
     readonly property list<string> autoCameraOnly: [menu.autoCameraLabel]
     readonly property bool cameraShown: !!(ZaloClient.calls.isVideo && !ZaloClient.calls.capture.screenShareOn)
-    implicitHeight: devCol.implicitHeight + Theme.dp(24)
-    radius: Theme.dp(8)
+    implicitHeight: devCol.implicitHeight + Theme.dp24
+    radius: Theme.dp8
     clip: true
 
     component DeviceSection: RowLayout {
@@ -20,8 +20,8 @@ ZSurface {
         property string iconName: ""
         property string labelText: ""
         Layout.fillWidth: true
-        Layout.topMargin: Theme.dp(6)
-        spacing: Theme.dp(6)
+        Layout.topMargin: Theme.dp6
+        spacing: Theme.dp6
         ZIcon { name: devSection.iconName; size: 15; color: ThemeManager.secondaryTextColor }
         ZHint {
             Layout.fillWidth: true
@@ -34,14 +34,14 @@ ZSurface {
         id: devFlick
         ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
         anchors.fill: menu
-        anchors.margins: Theme.dp(12)
+        anchors.margins: Theme.dp12
         contentHeight: devCol.implicitHeight
         clip: true
 
         ColumnLayout {
             id: devCol
             width: devFlick.width
-            spacing: Theme.dp(6)
+            spacing: Theme.dp6
 
             DeviceSection {
                 iconName: "mic"
@@ -59,8 +59,8 @@ ZSurface {
 
             RowLayout {
                 Layout.fillWidth: true
-                Layout.topMargin: Theme.dp(4)
-                spacing: Theme.dp(8)
+                Layout.topMargin: Theme.dp4
+                spacing: Theme.dp8
                 ZText {
                     Layout.fillWidth: true
                     text: I18n.t("Tự động điều chỉnh", "Automatic gain")
@@ -75,7 +75,7 @@ ZSurface {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Theme.dp(8)
+                spacing: Theme.dp8
                 ZText {
                     Layout.fillWidth: true
                     text: I18n.t("Khử tiếng ồn", "Noise suppression")
@@ -99,8 +99,8 @@ ZSurface {
 
             RowLayout {
                 Layout.fillWidth: true
-                Layout.topMargin: Theme.dp(4)
-                spacing: Theme.dp(8)
+                Layout.topMargin: Theme.dp4
+                spacing: Theme.dp8
                 ZCaption {
                     Layout.fillWidth: true
                     text: I18n.t("Âm lượng micro", "Microphone volume")
@@ -126,7 +126,7 @@ ZSurface {
             Rectangle {
                 id: micMeterTrack
                 Layout.fillWidth: true
-                height: Theme.dp(4)
+                height: Theme.dp4
                 radius: height / 2
                 color: ThemeManager.controlBorderColor
                 clip: true

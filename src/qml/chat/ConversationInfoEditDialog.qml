@@ -11,10 +11,10 @@ ZDialog {
     parent: ZOverlay.overlay
     x: ZOverlay.overlay ? Math.round((ZOverlay.overlay.width - infoEditDialog.width) / 2) : 0
     y: ZOverlay.overlay ? Math.round((ZOverlay.overlay.height - infoEditDialog.height) / 2) : 0
-    width: ZOverlay.overlay ? Math.min(Theme.dp(380), ZOverlay.overlay.width - Theme.dp(32)) : Theme.dp(380)
+    width: ZOverlay.overlay ? Math.min(Theme.dp(380), ZOverlay.overlay.width - Theme.dp32) : Theme.dp(380)
     title: ZaloClient.currentConversationIsGroup ? I18n.t("Sửa thông tin nhóm", "Edit group info") : I18n.t("Đổi biệt danh", "Edit alias")
     titleCentered: true
-    contentSpacing: Theme.dp(12)
+    contentSpacing: Theme.dp12
 
     property url pendingAvatarUrl: ""
     property string pendingAvatarPath: ""
@@ -38,7 +38,7 @@ ZDialog {
     ColumnLayout {
         visible: ZaloClient.currentConversationIsGroup
         Layout.fillWidth: true
-        spacing: Theme.dp(6)
+        spacing: Theme.dp6
 
         ZText {
             font.weight: Font.DemiBold
@@ -47,10 +47,10 @@ ZDialog {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Theme.dp(10)
+            spacing: Theme.dp10
 
             ColumnLayout {
-                spacing: Theme.dp(4)
+                spacing: Theme.dp4
 
                 ZAvatar {
                     Layout.alignment: Qt.AlignHCenter
@@ -75,12 +75,12 @@ ZDialog {
             }
 
             ColumnLayout {
-                spacing: Theme.dp(4)
+                spacing: Theme.dp4
 
                 Rectangle {
                     Layout.alignment: Qt.AlignHCenter
-                    width: Theme.dp(56)
-                    height: Theme.dp(56)
+                    width: Theme.dp56
+                    height: Theme.dp56
                     radius: width / 2
                     color: ThemeManager.inputFillColor
                     border.color: ThemeManager.borderColor
@@ -160,14 +160,14 @@ ZDialog {
             id: descArea
             objectName: "infoEditDesc"
             anchors.fill: parent
-            anchors.margins: Theme.dp(10)
+            anchors.margins: Theme.dp10
             placeholderText: I18n.t("Thêm mô tả cho nhóm", "Add a group description")
         }
     }
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: Theme.dp(8)
+        spacing: Theme.dp8
 
         Item { Layout.fillWidth: true }
 

@@ -5,12 +5,12 @@ import Zalos
 
 ColumnLayout {
     id: securityTab
-    spacing: Theme.dp(12)
+    spacing: Theme.dp12
 
     component StatusPill: ZPill {
         id: statusPill
         property bool active: false
-        implicitHeight: Theme.dp(24)
+        implicitHeight: Theme.dp24
         color: statusPill.active ? Theme.zaloBlueLight : ThemeManager.hoverColor
         textColor: statusPill.active ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
     }
@@ -25,7 +25,7 @@ ColumnLayout {
         readonly property bool sideBySide: cardHeader.textSpace - cardHeader.spacing - headerTrailing.implicitWidth >= Theme.dp(170)
 
         Layout.fillWidth: true
-        spacing: Theme.dp(12)
+        spacing: Theme.dp12
 
         Item {
             id: badgeSlot
@@ -44,7 +44,7 @@ ColumnLayout {
             width: Math.max(0, cardHeader.sideBySide
                             ? cardHeader.textSpace - cardHeader.spacing - headerTrailing.implicitWidth
                             : cardHeader.textSpace)
-            spacing: Theme.dp(3)
+            spacing: Theme.dp3
 
             ZText {
                 Layout.fillWidth: true
@@ -61,7 +61,7 @@ ColumnLayout {
         RowLayout {
             id: headerTrailing
             height: cardHeader.sideBySide ? Math.max(headerBadge.height, headerTexts.implicitHeight) : implicitHeight
-            spacing: Theme.dp(8)
+            spacing: Theme.dp8
         }
     }
 
@@ -76,7 +76,7 @@ ColumnLayout {
     SettingsGroupCard {
         id: sessionCard
         visible: ZaloClient.isLoggedIn
-        padding: Theme.dp(14)
+        padding: Theme.dp14
 
         readonly property bool sessionProtected: ZaloClient.apiClient.sessionProtection === "protected"
 
@@ -101,8 +101,8 @@ ColumnLayout {
 
     SettingsGroupCard {
         id: lockCard
-        padding: Theme.dp(14)
-        spacing: Theme.dp(12)
+        padding: Theme.dp14
+        spacing: Theme.dp12
 
         readonly property string lockShortcut: ZaloClient.shortcuts.primaryText("app.lock") || "Ctrl+L"
 
@@ -133,7 +133,7 @@ ColumnLayout {
         RowLayout {
             Layout.fillWidth: true
             visible: ZaloClient.appLock.hasPasscode
-            spacing: Theme.dp(8)
+            spacing: Theme.dp8
 
             ZText {
                 Layout.fillWidth: true
@@ -160,7 +160,7 @@ ColumnLayout {
         Flow {
             Layout.fillWidth: true
             visible: ZaloClient.appLock.hasPasscode
-            spacing: Theme.dp(8)
+            spacing: Theme.dp8
 
             ZButton {
                 variant: "tonal"
@@ -187,8 +187,8 @@ ColumnLayout {
     }
 
     SettingsGroupCard {
-        padding: Theme.dp(14)
-        spacing: Theme.dp(12)
+        padding: Theme.dp14
+        spacing: Theme.dp12
 
         CardHeader {
             iconName: "eye_off"
@@ -220,7 +220,7 @@ ColumnLayout {
             objectName: "hiddenPinSettings"
             Layout.fillWidth: true
             visible: ZaloClient.hiddenChats.hasHiddenPin
-            spacing: Theme.dp(8)
+            spacing: Theme.dp8
 
             ZButton {
                 variant: "secondary"
@@ -238,14 +238,14 @@ ColumnLayout {
 
     SettingsGroupCard {
         visible: ZaloClient.isLoggedIn
-        padding: Theme.dp(14)
-        spacing: Theme.dp(12)
+        padding: Theme.dp14
+        spacing: Theme.dp12
         Component.onCompleted: if (visible) ZaloClient.devices.refresh(false)
         onVisibleChanged: if (visible) ZaloClient.devices.refresh(false)
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Theme.dp(12)
+            spacing: Theme.dp12
 
             ZIconBadge {
                 iconName: "laptop"
@@ -253,7 +253,7 @@ ColumnLayout {
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: Theme.dp(2)
+                spacing: Theme.dp2
 
                 ZText {
                     Layout.fillWidth: true
@@ -283,7 +283,7 @@ ColumnLayout {
             id: currentDeviceCard
             objectName: "currentZalosDeviceRow"
             Layout.fillWidth: true
-            implicitHeight: currentDevRow.implicitHeight + Theme.dp(16)
+            implicitHeight: currentDevRow.implicitHeight + Theme.dp16
             radius: Theme.radiusSmall
 
             RowLayout {
@@ -291,13 +291,13 @@ ColumnLayout {
                 anchors.left: currentDeviceCard.left
                 anchors.right: currentDeviceCard.right
                 anchors.verticalCenter: currentDeviceCard.verticalCenter
-                anchors.margins: Theme.dp(10)
-                spacing: Theme.dp(10)
+                anchors.margins: Theme.dp10
+                spacing: Theme.dp10
 
                 Item {
                     Layout.alignment: Qt.AlignVCenter
-                    Layout.preferredWidth: Theme.dp(32)
-                    Layout.preferredHeight: Theme.dp(32)
+                    Layout.preferredWidth: Theme.dp32
+                    Layout.preferredHeight: Theme.dp32
 
                     ZIcon {
                         anchors.centerIn: parent
@@ -309,7 +309,7 @@ ColumnLayout {
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: Theme.dp(3)
+                    spacing: Theme.dp3
 
                     ZText {
                         Layout.fillWidth: true
@@ -326,7 +326,7 @@ ColumnLayout {
                 }
 
                 ZPill {
-                    implicitHeight: Theme.dp(24)
+                    implicitHeight: Theme.dp24
                     text: I18n.t("Thiết bị này", "This device")
                     textColor: Theme.textOnColor
                     color: Theme.zaloBlue
@@ -387,7 +387,7 @@ ColumnLayout {
                 }
 
                 Layout.fillWidth: true
-                implicitHeight: devRowLayout.implicitHeight + Theme.dp(16)
+                implicitHeight: devRowLayout.implicitHeight + Theme.dp16
                 radius: Theme.radiusSmall
 
                 RowLayout {
@@ -395,13 +395,13 @@ ColumnLayout {
                     anchors.left: devRow.left
                     anchors.right: devRow.right
                     anchors.verticalCenter: devRow.verticalCenter
-                    anchors.margins: Theme.dp(10)
-                    spacing: Theme.dp(10)
+                    anchors.margins: Theme.dp10
+                    spacing: Theme.dp10
 
                     Item {
                         Layout.alignment: Qt.AlignVCenter
-                        Layout.preferredWidth: Theme.dp(32)
-                        Layout.preferredHeight: Theme.dp(32)
+                        Layout.preferredWidth: Theme.dp32
+                        Layout.preferredHeight: Theme.dp32
 
                         ZIcon {
                             anchors.centerIn: parent
@@ -416,11 +416,11 @@ ColumnLayout {
 
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: Theme.dp(2)
+                        spacing: Theme.dp2
 
                         RowLayout {
                             Layout.fillWidth: true
-                            spacing: Theme.dp(6)
+                            spacing: Theme.dp6
 
                             ZText {
                                 Layout.fillWidth: true

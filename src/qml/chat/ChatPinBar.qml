@@ -11,7 +11,7 @@ Rectangle {
     signal detailRequested(string topicId)
     signal menuRequested(var topic, Item anchor)
     visible: ZaloClient.pins.pins.length > 0
-    height: Theme.dp(56)
+    height: Theme.dp56
     color: ThemeManager.pinBarColor
     onVisibleChanged: if (!pinBar.visible) pinBar.expanded = false
     PinTopicView {

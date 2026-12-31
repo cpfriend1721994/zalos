@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import Zalos
 
 ColumnLayout {
-    spacing: Theme.dp(12)
+    spacing: Theme.dp12
 
     component MetaRow: RowLayout {
         id: metaRow
@@ -28,11 +28,11 @@ ColumnLayout {
     }
 
     SettingsGroupCard {
-        padding: Theme.dp(16)
+        padding: Theme.dp16
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Theme.dp(14)
+            spacing: Theme.dp14
 
             Image {
                 Layout.preferredWidth: 48
@@ -44,7 +44,7 @@ ColumnLayout {
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: Theme.dp(3)
+                spacing: Theme.dp3
 
                 ZTitle {
                     text: "Zalos v" + ZaloClient.appVersion
@@ -59,10 +59,10 @@ ColumnLayout {
     }
 
     SettingsGroupCard {
-        leftPadding: Theme.dp(16)
-        rightPadding: Theme.dp(16)
-        verticalPadding: Theme.dp(14)
-        spacing: Theme.dp(10)
+        leftPadding: Theme.dp16
+        rightPadding: Theme.dp16
+        verticalPadding: Theme.dp14
+        spacing: Theme.dp10
 
         MetaRow {
             label: I18n.t("Tăng tốc phần cứng (GPU)", "Hardware acceleration (GPU)")
@@ -114,11 +114,11 @@ ColumnLayout {
                  || ZaloClient.updates.updateManagedByStore
                  || (ZaloClient.updates.updateAvailable && (ZaloClient.updates.updateUrl !== "" || ZaloClient.updates.packageKind === "nix"))
         Layout.fillWidth: true
-        spacing: Theme.dp(10)
+        spacing: Theme.dp10
 
         Flow {
             Layout.fillWidth: true
-            spacing: Theme.dp(10)
+            spacing: Theme.dp10
 
             ZButton {
                 visible: ZaloClient.updates.canInAppUpdate && !ZaloClient.updates.updateInstalledRestartRequired
@@ -198,7 +198,7 @@ ColumnLayout {
 
     Flow {
         Layout.fillWidth: true
-        spacing: Theme.dp(10)
+        spacing: Theme.dp10
 
         ZButton {
             variant: "secondary"

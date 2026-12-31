@@ -14,8 +14,8 @@ Rectangle {
     readonly property int percent: Math.round(Math.max(0, Math.min(1, banner.fraction)) * 100)
 
     visible: banner.phoneActive || banner.transferActive
-    implicitHeight: bannerCol.implicitHeight + Theme.dp(16)
-    radius: Theme.dp(8)
+    implicitHeight: bannerCol.implicitHeight + Theme.dp16
+    radius: Theme.dp8
     color: bannerMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.cardBackgroundColor
 
     Accessible.role: Accessible.Button
@@ -26,17 +26,17 @@ Rectangle {
         anchors.left: banner.left
         anchors.right: banner.right
         anchors.verticalCenter: banner.verticalCenter
-        anchors.leftMargin: Theme.dp(12)
-        anchors.rightMargin: Theme.dp(12)
-        spacing: Theme.dp(6)
+        anchors.leftMargin: Theme.dp12
+        anchors.rightMargin: Theme.dp12
+        spacing: Theme.dp6
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Theme.dp(8)
+            spacing: Theme.dp8
 
             ZBusyIndicator {
-                Layout.preferredWidth: Theme.dp(16)
-                Layout.preferredHeight: Theme.dp(16)
+                Layout.preferredWidth: Theme.dp16
+                Layout.preferredHeight: Theme.dp16
                 running: banner.visible && UiWindow.showing
             }
 
@@ -69,7 +69,7 @@ Rectangle {
             objectName: "backgroundTaskProgress"
             visible: !banner.waiting
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.dp(4)
+            Layout.preferredHeight: Theme.dp4
             value: Math.max(0.02, banner.fraction)
         }
 

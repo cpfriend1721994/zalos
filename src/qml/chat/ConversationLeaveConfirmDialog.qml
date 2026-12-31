@@ -65,7 +65,7 @@ ZConfirmDialog {
             objectName: "leaveOwnerPickerSection"
             visible: confirmDialog.ownerMustPickSuccessor
             Layout.fillWidth: true
-            spacing: Theme.dp(8)
+            spacing: Theme.dp8
 
             ZSearchField {
                 id: leaveOwnerSearch
@@ -78,8 +78,8 @@ ZConfirmDialog {
 
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(Theme.dp(200), Math.max(Theme.dp(44),
-                    Math.min(leaveOwnerList.contentHeight + Theme.dp(8),
+                Layout.preferredHeight: Math.min(Theme.dp(200), Math.max(Theme.dp44,
+                    Math.min(leaveOwnerList.contentHeight + Theme.dp8,
                              (confirmDialog.Window.window ? confirmDialog.Window.window.height : 800) - Theme.dp(332))))
                 radius: Theme.radiusSmall
                 color: ThemeManager.cardBackgroundColor
@@ -90,10 +90,10 @@ ZConfirmDialog {
                 ListView {
                     id: leaveOwnerList
                     anchors.fill: parent
-                    anchors.margins: Theme.dp(4)
+                    anchors.margins: Theme.dp4
                     clip: true
                     reuseItems: true
-                    spacing: Theme.dp(2)
+                    spacing: Theme.dp2
                     model: confirmDialog.leaveOwnerRoster.shown
                     ZScroll.vertical: ZScrollBar {}
                     delegate: PersonRowItem {
@@ -101,11 +101,11 @@ ZConfirmDialog {
                         required property SocialMemberView modelData
                         readonly property bool picked: confirmDialog.selectedNewOwnerId === modelData.id
                         width: leaveOwnerList.width
-                        height: Theme.dp(40)
+                        height: Theme.dp40
                         radius: Theme.radiusSmall
-                        leftInset: Theme.dp(8)
-                        rightInset: Theme.dp(8)
-                        itemSpacing: Theme.dp(8)
+                        leftInset: Theme.dp8
+                        rightInset: Theme.dp8
+                        itemSpacing: Theme.dp8
                         checkable: true
                         radio: true
                         checked: ownerPickRow.picked

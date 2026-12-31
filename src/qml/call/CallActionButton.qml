@@ -6,7 +6,7 @@ ZIconButton {
     id: button
     property bool activeDanger: false
     property bool activeAccent: false
-    property int diameter: Theme.dp(32)
+    property int diameter: Theme.dp32
     width: button.diameter
     height: button.diameter
     opacity: button.enabled ? 1.0 : 0.4

@@ -19,7 +19,7 @@ ZPopupMenu {
         ColumnLayout {
             id: rowColumn
             width: rowFlick.contentItem.width
-            spacing: Theme.dp(2)
+            spacing: Theme.dp2
         }
     }
 }

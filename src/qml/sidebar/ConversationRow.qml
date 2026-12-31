@@ -77,7 +77,7 @@ ConversationRowItem {
         ZIcon {
             anchors.horizontalCenter: swipeAction.horizontalCenter
             anchors.top: swipeAction.top
-            anchors.topMargin: Theme.dp(10)
+            anchors.topMargin: Theme.dp10
             name: swipeAction.iconName
             size: 20
             color: "#FFFFFF"
@@ -86,9 +86,9 @@ ConversationRowItem {
             anchors.left: swipeAction.left
             anchors.right: swipeAction.right
             anchors.bottom: swipeAction.bottom
-            anchors.bottomMargin: Theme.dp(8)
-            anchors.leftMargin: Theme.dp(4)
-            anchors.rightMargin: Theme.dp(4)
+            anchors.bottomMargin: Theme.dp8
+            anchors.leftMargin: Theme.dp4
+            anchors.rightMargin: Theme.dp4
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
             text: swipeAction.label
@@ -105,8 +105,8 @@ ConversationRowItem {
         anchors.right: conversationRow.right
         anchors.top: conversationRow.top
         anchors.bottom: conversationRow.bottom
-        anchors.topMargin: Theme.dp(4)
-        anchors.bottomMargin: Theme.dp(4)
+        anchors.topMargin: Theme.dp4
+        anchors.bottomMargin: Theme.dp4
         active: conversationRow.swipeX < 0
         visible: active
         sourceComponent: Row {
@@ -115,7 +115,7 @@ ConversationRowItem {
             SwipeAction {
                 objectName: "swipePinAction"
                 width: conversationRow.swipeActionWidth
-                height: conversationRow.height - Theme.dp(8)
+                height: conversationRow.height - Theme.dp8
                 color: Theme.zaloBlue
                 iconName: "pin"
                 label: conversationRow.isPinned ? I18n.t("Bỏ ghim", "Unpin") : I18n.t("Ghim", "Pin")
@@ -129,7 +129,7 @@ ConversationRowItem {
                 id: swipeMuteAction
                 objectName: "swipeMuteAction"
                 width: conversationRow.swipeActionWidth
-                height: conversationRow.height - Theme.dp(8)
+                height: conversationRow.height - Theme.dp8
                 color: Theme.badgeRed
                 iconName: conversationRow.isMuted ? "bell" : "bell_off"
                 label: conversationRow.isMuted ? I18n.t("Bật thông báo", "Unmute") : I18n.t("Tắt thông báo", "Mute")
@@ -148,7 +148,7 @@ ConversationRowItem {
                 objectName: "swipeArchiveAction"
                 visible: ZaloClient.serverSettings.splitPriorityInbox
                 width: conversationRow.swipeActionWidth
-                height: conversationRow.height - Theme.dp(8)
+                height: conversationRow.height - Theme.dp8
                 color: ThemeManager.secondaryTextColor
                 iconName: "archive"
                 label: conversationRow.isArchived

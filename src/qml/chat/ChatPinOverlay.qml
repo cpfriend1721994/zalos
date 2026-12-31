@@ -22,7 +22,7 @@ Rectangle {
         anchors.top: overlay.top
         anchors.left: overlay.left
         anchors.right: overlay.right
-        height: Math.min(Theme.dp(56) + pinPanelList.contentHeight + 8, overlay.height * 0.7)
+        height: Math.min(Theme.dp56 + pinPanelList.contentHeight + 8, overlay.height * 0.7)
         color: ThemeManager.pinBarColor
         MouseArea { anchors.fill: parent }
         ColumnLayout {
@@ -31,9 +31,9 @@ Rectangle {
             spacing: 0
             RowLayout {
                 Layout.fillWidth: true
-                Layout.preferredHeight: Theme.dp(56)
-                Layout.leftMargin: Theme.dp(16)
-                Layout.rightMargin: 10 + Theme.dp(28) + 6
+                Layout.preferredHeight: Theme.dp56
+                Layout.leftMargin: Theme.dp16
+                Layout.rightMargin: 10 + Theme.dp28 + 6
                 ZText {
                     Layout.fillWidth: true
                     text: I18n.t("Danh sách ghim (%1)", "Pinboard (%1)").arg(ZaloClient.pins.pins.length)
@@ -64,7 +64,7 @@ Rectangle {
                     ListView.onReused: pinPanelRow.reusing = false
                     hoverable: !pinPanelRow.reusing
                     width: pinPanelList.width
-                    height: Theme.dp(56)
+                    height: Theme.dp56
                     topic: pinPanelRow.modelData
                     onActivated: overlay.pinActivated(pinPanelRow.topicId)
                     onMoreClicked: function(anchorItem: Item): void {

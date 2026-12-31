@@ -9,7 +9,7 @@ TabStrip {
     required property int peopleCount
     required property int messageCount
     signal tabSelected(string tab)
-    spacing: Theme.dp(6)
+    spacing: Theme.dp6
 
     component SearchTab: Rectangle {
         id: stab
@@ -19,8 +19,8 @@ TabStrip {
         required property int hits
         objectName: "searchTab_" + stab.tabKey
         anchors.verticalCenter: tabs.row.verticalCenter
-        height: Theme.dp(28)
-        width: stabRow.implicitWidth + Theme.dp(18)
+        height: Theme.dp28
+        width: stabRow.implicitWidth + Theme.dp18
         radius: Theme.radiusRound
         color: stab.selected ? Theme.zaloBlueLight : (stabMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
         border.width: stab.selected ? 1 : 0
@@ -29,7 +29,7 @@ TabStrip {
         Row {
             id: stabRow
             anchors.centerIn: parent
-            spacing: Theme.dp(5)
+            spacing: Theme.dp5
 
             ZText {
                 anchors.verticalCenter: stabRow.verticalCenter
@@ -42,8 +42,8 @@ TabStrip {
             Rectangle {
                 visible: stab.hits > 0
                 anchors.verticalCenter: stabRow.verticalCenter
-                width: Math.max(Theme.dp(18), stabHitText.implicitWidth + Theme.dp(8))
-                height: Theme.dp(16)
+                width: Math.max(Theme.dp18, stabHitText.implicitWidth + Theme.dp8)
+                height: Theme.dp16
                 radius: Theme.radiusRound
                 color: stab.selected ? Theme.zaloBlue : ThemeManager.controlFillColor
 

@@ -11,7 +11,7 @@ ZPopupMenu {
     minMenuWidth: Theme.dp(160)
 
     contentItem: ColumnLayout {
-        spacing: Theme.dp(2)
+        spacing: Theme.dp2
         ListModel {
             id: fontSizeModel
             ListElement { vi: "Chữ nhỏ"; en: "Small text"; st: "f_13" }

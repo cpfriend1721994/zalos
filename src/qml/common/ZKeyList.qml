@@ -10,7 +10,7 @@ ListView {
     signal extendRequested(int delta)
 
     property int anchorRow: -1
-    property real pageRowHeight: Theme.dp(56)
+    property real pageRowHeight: Theme.dp56
     property int pageOverlap: 0
 
     activeFocusOnTab: true

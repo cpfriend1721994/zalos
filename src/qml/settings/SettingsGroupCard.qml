@@ -10,7 +10,7 @@ Rectangle {
     property real padding: 0
     property real leftPadding: groupCard.padding
     property real rightPadding: groupCard.padding
-    property real verticalPadding: groupCard.padding > 0 ? groupCard.padding : Theme.dp(4)
+    property real verticalPadding: groupCard.padding > 0 ? groupCard.padding : Theme.dp4
 
     Layout.fillWidth: true
     implicitHeight: groupColumn.implicitHeight + groupCard.verticalPadding * 2

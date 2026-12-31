@@ -28,9 +28,9 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: Theme.dp(12)
-        anchors.rightMargin: Theme.dp(16)
-        spacing: Theme.dp(10)
+        anchors.leftMargin: Theme.dp12
+        anchors.rightMargin: Theme.dp16
+        spacing: Theme.dp10
 
         ZIconButton {
             visible: bar.compactWindow

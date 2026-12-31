@@ -5,13 +5,13 @@ import Zalos
 Item {
     id: control
     property bool running: true
-    implicitWidth: Theme.dp(24)
-    implicitHeight: Theme.dp(24)
+    implicitWidth: Theme.dp24
+    implicitHeight: Theme.dp24
 
     BusyArcItem {
         anchors.fill: control
         color: ThemeManager.accentColor
-        strokeWidth: Theme.dp(2)
+        strokeWidth: Theme.dp2
         RotationAnimator on rotation {
             from: 0
             to: 360

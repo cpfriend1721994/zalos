@@ -9,15 +9,15 @@ Item {
     property string cardName: ""
     property real cardWidth: Theme.dp(480)
     property real cardHeight: body.implicitHeight + modal.contentMargins * 2
-    property real cardRadius: Theme.dp(12)
-    property real edgeMargin: Theme.dp(40)
+    property real cardRadius: Theme.dp12
+    property real edgeMargin: Theme.dp40
     property string title: ""
     property real titleSize: Theme.fontTitle
     property string subtitle: ""
     property string titleBadge: ""
     property string headerIcon: ""
     property string headerBadge: ""
-    property real headerBadgeSize: Theme.dp(36)
+    property real headerBadgeSize: Theme.dp36
     property real headerHeight: -1
     property real headerLeftMargin: 0
     property real headerRightMargin: 0
@@ -26,7 +26,7 @@ Item {
     property color headerDividerColor: ThemeManager.borderColor
     property real contentMargins: 20
     property real contentSpacing: 12
-    property real closeButtonSize: Theme.dp(28)
+    property real closeButtonSize: Theme.dp28
     property real closeLayoutSize: -1
     property int closeIconSize: 16
     property color closeIconColor: ThemeManager.secondaryTextColor
@@ -51,7 +51,7 @@ Item {
         id: card
         objectName: modal.cardName
         anchors.centerIn: modal
-        width: Math.min(modal.width - Theme.dp(32), modal.cardWidth)
+        width: Math.min(modal.width - Theme.dp32, modal.cardWidth)
         height: Math.min(modal.height - modal.edgeMargin, modal.cardHeight)
         radius: modal.cardRadius
 
@@ -70,7 +70,7 @@ Item {
                 Layout.preferredHeight: modal.headerHeight
                 Layout.leftMargin: modal.headerLeftMargin
                 Layout.rightMargin: modal.headerRightMargin
-                spacing: modal.subtitle !== "" ? Theme.dp(10) : 8
+                spacing: modal.subtitle !== "" ? Theme.dp10 : 8
 
                 RowLayout {
                     id: leadingSlot

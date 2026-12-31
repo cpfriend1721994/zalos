@@ -7,8 +7,8 @@ Rectangle {
     id: root
     readonly property bool compactWindow: (Window.window ? Window.window.width : 1000) < Theme.dp(720)
     readonly property bool shortWindow: (Window.window ? Window.window.height : 800) < Theme.dp(600)
-    readonly property real menuMaxWidth: (Window.window ? Window.window.width : 1000) - Theme.dp(16)
-    readonly property int rowHeight: root.shortWindow ? Theme.dp(60) : Theme.dp(72)
+    readonly property real menuMaxWidth: (Window.window ? Window.window.width : 1000) - Theme.dp16
+    readonly property int rowHeight: root.shortWindow ? Theme.dp60 : Theme.dp(72)
     readonly property real unboundedHeight: 1e9
     objectName: "sidebar"
     width: Theme.sidebarWidth
@@ -95,8 +95,8 @@ Rectangle {
         property real leading: 0
         readonly property bool menuShown: root.filterMenuOpen && root.filterMode === filterButton.mode
         y: Math.round((tabBar.height - height) / 2)
-        width: Theme.dp(filterButton.iconSize) + filterButton.leading + Theme.dp(14)
-        height: Theme.dp(26)
+        width: Theme.dp(filterButton.iconSize) + filterButton.leading + Theme.dp14
+        height: Theme.dp26
         radius: height / 2
         iconShift: filterButton.leading / 2
         pressTint: false
@@ -138,7 +138,7 @@ Rectangle {
         SidebarHeader {
             id: sidebarHeader
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.dp(56)
+            Layout.preferredHeight: Theme.dp56
             canFocusConversationList: convList.visible && convList.count > 0
             onQueryChanged: function(text: string, preedit: string, cursorPos: int): void {
                 sidebarSearch.setInput(text, preedit, cursorPos);
@@ -173,10 +173,10 @@ Rectangle {
             active: root.lookupEligible
             visible: active
             Layout.fillWidth: true
-            Layout.leftMargin: Theme.dp(12)
-            Layout.rightMargin: Theme.dp(12)
-            Layout.topMargin: Theme.dp(6)
-            Layout.bottomMargin: Theme.dp(4)
+            Layout.leftMargin: Theme.dp12
+            Layout.rightMargin: Theme.dp12
+            Layout.topMargin: Theme.dp6
+            Layout.bottomMargin: Theme.dp4
             sourceComponent: SidebarLookupCard {
                 objectName: "sidebarQuickLookupCard"
                 query: root.trimmedSearchQuery
@@ -189,10 +189,10 @@ Rectangle {
             active: convSelection.selectionMode
             visible: active
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.dp(44)
-            Layout.leftMargin: Theme.dp(10)
-            Layout.rightMargin: Theme.dp(10)
-            Layout.bottomMargin: Theme.dp(4)
+            Layout.preferredHeight: Theme.dp44
+            Layout.leftMargin: Theme.dp10
+            Layout.rightMargin: Theme.dp10
+            Layout.bottomMargin: Theme.dp4
             sourceComponent: SidebarSelectionBar {
                 selectionMode: convSelection.selectionMode
                 count: convSelection.count
@@ -206,16 +206,16 @@ Rectangle {
             id: tabBar
             visible: !root.searching
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.dp(36)
+            Layout.preferredHeight: Theme.dp36
 
             TabStrip {
                 anchors.left: tabBar.left
-                anchors.leftMargin: Theme.dp(14)
+                anchors.leftMargin: Theme.dp14
                 anchors.right: labelFilterButton.left
-                anchors.rightMargin: Theme.dp(6)
+                anchors.rightMargin: Theme.dp6
                 anchors.top: tabBar.top
-                height: Theme.dp(36)
-                spacing: Theme.dp(8) * 2 + 1
+                height: Theme.dp36
+                spacing: Theme.dp8 * 2 + 1
 
                 ViewCategoryTab {
                     title: ZaloClient.serverSettings.splitPriorityInbox ? I18n.t("Ưu tiên", "Priority") : I18n.t("Tất cả", "All")
@@ -248,7 +248,7 @@ Rectangle {
                 iconSize: 15
                 leading: labelFilterButton.hasCurrent ? labelFilterDot.width + 4 : 0
                 anchors.right: typeFilterButton.left
-                anchors.rightMargin: Theme.dp(4)
+                anchors.rightMargin: Theme.dp4
                 readonly property LabelView currentLabel: {
                     ZaloClient.labelRows.revision;
                     return ZaloClient.labelRows.labelById(ZaloClient.conversationModel.labelFilter);
@@ -269,7 +269,7 @@ Rectangle {
                     id: labelFilterDot
                     visible: labelFilterButton.hasCurrent
                     anchors.left: labelFilterButton.left
-                    anchors.leftMargin: Theme.dp(14) / 2
+                    anchors.leftMargin: Theme.dp14 / 2
                     anchors.verticalCenter: labelFilterButton.verticalCenter
                     name: "dot"
                     size: 7
@@ -284,7 +284,7 @@ Rectangle {
                 iconName: "filter"
                 iconSize: 17
                 anchors.right: tabBar.right
-                anchors.rightMargin: Theme.dp(10)
+                anchors.rightMargin: Theme.dp10
                 readonly property string currentType: ZaloClient.conversationModel.typeFilter
                 readonly property bool hasCurrent: currentType !== "all"
                 color: typeFilterButton.menuShown ? ThemeManager.selectedColor
@@ -311,7 +311,7 @@ Rectangle {
             readonly property bool paused: ZaloClient.connectionPaused && ZaloClient.isLoggedIn && !ZaloClient.isOfflineMode
             readonly property bool live: ZaloClient.isConnected && !connBanner.paused
             Layout.fillWidth: true
-            Layout.preferredHeight: connBanner.visible ? (connBanner.paused ? Theme.dp(40) : Theme.dp(28)) : 0
+            Layout.preferredHeight: connBanner.visible ? (connBanner.paused ? Theme.dp40 : Theme.dp28) : 0
             visible: ZaloClient.isOfflineMode || (ZaloClient.isLoggedIn && (!connBanner.live || ZaloClient.isSyncing))
             color: connBanner.live ? ThemeManager.infoBackgroundColor
                                    : ThemeManager.warningBackgroundColor
@@ -321,8 +321,8 @@ Rectangle {
                 anchors.left: connBanner.left
                 anchors.right: connBanner.right
                 anchors.verticalCenter: connBanner.verticalCenter
-                anchors.leftMargin: Theme.dp(12)
-                anchors.rightMargin: connBanner.paused ? resumeButton.width + Theme.dp(16) : Theme.dp(12)
+                anchors.leftMargin: Theme.dp12
+                anchors.rightMargin: connBanner.paused ? resumeButton.width + Theme.dp16 : Theme.dp12
                 horizontalAlignment: connBanner.paused ? Text.AlignLeft : Text.AlignHCenter
                 wrapMode: connBanner.paused ? Text.WordWrap : Text.NoWrap
                 maximumLineCount: connBanner.paused ? 2 : 1
@@ -343,9 +343,9 @@ Rectangle {
                 objectName: "resumeConnectionButton"
                 visible: connBanner.paused
                 anchors.right: connBanner.right
-                anchors.rightMargin: Theme.dp(8)
+                anchors.rightMargin: Theme.dp8
                 anchors.verticalCenter: connBanner.verticalCenter
-                height: Theme.dp(28)
+                height: Theme.dp28
                 variant: "secondary"
                 text: I18n.t("Kết nối lại", "Reconnect")
                 onClicked: ZaloClient.resumeConnection()
@@ -356,10 +356,10 @@ Rectangle {
             id: backgroundTaskLoader
             Layout.fillWidth: true
             Layout.preferredHeight: backgroundTaskLoader.item ? (backgroundTaskLoader.item as Item).implicitHeight : 0
-            Layout.leftMargin: Theme.dp(10)
-            Layout.rightMargin: Theme.dp(10)
-            Layout.topMargin: active ? Theme.dp(4) : 0
-            Layout.bottomMargin: active ? Theme.dp(4) : 0
+            Layout.leftMargin: Theme.dp10
+            Layout.rightMargin: Theme.dp10
+            Layout.topMargin: active ? Theme.dp4 : 0
+            Layout.bottomMargin: active ? Theme.dp4 : 0
             active: (ZaloClient.mobileSyncState >= 1 && ZaloClient.mobileSyncState <= 3) || ZaloClient.dataTransfer.busy
             visible: active
             sourceComponent: Component {
@@ -396,7 +396,7 @@ Rectangle {
             visible: active
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.maximumHeight: convList.count > 0 ? Math.min(hiddenHitListLoader.item ? (hiddenHitListLoader.item as ListView).contentHeight : 0, Theme.dp(64) * 4) : root.unboundedHeight
+            Layout.maximumHeight: convList.count > 0 ? Math.min(hiddenHitListLoader.item ? (hiddenHitListLoader.item as ListView).contentHeight : 0, Theme.dp64 * 4) : root.unboundedHeight
             sourceComponent: ListView {
                 id: hiddenHitList
                 objectName: "hiddenHitList"
@@ -408,7 +408,7 @@ Rectangle {
                 delegate: SidebarSearchHitDelegate {
                     id: hiddenRow
                     width: hiddenHitList.width
-                    height: Theme.dp(64)
+                    height: Theme.dp64
                     avatarSize: 40
                     onClicked: ZaloClient.openHiddenConversation(hiddenRow.convId, "")
                     onContextRequested: function(x: real, y: real): void {
@@ -584,8 +584,8 @@ Rectangle {
 
                 ColumnLayout {
                     anchors.centerIn: parent
-                    width: Math.min(conversationEmptyArea.width - Theme.dp(32), Theme.dp(270))
-                    spacing: Theme.dp(10)
+                    width: Math.min(conversationEmptyArea.width - Theme.dp32, Theme.dp(270))
+                    spacing: Theme.dp10
                     visible: !ZaloClient.isSyncing
 
                     ZEmptyState {
@@ -641,7 +641,7 @@ Rectangle {
             filterMode: root.filterMode
             triggerHovered: typeFilterButton.hovered || labelFilterButton.hovered
             maxWidth: root.menuMaxWidth
-            heightLimit: Math.max(Theme.dp(120), root.height - Theme.dp(32))
+            heightLimit: Math.max(Theme.dp(120), root.height - Theme.dp32)
             Connections {
                 target: root
                 function onWidthChanged(): void { if (typeFilterMenu.opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton); }

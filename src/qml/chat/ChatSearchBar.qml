@@ -76,9 +76,9 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: Theme.dp(16)
-        anchors.rightMargin: Theme.dp(16)
-        spacing: Theme.dp(10)
+        anchors.leftMargin: Theme.dp16
+        anchors.rightMargin: Theme.dp16
+        spacing: Theme.dp10
 
         ZIcon { name: "search"; size: 16; color: Theme.zaloBlue }
 
@@ -144,8 +144,8 @@ Rectangle {
                 required property string vi
                 required property string en
                 visible: bar.hits.length > 1
-                width: Theme.dp(24)
-                height: Theme.dp(24)
+                width: Theme.dp24
+                height: Theme.dp24
                 iconName: searchStepBtn.icon
                 iconSize: 14
                 iconColor: ThemeManager.secondaryTextColor
@@ -157,8 +157,8 @@ Rectangle {
         ZIconButton {
             objectName: "searchResultsButton"
             visible: bar.hits.length > 0
-            width: Theme.dp(24)
-            height: Theme.dp(24)
+            width: Theme.dp24
+            height: Theme.dp24
             radius: width / 2
             iconName: searchResultsPopup.visible ? "eye_off" : "eye"
             iconSize: 16
@@ -173,8 +173,8 @@ Rectangle {
         }
 
         ZIconButton {
-            width: Theme.dp(24)
-            height: Theme.dp(24)
+            width: Theme.dp24
+            height: Theme.dp24
             iconName: "close"
             iconSize: 14
             iconColor: ThemeManager.secondaryTextColor
@@ -186,15 +186,15 @@ Rectangle {
     ZPopup {
         id: searchResultsPopup
         objectName: "searchResultsPopup"
-        x: Theme.dp(8)
-        y: bar.height + Theme.dp(4)
-        width: bar.width - Theme.dp(16)
+        x: Theme.dp8
+        y: bar.height + Theme.dp4
+        width: bar.width - Theme.dp16
         height: Math.min(resultsHeader.implicitHeight + searchResultsList.contentHeight + 24,
                          Math.max(160, bar.availableHeight * 0.55))
         padding: 1
         closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutsideParent
         background: ZSurface {
-            radius: Theme.dp(8)
+            radius: Theme.dp8
             color: ThemeManager.elevatedSurfaceColor
             border.color: ThemeManager.popupBorderColor
         }
@@ -234,7 +234,7 @@ Rectangle {
                     required property real ts
                     readonly property bool current: bar.hits.length - 1 - bar.cursor === resultRow.index
                     width: searchResultsList.width
-                    height: Theme.dp(60)
+                    height: Theme.dp60
                     bottomLeftRadius: resultRow.index === searchResultsList.count - 1 ? Theme.dp(7) : 0
                     bottomRightRadius: resultRow.index === searchResultsList.count - 1 ? Theme.dp(7) : 0
                     color: resultRow.current ? ThemeManager.selectedColor

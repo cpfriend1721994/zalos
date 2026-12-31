@@ -7,8 +7,8 @@ FocusScope {
     property bool placeholderOnFocus: true
     property string placeholderText: ""
     property color placeholderTextColor: ThemeManager.placeholderColor
-    property real leftPadding: Theme.dp(10)
-    property real rightPadding: Theme.dp(10)
+    property real leftPadding: Theme.dp10
+    property real rightPadding: Theme.dp10
     property real topPadding: 0
     property real bottomPadding: 0
     property real padding: 0
@@ -48,7 +48,7 @@ FocusScope {
         bg.z = -1;
     }
 
-    implicitHeight: Theme.dp(36)
+    implicitHeight: Theme.dp36
     implicitWidth: Theme.dp(180)
     Component.onCompleted: control.attachBackground()
     onBackgroundChanged: control.attachBackground()

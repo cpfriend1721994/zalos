@@ -21,10 +21,10 @@ Rectangle {
     RowLayout {
         id: noticeRow
         anchors.fill: noticeBar
-        anchors.leftMargin: noticeBar.compact ? Theme.dp(16) : 16
-        anchors.rightMargin: noticeBar.compact ? Theme.dp(12) : 16
+        anchors.leftMargin: noticeBar.compact ? Theme.dp16 : 16
+        anchors.rightMargin: noticeBar.compact ? Theme.dp12 : 16
         anchors.bottomMargin: noticeBar.bottomInset
-        spacing: noticeBar.compact ? Theme.dp(8) : 12
+        spacing: noticeBar.compact ? Theme.dp8 : 12
         ZIcon { name: noticeBar.iconName; size: 16; color: noticeBar.iconColor }
         ZText {
             Layout.fillWidth: true

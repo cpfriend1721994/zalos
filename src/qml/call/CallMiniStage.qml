@@ -70,12 +70,12 @@ Item {
         anchors.left: miniStage.left
         anchors.right: miniStage.right
         anchors.bottom: miniStage.bottom
-        height: Theme.dp(44)
+        height: Theme.dp44
         color: Theme.clearColor
 
         Row {
             anchors.centerIn: parent
-            spacing: Theme.dp(8)
+            spacing: Theme.dp8
             baselineOffset: 0
 
             CallCameraButton { callActive: miniStage.callActive }

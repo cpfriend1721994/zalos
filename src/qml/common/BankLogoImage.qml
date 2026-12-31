@@ -5,7 +5,7 @@ import Zalos
 Item {
     id: root
     property int bin: 0
-    property int logoHeight: Theme.dp(20)
+    property int logoHeight: Theme.dp20
     readonly property string logoUrl: (ZaloClient.bankDirectory.logoRevision,
                                        root.bin > 0 ? ZaloClient.bankDirectory.logoSource(root.bin) : "")
 
@@ -15,14 +15,14 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: Theme.dp(4)
+        radius: Theme.dp4
         color: Theme.logoPlate
     }
 
     Image {
         id: picture
         anchors.fill: parent
-        anchors.margins: Theme.dp(2)
+        anchors.margins: Theme.dp2
         source: root.logoUrl
         fillMode: Image.PreserveAspectFit
         asynchronous: true

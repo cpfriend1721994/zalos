@@ -29,7 +29,7 @@ Item {
             delegate: SidebarSearchHitDelegate {
                 id: personRow
                 width: peopleHitList.width
-                height: Theme.dp(56)
+                height: Theme.dp56
                 onClicked: {
                     ZaloClient.openSearchResult(personRow.convId, personRow.convName, personRow.avatar, personRow.isGroup);
                     results.searchClearRequested();
@@ -60,7 +60,7 @@ Item {
                 required property string senderName
                 required property real ts
                 width: messageHitList.width
-                height: Theme.dp(60)
+                height: Theme.dp60
                 detail: (hitRow.senderName !== "" ? hitRow.senderName + ": " : "") + hitRow.text
                 note: TextUtils.formatLocalTime(hitRow.ts, "dd/MM/yy")
                 onClicked: ZaloClient.openMessageFromSearch(hitRow.convId, hitRow.msgId)

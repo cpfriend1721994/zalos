@@ -9,7 +9,7 @@ Item {
     required property bool minimized
     required property string phase
     visible: !groupVideoGrid.minimized && groupVideoGrid.phase !== "ended" && ZaloClient.calls.groupTiles.count > 0
-    readonly property real spacing: Theme.dp(8)
+    readonly property real spacing: Theme.dp8
     readonly property int columns: Math.max(1, Math.ceil(Math.sqrt(ZaloClient.calls.groupTiles.count)))
     readonly property int rowsCount: Math.max(1, Math.ceil(ZaloClient.calls.groupTiles.count / groupVideoGrid.columns))
     readonly property int focusSid: ZaloClient.calls.groupTiles.focusSid
@@ -83,7 +83,7 @@ Item {
             Rectangle {
                 id: memberFill
                 anchors.fill: memberTile
-                radius: Theme.dp(8)
+                radius: Theme.dp8
                 color: "#3C4043"
                 visible: !memberTile.hasVideo
 
@@ -103,9 +103,9 @@ Item {
 
             Rectangle {
                 anchors.fill: memberTile
-                radius: Theme.dp(8)
+                radius: Theme.dp8
                 color: "#00000000"
-                border.width: memberTile.isPinned || memberTile.speaking ? Theme.dp(2) : 0
+                border.width: memberTile.isPinned || memberTile.speaking ? Theme.dp2 : 0
                 border.color: memberTile.speaking ? Theme.onlineGreen : Theme.zaloBlue
             }
 
@@ -128,15 +128,15 @@ Item {
                 id: badgeBox
                 anchors.left: memberTile.left
                 anchors.bottom: memberTile.bottom
-                anchors.margins: Theme.dp(8)
-                width: badgeRow.implicitWidth + Theme.dp(14)
-                height: badgeRow.implicitHeight + Theme.dp(6)
+                anchors.margins: Theme.dp8
+                width: badgeRow.implicitWidth + Theme.dp14
+                height: badgeRow.implicitHeight + Theme.dp6
                 radius: badgeBox.height / 2
                 color: "#99000000"
                 Row {
                     id: badgeRow
                     anchors.centerIn: badgeBox
-                    spacing: Theme.dp(6)
+                    spacing: Theme.dp6
                     ZIcon {
                         visible: memberTile.shared
                         name: "screen_share"

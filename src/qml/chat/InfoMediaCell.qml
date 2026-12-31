@@ -21,7 +21,7 @@ Rectangle {
     Image {
         id: thumbImage
         anchors.fill: cell
-        source: cell.thumb !== "" ? MediaSource.toSource(cell.thumb) : ""
+        source: cell.thumb !== "" ? TextUtils.mediaSourceUrl(cell.thumb) : ""
         asynchronous: true
         fillMode: Image.PreserveAspectCrop
         sourceSize.width: cell.decodeWidth

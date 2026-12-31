@@ -11,13 +11,13 @@ Rectangle {
     MouseArea { anchors.fill: dictationBar }
     RowLayout {
         anchors.fill: dictationBar
-        anchors.leftMargin: Theme.dp(16)
-        anchors.rightMargin: Theme.dp(16)
-        spacing: Theme.dp(12)
+        anchors.leftMargin: Theme.dp16
+        anchors.rightMargin: Theme.dp16
+        spacing: Theme.dp12
         ZBusyIndicator {
             visible: !dictationBar.failed
-            Layout.preferredWidth: Theme.dp(20)
-            Layout.preferredHeight: Theme.dp(20)
+            Layout.preferredWidth: Theme.dp20
+            Layout.preferredHeight: Theme.dp20
         }
         ZText {
             Layout.fillWidth: true

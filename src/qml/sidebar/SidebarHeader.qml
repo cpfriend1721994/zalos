@@ -13,7 +13,7 @@ Rectangle {
     signal focusConversationListRequested()
     signal notificationsRequested()
 
-    implicitHeight: Theme.dp(56)
+    implicitHeight: Theme.dp56
     color: ThemeManager.hoverClearColor
 
     function clearSearch(): void {
@@ -26,9 +26,9 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: Theme.dp(16)
-        anchors.rightMargin: Theme.dp(12)
-        spacing: Theme.dp(4)
+        anchors.leftMargin: Theme.dp16
+        anchors.rightMargin: Theme.dp12
+        spacing: Theme.dp4
 
         PanelSearchField {
             id: searchInput
@@ -36,13 +36,13 @@ Rectangle {
             boxObjectName: "sidebarSearchBox"
             focusOnBoxPress: true
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.dp(36)
+            Layout.preferredHeight: Theme.dp36
             debounceInterval: 0
             clearable: true
             clearObjectName: "sidebarSearchClear"
-            clearSize: Theme.dp(20)
-            clearInset: Theme.dp(10)
-            clearGap: Theme.dp(6)
+            clearSize: Theme.dp20
+            clearInset: Theme.dp10
+            clearGap: Theme.dp6
             clearIconColor: ThemeManager.secondaryTextColor
             refocusOnClear: false
             resetInputMethodOnClear: true
@@ -102,10 +102,10 @@ Rectangle {
                 visible: ZaloClient.notificationCenter.unseenCount > 0
                 anchors.top: notificationsButton.top
                 anchors.right: notificationsButton.right
-                anchors.topMargin: Theme.dp(4)
-                anchors.rightMargin: Theme.dp(4)
-                width: Theme.dp(8)
-                height: Theme.dp(8)
+                anchors.topMargin: Theme.dp4
+                anchors.rightMargin: Theme.dp4
+                width: Theme.dp8
+                height: Theme.dp8
                 radius: width / 2
                 color: Theme.badgeRed
             }
@@ -135,7 +135,7 @@ Rectangle {
                 ZHoverMenu {
                     id: friendMenu
                     triggerHovered: addFriendButton.hovered
-                    y: addFriendButton.height + Theme.dp(4)
+                    y: addFriendButton.height + Theme.dp4
                     x: addFriendButton.width - width
                     ZActionRows { owner: friendMenu; actions: ShellMenuModel { menu: ShellMenuModel.AddFriend } }
                 }

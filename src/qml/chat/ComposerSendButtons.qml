@@ -8,8 +8,8 @@ Item {
     property bool hasDraft: false
     signal sendRequested()
 
-    implicitWidth: Theme.dp(30)
-    implicitHeight: Theme.dp(30)
+    implicitWidth: Theme.dp30
+    implicitHeight: Theme.dp30
 
     Rectangle {
         id: likeButton

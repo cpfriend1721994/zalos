@@ -9,8 +9,8 @@ ZModal {
     cardHeight: Theme.dp(600)
     title: I18n.t("Quản lý thẻ phân loại", "Manage labels")
     headerIcon: "edit"
-    contentMargins: Theme.dp(20)
-    closeButtonSize: Theme.dp(26)
+    contentMargins: Theme.dp20
+    closeButtonSize: Theme.dp26
     closeIconSize: 15
     closeIconColor: ThemeManager.iconColor
     onCloseRequested: ZaloClient.labels.manageOpen = false
@@ -44,8 +44,8 @@ ZModal {
             Rectangle {
                 id: swatch
                 required property string modelData
-                width: Theme.dp(22)
-                height: Theme.dp(22)
+                width: Theme.dp22
+                height: Theme.dp22
                 radius: width / 2
                 color: modelData
                 border.color: swatches.selected === modelData ? ThemeManager.textColor : "transparent"
@@ -72,8 +72,8 @@ ZModal {
         property string tip: ""
         property bool danger: false
         signal triggered()
-        width: Theme.dp(26)
-        height: Theme.dp(26)
+        width: Theme.dp26
+        height: Theme.dp26
         iconName: action.icon
         iconSize: 15
         iconColor: action.danger ? Theme.badgeRed : ThemeManager.iconColor
@@ -116,7 +116,7 @@ ZModal {
             required property int index
             readonly property bool editing: root.editingId === labelRow.modelData.id
             width: list.width
-            height: editing ? editLoader.implicitHeight + Theme.dp(16) : Theme.dp(44)
+            height: editing ? editLoader.implicitHeight + Theme.dp16 : Theme.dp44
             radius: Theme.radiusMedium
             color: rowHover.hovered || editing ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
             HoverHandler { id: rowHover }
@@ -124,10 +124,10 @@ ZModal {
             RowLayout {
                 visible: !labelRow.editing
                 anchors.fill: parent
-                anchors.leftMargin: Theme.dp(10)
-                anchors.rightMargin: Theme.dp(6)
-                spacing: Theme.dp(10)
-                Rectangle { Layout.preferredWidth: Theme.dp(14); Layout.preferredHeight: Theme.dp(14); radius: width / 2; color: labelRow.modelData.color }
+                anchors.leftMargin: Theme.dp10
+                anchors.rightMargin: Theme.dp6
+                spacing: Theme.dp10
+                Rectangle { Layout.preferredWidth: Theme.dp14; Layout.preferredHeight: Theme.dp14; radius: width / 2; color: labelRow.modelData.color }
                 ZText {
                     Layout.fillWidth: true
                     text: labelRow.modelData.text

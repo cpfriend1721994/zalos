@@ -14,10 +14,10 @@ ZModal {
               : I18n.t("Hồ sơ kinh doanh, danh mục sản phẩm và tin nhắn tự động",
                        "Business profile, product catalog and auto reply")
     headerBadge: "biz_tools"
-    headerBadgeSize: Theme.dp(32)
+    headerBadgeSize: Theme.dp32
     headerHeight: Theme.dp(54)
-    headerLeftMargin: Theme.dp(16)
-    headerRightMargin: Theme.dp(12)
+    headerLeftMargin: Theme.dp16
+    headerRightMargin: Theme.dp12
     contentMargins: 0
     contentSpacing: 0
     onCloseRequested: ZaloClient.ui.closeBusinessTools()
@@ -126,8 +126,8 @@ ZModal {
                         readonly property bool selected: ZaloClient.business.tab === tabBtn.tabKey
 
                         anchors.verticalCenter: tabRowStrip.verticalCenter
-                        height: Theme.dp(30)
-                        width: tabInner.implicitWidth + Theme.dp(20)
+                        height: Theme.dp30
+                        width: tabInner.implicitWidth + Theme.dp20
                         radius: height / 2
                         onSelectedChanged: if (tabBtn.selected) tabFlick.revealItem(tabBtn)
                         color: tabBtn.selected

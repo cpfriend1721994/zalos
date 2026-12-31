@@ -5,7 +5,7 @@ import Zalos
 
 ColumnLayout {
     id: privacyTab
-    spacing: Theme.dp(8)
+    spacing: Theme.dp8
     readonly property string hideShortcut: ZaloClient.shortcuts.primaryText("privacy.antiPeeking") || "Ctrl+Shift+H"
 
     SettingsSectionTitle { text: I18n.t("Trên máy này", "On this computer") }
@@ -24,7 +24,7 @@ ColumnLayout {
     }
 
     SettingsSectionTitle {
-        Layout.topMargin: Theme.dp(12)
+        Layout.topMargin: Theme.dp12
         text: I18n.t("Trên mọi thiết bị", "On all devices")
     }
 

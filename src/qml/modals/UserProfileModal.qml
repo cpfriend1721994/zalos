@@ -98,8 +98,8 @@ Item {
     }
 
     component ProfileIconButton: ZIconButton {
-        Layout.preferredWidth: Theme.dp(36)
-        Layout.preferredHeight: Theme.dp(36)
+        Layout.preferredWidth: Theme.dp36
+        Layout.preferredHeight: Theme.dp36
         radius: Theme.radiusSmall
         color: ThemeManager.controlFillColor
         hoverColor: ThemeManager.controlFillHoverColor
@@ -115,11 +115,11 @@ Item {
     Component {
         id: selfActions
         RowLayout {
-            spacing: Theme.dp(6)
+            spacing: Theme.dp6
 
             ZButton {
                 Layout.fillWidth: true
-                Layout.preferredHeight: Theme.dp(36)
+                Layout.preferredHeight: Theme.dp36
                 variant: "primary"
                 iconName: root.isEditing ? "check" : "edit"
                 text: root.profileSaving ? I18n.t("Đang lưu...", "Saving...")
@@ -178,7 +178,7 @@ Item {
     Component {
         id: otherActions
         RowLayout {
-            spacing: Theme.dp(6)
+            spacing: Theme.dp6
 
             ZButton {
                 objectName: "profileAddFriend"
@@ -186,7 +186,7 @@ Item {
                          && !ZaloClient.profile.isFriend && !ZaloClient.profile.isOfficial
                          && ZaloClient.profile.userId !== ZaloClient.myCloudId
                 Layout.fillWidth: true
-                Layout.preferredHeight: Theme.dp(36)
+                Layout.preferredHeight: Theme.dp36
                 variant: ZaloClient.profile.friendRequestState === 1 ? "tonal" : "primary"
                 iconName: ZaloClient.profile.friendRequestState === 0 ? "user_add" : "user_check"
                 enabled: !root.friendRequestPending
@@ -212,7 +212,7 @@ Item {
             ZButton {
                 objectName: "profileChatButton"
                 Layout.fillWidth: true
-                Layout.preferredHeight: Theme.dp(36)
+                Layout.preferredHeight: Theme.dp36
                 variant: "primary"
                 iconName: "chat"
                 text: I18n.t("Nhắn tin", "Chat")
@@ -271,8 +271,8 @@ Item {
     ZSurface {
         id: card
         anchors.centerIn: parent
-        width: Math.max(0, Math.min(root.width - Theme.dp(32), Math.max(Theme.dp(396), footerLoader.implicitWidth + 48)))
-        height: Math.max(0, Math.min(root.height - Theme.dp(40),
+        width: Math.max(0, Math.min(root.width - Theme.dp32, Math.max(Theme.dp(396), footerLoader.implicitWidth + 48)))
+        height: Math.max(0, Math.min(root.height - Theme.dp40,
                 avatarBorder.y + avatarBorder.height + bodyScroll.anchors.topMargin + bodyColumn.implicitHeight + bodyScroll.anchors.bottomMargin))
         Behavior on height { NumberAnimation { duration: 200; easing.type: Easing.OutQuad } }
         radius: Theme.radiusLarge
@@ -290,7 +290,7 @@ Item {
             anchors.rightMargin: card.border.width
             readonly property real innerRadius: Math.max(0, card.radius - card.border.width)
             property real actionsBottom: 0
-            height: Math.max(coverArea.height, coverBackdrop.actionsBottom + Theme.dp(20))
+            height: Math.max(coverArea.height, coverBackdrop.actionsBottom + Theme.dp20)
             clip: true
 
             function refreshActionsBottom(): void {
@@ -363,9 +363,9 @@ Item {
                 id: coverCloseButton
                 anchors.top: coverArea.top
                 anchors.right: coverArea.right
-                anchors.margins: Theme.dp(10)
-                width: Theme.dp(30)
-                height: Theme.dp(30)
+                anchors.margins: Theme.dp10
+                width: Theme.dp30
+                height: Theme.dp30
                 iconName: "close"
                 iconSize: 14
                 color: coverCloseButton.hovered ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
@@ -379,9 +379,9 @@ Item {
         Rectangle {
             id: avatarBorder
             anchors.left: card.left
-            anchors.leftMargin: Theme.dp(20)
+            anchors.leftMargin: Theme.dp20
             anchors.top: coverArea.bottom
-            anchors.topMargin: -Theme.dp(38)
+            anchors.topMargin: -Theme.dp38
             width: Theme.dp(76)
             height: Theme.dp(76)
             radius: width / 2
@@ -424,8 +424,8 @@ Item {
                 visible: ZaloClient.profile.isSelf && root.isEditing
                 anchors.right: avatarBorder.right
                 anchors.bottom: avatarBorder.bottom
-                width: Theme.dp(28)
-                height: Theme.dp(28)
+                width: Theme.dp28
+                height: Theme.dp28
                 iconName: "photo_camera"
                 iconSize: 15
                 color: avatarEditButton.hovered ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
@@ -607,7 +607,7 @@ Item {
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    Layout.topMargin: Theme.dp(20)
+                    Layout.topMargin: Theme.dp20
                     spacing: 12
 
                     UserProfileInfoRows {
@@ -615,7 +615,7 @@ Item {
                         editing: root.isEditing
                     }
 
-                    Item { Layout.preferredHeight: Theme.dp(8) }
+                    Item { Layout.preferredHeight: Theme.dp8 }
 
                     UserProfileAvatarHistory {
                         editing: root.isEditing
@@ -637,7 +637,7 @@ Item {
                                 spacing: 8
                                 UserProfileMutualGroups {}
                                 ZDivider {
-                                    Layout.topMargin: Theme.dp(4)
+                                    Layout.topMargin: Theme.dp4
                                     color: ThemeManager.dividerColor
                                 }
                             }
@@ -667,8 +667,8 @@ Item {
             parent: root
             anchors.centerIn: parent
             width: Math.min(root.width - 32, Theme.dp(360))
-            padding: Theme.dp(20)
-            contentSpacing: Theme.dp(12)
+            padding: Theme.dp20
+            contentSpacing: Theme.dp12
             title: I18n.t("Mã QR của tôi", "My QR code")
             titlePixelSize: Theme.fontSubtitle
             onOpened: ZaloClient.profile.loadMyQr()
@@ -697,7 +697,7 @@ Item {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Theme.dp(8)
+                spacing: Theme.dp8
 
                 ZButton {
                     objectName: "shareMyQrButton"

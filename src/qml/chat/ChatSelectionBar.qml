@@ -16,9 +16,9 @@ Rectangle {
     Rectangle { anchors.left: selectionBar.left; anchors.right: selectionBar.right; anchors.top: selectionBar.top; height: 1; color: ThemeManager.dividerColor }
     RowLayout {
         anchors.fill: selectionBar
-        anchors.leftMargin: Theme.dp(12)
-        anchors.rightMargin: Theme.dp(12)
-        spacing: Theme.dp(8)
+        anchors.leftMargin: Theme.dp12
+        anchors.rightMargin: Theme.dp12
+        spacing: Theme.dp8
         ZIconButton {
             iconName: "close"
             iconSize: 16

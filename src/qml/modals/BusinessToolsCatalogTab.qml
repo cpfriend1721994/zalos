@@ -85,7 +85,7 @@ Item {
         Flickable {
             visible: ZaloClient.business.catalogCount > 0
             Layout.fillWidth: true
-            Layout.preferredHeight: catStrip.implicitHeight + Theme.dp(4)
+            Layout.preferredHeight: catStrip.implicitHeight + Theme.dp4
             contentWidth: catStrip.implicitWidth
             contentHeight: height
             clip: true
@@ -94,8 +94,8 @@ Item {
 
             Row {
                 id: catStrip
-                y: Theme.dp(2)
-                spacing: Theme.dp(6)
+                y: Theme.dp2
+                spacing: Theme.dp6
                 Repeater {
                     model: ZaloClient.business.catalogs
                     Rectangle {
@@ -103,15 +103,15 @@ Item {
                         required property BusinessCatalogView modelData
                         readonly property bool active: catChip.modelData.catalogId === ZaloClient.business.selectedCatalogId
                         readonly property bool shareable: catChip.modelData.path !== ""
-                        height: Math.max(Theme.dp(28), catChipRow.implicitHeight + Theme.dp(10))
-                        width: catChipRow.implicitWidth + Theme.dp(20)
+                        height: Math.max(Theme.dp28, catChipRow.implicitHeight + Theme.dp10)
+                        width: catChipRow.implicitWidth + Theme.dp20
                         radius: height / 2
                         color: active ? ThemeManager.accentTonalColor : ThemeManager.cardBackgroundColor
                         border.color: active ? Theme.zaloBlue : ThemeManager.borderColor
                         RowLayout {
                             id: catChipRow
                             anchors.centerIn: catChip
-                            spacing: Theme.dp(6)
+                            spacing: Theme.dp6
                             ZText {
                                 text: catChip.modelData.name
                                 font.pixelSize: Theme.fontSmall
@@ -121,8 +121,8 @@ Item {
                             Rectangle {
                                 id: catShareButton
                                 visible: catChip.shareable
-                                width: Theme.dp(14)
-                                height: Theme.dp(14)
+                                width: Theme.dp14
+                                height: Theme.dp14
                                 radius: catShareButton.width / 2
                                 color: catShareMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                                 ZIcon {
@@ -147,8 +147,8 @@ Item {
                             }
                             Rectangle {
                                 visible: !catChip.modelData.isDefault
-                                width: Theme.dp(14)
-                                height: Theme.dp(14)
+                                width: Theme.dp14
+                                height: Theme.dp14
                                 radius: width / 2
                                 color: catDelMouse.containsMouse ? Theme.badgeRed : ThemeManager.hoverClearColor
                                 ZIcon {
@@ -253,30 +253,30 @@ Item {
                 }
                 Flow {
                     Layout.fillWidth: true
-                    spacing: Theme.dp(8)
+                    spacing: Theme.dp8
                     Repeater {
                         model: ZaloClient.business.productFormPhotos
                         Rectangle {
                             id: photoThumb
                             required property string modelData
                             required property int index
-                            width: Theme.dp(64)
-                            height: Theme.dp(64)
-                            radius: Theme.dp(6)
+                            width: Theme.dp64
+                            height: Theme.dp64
+                            radius: Theme.dp6
                             color: ThemeManager.surfaceColor
                             border.color: ThemeManager.borderColor
                             ZRoundedImage {
                                 anchors.fill: photoThumb
-                                radius: Theme.dp(6)
+                                radius: Theme.dp6
                                 source: photoThumb.modelData
                             }
                             Rectangle {
                                 id: photoRemoveButton
                                 anchors.top: photoThumb.top
                                 anchors.right: photoThumb.right
-                                anchors.margins: Theme.dp(3)
-                                width: Theme.dp(18)
-                                height: Theme.dp(18)
+                                anchors.margins: Theme.dp3
+                                width: Theme.dp18
+                                height: Theme.dp18
                                 radius: photoRemoveButton.width / 2
                                 color: photoRemoveMouse.containsMouse ? Theme.badgeRed : ThemeManager.surfaceColor
                                 border.color: ThemeManager.borderColor
@@ -300,9 +300,9 @@ Item {
                     Rectangle {
                         id: addPhotoTile
                         visible: ZaloClient.business.canAddProductPhoto
-                        width: Theme.dp(64)
-                        height: Theme.dp(64)
-                        radius: Theme.dp(6)
+                        width: Theme.dp64
+                        height: Theme.dp64
+                        radius: Theme.dp6
                         color: addPhotoMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.surfaceColor
                         border.color: ThemeManager.borderColor
                         ZIcon {
@@ -368,15 +368,15 @@ Item {
         Rectangle {
             visible: ZaloClient.business.selectedProductCount > 0
             Layout.fillWidth: true
-            height: selectionRow.implicitHeight + Theme.dp(12)
-            radius: Theme.dp(8)
+            height: selectionRow.implicitHeight + Theme.dp12
+            radius: Theme.dp8
             color: ThemeManager.accentTonalColor
             RowLayout {
                 id: selectionRow
                 anchors.fill: parent
-                anchors.leftMargin: Theme.dp(12)
-                anchors.rightMargin: Theme.dp(6)
-                spacing: Theme.dp(8)
+                anchors.leftMargin: Theme.dp12
+                anchors.rightMargin: Theme.dp6
+                spacing: Theme.dp8
                 ZText {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
@@ -415,15 +415,15 @@ Item {
                     required property BusinessProductView modelData
                     width: prodList.width
                     height: Theme.dp(74)
-                    radius: Theme.dp(8)
+                    radius: Theme.dp8
                     color: ThemeManager.cardBackgroundColor
                     border.color: Theme.zaloBlue
                     border.width: prodRow.modelData.selected ? 1 : 0
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.margins: Theme.dp(10)
-                        spacing: Theme.dp(10)
+                        anchors.margins: Theme.dp10
+                        spacing: Theme.dp10
 
                         ZCheckBox {
                             checked: prodRow.modelData.selected
@@ -433,15 +433,15 @@ Item {
                         }
 
                         Rectangle {
-                            width: Theme.dp(52)
-                            height: Theme.dp(52)
-                            radius: Theme.dp(6)
+                            width: Theme.dp52
+                            height: Theme.dp52
+                            radius: Theme.dp6
                             color: ThemeManager.mediaPlaceholderColor
                             clip: true
                             ZRoundedImage {
                                 visible: prodRow.modelData.image !== ""
                                 anchors.fill: parent
-                                radius: Theme.dp(6)
+                                radius: Theme.dp6
                                 source: prodRow.modelData.image
                             }
                             ZIcon {

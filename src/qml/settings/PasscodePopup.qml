@@ -8,7 +8,7 @@ ZDialog {
     objectName: "passcodePopup"
     parent: ZOverlay.overlay
     anchors.centerIn: parent
-    width: Math.min(Theme.dp(380), root.overlayItem ? root.overlayItem.width - Theme.dp(32) : Theme.dp(380))
+    width: Math.min(Theme.dp(380), root.overlayItem ? root.overlayItem.width - Theme.dp32 : Theme.dp(380))
     title: root.stepTitle()
     titleCentered: true
 

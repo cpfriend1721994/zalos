@@ -6,19 +6,19 @@ import Zalos
 ZModal {
     id: root
     cardName: "shortcutsDialogCard"
-    cardWidth: Math.max(Theme.dp(440), root.requiredColumnWidth * root.columnCount + root.columnGap * (root.columnCount - 1) + Theme.dp(40))
-    cardHeight: Theme.dp(40) + root.headerImplicitHeight + 12 + noteText.implicitHeight + 12 + columns.implicitHeight
+    cardWidth: Math.max(Theme.dp(440), root.requiredColumnWidth * root.columnCount + root.columnGap * (root.columnCount - 1) + Theme.dp40)
+    cardHeight: Theme.dp40 + root.headerImplicitHeight + 12 + noteText.implicitHeight + 12 + columns.implicitHeight
     title: I18n.t("Phím tắt", "Keyboard shortcuts")
     headerIcon: "keyboard"
-    contentMargins: Theme.dp(20)
-    closeButtonSize: Theme.dp(32)
+    contentMargins: Theme.dp20
+    closeButtonSize: Theme.dp32
     closeIconColor: ThemeManager.textColor
     objectName: "shortcutsDialog"
 
     property real rowWidthMax: 0
-    readonly property real columnGap: Theme.dp(24)
-    readonly property real requiredColumnWidth: root.rowWidthMax + Theme.dp(24)
-    readonly property real availableWidth: root.width - Theme.dp(32) - Theme.dp(40)
+    readonly property real columnGap: Theme.dp24
+    readonly property real requiredColumnWidth: root.rowWidthMax + Theme.dp24
+    readonly property real availableWidth: root.width - Theme.dp32 - Theme.dp40
     readonly property int columnCount: root.requiredColumnWidth * 3 + root.columnGap * 2 <= root.availableWidth ? 3
                                        : (root.requiredColumnWidth * 2 + root.columnGap <= root.availableWidth ? 2 : 1)
 
@@ -35,9 +35,9 @@ ZModal {
     component KeyChip: Rectangle {
         id: chip
         property string label: ""
-        implicitWidth: Math.max(Theme.dp(24), chipText.implicitWidth + Theme.dp(12))
-        implicitHeight: Theme.dp(24)
-        radius: Theme.dp(5)
+        implicitWidth: Math.max(Theme.dp24, chipText.implicitWidth + Theme.dp12)
+        implicitHeight: Theme.dp24
+        radius: Theme.dp5
         color: ThemeManager.inputFillColor
         border.color: ThemeManager.borderColor
         border.width: 1
@@ -96,14 +96,14 @@ ZModal {
         id: group
         required property ShortcutGroupView groupData
         visible: group.groupData.hasKeys || group.groupData.key === "interface"
-        implicitHeight: content.implicitHeight + Theme.dp(24)
+        implicitHeight: content.implicitHeight + Theme.dp24
         radius: Theme.radiusMedium
         color: ThemeManager.cardBackgroundColor
 
         Column {
             id: content
             anchors.fill: parent
-            anchors.margins: Theme.dp(12)
+            anchors.margins: Theme.dp12
             spacing: 6
 
             ZText {
@@ -173,7 +173,7 @@ ZModal {
                     required property int index
                     visible: shortcutColumn.index < root.columnCount
                     width: columns.columnWidth
-                    spacing: Theme.dp(16)
+                    spacing: Theme.dp16
 
                     Repeater {
                         model: shortcutColumn.visible

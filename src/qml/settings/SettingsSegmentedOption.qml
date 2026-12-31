@@ -18,7 +18,7 @@ Rectangle {
     Layout.preferredWidth: segmentedOption.bar ? segmentedOption.bar.optionWidth : -1
     Layout.fillWidth: true
     Layout.fillHeight: true
-    implicitHeight: segmentedOption.icon !== "" ? Theme.dp(28) : Math.max(Theme.dp(28), segmentLabel.implicitHeight + Theme.dp(8))
+    implicitHeight: segmentedOption.icon !== "" ? Theme.dp28 : Math.max(Theme.dp28, segmentLabel.implicitHeight + Theme.dp8)
     radius: Theme.dp(7)
     Accessible.role: Accessible.RadioButton
     Accessible.name: segmentedOption.label
@@ -34,7 +34,7 @@ Rectangle {
         id: segmentLabel
         anchors.centerIn: parent
         visible: segmentedOption.icon === ""
-        width: Math.max(0, segmentedOption.width - Theme.dp(8))
+        width: Math.max(0, segmentedOption.width - Theme.dp8)
         horizontalAlignment: Text.AlignHCenter
         text: segmentedOption.label
         font.weight: segmentedOption.selected ? Font.DemiBold : Font.Normal

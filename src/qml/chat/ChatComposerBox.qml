@@ -29,12 +29,12 @@ Rectangle {
 
     readonly property bool shortWindow: (Window.window ? Window.window.height : 800) < Theme.dp(600)
     readonly property int lineHeight: Math.ceil(composerMetrics.height)
-    readonly property real oneLineHeight: Math.round((composer.lineHeight + Theme.dp(16)) * 1.1)
-    readonly property real maxTextHeight: composer.lineHeight * (composer.shortWindow ? 4 : 9) + Theme.dp(16)
+    readonly property real oneLineHeight: Math.round((composer.lineHeight + Theme.dp16) * 1.1)
+    readonly property real maxTextHeight: composer.lineHeight * (composer.shortWindow ? 4 : 9) + Theme.dp16
     readonly property real textAreaHeight: Math.max(composer.oneLineHeight,
-                                                    Math.min(composer.maxTextHeight, msgInput.contentHeight + Theme.dp(16)))
-    readonly property real barsHeight: (composer.formattingActive ? Theme.dp(34) : 0) + (ZaloClient.composerUrgency > 0 ? Theme.dp(26) : 0) + (bankChipLoader.visible ? bankChipLoader.implicitHeight + Theme.dp(4) : 0)
-    readonly property real calculatedHeight: (composer.toolsOnTop ? Theme.dp(32) : 0) + composer.barsHeight + composer.textAreaHeight + Theme.dp(4)
+                                                    Math.min(composer.maxTextHeight, msgInput.contentHeight + Theme.dp16))
+    readonly property real barsHeight: (composer.formattingActive ? Theme.dp34 : 0) + (ZaloClient.composerUrgency > 0 ? Theme.dp26 : 0) + (bankChipLoader.visible ? bankChipLoader.implicitHeight + Theme.dp4 : 0)
+    readonly property real calculatedHeight: (composer.toolsOnTop ? Theme.dp32 : 0) + composer.barsHeight + composer.textAreaHeight + Theme.dp4
     readonly property bool hasDraft: !TextUtils.isBlank(msgInput.text) || !TextUtils.isBlank(msgInput.preeditText) || composer.drafts.count > 0
     readonly property string undoShortcut: ZaloClient.shortcuts.primaryText("edit.undo")
     readonly property string redoShortcut: ZaloClient.shortcuts.primaryText("edit.redo")
@@ -225,7 +225,7 @@ Rectangle {
             active: composer.toolsOnTop
             visible: active
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.dp(32)
+            Layout.preferredHeight: Theme.dp32
             sourceComponent: composer.toolsRow
         }
 
@@ -234,9 +234,9 @@ Rectangle {
             active: composer.suggestSource.bankHintNumber !== ""
             visible: active
             Layout.fillWidth: true
-            Layout.leftMargin: Theme.dp(12)
-            Layout.rightMargin: Theme.dp(12)
-            Layout.topMargin: Theme.dp(4)
+            Layout.leftMargin: Theme.dp12
+            Layout.rightMargin: Theme.dp12
+            Layout.topMargin: Theme.dp4
             Layout.preferredHeight: bankChipLoader.implicitHeight
             sourceComponent: ComposerBankChips {
                 bin: composer.suggestSource.bankHintBin
@@ -282,7 +282,7 @@ Rectangle {
                 objectName: "composerAttachButton"
                 visible: !composer.toolsOnTop
                 Layout.alignment: Qt.AlignVCenter
-                Layout.leftMargin: Theme.dp(6)
+                Layout.leftMargin: Theme.dp6
                 iconName: "more_horiz"
                 iconFilled: false
                 onHoveredChanged: if (attachButton.hovered && !composer.moreMenuOpen) composer.moreRequested(attachButton)
@@ -307,7 +307,7 @@ Rectangle {
 
                 Text {
                     visible: msgInput.length === 0 && msgInput.preeditText === ""
-                        && composerLayer.width > composerHintMetrics.advanceWidth + Theme.dp(24)
+                        && composerLayer.width > composerHintMetrics.advanceWidth + Theme.dp24
                     x: flickArea.x
                     y: flickArea.y + msgInput.cursorRectangle.y
                     height: msgInput.cursorRectangle.height
@@ -321,18 +321,18 @@ Rectangle {
                 Flickable {
                     id: flickArea
                     anchors.fill: composerLayer
-                    anchors.leftMargin: Theme.dp(12)
-                    anchors.rightMargin: Theme.dp(12)
+                    anchors.leftMargin: Theme.dp12
+                    anchors.rightMargin: Theme.dp12
                     transform: Translate { id: composerShift }
                     SequentialAnimation {
                         id: composerShake
-                        NumberAnimation { target: composerShift; property: "x"; to: -Theme.dp(6); duration: 40 }
-                        NumberAnimation { target: composerShift; property: "x"; to: Theme.dp(6); duration: 80 }
-                        NumberAnimation { target: composerShift; property: "x"; to: -Theme.dp(4); duration: 70 }
+                        NumberAnimation { target: composerShift; property: "x"; to: -Theme.dp6; duration: 40 }
+                        NumberAnimation { target: composerShift; property: "x"; to: Theme.dp6; duration: 80 }
+                        NumberAnimation { target: composerShift; property: "x"; to: -Theme.dp4; duration: 70 }
                         NumberAnimation { target: composerShift; property: "x"; to: 0; duration: 60 }
                     }
-                    anchors.topMargin: Math.max(Theme.dp(10), (composerLayer.height - msgInput.contentHeight) / 2)
-                    anchors.bottomMargin: Math.max(Theme.dp(10), (composerLayer.height - msgInput.contentHeight) / 2)
+                    anchors.topMargin: Math.max(Theme.dp10, (composerLayer.height - msgInput.contentHeight) / 2)
+                    anchors.bottomMargin: Math.max(Theme.dp10, (composerLayer.height - msgInput.contentHeight) / 2)
                     contentWidth: width
                     clip: true
                     contentHeight: msgInput.contentHeight
@@ -525,7 +525,7 @@ Rectangle {
 
             ComposerSendButtons {
                 Layout.alignment: Qt.AlignVCenter
-                Layout.rightMargin: Theme.dp(6)
+                Layout.rightMargin: Theme.dp6
                 hasDraft: composer.hasDraft
                 onSendRequested: composer.send()
             }
