@@ -7,7 +7,6 @@ Item {
     property real from: 0.0
     property real to: 1.0
     property real value: 0.0
-    property bool indeterminate: false
     readonly property real position: control.to > control.from
         ? Math.max(0.0, Math.min(1.0, (control.value - control.from) / (control.to - control.from)))
         : 0.0

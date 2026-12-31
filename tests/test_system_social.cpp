@@ -778,16 +778,8 @@ private slots:
         client.conversationModel()->setConversations({first, second});
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1040, 680));
         QVERIFY(window != nullptr);
-        window->resize(1040, 680);
         window->show();
         QVERIFY(QTest::qWaitForWindowExposed(window));
 
@@ -1993,7 +1985,10 @@ private slots:
         rankOk = true;
         client.selectConversation(QStringLiteral("u-str-1"), QStringLiteral("Fixture Stranger"), QString());
         QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/social/profile/getrank")), 2, 3000);
-        QTRY_COMPARE_WITH_TIMEOUT(client.strangerRank(), 2, 3000);
+        QTest::qWait(300);
+        client.selectConversation(QStringLiteral("u-str-1"), QStringLiteral("Fixture Stranger"), QString());
+        QTest::qWait(300);
+        QCOMPARE(api.count(QStringLiteral("/api/social/profile/getrank")), 2);
     }
 
     void testGroupLinkErrorIsNotReportedAsDisabled() {
@@ -2396,10 +2391,7 @@ private slots:
                                     {"memVerList", QJsonArray{"u-me_0", "u-peer_0"}}}}});
 
         QQmlEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        prepareEngine(engine);
         engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
         QQmlComponent comp(&engine);
         comp.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("GroupManageModal"));
@@ -2653,16 +2645,8 @@ private slots:
             QJsonObject{{"id", 1}, {"text", "Fixture A"}, {"color", "#D91B1B"}, {"offset", 0}, {"conversations", QJsonArray{}}}}}});
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1040, 680));
         QVERIFY(window != nullptr);
-        window->resize(1040, 680);
         window->show();
         QVERIFY(QTest::qWaitForWindowExposed(window));
         window->requestActivate();
@@ -2684,16 +2668,8 @@ private slots:
         client.setMyUidForTesting(QStringLiteral("u-me"));
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1040, 680));
         QVERIFY(window != nullptr);
-        window->resize(1040, 680);
 
         QObject* menus = nullptr;
         QTRY_VERIFY_WITH_TIMEOUT((menus = window->findChild<QObject*>(QStringLiteral("conversationContextMenus"))) != nullptr, 3000);
@@ -2908,16 +2884,8 @@ private slots:
         QVERIFY(client.currentConversationIsGroup());
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1040, 680));
         QVERIFY(window != nullptr);
-        window->resize(1040, 680);
         QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1040, 1000);
         const int origThemeMode = themeMgr.themeMode();
         themeMgr.setThemeMode(0);
@@ -3025,16 +2993,8 @@ private slots:
         QVERIFY(client.currentConversationIsGroup());
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1040, 680));
         QVERIFY(window != nullptr);
-        window->resize(1040, 680);
         QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1040, 1000);
         if (!client.ui()->showConversationInfo()) client.ui()->toggleConversationInfo();
         QTest::qWait(300);
@@ -3147,16 +3107,8 @@ private slots:
         client.messageModel()->mergeMessages(conv, items);
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1040, 680));
         QVERIFY(window != nullptr);
-        window->resize(1040, 680);
         QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1040, 1000);
         if (!client.ui()->showConversationInfo()) client.ui()->toggleConversationInfo();
         TestSupport::waitForUiSettled(window, 400);
@@ -3256,15 +3208,8 @@ private slots:
         client.setGroupForTesting(QStringLiteral("g-poll-fit"), QStringLiteral("Fixture Poll Group"), QString());
         client.selectConversation(QStringLiteral("g-poll-fit"), QStringLiteral("Fixture Poll Group"), QString());
         QQmlApplicationEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1040, 680));
         QVERIFY(window != nullptr);
-        window->resize(1040, 680);
         for (const bool voters : {false, true}) {
             client.polls()->openDialog(9901, QStringLiteral("g-poll-fit"), voters);
             QQuickItem* card = nullptr;
@@ -3317,10 +3262,7 @@ private slots:
         const auto restore = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
         themeMgr.setInterfaceScalePercent(100);
         QQmlEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        prepareEngine(engine);
         QQmlComponent comp(&engine);
         comp.setData(R"(
 import QtQuick
@@ -3427,16 +3369,8 @@ Item {
         client.selectConversation(QStringLiteral("g-poll-new"), QStringLiteral("Fixture Poll Group"), QString());
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1040, 860));
         QVERIFY(window != nullptr);
-        window->resize(1040, 860);
         window->show();
         QVERIFY(QTest::qWaitForWindowExposed(window));
         client.ui()->openCreatePollModal();
@@ -3508,16 +3442,8 @@ Item {
         client.profile()->setRelatedGroupsForTesting(groups);
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1040, 680));
         QVERIFY(window != nullptr);
-        window->resize(1040, 680);
         QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1040, 1000);
 
         QQuickItem* box = nullptr;
@@ -3632,10 +3558,7 @@ Item {
         QCOMPARE(client.contactModel()->inviteCount(), 2);
 
         QQmlEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        prepareEngine(engine);
         engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
         QQmlComponent comp(&engine);
         comp.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("ContactsView"));
@@ -3685,10 +3608,7 @@ Item {
         client.contactModel()->setCategoryFilter(QStringLiteral("friends"));
 
         QQmlEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        prepareEngine(engine);
         engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
 
         QQmlComponent comp(&engine);
@@ -3882,10 +3802,7 @@ Item {
         client.contactModel()->setCategoryFilter(QStringLiteral("friends"));
 
         QQmlEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        prepareEngine(engine);
         engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
         QQmlComponent comp(&engine);
         comp.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("ContactsView"));
@@ -3962,10 +3879,7 @@ Item {
         QTRY_COMPARE(client.friendRequests()->recommendations().size(), 2);
 
         QQmlEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        prepareEngine(engine);
         QQmlComponent comp(&engine);
         comp.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("ContactsView"));
         QVERIFY2(comp.isReady(), qPrintable(comp.errorString()));
@@ -4027,10 +3941,7 @@ Item {
         });
 
         QQmlEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        prepareEngine(engine);
         engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
         QQmlComponent comp(&engine);
         comp.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("ContactsView"));
@@ -4162,10 +4073,7 @@ Item {
         QCOMPARE(client.currentConversationId(), QStringLiteral("u-friend"));
 
         QQmlEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        prepareEngine(engine);
         engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
         QQmlComponent comp(&engine);
         comp.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("AddFriendModal"));

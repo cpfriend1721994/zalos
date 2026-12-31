@@ -32,8 +32,6 @@ FocusScope {
     property alias selectionColor: input.selectionColor
     property alias selectedTextColor: input.selectedTextColor
     property alias selectByMouse: input.selectByMouse
-    property alias inputActiveFocus: input.activeFocus
-    readonly property TextInput innerInput: input
     signal accepted()
     signal textEdited()
     signal editingFinished()

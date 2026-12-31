@@ -111,8 +111,20 @@ private slots:
     }
 
     void testAesDecryptionRoundTrip() {
-        bool ok = DbCross::verifyCryptoSelfTest();
-        QVERIFY(ok);
+        const std::vector<uint8_t> key = DbCross::deriveAes256Key("0123456789ABCDEF0123456789ABCDEF");
+        const std::vector<uint8_t> iv = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+        const std::string secret = "synthetic round trip payload";
+        const std::vector<uint8_t> plain(secret.begin(), secret.end());
+        std::vector<uint8_t> cipher(plain.size() + 16);
+        int head = 0;
+        int tail = 0;
+        EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
+        QCOMPARE(EVP_EncryptInit_ex(ctx, EVP_aes_256_cbc(), nullptr, key.data(), iv.data()), 1);
+        QCOMPARE(EVP_EncryptUpdate(ctx, cipher.data(), &head, plain.data(), int(plain.size())), 1);
+        QCOMPARE(EVP_EncryptFinal_ex(ctx, cipher.data() + head, &tail), 1);
+        EVP_CIPHER_CTX_free(ctx);
+        cipher.resize(size_t(head + tail));
+        QVERIFY(DbCross::decryptAes256Cbc(cipher, key, iv) == plain);
     }
 
     void testEmptyPayload() {

@@ -977,10 +977,7 @@ private slots:
         client.setDraft("u-d2", QString::fromUtf8("nháp mở lần đầu"));
         client.selectConversation("u-d2", "D2", "");
         QQmlEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        prepareEngine(engine);
         engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
         QQmlComponent comp(&engine);
         comp.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("ChatArea"));
@@ -1011,11 +1008,7 @@ private slots:
         client.conversationModel()->setConversations({first, second});
         client.selectConversation(a, first.name, QString());
         QQmlApplicationEngine engine;
-        engine.addImageProvider("avatar", new AvatarImageProvider);
-        engine.addImageProvider("media", new AvatarImageProvider(false));
-        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath("qrc:/");
-        engine.addImportPath("qrc:/qt/qml");
+        prepareEngine(engine);
         loadMainWindow(engine);
         QVERIFY(!engine.rootObjects().isEmpty());
         QObject* input = nullptr;

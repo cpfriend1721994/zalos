@@ -93,7 +93,7 @@ namespace Zalos::Core::Offline { class MediaArchive; class DataTransfer; }
 namespace Zalos::Core::Platform {
 class DesktopNotifications; class SystemTrayController; class BackgroundPortal; class PrintPortal; class SoundEngine;
 class SystemPowerMonitor;
-class AppLock; class Autostart; class RenderSettings; class SoundPreview; class ShortcutMap; class StorageManager; class ScreenshotService; class UiState;
+class AppLock; class Autostart; class RenderSettings; class SoundPreview; class ShortcutMap; class StorageManager; class ScreenshotService; class UiState; struct ForwardRequest;
 }
 namespace Zalos::Core::Views {
 class LabelRowsView; class ShortcutKeysView; class BankAccountListView; class QrCodeView;
@@ -293,7 +293,6 @@ public:
     QString composerLockReason() const;
     QString composerLockReasonFor(const QString& convId) const;
     bool composerLockDeletable() const { return m_readOnlyThreads.contains(m_currentConvId); }
-    int strangerRank() const { return m_strangerRanks.value(m_currentConvId).rank; }
     bool isThreadReadOnly(const QString& id) const { return m_readOnlyThreads.contains(id); }
     int currentConversationMemberCount() const;
     int currentGroupPendingCount() const;
@@ -578,7 +577,6 @@ public:
     PeopleFinder* people() const { return m_people; }
     Q_INVOKABLE void openMyCloud();
     Q_INVOKABLE void openMessagesTab();
-    QString lastChatId() const { return m_lastChatId; }
     Q_INVOKABLE void loadOlderMessages();
     Q_INVOKABLE void refreshContacts();
 
@@ -594,7 +592,7 @@ public:
     Q_INVOKABLE QString copyMessages(const QStringList& msgIds);
     Q_INVOKABLE void openForwardModalMulti(const QStringList& msgIds);
     Q_INVOKABLE void openForwardAlbum(const QString& msgId, const QString& previewText = QString());
-    Q_INVOKABLE void forwardMessagesTo(const QString& targetThreadId);
+    void sendForwardRequest(const QString& target, const Platform::ForwardRequest& request);
     void forwardMessageIdsTo(const QString& targetThreadId, const QStringList& ids);
     Q_INVOKABLE void sendForwardToMany(const QStringList& targets);
     Q_INVOKABLE void sendGifFromUrl(const QString& url);

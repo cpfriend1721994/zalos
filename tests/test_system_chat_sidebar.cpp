@@ -139,15 +139,8 @@ private slots:
             {"msgId", "99810"}, {"cliMsgId", "99810"}, {"uidFrom", "u-lazy"}, {"idTo", "u-me"}, {"msgType", "webchat"},
             {"content", "Fixture line"}, {"ts", QString::number(QDateTime::currentMSecsSinceEpoch())}}}, false, true);
         QQmlApplicationEngine engine;
-        engine.addImageProvider("avatar", new AvatarImageProvider);
-        engine.addImageProvider("media", new AvatarImageProvider(false));
-        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath("qrc:/");
-        engine.addImportPath("qrc:/qt/qml");
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1280, 800));
         QVERIFY(window != nullptr);
-        window->resize(1280, 800);
         TestSupport::waitForUiSettled(window, 600);
         const auto find = [window](const QString& name) -> QQuickItem* {
             QList<QQuickItem*> queue{window->contentItem()};
@@ -207,15 +200,8 @@ private slots:
         info.insert(QStringLiteral("zpw_ws"), QJsonArray{QStringLiteral("ws://127.0.0.1:%1/").arg(peer.port())});
         session.setLoginInfoForTesting(info);
         QQmlApplicationEngine engine;
-        engine.addImageProvider("avatar", new AvatarImageProvider);
-        engine.addImageProvider("media", new AvatarImageProvider(false));
-        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath("qrc:/");
-        engine.addImportPath("qrc:/qt/qml");
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1280, 720));
         QVERIFY(window != nullptr);
-        window->resize(1280, 720);
         TestSupport::waitForUiSettled(window, 400);
         auto* banner = window->findChild<QQuickItem*>("connectionBanner");
         auto* label = window->findChild<QQuickItem*>("connectionBannerText");
@@ -602,7 +588,6 @@ private slots:
         client.selectConversation("u-peer", "Fixture Peer", "");
         client.openMyCloud();
         QCOMPARE(client.currentConversationId(), QStringLiteral("u-docs"));
-        QCOMPARE(client.lastChatId(), QStringLiteral("u-peer"));
         client.openMessagesTab();
         QCOMPARE(client.currentConversationId(), QStringLiteral("u-peer"));
         QCOMPARE(client.currentNavigationTab(), QStringLiteral("messages"));
@@ -659,9 +644,7 @@ private slots:
         client.setLoggedInForTesting(true);
         client.settings()->setHideStrangers(false);
         QQmlEngine engine;
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        prepareEngine(engine);
         engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
         QQmlComponent comp(&engine);
         comp.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("SettingsConversationTab"));
@@ -777,15 +760,8 @@ private slots:
         client.setMyUidForTesting("u-me");
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider("avatar", new AvatarImageProvider);
-        engine.addImageProvider("media", new AvatarImageProvider(false));
-        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath("qrc:/");
-        engine.addImportPath("qrc:/qt/qml");
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1280, 800));
         QVERIFY(window != nullptr);
-        window->resize(1280, 800);
         TestSupport::waitForUiSettled(window, 300);
 
         ConversationItem friendConv;
@@ -957,15 +933,8 @@ private slots:
         client.settings()->setConversationLabelStyle(QStringLiteral("pill"));
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider("avatar", new AvatarImageProvider);
-        engine.addImageProvider("media", new AvatarImageProvider(false));
-        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath("qrc:/");
-        engine.addImportPath("qrc:/qt/qml");
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1280, 800));
         QVERIFY(window != nullptr);
-        window->resize(1280, 800);
         TestSupport::waitForUiSettled(window, 300);
 
         ConversationItem shortTag;
@@ -1348,11 +1317,7 @@ private slots:
         QCOMPARE(plain.data(MessageSearchModel::MemberAvatarsRole).toList().size(), 2);
 
         QQmlEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        prepareEngine(engine);
         QQuickWindow window;
         window.resize(360, 600);
         window.show();
@@ -1431,11 +1396,7 @@ private slots:
         client.messageModel()->mergeMessages(QStringLiteral("u-docs"), items);
 
         QQmlEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        prepareEngine(engine);
         QQuickWindow window;
         window.resize(480, 600);
         window.show();

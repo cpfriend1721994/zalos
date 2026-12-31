@@ -69,8 +69,6 @@ public:
 
     QString tab() const { return m_tab; }
     void setTab(const QString& tab);
-    bool hasPackage() const { return m_hasPackage; }
-    QString packageName() const { return m_packageName; }
     bool packageActive() const;
     QString packageTitle() const;
     QString packageSubtitle() const;

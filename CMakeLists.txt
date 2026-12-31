@@ -214,8 +214,6 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/middle_autoscroll.h
     src/core/platform/middle_autoscroll.cpp
     src/core/platform/leftover_mounts.h
-    src/core/platform/platform_capabilities.h
-    src/core/platform/platform_capabilities.cpp
     src/core/platform/secret_store.h
     src/core/platform/file_reveal.h
     src/core/platform/system_power_monitor.h
@@ -975,6 +973,12 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZQrCode.qml
         src/qml/common/ZQrPopup.qml
         src/qml/call/CallOverlay.qml
+        src/qml/call/CallActionButton.qml
+        src/qml/call/CallCameraButton.qml
+        src/qml/call/CallScreenShareButton.qml
+        src/qml/call/CallMuteButton.qml
+        src/qml/call/CallHangupButton.qml
+        src/qml/call/CallHoldButton.qml
         src/qml/call/CallControlBar.qml
         src/qml/call/CallMiniStage.qml
         src/qml/call/CallDeviceMenu.qml

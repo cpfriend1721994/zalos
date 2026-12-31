@@ -70,8 +70,6 @@ public:
     );
 
     static BinNetMessage parseBinNet(const uint8_t* buf, size_t len, bool idsOnly = false);
-
-    static bool verifyCryptoSelfTest();
 };
 
 }

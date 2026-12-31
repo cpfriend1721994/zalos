@@ -38,7 +38,6 @@ public:
         const int v = valueOf("accept_stranger_call", 3);
         return v != 0 && v != 2;
     }
-    int viewBirthday() const { return valueOf("view_birthday", 1); }
     bool splitPriorityInbox() const { return isOn("archivedChatStatus"); }
     void setSplitPriorityInbox(bool enabled);
 

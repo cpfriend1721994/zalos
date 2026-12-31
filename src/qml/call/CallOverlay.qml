@@ -14,7 +14,6 @@ CallStageItem {
     property real pipY: 56
     readonly property string phase: ZaloClient.calls.phase
     readonly property bool screenShareOn: !!(ZaloClient.calls.capture.screenShareOn)
-    readonly property bool screenSharePending: !!(ZaloClient.calls.capture.screenSharePending)
     readonly property bool screenPickerOpen: !!(ZaloClient.calls.capture.screenPickerOpen)
     readonly property bool weakNetwork: !!(ZaloClient.calls.weakNetwork)
 
@@ -565,8 +564,6 @@ CallStageItem {
         anchors.bottom: callCard.bottom
         phase: root.phase
         deviceMenuOpen: root.deviceMenuOpen
-        screenShareOn: root.screenShareOn
-        screenSharePending: root.screenSharePending
         onDeviceMenuToggleRequested: root.deviceMenuOpen = !root.deviceMenuOpen
     }
 
@@ -606,8 +603,6 @@ CallStageItem {
             phase: root.phase
             durationText: callTexts.durationText
             phaseText: callTexts.phaseText
-            screenShareOn: root.screenShareOn
-            screenSharePending: root.screenSharePending
             onExpandRequested: root.minimized = false
         }
     }

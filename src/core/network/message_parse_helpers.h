@@ -15,7 +15,6 @@
 #include <initializer_list>
 #include <utility>
 
-#include "base/bounded_hash.h"
 #include "base/media_caption.h"
 
 namespace Zalos::Core::Network::Detail {
@@ -30,11 +29,6 @@ inline void runOffThread(std::function<bool()> work, std::function<void(bool)> d
 }
 
 QJsonObject parseNestedJsonObject(const QJsonValue& raw);
-
-template <typename Key, typename T>
-void dropOldestIfFull(BoundedHash<Key, T>& c) {
-    if (c.size() >= kMaxTrackedIds) c.removeOldest();
-}
 
 inline QString pickString(const QJsonObject& obj, std::initializer_list<const char*> keys) {
     for (const char* key : keys) {

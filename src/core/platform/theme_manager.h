@@ -428,6 +428,7 @@ private:
     void recomputeUiScale();
     QColor systemPaletteColor(QPalette::ColorRole role) const;
     const ZaloPalette* zaloPalette() const;
+    QColor paletteTint(QRgb base, double atmosphereRatio) const;
     bool hasCustomAccent() const;
 
     enum class ColorToken : quint8 {

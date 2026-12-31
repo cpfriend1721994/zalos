@@ -563,6 +563,11 @@ QColor ThemeManager::ensureContrast(const QColor& fg, const QColor& bg, double m
     return ThemeColorMath::ensureContrast(fg, bg, minRatio, preferLighter);
 }
 
+QColor ThemeManager::paletteTint(QRgb base, double atmosphereRatio) const {
+    if (m_themeMode == ZaloLight && m_lightVariant == LightAtmosphere) return tintLightBase(base, accentColor(), atmosphereRatio);
+    return QColor::fromRgba(base);
+}
+
 QColor ThemeManager::accentHoverColor() const {
     if (hasCustomAccent()) return liftLightness(accentColor(), m_isDarkMode ? 0.07 : -0.07);
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->accentHover);
@@ -653,12 +658,7 @@ QColor ThemeManager::railSurfaceActiveTint() const {
 }
 
 QColor ThemeManager::computeChatBackgroundColor() const {
-    if (const ZaloPalette* p = zaloPalette()) {
-        if (m_themeMode == ZaloLight && m_lightVariant == LightAtmosphere) {
-            return tintLightBase(p->chat, accentColor(), 0.09);
-        }
-        return QColor::fromRgba(p->chat);
-    }
+    if (const ZaloPalette* p = zaloPalette()) return paletteTint(p->chat, 0.09);
     if (m_isDarkMode) {
         const QColor base = systemPaletteColor(QPalette::Base);
         if (base.isValid()) return base;
@@ -677,12 +677,7 @@ QColor ThemeManager::backgroundColor() const {
 }
 
 QColor ThemeManager::computeSurfaceColor() const {
-    if (const ZaloPalette* p = zaloPalette()) {
-        if (m_themeMode == ZaloLight && m_lightVariant == LightAtmosphere) {
-            return tintLightBase(p->surface, accentColor(), 0.045);
-        }
-        return QColor::fromRgba(p->surface);
-    }
+    if (const ZaloPalette* p = zaloPalette()) return paletteTint(p->surface, 0.045);
     QColor win = systemPaletteColor(QPalette::Window);
     if (!win.isValid()) return m_isDarkMode ? QColor("#22262B") : QColor("#FFFFFF");
     if (m_isDarkMode) {
@@ -702,23 +697,13 @@ QColor ThemeManager::chatChromeColor() const {
 }
 
 QColor ThemeManager::elevatedSurfaceColor() const {
-    if (const ZaloPalette* p = zaloPalette()) {
-        if (m_themeMode == ZaloLight && m_lightVariant == LightAtmosphere) {
-            return tintLightBase(p->elevatedSurface, accentColor(), 0.015);
-        }
-        return QColor::fromRgba(p->elevatedSurface);
-    }
+    if (const ZaloPalette* p = zaloPalette()) return paletteTint(p->elevatedSurface, 0.015);
     if (m_isDarkMode) return liftLightness(cardBackgroundColor(), 0.04);
     return QColor(QStringLiteral("#FFFFFF"));
 }
 
 QColor ThemeManager::computeCardBackgroundColor() const {
-    if (const ZaloPalette* p = zaloPalette()) {
-        if (m_themeMode == ZaloLight && m_lightVariant == LightAtmosphere) {
-            return tintLightBase(p->card, accentColor(), 0.015);
-        }
-        return QColor::fromRgba(p->card);
-    }
+    if (const ZaloPalette* p = zaloPalette()) return paletteTint(p->card, 0.015);
     if (adwaitaStyleActive()) return adwaitaPalette(m_isDarkMode).color(QPalette::AlternateBase);
     const QColor surf = surfaceColor();
     const QColor alt = systemPaletteColor(QPalette::AlternateBase);
@@ -763,12 +748,7 @@ QColor ThemeManager::chatBubbleMine() const {
 }
 
 QColor ThemeManager::computeChatBubbleTheir() const {
-    if (const ZaloPalette* p = zaloPalette()) {
-        if (m_themeMode == ZaloLight && m_lightVariant == LightAtmosphere) {
-            return tintLightBase(p->bubbleTheir, accentColor(), 0.015);
-        }
-        return QColor::fromRgba(p->bubbleTheir);
-    }
+    if (const ZaloPalette* p = zaloPalette()) return paletteTint(p->bubbleTheir, 0.015);
     if (m_isDarkMode) {
         const QColor chat = chatBackgroundColor();
         const QColor win = systemPaletteColor(QPalette::Window);
@@ -797,12 +777,7 @@ QColor ThemeManager::selectedColor() const {
 }
 
 QColor ThemeManager::pinnedColor() const {
-    if (const ZaloPalette* p = zaloPalette()) {
-        if (m_themeMode == ZaloLight && m_lightVariant == LightAtmosphere) {
-            return tintLightBase(p->pinned, accentColor(), 0.06);
-        }
-        return QColor::fromRgba(p->pinned);
-    }
+    if (const ZaloPalette* p = zaloPalette()) return paletteTint(p->pinned, 0.06);
     return compositeOver(m_isDarkMode ? QColor(0, 0, 0, 45) : QColor(0, 0, 0, 24), surfaceColor());
 }
 
@@ -841,12 +816,7 @@ QColor ThemeManager::pinBarColor() const {
 }
 
 QColor ThemeManager::computeInputFillColor() const {
-    if (const ZaloPalette* p = zaloPalette()) {
-        if (m_themeMode == ZaloLight && m_lightVariant == LightAtmosphere) {
-            return tintLightBase(p->inputFill, accentColor(), 0.08);
-        }
-        return QColor::fromRgba(p->inputFill);
-    }
+    if (const ZaloPalette* p = zaloPalette()) return paletteTint(p->inputFill, 0.08);
     const QColor surf = surfaceColor();
     if (m_isDarkMode) {
         const QColor base = systemPaletteColor(QPalette::Base);
@@ -860,32 +830,17 @@ QColor ThemeManager::computeInputFillColor() const {
 }
 
 QColor ThemeManager::inputFillHoverColor() const {
-    if (const ZaloPalette* p = zaloPalette()) {
-        if (m_themeMode == ZaloLight && m_lightVariant == LightAtmosphere) {
-            return tintLightBase(p->inputFillHover, accentColor(), 0.11);
-        }
-        return QColor::fromRgba(p->inputFillHover);
-    }
+    if (const ZaloPalette* p = zaloPalette()) return paletteTint(p->inputFillHover, 0.11);
     return cardBackgroundColor();
 }
 
 QColor ThemeManager::controlFillColor() const {
-    if (const ZaloPalette* p = zaloPalette()) {
-        if (m_themeMode == ZaloLight && m_lightVariant == LightAtmosphere) {
-            return tintLightBase(p->controlFill, accentColor(), 0.07);
-        }
-        return QColor::fromRgba(p->controlFill);
-    }
+    if (const ZaloPalette* p = zaloPalette()) return paletteTint(p->controlFill, 0.07);
     return m_isDarkMode ? inputFillColor() : surfaceColor();
 }
 
 QColor ThemeManager::controlFillHoverColor() const {
-    if (const ZaloPalette* p = zaloPalette()) {
-        if (m_themeMode == ZaloLight && m_lightVariant == LightAtmosphere) {
-            return tintLightBase(p->controlFillHover, accentColor(), 0.10);
-        }
-        return QColor::fromRgba(p->controlFillHover);
-    }
+    if (const ZaloPalette* p = zaloPalette()) return paletteTint(p->controlFillHover, 0.10);
     if (m_isDarkMode) return inputFillHoverColor();
     return liftLightness(surfaceColor(), -0.02);
 }
@@ -897,12 +852,7 @@ QColor ThemeManager::controlBorderColor() const {
 }
 
 QColor ThemeManager::mediaPlaceholderColor() const {
-    if (const ZaloPalette* p = zaloPalette()) {
-        if (m_themeMode == ZaloLight && m_lightVariant == LightAtmosphere) {
-            return tintLightBase(p->mediaPlaceholder, accentColor(), 0.09);
-        }
-        return QColor::fromRgba(p->mediaPlaceholder);
-    }
+    if (const ZaloPalette* p = zaloPalette()) return paletteTint(p->mediaPlaceholder, 0.09);
     if (m_isDarkMode) return cardBackgroundColor();
     return liftLightness(chatBackgroundColor(), -0.05);
 }

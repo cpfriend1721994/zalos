@@ -314,15 +314,8 @@ private slots:
         client.setMyUidForTesting(QStringLiteral("u-me"));
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider("avatar", new AvatarImageProvider);
-        engine.addImageProvider("media", new AvatarImageProvider(false));
-        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath("qrc:/");
-        engine.addImportPath("qrc:/qt/qml");
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1280, 800));
         QVERIFY(window != nullptr);
-        window->resize(1280, 800);
         TestSupport::waitForUiSettled(window, 300);
 
         std::function<QQuickItem*(QQuickItem*, const QString&)> findVisible = [&](QQuickItem* node, const QString& name) -> QQuickItem* {

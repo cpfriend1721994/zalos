@@ -125,10 +125,7 @@ private slots:
         client.setMyUidForTesting(QStringLiteral("u-switch-me"));
         selectConversationSettled(client, first, QStringLiteral("Fixture A"), QString());
         QQmlEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        prepareEngine(engine);
         QQmlComponent component(&engine);
         component.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("ChatArea"));
         QVERIFY2(component.isReady(), qPrintable(component.errorString()));
@@ -432,10 +429,7 @@ private slots:
         ThemeManager themeMgr;
         SystemTrayController trayCtrl;
         QQmlApplicationEngine engine;
-        engine.addImageProvider("avatar", new AvatarImageProvider);
-        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath("qrc:/");
-        engine.addImportPath("qrc:/qt/qml");
+        prepareEngine(engine);
         engine.rootContext()->setContextProperty("zaloClient", &client);
         engine.rootContext()->setContextProperty("themeManager", &themeMgr);
         engine.rootContext()->setContextProperty("trayController", &trayCtrl);

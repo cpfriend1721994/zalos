@@ -30,6 +30,8 @@
 #endif
 
 #include "core/network/zalo_client.h"
+#include "core/platform/avatar_image_provider.h"
+#include "core/platform/icon_image_provider.h"
 #include "core/platform/render_settings.h"
 
 inline void selectConversationSettled(Zalos::Core::Network::ZaloClient& client, const QString& id, const QString& name, const QString& avatar) {
@@ -66,6 +68,23 @@ namespace {
 void loadMainWindow(QQmlApplicationEngine& engine) {
     engine.loadFromModule("Zalos", "Main");
 }
+}
+
+inline void prepareEngine(QQmlEngine& engine) {
+    engine.addImageProvider(QStringLiteral("avatar"), new Zalos::Core::Platform::AvatarImageProvider);
+    engine.addImageProvider(QStringLiteral("media"), new Zalos::Core::Platform::AvatarImageProvider(false));
+    engine.addImageProvider(QStringLiteral("cover"), new Zalos::Core::Platform::AvatarImageProvider(false));
+    engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+    engine.addImportPath(QStringLiteral("qrc:/"));
+    engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+}
+
+inline QQuickWindow* openMainWindow(QQmlApplicationEngine& engine, const QSize& size = QSize()) {
+    prepareEngine(engine);
+    loadMainWindow(engine);
+    auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+    if (window && size.isValid()) window->resize(size);
+    return window;
 }
 
 inline void removeSystemTestDatabase() {

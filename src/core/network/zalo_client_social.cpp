@@ -354,30 +354,25 @@ void ZaloClient::openForwardAlbum(const QString& msgId, const QString& previewTe
     openForwardModalMulti(ids);
 }
 
-void ZaloClient::forwardMessagesTo(const QString& targetThreadId) {
-    forwardMessageIdsTo(targetThreadId, m_ui->forwardSourceMsgIds());
+void ZaloClient::sendForwardRequest(const QString& target, const Platform::ForwardRequest& request) {
+    if (request.mode == QLatin1String("card")) sendContactCard(target, request.cardUid, QString());
+    else if (request.mode == QLatin1String("qrImage")) sendFileToConversation(target, request.filePath);
+    else if (request.mode == QLatin1String("messages")) forwardMessageIdsTo(target, request.sourceMsgIds);
+    else if (request.mode == QLatin1String("share")) shareMessage(target, request.sourceMsgId);
+    else forwardMessage(target, request.sourceMsgId);
 }
 
 void ZaloClient::sendForwardToMany(const QStringList& targets) {
     if (targets.isEmpty()) return;
-    const QString mode = m_ui->forwardMode();
-    const QString msgId = m_ui->forwardSourceMsgId();
-    const QStringList msgIds = m_ui->forwardSourceMsgIds();
-    const QString cardUid = m_ui->forwardCardUid();
-    const QString filePath = m_ui->forwardFilePath();
+    const Platform::ForwardRequest request = m_ui->forwardRequest();
     m_ui->closeForwardModal();
     auto queue = std::make_shared<QStringList>(targets);
     auto step = std::make_shared<std::function<void()>>();
     const std::weak_ptr<std::function<void()>> weakStep = step;
     QPointer<ZaloClient> guard(this);
-    *step = [guard, queue, weakStep, mode, msgId, msgIds, cardUid, filePath]() {
+    *step = [guard, queue, weakStep, request]() {
         if (!guard || queue->isEmpty()) return;
-        const QString target = queue->takeFirst();
-        if (mode == QLatin1String("card")) guard->sendContactCard(target, cardUid, QString());
-        else if (mode == QLatin1String("qrImage")) guard->sendFileToConversation(target, filePath);
-        else if (mode == QLatin1String("messages")) guard->forwardMessageIdsTo(target, msgIds);
-        else if (mode == QLatin1String("share")) guard->shareMessage(target, msgId);
-        else guard->forwardMessage(target, msgId);
+        guard->sendForwardRequest(queue->takeFirst(), request);
         if (queue->isEmpty()) return;
         if (const auto next = weakStep.lock()) QTimer::singleShot(400, guard, [next]() { (*next)(); });
     };

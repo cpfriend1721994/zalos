@@ -867,8 +867,6 @@ private slots:
         std::string privKey = "A1B2C3D4E5F60718293A4B5C6D7E8F90";
         auto derivedKey = DbCross::deriveAes256Key(privKey);
         QCOMPARE(static_cast<int>(derivedKey.size()), 32);
-
-        QVERIFY(DbCross::verifyCryptoSelfTest());
     }
 
     void testIrCameraNames() {
@@ -1196,15 +1194,8 @@ private slots:
         client.setMyUidForTesting("u-me");
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider("avatar", new AvatarImageProvider);
-        engine.addImageProvider("media", new AvatarImageProvider(false));
-        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath("qrc:/");
-        engine.addImportPath("qrc:/qt/qml");
-        loadMainWindow(engine);
-        auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1280, 800));
         QVERIFY(window != nullptr);
-        window->resize(1280, 800);
         QVERIFY(QTest::qWaitForWindowExposed(window));
 
         std::function<QQuickItem*(QQuickItem*, const QString&)> findItem = [&](QQuickItem* root, const QString& name) -> QQuickItem* {
@@ -3654,11 +3645,8 @@ private slots:
             client.screenshot()->captureFromImageForTesting(synthetic, QStringLiteral("window_region"));
 
             QQmlEngine engine;
-            engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-            engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+            prepareEngine(engine);
             engine.addImageProvider(QStringLiteral("screenshot"), new Zalos::Core::Platform::ScreenshotPreviewProvider);
-            engine.addImportPath(QStringLiteral("qrc:/"));
-            engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
             engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
 
             QQmlComponent comp(&engine);
@@ -3928,11 +3916,7 @@ private slots:
         Zalos::Core::Platform::ThemeManager theme;
         ZaloClient client;
         QQmlEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        prepareEngine(engine);
         engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
         auto* state = engine.singletonInstance<Zalos::Core::Views::ImageViewerState*>("Zalos", "ImageViewerState");
         QVERIFY(state != nullptr);

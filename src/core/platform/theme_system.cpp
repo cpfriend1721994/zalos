@@ -2,7 +2,11 @@
 #include "theme_system_p.h"
 #include "base/app_settings.h"
 
+#include <QPalette>
 #include <QSet>
+#include <QVariant>
+
+#include <cmath>
 
 namespace Zalos::Core::Platform {
 
@@ -91,6 +95,7 @@ QColor kdeRgb(const QString& value) {
 using ThemeDetail::gtkSettingsIniValue;
 using ThemeDetail::kdeRgb;
 using ThemeDetail::kdeValue;
+using ThemeDetail::plainPortalValue;
 
 bool ThemeManager::kdeDarkFromGlobals(const QByteArray& content, bool* known) {
     if (known) *known = false;
@@ -135,6 +140,74 @@ bool ThemeManager::gtkDarkFromSettingsIni(const QByteArray& content, bool* known
     if (!hasSetting) return false;
     if (known) *known = true;
     return (hasPreferDark && preferDark) || themeDark;
+}
+
+void ThemeManager::applySystemAccentColor(const QColor& detectedAccent) {
+    QColor next = detectedAccent;
+    if (!next.isValid()) next = kdeAccentFromGlobals(kdeGlobals());
+    if (!next.isValid()) {
+        QColor highlight = m_systemPalette.color(QPalette::Highlight);
+        if (highlight.isValid() && highlight != Qt::black && highlight != Qt::white) {
+            next = highlight;
+        }
+    }
+    if (!next.isValid() || next == m_systemAccentColor) return;
+    m_systemAccentColor = next;
+    emit systemAccentColorChanged(m_systemAccentColor);
+    if (m_themeMode == 2) {
+        notifyThemeColorsChanged();
+    }
+}
+
+bool ThemeManager::portalColorSchemeFromVariant(const QVariant& raw, bool* known) {
+    if (known) *known = false;
+    const QVariant v = plainPortalValue(raw);
+    if (v.typeId() == QMetaType::QString) {
+        const QString s = v.toString().trimmed();
+        if (s.isEmpty()) return false;
+        if (s.contains(QLatin1String("dark"), Qt::CaseInsensitive)) {
+            if (known) *known = true;
+            return true;
+        }
+        if (s.compare(QLatin1String("default"), Qt::CaseInsensitive) == 0
+            || s.contains(QLatin1String("light"), Qt::CaseInsensitive)) {
+            if (known) *known = true;
+            return false;
+        }
+        return false;
+    }
+    bool ok = false;
+    const uint value = v.toUInt(&ok);
+    if (!ok) return false;
+    if (value == 1) {
+        if (known) *known = true;
+        return true;
+    }
+    if (value == 2) {
+        if (known) *known = true;
+        return false;
+    }
+    return false;
+}
+
+QColor ThemeManager::portalAccentFromVariant(const QVariant& raw) {
+    auto colorFromRgb = [](double r, double g, double b) -> QColor {
+        if (!std::isfinite(r) || !std::isfinite(g) || !std::isfinite(b)) return QColor();
+        if (r < 0.0 || r > 1.0 || g < 0.0 || g > 1.0 || b < 0.0 || b > 1.0) return QColor();
+        return QColor::fromRgbF(r, g, b);
+    };
+    const QVariant v = plainPortalValue(raw);
+    if (v.typeId() == QMetaType::QVariantList) {
+        const QVariantList list = v.toList();
+        if (list.size() < 3) return QColor();
+        bool okR = false, okG = false, okB = false;
+        const double r = list.at(0).toDouble(&okR);
+        const double g = list.at(1).toDouble(&okG);
+        const double b = list.at(2).toDouble(&okB);
+        if (!okR || !okG || !okB) return QColor();
+        return colorFromRgb(r, g, b);
+    }
+    return QColor();
 }
 
 void ThemeManager::applyPortalDarkMode(bool dark) {

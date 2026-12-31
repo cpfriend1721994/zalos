@@ -615,29 +615,4 @@ BinNetMessage DbCross::parseBinNet(const uint8_t* buf, size_t len, bool idsOnly)
     return result;
 }
 
-bool DbCross::verifyCryptoSelfTest() {
-    try {
-        std::string testKeyStr = "0123456789ABCDEF0123456789ABCDEF";
-        auto key = deriveAes256Key(testKeyStr);
-        std::vector<uint8_t> iv = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
-        std::string secret = "Zalos Qt6 E2EE Self-Test Passed!";
-        std::vector<uint8_t> plaintext(secret.begin(), secret.end());
-
-        EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
-        EVP_EncryptInit_ex(ctx, EVP_aes_256_cbc(), nullptr, key.data(), iv.data());
-        std::vector<uint8_t> ciphertext(plaintext.size() + AES_BLOCK_SIZE);
-        int len1 = 0, len2 = 0;
-        EVP_EncryptUpdate(ctx, ciphertext.data(), &len1, plaintext.data(), static_cast<int>(plaintext.size()));
-        EVP_EncryptFinal_ex(ctx, ciphertext.data() + len1, &len2);
-        ciphertext.resize(len1 + len2);
-        EVP_CIPHER_CTX_free(ctx);
-
-        auto decrypted = decryptAes256Cbc(ciphertext, key, iv);
-        std::string result(decrypted.begin(), decrypted.end());
-        return result == secret;
-    } catch (...) {
-        return false;
-    }
-}
-
 }

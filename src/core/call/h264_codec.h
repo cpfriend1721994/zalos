@@ -77,7 +77,5 @@ private:
 
 bool imageToI420Into(const QImage& source, QSize size, QByteArray& out);
 bool frameToI420Into(const Media::ZVideoFrame& frame, QSize size, QByteArray& out);
-QByteArray imageToI420(const QImage& source, QSize size);
-QByteArray frameToI420(const Media::ZVideoFrame& frame, QSize size);
 
 }

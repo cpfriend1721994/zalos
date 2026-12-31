@@ -522,12 +522,6 @@ bool imageToI420Into(const QImage& source, QSize size, QByteArray& out) {
     return true;
 }
 
-QByteArray imageToI420(const QImage& source, QSize size) {
-    QByteArray out;
-    if (!imageToI420Into(source, size, out)) return {};
-    return out;
-}
-
 bool frameToI420Into(const Media::ZVideoFrame& source, QSize size, QByteArray& out) {
     const int w = size.width() & ~1;
     const int h = size.height() & ~1;
@@ -543,12 +537,6 @@ bool frameToI420Into(const Media::ZVideoFrame& source, QSize size, QByteArray& o
         if (planar ? planarToI420(source, crop, w, h, out) : packedToI420(source, crop, w, h, out)) return true;
     }
     return imageToI420Into(source.toImage(), size, out);
-}
-
-QByteArray frameToI420(const Media::ZVideoFrame& source, QSize size) {
-    QByteArray out;
-    if (!frameToI420Into(source, size, out)) return {};
-    return out;
 }
 
 }

@@ -55,15 +55,8 @@ private slots:
         client.selectConversation("u-hint", "Fixture Hint", "");
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider("avatar", new AvatarImageProvider);
-        engine.addImageProvider("media", new AvatarImageProvider(false));
-        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath("qrc:/");
-        engine.addImportPath("qrc:/qt/qml");
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1280, 800));
         QVERIFY(window != nullptr);
-        window->resize(1280, 800);
 
         QQuickItem* input = nullptr;
         QTRY_VERIFY((input = window->findChild<QQuickItem*>(QStringLiteral("msgInput"))) != nullptr);
@@ -144,15 +137,8 @@ private slots:
         for (int i = 0; i < 12; ++i) gifs.append(QVariantMap{{"preview", ""}, {"url", QStringLiteral("fixture-%1").arg(i)}});
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1100, 760));
         QVERIFY(window != nullptr);
-        window->resize(1100, 760);
         window->show();
         QVERIFY(QTest::qWaitForWindowExposed(window));
         QQuickItem* chatArea = nullptr;
@@ -206,15 +192,8 @@ private slots:
         client.selectConversation(QStringLiteral("u-speak"), QStringLiteral("Fixture Speak"), QString());
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1100, 760));
         QVERIFY(window != nullptr);
-        window->resize(1100, 760);
         window->show();
         QVERIFY(QTest::qWaitForWindowExposed(window));
         QQuickItem* input = nullptr;
@@ -356,10 +335,7 @@ private slots:
         QCOMPARE(client.settings()->composerToolsOnTop(), false);
 
         QQmlEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        prepareEngine(engine);
         engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
 
         QQmlComponent comp(&engine);
@@ -776,15 +752,8 @@ private slots:
         client.selectConversation(conv.id, conv.name, "");
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider("avatar", new AvatarImageProvider);
-        engine.addImageProvider("media", new AvatarImageProvider(false));
-        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath("qrc:/");
-        engine.addImportPath("qrc:/qt/qml");
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1280, 800));
         QVERIFY(window != nullptr);
-        window->resize(1280, 800);
         window->show();
         QVERIFY(QTest::qWaitForWindowExposed(window));
         TestSupport::waitForUiSettled(window, 200);
@@ -865,15 +834,8 @@ private slots:
         client.selectConversation(QStringLiteral("u-qm"), QStringLiteral("Fixture Quick"), QString());
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider("avatar", new AvatarImageProvider);
-        engine.addImageProvider("media", new AvatarImageProvider(false));
-        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath("qrc:/");
-        engine.addImportPath("qrc:/qt/qml");
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1280, 800));
         QVERIFY(window != nullptr);
-        window->resize(1280, 800);
         TestSupport::waitForUiSettled(window, 600);
         auto* chatArea = window->findChild<QQuickItem*>(QStringLiteral("chatArea"));
         QVERIFY(chatArea != nullptr);
@@ -1364,15 +1326,8 @@ private slots:
         client.selectConversation(QStringLiteral("g-tag"), QStringLiteral("Fixture Tag Group"), QString());
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider("avatar", new AvatarImageProvider);
-        engine.addImageProvider("media", new AvatarImageProvider(false));
-        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath("qrc:/");
-        engine.addImportPath("qrc:/qt/qml");
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1280, 800));
         QVERIFY(window != nullptr);
-        window->resize(1280, 800);
         QQuickItem* input = nullptr;
         QTRY_VERIFY_WITH_TIMEOUT((input = window->findChild<QQuickItem*>(QStringLiteral("msgInput"))) != nullptr, 3000);
         input->forceActiveFocus();
@@ -1528,15 +1483,8 @@ private slots:
         client.selectConversation(QStringLiteral("g-lines"), QStringLiteral("Fixture Lines Group"), QString());
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider("avatar", new AvatarImageProvider);
-        engine.addImageProvider("media", new AvatarImageProvider(false));
-        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath("qrc:/");
-        engine.addImportPath("qrc:/qt/qml");
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1280, 800));
         QVERIFY(window != nullptr);
-        window->resize(1280, 800);
         QQuickItem* input = nullptr;
         QTRY_VERIFY_WITH_TIMEOUT((input = window->findChild<QQuickItem*>(QStringLiteral("msgInput"))) != nullptr, 3000);
         auto* flick = window->findChild<QQuickItem*>(QStringLiteral("composerFlick"));
@@ -1602,15 +1550,8 @@ private slots:
         client.selectConversation(QStringLiteral("g-note"), QStringLiteral("Fixture Note Group"), QString());
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider("avatar", new AvatarImageProvider);
-        engine.addImageProvider("media", new AvatarImageProvider(false));
-        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath("qrc:/");
-        engine.addImportPath("qrc:/qt/qml");
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1280, 800));
         QVERIFY(window != nullptr);
-        window->resize(1280, 800);
         QQuickItem* chatArea = nullptr;
         QTRY_VERIFY_WITH_TIMEOUT((chatArea = window->findChild<QQuickItem*>(QStringLiteral("chatArea"))) != nullptr, 3000);
 
@@ -1650,15 +1591,8 @@ private slots:
         client.selectConversation(QStringLiteral("u-menu"), QStringLiteral("Fixture Menu"), QString());
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider("avatar", new AvatarImageProvider);
-        engine.addImageProvider("media", new AvatarImageProvider(false));
-        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath("qrc:/");
-        engine.addImportPath("qrc:/qt/qml");
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1280, 800));
         QVERIFY(window != nullptr);
-        window->resize(1280, 800);
         QQuickItem* input = nullptr;
         QTRY_VERIFY_WITH_TIMEOUT((input = window->findChild<QQuickItem*>(QStringLiteral("msgInput"))) != nullptr, 3000);
         TestSupport::waitForUiSettled(window, 300);
@@ -1702,15 +1636,8 @@ private slots:
         client.selectConversation(QStringLiteral("u-draft"), QStringLiteral("Fixture Draft"), QString());
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider("avatar", new AvatarImageProvider);
-        engine.addImageProvider("media", new AvatarImageProvider(false));
-        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath("qrc:/");
-        engine.addImportPath("qrc:/qt/qml");
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1280, 800));
         QVERIFY(window != nullptr);
-        window->resize(1280, 800);
         QTRY_VERIFY_WITH_TIMEOUT(window->findChild<QQuickItem*>(QStringLiteral("msgInput")) != nullptr, 3000);
         auto* viewer = engine.singletonInstance<Zalos::Core::Views::ImageViewerState*>("Zalos", "ImageViewerState");
         QVERIFY(viewer != nullptr);
@@ -1884,15 +1811,8 @@ private slots:
             QVERIFY(html2.contains(QStringLiteral("color:#15a85f;")));
 
             QQmlApplicationEngine engine;
-            engine.addImageProvider("avatar", new AvatarImageProvider);
-            engine.addImageProvider("media", new AvatarImageProvider(false));
-            engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
-            engine.addImportPath("qrc:/");
-            engine.addImportPath("qrc:/qt/qml");
-            loadMainWindow(engine);
-            auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+            auto* window = openMainWindow(engine, QSize(1280, 800));
             QVERIFY(window != nullptr);
-            window->resize(1280, 800);
             window->show();
             QVERIFY(QTest::qWaitForWindowExposed(window));
             TestSupport::waitForUiSettled(window, 200);

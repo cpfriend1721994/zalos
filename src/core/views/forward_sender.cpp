@@ -10,24 +10,16 @@ ForwardSender::ForwardSender(QObject* parent) : QObject(parent), m_sent(new IdSe
 bool ForwardSender::sendTo(const QString& id, const QString& name) {
     Network::ZaloClient* client = Network::ZaloClient::s_instance;
     if (!client || id.isEmpty() || m_sent->contains(id) || m_pending->contains(id)) return false;
-    const Platform::UiState* ui = client->ui();
-    const QString mode = ui->forwardMode();
-    const bool picksContact = mode == QLatin1String("pickContact");
-    if (mode == QLatin1String("card")) {
-        client->sendContactCard(id, ui->forwardCardUid(), QString());
-    } else if (mode == QLatin1String("qrImage")) {
-        client->sendFileToConversation(id, ui->forwardFilePath());
-    } else if (picksContact) {
+    const Platform::ForwardRequest request = client->ui()->forwardRequest();
+    if (request.mode == QLatin1String("pickContact")) {
         client->sendContactCard(client->currentConversationId(), id, name);
-    } else {
-        m_pending->add(id);
-        if (mode == QLatin1String("messages")) client->forwardMessagesTo(id);
-        else if (mode == QLatin1String("share")) client->shareMessage(id, ui->forwardSourceMsgId());
-        else client->forwardMessage(id, ui->forwardSourceMsgId());
-        return false;
+        m_sent->add(id);
+        return true;
     }
-    m_sent->add(id);
-    return picksContact;
+    const bool fireAndForget = request.mode == QLatin1String("card") || request.mode == QLatin1String("qrImage");
+    (fireAndForget ? m_sent : m_pending)->add(id);
+    client->sendForwardRequest(id, request);
+    return false;
 }
 
 }

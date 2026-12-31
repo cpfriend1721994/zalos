@@ -30,9 +30,7 @@ private slots:
         ZaloClient client;
         ThemeManager themeMgr;
         QQmlEngine engine;
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        prepareEngine(engine);
         QQmlComponent component(&engine);
         component.setData(R"(import QtQuick
 import Zalos
@@ -107,10 +105,7 @@ Window {
         reactAs(QStringLiteral("u-wide-short"));
 
         QQmlEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        prepareEngine(engine);
         QQmlComponent component(&engine);
         component.setData(R"(import QtQuick
 import Zalos
@@ -211,15 +206,8 @@ Window {
         client.pins()->applyListForTesting(peer, QJsonObject{{"data", QJsonArray{pin}}}, false);
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider("avatar", new AvatarImageProvider);
-        engine.addImageProvider("media", new AvatarImageProvider(false));
-        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath("qrc:/");
-        engine.addImportPath("qrc:/qt/qml");
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1280, 800));
         QVERIFY(window != nullptr);
-        window->resize(1280, 800);
         TestSupport::waitForUiSettled(window, 600);
         auto* list = window->findChild<QQuickItem*>(QStringLiteral("messageList"));
         auto* pinBar = window->findChild<QQuickItem*>(QStringLiteral("pinBar"));
@@ -545,10 +533,7 @@ Window {
         client.ui()->setShowUserProfileModal(false);
 
         QQmlEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        prepareEngine(engine);
         QQmlComponent component(&engine);
         component.setData(R"(import QtQuick
 import Zalos
@@ -649,15 +634,8 @@ Window {
                 {"rMsg", QJsonArray{QJsonObject{{"gMsgID", "63039"}}}}}}}}, false);
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider("avatar", new AvatarImageProvider);
-        engine.addImageProvider("media", new AvatarImageProvider(false));
-        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath("qrc:/");
-        engine.addImportPath("qrc:/qt/qml");
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1280, 800));
         QVERIFY(window != nullptr);
-        window->resize(1280, 800);
         TestSupport::waitForUiSettled(window, 600);
         auto* chatArea = window->findChild<QQuickItem*>(QStringLiteral("chatArea"));
         auto* list = window->findChild<QQuickItem*>(QStringLiteral("messageList"));

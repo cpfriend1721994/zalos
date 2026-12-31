@@ -11,6 +11,15 @@
 
 namespace Zalos::Core::Platform {
 
+struct ForwardRequest {
+    QString mode;
+    QString sourceMsgId;
+    QStringList sourceMsgIds;
+    QString preview;
+    QString cardUid;
+    QString filePath;
+};
+
 class UiState : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
@@ -39,15 +48,6 @@ class UiState : public QObject {
     Q_PROPERTY(bool anyModalOpen READ anyModalOpen NOTIFY modalStateChanged FINAL)
 
 public:
-    struct ForwardRequest {
-        QString mode;
-        QString sourceMsgId;
-        QStringList sourceMsgIds;
-        QString preview;
-        QString cardUid;
-        QString filePath;
-    };
-
     struct Overlay {
         std::function<bool()> isOpen;
         std::function<void()> close;
@@ -100,6 +100,7 @@ public:
     QString forwardMode() const { return m_forward.mode; }
     QString forwardCardUid() const { return m_forward.cardUid; }
     QString forwardFilePath() const { return m_forward.filePath; }
+    const ForwardRequest& forwardRequest() const { return m_forward; }
     void openForward(ForwardRequest request);
     Q_INVOKABLE void closeForwardModal();
 

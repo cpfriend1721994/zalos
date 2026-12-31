@@ -7,18 +7,15 @@ Item {
     id: bar
     required property string phase
     required property bool deviceMenuOpen
-    required property bool screenShareOn
-    required property bool screenSharePending
     property list<var> quickReplies: []
     property Item quickReplyAnchor: null
     readonly property Item settingsButton: callSettingsBtn
-    readonly property color dangerFill: ThemeManager.badgeColor
-    readonly property color dangerHover: "#FF5648"
     signal deviceMenuToggleRequested()
 
     readonly property bool active: bar.phase === "connected" || bar.phase === "connecting" || bar.phase === "outgoing"
     readonly property int buttonBottomMargin: Theme.dp(24)
     readonly property int circleSize: Theme.dp(56)
+    readonly property int pillSize: Math.min(Theme.dp(48), Math.max(Theme.dp(38), Math.floor((bar.width - Theme.dp(116)) / 8)))
     readonly property int controlsTop: bar.height - bar.buttonBottomMargin - bar.circleSize
     height: bar.buttonBottomMargin + bar.circleSize + Theme.dp(12)
 
@@ -36,38 +33,15 @@ Item {
         PopupPlacement.placeMenuAtItem(quickReplyMenu, bar.quickReplyAnchor, ZOverlay.overlay, 0, -Theme.dp(14));
     }
 
-    component PillButton: ZIconButton {
-        id: pb
-        property bool activeDanger: false
-        property bool activeAccent: false
+    component PillButton: CallActionButton {
         anchors.verticalCenter: controlRow.verticalCenter
-        width: Math.min(Theme.dp(48), Math.max(Theme.dp(38), Math.floor((bar.width - Theme.dp(116)) / 8)))
-        height: pb.width
-        radius: pb.width / 2
-        opacity: pb.enabled ? 1.0 : 0.4
-        overlayStyle: false
-        color: pb.activeDanger
-            ? bar.dangerFill
-            : (pb.activeAccent ? Theme.zaloBlueLight : ThemeManager.surfaceColor)
-        hoverColor: pb.activeDanger
-            ? bar.dangerHover
-            : (pb.activeAccent ? Theme.zaloBlueLight : ThemeManager.controlFillHoverColor)
-        borderColor: pb.activeDanger
-            ? Theme.clearColor
-            : (pb.activeAccent ? Theme.zaloBlue : ThemeManager.controlBorderColor)
-        borderWidth: 1
+        diameter: bar.pillSize
         iconSize: 22
-        iconColor: pb.activeDanger
-            ? Theme.textOnColor
-            : (pb.activeAccent ? Theme.zaloBlueTonalText : ThemeManager.textColor)
-        tooltipDelay: 400
     }
 
-    component CircleButton: ZIconButton {
+    component AnswerButton: ZIconButton {
         width: bar.circleSize
         height: bar.circleSize
-        color: bar.dangerFill
-        hoverColor: bar.dangerHover
         iconSize: 28
         iconColor: Theme.textOnColor
         overlayStyle: false
@@ -82,8 +56,11 @@ Item {
         spacing: bar.width < 560 ? Theme.dp(8) : Theme.dp(12)
         baselineOffset: 0
 
-        CircleButton {
+        CallActionButton {
             visible: bar.phase === "incoming"
+            activeDanger: true
+            diameter: bar.circleSize
+            iconSize: 28
             iconName: "call_end"
             tooltip: I18n.t("Từ chối", "Decline")
             onClicked: ZaloClient.calls.reject()
@@ -96,7 +73,7 @@ Item {
             tooltip: I18n.t("Từ chối và gửi tin nhắn nhanh", "Decline and send a quick message")
             onClicked: bar.openQuickReplyMenu(quickReplyBtn)
         }
-        CircleButton {
+        AnswerButton {
             visible: bar.phase === "incoming" && ZaloClient.calls.canAnswer && ZaloClient.calls.isVideo
             iconName: "phone"
             color: Theme.zaloBlue
@@ -104,7 +81,7 @@ Item {
             tooltip: I18n.t("Trả lời không camera", "Answer without camera")
             onClicked: ZaloClient.calls.accept(true)
         }
-        CircleButton {
+        AnswerButton {
             visible: bar.phase === "incoming" && ZaloClient.calls.canAnswer
             iconName: ZaloClient.calls.isVideo ? "video" : "phone"
             color: Theme.onlineGreen
@@ -125,41 +102,28 @@ Item {
             tooltip: I18n.t("Chuyển sang video", "Switch to video")
             onClicked: ZaloClient.calls.requestVideoUpgrade()
         }
-        PillButton {
-            visible: !!(ZaloClient.calls.isVideo) && bar.active
-            enabled: !!(ZaloClient.calls.capture.cameraAvailable || ZaloClient.calls.capture.cameraOn)
-            iconName: ZaloClient.calls.capture.cameraOn ? "video" : "video_off"
-            activeDanger: !(ZaloClient.calls.capture.cameraOn)
-            tooltip: ZaloClient.calls.capture.cameraOn ? I18n.t("Tắt camera", "Turn off camera") : I18n.t("Bật camera", "Turn on camera")
-            onClicked: ZaloClient.calls.capture.setCamera(!ZaloClient.calls.capture.cameraOn)
+        CallCameraButton {
+            anchors.verticalCenter: controlRow.verticalCenter
+            callActive: bar.active
+            diameter: bar.pillSize
+            iconSize: 22
         }
-        PillButton {
-            visible: !!(ZaloClient.calls.isVideo && ZaloClient.calls.videoSupported) && bar.phase === "connected"
-            enabled: !!(ZaloClient.calls.capture.screenShareAvailable || ZaloClient.calls.capture.screenShareOn || ZaloClient.calls.capture.screenSharePending)
-            iconName: (bar.screenShareOn || bar.screenSharePending) ? "stop_screen_share" : "screen_share"
-            activeAccent: bar.screenShareOn || bar.screenSharePending
-            tooltip: (bar.screenShareOn || bar.screenSharePending) ? I18n.t("Dừng chia sẻ màn hình", "Stop sharing screen") : I18n.t("Chia sẻ màn hình", "Share screen")
-            onClicked: ZaloClient.calls.capture.requestScreenShare()
+        CallScreenShareButton {
+            anchors.verticalCenter: controlRow.verticalCenter
+            phase: bar.phase
+            diameter: bar.pillSize
+            iconSize: 22
         }
-        CircleButton {
+        CallMuteButton {
             visible: bar.active
-            color: ZaloClient.calls.muted ? bar.dangerFill : ThemeManager.surfaceColor
-            hoverColor: ZaloClient.calls.muted ? bar.dangerHover : ThemeManager.controlFillHoverColor
-            borderColor: ZaloClient.calls.muted ? Theme.clearColor : ThemeManager.controlBorderColor
-            borderWidth: 1
+            diameter: bar.circleSize
             iconSize: 26
-            iconColor: ZaloClient.calls.muted ? Theme.textOnColor : ThemeManager.textColor
-            iconName: ZaloClient.calls.muted ? "mic_off" : "mic"
-            tooltip: ZaloClient.calls.muted ? I18n.t("Bật micro", "Unmute") : I18n.t("Tắt micro", "Mute")
-            onClicked: ZaloClient.calls.setMuted(!ZaloClient.calls.muted)
         }
-        CircleButton {
+        CallHangupButton {
             visible: bar.phase !== "incoming"
-            color: bar.dangerFill
-            hoverColor: bar.dangerHover
-            iconName: bar.phase === "ended" ? "close" : "call_end"
-            tooltip: bar.phase === "ended" ? I18n.t("Đóng", "Close") : I18n.t("Kết thúc", "End call")
-            onClicked: ZaloClient.calls.hangup()
+            phase: bar.phase
+            diameter: bar.circleSize
+            iconSize: 28
         }
         PillButton {
             visible: bar.active
@@ -168,12 +132,11 @@ Item {
             tooltip: ZaloClient.calls.recording ? I18n.t("Dừng ghi âm", "Stop recording") : I18n.t("Ghi âm cuộc gọi", "Record call")
             onClicked: ZaloClient.calls.setRecording(!ZaloClient.calls.recording)
         }
-        PillButton {
-            visible: bar.phase === "connected" && !ZaloClient.calls.isGroup
-            iconName: "pause"
-            activeAccent: !!(ZaloClient.calls.held)
-            tooltip: ZaloClient.calls.held ? I18n.t("Tiếp tục cuộc gọi", "Resume call") : I18n.t("Giữ máy", "Hold call")
-            onClicked: ZaloClient.calls.setHold(!ZaloClient.calls.held)
+        CallHoldButton {
+            anchors.verticalCenter: controlRow.verticalCenter
+            phase: bar.phase
+            diameter: bar.pillSize
+            iconSize: 22
         }
         PillButton {
             id: callSettingsBtn

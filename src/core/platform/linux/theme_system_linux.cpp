@@ -17,7 +17,6 @@
 #include <QFileSystemWatcher>
 #include <QRegularExpression>
 #include <algorithm>
-#include <cmath>
 #include <functional>
 
 namespace Zalos::Core::Platform {
@@ -33,6 +32,19 @@ bool isKdeSession() {
     return kde;
 }
 
+QVariant plainPortalValue(const QVariant& raw) {
+    QVariant v = raw;
+    for (int i = 0; i < 4 && v.canConvert<QDBusVariant>(); ++i) v = v.value<QDBusVariant>().variant();
+    if (!v.canConvert<QDBusArgument>()) return v;
+    const QDBusArgument arg = v.value<QDBusArgument>();
+    if (arg.currentType() != QDBusArgument::StructureType) return v;
+    double r = -1.0, g = -1.0, b = -1.0;
+    arg.beginStructure();
+    arg >> r >> g >> b;
+    arg.endStructure();
+    return QVariantList{r, g, b};
+}
+
 }
 
 using ThemeDetail::gtkSettingsIniValue;
@@ -42,6 +54,7 @@ using ThemeDetail::kdeRgb;
 using ThemeDetail::kdeValue;
 using ThemeDetail::parseKdeGlobals;
 using ThemeDetail::pickUiFont;
+using ThemeDetail::plainPortalValue;
 
 namespace {
 
@@ -65,13 +78,6 @@ constexpr qint64 kMaxKdeGlobalsBytes = 256 * 1024;
 
 QString kdeGlobalsPath() {
     return QDir::homePath() + QStringLiteral("/.config/kdeglobals");
-}
-
-QVariant unwrapDbusVariant(QVariant v) {
-    for (int i = 0; i < 4 && v.canConvert<QDBusVariant>(); ++i) {
-        v = v.value<QDBusVariant>().variant();
-    }
-    return v;
 }
 
 using PortalReadHandler = std::function<void(ThemeManager*, const QDBusPendingReply<QDBusVariant>&)>;
@@ -163,83 +169,6 @@ void ThemeManager::watchKdeGlobals() {
     }
     if (QFile::exists(path)) m_kdeWatcher->addPath(path);
     if (QDir(dir).exists()) m_kdeWatcher->addPath(dir);
-}
-
-void ThemeManager::applySystemAccentColor(const QColor& detectedAccent) {
-    QColor next = detectedAccent;
-    if (!next.isValid()) next = kdeAccentFromGlobals(kdeGlobals());
-    if (!next.isValid()) {
-        QColor highlight = m_systemPalette.color(QPalette::Highlight);
-        if (highlight.isValid() && highlight != Qt::black && highlight != Qt::white) {
-            next = highlight;
-        }
-    }
-    if (!next.isValid() || next == m_systemAccentColor) return;
-    m_systemAccentColor = next;
-    emit systemAccentColorChanged(m_systemAccentColor);
-    if (m_themeMode == 2) {
-        notifyThemeColorsChanged();
-    }
-}
-
-bool ThemeManager::portalColorSchemeFromVariant(const QVariant& raw, bool* known) {
-    if (known) *known = false;
-    const QVariant v = unwrapDbusVariant(raw);
-    if (v.typeId() == QMetaType::QString) {
-        const QString s = v.toString().trimmed();
-        if (s.isEmpty()) return false;
-        if (s.contains(QLatin1String("dark"), Qt::CaseInsensitive)) {
-            if (known) *known = true;
-            return true;
-        }
-        if (s.compare(QLatin1String("default"), Qt::CaseInsensitive) == 0
-            || s.contains(QLatin1String("light"), Qt::CaseInsensitive)) {
-            if (known) *known = true;
-            return false;
-        }
-        return false;
-    }
-    bool ok = false;
-    const uint value = v.toUInt(&ok);
-    if (!ok) return false;
-    if (value == 1) {
-        if (known) *known = true;
-        return true;
-    }
-    if (value == 2) {
-        if (known) *known = true;
-        return false;
-    }
-    return false;
-}
-
-QColor ThemeManager::portalAccentFromVariant(const QVariant& raw) {
-    auto colorFromRgb = [](double r, double g, double b) -> QColor {
-        if (!std::isfinite(r) || !std::isfinite(g) || !std::isfinite(b)) return QColor();
-        if (r < 0.0 || r > 1.0 || g < 0.0 || g > 1.0 || b < 0.0 || b > 1.0) return QColor();
-        return QColor::fromRgbF(r, g, b);
-    };
-    const QVariant v = unwrapDbusVariant(raw);
-    if (v.canConvert<QDBusArgument>()) {
-        const QDBusArgument arg = v.value<QDBusArgument>();
-        if (arg.currentType() != QDBusArgument::StructureType) return QColor();
-        double r = -1.0, g = -1.0, b = -1.0;
-        arg.beginStructure();
-        arg >> r >> g >> b;
-        arg.endStructure();
-        return colorFromRgb(r, g, b);
-    }
-    if (v.typeId() == QMetaType::QVariantList) {
-        const QVariantList list = v.toList();
-        if (list.size() < 3) return QColor();
-        bool okR = false, okG = false, okB = false;
-        const double r = list.at(0).toDouble(&okR);
-        const double g = list.at(1).toDouble(&okG);
-        const double b = list.at(2).toDouble(&okB);
-        if (!okR || !okG || !okB) return QColor();
-        return colorFromRgb(r, g, b);
-    }
-    return QColor();
 }
 
 void ThemeManager::detectSystemAccentColor() {
@@ -400,7 +329,7 @@ void ThemeManager::detectWindowButtonLayout() {
         [](ThemeManager* self, const QDBusPendingReply<QDBusVariant>& reply) {
             QString spec;
             if (reply.isValid()) {
-                spec = unwrapDbusVariant(reply.value().variant()).toString().trimmed();
+                spec = plainPortalValue(reply.value().variant()).toString().trimmed();
             }
             if (spec.isEmpty()) {
                 spec = readGtkIniValue(QStringLiteral("gtk-decoration-layout"));
@@ -428,7 +357,7 @@ void ThemeManager::detectSystemFont() {
     readPortalSetting(this, QStringLiteral("org.gnome.desktop.interface"), QStringLiteral("font-name"),
         [gtkSpec, kdeSpec](ThemeManager* self, const QDBusPendingReply<QDBusVariant>& reply) {
             QString portalSpec;
-            if (reply.isValid()) portalSpec = unwrapDbusVariant(reply.value().variant()).toString();
+            if (reply.isValid()) portalSpec = plainPortalValue(reply.value().variant()).toString();
             self->applyDetectedFont(pickUiFont({portalSpec, gtkSpec, kdeSpec}));
         });
 }
@@ -467,14 +396,14 @@ void ThemeManager::onPortalSettingChanged(const QString& ns, const QString& key,
         detectGnomeOrPortalTheme();
     } else if (gnomeInterface && key == QLatin1String("font-name")) {
         if (raw.isValid() && !isKdeSession()) {
-            const QString spec = unwrapDbusVariant(raw).toString();
+            const QString spec = plainPortalValue(raw).toString();
             applyDetectedFont(pickUiFont({spec, readGtkIniValue(QStringLiteral("gtk-font-name"))}));
             return;
         }
         detectSystemFont();
     } else if (ns == QLatin1String("org.gnome.desktop.wm.preferences") && key == QLatin1String("button-layout")) {
         if (raw.isValid()) {
-            const QString spec = unwrapDbusVariant(raw).toString().trimmed();
+            const QString spec = plainPortalValue(raw).toString().trimmed();
             if (!spec.isEmpty()) {
                 applyWindowButtonLayout(spec, true);
                 return;

@@ -61,7 +61,6 @@ then wire it as a new `ZALOS_PLATFORM_BACKEND` value in `CMakeLists.txt`.
 | `browser_session_reader.h` | Import session from browser | Optional (returns unavailable in stub) |
 | `system_power_monitor.h` | Sleep/wake & network changes | `NSWorkspace` / `RegisterPowerSettingNotification` / `QNetworkInformation` |
 | `os_runtime.h` | Process limits, signals, env | POSIX `sigaction` on macOS/Android; Ctrl handler on Windows |
-| `platform_capabilities.h` | Feature flags for UI | Set `hasTray`, `hasDesktopScreenshot`, `hasAutostart`, `hasPrint`, `isMobile` |
 | `platform_camera.h` | Camera list & frame capture | AVFoundation / MediaFoundation / Android Camera2 |
 | `portal_screen_cast.h` | Screen sharing video stream | ScreenCaptureKit / Windows Graphics Capture / Android MediaProjection |
 

@@ -38,6 +38,20 @@
 #include "test_support_ws.h"
 #include <QRandomGenerator>
 
+namespace {
+
+QByteArray imageToI420(const QImage& source, QSize size) {
+    QByteArray out;
+    return imageToI420Into(source, size, out) ? out : QByteArray();
+}
+
+QByteArray frameToI420(const Zalos::Core::Media::ZVideoFrame& source, QSize size) {
+    QByteArray out;
+    return frameToI420Into(source, size, out) ? out : QByteArray();
+}
+
+}
+
 class TestSystemCall : public QObject {
     Q_OBJECT
 
@@ -597,15 +611,8 @@ private slots:
         client.setMyUidForTesting(owner);
         client.setUserForTesting(peer, QStringLiteral("Call Friend"), QString());
         QQmlApplicationEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1280, 800));
         QVERIFY(window != nullptr);
-        window->resize(1280, 800);
         window->show();
         QVERIFY(QTest::qWaitForWindowExposed(window));
         TestSupport::waitForUiSettled(window, 600);
@@ -1607,7 +1614,7 @@ private slots:
 
         QImage shot(64, 36, QImage::Format_RGB32);
         shot.fill(Qt::darkBlue);
-        const QByteArray i420 = Zalos::Core::Call::imageToI420(shot, QSize(32, 18));
+        const QByteArray i420 = imageToI420(shot, QSize(32, 18));
         QCOMPARE(i420.size(), 32 * 18 * 3 / 2);
 
         if (Zalos::Core::Call::OpenH264::instance().available()) {
@@ -1689,14 +1696,7 @@ private slots:
         client.selectConversation(conv.id, conv.name, QString());
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine);
         QVERIFY(window != nullptr);
         QObject::connect(&client, &ZaloClient::windowActivationRequested, window, [window]() {
             QMetaObject::invokeMethod(window, "showAndActivate");
@@ -2346,16 +2346,8 @@ private slots:
         client.setMyUidForTesting(QStringLiteral("u-me"));
         client.setAppLanguage(QStringLiteral("vi"));
         QQmlApplicationEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(1280, 800));
         QVERIFY(window != nullptr);
-        window->resize(1280, 800);
         window->show();
         QVERIFY(QTest::qWaitForWindowExposed(window));
 
@@ -2398,16 +2390,8 @@ private slots:
         client.setLoggedInForTesting(true);
         client.setMyUidForTesting(QStringLiteral("u-me"));
         QQmlApplicationEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(960, 680));
         QVERIFY(window != nullptr);
-        window->resize(960, 680);
         window->show();
         QVERIFY(QTest::qWaitForWindowExposed(window));
         auto* calls = client.calls();
@@ -2616,16 +2600,8 @@ private slots:
         client.setMyUidForTesting(QStringLiteral("u-me"));
 
         QQmlApplicationEngine engine;
-        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
-        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
-        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
-        engine.addImportPath(QStringLiteral("qrc:/"));
-        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
-        loadMainWindow(engine);
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        auto* window = openMainWindow(engine, QSize(960, 680));
         QVERIFY(window != nullptr);
-        window->resize(960, 680);
         window->show();
         QVERIFY(QTest::qWaitForWindowExposed(window));
 
