@@ -5602,6 +5602,8 @@ Item {
         const QString value = field("profileChattedSince")->property("value").toString();
         QVERIFY2(value.startsWith(QDateTime::fromMSecsSinceEpoch(firstTs).toString(QStringLiteral("M/yyyy")) + QStringLiteral(" (300 ")), qPrintable(value));
 
+        QCOMPARE(field("profileInfoTitle")->property("text").toString(), QStringLiteral("Thông tin cá nhân"));
+        QVERIFY(field("profileInfoTitle")->isVisible());
         QVERIFY(field("profileReportAbuse")->isVisible());
         QVERIFY(field("profileBlockUser")->isVisible());
         TestSupport::waitForUiSettled(window, 300);

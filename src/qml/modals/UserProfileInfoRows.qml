@@ -70,6 +70,13 @@ ColumnLayout {
         }
     }
 
+    ZHint {
+        objectName: "profileInfoTitle"
+        Layout.fillWidth: true
+        text: I18n.t("Thông tin cá nhân", "Personal information")
+        font.weight: Font.DemiBold
+    }
+
     ZLoadingRow {
         visible: ZaloClient.profile.loading
         Layout.topMargin: Theme.dp6
