@@ -260,14 +260,12 @@ void setupWindowLifecycle(QQuickWindow* window, QQmlApplicationEngine& engine, Z
     bgTrimTimer->setInterval(15000);
     QObject::connect(bgTrimTimer, &QTimer::timeout, window, [window, &engine, zaloClient, isWindowInactive]() {
         if (!isWindowInactive() || callInProgress(zaloClient)) return;
+        Zalos::Core::Paint::releaseWindowBuffers(window);
         zaloClient->trimMemoryForBackground();
         Zalos::Core::Paint::ScenePaint::clearCaches();
         engine.trimComponentCache();
         engine.collectGarbage();
-        if (!window->isVisible()) {
-            window->releaseResources();
-            Zalos::Core::Paint::releaseWindowBuffers(window);
-        }
+        if (!window->isVisible()) window->releaseResources();
         Zalos::App::Bootstrap::markColdAnonymousMappings();
         if (const QString usage = Zalos::Core::allocatorUsage(); !usage.isEmpty()) {
             std::cerr << "[zalos] heap after background trim: " << usage.toStdString() << std::endl;
@@ -275,7 +273,6 @@ void setupWindowLifecycle(QQuickWindow* window, QQmlApplicationEngine& engine, Z
     });
     zaloClient->setWindowVisible(window->isVisible());
     const auto updateViewing = [window, zaloClient, bgTrimTimer, isWindowInactive]() {
-        Zalos::Core::Paint::noteWindowDecoration(window);
         zaloClient->setWindowViewing(window->isVisible() && window->isActive()
                                      && window->visibility() != QWindow::Minimized);
         if (isWindowInactive()) bgTrimTimer->start();
@@ -480,22 +477,15 @@ int main(int argc, char* argv[]) {
         setupWindowLifecycle(window, engine, zaloClient, renderProfile, startupClock, performRestart);
     }
     installIdleHeapDecay(zaloClient);
-    const auto releaseBuffers = [&engine]() {
-        for (QObject* obj : engine.rootObjects()) {
-            Zalos::Core::Paint::releaseWindowBuffersWhenStill(qobject_cast<QQuickWindow*>(obj));
-        }
-    };
     Zalos::Core::Platform::IdleTrim idleTrim({
         .busy = [zaloClient]() { return callInProgress(zaloClient); },
-        .light = [zaloClient, &engine, releaseBuffers]() {
+        .light = [zaloClient, &engine]() {
             if (auto* store = zaloClient->offlineStore()) store->shrinkMemory();
             engine.collectGarbage();
-            releaseBuffers();
         },
-        .deep = [zaloClient, releaseBuffers]() {
+        .deep = [zaloClient]() {
             Zalos::Core::Platform::AvatarImageProvider::releaseDecodedImages();
             zaloClient->trimIdleCaches();
-            releaseBuffers();
         },
     });
     QObject::connect(&inputActivity, &Zalos::Core::Platform::InputActivity::used, &idleTrim,

@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The First Chat Opens at the Newest Message:** the first chat you opened after starting Zalos could open at the top and load older messages by itself.
 - **Scrolling During a Call Stays in the Call:** turning the mouse wheel over the full call screen no longer scrolls the chat behind it (#112).
 - **Touchpad Swipes Add Up:** on Wayland, swiping again while the chat or the chat list is still gliding now carries the speed on instead of stopping first. Swiping the other way still turns around at once (#111).
+- **No More Flicker on New KDE Versions:** after Zalos came back from the tray or was left alone for a minute, the window could keep jumping between old and new pictures until you moved it to another monitor or resized it. Zalos no longer clears picture memory that the desktop is still reading.
 
 ## [1.8.2] - 2026-12-30
 
