@@ -24,14 +24,6 @@ ZModal {
         onClicked: ZaloClient.groupAdmin.reload()
     }
     onCloseRequested: ZaloClient.groupAdmin.closeManage()
-    ZLazyConfirm {
-        id: upgradeConfirmLazy
-        danger: true
-        title: I18n.t("Nâng cấp thành Cộng đồng?", "Upgrade to a Community?")
-        message: I18n.t("Nhóm sẽ thành Cộng đồng và không thể chuyển lại thành nhóm thường.", "The group becomes a Community and cannot go back to a regular group.")
-        okText: I18n.t("Nâng cấp", "Upgrade")
-        onAccepted: ZaloClient.groupAdmin.upgradeGroupToCommunity(ZaloClient.groupAdmin.groupId)
-    }
     readonly property bool canEdit: ZaloClient.groupAdmin.canAdminister
     readonly property bool settingsKnown: ZaloClient.social.groupSettings.known
     readonly property real listLimit: Math.min(Theme.dp(320), Math.round(root.height / 2))
@@ -372,7 +364,7 @@ ZModal {
                 variant: "secondary"
                 iconName: "group_add"
                 text: I18n.t("Nâng cấp thành Cộng đồng", "Upgrade to Community")
-                onClicked: upgradeConfirmLazy.open()
+                onClicked: Confirm.upgradeGroup(ZaloClient.groupAdmin.groupId)
             }
         }
     }

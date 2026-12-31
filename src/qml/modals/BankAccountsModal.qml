@@ -25,8 +25,6 @@ ZModal {
     onCloseRequested: ZaloClient.ui.closeBankAccounts()
 
     property string viewMode: "list"
-    property int pendingDeleteId: 0
-    property bool pendingDeleteDefault: false
     property int qrBin: 0
     property string qrBankName: ""
     property string qrAccount: ""
@@ -200,11 +198,7 @@ ZModal {
                                 iconSize: 16
                                 iconColor: ThemeManager.secondaryTextColor
                                 tooltip: I18n.t("Xóa tài khoản", "Delete account")
-                                onClicked: {
-                                    root.pendingDeleteId = accountRow.account.accountId;
-                                    root.pendingDeleteDefault = accountRow.account.isDefault;
-                                    deleteDialogLazy.open();
-                                }
+                                onClicked: Confirm.removeBankAccount(accountRow.account.accountId, accountRow.account.isDefault)
                             }
                         }
                     }
@@ -226,15 +220,6 @@ ZModal {
             text: I18n.t("Thêm tài khoản ngân hàng", "Add bank account")
             onClicked: root.showCreateForm()
         }
-    }
-
-    ZLazyConfirm {
-        id: deleteDialogLazy
-        maxWidth: 340
-        danger: true
-        title: I18n.t("Xóa tài khoản ngân hàng?", "Delete this bank account?")
-        okText: I18n.t("Xóa", "Delete")
-        onAccepted: ZaloClient.bankAccounts.remove(root.pendingDeleteId, root.pendingDeleteDefault)
     }
 
     LazyPopup {

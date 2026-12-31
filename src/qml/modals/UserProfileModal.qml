@@ -5,43 +5,8 @@ import Zalos
 
 Item {
     id: root
-    property string pendingAvatarPhotoId: ""
     function openAvatarDeleteConfirm(photoId: string): void {
-        root.pendingAvatarPhotoId = photoId;
-        avatarDeleteConfirmLazy.open();
-    }
-    ZLazyConfirm {
-        id: unfriendConfirmLazy
-        danger: true
-        title: I18n.t("Xóa bạn này?", "Unfriend this person?")
-        message: I18n.t("Người này sẽ bị xóa khỏi danh sách bạn bè của bạn. Bạn có thể gửi lời mời lại sau.", "This person will be removed from your friends. You can send a new request later.")
-        okText: I18n.t("Xóa bạn", "Unfriend")
-        onAccepted: ZaloClient.removeFriend(ZaloClient.profile.userId)
-    }
-    ZLazyConfirm {
-        id: avatarDeleteConfirmLazy
-        dialogName: "avatarDeleteConfirmDialog"
-        danger: true
-        title: I18n.t("Xóa ảnh đại diện này?", "Delete this profile picture?")
-        okText: I18n.t("Xóa", "Delete")
-        onAccepted: ZaloClient.profile.deleteMyAvatar(root.pendingAvatarPhotoId)
-    }
-    ZLazyConfirm {
-        id: blockConfirmLazy
-        dialogName: "blockConfirmDialog"
-        danger: true
-        title: I18n.t("Chặn người này?", "Block this person?")
-        message: I18n.t("Người này sẽ không gửi được tin nhắn hay gọi cho bạn. Bạn có thể bỏ chặn bất cứ lúc nào.", "This person will not be able to message or call you. You can unblock them at any time.")
-        okText: I18n.t("Chặn", "Block")
-        onAccepted: ZaloClient.blockList.block(ZaloClient.profile.userId)
-    }
-    ZLazyConfirm {
-        id: reportConfirmLazy
-        danger: true
-        title: I18n.t("Báo cáo người này?", "Report this person?")
-        message: I18n.t("Báo cáo sẽ được gửi tới Zalo để xem xét. Bạn có thể chặn người này ngay bây giờ.", "The report will be sent to Zalo for review. You can block this person right away.")
-        okText: I18n.t("Báo cáo", "Report")
-        onAccepted: ZaloClient.reportAbuse(ZaloClient.profile.userId, false, 0, "")
+        Confirm.deleteAvatar(photoId);
     }
     function beginEditing(): void {
         root.syncDrafts(true);
@@ -683,9 +648,9 @@ Item {
                             active: !ZaloClient.profile.isSelf
                             Layout.fillWidth: true
                             sourceComponent: UserProfileFooter {
-                                onReportRequested: reportConfirmLazy.open()
-                                onBlockRequested: blockConfirmLazy.open()
-                                onUnfriendRequested: unfriendConfirmLazy.open()
+                                onReportRequested: Confirm.reportUser(ZaloClient.profile.userId)
+                                onBlockRequested: Confirm.blockUser(ZaloClient.profile.userId)
+                                onUnfriendRequested: Confirm.unfriend(ZaloClient.profile.userId)
                             }
                         }
                     }

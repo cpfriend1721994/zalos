@@ -9,15 +9,13 @@ namespace Zalos::Core::Paint {
 
 class ToggleItem : public PressableItem {
     Q_OBJECT
-    QML_NAMED_ELEMENT(ToggleItem)
-    Q_PROPERTY(Kind kind READ kind WRITE setKind NOTIFY kindChanged FINAL)
+    QML_ANONYMOUS
     Q_PROPERTY(bool checked READ checked WRITE setChecked NOTIFY checkedChanged FINAL)
     Q_PROPERTY(bool round READ round WRITE setRound NOTIFY roundChanged FINAL)
     Q_PROPERTY(QString text READ text WRITE setText NOTIFY textChanged FINAL)
 
 public:
     enum Kind { Switch, CheckBox, Radio };
-    Q_ENUM(Kind)
 
     struct CheckLook {
         bool checked{false};
@@ -27,14 +25,13 @@ public:
         bool round{false};
     };
 
-    explicit ToggleItem(QQuickItem* parent = nullptr);
+    explicit ToggleItem(QQuickItem* parent = nullptr, Kind kind = Switch);
     ~ToggleItem() override = default;
 
     static void paintCheck(QSGNode* parent, QQuickWindow* window, const QRectF& box, const CheckLook& look, qreal dpr);
     static void paintRing(QSGNode* parent, QQuickWindow* window, const QRectF& slot, const CheckLook& look, qreal dpr);
 
     Kind kind() const { return m_kind; }
-    void setKind(Kind kind);
     bool checked() const { return m_checked; }
     void setChecked(bool checked);
     bool round() const { return m_round; }
@@ -43,7 +40,6 @@ public:
     void setText(const QString& text) { assign(m_text, text, &ToggleItem::textChanged); }
 
 signals:
-    void kindChanged();
     void checkedChanged();
     void roundChanged();
     void textChanged();
@@ -51,6 +47,9 @@ signals:
 
 protected:
     void activate() override;
+    Access access() const override {
+        return {m_kind == Radio ? QAccessible::RadioButton : QAccessible::CheckBox, m_text, true, m_checked};
+    }
     void measure() override;
     void frame() override;
     bool animating() const override { return m_track.running() || m_knob.running(); }
@@ -65,9 +64,33 @@ private:
     QString m_text;
     Tween m_track;
     Tween m_knob{Tween::Curve::OutCubic};
-    Kind m_kind{Switch};
+    const Kind m_kind;
     bool m_checked{false};
     bool m_round{false};
+};
+
+class SwitchItem : public ToggleItem {
+    Q_OBJECT
+    QML_NAMED_ELEMENT(ZSwitch)
+
+public:
+    explicit SwitchItem(QQuickItem* parent = nullptr) : ToggleItem(parent, Switch) {}
+};
+
+class CheckBoxItem : public ToggleItem {
+    Q_OBJECT
+    QML_NAMED_ELEMENT(ZCheckBox)
+
+public:
+    explicit CheckBoxItem(QQuickItem* parent = nullptr) : ToggleItem(parent, CheckBox) {}
+};
+
+class RadioItem : public ToggleItem {
+    Q_OBJECT
+    QML_NAMED_ELEMENT(ZRadio)
+
+public:
+    explicit RadioItem(QQuickItem* parent = nullptr) : ToggleItem(parent, Radio) {}
 };
 
 }

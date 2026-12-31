@@ -24,28 +24,11 @@ ZModal {
 
     property string pendingLimitTitle: ""
     property string pendingLimitMessage: ""
-    property string pendingDeleteCatalogId: ""
-    property string pendingDeleteProductCatId: ""
-    property string pendingDeleteProductId: ""
-    property real pendingDeleteAutoReplyId: 0
 
     function openLimitDialog(title: string, message: string): void {
         root.pendingLimitTitle = title;
         root.pendingLimitMessage = message;
         catalogLimitLazy.open();
-    }
-    function openDeleteCatalog(targetId: string): void {
-        root.pendingDeleteCatalogId = targetId;
-        deleteCatalogLazy.open();
-    }
-    function openDeleteProduct(catId: string, productId: string): void {
-        root.pendingDeleteProductCatId = catId;
-        root.pendingDeleteProductId = productId;
-        deleteProductLazy.open();
-    }
-    function openDeleteAutoReply(targetId: real): void {
-        root.pendingDeleteAutoReplyId = targetId;
-        deleteAutoReplyLazy.open();
     }
 
     LazyPopup {
@@ -74,38 +57,6 @@ ZModal {
         fileMode: ZFilePicker.OpenFile
         nameFilters: [I18n.t("Hình ảnh (*.png *.jpg *.jpeg *.gif)", "Images (*.png *.jpg *.jpeg *.gif)")]
         onAccepted: ZaloClient.business.addProductPhoto(TextUtils.urlText(selectedFile))
-    }
-    ZLazyConfirm {
-        id: deleteCatalogLazy
-        danger: true
-        title: I18n.t("Xóa danh mục này?", "Delete this catalog?")
-        message: I18n.t("Danh mục và toàn bộ sản phẩm trong đó sẽ bị xóa. Thao tác này không hoàn tác được.", "The catalog and all its products will be deleted. This cannot be undone.")
-        okText: I18n.t("Xóa", "Delete")
-        onAccepted: ZaloClient.business.deleteCatalog(root.pendingDeleteCatalogId)
-    }
-    ZLazyConfirm {
-        id: deleteProductLazy
-        danger: true
-        title: I18n.t("Xóa sản phẩm này?", "Delete this product?")
-        message: I18n.t("Sản phẩm sẽ bị xóa khỏi danh mục. Thao tác này không hoàn tác được.", "The product will be removed from the catalog. This cannot be undone.")
-        okText: I18n.t("Xóa", "Delete")
-        onAccepted: ZaloClient.business.deleteProduct(root.pendingDeleteProductCatId, root.pendingDeleteProductId)
-    }
-    ZLazyConfirm {
-        id: deleteProductsLazy
-        danger: true
-        title: I18n.t("Xóa %1 sản phẩm?", "Delete %1 products?").arg(ZaloClient.business.selectedProductCount)
-        message: I18n.t("Các sản phẩm đã chọn sẽ bị xóa khỏi danh mục. Thao tác này không hoàn tác được.", "The selected products will be removed from the catalog. This cannot be undone.")
-        okText: I18n.t("Xóa", "Delete")
-        onAccepted: ZaloClient.business.deleteSelectedProducts()
-    }
-    ZLazyConfirm {
-        id: deleteAutoReplyLazy
-        danger: true
-        title: I18n.t("Xóa tin trả lời tự động này?", "Delete this auto-reply?")
-        message: I18n.t("Quy tắc trả lời tự động sẽ bị xóa. Thao tác này không hoàn tác được.", "The auto-reply rule will be deleted. This cannot be undone.")
-        okText: I18n.t("Xóa", "Delete")
-        onAccepted: ZaloClient.business.deleteAutoReply(root.pendingDeleteAutoReplyId)
     }
 
     Rectangle {
@@ -227,12 +178,12 @@ ZModal {
         id: catalogTabComp
         BusinessToolsCatalogTab {
             onDeleteCatalogRequested: function(catId: string): void {
-                root.openDeleteCatalog(catId);
+                Confirm.deleteCatalog(catId);
             }
             onDeleteProductRequested: function(catId: string, productId: string): void {
-                root.openDeleteProduct(catId, productId);
+                Confirm.deleteProduct(catId, productId);
             }
-            onDeleteProductsRequested: deleteProductsLazy.open()
+            onDeleteProductsRequested: Confirm.deleteSelectedProducts()
             onPhotoPickRequested: productPhotoPicker.open()
         }
     }
@@ -240,7 +191,7 @@ ZModal {
         id: autoReplyTabComp
         BusinessToolsAutoReplyTab {
             onDeleteRuleRequested: function(ruleId: real): void {
-                root.openDeleteAutoReply(ruleId);
+                Confirm.deleteAutoReply(ruleId);
             }
         }
     }

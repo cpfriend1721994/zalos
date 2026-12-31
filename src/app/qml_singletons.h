@@ -11,7 +11,9 @@
 #include "platform/system_tray.h"
 #include "platform/text_utils.h"
 #include "platform/theme_manager.h"
+#include "platform/tooltip_controller.h"
 #include "platform/variant_roles.h"
+#include "views/confirm_actions.h"
 #include "views/media_views.h"
 
 class QQmlEngine;
@@ -91,6 +93,17 @@ public:
     }
 };
 
+struct TooltipsSingleton {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Platform::TooltipController)
+    QML_NAMED_ELEMENT(Tooltips)
+    QML_SINGLETON
+public:
+    static Zalos::Core::Platform::TooltipController* create(QQmlEngine*, QJSEngine*) {
+        return existingInstance<Zalos::Core::Platform::TooltipController>();
+    }
+};
+
 struct VariantRolesSingleton {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Platform::VariantRoles)
@@ -110,6 +123,17 @@ struct TrayControllerSingleton {
 public:
     static Zalos::Core::Platform::SystemTrayController* create(QQmlEngine*, QJSEngine*) {
         return existingInstance<Zalos::Core::Platform::SystemTrayController>();
+    }
+};
+
+struct ConfirmSingleton {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ConfirmActions)
+    QML_NAMED_ELEMENT(Confirm)
+    QML_SINGLETON
+public:
+    static Zalos::Core::Views::ConfirmActions* create(QQmlEngine*, QJSEngine*) {
+        return new Zalos::Core::Views::ConfirmActions();
     }
 };
 

@@ -3,12 +3,14 @@
 #include "platform/input_activity.h"
 #include "scene_paint.h"
 #include "platform/theme_manager.h"
+#include "platform/tooltip_controller.h"
 
 #include <QSGNode>
 
 namespace Zalos::Core::Paint {
 
 using Platform::ThemeManager;
+using Platform::TooltipController;
 using Platform::InputActivity;
 
 namespace {
@@ -35,6 +37,32 @@ QColor overlayWhite(int alpha) { return QColor(255, 255, 255, alpha); }
 
 IconButtonItem::IconButtonItem(QQuickItem* parent) : PressableItem(parent) {
     setActiveFocusOnTab(true);
+    connect(this, &PressableItem::hoveredChanged, this, &IconButtonItem::syncTooltip);
+}
+
+IconButtonItem::~IconButtonItem() {
+    if (auto* tips = TooltipController::s_instance) tips->hide(this);
+}
+
+void IconButtonItem::syncTooltip() {
+    auto* tips = TooltipController::s_instance;
+    if (!tips) return;
+    if (hovered()) tips->show(this, m_tooltip, m_tooltipDelay);
+    else tips->hide(this);
+}
+
+void IconButtonItem::setTooltip(const QString& tooltip) {
+    if (m_tooltip == tooltip) return;
+    m_tooltip = tooltip;
+    if (hovered()) syncTooltip();
+    syncAccess();
+    emit tooltipChanged();
+}
+
+void IconButtonItem::setTooltipDelay(int delay) {
+    if (m_tooltipDelay == delay) return;
+    m_tooltipDelay = delay;
+    emit tooltipDelayChanged();
 }
 
 QColor IconButtonItem::iconColor() const {
@@ -234,6 +262,9 @@ ButtonItem::Colors ButtonItem::colors() const {
 }
 
 void ButtonItem::measure() {
+    const auto* theme = ThemeManager::s_instance;
+    const bool systemLook = theme && theme->hasSystemButtonColor() && m_variant != QLatin1String("danger");
+    setOpacity(isEnabled() || systemLook ? 1.0 : 0.5);
     qreal content = ScenePaint::TextLine(m_text, labelFont()).width();
     if (!m_iconName.isEmpty()) content += ScenePaint::dp(kButtonIcon) + ScenePaint::dp(kButtonSpacing);
     if (isChip()) {

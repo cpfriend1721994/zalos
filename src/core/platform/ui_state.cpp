@@ -5,7 +5,7 @@
 
 namespace Zalos::Core::Platform {
 
-UiState::UiState(QObject* parent) : QObject(parent) {}
+UiState::UiState(QObject* parent) : QObject(parent), m_confirm(new ConfirmService(this)) {}
 
 void UiState::addOverlay(Overlay overlay) { m_overlays.push_back(std::move(overlay)); }
 
@@ -192,6 +192,7 @@ void UiState::closeGroupCallPicker() {
 }
 
 void UiState::reset() {
+    m_confirm->dismiss();
     setShowSettingsModal(false);
     setShowUserProfileModal(false);
     setShowMyDocsProfileModal(false);

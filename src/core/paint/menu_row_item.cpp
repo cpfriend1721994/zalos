@@ -42,6 +42,7 @@ void MenuRowItem::trigger() {
 }
 
 void MenuRowItem::measure() {
+    setOpacity(isEnabled() ? 1.0 : 0.45);
     const bool touchSheet = InputActivity::s_instance && InputActivity::s_instance->touchActive() && window()
                             && window()->width() < ScenePaint::dp(kSheetWidth);
     const int spacing = ScenePaint::dp(kSpacing);

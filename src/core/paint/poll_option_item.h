@@ -12,7 +12,7 @@ class AvatarItem;
 
 class PollOptionItem : public PressableItem {
     Q_OBJECT
-    QML_NAMED_ELEMENT(PollOptionItem)
+    QML_NAMED_ELEMENT(ZPollOptionRow)
     Q_PROPERTY(QString text READ text WRITE setText NOTIFY textChanged FINAL)
     Q_PROPERTY(Mark mark READ mark WRITE setMark NOTIFY markChanged FINAL)
     Q_PROPERTY(bool checked READ checked WRITE setChecked NOTIFY checkedChanged FINAL)
@@ -85,6 +85,9 @@ signals:
 
 protected:
     void measure() override;
+    Access access() const override {
+        return {m_mark == Radio ? QAccessible::RadioButton : QAccessible::CheckBox, m_text, true, m_checked};
+    }
     void paintBack(QSGNode* parent, qreal dpr) const override;
     void paintFront(QSGNode* parent, qreal dpr) const override;
 

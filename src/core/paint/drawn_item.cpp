@@ -2,6 +2,9 @@
 
 #include "platform/theme_manager.h"
 
+#include <QGuiApplication>
+#include <QQmlContext>
+#include <QQmlProperty>
 #include <QQuickWindow>
 #include <QTimerEvent>
 
@@ -13,11 +16,64 @@ namespace {
 
 constexpr int kFrameMs = 16;
 
+void syncTree(QQuickItem* item) {
+    if (auto* drawn = qobject_cast<DrawnItem*>(item)) drawn->syncAccess();
+    const QList<QQuickItem*> children = item->childItems();
+    for (QQuickItem* child : children) syncTree(child);
 }
 
+class AccessObserver : public QAccessible::ActivationObserver {
+public:
+    AccessObserver() { QAccessible::installActivationObserver(this); }
+    ~AccessObserver() override { QAccessible::removeActivationObserver(this); }
+    AccessObserver(const AccessObserver&) = delete;
+    AccessObserver& operator=(const AccessObserver&) = delete;
+
+    void accessibilityActiveChanged(bool active) override {
+        if (!active) return;
+        const QWindowList windows = QGuiApplication::allWindows();
+        for (QWindow* window : windows) {
+            if (auto* quick = qobject_cast<QQuickWindow*>(window)) syncTree(quick->contentItem());
+        }
+    }
+};
+
+}
+
+struct DrawnItem::AccessLink {
+    QObject* attached{nullptr};
+    bool ownRole{true};
+    bool ownName{true};
+};
+
 DrawnItem::DrawnItem(QQuickItem* parent) : QQuickItem(parent) {
+    static AccessObserver observer;
     setFlag(ItemHasContents, true);
     if (auto* theme = ThemeManager::s_instance) connect(theme, &ThemeManager::lookChanged, this, &DrawnItem::onThemeChanged);
+}
+
+DrawnItem::~DrawnItem() = default;
+
+void DrawnItem::syncAccess() {
+    if (!QAccessible::isActive() || !isComponentComplete()) return;
+    const Access state = access();
+    if (state.role == QAccessible::NoRole) return;
+    if (!m_access) {
+        const QQmlProperty role(this, QStringLiteral("Accessible.role"), qmlContext(this));
+        if (!role.isValid() || !role.object() || role.object() == this) return;
+        m_access = std::make_unique<AccessLink>();
+        m_access->attached = role.object();
+        m_access->ownRole = m_access->attached->property("role").toInt() == QAccessible::NoRole;
+        m_access->ownName = m_access->attached->property("name").toString().isEmpty();
+        m_access->attached->setProperty("focusable", true);
+        connect(m_access->attached, state.checkable ? SIGNAL(toggleAction()) : SIGNAL(pressAction()), this, SLOT(accessClick()));
+    }
+    QObject* attached = m_access->attached;
+    if (m_access->ownRole) attached->setProperty("role", QVariant::fromValue(state.role));
+    if (m_access->ownName) attached->setProperty("name", state.name);
+    if (!state.checkable) return;
+    attached->setProperty("checkable", true);
+    attached->setProperty("checked", state.checked);
 }
 
 void DrawnItem::onThemeChanged() {
@@ -34,6 +90,7 @@ void DrawnItem::refresh() {
     m_themeDirty = false;
     measure();
     repaint();
+    syncAccess();
 }
 
 void DrawnItem::run(Tween& tween, qreal target, int duration) {

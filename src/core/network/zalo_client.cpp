@@ -352,9 +352,13 @@ void ZaloClient::onSessionLoginFailed(const QString& reason) {
     m_qrLogin->refresh();
 }
 
+void ZaloClient::clearMediaArchive() {
+    if (m_mediaArchive) m_mediaArchive->clearArchive();
+}
+
 void ZaloClient::logout(bool clearMedia) {
     if (m_dataTransfer) m_dataTransfer->cancelAndWait();
-    if (clearMedia && m_mediaArchive) m_mediaArchive->clearArchive();
+    if (clearMedia) clearMediaArchive();
     if (m_mediaArchive) m_mediaArchive->unbindAccount();
     m_removal->commitPendingRecall();
     ++m_accountLoadGen;

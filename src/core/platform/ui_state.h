@@ -9,6 +9,8 @@
 #include <functional>
 #include <vector>
 
+#include "confirm_service.h"
+
 namespace Zalos::Core::Platform {
 
 struct ForwardRequest {
@@ -45,6 +47,7 @@ class UiState : public QObject {
     Q_PROPERTY(QString groupCallPickerId READ groupCallPickerId NOTIFY groupCallPickerChanged FINAL)
     Q_PROPERTY(int labelMembersId READ labelMembersId NOTIFY labelMembersChanged FINAL)
     Q_PROPERTY(bool showShortcutsHelp READ showShortcutsHelp WRITE setShowShortcutsHelp NOTIFY shortcutsHelpChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Platform::ConfirmService* confirm READ confirm CONSTANT FINAL)
     Q_PROPERTY(bool anyModalOpen READ anyModalOpen NOTIFY modalStateChanged FINAL)
 
 public:
@@ -54,6 +57,8 @@ public:
     };
 
     explicit UiState(QObject* parent = nullptr);
+
+    ConfirmService* confirm() const { return m_confirm; }
 
     void addOverlay(Overlay overlay);
     bool anyModalOpen() const;
@@ -166,6 +171,7 @@ private:
     int m_labelMembersId{0};
     bool m_showShortcutsHelp{false};
     std::vector<Overlay> m_overlays;
+    ConfirmService* m_confirm;
 };
 
 }

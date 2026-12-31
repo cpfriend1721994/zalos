@@ -26,6 +26,7 @@ signals:
     void clicked();
 
 protected:
+    void accessClick() override { click(); }
     virtual void activate() { emit clicked(); }
     virtual void stateChanged() { repaintBack(); }
     void frame() override { repaintBack(); }

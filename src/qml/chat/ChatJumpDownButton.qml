@@ -37,6 +37,7 @@ Rectangle {
 
     ZBadge {
         count: root.newCount
+        visible: root.newCount > 0
         anchors.horizontalCenter: root.horizontalCenter
         anchors.bottom: root.top
         anchors.bottomMargin: -Theme.dp(8)

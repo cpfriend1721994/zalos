@@ -3297,9 +3297,9 @@ Item {
     MouseArea { anchors.fill: parent; onClicked: page.note("behind") }
     ZPollOptionRow { objectName: "card"; x: 10; y: 10; width: 300; compact: true; text: "Alpha"; checked: true
         showResult: true; weight: 0.5; votes: 3; onClicked: page.note("card") }
-    ZPollOptionRow { objectName: "radio"; x: 10; y: 80; width: 300; mark: PollOptionItem.Radio; text: "Beta"
+    ZPollOptionRow { objectName: "radio"; x: 10; y: 80; width: 300; mark: ZPollOptionRow.Radio; text: "Beta"
         showResult: true; weight: 0.4; votes: 2; percent: 40; onClicked: page.note("radio") }
-    ZPollOptionRow { id: fresh; objectName: "added"; x: 10; y: 160; width: 300; added: true; mark: PollOptionItem.CheckBox; text: "Gamma"
+    ZPollOptionRow { id: fresh; objectName: "added"; x: 10; y: 160; width: 300; added: true; mark: ZPollOptionRow.CheckBox; text: "Gamma"
         trailingWidth: 40; onClicked: page.note("added")
         ZIconButton { objectName: "remove"; anchors.right: fresh.right; anchors.rightMargin: 6; anchors.verticalCenter: fresh.verticalCenter
             width: 26; height: 26; iconName: "close"; onClicked: page.note("remove") } }

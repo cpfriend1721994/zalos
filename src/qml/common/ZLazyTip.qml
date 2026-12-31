@@ -12,14 +12,14 @@ QtObject {
 
     function sync(): void {
         if (root.shown && root.host !== null && root.text !== "") {
-            UiWindow.showTooltip(root.host, root.text, root.openDelay);
+            Tooltips.show(root.host, root.text, root.openDelay);
         } else {
-            UiWindow.hideTooltip(root.host);
+            Tooltips.hide(root.host);
         }
     }
 
     onShownChanged: root.sync()
     onHostChanged: root.sync()
     onTextChanged: root.sync()
-    Component.onDestruction: UiWindow.hideTooltip(root.host)
+    Component.onDestruction: Tooltips.hide(root.host)
 }

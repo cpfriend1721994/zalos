@@ -113,7 +113,7 @@ ColumnLayout {
                 variant: "danger"
                 text: I18n.t("Xóa hết", "Clear all")
                 enabled: ZaloClient.mediaArchive.totalBytes > 0
-                onClicked: clearArchiveDialogLazy.open()
+                onClicked: Confirm.clearMediaArchive()
             }
         }
     }
@@ -187,15 +187,5 @@ ColumnLayout {
     LazyPopup {
         id: storageDialogLazy
         ConversationStorageDialog {}
-    }
-
-    ZLazyConfirm {
-        id: clearArchiveDialogLazy
-        danger: true
-        title: I18n.t("Xóa kho media đã tự lưu?", "Clear auto-saved media archive?")
-        message: I18n.t("Chỉ xóa tệp trong kho tự lưu; tin nhắn và thư mục Tải xuống không bị ảnh hưởng.",
-                        "Clears auto-saved files only; messages and Downloads are untouched.")
-        okText: I18n.t("Xóa kho", "Clear")
-        onAccepted: ZaloClient.mediaArchive.clearArchive()
     }
 }

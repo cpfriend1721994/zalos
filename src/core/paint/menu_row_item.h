@@ -75,6 +75,9 @@ signals:
 protected:
     void activate() override { trigger(); }
     void measure() override;
+    Access access() const override {
+        return {m_checkable ? QAccessible::CheckBox : QAccessible::MenuItem, m_label, m_checkable, m_checked};
+    }
     void paintBack(QSGNode* parent, qreal dpr) const override;
     void paintFront(QSGNode* parent, qreal dpr) const override;
     void itemChange(ItemChange change, const ItemChangeData& value) override;

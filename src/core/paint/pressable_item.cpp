@@ -129,7 +129,7 @@ void PressableItem::itemChange(ItemChange change, const ItemChangeData& value) {
     switch (change) {
     case ItemEnabledHasChanged:
         if (!m_inert) setCursor(value.boolValue ? Qt::PointingHandCursor : m_disabledCursor);
-        repaint();
+        refresh();
         [[fallthrough]];
     case ItemVisibleHasChanged:
         if (!value.boolValue) {

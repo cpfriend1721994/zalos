@@ -14,7 +14,6 @@ Item {
     required property bool isFormattingActive
     required property Item composerBox
     required property ZTextArea input
-    required property int selectedCount
 
     signal searchRequested()
     signal addToGroupsRequested()
@@ -25,7 +24,6 @@ Item {
     signal selectionRequested(string msgId)
     signal saveImageRequested(string url)
     signal saveFileRequested(string url, string name)
-    signal deleteSelectedAccepted()
 
     property string reactionMsgId: ""
     readonly property ReactionDetailView reactionView: popups.reactionMsgId !== "" ? ZaloClient.reactionBoard.detailView(popups.reactionMsgId) : null
@@ -37,11 +35,6 @@ Item {
     property real mapPickerLng: 0
     property string mapPickerLabel: ""
     property string mapPickerFallbackHref: ""
-
-    property string deleteEveryoneMsgId: ""
-    property string reportText: ""
-    property string translateMsgId: ""
-    property string translateText: ""
 
     property string pinDetailTopicId: ""
     property var pinMenuTopicValue: ({})
@@ -88,8 +81,6 @@ Item {
     }
     function closeReactionDetails(): void { reactionPopupLazy.close(); }
     function closePinDetail(): void { pinDetailLazy.close(); }
-
-    function openDeleteSelected(): void { deleteSelectedDialogLazy.open(); }
 
     function openHeaderMore(anchor: Item): void {
         const menu = headerMoreMenuLazy.ensure() as ZPopupMenu;
@@ -154,13 +145,8 @@ Item {
     }
 
     function requestTranslation(msgId: string, text: string): void {
-        if (ZaloClient.translator.mode !== "ask") {
-            ZaloClient.translator.translate(msgId, text);
-            return;
-        }
-        popups.translateMsgId = msgId;
-        popups.translateText = text;
-        translateConsentDialogLazy.open();
+        if (ZaloClient.translator.mode === "ask") Confirm.translateMessage(msgId, text);
+        else ZaloClient.translator.translate(msgId, text);
     }
 
     function openFormatMenu(kind: string, anchor: Item): void {
@@ -339,14 +325,8 @@ Item {
             onTranslateRequested: function(msgId: string, text: string): void { popups.requestTranslation(msgId, text); }
             onSaveImageRequested: function(url: string): void { popups.saveImageRequested(url); }
             onSaveFileRequested: function(url: string, name: string): void { popups.saveFileRequested(url, name); }
-            onDeleteForEveryoneRequested: function(msgId: string): void {
-                popups.deleteEveryoneMsgId = msgId;
-                deleteEveryoneDialogLazy.open();
-            }
-            onReportRequested: function(text: string): void {
-                popups.reportText = text;
-                reportDialogLazy.open();
-            }
+            onDeleteForEveryoneRequested: function(msgId: string): void { Confirm.deleteForEveryone(msgId); }
+            onReportRequested: function(text: string): void { Confirm.reportMessage(text); }
         }
     }
 
@@ -385,40 +365,6 @@ Item {
         }
     }
 
-    ZLazyConfirm {
-        id: deleteEveryoneDialogLazy
-        dialogName: "deleteEveryoneDialog"
-        danger: true
-        title: I18n.t("Xóa tin nhắn với mọi người?", "Delete for everyone?")
-        message: I18n.t("Tin nhắn sẽ bị xóa khỏi nhóm với tất cả thành viên.", "The message is removed from the group for every member.")
-        okText: I18n.t("Xóa", "Delete")
-        onAccepted: ZaloClient.removal.deleteMessageForEveryone(popups.deleteEveryoneMsgId)
-    }
-
-    ZLazyConfirm {
-        id: reportDialogLazy
-        dialogName: "reportMessageConfirmDialog"
-        maxWidth: 340
-        danger: true
-        title: I18n.t("Báo cáo tin nhắn này?", "Report this message?")
-        message: I18n.t("Tin nhắn sẽ được gửi tới Zalo để xem xét.", "The message will be sent to Zalo for review.")
-        okText: I18n.t("Báo cáo", "Report")
-        onAccepted: ZaloClient.reportAbuse(ZaloClient.currentConversationId, ZaloClient.currentConversationIsGroup, 0, popups.reportText)
-    }
-
-    ZLazyConfirm {
-        id: translateConsentDialogLazy
-        dialogName: "translateConsentDialog"
-        title: I18n.t("Dịch tin nhắn bằng Google?", "Translate messages with Google?")
-        message: I18n.t("Nội dung tin bạn chọn dịch sẽ được gửi tới Google. Zalos không gửi tin nào khác. Bạn có thể tắt trong Cài đặt → Trò chuyện.",
-                        "The text of messages you choose to translate is sent to Google. Zalos sends no other messages. You can turn this off in Settings → Chat.")
-        okText: I18n.t("Đồng ý và dịch", "Agree and translate")
-        onAccepted: {
-            ZaloClient.translator.acceptConsent();
-            ZaloClient.translator.translate(popups.translateMsgId, popups.translateText);
-        }
-    }
-
     LazyPopup {
         id: createNoteDialogLazy
         ZConfirmDialog {
@@ -439,15 +385,5 @@ Item {
                 placeholderText: I18n.t("Nội dung ghi chú", "Note text")
             }
         }
-    }
-
-    ZLazyConfirm {
-        id: deleteSelectedDialogLazy
-        dialogName: "deleteSelectedDialog"
-        danger: true
-        title: I18n.t("Xóa %1 tin nhắn ở phía bạn?", "Delete %1 messages for you?").arg(popups.selectedCount)
-        message: I18n.t("Người khác vẫn thấy các tin nhắn này.", "Other people still see these messages.")
-        okText: I18n.t("Xóa", "Delete")
-        onAccepted: popups.deleteSelectedAccepted()
     }
 }

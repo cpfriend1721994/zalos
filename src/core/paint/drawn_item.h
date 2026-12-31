@@ -2,9 +2,13 @@
 
 #include "tween.h"
 
+#include <QAccessible>
 #include <QBasicTimer>
 #include <QQuickItem>
+#include <QString>
 #include <QtQml/qqmlregistration.h>
+
+#include <memory>
 
 namespace Zalos::Core::Paint {
 
@@ -13,8 +17,20 @@ class DrawnItem : public QQuickItem {
     QML_ANONYMOUS
 
 public:
+    struct Access {
+        QAccessible::Role role{QAccessible::NoRole};
+        QString name;
+        bool checkable{false};
+        bool checked{false};
+    };
+
     explicit DrawnItem(QQuickItem* parent = nullptr);
-    ~DrawnItem() override = default;
+    ~DrawnItem() override;
+
+    void syncAccess();
+
+protected slots:
+    virtual void accessClick() {}
 
 protected:
     virtual bool ready() const { return isComponentComplete(); }
@@ -26,6 +42,7 @@ protected:
     void refresh();
     void run(Tween& tween, qreal target, int duration);
     virtual void markThemeDirty() {}
+    virtual Access access() const { return {}; }
 
     template <typename Owner, typename T, typename V>
     bool assign(T& field, const V& value, void (Owner::*changed)()) {
@@ -44,6 +61,9 @@ protected:
 private:
     void onThemeChanged();
 
+    struct AccessLink;
+
+    std::unique_ptr<AccessLink> m_access;
     QBasicTimer m_frameTimer;
     bool m_themeDirty{false};
 };

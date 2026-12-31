@@ -69,7 +69,7 @@ ZModal {
         ZaloClient.polls.submitDraft(root.pollId, draft);
     }
     function requestClose(): void {
-        if (root.hasChange && root.poll.canVote) discardConfirmLazy.open();
+        if (root.hasChange && root.poll.canVote) Confirm.leavePoll(draft);
         else ZaloClient.polls.closeDialog();
     }
     readonly property string statusBadge: root.poll.lockReason === "closed" ? I18n.t("Đã đóng", "Closed")
@@ -175,11 +175,12 @@ ZModal {
                     model: root.poll.options
                     delegate: ZPollOptionRow {
                         id: optRow
+                        Layout.fillWidth: true
                         required property PollOptionView modelData
                         objectName: "pollDialogOption"
                         enabled: root.poll.canVote
                         text: optRow.modelData.content
-                        mark: !root.poll.canVote ? PollOptionItem.Tick : (root.poll.allowMultiChoices ? PollOptionItem.CheckBox : PollOptionItem.Radio)
+                        mark: !root.poll.canVote ? ZPollOptionRow.Tick : (root.poll.allowMultiChoices ? ZPollOptionRow.CheckBox : ZPollOptionRow.Radio)
                         checked: root.poll.canVote ? draft.revision >= 0 && draft.isSelected(optRow.modelData.optionId) : optRow.modelData.voted
                         showResult: !root.poll.hideResults
                         anonymous: root.poll.isAnonymous
@@ -195,12 +196,13 @@ ZModal {
                     model: draft.addedTexts
                     delegate: ZPollOptionRow {
                         id: addedRow
+                        Layout.fillWidth: true
                         required property string modelData
                         required property int index
                         objectName: "pollDialogAdded"
                         added: true
                         text: addedRow.modelData + I18n.t("  (mới)", "  (new)")
-                        mark: root.poll.allowMultiChoices ? PollOptionItem.CheckBox : PollOptionItem.Radio
+                        mark: root.poll.allowMultiChoices ? ZPollOptionRow.CheckBox : ZPollOptionRow.Radio
                         checked: draft.revision >= 0 && draft.isAddedVoted(addedRow.index)
                         trailingWidth: Theme.dp(40)
                         onClicked: draft.toggleAdded(addedRow.index)
@@ -374,7 +376,7 @@ ZModal {
             variant: "secondary"
             iconName: "lock"
             text: I18n.t("Khóa bình chọn", "Close poll")
-            onClicked: lockConfirmLazy.open()
+            onClicked: Confirm.lockPoll(root.pollId)
         }
         ZButton {
             id: pollSubmitButton
@@ -385,25 +387,6 @@ ZModal {
             text: I18n.t("Bình chọn", "Vote")
             enabled: root.hasChange
             onClicked: root.submit()
-        }
-    }
-
-    ZLazyConfirm {
-        id: lockConfirmLazy
-        title: I18n.t("Khóa bình chọn?", "Close this poll?")
-        message: I18n.t("Sau khi khóa, mọi người sẽ không thể bình chọn nữa.", "Once closed, nobody can vote anymore.")
-        okText: I18n.t("Khóa bình chọn", "Close poll")
-        danger: true
-        onAccepted: ZaloClient.polls.lock(root.pollId)
-    }
-    ZLazyConfirm {
-        id: discardConfirmLazy
-        title: I18n.t("Thoát bình chọn?", "Leave the poll?")
-        message: I18n.t("Bạn chưa lưu bình chọn của mình. Thoát bình chọn?", "Your vote isn't saved yet. Leave anyway?")
-        okText: I18n.t("Thoát", "Leave")
-        onAccepted: {
-            draft.markClean();
-            ZaloClient.polls.closeDialog();
         }
     }
 }

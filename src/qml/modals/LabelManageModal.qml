@@ -18,8 +18,6 @@ ZModal {
     property string newColor: ZaloClient.labels.palette[0]
     property string editColor: ""
     property string error: ""
-    property int deleteId: 0
-    property string deleteName: ""
 
     function addLabel(): void {
         root.error = ZaloClient.labels.create(newName.text, root.newColor);
@@ -163,11 +161,7 @@ ZModal {
                     icon: "trash"
                     danger: true
                     tip: I18n.t("Xóa", "Delete")
-                    onTriggered: {
-                        root.deleteId = labelRow.modelData.id;
-                        root.deleteName = labelRow.modelData.text;
-                        deleteDialogLazy.open();
-                    }
+                    onTriggered: Confirm.removeLabel(labelRow.modelData.id, labelRow.modelData.text)
                 }
             }
 
@@ -248,16 +242,5 @@ ZModal {
         text: root.error
         font.pixelSize: Theme.fontSmall
         color: Theme.badgeRed
-    }
-
-    ZLazyConfirm {
-        id: deleteDialogLazy
-        maxWidth: 340
-        danger: true
-        title: I18n.t("Xóa thẻ phân loại?", "Delete label?")
-        message: I18n.t("Thẻ “%1” sẽ bị gỡ khỏi mọi hội thoại trên tất cả thiết bị.",
-                        "“%1” is removed from every conversation on all devices.").arg(root.deleteName)
-        okText: I18n.t("Xóa", "Delete")
-        onAccepted: ZaloClient.labels.remove(root.deleteId)
     }
 }

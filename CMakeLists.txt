@@ -541,6 +541,10 @@ set(ZALOS_APP_SOURCES
     src/core/network/label_manager.cpp
     src/core/network/business_tools.h
     src/core/network/business_tools.cpp
+    src/core/platform/confirm_service.h
+    src/core/platform/confirm_service.cpp
+    src/core/platform/tooltip_controller.h
+    src/core/platform/tooltip_controller.cpp
     src/core/platform/ui_state.h
     src/core/platform/ui_state.cpp
     src/core/platform/screenshot_service.h
@@ -675,6 +679,8 @@ set(ZALOS_APP_SOURCES
     src/core/views/chat_controller_views.h
     src/core/views/chat_controller_views.cpp
     src/core/views/composer_tool_model.h
+    src/core/views/confirm_actions.h
+    src/core/views/confirm_actions.cpp
     src/core/views/composer_tool_model.cpp
     src/core/views/conversation_info_view.h
     src/core/views/conversation_info_view.cpp
@@ -958,7 +964,6 @@ qt_add_qml_module(zalos_app
         src/qml/modals/AddToGroupsPopup.qml
         src/qml/modals/MyDocsProfileModal.qml
         src/qml/common/ZConfirmDialog.qml
-        src/qml/common/ZLazyConfirm.qml
         src/qml/common/ZHint.qml
         src/qml/common/ZCaption.qml
         src/qml/common/ZNote.qml
@@ -999,10 +1004,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatPollBlock.qml
         src/qml/chat/ComposerMoreMenu.qml
         src/qml/auth/LockScreen.qml
-        src/qml/common/ZButton.qml
         src/qml/common/ZDivider.qml
-        src/qml/common/ZIconButton.qml
-        src/qml/common/ZBadge.qml
         src/qml/common/ZLinkText.qml
         src/qml/common/ZLoadingRow.qml
         src/qml/common/ZRichText.qml
@@ -1014,7 +1016,6 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZPill.qml
         src/qml/common/ZSearchField.qml
         src/qml/common/ZPickRow.qml
-        src/qml/common/ZPollOptionRow.qml
         src/qml/common/ZEmptyState.qml
         src/qml/settings/ShortcutsDialog.qml
         src/qml/common/ZTextField.qml
@@ -1046,7 +1047,6 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZSubMenuRow.qml
         src/qml/common/ZPopup.qml
         src/qml/common/ZDialog.qml
-        src/qml/common/ZScrollBar.qml
         src/qml/common/ZScrollView.qml
         src/qml/common/ZBusyIndicator.qml
         src/qml/common/ZSideWheel.qml
@@ -1061,9 +1061,6 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ImageViewer.qml
         src/qml/chat/ImageViewerAnnotateBar.qml
         src/qml/chat/ImageViewerThumbStrip.qml
-        src/qml/common/ZSwitch.qml
-        src/qml/common/ZCheckBox.qml
-        src/qml/common/ZRadio.qml
         src/qml/common/ZRoundedImage.qml
         src/qml/common/MediaSource.qml
         src/qml/common/ZSticker.qml
@@ -1074,7 +1071,6 @@ qt_add_qml_module(zalos_app
         src/qml/chat/PinMoreButton.qml
         src/qml/sidebar/CloudView.qml
         src/qml/sidebar/NotificationCenterPane.qml
-        src/qml/sidebar/LayerTab.qml
         src/qml/sidebar/TabStrip.qml
         src/qml/sidebar/ScrollMenu.qml
         src/qml/modals/KikiView.qml

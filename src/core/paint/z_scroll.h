@@ -16,7 +16,7 @@ namespace Zalos::Core::Paint {
 
 class ZScrollBarBase : public DrawnItem {
     Q_OBJECT
-    QML_NAMED_ELEMENT(ZScrollBarBase)
+    QML_NAMED_ELEMENT(ZScrollBar)
     Q_PROPERTY(int policy READ policy WRITE setPolicy NOTIFY policyChanged FINAL)
     Q_PROPERTY(int orientation READ orientation WRITE setOrientation NOTIFY orientationChanged FINAL)
     Q_PROPERTY(qreal position READ position WRITE setPosition NOTIFY positionChanged FINAL)

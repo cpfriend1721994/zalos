@@ -10,7 +10,7 @@ namespace Zalos::Core::Paint {
 
 class LayerTabItem : public PressableItem {
     Q_OBJECT
-    QML_NAMED_ELEMENT(LayerTabItem)
+    QML_NAMED_ELEMENT(LayerTab)
     Q_PROPERTY(QString title READ title WRITE setTitle NOTIFY titleChanged FINAL)
     Q_PROPERTY(bool selected READ selected WRITE setSelected NOTIFY selectedChanged FINAL)
     Q_PROPERTY(int badgeCount READ badgeCount WRITE setBadgeCount NOTIFY badgeCountChanged FINAL)
@@ -49,6 +49,7 @@ signals:
 
 protected:
     void measure() override;
+    Access access() const override { return {QAccessible::PageTab, m_title}; }
     void paintFront(QSGNode* parent, qreal dpr) const override;
 
 private:
@@ -57,7 +58,7 @@ private:
     Parts m_parts;
     QString m_title;
     int m_badgeCount{0};
-    int m_fontPx{13};
+    int m_fontPx{0};
     bool m_selected{false};
     bool m_divided{false};
 };

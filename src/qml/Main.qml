@@ -93,7 +93,7 @@ Window {
         objectName: "globalTooltip"
         parent: ZOverlay.overlay
         width: Math.min(globalTooltip.implicitWidth, Theme.dp(300), mainWindow.width - Theme.dp(12))
-        readonly property Item target: UiWindow.tooltipItem
+        readonly property Item target: Tooltips.target
         readonly property real anchorX: globalTooltip.target !== null && ZOverlay.overlay !== null
                                         ? PopupPlacement.mapX(globalTooltip.target, ZOverlay.overlay, 0, 0) : 0
         readonly property real anchorY: globalTooltip.target !== null && ZOverlay.overlay !== null
@@ -108,9 +108,9 @@ Window {
             return Math.round(Math.min(mainWindow.height - height - Theme.dp(6),
                                        globalTooltip.anchorY + globalTooltip.targetHeight + Theme.dp(6)));
         }
-        shown: globalTooltip.target !== null && UiWindow.tooltipText !== ""
-        openDelay: UiWindow.tooltipDelay
-        text: UiWindow.tooltipText
+        shown: globalTooltip.target !== null && Tooltips.text !== ""
+        openDelay: Tooltips.delay
+        text: Tooltips.text
     }
 
     Binding {
@@ -657,6 +657,7 @@ Window {
             if (!ZaloClient.appLock.locked) return;
             appLinkLazy.close();
             hiddenPinLazy.close();
+            ZaloClient.ui.confirm.dismiss();
             ZaloClient.screenshot.closePreview();
         }
     }
@@ -665,6 +666,25 @@ Window {
         z: 3000
         active: ZaloClient.appLock.locked
         source: active ? Qt.resolvedUrl("auth/LockScreen.qml") : ""
+    }
+
+    LazyPopup {
+        id: confirmLazy
+        destroyOnClose: true
+        ZConfirmDialog {
+            objectName: ZaloClient.ui.confirm.name
+            title: ZaloClient.ui.confirm.title
+            message: ZaloClient.ui.confirm.message
+            okText: ZaloClient.ui.confirm.okText
+            danger: ZaloClient.ui.confirm.danger
+            maxWidth: ZaloClient.ui.confirm.maxWidth
+            onAccepted: ZaloClient.ui.confirm.accept()
+        }
+    }
+    Connections {
+        target: ZaloClient.ui.confirm
+        function onRequested(): void { confirmLazy.open(); }
+        function onDismissed(): void { confirmLazy.close(); }
     }
 
     function openLogoutDialog(): void {

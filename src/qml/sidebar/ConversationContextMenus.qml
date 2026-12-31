@@ -8,6 +8,7 @@ Item {
     readonly property ConversationMenuState conv: ZaloClient.conversationActions.menuState
     readonly property ConversationBulkState bulk: ZaloClient.conversationActions.bulkState
     readonly property real menuHeightLimit: Math.max(Theme.dp(140), menus.height - Theme.dp(24))
+    property ConversationSelection selection: null
     property string menuHitMsgId: ""
     property string menuHitConvId: ""
     property string menuHitText: ""
@@ -243,20 +244,9 @@ Item {
                 icon: "trash"
                 danger: true
                 label: I18n.t("Xóa hội thoại", "Delete conversation")
-                onTriggered: deleteConfirmLazy.open()
+                onTriggered: Confirm.deleteConversation(menus.conv.convId)
             }
         }
-    }
-
-    ZLazyConfirm {
-        id: deleteConfirmLazy
-        maxWidth: 340
-        danger: true
-        title: I18n.t("Xóa hội thoại", "Delete conversation")
-        message: I18n.t("Toàn bộ tin nhắn của hội thoại này sẽ bị xóa ở phía bạn trên mọi thiết bị. Người kia vẫn giữ tin nhắn.",
-                        "All messages of this conversation will be deleted for you on every device. The other side keeps them.")
-        okText: I18n.t("Xóa", "Delete")
-        onAccepted: ZaloClient.removal.deleteConversationWithUndo(menus.conv.convId)
     }
 
     LazyPopup {
@@ -318,7 +308,7 @@ Item {
                 objectName: "bulkDeleteRow"
                 danger: true
                 label: I18n.t("Xóa hội thoại", "Delete conversations")
-                onTriggered: bulkDeleteConfirmLazy.open()
+                onTriggered: Confirm.deleteConversations(menus.bulk.ids, menus.selection)
             }
             ZMenuDivider {}
             ZMenuRow {
@@ -327,17 +317,5 @@ Item {
                 onTriggered: menus.bulkExitRequested()
             }
         }
-    }
-
-    ZLazyConfirm {
-        id: bulkDeleteConfirmLazy
-        dialogName: "bulkDeleteConfirm"
-        maxWidth: 360
-        danger: true
-        title: I18n.t("Xóa %1 hội thoại", "Delete %1 conversations").arg(menus.bulk.count)
-        message: I18n.t("Toàn bộ tin nhắn của các hội thoại đã chọn sẽ bị xóa ở phía bạn trên mọi thiết bị. Người kia vẫn giữ tin nhắn.",
-                        "All messages of the selected conversations will be deleted for you on every device. The other side keeps them.")
-        okText: I18n.t("Xóa", "Delete")
-        onAccepted: { ZaloClient.conversationActions.deleteConversationsWithUndo(menus.bulk.ids); menus.bulkFinished(); }
     }
 }

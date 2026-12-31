@@ -9,7 +9,7 @@ namespace Zalos::Core::Paint {
 
 class BadgeItem : public DrawnItem {
     Q_OBJECT
-    QML_NAMED_ELEMENT(BadgeItem)
+    QML_NAMED_ELEMENT(ZBadge)
     Q_PROPERTY(int count READ count WRITE setCount NOTIFY countChanged FINAL)
     Q_PROPERTY(qreal size READ badgeSize WRITE setBadgeSize NOTIFY badgeSizeChanged FINAL)
     Q_PROPERTY(qreal sidePadding READ sidePadding WRITE setSidePadding NOTIFY sidePaddingChanged FINAL)

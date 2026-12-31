@@ -55,7 +55,7 @@ Rectangle {
         if (filterMenuLazy.item) root.filterMenu().scheduleClose();
     }
     function openMarkAllRead(): void {
-        markAllReadLazy.open();
+        Confirm.markAllRead();
     }
     function openConvMenuFor(id: string, revealed: bool, source: Item, x: real, y: real): void {
         PopupPlacement.mapItemToOverlay(source, root, x, y);
@@ -633,6 +633,7 @@ Rectangle {
         id: convMenus
         objectName: "conversationContextMenus"
         anchors.fill: root
+        selection: convSelection
         onSelectRequested: function(convId: string): void { convSelection.enter(convId); }
         onBulkFinished: convSelection.exit()
         onBulkExitRequested: convSelection.exit()
@@ -658,16 +659,6 @@ Rectangle {
             onWidthChanged: if (opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton)
             onHeightChanged: if (opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton)
         }
-    }
-
-    ZLazyConfirm {
-        id: markAllReadLazy
-        dialogName: "markAllReadDialog"
-        title: I18n.t("Đánh dấu đã đọc?", "Mark as read?")
-        message: I18n.t("Mọi tin nhắn trong danh sách đang hiển thị sẽ được đánh dấu là đã đọc.",
-                        "All messages in the conversations shown will be marked as read.")
-        okText: I18n.t("Đánh dấu", "Mark")
-        onAccepted: ZaloClient.conversationActions.markAllConversationsRead()
     }
 
     Loader {

@@ -896,7 +896,7 @@ Rectangle {
                     selection.exit();
                 }
                 onSaveRequested: { if (ZaloClient.mediaSaver.saveMessages(selection.selectedIds)) selection.exit(); }
-                onDeleteRequested: popups.openDeleteSelected()
+                onDeleteRequested: Confirm.deleteSelectedMessages(selection)
             }
         }
 
@@ -1126,7 +1126,6 @@ Rectangle {
         isFormattingActive: composerBox.formattingActive
         composerBox: composerBox
         input: composerBox.input
-        selectedCount: selection.count
         onSearchRequested: root.openSearch()
         onAddToGroupsRequested: chatHeaderBar.openAddToGroups()
         onToolRequested: function(toolId: string): void { root.openTool(toolId); }
@@ -1141,10 +1140,6 @@ Rectangle {
         }
         onSaveFileRequested: function(url: string, name: string): void {
             ZaloClient.mediaSaver.prepareSave(url, name);
-        }
-        onDeleteSelectedAccepted: {
-            ZaloClient.removal.deleteMessagesForMe(selection.selectedIds);
-            selection.exit();
         }
     }
 

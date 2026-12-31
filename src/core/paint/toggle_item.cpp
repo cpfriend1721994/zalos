@@ -35,18 +35,9 @@ int labelLeft() {
 
 }
 
-ToggleItem::ToggleItem(QQuickItem* parent) : PressableItem(parent) {
-    setDisabledCursor(Qt::ForbiddenCursor);
-    setActiveFocusOnTab(true);
-}
-
-void ToggleItem::setKind(Kind kind) {
-    if (m_kind == kind) return;
-    m_kind = kind;
-    setActiveFocusOnTab(kind != Radio);
+ToggleItem::ToggleItem(QQuickItem* parent, Kind kind) : PressableItem(parent), m_kind(kind) {
     setDisabledCursor(kind == Radio ? Qt::ArrowCursor : Qt::ForbiddenCursor);
-    refresh();
-    emit kindChanged();
+    setActiveFocusOnTab(kind != Radio);
 }
 
 void ToggleItem::setChecked(bool checked) {
@@ -57,6 +48,7 @@ void ToggleItem::setChecked(bool checked) {
     run(m_knob, checked ? 1.0 : 0.0, duration);
     if (m_kind == Switch) update();
     else repaintBack();
+    syncAccess();
     emit checkedChanged();
 }
 
@@ -71,6 +63,7 @@ void ToggleItem::activate() {
 }
 
 void ToggleItem::measure() {
+    if (m_kind == Switch) setOpacity(isEnabled() ? 1.0 : 0.9);
     const int side = ScenePaint::dp(kSide);
     if (m_kind != CheckBox || m_text.isEmpty()) {
         m_label.clear();

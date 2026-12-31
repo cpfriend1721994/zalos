@@ -192,6 +192,7 @@ ColumnLayout {
                 model: root.loaded ? Math.min(3, root.optionCount) : 0
                 delegate: ZPollOptionRow {
                     id: optRow
+                    Layout.fillWidth: true
                     required property int index
                     readonly property PollOptionView option: root.poll.options[optRow.index]
                     objectName: "pollCardOption"

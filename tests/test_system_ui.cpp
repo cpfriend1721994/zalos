@@ -57,7 +57,10 @@
 #include "core/platform/sound_preview.h"
 #include "core/platform/system_tray.h"
 #include "core/platform/theme_manager.h"
+#include "core/platform/tooltip_controller.h"
 #include "core/platform/ui_state.h"
+#include "core/views/confirm_actions.h"
+#include <QAccessible>
 #include "core/platform/wheel_boost.h"
 #include "core/platform/wheel_zoom.h"
 #include "core/platform/window_frame.h"
@@ -5254,6 +5257,197 @@ Window {
         QVERIFY(markAll != nullptr);
         QTRY_VERIFY(markAll->property("opened").toBool() && centered(markAll));
         QMetaObject::invokeMethod(markAll, "close");
+    }
+
+    void testConfirmRunsItsActionOnlyWhenAccepted() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        QQmlApplicationEngine engine;
+        auto* window = openMainWindow(engine, QSize(1040, 680));
+        QVERIFY(window != nullptr);
+
+        Platform::ConfirmService* confirm = client.ui()->confirm();
+        const auto dialog = [&](const QString& name) { return window->findChild<QObject*>(name); };
+        const auto ask = [&](const QString& name, int& runs) {
+            confirm->ask({.name = name, .title = QStringLiteral("Fixture title"), .message = {}, .okText = QStringLiteral("Go")}, [&runs] { ++runs; });
+        };
+        int runs = 0;
+        ask(QStringLiteral("fixtureConfirm"), runs);
+        QPointer<QObject> open = dialog(QStringLiteral("fixtureConfirm"));
+        QVERIFY(open != nullptr);
+        QTRY_VERIFY(open->property("opened").toBool());
+        QCOMPARE(open->property("title").toString(), QStringLiteral("Fixture title"));
+        QVERIFY(open->property("danger").toBool());
+        QMetaObject::invokeMethod(open, "reject");
+        QTRY_VERIFY(open.isNull());
+        QCOMPARE(runs, 0);
+
+        ask(QStringLiteral("fixtureConfirm"), runs);
+        open = dialog(QStringLiteral("fixtureConfirm"));
+        QVERIFY(open != nullptr);
+        QMetaObject::invokeMethod(open, "accept");
+        QCOMPARE(runs, 1);
+        confirm->accept();
+        QCOMPARE(runs, 1);
+        QTRY_VERIFY(open.isNull());
+
+        int replaced = 0;
+        ask(QStringLiteral("firstConfirm"), replaced);
+        ask(QStringLiteral("secondConfirm"), runs);
+        QTRY_VERIFY(dialog(QStringLiteral("secondConfirm")) && dialog(QStringLiteral("secondConfirm"))->property("opened").toBool());
+        QMetaObject::invokeMethod(dialog(QStringLiteral("secondConfirm")), "accept");
+        QCOMPARE(replaced, 0);
+        QCOMPARE(runs, 2);
+
+        ask(QStringLiteral("droppedConfirm"), runs);
+        client.ui()->reset();
+        QTRY_VERIFY(dialog(QStringLiteral("droppedConfirm")) == nullptr);
+        confirm->accept();
+        QCOMPARE(runs, 2);
+    }
+
+    void testEveryConfirmActionAsksInBothLanguages() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        Views::ConfirmActions actions;
+        Views::MessageSelection messages;
+        Views::ConversationSelection conversations;
+        Models::PollVoteDraft draft;
+        const QString id = QStringLiteral("fixture-1");
+        const std::function<void()> calls[] = {
+            [&] { actions.deleteForEveryone(id); }, [&] { actions.deleteSelectedMessages(&messages); },
+            [&] { actions.deleteCloudItems({id}); }, [&] { actions.deleteConversation(id); },
+            [&] { actions.deleteConversations({id}, &conversations); }, [&] { actions.markAllRead(); },
+            [&] { actions.reportMessage(id); }, [&] { actions.reportUser(id); }, [&] { actions.blockUser(id); },
+            [&] { actions.unfriend(id); }, [&] { actions.deleteAvatar(id); }, [&] { actions.translateMessage(id, id); },
+            [&] { actions.removeReminder(id); }, [&] { actions.removeLabel(1, id); }, [&] { actions.removeBankAccount(1, false); },
+            [&] { actions.upgradeGroup(id); }, [&] { actions.lockPoll(1); }, [&] { actions.leavePoll(&draft); },
+            [&] { actions.deleteCatalog(id); }, [&] { actions.deleteProduct(id, id); }, [&] { actions.deleteSelectedProducts(); },
+            [&] { actions.deleteAutoReply(1); }, [&] { actions.clearMediaArchive(); }};
+        const Platform::ConfirmService* confirm = client.ui()->confirm();
+        QSet<QString> names;
+        QSignalSpy asked(confirm, &Platform::ConfirmService::requested);
+        for (const auto& call : calls) {
+            client.setAppLanguage(QStringLiteral("vi"));
+            call();
+            const QString title = confirm->title();
+            const QString okText = confirm->okText();
+            QVERIFY(!confirm->name().isEmpty() && !title.isEmpty() && !okText.isEmpty());
+            client.setAppLanguage(QStringLiteral("en"));
+            call();
+            QVERIFY2(confirm->title() != title && confirm->okText() != okText, qPrintable(confirm->name()));
+            QVERIFY2(!confirm->title().contains(QLatin1Char('%')) && !confirm->message().contains(QLatin1Char('%')), qPrintable(confirm->name()));
+            names.insert(confirm->name());
+        }
+        QCOMPARE(asked.size(), qsizetype(std::size(calls) * 2));
+        QCOMPARE(names.size(), qsizetype(std::size(calls)));
+        client.ui()->confirm()->dismiss();
+    }
+
+    void testDrawnControlsTellScreenReadersWhatTheyAre() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        const auto restore = qScopeGuard([] { QAccessible::setActive(false); });
+        QAccessible::setActive(false);
+        QQmlEngine engine;
+        prepareEngine(engine);
+        QQmlComponent component(&engine);
+        component.setData(R"(
+import QtQuick
+import Zalos
+Window {
+    width: 400; height: 300; visible: true
+    ZButton { objectName: "button"; text: "Fixture save"; property int hits: 0; onClicked: hits++ }
+    ZIconButton { objectName: "icon"; iconName: "search"; tooltip: "Fixture find" }
+    ZIconButton { objectName: "named"; iconName: "search"; tooltip: "Fixture find"; Accessible.name: "Fixture own name" }
+    ZSwitch { objectName: "switch"; checked: true; Accessible.name: "Fixture switch"; property int hits: 0; onToggled: hits++ }
+    ZCheckBox { objectName: "check"; text: "Fixture check" }
+    ZRadio { objectName: "radio" }
+    ZMenuRow { objectName: "row"; label: "Fixture row"; property int hits: 0; onTriggered: hits++ }
+    LayerTab { objectName: "tab"; title: "Fixture tab" }
+})", QUrl());
+        QScopedPointer<QObject> window(component.create());
+        QVERIFY2(window, qPrintable(component.errorString()));
+        const auto item = [&](const char* name) { return window->findChild<QQuickItem*>(QLatin1String(name)); };
+        const auto state = [&](const char* name) { return QAccessible::queryAccessibleInterface(item(name)); };
+        const auto attachedCount = [&](const char* name) {
+            int count = 0;
+            for (const QObject* child : item(name)->children()) count += child->inherits("QQuickAccessibleAttached") ? 1 : 0;
+            return count;
+        };
+        QCOMPARE(attachedCount("button"), 0);
+
+        QAccessible::setActive(true);
+        const std::tuple<const char*, QAccessible::Role, QString> expected[] = {
+            {"button", QAccessible::Button, QStringLiteral("Fixture save")}, {"icon", QAccessible::Button, QStringLiteral("Fixture find")},
+            {"named", QAccessible::Button, QStringLiteral("Fixture own name")}, {"switch", QAccessible::CheckBox, QStringLiteral("Fixture switch")},
+            {"check", QAccessible::CheckBox, QStringLiteral("Fixture check")}, {"radio", QAccessible::RadioButton, QString()},
+            {"row", QAccessible::MenuItem, QStringLiteral("Fixture row")}, {"tab", QAccessible::PageTab, QStringLiteral("Fixture tab")}};
+        for (const auto& [name, role, text] : expected) {
+            QAccessibleInterface* face = state(name);
+            QVERIFY2(face, name);
+            QCOMPARE(face->role(), role);
+            QCOMPARE(face->text(QAccessible::Name), text);
+        }
+        QVERIFY(state("switch")->state().checked);
+        item("switch")->setProperty("checked", false);
+        QVERIFY(!state("switch")->state().checked);
+        item("button")->setProperty("text", QStringLiteral("Fixture send"));
+        QCOMPARE(state("button")->text(QAccessible::Name), QStringLiteral("Fixture send"));
+
+        const auto act = [&](const char* name, const QString& action) { state(name)->actionInterface()->doAction(action); };
+        act("button", QAccessibleActionInterface::pressAction());
+        act("row", QAccessibleActionInterface::pressAction());
+        act("switch", QAccessibleActionInterface::toggleAction());
+        for (const char* name : {"button", "row", "switch"}) QCOMPARE(item(name)->property("hits").toInt(), 1);
+    }
+
+    void testDisabledControlsFadeAndTooltipsFollowTheButton() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        Platform::TooltipController tips;
+        QQmlEngine engine;
+        prepareEngine(engine);
+        QQmlComponent component(&engine);
+        component.setData(R"(
+import QtQuick
+import Zalos
+Window {
+    width: 300; height: 200; visible: true
+    ZButton { objectName: "button"; y: 100; text: "Fixture"; variant: "danger" }
+    ZMenuRow { objectName: "row"; y: 140; label: "Fixture" }
+    ZIconButton { objectName: "icon"; iconName: "search"; tooltip: "Fixture find"; tooltipDelay: 120 }
+})", QUrl());
+        QScopedPointer<QObject> object(component.create());
+        QVERIFY2(object, qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(object.data());
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        const auto item = [&](const char* name) { return window->findChild<QQuickItem*>(QLatin1String(name)); };
+        for (const auto& [name, faded] : {std::pair{"button", 0.5}, std::pair{"row", 0.45}}) {
+            QCOMPARE(item(name)->opacity(), 1.0);
+            item(name)->setEnabled(false);
+            QCOMPARE(item(name)->opacity(), faded);
+            item(name)->setEnabled(true);
+            QCOMPARE(item(name)->opacity(), 1.0);
+        }
+
+        QQuickItem* icon = item("icon");
+        QTest::mouseMove(window, QPoint(280, 190));
+        QTest::mouseMove(window, icon->mapToScene(QPointF(8, 8)).toPoint());
+        QTRY_COMPARE(tips.target(), icon);
+        QCOMPARE(tips.text(), QStringLiteral("Fixture find"));
+        QCOMPARE(tips.delay(), 120);
+        icon->setProperty("tooltip", QStringLiteral("Fixture stop"));
+        QCOMPARE(tips.text(), QStringLiteral("Fixture stop"));
+        icon->setProperty("tooltip", QString());
+        QVERIFY(tips.target() == nullptr);
+        icon->setProperty("tooltip", QStringLiteral("Fixture find"));
+        QCOMPARE(tips.target(), icon);
+        delete icon;
+        QVERIFY(tips.target() == nullptr && tips.text().isEmpty());
     }
 
     void testTypeFilterMenuRowsFitWithoutElision() {

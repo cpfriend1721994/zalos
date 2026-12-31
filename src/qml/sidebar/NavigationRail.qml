@@ -63,6 +63,7 @@ Rectangle {
     component RailBadge: ZBadge {
         id: railBadge
         required property Item button
+        visible: railBadge.count > 0
         x: railBadge.button.width - railBadge.width - 2
         y: 2
         size: 20
@@ -288,21 +289,9 @@ Rectangle {
                 icon: "trash"
                 danger: true
                 label: I18n.t("Xóa thẻ", "Remove label")
-                onTriggered: labelRemoveConfirmLazy.open()
+                onTriggered: Confirm.removeLabel(root.labelMenuLabelId, root.labelMenuLabelName)
             }
         }
-    }
-
-    ZLazyConfirm {
-        id: labelRemoveConfirmLazy
-        dialogName: "labelRemoveConfirm"
-        maxWidth: 340
-        danger: true
-        title: I18n.t("Xóa thẻ phân loại?", "Remove label?")
-        message: I18n.t("Thẻ “%1” sẽ bị gỡ khỏi mọi hội thoại trên tất cả thiết bị.",
-                        "“%1” is removed from every conversation on all devices.").arg(root.labelMenuLabelName)
-        okText: I18n.t("Xóa", "Remove")
-        onAccepted: ZaloClient.labels.remove(root.labelMenuLabelId)
     }
 
     LazyPopup {

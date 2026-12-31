@@ -312,6 +312,7 @@ public:
     Platform::AppLock* appLock() const { return m_appLock; }
     Platform::StorageManager* storage() const { return m_storage; }
     Offline::MediaArchive* mediaArchive() const { return m_mediaArchive; }
+    void clearMediaArchive();
     Offline::DataTransfer* dataTransfer() const { return m_dataTransfer; }
     GroupAdmin* groupAdmin() const { return m_groupAdmin; }
     LabelManager* labels() const { return m_labelManager; }

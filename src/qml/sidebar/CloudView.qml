@@ -24,7 +24,6 @@ Rectangle {
         I18n.t("Dung lượng (lớn nhất)", "Size (largest)"),
         I18n.t("Dung lượng (nhỏ nhất)", "Size (smallest)")
     ]
-    property list<string> pendingDeleteIds: []
 
     signal messageRequested()
 
@@ -53,15 +52,7 @@ Rectangle {
     }
 
     function requestDelete(ids: list<string>): void {
-        if (ids.length === 0 || ZaloClient.myCloudId === "") return;
-        root.pendingDeleteIds = ids;
-        root.ensureDeleteDialog().open();
-    }
-
-    function confirmDelete(): void {
-        ZaloClient.removal.deleteCloudItems(root.pendingDeleteIds);
-        ZaloClient.cloudItems.clearSelection();
-        root.pendingDeleteIds = [];
+        if (ZaloClient.myCloudId !== "") Confirm.deleteCloudItems(ids);
     }
 
     function selectMenuTarget(): void {
@@ -312,7 +303,6 @@ Rectangle {
     }
 
     function ensureItemMenu(): ZPopupMenu { return itemMenuLazy.ensure() as ZPopupMenu; }
-    function ensureDeleteDialog(): ZConfirmDialog { return deleteDialogLazy.ensure() as ZConfirmDialog; }
 
     LazyPopup {
         id: itemMenuLazy
@@ -364,17 +354,5 @@ Rectangle {
                 }
             }
         }
-    }
-
-    ZLazyConfirm {
-        id: deleteDialogLazy
-        dialogName: "cloudDeleteDialog"
-        danger: true
-        title: I18n.t("Xóa %1 mục khỏi Tài liệu của tôi?", "Delete %1 items from My Documents?").arg(root.pendingDeleteIds.length)
-        message: I18n.t("Thao tác này chỉ xóa ở phía bạn.", "This only deletes them on your side.")
-        okText: I18n.t("Xóa", "Delete")
-
-        onAccepted: root.confirmDelete()
-        onRejected: root.pendingDeleteIds = []
     }
 }

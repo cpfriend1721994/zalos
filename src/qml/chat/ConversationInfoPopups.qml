@@ -26,8 +26,6 @@ Item {
     property string reminderEditEmoji: ""
     property real reminderEditMs: 0
     property int reminderEditRepeat: 0
-    property string reminderRemoveId: ""
-
 
     readonly property string openMemberMenuFor: memberMenuLazy.opened ? popups.menuMemberId : ""
 
@@ -66,10 +64,10 @@ Item {
         confirmLazy.open();
     }
     function openBlockUser(): void {
-        blockUserLazy.open();
+        Confirm.blockUser(ZaloClient.currentConversationId);
     }
     function openDeleteHistory(): void {
-        deleteHistoryLazy.open();
+        Confirm.deleteConversation(ZaloClient.currentConversationId);
     }
     function openReportMenu(anchor: Item): void {
         const menu = popups.reportMenuPopup();
@@ -93,8 +91,7 @@ Item {
         reminderEditorLazy.open();
     }
     function confirmRemoveReminder(id: string): void {
-        popups.reminderRemoveId = id;
-        reminderRemoveLazy.open();
+        Confirm.removeReminder(id);
     }
     function syncReminderDetail(): void {
         if (popups.reminderDetail.active) {
@@ -123,17 +120,6 @@ Item {
             myRole: popups.myRole
             leaveOwnerRoster: leaveOwnerRoster
         }
-    }
-
-    ZLazyConfirm {
-        id: blockUserLazy
-        dialogName: "blockUserConfirmDialog"
-        danger: true
-        title: I18n.t("Chặn người này?", "Block this person?")
-        message: I18n.t("Người này sẽ không gửi được tin nhắn hay gọi cho bạn. Bạn có thể bỏ chặn bất cứ lúc nào.",
-                        "This person will not be able to message or call you. You can unblock at any time.")
-        okText: I18n.t("Chặn", "Block")
-        onAccepted: ZaloClient.blockList.block(ZaloClient.currentConversationId)
     }
 
     LazyPopup {
@@ -188,24 +174,6 @@ Item {
     }
 
     LazyPopup {
-        id: deleteHistoryLazy
-        destroyOnClose: true
-        ZConfirmDialog {
-            id: deleteHistoryConfirm
-            objectName: "deleteHistoryConfirmDialog"
-            property string pendingId: ""
-            maxWidth: 340
-            danger: true
-            title: I18n.t("Xóa hội thoại?", "Delete conversation?")
-            message: I18n.t("Toàn bộ tin nhắn của hội thoại này sẽ bị xóa ở phía bạn trên mọi thiết bị. Người kia vẫn giữ tin nhắn.",
-                            "All messages of this conversation will be deleted for you on every device. The other side keeps them.")
-            okText: I18n.t("Xóa", "Delete")
-            onAboutToShow: deleteHistoryConfirm.pendingId = ZaloClient.currentConversationId
-            onAccepted: ZaloClient.removal.deleteConversationWithUndo(deleteHistoryConfirm.pendingId)
-        }
-    }
-
-    LazyPopup {
         id: memberMenuLazy
         destroyOnClose: true
         ZPopupMenu {
@@ -244,17 +212,6 @@ Item {
                 }
             }
         }
-    }
-
-    ZLazyConfirm {
-        id: reminderRemoveLazy
-        dialogName: "removeReminderConfirmDialog"
-        maxWidth: 320
-        danger: true
-        title: I18n.t("Xóa nhắc hẹn này?", "Delete this reminder?")
-        message: I18n.t("Nhắc hẹn sẽ bị xóa cho mọi thành viên trong nhóm.", "The reminder will be removed for every member of the group.")
-        okText: I18n.t("Xóa", "Delete")
-        onAccepted: ZaloClient.reminderBoard.remove(popups.reminderRemoveId)
     }
 
     LazyPopup {

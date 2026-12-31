@@ -10,7 +10,7 @@ namespace Zalos::Core::Paint {
 
 class IconButtonItem : public PressableItem {
     Q_OBJECT
-    QML_NAMED_ELEMENT(IconButtonItem)
+    QML_NAMED_ELEMENT(ZIconButton)
     Q_PROPERTY(QString iconName READ iconName WRITE setIconName NOTIFY iconNameChanged FINAL)
     Q_PROPERTY(int iconSize READ iconSize WRITE setIconSize NOTIFY iconSizeChanged FINAL)
     Q_PROPERTY(qreal iconShift READ iconShift WRITE setIconShift NOTIFY iconShiftChanged FINAL)
@@ -28,11 +28,13 @@ class IconButtonItem : public PressableItem {
     Q_PROPERTY(QColor borderColor READ borderColor WRITE setBorderColor NOTIFY borderColorChanged FINAL)
     Q_PROPERTY(qreal borderWidth READ borderWidth WRITE setBorderWidth NOTIFY borderWidthChanged FINAL)
     Q_PROPERTY(bool overlayStyle READ overlayStyle WRITE setOverlayStyle NOTIFY overlayStyleChanged FINAL)
+    Q_PROPERTY(QString tooltip READ tooltip WRITE setTooltip NOTIFY tooltipChanged FINAL)
+    Q_PROPERTY(int tooltipDelay READ tooltipDelay WRITE setTooltipDelay NOTIFY tooltipDelayChanged FINAL)
     Q_PROPERTY(int fadeDuration READ fadeDuration WRITE setFadeDuration NOTIFY fadeDurationChanged FINAL)
 
 public:
     explicit IconButtonItem(QQuickItem* parent = nullptr);
-    ~IconButtonItem() override = default;
+    ~IconButtonItem() override;
 
     QString iconName() const { return m_iconName; }
     void setIconName(const QString& name) { assign(m_iconName, name, &IconButtonItem::iconNameChanged); }
@@ -68,6 +70,10 @@ public:
     void setBorderWidth(qreal width) { assign(m_borderWidth, width, &IconButtonItem::borderWidthChanged); }
     bool overlayStyle() const { return m_overlayStyle; }
     void setOverlayStyle(bool overlay);
+    QString tooltip() const { return m_tooltip; }
+    void setTooltip(const QString& tooltip);
+    int tooltipDelay() const { return m_tooltipDelay; }
+    void setTooltipDelay(int delay);
     int fadeDuration() const { return m_fadeDuration; }
     void setFadeDuration(int duration);
 
@@ -89,12 +95,15 @@ signals:
     void borderColorChanged();
     void borderWidthChanged();
     void overlayStyleChanged();
+    void tooltipChanged();
+    void tooltipDelayChanged();
     void fadeDurationChanged();
 
 protected:
     void measure() override;
     void stateChanged() override;
     void frame() override;
+    Access access() const override { return {QAccessible::Button, m_tooltip.isEmpty() ? m_iconName : m_tooltip}; }
     bool animating() const override { return m_scale.running() || m_muting.running() || PressableItem::animating(); }
     qreal touchMargin() const override;
     void paintBack(QSGNode* parent, qreal dpr) const override;
@@ -103,8 +112,10 @@ protected:
 
 private:
     qreal overlayOpacity() const;
+    void syncTooltip();
 
     QString m_iconName;
+    QString m_tooltip;
     QColor m_iconColor;
     QColor m_color;
     QColor m_hoverColor;
@@ -119,6 +130,7 @@ private:
     qreal m_iconShift{0.0};
     int m_iconSize{18};
     int m_fadeDuration{0};
+    int m_tooltipDelay{350};
     bool m_iconFilled{true};
     bool m_highlighted{false};
     bool m_pressTint{true};
@@ -129,7 +141,7 @@ private:
 
 class ButtonItem : public PressableItem {
     Q_OBJECT
-    QML_NAMED_ELEMENT(ButtonItem)
+    QML_NAMED_ELEMENT(ZButton)
     Q_PROPERTY(QString text READ text WRITE setText NOTIFY textChanged FINAL)
     Q_PROPERTY(QString variant READ variant WRITE setVariant NOTIFY variantChanged FINAL)
     Q_PROPERTY(QString iconName READ iconName WRITE setIconName NOTIFY iconNameChanged FINAL)
@@ -171,6 +183,7 @@ protected:
     void measure() override;
     void stateChanged() override;
     void frame() override;
+    Access access() const override { return {QAccessible::PushButton, m_text}; }
     bool animating() const override { return m_tint.running(); }
     void paintBack(QSGNode* parent, qreal dpr) const override;
     void patchBack(QSGNode* back) const override;
