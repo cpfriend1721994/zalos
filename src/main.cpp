@@ -56,6 +56,7 @@ namespace {
 
 constexpr int kQuitReplyWaitMs = 2000;
 constexpr int kOwnStatusReplyWaitMs = 1000;
+constexpr int kStartupPagesReleaseMs = 10000;
 
 void wireTrayController(Zalos::Core::Platform::SystemTrayController* trayController,
                         Zalos::Core::Network::ZaloClient* zaloClient,
@@ -261,6 +262,7 @@ void setupWindowLifecycle(QQuickWindow* window, QQmlApplicationEngine& engine, Z
     QObject::connect(bgTrimTimer, &QTimer::timeout, window, [window, &engine, zaloClient, isWindowInactive]() {
         if (!isWindowInactive() || callInProgress(zaloClient)) return;
         Zalos::Core::Paint::releaseWindowBuffers(window);
+        std::cerr << "[zalos] cached before background trim: " << zaloClient->cacheCounts().toStdString() << std::endl;
         zaloClient->trimMemoryForBackground();
         Zalos::Core::Paint::ScenePaint::clearCaches();
         engine.trimComponentCache();
@@ -482,6 +484,7 @@ int main(int argc, char* argv[]) {
         .light = [zaloClient, &engine]() {
             if (auto* store = zaloClient->offlineStore()) store->shrinkMemory();
             engine.collectGarbage();
+            Zalos::Core::Platform::OsRuntime::releaseRelocationPages();
         },
         .deep = [zaloClient]() {
             Zalos::Core::Platform::AvatarImageProvider::releaseDecodedImages();
@@ -500,6 +503,7 @@ int main(int argc, char* argv[]) {
         QTimer::singleShot(2000, zaloClient, [zaloClient, vulkanNotice]() { zaloClient->showRendererFallbackNotice(vulkanNotice); });
     }
 
+    QTimer::singleShot(kStartupPagesReleaseMs, &app, []() { Zalos::Core::Platform::OsRuntime::releaseRelocationPages(); });
     if (options.screenshotPath) scheduleScreenshot(app, engine, options);
     if (!options.diagnostic()) scheduleLeftoverMountSweep(app);
 

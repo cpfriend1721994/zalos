@@ -67,5 +67,7 @@ QString version();
 QString unavailableReason();
 Result perform(const Transfer& transfer, const Callbacks& callbacks);
 void setDisabledForTesting(bool disabled);
+void setIdleReleaseMsForTesting(int ms);
+int idleReleasesForTesting();
 
 }

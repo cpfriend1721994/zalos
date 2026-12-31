@@ -646,6 +646,15 @@ void ZaloClient::trimMemoryForBackground() {
     releaseFreedMemory();
 }
 
+QString ZaloClient::cacheCounts() const {
+    qsizetype rosterMembers = 0;
+    for (const GroupRoster& roster : std::as_const(m_groupRosters)) rosterMembers += roster.memberKeys.size();
+    return QStringLiteral("people=%1 friends=%2 groups=%3 roster_members=%4 stickers=%5 images=%6KiB")
+        .arg(m_users.size()).arg(m_friendIds.size()).arg(m_groups.size()).arg(rosterMembers)
+        .arg(m_stickerStore ? m_stickerStore->residentInfoCount() : 0)
+        .arg(Platform::AvatarImageProvider::decodedImageKiB());
+}
+
 void ZaloClient::trimIdleCaches() {
     if (cacheUsable()) {
         m_rawMessages.clear();

@@ -32,6 +32,10 @@ int discardWaylandBufferPages() {
     return 0;
 }
 
+quint64 releaseRelocationPages() {
+    return 0;
+}
+
 quint64 currentUserId() {
     return 0;
 }

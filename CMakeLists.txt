@@ -1361,7 +1361,7 @@ if(BUILD_TESTING)
             --suppressions-list=${CMAKE_CURRENT_SOURCE_DIR}/tests/cppcheck.suppressions
             --error-exitcode=1 --max-configs=1 -I ${CMAKE_CURRENT_SOURCE_DIR}/src -I ${CMAKE_CURRENT_SOURCE_DIR}/src/core
             "-DZALOS_SOURCE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\"" "-DZALOS_APP_VERSION=\"${PROJECT_VERSION}\"" "-DZALOS_CALL_BUILD_PATH=\"zalos-call\""
-            "-DQML_NAMED_ELEMENT(x)=" "-DQML_ATTACHED(x)=" "-DQML_UNCREATABLE(x)=" "-DQML_ANONYMOUS="
+            "-DQML_NAMED_ELEMENT(x)=" "-DQML_ATTACHED(x)=" "-DQML_UNCREATABLE(x)=" "-DQML_ANONYMOUS=" "-DElfW(type)=Elf64_##type"
             ${CMAKE_CURRENT_SOURCE_DIR}/src/core)
         set_tests_properties(cppcheck_core PROPERTIES PROCESSORS 4)
     endif()

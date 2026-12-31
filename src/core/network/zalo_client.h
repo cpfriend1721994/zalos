@@ -401,6 +401,7 @@ public:
     void trimMessageCachesForTesting() { trimMessageCaches(); }
     void trimMemoryForBackground();
     void trimIdleCaches();
+    QString cacheCounts() const;
     void resyncAfterReconnectForTesting() { resyncAfterReconnect(); }
     Q_INVOKABLE void requestMemoryTrim();
     void setWindowVisible(bool visible);
@@ -1038,7 +1039,8 @@ private:
     QTimer* m_trimTimer{nullptr};
     QTimer* m_idleTrimTimer{nullptr};
     static constexpr int kGroupMembersCacheGroups = 4;
-    mutable QCache<QString, QVariantList> m_groupMembersCache{kGroupMembersCacheGroups};
+    static constexpr int kGroupMembersCacheRows = 1500;
+    mutable QCache<QString, QVariantList> m_groupMembersCache{kGroupMembersCacheRows};
     QTimer* m_compositeLookupTimer{nullptr};
     Zalos::Core::Views::LabelRowsView* m_labelRows{nullptr};
     Zalos::Core::Views::ShortcutKeysView* m_screenshotShortcut{nullptr};

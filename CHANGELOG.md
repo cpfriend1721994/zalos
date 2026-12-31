@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Settings Window Fits Its Content:** the settings window is now exactly as tall as its longest page, "Trò chuyện", and follows the interface scale, so no page needs scrolling unless the Zalos window is too small.
+- **Uses Less Memory:** Zalos now keeps fewer profile pictures ready in memory, limits the member lists it keeps by the number of people instead of the number of groups, stores sticker details in a smaller form, closes unused image connections after a minute, and gives back memory that is only needed while starting. Pictures you scroll far back to may take a moment longer to appear.
 - **Clearer Icons:** seven icons that were drawn badly now look right, such as "Xóa khỏi nhóm", "Thêm vào nhóm", muted chats and the color palette. "Gỡ quyền phó nhóm" has its own icon, so it no longer looks like "Xóa khỏi nhóm" in the same menu, and the OpenStreetMap icon is easier to recognize at small sizes.
 - **Calmer "Latest Messages" Button:** pointing at the round button that takes you back to the newest message now only makes it brighter; it no longer grows.
 - **Full Names in "Who Reacted":** the list of people who reacted to a message now gets wider to fit the longest name instead of cutting it short.

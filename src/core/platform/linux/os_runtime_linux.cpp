@@ -14,6 +14,7 @@
 #include <fcntl.h>
 #include <fstream>
 #include <iostream>
+#include <link.h>
 #include <string>
 #include <string_view>
 #include <sys/mman.h>
@@ -31,6 +32,39 @@ int g_quitSignalFds[2] = {-1, -1};
 void onQuitSignal(int) {
     const char byte = 1;
     [[maybe_unused]] const ssize_t written = ::write(g_quitSignalFds[0], &byte, 1);
+}
+
+bool insideReadOnlySegment(const dl_phdr_info& info, ElfW(Addr) start, ElfW(Addr) end) {
+    for (int i = 0; i < info.dlpi_phnum; ++i) {
+        const ElfW(Phdr)& segment = info.dlpi_phdr[i];
+        if (segment.p_type != PT_LOAD || (segment.p_flags & PF_W)) continue;
+        const ElfW(Addr) from = info.dlpi_addr + segment.p_vaddr;
+        if (start >= from && end <= from + segment.p_filesz) return true;
+    }
+    return false;
+}
+
+int releaseRelocationsOf(dl_phdr_info* info, size_t, void* total) {
+    ElfW(Addr) table = 0;
+    ElfW(Xword) bytes = 0;
+    for (int i = 0; i < info->dlpi_phnum; ++i) {
+        if (info->dlpi_phdr[i].p_type != PT_DYNAMIC) continue;
+        const auto* entry = reinterpret_cast<const ElfW(Dyn)*>(info->dlpi_addr + info->dlpi_phdr[i].p_vaddr);
+        for (; entry->d_tag != DT_NULL; ++entry) {
+            if (entry->d_tag == DT_RELA) table = entry->d_un.d_ptr;
+            else if (entry->d_tag == DT_RELASZ) bytes = entry->d_un.d_val;
+        }
+    }
+    if (table == 0 || bytes == 0) return 0;
+    if (table < info->dlpi_addr) table += info->dlpi_addr;
+    if (!insideReadOnlySegment(*info, table, table + bytes)) return 0;
+    const ElfW(Addr) page = ElfW(Addr)(::sysconf(_SC_PAGESIZE));
+    const ElfW(Addr) start = (table + page - 1) & ~(page - 1);
+    const ElfW(Addr) end = (table + bytes) & ~(page - 1);
+    if (end <= start) return 0;
+    if (::madvise(reinterpret_cast<void*>(start), size_t(end - start), MADV_DONTNEED) == 0)
+        *static_cast<quint64*>(total) += quint64(end - start);
+    return 0;
 }
 
 }
@@ -179,6 +213,12 @@ int discardWaylandBufferPages() {
         if (::madvise(reinterpret_cast<void*>(start), size_t(end - start), MADV_REMOVE) == 0) ++discarded;
     }
     return discarded;
+}
+
+quint64 releaseRelocationPages() {
+    quint64 total = 0;
+    ::dl_iterate_phdr(releaseRelocationsOf, &total);
+    return total;
 }
 
 quint64 currentUserId() {

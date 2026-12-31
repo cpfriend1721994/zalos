@@ -60,7 +60,7 @@ public:
     QVariantList birthdayStickers() const { return m_birthday; }
     QVariantList helloStickers() const { return m_hello; }
 
-    QVariantMap info(const QString& stickerId) const { ensureCacheLoaded(); return m_info.value(stickerId); }
+    QVariantMap info(const QString& stickerId) const;
     void remember(const QVariantMap& info);
     void setCacheFile(const QString& path);
     void releaseInfo();
@@ -114,7 +114,7 @@ private:
     QList<int> m_catalogOrder;
     QList<int> m_excludedCates;
     QHash<int, QVariantList> m_byCategory;
-    mutable QHash<QString, QVariantMap> m_info;
+    mutable QHash<QString, QByteArray> m_info;
     mutable QStringList m_infoOrder;
     mutable bool m_cacheLoaded{false};
     bool m_infoUnsaved{false};

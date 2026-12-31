@@ -41,7 +41,7 @@ namespace {
 
 constexpr int kDefaultDiameter = 96;
 constexpr int kDefaultCoverWidth = 0;
-constexpr int kMaxAvatarCacheKiB = 8 * 1024;
+constexpr int kMaxAvatarCacheKiB = 3 * 1024;
 constexpr int kMaxMediaCacheKiB = 4 * 1024;
 constexpr int kMaxCachedMediaImageKiB = 4 * 1024;
 constexpr int kMinConvertedDepth = 24;
@@ -635,6 +635,11 @@ void AvatarImageProvider::releaseDecodedImages() {
     QMutexLocker locker(&s_memCacheMutex);
     s_avatarMemCache.clear();
     s_mediaMemCache.clear();
+}
+
+int AvatarImageProvider::decodedImageKiB() {
+    QMutexLocker locker(&s_memCacheMutex);
+    return int(s_avatarMemCache.totalCost() + s_mediaMemCache.totalCost());
 }
 
 void AvatarImageProvider::clearMemCache() {

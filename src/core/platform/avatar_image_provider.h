@@ -38,6 +38,7 @@ public:
     static void insertMemCache(const QString& key, const QImage& image);
     static void clearMemCache();
     static void releaseDecodedImages();
+    static int decodedImageKiB();
     static void setLocalMediaResolver(std::function<QString(const QString&)> resolver);
     static QString resolveLocalMedia(const QString& url);
     static bool isMapTile(const QUrl& url);

@@ -40,6 +40,7 @@ namespace {
 constexpr qint64 kMb = 1024LL * 1024LL;
 constexpr int kMaxRedirects = 3;
 constexpr int kIndexBusyMs = 5000;
+constexpr int kReaderCacheKiB = 128;
 constexpr int kQueueFailedRequeued = 1;
 constexpr int kQueueBlockedRequeued = 2;
 constexpr int kMediaMergeRows = 100;
@@ -457,7 +458,7 @@ QString MediaArchive::readLookupRow(const QByteArray& key, const QString& dbPath
         reader.gen = lookupGen;
         reader.db = Db::Database::open(dbPath, Db::OpenMode::ReadOnly, 5000);
         if (reader.db.isOpen()) {
-            reader.db.applyOptions({});
+            reader.db.applyOptions({.cacheSizeKiB = kReaderCacheKiB});
             reader.query.emplace(reader.db);
             reader.query->prepare(QStringLiteral("SELECT local_path FROM media_items WHERE url_hash = :h LIMIT 1;"));
         }

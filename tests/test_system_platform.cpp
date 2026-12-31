@@ -104,6 +104,7 @@
 #include <QHash>
 
 #include <QProcess>
+#include <QLibrary>
 #include <QScopeGuard>
 #include <fcntl.h>
 #include <unistd.h>
@@ -582,6 +583,18 @@ private slots:
         ::munmap(small, kSmall);
 #else
         QSKIP("Wayland buffers exist on Linux only");
+#endif
+    }
+
+    void testRelocationPagesAreReleasedAndReadBack() {
+#ifdef __linux__
+        const quint64 first = Zalos::Core::Platform::OsRuntime::releaseRelocationPages();
+        QVERIFY(first > 0);
+        QCOMPARE(Zalos::Core::Platform::OsRuntime::releaseRelocationPages(), first);
+        QLibrary library(QStringLiteral("libcurl"), 4);
+        if (library.load()) QVERIFY(library.resolve("curl_version") != nullptr);
+#else
+        QSKIP("Relocation pages are released on Linux only");
 #endif
     }
 
@@ -1371,6 +1384,35 @@ private slots:
         QCOMPARE(reply->error(), QNetworkReply::ContentAccessDenied);
         QCOMPARE(hits, 0);
         reply->deleteLater();
+    }
+
+    void testIdleCurlConnectionsAreReleased() {
+        using Zalos::Core::Network::SafeNetworkAccessManager;
+        namespace Curl = Zalos::Core::Network::Curl;
+        QVERIFY2(Curl::available(), qPrintable(Curl::unavailableReason()));
+        RawHttpServer server([](const QByteArray&, const QByteArray&) -> QByteArray {
+            return httpResponse(200, "OK", "fixture-body");
+        });
+        QVERIFY(server.listening());
+        SafeNetworkAccessManager nam;
+        const auto fetch = [&]() {
+            QNetworkReply* reply = nam.get(QNetworkRequest(server.url(QStringLiteral("/ok"))));
+            QSignalSpy finished(reply, &QNetworkReply::finished);
+            const bool done = reply->isFinished() || finished.wait(10000);
+            const QByteArray body = reply->readAll();
+            reply->deleteLater();
+            return done ? body : QByteArray();
+        };
+        const auto restore = qScopeGuard([]() { Curl::setIdleReleaseMsForTesting(0); });
+        Curl::setIdleReleaseMsForTesting(100);
+        const int before = Curl::idleReleasesForTesting();
+        QCOMPARE(fetch(), QByteArray("fixture-body"));
+        QTRY_VERIFY(Curl::idleReleasesForTesting() > before);
+        const int released = Curl::idleReleasesForTesting();
+        QTest::qWait(400);
+        QCOMPARE(Curl::idleReleasesForTesting(), released);
+        QCOMPARE(fetch(), QByteArray("fixture-body"));
+        QTRY_VERIFY(Curl::idleReleasesForTesting() > released);
     }
 
     void testSafeManagerFetchesThroughCurl() {

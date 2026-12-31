@@ -876,6 +876,8 @@ private slots:
         store.setCacheFile(dir.filePath("info.json"));
         store.remember(sticker(21));
         QCOMPARE(store.residentInfoCount(), 1);
+        QCOMPARE(store.info("21"), sticker(21));
+        QVERIFY(store.info("999").isEmpty());
         store.releaseInfo();
         QCOMPARE(store.residentInfoCount(), 0);
         QCOMPARE(store.info("21").value("url").toString(), QString("https://example.com/21.png"));
@@ -2268,6 +2270,26 @@ private slots:
             {"groupId", "g-adm"}, {"sourceId", "u-owner"}, {"updateMembers", QJsonArray{QJsonObject{{"id", "u-me"}}}}});
         QCOMPARE(composer.count(), 1);
         QCOMPARE(client.myGroupRole(QStringLiteral("g-adm")), QStringLiteral("admin"));
+    }
+
+    void testGroupMembersCacheIsBoundedByMembers() {
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        const auto group = [](const QString& prefix, int count) {
+            QJsonArray members;
+            for (int i = 0; i < count; ++i) members.append(QStringLiteral("%1-%2_0").arg(prefix).arg(i));
+            return QJsonObject{{"name", prefix}, {"totalMember", count}, {"creatorId", prefix + "-0"}, {"memVerList", members}};
+        };
+        client.applyGroupInfoForTesting(QJsonObject{{"g-small", group(QStringLiteral("s"), 3)},
+                                                    {"g-large", group(QStringLiteral("l"), 1200)},
+                                                    {"g-huge", group(QStringLiteral("h"), 2000)}});
+        QCOMPARE(client.groupMembers(QStringLiteral("g-small")).size(), 3);
+        QCOMPARE(client.groupMembers(QStringLiteral("g-large")).size(), 1200);
+        QCOMPARE(client.groupMembersCacheCountForTesting(), 1);
+        QVERIFY(client.groupMembersCachedForTesting(QStringLiteral("g-large")));
+        QCOMPARE(client.groupMembers(QStringLiteral("g-huge")).size(), 2000);
+        QCOMPARE(client.groupMembersCacheCountForTesting(), 1);
+        QVERIFY(client.groupMembersCachedForTesting(QStringLiteral("g-huge")));
     }
 
     void testGroupMembersCacheKeepsRecentGroups() {

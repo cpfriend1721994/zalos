@@ -642,7 +642,7 @@ void ZaloClient::applyGroupInfo(const QJsonObject& map) {
         if (!roster.creator.isEmpty() && !roster.members.contains(roster.creator)) roster.members.prepend(roster.creator);
         if (!roster.members.isEmpty()) {
             roster.indexMembers();
-            if (it.key() != m_currentConvId && !avatar.isEmpty() && !m_wantedRosters.contains(it.key())) roster.members.clear();
+            if (it.key() != m_currentConvId && !avatar.isEmpty() && !m_wantedRosters.contains(it.key())) roster.members = QStringList();
             m_groupRosters.insert(it.key(), roster);
             m_groupMembersCache.remove(it.key());
             emit groupMembersChanged(it.key());
@@ -786,15 +786,17 @@ QVariantList ZaloClient::groupMembers(const QString& groupId) {
         if (realName.isEmpty() && !isMe) missing = true;
         const QString role = id == roster.creator ? QStringLiteral("owner")
                              : roster.admins.contains(id) ? QStringLiteral("admin") : QStringLiteral("member");
-        const QVariantMap entry{{"id", id}, {"name", name}, {"realName", realName},
-                                {"foldedName", foldForSearch(name)},
-                                {"avatar", isMe ? m_userAvatar : m_users.value(id).avatar},
-                                {"role", role}, {"isMe", isMe}};
+        const QVariantMap entry{{QStringLiteral("id"), id}, {QStringLiteral("name"), name},
+                                {QStringLiteral("realName"), realName},
+                                {QStringLiteral("foldedName"), foldForSearch(name)},
+                                {QStringLiteral("avatar"), isMe ? m_userAvatar : m_users.value(id).avatar},
+                                {QStringLiteral("role"), role}, {QStringLiteral("isMe"), isMe}};
         (role == "owner" ? owner : role == "admin" ? admins : members).append(entry);
     }
     if (missing) resolveGroupMembers(groupId);
     const QVariantList result = owner + admins + members;
-    m_groupMembersCache.insert(groupId, new QVariantList(result));
+    const int cost = qBound(kGroupMembersCacheRows / kGroupMembersCacheGroups, int(result.size()), kGroupMembersCacheRows);
+    m_groupMembersCache.insert(groupId, new QVariantList(result), cost);
     return result;
 }
 

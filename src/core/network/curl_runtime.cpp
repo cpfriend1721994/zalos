@@ -1,10 +1,13 @@
 #include "curl_runtime.h"
 #include "core/base/dynlib.h"
 
+#include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <mutex>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace Zalos::Core::Network::Curl {
@@ -39,6 +42,8 @@ constexpr int kMultiOptMaxHostConnections = 7;
 constexpr long kPipeMultiplex = 2;
 constexpr long kMaxHostConnections = 6;
 constexpr long kMaxConnects = 24;
+constexpr int kIdlePollMs = 5000;
+constexpr int kIdleReleaseMs = 60000;
 constexpr int kMsgDone = 1;
 constexpr int kInfoResponseCode = 0x200002;
 constexpr long kGlobalDefault = 3;
@@ -87,6 +92,8 @@ struct Api {
 std::atomic<bool> g_disabled{false};
 std::atomic<bool> g_stopping{false};
 std::atomic<int> g_activeSubmitters{0};
+std::atomic<int> g_idleReleaseMs{kIdleReleaseMs};
+std::atomic<int> g_idleReleases{0};
 
 Api& loaded() {
     static Api api;
@@ -301,12 +308,31 @@ public:
 private:
     MultiWorker() = default;
 
+    static void* createMulti(Api& api) {
+        void* multi = api.multiInit();
+        if (!multi) return nullptr;
+        api.multiSetopt(multi, kMultiOptPipelining, kPipeMultiplex);
+        api.multiSetopt(multi, kMultiOptMaxHostConnections, kMaxHostConnections);
+        api.multiSetopt(multi, kMultiOptMaxConnects, kMaxConnects);
+        return multi;
+    }
+
+    void releaseIdleConnections(Api& api) {
+        void* idle = nullptr;
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            if (m_stopping || !m_pending.empty()) return;
+            void* fresh = createMulti(api);
+            if (!fresh) return;
+            idle = std::exchange(m_multi, fresh);
+        }
+        api.multiCleanup(idle);
+        g_idleReleases.fetch_add(1);
+    }
+
     bool start(Api& api) {
-        m_multi = api.multiInit();
+        m_multi = createMulti(api);
         if (!m_multi) return false;
-        api.multiSetopt(m_multi, kMultiOptPipelining, kPipeMultiplex);
-        api.multiSetopt(m_multi, kMultiOptMaxHostConnections, kMaxHostConnections);
-        api.multiSetopt(m_multi, kMultiOptMaxConnects, kMaxConnects);
         m_thread = std::thread([this]() { run(); });
         m_started = true;
         return true;
@@ -333,6 +359,8 @@ private:
 
     void run() {
         Api& api = loaded();
+        auto lastUse = std::chrono::steady_clock::now();
+        bool warm = false;
         for (;;) {
             std::vector<Job*> fresh;
             bool stopping = false;
@@ -374,7 +402,15 @@ private:
             for (Job* job : snapshot) {
                 if (job->ctx.stop()) drop(api, job, AbortedByCallback);
             }
-            api.multiPoll(m_multi, nullptr, 0, m_active.empty() ? 5000 : 100, nullptr);
+            const int releaseMs = g_idleReleaseMs.load();
+            if (!m_active.empty() || !fresh.empty()) {
+                lastUse = std::chrono::steady_clock::now();
+                warm = true;
+            } else if (warm && std::chrono::steady_clock::now() - lastUse >= std::chrono::milliseconds(releaseMs)) {
+                releaseIdleConnections(api);
+                warm = false;
+            }
+            api.multiPoll(m_multi, nullptr, 0, m_active.empty() ? std::min(kIdlePollMs, releaseMs) : 100, nullptr);
         }
         const std::vector<Job*> rest = m_active;
         for (Job* job : rest) drop(api, job, AbortedByCallback);
@@ -410,6 +446,14 @@ QString version() {
 QString unavailableReason() {
     if (g_disabled.load()) return QStringLiteral("disabled");
     return loaded().reason;
+}
+
+void setIdleReleaseMsForTesting(int ms) {
+    g_idleReleaseMs.store(ms > 0 ? ms : kIdleReleaseMs);
+}
+
+int idleReleasesForTesting() {
+    return g_idleReleases.load();
 }
 
 void setDisabledForTesting(bool disabled) {

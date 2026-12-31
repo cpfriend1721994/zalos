@@ -26,9 +26,13 @@ namespace {
 constexpr int kMaxStickerInfo = 2000;
 constexpr int kMaxStickerInFlight = 4;
 
-bool writeStickerInfo(const QString& path, const QHash<QString, QVariantMap>& info) {
+QByteArray packInfo(const QJsonObject& info) {
+    return QJsonDocument(info).toJson(QJsonDocument::Compact);
+}
+
+bool writeStickerInfo(const QString& path, const QHash<QString, QByteArray>& info) {
     QJsonObject o;
-    for (auto it = info.cbegin(); it != info.cend(); ++it) o.insert(it.key(), QJsonObject::fromVariantMap(it.value()));
+    for (auto it = info.cbegin(); it != info.cend(); ++it) o.insert(it.key(), QJsonDocument::fromJson(it.value()).object());
     QDir().mkpath(QFileInfo(path).absolutePath());
     QSaveFile f(path);
     if (!f.open(QIODevice::WriteOnly)) return false;
@@ -102,13 +106,19 @@ void StickerStore::ensureCacheLoaded() const {
     loadCache();
 }
 
+QVariantMap StickerStore::info(const QString& stickerId) const {
+    ensureCacheLoaded();
+    const auto it = m_info.constFind(stickerId);
+    return it == m_info.cend() ? QVariantMap() : QJsonDocument::fromJson(*it).object().toVariantMap();
+}
+
 void StickerStore::loadCache() const {
     if (m_cacheFile.isEmpty()) return;
     QFile f(m_cacheFile);
     if (!f.open(QIODevice::ReadOnly)) return;
     const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
     for (auto it = o.begin(); it != o.end() && m_info.size() < kMaxStickerInfo; ++it) {
-        m_info.insert(it.key(), it.value().toObject().toVariantMap());
+        m_info.insert(it.key(), packInfo(it.value().toObject()));
         m_infoOrder.append(it.key());
     }
 }
@@ -136,12 +146,14 @@ void StickerStore::releaseInfo() {
 void StickerStore::remember(const QVariantMap& info) {
     ensureCacheLoaded();
     const QString id = info.value("id").toString();
-    if (id.isEmpty() || m_info.value(id) == info) return;
+    if (id.isEmpty()) return;
+    const QByteArray packed = packInfo(QJsonObject::fromVariantMap(info));
+    if (m_info.value(id) == packed) return;
     if (!m_info.contains(id)) {
         if (m_info.size() >= kMaxStickerInfo && !m_infoOrder.isEmpty()) m_info.remove(m_infoOrder.takeFirst());
         m_infoOrder.append(id);
     }
-    m_info.insert(id, info);
+    m_info.insert(id, packed);
     m_infoUnsaved = true;
     m_saveTimer.start();
 }
