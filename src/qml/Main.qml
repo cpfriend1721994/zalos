@@ -26,18 +26,6 @@ Window {
     }
     readonly property CallStageItem callStage: callOverlayLoader.item as CallStageItem
     readonly property real callBarInset: mainWindow.callStage ? mainWindow.callStage.barInset : 0
-    function paneHasFocus(pane: Item): bool {
-        let item = mainWindow.activeFocusItem;
-        while (item) {
-            if (item === pane) return true;
-            item = item.parent;
-        }
-        return false;
-    }
-    signal cyclePaneRequested()
-    function cyclePane(): void {
-        mainWindow.cyclePaneRequested();
-    }
     Connections {
         target: ZaloClient.ui
         function onProfileCloseRequested(): void {
@@ -49,19 +37,14 @@ Window {
         }
     }
     readonly property bool wheelZoomSuppressed: ImageViewerState.open || ZaloClient.appLock.locked || ZaloClient.screenshot.previewOpen
-    function showScaleNotice(pct: int): void {
-        noticeText.text = I18n.t("Tỉ lệ giao diện: %1%", "Interface scale: %1%").arg(pct);
-        noticeBox.visible = true;
-        noticeTimer.interval = 1400;
-        noticeTimer.restart();
+    property alias forceQuit: shell.forceQuit
+    AppShell {
+        id: shell
+        keeper: windowState
+        zoomBlocked: mainWindow.wheelZoomSuppressed
+        inCall: ZaloClient.calls.phase !== "" && ZaloClient.calls.phase !== "ended"
+        onCallShrinkRequested: if (mainWindow.callStage) mainWindow.callStage.minimized = true
     }
-    function applyZoomStep(delta: int): void {
-        if (mainWindow.wheelZoomSuppressed) return;
-        const pct = delta === 0 ? ZaloClient.settings.resetInterfaceScale() : ZaloClient.settings.stepInterfaceScale(delta);
-        mainWindow.showScaleNotice(pct);
-    }
-    readonly property bool inActiveCall: !!(ZaloClient.calls.phase !== "" && ZaloClient.calls.phase !== "ended")
-    property bool forceQuit: false
 
     flags: ZaloClient.settings.customWindowFrameActive ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
 
@@ -152,11 +135,6 @@ Window {
         function onAppLanguageChanged(): void {
             if (I18n.currentLanguage !== ZaloClient.appLanguage) I18n.setLanguage(ZaloClient.appLanguage);
         }
-        function onRequestHideForScreenshot(): void { windowState.hideForScreenshot(); }
-        function onHideWindowRequested(): void {
-            mainWindow.minimizeOrHideForCall();
-        }
-        function onRequestRestoreAfterScreenshot(): void { windowState.restoreAfterScreenshot(); }
     }
     Connections {
         target: I18n
@@ -169,27 +147,7 @@ Window {
     function toggleVisibility(): void { windowState.toggle(); }
     function showAndActivate(): void { windowState.showAndActivate(); }
 
-    function minimizeOrHideForCall(): void {
-        if (ZaloClient.trayAvailable) {
-            windowState.hideToTray();
-            return;
-        }
-        windowState.record();
-        if (mainWindow.callStage) mainWindow.callStage.minimized = true;
-        mainWindow.showMinimized();
-    }
-
-    onClosing: function(close: CloseEvent) {
-        if (mainWindow.forceQuit) return;
-        windowState.record();
-        if (mainWindow.inActiveCall) {
-            close.accepted = false;
-            mainWindow.minimizeOrHideForCall();
-        } else if (ZaloClient.settings.closeToTray && ZaloClient.trayAvailable) {
-            close.accepted = false;
-            mainWindow.hideToTray();
-        }
-    }
+    onClosing: function(close: CloseEvent) { close.accepted = shell.mayClose(); }
 
     Loader {
         objectName: "startupSplashLoader"
@@ -304,11 +262,11 @@ Window {
             spacing: 0
 
             Connections {
-                target: mainWindow
+                target: shell
                 function onCyclePaneRequested(): void {
                     const chat = chatAreaLoader.item as ChatArea;
                     if (!chat) return;
-                    if (mainWindow.paneHasFocus(chatAreaLoader)) sidebar.focusConversationList();
+                    if (shell.holdsFocus(chatAreaLoader)) sidebar.focusConversationList();
                     else chat.focusComposer();
                 }
             }
@@ -390,78 +348,26 @@ Window {
         }
     }
 
-    readonly property bool shortcutsLive: (ZaloClient.isLoggedIn || ZaloClient.isOfflineMode)
-                                       && !ZaloClient.appLock.locked
-                                       && !mainWindow.anyModalOpen
-
     Shortcut {
         sequence: "Esc"
         enabled: mainWindow.anyModalOpen && !ZaloClient.appLock.locked && !ImageViewerState.open
         onActivated: ZaloClient.ui.closeTopModal()
     }
 
-    component CommandShortcut: Shortcut {
-        id: commandShortcut
-        required property string command
-        sequences: ZaloClient.shortcuts.keySequences(commandShortcut.command)
-        enabled: mainWindow.shortcutsLive
-    }
-    CommandShortcut { command: "privacy.antiPeeking"; onActivated: ZaloClient.settings.antiPeeking = !ZaloClient.settings.antiPeeking }
-    CommandShortcut { command: "chat.next"; onActivated: ZaloClient.selectAdjacentConversation(1) }
-    CommandShortcut { command: "chat.previous"; onActivated: ZaloClient.selectAdjacentConversation(-1) }
-    CommandShortcut { command: "chat.nextPane"; enabled: mainWindow.shortcutsLive && ZaloClient.currentConversationId !== ""; onActivated: mainWindow.cyclePane() }
-    CommandShortcut { command: "chat.previousPane"; enabled: mainWindow.shortcutsLive && ZaloClient.currentConversationId !== ""; onActivated: mainWindow.cyclePane() }
-    CommandShortcut { command: "chat.pinned1"; onActivated: ZaloClient.openPinnedConversation(1) }
-    CommandShortcut { command: "chat.pinned2"; onActivated: ZaloClient.openPinnedConversation(2) }
-    CommandShortcut { command: "chat.pinned3"; onActivated: ZaloClient.openPinnedConversation(3) }
-    CommandShortcut { command: "chat.pinned4"; onActivated: ZaloClient.openPinnedConversation(4) }
-    CommandShortcut { command: "chat.pinned5"; onActivated: ZaloClient.openPinnedConversation(5) }
-    CommandShortcut {
-        command: "composer.voice"
-        enabled: mainWindow.shortcutsLive && ZaloClient.currentConversationId !== ""
-        onActivated: {
-            if (!ZaloClient.dictation.finish()) ZaloClient.dictation.start();
+    Instantiator {
+        model: shell.commands
+        delegate: Shortcut {
+            required property int index
+            required property string command
+            required property bool live
+            sequences: ZaloClient.shortcuts.keySequences(command)
+            enabled: live
+            onActivated: shell.commands.run(index)
         }
     }
-    CommandShortcut { command: "app.lock"; enabled: ZaloClient.appLock.hasPasscode && !ZaloClient.appLock.locked; onActivated: ZaloClient.appLock.lock() }
-    CommandShortcut {
-        command: "app.hide"
-        enabled: true
-        onActivated: {
-            if (ZaloClient.trayAvailable) mainWindow.hideToTray();
-            else mainWindow.showMinimized();
-        }
-    }
-    CommandShortcut { command: "app.screenshot"; onActivated: ZaloClient.requestScreenshot(false) }
-    CommandShortcut { command: "app.screenshotWindow"; onActivated: ZaloClient.screenshot.captureZalosWindow() }
-    CommandShortcut {
-        command: "app.shortcuts"
-        enabled: !ZaloClient.appLock.locked && (mainWindow.shortcutsLive || ZaloClient.ui.showShortcutsHelp)
-        onActivated: ZaloClient.ui.showShortcutsHelp = !ZaloClient.ui.showShortcutsHelp
-    }
-    CommandShortcut {
-        command: "app.quit"
-        enabled: true
-        onActivated: {
-            mainWindow.forceQuit = true;
-            Qt.quit();
-        }
-    }
-    CommandShortcut { command: "app.zoomIn"; enabled: !mainWindow.wheelZoomSuppressed; onActivated: mainWindow.applyZoomStep(1) }
-    CommandShortcut { command: "app.zoomOut"; enabled: !mainWindow.wheelZoomSuppressed; onActivated: mainWindow.applyZoomStep(-1) }
-    CommandShortcut { command: "app.zoomReset"; enabled: !mainWindow.wheelZoomSuppressed; onActivated: mainWindow.applyZoomStep(0) }
 
     Connections {
         target: ZaloClient
-        function onNotice(message: string): void {
-            noticeText.text = message;
-            noticeBox.visible = true;
-            noticeTimer.interval = 4000;
-            noticeTimer.restart();
-        }
-        function onInterfaceZoomRequested(delta: int): void {
-            mainWindow.applyZoomStep(delta);
-        }
         function onFriendRequestArrived(uid: string, name: string, avatar: string, message: string): void {
             friendToastLoader.active = true;
             (friendToastLoader.item as FriendRequestToast).show(name, message);
@@ -553,7 +459,7 @@ Window {
         ZSurface {
             id: noticeBox
             objectName: "noticeBox"
-            visible: false
+            visible: shell.noticeShown
             anchors.horizontalCenter: bottomBars.horizontalCenter
             width: Math.min(bottomBars.room, noticeText.implicitWidth + Theme.dp32)
             height: noticeText.implicitHeight + Theme.dp20
@@ -563,15 +469,11 @@ Window {
                 id: noticeText
                 objectName: "noticeText"
                 anchors.centerIn: noticeBox
+                text: shell.noticeText
                 width: Math.min(implicitWidth, noticeBox.width - Theme.dp32)
                 wrapMode: Text.Wrap
                 horizontalAlignment: Text.AlignHCenter
                 font.pixelSize: Theme.fontSmall
-            }
-            Timer {
-                id: noticeTimer
-                interval: 4000
-                onTriggered: noticeBox.visible = false
             }
         }
     }

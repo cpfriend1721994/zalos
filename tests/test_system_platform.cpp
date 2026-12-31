@@ -58,6 +58,8 @@
 #include "platform/popup_placement.h"
 #include "platform/variant_roles.h"
 #include "platform/window_state_keeper.h"
+#include "platform/ui_state.h"
+#include "views/app_shell.h"
 #include "views/settings_views.h"
 #include "platform/idle_trim.h"
 #include "platform/leftover_mounts.h"
@@ -3671,6 +3673,49 @@ private slots:
         QCOMPARE(posts.size(), 0);
         QCOMPARE(notices.count(), 1);
         QCOMPARE(notices.at(0).value(0).toString(), QStringLiteral("Không thể xóa. Vui lòng giữ lại ít nhất 1 danh mục."));
+    }
+
+    void testShellCommandsFollowTheState() {
+        using Zalos::Core::Views::AppShell;
+        ZaloClient client;
+        AppShell shell;
+        auto* commands = shell.commands();
+        const auto rowOf = [commands](const char* command) {
+            for (int row = 0; row < commands->rowCount(); ++row)
+                if (commands->data(commands->index(row, 0), commands->roleNames().key("command")).toString() == QLatin1String(command)) return row;
+            return -1;
+        };
+        const auto live = [&](const char* command) {
+            return commands->data(commands->index(rowOf(command), 0), commands->roleNames().key("live")).toBool();
+        };
+        for (int row = 0; row < commands->rowCount(); ++row) {
+            const QString command = commands->data(commands->index(row, 0), commands->roleNames().key("command")).toString();
+            QVERIFY2(!client.shortcuts()->label(command, true).isEmpty(), qPrintable(command));
+        }
+        QVERIFY(live("app.quit") && live("app.hide") && live("app.zoomIn"));
+        QVERIFY(!live("chat.next") && !live("app.shortcuts") && !live("app.lock"));
+        client.setLoggedInForTesting(true);
+        QVERIFY(live("chat.next") && live("app.shortcuts") && !live("chat.nextPane"));
+        client.selectConversation(QStringLiteral("u-shell"), QStringLiteral("Fixture Shell"), QString());
+        QVERIFY(live("chat.nextPane") && live("composer.voice"));
+        commands->run(rowOf("app.shortcuts"));
+        QVERIFY(client.ui()->showShortcutsHelp());
+        QVERIFY(!live("chat.next") && live("app.shortcuts"));
+        commands->run(rowOf("app.shortcuts"));
+        QVERIFY(!client.ui()->showShortcutsHelp() && live("chat.next"));
+        QSignalSpy panes(&shell, &AppShell::cyclePaneRequested);
+        commands->run(rowOf("chat.previousPane"));
+        QCOMPARE(panes.count(), 1);
+
+        QVERIFY(!shell.noticeShown());
+        emit client.notice(QStringLiteral("Fixture notice"));
+        QVERIFY(shell.noticeShown());
+        QCOMPARE(shell.noticeText(), QStringLiteral("Fixture notice"));
+        shell.setZoomBlocked(true);
+        QVERIFY(!live("app.zoomOut"));
+        emit client.interfaceZoomRequested(0);
+        QCOMPARE(shell.noticeText(), QStringLiteral("Fixture notice"));
+        QTRY_VERIFY_WITH_TIMEOUT(!shell.noticeShown(), 5000);
     }
 
     void testScreenshotServiceModes() {

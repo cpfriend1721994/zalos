@@ -815,6 +815,8 @@ set(ZALOS_APP_SOURCES
     src/core/views/chat_reaction_views.cpp
     src/core/views/viewer_driver.h
     src/core/views/viewer_driver.cpp
+    src/core/views/app_shell.h
+    src/core/views/app_shell.cpp
     src/core/views/annotation_canvas_item.h
     src/core/views/annotation_canvas_item.cpp
     src/core/views/chat_area_state.h
