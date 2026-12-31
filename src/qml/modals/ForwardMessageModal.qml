@@ -61,7 +61,7 @@ ZModal {
     }
 
     function loadTargets(): void {
-        if (ZaloClient.ui.showForwardModal && root.mode !== "pickContact") root.targetModel.setRows(ZaloClient.conversationsForForward());
+        if (ZaloClient.ui.showForwardModal && root.mode !== "pickContact") ZaloClient.loadForwardTargets(root.targetModel);
         else root.targetModel.clear();
     }
 

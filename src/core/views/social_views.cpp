@@ -426,99 +426,59 @@ void RowLimitProxyModel::syncCount() {
     emit countChanged();
 }
 
-LabelCandidateModel::LabelCandidateModel(QObject* parent)
-    : RowListModel(parent),
-      m_filtered(new NameFilterProxyModel(this)) {
+FilteredRowModel::FilteredRowModel(QObject* parent) : RowListModel(parent), m_filtered(new NameFilterProxyModel(this)) {}
+
+void FilteredRowModel::attachFilter() {
     m_filtered->setSourceModel(this);
+}
+
+LabelCandidateModel::LabelCandidateModel(QObject* parent) : FilteredRowModel(parent) {
+    attachFilter();
 }
 
 std::span<const Models::RowColumn> LabelCandidateModel::columns() const {
     static constexpr Models::RowColumn kColumns[] = {
-        Models::column<&Entry::id>("convId"),
-        Models::column<&Entry::name>("convName"),
-        Models::column<&Entry::avatar>("convAvatar"),
-        Models::column<&Entry::isGroup>("convIsGroup"),
-        Models::column<&Entry::labelId>("labelId"),
-        Models::column<&Entry::foldedName>("foldedName"),
+        Models::column<&LabelCandidate::id>("convId"),
+        Models::column<&LabelCandidate::name>("convName"),
+        Models::column<&LabelCandidate::avatar>("convAvatar"),
+        Models::column<&LabelCandidate::isGroup>("convIsGroup"),
+        Models::column<&LabelCandidate::labelId>("labelId"),
+        Models::column<&LabelCandidate::foldedName>("foldedName"),
     };
     return kColumns;
-}
-
-void LabelCandidateModel::setRows(const QVariantList& rows) {
-    QList<Entry> next;
-    next.reserve(rows.size());
-    for (const QVariant& item : rows) {
-        const QVariantMap map = item.toMap();
-        Entry entry;
-        entry.id = map.value(QStringLiteral("id")).toString();
-        entry.name = map.value(QStringLiteral("name")).toString();
-        entry.avatar = map.value(QStringLiteral("avatar")).toString();
-        entry.isGroup = map.value(QStringLiteral("isGroup")).toBool();
-        entry.labelId = map.value(QStringLiteral("labelId")).toInt();
-        entry.foldedName = foldForSearch(entry.name);
-        next.append(std::move(entry));
-    }
-    applyRows(m_rows, std::move(next));
-}
-
-void LabelCandidateModel::clear() {
-    setRows({});
 }
 
 QStringList LabelCandidateModel::idsForLabel(int labelId) const {
     QStringList out;
     if (labelId <= 0) return out;
-    for (const Entry& row : m_rows) {
+    for (const LabelCandidate& row : m_rows) {
         if (row.labelId == labelId && !row.id.isEmpty()) out.append(row.id);
     }
     return out;
 }
 
-ForwardTargetModel::ForwardTargetModel(QObject* parent)
-    : RowListModel(parent),
-      m_filtered(new NameFilterProxyModel(this)) {
-    m_filtered->setMatchAllTerms(true);
-    m_filtered->setSourceModel(this);
+ForwardTargetModel::ForwardTargetModel(QObject* parent) : FilteredRowModel(parent) {
+    filtered()->setMatchAllTerms(true);
+    attachFilter();
 }
 
 std::span<const Models::RowColumn> ForwardTargetModel::columns() const {
     static constexpr Models::RowColumn kColumns[] = {
-        Models::column<&Entry::id>("convId"),
-        Models::column<&Entry::name>("convName"),
-        Models::column<&Entry::avatar>("convAvatar"),
-        Models::column<&Entry::isGroup>("convIsGroup"),
-        Models::column<&Entry::memberCount>("convMemberCount"),
-        Models::column<&Entry::memberAvatars>("convMemberAvatars"),
-        Models::column<&Entry::lastMessage>("convLastMessage"),
-        Models::column<&Entry::foldedName>("foldedName"),
+        Models::column<&ForwardTarget::id>("convId"),
+        Models::column<&ForwardTarget::name>("convName"),
+        Models::column<&ForwardTarget::avatar>("convAvatar"),
+        Models::column<&ForwardTarget::isGroup>("convIsGroup"),
+        Models::column<&ForwardTarget::memberCount>("convMemberCount"),
+        Models::column<&ForwardTarget::memberAvatars>("convMemberAvatars"),
+        Models::column<&ForwardTarget::lastMessage>("convLastMessage"),
+        Models::column<&ForwardTarget::foldedName>("foldedName"),
     };
     return kColumns;
 }
 
-void ForwardTargetModel::setRows(const QVariantList& rows) {
+void ForwardTargetModel::setRows(QList<ForwardTarget> rows) {
     m_stale = false;
-    QList<Entry> next;
-    next.reserve(rows.size());
-    for (const QVariant& item : rows) {
-        const QVariantMap map = item.toMap();
-        Entry entry;
-        entry.id = map.value(QStringLiteral("id")).toString();
-        entry.name = map.value(QStringLiteral("name")).toString();
-        entry.avatar = map.value(QStringLiteral("avatarUrl")).toString();
-        entry.isGroup = map.value(QStringLiteral("isGroup")).toBool();
-        entry.memberCount = map.value(QStringLiteral("memberCount")).toInt();
-        entry.memberAvatars = map.value(QStringLiteral("memberAvatars")).toList();
-        entry.lastMessage = map.value(QStringLiteral("lastMessage")).toString();
-        entry.foldedName = map.contains(QStringLiteral("foldedName"))
-                               ? map.value(QStringLiteral("foldedName")).toString()
-                               : foldForSearch(entry.name);
-        next.append(std::move(entry));
-    }
-    applyRows(m_rows, std::move(next));
-}
-
-void ForwardTargetModel::clear() {
-    setRows({});
+    applyRows(m_rows, std::move(rows));
 }
 
 void ForwardTargetModel::watch(QAbstractItemModel* source) {
@@ -531,43 +491,20 @@ void ForwardTargetModel::watch(QAbstractItemModel* source) {
     connect(source, &QAbstractItemModel::modelReset, this, &ForwardTargetModel::markStale, Qt::UniqueConnection);
 }
 
-GroupInviteModel::GroupInviteModel(QObject* parent)
-    : RowListModel(parent),
-      m_filtered(new NameFilterProxyModel(this)) {
-    m_filtered->setSourceModel(this);
+GroupInviteModel::GroupInviteModel(QObject* parent) : FilteredRowModel(parent) {
+    attachFilter();
 }
 
 std::span<const Models::RowColumn> GroupInviteModel::columns() const {
     static constexpr Models::RowColumn kColumns[] = {
-        Models::column<&Entry::id>("groupId"),
-        Models::column<&Entry::name>("groupName"),
-        Models::column<&Entry::avatar>("groupAvatar"),
-        Models::column<&Entry::memberCount>("groupMemberCount"),
-        Models::column<&Entry::isMember>("groupIsMember"),
-        Models::column<&Entry::foldedName>("foldedName"),
+        Models::column<&GroupInviteTarget::id>("groupId"),
+        Models::column<&GroupInviteTarget::name>("groupName"),
+        Models::column<&GroupInviteTarget::avatar>("groupAvatar"),
+        Models::column<&GroupInviteTarget::memberCount>("groupMemberCount"),
+        Models::column<&GroupInviteTarget::isMember>("groupIsMember"),
+        Models::column<&GroupInviteTarget::foldedName>("foldedName"),
     };
     return kColumns;
-}
-
-void GroupInviteModel::setRows(const QVariantList& rows) {
-    QList<Entry> next;
-    next.reserve(rows.size());
-    for (const QVariant& item : rows) {
-        const QVariantMap map = item.toMap();
-        Entry entry;
-        entry.id = map.value(QStringLiteral("id")).toString();
-        entry.name = map.value(QStringLiteral("name")).toString();
-        entry.avatar = map.value(QStringLiteral("avatar")).toString();
-        entry.memberCount = map.value(QStringLiteral("memberCount")).toInt();
-        entry.isMember = map.value(QStringLiteral("isMember")).toBool();
-        entry.foldedName = foldForSearch(entry.name);
-        next.append(std::move(entry));
-    }
-    applyRows(m_rows, std::move(next));
-}
-
-void GroupInviteModel::clear() {
-    setRows({});
 }
 
 LocalPeopleModel::LocalPeopleModel(QObject* parent) : RowListModel(parent) {}

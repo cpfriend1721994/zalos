@@ -51,40 +51,52 @@ QVariant ConversationModel::data(const QModelIndex& index, int role) const {
         case IsOfficialRole: return isOfficialAccount(item);
         case IsArchivedRole: return m_archivedIds.contains(item.id);
         case PreviewTextRole: return previewTextFor(item);
+        case RowDataRole: return QVariant::fromValue(rowDataOf(item));
         default: return {};
     }
 }
 
 QHash<int, QByteArray> ConversationModel::roleNames() const {
-    static const QHash<int, QByteArray> kRoles{
-        {IdRole, "id"},
-        {NameRole, "name"},
-        {LastMessageRole, "lastMessage"},
-        {TimestampRole, "timestamp"},
-        {UnreadCountRole, "unreadCount"},
-        {IsOnlineRole, "isOnline"},
-        {IsPinnedRole, "isPinned"},
-        {IsMutedRole, "isMuted"},
-        {AvatarUrlRole, "avatarUrl"},
-        {CategoryRole, "category"},
-        {SenderPrefixRole, "senderPrefix"},
-        {MemberCountRole, "memberCount"},
-        {TagRole, "tag"},
-        {TagColorRole, "tagColor"},
-        {LabelIdRole, "labelId"},
-        {IsGroupRole, "isGroup"},
-        {LastTsRole, "lastTs"},
-        {IsTypingRole, "isTyping"},
-        {TypingNameRole, "typingName"},
-        {DraftRole, "draft"},
-        {MemberAvatarsRole, "memberAvatars"},
-        {HasUnreadMentionRole, "hasUnreadMention"},
-        {IsHiddenRole, "isHidden"},
-        {IsOfficialRole, "isOfficial"},
-        {IsArchivedRole, "isArchived"},
-        {PreviewTextRole, "previewText"}
-    };
+    static const QHash<int, QByteArray> kRoles{{RowDataRole, "rowData"}};
     return kRoles;
+}
+
+ConversationRowData ConversationModel::rowDataOf(const ConversationItem& item) const {
+    ConversationRowData out;
+    out.id = item.id;
+    out.name = item.name;
+    out.avatarUrl = item.avatarUrl;
+    out.previewText = previewTextFor(item);
+    out.typingName = denseValue(m_typing, item.id);
+    out.timestamp = item.timestampStr;
+    out.tag = item.tag;
+    out.tagColor = item.tagColor;
+    out.memberAvatars = memberAvatars(item.id);
+    out.lastTs = double(item.lastTs);
+    out.memberCount = item.memberCount;
+    out.unreadCount = item.unreadCount;
+    out.labelId = item.labelId;
+    out.isOnline = item.isOnline;
+    out.isGroup = item.isGroup;
+    out.isOfficial = isOfficialAccount(item);
+    out.isMuted = item.isMuted;
+    out.isPinned = item.isPinned;
+    out.isTyping = item.isTyping;
+    out.isHidden = m_hiddenIds.contains(item.id);
+    out.isArchived = m_archivedIds.contains(item.id);
+    out.hasUnreadMention = item.hasUnreadMention;
+    out.hasDraft = m_drafts.contains(item.id);
+    out.hasLastMessage = !item.lastMessage.isEmpty();
+    return out;
+}
+
+void ConversationModel::emitRows(int first, int last, QList<int> roles) {
+    if (!roles.isEmpty()) roles.append(RowDataRole);
+    emit dataChanged(index(first), index(last), roles);
+}
+
+void ConversationModel::emitEveryRow(const QList<int>& roles) {
+    if (!m_filteredIndices.isEmpty()) emitRows(0, int(m_filteredIndices.size()) - 1, roles);
 }
 
 void ConversationModel::setCategoryFilter(const QString& category) {
@@ -115,7 +127,7 @@ void ConversationModel::endBatch() {
     if (m_filterDirty || touched.size() > 1) {
         applyFilter();
         for (const QString& id : touched) {
-            if (const int row = filteredRow(id); row >= 0) emit dataChanged(index(row), index(row));
+            if (const int row = filteredRow(id); row >= 0) emitRows(row, row);
         }
     } else if (!touched.empty()) {
         applyFilterFor(*touched.begin(), {}, true);
@@ -362,9 +374,9 @@ void ConversationModel::applyFilterFor(const QString& convId, const QVector<int>
         endMoveRows();
     }
     if (emitAllRoles) {
-        emit dataChanged(index(to), index(to));
+        emitRows(to, to);
     } else if (!changedRoles.isEmpty()) {
-        emit dataChanged(index(to), index(to), changedRoles);
+        emitRows(to, to, changedRoles);
     }
 }
 
@@ -479,8 +491,7 @@ bool ConversationModel::updateProfile(const QString& convId, const QString& name
     if (!changed) return false;
     const int row = filteredRow(convId);
     if (row >= 0) {
-        const QModelIndex idx = index(row);
-        emit dataChanged(idx, idx, {NameRole, AvatarUrlRole, MemberCountRole, IsOfficialRole});
+        emitRows(row, row, {NameRole, AvatarUrlRole, MemberCountRole, IsOfficialRole});
     }
     if (nameChanged && (!m_searchQuery.isEmpty() || m_typeFilter == QLatin1String("stranger")))
         applyFilterFor(convId);
@@ -493,8 +504,7 @@ void ConversationModel::setSenderPrefix(const QString& convId, const QString& se
     m_allItems[i].senderPrefix = senderPrefix;
     const int row = filteredRow(convId);
     if (row < 0) return;
-    const QModelIndex idx = index(row);
-    emit dataChanged(idx, idx, {SenderPrefixRole, PreviewTextRole});
+    emitRows(row, row, {SenderPrefixRole, PreviewTextRole});
 }
 
 void ConversationModel::recordMessage(const QString& convId, const QString& preview, const QString& senderPrefix,
@@ -534,8 +544,7 @@ void ConversationModel::setMuted(const QString& convId, bool muted) {
     m_allItems[i].isMuted = muted;
     const int row = filteredRow(convId);
     if (row >= 0) {
-        const QModelIndex idx = index(row);
-        emit dataChanged(idx, idx, {IsMutedRole});
+        emitRows(row, row, {IsMutedRole});
     }
     emitUnreadChanged();
 }
@@ -549,8 +558,7 @@ void ConversationModel::setTag(const QString& convId, const QString& tag, const 
     item.tagColor = color;
     const int row = filteredRow(convId);
     if (row >= 0 && row < m_filteredIndices.size()) {
-        const QModelIndex idx = index(row);
-        emit dataChanged(idx, idx, {TagRole, TagColorRole});
+        emitRows(row, row, {TagRole, TagColorRole});
     }
 }
 
@@ -600,7 +608,7 @@ void ConversationModel::setHiddenThreads(const QSet<QString>& ids) {
     if (sameStringSet(m_hiddenIds, ids)) return;
     m_hiddenIds = toStringSet(ids);
     applyFilter();
-    if (!m_filteredIndices.isEmpty()) emit dataChanged(index(0), index(m_filteredIndices.size() - 1), {IsHiddenRole});
+    emitEveryRow({IsHiddenRole});
     emitUnreadChanged();
     emit filterChanged();
 }
@@ -615,7 +623,7 @@ void ConversationModel::setArchivedThreads(const QSet<QString>& ids) {
     if (sameStringSet(m_archivedIds, ids)) return;
     m_archivedIds = toStringSet(ids);
     applyFilter();
-    if (!m_filteredIndices.isEmpty()) emit dataChanged(index(0), index(m_filteredIndices.size() - 1), {IsArchivedRole});
+    emitEveryRow({IsArchivedRole});
     emitUnreadChanged();
     emit filterChanged();
 }
@@ -632,7 +640,7 @@ QString ConversationModel::previewTextFor(const ConversationItem& item) const {
 void ConversationModel::setEnglish(bool english) {
     if (m_english == english) return;
     m_english = english;
-    if (!m_filteredIndices.isEmpty()) emit dataChanged(index(0), index(m_filteredIndices.size() - 1), {PreviewTextRole});
+    emitEveryRow({PreviewTextRole});
 }
 
 void ConversationModel::setCurrentConversationId(const QString& id) {
@@ -641,7 +649,7 @@ void ConversationModel::setCurrentConversationId(const QString& id) {
     m_currentConvId = id;
     for (const QString& convId : {previous, id}) {
         const int row = filteredRow(convId);
-        if (row >= 0) emit dataChanged(index(row), index(row), {PreviewTextRole});
+        if (row >= 0) emitRows(row, row, {PreviewTextRole});
     }
 }
 
@@ -674,7 +682,7 @@ void ConversationModel::setFriendContext(const QSet<QString>& friends, const QSe
     if (m_hideStrangers || m_typeFilter == QLatin1String("stranger") || m_typeFilter == QLatin1String("friend")) {
         applyFilter();
     }
-    if (!m_filteredIndices.isEmpty()) emit dataChanged(index(0), index(m_filteredIndices.size() - 1), {IsOfficialRole});
+    emitEveryRow({IsOfficialRole});
     emit filterChanged();
 }
 
@@ -688,15 +696,15 @@ bool ConversationModel::isOfficialTitle(const ConversationItem& item, const QStr
 
 bool ConversationModel::isOfficialAccount(const ConversationItem& item) const {
     if (item.isGroup || item.id.isEmpty()) return false;
-    return m_officialIds.contains(item.id) || isOfficialTitle(item, officialKey(item));
+    return m_officialIds.contains(item.id) || isOfficialTitle(item, foldedNameOf(item));
 }
 
-QString ConversationModel::officialKey(const ConversationItem& item) {
+QString ConversationModel::foldedNameOf(const ConversationItem& item) {
     return !item.foldedName.isEmpty() ? item.foldedName : foldForSearch(item.name).simplified();
 }
 
 bool ConversationModel::isOfficialConversation(const ConversationItem& item) const {
-    return isOfficialAccount(item) && !isPersonalFolderKey(officialKey(item));
+    return isOfficialAccount(item) && !isPersonalFolderKey(foldedNameOf(item));
 }
 
 bool ConversationModel::isStrangerConversation(const ConversationItem& item) const {
@@ -706,7 +714,7 @@ bool ConversationModel::isStrangerConversation(const ConversationItem& item) con
 bool ConversationModel::isSystemOrOfficial(const ConversationItem& item) const {
     if (item.isGroup || item.id.isEmpty()) return false;
     if (m_officialIds.contains(item.id)) return true;
-    const QString key = officialKey(item);
+    const QString key = foldedNameOf(item);
     return isPersonalFolderKey(key) || isOfficialTitle(item, key);
 }
 
@@ -748,7 +756,7 @@ void ConversationModel::applyLabels(const QHash<QString, QVariantMap>& labels) {
     const QList<int> roles{TagRole, TagColorRole, LabelIdRole};
     forEachMarkedRun(
         m_filteredIndices.size(), [&](int row) { return changedAll.at(m_filteredIndices.at(row)); },
-        [&](int first, int last) { emit dataChanged(index(first), index(last), roles); });
+        [&](int first, int last) { emitRows(first, last, roles); });
     if (m_labelFilter > 0) applyFilter();
 }
 
@@ -765,7 +773,7 @@ void ConversationModel::setOnlineIds(const QSet<QString>& ids) {
     const QList<int> roles{IsOnlineRole};
     forEachMarkedRun(
         m_filteredIndices.size(), [&](int row) { return changedAll.at(m_filteredIndices.at(row)); },
-        [&](int first, int last) { emit dataChanged(index(first), index(last), roles); });
+        [&](int first, int last) { emitRows(first, last, roles); });
 }
 
 void ConversationModel::setOnline(const QString& convId, bool online) {
@@ -773,7 +781,7 @@ void ConversationModel::setOnline(const QString& convId, bool online) {
     if (i < 0 || m_allItems[i].isGroup || m_allItems[i].isOnline == online) return;
     m_allItems[i].isOnline = online;
     const int row = filteredRow(convId);
-    if (row >= 0) emit dataChanged(index(row), index(row), {IsOnlineRole});
+    if (row >= 0) emitRows(row, row, {IsOnlineRole});
 }
 
 void ConversationModel::setTyping(const QString& convId, bool typing, const QString& typingName) {
@@ -787,7 +795,7 @@ void ConversationModel::setTyping(const QString& convId, bool typing, const QStr
     else m_typing.insert_or_assign(convId, name);
     const int row = filteredRow(convId);
     if (row < 0) return;
-    emit dataChanged(index(row), index(row), {IsTypingRole, TypingNameRole});
+    emitRows(row, row, {IsTypingRole, TypingNameRole});
 }
 
 QString ConversationModel::adjacentId(const QString& convId, int delta) const {
@@ -841,7 +849,7 @@ void ConversationModel::setDraft(const QString& convId, const QString& text) {
     if (clean.isEmpty()) m_drafts.erase(convId);
     else m_drafts.insert_or_assign(convId, clean);
     const int row = filteredRow(convId);
-    if (row >= 0) emit dataChanged(index(row), index(row), {DraftRole, PreviewTextRole});
+    if (row >= 0) emitRows(row, row, {DraftRole, PreviewTextRole});
 }
 
 void ConversationModel::setMemberThumbnails(const QString& convId, const std::array<MemberThumb, 4>& members, int count) {
@@ -858,7 +866,7 @@ void ConversationModel::setMemberThumbnails(const QString& convId, const std::ar
         m_memberAvatars.insert_or_assign(convId, std::move(next));
     }
     const int row = filteredRow(convId);
-    if (row >= 0) emit dataChanged(index(row), index(row), {MemberAvatarsRole});
+    if (row >= 0) emitRows(row, row, {MemberAvatarsRole});
     emit memberAvatarsChanged(convId);
 }
 
@@ -890,7 +898,7 @@ QVariantList ConversationModel::memberAvatars(const QString& convId) const {
 void ConversationModel::clearDrafts() {
     if (m_drafts.empty()) return;
     m_drafts.clear();
-    if (!m_filteredIndices.isEmpty()) emit dataChanged(index(0), index(m_filteredIndices.size() - 1), {DraftRole, PreviewTextRole});
+    emitEveryRow({DraftRole, PreviewTextRole});
 }
 
 void ConversationModel::updateLastMessage(const QString& convId, const QString& message, const QString& timeStr,

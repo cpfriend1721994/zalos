@@ -33,7 +33,6 @@ public:
     void probe();
     void restore();
 
-    void setPortalForTesting(ShortcutPortal* portal) { usePortal(portal); }
     void setRetryDelayForTesting(int ms) { m_retry.setInterval(ms); }
 
 signals:

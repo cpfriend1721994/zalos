@@ -117,7 +117,7 @@ ShortcutGroupView* ShortcutLayout::groupAt(int index) const {
     return index >= 0 && index < m_groups.size() ? m_groups.at(index) : nullptr;
 }
 
-QStringList ShortcutLayout::chipsFor(const QString& combo) const {
+QStringList ShortcutLayout::chipsFor(const QString& combo) {
     if (combo.endsWith(QStringLiteral("++"))) return combo.left(combo.size() - 2).split(QLatin1Char('+')) << QStringLiteral("+");
     return combo.split(QLatin1Char('+'));
 }

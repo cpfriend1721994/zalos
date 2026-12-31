@@ -32,6 +32,7 @@ public:
     int cacheTotalFiles() const { return m_cacheTotalFiles; }
     QVariantList cacheItemRows() const;
     int cacheUsedKinds() const;
+    Q_INVOKABLE static QString cacheLabel(const QString& key, bool english);
 
     QVariantList usage() const;
     Q_INVOKABLE void refreshUsageAsync();

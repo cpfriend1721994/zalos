@@ -5,6 +5,7 @@
 #include "models/recent_search_model.h"
 #include "models/rich_composer.h"
 #include "base/text_fold.h"
+#include "views/social_views.h"
 #include "network/message_translator.h"
 #include "network/business_tools.h"
 #include "network/error_catalog.h"
@@ -50,7 +51,6 @@
 #include <QGuiApplication>
 #include <QNetworkInformation>
 #include "base/app_settings.h"
-#include <QCollator>
 #include <algorithm>
 #include <utility>
 
@@ -856,26 +856,21 @@ void ZaloClient::resolveGroupMembers(const QString& groupId) {
     });
 }
 
-QVariantList ZaloClient::groupsForInvite(const QString& userId) const {
-    struct Row {
-        QCollatorSortKey key;
-        QVariantMap map;
-    };
-    QCollator collator;
-    QVector<Row> rows;
+QList<Views::GroupInviteTarget> ZaloClient::groupsForInvite(const QString& userId) const {
+    QList<Views::GroupInviteTarget> rows;
     rows.reserve(m_groupIds.size());
     for (const QString& id : m_groupIds) {
         const Profile p = m_groups.value(id);
         if (p.name.isEmpty()) continue;
         const auto roster = m_groupRosters.constFind(id);
         const bool isMember = roster != m_groupRosters.cend() && roster->hasMember(userId);
-        rows.append(Row{collator.sortKey(p.name), QVariantMap{{"id", id}, {"name", p.name}, {"avatar", p.avatar}, {"memberCount", p.memberCount}, {"isMember", isMember}}});
+        rows.append({id, p.name, p.avatar, int(p.memberCount), isMember, foldForSearch(p.name)});
     }
-    std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.key < b.key; });
-    QVariantList out;
-    out.reserve(rows.size());
-    for (const Row& row : std::as_const(rows)) out.append(row.map);
-    return out;
+    return sortedByName(std::move(rows), &Views::GroupInviteTarget::name);
+}
+
+void ZaloClient::loadInviteGroups(Views::GroupInviteModel* model, const QString& userId) const {
+    if (model) model->setRows(groupsForInvite(userId));
 }
 
 QVariantMap ZaloClient::nextVoiceAfter(const QString& msgId) const {
@@ -1015,23 +1010,7 @@ void ZaloClient::resolveUnknownUsers() {
             m_apiClient->session()->fetchGroupMembersInfo(stillMissing, [this, stillMissing, gen](bool ok2, const QJsonValue& d2,
                                                                                         const QString&, int) {
                 if (gen != m_accountLoadGen || !ok2) return;
-                if (m_offlineStore) m_offlineStore->beginBatch();
-                const auto offlineBatch = qScopeGuard([this]() {
-                    if (m_offlineStore) m_offlineStore->endBatch();
-                });
-                m_conversationModel->beginBatch();
-                ProfileIngestOptions options;
-                options.conversations = ProfileIngestOptions::Conversations::IfPresent;
-                const QSet<QString> resolved2 = ingestProfiles(d2.toObject().value("profiles").toObject(), options);
-                refreshGroupSenderPrefixes(resolved2);
-                for (const QString& id : stillMissing) {
-                    if (displayNameOf(id).isEmpty()) {
-                        m_unresolvedMembers.insert(id);
-                    }
-                }
-                m_conversationModel->endBatch();
-                m_groupMembersCache.clear();
-                m_messageModel->refreshSenders();
+                ingestMemberProfiles(d2.toObject().value("profiles").toObject(), stillMissing);
             });
         });
     });
@@ -1043,6 +1022,10 @@ QSet<QString> ZaloClient::ingestMiniProfiles(const QJsonValue& data) {
     if (profiles.isEmpty()) profiles = root.value("changed_profiles").toObject();
     if (profiles.isEmpty()) profiles = root.value("data").toObject();
     if (profiles.isEmpty()) return {};
+    return ingestMemberProfiles(profiles);
+}
+
+QSet<QString> ZaloClient::ingestMemberProfiles(const QJsonObject& profiles, const QStringList& asked) {
     if (m_offlineStore) m_offlineStore->beginBatch();
     const auto offlineBatch = qScopeGuard([this]() {
         if (m_offlineStore) m_offlineStore->endBatch();
@@ -1052,6 +1035,9 @@ QSet<QString> ZaloClient::ingestMiniProfiles(const QJsonValue& data) {
     options.conversations = ProfileIngestOptions::Conversations::IfPresent;
     const QSet<QString> resolved = ingestProfiles(profiles, options);
     refreshGroupSenderPrefixes(resolved);
+    for (const QString& id : asked) {
+        if (displayNameOf(id).isEmpty()) m_unresolvedMembers.insert(id);
+    }
     m_conversationModel->endBatch();
     m_groupMembersCache.clear();
     m_messageModel->refreshSenders();

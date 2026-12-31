@@ -30,6 +30,8 @@
 #include "core/views/hidden_pin_flow.h"
 #include "core/views/media_views.h"
 #include "core/views/ui_actions.h"
+#include "core/views/welcome_slides.h"
+#include "core/platform/storage_manager.h"
 #include "paint/conversation_row_item.h"
 #include "paint/text_pair_item.h"
 #include "paint/tile_item.h"
@@ -985,7 +987,7 @@ private slots:
             ConversationRowItem* found = nullptr;
             const std::function<void(QQuickItem*)> walk = [&](QQuickItem* node) {
                 auto* row = qobject_cast<ConversationRowItem*>(node);
-                if (row && row->isVisible() && row->property("id").toString() == id) found = row;
+                if (row && row->isVisible() && row->property("convId").toString() == id) found = row;
                 for (QQuickItem* child : node->childItems()) walk(child);
             };
             walk(window->contentItem());
@@ -1037,6 +1039,89 @@ private slots:
         QVERIFY(rowOf(shortTag.id) != nullptr);
         QVERIFY(rowOf(shortTag.id)->layoutParts().unreadBadge.isEmpty());
         QVERIFY(rowOf(shortTag.id)->layoutParts().mentionBadge.isEmpty());
+    }
+
+    void testReusedConversationRowMeasuresOnce() {
+        struct Probe : Paint::ConversationRowItem {
+            int passes{0};
+            void measure() override {
+                ++passes;
+                Paint::ConversationRowItem::measure();
+            }
+        };
+        ThemeManager themeMgr;
+        Models::ConversationItem person;
+        person.id = QStringLiteral("u-row-1");
+        person.name = QStringLiteral("Fixture One");
+        person.lastMessage = QStringLiteral("Fixture line");
+        person.timestampStr = QStringLiteral("10:01");
+        person.lastTs = 2000;
+        Models::ConversationItem group;
+        group.id = QStringLiteral("g-row-2");
+        group.name = QStringLiteral("Fixture Two");
+        group.isGroup = true;
+        group.isMuted = true;
+        group.memberCount = 5;
+        group.unreadCount = 3;
+        group.lastMessage = QStringLiteral("Fixture other");
+        group.timestampStr = QStringLiteral("10:02");
+        group.lastTs = 1000;
+        Models::ConversationModel model;
+        model.setConversations({person, group});
+        const auto dataAt = [&model](int row) {
+            return model.index(row).data(Models::ConversationModel::RowDataRole).value<Models::ConversationRowData>();
+        };
+
+        Probe row;
+        row.setSize(QSizeF(300, 72));
+        row.setRowData(dataAt(0));
+        static_cast<QQmlParserStatus&>(row).componentComplete();
+        row.passes = 0;
+        row.setRowData(dataAt(0));
+        QCOMPARE(row.passes, 0);
+        row.setRowData(dataAt(1));
+        QCOMPARE(row.passes, 1);
+        QCOMPARE(row.convId(), QStringLiteral("g-row-2"));
+        QCOMPARE(row.title(), QStringLiteral("Fixture Two"));
+        QCOMPARE(row.unreadCount(), 3);
+        QVERIFY(row.isMuted());
+
+        QSignalSpy changes(&model, &QAbstractItemModel::dataChanged);
+        model.setMuted(QStringLiteral("g-row-2"), false);
+        QCOMPARE(changes.count(), 1);
+        const auto roles = changes.first().at(2).value<QList<int>>();
+        QVERIFY(roles.contains(int(Models::ConversationModel::IsMutedRole)));
+        QVERIFY(roles.contains(int(Models::ConversationModel::RowDataRole)));
+        row.setRowData(dataAt(1));
+        QCOMPARE(row.passes, 2);
+        QVERIFY(!row.isMuted());
+    }
+
+    void testWelcomeSlidesFollowTheIndex() {
+        ZaloClient client;
+        Views::WelcomeSlides slides;
+        QCOMPARE(slides.count(), 14);
+        QSignalSpy changed(&slides, &Views::WelcomeSlides::changed);
+        for (int i = 0; i < slides.count(); ++i) {
+            slides.setIndex(i);
+            QVERIFY(!slides.title().isEmpty());
+            QVERIFY(!slides.text().isEmpty());
+            QVERIFY2(!slides.text().contains(QLatin1Char('%')), qPrintable(slides.text()));
+        }
+        QCOMPARE(changed.count(), 13);
+        slides.setIndex(7);
+        QVERIFY(!slides.keys().isEmpty());
+        QVERIFY(!slides.moreKeys().isEmpty());
+        QVERIFY(slides.label().isEmpty());
+        QCOMPARE(slides.stepFrom(13, 1), 0);
+        QCOMPARE(slides.stepFrom(0, -1), 13);
+    }
+
+    void testCacheKindsNameThemselves() {
+        using Zalos::Core::Platform::StorageManager;
+        QCOMPARE(StorageManager::cacheLabel(QStringLiteral("avatars"), true), QStringLiteral("Avatars"));
+        QCOMPARE(StorageManager::cacheLabel(QStringLiteral("avatars"), false), QStringLiteral("Ảnh đại diện"));
+        QCOMPARE(StorageManager::cacheLabel(QStringLiteral("fixture"), true), QStringLiteral("fixture"));
     }
 
     void testConversationRowAnswersThePointerAndSwipes() {

@@ -162,7 +162,7 @@ QStringList MessageModel::albumIds(const QString& msgId) const {
 
 bool MessageModel::isPickable(const MessageItem& item) {
     return (actionsFor(item) & ActionMenu) != 0
-           && (!item.id.startsWith(QLatin1String("local-")) || item.type() == MessageType::Call);
+           && (!isLocalEcho(item.id) || item.type() == MessageType::Call);
 }
 
 QStringList MessageModel::pickIds(const QString& msgId) const {

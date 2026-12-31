@@ -32,11 +32,6 @@ QString VariantRoles::indexedRoleText(const QVariant& list, int index, const QSt
     return roleText(items.at(index), role);
 }
 
-bool VariantRoles::roleBool(const QVariant& item, const QString& role) const {
-    if (role.isEmpty() || item.typeId() != QMetaType::QVariantMap) return false;
-    return item.toMap().value(role).toBool();
-}
-
 QObject* VariantRoles::asItemModel(const QVariant& model) const {
     return qobject_cast<QAbstractItemModel*>(model.value<QObject*>());
 }

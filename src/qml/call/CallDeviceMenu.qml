@@ -7,9 +7,6 @@ ZSurface {
     id: menu
     objectName: "callDeviceMenu"
     readonly property string systemDeviceLabel: I18n.t("Mặc định hệ thống", "System default")
-    readonly property string autoCameraLabel: I18n.t("Tự động (bỏ camera hồng ngoại)", "Automatic (skip IR camera)")
-    readonly property list<string> systemDeviceOnly: [menu.systemDeviceLabel]
-    readonly property list<string> autoCameraOnly: [menu.autoCameraLabel]
     readonly property bool cameraShown: !!(ZaloClient.calls.isVideo && !ZaloClient.calls.capture.screenShareOn)
     implicitHeight: devCol.implicitHeight + Theme.dp24
     radius: Theme.dp8
@@ -30,6 +27,20 @@ ZSurface {
         }
     }
 
+    component DevicePicker: ZComboBox {
+        id: devicePicker
+        required property string kind
+        required property string selectedId
+        property string automaticLabel: menu.systemDeviceLabel
+        readonly property list<string> automaticOnly: [devicePicker.automaticLabel]
+        Layout.fillWidth: true
+        measureLabels: false
+        model: ZaloClient.calls.devices.revision >= 0 ? ZaloClient.calls.devices.labels(devicePicker.kind, devicePicker.automaticLabel)
+                                                      : devicePicker.automaticOnly
+        currentIndex: ZaloClient.calls.devices.indexOf(devicePicker.kind, devicePicker.selectedId)
+        onActivated: function(index: int): void { ZaloClient.calls.devices.chooseAt(devicePicker.kind, index); }
+    }
+
     Flickable {
         id: devFlick
         ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
@@ -48,13 +59,10 @@ ZSurface {
                 labelText: I18n.t("Micro", "Microphone")
             }
 
-            ZComboBox {
+            DevicePicker {
                 objectName: "callMicSelect"
-                Layout.fillWidth: true
-                measureLabels: false
-                model: ZaloClient.calls.devices.revision >= 0 ? ZaloClient.calls.devices.labels("mic", menu.systemDeviceLabel) : menu.systemDeviceOnly
-                currentIndex: ZaloClient.calls.devices.indexOf("mic", ZaloClient.calls.devices.selectedMicId)
-                onActivated: function(index: int) { ZaloClient.calls.devices.selectAudioDevice("mic", ZaloClient.calls.devices.idAt("mic", index)); }
+                kind: "mic"
+                selectedId: ZaloClient.calls.devices.selectedMicId
             }
 
             RowLayout {
@@ -147,13 +155,10 @@ ZSurface {
                 labelText: I18n.t("Loa", "Speaker")
             }
 
-            ZComboBox {
+            DevicePicker {
                 objectName: "callSpeakerSelect"
-                Layout.fillWidth: true
-                measureLabels: false
-                model: ZaloClient.calls.devices.revision >= 0 ? ZaloClient.calls.devices.labels("speaker", menu.systemDeviceLabel) : menu.systemDeviceOnly
-                currentIndex: ZaloClient.calls.devices.indexOf("speaker", ZaloClient.calls.devices.selectedSpeakerId)
-                onActivated: function(index: int) { ZaloClient.calls.devices.selectAudioDevice("speaker", ZaloClient.calls.devices.idAt("speaker", index)); }
+                kind: "speaker"
+                selectedId: ZaloClient.calls.devices.selectedSpeakerId
             }
 
             DeviceSection {
@@ -162,14 +167,12 @@ ZSurface {
                 labelText: I18n.t("Camera", "Camera")
             }
 
-            ZComboBox {
+            DevicePicker {
                 objectName: "callCameraSelect"
                 visible: menu.cameraShown
-                Layout.fillWidth: true
-                measureLabels: false
-                model: ZaloClient.calls.devices.revision >= 0 ? ZaloClient.calls.devices.labels("camera", menu.autoCameraLabel) : menu.autoCameraOnly
-                currentIndex: ZaloClient.calls.devices.indexOf("camera", ZaloClient.calls.devices.selectedCameraId)
-                onActivated: function(index: int) { ZaloClient.calls.devices.selectCameraDevice(ZaloClient.calls.devices.idAt("camera", index)); }
+                kind: "camera"
+                selectedId: ZaloClient.calls.devices.selectedCameraId
+                automaticLabel: I18n.t("Tự động (bỏ camera hồng ngoại)", "Automatic (skip IR camera)")
             }
         }
     }

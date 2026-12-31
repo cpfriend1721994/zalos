@@ -363,8 +363,6 @@ private slots:
         QCOMPARE(roles.familyAt(QVariant(QVariantList{QVariantMap{{QStringLiteral("family"), QStringLiteral("Serif")}}}), 0,
                                 QStringLiteral("family"), true, QStringLiteral("Fallback")),
                  QStringLiteral("Serif"));
-        QVERIFY(roles.roleBool(QVariant(QVariantMap{{QStringLiteral("isFriend"), true}}), QStringLiteral("isFriend")));
-        QVERIFY(!roles.roleBool(QVariant(QVariantMap{}), QStringLiteral("isFriend")));
     }
 
     void testIdleTrimRunsOncePerQuietSpell() {

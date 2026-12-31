@@ -149,7 +149,7 @@ void MessageModel::markOwnUpTo(const QString& convId, const QString& msgId, cons
     int last = -1;
     for (int i = 0; i < end; ++i) {
         const MessageItem& m = std::as_const(thread)[i];
-        if (!m.isMine || m.statusKind() == MessageStatus::Seen || m.id.startsWith(QLatin1String("local-"))) continue;
+        if (!m.isMine || m.statusKind() == MessageStatus::Seen || isLocalEcho(m.id)) continue;
         if (delivered && m.statusKind() == MessageStatus::Delivered) continue;
         if (newStatus == MessageStatus::Custom) thread[i].setStatus(status);
         else thread[i].setStatus(newStatus);
@@ -213,7 +213,7 @@ QString MessageModel::latestOwnMessageIdAtOrBefore(const QString& convId, qint64
     QString bestId;
     qint64 bestTs = 0;
     for (auto it = thread.crbegin(); it != thread.crend(); ++it) {
-        if (!it->isMine || it->tsOrigin == TsOrigin::Provisional || it->id.startsWith(QLatin1String("local-")) || it->ts <= 0
+        if (!it->isMine || it->tsOrigin == TsOrigin::Provisional || isLocalEcho(it->id) || it->ts <= 0
             || it->ts > ts) continue;
         bool numeric = false;
         it->id.toULongLong(&numeric);
@@ -262,14 +262,14 @@ int MessageModel::countIncomingAfter(const QString& convId, const QString& readP
 bool MessageModel::hasLocalEcho(const QString& convId) const {
     const auto& thread = threadOf(convId);
     return std::any_of(thread.cbegin(), thread.cend(),
-                       [](const MessageItem& m) { return m.id.startsWith(QLatin1String("local-")); });
+                       [](const MessageItem& m) { return isLocalEcho(m.id); });
 }
 
 bool MessageModel::hasLocalEchoMediaUrl(const QString& mediaUrl) const {
     if (mediaUrl.isEmpty()) return false;
     const auto isEcho = [&mediaUrl](const QVector<MessageItem>& thread) {
         return std::any_of(thread.cbegin(), thread.cend(), [&mediaUrl](const MessageItem& m) {
-            return m.mediaUrl() == mediaUrl && m.id.startsWith(QLatin1String("local-"));
+            return m.mediaUrl() == mediaUrl && isLocalEcho(m.id);
         });
     };
     if (isEcho(m_items)) return true;

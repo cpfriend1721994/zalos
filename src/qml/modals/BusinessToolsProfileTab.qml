@@ -19,20 +19,9 @@ Flickable {
         anchors.topMargin: 20
         spacing: 12
 
-        RowLayout {
-            Layout.fillWidth: true
-            ZText {
-                Layout.fillWidth: true
-                elide: Text.ElideRight
-                text: I18n.t("Thông tin cửa hàng / doanh nghiệp", "Store / Business Information")
-                font.weight: Font.DemiBold
-            }
-            ZButton {
-                variant: "secondary"
-                text: I18n.t("Làm mới", "Refresh")
-                enabled: !ZaloClient.business.loading
-                onClicked: ZaloClient.business.loadProfile()
-            }
+        BusinessToolsHeader {
+            title: I18n.t("Thông tin cửa hàng / doanh nghiệp", "Store / Business Information")
+            onRefreshRequested: ZaloClient.business.loadProfile()
         }
 
         component InfoBox: Rectangle {

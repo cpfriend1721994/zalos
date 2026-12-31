@@ -23,21 +23,15 @@ using Platform::BoardPerson;
 using Platform::BoardSection;
 using Platform::L;
 using Platform::PeopleBoard;
+using Platform::PhrasePair;
 
 struct ContactPageSpec {
-    struct Text {
-        const char* vi;
-        const char* en;
-
-        QString now() const { return L(vi, en); }
-    };
-
     const char* key;
     const char* icon;
-    Text label;
-    Text chip;
-    Text title;
-    Text empty;
+    PhrasePair label;
+    PhrasePair chip;
+    PhrasePair title;
+    PhrasePair empty;
     const char* emptyIcon{"contacts"};
     int (ContactModel::*count)() const {nullptr};
 };

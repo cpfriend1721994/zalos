@@ -37,7 +37,6 @@ public:
     Q_INVOKABLE QString withPreedit(const QString& text, const QString& preedit, int cursor) const;
     Q_INVOKABLE QString upper(const QString& text) const;
     Q_INVOKABLE QString numberText(double value) const;
-    Q_INVOKABLE QString padTwo(int value) const;
     Q_INVOKABLE QString clockText(double seconds) const;
     Q_INVOKABLE double nowMs() const;
     Q_INVOKABLE double nextHourMs(int hour) const;

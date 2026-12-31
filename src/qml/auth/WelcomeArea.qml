@@ -9,7 +9,7 @@ Rectangle {
     color: ThemeManager.chatBackgroundColor
 
     property int currentSlide: 0
-    readonly property int totalSlides: 14
+    readonly property int totalSlides: slides.count
 
     readonly property bool showChevrons: width >= 480
     readonly property int sideMargin: showChevrons ? 80 : 16
@@ -38,58 +38,16 @@ Rectangle {
         onClicked: UiActions.runWelcomeButton(root.currentSlide, slideButton.slot)
     }
 
-    ShortcutLayout {
-        id: shortcutLayout
-    }
-    readonly property list<string> emptyKeyParts: []
-
-    function shortcutText(command: string): string {
-        return ZaloClient.shortcuts.primaryText(command);
-    }
-
-    function keyText(command: string): string {
-        const keys = root.shortcutText(command);
-        return keys !== "" ? keys : "—";
-    }
-
-    function keyParts(command: string): list<string> {
-        const keys = root.shortcutText(command);
-        if (keys === "") return root.emptyKeyParts;
-        return shortcutLayout.chipsFor(keys);
-    }
-
-    function slideLabel(index: int): string {
-        switch (index) {
-        case 0: return I18n.t("Cuộc gọi HD", "HD Calls");
-        case 3: return I18n.t("⚡ Gửi tức thì", "⚡ Instant send");
-        case 8: return I18n.t("Hẹn giờ", "Schedule");
-        case 11: return I18n.t("Nhắc hẹn", "Reminders");
-        case 12: return I18n.t("Tự xóa", "Disappearing");
-        default: return "";
-        }
-    }
-    function slideCommand(index: int): string {
-        switch (index) {
-        case 5: return "chat.search";
-        case 7: return "composer.replyPrevious";
-        case 9: return "app.screenshot";
-        case 10: return "chat.pinned1";
-        default: return "";
-        }
-    }
-    function nextSlide(): void {
-        currentSlide = (currentSlide + 1) % totalSlides;
-    }
-
-    function prevSlide(): void {
-        currentSlide = (currentSlide - 1 + totalSlides) % totalSlides;
+    WelcomeSlides {
+        id: slides
+        index: root.currentSlide
     }
 
     Timer {
         interval: 6000
         running: root.visible && UiWindow.showing
         repeat: true
-        onTriggered: root.nextSlide()
+        onTriggered: root.currentSlide = slides.stepFrom(root.currentSlide, 1)
     }
 
     Flickable {
@@ -154,10 +112,10 @@ Rectangle {
                     WelcomeArtItem {
                         anchors.fill: parent
                         slide: root.currentSlide
-                        label: root.slideLabel(root.currentSlide)
-                        actionLabel: root.currentSlide === 0 ? I18n.t("Gọi ngay", "Call now") : ""
-                        keys: root.keyParts(root.slideCommand(root.currentSlide))
-                        moreKeys: root.keyParts(root.currentSlide === 7 ? "composer.replyNext" : "")
+                        label: slides.label
+                        actionLabel: slides.actionLabel
+                        keys: slides.keys
+                        moreKeys: slides.moreKeys
                     }
                 }
             }
@@ -166,25 +124,7 @@ Rectangle {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
-                text: {
-                    switch (root.currentSlide) {
-                        case 0: return I18n.t("Gọi thoại và video trực tiếp", "Direct voice and video calls");
-                        case 1: return I18n.t("Đồng bộ cùng điện thoại", "In sync with your phone");
-                        case 2: return I18n.t("Gửi file nhanh chóng", "Send files fast");
-                        case 3: return I18n.t("Nhắn tin nhiều hơn, soạn thảo ít hơn", "Message more, type less");
-                        case 4: return I18n.t("Riêng tư theo cách của bạn", "Privacy your way");
-                        case 5: return I18n.t("Thao tác nhanh bằng bàn phím", "Faster with the keyboard");
-                        case 6: return I18n.t("Tìm đúng tin nhắn trong vài giây", "Find the right message in seconds");
-                        case 7: return I18n.t("Trả lời tin nhắn chỉ bằng phím", "Reply to messages with keys only");
-                        case 8: return I18n.t("Hẹn giờ gửi tin nhắn", "Schedule a message");
-                        case 9: return I18n.t("Chụp màn hình ngay trong Zalos", "Capture the screen right in Zalos");
-                        case 10: return I18n.t("Mở nhanh hội thoại đã ghim", "Open pinned chats instantly");
-                        case 11: return I18n.t("Nhắc việc ngay trong hội thoại", "Set reminders inside a chat");
-                        case 12: return I18n.t("Tin nhắn tự biến mất", "Messages that disappear on their own");
-                        case 13: return I18n.t("Cuộn nhanh bằng nút giữa chuột", "Autoscroll with the middle button");
-                        default: return "";
-                    }
-                }
+                text: slides.title
                 color: Theme.zaloBlue
             }
 
@@ -194,45 +134,7 @@ Rectangle {
                 Layout.alignment: Qt.AlignHCenter
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
-                text: {
-                    switch (root.currentSlide) {
-                        case 0: return I18n.t("Gọi thoại, gọi video 1-1 và chia sẻ màn hình ngay trên máy tính; gọi video nhóm có lưới thành viên và chia sẻ màn hình",
-                                              "Voice calls, 1-on-1 video calls and screen sharing right from your desktop; group video calls with a member grid and screen sharing");
-                        case 1: return I18n.t("Tin nhắn mới, trạng thái đã đọc, ghim và thẻ phân loại luôn khớp với điện thoại. Tin nhắn cũ có thể chuyển sang máy tính trong Cài đặt › Dữ liệu",
-                                              "New messages, read status, pins and labels stay in step with your phone. Older history can be moved over in Settings › Data");
-                        case 2: return I18n.t("Chia sẻ tập tin, tài liệu dung lượng lên đến 1 GB — kéo thả vào khung chat để đính kèm nhanh",
-                                              "Share files and documents up to 1 GB — drag them into the chat to attach quickly");
-                        case 3: return I18n.t("Lưu các tin nhắn thường dùng, rồi gõ / trong ô nhập để gửi lại chỉ trong một chạm",
-                                              "Save the messages you send often, then type / in the composer to send one in a tap");
-                        case 4: return I18n.t("Bấm %1 để chống nhìn trộm, đặt mã khóa cho Zalos và ẩn trò chuyện bằng mã PIN",
-                                              "Press %1 for anti-peeking, lock Zalos with a passcode and hide chats behind a PIN")
-                                       .arg(root.keyText("privacy.antiPeeking"));
-                        case 5: return I18n.t("%1 để tìm kiếm, %2 để sang hội thoại tiếp theo, %3 để xem mọi phím tắt",
-                                              "%1 to search, %2 for the next chat, %3 for every shortcut")
-                                       .arg(root.keyText("chat.search")).arg(root.keyText("chat.next")).arg(root.keyText("app.shortcuts"));
-                        case 6: return I18n.t("%1 mở tìm kiếm. Gõ from: để lọc theo người gửi, in: theo hội thoại, has:image để chỉ xem ảnh, after: và before: để lọc theo ngày (dạng năm-tháng-ngày)",
-                                              "%1 opens search. Type from: for a sender, in: for a chat, has:image to see only photos, after: and before: for dates (year-month-day)")
-                                       .arg(root.keyText("chat.search"));
-                        case 7: return I18n.t("%1 và %2 chuyển giữa các tin nhắn để chọn tin cần trả lời, rồi soạn trả lời ngay trong ô nhập",
-                                              "%1 and %2 move between messages to pick the one to reply to, then type your reply in the composer")
-                                       .arg(root.keyText("composer.replyPrevious")).arg(root.keyText("composer.replyNext"));
-                        case 8: return I18n.t("Mở menu soạn tin, chọn Hẹn giờ gửi tin nhắn để tin được gửi đúng giờ đã đặt. Xem và hủy tin đã hẹn ngay trong hội thoại",
-                                              "Open the composer menu and choose Schedule message to send it at the time you set. See and cancel scheduled messages right in the chat");
-                        case 9: return I18n.t("%1 chụp vùng màn hình, %2 chụp cửa sổ Zalos. Làm mờ hoặc cắt ảnh trước khi lưu hoặc gửi",
-                                              "%1 captures a region of the screen, %2 captures the Zalos window. Blur or crop the picture before you save or send it")
-                                       .arg(root.keyText("app.screenshot")).arg(root.keyText("app.screenshotWindow"));
-                        case 10: return I18n.t("%1 đến %2 mở ngay hội thoại ghim thứ 1 đến thứ 5 mà không cần tìm trong danh sách",
-                                              "%1 to %2 open pinned chats 1 to 5 straight away, without searching the list")
-                                       .arg(root.keyText("chat.pinned1")).arg(root.keyText("chat.pinned5"));
-                        case 11: return I18n.t("Mở thông tin hội thoại, chọn Nhắc hẹn để tạo nhắc việc có giờ và lặp lại; xem lại hoặc xóa khi cần",
-                                              "Open the chat info, choose Reminders to add a timed reminder with optional repeats; review or delete it when needed");
-                        case 12: return I18n.t("Trong thông tin hội thoại, bật Tin nhắn tự xóa để tin nhắn tự biến mất sau khoảng thời gian bạn chọn",
-                                              "In the chat info, turn on Disappearing messages so messages vanish after the time you choose");
-                        case 13: return I18n.t("Nhấn giữa chuột trong khung tin nhắn để bắt đầu cuộn; kéo lên hoặc xuống để cuộn nhanh hơn, thả nút để dừng hoặc nhấn Esc",
-                                              "Press the middle button in the message list to start autoscrolling; drag up or down to scroll faster, release to stop or press Esc");
-                        default: return "";
-                    }
-                }
+                text: slides.text
                 color: ThemeManager.secondaryTextColor
             }
 
@@ -263,7 +165,7 @@ Rectangle {
         anchors.verticalCenter: root.verticalCenter
         iconName: "chevron_left"
         tooltip: I18n.t("Trước", "Previous")
-        onClicked: root.prevSlide()
+        onClicked: root.currentSlide = slides.stepFrom(root.currentSlide, -1)
     }
 
     ChevronButton {
@@ -272,6 +174,6 @@ Rectangle {
         anchors.verticalCenter: root.verticalCenter
         iconName: "chevron_right"
         tooltip: I18n.t("Tiếp", "Next")
-        onClicked: root.nextSlide()
+        onClicked: root.currentSlide = slides.stepFrom(root.currentSlide, 1)
     }
 }

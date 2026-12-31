@@ -70,7 +70,7 @@ public:
     void setShortcuts(Zalos::Core::Platform::ShortcutMap* map);
     int groupCount() const { return static_cast<int>(m_groups.size()); }
     Q_INVOKABLE Zalos::Core::Views::ShortcutGroupView* groupAt(int index) const;
-    Q_INVOKABLE QStringList chipsFor(const QString& combo) const;
+    Q_INVOKABLE static QStringList chipsFor(const QString& combo);
     void rebuildForTesting() { rebuild(); }
 
 signals:

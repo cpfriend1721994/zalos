@@ -526,6 +526,7 @@ private:
     struct UploadJob;
     void pumpUpload(const std::shared_ptr<UploadJob>& job);
     void readUploadChunk(const std::shared_ptr<UploadJob>& job, int index);
+    QNetworkReply* postChunk(const QUrl& url, const QString& fileName, const QByteArray& body);
     void postUploadChunk(const std::shared_ptr<UploadJob>& job, int index, const QByteArray& chunk);
     void releaseUploadChunk(const std::shared_ptr<UploadJob>& job);
     void failUpload(const std::shared_ptr<UploadJob>& job, const QString& error, int code);

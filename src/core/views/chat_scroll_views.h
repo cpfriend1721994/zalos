@@ -40,7 +40,6 @@ public:
     void setFlicking(bool value);
     bool atYBeginning() const { return m_atYBeginning; }
     void setAtYBeginning(bool value);
-    bool loadingHistory() const { return m_loadingHistory; }
     void setLoadingHistory(bool value) { m_loadingHistory = value; }
     bool historyExhausted() const { return m_historyExhausted; }
     void setHistoryExhausted(bool value) { m_historyExhausted = value; }

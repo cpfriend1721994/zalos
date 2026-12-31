@@ -3224,10 +3224,10 @@ private slots:
         client.setDraft("g-rt-run", "fixture kept draft");
         QCOMPARE(client.draftFor("g-rt-run"), QString("fixture kept draft"));
         client.setDraft("g-rt-run", QString());
-        const QVariantList invites = client.groupsForInvite("u-rt-peer");
+        const auto invites = client.groupsForInvite("u-rt-peer");
         QCOMPARE(invites.size(), 2);
-        for (const QVariant& row : invites) QVERIFY(row.toMap().value("isMember").toBool());
-        QVERIFY(!client.groupsForInvite("u-rt-stranger").first().toMap().value("isMember").toBool());
+        for (const auto& row : invites) QVERIFY(row.isMember);
+        QVERIFY(!client.groupsForInvite("u-rt-stranger").first().isMember);
 
         const int listed = api.count("/api/group/getlg/v4");
         emit client.friendRequests()->groupJoined();

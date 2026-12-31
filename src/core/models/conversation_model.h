@@ -2,6 +2,7 @@
 
 #include <QtQml/qqmlregistration.h>
 
+#include "base/conversation_row_data.h"
 #include "base/dense_hash.h"
 #include <QAbstractListModel>
 #include <QString>
@@ -83,7 +84,8 @@ public:
         IsHiddenRole,
         IsOfficialRole,
         IsArchivedRole,
-        PreviewTextRole
+        PreviewTextRole,
+        RowDataRole
     };
 
     explicit ConversationModel(QObject* parent = nullptr);
@@ -150,6 +152,7 @@ public:
     void setMemberAvatars(const QString& convId, const QVariantList& members);
     void setMemberThumbnails(const QString& convId, const std::array<MemberThumb, 4>& members, int count);
     QVariantList memberAvatars(const QString& convId) const;
+    static QString foldedNameOf(const ConversationItem& item);
     void updateLastMessage(const QString& convId, const QString& message, const QString& timeStr,
                            const QString& senderPrefix = QString(), bool updatePrefix = false);
     void clearUnread(const QString& convId);
@@ -210,6 +213,9 @@ private:
     bool m_hiddenPinReveal{false};
     StringSet m_archivedIds;
     QString previewTextFor(const ConversationItem& item) const;
+    ConversationRowData rowDataOf(const ConversationItem& item) const;
+    void emitRows(int first, int last, QList<int> roles = {});
+    void emitEveryRow(const QList<int>& roles);
     QString m_currentConvId;
     bool m_english{false};
     bool m_splitPriorityInbox{true};
@@ -221,7 +227,6 @@ private:
     bool strangerId(const QString& convId, bool isGroup) const;
     bool isOfficialTitle(const ConversationItem& item, const QString& key) const;
     bool isOfficialAccount(const ConversationItem& item) const;
-    static QString officialKey(const ConversationItem& item);
     bool isSystemOrOfficial(const ConversationItem& item) const;
     struct LabelInfo {
         int id{0};

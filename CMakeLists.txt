@@ -186,6 +186,7 @@ set(ZALOS_COMMON_SOURCES
     src/core/base/image_failures.h
     src/core/base/image_failures.cpp
     src/core/base/message_row_data.h
+    src/core/base/conversation_row_data.h
     src/core/base/notice_localizer.h
     src/core/network/message_scheduler.h
     src/core/network/message_scheduler.cpp
@@ -840,6 +841,8 @@ set(ZALOS_APP_SOURCES
     src/core/views/sidebar_state.cpp
     src/core/views/contact_pages.h
     src/core/views/contact_pages.cpp
+    src/core/views/welcome_slides.h
+    src/core/views/welcome_slides.cpp
     src/core/views/friend_card.h
     src/core/views/friend_card.cpp
     src/core/views/annotation_canvas_item.h
@@ -946,6 +949,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatMessageMenu.qml
         src/qml/chat/ChatTranslationBlock.qml
         src/qml/chat/ChatTranscriptBlock.qml
+        src/qml/chat/ChatNoteBlock.qml
         src/qml/chat/ChatContactCard.qml
         src/qml/chat/ChatLinkCard.qml
         src/qml/chat/ChatBankCard.qml
@@ -1145,6 +1149,7 @@ qt_add_qml_module(zalos_app
         src/qml/modals/BankAccountsModal.qml
         src/qml/modals/BankAccountForm.qml
         src/qml/modals/BusinessToolsModal.qml
+        src/qml/modals/BusinessToolsHeader.qml
         src/qml/modals/BusinessToolsProfileTab.qml
         src/qml/modals/BusinessToolsCatalogTab.qml
         src/qml/modals/BusinessToolsAutoReplyTab.qml

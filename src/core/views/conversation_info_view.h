@@ -45,6 +45,11 @@ class ConversationInfoView : public QObject {
     Q_PROPERTY(Zalos::Core::Network::ZaloClient* client READ client WRITE setClient NOTIFY clientChanged FINAL)
     Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged FINAL)
     Q_PROPERTY(QString detailSection READ detailSection WRITE setDetailSection NOTIFY detailSectionChanged FINAL)
+    Q_PROPERTY(QString sectionTitle READ sectionTitle NOTIFY sectionTextChanged FINAL)
+    Q_PROPERTY(QString searchHint READ searchHint NOTIFY sectionTextChanged FINAL)
+    Q_PROPERTY(QString emptyIcon READ emptyIcon NOTIFY sectionTextChanged FINAL)
+    Q_PROPERTY(QString emptyTitle READ emptyTitle NOTIFY sectionTextChanged FINAL)
+    Q_PROPERTY(QString emptySubtitle READ emptySubtitle NOTIFY sectionTextChanged FINAL)
     Q_PROPERTY(Zalos::Core::Models::ConversationSharedModel* detailModel READ detailModel CONSTANT FINAL)
     Q_PROPERTY(bool hasConversation READ hasConversation NOTIFY flagsChanged FINAL)
     Q_PROPERTY(bool hiddenNow READ hiddenNow NOTIFY flagsChanged FINAL)
@@ -86,6 +91,11 @@ public:
     void setActive(bool active);
     QString detailSection() const { return m_detailSection; }
     void setDetailSection(const QString& section);
+    QString sectionTitle() const;
+    QString searchHint() const;
+    QString emptyIcon() const;
+    QString emptyTitle() const;
+    QString emptySubtitle() const;
     Models::ConversationSharedModel* detailModel() { return &m_detailModel; }
 
     bool hasConversation() const { return m_flags.hasConversation; }
@@ -124,6 +134,7 @@ signals:
     void clientChanged();
     void activeChanged();
     void detailSectionChanged();
+    void sectionTextChanged();
     void flagsChanged();
     void groupDescChanged();
     void ttlChanged();

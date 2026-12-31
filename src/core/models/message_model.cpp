@@ -7,6 +7,8 @@
 #include <QMetaType>
 #include <QRegularExpression>
 
+#include <tuple>
+
 namespace Zalos::Core::Models {
 
 const QString& MessageItem::emptyString() {
@@ -257,11 +259,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
     const auto& item = m_items.at(index.row());
     switch (role) {
         case IdRole: return item.id;
-        case SenderNameRole:
-            if (item.senderName.isEmpty() && !item.isMine && m_senderResolver && !item.senderId.isEmpty()
-                && item.senderId != QLatin1String("system"))
-                return m_senderResolver(item.senderId).first;
-            return item.senderName;
+        case SenderNameRole: return senderOf(item).first;
         case TextRole: return Detail::displayText(item);
         case TimeRole: return item.timeStr;
         case IsMineRole: return item.isMine;
@@ -270,11 +268,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
         case MediaUrlRole: return item.mediaUrl();
         case TimestampRole: return item.ts;
         case SenderIdRole: return item.senderId;
-        case SenderAvatarRole:
-            if (item.senderAvatar.isEmpty() && !item.isMine && m_senderResolver && !item.senderId.isEmpty()
-                && item.senderId != QLatin1String("system"))
-                return m_senderResolver(item.senderId).second;
-            return item.senderAvatar;
+        case SenderAvatarRole: return senderOf(item).second;
         case StatusRole: return item.status();
         case IsRecalledRole: return item.isRecalled;
         case PollDataRole: return item.pollData();
@@ -284,50 +278,25 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
         case QuoteTextRole: return item.quoteText();
         case HrefRole: return item.href();
         case FileSizeRole: return item.fileSize();
-        case FirstInGroupRole: {
-            if (index.row() == 0 || !drawsBubble(item)) return true;
-            const auto& prev = m_items.at(index.row() - 1);
-            return !drawsBubble(prev) || item.id == m_unreadMarkerId || prev.senderId != item.senderId
-                   || prev.isMine != item.isMine || item.ts - prev.ts > kGroupBreakMs || Detail::localDay(prev) != Detail::localDay(item);
-        }
-        case LastInGroupRole: {
-            int last = index.row();
-            while (last + 1 < m_items.size() && joinsPrevious(last + 1)) ++last;
-            if (last + 1 >= m_items.size() || !drawsBubble(m_items.at(last))) return true;
-            const auto& next = m_items.at(last + 1);
-            return !drawsBubble(next) || next.id == m_unreadMarkerId || next.senderId != item.senderId
-                   || next.isMine != item.isMine || next.ts - item.ts > kGroupBreakMs || Detail::localDay(next) != Detail::localDay(item);
-        }
-        case DateSeparatorRole:
-            return item.ts > 0 && (index.row() == 0
-                   || Detail::localDay(m_items.at(index.row() - 1)) != Detail::localDay(item));
-        case UnreadMarkerRole: return !m_unreadMarkerId.isEmpty() && item.id == m_unreadMarkerId;
-        case ShowStatusRole:
-            return item.isMine && index.row() == m_lastMineRow;
+        case FirstInGroupRole: return firstInGroup(index.row());
+        case LastInGroupRole: return lastInGroup(index.row());
+        case DateSeparatorRole: return startsDay(index.row());
+        case UnreadMarkerRole: return isUnreadMarker(item);
+        case ShowStatusRole: return showsStatus(index.row());
         case RichTextRole:
             return buildRichTextEntry(item).html;
         case HasRichMarkupRole:
             return buildRichTextEntry(item).hasRichMarkup;
-        case JumboEmojiSizeRole: {
-            const int baseJumboPx = Detail::itemJumboEmojiSize(item);
-            return baseJumboPx > 0 ? Detail::scaledPx(baseJumboPx, m_uiScale) : 0;
-        }
+        case JumboEmojiSizeRole: return jumboPxOf(item);
         case CanReactRole: return (actionsFor(item) & ActionReact) != 0;
         case CanReplyRole: return (actionsFor(item) & ActionReply) != 0;
         case CanForwardRole: return (actionsFor(item) & ActionForward) != 0;
         case HasMenuRole: return (actionsFor(item) & ActionMenu) != 0;
-        case IsLocalRole: return item.id.startsWith(QLatin1String("local-"));
+        case IsLocalRole: return isLocalEcho(item.id);
         case DisplayTextRole: return localizeNotice(Detail::displayText(item), m_english);
         case QuoteDisplayTextRole: return localizeNotice(item.quoteText(), m_english);
         case MediaTooLargeRole: return ImageFailures::isTooLarge(item.mediaUrl());
-        case SeenAvatarsRole: {
-            const QStringList& uids = item.seenUids();
-            QStringList avatars;
-            avatars.reserve(uids.size());
-            for (const QString& uid : uids)
-                avatars.append(m_avatarResolver ? m_avatarResolver(uid) : QString());
-            return avatars;
-        }
+        case SeenAvatarsRole: return seenAvatarsOf(item);
         case ExtraRole: return derivedOf(item)->extra;
         case RowKindRole: return derivedOf(item)->rowKind;
         case CardKindRole: return derivedOf(item)->cardKind;
@@ -335,46 +304,99 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
         case LinkifiedTextRole: return derivedOf(item)->linkifiedText;
         case LinkifiedDescRole: return derivedOf(item)->linkifiedDesc;
         case RowDataRole: return QVariant::fromValue(rowData(index.row()));
-        case HasUnreadReactionRole: return m_unreadReactionResolver ? m_unreadReactionResolver(item.id) : false;
+        case HasUnreadReactionRole: return hasUnreadReaction(item);
         case SeenUidsRole: return item.seenUids();
         case InMediaRunRole: return joinsPrevious(index.row());
-        case RunHeadRole: {
-            const int row = index.row();
-            return isRunTile(row) && !joinsPrevious(row) && row + 1 < m_items.size() && joinsPrevious(row + 1);
-        }
-        case MediaRunRole: {
-            const int row = index.row();
-            if (!isRunTile(row) || joinsPrevious(row) || row + 1 >= m_items.size() || !joinsPrevious(row + 1))
-                return QVariantList{};
-            QVariantList tiles;
-            for (int r = row; r < m_items.size() && tiles.size() < 16 && (r == row || joinsPrevious(r)); ++r) {
-                const auto& t = m_items.at(r);
-                const QVariantMap& tex = t.extra();
-                tiles.append(QVariantMap{{"msgId", t.id}, {"messageType", t.messageType()}, {"mediaUrl", t.mediaUrl()},
-                                         {"href", t.href()}, {"animatedUrl", tex.value("animatedUrl")}, {"sticker", tex.value("sticker")},
-                                         {"mediaW", tex.value("mediaW")}, {"mediaH", tex.value("mediaH")},
-                                         {"isMine", t.isMine}, {"senderName", t.senderName}, {"ts", t.ts}});
-            }
-            return tiles;
-        }
+        case RunHeadRole: return isRunHead(index.row());
+        case MediaRunRole: return mediaRunAt(index.row());
         default: return {};
     }
+}
+
+std::pair<QString, QString> MessageModel::senderOf(const MessageItem& item) const {
+    std::pair<QString, QString> own{item.senderName, item.senderAvatar};
+    if (!own.first.isEmpty() && !own.second.isEmpty()) return own;
+    if (item.isMine || !m_senderResolver || item.senderId.isEmpty() || item.senderId == QLatin1String("system")) return own;
+    const std::pair<QString, QString> known = m_senderResolver(item.senderId);
+    if (own.first.isEmpty()) own.first = known.first;
+    if (own.second.isEmpty()) own.second = known.second;
+    return own;
+}
+
+bool MessageModel::breaksGroup(const MessageItem& above, const MessageItem& below) const {
+    return !drawsBubble(above) || !drawsBubble(below) || isUnreadMarker(below) || above.senderId != below.senderId
+           || above.isMine != below.isMine || below.ts - above.ts > kGroupBreakMs || Detail::localDay(above) != Detail::localDay(below);
+}
+
+bool MessageModel::firstInGroup(int row) const {
+    return row == 0 || breaksGroup(m_items.at(row - 1), m_items.at(row));
+}
+
+bool MessageModel::lastInGroup(int row) const {
+    int last = row;
+    while (last + 1 < m_items.size() && joinsPrevious(last + 1)) ++last;
+    if (last + 1 >= m_items.size() || !drawsBubble(m_items.at(last))) return true;
+    return breaksGroup(m_items.at(row), m_items.at(last + 1));
+}
+
+bool MessageModel::startsDay(int row) const {
+    const MessageItem& item = m_items.at(row);
+    return item.ts > 0 && (row == 0 || Detail::localDay(m_items.at(row - 1)) != Detail::localDay(item));
+}
+
+bool MessageModel::isUnreadMarker(const MessageItem& item) const {
+    return !m_unreadMarkerId.isEmpty() && item.id == m_unreadMarkerId;
+}
+
+bool MessageModel::showsStatus(int row) const {
+    return row == m_lastMineRow && m_items.at(row).isMine;
+}
+
+bool MessageModel::hasUnreadReaction(const MessageItem& item) const {
+    return m_unreadReactionResolver && m_unreadReactionResolver(item.id);
+}
+
+int MessageModel::jumboPxOf(const MessageItem& item) const {
+    const int basePx = Detail::itemJumboEmojiSize(item);
+    return basePx > 0 ? Detail::scaledPx(basePx, m_uiScale) : 0;
+}
+
+QStringList MessageModel::seenAvatarsOf(const MessageItem& item) const {
+    const QStringList& uids = item.seenUids();
+    QStringList avatars;
+    avatars.reserve(uids.size());
+    for (const QString& uid : uids) avatars.append(m_avatarResolver ? m_avatarResolver(uid) : QString());
+    return avatars;
+}
+
+bool MessageModel::isRunHead(int row) const {
+    return isRunTile(row) && !joinsPrevious(row) && row + 1 < m_items.size() && joinsPrevious(row + 1);
+}
+
+QVariantList MessageModel::mediaRunAt(int row) const {
+    if (!isRunHead(row)) return {};
+    QVariantList tiles;
+    for (int r = row; r < m_items.size() && tiles.size() < 16 && (r == row || joinsPrevious(r)); ++r) {
+        const auto& t = m_items.at(r);
+        const QVariantMap& tex = t.extra();
+        tiles.append(QVariantMap{{"msgId", t.id}, {"messageType", t.messageType()}, {"mediaUrl", t.mediaUrl()},
+                                 {"href", t.href()}, {"animatedUrl", tex.value("animatedUrl")}, {"sticker", tex.value("sticker")},
+                                 {"mediaW", tex.value("mediaW")}, {"mediaH", tex.value("mediaH")},
+                                 {"isMine", t.isMine}, {"senderName", t.senderName}, {"ts", t.ts}});
+    }
+    return tiles;
 }
 
 MessageRowData MessageModel::rowData(int row) const {
     MessageRowData out;
     if (row < 0 || row >= m_items.size()) return out;
     const auto& item = m_items.at(row);
-    const QModelIndex at = index(row);
-    const auto text = [&](int role) { return data(at, role).toString(); };
-    const auto flag = [&](int role) { return data(at, role).toBool(); };
     out.id = item.id;
     out.senderId = item.senderId;
-    out.senderName = text(SenderNameRole);
-    out.senderAvatar = text(SenderAvatarRole);
-    out.text = text(TextRole);
-    out.displayText = text(DisplayTextRole);
-    out.messageType = text(MessageTypeRole);
+    std::tie(out.senderName, out.senderAvatar) = senderOf(item);
+    out.text = Detail::displayText(item);
+    out.displayText = localizeNotice(out.text, m_english);
+    out.messageType = Detail::displayMessageType(item);
     out.status = item.status();
     out.time = item.timeStr;
     out.href = item.href();
@@ -383,14 +405,14 @@ MessageRowData MessageModel::rowData(int row) const {
     out.quoteMsgId = item.quoteMsgId();
     out.quoteSender = item.quoteSender();
     out.quoteText = item.quoteText();
-    out.quoteDisplayText = text(QuoteDisplayTextRole);
+    out.quoteDisplayText = localizeNotice(out.quoteText, m_english);
     out.pollData = item.pollData();
-    out.mediaRun = data(at, MediaRunRole);
+    out.mediaRun = mediaRunAt(row);
     out.seenUids = item.seenUids();
-    out.seenAvatars = data(at, SeenAvatarsRole).toStringList();
+    out.seenAvatars = seenAvatarsOf(item);
     out.ts = double(item.ts);
     out.fileSize = double(item.fileSize());
-    out.jumboEmojiSize = data(at, JumboEmojiSizeRole).toInt();
+    out.jumboEmojiSize = jumboPxOf(item);
     const RichTextEntry rich = buildRichTextEntry(item);
     out.richText = rich.html;
     out.hasRichMarkup = rich.hasRichMarkup;
@@ -404,21 +426,21 @@ MessageRowData MessageModel::rowData(int row) const {
     out.isMine = item.isMine;
     out.isRecalled = item.isRecalled;
     out.pollCard = item.pollCard;
-    out.dateSeparator = flag(DateSeparatorRole);
-    out.firstInGroup = flag(FirstInGroupRole);
-    out.lastInGroup = flag(LastInGroupRole);
-    out.inMediaRun = flag(InMediaRunRole);
-    out.runHead = flag(RunHeadRole);
-    out.showStatus = flag(ShowStatusRole);
-    out.unreadMarker = flag(UnreadMarkerRole);
-    out.hasUnreadReaction = flag(HasUnreadReactionRole);
+    out.dateSeparator = startsDay(row);
+    out.firstInGroup = firstInGroup(row);
+    out.lastInGroup = lastInGroup(row);
+    out.inMediaRun = joinsPrevious(row);
+    out.runHead = isRunHead(row);
+    out.showStatus = showsStatus(row);
+    out.unreadMarker = isUnreadMarker(item);
+    out.hasUnreadReaction = hasUnreadReaction(item);
     const int actions = actionsFor(item);
     out.canReact = (actions & ActionReact) != 0;
     out.canReply = (actions & ActionReply) != 0;
     out.canForward = (actions & ActionForward) != 0;
     out.hasMenu = (actions & ActionMenu) != 0;
-    out.isLocal = flag(IsLocalRole);
-    out.mediaTooLarge = flag(MediaTooLargeRole);
+    out.isLocal = isLocalEcho(item.id);
+    out.mediaTooLarge = ImageFailures::isTooLarge(item.mediaUrl());
     return out;
 }
 
@@ -601,7 +623,7 @@ int MessageModel::actionsFor(const MessageItem& item) {
 }
 
 bool MessageModel::isServerId(const QString& msgId) {
-    return !msgId.isEmpty() && !msgId.startsWith(QLatin1String("local-")) && !msgId.contains(QLatin1Char('_'));
+    return !msgId.isEmpty() && !isLocalEcho(msgId) && !msgId.contains(QLatin1Char('_'));
 }
 
 QVariantMap MessageModel::getMessageById(const QString& msgId) const {
@@ -687,16 +709,6 @@ QString MessageModel::replyStep(const QString& fromId, int direction) const {
 int MessageModel::rowOfMessage(const QString& msgId) const {
     const int row = activeRowOf(msgId);
     return (row >= 0 && row < m_items.size()) ? row : -1;
-}
-
-QString MessageModel::internMessageType(QStringView type) {
-    const MessageType parsed = MessageItem::parseMessageType(type);
-    return parsed == MessageType::Custom ? type.toString() : MessageItem::messageTypeName(parsed);
-}
-
-QString MessageModel::internStatus(QStringView status) {
-    const MessageStatus parsed = MessageItem::parseStatus(status);
-    return parsed == MessageStatus::Custom ? status.toString() : MessageItem::statusName(parsed);
 }
 
 }

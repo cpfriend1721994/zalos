@@ -27,6 +27,7 @@
 #include "platform/ui_state.h"
 #include "sync/mobile_history_sync.h"
 #include "views/bank_views.h"
+#include "views/social_views.h"
 #include <QHostInfo>
 #include <QMimeData>
 #include "guarded_network_access_manager.h"
@@ -36,7 +37,6 @@
 #include "core/base/memory_tuning.h"
 
 #include <QClipboard>
-#include <QCollator>
 #include <QFile>
 #include <QFileInfo>
 #include <QUrl>
@@ -196,28 +196,31 @@ void ZaloClient::openSendCardPicker() {
 QVariantList ZaloClient::friendsForCard(const QString& query, const QString& excludeGroupId) const {
     const QStringList terms = foldTerms(query.trimmed());
     const GroupRoster exclude = m_groupRosters.value(excludeGroupId);
-    struct Row {
-        QCollatorSortKey key;
-        QVariantMap map;
+    struct Friend {
+        QString id;
+        QString name;
     };
-    QCollator collator;
-    QVector<Row> rows;
-    rows.reserve(m_friendIds.size());
+    QList<Friend> friends;
+    friends.reserve(m_friendIds.size());
     for (const QString& id : m_friendIds) {
         const QString name = displayNameOf(id);
         if (name.isEmpty()) continue;
         if (exclude.hasMember(id)) continue;
         if (!terms.isEmpty() && !containsAllTerms(foldForSearch(name), terms)) continue;
-        rows.append(Row{collator.sortKey(name), QVariantMap{{"id", id}, {"name", name}, {"avatar", m_users.value(id).avatar}}});
+        friends.append({id, name});
     }
-    std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.key < b.key; });
     QVariantList out;
-    out.reserve(rows.size());
-    for (const Row& row : rows) out.append(row.map);
+    out.reserve(friends.size());
+    for (const Friend& row : sortedByName(std::move(friends), &Friend::name))
+        out.append(QVariantMap{{"id", row.id}, {"name", row.name}, {"avatar", m_users.value(row.id).avatar}});
     return out;
 }
 
-QVariantList ZaloClient::conversationsForForward() const {
+void ZaloClient::loadForwardTargets(Views::ForwardTargetModel* model) const {
+    if (model) model->setRows(conversationsForForward());
+}
+
+QList<Views::ForwardTarget> ZaloClient::conversationsForForward() const {
     const bool revealHidden = m_conversationModel->hiddenPinReveal();
     QVector<const Models::ConversationItem*> matched;
     const auto& items = m_conversationModel->conversations();
@@ -230,19 +233,11 @@ QVariantList ZaloClient::conversationsForForward() const {
         if (a->isPinned != b->isPinned) return a->isPinned;
         return a->lastTs > b->lastTs;
     });
-    QVariantList out;
+    QList<Views::ForwardTarget> out;
     out.reserve(matched.size());
     for (const auto* c : matched) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), c->id},
-            {QStringLiteral("name"), c->name},
-            {QStringLiteral("avatarUrl"), c->avatarUrl},
-            {QStringLiteral("isGroup"), c->isGroup},
-            {QStringLiteral("memberCount"), c->memberCount},
-            {QStringLiteral("memberAvatars"), m_conversationModel->memberAvatars(c->id)},
-            {QStringLiteral("lastMessage"), c->lastMessage},
-            {QStringLiteral("foldedName"), c->foldedName.isEmpty() ? foldForSearch(c->name) : c->foldedName},
-        });
+        out.append({c->id, c->name, c->avatarUrl, c->isGroup, c->memberCount, m_conversationModel->memberAvatars(c->id), c->lastMessage,
+                    Models::ConversationModel::foldedNameOf(*c)});
     }
     return out;
 }

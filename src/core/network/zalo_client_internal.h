@@ -6,10 +6,13 @@
 #include "message_parse_helpers.h"
 #include "profile_json.h"
 #include "reaction_catalog.h"
+#include <QCollator>
 #include <QJsonDocument>
 #include <QRegularExpression>
 
 #include <algorithm>
+#include <utility>
+#include <vector>
 
 
 namespace Zalos::Core::Network::Detail {
@@ -40,6 +43,18 @@ int leadingSpaces(const QString& text);
 QJsonArray composerMentions(const QVariantList& mentionList, int lead, qsizetype length);
 QJsonArray composerStyles(const QVariantList& styleList, int lead, qsizetype length);
 
+
+template <typename Row>
+QList<Row> sortedByName(QList<Row> rows, QString Row::*name) {
+    QCollator collator;
+    std::vector<std::pair<QCollatorSortKey, Row>> keyed;
+    keyed.reserve(size_t(rows.size()));
+    for (Row& row : rows) keyed.emplace_back(collator.sortKey(row.*name), std::move(row));
+    std::ranges::sort(keyed, [](const auto& a, const auto& b) { return a.first < b.first; });
+    rows.clear();
+    for (auto& entry : keyed) rows.append(std::move(entry.second));
+    return rows;
+}
 
 constexpr int kGroupInfoBatch = 50;
 constexpr int kProfileInfoBatch = 100;

@@ -25,7 +25,7 @@ ZDialog {
         root.open();
     }
     onAboutToShow: {
-        root.groupModel.setRows(ZaloClient.groupsForInvite(root.userId));
+        ZaloClient.loadInviteGroups(root.groupModel, root.userId);
         picker.clearSelection();
         picker.clearSearch();
         root.groupModel.filtered.query = "";

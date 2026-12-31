@@ -46,21 +46,9 @@ Item {
         anchors.margins: 16
         spacing: 10
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 6
-            ZText {
-                Layout.fillWidth: true
-                text: I18n.t("Tin nhắn trả lời tự động", "Auto Reply Rules")
-                font.weight: Font.DemiBold
-                elide: Text.ElideRight
-            }
-            ZButton {
-                variant: "secondary"
-                text: I18n.t("Làm mới", "Refresh")
-                enabled: !ZaloClient.business.loading
-                onClicked: ZaloClient.business.loadAutoReplies()
-            }
+        BusinessToolsHeader {
+            title: I18n.t("Tin nhắn trả lời tự động", "Auto Reply Rules")
+            onRefreshRequested: ZaloClient.business.loadAutoReplies()
             ZButton {
                 text: "+ " + I18n.t("Thêm quy tắc", "Add Rule")
                 onClicked: {

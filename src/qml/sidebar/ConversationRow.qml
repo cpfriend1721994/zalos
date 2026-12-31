@@ -5,30 +5,7 @@ import Zalos
 ConversationRowItem {
     id: conversationRow
 
-    required property string id
-    required name
-    required avatarUrl
-    required isOnline
-    required isGroup
-    required memberCount
-    required memberAvatars
-    required unreadCount
-    required hasUnreadMention
-    required isPinned
-    required isMuted
-    required isOfficial
-    required isTyping
-    required tag
-    required tagColor
-    required isHidden
-    required property bool isArchived
-    required previewText
-    required typingName
-    required draft
-    required lastMessage
-    required lastTs
-    required timestamp
-    required property int labelId
+    required rowData
     required property real listWidth
     required property int rowHeight
     required now
@@ -47,7 +24,7 @@ ConversationRowItem {
     width: listWidth
     height: rowHeight
     labelStyle: ZaloClient.settings.conversationLabelStyle
-    isCurrent: ZaloClient.currentConversationId === conversationRow.id
+    isCurrent: ZaloClient.currentConversationId === conversationRow.convId
     contentHidden: ZaloClient.settings.antiPeeking
 
     ListView.onPooled: {
@@ -58,14 +35,14 @@ ConversationRowItem {
 
     onPrimaryClicked: function(modifiers: int): void {
         if (conversationRow.selectionMode && (modifiers & Qt.ShiftModifier)) {
-            conversationRow.rangePickRequested(conversationRow.id);
+            conversationRow.rangePickRequested(conversationRow.convId);
             return;
         }
         if (conversationRow.selectionMode || (modifiers & Qt.ControlModifier)) {
-            conversationRow.pickToggled(conversationRow.id);
+            conversationRow.pickToggled(conversationRow.convId);
             return;
         }
-        conversationRow.openRequested(conversationRow.id, conversationRow.name, conversationRow.avatarUrl);
+        conversationRow.openRequested(conversationRow.convId, conversationRow.name, conversationRow.avatarUrl);
     }
 
     component SwipeAction: Rectangle {
@@ -121,7 +98,7 @@ ConversationRowItem {
                 label: conversationRow.isPinned ? I18n.t("Bỏ ghim", "Unpin") : I18n.t("Ghim", "Pin")
                 onActivated: {
                     conversationRow.swipeX = 0;
-                    ZaloClient.conversationActions.pinConversation(conversationRow.id);
+                    ZaloClient.conversationActions.pinConversation(conversationRow.convId);
                 }
             }
 
@@ -136,7 +113,7 @@ ConversationRowItem {
                 onActivated: {
                     conversationRow.swipeX = 0;
                     if (conversationRow.isMuted) {
-                        ZaloClient.conversationActions.muteConversationFor(conversationRow.id, 0);
+                        ZaloClient.conversationActions.muteConversationFor(conversationRow.convId, 0);
                         return;
                     }
                     const p = swipeMuteAction.mapToItem(conversationRow, swipeMuteAction.width / 2, swipeMuteAction.height / 2);
@@ -156,7 +133,7 @@ ConversationRowItem {
                        : I18n.t("Hội thoại khác", "Other chats")
                 onActivated: {
                     conversationRow.swipeX = 0;
-                    ZaloClient.conversationActions.archiveConversation(conversationRow.id, !conversationRow.isArchived);
+                    ZaloClient.conversationActions.archiveConversation(conversationRow.convId, !conversationRow.isArchived);
                 }
             }
         }

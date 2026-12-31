@@ -555,11 +555,11 @@ private slots:
                                 {"setting", QJsonObject{{"lockSendMsg", 1}}}}},
             {"g-1", QJsonObject{{"name", "Alpha"}, {"memVerList", QJsonArray{"u-me_0"}}, {"creatorId", "u-me"}}}});
         QCOMPARE(client.groupAdmin()->settingsOf("g-2").value("lockSendMsg").toInt(), 1);
-        const QVariantList groups = client.groupsForInvite("u-x");
+        const auto groups = client.groupsForInvite("u-x");
         QCOMPARE(groups.size(), 2);
-        QCOMPARE(groups.at(0).toMap().value("name").toString(), QString("Alpha"));
-        QCOMPARE(groups.at(0).toMap().value("isMember").toBool(), false);
-        QCOMPARE(groups.at(1).toMap().value("isMember").toBool(), true);
+        QCOMPARE(groups.at(0).name, QString("Alpha"));
+        QCOMPARE(groups.at(0).isMember, false);
+        QCOMPARE(groups.at(1).isMember, true);
         client.links()->openLink("https://zalo.me/g/abcdef123");
         QVERIFY(client.groupAdmin()->joinOpen());
         client.groupAdmin()->closeJoin();
@@ -3114,6 +3114,9 @@ private slots:
         QCOMPARE(rows->countForCategory(QStringLiteral("members")), 6);
         client.ui()->openConversationInfoSection(QStringLiteral("files"));
         QCOMPARE(view.detailSection(), QStringLiteral("files"));
+        QCOMPARE(view.emptyIcon(), QStringLiteral("file"));
+        QVERIFY(!view.sectionTitle().isEmpty() && !view.searchHint().isEmpty());
+        QVERIFY(!view.emptyTitle().isEmpty() && !view.emptySubtitle().isEmpty());
         QCOMPARE(rows->count(), 0);
         client.selectConversation(QStringLiteral("u-peer"), QStringLiteral("Fixture Peer"), QString());
         QTRY_VERIFY(view.detailSection().isEmpty());

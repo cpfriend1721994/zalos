@@ -126,6 +126,26 @@ ZModal {
         }
     }
 
+    component ListStatus: ColumnLayout {
+        id: listStatus
+        required property int people
+        required property bool loaded
+        required property bool failed
+        required property string emptyText
+        visible: root.canEdit && listStatus.people === 0
+        Layout.fillWidth: true
+        spacing: 0
+        ZLoadingRow {
+            visible: !listStatus.loaded && !listStatus.failed
+            text: I18n.t("Đang tải…", "Loading…")
+        }
+        ZNote {
+            visible: listStatus.loaded || listStatus.failed
+            text: listStatus.loaded ? listStatus.emptyText
+                                    : I18n.t("Chưa tải được danh sách. Hãy mở lại để thử lại.", "Couldn't load the list. Reopen to try again.")
+        }
+    }
+
     component PersonList: ListView {
         id: personList
         readonly property real rowWidth: personList.width - (personList.contentHeight > personList.height ? Theme.dp12 : 0)
@@ -261,19 +281,13 @@ ZModal {
                     onClicked: ZaloClient.groupAdmin.reviewAll(true)
                 }
             }
-            ZLoadingRow {
-                visible: root.canEdit && ZaloClient.social.groupPending.count === 0 && !ZaloClient.groupAdmin.pendingLoaded && !ZaloClient.groupAdmin.pendingFailed
-                text: I18n.t("Đang tải…", "Loading…")
-            }
-            ZNote {
-                visible: root.canEdit && ZaloClient.social.groupPending.count === 0 && !ZaloClient.groupAdmin.pendingLoaded && ZaloClient.groupAdmin.pendingFailed
-                text: I18n.t("Chưa tải được danh sách. Hãy mở lại để thử lại.", "Couldn't load the list. Reopen to try again.")
-            }
-            ZNote {
-                visible: root.canEdit && ZaloClient.social.groupPending.count === 0 && ZaloClient.groupAdmin.pendingLoaded
-                text: ZaloClient.social.groupSettings.flag("joinAppr") ? I18n.t("Không có yêu cầu nào đang chờ.", "No pending requests.")
-                      : I18n.t("Bật “Phê duyệt thành viên mới” để duyệt từng người trước khi vào nhóm.",
-                               "Turn on “Approve new members” to review people before they join.")
+            ListStatus {
+                people: ZaloClient.social.groupPending.count
+                loaded: ZaloClient.groupAdmin.pendingLoaded
+                failed: ZaloClient.groupAdmin.pendingFailed
+                emptyText: ZaloClient.social.groupSettings.flag("joinAppr") ? I18n.t("Không có yêu cầu nào đang chờ.", "No pending requests.")
+                           : I18n.t("Bật “Phê duyệt thành viên mới” để duyệt từng người trước khi vào nhóm.",
+                                    "Turn on “Approve new members” to review people before they join.")
             }
             PersonList {
                 id: pendingList
@@ -300,18 +314,12 @@ ZModal {
                 text: I18n.t("Chặn khỏi nhóm", "Blocked from the group")
                       + (ZaloClient.social.groupBlocked.count > 0 ? " (" + ZaloClient.social.groupBlocked.count + ")" : "")
             }
-            ZLoadingRow {
-                visible: root.canEdit && ZaloClient.social.groupBlocked.count === 0 && !ZaloClient.groupAdmin.blockedLoaded && !ZaloClient.groupAdmin.blockedFailed
-                text: I18n.t("Đang tải…", "Loading…")
-            }
-            ZNote {
-                visible: root.canEdit && ZaloClient.social.groupBlocked.count === 0 && !ZaloClient.groupAdmin.blockedLoaded && ZaloClient.groupAdmin.blockedFailed
-                text: I18n.t("Chưa tải được danh sách. Hãy mở lại để thử lại.", "Couldn't load the list. Reopen to try again.")
-            }
-            ZNote {
-                visible: root.canEdit && ZaloClient.social.groupBlocked.count === 0 && ZaloClient.groupAdmin.blockedLoaded
-                text: I18n.t("Chưa chặn ai. Người bị chặn không thể tự tham gia lại nhóm.",
-                             "Nobody is blocked. Blocked people cannot join the group again.")
+            ListStatus {
+                people: ZaloClient.social.groupBlocked.count
+                loaded: ZaloClient.groupAdmin.blockedLoaded
+                failed: ZaloClient.groupAdmin.blockedFailed
+                emptyText: I18n.t("Chưa chặn ai. Người bị chặn không thể tự tham gia lại nhóm.",
+                                  "Nobody is blocked. Blocked people cannot join the group again.")
             }
             PersonList {
                 id: blockedList

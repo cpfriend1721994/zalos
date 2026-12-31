@@ -331,7 +331,12 @@ private slots:
         QTRY_COMPARE(shown("cacheUsageSegment").size(), client.storage()->cacheUsedKinds());
         TestSupport::waitForUiSettled(window, 300);
         double drawn = 2.0 * (client.storage()->cacheUsedKinds() - 1);
-        for (QQuickItem* segment : shown("cacheUsageSegment")) drawn += segment->width();
+        for (QQuickItem* segment : shown("cacheUsageSegment")) {
+            drawn += segment->width();
+            const auto color = segment->property("color").value<QColor>();
+            QVERIFY(color.isValid() && color.alpha() == 255);
+            QCOMPARE(color, segment->property(ThemeManager::s_instance->isDarkMode() ? "itemDark" : "itemLight").value<QColor>());
+        }
         QVERIFY2(qAbs(drawn - bar->width()) <= 1.0, qPrintable(QStringLiteral("%1 vs %2").arg(drawn).arg(bar->width())));
         int clearable = 0;
         for (QQuickItem* button : shown("cacheKindClear")) clearable += button->isEnabled() ? 1 : 0;

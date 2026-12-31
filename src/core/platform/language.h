@@ -28,4 +28,11 @@ inline QString L(const char* vi, const char* en) {
     return Language::instance().pick(vi, en);
 }
 
+struct PhrasePair {
+    const char* vi;
+    const char* en;
+
+    QString now() const { return L(vi, en); }
+};
+
 }

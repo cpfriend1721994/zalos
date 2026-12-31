@@ -1,6 +1,7 @@
 #pragma once
 
 #include "base/media_caption.h"
+#include "models/message_merge.h"
 #include "models/message_model.h"
 
 #include <QDateTime>

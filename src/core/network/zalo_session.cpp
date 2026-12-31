@@ -964,22 +964,11 @@ void ZaloSession::sendPreparedGif(const QString& threadId, bool isGroup, const Q
             }
             const QString enc = ZaloCrypto::encodeAES(QByteArrayView(m_secretKeyBytes), compactJson(params).toUtf8());
             const QString path = isGroup ? QStringLiteral("/api/group/gif?") : QStringLiteral("/api/message/gif?");
-            QNetworkRequest req(makeUrl(base + path,
-                                        {qMakePair(QStringLiteral("nretry"), QStringLiteral("0")),
-                                         qMakePair(QStringLiteral("params"), enc),
-                                         qMakePair(QStringLiteral("type"), QStringLiteral("1"))}));
-            applyHeaders(req, false);
-            req.setHeader(QNetworkRequest::ContentTypeHeader, QVariant());
-            auto* multi = new QHttpMultiPart(QHttpMultiPart::FormDataType);
-            QHttpPart part;
-            part.setHeader(QNetworkRequest::ContentTypeHeader, "application/octet-stream");
-            part.setHeader(QNetworkRequest::ContentDispositionHeader,
-                           QStringLiteral("form-data; name=\"chunkContent\"; filename=\"%1\"")
-                               .arg(sanitizeUploadFilename(fileName)));
-            part.setBody(gifBytes);
-            multi->append(part);
-            QNetworkReply* reply = m_nam->post(req, multi);
-            multi->setParent(reply);
+            QNetworkReply* reply = postChunk(makeUrl(base + path,
+                                                     {qMakePair(QStringLiteral("nretry"), QStringLiteral("0")),
+                                                      qMakePair(QStringLiteral("params"), enc),
+                                                      qMakePair(QStringLiteral("type"), QStringLiteral("1"))}),
+                                             fileName, gifBytes);
             connect(reply, &QNetworkReply::finished, this, [this, reply, cb, gen]() {
                 if (gen != m_sessionGen) {
                     reply->deleteLater();
@@ -1284,6 +1273,22 @@ void ZaloSession::readUploadChunk(const std::shared_ptr<UploadJob>& job, int ind
     });
 }
 
+QNetworkReply* ZaloSession::postChunk(const QUrl& url, const QString& fileName, const QByteArray& body) {
+    QNetworkRequest req(url);
+    applyHeaders(req, false);
+    req.setHeader(QNetworkRequest::ContentTypeHeader, QVariant());
+    auto* multi = new QHttpMultiPart(QHttpMultiPart::FormDataType);
+    QHttpPart part;
+    part.setHeader(QNetworkRequest::ContentTypeHeader, "application/octet-stream");
+    part.setHeader(QNetworkRequest::ContentDispositionHeader,
+                   QStringLiteral("form-data; name=\"chunkContent\"; filename=\"%1\"").arg(sanitizeUploadFilename(fileName)));
+    part.setBody(body);
+    multi->append(part);
+    QNetworkReply* reply = m_nam->post(req, multi);
+    multi->setParent(reply);
+    return reply;
+}
+
 void ZaloSession::postUploadChunk(const std::shared_ptr<UploadJob>& job, int index, const QByteArray& chunk) {
     QJsonObject params = job->params;
     params["chunkId"] = index + 1;
@@ -1291,21 +1296,7 @@ void ZaloSession::postUploadChunk(const std::shared_ptr<UploadJob>& job, int ind
     QList<QPair<QString, QString>> query;
     if (!job->threadType.isEmpty()) query.append(qMakePair(QStringLiteral("type"), job->threadType));
     query.append(qMakePair(QStringLiteral("params"), encrypted));
-    QNetworkRequest req(makeUrl(job->url, query));
-    applyHeaders(req, false);
-    req.setHeader(QNetworkRequest::ContentTypeHeader, QVariant());
-
-    auto* multi = new QHttpMultiPart(QHttpMultiPart::FormDataType);
-    QHttpPart part;
-    part.setHeader(QNetworkRequest::ContentTypeHeader, "application/octet-stream");
-    part.setHeader(QNetworkRequest::ContentDispositionHeader,
-                   QStringLiteral("form-data; name=\"chunkContent\"; filename=\"%1\"")
-                       .arg(sanitizeUploadFilename(job->fileName)));
-    part.setBody(chunk);
-    multi->append(part);
-
-    QNetworkReply* reply = m_nam->post(req, multi);
-    multi->setParent(reply);
+    QNetworkReply* reply = postChunk(makeUrl(job->url, query), job->fileName, chunk);
     const qint64 size = chunk.size();
     job->sending.insert(reply, 0);
     connect(reply, &QNetworkReply::uploadProgress, this, [job, reply, size](qint64 sent, qint64) {

@@ -573,6 +573,12 @@ struct RowLimitProxyModelForeign {
     QML_NAMED_ELEMENT(RowLimitProxyModel)
 };
 
+struct FilteredRowModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::FilteredRowModel)
+    QML_ANONYMOUS
+};
+
 struct LabelCandidateModelForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::LabelCandidateModel)

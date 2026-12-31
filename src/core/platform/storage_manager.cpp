@@ -2,6 +2,7 @@
 #include "fs/file_utils.h"
 #include "base/byte_format.h"
 
+#include <QColor>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
@@ -28,6 +29,27 @@ namespace {
 constexpr qint64 kMb = 1024 * 1024;
 constexpr qint64 kDayMs = 24LL * 60 * 60 * 1000;
 const QStringList kKeys = {"avatars", "videos", "voice", "sounds", "qmlcache", "downloads"};
+
+struct CacheKind {
+    const char* key;
+    const char* vi;
+    const char* en;
+    QRgb light;
+    QRgb dark;
+};
+
+constexpr CacheKind kCacheKinds[] = {
+    {"qmlcache", "Dữ liệu giao diện", "Interface data", 0xffee7fac, 0xffe24d8b},
+    {"avatars", "Ảnh đại diện", "Avatars", 0xff257de0, 0xff338ced},
+    {"videos", "Video tạm", "Temporary videos", 0xfff47230, 0xffe76624},
+    {"voice", "Bản ghi âm tạm", "Temporary voice recordings", 0xff00b894, 0xff00a888},
+    {"sounds", "Âm thanh thông báo", "Notification sounds", 0xfff2a600, 0xffd28e05},
+};
+
+const CacheKind* cacheKind(const QString& key) {
+    const auto* found = std::ranges::find_if(kCacheKinds, [&key](const CacheKind& kind) { return key == QLatin1String(kind.key); });
+    return found == std::end(kCacheKinds) ? nullptr : found;
+}
 
 struct DirStats {
     qint64 bytes{0};
@@ -68,13 +90,23 @@ StorageManager::StorageManager(QObject* parent) : QObject(parent) {
     m_daily.start();
 }
 
+QString StorageManager::cacheLabel(const QString& key, bool english) {
+    const CacheKind* kind = cacheKind(key);
+    return kind ? QString::fromUtf8(english ? kind->en : kind->vi) : key;
+}
+
 QVariantList StorageManager::cacheItemRows() const {
     QVariantList rows;
     rows.reserve(m_cacheItems.size());
     for (const QVariant& value : m_cacheItems) {
         const QVariantMap item = value.toMap();
+        const QString key = item.value(QStringLiteral("key")).toString();
+        const CacheKind* kind = cacheKind(key);
+        const CacheKind& shown = kind ? *kind : kCacheKinds[0];
         rows.append(QVariantMap{
-            {QStringLiteral("itemKey"), item.value(QStringLiteral("key")).toString()},
+            {QStringLiteral("itemKey"), key},
+            {QStringLiteral("itemLight"), QColor::fromRgb(shown.light)},
+            {QStringLiteral("itemDark"), QColor::fromRgb(shown.dark)},
             {QStringLiteral("itemBytes"), item.value(QStringLiteral("bytes")).toDouble()},
             {QStringLiteral("itemFiles"), item.value(QStringLiteral("files")).toInt()},
             {QStringLiteral("itemShare"), m_cacheTotalBytes > 0

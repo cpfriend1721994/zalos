@@ -29,7 +29,7 @@ ZDialog {
     }
 
     Component.onCompleted: {
-        root.candidateModel.setRows(ZaloClient.labelMemberCandidates());
+        ZaloClient.loadLabelCandidates(root.candidateModel);
         picker.replaceSelection(root.candidateModel.idsForLabel(root.labelId));
         root.open();
     }

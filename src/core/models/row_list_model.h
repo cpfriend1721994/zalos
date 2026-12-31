@@ -90,6 +90,26 @@ protected:
         return incremental;
     }
 
+    template <typename Row, typename Changed>
+    void replaceRows(QList<Row>& current, QList<Row> next, bool shown, Changed changed) {
+        if (current == next) return;
+        if (shown) beginResetModel();
+        current = std::move(next);
+        if (shown) endResetModel();
+        changed();
+        if (shown) emit countChanged();
+    }
+
+    template <typename Changed>
+    void showRows(bool& shown, bool next, bool hasRows, Changed changed) {
+        if (shown == next) return;
+        if (hasRows) beginResetModel();
+        shown = next;
+        if (hasRows) endResetModel();
+        changed();
+        if (hasRows) emit countChanged();
+    }
+
 private:
     mutable QHash<int, QByteArray> m_roleNames;
 };

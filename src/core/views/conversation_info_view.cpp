@@ -12,6 +12,7 @@
 #include "network/reminder_board.h"
 #include "network/shared_media.h"
 #include "network/zalo_client.h"
+#include "platform/language.h"
 #include "platform/text_utils.h"
 #include "platform/ui_state.h"
 
@@ -21,6 +22,36 @@ namespace {
 
 constexpr int kViewerReachItems = 2000;
 constexpr std::array<qint64, 4> kTtlOptions{0, 86400000, 604800000, 1209600000};
+
+struct DetailSection {
+    const char* key;
+    const char* icon;
+    Platform::PhrasePair title;
+    Platform::PhrasePair hint;
+    Platform::PhrasePair empty;
+    Platform::PhrasePair advice;
+};
+
+constexpr DetailSection kDetailSections[] = {
+    {"", "search", {"", ""}, {"Tìm kiếm…", "Search…"}, {"Chưa có mục nào", "Nothing here yet"}, {"", ""}},
+    {"reminders", "reminder", {"Nhắc hẹn", "Reminders"}, {"Tìm nhắc hẹn…", "Search reminders…"},
+     {"Chưa có nhắc hẹn nào", "No reminders yet"},
+     {"Chọn Nhắc tôi trên một tin nhắn để đặt lịch nhắc.", "Choose Remind me on a message to set a reminder."}},
+    {"members", "group", {"Thành viên", "Members"}, {"Tìm thành viên…", "Search members…"},
+     {"Chưa có thành viên nào", "No members yet"}, {"", ""}},
+    {"media", "image", {"Ảnh/Video", "Photos/Videos"}, {"Tìm ảnh/video…", "Search photos/videos…"},
+     {"Chưa có ảnh hoặc video nào", "No photos or videos yet"},
+     {"Ảnh và video đã gửi trong cuộc trò chuyện sẽ hiện ở đây.", "Photos and videos shared in this chat appear here."}},
+    {"files", "file", {"File", "Files"}, {"Tìm file…", "Search files…"}, {"Chưa có tệp nào", "No files yet"},
+     {"Tệp đã gửi trong cuộc trò chuyện sẽ hiện ở đây.", "Files shared in this chat appear here."}},
+    {"links", "link", {"Link", "Links"}, {"Tìm link…", "Search links…"}, {"Chưa có liên kết nào", "No links yet"},
+     {"Liên kết đã gửi trong cuộc trò chuyện sẽ hiện ở đây.", "Links shared in this chat appear here."}},
+};
+
+const DetailSection& sectionOf(const QString& key) {
+    const auto* found = std::ranges::find_if(kDetailSections, [&key](const DetailSection& section) { return key == QLatin1String(section.key); });
+    return found == std::end(kDetailSections) ? kDetailSections[0] : *found;
+}
 
 bool sharedRowIsVideo(const void* row) {
     return static_cast<const Models::SharedItem*>(row)->isVideo();
@@ -57,7 +88,19 @@ ConversationInfoView::ConversationInfoView(QObject* parent) : QObject(parent) {
     m_sharedTimer.setSingleShot(true);
     m_sharedTimer.setInterval(kSharedRefreshDelayMs);
     connect(&m_sharedTimer, &QTimer::timeout, this, &ConversationInfoView::refreshShared);
+    connect(this, &ConversationInfoView::detailSectionChanged, this, &ConversationInfoView::sectionTextChanged);
+    connect(&Platform::Language::instance(), &Platform::Language::changed, this, &ConversationInfoView::sectionTextChanged);
 }
+
+QString ConversationInfoView::sectionTitle() const { return sectionOf(m_detailSection).title.now(); }
+
+QString ConversationInfoView::searchHint() const { return sectionOf(m_detailSection).hint.now(); }
+
+QString ConversationInfoView::emptyIcon() const { return QString::fromLatin1(sectionOf(m_detailSection).icon); }
+
+QString ConversationInfoView::emptyTitle() const { return sectionOf(m_detailSection).empty.now(); }
+
+QString ConversationInfoView::emptySubtitle() const { return sectionOf(m_detailSection).advice.now(); }
 
 Network::ZaloClient* ConversationInfoView::client() const {
     return m_client.data();

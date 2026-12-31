@@ -62,28 +62,28 @@ ConversationRowItem::ConversationRowItem(QQuickItem* parent) : DrawnItem(parent)
 void ConversationRowItem::setNow(double now) {
     if (m_now == now) return;
     m_now = now;
-    if (m_initialNow - m_lastTs < kRelativeSpanMs) refresh();
+    if (m_initialNow - m_data.lastTs < kRelativeSpanMs) refresh();
     emit nowChanged();
 }
 
 QString ConversationRowItem::subtitleNow() const {
-    if (m_hidden) return L("Trò chuyện ẩn", "Hidden conversation");
-    if (m_typing && !m_typingName.isEmpty()) return L("%1 đang soạn tin...", "%1 is typing...").arg(m_typingName);
-    if (m_typing) return L("Đang soạn tin...", "Typing...");
+    if (m_data.isHidden) return L("Trò chuyện ẩn", "Hidden conversation");
+    if (m_data.isTyping && !m_data.typingName.isEmpty()) return L("%1 đang soạn tin...", "%1 is typing...").arg(m_data.typingName);
+    if (m_data.isTyping) return L("Đang soạn tin...", "Typing...");
     if (m_contentHidden && !m_hovered) return L("Nội dung đang được ẩn", "Content hidden");
-    if (!m_previewText.isEmpty()) return m_previewText;
-    if (m_group && m_memberCount > 0) return QString::number(m_memberCount) + L(" thành viên", " members");
-    if (!m_group && m_online) return L("Đang hoạt động", "Active now");
+    if (!m_data.previewText.isEmpty()) return m_data.previewText;
+    if (m_data.isGroup && m_data.memberCount > 0) return QString::number(m_data.memberCount) + L(" thành viên", " members");
+    if (!m_data.isGroup && m_data.isOnline) return L("Đang hoạt động", "Active now");
     return L("Chưa có tin nhắn", "No messages yet");
 }
 
 QColor ConversationRowItem::subtitleInk() const {
     const auto* theme = ThemeManager::s_instance;
     if (!theme) return m_subtitleColor;
-    if (m_typing) return theme->accentColor();
-    if (!m_draft.isEmpty() && !m_current) return theme->badgeColor();
-    if (m_lastMessage.isEmpty() && m_online) return theme->successColor();
-    return m_unread > 0 ? theme->textColor() : theme->secondaryTextColor();
+    if (m_data.isTyping) return theme->accentColor();
+    if (m_data.hasDraft && !m_current) return theme->badgeColor();
+    if (!m_data.hasLastMessage && m_data.isOnline) return theme->successColor();
+    return m_data.unreadCount > 0 ? theme->textColor() : theme->secondaryTextColor();
 }
 
 void ConversationRowItem::describe() {
@@ -92,13 +92,13 @@ void ConversationRowItem::describe() {
         emit selectedChanged();
         retargetLayers();
     }
-    const QString title = !m_name.isEmpty() ? m_name
-                          : m_group         ? L("Nhóm chưa đặt tên", "Unnamed group")
+    const QString title = !m_data.name.isEmpty() ? m_data.name
+                          : m_data.isGroup         ? L("Nhóm chưa đặt tên", "Unnamed group")
                                             : L("Người dùng Zalo", "Zalo user");
-    const bool ticks = m_initialNow - m_lastTs < kRelativeSpanMs;
+    const bool ticks = m_initialNow - m_data.lastTs < kRelativeSpanMs;
     const auto* text = Platform::TextUtils::s_instance;
-    const QString time = text ? text->relativeTime(m_lastTs, m_timestamp, ticks ? m_now : m_initialNow, Platform::Language::instance().english())
-                              : m_timestamp;
+    const QString time = text ? text->relativeTime(m_data.lastTs, m_data.timestamp, ticks ? m_now : m_initialNow, Platform::Language::instance().english())
+                              : m_data.timestamp;
     const QString subtitle = subtitleNow();
     const QColor ink = subtitleInk();
     if (m_title == title && m_timeText == time && m_subtitle == subtitle && m_subtitleColor == ink) return;
@@ -112,14 +112,14 @@ void ConversationRowItem::describe() {
 void ConversationRowItem::measure() {
     describe();
     m_avatar->setAvatarSize(m_shortWindow ? 40 : 48);
-    m_avatar->setName(m_name);
-    m_avatar->setIsGroup(m_group);
-    m_avatar->setIsVerified(m_official);
-    m_avatar->setShowStatusDot(!m_group && !m_official);
-    m_avatar->setIsOnline(m_online);
-    m_avatar->setAvatarUrl(m_avatarUrl);
-    m_avatar->setMemberAvatars(m_memberAvatars);
-    m_avatar->setMemberCount(m_memberCount);
+    m_avatar->setName(m_data.name);
+    m_avatar->setIsGroup(m_data.isGroup);
+    m_avatar->setIsVerified(m_data.isOfficial);
+    m_avatar->setShowStatusDot(!m_data.isGroup && !m_data.isOfficial);
+    m_avatar->setIsOnline(m_data.isOnline);
+    m_avatar->setAvatarUrl(m_data.avatarUrl);
+    m_avatar->setMemberAvatars(m_data.memberAvatars);
+    m_avatar->setMemberCount(m_data.memberCount);
     placeAvatar();
 }
 
@@ -134,13 +134,14 @@ void ConversationRowItem::placeAvatar() {
     m_avatar->setPosition(QPointF(left + m_swipeX, qRound((height() - side) / 2.0)));
 }
 
-void ConversationRowItem::setIsPinned(bool pinned) {
-    if (assign(m_pinned, pinned, &ConversationRowItem::isPinnedChanged)) retargetLayers();
-}
-
-void ConversationRowItem::setUnreadCount(int count) {
-    const bool arrived = m_unread == 0 && count > 0;
-    if (!assign(m_unread, count, &ConversationRowItem::unreadCountChanged)) return;
+void ConversationRowItem::setRowData(const Models::ConversationRowData& data) {
+    if (m_data == data) return;
+    const bool arrived = m_data.unreadCount == 0 && data.unreadCount > 0;
+    const bool pinnedChanged = m_data.isPinned != data.isPinned;
+    m_data = data;
+    refresh();
+    emit rowChanged();
+    if (pinnedChanged) retargetLayers();
     if (!arrived || m_reusing) return;
     m_badgePop.jump(0.0);
     run(m_badgePop, 1.0, kBadgePopMs);
@@ -266,7 +267,7 @@ void ConversationRowItem::itemChange(ItemChange change, const ItemChangeData& va
 
 bool ConversationRowItem::layerWanted(Layer layer) const {
     switch (layer) {
-    case PinnedLayer: return m_pinned && !m_selected;
+    case PinnedLayer: return m_data.isPinned && !m_selected;
     case HoverLayer: return m_hovered && !m_selected;
     case SelectedLayer: return m_selected;
     default: return false;
@@ -278,7 +279,7 @@ QColor ConversationRowItem::layerColor(Layer layer) const {
     if (!theme) return Qt::transparent;
     switch (layer) {
     case PinnedLayer: return theme->pinnedColor();
-    case HoverLayer: return m_pinned ? theme->pinnedHoverColor() : theme->hoverColor();
+    case HoverLayer: return m_data.isPinned ? theme->pinnedHoverColor() : theme->hoverColor();
     default: return theme->selectedColor();
     }
 }
@@ -297,7 +298,7 @@ qreal ConversationRowItem::badgeScale() const {
 }
 
 QFont ConversationRowItem::titleFont() const {
-    return ScenePaint::uiFont(ScenePaint::fontPx(14, 11), m_unread > 0 ? QFont::DemiBold : QFont::Normal);
+    return ScenePaint::uiFont(ScenePaint::fontPx(14, 11), m_data.unreadCount > 0 ? QFont::DemiBold : QFont::Normal);
 }
 
 QFont ConversationRowItem::timeFont() const {
@@ -306,12 +307,12 @@ QFont ConversationRowItem::timeFont() const {
 
 QFont ConversationRowItem::subtitleFont() const {
     QFont font = ScenePaint::uiFont(ScenePaint::fontPx(13, 10));
-    font.setItalic(m_typing);
+    font.setItalic(m_data.isTyping);
     return font;
 }
 
 QColor ConversationRowItem::tagFill() const {
-    const QColor chosen = m_tagColor.isEmpty() ? QColor() : QColor::fromString(m_tagColor);
+    const QColor chosen = m_data.tagColor.isEmpty() ? QColor() : QColor::fromString(m_data.tagColor);
     if (chosen.isValid()) return chosen;
     return ThemeManager::s_instance ? ThemeManager::s_instance->accentColor() : QColor(Qt::blue);
 }
@@ -352,19 +353,19 @@ ConversationRowItem::Parts ConversationRowItem::layoutParts() const {
         edge -= gap;
         return box;
     };
-    if (m_unread > 0) {
-        const QSizeF badge = BadgeItem::sizeFor(m_unread, 20.0, 5.0, ScenePaint::uiFont(ScenePaint::fontPx(11, 8), QFont::DemiBold));
+    if (m_data.unreadCount > 0) {
+        const QSizeF badge = BadgeItem::sizeFor(m_data.unreadCount, 20.0, 5.0, ScenePaint::uiFont(ScenePaint::fontPx(11, 8), QFont::DemiBold));
         parts.unreadBadge = takeBox(badge.width(), badge.height());
-        if (m_mention) parts.mentionBadge = takeBox(ScenePaint::dp(20), ScenePaint::dp(20));
+        if (m_data.hasUnreadMention) parts.mentionBadge = takeBox(ScenePaint::dp(20), ScenePaint::dp(20));
     }
     const int icon = ScenePaint::dp(12);
-    if (!m_tag.isEmpty() && m_labelStyle == QLatin1String("icon")) parts.labelIcon = takeBox(icon, icon);
-    if (m_pinned) parts.pinnedIcon = takeBox(icon, icon);
-    if (m_muted) parts.mutedIcon = takeBox(icon, icon);
-    if (!m_tag.isEmpty() && m_labelStyle == QLatin1String("pill")) {
+    if (!m_data.tag.isEmpty() && m_labelStyle == QLatin1String("icon")) parts.labelIcon = takeBox(icon, icon);
+    if (m_data.isPinned) parts.pinnedIcon = takeBox(icon, icon);
+    if (m_data.isMuted) parts.mutedIcon = takeBox(icon, icon);
+    if (!m_data.tag.isEmpty() && m_labelStyle == QLatin1String("pill")) {
         const int inset = ScenePaint::dp(8);
         const int widest = ScenePaint::dp(96);
-        const ScenePaint::TextLine text(m_tag, ScenePaint::uiFont(ScenePaint::fontPx(9, 8), QFont::DemiBold), widest - inset);
+        const ScenePaint::TextLine text(m_data.tag, ScenePaint::uiFont(ScenePaint::fontPx(9, 8), QFont::DemiBold), widest - inset);
         parts.tagNaturalWidth = text.naturalWidth();
         parts.tagElided = text.elided();
         parts.tagPill = takeBox(qMin<qreal>(text.naturalWidth() + inset, widest), ScenePaint::dp(16));
@@ -395,13 +396,13 @@ void ConversationRowItem::paintContent(QSGNode* root, const Parts& parts, qreal 
                         parts.title.topLeft(), theme->textColor());
     if (!parts.time.isEmpty()) {
         ScenePaint::addText(root, window(), ScenePaint::TextLine(m_timeText, timeFont()), parts.time.topLeft(),
-                            m_unread > 0 ? accent : muted);
+                            m_data.unreadCount > 0 ? accent : muted);
     }
     ScenePaint::addText(root, window(), ScenePaint::TextLine(m_subtitle, subtitleFont(), parts.subtitle.width()),
                         parts.subtitle.topLeft(), m_subtitleColor);
     if (!parts.tagPill.isEmpty()) {
         ScenePaint::addBox(root, window(), parts.tagPill, {.fill = tagFill(), .radius = qreal(ScenePaint::dp(3))}, dpr);
-        const ScenePaint::TextLine text(m_tag, ScenePaint::uiFont(ScenePaint::fontPx(9, 8), QFont::DemiBold),
+        const ScenePaint::TextLine text(m_data.tag, ScenePaint::uiFont(ScenePaint::fontPx(9, 8), QFont::DemiBold),
                                         parts.tagPill.width() - ScenePaint::dp(8));
         ScenePaint::addText(root, window(), text, ScenePaint::centered(parts.tagPill, QSizeF(text.width(), text.height())), Qt::white);
     }
@@ -461,7 +462,7 @@ QSGNode* ConversationRowItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeD
 
     const qreal dpr = ScenePaint::pixelRatio(this);
     const bool rebuilt = m_contentDirty;
-    const bool needBadge = m_unread > 0 && (rebuilt || m_badgePop.running() || (root->badge && !root->badge->matrix().isIdentity()));
+    const bool needBadge = m_data.unreadCount > 0 && (rebuilt || m_badgePop.running() || (root->badge && !root->badge->matrix().isIdentity()));
     Parts parts;
     if (rebuilt || needBadge) parts = layoutParts();
     std::unique_ptr<QSGNode> replacedContent;
@@ -477,7 +478,7 @@ QSGNode* ConversationRowItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeD
         const QRectF box = parts.unreadBadge;
         if (!root->badge) {
             root->badge = new QSGTransformNode;
-            BadgeItem::paint(root->badge, window(), box, m_unread,
+            BadgeItem::paint(root->badge, window(), box, m_data.unreadCount,
                              ScenePaint::uiFont(ScenePaint::fontPx(11, 8), QFont::DemiBold), dpr);
             root->appendChildNode(root->badge);
         }

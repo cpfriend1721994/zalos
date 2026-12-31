@@ -542,7 +542,7 @@ Rectangle {
                 now: convList.now
                 initialNow: convList.initialNow
                 selectionMode: convSelection.selectionMode
-                picked: convSelection.selectionMode && convSelection.contains(convRow.id)
+                picked: convSelection.selectionMode && convSelection.contains(convRow.convId)
                 onOpenRequested: function(convId: string, convName: string, convAvatar: string): void {
                     convList.forceActiveFocus();
                     if (ZaloClient.needsHiddenPin(convId)) ZaloClient.requestHiddenFlow("open", convId, false);
@@ -563,11 +563,11 @@ Rectangle {
                 onContextMenuRequested: function(x: real, y: real): void {
                     PopupPlacement.mapItemToOverlay(convRow, root, x, y);
                     if (convSelection.selectionMode) {
-                        if (convSelection.count === 0) convSelection.toggle(convRow.id);
+                        if (convSelection.count === 0) convSelection.toggle(convRow.convId);
                         convMenus.openBulkMenu(convSelection.selectedIds, PopupPlacement.mappedX, PopupPlacement.mappedY);
                         return;
                     }
-                    convMenus.openConvMenu(convRow.id, convRow.isPinned, convRow.isMuted,
+                    convMenus.openConvMenu(convRow.convId, convRow.isPinned, convRow.isMuted,
                                            convRow.unreadCount > 0, convRow.labelId, false,
                                            PopupPlacement.mappedX, PopupPlacement.mappedY);
                 }

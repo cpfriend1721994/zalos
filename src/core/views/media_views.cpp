@@ -481,22 +481,11 @@ void GifGridModel::setSource(const QVariantList& value) {
             intOr(map, QStringLiteral("height"), 0),
         });
     }
-    if (m_items == next) return;
-    if (m_active) beginResetModel();
-    m_items = std::move(next);
-    if (m_active) endResetModel();
-    emit sourceChanged();
-    if (m_active) emit countChanged();
+    replaceRows(m_items, std::move(next), m_active, [this] { emit sourceChanged(); });
 }
 
 void GifGridModel::setActive(bool active) {
-    if (m_active == active) return;
-    const int prevCount = count();
-    if (!m_items.isEmpty()) beginResetModel();
-    m_active = active;
-    if (!m_items.isEmpty()) endResetModel();
-    emit activeChanged();
-    if (prevCount != count()) emit countChanged();
+    showRows(m_active, active, !m_items.isEmpty(), [this] { emit activeChanged(); });
 }
 
 StickerGridModel::StickerGridModel(QObject* parent) : RowListModel(parent) {}
@@ -542,22 +531,11 @@ void StickerGridModel::setSource(const QVariantList& value) {
             map,
         });
     }
-    if (m_items == next) return;
-    if (m_active) beginResetModel();
-    m_items = std::move(next);
-    if (m_active) endResetModel();
-    emit sourceChanged();
-    if (m_active) emit countChanged();
+    replaceRows(m_items, std::move(next), m_active, [this] { emit sourceChanged(); });
 }
 
 void StickerGridModel::setActive(bool active) {
-    if (m_active == active) return;
-    const int prevCount = count();
-    if (!m_items.isEmpty()) beginResetModel();
-    m_active = active;
-    if (!m_items.isEmpty()) endResetModel();
-    emit activeChanged();
-    if (prevCount != count()) emit countChanged();
+    showRows(m_active, active, !m_items.isEmpty(), [this] { emit activeChanged(); });
 }
 
 KikiChatModel::KikiChatModel(QObject* parent) : RowListModel(parent) {}
@@ -594,13 +572,7 @@ std::span<const Models::RowColumn> ChatSearchHitModel::columns() const {
 }
 
 void ChatSearchHitModel::setActive(bool active) {
-    if (m_active == active) return;
-    const int prevCount = count();
-    if (!m_hits.isEmpty()) beginResetModel();
-    m_active = active;
-    if (!m_hits.isEmpty()) endResetModel();
-    emit activeChanged();
-    if (prevCount != count()) emit countChanged();
+    showRows(m_active, active, !m_hits.isEmpty(), [this] { emit activeChanged(); });
 }
 
 void ChatSearchHitModel::setHitsReversed(const QVariantList& hits) {

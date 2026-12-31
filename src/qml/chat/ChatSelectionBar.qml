@@ -16,6 +16,17 @@ Rectangle {
     signal saveRequested()
     signal recallRequested()
     signal deleteRequested()
+    readonly property bool anySelected: selectionBar.selectedCount > 0
+
+    component BarButton: ZIconButton {
+        id: barButton
+        implicitWidth: Theme.dp30
+        implicitHeight: Theme.dp30
+        enabled: selectionBar.anySelected
+        opacity: barButton.enabled ? 1.0 : 0.45
+        iconColor: Theme.zaloBlueTonalText
+    }
+
     implicitHeight: Theme.dp44
     radius: Theme.dp8
     color: Theme.zaloBlueLight
@@ -27,66 +38,42 @@ Rectangle {
         ZText {
             objectName: "messageSelectionCount"
             Layout.fillWidth: true
-            text: selectionBar.selectedCount > 0
+            text: selectionBar.anySelected
                   ? I18n.t("Đã chọn %1/%2", "Selected %1/%2").arg(selectionBar.selectedCount).arg(selectionBar.limit)
                   : I18n.t("Bấm vào tin nhắn để chọn", "Click messages to select")
             elide: Text.ElideRight
             font.weight: Font.DemiBold
             color: Theme.zaloBlueTonalText
         }
-        ZIconButton {
+        BarButton {
             objectName: "selectionCopyButton"
-            implicitWidth: Theme.dp30
-            implicitHeight: Theme.dp30
-            enabled: selectionBar.selectedCount > 0
-            opacity: selectionBar.selectedCount > 0 ? 1.0 : 0.45
             iconName: "copy"
-            iconColor: Theme.zaloBlueTonalText
             tooltip: I18n.t("Sao chép", "Copy")
             onClicked: selectionBar.copyRequested()
         }
-        ZIconButton {
+        BarButton {
             objectName: "selectionForwardButton"
-            implicitWidth: Theme.dp30
-            implicitHeight: Theme.dp30
-            enabled: selectionBar.selectedCount > 0
-            opacity: selectionBar.selectedCount > 0 ? 1.0 : 0.45
             iconName: "forward"
-            iconColor: Theme.zaloBlueTonalText
             tooltip: I18n.t("Chuyển tiếp", "Forward")
             onClicked: selectionBar.forwardRequested()
         }
-        ZIconButton {
+        BarButton {
             objectName: "selectionSaveButton"
-            implicitWidth: Theme.dp30
-            implicitHeight: Theme.dp30
-            enabled: selectionBar.selectedCount > 0
-            opacity: selectionBar.selectedCount > 0 ? 1.0 : 0.45
             iconName: "download"
-            iconColor: Theme.zaloBlueTonalText
             tooltip: I18n.t("Lưu ảnh và tệp về máy", "Save pictures and files")
             onClicked: selectionBar.saveRequested()
         }
-        ZIconButton {
+        BarButton {
             objectName: "selectionRecallButton"
-            implicitWidth: Theme.dp30
-            implicitHeight: Theme.dp30
             visible: selectionBar.offersRecall
             enabled: selectionBar.canRecall
-            opacity: selectionBar.canRecall ? 1.0 : 0.45
             iconName: "undo"
-            iconColor: Theme.zaloBlueTonalText
             tooltip: I18n.t("Thu hồi", "Recall")
             onClicked: selectionBar.recallRequested()
         }
-        ZIconButton {
+        BarButton {
             objectName: "selectionDeleteButton"
-            implicitWidth: Theme.dp30
-            implicitHeight: Theme.dp30
-            enabled: selectionBar.selectedCount > 0
-            opacity: selectionBar.selectedCount > 0 ? 1.0 : 0.45
             iconName: "trash"
-            iconColor: Theme.zaloBlueTonalText
             tooltip: I18n.t("Xóa ở phía tôi", "Delete for me")
             onClicked: selectionBar.deleteRequested()
         }

@@ -100,6 +100,8 @@ namespace Zalos::Core::Views {
 class LabelRowsView; class ShortcutKeysView; class BankAccountListView; class QrCodeView;
 class SocialViews; class SocialUserView; class PinDetailView; class ReminderDetailView;
 class FileStateView; class ChatController; class NotificationCenterModel;
+class ForwardTargetModel; class GroupInviteModel; class LabelCandidateModel;
+struct ForwardTarget; struct GroupInviteTarget; struct LabelCandidate;
 }
 namespace Zalos::Core::Sync { class MobileHistorySync; }
 namespace Zalos::Core::Fs { enum class FolderError : quint8; struct FolderListing; }
@@ -430,7 +432,8 @@ public:
     Q_INVOKABLE void openShareCard(const QString& userId, const QString& name);
     Q_INVOKABLE void openSendCardPicker();
     Q_INVOKABLE QVariantList friendsForCard(const QString& query = QString(), const QString& excludeGroupId = QString()) const;
-    Q_INVOKABLE QVariantList conversationsForForward() const;
+    Q_INVOKABLE void loadForwardTargets(Zalos::Core::Views::ForwardTargetModel* model) const;
+    QList<Views::ForwardTarget> conversationsForForward() const;
     Q_INVOKABLE void forwardMessage(const QString& targetThreadId, const QString& msgId);
 
 
@@ -653,7 +656,8 @@ public:
     Q_INVOKABLE QString seenNamesText(const QStringList& uids) const;
     Q_INVOKABLE QString avatarOf(const QString& uid) const;
     Q_INVOKABLE void showNotice(const QString& text) { emit notice(text); }
-    Q_INVOKABLE QVariantList groupsForInvite(const QString& userId) const;
+    Q_INVOKABLE void loadInviteGroups(Zalos::Core::Views::GroupInviteModel* model, const QString& userId) const;
+    QList<Views::GroupInviteTarget> groupsForInvite(const QString& userId) const;
     Q_INVOKABLE QVariantList groupComposite(const QString& groupId, int revision = 0) const {
         Q_UNUSED(revision);
         return m_conversationModel->memberAvatars(groupId);
@@ -663,7 +667,8 @@ public:
     QVariantMap nextVoiceAfter(const QString& msgId) const;
 
     ReadState* readState() const { return m_readState; }
-    Q_INVOKABLE QVariantList labelMemberCandidates() const;
+    Q_INVOKABLE void loadLabelCandidates(Zalos::Core::Views::LabelCandidateModel* model) const;
+    QList<Views::LabelCandidate> labelMemberCandidates() const;
     Q_INVOKABLE QVariantList conversationStorageRows() const;
     Q_INVOKABLE void clearConversationMedia(const QStringList& ids);
     Q_INVOKABLE void consumeMention(const QString& msgId);
@@ -979,6 +984,7 @@ private:
     void lookupCompositeMembers();
     void resolveUnknownUsers();
     QSet<QString> ingestMiniProfiles(const QJsonValue& data);
+    QSet<QString> ingestMemberProfiles(const QJsonObject& profiles, const QStringList& asked = {});
     void handleIncomingMessages(const QJsonArray& messages, bool isGroup, bool isOld, bool replayed = false);
     void ingestMessage(IncomingBatch& batch, const QJsonObject& msg);
     QString refuseIncoming(IncomingBatch& batch, const QString& threadId, Models::MessageItem* item, QString* preview);

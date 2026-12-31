@@ -44,6 +44,7 @@ public:
     Q_INVOKABLE int indexOf(const QString& kind, const QString& selectedId);
     Q_INVOKABLE QString idAt(const QString& kind, int index);
     Q_INVOKABLE void refresh();
+    Q_INVOKABLE void chooseAt(const QString& kind, int index);
     Q_INVOKABLE void selectAudioDevice(const QString& kind, const QString& id);
     Q_INVOKABLE void selectCameraDevice(const QString& id);
     Q_INVOKABLE void setMicVolume(int pct);

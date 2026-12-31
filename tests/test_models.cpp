@@ -2345,17 +2345,12 @@ private slots:
                                   + sizeof(QSharedDataPointer<MessageExtras>) + 16;
         QCOMPARE(sizeof(MessageItem), expectedSize);
         QVERIFY(sizeof(MessageItem) <= 272);
-        const QString t1 = MessageModel::internMessageType(QStringLiteral("image"));
-        const QString t2 = MessageModel::internMessageType(QStringLiteral("image"));
-        QCOMPARE(t1.constData(), t2.constData());
-        QCOMPARE(MessageModel::internMessageType(QString()), QStringLiteral("text"));
-        QCOMPARE(MessageModel::internMessageType(QStringLiteral("custom.x")), QStringLiteral("custom.x"));
-
-        const QString s1 = MessageModel::internStatus(QStringLiteral("seen"));
-        const QString s2 = MessageModel::internStatus(QStringLiteral("seen"));
-        QCOMPARE(s1.constData(), s2.constData());
-        QVERIFY(MessageModel::internStatus(QString()).isEmpty());
-        QCOMPARE(MessageModel::internStatus(QStringLiteral("queued")), QStringLiteral("queued"));
+        const auto typeName = [](const QString& type) { return MessageItem::messageTypeName(MessageItem::parseMessageType(type)); };
+        QCOMPARE(typeName(QStringLiteral("image")).constData(), typeName(QStringLiteral("image")).constData());
+        QCOMPARE(typeName(QString()), QStringLiteral("text"));
+        const auto statusName = [](const QString& status) { return MessageItem::statusName(MessageItem::parseStatus(status)); };
+        QCOMPARE(statusName(QStringLiteral("seen")).constData(), statusName(QStringLiteral("seen")).constData());
+        QVERIFY(statusName(QString()).isEmpty());
     }
 
     void testMessageModelMediaRunCap16() {
@@ -2607,8 +2602,7 @@ private slots:
         QCOMPARE(changed.count(), 1);
         QCOMPARE(resets.count(), 0);
         const QList<int> roles = changed.first().at(2).value<QList<int>>();
-        QCOMPARE(roles.size(), 1);
-        QCOMPARE(roles.first(), static_cast<int>(ConversationModel::IsMutedRole));
+        QCOMPARE(roles, (QList<int>{ConversationModel::IsMutedRole, ConversationModel::RowDataRole}));
         QCOMPARE(convIdAt(model, 0), QStringLiteral("c-pin"));
         QCOMPARE(convIdAt(model, 1), QStringLiteral("c-a"));
         QCOMPARE(convIdAt(model, 2), QStringLiteral("c-b"));

@@ -7,27 +7,6 @@ SettingsGroupCard {
     id: usageCard
     property bool loading: false
 
-    function labelFor(key: string): string {
-        switch (key) {
-        case "avatars": return I18n.t("Ảnh đại diện", "Avatars");
-        case "videos": return I18n.t("Video tạm", "Temporary videos");
-        case "voice": return I18n.t("Bản ghi âm tạm", "Temporary voice recordings");
-        case "sounds": return I18n.t("Âm thanh thông báo", "Notification sounds");
-        case "qmlcache": return I18n.t("Dữ liệu giao diện", "Interface data");
-        }
-        return key;
-    }
-
-    function colorFor(key: string, dark: bool): color {
-        switch (key) {
-        case "avatars": return dark ? "#338ced" : "#257de0";
-        case "videos": return dark ? "#e76624" : "#f47230";
-        case "voice": return dark ? "#00a888" : "#00b894";
-        case "sounds": return dark ? "#d28e05" : "#f2a600";
-        }
-        return dark ? "#e24d8b" : "#ee7fac";
-    }
-
     leftPadding: Theme.dp16
     rightPadding: Theme.dp12
     verticalPadding: Theme.dp14
@@ -95,13 +74,15 @@ SettingsGroupCard {
                     objectName: "cacheUsageSegment"
                     required property string itemKey
                     required property real itemBytes
+                    required property color itemLight
+                    required property color itemDark
                     required property int itemFiles
                     required property real itemShare
                     visible: segment.itemBytes > 0
                     width: usageBar.minSegment + usageBar.sharedWidth * segment.itemShare
                     height: usageBar.height
                     radius: Math.min(Theme.dp4, segment.width / 2)
-                    color: usageCard.colorFor(segment.itemKey, ThemeManager.isDarkMode)
+                    color: ThemeManager.isDarkMode ? segment.itemDark : segment.itemLight
 
                     MouseArea {
                         id: segmentMouse
@@ -115,7 +96,7 @@ SettingsGroupCard {
                     ZLazyTip {
                         host: segment
                         shown: segmentMouse.containsMouse
-                        text: usageCard.labelFor(segment.itemKey) + " · " + ZaloClient.storage.formatBytes(segment.itemBytes)
+                        text: ZaloClient.storage.cacheLabel(segment.itemKey, I18n.currentLanguage === "en") + " · " + ZaloClient.storage.formatBytes(segment.itemBytes)
                               + " · " + segment.itemFiles + I18n.t(" tệp", " files")
                     }
                 }
@@ -134,6 +115,8 @@ SettingsGroupCard {
                 objectName: "cacheKindRow"
                 required property string itemKey
                 required property real itemBytes
+                required property color itemLight
+                required property color itemDark
                 readonly property bool used: kindRow.itemBytes > 0
                 width: kindColumn.width
                 height: Math.max(Theme.dp38, kindLabel.implicitHeight + Theme.dp10)
@@ -147,12 +130,12 @@ SettingsGroupCard {
                         Layout.preferredHeight: Theme.dp10
                         radius: Theme.dp3
                         opacity: kindRow.used ? 1 : 0.35
-                        color: usageCard.colorFor(kindRow.itemKey, ThemeManager.isDarkMode)
+                        color: ThemeManager.isDarkMode ? kindRow.itemDark : kindRow.itemLight
                     }
                     ZText {
                         id: kindLabel
                         Layout.fillWidth: true
-                        text: usageCard.labelFor(kindRow.itemKey)
+                        text: ZaloClient.storage.cacheLabel(kindRow.itemKey, I18n.currentLanguage === "en")
                         wrapMode: Text.WordWrap
                         color: kindRow.used ? ThemeManager.textColor : ThemeManager.secondaryTextColor
                     }

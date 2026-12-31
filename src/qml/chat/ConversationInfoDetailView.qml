@@ -37,64 +37,6 @@ Item {
         ? Math.max(detailView.totalMemberCount, detailView.info.membersCount)
         : detailView.filteredModel.sourceCount
 
-    readonly property string sectionTitle: {
-        switch (detailView.section) {
-        case "reminders": return I18n.t("Nhắc hẹn", "Reminders");
-        case "members": return I18n.t("Thành viên", "Members");
-        case "media": return I18n.t("Ảnh/Video", "Photos/Videos");
-        case "files": return I18n.t("File", "Files");
-        case "links": return I18n.t("Link", "Links");
-        default: return "";
-        }
-    }
-
-    readonly property string searchHint: {
-        switch (detailView.section) {
-        case "reminders": return I18n.t("Tìm nhắc hẹn…", "Search reminders…");
-        case "members": return I18n.t("Tìm thành viên…", "Search members…");
-        case "media": return I18n.t("Tìm ảnh/video…", "Search photos/videos…");
-        case "files": return I18n.t("Tìm file…", "Search files…");
-        case "links": return I18n.t("Tìm link…", "Search links…");
-        default: return I18n.t("Tìm kiếm…", "Search…");
-        }
-    }
-
-    readonly property string emptyIcon: {
-        switch (detailView.section) {
-        case "reminders": return "reminder";
-        case "members": return "group";
-        case "media": return "image";
-        case "files": return "file";
-        case "links": return "link";
-        default: return "search";
-        }
-    }
-
-    readonly property string emptyTitle: {
-        switch (detailView.section) {
-        case "reminders": return I18n.t("Chưa có nhắc hẹn nào", "No reminders yet");
-        case "members": return I18n.t("Chưa có thành viên nào", "No members yet");
-        case "media": return I18n.t("Chưa có ảnh hoặc video nào", "No photos or videos yet");
-        case "files": return I18n.t("Chưa có tệp nào", "No files yet");
-        case "links": return I18n.t("Chưa có liên kết nào", "No links yet");
-        default: return I18n.t("Chưa có mục nào", "Nothing here yet");
-        }
-    }
-
-    readonly property string emptySubtitle: {
-        switch (detailView.section) {
-        case "reminders": return I18n.t("Chọn Nhắc tôi trên một tin nhắn để đặt lịch nhắc.",
-                                        "Choose Remind me on a message to set a reminder.");
-        case "media": return I18n.t("Ảnh và video đã gửi trong cuộc trò chuyện sẽ hiện ở đây.",
-                                    "Photos and videos shared in this chat appear here.");
-        case "files": return I18n.t("Tệp đã gửi trong cuộc trò chuyện sẽ hiện ở đây.",
-                                    "Files shared in this chat appear here.");
-        case "links": return I18n.t("Liên kết đã gửi trong cuộc trò chuyện sẽ hiện ở đây.",
-                                    "Links shared in this chat appear here.");
-        default: return "";
-        }
-    }
-
     component MonthHeader: ZCaption {
         id: monthHeader
         required property string section
@@ -137,7 +79,7 @@ Item {
 
                 ZIcon {
                     visible: !detailView.searchOpen
-                    name: detailView.emptyIcon
+                    name: detailView.info.emptyIcon
                     size: 16
                     color: Theme.zaloBlue
                 }
@@ -145,7 +87,7 @@ Item {
                 ZText {
                     visible: !detailView.searchOpen
                     Layout.fillWidth: true
-                    text: detailView.sectionTitle + " (" + detailView.displayCount + ")"
+                    text: detailView.info.sectionTitle + " (" + detailView.displayCount + ")"
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
@@ -156,7 +98,7 @@ Item {
                     visible: detailView.searchOpen
                     Layout.fillWidth: true
                     showIcon: false
-                    placeholderText: detailView.searchHint
+                    placeholderText: detailView.info.searchHint
                     onSearchRequested: function(query: string): void { detailView.searchQuery = query; }
                     Keys.onEscapePressed: {
                         detailView.searchOpen = false;
@@ -213,13 +155,13 @@ Item {
                 anchors.centerIn: detailBody
                 width: Math.min(detailBody.width - Theme.dp32, Theme.dp(260))
                 visible: detailView.filteredModel.count === 0
-                iconName: detailView.searchQuery !== "" ? "search" : detailView.emptyIcon
+                iconName: detailView.searchQuery !== "" ? "search" : detailView.info.emptyIcon
                 title: detailView.searchQuery !== ""
                        ? I18n.t("Không tìm thấy kết quả", "No matching results")
-                       : detailView.emptyTitle
+                       : detailView.info.emptyTitle
                 subtitle: detailView.searchQuery !== ""
                           ? I18n.t("Thử từ khóa khác để tìm kiếm.", "Try a different search keyword.")
-                          : detailView.emptySubtitle
+                          : detailView.info.emptySubtitle
             }
 
             Loader {

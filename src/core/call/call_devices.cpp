@@ -200,6 +200,12 @@ void CallDevices::syncViewLists() {
     ++m_revision;
 }
 
+void CallDevices::chooseAt(const QString& kind, int index) {
+    const QString id = idAt(kind, index);
+    if (kind == QLatin1String("camera")) selectCameraDevice(id);
+    else selectAudioDevice(kind, id);
+}
+
 void CallDevices::selectAudioDevice(const QString& kind, const QString& id) {
     if (kind != QLatin1String("mic") && kind != QLatin1String("speaker")) return;
     if (kind == QLatin1String("mic")) {

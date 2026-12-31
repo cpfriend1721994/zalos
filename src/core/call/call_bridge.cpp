@@ -415,6 +415,26 @@ void CallBridge::sendGroupEndFallback(const QJsonObject& params) {
     clearPendingGroupEnd();
 }
 
+void CallBridge::clearCallProgress() {
+    m_activeCallId = QJsonValue();
+    m_activeCallType = 0;
+    m_activeConnected = false;
+    m_endSignalSent = false;
+    m_bubbleEmitted = false;
+    m_connectedAtMs = 0;
+}
+
+void CallBridge::blankPeerVideo() {
+    if (m_peerSink) m_peerSink->setVideoFrame(Media::ZVideoFrame());
+    m_memberSinks.removeIf([](const auto& sink) { return !sink.value(); });
+    for (const auto& sink : std::as_const(m_memberSinks)) sink->setVideoFrame(Media::ZVideoFrame());
+    m_pendingVideoFrames.store(0, std::memory_order_relaxed);
+    if (m_peerVideoActive) {
+        m_peerVideoActive = false;
+        emit peerVideoChanged();
+    }
+}
+
 void CallBridge::shutdown() {
     m_groupEndParams = QJsonObject();
     if (m_idleShutdownTimer) m_idleShutdownTimer->stop();
@@ -425,12 +445,7 @@ void CallBridge::shutdown() {
     m_uiBuffer.clear();
     m_uiBuffer.squeeze();
     m_activePeer.clear();
-    m_activeCallId = QJsonValue();
-    m_activeCallType = 0;
-    m_activeConnected = false;
-    m_endSignalSent = false;
-    m_bubbleEmitted = false;
-    m_connectedAtMs = 0;
+    clearCallProgress();
     m_isVideoMode = false;
     m_isGroupMode = false;
     clearGroupVideo();
@@ -438,20 +453,7 @@ void CallBridge::shutdown() {
     m_cameraOffAnnounced = false;
     m_uiSkipBytes = 0;
     m_uiDiscardBytes = 0;
-    if (m_peerSink) m_peerSink->setVideoFrame(Media::ZVideoFrame());
-    for (auto it = m_memberSinks.begin(); it != m_memberSinks.end();) {
-        if (it.value()) {
-            it.value()->setVideoFrame(Media::ZVideoFrame());
-            ++it;
-        } else {
-            it = m_memberSinks.erase(it);
-        }
-    }
-    m_pendingVideoFrames.store(0, std::memory_order_relaxed);
-    if (m_peerVideoActive) {
-        m_peerVideoActive = false;
-        emit peerVideoChanged();
-    }
+    blankPeerVideo();
     if (m_videoThread) {
         m_videoThread->quit();
         m_videoThread->wait();
@@ -624,64 +626,39 @@ void CallBridge::sendSignalRequest(int command, const QString& path, const QJson
 }
 
 void CallBridge::startVoiceCall(const QString& peerId, const QString& peerName, const QString& peerAvatar) {
-    if (!m_activePeer.isEmpty()) return;
-    if (deferUntilEngineRetired([this, peerId, peerName, peerAvatar]() { startVoiceCall(peerId, peerName, peerAvatar); })) return;
-    if (!ensureEngine()) return;
-    m_activePeer = peerId;
-    m_activeCallId = QJsonValue();
-    m_activeCallType = 0;
-    m_activeOutgoing = true;
-    m_activeConnected = false;
-    m_endSignalSent = false;
-    m_bubbleEmitted = false;
-    m_connectedAtMs = 0;
-    m_isVideoMode = false;
-    m_isGroupMode = false;
-    m_groupName.clear();
-    m_groupConvId.clear();
-    m_groupAvatar.clear();
-    m_lastCallPeer = peerId;
-    m_lastCallVideo = false;
-    m_groupMemberAvatars.clear();
-    m_groupMemberCount = 0;
-    m_ui = QJsonObject{{"phase", "outgoing"}, {"name", peerName}, {"avatar", peerAvatar}, {"video", false}};
-    publishState();
-    sendToEngine({{"type", "request"}, {"command", "makeCall"},
-                  {"data", QJsonObject{{"partner", QJsonArray{QJsonObject{{"id", peerId}, {"name", peerName},
-                                                                         {"avatar", peerAvatar}}}},
-                                       {"type", 1}}}});
+    startPeerCall(peerId, peerName, peerAvatar, false);
 }
 
 void CallBridge::startVideoCall(const QString& peerId, const QString& peerName, const QString& peerAvatar) {
+    startPeerCall(peerId, peerName, peerAvatar, true);
+}
+
+void CallBridge::startPeerCall(const QString& peerId, const QString& peerName, const QString& peerAvatar, bool video) {
     if (!m_activePeer.isEmpty()) return;
-    if (deferUntilEngineRetired([this, peerId, peerName, peerAvatar]() { startVideoCall(peerId, peerName, peerAvatar); })) return;
+    if (deferUntilEngineRetired([this, peerId, peerName, peerAvatar, video]() { startPeerCall(peerId, peerName, peerAvatar, video); })) return;
     if (!ensureEngine()) return;
-    startVideoPipeline();
+    if (video) startVideoPipeline();
+    clearCallProgress();
     m_activePeer = peerId;
-    m_activeCallId = QJsonValue();
-    m_activeCallType = 1;
+    m_activeCallType = video ? 1 : 0;
     m_activeOutgoing = true;
-    m_activeConnected = false;
-    m_endSignalSent = false;
-    m_bubbleEmitted = false;
-    m_connectedAtMs = 0;
-    m_isVideoMode = true;
+    m_isVideoMode = video;
     m_isGroupMode = false;
     m_groupName.clear();
     m_groupConvId.clear();
     m_groupAvatar.clear();
     m_lastCallPeer = peerId;
-    m_lastCallVideo = true;
+    m_lastCallVideo = video;
     m_groupMemberAvatars.clear();
     m_groupMemberCount = 0;
-    m_capture->prepareCall(m_capture->cameraAvailable());
-    m_ui = QJsonObject{{"phase", "outgoing"}, {"name", peerName}, {"avatar", peerAvatar}, {"video", true}};
+    if (video) m_capture->prepareCall(m_capture->cameraAvailable());
+    m_ui = QJsonObject{{"phase", "outgoing"}, {"name", peerName}, {"avatar", peerAvatar}, {"video", video}};
     publishState();
-    emit m_capture->stateChanged();
+    if (video) emit m_capture->stateChanged();
     sendToEngine({{"type", "request"}, {"command", "makeCall"},
                   {"data", QJsonObject{{"partner", QJsonArray{QJsonObject{{"id", peerId}, {"name", peerName},
                                                                          {"avatar", peerAvatar}}}},
-                                       {"type", 3}}}});
+                                       {"type", video ? 3 : 1}}}});
 }
 
 void CallBridge::joinGroupCall(const QString& callId, const QString& groupId, const QString& hostId, const QString& name,
@@ -694,14 +671,11 @@ void CallBridge::joinGroupCall(const QString& callId, const QString& groupId, co
     if (!ensureEngine()) return;
     if (m_activePeer.isEmpty()) {
         if (isVideo) startVideoPipeline();
+        clearCallProgress();
         m_activePeer = groupId;
         m_groupConvId = groupId;
         m_activeCallId = callId;
-        m_activeCallType = 0;
         m_activeOutgoing = false;
-        m_activeConnected = false;
-        m_endSignalSent = false;
-        m_bubbleEmitted = false;
         m_isVideoMode = isVideo;
         m_isGroupMode = true;
         m_capture->prepareCall(false);
@@ -751,14 +725,9 @@ void CallBridge::startGroupCall(const QString& groupId, const QString& groupName
     m_groupAvatar = groupAvatar;
     m_groupConvId = groupId;
     if (isVideo) startVideoPipeline();
+    clearCallProgress();
     m_activePeer = groupId;
-    m_activeCallId = QJsonValue();
-    m_activeCallType = 0;
     m_activeOutgoing = true;
-    m_activeConnected = false;
-    m_endSignalSent = false;
-    m_bubbleEmitted = false;
-    m_connectedAtMs = 0;
     m_isVideoMode = isVideo;
     m_isGroupMode = true;
     m_lastCallPeer = groupId;
@@ -990,29 +959,11 @@ void CallBridge::onUiMessage(const QJsonObject& msg) {
 void CallBridge::resetUi() {
     if (m_hangupWatchdog) m_hangupWatchdog->stop();
     emit peerVideoResetRequested();
-    if (m_peerSink) m_peerSink->setVideoFrame(Media::ZVideoFrame());
-    for (auto it = m_memberSinks.begin(); it != m_memberSinks.end();) {
-        if (it.value()) {
-            it.value()->setVideoFrame(Media::ZVideoFrame());
-            ++it;
-        } else {
-            it = m_memberSinks.erase(it);
-        }
-    }
-    m_pendingVideoFrames.store(0, std::memory_order_relaxed);
     if (m_peerVideoIdle) m_peerVideoIdle->stop();
-    if (m_peerVideoActive) {
-        m_peerVideoActive = false;
-        emit peerVideoChanged();
-    }
+    blankPeerVideo();
     m_ui = {};
     m_activePeer.clear();
-    m_activeCallId = QJsonValue();
-    m_activeCallType = 0;
-    m_activeConnected = false;
-    m_endSignalSent = false;
-    m_bubbleEmitted = false;
-    m_connectedAtMs = 0;
+    clearCallProgress();
     m_cameraOffAnnounced = false;
     m_isVideoMode = false;
     m_lastCallPeer.clear();

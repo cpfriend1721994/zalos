@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <tuple>
 #include <utility>
 
 namespace Zalos::Core::Models {
@@ -31,6 +32,20 @@ constexpr int kBigPx = 18;
 constexpr int kGiantPx = 24;
 constexpr int kMaxIndentLevel = 5;
 constexpr int kMentionHistory = 500;
+
+std::pair<int, int> clampedSpan(const QTextDocument* doc, int start, int end) {
+    const int max = doc->characterCount() - 1;
+    return {qBound(0, qMin(start, end), max), qBound(0, qMax(start, end), max)};
+}
+
+QList<QTextBlock> blocksIn(const QTextDocument* doc, int start, int end) {
+    QList<QTextBlock> blocks;
+    for (QTextBlock b = doc->findBlock(start); b.isValid(); b = b.next()) {
+        blocks << b;
+        if (b.position() + b.length() > end) break;
+    }
+    return blocks;
+}
 
 int parseIndentLevel(const QString& st) {
     if (!st.startsWith(QLatin1String("ind_"))) return 0;
@@ -452,11 +467,7 @@ bool RichComposer::apply(const QString& st, int start, int end) {
     QTextDocument* doc = document();
     if (!doc) return false;
     QTextCursor c(doc);
-    const int max = doc->characterCount() - 1;
-    const int s = qBound(0, qMin(start, end), max);
-    const int e = qBound(0, qMax(start, end), max);
-    start = s;
-    end = e;
+    std::tie(start, end) = clampedSpan(doc, start, end);
     if (start == end) {
         c.setPosition(start);
         c.select(QTextCursor::WordUnderCursor);
@@ -497,21 +508,13 @@ bool RichComposer::apply(const QString& st, int start, int end) {
 void RichComposer::toggleList(const QString& st, int start, int end) {
     QTextDocument* doc = document();
     if (!doc || (st != QLatin1String("lst_1") && st != QLatin1String("lst_2"))) return;
-    const int max = doc->characterCount() - 1;
-    const int s = qBound(0, qMin(start, end), max);
-    const int e = qBound(0, qMax(start, end), max);
-    start = s;
-    end = e;
-    QList<QTextBlock> blocks;
-    for (QTextBlock b = doc->findBlock(start); b.isValid(); b = b.next()) {
-        blocks << b;
-        if (b.position() + b.length() > end) break;
-    }
+    std::tie(start, end) = clampedSpan(doc, start, end);
+    const QList<QTextBlock> blocks = blocksIn(doc, start, end);
     if (blocks.isEmpty()) return;
     const bool remove = listKey(blocks.first()) == st;
     QTextCursor c(doc);
     c.beginEditBlock();
-    for (const QTextBlock& b : std::as_const(blocks)) {
+    for (const QTextBlock& b : blocks) {
         if (QTextList* l = b.textList()) l->remove(b);
         QTextCursor bc(b);
         QTextBlockFormat bf = b.blockFormat();
@@ -533,20 +536,12 @@ void RichComposer::toggleList(const QString& st, int start, int end) {
 void RichComposer::changeIndent(int delta, int start, int end) {
     QTextDocument* doc = document();
     if (!doc || delta == 0) return;
-    const int max = doc->characterCount() - 1;
-    const int s = qBound(0, qMin(start, end), max);
-    const int e = qBound(0, qMax(start, end), max);
-    start = s;
-    end = e;
-    QList<QTextBlock> blocks;
-    for (QTextBlock b = doc->findBlock(start); b.isValid(); b = b.next()) {
-        blocks << b;
-        if (b.position() + b.length() > end) break;
-    }
+    std::tie(start, end) = clampedSpan(doc, start, end);
+    const QList<QTextBlock> blocks = blocksIn(doc, start, end);
     if (blocks.isEmpty()) return;
     QTextCursor c(doc);
     c.beginEditBlock();
-    for (const QTextBlock& b : std::as_const(blocks)) {
+    for (const QTextBlock& b : blocks) {
         if (QTextList* l = b.textList()) l->remove(b);
         QTextCursor bc(b);
         QTextBlockFormat bf = b.blockFormat();
@@ -560,15 +555,11 @@ void RichComposer::changeIndent(int delta, int start, int end) {
 void RichComposer::clearFormatting(int start, int end) {
     QTextDocument* doc = document();
     if (!doc) return;
-    const int max = doc->characterCount() - 1;
     if (start == end) {
         start = 0;
-        end = max;
+        end = doc->characterCount() - 1;
     }
-    const int s = qBound(0, qMin(start, end), max);
-    const int e = qBound(0, qMax(start, end), max);
-    start = s;
-    end = e;
+    std::tie(start, end) = clampedSpan(doc, start, end);
     QTextCursor c(doc);
     c.beginEditBlock();
     c.setPosition(start);
@@ -590,8 +581,7 @@ void RichComposer::refresh(int start, int end) {
                       {"color", QString()}, {"size", QString()}, {"list", QString()}, {"indent", 0}};
     if (QTextDocument* doc = document()) {
         const int max = doc->characterCount() - 1;
-        int s = qBound(0, qMin(start, end), max);
-        int e = qBound(0, qMax(start, end), max);
+        auto [s, e] = clampedSpan(doc, start, end);
         if (s == e && s > 0) s -= 1;
         if (s < e) {
             const QSet<QString> shared = sharedKeys(doc, s, e);

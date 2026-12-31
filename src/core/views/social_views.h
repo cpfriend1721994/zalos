@@ -336,9 +336,33 @@ private:
     int m_count{0};
 };
 
-class LabelCandidateModel : public Models::RowListModel {
+class FilteredRowModel : public Models::RowListModel {
     Q_OBJECT
     Q_PROPERTY(Zalos::Core::Views::NameFilterProxyModel* filtered READ filtered CONSTANT FINAL)
+
+public:
+    explicit FilteredRowModel(QObject* parent = nullptr);
+
+    NameFilterProxyModel* filtered() const { return m_filtered; }
+
+protected:
+    void attachFilter();
+
+private:
+    NameFilterProxyModel* m_filtered;
+};
+
+struct LabelCandidate {
+    QString id;
+    QString name;
+    QString avatar;
+    bool isGroup{false};
+    int labelId{0};
+    QString foldedName;
+};
+
+class LabelCandidateModel : public FilteredRowModel {
+    Q_OBJECT
 
 public:
     enum Role {
@@ -352,11 +376,7 @@ public:
 
     explicit LabelCandidateModel(QObject* parent = nullptr);
 
-
-    NameFilterProxyModel* filtered() const { return m_filtered; }
-
-    Q_INVOKABLE void setRows(const QVariantList& rows);
-    Q_INVOKABLE void clear();
+    void setRows(QList<LabelCandidate> rows) { applyRows(m_rows, std::move(rows)); }
     Q_INVOKABLE QStringList idsForLabel(int labelId) const;
 
 private:
@@ -364,22 +384,22 @@ private:
     const void* rowAt(int row) const override { return &m_rows.at(row); }
     std::span<const Models::RowColumn> columns() const override;
 
-    struct Entry {
-        QString id;
-        QString name;
-        QString avatar;
-        bool isGroup{false};
-        int labelId{0};
-        QString foldedName;
-    };
-
-    QList<Entry> m_rows;
-    NameFilterProxyModel* m_filtered{nullptr};
+    QList<LabelCandidate> m_rows;
 };
 
-class ForwardTargetModel : public Models::RowListModel {
+struct ForwardTarget {
+    QString id;
+    QString name;
+    QString avatar;
+    bool isGroup{false};
+    int memberCount{0};
+    QVariantList memberAvatars;
+    QString lastMessage;
+    QString foldedName;
+};
+
+class ForwardTargetModel : public FilteredRowModel {
     Q_OBJECT
-    Q_PROPERTY(Zalos::Core::Views::NameFilterProxyModel* filtered READ filtered CONSTANT FINAL)
 
 public:
     enum Role {
@@ -395,10 +415,8 @@ public:
 
     explicit ForwardTargetModel(QObject* parent = nullptr);
 
-    NameFilterProxyModel* filtered() const { return m_filtered; }
-
-    Q_INVOKABLE void setRows(const QVariantList& rows);
-    Q_INVOKABLE void clear();
+    void setRows(QList<ForwardTarget> rows);
+    Q_INVOKABLE void clear() { setRows({}); }
     Q_INVOKABLE void watch(QAbstractItemModel* source);
     Q_INVOKABLE bool stale() const { return m_stale; }
 
@@ -408,25 +426,21 @@ private:
     std::span<const Models::RowColumn> columns() const override;
     void markStale() { m_stale = true; }
 
-    struct Entry {
-        QString id;
-        QString name;
-        QString avatar;
-        bool isGroup{false};
-        int memberCount{0};
-        QVariantList memberAvatars;
-        QString lastMessage;
-        QString foldedName;
-    };
-
-    QList<Entry> m_rows;
-    NameFilterProxyModel* m_filtered{nullptr};
+    QList<ForwardTarget> m_rows;
     bool m_stale{false};
 };
 
-class GroupInviteModel : public Models::RowListModel {
+struct GroupInviteTarget {
+    QString id;
+    QString name;
+    QString avatar;
+    int memberCount{0};
+    bool isMember{false};
+    QString foldedName;
+};
+
+class GroupInviteModel : public FilteredRowModel {
     Q_OBJECT
-    Q_PROPERTY(Zalos::Core::Views::NameFilterProxyModel* filtered READ filtered CONSTANT FINAL)
 
 public:
     enum Role {
@@ -440,28 +454,14 @@ public:
 
     explicit GroupInviteModel(QObject* parent = nullptr);
 
-
-    NameFilterProxyModel* filtered() const { return m_filtered; }
-
-    Q_INVOKABLE void setRows(const QVariantList& rows);
-    Q_INVOKABLE void clear();
+    void setRows(QList<GroupInviteTarget> rows) { applyRows(m_rows, std::move(rows)); }
 
 private:
     int rowTotal() const override { return int(m_rows.size()); }
     const void* rowAt(int row) const override { return &m_rows.at(row); }
     std::span<const Models::RowColumn> columns() const override;
 
-    struct Entry {
-        QString id;
-        QString name;
-        QString avatar;
-        int memberCount{0};
-        bool isMember{false};
-        QString foldedName;
-    };
-
-    QList<Entry> m_rows;
-    NameFilterProxyModel* m_filtered{nullptr};
+    QList<GroupInviteTarget> m_rows;
 };
 
 class LocalPeopleModel : public Models::RowListModel {
@@ -478,8 +478,6 @@ public:
     };
 
     explicit LocalPeopleModel(QObject* parent = nullptr);
-
-
 
     Q_INVOKABLE void setRows(const QVariantList& rows);
     Q_INVOKABLE void clear();
@@ -516,7 +514,6 @@ public:
     };
 
     explicit ProfileGroupModel(QObject* parent = nullptr);
-
 
     QVariantList rows() const;
     void setRows(const QVariantList& rows);

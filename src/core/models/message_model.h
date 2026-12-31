@@ -263,7 +263,6 @@ struct MessageItem {
         if (ex && ex->extra == value) return;
         ensureExtras()->extra = value;
     }
-    QVariantMap& mutableExtra() { return ensureExtras()->extra; }
     void insertExtra(const QString& key, const QVariant& value) {
         const MessageExtras* ex = m_extras.constData();
         if (ex && ex->extra.contains(key) && ex->extra.value(key) == value) return;
@@ -512,8 +511,6 @@ public:
     static int jumboEmojiSizeFor(const QString& text, qreal uiScale = 1.0);
     qreal uiScale() const { return m_uiScale; }
     void setUiScale(qreal scale);
-    static QString internMessageType(QStringView type);
-    static QString internStatus(QStringView status);
     void setPollData(qint64 pollId, const QVariantMap& data, const QString& convId = QString());
     void refreshPollCards(const QString& convId);
 
@@ -551,6 +548,18 @@ private:
     QVector<int> albumRows(const QString& msgId) const;
     int runStartOf(int row) const;
     static bool drawsBubble(const MessageItem& item);
+    bool breaksGroup(const MessageItem& above, const MessageItem& below) const;
+    bool firstInGroup(int row) const;
+    bool lastInGroup(int row) const;
+    bool startsDay(int row) const;
+    bool isUnreadMarker(const MessageItem& item) const;
+    bool isRunHead(int row) const;
+    bool showsStatus(int row) const;
+    bool hasUnreadReaction(const MessageItem& item) const;
+    int jumboPxOf(const MessageItem& item) const;
+    std::pair<QString, QString> senderOf(const MessageItem& item) const;
+    QStringList seenAvatarsOf(const MessageItem& item) const;
+    QVariantList mediaRunAt(int row) const;
 
     struct DerivedEntry {
         quint64 revision{0};

@@ -453,117 +453,37 @@ void ZPopupBase::setPadding(qreal value) {
 
 void ZPopupBase::resetPadding() { setPadding(0.0); }
 
-void ZPopupBase::setLeftPadding(qreal value) {
-    if (m_hasLeftPadding && qFuzzyCompare(1.0 + m_leftPadding, 1.0 + value)) return;
-    m_hasLeftPadding = true;
-    m_leftPadding = value;
-    emit leftPaddingChanged();
+void ZPopupBase::changePadding(qreal& side, bool& own, bool wanted, qreal value, void (ZPopupBase::*changed)()) {
+    if (own == wanted && (!wanted || qFuzzyCompare(1.0 + side, 1.0 + value))) return;
+    own = wanted;
+    side = value;
+    emit (this->*changed)();
     emit availableSizeChanged();
     syncImplicitSize();
     polish();
 }
 
-void ZPopupBase::resetLeftPadding() {
-    if (!m_hasLeftPadding) return;
-    m_hasLeftPadding = false;
-    m_leftPadding = 0.0;
-    emit leftPaddingChanged();
-    emit availableSizeChanged();
+void ZPopupBase::changeInset(qreal& side, qreal value, void (ZPopupBase::*changed)()) {
+    if (qFuzzyCompare(1.0 + side, 1.0 + value)) return;
+    side = value;
+    emit (this->*changed)();
     syncImplicitSize();
     polish();
 }
 
-void ZPopupBase::setRightPadding(qreal value) {
-    if (m_hasRightPadding && qFuzzyCompare(1.0 + m_rightPadding, 1.0 + value)) return;
-    m_hasRightPadding = true;
-    m_rightPadding = value;
-    emit rightPaddingChanged();
-    emit availableSizeChanged();
-    syncImplicitSize();
-    polish();
-}
+void ZPopupBase::setLeftPadding(qreal value) { changePadding(m_leftPadding, m_hasLeftPadding, true, value, &ZPopupBase::leftPaddingChanged); }
+void ZPopupBase::resetLeftPadding() { changePadding(m_leftPadding, m_hasLeftPadding, false, 0.0, &ZPopupBase::leftPaddingChanged); }
+void ZPopupBase::setRightPadding(qreal value) { changePadding(m_rightPadding, m_hasRightPadding, true, value, &ZPopupBase::rightPaddingChanged); }
+void ZPopupBase::resetRightPadding() { changePadding(m_rightPadding, m_hasRightPadding, false, 0.0, &ZPopupBase::rightPaddingChanged); }
+void ZPopupBase::setTopPadding(qreal value) { changePadding(m_topPadding, m_hasTopPadding, true, value, &ZPopupBase::topPaddingChanged); }
+void ZPopupBase::resetTopPadding() { changePadding(m_topPadding, m_hasTopPadding, false, 0.0, &ZPopupBase::topPaddingChanged); }
+void ZPopupBase::setBottomPadding(qreal value) { changePadding(m_bottomPadding, m_hasBottomPadding, true, value, &ZPopupBase::bottomPaddingChanged); }
+void ZPopupBase::resetBottomPadding() { changePadding(m_bottomPadding, m_hasBottomPadding, false, 0.0, &ZPopupBase::bottomPaddingChanged); }
 
-void ZPopupBase::resetRightPadding() {
-    if (!m_hasRightPadding) return;
-    m_hasRightPadding = false;
-    m_rightPadding = 0.0;
-    emit rightPaddingChanged();
-    emit availableSizeChanged();
-    syncImplicitSize();
-    polish();
-}
-
-void ZPopupBase::setTopPadding(qreal value) {
-    if (m_hasTopPadding && qFuzzyCompare(1.0 + m_topPadding, 1.0 + value)) return;
-    m_hasTopPadding = true;
-    m_topPadding = value;
-    emit topPaddingChanged();
-    emit availableSizeChanged();
-    syncImplicitSize();
-    polish();
-}
-
-void ZPopupBase::resetTopPadding() {
-    if (!m_hasTopPadding) return;
-    m_hasTopPadding = false;
-    m_topPadding = 0.0;
-    emit topPaddingChanged();
-    emit availableSizeChanged();
-    syncImplicitSize();
-    polish();
-}
-
-void ZPopupBase::setBottomPadding(qreal value) {
-    if (m_hasBottomPadding && qFuzzyCompare(1.0 + m_bottomPadding, 1.0 + value)) return;
-    m_hasBottomPadding = true;
-    m_bottomPadding = value;
-    emit bottomPaddingChanged();
-    emit availableSizeChanged();
-    syncImplicitSize();
-    polish();
-}
-
-void ZPopupBase::resetBottomPadding() {
-    if (!m_hasBottomPadding) return;
-    m_hasBottomPadding = false;
-    m_bottomPadding = 0.0;
-    emit bottomPaddingChanged();
-    emit availableSizeChanged();
-    syncImplicitSize();
-    polish();
-}
-
-void ZPopupBase::setLeftInset(qreal value) {
-    if (qFuzzyCompare(1.0 + m_leftInset, 1.0 + value)) return;
-    m_leftInset = value;
-    emit leftInsetChanged();
-    syncImplicitSize();
-    polish();
-}
-
-void ZPopupBase::setRightInset(qreal value) {
-    if (qFuzzyCompare(1.0 + m_rightInset, 1.0 + value)) return;
-    m_rightInset = value;
-    emit rightInsetChanged();
-    syncImplicitSize();
-    polish();
-}
-
-void ZPopupBase::setTopInset(qreal value) {
-    if (qFuzzyCompare(1.0 + m_topInset, 1.0 + value)) return;
-    m_topInset = value;
-    emit topInsetChanged();
-    syncImplicitSize();
-    polish();
-}
-
-void ZPopupBase::setBottomInset(qreal value) {
-    if (qFuzzyCompare(1.0 + m_bottomInset, 1.0 + value)) return;
-    m_bottomInset = value;
-    emit bottomInsetChanged();
-    syncImplicitSize();
-    polish();
-}
+void ZPopupBase::setLeftInset(qreal value) { changeInset(m_leftInset, value, &ZPopupBase::leftInsetChanged); }
+void ZPopupBase::setRightInset(qreal value) { changeInset(m_rightInset, value, &ZPopupBase::rightInsetChanged); }
+void ZPopupBase::setTopInset(qreal value) { changeInset(m_topInset, value, &ZPopupBase::topInsetChanged); }
+void ZPopupBase::setBottomInset(qreal value) { changeInset(m_bottomInset, value, &ZPopupBase::bottomInsetChanged); }
 
 void ZPopupBase::setMargins(qreal value) {
     if (qFuzzyCompare(1.0 + m_margins, 1.0 + value)) return;

@@ -203,6 +203,9 @@ private:
     void onUiMessage(const QJsonObject& msg);
     void drainUiBuffer();
     void resetUi();
+    void clearCallProgress();
+    void blankPeerVideo();
+    void startPeerCall(const QString& peerId, const QString& peerName, const QString& peerAvatar, bool video);
     void startVideoPipeline();
     void onPeerFrame(const Zalos::Core::Media::ZVideoFrame& frame, int src);
     void requestKeyFrame(const QString& why, int src);

@@ -196,6 +196,8 @@ protected:
     void updatePolish() override;
 
 private:
+    void changePadding(qreal& side, bool& own, bool wanted, qreal value, void (ZPopupBase::*changed)());
+    void changeInset(qreal& side, qreal value, void (ZPopupBase::*changed)());
     void syncImplicitSize();
     void layoutChildren();
     QQuickItem* visualParent() const;

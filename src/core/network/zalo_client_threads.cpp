@@ -20,6 +20,7 @@
 #include "base/json_view.h"
 #include "guarded_network_access_manager.h"
 #include "base/text_fold.h"
+#include "views/social_views.h"
 
 #include <QPointer>
 
@@ -545,19 +546,19 @@ bool ZaloClient::scheduleMessage(const QString& text, qint64 sendAtMs) {
     return true;
 }
 
-QVariantList ZaloClient::labelMemberCandidates() const {
-    QVariantList rows;
+QList<Views::LabelCandidate> ZaloClient::labelMemberCandidates() const {
+    QList<Views::LabelCandidate> rows;
     if (!m_conversationModel) return rows;
     const QString cloudId = myCloudId();
     for (const Models::ConversationItem& item : m_conversationModel->conversations()) {
         if (item.id == cloudId || m_conversationModel->isOfficialConversation(item)) continue;
-        rows.append(QVariantMap{{QStringLiteral("id"), item.id},
-                                {QStringLiteral("name"), item.name},
-                                {QStringLiteral("avatar"), item.avatarUrl},
-                                {QStringLiteral("isGroup"), item.isGroup},
-                                {QStringLiteral("labelId"), item.labelId}});
+        rows.append({item.id, item.name, item.avatarUrl, item.isGroup, item.labelId, Models::ConversationModel::foldedNameOf(item)});
     }
     return rows;
+}
+
+void ZaloClient::loadLabelCandidates(Views::LabelCandidateModel* model) const {
+    if (model) model->setRows(labelMemberCandidates());
 }
 
 QVariantList ZaloClient::conversationStorageRows() const {
