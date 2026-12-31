@@ -87,6 +87,10 @@ bool FriendCard::close() const {
     return m_book && m_book->isClose(m_uid);
 }
 
+QString FriendCard::closeLabel() const {
+    return close() ? L("Bạn thân", "Close friend") : L("Thêm bạn thân", "Add close friend");
+}
+
 QString FriendCard::closeTip() const {
     return close() ? L("Bỏ khỏi bạn thân", "Remove from close friends") : L("Thêm vào bạn thân", "Add to close friends");
 }

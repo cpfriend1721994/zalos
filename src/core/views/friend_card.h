@@ -24,6 +24,7 @@ class FriendCard : public QObject {
     Q_PROPERTY(QString uid READ uid WRITE setUid NOTIFY changed FINAL)
     Q_PROPERTY(bool known READ known NOTIFY changed FINAL)
     Q_PROPERTY(bool close READ close NOTIFY changed FINAL)
+    Q_PROPERTY(QString closeLabel READ closeLabel NOTIFY changed FINAL)
     Q_PROPERTY(QString closeTip READ closeTip NOTIFY changed FINAL)
     Q_PROPERTY(Zalos::Core::Platform::PersonFacts facts READ facts NOTIFY changed FINAL)
     Q_PROPERTY(QString factsHint READ factsHint NOTIFY changed FINAL)
@@ -40,6 +41,7 @@ public:
     void setUid(const QString& uid);
     bool known() const;
     bool close() const;
+    QString closeLabel() const;
     QString closeTip() const;
     Platform::PersonFacts facts() const;
     QString factsHint() const;

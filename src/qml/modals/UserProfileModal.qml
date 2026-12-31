@@ -251,14 +251,6 @@ Item {
             }
 
             ProfileIconButton {
-                objectName: "profileToggleClose"
-                visible: friendCard.known
-                iconName: friendCard.close ? "star" : "star_outline"
-                tooltip: friendCard.closeTip
-                onClicked: friendCard.toggleClose()
-            }
-
-            ProfileIconButton {
                 objectName: "profileShareContact"
                 visible: ZaloClient.isLoggedIn && ZaloClient.profile.userId !== ""
                 iconName: "contact_card"
@@ -670,6 +662,7 @@ Item {
                             active: !ZaloClient.profile.isSelf
                             Layout.fillWidth: true
                             sourceComponent: UserProfileFooter {
+                                card: friendCard
                                 onReportRequested: Confirm.reportUser(ZaloClient.profile.userId)
                                 onBlockRequested: Confirm.blockUser(ZaloClient.profile.userId)
                                 onUnfriendRequested: Confirm.unfriend(ZaloClient.profile.userId)

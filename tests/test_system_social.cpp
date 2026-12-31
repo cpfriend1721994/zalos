@@ -5339,6 +5339,15 @@ Item {
         QVERIFY(facts != nullptr && facts->height() > 0);
         QCOMPARE(facts->facts().list.first().value, QStringLiteral("300"));
 
+        auto* star = window->findChild<QQuickItem*>(QStringLiteral("profileToggleClose"));
+        QVERIFY(star != nullptr && star->isVisible());
+        QVERIFY(!window->findChild<QQuickItem*>(QStringLiteral("profileReportAbuse"))->isVisible());
+        QVERIFY(!window->findChild<QQuickItem*>(QStringLiteral("profileBlockUser"))->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(star, "clicked"));
+        QTRY_VERIFY(client.friendBook()->isClose(uid));
+        QCOMPARE(star->property("iconName").toString(), QStringLiteral("star"));
+        client.friendBook()->setClose(uid, false);
+
         auto* note = window->findChild<QQuickItem*>(QStringLiteral("friendNote"));
         QVERIFY(note != nullptr);
         note->forceActiveFocus();
