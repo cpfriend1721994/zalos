@@ -17,6 +17,8 @@
 #include "core/network/zalo_api_client.h"
 #include "core/views/conversation_selection.h"
 #include "core/views/edit_menu_model.h"
+#include "core/views/sidebar_state.h"
+#include "core/platform/language.h"
 #include "core/models/cloud_items_model.h"
 #include "core/platform/input_activity.h"
 #include "core/views/notification_center_views.h"
@@ -1255,6 +1257,37 @@ private slots:
         tile.setEnabled(false);
         QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, QPoint(100, 20));
         QCOMPARE(clicks.count(), 1);
+    }
+
+    void testSidebarTextsFollowFiltersAndLanguage() {
+        using Zalos::Core::Platform::Language;
+        using Zalos::Core::Views::SidebarState;
+        ZaloClient client;
+        const bool wasEnglish = Language::instance().english();
+        const auto restore = qScopeGuard([wasEnglish] { Language::instance().setEnglish(wasEnglish); });
+        Language::instance().setEnglish(true);
+        SidebarState view;
+        auto* model = client.conversationModel();
+        QVERIFY(!view.bannerShown() && !view.typeFiltered() && !view.labelFiltered());
+        QCOMPARE(view.emptyTitle(), QStringLiteral("No conversations yet"));
+        QCOMPARE(view.emptyIcon(), QStringLiteral("chat"));
+        model->setViewMode(QStringLiteral("direct"));
+        QCOMPARE(view.emptyTitle(), QStringLiteral("No direct messages"));
+        model->setSearchFilter(QStringLiteral("fixture nobody"));
+        QCOMPARE(view.emptyTitle(), QStringLiteral("No matching results"));
+        QCOMPARE(view.emptyIcon(), QStringLiteral("search"));
+        QVERIFY(!view.emptyHint().isEmpty());
+        view.setProperty("lookupEligible", true);
+        QVERIFY(view.emptyHint().isEmpty());
+        QSignalSpy filters(&view, &SidebarState::filterChanged);
+        model->setTypeFilter(QStringLiteral("group"));
+        QVERIFY(filters.count() > 0 && view.typeFiltered());
+        QCOMPARE(view.typeTip(), QStringLiteral("Conversation filter: Groups only"));
+        Language::instance().setEnglish(false);
+        QCOMPARE(view.typeTip(), QStringLiteral("Phân loại hội thoại: Chỉ hội thoại nhóm"));
+        client.setLoggedInForTesting(true);
+        QVERIFY(view.bannerShown() && !view.live() && !view.paused());
+        QCOMPARE(view.bannerText(), QStringLiteral("Đang kết nối máy chủ…"));
     }
 
     void testTileRowLaysOutAndAnswersThePointer() {

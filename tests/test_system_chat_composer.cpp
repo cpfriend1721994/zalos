@@ -394,6 +394,7 @@ private slots:
             ZaloClient reopened;
             QVERIFY(reopened.settings()->composerPickerSplit());
         }
+        ZaloClient::s_instance = &client;
         checkOptionPair(QStringLiteral("composerPickerMergedOption"), QStringLiteral("composerPickerSplitOption"));
         QVERIFY(!client.settings()->composerPickerSplit());
         checkOptionPair(QStringLiteral("ownSideRightOption"), QStringLiteral("ownSideLeftOption"));

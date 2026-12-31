@@ -65,6 +65,14 @@ Rectangle {
     ConversationSelection {
         id: convSelection
     }
+    SidebarState {
+        id: view
+        lookupEligible: sidebarSearch.lookupEligible
+    }
+    ConversationListDriver {
+        id: listDriver
+        list: convList
+    }
 
     SidebarSearchController {
         id: sidebarSearch
@@ -246,34 +254,23 @@ Rectangle {
                 hoverOpenDelay: 180
                 iconName: "label"
                 iconSize: 15
-                leading: labelFilterButton.hasCurrent ? labelFilterDot.width + 4 : 0
+                leading: view.labelFiltered ? labelFilterDot.width + 4 : 0
                 anchors.right: typeFilterButton.left
                 anchors.rightMargin: Theme.dp4
-                readonly property LabelView currentLabel: {
-                    ZaloClient.labelRows.revision;
-                    return ZaloClient.labelRows.labelById(ZaloClient.conversationModel.labelFilter);
-                }
-                readonly property bool hasCurrent: currentText !== ""
-                readonly property string currentText: labelFilterButton.currentLabel ? labelFilterButton.currentLabel.text : ""
-                readonly property color currentColor: labelFilterButton.currentLabel ? labelFilterButton.currentLabel.dotColor : "transparent"
-                readonly property bool currentHasColor: labelFilterButton.currentLabel ? labelFilterButton.currentLabel.hasColor : false
                 color: labelFilterButton.hovered || labelFilterButton.menuShown ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                iconColor: labelFilterButton.hasCurrent
-                           ? (labelFilterButton.currentHasColor ? labelFilterButton.currentColor : Theme.zaloBlue)
-                           : (labelFilterButton.hovered ? Theme.zaloBlue : ThemeManager.secondaryTextColor)
-                tooltip: labelFilterButton.hasCurrent
-                     ? (I18n.t("Thẻ: ", "Label: ") + labelFilterButton.currentText)
-                     : I18n.t("Phân loại thẻ", "Filter by label")
+                iconColor: view.labelFiltered ? (view.labelHasColor ? view.labelColor : Theme.zaloBlue)
+                                              : (labelFilterButton.hovered ? Theme.zaloBlue : ThemeManager.secondaryTextColor)
+                tooltip: view.labelTip
 
                 ZIcon {
                     id: labelFilterDot
-                    visible: labelFilterButton.hasCurrent
+                    visible: view.labelFiltered
                     anchors.left: labelFilterButton.left
                     anchors.leftMargin: Theme.dp14 / 2
                     anchors.verticalCenter: labelFilterButton.verticalCenter
                     name: "dot"
                     size: 7
-                    color: labelFilterButton.hasCurrent ? labelFilterButton.currentColor : "transparent"
+                    color: view.labelColor
                 }
             }
 
@@ -285,21 +282,11 @@ Rectangle {
                 iconSize: 17
                 anchors.right: tabBar.right
                 anchors.rightMargin: Theme.dp10
-                readonly property string currentType: ZaloClient.conversationModel.typeFilter
-                readonly property bool hasCurrent: currentType !== "all"
                 color: typeFilterButton.menuShown ? ThemeManager.selectedColor
-                     : (hasCurrent ? Theme.zaloBlueLight
+                     : (view.typeFiltered ? Theme.zaloBlueLight
                      : (typeFilterButton.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor))
-                iconColor: typeFilterButton.hasCurrent || typeFilterButton.hovered ? Theme.zaloBlue : ThemeManager.secondaryTextColor
-                tooltip: typeFilterButton.currentType === "group"
-                     ? I18n.t("Phân loại hội thoại: Chỉ hội thoại nhóm", "Conversation filter: Groups only")
-                     : (typeFilterButton.currentType === "direct"
-                        ? I18n.t("Phân loại hội thoại: Chỉ hội thoại cá nhân", "Conversation filter: Direct chats only")
-                        : (typeFilterButton.currentType === "friend"
-                           ? I18n.t("Phân loại hội thoại: Chỉ hội thoại bạn bè", "Conversation filter: Friends only")
-                           : (typeFilterButton.currentType === "stranger"
-                              ? I18n.t("Phân loại hội thoại: Chỉ hội thoại người lạ", "Conversation filter: Strangers only")
-                              : I18n.t("Phân loại hội thoại", "Filter conversations"))))
+                iconColor: view.typeFiltered || typeFilterButton.hovered ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+                tooltip: view.typeTip
             }
         }
 
@@ -308,12 +295,10 @@ Rectangle {
         Rectangle {
             id: connBanner
             objectName: "connectionBanner"
-            readonly property bool paused: ZaloClient.connectionPaused && ZaloClient.isLoggedIn && !ZaloClient.isOfflineMode
-            readonly property bool live: ZaloClient.isConnected && !connBanner.paused
             Layout.fillWidth: true
-            Layout.preferredHeight: connBanner.visible ? (connBanner.paused ? Theme.dp40 : Theme.dp28) : 0
-            visible: ZaloClient.isOfflineMode || (ZaloClient.isLoggedIn && (!connBanner.live || ZaloClient.isSyncing))
-            color: connBanner.live ? ThemeManager.infoBackgroundColor
+            Layout.preferredHeight: connBanner.visible ? (view.paused ? Theme.dp40 : Theme.dp28) : 0
+            visible: view.bannerShown
+            color: view.live ? ThemeManager.infoBackgroundColor
                                    : ThemeManager.warningBackgroundColor
 
             ZText {
@@ -322,18 +307,14 @@ Rectangle {
                 anchors.right: connBanner.right
                 anchors.verticalCenter: connBanner.verticalCenter
                 anchors.leftMargin: Theme.dp12
-                anchors.rightMargin: connBanner.paused ? resumeButton.width + Theme.dp16 : Theme.dp12
-                horizontalAlignment: connBanner.paused ? Text.AlignLeft : Text.AlignHCenter
-                wrapMode: connBanner.paused ? Text.WordWrap : Text.NoWrap
-                maximumLineCount: connBanner.paused ? 2 : 1
+                anchors.rightMargin: view.paused ? resumeButton.width + Theme.dp16 : Theme.dp12
+                horizontalAlignment: view.paused ? Text.AlignLeft : Text.AlignHCenter
+                wrapMode: view.paused ? Text.WordWrap : Text.NoWrap
+                maximumLineCount: view.paused ? 2 : 1
                 elide: Text.ElideRight
-                text: ZaloClient.isOfflineMode
-                      ? I18n.t("Ngoại tuyến · đang xem tin đã lưu trên máy", "Offline · showing messages saved on this computer")
-                      : connBanner.paused ? I18n.t("Tạm dừng vì Zalo đang mở ở nơi khác", "Paused because Zalo is open elsewhere")
-                      : ZaloClient.isConnected ? I18n.t("Đang đồng bộ tin nhắn…", "Syncing messages…")
-                                               : I18n.t("Đang kết nối máy chủ…", "Connecting to server…")
+                text: view.bannerText
                 font.pixelSize: Theme.fontCaption
-                color: connBanner.live && !ZaloClient.isOfflineMode
+                color: view.live && !ZaloClient.isOfflineMode
                        ? Theme.zaloBlueTonalText
                        : (ThemeManager.isDarkMode ? Theme.goldStar : Theme.textOnWarning)
             }
@@ -341,7 +322,7 @@ Rectangle {
             ZButton {
                 id: resumeButton
                 objectName: "resumeConnectionButton"
-                visible: connBanner.paused
+                visible: view.paused
                 anchors.right: connBanner.right
                 anchors.rightMargin: Theme.dp8
                 anchors.verticalCenter: connBanner.verticalCenter
@@ -452,55 +433,12 @@ Rectangle {
             reuseItems: true
             cacheBuffer: 300
 
-            function ensureSelectedVisible(): void {
-                const row = ZaloClient.conversationModel.rowOfConversation(ZaloClient.currentConversationId);
-                if (row >= 0 && row < convList.count) convList.positionViewAtIndex(row, ListView.Contain);
-            }
-            function syncAnchor(): void {
-                convList.anchorRow = ZaloClient.conversationModel.rowOfConversation(ZaloClient.currentConversationId);
-            }
-            Component.onCompleted: convList.syncAnchor()
-            Connections {
-                target: ZaloClient.conversationModel
-                function onRowsInserted(parent: var, first: int, last: int): void {
-                    convList.syncAnchor();
-                    if (first === 0 && convList.pinnedToTop) beginningTimer.restart();
-                }
-                function onRowsRemoved(): void { convList.syncAnchor(); }
-                function onRowsMoved(parent: var, start: int, end: int, destination: var, row: int): void {
-                    convList.syncAnchor();
-                    if (row === 0 && convList.pinnedToTop) beginningTimer.restart();
-                }
-                function onLayoutChanged(): void { convList.syncAnchor(); }
-                function onModelReset(): void { convList.syncAnchor(); }
-            }
-            function selectRow(row: int): void {
-                if (convList.count <= 0) return;
-                const maxRow = convList.count - 1;
-                const clamped = row < 0 ? 0 : (row > maxRow ? maxRow : row);
-                convList.positionViewAtIndex(clamped, ListView.Contain);
-                ZaloClient.openConversationAtRow(clamped);
-            }
-            Connections {
-                target: ZaloClient
-                function onCurrentConversationChanged(): void { convList.ensureSelectedVisible(); convList.syncAnchor(); }
-            }
+            function selectRow(row: int): void { listDriver.selectRow(row); }
             Keys.onRightPressed: function(event: KeyEvent) {
                 if (ZaloClient.currentConversationId !== "") { root.focusChatRequested(); event.accepted = true; }
             }
-            onVisibleChanged: if (convList.visible) convList.claimIdleFocus()
-            function claimIdleFocus(): void {
-                const current = convList.Window.activeFocusItem;
-                if (current === null || current === convList.Window.contentItem) convList.forceActiveFocus();
-            }
-
-            property bool pinnedToTop: true
-            ZScroll.onScrollEnded: convList.pinnedToTop = convList.atYBeginning
-            Timer {
-                id: beginningTimer
-                interval: 0
-                onTriggered: convList.positionViewAtBeginning()
-            }
+            onVisibleChanged: listDriver.claimIdleFocus()
+            ZScroll.onScrollEnded: listDriver.scrollEnded()
 
             property double now: TextUtils.nowMs()
             readonly property double initialNow: TextUtils.nowMs()
@@ -592,20 +530,9 @@ Rectangle {
                         objectName: "conversationsEmptyState"
                         Layout.fillWidth: true
                         busy: ZaloClient.isSyncing
-                        iconName: ZaloClient.conversationModel.searchQuery !== "" ? "search" : "chat"
-                        title: ZaloClient.isSyncing ? I18n.t("Đang tải danh sách trò chuyện…", "Loading conversations…")
-                               : ZaloClient.conversationModel.searchQuery !== "" ? I18n.t("Không tìm thấy kết quả phù hợp", "No matching results")
-                               : ZaloClient.conversationModel.viewMode === "archived" ? I18n.t("Không có hội thoại trong mục khác", "No conversations in other")
-                               : ZaloClient.conversationModel.viewMode === "direct" ? I18n.t("Không có tin nhắn trực tiếp", "No direct messages")
-                               : ZaloClient.conversationModel.activeCategory === "unread" ? I18n.t("Không có tin nhắn chưa đọc", "No unread messages")
-                               : I18n.t("Chưa có cuộc trò chuyện nào", "No conversations yet")
-                        subtitle: ZaloClient.isSyncing ? ""
-                                  : (ZaloClient.conversationModel.searchQuery !== ""
-                                     ? (root.lookupEligible
-                                        ? ""
-                                        : I18n.t("Nhập số điện thoại hoặc @username để tìm người mới trên Zalo.",
-                                                 "Enter a phone number or @username to find new people on Zalo."))
-                                     : I18n.t("Bấm biểu tượng thêm bạn ở trên để bắt đầu trò chuyện", "Use the add-friend button above to start chatting"))
+                        iconName: view.emptyIcon
+                        title: view.emptyTitle
+                        subtitle: view.emptyHint
                     }
 
                     ZButton {
