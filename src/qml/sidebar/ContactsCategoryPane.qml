@@ -3,93 +3,26 @@ import QtQuick
 import QtQuick.Layouts
 import Zalos
 
-Item {
+Loader {
     id: pane
 
     required property bool compact
-    required property string activeCategory
+    required property ContactPages pages
 
-    implicitWidth: pane.compact ? (compactLoader.item ? (compactLoader.item as Item).implicitWidth : 0) : Theme.dp(260)
-    implicitHeight: pane.compact ? (compactLoader.item ? (compactLoader.item as Item).implicitHeight : 0) : (railLoader.item ? (railLoader.item as Item).implicitHeight : 0)
+    sourceComponent: pane.compact ? chips : rail
 
-    component CategoryItem: ZTile {
-        id: cat
-        objectName: "contactCategory_" + cat.key
-        property string key: ""
-        property string icon: ""
-        property string label: ""
-        property int count: 0
-        property bool highlightBadge: false
-        selected: pane.activeCategory === cat.key
-
-        Layout.fillWidth: true
-        Layout.preferredHeight: Math.max(Theme.dp48, categoryRow.implicitHeight + Theme.dp12)
-        onClicked: {
-            ZaloClient.contactModel.setCategoryFilter(cat.selected ? "friends" : cat.key);
-            if (cat.key === "invites") {
-                ZaloClient.friendRequests.markSeen();
-                ZaloClient.friendRequests.refresh();
-            }
-        }
-
-        RowLayout {
-            id: categoryRow
-            anchors.left: cat.left
-            anchors.right: cat.right
-            anchors.verticalCenter: cat.verticalCenter
-            anchors.leftMargin: Theme.dp20
-            anchors.rightMargin: Theme.dp20
-            spacing: Theme.dp12
-
-            ZIcon {
-                name: cat.icon
-                size: 20
-                color: cat.selected ? Theme.zaloBlue : ThemeManager.secondaryTextColor
-            }
-            ZText {
-                Layout.fillWidth: true
-                text: cat.label
-                wrapMode: Text.WordWrap
-                font.pixelSize: Theme.fontBodyLarge
-                font.weight: cat.selected ? Font.DemiBold : Font.Normal
-                color: cat.selected ? Theme.zaloBlue : ThemeManager.textColor
-            }
-            ZHint {
-                objectName: "catCountText_" + cat.key
-                text: cat.count
-                visible: cat.count > 0 && !cat.highlightBadge
-            }
-            ZBadge {
-                objectName: "catBadge_" + cat.key
-                count: cat.count
-                visible: cat.count > 0 && cat.highlightBadge
-                size: 20
-                fontPixelSize: Theme.fontSmall
-                fontWeight: Font.Bold
-            }
-        }
-
-    }
-
-    Loader {
-        id: railLoader
-        active: !pane.compact
-        visible: active
-        anchors.fill: parent
-        sourceComponent: Rectangle {
+    Component {
+        id: rail
+        Rectangle {
             id: railBg
+            implicitWidth: Theme.dp(260)
             color: ThemeManager.surfaceColor
 
-            ColumnLayout {
-                id: railColumn
-                anchors.fill: parent
-                spacing: 0
-
             RowLayout {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Theme.dp56
-                Layout.leftMargin: Theme.dp16
-                Layout.rightMargin: Theme.dp12
+                id: searchRow
+                x: Theme.dp16
+                width: railBg.width - Theme.dp28
+                height: Theme.dp56
                 spacing: Theme.dp4
 
                 PanelSearchField {
@@ -113,126 +46,101 @@ Item {
                 }
             }
 
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 0
+            Column {
+                y: searchRow.height
+                width: railBg.width
 
-                CategoryItem {
-                    key: "friends"
-                    icon: "user"
-                    label: I18n.t("Bạn bè", "Friends")
-                    count: ZaloClient.contactModel.friendCount
-                }
-                CategoryItem {
-                    key: "groups"
-                    icon: "group"
-                    label: I18n.t("Nhóm và cộng đồng", "Groups and communities")
-                    count: ZaloClient.contactModel.groupCount
-                }
-                CategoryItem {
-                    key: "oa"
-                    icon: "briefcase"
-                    label: I18n.t("Tài khoản OA", "Official accounts")
-                    count: ZaloClient.contactModel.oaCount
-                }
-                CategoryItem {
-                    key: "strangers"
-                    icon: "person_search"
-                    label: I18n.t("Người lạ", "Strangers")
-                    count: ZaloClient.contactModel.strangerCount
-                }
-                CategoryItem {
-                    key: "deleted"
-                    icon: "trash"
-                    label: I18n.t("Tài khoản đã xóa", "Deleted accounts")
-                    count: ZaloClient.contactModel.deletedCount
-                }
-                CategoryItem {
-                    key: "invites"
-                    icon: "user_check"
-                    label: I18n.t("Lời mời kết bạn", "Friend requests")
-                    count: ZaloClient.contactModel.inviteCount
-                    highlightBadge: ZaloClient.friendRequests.unreadCount > 0
-                }
-            }
+                Repeater {
+                    model: pane.pages
+                    ZTile {
+                        id: cat
+                        required property string key
+                        required property string glyph
+                        required property string label
+                        required property int people
+                        required property bool alert
+                        required property bool current
+                        objectName: "contactCategory_" + cat.key
+                        width: railBg.width
+                        height: Theme.dp48
+                        leftAligned: true
+                        leftInset: Theme.dp20
+                        rightInset: Theme.dp(56)
+                        itemSpacing: Theme.dp12
+                        iconName: cat.glyph
+                        iconSize: 20
+                        iconColor: cat.current ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+                        text: cat.label
+                        fontPx: Theme.fontBodyLarge
+                        boldWhenSelected: true
+                        selected: cat.current
+                        selectedTextColor: Theme.zaloBlue
+                        onClicked: pane.pages.open(cat.key)
 
-                Item { Layout.fillHeight: true }
-            }
-        }
-    }
-
-    Loader {
-        id: compactLoader
-        active: pane.compact
-        visible: active
-        width: pane.width
-        sourceComponent: Flow {
-            id: chipsFlow
-            width: pane.width
-            spacing: Theme.dp4
-
-        ListModel {
-            id: categoryChipModel
-            ListElement { key: "friends"; vi: "Bạn bè"; en: "Friends" }
-            ListElement { key: "groups"; vi: "Nhóm"; en: "Groups" }
-            ListElement { key: "oa"; vi: "OA"; en: "OA" }
-            ListElement { key: "strangers"; vi: "Người lạ"; en: "Strangers" }
-            ListElement { key: "deleted"; vi: "Đã xóa"; en: "Deleted" }
-            ListElement { key: "invites"; vi: "Lời mời"; en: "Requests" }
-        }
-
-        Repeater {
-            model: categoryChipModel
-            Rectangle {
-                id: chipItem
-                objectName: "contactCategoryChip_" + chipItem.key
-                required property string key
-                required property string vi
-                required property string en
-                readonly property bool selected: pane.activeCategory === chipItem.key
-                readonly property bool showBadge: chipItem.key === "invites" && ZaloClient.friendRequests.unreadCount > 0
-                width: chipRow.implicitWidth + Theme.dp20
-                height: Math.max(Theme.dp28, chipRow.implicitHeight + Theme.dp10)
-                radius: height / 2
-                color: chipItem.selected ? Theme.zaloBlue : ThemeManager.hoverColor
-
-                Row {
-                    id: chipRow
-                    anchors.centerIn: parent
-                    spacing: Theme.dp6
-
-                    ZText {
-                        id: chipText
-                        anchors.verticalCenter: chipRow.verticalCenter
-                        text: chipItem.key === "invites" && !chipItem.showBadge && ZaloClient.contactModel.inviteCount > 0
-                              ? I18n.t(chipItem.vi, chipItem.en) + " (" + ZaloClient.contactModel.inviteCount + ")"
-                              : I18n.t(chipItem.vi, chipItem.en)
-                        font.pixelSize: Theme.fontSmall
-                        color: chipItem.selected ? "#FFFFFF" : ThemeManager.textColor
-                    }
-
-                    ZBadge {
-                        count: ZaloClient.contactModel.inviteCount
-                        visible: chipItem.showBadge
-                        anchors.verticalCenter: chipRow.verticalCenter
-                        sidePadding: 4
-                        fontWeight: Font.Bold
-                    }
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        ZaloClient.contactModel.setCategoryFilter(chipItem.key);
-                        if (chipItem.key === "invites") {
-                            ZaloClient.friendRequests.markSeen();
-                            ZaloClient.friendRequests.refresh();
+                        ZHint {
+                            objectName: "catCountText_" + cat.key
+                            anchors.right: cat.right
+                            anchors.rightMargin: Theme.dp20
+                            anchors.verticalCenter: cat.verticalCenter
+                            text: cat.people
+                            visible: cat.people > 0 && !cat.alert
+                        }
+                        ZBadge {
+                            objectName: "catBadge_" + cat.key
+                            anchors.right: cat.right
+                            anchors.rightMargin: Theme.dp20
+                            anchors.verticalCenter: cat.verticalCenter
+                            count: cat.people
+                            visible: cat.people > 0 && cat.alert
+                            size: 20
+                            fontPixelSize: Theme.fontSmall
+                            fontWeight: Font.Bold
                         }
                     }
                 }
             }
         }
     }
+
+    Component {
+        id: chips
+        Flow {
+            spacing: Theme.dp4
+
+            Repeater {
+                model: pane.pages
+                ZTile {
+                    id: chipItem
+                    required property string key
+                    required property string chip
+                    required property int people
+                    required property bool alert
+                    required property bool current
+                    objectName: "contactCategoryChip_" + chipItem.key
+                    height: Theme.dp28
+                    radius: chipItem.height / 2
+                    leftInset: Theme.dp10
+                    rightInset: Theme.dp10 + (chipItem.alert ? chipBadge.width + Theme.dp6 : 0)
+                    text: chipItem.chip
+                    fontPx: Theme.fontSmall
+                    color: ThemeManager.hoverColor
+                    selected: chipItem.current
+                    selectedColor: Theme.zaloBlue
+                    selectedTextColor: "#FFFFFF"
+                    onClicked: pane.pages.open(chipItem.key)
+
+                    ZBadge {
+                        id: chipBadge
+                        anchors.right: chipItem.right
+                        anchors.rightMargin: Theme.dp10
+                        anchors.verticalCenter: chipItem.verticalCenter
+                        count: chipItem.people
+                        visible: chipItem.alert
+                        sidePadding: 4
+                        fontWeight: Font.Bold
+                    }
+                }
+            }
+        }
     }
 }

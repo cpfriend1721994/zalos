@@ -160,6 +160,14 @@ inline void findVisual(QQuickItem* node, const QString& name, QList<QQuickItem*>
     for (QQuickItem* child : node->childItems()) findVisual(child, name, out);
 }
 
+inline QQuickItem* itemNamed(QQuickItem* node, const QString& name) {
+    if (!node || node->objectName() == name) return node;
+    for (QQuickItem* child : node->childItems()) {
+        if (auto* found = itemNamed(child, name)) return found;
+    }
+    return nullptr;
+}
+
 inline qint64 statusKb(const char* key) {
     QFile f(QStringLiteral("/proc/self/status"));
     if (!f.open(QIODevice::ReadOnly)) return 0;

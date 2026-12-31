@@ -12,6 +12,7 @@ Rectangle {
     readonly property real listWidth: Math.max(Theme.dp(260), Math.min(Theme.sidebarWidth, Math.round((Window.window ? Window.window.width : 1000) * 0.34)))
     readonly property bool showSections: root.activeCategory !== "invites" && root.activeCategory !== "deleted"
     property string invitesTab: "received"
+    ContactPages { id: pages }
     function openAddToGroups(uid: string, name: string): void {
         (addToGroupsLazy.ensure() as AddToGroupsPopup).openFor(uid, name);
     }
@@ -68,7 +69,7 @@ Rectangle {
             Layout.fillHeight: true
             sourceComponent: ContactsCategoryPane {
                 compact: false
-                activeCategory: root.activeCategory
+                pages: pages
             }
         }
 
@@ -97,19 +98,15 @@ Rectangle {
                         spacing: 10
 
                         ZIcon {
-                            name: root.activeCategory === "groups" ? "group"
-                                  : root.activeCategory === "invites" ? "user_check" : "user"
+                            visible: !root.compact
+                            name: pages.glyph
                             size: 22
                             color: ThemeManager.textColor
                         }
                         ZTitle {
+                            visible: !root.compact
                             Layout.fillWidth: true
-                            text: root.activeCategory === "groups" ? I18n.t("Danh sách nhóm và cộng đồng", "Joined groups and communities")
-                                  : root.activeCategory === "oa" ? I18n.t("Danh sách tài khoản OA", "Official accounts list")
-                                  : root.activeCategory === "strangers" ? I18n.t("Danh sách Người lạ", "Strangers list")
-                                  : root.activeCategory === "deleted" ? I18n.t("Danh sách tài khoản đã xóa", "Deleted accounts list")
-                                  : root.activeCategory === "invites" ? I18n.t("Lời mời kết bạn", "Friend requests")
-                                  : I18n.t("Danh sách bạn bè", "Friends list")
+                            text: pages.title
                             wrapMode: Text.WordWrap
                             Layout.minimumWidth: Theme.dp(72)
                         }
@@ -120,7 +117,7 @@ Rectangle {
                             Layout.fillWidth: true
                             sourceComponent: ContactsCategoryPane {
                                 compact: true
-                                activeCategory: root.activeCategory
+                                pages: pages
                             }
                         }
                     }
@@ -194,7 +191,7 @@ Rectangle {
                 Rectangle {
                     id: pendingInvitesBanner
                     objectName: "pendingInvitesBanner"
-                    visible: root.activeCategory === "friends" && ZaloClient.friendRequests.unreadCount > 0
+                    visible: (pages.showsToday || root.activeCategory === "friends") && ZaloClient.friendRequests.unreadCount > 0
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.dp20
                     Layout.rightMargin: Theme.dp20
@@ -246,8 +243,15 @@ Rectangle {
 
                     Loader {
                         anchors.fill: parent
-                        active: ZaloClient.isSyncing && contactsList.count === 0 && !root.showingSentRequests
+                        active: ZaloClient.isSyncing && ZaloClient.contactModel.count === 0 && !root.showingSentRequests
                         sourceComponent: ZSkeletonRows { objectName: "contactsSkeleton" }
+                    }
+
+                    Loader {
+                        anchors.fill: parent
+                        active: pages.showsToday
+                        visible: active
+                        source: active ? Qt.resolvedUrl("FriendsTodayPane.qml") : ""
                     }
 
                     ListView {
@@ -292,7 +296,7 @@ Rectangle {
                     ZKeyList {
                         id: contactsList
                         objectName: "contactsList"
-                        visible: root.showingContacts
+                        visible: root.showingContacts && !pages.showsToday
                         anchors.fill: parent
                         clip: true
                         model: contactsList.visible ? ZaloClient.contactModel : null
@@ -342,6 +346,7 @@ Rectangle {
                             required isOnline
                             required property string category
                             required property string subtitle
+                            required property bool isClose
                             readonly property bool isInvite: contactRow.category === "invites"
                             readonly property bool canShareCard: !contactRow.isGroup && !contactRow.isInvite
                                                                  && contactRow.category !== "deleted" && contactRow.id !== ZaloClient.myCloudId
@@ -432,6 +437,16 @@ Rectangle {
                                         tooltip: I18n.t("Xem hồ sơ", "View profile")
                                         iconSize: 16
                                         onClicked: ZaloClient.viewProfile(contactRow.id)
+                                    }
+
+                                    ZIconButton {
+                                        objectName: "contactToggleClose"
+                                        visible: !root.compact && contactRow.category === "friends"
+                                        iconName: contactRow.isClose ? "star" : "star_outline"
+                                        tooltip: contactRow.isClose ? I18n.t("Bỏ khỏi bạn thân", "Remove from close friends")
+                                                                    : I18n.t("Thêm vào bạn thân", "Add to close friends")
+                                        iconSize: 16
+                                        onClicked: pages.toggleClose(contactRow.id)
                                     }
 
                                     ZIconButton {
@@ -576,16 +591,10 @@ Rectangle {
                         objectName: "contactsEmptyState"
                         anchors.centerIn: parent
                         width: Math.min(contactsArea.width - 48, 360)
-                        visible: root.showingContacts && contactsList.count === 0 && !ZaloClient.isSyncing
-                        iconName: ZaloClient.contactModel.searchQuery !== "" ? "search"
-                                  : root.activeCategory === "groups" ? "group_add"
-                                  : root.activeCategory === "invites" ? "user_add"
-                                  : "contacts"
-                        title: ZaloClient.isSyncing ? I18n.t("Đang tải danh bạ…", "Loading contacts…")
-                            : ZaloClient.contactModel.searchQuery !== "" ? I18n.t("Không tìm thấy kết quả phù hợp", "No matching results")
-                            : root.activeCategory === "groups" ? I18n.t("Bạn chưa tham gia nhóm nào", "You haven't joined any groups")
-                            : root.activeCategory === "invites" ? I18n.t("Không có lời mời kết bạn nào", "No friend requests")
-                            : I18n.t("Danh bạ chưa có bạn bè", "No friends yet")
+                        visible: root.showingContacts && !pages.showsToday && contactsList.count === 0 && !ZaloClient.isSyncing
+                        iconName: pages.emptyGlyph
+                        title: pages.emptyTitle
+                        subtitle: pages.emptyHint
                         actionText: !ZaloClient.isSyncing && ZaloClient.isLoggedIn && root.activeCategory !== "invites" ? I18n.t("Tải lại", "Reload") : ""
                         onActionTriggered: {
                             ZaloClient.refreshContacts();

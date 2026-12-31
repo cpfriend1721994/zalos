@@ -45,7 +45,11 @@
 #include "test_settle.h"
 #include "media/media_utils.h"
 #include "paint/avatar_item.h"
+#include "paint/people_board_item.h"
 #include "paint/poll_option_item.h"
+#include "core/network/friend_book.h"
+#include "views/contact_pages.h"
+#include "views/friend_card.h"
 #include "paint/tile_item.h"
 #include "core/network/business_tools.h"
 #include "views/business_views.h"
@@ -3593,8 +3597,8 @@ Item {
         auto* contactsList = viewItem->findChild<QQuickItem*>(QStringLiteral("contactsList"));
         QVERIFY(contactsList != nullptr);
         QCOMPARE(contactsList->property("section").value<QObject*>()->property("property").toString(), QStringLiteral("name"));
-        auto* catBadge = viewItem->findChild<QQuickItem*>(QStringLiteral("catBadge_invites"));
-        auto* catCount = viewItem->findChild<QQuickItem*>(QStringLiteral("catCountText_invites"));
+        auto* catBadge = itemNamed(viewItem, QStringLiteral("catBadge_invites"));
+        auto* catCount = itemNamed(viewItem, QStringLiteral("catCountText_invites"));
         QVERIFY(catBadge != nullptr && catCount != nullptr);
         QVERIFY(!catBadge->isVisible());
         QVERIFY(catCount->isVisible());
@@ -5038,6 +5042,191 @@ Item {
         QVERIFY(sender.sendTo(QStringLiteral("u-three"), QStringLiteral("Fixture Three")));
         QVERIFY(sender.sentIds()->contains(QStringLiteral("u-three")));
         QVERIFY(!sender.sendTo(QStringLiteral("u-three"), QStringLiteral("Fixture Three")));
+    }
+
+    static void seedFriendsForToday(ZaloClient& client) {
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        const QStringList names{QStringLiteral("An Fixture"), QStringLiteral("Binh Fixture"), QStringLiteral("Chi Fixture"),
+                                QStringLiteral("Dung Fixture"), QStringLiteral("Em Fixture")};
+        QSet<QString> friends;
+        QHash<QString, Zalos::Core::Offline::ChatActivity> activity;
+        QJsonObject profiles;
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        constexpr qint64 kDay = 86400000;
+        const QDate today = QDate::currentDate();
+        for (int i = 0; i < names.size(); ++i) {
+            const QString uid = QStringLiteral("u-today-%1").arg(i);
+            friends.insert(uid);
+            client.setUserForTesting(uid, names.at(i), QString());
+        }
+        client.setFriendsForTesting(friends);
+        client.friendBook()->load();
+        for (const QString& uid : std::as_const(friends)) client.friendBook()->setClose(uid, false);
+        profiles.insert(QStringLiteral("u-today-0"), QJsonObject{{"sdob", QDate(1990, today.month(), qMin(today.day(), 28)).addDays(today.day() - qMin(today.day(), 28)).toString("dd/MM/yyyy")}});
+        profiles.insert(QStringLiteral("u-today-1"), QJsonObject{{"sdob", today.addDays(1).toString("dd/MM")}});
+        profiles.insert(QStringLiteral("u-today-2"), QJsonObject{{"sdob", today.addDays(40).toString("dd/MM/yyyy")}});
+        profiles.insert(QStringLiteral("u-stranger"), QJsonObject{{"sdob", today.toString("dd/MM")}});
+        client.friendBook()->learnBirthdays(profiles);
+        activity.insert(QStringLiteral("u-today-3"), {400, now - 500 * kDay, now - 130 * kDay});
+        activity.insert(QStringLiteral("u-today-4"), {300, now - 90 * kDay, now - 2 * kDay});
+        activity.insert(QStringLiteral("u-today-2"), {5, now - 400 * kDay, now - 300 * kDay});
+        client.friendBook()->setActivityForTesting(activity);
+        client.presence()->setOnlineIds({QStringLiteral("u-today-2"), QStringLiteral("u-stranger")});
+        client.rebuildContactsForTesting();
+    }
+
+    static QStringList boardPeople(const Zalos::Core::Platform::PeopleBoard& board, const QString& key) {
+        QStringList ids;
+        for (const auto& section : board.sections) {
+            if (section.key != key) continue;
+            for (const auto& person : section.people) ids << person.uid;
+        }
+        return ids;
+    }
+
+    void testBirthdayTextAndNextDate() {
+        using Zalos::Core::Network::FriendBook;
+        const auto full = FriendBook::parseBirthday(QStringLiteral("05/03/1991"));
+        QVERIFY(full.has_value());
+        QCOMPARE(full->onOrAfter(QDate(2026, 3, 5)), QDate(2026, 3, 5));
+        QCOMPARE(full->onOrAfter(QDate(2026, 3, 6)), QDate(2027, 3, 5));
+        QCOMPARE(full->ageOn(QDate(2026, 3, 5)), 35);
+        const auto dayOnly = FriendBook::parseBirthday(QStringLiteral("1/12"));
+        QVERIFY(dayOnly.has_value());
+        QCOMPARE(dayOnly->ageOn(QDate(2026, 12, 1)), 0);
+        const auto leap = FriendBook::parseBirthday(QStringLiteral("29/02/2000"));
+        QVERIFY(leap.has_value());
+        QCOMPARE(leap->onOrAfter(QDate(2027, 1, 1)), QDate(2027, 2, 28));
+        QCOMPARE(leap->onOrAfter(QDate(2028, 1, 1)), QDate(2028, 2, 29));
+        for (const char* wrong : {"", "31/02/1990", "00/01/1990", "12/13/1990", "soon"})
+            QVERIFY2(!FriendBook::parseBirthday(QString::fromLatin1(wrong)).has_value(), wrong);
+    }
+
+    void testFriendBookBelongsToOneAccount() {
+        using Zalos::Core::Offline::FriendRecord;
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("friends.db"));
+        ZaloOfflineStore store(path);
+        store.bindOwner(QStringLiteral("u-a"));
+        QVERIFY(store.saveFriendRecord(QStringLiteral("u-a"), QStringLiteral("u-1"), {.close = true}));
+        QVERIFY(store.saveFriendRecord(QStringLiteral("u-b"), QStringLiteral("u-2"), {.close = true}));
+        QVERIFY(!store.saveFriendRecord(QString(), QStringLiteral("u-1"), {.close = true}));
+        const QString snapshot = dir.filePath(QStringLiteral("copy.db"));
+        QVERIFY(ZaloOfflineStore::snapshotAt(path, snapshot, QStringLiteral("u-a")));
+        store.clearCache();
+        QVERIFY(store.loadFriendBook(QStringLiteral("u-a")).value(QStringLiteral("u-1")).close);
+        QVERIFY(store.loadFriendBook(QStringLiteral("u-b")).contains(QStringLiteral("u-2")));
+        QVERIFY(store.saveFriendRecord(QStringLiteral("u-a"), QStringLiteral("u-1"), FriendRecord{}));
+        QVERIFY(store.loadFriendBook(QStringLiteral("u-a")).isEmpty());
+
+        ZaloOfflineStore other(dir.filePath(QStringLiteral("other.db")));
+        QVERIFY(other.mergeFromSnapshot(snapshot).ok);
+        QVERIFY(other.loadFriendBook(QStringLiteral("u-a")).value(QStringLiteral("u-1")).close);
+        QVERIFY(other.loadFriendBook(QStringLiteral("u-b")).isEmpty());
+    }
+
+    void testChatActivityCountsEachConversation() {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("activity.db"));
+        ZaloOfflineStore store(path);
+        for (int i = 0; i < 3; ++i) {
+            Zalos::Core::Models::MessageItem item;
+            item.id = QString::number(1000 + i);
+            item.text = QStringLiteral("fixture");
+            item.ts = 1700000000000LL + i * 1000;
+            QVERIFY(store.saveMessage(QStringLiteral("u-1"), item));
+        }
+        const auto activity = ZaloOfflineStore::chatActivityAt(path);
+        QCOMPARE(activity.value(QStringLiteral("u-1")).messages, 3);
+        QCOMPARE(activity.value(QStringLiteral("u-1")).firstTs, 1700000000000LL);
+        QCOMPARE(activity.value(QStringLiteral("u-1")).lastTs, 1700000002000LL);
+        QVERIFY(!activity.contains(QStringLiteral("u-2")));
+    }
+
+    void testTodayBoardPicksTheRightPeople() {
+        ZaloClient client;
+        seedFriendsForToday(client);
+        Zalos::Core::Views::FriendsToday today;
+        QVERIFY(!today.quiet());
+        QCOMPARE(boardPeople(today.board(), QStringLiteral("birthday")), (QStringList{QStringLiteral("u-today-0"), QStringLiteral("u-today-1")}));
+        QVERIFY(today.board().sections.first().people.first().accent);
+        QVERIFY(!today.board().sections.first().people.last().accent);
+        QCOMPARE(boardPeople(today.board(), QStringLiteral("online")), QStringList{QStringLiteral("u-today-2")});
+        QCOMPARE(boardPeople(today.board(), QStringLiteral("quiet")), QStringList{QStringLiteral("u-today-3")});
+        QCOMPARE(boardPeople(today.board(), QStringLiteral("suggested")), QStringList{QStringLiteral("u-today-4")});
+        QVERIFY(boardPeople(today.board(), QStringLiteral("close")).isEmpty());
+
+        today.open(QStringLiteral("suggested"), QStringLiteral("u-today-4"));
+        QCOMPARE(boardPeople(today.board(), QStringLiteral("close")), QStringList{QStringLiteral("u-today-4")});
+        QCOMPARE(client.contactModel()->closeCount(), 1);
+        QVERIFY(boardPeople(today.board(), QStringLiteral("suggested")).isEmpty());
+        QVERIFY(client.currentConversationId().isEmpty());
+
+        today.dismiss(QStringLiteral("u-today-3"));
+        QVERIFY(boardPeople(today.board(), QStringLiteral("quiet")).isEmpty());
+
+        client.setHiddenThreadsForTesting({QStringLiteral("u-today-3")});
+        client.friendBook()->setActivityForTesting({{QStringLiteral("u-today-3"),
+            {400, 0, QDateTime::currentMSecsSinceEpoch() - 100 * qint64(86400000)}}});
+        QVERIFY(boardPeople(today.board(), QStringLiteral("quiet")).isEmpty());
+
+        Zalos::Core::Views::FriendCard card;
+        card.setUid(QStringLiteral("u-today-4"));
+        QVERIFY(card.known() && card.close());
+        card.toggleClose();
+        QVERIFY(!card.close());
+        card.setUid(QStringLiteral("u-stranger"));
+        card.toggleClose();
+        QVERIFY(!card.known() && !card.close());
+    }
+
+    void testTodayPageShowsPeopleAndWritesAWish() {
+        ZaloClient client;
+        seedFriendsForToday(client);
+        QQmlApplicationEngine engine;
+        auto* window = openMainWindow(engine, QSize(1040, 680));
+        QVERIFY(window != nullptr);
+        client.setCurrentNavigationTab(QStringLiteral("contacts"));
+        client.contactModel()->setCategoryFilter(QStringLiteral("today"));
+        TestSupport::waitForUiSettled(window, 600);
+        auto* board = window->findChild<Zalos::Core::Paint::PeopleBoardItem*>(QStringLiteral("friendsTodayBoard"));
+        QVERIFY(board != nullptr && board->height() > 0);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_contacts_today.png"));
+
+        const auto birthdays = board->cellsForTesting(QStringLiteral("birthday"));
+        QCOMPARE(birthdays.size(), 2);
+        birthdays.first()->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Right);
+        QVERIFY(birthdays.last()->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Down);
+        QVERIFY(board->cellsForTesting(QStringLiteral("online")).first()->hasActiveFocus());
+
+        const auto quiet = board->cellsForTesting(QStringLiteral("quiet"));
+        QCOMPARE(quiet.size(), 1);
+        const QPoint corner = quiet.first()->mapToScene(QPointF(quiet.first()->width() - 10, 10)).toPoint();
+        QTest::mouseMove(window, corner);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, corner);
+        QTRY_VERIFY(board->cellsForTesting(QStringLiteral("quiet")).isEmpty());
+
+        client.contactModel()->setSearchFilter(QStringLiteral("chi"));
+        QTRY_VERIFY(window->findChild<QQuickItem*>(QStringLiteral("friendsTodayBoard")) == nullptr);
+        QCOMPARE(client.contactModel()->count(), 1);
+        client.contactModel()->setSearchFilter(QString());
+        TestSupport::waitForUiSettled(window, 300);
+        board = window->findChild<Zalos::Core::Paint::PeopleBoardItem*>(QStringLiteral("friendsTodayBoard"));
+        QVERIFY(board != nullptr);
+
+        client.setDraft(QStringLiteral("u-today-0"), QString());
+        auto* someone = board->cellsForTesting(QStringLiteral("birthday")).first();
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, someone->mapToScene(QPointF(30, 40)).toPoint());
+        QTRY_COMPARE(client.currentConversationId(), QStringLiteral("u-today-0"));
+        QCOMPARE(client.currentNavigationTab(), QStringLiteral("messages"));
+        QVERIFY(client.draftFor(QStringLiteral("u-today-0")).contains(QStringLiteral("🎂")));
+        TestSupport::waitForUiSettled(window, 300);
+        auto* input = window->findChild<QQuickItem*>(QStringLiteral("msgInput"));
+        if (input) QVERIFY(input->property("text").toString().contains(QStringLiteral("🎂")));
+        client.setDraft(QStringLiteral("u-today-0"), QString());
     }
 };
 

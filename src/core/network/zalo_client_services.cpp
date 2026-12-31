@@ -12,6 +12,7 @@
 #include "composer_suggestions.h"
 #include "conversation_actions.h"
 #include "file_transfers.h"
+#include "friend_book.h"
 #include "friend_requests.h"
 #include "gif_library.h"
 #include "group_admin.h"
@@ -868,6 +869,7 @@ void ZaloClient::wireLinks() {
 void ZaloClient::wireSocialServices() {
     m_serverSettings = registerService(new ServerSettings(baseHooks(), m_conversationModel, this));
     wirePresence();
+    wireFriendBook();
     wireGroupAdmin();
     wireQuickMessages();
     m_social = new Views::SocialViews(this);
@@ -1019,6 +1021,15 @@ void ZaloClient::wirePresence() {
     ZaloSession* session = m_apiClient->session();
     connect(session, &ZaloSession::typingReceived, m_presence, &Presence::handleTyping);
     connect(session, &ZaloSession::presenceReceived, m_presence, &Presence::handlePush);
+}
+
+void ZaloClient::wireFriendBook() {
+    FriendBook::Hooks hooks{baseHooks()};
+    hooks.store = [this]() { return m_offlineStore; };
+    hooks.account = [this]() { return m_myUid; };
+    hooks.friends = [this]() -> const QSet<QString>& { return m_friendIds; };
+    m_friendBook = registerService(new FriendBook(std::move(hooks), this));
+    connect(m_friendBook, &FriendBook::closeChanged, this, &ZaloClient::rebuildContacts);
 }
 
 void ZaloClient::wireBusinessTools() {

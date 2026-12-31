@@ -25,6 +25,7 @@
 #include "bank_accounts.h"
 #include "bank_cards.h"
 #include "conversation_actions.h"
+#include "friend_book.h"
 #include "presence.h"
 #include "reaction_board.h"
 #include "bank_catalog.h"
@@ -55,6 +56,7 @@ bool ZaloClient::loadOfflineCache() {
     if (m_mediaArchive) m_mediaArchive->bindAccount(m_cachedUid);
     if (m_dataTransfer) m_dataTransfer->refreshEstimateAsync();
     loadDrafts();
+    m_friendBook->load();
     hydrateProfilesFromStore();
     const bool hasConversations = hydrateConversations();
     migrateCachedParses();

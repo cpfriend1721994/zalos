@@ -580,6 +580,8 @@ set(ZALOS_APP_SOURCES
     src/core/network/server_settings.cpp
     src/core/network/friend_requests.h
     src/core/network/friend_requests.cpp
+    src/core/network/friend_book.h
+    src/core/network/friend_book.cpp
     src/core/network/poll_board.h
     src/core/network/poll_board.cpp
     src/core/network/people_finder.h
@@ -625,6 +627,7 @@ set(ZALOS_APP_SOURCES
     src/core/offline/offline_store.h
     src/core/offline/offline_store.cpp
     src/core/offline/offline_store_merge.cpp
+    src/core/offline/offline_store_friends.cpp
     src/core/offline/offline_store_messages.cpp
     src/core/offline/offline_store_raw.cpp
     src/core/offline/offline_store_reactions.cpp
@@ -788,6 +791,8 @@ set(ZALOS_APP_SOURCES
     src/core/paint/text_pair_item.cpp
     src/core/paint/tile_item.h
     src/core/paint/tile_item.cpp
+    src/core/paint/people_board_item.h
+    src/core/paint/people_board_item.cpp
     src/core/paint/tile_row_item.h
     src/core/paint/tile_row_item.cpp
     src/core/paint/layer_tab_item.h
@@ -801,6 +806,7 @@ set(ZALOS_APP_SOURCES
     src/core/paint/settings_row_item.h
     src/core/paint/settings_row_item.cpp
     src/core/platform/menu_entry.h
+    src/core/platform/people_board.h
     src/core/paint/menu_row_item.h
     src/core/paint/menu_row_item.cpp
     src/core/paint/message_footer_item.h
@@ -819,6 +825,10 @@ set(ZALOS_APP_SOURCES
     src/core/views/app_shell.cpp
     src/core/views/sidebar_state.h
     src/core/views/sidebar_state.cpp
+    src/core/views/contact_pages.h
+    src/core/views/contact_pages.cpp
+    src/core/views/friend_card.h
+    src/core/views/friend_card.cpp
     src/core/views/annotation_canvas_item.h
     src/core/views/annotation_canvas_item.cpp
     src/core/views/chat_area_state.h
@@ -1025,6 +1035,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/EmojiPickerPopup.qml
         src/qml/sidebar/ContactsView.qml
         src/qml/sidebar/ContactsCategoryPane.qml
+        src/qml/sidebar/FriendsTodayPane.qml
         src/qml/common/BankLogo.qml
         src/qml/common/BankLogoImage.qml
         src/qml/common/ZQrCode.qml

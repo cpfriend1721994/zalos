@@ -69,8 +69,13 @@ bool ZaloOfflineStore::snapshotAt(const QString& dbPath, const QString& destPath
     Db::Database copy = Db::Database::open(destPath, Db::OpenMode::ReadWrite);
     if (!copy.isOpen()) return false;
     copy.applyOptions({});
-    if (!owner.isEmpty() && storedOwner(copy) != owner) return false;
+    const QString holder = storedOwner(copy);
+    if (!owner.isEmpty() && holder != owner) return false;
     Db::Query q(copy);
+    q.prepare(QStringLiteral("DELETE FROM friend_book WHERE owner <> ?1;"));
+    q.bindText(1, holder);
+    q.exec();
+    q.finish();
     const bool indexed = q.exec(QStringLiteral("SELECT 1 FROM sqlite_master WHERE name = 'messages_fts';")) && q.next();
     q.finish();
     return !indexed || (q.exec(QStringLiteral("INSERT INTO messages_fts(messages_fts) VALUES('optimize');"))
@@ -674,6 +679,9 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergeFromSnapshot(const QString&
     if (!copyColumns(QStringLiteral("reactions"), QStringLiteral("msg_id, uid, icon, ts"))
         || !copyColumns(QStringLiteral("reaction_events"), QStringLiteral("msg_id, uid, icon, event_id, ts"))
         || !copyColumns(QStringLiteral("unread_reactions"), QStringLiteral("conv_id, msg_id, event_id, uid, icon, ts")))
+        return res;
+    if (snapshotHasTable(m_db, QStringLiteral("friend_book"))
+        && !copyColumns(QStringLiteral("friend_book"), QStringLiteral("owner, uid, is_close, quiet_ts")))
         return res;
     res.ok = true;
     return res;

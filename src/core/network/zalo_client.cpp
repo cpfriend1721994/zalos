@@ -17,6 +17,7 @@
 #include "presence.h"
 #include "server_settings.h"
 #include "file_transfers.h"
+#include "friend_book.h"
 #include "friend_requests.h"
 #include "gif_library.h"
 #include "composer_suggestions.h"
@@ -190,6 +191,7 @@ void ZaloClient::onSessionLoggedIn() {
         m_readState->resetPoints();
     }
     loadDrafts();
+    m_friendBook->load();
     if (m_mediaArchive) m_mediaArchive->bindAccount(m_myUid);
     if (m_dataTransfer) m_dataTransfer->refreshEstimateAsync();
     m_cachedUid = m_myUid;
@@ -545,6 +547,7 @@ void ZaloClient::loadAccountData(bool silent) {
             const bool contactsDirty = !options.skipUnchanged || !changedIds.isEmpty() || !removed.isEmpty()
                 || !added.isEmpty();
             m_friendsIngested = true;
+            m_friendBook->learnBirthdays(friendProfiles);
             if (contactsDirty) {
                 m_groupMembersCache.clear();
                 rebuildContacts();
@@ -1102,6 +1105,7 @@ void ZaloClient::rebuildContactsNow() {
         c.avatarUrl = p.avatar;
         c.isOnline = m_presence->isOnline(uid);
         c.category = "friends";
+        c.isClose = m_friendBook->isClose(uid);
         items.append(c);
     }
     for (auto it = m_groups.cbegin(); it != m_groups.cend(); ++it) {

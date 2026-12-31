@@ -20,6 +20,7 @@ struct ContactItem {
     QString category{"friends"};
     QString subtitle;
     QString foldedName;
+    bool isClose{false};
 };
 
 class ContactModel : public QAbstractListModel {
@@ -30,6 +31,7 @@ class ContactModel : public QAbstractListModel {
     Q_PROPERTY(QString searchQuery READ searchQuery WRITE setSearchFilter NOTIFY filterChanged FINAL)
     Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
     Q_PROPERTY(int friendCount READ friendCount NOTIFY countChanged FINAL)
+    Q_PROPERTY(int closeCount READ closeCount NOTIFY countChanged FINAL)
     Q_PROPERTY(int groupCount READ groupCount NOTIFY countChanged FINAL)
     Q_PROPERTY(int inviteCount READ inviteCount NOTIFY countChanged FINAL)
     Q_PROPERTY(int oaCount READ oaCount NOTIFY countChanged FINAL)
@@ -45,7 +47,8 @@ public:
         IsGroupRole,
         MemberCountRole,
         CategoryRole,
-        SubtitleRole
+        SubtitleRole,
+        IsCloseRole
     };
 
     explicit ContactModel(QObject* parent = nullptr);
@@ -58,6 +61,7 @@ public:
     QString searchQuery() const { return m_searchQuery; }
     int count() const { return m_filteredIndices.size(); }
     int friendCount() const { return m_friendCount; }
+    int closeCount() const { return m_closeCount; }
     int groupCount() const { return m_groupCount; }
     int inviteCount() const { return m_inviteCount; }
     int oaCount() const { return m_oaCount; }
@@ -89,14 +93,16 @@ private:
     void applyFilter(const QVector<ContactItem>* prevAll = nullptr);
     void publishFiltered(QVector<int> next, const QVector<ContactItem>* prevAll = nullptr);
     void recomputeCounts();
+    bool inCategory(const ContactItem& item) const;
 
     QVector<ContactItem> m_allItems;
     QVector<int> m_filteredIndices;
     StringMap<int> m_index;
     StringMap<int> m_filteredRow;
-    QString m_activeCategory{"friends"};
+    QString m_activeCategory{"today"};
     QString m_searchQuery{""};
     int m_friendCount{0};
+    int m_closeCount{0};
     int m_groupCount{0};
     int m_inviteCount{0};
     int m_oaCount{0};

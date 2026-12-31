@@ -104,7 +104,7 @@ namespace Zalos::Core::Sync { class MobileHistorySync; }
 namespace Zalos::Core::Network {
 
 struct IncomingBatch;
-class AppPreferences; class BankAccounts; class FileTransfers; class FriendRequests; class MediaSaver; class PollBoard; class GifLibrary; class LinkedDevices; class QuickMessages; class ReminderBoard; class ZaloApiClient;
+class AppPreferences; class BankAccounts; class FileTransfers; class FriendBook; class FriendRequests; class MediaSaver; class PollBoard; class GifLibrary; class LinkedDevices; class QuickMessages; class ReminderBoard; class ZaloApiClient;
 class SessionService; class GroupAdmin; class LabelManager; class StickerStore; class PinBoard; class HiddenChats;
 class BusinessTools; class BankDirectory; class MessageTranslator; class VoiceTranscriber; class VoiceDictation; class UpdateController;
 class BankCards; class ConversationActions; class Presence; class ServerSettings;
@@ -345,6 +345,8 @@ public:
     GifLibrary* gifs() const { return m_gifs; }
     ReminderBoard* reminderBoard() const { return m_reminderBoard; }
     FriendRequests* friendRequests() const { return m_friendRequests; }
+    FriendBook* friendBook() const { return m_friendBook; }
+    const QSet<QString>& friendIds() const { return m_friendIds; }
     BankAccounts* bankAccounts() const { return m_bankAccounts; }
     BankCards* bankCards() const { return m_bankCards; }
     ConversationActions* conversationActions() const { return m_conversationActions; }
@@ -511,6 +513,7 @@ public:
     void setFriendsForTesting(const QSet<QString>& ids) { m_friendIds = ids; m_friendsKnown = true; syncFriendContext(); }
     QString friendlyErrorForTesting(const QString& error, int code) const { return friendlyError(error, code); }
     void purgeExpiredForTesting() { purgeExpiredMessages(); }
+    void rebuildContactsForTesting() { rebuildContactsNow(); }
     void setUserForTesting(const QString& uid, const QString& name, const QString& avatar) {
         m_users[uid] = {name, avatar, 0};
         m_messageModel->refreshSenders();
@@ -804,6 +807,7 @@ private:
     void wireVoiceTranscriber();
     void wireConversationActions();
     void wirePresence();
+    void wireFriendBook();
     void wireBusinessTools();
     void wireStickers();
     void wirePinBoard();
@@ -1094,6 +1098,7 @@ private:
     Models::EmojiCatalog* m_emojiCatalog{nullptr};
     PinBoard* m_pinBoard{nullptr};
     FriendRequests* m_friendRequests{nullptr};
+    FriendBook* m_friendBook{nullptr};
     BankAccounts* m_bankAccounts{nullptr};
     BankCards* m_bankCards{nullptr};
     ConversationActions* m_conversationActions{nullptr};

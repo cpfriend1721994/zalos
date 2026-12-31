@@ -24,6 +24,19 @@ namespace Zalos::Core::Offline {
 
 class OfflineBackfillThread;
 
+struct FriendRecord {
+    bool close{false};
+    qint64 quietTs{0};
+
+    friend bool operator==(const FriendRecord&, const FriendRecord&) = default;
+};
+
+struct ChatActivity {
+    int messages{0};
+    qint64 firstTs{0};
+    qint64 lastTs{0};
+};
+
 class ZaloOfflineStore : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
@@ -296,6 +309,11 @@ public:
     QString messageText(const QString& msgId) const;
     bool setMessageReaction(const QString& msgId, const QString& summary);
     QVector<CachedProfile> loadProfiles();
+    QHash<QString, FriendRecord> loadFriendBook(const QString& owner) const;
+    bool saveFriendRecord(const QString& owner, const QString& uid, const FriendRecord& record);
+    QHash<QString, QString> loadBirthdays() const;
+    void saveBirthdays(const QHash<QString, QString>& days);
+    static QHash<QString, ChatActivity> chatActivityAt(const QString& dbPath);
     bool beginBatch();
     bool endBatch();
 
@@ -307,6 +325,7 @@ signals:
 
 private:
     struct WorkerTag {};
+    void createFriendBook();
     class MergeRun;
     ZaloOfflineStore(WorkerTag, const QString& dbPath, bool ftsAvailable);
 

@@ -175,6 +175,11 @@ Item {
         }
     }
 
+    FriendCard {
+        id: friendCard
+        uid: ZaloClient.profile.userId
+    }
+
     Component {
         id: otherActions
         RowLayout {
@@ -242,6 +247,14 @@ Item {
                     ZaloClient.ui.showUserProfileModal = false;
                     ZaloClient.startCallWithUser(ZaloClient.profile.userId, ZaloClient.profile.displayName, ZaloClient.profile.avatar, true);
                 }
+            }
+
+            ProfileIconButton {
+                objectName: "profileToggleClose"
+                visible: friendCard.known
+                iconName: friendCard.close ? "star" : "star_outline"
+                tooltip: friendCard.closeTip
+                onClicked: friendCard.toggleClose()
             }
 
             ProfileIconButton {

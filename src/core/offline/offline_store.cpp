@@ -213,6 +213,8 @@ bool ZaloOfflineStore::initializeDatabase(const QString& customPath) {
            "member_count INTEGER DEFAULT 0, is_friend INTEGER DEFAULT 0);"));
     ensureColumns(m_db, "profiles", {{"is_oa", "INTEGER DEFAULT 0"}});
 
+    createFriendBook();
+
     q.exec(QStringLiteral("DROP TABLE IF EXISTS recalled_archive;"));
 
     m_ftsAvailable = q.exec(QString::fromLatin1(kSqlCreateMessagesFts));
