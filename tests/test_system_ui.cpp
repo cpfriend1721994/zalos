@@ -5329,6 +5329,39 @@ Window {
         QCOMPARE(runs, 2);
     }
 
+    void testSubmenusGoAwayWithTheirRow() {
+        struct Menu final : Views::ActionMenuModel {
+            void fill(Views::MenuRows& rows) override {
+                rows.submenu(QStringLiteral("more"), "", QStringLiteral("More"), QStringLiteral("moreMenu"), 0,
+                             [](Views::MenuRows& children) { children.add(QStringLiteral("child"), "", QStringLiteral("Child"), {}); });
+            }
+        };
+        ZaloClient client;
+        Menu menu;
+        menu.refresh();
+        QQmlEngine engine;
+        QQmlComponent file(&engine);
+        file.setData("import QtQuick\nItem { property Component submenu: Component { Item { property var row; property var owner; property var actions } } }",
+                     QUrl());
+        const std::unique_ptr<QObject> scene(file.create());
+        QVERIFY2(scene != nullptr, qPrintable(file.errorString()));
+        auto* component = scene->property("submenu").value<QQmlComponent*>();
+        QVERIFY(component != nullptr);
+        QPointer<QObject> model;
+        for (int round = 0; round < 3; ++round) {
+            auto row = std::make_unique<QQuickItem>();
+            QObject* submenu = menu.createSubmenu(0, component, row.get(), row.get());
+            QVERIFY(submenu != nullptr);
+            model = submenu->property("actions").value<QObject*>();
+            QVERIFY(model != nullptr);
+            QCOMPARE(qobject_cast<Views::ActionMenuModel*>(model.data())->rowCount(), 1);
+            row.reset();
+            QVERIFY(model.isNull());
+        }
+        QVERIFY(menu.findChildren<Views::ActionMenuModel*>().isEmpty());
+        menu.refresh();
+    }
+
     void testMenusNameEveryRowInBothLanguages() {
         ZaloClient client;
         ThemeManager themeMgr;

@@ -39,6 +39,12 @@ QFont chromeCaption() {
     return ScenePaint::uiFont(ScenePaint::fontPx(11, 8));
 }
 
+QFont typingFont() {
+    QFont font = chromeCaption();
+    font.setItalic(true);
+    return font;
+}
+
 void addCentered(QSGNode* parent, QQuickWindow* window, const ScenePaint::TextLine& line, const QRectF& area, const QColor& ink) {
     ScenePaint::addText(parent, window, line, ScenePaint::centered(area, QSizeF(line.width(), line.height())), ink);
 }
@@ -132,7 +138,7 @@ QString TypingPillItem::label() const {
 }
 
 void TypingPillItem::measure() {
-    const ScenePaint::TextLine line(label(), chromeCaption());
+    const ScenePaint::TextLine line(label(), typingFont());
     setImplicitSize(kTypingPadding + m_dots->implicitWidth() + kTypingGap + line.width(), ScenePaint::dp(kPillHeight));
     m_dots->setPosition(QPointF(kTypingLeft, ScenePaint::centered(boundingRect(), m_dots->size()).y()));
 }
@@ -166,10 +172,8 @@ void TypingPillItem::paintBack(QSGNode* parent, qreal dpr) const {
 }
 
 void TypingPillItem::paintFront(QSGNode* parent, qreal) const {
-    QFont font = chromeCaption();
-    font.setItalic(true);
     const qreal left = kTypingLeft + m_dots->implicitWidth() + kTypingGap;
-    const ScenePaint::TextLine line(label(), font);
+    const ScenePaint::TextLine line(label(), typingFont());
     ScenePaint::addText(parent, window(), line, QPointF(left, ScenePaint::centered(boundingRect(), QSizeF(0.0, line.height())).y()),
                         ThemeManager::s_instance->accentColor());
 }

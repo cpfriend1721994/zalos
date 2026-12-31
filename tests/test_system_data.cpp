@@ -2768,6 +2768,11 @@ private slots:
         QSignalSpy revealSpy(&client, &ZaloClient::revealRequested);
         client.openMessageFromSearch("u-mem-big", QString::number(5000000 + 12));
         QTRY_COMPARE(revealSpy.count(), 1);
+        for (int t = 1; t < 16; ++t) selectConversationSettled(client, QString("u-mem-%1").arg(t), "Fixture", "");
+        QCOMPARE(client.messageModel()->threadSize("u-mem-big"), 0);
+        revealSpy.clear();
+        client.openMessageFromSearch("u-mem-big", QString::number(5000000 + 12));
+        QTRY_COMPARE(revealSpy.count(), 1);
         selectConversationSettled(client, "u-mem-1", "Fixture", "");
         for (int t = 2; t < 16; ++t) selectConversationSettled(client, QString("u-mem-%1").arg(t), "Fixture", "");
         selectConversationSettled(client, "u-mem-big", "Fixture", "");

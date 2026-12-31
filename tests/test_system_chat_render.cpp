@@ -1296,6 +1296,19 @@ private slots:
         QTRY_COMPARE(resultsList->property("count").toInt(), int(hits.size()));
         TestSupport::waitForUiSettled(window, 300);
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_chat_search_results.png"));
+        const auto pressInBar = [&](qreal offset) {
+            const QPointF middle(resultsButton->width() / 2 + offset, resultsButton->height() / 2);
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, resultsButton->mapToScene(middle).toPoint());
+            TestSupport::waitForUiSettled(window, 300);
+        };
+        pressInBar(0);
+        QVERIFY(!resultsList->isVisible());
+        pressInBar(0);
+        QVERIFY(resultsList->isVisible());
+        const int cursor = chatArea->property("searchCursor").toInt();
+        pressInBar(-resultsButton->width() * 1.2);
+        QVERIFY(chatArea->property("searchCursor").toInt() != cursor || hits.size() == 1);
+        QVERIFY(resultsList->isVisible());
         const int last = int(hits.size()) - 1;
         QVERIFY(QMetaObject::invokeMethod(resultsList, "positionViewAtEnd"));
         QTest::qWait(100);

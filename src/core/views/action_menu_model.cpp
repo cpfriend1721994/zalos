@@ -93,16 +93,15 @@ void ActionMenuModel::trigger(int row) const {
 QObject* ActionMenuModel::createSubmenu(int row, QQmlComponent* component, QQuickItem* item, QQuickItem* owner) {
     const Behaviour behaviour = behaviourAt(row);
     if (!behaviour.children || !component || !item) return nullptr;
-    auto* model = new ActionMenuModel(this);
-    model->m_fill = behaviour.children;
-    model->m_submenuWidth = behaviour.submenuWidth;
-    model->refresh();
     QObject* created = component->beginCreate(component->creationContext());
     if (!created) {
         qWarning().noquote() << "ActionMenuModel:" << component->errorString();
-        delete model;
         return nullptr;
     }
+    auto* model = new ActionMenuModel(created);
+    model->m_fill = behaviour.children;
+    model->m_submenuWidth = behaviour.submenuWidth;
+    model->refresh();
     created->setParent(item);
     created->setObjectName(behaviour.submenuName);
     if (auto* popup = qobject_cast<QQuickItem*>(created)) popup->setParentItem(item);

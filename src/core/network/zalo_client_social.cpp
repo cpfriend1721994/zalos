@@ -646,10 +646,13 @@ void ZaloClient::openMessageFromSearch(const QString& convId, const QString& msg
         const Models::ConversationItem conv = m_conversationModel->conversation(convId);
         selectConversation(convId, conv.name, conv.avatarUrl);
     }
-    revealMessageAsync(msgId, [this, msgId](RevealResult result) {
-        if (result == RevealResult::Shown) emit revealRequested(msgId);
-        else if (result == RevealResult::TooFar) emit notice(revealTooFarText());
-        else emit notice(L("Không mở được tin nhắn này trong lịch sử đã lưu", "Couldn't open this message in the stored history"));
+    mergeCachedThreadAsync(convId, [this, convId, msgId]() {
+        if (m_currentConvId != convId) return;
+        revealMessageAsync(msgId, [this, msgId](RevealResult result) {
+            if (result == RevealResult::Shown) emit revealRequested(msgId);
+            else if (result == RevealResult::TooFar) emit notice(revealTooFarText());
+            else emit notice(L("Không mở được tin nhắn này trong lịch sử đã lưu", "Couldn't open this message in the stored history"));
+        });
     });
 }
 

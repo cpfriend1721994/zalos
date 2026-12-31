@@ -192,6 +192,7 @@ Rectangle {
         height: Math.min(resultsHeader.implicitHeight + searchResultsList.contentHeight + 24,
                          Math.max(160, bar.availableHeight * 0.55))
         padding: 1
+        popupParent: bar
         closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutsideParent
         background: ZSurface {
             radius: Theme.dp8

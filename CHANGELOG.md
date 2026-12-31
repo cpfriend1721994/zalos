@@ -64,6 +64,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Group Call Screen Keeps Up:** the group call screen could show the previous list of people until the next change in the call.
 - **Deleted Messages Stay Hidden While You Can Undo:** after deleting a message only for yourself, going through many chats and coming back within a few seconds could show it again.
 - **New Group Photos Show Up:** when Zalo reports a new group photo without saying where it is, Zalos now looks it up instead of keeping the old one.
+- **Search Results Open the Message:** clicking a message you found in a chat you hadn't opened yet said the message couldn't be opened. Zalos now loads the chat first and then goes to the message.
+- **The Result List Can Be Hidden Again:** when searching inside a chat, pressing the eye button a second time now hides the list of results, and moving to the previous or next result keeps it open.
 - **"Last Seen" Stays Current:** the "Truy cập … trước" line above an open chat was only looked up when you opened the chat. Zalos now checks it again about every 45 seconds while the window is visible.
 
 ## [1.8.2] - 2026-12-30
