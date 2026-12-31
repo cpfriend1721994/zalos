@@ -1872,6 +1872,33 @@ Window {
         QTRY_VERIFY_WITH_TIMEOUT(!scrolling(), 6000);
         QVERIFY2(y() - 1000.0 > dragged + 300, qPrintable(QString::number(y() - 1000.0)));
 
+        QCOMPARE(SmoothScroll::joinedVelocity(2, 0, 0), 2.0);
+        QCOMPARE(SmoothScroll::joinedVelocity(2, 1.5, 0), 3.5);
+        QCOMPARE(SmoothScroll::joinedVelocity(-2, -1.5, 0), -3.5);
+        QCOMPARE(SmoothScroll::joinedVelocity(-2, 1.5, 0), -2.0);
+        QCOMPARE(SmoothScroll::joinedVelocity(7, 7, 0), SmoothScroll::kMaxFlingVelocity);
+        QVERIFY(SmoothScroll::joinedVelocity(2, 1.5, 3000) < 2.001);
+        const auto drag = [&](int step) {
+            wheel(0, 0, Qt::ScrollBegin);
+            for (int i = 0; i < 6; ++i) wheel(-step, -step, Qt::ScrollUpdate);
+            wheel(0, 0, Qt::ScrollEnd);
+        };
+        list->setProperty("contentY", 1000.0);
+        drag(8);
+        QTRY_VERIFY_WITH_TIMEOUT(!scrolling(), 6000);
+        const qreal once = y() - 1000.0;
+        list->setProperty("contentY", 1000.0);
+        drag(8);
+        drag(8);
+        QTRY_VERIFY_WITH_TIMEOUT(!scrolling(), 6000);
+        const qreal twice = y() - 1000.0;
+        QVERIFY2(twice > once * 1.7, qPrintable(QStringLiteral("%1 %2").arg(once).arg(twice)));
+        list->setProperty("contentY", 3000.0);
+        drag(8);
+        drag(-8);
+        QTRY_VERIFY_WITH_TIMEOUT(!scrolling(), 6000);
+        QVERIFY2(y() < 3000.0, qPrintable(QString::number(y())));
+
         list->setProperty("contentY", 1000.0);
         swipe(8);
         QTest::qWait(60);

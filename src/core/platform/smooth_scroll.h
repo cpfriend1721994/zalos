@@ -29,6 +29,7 @@ public:
 
     static qreal wheelDistance(qreal angle, int scrollLines);
     static qreal stepFor(qreal remaining, qreal elapsedMs, qreal tauMs);
+    static qreal joinedVelocity(qreal released, qreal caught, qreal elapsedMs);
 
 signals:
     void activeChanged();
@@ -50,6 +51,7 @@ private:
     bool handleWheel(QWheelEvent* event);
     bool scrollNotch(qreal distance, bool eased);
     void trackTouchpad(QWheelEvent* event);
+    void catchFling(qint64 caughtAt);
     void fling(qint64 releasedAt);
     void run();
     void halt();
@@ -64,6 +66,8 @@ private:
     qreal m_remaining{0};
     qreal m_pending{0};
     qreal m_tau{kWheelTauMs};
+    qreal m_caught{0};
+    qint64 m_caughtAt{0};
     int m_lastTick{0};
     int m_hold{0};
     bool m_moving{false};

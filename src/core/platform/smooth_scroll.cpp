@@ -34,6 +34,12 @@ qreal SmoothScroll::stepFor(qreal remaining, qreal elapsedMs, qreal tauMs) {
     return remaining * (1.0 - qExp(-elapsedMs / tauMs));
 }
 
+qreal SmoothScroll::joinedVelocity(qreal released, qreal caught, qreal elapsedMs) {
+    const bool sameWay = (released < 0) == (caught < 0);
+    const qreal joined = sameWay ? released + caught * qExp(-elapsedMs / kFlingTauMs) : released;
+    return qBound(-kMaxFlingVelocity, joined, kMaxFlingVelocity);
+}
+
 qreal SmoothScroll::position() const {
     return m_flickable->property("contentY").toReal();
 }
@@ -133,14 +139,22 @@ void SmoothScroll::trackTouchpad(QWheelEvent* event) {
     m_samples.append({now, -qreal(event->pixelDelta().y())});
 }
 
+void SmoothScroll::catchFling(qint64 caughtAt) {
+    const qreal velocity = m_tau == kFlingTauMs ? m_remaining / kFlingTauMs : 0;
+    halt();
+    m_caught = velocity;
+    m_caughtAt = caughtAt;
+}
+
 void SmoothScroll::fling(qint64 releasedAt) {
+    const qreal caught = std::exchange(m_caught, 0.0);
     while (!m_samples.isEmpty() && releasedAt - m_samples.constFirst().time > kVelocityWindowMs) m_samples.removeFirst();
     if (m_samples.size() < 2 || !m_flickable->property("movingVertically").toBool()) return;
     const qint64 span = releasedAt - m_samples.constFirst().time;
     if (span <= 0) return;
     qreal travelled = 0;
     for (qsizetype i = 1; i < m_samples.size(); ++i) travelled += m_samples.at(i).delta;
-    const qreal velocity = qBound(-kMaxFlingVelocity, travelled / span, kMaxFlingVelocity);
+    const qreal velocity = joinedVelocity(travelled / span, caught, qMax<qint64>(0, releasedAt - m_caughtAt));
     const qreal distance = velocity * kFlingTauMs;
     if (qAbs(distance) < kMinFlingDistance) return;
     m_remaining = distance;
@@ -171,7 +185,9 @@ bool SmoothScroll::eventFilter(QObject* watched, QEvent* event) {
         halt();
         break;
     case QEvent::Wheel:
-        if (static_cast<QWheelEvent*>(event)->phase() == Qt::ScrollBegin) halt();
+        if (static_cast<QWheelEvent*>(event)->phase() == Qt::ScrollBegin) {
+            catchFling(qint64(static_cast<QWheelEvent*>(event)->timestamp()));
+        }
         break;
     default:
         break;
