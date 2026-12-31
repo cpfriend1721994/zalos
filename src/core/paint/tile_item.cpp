@@ -3,6 +3,7 @@
 #include "platform/theme_manager.h"
 #include "scene_paint.h"
 
+#include <QCursor>
 #include <QSGNode>
 #include <QtMath>
 
@@ -54,15 +55,15 @@ qreal TileItem::borderWidthNow() const {
     return m_selected && m_selectedBorderWidth >= 0.0 ? m_selectedBorderWidth : m_borderWidth;
 }
 
-QFont TileItem::textFont() const {
+QFont TileItem::textFont(bool bold) const {
     const int pixels = m_fontPx > 0 ? m_fontPx : ScenePaint::fontPx(13, 10);
-    QFont font = ScenePaint::uiFont(pixels, m_boldWhenSelected && m_selected ? QFont::DemiBold : QFont::Weight(m_fontWeight));
+    QFont font = ScenePaint::uiFont(pixels, bold ? QFont::DemiBold : QFont::Weight(m_fontWeight));
     if (!m_fontFamily.isEmpty()) font.setFamily(m_fontFamily);
     return font;
 }
 
 QFont TileItem::detailFont() const {
-    return ScenePaint::uiFont(m_detailFontPx > 0 ? m_detailFontPx : textFont().pixelSize());
+    return ScenePaint::uiFont(m_detailFontPx > 0 ? m_detailFontPx : textFont(false).pixelSize());
 }
 
 void TileItem::stateChanged() {
@@ -73,7 +74,7 @@ void TileItem::stateChanged() {
 void TileItem::measure() {
     const qreal icon = m_iconName.isEmpty() ? 0.0 : ScenePaint::dp(m_iconSize);
     const qreal gap = icon > 0.0 && !m_text.isEmpty() ? m_itemSpacing : 0.0;
-    const ScenePaint::TextLine text(m_text, textFont());
+    const ScenePaint::TextLine text(m_text, textFont(m_boldWhenSelected));
     const ScenePaint::TextLine detail(m_detail, detailFont());
     const qreal textWidth = m_text.isEmpty() ? 0.0 : text.naturalWidth();
     const qreal textHeight = m_text.isEmpty() ? 0.0 : text.height();
@@ -105,7 +106,7 @@ void TileItem::paintFront(QSGNode* parent, qreal dpr) const {
     const QColor ink = inkNow();
     if (!m_iconName.isEmpty()) ScenePaint::addIcon(parent, window(), m_iconName, either(m_iconColor, ink), m_parts.icon, dpr);
     if (!m_text.isEmpty() && m_parts.text.width() > 0.0) {
-        const ScenePaint::TextLine line(m_text, textFont(), m_parts.text.width(), m_elideMiddle ? Qt::ElideMiddle : Qt::ElideRight);
+        const ScenePaint::TextLine line(m_text, textFont(m_boldWhenSelected && m_selected), m_parts.text.width(), m_elideMiddle ? Qt::ElideMiddle : Qt::ElideRight);
         ScenePaint::addText(parent, window(), line, m_parts.text.topLeft(), ink);
     }
     if (!m_detail.isEmpty() && m_parts.detail.width() > 0.0) {

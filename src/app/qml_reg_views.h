@@ -2,6 +2,7 @@
 
 #include <QtQml/qqmlregistration.h>
 
+#include "network/backup_plan.h"
 #include "views/bank_views.h"
 #include "views/business_views.h"
 #include "views/chat_composer_views.h"
@@ -26,8 +27,9 @@
 #include "views/message_extra_views.h"
 #include "views/message_selection.h"
 #include "views/notification_center_views.h"
+#include "views/page_list.h"
 #include "views/scroll_reveal.h"
-#include "views/setting_entry.h"
+#include "network/setting_entry.h"
 #include "views/settings_views.h"
 #include "views/sidebar_search_views.h"
 #include "views/social_views.h"
@@ -176,6 +178,12 @@ struct BusinessAutoReplyViewForeign {
     QML_FOREIGN(Zalos::Core::Views::BusinessAutoReplyView)
     QML_NAMED_ELEMENT(BusinessAutoReplyView)
     QML_UNCREATABLE("Read it from ZaloClient.business.autoReplies")
+};
+
+struct BusinessProductDraftForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::BusinessProductDraft)
+    QML_NAMED_ELEMENT(BusinessProductDraft)
 };
 
 struct BusinessAutoReplyDraftForeign {
@@ -493,9 +501,21 @@ struct ChatMenuModelForeign {
     QML_NAMED_ELEMENT(ChatMenuModel)
 };
 
+struct BackupPlanForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Network::BackupPlan)
+    QML_NAMED_ELEMENT(BackupPlan)
+};
+
+struct PageListForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::PageList)
+    QML_NAMED_ELEMENT(PageList)
+};
+
 struct SettingEntryForeign {
     Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::SettingEntry)
+    QML_FOREIGN(Zalos::Core::Network::SettingEntry)
     QML_NAMED_ELEMENT(SettingEntry)
 };
 

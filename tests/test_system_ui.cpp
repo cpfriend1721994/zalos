@@ -61,7 +61,7 @@
 #include "core/platform/ui_state.h"
 #include "core/views/confirm_actions.h"
 #include "core/views/conversation_menu_model.h"
-#include "core/views/setting_entry.h"
+#include "core/network/setting_entry.h"
 #include "core/views/shell_menu_model.h"
 #include <QAccessible>
 #include "core/platform/wheel_boost.h"
@@ -1132,7 +1132,7 @@ Window {
         QVERIFY(!section->isVisible());
 
         const auto click = [window](const char* name) {
-            QQuickItem* item = window->findChild<QQuickItem*>(QLatin1String(name));
+            QQuickItem* item = findItem(window->contentItem(), QLatin1String(name));
             QVERIFY2(item && item->isVisible(), name);
             QTRY_VERIFY(item->width() > 0 && item->height() > 0);
             TestSupport::waitForUiSettled(window, 50);
@@ -5365,11 +5365,11 @@ Window {
     void testEverySettingIsNamedAndFollowsItsValue() {
         ZaloClient client;
         ThemeManager themeMgr;
-        const QStringList names = Views::SettingEntry::names();
+        const QStringList names = Network::SettingEntry::names();
         QCOMPARE(QSet<QString>(names.cbegin(), names.cend()).size(), names.size());
         for (const QString& name : names) {
             client.setAppLanguage(QStringLiteral("vi"));
-            Views::SettingEntry entry;
+            Network::SettingEntry entry;
             entry.setName(name);
             const QString title = entry.title();
             client.setAppLanguage(QStringLiteral("en"));
@@ -5377,7 +5377,7 @@ Window {
             const QString before = entry.value();
             QVERIFY2(!before.isEmpty(), qPrintable(name));
             if (name == QLatin1String("autostartToggle")) continue;
-            QSignalSpy changed(&entry, &Views::SettingEntry::changed);
+            QSignalSpy changed(&entry, &Network::SettingEntry::changed);
             if (entry.rowCount() == 0) {
                 entry.setOn(!entry.on());
                 if (entry.value() == before) continue;
@@ -5786,6 +5786,9 @@ private:
                 client.openWelcomeScreen();
                 audit(QStringLiteral("welcome"), pct, size);
                 if (QQuickItem* welcome = window->findChild<QQuickItem*>(QStringLiteral("welcomeArea"))) {
+                    for (QObject* child : welcome->children()) {
+                        if (child->inherits("QQmlTimer")) child->setProperty("running", false);
+                    }
                     const int savedSlide = welcome->property("currentSlide").toInt();
                     for (int slide = 0; slide < welcome->property("totalSlides").toInt(); ++slide) {
                         welcome->setProperty("currentSlide", slide);
@@ -5837,8 +5840,11 @@ private:
                         QMetaObject::invokeMethod(openBackup, "clicked");
                         QObject* backup = window->findChild<QObject*>(QStringLiteral("backupDialog"));
                         QVERIFY(backup != nullptr);
+                        auto* plan = backup->property("plan").value<QObject*>();
+                        QVERIFY(plan != nullptr);
                         for (const int step : {1, 2, 3}) {
-                            backup->setProperty("step", step);
+                            QMetaObject::invokeMethod(plan, step == 1 ? "restart" : "advance");
+                            QCOMPARE(plan->property("step").toInt(), step);
                             audit(QStringLiteral("backup-step-%1").arg(step), pct, size, false);
                         }
                         QMetaObject::invokeMethod(backup, "close");

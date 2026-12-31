@@ -85,19 +85,9 @@ ColumnLayout {
     SettingsGroupCard {
         objectName: "updatesGroup"
 
-        SettingsRow {
-            objectName: "updateCheckRow"
-            title: I18n.t("Tự động kiểm tra cập nhật", "Check for updates automatically")
+        SettingMenu {
+            setting: "updateCheckRow"
             subtitle: ZaloClient.updates.lastUpdateCheckText
-            ZComboBox {
-                id: updateFreqBox
-                readonly property list<int> hours: [0, 1, 24, 168]
-                readonly property list<var> labels: [I18n.t("Tắt", "Off"), I18n.t("Mỗi lần mở Zalos", "Every launch"),
-                        I18n.t("Hằng ngày", "Daily"), I18n.t("Hằng tuần", "Weekly")]
-                model: labels
-                currentIndex: Math.max(0, hours.indexOf(ZaloClient.updates.updateCheckHours))
-                onActivated: function(index: int): void { ZaloClient.updates.setUpdateCheckHours(updateFreqBox.hours[index]); }
-            }
         }
 
         SettingToggle { setting: "autoInstallRow" }

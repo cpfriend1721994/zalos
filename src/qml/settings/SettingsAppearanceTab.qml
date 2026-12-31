@@ -12,6 +12,21 @@ ColumnLayout {
 
     readonly property list<string> accentPresets: ["blue", "sky", "indigo", "teal", "emerald", "amber", "orange", "rose", "pink", "violet", "brown", "gray"]
 
+    component AccentSwatch: ZTile {
+        id: ring
+        width: Theme.dp34
+        height: Theme.dp34
+        radius: width / 2
+        color: ThemeManager.hoverClearColor
+        borderWidth: ring.hovered ? 1 : 0
+        selectedBorderWidth: 2
+        selectedBorderColor: ThemeManager.focusRingColor
+        Accessible.role: Accessible.RadioButton
+        Accessible.name: ring.tooltip
+        Accessible.checkable: true
+        Accessible.checked: ring.selected
+    }
+
     function refreshFontOptions(): void {
         fontOptions.clear();
         const desktop = ThemeManager.desktopFontFamily;
@@ -98,89 +113,30 @@ ColumnLayout {
         }
 
         SettingsGroupCard {
-            id: variantSection
             objectName: "themeVariantSection"
-            readonly property bool dark: ThemeManager.themeMode === 1
-            readonly property int current: dark ? ThemeManager.darkVariant : ThemeManager.lightVariant
-            readonly property list<string> variants: ["standard", "alternate", "contrast", "tinted"]
             visible: ThemeManager.themeMode === 0 || ThemeManager.themeMode === 1
             leftPadding: Theme.dp16
             rightPadding: Theme.dp12
             verticalPadding: Theme.dp12
             spacing: Theme.dp8
 
-            ZText {
-                Layout.fillWidth: true
-                text: variantSection.dark ? I18n.t("Kiểu Zalo Tối", "Zalo Dark style")
-                                          : I18n.t("Kiểu Zalo Sáng", "Zalo Light style")
+            SettingEntry {
+                id: variantEntry
+                name: ThemeManager.themeMode === 1 ? "themeDarkRow" : "themeLightRow"
             }
 
-            ZCaption {
+            ZTextPair {
                 Layout.fillWidth: true
-                Layout.topMargin: Theme.dp(-6)
-                wrapMode: Text.WordWrap
-                textFormat: Text.PlainText
-                text: variantSection.current === 3
-                      ? (variantSection.dark
-                         ? I18n.t("Nền xanh đêm dịu mắt khi dùng ban đêm",
-                                  "Deep midnight blue, easy on the eyes at night")
-                         : I18n.t("Pha nhẹ màu nhấn vào nền giao diện",
-                                  "Lightly tints surfaces with your accent colour"))
-                      : (variantSection.current === 2
-                         ? I18n.t("Chữ và đường viền đậm hơn, dễ đọc hơn",
-                                  "Bolder text and borders for readability")
-                         : (variantSection.current === 1
-                            ? (variantSection.dark
-                               ? I18n.t("Nền đen tuyệt đối, dịu mắt ban đêm",
-                                        "True black background for night use")
-                               : I18n.t("Nền trắng ngà ấm áp, đỡ chói mắt",
-                                        "Warm ivory background, gentler on the eyes"))
-                            : (variantSection.dark
-                               ? I18n.t("Màu Zalo Tối nguyên bản", "The original Zalo Dark colors")
-                               : I18n.t("Màu Zalo Sáng nguyên bản", "The original Zalo Light colors"))))
+                title: variantEntry.title
+                titleWeight: Font.Normal
+                detail: variantEntry.subtitle
+                detailLines: 0
             }
 
-            SettingsSegmentedBar {
+            SettingOptions {
                 Layout.fillWidth: true
+                entry: variantEntry
                 columns: appearanceTab.compact ? 1 : 4
-                value: variantSection.variants[variantSection.current]
-                onPicked: function(choice: string): void {
-                    if (variantSection.dark) ThemeManager.setDarkVariant(variantSection.variants.indexOf(choice));
-                    else ThemeManager.setLightVariant(variantSection.variants.indexOf(choice));
-                }
-
-                SettingsSegmentedOption {
-                    objectName: "themeVariantStandard"
-                    label: I18n.t("Chuẩn", "Standard")
-                    value: "standard"
-                }
-
-                SettingsSegmentedOption {
-                    objectName: "themeVariantAlternate"
-                    label: variantSection.dark ? I18n.t("Siêu tối", "Pitch black")
-                                               : I18n.t("Dịu mắt", "Soft")
-                    value: "alternate"
-                }
-
-                SettingsSegmentedOption {
-                    objectName: "themeVariantMidnight"
-                    visible: variantSection.dark
-                    label: I18n.t("Xanh đêm", "Midnight Blue")
-                    value: "tinted"
-                }
-
-                SettingsSegmentedOption {
-                    objectName: "themeVariantAtmosphere"
-                    visible: !variantSection.dark
-                    label: I18n.t("Ánh màu", "Tinted")
-                    value: "tinted"
-                }
-
-                SettingsSegmentedOption {
-                    objectName: "themeVariantHighContrast"
-                    label: I18n.t("Tương phản cao", "High contrast")
-                    value: "contrast"
-                }
             }
         }
 
@@ -225,92 +181,48 @@ ColumnLayout {
                 Repeater {
                     model: appearanceTab.accentPresets
 
-                    Item {
-                        id: accentSwatchItem
+                    AccentSwatch {
+                        id: accentSwatch
                         required property string modelData
-                        readonly property bool isSelected: ThemeManager.accentPreset === accentSwatchItem.modelData
-                        readonly property string swatchColor: ThemeManager.accentPresetSwatch(accentSwatchItem.modelData)
+                        readonly property string swatchColor: ThemeManager.accentPresetSwatch(accentSwatch.modelData)
+                        selected: ThemeManager.accentPreset === accentSwatch.modelData
+                        tooltip: ThemeManager.accentPresetLabel(accentSwatch.modelData, I18n.currentLanguage === "en")
+                        onClicked: ThemeManager.setAccentPreset(accentSwatch.modelData)
 
-                        width: Theme.dp34
-                        height: Theme.dp34
-                        Accessible.role: Accessible.RadioButton
-                        Accessible.name: ThemeManager.accentPresetLabel(accentSwatchItem.modelData, I18n.currentLanguage === "en")
-                        Accessible.checkable: true
-                        Accessible.checked: accentSwatchItem.isSelected
-                        Accessible.onPressAction: ThemeManager.setAccentPreset(accentSwatchItem.modelData)
-
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: width / 2
-                            color: ThemeManager.hoverClearColor
-                            border.width: accentSwatchItem.isSelected ? 2 : (swatchMouse.containsMouse ? 1 : 0)
-                            border.color: accentSwatchItem.isSelected ? ThemeManager.focusRingColor : ThemeManager.borderColor
-                        }
-
-                        Rectangle {
-                            anchors.centerIn: parent
+                        ZTile {
+                            anchors.centerIn: accentSwatch
                             width: Theme.dp26
                             height: Theme.dp26
                             radius: width / 2
-                            color: accentSwatchItem.swatchColor
-
-                            ZIcon {
-                                anchors.centerIn: parent
-                                visible: accentSwatchItem.isSelected
-                                name: "check"
-                                size: 15
-                                color: Theme.textOnColor
-                            }
-                        }
-
-                        MouseArea {
-                            id: swatchMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: ThemeManager.setAccentPreset(accentSwatchItem.modelData)
+                            enabled: false
+                            color: accentSwatch.swatchColor
+                            iconName: accentSwatch.selected ? "check" : ""
+                            iconSize: 15
+                            iconColor: Theme.textOnColor
                         }
                     }
                 }
-                Item {
-                    id: customSwatchItem
-                    objectName: "accentCustomSwatch"
-                    readonly property bool isSelected: ThemeManager.accentPreset === "custom"
-                    width: Theme.dp34
-                    height: Theme.dp34
-                    Accessible.role: Accessible.Button
-                    Accessible.name: ThemeManager.accentPresetLabel("custom", I18n.currentLanguage === "en")
-                    Accessible.checkable: true
-                    Accessible.checked: customSwatchItem.isSelected
-                    Accessible.onPressAction: customAccentLazy.open()
 
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: width / 2
-                        color: ThemeManager.hoverClearColor
-                        border.width: customSwatchItem.isSelected ? 2 : 0
-                        border.color: ThemeManager.focusRingColor
-                    }
+                AccentSwatch {
+                    id: customSwatch
+                    objectName: "accentCustomSwatch"
+                    selected: ThemeManager.accentPreset === "custom"
+                    tooltip: ThemeManager.accentPresetLabel("custom", I18n.currentLanguage === "en")
+                    onClicked: customAccentLazy.open()
 
                     Image {
                         objectName: "accentCustomSwatchImage"
-                        anchors.centerIn: parent
+                        anchors.centerIn: customSwatch
                         width: Theme.dp26
                         height: Theme.dp26
                         source: "image://icon/hue"
                         sourceSize: Qt.size(Theme.dp26, Theme.dp26)
                     }
 
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: customAccentLazy.open()
-                    }
-
                     LazyPopup {
                         id: customAccentLazy
                         destroyOnClose: true
-                        SettingsColorPickerPopup { anchorItem: customSwatchItem }
+                        SettingsColorPickerPopup { anchorItem: customSwatch }
                     }
                 }
             }

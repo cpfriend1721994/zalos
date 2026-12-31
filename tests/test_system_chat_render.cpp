@@ -11,6 +11,7 @@
 #include "test_support_loopback.h"
 #include "core/offline/media_archive.h"
 #include "core/platform/render_profile.h"
+#include "core/paint/tile_item.h"
 #include "core/paint/window_buffers.h"
 #include "core/platform/storage_manager.h"
 #include "core/platform/theme_manager.h"
@@ -213,13 +214,17 @@ private slots:
             item->setProperty("contentY", qMax(0.0, item->property("contentHeight").toDouble() - item->height()));
             break;
         }
+        for (const auto& [combo, icon] : {std::pair("mapProviderCombo", "map_google"), std::pair("translationCombo", "lang_vi")})
+            QCOMPARE(findItem(find(QString::fromLatin1(combo)), QStringLiteral("comboIcon"))->property("name").toString(), QString::fromLatin1(icon));
         auto* languagePopup = languages->property("popup").value<QObject*>();
         QVERIFY(languagePopup != nullptr);
-        const QVariantList languageOptions = languages->property("options").toList();
-        QCOMPARE(languageOptions.size(), client.translator()->targetLanguages().size() + 1);
+        const auto* languageRows = languages->property("model").value<QAbstractItemModel*>();
+        QVERIFY(languageRows != nullptr);
+        QCOMPARE(languageRows->rowCount(), client.translator()->targetLanguages().size() + 1);
         QSet<QString> languageIcons;
-        for (const QVariant& option : languageOptions) languageIcons.insert(option.toMap().value(QStringLiteral("iconName")).toString());
-        QCOMPARE(languageIcons.size(), languageOptions.size());
+        for (int row = 0; row < languageRows->rowCount(); ++row)
+            languageIcons.insert(languageRows->index(row, 0).data(languageRows->roleNames().key("icon")).toString());
+        QCOMPARE(languageIcons.size(), languageRows->rowCount());
         QMetaObject::invokeMethod(languagePopup, "open");
         QTRY_VERIFY(languagePopup->property("opened").toBool());
         TestSupport::waitForUiSettled(window, 300);
@@ -541,7 +546,10 @@ private slots:
             }
         }
         TestSupport::waitForUiSettled(window, 1000);
-        const auto find = [window](const char* name) { return window->findChild<QQuickItem*>(QString::fromLatin1(name)); };
+        const auto find = [window](const char* name) {
+            auto* item = window->findChild<QQuickItem*>(QString::fromLatin1(name));
+            return item != nullptr ? item : findItem(window->contentItem(), QString::fromLatin1(name));
+        };
         const auto toggle = [](QQuickItem* tile, bool on) { QMetaObject::invokeMethod(tile, "toggled", Q_ARG(bool, on)); };
         const auto shot = [window](const char* name) {
             TestSupport::waitForUiSettled(window, 300);
@@ -573,7 +581,9 @@ private slots:
         auto* dialog = window->findChild<QObject*>(QStringLiteral("backupDialog"));
         QVERIFY(dialog != nullptr);
         QTRY_VERIFY(dialog->property("opened").toBool());
-        QCOMPARE(dialog->property("step").toInt(), 1);
+        const auto plan = [dialog]() { return dialog->property("plan").value<QObject*>(); };
+        QVERIFY(plan() != nullptr);
+        QCOMPARE(plan()->property("step").toInt(), 1);
         QVERIFY(!find("backupBackButton")->isVisible());
         const QList<const char*> tiles{"expMessagesTile", "expPhotosTile", "expVideosTile", "expFilesTile", "expVoiceTile"};
         for (const char* tile : tiles) toggle(find(tile), false);
@@ -583,9 +593,9 @@ private slots:
         shot("backup_step1");
 
         click("backupNextButton");
-        QCOMPARE(dialog->property("step").toInt(), 2);
+        QCOMPARE(plan()->property("step").toInt(), 2);
         QMetaObject::invokeMethod(find("backupTargetPc"), "chosen");
-        QVERIFY(dialog->property("toPc").toBool());
+        QVERIFY(plan()->property("toPc").toBool());
         QVERIFY(find("backupTargetPc")->property("selected").toBool());
         QVERIFY(!find("backupTargetZalos")->property("selected").toBool());
         shot("backup_step2");
@@ -596,7 +606,7 @@ private slots:
         QVERIFY(find("backupTargetZalos")->property("selected").toBool());
 
         click("backupNextButton");
-        QCOMPARE(dialog->property("step").toInt(), 3);
+        QCOMPARE(plan()->property("step").toInt(), 3);
         QCOMPARE(find("backupSummaryTarget")->property("value").toString(), QStringLiteral("Zalos (.zbak)"));
         QVERIFY(!find("backupSummaryContent")->property("value").toString().contains(
             find("expMessagesTile")->property("label").toString()));
@@ -604,23 +614,23 @@ private slots:
         shot("backup_step3");
         emit client.dataTransfer()->exportFinished(true, QString(), QStringLiteral("Fixture stray"));
         QVERIFY(!find("backupResultRow")->isVisible());
-        QMetaObject::invokeMethod(dialog, "beginTransfer");
+        QMetaObject::invokeMethod(plan(), "begin");
         QVERIFY(!find("backupBackButton")->isVisible());
         emit client.dataTransfer()->exportFinished(false, QString(), QStringLiteral("Fixture failure"));
         QTRY_VERIFY(find("backupResultRow")->isVisible());
         QCOMPARE(find("backupResultText")->property("text").toString(), QStringLiteral("Fixture failure"));
         QVERIFY(find("backupBackButton")->isVisible());
-        QMetaObject::invokeMethod(dialog, "beginTransfer");
+        QMetaObject::invokeMethod(plan(), "begin");
         QVERIFY(!find("backupResultRow")->isVisible());
         emit client.dataTransfer()->exportFinished(true, QString(), QStringLiteral("Fixture success"));
-        QVERIFY(dialog->property("done").toBool());
+        QVERIFY(plan()->property("done").toBool());
         shot("backup_done");
         click("backupNextButton");
         QTRY_VERIFY(!dialog->property("visible").toBool());
         click("openBackupButton");
         QTRY_VERIFY(dialog->property("opened").toBool());
-        QCOMPARE(dialog->property("step").toInt(), 1);
-        QVERIFY(!dialog->property("done").toBool());
+        QCOMPARE(plan()->property("step").toInt(), 1);
+        QVERIFY(!plan()->property("done").toBool());
 
         client.ui()->setShowSettingsModal(false);
         window->resize(400, 600);
@@ -933,8 +943,8 @@ private slots:
         QTRY_VERIFY(row->isVisible());
         QCOMPARE(client.render()->vulkanSupport(), -1);
         client.render()->finishVulkanProbeForTesting(1);
-        auto* vulkan = window->findChild<QQuickItem*>(QStringLiteral("renderVulkanOption"));
-        auto* openGl = window->findChild<QQuickItem*>(QStringLiteral("renderOpenGlOption"));
+        auto* vulkan = findItem(row, QStringLiteral("renderVulkanOption"));
+        auto* openGl = findItem(row, QStringLiteral("renderOpenGlOption"));
         QVERIFY(vulkan != nullptr && openGl != nullptr);
         QVERIFY(openGl->property("selected").toBool());
         QVERIFY(!vulkan->property("available").toBool());
@@ -1624,46 +1634,37 @@ private slots:
 
         client.ui()->setProperty("showSettingsModal", true);
 
-        QList<QQuickItem*> icons;
-        QList<QQuickItem*> labels;
-        QTRY_VERIFY_WITH_TIMEOUT(([&]() {
-            icons.clear();
-            labels.clear();
-            findVisual(window->contentItem(), QStringLiteral("settingsNavIcon"), icons);
-            findVisual(window->contentItem(), QStringLiteral("settingsNavLabel"), labels);
-            return icons.size() == 11 && labels.size() == 11;
-        }()), 2000);
-        QCOMPARE(icons.size(), 11);
-        QCOMPARE(labels.size(), 11);
+        QList<Paint::TileItem*> tabs;
+        const auto collect = [&]() {
+            QList<QQuickItem*> found;
+            findVisual(window->contentItem(), QStringLiteral("settingsNavTab"), found);
+            tabs.clear();
+            for (QQuickItem* item : std::as_const(found)) tabs << qobject_cast<Paint::TileItem*>(item);
+            return tabs.size() == 11 && !tabs.contains(nullptr);
+        };
+        const auto iconBox = [](const Paint::TileItem* tab) { return tab->layoutParts().icon; };
+        const auto labelFits = [](Paint::TileItem* tab) {
+            tab->ensurePolished();
+            return !tab->text().isEmpty() && tab->layoutParts().text.right() <= tab->width() && tab->implicitWidth() <= tab->width() + 0.5;
+        };
+        QTRY_VERIFY_WITH_TIMEOUT(collect(), 2000);
 
         for (const int pct : {100, 150, 80, 125, 110, 90, 100}) {
             themeMgr.setInterfaceScalePercent(pct);
             const qreal expectedPx = std::round(18.0 * pct / 100.0);
-            QTRY_VERIFY_WITH_TIMEOUT(qAbs(icons.first()->width() - expectedPx) <= 1.0, 2000);
+            QTRY_VERIFY_WITH_TIMEOUT(qAbs(iconBox(tabs.first()).width() - expectedPx) <= 1.0, 2000);
             QTest::qWait(20);
 
-            icons.clear();
-            labels.clear();
-            findVisual(window->contentItem(), QStringLiteral("settingsNavIcon"), icons);
-            findVisual(window->contentItem(), QStringLiteral("settingsNavLabel"), labels);
-            QCOMPARE(icons.size(), 11);
-            QCOMPARE(labels.size(), 11);
+            QVERIFY(collect());
 
-            for (QQuickItem* icon : std::as_const(icons)) {
-                QVERIFY2(qAbs(icon->width() - icon->height()) <= 0.5,
-                         qPrintable(QStringLiteral("scale=%1 icon %2x%3 stretched")
-                                    .arg(pct).arg(icon->width()).arg(icon->height())));
-                QVERIFY2(qAbs(icon->width() - expectedPx) <= 1.0,
-                         qPrintable(QStringLiteral("scale=%1 icon width %2 != %3")
-                                    .arg(pct).arg(icon->width()).arg(expectedPx)));
-            }
-            for (QQuickItem* label : std::as_const(labels)) {
-                QVERIFY2(!label->property("truncated").toBool(),
-                         qPrintable(QStringLiteral("scale=%1 nav label '%2' truncated (w=%3, imp=%4)")
-                                    .arg(pct)
-                                    .arg(label->property("text").toString())
-                                    .arg(label->width())
-                                    .arg(label->property("implicitWidth").toReal())));
+            for (Paint::TileItem* tab : std::as_const(tabs)) {
+                const QRectF icon = iconBox(tab);
+                QVERIFY2(qAbs(icon.width() - icon.height()) <= 0.5,
+                         qPrintable(QStringLiteral("scale=%1 icon %2x%3 stretched").arg(pct).arg(icon.width()).arg(icon.height())));
+                QVERIFY2(qAbs(icon.width() - expectedPx) <= 1.0,
+                         qPrintable(QStringLiteral("scale=%1 icon width %2 != %3").arg(pct).arg(icon.width()).arg(expectedPx)));
+                QVERIFY2(labelFits(tab), qPrintable(QStringLiteral("scale=%1 nav label '%2' truncated (w=%3, imp=%4)")
+                                                        .arg(pct).arg(tab->text()).arg(tab->width()).arg(tab->implicitWidth())));
             }
         }
 
@@ -1679,19 +1680,11 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(window->width(), 800, 1000);
         themeMgr.setInterfaceScalePercent(150);
         const qreal px150 = std::round(18.0 * 150 / 100.0);
-        QTRY_VERIFY_WITH_TIMEOUT(qAbs(icons.first()->width() - px150) <= 1.0, 2000);
+        QTRY_VERIFY_WITH_TIMEOUT(qAbs(iconBox(tabs.first()).width() - px150) <= 1.0, 2000);
         QTest::qWait(20);
-        icons.clear();
-        labels.clear();
-        findVisual(window->contentItem(), QStringLiteral("settingsNavIcon"), icons);
-        findVisual(window->contentItem(), QStringLiteral("settingsNavLabel"), labels);
-        QCOMPARE(icons.size(), 11);
-        QCOMPARE(labels.size(), 11);
-        for (QQuickItem* label : std::as_const(labels)) {
-            QVERIFY2(!label->property("truncated").toBool(),
-                     qPrintable(QStringLiteral("800px/150%% nav label '%1' truncated")
-                                .arg(label->property("text").toString())));
-        }
+        QVERIFY(collect());
+        for (Paint::TileItem* tab : std::as_const(tabs))
+            QVERIFY2(labelFits(tab), qPrintable(QStringLiteral("800px/150%% nav label '%1' truncated").arg(tab->text())));
 
         themeMgr.setInterfaceScalePercent(100);
         client.ui()->setProperty("showSettingsModal", false);

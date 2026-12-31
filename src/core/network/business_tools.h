@@ -37,6 +37,8 @@ class BusinessTools : public SessionService {
     Q_PROPERTY(Zalos::Core::Views::BusinessProfileView* profileView READ profileView CONSTANT FINAL)
     Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::BusinessCatalogView> catalogs READ catalogs NOTIFY dataChanged FINAL)
     Q_PROPERTY(int catalogCount READ catalogCount NOTIFY dataChanged FINAL)
+    Q_PROPERTY(QString catalogEmptyTitle READ catalogEmptyTitle NOTIFY dataChanged FINAL)
+    Q_PROPERTY(QString catalogEmptyHint READ catalogEmptyHint NOTIFY dataChanged FINAL)
     Q_PROPERTY(bool catalogUnavailable READ catalogUnavailable NOTIFY dataChanged FINAL)
     Q_PROPERTY(QString selectedCatalogId READ selectedCatalogId NOTIFY dataChanged FINAL)
     Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::BusinessProductView> products READ products NOTIFY dataChanged FINAL)
@@ -100,6 +102,8 @@ public:
     QStringList productFormPhotos() const { return m_formPhotos; }
     int productFormPhotoCount() const { return static_cast<int>(m_formPhotos.size()); }
     bool canAddProductPhoto() const { return m_formPhotos.size() < limitPhotosPerProduct(); }
+    QString catalogEmptyTitle() const;
+    QString catalogEmptyHint() const;
     bool savingProduct() const { return m_savingProduct; }
     static QPair<qint64, qint64> autoReplyWindow(bool allDay, int startMinute, int endMinute, const QDateTime& now);
 
@@ -121,6 +125,9 @@ public:
     Q_INVOKABLE bool checkCanDeleteCatalog();
     Q_INVOKABLE bool checkCanCreateProduct(const QString& catalogId);
     Q_INVOKABLE void beginProductForm(const QString& productId);
+    Q_INVOKABLE bool openProductForm(Zalos::Core::Views::BusinessProductDraft* draft, Zalos::Core::Views::BusinessProductView* product);
+    Q_INVOKABLE bool submitProduct(Zalos::Core::Views::BusinessProductDraft* draft, const QString& name, const QString& price,
+                                   const QString& description);
     Q_INVOKABLE bool addProductPhoto(const QString& fileUrl);
     Q_INVOKABLE void removeProductPhoto(int index);
     QString catalogShareLink(const QString& catalogId) const;

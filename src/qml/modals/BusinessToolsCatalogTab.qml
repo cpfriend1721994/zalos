@@ -9,29 +9,17 @@ Item {
     signal deleteProductsRequested()
     signal photoPickRequested()
     id: catalogTab
-    property string editingProductId: ""
-    property real editingCreateTime: 0
+    BusinessProductDraft {
+        id: draft
+    }
     property bool catalogFormOpen: false
     property bool productFormOpen: false
 
-    function startCreateProduct(): void {
-        if (!ZaloClient.business.checkCanCreateProduct(ZaloClient.business.selectedCatalogId)) return;
-        ZaloClient.business.beginProductForm("");
-        catalogTab.editingProductId = "";
-        catalogTab.editingCreateTime = 0;
-        prodName.text = "";
-        prodPrice.text = "";
-        prodDesc.text = "";
-        catalogTab.productFormOpen = true;
-    }
-
-    function startEditProduct(p: BusinessProductView): void {
-        ZaloClient.business.beginProductForm(p.productId);
-        catalogTab.editingProductId = p.productId;
-        catalogTab.editingCreateTime = p.createTime;
-        prodName.text = p.name;
-        prodPrice.text = p.price;
-        prodDesc.text = p.description;
+    function openProductForm(product: BusinessProductView): void {
+        if (!ZaloClient.business.openProductForm(draft, product)) return;
+        prodName.text = draft.name;
+        prodPrice.text = draft.price;
+        prodDesc.text = draft.description;
         catalogTab.productFormOpen = true;
     }
 
@@ -73,11 +61,8 @@ Item {
                 text: "+ " + I18n.t("Sản phẩm", "Product")
                 enabled: ZaloClient.business.selectedCatalogId !== ""
                 onClicked: {
-                    if (catalogTab.productFormOpen && catalogTab.editingProductId === "") {
-                        catalogTab.productFormOpen = false;
-                    } else {
-                        catalogTab.startCreateProduct();
-                    }
+                    if (catalogTab.productFormOpen && !draft.editing) catalogTab.productFormOpen = false;
+                    else catalogTab.openProductForm(null);
                 }
             }
         }
@@ -291,29 +276,14 @@ Item {
                         onClicked: catalogTab.productFormOpen = false
                     }
                     ZButton {
-                        text: catalogTab.editingProductId !== ""
+                        text: draft.editing
                               ? I18n.t("Cập nhật", "Update")
                               : I18n.t("Lưu sản phẩm", "Save Product")
                         enabled: !TextUtils.isBlank(prodName.text) && !TextUtils.isBlank(prodPrice.text)
                                  && !ZaloClient.business.savingProduct
                         onClicked: {
-                            let started = false;
-                            if (catalogTab.editingProductId !== "") {
-                                started = ZaloClient.business.updateProduct(
-                                    ZaloClient.business.selectedCatalogId,
-                                    catalogTab.editingProductId,
-                                    prodName.text,
-                                    prodPrice.text,
-                                    prodDesc.text,
-                                    catalogTab.editingCreateTime);
-                            } else {
-                                started = ZaloClient.business.createProduct(
-                                    ZaloClient.business.selectedCatalogId,
-                                    prodName.text,
-                                    prodPrice.text,
-                                    prodDesc.text);
-                            }
-                            if (started) catalogTab.productFormOpen = false;
+                            if (ZaloClient.business.submitProduct(draft, prodName.text, prodPrice.text, prodDesc.text))
+                                catalogTab.productFormOpen = false;
                         }
                     }
                 }
@@ -444,7 +414,7 @@ Item {
                         ZButton {
                             variant: "secondary"
                             text: I18n.t("Sửa", "Edit")
-                            onClicked: catalogTab.startEditProduct(prodRow.modelData)
+                            onClicked: catalogTab.openProductForm(prodRow.modelData)
                         }
                         ZButton {
                             variant: "danger"
@@ -461,23 +431,8 @@ Item {
                 visible: ZaloClient.business.productCount === 0
                 busy: ZaloClient.business.loading
                 iconName: "catalog"
-                title: ZaloClient.business.loading
-                       ? I18n.t("Đang tải sản phẩm…", "Loading products…")
-                       : ZaloClient.business.catalogUnavailable
-                       ? I18n.t("Tài khoản của bạn chưa dùng được Danh mục sản phẩm",
-                                "Product catalog isn't available for your account")
-                       : (ZaloClient.business.catalogCount === 0
-                          ? I18n.t("Chưa có danh mục sản phẩm", "No product catalogs yet")
-                          : I18n.t("Chưa có sản phẩm nào trong danh mục này", "No products in this catalog"))
-                subtitle: ZaloClient.business.loading ? ""
-                          : ZaloClient.business.catalogUnavailable
-                          ? I18n.t("Zalo chưa mở tính năng này cho tài khoản. Hãy thử lại sau.",
-                                   "Zalo hasn't enabled this feature for your account yet. Please try again later.")
-                          : (ZaloClient.business.catalogCount === 0
-                             ? I18n.t("Bấm \"+ Danh mục\" phía trên để tạo danh mục đầu tiên.",
-                                      "Click \"+ Catalog\" above to create your first catalog.")
-                             : I18n.t("Bấm \"+ Sản phẩm\" phía trên để thêm sản phẩm và đồng bộ lên Zalo.",
-                                      "Click \"+ Product\" above to add products synced to Zalo."))
+                title: ZaloClient.business.catalogEmptyTitle
+                subtitle: ZaloClient.business.catalogEmptyHint
             }
         }
     }

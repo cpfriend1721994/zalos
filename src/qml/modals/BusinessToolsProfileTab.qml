@@ -40,35 +40,32 @@ Flickable {
             property string label: ""
             property string value: ""
             property string linkUrl: ""
+            readonly property bool filled: infoBox.value !== ""
             Layout.fillWidth: true
             implicitHeight: infoInner.implicitHeight + 16
             radius: 8
             color: ThemeManager.cardBackgroundColor
             border.width: 0
-            ColumnLayout {
+            ZTextPair {
                 id: infoInner
                 anchors.fill: parent
                 anchors.margins: 10
                 spacing: 3
-                ZCaption {
-                    Layout.fillWidth: true
-                    text: infoBox.label
-                }
-                ZText {
-                    Layout.fillWidth: true
-                    text: infoBox.value !== "" ? infoBox.value : I18n.t("Chưa thiết lập", "Not set")
-                    wrapMode: Text.Wrap
-                    font.weight: infoBox.value !== "" ? Font.Medium : Font.Normal
-                    color: infoBox.linkUrl !== "" && infoBox.value !== ""
-                           ? Theme.linkColor
-                           : (infoBox.value !== "" ? ThemeManager.textColor : ThemeManager.secondaryTextColor)
-                    MouseArea {
-                        anchors.fill: parent
-                        enabled: infoBox.linkUrl !== "" && infoBox.value !== ""
-                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: ZaloClient.links.openExternalUrl(infoBox.linkUrl)
-                    }
-                }
+                title: infoBox.label
+                titlePx: Theme.fontCaption
+                titleWeight: Font.Normal
+                titleColor: ThemeManager.secondaryTextColor
+                detail: infoBox.filled ? infoBox.value : I18n.t("Chưa thiết lập", "Not set")
+                detailPx: Theme.fontBody
+                detailLines: 0
+                detailWeight: infoBox.filled ? Font.Medium : Font.Normal
+                detailColor: !infoBox.filled ? ThemeManager.secondaryTextColor : (infoBox.linkUrl !== "" ? Theme.linkColor : ThemeManager.textColor)
+            }
+            MouseArea {
+                anchors.fill: infoInner
+                enabled: infoBox.linkUrl !== "" && infoBox.filled
+                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: ZaloClient.links.openExternalUrl(infoBox.linkUrl)
             }
         }
 

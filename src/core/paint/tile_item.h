@@ -160,7 +160,7 @@ protected:
 
 private:
     bool hot() const { return m_highlighted || (hovered() && !m_reusing && m_available && isEnabled()); }
-    QFont textFont() const;
+    QFont textFont(bool bold) const;
     QFont detailFont() const;
 
     Parts m_parts;

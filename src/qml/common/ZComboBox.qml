@@ -27,9 +27,10 @@ Item {
         function onDataChanged(): void { control.modelRevision += 1; }
     }
     readonly property string currentText: control.displayText
+    Component.onCompleted: control.modelRevision += 1
     readonly property bool hovered: comboMouse.containsMouse
     readonly property real availableWidth: Math.max(0, control.width - Theme.dp34)
-    readonly property real longestLabelWidth: control.measureLabels && control.count > 0
+    readonly property real longestLabelWidth: control.measureLabels && control.count > 0 && control.modelRevision >= 0
         ? TextUtils.maxModelTextWidth(control.model, control.textRole, control.font)
         : 0
     readonly property ZPopupMenu popup: comboPopup
@@ -87,10 +88,11 @@ Item {
         spacing: Theme.dp8
         ZIcon {
             id: comboIcon
+            objectName: "comboIcon"
             visible: control.iconRole !== "" && comboIcon.name !== ""
             Layout.leftMargin: Theme.dp10
             Layout.alignment: Qt.AlignVCenter
-            name: VariantRoles.indexedRoleText(control.model, control.currentIndex, control.iconRole)
+            name: control.modelRevision >= 0 ? VariantRoles.indexedRoleText(control.model, control.currentIndex, control.iconRole) : ""
             size: 16
             color: ThemeManager.iconColor
         }

@@ -107,58 +107,32 @@ ZModal {
                 height: tabFlick.height
                 spacing: 12
 
-                ListModel {
-                    id: tabsModel
-                    ListElement { tabKey: "profile"; tabVi: "Hồ sơ kinh doanh"; tabEn: "Profile"; tabIcon: "biz_tools" }
-                    ListElement { tabKey: "catalog"; tabVi: "Danh mục sản phẩm"; tabEn: "Catalog"; tabIcon: "catalog" }
-                    ListElement { tabKey: "autoreply"; tabVi: "Trả lời tự động"; tabEn: "Auto Reply"; tabIcon: "autoreply" }
-                    ListElement { tabKey: "package"; tabVi: "Gói zBusiness"; tabEn: "Package"; tabIcon: "briefcase" }
-                }
                 Repeater {
-                    model: tabsModel
+                    model: PageList { name: "business" }
 
-                    Rectangle {
+                    ZTile {
                         id: tabBtn
-                        required property string tabKey
-                        required property string tabVi
-                        required property string tabEn
-                        required property string tabIcon
-                        readonly property bool selected: ZaloClient.business.tab === tabBtn.tabKey
-
+                        required property string key
+                        required property string label
+                        required property string glyph
                         anchors.verticalCenter: tabRowStrip.verticalCenter
                         height: Theme.dp30
-                        width: tabInner.implicitWidth + Theme.dp20
+                        width: tabBtn.implicitWidth
                         radius: height / 2
+                        selected: ZaloClient.business.tab === tabBtn.key
                         onSelectedChanged: if (tabBtn.selected) tabFlick.revealItem(tabBtn)
-                        color: tabBtn.selected
-                               ? ThemeManager.accentTonalColor
-                               : (tabBtnMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
-
-                        RowLayout {
-                            id: tabInner
-                            anchors.centerIn: parent
-                            spacing: 6
-                            ZIcon {
-                                name: tabBtn.tabIcon
-                                size: 14
-                                color: tabBtn.selected ? ThemeManager.accentTonalTextColor : ThemeManager.secondaryTextColor
-                            }
-                            ZText {
-                                text: I18n.t(tabBtn.tabVi, tabBtn.tabEn)
-                                font.pixelSize: Theme.fontSmall
-                                font.weight: tabBtn.selected ? Font.DemiBold : Font.Normal
-                                color: tabBtn.selected ? ThemeManager.accentTonalTextColor
-                                                       : ThemeManager.secondaryTextColor
-                            }
-                        }
-
-                        MouseArea {
-                            id: tabBtnMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: ZaloClient.business.tab = tabBtn.tabKey
-                        }
+                        selectedColor: ThemeManager.accentTonalColor
+                        textColor: ThemeManager.secondaryTextColor
+                        selectedTextColor: ThemeManager.accentTonalTextColor
+                        boldWhenSelected: true
+                        leftInset: Theme.dp10
+                        rightInset: Theme.dp10
+                        itemSpacing: 6
+                        iconName: tabBtn.glyph
+                        iconSize: 14
+                        text: tabBtn.label
+                        fontPx: Theme.fontSmall
+                        onClicked: ZaloClient.business.tab = tabBtn.key
                     }
                 }
             }

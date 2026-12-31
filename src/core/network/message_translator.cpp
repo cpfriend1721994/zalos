@@ -123,6 +123,12 @@ void MessageTranslator::setTargetLanguage(const QString& language) {
     emit settingsChanged();
 }
 
+void MessageTranslator::setChoice(const QString& choice) {
+    const bool wanted = choice != QLatin1String("off");
+    if (wanted) setTargetLanguage(choice);
+    setEnabled(wanted);
+}
+
 QStringList MessageTranslator::targetLanguages() {
     QStringList codes;
     codes.reserve(qsizetype(kTargetLanguages.size()));

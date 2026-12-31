@@ -9,13 +9,6 @@ ColumnLayout {
     readonly property Item autoSaveSectionItem: autoSaveTitle
     readonly property Item backupSectionItem: backupTitle
 
-    function captionFor(saved: bool, capped: bool): string {
-        if (!saved) return I18n.t("Không tự lưu", "Not saved");
-        return capped && ZaloClient.mediaArchive.maxAutoSaveMb > 0
-            ? I18n.t("Tối đa %1 MB", "Up to %1 MB").arg(ZaloClient.mediaArchive.maxAutoSaveMb)
-            : I18n.t("Mọi dung lượng", "Any size");
-    }
-
     onVisibleChanged: if (visible) ZaloClient.mediaArchive.refreshStatsAsync()
     Component.onCompleted: if (visible) ZaloClient.mediaArchive.refreshStatsAsync()
 
@@ -38,41 +31,25 @@ ColumnLayout {
         objectName: "autoSaveTiles"
         count: 4
 
-        SettingsMediaTile {
-            objectName: "autoSavePhotosTile"
-            width: autoSaveTiles.tileWidth
+        SettingTile {
+            setting: "autoSavePhotosTile"
             glyph: "image"
-            label: I18n.t("Ảnh", "Photos")
-            checked: ZaloClient.mediaArchive.autoSavePhotos
-            caption: dataTab.captionFor(checked, false)
-            onToggled: function(v: bool): void { ZaloClient.mediaArchive.autoSavePhotos = v; }
-        }
-        SettingsMediaTile {
-            objectName: "autoSaveVideosTile"
             width: autoSaveTiles.tileWidth
+        }
+        SettingTile {
+            setting: "autoSaveVideosTile"
             glyph: "video"
-            label: I18n.t("Video", "Videos")
-            checked: ZaloClient.mediaArchive.autoSaveVideos
-            caption: dataTab.captionFor(checked, true)
-            onToggled: function(v: bool): void { ZaloClient.mediaArchive.autoSaveVideos = v; }
-        }
-        SettingsMediaTile {
-            objectName: "autoSaveFilesTile"
             width: autoSaveTiles.tileWidth
+        }
+        SettingTile {
+            setting: "autoSaveFilesTile"
             glyph: "file"
-            label: I18n.t("Tệp", "Files")
-            checked: ZaloClient.mediaArchive.autoSaveFiles
-            caption: dataTab.captionFor(checked, true)
-            onToggled: function(v: bool): void { ZaloClient.mediaArchive.autoSaveFiles = v; }
-        }
-        SettingsMediaTile {
-            objectName: "autoSaveVoiceTile"
             width: autoSaveTiles.tileWidth
+        }
+        SettingTile {
+            setting: "autoSaveVoiceTile"
             glyph: "mic"
-            label: I18n.t("Tin thoại", "Voice")
-            checked: ZaloClient.mediaArchive.autoSaveVoice
-            caption: dataTab.captionFor(checked, false)
-            onToggled: function(v: bool): void { ZaloClient.mediaArchive.autoSaveVoice = v; }
+            width: autoSaveTiles.tileWidth
         }
     }
 
@@ -80,19 +57,9 @@ ColumnLayout {
         objectName: "autoSaveGroup"
         Layout.topMargin: Theme.dp4
 
-        SettingsRow {
-            objectName: "autoSaveLimitRow"
-            title: I18n.t("Giới hạn mỗi video, tệp", "Limit per video or file")
-            subtitle: I18n.t("Lớn hơn mức này sẽ không tự lưu", "Anything larger is not auto-saved")
-            ZComboBox {
-                id: mediaCapBox
-                enabled: ZaloClient.mediaArchive.autoSaveVideos || ZaloClient.mediaArchive.autoSaveFiles
-                readonly property list<int> caps: [10, 25, 50, 100, 250, 500, 0]
-                readonly property list<var> sizeLabels: ["10 MB", "25 MB", "50 MB", "100 MB", "250 MB", "500 MB", I18n.t("Không giới hạn", "Unlimited")]
-                model: sizeLabels
-                currentIndex: Math.max(0, caps.indexOf(ZaloClient.mediaArchive.maxAutoSaveMb))
-                onActivated: function(index: int): void { ZaloClient.mediaArchive.maxAutoSaveMb = mediaCapBox.caps[index]; }
-            }
+        SettingMenu {
+            setting: "autoSaveLimitRow"
+            menuEnabled: ZaloClient.mediaArchive.autoSaveVideos || ZaloClient.mediaArchive.autoSaveFiles
         }
 
         SettingsRow {

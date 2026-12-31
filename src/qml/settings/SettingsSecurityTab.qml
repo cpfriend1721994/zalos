@@ -15,6 +15,41 @@ ColumnLayout {
         textColor: statusPill.active ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
     }
 
+    component DeviceCard: ZSurface {
+        id: deviceCard
+        property string glyph: ""
+        property string title: ""
+        property string meta: ""
+        default property alias trailing: deviceLine.data
+
+        Layout.fillWidth: true
+        implicitHeight: deviceLine.implicitHeight + Theme.dp16
+        radius: Theme.radiusSmall
+
+        RowLayout {
+            id: deviceLine
+            anchors.left: deviceCard.left
+            anchors.right: deviceCard.right
+            anchors.verticalCenter: deviceCard.verticalCenter
+            anchors.margins: Theme.dp10
+            spacing: Theme.dp10
+
+            ZIconBadge {
+                size: Theme.dp32
+                color: "transparent"
+                iconName: deviceCard.glyph
+                iconSize: 17
+            }
+
+            ZTextPair {
+                Layout.fillWidth: true
+                title: deviceCard.title
+                detail: deviceCard.meta
+                detailLines: 0
+            }
+        }
+    }
+
     component CardHeader: Flow {
         id: cardHeader
         property string iconName: ""
@@ -124,6 +159,11 @@ ColumnLayout {
             }
         }
 
+        SettingEntry {
+            id: autoLockEntry
+            name: "autoLockRow"
+        }
+
         RowLayout {
             Layout.fillWidth: true
             visible: ZaloClient.appLock.hasPasscode
@@ -132,23 +172,10 @@ ColumnLayout {
             ZText {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: I18n.t("Tự khóa khi không dùng", "Auto-lock when idle")
+                text: autoLockEntry.title
             }
 
-            ZComboBox {
-                id: autoLockBox
-                readonly property list<int> minutes: [0, 1, 5, 15, 60]
-                readonly property list<var> labels: [
-                    I18n.t("Tắt", "Off"),
-                    I18n.t("1 phút", "1 minute"),
-                    I18n.t("5 phút", "5 minutes"),
-                    I18n.t("15 phút", "15 minutes"),
-                    I18n.t("1 giờ", "1 hour")
-                ]
-                model: labels
-                currentIndex: Math.max(0, minutes.indexOf(ZaloClient.appLock.autoLockMinutes))
-                onActivated: function(index: int): void { ZaloClient.appLock.autoLockMinutes = autoLockBox.minutes[index]; }
-            }
+            SettingCombo { entry: autoLockEntry }
         }
 
         Flow {
@@ -266,49 +293,18 @@ ColumnLayout {
             }
         }
 
-        ZSurface {
-            id: currentDeviceCard
+        DeviceCard {
             objectName: "currentZalosDeviceRow"
-            Layout.fillWidth: true
-            implicitHeight: currentDevRow.implicitHeight + Theme.dp16
-            radius: Theme.radiusSmall
+            glyph: "zalos"
+            title: "Zalos"
+            meta: ZaloClient.currentDeviceSummary
+                  + (ZaloClient.devices.currentTimeText !== "" ? " · " + ZaloClient.devices.currentTimeText : "")
 
-            RowLayout {
-                id: currentDevRow
-                anchors.left: currentDeviceCard.left
-                anchors.right: currentDeviceCard.right
-                anchors.verticalCenter: currentDeviceCard.verticalCenter
-                anchors.margins: Theme.dp10
-                spacing: Theme.dp10
-
-                Item {
-                    Layout.alignment: Qt.AlignVCenter
-                    Layout.preferredWidth: Theme.dp32
-                    Layout.preferredHeight: Theme.dp32
-
-                    ZIcon {
-                        anchors.centerIn: parent
-                        name: "zalos"
-                        size: 17
-                        color: Theme.zaloBlueTonalText
-                    }
-                }
-
-                ZTextPair {
-                    Layout.fillWidth: true
-                    spacing: Theme.dp3
-                    title: "Zalos"
-                    detail: ZaloClient.currentDeviceSummary
-                            + (ZaloClient.devices.currentTimeText !== "" ? " · " + ZaloClient.devices.currentTimeText : "")
-                    detailLines: 0
-                }
-
-                ZPill {
-                    implicitHeight: Theme.dp24
-                    text: I18n.t("Thiết bị này", "This device")
-                    textColor: Theme.textOnColor
-                    color: Theme.zaloBlue
-                }
+            ZPill {
+                implicitHeight: Theme.dp24
+                text: I18n.t("Thiết bị này", "This device")
+                textColor: Theme.textOnColor
+                color: Theme.zaloBlue
             }
         }
 
@@ -325,102 +321,18 @@ ColumnLayout {
         Repeater {
             id: devicesRepeater
             model: VariantRowModel { rows: ZaloClient.devices.otherRows }
-            delegate: ZSurface {
-                id: devRow
+            delegate: DeviceCard {
+                id: deviceRow
                 objectName: "linkedDeviceRow"
+                required glyph
+                required title
+                required meta
                 required property bool isCompanion
-                required property string platformKind
-                required property string statusKind
-                required property string deviceName
-                required property string timeText
-                required property string expireText
 
-                readonly property string deviceTitle: {
-                    let base = "";
-                    if (!devRow.isCompanion) {
-                        base = I18n.t("Điện thoại chính", "Primary phone");
-                    } else if (devRow.platformKind === "pc") {
-                        base = "Zalo PC";
-                    } else if (devRow.platformKind === "web") {
-                        base = "Zalo Web";
-                    } else if (devRow.platformKind === "mobile") {
-                        base = I18n.t("Zalo di động", "Zalo Mobile");
-                    } else {
-                        base = I18n.t("Thiết bị đi kèm", "Linked device");
-                    }
-                    return devRow.deviceName !== "" ? base + " · " + devRow.deviceName : base;
-                }
-
-                readonly property string statusText: {
-                    if (devRow.statusKind === "stale") return I18n.t("Chưa đồng bộ", "Inactive");
-                    if (devRow.statusKind === "deactivated") return I18n.t("Đã vô hiệu", "Deactivated");
-                    return I18n.t("Đang liên kết", "Linked");
-                }
-
-                readonly property string metaLine: {
-                    let parts = devRow.statusText;
-                    if (devRow.timeText !== "") parts += " · " + I18n.t("Cập nhật %1", "Updated %1").arg(devRow.timeText);
-                    else if (devRow.expireText !== "") parts += " · " + I18n.t("Hết hạn %1", "Expires %1").arg(devRow.expireText);
-                    return parts;
-                }
-
-                Layout.fillWidth: true
-                implicitHeight: devRowLayout.implicitHeight + Theme.dp16
-                radius: Theme.radiusSmall
-
-                RowLayout {
-                    id: devRowLayout
-                    anchors.left: devRow.left
-                    anchors.right: devRow.right
-                    anchors.verticalCenter: devRow.verticalCenter
-                    anchors.margins: Theme.dp10
-                    spacing: Theme.dp10
-
-                    Item {
-                        Layout.alignment: Qt.AlignVCenter
-                        Layout.preferredWidth: Theme.dp32
-                        Layout.preferredHeight: Theme.dp32
-
-                        ZIcon {
-                            anchors.centerIn: parent
-                            name: (!devRow.isCompanion || devRow.platformKind === "mobile")
-                                  ? "smartphone"
-                                  : (devRow.platformKind === "web" ? "globe"
-                                  : (devRow.platformKind === "pc" ? "zalos" : "laptop"))
-                            size: 17
-                            color: Theme.zaloBlueTonalText
-                        }
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: Theme.dp2
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Theme.dp6
-
-                            ZText {
-                                Layout.fillWidth: true
-                                text: devRow.deviceTitle
-                                elide: Text.ElideRight
-                                font.weight: Font.DemiBold
-                                font.pixelSize: Theme.fontSmall
-                            }
-
-                            StatusPill {
-                                visible: !devRow.isCompanion
-                                active: true
-                                text: I18n.t("Thiết bị chính", "Primary")
-                            }
-                        }
-
-                        ZCaption {
-                            Layout.fillWidth: true
-                            text: devRow.metaLine
-                            elide: Text.ElideRight
-                        }
-                    }
+                StatusPill {
+                    visible: !deviceRow.isCompanion
+                    active: true
+                    text: I18n.t("Thiết bị chính", "Primary")
                 }
             }
         }

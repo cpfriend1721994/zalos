@@ -1,6 +1,7 @@
 #include "linked_devices.h"
 
 #include "base/epoch_time.h"
+#include "platform/language.h"
 #include "zalo_session.h"
 
 #include <QDateTime>
@@ -12,9 +13,35 @@ namespace Zalos::Core::Network {
 
 namespace {
 constexpr qint64 kFreshMs = 2 * 60 * 1000;
+
+QString deviceTitle(bool companion, const QString& platform, const QString& name) {
+    QString base = Platform::L("Thiết bị đi kèm", "Linked device");
+    if (!companion) base = Platform::L("Điện thoại chính", "Primary phone");
+    else if (platform == QLatin1String("pc")) base = QStringLiteral("Zalo PC");
+    else if (platform == QLatin1String("web")) base = QStringLiteral("Zalo Web");
+    else if (platform == QLatin1String("mobile")) base = Platform::L("Zalo di động", "Zalo Mobile");
+    return name.isEmpty() ? base : base + QStringLiteral(" · ") + name;
 }
 
-LinkedDevices::LinkedDevices(const ServiceHooks& hooks, QObject* parent) : SessionService(hooks, parent) {}
+QString deviceMeta(const QString& status, const QString& time, const QString& expiry) {
+    QString text = Platform::L("Đang liên kết", "Linked");
+    if (status == QLatin1String("stale")) text = Platform::L("Chưa đồng bộ", "Inactive");
+    else if (status == QLatin1String("deactivated")) text = Platform::L("Đã vô hiệu", "Deactivated");
+    if (!time.isEmpty()) return text + QStringLiteral(" · ") + Platform::L("Cập nhật %1", "Updated %1").arg(time);
+    if (!expiry.isEmpty()) return text + QStringLiteral(" · ") + Platform::L("Hết hạn %1", "Expires %1").arg(expiry);
+    return text;
+}
+
+QString deviceIcon(bool companion, const QString& platform) {
+    if (!companion || platform == QLatin1String("mobile")) return QStringLiteral("smartphone");
+    if (platform == QLatin1String("web")) return QStringLiteral("globe");
+    return platform == QLatin1String("pc") ? QStringLiteral("zalos") : QStringLiteral("laptop");
+}
+}
+
+LinkedDevices::LinkedDevices(const ServiceHooks& hooks, QObject* parent) : SessionService(hooks, parent) {
+    connect(&Platform::Language::instance(), &Platform::Language::changed, this, &LinkedDevices::changed);
+}
 
 void LinkedDevices::reset() {
     dropPendingReplies();
@@ -42,13 +69,19 @@ QVariantList LinkedDevices::otherRows() const {
         if (dev.value(QStringLiteral("isCurrent")).toBool()) continue;
         const QString platform = dev.value(QStringLiteral("platformKind")).toString();
         const QString status = dev.value(QStringLiteral("statusKind")).toString();
+        const bool companion = dev.value(QStringLiteral("isCompanion")).toBool();
+        const QString time = dev.value(QStringLiteral("timeText")).toString();
+        const QString expiry = dev.value(QStringLiteral("expireText")).toString();
         rows.append(QVariantMap{
-            {QStringLiteral("isCompanion"), dev.value(QStringLiteral("isCompanion")).toBool()},
+            {QStringLiteral("title"), deviceTitle(companion, platform, dev.value(QStringLiteral("deviceName")).toString())},
+            {QStringLiteral("meta"), deviceMeta(status, time, expiry)},
+            {QStringLiteral("glyph"), deviceIcon(companion, platform)},
+            {QStringLiteral("isCompanion"), companion},
             {QStringLiteral("platformKind"), platform.isEmpty() ? QStringLiteral("unknown") : platform},
             {QStringLiteral("statusKind"), status.isEmpty() ? QStringLiteral("active") : status},
             {QStringLiteral("deviceName"), dev.value(QStringLiteral("deviceName")).toString()},
-            {QStringLiteral("timeText"), dev.value(QStringLiteral("timeText")).toString()},
-            {QStringLiteral("expireText"), dev.value(QStringLiteral("expireText")).toString()}
+            {QStringLiteral("timeText"), time},
+            {QStringLiteral("expireText"), expiry}
         });
     }
     return rows;

@@ -7,11 +7,8 @@
 #include "models/row_list_model.h"
 
 namespace Zalos::Core::Network {
+
 class ZaloClient;
-}
-
-namespace Zalos::Core::Views {
-
 struct SettingSpec;
 
 class SettingEntry : public Models::RowListModel {
@@ -23,6 +20,7 @@ class SettingEntry : public Models::RowListModel {
     Q_PROPERTY(bool on READ on WRITE setOn NOTIFY changed FINAL)
     Q_PROPERTY(QString value READ value WRITE setValue NOTIFY changed FINAL)
     Q_PROPERTY(QString optionsName READ optionsName NOTIFY changed FINAL)
+    Q_PROPERTY(int currentIndex READ currentIndex NOTIFY changed FINAL)
     Q_PROPERTY(int optionWidth READ optionWidth NOTIFY changed FINAL)
 
 public:
@@ -41,6 +39,8 @@ public:
     void setValue(const QString& value);
     QString optionsName() const;
     int optionWidth() const;
+    int currentIndex() const;
+    Q_INVOKABLE void choose(int row);
 
 public slots:
     void refresh();
@@ -55,6 +55,7 @@ private:
         QString label;
         QString icon;
         QString tip;
+        bool available{true};
     };
 
     int rowTotal() const override { return int(m_rows.size()); }
@@ -62,9 +63,11 @@ private:
     std::span<const Models::RowColumn> columns() const override;
     QObject* source() const;
     bool available() const;
+    QString subtitleNow(bool english) const;
+    QString blockedReason(const QString& value, bool english) const;
     void follow(QObject* object, const char* property);
 
-    QPointer<Network::ZaloClient> m_client;
+    QPointer<ZaloClient> m_client;
     const SettingSpec* m_spec{nullptr};
     QList<Row> m_rows;
     QString m_name;

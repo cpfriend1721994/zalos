@@ -168,6 +168,38 @@ private:
     QStringList m_uids;
 };
 
+class BusinessProductDraft : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool editing READ editing NOTIFY changed FINAL)
+    Q_PROPERTY(QString name READ name NOTIFY changed FINAL)
+    Q_PROPERTY(QString price READ price NOTIFY changed FINAL)
+    Q_PROPERTY(QString description READ description NOTIFY changed FINAL)
+
+public:
+    explicit BusinessProductDraft(QObject* parent = nullptr);
+    void load(const BusinessProductView* product);
+    bool editing() const { return !m_state.productId.isEmpty(); }
+    QString productId() const { return m_state.productId; }
+    QString name() const { return m_state.name; }
+    QString price() const { return m_state.price; }
+    QString description() const { return m_state.description; }
+    qint64 createTime() const { return m_state.createTime; }
+
+signals:
+    void changed();
+
+private:
+    struct State {
+        QString productId;
+        QString name;
+        QString price;
+        QString description;
+        qint64 createTime{0};
+    };
+
+    State m_state;
+};
+
 class BusinessAutoReplyDraft : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool editing READ editing NOTIFY changed FINAL)

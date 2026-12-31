@@ -14,64 +14,16 @@ ZDialog {
     contentSpacing: Theme.dp12
 
     readonly property real overlayHeight: root.parent ? root.parent.height : 0
-    property int step: 1
-    property bool pickedPc: false
-    property string phase: "idle"
-    property string resultText: ""
-    readonly property bool anyPicked: expMessages.checked || expPhotos.checked || expVideos.checked || expFiles.checked || expVoice.checked
-    readonly property bool toPc: root.pickedPc && expMessages.checked
-    readonly property bool running: root.phase === "running"
-    readonly property bool done: root.phase === "done"
-    readonly property string totalSize: root.sizeOf(expMessages.checked, expPhotos.checked, expVideos.checked, expFiles.checked, expVoice.checked)
-
-    function sizeOf(messages: bool, photos: bool, videos: bool, files: bool, voice: bool): string {
-        return ZaloClient.storage.formatBytes(ZaloClient.dataTransfer.estimateRevision >= 0
-            ? ZaloClient.dataTransfer.estimatedBytes(messages, photos, videos, files, voice) : 0);
-    }
-
-    function joined(list: string, picked: bool, name: string): string {
-        if (!picked) return list;
-        return list === "" ? name : list + ", " + name;
-    }
-
-    function pickedNames(): string {
-        let names = root.joined("", expMessages.checked, expMessages.label);
-        names = root.joined(names, expPhotos.checked, expPhotos.label);
-        names = root.joined(names, expVideos.checked, expVideos.label);
-        names = root.joined(names, expFiles.checked, expFiles.label);
-        return root.joined(names, expVoice.checked, expVoice.label);
-    }
-
-    function goTo(next: int): void {
-        root.phase = "idle";
-        root.resultText = "";
-        root.step = next;
-        stepFlick.contentY = 0;
-    }
+    readonly property BackupPlan plan: BackupPlan {}
 
     function chooseDestination(): void {
-        if (root.toPc) {
-            pcConsent.open();
-            return;
-        }
-        exportBackupPicker.open();
-    }
-
-    function beginTransfer(): void {
-        root.resultText = "";
-        root.phase = "running";
+        if (root.plan.toPc) pcConsent.open();
+        else exportBackupPicker.open();
     }
 
     onAboutToShow: {
-        root.goTo(1);
-        ZaloClient.dataTransfer.refreshEstimateAsync();
-    }
-
-    component ExportTile: SettingsMediaTile {
-        id: exportTile
-        width: exportTiles.tileWidth
-        checked: true
-        onToggled: function(value: bool): void { exportTile.checked = value; }
+        root.plan.restart();
+        stepFlick.contentY = 0;
     }
 
     component SummaryLine: RowLayout {
@@ -177,7 +129,7 @@ ZDialog {
                             Layout.fillWidth: true
                             Layout.preferredHeight: Theme.dp4
                             radius: height / 2
-                            color: stepBar.index < root.step ? Theme.zaloBlue : ThemeManager.borderColor
+                            color: stepBar.index < root.plan.step ? Theme.zaloBlue : ThemeManager.borderColor
                         }
                     }
                 }
@@ -187,9 +139,7 @@ ZDialog {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     font.weight: Font.DemiBold
-                    text: root.step === 1 ? I18n.t("Bước 1/3: Chọn nội dung", "Step 1 of 3: Choose what to back up")
-                        : (root.step === 2 ? I18n.t("Bước 2/3: Chọn ứng dụng sẽ mở tệp", "Step 2 of 3: Choose the app that will open it")
-                                           : I18n.t("Bước 3/3: Lưu tệp", "Step 3 of 3: Save the file"))
+                    text: root.plan.stepText
                 }
             }
 
@@ -208,7 +158,7 @@ ZDialog {
                     spacing: 0
 
                     ColumnLayout {
-                        visible: root.step === 1
+                        visible: root.plan.step === 1
                         Layout.fillWidth: true
                         spacing: Theme.dp10
 
@@ -221,52 +171,33 @@ ZDialog {
                             objectName: "exportTiles"
                             count: 5
 
-                            ExportTile {
-                                id: expMessages
-                                objectName: "expMessagesTile"
-                                glyph: "chat"
-                                label: I18n.t("Tin nhắn", "Messages")
-                                caption: root.sizeOf(true, false, false, false, false)
-                            }
-                            ExportTile {
-                                id: expPhotos
-                                objectName: "expPhotosTile"
-                                glyph: "image"
-                                label: I18n.t("Ảnh", "Photos")
-                                caption: root.sizeOf(false, true, false, false, false)
-                            }
-                            ExportTile {
-                                id: expVideos
-                                objectName: "expVideosTile"
-                                glyph: "video"
-                                label: I18n.t("Video", "Videos")
-                                caption: root.sizeOf(false, false, true, false, false)
-                            }
-                            ExportTile {
-                                id: expFiles
-                                objectName: "expFilesTile"
-                                glyph: "file"
-                                label: I18n.t("Tệp", "Files")
-                                caption: root.sizeOf(false, false, false, true, false)
-                            }
-                            ExportTile {
-                                id: expVoice
-                                objectName: "expVoiceTile"
-                                glyph: "mic"
-                                label: I18n.t("Tin thoại", "Voice")
-                                caption: root.sizeOf(false, false, false, false, true)
+                            Repeater {
+                                model: root.plan
+                                SettingsMediaTile {
+                                    id: exportTile
+                                    required property int index
+                                    required property string name
+                                    required property bool picked
+                                    required glyph
+                                    required label
+                                    required caption
+                                    objectName: exportTile.name
+                                    width: exportTiles.tileWidth
+                                    checked: exportTile.picked
+                                    onToggled: function(value: bool): void { root.plan.pick(exportTile.index, value); }
+                                }
                             }
                         }
 
                         ZNote {
                             objectName: "exportTotalLabel"
-                            text: root.anyPicked ? I18n.t("Tổng khoảng %1", "About %1 in total").arg(root.totalSize)
+                            text: root.plan.anyPicked ? I18n.t("Tổng khoảng %1", "About %1 in total").arg(root.plan.totalSize)
                                                  : I18n.t("Hãy chọn ít nhất một loại", "Choose at least one kind")
                         }
                     }
 
                     ColumnLayout {
-                        visible: root.step === 2
+                        visible: root.plan.step === 2
                         Layout.fillWidth: true
                         spacing: Theme.dp10
 
@@ -276,70 +207,70 @@ ZDialog {
                             label: "Zalos"
                             hint: I18n.t("Đầy đủ nhất, tệp .zbak không mã hóa nên hãy giữ cẩn thận",
                                          "The most complete, the .zbak file is not encrypted so keep it safe")
-                            selected: !root.toPc
-                            onChosen: root.pickedPc = false
+                            selected: !root.plan.toPc
+                            onChosen: root.plan.toPc = false
                         }
 
                         TargetOption {
                             objectName: "backupTargetPc"
                             glyph: "laptop"
                             label: "Zalo PC"
-                            hint: expMessages.checked
+                            hint: root.plan.messagesPicked
                                   ? I18n.t("Tệp .zl.zip, một số loại tin có thể bị bỏ qua", "A .zl.zip file, some message types may be skipped")
                                   : I18n.t("Cần chọn Tin nhắn ở bước 1", "Select Messages in step 1 first")
-                            available: expMessages.checked
-                            selected: root.toPc
-                            onChosen: root.pickedPc = true
+                            available: root.plan.messagesPicked
+                            selected: root.plan.toPc
+                            onChosen: root.plan.toPc = true
                         }
                     }
 
                     ColumnLayout {
-                        visible: root.step === 3
+                        visible: root.plan.step === 3
                         Layout.fillWidth: true
                         spacing: Theme.dp10
 
                         SummaryLine {
                             objectName: "backupSummaryContent"
                             name: I18n.t("Nội dung", "Content")
-                            value: root.pickedNames()
+                            value: root.plan.pickedNames
                         }
                         SummaryLine {
                             objectName: "backupSummaryTarget"
                             name: I18n.t("Mở bằng", "Opens in")
-                            value: root.toPc ? "Zalo PC (.zl.zip)" : "Zalos (.zbak)"
+                            value: root.plan.toPc ? "Zalo PC (.zl.zip)" : "Zalos (.zbak)"
                         }
                         SummaryLine {
                             name: I18n.t("Dung lượng", "Size")
-                            value: I18n.t("Khoảng %1", "About %1").arg(root.totalSize)
+                            value: I18n.t("Khoảng %1", "About %1").arg(root.plan.totalSize)
                         }
 
                         SettingsTransferStatus {
                             objectName: "backupProgressCard"
-                            visible: root.running && ZaloClient.dataTransfer.busy
+                            visible: root.plan.running && ZaloClient.dataTransfer.busy
                         }
 
                         ZNote {
-                            visible: root.running
+                            visible: root.plan.running
                             text: I18n.t("Bạn có thể đóng cửa sổ này, việc sao lưu vẫn tiếp tục", "You can close this window, the backup keeps going")
                         }
 
                         RowLayout {
                             objectName: "backupResultRow"
-                            visible: root.resultText !== ""
+                            visible: root.plan.resultText !== ""
                             Layout.fillWidth: true
                             spacing: Theme.dp10
 
                             ZIcon {
                                 Layout.alignment: Qt.AlignTop
-                                name: root.done ? "check" : "info"
+                                name: root.plan.done ? "check" : "info"
                                 size: 20
-                                color: root.done ? Theme.onlineGreen : Theme.badgeRed
+                                color: root.plan.done ? Theme.onlineGreen : Theme.badgeRed
                             }
                             ZText {
                                 objectName: "backupResultText"
                                 Layout.fillWidth: true
                                 wrapMode: Text.Wrap
-                                text: root.resultText
+                                text: root.plan.resultText
                             }
                         }
                     }
@@ -359,35 +290,27 @@ ZDialog {
                     ZButton {
                         objectName: "backupNextButton"
                         variant: "accent"
-                        enabled: root.anyPicked && (root.step < 3 || root.running || root.done || !ZaloClient.dataTransfer.busy)
-                        text: root.step < 3 ? I18n.t("Tiếp tục", "Continue")
-                            : (root.done ? I18n.t("Xong", "Done")
-                               : (root.running ? I18n.t("Đóng", "Close") : I18n.t("Chọn chỗ lưu…", "Choose where to save…")))
+                        enabled: root.plan.canContinue
+                        text: root.plan.continueText
                         onClicked: {
-                            if (root.step < 3) root.goTo(root.step + 1);
-                            else if (root.done || root.running) root.close();
+                            if (root.plan.advance()) stepFlick.contentY = 0;
+                            else if (root.plan.done || root.plan.running) root.close();
                             else root.chooseDestination();
                         }
                     }
 
                     ZButton {
                         objectName: "backupBackButton"
-                        visible: root.step > 1 && !root.running && !root.done
+                        visible: root.plan.canGoBack
                         variant: "secondary"
                         text: I18n.t("Quay lại", "Back")
-                        onClicked: root.goTo(root.step - 1)
+                        onClicked: {
+                            root.plan.goBack();
+                            stepFlick.contentY = 0;
+                        }
                     }
                 }
             }
-        }
-    }
-
-    Connections {
-        target: ZaloClient.dataTransfer
-        function onExportFinished(ok: bool, destPath: string, message: string): void {
-            if (!root.running) return;
-            root.phase = ok ? "done" : "failed";
-            root.resultText = message;
         }
     }
 
@@ -396,13 +319,8 @@ ZDialog {
         fileMode: ZFilePicker.SaveFile
         title: I18n.t("Lưu tệp sao lưu Zalos", "Save Zalos backup")
         nameFilters: [I18n.t("Tệp sao lưu Zalos (*.zbak)", "Zalos backups (*.zbak)")]
-        currentFile: ZaloClient.files.fileUrl("zalos-backup.zbak")
-        onAccepted: {
-            root.beginTransfer();
-            ZaloClient.dataTransfer.startExport(
-                TextUtils.urlText(selectedFile), expMessages.checked, expPhotos.checked,
-                expVideos.checked, expFiles.checked, expVoice.checked);
-        }
+        currentFile: root.plan.suggestedFile()
+        onAccepted: root.plan.exportTo(TextUtils.urlText(selectedFile))
     }
 
     ZFilePicker {
@@ -410,19 +328,13 @@ ZDialog {
         fileMode: ZFilePicker.SaveFile
         title: I18n.t("Lưu bản sao lưu Zalo PC", "Save Zalo PC backup")
         nameFilters: [I18n.t("Bản sao lưu Zalo PC (*.zl.zip)", "Zalo PC backups (*.zl.zip)")]
-        onAccepted: {
-            root.beginTransfer();
-            ZaloClient.dataTransfer.startPcBackupExport(
-                TextUtils.urlText(selectedFile), expMessages.checked, expPhotos.checked,
-                expVideos.checked, expFiles.checked, expVoice.checked);
-        }
+        onAccepted: root.plan.exportTo(TextUtils.urlText(selectedFile))
     }
 
     SettingsPcBackupConsent {
         id: pcConsent
         onAccepted: {
-            exportPcBackupPicker.currentFile = ZaloClient.files.fileUrl(
-                "backup_zalo_" + TextUtils.formatLocalTime(TextUtils.nowMs(), "dd_MM_yyyy") + ".zl.zip");
+            exportPcBackupPicker.currentFile = root.plan.suggestedFile();
             exportPcBackupPicker.open();
         }
     }

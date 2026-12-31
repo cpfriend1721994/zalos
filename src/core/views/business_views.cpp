@@ -120,6 +120,13 @@ void BusinessAutoReplyView::apply(const QVariantMap& map, bool english) {
     emit changed();
 }
 
+BusinessProductDraft::BusinessProductDraft(QObject* parent) : QObject(parent) {}
+
+void BusinessProductDraft::load(const BusinessProductView* product) {
+    m_state = product ? State{product->productId(), product->name(), product->price(), product->description(), product->createTime()} : State{};
+    emit changed();
+}
+
 BusinessAutoReplyDraft::BusinessAutoReplyDraft(QObject* parent) : QObject(parent) {}
 
 void BusinessAutoReplyDraft::startCreate() {

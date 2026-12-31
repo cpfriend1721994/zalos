@@ -1,6 +1,7 @@
 #include "business_tools.h"
 
 #include "base/json_view.h"
+#include "platform/language.h"
 #include "platform/ui_state.h"
 #include "zalo_session.h"
 
@@ -222,6 +223,36 @@ bool BusinessTools::productFieldsValid(const QString& name, const QString& price
         return false;
     }
     return true;
+}
+
+QString BusinessTools::catalogEmptyTitle() const {
+    if (m_loading) return Platform::L("Đang tải sản phẩm…", "Loading products…");
+    if (catalogUnavailable()) return Platform::L("Tài khoản của bạn chưa dùng được Danh mục sản phẩm", "Product catalog isn't available for your account");
+    return catalogCount() == 0 ? Platform::L("Chưa có danh mục sản phẩm", "No product catalogs yet")
+                               : Platform::L("Chưa có sản phẩm nào trong danh mục này", "No products in this catalog");
+}
+
+QString BusinessTools::catalogEmptyHint() const {
+    if (m_loading) return {};
+    if (catalogUnavailable())
+        return Platform::L("Zalo chưa mở tính năng này cho tài khoản. Hãy thử lại sau.",
+                           "Zalo hasn't enabled this feature for your account yet. Please try again later.");
+    return catalogCount() == 0 ? Platform::L("Bấm \"+ Danh mục\" phía trên để tạo danh mục đầu tiên.", "Click \"+ Catalog\" above to create your first catalog.")
+                               : Platform::L("Bấm \"+ Sản phẩm\" phía trên để thêm sản phẩm và đồng bộ lên Zalo.",
+                                             "Click \"+ Product\" above to add products synced to Zalo.");
+}
+
+bool BusinessTools::openProductForm(Views::BusinessProductDraft* draft, Views::BusinessProductView* product) {
+    if (!draft || (!product && !checkCanCreateProduct(m_selectedCatalogId))) return false;
+    beginProductForm(product ? product->productId() : QString());
+    draft->load(product);
+    return true;
+}
+
+bool BusinessTools::submitProduct(Views::BusinessProductDraft* draft, const QString& name, const QString& price, const QString& description) {
+    if (!draft) return false;
+    if (!draft->editing()) return createProduct(m_selectedCatalogId, name, price, description);
+    return updateProduct(m_selectedCatalogId, draft->productId(), name, price, description, draft->createTime());
 }
 
 void BusinessTools::beginProductForm(const QString& productId) {

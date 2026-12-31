@@ -9,41 +9,17 @@ Item {
     readonly property bool shortWindow: (Window.window ? Window.window.height : 800) < Theme.dp(600)
     anchors.fill: parent
 
-    property int currentIndex: -1
-    property string currentTab: ""
-    property string currentPage: ""
-    property string titleVi: ""
-    property string titleEn: ""
+    readonly property string currentTab: pages.currentKey
+
+    PageList {
+        id: pages
+        name: "settings"
+    }
 
     readonly property bool compact: dialogCard.width < Math.max(Theme.dp(500), navRail.naturalWidth + Theme.dp(260))
 
-    function openTab(index: int): void {
-        const tab = tabRepeater.itemAt(index) as NavTab;
-        if (!tab) return;
-        root.currentIndex = index;
-        root.currentTab = tab.key;
-        root.currentPage = tab.page;
-        root.titleVi = tab.vi;
-        root.titleEn = tab.en;
-    }
-
-    function stepTab(delta: int): void {
-        root.openTab(Math.max(0, Math.min(tabRepeater.count - 1, root.currentIndex + delta)));
-    }
-
-    function openInitialTab(): void {
-        for (let i = 0; i < tabRepeater.count; ++i) {
-            const tab = tabRepeater.itemAt(i) as NavTab;
-            if (tab && tab.key === ZaloClient.ui.settingsInitialTab) {
-                root.openTab(i);
-                return;
-            }
-        }
-        root.openTab(0);
-    }
-
     function applyInitialTab(): void {
-        root.openInitialTab();
+        pages.openKey(ZaloClient.ui.settingsInitialTab);
         sectionReveal.start(ZaloClient.ui.settingsInitialSection);
         root.scrollToPendingSection();
     }
@@ -88,58 +64,29 @@ Item {
         id: tabItem
         objectName: "settingsNavTab"
         required property int index
-        required property string key
+        required property string label
         required property string glyph
-        required property string vi
-        required property string en
-        required property string page
         required property bool startsGroup
-        readonly property string tabLabel: I18n.t(tabItem.vi, tabItem.en)
-        selected: root.currentIndex === tabItem.index
 
-        TextMetrics {
-            id: tabMetrics
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            font.weight: Font.DemiBold
-            text: tabItem.tabLabel
-        }
-
+        selected: pages.currentIndex === tabItem.index
         Layout.fillWidth: true
-        Layout.preferredWidth: Theme.dp12 + tabIcon.scaledSize + Theme.dp10
-                       + Math.max(Math.ceil(tabMetrics.advanceWidth), Math.ceil(tabMetrics.boundingRect.width))
-                       + Theme.dp14
+        Layout.preferredWidth: root.compact ? Theme.dp38 : tabItem.implicitWidth
         Layout.preferredHeight: Theme.dp38
         Layout.topMargin: tabItem.startsGroup ? Theme.dp12 : 0
         radius: Theme.dp8
-        tooltip: root.compact ? tabItem.tabLabel : ""
+        iconName: tabItem.glyph
+        iconSize: 18
+        iconColor: tabItem.selected ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
+        text: root.compact ? "" : tabItem.label
+        selectedTextColor: Theme.zaloBlueTonalText
+        boldWhenSelected: true
+        leftAligned: !root.compact
+        leftInset: root.compact ? 0 : Theme.dp12
+        rightInset: root.compact ? 0 : Theme.dp14
+        itemSpacing: Theme.dp10
+        tooltip: root.compact ? tabItem.label : ""
         tooltipDelay: 400
-        onClicked: root.openTab(tabItem.index)
-
-        ZIcon {
-            id: tabIcon
-            objectName: "settingsNavIcon"
-            x: root.compact ? Math.round((tabItem.width - width) / 2) : Theme.dp12
-            anchors.verticalCenter: tabItem.verticalCenter
-            name: tabItem.glyph
-            size: 18
-            color: tabItem.selected ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
-        }
-
-        ZText {
-            objectName: "settingsNavLabel"
-            visible: !root.compact
-            anchors.left: tabIcon.right
-            anchors.leftMargin: Theme.dp10
-            anchors.right: tabItem.right
-            anchors.rightMargin: Theme.dp10
-            anchors.verticalCenter: tabItem.verticalCenter
-            text: tabItem.tabLabel
-            font.weight: tabItem.selected ? Font.DemiBold : Font.Normal
-            color: tabItem.selected ? Theme.zaloBlueTonalText : ThemeManager.textColor
-            elide: Text.ElideRight
-        }
-
+        onClicked: pages.open(tabItem.index)
     }
 
     ZModalScrim {
@@ -218,8 +165,8 @@ Item {
                         gesturePolicy: TapHandler.ReleaseWithinBounds
                         onTapped: tabFlick.forceActiveFocus()
                     }
-                    Keys.onUpPressed: function(event: KeyEvent): void { root.stepTab(-1); event.accepted = true; }
-                    Keys.onDownPressed: function(event: KeyEvent): void { root.stepTab(1); event.accepted = true; }
+                    Keys.onUpPressed: function(event: KeyEvent): void { pages.step(-1); event.accepted = true; }
+                    Keys.onDownPressed: function(event: KeyEvent): void { pages.step(1); event.accepted = true; }
 
                     ColumnLayout {
                         id: tabColumn
@@ -227,20 +174,7 @@ Item {
                         spacing: Theme.dp2
 
                         Repeater {
-                            id: tabRepeater
-                            model: ListModel {
-                                ListElement { key: "general"; startsGroup: false; glyph: "settings"; vi: "Cài đặt chung"; en: "General"; page: "SettingsGeneralTab.qml" }
-                                ListElement { key: "appearance"; startsGroup: false; glyph: "palette"; vi: "Giao diện chung"; en: "Appearance"; page: "SettingsAppearanceTab.qml" }
-                                ListElement { key: "navigation"; startsGroup: false; glyph: "sidebar_panel"; vi: "Thanh điều hướng"; en: "Navigation bar"; page: "SettingsNavigationTab.qml" }
-                                ListElement { key: "conversations"; startsGroup: true; glyph: "format_list_bulleted"; vi: "Hội thoại"; en: "Conversations"; page: "SettingsConversationTab.qml" }
-                                ListElement { key: "chat"; startsGroup: false; glyph: "chat"; vi: "Trò chuyện"; en: "Chat Settings"; page: "SettingsChatTab.qml" }
-                                ListElement { key: "notifications"; startsGroup: false; glyph: "bell"; vi: "Thông báo"; en: "Notifications"; page: "SettingsNotificationsTab.qml" }
-                                ListElement { key: "privacy"; startsGroup: true; glyph: "lock"; vi: "Quyền riêng tư"; en: "Privacy"; page: "SettingsPrivacyTab.qml" }
-                                ListElement { key: "security"; startsGroup: false; glyph: "shield"; vi: "Bảo mật"; en: "Security"; page: "SettingsSecurityTab.qml" }
-                                ListElement { key: "data"; startsGroup: true; glyph: "archive"; vi: "Dữ liệu"; en: "Data"; page: "SettingsDataTab.qml" }
-                                ListElement { key: "cache"; startsGroup: false; glyph: "trash"; vi: "Bộ nhớ tạm"; en: "Temporary cache"; page: "SettingsCacheTab.qml" }
-                                ListElement { key: "about"; startsGroup: true; glyph: "info"; vi: "Về ứng dụng"; en: "About"; page: "SettingsAboutTab.qml" }
-                            }
+                            model: pages
                             delegate: NavTab {}
                         }
                     }
@@ -274,7 +208,7 @@ Item {
                         anchors.leftMargin: contentContainer.contentPadding + Theme.dp4
                         anchors.rightMargin: Theme.dp8
                         anchors.verticalCenter: settingsCloseBar.verticalCenter
-                        text: I18n.t(root.titleVi, root.titleEn)
+                        text: pages.currentTitle
                         elide: Text.ElideRight
                     }
 
@@ -324,12 +258,10 @@ Item {
                         readonly property real longestHeight: Math.ceil(chatLoader.implicitHeight) + contentContainer.topPadding + contentContainer.contentPadding
 
                         function syncTabProps(): void {
-                            if (!tabLoader.item) return;
-                            if (root.currentTab === "appearance") {
-                                (tabLoader.item as SettingsAppearanceTab).compact = root.compact;
-                            } else if (root.currentTab === "navigation") {
-                                (tabLoader.item as SettingsNavigationTab).compact = root.compact;
-                            }
+                            const appearance = tabLoader.item as SettingsAppearanceTab;
+                            const navigation = tabLoader.item as SettingsNavigationTab;
+                            if (appearance) appearance.compact = root.compact;
+                            if (navigation) navigation.compact = root.compact;
                         }
 
                         Connections {
@@ -352,7 +284,7 @@ Item {
                             x: contentContainer.contentPadding
                             y: contentContainer.topPadding
                             width: contentContainer.width - 2 * contentContainer.contentPadding
-                            source: root.currentPage !== "" && root.currentPage !== "SettingsChatTab.qml" ? Qt.resolvedUrl(root.currentPage) : ""
+                            source: pages.currentPage !== "" && root.currentTab !== "chat" ? Qt.resolvedUrl(pages.currentPage) : ""
                             onLoaded: {
                                 contentContainer.syncTabProps();
                                 if (root.currentTab !== "data") return;

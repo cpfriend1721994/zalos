@@ -699,8 +699,12 @@ set(ZALOS_APP_SOURCES
     src/core/views/shell_menu_model.cpp
     src/core/views/conversation_info_view.h
     src/core/views/conversation_info_view.cpp
-    src/core/views/setting_entry.h
-    src/core/views/setting_entry.cpp
+    src/core/network/backup_plan.h
+    src/core/network/backup_plan.cpp
+    src/core/views/page_list.h
+    src/core/views/page_list.cpp
+    src/core/network/setting_entry.h
+    src/core/network/setting_entry.cpp
     src/core/views/label_views.h
     src/core/views/label_views.cpp
     src/core/views/notification_center_views.h
@@ -972,6 +976,10 @@ qt_add_qml_module(zalos_app
         src/qml/settings/SettingsTileFlow.qml
         src/qml/settings/SettingsRow.qml
         src/qml/settings/SettingChoice.qml
+        src/qml/settings/SettingCombo.qml
+        src/qml/settings/SettingMenu.qml
+        src/qml/settings/SettingOptions.qml
+        src/qml/settings/SettingTile.qml
         src/qml/settings/SettingToggle.qml
         src/qml/settings/SettingsToggleRow.qml
         src/qml/settings/SettingsGroupCard.qml

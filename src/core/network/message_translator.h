@@ -24,6 +24,7 @@ class MessageTranslator : public QObject {
     Q_PROPERTY(QString mode READ mode NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString targetLanguage READ targetLanguage WRITE setTargetLanguage NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(QString choice READ choice WRITE setChoice NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QStringList targetLanguages READ targetLanguages CONSTANT FINAL)
     Q_PROPERTY(int revision READ revision NOTIFY changed FINAL)
 
@@ -44,6 +45,8 @@ public:
     void setEnabled(bool enabled);
     QString targetLanguage() const { return m_target; }
     void setTargetLanguage(const QString& language);
+    QString choice() const { return enabled() ? m_target : QStringLiteral("off"); }
+    void setChoice(const QString& choice);
     static QStringList targetLanguages();
     int revision() const { return m_revision; }
 

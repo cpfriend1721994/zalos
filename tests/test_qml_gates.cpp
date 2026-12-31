@@ -317,16 +317,16 @@ void TestQmlGates::qmlStyle() {
             errors << QStringLiteral("CMakeLists.txt: R9 missing src/qml/%1 in qt_add_qml_module").arg(name);
     }
 
-    const QString settingsText = readLines(qmlDir + QStringLiteral("/settings/SettingsModal.qml")).join(QLatin1Char('\n'));
-    const QRegularExpression settingsTabRe(QStringLiteral(R"re(ListElement \{ key: "[a-z_]+";.*page: "(Settings\w+Tab\.qml)" \})re"));
+    const QString settingsText = readLines(qmlDir + QStringLiteral("/../core/views/page_list.cpp")).join(QLatin1Char('\n'));
+    const QRegularExpression settingsTabRe(QStringLiteral(R"re(\{"[a-z_]+", .*, "(Settings\w+Tab\.qml)"(?:, true)?\},)re"));
     QStringList settingsPages;
     for (auto it = settingsTabRe.globalMatch(settingsText); it.hasNext();) settingsPages << it.next().captured(1);
     const QStringList settingsFiles = QDir(qmlDir + QStringLiteral("/settings")).entryList({QStringLiteral("Settings*Tab.qml")}, QDir::Files);
     for (const QString& page : settingsPages) {
-        if (!settingsFiles.contains(page)) errors << QStringLiteral("SettingsModal.qml: R10 tab page \"%1\" does not exist").arg(page);
+        if (!settingsFiles.contains(page)) errors << QStringLiteral("page_list.cpp: R10 tab page \"%1\" does not exist").arg(page);
     }
     for (const QString& file : settingsFiles) {
-        if (settingsPages.count(file) != 1) errors << QStringLiteral("SettingsModal.qml: R10 rail model must list \"%1\" once").arg(file);
+        if (settingsPages.count(file) != 1) errors << QStringLiteral("page_list.cpp: R10 table must list \"%1\" once").arg(file);
     }
     for (const QString& e : errors) qInfo("%s", qPrintable(e));
     QVERIFY2(errors.isEmpty(), qPrintable(QStringLiteral("QML style: %1 problem(s)").arg(errors.size())));
