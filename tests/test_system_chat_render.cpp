@@ -499,7 +499,7 @@ private slots:
         QQmlApplicationEngine engine;
         auto* window = openMainWindow(engine);
         QVERIFY(window != nullptr);
-        const auto find = [window](const char* name) { return window->findChild<QQuickItem*>(QString::fromLatin1(name)); };
+        const auto find = [window](const char* name) { return findItem(window->contentItem(), QString::fromLatin1(name)); };
         for (const QSize size : {QSize(1280, 800), QSize(360, 640)}) {
             client.ui()->setShowSettingsModal(false);
             window->resize(size);

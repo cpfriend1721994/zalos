@@ -15,6 +15,7 @@
 #include "core/platform/theme_manager.h"
 #include "core/network/zalo_api_client.h"
 #include "core/views/conversation_selection.h"
+#include "core/views/edit_menu_model.h"
 #include "core/models/cloud_items_model.h"
 #include "core/platform/input_activity.h"
 #include "core/views/notification_center_views.h"
@@ -411,15 +412,30 @@ private slots:
             const std::unique_ptr<QObject> object(component.create());
             auto* input = qobject_cast<QQuickItem*>(object.get());
             QVERIFY2(input != nullptr, qPrintable(component.errorString()));
-            actions.editText(input, QStringLiteral("delete"), 0, 6);
+            Zalos::Core::Views::EditMenuModel menu;
+            menu.setTarget(input);
+            const auto choose = [&menu](const char* name) {
+                QCoreApplication::sendPostedEvents(&menu);
+                const int entryRole = menu.roleNames().key("entry");
+                for (int row = 0; row < menu.rowCount(); ++row) {
+                    const auto entry = menu.index(row).data(entryRole).value<Zalos::Core::Platform::MenuEntry>();
+                    if (entry.name != QLatin1String(name) || !entry.enabled) continue;
+                    menu.trigger(row);
+                    return true;
+                }
+                return false;
+            };
+            QVERIFY(!choose("editMenu_delete"));
+            QVERIFY(QMetaObject::invokeMethod(input, "select", Q_ARG(int, 0), Q_ARG(int, 6)));
+            QVERIFY(choose("editMenu_delete"));
             QCOMPARE(input->property("text").toString(), QStringLiteral("beta"));
-            actions.editText(input, QStringLiteral("selectAll"), 0, 0);
+            QVERIFY(choose("editMenu_selectAll"));
             QCOMPARE(input->property("selectedText").toString(), QStringLiteral("beta"));
-            actions.editText(input, QStringLiteral("deleteLater"), 0, 0);
+            QVERIFY(!choose("editMenu_deleteLater"));
             QCOMPARE(input->property("text").toString(), QStringLiteral("beta"));
-            actions.editText(input, QStringLiteral("cut"), 0, 0);
+            QVERIFY(choose("editMenu_cut"));
             QVERIFY(input->property("text").toString().isEmpty());
-            actions.editText(input, QStringLiteral("undo"), 0, 0);
+            QVERIFY(choose("editMenu_undo"));
             QCOMPARE(input->property("text").toString(), QStringLiteral("beta"));
         }
     }
@@ -790,7 +806,7 @@ private slots:
         QVERIFY(menu != nullptr);
         QVERIFY(menu->property("opened").toBool());
 
-        auto* groupRow = window->findChild<QQuickItem*>(QStringLiteral("typeFilterGroup"));
+        auto* groupRow = findVisible(window->contentItem(), QStringLiteral("typeFilterGroup"));
         QVERIFY(groupRow != nullptr);
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
                           groupRow->mapToScene(QPointF(groupRow->width() / 2, groupRow->height() / 2)).toPoint());
@@ -799,7 +815,7 @@ private slots:
 
         QMetaObject::invokeMethod(menu, "open");
         QTest::qWait(100);
-        auto* strangerRow = window->findChild<QQuickItem*>(QStringLiteral("typeFilterStranger"));
+        auto* strangerRow = findVisible(window->contentItem(), QStringLiteral("typeFilterStranger"));
         QVERIFY(strangerRow != nullptr);
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
                           strangerRow->mapToScene(QPointF(strangerRow->width() / 2, strangerRow->height() / 2)).toPoint());

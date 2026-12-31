@@ -130,25 +130,12 @@ Item {
             objectName: "reportAbuseMenu"
             contentItem: ColumnLayout {
                 spacing: Theme.dp(2)
-                ZMenuRow {
-                    objectName: "reportReasonSensitive"
-                    label: I18n.t("Nội dung nhạy cảm", "Sensitive content")
-                    onTriggered: ZaloClient.reportAbuse(ZaloClient.currentConversationId, false, 1, "")
-                }
-                ZMenuRow {
-                    objectName: "reportReasonAnnoy"
-                    label: I18n.t("Làm phiền", "Harassment")
-                    onTriggered: ZaloClient.reportAbuse(ZaloClient.currentConversationId, false, 2, "")
-                }
-                ZMenuRow {
-                    objectName: "reportReasonFraud"
-                    label: I18n.t("Lừa đảo", "Fraud")
-                    onTriggered: ZaloClient.reportAbuse(ZaloClient.currentConversationId, false, 3, "")
-                }
-                ZMenuRow {
-                    objectName: "reportReasonOther"
-                    label: I18n.t("Lý do khác…", "Other reason…")
-                    onTriggered: reportOtherLazy.open()
+                ZActionRows {
+                    owner: reportMenu
+                    actions: ChatMenuModel {
+                        menu: ChatMenuModel.ReportReasons
+                        onOtherReasonRequested: reportOtherLazy.open()
+                    }
                 }
             }
         }
@@ -182,33 +169,17 @@ Item {
             parent: ZOverlay.overlay
             contentItem: ColumnLayout {
                 spacing: Theme.dp(2)
-                ZMenuRow {
-                    visible: popups.myRole === "owner"
-                    icon: popups.menuMemberRole === "admin" ? "shield_off" : "user_check"
-                    label: popups.menuMemberRole === "admin" ? I18n.t("Gỡ quyền phó nhóm", "Remove as deputy")
-                                                             : I18n.t("Thêm làm phó nhóm", "Make deputy")
-                    onTriggered: {
-                        ZaloClient.groupAdmin.setGroupDeputy(ZaloClient.currentConversationId, popups.menuMemberId,
-                                                             popups.menuMemberRole !== "admin");
+                ZActionRows {
+                    owner: memberMenu
+                    actions: ChatMenuModel {
+                        menu: ChatMenuModel.Member
+                        memberId: popups.menuMemberId
+                        memberRole: popups.menuMemberRole
+                        myRole: popups.myRole
+                        onConfirmRequested: function(action: string): void {
+                            popups.askConfirm(action, popups.menuMemberId, popups.menuMemberName);
+                        }
                     }
-                }
-                ZMenuRow {
-                    visible: popups.myRole === "owner"
-                    icon: "shield"
-                    label: I18n.t("Chuyển quyền trưởng nhóm", "Transfer ownership")
-                    onTriggered: popups.askConfirm("owner", popups.menuMemberId, popups.menuMemberName)
-                }
-                ZMenuRow {
-                    icon: "user_remove"
-                    danger: true
-                    label: I18n.t("Xóa khỏi nhóm", "Remove from group")
-                    onTriggered: popups.askConfirm("kick", popups.menuMemberId, popups.menuMemberName)
-                }
-                ZMenuRow {
-                    icon: "block"
-                    danger: true
-                    label: I18n.t("Chặn khỏi nhóm", "Block from group")
-                    onTriggered: popups.askConfirm("block", popups.menuMemberId, popups.menuMemberName)
                 }
             }
         }

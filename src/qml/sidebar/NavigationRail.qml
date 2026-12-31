@@ -192,7 +192,7 @@ Rectangle {
                         initials: labelFolderItem.modelData.initials
                         count: root.folderShowCount ? labelFolderItem.modelData.count : 0
                         active: ZaloClient.currentNavigationTab === "messages" && ZaloClient.conversationModel.labelFilter === labelFolderItem.modelData.id
-                        onMenuRequested: root.openLabelMenu(labelFolderItem, labelFolderItem.modelData)
+                        onMenuRequested: root.openLabelMenu(labelFolderItem, labelFolderItem.modelData.id)
                         onClicked: {
                             const next = labelFolderItem.active ? 0 : labelFolderItem.modelData.id;
                             ZaloClient.setCurrentNavigationTab("messages");
@@ -225,14 +225,10 @@ Rectangle {
     }
 
     property int labelMenuLabelId: 0
-    property string labelMenuLabelName: ""
-    property color labelMenuDotColor: "transparent"
     property real labelMenuTop: 0
 
-    function openLabelMenu(source: Item, row: LabelView): void {
-        root.labelMenuLabelId = row.id;
-        root.labelMenuLabelName = row.text;
-        root.labelMenuDotColor = row.dotColor;
+    function openLabelMenu(source: Item, labelId: int): void {
+        root.labelMenuLabelId = labelId;
         root.labelMenuTop = PopupPlacement.mapY(source, root, 0, 0);
         if (!labelMenuLazy.opened) labelMenuLazy.open();
     }
@@ -241,55 +237,13 @@ Rectangle {
         id: labelMenuLazy
         destroyOnClose: true
         RailMenu {
+            id: labelMenu
             objectName: "labelFolderMenu"
             closeOnLeave: false
             y: Math.max(Theme.dp(12), Math.min(root.height - height - Theme.dp(12), root.labelMenuTop - Theme.dp(6)))
-
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.leftMargin: Theme.dp(10)
-                Layout.rightMargin: Theme.dp(10)
-                Layout.topMargin: Theme.dp(4)
-                Layout.bottomMargin: Theme.dp(4)
-                spacing: Theme.dp(8)
-
-                Rectangle {
-                    Layout.preferredWidth: Theme.dp(12)
-                    Layout.preferredHeight: Theme.dp(12)
-                    radius: width / 2
-                    color: root.labelMenuDotColor
-                }
-
-                ZText {
-                    Layout.fillWidth: true
-                    text: root.labelMenuLabelName
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
-                }
-            }
-
-            ZMenuDivider {}
-
-            ZMenuRow {
-                objectName: "labelMenuEdit"
-                icon: "edit"
-                label: I18n.t("Sửa", "Edit")
-                onTriggered: ZaloClient.ui.setLabelMembers(root.labelMenuLabelId)
-            }
-
-            ZMenuRow {
-                objectName: "labelMenuMarkRead"
-                icon: "check"
-                label: I18n.t("Đánh dấu đã đọc", "Mark as read")
-                onTriggered: ZaloClient.conversationActions.markLabelConversationsRead(root.labelMenuLabelId)
-            }
-
-            ZMenuRow {
-                objectName: "labelMenuRemove"
-                icon: "trash"
-                danger: true
-                label: I18n.t("Xóa thẻ", "Remove label")
-                onTriggered: Confirm.removeLabel(root.labelMenuLabelId, root.labelMenuLabelName)
+            ZActionRows {
+                owner: labelMenu
+                actions: ShellMenuModel { menu: ShellMenuModel.LabelFolder; labelId: root.labelMenuLabelId }
             }
         }
     }
@@ -298,6 +252,7 @@ Rectangle {
         id: accountMenuLazy
         destroyOnClose: true
         RailMenu {
+            id: accountMenu
             objectName: "accountMenu"
             triggerHovered: avatarMouse.containsMouse
             y: Theme.dp(12)
@@ -319,29 +274,13 @@ Rectangle {
                 }
             }
             ZMenuDivider { objectName: "accountMenuDivider" }
-            ZMenuRow {
-                icon: "settings"
-                label: I18n.t("Cài đặt", "Settings")
-                onTriggered: ZaloClient.openSettings("general")
-            }
-            ZMenuRow {
-                objectName: "accountMenuShortcuts"
-                icon: "keyboard"
-                label: I18n.t("Phím tắt", "Keyboard shortcuts")
-                onTriggered: root.shortcutsRequested()
-            }
-            ZMenuRow {
-                objectName: "accountMenuReport"
-                icon: "help"
-                label: I18n.t("Báo lỗi", "Report issue")
-                onTriggered: ZaloClient.links.openExternalUrl("https://github.com/cpfriend1721994/zalos/issues")
-            }
-            ZMenuRow {
-                objectName: "accountMenuLogout"
-                icon: "logout"
-                label: I18n.t("Đăng xuất", "Log out")
-                danger: true
-                onTriggered: root.logoutRequested()
+            ZActionRows {
+                owner: accountMenu
+                actions: ShellMenuModel {
+                    menu: ShellMenuModel.Account
+                    onShortcutsRequested: root.shortcutsRequested()
+                    onLogoutRequested: root.logoutRequested()
+                }
             }
         }
     }
@@ -350,51 +289,11 @@ Rectangle {
         id: snipMenuLazy
         destroyOnClose: true
         RailMenu {
+            id: snipMenu
             objectName: "snipMenu"
             triggerHovered: snipButton.hovered
             y: Math.min(root.height - height - Theme.dp(12), Math.max(Theme.dp(12), snipButton.y))
-
-            ZMenuRow {
-                icon: "screenshot"
-                label: I18n.t("Chụp cửa sổ Zalos", "Capture Zalos window")
-                shortcut: ZaloClient.shortcuts.primaryText("app.screenshotWindow")
-                onTriggered: ZaloClient.screenshot.captureZalosWindow()
-            }
-
-            ZMenuRow {
-                icon: "chat"
-                enabled: ZaloClient.currentNavigationTab === "messages" && ZaloClient.currentConversationId !== ""
-                label: I18n.t("Chụp khung trò chuyện", "Capture chat area")
-                onTriggered: ZaloClient.screenshot.captureChatArea()
-            }
-
-            ZMenuRow {
-                icon: "crop"
-                label: I18n.t("Chụp màn hình kèm Zalos", "Capture screen with Zalos")
-                onTriggered: ZaloClient.screenshot.captureRegion(false)
-            }
-
-            ZMenuRow {
-                icon: "crop"
-                label: I18n.t("Chụp màn hình ẩn Zalos", "Capture screen hiding Zalos")
-                onTriggered: ZaloClient.screenshot.captureRegion(true)
-            }
-
-            ZMenuDivider {}
-
-            ZMenuRow {
-                keepsMenuOpen: true
-                objectName: "snipDelayRow"
-                icon: "timer"
-                label: ZaloClient.screenshot.captureDelaySeconds === 3
-                       ? I18n.t("Độ trễ: 3 giây", "Delay: 3 seconds")
-                       : (ZaloClient.screenshot.captureDelaySeconds === 5
-                          ? I18n.t("Độ trễ: 5 giây", "Delay: 5 seconds")
-                          : I18n.t("Độ trễ: chụp ngay", "Delay: immediately"))
-                onTriggered: ZaloClient.screenshot.captureDelaySeconds = ZaloClient.screenshot.captureDelaySeconds === 0
-                             ? 3
-                             : (ZaloClient.screenshot.captureDelaySeconds === 3 ? 5 : 0)
-            }
+            ZActionRows { owner: snipMenu; actions: ShellMenuModel { menu: ShellMenuModel.Screenshot } }
         }
     }
 
@@ -402,39 +301,11 @@ Rectangle {
         id: bizMenuLazy
         destroyOnClose: true
         RailMenu {
+            id: bizMenu
             objectName: "bizMenu"
             triggerHovered: bizButton.hovered
             y: Math.min(root.height - height - Theme.dp(12), Math.max(Theme.dp(12), bizButton.y - height / 2))
-
-            ZMenuHeader {
-                text: I18n.t("Công cụ zBusiness", "zBusiness Tools")
-            }
-
-            ZMenuDivider {}
-
-            ZMenuRow {
-                icon: "biz_tools"
-                label: I18n.t("Hồ sơ & Công cụ kinh doanh", "Business Profile & Tools")
-                onTriggered: ZaloClient.business.open()
-            }
-
-            ZMenuRow {
-                icon: "catalog"
-                label: I18n.t("Danh mục sản phẩm", "Product Catalog")
-                onTriggered: ZaloClient.business.openCatalog()
-            }
-
-            ZMenuRow {
-                icon: "autoreply"
-                label: I18n.t("Trả lời tự động", "Auto reply")
-                onTriggered: ZaloClient.business.openAutoReply()
-            }
-
-            ZMenuRow {
-                icon: "briefcase"
-                label: I18n.t("Quản lý gói zBusiness", "Manage zBusiness Package")
-                onTriggered: ZaloClient.business.openPackage()
-            }
+            ZActionRows { owner: bizMenu; actions: ShellMenuModel { menu: ShellMenuModel.Business } }
         }
     }
 }

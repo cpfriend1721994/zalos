@@ -47,30 +47,10 @@ ColumnLayout {
     SettingsGroupCard {
         objectName: "notificationSwitches"
 
-        SettingsToggleRow {
-            objectName: "notifyNewMessageToggle"
-            title: I18n.t("Tin nhắn mới", "New messages")
-            checked: ZaloClient.settings.notifyNewMessage
-            onToggled: function(value: bool): void { ZaloClient.settings.notifyNewMessage = value; }
-        }
-        SettingsToggleRow {
-            objectName: "notifyReactionsToggle"
-            title: I18n.t("Cảm xúc với tin nhắn của bạn", "Reactions to your messages")
-            checked: ZaloClient.settings.notifyReactions
-            onToggled: function(value: bool): void { ZaloClient.settings.notifyReactions = value; }
-        }
-        SettingsToggleRow {
-            objectName: "notifyFriendRequestsToggle"
-            title: I18n.t("Lời mời kết bạn", "Friend requests")
-            checked: ZaloClient.settings.notifyFriendRequests
-            onToggled: function(value: bool): void { ZaloClient.settings.notifyFriendRequests = value; }
-        }
-        SettingsToggleRow {
-            objectName: "notifyWhileOpenToggle"
-            title: I18n.t("Báo tin nhắn cả khi đang mở Zalos", "Notify about messages while Zalos is open")
-            checked: ZaloClient.settings.notifyWhileOpen
-            onToggled: function(value: bool): void { ZaloClient.settings.notifyWhileOpen = value; }
-        }
+        SettingToggle { setting: "notifyNewMessageToggle" }
+        SettingToggle { setting: "notifyReactionsToggle" }
+        SettingToggle { setting: "notifyFriendRequestsToggle" }
+        SettingToggle { setting: "notifyWhileOpenToggle" }
     }
 
     SettingsSectionTitle {
@@ -79,12 +59,7 @@ ColumnLayout {
     }
 
     SettingsGroupCard {
-        SettingsToggleRow {
-            objectName: "notifySoundToggle"
-            title: I18n.t("Phát âm thanh khi có thông báo", "Play a sound for notifications")
-            checked: ZaloClient.settings.notifySound
-            onToggled: function(value: bool): void { ZaloClient.settings.notifySound = value; }
-        }
+        SettingToggle { setting: "notifySoundToggle" }
         SettingsSoundPicker {
             objectName: "messageSoundPicker"
             visible: ZaloClient.settings.notifySound

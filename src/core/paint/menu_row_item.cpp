@@ -18,6 +18,10 @@ constexpr int kMenuRowFadeMs = 120;
 constexpr int kSpacing = 10;
 constexpr int kMenuRowSideMargin = 10;
 constexpr int kSheetWidth = 600;
+constexpr int kDividerMargin = 3;
+constexpr int kCaptionMargin = 4;
+constexpr int kDotSide = 12;
+constexpr int kCaptionDotGap = 8;
 
 QFont labelFont() {
     return ScenePaint::uiFont(ScenePaint::fontPx(13, 10));
@@ -36,13 +40,54 @@ MenuRowItem::MenuRowItem(QQuickItem* parent) : PressableItem(parent) {
     }
 }
 
+void MenuRowItem::setEntry(const MenuEntry& entry) {
+    if (m_entry == entry) return;
+    m_entry = entry;
+    setObjectName(entry.name);
+    setIcon(entry.icon);
+    setLabel(entry.label);
+    setShortcut(entry.shortcut);
+    setDotColor(entry.dot);
+    setShowDot(entry.showDot);
+    setDanger(entry.danger);
+    setCheckable(entry.checkable);
+    setChecked(entry.checked);
+    setKeepsMenuOpen(entry.keepsOpen);
+    setHasSubmenu(entry.submenu);
+    setEnabled(entry.enabled && isAction());
+    refresh();
+    emit entryChanged();
+}
+
+QFont MenuRowItem::captionFont() const {
+    const bool caption = m_entry.kind == MenuEntry::Kind::Caption;
+    return ScenePaint::uiFont(caption ? ScenePaint::fontPx(12, 9) : ScenePaint::fontPx(13, 10), QFont::DemiBold);
+}
+
+MenuRowItem::Access MenuRowItem::access() const {
+    if (m_entry.kind == MenuEntry::Kind::Divider) return {QAccessible::Separator, {}, false, false};
+    if (!isAction()) return {QAccessible::StaticText, m_label, false, false};
+    return {m_checkable ? QAccessible::CheckBox : QAccessible::MenuItem, m_label, m_checkable, m_checked};
+}
+
 void MenuRowItem::trigger() {
     if (!m_keepsMenuOpen && !m_hasSubmenu) Platform::ZOverlay::closeMenusAround(this);
     emit triggered();
 }
 
 void MenuRowItem::measure() {
-    setOpacity(isEnabled() ? 1.0 : 0.45);
+    setOpacity(isEnabled() || !isAction() ? 1.0 : 0.45);
+    if (m_entry.kind == MenuEntry::Kind::Divider) {
+        setImplicitSize(0, 1 + 2 * ScenePaint::dp(kDividerMargin));
+        return;
+    }
+    if (!isAction()) {
+        const ScenePaint::TextLine line(m_label, captionFont());
+        const int dot = m_showDot ? ScenePaint::dp(kDotSide) + ScenePaint::dp(kCaptionDotGap) : 0;
+        setImplicitSize(line.width() + dot + 2 * ScenePaint::dp(kMenuRowSideMargin),
+                        qCeil(line.height()) + 2 * ScenePaint::dp(kCaptionMargin));
+        return;
+    }
     const bool touchSheet = InputActivity::s_instance && InputActivity::s_instance->touchActive() && window()
                             && window()->width() < ScenePaint::dp(kSheetWidth);
     const int spacing = ScenePaint::dp(kSpacing);
@@ -60,7 +105,17 @@ MenuRowItem::Parts MenuRowItem::layoutParts() const {
     const auto box = [this](qreal left, qreal boxWidth, qreal boxHeight) {
         return QRectF(left, qRound((height() - boxHeight) / 2.0), boxWidth, boxHeight);
     };
+    if (m_entry.kind == MenuEntry::Kind::Divider) return parts;
     qreal left = ScenePaint::dp(kMenuRowSideMargin);
+    if (!isAction()) {
+        if (m_showDot) {
+            parts.dot = box(left, ScenePaint::dp(kDotSide), ScenePaint::dp(kDotSide));
+            left += ScenePaint::dp(kDotSide) + ScenePaint::dp(kCaptionDotGap);
+        }
+        parts.label = box(left, qMax(0.0, width() - ScenePaint::dp(kMenuRowSideMargin) - left),
+                          ScenePaint::TextLine(QStringLiteral(" "), captionFont()).height());
+        return parts;
+    }
     qreal right = width() - ScenePaint::dp(kMenuRowSideMargin);
     const int side = ScenePaint::dp(16);
     if (m_showDot || !m_icon.isEmpty()) {
@@ -96,9 +151,14 @@ void MenuRowItem::itemChange(ItemChange change, const ItemChangeData& value) {
 }
 
 void MenuRowItem::paintBack(QSGNode* parent, qreal dpr) const {
-    const qreal progress = hoverProgress();
-    if (progress <= 0.0) return;
     const auto* theme = ThemeManager::s_instance;
+    if (m_entry.kind == MenuEntry::Kind::Divider) {
+        ScenePaint::addBox(parent, window(), QRectF(0, ScenePaint::dp(kDividerMargin), width(), 1),
+                           {.fill = theme->popupBorderColor()}, dpr);
+        return;
+    }
+    const qreal progress = hoverProgress();
+    if (progress <= 0.0 || !isAction()) return;
     ScenePaint::addBox(parent, window(), boundingRect(),
                        {.fill = ScenePaint::blend(theme->hoverClearColor(), theme->hoverColor(), progress), .radius = qreal(ScenePaint::dp(6))}, dpr);
 }
@@ -108,7 +168,7 @@ void MenuRowItem::paintFront(QSGNode* parent, qreal dpr) const {
     const Parts parts = layoutParts();
     const QColor muted = theme->secondaryTextColor();
     if (!parts.dot.isEmpty()) {
-        const QSizeF dot(ScenePaint::dp(12), ScenePaint::dp(12));
+        const QSizeF dot(ScenePaint::dp(kDotSide), ScenePaint::dp(kDotSide));
         ScenePaint::addBox(parent, window(), QRectF(ScenePaint::centered(parts.dot, dot), dot),
                            {.fill = m_dotColor, .radius = dot.width() / 2.0, .border = theme->borderColor(),
                             .borderWidth = m_dotColor.alpha() == 0 ? 1.0 : 0.0}, dpr);
@@ -117,8 +177,9 @@ void MenuRowItem::paintFront(QSGNode* parent, qreal dpr) const {
         ScenePaint::addIcon(parent, window(), m_icon, m_danger ? theme->badgeColor() : theme->iconColor(), parts.icon, dpr);
     }
     if (!m_label.isEmpty() && parts.label.width() > 0.0) {
-        ScenePaint::addText(parent, window(), ScenePaint::TextLine(m_label, labelFont(), parts.label.width()),
-                            parts.label.topLeft(), m_danger ? theme->badgeColor() : theme->textColor());
+        const QColor plain = m_entry.kind == MenuEntry::Kind::Caption ? muted : theme->textColor();
+        ScenePaint::addText(parent, window(), ScenePaint::TextLine(m_label, isAction() ? labelFont() : captionFont(), parts.label.width()),
+                            parts.label.topLeft(), m_danger ? theme->badgeColor() : plain);
     }
     if (!parts.shortcut.isEmpty()) {
         ScenePaint::addText(parent, window(), ScenePaint::TextLine(m_shortcut, shortcutFont()), parts.shortcut.topLeft(), muted);

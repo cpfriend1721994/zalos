@@ -9,7 +9,7 @@ Rectangle {
     property int columns: 4
     property real maxOptionWidth: Theme.dp(110)
     readonly property SettingsRow hostRow: segmentedBar.parent ? (segmentedBar.parent.parent as SettingsRow) : null
-    readonly property int optionCount: Math.max(1, optionGrid.children.length)
+    property int optionCount: Math.max(1, optionGrid.children.length)
     readonly property real optionWidth: segmentedBar.hostRow
         ? Math.min(segmentedBar.maxOptionWidth, (segmentedBar.hostRow.width - Theme.dp(32 + 2 * segmentedBar.optionCount)) / segmentedBar.optionCount)
         : -1

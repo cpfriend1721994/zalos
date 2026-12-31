@@ -144,11 +144,6 @@ Item {
         else if (toolId === "Note") createNoteDialogLazy.open();
     }
 
-    function requestTranslation(msgId: string, text: string): void {
-        if (ZaloClient.translator.mode === "ask") Confirm.translateMessage(msgId, text);
-        else ZaloClient.translator.translate(msgId, text);
-    }
-
     function openFormatMenu(kind: string, anchor: Item): void {
         const menu = (kind === "size" ? fontSizePopupLazy.ensure() : textColorPopupLazy.ensure()) as ZPopupMenu;
         menu.parent = anchor;
@@ -161,7 +156,7 @@ Item {
         popups.menuMessage = null;
         popups.menuMessage = msg;
         const menu = messageMenuLazy.ensure() as ChatMessageMenu;
-        if (!menu.hasRows) return;
+        if (menu.empty) return;
         const p = popups.mappedPoint(item, mx, my);
         popups.placePopup(menu, p.x, p.y);
         menu.open();
@@ -191,11 +186,22 @@ Item {
     LazyPopup {
         id: headerMoreMenuLazy
         destroyOnClose: true
-        ChatHeaderMoreMenu {
-            searchOverflow: popups.headerSearchOverflow
-            canAddMembers: popups.canAddMembers
-            onSearchRequested: popups.searchRequested()
-            onAddToGroupsRequested: popups.addToGroupsRequested()
+        ZPopupMenu {
+            id: headerMoreMenu
+            objectName: "headerMoreMenu"
+            contentItem: ColumnLayout {
+                spacing: Theme.dp(2)
+                ZActionRows {
+                    owner: headerMoreMenu
+                    actions: ChatMenuModel {
+                        menu: ChatMenuModel.HeaderMore
+                        searchOverflow: popups.headerSearchOverflow
+                        canAddMembers: popups.canAddMembers
+                        onSearchRequested: popups.searchRequested()
+                        onAddToGroupsRequested: popups.addToGroupsRequested()
+                    }
+                }
+            }
         }
     }
 
@@ -300,14 +306,17 @@ Item {
         id: mapPickerMenuLazy
         destroyOnClose: true
         ZHoverMenu {
+            id: mapPickerMenu
             objectName: "locationMapPickerMenu"
             closeOnLeave: false
             minMenuWidth: Theme.dp(180)
-            ChatMapProviderRows {
-                namePrefix: "mapPickItem_"
-                onChosen: function(provider: string): void {
-                    ZaloClient.links.openLocationInMap(provider, popups.mapPickerLat, popups.mapPickerLng,
-                                                 popups.mapPickerLabel, popups.mapPickerFallbackHref);
+            ZActionRows {
+                owner: mapPickerMenu
+                actions: MapPickerMenuModel {
+                    lat: popups.mapPickerLat
+                    lng: popups.mapPickerLng
+                    label: popups.mapPickerLabel
+                    fallbackHref: popups.mapPickerFallbackHref
                 }
             }
         }
@@ -317,16 +326,16 @@ Item {
         id: messageMenuLazy
         destroyOnClose: true
         ChatMessageMenu {
-            input: popups.input
-            pickedMessage: popups.menuMessage
-            onViewerRequested: function(msgId: string): void { popups.viewerRequested(msgId); }
-            onSelectionRequested: function(msgId: string): void { popups.selectionRequested(msgId); }
-            onQuickMessageRequested: function(text: string): void { popups.openQuickMessageWithText(text); }
-            onTranslateRequested: function(msgId: string, text: string): void { popups.requestTranslation(msgId, text); }
-            onSaveImageRequested: function(url: string): void { popups.saveImageRequested(url); }
-            onSaveFileRequested: function(url: string, name: string): void { popups.saveFileRequested(url, name); }
-            onDeleteForEveryoneRequested: function(msgId: string): void { Confirm.deleteForEveryone(msgId); }
-            onReportRequested: function(text: string): void { Confirm.reportMessage(text); }
+            id: messageMenu
+            actions: MessageMenuModel {
+                message: popups.menuMessage
+                onViewerRequested: function(msgId: string): void { popups.viewerRequested(msgId); }
+                onSelectionRequested: function(msgId: string): void { popups.selectionRequested(msgId); }
+                onQuickMessageRequested: function(text: string): void { popups.openQuickMessageWithText(text); }
+                onSaveImageRequested: function(url: string): void { popups.saveImageRequested(url); }
+                onSaveFileRequested: function(url: string, name: string): void { popups.saveFileRequested(url, name); }
+                onReplyStarted: popups.input.forceActiveFocus()
+            }
         }
     }
 

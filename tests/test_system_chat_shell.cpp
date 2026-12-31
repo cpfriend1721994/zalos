@@ -859,7 +859,7 @@ private slots:
         QVERIFY(QStringList({QStringLiteral("Hồ sơ của bạn"), QStringLiteral("Profile")}).contains(profileRow->property("label").toString()));
         rename(QStringLiteral("Fixture Owner"));
         QCOMPARE(profileRow->property("label").toString(), QStringLiteral("Fixture Owner"));
-        auto* reportRow = window->findChild<QObject*>("accountMenuReport");
+        auto* reportRow = findItem(accountMenu->property("contentItem").value<QQuickItem*>(), QStringLiteral("accountMenuReport"));
         QVERIFY(reportRow != nullptr);
         QVERIFY(QStringList({QStringLiteral("Báo lỗi"), QStringLiteral("Report issue")}).contains(reportRow->property("label").toString()));
         {

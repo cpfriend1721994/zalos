@@ -2489,9 +2489,7 @@ Window {
             TestSupport::waitForUiSettled(window, 400);
         };
         auto shownItem = [window](const QString& name) -> QQuickItem* {
-            const auto items = window->findChildren<QQuickItem*>(name);
-            for (QQuickItem* item : items) if (item->isVisible()) return item;
-            return nullptr;
+            return findVisible(window->contentItem(), name);
         };
 
         openMenu(QStringLiteral("991"));
@@ -2844,7 +2842,7 @@ Window {
         QTest::mouseClick(window, Qt::RightButton, {}, spot(first, "textBox", QPointF(10, 8)));
         QTRY_COMPARE(pickedMenu.count(), 1);
         QObject* copyRow = nullptr;
-        QTRY_VERIFY((copyRow = window->findChild<QObject*>(QStringLiteral("menuCopyRow"))) != nullptr);
+        QTRY_VERIFY((copyRow = findVisible(window->contentItem(), QStringLiteral("menuCopyRow"))) != nullptr);
         const QStringList copyLabels{QStringLiteral("Sao chép đoạn chọn"), QStringLiteral("Copy selection")};
         QVERIFY(copyLabels.contains(copyRow->property("label").toString()));
         QGuiApplication::clipboard()->clear();

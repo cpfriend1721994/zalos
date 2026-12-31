@@ -2695,21 +2695,21 @@ private slots:
 
         QObject* menus = nullptr;
         QTRY_VERIFY_WITH_TIMEOUT((menus = window->findChild<QObject*>(QStringLiteral("conversationContextMenus"))) != nullptr, 3000);
-        QVERIFY(window->findChild<QObject*>(QStringLiteral("selectManyRow")) == nullptr);
+        QVERIFY(findVisible(window->contentItem(), QStringLiteral("selectManyRow")) == nullptr);
         QVERIFY(QMetaObject::invokeMethod(menus, "openConvMenu",
             Q_ARG(QString, QStringLiteral("u-peer")), Q_ARG(bool, false), Q_ARG(bool, false), Q_ARG(bool, false),
             Q_ARG(int, 0), Q_ARG(bool, false), Q_ARG(double, 120.0), Q_ARG(double, 120.0)));
 
-        QObject* selectManyRow = window->findChild<QObject*>(QStringLiteral("selectManyRow"));
+        QObject* selectManyRow = findVisible(window->contentItem(), QStringLiteral("selectManyRow"));
         QVERIFY(selectManyRow != nullptr && selectManyRow->property("visible").toBool());
-        QObject* parentRow = window->findChild<QObject*>(QStringLiteral("muteParentRow"));
+        QObject* parentRow = findVisible(window->contentItem(), QStringLiteral("muteParentRow"));
         QVERIFY(parentRow != nullptr);
         QTRY_VERIFY(parentRow->property("visible").toBool());
         QVERIFY(parentRow->property("hasSubmenu").toBool());
         QVERIFY(window->findChild<QObject*>(QStringLiteral("muteSubMenu")) == nullptr);
 
         QVERIFY(QMetaObject::invokeMethod(parentRow, "trigger"));
-        QObject* subMenu = window->findChild<QObject*>(QStringLiteral("muteSubMenu"));
+        QObject* subMenu = parentRow->findChild<QObject*>(QStringLiteral("muteSubMenu"));
         QVERIFY(subMenu != nullptr);
         QTRY_VERIFY(subMenu->property("opened").toBool());
         QObject* labelSub = window->findChild<QObject*>(QStringLiteral("labelSubMenu"));

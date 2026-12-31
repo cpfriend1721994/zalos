@@ -5,8 +5,6 @@
 #include "platform/app_lock.h"
 #include "platform/ui_state.h"
 
-#include <QDebug>
-#include <QVariantMap>
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -48,39 +46,11 @@ const WelcomeButton* welcomeButton(int slide, int slot) {
 
 }
 
-void UiActions::editText(QQuickItem* input, const QString& kind, int selectionStart, int selectionEnd) const {
-    if (!input) return;
-    if (kind == QLatin1String("delete")) {
-        QMetaObject::invokeMethod(input, "remove", Q_ARG(int, selectionStart), Q_ARG(int, selectionEnd));
-        return;
-    }
-    for (const char* action : {"undo", "redo", "cut", "copy", "paste", "selectAll"}) {
-        if (kind != QLatin1String(action)) continue;
-        QMetaObject::invokeMethod(input, action);
-        return;
-    }
-}
-
 double UiActions::sliderValue(double x, double width, double from, double to, double step, double current) const {
     if (width <= 0 || to <= from) return current;
     double next = from + std::clamp(x / width, 0.0, 1.0) * (to - from);
     if (step > 0) next = std::clamp(from + std::round((next - from) / step) * step, from, to);
     return std::abs(current - next) > kSliderEpsilon ? next : current;
-}
-
-QObject* UiActions::createSubMenu(QQmlComponent* submenu, QQuickItem* row, QQuickItem* owner) const {
-    if (!submenu || !row) return nullptr;
-    QObject* created = submenu->beginCreate(submenu->creationContext());
-    if (!created) {
-        qWarning().noquote() << "UiActions:" << submenu->errorString();
-        return nullptr;
-    }
-    created->setParent(row);
-    if (auto* item = qobject_cast<QQuickItem*>(created)) item->setParentItem(row);
-    submenu->setInitialProperties(created, QVariantMap{{QStringLiteral("row"), QVariant::fromValue(row)},
-                                                       {QStringLiteral("owner"), QVariant::fromValue(owner)}});
-    submenu->completeCreate();
-    return created;
 }
 
 QString UiActions::welcomeButtonText(int slide, int slot, bool antiPeeking, bool english) const {

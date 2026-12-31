@@ -54,9 +54,6 @@ Rectangle {
     function closeFilterMenuSoon(): void {
         if (filterMenuLazy.item) root.filterMenu().scheduleClose();
     }
-    function openMarkAllRead(): void {
-        Confirm.markAllRead();
-    }
     function openConvMenuFor(id: string, revealed: bool, source: Item, x: real, y: real): void {
         PopupPlacement.mapItemToOverlay(source, root, x, y);
         convMenus.openConvMenuForId(id, revealed, PopupPlacement.mappedX, PopupPlacement.mappedY);
@@ -634,9 +631,6 @@ Rectangle {
         objectName: "conversationContextMenus"
         anchors.fill: root
         selection: convSelection
-        onSelectRequested: function(convId: string): void { convSelection.enter(convId); }
-        onBulkFinished: convSelection.exit()
-        onBulkExitRequested: convSelection.exit()
     }
 
     LazyPopup {
@@ -645,11 +639,9 @@ Rectangle {
             id: typeFilterMenu
             parent: typeFilterButton
             filterMode: root.filterMode
-            currentType: typeFilterButton.currentType
             triggerHovered: typeFilterButton.hovered || labelFilterButton.hovered
             maxWidth: root.menuMaxWidth
-            maxHeight: Math.max(Theme.dp(120), root.height - Theme.dp(32))
-            onMarkAllReadRequested: root.openMarkAllRead()
+            heightLimit: Math.max(Theme.dp(120), root.height - Theme.dp(32))
             Connections {
                 target: root
                 function onWidthChanged(): void { if (typeFilterMenu.opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton); }

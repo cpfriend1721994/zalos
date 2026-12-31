@@ -146,6 +146,14 @@ inline QQuickItem* findVisible(QQuickItem* root, const QString& name) {
     return walk(root);
 }
 
+inline QQuickItem* findItem(QQuickItem* root, const QString& name) {
+    if (!root || root->objectName() == name) return root;
+    for (QQuickItem* child : root->childItems()) {
+        if (QQuickItem* hit = findItem(child, name)) return hit;
+    }
+    return nullptr;
+}
+
 inline void findVisual(QQuickItem* node, const QString& name, QList<QQuickItem*>& out) {
     if (!node) return;
     if (node->objectName() == name && node->isVisible()) out.append(node);

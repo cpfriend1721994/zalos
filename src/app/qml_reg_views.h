@@ -10,7 +10,12 @@
 #include "views/chat_reaction_views.h"
 #include "views/chat_scroll_views.h"
 #include "views/chat_suggest_controller.h"
+#include "views/action_menu_model.h"
 #include "views/composer_tool_model.h"
+#include "views/conversation_menu_model.h"
+#include "views/edit_menu_model.h"
+#include "views/message_menu_model.h"
+#include "views/shell_menu_model.h"
 #include "views/conversation_info_view.h"
 #include "views/conversation_selection.h"
 #include "views/file_state_views.h"
@@ -22,6 +27,7 @@
 #include "views/message_selection.h"
 #include "views/notification_center_views.h"
 #include "views/scroll_reveal.h"
+#include "views/setting_entry.h"
 #include "views/settings_views.h"
 #include "views/sidebar_search_views.h"
 #include "views/social_views.h"
@@ -442,6 +448,55 @@ struct SharedPreviewModelForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::SharedPreviewModel)
     QML_ANONYMOUS
+};
+
+struct ActionMenuModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ActionMenuModel)
+    QML_NAMED_ELEMENT(ActionMenuModel)
+    QML_UNCREATABLE("")
+};
+
+struct ConversationMenuModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ConversationMenuModel)
+    QML_NAMED_ELEMENT(ConversationMenuModel)
+};
+
+struct EditMenuModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::EditMenuModel)
+    QML_NAMED_ELEMENT(EditMenuModel)
+};
+
+struct MapPickerMenuModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::MapPickerMenuModel)
+    QML_NAMED_ELEMENT(MapPickerMenuModel)
+};
+
+struct MessageMenuModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::MessageMenuModel)
+    QML_NAMED_ELEMENT(MessageMenuModel)
+};
+
+struct ShellMenuModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ShellMenuModel)
+    QML_NAMED_ELEMENT(ShellMenuModel)
+};
+
+struct ChatMenuModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ChatMenuModel)
+    QML_NAMED_ELEMENT(ChatMenuModel)
+};
+
+struct SettingEntryForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::SettingEntry)
+    QML_NAMED_ELEMENT(SettingEntry)
 };
 
 struct ComposerToolModelForeign {

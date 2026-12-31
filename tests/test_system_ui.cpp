@@ -60,6 +60,9 @@
 #include "core/platform/tooltip_controller.h"
 #include "core/platform/ui_state.h"
 #include "core/views/confirm_actions.h"
+#include "core/views/conversation_menu_model.h"
+#include "core/views/setting_entry.h"
+#include "core/views/shell_menu_model.h"
 #include <QAccessible>
 #include "core/platform/wheel_boost.h"
 #include "core/platform/wheel_zoom.h"
@@ -5252,7 +5255,10 @@ Window {
         QVERIFY(client.isLoggedIn());
 
         QVERIFY(dialog("markAllReadDialog") == nullptr);
-        QVERIFY(QMetaObject::invokeMethod(sidebar, "openMarkAllRead"));
+        QVERIFY(QMetaObject::invokeMethod(sidebar, "openFilterMenu", Q_ARG(QString, QStringLiteral("type"))));
+        QObject* markAllRow = findVisible(window->contentItem(), QStringLiteral("markAllReadRow"));
+        QVERIFY(markAllRow != nullptr);
+        QVERIFY(QMetaObject::invokeMethod(markAllRow, "trigger"));
         QObject* markAll = dialog("markAllReadDialog");
         QVERIFY(markAll != nullptr);
         QTRY_VERIFY(markAll->property("opened").toBool() && centered(markAll));
@@ -5307,6 +5313,92 @@ Window {
         QTRY_VERIFY(dialog(QStringLiteral("droppedConfirm")) == nullptr);
         confirm->accept();
         QCOMPARE(runs, 2);
+    }
+
+    void testMenusNameEveryRowInBothLanguages() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        client.labels()->applyServer(QJsonObject{{"version", 1}, {"labelData", QJsonArray{
+            QJsonObject{{"id", 1}, {"text", "Fixture label"}, {"color", "#D91B1B"}, {"offset", 0}, {"conversations", QJsonArray{}}}}}});
+        const auto entries = [](const Views::ActionMenuModel& menu) {
+            QList<Platform::MenuEntry> list;
+            for (int row = 0; row < menu.rowCount(); ++row) list << menu.index(row).data(menu.roleNames().key("entry")).value<Platform::MenuEntry>();
+            return list;
+        };
+        const auto check = [&](const Views::ActionMenuModel& menu, int number) {
+            QList<Platform::MenuEntry> shown[2];
+            for (const int english : {0, 1}) {
+                client.setAppLanguage(english ? QStringLiteral("en") : QStringLiteral("vi"));
+                shown[english] = entries(menu);
+            }
+            QVERIFY2(!shown[0].isEmpty() && shown[0].size() == shown[1].size(), qPrintable(QString::number(number)));
+            QSet<QString> names;
+            int translated = 0;
+            for (qsizetype row = 0; row < shown[0].size(); ++row) {
+                const Platform::MenuEntry& entry = shown[0].at(row);
+                names.insert(entry.name);
+                QVERIFY2(!entry.label.isEmpty() || entry.kind == Platform::MenuEntry::Kind::Divider, qPrintable(entry.name));
+                translated += entry.label != shown[1].at(row).label;
+            }
+            QCOMPARE(names.size(), shown[0].size());
+            QVERIFY2(translated > 0, qPrintable(QString::number(number)));
+            QVERIFY(shown[0].constLast().kind != Platform::MenuEntry::Kind::Divider);
+        };
+        using Shell = Views::ShellMenuModel;
+        for (const auto kind : {Shell::Account, Shell::Screenshot, Shell::Business, Shell::AddFriend, Shell::LabelFolder, Shell::LabelFilter, Shell::TypeFilter}) {
+            Shell menu;
+            menu.setLabelId(1);
+            menu.setMenu(kind);
+            check(menu, kind);
+        }
+        using Chat = Views::ChatMenuModel;
+        for (const auto kind : {Chat::HeaderMore, Chat::ReportReasons, Chat::Member}) {
+            Chat menu;
+            menu.setMyRole(QStringLiteral("owner"));
+            menu.setMenu(kind);
+            check(menu, kind);
+        }
+        for (const auto kind : {Views::ConversationMenuModel::Conversation, Views::ConversationMenuModel::Bulk}) {
+            Views::ConversationMenuModel menu;
+            menu.setMenu(kind);
+            check(menu, kind);
+        }
+    }
+
+    void testEverySettingIsNamedAndFollowsItsValue() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        const QStringList names = Views::SettingEntry::names();
+        QCOMPARE(QSet<QString>(names.cbegin(), names.cend()).size(), names.size());
+        for (const QString& name : names) {
+            client.setAppLanguage(QStringLiteral("vi"));
+            Views::SettingEntry entry;
+            entry.setName(name);
+            const QString title = entry.title();
+            client.setAppLanguage(QStringLiteral("en"));
+            QVERIFY2(!title.isEmpty() && !entry.title().isEmpty() && title != entry.title(), qPrintable(name));
+            const QString before = entry.value();
+            QVERIFY2(!before.isEmpty(), qPrintable(name));
+            if (name == QLatin1String("autostartToggle")) continue;
+            QSignalSpy changed(&entry, &Views::SettingEntry::changed);
+            if (entry.rowCount() == 0) {
+                entry.setOn(!entry.on());
+                if (entry.value() == before) continue;
+                QVERIFY2(changed.count() > 0, qPrintable(name));
+                entry.setOn(!entry.on());
+                QCOMPARE(entry.value(), before);
+                continue;
+            }
+            QStringList values;
+            for (int row = 0; row < entry.rowCount(); ++row) values << entry.index(row).data(entry.roleNames().key("value")).toString();
+            QVERIFY2(values.contains(before), qPrintable(name));
+            for (const QString& value : std::as_const(values)) {
+                entry.setValue(value);
+                QCOMPARE(entry.value(), value);
+            }
+            entry.setValue(before);
+            QCOMPARE(entry.value(), before);
+        }
     }
 
     void testEveryConfirmActionAsksInBothLanguages() {

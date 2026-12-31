@@ -64,6 +64,7 @@ public:
     QQmlListProperty<LabelView> rows();
     int count() const { return static_cast<int>(m_rows.size()); }
     int revision() const { return m_revision; }
+    const QList<LabelView*>& views() const { return m_rows.active; }
     Q_INVOKABLE Zalos::Core::Views::LabelView* labelById(int id) const;
     void refresh();
 

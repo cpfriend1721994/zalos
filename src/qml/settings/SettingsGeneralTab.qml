@@ -9,65 +9,15 @@ ColumnLayout {
     SettingsGroupCard {
         objectName: "generalAppGroup"
 
-        SettingsRow {
-            objectName: "languageRow"
-            title: I18n.t("Ngôn ngữ", "Language")
-
-            SettingsSegmentedBar {
-                objectName: "languageOptions"
-                maxOptionWidth: Theme.dp(100)
-                value: I18n.currentLanguage
-                onPicked: function(choice: string): void {
-                    ZaloClient.setAppLanguage(choice);
-                    I18n.setLanguage(choice);
-                }
-
-                SettingsSegmentedOption {
-                    objectName: "languageOptionVi"
-                    value: "vi"
-                    label: "Tiếng Việt"
-                }
-
-                SettingsSegmentedOption {
-                    objectName: "languageOptionEn"
-                    value: "en"
-                    label: "English"
-                }
-            }
+        SettingChoice {
+            setting: "languageRow"
+            onPicked: function(choice: string): void { I18n.setLanguage(choice); }
         }
-        SettingsToggleRow {
-            objectName: "autostartToggle"
-            title: I18n.t("Khởi động cùng hệ thống", "Start with the system")
-            checked: ZaloClient.autostart.enabled
-            onToggled: function(value: bool): void { ZaloClient.autostart.enabled = value; }
-        }
-        SettingsToggleRow {
-            objectName: "startHiddenToggle"
-            visible: ZaloClient.trayAvailable && ZaloClient.autostart.enabled
-            title: I18n.t("Khởi động ẩn trong khay hệ thống", "Start hidden in the system tray")
-            checked: ZaloClient.settings.startHiddenInTray
-            onToggled: function(value: bool): void { ZaloClient.settings.startHiddenInTray = value; }
-        }
-        SettingsToggleRow {
-            objectName: "closeToTrayToggle"
-            visible: ZaloClient.trayAvailable
-            title: I18n.t("Đóng cửa sổ thì thu nhỏ vào khay", "Closing the window keeps it in the tray")
-            checked: ZaloClient.settings.closeToTray
-            onToggled: function(value: bool): void { ZaloClient.settings.closeToTray = value; }
-        }
-        SettingsToggleRow {
-            objectName: "trayMonochromeToggle"
-            visible: ZaloClient.trayAvailable
-            title: I18n.t("Biểu tượng khay đơn sắc", "Monochrome tray icon")
-            checked: ZaloClient.settings.trayMonochrome
-            onToggled: function(value: bool): void { ZaloClient.settings.trayMonochrome = value; }
-        }
-        SettingsToggleRow {
-            objectName: "customWindowFrameRow"
-            title: I18n.t("Dùng khung cửa sổ của Zalos", "Use Zalos window frame")
-            checked: ZaloClient.settings.customWindowFrame
-            onToggled: function(value: bool): void { ZaloClient.settings.customWindowFrame = value; }
-        }
+        SettingToggle { setting: "autostartToggle" }
+        SettingToggle { setting: "startHiddenToggle" }
+        SettingToggle { setting: "closeToTrayToggle" }
+        SettingToggle { setting: "trayMonochromeToggle" }
+        SettingToggle { setting: "customWindowFrameRow" }
     }
 
     SettingsGroupCard {
@@ -116,14 +66,11 @@ ColumnLayout {
     SettingsGroupCard {
         objectName: "generalGraphicsGroup"
 
-        SettingsToggleRow {
-            objectName: "hardwareAccelerationToggle"
-            title: I18n.t("Tăng tốc phần cứng (GPU)", "Hardware acceleration (GPU)")
+        SettingToggle {
+            setting: "hardwareAccelerationToggle"
             subtitle: ZaloClient.render.accelerationFailed
                       ? I18n.t("Đã tự tắt vì gặp lỗi ở lần mở trước, có thể bật lại để thử",
                                "Turned off after failing last launch, turn it on to retry") : ""
-            checked: ZaloClient.render.hardwareAcceleration
-            onToggled: function(value: bool): void { ZaloClient.render.hardwareAcceleration = value; }
         }
         SettingsRow {
             id: renderBackendRow

@@ -678,12 +678,24 @@ set(ZALOS_APP_SOURCES
     src/core/views/chat_suggest_controller.cpp
     src/core/views/chat_controller_views.h
     src/core/views/chat_controller_views.cpp
+    src/core/views/action_menu_model.h
     src/core/views/composer_tool_model.h
+    src/core/views/conversation_menu_model.h
+    src/core/views/edit_menu_model.h
+    src/core/views/message_menu_model.h
+    src/core/views/shell_menu_model.h
     src/core/views/confirm_actions.h
     src/core/views/confirm_actions.cpp
+    src/core/views/action_menu_model.cpp
     src/core/views/composer_tool_model.cpp
+    src/core/views/conversation_menu_model.cpp
+    src/core/views/edit_menu_model.cpp
+    src/core/views/message_menu_model.cpp
+    src/core/views/shell_menu_model.cpp
     src/core/views/conversation_info_view.h
     src/core/views/conversation_info_view.cpp
+    src/core/views/setting_entry.h
+    src/core/views/setting_entry.cpp
     src/core/views/label_views.h
     src/core/views/label_views.cpp
     src/core/views/notification_center_views.h
@@ -766,6 +778,7 @@ set(ZALOS_APP_SOURCES
     src/core/paint/emoji_row_item.cpp
     src/core/paint/settings_row_item.h
     src/core/paint/settings_row_item.cpp
+    src/core/platform/menu_entry.h
     src/core/paint/menu_row_item.h
     src/core/paint/menu_row_item.cpp
     src/core/paint/message_footer_item.h
@@ -885,8 +898,6 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatEmptyState.qml
         src/qml/chat/ChatFileCard.qml
         src/qml/chat/ChatGifSuggestPopup.qml
-        src/qml/chat/ChatHeaderMoreMenu.qml
-        src/qml/chat/ChatMapProviderRows.qml
         src/qml/chat/ChatMediaRunGrid.qml
         src/qml/chat/ChatMessageStatusRow.qml
         src/qml/chat/ChatPhotoBubble.qml
@@ -946,6 +957,8 @@ qt_add_qml_module(zalos_app
         src/qml/settings/SettingsMediaTile.qml
         src/qml/settings/SettingsTileFlow.qml
         src/qml/settings/SettingsRow.qml
+        src/qml/settings/SettingChoice.qml
+        src/qml/settings/SettingToggle.qml
         src/qml/settings/SettingsToggleRow.qml
         src/qml/settings/SettingsGroupCard.qml
         src/qml/settings/SettingsRestartCard.qml
@@ -1039,12 +1052,11 @@ qt_add_qml_module(zalos_app
         src/qml/common/I18n.qml
         src/qml/common/ZMenuRow.qml
         src/qml/common/ZMenuDivider.qml
-        src/qml/common/ZMenuHeader.qml
         src/qml/common/ZPopupMenu.qml
         src/qml/common/ZHoverCloseTimer.qml
         src/qml/common/ZHoverMenu.qml
         src/qml/common/ZSubMenu.qml
-        src/qml/common/ZSubMenuRow.qml
+        src/qml/common/ZActionRows.qml
         src/qml/common/ZPopup.qml
         src/qml/common/ZDialog.qml
         src/qml/common/ZScrollView.qml

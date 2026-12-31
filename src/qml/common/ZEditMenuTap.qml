@@ -14,10 +14,13 @@ TapHandler {
         ZEditMenu {
             objectName: "editMenu"
             target: tap.field
-            formattingEnabled: tap.formattingEnabled
-            onFormatStyleRequested: function(style: string): void { tap.formatStyleRequested(style); }
-            onFormatListRequested: function(listStyle: string): void { tap.formatListRequested(listStyle); }
-            onClearFormattingRequested: tap.clearFormattingRequested()
+            actions: EditMenuModel {
+                target: tap.field
+                formattingEnabled: tap.formattingEnabled
+                onFormatStyleRequested: function(style: string): void { tap.formatStyleRequested(style); }
+                onFormatListRequested: function(listStyle: string): void { tap.formatListRequested(listStyle); }
+                onClearFormattingRequested: tap.clearFormattingRequested()
+            }
         }
     }
     acceptedButtons: Qt.RightButton

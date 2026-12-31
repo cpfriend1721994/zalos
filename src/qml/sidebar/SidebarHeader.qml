@@ -137,21 +137,7 @@ Rectangle {
                     triggerHovered: addFriendButton.hovered
                     y: addFriendButton.height + Theme.dp(4)
                     x: addFriendButton.width - width
-                    ZMenuRow {
-                        icon: "user_add"
-                        label: I18n.t("Tìm & thêm bạn", "Find & add friend")
-                        onTriggered: ZaloClient.ui.openAddFriend()
-                    }
-                    ZMenuRow {
-                        icon: "group_add"
-                        label: I18n.t("Tạo nhóm", "Create group")
-                        onTriggered: ZaloClient.ui.openCreateGroup()
-                    }
-                    ZMenuRow {
-                        icon: "link"
-                        label: I18n.t("Vào nhóm qua link", "Join group via link")
-                        onTriggered: ZaloClient.groupAdmin.openJoin("")
-                    }
+                    ZActionRows { owner: friendMenu; actions: ShellMenuModel { menu: ShellMenuModel.AddFriend } }
                 }
             }
         }

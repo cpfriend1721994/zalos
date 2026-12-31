@@ -79,32 +79,10 @@ ColumnLayout {
     SettingsGroupCard {
         objectName: "navigationShortcutsGroup"
 
-        SettingsToggleRow {
-            objectName: "showBusinessButtonRow"
-            title: I18n.t("Công cụ zBusiness", "zBusiness tools")
-            subtitle: I18n.t("Lối tắt danh mục sản phẩm và trả lời tự động",
-                             "Shortcut to product catalog and auto-reply")
-            checked: ZaloClient.settings.showBusinessButton
-            onToggled: function(value: bool): void { ZaloClient.settings.showBusinessButton = value; }
-        }
+        SettingToggle { setting: "showBusinessButtonRow" }
+        SettingToggle { setting: "showKikiButtonRow" }
 
-        SettingsToggleRow {
-            objectName: "showKikiButtonRow"
-            title: I18n.t("Trợ lý Kiki", "Kiki assistant")
-            subtitle: I18n.t("Nút mở trợ lý Kiki ở cuối thanh điều hướng",
-                             "Button to open the Kiki assistant at the bottom of the navigation bar")
-            checked: ZaloClient.settings.showKikiButton
-            onToggled: function(value: bool): void { ZaloClient.settings.showKikiButton = value; }
-        }
-
-        SettingsToggleRow {
-            objectName: "showLabelFoldersRow"
-            title: I18n.t("Thẻ phân loại", "Labels")
-            subtitle: I18n.t("Ghim thẻ phân loại lên thanh điều hướng để lọc nhanh hội thoại",
-                             "Pin labels to the navigation bar to filter chats quickly")
-            checked: ZaloClient.settings.showLabelFolders
-            onToggled: function(value: bool): void { ZaloClient.settings.showLabelFolders = value; }
-        }
+        SettingToggle { setting: "showLabelFoldersRow" }
     }
 
     SettingsSectionTitle {
@@ -151,44 +129,7 @@ ColumnLayout {
         Layout.topMargin: Theme.dp(4)
         visible: ZaloClient.settings.showLabelFolders
 
-        SettingsToggleRow {
-            objectName: "labelFolderCountRow"
-            title: I18n.t("Hiện số hội thoại trên mỗi thẻ", "Show chat count on each label")
-            checked: ZaloClient.settings.labelFolderShowCount
-            onToggled: function(value: bool): void { ZaloClient.settings.labelFolderShowCount = value; }
-        }
-
-        SettingsRow {
-            objectName: "labelFolderBadgeRow"
-            title: I18n.t("Hiển thị bên trong thẻ", "Inside each label")
-            SettingsSegmentedBar {
-                objectName: "labelFolderBadgeOptions"
-                maxOptionWidth: Theme.dp(112)
-                value: ZaloClient.settings.labelFolderBadge
-                onPicked: function(choice: string): void { ZaloClient.settings.labelFolderBadge = choice; }
-
-                SettingsSegmentedOption {
-                    objectName: "folderBadgeInitialsOption"
-                    value: "initials"
-                    label: I18n.t("Chữ viết tắt", "Initials")
-                }
-
-                SettingsSegmentedOption {
-                    objectName: "folderBadgeTagOption"
-                    value: "tag"
-                    label: I18n.t("Biểu tượng thẻ", "Tag icon")
-                    tip: label
-                    icon: "label"
-                }
-
-                SettingsSegmentedOption {
-                    objectName: "folderBadgeFolderOption"
-                    value: "folder"
-                    label: I18n.t("Biểu tượng ngăn", "Category icon")
-                    tip: label
-                    icon: "folder"
-                }
-            }
-        }
+        SettingToggle { setting: "labelFolderCountRow" }
+        SettingChoice { setting: "labelFolderBadgeRow" }
     }
 }

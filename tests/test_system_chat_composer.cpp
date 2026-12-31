@@ -347,8 +347,8 @@ private slots:
         QVERIFY(tabItem != nullptr);
         tabItem->setWidth(520);
 
-        auto* buttonOpt = tabItem->findChild<QQuickItem*>(QStringLiteral("composerToolsButtonOption"));
-        auto* topOpt = tabItem->findChild<QQuickItem*>(QStringLiteral("composerToolsTopOption"));
+        auto* buttonOpt = findItem(tabItem, QStringLiteral("composerToolsButtonOption"));
+        auto* topOpt = findItem(tabItem, QStringLiteral("composerToolsTopOption"));
         QVERIFY(buttonOpt != nullptr && topOpt != nullptr);
         QCOMPARE(buttonOpt->property("selected").toBool(), true);
         QCOMPARE(topOpt->property("selected").toBool(), false);
@@ -369,8 +369,8 @@ private slots:
         QCOMPARE(topOpt->property("selected").toBool(), false);
 
         const auto checkOptionPair = [tabItem](const QString& firstName, const QString& secondName) {
-            auto* first = tabItem->findChild<QQuickItem*>(firstName);
-            auto* second = tabItem->findChild<QQuickItem*>(secondName);
+            auto* first = findItem(tabItem, firstName);
+            auto* second = findItem(tabItem, secondName);
             QVERIFY(first != nullptr && second != nullptr);
             QMetaObject::invokeMethod(second, "chosen");
             QCOMPARE(first->property("selected").toBool(), false);
@@ -1657,11 +1657,11 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(menu->property("opened").toBool(), 2000);
         QVERIFY(window->findChild<QObject*>(QStringLiteral("editMenuFormatSubmenu")) == nullptr);
 
-        auto* formatRow = window->findChild<QQuickItem*>(QStringLiteral("editMenuFormatting"));
+        auto* formatRow = findVisible(window->contentItem(), QStringLiteral("editMenuFormatting"));
         QVERIFY(formatRow != nullptr && formatRow->isVisible());
         const QPointF rowCenter = formatRow->mapToScene(QPointF(formatRow->width() / 2, formatRow->height() / 2));
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, rowCenter.toPoint());
-        QObject* submenu = window->findChild<QObject*>(QStringLiteral("editMenuFormatSubmenu"));
+        QObject* submenu = formatRow->findChild<QObject*>(QStringLiteral("editMenuFormatSubmenu"));
         QVERIFY(submenu != nullptr);
         QTRY_VERIFY_WITH_TIMEOUT(submenu->property("opened").toBool(), 2000);
     }

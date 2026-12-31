@@ -107,74 +107,10 @@ ColumnLayout {
             }
         }
 
-        SettingsRow {
-            objectName: "messageLayoutRow"
-            title: I18n.t("Vị trí tin nhắn", "Message layout")
+        SettingChoice { setting: "messageLayoutRow" }
+        SettingChoice { setting: "composerToolsRow" }
 
-            SettingsSegmentedBar {
-                objectName: "messageLayoutOptions"
-                value: ZaloClient.settings.ownMessageSide
-                onPicked: function(choice: string): void { ZaloClient.settings.ownMessageSide = choice; }
-
-                SettingsSegmentedOption {
-                    objectName: "ownSideRightOption"
-                    value: "right"
-                    label: I18n.t("Hai bên", "Two sides")
-                }
-
-                SettingsSegmentedOption {
-                    objectName: "ownSideLeftOption"
-                    value: "left"
-                    label: I18n.t("Một bên", "One side")
-                }
-            }
-        }
-
-        SettingsRow {
-            objectName: "composerToolsRow"
-            title: I18n.t("Công cụ soạn tin", "Message tools")
-
-            SettingsSegmentedBar {
-                objectName: "composerToolsOptions"
-                value: ZaloClient.settings.composerToolsOnTop ? "top" : "button"
-                onPicked: function(choice: string): void { ZaloClient.settings.composerToolsOnTop = choice === "top"; }
-
-                SettingsSegmentedOption {
-                    objectName: "composerToolsButtonOption"
-                    value: "button"
-                    label: I18n.t("Nút bên trái", "Left button")
-                }
-
-                SettingsSegmentedOption {
-                    objectName: "composerToolsTopOption"
-                    value: "top"
-                    label: I18n.t("Hàng bên trên", "Top row")
-                }
-            }
-        }
-
-        SettingsRow {
-            objectName: "composerPickerRow"
-            title: I18n.t("Biểu tượng, sticker, GIF", "Emoji, stickers, GIFs")
-
-            SettingsSegmentedBar {
-                objectName: "composerPickerOptions"
-                value: ZaloClient.settings.composerPickerSplit ? "split" : "merged"
-                onPicked: function(choice: string): void { ZaloClient.settings.composerPickerSplit = choice === "split"; }
-
-                SettingsSegmentedOption {
-                    objectName: "composerPickerMergedOption"
-                    value: "merged"
-                    label: I18n.t("Gộp một nút", "One button")
-                }
-
-                SettingsSegmentedOption {
-                    objectName: "composerPickerSplitOption"
-                    value: "split"
-                    label: I18n.t("Hiện cả ba", "All three")
-                }
-            }
-        }
+        SettingChoice { setting: "composerPickerRow" }
 
         SettingsRow {
             id: defaultReactionRow
@@ -322,31 +258,7 @@ ColumnLayout {
         objectName: "chatOptionsGroup"
         Layout.topMargin: Theme.dp(4)
 
-        SettingsRow {
-            objectName: "sendKeyRow"
-            title: I18n.t("Phím gửi", "Send key")
-            subtitle: ZaloClient.settings.sendKey === "ctrlEnter"
-                ? I18n.t("Ctrl+Enter gửi tin nhắn, Enter xuống dòng", "Ctrl+Enter sends the message, Enter starts a new line")
-                : I18n.t("Enter gửi tin nhắn, Shift+Enter xuống dòng", "Enter sends the message, Shift+Enter starts a new line")
-
-            SettingsSegmentedBar {
-                objectName: "sendKeyOptions"
-                value: ZaloClient.settings.sendKey
-                onPicked: function(choice: string): void { ZaloClient.settings.sendKey = choice; }
-
-                SettingsSegmentedOption {
-                    objectName: "sendKeyEnterOption"
-                    value: "enter"
-                    label: "Enter"
-                }
-
-                SettingsSegmentedOption {
-                    objectName: "sendKeyCtrlEnterOption"
-                    value: "ctrlEnter"
-                    label: "Ctrl+Enter"
-                }
-            }
-        }
+        SettingChoice { setting: "sendKeyRow" }
 
         SettingsRow {
             objectName: "mapProviderRow"

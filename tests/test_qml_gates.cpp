@@ -288,7 +288,7 @@ void TestQmlGates::qmlStyle() {
     }
 
     const QRegularExpression iconRow(QStringLiteral(R"re(^\s*\{"([a-z_0-9]+)", QLatin1StringView\("([^"]*)"\)\},$)re"));
-    const QRegularExpression iconUse(QStringLiteral(R"re(icon|name:|layer\(|[?:] ")re"), QRegularExpression::CaseInsensitiveOption);
+    const QRegularExpression iconUse(QStringLiteral(R"re(icon|name:|layer\(|rows\.(?:add|submenu)\(|[?:] ")re"), QRegularExpression::CaseInsensitiveOption);
     QSet<QString> drawnIcons;
     QDirIterator sources(QStringLiteral(ZALOS_SOURCE_DIR "/src"), {QStringLiteral("*.qml"), QStringLiteral("*.cpp"), QStringLiteral("*.h")}, QDir::Files, QDirIterator::Subdirectories);
     while (sources.hasNext()) {

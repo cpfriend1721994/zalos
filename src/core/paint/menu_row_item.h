@@ -1,11 +1,15 @@
 #pragma once
 
+#include "platform/menu_entry.h"
 #include "pressable_item.h"
 
 #include <QColor>
+#include <QFont>
 #include <QString>
 
 namespace Zalos::Core::Paint {
+
+using Platform::MenuEntry;
 
 class MenuRowItem : public PressableItem {
     Q_OBJECT
@@ -20,6 +24,7 @@ class MenuRowItem : public PressableItem {
     Q_PROPERTY(bool checked READ checked WRITE setChecked NOTIFY checkedChanged FINAL)
     Q_PROPERTY(bool keepsMenuOpen READ keepsMenuOpen WRITE setKeepsMenuOpen NOTIFY keepsMenuOpenChanged FINAL)
     Q_PROPERTY(bool hasSubmenu READ hasSubmenu WRITE setHasSubmenu NOTIFY hasSubmenuChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Platform::MenuEntry entry READ entry WRITE setEntry NOTIFY entryChanged FINAL)
 
 public:
     struct Parts {
@@ -57,6 +62,9 @@ public:
     bool hasSubmenu() const { return m_hasSubmenu; }
     void setHasSubmenu(bool hasSubmenu) { assign(m_hasSubmenu, hasSubmenu, &MenuRowItem::hasSubmenuChanged); }
 
+    MenuEntry entry() const { return m_entry; }
+    void setEntry(const MenuEntry& entry);
+
     Q_INVOKABLE void trigger();
 
 signals:
@@ -70,19 +78,22 @@ signals:
     void checkedChanged();
     void keepsMenuOpenChanged();
     void hasSubmenuChanged();
+    void entryChanged();
     void triggered();
 
 protected:
     void activate() override { trigger(); }
     void measure() override;
-    Access access() const override {
-        return {m_checkable ? QAccessible::CheckBox : QAccessible::MenuItem, m_label, m_checkable, m_checked};
-    }
+    Access access() const override;
     void paintBack(QSGNode* parent, qreal dpr) const override;
     void paintFront(QSGNode* parent, qreal dpr) const override;
     void itemChange(ItemChange change, const ItemChangeData& value) override;
 
 private:
+    bool isAction() const { return m_entry.kind == MenuEntry::Kind::Action; }
+    QFont captionFont() const;
+
+    MenuEntry m_entry;
     QString m_icon;
     QString m_label;
     QString m_shortcut;

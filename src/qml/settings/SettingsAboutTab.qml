@@ -103,15 +103,7 @@ ColumnLayout {
             }
         }
 
-        SettingsToggleRow {
-            objectName: "autoInstallRow"
-            visible: ZaloClient.updates.inAppUpdateSupported
-            title: I18n.t("Tự động tải và cài bản mới", "Download and install updates automatically")
-            subtitle: I18n.t("Tự tải, kiểm tra và cài đặt khi có bản mới",
-                             "Automatically download, verify, and install new releases")
-            checked: ZaloClient.updates.autoInstallUpdates
-            onToggled: function(value: bool): void { ZaloClient.updates.setAutoInstallUpdates(value); }
-        }
+        SettingToggle { setting: "autoInstallRow" }
     }
 
     ColumnLayout {
