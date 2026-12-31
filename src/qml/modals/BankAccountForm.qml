@@ -146,36 +146,26 @@ ColumnLayout {
 
     Repeater {
         model: form.draft.bin === 0 && !TextUtils.isBlank(form.draft.bankQuery) ? bankRows.count : 0
-        delegate: Rectangle {
+        delegate: ZTile {
             id: bankRow
             required property int index
             readonly property BankRowView row: bankRows.at(bankRow.index)
             Layout.fillWidth: true
-            implicitHeight: Theme.dp40
+            Layout.preferredHeight: Theme.dp40
             radius: Theme.radiusSmall
-            color: bankMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: Theme.dp8
-                anchors.rightMargin: Theme.dp8
-                spacing: 10
-                BankLogo {
-                    bin: bankRow.row.bin
-                    shortName: bankRow.row.shortName
-                    size: Theme.dp28
-                }
-                ZText {
-                    Layout.fillWidth: true
-                    text: bankRow.row.shortName
-                    elide: Text.ElideRight
-                }
-            }
-            MouseArea {
-                id: bankMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: form.draft.selectBank(bankRow.row.bin, bankRow.row.shortName)
+            leftAligned: true
+            leftInset: Theme.dp18 + bankRowLogo.width
+            rightInset: Theme.dp8
+            text: bankRow.row.shortName
+            onClicked: form.draft.selectBank(bankRow.row.bin, bankRow.row.shortName)
+
+            BankLogo {
+                id: bankRowLogo
+                x: Theme.dp8
+                anchors.verticalCenter: parent.verticalCenter
+                bin: bankRow.row.bin
+                shortName: bankRow.row.shortName
+                size: Theme.dp28
             }
         }
     }

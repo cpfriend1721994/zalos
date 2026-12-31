@@ -118,54 +118,30 @@ Item {
                                 font.weight: catChip.active ? Font.DemiBold : Font.Normal
                                 color: catChip.active ? ThemeManager.accentTonalTextColor : ThemeManager.textColor
                             }
-                            Rectangle {
-                                id: catShareButton
+                            ZTile {
                                 visible: catChip.shareable
                                 width: Theme.dp14
                                 height: Theme.dp14
-                                radius: catShareButton.width / 2
-                                color: catShareMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                                ZIcon {
-                                    anchors.centerIn: catShareButton
-                                    name: "link"
-                                    size: 10
-                                    color: catShareMouse.containsMouse ? Theme.zaloBlue : ThemeManager.secondaryTextColor
-                                }
-                                MouseArea {
-                                    id: catShareMouse
-                                    anchors.fill: catShareButton
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: ZaloClient.business.copyCatalogLink(catChip.modelData.catalogId)
-                                }
-                                ZLazyTip {
-                                    host: catShareMouse
-                                    shown: catShareMouse.containsMouse
-                                    openDelay: 400
-                                    text: I18n.t("Chia sẻ danh mục: sao chép liên kết", "Share catalog: copy link")
-                                }
+                                radius: width / 2
+                                iconName: "link"
+                                iconSize: 10
+                                textColor: ThemeManager.secondaryTextColor
+                                hoverTextColor: Theme.zaloBlue
+                                tooltip: I18n.t("Chia sẻ danh mục: sao chép liên kết", "Share catalog: copy link")
+                                tooltipDelay: 400
+                                onClicked: ZaloClient.business.copyCatalogLink(catChip.modelData.catalogId)
                             }
-                            Rectangle {
+                            ZTile {
                                 visible: !catChip.modelData.isDefault
                                 width: Theme.dp14
                                 height: Theme.dp14
                                 radius: width / 2
-                                color: catDelMouse.containsMouse ? Theme.badgeRed : ThemeManager.hoverClearColor
-                                ZIcon {
-                                    anchors.centerIn: parent
-                                    name: "close"
-                                    size: 9
-                                    color: catDelMouse.containsMouse ? Theme.textOnColor : ThemeManager.secondaryTextColor
-                                }
-                                MouseArea {
-                                    id: catDelMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        if (ZaloClient.business.checkCanDeleteCatalog()) catalogTab.deleteCatalogRequested(catChip.modelData.catalogId);
-                                    }
-                                }
+                                hoverColor: Theme.badgeRed
+                                iconName: "close"
+                                iconSize: 9
+                                textColor: ThemeManager.secondaryTextColor
+                                hoverTextColor: Theme.textOnColor
+                                onClicked: if (ZaloClient.business.checkCanDeleteCatalog()) catalogTab.deleteCatalogRequested(catChip.modelData.catalogId)
                             }
                         }
                         MouseArea {
@@ -270,61 +246,40 @@ Item {
                                 radius: Theme.dp6
                                 source: photoThumb.modelData
                             }
-                            Rectangle {
-                                id: photoRemoveButton
+                            ZTile {
                                 anchors.top: photoThumb.top
                                 anchors.right: photoThumb.right
                                 anchors.margins: Theme.dp3
                                 width: Theme.dp18
                                 height: Theme.dp18
-                                radius: photoRemoveButton.width / 2
-                                color: photoRemoveMouse.containsMouse ? Theme.badgeRed : ThemeManager.surfaceColor
-                                border.color: ThemeManager.borderColor
-                                ZIcon {
-                                    anchors.centerIn: photoRemoveButton
-                                    name: "close"
-                                    size: 10
-                                    color: photoRemoveMouse.containsMouse ? Theme.textOnColor : ThemeManager.secondaryTextColor
-                                }
-                                MouseArea {
-                                    id: photoRemoveMouse
-                                    anchors.fill: photoRemoveButton
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    enabled: !ZaloClient.business.savingProduct
-                                    onClicked: ZaloClient.business.removeProductPhoto(photoThumb.index)
-                                }
+                                radius: width / 2
+                                color: ThemeManager.surfaceColor
+                                hoverColor: Theme.badgeRed
+                                borderWidth: 1
+                                iconName: "close"
+                                iconSize: 10
+                                textColor: ThemeManager.secondaryTextColor
+                                hoverTextColor: Theme.textOnColor
+                                enabled: !ZaloClient.business.savingProduct
+                                onClicked: ZaloClient.business.removeProductPhoto(photoThumb.index)
                             }
                         }
                     }
-                    Rectangle {
-                        id: addPhotoTile
+                    ZTile {
                         visible: ZaloClient.business.canAddProductPhoto
                         width: Theme.dp64
                         height: Theme.dp64
                         radius: Theme.dp6
-                        color: addPhotoMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.surfaceColor
-                        border.color: ThemeManager.borderColor
-                        ZIcon {
-                            anchors.centerIn: addPhotoTile
-                            name: "image"
-                            size: 22
-                            color: Theme.zaloBlue
-                        }
-                        MouseArea {
-                            id: addPhotoMouse
-                            anchors.fill: addPhotoTile
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            enabled: !ZaloClient.business.savingProduct
-                            onClicked: catalogTab.photoPickRequested()
-                        }
-                        ZLazyTip {
-                            host: addPhotoMouse
-                            shown: addPhotoMouse.containsMouse
-                            openDelay: 400
-                            text: I18n.t("Thêm ảnh sản phẩm", "Add product photo")
-                        }
+                        color: ThemeManager.surfaceColor
+                        hoverColor: ThemeManager.hoverColor
+                        borderWidth: 1
+                        iconName: "image"
+                        iconSize: 22
+                        iconColor: Theme.zaloBlue
+                        enabled: !ZaloClient.business.savingProduct
+                        tooltip: I18n.t("Thêm ảnh sản phẩm", "Add product photo")
+                        tooltipDelay: 400
+                        onClicked: catalogTab.photoPickRequested()
                     }
                 }
                 RowLayout {

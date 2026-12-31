@@ -2,6 +2,7 @@
 
 #include "scene_paint.h"
 #include "platform/theme_manager.h"
+#include "platform/tooltip_controller.h"
 
 #include <QCursor>
 #include <QHoverEvent>
@@ -13,6 +14,7 @@
 namespace Zalos::Core::Paint {
 
 using Platform::ThemeManager;
+using Platform::TooltipController;
 
 namespace {
 
@@ -37,6 +39,32 @@ PressableItem::PressableItem(QQuickItem* parent) : DrawnItem(parent) {
     setAcceptHoverEvents(true);
     setAcceptedMouseButtons(Qt::LeftButton);
     setCursor(Qt::PointingHandCursor);
+}
+
+PressableItem::~PressableItem() {
+    if (m_tooltip.isEmpty()) return;
+    if (auto* tips = TooltipController::s_instance) tips->hide(this);
+}
+
+void PressableItem::syncTooltip() {
+    auto* tips = TooltipController::s_instance;
+    if (!tips) return;
+    if (m_hovered && !m_tooltip.isEmpty()) tips->show(this, m_tooltip, m_tooltipDelay);
+    else tips->hide(this);
+}
+
+void PressableItem::setTooltip(const QString& tooltip) {
+    if (m_tooltip == tooltip) return;
+    m_tooltip = tooltip;
+    if (m_hovered) syncTooltip();
+    syncAccess();
+    emit tooltipChanged();
+}
+
+void PressableItem::setTooltipDelay(int delay) {
+    if (m_tooltipDelay == delay) return;
+    m_tooltipDelay = delay;
+    emit tooltipDelayChanged();
 }
 
 void PressableItem::setInert() {
@@ -74,6 +102,7 @@ void PressableItem::setHovered(bool hovered, bool animated) {
     m_hovered = hovered;
     run(m_hover, hovered ? 1.0 : 0.0, animated ? m_hoverFade : 0);
     stateChanged();
+    if (!m_tooltip.isEmpty()) syncTooltip();
     emit hoveredChanged();
 }
 

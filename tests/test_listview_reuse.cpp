@@ -80,7 +80,7 @@ QQuickItem* itemAt(QQuickItem* listView, int index) {
 
 QString firstTextMatching(QQuickItem* root, const QString& needle) {
     if (!root) return {};
-    if (root->inherits("QQuickText")) {
+    if (root->inherits("QQuickText") || root->inherits("Zalos::Core::Paint::TileItem")) {
         const QString text = root->property("text").toString();
         if (text.contains(needle)) return text;
     }
@@ -291,13 +291,7 @@ Window {
                      QStringLiteral("Updated Option 0"));
         QQuickItem* row0After = itemAt(popupList, 0);
         QVERIFY(row0After != nullptr);
-        bool foundCheckIcon = false;
-        for (QQuickItem* child : row0After->findChildren<QQuickItem*>()) {
-            if (child->property("name").toString() == QLatin1String("check")) {
-                foundCheckIcon = true;
-                break;
-            }
-        }
+        const bool foundCheckIcon = row0After->property("iconName").toString() == QLatin1String("check");
         QVERIFY(foundCheckIcon);
 
         const qreal maxY = popupList->property("contentHeight").toReal() - popupList->height();
@@ -555,7 +549,7 @@ Window {
         QQuickItem* row0 = nullptr;
         QTRY_VERIFY((row0 = itemAt(pinList, 0)) != nullptr);
         QCOMPARE(row0->property("reusing").toBool(), false);
-        QCOMPARE(row0->property("hoverable").toBool(), true);
+        QCOMPARE(row0->property("available").toBool(), true);
         QCOMPARE(firstTextMatching(row0, QStringLiteral("Pin Item 0")), QStringLiteral("Pin Item 0"));
 
         client.pins()->applyListForTesting(convId, makePins(QStringLiteral("Updated Pin")), false);
@@ -569,7 +563,7 @@ Window {
         QQuickItem* row29 = nullptr;
         QTRY_VERIFY((row29 = itemAt(pinList, 29)) != nullptr);
         QCOMPARE(row29->property("reusing").toBool(), false);
-        QCOMPARE(row29->property("hoverable").toBool(), true);
+        QCOMPARE(row29->property("available").toBool(), true);
         QCOMPARE(firstTextMatching(row29, QStringLiteral("Updated Pin 29")), QStringLiteral("Updated Pin 29"));
     }
 

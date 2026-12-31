@@ -12,7 +12,7 @@ Item {
     implicitWidth: pane.compact ? (compactLoader.item ? (compactLoader.item as Item).implicitWidth : 0) : Theme.dp(260)
     implicitHeight: pane.compact ? (compactLoader.item ? (compactLoader.item as Item).implicitHeight : 0) : (railLoader.item ? (railLoader.item as Item).implicitHeight : 0)
 
-    component CategoryItem: Rectangle {
+    component CategoryItem: ZTile {
         id: cat
         objectName: "contactCategory_" + cat.key
         property string key: ""
@@ -20,25 +20,16 @@ Item {
         property string label: ""
         property int count: 0
         property bool highlightBadge: false
-        readonly property bool selected: pane.activeCategory === cat.key
+        selected: pane.activeCategory === cat.key
 
         Layout.fillWidth: true
-        implicitHeight: Math.max(Theme.dp48, categoryRow.implicitHeight + Theme.dp12)
-        color: ThemeManager.hoverClearColor
-
-        Rectangle {
-            anchors.fill: parent
-            color: ThemeManager.hoverColor
-            opacity: catMouse.containsMouse && !cat.selected ? 1 : 0
-            visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: 140 } }
-        }
-        Rectangle {
-            anchors.fill: parent
-            color: ThemeManager.selectedColor
-            opacity: cat.selected ? 1 : 0
-            visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: 140 } }
+        Layout.preferredHeight: Math.max(Theme.dp48, categoryRow.implicitHeight + Theme.dp12)
+        onClicked: {
+            ZaloClient.contactModel.setCategoryFilter(cat.selected ? "friends" : cat.key);
+            if (cat.key === "invites") {
+                ZaloClient.friendRequests.markSeen();
+                ZaloClient.friendRequests.refresh();
+            }
         }
 
         RowLayout {
@@ -78,19 +69,6 @@ Item {
             }
         }
 
-        MouseArea {
-            id: catMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                ZaloClient.contactModel.setCategoryFilter(cat.selected ? "friends" : cat.key);
-                if (cat.key === "invites") {
-                    ZaloClient.friendRequests.markSeen();
-                    ZaloClient.friendRequests.refresh();
-                }
-            }
-        }
     }
 
     Loader {

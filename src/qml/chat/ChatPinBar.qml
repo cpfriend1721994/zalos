@@ -29,10 +29,10 @@ Rectangle {
                 anchors.top: pinBody.top
                 anchors.bottom: pinBody.bottom
                 topic: pinBar.topPin
-                hoverable: false
+                hoverColor: ThemeManager.hoverClearColor
                 showMore: false
                 subtleColor: ThemeManager.secondaryTextColor
-                onActivated: pinBar.detailRequested(pinTopPin.topicId)
+                onClicked: pinBar.detailRequested(pinTopPin.topicId)
             }
             RowLayout {
                 id: pinBarActions

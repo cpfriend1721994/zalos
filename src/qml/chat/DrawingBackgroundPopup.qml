@@ -138,27 +138,24 @@ ZPopup {
 
                 Repeater {
                     model: swatchModel
-                    delegate: Rectangle {
+                    delegate: ZTile {
                         id: swatchTile
                         required property string swatch
                         required property string nameVi
                         required property string nameEn
-                        readonly property bool selected: bgPopup.pickedColor === swatchTile.swatch
                         Layout.preferredWidth: Theme.dp38
                         Layout.preferredHeight: Theme.dp38
                         radius: width / 2
+                        selected: bgPopup.pickedColor === swatchTile.swatch
                         color: swatchTile.swatch
-                        border.width: swatchTile.selected ? 3 : 1
-                        border.color: swatchTile.selected ? Theme.zaloBlue : ThemeManager.borderColor
+                        borderWidth: 1
+                        selectedBorderWidth: 3
+                        selectedBorderColor: Theme.zaloBlue
                         Accessible.name: I18n.t(swatchTile.nameVi, swatchTile.nameEn)
-                        MouseArea {
-                            anchors.fill: swatchTile
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                bgPopup.pickedColor = swatchTile.swatch;
-                                bgPopup.pickedNameVi = swatchTile.nameVi;
-                                bgPopup.pickedNameEn = swatchTile.nameEn;
-                            }
+                        onClicked: {
+                            bgPopup.pickedColor = swatchTile.swatch;
+                            bgPopup.pickedNameVi = swatchTile.nameVi;
+                            bgPopup.pickedNameEn = swatchTile.nameEn;
                         }
                     }
                 }

@@ -76,6 +76,7 @@
 #include "paint/label_folder_item.h"
 #include "platform/window_state_keeper.h"
 #include "paint/seek_bar_item.h"
+#include "paint/tile_item.h"
 #include <QQuickAsyncImageProvider>
 #include <QTimer>
 #include "paint/page_dots_item.h"
@@ -1072,15 +1073,11 @@ Window {
                     const int rowIndex = item->property("index").toInt();
                     const bool preview = item->property("highlighted").toBool()
                                          || rowIndex == box->property("currentIndex").toInt();
-                    QQuickItem* label = nullptr;
-                    if (auto* content = item->property("contentItem").value<QQuickItem*>()) {
-                        for (QQuickItem* child : content->childItems())
-                            if (child->inherits("QQuickText")) label = child;
-                    }
+                    const auto* label = qobject_cast<Zalos::Core::Paint::TileItem*>(item);
                     QVERIFY(label != nullptr);
-                    QCOMPARE(label->property("text").toString(),
+                    QCOMPARE(label->text(),
                              fontModel->index(rowIndex, 0).data(fontModel->roleNames().key("label")).toString());
-                    const QString family = label->property("font").value<QFont>().family();
+                    const QString family = label->fontFamily();
                     if (!preview)
                         QCOMPARE(family, themeMgr.systemFontFamily());
                 }

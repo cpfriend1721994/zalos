@@ -74,13 +74,13 @@ ZSurface {
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             model: ecardCard.extra.stickerViews
-            delegate: Rectangle {
+            delegate: ZTile {
                 id: ecardSticker
                 required property StickerEntryView modelData
                 width: Theme.dp64
                 height: Theme.dp64
                 radius: Theme.dp8
-                color: ecardStickerMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                onClicked: ZaloClient.sendStickerItem(ecardSticker.modelData.numericId, ecardSticker.modelData.cateId, ecardSticker.modelData.type)
                 Image {
                     anchors.fill: parent
                     anchors.margins: 4
@@ -89,13 +89,6 @@ ZSurface {
                     sourceSize.width: 128
                     sourceSize.height: 128
                     source: ZaloClient.stickerRevision >= 0 ? ZaloClient.stickerThumb(ecardSticker.modelData.id) : ""
-                }
-                MouseArea {
-                    id: ecardStickerMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: ZaloClient.sendStickerItem(ecardSticker.modelData.numericId, ecardSticker.modelData.cateId, ecardSticker.modelData.type)
                 }
             }
         }

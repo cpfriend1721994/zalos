@@ -87,8 +87,7 @@ ZSurface {
                     onClicked: draftAttachmentsBar.viewRequested(draftChip.url)
                 }
 
-                Rectangle {
-                    id: removeDraftBadge
+                ZTile {
                     objectName: "draftRemoveBadge"
                     anchors.top: draftChip.top
                     anchors.right: draftChip.right
@@ -96,15 +95,12 @@ ZSurface {
                     width: Theme.dp18
                     height: Theme.dp18
                     radius: width / 2
-                    color: removeDraftMouse.containsMouse ? Theme.badgeRed : "#99000000"
-                    ZIcon { anchors.centerIn: removeDraftBadge; name: "close"; size: 10; color: "#FFFFFF" }
-                    MouseArea {
-                        id: removeDraftMouse
-                        anchors.fill: removeDraftBadge
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: draftAttachmentsBar.removeRequested(draftChip.index)
-                    }
+                    color: "#99000000"
+                    hoverColor: Theme.badgeRed
+                    iconName: "close"
+                    iconSize: 10
+                    iconColor: "#FFFFFF"
+                    onClicked: draftAttachmentsBar.removeRequested(draftChip.index)
                 }
             }
         }

@@ -378,7 +378,7 @@ Rectangle {
                             count: ZaloClient.reminderBoard.items.length
                             showAdd: true
                             addTip: I18n.t("Thêm nhắc hẹn", "Add reminder")
-                            onActivated: infoView.detailSection = "reminders"
+                            onClicked: infoView.detailSection = "reminders"
                             onAddRequested: popups.openReminderEditor("", "", "", 0, 0)
                         }
 

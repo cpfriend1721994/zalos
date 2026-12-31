@@ -36,25 +36,18 @@ Rectangle {
             logoHeight: Theme.dp22
             Layout.alignment: Qt.AlignVCenter
         }
-        ColumnLayout {
+        ZTextPair {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             spacing: 0
-            ZText {
-                Layout.fillWidth: true
-                elide: Text.ElideRight
-                text: bankChipBar.bankName !== "" ? bankChipBar.bankName
-                                                  : I18n.t("Chưa rõ ngân hàng", "Bank not recognised")
-                font.pixelSize: Theme.fontCaption
-                font.weight: Font.DemiBold
-                color: Theme.zaloBlueTonalText
-            }
-            ZText {
-                Layout.fillWidth: true
-                elide: Text.ElideRight
-                text: bankChipBar.accountNumber
-                font.weight: Font.Bold
-            }
+            title: bankChipBar.bankName !== "" ? bankChipBar.bankName
+                                               : I18n.t("Chưa rõ ngân hàng", "Bank not recognised")
+            titlePx: Theme.fontCaption
+            titleColor: Theme.zaloBlueTonalText
+            detail: bankChipBar.accountNumber
+            detailPx: Theme.fontBody
+            detailWeight: Font.Bold
+            detailColor: ThemeManager.textColor
         }
 
         ZButton {

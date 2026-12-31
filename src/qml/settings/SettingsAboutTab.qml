@@ -42,18 +42,15 @@ ColumnLayout {
                 sourceSize.height: Math.ceil(48 * Screen.devicePixelRatio)
             }
 
-            ColumnLayout {
+            ZTextPair {
                 Layout.fillWidth: true
                 spacing: Theme.dp3
-
-                ZTitle {
-                    text: "Zalos v" + ZaloClient.appVersion
-                }
-
-                ZNote {
-                    text: I18n.t("Ứng dụng Zalo không chính thức cho Linux, viết bằng C++/Qt6 (mã nguồn mở MIT)",
-                                 "An unofficial Zalo client for Linux, built with C++/Qt6 (MIT open source)")
-                }
+                title: "Zalos v" + ZaloClient.appVersion
+                titlePx: Theme.fontTitle
+                detail: I18n.t("Ứng dụng Zalo không chính thức cho Linux, viết bằng C++/Qt6 (mã nguồn mở MIT)",
+                               "An unofficial Zalo client for Linux, built with C++/Qt6 (MIT open source)")
+                detailPx: Theme.fontSmall
+                detailLines: 0
             }
         }
     }

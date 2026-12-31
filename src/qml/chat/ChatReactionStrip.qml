@@ -42,7 +42,7 @@ RowLayout {
         spacing: Theme.dp2
         boundsBehavior: Flickable.StopAtBounds
         model: ZaloClient.reactionBoard.options()
-        delegate: Rectangle {
+        delegate: ZTile {
             id: reactItem
             ReactionOptionView {
                 id: reactView
@@ -52,15 +52,9 @@ RowLayout {
             width: Theme.dp32
             height: Theme.dp32
             radius: width / 2
-            color: reactMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-            Text { anchors.centerIn: parent; text: reactView.emoji; font.family: Theme.fontFamily; font.pixelSize: Theme.fontTitle }
-            MouseArea {
-                id: reactMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: { ZaloClient.reactionBoard.react(reactionStrip.msgId, reactView.key); reactionStrip.picked(); }
-            }
+            text: reactView.emoji
+            fontPx: Theme.fontTitle
+            onClicked: { ZaloClient.reactionBoard.react(reactionStrip.msgId, reactView.key); reactionStrip.picked(); }
         }
     }
 

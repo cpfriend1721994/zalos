@@ -3,7 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import Zalos
 
-Rectangle {
+ZTile {
     id: reminderRow
     property string reminderId: ""
     property string reminderTitle: ""
@@ -15,17 +15,12 @@ Rectangle {
     readonly property string dueText: TextUtils.dueLabel(reminderRow.reminderTime, I18n.currentLanguage === "en")
     signal removeRequested()
 
-    implicitHeight: Math.max(Theme.dp(reminderRow.minimumHeight), rowContent.implicitHeight + Theme.dp(reminderRow.contentPadding))
+    readonly property real wantedHeight: Math.max(Theme.dp(reminderRow.minimumHeight), rowContent.implicitHeight + Theme.dp(reminderRow.contentPadding))
+    Layout.preferredHeight: reminderRow.wantedHeight
     radius: Theme.dp6
-    color: rowHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-
-    HoverHandler { id: rowHover }
-
-    MouseArea {
-        anchors.fill: reminderRow
-        cursorShape: Qt.PointingHandCursor
-        onClicked: ZaloClient.reminderBoard.openDetail(reminderRow.reminderId)
-    }
+    tooltip: reminderRow.showTip && reminderRow.reminderTitle !== "" ? reminderRow.reminderTitle + "\n" + reminderRow.dueText : ""
+    tooltipDelay: 400
+    onClicked: ZaloClient.reminderBoard.openDetail(reminderRow.reminderId)
 
     RowLayout {
         id: rowContent
@@ -58,7 +53,7 @@ Rectangle {
             id: removeButton
             Layout.preferredWidth: Theme.dp26
             Layout.preferredHeight: Theme.dp26
-            opacity: rowHover.hovered || removeButton.activeFocus || InputActivity.touchActive ? 1 : 0
+            opacity: reminderRow.hovered || removeButton.activeFocus || InputActivity.touchActive ? 1 : 0
             iconName: "trash"
             iconSize: 14
             iconColor: Theme.badgeRed
@@ -68,10 +63,4 @@ Rectangle {
         }
     }
 
-    ZLazyTip {
-        host: reminderRow
-        shown: reminderRow.showTip && rowHover.hovered && reminderRow.reminderTitle !== ""
-        openDelay: 400
-        text: reminderRow.reminderTitle + "\n" + reminderRow.dueText
-    }
 }

@@ -1,27 +1,19 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Layouts
 import Zalos
 
-Rectangle {
+ZTile {
     id: pinToggle
-    property string text: ""
     property bool expanded: false
-    signal clicked()
-    implicitWidth: pinToggleLabel.implicitWidth + 34
-    implicitHeight: 26
+    Layout.preferredHeight: 26
     radius: 4
-    border.color: ThemeManager.borderColor
-    color: pinToggleMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+    borderWidth: 1
+    leftAligned: true
+    leftInset: 10
+    rightInset: 24
+    fontPx: Theme.fontSmall
 
-    ZText {
-        id: pinToggleLabel
-        anchors.left: pinToggle.left
-        anchors.leftMargin: 10
-        anchors.verticalCenter: pinToggle.verticalCenter
-        text: pinToggle.text
-        font.pixelSize: Theme.fontSmall
-        font.weight: Font.Normal
-    }
     ZIcon {
         anchors.right: pinToggle.right
         anchors.rightMargin: 6
@@ -30,12 +22,5 @@ Rectangle {
         rotation: pinToggle.expanded ? 180 : 0
         size: 16
         color: ThemeManager.iconColor
-    }
-    MouseArea {
-        id: pinToggleMouse
-        anchors.fill: pinToggle
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: pinToggle.clicked()
     }
 }

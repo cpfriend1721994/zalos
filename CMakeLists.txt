@@ -780,6 +780,10 @@ set(ZALOS_APP_SOURCES
     src/core/paint/person_row_item.cpp
     src/core/paint/poll_option_item.h
     src/core/paint/poll_option_item.cpp
+    src/core/paint/text_pair_item.h
+    src/core/paint/text_pair_item.cpp
+    src/core/paint/tile_item.h
+    src/core/paint/tile_item.cpp
     src/core/paint/tile_row_item.h
     src/core/paint/tile_row_item.cpp
     src/core/paint/layer_tab_item.h

@@ -3,13 +3,11 @@ import QtQuick
 import QtQuick.Layouts
 import Zalos
 
-Rectangle {
+ZTile {
     id: topicRow
     property var topic: ({})
-    property bool hoverable: true
     property bool showMore: true
     property color subtleColor: ThemeManager.secondaryTextColor
-    signal activated()
     signal moreClicked(Item anchorItem)
 
     PinTopicView {
@@ -36,13 +34,6 @@ Rectangle {
         return Theme.zaloBlue;
     }
 
-    color: topicRow.hoverable && topicRowHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-    HoverHandler { id: topicRowHover }
-    MouseArea {
-        anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
-        onClicked: topicRow.activated()
-    }
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: 16

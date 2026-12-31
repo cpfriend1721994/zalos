@@ -79,8 +79,8 @@ void TestQmlGates::qmlStyle() {
     const QRegularExpression bareControl(QStringLiteral(R"re(^\s*()re") + kBareControls + QStringLiteral(R"re()\s*\{)re"));
     const QRegularExpression zIcon(QStringLiteral(R"re(\bZIcon\b)re"));
     const QRegularExpression zIconOpen(QStringLiteral(R"re(\bZIcon\s*\{)re"));
-    const QRegularExpression iconProp(QStringLiteral(R"re(^\s*(name|iconName|icon)\s*:)re"));
-    const QRegularExpression iconAssign(QStringLiteral(R"re(\b(name|iconName|icon)\s*:\s*([^;}\n]+))re"));
+    const QRegularExpression iconProp(QStringLiteral(R"re(^\s*(name|iconName|icon|glyph)\s*:)re"));
+    const QRegularExpression iconAssign(QStringLiteral(R"re(\b(name|iconName|icon|glyph)\s*:\s*([^;}\n]+))re"));
     const QRegularExpression stringCompare(QStringLiteral(R"re([!=]==\s*"[^"]*")re"));
     const QRegularExpression quotedIcon(QStringLiteral(R"re("([a-z_0-9]+)")re"));
     const QRegularExpression zaloBlueLight(QStringLiteral(R"re(^\s*color:.*zaloBlueLight)re"));

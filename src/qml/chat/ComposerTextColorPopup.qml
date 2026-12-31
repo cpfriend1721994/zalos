@@ -22,31 +22,23 @@ ZPopupMenu {
         }
         Repeater {
             model: textColorModel
-            Rectangle {
+            ZTile {
                 id: swatch
                 required property string st
                 required property string hex
                 required property string vi
                 required property string en
-                readonly property bool current: (ZaloClient.composer.active.color || "c_") === swatch.st
                 width: Theme.dp28
                 height: Theme.dp28
                 radius: width / 2
+                selected: (ZaloClient.composer.active.color || "c_") === swatch.st
                 color: swatch.hex !== "" ? swatch.hex : ThemeManager.textColor
-                border.color: swatch.current ? Theme.zaloBlue : ThemeManager.borderColor
-                border.width: swatch.current ? 2 : 1
-                MouseArea {
-                    id: swatchMouse
-                    anchors.fill: swatch
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: { textColorPopup.styleChosen(swatch.st); textColorPopup.close(); }
-                }
-                ZLazyTip {
-                    host: swatch
-                    shown: swatchMouse.containsMouse
-                    text: I18n.t(swatch.vi, swatch.en)
-                }
+                borderWidth: 1
+                selectedBorderWidth: 2
+                selectedBorderColor: Theme.zaloBlue
+                tooltip: I18n.t(swatch.vi, swatch.en)
+                tooltipDelay: 0
+                onClicked: { textColorPopup.styleChosen(swatch.st); textColorPopup.close(); }
             }
         }
     }

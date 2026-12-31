@@ -41,27 +41,20 @@ ZModal {
         spacing: 6
         Repeater {
             model: ZaloClient.labels.palette
-            Rectangle {
+            ZTile {
                 id: swatch
                 required property string modelData
                 width: Theme.dp22
                 height: Theme.dp22
                 radius: width / 2
-                color: modelData
-                border.color: swatches.selected === modelData ? ThemeManager.textColor : "transparent"
-                border.width: 2
-                ZIcon {
-                    anchors.centerIn: parent
-                    visible: swatches.selected === swatch.modelData
-                    name: "check"
-                    size: 12
-                    color: "#FFFFFF"
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: swatches.picked(swatch.modelData)
-                }
+                selected: swatches.selected === swatch.modelData
+                color: swatch.modelData
+                selectedBorderColor: ThemeManager.textColor
+                selectedBorderWidth: 2
+                iconName: swatch.selected ? "check" : ""
+                iconSize: 12
+                iconColor: "#FFFFFF"
+                onClicked: swatches.picked(swatch.modelData)
             }
         }
     }

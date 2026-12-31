@@ -23,27 +23,19 @@ Rectangle {
         clip: true
         model: stickerSuggestStrip.suggestions
         ZSideWheel { list: stickerSuggestList }
-        delegate: Rectangle {
+        delegate: ZTile {
             id: suggestCell
             required property var modelData
             width: Theme.dp56
             height: ListView.view.height
             radius: Theme.dp8
-            color: suggestMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+            onClicked: stickerSuggestStrip.stickerPicked(suggestCell.modelData)
 
             ZSticker {
                 anchors.fill: parent
                 anchors.margins: Theme.dp4
                 info: suggestCell.modelData
-                playing: suggestMouse.containsMouse
-            }
-
-            MouseArea {
-                id: suggestMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: stickerSuggestStrip.stickerPicked(suggestCell.modelData)
+                playing: suggestCell.hovered
             }
         }
     }

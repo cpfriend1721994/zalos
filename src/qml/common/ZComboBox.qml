@@ -144,57 +144,33 @@ Item {
             model: comboPopup.visible ? control.model : null
             currentIndex: control.highlightedIndex
             ZScroll.vertical: ZScrollBar {}
-            delegate: Rectangle {
+            delegate: ZTile {
                 id: row
                 objectName: "comboBoxItem"
-                readonly property Item contentItem: rowContent
                 required property int index
-                property bool reusing: false
                 ListView.onPooled: row.reusing = true
                 ListView.onReused: row.reusing = false
                 width: row.ListView.view ? row.ListView.view.width : control.width
                 height: Theme.dp34
                 radius: Theme.radiusSmall
-                color: (!row.reusing && rowMouse.containsMouse) || control.highlightedIndex === row.index
-                       ? ThemeManager.hoverColor
-                       : (control.currentIndex === row.index ? ThemeManager.selectedColor : ThemeManager.hoverClearColor)
-                RowLayout {
-                    id: rowContent
-                    anchors.fill: row
-                    anchors.leftMargin: Theme.dp10
-                    anchors.rightMargin: Theme.dp10
-                    spacing: Theme.dp8
-                    ZIcon {
-                        id: delegateIcon
-                        visible: control.iconRole !== "" && delegateIcon.name !== ""
-                        Layout.alignment: Qt.AlignVCenter
-                        name: control.modelRevision >= 0 ? VariantRoles.indexedRoleText(control.model, row.index, control.iconRole) : ""
-                        size: 16
-                        color: control.currentIndex === row.index ? Theme.zaloBlueTonalText : ThemeManager.iconColor
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        Layout.alignment: Qt.AlignVCenter
-                        textFormat: Text.PlainText
-                        text: control.modelRevision >= 0 ? control.textAt(row.index) : ""
-                        color: ThemeManager.textColor
-                        font.family: control.modelRevision >= 0
-                                     ? VariantRoles.familyAt(control.model, row.index, control.fontFamilyRole, (!row.reusing && rowMouse.containsMouse) || control.currentIndex === row.index, control.font.family)
-                                     : control.font.family
-                        font.pixelSize: control.font.pixelSize
-                        verticalAlignment: Text.AlignVCenter
-                        elide: Text.ElideRight
-                    }
-                }
-                MouseArea {
-                    id: rowMouse
-                    anchors.fill: row
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        control.pendingIndex = row.index;
-                        pickTimer.start();
-                    }
+                selected: control.currentIndex === row.index && !row.highlighted && !row.pointed
+                highlighted: control.highlightedIndex === row.index
+                readonly property bool pointed: row.hovered && !row.reusing
+                leftAligned: true
+                leftInset: Theme.dp10
+                rightInset: Theme.dp10
+                itemSpacing: Theme.dp8
+                iconName: control.iconRole !== "" && control.modelRevision >= 0
+                          ? VariantRoles.indexedRoleText(control.model, row.index, control.iconRole) : ""
+                iconColor: control.currentIndex === row.index ? Theme.zaloBlueTonalText : ThemeManager.iconColor
+                text: control.modelRevision >= 0 ? control.textAt(row.index) : ""
+                fontPx: control.font.pixelSize
+                fontFamily: control.modelRevision >= 0
+                            ? VariantRoles.familyAt(control.model, row.index, control.fontFamilyRole, row.pointed || control.currentIndex === row.index, control.font.family)
+                            : control.font.family
+                onClicked: {
+                    control.pendingIndex = row.index;
+                    pickTimer.start();
                 }
             }
         }

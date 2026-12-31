@@ -95,36 +95,30 @@ ZDialog {
         }
     }
 
-    component TargetOption: Rectangle {
+    component TargetOption: ZTile {
         id: targetOption
-        property string iconName: ""
+        property string glyph: ""
         property string label: ""
         property string hint: ""
-        property bool selected: false
-        property bool available: true
         signal chosen()
 
-        function pick(): void {
-            if (targetOption.available) targetOption.chosen();
-        }
-
         Layout.fillWidth: true
-        implicitHeight: targetRow.implicitHeight + Theme.dp24
+        Layout.preferredHeight: targetRow.implicitHeight + Theme.dp24
         radius: Theme.dp10
         opacity: targetOption.available ? 1 : 0.5
-        color: targetOption.selected ? Theme.zaloBlueLight : ThemeManager.cardBackgroundColor
-        border.width: targetOption.selected || targetOption.activeFocus ? 2 : 1
-        border.color: targetOption.selected || targetOption.activeFocus || (targetMouse.containsMouse && targetOption.available)
-                      ? Theme.zaloBlue : ThemeManager.borderColor
+        color: ThemeManager.cardBackgroundColor
+        selectedColor: Theme.zaloBlueLight
+        borderWidth: targetOption.activeFocus ? 2 : 1
+        selectedBorderWidth: 2
+        borderColor: targetOption.activeFocus || (targetOption.hovered && targetOption.available) ? Theme.zaloBlue : ThemeManager.borderColor
+        selectedBorderColor: Theme.zaloBlue
+        onClicked: targetOption.chosen()
         activeFocusOnTab: targetOption.available
-        Keys.onSpacePressed: function(event: KeyEvent): void { targetOption.pick(); event.accepted = true; }
-        Keys.onReturnPressed: function(event: KeyEvent): void { targetOption.pick(); event.accepted = true; }
         Accessible.role: Accessible.RadioButton
         Accessible.name: targetOption.label
         Accessible.description: targetOption.hint
         Accessible.checkable: true
         Accessible.checked: targetOption.selected
-        Accessible.onPressAction: targetOption.pick()
 
         RowLayout {
             id: targetRow
@@ -136,42 +130,27 @@ ZDialog {
             spacing: Theme.dp12
 
             ZIcon {
-                name: targetOption.iconName
+                name: targetOption.glyph
                 size: 22
                 color: targetOption.selected ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
             }
 
-            ColumnLayout {
+            ZTextPair {
                 Layout.fillWidth: true
-                spacing: Theme.dp2
-                ZText {
-                    Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    text: targetOption.label
-                    font.weight: Font.DemiBold
-                    color: targetOption.selected ? Theme.zaloBlueTonalText : ThemeManager.textColor
-                }
-                ZCaption {
-                    Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    text: targetOption.hint
-                }
+                title: targetOption.label
+                titleLines: 0
+                titleColor: targetOption.selected ? Theme.zaloBlueTonalText : ThemeManager.textColor
+                detail: targetOption.hint
+                detailLines: 0
             }
 
             ZRadio {
                 enabled: targetOption.available
                 checked: targetOption.selected
-                onClicked: targetOption.pick()
+                onClicked: targetOption.click()
             }
         }
 
-        MouseArea {
-            id: targetMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: targetOption.available ? Qt.PointingHandCursor : Qt.ForbiddenCursor
-            onClicked: targetOption.pick()
-        }
     }
 
     Item {
@@ -245,35 +224,35 @@ ZDialog {
                             ExportTile {
                                 id: expMessages
                                 objectName: "expMessagesTile"
-                                iconName: "chat"
+                                glyph: "chat"
                                 label: I18n.t("Tin nhắn", "Messages")
                                 caption: root.sizeOf(true, false, false, false, false)
                             }
                             ExportTile {
                                 id: expPhotos
                                 objectName: "expPhotosTile"
-                                iconName: "image"
+                                glyph: "image"
                                 label: I18n.t("Ảnh", "Photos")
                                 caption: root.sizeOf(false, true, false, false, false)
                             }
                             ExportTile {
                                 id: expVideos
                                 objectName: "expVideosTile"
-                                iconName: "video"
+                                glyph: "video"
                                 label: I18n.t("Video", "Videos")
                                 caption: root.sizeOf(false, false, true, false, false)
                             }
                             ExportTile {
                                 id: expFiles
                                 objectName: "expFilesTile"
-                                iconName: "file"
+                                glyph: "file"
                                 label: I18n.t("Tệp", "Files")
                                 caption: root.sizeOf(false, false, false, true, false)
                             }
                             ExportTile {
                                 id: expVoice
                                 objectName: "expVoiceTile"
-                                iconName: "mic"
+                                glyph: "mic"
                                 label: I18n.t("Tin thoại", "Voice")
                                 caption: root.sizeOf(false, false, false, false, true)
                             }
@@ -293,7 +272,7 @@ ZDialog {
 
                         TargetOption {
                             objectName: "backupTargetZalos"
-                            iconName: "archive"
+                            glyph: "archive"
                             label: "Zalos"
                             hint: I18n.t("Đầy đủ nhất, tệp .zbak không mã hóa nên hãy giữ cẩn thận",
                                          "The most complete, the .zbak file is not encrypted so keep it safe")
@@ -303,7 +282,7 @@ ZDialog {
 
                         TargetOption {
                             objectName: "backupTargetPc"
-                            iconName: "laptop"
+                            glyph: "laptop"
                             label: "Zalo PC"
                             hint: expMessages.checked
                                   ? I18n.t("Tệp .zl.zip, một số loại tin có thể bị bỏ qua", "A .zl.zip file, some message types may be skipped")

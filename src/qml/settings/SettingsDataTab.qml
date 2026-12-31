@@ -41,7 +41,7 @@ ColumnLayout {
         SettingsMediaTile {
             objectName: "autoSavePhotosTile"
             width: autoSaveTiles.tileWidth
-            iconName: "image"
+            glyph: "image"
             label: I18n.t("Ảnh", "Photos")
             checked: ZaloClient.mediaArchive.autoSavePhotos
             caption: dataTab.captionFor(checked, false)
@@ -50,7 +50,7 @@ ColumnLayout {
         SettingsMediaTile {
             objectName: "autoSaveVideosTile"
             width: autoSaveTiles.tileWidth
-            iconName: "video"
+            glyph: "video"
             label: I18n.t("Video", "Videos")
             checked: ZaloClient.mediaArchive.autoSaveVideos
             caption: dataTab.captionFor(checked, true)
@@ -59,7 +59,7 @@ ColumnLayout {
         SettingsMediaTile {
             objectName: "autoSaveFilesTile"
             width: autoSaveTiles.tileWidth
-            iconName: "file"
+            glyph: "file"
             label: I18n.t("Tệp", "Files")
             checked: ZaloClient.mediaArchive.autoSaveFiles
             caption: dataTab.captionFor(checked, true)
@@ -68,7 +68,7 @@ ColumnLayout {
         SettingsMediaTile {
             objectName: "autoSaveVoiceTile"
             width: autoSaveTiles.tileWidth
-            iconName: "mic"
+            glyph: "mic"
             label: I18n.t("Tin thoại", "Voice")
             checked: ZaloClient.mediaArchive.autoSaveVoice
             caption: dataTab.captionFor(checked, false)

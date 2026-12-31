@@ -84,18 +84,18 @@ Item {
         }
     }
 
-    component NavTab: Rectangle {
+    component NavTab: ZTile {
         id: tabItem
         objectName: "settingsNavTab"
         required property int index
         required property string key
-        required property string iconName
+        required property string glyph
         required property string vi
         required property string en
         required property string page
         required property bool startsGroup
         readonly property string tabLabel: I18n.t(tabItem.vi, tabItem.en)
-        readonly property bool active: root.currentIndex === tabItem.index
+        selected: root.currentIndex === tabItem.index
 
         TextMetrics {
             id: tabMetrics
@@ -106,23 +106,24 @@ Item {
         }
 
         Layout.fillWidth: true
-        implicitWidth: Theme.dp12 + tabIcon.scaledSize + Theme.dp10
+        Layout.preferredWidth: Theme.dp12 + tabIcon.scaledSize + Theme.dp10
                        + Math.max(Math.ceil(tabMetrics.advanceWidth), Math.ceil(tabMetrics.boundingRect.width))
                        + Theme.dp14
         Layout.preferredHeight: Theme.dp38
         Layout.topMargin: tabItem.startsGroup ? Theme.dp12 : 0
         radius: Theme.dp8
-        color: active ? (ThemeManager.selectedColor)
-                      : (tabMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor)
+        tooltip: root.compact ? tabItem.tabLabel : ""
+        tooltipDelay: 400
+        onClicked: root.openTab(tabItem.index)
 
         ZIcon {
             id: tabIcon
             objectName: "settingsNavIcon"
             x: root.compact ? Math.round((tabItem.width - width) / 2) : Theme.dp12
             anchors.verticalCenter: tabItem.verticalCenter
-            name: tabItem.iconName
+            name: tabItem.glyph
             size: 18
-            color: tabItem.active ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
+            color: tabItem.selected ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
         }
 
         ZText {
@@ -134,25 +135,11 @@ Item {
             anchors.rightMargin: Theme.dp10
             anchors.verticalCenter: tabItem.verticalCenter
             text: tabItem.tabLabel
-            font.weight: tabItem.active ? Font.DemiBold : Font.Normal
-            color: tabItem.active ? Theme.zaloBlueTonalText : ThemeManager.textColor
+            font.weight: tabItem.selected ? Font.DemiBold : Font.Normal
+            color: tabItem.selected ? Theme.zaloBlueTonalText : ThemeManager.textColor
             elide: Text.ElideRight
         }
 
-        MouseArea {
-            id: tabMouse
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            hoverEnabled: true
-            onClicked: root.openTab(tabItem.index)
-        }
-
-        ZLazyTip {
-            host: tabItem
-            shown: root.compact && tabMouse.containsMouse
-            openDelay: 400
-            text: tabItem.tabLabel
-        }
     }
 
     ZModalScrim {
@@ -242,17 +229,17 @@ Item {
                         Repeater {
                             id: tabRepeater
                             model: ListModel {
-                                ListElement { key: "general"; startsGroup: false; iconName: "settings"; vi: "Cài đặt chung"; en: "General"; page: "SettingsGeneralTab.qml" }
-                                ListElement { key: "appearance"; startsGroup: false; iconName: "palette"; vi: "Giao diện chung"; en: "Appearance"; page: "SettingsAppearanceTab.qml" }
-                                ListElement { key: "navigation"; startsGroup: false; iconName: "sidebar_panel"; vi: "Thanh điều hướng"; en: "Navigation bar"; page: "SettingsNavigationTab.qml" }
-                                ListElement { key: "conversations"; startsGroup: true; iconName: "format_list_bulleted"; vi: "Hội thoại"; en: "Conversations"; page: "SettingsConversationTab.qml" }
-                                ListElement { key: "chat"; startsGroup: false; iconName: "chat"; vi: "Trò chuyện"; en: "Chat Settings"; page: "SettingsChatTab.qml" }
-                                ListElement { key: "notifications"; startsGroup: false; iconName: "bell"; vi: "Thông báo"; en: "Notifications"; page: "SettingsNotificationsTab.qml" }
-                                ListElement { key: "privacy"; startsGroup: true; iconName: "lock"; vi: "Quyền riêng tư"; en: "Privacy"; page: "SettingsPrivacyTab.qml" }
-                                ListElement { key: "security"; startsGroup: false; iconName: "shield"; vi: "Bảo mật"; en: "Security"; page: "SettingsSecurityTab.qml" }
-                                ListElement { key: "data"; startsGroup: true; iconName: "archive"; vi: "Dữ liệu"; en: "Data"; page: "SettingsDataTab.qml" }
-                                ListElement { key: "cache"; startsGroup: false; iconName: "trash"; vi: "Bộ nhớ tạm"; en: "Temporary cache"; page: "SettingsCacheTab.qml" }
-                                ListElement { key: "about"; startsGroup: true; iconName: "info"; vi: "Về ứng dụng"; en: "About"; page: "SettingsAboutTab.qml" }
+                                ListElement { key: "general"; startsGroup: false; glyph: "settings"; vi: "Cài đặt chung"; en: "General"; page: "SettingsGeneralTab.qml" }
+                                ListElement { key: "appearance"; startsGroup: false; glyph: "palette"; vi: "Giao diện chung"; en: "Appearance"; page: "SettingsAppearanceTab.qml" }
+                                ListElement { key: "navigation"; startsGroup: false; glyph: "sidebar_panel"; vi: "Thanh điều hướng"; en: "Navigation bar"; page: "SettingsNavigationTab.qml" }
+                                ListElement { key: "conversations"; startsGroup: true; glyph: "format_list_bulleted"; vi: "Hội thoại"; en: "Conversations"; page: "SettingsConversationTab.qml" }
+                                ListElement { key: "chat"; startsGroup: false; glyph: "chat"; vi: "Trò chuyện"; en: "Chat Settings"; page: "SettingsChatTab.qml" }
+                                ListElement { key: "notifications"; startsGroup: false; glyph: "bell"; vi: "Thông báo"; en: "Notifications"; page: "SettingsNotificationsTab.qml" }
+                                ListElement { key: "privacy"; startsGroup: true; glyph: "lock"; vi: "Quyền riêng tư"; en: "Privacy"; page: "SettingsPrivacyTab.qml" }
+                                ListElement { key: "security"; startsGroup: false; glyph: "shield"; vi: "Bảo mật"; en: "Security"; page: "SettingsSecurityTab.qml" }
+                                ListElement { key: "data"; startsGroup: true; glyph: "archive"; vi: "Dữ liệu"; en: "Data"; page: "SettingsDataTab.qml" }
+                                ListElement { key: "cache"; startsGroup: false; glyph: "trash"; vi: "Bộ nhớ tạm"; en: "Temporary cache"; page: "SettingsCacheTab.qml" }
+                                ListElement { key: "about"; startsGroup: true; glyph: "info"; vi: "Về ứng dụng"; en: "About"; page: "SettingsAboutTab.qml" }
                             }
                             delegate: NavTab {}
                         }

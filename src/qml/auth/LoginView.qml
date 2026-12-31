@@ -281,29 +281,19 @@ Rectangle {
                                                     color: Theme.badgeRed
                                                 }
 
-                                                Rectangle {
+                                                ZTile {
                                                     Layout.alignment: Qt.AlignHCenter
-                                                    Layout.preferredWidth: refreshLabel.implicitWidth + 28
                                                     Layout.preferredHeight: 30
+                                                    leftInset: 14
+                                                    rightInset: 14
                                                     radius: 6
-                                                    color: refreshMouse.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlue
-
-                                                    ZText {
-                                                        id: refreshLabel
-                                                        anchors.centerIn: parent
-                                                        text: I18n.t("Lấy mã mới", "Get new code")
-                                                        color: Theme.textOnColor
-                                                        font.pixelSize: Theme.fontCaption
-                                                        font.weight: Font.DemiBold
-                                                    }
-
-                                                    MouseArea {
-                                                        id: refreshMouse
-                                                        anchors.fill: parent
-                                                        hoverEnabled: true
-                                                        cursorShape: Qt.PointingHandCursor
-                                                        onClicked: ZaloClient.qrLogin.refresh()
-                                                    }
+                                                    color: Theme.zaloBlue
+                                                    hoverColor: Theme.zaloBlueHover
+                                                    text: I18n.t("Lấy mã mới", "Get new code")
+                                                    textColor: Theme.textOnColor
+                                                    fontPx: Theme.fontCaption
+                                                    fontWeight: Font.DemiBold
+                                                    onClicked: ZaloClient.qrLogin.refresh()
                                                 }
                                             }
                                         }

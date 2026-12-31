@@ -42,25 +42,14 @@ Rectangle {
                 }
             }
 
-            ColumnLayout {
+            ZTextPair {
                 Layout.fillWidth: true
                 spacing: Theme.dp(1)
-
-                ZText {
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    text: card.phoneQuery
-                          ? I18n.t("Tìm số điện thoại trên Zalo", "Find phone on Zalo")
-                          : I18n.t("Tìm tên người dùng trên Zalo", "Find username on Zalo")
-                    font.pixelSize: Theme.fontSmall
-                    font.weight: Font.DemiBold
-                }
-
-                ZCaption {
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    text: card.query
-                }
+                title: card.phoneQuery
+                       ? I18n.t("Tìm số điện thoại trên Zalo", "Find phone on Zalo")
+                       : I18n.t("Tìm tên người dùng trên Zalo", "Find username on Zalo")
+                titlePx: Theme.fontSmall
+                detail: card.query
             }
 
             ZButton {
@@ -110,26 +99,14 @@ Rectangle {
                 name: card.lookup.user.name
             }
 
-            ColumnLayout {
+            ZTextPair {
                 Layout.fillWidth: true
-                spacing: Theme.dp2
-
-                ZText {
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    text: card.lookup.user.name
-                    font.weight: Font.DemiBold
-                }
-
-                ZCaption {
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    text: card.lookup.user.isFriend
-                          ? I18n.t("Bạn bè", "Friend")
-                          : (card.lookup.user.subtitle !== ""
-                             ? card.lookup.user.subtitle
-                             : I18n.t("Người dùng Zalo", "Zalo user"))
-                }
+                title: card.lookup.user.name
+                detail: card.lookup.user.isFriend
+                        ? I18n.t("Bạn bè", "Friend")
+                        : (card.lookup.user.subtitle !== ""
+                           ? card.lookup.user.subtitle
+                           : I18n.t("Người dùng Zalo", "Zalo user"))
             }
 
             ZButton {

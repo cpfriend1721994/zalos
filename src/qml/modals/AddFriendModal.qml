@@ -65,37 +65,27 @@ ZModal {
 
                 Repeater {
                     model: modeModel
-                    delegate: Rectangle {
+                    delegate: ZTile {
                         id: modePill
                         required property string key
                         required property string vi
                         required property string en
-                        readonly property bool on: root.finder.mode === modePill.key
                         Layout.fillWidth: true
                         Layout.preferredHeight: Theme.dp32
                         radius: Theme.radiusRound
-                        color: modePill.on ? Theme.zaloBlueLight
-                                           : (modeMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.cardBackgroundColor)
-                        border.color: modePill.on ? Theme.zaloBlue : ThemeManager.borderColor
-                        border.width: 1
-
-                        ZText {
-                            anchors.centerIn: parent
-                            text: I18n.t(modePill.vi, modePill.en)
-                            font.pixelSize: Theme.fontSmall
-                            font.weight: modePill.on ? Font.DemiBold : Font.Normal
-                            color: modePill.on ? Theme.zaloBlueTonalText : ThemeManager.textColor
-                        }
-
-                        MouseArea {
-                            id: modeMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                root.finder.mode = modePill.key;
-                                searchInput.forceActiveFocus();
-                            }
+                        selected: root.finder.mode === modePill.key
+                        color: ThemeManager.cardBackgroundColor
+                        hoverColor: ThemeManager.hoverColor
+                        selectedColor: Theme.zaloBlueLight
+                        selectedBorderColor: Theme.zaloBlue
+                        selectedTextColor: Theme.zaloBlueTonalText
+                        borderWidth: 1
+                        fontPx: Theme.fontSmall
+                        boldWhenSelected: true
+                        text: I18n.t(modePill.vi, modePill.en)
+                        onClicked: {
+                            root.finder.mode = modePill.key;
+                            searchInput.forceActiveFocus();
                         }
                     }
                 }
@@ -171,7 +161,7 @@ ZModal {
 
                 Repeater {
                     model: root.finder.matches
-                    delegate: Rectangle {
+                    delegate: ZTile {
                         id: localRow
                         objectName: "addFriendLocalRow"
                         required property string uid
@@ -181,60 +171,41 @@ ZModal {
                         required property string subtitle
 
                         Layout.fillWidth: true
-                        implicitHeight: localRowLayout.implicitHeight + Theme.dp14
+                        Layout.preferredHeight: localPerson.contentHeight + Theme.dp14
                         radius: Theme.radiusMedium
-                        color: localHover.containsMouse ? ThemeManager.hoverColor : ThemeManager.cardBackgroundColor
-                        border.color: ThemeManager.borderColor
-                        border.width: 1
+                        color: ThemeManager.cardBackgroundColor
+                        hoverColor: ThemeManager.hoverColor
+                        borderWidth: 1
+                        onClicked: ZaloClient.viewProfile(localRow.uid)
 
-                        MouseArea {
-                            id: localHover
+                        PersonRowItem {
+                            id: localPerson
                             anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: ZaloClient.viewProfile(localRow.uid)
+                            passive: true
+                            avatarSize: 38
+                            avatarUrl: localRow.avatar
+                            personName: localRow.name
+                            title: localRow.name
+                            titleBold: true
+                            detail: localRow.subtitle
+                            detailPixelSize: Theme.fontCaption
+                            leftInset: Theme.dp10
+                            rightInset: Theme.dp10
+                            itemSpacing: Theme.dp10
+                            trailingWidth: chatButton.width
                         }
 
-                        RowLayout {
-                            id: localRowLayout
-                            anchors.left: localRow.left
-                            anchors.right: localRow.right
-                            anchors.verticalCenter: localRow.verticalCenter
-                            anchors.margins: Theme.dp10
-                            spacing: Theme.dp10
-
-                            ZAvatar {
-                                size: 38
-                                avatarUrl: localRow.avatar
-                                name: localRow.name
-                            }
-
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: Theme.dp2
-
-                                ZText {
-                                    Layout.fillWidth: true
-                                    elide: Text.ElideRight
-                                    text: localRow.name
-                                    font.weight: Font.DemiBold
-                                }
-
-                                ZCaption {
-                                    Layout.fillWidth: true
-                                    elide: Text.ElideRight
-                                    text: localRow.subtitle
-                                }
-                            }
-
-                            ZButton {
-                                variant: "tonal"
-                                implicitHeight: Theme.dp28
-                                text: I18n.t("Nhắn tin", "Chat")
-                                onClicked: {
-                                    ZaloClient.openConversationWithContact(localRow.uid, localRow.name, localRow.avatar);
-                                    root.closeModal();
-                                }
+                        ZButton {
+                            id: chatButton
+                            anchors.right: parent.right
+                            anchors.rightMargin: Theme.dp10
+                            anchors.verticalCenter: parent.verticalCenter
+                            variant: "tonal"
+                            implicitHeight: Theme.dp28
+                            text: I18n.t("Nhắn tin", "Chat")
+                            onClicked: {
+                                ZaloClient.openConversationWithContact(localRow.uid, localRow.name, localRow.avatar);
+                                root.closeModal();
                             }
                         }
                     }
@@ -284,30 +255,17 @@ ZModal {
                                 name: root.finder.user.name
                             }
 
-                            ColumnLayout {
+                            ZTextPair {
                                 Layout.fillWidth: true
-                                spacing: Theme.dp2
-
-                                ZText {
-                                    Layout.fillWidth: true
-                                    text: root.finder.user.name
-                                    font.pixelSize: Theme.fontSubtitle
-                                    font.weight: Font.DemiBold
-                                    color: foundProfileMouse.containsMouse ? Theme.zaloBlue : ThemeManager.textColor
-                                    elide: Text.ElideRight
-                                }
-
-                                ZText {
-                                    Layout.fillWidth: true
-                                    text: root.finder.user.isFriend
-                                          ? I18n.t("Đã là bạn bè", "Already friends")
-                                          : (root.finder.user.subtitle !== ""
-                                             ? root.finder.user.subtitle
-                                             : I18n.t("Người dùng Zalo", "Zalo user"))
-                                    font.pixelSize: Theme.fontCaption
-                                    color: root.finder.user.isFriend ? Theme.onlineGreen : ThemeManager.secondaryTextColor
-                                    elide: Text.ElideRight
-                                }
+                                title: root.finder.user.name
+                                titlePx: Theme.fontSubtitle
+                                titleColor: foundProfileMouse.containsMouse ? Theme.zaloBlue : ThemeManager.textColor
+                                detail: root.finder.user.isFriend
+                                        ? I18n.t("Đã là bạn bè", "Already friends")
+                                        : (root.finder.user.subtitle !== ""
+                                           ? root.finder.user.subtitle
+                                           : I18n.t("Người dùng Zalo", "Zalo user"))
+                                detailColor: root.finder.user.isFriend ? Theme.onlineGreen : ThemeManager.secondaryTextColor
                             }
                         }
 

@@ -11,20 +11,21 @@ TabStrip {
     signal tabSelected(string tab)
     spacing: Theme.dp6
 
-    component SearchTab: Rectangle {
+    component SearchTab: ZTile {
         id: stab
         property string tabKey: ""
         property string title: ""
-        readonly property bool selected: tabs.currentTab === stab.tabKey
+        selected: tabs.currentTab === stab.tabKey
         required property int hits
         objectName: "searchTab_" + stab.tabKey
         anchors.verticalCenter: tabs.row.verticalCenter
         height: Theme.dp28
         width: stabRow.implicitWidth + Theme.dp18
         radius: Theme.radiusRound
-        color: stab.selected ? Theme.zaloBlueLight : (stabMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
-        border.width: stab.selected ? 1 : 0
-        border.color: stab.selected ? Theme.zaloBlue : ThemeManager.borderColor
+        selectedColor: Theme.zaloBlueLight
+        selectedBorderWidth: 1
+        selectedBorderColor: Theme.zaloBlue
+        onClicked: tabs.tabSelected(stab.tabKey)
 
         Row {
             id: stabRow
@@ -58,13 +59,6 @@ TabStrip {
             }
         }
 
-        MouseArea {
-            id: stabMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: tabs.tabSelected(stab.tabKey)
-        }
     }
 
     SearchTab {

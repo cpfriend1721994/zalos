@@ -3,49 +3,45 @@ import QtQuick
 import QtQuick.Layouts
 import Zalos
 
-Rectangle {
+ZTile {
     id: header
-    required property string iconName
     required property string title
     required property int count
     property bool showAdd: false
     property string addTip: ""
-    signal activated()
     signal addRequested()
 
     Layout.fillWidth: true
-    implicitHeight: Theme.dp32
+    Layout.preferredHeight: Theme.dp32
     radius: Theme.radiusSmall
-    color: headerMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+    leftAligned: true
+    leftInset: Theme.dp4
+    rightInset: Theme.dp28 + (header.showAdd ? Theme.dp34 : 0)
+    itemSpacing: Theme.dp8
+    iconColor: Theme.zaloBlue
+    fontWeight: Font.DemiBold
+    text: header.title + " (" + header.count + ")"
 
-    MouseArea {
-        id: headerMouse
-        anchors.fill: header
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: header.activated()
+    ZIconButton {
+        visible: header.showAdd
+        anchors.right: chevron.left
+        anchors.rightMargin: Theme.dp8
+        anchors.verticalCenter: parent.verticalCenter
+        width: Theme.dp26
+        height: Theme.dp26
+        iconName: "plus"
+        iconSize: 15
+        iconColor: Theme.zaloBlue
+        tooltip: header.addTip
+        onClicked: header.addRequested()
     }
-    RowLayout {
-        anchors.fill: header
-        anchors.leftMargin: Theme.dp4
+    ZIcon {
+        id: chevron
+        anchors.right: parent.right
         anchors.rightMargin: Theme.dp4
-        spacing: Theme.dp8
-        ZIcon { name: header.iconName; size: 16; color: Theme.zaloBlue }
-        ZText {
-            Layout.fillWidth: true
-            text: header.title + " (" + header.count + ")"
-            font.weight: Font.DemiBold
-        }
-        ZIconButton {
-            visible: header.showAdd
-            Layout.preferredWidth: Theme.dp26
-            Layout.preferredHeight: Theme.dp26
-            iconName: "plus"
-            iconSize: 15
-            iconColor: Theme.zaloBlue
-            tooltip: header.addTip
-            onClicked: header.addRequested()
-        }
-        ZIcon { name: "chevron_right"; size: 16; color: ThemeManager.secondaryTextColor }
+        anchors.verticalCenter: parent.verticalCenter
+        name: "chevron_right"
+        size: 16
+        color: ThemeManager.secondaryTextColor
     }
 }

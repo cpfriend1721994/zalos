@@ -147,7 +147,7 @@ ZPopup {
 
         Repeater {
             model: ZaloClient.quickMessages.items
-            delegate: Rectangle {
+            delegate: ZTile {
                 id: qmRow
                 QuickMessageView {
                     id: quickView
@@ -155,51 +155,33 @@ ZPopup {
                 }
                 required property var modelData
                 Layout.fillWidth: true
-                height: Math.max(Theme.dp40, qmRowLayout.implicitHeight + Theme.dp8)
+                Layout.preferredHeight: Math.max(Theme.dp40, qmRow.implicitHeight + Theme.dp8)
                 radius: Theme.dp4
-                color: qmMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-
-                MouseArea {
-                    id: qmMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        quickMsgPopup.input.text = quickView.text;
-                        quickMsgPopup.input.cursorPosition = quickMsgPopup.input.length;
-                        quickMsgPopup.close();
-                        quickMsgPopup.input.forceActiveFocus();
-                    }
+                leftAligned: true
+                leftInset: Theme.dp8
+                rightInset: qmButtons.width + Theme.dp8
+                text: "/" + quickView.keyword
+                textColor: Theme.zaloBlue
+                fontWeight: Font.DemiBold
+                fontPx: Theme.fontSmall
+                detail: quickView.text + (quickView.hasMedia ? I18n.t("  (kèm ảnh: chưa hỗ trợ gửi)", "  (with photo: not sent yet)") : "")
+                onClicked: {
+                    quickMsgPopup.input.text = quickView.text;
+                    quickMsgPopup.input.cursorPosition = quickMsgPopup.input.length;
+                    quickMsgPopup.close();
+                    quickMsgPopup.input.forceActiveFocus();
                 }
 
-                RowLayout {
-                    id: qmRowLayout
-                    anchors.fill: parent
-                    anchors.leftMargin: Theme.dp8
+                Row {
+                    id: qmButtons
+                    anchors.right: parent.right
                     anchors.rightMargin: Theme.dp4
+                    anchors.verticalCenter: parent.verticalCenter
                     spacing: Theme.dp4
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
-                        ZText {
-                            Layout.fillWidth: true
-                            text: "/" + quickView.keyword
-                            font.pixelSize: Theme.fontSmall
-                            font.weight: Font.DemiBold
-                            color: Theme.zaloBlue
-                            elide: Text.ElideRight
-                        }
-                        ZText {
-                            Layout.fillWidth: true
-                            text: quickView.text + (quickView.hasMedia ? I18n.t("  (kèm ảnh: chưa hỗ trợ gửi)", "  (with photo: not sent yet)") : "")
-                            font.pixelSize: Theme.fontSmall
-                            elide: Text.ElideRight
-                        }
-                    }
                     ZIconButton {
                         id: quickEditButton
-                        Layout.preferredWidth: Theme.dp26
-                        Layout.preferredHeight: Theme.dp26
+                        width: Theme.dp26
+                        height: Theme.dp26
                         iconName: "edit"
                         iconSize: 14
                         iconColor: ThemeManager.secondaryTextColor
@@ -208,8 +190,8 @@ ZPopup {
                         onClicked: quickMsgPopup.openQuickForm(quickView.quickId, quickView.keyword, quickView.text)
                     }
                     ZIconButton {
-                        Layout.preferredWidth: Theme.dp26
-                        Layout.preferredHeight: Theme.dp26
+                        width: Theme.dp26
+                        height: Theme.dp26
                         iconName: "trash"
                         iconSize: 14
                         iconColor: Theme.badgeRed

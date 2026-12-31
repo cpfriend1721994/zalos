@@ -39,13 +39,15 @@ Item {
             text: I18n.t("Chưa có tin nhắn nào trong cuộc trò chuyện này.", "No messages in this conversation yet.")
         }
 
-        Rectangle {
+        ZTile {
             id: helloButton
             Layout.alignment: Qt.AlignHCenter
             width: Math.max(Theme.dp(140), helloBtnRow.implicitWidth + Theme.dp28)
             height: Theme.dp36
             radius: height / 2
-            color: helloBtnMouse.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlue
+            color: Theme.zaloBlue
+            hoverColor: Theme.zaloBlueHover
+            onClicked: emptyState.helloRequested()
 
             RowLayout {
                 id: helloBtnRow
@@ -58,14 +60,6 @@ Item {
                     font.weight: Font.DemiBold
                     color: "#FFFFFF"
                 }
-            }
-
-            MouseArea {
-                id: helloBtnMouse
-                anchors.fill: helloButton
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: emptyState.helloRequested()
             }
         }
     }

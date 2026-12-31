@@ -2,9 +2,9 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Zalos
 
-Rectangle {
+ZTile {
     id: mediaTile
-    property string iconName: ""
+    property string glyph: ""
     property string label: ""
     property string caption: ""
     property bool checked: false
@@ -12,22 +12,20 @@ Rectangle {
 
     height: tileColumn.implicitHeight + Theme.dp20
     radius: Theme.dp10
-    color: mediaTile.checked ? Theme.zaloBlueLight : ThemeManager.cardBackgroundColor
+    selected: mediaTile.checked
+    color: ThemeManager.cardBackgroundColor
+    selectedColor: Theme.zaloBlueLight
+    borderWidth: mediaTile.activeFocus ? 2 : 1
+    selectedBorderWidth: 2
+    borderColor: mediaTile.activeFocus || mediaTile.hovered ? Theme.zaloBlue : ThemeManager.borderColor
+    selectedBorderColor: Theme.zaloBlue
     activeFocusOnTab: true
-    Keys.onSpacePressed: function(event: KeyEvent): void {
-        mediaTile.toggled(!mediaTile.checked);
-        event.accepted = true;
-    }
-    Keys.onReturnPressed: function(event: KeyEvent): void {
-        mediaTile.toggled(!mediaTile.checked);
-        event.accepted = true;
-    }
+    onClicked: mediaTile.toggled(!mediaTile.checked)
     Accessible.role: Accessible.CheckBox
     Accessible.name: mediaTile.label
     Accessible.description: mediaTile.caption
     Accessible.checkable: true
     Accessible.checked: mediaTile.checked
-    Accessible.onPressAction: mediaTile.toggled(!mediaTile.checked)
 
     Column {
         id: tileColumn
@@ -39,7 +37,7 @@ Rectangle {
 
         ZIcon {
             anchors.horizontalCenter: tileColumn.horizontalCenter
-            name: mediaTile.iconName
+            name: mediaTile.glyph
             size: 20
             color: mediaTile.checked ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
         }
@@ -60,14 +58,6 @@ Rectangle {
         }
     }
 
-    Rectangle {
-        anchors.fill: parent
-        radius: mediaTile.radius
-        color: "transparent"
-        border.width: mediaTile.checked || mediaTile.activeFocus ? 2 : 1
-        border.color: mediaTile.checked || mediaTile.activeFocus || tileMouse.containsMouse ? Theme.zaloBlue : ThemeManager.borderColor
-    }
-
     ZIconBadge {
         x: mediaTile.width - width - Theme.dp6
         y: Theme.dp6
@@ -80,11 +70,4 @@ Rectangle {
         iconColor: Theme.textOnColor
     }
 
-    MouseArea {
-        id: tileMouse
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: mediaTile.toggled(!mediaTile.checked)
-    }
 }

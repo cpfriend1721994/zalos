@@ -86,7 +86,7 @@ ZPopup {
 
             Repeater {
                 model: schedPresets
-                delegate: Rectangle {
+                delegate: ZTile {
                     id: schedPresetRow
                     required property string vi
                     required property string en
@@ -97,26 +97,15 @@ ZPopup {
                     radius: Theme.dp4
                     enabled: !TextUtils.isBlank(scheduleContentInput.text)
                     opacity: enabled ? 1 : 0.5
-                    color: schedMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
-                    border.color: ThemeManager.borderColor
-                    border.width: 1
-
-                    ZText {
-                        anchors.centerIn: parent
-                        text: schedPresetRow.hour >= 0
-                              ? TextUtils.nextHourLabel(schedPresetRow.hour, reminderPopup.openedAt, I18n.currentLanguage === "en")
-                              : I18n.t(schedPresetRow.vi, schedPresetRow.en)
-                        font.pixelSize: Theme.fontCaption
-                    }
-
-                    MouseArea {
-                        id: schedMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: reminderPopup.schedule(schedPresetRow.hour >= 0 ? TextUtils.nextHourMs(schedPresetRow.hour)
-                                                                              : TextUtils.nowMs() + schedPresetRow.offset)
-                    }
+                    color: ThemeManager.inputFillColor
+                    hoverColor: ThemeManager.inputFillHoverColor
+                    borderWidth: 1
+                    fontPx: Theme.fontCaption
+                    text: schedPresetRow.hour >= 0
+                          ? TextUtils.nextHourLabel(schedPresetRow.hour, reminderPopup.openedAt, I18n.currentLanguage === "en")
+                          : I18n.t(schedPresetRow.vi, schedPresetRow.en)
+                    onClicked: reminderPopup.schedule(schedPresetRow.hour >= 0 ? TextUtils.nextHourMs(schedPresetRow.hour)
+                                                                          : TextUtils.nowMs() + schedPresetRow.offset)
                 }
             }
         }

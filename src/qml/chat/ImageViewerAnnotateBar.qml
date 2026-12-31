@@ -123,22 +123,21 @@ Rectangle {
 
             Repeater {
                 model: swatchModel
-                delegate: Rectangle {
+                delegate: ZTile {
                     id: swatchBtn
                     required property string hex
                     y: Math.round((annotateRow.height - height) / 2)
                     width: Theme.dp22
                     height: Theme.dp22
                     radius: width / 2
+                    selected: swatchBtn.hex === bar.drawHex
                     color: swatchBtn.hex
-                    border.color: swatchBtn.hex === bar.drawHex ? "#FFFFFF" : "#4C000000"
-                    border.width: swatchBtn.hex === bar.drawHex ? 2 : 1
-                    scale: swatchBtn.hex === bar.drawHex ? 1.15 : 1.0
-                    MouseArea {
-                        anchors.fill: swatchBtn
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: bar.colorSelected(swatchBtn.hex)
-                    }
+                    borderColor: "#4C000000"
+                    borderWidth: 1
+                    selectedBorderColor: "#FFFFFF"
+                    selectedBorderWidth: 2
+                    scale: swatchBtn.selected ? 1.15 : 1.0
+                    onClicked: bar.colorSelected(swatchBtn.hex)
                 }
             }
 

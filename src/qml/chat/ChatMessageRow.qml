@@ -197,7 +197,7 @@ MessageRowItem {
                         text: TextUtils.fullTimestamp(msgRow.ts, msgRow.time)
                     }
 
-                    Rectangle {
+                    ZTile {
                         id: waveButton
                         objectName: "groupWaveButton"
                         property bool waved: false
@@ -208,31 +208,18 @@ MessageRowItem {
                         Layout.alignment: Qt.AlignHCenter
                         Layout.topMargin: 4
                         Layout.bottomMargin: 4
-                        implicitWidth: waveLabel.implicitWidth + Theme.dp24
-                        implicitHeight: Theme.dp28
+                        Layout.preferredHeight: Theme.dp28
+                        leftInset: Theme.dp12
+                        rightInset: Theme.dp12
                         radius: height / 2
-                        color: waveMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.surfaceColor
-                        border.color: ThemeManager.borderColor
-                        border.width: 1
-
-                        function sendWave(): void {
+                        color: ThemeManager.surfaceColor
+                        hoverColor: ThemeManager.hoverColor
+                        borderWidth: 1
+                        text: "👋 " + I18n.t("Vẫy tay chào", "Wave hello")
+                        fontPx: Theme.fontSmall
+                        onClicked: {
                             ZaloClient.sendMessageWithMentions(rowExtra.waveText(), rowExtra.waveMentions());
                             waveButton.waved = true;
-                        }
-
-                        ZText {
-                            id: waveLabel
-                            anchors.centerIn: parent
-                            text: "👋 " + I18n.t("Vẫy tay chào", "Wave hello")
-                            font.pixelSize: Theme.fontSmall
-                        }
-
-                        MouseArea {
-                            id: waveMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: waveButton.sendWave()
                         }
                     }
                 }

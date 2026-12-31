@@ -390,25 +390,18 @@ ZSurface {
                     cellWidth: Math.floor(width / Math.max(3, Math.floor(width / 84)))
                     cellHeight: cellWidth
                     model: stickerModel
-                    delegate: Rectangle {
+                    delegate: ZTile {
                         id: cell
                         required property var stickerData
                         width: stickerGrid.cellWidth
                         height: stickerGrid.cellHeight
                         radius: 8
-                        color: stickerMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                        onClicked: root.stickerSelected(cell.stickerData)
                         ZSticker {
                             anchors.fill: parent
                             anchors.margins: 6
                             info: cell.stickerData
-                            playing: stickerMouse.containsMouse
-                        }
-                        MouseArea {
-                            id: stickerMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.stickerSelected(cell.stickerData)
+                            playing: cell.hovered
                         }
                     }
                 }
@@ -456,26 +449,27 @@ ZSurface {
                         if (packBar.savedX > 0) packBarRestoreTimer.restart();
                     }
                 }
-                delegate: Rectangle {
+                delegate: ZTile {
                     id: pack
                     required property StickerCategoryView modelData
                     readonly property int packId: pack.modelData ? pack.modelData.packId : -1
                     readonly property string packIconUrl: pack.modelData ? pack.modelData.iconUrl : ""
                     readonly property string packName: pack.modelData ? pack.modelData.name : ""
-                    readonly property bool active: ZaloClient.stickers.searchQuery === "" && ZaloClient.stickers.currentCategory === pack.packId
-                    property bool reusing: false
+                    selected: ZaloClient.stickers.searchQuery === "" && ZaloClient.stickers.currentCategory === pack.packId
                     ListView.onPooled: pack.reusing = true
                     ListView.onReused: pack.reusing = false
                     width: Theme.dp40
                     height: Theme.dp40
                     radius: Theme.dp8
-                    color: pack.active ? ThemeManager.selectedColor : (!pack.reusing && packMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
-                    ZIcon {
-                        visible: pack.packId === -1
-                        anchors.centerIn: parent
-                        name: "clock"
-                        size: 20
-                        color: pack.active ? Theme.zaloBlue : ThemeManager.iconColor
+                    iconName: pack.packId === -1 ? "clock" : ""
+                    iconSize: 20
+                    iconColor: pack.selected ? Theme.zaloBlue : ThemeManager.iconColor
+                    tooltip: pack.packId === -1 ? I18n.t("Gần đây", "Recent") : pack.packName
+                    tooltipDelay: 0
+                    onClicked: {
+                        packBar.savedX = packBar.contentX;
+                        stickerSearch.text = "";
+                        ZaloClient.stickers.selectCategory(pack.packId);
                     }
                     Image {
                         visible: pack.packId !== -1
@@ -485,22 +479,6 @@ ZSurface {
                         asynchronous: true
                         fillMode: Image.PreserveAspectFit
                         sourceSize.width: 64
-                    }
-                    MouseArea {
-                        id: packMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            packBar.savedX = packBar.contentX;
-                            stickerSearch.text = "";
-                            ZaloClient.stickers.selectCategory(pack.packId);
-                        }
-                    }
-                    ZLazyTip {
-                        host: pack
-                        shown: !pack.reusing && packMouse.containsMouse && (pack.packName !== "" || pack.packId === -1)
-                        text: pack.packId === -1 ? I18n.t("Gần đây", "Recent") : pack.packName
                     }
                 }
             }
@@ -549,39 +527,31 @@ ZSurface {
                 boundsBehavior: Flickable.StopAtBounds
                 model: ZaloClient.gifs.categories.length
                 ZSideWheel { list: gifCategoryList }
-                delegate: Rectangle {
+                delegate: ZTile {
                     id: gifCatChip
                     required property int index
                     readonly property string catName: VariantRoles.indexedRoleText(ZaloClient.gifs.categories, gifCatChip.index, "name")
                     readonly property string catEnName: VariantRoles.indexedRoleText(ZaloClient.gifs.categories, gifCatChip.index, "enName")
                     readonly property string catQuery: VariantRoles.indexedRoleText(ZaloClient.gifs.categories, gifCatChip.index, "query")
-                    readonly property bool selected: TextUtils.trimmed(gifSearch.text) === gifCatChip.catQuery
-                    property bool reusing: false
                     ListView.onPooled: gifCatChip.reusing = true
                     ListView.onReused: gifCatChip.reusing = false
                     height: gifCategoryList.height
-                    width: gifCatText.implicitWidth + Theme.dp20
+                    width: gifCatChip.implicitWidth
+                    leftInset: Theme.dp10
+                    rightInset: Theme.dp10
                     radius: height / 2
-                    color: gifCatChip.selected ? ThemeManager.accentTonalColor
-                                               : (!gifCatChip.reusing && gifCatMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.inputFillColor)
-                    ZText {
-                        id: gifCatText
-                        anchors.centerIn: parent
-                        text: I18n.currentLanguage === "en" ? gifCatChip.catEnName : gifCatChip.catName
-                        font.pixelSize: Theme.fontCaption
-                        color: gifCatChip.selected ? Theme.zaloBlueTonalText : ThemeManager.textColor
-                    }
-                    MouseArea {
-                        id: gifCatMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            const next = gifCatChip.selected ? "" : gifCatChip.catQuery;
-                            gifSearch.text = next;
-                            gifSearchTimer.stop();
-                            ZaloClient.gifs.search(next);
-                        }
+                    selected: TextUtils.trimmed(gifSearch.text) === gifCatChip.catQuery
+                    color: ThemeManager.inputFillColor
+                    hoverColor: ThemeManager.hoverColor
+                    selectedColor: ThemeManager.accentTonalColor
+                    selectedTextColor: Theme.zaloBlueTonalText
+                    text: I18n.currentLanguage === "en" ? gifCatChip.catEnName : gifCatChip.catName
+                    fontPx: Theme.fontCaption
+                    onClicked: {
+                        const next = gifCatChip.selected ? "" : gifCatChip.catQuery;
+                        gifSearch.text = next;
+                        gifSearchTimer.stop();
+                        ZaloClient.gifs.search(next);
                     }
                 }
             }
@@ -609,14 +579,14 @@ ZSurface {
                     cellWidth: Math.floor(width / 2)
                     cellHeight: Math.floor(cellWidth * 0.75)
                     model: gifModel
-                    delegate: Rectangle {
+                    delegate: ZTile {
                         id: gifCell
                         required property string preview
                         required property string url
                         width: gifGrid.cellWidth
                         height: gifGrid.cellHeight
                         radius: 8
-                        color: gifMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                        onClicked: root.gifSelected(gifCell.url)
                         readonly property bool inView: gifCell.y + gifCell.height > gifGrid.contentY
                                                        && gifCell.y < gifGrid.contentY + gifGrid.height
                         AnimatedImage {
@@ -627,13 +597,6 @@ ZSurface {
                             asynchronous: true
                             cache: false
                             playing: gifCell.inView && root.visible && root.tab === 2 && UiWindow.showing
-                        }
-                        MouseArea {
-                            id: gifMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.gifSelected(gifCell.url)
                         }
                     }
                 }

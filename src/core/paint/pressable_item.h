@@ -9,19 +9,27 @@ class PressableItem : public DrawnItem {
     QML_ANONYMOUS
     Q_PROPERTY(bool hovered READ hovered NOTIFY hoveredChanged FINAL)
     Q_PROPERTY(bool pressed READ pressed NOTIFY pressedChanged FINAL)
+    Q_PROPERTY(QString tooltip READ tooltip WRITE setTooltip NOTIFY tooltipChanged FINAL)
+    Q_PROPERTY(int tooltipDelay READ tooltipDelay WRITE setTooltipDelay NOTIFY tooltipDelayChanged FINAL)
 
 public:
     explicit PressableItem(QQuickItem* parent = nullptr);
-    ~PressableItem() override = default;
+    ~PressableItem() override;
 
     bool hovered() const { return m_hovered; }
     bool pressed() const { return m_pressed; }
+    QString tooltip() const { return m_tooltip; }
+    void setTooltip(const QString& tooltip);
+    int tooltipDelay() const { return m_tooltipDelay; }
+    void setTooltipDelay(int delay);
     Q_INVOKABLE void click();
     bool contains(const QPointF& point) const override;
 
 signals:
     void hoveredChanged();
     void pressedChanged();
+    void tooltipChanged();
+    void tooltipDelayChanged();
     void pressStarted();
     void clicked();
 
@@ -57,8 +65,11 @@ protected:
 private:
     void setHovered(bool hovered, bool animated);
     void setPressed(bool pressed);
+    void syncTooltip();
 
     Tween m_hover;
+    QString m_tooltip;
+    int m_tooltipDelay{350};
     int m_hoverFade{0};
     Qt::CursorShape m_disabledCursor{Qt::ArrowCursor};
     bool m_hovered{false};

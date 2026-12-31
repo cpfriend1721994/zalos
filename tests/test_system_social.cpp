@@ -46,6 +46,7 @@
 #include "media/media_utils.h"
 #include "paint/avatar_item.h"
 #include "paint/poll_option_item.h"
+#include "paint/tile_item.h"
 #include "core/network/business_tools.h"
 #include "views/business_views.h"
 #include "views/conversation_info_view.h"
@@ -3138,14 +3139,13 @@ private slots:
         QTRY_VERIFY((links.clear(), findVisual(window->contentItem(), QStringLiteral("infoLinkPreview"), links), !links.isEmpty()));
         int labels = 0;
         for (QQuickItem* row : std::as_const(links)) {
-            for (QQuickItem* child : row->childItems()) {
-                const QVariant drawn = child->property("contentHeight");
-                if (!drawn.isValid()) continue;
-                ++labels;
-                QCOMPARE(child->property("lineCount").toInt(), 1);
-                QVERIFY(drawn.toReal() <= row->height());
-                QVERIFY(child->property("contentWidth").toReal() <= row->width());
-            }
+            const auto* tile = qobject_cast<Zalos::Core::Paint::TileItem*>(row);
+            QVERIFY(tile != nullptr);
+            ++labels;
+            const QRectF drawn = tile->layoutParts().text;
+            QVERIFY(!tile->text().isEmpty() && !tile->text().contains(QLatin1Char('\n')));
+            QVERIFY(drawn.height() > 0.0 && drawn.height() <= row->height());
+            QVERIFY(drawn.width() > 0.0 && drawn.right() <= row->width());
         }
         QCOMPARE(labels, links.size());
         for (QQuickItem* up = links.first()->parentItem(); up; up = up->parentItem()) {

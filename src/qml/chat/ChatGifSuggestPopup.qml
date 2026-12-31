@@ -35,7 +35,7 @@ ZPopup {
         model: gifSuggestPopup.items
         currentIndex: gifSuggestPopup.index
         onCurrentIndexChanged: positionViewAtIndex(currentIndex, GridView.Contain)
-        delegate: Rectangle {
+        delegate: ZTile {
             id: gifSugCell
             ChatItemView {
                 id: gifSugView
@@ -47,7 +47,8 @@ ZPopup {
             height: GridView.view.cellHeight
             radius: Theme.dp6
             clip: true
-            color: gifSugCell.index === gifSuggestPopup.index || gifSugMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+            highlighted: gifSugCell.index === gifSuggestPopup.index
+            onClicked: gifSuggestPopup.chosen(gifSugCell.index)
             AnimatedImage {
                 anchors.fill: gifSugCell
                 anchors.margins: Theme.dp4
@@ -56,13 +57,6 @@ ZPopup {
                 asynchronous: true
                 cache: false
                 playing: gifSuggestPopup.visible && UiWindow.showing
-            }
-            MouseArea {
-                id: gifSugMouse
-                anchors.fill: gifSugCell
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: gifSuggestPopup.chosen(gifSugCell.index)
             }
         }
     }

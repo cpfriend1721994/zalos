@@ -39,23 +39,17 @@ ColumnLayout {
             }
         }
 
-        ColumnLayout {
+        ZTextPair {
             id: headerTexts
             width: Math.max(0, cardHeader.sideBySide
                             ? cardHeader.textSpace - cardHeader.spacing - headerTrailing.implicitWidth
                             : cardHeader.textSpace)
             spacing: Theme.dp3
-
-            ZText {
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                text: cardHeader.title
-                font.weight: Font.DemiBold
-            }
-
-            ZNote {
-                text: cardHeader.hint
-            }
+            title: cardHeader.title
+            titleLines: 0
+            detail: cardHeader.hint
+            detailPx: Theme.fontSmall
+            detailLines: 0
         }
 
         RowLayout {
@@ -251,21 +245,14 @@ ColumnLayout {
                 iconName: "laptop"
             }
 
-            ColumnLayout {
+            ZTextPair {
                 Layout.fillWidth: true
-                spacing: Theme.dp2
-
-                ZText {
-                    Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    text: I18n.t("Thiết bị đã liên kết", "Linked devices")
-                    font.weight: Font.DemiBold
-                }
-
-                ZNote {
-                    text: I18n.t("Theo dõi thiết bị đang dùng tài khoản Zalo của bạn",
-                                 "Review devices currently linked to your Zalo account")
-                }
+                title: I18n.t("Thiết bị đã liên kết", "Linked devices")
+                titleLines: 0
+                detail: I18n.t("Theo dõi thiết bị đang dùng tài khoản Zalo của bạn",
+                               "Review devices currently linked to your Zalo account")
+                detailPx: Theme.fontSmall
+                detailLines: 0
             }
 
             ZIconButton {
@@ -307,22 +294,13 @@ ColumnLayout {
                     }
                 }
 
-                ColumnLayout {
+                ZTextPair {
                     Layout.fillWidth: true
                     spacing: Theme.dp3
-
-                    ZText {
-                        Layout.fillWidth: true
-                        text: "Zalos"
-                        font.weight: Font.DemiBold
-                    }
-
-                    ZCaption {
-                        Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        text: ZaloClient.currentDeviceSummary
-                              + (ZaloClient.devices.currentTimeText !== "" ? " · " + ZaloClient.devices.currentTimeText : "")
-                    }
+                    title: "Zalos"
+                    detail: ZaloClient.currentDeviceSummary
+                            + (ZaloClient.devices.currentTimeText !== "" ? " · " + ZaloClient.devices.currentTimeText : "")
+                    detailLines: 0
                 }
 
                 ZPill {

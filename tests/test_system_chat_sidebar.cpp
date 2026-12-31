@@ -28,6 +28,8 @@
 #include "core/views/media_views.h"
 #include "core/views/ui_actions.h"
 #include "paint/conversation_row_item.h"
+#include "paint/text_pair_item.h"
+#include "paint/tile_item.h"
 #include "paint/tile_row_item.h"
 #include "paint/layer_tab_item.h"
 #include "paint/typing_dots_item.h"
@@ -1155,6 +1157,103 @@ private slots:
         QCOMPARE(flick.property("contentY").toDouble(), 400.0);
         QTest::mouseRelease(&window, Qt::LeftButton, Qt::NoModifier, QPoint(4, 149));
         QVERIFY(!bar.pressed());
+    }
+
+    void testTextPairWrapsAndElides() {
+        using Zalos::Core::Paint::TextPairItem;
+        ThemeManager themeMgr;
+        const auto restore = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
+        themeMgr.setInterfaceScalePercent(100);
+        QQuickWindow window;
+        window.resize(400, 200);
+        TextPairItem pair;
+        pair.setParentItem(window.contentItem());
+        pair.setTitle(QStringLiteral("Fixture title"));
+        static_cast<QQmlParserStatus&>(pair).componentComplete();
+        const qreal titleOnly = pair.implicitHeight();
+        QVERIFY(titleOnly > 0.0);
+        pair.setDetail(QStringLiteral("Fixture words ").repeated(20).trimmed());
+        QCOMPARE(pair.detailTop(), titleOnly + 2.0);
+        const qreal natural = pair.implicitWidth();
+        QVERIFY(natural > 400.0);
+        pair.setWidth(200);
+        QCOMPARE(pair.implicitWidth(), natural);
+        const qreal oneLine = pair.implicitHeight();
+        pair.setDetailLines(0);
+        QVERIFY(pair.implicitHeight() > oneLine * 2.0);
+        const qreal narrow = pair.implicitHeight();
+        pair.setWidth(390);
+        QVERIFY(pair.implicitHeight() < narrow);
+        pair.setTitle(QString());
+        QCOMPARE(pair.detailTop(), 0.0);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QVERIFY(!window.grabWindow().isNull());
+    }
+
+    void testTileDrawsItsStatesAndAnswersThePointer() {
+        using Zalos::Core::Paint::TileItem;
+        ThemeManager themeMgr;
+        const auto restore = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
+        themeMgr.setInterfaceScalePercent(100);
+        QQuickWindow window;
+        window.resize(400, 200);
+        TileItem tile;
+        tile.setParentItem(window.contentItem());
+        tile.setSize(QSizeF(200, 40));
+        tile.setText(QStringLiteral("Fixture"));
+        static_cast<QQmlParserStatus&>(tile).componentComplete();
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+
+        const QRectF centred = tile.layoutParts().text;
+        const qreal textWidth = tile.implicitWidth();
+        QVERIFY(qAbs(centred.left() - (200.0 - textWidth) / 2.0) <= 1.0);
+        tile.setIconName(QStringLiteral("close"));
+        tile.setItemSpacing(6);
+        QCOMPARE(tile.implicitWidth(), textWidth + 16 + 6);
+        tile.setLeftAligned(true);
+        tile.setLeftInset(10);
+        tile.setRightInset(30);
+        QCOMPARE(tile.layoutParts().icon, QRectF(10, 12, 16, 16));
+        QCOMPARE(tile.layoutParts().text.left(), 32.0);
+        QCOMPARE(tile.layoutParts().text.right(), 170.0);
+        tile.setDetail(QStringLiteral("Fixture detail"));
+        QCOMPARE(tile.layoutParts().detail.top(), tile.layoutParts().text.bottom());
+
+        QTest::mouseMove(&window, QPoint(100, 150));
+        QCOMPARE(tile.fillNow(), themeMgr.hoverClearColor());
+        QTest::mouseMove(&window, QPoint(100, 20));
+        QTRY_VERIFY(tile.hovered());
+        QCOMPARE(tile.fillNow(), themeMgr.hoverColor());
+        tile.setHoverTextColor(Qt::red);
+        QCOMPARE(tile.inkNow(), QColor(Qt::red));
+        tile.setReusing(true);
+        QCOMPARE(tile.fillNow(), themeMgr.hoverClearColor());
+        tile.setReusing(false);
+        tile.setColor(Qt::green);
+        QCOMPARE(tile.fillNow(), QColor(Qt::green));
+        tile.setSelected(true);
+        QCOMPARE(tile.fillNow(), QColor(Qt::green));
+        tile.setSelectedColor(Qt::blue);
+        tile.setBorderWidth(1);
+        tile.setSelectedBorderWidth(2);
+        QCOMPARE(tile.fillNow(), QColor(Qt::blue));
+        QCOMPARE(tile.borderWidthNow(), 2.0);
+        QCOMPARE(tile.borderNow(), themeMgr.borderColor());
+        QCOMPARE(tile.inkNow(), themeMgr.textColor());
+
+        QSignalSpy clicks(&tile, &TileItem::clicked);
+        QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, QPoint(100, 20));
+        QCOMPARE(clicks.count(), 1);
+        tile.setAvailable(false);
+        QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, QPoint(100, 20));
+        QCOMPARE(clicks.count(), 1);
+        QCOMPARE(tile.cursor().shape(), Qt::ForbiddenCursor);
+        tile.setAvailable(true);
+        tile.setEnabled(false);
+        QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, QPoint(100, 20));
+        QCOMPARE(clicks.count(), 1);
     }
 
     void testTileRowLaysOutAndAnswersThePointer() {

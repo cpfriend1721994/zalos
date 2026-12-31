@@ -260,7 +260,7 @@ Item {
                 required property real startTime
                 required property string id
                 width: remindersList.width - Theme.dp12
-                height: remItem.implicitHeight
+                height: remItem.wantedHeight
                 reminderId: remItem.id
                 reminderTitle: remItem.title
                 reminderTime: remItem.startTime

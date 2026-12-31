@@ -16,31 +16,22 @@ ColumnLayout {
         if (force || !birthdayField.activeFocus) birthdayField.text = ZaloClient.profile.dob;
     }
 
-    component GenderOption: Rectangle {
+    component GenderOption: ZTile {
         id: genderOption
         property int optionValue: 0
-        property string optionLabel: ""
-        readonly property bool selected: infoRows.genderValue === genderOption.optionValue
 
         Layout.fillWidth: true
         Layout.preferredHeight: Theme.dp34
         radius: Theme.radiusSmall
-        color: genderOption.selected ? Theme.zaloBlueLight : ThemeManager.inputFillColor
-        border.color: genderOption.selected ? Theme.zaloBlue : ThemeManager.controlBorderColor
-        border.width: 1
-
-        ZText {
-            anchors.centerIn: parent
-            text: genderOption.optionLabel
-            font.weight: genderOption.selected ? Font.DemiBold : Font.Normal
-            color: genderOption.selected ? Theme.zaloBlueTonalText : ThemeManager.textColor
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: infoRows.genderValue = genderOption.optionValue
-        }
+        selected: infoRows.genderValue === genderOption.optionValue
+        color: ThemeManager.inputFillColor
+        borderColor: ThemeManager.controlBorderColor
+        borderWidth: 1
+        selectedColor: Theme.zaloBlueLight
+        selectedBorderColor: Theme.zaloBlue
+        selectedTextColor: Theme.zaloBlueTonalText
+        boldWhenSelected: true
+        onClicked: infoRows.genderValue = genderOption.optionValue
     }
 
     component InfoField: RowLayout {
@@ -135,12 +126,12 @@ ColumnLayout {
 
             GenderOption {
                 optionValue: 0
-                optionLabel: I18n.t("Nam", "Male")
+                text: I18n.t("Nam", "Male")
             }
 
             GenderOption {
                 optionValue: 1
-                optionLabel: I18n.t("Nữ", "Female")
+                text: I18n.t("Nữ", "Female")
             }
         }
     }

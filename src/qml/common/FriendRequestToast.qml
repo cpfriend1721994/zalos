@@ -35,24 +35,13 @@ Rectangle {
             size: 20
             color: Theme.zaloBlueTonalText
         }
-        ColumnLayout {
+        ZTextPair {
             Layout.fillWidth: true
-            spacing: Theme.dp2
-            ZText {
-                Layout.fillWidth: true
-                text: friendToast.senderName !== ""
-                      ? I18n.t("%1 đã gửi lời mời kết bạn", "%1 sent you a friend request").arg(friendToast.senderName)
-                      : I18n.t("Có lời mời kết bạn mới", "New friend request")
-                font.pixelSize: Theme.fontSmall
-                font.weight: Font.DemiBold
-                elide: Text.ElideRight
-            }
-            ZCaption {
-                visible: friendToast.requestMessage !== ""
-                Layout.fillWidth: true
-                text: friendToast.requestMessage
-                elide: Text.ElideRight
-            }
+            title: friendToast.senderName !== ""
+                   ? I18n.t("%1 đã gửi lời mời kết bạn", "%1 sent you a friend request").arg(friendToast.senderName)
+                   : I18n.t("Có lời mời kết bạn mới", "New friend request")
+            titlePx: Theme.fontSmall
+            detail: friendToast.requestMessage
         }
         ZButton {
             objectName: "friendToastViewButton"

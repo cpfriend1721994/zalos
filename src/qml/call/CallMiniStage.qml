@@ -43,24 +43,12 @@ Item {
             memberAvatars: ZaloClient.calls.peerMemberAvatars
             memberCount: ZaloClient.calls.peerMemberCount
         }
-        ColumnLayout {
+        ZTextPair {
             Layout.fillWidth: true
-            spacing: 2
-            ZText {
-                Layout.fillWidth: true
-                text: ZaloClient.calls.peerName
-                elide: Text.ElideRight
-                color: ThemeManager.textColor
-                font.weight: Font.DemiBold
-            }
-            ZText {
-                Layout.fillWidth: true
-                text: miniStage.phase === "connected" ? miniStage.durationText : miniStage.phaseText
-                elide: Text.ElideRight
-                color: miniStage.phase === "connected" ? Theme.onlineGreen : ThemeManager.secondaryTextColor
-                font.pixelSize: Theme.fontCaption
-                font.weight: Font.Medium
-            }
+            title: ZaloClient.calls.peerName
+            detail: miniStage.phase === "connected" ? miniStage.durationText : miniStage.phaseText
+            detailWeight: Font.Medium
+            detailColor: miniStage.phase === "connected" ? Theme.onlineGreen : ThemeManager.secondaryTextColor
         }
     }
 

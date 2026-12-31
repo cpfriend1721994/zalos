@@ -59,14 +59,12 @@ Rectangle {
                     id: pinPanelRow
                     required property var modelData
                     required property int index
-                    property bool reusing: false
                     ListView.onPooled: pinPanelRow.reusing = true
                     ListView.onReused: pinPanelRow.reusing = false
-                    hoverable: !pinPanelRow.reusing
                     width: pinPanelList.width
                     height: Theme.dp56
                     topic: pinPanelRow.modelData
-                    onActivated: overlay.pinActivated(pinPanelRow.topicId)
+                    onClicked: overlay.pinActivated(pinPanelRow.topicId)
                     onMoreClicked: function(anchorItem: Item): void {
                         overlay.pinMenuRequested(pinPanelRow.modelData, pinPanelRow.index, anchorItem);
                     }

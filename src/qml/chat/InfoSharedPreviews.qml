@@ -10,38 +10,22 @@ ColumnLayout {
     signal openViewerRequested(string msgId)
     spacing: Theme.dp4
 
-    component PreviewRow: Rectangle {
+    component PreviewRow: ZTile {
         id: previewRow
         required property string title
         required property string url
-        property color textColor: ThemeManager.textColor
         property bool elideEnd: false
         signal opened()
         Layout.fillWidth: true
-        implicitHeight: Theme.dp28
+        Layout.preferredHeight: Theme.dp28
         radius: Theme.radiusSmall
-        color: rowMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-
-        MouseArea {
-            id: rowMouse
-            anchors.fill: previewRow
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: previewRow.opened()
-        }
-
-        ZText {
-            anchors.left: previewRow.left
-            anchors.right: previewRow.right
-            anchors.verticalCenter: previewRow.verticalCenter
-            anchors.leftMargin: Theme.dp6
-            anchors.rightMargin: Theme.dp6
-            text: TextUtils.flattenLines(previewRow.title)
-            maximumLineCount: 1
-            elide: previewRow.elideEnd ? Text.ElideRight : Text.ElideMiddle
-            font.pixelSize: Theme.fontSmall
-            color: previewRow.textColor
-        }
+        leftAligned: true
+        leftInset: Theme.dp6
+        rightInset: Theme.dp6
+        text: TextUtils.flattenLines(previewRow.title)
+        fontPx: Theme.fontSmall
+        elideMiddle: !previewRow.elideEnd
+        onClicked: previewRow.opened()
     }
 
     InfoSectionHeader {
@@ -49,7 +33,7 @@ ColumnLayout {
         iconName: "image"
         title: I18n.t("Ảnh/Video", "Photos/Videos")
         count: previews.info.sharedMediaCount
-        onActivated: previews.sectionRequested("media")
+        onClicked: previews.sectionRequested("media")
     }
     GridLayout {
         visible: previews.info.sharedMediaCount > 0
@@ -78,7 +62,7 @@ ColumnLayout {
         iconName: "file"
         title: I18n.t("File", "Files")
         count: previews.info.sharedFilesCount
-        onActivated: previews.sectionRequested("files")
+        onClicked: previews.sectionRequested("files")
     }
     Repeater {
         model: previews.info.filePreview
@@ -94,7 +78,7 @@ ColumnLayout {
         iconName: "link"
         title: I18n.t("Link", "Links")
         count: previews.info.sharedLinksCount
-        onActivated: previews.sectionRequested("links")
+        onClicked: previews.sectionRequested("links")
     }
     Repeater {
         model: previews.info.linkPreview

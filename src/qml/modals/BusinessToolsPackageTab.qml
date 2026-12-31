@@ -47,22 +47,17 @@ Flickable {
                     iconSize: 24
                     iconColor: pkgTab.pkgActive ? Theme.textOnColor : Theme.zaloBlueTonalText
                 }
-                ColumnLayout {
+                ZTextPair {
                     Layout.fillWidth: true
                     spacing: 4
-                    ZTitle {
-                        Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        text: ZaloClient.business.packageTitle
-                        color: pkgTab.pkgActive ? Theme.textOnColor : ThemeManager.textColor
-                    }
-                    ZText {
-                        Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        text: ZaloClient.business.packageSubtitle
-                        font.pixelSize: Theme.fontSmall
-                        color: pkgTab.pkgActive ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
-                    }
+                    titleLines: 0
+                    detailLines: 0
+                    title: ZaloClient.business.packageTitle
+                    titlePx: Theme.fontTitle
+                    titleColor: pkgTab.pkgActive ? Theme.textOnColor : ThemeManager.textColor
+                    detail: ZaloClient.business.packageSubtitle
+                    detailPx: Theme.fontSmall
+                    detailColor: pkgTab.pkgActive ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
                 }
             }
         }

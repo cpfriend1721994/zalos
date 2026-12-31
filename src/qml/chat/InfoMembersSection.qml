@@ -18,7 +18,7 @@ ColumnLayout {
         iconName: "group"
         title: I18n.t("Thành viên", "Members")
         count: Math.max(ZaloClient.currentConversationMemberCount, section.membersCount)
-        onActivated: section.detailRequested()
+        onClicked: section.detailRequested()
     }
 
     RowLayout {
