@@ -227,6 +227,16 @@ void MessageRemoval::commitPendingMessageDeletes() {
     for (const PendingMessageDelete& entry : items) sendDeleteForMe(entry.convId, entry.item.id, entry.raw, entry);
 }
 
+QVector<Models::MessageItem> MessageRemoval::withoutDeleting(QVector<Models::MessageItem> items) const {
+    if (m_pendingMsgDeletes.isEmpty() && m_msgDeletesInFlight == 0) return items;
+    items.removeIf([this](const Models::MessageItem& item) {
+        return m_deletesInFlight.contains(item.id)
+               || std::any_of(m_pendingMsgDeletes.cbegin(), m_pendingMsgDeletes.cend(),
+                              [&item](const PendingMessageDelete& entry) { return entry.item.id == item.id; });
+    });
+    return items;
+}
+
 void MessageRemoval::sendDeleteForMe(const QString& convId, const QString& msgId, const QJsonObject& raw,
                                      std::optional<PendingMessageDelete> backup) {
     ZaloSession* active = session();

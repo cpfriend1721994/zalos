@@ -332,7 +332,7 @@ void ZaloClient::saveColdThreads(const IncomingBatch& batch) {
 void ZaloClient::mergeResidentThread(const IncomingBatch& batch, const QString& threadId, const QVector<Models::MessageItem>& items) {
     mergeCachedThreadAsync(threadId);
     touchResidentThread(threadId);
-    m_messageModel->mergeMessages(threadId, items);
+    m_messageModel->mergeMessages(threadId, m_removal->withoutDeleting(items));
     QStringList ids;
     ids.reserve(items.size());
     for (const Models::MessageItem& item : items) {

@@ -23,6 +23,7 @@
 #include "zalo_client_internal.h"
 #include "composer_suggestions.h"
 #include "message_parser.h"
+#include "message_removal.h"
 #include "bank_accounts.h"
 #include "bank_cards.h"
 #include "conversation_actions.h"
@@ -491,6 +492,7 @@ QJsonObject ZaloClient::rawMessage(const QString& msgId) const {
 void ZaloClient::mergeCacheRows(const QString& convId, QVector<Models::MessageItem> rows,
                                 const QHash<QString, QJsonObject>& raws) {
     for (const auto& row : rows) m_messageThread.insert(row.id, convId);
+    rows = m_removal->withoutDeleting(std::move(rows));
     if (rows.isEmpty()) return;
     const bool isGroup = isGroupThread(convId);
     if (m_offlineStore) m_offlineStore->beginBatch();

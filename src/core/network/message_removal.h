@@ -62,6 +62,7 @@ public:
     Q_INVOKABLE void deleteMessagesForMe(const QStringList& msgIds);
     Q_INVOKABLE void undoDeleteMessages();
     void commitPendingMessageDeletes();
+    QVector<Models::MessageItem> withoutDeleting(QVector<Models::MessageItem> items) const;
     Q_INVOKABLE void deleteMessageForEveryone(const QString& msgId);
     Q_INVOKABLE void deleteCloudItems(const QStringList& msgIds);
 

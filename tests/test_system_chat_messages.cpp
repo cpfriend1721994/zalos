@@ -3732,6 +3732,49 @@ Window {
         QCOMPARE(findVisible(document, QStringLiteral("fileOpenButton"))->property("tooltip").toString(), QStringLiteral("Open file"));
     }
 
+    void testStagedDeletesStayHiddenAfterReopeningTheChat() {
+        const QString owner = QStringLiteral("u-hid-owner");
+        const QString peer = QStringLiteral("u-hid-peer");
+        {
+            ZaloOfflineStore store;
+            store.bindOwner(owner);
+            store.clearCache();
+            store.bindOwner(owner);
+        }
+        ZaloClient client;
+        client.setMyUidForTesting(owner);
+        client.openOfflineCacheForTesting(owner);
+        QCOMPARE(client.offlineStore()->ownerUid(), owner);
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        QJsonArray batch;
+        for (int i = 0; i < 3; ++i) {
+            const QString id = QString::number(7701 + i);
+            batch.append(QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "0"}, {"idTo", peer}, {"msgType", "webchat"},
+                                     {"content", QStringLiteral("fixture words %1").arg(i)}, {"ts", QString::number(now - 3000 + i * 1000)}});
+        }
+        emit client.apiClient()->session()->messagesReceived(batch, false, false);
+        selectConversationSettled(client, peer, QStringLiteral("Fixture Hidden"), QString());
+        auto* removal = client.removal();
+        auto* messages = client.messageModel();
+        QCOMPARE(messages->rowCount(), 3);
+
+        removal->deleteMessageForMe(QStringLiteral("7702"));
+        QCOMPARE(messages->rowCount(), 2);
+        emit client.apiClient()->session()->messagesReceived(batch, false, true);
+        QVERIFY(!messages->contains(peer, QStringLiteral("7702")));
+
+        for (int i = 0; i < 14; ++i) selectConversationSettled(client, QStringLiteral("u-hid-%1").arg(i), QString(), QString());
+        QCOMPARE(messages->threadSize(peer), 0);
+        selectConversationSettled(client, peer, QStringLiteral("Fixture Hidden"), QString());
+        QCOMPARE(removal->pendingMessageDeleteCount(), 1);
+        QCOMPARE(messages->rowCount(), 2);
+        QVERIFY(!messages->contains(peer, QStringLiteral("7702")));
+
+        removal->undoDeleteMessages();
+        QCOMPARE(messages->rowCount(), 3);
+        QVERIFY(messages->contains(peer, QStringLiteral("7702")));
+    }
+
     void testDeleteForMeUndoAndRollback() {
         const QString peer = QStringLiteral("u-del-undo");
         int deleteCalls = 0;
