@@ -813,6 +813,8 @@ set(ZALOS_APP_SOURCES
     src/core/paint/conversation_row_item.cpp
     src/core/views/chat_reaction_views.h
     src/core/views/chat_reaction_views.cpp
+    src/core/views/viewer_driver.h
+    src/core/views/viewer_driver.cpp
     src/core/views/annotation_canvas_item.h
     src/core/views/annotation_canvas_item.cpp
     src/core/views/chat_area_state.h

@@ -9,79 +9,38 @@ Rectangle {
     color: "#EB000000"
     focus: true
 
-    readonly property bool screenshotMode: ZaloClient.screenshot.previewOpen
-    readonly property int count: root.screenshotMode ? 0 : ImageViewerState.count
-    readonly property bool multiSelect: !root.screenshotMode && ImageViewerState.selectedCount > 0
+    property alias count: viewer.count
+    property alias isVideo: viewer.isVideo
+    property alias zoom: viewer.zoom
+    property alias annotating: viewer.annotating
+    readonly property bool screenshotMode: viewer.screenshotMode
     readonly property string currentUrl: ImageViewerState.currentUrl
-    readonly property bool isVideo: !root.screenshotMode && ImageViewerState.currentIsVideo
-    readonly property bool isAnimated: !root.screenshotMode && ImageViewerState.currentIsAnimated
-    property real zoom: ImageViewerState.zoom
-    onZoomChanged: {
-        if (Math.abs(ImageViewerState.zoom - root.zoom) > 1e-9) ImageViewerState.setZoom(root.zoom);
-    }
     readonly property bool fullResDecode: ImageViewerState.fullResDecode
     readonly property int decodeSide: Math.max(512, Math.ceil(Math.max(stage.width, stage.height) * Screen.devicePixelRatio))
-    readonly property real angle: root.screenshotMode ? 0 : ImageViewerState.angle
-    property bool annotating: ImageViewerState.annotating
-    onAnnotatingChanged: {
-        if (!root.screenshotMode && ImageViewerState.annotating !== root.annotating)
-            ImageViewerState.annotating = root.annotating;
-    }
-    readonly property alias currentDrawTool: annotationCanvas.tool
     readonly property int strokeCount: annotationCanvas.strokeCount
+    readonly property alias currentDrawTool: annotationCanvas.tool
     readonly property bool canSendOrDraft: ZaloClient.isLoggedIn
         && (ZaloClient.currentConversationId !== ""
             || ZaloClient.myCloudId !== ""
             || ZaloClient.conversationModel.rowCount() > 0)
-    property string pendingSaveDest: ""
-    readonly property bool wheelBrowses: root.count > 1 && !root.annotating && root.strokeCount === 0
 
     readonly property string copyShortcut: ZaloClient.shortcuts.primaryText("edit.copy")
     readonly property string undoShortcut: ZaloClient.shortcuts.primaryText("edit.undo")
-    function syncScreenshotState(): void {
-        root.stopVideo();
-        ZaloClient.screenshot.darkBackdrop = ThemeManager.isDarkMode;
-        ImageViewerState.fitView();
-        root.annotating = true;
-        annotationCanvas.tool = ZaloClient.screenshot.captureMode === "window_region" ? "crop" : "none";
-        root.forceActiveFocus();
-    }
-    function showDrawTools(shown: bool): void {
-        root.annotating = shown;
-        if (root.screenshotMode && !shown) annotationCanvas.tool = "none";
-    }
-    function closeViewer(): void {
-        root.stopVideo();
-        if (root.screenshotMode) {
-            ZaloClient.screenshot.closePreview();
-        } else {
-            ImageViewerState.close();
-        }
+    ViewerDriver {
+        id: viewer
+        source: ImageViewerState
+        canvas: annotationCanvas
+        video.output: videoOut.item ? (videoOut.item as ZVideoView).output : null
+        onHomeRequested: { photo.x = 0; photo.y = 0; }
+        onFocusRequested: root.forceActiveFocus()
+        onSaveRequested: root.openSaveDialog()
     }
     function openSaveDialog(): void {
-        saveDialog.currentFile = root.screenshotMode
-            ? ZaloClient.files.timestampedFileUrl("zalos-screenshot.png")
-            : ZaloClient.mediaSaver.viewerSaveUrl(root.currentUrl, root.strokeCount > 0, root.isVideo);
+        saveDialog.currentFile = viewer.suggestedFile();
         saveDialog.open();
     }
-    function copyCurrentImage(): void {
-        if (!annotationCanvas.copyEdited(root.currentUrl, root.isVideo, ZaloClient.mediaSaver.annotatedImagePath(), root.angle))
-            ZaloClient.mediaSaver.copyImage(root.currentUrl);
-    }
-    function printCurrentImage(): void {
-        if (root.strokeCount > 0 && !root.isVideo) {
-            annotationCanvas.exportAnnotatedImage("print", root.currentUrl, ZaloClient.mediaSaver.annotatedImagePath(), "", root.angle);
-        } else {
-            ZaloClient.printMedia(root.currentUrl);
-        }
-    }
-    function finishComposing(): void {
-        if (root.strokeCount === 0) {
-            ZaloClient.showNotice(I18n.t("Hãy vẽ gì đó trước khi thêm vào tin nhắn.", "Draw something before adding it to the message."));
-            return;
-        }
-        annotationCanvas.exportAnnotatedImage("compose", root.currentUrl, ZaloClient.mediaSaver.doodlePath(), "", root.angle);
-    }
+    function wheelZoom(deltaY: real): void { ImageViewerState.wheelZoom(deltaY); }
+    function retryCurrentMedia(): void { viewer.retry(); }
     property bool backgroundPopupOpen: false
     Loader {
         id: backgroundLoader
@@ -103,176 +62,8 @@ Rectangle {
             ImageViewerState.setComposingBackground(url);
         }
     }
-    Connections {
-        target: ThemeManager
-        function onDarkModeChanged(): void {
-            if (root.screenshotMode) ZaloClient.screenshot.darkBackdrop = ThemeManager.isDarkMode;
-        }
-    }
-    Connections {
-        target: ImageViewerState
-        function onAnnotatingChanged(): void {
-            if (!root.screenshotMode && root.annotating !== ImageViewerState.annotating)
-                root.annotating = ImageViewerState.annotating;
-        }
-        function onViewResetRequested(): void {
-            photo.x = 0;
-            photo.y = 0;
-        }
-        function onZoomChanged(): void {
-            if (Math.abs(root.zoom - ImageViewerState.zoom) > 1e-9) root.zoom = ImageViewerState.zoom;
-            if (ImageViewerState.zoom <= 1.0) {
-                photo.x = 0;
-                photo.y = 0;
-            }
-        }
-    }
-    function thumbClicked(index: int, modifiers: int): void {
-        if (ImageViewerState.selectionMode || (modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) !== 0) {
-            ImageViewerState.toggleSelected(index);
-            return;
-        }
-        root.stopVideo();
-        ImageViewerState.index = index;
-        root.resetView();
-    }
-    function downloadSelected(): void {
-        ZaloClient.mediaSaver.saveBatch(ImageViewerState.entries.saveItems(ImageViewerState.selectedIndexes));
-    }
-    property ZMediaPlayer videoPlayer: null
-    readonly property bool videoPlaying: !!videoPlayer && videoPlayer.playbackState === ZMediaPlayer.PlayingState
-    readonly property bool videoLoading: ImageViewerState.videoFetching || (root.videoPlayer !== null && (root.videoPlayer.mediaStatus === ZMediaPlayer.LoadingMedia
-                                                           || root.videoPlayer.mediaStatus === ZMediaPlayer.BufferingMedia))
-    readonly property bool videoFailed: (root.isVideo && !ZaloClient.multimediaAvailable)
-                                        || ImageViewerState.videoFetchError
-                                        || (root.videoPlayer !== null && root.videoPlayer.hasError)
-    readonly property bool videoMuted: !videoPlayer || videoPlayer.muted
-    readonly property real videoPosition: videoPlayer ? videoPlayer.position : 0
-    readonly property real videoDuration: videoPlayer ? videoPlayer.duration : 0
-    readonly property bool videoSeekable: !!videoPlayer && videoPlayer.seekable
-
-    function resetView(): void {
-        annotationCanvas.cancelPendingExports();
-        ImageViewerState.resetViewState();
-        annotationCanvas.clearStrokes();
-    }
-    function go(delta: int): void {
-        if (count < 2) return;
-        stopVideo();
-        ImageViewerState.index = (ImageViewerState.index + delta + count) % count;
-        resetView();
-    }
-    function wheelZoom(deltaY: real): void {
-        ImageViewerState.wheelZoom(deltaY);
-    }
-    function toggleVideoPlayback(): void {
-        if (!root.isVideo || !videoPlayer) return;
-        if (videoPlayer.playbackState === ZMediaPlayer.PlayingState) videoPlayer.pause();
-        else videoPlayer.play();
-    }
-    property bool reloading: false
-    function retryCurrentMedia(): void {
-        if (root.currentUrl === "") return;
-        if (root.isVideo) {
-            root.releaseVideo();
-            root.loadVideo();
-            return;
-        }
-        root.reloading = true;
-        root.reloading = false;
-    }
-    function startVideo(): void {
-        if (ZaloClient.appLock.locked) videoPlayer.pause();
-        else videoPlayer.play();
-    }
-    function stopVideo(): void { if (videoPlayer) videoPlayer.stop(); }
-    function releaseVideo(): void {
-        ImageViewerState.resetVideoFetch();
-        if (!videoPlayer) return;
-        videoPlayer.stop();
-        videoPlayer.source = "";
-    }
-    function loadVideo(): void {
-        if (!ZaloClient.multimediaAvailable) return;
-        ImageViewerState.beginVideoFetch();
-        ZaloClient.files.prepareVideo(root.currentUrl);
-    }
-
-    onCurrentUrlChanged: {
-        annotationCanvas.cancelPendingExports();
-        root.stopVideo();
-        if (root.isVideo && root.currentUrl !== "") {
-            root.loadVideo();
-        } else if (videoPlayer) {
-            releaseVideo();
-            videoPlayer.destroy();
-            videoPlayer = null;
-        }
-    }
-
-    onScreenshotModeChanged: {
-        if (root.screenshotMode) {
-            root.syncScreenshotState();
-        } else {
-            root.annotating = ImageViewerState.annotating;
-            annotationCanvas.tool = "pen";
-        }
-    }
-
-    Component.onCompleted: {
-        forceActiveFocus();
-        if (root.screenshotMode) {
-            root.syncScreenshotState();
-        } else if (root.isVideo && root.currentUrl !== "") {
-            root.loadVideo();
-        }
-    }
-    Component.onDestruction: releaseVideo()
-    Keys.onEscapePressed: root.closeViewer()
-    Keys.onLeftPressed: go(-1)
-    Keys.onRightPressed: go(1)
-    Keys.onPressed: function(event: KeyEvent): void {
-        if (event.key === Qt.Key_Space && root.isVideo) { root.toggleVideoPlayback(); event.accepted = true; }
-        else if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal) { ImageViewerState.zoomBy(1.25); event.accepted = true; }
-        else if (event.key === Qt.Key_Minus) { ImageViewerState.zoomBy(0.8); event.accepted = true; }
-        else if (event.key === Qt.Key_0) { ImageViewerState.fitView(); event.accepted = true; }
-        else if (event.key === Qt.Key_R && !root.isVideo && !root.screenshotMode) { ImageViewerState.rotate((event.modifiers & Qt.ShiftModifier) ? -90 : 90); event.accepted = true; }
-        else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_C && !root.isVideo) { root.copyCurrentImage(); event.accepted = true; }
-        else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_P && !root.isVideo && !root.screenshotMode) { root.printCurrentImage(); event.accepted = true; }
-        else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_S) { root.openSaveDialog(); event.accepted = true; }
-        else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Z && (root.screenshotMode || root.annotating)) {
-            annotationCanvas.undo();
-            event.accepted = true;
-        }
-    }
-
-    Component {
-        id: videoPlayerComponent
-        ZMediaPlayer {
-            muted: false
-            videoOutput: videoOut.item ? (videoOut.item as ZVideoView).output : null
-        }
-    }
-
-    Connections {
-        target: ZaloClient.files
-        function onVideoReady(originalUrl: string, localFileUrl: string, error: string): void {
-            if (!root.isVideo) return;
-            const file = ImageViewerState.finishVideoFetch(originalUrl, localFileUrl, error);
-            if (file === "") return;
-            if (!root.videoPlayer) root.videoPlayer = videoPlayerComponent.createObject(root) as ZMediaPlayer;
-            if (!root.videoPlayer) return;
-            root.videoPlayer.source = file;
-            root.startVideo();
-        }
-    }
-
-    Connections {
-        target: ZaloClient.appLock
-        function onLockedChanged(): void {
-            if (ZaloClient.appLock.locked && root.videoPlaying) root.videoPlayer.pause();
-        }
-    }
+    Component.onCompleted: root.forceActiveFocus()
+    Keys.onPressed: function(event: KeyEvent): void { event.accepted = viewer.pressKey(event.key, event.modifiers); }
 
     MouseArea {
         anchors.fill: root
@@ -280,17 +71,12 @@ Rectangle {
         acceptedButtons: Qt.AllButtons
         onWheel: function(wheel: WheelEvent): void {
             wheel.accepted = true;
-            if (!root.wheelBrowses || (wheel.modifiers & Qt.ControlModifier) !== 0) {
-                root.wheelZoom(wheel.angleDelta.y);
-                return;
-            }
-            const step = ImageViewerState.wheelStep(wheel.angleDelta.y, wheel.pixelDelta.y, wheel.phase);
-            if (step !== 0) root.go(step);
+            viewer.rollWheel(wheel.angleDelta.y, wheel.pixelDelta.y, wheel.phase, wheel.modifiers);
         }
         onClicked: function(mouse: MouseEvent): void {
             if (mouse.button !== Qt.LeftButton) return;
             if (root.screenshotMode && annotationCanvas.drawing) return;
-            root.closeViewer();
+            viewer.close();
         }
     }
 
@@ -319,7 +105,7 @@ Rectangle {
                                           : (animSourceText !== "" && animPhoto.status === Image.Loading) ? Image.Loading
                                           : stillPhoto.status
             scale: root.zoom
-            rotation: root.angle
+            rotation: viewer.angle
             Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
             Behavior on rotation { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
 
@@ -330,7 +116,7 @@ Rectangle {
                 autoTransform: true
                 visible: !photo.animReady
                 source: root.screenshotMode ? ZaloClient.screenshot.previewUrl
-                        : (!root.isVideo && !root.reloading ? TextUtils.mediaSourceUrl(root.currentUrl) : "")
+                        : (!root.isVideo && !viewer.reloading ? TextUtils.mediaSourceUrl(root.currentUrl) : "")
                 asynchronous: true
                 cache: false
                 fillMode: Image.PreserveAspectFit
@@ -343,7 +129,7 @@ Rectangle {
             AnimatedImage {
                 id: animPhoto
                 anchors.fill: parent
-                source: (!root.isVideo && !root.reloading && root.isAnimated && root.currentUrl !== "") ? root.currentUrl : ""
+                source: (!root.isVideo && !viewer.reloading && viewer.animated && root.currentUrl !== "") ? root.currentUrl : ""
                 asynchronous: true
                 cache: false
                 smooth: true
@@ -378,25 +164,6 @@ Rectangle {
                 screenshot: root.screenshotMode ? ZaloClient.screenshot : null
                 annotating: root.annotating
                 onTextRequested: root.openTextInputDialog()
-                onExportFinished: function(action: string, filePath: string, destinationUrl: string, ok: bool): void {
-                    if (action === "copy") {
-                        if (ok) ZaloClient.mediaSaver.copyImage("file://" + filePath);
-                        else ZaloClient.showNotice(I18n.t("Không sao chép được ảnh.", "Couldn't copy the picture."));
-                    } else if (action === "print") {
-                        if (ok) ZaloClient.printMedia("file://" + filePath);
-                        else ZaloClient.showNotice(I18n.t("Không tải được hình ảnh để in.", "Couldn't load picture for printing."));
-                    } else if (action === "save") {
-                        if (ok) ZaloClient.mediaSaver.savePhoto("file://" + filePath, destinationUrl);
-                        else ZaloClient.mediaSaver.savePhoto(root.currentUrl, destinationUrl);
-                    } else if (action === "compose") {
-                        if (ok) {
-                            ImageViewerState.drawingReady(filePath);
-                            ImageViewerState.close();
-                        } else {
-                            ZaloClient.showNotice(I18n.t("Không lưu được hình vẽ. Hãy thử lại.", "Couldn't save the drawing. Try again."));
-                        }
-                    }
-                }
             }
         }
 
@@ -414,10 +181,10 @@ Rectangle {
             sourceComponent: MouseArea {
                 id: videoTap
                 cursorShape: Qt.PointingHandCursor
-                onClicked: root.toggleVideoPlayback()
+                onClicked: viewer.video.toggle()
 
                 Rectangle {
-                    visible: !root.videoPlaying && !root.videoFailed
+                    visible: !viewer.video.playing && !viewer.video.failed
                     anchors.centerIn: videoTap
                     width: Theme.dp64
                     height: Theme.dp64
@@ -460,27 +227,24 @@ Rectangle {
             }
             onActiveChanged: {
                 if (swipeDrag.active) return;
-                if (Math.abs(swipeDrag.travel) > Theme.dp(80)) root.go(swipeDrag.travel < 0 ? 1 : -1);
+                if (Math.abs(swipeDrag.travel) > Theme.dp(80)) viewer.go(swipeDrag.travel < 0 ? 1 : -1);
                 swipeDrag.travel = 0;
             }
         }
 
         ZBusyIndicator {
             anchors.centerIn: parent
-            visible: (!root.isVideo && photo.status === Image.Loading) || (root.isVideo && root.videoLoading)
+            visible: (!root.isVideo && photo.status === Image.Loading) || (root.isVideo && viewer.video.loading)
             running: visible && (Window.window ? (Window.window.visible && Window.window.visibility !== Window.Minimized) : true)
         }
         Loader {
             anchors.centerIn: parent
-            active: (!root.isVideo && photo.status === Image.Error) || (root.isVideo && root.videoFailed)
+            active: (!root.isVideo && photo.status === Image.Error) || (root.isVideo && viewer.video.failed)
             sourceComponent: ColumnLayout {
                 spacing: 10
                 ZText {
                     Layout.alignment: Qt.AlignHCenter
-                    text: root.isVideo ? (ZaloClient.multimediaAvailable
-                                          ? I18n.t("Không phát được video trực tiếp trong ứng dụng", "Couldn't play the video in-app")
-                                          : I18n.t("Máy này chưa phát được video", "Video playback isn't available on this computer"))
-                                       : I18n.t("Không tải được ảnh", "Couldn't load the picture")
+                    text: viewer.failure
                     color: "#CFD3D8"
                     font.pixelSize: Theme.fontBodyLarge
                 }
@@ -517,7 +281,7 @@ Rectangle {
                 iconSize: 24
                 color: "#24FFFFFF"
                 hoverColor: "#47FFFFFF"
-                onClicked: root.go(navBtn.step)
+                onClicked: viewer.go(navBtn.step)
             }
         }
     }
@@ -545,12 +309,12 @@ Rectangle {
 
                 ZIconButton {
                     overlayStyle: true
-                    iconName: root.videoPlaying ? "pause" : "play"
-                    onClicked: root.toggleVideoPlayback()
+                    iconName: viewer.video.playing ? "pause" : "play"
+                    onClicked: viewer.video.toggle()
                 }
 
                 ZText {
-                    text: TextUtils.clockText(root.videoPosition / 1000) + " / " + TextUtils.clockText(root.videoDuration / 1000)
+                    text: TextUtils.clockText(viewer.video.position / 1000) + " / " + TextUtils.clockText(viewer.video.duration / 1000)
                     color: "#E5E7EB"
                     font.pixelSize: Theme.fontSmall
                 }
@@ -559,11 +323,9 @@ Rectangle {
                     id: seekSlider
                     Layout.fillWidth: true
                     from: 0
-                    to: Math.max(1, root.videoDuration)
-                    value: pressed ? value : root.videoPosition
-                    onMoved: {
-                        if (root.videoSeekable) root.videoPlayer.position = value;
-                    }
+                    to: Math.max(1, viewer.video.duration)
+                    value: pressed ? value : viewer.video.position
+                    onMoved: viewer.video.seek(value)
                     background: Rectangle {
                         id: seekTrack
                         x: seekSlider.leftPadding
@@ -593,12 +355,8 @@ Rectangle {
 
                 ZIconButton {
                     overlayStyle: true
-                    iconName: root.videoMuted ? "volume_off" : "volume"
-                    onClicked: {
-                        if (root.videoPlayer) {
-                            root.videoPlayer.muted = !root.videoPlayer.muted;
-                        }
-                    }
+                    iconName: viewer.video.muted ? "volume_off" : "volume"
+                    onClicked: viewer.video.toggleMuted()
                 }
             }
         }
@@ -624,8 +382,7 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.minimumWidth: Theme.dp60
                 ZText {
-                    text: root.screenshotMode ? I18n.t("Xem trước ảnh chụp", "Screenshot preview")
-                                              : (ImageViewerState.currentIsMine ? I18n.t("Bạn", "You") : ImageViewerState.currentSenderName)
+                    text: viewer.title
                     color: "#FFFFFF"
                     font.pixelSize: Theme.fontBodyLarge
                     font.weight: Font.DemiBold
@@ -633,12 +390,7 @@ Rectangle {
                     Layout.fillWidth: true
                 }
                 ZText {
-                    text: root.screenshotMode
-                        ? (ZaloClient.screenshot.imageWidth > 0 && ZaloClient.screenshot.imageHeight > 0
-                           ? ZaloClient.screenshot.imageWidth + " × " + ZaloClient.screenshot.imageHeight
-                             + (ZaloClient.screenshot.aspectRatioLabel !== "" ? " · " + ZaloClient.screenshot.aspectRatioLabel : "")
-                           : "")
-                        : TextUtils.formatLocalTime(ImageViewerState.currentTs, "HH:mm dd/MM/yyyy")
+                    text: viewer.subtitle
                     color: "#AEB4BC"
                     font.pixelSize: Theme.fontSmall
                     elide: Text.ElideRight
@@ -682,7 +434,7 @@ Rectangle {
 
             Flickable {
                 objectName: "imageViewerToolsFlick"
-                visible: !root.multiSelect
+                visible: !viewer.multiSelect
                 Layout.fillWidth: true
                 Layout.preferredWidth: toolsStrip.implicitWidth
                 Layout.minimumWidth: 0
@@ -710,7 +462,7 @@ Rectangle {
                         iconName: "edit"
                         active: root.annotating
                         tooltip: root.annotating ? I18n.t("Ẩn thanh công cụ vẽ", "Hide drawing tools") : I18n.t("Vẽ & Ghi chú", "Annotate")
-                        onClicked: root.showDrawTools(!root.annotating)
+                        onClicked: viewer.showTools(!root.annotating)
                     }
                     ToolButtonIcon {
                         objectName: "screenshotCopyButton"
@@ -719,13 +471,13 @@ Rectangle {
                         tooltip: root.screenshotMode
                             ? I18n.t("Sao chép ảnh chụp (" + root.copyShortcut + ")", "Copy screenshot (" + root.copyShortcut + ")")
                             : (root.strokeCount > 0 ? I18n.t("Sao chép ảnh kèm ghi chú (" + root.copyShortcut + ")", "Copy picture with notes (" + root.copyShortcut + ")") : I18n.t("Sao chép ảnh (" + root.copyShortcut + ")", "Copy picture (" + root.copyShortcut + ")"))
-                        onClicked: root.copyCurrentImage()
+                        onClicked: viewer.copy()
                     }
                     ToolButtonIcon {
                         visible: !root.isVideo && !root.screenshotMode
                         iconName: "print"
                         tooltip: I18n.t("In ảnh (Ctrl+P)", "Print picture (Ctrl+P)")
-                        onClicked: root.printCurrentImage()
+                        onClicked: viewer.print()
                     }
                     ToolButtonIcon {
                         visible: !root.screenshotMode && ImageViewerState.composing
@@ -739,7 +491,7 @@ Rectangle {
                         active: true
                         text: I18n.t("Thêm vào tin nhắn", "Add to message")
                         tip: I18n.t("Gửi bản vẽ kèm tin nhắn đang soạn", "Attach this drawing to the message you are writing")
-                        onClicked: root.finishComposing()
+                        onClicked: viewer.compose()
                     }
                     ToolButtonIcon {
                         visible: root.count > 1
@@ -778,7 +530,7 @@ Rectangle {
             }
             Loader {
                 id: multiLoader
-                active: root.multiSelect
+                active: viewer.multiSelect
                 visible: active
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
@@ -818,7 +570,7 @@ Rectangle {
                             objectName: "downloadSelectedAction"
                             text: I18n.t("Tải xuống (" + ImageViewerState.selectedCount + ")", "Download (" + ImageViewerState.selectedCount + ")")
                             tip: I18n.t("Tải các mục đã chọn về máy", "Download the selected items")
-                            onClicked: root.downloadSelected()
+                            onClicked: viewer.downloadSelected()
                         }
                         ToolButtonLabel {
                             objectName: "clearSelectionAction"
@@ -840,7 +592,7 @@ Rectangle {
                 objectName: "screenshotPreviewCloseButton"
                 iconName: "close"
                 tooltip: I18n.t("Đóng (Esc)", "Close (Esc)")
-                onClicked: root.closeViewer()
+                onClicked: viewer.close()
             }
         }
     }
@@ -853,40 +605,16 @@ Rectangle {
         anchors.horizontalCenter: root.horizontalCenter
         width: Math.min(root.width - Theme.dp48, root.count * Theme.dp64)
         onThumbClicked: function(index: int, modifiers: int): void {
-            root.thumbClicked(index, modifiers);
+            viewer.pickThumb(index, modifiers);
         }
     }
 
     ZFilePicker {
         id: saveDialog
-        title: root.screenshotMode ? I18n.t("Lưu ảnh chụp màn hình", "Save screenshot")
-                                   : (root.isVideo ? I18n.t("Lưu video", "Save video") : I18n.t("Lưu ảnh", "Save picture"))
+        title: viewer.saveTitle
         fileMode: ZFilePicker.SaveFile
-        nameFilters: root.screenshotMode
-            ? [I18n.t("Ảnh PNG (*.png)", "PNG image (*.png)"),
-               I18n.t("Ảnh JPEG (*.jpg *.jpeg)", "JPEG image (*.jpg *.jpeg)"),
-               I18n.t("Tất cả tệp (*)", "All files (*)")]
-            : (root.isVideo
-               ? [I18n.t("Video (*.mp4 *.mov *.webm *.mkv *.m4v *.avi)", "Videos (*.mp4 *.mov *.webm *.mkv *.m4v *.avi)"),
-                  I18n.t("Tất cả tệp (*)", "All files (*)")]
-               : [I18n.t("Hình ảnh (*.jpg *.jpeg *.png *.webp *.gif)", "Images (*.jpg *.jpeg *.png *.webp *.gif)"),
-                  I18n.t("Tất cả tệp (*)", "All files (*)")])
-        onAccepted: {
-            if (root.screenshotMode) {
-                ZaloClient.screenshot.saveToUrl(saveDialog.selectedFile);
-                return;
-            }
-            const destUrl = TextUtils.urlText(saveDialog.selectedFile);
-            if (root.strokeCount > 0 && !root.isVideo) {
-                root.pendingSaveDest = destUrl;
-                const tempPath = ZaloClient.mediaSaver.annotatedImagePath();
-                annotationCanvas.exportAnnotatedImage("save", root.currentUrl, tempPath, root.pendingSaveDest, root.angle);
-            } else if (!root.isVideo) {
-                ZaloClient.mediaSaver.savePhoto(root.currentUrl, destUrl);
-            } else {
-                ZaloClient.mediaSaver.saveMedia(root.currentUrl, destUrl);
-            }
-        }
+        nameFilters: viewer.saveFilters
+        onAccepted: viewer.saveTo(saveDialog.selectedFile)
     }
 
     Loader {
@@ -907,20 +635,15 @@ Rectangle {
             styledFrame: ZaloClient.screenshot.styledFrame
             canUndo: ZaloClient.screenshot.canUndo
             canReset: ZaloClient.screenshot.canReset
-            onToolSelected: function(tool: string): void {
-                annotationCanvas.tool = root.screenshotMode && annotationCanvas.tool === tool ? "none" : tool;
-            }
+            onToolSelected: function(tool: string): void { viewer.pickTool(tool); }
             onColorSelected: function(hex: string): void {
                 annotationCanvas.strokeColor = hex;
             }
             onUndoRequested: annotationCanvas.undo()
             onClearRequested: annotationCanvas.clearStrokes()
             onStyledFrameToggled: ZaloClient.screenshot.styledFrame = !ZaloClient.screenshot.styledFrame
-            onResetRequested: {
-                annotationCanvas.tool = "none";
-                ZaloClient.screenshot.resetEdits();
-            }
-            onDoneRequested: root.showDrawTools(false)
+            onResetRequested: viewer.resetEdits()
+            onDoneRequested: viewer.showTools(false)
         }
     }
 
