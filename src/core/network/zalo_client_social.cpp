@@ -686,6 +686,7 @@ void ZaloClient::handleDeliveredReceipt(const QString& threadId, const QString& 
 }
 
 void ZaloClient::handleSeen(const QString& threadId, const QString& msgId, const QString& userId, bool isGroup) {
+    if (userId == m_myUid && (!isGroup || threadId.isEmpty() || msgId.isEmpty())) return;
     if (m_offlineStore && !m_seenBatchOpen) {
         m_seenBatchOpen = m_offlineStore->beginBatch();
         if (m_seenBatchOpen) {
@@ -696,8 +697,7 @@ void ZaloClient::handleSeen(const QString& threadId, const QString& msgId, const
         }
     }
     if (userId == m_myUid) {
-        if (isGroup && !threadId.isEmpty() && !msgId.isEmpty())
-            applyReadPoints({QJsonObject{{"idTo", threadId}, {"lastMsgId", msgId}, {"isGroup", 1}}});
+        applyReadPoints({QJsonObject{{"idTo", threadId}, {"lastMsgId", msgId}, {"isGroup", 1}}});
         return;
     }
     if (isGroup && !userId.isEmpty()) {

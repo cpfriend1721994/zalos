@@ -247,12 +247,10 @@ void MediaRunView::setSource(const QVariant& value) {
     if (entries.isEmpty() && m_tiles.size() == 0) return;
     m_tiles.resize(this, entries.size());
     for (qsizetype i = 0; i < entries.size(); ++i) m_tiles[i]->setSource(entries.at(i));
-    ++m_revision;
     emit changed();
 }
 
-MediaRunLayout MediaRunView::flatLayoutRun(qreal availableWidth, qreal maxHeight, bool bubbleRight, int revision) const {
-    Q_UNUSED(revision);
+MediaRunLayout MediaRunView::flatLayoutRun(qreal availableWidth, qreal maxHeight, bool bubbleRight) const {
     const ComputedRunLayout layout = computeRunLayout(m_tiles.active, availableWidth, maxHeight);
     MediaRunLayout out;
     out.width = layout.width;
@@ -313,17 +311,10 @@ void MediaRunLayoutBox::setBubbleRight(bool value) {
     recompute();
 }
 
-void MediaRunLayoutBox::setRevision(int value) {
-    if (m_revision == value) return;
-    m_revision = value;
-    emit changed();
-    recompute();
-}
-
 void MediaRunLayoutBox::recompute() {
     MediaRunLayout next;
     if (m_run && m_availableWidth > 0.0 && m_maxHeight > 0.0) {
-        next = m_run->flatLayoutRun(m_availableWidth, m_maxHeight, m_bubbleRight, m_revision);
+        next = m_run->flatLayoutRun(m_availableWidth, m_maxHeight, m_bubbleRight);
     }
     m_cells.setRows(std::move(next.cells));
     if (m_width == next.width && m_height == next.height) return;

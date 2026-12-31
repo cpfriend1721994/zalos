@@ -85,7 +85,10 @@ protected:
     void activate() override { trigger(); }
     void measure() override;
     Access access() const override;
+    void stateChanged() override { updateOverlay(hoverProgress() > 0.0); }
+    void frame() override { updateOverlay(hoverProgress() > 0.0); }
     void paintBack(QSGNode* parent, qreal dpr) const override;
+    void patchBack(QSGNode* back) const override;
     void paintFront(QSGNode* parent, qreal dpr) const override;
     void itemChange(ItemChange change, const ItemChangeData& value) override;
 

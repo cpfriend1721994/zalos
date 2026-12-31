@@ -16,7 +16,7 @@ Rectangle {
     readonly property bool screenshotMode: viewer.screenshotMode
     readonly property string currentUrl: ImageViewerState.currentUrl
     readonly property bool fullResDecode: ImageViewerState.fullResDecode
-    readonly property int decodeSide: Math.max(512, Math.ceil(Math.max(stage.width, stage.height) * Screen.devicePixelRatio))
+    readonly property int decodeSide: Math.max(512, Math.ceil(Math.max(stage.width, stage.height) * Screen.devicePixelRatio / 256) * 256)
     readonly property int strokeCount: annotationCanvas.strokeCount
     readonly property alias currentDrawTool: annotationCanvas.tool
     readonly property bool canSendOrDraft: ZaloClient.isLoggedIn
@@ -254,7 +254,7 @@ Rectangle {
         ZBusyIndicator {
             anchors.centerIn: parent
             visible: (!root.isVideo && photo.status === Image.Loading) || (root.isVideo && viewer.video.loading)
-            running: visible && (Window.window ? (Window.window.visible && Window.window.visibility !== Window.Minimized) : true)
+            running: visible && UiWindow.showing
         }
         Rectangle {
             objectName: "viewerPreviewNotice"

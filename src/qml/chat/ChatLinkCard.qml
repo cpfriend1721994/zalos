@@ -29,7 +29,6 @@ ColumnLayout {
         Layout.preferredHeight: visible ? 150 : 0
         radius: Theme.dp6
         color: Theme.mediaPlaceholder
-        clip: true
         Loader {
             anchors.centerIn: parent
             active: linkPreviewImg.status === Image.Loading && linkPreviewBox.visible
@@ -42,7 +41,6 @@ ColumnLayout {
             asynchronous: true
             fillMode: Image.PreserveAspectCrop
             sourceSize.width: 320
-            clip: true
         }
     }
     ZRichText {

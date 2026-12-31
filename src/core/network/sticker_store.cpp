@@ -36,12 +36,17 @@ QByteArray packInfo(const QJsonObject& info) {
 }
 
 bool writeStickerInfo(const QString& path, const QHash<QString, QByteArray>& info) {
-    QJsonObject o;
-    for (auto it = info.cbegin(); it != info.cend(); ++it) o.insert(it.key(), QJsonDocument::fromJson(it.value()).object());
+    QByteArray json("{");
+    for (auto it = info.cbegin(); it != info.cend(); ++it) {
+        const QByteArray key = QJsonDocument(QJsonArray{it.key()}).toJson(QJsonDocument::Compact);
+        if (json.size() > 1) json += ',';
+        json += key.sliced(1, key.size() - 2) + ':' + it.value();
+    }
+    json += '}';
     QDir().mkpath(QFileInfo(path).absolutePath());
     QSaveFile f(path);
     if (!f.open(QIODevice::WriteOnly)) return false;
-    f.write(QJsonDocument(o).toJson(QJsonDocument::Compact));
+    f.write(json);
     return f.commit();
 }
 

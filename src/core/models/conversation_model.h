@@ -155,7 +155,7 @@ public:
     static QString foldedNameOf(const ConversationItem& item);
     void updateLastMessage(const QString& convId, const QString& message, const QString& timeStr,
                            const QString& senderPrefix = QString(), bool updatePrefix = false);
-    void clearUnread(const QString& convId);
+    bool clearUnread(const QString& convId);
     void setUnreadCount(const QString& convId, int count);
     void removeConversation(const QString& convId);
     void beginBatch();

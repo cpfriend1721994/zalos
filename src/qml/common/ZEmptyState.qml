@@ -31,7 +31,7 @@ Loader {
         ZBusyIndicator {
             Layout.alignment: Qt.AlignHCenter
             visible: root.busy
-            running: visible && (root.Window.window ? (root.Window.window.visible && root.Window.window.visibility !== Window.Minimized) : true)
+            running: visible && UiWindow.showing
         }
 
         ZText {

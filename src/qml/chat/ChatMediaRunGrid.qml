@@ -16,14 +16,12 @@ Item {
 
     readonly property real maxW: Math.max(150, Math.min(runItem.maxBubble, runItem.listWidth - 140))
     readonly property real maxH: Theme.dp(560)
-    readonly property int runRevision: runItem.run.revision
     MediaRunLayoutBox {
         id: layoutBox
         run: runItem.run
         availableWidth: runItem.maxW
         maxHeight: runItem.maxH
         bubbleRight: runItem.bubbleRight
-        revision: runItem.runRevision
     }
     implicitWidth: layoutBox.width
     implicitHeight: layoutBox.height

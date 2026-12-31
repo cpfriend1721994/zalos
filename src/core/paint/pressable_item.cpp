@@ -92,6 +92,11 @@ void PressableItem::repaintBack() {
     update();
 }
 
+void PressableItem::updateOverlay(bool shown) {
+    if (shown != m_overlayBuilt) repaintBack();
+    else update();
+}
+
 void PressableItem::repaint() {
     m_frontDirty = true;
     repaintBack();

@@ -926,9 +926,9 @@ void ConversationModel::updateLastMessage(const QString& convId, const QString& 
     applyFilterFor(convId, roles);
 }
 
-void ConversationModel::clearUnread(const QString& convId) {
+bool ConversationModel::clearUnread(const QString& convId) {
     const int i = indexOf(convId);
-    if (i < 0 || (m_allItems[i].unreadCount == 0 && !m_allItems[i].hasUnreadMention)) return;
+    if (i < 0 || (m_allItems[i].unreadCount == 0 && !m_allItems[i].hasUnreadMention)) return false;
     QVector<int> roles;
     if (m_allItems[i].unreadCount != 0) {
         m_allItems[i].unreadCount = 0;
@@ -940,6 +940,7 @@ void ConversationModel::clearUnread(const QString& convId) {
     }
     applyFilterFor(convId, roles);
     emitUnreadChanged();
+    return true;
 }
 
 void ConversationModel::setUnreadCount(const QString& convId, int count) {

@@ -350,7 +350,6 @@ Item {
                             height: Theme.dp52
                             radius: Theme.dp6
                             color: ThemeManager.mediaPlaceholderColor
-                            clip: true
                             ZRoundedImage {
                                 visible: prodRow.modelData.image !== ""
                                 anchors.fill: parent

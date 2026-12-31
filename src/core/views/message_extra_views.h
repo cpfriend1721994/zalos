@@ -130,23 +130,19 @@ class MediaRunView : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariant source READ source WRITE setSource NOTIFY changed FINAL)
     Q_PROPERTY(int count READ count NOTIFY changed FINAL)
-    Q_PROPERTY(int revision READ revision NOTIFY changed FINAL)
 
 public:
     explicit MediaRunView(QObject* parent = nullptr);
     QVariant source() const { return m_source; }
     void setSource(const QVariant& value);
     int count() const { return static_cast<int>(m_tiles.size()); }
-    int revision() const { return m_revision; }
-    Zalos::Core::Views::MediaRunLayout flatLayoutRun(qreal availableWidth, qreal maxHeight,
-                                                     bool bubbleRight = false, int revision = 0) const;
+    Zalos::Core::Views::MediaRunLayout flatLayoutRun(qreal availableWidth, qreal maxHeight, bool bubbleRight = false) const;
 
 signals:
     void changed();
 
 private:
     QVariant m_source;
-    int m_revision{0};
     PooledList<MediaTileView> m_tiles;
 };
 
@@ -156,7 +152,6 @@ class MediaRunLayoutBox : public QObject {
     Q_PROPERTY(qreal availableWidth READ availableWidth WRITE setAvailableWidth NOTIFY changed FINAL)
     Q_PROPERTY(qreal maxHeight READ maxHeight WRITE setMaxHeight NOTIFY changed FINAL)
     Q_PROPERTY(bool bubbleRight READ bubbleRight WRITE setBubbleRight NOTIFY changed FINAL)
-    Q_PROPERTY(int revision READ revision WRITE setRevision NOTIFY changed FINAL)
     Q_PROPERTY(qreal width READ width NOTIFY layoutChanged FINAL)
     Q_PROPERTY(qreal height READ height NOTIFY layoutChanged FINAL)
     Q_PROPERTY(Zalos::Core::Views::MediaRunCellModel* cells READ cells CONSTANT FINAL)
@@ -171,8 +166,6 @@ public:
     void setMaxHeight(qreal value);
     bool bubbleRight() const { return m_bubbleRight; }
     void setBubbleRight(bool value);
-    int revision() const { return m_revision; }
-    void setRevision(int value);
     qreal width() const { return m_width; }
     qreal height() const { return m_height; }
     MediaRunCellModel* cells() { return &m_cells; }
@@ -188,7 +181,6 @@ private:
     qreal m_availableWidth{0.0};
     qreal m_maxHeight{0.0};
     bool m_bubbleRight{false};
-    int m_revision{0};
     qreal m_width{0.0};
     qreal m_height{0.0};
     MediaRunCellModel m_cells;

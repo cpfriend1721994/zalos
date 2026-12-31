@@ -106,6 +106,8 @@ std::optional<SharedItem> sharedItemFrom(const Models::MessageItem& m, SharedKin
     return item;
 }
 
+constexpr std::chrono::seconds kServerListFresh{60};
+
 void sortNewestFirst(QVector<SharedItem>& items) {
     std::stable_sort(items.begin(), items.end(), [](const SharedItem& a, const SharedItem& b) { return a.ts > b.ts; });
 }
@@ -121,11 +123,15 @@ void SharedMedia::reset() {
 
 void SharedMedia::fetch(const QString& convId) {
     ZaloSession* active = session();
-    if (!active || convId.isEmpty()) return;
+    if (!active || convId.isEmpty() || !m_freshUntil.value(convId).hasExpired()) return;
+    m_freshUntil.insert(convId, QDeadlineTimer(kServerListFresh));
     const bool isSendToMe = (convId == m_hooks.cloudId());
     active->fetchMediaStorePreview(convId, isSendToMe, 50,
         whileCurrent([this, convId](bool ok, const QJsonValue& data, const QString&, int) {
-            if (!ok) return;
+            if (!ok) {
+                m_freshUntil.remove(convId);
+                return;
+            }
             QJsonArray arr;
             if (data.isArray()) arr = data.toArray();
             else if (data.isObject()) {

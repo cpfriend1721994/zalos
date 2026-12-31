@@ -45,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Lighter Chats:** messages, the file, voice, call and contact cards, reactions, and the reply, typing and unread bars are now drawn directly instead of being put together from many small parts, so an open chat needs a little less memory.
 - **Lighter Menus and Settings:** right-click menus, "…" menus, the settings pages and the business tools now build only the rows they show. Chips, tabs and small buttons are drawn directly, like the messages. Drop-down lists, emoji, pinned messages, mutual groups and poll voters now reuse their rows while you scroll.
 - **Less Memory for Message Text and Pictures:** message backgrounds share their rounded corners, messages with links or mentions are laid out in a simpler way, and profile pictures no longer keep a second copy after they are painted.
+- **Less Waiting When You Open a Chat:** opening a chat no longer has to wait for other work on the saved messages when there is nothing new to save, and photos and files in the chat info are not asked for again within a minute.
 - **Smaller App:** the AppImage is about 4% smaller than 1.8.2, and Zalos takes about 6 MB less memory right after it opens.
 
 ### Fixed

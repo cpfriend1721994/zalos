@@ -142,11 +142,11 @@ void PersonRowItem::stateChanged() {
     const bool lit = !m_selectedFill && (m_highlighted || (hovered() && m_interactive));
     run(m_tint, lit ? 1.0 : 0.0, m_reusing ? 0 : m_fadeDuration);
     if (!hovered()) setAvatarHovered(false);
-    update();
+    updateOverlay(m_tint.value() > 0.0);
 }
 
 void PersonRowItem::frame() {
-    update();
+    updateOverlay(m_tint.value() > 0.0);
 }
 
 void PersonRowItem::hoverMoveEvent(QHoverEvent* event) {
@@ -185,10 +185,14 @@ void PersonRowItem::paintBack(QSGNode* parent, qreal dpr) const {
             ScenePaint::addBox(idle, window(), boundingRect(), {.fill = m_fillColor, .radius = m_radius}, dpr);
             parent->appendChildNode(idle);
         }
-        auto* fade = new QSGOpacityNode;
-        fade->setOpacity(m_tint.value());
-        ScenePaint::addBox(fade, window(), boundingRect(), {.fill = theme->hoverColor(), .radius = m_radius}, dpr);
-        parent->appendChildNode(fade);
+        const bool lit = m_tint.value() > 0.0;
+        noteOverlay(lit);
+        if (lit) {
+            auto* fade = new QSGOpacityNode;
+            fade->setOpacity(m_tint.value());
+            ScenePaint::addBox(fade, window(), boundingRect(), {.fill = theme->hoverColor(), .radius = m_radius}, dpr);
+            parent->appendChildNode(fade);
+        }
     }
     if (m_checkable && m_radio) {
         const qreal slot = ScenePaint::dp(kCheckSlot);

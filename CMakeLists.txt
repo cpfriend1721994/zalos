@@ -1429,6 +1429,8 @@ if(BUILD_TESTING)
     add_test(NAME test_system_platform COMMAND test_system --suite=platform)
     add_test(NAME test_system_scaled_slices COMMAND test_system --suite=platform testSlicedBoxLeavesNoPopupGhost)
     set_tests_properties(test_system_scaled_slices PROPERTIES ENVIRONMENT "QT_SCALE_FACTOR=1.25")
+    add_test(NAME test_system_scaled_hover COMMAND test_system --suite=ui testFadedLayersStayInsideTheirItem)
+    set_tests_properties(test_system_scaled_hover PROPERTIES ENVIRONMENT "QT_SCALE_FACTOR=1.5")
     add_test(NAME test_system_partial_repaint COMMAND test_system --suite=chat --shard=0/3 testPartialRepaintMatchesFullRepaint)
     set_tests_properties(test_system_partial_repaint PROPERTIES
         ENVIRONMENT "QT_SCALE_FACTOR=1.25;QSG_SOFTWARE_RENDERER_FORCE_PARTIAL_UPDATES=1")

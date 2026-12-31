@@ -386,6 +386,7 @@ void MessageModel::trimThreadWindow(const QString& convId, int maxItems) {
         }
     }
     it->erase(it->begin(), it->begin() + drop);
+    if (it->capacity() > 2 * qsizetype(maxItems)) it->squeeze();
 }
 
 void MessageModel::clearAll() {

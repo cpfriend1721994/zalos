@@ -62,7 +62,11 @@ ConversationRowItem::ConversationRowItem(QQuickItem* parent) : DrawnItem(parent)
 void ConversationRowItem::setNow(double now) {
     if (m_now == now) return;
     m_now = now;
-    if (m_initialNow - m_data.lastTs < kRelativeSpanMs) refresh();
+    if (ready() && m_initialNow - m_data.lastTs < kRelativeSpanMs) {
+        const QString shown = m_timeText;
+        describe();
+        if (m_timeText != shown) repaint();
+    }
     emit nowChanged();
 }
 

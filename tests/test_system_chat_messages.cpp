@@ -2663,16 +2663,22 @@ Window {
         shared->fetch(peer);
         QTRY_COMPARE(updated.count(), 1);
         QCOMPARE(shared->items(peer, SharedKind::File).size(), 1);
+        shared->fetch(peer);
+        QTest::qWait(100);
+        QCOMPARE(api.count(QStringLiteral("mediastore/preview")), 1);
+        shared->forget(peer);
+        shared->fetch(peer);
+        QTRY_COMPARE(updated.count(), 2);
 
         hold = true;
-        shared->fetch(peer);
+        shared->fetch(QStringLiteral("u-sm-other"));
         QTRY_COMPARE(api.held(), 1);
         client.logout();
         QVERIFY(shared->items(peer, SharedKind::File).isEmpty());
         api.answerHeld(listed);
         QTest::qWait(200);
-        QCOMPARE(updated.count(), 1);
-        QVERIFY(shared->items(peer, SharedKind::File).isEmpty());
+        QCOMPARE(updated.count(), 2);
+        QVERIFY(shared->items(QStringLiteral("u-sm-other"), SharedKind::File).isEmpty());
     }
 
     void testPeopleSearchKeepsCollatedTopHits() {

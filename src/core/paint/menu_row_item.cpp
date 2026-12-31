@@ -152,15 +152,23 @@ void MenuRowItem::itemChange(ItemChange change, const ItemChangeData& value) {
 
 void MenuRowItem::paintBack(QSGNode* parent, qreal dpr) const {
     const auto* theme = ThemeManager::s_instance;
+    const qreal progress = hoverProgress();
+    noteOverlay(progress > 0.0);
     if (m_entry.kind == MenuEntry::Kind::Divider) {
         ScenePaint::addBox(parent, window(), QRectF(0, ScenePaint::dp(kDividerMargin), width(), 1),
                            {.fill = theme->popupBorderColor()}, dpr);
         return;
     }
-    const qreal progress = hoverProgress();
     if (progress <= 0.0 || !isAction()) return;
-    ScenePaint::addBox(parent, window(), boundingRect(),
-                       {.fill = ScenePaint::blend(theme->hoverClearColor(), theme->hoverColor(), progress), .radius = qreal(ScenePaint::dp(6))}, dpr);
+    auto* fade = new QSGOpacityNode;
+    fade->setOpacity(progress);
+    ScenePaint::addBox(fade, window(), boundingRect(), {.fill = theme->hoverColor(), .radius = qreal(ScenePaint::dp(6))}, dpr);
+    parent->appendChildNode(fade);
+}
+
+void MenuRowItem::patchBack(QSGNode* back) const {
+    QSGNode* fade = back->firstChild();
+    if (fade && fade->type() == QSGNode::OpacityNodeType) static_cast<QSGOpacityNode*>(fade)->setOpacity(hoverProgress());
 }
 
 void MenuRowItem::paintFront(QSGNode* parent, qreal dpr) const {

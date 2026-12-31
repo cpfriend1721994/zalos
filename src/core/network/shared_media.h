@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QDeadlineTimer>
 #include <QHash>
 #include <QVariantMap>
 #include <QVector>
@@ -33,8 +34,14 @@ public:
 
     void fetch(const QString& convId);
     QVector<Models::SharedItem> items(const QString& convId, Models::SharedKind kind, int limit = 60) const;
-    void forget(const QString& convId) { m_serverItems.remove(convId); }
-    void clear() { m_serverItems.clear(); }
+    void forget(const QString& convId) {
+        m_serverItems.remove(convId);
+        m_freshUntil.remove(convId);
+    }
+    void clear() {
+        m_serverItems.clear();
+        m_freshUntil.clear();
+    }
 
     QVector<Models::SharedItem> cloudItems(const QString& kind = QStringLiteral("all")) const;
     Q_INVOKABLE QVariantMap cloudSummary() const;
@@ -49,6 +56,7 @@ private:
 
     Hooks m_hooks;
     QHash<QString, QVector<Models::SharedItem>> m_serverItems;
+    QHash<QString, QDeadlineTimer> m_freshUntil;
 };
 
 }

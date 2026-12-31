@@ -51,6 +51,8 @@ protected:
     void setHoverFade(int duration) { m_hoverFade = duration; }
     void setFocusOnPress(bool focus) { m_focusOnPress = focus; }
     qreal hoverProgress() const { return m_hover.value(); }
+    void updateOverlay(bool shown);
+    void noteOverlay(bool built) const { m_overlayBuilt = built; }
 
     void hoverEnterEvent(QHoverEvent* event) override;
     void hoverLeaveEvent(QHoverEvent* event) override;
@@ -73,6 +75,7 @@ private:
     int m_hoverFade{0};
     Qt::CursorShape m_disabledCursor{Qt::ArrowCursor};
     bool m_hovered{false};
+    mutable bool m_overlayBuilt{false};
     bool m_pressed{false};
     bool m_inert{false};
     bool m_focusOnPress{false};

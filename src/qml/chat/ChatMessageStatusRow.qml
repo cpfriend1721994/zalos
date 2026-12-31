@@ -73,7 +73,6 @@ MessageFooterItem {
                                 color: ThemeManager.chatBubbleMine
                                 border.color: ThemeManager.surfaceColor
                                 border.width: 1
-                                clip: true
                                 Image {
                                     anchors.fill: parent
                                     source: seenAvatarItem.avatarUrl !== ""

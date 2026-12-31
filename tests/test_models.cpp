@@ -1045,8 +1045,9 @@ private slots:
         QVERIFY(!convs.allUnreadMuted());
         convs.setMuted("b", true);
         QVERIFY(convs.allUnreadMuted());
-        convs.clearUnread("a");
-        convs.clearUnread("b");
+        QVERIFY(convs.clearUnread("a"));
+        QVERIFY(!convs.clearUnread("a"));
+        QVERIFY(convs.clearUnread("b"));
         QVERIFY(!convs.allUnreadMuted());
     }
 

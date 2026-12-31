@@ -67,7 +67,7 @@ QFont TileItem::detailFont() const {
 }
 
 void TileItem::stateChanged() {
-    if (m_iconName.isEmpty() && m_text.isEmpty()) repaintBack();
+    if (!m_hoverTextColor.isValid() || (m_iconName.isEmpty() && m_text.isEmpty())) repaintBack();
     else repaint();
 }
 

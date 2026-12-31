@@ -49,6 +49,8 @@ ZPopup {
             clip: true
             highlighted: gifSugCell.index === gifSuggestPopup.index
             onClicked: gifSuggestPopup.chosen(gifSugCell.index)
+            readonly property bool inView: gifSugCell.y + gifSugCell.height > gifSuggestGrid.contentY
+                                           && gifSugCell.y < gifSuggestGrid.contentY + gifSuggestGrid.height
             AnimatedImage {
                 anchors.fill: gifSugCell
                 anchors.margins: Theme.dp4
@@ -56,7 +58,7 @@ ZPopup {
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 cache: false
-                playing: gifSuggestPopup.visible && UiWindow.showing
+                playing: gifSugCell.inView && gifSuggestPopup.visible && UiWindow.showing
             }
         }
     }

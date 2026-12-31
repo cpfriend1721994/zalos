@@ -495,9 +495,12 @@ void ZaloClient::mergeCacheRows(const QString& convId, QVector<Models::MessageIt
     rows = m_removal->withoutDeleting(std::move(rows));
     if (rows.isEmpty()) return;
     const bool isGroup = isGroupThread(convId);
-    if (m_offlineStore) m_offlineStore->beginBatch();
-    const auto backfillBatch = qScopeGuard([this]() {
-        if (m_offlineStore) m_offlineStore->endBatch();
+    const bool mayWrite = m_offlineStore && std::ranges::any_of(rows, [](const Models::MessageItem& row) {
+        return row.type() == Models::MessageType::Bankcard || row.type() == Models::MessageType::Sticker;
+    });
+    const bool batch = mayWrite && m_offlineStore->beginBatch();
+    const auto closeBatch = qScopeGuard([this, batch]() {
+        if (batch && m_offlineStore) m_offlineStore->endBatch();
     });
     for (Models::MessageItem& row : rows) {
         const QJsonObject raw = raws.value(row.id);
@@ -524,10 +527,6 @@ void ZaloClient::mergeCacheRows(const QString& convId, QVector<Models::MessageIt
         if (row.type() == Models::MessageType::Bankcard) m_bankCards->restoreHolder(convId, &row, raws.value(row.id));
     }
     m_messageModel->mergeMessages(convId, rows);
-    if (m_offlineStore) m_offlineStore->beginBatch();
-    const auto reactionBatch = qScopeGuard([this]() {
-        if (m_offlineStore) m_offlineStore->endBatch();
-    });
     QStringList ids;
     ids.reserve(rows.size());
     for (const auto& item : rows) {

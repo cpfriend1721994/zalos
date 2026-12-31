@@ -237,6 +237,7 @@ Window {
     ZIconButton { objectName: "icon"; x: 340; y: 300; iconName: "check" }
     ZSwitch { objectName: "switch"; x: 400; y: 300; onToggled: function(on: bool): void { checked = on; } }
     ZAvatar { objectName: "avatar"; x: 220; y: 360; size: 48; name: "Fixture" }
+    ZMenuRow { objectName: "menu"; x: 220; y: 415; width: 240; label: "Fixture" }
 })", QUrl());
         QScopedPointer<QObject> root(component.create());
         QVERIFY2(root, qPrintable(component.errorString()));
@@ -248,7 +249,7 @@ Window {
         QVERIFY(avatar != nullptr);
         const auto strayPixels = [window] {
             const QImage shot = window->grabWindow().convertToFormat(QImage::Format_RGB32);
-            const qreal dpr = shot.devicePixelRatio();
+            const qreal dpr = window->effectiveDevicePixelRatio();
             int stray = 0;
             for (int y = 0; y < int(190 * dpr); ++y)
                 for (int x = 0; x < shot.width(); ++x)
@@ -256,11 +257,15 @@ Window {
             return stray;
         };
         QCOMPARE(strayPixels(), 0);
-        for (const char* name : {"row", "filled", "button", "icon", "switch"}) {
+        for (const char* name : {"row", "filled", "button", "icon", "menu", "switch"}) {
             auto* item = window->findChild<QQuickItem*>(QLatin1String(name));
             QVERIFY2(item != nullptr, name);
             const QRect area = item->mapRectToScene(item->boundingRect()).toRect();
-            const auto look = [&] { return window->grabWindow().copy(area); };
+            const auto look = [&] {
+                const QImage shot = window->grabWindow();
+                const qreal dpr = window->effectiveDevicePixelRatio();
+                return shot.copy(QRectF(area.topLeft() * dpr, QSizeF(area.size()) * dpr).toRect());
+            };
             QTest::mouseMove(window, QPoint(490, 450));
             QTest::qWait(200);
             const QImage before = look();
@@ -269,6 +274,9 @@ Window {
             QTest::qWait(300);
             QVERIFY2(look() != before, name);
             QVERIFY2(strayPixels() == 0, name);
+            if (QLatin1String(name) == QLatin1String("switch")) continue;
+            QTest::mouseMove(window, QPoint(490, 450));
+            QTRY_VERIFY2(look() == before, name);
         }
         avatar->setProperty("avatarUrl", QStringLiteral("https://example.com/fixture.png"));
         const QPoint middle = avatar->mapToScene(QPointF(24, 24)).toPoint();

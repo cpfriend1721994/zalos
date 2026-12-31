@@ -494,8 +494,9 @@ void ZaloClient::finishSelectConversation(const QString& id) {
         }
     }
     if (newestRead > 0) m_readState->advancePoint(id, QString::number(newestRead));
-    m_conversationModel->clearUnread(id);
-    if (m_offlineStore) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
+    const bool wasUnread = m_conversationModel->clearUnread(id);
+    const Models::ConversationItem opened = m_conversationModel->conversation(id);
+    if (m_offlineStore && (wasUnread || opened.lastTs <= 0)) m_offlineStore->saveConversation(opened);
     m_notifications->close(QStringLiteral("thread:") + id);
     if (m_readState->isMarkedUnread(id)) m_readState->toggleMark(id);
     m_presence->forgetLastOnline();
