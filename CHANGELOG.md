@@ -19,12 +19,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Settings Window Fits Its Content:** the settings window is now exactly as tall as its longest page, "Trò chuyện", and follows the interface scale, so no page needs scrolling unless the Zalos window is too small.
-- **Uses Less Memory:** Zalos now keeps fewer profile pictures ready in memory, limits the member lists it keeps by the number of people instead of the number of groups, stores sticker details in a smaller form, closes unused image connections after a minute, and gives back memory that is only needed while starting. Pictures you scroll far back to may take a moment longer to appear.
-- **Smaller App:** menus, settings, messages and the chat list are now built from fewer parts. The AppImage is about 3% smaller, and Zalos takes about 6 MB less memory right after it opens. Everything looks and works as before.
 - **Clearer Icons:** seven icons that were drawn badly now look right, such as "Xóa khỏi nhóm", "Thêm vào nhóm", muted chats and the color palette. "Gỡ quyền phó nhóm" has its own icon, so it no longer looks like "Xóa khỏi nhóm" in the same menu, and the OpenStreetMap icon is easier to recognize at small sizes.
 - **Calmer "Latest Messages" Button:** pointing at the round button that takes you back to the newest message now only makes it brighter; it no longer grows.
 - **Full Names in "Who Reacted":** the list of people who reacted to a message now gets wider to fit the longest name instead of cutting it short. Names, emojis and buttons in it are now the same size as the text in the chat.
 - **Typed Smileys Match Zalo PC:** `:)))`, `=)))`, `=))`, `;)`, `<3`, `:/`, `:-)`, `:-(`, `:-D`, `:-P` and `:-/` now stay as you typed them, because Zalo on the computer doesn't turn them into pictures. Zalo's own codes such as `:)`, `:))`, `:D`, `:v` and `/-heart`, and everything in the emoji picker, still show as pictures (#113).
+
+### Optimized
+
+- **Uses Less Memory:** Zalos now keeps fewer profile pictures ready in memory, limits the member lists it keeps by the number of people instead of the number of groups, stores sticker details in a smaller form, closes unused image connections after a minute, and gives back memory that is only needed while starting. Pictures you scroll far back to may take a moment longer to appear.
+- **Lighter Chats:** messages, the file, voice, call and contact cards, reactions, and the reply, typing and unread bars are now drawn directly instead of being put together from many small parts, so an open chat needs a little less memory.
+- **Lighter Menus and Settings:** right-click menus, "…" menus and the simple switches in the settings now build only the rows they show. Drop-down lists, emoji, pinned messages, mutual groups and poll voters now reuse their rows while you scroll.
+- **Less Memory for Message Text and Pictures:** message backgrounds share their rounded corners, messages with links or mentions are laid out in a simpler way, and profile pictures no longer keep a second copy after they are painted.
+- **Smaller App:** the AppImage is about 3% smaller than 1.8.2, and Zalos takes about 6 MB less memory right after it opens.
 
 ### Fixed
 
