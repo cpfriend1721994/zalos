@@ -76,6 +76,7 @@ CallStageItem {
         enabled: !root.minimized
         visible: !root.minimized
         hoverEnabled: true
+        onWheel: function(wheel: WheelEvent): void { wheel.accepted = true; }
     }
 
     Timer {

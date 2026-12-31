@@ -187,6 +187,7 @@ public:
     void refreshTimeAround(int row);
     void clearRichTextCache();
     static constexpr int kMaxRowMoves = 32;
+    static constexpr int kMaxInsertRuns = 32;
 
     int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
@@ -286,6 +287,7 @@ signals:
     void incomingAppended(int count);
     void outgoingAppended();
     void unreadMarkerChanged(int row);
+    void olderPrepended(int count);
 
 private:
     struct MergeBatch;
@@ -296,6 +298,8 @@ private:
     static void addRow(MergeBatch& batch, const MessageItem& incoming);
     void showMerged(MergeBatch& batch);
     void prependRows(QVector<MessageItem> sorted, int count);
+    void insertRowsAt(int at, QVector<MessageItem> added);
+    bool insertRuns(const QVector<MessageItem>& added);
     void appendRows(QVector<MessageItem> added);
     void resetRows(QVector<MessageItem> sorted);
     QVector<MessageItem>& threadFor(const QString& convId);

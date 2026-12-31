@@ -39,6 +39,7 @@ qreal ChatScrollPolicy::maxRevealY() const {
 }
 
 void ChatScrollPolicy::setStick(bool value) {
+    m_detachedByMove = false;
     if (value == m_stickToBottom) return;
     m_stickToBottom = value;
     emit stickToBottomChanged();
@@ -74,14 +75,17 @@ void ChatScrollPolicy::setContentY(qreal value) {
     if (value == m_contentY) return;
     const qreal previous = m_contentY;
     m_contentY = value;
+    const bool scrolledUp = value < previous - kScrollSlack;
+    if (scrolledUp) m_olderAsked = false;
     checkAtEnd();
-    if (m_autoScrolling || m_resetting || m_count == 0) return;
+    if (m_autoScrolling || m_resetting || m_count == 0 || m_viewHeight <= 0) return;
 
     const qreal distance = distanceToEnd();
     if (distance <= kEndSlack) m_endReached = true;
-    const bool scrolledUp = value < previous - kScrollSlack;
     if (scrolledUp && distance > kEndSlack && m_endReached) {
+        const bool wasStuck = m_stickToBottom || m_detachedByMove;
         setStick(false);
+        m_detachedByMove = wasStuck;
     } else if (distance <= kEndSlack || (value > previous + kScrollSlack && distance < kFollowNear)) {
         setStick(true);
     }
@@ -92,6 +96,7 @@ void ChatScrollPolicy::setContentHeight(qreal value) {
     if (value == m_contentHeight) return;
     m_contentHeight = value;
     checkAtEnd();
+    if (m_detachedByMove && distanceToEnd() <= kEndSlack) setStick(true);
     if (m_stickToBottom && !m_moving) emit followEndRequested(true);
     settleReveal();
 }
@@ -125,7 +130,7 @@ void ChatScrollPolicy::setFlicking(bool value) {
 void ChatScrollPolicy::setAtYBeginning(bool value) {
     if (value == m_atYBeginning) return;
     m_atYBeginning = value;
-    if (value) requestOlder();
+    if (value && !m_olderAsked) requestOlder();
 }
 
 bool ChatScrollPolicy::wantsOlder() const {
@@ -137,7 +142,9 @@ void ChatScrollPolicy::requestOlder() {
     m_olderQueued = true;
     QMetaObject::invokeMethod(this, [this]() {
         m_olderQueued = false;
-        if (wantsOlder()) emit loadOlderRequested();
+        if (!wantsOlder()) return;
+        m_olderAsked = true;
+        emit loadOlderRequested();
     }, Qt::QueuedConnection);
 }
 
@@ -149,7 +156,7 @@ void ChatScrollPolicy::beginAutoScroll() {
 void ChatScrollPolicy::endAutoScroll() {
     m_autoScrolling = false;
     setStick(true);
-    m_endReached = true;
+    m_endReached = m_viewHeight > 0;
 }
 
 bool ChatScrollPolicy::scrollIdle() const {
@@ -172,6 +179,7 @@ void ChatScrollPolicy::noteUserScroll(qreal y) {
 void ChatScrollPolicy::beginConversation(bool stick) {
     cancelReveal();
     m_endReached = false;
+    m_olderAsked = false;
     setNewBelow(0);
     setStick(stick);
 }
@@ -240,8 +248,8 @@ void ChatScrollPolicy::clearNewBelow() {
     setNewBelow(0);
 }
 
-void ChatScrollPolicy::beginReset() {
-    m_countBeforeReset = m_count;
+void ChatScrollPolicy::beginReset(const QString& topMsgId) {
+    m_resetAnchor = topMsgId;
     m_resetting = true;
 }
 
@@ -249,10 +257,13 @@ void ChatScrollPolicy::endReset() {
     m_resetting = false;
 }
 
-int ChatScrollPolicy::rowAfterReset() const {
-    const int added = m_count - m_countBeforeReset;
-    if (m_stickToBottom || m_countBeforeReset <= 0 || added <= 0) return -1;
-    return added;
+int ChatScrollPolicy::rowAfterReset(int anchorRow) const {
+    return m_stickToBottom ? -1 : anchorRow;
+}
+
+int ChatScrollPolicy::rowAfterPrepend(int added, qreal headerHeight) const {
+    const bool firstRowInView = m_contentY - m_originY <= headerHeight;
+    return !m_stickToBottom && !m_resetting && firstRowInView ? added : -1;
 }
 
 ChatRevealFlow::ChatRevealFlow(QObject* parent) : QObject(parent) {}

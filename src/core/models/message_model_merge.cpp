@@ -346,7 +346,7 @@ void MessageModel::showMerged(MergeBatch& batch) {
     const qsizetype extra = sorted.size() - m_items.size();
     if (!batch.baseMoved && sameIdsFrom(m_items, sorted, 0)) appendRows(sorted.mid(m_items.size()));
     else if (extra > 0 && sameIdsFrom(m_items, sorted, extra)) prependRows(std::move(sorted), int(extra));
-    else resetRows(std::move(sorted));
+    else if (batch.baseMoved || !insertRuns(batch.added)) resetRows(std::move(sorted));
 }
 
 void MessageModel::prependRows(QVector<MessageItem> sorted, int count) {
@@ -359,6 +359,51 @@ void MessageModel::prependRows(QVector<MessageItem> sorted, int count) {
     if (count >= m_items.size()) return;
     emit dataChanged(index(count), index(count), {FirstInGroupRole, DateSeparatorRole});
     refreshRunsAround(count);
+    emit olderPrepended(count);
+}
+
+void MessageModel::insertRowsAt(int at, QVector<MessageItem> added) {
+    const int count = int(added.size());
+    const int prevMine = m_lastMineRow;
+    beginInsertRows(QModelIndex(), at, at + count - 1);
+    resetRunStarts(at);
+    m_items.insert(at, count, MessageItem());
+    std::move(added.begin(), added.end(), m_items.begin() + at);
+    recomputeLastMineRow();
+    rebuildActiveIndex();
+    endInsertRows();
+    if (at > 0) emit dataChanged(index(at - 1), index(at - 1), {LastInGroupRole});
+    emit dataChanged(index(at + count), index(at + count), {FirstInGroupRole, DateSeparatorRole});
+    if (prevMine >= 0 && prevMine < at && m_lastMineRow >= at) {
+        emit dataChanged(index(prevMine), index(prevMine), {ShowStatusRole});
+    }
+    refreshRunsAround(at);
+    refreshRunsAround(at + count);
+    if (at == 0) emit olderPrepended(count);
+}
+
+bool MessageModel::insertRuns(const QVector<MessageItem>& added) {
+    struct Run {
+        int at;
+        qsizetype from;
+        qsizetype count;
+    };
+    QVector<Run> runs;
+    auto place = m_items.cbegin();
+    for (qsizetype i = 0; i < added.size(); ++i) {
+        place = std::upper_bound(place, m_items.cend(), added.at(i), Detail::earlier);
+        const int at = int(place - m_items.cbegin());
+        if (!runs.isEmpty() && runs.constLast().at == at) ++runs.last().count;
+        else runs.append({at, i, 1});
+        if (runs.size() > kMaxInsertRuns) return false;
+    }
+    rebuildActiveIndex();
+    for (auto run = runs.crbegin(); run != runs.crend(); ++run) {
+        QVector<MessageItem> rows = added.mid(run->from, run->count);
+        if (run->at == m_items.size()) appendRows(std::move(rows));
+        else insertRowsAt(run->at, std::move(rows));
+    }
+    return true;
 }
 
 void MessageModel::appendRows(QVector<MessageItem> added) {

@@ -78,9 +78,11 @@ public:
     Q_INVOKABLE int markerScrollRow(int row);
     Q_INVOKABLE void noteIncoming(int added);
     Q_INVOKABLE void clearNewBelow();
-    Q_INVOKABLE void beginReset();
+    Q_INVOKABLE void beginReset(const QString& topMsgId);
+    Q_INVOKABLE QString resetAnchor() const { return m_resetAnchor; }
     Q_INVOKABLE void endReset();
-    Q_INVOKABLE int rowAfterReset() const;
+    Q_INVOKABLE int rowAfterReset(int anchorRow) const;
+    Q_INVOKABLE int rowAfterPrepend(int added, qreal headerHeight) const;
 
 signals:
     void stickToBottomChanged();
@@ -119,13 +121,15 @@ private:
     bool m_flicking{false};
     bool m_atYBeginning{false};
     bool m_olderQueued{false};
+    bool m_olderAsked{false};
     bool m_loadingHistory{false};
     bool m_historyExhausted{false};
     bool m_stickToBottom{true};
     bool m_endReached{false};
+    bool m_detachedByMove{false};
     bool m_autoScrolling{false};
     bool m_resetting{false};
-    int m_countBeforeReset{0};
+    QString m_resetAnchor;
     int m_newBelow{0};
     int m_revealRow{-1};
     int m_revealSettles{0};

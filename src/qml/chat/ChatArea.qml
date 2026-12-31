@@ -66,6 +66,7 @@ Rectangle {
     DeferredRowScroll { id: markerScrollTimer }
     DeferredRowScroll { id: convScrollTimer }
     DeferredRowScroll { id: resetScrollTimer }
+    DeferredRowScroll { id: prependScrollTimer }
 
     function followEndIfSticky(): void {
         if (messageList.stickToBottom) messageList.scrollToEnd();
@@ -180,15 +181,19 @@ Rectangle {
         interval: 400
         onTriggered: if (scrollPolicy.settled()) root.saveScrollAnchor(ZaloClient.currentConversationId)
     }
+    function topMessageId(): string {
+        const idx = messageList.indexAt(20, messageList.contentY + messageList.topMargin + 4);
+        const item = idx >= 0 ? (messageList.itemAtIndex(idx) as ChatMessageRow) : null;
+        return item ? item.msgId : "";
+    }
     function saveScrollAnchor(convId: string): void {
         if (convId === "") return;
         if (messageList.stickToBottom || messageList.distanceToEnd < 48) {
             ZaloClient.setScrollAnchor(convId, "");
             return;
         }
-        const idx = messageList.indexAt(20, messageList.contentY + messageList.topMargin + 4);
-        const item = idx >= 0 ? (messageList.itemAtIndex(idx) as ChatMessageRow) : null;
-        if (item && item.msgId) ZaloClient.setScrollAnchor(convId, item.msgId);
+        const topId = root.topMessageId();
+        if (topId !== "") ZaloClient.setScrollAnchor(convId, topId);
     }
     Connections {
         target: messageList
@@ -729,14 +734,20 @@ Rectangle {
                     }
                     function onModelAboutToBeReset(): void {
                         root.saveScrollAnchor(root.draftConvId);
-                        scrollPolicy.beginReset();
+                        scrollPolicy.beginReset(root.topMessageId());
                     }
                     function onModelReset(): void {
+                        const row = scrollPolicy.rowAfterReset(ZaloClient.messageModel.rowOfMessage(scrollPolicy.resetAnchor()));
+                        resetScrollTimer.row = row;
+                        if (row >= 0) resetScrollTimer.restart();
+                        else stickyFollowTimer.restart();
                         resettingClearTimer.restart();
-                        const added = scrollPolicy.rowAfterReset();
-                        if (added < 0) return;
-                        resetScrollTimer.row = added;
-                        resetScrollTimer.restart();
+                    }
+                    function onOlderPrepended(count: int): void {
+                        const row = scrollPolicy.rowAfterPrepend(count, messageList.headerItem ? messageList.headerItem.height : 0);
+                        if (row < 0) return;
+                        prependScrollTimer.row = row;
+                        prependScrollTimer.restart();
                     }
                 }
 

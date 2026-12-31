@@ -25,6 +25,8 @@ class TestChatScrollPolicy : public QObject {
 private slots:
     void stickFollowsEndAndReleasesOnScrollUp();
     void loadOlderOnlyNearTopWhenDetached();
+    void loadingHeaderDoesNotAskForOlderAgain();
+    void layoutBeforeTheViewHasASizeKeepsTheEnd();
     void newBelowCountsOnlyWhileDetached();
     void revealTargetClampsToContentBounds();
     void scrolledYClampsToScrollRange();
@@ -154,6 +156,66 @@ void TestChatScrollPolicy::loadOlderOnlyNearTopWhenDetached()
     QCOMPARE(older.count(), 3);
 }
 
+void TestChatScrollPolicy::loadingHeaderDoesNotAskForOlderAgain()
+{
+    ChatScrollPolicy policy;
+    applyLayout(policy, 40);
+    QSignalSpy older(&policy, &ChatScrollPolicy::loadOlderRequested);
+    policy.setContentY(1405);
+    policy.setContentY(-16);
+    policy.setAtYBeginning(true);
+    QCoreApplication::processEvents();
+    QCOMPARE(older.count(), 1);
+
+    for (int page = 0; page < 5; ++page) {
+        policy.setLoadingHistory(true);
+        policy.setOriginY(-36);
+        policy.setAtYBeginning(false);
+        policy.setLoadingHistory(false);
+        policy.setOriginY(0);
+        policy.setAtYBeginning(true);
+        QCoreApplication::processEvents();
+    }
+    QCOMPARE(older.count(), 1);
+
+    policy.setContentY(300);
+    policy.setAtYBeginning(false);
+    QCoreApplication::processEvents();
+    QCOMPARE(older.count(), 1);
+    policy.setContentY(-16);
+    policy.setAtYBeginning(true);
+    QCoreApplication::processEvents();
+    QCOMPARE(older.count(), 2);
+}
+
+void TestChatScrollPolicy::layoutBeforeTheViewHasASizeKeepsTheEnd()
+{
+    ChatScrollPolicy policy;
+    policy.setTopMargin(16);
+    policy.setContentHeight(20000);
+    policy.setCount(200);
+    policy.beginAutoScroll();
+    policy.setContentY(20000);
+    policy.endAutoScroll();
+    policy.setContentY(-16);
+    QVERIFY(policy.stickToBottom());
+    QSignalSpy follow(&policy, &ChatScrollPolicy::followEndRequested);
+    policy.setViewHeight(600);
+    QCOMPARE(follow.count(), 1);
+    QVERIFY(policy.stickToBottom());
+
+    policy.setContentY(19400);
+    policy.setOriginY(-16119);
+    policy.setContentY(-519);
+    QVERIFY(!policy.stickToBottom());
+    policy.setContentHeight(16200);
+    QVERIFY(policy.stickToBottom());
+
+    policy.beginReveal(3);
+    policy.setContentHeight(16201);
+    QVERIFY(!policy.stickToBottom());
+}
+
 void TestChatScrollPolicy::newBelowCountsOnlyWhileDetached()
 {
     ChatScrollPolicy policy;
@@ -212,16 +274,24 @@ void TestChatScrollPolicy::markerAndResetRows()
     QCOMPARE(policy.markerScrollRow(7), 7);
     QVERIFY(!policy.stickToBottom());
 
-    policy.beginReset();
-    policy.setCount(15);
-    QCOMPARE(policy.rowAfterReset(), 5);
+    policy.beginReset(QStringLiteral("m-top"));
+    QCOMPARE(policy.resetAnchor(), QStringLiteral("m-top"));
+    QCOMPARE(policy.rowAfterReset(12), 12);
+    QCOMPARE(policy.rowAfterReset(-1), -1);
+    QCOMPARE(policy.rowAfterPrepend(5, 0), -1);
     policy.endReset();
 
+    policy.setContentY(-16);
+    QCOMPARE(policy.rowAfterPrepend(5, 0), 5);
+    policy.setContentY(20);
+    QCOMPARE(policy.rowAfterPrepend(5, 0), -1);
+    QCOMPARE(policy.rowAfterPrepend(5, 36), 5);
+
     policy.beginConversation(true);
-    policy.beginReset();
-    policy.setCount(20);
-    QCOMPARE(policy.rowAfterReset(), -1);
+    policy.beginReset(QStringLiteral("m-top"));
+    QCOMPARE(policy.rowAfterReset(12), -1);
     policy.endReset();
+    QCOMPARE(policy.rowAfterPrepend(5, 36), -1);
 }
 
 void TestChatScrollPolicy::revealSettlesOnlyWhileIdle()

@@ -1,5 +1,6 @@
 #include "test_system_support.h"
 #include "core/network/link_opener.h"
+#include "core/offline/offline_store.h"
 #include "core/platform/system_tray.h"
 #include "core/call/call_wire.h"
 #include "multimedia_support.h"
@@ -563,6 +564,119 @@ private slots:
         const QStringList want = QString::fromUtf8(expected.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
         for (qsizetype i = 0; i < qMin(want.size(), log.size()); ++i) QCOMPARE(log.at(i), want.at(i));
         QCOMPARE(log.size(), want.size());
+    }
+
+    void testChatStaysPutAfterAVideoCall() {
+        const QString owner = QStringLiteral("u-cs-owner");
+        const QString peer = QStringLiteral("u-cs-peer");
+        const qint64 t0 = QDateTime::currentMSecsSinceEpoch() - 3600000;
+        {
+            ZaloOfflineStore store;
+            store.clearCache();
+            store.bindOwner(owner);
+            store.beginBatch();
+            for (int i = 0; i < 1000; ++i) {
+                MessageItem m;
+                m.id = QString::number(500000 + i);
+                m.cliMsgId = m.id;
+                m.ts = t0 - qint64(1000 - i) * 60000;
+                m.timeStr = QStringLiteral("10:00");
+                m.messageType = QStringLiteral("text");
+                m.text = QStringLiteral("Fixture line ").repeated(1 + (i * 7) % 23);
+                m.isMine = i % 3 == 0;
+                m.senderId = m.isMine ? owner : peer;
+                store.saveMessage(peer, m);
+            }
+            store.endBatch();
+        }
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.openOfflineCacheForTesting(owner);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(owner);
+        client.setUserForTesting(peer, QStringLiteral("Call Friend"), QString());
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        TestSupport::waitForUiSettled(window, 600);
+        selectConversationSettled(client, peer, QStringLiteral("Call Friend"), QString());
+        QTest::qWait(400);
+        auto* list = window->findChild<QQuickItem*>(QStringLiteral("messageList"));
+        QVERIFY(list != nullptr);
+        const auto rows = [&]() { return client.messageModel()->rowCount(); };
+        const auto stuck = [&]() { return list->property("stickToBottom").toBool(); };
+        const auto topId = [&]() {
+            int row = -1;
+            QMetaObject::invokeMethod(list, "indexAt", Q_RETURN_ARG(int, row), Q_ARG(qreal, 20.0),
+                                      Q_ARG(qreal, list->property("contentY").toReal() + 30));
+            return client.messageModel()->messageIdAt(row);
+        };
+        const auto wheel = [&](int angle) {
+            const QPointF at = list->mapToScene(QPointF(list->width() / 2, list->height() / 2));
+            QWheelEvent e(at, window->mapToGlobal(at), QPoint(), QPoint(0, angle), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+            QCoreApplication::sendEvent(window, &e);
+        };
+        QVERIFY2(stuck(), qPrintable(QString::number(rows())));
+        QCOMPARE(rows(), 200);
+
+        auto* calls = client.calls();
+        const auto startCall = [&]() {
+            calls->injectUiLineForTesting(R"({"type":"state","phase":"connected","video":true,"name":"Call Friend","since":1000})");
+            QTRY_VERIFY(window->findChild<QQuickItem*>(QStringLiteral("callOverlayRoot")) != nullptr);
+            QTest::qWait(100);
+        };
+        int batch = 0;
+        const auto endCall = [&]() {
+            calls->injectUiLineForTesting(R"({"type":"state","phase":"ended","video":true,"name":"Call Friend"})");
+            emit calls->callFinished(peer, true, 42, true, false);
+            QTest::qWait(100);
+            QJsonArray old;
+            for (int i = 0; i < 20; ++i) {
+                const QString id = QString::number(700000 + batch * 100 + i);
+                old.append(QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", peer}, {"idTo", owner}, {"msgType", "webchat"},
+                                       {"content", "fixture old line"}, {"ts", QString::number(t0 - qint64(batch * 20 + i) * 60000 - 30000)}});
+            }
+            ++batch;
+            emit client.apiClient()->session()->messagesReceived(old, false, true);
+            QTest::qWait(700);
+        };
+
+        startCall();
+        for (int i = 0; i < 10; ++i) wheel(120);
+        QTest::qWait(300);
+        QVERIFY(stuck());
+        endCall();
+        QVERIFY(stuck());
+        QCOMPARE(rows(), 221);
+        QTRY_VERIFY(window->findChild<QQuickItem*>(QStringLiteral("callOverlayRoot")) == nullptr
+                    || !window->findChild<QQuickItem*>(QStringLiteral("callOverlayRoot"))->isVisible());
+
+        for (int i = 0; i < 20; ++i) wheel(120);
+        QTest::qWait(500);
+        QVERIFY(!stuck());
+        const QString seen = topId();
+        QVERIFY(!seen.isEmpty());
+        startCall();
+        endCall();
+        QCOMPARE(rows(), 242);
+        QCOMPARE(topId(), seen);
+
+        list->setProperty("contentY", list->property("originY").toReal() - 16);
+        const QString oldest = client.messageModel()->messageIdAt(0);
+        QTRY_COMPARE(rows(), 442);
+        QTest::qWait(700);
+        QCOMPARE(rows(), 442);
+        QVERIFY(client.messageModel()->rowOfMessage(topId()) >= client.messageModel()->rowOfMessage(oldest) - 1);
     }
 
     void testCallRowsLandInTheRightChat() {

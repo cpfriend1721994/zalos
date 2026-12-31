@@ -405,6 +405,57 @@ private slots:
         QVERIFY(!model.contains("t", "1700000000200"));
     }
 
+    void testLateMessagesSlotInWithoutAReset() {
+        const QString conv = QStringLiteral("u-slot");
+        const auto make = [&](int minute, bool mine = false) {
+            MessageItem m;
+            m.id = QString::number(60000 + minute);
+            m.cliMsgId = m.id;
+            m.messageType = QStringLiteral("text");
+            m.text = QStringLiteral("fixture");
+            m.isMine = mine;
+            m.senderId = mine ? QStringLiteral("0") : conv;
+            m.ts = 1700000000000 + qint64(minute) * 60000;
+            return m;
+        };
+        const auto fill = [&](MessageModel& model, int step) {
+            QVector<MessageItem> rows;
+            for (int i = 100; i < 200; i += step) rows.append(make(i, i == 150));
+            model.loadConversation(conv);
+            model.mergeMessages(conv, rows);
+        };
+        MessageModel model;
+        fill(model, 10);
+        QSignalSpy resets(&model, &QAbstractItemModel::modelReset);
+        QSignalSpy inserts(&model, &QAbstractItemModel::rowsInserted);
+        QSignalSpy older(&model, &MessageModel::olderPrepended);
+        QSignalSpy incoming(&model, &MessageModel::incomingAppended);
+        model.mergeMessages(conv, {make(205), make(155, true), make(90), make(91), make(123), make(124), make(160)});
+        QCOMPARE(resets.count(), 0);
+        QCOMPARE(inserts.count(), 4);
+        QCOMPARE(older.count(), 1);
+        QCOMPARE(older.at(0).at(0).toInt(), 2);
+        QCOMPARE(incoming.count(), 1);
+        QStringList ids;
+        for (int row = 0; row < model.rowCount(); ++row) {
+            ids << model.messageIdAt(row);
+            QCOMPARE(model.rowOfMessage(ids.last()), row);
+        }
+        QStringList sorted = ids;
+        std::sort(sorted.begin(), sorted.end());
+        QCOMPARE(ids, sorted);
+        QCOMPARE(ids.size(), 16);
+
+        MessageModel dense;
+        fill(dense, 2);
+        QSignalSpy denseResets(&dense, &QAbstractItemModel::modelReset);
+        QVector<MessageItem> between;
+        for (int i = 101; i < 199; i += 2) between.append(make(i));
+        dense.mergeMessages(conv, between);
+        QCOMPARE(denseResets.count(), 1);
+        QCOMPARE(dense.rowCount(), 99);
+    }
+
     void testLocalEchoRowFindsTheCopyToReplace() {
         const auto make = [](const QString& id, const QString& type, qint64 ts, const QString& account = QString()) {
             MessageItem m;
