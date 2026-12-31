@@ -35,7 +35,7 @@ constexpr LabelRow kCommands[] = {
     {"chat.find", "Tìm trong hội thoại", "Find in conversation"},
     {"composer.replyPrevious", "Trả lời tin nhắn trước", "Reply to previous message"},
     {"composer.replyNext", "Trả lời tin nhắn sau", "Reply to next message"},
-    {"composer.voice", "Ghi âm tin nhắn thoại", "Record a voice message"},
+    {"composer.voice", "Ghi âm", "Record voice"},
     {"call.startVoice", "Bắt đầu gọi thoại", "Start a voice call"},
     {"call.startVideo", "Bắt đầu gọi video", "Start a video call"},
     {"call.answer", "Trả lời cuộc gọi", "Answer call"},

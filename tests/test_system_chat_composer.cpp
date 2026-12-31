@@ -6,6 +6,10 @@
 #include "core/views/chat_suggest_controller.h"
 #include "core/platform/icon_image_provider.h"
 #include "core/network/link_opener.h"
+#include "core/network/voice_dictation.h"
+#include "core/media/voice_recorder.h"
+#include "core/network/zalo_session.h"
+#include <QTemporaryDir>
 #include "test_support_loopback.h"
 #include "core/models/mention_tracker.h"
 #include <QTextDocument>
@@ -176,6 +180,121 @@ private slots:
             chatArea->setProperty("emojiPickerOpen", false);
             QTest::qWait(50);
         }
+    }
+
+    void testDictationBarFollowsTheSpeech() {
+        QTemporaryDir takes;
+        QVERIFY(takes.isValid());
+        bool uploadWorks = false;
+        TestSupport::LoopbackApi api{[&](const TestSupport::LoopbackApi::Request& request) {
+            if (!request.target.contains(QStringLiteral("/voice/upload"))) return TestSupport::jsonEnvelope(1);
+            return uploadWorks ? TestSupport::jsonEnvelope(0, QJsonObject{{"fileId", "8001"}, {"finished", 1}}) : TestSupport::jsonEnvelope(-1);
+        }};
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setInterfaceScalePercent(100);
+        client.setAppLanguage(QStringLiteral("vi"));
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        QJsonObject info = api.loginInfo(QStringLiteral("u-me"));
+        QJsonObject services = info.value(QStringLiteral("zpw_service_map_v3")).toObject();
+        services.insert(QStringLiteral("ai_features"), QJsonArray{api.baseUrl()});
+        services.insert(QStringLiteral("file"), QJsonArray{api.baseUrl()});
+        info.insert(QStringLiteral("zpw_service_map_v3"), services);
+        client.apiClient()->session()->setLoginInfoForTesting(info);
+        client.setLoggedInForTesting(true);
+        client.selectConversation(QStringLiteral("u-speak"), QStringLiteral("Fixture Speak"), QString());
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1100, 760);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QQuickItem* input = nullptr;
+        QTRY_VERIFY((input = window->findChild<QQuickItem*>(QStringLiteral("msgInput"))) != nullptr);
+        TestSupport::waitForUiSettled(window, 300);
+        const auto item = [window](const char* name) { return window->findChild<QQuickItem*>(QString::fromLatin1(name)); };
+        const auto shot = [window](const char* name) {
+            TestSupport::waitForUiSettled(window, 150);
+            window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/dictation_%1.png").arg(QLatin1String(name)));
+        };
+        const auto restoreMode = qScopeGuard([&client]() { client.settings()->setVoiceAsText(false); });
+        client.settings()->setVoiceAsText(false);
+        QTest::mouseClick(window, Qt::LeftButton, {}, item("composerAttachButton")->mapToScene(QPointF(8, 8)).toPoint());
+        QTRY_VERIFY(item("composerMoreVoiceRow") != nullptr && item("composerMoreVoiceRow")->isVisible());
+        shot("menu");
+        QTest::keyClick(window, Qt::Key_Escape);
+        TestSupport::waitForUiSettled(window, 200);
+
+        input->setProperty("text", QStringLiteral("Fixture end"));
+        input->forceActiveFocus();
+        input->setProperty("cursorPosition", 7);
+        auto* dictation = client.dictation();
+        const auto listen = [&]() {
+            const QString path = takes.path() + QStringLiteral("/take.aac");
+            QFile take(path);
+            QVERIFY(take.open(QIODevice::WriteOnly));
+            take.write(QByteArray(2048, '\0'));
+            take.close();
+            client.voiceRecorder()->beginForTesting(path, 3000);
+        };
+        listen();
+        QTRY_VERIFY(item("composerRecordingBar") != nullptr);
+        QCOMPARE(item("recordingDoneButton")->property("text").toString(), QStringLiteral("Gửi"));
+        shot("voice");
+        QTest::mouseClick(window, Qt::LeftButton, {}, item("recordingAsText")->mapToScene(QPointF(20, 10)).toPoint());
+        QVERIFY(client.settings()->voiceAsText());
+        QCOMPARE(dictation->state(), QStringLiteral("listening"));
+        QCOMPARE(item("recordingDoneButton")->property("text").toString(), QStringLiteral("Xong"));
+        shot("listening");
+        QVERIFY(!item("recordingHint")->property("truncated").toBool());
+        window->resize(420, 760);
+        shot("narrow");
+        for (const char* name : {"recordingAsVoice", "recordingAsText", "recordingDoneButton"}) {
+            const QRectF box = item(name)->mapRectToScene(item(name)->boundingRect());
+            QVERIFY2(box.left() >= 0 && box.right() <= window->width() && box.width() >= 28 && box.bottom() <= window->height(), name);
+        }
+        window->resize(1100, 760);
+        TestSupport::waitForUiSettled(window, 200);
+        input->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Return);
+        QVERIFY(!client.voiceRecorder()->recording());
+        QCOMPARE(client.messageModel()->rowCount(), 0);
+        QTRY_COMPARE_WITH_TIMEOUT(dictation->state(), QStringLiteral("failed"), 10000);
+        QTRY_VERIFY(item("composerDictationBar") != nullptr);
+        QVERIFY(item("dictationRetryButton")->isVisible());
+        shot("failed");
+        QTest::keyClick(window, Qt::Key_Return);
+        QCOMPARE(client.messageModel()->rowCount(), 0);
+        uploadWorks = true;
+        dictation->retry();
+        QCOMPARE(dictation->state(), QStringLiteral("working"));
+        QVERIFY(!item("dictationRetryButton")->isVisible());
+        shot("working");
+        QTest::keyClick(window, Qt::Key_Escape);
+        QCOMPARE(dictation->state(), QString());
+        QTRY_VERIFY(item("composerDictationBar") == nullptr);
+        listen();
+        QCOMPARE(dictation->state(), QStringLiteral("listening"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QCOMPARE(dictation->state(), QString());
+        QVERIFY(!client.voiceRecorder()->recording());
+        QVERIFY(input->hasActiveFocus());
+
+        emit client.dictatedTextReady(QStringLiteral("spoken words"));
+        QCOMPARE(input->property("text").toString(), QStringLiteral("Fixture spoken words end"));
+        QVERIFY(input->hasActiveFocus());
+        emit client.dictatedTextReady(QStringLiteral("again"));
+        QCOMPARE(input->property("text").toString(), QStringLiteral("Fixture spoken words again end"));
+        QCOMPARE(client.messageModel()->rowCount(), 0);
+        client.setDraft(QStringLiteral("u-speak"), QString());
     }
 
     void testEmojiCellsTakeQuickClicks() {

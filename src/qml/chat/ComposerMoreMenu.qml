@@ -145,12 +145,12 @@ ZHoverMenu {
     }
     ZMenuRow {
         objectName: "composerMoreVoiceRow"
-        icon: "mic"
-        label: I18n.t("Ghi âm tin nhắn thoại", "Record a voice message")
+        icon: ZaloClient.dictation.asText ? "speech_to_text" : "mic"
+        label: I18n.t("Ghi âm", "Record voice")
         enabled: ZaloClient.voiceRecorder.available
         onTriggered: {
             composerMoreMenu.close();
-            ZaloClient.voiceRecorder.start();
+            ZaloClient.dictation.start();
         }
     }
     ZMenuRow {

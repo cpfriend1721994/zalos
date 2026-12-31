@@ -22,6 +22,7 @@
 #include "linked_devices.h"
 #include "media/voice_playback.h"
 #include "media/voice_recorder.h"
+#include "voice_dictation.h"
 #include "media_saver.h"
 #include "message_removal.h"
 #include "message_scheduler.h"
@@ -60,6 +61,7 @@
 #include "user_profile.h"
 #include "voice_transcriber.h"
 #include "views/chat_controller_views.h"
+#include "views/chat_composer_views.h"
 #include "views/chat_pin_views.h"
 #include "views/label_views.h"
 #include "views/notification_center_views.h"
@@ -1242,6 +1244,7 @@ void ZaloClient::wireConversationChanges() {
 
 void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
     wireVoiceRecorder();
+    wireDictation();
     wireNotifications();
     wireCalls(session);
 }
@@ -1252,6 +1255,7 @@ void ZaloClient::wireVoiceRecorder() {
         if (m_voiceRecorder->recording()) m_voiceTarget = m_currentConvId;
     });
     connect(m_voiceRecorder, &Media::VoiceRecorder::finished, this, [this](const QString& path, int durationMs) {
+        if (m_dictation->takeClip(path)) return;
         if (Media::voiceClipAction(durationMs, m_voiceTarget, m_currentConvId) == Media::VoiceClipAction::Discard) {
             QFile::remove(path);
             emit notice(L("Đã đạt giới hạn 5 phút. Tin nhắn thoại chưa được gửi vì bạn đã chuyển cuộc trò chuyện.",
@@ -1282,6 +1286,32 @@ void ZaloClient::wireVoiceRecorder() {
             emit notice(L("Ghi âm thất bại. Vui lòng thử lại.", "Recording failed. Please try again."));
         }
     });
+}
+
+void ZaloClient::wireDictation() {
+    VoiceDictation::Hooks hooks{baseHooks()};
+    hooks.currentConversation = [this]() { return m_currentConvId; };
+    hooks.prefersText = [this]() { return m_settings->voiceAsText(); };
+    hooks.isGroup = [this](const QString& id) { return isGroupThread(id); };
+    hooks.deliver = [this](const QString& convId, const QString& text) { deliverDictation(convId, text); };
+    m_dictation = registerService(new VoiceDictation(std::move(hooks), m_voiceRecorder, m_voiceTranscriber, this));
+    connect(m_settings, &AppPreferences::voiceAsTextChanged, m_dictation, &VoiceDictation::syncMode);
+    connect(m_voiceRecorder, &Media::VoiceRecorder::startRefused, this, [this]() {
+        emit notice(L("Chưa mở được micro. Hãy kiểm tra quyền dùng micro rồi thử lại.",
+                      "The microphone couldn't be opened. Check the microphone permission and try again."));
+    });
+}
+
+void ZaloClient::deliverDictation(const QString& convId, const QString& text) {
+    if (convId == m_currentConvId) {
+        emit dictatedTextReady(text);
+        return;
+    }
+    const QString draft = draftFor(convId);
+    setDraftWithMentions(convId, draft + Views::ChatComposerView::joinedSpeech(draft, text, {}), m_draftMentions.value(convId), m_draftStyles.value(convId));
+    if (draftFor(convId) == draft) return;
+    emit notice(L("Lời bạn vừa nói đã được thêm vào tin nhắn đang soạn trong cuộc trò chuyện trước.",
+                  "What you just said was added to the unsent message in the previous chat."));
 }
 
 void ZaloClient::wireNotifications() {

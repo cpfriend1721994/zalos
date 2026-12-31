@@ -6,17 +6,20 @@ import Zalos
 Rectangle {
     id: recordingBar
     required property bool animate
+    readonly property bool asText: ZaloClient.dictation.asText
+    readonly property bool roomy: recordingBar.width >= Theme.dp(560)
+    objectName: "composerRecordingBar"
     color: ThemeManager.chatChromeColor
     MouseArea { anchors.fill: recordingBar }
     RowLayout {
         anchors.fill: recordingBar
-        anchors.leftMargin: 16
-        anchors.rightMargin: 16
-        spacing: 12
+        anchors.leftMargin: Theme.dp(16)
+        anchors.rightMargin: Theme.dp(16)
+        spacing: Theme.dp(12)
         Rectangle {
-            width: 12
-            height: 12
-            radius: 6
+            Layout.preferredWidth: Theme.dp(12)
+            Layout.preferredHeight: Theme.dp(12)
+            radius: width / 2
             color: Theme.badgeRed
             SequentialAnimation on opacity {
                 running: ZaloClient.voiceRecorder.recording && recordingBar.animate
@@ -27,20 +30,51 @@ Rectangle {
         }
         ZText {
             id: recordingText
-            Layout.fillWidth: true
             readonly property int secs: Math.floor(ZaloClient.voiceRecorder.durationMs / 1000)
-            text: I18n.t("Đang ghi âm ", "Recording ") + Math.floor(recordingText.secs / 60) + ":" + (recordingText.secs % 60 < 10 ? "0" : "") + (recordingText.secs % 60)
-                  + I18n.t(" · tối đa 5 phút", " · up to 5 minutes")
+            text: Math.floor(recordingText.secs / 60) + ":" + (recordingText.secs % 60 < 10 ? "0" : "") + (recordingText.secs % 60)
             font.pixelSize: Theme.fontBodyLarge
+        }
+        ZText {
+            objectName: "recordingHint"
+            Layout.fillWidth: true
+            text: !recordingBar.roomy ? ""
+                : (recordingBar.asText ? I18n.t("Xem lại trước khi gửi", "Check it before sending") : I18n.t("Tối đa 5 phút", "Up to 5 minutes"))
+            color: ThemeManager.secondaryTextColor
+            elide: Text.ElideRight
+        }
+        SettingsSegmentedBar {
+            objectName: "recordingModeBar"
+            visible: ZaloClient.voiceTranscriber.available
+            SettingsSegmentedOption {
+                id: voiceOption
+                objectName: "recordingAsVoice"
+                Layout.preferredWidth: recordingBar.roomy ? Theme.dp(112) : Theme.dp(36)
+                label: I18n.t("Gửi bản ghi âm", "Send recording")
+                icon: recordingBar.roomy ? "" : "mic"
+                tip: recordingBar.roomy ? "" : voiceOption.label
+                selected: !recordingBar.asText
+                onChosen: ZaloClient.settings.voiceAsText = false
+            }
+            SettingsSegmentedOption {
+                id: textOption
+                objectName: "recordingAsText"
+                Layout.preferredWidth: recordingBar.roomy ? Theme.dp(128) : Theme.dp(36)
+                label: I18n.t("Gửi dạng văn bản", "Send as text")
+                icon: recordingBar.roomy ? "" : "speech_to_text"
+                tip: recordingBar.roomy ? "" : textOption.label
+                selected: recordingBar.asText
+                onChosen: ZaloClient.settings.voiceAsText = true
+            }
         }
         ZButton {
             variant: "secondary"
             text: I18n.t("Hủy", "Cancel")
-            onClicked: ZaloClient.voiceRecorder.cancel()
+            onClicked: ZaloClient.dictation.cancel()
         }
         ZButton {
-            text: I18n.t("Gửi", "Send")
-            onClicked: ZaloClient.voiceRecorder.stop()
+            objectName: "recordingDoneButton"
+            text: recordingBar.asText ? I18n.t("Xong", "Done") : I18n.t("Gửi", "Send")
+            onClicked: ZaloClient.dictation.finish()
         }
     }
 }

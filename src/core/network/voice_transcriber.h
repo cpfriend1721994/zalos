@@ -33,6 +33,7 @@ public:
     void reset() override;
     void refreshAvailability();
     void dropRecalled();
+    void discard(const QString& msgId);
     void handleControl(const QString& actType, const QString& act, const QJsonValue& data);
 
     Q_INVOKABLE bool acceptsUrl(const QString& url) const;

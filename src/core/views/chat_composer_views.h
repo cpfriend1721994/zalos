@@ -83,6 +83,8 @@ public:
     bool hasQuickMessages() const;
     QVariantList quickMatches(const QString& query, int limit) const;
     Q_INVOKABLE void readBankHint(const QString& text);
+    static QString joinedSpeech(const QString& before, const QString& text, const QString& after);
+    Q_INVOKABLE QString spacedSpeech(const QString& text, const QString& before, const QString& after) const;
     Q_INVOKABLE QString spacedEmoji(const QString& emoji, const QString& before, const QString& after) const;
 
 signals:

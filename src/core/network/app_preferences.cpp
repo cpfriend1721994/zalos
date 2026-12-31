@@ -88,6 +88,7 @@ void AppPreferences::load() {
     m_conversationLabelStyle = choice("settings/conversationLabelStyle", kLabelStyles);
     m_composerToolsOnTop = flag("settings/composerToolsOnTop", !flag("settings/composerCompact", true));
     m_composerPickerSplit = flag("settings/composerPickerSplit", false);
+    m_voiceAsText = flag("settings/voiceAsText", false);
     m_sendKey = choice("settings/sendKey", kSendKeys);
     m_mapProvider = choice("settings/mapProvider", kMapProviders);
     m_showBusinessButton = flag("settings/showBusinessButton", true);
@@ -191,6 +192,10 @@ void AppPreferences::setComposerToolsOnTop(bool value) {
 
 void AppPreferences::setComposerPickerSplit(bool value) {
     assign(m_composerPickerSplit, value, "settings/composerPickerSplit", &AppPreferences::composerPickerSplitChanged);
+}
+
+void AppPreferences::setVoiceAsText(bool value) {
+    assign(m_voiceAsText, value, "settings/voiceAsText", &AppPreferences::voiceAsTextChanged);
 }
 
 void AppPreferences::setSendKey(const QString& value) {

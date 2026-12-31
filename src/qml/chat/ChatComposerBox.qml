@@ -39,6 +39,9 @@ Rectangle {
     readonly property string undoShortcut: ZaloClient.shortcuts.primaryText("edit.undo")
     readonly property string redoShortcut: ZaloClient.shortcuts.primaryText("edit.redo")
 
+    readonly property bool dictationWaits: (ZaloClient.dictation.state === "working" || ZaloClient.dictation.state === "failed")
+                                           && ZaloClient.dictation.conversationId === ZaloClient.currentConversationId
+
     property bool loadingDraft: false
 
     height: calculatedHeight
@@ -80,6 +83,7 @@ Rectangle {
     Connections {
         target: ZaloClient
         function onTextTooLong(): void { composerShake.restart(); }
+        function onDictatedTextReady(text: string): void { composer.insertDictation(text); }
         function onNavigationTabChanged(): void {
             if (ZaloClient.currentNavigationTab === "messages") composer.reloadDraft();
         }
@@ -110,6 +114,14 @@ Rectangle {
         const after = msgInput.getText(pos, pos + 1);
         const text = composer.suggestSource.spacedEmoji(emoji, before, after);
         msgInput.insert(pos, text);
+        msgInput.forceActiveFocus();
+    }
+
+    function insertDictation(text: string): void {
+        ZaloClient.composer.flushPreedit();
+        const pos = msgInput.cursorPosition;
+        msgInput.insert(pos, composer.suggestSource.spacedSpeech(text, msgInput.getText(Math.max(0, pos - 1), pos),
+                                                                 msgInput.getText(pos, pos + 1)));
         msgInput.forceActiveFocus();
     }
 
@@ -165,6 +177,7 @@ Rectangle {
 
     function handleReturn(event: KeyEvent): void {
         event.accepted = true;
+        if (composer.dictationWaits || ZaloClient.dictation.finish()) return;
         ZaloClient.composer.flushPreedit();
         if (ZaloClient.composer.sendsOnKey(event.key, event.modifiers)) {
             composer.handleSubmit();
@@ -186,6 +199,13 @@ Rectangle {
         if (!ZaloClient.composer.perform(action, msgInput.selectionStart, msgInput.selectionEnd))
             ZaloClient.showNotice(I18n.t("Chọn đoạn chữ cần định dạng", "Select the text to format"));
         msgInput.forceActiveFocus();
+    }
+
+    Loader {
+        anchors.fill: composer
+        z: 50
+        active: composer.dictationWaits
+        sourceComponent: ComposerDictationBar {}
     }
 
     Loader {
@@ -423,6 +443,11 @@ Rectangle {
                             composer.handleReturn(event);
                         }
                         Keys.onEscapePressed: function(event: KeyEvent): void {
+                            if (composer.dictationWaits || ZaloClient.voiceRecorder.recording) {
+                                event.accepted = true;
+                                ZaloClient.dictation.cancel();
+                                return;
+                            }
                             if (suggest.count > 0) {
                                 event.accepted = true;
                                 suggest.close();

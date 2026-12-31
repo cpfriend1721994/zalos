@@ -537,6 +537,8 @@ set(ZALOS_APP_SOURCES
     src/core/network/quick_messages.cpp
     src/core/network/voice_transcriber.h
     src/core/network/voice_transcriber.cpp
+    src/core/network/voice_dictation.h
+    src/core/network/voice_dictation.cpp
     src/core/network/label_manager.h
     src/core/network/label_manager.cpp
     src/core/network/business_tools.h
@@ -895,6 +897,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ComposerFontSizePopup.qml
         src/qml/chat/ComposerFormatToolbar.qml
         src/qml/chat/ComposerRecordingBar.qml
+        src/qml/chat/ComposerDictationBar.qml
         src/qml/chat/ComposerTextColorPopup.qml
         src/qml/chat/ComposerUrgencyChip.qml
         src/qml/chat/ConversationInfoEditDialog.qml

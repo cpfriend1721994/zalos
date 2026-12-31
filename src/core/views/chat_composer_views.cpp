@@ -244,6 +244,18 @@ void ChatComposerView::readBankHint(const QString& text) {
     emit bankHintChanged();
 }
 
+QString ChatComposerView::joinedSpeech(const QString& before, const QString& text, const QString& after) {
+    QString out = text.trimmed();
+    if (out.isEmpty()) return out;
+    if (!before.isEmpty() && !before.back().isSpace()) out.prepend(QLatin1Char(' '));
+    if (!after.isEmpty() && !after.front().isSpace()) out.append(QLatin1Char(' '));
+    return out;
+}
+
+QString ChatComposerView::spacedSpeech(const QString& text, const QString& before, const QString& after) const {
+    return joinedSpeech(before, text, after);
+}
+
 QString ChatComposerView::spacedEmoji(const QString& emoji, const QString& before, const QString& after) const {
     if (!isPrintableToken(emoji)) return emoji;
     QString text = emoji;

@@ -1003,6 +1003,11 @@ void ZaloSession::sendVoice(const QString& threadId, bool isGroup, const QString
                  clientId, ttl);
 }
 
+void ZaloSession::uploadVoiceClip(const QString& threadId, bool isGroup, const QString& filePath, const QString& clientId,
+                                  Callback cb) {
+    uploadChunks(threadId, isGroup, filePath, QFileInfo(filePath).fileName(), UploadKind::VoiceClip, 0, 0, {}, std::move(cb), clientId);
+}
+
 struct ZaloSession::UploadJob {
     QString clientId;
     QString url;
@@ -1044,6 +1049,7 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
                                const QJsonObject& photoExtras, UploadProgress progress) {
     const bool isProduct = kind == UploadKind::ProductPhoto;
     const bool isImage = kind == UploadKind::Photo || isProduct;
+    const bool isVoice = kind == UploadKind::Voice || kind == UploadKind::VoiceClip;
     auto job = std::make_shared<UploadJob>();
     job->source = std::make_unique<QFile>(filePath);
     if (!job->source->open(QIODevice::ReadOnly) || job->source->size() <= 0) {
@@ -1062,7 +1068,7 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
     const QString uploadUrl = isProduct ? base + QStringLiteral("/api/product/upload/photo")
                                         : base + "/api/" + (isGroup ? "group" : "message") + "/"
                                               + (isImage ? "photo_original/upload"
-                                                         : kind == UploadKind::Voice ? "voice/upload" : "asyncfile/upload");
+                                                         : isVoice ? "voice/upload" : "asyncfile/upload");
 
     QJsonObject baseParams{
         {"totalChunk", totalChunk},
@@ -1082,7 +1088,7 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
         baseParams["jxl"] = 0;
         baseParams[isGroup ? "grid" : "toid"] = threadId;
     }
-    if (kind == UploadKind::Voice) baseParams["fileType"] = fileName.endsWith(".amr") ? "amr" : "aac";
+    if (isVoice) baseParams["fileType"] = fileName.endsWith(".amr") ? "amr" : "aac";
 
     const quint64 gen = m_sessionGen;
     job->clientId = sendClientId;
@@ -1097,7 +1103,7 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
     job->gen = gen;
     job->progress = std::move(progress);
     job->failed = cb;
-    job->uploaded = [this, gen, cb, isProduct, isImage, kind, clientId, sendClientId, caption, width, height, totalSize,
+    job->uploaded = [this, gen, cb, isProduct, isImage, isVoice, kind, clientId, sendClientId, caption, width, height, totalSize,
                      ttl, photoExtras, isGroup, threadId, fileName](const QJsonObject& res, const QString& checksum) {
         if (isProduct) {
             if (res.value("normalUrl").toString().isEmpty() && res.value("hdUrl").toString().isEmpty()) {
@@ -1166,8 +1172,8 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
                 }
             });
         };
-        if (kind == UploadKind::Voice) {
-            awaitFileDone(fileId, [this, gen, cb, totalSize, ttl, sendClientId, isGroup, threadId](const QJsonObject& fileData) {
+        if (isVoice) {
+            awaitFileDone(fileId, [this, gen, cb, kind, totalSize, ttl, sendClientId, isGroup, threadId](const QJsonObject& fileData) {
                 if (gen != m_sessionGen) {
                     cb(false, {}, QStringLiteral("not_logged_in"), -1);
                     return;
@@ -1178,6 +1184,10 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
                                                              : fileData.value("url").toString();
                 if (voiceUrl.isEmpty()) {
                     cb(false, {}, QStringLiteral("upload_rejected"), -1);
+                    return;
+                }
+                if (kind == UploadKind::VoiceClip) {
+                    cb(true, QJsonObject{{"url", !aac.isEmpty() ? aac : voiceUrl}}, {}, 0);
                     return;
                 }
                 const QJsonObject info{{"voiceUrl", voiceUrl},

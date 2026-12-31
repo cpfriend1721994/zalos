@@ -113,17 +113,18 @@ Rectangle {
 
         ComposerButton {
             id: tbVoice
-            iconName: "mic"
+            objectName: "composerVoiceButton"
+            iconName: ZaloClient.dictation.asText ? "speech_to_text" : "mic"
             opacity: ZaloClient.voiceRecorder.available ? 1.0 : 0.45
             readonly property string voiceShortcut: ZaloClient.shortcuts.primaryText("composer.voice")
             tooltip: ZaloClient.voiceRecorder.available
-                ? I18n.t("Ghi âm tin nhắn thoại", "Record a voice message") + (tbVoice.voiceShortcut !== "" ? " (" + tbVoice.voiceShortcut + ")" : "")
+                ? I18n.t("Ghi âm", "Record voice") + (tbVoice.voiceShortcut !== "" ? " (" + tbVoice.voiceShortcut + ")" : "")
                 : (ZaloClient.voiceRecorder.unavailableReason === "no_microphone"
                    ? I18n.t("Không tìm thấy micro", "No microphone found")
                    : (ZaloClient.voiceRecorder.unavailableReason === "no_multimedia"
                       ? I18n.t("Máy này chưa hỗ trợ ghi âm", "This device does not support voice recording")
                       : I18n.t("Chưa ghi âm được trên máy này", "Voice recording is not available on this device yet")))
-            onClicked: ZaloClient.voiceRecorder.start()
+            onClicked: ZaloClient.dictation.start()
         }
 
         ComposerButton {

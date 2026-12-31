@@ -14,7 +14,7 @@ Rectangle {
 
     Layout.fillWidth: true
     Layout.fillHeight: true
-    implicitHeight: Math.max(Theme.dp(28), segmentLabel.implicitHeight + Theme.dp(8))
+    implicitHeight: segmentedOption.icon !== "" ? Theme.dp(28) : Math.max(Theme.dp(28), segmentLabel.implicitHeight + Theme.dp(8))
     radius: Theme.dp(7)
     Accessible.role: Accessible.RadioButton
     Accessible.name: segmentedOption.label

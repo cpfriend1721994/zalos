@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Record as Text:** while recording from "…" → "Ghi âm", you can now choose between "Gửi bản ghi âm" and "Gửi dạng văn bản", like in Zalo on the phone. With text, press "Xong" and Zalo turns what you said into text and puts it in the message box, so you can check it before sending. Zalos remembers your choice, and you can switch while you speak. Enter finishes a recording and Esc cancels it. The choice appears only when Zalo offers speech to text for your account; the recording is then sent to Zalo to be converted, but not to the person you are chatting with.
 - **Use Your Desktop's Accent Color:** Settings → "Giao diện" → "Màu nhấn" has a new "Lấy màu hệ thống" button on the right. It takes the accent color your desktop uses now and sets it as your custom color.
 - **Emoji, Stickers and GIFs as Three Buttons:** Settings → "Trò chuyện" → "Biểu tượng, sticker, GIF", right below "Công cụ soạn tin", chooses between one button for all three, as before, and a separate button for each next to the message box.
 - **Scroll the Emoji Bars With the Mouse Wheel:** turn the wheel or swipe the touchpad over the bar of reactions on a message to see more of them. It also works on the suggested stickers above the message box and on the sticker packs and GIF topics. The chat behind stays where it is.

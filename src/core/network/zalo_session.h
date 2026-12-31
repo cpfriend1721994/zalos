@@ -144,6 +144,7 @@ public:
     };
     static GifUpload prepareGifUpload(const QString& filePath);
     void sendVoice(const QString& threadId, bool isGroup, const QString& filePath, const QString& clientId, Callback cb, qint64 ttl = 0);
+    void uploadVoiceClip(const QString& threadId, bool isGroup, const QString& filePath, const QString& clientId, Callback cb);
     void sendSticker(const QString& threadId, bool isGroup, qint64 stickerId, qint64 cateId, int type, Callback cb,
                      const QString& cliMsgId = QString(), qint64 ttl = 0);
     void uploadProfileAvatar(const QString& imagePath, Callback cb);
@@ -511,7 +512,7 @@ private:
         QJsonObject data;
         QString reqIdKey;
     };
-    enum class UploadKind { Photo, File, Voice, Video, ProductPhoto };
+    enum class UploadKind { Photo, File, Voice, VoiceClip, Video, ProductPhoto };
     void uploadChunks(const QString& threadId, bool isGroup, const QString& filePath, const QString& fileName,
                       UploadKind kind, int width, int height, const QString& caption, Callback cb,
                       const QString& sendClientId = QString(), qint64 ttl = 0,

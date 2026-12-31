@@ -68,6 +68,7 @@ Q_MOC_INCLUDE("network/sticker_store.h")
 Q_MOC_INCLUDE("network/update_controller.h")
 Q_MOC_INCLUDE("network/user_profile.h")
 Q_MOC_INCLUDE("network/voice_transcriber.h")
+Q_MOC_INCLUDE("network/voice_dictation.h")
 Q_MOC_INCLUDE("network/zalo_api_client.h")
 Q_MOC_INCLUDE("offline/data_transfer.h")
 Q_MOC_INCLUDE("offline/media_archive.h")
@@ -105,7 +106,7 @@ namespace Zalos::Core::Network {
 struct IncomingBatch;
 class AppPreferences; class BankAccounts; class FileTransfers; class FriendRequests; class MediaSaver; class PollBoard; class GifLibrary; class LinkedDevices; class QuickMessages; class ReminderBoard; class ZaloApiClient;
 class SessionService; class GroupAdmin; class LabelManager; class StickerStore; class PinBoard; class HiddenChats;
-class BusinessTools; class BankDirectory; class MessageTranslator; class VoiceTranscriber; class UpdateController;
+class BusinessTools; class BankDirectory; class MessageTranslator; class VoiceTranscriber; class VoiceDictation; class UpdateController;
 class BankCards; class ConversationActions; class Presence; class ServerSettings;
 class PeopleFinder; class BlockedUsers; class ReadState; class HeldNotices; struct HeldNotice; class ReactionBoard; class MessageRemoval;
 class SharedMedia; class UserProfile; class QrLogin; class LinkOpener; class ComposerSuggestions;
@@ -140,6 +141,7 @@ class ZaloClient : public QObject, private AccountState {
     Q_PROPERTY(Zalos::Core::Network::BankDirectory* bankDirectory READ bankDirectory CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::MessageTranslator* translator READ translator CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::VoiceTranscriber* voiceTranscriber READ voiceTranscriber CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Network::VoiceDictation* dictation READ dictation CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::StickerStore* stickers READ stickers CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::EmojiCatalog* emojis READ emojis CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::PinBoard* pins READ pins CONSTANT FINAL)
@@ -689,6 +691,7 @@ public:
     BankDirectory* bankDirectory() const { return m_bankDirectory; }
     MessageTranslator* translator() const { return m_translator; }
     VoiceTranscriber* voiceTranscriber() const { return m_voiceTranscriber; }
+    VoiceDictation* dictation() const { return m_dictation; }
     SharedMedia* sharedMedia() const { return m_sharedMedia; }
 
 signals:
@@ -743,6 +746,7 @@ signals:
     void syncStateChanged();
     void notice(const QString& message);
     void textTooLong();
+    void dictatedTextReady(const QString& text);
     void conversationStatusChanged();
     void currentConversationBackgroundChanged();
     void callBackgroundAvatarChanged();
@@ -811,6 +815,8 @@ private:
     void wireConversationChanges();
     void wireMediaAndCalls(ZaloSession* session);
     void wireVoiceRecorder();
+    void wireDictation();
+    void deliverDictation(const QString& convId, const QString& text);
     void wireNotifications();
     void wireCalls(ZaloSession* session);
     void onCallStateChanged();
@@ -1149,6 +1155,7 @@ private:
     BankDirectory* m_bankDirectory{nullptr};
     MessageTranslator* m_translator{nullptr};
     VoiceTranscriber* m_voiceTranscriber{nullptr};
+    VoiceDictation* m_dictation{nullptr};
     UpdateController* m_updates{nullptr};
     BlockedUsers* m_blockList{nullptr};
     void wireBlockList();

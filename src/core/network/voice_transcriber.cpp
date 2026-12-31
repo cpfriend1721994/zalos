@@ -177,6 +177,11 @@ void VoiceTranscriber::forget(const QString& msgId) {
     m_messageByRequest.remove(m_entries.take(msgId).requestId);
 }
 
+void VoiceTranscriber::discard(const QString& msgId) {
+    forget(msgId);
+    dropStrayResults();
+}
+
 void VoiceTranscriber::dropRecalled() {
     if (m_entries.isEmpty() || !m_hooks.isRecalled) return;
     bool dropped = false;

@@ -420,8 +420,7 @@ Window {
         command: "composer.voice"
         enabled: mainWindow.shortcutsLive && ZaloClient.currentConversationId !== ""
         onActivated: {
-            if (ZaloClient.voiceRecorder.recording) ZaloClient.voiceRecorder.stop();
-            else ZaloClient.voiceRecorder.start();
+            if (!ZaloClient.dictation.finish()) ZaloClient.dictation.start();
         }
     }
     CommandShortcut { command: "app.lock"; enabled: ZaloClient.appLock.hasPasscode && !ZaloClient.appLock.locked; onActivated: ZaloClient.appLock.lock() }

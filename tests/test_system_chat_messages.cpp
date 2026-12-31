@@ -21,6 +21,10 @@
 #include "core/network/zalo_session.h"
 #include "core/network/message_translator.h"
 #include "core/network/voice_transcriber.h"
+#include "core/network/voice_dictation.h"
+#include "core/media/voice_recorder.h"
+#include "core/views/chat_composer_views.h"
+#include <QTemporaryDir>
 #include "test_support_loopback.h"
 #include "core/models/message_search_model.h"
 #include "core/paint/menu_row_item.h"
@@ -151,6 +155,142 @@ private slots:
         QCOMPARE(styleOf(QJsonObject{{"size", 256}},
                          QJsonObject{{"textProperties", QJsonObject{{"styles", QJsonArray{QJsonObject{{"start", 0}, {"len", 3}, {"st", "b"}}}}}}}),
                  QStringLiteral("0+3 b"));
+    }
+
+    void testDictationTypesTheSpokenText() {
+        QTemporaryDir takes;
+        QVERIFY(takes.isValid());
+        VoiceTranscriptFixture f;
+        const QString path = takes.path() + QStringLiteral("/take.aac");
+        int uploads = 0;
+        int forwards = 0;
+        bool uploadWorks = true;
+        TestSupport::LoopbackApi files{[&](const TestSupport::LoopbackApi::Request& request) {
+            if (request.target.contains(QStringLiteral("/forward"))) ++forwards;
+            if (!request.target.contains(QStringLiteral("/voice/upload"))) return TestSupport::jsonEnvelope(1);
+            ++uploads;
+            if (!uploadWorks) return TestSupport::jsonEnvelope(-1);
+            return TestSupport::jsonEnvelope(0, QJsonObject{{"fileId", QString::number(7000 + uploads)}, {"finished", 1}});
+        }};
+        const auto login = [&]() {
+            QJsonObject info = f.api.loginInfo(QStringLiteral("u-me"));
+            QJsonObject services = info.value(QStringLiteral("zpw_service_map_v3")).toObject();
+            services.insert(QStringLiteral("ai_features"), QJsonArray{f.api.baseUrl()});
+            services.insert(QStringLiteral("file"), QJsonArray{files.baseUrl()});
+            info.insert(QStringLiteral("zpw_service_map_v3"), services);
+            f.session()->setLoginInfoForTesting(info);
+            f.client.setLoggedInForTesting(true);
+        };
+        auto* dictation = f.client.dictation();
+        auto* recorder = f.client.voiceRecorder();
+        const auto speak = [&]() {
+            QFile take(path);
+            QVERIFY(take.open(QIODevice::WriteOnly));
+            take.write(QByteArray(2048, '\0'));
+            take.close();
+            recorder->beginForTesting(path, 3000);
+            QCOMPARE(dictation->state(), QStringLiteral("listening"));
+            dictation->finish();
+        };
+        const auto uploaded = [&]() {
+            f.session()->handleControlsForTesting(QJsonArray{QJsonObject{{"content", QJsonObject{
+                {"act_type", "voice_aac_success"}, {"fileId", QString::number(7000 + uploads)},
+                {"data", QJsonObject{{"5", "https://voice.example.invalid/fixture.amr"}, {"6", f.voiceUrl}}}}}}});
+        };
+        const auto spokenIs = [&](const char* requestId, const QString& text, int error = 0) {
+            f.finish(voiceResult(requestId, text, error));
+        };
+        f.client.selectConversation(QStringLiteral("u-a"), QStringLiteral("Fixture A"), QString());
+        QSignalSpy notices(&f.client, &ZaloClient::notice);
+        const auto restoreMode = qScopeGuard([&f]() { f.client.settings()->setVoiceAsText(false); });
+        f.client.settings()->setVoiceAsText(true);
+        QVERIFY2(!dictation->asText(), "without the service a recording stays a voice message");
+
+        login();
+        QVERIFY(f.voices()->available());
+        QVERIFY(dictation->asText());
+        recorder->beginForTesting(path, 3000);
+        QCOMPARE(dictation->state(), QStringLiteral("listening"));
+        f.client.settings()->setVoiceAsText(false);
+        QCOMPARE(dictation->state(), QString());
+        f.client.settings()->setVoiceAsText(true);
+        QCOMPARE(dictation->state(), QStringLiteral("listening"));
+        dictation->cancel();
+        QVERIFY(!recorder->recording());
+        QCOMPARE(dictation->state(), QString());
+        QSignalSpy ready(&f.client, &ZaloClient::dictatedTextReady);
+        f.accept("d-1");
+        speak();
+        QCOMPARE(dictation->state(), QStringLiteral("working"));
+        QCOMPARE(dictation->conversationId(), QStringLiteral("u-a"));
+        QTRY_COMPARE(uploads, 1);
+        QTest::qWait(50);
+        uploaded();
+        QTRY_COMPARE(f.sentParams.size(), 1);
+        QCOMPARE(f.sentParams.last().value("url").toString(), f.voiceUrl);
+        QTest::qWait(100);
+        spokenIs("d-1", QStringLiteral("Fixture spoken"));
+        QTRY_COMPARE(ready.count(), 1);
+        QCOMPARE(ready.last().at(0).toString(), QStringLiteral("Fixture spoken"));
+        QCOMPARE(dictation->state(), QString());
+        QVERIFY(!QFile::exists(path));
+        QCOMPARE(forwards, 0);
+        QCOMPARE(f.client.messageModel()->rowCount(), 0);
+
+        f.client.setDraft(QStringLiteral("u-a"), QStringLiteral("Fixture draft"));
+        f.accept("d-2");
+        speak();
+        QTRY_COMPARE(uploads, 2);
+        QTest::qWait(50);
+        uploaded();
+        QTRY_COMPARE(f.sentParams.size(), 2);
+        QTest::qWait(100);
+        f.client.selectConversation(QStringLiteral("u-b"), QStringLiteral("Fixture B"), QString());
+        spokenIs("d-2", QStringLiteral("more words"));
+        QTRY_COMPARE(f.client.draftFor(QStringLiteral("u-a")), QStringLiteral("Fixture draft more words"));
+        QCOMPARE(ready.count(), 1);
+
+        uploadWorks = false;
+        speak();
+        QTRY_COMPARE_WITH_TIMEOUT(dictation->state(), QStringLiteral("failed"), 10000);
+        QVERIFY(!dictation->message().isEmpty());
+        QVERIFY(QFile::exists(path));
+        uploadWorks = true;
+        f.accept("d-3");
+        const int before = uploads;
+        dictation->retry();
+        QCOMPARE(dictation->state(), QStringLiteral("working"));
+        QTRY_VERIFY(uploads > before);
+        QTest::qWait(50);
+        uploaded();
+        QTRY_COMPARE(f.sentParams.size(), 3);
+        QTest::qWait(100);
+        spokenIs("d-3", QString(), 500);
+        QTRY_COMPARE(dictation->state(), QStringLiteral("failed"));
+        const int kept = uploads;
+        f.accept("d-4");
+        dictation->retry();
+        QTRY_COMPARE(f.sentParams.size(), 4);
+        QCOMPARE(uploads, kept);
+        dictation->cancel();
+        QCOMPARE(dictation->state(), QString());
+        QVERIFY(!QFile::exists(path));
+        QTest::qWait(100);
+        spokenIs("d-4", QStringLiteral("late"));
+        QTest::qWait(100);
+        QCOMPARE(ready.count(), 1);
+
+        speak();
+        QCOMPARE(dictation->state(), QStringLiteral("working"));
+        f.client.setLoggedInForTesting(false);
+        f.client.logout();
+        QCOMPARE(dictation->state(), QString());
+        QVERIFY(!QFile::exists(path));
+
+        using Zalos::Core::Views::ChatComposerView;
+        QCOMPARE(ChatComposerView::joinedSpeech(QStringLiteral("a"), QStringLiteral(" b "), QStringLiteral("c")), QStringLiteral(" b "));
+        QCOMPARE(ChatComposerView::joinedSpeech(QString(), QStringLiteral("b"), QString()), QStringLiteral("b"));
+        QCOMPARE(ChatComposerView::joinedSpeech(QStringLiteral("a\n"), QStringLiteral("b"), QStringLiteral(".")), QStringLiteral("b "));
     }
 
     void testRowsBuildOnlyTheirParts() {
