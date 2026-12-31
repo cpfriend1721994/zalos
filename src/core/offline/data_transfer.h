@@ -110,7 +110,7 @@ private:
 
     ZaloOfflineStore* m_offlineStore{nullptr};
     MediaArchive* m_mediaArchive{nullptr};
-    QString m_appVersion{QStringLiteral("1.8.2")};
+    QString m_appVersion{QStringLiteral("1.8.3")};
     std::function<void(bool)> m_importRefreshHook;
     AttachmentsRestoredHook m_attachmentsRestoredHook;
     PcKeyProvider m_pcKeyProvider;

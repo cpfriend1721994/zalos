@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.8.3] - 2026-12-31
+
+### Changed
+
+- **Typed Smileys Match Zalo PC:** `:)))`, `=)))`, `=))`, `;)`, `<3`, `:/`, `:-)`, `:-(`, `:-D`, `:-P` and `:-/` now stay as you typed them, because Zalo on the computer doesn't turn them into pictures. Zalo's own codes such as `:)`, `:))`, `:D`, `:v` and `/-heart`, and everything in the emoji picker, still show as pictures (#113).
+
+### Fixed
+
+- **The Chat No Longer Scrolls Up by Itself After a Call:** when you weren't at the newest message, ending a call could throw the chat to the top, where it kept loading older messages until you scrolled down. The chat now stays where it was, and reaching the top loads one page at a time (#112).
+- **The First Chat Opens at the Newest Message:** the first chat you opened after starting Zalos could open at the top and load older messages by itself.
+- **Scrolling During a Call Stays in the Call:** turning the mouse wheel over the full call screen no longer scrolls the chat behind it (#112).
+- **Touchpad Swipes Add Up:** on Wayland, swiping again while the chat or the chat list is still gliding now carries the speed on instead of stopping first. Swiping the other way still turns around at once (#111).
+
 ## [1.8.2] - 2026-12-30
 
 ### Added

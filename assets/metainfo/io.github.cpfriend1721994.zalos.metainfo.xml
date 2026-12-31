@@ -41,6 +41,13 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.8.3" date="2026-12-31">
+      <description>
+        <p>The chat stays where it was after a call instead of scrolling up by itself.</p>
+        <p>Swiping again on a touchpad while the chat is still gliding carries the speed on.</p>
+        <p>Typed smileys that Zalo on the computer leaves as text now stay as text.</p>
+      </description>
+    </release>
     <release version="1.8.2" date="2026-12-30">
       <description>
         <p>Scrolling the chat and the chat list with the mouse wheel moves the same distance for every notch and stops almost as soon as you do.</p>
