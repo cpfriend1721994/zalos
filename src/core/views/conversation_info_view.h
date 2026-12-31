@@ -33,6 +33,13 @@ private:
     QList<Models::SharedItem> m_rows;
 };
 
+struct SharedViewerItems {
+    QVariantList items;
+    int index{0};
+};
+
+SharedViewerItems sharedViewerItems(const QVector<Models::SharedItem>& shared, const QString& msgId);
+
 class ConversationInfoView : public QObject {
     Q_OBJECT
     Q_PROPERTY(Zalos::Core::Network::ZaloClient* client READ client WRITE setClient NOTIFY clientChanged FINAL)

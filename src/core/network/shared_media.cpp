@@ -21,6 +21,8 @@ using Models::SharedKind;
 
 namespace {
 
+constexpr int kStoredReach = 300;
+
 bool inSharedList(const SharedItem& item, SharedKind list) {
     return item.kind == list || (list == SharedKind::Media && item.isVideo());
 }
@@ -229,6 +231,24 @@ QString SharedMedia::fallbackTitle(SharedKind kind) const {
     return t("Liên kết", "Link");
 }
 
+QVector<SharedItem> SharedMedia::storedItems(const QString& convId, std::optional<SharedKind> wanted, int limit) const {
+    QVector<SharedItem> out;
+    const QVector<Models::MessageItem> stored = m_hooks.storedMessages(convId, kStoredReach);
+    for (auto it = stored.crbegin(); it != stored.crend() && out.size() < limit; ++it) {
+        std::optional<SharedItem> item = sharedItemFrom(*it, sharedListOf(it->messageType()));
+        if (!item || (wanted && item->kind != *wanted)) continue;
+        item->senderName = m_hooks.senderName(*it);
+        item->timeText = it->timeStr;
+        out.append(std::move(*item));
+    }
+    return out;
+}
+
+QVector<SharedItem> SharedMedia::recentPictures(const QString& convId, int limit) const {
+    const QVector<SharedItem> shared = items(convId, SharedKind::Media, limit);
+    return shared.isEmpty() && !convId.isEmpty() ? storedItems(convId, SharedKind::Media, limit) : shared;
+}
+
 QVector<SharedItem> SharedMedia::cloudItems(const QString& kind) const {
     const QString cloudId = m_hooks.cloudId();
     if (cloudId.isEmpty() || !session()) return {};
@@ -247,14 +267,7 @@ QVector<SharedItem> SharedMedia::cloudItems(const QString& kind) const {
                 out.append(openThreadItems(part, 50));
         }
     } else {
-        const QVector<Models::MessageItem> stored = m_hooks.storedMessages(cloudId, 300);
-        for (auto it = stored.crbegin(); it != stored.crend(); ++it) {
-            std::optional<SharedItem> item = sharedItemFrom(*it, sharedListOf(it->messageType()));
-            if (!item || (wanted && item->kind != *wanted)) continue;
-            item->senderName = m_hooks.senderName(*it);
-            item->timeText = it->timeStr;
-            out.append(std::move(*item));
-        }
+        out = storedItems(cloudId, wanted, kStoredReach);
     }
     for (SharedItem& item : out) {
         if (item.title.isEmpty()) item.title = fallbackTitle(item.kind);

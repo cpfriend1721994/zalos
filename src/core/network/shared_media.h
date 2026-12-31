@@ -5,6 +5,7 @@
 #include <QVector>
 
 #include <functional>
+#include <optional>
 
 #include "models/message_model.h"
 #include "models/shared_item.h"
@@ -32,6 +33,7 @@ public:
 
     void fetch(const QString& convId);
     QVector<Models::SharedItem> items(const QString& convId, Models::SharedKind kind, int limit = 60) const;
+    QVector<Models::SharedItem> recentPictures(const QString& convId, int limit) const;
     void forget(const QString& convId) { m_serverItems.remove(convId); }
     void clear() { m_serverItems.clear(); }
 
@@ -43,6 +45,7 @@ signals:
 
 private:
     QVector<Models::SharedItem> openThreadItems(Models::SharedKind kind, int limit) const;
+    QVector<Models::SharedItem> storedItems(const QString& convId, std::optional<Models::SharedKind> wanted, int limit) const;
     QString fallbackTitle(Models::SharedKind kind) const;
 
     Hooks m_hooks;

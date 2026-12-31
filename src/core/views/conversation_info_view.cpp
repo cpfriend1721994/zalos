@@ -39,6 +39,20 @@ std::span<const Models::RowColumn> SharedPreviewModel::columns() const {
     return kColumns;
 }
 
+SharedViewerItems sharedViewerItems(const QVector<Models::SharedItem>& shared, const QString& msgId) {
+    SharedViewerItems out;
+    out.items.reserve(shared.size());
+    for (const Models::SharedItem& row : shared) {
+        if (row.id == msgId) out.index = int(out.items.size());
+        out.items.append(QVariantMap{{QStringLiteral("url"), row.url},
+                                     {QStringLiteral("thumb"), row.thumb},
+                                     {QStringLiteral("senderName"), row.senderName},
+                                     {QStringLiteral("ts"), row.ts},
+                                     {QStringLiteral("isVideo"), row.isVideo()}});
+    }
+    return out;
+}
+
 ConversationInfoView::ConversationInfoView(QObject* parent) : QObject(parent) {
     m_sharedTimer.setSingleShot(true);
     m_sharedTimer.setInterval(kSharedRefreshDelayMs);
@@ -177,18 +191,8 @@ void ConversationInfoView::openViewer(const QString& msgId) {
     const QVector<Models::SharedItem> shared = m_client->sharedMedia()->items(m_client->currentConversationId(),
                                                                               Models::SharedKind::Media, kViewerReachItems);
     if (shared.isEmpty()) return;
-    QVariantList items;
-    items.reserve(shared.size());
-    int index = -1;
-    for (const Models::SharedItem& row : shared) {
-        if (index < 0 && row.id == msgId) index = int(items.size());
-        items.append(QVariantMap{{QStringLiteral("url"), row.url},
-                                 {QStringLiteral("thumb"), row.thumb},
-                                 {QStringLiteral("senderName"), row.senderName},
-                                 {QStringLiteral("ts"), row.ts},
-                                 {QStringLiteral("isVideo"), row.isVideo()}});
-    }
-    emit viewerRequested(items, std::max(0, index));
+    const SharedViewerItems shown = sharedViewerItems(shared, msgId);
+    emit viewerRequested(shown.items, shown.index);
 }
 
 void ConversationInfoView::saveReminder(const QString& reminderId, const QString& title, const QString& dateText,
