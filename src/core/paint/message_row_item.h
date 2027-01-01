@@ -240,6 +240,7 @@ public:
     QString statusLabel() const { return m_look.statusLabel; }
     QString statusText() const { return m_look.footer.statusText; }
     QColor statusColor() const { return m_look.footer.statusColor; }
+    QColor quoteAccentColor() const;
     QString timeText() const { return m_look.footer.timeText; }
     bool seenSlot() const { return m_look.footer.seenSlot; }
     int seenCount() const { return m_look.footer.seenCount; }

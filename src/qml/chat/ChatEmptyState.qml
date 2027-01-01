@@ -20,6 +20,7 @@ Item {
             size: 72
             avatarUrl: ZaloClient.currentConversationAvatar
             name: ZaloClient.currentConversationName
+            colorKey: ZaloClient.currentConversationId
             isOnline: ZaloClient.currentConversationIsOnline
             isGroup: ZaloClient.currentConversationIsGroup
             memberCount: ZaloClient.currentConversationMemberCount

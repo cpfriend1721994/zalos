@@ -671,6 +671,7 @@ void MessageRowItem::placeAvatar() {
     }
     m_avatar->setVisible(true);
     m_avatar->setName(m_look.authorName);
+    m_avatar->setColorKey(senderId());
     m_avatar->setAvatarUrl(m_look.authorAvatar);
     m_avatar->setPosition(m_parts.avatar.topLeft() + QPointF(m_shiftX, m_shiftY));
     m_avatar->setOpacity(m_contentOpacity);
@@ -848,6 +849,13 @@ void MessageRowItem::paintDate(QSGNode* parent, qreal dpr) const {
     ScenePaint::addCenteredText(parent, window(), line, m_parts.datePill, Qt::white);
 }
 
+QColor MessageRowItem::quoteAccentColor() const {
+    const auto* theme = ThemeManager::s_instance;
+    if (!theme) return {};
+    const QString key = m_data.quoteSenderId.isEmpty() ? m_data.quoteSender : m_data.quoteSenderId;
+    return key.isEmpty() ? theme->accentColor() : theme->senderNameColor(key);
+}
+
 void MessageRowItem::paintContent(QSGNode* parent, qreal dpr) const {
     const auto* theme = ThemeManager::s_instance;
     if (!m_look.senderLabel.isEmpty()) {
@@ -880,13 +888,14 @@ void MessageRowItem::paintContent(QSGNode* parent, qreal dpr) const {
     }
     if (!m_parts.quote.isEmpty()) {
         const QRectF& card = m_parts.quote;
+        const QColor quoteAccent = quoteAccentColor();
         ScenePaint::addBox(parent, window(), card,
                            {.fill = m_zone == Zone::Quote ? theme->selectedColor() : theme->hoverColor(), .radius = 4.0}, dpr);
         ScenePaint::addBox(parent, window(), QRectF(card.x(), card.y(), 3.0, card.height()),
-                           {.fill = theme->accentColor(), .radius = 1.5}, dpr);
+                           {.fill = quoteAccent, .radius = 1.5}, dpr);
         ScenePaint::addText(parent, window(),
                             ScenePaint::TextLine(m_data.quoteSender, smallFont(QFont::DemiBold), m_parts.quoteSender.width()),
-                            m_parts.quoteSender.topLeft(), theme->textColor());
+                            m_parts.quoteSender.topLeft(), quoteAccent);
         m_quote.paint(parent, window(), m_parts.quoteText.topLeft(), theme->secondaryTextColor(), theme->uiLinkColor());
     }
     if (!m_bodyHidden && drawsText()) {

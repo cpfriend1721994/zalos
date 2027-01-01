@@ -137,6 +137,7 @@ Rectangle {
                             size: 88
                             avatarUrl: ZaloClient.currentConversationAvatar
                             name: ZaloClient.currentConversationName
+                            colorKey: ZaloClient.currentConversationId
                             isGroup: ZaloClient.currentConversationIsGroup
                             isVerified: ZaloClient.currentConversationIsOfficial || ZaloClient.currentConversationIsCloud
                             memberCount: ZaloClient.currentConversationMemberCount

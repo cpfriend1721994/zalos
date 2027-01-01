@@ -121,6 +121,7 @@ Rectangle {
             size: 26
             avatarUrl: ZaloClient.currentUserAvatar
             name: ZaloClient.currentUserName
+            colorKey: ZaloClient.myUid
         }
 
         Rectangle {

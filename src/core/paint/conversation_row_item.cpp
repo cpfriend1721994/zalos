@@ -7,6 +7,7 @@
 #include "platform/text_utils.h"
 #include "platform/theme_manager.h"
 
+#include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QHoverEvent>
 #include <QMatrix4x4>
@@ -103,11 +104,16 @@ void ConversationRowItem::describe() {
     const QString time = text ? text->relativeTime(m_data.lastTs, m_data.timestamp, ticks ? m_now : m_initialNow, Platform::Language::instance().english())
                               : m_data.timestamp;
     const QString subtitle = subtitleNow();
+    const bool showPrefix = !m_data.isHidden && !m_data.isTyping && !(m_contentHidden && !m_hovered)
+                            && !(m_data.hasDraft && !m_current) && !m_data.previewPrefix.isEmpty()
+                            && subtitle.startsWith(m_data.previewPrefix);
+    const QString prefix = showPrefix ? m_data.previewPrefix : QString();
     const QColor ink = subtitleInk();
-    if (m_title == title && m_timeText == time && m_subtitle == subtitle && m_subtitleColor == ink) return;
+    if (m_title == title && m_timeText == time && m_subtitle == subtitle && m_subtitlePrefix == prefix && m_subtitleColor == ink) return;
     m_title = title;
     m_timeText = time;
     m_subtitle = subtitle;
+    m_subtitlePrefix = prefix;
     m_subtitleColor = ink;
     emit textsChanged();
 }
@@ -116,6 +122,7 @@ void ConversationRowItem::measure() {
     describe();
     m_avatar->setAvatarSize(m_shortWindow ? 40 : 48);
     m_avatar->setName(m_data.name);
+    m_avatar->setColorKey(m_data.id);
     m_avatar->setIsVerified(m_data.isOfficial);
     m_avatar->setShowStatusDot(!m_data.isGroup && !m_data.isOfficial);
     m_avatar->setIsOnline(m_data.isOnline);
@@ -387,8 +394,28 @@ void ConversationRowItem::paintContent(QSGNode* root, const Parts& parts, qreal 
         ScenePaint::addText(root, window(), ScenePaint::TextLine(m_timeText, timeFont()), parts.time.topLeft(),
                             m_data.unreadCount > 0 ? theme->uiLinkColor() : theme->mutedTextColor());
     }
-    ScenePaint::addText(root, window(), ScenePaint::TextLine(m_subtitle, subtitleFont(), parts.subtitle.width()),
-                        parts.subtitle.topLeft(), m_subtitleColor);
+    const QFont subFont = subtitleFont();
+    if (!m_subtitlePrefix.isEmpty()) {
+        const QString prefix = m_subtitlePrefix.trimmed();
+        const QString body = m_subtitle.mid(m_subtitlePrefix.size());
+        if (!prefix.isEmpty() && !body.isEmpty()) {
+            const qreal gap = QFontMetricsF(subFont).horizontalAdvance(QLatin1Char(' '));
+            const ScenePaint::TextLine prefixLine(prefix, subFont, parts.subtitle.width());
+            ScenePaint::addText(root, window(), prefixLine, parts.subtitle.topLeft(), theme->uiLinkColor());
+            const qreal bodyWidth = parts.subtitle.width() - prefixLine.width() - gap;
+            if (!prefixLine.elided() && bodyWidth > 0.0) {
+                ScenePaint::addText(root, window(), ScenePaint::TextLine(body, subFont, bodyWidth),
+                                    QPointF(parts.subtitle.left() + prefixLine.width() + gap, parts.subtitle.top()),
+                                    m_subtitleColor);
+            }
+        } else {
+            ScenePaint::addText(root, window(), ScenePaint::TextLine(m_subtitle, subFont, parts.subtitle.width()),
+                                parts.subtitle.topLeft(), m_subtitleColor);
+        }
+    } else {
+        ScenePaint::addText(root, window(), ScenePaint::TextLine(m_subtitle, subFont, parts.subtitle.width()),
+                            parts.subtitle.topLeft(), m_subtitleColor);
+    }
     if (!parts.tagPill.isEmpty()) {
         ScenePaint::addBox(root, window(), parts.tagPill, {.fill = tagFill(), .radius = qreal(ScenePaint::dp(3))}, dpr);
         const ScenePaint::TextLine text(m_data.tag, ScenePaint::textFont(TextRole::Badge, QFont::DemiBold),

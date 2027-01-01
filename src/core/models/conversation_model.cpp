@@ -67,6 +67,7 @@ ConversationRowData ConversationModel::rowDataOf(const ConversationItem& item) c
     out.name = item.name;
     out.avatarUrl = item.avatarUrl;
     out.previewText = previewTextFor(item);
+    out.previewPrefix = previewPrefixFor(item);
     out.typingName = denseValue(m_typing, item.id);
     out.timestamp = item.timestampStr;
     out.tag = item.tag;
@@ -622,6 +623,14 @@ QString ConversationModel::previewTextFor(const ConversationItem& item) const {
     if (item.lastMessage.isEmpty()) return {};
     const QString prefixed = item.senderPrefix + item.lastMessage;
     return flattenLineBreaks(localizeNotice(prefixed, m_english));
+}
+
+QString ConversationModel::previewPrefixFor(const ConversationItem& item) const {
+    if (item.id != m_currentConvId && !denseValue(m_drafts, item.id).isEmpty()) return {};
+    if (item.lastMessage.isEmpty() || item.senderPrefix.isEmpty()) return {};
+    if (item.senderPrefix == u"Bạn: " || item.senderPrefix == u"You: ")
+        return m_english ? QStringLiteral("You: ") : QStringLiteral("Bạn: ");
+    return flattenLineBreaks(item.senderPrefix);
 }
 
 void ConversationModel::setEnglish(bool english) {

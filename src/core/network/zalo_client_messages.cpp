@@ -716,6 +716,7 @@ void ZaloClient::resendFailedText(const QString& localId, const QString& text) {
             quoted = rawMessage(item.quoteMsgId());
             if (!quoted.isEmpty()) {
                 quoteView = {{QStringLiteral("id"), item.quoteMsgId()},
+                             {QStringLiteral("senderId"), item.quoteSenderId()},
                              {QStringLiteral("senderName"), item.quoteSender()},
                              {QStringLiteral("text"), item.quoteText()}};
             }
@@ -778,6 +779,7 @@ bool ZaloClient::sendTextTo(const QString& convId, bool isGroup, const QString& 
         }
         if (first && !quoted.isEmpty()) {
             local.setQuoteMsgId(quoteInfo.value("id").toString());
+            local.setQuoteSenderId(quoteInfo.value("senderId").toString());
             local.setQuoteSender(quoteInfo.value("senderName").toString());
             local.setQuoteText(quoteInfo.value("text").toString());
         }
@@ -939,7 +941,7 @@ void ZaloClient::setReplyTarget(const QString& msgId) {
     QString sender = msg.value("isMine").toBool() ? L("Bạn", "You") : msg.value("senderName").toString();
     if (sender.isEmpty()) sender = m_users.value(msg.value("senderId").toString()).name;
     if (sender.isEmpty() && !currentConversationIsGroup()) sender = m_currentConvName;
-    m_replyTarget = {{"id", msgId}, {"senderName", sender}, {"text", text}, {"convId", m_currentConvId}};
+    m_replyTarget = {{"id", msgId}, {"senderId", msg.value("senderId").toString()}, {"senderName", sender}, {"text", text}, {"convId", m_currentConvId}};
     emit replyTargetChanged();
 }
 

@@ -127,6 +127,7 @@ void PersonRowItem::placeAvatar() {
     m_avatar->setAvatarSize(m_avatarSize);
     m_avatar->setIconName(m_avatarIcon);
     m_avatar->setName(m_personName);
+    m_avatar->setColorKey(m_colorKey);
     m_avatar->setIsOnline(m_online);
     m_avatar->setShowStatusDot(m_statusDot);
     m_avatar->setPeople(m_avatarUrl, m_group, m_memberCount, m_memberAvatars);
@@ -199,11 +200,21 @@ void PersonRowItem::patchBack(QSGNode* back) const {
     }
 }
 
+QColor PersonRowItem::resolvedTitleColor() const {
+    const auto* theme = ThemeManager::s_instance;
+    if (m_titleColor.isValid() && m_titleColor.alpha() > 0) return m_titleColor;
+    if (theme && m_identityTitleColor) {
+        const QString& key = m_colorKey.isEmpty() ? m_personName : m_colorKey;
+        if (!key.isEmpty()) return theme->senderNameColor(key);
+    }
+    return theme ? theme->textColor() : QColor();
+}
+
 void PersonRowItem::paintFront(QSGNode* parent, qreal) const {
     const auto* theme = ThemeManager::s_instance;
     if (!m_title.isEmpty() && m_parts.title.width() > 0.0) {
         ScenePaint::addText(parent, window(), ScenePaint::TextLine(m_title, titleFont(), m_parts.title.width()), m_parts.title.topLeft(),
-                            m_titleColor.isValid() ? m_titleColor : theme->textColor());
+                            resolvedTitleColor());
     }
     if (!m_note.isEmpty()) {
         ScenePaint::addText(parent, window(), ScenePaint::TextLine(m_note, noteFont()), m_parts.note.topLeft(), theme->mutedTextColor());

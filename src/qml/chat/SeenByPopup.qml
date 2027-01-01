@@ -41,7 +41,11 @@ ZDialog {
             itemSpacing: Theme.dp10
             avatarUrl: ZaloClient.avatarOf(seenPersonRow.uid)
             personName: ZaloClient.displayNameOf(seenPersonRow.uid) || seenPersonRow.uid
+            colorKey: seenPersonRow.uid
+            identityTitleColor: true
             title: seenPersonRow.personName
+            titlePixelSize: Theme.fontCaption
+            titleBold: true
             onClicked: {
                 seenPopup.close();
                 ZaloClient.viewProfile(seenPersonRow.uid);

@@ -88,6 +88,7 @@ ZConfirmDialog {
                         avatarSize: 28
                         avatarUrl: ownerPickRow.modelData.avatar
                         personName: ownerPickRow.modelData.name
+                        colorKey: ownerPickRow.modelData.id
                         title: ownerPickRow.modelData.name
                         titleBold: ownerPickRow.picked
                         titleColor: ownerPickRow.picked ? Theme.zaloBlueTonalText : ThemeManager.textColor

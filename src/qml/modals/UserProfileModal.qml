@@ -328,6 +328,7 @@ Item {
                 size: 70
                 avatarUrl: ZaloClient.profile.avatar
                 name: ZaloClient.profile.displayName
+                colorKey: ZaloClient.profile.userId
                 isVerified: ZaloClient.profile.isOfficial || ZaloClient.profile.userId === ZaloClient.myCloudId
                 showStatusDot: friendCard.person
                 isOnline: ZaloClient.profile.userId !== "" && ZaloClient.profile.isOnline

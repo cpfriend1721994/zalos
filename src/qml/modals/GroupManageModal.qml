@@ -87,7 +87,11 @@ ZModal {
         itemSpacing: Theme.dp10
         avatarUrl: personRow.avatar
         personName: personRow.name
+        colorKey: personRow.uid
+        identityTitleColor: true
         title: personRow.name !== "" ? personRow.name : personRow.uid
+        titlePixelSize: Theme.fontCaption
+        titleBold: true
         trailingWidth: actionRow.width
 
         Accessible.role: Accessible.ListItem

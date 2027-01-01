@@ -212,6 +212,7 @@ private:
     bool m_hiddenPinReveal{false};
     StringSet m_archivedIds;
     QString previewTextFor(const ConversationItem& item) const;
+    QString previewPrefixFor(const ConversationItem& item) const;
     ConversationRowData rowDataOf(const ConversationItem& item) const;
     void emitRows(int first, int last, QList<int> roles = {});
     void emitEveryRow(const QList<int>& roles);

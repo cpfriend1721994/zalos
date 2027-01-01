@@ -78,6 +78,7 @@ public:
     void setLabelStyle(const QString& style) { assign(m_labelStyle, style, &ConversationRowItem::labelStyleChanged); }
     QString title() const { return m_title; }
     QString subtitle() const { return m_subtitle; }
+    QString subtitlePrefix() const { return m_subtitlePrefix; }
     QString timeText() const { return m_timeText; }
     bool isCurrent() const { return m_current; }
     void setIsCurrent(bool value) { assign(m_current, value, &ConversationRowItem::isCurrentChanged); }
@@ -162,6 +163,7 @@ private:
     QString m_labelStyle;
     QString m_title;
     QString m_subtitle;
+    QString m_subtitlePrefix;
     QString m_timeText;
     bool m_current{false};
     bool m_contentHidden{false};

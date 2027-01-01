@@ -55,6 +55,7 @@ ZPopup {
             avatarUrl: sugView.avatar
             avatarIcon: sugView.uid === "-1" ? "mention" : ""
             personName: sugView.name
+            colorKey: sugRow.mention && sugView.uid !== "-1" ? sugView.uid : ""
             title: sugRow.mention ? "@" + sugView.name : "/" + sugView.keyword
             titleBold: !sugRow.mention
             titleColor: sugRow.mention ? ThemeManager.textColor : Theme.linkColor

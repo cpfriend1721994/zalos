@@ -15,6 +15,11 @@ using ThemeColorMath::tintLightBase;
 
 namespace {
 
+constexpr std::array<QRgb, 8> kLightSenderSeeds{
+    0xFF1D4ED8, 0xFF0F766E, 0xFF15803D, 0xFFB45309, 0xFFBE185D, 0xFF6D28D9, 0xFF4338CA, 0xFF0369A1};
+constexpr std::array<QRgb, 8> kDarkSenderSeeds{
+    0xFF60A5FA, 0xFF2DD4BF, 0xFF4ADE80, 0xFFFBBF24, 0xFFF472B6, 0xFFA78BFA, 0xFF818CF8, 0xFF38BDF8};
+
 constexpr ZaloPalette kLightStandard{
     .accent = 0xFF0068FF, .accentHover = 0xFF0045AD, .accentTonal = 0xFFE5F1FF, .accentTonalText = 0xFF0045AD,
     .rail = 0xFF005AE0, .chat = 0xFFE0E3E8, .surface = 0xFFF8F9FB, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFFFFFFF,
@@ -378,15 +383,25 @@ void ThemeManager::refreshThemeTokens() {
     const QColor rail = railBackgroundColor();
     m_railDividerColor = mixUntilContrast(rail, railForegroundColor(), {rail},
                                           highContrast ? kRailDividerContrastHigh : kRailDividerContrast);
-    static constexpr std::array<QRgb, 8> kLightSenderSeeds{
-        0xFF1D4ED8, 0xFF0F766E, 0xFF15803D, 0xFFB45309, 0xFFBE185D, 0xFF6D28D9, 0xFF4338CA, 0xFF0369A1};
-    static constexpr std::array<QRgb, 8> kDarkSenderSeeds{
-        0xFF60A5FA, 0xFF2DD4BF, 0xFF4ADE80, 0xFFFBBF24, 0xFFF472B6, 0xFFA78BFA, 0xFF818CF8, 0xFF38BDF8};
     const auto& seeds = m_isDarkMode ? kDarkSenderSeeds : kLightSenderSeeds;
-    const QColor chatBg = chatBackgroundColor();
+    const QColor surface = opaque(surfaceColor());
+    const QColor card = opaque(cardBackgroundColor());
+    const QColor chatBg = opaque(chatBackgroundColor());
+    const QColor bubbleTheir = opaque(chatBubbleTheir());
+    const QColor bubbleMine = opaque(chatBubbleMine());
+    const QColor hoverSurface = compositeOver(hoverColor(), surface);
+    const QColor hoverCard = compositeOver(hoverColor(), card);
+    const QColor quoteHoverTheir = compositeOver(hoverColor(), bubbleTheir);
+    const QColor quoteHoverMine = compositeOver(hoverColor(), bubbleMine);
+    const QColor quoteSel = opaque(selectedColor());
     const double minRatio = highContrast ? 7.0 : 4.5;
     for (size_t i = 0; i < m_senderNameColors.size(); ++i) {
-        m_senderNameColors[i] = ensureContrast(QColor::fromRgba(seeds[i]), chatBg, minRatio, m_isDarkMode);
+        QColor c = QColor::fromRgba(seeds[i]);
+        for (const QColor& bg : {surface, card, chatBg, bubbleTheir, bubbleMine,
+                                 hoverSurface, hoverCard, quoteHoverTheir, quoteHoverMine, quoteSel}) {
+            c = ensureContrast(c, bg, minRatio, m_isDarkMode);
+        }
+        m_senderNameColors[i] = c;
     }
 }
 
@@ -746,14 +761,23 @@ QColor ThemeManager::mutedTextColor() const {
     return placeholderColor();
 }
 
-QColor ThemeManager::senderNameColor(const QString& key) const {
+size_t ThemeManager::identityColorSlot(const QString& key) {
     uint32_t hash = 2166136261u;
     for (const QChar ch : key) {
         hash ^= uint32_t(ch.unicode());
         hash *= 16777619u;
     }
-    const QColor color = m_senderNameColors[hash % m_senderNameColors.size()];
+    return size_t(hash % kLightSenderSeeds.size());
+}
+
+QColor ThemeManager::senderNameColor(const QString& key) const {
+    const QColor color = m_senderNameColors[identityColorSlot(key)];
     return color.isValid() ? color : secondaryTextColor();
+}
+
+QColor ThemeManager::avatarFillColor(const QString& key) const {
+    if (key.isEmpty()) return inputFillHoverColor();
+    return QColor::fromRgba(kLightSenderSeeds[identityColorSlot(key)]);
 }
 
 QColor ThemeManager::borderColor() const {
@@ -906,7 +930,7 @@ QColor ThemeManager::readableLinkColor(const QColor& base) const {
     QColor out = base;
     for (const QColor& background : {surfaceColor(), cardBackgroundColor()}) out = ensureContrast(out, background, 4.5, m_isDarkMode);
     if (m_themeMode == SystemTheme) return out;
-    for (const QColor& background : {selectedColor(), chatBackgroundColor(), chatBubbleMine()}) out = ensureContrast(out, background, 4.5, m_isDarkMode);
+    for (const QColor& background : {selectedColor(), pinnedColor(), chatBackgroundColor(), chatBubbleMine()}) out = ensureContrast(out, background, 4.5, m_isDarkMode);
     return out;
 }
 

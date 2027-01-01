@@ -14,6 +14,7 @@ public:
     QString name;
     QString avatarUrl;
     QString previewText;
+    QString previewPrefix;
     QString typingName;
     QString timestamp;
     QString tag;

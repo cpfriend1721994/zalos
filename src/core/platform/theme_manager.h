@@ -254,7 +254,9 @@ public:
     QColor textColor() const;
     QColor secondaryTextColor() const;
     QColor mutedTextColor() const;
+    static size_t identityColorSlot(const QString& key);
     QColor senderNameColor(const QString& key) const;
+    QColor avatarFillColor(const QString& key) const;
     QColor borderColor() const;
     QColor chatBubbleMine() const;
     QColor chatBubbleTheir() const;

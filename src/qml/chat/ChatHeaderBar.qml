@@ -45,6 +45,7 @@ Rectangle {
             size: 40
             avatarUrl: ZaloClient.currentConversationAvatar
             name: ZaloClient.currentConversationName
+            colorKey: ZaloClient.currentConversationId
             isOnline: ZaloClient.currentConversationIsOnline
             isGroup: ZaloClient.currentConversationIsGroup
             isVerified: ZaloClient.currentConversationIsOfficial || ZaloClient.currentConversationIsCloud

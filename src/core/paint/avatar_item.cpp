@@ -150,6 +150,12 @@ void AvatarItem::setName(const QString& name) {
     touch();
 }
 
+void AvatarItem::setColorKey(const QString& key) {
+    if (m_colorKey == key) return;
+    m_colorKey = key;
+    touch();
+}
+
 void AvatarItem::setAvatarSize(int size) {
     assign(m_size, size, &AvatarItem::avatarSizeChanged);
 }
@@ -304,10 +310,12 @@ bool AvatarItem::hasWaitingPicture() const {
 }
 
 QColor AvatarItem::paletteColor(const QString& key) const {
-    static constexpr std::array<QRgb, 7> kPalette{0xFF0284C7, 0xFF059669, 0xFFEA580C, 0xFFDC2626, 0xFF7C3AED, 0xFF2563EB, 0xFF0D9488};
-    if (key.isEmpty()) return ThemeManager::s_instance ? ThemeManager::s_instance->inputFillHoverColor() : QColor(Qt::gray);
-    const int index = textUtils().paletteIndex(key);
-    return QColor::fromRgb(kPalette[index >= 0 && index < int(kPalette.size()) ? size_t(index) : kPalette.size() - 1]);
+    if (const auto* theme = ThemeManager::s_instance) return theme->avatarFillColor(key);
+    return key.isEmpty() ? QColor(Qt::gray) : QColor::fromRgb(0x0369A1);
+}
+
+QColor AvatarItem::fallbackFillColorForTesting() const {
+    return paletteColor(m_colorKey.isEmpty() ? m_name : m_colorKey);
 }
 
 int AvatarItem::memberCells() const {
@@ -636,7 +644,7 @@ void AvatarItem::paintDisc(QSGNode* root, qreal dpr) const {
     if (fallback) {
         if (isMyDocs()) fill = QColor(0x00, 0x68, 0xFF);
         else if (isUnnamed() || !m_iconName.isEmpty()) fill = theme ? theme->accentColor() : QColor(0x00, 0x68, 0xFF);
-        else fill = paletteColor(m_name);
+        else fill = paletteColor(m_colorKey.isEmpty() ? m_name : m_colorKey);
     }
     const QRectF box = boundingRect();
     addDisc(root, window(), box, fill, badgeCuts(dpr), dpr);

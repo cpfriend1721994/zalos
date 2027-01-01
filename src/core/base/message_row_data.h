@@ -51,6 +51,7 @@ public:
     QString mediaUrl;
     QString reaction;
     QString quoteMsgId;
+    QString quoteSenderId;
     QString quoteSender;
     QString quoteText;
     QString quoteDisplayText;

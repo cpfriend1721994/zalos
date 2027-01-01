@@ -22,15 +22,19 @@ PersonRowItem {
     leftInset: Theme.dp4
     rightInset: Theme.dp4
     itemSpacing: Theme.dp8
-    lineSpacing: 0
+    lineSpacing: Theme.dp2
     avatarUrl: memberRow.memberAvatar
     personName: memberRow.memberName
+    colorKey: memberRow.memberId
+    identityTitleColor: memberRow.memberName !== ""
     title: (memberRow.memberName !== "" ? memberRow.memberName : I18n.t("Đang tải tên…", "Loading name…"))
            + (memberRow.memberIsMe ? I18n.t(" (Bạn)", " (You)") : "")
-    titleColor: memberRow.memberName !== "" ? ThemeManager.textColor : ThemeManager.secondaryTextColor
+    titlePixelSize: Theme.fontCaption
+    titleBold: true
+    titleColor: memberRow.memberName !== "" ? Theme.clearColor : ThemeManager.secondaryTextColor
     detail: memberRow.memberRole === "owner" ? I18n.t("Trưởng nhóm", "Owner")
               : (memberRow.memberRole !== "member" ? I18n.t("Phó nhóm", "Deputy") : "")
-    detailColor: Theme.linkColor
+    detailColor: ThemeManager.secondaryTextColor
     detailPixelSize: Theme.fontCaption
     highlighted: memberHover.hovered
     trailingWidth: memberRow.menuShown ? Theme.dp26 : 0

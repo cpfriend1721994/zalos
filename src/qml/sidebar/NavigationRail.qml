@@ -93,6 +93,7 @@ Rectangle {
                 size: root.compact ? 36 : 44
                 avatarUrl: ZaloClient.currentUserAvatar
                 name: ZaloClient.currentUserName
+                colorKey: ZaloClient.myUid
                 isOnline: ZaloClient.isConnected && ZaloClient.serverSettings.showOnlineStatus
                 showStatusDot: true
                 showOfflineDot: true

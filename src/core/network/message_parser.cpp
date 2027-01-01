@@ -308,6 +308,7 @@ void MessageParser::parseQuote() {
         qSender = c.displayName(owner);
         if (qSender.isEmpty()) qSender = quote.value("fromD").toString();
     }
+    item.setQuoteSenderId(owner);
     item.setQuoteSender(qSender);
     QString qText = quotePreviewText(quote);
     if ((qText == L("[Tin nhắn]", "[Message]") || qText == L("[Tệp đính kèm]", "[Attachment]"))

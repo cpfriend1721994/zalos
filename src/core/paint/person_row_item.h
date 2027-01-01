@@ -16,6 +16,8 @@ class PersonRowItem : public PressableItem {
     QML_NAMED_ELEMENT(PersonRowItem)
     Q_PROPERTY(QString avatarUrl READ avatarUrl WRITE setAvatarUrl NOTIFY avatarUrlChanged FINAL)
     Q_PROPERTY(QString personName READ personName WRITE setPersonName NOTIFY personNameChanged FINAL)
+    Q_PROPERTY(QString colorKey READ colorKey WRITE setColorKey NOTIFY colorKeyChanged FINAL)
+    Q_PROPERTY(bool identityTitleColor READ identityTitleColor WRITE setIdentityTitleColor NOTIFY identityTitleColorChanged FINAL)
     Q_PROPERTY(QString title READ title WRITE setTitle NOTIFY titleChanged FINAL)
     Q_PROPERTY(QString detail READ detail WRITE setDetail NOTIFY detailChanged FINAL)
     Q_PROPERTY(QString note READ note WRITE setNote NOTIFY noteChanged FINAL)
@@ -75,6 +77,11 @@ public:
     void setAvatarUrl(const QString& url) { assign(m_avatarUrl, url, &PersonRowItem::avatarUrlChanged); }
     QString personName() const { return m_personName; }
     void setPersonName(const QString& name) { assign(m_personName, name, &PersonRowItem::personNameChanged); }
+    QString colorKey() const { return m_colorKey; }
+    void setColorKey(const QString& key) { assign(m_colorKey, key, &PersonRowItem::colorKeyChanged); }
+    bool identityTitleColor() const { return m_identityTitleColor; }
+    void setIdentityTitleColor(bool on) { assignPaint(m_identityTitleColor, on, &PersonRowItem::identityTitleColorChanged); }
+    QColor resolvedTitleColor() const;
     QString title() const { return m_title; }
     void setTitle(const QString& title) { assign(m_title, title, &PersonRowItem::titleChanged); }
     QString detail() const { return m_detail; }
@@ -153,6 +160,8 @@ public:
 signals:
     void avatarUrlChanged();
     void personNameChanged();
+    void colorKeyChanged();
+    void identityTitleColorChanged();
     void titleChanged();
     void detailChanged();
     void noteChanged();
@@ -220,6 +229,7 @@ private:
     Tween m_tint;
     QString m_avatarUrl;
     QString m_personName;
+    QString m_colorKey;
     QString m_title;
     QString m_detail;
     QString m_note;
@@ -258,6 +268,7 @@ private:
     bool m_selectedFill{false};
     bool m_reusing{false};
     bool m_titleBold{false};
+    bool m_identityTitleColor{false};
 };
 
 }

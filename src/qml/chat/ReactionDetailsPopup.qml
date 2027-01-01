@@ -131,6 +131,7 @@ ZPopupMenu {
                 interactive: !personRow.modelData.isMe
                 avatarUrl: personRow.modelData.avatar
                 personName: personRow.modelData.name
+                colorKey: personRow.modelData.uid
                 title: personRow.modelData.name + (personRow.modelData.isMe ? I18n.t(" (Bạn)", " (You)") : "")
                 note: personRow.modelData.isMe ? "" : personRow.reactionText
                 titlePixelSize: Theme.fontBody

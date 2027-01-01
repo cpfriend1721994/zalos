@@ -3224,7 +3224,7 @@ Window {
             bool ok = true;
             const bool highContrast = (tm.themeMode() == ThemeManager::ZaloLight && tm.lightVariant() == ThemeManager::LightHighContrast)
                                       || (tm.themeMode() == ThemeManager::ZaloDark && tm.darkVariant() == ThemeManager::DarkHighContrast);
-            for (const QColor& bg : {tm.surfaceColor(), tm.cardBackgroundColor(), tm.selectedColor(), tm.chatBackgroundColor(), tm.chatBubbleMine()}) {
+            for (const QColor& bg : {tm.surfaceColor(), tm.cardBackgroundColor(), tm.selectedColor(), tm.pinnedColor(), tm.chatBackgroundColor(), tm.chatBubbleMine()}) {
                 for (const QColor& ink : {tm.uiLinkColor(), tm.dangerTextColor(), tm.successTextColor(), tm.secondaryTextColor(), tm.mutedTextColor()}) {
                     const double ratio = ThemeManager::contrastRatio(ink, bg);
                     if (ratio < 4.5) qWarning("%s on %s %.2f", qPrintable(ink.name()), qPrintable(bg.name()), ratio);
@@ -3238,12 +3238,35 @@ Window {
             }
             ok &= ThemeManager::contrastRatio(tm.secondaryTextColor(), tm.surfaceColor())
                   > ThemeManager::contrastRatio(tm.mutedTextColor(), tm.surfaceColor());
+            const auto over = [](const QColor& fg, const QColor& bg) {
+                const double a = fg.alphaF();
+                return QColor::fromRgbF(fg.redF() * a + bg.redF() * (1.0 - a),
+                                        fg.greenF() * a + bg.greenF() * (1.0 - a),
+                                        fg.blueF() * a + bg.blueF() * (1.0 - a));
+            };
+            const QColor hoverSurface = over(tm.hoverColor(), tm.surfaceColor());
+            const QColor hoverCard = over(tm.hoverColor(), tm.cardBackgroundColor());
+            const QColor hoverTheir = over(tm.hoverColor(), tm.chatBubbleTheir());
+            const QColor hoverMine = over(tm.hoverColor(), tm.chatBubbleMine());
             const double senderFloor = highContrast ? 7.0 : 4.5;
-            for (int i = 0; i < 8; ++i) {
+            QSet<size_t> avatarSlots;
+            for (int i = 0; i < 64; ++i) {
                 const QString key = QStringLiteral("sender-fixture-%1").arg(i);
                 const QColor c = tm.senderNameColor(key);
-                ok &= c == tm.senderNameColor(key) && ThemeManager::contrastRatio(c, tm.chatBackgroundColor()) >= senderFloor;
+                ok &= c == tm.senderNameColor(key);
+                for (const QColor& bg : {tm.surfaceColor(), tm.cardBackgroundColor(), tm.chatBackgroundColor(),
+                                         tm.chatBubbleTheir(), tm.chatBubbleMine(), hoverSurface, hoverCard,
+                                         hoverTheir, hoverMine, tm.selectedColor()}) {
+                    const double ratio = ThemeManager::contrastRatio(c, bg);
+                    if (ratio < senderFloor) qWarning("sender %s on %s %.2f < %.2f", qPrintable(c.name()), qPrintable(bg.name()), ratio, senderFloor);
+                    ok &= ratio >= senderFloor;
+                }
+                const QColor avatar = tm.avatarFillColor(key);
+                ok &= avatar == tm.avatarFillColor(key);
+                ok &= ThemeManager::contrastRatio(avatar, QColor(Qt::white)) >= 4.5;
+                avatarSlots.insert(ThemeManager::identityColorSlot(key));
             }
+            ok &= avatarSlots.size() == 8;
             return ok;
         };
         const auto textLevelsApart = [&tm](bool highContrast) {

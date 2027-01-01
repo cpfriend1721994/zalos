@@ -61,6 +61,7 @@ struct MessageExtras : public QSharedData {
     QString mediaUrl;
     QString href;
     QString quoteMsgId;
+    QString quoteSenderId;
     QString quoteSender;
     QString quoteText;
     QString customMessageType;
@@ -218,6 +219,17 @@ struct MessageItem {
         if (!ex && value.isEmpty()) return;
         if (ex && ex->quoteMsgId == value) return;
         ensureExtras()->quoteMsgId = value;
+    }
+
+    const QString& quoteSenderId() const {
+        const MessageExtras* ex = m_extras.constData();
+        return ex ? ex->quoteSenderId : emptyString();
+    }
+    void setQuoteSenderId(const QString& value) {
+        const MessageExtras* ex = m_extras.constData();
+        if (!ex && value.isEmpty()) return;
+        if (ex && ex->quoteSenderId == value) return;
+        ensureExtras()->quoteSenderId = value;
     }
 
     const QString& quoteSender() const {

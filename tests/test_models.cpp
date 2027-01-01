@@ -3995,6 +3995,71 @@ private slots:
         QCOMPARE(b.statusKind(), MessageStatus::Delivered);
         QCOMPARE(a.mediaUrl(), QStringLiteral("https://cdn.example/a.jpg"));
     }
+
+    void testPreviewPrefixAndQuoteSenderId()
+    {
+        ConversationModel convs;
+        ConversationItem group;
+        group.id = QStringLiteral("g-prefix");
+        group.name = QStringLiteral("Fixture Group");
+        group.isGroup = true;
+        group.senderPrefix = QStringLiteral("An: ");
+        group.lastMessage = QStringLiteral("Hello");
+        group.lastTs = 1000;
+        convs.setConversations({group});
+        const auto rowGroup = convs.data(convs.index(0), ConversationModel::RowDataRole).value<ConversationRowData>();
+        QCOMPARE(rowGroup.previewPrefix, QStringLiteral("An: "));
+        QCOMPARE(rowGroup.previewText, QStringLiteral("An: Hello"));
+
+        convs.setDraft(group.id, QStringLiteral("Unsent"));
+        const auto rowDraft = convs.data(convs.index(0), ConversationModel::RowDataRole).value<ConversationRowData>();
+        QCOMPARE(rowDraft.previewPrefix, QString());
+        convs.setDraft(group.id, QString());
+
+        convs.setSenderPrefix(group.id, QStringLiteral("Bạn: "));
+        convs.setEnglish(false);
+        QCOMPARE(convs.data(convs.index(0), ConversationModel::RowDataRole).value<ConversationRowData>().previewPrefix,
+                 QStringLiteral("Bạn: "));
+        convs.setEnglish(true);
+        QCOMPARE(convs.data(convs.index(0), ConversationModel::RowDataRole).value<ConversationRowData>().previewPrefix,
+                 QStringLiteral("You: "));
+
+        MessageModel msgs;
+        MessageItem orig;
+        orig.id = QStringLiteral("m-orig");
+        orig.cliMsgId = QStringLiteral("c-orig");
+        orig.senderId = QStringLiteral("u-peer");
+        orig.text = QStringLiteral("First");
+        orig.ts = 1000;
+
+        MessageItem replyExplicit;
+        replyExplicit.id = QStringLiteral("m-r1");
+        replyExplicit.cliMsgId = QStringLiteral("c-r1");
+        replyExplicit.senderId = QStringLiteral("u-me");
+        replyExplicit.isMine = true;
+        replyExplicit.text = QStringLiteral("Reply 1");
+        replyExplicit.setQuoteMsgId(QStringLiteral("m-orig"));
+        replyExplicit.setQuoteSenderId(QStringLiteral("u-explicit"));
+        replyExplicit.setQuoteSender(QStringLiteral("Explicit"));
+        replyExplicit.setQuoteText(QStringLiteral("First"));
+        replyExplicit.ts = 2000;
+
+        MessageItem replyFallback;
+        replyFallback.id = QStringLiteral("m-r2");
+        replyFallback.cliMsgId = QStringLiteral("c-r2");
+        replyFallback.senderId = QStringLiteral("u-me");
+        replyFallback.isMine = true;
+        replyFallback.text = QStringLiteral("Reply 2");
+        replyFallback.setQuoteMsgId(QStringLiteral("m-orig"));
+        replyFallback.setQuoteSender(QStringLiteral("Peer"));
+        replyFallback.setQuoteText(QStringLiteral("First"));
+        replyFallback.ts = 3000;
+
+        msgs.mergeMessages(QStringLiteral("g-prefix"), {orig, replyExplicit, replyFallback});
+        msgs.loadConversation(QStringLiteral("g-prefix"));
+        QCOMPARE(msgs.rowData(1).quoteSenderId, QStringLiteral("u-explicit"));
+        QCOMPARE(msgs.rowData(2).quoteSenderId, QStringLiteral("u-peer"));
+    }
 };
 
 QTEST_MAIN(TestModels)

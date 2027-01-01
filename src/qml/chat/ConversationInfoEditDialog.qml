@@ -57,6 +57,7 @@ ZDialog {
                     size: 56
                     avatarUrl: ZaloClient.currentConversationAvatar
                     name: ZaloClient.currentConversationName
+                    colorKey: ZaloClient.currentConversationId
                     isGroup: true
                     memberCount: ZaloClient.currentConversationMemberCount
                     memberAvatars: ZaloClient.groupComposite(ZaloClient.currentConversationId, ZaloClient.currentConversationMemberCount)

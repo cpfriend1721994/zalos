@@ -22,7 +22,10 @@
 #include "core/network/zalo_api_client.h"
 #include "core/network/zalo_client.h"
 #include "core/network/zalo_session.h"
+#include "core/paint/avatar_item.h"
 #include "core/paint/conversation_row_item.h"
+#include "core/paint/message_row_item.h"
+#include "core/paint/person_row_item.h"
 #include "core/paint/scene_paint.h"
 #include "core/paint/text_block.h"
 #include "core/platform/render_settings.h"
@@ -400,6 +403,151 @@ private slots:
         verify("settingsRailTitle", TextRole::Headline, QFont::DemiBold);
         verify("settingsPageTitle", TextRole::Title, QFont::DemiBold);
         verify("fontChoiceBox", TextRole::Body, QFont::Normal);
+    }
+
+    void testIdentityColorsQuoteAndSidebarPrefix() {
+        ThemeManager theme;
+        QSet<size_t> seenSlots;
+        for (int i = 0; i < 64; ++i) {
+            const QString key = QStringLiteral("id-fixture-%1").arg(i);
+            seenSlots.insert(ThemeManager::identityColorSlot(key));
+            QVERIFY(ThemeManager::contrastRatio(theme.avatarFillColor(key), QColor(Qt::white)) >= 4.5);
+        }
+        QCOMPARE(seenSlots.size(), size_t(8));
+
+        Zalos::Core::Paint::AvatarItem avatar;
+        avatar.setName(QStringLiteral("Alice"));
+        avatar.setColorKey(QStringLiteral("u-peer"));
+        const QColor expectedAvatar = theme.avatarFillColor(QStringLiteral("u-peer"));
+        QCOMPARE(avatar.fallbackFillColorForTesting(), expectedAvatar);
+        avatar.setName(QStringLiteral("Renamed Alice"));
+        QCOMPARE(avatar.fallbackFillColorForTesting(), expectedAvatar);
+
+        Zalos::Core::Models::MessageRowData msg;
+        msg.id = QStringLiteral("m-quote");
+        msg.senderId = QStringLiteral("u-me");
+        msg.isMine = true;
+        msg.text = QStringLiteral("Reply");
+        msg.displayText = msg.text;
+        msg.quoteMsgId = QStringLiteral("m-orig");
+        msg.quoteSenderId = QStringLiteral("u-peer");
+        msg.quoteSender = QStringLiteral("Peer");
+        msg.quoteText = QStringLiteral("Original");
+        msg.quoteDisplayText = msg.quoteText;
+        Zalos::Core::Paint::MessageRowItem msgRow;
+        msgRow.setRowData(msg);
+        QCOMPARE(msgRow.quoteAccentColor(), theme.senderNameColor(QStringLiteral("u-peer")));
+        msg.quoteSenderId.clear();
+        msgRow.setRowData(msg);
+        QCOMPARE(msgRow.quoteAccentColor(), theme.senderNameColor(QStringLiteral("Peer")));
+
+        const auto makeRowData = [] {
+            ConversationRowData d;
+            d.id = QStringLiteral("g-1");
+            d.name = QStringLiteral("Fixture Group");
+            d.previewPrefix = QStringLiteral("Bạn: ");
+            d.previewText = QStringLiteral("Bạn: Xin chào");
+            d.hasLastMessage = true;
+            d.isGroup = true;
+            return d;
+        };
+        QQmlEngine engine;
+        prepareEngine(engine);
+        const auto restore = qScopeGuard([&theme] { theme.setInterfaceScalePercent(100); });
+        for (const int percent : {100, 125, 150}) {
+            theme.setInterfaceScalePercent(percent);
+            QQuickWindow window;
+            window.resize(400, 100);
+            ConversationRowItem row;
+            row.setParentItem(window.contentItem());
+            row.setSize(QSizeF(320, 72));
+            row.setRowData(makeRowData());
+            QCOMPARE(row.subtitlePrefix(), QStringLiteral("Bạn: "));
+            QCOMPARE(row.subtitle(), QStringLiteral("Bạn: Xin chào"));
+            window.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&window));
+            QVERIFY(!window.grabWindow().isNull());
+        }
+
+        struct ReadyRow : ConversationRowItem {
+            using ConversationRowItem::componentComplete;
+        };
+        ReadyRow check;
+        check.componentComplete();
+        ConversationRowData d = makeRowData();
+        check.setRowData(d);
+        QCOMPARE(check.subtitlePrefix(), QStringLiteral("Bạn: "));
+        d.isTyping = true;
+        check.setRowData(d);
+        QCOMPARE(check.subtitlePrefix(), QString());
+        d.isTyping = false;
+        d.isHidden = true;
+        check.setRowData(d);
+        QCOMPARE(check.subtitlePrefix(), QString());
+        d.isHidden = false;
+        d.hasDraft = true;
+        check.setRowData(d);
+        QCOMPARE(check.subtitlePrefix(), QString());
+        d.hasDraft = false;
+        check.setRowData(d);
+        QCOMPARE(check.subtitlePrefix(), QStringLiteral("Bạn: "));
+        check.setContentHidden(true);
+        QCOMPARE(check.subtitlePrefix(), QString());
+        check.setContentHidden(false);
+        QCOMPARE(check.subtitlePrefix(), QStringLiteral("Bạn: "));
+        d.previewPrefix.clear();
+        d.previewText = QStringLiteral("18:46 gặp nhau");
+        check.setRowData(d);
+        QCOMPARE(check.subtitlePrefix(), QString());
+
+        Zalos::Core::Paint::PersonRowItem member;
+        member.setSize(QSizeF(280, 44));
+        member.setAvatarSize(32);
+        member.setPersonName(QStringLiteral("Peer"));
+        member.setColorKey(QStringLiteral("u-peer"));
+        member.setIdentityTitleColor(true);
+        member.setTitleColor(Qt::transparent);
+        QCOMPARE(member.resolvedTitleColor(), theme.senderNameColor(QStringLiteral("u-peer")));
+        QVERIFY(member.avatar());
+        QCOMPARE(member.avatar()->fallbackFillColorForTesting(), theme.avatarFillColor(QStringLiteral("u-peer")));
+        member.setTitleColor(theme.secondaryTextColor());
+        QCOMPARE(member.resolvedTitleColor(), theme.secondaryTextColor());
+
+        const auto probeRestore = qScopeGuard([] { ScenePaint::setFontProbeForTesting({}); });
+        for (const int percent : {100, 125, 150}) {
+            theme.setInterfaceScalePercent(percent);
+            QSet<FontUse> used;
+            QQuickWindow window;
+            window.resize(360, 120);
+            ScenePaint::setFontProbeForTesting([&](const QFont& font) {
+                used.insert({font.pixelSize(), int(font.weight())});
+            });
+            const auto infoObject = create(engine, "InfoMemberRow { memberId: 'u-peer'; memberName: 'Peer'; memberAvatar: ''; memberRole: 'owner'; memberIsMe: false; myRole: 'member'; width: 280 }");
+            auto* infoRow = qobject_cast<Zalos::Core::Paint::PersonRowItem*>(infoObject.get());
+            QVERIFY(infoRow);
+            infoRow->setParentItem(window.contentItem());
+            window.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&window));
+            QVERIFY(!window.grabWindow().isNull());
+            ScenePaint::setFontProbeForTesting({});
+            QVERIFY(infoRow->avatar());
+            const int avatarInitialPx = qMax(9, int(infoRow->avatar()->scaledSize() * 0.42));
+            const QSet<FontUse> expected{
+                {scaledTextPx(TextRole::Caption, percent / 100.0), int(QFont::DemiBold)},
+                {scaledTextPx(TextRole::Caption, percent / 100.0), int(QFont::Normal)},
+                {avatarInitialPx, int(QFont::DemiBold)}
+            };
+            QVERIFY2(used.contains({scaledTextPx(TextRole::Caption, percent / 100.0), int(QFont::DemiBold)}),
+                     qPrintable(QStringLiteral("at %1%: missing Caption DemiBold in %2").arg(percent).arg(describe(used))));
+            QVERIFY2(used.contains({scaledTextPx(TextRole::Caption, percent / 100.0), int(QFont::Normal)}),
+                     qPrintable(QStringLiteral("at %1%: missing Caption Normal in %2").arg(percent).arg(describe(used))));
+            QCOMPARE(used, expected);
+            QCOMPARE(infoRow->resolvedTitleColor(), theme.senderNameColor(QStringLiteral("u-peer")));
+            QCOMPARE(infoRow->detailColor(), theme.secondaryTextColor());
+            QVERIFY(infoRow->avatar());
+            QCOMPARE(infoRow->avatar()->fallbackFillColorForTesting(), theme.avatarFillColor(QStringLiteral("u-peer")));
+        }
+        theme.setInterfaceScalePercent(100);
     }
 
 private:

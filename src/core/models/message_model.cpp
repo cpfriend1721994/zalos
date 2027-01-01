@@ -403,6 +403,10 @@ MessageRowData MessageModel::rowData(int row) const {
     out.mediaUrl = item.mediaUrl();
     out.reaction = item.reaction;
     out.quoteMsgId = item.quoteMsgId();
+    out.quoteSenderId = item.quoteSenderId();
+    if (out.quoteSenderId.isEmpty() && !out.quoteMsgId.isEmpty()) {
+        if (const MessageItem* quoted = heldMessage(out.quoteMsgId)) out.quoteSenderId = quoted->senderId;
+    }
     out.quoteSender = item.quoteSender();
     out.quoteText = item.quoteText();
     out.quoteDisplayText = localizeNotice(out.quoteText, m_english);

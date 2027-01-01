@@ -32,6 +32,7 @@ class AvatarItem : public DrawnItem {
     Q_PROPERTY(bool showOfflineDot READ showOfflineDot WRITE setShowOfflineDot NOTIFY appearanceChanged FINAL)
     Q_PROPERTY(QVariantList memberAvatars READ memberAvatars WRITE setMemberAvatars NOTIFY appearanceChanged FINAL)
     Q_PROPERTY(QString iconName READ iconName WRITE setIconName NOTIFY appearanceChanged FINAL)
+    Q_PROPERTY(QString colorKey READ colorKey WRITE setColorKey NOTIFY appearanceChanged FINAL)
 
 public:
     enum class PictureState : quint8 { None, Loading, Ready, Failed };
@@ -63,6 +64,8 @@ public:
     void setPeople(const QString& url, bool group, int count, const QVariantList& members);
     QString iconName() const { return m_iconName; }
     void setIconName(const QString& name);
+    QString colorKey() const { return m_colorKey; }
+    void setColorKey(const QString& key);
 
     bool hasImage() const { return m_picture.state == PictureState::Ready; }
     bool isLoadSlow() const { return m_loadSlow; }
@@ -76,6 +79,7 @@ public:
     int cpuImageCountForTesting() const;
     bool statusDotShown() const;
     QColor statusDotColor() const;
+    QColor fallbackFillColorForTesting() const;
     QRectF badgeBox() const;
 
 signals:
@@ -155,6 +159,7 @@ private:
     QVariantList m_memberAvatars;
     QString m_name;
     QString m_iconName;
+    QString m_colorKey;
     std::optional<bool> m_isGroup;
     QMetaObject::Connection m_retryRequest;
     QMetaObject::Connection m_sceneInvalidatedConn;
