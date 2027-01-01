@@ -18,6 +18,7 @@ ZPopup {
                       : Math.min(menu.widthLimit, menu.standardWidth)
     padding: menu.sheet ? Theme.dp10 : Theme.dp6
     margins: Theme.dp8
+    docked: menu.sheet
     closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside
     property double hiddenAt: 0
     onAboutToHide: menu.hiddenAt = TextUtils.nowMs()
@@ -28,17 +29,5 @@ ZPopup {
     function switchSubmenu(next: ZPopupBase): void {
         if (menu.activeSubmenu !== null && menu.activeSubmenu !== next) menu.activeSubmenu.close();
         menu.activeSubmenu = next;
-    }
-    Binding {
-        target: menu
-        property: "x"
-        when: menu.sheet && ZOverlay.overlay !== null
-        value: ZOverlay.overlay ? (ZOverlay.overlay.width - menu.width) / 2 : 0
-    }
-    Binding {
-        target: menu
-        property: "y"
-        when: menu.sheet && ZOverlay.overlay !== null
-        value: ZOverlay.overlay ? ZOverlay.overlay.height - menu.height - Theme.dp8 : 0
     }
 }

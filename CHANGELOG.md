@@ -49,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Menus on Touchscreens:** in a narrow window, menus opened by touch now appear at the bottom centre of the window, where they are easy to reach, instead of where you tapped.
 - **Names Starting With an Emoji:** the picture in the middle of a profile QR code and the small pictures of a group showed a broken character for names that begin with an emoji. They now show the emoji.
 - **No "Seen" While Zalos Is Locked:** if Zalos locked itself with a chat still open, new messages in that chat were marked as seen, were not counted as unread and showed no notification. They now stay unread and notify you as usual, without showing who wrote or what, until you unlock.
 - **Notifications Wait for the Passcode:** clicking a notification while Zalos is locked opened the chat behind the lock screen and marked it as seen. The chat now opens after you unlock.

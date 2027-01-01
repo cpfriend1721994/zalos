@@ -5,6 +5,7 @@
 #include "core/media/voice_playback.h"
 #include "core/media/video_frame_image.h"
 #include "core/platform/popup_placement.h"
+#include "core/platform/z_overlay.h"
 #include "core/platform/shortcut_map.h"
 #include "core/platform/sound_engine.h"
 #include "core/network/hidden_chats.h"
@@ -4239,6 +4240,23 @@ Window {
             "            contentItem: Item { implicitWidth: 600; implicitHeight: 20 }\n"
             "        }\n"
             "    }\n"
+            "    Item {\n"
+            "        x: 120\n"
+            "        y: 90\n"
+            "        ZPopupMenu {\n"
+            "            objectName: 'offsetMenu'\n"
+            "            x: 7\n"
+            "            y: 5\n"
+            "            contentItem: Item { implicitWidth: 100; implicitHeight: 30 }\n"
+            "        }\n"
+            "    }\n"
+            "    ZPopupMenu {\n"
+            "        objectName: 'overlayMenu'\n"
+            "        parent: ZOverlay.overlay\n"
+            "        x: 30\n"
+            "        y: 40\n"
+            "        contentItem: Item { implicitWidth: 100; implicitHeight: 30 }\n"
+            "    }\n"
             "}\n";
         QQmlComponent comp(&engine);
         comp.setData(qml, QUrl(QStringLiteral("qrc:/Zalos/TestRailMenu.qml")));
@@ -4283,9 +4301,35 @@ Window {
         QTRY_VERIFY(railMenu->property("sheet").toBool());
         QTRY_VERIFY2(railMenu->property("width").toDouble() <= 360.0, qPrintable(QString::number(railMenu->property("width").toDouble())));
         QVERIFY(railMenu->property("width").toDouble() <= 390.0 - 16.0);
+        const auto shownAt = [](QObject* menu) {
+            auto* body = menu->property("contentItem").value<QQuickItem*>();
+            return body->parentItem()->mapRectToScene(QRectF(QPointF(), body->parentItem()->size()));
+        };
+        const auto docked = [&](QObject* menu) {
+            const QRectF frame = shownAt(menu);
+            return menu->property("opened").toBool() && qAbs(frame.center().x() - window->width() / 2.0) <= 0.5
+                && qAbs(frame.bottom() - (window->height() - menu->property("bottomMargin").toDouble())) < 0.01;
+        };
+        QTRY_VERIFY(docked(railMenu));
         QVERIFY(QMetaObject::invokeMethod(railMenu, "close"));
-        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, QPoint(200, 400));
+        window->resize(420, 700);
+        for (const char* name : {"offsetMenu", "overlayMenu"}) {
+            auto* menu = root->findChild<Zalos::Core::Platform::ZPopupBase*>(QString::fromLatin1(name));
+            QVERIFY2(menu, name);
+            QVERIFY(QMetaObject::invokeMethod(menu, "open"));
+            QTRY_VERIFY2(docked(menu), name);
+            QVERIFY(menu->containsScenePoint(shownAt(menu).center()));
+        }
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, QPoint(window->width() / 2, window->height() - 20));
         QTRY_VERIFY(!activity->touchActive());
+        for (const auto& [name, place] : {std::pair{"offsetMenu", QPointF(127, 95)}, std::pair{"overlayMenu", QPointF(30, 40)}}) {
+            auto* menu = root->findChild<QObject*>(QString::fromLatin1(name));
+            QVERIFY2(docked(menu), name);
+            QVERIFY(QMetaObject::invokeMethod(menu, "close"));
+            QVERIFY(QMetaObject::invokeMethod(menu, "open"));
+            QTRY_COMPARE(shownAt(menu).topLeft(), place);
+            QVERIFY(QMetaObject::invokeMethod(menu, "close"));
+        }
         window->removeEventFilter(activity);
     }
 

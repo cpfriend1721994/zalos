@@ -296,7 +296,7 @@ void ZPopupBase::disconnectHostAncestors() {
 }
 
 void ZPopupBase::attachHostIfNeeded(QQuickItem* overlay) {
-    const bool needsHost = overlay && parentItem() && parentItem() != overlay;
+    const bool needsHost = overlay && parentItem() && (parentItem() != overlay || m_openedDocked || m_popupHost);
     if (!needsHost) {
         detachHost();
         return;
@@ -332,7 +332,8 @@ void ZPopupBase::syncHostGeometry() {
         m_popupHost->setVisible(false);
         return;
     }
-    QPointF pos = mapToItem(overlay, QPointF(0.0, 0.0));
+    QPointF pos = m_openedDocked ? QPointF(qRound((overlay->width() - width()) / 2.0), overlay->height() - height())
+                                 : mapToItem(overlay, QPointF(0.0, 0.0));
     if (m_margins >= 0.0 || m_hasLeftMargin || m_hasRightMargin || m_hasTopMargin || m_hasBottomMargin) {
         const qreal lm = leftMargin() >= 0.0 ? leftMargin() : 0.0;
         const qreal rm = rightMargin() >= 0.0 ? rightMargin() : 0.0;
@@ -485,6 +486,12 @@ void ZPopupBase::setRightInset(qreal value) { changeInset(m_rightInset, value, &
 void ZPopupBase::setTopInset(qreal value) { changeInset(m_topInset, value, &ZPopupBase::topInsetChanged); }
 void ZPopupBase::setBottomInset(qreal value) { changeInset(m_bottomInset, value, &ZPopupBase::bottomInsetChanged); }
 
+void ZPopupBase::setDocked(bool docked) {
+    if (m_docked == docked) return;
+    m_docked = docked;
+    emit dockedChanged();
+}
+
 void ZPopupBase::setMargins(qreal value) {
     if (qFuzzyCompare(1.0 + m_margins, 1.0 + value)) return;
     m_margins = value;
@@ -596,6 +603,7 @@ void ZPopupBase::open() {
     if (window()) m_savedFocus = window()->activeFocusItem();
     syncImplicitSize();
     layoutChildren();
+    m_openedDocked = m_docked;
     m_opened = true;
     setVisible(true);
     ZOverlay::registerOpenPopup(this);

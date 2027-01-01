@@ -68,6 +68,7 @@ class ZPopupBase : public QQuickItem {
     Q_PROPERTY(qreal rightMargin READ rightMargin WRITE setRightMargin NOTIFY rightMarginChanged FINAL)
     Q_PROPERTY(qreal topMargin READ topMargin WRITE setTopMargin NOTIFY topMarginChanged FINAL)
     Q_PROPERTY(qreal bottomMargin READ bottomMargin WRITE setBottomMargin NOTIFY bottomMarginChanged FINAL)
+    Q_PROPERTY(bool docked READ isDocked WRITE setDocked NOTIFY dockedChanged FINAL)
     Q_PROPERTY(qreal availableWidth READ availableWidth NOTIFY availableSizeChanged FINAL)
     Q_PROPERTY(qreal availableHeight READ availableHeight NOTIFY availableSizeChanged FINAL)
     Q_PROPERTY(qreal implicitContentWidth READ implicitContentWidth NOTIFY implicitContentWidthChanged FINAL)
@@ -138,6 +139,8 @@ public:
     void setTopMargin(qreal value);
     qreal bottomMargin() const { return m_hasBottomMargin ? m_bottomMargin : m_margins; }
     void setBottomMargin(qreal value);
+    bool isDocked() const { return m_docked; }
+    void setDocked(bool docked);
 
     qreal availableWidth() const { return qMax<qreal>(0.0, width() - leftPadding() - rightPadding()); }
     qreal availableHeight() const { return qMax<qreal>(0.0, height() - topPadding() - bottomPadding()); }
@@ -181,6 +184,7 @@ signals:
     void rightMarginChanged();
     void topMarginChanged();
     void bottomMarginChanged();
+    void dockedChanged();
     void availableSizeChanged();
     void implicitContentWidthChanged();
     void implicitContentHeightChanged();
@@ -244,6 +248,8 @@ private:
     bool m_hasRightMargin{false};
     bool m_hasTopMargin{false};
     bool m_hasBottomMargin{false};
+    bool m_docked{false};
+    bool m_openedDocked{false};
 
     bool m_opening{false};
     bool m_closing{false};
