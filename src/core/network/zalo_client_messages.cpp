@@ -502,9 +502,7 @@ void ZaloClient::finishSelectConversation(const QString& id) {
     if (m_readState->isMarkedUnread(id)) m_readState->toggleMark(id);
     m_presence->forgetLastOnline();
     emit currentConversationChanged();
-    emit conversationStatusChanged();
     emit pinnedMessageChanged();
-    emit composerStateChanged();
 
     if (m_isLoggedIn && !id.isEmpty()) {
         sendSeenForCurrent();
@@ -1083,6 +1081,7 @@ void ZaloClient::applyAliases(const QHash<QString, QString>& complete) {
     }
     m_aliases = complete;
     if (touched.isEmpty()) return;
+    m_groupMembersCache.clear();
     {
         const ConversationBatch batch(m_conversationModel, m_offlineStore);
         for (const QString& uid : touched) applyProfileToConversation(uid);

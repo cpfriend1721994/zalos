@@ -417,7 +417,6 @@ void ZaloClient::changeFriendAlias(const QString& friendId, const QString& newAl
             if (failNoticeIf(ok, "Không xóa được biệt danh: ", "Failed to remove alias: ", err, code)) return;
             QHash<QString, QString> next = m_aliases;
             next.remove(friendId);
-            m_groupMembersCache.clear();
             applyAliases(next);
             emit notice(L("Đã xóa biệt danh", "Alias removed"));
         });
@@ -428,7 +427,6 @@ void ZaloClient::changeFriendAlias(const QString& friendId, const QString& newAl
         if (failNoticeIf(ok, "Không đổi được biệt danh: ", "Failed to change alias: ", err, code)) return;
         QHash<QString, QString> next = m_aliases;
         next.insert(friendId, clean);
-        m_groupMembersCache.clear();
         applyAliases(next);
         emit notice(L("Đã cập nhật biệt danh bạn bè", "Friend alias updated"));
     });

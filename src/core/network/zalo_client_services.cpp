@@ -8,6 +8,7 @@
 #include "base/app_settings.h"
 #include "base/folder_message.h"
 #include "base/text_fold.h"
+#include "base/timers.h"
 #include "blocked_users.h"
 #include "business_tools.h"
 #include "call/call_bridge.h"
@@ -546,14 +547,8 @@ void ZaloClient::wireUiAndLogin() {
     m_offlineStore = new Offline::ZaloOfflineStore(this);
     m_apiClient = new ZaloApiClient(this);
 
-    m_userLookupTimer = new QTimer(this);
-    m_userLookupTimer->setSingleShot(true);
-    m_userLookupTimer->setInterval(400);
-    connect(m_userLookupTimer, &QTimer::timeout, this, &ZaloClient::resolveUnknownUsers);
-    m_compositeLookupTimer = new QTimer(this);
-    m_compositeLookupTimer->setSingleShot(true);
-    m_compositeLookupTimer->setInterval(400);
-    connect(m_compositeLookupTimer, &QTimer::timeout, this, &ZaloClient::lookupCompositeMembers);
+    m_userLookupTimer = singleShotTimer(this, 400, &ZaloClient::resolveUnknownUsers);
+    m_compositeLookupTimer = singleShotTimer(this, 400, &ZaloClient::lookupCompositeMembers);
     m_messageModel->setSenderResolver([this](const QString& uid) {
         return qMakePair(displayNameOf(uid), m_users.value(uid).avatar);
     });
@@ -721,14 +716,8 @@ void ZaloClient::wireHistorySync(ZaloSession* session) {
 }
 
 void ZaloClient::wireServices() {
-    m_labelDebounce = new QTimer(this);
-    m_labelDebounce->setSingleShot(true);
-    m_labelDebounce->setInterval(1000);
-    connect(m_labelDebounce, &QTimer::timeout, this, &ZaloClient::loadLabels);
-    m_memoryTrimTimer = new QTimer(this);
-    m_memoryTrimTimer->setSingleShot(true);
-    m_memoryTrimTimer->setInterval(1500);
-    connect(m_memoryTrimTimer, &QTimer::timeout, this, &ZaloClient::memoryTrimRequested);
+    m_labelDebounce = singleShotTimer(this, 1000, &ZaloClient::loadLabels);
+    m_memoryTrimTimer = singleShotTimer(this, 1500, &ZaloClient::memoryTrimRequested);
     m_profileRefreshTimer = new QTimer(this);
     m_profileRefreshTimer->setInterval(15 * 60 * 1000);
     connect(m_profileRefreshTimer, &QTimer::timeout, this, [this]() {
@@ -738,10 +727,7 @@ void ZaloClient::wireServices() {
         loadAliases();
         m_readState->scheduleSync();
     });
-    m_groupLookupTimer = new QTimer(this);
-    m_groupLookupTimer->setSingleShot(true);
-    m_groupLookupTimer->setInterval(50);
-    connect(m_groupLookupTimer, &QTimer::timeout, this, [this]() {
+    m_groupLookupTimer = singleShotTimer(this, 50, [this]() {
         if (!m_isLoggedIn || m_pendingGroupLookups.isEmpty()) return;
         QStringList batch;
         for (auto it = m_pendingGroupLookups.begin(); it != m_pendingGroupLookups.end() && batch.size() < kGroupInfoBatch;) {
@@ -755,10 +741,7 @@ void ZaloClient::wireServices() {
         if (!batch.isEmpty()) loadGroupInfo(batch);
         if (!m_pendingGroupLookups.isEmpty()) m_groupLookupTimer->start();
     });
-    m_controlRefreshTimer = new QTimer(this);
-    m_controlRefreshTimer->setSingleShot(true);
-    m_controlRefreshTimer->setInterval(300);
-    connect(m_controlRefreshTimer, &QTimer::timeout, this, [this]() {
+    m_controlRefreshTimer = singleShotTimer(this, 300, [this]() {
         if (!m_isLoggedIn) {
             m_controlRefreshPending = 0;
             return;
@@ -1314,6 +1297,9 @@ void ZaloClient::wireRecentSearches() {
     connect(m_hiddenChats, &HiddenChats::threadsChanged, m_recentSearches, &RecentSearchModel::syncHidden);
     connect(m_hiddenChats, &HiddenChats::dropRequested, m_recentSearches, &RecentSearchModel::forgetHidden);
     connect(m_conversationModel, &Models::ConversationModel::memberAvatarsChanged, m_recentSearches, &RecentSearchModel::refreshSoon);
+    connect(m_conversationModel, &Models::ConversationModel::memberAvatarsChanged, this, [this](const QString& convId) {
+        if (convId == m_currentConvId) emit currentConversationDetailsChanged();
+    });
     for (const QAbstractItemModel* names : {static_cast<const QAbstractItemModel*>(m_conversationModel),
                                             static_cast<const QAbstractItemModel*>(m_contactModel)}) {
         connect(names, &QAbstractItemModel::dataChanged, m_recentSearches, &RecentSearchModel::refreshSoon);
@@ -1448,20 +1434,11 @@ void ZaloClient::wireNotifications() {
 }
 
 void ZaloClient::wireRealtimeTimers(ZaloSession* session) {
-    m_friendEventDebounce = new QTimer(this);
-    m_friendEventDebounce->setSingleShot(true);
-    m_friendEventDebounce->setInterval(1000);
-    connect(m_friendEventDebounce, &QTimer::timeout, this, &ZaloClient::refreshContacts);
+    m_friendEventDebounce = singleShotTimer(this, 1000, &ZaloClient::refreshContacts);
 
-    m_cloudPushDebounce = new QTimer(this);
-    m_cloudPushDebounce->setSingleShot(true);
-    m_cloudPushDebounce->setInterval(1500);
-    connect(m_cloudPushDebounce, &QTimer::timeout, this, &ZaloClient::refreshMyCloud);
+    m_cloudPushDebounce = singleShotTimer(this, 1500, &ZaloClient::refreshMyCloud);
 
-    m_rebuildContactsTimer = new QTimer(this);
-    m_rebuildContactsTimer->setSingleShot(true);
-    m_rebuildContactsTimer->setInterval(40);
-    connect(m_rebuildContactsTimer, &QTimer::timeout, this, &ZaloClient::rebuildContactsNow);
+    m_rebuildContactsTimer = singleShotTimer(this, 40, &ZaloClient::rebuildContactsNow);
 
     connect(session, &ZaloSession::realtimeStateChanged, this, [this, session](bool connected) {
         m_isConnected = connected;

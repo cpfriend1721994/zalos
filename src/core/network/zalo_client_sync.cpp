@@ -435,8 +435,9 @@ void ZaloClient::refreshStrangerRank(const QString& convId) {
 }
 
 void ZaloClient::syncFriendContext() {
-    m_conversationModel->setFriendContext(m_friendIds, m_officialIds, m_myUid, m_friendsKnown);
-    emit composerStateChanged();
+    if (m_conversationModel->setFriendContext(m_friendIds, m_officialIds, m_myUid, m_friendsKnown)) {
+        emit currentConversationDetailsChanged();
+    }
 }
 
 QString ZaloClient::composerLockReason() const {

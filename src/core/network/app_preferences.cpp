@@ -1,6 +1,7 @@
 #include "app_preferences.h"
 
 #include "base/app_settings.h"
+#include "base/timers.h"
 #include "platform/sound_engine.h"
 #include "platform/theme_manager.h"
 #include "platform/window_frame.h"
@@ -260,10 +261,7 @@ void AppPreferences::setChatBackgroundOpacity(qreal value) {
     if (qFuzzyCompare(m_chatBackgroundOpacity, bounded)) return;
     m_chatBackgroundOpacity = bounded;
     if (!m_opacitySaveTimer) {
-        m_opacitySaveTimer = new QTimer(this);
-        m_opacitySaveTimer->setSingleShot(true);
-        m_opacitySaveTimer->setInterval(kOpacitySaveDelayMs);
-        connect(m_opacitySaveTimer, &QTimer::timeout, this, &AppPreferences::saveOpacity);
+        m_opacitySaveTimer = singleShotTimer(this, kOpacitySaveDelayMs, &AppPreferences::saveOpacity);
         connect(qApp, &QCoreApplication::aboutToQuit, this, [this]() {
             if (m_opacitySaveTimer->isActive()) saveOpacity();
         });

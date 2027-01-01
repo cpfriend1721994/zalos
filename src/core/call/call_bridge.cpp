@@ -18,6 +18,7 @@
 
 #include "fs/file_utils.h"
 #include "base/app_settings.h"
+#include "base/timers.h"
 
 #include <algorithm>
 #include <utility>
@@ -68,17 +69,11 @@ CallBridge::CallBridge(Network::ZaloSession* session, QObject* parent)
     connect(m_devices, &CallDevices::cameraSelected, m_capture, &CallCapture::setPreferredCamera);
     connect(m_devices, &CallDevices::camerasScanned, m_capture, &CallCapture::setCameraPresent);
 
-    m_idleShutdownTimer = new QTimer(this);
-    m_idleShutdownTimer->setSingleShot(true);
-    m_idleShutdownTimer->setInterval(1500);
-    connect(m_idleShutdownTimer, &QTimer::timeout, this, [this] {
+    m_idleShutdownTimer = singleShotTimer(this, 1500, [this] {
         if (phase().isEmpty() || phase() == QLatin1String("ended")) shutdown();
     });
 
-    m_hangupWatchdog = new QTimer(this);
-    m_hangupWatchdog->setSingleShot(true);
-    m_hangupWatchdog->setInterval(1500);
-    connect(m_hangupWatchdog, &QTimer::timeout, this, [this] {
+    m_hangupWatchdog = singleShotTimer(this, 1500, [this] {
         const QString p = phase();
         if (p.isEmpty() || p == QLatin1String("ended")) return;
         if (isGroup()) sendGroupEndFallback(m_groupEndParams);
@@ -141,10 +136,7 @@ void CallBridge::startVideoPipeline() {
     connect(this, &CallBridge::peerVideoResetRequested, m_videoDecoder, &PeerVideoDecoder::reset, Qt::QueuedConnection);
     connect(m_videoDecoder, &PeerVideoDecoder::frameDecoded, this, &CallBridge::onPeerFrame, Qt::QueuedConnection);
     connect(m_videoDecoder, &PeerVideoDecoder::keyFrameNeeded, this, &CallBridge::requestKeyFrame, Qt::QueuedConnection);
-    m_peerVideoIdle = new QTimer(this);
-    m_peerVideoIdle->setSingleShot(true);
-    m_peerVideoIdle->setInterval(2000);
-    connect(m_peerVideoIdle, &QTimer::timeout, this, [this] {
+    m_peerVideoIdle = singleShotTimer(this, 2000, [this] {
         m_peerVideoActive = false;
         emit peerVideoChanged();
     });

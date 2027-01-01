@@ -114,7 +114,7 @@ public:
     void setSplitPriorityInbox(bool enabled);
     bool splitPriorityInbox() const { return m_splitPriorityInbox; }
     void setHideStrangers(bool on);
-    void setFriendContext(const QSet<QString>& friends, const QSet<QString>& officials, const QString& myUid, bool known);
+    bool setFriendContext(const QSet<QString>& friends, const QSet<QString>& officials, const QString& myUid, bool known);
     bool isStranger(const QString& convId) const;
     QVariantMap menuState(const QString& convId) const;
     void applyLabels(const QHash<QString, QVariantMap>& labels);

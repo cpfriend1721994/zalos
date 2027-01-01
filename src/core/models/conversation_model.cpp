@@ -667,10 +667,10 @@ void ConversationModel::setHideStrangers(bool on) {
     emit filterChanged();
 }
 
-void ConversationModel::setFriendContext(const QSet<QString>& friends, const QSet<QString>& officials,
+bool ConversationModel::setFriendContext(const QSet<QString>& friends, const QSet<QString>& officials,
                                          const QString& myUid, bool known) {
     if (sameStringSet(m_friendIds, friends) && sameStringSet(m_officialIds, officials)
-        && myUid == m_myUid && known == m_friendsKnown) return;
+        && myUid == m_myUid && known == m_friendsKnown) return false;
     m_friendIds = toStringSet(friends);
     m_officialIds = toStringSet(officials);
     m_myUid = myUid;
@@ -680,6 +680,7 @@ void ConversationModel::setFriendContext(const QSet<QString>& friends, const QSe
     }
     emitEveryRow({IsOfficialRole});
     emit filterChanged();
+    return true;
 }
 
 bool ConversationModel::isOfficialTitle(const ConversationItem& item, const QString& key) const {

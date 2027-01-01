@@ -1,5 +1,6 @@
 #include "../db/sqlite_db.h"
 #include "base/image_failures.h"
+#include "base/timers.h"
 #include "base/epoch_time.h"
 #include "network/label_manager.h"
 #include "media/voice_playback.h"
@@ -746,12 +747,7 @@ void returnFreedHeap() {
 
 void ZaloClient::releaseFreedMemory() {
     if (!m_trimTimer) {
-        m_trimTimer = new QTimer(this);
-        m_trimTimer->setSingleShot(true);
-        m_trimTimer->setInterval(2000);
-        connect(m_trimTimer, &QTimer::timeout, this, []() {
-            returnFreedHeap();
-        });
+        m_trimTimer = singleShotTimer(this, 2000, []() { returnFreedHeap(); });
     }
     m_trimTimer->start();
 }

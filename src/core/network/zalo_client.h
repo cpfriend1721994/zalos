@@ -905,6 +905,7 @@ private:
     void applyAliases(const QHash<QString, QString>& complete);
     void applyGroupInfo(const QJsonObject& gridInfoMap);
     void resolveGroupMembers(const QString& groupId);
+    void fetchMemberBatch(const QString& groupId, const QStringList& ids, qsizetype done, const QJsonObject& found);
     QHash<QString, QJsonArray> deliveredCandidates(const QJsonArray& msgs, bool isGroup) const;
     void sendDeliveredReceipts(const QJsonArray& msgs, bool isGroup);
     void resyncAfterReconnect();
@@ -1017,7 +1018,7 @@ private:
     Models::MessageItem toMessageItem(const QJsonObject& msg, bool isGroup, QString* threadId, QString* preview) const;
     static bool isQuietMessageType(const QString& msgType);
     void ensureConversation(const QString& threadId, bool isGroup);
-    void applyProfileToConversation(const QString& id);
+    void applyProfileToConversation(const QString& id, bool detailsChanged = false);
     QString resolvedSenderName(const Models::MessageItem& item) const;
     QString previewPrefixFor(const Models::MessageItem& item, bool isGroup) const;
     void refreshGroupSenderPrefixes(const QSet<QString>& uids);

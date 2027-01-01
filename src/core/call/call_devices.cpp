@@ -1,6 +1,7 @@
 #include "call_devices.h"
 
 #include "base/app_settings.h"
+#include "base/timers.h"
 #include "core/media/miniaudio_engine.h"
 #include "platform_camera.h"
 
@@ -50,10 +51,7 @@ CallDevices::CallDevices(QObject* parent) : QObject(parent) {
     m_selectedCameraId = AppSettings::readString(QStringLiteral("call/cameraDevice"));
     m_noiseSuppression = AppSettings::readBool(QStringLiteral("call/noiseSuppression"),
                                                qEnvironmentVariable("ZCALL_NOISE_SUPPRESSION") == QLatin1String("1"));
-    m_micVolumeTimer = new QTimer(this);
-    m_micVolumeTimer->setSingleShot(true);
-    m_micVolumeTimer->setInterval(50);
-    connect(m_micVolumeTimer, &QTimer::timeout, this, &CallDevices::flushMicVolume);
+    m_micVolumeTimer = singleShotTimer(this, 50, &CallDevices::flushMicVolume);
 }
 
 void CallDevices::sendSelection() {

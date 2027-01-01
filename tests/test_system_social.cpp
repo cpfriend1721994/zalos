@@ -30,9 +30,14 @@
 #include "test_support_loopback.h"
 #include "core/network/pin_board.h"
 #include "core/network/poll_board.h"
+#include <QCryptographicHash>
 #include <QPalette>
 #include <QUrlQuery>
+#include "core/network/qr_login.h"
 #include "core/network/reminder_board.h"
+#include "core/offline/media_archive.h"
+#include "core/platform/qr_image_provider.h"
+#include "core/platform/storage_manager.h"
 #include "core/platform/desktop_notifications.h"
 #include "core/platform/screenshot_service.h"
 #include "core/network/ai_stickers.h"
@@ -99,6 +104,69 @@ PinBoard::Hooks pinFixtureHooks(ZaloSession* session, QStringList* notices) {
     hooks.displayName = [](const QString&) { return QStringLiteral("Fixture A"); };
     return hooks;
 }
+
+class MemberLookupFixture {
+public:
+    explicit MemberLookupFixture(int strangers)
+        : m_api([this](const TestSupport::LoopbackApi::Request& r) { return answer(r); }) {
+        QJsonArray members{"u-me_0"};
+        for (int i = 0; i < strangers; ++i) members.append(QStringLiteral("u-far-%1_0").arg(i));
+        m_info = QJsonObject{{"name", "Fixture Large Group"}, {"avt", "https://example.com/large.jpg"},
+                             {"totalMember", members.size()}, {"creatorId", "u-me"}, {"memVerList", members}};
+        m_client.setMyUidForTesting(QStringLiteral("u-me"));
+        m_client.groupMembers(group());
+        QObject::connect(&m_client, &ZaloClient::groupMembersChanged, &m_client, [this](const QString& id) {
+            if (id != group()) return;
+            ++m_notified;
+            m_client.groupMembers(id);
+        });
+        m_client.apiClient()->session()->setLoginInfoForTesting(m_api.loginInfo(QStringLiteral("u-me")));
+        m_client.setLoggedInForTesting(true);
+    }
+
+    static QString group() { return QStringLiteral("g-many"); }
+    ZaloClient& client() { return m_client; }
+    QList<int> asked() const { return m_asked; }
+    int notified() const { return m_notified; }
+    void failFrom(int batch) { m_failFrom = batch; }
+    void hide(const QString& uid) { m_hidden = uid; }
+    void announce() {
+        m_client.applyGroupInfoForTesting(QJsonObject{{group(), m_info}});
+        m_notified = 0;
+    }
+    int named() {
+        int count = 0;
+        for (const QVariant& row : m_client.groupMembers(group())) {
+            if (row.toMap().value(QStringLiteral("realName")).toString().startsWith(QLatin1String("Fixture "))) ++count;
+        }
+        return count;
+    }
+
+private:
+    QByteArray answer(const TestSupport::LoopbackApi::Request& r) {
+        const QUrl url(r.target);
+        if (url.path() != QLatin1String("/api/social/group/members")) return TestSupport::jsonEnvelope(1);
+        const QString params = QUrlQuery(url.query(QUrl::FullyEncoded)).queryItemValue(QStringLiteral("params"), QUrl::FullyDecoded);
+        const QByteArray json = ZaloCrypto::decodeAES(QString::fromLatin1(QByteArray(32, 'A').toBase64()), params.toUtf8());
+        const QJsonArray ids = QJsonDocument::fromJson(json).object().value("friend_pversion_map").toArray();
+        m_asked << int(ids.size());
+        if (m_failFrom > 0 && m_asked.size() >= m_failFrom) return TestSupport::jsonEnvelope(1);
+        QJsonObject profiles;
+        for (const QJsonValue& v : ids) {
+            const QString uid = v.toString().chopped(2);
+            if (uid != m_hidden) profiles.insert(uid, QJsonObject{{"displayName", "Fixture " + uid}, {"avatar", ""}});
+        }
+        return TestSupport::jsonEnvelope(0, QJsonObject{{"profiles", profiles}});
+    }
+
+    QList<int> m_asked;
+    int m_failFrom{0};
+    int m_notified{0};
+    QString m_hidden;
+    QJsonObject m_info;
+    TestSupport::LoopbackApi m_api;
+    ZaloClient m_client;
+};
 
 class OwnStatusFixture {
 public:
@@ -2888,6 +2956,254 @@ private slots:
         QCOMPARE(client.myGroupRole(QStringLiteral("g-adm")), QStringLiteral("admin"));
     }
 
+    void testSwitchingChatsNotifiesEachStateOnce() {
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.applyGroupInfoForTesting(QJsonObject{{"g-switch", QJsonObject{{"name", "Fixture Switch Group"}, {"totalMember", 7}}}});
+        selectConversationSettled(client, QStringLiteral("u-switch"), QStringLiteral("Fixture Peer"), QString());
+
+        QSignalSpy switched(&client, &ZaloClient::currentConversationChanged);
+        QSignalSpy details(&client, &ZaloClient::currentConversationDetailsChanged);
+        QSignalSpy status(&client, &ZaloClient::conversationStatusChanged);
+        QSignalSpy composer(&client, &ZaloClient::composerStateChanged);
+        QSignalSpy pinned(&client, &ZaloClient::pinnedMessageChanged);
+        QString subtitleAtEmit;
+        connect(&client, &ZaloClient::conversationStatusChanged, &client,
+                [&client, &subtitleAtEmit]() { subtitleAtEmit = client.currentConversationSubtitle(); });
+        selectConversationSettled(client, QStringLiteral("g-switch"), QStringLiteral("Fixture Switch Group"), QString());
+        QCOMPARE(switched.count(), 1);
+        QCOMPARE(details.count(), 1);
+        QCOMPARE(status.count(), 1);
+        QCOMPARE(composer.count(), 1);
+        QVERIFY(pinned.count() >= 1);
+        QVERIFY(subtitleAtEmit.startsWith(QStringLiteral("7 ")));
+    }
+
+    void testUnchangedProfilesStayQuiet() {
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        const auto row = [&client](const QString& id, const QString& name, bool group) {
+            ConversationItem item;
+            item.id = id;
+            item.name = name;
+            item.isGroup = group;
+            item.memberCount = group ? 3 : 0;
+            client.conversationModel()->upsertConversation(item);
+        };
+        const auto apply = [&client](const QString& name, int members) {
+            client.applyGroupInfoForTesting(QJsonObject{{"g-quiet", QJsonObject{{"name", name}, {"totalMember", members},
+                {"creatorId", "u-owner"}, {"memVerList", QJsonArray{"u-owner_0", "u-me_0"}}}}});
+        };
+        row(QStringLiteral("g-quiet"), QStringLiteral("Fixture Quiet Group"), true);
+        row(QStringLiteral("u-quiet"), QStringLiteral("Fixture Quiet"), false);
+        client.setUserForTesting(QStringLiteral("u-quiet"), QStringLiteral("Fixture Quiet"), QString());
+        selectConversationSettled(client, QStringLiteral("g-quiet"), QStringLiteral("Fixture Quiet Group"), QString());
+
+        QSignalSpy details(&client, &ZaloClient::currentConversationDetailsChanged);
+        QSignalSpy status(&client, &ZaloClient::conversationStatusChanged);
+        QSignalSpy composer(&client, &ZaloClient::composerStateChanged);
+        apply(QStringLiteral("Fixture Quiet Group"), 3);
+        QVERIFY(details.count() >= 1);
+        QCOMPARE(client.currentConversationMemberCount(), 3);
+
+        details.clear();
+        status.clear();
+        apply(QStringLiteral("Fixture Quiet Group"), 3);
+        QCOMPARE(details.count(), 0);
+        QCOMPARE(status.count(), 0);
+
+        apply(QStringLiteral("Fixture Quiet Group"), 4);
+        QCOMPARE(details.count(), 1);
+        QCOMPARE(status.count(), 1);
+        QCOMPARE(client.currentConversationMemberCount(), 4);
+        apply(QStringLiteral("Fixture Renamed Group"), 4);
+        QCOMPARE(details.count(), 2);
+        QCOMPARE(client.currentConversationName(), QStringLiteral("Fixture Renamed Group"));
+
+        selectConversationSettled(client, QStringLiteral("u-quiet"), QStringLiteral("Fixture Quiet"), QString());
+        details.clear();
+        client.applyAliasesForTesting({{QStringLiteral("u-quiet"), QStringLiteral("Fixture Alias")}});
+        QCOMPARE(details.count(), 1);
+        QCOMPARE(client.currentConversationName(), QStringLiteral("Fixture Alias"));
+
+        composer.clear();
+        client.setFriendsForTesting({QStringLiteral("u-quiet")});
+        QCOMPARE(composer.count(), 1);
+        client.setFriendsForTesting({QStringLiteral("u-quiet")});
+        client.rebuildContactsForTesting();
+        QCOMPARE(composer.count(), 1);
+        client.setFriendsForTesting({});
+        QCOMPARE(composer.count(), 2);
+    }
+
+    void testClosedAccountStopsCallsEvenWhenTheNameStays() {
+        const QString uid = QStringLiteral("u-closed");
+        TestSupport::LoopbackApi api([&uid](const TestSupport::LoopbackApi::Request& r) {
+            if (!r.target.contains(QStringLiteral("/api/social/friend/getprofiles"))) return TestSupport::jsonEnvelope(1);
+            return TestSupport::jsonEnvelope(0, QJsonObject{{"changed_profiles", QJsonObject{
+                {uid, QJsonObject{{"displayName", "Fixture Closed"}, {"avatar", ""}, {"accountStatus", 1}}}}}});
+        });
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        client.setLoggedInForTesting(true);
+        client.openConversationWithContact(uid, QStringLiteral("Fixture Closed"), QString());
+        QTRY_VERIFY(!client.isCacheMergePendingForTesting(uid));
+        QVERIFY(client.currentConversationCanCall());
+        QSignalSpy details(&client, &ZaloClient::currentConversationDetailsChanged);
+        client.resolveUnknownUsersForTesting();
+        QTRY_VERIFY_WITH_TIMEOUT(!client.currentConversationCanCall(), 5000);
+        QCOMPARE(details.count(), 1);
+    }
+
+    void testLargeGroupNamesArriveInTwoSteps() {
+        MemberLookupFixture f(250);
+        f.hide(QStringLiteral("u-far-120"));
+        ZaloClient& client = f.client();
+        const QString other = QStringLiteral("g-apart");
+        client.setUserForTesting(QStringLiteral("u-near"), QStringLiteral("Fixture Near"), QString());
+        client.setLoggedInForTesting(false);
+        client.groupMembers(other);
+        client.setLoggedInForTesting(true);
+        client.applyGroupInfoForTesting(QJsonObject{{other, QJsonObject{{"name", "Fixture Apart"}, {"avt", "https://example.com/apart.jpg"},
+            {"totalMember", 2}, {"creatorId", "u-me"}, {"memVerList", QJsonArray{"u-me_0", "u-near_0"}}}}});
+        QCOMPARE(client.groupMembers(other).size(), 2);
+        QVERIFY(client.groupMembersCachedForTesting(other));
+
+        f.announce();
+        QTRY_COMPARE_WITH_TIMEOUT(f.notified(), 2, 5000);
+        QCOMPARE(f.asked(), (QList<int>{100, 100, 50}));
+        QCOMPARE(f.named(), 249);
+        QVERIFY(client.groupMembersCachedForTesting(other));
+        QTest::qWait(200);
+        QCOMPARE(f.notified(), 2);
+        QCOMPARE(f.asked().size(), 3);
+    }
+
+    void testFailedMemberBatchKeepsTheNamesAlreadyFetched() {
+        {
+            MemberLookupFixture f(250);
+            f.failFrom(2);
+            f.announce();
+            QTRY_COMPARE_WITH_TIMEOUT(f.asked().size(), 2, 5000);
+            QCOMPARE(f.asked(), (QList<int>{100, 100}));
+            QCOMPARE(f.named(), 100);
+            QTest::qWait(200);
+            QCOMPARE(f.asked().size(), 2);
+            QCOMPARE(f.notified(), 1);
+
+            f.failFrom(0);
+            f.announce();
+            QTRY_COMPARE_WITH_TIMEOUT(f.notified(), 2, 5000);
+            QCOMPARE(f.asked(), (QList<int>{100, 100, 100, 50}));
+            QCOMPARE(f.named(), 250);
+        }
+        {
+            MemberLookupFixture f(150);
+            f.failFrom(1);
+            f.announce();
+            QTRY_COMPARE_WITH_TIMEOUT(f.asked().size(), 1, 5000);
+            QTest::qWait(200);
+            QCOMPARE(f.asked().size(), 1);
+            QCOMPARE(f.notified(), 0);
+        }
+    }
+
+    void testLogoutDropsPicturesButKeepsTheNewSignInCode() {
+        using Zalos::Core::Platform::QrImageProvider;
+        QrImageProvider provider;
+        const auto drawn = [&provider](const QString& url) {
+            QSize size;
+            const QImage image = provider.requestImage(url.mid(QStringLiteral("image://qr/").size()), &size, QSize(120, 120));
+            for (int y = 0; y < image.height(); ++y) {
+                for (int x = 0; x < image.width(); ++x) {
+                    if (image.pixelColor(x, y) != QColor(Qt::white)) return true;
+                }
+            }
+            return false;
+        };
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setLoggedInForTesting(true);
+        int cleaned = 0;
+        client.storage()->setAvatarMemoryCleaner([&cleaned]() { ++cleaned; });
+        QImage picture(32, 32, QImage::Format_ARGB32);
+        picture.fill(Qt::black);
+        const QString accountCode = QrImageProvider::publishImage(picture);
+        QVERIFY(drawn(accountCode));
+
+        QrLogin* qr = client.qrLogin();
+        connect(qr, &QrLogin::stepChanged, &client, [qr]() {
+            if (qr->imageUrl().isEmpty()) qr->showCode(QStringLiteral("https://example.com/code.png"), QStringLiteral("fixture-sign-in"));
+        });
+        client.logout();
+        QCOMPARE(cleaned, 1);
+        QVERIFY(!drawn(accountCode));
+        QVERIFY(!qr->renderedUrl().isEmpty());
+        QVERIFY(drawn(qr->renderedUrl()));
+        QrImageProvider::clearRegistry();
+    }
+
+    void testDisbandingAGroupKeepsItsSavedMedia() {
+        const QString group = QStringLiteral("g-disband");
+        const QString url = QStringLiteral("https://f9-zpcloud.zdn.vn/fixture-disband.jpg");
+        QTemporaryDir base;
+        QTemporaryDir cache;
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request& r) {
+            return TestSupport::jsonEnvelope(r.target.contains(QStringLiteral("/api/group/disperse")) ? 0 : 1, QJsonObject{});
+        });
+        ZaloClient client;
+        auto* archive = client.mediaArchive();
+        archive->setBaseDirectoryForTesting(base.path());
+        archive->setCacheDirectoryForTesting(cache.path());
+        archive->setAutoSavePhotos(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.offlineStore()->bindOwner(QStringLiteral("u-me"));
+        client.openOfflineCacheForTesting(QStringLiteral("u-me"));
+        QVERIFY(archive->isBound());
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        client.setLoggedInForTesting(true);
+
+        ConversationItem chat;
+        chat.id = group;
+        chat.name = QStringLiteral("Fixture Disband Group");
+        chat.isGroup = true;
+        chat.lastTs = 1700000000000LL;
+        client.conversationModel()->upsertConversation(chat);
+        client.offlineStore()->saveConversation(chat);
+        client.setGroupForTesting(group, chat.name, QString());
+
+        QVERIFY(QDir().mkpath(cache.path() + QStringLiteral("/avatars")));
+        const QByteArray bytes("FIXTURE_PHOTO_BYTES");
+        QFile source(cache.path() + QStringLiteral("/avatars/")
+                     + QString::fromLatin1(QCryptographicHash::hash(QUrl(url).toEncoded(), QCryptographicHash::Md5).toHex()));
+        QVERIFY(source.open(QIODevice::WriteOnly));
+        QCOMPARE(source.write(bytes), qint64(bytes.size()));
+        source.close();
+        MessageItem photo;
+        photo.id = QStringLiteral("8801");
+        photo.senderId = QStringLiteral("u-peer");
+        photo.setMessageType(MessageType::Image);
+        photo.setMediaUrl(url);
+        photo.setHref(url);
+        photo.ts = chat.lastTs;
+        QVERIFY(client.offlineStore()->saveMessage(group, photo, QJsonObject{{"msgId", photo.id}}, true));
+        archive->enqueueMessage(group, photo);
+        QTRY_VERIFY_WITH_TIMEOUT(!archive->localPathForUrl(url).isEmpty(), 5000);
+        const QString saved = archive->localPathForUrl(url);
+        QCOMPARE(client.offlineStore()->loadMessages(group).size(), 1);
+
+        client.groupAdmin()->disperseGroup(group);
+        QTRY_VERIFY_WITH_TIMEOUT(!client.conversationModel()->contains(group), 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(client.offlineStore()->loadMessages(group).isEmpty(), 5000);
+        QCOMPARE(archive->localPathForUrl(url), saved);
+        QFile kept(saved);
+        QVERIFY(kept.open(QIODevice::ReadOnly));
+        QCOMPARE(kept.readAll(), bytes);
+        const auto usage = archive->conversationUsage();
+        QVERIFY(std::any_of(usage.cbegin(), usage.cend(), [&group](const auto& row) { return row.convId == group && row.files == 1; }));
+    }
+
     void testGroupMembersCacheIsBoundedByMembers() {
         ZaloClient client;
         client.setMyUidForTesting(QStringLiteral("u-me"));
@@ -2939,6 +3255,31 @@ private slots:
             {"name", "Fixture Group 0"}, {"totalMember", 2}, {"creatorId", "u-gm-a"},
             {"memVerList", QJsonArray{"u-gm-a_1", "u-me_1"}}}}});
         QCOMPARE(client.groupMembers(QStringLiteral("g-lru-0")).size(), 2);
+    }
+
+    void testAliasesAndPicturesReachTheOpenGroup() {
+        ZaloClient client;
+        const QString group = QStringLiteral("g-open");
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setUserForTesting(QStringLiteral("u-far"), QStringLiteral("Fixture Far"), QString());
+        client.applyGroupInfoForTesting(QJsonObject{{group, QJsonObject{{"name", "Fixture Open Group"}, {"totalMember", 2},
+            {"creatorId", "u-far"}, {"memVerList", QJsonArray{"u-far_0", "u-me_0"}}}}});
+        selectConversationSettled(client, group, QStringLiteral("Fixture Open Group"), QString());
+        const auto ownerName = [&] { return client.groupMembers(group).first().toMap().value(QStringLiteral("name")).toString(); };
+        QCOMPARE(ownerName(), QStringLiteral("Fixture Far"));
+        client.applyAliasesForTesting({{QStringLiteral("u-far"), QStringLiteral("Fixture Alias")}});
+        QCOMPARE(ownerName(), QStringLiteral("Fixture Alias"));
+        client.applyAliasesForTesting({});
+        QCOMPARE(ownerName(), QStringLiteral("Fixture Far"));
+
+        QSignalSpy details(&client, &ZaloClient::currentConversationDetailsChanged);
+        const QVariantList faces{QVariantMap{{"name", "Fixture Far"}, {"avatar", "https://example.com/far.jpg"}}};
+        client.conversationModel()->setMemberAvatars(group, faces);
+        QCOMPARE(details.count(), 1);
+        QCOMPARE(client.groupComposite(group), faces);
+        client.conversationModel()->setMemberAvatars(group, faces);
+        client.conversationModel()->setMemberAvatars(QStringLiteral("g-other"), faces);
+        QCOMPARE(details.count(), 1);
     }
 
     void testPendingApproveCountShapes() {
