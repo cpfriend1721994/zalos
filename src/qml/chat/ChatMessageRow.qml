@@ -301,6 +301,7 @@ MessageRowItem {
                 id: stickerComponent
                 Item {
                     id: stickerBox
+                    objectName: "messageSticker"
                     implicitWidth: Theme.dp(130)
                     implicitHeight: Theme.dp(130)
                     ZSticker {
@@ -338,7 +339,7 @@ MessageRowItem {
                         onClicked: function(mouse: MouseEvent): void {
                             if (mouse.button === Qt.RightButton) {
                                 msgRow.openMessageMenuRequested(stickerBox, msgRow.menuInfo(), mouse.x, mouse.y);
-                            } else if (stickerImage.status === Image.Ready) {
+                            } else if (stickerImage.status === Image.Ready && !ZaloClient.stickers.openPackOf(rowExtra.stickerInfo)) {
                                 stickerMouse.viewerItems = [{ msgId: msgRow.msgId, url: msgRow.mediaUrl, thumb: msgRow.mediaUrl,
                                                               senderName: msgRow.senderName, isMine: msgRow.isMine, ts: msgRow.ts }];
                                 ImageViewerState.show(stickerMouse.viewerItems, 0);

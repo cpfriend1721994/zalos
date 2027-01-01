@@ -118,7 +118,8 @@ Item {
                     if (mouse.button === Qt.RightButton) {
                         runItem.menuRequested(tile, tile.media.menuInfo, mouse.x, mouse.y);
                     } else if (tile.sticker) {
-                        if (tile.tileSticker !== null && tile.tileSticker.status === Image.Ready)
+                        if (tile.tileSticker !== null && tile.tileSticker.status === Image.Ready
+                                && !ZaloClient.stickers.openPackOf(tile.media.stickerInfo))
                             ImageViewerState.show(tile.media.viewerItems, 0);
                     } else if (tile.tileImage !== null && tile.tileImage.status === Image.Error
                                && !ZaloClient.isMediaTooLarge(tile.media.mediaUrl)) {

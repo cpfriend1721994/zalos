@@ -48,6 +48,7 @@ public:
         std::function<void(qint64, qint64, int)> send;
         std::function<void(const QVariantMap&)> sendAi;
         std::function<QString()> account;
+        std::function<bool()> canSend;
     };
 
     static QVariantMap describe(const QJsonObject& detail);
@@ -84,6 +85,7 @@ public:
     Q_INVOKABLE bool isPersonalCategory(int cateId) const;
     Q_INVOKABLE void togglePersonalCategory(int cateId);
     void openPack(int cateId);
+    Q_INVOKABLE bool openPackOf(const QVariant& source);
     void lookup(const QString& keyword, int limit, std::function<void(const QVariantList&)> done);
     QString suggestKeyword(const QString& draft, const QString& fallback);
     static QString matchSuggestKeyword(const QString& draft, const QSet<QString>& keywords, int maxWords);
@@ -139,6 +141,7 @@ private:
     QSet<int> m_packChecks;
     QSet<int> m_packFetches;
     QHash<int, PackProblem> m_packProblems;
+    QSet<int> m_retiredPacks;
     QVariantList m_ai;
     qint64 m_aiExpiresAt{0};
     bool m_aiLoading{false};

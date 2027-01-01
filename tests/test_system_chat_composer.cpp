@@ -207,6 +207,103 @@ private slots:
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/test_sticker_pack_unavailable.png"));
     }
 
+    void testClickingAStickerOpensItsPack() {
+        QTemporaryDir pictures;
+        QVERIFY(pictures.isValid());
+        QImage picture(130, 130, QImage::Format_ARGB32);
+        picture.fill(QColor(0x33, 0x99, 0x66));
+        const QString file = pictures.filePath(QStringLiteral("sticker.png"));
+        QVERIFY(picture.save(file));
+        const QString url = QUrl::fromLocalFile(file).toString();
+
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setUserForTesting(QStringLiteral("u-click"), QStringLiteral("Fixture Sticker Chat"), QString());
+        client.selectConversation(QStringLiteral("u-click"), QStringLiteral("Fixture Sticker Chat"), QString());
+        for (const int pack : {42, 43}) {
+            client.stickers()->applyCategoryForTesting(pack, QJsonArray{QJsonObject{{"id", pack * 10}, {"cateId", pack}, {"stickerUrl", url}}});
+        }
+
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const auto sticker = [&](const QString& id, qint64 ts, const QVariantMap& info) {
+            MessageItem m;
+            m.id = id;
+            m.ts = ts;
+            m.senderId = QStringLiteral("u-click");
+            m.setMessageType(QStringLiteral("sticker"));
+            m.setMediaUrl(url);
+            QVariantMap shown = info;
+            shown.insert(QStringLiteral("url"), url);
+            m.insertExtra(QStringLiteral("sticker"), shown);
+            return m;
+        };
+        client.messageModel()->mergeMessages(QStringLiteral("u-click"), {
+            sticker(QStringLiteral("8001"), now - 7200000, {{"aiId", 77}}),
+            sticker(QStringLiteral("8002"), now - 3600000, {{"id", "420"}, {"cateId", 42}, {"type", 7}}),
+            sticker(QStringLiteral("8003"), now - 61000, {{"id", "430"}, {"cateId", 43}, {"type", 7}}),
+            sticker(QStringLiteral("8004"), now - 60000, {{"id", "420"}, {"cateId", 42}, {"type", 7}}),
+        });
+
+        QQmlApplicationEngine engine;
+        auto* window = openMainWindow(engine, QSize(1100, 900));
+        QVERIFY(window != nullptr);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto* viewer = engine.singletonInstance<Zalos::Core::Views::ImageViewerState*>("Zalos", "ImageViewerState");
+        QVERIFY(viewer != nullptr);
+        QQuickItem* chatArea = nullptr;
+        QTRY_VERIFY((chatArea = window->findChild<QQuickItem*>(QStringLiteral("chatArea"))) != nullptr);
+        TestSupport::waitForUiSettled(window, 400);
+
+        const auto shownItems = [window](const QString& name) {
+            QList<QQuickItem*> found;
+            const std::function<void(QQuickItem*)> walk = [&](QQuickItem* item) {
+                if (!item->isVisible()) return;
+                if (item->objectName() == name) found.append(item);
+                for (QQuickItem* child : item->childItems()) walk(child);
+            };
+            walk(window->contentItem());
+            std::sort(found.begin(), found.end(), [](QQuickItem* a, QQuickItem* b) {
+                return a->mapToScene(QPointF()).y() * 10000 + a->mapToScene(QPointF()).x()
+                    < b->mapToScene(QPointF()).y() * 10000 + b->mapToScene(QPointF()).x();
+            });
+            return found;
+        };
+        const auto click = [window](QQuickItem* item) {
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                              item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
+        };
+        const auto closePicker = [window, chatArea] {
+            chatArea->setProperty("emojiPickerOpen", false);
+            QTest::mouseMove(window, QPoint(3, 3));
+            TestSupport::waitForUiSettled(window, 150);
+        };
+        QTRY_COMPARE_WITH_TIMEOUT(shownItems(QStringLiteral("messageSticker")).size(), 2, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(shownItems(QStringLiteral("mediaRunTile")).size(), 2, 5000);
+
+        click(shownItems(QStringLiteral("messageSticker")).at(1));
+        QTRY_VERIFY2(chatArea->property("emojiPickerOpen").toBool(), "clicking a sticker must open its pack");
+        QCOMPARE(chatArea->property("emojiPickerTab").toInt(), 1);
+        QCOMPARE(client.stickers()->currentCategory(), 42);
+        QVERIFY(!viewer->isOpen());
+        closePicker();
+
+        const QList<QQuickItem*> tiles = shownItems(QStringLiteral("mediaRunTile"));
+        QCOMPARE(tiles.size(), 2);
+        click(tiles.at(0));
+        QTRY_VERIFY(chatArea->property("emojiPickerOpen").toBool());
+        QCOMPARE(client.stickers()->currentCategory(), 43);
+        QVERIFY(!viewer->isOpen());
+        closePicker();
+
+        click(shownItems(QStringLiteral("messageSticker")).at(0));
+        QTRY_VERIFY2(viewer->isOpen(), "a sticker without a pack still opens as a picture");
+        QVERIFY(!chatArea->property("emojiPickerOpen").toBool());
+    }
+
     void testDictationBarFollowsTheSpeech() {
         QTemporaryDir takes;
         QVERIFY(takes.isValid());

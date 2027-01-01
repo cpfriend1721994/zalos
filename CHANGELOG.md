@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Follows "Reduce Animations":** when animations are turned off in your system settings, Zalos no longer slides, fades or shimmers either, and the mouse wheel scrolls without gliding.
 - **Clearer, More Even Text:** Zalos used ten text sizes, many only one pixel apart. There are now six, each with its own job: messages, the message box, names, menus, buttons and settings share one comfortable reading size, times and hints are a little smaller, and titles stand out. Names in the chat list are slightly bolder than the message below them, and unread chats bolder still.
+- **Click a Sticker to See Its Pack:** clicking a sticker in a chat now opens the pack it belongs to instead of showing it as a picture.
 - **Sent GIFs Are Cleaned Up:** GIFs you send from the GIF search were kept on your computer forever. They now follow the same size and age limits as temporary videos, and Settings → "Bộ nhớ tạm" counts and clears them under "Video và GIF tạm".
 
 ### Optimized
@@ -36,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Chats Can Be Removed From a Label:** unticking a chat in "Hội thoại trong thẻ" and saving said the label was updated, but the chat stayed in it. It is now removed.
 - **Group Actions Stay With Their Group:** if another chat opened while Zalos was asking you to confirm disbanding or leaving a group, or removing or blocking a member, the action could go to the chat that had just opened. It now always applies to the group you started from.
 - **Formatting Buttons Show What Is On:** the bold, italic, underline and strikethrough buttons above the message box now light up when the selected text already has that style.
+- **Older Sticker Packs Open Again:** "Xem bộ sticker" said a pack doesn't exist when Zalo had only taken it out of its sticker store. Zalos now shows its stickers as long as Zalo still provides them.
 - **Group Calls Without a Name:** the call screen now shows "Group call" when Zalos is in English, and a group call that can't start is no longer shown as a one-to-one call.
 - **Incoming Group Calls Stay in the Chat:** the "Incoming group call" line could go missing when the connection dropped and came back at that moment. And when Zalos can't join a group call, it now asks you to answer on your phone instead of saying group calls aren't supported on Linux.
 - **Old Backups Can Be Restored:** a Zalos backup (`.zbak`) made by a version that didn't save reactions yet was refused. It can now be restored. Drawings in a Zalo PC backup are no longer read as voice messages when the backup gives their type only as a number.

@@ -1319,6 +1319,7 @@ private slots:
         bool listGiven = false;
         bool updateOk = true;
         bool brokenPack = true;
+        bool packBack = false;
         TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
             if (r.target.contains(QStringLiteral("/personalized/list")))
                 return TestSupport::jsonEnvelope(0, listGiven ? QJsonObject{{"version", 3}, {"sticker_cates", saved}} : QJsonObject{});
@@ -1329,13 +1330,14 @@ private slots:
             }
             if (r.target.contains(QStringLiteral("/category/detail"))) {
                 const int pack = packOf(r);
-                if (pack == 44) return TestSupport::jsonEnvelope(0, QJsonObject{});
+                if (pack == 44 || pack == 46) return TestSupport::jsonEnvelope(0, QJsonObject{});
                 if (pack == 45 && brokenPack) return TestSupport::jsonEnvelope(1);
                 return TestSupport::jsonEnvelope(0, QJsonObject{{"id", pack}, {"name", QStringLiteral("Fixture Pack %1").arg(pack)},
-                                                                {"is_hidden", pack == 43 ? 6 : 0}});
+                                                                {"is_hidden", pack == 43 ? 6 : pack == 47 ? 1 : 0}});
             }
             if (r.target.contains(QStringLiteral("/category/sticker_detail"))) {
                 const int pack = packOf(r);
+                if (pack == 44 && !packBack) return TestSupport::jsonEnvelope(0, QJsonArray{});
                 return TestSupport::jsonEnvelope(0, QJsonArray{QJsonObject{{"id", pack * 10}, {"cateId", pack}, {"type", 7},
                                                                            {"stickerUrl", "https://example.com/pack.png"}}});
             }
@@ -1404,7 +1406,19 @@ private slots:
         QVERIFY(!store->packToggleShown());
         store->openPack(44);
         QTRY_COMPARE_WITH_TIMEOUT(store->packProblem(), QStringLiteral("Bộ sticker này không tồn tại."), 3000);
-        QCOMPARE(api.count(QStringLiteral("/category/sticker_detail")), 1);
+        QVERIFY(store->stickers().isEmpty());
+        QVERIFY(!store->packToggleShown());
+        packBack = true;
+        store->openPack(44);
+        QTRY_COMPARE_WITH_TIMEOUT(store->stickers().size(), 1, 3000);
+        QVERIFY(store->packProblem().isEmpty());
+        for (const int retired : {46, 47}) {
+            store->openPack(retired);
+            QTRY_COMPARE_WITH_TIMEOUT(store->stickers().size(), 1, 3000);
+            QCOMPARE(store->stickers().first().toMap().value(QStringLiteral("cateId")).toInt(), retired);
+            QVERIFY2(store->packProblem().isEmpty(), qPrintable(store->packProblem()));
+            QVERIFY(!store->packToggleShown());
+        }
         store->openPack(45);
         QTRY_VERIFY_WITH_TIMEOUT(store->packProblem().startsWith(QStringLiteral("Không tải được bộ sticker: ")), 3000);
         brokenPack = false;

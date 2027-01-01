@@ -404,6 +404,14 @@ void StickerStore::openPack(int cateId) {
     emit packRequested();
 }
 
+bool StickerStore::openPackOf(const QVariant& source) {
+    const QVariantMap sticker = source.toMap();
+    const int cateId = sticker.value(QStringLiteral("cateId")).toInt();
+    if (cateId <= 0 || sticker.contains(QStringLiteral("aiId")) || (m_hooks.canSend && !m_hooks.canSend())) return false;
+    openPack(cateId);
+    return true;
+}
+
 void StickerStore::checkPack(int cateId) {
     ZaloSession* s = session();
     if (!s || m_packChecks.contains(cateId)) return;
@@ -423,12 +431,11 @@ void StickerStore::applyPackDetail(int cateId, bool ok, const QJsonValue& data, 
         const QJsonObject pack = packOf(data);
         const bool found = rememberPack(cateId, pack);
         const int hidden = jsonInt32(pack.value(pack.contains("is_hidden") ? "is_hidden" : "isHidden"));
-        const bool closed = !found || (hidden != 0 && hidden != kPackHiddenFromStore);
-        if (closed && !isPersonalCategory(cateId)) {
-            const bool restricted = found && (hidden == kPackPrivate || hidden == kPackExclusive);
-            m_packProblems.insert(cateId, {restricted ? t("Không thể xem bộ sticker này.", "This sticker pack can't be viewed.")
-                                                      : t("Bộ sticker này không tồn tại.", "This sticker pack doesn't exist."), true});
-        }
+        const bool restricted = hidden == kPackPrivate || hidden == kPackExclusive;
+        if (found && (hidden == 0 || hidden == kPackHiddenFromStore)) m_retiredPacks.remove(cateId);
+        else if (!restricted) m_retiredPacks.insert(cateId);
+        if (restricted && !isPersonalCategory(cateId))
+            m_packProblems.insert(cateId, {t("Không thể xem bộ sticker này.", "This sticker pack can't be viewed."), true});
     }
     if (m_current != cateId || !m_query.isEmpty()) return;
     if (m_packProblems.contains(cateId)) setStickers(cateId, {});
@@ -437,7 +444,7 @@ void StickerStore::applyPackDetail(int cateId, bool ok, const QJsonValue& data, 
 
 bool StickerStore::packToggleShown() const {
     if (!m_query.isEmpty() || m_current <= 0 || !m_personalKnown) return false;
-    return packSaved() || (!m_packChecks.contains(m_current) && !m_packProblems.contains(m_current));
+    return packSaved() || (!m_packChecks.contains(m_current) && !m_packProblems.contains(m_current) && !m_retiredPacks.contains(m_current));
 }
 
 QString StickerStore::packProblem() const {
@@ -534,7 +541,11 @@ void StickerStore::applyCategory(int cateId, const QJsonValue& data) {
             });
         }
     }
-    m_byCategory.insert(cateId, list);
+    if (!list.isEmpty()) {
+        m_byCategory.insert(cateId, list);
+    } else if (m_retiredPacks.contains(cateId) && !isPersonalCategory(cateId)) {
+        m_packProblems.insert(cateId, {t("Bộ sticker này không tồn tại.", "This sticker pack doesn't exist."), true});
+    }
     if (m_current == cateId && m_query.isEmpty()) setStickers(cateId, list);
     if (gainedIcon) emit categoriesChanged();
 }
@@ -831,6 +842,7 @@ void StickerStore::reset() {
     m_packChecks.clear();
     m_packFetches.clear();
     m_packProblems.clear();
+    m_retiredPacks.clear();
     m_ai.clear();
     m_aiExpiresAt = 0;
     m_aiLoading = false;

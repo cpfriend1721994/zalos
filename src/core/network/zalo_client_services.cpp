@@ -1109,6 +1109,7 @@ void ZaloClient::wireStickers() {
     hooks.send = [this](qint64 id, qint64 cateId, int type) { sendStickerItem(id, cateId, type); };
     hooks.sendAi = [this](const QVariantMap& sticker) { postSticker(sticker); };
     hooks.account = [this]() { return m_myUid; };
+    hooks.canSend = [this]() { return composerLockReason().isEmpty(); };
     m_stickerStore = registerService(new StickerStore(std::move(hooks), this));
 
     Models::EmojiCatalog::RecentStore store;
