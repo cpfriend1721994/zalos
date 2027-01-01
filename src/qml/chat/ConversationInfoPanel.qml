@@ -221,7 +221,7 @@ Rectangle {
                             spacing: Theme.dp4
                             ZIcon { name: "group"; size: 12; color: Theme.zaloBlue }
                             ZHint {
-                                font.weight: Font.Medium
+                                font.weight: Font.DemiBold
                                 text: I18n.t("Cộng đồng", "Community")
                             }
                         }

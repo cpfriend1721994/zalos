@@ -78,7 +78,6 @@ Rectangle {
                       ? ZaloClient.currentConversationName
                       : I18n.t("Người dùng Zalo", "Zalo user")
                 font.weight: Font.DemiBold
-                font.pixelSize: Theme.fontTitle
                 font.underline: headerNameMouse.containsMouse
                 elide: Text.ElideRight
                 Layout.fillWidth: true

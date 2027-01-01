@@ -25,7 +25,7 @@ RowLayout {
         iconSize: 14
         iconColor: ThemeManager.secondaryTextColor
         fontPx: Theme.fontCaption
-        fontWeight: Font.Medium
+        fontWeight: Font.DemiBold
         Accessible.name: footerBtn.tooltip
         tooltipDelay: 400
     }

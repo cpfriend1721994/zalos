@@ -313,7 +313,7 @@ CallStageItem {
                     text: I18n.t("Mạng yếu", "Weak connection")
                     textColor: Theme.warningColor
                     fontSize: Theme.fontCaption
-                    fontWeight: Font.Medium
+                    fontWeight: Font.DemiBold
                     padX: Theme.dp18
                 }
             }
@@ -472,7 +472,7 @@ CallStageItem {
             visible: !root.minimized && !!(ZaloClient.calls.peerSharing && root.phase === "connected")
             text: I18n.t("Người kia đang chia sẻ màn hình", "The other person is sharing their screen")
             fontSize: Theme.fontCaption
-            fontWeight: Font.Medium
+            fontWeight: Font.DemiBold
         }
 
         MessageStrip {

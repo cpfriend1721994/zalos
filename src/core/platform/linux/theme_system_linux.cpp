@@ -53,7 +53,6 @@ using ThemeDetail::kdeLookup;
 using ThemeDetail::kdeRgb;
 using ThemeDetail::kdeValue;
 using ThemeDetail::parseKdeGlobals;
-using ThemeDetail::pickUiFont;
 using ThemeDetail::plainPortalValue;
 
 namespace {
@@ -99,10 +98,6 @@ void readPortalSetting(ThemeManager* owner, const QString& ns, const QString& ke
         if (!self) return;
         onReply(self.data(), QDBusPendingReply<QDBusVariant>(*watcher));
     });
-}
-
-QString kdeFontSpec(const QByteArray& content) {
-    return kdeValue(content, QStringLiteral("General"), QStringLiteral("font"));
 }
 
 QString readGtkIniValue(const QString& key) {
@@ -167,7 +162,6 @@ void ThemeManager::watchKdeGlobals() {
             if (QFile::exists(file) && !m_kdeWatcher->files().contains(file)) m_kdeWatcher->addPath(file);
             detectKdeTheme();
             detectSystemAccentColor();
-            detectSystemFont();
             detectReducedMotion();
         });
         connect(m_kdeWatcher, &QFileSystemWatcher::fileChanged, &m_kdeDebounce, qOverload<>(&QTimer::start));
@@ -319,7 +313,6 @@ void ThemeManager::watchGtkConfigs() {
             }
             detectGnomeOrPortalTheme();
             detectSystemAccentColor();
-            detectSystemFont();
             detectWindowButtonLayout();
             detectReducedMotion();
         });
@@ -374,25 +367,6 @@ void ThemeManager::detectReducedMotion() {
         });
 }
 
-void ThemeManager::detectSystemFont() {
-    const QString kdeSpec = kdeFontSpec(kdeGlobals());
-    if (isKdeSession()) {
-        applyDetectedFont(pickUiFont({kdeSpec}));
-        return;
-    }
-    const QString gtkSpec = readGtkIniValue(QStringLiteral("gtk-font-name"));
-    if (m_desktopFontFamily.isEmpty() || !isUsableUiFamily(m_desktopFontFamily)) {
-        applyDetectedFont(pickUiFont({gtkSpec, kdeSpec}));
-    }
-
-    readPortalSetting(this, QStringLiteral("org.gnome.desktop.interface"), QStringLiteral("font-name"),
-        [gtkSpec, kdeSpec](ThemeManager* self, const QDBusPendingReply<QDBusVariant>& reply) {
-            QString portalSpec;
-            if (reply.isValid()) portalSpec = plainPortalValue(reply.value().variant()).toString();
-            self->applyDetectedFont(pickUiFont({portalSpec, gtkSpec, kdeSpec}));
-        });
-}
-
 void ThemeManager::onPortalSettingChanged(const QString& ns, const QString& key) {
     onPortalSettingChanged(ns, key, QDBusVariant());
 }
@@ -430,13 +404,6 @@ void ThemeManager::onPortalSettingChanged(const QString& ns, const QString& key,
         detectSystemAccentColor();
     } else if (gnomeInterface && key == QLatin1String("gtk-theme")) {
         detectGnomeOrPortalTheme();
-    } else if (gnomeInterface && key == QLatin1String("font-name")) {
-        if (raw.isValid() && !isKdeSession()) {
-            const QString spec = plainPortalValue(raw).toString();
-            applyDetectedFont(pickUiFont({spec, readGtkIniValue(QStringLiteral("gtk-font-name"))}));
-            return;
-        }
-        detectSystemFont();
     } else if (ns == QLatin1String("org.gnome.desktop.wm.preferences") && key == QLatin1String("button-layout")) {
         if (raw.isValid()) {
             const QString spec = plainPortalValue(raw).toString().trimmed();

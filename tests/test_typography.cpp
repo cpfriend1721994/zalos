@@ -47,6 +47,10 @@ constexpr std::array kReadingRoles{TextRole::Badge, TextRole::Caption, TextRole:
                                    TextRole::Title, TextRole::Headline, TextRole::Display};
 constexpr std::array kScales{80, 100, 125, 150};
 
+bool drawnSmoothly(const QFont& font) {
+    return (font.styleStrategy() & QFont::NoSubpixelAntialias) && font.hintingPreference() == QFont::PreferNoHinting;
+}
+
 QString describe(const QSet<FontUse>& uses) {
     QStringList out;
     for (const FontUse& use : uses) out << QStringLiteral("%1px/%2").arg(use.first).arg(use.second);
@@ -69,7 +73,7 @@ private slots:
     void testTextSizesFormOneClearLadder() {
         QCOMPARE(textSize(TextRole::Badge).px, 11);
         QCOMPARE(textSize(TextRole::Caption).px, 12);
-        QCOMPARE(textSize(TextRole::Body).px, 14);
+        QCOMPARE(textSize(TextRole::Body).px, 13);
         QCOMPARE(textSize(TextRole::Title).px, 16);
         QCOMPARE(textSize(TextRole::Headline).px, 20);
         QCOMPARE(textSize(TextRole::Display).px, 24);
@@ -110,14 +114,30 @@ private slots:
         ThemeManager theme;
         const QString sample = QStringLiteral("Tối nay mình họp lúc 8 giờ nhé");
         qreal previous = 0.0;
-        for (const QFont::Weight weight : {QFont::Normal, QFont::Medium, QFont::DemiBold, QFont::Bold}) {
+        for (const QFont::Weight weight : {QFont::Normal, QFont::DemiBold, QFont::Bold}) {
             const QFont font = ScenePaint::textFont(TextRole::Headline, weight);
             QCOMPARE(font.family(), theme.systemFontFamily());
-            QCOMPARE(font.hintingPreference(), QFont::PreferVerticalHinting);
+            QVERIFY(drawnSmoothly(font));
             QCOMPARE(font.styleName(), QString());
             const qreal width = QFontMetricsF(font).horizontalAdvance(sample);
             QVERIFY2(width > previous, qPrintable(QStringLiteral("weight %1: %2 px after %3 px").arg(weight).arg(width).arg(previous)));
             previous = width;
+        }
+    }
+
+    void testLettersKeepTheirProportionsAtEveryScale() {
+        ThemeManager theme;
+        const QString sample = QStringLiteral("Chào mừng đến với Zalos, hôm nay mình họp lúc 8 giờ");
+        for (const QFont::Weight weight : {QFont::Normal, QFont::DemiBold}) {
+            const auto perPixel = [&](int px) { return QFontMetricsF(ScenePaint::uiFont(px, weight)).horizontalAdvance(sample) / px; };
+            const qreal reference = perPixel(64);
+            for (const TextRole role : kReadingRoles) {
+                for (const int percent : kScales) {
+                    const int px = scaledTextPx(role, percent / 100.0);
+                    QVERIFY2(qAbs(perPixel(px) - reference) < reference * 0.01,
+                             qPrintable(QStringLiteral("%1 px: %2, expected %3").arg(px).arg(perPixel(px)).arg(reference)));
+                }
+            }
         }
     }
 
@@ -154,6 +174,7 @@ private slots:
             QCOMPARE(int(font.weight()), weight);
             QCOMPARE(font.family(), theme.systemFontFamily());
             QCOMPARE(font.styleName(), QString());
+            QVERIFY(drawnSmoothly(font));
         }
     }
 
@@ -166,13 +187,12 @@ private slots:
             QTest::newRow(name) << qml << list;
         };
         const Expected reading{TextRole::Body, QFont::Normal};
-        const Expected emphasis{TextRole::Body, QFont::Medium};
         const Expected strong{TextRole::Body, QFont::DemiBold};
         const Expected aside{TextRole::Caption, QFont::Normal};
         const Expected strongAside{TextRole::Caption, QFont::DemiBold};
         const Expected badge{TextRole::Badge, QFont::DemiBold};
         add("button", "ZButton { text: 'Fixture' }", {reading});
-        add("small button", "ZButton { text: 'Fixture'; variant: 'overlayLight' }", {{TextRole::Caption, QFont::Medium}});
+        add("small button", "ZButton { text: 'Fixture'; variant: 'overlayLight' }", {strongAside});
         add("chip", "ZButton { text: 'Fixture'; variant: 'chip' }", {aside});
         add("active chip", "ZButton { text: 'Fixture'; variant: 'chip'; active: true }", {strongAside});
         add("badge", "ZBadge { count: 7 }", {strongAside});
@@ -186,7 +206,7 @@ private slots:
         add("settings row", "SettingsRowItem { title: 'Fixture'; subtitle: 'Detail' }", {reading, aside});
         add("text pair", "ZTextPair { title: 'Fixture'; detail: 'Detail' }", {strong, aside});
         add("unread chat", "ConversationRowItem { objectName: 'unread' }", {strong, reading, aside, strongAside});
-        add("read chat", "ConversationRowItem { objectName: 'read' }", {emphasis, reading, aside});
+        add("read chat", "ConversationRowItem { objectName: 'read' }", {strong, reading, aside});
         add("message footer", "MessageFooterItem { timeText: '10:00' }", {aside});
         add("reply bar", "ChatReplyBar { senderName: 'Fixture'; text: 'Quote' }", {aside, strongAside});
         add("file card", "FileCardItem { fileName: 'fixture.pdf'; fileSize: 2048; innerMax: 400 }", {strong, aside, badge});
@@ -202,6 +222,7 @@ private slots:
         prepareEngine(engine);
         QSet<FontUse> used;
         QSet<QString> families;
+        bool smooth = true;
         const auto restore = qScopeGuard([&theme] {
             ScenePaint::setFontProbeForTesting({});
             theme.setInterfaceScalePercent(100);
@@ -214,6 +235,7 @@ private slots:
             ScenePaint::setFontProbeForTesting([&](const QFont& font) {
                 used.insert({font.pixelSize(), int(font.weight())});
                 families.insert(font.family());
+                smooth = smooth && drawnSmoothly(font);
             });
             const auto object = create(engine, qml);
             auto* item = qobject_cast<QQuickItem*>(object.get());
@@ -251,6 +273,7 @@ private slots:
                 QVERIFY2(extra.isEmpty(), qPrintable(QStringLiteral("at %1%: unexpected %2").arg(percent).arg(describe(extra))));
         }
         QCOMPARE(families, QSet<QString>{theme.systemFontFamily()});
+        QVERIFY(smooth);
     }
 
     void testScreensUseTheirRole() {
@@ -281,7 +304,7 @@ private slots:
             }
             theme.setInterfaceScalePercent(100);
         };
-        verify("chatHeaderName", TextRole::Title, QFont::DemiBold);
+        verify("chatHeaderName", TextRole::Body, QFont::DemiBold);
         verify("msgInput", TextRole::Body, QFont::Normal);
         client.openSettings(QStringLiteral("appearance"));
         verify("settingsRailTitle", TextRole::Headline, QFont::DemiBold);

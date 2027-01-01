@@ -217,10 +217,6 @@ void ThemeManager::applyPortalDarkMode(bool dark) {
     refreshSystemPreview();
 }
 
-QString ThemeManager::gtkFontFromSettingsIni(const QByteArray& content) {
-    return gtkSettingsIniValue(content, QStringLiteral("gtk-font-name"));
-}
-
 QString ThemeManager::gtkDecorationLayoutFromSettingsIni(const QByteArray& content) {
     return gtkSettingsIniValue(content, QStringLiteral("gtk-decoration-layout"));
 }

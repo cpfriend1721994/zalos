@@ -29,10 +29,7 @@ ColumnLayout {
 
     function refreshFontOptions(): void {
         fontOptions.clear();
-        const desktop = ThemeManager.desktopFontFamily;
-        fontOptions.append("", I18n.t("Mặc định (%1)", "Default (%1)").arg(ThemeManager.defaultFontFamily), ThemeManager.defaultFontFamily);
-        fontOptions.append(":desktop", desktop !== "" ? I18n.t("Theo hệ thống (%1)", "Follow system (%1)").arg(desktop)
-                                                          : I18n.t("Theo hệ thống", "Follow system"), desktop);
+        fontOptions.append("", I18n.t("Mặc định (%1)", "Default (%1)").arg(ThemeManager.defaultFontName), ThemeManager.defaultFontFamily);
         fontOptions.appendFontFamilies(ThemeManager.availableFontFamilies(), ThemeManager.fontChoice);
     }
 
@@ -40,7 +37,6 @@ ColumnLayout {
 
     Connections {
         target: ThemeManager
-        function onDesktopFontFamilyChanged(): void { appearanceTab.refreshFontOptions() }
         function onFontChoiceChanged(): void { appearanceTab.refreshFontOptions() }
     }
 

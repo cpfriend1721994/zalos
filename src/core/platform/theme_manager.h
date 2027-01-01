@@ -1,9 +1,7 @@
 #pragma once
 
-#include "font_choice.h"
 
 #include <array>
-#include <functional>
 #include <initializer_list>
 
 #include <QtQml/qqmlregistration.h>
@@ -43,7 +41,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(bool reducedMotion READ reducedMotion NOTIFY reducedMotionChanged FINAL)
     Q_PROPERTY(QString fontChoice READ fontChoice WRITE setFontChoice NOTIFY fontChoiceChanged FINAL)
     Q_PROPERTY(QString defaultFontFamily READ defaultFontFamily CONSTANT FINAL)
-    Q_PROPERTY(QString desktopFontFamily READ desktopFontFamily NOTIFY desktopFontFamilyChanged FINAL)
+    Q_PROPERTY(QString defaultFontName READ defaultFontName CONSTANT FINAL)
     Q_PROPERTY(QColor railBackgroundColor READ railBackgroundColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(bool railIsLight READ railIsLight NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor railForegroundColor READ railForegroundColor NOTIFY themeColorsChanged FINAL)
@@ -201,23 +199,20 @@ public:
     QString systemFontFamily() const { return m_systemFontFamily; }
     QString appFontFamily() const;
     void setSystemFontFamily(const QString& family);
-    static QString desktopFontChoice() { return desktopFontChoiceKey(); }
     bool reducedMotion() const { return m_reducedMotion; }
     QString fontChoice() const { return m_fontChoice; }
     void setFontChoice(const QString& choice);
     QString defaultFontFamily() const { return fallbackUiFamily(); }
+    QString defaultFontName() const;
     QString emojiFontFamily() const { return registerEmojiFallbackFont(); }
-    QString desktopFontFamily() const { return m_desktopFontFamily; }
     Q_INVOKABLE QStringList availableFontFamilies();
     static QString baseFontFamily(const QString& family, const QStringList& installed);
-    static QString familyFromFontSpec(const QString& spec);
     static QString registerEmojiFallbackFont();
     static QString fallbackUiFamily();
     static QString installedFamilyName(const QString& family);
     static bool isEmojiOrSymbolFamily(const QString& family);
     static bool isUsableUiFamily(const QString& family);
-    static QString chooseUiFont(const QStringList& specs, const std::function<bool(const QString&)>& usable,
-                                const QString& fallback);
+    static QString usableFontChoice(const QString& choice);
     static void applyEmojiFallbackToFamily(const QString& family);
     static constexpr int kMinInterfaceScale = 80;
     static constexpr int kMaxInterfaceScale = 150;
@@ -342,7 +337,6 @@ public:
     static bool isGtkDesktop(const QString& desktopEnv);
     static QPalette adwaitaPalette(bool dark);
     static QPalette buildAdwaitaPalette(bool dark);
-    static QString gtkFontFromSettingsIni(const QByteArray& content);
     static QString gtkDecorationLayoutFromSettingsIni(const QByteArray& content);
     static WindowButtonLayout parseWindowButtonLayout(const QString& spec);
     static bool kdeDarkFromGlobals(const QByteArray& content, bool* known);
@@ -351,7 +345,6 @@ public:
     static bool portalColorSchemeFromVariant(const QVariant& raw, bool* known);
     static QColor portalAccentFromVariant(const QVariant& raw);
     static bool paletteIsDark(const QPalette& pal);
-    static QString resolveFontSpecForTesting(const QString& spec);
     void setSystemPaletteForTesting(const QPalette& pal) {
         m_systemPalette = pal;
         m_hasExplicitSystemPalette = true;
@@ -386,7 +379,6 @@ signals:
     void systemFontFamilyChanged(const QString& family);
     void reducedMotionChanged();
     void fontChoiceChanged();
-    void desktopFontFamilyChanged();
     void systemAccentColorChanged(const QColor& color);
     void uiScaleChanged();
     void windowButtonLayoutChanged();
@@ -409,14 +401,11 @@ private:
     bool adwaitaStyleActive() const;
     bool gnomeStyleActive() const;
     QColor adwaitaAccentTextColor(const QColor& accent) const;
-    void detectSystemFont();
     void detectWindowButtonLayout();
     void detectReducedMotion();
     void applyReducedMotion(bool reduced);
     void applyWindowButtonLayout(const QString& spec, bool persist);
-    void applyDetectedFont(const QString& family);
     void applyFontChoice();
-    bool followsDesktopFont() const { return m_fontChoice == desktopFontChoice(); }
     void applySystemAccentColor(const QColor& detectedAccent);
     void applyPortalDarkMode(bool dark);
     bool fallbackLocalDarkMode();
@@ -511,7 +500,6 @@ private:
     QPalette m_systemPalette;
     QString m_systemFontFamily;
     QString m_fontChoice;
-    QString m_desktopFontFamily;
     QStringList m_availableFontFamilies;
     QStringList m_titleBarLeftButtons;
     QStringList m_titleBarRightButtons{QStringLiteral("minimize"), QStringLiteral("maximize"), QStringLiteral("close")};

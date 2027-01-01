@@ -298,7 +298,7 @@ qreal ConversationRowItem::badgeScale() const {
 }
 
 QFont ConversationRowItem::titleFont() const {
-    return ScenePaint::textFont(TextRole::Body, m_data.unreadCount > 0 ? QFont::DemiBold : QFont::Medium);
+    return ScenePaint::textFont(TextRole::Body, QFont::DemiBold);
 }
 
 QFont ConversationRowItem::timeFont() const {

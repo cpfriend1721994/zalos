@@ -25,8 +25,6 @@ QVariant plainPortalValue(const QVariant& raw) {
 
 }
 
-using ThemeDetail::pickUiFont;
-
 const QByteArray& ThemeManager::kdeGlobals() {
     m_kdeGlobalsLoaded = true;
     return m_kdeGlobals;
@@ -92,10 +90,6 @@ void ThemeManager::detectReducedMotion() {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
     applyReducedMotion(QGuiApplication::styleHints()->accessibility()->motionPreference() == Qt::MotionPreference::ReducedMotion);
 #endif
-}
-
-void ThemeManager::detectSystemFont() {
-    applyDetectedFont(pickUiFont({}));
 }
 
 void ThemeManager::onPortalSettingChanged(const QString&, const QString&) {}

@@ -677,21 +677,10 @@ private slots:
         QVERIFY(ThemeManager::installedFamilyName(QStringLiteral("Fixture Missing Sans")).isEmpty());
         QVERIFY(!ThemeManager::isUsableUiFamily(QStringLiteral("Fixture Missing Sans")));
 
-        const auto onlyFixture = [](const QString& f) { return f == QLatin1String("Fixture Sans"); };
-        QCOMPARE(ThemeManager::chooseUiFont({QString(), QStringLiteral("Fixture Sans Medium 12")}, onlyFixture,
-                                            QStringLiteral("Fallback")), QStringLiteral("Fixture Sans"));
-        QCOMPARE(ThemeManager::chooseUiFont({QStringLiteral("Fixture Mono,10,-1"), QStringLiteral("Fixture Sans")},
-                                            onlyFixture, QStringLiteral("Fallback")), QStringLiteral("Fixture Sans"));
-        QCOMPARE(ThemeManager::chooseUiFont({QStringLiteral("Ubuntu,12,-1,5,500,0,0,0,0,0,0,0,0,0,0,1,Medium")},
-                                            onlyFixture, QStringLiteral("Fallback")), QStringLiteral("Fallback"));
-
         QFont::insertSubstitution(QStringLiteral("Fixture Missing Sans"), emojiFamily.isEmpty() ? fallback : emojiFamily);
-        const QString resolved = ThemeManager::resolveFontSpecForTesting(QStringLiteral("Fixture Missing Sans,12,-1,5,500"));
-        QCOMPARE(resolved, fallback);
-        QVERIFY(!ThemeManager::isEmojiOrSymbolFamily(resolved));
+        QVERIFY(!ThemeManager::isUsableUiFamily(QStringLiteral("Fixture Missing Sans")));
 
         QSettings settings;
-        const QVariant savedDesktop = settings.value("appearance/cachedDesktopFont");
         settings.setValue("appearance/cachedSystemFont", emojiFamily.isEmpty() ? QStringLiteral("Zalos Color Emoji") : emojiFamily);
         settings.setValue("appearance/cachedDesktopFont", emojiFamily.isEmpty() ? QStringLiteral("Zalos Color Emoji") : emojiFamily);
         settings.sync();
@@ -703,9 +692,7 @@ private slots:
         }
         settings.sync();
         QVERIFY(!settings.contains("appearance/cachedSystemFont"));
-        QVERIFY(!ThemeManager::isEmojiOrSymbolFamily(settings.value("appearance/cachedDesktopFont").toString()));
-        if (savedDesktop.isValid()) settings.setValue("appearance/cachedDesktopFont", savedDesktop);
-        else settings.remove("appearance/cachedDesktopFont");
+        QVERIFY(!settings.contains("appearance/cachedDesktopFont"));
     }
 
     void testUserFontChoice() {
@@ -769,13 +756,29 @@ private slots:
         tm.setFontChoice(QStringLiteral("Fixture Missing Sans"));
         QCOMPARE(tm.systemFontFamily(), fallback);
 
-        tm.setFontChoice(ThemeManager::desktopFontChoice());
-        QVERIFY(!tm.desktopFontFamily().isEmpty());
-        QCOMPARE(tm.systemFontFamily(), tm.desktopFontFamily());
+        QVERIFY(tm.fontChoice().isEmpty());
+        QVERIFY(!settings.contains("appearance/fontFamily"));
 
+        tm.setFontChoice(custom);
         tm.setFontChoice(QString());
         QCOMPARE(tm.systemFontFamily(), fallback);
         QVERIFY(!settings.contains("appearance/fontFamily"));
+
+        settings.setValue("appearance/fontFamily", QStringLiteral(":desktop"));
+        {
+            ThemeManager reloaded;
+            QVERIFY(reloaded.fontChoice().isEmpty());
+            QCOMPARE(reloaded.systemFontFamily(), fallback);
+            QVERIFY(!settings.contains("appearance/fontFamily"));
+        }
+
+        settings.setValue("appearance/fontFamily", QStringLiteral("Fixture Missing Sans"));
+        {
+            ThemeManager reloaded;
+            QVERIFY(reloaded.fontChoice().isEmpty());
+            QCOMPARE(reloaded.systemFontFamily(), fallback);
+            QCOMPARE(settings.value("appearance/fontFamily").toString(), QStringLiteral("Fixture Missing Sans"));
+        }
     }
 
     void testRenderProfileDecisions() {

@@ -15,14 +15,14 @@ constexpr TextSize textSize(TextRole role) {
     switch (role) {
     case TextRole::Badge: return {11, 8};
     case TextRole::Caption: return {12, 9};
-    case TextRole::Body: return {14, 11};
+    case TextRole::Body: return {13, 10};
     case TextRole::Title: return {16, 12};
     case TextRole::Headline: return {20, 14};
     case TextRole::Display: return {24, 16};
     case TextRole::EmojiPicker: return {22, 12};
     case TextRole::EmojiStrike: return {36, 12};
     }
-    return {14, 11};
+    return {13, 10};
 }
 
 constexpr int scaledTextPx(TextSize size, qreal scale) {

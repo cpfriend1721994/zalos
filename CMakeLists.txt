@@ -205,7 +205,6 @@ set(ZALOS_COMMON_SOURCES
     src/core/media/voice_recorder.cpp
     src/core/media/voice_playback.h
     src/core/media/voice_playback.cpp
-    src/core/platform/font_choice.h
     src/core/platform/shortcut_map.h
     src/core/platform/shortcut_map.cpp
     src/core/platform/wheel_boost.h
@@ -1306,7 +1305,7 @@ install(FILES assets/icons/zalos.svg
     DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
 )
 
-install(FILES assets/fonts/TwemojiMozilla.ttf assets/fonts/TwemojiMozilla-CC-BY-4.0.txt assets/fonts/NotoSans-VF.ttf assets/fonts/NotoSans-Medium.ttf assets/fonts/NotoSans-SemiBold.ttf assets/fonts/NotoSans-Bold.ttf assets/fonts/NotoSans-OFL.txt
+install(FILES assets/fonts/TwemojiMozilla.ttf assets/fonts/TwemojiMozilla-CC-BY-4.0.txt assets/fonts/OpenSans-Regular.ttf assets/fonts/OpenSans-Italic.ttf assets/fonts/OpenSans-SemiBold.ttf assets/fonts/OpenSans-SemiBoldItalic.ttf assets/fonts/OpenSans-Bold.ttf assets/fonts/OpenSans-BoldItalic.ttf assets/fonts/OpenSans-OFL.txt
     DESTINATION ${CMAKE_INSTALL_DATADIR}/zalos/fonts
 )
 

@@ -1,5 +1,4 @@
 #include "theme_manager.h"
-#include "theme_manager_p.h"
 #include "type_scale.h"
 #include "base/app_settings.h"
 
@@ -11,7 +10,6 @@
 #include <QCoreApplication>
 #include <QStandardPaths>
 
-#include <cmath>
 #include <QSet>
 #include <algorithm>
 
@@ -58,19 +56,6 @@ QString findBundledEmojiFontPath() {
 
 }
 
-namespace ThemeDetail {
-
-QString pickUiFont(const QStringList& specs) {
-    const QString chosen = ThemeManager::chooseUiFont(specs, &ThemeManager::isUsableUiFamily,
-                                                      ThemeManager::fallbackUiFamily());
-    const QString installed = ThemeManager::installedFamilyName(chosen);
-    return installed.isEmpty() ? chosen : installed;
-}
-
-}
-
-using ThemeDetail::pickUiFont;
-
 QString ThemeManager::appFontFamily() const {
     return QGuiApplication::font().family();
 }
@@ -84,7 +69,8 @@ void ThemeManager::setSystemFontFamily(const QString& family) {
         if (!fallback.isEmpty() && fallback.compare(m_systemFontFamily, Qt::CaseInsensitive) != 0) families << fallback;
         QFont font(families);
         font.setPixelSize(textSize(TextRole::Body).px);
-        font.setHintingPreference(QFont::PreferVerticalHinting);
+        font.setHintingPreference(QFont::PreferNoHinting);
+        font.setStyleStrategy(QFont::NoSubpixelAntialias);
         QGuiApplication::setFont(font);
         emit systemFontFamilyChanged(m_systemFontFamily);
     }
@@ -168,33 +154,26 @@ bool ThemeManager::isUsableUiFamily(const QString& family) {
     return supportsVietnameseLatin(name);
 }
 
-QString ThemeManager::chooseUiFont(const QStringList& specs, const std::function<bool(const QString&)>& usable,
-                                   const QString& fallback) {
-    for (const QString& spec : specs) {
-        const QString family = familyFromFontSpec(spec);
-        if (!family.isEmpty() && usable && usable(family)) return family;
-    }
-    return fallback;
-}
-
 QString ThemeManager::fallbackUiFamily() {
     static QString family;
     if (!family.isEmpty()) return family;
-    const QString noto = QStringLiteral("Noto Sans");
-    const QString installed = installedFamilyName(noto);
-    if (!installed.isEmpty()) {
-        family = installed;
-        return family;
-    }
-    for (const QLatin1String file : {QLatin1String("NotoSans-VF.ttf"), QLatin1String("NotoSans-Medium.ttf"),
-                                     QLatin1String("NotoSans-SemiBold.ttf"), QLatin1String("NotoSans-Bold.ttf")}) {
-        const QString path = findBundledFontPath(file);
+    for (const QLatin1String face : {QLatin1String("Regular"), QLatin1String("Italic"), QLatin1String("SemiBold"),
+                                     QLatin1String("SemiBoldItalic"), QLatin1String("Bold"), QLatin1String("BoldItalic")}) {
+        const QString path = findBundledFontPath(QStringLiteral("OpenSans-%1.ttf").arg(face));
         const int id = path.isEmpty() ? -1 : QFontDatabase::addApplicationFont(path);
         const QStringList families = id >= 0 ? QFontDatabase::applicationFontFamilies(id) : QStringList();
         if (family.isEmpty() && !families.isEmpty()) family = families.first();
     }
-    if (!family.isEmpty()) return family;
-    return QGuiApplication::font().family();
+    for (const QLatin1String name : {QLatin1String("Open Sans"), QLatin1String("Noto Sans")}) {
+        if (family.isEmpty()) family = installedFamilyName(name);
+    }
+    return family.isEmpty() ? QGuiApplication::font().family() : family;
+}
+
+QString ThemeManager::defaultFontName() const {
+    QString name = fallbackUiFamily();
+    if (name.startsWith(QLatin1String("Zalos "))) name.remove(0, 6);
+    return name;
 }
 
 void ThemeManager::applyEmojiFallbackToFamily(const QString& family) {
@@ -206,54 +185,16 @@ void ThemeManager::applyEmojiFallbackToFamily(const QString& family) {
     }
 }
 
-QString ThemeManager::familyFromFontSpec(const QString& spec) {
-    QString s = spec.trimmed();
-    if (s.contains(',')) s = s.section(',', 0, 0).trimmed();
-    QStringList words = s.split(' ', Qt::SkipEmptyParts);
-    if (!words.isEmpty()) {
-        QString sizeToken = words.last();
-        if (sizeToken.endsWith(QLatin1String("pt"), Qt::CaseInsensitive)
-            || sizeToken.endsWith(QLatin1String("px"), Qt::CaseInsensitive)) {
-            sizeToken.chop(2);
-        }
-        bool sizeOk = false;
-        const double sizeValue = sizeToken.toDouble(&sizeOk);
-        if (sizeOk && std::isfinite(sizeValue)) words.removeLast();
-    }
-    static const QStringList kStyleWords{
-        "thin", "hairline", "extralight", "ultralight", "light", "semilight", "book", "regular", "normal", "medium",
-        "semibold", "demibold", "bold", "extrabold", "ultrabold", "heavy", "black", "italic", "oblique",
-        "condensed", "semicondensed", "extracondensed", "expanded"};
-    while (words.size() > 1 && kStyleWords.contains(words.last().toLower())) words.removeLast();
-    return words.join(' ');
-}
-
-QString ThemeManager::resolveFontSpecForTesting(const QString& spec) {
-    return pickUiFont({spec});
-}
-
-void ThemeManager::applyDetectedFont(const QString& family) {
-    if (family.isEmpty()) return;
-    AppSettings::Scope settings;
-    if (isUsableUiFamily(family)) settings.setValue("appearance/cachedDesktopFont", family);
-    else settings.remove("appearance/cachedDesktopFont");
-    if (m_desktopFontFamily != family) {
-        m_desktopFontFamily = family;
-        emit desktopFontFamilyChanged();
-    }
-    if (followsDesktopFont()) setSystemFontFamily(family);
+QString ThemeManager::usableFontChoice(const QString& choice) {
+    return isUsableUiFamily(choice) ? installedFamilyName(choice) : QString();
 }
 
 void ThemeManager::applyFontChoice() {
-    QString family;
-    if (followsDesktopFont()) family = m_desktopFontFamily;
-    else if (!m_fontChoice.isEmpty() && isUsableUiFamily(m_fontChoice)) family = installedFamilyName(m_fontChoice);
-    if (family.isEmpty()) family = fallbackUiFamily();
-    setSystemFontFamily(family);
+    setSystemFontFamily(m_fontChoice.isEmpty() ? fallbackUiFamily() : m_fontChoice);
 }
 
 void ThemeManager::setFontChoice(const QString& choice) {
-    const QString value = choice.trimmed();
+    const QString value = usableFontChoice(choice);
     if (value == m_fontChoice) return;
     m_fontChoice = value;
     AppSettings::Scope settings;

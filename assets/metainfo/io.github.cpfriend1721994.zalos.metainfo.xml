@@ -48,7 +48,7 @@
         <p>Confirming a group action always applies to the group you started from, even if another chat opens meanwhile.</p>
         <p>Videos, video calls, lists and switching between light and dark do less repeated work.</p>
         <p>The chat list can be resized by dragging its edge, and Zalos stays still when animations are turned off in the system settings.</p>
-        <p>Text is clearer: fewer and more even sizes, real bold and even letter spacing whatever font your desktop uses.</p>
+        <p>Text is clearer and smoother: the built-in font is now Open Sans, with fewer sizes and no coloured edges.</p>
       </description>
     </release>
     <release version="1.8.3" date="2026-12-31">

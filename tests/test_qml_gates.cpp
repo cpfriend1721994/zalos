@@ -92,7 +92,7 @@ void TestQmlGates::qmlStyle() {
     const QRegularExpression colorToken(QStringLiteral(R"re(\b(?:ThemeManager|Theme)\.(\w+)\b|\b\w+\.(hover)Color\(\))re"));
     const QRegularExpression textSizeBinding(QStringLiteral(R"re(\b(?:font\.pixelSize|fontPx|\w+Px|\w*[pP]ixelSize|textSize|titleSize|fontSize):\s*([^;}]+))re"));
     const QRegularExpression textSizeSource(QStringLiteral(R"re(Theme\.font[A-Z]\w+|\b\w+\.(?:font\.pixelSize|textSize|titleSize|titlePixelSize|fontSize)\b)re"));
-    const QRegularExpression textWeight(QStringLiteral(R"re(\bFont\.(?:Thin|ExtraLight|Light|Bold|ExtraBold|Black)\b|\bfont\.(?:bold|pointSize|pointSizeF|styleName|letterSpacing)\s*:)re"));
+    const QRegularExpression textWeight(QStringLiteral(R"re(\bFont\.(?:Thin|ExtraLight|Light|Medium|Bold|ExtraBold|Black)\b|\bfont\.(?:bold|pointSize|pointSizeF|styleName|letterSpacing)\s*:)re"));
     const QSet<QString> miniatureFiles{QStringLiteral("settings/SettingsChatPreview.qml"), QStringLiteral("settings/SettingsChatTab.qml")};
     const QRegularExpression roundedOpen(QStringLiteral(R"re(^\s*(?:[\w.]+:\s*)?ZRoundedImage\s*\{\s*$)re"));
     const QRegularExpression editOpen(QStringLiteral(R"re(^\s*(?:[\w.]+:\s*)?(TextEdit|TextInput|T\.TextField|T\.TextArea)\s*\{\s*$)re"));
@@ -276,7 +276,7 @@ void TestQmlGates::qmlStyle() {
                     errors << QStringLiteral("%1: R11 text size %2 is not a text role (use a Theme.font* token)").arg(where, size.captured(1).trimmed());
             }
             if (textWeight.match(line).hasMatch())
-                errors << QStringLiteral("%1: R27 text weight outside Normal/Medium/DemiBold, or a style set by hand").arg(where);
+                errors << QStringLiteral("%1: R27 text weight outside Normal/DemiBold, or a style set by hand").arg(where);
         }
     }
 
@@ -566,7 +566,7 @@ void TestQmlGates::cppInvariants() {
     const QRegularExpression leakedCookieRe(QStringLiteral(R"re(\b(zpw_sek|zpsid)=[A-Za-z0-9._+/=-]{8,})re"));
     const QRegularExpression absHomeRe(QStringLiteral("/home/nnmt"));
     const QRegularExpression glibcxx20Re(QStringLiteral(R"re(#\s*include\s*<format>|\bstd::chrono::tzdb\b)re"));
-    const QRegularExpression handmadeFontRe(QStringLiteral(R"re(\bset(?:PixelSize|PointSizeF?|Bold|StyleName)\(|\buiFont\(\s*\d|\bscaledTextPx\(\s*\{|\btextPx\(\s*\{)re"));
+    const QRegularExpression handmadeFontRe(QStringLiteral(R"re(\bset(?:PixelSize|PointSizeF?|Bold|StyleName)\(|\buiFont\(\s*\d|\bscaledTextPx\(\s*\{|\btextPx\(\s*\{|\bQFont::Medium\b)re"));
     const QSet<QString> fontOwners{
         QStringLiteral("src/core/paint/scene_paint.cpp"), QStringLiteral("src/core/platform/theme_fonts.cpp"),
         QStringLiteral("src/core/platform/qr_image_provider.cpp"), QStringLiteral("src/core/platform/system_tray_icon.cpp"),

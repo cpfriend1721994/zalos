@@ -469,17 +469,6 @@ Window {
         client.ui()->setShowConversationInfo(false);
     }
 
-    void testSystemFontFamilyFromSpec() {
-        using Zalos::Core::Platform::ThemeManager;
-        QCOMPARE(ThemeManager::familyFromFontSpec("Ubuntu Medium 12"), QString("Ubuntu"));
-        QCOMPARE(ThemeManager::familyFromFontSpec("Noto Sans Bold Italic 11"), QString("Noto Sans"));
-        QCOMPARE(ThemeManager::familyFromFontSpec("Cantarell 11"), QString("Cantarell"));
-        QCOMPARE(ThemeManager::familyFromFontSpec("Noto Sans,10,-1,5,400,0,0,0,0,0"), QString("Noto Sans"));
-        QCOMPARE(ThemeManager::familyFromFontSpec("Source Code Pro Semibold 10.5"), QString("Source Code Pro"));
-        QCOMPARE(ThemeManager::familyFromFontSpec("Medium"), QString("Medium"));
-        QCOMPARE(QQuickWindow::textRenderType(), QQuickWindow::NativeTextRendering);
-    }
-
     void testKdeGlobalsThemeParsing() {
         using Zalos::Core::Platform::ThemeManager;
         bool known = true;
@@ -1014,10 +1003,9 @@ Window {
         auto rendered = [&o]() { return QFontInfo(o->property("font").value<QFont>()).family(); };
         QCOMPARE(o->property("themeFamily").toString(), fallback);
         for (const QString& choice : {families.at(0), QString(), families.at(1), families.at(0),
-                                      ThemeManager::desktopFontChoice(), families.at(1), QString()}) {
+                                      families.at(1), QString()}) {
             themeMgr.setFontChoice(choice);
-            const QString expected = choice.isEmpty() ? fallback
-                : (choice == ThemeManager::desktopFontChoice() ? themeMgr.desktopFontFamily() : choice);
+            const QString expected = choice.isEmpty() ? fallback : choice;
             QCOMPARE(themeMgr.systemFontFamily(), expected);
             QCOMPARE(o->property("themeFamily").toString(), expected);
             QCOMPARE(o->property("font").value<QFont>().family(), expected);
@@ -1037,25 +1025,25 @@ Window {
         QFont desktop;
         QVERIFY(desktop.fromString(QStringLiteral("Fixture Desktop,22,-1,5,500,1,1,1,0,0,0,0,0,0,0,1,Medium Italic")));
         QCOMPARE(desktop.styleName(), QStringLiteral("Medium Italic"));
-        for (const QString& choice : {QString(), ThemeManager::desktopFontChoice()}) {
+        for (const QString& choice : {QString(), QStringLiteral(":desktop")}) {
             if (choice.isEmpty()) settings.remove("appearance/fontFamily");
             else settings.setValue("appearance/fontFamily", choice);
             QGuiApplication::setFont(desktop);
             ThemeManager themeMgr;
             const QFont app = QGuiApplication::font();
-            QCOMPARE(app.family(), themeMgr.systemFontFamily());
+            QCOMPARE(app.family(), themeMgr.defaultFontFamily());
             QCOMPARE(app.styleName(), QString());
             QCOMPARE(app.weight(), QFont::Normal);
             QVERIFY(!app.italic() && !app.underline() && !app.strikeOut());
             QCOMPARE(app.pixelSize(), Zalos::Core::Platform::textSize(Zalos::Core::Platform::TextRole::Body).px);
-            QCOMPARE(app.hintingPreference(), QFont::PreferVerticalHinting);
+            QCOMPARE(app.hintingPreference(), QFont::PreferNoHinting);
+            QVERIFY(app.styleStrategy() & QFont::NoSubpixelAntialias);
 
             const QString sample = QStringLiteral("Tối nay mình họp lúc 8 giờ nhé");
             auto drawnWidth = [&sample](QFont::Weight weight) {
                 return QFontMetricsF(Zalos::Core::Paint::ScenePaint::uiFont(40, weight)).horizontalAdvance(sample);
             };
-            QVERIFY(drawnWidth(QFont::Medium) > drawnWidth(QFont::Normal));
-            QVERIFY(drawnWidth(QFont::DemiBold) > drawnWidth(QFont::Medium));
+            QVERIFY(drawnWidth(QFont::DemiBold) > drawnWidth(QFont::Normal));
             QVERIFY(drawnWidth(QFont::Bold) > drawnWidth(QFont::DemiBold));
 
             QQmlEngine engine;
@@ -1093,22 +1081,24 @@ Window {
         QTRY_VERIFY((box = window->findChild<QQuickItem*>(QStringLiteral("fontChoiceBox"))) != nullptr);
         auto* fontModel = qobject_cast<QAbstractItemModel*>(box->property("model").value<QObject*>());
         QVERIFY(fontModel != nullptr);
-        QVERIFY(fontModel->rowCount() >= 4);
+        QVERIFY(fontModel->rowCount() >= 3);
         const int valueRole = fontModel->roleNames().key("value");
         const int familyRole = fontModel->roleNames().key("family");
         auto uiFamily = [window]() {
             const auto* label = window->findChild<QQuickItem*>(QStringLiteral("interfaceScaleTitle"));
             return label ? label->property("font").value<QFont>().family() : QString();
         };
+        QCOMPARE(fontModel->index(0, 0).data(valueRole).toString(), QString());
+        for (int i = 1; i < fontModel->rowCount(); ++i)
+            QVERIFY(ThemeManager::isUsableUiFamily(fontModel->index(i, 0).data(valueRole).toString()));
         QCOMPARE(uiFamily(), themeMgr.defaultFontFamily());
-        for (const int index : {2, 0, 3, 2, 1, 3, 0}) {
+        for (const int index : {2, 0, 1, 2, 1, 0}) {
             const QModelIndex entryIndex = fontModel->index(index, 0);
             const QString entryValue = entryIndex.data(valueRole).toString();
             const QString entryFamily = entryIndex.data(familyRole).toString();
             QVERIFY(QMetaObject::invokeMethod(box, "activated", Q_ARG(int, index)));
             QTRY_COMPARE(themeMgr.fontChoice(), entryValue);
-            const QString expected = index == 0 ? themeMgr.defaultFontFamily()
-                : (index == 1 ? themeMgr.desktopFontFamily() : entryFamily);
+            const QString expected = index == 0 ? themeMgr.defaultFontFamily() : entryFamily;
             QTRY_COMPARE(uiFamily(), expected);
             QTRY_COMPARE(box->property("currentIndex").toInt(), index);
             const QString entryLabel = entryIndex.data(fontModel->roleNames().key("label")).toString();
@@ -1117,7 +1107,7 @@ Window {
         }
         auto* popup = box->property("popup").value<QObject*>();
         QVERIFY(popup != nullptr);
-        for (const int index : {3, 0, 2}) {
+        for (const int index : {1, 0, 2}) {
             QVERIFY(QMetaObject::invokeMethod(popup, "open"));
             QTRY_VERIFY(popup->property("opened").toBool());
             QQuickItem* row = nullptr;
@@ -4833,16 +4823,8 @@ Window {
 
         const QByteArray ini =
             "[Settings]\n"
-            "gtk-font-name = \"Cantarell 11\"\n"
             "gtk-decoration-layout = 'appmenu:close'\n";
-        QCOMPARE(ThemeManager::gtkFontFromSettingsIni(ini), QStringLiteral("Cantarell 11"));
         QCOMPARE(ThemeManager::gtkDecorationLayoutFromSettingsIni(ini), QStringLiteral("appmenu:close"));
-        QCOMPARE(ThemeManager::familyFromFontSpec(QStringLiteral("Ubuntu 11pt")), QStringLiteral("Ubuntu"));
-        QCOMPARE(ThemeManager::familyFromFontSpec(QStringLiteral("Inter 13px")), QStringLiteral("Inter"));
-        const QString fallbackFont = ThemeManager::resolveFontSpecForTesting(QStringLiteral("NonExistentFontXYZ 11"));
-        QVERIFY(!fallbackFont.isEmpty());
-        QVERIFY(fallbackFont != QStringLiteral("NonExistentFontXYZ"));
-
         ThemeManager tm;
         tm.setThemeMode(ThemeManager::SystemTheme);
         tm.setGtkEnvironmentForTesting(true);
@@ -6067,8 +6049,10 @@ private:
                         });
                         if (!miniature && !isTextRoleSize(font.pixelSize(), pct / 100.0))
                             report << QStringLiteral("%1 [size] %2 is drawn at %3 px").arg(where, content.left(60)).arg(font.pixelSize());
-                        if (font.weight() != QFont::Normal && font.weight() != QFont::Medium && font.weight() != QFont::DemiBold)
+                        if (font.weight() != QFont::Normal && font.weight() != QFont::DemiBold)
                             report << QStringLiteral("%1 [weight] %2 has weight %3").arg(where, content.left(60)).arg(font.weight());
+                        if (!(font.styleStrategy() & QFont::NoSubpixelAntialias) || font.hintingPreference() != QFont::PreferNoHinting)
+                            report << QStringLiteral("%1 [smoothing] %2").arg(where, content.left(60));
                         if (font.family() != themeMgr.systemFontFamily() && font.family() != themeMgr.emojiFontFamily())
                             report << QStringLiteral("%1 [family] %2 uses %3").arg(where, content.left(60), font.family());
                         QString kind;

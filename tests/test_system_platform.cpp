@@ -2717,11 +2717,6 @@ private slots:
         }
 
         {
-            QCOMPARE(ThemeManager::familyFromFontSpec(QStringLiteral("Noto Sans Medium 11")),
-                     QStringLiteral("Noto Sans"));
-            QCOMPARE(ThemeManager::familyFromFontSpec(QStringLiteral("Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1")),
-                     QStringLiteral("Inter"));
-
             ThemeManager tm;
             tm.setThemeMode(2);
             QPalette lightPal;

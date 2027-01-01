@@ -225,7 +225,7 @@ Item {
                                 source: ruleRow.modelData.content
                                 wrapMode: Text.Wrap
                                 maximumLineCount: 3
-                                font.weight: Font.Medium
+                                font.weight: Font.DemiBold
                             }
                             ZHint {
                                 Layout.fillWidth: true

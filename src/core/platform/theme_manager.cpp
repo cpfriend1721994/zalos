@@ -49,14 +49,13 @@ ThemeManager::ThemeManager(QObject* parent)
         }
     }
     settings.remove("appearance/cachedSystemFont");
-    m_fontChoice = settings.value("appearance/fontFamily").toString().trimmed();
+    settings.remove("appearance/cachedDesktopFont");
+    if (settings.value("appearance/fontFamily").toString() == QLatin1String(":desktop")) settings.remove("appearance/fontFamily");
+    m_fontChoice = usableFontChoice(settings.value("appearance/fontFamily").toString());
     connect(qGuiApp, &QGuiApplication::fontDatabaseChanged, this, [this]() { m_availableFontFamilies.clear(); });
-    const QString cachedFont = installedFamilyName(settings.value("appearance/cachedDesktopFont").toString());
-    if (isUsableUiFamily(cachedFont)) m_desktopFontFamily = cachedFont;
     applyFontChoice();
 
     initSystemThemeDetection();
-    detectSystemFont();
     if (!kdeSession) detectWindowButtonLayout();
     detectReducedMotion();
 

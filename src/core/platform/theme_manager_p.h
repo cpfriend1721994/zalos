@@ -22,7 +22,6 @@ namespace ThemeDetail {
 const ZaloPalette* paletteFor(int mode, int variant);
 QColor accentPresetBaseColor(const QString& preset);
 bool isKdeSession();
-QString pickUiFont(const QStringList& specs);
 
 }
 

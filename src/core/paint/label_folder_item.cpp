@@ -197,7 +197,7 @@ void LabelFolderItem::paintFront(QSGNode* parent, qreal dpr) const {
     const QRectF area = boundingRect();
     if (m_badge == QLatin1String("initials")) {
         const int pixels = qMax(metrics.initialsMinimum, qFloor(width() * 0.34));
-        const ScenePaint::TextLine line(m_initials, ScenePaint::uiFont(pixels, QFont::Medium), width() - metrics.initialsInset);
+        const ScenePaint::TextLine line(m_initials, ScenePaint::uiFont(pixels, QFont::DemiBold), width() - metrics.initialsInset);
         ScenePaint::addCenteredText(parent, window(), line, area, inkColor());
     } else {
         const qreal side = ScenePaint::dp(metrics.icon);

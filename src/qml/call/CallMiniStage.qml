@@ -47,7 +47,7 @@ Item {
             Layout.fillWidth: true
             title: ZaloClient.calls.peerName
             detail: miniStage.phase === "connected" ? miniStage.durationText : miniStage.phaseText
-            detailWeight: Font.Medium
+            detailWeight: Font.DemiBold
             detailColor: miniStage.phase === "connected" ? Theme.onlineGreen : ThemeManager.secondaryTextColor
         }
     }

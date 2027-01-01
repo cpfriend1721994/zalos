@@ -190,7 +190,7 @@ Rectangle {
                             Layout.fillWidth: true
                             text: I18n.t("Bạn có %1 lời mời kết bạn đang chờ", "You have %1 pending friend request(s)").arg(ZaloClient.contactModel.inviteCount)
                             wrapMode: Text.WordWrap
-                            font.weight: Font.Medium
+                            font.weight: Font.DemiBold
                             color: Theme.zaloBlueTonalText
                         }
                         ZButton {

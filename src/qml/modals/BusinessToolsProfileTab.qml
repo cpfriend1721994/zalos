@@ -47,7 +47,7 @@ Flickable {
                 detail: infoBox.filled ? infoBox.value : I18n.t("Chưa thiết lập", "Not set")
                 detailPx: Theme.fontBody
                 detailLines: 0
-                detailWeight: infoBox.filled ? Font.Medium : Font.Normal
+                detailWeight: infoBox.filled ? Font.DemiBold : Font.Normal
                 detailColor: !infoBox.filled ? ThemeManager.secondaryTextColor : (infoBox.linkUrl !== "" ? Theme.linkColor : ThemeManager.textColor)
             }
             MouseArea {
