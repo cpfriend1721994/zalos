@@ -69,7 +69,7 @@ Rectangle {
         size: 20
         fontPixelSize: Theme.fontSmall
         scale: railBadge.count > 0 ? 1.0 : 0.0
-        Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
+        Behavior on scale { NumberAnimation { duration: 180 * Theme.motion; easing.type: Easing.OutBack } }
         borderColor: root.color
         borderWidth: 1.5
     }

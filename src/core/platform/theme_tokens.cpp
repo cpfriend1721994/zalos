@@ -7,6 +7,7 @@ ThemeTokens::ThemeTokens(QObject* parent) : QObject(parent), m_theme(ThemeManage
     connect(m_theme, &ThemeManager::themeColorsChanged, this, &ThemeTokens::colorsChanged);
     connect(m_theme, &ThemeManager::uiScaleChanged, this, &ThemeTokens::scaleChanged);
     connect(m_theme, &ThemeManager::systemFontFamilyChanged, this, &ThemeTokens::fontFamilyChanged);
+    connect(m_theme, &ThemeManager::reducedMotionChanged, this, &ThemeTokens::motionChanged);
 }
 
 QString ThemeTokens::fontFamily() const {

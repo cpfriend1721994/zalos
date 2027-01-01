@@ -225,7 +225,7 @@ Rectangle {
                                                     to: qrShimmer.width
                                                     duration: 1400
                                                     loops: Animation.Infinite
-                                                    running: qrShimmer.visible && root.visible && UiWindow.showing
+                                                    running: Theme.motion > 0 && qrShimmer.visible && root.visible && UiWindow.showing
                                                 }
                                             }
 

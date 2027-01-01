@@ -6,9 +6,12 @@
 #include <QDBusVariant>
 #include <QDir>
 #include <QMetaProperty>
+#include <QQuickWindow>
 #include <QScopeGuard>
 #include <functional>
 
+#include "core/paint/drawn_item.h"
+#include "core/platform/theme_tokens.h"
 #include "core/network/zalo_client.h"
 #include "core/network/app_preferences.h"
 #include "core/platform/sound_preview.h"
@@ -343,6 +346,62 @@ private slots:
                     QVERIFY2(after.value(it.key()) == it.value(), qPrintable(step.name + QStringLiteral(": ") + it.key()));
             }
         }
+    }
+
+    void testReducedMotionSkipsAnimations() {
+        class FadeProbe : public Zalos::Core::Paint::DrawnItem {
+        public:
+            Zalos::Core::Paint::Tween fade;
+            int frames{0};
+            void start(qreal target) { run(fade, target, 5000); }
+
+        protected:
+            bool animating() const override { return fade.running(); }
+            void frame() override { ++frames; }
+        };
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        QVERIFY(QDir(home.path()).mkpath(QStringLiteral(".config/gtk-3.0")));
+        const auto writeAnimations = [&home](const QByteArray& enabled) {
+            QFile file(home.filePath(QStringLiteral(".config/gtk-3.0/settings.ini")));
+            return file.open(QIODevice::WriteOnly | QIODevice::Truncate)
+                   && file.write("[Settings]\ngtk-enable-animations=" + enabled + "\n") > 0;
+        };
+        const QByteArray realHome = qgetenv("HOME");
+        const auto restoreHome = qScopeGuard([&realHome]() { qputenv("HOME", realHome); });
+        qputenv("HOME", home.path().toUtf8());
+        QVERIFY(writeAnimations("false"));
+        {
+            const ThemeManager still;
+            QTRY_VERIFY(still.reducedMotion());
+        }
+        QVERIFY(writeAnimations("true"));
+        ThemeManager theme;
+        QVERIFY(!theme.reducedMotion());
+        const Zalos::Core::Platform::ThemeTokens tokens;
+        QSignalSpy changes(&tokens, &Zalos::Core::Platform::ThemeTokens::motionChanged);
+        QQuickWindow window;
+        window.resize(100, 100);
+        FadeProbe probe;
+        probe.setParentItem(window.contentItem());
+        QCOMPARE(tokens.motion(), 1);
+        probe.start(1.0);
+        QVERIFY(probe.fade.running());
+        QVERIFY(probe.fade.value() < 1.0);
+
+        theme.onPortalSettingChanged(QStringLiteral("org.freedesktop.appearance"), QStringLiteral("reduced-motion"), QDBusVariant(1u));
+        QVERIFY(theme.reducedMotion());
+        QCOMPARE(tokens.motion(), 0);
+        QCOMPARE(changes.count(), 1);
+        probe.start(0.0);
+        QVERIFY(!probe.fade.running());
+        QCOMPARE(probe.fade.value(), 0.0);
+        const int before = probe.frames;
+        QTRY_VERIFY(probe.frames > before);
+
+        theme.onPortalSettingChanged(QStringLiteral("org.freedesktop.appearance"), QStringLiteral("reduced-motion"), QDBusVariant(0u));
+        QTRY_VERIFY(!theme.reducedMotion());
+        QCOMPARE(tokens.motion(), 1);
     }
 
     void testThemeColorsFollowDesktopColorFile() {

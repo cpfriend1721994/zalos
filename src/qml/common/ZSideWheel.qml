@@ -9,7 +9,7 @@ WheelHandler {
     readonly property NumberAnimation glide: NumberAnimation {
         target: sideWheel.list
         property: "contentX"
-        duration: 180
+        duration: 180 * Theme.motion
         easing.type: Easing.OutCubic
     }
     signal scrolled(real contentX)

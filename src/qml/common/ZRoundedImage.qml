@@ -138,7 +138,7 @@ Item {
         opacity: img.status === Image.Ready ? 1.0 : 0.0
         Behavior on opacity {
             enabled: root.loadSlow
-            NumberAnimation { duration: 150 }
+            NumberAnimation { duration: 150 * Theme.motion }
         }
         onStatusChanged: {
             if (img.status === Image.Loading) {

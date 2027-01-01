@@ -1,5 +1,7 @@
 #include "platform/smooth_scroll.h"
 
+#include "platform/theme_manager.h"
+
 #include <QGuiApplication>
 #include <QScopedValueRollback>
 #include <QStyleHints>
@@ -171,7 +173,8 @@ bool SmoothScroll::handleWheel(QWheelEvent* event) {
     const int angle = event->angleDelta().y();
     if (angle == 0 || qAbs(event->angleDelta().x()) > qAbs(angle)) return false;
     const qreal distance = wheelDistance(angle, QGuiApplication::styleHints()->wheelScrollLines());
-    if (!scrollNotch(distance, qAbs(angle) >= kNotchAngle)) return false;
+    const bool eased = qAbs(angle) >= kNotchAngle && !(ThemeManager::s_instance && ThemeManager::s_instance->reducedMotion());
+    if (!scrollNotch(distance, eased)) return false;
     event->accept();
     return true;
 }

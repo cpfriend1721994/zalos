@@ -108,8 +108,8 @@ Rectangle {
                                           : stillPhoto.status
             scale: root.zoom
             rotation: viewer.angle
-            Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-            Behavior on rotation { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: 120 * Theme.motion; easing.type: Easing.OutCubic } }
+            Behavior on rotation { NumberAnimation { duration: 160 * Theme.motion; easing.type: Easing.OutCubic } }
 
             Image {
                 id: stillPhoto

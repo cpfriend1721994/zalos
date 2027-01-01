@@ -17,7 +17,7 @@ Rectangle {
     color: ThemeManager.cardBackgroundColor
 
     Behavior on Layout.preferredHeight {
-        NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: 160 * Theme.motion; easing.type: Easing.OutCubic }
     }
 
     Loader {

@@ -58,6 +58,7 @@ ThemeManager::ThemeManager(QObject* parent)
     initSystemThemeDetection();
     detectSystemFont();
     if (!kdeSession) detectWindowButtonLayout();
+    detectReducedMotion();
 
     if (m_themeMode == 0) {
         setDarkMode(false);
@@ -78,6 +79,12 @@ ThemeManager::ThemeManager(QObject* parent)
     connect(this, &ThemeManager::themeColorsChanged, this, &ThemeManager::lookChanged);
     connect(this, &ThemeManager::systemFontFamilyChanged, this, &ThemeManager::lookChanged);
     connect(this, &ThemeManager::uiScaleChanged, this, &ThemeManager::lookChanged);
+}
+
+void ThemeManager::applyReducedMotion(bool reduced) {
+    if (m_reducedMotion == reduced) return;
+    m_reducedMotion = reduced;
+    emit reducedMotionChanged();
 }
 
 void ThemeManager::setThemeMode(int mode) {

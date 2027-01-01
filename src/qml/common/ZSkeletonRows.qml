@@ -15,7 +15,7 @@ Item {
         spacing: root.rowSpacing
 
         SequentialAnimation on opacity {
-            running: root.visible && UiWindow.showing
+            running: Theme.motion > 0 && root.visible && UiWindow.showing
             loops: Animation.Infinite
             NumberAnimation { to: 0.45; duration: 700; easing.type: Easing.InOutQuad }
             NumberAnimation { to: 1.0; duration: 700; easing.type: Easing.InOutQuad }

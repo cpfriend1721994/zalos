@@ -4,6 +4,9 @@
 #include "base/app_settings.h"
 
 #include <QColor>
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
+#include <QAccessibilityHints>
+#endif
 #include <QGuiApplication>
 #include <QPalette>
 #include <QStyleHints>
@@ -84,6 +87,12 @@ void ThemeManager::detectGnomeOrPortalTheme() {
 void ThemeManager::watchGtkConfigs() {}
 
 void ThemeManager::detectWindowButtonLayout() {}
+
+void ThemeManager::detectReducedMotion() {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
+    applyReducedMotion(QGuiApplication::styleHints()->accessibility()->motionPreference() == Qt::MotionPreference::ReducedMotion);
+#endif
+}
 
 void ThemeManager::detectSystemFont() {
     applyDetectedFont(pickUiFont({}));

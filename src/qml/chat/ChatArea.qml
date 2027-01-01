@@ -419,7 +419,7 @@ Rectangle {
                 color: Theme.timestampPill
                 opacity: shown ? 1 : 0
                 visible: opacity > 0 && label !== ""
-                Behavior on opacity { NumberAnimation { duration: 180 } }
+                Behavior on opacity { NumberAnimation { duration: 180 * Theme.motion } }
 
                 ZText {
                     id: floatingDateText
@@ -496,7 +496,7 @@ Rectangle {
                 }
 
                 add: Transition {
-                    NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 150; easing.type: Easing.OutQuad }
+                    NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 150 * Theme.motion; easing.type: Easing.OutQuad }
                 }
 
                 function scrollMessagesBy(deltaY: real): void { driver.scrollBy(deltaY); }

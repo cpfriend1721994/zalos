@@ -14,6 +14,7 @@ class ThemeTokens : public QObject {
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(qreal uiScale READ uiScale NOTIFY scaleChanged FINAL)
+    Q_PROPERTY(int motion READ motion NOTIFY motionChanged FINAL)
     Q_PROPERTY(QString fontFamily READ fontFamily NOTIFY fontFamilyChanged FINAL)
     Q_PROPERTY(QString linkStyle READ linkStyle NOTIFY colorsChanged FINAL)
     Q_PROPERTY(int radiusRound READ radiusRound CONSTANT FINAL)
@@ -136,6 +137,7 @@ public:
     int fontHero() const { return font(24, 16); }
     int fontDisplay() const { return font(28, 18); }
     int fontEmojiStrike() const { return font(36, 12); }
+    int motion() const { return m_theme && m_theme->reducedMotion() ? 0 : 1; }
     int railWidth() const { return size(64); }
     int sidebarWidth() const { return size(358); }
     int menuGap() const { return size(10); }
@@ -181,6 +183,7 @@ signals:
     void colorsChanged();
     void scaleChanged();
     void fontFamilyChanged();
+    void motionChanged();
 
 private:
     int size(int px) const { return qMax(1, qRound(px * uiScale())); }

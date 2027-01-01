@@ -229,7 +229,7 @@ Item {
         readonly property real contentHeight: card.coverHeight + card.chromeHeight + body.implicitHeight
         height: card.contentHeight
         scale: Math.min(1, card.room / Math.max(1, card.contentHeight))
-        Behavior on height { NumberAnimation { duration: 200; easing.type: Easing.OutQuad } }
+        Behavior on height { NumberAnimation { duration: 200 * Theme.motion; easing.type: Easing.OutQuad } }
         radius: Theme.radiusLarge
         clip: true
 

@@ -109,7 +109,9 @@ void DrawnItem::run(Tween& tween, qreal target, int duration) {
         tween.jump(target);
         return;
     }
-    tween.go(target, duration);
+    const auto* theme = ThemeManager::s_instance;
+    if (theme && theme->reducedMotion()) tween.jump(target);
+    else tween.go(target, duration);
     if (!m_frameTimer.isActive()) m_frameTimer.start(kFrameMs, this);
 }
 

@@ -18,7 +18,7 @@ Item {
         radius: Theme.dp(15)
         color: "transparent"
         scale: likeMouse.pressed ? 0.88 : (likeMouse.containsMouse ? 1.1 : 1.0)
-        Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutBack } }
+        Behavior on scale { NumberAnimation { duration: 120 * Theme.motion; easing.type: Easing.OutBack } }
 
         Text {
             textFormat: Text.PlainText

@@ -115,6 +115,14 @@ QString readGtkIniValue(const QString& key) {
     return {};
 }
 
+bool isSwitchedOff(const QString& value) {
+    return value == QLatin1String("0") || value.compare(QLatin1String("false"), Qt::CaseInsensitive) == 0;
+}
+
+bool gtkAnimationsOff() {
+    return isSwitchedOff(readGtkIniValue(QStringLiteral("gtk-enable-animations")));
+}
+
 }
 
 const QByteArray& ThemeManager::kdeGlobals() {
@@ -160,6 +168,7 @@ void ThemeManager::watchKdeGlobals() {
             detectKdeTheme();
             detectSystemAccentColor();
             detectSystemFont();
+            detectReducedMotion();
         });
         connect(m_kdeWatcher, &QFileSystemWatcher::fileChanged, &m_kdeDebounce, qOverload<>(&QTimer::start));
         connect(m_kdeWatcher, &QFileSystemWatcher::directoryChanged, this, [this](const QString&) {
@@ -312,6 +321,7 @@ void ThemeManager::watchGtkConfigs() {
             detectSystemAccentColor();
             detectSystemFont();
             detectWindowButtonLayout();
+            detectReducedMotion();
         });
         connect(m_gtkWatcher, &QFileSystemWatcher::fileChanged, &m_gtkDebounce, qOverload<>(&QTimer::start));
         connect(m_gtkWatcher, &QFileSystemWatcher::directoryChanged, &m_gtkDebounce, qOverload<>(&QTimer::start));
@@ -336,6 +346,31 @@ void ThemeManager::detectWindowButtonLayout() {
                 AppSettings::removeKey(QStringLiteral("appearance/cachedButtonLayout"));
                 self->applyWindowButtonLayout(QString(), false);
             }
+        });
+}
+
+void ThemeManager::detectReducedMotion() {
+    if (isKdeSession()) {
+        bool known = false;
+        const double factor = kdeValue(kdeGlobals(), QStringLiteral("KDE"), QStringLiteral("AnimationDurationFactor")).toDouble(&known);
+        applyReducedMotion(known && factor <= 0.0);
+        return;
+    }
+    if (!QDBusConnection::sessionBus().isConnected()) {
+        applyReducedMotion(gtkAnimationsOff());
+        return;
+    }
+    readPortalSetting(this, QStringLiteral("org.freedesktop.appearance"), QStringLiteral("reduced-motion"),
+        [](ThemeManager* self, const QDBusPendingReply<QDBusVariant>& reply) {
+            if (reply.isValid() && plainPortalValue(reply.value().variant()).toUInt() == 1) {
+                self->applyReducedMotion(true);
+                return;
+            }
+            readPortalSetting(self, QStringLiteral("org.gnome.desktop.interface"), QStringLiteral("enable-animations"),
+                [](ThemeManager* s, const QDBusPendingReply<QDBusVariant>& gnomeReply) {
+                    s->applyReducedMotion(gnomeReply.isValid() ? isSwitchedOff(plainPortalValue(gnomeReply.value().variant()).toString())
+                                                               : gtkAnimationsOff());
+                });
         });
 }
 
@@ -386,6 +421,11 @@ void ThemeManager::onPortalSettingChanged(const QString& ns, const QString& key,
             }
         }
         detectSystemAccentColor();
+    } else if (appearance && key == QLatin1String("reduced-motion")) {
+        if (plainPortalValue(raw).toUInt() == 1) applyReducedMotion(true);
+        else detectReducedMotion();
+    } else if (gnomeInterface && key == QLatin1String("enable-animations")) {
+        detectReducedMotion();
     } else if (gnomeInterface && key == QLatin1String("accent-color")) {
         detectSystemAccentColor();
     } else if (gnomeInterface && key == QLatin1String("gtk-theme")) {

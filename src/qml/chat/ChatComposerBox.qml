@@ -50,7 +50,7 @@ Rectangle {
     color: ThemeManager.chatChromeColor
 
     Behavior on Layout.preferredHeight {
-        NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: 180 * Theme.motion; easing.type: Easing.OutCubic }
     }
 
     TextMetrics {
@@ -82,7 +82,7 @@ Rectangle {
 
     Connections {
         target: ZaloClient
-        function onTextTooLong(): void { composerShake.restart(); }
+        function onTextTooLong(): void { if (Theme.motion > 0) composerShake.restart(); }
         function onDictatedTextReady(text: string): void { composer.insertDictation(text); }
         function onNavigationTabChanged(): void {
             if (ZaloClient.currentNavigationTab === "messages") composer.reloadDraft();

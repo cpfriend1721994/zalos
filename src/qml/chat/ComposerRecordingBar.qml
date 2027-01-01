@@ -22,7 +22,7 @@ Rectangle {
             radius: width / 2
             color: Theme.badgeRed
             SequentialAnimation on opacity {
-                running: ZaloClient.voiceRecorder.recording && recordingBar.animate
+                running: Theme.motion > 0 && ZaloClient.voiceRecorder.recording && recordingBar.animate
                 loops: Animation.Infinite
                 NumberAnimation { to: 0.25; duration: 600 }
                 NumberAnimation { to: 1.0; duration: 600 }

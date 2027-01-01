@@ -40,6 +40,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(bool customAccentAdjusted READ customAccentAdjusted NOTIFY customAccentAdjustedChanged FINAL)
     Q_PROPERTY(QString systemFontFamily READ systemFontFamily WRITE setSystemFontFamily NOTIFY systemFontFamilyChanged FINAL)
     Q_PROPERTY(QString appFontFamily READ appFontFamily NOTIFY systemFontFamilyChanged FINAL)
+    Q_PROPERTY(bool reducedMotion READ reducedMotion NOTIFY reducedMotionChanged FINAL)
     Q_PROPERTY(QString fontChoice READ fontChoice WRITE setFontChoice NOTIFY fontChoiceChanged FINAL)
     Q_PROPERTY(QString defaultFontFamily READ defaultFontFamily CONSTANT FINAL)
     Q_PROPERTY(QString desktopFontFamily READ desktopFontFamily NOTIFY desktopFontFamilyChanged FINAL)
@@ -201,6 +202,7 @@ public:
     QString appFontFamily() const;
     void setSystemFontFamily(const QString& family);
     static QString desktopFontChoice() { return desktopFontChoiceKey(); }
+    bool reducedMotion() const { return m_reducedMotion; }
     QString fontChoice() const { return m_fontChoice; }
     void setFontChoice(const QString& choice);
     QString defaultFontFamily() const { return fallbackUiFamily(); }
@@ -382,6 +384,7 @@ signals:
     void systemPreviewChanged();
     void previewColorsChanged();
     void systemFontFamilyChanged(const QString& family);
+    void reducedMotionChanged();
     void fontChoiceChanged();
     void desktopFontFamilyChanged();
     void systemAccentColorChanged(const QColor& color);
@@ -408,6 +411,8 @@ private:
     QColor adwaitaAccentTextColor(const QColor& accent) const;
     void detectSystemFont();
     void detectWindowButtonLayout();
+    void detectReducedMotion();
+    void applyReducedMotion(bool reduced);
     void applyWindowButtonLayout(const QString& spec, bool persist);
     void applyDetectedFont(const QString& family);
     void applyFontChoice();
@@ -500,6 +505,7 @@ private:
     QColor m_darkPreviewChatColor;
     QColor m_darkPreviewBubbleMineColor;
     bool m_isGtkEnv{false};
+    bool m_reducedMotion{false};
     bool m_hasExplicitSystemPalette{false};
     QColor m_systemAccentColor;
     QPalette m_systemPalette;
