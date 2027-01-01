@@ -10,7 +10,9 @@
 #include "core/platform/icon_paths.h"
 #include "test_support_loopback.h"
 #include "test_support_ws.h"
+#include "test_avatar_pixels.h"
 #include "core/models/message_search_model.h"
+#include <QHoverEvent>
 #include <QStyleHints>
 #include <QTcpServer>
 #include "core/platform/text_utils.h"
@@ -33,6 +35,7 @@
 #include "core/views/ui_actions.h"
 #include "core/views/welcome_slides.h"
 #include "core/platform/storage_manager.h"
+#include "paint/avatar_item.h"
 #include "paint/conversation_row_item.h"
 #include "paint/text_pair_item.h"
 #include "paint/tile_item.h"
@@ -1130,6 +1133,121 @@ private slots:
         QCOMPARE(StorageManager::cacheLabel(QStringLiteral("avatars"), true), QStringLiteral("Avatars"));
         QCOMPARE(StorageManager::cacheLabel(QStringLiteral("avatars"), false), QStringLiteral("Ảnh đại diện"));
         QCOMPARE(StorageManager::cacheLabel(QStringLiteral("fixture"), true), QStringLiteral("fixture"));
+    }
+
+    void testAvatarRingsFollowTheSurfaceBehindThem() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        const auto restoreLook = qScopeGuard([&themeMgr] {
+            themeMgr.setThemeMode(0);
+            themeMgr.setDarkVariant(0);
+            themeMgr.setFontChoice(QString());
+            themeMgr.setInterfaceScalePercent(100);
+        });
+
+        QList<ConversationItem> people;
+        for (const char* key : {"current", "pinned", "hovered", "plain"}) {
+            ConversationItem person;
+            person.id = QStringLiteral("u-ring-") + QLatin1String(key);
+            person.name = QStringLiteral("Fixture ") + QLatin1String(key);
+            person.isOnline = true;
+            person.isPinned = person.id.endsWith(QLatin1String("pinned"));
+            people.append(person);
+        }
+        ConversationItem group;
+        group.id = QStringLiteral("g-ring");
+        group.name = QStringLiteral("Fixture Group");
+        group.isGroup = true;
+        group.memberCount = 7;
+        QVariantList members;
+        for (int i = 0; i < 4; ++i) members.append(QVariantMap{{QStringLiteral("name"), QStringLiteral("Member %1").arg(i)}, {QStringLiteral("avatar"), QString()}});
+        people.append(group);
+        client.conversationModel()->setConversations(people);
+        client.conversationModel()->setMemberAvatars(group.id, members);
+
+        const auto rowsOf = [](QQuickWindow* window) {
+            QHash<QString, ConversationRowItem*> rows;
+            const std::function<void(QQuickItem*)> walk = [&](QQuickItem* node) {
+                auto* row = qobject_cast<ConversationRowItem*>(node);
+                if (row && row->isVisible()) rows.insert(row->property("convId").toString(), row);
+                for (QQuickItem* child : node->childItems()) walk(child);
+            };
+            walk(window->contentItem());
+            return rows;
+        };
+        const auto open = [&](QQmlApplicationEngine& engine) {
+            auto* window = openMainWindow(engine, QSize(1280, 800));
+            if (window) TestSupport::waitForUiSettled(window, 600);
+            return window;
+        };
+        const auto shoot = [&](QQuickWindow* window) {
+            const auto rows = rowsOf(window);
+            if (auto* row = rows.value(QStringLiteral("u-ring-hovered"))) {
+                QHoverEvent enter(QEvent::HoverEnter, QPointF(200.0, 30.0), QPointF(200.0, 30.0), QPointF(-1.0, -1.0));
+                QCoreApplication::sendEvent(row, &enter);
+            }
+            QTest::qWait(400);
+            return window->grabWindow().convertToFormat(QImage::Format_RGB32);
+        };
+
+        QQmlApplicationEngine engine;
+        QQuickWindow* window = open(engine);
+        QVERIFY(window != nullptr);
+        selectConversationSettled(client, QStringLiteral("u-ring-current"), QStringLiteral("Fixture current"), QString());
+        TestSupport::waitForUiSettled(window, 600);
+        QPalette systemDark = ThemeManager::adwaitaPalette(true);
+        const QStringList families = themeMgr.availableFontFamilies();
+        QVERIFY(!families.isEmpty());
+        const std::vector<std::pair<const char*, std::function<void()>>> looks{
+            {"dark", [&] { themeMgr.setThemeMode(1); }},
+            {"light", [&] { themeMgr.setThemeMode(0); }},
+            {"font", [&] { themeMgr.setFontChoice(families.first()); }},
+            {"black_125", [&] { themeMgr.setThemeMode(1); themeMgr.setDarkVariant(1); themeMgr.setInterfaceScalePercent(125); }},
+            {"system_150", [&] { themeMgr.setFontChoice(QString()); themeMgr.setSystemPaletteForTesting(systemDark); themeMgr.setThemeMode(2); themeMgr.setInterfaceScalePercent(150); }},
+            {"light_again", [&] { themeMgr.setInterfaceScalePercent(100); themeMgr.setThemeMode(0); }},
+        };
+        for (const auto& [name, change] : looks) {
+            change();
+            const QImage after = shoot(window);
+            after.save(QStringLiteral(ZALOS_BUILD_DIR "/ui_avatar_rings_%1.png").arg(QLatin1String(name)));
+            const qreal dpr = window->effectiveDevicePixelRatio();
+            const auto rows = rowsOf(window);
+            QHash<QString, AvatarItem*> avatars{{QStringLiteral("rail"), window->findChild<AvatarItem*>(QStringLiteral("railAvatar"))},
+                                                {QStringLiteral("header"), window->findChild<AvatarItem*>(QStringLiteral("chatHeaderAvatar"))}};
+            for (const ConversationItem& item : std::as_const(people)) {
+                QVERIFY2(rows.contains(item.id), qPrintable(item.id));
+                avatars.insert(item.id, rows.value(item.id)->avatar());
+            }
+            for (auto it = avatars.cbegin(); it != avatars.cend(); ++it) {
+                const AvatarItem* avatar = it.value();
+                QVERIFY2(avatar != nullptr, qPrintable(it.key()));
+                if (!avatar->statusDotShown()) continue;
+                const QPoint beside = (avatar->mapToScene(QPointF(-3.0, avatar->height() / 2.0)) * dpr).toPoint();
+                const QString problem = TestSupport::ringProblem(after, avatar, after.pixelColor(beside));
+                QVERIFY2(problem.isEmpty(), qPrintable(QLatin1String(name) + QStringLiteral(", ") + it.key() + QStringLiteral(": ") + problem));
+            }
+            QCOMPARE(rows.value(QStringLiteral("u-ring-current"))->selected(), true);
+            QCOMPARE(rows.value(QStringLiteral("u-ring-hovered"))->hovered(), true);
+
+            QHash<QString, QImage> looksOf;
+            for (auto it = avatars.cbegin(); it != avatars.cend(); ++it) looksOf.insert(it.key(), after.copy(TestSupport::avatarPixels(it.value())));
+            QQmlApplicationEngine freshEngine;
+            QQuickWindow* fresh = open(freshEngine);
+            QVERIFY(fresh != nullptr);
+            const QImage expected = shoot(fresh);
+            const auto freshRows = rowsOf(fresh);
+            for (auto it = looksOf.cbegin(); it != looksOf.cend(); ++it) {
+                const AvatarItem* same = it.key() == QLatin1String("rail")     ? fresh->findChild<AvatarItem*>(QStringLiteral("railAvatar"))
+                                         : it.key() == QLatin1String("header") ? fresh->findChild<AvatarItem*>(QStringLiteral("chatHeaderAvatar"))
+                                                                               : (freshRows.contains(it.key()) ? freshRows.value(it.key())->avatar() : nullptr);
+                QVERIFY2(same != nullptr, qPrintable(it.key()));
+                const QString problem = TestSupport::lookProblem(it.value(), expected.copy(TestSupport::avatarPixels(same)), TestSupport::pixelSlack(fresh));
+                QVERIFY2(problem.isEmpty(), qPrintable(QLatin1String(name) + QStringLiteral(", ") + it.key() + QStringLiteral(": ") + problem));
+            }
+        }
     }
 
     void testConversationRowAnswersThePointerAndSwipes() {

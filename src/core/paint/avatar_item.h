@@ -1,6 +1,7 @@
 #pragma once
 
 #include "drawn_item.h"
+#include "scene_paint.h"
 
 #include <QImage>
 #include <QPointer>
@@ -75,6 +76,7 @@ public:
     int cpuImageCountForTesting() const;
     bool statusDotShown() const;
     QColor statusDotColor() const;
+    QRectF badgeBox() const;
 
 signals:
     void avatarUrlChanged();
@@ -85,6 +87,7 @@ signals:
 protected:
     bool ready() const override { return true; }
     void measure() final;
+    void repaint() override { markContentDirty(); }
     void frame() override;
     bool animating() const override { return m_fade.running(); }
     void componentComplete() override;
@@ -101,11 +104,14 @@ private:
         QString name;
         QPointer<QQuickImageResponse> response;
         mutable QImage image;
+        QImage corner;
         QSize imageSize;
         qint64 textureKey{0};
         int pixels{0};
         PictureState state{PictureState::None};
         bool retryable{false};
+
+        void forget();
     };
 
     bool isMyDocs() const;
@@ -116,6 +122,10 @@ private:
     int memberCells() const;
     int cellSize() const;
     QPointF cellPosition(int index) const;
+    QList<ScenePaint::Cut> cellCuts(int index) const;
+    QRectF badgeBoxFor(bool verified) const;
+    QList<ScenePaint::Cut> badgeCuts(qreal dpr) const;
+    QRect cornerPixels(const QSize& image) const;
     QColor paletteColor(const QString& key) const;
 
     void touch();
@@ -135,7 +145,7 @@ private:
     void connectWindow(QQuickWindow* win);
     void onSceneGraphInvalidated();
 
-    bool paintPicture(QSGNode* parent, const Picture& picture, const QRectF& rect);
+    bool paintPicture(QSGNode* parent, const Picture& picture, const QRectF& rect, const QList<ScenePaint::Cut>& cuts = {});
     void paintDisc(QSGNode* root, qreal dpr) const;
     void paintMembers(QSGNode* root, qreal dpr);
     void paintBadges(QSGNode* root, qreal dpr) const;
@@ -157,6 +167,7 @@ private:
     int m_memberCount{0};
     int m_shownMembers{0};
     int m_loadedCellSize{0};
+    int m_loadedCells{0};
     int m_retryAttempt{0};
     bool m_online{false};
     bool m_verified{false};

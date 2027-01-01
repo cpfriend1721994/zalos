@@ -1,7 +1,5 @@
 #include "avatar_item.h"
 
-#include "scene_paint.h"
-
 #include "base/image_failures.h"
 #include "platform/avatar_image_provider.h"
 #include "platform/text_utils.h"
@@ -12,10 +10,13 @@
 #include <QQmlEngine>
 #include <QQuickAsyncImageProvider>
 #include <QQuickWindow>
+#include <QSGImageNode>
 #include <QSGNode>
 #include <QTimerEvent>
 #include <QUrl>
+#include <QtMath>
 
+#include <cmath>
 #include <memory>
 #include <utility>
 
@@ -31,9 +32,11 @@ constexpr int kSlowLoadMs = 120;
 constexpr int kAvatarFadeMs = 150;
 constexpr int kMaxRetries = 5;
 constexpr int kRetriesBeforeFallback = 2;
+constexpr qreal kCellGap = 1.0;
 constexpr std::array<int, 4> kRetryDelaysMs{2000, 5000, 15000, 30000};
 
 struct AvatarNode : QSGTransformNode {
+    QSGNode* placeholder{nullptr};
     QSGOpacityNode* fade{nullptr};
 };
 
@@ -54,11 +57,29 @@ QVariantMap memberMap(const QVariant& value) {
     return value.toMap();
 }
 
+void addDisc(QSGNode* parent, QQuickWindow* window, const QRectF& box, const QColor& fill, const QList<ScenePaint::Cut>& cuts, qreal dpr) {
+    const ScenePaint::BoxStyle style{.fill = fill, .radius = box.width() / 2.0};
+    if (cuts.isEmpty()) {
+        ScenePaint::addBox(parent, window, box, style, dpr);
+        return;
+    }
+    const QImage disc = ScenePaint::boxImage(box.size(), style, dpr);
+    const QSizeF shown = QSizeF(disc.size()) / dpr;
+    ScenePaint::addImage(parent, window, ScenePaint::cutImage(disc, cuts, QRectF(QPointF(0.0, 0.0), shown)), QRectF(box.topLeft(), shown));
+}
+
 QImage imageOf(const QQuickImageResponse* response) {
     const std::unique_ptr<QQuickTextureFactory> factory(response->textureFactory());
     return factory ? factory->image() : QImage();
 }
 
+}
+
+void AvatarItem::Picture::forget() {
+    image = QImage();
+    corner = QImage();
+    imageSize = {};
+    textureKey = 0;
 }
 
 AvatarItem::AvatarItem(QQuickItem* parent) : DrawnItem(parent) {
@@ -89,9 +110,7 @@ void AvatarItem::frame() {
 
 void AvatarItem::changePicture(const QString& url) {
     m_picture.url = url;
-    m_picture.image = QImage();
-    m_picture.imageSize = {};
-    m_picture.textureKey = 0;
+    m_picture.forget();
     m_picture.state = PictureState::None;
     m_retryTimer.stop();
     m_fade.jump(1.0);
@@ -233,6 +252,29 @@ QColor AvatarItem::statusDotColor() const {
     return m_online ? theme->successColor() : theme->inactiveSubtleColor();
 }
 
+QRectF AvatarItem::badgeBoxFor(bool verified) const {
+    const int side = qMax(ScenePaint::dp(verified ? 14 : 11), qRound(m_scaledSize * (verified ? 0.36 : 0.35)));
+    const int overhang = qRound(side * (verified ? 0.12 : 0.15));
+    return {width() - side + overhang, height() - side + overhang, qreal(side), qreal(side)};
+}
+
+QRectF AvatarItem::badgeBox() const {
+    const bool verified = showsVerifiedBadge();
+    return verified || statusDotShown() ? badgeBoxFor(verified) : QRectF();
+}
+
+QList<ScenePaint::Cut> AvatarItem::badgeCuts(qreal dpr) const {
+    const QRectF box = badgeBox();
+    if (box.isEmpty()) return {};
+    return {{.center = box.center(), .radius = (box.width() - 1.0 / dpr) / 2.0}};
+}
+
+QRect AvatarItem::cornerPixels(const QSize& image) const {
+    const QPointF from = (badgeBoxFor(true) | badgeBoxFor(false)).topLeft() - QPointF(width(), height());
+    const auto first = [this](qreal inset, int pixels) { return qBound(0, qFloor((m_scaledSize + inset) * pixels / qMax(1, m_scaledSize)), pixels - 1); };
+    return {QPoint(first(from.x(), image.width()), first(from.y(), image.height())), QPoint(image.width() - 1, image.height() - 1)};
+}
+
 int AvatarItem::readyMembers() const {
     if (!m_members) return 0;
     int ready = 0;
@@ -280,8 +322,19 @@ QPointF AvatarItem::cellPosition(int index) const {
     const int cells = memberCells();
     const qreal far = m_scaledSize - cellSize();
     if (cells <= 2) return index == 0 ? QPointF(0.0, 0.0) : QPointF(far, far);
-    if (cells == 3) return index == 0 ? QPointF(far / 2.0, 0.0) : QPointF(index == 1 ? 0.0 : far, far);
+    if (cells == 3) return index == 0 ? QPointF(qRound(far / 2.0), 0.0) : QPointF(index == 1 ? 0.0 : far, far);
     return {index % 2 == 0 ? 0.0 : far, index < 2 ? 0.0 : far};
+}
+
+QList<ScenePaint::Cut> AvatarItem::cellCuts(int index) const {
+    QList<ScenePaint::Cut> cuts;
+    const qreal half = cellSize() / 2.0;
+    for (int above = index + 1; above < memberCells(); ++above) {
+        const QPointF offset = cellPosition(above) - cellPosition(index);
+        if (std::hypot(offset.x(), offset.y()) >= 2.0 * half + kCellGap) continue;
+        cuts.append({.center = offset + QPointF(half, half), .radius = half + kCellGap});
+    }
+    return cuts;
 }
 
 void AvatarItem::rebuildMembers() {
@@ -298,12 +351,13 @@ void AvatarItem::rebuildMembers() {
     if (!m_members) m_members = std::make_unique<std::array<Picture, kMaxMembers>>();
     const int side = cellSize();
     const bool resized = std::exchange(m_loadedCellSize, side) != side;
+    const bool rearranged = std::exchange(m_loadedCells, memberCells()) != memberCells() || resized;
     for (int i = 0; i < kMaxMembers; ++i) {
         Picture& member = (*m_members)[size_t(i)];
         const QVariantMap map = i < wanted ? memberMap(m_memberAvatars.at(i)) : QVariantMap();
         member.name = map.value(QStringLiteral("name")).toString();
         const QString url = map.value(QStringLiteral("avatar")).toString();
-        if (member.url == url && !resized) continue;
+        if (member.url == url && !rearranged) continue;
         member.url = url;
         load(member, side);
     }
@@ -313,6 +367,7 @@ void AvatarItem::loadAll() {
     load(m_picture, m_scaledSize);
     if (!m_members) return;
     m_loadedCellSize = cellSize();
+    m_loadedCells = memberCells();
     for (int i = 0; i < m_shownMembers; ++i) load((*m_members)[size_t(i)], m_loadedCellSize);
 }
 
@@ -323,15 +378,11 @@ void AvatarItem::drop(Picture& picture) {
         response->cancel();
         response->deleteLater();
     }
-    picture.image = QImage();
-    picture.imageSize = {};
-    picture.textureKey = 0;
+    picture.forget();
 }
 
 void AvatarItem::resetPictureForRelease(Picture& picture) {
-    picture.image = QImage();
-    picture.imageSize = {};
-    picture.textureKey = 0;
+    picture.forget();
     if (!picture.url.isEmpty() && picture.state == PictureState::Ready) {
         picture.state = PictureState::None;
     }
@@ -376,9 +427,11 @@ void AvatarItem::load(Picture& picture, int logicalSize) {
 }
 
 void AvatarItem::finish(Picture& picture, const QImage& image) {
-    picture.image = image;
+    const bool main = &picture == &m_picture;
+    picture.image = main ? image : ScenePaint::cutImage(image, cellCuts(int(&picture - m_members->data())), QRectF(0.0, 0.0, cellSize(), cellSize()));
+    picture.corner = main && !image.isNull() ? image.copy(cornerPixels(image.size())) : QImage();
     picture.imageSize = image.size();
-    picture.textureKey = image.isNull() ? 0 : image.cacheKey();
+    picture.textureKey = image.isNull() ? 0 : picture.image.cacheKey();
     picture.state = image.isNull() ? PictureState::Failed : PictureState::Ready;
     pictureSettled(picture);
     markContentDirty();
@@ -544,20 +597,36 @@ void AvatarItem::itemChange(ItemChange change, const ItemChangeData& value) {
     if (stale || hasWaitingPicture() || membersStale) loadAll();
 }
 
-bool AvatarItem::paintPicture(QSGNode* parent, const Picture& picture, const QRectF& rect) {
+bool AvatarItem::paintPicture(QSGNode* parent, const Picture& picture, const QRectF& rect, const QList<ScenePaint::Cut>& cuts) {
     if (picture.state != PictureState::Ready) return false;
-    if (!picture.image.isNull()) {
-        if (ScenePaint::addImage(parent, window(), picture.image, rect)) {
-            picture.image = QImage();
-            return true;
-        }
+    const QSize pixels = picture.imageSize;
+    const auto place = [&](const QRect& part) {
+        const qreal across = rect.width() / pixels.width();
+        const qreal down = rect.height() / pixels.height();
+        return QRectF(rect.x() + part.x() * across, rect.y() + part.y() * down, part.width() * across, part.height() * down);
+    };
+    const auto addPart = [&](const QRect& part) {
+        if (part.isEmpty()) return true;
+        QSGImageNode* node = picture.image.isNull() ? ScenePaint::addCachedTexture(parent, window(), picture.textureKey, pixels, place(part))
+                                                    : ScenePaint::addImage(parent, window(), picture.image, place(part));
+        if (node) node->setSourceRect(part);
+        return node != nullptr;
+    };
+    const QSize corner = cuts.isEmpty() ? QSize() : picture.corner.size();
+    const int left = pixels.width() - corner.width();
+    const int top = pixels.height() - corner.height();
+    const bool drawn = corner.isEmpty() ? addPart(QRect(QPoint(0, 0), pixels))
+                                        : addPart(QRect(0, 0, pixels.width(), top)) && addPart(QRect(0, top, left, corner.height()));
+    if (!drawn) {
+        if (picture.image.isNull()) scheduleReloadIfTextureLost();
         return false;
     }
-    if (ScenePaint::addCachedTexture(parent, window(), picture.textureKey, picture.imageSize, rect)) {
-        return true;
+    if (!corner.isEmpty()) {
+        const QRectF area = place(QRect(QPoint(left, top), corner));
+        ScenePaint::addImage(parent, window(), ScenePaint::cutImage(picture.corner, cuts, area), area);
     }
-    scheduleReloadIfTextureLost();
-    return false;
+    picture.image = QImage();
+    return true;
 }
 
 void AvatarItem::paintDisc(QSGNode* root, qreal dpr) const {
@@ -570,7 +639,7 @@ void AvatarItem::paintDisc(QSGNode* root, qreal dpr) const {
         else fill = paletteColor(m_name);
     }
     const QRectF box = boundingRect();
-    ScenePaint::addBox(root, window(), box, {.fill = fill, .radius = box.width() / 2.0}, dpr);
+    addDisc(root, window(), box, fill, badgeCuts(dpr), dpr);
     if (!fallback) return;
     const QString initials = textUtils().avatarInitials(m_name);
     if (!isGroup() && !isMyDocs() && !isUnnamed() && m_iconName.isEmpty() && !initials.isEmpty()) {
@@ -590,39 +659,27 @@ void AvatarItem::paintDisc(QSGNode* root, qreal dpr) const {
 void AvatarItem::paintMembers(QSGNode* root, qreal dpr) {
     if (!m_members) return;
     const auto* theme = ThemeManager::s_instance;
-    const QColor surface = theme ? theme->surfaceColor() : QColor(Qt::white);
     const QColor card = theme ? theme->cardBackgroundColor() : QColor(Qt::lightGray);
     const int cell = cellSize();
     const QSizeF cellBox(cell, cell);
     for (int i = 0; i < m_shownMembers; ++i) {
         const Picture& member = (*m_members)[size_t(i)];
         const QRectF box(cellPosition(i), cellBox);
+        if (paintPicture(root, member, box)) continue;
         const bool unnamed = member.name.isEmpty();
-        const bool pending = !member.url.isEmpty() && member.state != PictureState::Ready && !member.retryable
-                             && member.state != PictureState::Failed;
+        const bool pending = !member.url.isEmpty() && !member.retryable
+                             && (member.state == PictureState::None || member.state == PictureState::Loading);
         const QColor fill = pending   ? card
                           : unnamed   ? (theme && theme->isDarkMode() ? QColor(0x4A, 0x53, 0x61) : QColor(0xB8, 0xC1, 0xCC))
                                       : paletteColor(member.name);
-        ScenePaint::addBox(root, window(), box, {.fill = fill, .radius = cell / 2.0, .border = surface, .borderWidth = 1.0}, dpr);
-        if (member.state == PictureState::Ready) {
-            if (!paintPicture(root, member, box.adjusted(1.0, 1.0, -1.0, -1.0))) {
-                if (unnamed) {
-                    const qreal side = qMax(8, int(cell * 0.6));
-                    ScenePaint::addIcon(root, window(), QStringLiteral("user"), Qt::white,
-                                        QRectF(ScenePaint::centered(box, QSizeF(side, side)), QSizeF(side, side)), dpr);
-                } else {
-                    const ScenePaint::TextLine line(textUtils().avatarInitials(member.name).left(1),
-                                                    ScenePaint::uiFont(qMax(7, int(cell * 0.45)), QFont::DemiBold));
-                    ScenePaint::addCenteredText(root, window(), line, box, Qt::white);
-                }
-            }
-        } else if (member.state == PictureState::None && !member.url.isEmpty()) {
-            if (isComponentComplete() && isVisible()) scheduleReloadIfTextureLost();
-        } else if (!pending && unnamed) {
+        addDisc(root, window(), box, fill, cellCuts(i), dpr);
+        if (pending) {
+            if (member.state == PictureState::None && isComponentComplete() && isVisible()) scheduleReloadIfTextureLost();
+        } else if (unnamed) {
             const qreal side = qMax(8, int(cell * 0.6));
             ScenePaint::addIcon(root, window(), QStringLiteral("user"), Qt::white,
                                 QRectF(ScenePaint::centered(box, QSizeF(side, side)), QSizeF(side, side)), dpr);
-        } else if (!pending) {
+        } else {
             const ScenePaint::TextLine line(textUtils().avatarInitials(member.name).left(1),
                                             ScenePaint::uiFont(qMax(7, int(cell * 0.45)), QFont::DemiBold));
             ScenePaint::addCenteredText(root, window(), line, box, Qt::white);
@@ -630,7 +687,7 @@ void AvatarItem::paintMembers(QSGNode* root, qreal dpr) {
     }
     if (m_memberCount <= kMaxMembers) return;
     const QRectF box(cellPosition(kMaxMembers - 1), cellBox);
-    ScenePaint::addBox(root, window(), box, {.fill = card, .radius = cell / 2.0, .border = surface, .borderWidth = 1.0}, dpr);
+    addDisc(root, window(), box, card, {}, dpr);
     const bool capped = m_memberCount > 99;
     const ScenePaint::TextLine line(capped ? QStringLiteral("99+") : QString::number(m_memberCount),
                                     ScenePaint::uiFont(qMax(7, int(cell * (capped ? 0.32 : 0.42)))));
@@ -639,24 +696,18 @@ void AvatarItem::paintMembers(QSGNode* root, qreal dpr) {
 }
 
 void AvatarItem::paintBadges(QSGNode* root, qreal dpr) const {
-    const auto* theme = ThemeManager::s_instance;
-    const QColor surface = theme ? theme->surfaceColor() : QColor(Qt::white);
-    if (statusDotShown()) {
-        const qreal side = qMax(ScenePaint::dp(11), qRound(m_scaledSize * 0.35));
+    const QRectF box = badgeBox();
+    if (box.isEmpty()) return;
+    const int side = int(box.width());
+    if (!showsVerifiedBadge()) {
         const int gap = m_scaledSize >= ScenePaint::dp(40) ? ScenePaint::dp(4) : ScenePaint::dp(3);
-        const int inner = qRound(qMax<qreal>(ScenePaint::dp(6), side - gap) / side * 1000.0);
-        const qreal overhang = qRound(side * 0.15);
-        const QRectF box(width() - side + overhang, height() - side + overhang, side, side);
-        ScenePaint::addImage(root, window(), ScenePaint::dotImage(surface, statusDotColor(), inner, qRound(side * dpr)), box);
+        const int inner = qRound(1000.0 * qMax(ScenePaint::dp(6), side - gap) / side);
+        ScenePaint::addImage(root, window(), ScenePaint::dotImage(Qt::transparent, statusDotColor(), inner, qRound(side * dpr)), box);
+        return;
     }
-    if (!showsVerifiedBadge()) return;
-    const int side = qMax(ScenePaint::dp(14), qRound(m_scaledSize * 0.36));
-    const qreal overhang = qRound(side * 0.12);
-    const QRectF box(width() - side + overhang, height() - side + overhang, side, side);
     const auto layer = [&](const QString& icon, const QColor& color, int px) {
         ScenePaint::addIcon(root, window(), icon, color, QRectF(ScenePaint::centered(box, QSizeF(px, px)), QSizeF(px, px)), dpr);
     };
-    layer(QStringLiteral("dot"), surface, side);
     layer(QStringLiteral("verified_badge"), QColor(0xF5, 0x93, 0x00), qMax(12, side - 2));
     layer(QStringLiteral("verified_check"), Qt::white, qMax(10, qRound((side - 2) * 0.78)));
 }
@@ -673,14 +724,18 @@ QSGNode* AvatarItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) {
         root = new AvatarNode;
         const qreal dpr = ScenePaint::pixelRatio(this);
         const bool showedPlaceholder = placeholderShown();
-        if (showedPlaceholder) paintDisc(root, dpr);
+        if (showedPlaceholder) {
+            root->placeholder = new QSGNode;
+            paintDisc(root->placeholder, dpr);
+            root->appendChildNode(root->placeholder);
+        }
         if (hasImage()) {
             if (!m_picture.imageSize.isEmpty()) {
                 auto* fade = new QSGOpacityNode;
                 fade->setOpacity(m_fade.value());
                 const QSizeF fitted = QSizeF(m_picture.imageSize).scaled(size(), Qt::KeepAspectRatio);
                 const QRectF target(ScenePaint::centered(boundingRect(), fitted), fitted);
-                if (paintPicture(fade, m_picture, target)) {
+                if (paintPicture(fade, m_picture, target, badgeCuts(dpr))) {
                     root->appendChildNode(fade);
                     root->fade = fade;
                 } else {
@@ -700,6 +755,7 @@ QSGNode* AvatarItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) {
         return root;
     }
     if (root->fade) root->fade->setOpacity(m_fade.value());
+    if (root->placeholder && !placeholderShown()) delete std::exchange(root->placeholder, nullptr);
     return root;
 }
 

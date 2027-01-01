@@ -5,6 +5,7 @@
 #include <QColor>
 #include <QFont>
 #include <QImage>
+#include <QList>
 #include <QRectF>
 #include <QString>
 #include <QTextLayout>
@@ -32,6 +33,11 @@ struct BoxStyle {
     qreal borderWidth{0.0};
     bool squareTop{false};
     bool sliceSmall{false};
+};
+
+struct Cut {
+    QPointF center;
+    qreal radius{0.0};
 };
 
 class TextLine {
@@ -70,13 +76,14 @@ QColor blend(const QColor& from, const QColor& to, qreal progress);
 QImage iconImage(const QString& name, const QColor& color, bool filled, int sizePx);
 QImage dotImage(const QColor& ring, const QColor& fill, int innerPermille, int sizePx);
 QImage boxImage(const QSizeF& size, const BoxStyle& style, qreal dpr);
+QImage cutImage(const QImage& image, const QList<Cut>& cuts, const QRectF& area);
 void clearCaches();
 int cachedBoxKiB();
 qsizetype liveTextureCountForTesting(QQuickWindow* window);
 void clearWindowTexturesForTesting(QQuickWindow* window);
 
 QSGImageNode* addImage(QSGNode* parent, QQuickWindow* window, const QImage& image, const QRectF& rect);
-bool addCachedTexture(QSGNode* parent, QQuickWindow* window, qint64 imageCacheKey, const QSize& imageSize, const QRectF& rect);
+QSGImageNode* addCachedTexture(QSGNode* parent, QQuickWindow* window, qint64 imageCacheKey, const QSize& imageSize, const QRectF& rect);
 QSGNode* addFill(QSGNode* parent, QQuickWindow* window, const QRectF& rect, const QColor& color);
 void addBox(QSGNode* parent, QQuickWindow* window, const QRectF& rect, const BoxStyle& style, qreal dpr);
 void addFadedBox(QSGNode* parent, QQuickWindow* window, const QRectF& rect, const BoxStyle& style, qreal dpr, qreal opacity);

@@ -370,6 +370,21 @@ QImage boxImage(const QSizeF& size, const BoxStyle& style, qreal dpr) {
     return image;
 }
 
+QImage cutImage(const QImage& image, const QList<Cut>& cuts, const QRectF& area) {
+    if (cuts.isEmpty() || image.isNull() || area.isEmpty()) return image;
+    QImage open = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    paintOnImage(open, [&](QPainter& painter) {
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.setCompositionMode(QPainter::CompositionMode_DestinationOut);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(Qt::black);
+        painter.scale(image.width() / area.width(), image.height() / area.height());
+        painter.translate(-area.topLeft());
+        for (const Cut& cut : cuts) painter.drawEllipse(cut.center, cut.radius, cut.radius);
+    });
+    return open;
+}
+
 void clearCaches() {
     QMutexLocker lock(&boxMutex());
     boxCache().clear();
@@ -399,19 +414,19 @@ QSGImageNode* addImage(QSGNode* parent, QQuickWindow* window, const QImage& imag
     return node;
 }
 
-bool addCachedTexture(QSGNode* parent, QQuickWindow* window, qint64 imageCacheKey, const QSize& imageSize, const QRectF& rect) {
-    if (!parent || !window || imageCacheKey == 0 || imageSize.isEmpty() || rect.isEmpty()) return false;
+QSGImageNode* addCachedTexture(QSGNode* parent, QQuickWindow* window, qint64 imageCacheKey, const QSize& imageSize, const QRectF& rect) {
+    if (!parent || !window || imageCacheKey == 0 || imageSize.isEmpty() || rect.isEmpty()) return nullptr;
     std::shared_ptr<QSGTexture> texture;
     {
         QMutexLocker lock(&textureMutex());
         const auto it = windowTextureCaches().constFind(window);
-        if (it == windowTextureCaches().cend()) return false;
+        if (it == windowTextureCaches().cend()) return nullptr;
         texture = it->byKey.value(imageCacheKey).lock();
     }
-    if (!texture) return false;
+    if (!texture) return nullptr;
     QSGImageNode* node = appendTexture(parent, window, texture.get(), QRectF(QPointF(0.0, 0.0), QSizeF(imageSize)), rect);
     node->appendChildNode(new TextureRefNode(texture));
-    return true;
+    return node;
 }
 
 QSGNode* addFill(QSGNode* parent, QQuickWindow* window, const QRectF& rect, const QColor& color) {

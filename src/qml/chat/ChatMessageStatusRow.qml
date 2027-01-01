@@ -62,33 +62,12 @@ MessageFooterItem {
 
                         Repeater {
                             model: Math.min(4, groupSeenBox.uidCount)
-                            delegate: Rectangle {
+                            delegate: ZAvatar {
                                 id: seenAvatarItem
                                 required property int index
-                                readonly property string avatarUrl: groupSeenBox.avatarAt(seenAvatarItem.index)
                                 z: 10 - seenAvatarItem.index
-                                width: Theme.dp16
-                                height: Theme.dp16
-                                radius: width / 2
-                                color: ThemeManager.chatBubbleMine
-                                border.color: ThemeManager.surfaceColor
-                                border.width: 1
-                                Image {
-                                    anchors.fill: parent
-                                    source: seenAvatarItem.avatarUrl !== ""
-                                        ? "image://avatar/" + TextUtils.urlEncode(seenAvatarItem.avatarUrl) : ""
-                                    sourceSize.width: 16
-                                    sourceSize.height: 16
-                                    fillMode: Image.PreserveAspectCrop
-                                    asynchronous: true
-                                }
-                                ZIcon {
-                                    anchors.centerIn: parent
-                                    visible: seenAvatarItem.avatarUrl === ""
-                                    name: "user"
-                                    size: 10
-                                    color: ThemeManager.textColor
-                                }
+                                size: 16
+                                avatarUrl: groupSeenBox.avatarAt(seenAvatarItem.index)
                             }
                         }
 
@@ -98,9 +77,7 @@ MessageFooterItem {
                             width: Theme.dp16
                             height: Theme.dp16
                             radius: width / 2
-                            color: ThemeManager.hoverColor
-                            border.color: ThemeManager.surfaceColor
-                            border.width: 1
+                            color: ThemeManager.cardBackgroundColor
                             ZText {
                                 anchors.centerIn: parent
                                 text: "+" + Math.max(0, groupSeenBox.uidCount - 4)

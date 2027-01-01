@@ -1,11 +1,15 @@
 #include <QCoreApplication>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QGuiApplication>
 #include <QHoverEvent>
 #include <QImage>
+#include <QPainter>
+#include <QPalette>
 #include <QQmlContext>
 #include <QQmlEngine>
+#include <QQuickAsyncImageProvider>
 #include <QQuickImageProvider>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -15,10 +19,13 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 #include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
 
+#include <algorithm>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -31,6 +38,7 @@
 #include "core/platform/icon_image_provider.h"
 #include "core/platform/render_settings.h"
 #include "core/platform/theme_manager.h"
+#include "test_avatar_pixels.h"
 
 using namespace Zalos::Core::Paint;
 using namespace Zalos::Core::Platform;
@@ -82,6 +90,120 @@ private:
     std::shared_ptr<QStringList> m_requests;
 };
 
+QVariantList avatarMembers(const QString& prefix, int count) {
+    QVariantList members;
+    for (int i = 0; i < count; ++i) {
+        members.append(QVariantMap{{QStringLiteral("name"), QStringLiteral("Member %1").arg(i)},
+                                   {QStringLiteral("avatar"), QStringLiteral("https://example.invalid/%1-%2.png").arg(prefix).arg(i)}});
+    }
+    return members;
+}
+
+const QColor kPhotoColor(0x22, 0x66, 0xCC);
+const QColor kBehindColor(0x8A, 0x2B, 0xE2);
+
+class LatePhoto : public QQuickImageResponse {
+public:
+    LatePhoto(const QSize& size, int delayMs) : m_size(size) {
+        QTimer::singleShot(delayMs, this, &QQuickImageResponse::finished);
+    }
+    QQuickTextureFactory* textureFactory() const override {
+        QImage image(m_size, QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        QPainter painter(&image);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(kPhotoColor);
+        painter.drawEllipse(QRectF(QPointF(0.0, 0.0), QSizeF(m_size)));
+        return QQuickTextureFactory::textureFactoryForImage(image);
+    }
+
+private:
+    QSize m_size;
+};
+
+class PhotoProvider : public QQuickAsyncImageProvider {
+public:
+    QQuickImageResponse* requestImageResponse(const QString& id, const QSize& size) override {
+        return new LatePhoto(size, id.contains(QStringLiteral("late")) ? 200 : 0);
+    }
+};
+
+struct AvatarBoard {
+    QQuickWindow window;
+    QQuickItem stage;
+    QHash<QString, TestAvatarItem*> avatars;
+
+    explicit AvatarBoard(QQmlEngine& engine) {
+        window.setColor(kBehindColor);
+        window.resize(760, 520);
+        window.show();
+        stage.setParentItem(window.contentItem());
+        QQmlEngine::setContextForObject(&stage, engine.rootContext());
+        const auto add = [this](const QString& key, const QString& url, int members, const QVariantList& people, bool online) {
+            auto* avatar = new TestAvatarItem(&stage);
+            const int at = int(avatars.size());
+            avatar->setPosition(QPointF(10.0 + 120.0 * (at % 6), 10.0 + 120.0 * (at / 6)));
+            avatar->setAvatarSize(at % 2 == 0 ? 44 : 48);
+            avatar->setName(QStringLiteral("Fixture Person"));
+            avatar->setShowStatusDot(true);
+            avatar->setShowOfflineDot(true);
+            avatar->setIsOnline(online);
+            avatar->setPeople(url, members > 0, members, people);
+            avatar->complete();
+            avatars.insert(key, avatar);
+        };
+        const auto url = [](const char* name) { return QStringLiteral("https://example.invalid/%1.png").arg(QLatin1String(name)); };
+        const auto nameless = [](int count) {
+            QVariantList people;
+            for (int i = 0; i < count; ++i) people.append(QVariantMap{{QStringLiteral("name"), QStringLiteral("Member %1").arg(i)}, {QStringLiteral("avatar"), QString()}});
+            return people;
+        };
+        add(QStringLiteral("initials online"), {}, 0, {}, true);
+        add(QStringLiteral("initials offline"), {}, 0, {}, false);
+        add(QStringLiteral("photo online"), url("quick"), 0, {}, true);
+        add(QStringLiteral("photo offline"), url("quick"), 0, {}, false);
+        add(QStringLiteral("late photo"), url("late"), 0, {}, true);
+        add(QStringLiteral("verified photo"), url("quick"), 0, {}, false);
+        avatars.value(QStringLiteral("verified photo"))->setIsVerified(true);
+        add(QStringLiteral("verified initials"), {}, 0, {}, false);
+        avatars.value(QStringLiteral("verified initials"))->setIsVerified(true);
+        add(QStringLiteral("group photo"), url("late"), 9, {}, false);
+        add(QStringLiteral("group icon"), {}, 9, {}, false);
+        for (const int count : {2, 3, 4}) add(QStringLiteral("group %1").arg(count), {}, count, avatarMembers(QStringLiteral("late"), count), false);
+        add(QStringLiteral("group 7"), {}, 7, avatarMembers(QStringLiteral("quick"), 4), false);
+        add(QStringLiteral("group initials"), {}, 4, nameless(4), false);
+        add(QStringLiteral("group initials 7"), {}, 7, nameless(4), false);
+    }
+
+    bool settled() const {
+        return std::all_of(avatars.cbegin(), avatars.cend(), [](const TestAvatarItem* avatar) {
+            if (avatar->isComposite()) return avatar->readyMembers() == avatar->shownMembers() || avatar->memberAvatars().first().toMap().value(QStringLiteral("avatar")).toString().isEmpty();
+            return avatar->avatarUrl().isEmpty() || (avatar->hasImage() && !avatar->placeholderShown());
+        });
+    }
+
+    QImage shot() {
+        QElapsedTimer clock;
+        clock.start();
+        while (!settled() && clock.elapsed() < 5000) QTest::qWait(10);
+        QTest::qWait(60);
+        return settled() ? window.grabWindow().convertToFormat(QImage::Format_RGB32) : QImage();
+    }
+};
+
+int strangePixels(const QImage& shot, const QRect& area, int slack = 3) {
+    int strange = 0;
+    for (int y = area.top(); y <= area.bottom(); ++y) {
+        for (int x = area.left(); x <= area.right(); ++x) {
+            const QColor at = shot.pixelColor(x, y);
+            const qreal part = qreal(kBehindColor.red() - at.red()) / (kBehindColor.red() - kPhotoColor.red());
+            if (!TestSupport::sameColor(at, ScenePaint::blend(kBehindColor, kPhotoColor, part), slack)) ++strange;
+        }
+    }
+    return strange;
+}
+
 class MeasuredPersonRow : public PersonRowItem {
 public:
     using PersonRowItem::PersonRowItem;
@@ -122,15 +244,6 @@ protected:
         return root;
     }
 };
-
-QVariantList avatarMembers(const QString& prefix, int count) {
-    QVariantList members;
-    for (int i = 0; i < count; ++i) {
-        members.append(QVariantMap{{QStringLiteral("name"), QStringLiteral("Member %1").arg(i)},
-                                   {QStringLiteral("avatar"), QStringLiteral("https://example.invalid/%1-%2.png").arg(prefix).arg(i)}});
-    }
-    return members;
-}
 
 bool writePng(const QString& path, const QColor& color) {
     QImage image(64, 64, QImage::Format_ARGB32_Premultiplied);
@@ -352,6 +465,118 @@ private slots:
         group->setPeople(QString(), true, 2, avatarMembers(QStringLiteral("second"), 2));
         QCOMPARE(group->readyMembers(), 2);
         QCOMPARE(requests->size(), 2);
+    }
+
+    void testAvatarEdgesShowOnlyWhatIsBehindThem() {
+        ThemeManager theme;
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new PhotoProvider);
+        for (const int mode : {0, 1}) {
+            theme.setThemeMode(mode);
+            for (const int scale : {100, 125, 150}) {
+                theme.setInterfaceScalePercent(scale);
+                AvatarBoard board(engine);
+                QVERIFY(QTest::qWaitForWindowExposed(&board.window));
+                const QImage shot = board.shot();
+                QVERIFY(!shot.isNull());
+                shot.save(QStringLiteral(ZALOS_BUILD_DIR "/ui_avatar_edges_%1_%2.png").arg(mode).arg(scale));
+                for (auto it = board.avatars.cbegin(); it != board.avatars.cend(); ++it) {
+                    const AvatarItem* avatar = it.value();
+                    const QString where = QStringLiteral("%1, mode %2, scale %3").arg(it.key()).arg(mode).arg(scale);
+                    if (avatar->statusDotShown()) {
+                        const QString problem = TestSupport::ringProblem(shot, avatar, kBehindColor);
+                        QVERIFY2(problem.isEmpty(), qPrintable(where + QStringLiteral(": ") + problem));
+                    }
+                    const bool photosOnly = avatar->isComposite() ? avatar->memberCount() <= 4 && avatar->readyMembers() == avatar->shownMembers()
+                                                                  : avatar->hasImage() && avatar->badgeBox().isEmpty();
+                    if (photosOnly) QVERIFY2(strangePixels(shot, TestSupport::avatarPixels(avatar), 2 + TestSupport::pixelSlack(&board.window)) == 0, qPrintable(where));
+                }
+            }
+        }
+    }
+
+    void testAvatarsLookFreshAfterEveryLookSwitch() {
+        ThemeManager theme;
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new PhotoProvider);
+        theme.setThemeMode(0);
+        theme.setInterfaceScalePercent(100);
+        const QStringList families = theme.availableFontFamilies();
+        QVERIFY(!families.isEmpty());
+        AvatarBoard used(engine);
+        QVERIFY(QTest::qWaitForWindowExposed(&used.window));
+        QVERIFY(!used.shot().isNull());
+
+        QPalette darkSystem = ThemeManager::adwaitaPalette(true);
+        const std::vector<std::pair<const char*, std::function<void()>>> switches{
+            {"dark", [&] { theme.setThemeMode(1); }},
+            {"light", [&] { theme.setThemeMode(0); }},
+            {"font", [&] { theme.setFontChoice(families.first()); }},
+            {"black", [&] { theme.setThemeMode(1); theme.setDarkVariant(1); }},
+            {"default font", [&] { theme.setFontChoice(QString()); }},
+            {"system dark", [&] { theme.setSystemPaletteForTesting(darkSystem); theme.setThemeMode(2); }},
+            {"accent", [&] { theme.setAccentPreset(QStringLiteral("emerald")); }},
+            {"scale", [&] { theme.setInterfaceScalePercent(125); }},
+            {"light again", [&] { theme.setThemeMode(0); theme.setLightVariant(3); }},
+            {"hidden", [&] { used.stage.setVisible(false); theme.setThemeMode(1); used.stage.setVisible(true); }},
+            {"online", [&] {
+                for (TestAvatarItem* avatar : std::as_const(used.avatars)) { avatar->setIsOnline(!avatar->isOnline()); avatar->setIsOnline(!avatar->isOnline()); }
+            }},
+        };
+        for (const auto& [name, change] : switches) {
+            change();
+            const QImage after = used.shot();
+            AvatarBoard fresh(engine);
+            QVERIFY(QTest::qWaitForWindowExposed(&fresh.window));
+            const QImage expected = fresh.shot();
+            QVERIFY(!after.isNull() && !expected.isNull());
+            for (auto it = used.avatars.cbegin(); it != used.avatars.cend(); ++it) {
+                const QRect area = TestSupport::avatarPixels(it.value());
+                const QString problem = TestSupport::lookProblem(after.copy(area), expected.copy(area), TestSupport::pixelSlack(&used.window));
+                QVERIFY2(problem.isEmpty(), qPrintable(QLatin1String(name) + QStringLiteral(": ") + it.key() + QStringLiteral(": ") + problem));
+            }
+        }
+        theme.setAccentPreset(QString());
+        theme.setDarkVariant(0);
+        theme.setLightVariant(0);
+        theme.setThemeMode(0);
+        theme.setInterfaceScalePercent(100);
+    }
+
+    void testStatusDotKeepsThePhotoWhole() {
+        ThemeManager theme;
+        theme.setThemeMode(0);
+        theme.setInterfaceScalePercent(100);
+        QQmlEngine engine;
+        const auto requests = std::make_shared<QStringList>();
+        engine.addImageProvider(QStringLiteral("avatar"), new CountingAvatarProvider(requests));
+        QQuickWindow win;
+        win.setColor(kBehindColor);
+        win.resize(120, 120);
+        win.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&win));
+        QQmlEngine::setContextForObject(win.contentItem(), engine.rootContext());
+        auto* avatar = new TestAvatarItem(win.contentItem());
+        avatar->setPosition(QPointF(20.0, 20.0));
+        avatar->setAvatarSize(48);
+        avatar->setShowStatusDot(true);
+        avatar->setAvatarUrl(QStringLiteral("https://example.invalid/whole.png"));
+        avatar->complete();
+        requests->clear();
+        const QImage without = win.grabWindow();
+        QCOMPARE(strangePixels(without, TestSupport::avatarPixels(avatar)), 0);
+        for (int round = 0; round < 3; ++round) {
+            avatar->setIsOnline(true);
+            QVERIFY2(TestSupport::ringProblem(win.grabWindow(), avatar, kBehindColor).isEmpty(), "ring");
+            avatar->setIsOnline(false);
+            QVERIFY(win.grabWindow() == without);
+            avatar->setIsVerified(true);
+            QVERIFY(win.grabWindow() != without);
+            avatar->setIsVerified(false);
+            QVERIFY(win.grabWindow() == without);
+        }
+        QCOMPARE(requests->size(), 0);
+        QCOMPARE(avatar->cpuImageCountForTesting(), 0);
     }
 
     void testPaintOnlySettersKeepPersonRowLayout() {
