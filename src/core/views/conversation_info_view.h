@@ -52,18 +52,8 @@ class ConversationInfoView : public QObject {
     Q_PROPERTY(QString emptySubtitle READ emptySubtitle NOTIFY sectionTextChanged FINAL)
     Q_PROPERTY(Zalos::Core::Models::ConversationSharedModel* detailModel READ detailModel CONSTANT FINAL)
     Q_PROPERTY(bool hasConversation READ hasConversation NOTIFY flagsChanged FINAL)
-    Q_PROPERTY(bool hiddenNow READ hiddenNow NOTIFY flagsChanged FINAL)
-    Q_PROPERTY(bool showHide READ showHide NOTIFY flagsChanged FINAL)
-    Q_PROPERTY(bool showManage READ showManage NOTIFY flagsChanged FINAL)
-    Q_PROPERTY(bool showAdd READ showAdd NOTIFY flagsChanged FINAL)
-    Q_PROPERTY(bool showDisband READ showDisband NOTIFY flagsChanged FINAL)
-    Q_PROPERTY(bool showLeave READ showLeave NOTIFY flagsChanged FINAL)
-    Q_PROPERTY(bool showDeleteHistory READ showDeleteHistory NOTIFY flagsChanged FINAL)
-    Q_PROPERTY(bool showBlockReport READ showBlockReport NOTIFY flagsChanged FINAL)
     Q_PROPERTY(bool canRename READ canRename NOTIFY flagsChanged FINAL)
     Q_PROPERTY(bool isCommunity READ isCommunity NOTIFY flagsChanged FINAL)
-    Q_PROPERTY(int actionCount READ actionCount NOTIFY flagsChanged FINAL)
-    Q_PROPERTY(int actionColumns READ actionColumns NOTIFY flagsChanged FINAL)
     Q_PROPERTY(QString groupDesc READ groupDesc NOTIFY groupDescChanged FINAL)
     Q_PROPERTY(int ttlIndex READ ttlIndex NOTIFY ttlChanged FINAL)
     Q_PROPERTY(QString myRole READ myRole NOTIFY membersChanged FINAL)
@@ -99,18 +89,8 @@ public:
     Models::ConversationSharedModel* detailModel() { return &m_detailModel; }
 
     bool hasConversation() const { return m_flags.hasConversation; }
-    bool hiddenNow() const { return m_flags.hiddenNow; }
-    bool showHide() const { return m_flags.showHide; }
-    bool showManage() const { return m_flags.showManage; }
-    bool showAdd() const { return m_flags.showAdd; }
-    bool showDisband() const { return m_flags.showDisband; }
-    bool showLeave() const { return m_flags.showLeave; }
-    bool showDeleteHistory() const { return m_flags.showDeleteHistory; }
-    bool showBlockReport() const { return m_flags.showBlockReport; }
     bool canRename() const { return m_flags.canRename; }
     bool isCommunity() const { return m_flags.isCommunity; }
-    int actionCount() const { return m_flags.actionCount; }
-    int actionColumns() const { return m_flags.actionColumns; }
     QString groupDesc() const { return m_groupDesc; }
     int ttlIndex() const;
     QString myRole() const { return m_myRole; }
@@ -146,18 +126,8 @@ signals:
 private:
     struct Flags {
         bool hasConversation{false};
-        bool hiddenNow{false};
-        bool showHide{false};
-        bool showManage{false};
-        bool showAdd{false};
-        bool showDisband{false};
-        bool showLeave{false};
-        bool showDeleteHistory{false};
-        bool showBlockReport{false};
         bool canRename{false};
         bool isCommunity{false};
-        int actionCount{2};
-        int actionColumns{2};
         bool operator==(const Flags&) const = default;
     };
 
@@ -169,7 +139,6 @@ private:
     void syncDetail(const QString& section, const QVariantList& rows);
     void syncSharedDetail();
     void refreshTtl();
-    void refreshHide();
     void refreshGroupDesc();
     void prefetchAvatar();
     void upgradeShownAvatar(const QString& threadId);
@@ -185,8 +154,6 @@ private:
     QString m_trackedConvId;
     QString m_shownThumb;
     Flags m_flags;
-    bool m_hidden{false};
-    bool m_canHide{false};
     QString m_groupDesc;
     qint64 m_ttl{0};
     QString m_myRole;

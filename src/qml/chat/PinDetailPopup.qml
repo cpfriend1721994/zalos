@@ -23,29 +23,14 @@ ZDialog {
     readonly property string fullText: pinView.text
     readonly property string senderName: pinView.senderName
     readonly property int detailType: pinView.detailType
-    readonly property int imageCount: pinView.images.length
-    readonly property string image: ZaloClient.brokenMediaRevision >= 0 ? pinDetailPopup.firstUsable() : ""
+    readonly property string image: pinView.image
     readonly property bool imageShown: pinDetailImage.status === Image.Ready && TextUtils.urlText(pinDetailImage.source) !== ""
-    function firstUsable(): string {
-        const list = pinView.images;
-        for (let i = 0; i < list.length; ++i) {
-            const url = list[i].url;
-            if (!ZaloClient.isMediaBroken(url)) return url;
-        }
-        return "";
-    }
-    function retryImages(): void {
-        const list = pinView.images;
-        for (let i = 0; i < list.length; ++i) ZaloClient.retryMedia(list[i].url);
-    }
     readonly property string href: pinView.href
     anchors.centerIn: parent
     width: Math.min(pinDetailPopup.hostWidth - Theme.dp32, Theme.dp(520))
     height: Math.min(pinDetailPopup.hostHeight - Theme.dp60, pinDetailPopup.implicitHeight)
-    headerIcon: pinDetailPopup.detailType === 3 ? "poll" : (pinDetailPopup.detailType === 1 ? "file" : "chat")
-    title: pinDetailPopup.detailType === 3 ? I18n.t("Bình chọn đã ghim", "Pinned poll")
-           : (pinDetailPopup.detailType === 1 ? I18n.t("Ghi chú đã ghim", "Pinned note")
-                                               : I18n.t("Tin nhắn đã ghim", "Pinned message"))
+    headerIcon: pinDetailPopup.pinView.glyph
+    title: pinDetailPopup.pinView.title
 
     ZButton {
         visible: pinDetailPopup.detailType === 3 && pinDetailPopup.pinView.pollId > 0
@@ -64,7 +49,7 @@ ZDialog {
         elide: Text.ElideRight
     }
     Item {
-        visible: pinDetailPopup.imageCount > 0
+        visible: pinDetailPopup.pinView.hasImages
         Layout.preferredWidth: Math.min(pinDetailPopup.availableWidth, 360)
         Layout.preferredHeight: pinDetailPopup.imageShown
                                 ? Math.min(240, pinDetailImage.implicitHeight * width / Math.max(1, pinDetailImage.implicitWidth))
@@ -116,7 +101,7 @@ ZDialog {
                 if (pinDetailPopup.imageShown)
                     ZaloClient.links.openLink(pinDetailPopup.href !== "" ? pinDetailPopup.href : pinDetailPopup.image);
                 else if (pinDetailImage.status !== Image.Loading)
-                    pinDetailPopup.retryImages();
+                    pinDetailPopup.pinView.retryImages();
             }
         }
     }

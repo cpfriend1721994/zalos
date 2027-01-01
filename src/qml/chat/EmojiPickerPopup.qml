@@ -18,6 +18,36 @@ ZSurface {
 
     property int tab: 0
 
+    MediaPickerState { id: picker }
+
+    component PickerSearch: ZTextField {
+        id: search
+        property alias delay: searchTimer.interval
+        property bool focusOnOpen: true
+        property bool clearsAtOnce: true
+        signal searchRequested()
+        function stop(): void { searchTimer.stop(); }
+        function takeFocus(): void { if (search.focusOnOpen && root.focusSearch) search.forceActiveFocus(); }
+        Layout.fillWidth: true
+        onActiveFocusChanged: root.searchFocused = search.activeFocus
+        onTextChanged: {
+            searchTimer.restart();
+            if (!search.clearsAtOnce || !TextUtils.isBlank(search.text)) return;
+            searchTimer.stop();
+            search.searchRequested();
+        }
+        Component.onCompleted: search.takeFocus()
+        Component.onDestruction: if (root.searchFocused) root.searchFocused = false
+        Connections {
+            target: root
+            function onFocusSearchChanged(): void { search.takeFocus(); }
+        }
+        Timer {
+            id: searchTimer
+            onTriggered: search.searchRequested()
+        }
+    }
+
     function tabTitle(index: int): string {
         switch (index) {
         case 0: return I18n.t("Biểu tượng cảm xúc", "Emoji");
@@ -103,31 +133,17 @@ ZSurface {
         ColumnLayout {
             spacing: 8
 
-            Timer {
-                id: emojiSearchTimer
-                interval: 150
-                onTriggered: ZaloClient.emojis.search(emojiSearch.text)
-            }
-
-            ZTextField {
+            PickerSearch {
                 id: emojiSearch
-                Layout.fillWidth: true
-                onActiveFocusChanged: root.searchFocused = emojiSearch.activeFocus
-                Component.onDestruction: if (root.searchFocused) root.searchFocused = false
+                delay: 150
+                focusOnOpen: false
                 Keys.onDownPressed: function(event: KeyEvent): void {
                     emojiSectionList.forceActiveFocus();
                     emojiSectionList.moveKey(1, 0);
                     event.accepted = true;
                 }
                 placeholderText: I18n.t("Tìm biểu tượng (ví dụ: cười, tim, :), cà phê)", "Search emoji (e.g. smile, heart, :), coffee)")
-                onTextChanged: {
-                    if (text === "") {
-                        emojiSearchTimer.stop();
-                        ZaloClient.emojis.search("");
-                    } else {
-                        emojiSearchTimer.restart();
-                    }
-                }
+                onSearchRequested: ZaloClient.emojis.search(emojiSearch.text)
             }
 
             Item {
@@ -243,34 +259,17 @@ ZSurface {
                 source: ZaloClient.stickers.categories
             }
 
-            ZTextField {
+            PickerSearch {
                 id: stickerSearch
-                Layout.fillWidth: true
-                onActiveFocusChanged: root.searchFocused = stickerSearch.activeFocus
-                Component.onCompleted: if (root.focusSearch) stickerSearch.forceActiveFocus()
-                Connections {
-                    target: root
-                    function onFocusSearchChanged(): void { if (root.focusSearch) stickerSearch.forceActiveFocus(); }
-                }
-                Component.onDestruction: if (root.searchFocused) root.searchFocused = false
+                delay: 300
                 placeholderText: I18n.t("Tìm sticker (ví dụ: chào, cảm ơn, haha)", "Search stickers (e.g. hello, thanks)")
                 onAccepted: {
-                    stickerSearchTimer.stop()
-                    ZaloClient.stickers.search(TextUtils.trimmed(text))
+                    stickerSearch.stop();
+                    ZaloClient.stickers.search(stickerSearch.text);
                 }
-                onTextChanged: {
-                    if (TextUtils.isBlank(text)) {
-                        stickerSearchTimer.stop()
-                        if (ZaloClient.stickers.searchQuery !== "")
-                            ZaloClient.stickers.search("")
-                    } else {
-                        stickerSearchTimer.restart()
-                    }
-                }
-                Timer {
-                    id: stickerSearchTimer
-                    interval: 300
-                    onTriggered: ZaloClient.stickers.search(TextUtils.trimmed(stickerSearch.text))
+                onSearchRequested: {
+                    if (ZaloClient.stickers.searchQuery !== "" || !TextUtils.isBlank(stickerSearch.text))
+                        ZaloClient.stickers.search(stickerSearch.text);
                 }
             }
 
@@ -278,18 +277,9 @@ ZSurface {
                 id: stickerPane
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                readonly property bool showingHello: ZaloClient.stickers.searchQuery === ""
-                                                     && ZaloClient.stickers.currentCategory === -1
-                                                     && ZaloClient.stickers.stickers.length === 0
-                                                     && ZaloClient.stickers.helloStickers.length > 0
 
                 function maybeLoadHello(): void {
-                    if (root.visible && root.tab === 1
-                        && ZaloClient.stickers.searchQuery === ""
-                        && ZaloClient.stickers.currentCategory === -1
-                        && ZaloClient.stickers.stickers.length === 0) {
-                        ZaloClient.stickers.loadHelloStickers();
-                    }
+                    if (root.visible && root.tab === 1) picker.loadHello();
                 }
 
                 Component.onCompleted: stickerPane.maybeLoadHello()
@@ -310,66 +300,41 @@ ZSurface {
                     id: stickerHeader
                     anchors { left: stickerPane.left; right: stickerPane.right; top: stickerPane.top }
                     spacing: Theme.dp6
-                    readonly property int currentCat: ZaloClient.stickers.currentCategory
-                    readonly property bool showPackToggle: ZaloClient.stickers.packToggleShown
-                    readonly property bool isPersonal: ZaloClient.stickers.packSaved
-                    readonly property string headerText: ZaloClient.stickers.searchQuery !== ""
-                                                       ? I18n.t("Kết quả tìm kiếm", "Search results")
-                                                       : (stickerPane.showingHello
-                                                          ? I18n.t("Gợi ý", "Suggested")
-                                                          : ZaloClient.stickers.currentCategoryName)
-                    visible: stickerHeader.headerText !== "" || stickerHeader.showPackToggle
+                    visible: picker.stickerHeader !== "" || ZaloClient.stickers.packToggleShown
 
                     ZHint {
                         Layout.fillWidth: true
-                        text: stickerHeader.headerText
+                        text: picker.stickerHeader
                         font.weight: Font.DemiBold
                         elide: Text.ElideRight
                     }
 
-                    Rectangle {
-                        id: packToggleBtn
-                        visible: stickerHeader.showPackToggle
-                        implicitWidth: packToggleText.implicitWidth + Theme.dp14
-                        implicitHeight: Theme.dp22
-                        radius: height / 2
-                        color: stickerHeader.isPersonal
-                               ? ThemeManager.accentTonalColor
-                               : (packToggleMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.inputFillColor)
-
-                        ZText {
-                            id: packToggleText
-                            anchors.centerIn: parent
-                            text: stickerHeader.isPersonal
-                                  ? I18n.t("Đã lưu", "Saved")
-                                  : I18n.t("+ Lưu bộ", "+ Save")
-                            font.pixelSize: Theme.fontCaption
-                            font.weight: Font.DemiBold
-                            color: stickerHeader.isPersonal ? Theme.zaloBlueTonalText : ThemeManager.textColor
-                        }
-
-                        MouseArea {
-                            id: packToggleMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: ZaloClient.stickers.togglePersonalCategory(stickerHeader.currentCat)
-                        }
-
-                        ZLazyTip {
-                            host: packToggleBtn
-                            shown: packToggleMouse.containsMouse
-                            text: stickerHeader.isPersonal
-                                  ? I18n.t("Gỡ khỏi sticker cá nhân", "Remove from personal stickers")
-                                  : I18n.t("Lưu vào sticker cá nhân", "Save to personal stickers")
-                        }
+                    ZTile {
+                        id: packToggle
+                        objectName: "stickerPackToggle"
+                        visible: ZaloClient.stickers.packToggleShown
+                        Layout.preferredHeight: Theme.dp22
+                        radius: packToggle.height / 2
+                        leftInset: Theme.dp(7)
+                        rightInset: Theme.dp(7)
+                        selected: ZaloClient.stickers.packSaved
+                        color: ThemeManager.inputFillColor
+                        hoverColor: ThemeManager.hoverColor
+                        selectedColor: ThemeManager.accentTonalColor
+                        selectedTextColor: Theme.zaloBlueTonalText
+                        text: picker.packText
+                        fontPx: Theme.fontCaption
+                        fontWeight: Font.DemiBold
+                        tooltip: picker.packTip
+                        tooltipDelay: 0
+                        onClicked: ZaloClient.stickers.togglePersonalCategory(ZaloClient.stickers.currentCategory)
                     }
                 }
 
                 StickerGridModel {
                     id: stickerModel
                     active: true
-                    source: stickerPane.showingHello ? ZaloClient.stickers.helloStickers : ZaloClient.stickers.stickers
+                    source: picker.showingHello ? ZaloClient.stickers.helloStickers : ZaloClient.stickers.stickers
                 }
 
                 GridView {
@@ -407,15 +372,10 @@ ZSurface {
                 ZEmptyState {
                     anchors.centerIn: parent
                     width: stickerPane.width - 24
-                    visible: ZaloClient.stickers.stickers.length === 0 && !stickerPane.showingHello
+                    visible: ZaloClient.stickers.stickers.length === 0 && !picker.showingHello
                     busy: ZaloClient.stickers.loading
                     iconName: "sticker"
-                    title: ZaloClient.stickers.loading ? ""
-                           : !ZaloClient.isLoggedIn ? I18n.t("Cần kết nối tới Zalo để dùng sticker.", "Connect to Zalo to use stickers.")
-                           : ZaloClient.stickers.packProblem !== "" ? ZaloClient.stickers.packProblem
-                           : ZaloClient.stickers.searchQuery !== "" ? I18n.t("Không tìm thấy sticker phù hợp.", "No matching stickers.")
-                           : ZaloClient.stickers.categories.length === 0 ? I18n.t("Nhập từ khóa rồi nhấn Enter để tìm sticker.", "Type a keyword and press Enter.")
-                           : I18n.t("Bộ sticker này chưa có gì.", "This pack is empty.")
+                    title: picker.stickerEmpty
                 }
             }
 
@@ -489,28 +449,17 @@ ZSurface {
         ColumnLayout {
             spacing: 8
 
-            ZTextField {
+            PickerSearch {
                 id: gifSearch
                 objectName: "gifSearch"
-                Layout.fillWidth: true
-                onActiveFocusChanged: root.searchFocused = gifSearch.activeFocus
-                Component.onCompleted: if (root.focusSearch) gifSearch.forceActiveFocus()
-                Connections {
-                    target: root
-                    function onFocusSearchChanged(): void { if (root.focusSearch) gifSearch.forceActiveFocus(); }
-                }
-                Component.onDestruction: if (root.searchFocused) root.searchFocused = false
+                delay: 400
+                clearsAtOnce: false
                 placeholderText: I18n.t("Tìm ảnh GIF", "Search GIFs")
-                onTextChanged: gifSearchTimer.restart()
                 onAccepted: {
-                    gifSearchTimer.stop();
-                    ZaloClient.gifs.search(TextUtils.trimmed(text));
+                    gifSearch.stop();
+                    gifSearch.searchRequested();
                 }
-                Timer {
-                    id: gifSearchTimer
-                    interval: 400
-                    onTriggered: ZaloClient.gifs.search(TextUtils.trimmed(gifSearch.text))
-                }
+                onSearchRequested: ZaloClient.gifs.search(TextUtils.trimmed(gifSearch.text))
             }
 
             ListView {
@@ -549,7 +498,7 @@ ZSurface {
                     onClicked: {
                         const next = gifCatChip.selected ? "" : gifCatChip.catQuery;
                         gifSearch.text = next;
-                        gifSearchTimer.stop();
+                        gifSearch.stop();
                         ZaloClient.gifs.search(next);
                     }
                 }
@@ -605,9 +554,7 @@ ZSurface {
                     visible: ZaloClient.gifs.results.length === 0
                     busy: ZaloClient.gifs.loading
                     iconName: "gif"
-                    title: ZaloClient.gifs.loading ? ""
-                           : !ZaloClient.isLoggedIn ? I18n.t("Cần kết nối tới Zalo để dùng ảnh GIF.", "Connect to Zalo to use GIFs.")
-                           : I18n.t("Không tìm thấy ảnh GIF phù hợp.", "No matching GIFs.")
+                    title: picker.gifEmpty
                 }
             }
         }

@@ -1,6 +1,7 @@
 #include "media_saver.h"
 
 #include "base/app_settings.h"
+#include "base/background_job.h"
 #include "base/file_name_policy.h"
 #include "file_transfers.h"
 #include "fs/file_utils.h"
@@ -13,7 +14,6 @@
 
 #include <QClipboard>
 #include <QColor>
-#include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -23,7 +23,6 @@
 #include <QImageReader>
 #include <QPointer>
 #include <QStandardPaths>
-#include <QThreadPool>
 #include <QTimer>
 #include <QUrl>
 #include <QUuid>
@@ -387,22 +386,21 @@ void MediaSaver::copyImage(const QString& url) {
             if (guard) guard->notice(guard->t("Không sao chép được ảnh.", "Couldn't copy the picture."));
             return;
         }
-        QThreadPool::globalInstance()->start([guard, data]() {
-            const Zalos::Core::ThreadHeapRelease heapRelease;
-            QImage image;
-            image.loadFromData(data);
-            QObject* app = QCoreApplication::instance();
-            if (!app) return;
-            QMetaObject::invokeMethod(app, [guard, image]() {
-                if (!guard) return;
+        if (!guard) return;
+        runInBackground<QImage>(
+            guard.data(),
+            [data]() {
+                const Zalos::Core::ThreadHeapRelease heapRelease;
+                return QImage::fromData(data);
+            },
+            [guard](const QImage& image) {
                 if (image.isNull()) {
                     guard->notice(guard->t("Không sao chép được ảnh.", "Couldn't copy the picture."));
                     return;
                 }
                 QGuiApplication::clipboard()->setImage(image);
                 guard->notice(guard->t("Đã sao chép ảnh.", "Picture copied."));
-            }, Qt::QueuedConnection);
-        });
+            });
     });
 }
 

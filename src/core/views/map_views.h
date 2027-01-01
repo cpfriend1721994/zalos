@@ -160,17 +160,24 @@ public:
 class FormatStateView : public MapView {
     Q_OBJECT
     Q_PROPERTY(QString color READ color NOTIFY changed FINAL)
-    Q_PROPERTY(QString list READ list NOTIFY changed FINAL)
-    Q_PROPERTY(qreal indent READ indent NOTIFY changed FINAL)
-    Q_PROPERTY(QString size READ size NOTIFY changed FINAL)
+    Q_PROPERTY(int revision READ revision NOTIFY changed FINAL)
 
 public:
-    explicit FormatStateView(QObject* parent = nullptr) : MapView(parent) {}
+    explicit FormatStateView(QObject* parent = nullptr) : MapView(parent) {
+        connect(this, &MapView::changed, this, [this] { ++m_revision; });
+    }
     QString color() const { return str("color"); }
-    QString list() const { return str("list"); }
-    qreal indent() const { return num("indent"); }
-    QString size() const { return str("size"); }
-    Q_INVOKABLE bool isOn(const QString& key) const { return flag(key); }
+    int revision() const { return m_revision; }
+    Q_INVOKABLE bool isOn(const QString& tool) const {
+        if (tool.startsWith(QLatin1String("lst_"))) return str("list") == tool;
+        if (tool == QLatin1String("ind_inc")) return num("indent") > 0;
+        if (tool == QLatin1String("size")) return !str("size").isEmpty();
+        if (tool == QLatin1String("color")) return !color().isEmpty();
+        return flag(tool);
+    }
+
+private:
+    int m_revision{0};
 };
 
 class MemberView : public MapView {

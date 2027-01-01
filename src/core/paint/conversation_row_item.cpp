@@ -7,7 +7,6 @@
 #include "platform/text_utils.h"
 #include "platform/theme_manager.h"
 
-#include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QHoverEvent>
 #include <QMatrix4x4>
@@ -117,13 +116,10 @@ void ConversationRowItem::measure() {
     describe();
     m_avatar->setAvatarSize(m_shortWindow ? 40 : 48);
     m_avatar->setName(m_data.name);
-    m_avatar->setIsGroup(m_data.isGroup);
     m_avatar->setIsVerified(m_data.isOfficial);
     m_avatar->setShowStatusDot(!m_data.isGroup && !m_data.isOfficial);
     m_avatar->setIsOnline(m_data.isOnline);
-    m_avatar->setAvatarUrl(m_data.avatarUrl);
-    m_avatar->setMemberAvatars(m_data.memberAvatars);
-    m_avatar->setMemberCount(m_data.memberCount);
+    m_avatar->setPeople(m_data.avatarUrl, m_data.isGroup, m_data.memberCount, m_data.memberAvatars);
     placeAvatar();
 }
 
@@ -347,7 +343,7 @@ ConversationRowItem::Parts ConversationRowItem::layoutParts() const {
         parts.time = QRectF(right - time.width(), middle(titleTop, titleHeight, time.height()), time.width(), time.height());
         titleRight = parts.time.left() - kTitleSpacing;
     }
-    const qreal titleLineHeight = qCeil(QFontMetricsF(titleFont()).height());
+    const qreal titleLineHeight = ScenePaint::lineHeight(titleFont());
     parts.title = QRectF(left, middle(titleTop, titleHeight, titleLineHeight), qMax(0.0, titleRight - left), titleLineHeight);
 
     qreal edge = right;
@@ -374,7 +370,7 @@ ConversationRowItem::Parts ConversationRowItem::layoutParts() const {
         parts.tagElided = text.elided();
         parts.tagPill = takeBox(qMin<qreal>(text.naturalWidth() + inset, widest), ScenePaint::dp(16));
     }
-    const qreal subtitleLineHeight = qCeil(QFontMetricsF(subtitleFont()).height());
+    const qreal subtitleLineHeight = ScenePaint::lineHeight(subtitleFont());
     parts.subtitle = QRectF(left, middle(subtitleTop, subtitleHeight, subtitleLineHeight), qMax(0.0, edge - left), subtitleLineHeight);
     return parts;
 }

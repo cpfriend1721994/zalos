@@ -5,6 +5,7 @@
 #include "bank_catalog.h"
 #include "bank_directory.h"
 #include "base/url_policy.h"
+#include "local_echo.h"
 #include "models/conversation_model.h"
 #include "offline/offline_store.h"
 #include "profile_json.h"
@@ -98,9 +99,7 @@ void BankCards::sendBankCard(int binBank, const QString& numAccBank, const QStri
                 failNotice("Gửi thẻ ngân hàng thất bại: ", "Failed to send bank card: ", error, code);
                 return;
             }
-            const QString serverId = idOf(data.toObject().value("msgId"));
-            m_messages->setStatus(convId, localId, QStringLiteral("sent"));
-            if (!serverId.isEmpty()) m_messages->confirmMessage(convId, localId, serverId);
+            const QString serverId = settleSentEcho(m_messages, convId, localId, data);
             const QString savedId = !serverId.isEmpty() ? serverId : localId;
             save(convId, m_messages->message(convId, savedId), m_hooks.rawMessage(savedId), card);
             notice(t("Đã gửi thông tin tài khoản ngân hàng", "Bank card sent"));

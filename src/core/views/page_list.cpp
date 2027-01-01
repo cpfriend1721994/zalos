@@ -36,6 +36,40 @@ constexpr PageSpec kBusinessPages[] = {
     {"package", "briefcase", "Gói zBusiness", "Package"},
 };
 
+constexpr PageSpec kFormatTools[] = {
+    {"b", "format_bold", "In đậm (Ctrl+B)", "Bold (Ctrl+B)"},
+    {"i", "format_italic", "In nghiêng (Ctrl+I)", "Italic (Ctrl+I)"},
+    {"u", "format_underlined", "Gạch chân (Ctrl+U)", "Underline (Ctrl+U)"},
+    {"s", "format_strikethrough", "Gạch ngang (Ctrl+Shift+X)", "Strikethrough (Ctrl+Shift+X)"},
+    {"size", "format_size", "Cỡ chữ", "Text size"},
+    {"color", "palette", "Màu chữ", "Text colour"},
+    {"lst_1", "format_list_bulleted", "Danh sách gạch đầu dòng", "Bulleted list"},
+    {"lst_2", "format_list_numbered", "Danh sách đánh số", "Numbered list"},
+    {"ind_inc", "format_indent_increase", "Tăng thụt lề", "Increase indent"},
+    {"ind_dec", "format_indent_decrease", "Giảm thụt lề", "Decrease indent"},
+    {"undo", "undo", "Hoàn tác", "Undo"},
+    {"redo", "redo", "Làm lại", "Redo"},
+    {"clear", "format_clear", "Xóa định dạng", "Clear formatting"},
+};
+
+constexpr PageSpec kTextColors[] = {
+    {"c_", "", "Mặc định", "Default"},  {"c_db342e", "", "Đỏ", "Red"},        {"c_f27806", "", "Cam", "Orange"},
+    {"c_f7b503", "", "Vàng", "Yellow"}, {"c_15a85f", "", "Xanh lá", "Green"},
+};
+
+constexpr PageSpec kFontSizes[] = {
+    {"f_13", "", "Chữ nhỏ", "Small text"},
+    {"f_", "", "Chữ thường", "Normal text"},
+    {"f_18", "", "Chữ lớn", "Large text"},
+    {"f_20", "", "Chữ rất lớn", "Giant text"},
+};
+
+constexpr PageSpec kDrawingColors[] = {
+    {"#FFFFFF", "", "Trắng", "White"},          {"#F2F2F2", "", "Xám nhạt", "Light grey"},
+    {"#FFF4C2", "", "Vàng kem", "Cream"},       {"#D9EEFF", "", "Xanh nhạt", "Light blue"},
+    {"#E4F5E1", "", "Xanh lá nhạt", "Light green"}, {"#2B2B2B", "", "Đen xám", "Dark grey"},
+};
+
 }
 
 PageList::PageList(QObject* parent) : RowListModel(parent) {
@@ -46,10 +80,16 @@ void PageList::setName(const QString& name) {
     if (m_name == name) return;
     m_name = name;
     m_specCount = 0;
+    m_current = -1;
     if (name == QLatin1String("settings")) use(kSettingsPages);
     else if (name == QLatin1String("business")) use(kBusinessPages);
-    else qWarning("PageList: unknown list %s", qPrintable(name));
-    m_current = -1;
+    else if (name == QLatin1String("formatTools")) use(kFormatTools);
+    else if (name == QLatin1String("textColors")) use(kTextColors);
+    else if (name == QLatin1String("fontSizes")) use(kFontSizes);
+    else if (name == QLatin1String("drawingColors")) {
+        use(kDrawingColors);
+        m_current = 0;
+    } else qWarning("PageList: unknown list %s", qPrintable(name));
     refresh();
 }
 

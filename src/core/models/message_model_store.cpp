@@ -5,6 +5,12 @@
 
 namespace Zalos::Core::Models {
 
+void MessageModel::forgetCaches(const QString& msgId) {
+    m_richTextLru.remove(msgId);
+    m_derivedLru.remove(msgId);
+    m_sharedOrigins.remove(msgId);
+}
+
 QVector<MessageItem>& MessageModel::threadFor(const QString& convId) {
     if (!convId.isEmpty() && convId == m_currentConvId) return m_items;
     return m_store[convId];
@@ -293,11 +299,7 @@ void MessageModel::removeMessagesUpTo(const QString& convId, const QString& last
         auto it = m_store.find(convId);
         if (it != m_store.end()) {
             for (const MessageItem& m : std::as_const(*it)) {
-                if (older(m)) {
-                    m_richTextLru.remove(m.id);
-                    m_derivedLru.remove(m.id);
-                    m_sharedOrigins.remove(m.id);
-                }
+                if (older(m)) forgetCaches(m.id);
             }
             it->erase(std::remove_if(it->begin(), it->end(), older), it->end());
         }
@@ -312,12 +314,7 @@ void MessageModel::removeMessagesUpTo(const QString& convId, const QString& last
                        [&](const MessageItem& m) { return m.id == m_unreadMarkerId && older(m); });
     if (!restOlder) {
         beginRemoveRows(QModelIndex(), 0, prefix - 1);
-        for (int i = 0; i < prefix; ++i) {
-            const QString& id = m_items.at(i).id;
-            m_richTextLru.remove(id);
-            m_derivedLru.remove(id);
-            m_sharedOrigins.remove(id);
-        }
+        for (int i = 0; i < prefix; ++i) forgetCaches(m_items.at(i).id);
         m_items.erase(m_items.begin(), m_items.begin() + prefix);
         resetRunStarts(0);
         recomputeLastMineRow();
@@ -331,11 +328,7 @@ void MessageModel::removeMessagesUpTo(const QString& convId, const QString& last
         beginResetModel();
         resetRunStarts(0);
         for (const MessageItem& m : std::as_const(m_items)) {
-            if (older(m)) {
-                m_richTextLru.remove(m.id);
-                m_derivedLru.remove(m.id);
-                m_sharedOrigins.remove(m.id);
-            }
+            if (older(m)) forgetCaches(m.id);
         }
         m_items.erase(std::remove_if(m_items.begin(), m_items.end(), older), m_items.end());
         recomputeLastMineRow();

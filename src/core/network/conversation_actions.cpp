@@ -1,6 +1,7 @@
 #include "conversation_actions.h"
 
 #include "base/background_job.h"
+#include "batch_scope.h"
 #include "base/json_view.h"
 #include "label_manager.h"
 #include "message_removal.h"
@@ -14,7 +15,6 @@
 
 #include <QDateTime>
 #include <QPointer>
-#include <QScopeGuard>
 #include <QTimer>
 
 #include <memory>
@@ -208,14 +208,13 @@ void ConversationActions::pinConversations(const QStringList& ids, bool pin) {
                 else failNotice("Không thể bỏ ghim hội thoại: ", "Couldn't unpin the conversations: ", error, code);
                 return;
             }
-            m_conversations->beginBatch();
-            m_store->beginBatch();
-            for (const QString& id : targets) {
-                m_conversations->setPinned(id, pin);
-                saveRow(id);
+            {
+                const ConversationBatch batch(m_conversations, m_store);
+                for (const QString& id : targets) {
+                    m_conversations->setPinned(id, pin);
+                    saveRow(id);
+                }
             }
-            m_store->endBatch();
-            m_conversations->endBatch();
             if (targets.contains(m_hooks.currentConversation())) emit currentFlagsChanged();
             const QString n = QString::number(targets.size());
             notice(pin ? t("Đã ghim %1 hội thoại", "Pinned %1 conversations").arg(n)
@@ -225,7 +224,7 @@ void ConversationActions::pinConversations(const QStringList& ids, bool pin) {
 
 void ConversationActions::applyPinnedList(const QJsonArray& prefixedIds) {
     QSet<QString> pinned;
-    m_conversations->beginBatch();
+    const ConversationBatch batch(m_conversations);
     for (const QJsonValue& v : prefixedIds) {
         const PrefixedThread thread = prefixedThread(v);
         if (thread.id.isEmpty()) continue;
@@ -238,11 +237,10 @@ void ConversationActions::applyPinnedList(const QJsonArray& prefixedIds) {
         if (c.isPinned && !pinned.contains(c.id)) unpinned << c.id;
     }
     for (const QString& id : std::as_const(unpinned)) m_conversations->setPinned(id, false);
-    m_conversations->endBatch();
 }
 
 void ConversationActions::applyRemotePins(const QJsonArray& prefixedIds, bool pin) {
-    m_store->beginBatch();
+    const StoreBatch batch(m_store);
     for (const QJsonValue& v : prefixedIds) {
         const PrefixedThread thread = prefixedThread(v);
         if (thread.id.isEmpty()) continue;
@@ -251,7 +249,6 @@ void ConversationActions::applyRemotePins(const QJsonArray& prefixedIds, bool pi
         saveRow(thread.id);
     }
     emit currentFlagsChanged();
-    m_store->endBatch();
 }
 
 void ConversationActions::muteConversation(const QString& id) {
@@ -322,12 +319,13 @@ void ConversationActions::requestMuteSnapshot(int attempt) {
             }
             return;
         }
-        m_conversations->beginBatch();
-        for (const QString& id : snap.muted) m_conversations->setMuted(id, true);
-        for (const QString& oldId : std::as_const(m_mutedIds)) {
-            if (!snap.muted.contains(oldId)) m_conversations->setMuted(oldId, false);
+        {
+            const ConversationBatch batch(m_conversations);
+            for (const QString& id : snap.muted) m_conversations->setMuted(id, true);
+            for (const QString& oldId : std::as_const(m_mutedIds)) {
+                if (!snap.muted.contains(oldId)) m_conversations->setMuted(oldId, false);
+            }
         }
-        m_conversations->endBatch();
         m_mutedIds = snap.muted;
         m_muteUntil = snap.until;
         emit currentFlagsChanged();
@@ -507,12 +505,7 @@ void ConversationActions::markThreadsRead(const QStringList& ids) {
     const bool readable = m_store->isDatabaseOpen();
     QVector<QPair<QString, qint64>> cold;
     {
-        m_conversations->beginBatch();
-        const bool stored = m_store->beginBatch();
-        const auto batch = qScopeGuard([this, stored]() {
-            if (stored) m_store->endBatch();
-            m_conversations->endBatch();
-        });
+        const ConversationBatch batch(m_conversations, m_store);
         for (const QString& convId : ids) {
             if (convId.isEmpty()) continue;
             qulonglong newest = 0;
@@ -542,11 +535,12 @@ void ConversationActions::readColdThreadTails(const QVector<QPair<QString, qint6
         [path, queries, limit]() { return Offline::ZaloOfflineStore::readTailsAt(path, queries, limit); },
         whileCurrent([this, owner](const Tails& tails) {
             if (owner != m_hooks.myUid()) return;
-            const bool stored = m_store->beginBatch();
-            for (const auto& tail : tails) {
-                if (tail.newest > 0) m_readState->advancePoint(tail.convId, QString::number(tail.newest));
+            {
+                const StoreBatch batch(m_store);
+                for (const auto& tail : tails) {
+                    if (tail.newest > 0) m_readState->advancePoint(tail.convId, QString::number(tail.newest));
+                }
             }
-            if (stored) m_store->endBatch();
             for (const auto& tail : tails) {
                 m_readState->sendSeen(tail.convId, m_hooks.isGroup(tail.convId), tail.incoming, tail.raws);
             }

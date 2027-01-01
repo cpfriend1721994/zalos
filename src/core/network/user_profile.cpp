@@ -69,6 +69,13 @@ QString UserProfile::backgroundOf(const QJsonObject& obj) {
     return QString::fromLatin1(kDefaultCoverUrl);
 }
 
+QString UserProfile::fullAvatarIn(const QJsonValue& reply) {
+    const QJsonObject obj = reply.toObject();
+    QString url = obj.value(QLatin1String("full_avatar")).toString().trimmed();
+    if (url.isEmpty()) url = obj.value(QLatin1String("avatar")).toString().trimmed();
+    return UrlPolicy::sanitizeRemoteReference(url);
+}
+
 int UserProfile::friendRequestStateOf(const QJsonObject& status) {
     if (statusFlag(status.value("is_requesting"))) return 2;
     if (statusFlag(status.value("is_requested"))) return 1;
@@ -155,14 +162,15 @@ void UserProfile::show(const QString& userId) {
 
     m_loading = true;
     m_shown = {};
-    m_fullAvatar.clear();
+    m_fullAvatar = m_hooks.knownFullAvatar(userId);
+    m_fullAvatarKnown = !m_fullAvatar.isEmpty();
     m_shown.userId = userId;
     std::tie(m_shown.displayName, m_shown.avatar) = m_hooks.person(userId);
     m_shown.isFriend = m_hooks.isFriend(userId);
     if (!m_shown.isFriend) m_shown.friendRequestState = m_hooks.pendingRequest(userId);
     emit changed();
     emit opened();
-    loadFullAvatar(userId);
+    if (!m_fullAvatarKnown) loadFullAvatar(userId);
     if (!m_shown.isFriend) loadFriendRequestState(userId);
     loadRelatedGroups(userId);
     loadDetails(userId);
@@ -171,12 +179,11 @@ void UserProfile::show(const QString& userId) {
 void UserProfile::loadFullAvatar(const QString& userId) {
     ZaloSession* s = session();
     if (!s) return;
-    s->fetchFullAvatar(userId, whileCurrent([this, userId](bool ok, const QJsonValue& data, const QString&, int) {
+    const QString thumb = m_shown.avatar;
+    s->fetchFullAvatar(userId, whileCurrent([this, userId, thumb](bool ok, const QJsonValue& data, const QString&, int) {
+        const QString next = ok ? fullAvatarIn(data) : QString();
+        if (!next.isEmpty() && !thumb.isEmpty()) m_hooks.rememberFullAvatar(userId, next, thumb);
         if (m_shown.userId != userId) return;
-        const QJsonObject obj = data.toObject();
-        QString url = obj.value(QLatin1String("full_avatar")).toString().trimmed();
-        if (url.isEmpty()) url = obj.value(QLatin1String("avatar")).toString().trimmed();
-        const QString next = ok ? UrlPolicy::sanitizeRemoteReference(url) : QString();
         if (next == m_fullAvatar) return;
         m_fullAvatar = next;
         emit changed();
@@ -259,6 +266,10 @@ void UserProfile::applyDetails(const QString& userId, const QJsonObject& p) {
     m_shown.isFriend = p.value("isFr").toInt() == 1 || m_hooks.isFriend(userId);
     m_shown.isBlocked = p.value("isBlocked").toInt() == 1 || m_hooks.isBlocked(userId);
     m_hooks.remember(userId, name, m_shown.avatar, p);
+    if (m_fullAvatarKnown && m_hooks.knownFullAvatar(userId).isEmpty()) {
+        m_fullAvatarKnown = false;
+        loadFullAvatar(userId);
+    }
 }
 
 void UserProfile::setFeedBlocked(bool blocked) {

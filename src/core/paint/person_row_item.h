@@ -96,16 +96,16 @@ public:
     QString avatarIcon() const { return m_avatarIcon; }
     void setAvatarIcon(const QString& name) { assign(m_avatarIcon, name, &PersonRowItem::avatarIconChanged); }
     bool avatarOpens() const { return m_avatarOpens; }
-    void setAvatarOpens(bool opens) { assign(m_avatarOpens, opens, &PersonRowItem::avatarOpensChanged); }
+    void setAvatarOpens(bool opens) { assignQuiet(m_avatarOpens, opens, &PersonRowItem::avatarOpensChanged); }
     bool avatarHovered() const { return m_avatarHovered; }
     bool checkable() const { return m_checkable; }
     void setCheckable(bool checkable) { assign(m_checkable, checkable, &PersonRowItem::checkableChanged); }
     bool radio() const { return m_radio; }
-    void setRadio(bool radio) { assign(m_radio, radio, &PersonRowItem::radioChanged); }
+    void setRadio(bool radio) { assignPaint(m_radio, radio, &PersonRowItem::radioChanged); }
     bool checked() const { return m_checked; }
-    void setChecked(bool checked) { assign(m_checked, checked, &PersonRowItem::checkedChanged); }
+    void setChecked(bool checked) { assignPaint(m_checked, checked, &PersonRowItem::checkedChanged); }
     bool checkEnabled() const { return m_checkEnabled; }
-    void setCheckEnabled(bool enabled) { assign(m_checkEnabled, enabled, &PersonRowItem::checkEnabledChanged); }
+    void setCheckEnabled(bool enabled) { assignPaint(m_checkEnabled, enabled, &PersonRowItem::checkEnabledChanged); }
     bool interactive() const { return m_interactive; }
     void setInteractive(bool interactive);
     bool passive() const { return m_passive; }
@@ -117,11 +117,11 @@ public:
     bool selectedFill() const { return m_selectedFill; }
     void setSelectedFill(bool selected);
     bool reusing() const { return m_reusing; }
-    void setReusing(bool reusing) { assign(m_reusing, reusing, &PersonRowItem::reusingChanged); }
+    void setReusing(bool reusing) { assignQuiet(m_reusing, reusing, &PersonRowItem::reusingChanged); }
     int fadeDuration() const { return m_fadeDuration; }
-    void setFadeDuration(int duration) { assign(m_fadeDuration, duration, &PersonRowItem::fadeDurationChanged); }
+    void setFadeDuration(int duration) { assignQuiet(m_fadeDuration, duration, &PersonRowItem::fadeDurationChanged); }
     qreal radius() const { return m_radius; }
-    void setRadius(qreal radius) { assign(m_radius, radius, &PersonRowItem::radiusChanged); }
+    void setRadius(qreal radius) { assignPaint(m_radius, radius, &PersonRowItem::radiusChanged); }
     qreal leftInset() const { return m_leftInset; }
     void setLeftInset(qreal inset) { assign(m_leftInset, inset, &PersonRowItem::leftInsetChanged); }
     qreal rightInset() const { return m_rightInset; }
@@ -143,11 +143,11 @@ public:
     bool titleBold() const { return m_titleBold; }
     void setTitleBold(bool bold) { assign(m_titleBold, bold, &PersonRowItem::titleBoldChanged); }
     QColor fillColor() const { return m_fillColor; }
-    void setFillColor(const QColor& color) { assign(m_fillColor, color, &PersonRowItem::fillColorChanged); }
+    void setFillColor(const QColor& color) { assignPaint(m_fillColor, color, &PersonRowItem::fillColorChanged); }
     QColor titleColor() const { return m_titleColor; }
-    void setTitleColor(const QColor& color) { assign(m_titleColor, color, &PersonRowItem::titleColorChanged); }
+    void setTitleColor(const QColor& color) { assignPaint(m_titleColor, color, &PersonRowItem::titleColorChanged); }
     QColor detailColor() const { return m_detailColor; }
-    void setDetailColor(const QColor& color) { assign(m_detailColor, color, &PersonRowItem::detailColorChanged); }
+    void setDetailColor(const QColor& color) { assignPaint(m_detailColor, color, &PersonRowItem::detailColorChanged); }
     qreal contentHeight() const { return m_parts.contentHeight; }
 
 signals:

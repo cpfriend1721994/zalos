@@ -17,6 +17,7 @@
 #include "core/call/group_call_tiles.h"
 #include "core/call/h264_codec.h"
 #include "core/platform/icon_image_provider.h"
+#include "core/platform/language.h"
 #include "core/call/portal_screen_cast.h"
 #include "core/media/z_video_frame.h"
 #include <QProcess>
@@ -210,6 +211,41 @@ private slots:
         QCOMPARE(bridge.devices()->revision(), 0);
         bridge.devices()->refresh();
         QCOMPARE(bridge.devices()->revision(), 0);
+    }
+
+    void testCameraPresenceFollowsDeviceScan() {
+        using Zalos::Core::Call::CallBridge;
+        using Zalos::Core::Call::CallCapture;
+        using Zalos::Core::Call::CallDevices;
+        using Zalos::Core::Call::CameraSender;
+        CallBridge bridge(nullptr);
+        CallCapture* capture = bridge.capture();
+        const bool plugged = CameraSender::cameraAvailable();
+        const bool encoder = CameraSender::encoderAvailable();
+        QCOMPARE(capture->cameraAvailable(), encoder && plugged);
+
+        emit bridge.devices()->camerasScanned(false);
+        QVERIFY(!capture->cameraAvailable());
+        QSignalSpy changed(capture, &CallCapture::stateChanged);
+        emit bridge.devices()->camerasScanned(true);
+        QCOMPARE(changed.count(), 1);
+        QCOMPARE(capture->cameraAvailable(), encoder);
+        emit bridge.devices()->camerasScanned(true);
+        QCOMPARE(changed.count(), 1);
+
+        emit bridge.devices()->camerasScanned(!plugged);
+        capture->setCamera(false);
+        QCOMPARE(capture->cameraAvailable(), encoder && plugged);
+        emit bridge.devices()->camerasScanned(!plugged);
+        capture->prepareCall(true);
+        QCOMPARE(capture->cameraAvailable(), encoder && plugged);
+        QCOMPARE(capture->cameraOn(), encoder && plugged);
+        emit bridge.devices()->camerasScanned(!plugged);
+        QSignalSpy scanned(bridge.devices(), &CallDevices::camerasScanned);
+        bridge.devices()->refresh();
+        QTRY_COMPARE_WITH_TIMEOUT(scanned.count(), 1, 5000);
+        QCOMPARE(scanned.first().first().toBool(), plugged);
+        QCOMPARE(capture->cameraAvailable(), encoder && plugged);
     }
 
     void testCallDeviceHelpersMapSelection() {
@@ -2795,6 +2831,27 @@ private slots:
         QCOMPARE(args.at(1).toBool(), true);
         QCOMPARE(args.at(2).toInt(), 0);
         QCOMPARE(args.at(4).toBool(), true);
+    }
+
+    void testUnnamedGroupCallTitleFollowsLanguage() {
+        auto& language = Zalos::Core::Platform::Language::instance();
+        const bool savedEnglish = language.english();
+        const auto restoreLanguage = qScopeGuard([&]() { language.setEnglish(savedEnglish); });
+        const QVariantList members{QVariantMap{{QStringLiteral("id"), QStringLiteral("u-1")}, {QStringLiteral("name"), QStringLiteral("Alice")}}};
+        for (const bool english : {false, true}) {
+            language.setEnglish(english);
+            const QString title = english ? QStringLiteral("Group call") : QStringLiteral("Cuộc gọi nhóm");
+            CallBridge bridge(nullptr);
+            QVERIFY(bridge.isAvailable());
+            bridge.startGroupCall(QStringLiteral("g-unnamed"), QString(), QString(), members, false);
+            QCOMPARE(bridge.peerName(), title);
+            bridge.injectUiLineForTesting(R"({"type":"close","statusCode":"groupEnded","text":"","statusParams":{"count":2}})");
+            QCOMPARE(bridge.phase(), QStringLiteral("ended"));
+            QCOMPARE(bridge.peerName(), title);
+            QVERIFY(bridge.isGroup());
+            QCOMPARE(bridge.statusNotice().code, QStringLiteral("groupEnded"));
+            QCOMPARE(bridge.statusNotice().count, 2.0);
+        }
     }
 
     void testCallBridgeShutdownCleansVideoThread() {

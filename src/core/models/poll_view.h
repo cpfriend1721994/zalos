@@ -101,10 +101,6 @@ class PollView : public QObject {
     Q_PROPERTY(bool canViewVoters READ canViewVoters NOTIFY changed FINAL)
     Q_PROPERTY(QString lockReason READ lockReason NOTIFY changed FINAL)
     Q_PROPERTY(QString action READ action NOTIFY changed FINAL)
-    Q_PROPERTY(QString settingsCardVi READ settingsCardVi NOTIFY changed FINAL)
-    Q_PROPERTY(QString settingsCardEn READ settingsCardEn NOTIFY changed FINAL)
-    Q_PROPERTY(QString settingsFullVi READ settingsFullVi NOTIFY changed FINAL)
-    Q_PROPERTY(QString settingsFullEn READ settingsFullEn NOTIFY changed FINAL)
     Q_PROPERTY(QQmlListProperty<Zalos::Core::Models::PollOptionView> options READ options NOTIFY changed FINAL)
 
 public:

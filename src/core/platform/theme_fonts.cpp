@@ -23,6 +23,15 @@ QString& cachedEmojiFallbackFamily() {
     return family;
 }
 
+const QSet<QString>& variantWords() {
+    static const QSet<QString> words{
+        "thin", "hairline", "extralight", "ultralight", "light", "semilight", "demilight", "book", "regular",
+        "normal", "medium", "semibold", "demibold", "bold", "extrabold", "ultrabold", "heavy", "black",
+        "extrablack", "ultrablack", "condensed", "semicondensed", "extracondensed", "ultracondensed", "narrow",
+        "expanded", "semiexpanded", "extraexpanded", "wide", "extra", "ultra", "semi", "demi"};
+    return words;
+}
+
 QString findBundledFontPath(const QString& fileName) {
     const QString appDir = QCoreApplication::applicationDirPath();
     QStringList candidates{
@@ -257,14 +266,9 @@ QString ThemeManager::baseFontFamily(const QString& family, const QStringList& i
     QSet<QString> installedLower;
     installedLower.reserve(installed.size());
     for (const QString& name : installed) installedLower.insert(name.toLower());
-    static const QSet<QString> kVariantWords{
-        "thin", "hairline", "extralight", "ultralight", "light", "semilight", "demilight", "book", "regular",
-        "normal", "medium", "semibold", "demibold", "bold", "extrabold", "ultrabold", "heavy", "black",
-        "extrablack", "ultrablack", "condensed", "semicondensed", "extracondensed", "ultracondensed", "narrow",
-        "expanded", "semiexpanded", "extraexpanded", "wide", "extra", "ultra", "semi", "demi"};
     QStringList words = family.split(QLatin1Char(' '), Qt::SkipEmptyParts);
     QString base = family;
-    while (words.size() > 1 && kVariantWords.contains(words.last().toLower())) {
+    while (words.size() > 1 && variantWords().contains(words.last().toLower())) {
         words.removeLast();
         const QString candidate = words.join(QLatin1Char(' '));
         if (installedLower.contains(candidate.toLower())) base = candidate;
@@ -291,14 +295,9 @@ QStringList ThemeManager::availableFontFamilies() {
             installed << name;
         }
     }
-    static const QSet<QString> kVariantWords{
-        "thin", "hairline", "extralight", "ultralight", "light", "semilight", "demilight", "book", "regular",
-        "normal", "medium", "semibold", "demibold", "bold", "extrabold", "ultrabold", "heavy", "black",
-        "extrablack", "ultrablack", "condensed", "semicondensed", "extracondensed", "ultracondensed", "narrow",
-        "expanded", "semiexpanded", "extraexpanded", "wide", "extra", "ultra", "semi", "demi"};
     const auto isBaseFamily = [&installedLower](const QString& family) {
         QStringList words = family.split(QLatin1Char(' '), Qt::SkipEmptyParts);
-        while (words.size() > 1 && kVariantWords.contains(words.last().toLower())) {
+        while (words.size() > 1 && variantWords().contains(words.last().toLower())) {
             words.removeLast();
             if (installedLower.contains(words.join(QLatin1Char(' ')).toLower())) return false;
         }

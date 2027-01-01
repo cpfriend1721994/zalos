@@ -10,7 +10,6 @@
 #include <QPointer>
 #include <QString>
 #include <QStringList>
-#include <QVariantList>
 #include <QVector>
 
 #include <functional>
@@ -20,11 +19,7 @@ namespace Zalos::Core::Models {
 class EmojiCatalog : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
-    Q_PROPERTY(QVariantList categories READ categories CONSTANT FINAL)
-    Q_PROPERTY(QString currentCategory READ currentCategory NOTIFY itemsChanged FINAL)
     Q_PROPERTY(QString searchQuery READ searchQuery NOTIFY itemsChanged FINAL)
-    Q_PROPERTY(QVariantList items READ items NOTIFY itemsChanged FINAL)
-    Q_PROPERTY(QVariantList sections READ sections NOTIFY itemsChanged FINAL)
     Q_PROPERTY(int revision READ revision NOTIFY itemsChanged FINAL)
 
 public:
@@ -39,14 +34,9 @@ public:
     explicit EmojiCatalog(QObject* parent = nullptr);
     EmojiCatalog(RecentStore store, QObject* parent = nullptr);
 
-    QVariantList categories() const;
-    QString currentCategory() const { return m_currentCategory; }
     QString searchQuery() const { return m_searchQuery; }
-    QVariantList items() const;
-    QVariantList sections() const;
     int revision() const { return m_revision; }
 
-    Q_INVOKABLE void selectCategory(const QString& categoryId);
     Q_INVOKABLE void search(const QString& query);
     Q_INVOKABLE void recordRecent(const QString& entry);
 
@@ -63,7 +53,6 @@ private:
     void saveRecent() const;
 
     RecentStore m_store;
-    QString m_currentCategory{QStringLiteral("zalo")};
     QString m_searchQuery;
     mutable bool m_recentLoaded{false};
     mutable QStringList m_recent;
@@ -102,15 +91,15 @@ public:
     QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
     QHash<int, QByteArray> roleNames() const override;
 
-    Q_INVOKABLE int cellCountAt(int row) const;
-    Q_INVOKABLE QString glyphAt(int row, int col) const;
-    Q_INVOKABLE QString codeAt(int row, int col) const;
+    int cellCountAt(int row) const;
+    QString glyphAt(int row, int col) const;
+    QString codeAt(int row, int col) const;
     Q_INVOKABLE QStringList glyphsAt(int row) const;
     Q_INVOKABLE QStringList codesAt(int row) const;
     Q_INVOKABLE QStringList iconsAt(int row) const;
     Q_INVOKABLE QStringList insertsAt(int row) const;
     Q_INVOKABLE QString insertTextAt(int row, int col) const;
-    Q_INVOKABLE QString iconAt(int row, int col) const;
+    QString iconAt(int row, int col) const;
     int nextContentRow(int start, int step) const;
 
     int keyRow() const { return m_keyRow; }
@@ -140,6 +129,7 @@ private:
     void rebuild();
     void setKeyCell(int row, int col);
     const CellEntry* cellAt(int row, int col) const;
+    QStringList cellTexts(int row, QString (EmojiRowModel::*text)(int, int) const) const;
 
     QPointer<EmojiCatalog> m_catalog;
     int m_columns{8};

@@ -48,15 +48,7 @@ struct PooledList {
     }
 
     QQmlListProperty<T> qmlProperty(QObject* owner) {
-        return QQmlListProperty<T>(owner, &active, &listCount, &listAt);
-    }
-
-private:
-    static qsizetype listCount(QQmlListProperty<T>* property) {
-        return static_cast<QList<T*>*>(property->data)->size();
-    }
-    static T* listAt(QQmlListProperty<T>* property, qsizetype index) {
-        return static_cast<QList<T*>*>(property->data)->at(index);
+        return qmlListProperty(owner, &active);
     }
 };
 

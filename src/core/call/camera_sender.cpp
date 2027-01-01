@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <limits>
+#include <utility>
 
 namespace Zalos::Core::Call {
 
@@ -161,17 +162,8 @@ bool CameraSender::start(QString* error) {
         if (!running() || !m_encodingEnabled.load() || !m_lastCameraFrame.isValid() || m_lastFrameMs < 0) return;
         const qint64 now = m_clock.elapsed();
         if (now - m_lastFrameMs < 600) return;
-        if (m_encodeBusy.exchange(true)) return;
-        if (!m_encodeWorker) {
-            m_encodeBusy.store(false);
-            return;
-        }
-        m_lastFrameMs = now;
-        const Media::ZVideoFrame held = m_lastCameraFrame;
-        QMetaObject::invokeMethod(m_encodeWorker, [this, held, now]() {
-            encodeFrame(held, now);
-            m_encodeBusy.store(false);
-        }, Qt::QueuedConnection);
+        if (!claimEncoder()) return;
+        postEncode(now, [this, held = m_lastCameraFrame, now]() { encodeFrame(held, now); });
     });
     m_repeatTimer->start();
 
@@ -201,15 +193,19 @@ void CameraSender::onCameraFrame(const Media::ZVideoFrame& frame) {
         fps = m_fps;
     }
     if (!frameDue(now, m_nextDueMs, fps)) return;
-    if (m_encodeBusy.exchange(true)) return;
+    if (!claimEncoder()) return;
     m_nextDueMs = nextFrameDue(now, m_nextDueMs, fps);
+    postEncode(now, [this, frame, now]() { encodeFrame(frame, now); });
+}
+
+bool CameraSender::claimEncoder() {
+    return m_encodeWorker && !m_encodeBusy.exchange(true);
+}
+
+void CameraSender::postEncode(qint64 now, std::function<void()> encode) {
     m_lastFrameMs = now;
-    if (!m_encodeWorker) {
-        m_encodeBusy.store(false);
-        return;
-    }
-    QMetaObject::invokeMethod(m_encodeWorker, [this, frame, now]() {
-        encodeFrame(frame, now);
+    QMetaObject::invokeMethod(m_encodeWorker, [this, encode = std::move(encode)]() {
+        encode();
         m_encodeBusy.store(false);
     }, Qt::QueuedConnection);
 }
@@ -283,17 +279,9 @@ void CameraSender::dispatchScreenImage(const QImage& img, bool paced) {
         fps = m_screenFps;
     }
     if (!paced && !frameDue(now, m_nextScreenDueMs, qBound(1, fps, 30))) return;
-    if (m_encodeBusy.exchange(true)) return;
+    if (!claimEncoder()) return;
     m_nextScreenDueMs = nextFrameDue(now, m_nextScreenDueMs, qBound(1, fps, 30));
-    m_lastFrameMs = now;
-    if (!m_encodeWorker) {
-        m_encodeBusy.store(false);
-        return;
-    }
-    QMetaObject::invokeMethod(m_encodeWorker, [this, img, now]() {
-        encodeImage(img, now);
-        m_encodeBusy.store(false);
-    }, Qt::QueuedConnection);
+    postEncode(now, [this, img, now]() { encodeImage(img, now); });
 }
 
 size_t CameraSender::sampledImageSignature(const QImage& img) {
@@ -347,16 +335,11 @@ bool CameraSender::startScreen(QString* error) {
     int intervalMs = 100;
     {
         QMutexLocker lock(&m_stateMutex);
-        m_screenContent = true;
-        m_screenEncodedSize = QSize();
-        m_reopen = true;
         intervalMs = qMax(33, 1000 / qBound(1, m_screenFps, 30));
     }
     m_grabber.resetTools();
     m_lastScreenImage = QImage();
-    m_forceKey.store(true);
-    m_lastFrameMs = -1;
-    m_nextScreenDueMs = -1;
+    resetForScreenContent();
 
     m_screenTimer = new QTimer(this);
     m_screenTimer->setTimerType(Qt::PreciseTimer);
@@ -367,6 +350,18 @@ bool CameraSender::startScreen(QString* error) {
         if (m_screenTimer) captureScreenFrame();
     });
     return true;
+}
+
+void CameraSender::resetForScreenContent() {
+    {
+        QMutexLocker lock(&m_stateMutex);
+        m_screenContent = true;
+        m_screenEncodedSize = QSize();
+        m_reopen = true;
+    }
+    m_forceKey.store(true);
+    m_lastFrameMs = -1;
+    m_nextScreenDueMs = -1;
 }
 
 bool CameraSender::startPortalScreen(QString* error) {
@@ -387,25 +382,15 @@ bool CameraSender::startPortalScreen(QString* error) {
         cast->setMaxFrameRate(m_screenFps);
     }
     m_portalCast = cast;
-    m_portalPending = true;
     m_portalStreaming = false;
     const QPointer<CameraSender> self(this);
 
     connect(cast, &PortalScreenCast::started, this, [this, self, cast]() {
         if (!self || m_portalCast != cast) return;
-        m_portalPending = false;
         m_portalStreaming = true;
         stopLocalCapture();
         ensureEncodeThread();
-        {
-            QMutexLocker lock(&m_stateMutex);
-            m_screenContent = true;
-            m_screenEncodedSize = QSize();
-            m_reopen = true;
-        }
-        m_forceKey.store(true);
-        m_lastFrameMs = -1;
-        m_nextScreenDueMs = -1;
+        resetForScreenContent();
         emit portalScreenStarted();
     });
 
@@ -416,33 +401,21 @@ bool CameraSender::startPortalScreen(QString* error) {
 
     connect(cast, &PortalScreenCast::cancelled, this, [this, self, cast]() {
         if (!self || m_portalCast != cast) return;
-        m_portalCast = nullptr;
-        m_portalPending = false;
-        m_portalStreaming = false;
-        cast->disconnect(this);
-        cast->deleteLater();
+        detachPortalCast();
         emit portalScreenCancelled();
     });
 
     connect(cast, &PortalScreenCast::failed, this, [this, self, cast](const QString&) {
         if (!self || m_portalCast != cast) return;
         const bool wasStreaming = m_portalStreaming;
-        m_portalCast = nullptr;
-        m_portalPending = false;
-        m_portalStreaming = false;
-        cast->disconnect(this);
-        cast->deleteLater();
+        detachPortalCast();
         if (wasStreaming) emit portalScreenStopped();
         else emit portalScreenUnavailable();
     });
 
     connect(cast, &PortalScreenCast::stoppedBySystem, this, [this, self, cast]() {
         if (!self || m_portalCast != cast) return;
-        m_portalCast = nullptr;
-        m_portalPending = false;
-        m_portalStreaming = false;
-        cast->disconnect(this);
-        cast->deleteLater();
+        detachPortalCast();
         emit portalScreenStopped();
     });
 
@@ -454,16 +427,17 @@ bool CameraSender::startPortalScreen(QString* error) {
     return true;
 }
 
-void CameraSender::stopPortalCast() {
-    m_portalPending = false;
+PortalScreenCast* CameraSender::detachPortalCast() {
+    PortalScreenCast* cast = std::exchange(m_portalCast, nullptr);
     m_portalStreaming = false;
-    if (m_portalCast) {
-        PortalScreenCast* cast = m_portalCast;
-        m_portalCast = nullptr;
-        cast->disconnect(this);
-        cast->stop();
-        cast->deleteLater();
-    }
+    if (!cast) return nullptr;
+    cast->disconnect(this);
+    cast->deleteLater();
+    return cast;
+}
+
+void CameraSender::stopPortalCast() {
+    if (PortalScreenCast* cast = detachPortalCast()) cast->stop();
 }
 
 void CameraSender::setPreferredCameraId(const QString& id) {
@@ -499,6 +473,7 @@ void CameraSender::stopLocalCapture() {
     m_i420Buf.squeeze();
     m_encoder.close();
     if (m_preview) m_preview->setVideoFrame(Media::ZVideoFrame());
+    Media::ZVideoFrame::releasePool();
 }
 
 void CameraSender::stop() {

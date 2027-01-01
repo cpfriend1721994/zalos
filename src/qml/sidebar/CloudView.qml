@@ -7,43 +7,15 @@ Rectangle {
     id: root
     color: ThemeManager.chatBackgroundColor
 
-    readonly property list<string> tabLabels: [
-        I18n.t("Tất cả", "All"),
-        I18n.t("Ảnh", "Photos"),
-        I18n.t("Video", "Videos"),
-        I18n.t("File", "Files"),
-        I18n.t("Link", "Links"),
-        I18n.t("Tin nhắn thoại", "Voice messages"),
-        I18n.t("Bản đồ", "Map"),
-        I18n.t("Ngân hàng", "Bank")
-    ]
-    readonly property list<string> sortLabels: [
-        I18n.t("Mới nhất", "Newest"),
-        I18n.t("Cũ nhất", "Oldest"),
-        I18n.t("Tên (A–Z)", "Name (A–Z)"),
-        I18n.t("Dung lượng (lớn nhất)", "Size (largest)"),
-        I18n.t("Dung lượng (nhỏ nhất)", "Size (smallest)")
-    ]
-
     signal messageRequested()
 
-    readonly property bool liveDocs: ZaloClient.currentConversationId !== ""
-                                     && ZaloClient.currentConversationId === ZaloClient.myCloudId
-
-    function tabText(index: int): string {
-        return root.tabLabels[index] + " (" + ZaloClient.cloudItems.tabCounts[index] + ")";
-    }
+    CloudPage { id: page }
 
     function showItemMenu(msgId: string, card: Item, mx: real, my: real): void {
         ZaloClient.cloudItems.prepareMenu(msgId);
         const menu = root.ensureItemMenu();
         PopupPlacement.placeMenuAtItem(menu, card, root, mx, my);
         menu.open();
-    }
-
-    function forwardMenuTargets(): void {
-        if (!root.liveDocs || ZaloClient.cloudItems.menuCount === 0) return;
-        ZaloClient.openForwardModalMulti(ZaloClient.cloudItems.menuTargets);
     }
 
     function openItemMessage(msgId: string): void {
@@ -53,14 +25,6 @@ Rectangle {
 
     function requestDelete(ids: list<string>): void {
         if (ZaloClient.myCloudId !== "") Confirm.deleteCloudItems(ids);
-    }
-
-    function selectMenuTarget(): void {
-        if (ZaloClient.cloudItems.menuCount === 1) ZaloClient.cloudItems.toggleSelected(ZaloClient.cloudItems.menuTargets[0]);
-    }
-
-    function openMenuMessage(): void {
-        root.openItemMessage(ZaloClient.cloudItems.menuCount === 1 ? ZaloClient.cloudItems.menuTargets[0] : "");
     }
 
     Component.onCompleted: ZaloClient.cloudItems.reset()
@@ -105,15 +69,15 @@ Rectangle {
                 spacing: Theme.dp6
 
                 Repeater {
-                    model: root.tabLabels
+                    model: page
 
                     ZButton {
                         id: tabChip
-                        required property string modelData
+                        required property string label
                         required property int index
                         variant: "chipFlat"
                         active: ZaloClient.cloudItems.activeTab === tabChip.index
-                        text: root.tabText(tabChip.index)
+                        text: tabChip.label
                         onClicked: ZaloClient.cloudItems.activeTab = tabChip.index
                     }
                 }
@@ -138,7 +102,7 @@ Rectangle {
 
             ZComboBox {
                 id: sortBox
-                model: root.sortLabels
+                model: page.sorts
                 currentIndex: ZaloClient.cloudItems.sortMode
                 onActivated: function(index: int) { ZaloClient.cloudItems.sortMode = index; }
             }
@@ -278,25 +242,14 @@ Rectangle {
             }
 
             ZEmptyState {
-                id: cloudEmptyState
-                readonly property bool loadingNow: ZaloClient.isSyncing || ZaloClient.isLoadingHistory
-                readonly property bool filtered: ZaloClient.cloudItems.sourceCount > 0
                 anchors.centerIn: parent
                 width: Math.min(root.width - 40, 320)
                 visible: ZaloClient.cloudItems.count === 0
-                busy: cloudEmptyState.loadingNow
+                busy: page.loading
                 iconName: "my_docs"
-                title: cloudEmptyState.loadingNow
-                       ? I18n.t("Đang tải Tài liệu của tôi…", "Loading My Documents…")
-                       : (cloudEmptyState.filtered
-                          ? I18n.t("Không có mục phù hợp", "No matching items")
-                          : I18n.t("Chưa có dữ liệu trong Tài liệu của tôi", "My Documents is empty"))
-                subtitle: cloudEmptyState.loadingNow ? ""
-                          : (cloudEmptyState.filtered
-                             ? I18n.t("Thử từ khóa khác hoặc chọn loại khác.", "Try another search or filter.")
-                             : I18n.t("Gửi hình ảnh, tài liệu hoặc liên kết vào Tài liệu của tôi để lưu trữ và truy cập mọi lúc.",
-                                      "Send photos, files, or links to My Documents to access them anytime."))
-                actionText: cloudEmptyState.loadingNow || cloudEmptyState.filtered ? "" : I18n.t("Mở hội thoại Tài liệu của tôi", "Open My Documents chat")
+                title: page.emptyTitle
+                subtitle: page.emptyHint
+                actionText: page.emptyAction
                 onActionTriggered: ZaloClient.openMyCloud()
             }
         }
@@ -312,45 +265,12 @@ Rectangle {
             contentItem: ColumnLayout {
                 spacing: 0
 
-                ZMenuRow {
-                    objectName: "cloudMenuForward"
-                    Layout.fillWidth: true
-                    enabled: root.liveDocs && ZaloClient.cloudItems.menuCount > 0
-                    icon: "forward"
-                    label: ZaloClient.cloudItems.menuCount > 1
-                           ? I18n.t("Chuyển tiếp " + ZaloClient.cloudItems.menuCount + " tin nhắn", "Forward " + ZaloClient.cloudItems.menuCount + " messages")
-                           : I18n.t("Chuyển tiếp", "Forward")
-                    onTriggered: root.forwardMenuTargets()
-                }
-
-                ZMenuRow {
-                    objectName: "cloudMenuOpenMessage"
-                    Layout.fillWidth: true
-                    visible: ZaloClient.cloudItems.menuCount === 1
-                    icon: "chat"
-                    label: I18n.t("Mở tin nhắn", "Open message")
-                    onTriggered: root.openMenuMessage()
-                }
-
-                ZMenuRow {
-                    objectName: "cloudMenuSelect"
-                    Layout.fillWidth: true
-                    visible: ZaloClient.cloudItems.menuCount === 1 && ZaloClient.cloudItems.selectedCount === 0
-                    icon: "check"
-                    label: I18n.t("Chọn nhiều", "Select multiple")
-                    onTriggered: root.selectMenuTarget()
-                }
-
-                ZMenuRow {
-                    objectName: "cloudMenuDelete"
-                    Layout.fillWidth: true
-                    enabled: ZaloClient.myCloudId !== "" && ZaloClient.cloudItems.menuCount > 0
-                    icon: "trash"
-                    danger: true
-                    label: ZaloClient.cloudItems.menuCount > 1
-                           ? I18n.t("Xóa %1 mục", "Delete %1 items").arg(ZaloClient.cloudItems.menuCount)
-                           : I18n.t("Xóa", "Delete")
-                    onTriggered: root.requestDelete(ZaloClient.cloudItems.menuTargets)
+                ZActionRows {
+                    owner: itemMenu
+                    actions: ShellMenuModel {
+                        menu: ShellMenuModel.CloudItem
+                        onMessageRequested: function(msgId: string): void { root.openItemMessage(msgId); }
+                    }
                 }
             }
         }

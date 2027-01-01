@@ -42,7 +42,7 @@ public:
     int emojiPixelSize() const { return m_emojiPixelSize; }
     void setEmojiPixelSize(int value) { assign(m_emojiPixelSize, value, &EmojiRowItem::emojiPixelSizeChanged); }
     int focusCol() const { return m_focusCol; }
-    void setFocusCol(int value) { assign(m_focusCol, value, &EmojiRowItem::focusColChanged); }
+    void setFocusCol(int value);
     int hoveredCol() const { return m_hoveredCol; }
     QString hoveredCode() const {
         return (m_hoveredCol >= 0 && m_hoveredCol < m_codes.size()) ? m_codes.at(m_hoveredCol) : QString();
@@ -75,6 +75,10 @@ private:
     int cellCount() const;
     int colAt(const QPointF& pos) const;
     void setHoveredCol(int col);
+    void repaintMarks();
+    void paintHeader(QSGNode* parent) const;
+    void paintMarks(QSGNode* parent) const;
+    void paintCells(QSGNode* parent) const;
 
     bool m_isHeader{false};
     QString m_headerText;
@@ -88,6 +92,7 @@ private:
     int m_hoveredCol{-1};
     int m_pressedCol{-1};
     bool m_dirty{true};
+    bool m_marksDirty{true};
 };
 
 }

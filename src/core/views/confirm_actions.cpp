@@ -10,6 +10,7 @@
 #include "network/message_removal.h"
 #include "network/message_translator.h"
 #include "network/poll_board.h"
+#include "network/quick_messages.h"
 #include "network/reminder_board.h"
 #include "network/user_profile.h"
 #include "network/zalo_client.h"
@@ -212,6 +213,54 @@ void ConfirmActions::upgradeGroup(const QString& groupId) {
                       "The group becomes a Community and cannot go back to a regular group."),
          .okText = L("Nâng cấp", "Upgrade")},
         [groupId](ZaloClient& client) { client.groupAdmin()->upgradeGroupToCommunity(groupId); });
+}
+
+void ConfirmActions::disbandGroup(const QString& groupId) {
+    ask({.name = QStringLiteral("disbandGroupConfirmDialog"),
+         .title = L("Giải tán nhóm?", "Disband group?"),
+         .message = L("Tất cả thành viên sẽ bị xóa khỏi nhóm và tin nhắn nhóm sẽ không còn. Không thể hoàn tác.",
+                      "Everyone is removed and the group's messages are gone. This cannot be undone."),
+         .okText = L("Giải tán", "Disband"),
+         .maxWidth = 340},
+        [groupId](ZaloClient& client) { client.groupAdmin()->disperseGroup(groupId); });
+}
+
+void ConfirmActions::transferGroupOwner(const QString& groupId, const QString& memberId, const QString& name) {
+    ask({.name = QStringLiteral("transferOwnerConfirmDialog"),
+         .title = L("Chuyển quyền trưởng nhóm?", "Transfer ownership?"),
+         .message = L("%1 sẽ trở thành trưởng nhóm, bạn trở thành thành viên.", "%1 becomes the owner; you become a member.").arg(name),
+         .okText = L("Chuyển quyền", "Transfer"),
+         .danger = false,
+         .maxWidth = 340},
+        [groupId, memberId](ZaloClient& client) { client.groupAdmin()->transferGroupOwner(groupId, memberId); });
+}
+
+void ConfirmActions::removeGroupMember(const QString& groupId, const QString& memberId, const QString& name) {
+    ask({.name = QStringLiteral("removeMemberConfirmDialog"),
+         .title = L("Xóa thành viên?", "Remove member?"),
+         .message = L("Xóa %1 khỏi nhóm?", "Remove %1 from the group?").arg(name),
+         .okText = L("Xóa khỏi nhóm", "Remove"),
+         .maxWidth = 340},
+        [groupId, memberId](ZaloClient& client) { client.groupAdmin()->removeMemberFromGroup(groupId, memberId); });
+}
+
+void ConfirmActions::blockGroupMember(const QString& groupId, const QString& memberId, const QString& name) {
+    ask({.name = QStringLiteral("blockMemberConfirmDialog"),
+         .title = L("Chặn khỏi nhóm?", "Block from group?"),
+         .message = L("%1 sẽ bị xóa khỏi nhóm và không thể tự tham gia lại cho đến khi được bỏ chặn.",
+                      "%1 is removed and cannot join again until unblocked.").arg(name),
+         .okText = L("Chặn", "Block"),
+         .maxWidth = 340},
+        [groupId, memberId](ZaloClient& client) { client.groupAdmin()->setBlocked(groupId, memberId, true); });
+}
+
+void ConfirmActions::deleteQuickMessage(qint64 id) {
+    ask({.name = QStringLiteral("qmDeleteConfirmDialog"),
+         .title = L("Xóa tin nhắn nhanh này?", "Delete this quick message?"),
+         .message = L("Tin nhắn nhanh sẽ bị xóa và không thể khôi phục.", "This quick message will be deleted and cannot be restored."),
+         .okText = L("Xóa", "Delete"),
+         .maxWidth = 340},
+        [id](ZaloClient& client) { client.quickMessages()->remove(id); });
 }
 
 void ConfirmActions::lockPoll(qint64 pollId) {

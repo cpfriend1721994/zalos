@@ -58,7 +58,6 @@ public:
     void keepPreview() { m_keepPreview = true; }
     bool previewOpen() const { return m_previewOpen; }
     QString previewUrl() const { return m_previewUrl; }
-    QString previewPath() const;
     int imageWidth() const { return m_renderedImage.width(); }
     int imageHeight() const { return m_renderedImage.height(); }
     QString aspectRatioLabel() const;
@@ -128,7 +127,6 @@ private:
     void finishCaptureWithImage(const QImage& img, const QString& mode);
     void finishCaptureFailed(const QString& noticeText = QString());
     void disconnectPortal();
-    void cleanupPreviewTempFiles();
     void renderPreview();
     QRectF mapFromRenderedToContent(qreal nx, qreal ny, qreal nw, qreal nh) const;
     QRectF contentInBase() const;
@@ -161,7 +159,6 @@ private:
     bool m_previewOpen{false};
     bool m_keepPreview{false};
     QString m_previewUrl;
-    mutable QString m_previewPath;
     QString m_captureMode{QStringLiteral("window")};
     bool m_styledFrame{false};
     bool m_darkBackdrop{false};
@@ -169,7 +166,6 @@ private:
     QImage m_renderedImage;
     QRectF m_contentNormRect{0.0, 0.0, 1.0, 1.0};
     QList<EditOp> m_edits;
-    mutable QStringList m_previewTempFiles;
 };
 
 }

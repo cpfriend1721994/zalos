@@ -3,7 +3,6 @@
 #include "platform/icon_image_provider.h"
 
 #include <QAbstractTextDocumentLayout>
-#include <QFontMetricsF>
 #include <QQuickWindow>
 #include <QSGTextNode>
 #include <QTextBlock>
@@ -474,7 +473,7 @@ void TextBlock::fitPlain(qreal width) {
         }
         m_lineCount = m_layout.lineCount();
         m_height = top;
-        if (m_lineCount == 0) m_height = qCeil(QFontMetricsF(m_font).height());
+        if (m_lineCount == 0) m_height = ScenePaint::lineHeight(m_font);
         return;
     }
     m_unwrapped = false;
@@ -499,7 +498,7 @@ void TextBlock::fitPlain(qreal width) {
     }
     m_layout.endLayout();
     m_height = top;
-    if (m_lineCount == 0) m_height = qCeil(QFontMetricsF(m_font).height());
+    if (m_lineCount == 0) m_height = ScenePaint::lineHeight(m_font);
 }
 
 QString TextBlock::anchorAt(const QPointF& position) const {

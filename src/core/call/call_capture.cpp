@@ -18,9 +18,24 @@ CallCapture::CallCapture(Link link, QObject* parent) : QObject(parent), m_link(s
     connect(this, &CallCapture::screenSourcesChanged, this, &CallCapture::syncScreenSourceViews);
 }
 
-void CallCapture::prepareCall(bool cameraOn) {
+void CallCapture::prepareCall(bool wantCamera) {
     m_cameraError.clear();
-    m_cameraOn = cameraOn;
+    m_cameraOn = probeCamera() && wantCamera;
+}
+
+bool CallCapture::probeCamera() {
+    m_cameraPresent = CameraSender::cameraAvailable();
+    return cameraAvailable();
+}
+
+void CallCapture::refreshCamera() {
+    setCameraPresent(CameraSender::cameraAvailable());
+}
+
+void CallCapture::setCameraPresent(bool present) {
+    if (m_cameraPresent == present) return;
+    m_cameraPresent = present;
+    emit stateChanged();
 }
 
 void CallCapture::setPreferredCamera(const QString& id) {
@@ -114,7 +129,9 @@ CameraSender* CallCapture::sender() {
 }
 
 bool CallCapture::cameraAvailable() const {
-    return CameraSender::encoderAvailable() && CameraSender::cameraAvailable();
+    if (!CameraSender::encoderAvailable()) return false;
+    if (!m_cameraPresent) m_cameraPresent = CameraSender::cameraAvailable();
+    return *m_cameraPresent;
 }
 
 bool CallCapture::screenShareAvailable() const {
@@ -140,13 +157,16 @@ void CallCapture::setCamera(bool on) {
         sender()->setEncodingEnabled(m_link.connected());
         if (!sender()->start(&error)) {
             m_cameraError = error;
+            m_cameraPresent = CameraSender::cameraAvailable();
             on = false;
         } else {
+            m_cameraPresent = true;
             m_cameraError.clear();
             m_sender->requestKeyFrame();
         }
-    } else if (m_sender && !m_screenShareOn) {
-        m_sender->stop();
+    } else {
+        if (m_sender && !m_screenShareOn) m_sender->stop();
+        m_cameraPresent = CameraSender::cameraAvailable();
     }
     m_cameraOn = on;
     emit stateChanged();
@@ -166,7 +186,7 @@ void CallCapture::setScreenShare(bool on) {
             m_cameraError = error;
             m_screenShareOn = false;
             emit stateChanged();
-            if (m_prevCameraOn && m_link.isVideo() && cameraAvailable()) {
+            if (m_prevCameraOn && m_link.isVideo() && probeCamera()) {
                 m_prevCameraOn = false;
                 setCamera(true);
             }
@@ -189,7 +209,7 @@ void CallCapture::setScreenShare(bool on) {
     emit stateChanged();
     if (!wasSharing) return;
     m_link.sendAction({{"action", "screen"}, {"on", false}});
-    const bool restoreCam = m_prevCameraOn && m_link.isVideo() && cameraAvailable() && m_link.connected();
+    const bool restoreCam = m_prevCameraOn && m_link.isVideo() && m_link.connected() && probeCamera();
     m_prevCameraOn = false;
     if (restoreCam) {
         setCamera(true);

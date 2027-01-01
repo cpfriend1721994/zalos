@@ -6,7 +6,7 @@
 #include <QDateTime>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QPointer>
+#include <QSet>
 
 #include <algorithm>
 
@@ -147,22 +147,42 @@ int LabelManager::labelOf(const QString& convId) const {
     return 0;
 }
 
-QJsonArray LabelManager::withAssignment(const QString& convId, int labelId) const {
-    const bool group = m_hooks.isGroup && m_hooks.isGroup(convId);
-    const QString encoded = encodeConvId(convId, group);
-    const bool hadIt = labelOf(convId) == labelId;
-    QJsonArray next;
+LabelManager::Relabelled LabelManager::relabelled(int labelId, const QStringList& added, const QStringList& removed) const {
+    QSet<QString> moved(added.cbegin(), added.cend());
+    for (const QString& id : removed) moved.insert(id);
+    Relabelled out;
     for (const QJsonValue& v : m_data) {
         QJsonObject l = v.toObject();
         QJsonArray convs;
         for (const QJsonValue& c : l.value("conversations").toArray()) {
-            if (decodeConvId(c.toVariant().toString()) != convId) convs.append(c);
+            if (!moved.contains(decodeConvId(c.toVariant().toString()))) convs.append(c);
         }
-        if (labelIdOf(l) == labelId && labelId > 0 && !hadIt) convs.append(encoded);
+        if (labelIdOf(l) == labelId) {
+            for (const QString& id : added) convs.append(encodeConvId(id, m_hooks.isGroup && m_hooks.isGroup(id)));
+            out.targetSize = convs.size();
+        }
         l.insert("conversations", convs);
-        next.append(l);
+        out.labels.append(l);
     }
-    return next;
+    return out;
+}
+
+QJsonArray LabelManager::withAssignment(const QString& convId, int labelId) const {
+    const QStringList one{convId};
+    const bool add = labelId > 0 && labelOf(convId) != labelId;
+    return relabelled(labelId, add ? one : QStringList(), one).labels;
+}
+
+void LabelManager::submitMembers(const Relabelled& next, const QString& okNotice) {
+    if (next.targetSize < 0) {
+        notice(t("Thẻ này không còn nữa", "This label no longer exists"));
+        return;
+    }
+    if (next.targetSize > kMaxChatsPerLabel) {
+        notice(t("Thẻ này chỉ chứa tối đa %1 hội thoại", "A label holds at most %1 conversations").arg(kMaxChatsPerLabel));
+        return;
+    }
+    submit(next.labels, okNotice);
 }
 
 void LabelManager::assign(const QString& convId, int labelId) {
@@ -192,66 +212,22 @@ void LabelManager::assignMany(const QStringList& convIds, int labelId) {
     if (unique.isEmpty()) return;
     bool allIn = true;
     for (const QString& id : std::as_const(unique)) allIn = allIn && labelOf(id) == labelId;
-    const QSet<QString> wanted(unique.cbegin(), unique.cend());
-    QJsonArray next;
-    qsizetype targetSize = -1;
-    for (const QJsonValue& v : std::as_const(m_data)) {
-        QJsonObject l = v.toObject();
-        QJsonArray convs;
-        for (const QJsonValue& cv : l.value("conversations").toArray()) {
-            if (!wanted.contains(decodeConvId(cv.toVariant().toString()))) convs.append(cv);
-        }
-        if (labelIdOf(l) == labelId) {
-            if (!allIn) {
-                for (const QString& id : std::as_const(unique)) {
-                    const bool group = m_hooks.isGroup && m_hooks.isGroup(id);
-                    convs.append(encodeConvId(id, group));
-                }
-            }
-            targetSize = convs.size();
-        }
-        l.insert("conversations", convs);
-        next.append(l);
-    }
-    if (targetSize < 0) {
-        notice(t("Thẻ này không còn nữa", "This label no longer exists"));
-        return;
-    }
-    if (targetSize > kMaxChatsPerLabel) {
-        notice(t("Thẻ này chỉ chứa tối đa %1 hội thoại", "A label holds at most %1 conversations").arg(kMaxChatsPerLabel));
-        return;
-    }
     const QString n = QString::number(unique.size());
-    submit(next, allIn ? t("Đã gỡ thẻ khỏi %1 hội thoại", "Removed the label from %1 conversations").arg(n)
-                       : t("Đã gắn thẻ cho %1 hội thoại", "Labelled %1 conversations").arg(n));
+    submitMembers(relabelled(labelId, allIn ? QStringList() : unique, unique),
+                  allIn ? t("Đã gỡ thẻ khỏi %1 hội thoại", "Removed the label from %1 conversations").arg(n)
+                        : t("Đã gắn thẻ cho %1 hội thoại", "Labelled %1 conversations").arg(n));
 }
 
-void LabelManager::setMembers(int labelId, const QStringList& convIds) {
+void LabelManager::setMembers(int labelId, const QStringList& chosen, const QStringList& offered) {
     if (!m_loaded || labelId <= 0) return;
-    QStringList unique = convIds;
-    unique.removeDuplicates();
-    if (unique.size() > kMaxChatsPerLabel) {
-        notice(t("Thẻ này chỉ chứa tối đa %1 hội thoại", "A label holds at most %1 conversations").arg(kMaxChatsPerLabel));
-        return;
+    QStringList added = chosen;
+    added.removeDuplicates();
+    const QSet<QString> kept(added.cbegin(), added.cend());
+    QStringList removed;
+    for (const QString& id : offered) {
+        if (!kept.contains(id) && labelOf(id) == labelId) removed.append(id);
     }
-    const QSet<QString> wanted(unique.cbegin(), unique.cend());
-    QJsonArray next;
-    for (const QJsonValue& v : std::as_const(m_data)) {
-        QJsonObject l = v.toObject();
-        QJsonArray convs;
-        for (const QJsonValue& cv : l.value("conversations").toArray()) {
-            if (!wanted.contains(decodeConvId(cv.toVariant().toString()))) convs.append(cv);
-        }
-        if (labelIdOf(l) == labelId) {
-            for (const QString& id : std::as_const(unique)) {
-                const bool group = m_hooks.isGroup && m_hooks.isGroup(id);
-                convs.append(encodeConvId(id, group));
-            }
-        }
-        l.insert("conversations", convs);
-        next.append(l);
-    }
-    submit(next, t("Đã cập nhật hội thoại trong thẻ", "Label chats updated"));
+    submitMembers(relabelled(labelId, added, removed), t("Đã cập nhật hội thoại trong thẻ", "Label chats updated"));
 }
 
 QString LabelManager::validateName(const QString& text, int ignoreId) const {
@@ -349,28 +325,26 @@ void LabelManager::submit(const QJsonArray& next, const QString& okNotice) {
     }
     m_busy = true;
     emit busyChanged();
-    QPointer<LabelManager> self(this);
-    s->updateLabels(next, m_version, [self, okNotice, next](bool ok, const QJsonValue& data, const QString& e, int code) {
-        if (!self) return;
-        self->m_busy = false;
-        emit self->busyChanged();
+    s->updateLabels(next, m_version, whileCurrent([this, okNotice, next](bool ok, const QJsonValue& data, const QString& e, int code) {
+        m_busy = false;
+        emit busyChanged();
         if (!ok) {
             if (code == kVersionConflict) {
-                self->notice(self->t("Thẻ vừa được đổi trên thiết bị khác. Đã tải lại, hãy thử lại.",
-                                     "Labels were just changed on another device. Reloaded — please try again."));
-                self->reload();
+                notice(t("Thẻ vừa được đổi trên thiết bị khác. Đã tải lại, hãy thử lại.",
+                         "Labels were just changed on another device. Reloaded — please try again."));
+                reload();
                 return;
             }
-            const QString why = self->err(e, code);
-            self->notice(self->t("Không cập nhật được thẻ: ", "Could not update labels: ") + why);
+            const QString why = err(e, code);
+            notice(t("Không cập nhật được thẻ: ", "Could not update labels: ") + why);
             return;
         }
         QJsonObject reply = data.toObject();
         if (!reply.contains("labelData")) reply.insert("labelData", next);
-        if (!reply.contains("version")) reply.insert("version", self->m_version + 1);
-        self->applyServer(reply);
-        if (!okNotice.isEmpty()) self->notice(okNotice);
-    });
+        if (!reply.contains("version")) reply.insert("version", m_version + 1);
+        applyServer(reply);
+        if (!okNotice.isEmpty()) notice(okNotice);
+    }));
 }
 
 }

@@ -7,6 +7,7 @@
 #include "media/media_utils.h"
 #include "offline/media_archive.h"
 #include "base/app_settings.h"
+#include "base/background_job.h"
 #include "base/memory_tuning.h"
 #include "platform/file_reveal.h"
 #include "platform/storage_manager.h"
@@ -27,7 +28,6 @@
 #include <QPointer>
 #include <QSaveFile>
 #include <QStandardPaths>
-#include <QThreadPool>
 #include <QTimer>
 
 #include <memory>
@@ -60,26 +60,21 @@ void copyLocalFileTo(const QString& source, const QString& path, const std::func
         [done](bool copied) { done(copied ? QString() : QStringLiteral("local_file_error")); });
 }
 
-void readLocalFileOffThread(const QPointer<FileTransfers>& guard, const QString& path, qint64 maxBytes,
+using LocalFile = QPair<QByteArray, QString>;
+
+LocalFile readLocalFile(const QString& path, qint64 maxBytes) {
+    const Zalos::Core::ThreadHeapRelease heapRelease;
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly)) return {QByteArray(), QStringLiteral("local_file_error")};
+    if (f.size() > maxBytes) return {QByteArray(), QStringLiteral("file_too_large")};
+    return {f.readAll(), QString()};
+}
+
+void readLocalFileOffThread(FileTransfers* owner, const QString& path, qint64 maxBytes,
                             std::function<void(const QByteArray&, const QString&)> done) {
-    QThreadPool::globalInstance()->start([guard, path, maxBytes, done = std::move(done)]() {
-        const Zalos::Core::ThreadHeapRelease heapRelease;
-        QByteArray bytes;
-        QString error;
-        QFile f(path);
-        if (!f.open(QIODevice::ReadOnly)) {
-            error = QStringLiteral("local_file_error");
-        } else if (f.size() > maxBytes) {
-            error = QStringLiteral("file_too_large");
-        } else {
-            bytes = f.readAll();
-        }
-        QObject* app = QCoreApplication::instance();
-        if (!app) return;
-        QMetaObject::invokeMethod(app, [guard, done, bytes, error]() {
-            if (guard) done(bytes, error);
-        }, Qt::QueuedConnection);
-    });
+    runInBackground<LocalFile>(
+        owner, [path, maxBytes]() { return readLocalFile(path, maxBytes); },
+        [done = std::move(done)](const LocalFile& file) { done(file.first, file.second); });
 }
 
 }
@@ -226,12 +221,12 @@ void FileTransfers::fetchBytes(const QString& url, std::function<void(const QByt
     const QUrl u(url);
     const QPointer<FileTransfers> guard(this);
     if (u.isLocalFile()) {
-        readLocalFileOffThread(guard, u.toLocalFile(), kMaxFetchBytes, std::move(done));
+        readLocalFileOffThread(this, u.toLocalFile(), kMaxFetchBytes, std::move(done));
         return;
     }
     const QString archivedLocal = m_archive->localPathForUrl(url);
     if (!archivedLocal.isEmpty()) {
-        readLocalFileOffThread(guard, archivedLocal, kMaxFetchBytes,
+        readLocalFileOffThread(this, archivedLocal, kMaxFetchBytes,
             [guard, u, done](const QByteArray& bytes, const QString& error) {
                 if (error.isEmpty()) {
                     done(bytes, QString());

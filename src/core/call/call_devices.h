@@ -63,6 +63,7 @@ signals:
     void micChanged();
     void engineAction(const QJsonObject& action);
     void cameraSelected(const QString& id);
+    void camerasScanned(bool present);
 
 private:
     void requestIfNeeded();

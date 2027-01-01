@@ -144,10 +144,7 @@ void IconButtonItem::paintBack(QSGNode* parent, qreal dpr) const {
         ScenePaint::addBox(parent, window(), boundingRect(), {.fill = idle, .radius = r}, dpr);
     }
     const auto addFade = [&](const QColor& fill, qreal opacity) {
-        auto* fade = new QSGOpacityNode;
-        fade->setOpacity(opacity);
-        ScenePaint::addBox(fade, window(), boundingRect(), {.fill = fill, .radius = r}, dpr);
-        parent->appendChildNode(fade);
+        ScenePaint::addFadedBox(parent, window(), boundingRect(), {.fill = fill, .radius = r}, dpr, opacity);
     };
     if (m_mutedColor.isValid()) addFade(m_mutedColor, m_muting.value());
     if (overlay.isValid() && overlay.alpha() > 0) addFade(overlay, overlayOpacity());
@@ -267,10 +264,7 @@ void ButtonItem::paintBack(QSGNode* parent, qreal dpr) const {
     const qreal borderWidth = look.border.alpha() > 0 ? (ring ? 2.0 : 1.0) : 0.0;
     if (look.fill.alpha() > 0) ScenePaint::addBox(parent, window(), boundingRect(), {.fill = look.fill, .radius = radius}, dpr);
     if (look.hover != look.fill) {
-        auto* fade = new QSGOpacityNode;
-        fade->setOpacity(m_tint.value());
-        ScenePaint::addBox(fade, window(), boundingRect(), {.fill = look.hover, .radius = radius}, dpr);
-        parent->appendChildNode(fade);
+        ScenePaint::addFadedBox(parent, window(), boundingRect(), {.fill = look.hover, .radius = radius}, dpr, m_tint.value());
     }
     if (borderWidth > 0.0) {
         ScenePaint::addBox(parent, window(), boundingRect(),

@@ -16,6 +16,7 @@
 #include <QSize>
 #include <QString>
 #include <atomic>
+#include <functional>
 #include <memory>
 
 class QThread;
@@ -91,6 +92,10 @@ private:
     void stopEncodeThread();
     void stopLocalCapture();
     void stopPortalCast();
+    PortalScreenCast* detachPortalCast();
+    void resetForScreenContent();
+    bool claimEncoder();
+    void postEncode(qint64 now, std::function<void()> encode);
     void onCameraFrame(const Media::ZVideoFrame& frame);
     ScreenParts grabScreens() const;
     void composeOffThread(const ScreenParts& parts);
@@ -148,7 +153,6 @@ private:
     size_t m_lastScreenSignature{0};
     qint64 m_lastKeyMs{-1};
     PortalScreenCast* m_portalCast{nullptr};
-    bool m_portalPending{false};
     bool m_portalStreaming{false};
 };
 

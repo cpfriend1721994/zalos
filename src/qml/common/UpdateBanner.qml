@@ -8,36 +8,14 @@ Rectangle {
     readonly property bool notesOpen: notesLazy.item !== null
     objectName: "updateBanner"
 
-    readonly property bool showUpdate: ZaloClient.updates.updateBannerVisible
-    readonly property bool showWhatsNew: !root.showUpdate && ZaloClient.updates.whatsNewVersion !== ""
     readonly property bool busy: ZaloClient.updates.updatingApp
     readonly property bool restart: ZaloClient.updates.updateInstalledRestartRequired
-    readonly property bool failed: ZaloClient.updates.updateFailed && !root.busy && !root.restart
 
-    visible: root.showUpdate || root.showWhatsNew
+    visible: notice.shown
     implicitHeight: visible ? content.implicitHeight + 20 : 0
     color: ThemeManager.infoBackgroundColor
 
-    function titleText(): string {
-        if (root.showWhatsNew)
-            return I18n.t("Zalos đã được cập nhật lên %1", "Zalos was updated to %1").arg(ZaloClient.updates.whatsNewVersion);
-        if (root.restart)
-            return I18n.t("Đã cài xong Zalos %1", "Zalos %1 is installed").arg(ZaloClient.updates.latestVersion);
-        if (root.busy || root.failed)
-            return ZaloClient.updates.updateStatus;
-        return I18n.t("Đã có Zalos %1", "Zalos %1 is available").arg(ZaloClient.updates.latestVersion);
-    }
-
-    function subtitleText(): string {
-        if (root.showWhatsNew) return I18n.t("Xem những thay đổi trong bản này.", "See what changed in this version.");
-        if (root.restart) return I18n.t("Khởi động lại để dùng bản mới. Tin nhắn vẫn được giữ nguyên.",
-                                        "Restart to use the new version. Your messages stay as they are.");
-        if (root.busy || root.failed) return "";
-        return ZaloClient.updates.canInAppUpdate
-               ? I18n.t("Zalos sẽ tải, kiểm tra tệp rồi cài đặt. Bạn vẫn nhắn tin được trong lúc chờ.",
-                        "Zalos downloads, verifies and installs it. You can keep chatting meanwhile.")
-               : I18n.t("Tải bản mới từ trang phát hành của Zalos.", "Download it from the Zalos release page.");
-    }
+    UpdateNotice { id: notice }
 
     ColumnLayout {
         id: content
@@ -55,9 +33,9 @@ Rectangle {
             ZIcon {
                 Layout.alignment: Qt.AlignTop
                 Layout.topMargin: 2
-                name: root.showWhatsNew || root.restart ? "check" : (root.failed ? "info" : "download")
+                name: notice.glyph
                 size: 16
-                color: root.failed ? Theme.badgeRed : Theme.zaloBlueTonalText
+                color: notice.failed ? Theme.badgeRed : Theme.zaloBlueTonalText
             }
 
             ColumnLayout {
@@ -67,7 +45,7 @@ Rectangle {
                 ZText {
                     objectName: "updateBannerTitle"
                     Layout.fillWidth: true
-                    text: root.titleText()
+                    text: notice.title
                     wrapMode: Text.WordWrap
                     maximumLineCount: 3
                     elide: Text.ElideRight
@@ -77,7 +55,7 @@ Rectangle {
                 ZCaption {
                     visible: text !== ""
                     Layout.fillWidth: true
-                    text: root.subtitleText()
+                    text: notice.subtitle
                     wrapMode: Text.WordWrap
                 }
             }
@@ -88,28 +66,18 @@ Rectangle {
                 visible: !root.busy && !root.restart
                 iconName: "close"
                 iconSize: 12
-                tooltip: root.showWhatsNew ? I18n.t("Đóng", "Close") : I18n.t("Để sau", "Later")
-                onClicked: root.showWhatsNew ? ZaloClient.updates.dismissWhatsNew() : ZaloClient.updates.dismissUpdateBanner()
+                tooltip: notice.whatsNew ? I18n.t("Đóng", "Close") : I18n.t("Để sau", "Later")
+                onClicked: notice.dismiss()
             }
         }
 
-        Rectangle {
-            id: progressTrack
+        ZProgressBar {
             visible: root.busy
             Layout.fillWidth: true
             Layout.rightMargin: 6
             Layout.preferredHeight: 4
-            radius: 2
-            color: ThemeManager.hoverColor
-
-            Rectangle {
-                anchors.left: progressTrack.left
-                anchors.top: progressTrack.top
-                anchors.bottom: progressTrack.bottom
-                width: progressTrack.width * Math.max(0.0, Math.min(1.0, ZaloClient.updates.updateProgress))
-                radius: 2
-                color: Theme.zaloBlue
-            }
+            trackColor: ThemeManager.hoverColor
+            value: ZaloClient.updates.updateProgress
         }
 
         Flow {
@@ -120,28 +88,22 @@ Rectangle {
 
             ZButton {
                 objectName: "updateBannerPrimary"
-                visible: !root.showWhatsNew
+                visible: !notice.whatsNew
                 implicitHeight: 28
                 variant: "primary"
                 iconName: root.restart ? "refresh" : "download"
-                text: root.restart ? I18n.t("Khởi động lại", "Restart")
-                      : root.failed && ZaloClient.updates.canInAppUpdate ? I18n.t("Thử lại", "Try again")
-                      : ZaloClient.updates.canInAppUpdate ? I18n.t("Cập nhật", "Update") : I18n.t("Tải về", "Download")
-                onClicked: {
-                    if (root.restart) ZaloClient.restartApp();
-                    else if (ZaloClient.updates.canInAppUpdate) ZaloClient.updates.installAvailableUpdate();
-                    else ZaloClient.links.openExternalUrl(ZaloClient.updates.updateUrl);
-                }
+                text: notice.primaryText
+                onClicked: notice.runPrimary()
             }
 
             ZButton {
                 objectName: "updateBannerNotes"
-                visible: root.showWhatsNew || (!root.restart && ZaloClient.updates.updateAvailable)
+                visible: notice.whatsNew || (!root.restart && ZaloClient.updates.updateAvailable)
                 implicitHeight: 28
-                variant: root.showWhatsNew ? "tonal" : "secondary"
-                text: root.showWhatsNew ? I18n.t("Có gì mới", "What's new") : I18n.t("Xem thay đổi", "What changed")
+                variant: notice.whatsNew ? "tonal" : "secondary"
+                text: notice.whatsNew ? I18n.t("Có gì mới", "What's new") : I18n.t("Xem thay đổi", "What changed")
                 onClicked: {
-                    if (root.showWhatsNew) ZaloClient.links.openExternalUrl(ZaloClient.updates.whatsNewUrl);
+                    if (notice.whatsNew) ZaloClient.links.openExternalUrl(ZaloClient.updates.whatsNewUrl);
                     else if (ZaloClient.updates.updateNotes !== "") notesLazy.open();
                     else ZaloClient.links.openExternalUrl(ZaloClient.updates.updateUrl);
                 }
@@ -193,11 +155,10 @@ Rectangle {
                 ZButton {
                     variant: "primary"
                     visible: ZaloClient.updates.updateAvailable && !ZaloClient.updates.updatingApp && !ZaloClient.updates.updateInstalledRestartRequired
-                    text: ZaloClient.updates.canInAppUpdate ? I18n.t("Cập nhật", "Update") : I18n.t("Tải về", "Download")
+                    text: notice.updateText
                     onClicked: {
                         notesPopup.close();
-                        if (ZaloClient.updates.canInAppUpdate) ZaloClient.updates.installAvailableUpdate();
-                        else ZaloClient.links.openExternalUrl(ZaloClient.updates.updateUrl);
+                        notice.runPrimary();
                     }
                 }
             }

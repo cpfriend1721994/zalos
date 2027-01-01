@@ -143,24 +143,30 @@ void ZaloSession::reset() {
     m_wsAuthRefusals = 0;
 }
 
-QNetworkReply* ZaloSession::startPcLoginInfo(int clientVersion, bool manualCookieSave, QByteArray* requestKey) {
-    constexpr int pcApiType = 24;
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    const QJsonObject data{{"computer_name", "Web"}, {"imei", m_imei}, {"language", m_language}, {"ts", now}};
-    const ZaloCrypto::ParamsEncryptor encryptor(pcApiType, m_imei, now);
+ZaloSession::LoginInfoRequest ZaloSession::loginInfoRequest(const QString& imei, const QString& language, int apiType,
+                                                            int clientVersion, qint64 now) {
+    const QJsonObject data{{"computer_name", "Web"}, {"imei", imei}, {"language", language}, {"ts", now}};
+    const ZaloCrypto::ParamsEncryptor encryptor(apiType, imei, now);
     const QMap<QString, QString> params{
         {"zcid", encryptor.zcid()},
         {"zcid_ext", encryptor.zcidExt()},
         {"enc_ver", encryptor.encVersion()},
         {"params", encryptor.encrypt(compactJson(data).toUtf8())},
-        {"type", QString::number(pcApiType)},
+        {"type", QString::number(apiType)},
         {"client_version", QString::number(clientVersion)},
     };
     QList<QPair<QString, QString>> query;
     for (auto it = params.cbegin(); it != params.cend(); ++it) query.append(qMakePair(it.key(), it.value()));
     query.append({QStringLiteral("signkey"), ZaloCrypto::signKey("getlogininfo", params)});
     query.append({QStringLiteral("nretry"), QStringLiteral("0")});
-    QNetworkRequest request(makeUrl("https://wpa.chat.zalo.me/api/login/getLoginInfo", query, false));
+    return {query, encryptor.encryptKey().toUtf8()};
+}
+
+QNetworkReply* ZaloSession::startPcLoginInfo(int clientVersion, bool manualCookieSave, QByteArray* requestKey) {
+    constexpr int pcApiType = 24;
+    const LoginInfoRequest info = loginInfoRequest(m_imei, m_language, pcApiType, clientVersion, QDateTime::currentMSecsSinceEpoch());
+    *requestKey = info.key;
+    QNetworkRequest request(makeUrl("https://wpa.chat.zalo.me/api/login/getLoginInfo", info.query, false));
     applyHeaders(request, false);
     if (manualCookieSave) request.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
@@ -169,7 +175,6 @@ QNetworkReply* ZaloSession::startPcLoginInfo(int clientVersion, bool manualCooki
 
     auto* reply = m_nam->get(request);
     QTimer::singleShot(Timeouts::kRequestMs, reply, [reply] { if (reply->isRunning()) reply->abort(); });
-    *requestKey = encryptor.encryptKey().toUtf8();
     return reply;
 }
 
@@ -381,30 +386,11 @@ void ZaloSession::useStoredApiBuild() {
 }
 
 void ZaloSession::requestLoginInfo(quint64 gen) {
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    const QJsonObject data{{"computer_name", "Web"}, {"imei", m_imei}, {"language", m_language}, {"ts", now}};
-    const ZaloCrypto::ParamsEncryptor encryptor(m_apiType, m_imei, now);
-
-    QMap<QString, QString> params{
-        {"zcid", encryptor.zcid()},
-        {"zcid_ext", encryptor.zcidExt()},
-        {"enc_ver", encryptor.encVersion()},
-        {"params", encryptor.encrypt(compactJson(data).toUtf8())},
-        {"type", QString::number(m_apiType)},
-        {"client_version", QString::number(m_apiVersion)},
-    };
-    const QString sign = ZaloCrypto::signKey("getlogininfo", params);
-
-    QList<QPair<QString, QString>> query;
-    for (auto it = params.cbegin(); it != params.cend(); ++it) query.append(qMakePair(it.key(), it.value()));
-    query.append(qMakePair(QStringLiteral("signkey"), sign));
-    query.append(qMakePair(QStringLiteral("nretry"), QStringLiteral("0")));
-
-    QNetworkRequest req(makeUrl("https://wpa.chat.zalo.me/api/login/getLoginInfo", query));
+    const LoginInfoRequest info = loginInfoRequest(m_imei, m_language, m_apiType, m_apiVersion, QDateTime::currentMSecsSinceEpoch());
+    QNetworkRequest req(makeUrl("https://wpa.chat.zalo.me/api/login/getLoginInfo", info.query));
     applyHeaders(req, false);
     QNetworkReply* reply = m_nam->get(req);
-    const QByteArray encryptKey = encryptor.encryptKey().toUtf8();
-    connect(reply, &QNetworkReply::finished, this, [this, reply, encryptKey, gen]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, encryptKey = info.key, gen]() {
         reply->deleteLater();
         if (gen != m_sessionGen) return;
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
@@ -900,24 +886,14 @@ void ZaloSession::sendPreparedGif(const QString& threadId, bool isGroup, const Q
     }
     const qint64 totalSize = prepared.totalSize;
     const QByteArray gifBytes = prepared.bytes;
-    const QByteArray thumbBytes = prepared.thumb;
 
     const qint64 clientId = sendClientId.isEmpty() ? QDateTime::currentMSecsSinceEpoch() : sendClientId.toLongLong();
     const quint64 gen = m_sessionGen;
     const QString thumbEnc = ZaloCrypto::encodeAES(
         QByteArrayView(m_secretKeyBytes), compactJson(QJsonObject{{"clientId", clientId}, {"imei", m_imei}}).toUtf8());
-    QNetworkRequest thumbReq(makeUrl(base + QStringLiteral("/api/message/upthumb?"),
-                                     {qMakePair(QStringLiteral("params"), thumbEnc)}));
-    applyHeaders(thumbReq, false);
-    thumbReq.setHeader(QNetworkRequest::ContentTypeHeader, QVariant());
-    auto* thumbMulti = new QHttpMultiPart(QHttpMultiPart::FormDataType);
-    QHttpPart thumbPart;
-    thumbPart.setHeader(QNetworkRequest::ContentTypeHeader, "image/png");
-    thumbPart.setHeader(QNetworkRequest::ContentDispositionHeader, QStringLiteral("form-data; name=\"fileContent\"; filename=\"blob\""));
-    thumbPart.setBody(thumbBytes);
-    thumbMulti->append(thumbPart);
-    QNetworkReply* thumbReply = m_nam->post(thumbReq, thumbMulti);
-    thumbMulti->setParent(thumbReply);
+    QNetworkReply* thumbReply = postPart(makeUrl(base + QStringLiteral("/api/message/upthumb?"),
+                                                 {qMakePair(QStringLiteral("params"), thumbEnc)}),
+                                         {QStringLiteral("fileContent"), QStringLiteral("blob"), QStringLiteral("image/png"), prepared.thumb});
 
     const QString checksum = prepared.checksum;
     const int gifW = width > 0 ? width : (prepared.frameSize.width() > 0 ? prepared.frameSize.width() : 320);
@@ -1273,20 +1249,24 @@ void ZaloSession::readUploadChunk(const std::shared_ptr<UploadJob>& job, int ind
     });
 }
 
-QNetworkReply* ZaloSession::postChunk(const QUrl& url, const QString& fileName, const QByteArray& body) {
+QNetworkReply* ZaloSession::postPart(const QUrl& url, const UploadPart& content) {
     QNetworkRequest req(url);
     applyHeaders(req, false);
     req.setHeader(QNetworkRequest::ContentTypeHeader, QVariant());
     auto* multi = new QHttpMultiPart(QHttpMultiPart::FormDataType);
     QHttpPart part;
-    part.setHeader(QNetworkRequest::ContentTypeHeader, "application/octet-stream");
+    part.setHeader(QNetworkRequest::ContentTypeHeader, content.contentType);
     part.setHeader(QNetworkRequest::ContentDispositionHeader,
-                   QStringLiteral("form-data; name=\"chunkContent\"; filename=\"%1\"").arg(sanitizeUploadFilename(fileName)));
-    part.setBody(body);
+                   QStringLiteral("form-data; name=\"%1\"; filename=\"%2\"").arg(content.name, sanitizeUploadFilename(content.fileName)));
+    part.setBody(content.body);
     multi->append(part);
     QNetworkReply* reply = m_nam->post(req, multi);
     multi->setParent(reply);
     return reply;
+}
+
+QNetworkReply* ZaloSession::postChunk(const QUrl& url, const QString& fileName, const QByteArray& body) {
+    return postPart(url, {QStringLiteral("chunkContent"), fileName, QStringLiteral("application/octet-stream"), body});
 }
 
 void ZaloSession::postUploadChunk(const std::shared_ptr<UploadJob>& job, int index, const QByteArray& chunk) {
@@ -1463,18 +1443,9 @@ void ZaloSession::uploadGroupAvatar(const QString& groupId, const QString& image
 void ZaloSession::postMultipartFile(const QString& url, const QJsonObject& params, const QByteArray& content,
                                    Callback cb) {
     const QString encrypted = ZaloCrypto::encodeAES(QByteArrayView(m_secretKeyBytes), compactJson(params).toUtf8());
-    QNetworkRequest req(makeUrl(url, {qMakePair(QStringLiteral("params"), encrypted)}));
-    applyHeaders(req, false);
-    req.setHeader(QNetworkRequest::ContentTypeHeader, QVariant());
-    auto* multi = new QHttpMultiPart(QHttpMultiPart::FormDataType);
-    QHttpPart part;
-    part.setHeader(QNetworkRequest::ContentTypeHeader, "image/jpeg");
-    part.setHeader(QNetworkRequest::ContentDispositionHeader, QStringLiteral("form-data; name=\"fileContent\"; filename=\"blob\""));
-    part.setBody(content);
-    multi->append(part);
     const quint64 gen = m_sessionGen;
-    QNetworkReply* reply = m_nam->post(req, multi);
-    multi->setParent(reply);
+    QNetworkReply* reply = postPart(makeUrl(url, {qMakePair(QStringLiteral("params"), encrypted)}),
+                                    {QStringLiteral("fileContent"), QStringLiteral("blob"), QStringLiteral("image/jpeg"), content});
     connect(reply, &QNetworkReply::finished, this, [this, reply, gen, cb]() {
         if (gen != m_sessionGen) {
             reply->deleteLater();

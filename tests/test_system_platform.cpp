@@ -63,6 +63,7 @@
 #include "platform/ui_state.h"
 #include "views/app_shell.h"
 #include "views/settings_views.h"
+#include "views/update_notice.h"
 #include "platform/idle_trim.h"
 #include "platform/leftover_mounts.h"
 #include "platform/input_activity.h"
@@ -2368,6 +2369,10 @@ private slots:
         ZaloClient client;
         client.setLoggedInForTesting(true);
         client.updates()->useNetworkForTesting(&network, Zalos::Core::Platform::PackageKind::AppImage);
+        client.setAppLanguage(QStringLiteral("en"));
+        Zalos::Core::Views::UpdateNotice notice;
+        QCOMPARE(notice.shown(), !client.updates()->whatsNewVersion().isEmpty());
+        QVERIFY(!notice.failed());
         QQmlApplicationEngine engine;
         prepareEngine(engine);
         loadMainWindow(engine);
@@ -2376,6 +2381,14 @@ private slots:
         client.updates()->checkForUpdates();
         QTRY_VERIFY_WITH_TIMEOUT(client.updates()->updateBannerVisible(), 3000);
         QVERIFY(!client.updates()->updateNotes().isEmpty());
+        QVERIFY(notice.shown() && !notice.whatsNew() && !notice.failed());
+        QCOMPARE(notice.title(), QStringLiteral("Zalos v99.0.0 is available"));
+        QCOMPARE(notice.glyph(), QStringLiteral("download"));
+        QCOMPARE(notice.primaryText(), notice.updateText());
+        QSignalSpy noticeChanged(&notice, &Zalos::Core::Views::UpdateNotice::changed);
+        client.setAppLanguage(QStringLiteral("vi"));
+        QVERIFY(noticeChanged.count() >= 1);
+        QCOMPARE(notice.title(), QStringLiteral("Đã có Zalos v99.0.0"));
         QTRY_VERIFY(window->findChild<QQuickItem*>(QStringLiteral("updateBannerNotes")) != nullptr);
         QVERIFY(QMetaObject::invokeMethod(window->findChild<QQuickItem*>(QStringLiteral("updateBannerNotes")), "clicked"));
         QTRY_VERIFY(window->findChild<QObject*>(QStringLiteral("updateNotesPopup")) != nullptr);
@@ -3783,10 +3796,13 @@ private slots:
         QCOMPARE(svc.captureMode(), QStringLiteral("window"));
         QVERIFY(svc.imageWidth() > 0 && svc.imageHeight() > 0);
         QCOMPARE(svc.imageWidth() * 2, svc.imageHeight() * 3);
-        const QString firstPath = svc.previewPath();
-        QVERIFY(QFile::exists(firstPath));
+        const auto shownPreview = []() {
+            return Zalos::Core::Platform::ScreenshotPreviewProvider().requestImage(QString(), nullptr, QSize());
+        };
+        QVERIFY(!svc.previewUrl().isEmpty());
 
-        const QImage beforeMosaic(svc.previewPath());
+        const QImage beforeMosaic = shownPreview();
+        QCOMPARE(beforeMosaic.size(), QSize(svc.imageWidth(), svc.imageHeight()));
         svc.addMosaicRect(0.1, 0.1, 0.3, 0.3);
         QCOMPARE(svc.mosaicCount(), 1);
         QVERIFY(svc.canUndo());
@@ -3804,9 +3820,9 @@ private slots:
         QVERIFY(svc.imageWidth() > preStyledW);
         QVERIFY(svc.imageHeight() > preStyledH);
 
-        const QImage beforeStyledMosaic(svc.previewPath());
+        const QImage beforeStyledMosaic = shownPreview();
         svc.addMosaicRect(0.25, 0.25, 0.4, 0.4);
-        const QImage afterStyledMosaic(svc.previewPath());
+        const QImage afterStyledMosaic = shownPreview();
         QCOMPARE(afterStyledMosaic.size(), beforeStyledMosaic.size());
 
         QTemporaryDir saveDir;
@@ -3832,7 +3848,7 @@ private slots:
 
         svc.closePreview();
         QVERIFY(!svc.previewOpen());
-        QVERIFY(!QFile::exists(firstPath));
+        QVERIFY(shownPreview().isNull());
 
         svc.captureChatArea(0);
         QTRY_VERIFY_WITH_TIMEOUT(svc.previewOpen(), 3000);
@@ -4401,6 +4417,13 @@ private slots:
         QCOMPARE(utils.nextHourLabel(8, at(10, 30), true), QStringLiteral("8:00 AM tomorrow"));
         QCOMPARE(utils.nextHourLabel(18, at(10, 30), true), QStringLiteral("6:00 PM today"));
         QVERIFY(utils.nextHourLabel(24, at(10, 30), true).isEmpty());
+        QCOMPARE(utils.schedulePresets(at(10, 30), false),
+                 QStringList({QStringLiteral("Sau 15 phút"), QStringLiteral("Sau 1 giờ"), QStringLiteral("18:00 hôm nay"), QStringLiteral("08:00 ngày mai")}));
+        QCOMPARE(utils.schedulePresets(at(10, 30), true).first(), QStringLiteral("In 15 minutes"));
+        const double quarter = utils.schedulePresetMs(0) - utils.nowMs();
+        QVERIFY(quarter > 890000 && quarter <= 900000);
+        QCOMPARE(utils.schedulePresetMs(2), utils.nextHourMs(18));
+        QCOMPARE(utils.schedulePresetMs(4), -1.0);
         QCOMPARE(utils.nextHourMs(-1), -1.0);
         QCOMPARE(utils.nextHourMs(24), -1.0);
         for (const int hour : {0, 8, 18, 23}) {

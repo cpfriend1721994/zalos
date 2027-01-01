@@ -51,10 +51,6 @@ inline double number(const QJsonValue& v) {
     }
 }
 
-inline bool finite(double d) { return std::isfinite(d); }
-
-inline double trunc(double d) { return std::trunc(d); }
-
 inline int32_t toInt32(double d) {
     if (!std::isfinite(d)) return 0;
     const double t = std::trunc(d);

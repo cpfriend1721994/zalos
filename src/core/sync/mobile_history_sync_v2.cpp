@@ -623,7 +623,6 @@ void MobileHistorySync::handleV2Control(const QString& act, const QJsonObject& d
 
         V2MessageParseResult::ErrorKind error() const { return m_error; }
         V2::CryptoStatus cryptoStatus() const { return m_cryptoStatus; }
-        int partitionsSeen() const { return m_partitionsSeen; }
         int chunkFirstPartition() const { return m_chunkFirstPartition; }
         bool reject(V2MessageParseResult::ErrorKind kind) {
             m_error = kind;

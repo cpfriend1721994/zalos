@@ -23,11 +23,6 @@ ColumnLayout {
     readonly property bool hideResults: root.poll.hideResults
     readonly property bool canViewVoters: root.poll.canViewVoters
     readonly property bool anonymous: root.poll.isAnonymous
-    readonly property string settingsVi: root.loaded ? root.poll.settingsCardVi : ""
-    readonly property string settingsEn: root.loaded ? root.poll.settingsCardEn : ""
-    readonly property int voterCount: root.loaded ? root.poll.voterCount : 0
-    readonly property string lockReason: root.loaded ? root.poll.lockReason : ""
-    readonly property string action: root.loaded && root.poll.action !== "" ? root.poll.action : "vote"
     readonly property int optionCount: root.poll.options.length
     readonly property string pollTextVi: root.extra.pollTextVi
     readonly property string pollTextEn: root.extra.pollTextEn
@@ -39,13 +34,16 @@ ColumnLayout {
     readonly property string shortQuestion: root.question.length > 50 ? TextUtils.substring(root.question, 0, 50) + "…" : root.question
     readonly property real cardWidth: Math.min(Theme.dp(360), root.availableWidth - Theme.dp48)
     readonly property bool canPick: root.loaded && root.poll.canVote
-    readonly property bool joined: root.poll.joined
     readonly property list<string> noOptions: []
     readonly property list<var> noVoted: []
     readonly property bool hasChange: draft.hasChange
 
     PollVoteDraft {
         id: draft
+        poll: root.poll
+    }
+    PollTexts {
+        id: texts
         poll: root.poll
     }
 
@@ -56,11 +54,6 @@ ColumnLayout {
     }
     function refresh(): void {
         if (root.showCard && root.pollId > 0 && !root.loaded) ZaloClient.polls.refresh(root.pollId, false);
-    }
-    function actionLabel(): string {
-        if (root.action === "change") return I18n.t("Đổi lựa chọn", "Change vote");
-        if (root.action === "view") return I18n.t("Xem lựa chọn", "View options");
-        return I18n.t("Bình chọn", "Vote");
     }
     function submitPicked(): void {
         if (!root.canPick) {
@@ -156,17 +149,15 @@ ColumnLayout {
             }
 
             ZHint {
-                readonly property string value: I18n.t(root.settingsVi, root.settingsEn)
-                visible: value !== ""
+                visible: texts.cardSettings !== ""
                 Layout.fillWidth: true
-                text: value
+                text: texts.cardSettings
                 wrapMode: Text.Wrap
             }
 
             ZLinkText {
-                visible: root.loaded && root.voterCount > 0
-                text: I18n.t(root.voterCount + " người bình chọn", root.voterCount + " voters")
-                      + (root.canViewVoters ? "  ›" : "")
+                visible: texts.voters !== ""
+                text: texts.voters
                 interactive: root.canViewVoters
                 color: root.canViewVoters ? Theme.zaloBlue : ThemeManager.secondaryTextColor
                 onClicked: root.openDialog(true)
@@ -215,9 +206,8 @@ ColumnLayout {
             }
 
             ZHint {
-                visible: root.lockReason === "closed" || root.lockReason === "expired"
-                text: root.lockReason === "closed" ? I18n.t("Bình chọn đã khóa", "Poll closed")
-                                                         : I18n.t("Bình chọn đã hết hạn", "Poll ended")
+                visible: texts.lockText !== ""
+                text: texts.lockText
                 font.weight: Font.DemiBold
             }
 
@@ -225,7 +215,7 @@ ColumnLayout {
                 visible: root.loaded
                 Layout.fillWidth: true
                 variant: root.hasChange ? "primary" : "tonal"
-                text: root.actionLabel()
+                text: texts.actionText
                 enabled: !root.canPick || root.hasChange
                 onClicked: root.submitPicked()
             }

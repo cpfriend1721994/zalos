@@ -101,6 +101,30 @@ private slots:
         QVERIFY(theme.railBackgroundColor().isValid());
     }
 
+    void testThemeModeChangeNotifiesOnce() {
+        const SavedAppearance savedAppearance;
+        ThemeManager theme;
+        theme.setThemeMode(ThemeManager::ZaloLight);
+        QSignalSpy colors(&theme, &ThemeManager::themeColorsChanged);
+        QSignalSpy dark(&theme, &ThemeManager::darkModeChanged);
+        const auto paletteFollows = connect(&theme, &ThemeManager::darkModeChanged, &theme, [&theme]() {
+            QCOMPARE(QGuiApplication::palette().color(QPalette::Window), theme.backgroundColor());
+        });
+        QVERIFY(paletteFollows);
+
+        theme.setThemeMode(ThemeManager::ZaloDark);
+        QCOMPARE(colors.count(), 1);
+        QCOMPARE(dark.count(), 1);
+        theme.setThemeMode(ThemeManager::ZaloDark);
+        QCOMPARE(colors.count(), 2);
+        QCOMPARE(dark.count(), 1);
+        theme.setDarkMode(true);
+        QCOMPARE(colors.count(), 2);
+        theme.setThemeMode(ThemeManager::ZaloLight);
+        QCOMPARE(colors.count(), 3);
+        QCOMPARE(dark.count(), 2);
+    }
+
     void testThemeVariantsPersistAndStayOutOfSystemTheme() {
         QSettings settings;
         const QVariant savedMode = settings.value("appearance/themeMode");
@@ -339,6 +363,16 @@ private slots:
         theme.setThemeMode(ThemeManager::SystemTheme);
         QCOMPARE(theme.surfaceColor(), QColor(250, 240, 230));
         QCOMPARE(theme.textColor(), QColor(20, 20, 20));
+
+        theme.setThemeMode(ThemeManager::ZaloDark);
+        QSignalSpy colors(&theme, &ThemeManager::themeColorsChanged);
+        QSignalSpy dark(&theme, &ThemeManager::darkModeChanged);
+        theme.setThemeMode(ThemeManager::SystemTheme);
+        QCOMPARE(colors.count(), 1);
+        QCOMPARE(dark.count(), 1);
+        QCOMPARE(theme.isDarkMode(), false);
+        QCOMPARE(QGuiApplication::palette().color(QPalette::Window), theme.backgroundColor());
+
         QVERIFY(writeColors("240,230,250", "0,60,30"));
         QTRY_COMPARE_WITH_TIMEOUT(theme.surfaceColor(), QColor(240, 230, 250), 5000);
         QCOMPARE(theme.textColor(), QColor(0, 60, 30));

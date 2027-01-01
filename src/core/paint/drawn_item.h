@@ -40,6 +40,7 @@ protected:
     virtual void frame() { update(); }
 
     void refresh();
+    void refreshPaint();
     void followLanguage();
     void run(Tween& tween, qreal target, int duration);
     virtual void markThemeDirty() {}
@@ -50,6 +51,23 @@ protected:
         if (field == value) return false;
         field = value;
         refresh();
+        emit (static_cast<Owner*>(this)->*changed)();
+        return true;
+    }
+
+    template <typename Owner, typename T, typename V>
+    bool assignPaint(T& field, const V& value, void (Owner::*changed)()) {
+        if (field == value) return false;
+        field = value;
+        refreshPaint();
+        emit (static_cast<Owner*>(this)->*changed)();
+        return true;
+    }
+
+    template <typename Owner, typename T, typename V>
+    bool assignQuiet(T& field, const V& value, void (Owner::*changed)()) {
+        if (field == value) return false;
+        field = value;
         emit (static_cast<Owner*>(this)->*changed)();
         return true;
     }

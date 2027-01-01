@@ -41,7 +41,7 @@ struct CacheKind {
 constexpr CacheKind kCacheKinds[] = {
     {"qmlcache", "Dữ liệu giao diện", "Interface data", 0xffee7fac, 0xffe24d8b},
     {"avatars", "Ảnh đại diện", "Avatars", 0xff257de0, 0xff338ced},
-    {"videos", "Video tạm", "Temporary videos", 0xfff47230, 0xffe76624},
+    {"videos", "Video và GIF tạm", "Temporary videos and GIFs", 0xfff47230, 0xffe76624},
     {"voice", "Bản ghi âm tạm", "Temporary voice recordings", 0xff00b894, 0xff00a888},
     {"sounds", "Âm thanh thông báo", "Notification sounds", 0xfff2a600, 0xffd28e05},
 };
@@ -71,10 +71,14 @@ DirStats stats(const QString& dir) {
 QVariantList collectUsage() {
     QVariantList out;
     for (const QString& key : kKeys) {
-        const QString dir = StorageManager::directory(key);
-        const DirStats s = stats(dir);
-        out.append(QVariantMap{{"key", key}, {"bytes", s.bytes}, {"files", s.files},
-                               {"clearable", key != "downloads"}, {"path", dir}});
+        DirStats total;
+        for (const QString& dir : StorageManager::directories(key)) {
+            const DirStats s = stats(dir);
+            total.bytes += s.bytes;
+            total.files += s.files;
+        }
+        out.append(QVariantMap{{"key", key}, {"bytes", total.bytes}, {"files", total.files},
+                               {"clearable", key != "downloads"}, {"path", StorageManager::directory(key)}});
     }
     return out;
 }
@@ -144,6 +148,7 @@ QString StorageManager::directory(const QString& key) {
     const QString cache = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
     if (key == "avatars") return cache + "/avatars";
     if (key == "videos") return cache + "/videos";
+    if (key == "gifs") return cache + "/gifs";
     if (key == "voice") return cache + "/voice";
     if (key == "sounds") return cache + "/sounds";
     if (key == "qmlcache") return cache + "/qmlcache";
@@ -153,6 +158,12 @@ QString StorageManager::directory(const QString& key) {
         return QDir(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)).filePath("Zalos");
     }
     return {};
+}
+
+QStringList StorageManager::directories(const QString& key) {
+    QStringList dirs{directory(key)};
+    if (key == QLatin1String("videos")) dirs.append(directory(QStringLiteral("gifs")));
+    return dirs;
 }
 
 QVariantList StorageManager::usage() const {
@@ -205,10 +216,12 @@ void StorageManager::clearDirectories(const QStringList& keys) {
     QThreadPool::globalInstance()->start([self, keys]() {
         for (const QString& key : keys) {
             if (key == QLatin1String("downloads")) continue;
-            const QDir dir(directory(key));
-            for (const QFileInfo& fi : dir.entryInfoList(QDir::Files | QDir::Dirs | QDir::Hidden | QDir::NoDotAndDotDot)) {
-                if (fi.isDir()) QDir(fi.absoluteFilePath()).removeRecursively();
-                else QFile::remove(fi.absoluteFilePath());
+            for (const QString& path : directories(key)) {
+                const QDir dir(path);
+                for (const QFileInfo& fi : dir.entryInfoList(QDir::Files | QDir::Dirs | QDir::Hidden | QDir::NoDotAndDotDot)) {
+                    if (fi.isDir()) QDir(fi.absoluteFilePath()).removeRecursively();
+                    else QFile::remove(fi.absoluteFilePath());
+                }
             }
         }
         QObject* app = QCoreApplication::instance();
@@ -259,23 +272,16 @@ qint64 StorageManager::pruneDirectory(const QString& dir, qint64 limitBytes, qin
     return freed;
 }
 
-qint64 StorageManager::prune() {
-    cleanTemporaryFiles();
-    qint64 freed = pruneDirectory(directory("avatars"), qint64(m_avatarLimitMb) * kMb, qint64(m_maxAgeDays) * kDayMs);
-    freed += pruneDirectory(directory("videos"), qint64(m_avatarLimitMb) * kMb, qint64(m_maxAgeDays) * kDayMs);
-    freed += pruneDirectory(directory("voice"), -1, kDayMs);
-    if (freed > 0) emit usageChanged();
-    return freed;
-}
-
 void StorageManager::pruneAsync() {
     const int limitMb = m_avatarLimitMb;
     const int maxAgeDays = m_maxAgeDays;
     QPointer<StorageManager> self(this);
     QThreadPool::globalInstance()->start([self, limitMb, maxAgeDays]() {
         cleanTemporaryFiles();
-        qint64 freed = pruneDirectory(directory("avatars"), qint64(limitMb) * kMb, qint64(maxAgeDays) * kDayMs);
-        freed += pruneDirectory(directory("videos"), qint64(limitMb) * kMb, qint64(maxAgeDays) * kDayMs);
+        qint64 freed = 0;
+        for (const QString& dir : directories("avatars") + directories("videos")) {
+            freed += pruneDirectory(dir, qint64(limitMb) * kMb, qint64(maxAgeDays) * kDayMs);
+        }
         freed += pruneDirectory(directory("voice"), -1, kDayMs);
         QObject* app = QCoreApplication::instance();
         if (freed > 0 && app && self) {

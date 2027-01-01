@@ -7,17 +7,12 @@ Item {
     id: popups
 
     required property string groupDesc
-    required property string myRole
     signal changePhotoRequested()
     signal saveReminderRequested(string id, string title, string dateText, string timeText, string emoji, int repeatIndex)
 
-    readonly property list<var> reminderRepeatLabels: [I18n.t("Không lặp", "No repeat"), I18n.t("Hàng ngày", "Daily"),
-        I18n.t("Hàng tuần", "Weekly"), I18n.t("Hàng tháng", "Monthly")]
     readonly property ReminderDetailView reminderDetail: ZaloClient.reminderDetail
 
-    property string confirmAction: ""
-    property string confirmTarget: ""
-    property string confirmName: ""
+    property string targetId: ""
     property string menuMemberId: ""
     property string menuMemberName: ""
     property string menuMemberRole: "member"
@@ -28,8 +23,6 @@ Item {
     property int reminderEditRepeat: 0
 
     readonly property string openMemberMenuFor: memberMenuLazy.opened ? popups.menuMemberId : ""
-
-    MemberRoster { id: leaveOwnerRoster }
 
     Component.onCompleted: popups.syncReminderDetail()
 
@@ -54,27 +47,18 @@ Item {
     function openInfoEditorDialog(): void {
         popups.infoEditPopup().open();
     }
-    function askConfirm(action: string, target: string, name: string): void {
-        popups.confirmAction = action;
-        popups.confirmTarget = target;
-        popups.confirmName = name;
-        if (action === "leave") {
-            leaveOwnerRoster.setAll(ZaloClient.groupMembers(ZaloClient.currentConversationId));
-        }
-        confirmLazy.open();
-    }
-    function openBlockUser(): void {
-        Confirm.blockUser(ZaloClient.currentConversationId);
-    }
-    function openDeleteHistory(): void {
-        Confirm.deleteConversation(ZaloClient.currentConversationId);
+    function openLeaveGroup(): void {
+        popups.targetId = ZaloClient.currentConversationId;
+        leaveGroupLazy.open();
     }
     function openReportMenu(anchor: Item): void {
+        popups.targetId = ZaloClient.currentConversationId;
         const menu = popups.reportMenuPopup();
         PopupPlacement.placeMenuAtItem(menu, anchor, popups, anchor.width / 2, anchor.height);
         menu.open();
     }
     function openMemberMenu(anchor: Item, id: string, name: string, role: string): void {
+        popups.targetId = ZaloClient.currentConversationId;
         popups.menuMemberId = id;
         popups.menuMemberName = name;
         popups.menuMemberRole = role;
@@ -111,15 +95,9 @@ Item {
     }
 
     LazyPopup {
-        id: confirmLazy
+        id: leaveGroupLazy
         destroyOnClose: true
-        ConversationLeaveConfirmDialog {
-            confirmAction: popups.confirmAction
-            confirmTarget: popups.confirmTarget
-            confirmName: popups.confirmName
-            myRole: popups.myRole
-            leaveOwnerRoster: leaveOwnerRoster
-        }
+        ConversationLeaveConfirmDialog { groupId: popups.targetId }
     }
 
     LazyPopup {
@@ -134,6 +112,7 @@ Item {
                     owner: reportMenu
                     actions: ChatMenuModel {
                         menu: ChatMenuModel.ReportReasons
+                        targetId: popups.targetId
                         onOtherReasonRequested: reportOtherLazy.open()
                     }
                 }
@@ -151,7 +130,7 @@ Item {
             okText: I18n.t("Báo xấu", "Report")
             okEnabled: TextUtils.trimmed(reportOtherInput.text) !== ""
             onAboutToShow: reportOtherInput.text = ""
-            onAccepted: ZaloClient.reportAbuse(ZaloClient.currentConversationId, false, 0, TextUtils.trimmed(reportOtherInput.text))
+            onAccepted: ZaloClient.reportAbuse(popups.targetId, false, 0, TextUtils.trimmed(reportOtherInput.text))
             ZTextField {
                 id: reportOtherInput
                 Layout.fillWidth: true
@@ -173,12 +152,10 @@ Item {
                     owner: memberMenu
                     actions: ChatMenuModel {
                         menu: ChatMenuModel.Member
+                        targetId: popups.targetId
                         memberId: popups.menuMemberId
+                        memberName: popups.menuMemberName
                         memberRole: popups.menuMemberRole
-                        myRole: popups.myRole
-                        onConfirmRequested: function(action: string): void {
-                            popups.askConfirm(action, popups.menuMemberId, popups.menuMemberName);
-                        }
                     }
                 }
             }
@@ -194,7 +171,6 @@ Item {
             editEmoji: popups.reminderEditEmoji
             editMs: popups.reminderEditMs
             editRepeat: popups.reminderEditRepeat
-            repeatLabels: popups.reminderRepeatLabels
             onSaveRequested: function(id: string, title: string, dateText: string, timeText: string, emoji: string, repeatIndex: int): void {
                 popups.saveReminderRequested(id, title, dateText, timeText, emoji, repeatIndex);
             }

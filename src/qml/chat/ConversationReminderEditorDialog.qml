@@ -12,7 +12,6 @@ ZConfirmDialog {
     required property string editEmoji
     required property real editMs
     required property int editRepeat
-    required property list<var> repeatLabels
     signal saveRequested(string id, string title, string dateText, string timeText, string emoji, int repeatIndex)
 
     maxWidth: 320
@@ -62,7 +61,7 @@ ZConfirmDialog {
             ZComboBox {
                 id: remRepeat
                 Layout.fillWidth: true
-                model: reminderDialog.repeatLabels
+                model: ZaloClient.reminderDetail.repeatNames
             }
         }
     }

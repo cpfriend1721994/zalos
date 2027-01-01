@@ -560,6 +560,7 @@ private:
     bool hasUnreadReaction(const MessageItem& item) const;
     int jumboPxOf(const MessageItem& item) const;
     std::pair<QString, QString> senderOf(const MessageItem& item) const;
+    void forgetCaches(const QString& msgId);
     QStringList seenAvatarsOf(const MessageItem& item) const;
     QVariantList mediaRunAt(int row) const;
 

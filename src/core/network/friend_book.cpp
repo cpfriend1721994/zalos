@@ -1,13 +1,12 @@
 #include "friend_book.h"
 
+#include "base/background_job.h"
 #include "zalo_session.h"
 #include "core/base/memory_tuning.h"
 
-#include <QCoreApplication>
 #include <QDateTime>
 #include <QJsonObject>
 #include <QRegularExpression>
-#include <QThreadPool>
 #include <QTimeZone>
 
 #include <algorithm>
@@ -130,13 +129,13 @@ void FriendBook::refreshActivity() {
     const QString path = store->databasePath();
     if (path.isEmpty()) return;
     m_activityRunning = true;
-    const auto finish = whileCurrent([this](const Activity& activity) { applyActivity(activity); });
-    QThreadPool::globalInstance()->start([path, finish]() {
-        const Zalos::Core::ThreadHeapRelease heapRelease;
-        const Activity activity = Offline::ZaloOfflineStore::chatActivityAt(path);
-        if (QObject* app = QCoreApplication::instance())
-            QMetaObject::invokeMethod(app, [finish, activity]() { finish(activity); }, Qt::QueuedConnection);
-    });
+    runInBackground<Activity>(
+        this,
+        [path]() {
+            const Zalos::Core::ThreadHeapRelease heapRelease;
+            return Offline::ZaloOfflineStore::chatActivityAt(path);
+        },
+        whileCurrent([this](const Activity& activity) { applyActivity(activity); }));
 }
 
 void FriendBook::applyActivity(Activity activity) {

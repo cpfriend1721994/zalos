@@ -38,6 +38,48 @@ QString convIdAt(const ConversationModel& model, int row)
     return model.data(model.index(row), ConversationModel::IdRole).toString();
 }
 
+struct EmojiCell {
+    QString glyph;
+    QString code;
+    QString insert;
+    QString icon;
+};
+
+QStringList emojiSections(EmojiCatalog& catalog)
+{
+    EmojiRowModel rows;
+    rows.setCatalog(&catalog);
+    QStringList names;
+    for (int row = 0; row < rows.rowCount(); ++row) {
+        const QModelIndex idx = rows.index(row);
+        if (rows.data(idx, EmojiRowModel::IsHeaderRole).toBool()) names << rows.data(idx, EmojiRowModel::NameEnRole).toString();
+    }
+    return names;
+}
+
+QVector<EmojiCell> emojiCells(EmojiCatalog& catalog, const QString& section)
+{
+    EmojiRowModel rows;
+    rows.setCatalog(&catalog);
+    QVector<EmojiCell> cells;
+    bool inside = false;
+    for (int row = 0; row < rows.rowCount(); ++row) {
+        const QModelIndex idx = rows.index(row);
+        if (rows.data(idx, EmojiRowModel::IsHeaderRole).toBool()) {
+            inside = rows.data(idx, EmojiRowModel::NameEnRole).toString() == section;
+            continue;
+        }
+        if (!inside) continue;
+        const QStringList glyphs = rows.glyphsAt(row);
+        const QStringList codes = rows.codesAt(row);
+        const QStringList inserts = rows.insertsAt(row);
+        const QStringList icons = rows.iconsAt(row);
+        for (int col = 0; col < glyphs.size(); ++col)
+            cells.append({glyphs.at(col), codes.at(col), inserts.at(col), icons.at(col)});
+    }
+    return cells;
+}
+
 qint64 runBaseMs()
 {
     return QDateTime(QDate(2026, 11, 2), QTime(9, 0)).toMSecsSinceEpoch();
@@ -319,11 +361,16 @@ private slots:
         QVERIFY(shared.hasLinkPreviews());
         QCOMPARE(previews.count(), 1);
         shared.setCategoryItems("media", {QVariantMap{{"msgId", "m1"}, {"thumb", "https://example.org/m.jpg"}, {"isVideo", false}}});
-        QVERIFY(shared.hasLinkPreviews());
-        QCOMPARE(previews.count(), 1);
-        shared.setCategoryItems("links", {});
         QVERIFY(!shared.hasLinkPreviews());
         QCOMPARE(previews.count(), 2);
+        QCOMPARE(shared.count(), 1);
+        shared.setCategoryItems("links", {QVariantMap{{"msgId", "l2"}, {"url", "https://example.org/b"}, {"thumb", "https://example.org/b.jpg"}}});
+        QVERIFY(shared.hasLinkPreviews());
+        QCOMPARE(previews.count(), 3);
+        shared.setCategoryItems("links", {});
+        QVERIFY(!shared.hasLinkPreviews());
+        QCOMPARE(previews.count(), 4);
+        QCOMPARE(shared.count(), 0);
 
         shared.setCategoryItems("files", {QVariantMap{{"msgId", "f1"}, {"title", "report.PDF"}, {"url", "https://example.org/f"},
                                                       {"fileSize", 2048}}});
@@ -731,13 +778,10 @@ private slots:
             const auto store = std::make_shared<QStringList>();
             EmojiCatalog catalog(EmojiCatalog::RecentStore{[store]() { return *store; },
                                                             [store](const QStringList& list) { *store = list; }});
-            for (const QVariant& section : catalog.sections()) {
-                if (section.toMap().value(QStringLiteral("id")).toString() != QLatin1String("zalo")) continue;
-                for (const QVariant& item : section.toMap().value(QStringLiteral("items")).toList()) {
-                    const QString code = item.toMap().value(QStringLiteral("insert")).toString();
-                    QVERIFY2(MessageModel::jumboEmojiSizeFor(code) == 44, qPrintable(code));
-                }
-            }
+            const QVector<EmojiCell> zaloCells = emojiCells(catalog, QStringLiteral("Zalo Emoji"));
+            QVERIFY(!zaloCells.isEmpty());
+            for (const EmojiCell& cell : zaloCells)
+                QVERIFY2(MessageModel::jumboEmojiSizeFor(cell.insert) == 44, qPrintable(cell.insert));
         }
         QCOMPARE(MessageModel::jumboEmojiSizeFor(QStringLiteral(":))")), 44);
         QCOMPARE(MessageModel::jumboEmojiSizeFor(QStringLiteral(":)) :v")), 36);
@@ -1872,80 +1916,69 @@ private slots:
         EmojiCatalog catalog(makeStore());
         QCOMPARE(EmojiCatalog::categoryCount(), 11);
         QVERIFY(EmojiCatalog::totalCount() >= 600);
-        QCOMPARE(catalog.categories().size(), 11);
-        QCOMPARE(catalog.currentCategory(), QStringLiteral("zalo"));
-        QVERIFY(catalog.items().size() >= 80);
+        QCOMPARE(emojiSections(catalog).size(), 10);
+        QCOMPARE(emojiSections(catalog).first(), QStringLiteral("Zalo Emoji"));
+        QVERIFY(emojiCells(catalog, QStringLiteral("Zalo Emoji")).size() >= 80);
+        QVERIFY(emojiCells(catalog, QStringLiteral("Smileys & Emotion")).size() >= 100);
+        QVERIFY(emojiCells(catalog, QStringLiteral("Flags")).size() >= 30);
 
-        catalog.selectCategory(QStringLiteral("smileys"));
-        QVERIFY(catalog.items().size() >= 100);
-        catalog.selectCategory(QStringLiteral("flags"));
-        QVERIFY(catalog.items().size() >= 30);
+        const QString results = QStringLiteral("Search results");
+        const auto found = [&catalog, &results](const QString& query) {
+            catalog.search(query);
+            return emojiCells(catalog, results);
+        };
+        QVERIFY(!found(QStringLiteral("/-heart")).isEmpty());
+        QCOMPARE(found(QStringLiteral("/-heart")).first().glyph, QStringLiteral("❤️"));
+        QVERIFY(!found(QStringLiteral("cà phê")).isEmpty());
 
-        catalog.search(QStringLiteral("/-heart"));
-        QVERIFY(!catalog.items().isEmpty());
-        QCOMPARE(catalog.items().first().toMap().value(QStringLiteral("glyph")).toString(), QStringLiteral("❤️"));
-
-        catalog.search(QStringLiteral("cà phê"));
-        QVERIFY(!catalog.items().isEmpty());
-
-        const auto glyphsUnique = [](const QVariantList& items) {
+        const auto glyphsUnique = [](const QVector<EmojiCell>& cells) {
             QSet<QString> glyphs;
-            for (const QVariant& item : items) {
-                const QString g = item.toMap().value(QStringLiteral("glyph")).toString();
-                if (glyphs.contains(g)) return false;
-                glyphs.insert(g);
+            for (const EmojiCell& cell : cells) {
+                if (glyphs.contains(cell.glyph)) return false;
+                glyphs.insert(cell.glyph);
             }
             return true;
         };
         catalog.search(QString());
-        for (const QVariant& section : catalog.sections())
-            QVERIFY2(glyphsUnique(section.toMap().value(QStringLiteral("items")).toList()),
-                     qPrintable(section.toMap().value(QStringLiteral("id")).toString()));
-        catalog.search(QStringLiteral("cool"));
-        QVERIFY(catalog.items().size() >= 1);
-        QVERIFY(glyphsUnique(catalog.items()));
-        catalog.search(QStringLiteral("b-)"));
-        QCOMPARE(catalog.items().first().toMap().value(QStringLiteral("glyph")).toString(), QStringLiteral("😀"));
-        QCOMPARE(catalog.items().first().toMap().value(QStringLiteral("insert")).toString(), QStringLiteral("b-)"));
-        catalog.search(QStringLiteral(":))"));
-        const QVariantMap coolLaugh = catalog.items().first().toMap();
-        QCOMPARE(coolLaugh.value(QStringLiteral("code")).toString(), QStringLiteral(":))"));
-        QCOMPARE(coolLaugh.value(QStringLiteral("icon")).toString(), QStringLiteral("cool-laugh"));
-        catalog.search(QStringLiteral("rocket"));
-        QVERIFY(!catalog.items().isEmpty());
-        QCOMPARE(catalog.items().first().toMap().value(QStringLiteral("insert")).toString(),
-                 catalog.items().first().toMap().value(QStringLiteral("glyph")).toString());
+        for (const QString& section : emojiSections(catalog))
+            QVERIFY2(glyphsUnique(emojiCells(catalog, section)), qPrintable(section));
+        QVERIFY(!found(QStringLiteral("cool")).isEmpty());
+        QVERIFY(glyphsUnique(found(QStringLiteral("cool"))));
+        QVERIFY(!found(QStringLiteral("b-)")).isEmpty());
+        QCOMPARE(found(QStringLiteral("b-)")).first().glyph, QStringLiteral("😀"));
+        QCOMPARE(found(QStringLiteral("b-)")).first().insert, QStringLiteral("b-)"));
+        QVERIFY(!found(QStringLiteral(":))")).isEmpty());
+        QCOMPARE(found(QStringLiteral(":))")).first().code, QStringLiteral(":))"));
+        QCOMPARE(found(QStringLiteral(":))")).first().icon, QStringLiteral("cool-laugh"));
+        QVERIFY(!found(QStringLiteral("rocket")).isEmpty());
+        QCOMPARE(found(QStringLiteral("rocket")).first().insert, found(QStringLiteral("rocket")).first().glyph);
 
         catalog.search(QString());
         catalog.recordRecent(QStringLiteral("🚀"));
         catalog.recordRecent(QStringLiteral("🎉"));
         catalog.recordRecent(QStringLiteral("🚀"));
-        catalog.selectCategory(QStringLiteral("recent"));
-        const QVariantList rec = catalog.items();
-        QVERIFY(rec.size() >= 2);
-        QCOMPARE(rec.at(0).toMap().value(QStringLiteral("glyph")).toString(), QStringLiteral("🚀"));
-        QCOMPARE(rec.at(1).toMap().value(QStringLiteral("glyph")).toString(), QStringLiteral("🎉"));
+        const QString recent = QStringLiteral("Recent");
+        const QVector<EmojiCell> rec = emojiCells(catalog, recent);
+        QCOMPARE(rec.size(), 2);
+        QCOMPARE(rec.at(0).glyph, QStringLiteral("🚀"));
+        QCOMPARE(rec.at(1).glyph, QStringLiteral("🎉"));
 
-        const QVariantList allSections = catalog.sections();
+        const QStringList allSections = emojiSections(catalog);
         QCOMPARE(allSections.size(), 11);
-        QCOMPARE(allSections.first().toMap().value(QStringLiteral("id")).toString(), QStringLiteral("recent"));
-        QCOMPARE(allSections.at(1).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("zalo"));
+        QCOMPARE(allSections.first(), recent);
+        QCOMPARE(allSections.at(1), QStringLiteral("Zalo Emoji"));
 
         catalog.search(QStringLiteral("cà phê"));
-        const QVariantList searchSections = catalog.sections();
-        QCOMPARE(searchSections.size(), 1);
-        QCOMPARE(searchSections.first().toMap().value(QStringLiteral("id")).toString(), QStringLiteral("search"));
+        QCOMPARE(emojiSections(catalog), QStringList{results});
 
         EmojiCatalog reloaded(makeStore());
-        const QVariantList reloadedSections = reloaded.sections();
-        QCOMPARE(reloadedSections.first().toMap().value(QStringLiteral("id")).toString(), QStringLiteral("recent"));
-        const QVariantList reloadedRecent = reloadedSections.first().toMap().value(QStringLiteral("items")).toList();
-        QCOMPARE(reloadedRecent.at(0).toMap().value(QStringLiteral("glyph")).toString(), QStringLiteral("🚀"));
+        QCOMPARE(emojiSections(reloaded).first(), recent);
+        QVERIFY(!emojiCells(reloaded, recent).isEmpty());
+        QCOMPARE(emojiCells(reloaded, recent).first().glyph, QStringLiteral("🚀"));
 
         reloaded.recordRecent(QStringLiteral(":))"));
-        const QVariantMap recentCode = reloaded.sections().first().toMap().value(QStringLiteral("items")).toList().first().toMap();
-        QCOMPARE(recentCode.value(QStringLiteral("insert")).toString(), QStringLiteral(":))"));
-        QCOMPARE(recentCode.value(QStringLiteral("icon")).toString(), QStringLiteral("cool-laugh"));
+        QCOMPARE(emojiCells(reloaded, recent).first().insert, QStringLiteral(":))"));
+        QCOMPARE(emojiCells(reloaded, recent).first().icon, QStringLiteral("cool-laugh"));
 
         EmojiRowModel rowModel;
         QVERIFY(rowModel.empty());
@@ -1957,11 +1990,9 @@ private slots:
         rowModel.setCatalog(&reloaded);
         QVERIFY(!rowModel.empty());
         qsizetype expectedRows = 0;
-        const QVariantList rowSections = reloaded.sections();
-        for (const QVariant& section : rowSections) {
-            const qsizetype cells = section.toMap().value(QStringLiteral("items")).toList().size();
-            expectedRows += 1 + (cells + 7) / 8;
-        }
+        const QStringList rowSections = emojiSections(reloaded);
+        for (const QString& section : rowSections)
+            expectedRows += 1 + (emojiCells(reloaded, section).size() + 7) / 8;
         QCOMPARE(qsizetype(rowModel.rowCount()), expectedRows);
         QVERIFY(rowModel.rowCount() > rowSections.size());
         QCOMPARE(rowModel.data(rowModel.index(0), EmojiRowModel::IsHeaderRole).toBool(), true);
@@ -3690,9 +3721,9 @@ private slots:
         QCOMPARE(rowModel.insertTextAt(recentRow, 0), QStringLiteral("🔥"));
 
         catalog.search(QStringLiteral("SMILE"));
-        QVERIFY(catalog.items().size() > 0);
+        QVERIFY(!emojiCells(catalog, QStringLiteral("Search results")).isEmpty());
         catalog.search(QStringLiteral("🔥"));
-        QVERIFY(catalog.items().size() >= 1);
+        QVERIFY(!emojiCells(catalog, QStringLiteral("Search results")).isEmpty());
     }
 
     void testSharedOriginsEvictedOnClearAndTrim() {
@@ -3804,20 +3835,7 @@ private slots:
         shared.setCategoryItems(QStringLiteral("members"), {
             QVariantMap{{"id", "u1"}, {"name", "Alice"}, {"avatar", "https://cdn.example/a.png"}, {"isMe", true}}
         });
-        shared.setCategoryItems(QStringLiteral("files"), {
-            QVariantMap{{"msgId", "f1"}, {"title", "spec.docx"}, {"url", "https://cdn.example/spec.docx"},
-                        {"fileSize", 4096}, {"timeText", "09:30"}, {"timestamp", ts}}
-        });
-        shared.setCategoryItems(QStringLiteral("links"), {
-            QVariantMap{{"msgId", "l1"}, {"title", "Docs"}, {"url", "https://example.org"},
-                        {"thumb", "https://cdn.example/t.jpg"}, {"timestamp", ts}}
-        });
-
-        QCOMPARE(shared.count(), 3);
-        QCOMPARE(shared.countForCategory(QStringLiteral("members")), 1);
-        QCOMPARE(shared.countForCategory(QStringLiteral("files")), 1);
-        QCOMPARE(shared.countForCategory(QStringLiteral("links")), 1);
-        QVERIFY(shared.hasLinkPreviews());
+        QCOMPARE(shared.count(), 1);
 
         const QModelIndex mem = shared.index(0);
         QCOMPARE(shared.data(mem, ConversationSharedModel::IdRole).toString(), QStringLiteral("u1"));
@@ -3831,14 +3849,15 @@ private slots:
         QCOMPARE(shared.data(mem, ConversationSharedModel::RoleRole).toString(), QStringLiteral("member"));
         QCOMPARE(shared.data(mem, ConversationSharedModel::IsMeRole).toBool(), true);
 
-        const QModelIndex file = shared.index(1);
+        shared.setCategoryItems(QStringLiteral("files"), {
+            QVariantMap{{"msgId", "f1"}, {"title", "spec.docx"}, {"url", "https://cdn.example/spec.docx"},
+                        {"fileSize", 4096}, {"timeText", "09:30"}, {"timestamp", ts}}
+        });
+        QCOMPARE(shared.count(), 1);
+        const QModelIndex file = shared.index(0);
         QCOMPARE(shared.data(file, ConversationSharedModel::TimeTextRole).toString(), QStringLiteral("09:30"));
         QCOMPARE(shared.data(file, ConversationSharedModel::ExtRole).toString(), QStringLiteral("docx"));
         QVERIFY(!shared.data(file, ConversationSharedModel::FileSizeTextRole).toString().isEmpty());
-
-        const QModelIndex link = shared.index(2);
-        QCOMPARE(shared.data(link, ConversationSharedModel::ThumbRole).toString(), QStringLiteral("https://cdn.example/t.jpg"));
-        QVERIFY(shared.data(link, ConversationSharedModel::AvatarRole).toString().isEmpty());
 
         ConversationSharedFilterModel filter;
         filter.setSource(&shared);
@@ -3849,6 +3868,22 @@ private slots:
         QCOMPARE(filter.count(), 1);
         filter.setSearchQuery(QStringLiteral("nonexistent"));
         QCOMPARE(filter.count(), 0);
+        filter.setSearchQuery(QString());
+        QCOMPARE(filter.count(), 1);
+
+        QSignalSpy sources(&filter, &ConversationSharedFilterModel::sourceCountChanged);
+        shared.setCategoryItems(QStringLiteral("links"), {
+            QVariantMap{{"msgId", "l1"}, {"title", "Docs"}, {"url", "https://example.org"},
+                        {"thumb", "https://cdn.example/t.jpg"}, {"timestamp", ts}}
+        });
+        QCOMPARE(shared.count(), 1);
+        QVERIFY(shared.hasLinkPreviews());
+        QCOMPARE(filter.count(), 0);
+        QCOMPARE(filter.sourceCount(), 0);
+        QCOMPARE(sources.count(), 1);
+        const QModelIndex link = shared.index(0);
+        QCOMPARE(shared.data(link, ConversationSharedModel::ThumbRole).toString(), QStringLiteral("https://cdn.example/t.jpg"));
+        QVERIFY(shared.data(link, ConversationSharedModel::AvatarRole).toString().isEmpty());
     }
 
     void testRepeatGateStaysQuietUntilThePause()

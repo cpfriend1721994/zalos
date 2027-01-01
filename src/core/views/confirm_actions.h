@@ -43,6 +43,11 @@ public:
     Q_INVOKABLE void removeLabel(int labelId, const QString& labelName);
     Q_INVOKABLE void removeBankAccount(int accountId, bool isDefault);
     Q_INVOKABLE void upgradeGroup(const QString& groupId);
+    Q_INVOKABLE void disbandGroup(const QString& groupId);
+    Q_INVOKABLE void transferGroupOwner(const QString& groupId, const QString& memberId, const QString& name);
+    Q_INVOKABLE void removeGroupMember(const QString& groupId, const QString& memberId, const QString& name);
+    Q_INVOKABLE void blockGroupMember(const QString& groupId, const QString& memberId, const QString& name);
+    Q_INVOKABLE void deleteQuickMessage(qint64 id);
     Q_INVOKABLE void lockPoll(qint64 pollId);
     Q_INVOKABLE void leavePoll(Zalos::Core::Models::PollVoteDraft* draft);
     Q_INVOKABLE void deleteCatalog(const QString& catalogId);

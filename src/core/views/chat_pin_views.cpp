@@ -1,17 +1,24 @@
 #include "views/chat_pin_views.h"
 
-#include <QStringList>
+#include "network/reminder_presets.h"
+#include "network/zalo_client.h"
+#include "platform/language.h"
 
 namespace Zalos::Core::Views {
 
-PinImageView::PinImageView(QObject* parent) : QObject(parent) {}
+using Network::ZaloClient;
+using Platform::L;
 
-void PinImageView::apply(const QString& value) {
-    m_url = value;
-    emit changed();
+namespace {
+
+enum DetailType { NoteDetail = 1, PollDetail = 3 };
+
 }
 
-PinDetailView::PinDetailView(QObject* parent) : QObject(parent) {}
+PinDetailView::PinDetailView(QObject* parent) : QObject(parent) {
+    connect(&Platform::Language::instance(), &Platform::Language::changed, this, &PinDetailView::changed);
+    if (const ZaloClient* client = ZaloClient::s_instance) connect(client, &ZaloClient::brokenMediaChanged, this, &PinDetailView::changed);
+}
 
 void PinDetailView::apply(const QVariantMap& map) {
     m_topicId = map.value(QStringLiteral("id")).toString();
@@ -23,18 +30,46 @@ void PinDetailView::apply(const QVariantMap& map) {
     m_cliMsgId = map.value(QStringLiteral("cliMsgId")).toString();
     m_href = map.value(QStringLiteral("href")).toString();
     m_isLocal = map.value(QStringLiteral("local")).toBool();
-    const QStringList urls = map.value(QStringLiteral("images")).toStringList();
-    m_images.resize(this, urls.size());
-    m_images.shrink(8);
-    for (qsizetype i = 0; i < urls.size(); ++i) m_images[i]->apply(urls.at(i));
+    m_images = map.value(QStringLiteral("images")).toStringList();
     emit changed();
 }
 
-QQmlListProperty<PinImageView> PinDetailView::images() {
-    return m_images.qmlProperty(this);
+QString PinDetailView::image() const {
+    const ZaloClient* client = ZaloClient::s_instance;
+    for (const QString& url : m_images) {
+        if (!client || !client->isMediaBroken(url)) return url;
+    }
+    return {};
 }
 
-ReminderDetailView::ReminderDetailView(QObject* parent) : QObject(parent) {}
+void PinDetailView::retryImages() const {
+    for (const QString& url : QStringList(m_images)) {
+        if (ZaloClient* client = ZaloClient::s_instance) client->retryMedia(url);
+    }
+}
+
+QString PinDetailView::title() const {
+    if (m_detailType == PollDetail) return L("Bình chọn đã ghim", "Pinned poll");
+    return m_detailType == NoteDetail ? L("Ghi chú đã ghim", "Pinned note") : L("Tin nhắn đã ghim", "Pinned message");
+}
+
+QString PinDetailView::glyph() const {
+    if (m_detailType == PollDetail) return QStringLiteral("poll");
+    return m_detailType == NoteDetail ? QStringLiteral("file") : QStringLiteral("chat");
+}
+
+ReminderDetailView::ReminderDetailView(QObject* parent) : QObject(parent) {
+    connect(&Platform::Language::instance(), &Platform::Language::changed, this, &ReminderDetailView::repeatTextsChanged);
+    connect(this, &ReminderDetailView::changed, this, &ReminderDetailView::repeatTextsChanged);
+}
+
+QString ReminderDetailView::repeatText() const {
+    return Network::ReminderPresets::repeatText(m_repeat);
+}
+
+QStringList ReminderDetailView::repeatNames() const {
+    return Network::ReminderPresets::repeatNames();
+}
 
 void ReminderDetailView::apply(const QVariantMap& map) {
     m_reminderId = map.value(QStringLiteral("id")).toString();

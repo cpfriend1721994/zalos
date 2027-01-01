@@ -59,7 +59,7 @@ public:
     Q_INVOKABLE void reload();
     int labelOf(const QString& convId) const;
     Q_INVOKABLE void assign(const QString& convId, int labelId);
-    Q_INVOKABLE void setMembers(int labelId, const QStringList& convIds);
+    Q_INVOKABLE void setMembers(int labelId, const QStringList& chosen, const QStringList& offered);
     void assignMany(const QStringList& convIds, int labelId);
     Q_INVOKABLE QString create(const QString& text, const QString& color);
     Q_INVOKABLE QString edit(int labelId, const QString& text, const QString& color);
@@ -79,8 +79,15 @@ signals:
     void manageOpenChanged();
 
 private:
+    struct Relabelled {
+        QJsonArray labels;
+        qsizetype targetSize{-1};
+    };
+
     QString validateName(const QString& text, int ignoreId) const;
     QJsonArray withAssignment(const QString& convId, int labelId) const;
+    Relabelled relabelled(int labelId, const QStringList& added, const QStringList& removed) const;
+    void submitMembers(const Relabelled& next, const QString& okNotice);
     void submit(const QJsonArray& next, const QString& okNotice);
     void publish();
 

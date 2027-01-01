@@ -148,6 +148,20 @@ double TextUtils::nowMs() const {
     return double(QDateTime::currentMSecsSinceEpoch());
 }
 
+struct SchedulePreset {
+    const char* vi;
+    const char* en;
+    double offsetMs;
+    int hour;
+};
+
+static constexpr SchedulePreset kSchedulePresets[] = {
+    {"Sau 15 phút", "In 15 minutes", 900000, -1},
+    {"Sau 1 giờ", "In 1 hour", 3600000, -1},
+    {"", "", 0, 18},
+    {"", "", 0, 8},
+};
+
 static QDateTime nextHourAfter(int hour, const QDateTime& now) {
     const QDateTime when(now.date(), QTime(hour, 0), QTimeZone(QTimeZone::LocalTime));
     return when > now ? when : QDateTime(now.date().addDays(1), QTime(hour, 0), QTimeZone(QTimeZone::LocalTime));
@@ -168,6 +182,19 @@ QString TextUtils::nextHourLabel(int hour, double nowMs, bool english) const {
                + (today ? QStringLiteral(" today") : QStringLiteral(" tomorrow"));
     }
     return when.toString(QStringLiteral("HH:mm")) + (today ? QStringLiteral(" hôm nay") : QStringLiteral(" ngày mai"));
+}
+
+QStringList TextUtils::schedulePresets(double nowMs, bool english) const {
+    QStringList labels;
+    for (const SchedulePreset& preset : kSchedulePresets)
+        labels << (preset.hour >= 0 ? nextHourLabel(preset.hour, nowMs, english) : QString::fromUtf8(english ? preset.en : preset.vi));
+    return labels;
+}
+
+double TextUtils::schedulePresetMs(int preset) const {
+    if (preset < 0 || preset >= int(std::size(kSchedulePresets))) return -1;
+    const SchedulePreset& chosen = kSchedulePresets[preset];
+    return chosen.hour >= 0 ? nextHourMs(chosen.hour) : nowMs() + chosen.offsetMs;
 }
 
 QString TextUtils::urlEncode(const QString& text) const {

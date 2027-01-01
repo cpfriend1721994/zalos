@@ -220,12 +220,8 @@ void ThemeManager::detectKdeTheme() {
     if (known) {
         m_systemIsDark = dark;
         AppSettings::setValue("appearance/cachedSystemDark", m_systemIsDark);
-        if (m_themeMode == 2) setDarkMode(m_systemIsDark);
     }
-    if (m_themeMode == 2) {
-        syncApplicationPalette();
-        notifyThemeColorsChanged();
-    }
+    if (m_themeMode == SystemTheme) applyTheme(known ? m_systemIsDark : m_isDarkMode);
     refreshSystemPreview();
 }
 

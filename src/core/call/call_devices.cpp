@@ -29,10 +29,9 @@ QVariantList audioRows(const QList<Media::Audio::DeviceEntry>& devices) {
     return rows;
 }
 
-QVariantList videoDevices() {
+QVariantList cameraRows(const QList<CameraDeviceInfo>& devices) {
     QVariantList nonIr;
     QVariantList allCams;
-    const QList<CameraDeviceInfo> devices = enumeratePlatformCameras();
     for (const auto& device : devices) {
         const QString name = device.label.isEmpty() ? device.id : device.label;
         const QVariantMap item{{"id", device.id}, {"name", name}};
@@ -112,9 +111,11 @@ void CallDevices::refresh() {
     const QPointer<CallDevices> self(this);
     QMetaObject::invokeMethod(this, [self]() {
         if (!self) return;
-        const QVariantList ins = audioRows(Media::Audio::listCaptureDevices());
-        const QVariantList outs = audioRows(Media::Audio::listPlaybackDevices());
-        const QVariantList cams = videoDevices();
+        const Media::Audio::DeviceLists audio = Media::Audio::listDevices();
+        const QList<CameraDeviceInfo> cameras = enumeratePlatformCameras();
+        const QVariantList ins = audioRows(audio.capture);
+        const QVariantList outs = audioRows(audio.playback);
+        const QVariantList cams = cameraRows(cameras);
 
         const bool different = !self->m_cached
                                || self->m_audioInputs != ins
@@ -126,6 +127,8 @@ void CallDevices::refresh() {
         self->m_cached = true;
         self->m_scanning = false;
         if (different) emit self->changed();
+        emit self->camerasScanned(std::any_of(cameras.cbegin(), cameras.cend(),
+                                              [](const CameraDeviceInfo& camera) { return !camera.isIr; }));
     }, Qt::QueuedConnection);
 }
 

@@ -15,6 +15,7 @@
 #include "network/label_manager.h"
 #include "network/message_scheduler.h"
 #include "bank_accounts.h"
+#include "batch_scope.h"
 #include "conversation_actions.h"
 #include "presence.h"
 #include "server_settings.h"
@@ -52,6 +53,7 @@
 #include <QNetworkInformation>
 #include "base/app_settings.h"
 #include <algorithm>
+#include <optional>
 #include <utility>
 
 namespace Zalos::Core::Network {
@@ -529,24 +531,23 @@ void ZaloClient::loadAccountData(bool silent) {
             const QSet<QString> removed = m_friendIds - fresh;
             const QSet<QString> added = fresh - m_friendIds;
             m_friendIds = fresh;
-            if (m_offlineStore) m_offlineStore->beginBatch();
-            m_conversationModel->beginBatch();
             ProfileIngestOptions options;
             options.conversations = ProfileIngestOptions::Conversations::Always;
             options.stripDeviceSuffix = false;
             options.requireName = false;
             options.skipUnchanged = m_friendsIngested;
             QSet<QString> changedIds;
-            const QSet<QString> resolved = ingestProfiles(friendProfiles, options, &changedIds);
-            for (const QString& id : removed) persistProfile(id, false);
-            if (options.skipUnchanged) {
-                for (const QString& id : added) {
-                    if (!changedIds.contains(id)) persistProfile(id, false);
+            {
+                const ConversationBatch batch(m_conversationModel, m_offlineStore);
+                const QSet<QString> resolved = ingestProfiles(friendProfiles, options, &changedIds);
+                for (const QString& id : removed) persistProfile(id, false);
+                if (options.skipUnchanged) {
+                    for (const QString& id : added) {
+                        if (!changedIds.contains(id)) persistProfile(id, false);
+                    }
                 }
+                refreshGroupSenderPrefixes(options.skipUnchanged ? changedIds : resolved);
             }
-            refreshGroupSenderPrefixes(options.skipUnchanged ? changedIds : resolved);
-            m_conversationModel->endBatch();
-            if (m_offlineStore) m_offlineStore->endBatch();
             const bool contactsDirty = !options.skipUnchanged || !changedIds.isEmpty() || !removed.isEmpty()
                 || !added.isEmpty();
             m_friendsIngested = true;
@@ -612,8 +613,7 @@ void ZaloClient::loadGroupInfo(const QStringList& groupIds) {
 }
 
 void ZaloClient::applyGroupInfo(const QJsonObject& map) {
-    if (m_offlineStore) m_offlineStore->beginBatch();
-    m_conversationModel->beginBatch();
+    std::optional<ConversationBatch> batch(std::in_place, m_conversationModel, m_offlineStore);
     for (auto it = map.begin(); it != map.end(); ++it) {
         if (isGroupChatDeleted(it.key())) continue;
         const QJsonObject g = it.value().toObject();
@@ -664,8 +664,7 @@ void ZaloClient::applyGroupInfo(const QJsonObject& map) {
         }
         updateGroupComposite(it.key());
     }
-    m_conversationModel->endBatch();
-    if (m_offlineStore) m_offlineStore->endBatch();
+    batch.reset();
     rebuildContacts();
 }
 
@@ -745,8 +744,7 @@ void ZaloClient::lookupCompositeMembers() {
         if (gen != m_accountLoadGen) return;
         m_compositeLookupInFlight = false;
         if (ok) {
-            if (m_offlineStore) m_offlineStore->beginBatch();
-            m_conversationModel->beginBatch();
+            std::optional<ConversationBatch> rows(std::in_place, m_conversationModel, m_offlineStore);
             ProfileIngestOptions options;
             options.skipExisting = true;
             const QSet<QString> named = ingestProfiles(data.toObject().value("profiles").toObject(), options);
@@ -763,8 +761,7 @@ void ZaloClient::lookupCompositeMembers() {
                 m_groupMembersCache.remove(g.key());
                 if (m_groups.value(g.key()).avatar.isEmpty()) updateGroupComposite(g.key());
             }
-            m_conversationModel->endBatch();
-            if (m_offlineStore) m_offlineStore->endBatch();
+            rows.reset();
             m_messageModel->refreshSenders();
         }
         for (const QString& id : batch) {
@@ -836,22 +833,13 @@ void ZaloClient::resolveGroupMembers(const QString& groupId) {
         if (!self || gen != self->m_logoutGen) return;
         self->m_memberLookupInFlight.remove(groupId);
         if (!ok) return;
-        if (self->m_offlineStore) self->m_offlineStore->beginBatch();
-        self->m_conversationModel->beginBatch();
-        ProfileIngestOptions options;
-        options.conversations = ProfileIngestOptions::Conversations::IfPresent;
-        const QSet<QString> resolved = self->ingestProfiles(data.toObject().value("profiles").toObject(), options);
-        self->m_conversationModel->endBatch();
-        if (self->m_offlineStore) self->m_offlineStore->endBatch();
-        self->m_groupMembersCache.clear();
-        self->refreshGroupSenderPrefixes(resolved);
+        self->ingestMemberProfiles(data.toObject().value("profiles").toObject());
         for (const QString& id : unknown) {
             if (self->m_users.value(id).name.isEmpty()) {
                 self->m_unresolvedMembers.insert(id);
             }
         }
         self->updateGroupComposite(groupId);
-        self->m_messageModel->refreshSenders();
         emit self->groupMembersChanged(groupId);
     });
 }
@@ -975,19 +963,10 @@ void ZaloClient::resolveUnknownUsers() {
         if (!m_pendingUserLookups.isEmpty()) m_userLookupTimer->start();
         QSet<QString> resolved;
         if (ok) {
-            if (m_offlineStore) m_offlineStore->beginBatch();
-            const auto offlineBatch = qScopeGuard([this]() {
-                if (m_offlineStore) m_offlineStore->endBatch();
-            });
-            m_conversationModel->beginBatch();
             ProfileIngestOptions options;
             options.conversations = ProfileIngestOptions::Conversations::Always;
             options.myDocumentsAlias = true;
-            resolved = ingestProfiles(data.toObject().value("changed_profiles").toObject(), options);
-            refreshGroupSenderPrefixes(resolved);
-            m_conversationModel->endBatch();
-            m_groupMembersCache.clear();
-            m_messageModel->refreshSenders();
+            resolved = ingestAndRefresh(data.toObject().value("changed_profiles").toObject(), options);
         }
         QStringList missing;
         for (const QString& id : ids) {
@@ -1026,19 +1005,22 @@ QSet<QString> ZaloClient::ingestMiniProfiles(const QJsonValue& data) {
 }
 
 QSet<QString> ZaloClient::ingestMemberProfiles(const QJsonObject& profiles, const QStringList& asked) {
-    if (m_offlineStore) m_offlineStore->beginBatch();
-    const auto offlineBatch = qScopeGuard([this]() {
-        if (m_offlineStore) m_offlineStore->endBatch();
-    });
-    m_conversationModel->beginBatch();
     ProfileIngestOptions options;
     options.conversations = ProfileIngestOptions::Conversations::IfPresent;
-    const QSet<QString> resolved = ingestProfiles(profiles, options);
-    refreshGroupSenderPrefixes(resolved);
+    const QSet<QString> resolved = ingestAndRefresh(profiles, options);
     for (const QString& id : asked) {
         if (displayNameOf(id).isEmpty()) m_unresolvedMembers.insert(id);
     }
-    m_conversationModel->endBatch();
+    return resolved;
+}
+
+QSet<QString> ZaloClient::ingestAndRefresh(const QJsonObject& profiles, const ProfileIngestOptions& options) {
+    QSet<QString> resolved;
+    {
+        const ConversationBatch batch(m_conversationModel, m_offlineStore);
+        resolved = ingestProfiles(profiles, options);
+        refreshGroupSenderPrefixes(resolved);
+    }
     m_groupMembersCache.clear();
     m_messageModel->refreshSenders();
     return resolved;

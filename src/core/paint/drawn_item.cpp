@@ -98,6 +98,12 @@ void DrawnItem::refresh() {
     syncAccess();
 }
 
+void DrawnItem::refreshPaint() {
+    if (!ready()) return;
+    repaint();
+    syncAccess();
+}
+
 void DrawnItem::run(Tween& tween, qreal target, int duration) {
     if (duration <= 0 || !isComponentComplete() || !isVisible() || !window()) {
         tween.jump(target);

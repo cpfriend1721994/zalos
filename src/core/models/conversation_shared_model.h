@@ -2,12 +2,9 @@
 
 #include <QAbstractListModel>
 #include <QHash>
-#include <QMetaObject>
 #include <QPointer>
-#include <QSet>
 #include <QSharedData>
 #include <QSharedDataPointer>
-#include <QSortFilterProxyModel>
 #include <QString>
 #include <QStringList>
 #include <QStringView>
@@ -15,9 +12,7 @@
 #include <QVariantMap>
 #include <QVector>
 
-#include <array>
-
-#include "list_diff.h"
+#include "counted_proxy_model.h"
 
 namespace Zalos::Core::Models {
 
@@ -48,8 +43,6 @@ struct ConversationSharedExtra : public QSharedData {
     QString ext;
     QString timeText;
     QString fileSizeText;
-    QString customCategory;
-    QString customMessageType;
 };
 
 struct ConversationSharedItem {
@@ -80,8 +73,6 @@ struct ConversationSharedItem {
     void setMe(bool v) { v ? (flags |= FlagMe) : (flags &= ~FlagMe); }
     void setExplicitTime(bool v) { v ? (flags |= FlagExplicitTime) : (flags &= ~FlagExplicitTime); }
 
-    QString categoryName() const;
-    QString messageTypeName() const;
     QString avatarText() const;
     QString thumbText() const;
     QString roleText() const;
@@ -143,7 +134,6 @@ public:
 
     Q_INVOKABLE void setCategoryItems(const QString& category, const QVariantList& items);
     Q_INVOKABLE void clear();
-    int countForCategory(const QString& category) const;
 
     void setCategoryTypedItems(const QString& category, QVector<ConversationSharedItem> items);
     const ConversationSharedItem* itemAtRow(int row) const;
@@ -152,7 +142,6 @@ public:
     static QString categoryToString(SharedCategory category);
     static SharedMessageType messageTypeFromString(QStringView type);
     static QString messageTypeToString(SharedMessageType type);
-    static QString normalizeCategory(QStringView category);
     static QString formatFileSizeText(double bytes);
     static QString formatTimestampText(double timestampMs);
     static QString formatDueText(double timestampMs, bool english);
@@ -165,34 +154,26 @@ signals:
     void linkPreviewsChanged();
 
 private:
-    void publishAll(QVector<ConversationSharedItem> next);
-    template <typename Entry>
-    ListDiffOps<Entry> mirrorOps(int start, const QVector<Entry>& cur);
-    void updateCategoryCounts();
+    void replaceItems(QVector<ConversationSharedItem> next);
+    void syncLinkPreviews();
 
     QVector<ConversationSharedItem> m_items;
-    std::array<int, 6> m_categoryCounts{};
-    QHash<QString, int> m_customCategoryCounts;
     bool m_english{false};
     bool m_hasLinkPreviews{false};
 };
 
-class ConversationSharedFilterModel : public QSortFilterProxyModel {
+class ConversationSharedFilterModel : public CountedProxyModel {
     Q_OBJECT
     Q_PROPERTY(Zalos::Core::Models::ConversationSharedModel* source READ source WRITE setSource NOTIFY sourceChanged FINAL)
     Q_PROPERTY(QString searchQuery READ searchQuery WRITE setSearchQuery NOTIFY filterChanged FINAL)
     Q_PROPERTY(QString category READ category WRITE setCategory NOTIFY filterChanged FINAL)
-    Q_PROPERTY(QString tab READ tab WRITE setTab NOTIFY filterChanged FINAL)
-    Q_PROPERTY(int maxCount READ maxCount WRITE setMaxCount NOTIFY filterChanged FINAL)
-    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
     Q_PROPERTY(int sourceCount READ sourceCount NOTIFY sourceCountChanged FINAL)
 
 public:
     explicit ConversationSharedFilterModel(QObject* parent = nullptr);
 
-    ConversationSharedModel* source() const { return m_sharedSource.data(); }
+    ConversationSharedModel* source() const { return m_source.data(); }
     void setSource(ConversationSharedModel* source);
-    void setSourceModel(QAbstractItemModel* sourceModel) override;
 
     QString searchQuery() const { return m_searchQuery; }
     void setSearchQuery(const QString& query);
@@ -200,58 +181,28 @@ public:
     QString category() const { return m_category; }
     void setCategory(const QString& category);
 
-    QString tab() const { return m_tab; }
-    void setTab(const QString& tab);
-
-    int maxCount() const { return m_maxCount; }
-    void setMaxCount(int maxCount);
-
-    int count() const { return rowCount(); }
     int sourceCount() const;
 
 signals:
     void sourceChanged();
     void filterChanged();
-    void countChanged();
     void sourceCountChanged();
 
 protected:
     bool filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const override;
-
-private slots:
-    void onSourceStructureChanged();
-    void onSourceDataChanged(const QModelIndex& topLeft, const QModelIndex& bottomRight, const QList<int>& roles);
+    void syncCount() override;
 
 private:
-    bool matchesCategoryAndTabFor(const QAbstractItemModel* model,
-                                  const ConversationSharedModel* shared,
-                                  int sourceRow) const;
-    bool matchesRowFor(const QAbstractItemModel* model,
-                       const ConversationSharedModel* shared,
-                       int sourceRow) const;
-    QSet<int> computeLimitedRowsFor(const QAbstractItemModel* model,
-                                    const ConversationSharedModel* shared) const;
-    int computeSourceCount() const;
-    void syncCounts();
+    bool inCategory(const ConversationSharedItem& item) const;
+    bool matchesSearch(const ConversationSharedItem& item) const;
 
-    template <typename Fn>
-    void applyFilterChange(Fn&& update);
-
-    QPointer<ConversationSharedModel> m_sharedSource;
-    QVector<QMetaObject::Connection> m_sourceConnections;
+    QPointer<ConversationSharedModel> m_source;
     QString m_searchQuery;
-    QString m_trimmedQuery;
     QString m_foldedQuery;
     QStringList m_searchTerms;
     QString m_category;
-    QString m_normCategory;
     SharedCategory m_categoryEnum{SharedCategory::None};
-    QString m_tab;
-    QString m_normTab;
-    int m_maxCount{0};
-    QSet<int> m_limitedRows;
-    int m_lastCount{0};
-    int m_lastSourceCount{0};
+    int m_sourceCount{0};
 };
 
 }

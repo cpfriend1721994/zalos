@@ -65,6 +65,56 @@ private:
     QList<Row> m_rows;
 };
 
+class InviteTabs : public Models::RowListModel {
+    Q_OBJECT
+    QML_NAMED_ELEMENT(InviteTabs)
+    Q_PROPERTY(QString current READ current WRITE setCurrent NOTIFY changed FINAL)
+    Q_PROPERTY(bool busy READ busy NOTIFY changed FINAL)
+    Q_PROPERTY(bool vacant READ vacant NOTIFY changed FINAL)
+    Q_PROPERTY(bool canReload READ canReload NOTIFY changed FINAL)
+    Q_PROPERTY(QString emptyTitle READ emptyTitle NOTIFY changed FINAL)
+    Q_PROPERTY(QString emptyGlyph READ emptyGlyph NOTIFY changed FINAL)
+
+public:
+    enum Tab { Received, Sent, GroupInvites, Recommended };
+
+    explicit InviteTabs(QObject* parent = nullptr);
+
+    QString current() const;
+    void setCurrent(const QString& key);
+    bool busy() const;
+    bool vacant() const;
+    bool canReload() const;
+    QString emptyTitle() const;
+    QString emptyGlyph() const;
+
+    Q_INVOKABLE void open(const QString& key);
+    Q_INVOKABLE void reload();
+    Q_INVOKABLE void addFriend(const QString& uid) const;
+    Q_INVOKABLE void markSeen();
+
+signals:
+    void changed();
+
+private:
+    struct Row {
+        QString id;
+        QString key;
+        QString label;
+        bool current{false};
+    };
+
+    int rowTotal() const override { return int(m_rows.size()); }
+    const void* rowAt(int row) const override { return &m_rows.at(row); }
+    std::span<const Models::RowColumn> columns() const override;
+    int people(Tab tab) const;
+    void refresh();
+
+    QPointer<Network::ZaloClient> m_client;
+    QList<Row> m_rows;
+    Tab m_tab{Received};
+};
+
 class FriendsToday : public QObject {
     Q_OBJECT
     QML_NAMED_ELEMENT(FriendsToday)

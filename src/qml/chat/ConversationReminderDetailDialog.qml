@@ -14,18 +14,6 @@ ZDialog {
     signal editRequested(string id, string title, string emoji, real startTime, int repeat)
     signal deleteRequested(string id)
 
-    function dueLabel(ms: real): string {
-        return TextUtils.dueLabel(ms, I18n.currentLanguage === "en");
-    }
-    function repeatLabel(repeat: int): string {
-        switch (repeat) {
-        case 1: return I18n.t("Hàng ngày", "Daily");
-        case 2: return I18n.t("Hàng tuần", "Weekly");
-        case 3: return I18n.t("Hàng tháng", "Monthly");
-        default: return "";
-        }
-    }
-
     readonly property real overlayHeight: ZOverlay.overlay !== null ? ZOverlay.overlay.height : reminderDetailDialog.hostHeight
     readonly property int visiblePeople: Math.max(3, Math.min(7, Math.floor((reminderDetailDialog.overlayHeight - Theme.dp(330)) / Theme.dp36)))
     readonly property int acceptedTotal: reminderDetailDialog.reminderDetail.accepted.length
@@ -108,8 +96,8 @@ ZDialog {
                 objectName: "reminderDetailDue"
                 width: reminderHeadingText.width
                 visible: reminderDetailDialog.reminderDetail.startTime > 0
-                text: reminderDetailDialog.dueLabel(reminderDetailDialog.reminderDetail.startTime)
-                      + (reminderDetailDialog.repeatLabel(reminderDetailDialog.reminderDetail.repeat) !== "" ? " · " + reminderDetailDialog.repeatLabel(reminderDetailDialog.reminderDetail.repeat) : "")
+                text: TextUtils.dueLabel(reminderDetailDialog.reminderDetail.startTime, I18n.currentLanguage === "en")
+                      + (reminderDetailDialog.reminderDetail.repeatText !== "" ? " · " + reminderDetailDialog.reminderDetail.repeatText : "")
                 wrapMode: Text.Wrap
             }
         }

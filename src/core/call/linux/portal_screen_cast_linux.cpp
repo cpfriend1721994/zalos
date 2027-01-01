@@ -2,6 +2,7 @@
 #include "../portal_screen_cast.h"
 
 #include "../camera_sender.h"
+#include "platform/portal_request.h"
 
 #include <QDateTime>
 #include <QDBusArgument>
@@ -17,16 +18,6 @@
 #include <unistd.h>
 
 namespace Zalos::Core::Call {
-
-namespace {
-
-QString portalSenderName(const QDBusConnection& bus) {
-    QString sender = bus.baseService().mid(1);
-    sender.replace(QLatin1Char('.'), QLatin1Char('_'));
-    return sender;
-}
-
-}
 
 PortalScreenCast::PortalScreenCast(QObject* parent)
     : QObject(parent),
@@ -144,18 +135,12 @@ void PortalScreenCast::stop() {
 void PortalScreenCast::bindPortalRequest(const QString& path) {
     clearPortalRequest();
     m_requestPath = path;
-    QDBusConnection::sessionBus().connect(
-        QStringLiteral("org.freedesktop.portal.Desktop"), m_requestPath,
-        QStringLiteral("org.freedesktop.portal.Request"), QStringLiteral("Response"),
-        this, SLOT(onPortalResponse(uint,QVariantMap)));
+    Platform::PortalRequest::listen(m_requestPath, this, SLOT(onPortalResponse(uint,QVariantMap)));
 }
 
 void PortalScreenCast::clearPortalRequest() {
     if (m_requestPath.isEmpty()) return;
-    QDBusConnection::sessionBus().disconnect(
-        QStringLiteral("org.freedesktop.portal.Desktop"), m_requestPath,
-        QStringLiteral("org.freedesktop.portal.Request"), QStringLiteral("Response"),
-        this, SLOT(onPortalResponse(uint,QVariantMap)));
+    Platform::PortalRequest::unlisten(m_requestPath, this, SLOT(onPortalResponse(uint,QVariantMap)));
     m_requestPath.clear();
 }
 
@@ -171,10 +156,8 @@ void PortalScreenCast::closePortalSession() {
 
 void PortalScreenCast::requestPortal(Stage stage, const QString& method, const QString& token,
                                      const QVariantList& arguments, const QString& errorCode) {
-    QDBusConnection bus = QDBusConnection::sessionBus();
     m_stage = stage;
-    bindPortalRequest(QStringLiteral("/org/freedesktop/portal/desktop/request/%1/%2")
-                          .arg(portalSenderName(bus), token));
+    bindPortalRequest(Platform::PortalRequest::objectPath(token));
 
     QDBusMessage msg = QDBusMessage::createMethodCall(
         QStringLiteral("org.freedesktop.portal.Desktop"),
@@ -185,7 +168,7 @@ void PortalScreenCast::requestPortal(Stage stage, const QString& method, const Q
 
     const quint64 gen = m_generation;
     const QPointer<PortalScreenCast> self(this);
-    auto* watcher = new QDBusPendingCallWatcher(bus.asyncCall(msg), this);
+    auto* watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this,
             [this, self, gen, stage, errorCode](QDBusPendingCallWatcher* w) {
         w->deleteLater();

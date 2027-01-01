@@ -3,6 +3,7 @@
 #include "base/epoch_time.h"
 #include "network/label_manager.h"
 #include "media/voice_playback.h"
+#include "media/z_video_frame.h"
 #include "models/recent_search_model.h"
 #include "gif_library.h"
 #include "message_translator.h"
@@ -26,6 +27,7 @@
 #include "message_removal.h"
 #include "bank_accounts.h"
 #include "bank_cards.h"
+#include "batch_scope.h"
 #include "conversation_actions.h"
 #include "friend_book.h"
 #include "presence.h"
@@ -49,6 +51,7 @@
 
 #include <functional>
 #include <limits>
+#include <optional>
 
 namespace Zalos::Core::Network {
 
@@ -102,12 +105,8 @@ bool ZaloClient::hydrateConversations() {
     const QString myUid = m_myUid;
     const QSet<QString> mentioned = m_offlineStore->conversationsWithUnreadMatching(
         [&myUid](const QJsonObject& raw) { return mentionsSelfOrAll(raw, myUid); });
-    m_conversationModel->beginBatch();
-    struct BatchGuard {
-        Models::ConversationModel* model;
-        ~BatchGuard() { model->endBatch(); }
-    } batchGuard{m_conversationModel};
-    m_offlineStore->beginBatch();
+    const ConversationBatch modelBatch(m_conversationModel);
+    std::optional<StoreBatch> storeBatch(std::in_place, m_offlineStore);
     for (const auto& c : convs) {
         Models::ConversationItem item = c;
         if (item.name.compare(QLatin1String("Cloud của tôi"), Qt::CaseInsensitive) == 0
@@ -136,7 +135,7 @@ bool ZaloClient::hydrateConversations() {
         }
         m_conversationModel->upsertConversation(item);
     }
-    m_offlineStore->endBatch();
+    storeBatch.reset();
     if (m_labelManager && !m_labelManager->loaded()) {
         const QString cachedLabels = m_offlineStore->metaValue(QStringLiteral("labels_cache"));
         if (!cachedLabels.isEmpty()) {
@@ -210,20 +209,7 @@ void ZaloClient::migrateCachedParses() {
             return;
         }
         timer->deleteLater();
-        m_conversationModel->beginBatch();
-        m_offlineStore->beginBatch();
-        const auto batch = qScopeGuard([this]() {
-            m_offlineStore->endBatch();
-            m_conversationModel->endBatch();
-        });
-        for (const QString& convId : std::as_const(cursor->touched)) {
-            const auto latest = m_offlineStore->loadMessages(convId, nullptr, 1, 0);
-            if (!latest.isEmpty()) {
-                const QString prefix = previewPrefixFor(latest.first(), isGroupThread(convId));
-                m_conversationModel->updateLastMessage(convId, latest.first().text, latest.first().timeStr, prefix, true);
-                m_offlineStore->saveConversation(m_conversationModel->conversation(convId));
-            }
-        }
+        refreshStoredPreviews(cursor->touched, false);
         m_offlineStore->setMetaValue(QStringLiteral("parse_version"), version);
     });
     timer->start(0);
@@ -241,14 +227,23 @@ void ZaloClient::purgeExpiredMessages() {
     }
     revalidateReplyTarget();
     if (!touched.isEmpty()) m_reactionBoard->refreshUnread();
-    for (const QString& convId : std::as_const(touched)) {
-        const auto latest = m_offlineStore->loadMessages(convId, nullptr, 1, 0);
-        const QString prefix = latest.isEmpty() ? QString() : previewPrefixFor(latest.first(), isGroupThread(convId));
-        m_conversationModel->updateLastMessage(convId, latest.isEmpty() ? QString() : latest.first().text,
-                                               latest.isEmpty() ? QString() : latest.first().timeStr, prefix, true);
+    refreshStoredPreviews(touched, true);
+    scheduleExpiry();
+}
+
+void ZaloClient::refreshStoredPreviews(const QSet<QString>& convIds, bool blankWhenEmpty) {
+    if (convIds.isEmpty()) return;
+    const auto latest = m_offlineStore->loadLatestMessages(convIds.values());
+    const ConversationBatch batch(m_conversationModel, m_offlineStore);
+    for (const QString& convId : convIds) {
+        const auto found = latest.constFind(convId);
+        const bool empty = found == latest.cend();
+        if (empty && !blankWhenEmpty) continue;
+        const Models::MessageItem newest = empty ? Models::MessageItem() : *found;
+        const QString prefix = empty ? QString() : previewPrefixFor(newest, isGroupThread(convId));
+        m_conversationModel->updateLastMessage(convId, newest.text, newest.timeStr, prefix, true);
         m_offlineStore->saveConversation(m_conversationModel->conversation(convId));
     }
-    scheduleExpiry();
 }
 
 void ZaloClient::scheduleExpiry() {
@@ -388,10 +383,7 @@ void ZaloClient::mergeCachedThreadAsync(const QString& convId, std::function<voi
     if (done) waiters.append(std::move(done));
     m_cacheMergeWaiters.insert(convId, std::move(waiters));
     const bool ownsLoading = convId == m_currentConvId && !m_loadingHistory;
-    if (ownsLoading) {
-        m_loadingHistory = true;
-        emit historyLoadingChanged();
-    }
+    if (ownsLoading) setHistoryLoading(convId, true);
     QPointer<ZaloClient> guard(this);
     QThreadPool::globalInstance()->start([guard, this, dbPath, convId, gen, seq, ownsLoading]() {
         const Zalos::Core::ThreadHeapRelease heapRelease;
@@ -408,16 +400,19 @@ void ZaloClient::mergeCachedThreadAsync(const QString& convId, std::function<voi
                 if (latest && gen == m_logoutGen && cacheUsable() && m_cacheMerged.contains(convId)) {
                     applyCachedFirstPage(convId, std::move(page.rows), page.raws);
                 }
-                if (ownsLoading && gen == m_logoutGen && convId == m_currentConvId && m_loadingHistory) {
-                    m_loadingHistory = false;
-                    emit historyLoadingChanged();
-                }
+                if (ownsLoading && gen == m_logoutGen) setHistoryLoading(convId, false);
                 if (gen != m_logoutGen) return;
                 const QVector<std::function<void()>> waiters = m_cacheMergeWaiters.take(convId);
                 for (const auto& waiter : waiters) waiter();
             },
             Qt::QueuedConnection);
     });
+}
+
+void ZaloClient::setHistoryLoading(const QString& convId, bool loading) {
+    if (convId != m_currentConvId || m_loadingHistory == loading) return;
+    m_loadingHistory = loading;
+    emit historyLoadingChanged();
 }
 
 bool ZaloClient::loadOlderFromCache(const QString& convId) {
@@ -433,10 +428,7 @@ bool ZaloClient::loadOlderFromCache(const QString& convId) {
     const quint64 gen = m_logoutGen;
     const quint64 seq = ++m_cachePagingSeq;
     m_cachePagingInFlight.insert(convId, {gen, seq});
-    if (convId == m_currentConvId && !m_loadingHistory) {
-        m_loadingHistory = true;
-        emit historyLoadingChanged();
-    }
+    setHistoryLoading(convId, true);
     QPointer<ZaloClient> guard(this);
     QThreadPool::globalInstance()->start([guard, this, dbPath, convId, floor, gen, seq]() {
         const Zalos::Core::ThreadHeapRelease heapRelease;
@@ -452,10 +444,7 @@ bool ZaloClient::loadOlderFromCache(const QString& convId) {
                     m_cachePagingInFlight.remove(convId);
                 }
                 if (gen != m_logoutGen || !cacheUsable() || !m_cacheMerged.contains(convId)) {
-                    if (convId == m_currentConvId && m_loadingHistory) {
-                        m_loadingHistory = false;
-                        emit historyLoadingChanged();
-                    }
+                    setHistoryLoading(convId, false);
                     return;
                 }
                 const int before = m_messageModel->threadSize(convId);
@@ -471,10 +460,7 @@ bool ZaloClient::loadOlderFromCache(const QString& convId) {
                     m_cacheFloor.insert(convId, floor);
                 }
                 if (needMore && loadOlderFromCache(convId)) return;
-                if (convId == m_currentConvId && m_loadingHistory) {
-                    m_loadingHistory = false;
-                    emit historyLoadingChanged();
-                }
+                setHistoryLoading(convId, false);
             },
             Qt::QueuedConnection);
     });
@@ -498,10 +484,7 @@ void ZaloClient::mergeCacheRows(const QString& convId, QVector<Models::MessageIt
     const bool mayWrite = m_offlineStore && std::ranges::any_of(rows, [](const Models::MessageItem& row) {
         return row.type() == Models::MessageType::Bankcard || row.type() == Models::MessageType::Sticker;
     });
-    const bool batch = mayWrite && m_offlineStore->beginBatch();
-    const auto closeBatch = qScopeGuard([this, batch]() {
-        if (batch && m_offlineStore) m_offlineStore->endBatch();
-    });
+    const StoreBatch batch(mayWrite ? m_offlineStore : nullptr);
     for (Models::MessageItem& row : rows) {
         const QJsonObject raw = raws.value(row.id);
         if (!raw.isEmpty() && !row.isRecalled) {
@@ -642,6 +625,7 @@ void ZaloClient::trimMemoryForBackground() {
     if (m_stickerStore) m_stickerStore->releaseInfo();
     if (m_offlineStore) m_offlineStore->shrinkMemory();
     if (m_mediaArchive) m_mediaArchive->shrinkMemory();
+    Media::ZVideoFrame::releasePool();
     Platform::IconImageProvider::clearCaches();
     Platform::QrImageProvider::clearRegistry();
     ImageFailures::clear();

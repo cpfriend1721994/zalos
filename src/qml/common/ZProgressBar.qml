@@ -7,6 +7,7 @@ Item {
     property real from: 0.0
     property real to: 1.0
     property real value: 0.0
+    property color trackColor: ThemeManager.controlBorderColor
     readonly property real position: control.to > control.from
         ? Math.max(0.0, Math.min(1.0, (control.value - control.from) / (control.to - control.from)))
         : 0.0
@@ -17,7 +18,7 @@ Item {
         anchors.fill: control
         z: -1
         radius: height / 2
-        color: ThemeManager.controlBorderColor
+        color: control.trackColor
     }
 
     Item {

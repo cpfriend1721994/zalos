@@ -2069,6 +2069,31 @@ private slots:
         }
     }
 
+    void testLoginInfoRequestIsSignedAndReadable() {
+        const ZaloSession::LoginInfoRequest info = ZaloSession::loginInfoRequest("test-imei", "vi", 30, 685, 1700000000000LL);
+        QStringList keys;
+        QMap<QString, QString> values;
+        for (const auto& [key, value] : info.query) {
+            keys << key;
+            values.insert(key, value);
+        }
+        QCOMPARE(keys, (QStringList{"client_version", "enc_ver", "params", "type", "zcid", "zcid_ext", "signkey", "nretry"}));
+        QCOMPARE(values.value("type"), QString("30"));
+        QCOMPARE(values.value("client_version"), QString("685"));
+        QCOMPARE(values.value("enc_ver"), QString("v2"));
+        QCOMPARE(values.value("nretry"), QString("0"));
+        QCOMPARE(values.value("zcid"), QString("D030581B24D15348598F1FC1D1CE6BDF7786AACE1A11883E6084878E9DC9FEED"));
+        const QMap<QString, QString> expected{{"computer_name", "Web"}, {"imei", "test-imei"}, {"language", "vi"}, {"ts", "1700000000000"}};
+        bool ok = false;
+        const QJsonObject body = QJsonDocument::fromJson(ZaloCrypto::decodeRespAES(info.key, values.value("params"), &ok)).object();
+        QVERIFY(ok);
+        QCOMPARE(body.size(), expected.size());
+        for (auto it = expected.cbegin(); it != expected.cend(); ++it) QCOMPARE(body.value(it.key()).toVariant().toString(), it.value());
+        const QString signature = values.take("signkey");
+        values.remove("nretry");
+        QCOMPARE(signature, ZaloCrypto::signKey("getlogininfo", values));
+    }
+
     void testPhoneSyncV2RetriesSessionWithoutInfoBatch() {
         using MHS = Zalos::Core::Sync::MobileHistorySync;
         QNetworkAccessManager network;
@@ -5193,6 +5218,19 @@ private slots:
         freshVid.flush();
         freshVid.close();
 
+        const QString gifDir = StorageManager::directory(QStringLiteral("gifs"));
+        QVERIFY(gifDir.endsWith(QStringLiteral("/gifs")));
+        QDir().mkpath(gifDir);
+        const auto writeGif = [&gifDir](const QString& name, int daysOld) {
+            QFile file(gifDir + name);
+            if (!file.open(QIODevice::WriteOnly)) return;
+            file.write(QByteArray(1024, 'g'));
+            file.flush();
+            file.setFileTime(QDateTime::currentDateTime().addDays(-daysOld), QFileDevice::FileModificationTime);
+        };
+        writeGif(QStringLiteral("/old.gif"), 45);
+        writeGif(QStringLiteral("/fresh.gif"), 0);
+
         StorageManager storage;
         storage.setMaxAgeDays(31);
         const QVariantList stats = storage.usage();
@@ -5202,22 +5240,28 @@ private slots:
             const QVariantMap m = item.toMap();
             if (m.value(QStringLiteral("key")).toString() == QLatin1String("videos")) {
                 foundVideos = true;
-                QCOMPARE(m.value(QStringLiteral("files")).toInt(), 2);
-                QCOMPARE(m.value(QStringLiteral("bytes")).toLongLong(), qint64(6144));
+                QCOMPARE(m.value(QStringLiteral("files")).toInt(), 4);
+                QCOMPARE(m.value(QStringLiteral("bytes")).toLongLong(), qint64(8192));
                 QCOMPARE(m.value(QStringLiteral("clearable")).toBool(), true);
             }
         }
         QVERIFY(foundVideos);
 
-        const qint64 freed = storage.prune();
-        QVERIFY(freed >= 4096);
+        QCOMPARE(StorageManager::cacheLabel(QStringLiteral("videos"), true), QStringLiteral("Temporary videos and GIFs"));
+
+        QSignalSpy pruned(&storage, &StorageManager::usageChanged);
+        storage.pruneAsync();
+        QTRY_COMPARE_WITH_TIMEOUT(pruned.count(), 1, 5000);
         QVERIFY(!QFile::exists(videoDir + QStringLiteral("/old.mp4")));
         QVERIFY(QFile::exists(videoDir + QStringLiteral("/fresh.mp4")));
+        QVERIFY(!QFile::exists(gifDir + QStringLiteral("/old.gif")));
+        QVERIFY(QFile::exists(gifDir + QStringLiteral("/fresh.gif")));
 
         QSignalSpy cleared(&storage, &StorageManager::usageChanged);
         storage.clear(QStringLiteral("videos"));
         QTRY_COMPARE_WITH_TIMEOUT(cleared.count(), 1, 5000);
         QVERIFY(QDir(videoDir).entryList(QDir::Files | QDir::NoDotAndDotDot).isEmpty());
+        QVERIFY(QDir(gifDir).entryList(QDir::Files | QDir::NoDotAndDotDot).isEmpty());
 
         const QString avatarDir = StorageManager::directory(QStringLiteral("avatars"));
         const QVariant prevDlDir = QSettings().value(QStringLiteral("settings/downloadDir"));

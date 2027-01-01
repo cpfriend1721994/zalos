@@ -13,6 +13,7 @@
 #include <QtQml/qqmlregistration.h>
 
 #include <functional>
+#include <optional>
 
 #include "call_views.h"
 
@@ -68,7 +69,9 @@ public:
     Q_INVOKABLE void startScreenShareTarget(const QString& targetId);
     Q_INVOKABLE void closeScreenPicker();
 
-    void prepareCall(bool cameraOn);
+    void prepareCall(bool wantCamera);
+    void refreshCamera();
+    void setCameraPresent(bool present);
     void planCamera(bool on) { m_cameraOn = on; }
     void setPreferredCamera(const QString& id);
     void setCallConnected(bool connected, bool justConnected);
@@ -86,6 +89,7 @@ signals:
 
 private:
     CameraSender* sender();
+    bool probeCamera();
     void applyScreenShareTarget(const QString& targetId);
     void syncScreenSourceViews();
     void loadPreviews(QList<ScreenSourceDesc> screens, const QList<QPair<QRect, QImage>>& shots);
@@ -95,6 +99,7 @@ private:
     QPointer<Media::ZVideoSink> m_localSink;
     QString m_preferredCameraId;
     QString m_cameraError;
+    mutable std::optional<bool> m_cameraPresent;
     bool m_cameraOn{false};
     bool m_prevCameraOn{false};
     bool m_screenShareOn{false};

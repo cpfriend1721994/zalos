@@ -26,6 +26,7 @@
 #include "platform/language.h"
 #include "platform/shortcut_map.h"
 #include "platform/sound_engine.h"
+#include "platform/storage_manager.h"
 #include "platform/ui_state.h"
 #include "sync/mobile_history_sync.h"
 #include "views/chat_pin_views.h"
@@ -42,6 +43,7 @@
 #include "reaction_board.h"
 #include "app_preferences.h"
 #include "base/background_job.h"
+#include "local_echo.h"
 #include "base/app_settings.h"
 #include "read_state.h"
 #include "vietqr.h"
@@ -192,11 +194,9 @@ void ZaloClient::settleAttachment(const QString& convId, const QString& localId,
                             : L("Không gửi được tệp: ", "Couldn't send the file: ")) + reason);
         return;
     }
-    const QString serverId = idOf(data.toObject().value("msgId"));
     const QString cdnUrl = data.toObject().value("cdnUrl").toString();
     if (!cdnUrl.isEmpty()) m_messageModel->setMedia(convId, localId, cdnUrl);
-    m_messageModel->setStatus(convId, localId, QStringLiteral("sent"));
-    if (!serverId.isEmpty()) m_messageModel->confirmMessage(convId, localId, serverId);
+    settleSentEcho(m_messageModel, convId, localId, data);
 }
 
 void ZaloClient::sendStickerItem(qint64 stickerId, qint64 cateId, int type) {
@@ -225,9 +225,7 @@ void ZaloClient::postSticker(const QVariantMap& sticker) {
     const qint64 ttl = m_conversationActions->conversationAutoDelete(convId);
     const auto done = [this, convId, localId](bool ok, const QJsonValue& data, const QString& error, int code) {
         if (ok) {
-            m_messageModel->setStatus(convId, localId, QStringLiteral("sent"));
-            const QString serverId = idOf(data.toObject().value("msgId"));
-            if (!serverId.isEmpty()) m_messageModel->confirmMessage(convId, localId, serverId);
+            settleSentEcho(m_messageModel, convId, localId, data);
         } else {
             m_messageModel->setStatus(convId, localId, QStringLiteral("failed"));
             failNotice("Không gửi được sticker: ", "Couldn't send the sticker: ", error, code);
@@ -446,7 +444,7 @@ void ZaloClient::forwardMessageIdsTo(const QString& targetThreadId, const QStrin
 
 void ZaloClient::sendGifFromUrl(const QString& url) {
     if (!UrlPolicy::isWebUrl(QUrl(url)) || m_currentConvId.isEmpty()) return;
-    const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/gifs");
+    const QString dir = Platform::StorageManager::directory(QStringLiteral("gifs"));
     QDir().mkpath(dir);
     const QString path = dir + QLatin1Char('/')
                          + QString::fromLatin1(QCryptographicHash::hash(url.toUtf8(), QCryptographicHash::Sha1).toHex())
@@ -904,6 +902,18 @@ QString ZaloClient::currentConversationStatus() const {
     return m_presence->lastOnlineText();
 }
 
+QString ZaloClient::currentConversationSubtitle() const {
+    if (m_currentConvId.isEmpty() || currentConversationIsCloud()) return {};
+    if (currentConversationIsGroup()) {
+        const int members = currentConversationMemberCount();
+        return members > 0 ? QString::number(members) + L(" thành viên", " members") : L("Nhóm", "Group");
+    }
+    if (currentConversationIsOnline()) return L("Đang hoạt động", "Active now");
+    const QString status = currentConversationStatus();
+    if (!status.isEmpty()) return status;
+    return currentConversationHasPresence() ? L("Truy cập gần đây", "Recently active") : QString();
+}
+
 bool ZaloClient::currentConversationHasPresence() const {
     if (m_currentConvId.isEmpty() || currentConversationIsGroup() || currentConversationIsCloud()) return false;
     if (currentConversationIsOfficial() || m_inactiveIds.contains(m_currentConvId)) return false;
@@ -918,33 +928,28 @@ void ZaloClient::noticeCallUnavailable(const QString& reason) {
     emit notice(L("Chưa gọi được: ", "Calls unavailable: ") + why);
 }
 
+bool ZaloClient::callsReady() {
+    m_calls->refreshAvailability();
+    if (m_calls->isAvailable()) return true;
+    noticeCallUnavailable(m_calls->unavailableReason());
+    return false;
+}
+
 void ZaloClient::startVoiceCall() {
     if (m_currentConvId.isEmpty() || currentConversationIsGroup() || !currentConversationCanCall()) return;
-    m_calls->refreshAvailability();
-    if (!m_calls->isAvailable()) {
-        noticeCallUnavailable(m_calls->unavailableReason());
-        return;
-    }
+    if (!callsReady()) return;
     m_calls->startVoiceCall(m_currentConvId, m_currentConvName, m_currentConvAvatar);
 }
 
 void ZaloClient::startVideoCall() {
     if (m_currentConvId.isEmpty() || currentConversationIsGroup() || !currentConversationCanCall()) return;
-    m_calls->refreshAvailability();
-    if (!m_calls->isAvailable()) {
-        noticeCallUnavailable(m_calls->unavailableReason());
-        return;
-    }
+    if (!callsReady()) return;
     m_calls->startVideoCall(m_currentConvId, m_currentConvName, m_currentConvAvatar);
 }
 
 void ZaloClient::startCallWithUser(const QString& userId, const QString& name, const QString& avatar, bool isVideo) {
     if (userId.isEmpty() || userId == myCloudId() || isGroupThread(userId)) return;
-    m_calls->refreshAvailability();
-    if (!m_calls->isAvailable()) {
-        noticeCallUnavailable(m_calls->unavailableReason());
-        return;
-    }
+    if (!callsReady()) return;
     const QString peerName = name.isEmpty() ? m_users.value(userId).name : name;
     if (isVideo) {
         m_calls->startVideoCall(userId, peerName, avatar);
@@ -955,11 +960,7 @@ void ZaloClient::startCallWithUser(const QString& userId, const QString& name, c
 
 void ZaloClient::startGroupCall(bool isVideo) {
     if (m_currentConvId.isEmpty() || !currentConversationIsGroup()) return;
-    m_calls->refreshAvailability();
-    if (!m_calls->isAvailable()) {
-        noticeCallUnavailable(m_calls->unavailableReason());
-        return;
-    }
+    if (!callsReady()) return;
     const QVariantList members = groupMembers(m_currentConvId);
     const auto conv = m_conversationModel->conversation(m_currentConvId);
     const QString groupAvatar = m_currentConvAvatar.isEmpty() ? conv.avatarUrl : m_currentConvAvatar;
@@ -969,11 +970,7 @@ void ZaloClient::startGroupCall(bool isVideo) {
 
 void ZaloClient::startGroupCallWith(const QString& groupId, const QStringList& memberIds) {
     if (groupId.isEmpty() || groupId != m_currentConvId || !currentConversationIsGroup() || memberIds.isEmpty()) return;
-    m_calls->refreshAvailability();
-    if (!m_calls->isAvailable()) {
-        noticeCallUnavailable(m_calls->unavailableReason());
-        return;
-    }
+    if (!callsReady()) return;
     const QSet<QString> wanted(memberIds.cbegin(), memberIds.cend());
     QVariantList chosen;
     for (const QVariant& item : groupMembers(groupId)) {

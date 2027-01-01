@@ -252,6 +252,7 @@ private:
     CallCapture::Link captureLink();
     bool m_cameraOffAnnounced{false};
     bool deferUntilEngineRetired(std::function<void()> start);
+    QJsonObject endedState(const QJsonValue& statusCode) const;
     void publishState();
     void syncStateViews();
     void syncInvite();

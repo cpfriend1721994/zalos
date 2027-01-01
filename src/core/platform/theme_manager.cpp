@@ -7,6 +7,7 @@
 #include <QFont>
 #include <QPalette>
 #include <QCoreApplication>
+#include <QScopedValueRollback>
 #include <algorithm>
 #include <cmath>
 
@@ -85,18 +86,14 @@ void ThemeManager::setThemeMode(int mode) {
     settings.setValue("appearance/themeMode", m_themeMode);
     emit themeModeChanged(m_themeMode);
 
-    if (m_themeMode == 0) {
-        setDarkMode(false);
-    } else if (m_themeMode == 1) {
-        setDarkMode(true);
-    } else {
+    const bool followsSystem = m_themeMode != ZaloLight && m_themeMode != ZaloDark;
+    if (followsSystem) {
+        const QScopedValueRollback<bool> hold(m_themeApplyHeld, true);
         detectGnomeOrPortalTheme();
         detectKdeTheme();
         detectSystemAccentColor();
-        setDarkMode(m_systemIsDark);
     }
-    syncApplicationPalette();
-    notifyThemeColorsChanged();
+    applyTheme(followsSystem ? m_systemIsDark : m_themeMode == ZaloDark);
 }
 
 int ThemeManager::normalizeLightVariant(int variant) {
@@ -191,15 +188,20 @@ bool ThemeManager::hasCustomAccent() const {
 }
 
 void ThemeManager::setDarkMode(bool dark) {
-    if (m_isDarkMode != dark) {
-        m_isDarkMode = dark;
-        syncApplicationPalette();
-        emit darkModeChanged(m_isDarkMode);
-        notifyThemeColorsChanged();
-    }
+    if (m_isDarkMode != dark) applyTheme(dark);
+}
+
+void ThemeManager::applyTheme(bool dark) {
+    if (m_themeApplyHeld) return;
+    const bool changed = m_isDarkMode != dark;
+    m_isDarkMode = dark;
+    syncApplicationPalette();
+    if (changed) emit darkModeChanged(m_isDarkMode);
+    notifyThemeColorsChanged();
 }
 
 void ThemeManager::notifyThemeColorsChanged() {
+    if (m_themeApplyHeld) return;
     refreshSystemPreview();
     refreshThemeTokens();
     emit themeColorsChanged();

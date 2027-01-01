@@ -17,6 +17,7 @@
 #include <QUrl>
 
 #include <memory>
+#include <utility>
 
 namespace Zalos::Core::Paint {
 
@@ -86,8 +87,7 @@ void AvatarItem::frame() {
     update();
 }
 
-void AvatarItem::setAvatarUrl(const QString& url) {
-    if (m_picture.url == url) return;
+void AvatarItem::changePicture(const QString& url) {
     m_picture.url = url;
     m_picture.image = QImage();
     m_picture.imageSize = {};
@@ -101,8 +101,27 @@ void AvatarItem::setAvatarUrl(const QString& url) {
     if (url.isEmpty()) m_slowTimer.stop();
     else m_slowTimer.start(kSlowLoadMs, this);
     load(m_picture, m_scaledSize);
+}
+
+void AvatarItem::setAvatarUrl(const QString& url) {
+    if (m_picture.url == url) return;
+    changePicture(url);
     rebuildMembers();
     emit avatarUrlChanged();
+    markContentDirty();
+}
+
+void AvatarItem::setPeople(const QString& url, bool group, int count, const QVariantList& members) {
+    const bool newPicture = m_picture.url != url;
+    const bool newPeople = m_isGroup != group || m_memberCount != count || m_memberAvatars != members;
+    if (!newPicture && !newPeople) return;
+    m_isGroup = group;
+    m_memberCount = count;
+    m_memberAvatars = members;
+    if (newPicture) changePicture(url);
+    rebuildMembers();
+    if (newPicture) emit avatarUrlChanged();
+    if (newPeople) emit appearanceChanged();
     markContentDirty();
 }
 
@@ -268,7 +287,6 @@ QPointF AvatarItem::cellPosition(int index) const {
 void AvatarItem::rebuildMembers() {
     const int total = int(m_memberAvatars.size());
     const int wanted = isGroup() && m_picture.url.isEmpty() ? qMin(m_memberCount > kMaxMembers ? kMaxMembers - 1 : kMaxMembers, total) : 0;
-    const bool resized = wanted != m_shownMembers;
     m_shownMembers = wanted;
     if (wanted == 0) {
         if (m_members) {
@@ -278,6 +296,8 @@ void AvatarItem::rebuildMembers() {
         return;
     }
     if (!m_members) m_members = std::make_unique<std::array<Picture, kMaxMembers>>();
+    const int side = cellSize();
+    const bool resized = std::exchange(m_loadedCellSize, side) != side;
     for (int i = 0; i < kMaxMembers; ++i) {
         Picture& member = (*m_members)[size_t(i)];
         const QVariantMap map = i < wanted ? memberMap(m_memberAvatars.at(i)) : QVariantMap();
@@ -285,14 +305,15 @@ void AvatarItem::rebuildMembers() {
         const QString url = map.value(QStringLiteral("avatar")).toString();
         if (member.url == url && !resized) continue;
         member.url = url;
-        load(member, cellSize());
+        load(member, side);
     }
 }
 
 void AvatarItem::loadAll() {
     load(m_picture, m_scaledSize);
     if (!m_members) return;
-    for (int i = 0; i < m_shownMembers; ++i) load((*m_members)[size_t(i)], cellSize());
+    m_loadedCellSize = cellSize();
+    for (int i = 0; i < m_shownMembers; ++i) load((*m_members)[size_t(i)], m_loadedCellSize);
 }
 
 void AvatarItem::drop(Picture& picture) {

@@ -10,11 +10,6 @@ ZPopup {
     objectName: "quickMsgPopup"
     property bool formOpen: false
     property real editId: 0
-    property real deleteTargetId: 0
-    function askDelete(id: real): void {
-        quickMsgPopup.deleteTargetId = id;
-        qmDeleteConfirm.open();
-    }
     function openQuickForm(id: real, keyword: string, content: string): void {
         quickMsgPopup.editId = id;
         qmKeywordField.text = keyword;
@@ -37,17 +32,6 @@ ZPopup {
     background: ZSurface {
         border.color: ThemeManager.popupBorderColor
         radius: Theme.radiusMedium
-    }
-
-    ZConfirmDialog {
-        id: qmDeleteConfirm
-        objectName: "qmDeleteConfirmDialog"
-        maxWidth: 340
-        danger: true
-        title: I18n.t("Xóa tin nhắn nhanh này?", "Delete this quick message?")
-        message: I18n.t("Tin nhắn nhanh sẽ bị xóa và không thể khôi phục.", "This quick message will be deleted and cannot be restored.")
-        okText: I18n.t("Xóa", "Delete")
-        onAccepted: ZaloClient.quickMessages.remove(quickMsgPopup.deleteTargetId)
     }
 
     contentItem: Flickable {
@@ -196,7 +180,7 @@ ZPopup {
                         iconSize: 14
                         iconColor: Theme.badgeRed
                         tooltip: I18n.t("Xóa tin nhắn nhanh", "Delete quick message")
-                        onClicked: quickMsgPopup.askDelete(quickView.quickId)
+                        onClicked: Confirm.deleteQuickMessage(quickView.quickId)
                     }
                 }
             }

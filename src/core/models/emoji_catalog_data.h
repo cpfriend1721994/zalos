@@ -19,8 +19,6 @@ enum CategoryIndex : quint8 {
 };
 
 struct CategoryDef {
-    const char* id;
-    const char* glyph;
     const char* nameVi;
     const char* nameEn;
 };
@@ -33,17 +31,17 @@ struct EmojiDef {
 };
 
 inline constexpr CategoryDef kCategories[] = {
-    {"recent",     "clock", "Gần đây",              "Recent"},
-    {"zalo",       "😄",    "Zalo cảm xúc",         "Zalo Emoji"},
-    {"smileys",    "😀",    "Mặt cười & Cảm xúc",   "Smileys & Emotion"},
-    {"people",     "👋",    "Con người & Cử chỉ",   "People & Body"},
-    {"animals",    "🐾",    "Động vật & Thiên nhiên","Animals & Nature"},
-    {"food",       "🍔",    "Đồ ăn & Đồ uống",      "Food & Drink"},
-    {"travel",     "✈️",    "Du lịch & Địa điểm",   "Travel & Places"},
-    {"activities", "⚽",    "Hoạt động & Thể thao", "Activities"},
-    {"objects",    "💡",    "Đồ vật & Công việc",   "Objects"},
-    {"symbols",    "❤️",    "Ký hiệu & Biểu tượng", "Symbols"},
-    {"flags",      "🇻🇳",   "Cờ các quốc gia",      "Flags"},
+    {"Gần đây", "Recent"},
+    {"Zalo cảm xúc", "Zalo Emoji"},
+    {"Mặt cười & Cảm xúc", "Smileys & Emotion"},
+    {"Con người & Cử chỉ", "People & Body"},
+    {"Động vật & Thiên nhiên", "Animals & Nature"},
+    {"Đồ ăn & Đồ uống", "Food & Drink"},
+    {"Du lịch & Địa điểm", "Travel & Places"},
+    {"Hoạt động & Thể thao", "Activities"},
+    {"Đồ vật & Công việc", "Objects"},
+    {"Ký hiệu & Biểu tượng", "Symbols"},
+    {"Cờ các quốc gia", "Flags"},
 };
 
 inline constexpr EmojiDef kEmojis[] = {

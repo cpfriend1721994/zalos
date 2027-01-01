@@ -1,5 +1,6 @@
 #include "views/shell_menu_model.h"
 
+#include "models/cloud_items_model.h"
 #include "models/conversation_model.h"
 #include "network/business_tools.h"
 #include "network/conversation_actions.h"
@@ -65,6 +66,7 @@ ShellMenuModel::ShellMenuModel(QObject* parent) : ActionMenuModel(parent) {
     follow(m_client->labelRows(), &LabelRowsView::changed);
     follow(m_client->screenshot(), &Platform::ScreenshotService::captureDelayChanged);
     follow(m_client->conversationModel(), &Models::ConversationModel::filterChanged, &Models::ConversationModel::unreadCountChanged);
+    follow(m_client->cloudItems(), &Models::CloudItemsModel::menuChanged, &Models::CloudItemsModel::selectionChanged);
 }
 
 void ShellMenuModel::fill(MenuRows& rows) {
@@ -77,6 +79,7 @@ void ShellMenuModel::fill(MenuRows& rows) {
     case LabelFolder: fillLabelFolder(rows); break;
     case LabelFilter: fillLabelFilter(rows); break;
     case TypeFilter: fillTypeFilter(rows); break;
+    case CloudItem: fillCloudItem(rows); break;
     }
 }
 
@@ -161,8 +164,31 @@ void ShellMenuModel::fillTypeFilter(MenuRows& rows) {
         .enabled(conversations->totalUnreadCount() > 0);
 }
 
+void ShellMenuModel::fillCloudItem(MenuRows& rows) {
+    ZaloClient* client = m_client;
+    auto* cloud = client->cloudItems();
+    const QStringList targets = cloud->menuTargets();
+    const qsizetype count = targets.size();
+    const QString docs = client->myCloudId();
+    rows.add(QStringLiteral("cloudMenuForward"), "forward",
+             count > 1 ? L("Chuyển tiếp %1 tin nhắn", "Forward %1 messages").arg(count) : L("Chuyển tiếp", "Forward"),
+             [client, targets] { client->openForwardModalMulti(targets); })
+        .enabled(count > 0 && !docs.isEmpty() && client->currentConversationId() == docs);
+    if (count == 1) {
+        const QString only = targets.constFirst();
+        rows.add(QStringLiteral("cloudMenuOpenMessage"), "chat", L("Mở tin nhắn", "Open message"), [this, only] { emit messageRequested(only); });
+        if (cloud->selectedCount() == 0)
+            rows.add(QStringLiteral("cloudMenuSelect"), "check", L("Chọn nhiều", "Select multiple"), [cloud, only] { cloud->toggleSelected(only); });
+    }
+    rows.add(QStringLiteral("cloudMenuDelete"), "trash", count > 1 ? L("Xóa %1 mục", "Delete %1 items").arg(count) : L("Xóa", "Delete"),
+             [targets] { ConfirmActions().deleteCloudItems(targets); })
+        .danger()
+        .enabled(count > 0 && !docs.isEmpty());
+}
+
 ChatMenuModel::ChatMenuModel(QObject* parent) : ActionMenuModel(parent) {
-    if (m_client) follow(m_client.data(), &ZaloClient::currentConversationChanged, &ZaloClient::currentConversationDetailsChanged);
+    if (m_client) follow(m_client.data(), &ZaloClient::currentConversationChanged, &ZaloClient::currentConversationDetailsChanged,
+                         &ZaloClient::groupMembersChanged);
 }
 
 void ChatMenuModel::fill(MenuRows& rows) {
@@ -200,23 +226,28 @@ void ChatMenuModel::fillReportReasons(MenuRows& rows) {
     ZaloClient* client = m_client;
     for (const ReportReason& reason : kReportReasons) {
         rows.add(QString::fromLatin1(reason.row), "", L(reason.vi, reason.en),
-                 [client, id = client->currentConversationId(), code = reason.code] { client->reportAbuse(id, false, code); });
+                 [client, id = m_targetId, code = reason.code] { client->reportAbuse(id, false, code); });
     }
     rows.add(QStringLiteral("reportReasonOther"), "", L("Lý do khác…", "Other reason…"), [this] { emit otherReasonRequested(); });
 }
 
 void ChatMenuModel::fillMember(MenuRows& rows) {
     ZaloClient* client = m_client;
-    const auto ask = [this](const char* action) { return [this, action] { emit confirmRequested(QString::fromLatin1(action)); }; };
-    if (m_myRole == QLatin1String("owner")) {
+    const QString group = m_targetId;
+    const QString id = m_memberId;
+    const QString name = m_memberName;
+    if (client->myGroupRole(group) == QLatin1String("owner")) {
         const bool deputy = m_memberRole == QLatin1String("admin");
         rows.add(QStringLiteral("memberDeputyRow"), deputy ? "shield_off" : "user_check",
                  deputy ? L("Gỡ quyền phó nhóm", "Remove as deputy") : L("Thêm làm phó nhóm", "Make deputy"),
-                 [client, group = client->currentConversationId(), id = m_memberId, deputy] { client->groupAdmin()->setGroupDeputy(group, id, !deputy); });
-        rows.add(QStringLiteral("memberOwnerRow"), "shield", L("Chuyển quyền trưởng nhóm", "Transfer ownership"), ask("owner"));
+                 [client, group, id, deputy] { client->groupAdmin()->setGroupDeputy(group, id, !deputy); });
+        rows.add(QStringLiteral("memberOwnerRow"), "shield", L("Chuyển quyền trưởng nhóm", "Transfer ownership"),
+                 [group, id, name] { ConfirmActions().transferGroupOwner(group, id, name); });
     }
-    rows.add(QStringLiteral("memberKickRow"), "user_remove", L("Xóa khỏi nhóm", "Remove from group"), ask("kick")).danger();
-    rows.add(QStringLiteral("memberBlockRow"), "block", L("Chặn khỏi nhóm", "Block from group"), ask("block")).danger();
+    rows.add(QStringLiteral("memberKickRow"), "user_remove", L("Xóa khỏi nhóm", "Remove from group"),
+             [group, id, name] { ConfirmActions().removeGroupMember(group, id, name); }).danger();
+    rows.add(QStringLiteral("memberBlockRow"), "block", L("Chặn khỏi nhóm", "Block from group"),
+             [group, id, name] { ConfirmActions().blockGroupMember(group, id, name); }).danger();
 }
 
 }

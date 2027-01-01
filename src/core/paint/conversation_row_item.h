@@ -26,7 +26,6 @@ class ConversationRowItem : public DrawnItem {
     Q_PROPERTY(QString labelStyle READ labelStyle WRITE setLabelStyle NOTIFY labelStyleChanged FINAL)
     Q_PROPERTY(QString title READ title NOTIFY textsChanged FINAL)
     Q_PROPERTY(QString subtitle READ subtitle NOTIFY textsChanged FINAL)
-    Q_PROPERTY(QColor subtitleColor READ subtitleColor NOTIFY textsChanged FINAL)
     Q_PROPERTY(QString timeText READ timeText NOTIFY textsChanged FINAL)
     Q_PROPERTY(bool shortWindow READ shortWindow WRITE setShortWindow NOTIFY shortWindowChanged FINAL)
     Q_PROPERTY(bool selectionMode READ selectionMode WRITE setSelectionMode NOTIFY selectionModeChanged FINAL)
@@ -79,7 +78,6 @@ public:
     void setLabelStyle(const QString& style) { assign(m_labelStyle, style, &ConversationRowItem::labelStyleChanged); }
     QString title() const { return m_title; }
     QString subtitle() const { return m_subtitle; }
-    QColor subtitleColor() const { return m_subtitleColor; }
     QString timeText() const { return m_timeText; }
     bool isCurrent() const { return m_current; }
     void setIsCurrent(bool value) { assign(m_current, value, &ConversationRowItem::isCurrentChanged); }

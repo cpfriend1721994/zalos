@@ -9,9 +9,7 @@ Rectangle {
     clip: true
     color: ThemeManager.surfaceColor
 
-    readonly property bool isPinned: ZaloClient.currentConversationPinned
-    readonly property bool isMuted: ZaloClient.currentConversationMuted
-    readonly property int quickActionWidth: Math.max(Theme.dp48, Math.min(Theme.dp(84), Math.floor((width - Theme.dp24 - Theme.dp6 * (infoView.actionColumns - 1)) / infoView.actionColumns)))
+    readonly property int quickActionWidth: Math.max(Theme.dp48, Math.min(Theme.dp(84), Math.floor((width - Theme.dp24 - Theme.dp6 * (quickActions.gridColumns - 1)) / quickActions.gridColumns)))
     readonly property list<var> ttlLabels: [I18n.t("Tắt", "Off"), I18n.t("1 ngày", "1 day"),
         I18n.t("7 ngày", "7 days"), I18n.t("14 ngày", "14 days")]
     readonly property list<var> noMemberAvatars: []
@@ -20,7 +18,6 @@ Rectangle {
         id: popups
         anchors.fill: root
         groupDesc: infoView.groupDesc
-        myRole: infoView.myRole
         onChangePhotoRequested: groupPhotoDialog.open()
         onSaveReminderRequested: function(id: string, title: string, dateText: string, timeText: string, emoji: string, repeatIndex: int): void {
             infoView.saveReminder(id, title, dateText, timeText, emoji, repeatIndex);
@@ -29,13 +26,15 @@ Rectangle {
 
     component QuickAction: ColumnLayout {
         id: qa
-        property string iconName: ""
-        property string caption: ""
-        property bool active: false
-        property bool danger: false
+        required property string name
+        required property string icon
+        required property string caption
+        required property bool usable
+        required property bool lit
+        required property bool danger
         readonly property int circleSize: Math.min(Theme.dp36, Math.max(Theme.dp28, root.quickActionWidth - Theme.dp6))
-        signal triggered()
 
+        objectName: qa.name
         spacing: Theme.dp6
         Layout.preferredWidth: root.quickActionWidth
         Layout.alignment: Qt.AlignTop
@@ -46,15 +45,15 @@ Rectangle {
             Layout.alignment: Qt.AlignHCenter
             Layout.preferredWidth: qa.circleSize
             Layout.preferredHeight: qa.circleSize
-            enabled: infoView.hasConversation
+            enabled: qa.usable
             opacity: qaCircle.enabled ? 1.0 : 0.5
-            iconName: qa.iconName
-            iconColor: qa.danger ? Theme.badgeRed : (qa.active ? ThemeManager.accentTonalTextColor : ThemeManager.textColor)
-            color: qa.active ? ThemeManager.accentTonalColor
+            iconName: qa.icon
+            iconColor: qa.danger ? Theme.badgeRed : (qa.lit ? ThemeManager.accentTonalTextColor : ThemeManager.textColor)
+            color: qa.lit ? ThemeManager.accentTonalColor
                              : (qaCircle.hovered ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor)
             pressedScale: 1.0
             Accessible.name: qa.caption
-            onClicked: qa.triggered()
+            onClicked: quickActions.run(qa.name, qa)
         }
 
         ZCaption {
@@ -242,96 +241,17 @@ Rectangle {
                     Layout.alignment: Qt.AlignHCenter
                     Layout.topMargin: Theme.dp8
                     Layout.bottomMargin: Theme.dp4
-                    columns: infoView.actionColumns
+                    columns: quickActions.gridColumns
                     rowSpacing: Theme.dp8
                     columnSpacing: Theme.dp6
 
-                    QuickAction {
-                        iconName: root.isMuted ? "bell_off" : "bell"
-                        active: root.isMuted
-                        caption: root.isMuted ? I18n.t("Bật thông báo", "Unmute") : I18n.t("Tắt thông báo", "Mute")
-                        onTriggered: ZaloClient.conversationActions.muteConversation(ZaloClient.currentConversationId)
-                    }
-
-                    QuickAction {
-                        iconName: "pin"
-                        active: root.isPinned
-                        caption: root.isPinned ? I18n.t("Bỏ ghim", "Unpin") : I18n.t("Ghim hội thoại", "Pin chat")
-                        onTriggered: ZaloClient.conversationActions.pinConversation(ZaloClient.currentConversationId)
-                    }
-
-                    QuickAction {
-                        objectName: "infoHideRow"
-                        visible: infoView.showHide
-                        iconName: infoView.hiddenNow ? "eye" : "eye_off"
-                        caption: infoView.hiddenNow ? I18n.t("Bỏ ẩn", "Unhide") : I18n.t("Ẩn trò chuyện", "Hide chat")
-                        onTriggered: ZaloClient.requestHiddenFlow(infoView.hiddenNow ? "unhide" : "hide",
-                                                                  ZaloClient.currentConversationId, true)
-                    }
-
-                    QuickAction {
-                        objectName: "infoAddMemberAction"
-                        visible: infoView.showAdd
-                        iconName: "user_add"
-                        caption: I18n.t("Thêm thành viên", "Add member")
-                        onTriggered: ZaloClient.ui.openAddMembers(ZaloClient.currentConversationId)
-                    }
-
-                    QuickAction {
-                        objectName: "infoManageGroupAction"
-                        visible: infoView.showManage
-                        iconName: "settings"
-                        caption: I18n.t("Quản lý nhóm", "Manage group")
-                        onTriggered: ZaloClient.groupAdmin.openManage(ZaloClient.currentConversationId)
-                    }
-
-                    QuickAction {
-                        objectName: "infoBlockAction"
-                        visible: infoView.showBlockReport
-                        active: ZaloClient.currentConversationBlocked
-                        iconName: "block"
-                        caption: ZaloClient.currentConversationBlocked ? I18n.t("Bỏ chặn", "Unblock") : I18n.t("Chặn", "Block")
-                        onTriggered: {
-                            if (ZaloClient.currentConversationBlocked) ZaloClient.blockList.unblock(ZaloClient.currentConversationId);
-                            else popups.openBlockUser();
+                    Repeater {
+                        model: InfoActionModel {
+                            id: quickActions
+                            onReportRequested: function(anchor: Item): void { popups.openReportMenu(anchor); }
+                            onLeaveRequested: popups.openLeaveGroup()
                         }
-                    }
-
-                    QuickAction {
-                        objectName: "infoDeleteHistoryAction"
-                        visible: infoView.showDeleteHistory
-                        danger: true
-                        iconName: "trash"
-                        caption: I18n.t("Xóa hội thoại", "Delete conversation")
-                        onTriggered: popups.openDeleteHistory()
-                    }
-
-                    QuickAction {
-                        id: reportAction
-                        objectName: "infoReportAction"
-                        visible: infoView.showBlockReport
-                        danger: true
-                        iconName: "flag"
-                        caption: I18n.t("Báo xấu", "Report")
-                        onTriggered: popups.openReportMenu(reportAction)
-                    }
-
-                    QuickAction {
-                        objectName: "infoDisbandGroupAction"
-                        visible: infoView.showDisband
-                        danger: true
-                        iconName: "group_disband"
-                        caption: I18n.t("Giải tán", "Disband")
-                        onTriggered: popups.askConfirm("disperse", "", "")
-                    }
-
-                    QuickAction {
-                        objectName: "infoLeaveGroupAction"
-                        visible: infoView.showLeave
-                        danger: true
-                        iconName: "logout"
-                        caption: I18n.t("Rời nhóm", "Leave group")
-                        onTriggered: popups.askConfirm("leave", "", "")
+                        delegate: QuickAction {}
                     }
                 }
 

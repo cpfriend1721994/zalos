@@ -60,6 +60,9 @@ public:
     int bytesPerLine(int plane) const;
     QImage toImage() const;
 
+    static void releasePool();
+    static qsizetype pooledBufferCount();
+
 private:
     struct Buffer {
         QSize size;
@@ -70,6 +73,8 @@ private:
         QByteArray planes[3];
         QImage image;
     };
+    struct Pool;
+    static Pool& pool();
 
     std::shared_ptr<Buffer> m_buffer;
 };

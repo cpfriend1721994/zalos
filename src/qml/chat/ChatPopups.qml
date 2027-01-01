@@ -240,41 +240,17 @@ Item {
         ZPopupMenu {
             id: pinItemMenu
             objectName: "pinItemMenu"
-            PinTopicView {
-                id: pinMenuTopic
-                source: pinItemMenu.topic
-            }
-            readonly property var topic: popups.pinMenuTopicValue
-            readonly property int topicIndex: popups.pinMenuTopicIndex
-            readonly property string topicId: pinMenuTopic.topicId
-            readonly property string topicMsgId: pinMenuTopic.msgId
-            readonly property string topicCliMsgId: pinMenuTopic.cliMsgId
-            readonly property string topicTitle: pinMenuTopic.title
             contentItem: ColumnLayout {
                 spacing: Theme.dp2
-                ZMenuRow {
-                    visible: pinItemMenu.topicMsgId !== ""
-                    icon: "open_external"
-                    label: I18n.t("Xem trong chat", "Show in chat")
-                    onTriggered: popups.jumpRequested(pinItemMenu.topicMsgId, pinItemMenu.topicCliMsgId, ChatRevealFlow.CollapsePin)
-                }
-                ZMenuRow {
-                    visible: pinItemMenu.topicTitle !== ""
-                    icon: "copy"
-                    label: I18n.t("Sao chép", "Copy")
-                    onTriggered: popups.copyPinText(ZaloClient.pins.detailText(pinItemMenu.topicId) || pinItemMenu.topicTitle)
-                }
-                ZMenuRow {
-                    visible: pinItemMenu.topicIndex > 0
-                    icon: "vertical_align_top"
-                    label: I18n.t("Đưa lên đầu", "Pin to top")
-                    onTriggered: ZaloClient.pins.moveToTop(pinItemMenu.topicId)
-                }
-                ZMenuRow {
-                    icon: "pin"
-                    danger: true
-                    label: I18n.t("Bỏ ghim", "Unpin")
-                    onTriggered: ZaloClient.pins.unpin(pinItemMenu.topicId)
+                ZActionRows {
+                    owner: pinItemMenu
+                    actions: PinMenuModel {
+                        topic: popups.pinMenuTopicValue
+                        topicIndex: popups.pinMenuTopicIndex
+                        onJumpRequested: function(msgId: string, cliMsgId: string): void {
+                            popups.jumpRequested(msgId, cliMsgId, ChatRevealFlow.CollapsePin);
+                        }
+                    }
                 }
             }
         }

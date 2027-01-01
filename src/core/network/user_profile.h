@@ -70,6 +70,8 @@ public:
         std::function<int(const QString& uid)> pendingRequest;
         std::function<bool()> windowOpen;
         std::function<void(const QString& uid, const QString& name, const QString& avatar, const QJsonObject& profile)> remember;
+        std::function<QString(const QString& uid)> knownFullAvatar;
+        std::function<void(const QString& uid, const QString& url, const QString& thumb)> rememberFullAvatar;
         std::function<QString()> downloadDir;
         std::function<void(const QString& path)> openQrForward;
     };
@@ -77,6 +79,7 @@ public:
     explicit UserProfile(Hooks hooks, QObject* parent = nullptr);
 
     static QString backgroundOf(const QJsonObject& profile);
+    static QString fullAvatarIn(const QJsonValue& reply);
     static int friendRequestStateOf(const QJsonObject& status);
 
     QString userId() const { return m_shown.userId; }
@@ -167,6 +170,7 @@ private:
     Data m_shown;
     Data m_mine;
     QString m_fullAvatar;
+    bool m_fullAvatarKnown{false};
     bool m_loading{false};
     QVariantList m_relatedGroups;
     QSet<QString> m_feedBlockedIds;

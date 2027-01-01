@@ -284,35 +284,20 @@ void SocialViews::shrinkPools() {
     if (m_groupPreview) m_groupPreview->shrinkPools();
 }
 
-NameFilterProxyModel::NameFilterProxyModel(QObject* parent) : QSortFilterProxyModel(parent) {
+NameFilterProxyModel::NameFilterProxyModel(QObject* parent) : CountedProxyModel(parent) {
     setDynamicSortFilter(true);
-    connect(this, &QAbstractItemModel::rowsInserted, this, &NameFilterProxyModel::syncCount);
-    connect(this, &QAbstractItemModel::rowsRemoved, this, &NameFilterProxyModel::syncCount);
-    connect(this, &QAbstractItemModel::modelReset, this, &NameFilterProxyModel::syncCount);
-    connect(this, &QAbstractItemModel::layoutChanged, this, &NameFilterProxyModel::syncCount);
-    connect(this, &QAbstractProxyModel::sourceModelChanged, this, [this]() {
-        refreshRoleIds();
-        syncCount();
-    });
+    connect(this, &QAbstractProxyModel::sourceModelChanged, this, &NameFilterProxyModel::refreshRoleIds);
 }
 
 void NameFilterProxyModel::setQuery(const QString& query) {
-    const QString folded = foldForSearch(query.trimmed());
-    if (m_query == query && m_foldedQuery == folded) return;
-    const bool filterChanged = (m_foldedQuery != folded);
+    if (m_query == query) return;
     m_query = query;
-    if (filterChanged) {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
-        beginFilterChange();
-        m_foldedQuery = folded;
-        m_terms = foldTerms(query.trimmed());
-        endFilterChange(QSortFilterProxyModel::Direction::Rows);
-#else
-        m_foldedQuery = folded;
-        m_terms = foldTerms(query.trimmed());
-        invalidateFilter();
-#endif
-        syncCount();
+    const QString folded = foldForSearch(query.trimmed());
+    if (m_foldedQuery != folded) {
+        changeFilter([&]() {
+            m_foldedQuery = folded;
+            m_terms = foldTerms(query.trimmed());
+        });
     }
     emit queryChanged();
 }
@@ -342,57 +327,24 @@ void NameFilterProxyModel::refreshRoleIds() {
     }
 }
 
-void NameFilterProxyModel::syncCount() {
-    const int current = rowCount();
-    if (m_count == current) return;
-    m_count = current;
-    emit countChanged();
-}
-
-RowLimitProxyModel::RowLimitProxyModel(QObject* parent) : QSortFilterProxyModel(parent) {
+RowLimitProxyModel::RowLimitProxyModel(QObject* parent) : CountedProxyModel(parent) {
     setDynamicSortFilter(true);
-    connect(this, &QAbstractItemModel::rowsInserted, this, &RowLimitProxyModel::syncCount);
-    connect(this, &QAbstractItemModel::rowsRemoved, this, &RowLimitProxyModel::syncCount);
-    connect(this, &QAbstractItemModel::modelReset, this, &RowLimitProxyModel::syncCount);
-    connect(this, &QAbstractItemModel::layoutChanged, this, &RowLimitProxyModel::syncCount);
-    connect(this, &QAbstractProxyModel::sourceModelChanged, this, &RowLimitProxyModel::syncCount);
 }
 
 void RowLimitProxyModel::setMaxRows(int maxRows) {
     const int clamped = maxRows < 0 ? 0 : maxRows;
     if (m_maxRows == clamped) return;
-#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
-    beginFilterChange();
-    m_maxRows = clamped;
-    endFilterChange(QSortFilterProxyModel::Direction::Rows);
-#else
-    m_maxRows = clamped;
-    invalidateFilter();
-#endif
-    syncCount();
+    changeFilter([&]() { m_maxRows = clamped; });
     emit maxRowsChanged();
 }
 
 void RowLimitProxyModel::refilter() {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
-    beginFilterChange();
-    endFilterChange(QSortFilterProxyModel::Direction::Rows);
-#else
-    invalidateFilter();
-#endif
-    syncCount();
+    changeFilter([]() {});
 }
 
 bool RowLimitProxyModel::filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const {
     if (sourceParent.isValid()) return false;
     return m_maxRows <= 0 || sourceRow < m_maxRows;
-}
-
-void RowLimitProxyModel::syncCount() {
-    const int current = rowCount();
-    if (m_count == current) return;
-    m_count = current;
-    emit countChanged();
 }
 
 FilteredRowModel::FilteredRowModel(QObject* parent) : RowListModel(parent), m_filtered(new NameFilterProxyModel(this)) {}

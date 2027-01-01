@@ -3,6 +3,7 @@
 
 #include "h264_codec.h"
 #include "peer_video.h"
+#include "platform/language.h"
 #include "network/zalo_session.h"
 
 #include <QCoreApplication>
@@ -30,6 +31,22 @@ namespace {
 constexpr qint64 kMaxUiFrameBytes = 4 * 1024 * 1024;
 constexpr qsizetype kQuickReplyChoiceLimit = 5;
 
+QJsonArray invitedPeople(const QVariantList& members) {
+    QJsonArray people;
+    for (const QVariant& item : members) {
+        const QVariantMap m = item.toMap();
+        const QString id = m.value(QStringLiteral("id")).toString();
+        if (id.isEmpty() || m.value(QStringLiteral("isMe")).toBool()) continue;
+        people.append(QJsonObject{{"id", id}, {"name", m.value(QStringLiteral("name")).toString()},
+                                  {"avatar", m.value(QStringLiteral("avatar")).toString()}});
+    }
+    return people;
+}
+
+QString groupCallTitle(const QString& name) {
+    return name.isEmpty() ? Platform::L("Cuộc gọi nhóm", "Group call") : name;
+}
+
 }
 
 bool CallBridge::openRecordingsFolder() const {
@@ -49,6 +66,7 @@ CallBridge::CallBridge(Network::ZaloSession* session, QObject* parent)
     m_capture->setPreferredCamera(m_devices->selectedCameraId());
     connect(m_capture, &CallCapture::stateChanged, this, &CallBridge::syncGroupTiles);
     connect(m_devices, &CallDevices::cameraSelected, m_capture, &CallCapture::setPreferredCamera);
+    connect(m_devices, &CallDevices::camerasScanned, m_capture, &CallCapture::setCameraPresent);
 
     m_idleShutdownTimer = new QTimer(this);
     m_idleShutdownTimer->setSingleShot(true);
@@ -64,8 +82,7 @@ CallBridge::CallBridge(Network::ZaloSession* session, QObject* parent)
         const QString p = phase();
         if (p.isEmpty() || p == QLatin1String("ended")) return;
         if (isGroup()) sendGroupEndFallback(m_groupEndParams);
-        const QString savedName = peerName();
-        const QString savedAvatar = peerAvatar();
+        const QJsonObject endedUi = endedState(QStringLiteral("ended"));
         const bool savedGroup = isGroup();
         const QString savedPeer = m_activePeer;
         const bool savedOutgoing = m_activeOutgoing;
@@ -77,8 +94,7 @@ CallBridge::CallBridge(Network::ZaloSession* session, QObject* parent)
             m_engine.flushSend();
         }
         shutdown();
-        m_ui = QJsonObject{{"phase", "ended"}, {"name", savedName}, {"avatar", savedAvatar},
-                           {"group", savedGroup}, {"statusCode", "ended"}};
+        m_ui = endedUi;
         publishState();
         emit m_capture->stateChanged();
         if (!savedPeer.isEmpty() && !savedBubble) {
@@ -155,6 +171,10 @@ void CallBridge::sendTileWidths() {
         sendUi({{"action", "tile"}, {"src", it.key()}, {"width", it.value()}});
 }
 
+QJsonObject CallBridge::endedState(const QJsonValue& statusCode) const {
+    return {{"phase", "ended"}, {"name", peerName()}, {"avatar", peerAvatar()}, {"group", isGroup()}, {"statusCode", statusCode}};
+}
+
 void CallBridge::publishState() {
     syncStateViews();
     emit stateChanged();
@@ -184,14 +204,7 @@ QStringList CallBridge::busyInvitees() const {
 
 void CallBridge::inviteToGroupCall(const QVariantList& members) {
     if (inviteRoom() <= 0) return;
-    QJsonArray people;
-    for (const QVariant& item : members) {
-        const QVariantMap m = item.toMap();
-        const QString id = m.value(QStringLiteral("id")).toString();
-        if (id.isEmpty() || m.value(QStringLiteral("isMe")).toBool()) continue;
-        people.append(QJsonObject{{"id", id}, {"name", m.value(QStringLiteral("name")).toString()},
-                                  {"avatar", m.value(QStringLiteral("avatar")).toString()}});
-    }
+    const QJsonArray people = invitedPeople(members);
     if (!people.isEmpty()) sendUi({{"action", "invite"}, {"people", people}});
 }
 
@@ -339,6 +352,7 @@ bool CallBridge::ensureEngine() {
         const bool bubbleEmitted = m_bubbleEmitted;
         const QJsonObject groupEnd = m_groupEndParams;
         const int secondsBefore = connectedSeconds();
+        const QJsonObject endedUi = endedState(QStringLiteral("disconnected"));
         shutdown();
         if (!peer.isEmpty() && !isGroup && !endSent && !callId.isUndefined() && !callId.isNull() && m_session) {
             const QString imei = m_session->imei();
@@ -354,8 +368,7 @@ bool CallBridge::ensureEngine() {
         }
         if (isGroup && !endSent) sendGroupEndFallback(groupEnd);
         if (wasInCall || showing) {
-            m_ui = QJsonObject{{"phase", "ended"}, {"name", peerName()}, {"avatar", peerAvatar()}, {"group", isGroup},
-                               {"statusCode", "disconnected"}};
+            m_ui = endedUi;
             publishState();
         }
         if (!peer.isEmpty() && !bubbleEmitted) {
@@ -364,8 +377,9 @@ bool CallBridge::ensureEngine() {
         }
     };
     cbs.onStartFailed = [this]() {
+        const QJsonObject endedUi = endedState(QStringLiteral("disconnected"));
         shutdown();
-        m_ui = QJsonObject{{"phase", "ended"}, {"name", peerName()}, {"avatar", peerAvatar()}, {"statusCode", "disconnected"}};
+        m_ui = endedUi;
         publishState();
     };
     if (!m_engine.start(cbs)) {
@@ -466,6 +480,7 @@ void CallBridge::shutdown() {
         delete m_peerVideoIdle;
         m_peerVideoIdle = nullptr;
     }
+    Media::ZVideoFrame::releasePool();
     emit peerVideoResetRequested();
 }
 
@@ -490,8 +505,7 @@ void CallBridge::onEngineFrame(const QJsonObject& frame) {
             const QString p = phase();
             if (!p.isEmpty() && p != QLatin1String("ended")) {
                 if (m_hangupWatchdog) m_hangupWatchdog->stop();
-                m_ui = QJsonObject{{"phase", "ended"}, {"name", peerName()}, {"avatar", peerAvatar()},
-                                   {"group", isGroup()}, {"statusCode", "ended"}};
+                m_ui = endedState(QStringLiteral("ended"));
                 m_isVideoMode = false;
                 m_capture->stop();
                 publishState();
@@ -651,7 +665,7 @@ void CallBridge::startPeerCall(const QString& peerId, const QString& peerName, c
     m_lastCallVideo = video;
     m_groupMemberAvatars.clear();
     m_groupMemberCount = 0;
-    if (video) m_capture->prepareCall(m_capture->cameraAvailable());
+    if (video) m_capture->prepareCall(true);
     m_ui = QJsonObject{{"phase", "outgoing"}, {"name", peerName}, {"avatar", peerAvatar}, {"video", video}};
     publishState();
     if (video) emit m_capture->stateChanged();
@@ -681,7 +695,7 @@ void CallBridge::joinGroupCall(const QString& callId, const QString& groupId, co
         m_capture->prepareCall(false);
         m_ui = QJsonObject{
             {"phase", "outgoing"},
-            {"name", name.isEmpty() ? QStringLiteral("Cuộc gọi nhóm") : name},
+            {"name", groupCallTitle(name)},
             {"avatar", avatar},
             {"video", isVideo},
             {"group", true}
@@ -749,23 +763,11 @@ void CallBridge::startGroupCall(const QString& groupId, const QString& groupName
     m_groupMemberCount = groupMemberCount > 0
         ? groupMemberCount
         : qMax(static_cast<int>(members.size()), static_cast<int>(m_groupMemberAvatars.size()));
-    m_capture->prepareCall(isVideo && m_capture->cameraAvailable());
-
-    QJsonArray partners;
-    for (const QVariant& item : members) {
-        const QVariantMap m = item.toMap();
-        const QString uid = m.value("id").toString();
-        if (uid.isEmpty() || m.value("isMe").toBool()) continue;
-        partners.append(QJsonObject{
-            {"id", uid},
-            {"name", m.value("name").toString()},
-            {"avatar", m.value("avatar").toString()}
-        });
-    }
+    m_capture->prepareCall(isVideo);
 
     m_ui = QJsonObject{
         {"phase", "outgoing"},
-        {"name", groupName.isEmpty() ? QStringLiteral("Cuộc gọi nhóm") : groupName},
+        {"name", groupCallTitle(groupName)},
         {"avatar", groupAvatar},
         {"video", isVideo},
         {"group", true}
@@ -779,7 +781,7 @@ void CallBridge::startGroupCall(const QString& groupId, const QString& groupName
         {"command", "makeCall"},
         {"data", QJsonObject{
             {"type", isVideo ? 6 : 5},
-            {"partner", partners},
+            {"partner", invitedPeople(members)},
             {"groupInfo", QJsonObject{
                 {"id", groupId},
                 {"name", groupName},
@@ -931,6 +933,7 @@ void CallBridge::onUiMessage(const QJsonObject& msg) {
                 m_groupName.clear();
                 m_groupAvatar.clear();
             }
+            m_capture->refreshCamera();
             emit incomingCall(msg.value("name").toString());
         }
         m_devices->applyEngineState(msg);
@@ -944,9 +947,9 @@ void CallBridge::onUiMessage(const QJsonObject& msg) {
     } else if (type == "close") {
         if (m_hangupWatchdog) m_hangupWatchdog->stop();
         m_activePeer.clear();
-        m_ui = QJsonObject{{"phase", "ended"}, {"name", peerName()}, {"avatar", peerAvatar()}, {"group", isGroup()},
-                           {"text", msg.value("text")}, {"statusCode", msg.value("statusCode")},
-                           {"statusParams", msg.value("statusParams")}};
+        m_ui = endedState(msg.value("statusCode"));
+        m_ui.insert(QLatin1String("text"), msg.value("text"));
+        m_ui.insert(QLatin1String("statusParams"), msg.value("statusParams"));
         m_isVideoMode = false;
         m_capture->stop();
         m_devices->resetMic();
@@ -979,6 +982,7 @@ void CallBridge::resetUi() {
 }
 
 void CallBridge::accept(bool camStartOff) {
+    m_capture->refreshCamera();
     const bool cam = !camStartOff && m_isVideoMode && m_capture->cameraAvailable();
     if (m_isVideoMode) startVideoPipeline();
     m_capture->planCamera(cam);
@@ -1032,8 +1036,7 @@ void CallBridge::hangup() {
     if (m_engine.isRunning() && m_engine.isEngineReady() && m_engine.isSendOpen()) {
         sendToEngine({{"type", "request"}, {"command", "endCall"}, {"data", QJsonObject()}});
         m_engine.flushSend();
-        m_ui = QJsonObject{{"phase", "ended"}, {"name", peerName()}, {"avatar", peerAvatar()}, {"group", isGroup()},
-                           {"statusCode", "ended"}};
+        m_ui = endedState(QStringLiteral("ended"));
         publishState();
         if (m_idleShutdownTimer) m_idleShutdownTimer->start();
         return;

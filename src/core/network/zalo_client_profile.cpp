@@ -1,4 +1,5 @@
 #include "zalo_client_internal.h"
+#include "local_echo.h"
 #include "link_opener.h"
 #include "blocked_users.h"
 #include "file_transfers.h"
@@ -119,10 +120,8 @@ void ZaloClient::requestFullAvatar(const QString& userId) {
         if (gen != m_logoutGen) return;
         m_fullAvatarPending.remove(userId);
         if (!ok) return;
-        const QJsonObject obj = data.toObject();
-        QString url = obj.value(QLatin1String("full_avatar")).toString().trimmed();
-        if (url.isEmpty()) url = obj.value(QLatin1String("avatar")).toString().trimmed();
-        if (UrlPolicy::sanitizeRemoteReference(url).isEmpty()) return;
+        const QString url = UserProfile::fullAvatarIn(data);
+        if (url.isEmpty()) return;
         rememberFullAvatar(userId, url, thumb);
         emit currentConversationBackgroundChanged();
         emit callBackgroundAvatarChanged();
@@ -493,9 +492,7 @@ void ZaloClient::startContactCard(const QString& targetThreadId, const QString& 
                     fail(friendlyError(err, errCode));
                     return;
                 }
-                m_messageModel->setStatus(targetThreadId, localId, QStringLiteral("sent"));
-                const QString serverId = idOf(reply.toObject().value("msgId"));
-                if (!serverId.isEmpty()) m_messageModel->confirmMessage(targetThreadId, localId, serverId);
+                settleSentEcho(m_messageModel, targetThreadId, localId, reply);
                 if (done) done(true);
             });
     });

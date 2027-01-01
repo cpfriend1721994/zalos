@@ -9,7 +9,6 @@
 namespace zcall {
 
 constexpr int kAudioPt = 112;
-constexpr uint32_t kFrameSamples = 320;
 
 struct SfuExt {
     int id{12};

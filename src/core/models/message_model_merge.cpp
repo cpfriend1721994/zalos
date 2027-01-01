@@ -527,9 +527,7 @@ void MessageModel::removeMessage(const QString& convId, const QString& msgId) {
             it->erase(std::remove_if(it->begin(), it->end(), [&](const MessageItem& m) { return m.id == msgId; }),
                       it->end());
         }
-        m_richTextLru.remove(msgId);
-        m_derivedLru.remove(msgId);
-        m_sharedOrigins.remove(msgId);
+        forgetCaches(msgId);
         return;
     }
     const int row = denseValue(m_activeRowById, msgId, -1);
@@ -544,9 +542,7 @@ void MessageModel::removeMessage(const QString& convId, const QString& msgId) {
         if (wasMine || row < m_lastMineRow) recomputeLastMineRow();
         if (denseValue(m_activeRowById, removedId, -1) == row) m_activeRowById.erase(removedId);
         if (!removedCli.isEmpty() && denseValue(m_activeRowByCliId, removedCli, -1) == row) m_activeRowByCliId.erase(removedCli);
-        m_richTextLru.remove(removedId);
-        m_derivedLru.remove(removedId);
-        m_sharedOrigins.remove(removedId);
+        forgetCaches(removedId);
         reindexActiveRows(row, int(m_items.size()) - 1);
         endRemoveRows();
         if (wasUnreadMarker) {

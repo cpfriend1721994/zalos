@@ -105,10 +105,7 @@ void ToggleItem::paintSwitch(QSGNode* parent, qreal dpr) const {
     const QColor on = isEnabled() ? theme->uiAccentColor() : theme->activeDisabledColor();
     const qreal trackRadius = track.height() / 2.0;
     ScenePaint::addBox(parent, window(), track, {.fill = off, .radius = trackRadius}, dpr);
-    auto* fade = new QSGOpacityNode;
-    fade->setOpacity(m_track.value());
-    ScenePaint::addBox(fade, window(), track, {.fill = on, .radius = trackRadius}, dpr);
-    parent->appendChildNode(fade);
+    ScenePaint::addFadedBox(parent, window(), track, {.fill = on, .radius = trackRadius}, dpr, m_track.value());
     if (hasActiveFocus()) {
         ScenePaint::addBox(parent, window(), track,
                            {.fill = Qt::transparent, .radius = trackRadius, .border = theme->accentColor(), .borderWidth = 2.0}, dpr);

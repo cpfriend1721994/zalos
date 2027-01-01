@@ -1,9 +1,11 @@
 #pragma once
 
 #include "base/text_fold.h"
+#include "platform/language.h"
 
 #include <QDateTime>
 #include <QString>
+#include <QStringList>
 #include <QTime>
 
 namespace Zalos::Core::Network::ReminderPresets {
@@ -30,6 +32,19 @@ inline QString titleFrom(const QString& text) {
     const QString title = text.simplified();
     if (title.size() <= kMaxLength) return title;
     return leftWhole(title, kMaxLength - 1) + QChar(0x2026);
+}
+
+inline constexpr Platform::PhrasePair kRepeatNames[] = {
+    {"Không lặp", "No repeat"}, {"Hàng ngày", "Daily"}, {"Hàng tuần", "Weekly"}, {"Hàng tháng", "Monthly"}};
+
+inline QStringList repeatNames() {
+    QStringList names;
+    for (const Platform::PhrasePair& name : kRepeatNames) names << name.now();
+    return names;
+}
+
+inline QString repeatText(int repeat) {
+    return repeat > 0 && repeat < int(std::size(kRepeatNames)) ? kRepeatNames[repeat].now() : QString();
 }
 
 inline QString defaultEmoji() {

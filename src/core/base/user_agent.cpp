@@ -1,5 +1,7 @@
 #include "user_agent.h"
 
+#include <QNetworkRequest>
+
 #include <algorithm>
 
 namespace Zalos::Core::UserAgent {
@@ -44,6 +46,12 @@ QString forDate(const QDate& today) {
 
 QString current() {
     return forDate(QDate::currentDate());
+}
+
+void applyImageHeaders(QNetworkRequest& request) {
+    request.setHeader(QNetworkRequest::UserAgentHeader, current());
+    request.setRawHeader("Referer", "https://chat.zalo.me/");
+    request.setRawHeader("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8");
 }
 
 }

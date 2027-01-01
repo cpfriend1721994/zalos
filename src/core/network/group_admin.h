@@ -186,6 +186,8 @@ private:
         bool operator==(const GroupMeta&) const = default;
     };
 
+    bool memberMay(const QString& groupId, const QString& blockedBy) const;
+
     Hooks m_hooks;
     QHash<QString, QJsonObject> m_settings;
     QHash<QString, QJsonObject> m_confirmedSettings;
@@ -193,7 +195,6 @@ private:
     QHash<QString, GroupMeta> m_groupMeta;
     QHash<QString, int> m_pendingCounts;
     QHash<QString, bool> m_pendingCountFetches;
-    quint64 m_pendingEpoch{0};
     int m_settingsRevision{0};
 
     QString m_groupId;

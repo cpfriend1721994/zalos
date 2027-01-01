@@ -7,9 +7,8 @@ ZPopup {
     id: reminderPopup
     required property Item host
     required property ZTextArea input
-    property real openedAt: TextUtils.nowMs()
+    readonly property real openedAt: TextUtils.nowMs()
     onAboutToShow: {
-        reminderPopup.openedAt = TextUtils.nowMs();
         scheduleContentInput.text = reminderPopup.input.text;
         ZaloClient.composer.beginMentionCopy(scheduleContentInput.text);
     }
@@ -30,14 +29,6 @@ ZPopup {
             scheduleContentInput.text = "";
             reminderPopup.close();
         }
-    }
-
-    ListModel {
-        id: schedPresets
-        ListElement { vi: "Sau 15 phút"; en: "In 15 minutes"; offset: 900000; hour: -1 }
-        ListElement { vi: "Sau 1 giờ"; en: "In 1 hour"; offset: 3600000; hour: -1 }
-        ListElement { vi: ""; en: ""; offset: 0; hour: 18 }
-        ListElement { vi: ""; en: ""; offset: 0; hour: 8 }
     }
 
     contentItem: Flickable {
@@ -77,13 +68,11 @@ ZPopup {
             rowSpacing: 6
 
             Repeater {
-                model: schedPresets
+                model: TextUtils.schedulePresets(reminderPopup.openedAt, I18n.currentLanguage === "en")
                 delegate: ZTile {
                     id: schedPresetRow
-                    required property string vi
-                    required property string en
-                    required property real offset
-                    required property int hour
+                    required property string modelData
+                    required property int index
                     Layout.fillWidth: true
                     Layout.preferredHeight: Theme.dp28
                     radius: Theme.dp4
@@ -93,11 +82,11 @@ ZPopup {
                     hoverColor: ThemeManager.inputFillHoverColor
                     borderWidth: 1
                     fontPx: Theme.fontCaption
-                    text: schedPresetRow.hour >= 0
-                          ? TextUtils.nextHourLabel(schedPresetRow.hour, reminderPopup.openedAt, I18n.currentLanguage === "en")
-                          : I18n.t(schedPresetRow.vi, schedPresetRow.en)
-                    onClicked: reminderPopup.schedule(schedPresetRow.hour >= 0 ? TextUtils.nextHourMs(schedPresetRow.hour)
-                                                                          : TextUtils.nowMs() + schedPresetRow.offset)
+                    text: schedPresetRow.modelData
+                    onClicked: {
+                        const atMs = TextUtils.schedulePresetMs(schedPresetRow.index);
+                        reminderPopup.schedule(atMs);
+                    }
                 }
             }
         }

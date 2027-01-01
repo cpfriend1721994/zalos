@@ -52,33 +52,11 @@ Item {
             if (ZaloClient.profile.shareMyQr()) ZaloClient.ui.showUserProfileModal = false;
         }
     }
-    property bool friendRequestPending: false
     readonly property color profileNameInk: "#FFFFFF"
     readonly property color profileNameHalo: "#000000"
 
-    Connections {
-        target: ZaloClient.people
-        function onFriendRequestFinished(ok: bool, message: string): void {
-            if (!root.friendRequestPending)
-                return;
-            root.friendRequestPending = false;
-            ZaloClient.showNotice(message);
-        }
-    }
-
     readonly property AvatarHistoryModel avatarHistoryModel: AvatarHistoryModel {
         rows: ZaloClient.profile.myAvatarHistory
-    }
-
-    property list<var> profileImageItems: []
-    function showProfileImage(url: string, senderName: string): void {
-        root.profileImageItems = [{
-            url: url,
-            thumb: url,
-            senderName: senderName,
-            isVideo: false
-        }];
-        ImageViewerState.show(root.profileImageItems, 0);
     }
 
     Component.onCompleted: {
@@ -154,12 +132,7 @@ Item {
                 visible: ZaloClient.isLoggedIn && ZaloClient.profile.userId !== ""
                 iconName: "contact_card"
                 tooltip: I18n.t("Chia sẻ danh thiếp của tôi", "Share my contact card")
-                onClicked: {
-                    const uid = ZaloClient.profile.userId;
-                    const name = ZaloClient.profile.displayName;
-                    ZaloClient.ui.showUserProfileModal = false;
-                    ZaloClient.openShareCard(uid, name);
-                }
+                onClicked: friendCard.shareContact()
             }
 
             ProfileIconButton {
@@ -187,31 +160,14 @@ Item {
 
             ZButton {
                 objectName: "profileAddFriend"
-                visible: ZaloClient.isLoggedIn && ZaloClient.profile.userId !== "" && !ZaloClient.profile.isSelf
-                         && !ZaloClient.profile.isFriend && !ZaloClient.profile.isOfficial
-                         && ZaloClient.profile.userId !== ZaloClient.myCloudId
+                visible: friendCard.canAddFriend
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.dp36
                 variant: ZaloClient.profile.friendRequestState === 1 ? "tonal" : "primary"
                 iconName: ZaloClient.profile.friendRequestState === 0 ? "user_add" : "user_check"
-                enabled: !root.friendRequestPending
-                text: ZaloClient.profile.friendRequestState === 2
-                      ? I18n.t("Đồng ý kết bạn", "Accept request")
-                      : ZaloClient.profile.friendRequestState === 1
-                        ? I18n.t("Thu hồi lời mời", "Cancel request")
-                        : I18n.t("Kết bạn", "Add friend")
-                onClicked: {
-                    const uid = ZaloClient.profile.userId;
-                    if (ZaloClient.profile.friendRequestState === 2) {
-                        ZaloClient.friendRequests.accept(uid);
-                    } else if (ZaloClient.profile.friendRequestState === 1) {
-                        ZaloClient.friendRequests.cancelSent(uid);
-                    } else {
-                        root.friendRequestPending = true;
-                        ZaloClient.people.sendFriendRequest(uid,
-                            I18n.t("Xin chào, kết bạn với mình nhé!", "Hi, let's connect on Zalo!"));
-                    }
-                }
+                enabled: !friendCard.requestPending
+                text: friendCard.requestText
+                onClicked: friendCard.request()
             }
 
             ZButton {
@@ -228,25 +184,17 @@ Item {
             }
 
             ProfileIconButton {
-                visible: !ZaloClient.profile.isSelf && ZaloClient.profile.isFriend && !ZaloClient.profile.isOfficial
-                         && ZaloClient.profile.userId !== ZaloClient.myCloudId
+                visible: friendCard.canCall
                 iconName: "phone"
                 tooltip: I18n.t("Gọi thoại", "Voice call")
-                onClicked: {
-                    ZaloClient.ui.showUserProfileModal = false;
-                    ZaloClient.startCallWithUser(ZaloClient.profile.userId, ZaloClient.profile.displayName, ZaloClient.profile.avatar, false);
-                }
+                onClicked: friendCard.call(false)
             }
 
             ProfileIconButton {
-                visible: !ZaloClient.profile.isSelf && ZaloClient.profile.isFriend && !ZaloClient.profile.isOfficial
-                         && ZaloClient.profile.userId !== ZaloClient.myCloudId
+                visible: friendCard.canCall
                 iconName: "video"
                 tooltip: I18n.t("Gọi video", "Video call")
-                onClicked: {
-                    ZaloClient.ui.showUserProfileModal = false;
-                    ZaloClient.startCallWithUser(ZaloClient.profile.userId, ZaloClient.profile.displayName, ZaloClient.profile.avatar, true);
-                }
+                onClicked: friendCard.call(true)
             }
 
             ProfileIconButton {
@@ -254,18 +202,12 @@ Item {
                 visible: ZaloClient.isLoggedIn && ZaloClient.profile.userId !== ""
                 iconName: "contact_card"
                 tooltip: I18n.t("Chia sẻ danh thiếp", "Share contact card")
-                onClicked: {
-                    const uid = ZaloClient.profile.userId;
-                    const name = ZaloClient.profile.displayName;
-                    ZaloClient.ui.showUserProfileModal = false;
-                    ZaloClient.openShareCard(uid, name);
-                }
+                onClicked: friendCard.shareContact()
             }
 
             ProfileIconButton {
                 objectName: "profileAddToGroups"
-                visible: ZaloClient.isLoggedIn && !ZaloClient.profile.isSelf && !ZaloClient.profile.isOfficial
-                         && ZaloClient.profile.userId !== ZaloClient.myCloudId
+                visible: friendCard.canReport
                 iconName: "add_to_group"
                 tooltip: I18n.t("Thêm vào nhóm", "Add to groups")
                 onClicked: (groupPickerLazy.ensure() as AddToGroupsPopup).openFor(ZaloClient.profile.userId, ZaloClient.profile.displayName)
@@ -341,11 +283,7 @@ Item {
                 enabled: ZaloClient.profile.cover !== ""
                 hoverEnabled: true
                 cursorShape: ZaloClient.profile.cover !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onClicked: {
-                    if (ZaloClient.profile.cover !== "") {
-                        root.showProfileImage(ZaloClient.profile.cover, ZaloClient.profile.displayName);
-                    }
-                }
+                onClicked: ImageViewerState.showPicture(ZaloClient.profile.cover, ZaloClient.profile.displayName)
                 ZLazyTip {
                     host: mouseAreaTip1
                     shown: mouseAreaTip1.containsMouse && ZaloClient.profile.cover !== ""
@@ -391,7 +329,7 @@ Item {
                 avatarUrl: ZaloClient.profile.avatar
                 name: ZaloClient.profile.displayName
                 isVerified: ZaloClient.profile.isOfficial || ZaloClient.profile.userId === ZaloClient.myCloudId
-                showStatusDot: !ZaloClient.profile.isSelf && !ZaloClient.profile.isOfficial && ZaloClient.profile.userId !== ZaloClient.myCloudId
+                showStatusDot: friendCard.person
                 isOnline: ZaloClient.profile.userId !== "" && ZaloClient.profile.isOnline
             }
 
@@ -401,11 +339,8 @@ Item {
                 enabled: ZaloClient.profile.avatar !== ""
                 hoverEnabled: true
                 cursorShape: ZaloClient.profile.avatar !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onClicked: {
-                    if (ZaloClient.profile.avatar !== "") {
-                        root.showProfileImage(ZaloClient.profile.fullAvatar !== "" ? ZaloClient.profile.fullAvatar : ZaloClient.profile.avatar, ZaloClient.profile.displayName);
-                    }
-                }
+                onClicked: ImageViewerState.showPicture(ZaloClient.profile.fullAvatar !== "" ? ZaloClient.profile.fullAvatar : ZaloClient.profile.avatar,
+                                                        ZaloClient.profile.displayName)
                 ZLazyTip {
                     host: mouseAreaTip3
                     shown: mouseAreaTip3.containsMouse && ZaloClient.profile.avatar !== ""
@@ -515,11 +450,7 @@ Item {
                             sidePadding: 6
                             color: dimmed ? ThemeManager.hoverColor : Theme.zaloBlueLight
                             textColor: dimmed ? ThemeManager.secondaryTextColor : Theme.zaloBlueTonalText
-                            text: ZaloClient.profile.isSelf
-                                  ? I18n.t("Bạn", "You")
-                                  : ZaloClient.profile.isInactive ? I18n.t("Tài khoản đã ngừng hoạt động", "Account no longer active")
-                                  : (ZaloClient.profile.isOfficial ? I18n.t("Tài khoản chính thức", "Official account")
-                                     : (ZaloClient.profile.isFriend ? I18n.t("Bạn bè", "Friend") : I18n.t("Người lạ", "Stranger")))
+                            text: friendCard.relation
                         }
                     }
 
@@ -641,6 +572,7 @@ Item {
                     Layout.fillWidth: true
                     sourceComponent: UserProfileFooter {
                         objectName: "profileFooter"
+                        card: friendCard
                         onReportRequested: Confirm.reportUser(ZaloClient.profile.userId)
                         onBlockRequested: Confirm.blockUser(ZaloClient.profile.userId)
                         onUnfriendRequested: Confirm.unfriend(ZaloClient.profile.userId)

@@ -20,17 +20,17 @@ ZDialog {
     }
     readonly property string labelName: root.currentLabel !== null ? root.currentLabel.text : ""
     readonly property LabelCandidateModel candidateModel: LabelCandidateModel {}
+    property list<string> offeredIds: []
 
     function save(): void {
-        const lid = root.labelId;
-        const ids = picker.selectedIds();
-        ZaloClient.labels.setMembers(lid, ids);
+        ZaloClient.labels.setMembers(root.labelId, picker.selectedIds(), root.offeredIds);
         ZaloClient.ui.closeLabelMembers();
     }
 
     Component.onCompleted: {
         ZaloClient.loadLabelCandidates(root.candidateModel);
-        picker.replaceSelection(root.candidateModel.idsForLabel(root.labelId));
+        root.offeredIds = root.candidateModel.idsForLabel(root.labelId);
+        picker.replaceSelection(root.offeredIds);
         root.open();
     }
 

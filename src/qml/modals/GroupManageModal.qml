@@ -28,22 +28,6 @@ ZModal {
     readonly property bool settingsKnown: ZaloClient.social.groupSettings.known
     readonly property real listLimit: Math.min(Theme.dp(320), Math.round(root.height / 2))
 
-    ListModel {
-        id: memberRightsModel
-        ListElement { sKey: "blockName"; sInverted: true; sVi: "Thay đổi tên và ảnh đại diện nhóm"; sEn: "Change the group name and photo" }
-        ListElement { sKey: "setTopicOnly"; sInverted: true; sVi: "Ghim tin nhắn, ghi chú, bình chọn lên đầu hội thoại"; sEn: "Pin messages, notes and polls" }
-        ListElement { sKey: "lockCreatePost"; sInverted: true; sVi: "Tạo mới ghi chú, nhắc hẹn"; sEn: "Create notes and reminders" }
-        ListElement { sKey: "lockCreatePoll"; sInverted: true; sVi: "Tạo mới bình chọn"; sEn: "Create polls" }
-        ListElement { sKey: "lockSendMsg"; sInverted: true; sVi: "Gửi tin nhắn"; sEn: "Send messages" }
-        ListElement { sKey: "lockViewMember"; sInverted: true; sVi: "Xem danh sách thành viên"; sEn: "See the member list" }
-    }
-    ListModel {
-        id: groupModesModel
-        ListElement { sKey: "joinAppr"; sInverted: false; sVi: "Phê duyệt thành viên mới"; sEn: "Approve new members" }
-        ListElement { sKey: "signAdminMsg"; sInverted: false; sVi: "Đánh dấu tin nhắn từ trưởng và phó nhóm"; sEn: "Highlight messages from the owner and deputies" }
-        ListElement { sKey: "enableMsgHistory"; sInverted: false; sVi: "Cho phép thành viên mới đọc tin nhắn gần nhất"; sEn: "New members can read recent messages" }
-    }
-
     ScrollReveal {
         id: pendingReveal
         triesLeft: 30
@@ -68,25 +52,27 @@ ZModal {
         font.weight: Font.DemiBold
     }
 
-    component SettingRow: RowLayout {
-        id: settingRow
-        required property string sKey
-        required property string sVi
-        required property string sEn
-        required property bool sInverted
-        visible: settingRow.sKey !== "lockViewMember" || ZaloClient.groupAdmin.isCommunity
-        Layout.fillWidth: true
-        spacing: 12
-        readonly property bool serverValue: ZaloClient.social.groupSettings.flag(settingRow.sKey)
-        ZText {
+    component SettingRows: Repeater {
+        id: settingRows
+        required property GroupSettingRows settings
+        model: settingRows.settings
+        delegate: RowLayout {
+            id: settingRow
+            required property int index
+            required property string label
+            required property bool picked
             Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: I18n.t(settingRow.sVi, settingRow.sEn)
-        }
-        ZSwitch {
-            enabled: root.canEdit && root.settingsKnown
-            checked: settingRow.sInverted ? !settingRow.serverValue : settingRow.serverValue
-            onToggled: function(on: bool): void { ZaloClient.groupAdmin.setSetting(settingRow.sKey, settingRow.sInverted ? !on : on); }
+            spacing: 12
+            ZText {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: settingRow.label
+            }
+            ZSwitch {
+                enabled: root.canEdit && root.settingsKnown
+                checked: settingRow.picked
+                onToggled: function(on: bool): void { settingRows.settings.choose(settingRow.index, on); }
+            }
         }
     }
 
@@ -259,11 +245,11 @@ ZModal {
                 text: I18n.t("Chỉ trưởng hoặc phó nhóm thay đổi được các cài đặt này.",
                              "Only the owner or deputies can change these settings.")
             }
-            Repeater { model: root.settingsKnown ? memberRightsModel : 0; delegate: SettingRow {} }
+            SettingRows { settings: GroupSettingRows { part: GroupSettingRows.MemberRights } }
 
             ZDivider { visible: root.settingsKnown; color: ThemeManager.dividerColor }
             SectionTitle { visible: root.settingsKnown; text: I18n.t("Chế độ nhóm", "Group mode") }
-            Repeater { model: root.settingsKnown ? groupModesModel : 0; delegate: SettingRow {} }
+            SettingRows { settings: GroupSettingRows { part: GroupSettingRows.GroupModes } }
 
             ZDivider { visible: root.canEdit; color: ThemeManager.dividerColor }
             RowLayout {

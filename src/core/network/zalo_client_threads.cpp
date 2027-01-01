@@ -14,6 +14,7 @@
 #include "friend_requests.h"
 #include "app_preferences.h"
 #include "base/background_job.h"
+#include "batch_scope.h"
 #include "bank_catalog.h"
 #include "read_state.h"
 #include "base/app_settings.h"
@@ -156,8 +157,7 @@ void ZaloClient::applyUnreadCount(const QString& convId, int unread) {
     if (m_offlineStore) m_offlineStore->saveConversation(m_conversationModel->conversation(convId));
 }
 void ZaloClient::applyReadPoints(const QJsonArray& clearUnreads) {
-    m_conversationModel->beginBatch();
-    const auto batch = qScopeGuard([this]() { m_conversationModel->endBatch(); });
+    const ConversationBatch batch(m_conversationModel);
     QStringList pending;
     for (const QJsonValue& v : clearUnreads) {
         const QJsonObject e = v.toObject();
@@ -187,9 +187,8 @@ void ZaloClient::applyReadPoints(const QJsonArray& clearUnreads) {
     }
     if (pending.isEmpty()) return;
     incomingUnreadAsync(pending, [this](QHash<QString, int> counts) {
-        if (m_offlineStore) m_offlineStore->beginBatch();
+        const StoreBatch stored(m_offlineStore);
         for (auto it = counts.cbegin(); it != counts.cend(); ++it) applyUnreadCount(it.key(), it.value());
-        if (m_offlineStore) m_offlineStore->endBatch();
     });
 }
 

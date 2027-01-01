@@ -1,3 +1,4 @@
+#include "base/background_job.h"
 #include "zalo_client_internal.h"
 #include "app_preferences.h"
 #include "bank_accounts.h"
@@ -74,11 +75,8 @@
 #include "zalo_session.h"
 
 #include <QFile>
-#include <QFutureWatcher>
 #include <QJsonDocument>
 #include <QPointer>
-#include <QPromise>
-#include <QThreadPool>
 
 #include <algorithm>
 #include <memory>
@@ -361,6 +359,10 @@ void ZaloClient::wireProfile() {
             m_messageModel->refreshSenders();
         }
         noteAccountFlags(uid, profile);
+    };
+    hooks.knownFullAvatar = [this](const QString& uid) { return fullAvatarOf(uid); };
+    hooks.rememberFullAvatar = [this](const QString& uid, const QString& url, const QString& thumb) {
+        rememberFullAvatar(uid, url, thumb);
     };
     hooks.downloadDir = [this]() { return m_files->directory(); };
     hooks.openQrForward = [this](const QString& path) {
@@ -1162,29 +1164,22 @@ void ZaloClient::wireMessageSearch() {
             }
             const QString path = m_offlineStore->databasePath();
             const bool ftsUsable = m_offlineStore->ftsReady();
-            auto promise = std::make_shared<QPromise<QVector<Offline::ZaloOfflineStore::SearchHit>>>();
-            auto* watcher = new QFutureWatcher<QVector<Offline::ZaloOfflineStore::SearchHit>>(this);
-            connect(watcher, &QFutureWatcher<QVector<Offline::ZaloOfflineStore::SearchHit>>::finished, this,
-                    [this, watcher, done]() {
-                        watcher->deleteLater();
-                        QVector<Models::MessageSearchModel::Hit> out;
-                        if (cacheUsable()) {
-                            for (const auto& h : watcher->result()) {
-                                if (m_hiddenChats->contains(h.convId)) continue;
-                                const Models::ConversationItem conv = m_conversationModel->conversation(h.convId);
-                                if (conv.id.isEmpty()) continue;
-                                out.append({h.msgId, h.convId, conv.name, conv.avatarUrl, conv.isGroup, h.senderName,
-                                            searchHitText(h), h.ts});
-                                if (out.size() >= 50) break;
-                            }
+            runInBackground<QVector<Offline::ZaloOfflineStore::SearchHit>>(
+                this, [path, query, ftsUsable]() { return Offline::ZaloOfflineStore::searchMessagesAt(path, query, QString(), 80, ftsUsable); },
+                [this, done](const QVector<Offline::ZaloOfflineStore::SearchHit>& found) {
+                    QVector<Models::MessageSearchModel::Hit> out;
+                    if (cacheUsable()) {
+                        for (const auto& h : found) {
+                            if (m_hiddenChats->contains(h.convId)) continue;
+                            const Models::ConversationItem conv = m_conversationModel->conversation(h.convId);
+                            if (conv.id.isEmpty()) continue;
+                            out.append({h.msgId, h.convId, conv.name, conv.avatarUrl, conv.isGroup, h.senderName,
+                                        searchHitText(h), h.ts});
+                            if (out.size() >= 50) break;
                         }
-                        done(std::move(out));
-                    });
-            watcher->setFuture(promise->future());
-            QThreadPool::globalInstance()->start([promise, path, query, ftsUsable]() {
-                promise->addResult(Offline::ZaloOfflineStore::searchMessagesAt(path, query, QString(), 80, ftsUsable));
-                promise->finish();
-            });
+                    }
+                    done(std::move(out));
+                });
         },
         this, 2);
 }

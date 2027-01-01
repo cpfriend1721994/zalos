@@ -549,19 +549,6 @@ void ConversationModel::setMuted(const QString& convId, bool muted) {
     emitUnreadChanged();
 }
 
-void ConversationModel::setTag(const QString& convId, const QString& tag, const QString& color) {
-    const int src = indexOf(convId);
-    if (src < 0) return;
-    auto& item = m_allItems[src];
-    if (item.tag == tag && item.tagColor == color) return;
-    item.tag = tag;
-    item.tagColor = color;
-    const int row = filteredRow(convId);
-    if (row >= 0 && row < m_filteredIndices.size()) {
-        emitRows(row, row, {TagRole, TagColorRole});
-    }
-}
-
 void ConversationModel::setLabelFilter(int labelId) {
     if (labelId == m_labelFilter) return;
     m_labelFilter = labelId;

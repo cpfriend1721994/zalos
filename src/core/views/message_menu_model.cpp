@@ -68,6 +68,29 @@ void MapPickerMenuModel::fill(MenuRows& rows) {
                     });
 }
 
+void PinMenuModel::fill(MenuRows& rows) {
+    PinTopicView topic;
+    topic.setSource(m_topic);
+    const QString id = topic.topicId();
+    const QString title = topic.title();
+    Network::ZaloClient* client = m_client;
+    if (!topic.msgId().isEmpty()) {
+        rows.add(QStringLiteral("pinMenuShow"), "open_external", L("Xem trong chat", "Show in chat"),
+                 [this, msgId = topic.msgId(), cliMsgId = topic.cliMsgId()] { emit jumpRequested(msgId, cliMsgId); });
+    }
+    if (!title.isEmpty()) {
+        rows.add(QStringLiteral("pinMenuCopy"), "copy", L("Sao chép", "Copy"), [client, id, title] {
+            const QString text = client->pins()->detailText(id);
+            client->copyText(text.isEmpty() ? title : text);
+            client->showNotice(L("Đã sao chép", "Copied"));
+        });
+    }
+    if (m_topicIndex > 0) {
+        rows.add(QStringLiteral("pinMenuTop"), "vertical_align_top", L("Đưa lên đầu", "Pin to top"), [client, id] { client->pins()->moveToTop(id); });
+    }
+    rows.add(QStringLiteral("pinMenuUnpin"), "pin", L("Bỏ ghim", "Unpin"), [client, id] { client->pins()->unpin(id); }).danger();
+}
+
 MessageMenuModel::MessageMenuModel(QObject* parent) : ActionMenuModel(parent) {
     if (!m_client) return;
     follow(m_client->translator(), &Network::MessageTranslator::changed, &Network::MessageTranslator::settingsChanged);

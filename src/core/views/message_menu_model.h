@@ -34,6 +34,29 @@ private:
     QString m_fallbackHref;
 };
 
+class PinMenuModel : public ActionMenuModel {
+    Q_OBJECT
+    Q_PROPERTY(QVariant topic READ topic WRITE setTopic NOTIFY inputsChanged FINAL)
+    Q_PROPERTY(int topicIndex MEMBER m_topicIndex WRITE setTopicIndex NOTIFY inputsChanged FINAL)
+
+public:
+    explicit PinMenuModel(QObject* parent = nullptr) : ActionMenuModel(parent) {}
+
+    QVariant topic() const { return m_topic; }
+    void setTopic(const QVariant& topic) { assign(m_topic, topic); }
+    void setTopicIndex(int index) { assign(m_topicIndex, index); }
+
+signals:
+    void jumpRequested(const QString& msgId, const QString& cliMsgId);
+
+protected:
+    void fill(MenuRows& rows) override;
+
+private:
+    QVariant m_topic;
+    int m_topicIndex{0};
+};
+
 class MessageMenuModel : public ActionMenuModel {
     Q_OBJECT
     Q_PROPERTY(QVariant message READ message WRITE setMessage NOTIFY inputsChanged FINAL)

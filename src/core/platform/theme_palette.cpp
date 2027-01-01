@@ -887,22 +887,21 @@ QColor ThemeManager::iconColor() const {
     return secondaryTextColor();
 }
 
+QColor ThemeManager::readableLinkColor(const QColor& base) const {
+    const QColor out = ensureContrast(base, surfaceColor(), 4.5, m_isDarkMode);
+    if (contrastRatio(out, cardBackgroundColor()) >= 4.5) return out;
+    return ensureContrast(out, cardBackgroundColor(), 4.5, m_isDarkMode);
+}
+
+QColor ThemeManager::systemLinkColor() const {
+    const QColor link = systemPaletteColor(QPalette::Link);
+    return readableLinkColor(link.isValid() ? link : accentColor());
+}
+
 QColor ThemeManager::linkColor() const {
-    if (hasCustomAccent()) {
-        QColor out = ensureContrast(accentColor(), surfaceColor(), 4.5, m_isDarkMode);
-        if (contrastRatio(out, cardBackgroundColor()) < 4.5) {
-            out = ensureContrast(out, cardBackgroundColor(), 4.5, m_isDarkMode);
-        }
-        return out;
-    }
+    if (hasCustomAccent()) return readableLinkColor(accentColor());
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->link);
-    const QColor l = systemPaletteColor(QPalette::Link);
-    const QColor candidate = l.isValid() ? l : accentColor();
-    QColor out = ensureContrast(candidate, surfaceColor(), 4.5, m_isDarkMode);
-    if (contrastRatio(out, cardBackgroundColor()) < 4.5) {
-        out = ensureContrast(out, cardBackgroundColor(), 4.5, m_isDarkMode);
-    }
-    return out;
+    return systemLinkColor();
 }
 
 QColor ThemeManager::focusRingColor() const {
@@ -960,13 +959,7 @@ QColor ThemeManager::activenessColor() const {
 QColor ThemeManager::uiLinkColor() const {
     if (hasCustomAccent()) return linkColor();
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->uiLink);
-    const QColor l = systemPaletteColor(QPalette::Link);
-    const QColor candidate = l.isValid() ? l : accentColor();
-    QColor out = ensureContrast(candidate, surfaceColor(), 4.5, m_isDarkMode);
-    if (contrastRatio(out, cardBackgroundColor()) < 4.5) {
-        out = ensureContrast(out, cardBackgroundColor(), 4.5, m_isDarkMode);
-    }
-    return out;
+    return systemLinkColor();
 }
 
 QColor ThemeManager::reactionSurfaceColor() const {

@@ -6,11 +6,9 @@
 #include "toggle_item.h"
 
 #include <QCursor>
-#include <QFontMetricsF>
 #include <QHoverEvent>
 #include <QMouseEvent>
 #include <QSGNode>
-#include <QtMath>
 
 #include <utility>
 
@@ -67,7 +65,7 @@ void PersonRowItem::setHighlighted(bool highlighted) {
 }
 
 void PersonRowItem::setSelectedFill(bool selected) {
-    if (!assign(m_selectedFill, selected, &PersonRowItem::selectedFillChanged)) return;
+    if (!assignPaint(m_selectedFill, selected, &PersonRowItem::selectedFillChanged)) return;
     stateChanged();
 }
 
@@ -91,7 +89,7 @@ void PersonRowItem::measure() {
     if (side > 0.0) x += side + m_itemSpacing;
     qreal right = width() - m_rightInset - (m_trailingWidth > 0.0 ? m_trailingWidth + m_itemSpacing : 0.0);
 
-    const qreal titleHeight = qCeil(QFontMetricsF(titleFont()).height());
+    const qreal titleHeight = ScenePaint::lineHeight(titleFont());
     qreal textHeight = titleHeight;
     if (m_detail.isEmpty()) {
         m_detailBlock.clear();
@@ -129,12 +127,9 @@ void PersonRowItem::placeAvatar() {
     m_avatar->setAvatarSize(m_avatarSize);
     m_avatar->setIconName(m_avatarIcon);
     m_avatar->setName(m_personName);
-    m_avatar->setIsGroup(m_group);
-    m_avatar->setMemberCount(m_memberCount);
-    m_avatar->setMemberAvatars(m_memberAvatars);
     m_avatar->setIsOnline(m_online);
     m_avatar->setShowStatusDot(m_statusDot);
-    m_avatar->setAvatarUrl(m_avatarUrl);
+    m_avatar->setPeople(m_avatarUrl, m_group, m_memberCount, m_memberAvatars);
     m_avatar->setPosition(m_parts.avatar.topLeft());
 }
 
@@ -179,20 +174,10 @@ void PersonRowItem::paintBack(QSGNode* parent, qreal dpr) const {
     const auto* theme = ThemeManager::s_instance;
     if (theme) {
         if (m_selectedFill) ScenePaint::addBox(parent, window(), boundingRect(), {.fill = theme->selectedColor(), .radius = m_radius}, dpr);
-        if (drawsFill()) {
-            auto* idle = new QSGOpacityNode;
-            idle->setOpacity(1.0 - m_tint.value());
-            ScenePaint::addBox(idle, window(), boundingRect(), {.fill = m_fillColor, .radius = m_radius}, dpr);
-            parent->appendChildNode(idle);
-        }
+        if (drawsFill()) ScenePaint::addFadedBox(parent, window(), boundingRect(), {.fill = m_fillColor, .radius = m_radius}, dpr, 1.0 - m_tint.value());
         const bool lit = m_tint.value() > 0.0;
         noteOverlay(lit);
-        if (lit) {
-            auto* fade = new QSGOpacityNode;
-            fade->setOpacity(m_tint.value());
-            ScenePaint::addBox(fade, window(), boundingRect(), {.fill = theme->hoverColor(), .radius = m_radius}, dpr);
-            parent->appendChildNode(fade);
-        }
+        if (lit) ScenePaint::addFadedBox(parent, window(), boundingRect(), {.fill = theme->hoverColor(), .radius = m_radius}, dpr, m_tint.value());
     }
     if (m_checkable && m_radio) {
         const qreal slot = ScenePaint::dp(kCheckSlot);

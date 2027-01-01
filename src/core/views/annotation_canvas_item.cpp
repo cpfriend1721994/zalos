@@ -7,6 +7,7 @@
 #include "network/safe_network_access_manager.h"
 #include "base/timeouts.h"
 #include "base/url_policy.h"
+#include "base/user_agent.h"
 #include "core/base/memory_tuning.h"
 
 #include <QBuffer>
@@ -599,11 +600,7 @@ void AnnotationCanvasItem::fetchRemoteAndExport(quint64 gen,
             QNetworkRequest req(target);
             req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
             req.setAttribute(QNetworkRequest::Http2AllowedAttribute, false);
-            req.setHeader(
-                QNetworkRequest::UserAgentHeader,
-                QStringLiteral("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"));
-            req.setRawHeader("Referer", "https://chat.zalo.me/");
-            req.setRawHeader("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8");
+            UserAgent::applyImageHeaders(req);
             return self->m_nam->get(req);
         },
         url, 0,

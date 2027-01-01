@@ -4,6 +4,7 @@
 #include "base/image_failures.h"
 #include "base/memory_tuning.h"
 #include "base/timeouts.h"
+#include "base/user_agent.h"
 #include "media/media_utils.h"
 #include "network/guarded_network_access_manager.h"
 
@@ -227,10 +228,8 @@ public:
                         error = QStringLiteral("cannot read %1").arg(directPath);
                     } else {
                         QString decodeErr;
-                        const QImage decoded = decodeMediaScaled(&file, targetSize, circularFlag, roundSpec, &decodeErr);
-                        shaped = shape(decoded, targetSize, circularFlag, roundSpec);
-                        if (!shaped.isNull()) AvatarImageProvider::insertMemCache(memKey, shaped);
-                        else {
+                        shaped = decodeShaped(&file, targetSize, circularFlag, roundSpec, memKey, &decodeErr);
+                        if (shaped.isNull()) {
                             if (decodeErr == QLatin1String("image too large")) ImageFailures::markTooLarge(urlStr);
                             error = decodeErr.isEmpty() ? QStringLiteral("not a decodable image") : decodeErr;
                         }
@@ -246,11 +245,9 @@ public:
                 if (!AvatarImageProvider::lookupMemCache(memKey, &shaped)) {
                     QFile cachedFile(cachePath);
                     if (cachedFile.open(QIODevice::ReadOnly)) {
-                        const QImage decoded = decodeMediaScaled(&cachedFile, targetSize, circularFlag, roundSpec, &decodeErr);
+                        shaped = decodeShaped(&cachedFile, targetSize, circularFlag, roundSpec, memKey, &decodeErr);
                         cachedFile.close();
-                        shaped = shape(decoded, targetSize, circularFlag, roundSpec);
                         if (!shaped.isNull()) {
-                            AvatarImageProvider::insertMemCache(memKey, shaped);
                             const QDateTime now = QDateTime::currentDateTime();
                             if (QFileInfo(cachePath).lastModified().secsTo(now) > kTouchIntervalSecs) {
                                 QFile touched(cachePath);
@@ -307,10 +304,7 @@ public:
 #endif
             req.setRawHeader("Accept", "image/png,image/*;q=0.8");
         } else {
-            req.setHeader(QNetworkRequest::UserAgentHeader,
-                          "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36");
-            req.setRawHeader("Referer", "https://chat.zalo.me/");
-            req.setRawHeader("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8");
+            Zalos::Core::UserAgent::applyImageHeaders(req);
         }
         req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
         req.setAttribute(QNetworkRequest::Http2AllowedAttribute, false);
@@ -348,6 +342,12 @@ public:
         return map;
     }
 
+    static void failAll(const QList<std::weak_ptr<State>>& waiters, const QString& reason) {
+        for (const auto& waiter : waiters) {
+            if (const auto state = waiter.lock()) failState(state, reason);
+        }
+    }
+
     static bool fetchFromMirror(QNetworkAccessManager* nam, QNetworkRequest req, const QString& key, const QString& cachePath) {
         const QUrl mirror = AvatarImageProvider::mapTileMirror(req.url());
         if (mirror.isEmpty()) return false;
@@ -381,10 +381,7 @@ public:
                     return;
                 }
                 ImageFailures::markTransient(key, transient);
-                const auto waiters = inflight().take(key);
-                for (const auto& w : waiters) {
-                    if (const auto s = w.lock()) failState(s, error);
-                }
+                failAll(inflight().take(key), error);
             });
     }
 
@@ -425,9 +422,7 @@ public:
             const auto waiters = inflight().take(key);
             if (*tooLarge) {
                 ImageFailures::markTooLarge(key);
-                for (const auto& w : waiters) {
-                    if (const auto s = w.lock()) failState(s, QStringLiteral("image too large"));
-                }
+                failAll(waiters, QStringLiteral("image too large"));
                 return;
             }
             ImageFailures::markTransient(key, transient);
@@ -435,9 +430,7 @@ public:
                 const int status = httpStatus;
                 const QString reason = reply->error() == QNetworkReply::NoError ? QStringLiteral("not a decodable image")
                                        : status > 0 ? QStringLiteral("HTTP %1").arg(status) : reply->errorString();
-                for (const auto& w : waiters) {
-                    if (const auto s = w.lock()) failState(s, reason);
-                }
+                failAll(waiters, reason);
                 return;
             }
             QVector<Spec> specs;
@@ -453,9 +446,7 @@ public:
             const QByteArray bytes = reply->readAll();
             if (bytes.size() > kMaxAvatarBytes) {
                 ImageFailures::markTooLarge(key);
-                for (const auto& spec : std::as_const(specs)) {
-                    if (const auto s = spec.state.lock()) failState(s, QStringLiteral("image too large"));
-                }
+                failAll(waiters, QStringLiteral("image too large"));
                 return;
             }
             startDecode([bytes, cachePath, specs, key]() {
@@ -479,15 +470,9 @@ public:
                         QBuffer buf;
                         buf.setData(bytes);
                         buf.open(QIODevice::ReadOnly);
-                        QString decodeErr;
-                        const QImage decoded = decodeMediaScaled(&buf, specs[i].targetSize, specs[i].circular, specs[i].round, &decodeErr);
-                        images[i] = shape(decoded, specs[i].targetSize, specs[i].circular, specs[i].round);
-                        if (!images[i].isNull()) {
-                            AvatarImageProvider::insertMemCache(specs[i].memKey, images[i]);
-                            decodedBySpec.insert(specs[i].memKey, images[i]);
-                        } else {
-                            errors[i] = decodeErr;
-                        }
+                        images[i] = decodeShaped(&buf, specs[i].targetSize, specs[i].circular, specs[i].round,
+                                                 specs[i].memKey, &errors[i]);
+                        if (!images[i].isNull()) decodedBySpec.insert(specs[i].memKey, images[i]);
                     }
                 }
                 for (int i = 0; i < specs.size(); ++i) {
@@ -547,6 +532,13 @@ public:
         const QImage fitted = oversized ? source.scaled(maxW, maxH, Qt::KeepAspectRatio, Qt::SmoothTransformation) : source;
         const bool uploadsAsIs = fitted.format() == QImage::Format_RGB32 || fitted.format() == QImage::Format_ARGB32_Premultiplied;
         return uploadsAsIs || fitted.depth() < kMinConvertedDepth ? fitted : fitted.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    }
+
+    static QImage decodeShaped(QIODevice* device, const QSize& targetSize, bool circular, const RoundSpec& round,
+                               const QString& memKey, QString* errorOut) {
+        const QImage shaped = shape(decodeMediaScaled(device, targetSize, circular, round, errorOut), targetSize, circular, round);
+        if (!shaped.isNull()) AvatarImageProvider::insertMemCache(memKey, shaped);
+        return shaped;
     }
 
     QQuickTextureFactory* textureFactory() const override {

@@ -30,7 +30,6 @@ class TileItem : public PressableItem {
     Q_PROPERTY(QString fontFamily READ fontFamily WRITE setFontFamily NOTIFY fontFamilyChanged FINAL)
     Q_PROPERTY(QString iconName READ iconName WRITE setIconName NOTIFY iconNameChanged FINAL)
     Q_PROPERTY(int fontPx READ fontPx WRITE setFontPx NOTIFY fontPxChanged FINAL)
-    Q_PROPERTY(int detailFontPx READ detailFontPx WRITE setDetailFontPx NOTIFY detailFontPxChanged FINAL)
     Q_PROPERTY(int iconSize READ iconSize WRITE setIconSize NOTIFY iconSizeChanged FINAL)
     Q_PROPERTY(bool selected READ selected WRITE setSelected NOTIFY selectedChanged FINAL)
     Q_PROPERTY(bool highlighted READ highlighted WRITE setHighlighted NOTIFY highlightedChanged FINAL)
@@ -58,29 +57,29 @@ public:
     qreal borderWidthNow() const;
 
     QColor color() const { return m_color; }
-    void setColor(const QColor& value) { assign(m_color, value, &TileItem::colorChanged); }
+    void setColor(const QColor& value) { assignPaint(m_color, value, &TileItem::colorChanged); }
     QColor hoverColor() const { return m_hoverColor; }
-    void setHoverColor(const QColor& value) { assign(m_hoverColor, value, &TileItem::hoverColorChanged); }
+    void setHoverColor(const QColor& value) { assignPaint(m_hoverColor, value, &TileItem::hoverColorChanged); }
     QColor selectedColor() const { return m_selectedColor; }
-    void setSelectedColor(const QColor& value) { assign(m_selectedColor, value, &TileItem::selectedColorChanged); }
+    void setSelectedColor(const QColor& value) { assignPaint(m_selectedColor, value, &TileItem::selectedColorChanged); }
     QColor borderColor() const { return m_borderColor; }
-    void setBorderColor(const QColor& value) { assign(m_borderColor, value, &TileItem::borderColorChanged); }
+    void setBorderColor(const QColor& value) { assignPaint(m_borderColor, value, &TileItem::borderColorChanged); }
     QColor selectedBorderColor() const { return m_selectedBorderColor; }
-    void setSelectedBorderColor(const QColor& value) { assign(m_selectedBorderColor, value, &TileItem::selectedBorderColorChanged); }
+    void setSelectedBorderColor(const QColor& value) { assignPaint(m_selectedBorderColor, value, &TileItem::selectedBorderColorChanged); }
     QColor textColor() const { return m_textColor; }
-    void setTextColor(const QColor& value) { assign(m_textColor, value, &TileItem::textColorChanged); }
+    void setTextColor(const QColor& value) { assignPaint(m_textColor, value, &TileItem::textColorChanged); }
     QColor hoverTextColor() const { return m_hoverTextColor; }
-    void setHoverTextColor(const QColor& value) { assign(m_hoverTextColor, value, &TileItem::hoverTextColorChanged); }
+    void setHoverTextColor(const QColor& value) { assignPaint(m_hoverTextColor, value, &TileItem::hoverTextColorChanged); }
     QColor selectedTextColor() const { return m_selectedTextColor; }
-    void setSelectedTextColor(const QColor& value) { assign(m_selectedTextColor, value, &TileItem::selectedTextColorChanged); }
+    void setSelectedTextColor(const QColor& value) { assignPaint(m_selectedTextColor, value, &TileItem::selectedTextColorChanged); }
     QColor iconColor() const { return m_iconColor; }
-    void setIconColor(const QColor& value) { assign(m_iconColor, value, &TileItem::iconColorChanged); }
+    void setIconColor(const QColor& value) { assignPaint(m_iconColor, value, &TileItem::iconColorChanged); }
     qreal borderWidth() const { return m_borderWidth; }
-    void setBorderWidth(qreal value) { assign(m_borderWidth, value, &TileItem::borderWidthChanged); }
+    void setBorderWidth(qreal value) { assignPaint(m_borderWidth, value, &TileItem::borderWidthChanged); }
     qreal selectedBorderWidth() const { return m_selectedBorderWidth; }
-    void setSelectedBorderWidth(qreal value) { assign(m_selectedBorderWidth, value, &TileItem::selectedBorderWidthChanged); }
+    void setSelectedBorderWidth(qreal value) { assignPaint(m_selectedBorderWidth, value, &TileItem::selectedBorderWidthChanged); }
     qreal radius() const { return m_radius; }
-    void setRadius(qreal value) { assign(m_radius, value, &TileItem::radiusChanged); }
+    void setRadius(qreal value) { assignPaint(m_radius, value, &TileItem::radiusChanged); }
     qreal leftInset() const { return m_leftInset; }
     void setLeftInset(qreal value) { assign(m_leftInset, value, &TileItem::leftInsetChanged); }
     qreal rightInset() const { return m_rightInset; }
@@ -97,16 +96,14 @@ public:
     void setIconName(const QString& value) { assign(m_iconName, value, &TileItem::iconNameChanged); }
     int fontPx() const { return m_fontPx; }
     void setFontPx(int value) { assign(m_fontPx, value, &TileItem::fontPxChanged); }
-    int detailFontPx() const { return m_detailFontPx; }
-    void setDetailFontPx(int value) { assign(m_detailFontPx, value, &TileItem::detailFontPxChanged); }
     int iconSize() const { return m_iconSize; }
     void setIconSize(int value) { assign(m_iconSize, value, &TileItem::iconSizeChanged); }
     bool selected() const { return m_selected; }
-    void setSelected(bool value) { assign(m_selected, value, &TileItem::selectedChanged); }
+    void setSelected(bool value) { assignPaint(m_selected, value, &TileItem::selectedChanged); }
     bool highlighted() const { return m_highlighted; }
-    void setHighlighted(bool value) { assign(m_highlighted, value, &TileItem::highlightedChanged); }
+    void setHighlighted(bool value) { assignPaint(m_highlighted, value, &TileItem::highlightedChanged); }
     bool reusing() const { return m_reusing; }
-    void setReusing(bool value) { assign(m_reusing, value, &TileItem::reusingChanged); }
+    void setReusing(bool value) { assignPaint(m_reusing, value, &TileItem::reusingChanged); }
     bool leftAligned() const { return m_leftAligned; }
     void setLeftAligned(bool value) { assign(m_leftAligned, value, &TileItem::leftAlignedChanged); }
     int fontWeight() const { return m_fontWeight; }
@@ -116,7 +113,7 @@ public:
     bool boldWhenSelected() const { return m_boldWhenSelected; }
     void setBoldWhenSelected(bool value) { assign(m_boldWhenSelected, value, &TileItem::boldWhenSelectedChanged); }
     bool elideMiddle() const { return m_elideMiddle; }
-    void setElideMiddle(bool value) { assign(m_elideMiddle, value, &TileItem::elideMiddleChanged); }
+    void setElideMiddle(bool value) { assignPaint(m_elideMiddle, value, &TileItem::elideMiddleChanged); }
 
 signals:
     void colorChanged();
@@ -139,7 +136,6 @@ signals:
     void fontFamilyChanged();
     void iconNameChanged();
     void fontPxChanged();
-    void detailFontPxChanged();
     void iconSizeChanged();
     void selectedChanged();
     void highlightedChanged();
@@ -184,7 +180,6 @@ private:
     qreal m_rightInset{0.0};
     qreal m_itemSpacing{0.0};
     int m_fontPx{0};
-    int m_detailFontPx{0};
     int m_iconSize{16};
     int m_fontWeight{QFont::Normal};
     bool m_selected{false};

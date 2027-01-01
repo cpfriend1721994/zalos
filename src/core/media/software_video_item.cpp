@@ -122,7 +122,7 @@ void SoftwareVideoItem::convertPendingFrame() {
     {
         QMutexLocker lock(&m_mutex);
         if (!m_hasPendingFrame) return;
-        frame = m_pendingFrame;
+        frame = std::move(m_pendingFrame);
         m_hasPendingFrame = false;
     }
     ++m_conversionCount;

@@ -25,7 +25,6 @@ inline uint32_t rd32le(const QByteArray& b, int o) {
            (uint32_t(u8at(b, o + 3)) << 24);
 }
 
-inline void wr8(QByteArray& b, int o, uint32_t v) { b[o] = static_cast<char>(v & 0xff); }
 inline void wr16be(QByteArray& b, int o, uint32_t v) {
     b[o] = static_cast<char>((v >> 8) & 0xff);
     b[o + 1] = static_cast<char>(v & 0xff);

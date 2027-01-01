@@ -6,6 +6,7 @@
 #include "models/contact_model.h"
 #include "models/conversation_model.h"
 #include "models/conversation_shared_model.h"
+#include "models/counted_proxy_model.h"
 #include "models/emoji_catalog.h"
 #include "models/message_model.h"
 #include "models/message_search_model.h"
@@ -134,6 +135,12 @@ struct ConversationSharedModelForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Models::ConversationSharedModel)
     QML_NAMED_ELEMENT(ConversationSharedModel)
+};
+
+struct CountedProxyModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Models::CountedProxyModel)
+    QML_ANONYMOUS
 };
 
 struct ConversationSharedFilterModelForeign {

@@ -160,10 +160,7 @@ void MenuRowItem::paintBack(QSGNode* parent, qreal dpr) const {
         return;
     }
     if (progress <= 0.0 || !isAction()) return;
-    auto* fade = new QSGOpacityNode;
-    fade->setOpacity(progress);
-    ScenePaint::addBox(fade, window(), boundingRect(), {.fill = theme->hoverColor(), .radius = qreal(ScenePaint::dp(6))}, dpr);
-    parent->appendChildNode(fade);
+    ScenePaint::addFadedBox(parent, window(), boundingRect(), {.fill = theme->hoverColor(), .radius = qreal(ScenePaint::dp(6))}, dpr, progress);
 }
 
 void MenuRowItem::patchBack(QSGNode* back) const {

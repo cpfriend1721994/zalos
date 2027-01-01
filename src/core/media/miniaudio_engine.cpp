@@ -46,34 +46,30 @@ bool ensureContext() {
     return true;
 }
 
-QList<DeviceEntry> enumerate(bool capture) {
+QList<DeviceEntry> deviceEntries(const ma_device_info* list, ma_uint32 count) {
     QList<DeviceEntry> out;
-    if (!ensureContext()) return out;
-    QMutexLocker lock(&g_contextMutex);
-    ma_device_info* playback = nullptr;
-    ma_uint32 playbackCount = 0;
-    ma_device_info* cap = nullptr;
-    ma_uint32 capCount = 0;
-    if (ma_context_get_devices(&g_context, &playback, &playbackCount, &cap, &capCount) != MA_SUCCESS) return out;
-    const ma_device_info* list = capture ? cap : playback;
-    const ma_uint32 count = capture ? capCount : playbackCount;
-    out.reserve(int(count));
+    out.reserve(qsizetype(count));
     for (ma_uint32 i = 0; i < count; ++i) {
-        DeviceEntry e;
         const QString name = QString::fromUtf8(list[i].name);
-        e.id = name;
-        e.name = name;
-        e.isDefault = list[i].isDefault != MA_FALSE;
-        out.append(e);
+        out.append({name, name, list[i].isDefault != MA_FALSE});
     }
     return out;
 }
 
 }
 
-QList<DeviceEntry> listPlaybackDevices() { return enumerate(false); }
-QList<DeviceEntry> listCaptureDevices() { return enumerate(true); }
-bool hasCaptureDevice() { return !enumerate(true).isEmpty(); }
+DeviceLists listDevices() {
+    if (!ensureContext()) return {};
+    QMutexLocker lock(&g_contextMutex);
+    ma_device_info* playback = nullptr;
+    ma_uint32 playbackCount = 0;
+    ma_device_info* capture = nullptr;
+    ma_uint32 captureCount = 0;
+    if (ma_context_get_devices(&g_context, &playback, &playbackCount, &capture, &captureCount) != MA_SUCCESS) return {};
+    return {deviceEntries(capture, captureCount), deviceEntries(playback, playbackCount)};
+}
+
+bool hasCaptureDevice() { return !listDevices().capture.isEmpty(); }
 
 void setNullBackendForTesting(bool enabled) {
     QMutexLocker lock(&g_contextMutex);

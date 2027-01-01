@@ -238,7 +238,6 @@ static void ParseAttachChatMsgLite(const uint8_t* buf, size_t n, AttachmentData&
             case 0x28: setStr(out.type); break;
             case 0x29: setInt(out.catId); break;
             case 0x2a: setInt(out.id); break;
-            case 0x2b: setStr(out.extInfo); break;
             case 0x2d: setStr(out.action); break;
             case 0x2e: setStr(out.params); break;
             case 0x2f: setStr(out.title); break;
@@ -590,17 +589,6 @@ BinNetMessage DbCross::parseBinNet(const uint8_t* buf, size_t len, bool idsOnly)
                     ParseMentionLite(v.data(), v.size(), m);
                     result.mentions.push_back(m);
                 }
-                break;
-            }
-            case 0x09: {
-                int qst = 0;
-                if (tlv.GetIntValue(0x09, qst)) result.quoteStatus = qst;
-                break;
-            }
-            case 0x0a: {
-                const auto& v = it->second[0];
-                std::string s;
-                if (TryDecodeTextSmart(v, s)) result.dataSource = s;
                 break;
             }
             case 0x0b: {

@@ -52,6 +52,11 @@ public:
     static QStringList chatBundleUrls(const QString& html);
     int apiType() const { return m_apiType; }
     int apiVersion() const { return m_apiVersion; }
+    struct LoginInfoRequest {
+        QList<QPair<QString, QString>> query;
+        QByteArray key;
+    };
+    static LoginInfoRequest loginInfoRequest(const QString& imei, const QString& language, int apiType, int clientVersion, qint64 now);
     static QList<QPair<QString, QString>> serverInfoQuery(const QString& imei, bool signAll, int supportMaintenance, int bucketId,
                                                           int apiType = kDefaultApiType, int apiVersion = kDefaultApiVersion);
     static QString defaultUserAgent();
@@ -526,6 +531,13 @@ private:
     struct UploadJob;
     void pumpUpload(const std::shared_ptr<UploadJob>& job);
     void readUploadChunk(const std::shared_ptr<UploadJob>& job, int index);
+    struct UploadPart {
+        QString name;
+        QString fileName;
+        QString contentType;
+        QByteArray body;
+    };
+    QNetworkReply* postPart(const QUrl& url, const UploadPart& content);
     QNetworkReply* postChunk(const QUrl& url, const QString& fileName, const QByteArray& body);
     void postUploadChunk(const std::shared_ptr<UploadJob>& job, int index, const QByteArray& chunk);
     void releaseUploadChunk(const std::shared_ptr<UploadJob>& job);

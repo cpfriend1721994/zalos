@@ -150,6 +150,17 @@ QImage solidPixelImage(const QColor& color) {
     return image;
 }
 
+QSGImageNode* appendTexture(QSGNode* parent, QQuickWindow* window, QSGTexture* texture, const QRectF& source, const QRectF& rect) {
+    QSGImageNode* node = window->createImageNode();
+    node->setOwnsTexture(false);
+    node->setTexture(texture);
+    node->setFiltering(QSGTexture::Linear);
+    node->setSourceRect(source);
+    node->setRect(rect);
+    parent->appendChildNode(node);
+    return node;
+}
+
 void addSlicedBox(QSGNode* parent, QQuickWindow* window, const QRectF& rect, const BoxStyle& style, qreal corner, qreal dpr) {
     const qreal ring = style.border.alpha() > 0 ? style.borderWidth : 0.0;
     const qreal across = rect.width() - 2.0 * corner;
@@ -174,14 +185,10 @@ void addSlicedBox(QSGNode* parent, QQuickWindow* window, const QRectF& rect, con
     for (int i = 0; i < 4; ++i) {
         const bool right = i % 2 != 0;
         const bool bottom = i > 1;
-        QSGImageNode* node = window->createImageNode();
-        node->setOwnsTexture(false);
-        node->setTexture(texture.get());
-        node->setFiltering(QSGTexture::Linear);
-        node->setSourceRect(QRectF(QPointF(right ? half.width() : 0.0, bottom ? half.height() : 0.0), half));
-        node->setRect(QRectF(right ? rect.right() - corner : rect.x(), bottom ? rect.bottom() - corner : rect.y(), corner, corner));
+        QSGImageNode* node = appendTexture(
+            parent, window, texture.get(), QRectF(QPointF(right ? half.width() : 0.0, bottom ? half.height() : 0.0), half),
+            QRectF(right ? rect.right() - corner : rect.x(), bottom ? rect.bottom() - corner : rect.y(), corner, corner));
         if (i == 0) node->appendChildNode(new TextureRefNode(texture));
-        parent->appendChildNode(node);
     }
 }
 
@@ -352,14 +359,8 @@ QSGImageNode* addImage(QSGNode* parent, QQuickWindow* window, const QImage& imag
     if (!parent || !window || image.isNull() || rect.isEmpty()) return nullptr;
     const std::shared_ptr<QSGTexture> texture = acquireTexture(window, image);
     if (!texture) return nullptr;
-    QSGImageNode* node = window->createImageNode();
-    node->setOwnsTexture(false);
-    node->setTexture(texture.get());
-    node->setFiltering(QSGTexture::Linear);
-    node->setSourceRect(QRectF(QPointF(0.0, 0.0), QSizeF(image.size())));
-    node->setRect(rect);
+    QSGImageNode* node = appendTexture(parent, window, texture.get(), QRectF(QPointF(0.0, 0.0), QSizeF(image.size())), rect);
     node->appendChildNode(new TextureRefNode(texture));
-    parent->appendChildNode(node);
     return node;
 }
 
@@ -373,14 +374,8 @@ bool addCachedTexture(QSGNode* parent, QQuickWindow* window, qint64 imageCacheKe
         texture = it->byKey.value(imageCacheKey).lock();
     }
     if (!texture) return false;
-    QSGImageNode* node = window->createImageNode();
-    node->setOwnsTexture(false);
-    node->setTexture(texture.get());
-    node->setFiltering(QSGTexture::Linear);
-    node->setSourceRect(QRectF(QPointF(0.0, 0.0), QSizeF(imageSize)));
-    node->setRect(rect);
+    QSGImageNode* node = appendTexture(parent, window, texture.get(), QRectF(QPointF(0.0, 0.0), QSizeF(imageSize)), rect);
     node->appendChildNode(new TextureRefNode(texture));
-    parent->appendChildNode(node);
     return true;
 }
 
@@ -412,6 +407,13 @@ void addBox(QSGNode* parent, QQuickWindow* window, const QRectF& rect, const Box
     }
     const QImage image = boxImage(rect.size(), style, dpr);
     addImage(parent, window, image, QRectF(rect.topLeft(), QSizeF(image.size()) / dpr));
+}
+
+void addFadedBox(QSGNode* parent, QQuickWindow* window, const QRectF& rect, const BoxStyle& style, qreal dpr, qreal opacity) {
+    auto* fade = new QSGOpacityNode;
+    fade->setOpacity(opacity);
+    addBox(fade, window, rect, style, dpr);
+    parent->appendChildNode(fade);
 }
 
 void addIcon(QSGNode* parent, QQuickWindow* window, const QString& name, const QColor& color, const QRectF& rect, qreal dpr, bool filled) {

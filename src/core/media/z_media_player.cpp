@@ -330,6 +330,7 @@ ZMediaPlayer::ZMediaPlayer(QObject* parent) : QObject(parent) {}
 ZMediaPlayer::~ZMediaPlayer() {
     cancelDownload();
     stopWorker();
+    ZVideoFrame::releasePool();
 }
 
 void ZMediaPlayer::setSource(const QUrl& source) {
@@ -403,6 +404,7 @@ void ZMediaPlayer::setVideoOutput(QObject* output) {
 void ZMediaPlayer::setState(PlaybackState state) {
     if (m_playbackState == state) return;
     m_playbackState = state;
+    if (state != PlayingState) ZVideoFrame::releasePool();
     emit playbackStateChanged(state);
 }
 
@@ -540,12 +542,15 @@ void ZMediaPlayer::startWorker(const QString& localPath, QByteArray memoryData) 
 
 void ZMediaPlayer::workerMain(QString localPath, QByteArray memoryData, quint64 gen) {
     const FFmpegApi& ff = loadFFmpeg();
-    if (!ff.loaded) {
-        QMetaObject::invokeMethod(this, [this, gen, err = ff.error]() {
+    const auto fail = [this, gen](Error code, const QString& message) {
+        QMetaObject::invokeMethod(this, [this, gen, code, message]() {
             if (gen != m_generation.load()) return;
             setState(StoppedState);
-            setError(ResourceError, err);
+            setError(code, message);
         }, Qt::QueuedConnection);
+    };
+    if (!ff.loaded) {
+        fail(ResourceError, ff.error);
         return;
     }
 
@@ -582,21 +587,13 @@ void ZMediaPlayer::workerMain(QString localPath, QByteArray memoryData, quint64 
 
     if (openRc < 0 || !fmt) {
         cleanupFormat();
-        QMetaObject::invokeMethod(this, [this, gen, err = ffError(ff, openRc)]() {
-            if (gen != m_generation.load()) return;
-            setState(StoppedState);
-            setError(ResourceError, err);
-        }, Qt::QueuedConnection);
+        fail(ResourceError, ffError(ff, openRc));
         return;
     }
 
     if (ff.avformat_find_stream_info(fmt, nullptr) < 0) {
         cleanupFormat();
-        QMetaObject::invokeMethod(this, [this, gen]() {
-            if (gen != m_generation.load()) return;
-            setState(StoppedState);
-            setError(FormatError, QStringLiteral("stream_info_failed"));
-        }, Qt::QueuedConnection);
+        fail(FormatError, QStringLiteral("stream_info_failed"));
         return;
     }
 
@@ -606,11 +603,7 @@ void ZMediaPlayer::workerMain(QString localPath, QByteArray memoryData, quint64 
     const int videoIdx = ff.av_find_best_stream(fmt, AVMEDIA_TYPE_VIDEO, -1, -1, &videoCodec, 0);
     if (audioIdx < 0 && videoIdx < 0) {
         cleanupFormat();
-        QMetaObject::invokeMethod(this, [this, gen]() {
-            if (gen != m_generation.load()) return;
-            setState(StoppedState);
-            setError(FormatError, QStringLiteral("no_playable_stream"));
-        }, Qt::QueuedConnection);
+        fail(FormatError, QStringLiteral("no_playable_stream"));
         return;
     }
 
@@ -648,11 +641,7 @@ void ZMediaPlayer::workerMain(QString localPath, QByteArray memoryData, quint64 
     if (!audioCtx && !videoCtx) {
         closeCodecs();
         cleanupFormat();
-        QMetaObject::invokeMethod(this, [this, gen]() {
-            if (gen != m_generation.load()) return;
-            setState(StoppedState);
-            setError(FormatError, QStringLiteral("codec_open_failed"));
-        }, Qt::QueuedConnection);
+        fail(FormatError, QStringLiteral("codec_open_failed"));
         return;
     }
 

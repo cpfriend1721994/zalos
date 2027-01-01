@@ -415,6 +415,7 @@ private:
     void applySystemAccentColor(const QColor& detectedAccent);
     void applyPortalDarkMode(bool dark);
     bool fallbackLocalDarkMode();
+    void applyTheme(bool dark);
     void syncApplicationPalette();
     QVariantMap computeSystemPreview() const;
     void refreshSystemPreview();
@@ -452,6 +453,8 @@ private:
     void syncColorMemo() const;
     QColor memoColor(ColorToken token, QColor (ThemeManager::*compute)() const) const;
     QColor computeAccentColor() const;
+    QColor readableLinkColor(const QColor& base) const;
+    QColor systemLinkColor() const;
     QColor computeSurfaceColor() const;
     QColor computeChatBackgroundColor() const;
     QColor computeCardBackgroundColor() const;
@@ -476,6 +479,7 @@ private:
     QColor m_customAccent{QStringLiteral("#0068FF")};
     bool m_accentAdjusted{false};
     bool m_isDarkMode{false};
+    bool m_themeApplyHeld{false};
     bool m_systemIsDark{false};
     mutable ColorMemo m_colorMemo;
     mutable QVariantMap m_systemPreview;

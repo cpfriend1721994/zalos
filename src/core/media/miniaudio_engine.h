@@ -13,8 +13,12 @@ struct DeviceEntry {
     bool isDefault{false};
 };
 
-QList<DeviceEntry> listPlaybackDevices();
-QList<DeviceEntry> listCaptureDevices();
+struct DeviceLists {
+    QList<DeviceEntry> capture;
+    QList<DeviceEntry> playback;
+};
+
+DeviceLists listDevices();
 bool hasCaptureDevice();
 void setNullBackendForTesting(bool enabled);
 

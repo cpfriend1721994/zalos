@@ -32,6 +32,7 @@
 #include "core/network/linked_devices.h"
 #include "test_support_loopback.h"
 #include "core/models/message_search_model.h"
+#include "core/models/rich_composer.h"
 #include "core/platform/middle_autoscroll.h"
 #include "core/platform/smooth_scroll.h"
 #include "multimedia_support.h"
@@ -60,9 +61,15 @@
 #include "core/platform/tooltip_controller.h"
 #include "core/platform/ui_state.h"
 #include "core/views/confirm_actions.h"
+#include "core/views/chat_pin_views.h"
 #include "core/views/conversation_menu_model.h"
+#include "core/views/message_menu_model.h"
+#include "core/views/page_list.h"
 #include "core/network/setting_entry.h"
 #include "core/views/shell_menu_model.h"
+#include "core/models/cloud_items_model.h"
+#include "core/views/cloud_page.h"
+#include "core/views/group_setting_rows.h"
 #include <QAccessible>
 #include "core/platform/wheel_boost.h"
 #include "core/platform/wheel_zoom.h"
@@ -3792,6 +3799,53 @@ Window {
         qInfo() << "convert 1280x720 ms" << double(clock.nsecsElapsed()) / 20e6;
     }
 
+    void testVideoFrameBuffersAreReused() {
+        using Zalos::Core::Media::ZVideoFrame;
+        using Format = ZVideoFrame::PixelFormat;
+        const QSize size(64, 48);
+        ZVideoFrame::releasePool();
+        QCOMPARE(ZVideoFrame::pooledBufferCount(), qsizetype(0));
+
+        const uchar* firstBits = nullptr;
+        {
+            const ZVideoFrame first(size, Format::YUV420P, ZVideoFrame::ColorSpace::BT709, ZVideoFrame::ColorRange::Full);
+            firstBits = first.bits(0);
+            const ZVideoFrame shared = first;
+            const ZVideoFrame second(size, Format::YUV420P);
+            QVERIFY(second.bits(0) != firstBits);
+            QCOMPARE(ZVideoFrame::pooledBufferCount(), qsizetype(2));
+        }
+        ZVideoFrame held(size, Format::YUV420P);
+        QCOMPARE(held.bits(0), firstBits);
+        QCOMPARE(held.colorSpace(), ZVideoFrame::ColorSpace::Undefined);
+        QCOMPARE(held.colorRange(), ZVideoFrame::ColorRange::Limited);
+        QCOMPARE(ZVideoFrame::pooledBufferCount(), qsizetype(2));
+
+        std::memset(held.writableBits(0), 90, size_t(held.bytesPerLine(0) * size.height()));
+        for (int i = 0; i < 200; ++i) {
+            ZVideoFrame next(size, Format::YUV420P);
+            QVERIFY(next.bits(0) != held.bits(0));
+            std::memset(next.writableBits(0), i, size_t(next.bytesPerLine(0) * size.height()));
+        }
+        QCOMPARE(int(held.bits(0)[0]), 90);
+
+        const ZVideoFrame wider(QSize(128, 48), Format::YUV420P);
+        QCOMPARE(wider.bytesPerLine(0), 128);
+        const ZVideoFrame otherFormat(size, Format::NV12);
+        QVERIFY(otherFormat.bits(2) == nullptr);
+
+        QList<ZVideoFrame> many;
+        for (int i = 0; i < 40; ++i) many.append(ZVideoFrame(size, Format::YUYV));
+        QVERIFY(ZVideoFrame::pooledBufferCount() <= 8);
+
+        ZVideoFrame::releasePool();
+        QCOMPARE(ZVideoFrame::pooledBufferCount(), qsizetype(0));
+        QCOMPARE(int(held.bits(0)[0]), 90);
+        many.clear();
+        held = ZVideoFrame();
+        QCOMPARE(ZVideoFrame::pooledBufferCount(), qsizetype(0));
+    }
+
     void testSoftwareVideoItemSkipsUnseenFrames() {
         using Zalos::Core::Media::SoftwareVideoItem;
         using Zalos::Core::Media::ZVideoFrame;
@@ -5407,17 +5461,223 @@ Window {
             check(menu, kind);
         }
         using Chat = Views::ChatMenuModel;
+        const QString group = QStringLiteral("g-menu-own");
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.applyGroupInfoForTesting(QJsonObject{{group, QJsonObject{{"name", "Fixture Menu Group"}, {"totalMember", 2}, {"creatorId", "u-me"},
+                                                                       {"memVerList", QJsonArray{"u-me_0", "u-peer_0"}}}}});
         for (const auto kind : {Chat::HeaderMore, Chat::ReportReasons, Chat::Member}) {
             Chat menu;
-            menu.setMyRole(QStringLiteral("owner"));
+            menu.setTargetId(group);
             menu.setMenu(kind);
             check(menu, kind);
+            if (kind == Chat::Member) QCOMPARE(menu.rowCount(), 4);
         }
+        Views::PinMenuModel pinned;
+        pinned.setTopic(QVariantMap{{"id", "t-1"}});
+        QCOMPARE(pinned.rowCount(), 1);
+        pinned.setTopic(QVariantMap{{"id", "t-1"}, {"msgId", "m-1"}, {"cliMsgId", "c-1"}, {"title", "Fixture pin"}});
+        QCOMPARE(pinned.rowCount(), 3);
+        pinned.setTopicIndex(2);
+        QCOMPARE(pinned.rowCount(), 4);
+        check(pinned, 0);
+        QSignalSpy jumped(&pinned, &Views::PinMenuModel::jumpRequested);
+        pinned.trigger(0);
+        QCOMPARE(jumped.size(), 1);
+        QCOMPARE(jumped.first(), QVariantList({"m-1", "c-1"}));
         for (const auto kind : {Views::ConversationMenuModel::Conversation, Views::ConversationMenuModel::Bulk}) {
             Views::ConversationMenuModel menu;
             menu.setMenu(kind);
             check(menu, kind);
         }
+    }
+
+    void testNamedListsFollowTheLanguage() {
+        ZaloClient client;
+        for (const char* name : {"settings", "business", "formatTools", "textColors", "fontSizes", "drawingColors"}) {
+            Views::PageList list;
+            list.setName(QLatin1String(name));
+            const auto column = [&list](const char* role) {
+                QStringList values;
+                for (int row = 0; row < list.rowCount(); ++row) values << list.index(row).data(list.roleNames().key(role)).toString();
+                return values;
+            };
+            client.setAppLanguage(QStringLiteral("vi"));
+            const QStringList vietnamese = column("label");
+            const QStringList keys = column("key");
+            client.setAppLanguage(QStringLiteral("en"));
+            const QStringList english = column("label");
+            QVERIFY2(!vietnamese.isEmpty(), name);
+            QCOMPARE(QSet<QString>(keys.cbegin(), keys.cend()).size(), keys.size());
+            for (qsizetype row = 0; row < keys.size(); ++row) {
+                QVERIFY2(!vietnamese.at(row).isEmpty() && !english.at(row).isEmpty() && vietnamese.at(row) != english.at(row), qPrintable(keys.at(row)));
+            }
+        }
+        Views::PageList swatches;
+        swatches.setName(QStringLiteral("drawingColors"));
+        QCOMPARE(swatches.currentKey(), QStringLiteral("#FFFFFF"));
+        QCOMPARE(swatches.currentTitle(), QStringLiteral("White"));
+        swatches.openKey(QStringLiteral("#2B2B2B"));
+        QCOMPARE(swatches.currentTitle(), QStringLiteral("Dark grey"));
+        client.setAppLanguage(QStringLiteral("vi"));
+        QCOMPARE(swatches.currentTitle(), QString::fromUtf8("Đen xám"));
+    }
+
+    void testReminderRepeatTextsFollowTheLanguage() {
+        ZaloClient client;
+        client.setAppLanguage(QStringLiteral("vi"));
+        Views::ReminderDetailView detail;
+        QCOMPARE(detail.repeatText(), QString());
+        QCOMPARE(detail.repeatNames(), QStringList({QStringLiteral("Không lặp"), QStringLiteral("Hàng ngày"), QStringLiteral("Hàng tuần"), QStringLiteral("Hàng tháng")}));
+        detail.apply({{"id", "rem-1"}, {"repeat", 2}});
+        QCOMPARE(detail.repeatText(), QStringLiteral("Hàng tuần"));
+        QSignalSpy renamed(&detail, &Views::ReminderDetailView::repeatTextsChanged);
+        client.setAppLanguage(QStringLiteral("en"));
+        QCOMPARE(renamed.size(), 1);
+        QCOMPARE(detail.repeatText(), QStringLiteral("Weekly"));
+        QCOMPARE(detail.repeatNames().first(), QStringLiteral("No repeat"));
+        detail.apply({{"id", "rem-1"}, {"repeat", 9}});
+        QCOMPARE(detail.repeatText(), QString());
+        client.setAppLanguage(QStringLiteral("vi"));
+    }
+
+    void testFormatButtonsLightUpWithTheText() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        QTextDocument doc;
+        doc.setPlainText(QStringLiteral("fixture words"));
+        client.composer()->attachDocument(&doc);
+        const auto detach = qScopeGuard([&client] { client.composer()->attachDocument(nullptr); });
+        QQmlEngine engine;
+        prepareEngine(engine);
+        QQmlComponent component(&engine);
+        component.setData(R"(
+import QtQuick
+import Zalos
+Window {
+    width: 600; height: 80; visible: true
+    ComposerFormatToolbar { width: 600; height: 34; active: true; undoShortcut: "Ctrl+Z"; redoShortcut: "" }
+})", QUrl());
+        QScopedPointer<QQuickWindow> window(qobject_cast<QQuickWindow*>(component.create()));
+        QVERIFY2(window, qPrintable(component.errorString()));
+        const auto button = [&window](const QString& key) {
+            std::function<QQuickItem*(QQuickItem*)> find = [&](QQuickItem* node) -> QQuickItem* {
+                if (node->property("key").toString() == key) return node;
+                for (QQuickItem* child : node->childItems()) {
+                    if (QQuickItem* hit = find(child)) return hit;
+                }
+                return nullptr;
+            };
+            return find(window->contentItem());
+        };
+        const auto lit = [&button](const char* key) { return button(QLatin1String(key))->property("on").toBool(); };
+        QTRY_VERIFY(button(QStringLiteral("b")) != nullptr && button(QStringLiteral("clear")) != nullptr);
+        for (const char* key : {"b", "i", "size", "color", "lst_1", "ind_inc", "undo"}) QVERIFY2(!lit(key), key);
+        QVERIFY(client.composer()->perform(QStringLiteral("b"), 0, 7));
+        client.composer()->refresh(0, 7);
+        QCOMPARE(lit("b"), true);
+        QCOMPARE(lit("i"), false);
+        QVERIFY(client.composer()->perform(QStringLiteral("f_18"), 0, 7));
+        client.composer()->refresh(0, 7);
+        QCOMPARE(lit("size"), true);
+        QVERIFY(client.composer()->perform(QStringLiteral("lst_2"), 0, 7));
+        client.composer()->refresh(0, 7);
+        QCOMPARE(lit("lst_2"), true);
+        QCOMPARE(lit("lst_1"), false);
+        QVERIFY(button(QStringLiteral("undo"))->property("tooltip").toString().endsWith(QStringLiteral(" (Ctrl+Z)")));
+        QVERIFY(!button(QStringLiteral("redo"))->property("tooltip").toString().contains(QLatin1Char('(')));
+    }
+
+    void testCloudItemMenuFollowsItsTargets() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        client.setAppLanguage(QStringLiteral("en"));
+        client.apiClient()->session()->setLoginInfoForTesting(QJsonObject{{"send2me_id", "u-docs"}});
+        auto* cloud = client.cloudItems();
+        cloud->prepareMenu(QStringLiteral("m-1"));
+        Views::ShellMenuModel menu;
+        menu.setMenu(Views::ShellMenuModel::CloudItem);
+        const auto entry = [&menu](int row) { return menu.index(row).data(menu.roleNames().key("entry")).value<Platform::MenuEntry>(); };
+        const auto names = [&] {
+            QStringList list;
+            for (int row = 0; row < menu.rowCount(); ++row) list << entry(row).name;
+            return list;
+        };
+        const QString forward = QStringLiteral("cloudMenuForward");
+        const QString open = QStringLiteral("cloudMenuOpenMessage");
+        const QString select = QStringLiteral("cloudMenuSelect");
+        const QString remove = QStringLiteral("cloudMenuDelete");
+        QCOMPARE(names(), QStringList({forward, open, select, remove}));
+        QVERIFY(!entry(0).enabled);
+        QVERIFY(entry(3).enabled && entry(3).danger);
+        client.openMyCloud();
+        QCOMPARE(client.currentConversationId(), QStringLiteral("u-docs"));
+        QVERIFY(entry(0).enabled);
+
+        QSignalSpy opened(&menu, &Views::ShellMenuModel::messageRequested);
+        menu.trigger(1);
+        QCOMPARE(opened.count(), 1);
+        QCOMPARE(opened.at(0).at(0).toString(), QStringLiteral("m-1"));
+        menu.trigger(2);
+        QCOMPARE(cloud->selectedIds(), QStringList{QStringLiteral("m-1")});
+        QCOMPARE(names(), QStringList({forward, open, remove}));
+
+        cloud->toggleSelected(QStringLiteral("m-2"));
+        cloud->prepareMenu(QStringLiteral("m-2"));
+        QCOMPARE(names(), QStringList({forward, remove}));
+        QCOMPARE(entry(0).label, QStringLiteral("Forward 2 messages"));
+        client.setAppLanguage(QStringLiteral("vi"));
+        QCOMPARE(entry(1).label, QStringLiteral("Xóa 2 mục"));
+    }
+
+    void testCloudPageTextsFollowTheLanguage() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        client.setAppLanguage(QStringLiteral("en"));
+        Views::CloudPage page;
+        const auto label = [&page](int row) { return page.index(row).data(page.roleNames().key("label")).toString(); };
+        QCOMPARE(page.rowCount(), int(client.cloudItems()->tabCounts().size()));
+        QCOMPARE(label(0), QStringLiteral("All (0)"));
+        QCOMPARE(page.sorts().size(), qsizetype(5));
+        QCOMPARE(page.emptyTitle(), QStringLiteral("My Documents is empty"));
+        QCOMPARE(page.emptyAction(), QStringLiteral("Open My Documents chat"));
+        QSignalSpy reset(&page, &QAbstractItemModel::modelReset);
+        QSignalSpy language(&page, &Views::CloudPage::languageChanged);
+        client.setAppLanguage(QStringLiteral("vi"));
+        QCOMPARE(label(0), QStringLiteral("Tất cả (0)"));
+        QCOMPARE(page.sorts().constFirst(), QStringLiteral("Mới nhất"));
+        QCOMPARE(language.count(), 1);
+        QCOMPARE(reset.count(), 0);
+    }
+
+    void testGroupSettingRowsReadRightsInverted() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        client.setAppLanguage(QStringLiteral("en"));
+        const QString group = QStringLiteral("g-setting-rows");
+        Views::GroupSettingRows rights;
+        Views::GroupSettingRows modes;
+        modes.setPart(Views::GroupSettingRows::GroupModes);
+        QCOMPARE(rights.rowCount() + modes.rowCount(), 0);
+        const auto value = [](const Views::GroupSettingRows& rows, int row, const char* role) { return rows.index(row).data(rows.roleNames().key(role)); };
+
+        auto* admin = client.groupAdmin();
+        admin->openManage(group);
+        admin->rememberSettings(group, QJsonObject{{"blockName", 1}, {"lockSendMsg", 0}, {"joinAppr", 1}, {"signAdminMsg", 0}});
+        QCOMPARE(rights.rowCount(), 5);
+        QCOMPARE(modes.rowCount(), 3);
+        QCOMPARE(value(rights, 0, "label").toString(), QStringLiteral("Change the group name and photo"));
+        QVERIFY(!value(rights, 0, "picked").toBool() && value(rights, 4, "picked").toBool());
+        QVERIFY(value(modes, 0, "picked").toBool() && !value(modes, 1, "picked").toBool());
+
+        QSignalSpy reset(&rights, &QAbstractItemModel::modelReset);
+        admin->rememberSettings(group, QJsonObject{{"blockName", 0}, {"lockSendMsg", 1}, {"joinAppr", 0}});
+        QVERIFY(value(rights, 0, "picked").toBool() && !value(rights, 4, "picked").toBool());
+        QVERIFY(!value(modes, 0, "picked").toBool());
+        client.setAppLanguage(QStringLiteral("vi"));
+        QCOMPARE(value(rights, 4, "label").toString(), QStringLiteral("Gửi tin nhắn"));
+        admin->rememberGroupMeta(group, 2, 0, 100);
+        QCOMPARE(rights.rowCount(), 6);
+        QCOMPARE(reset.count(), 0);
     }
 
     void testEverySettingIsNamedAndFollowsItsValue() {
@@ -5472,7 +5732,9 @@ Window {
             [&] { actions.reportMessage(id); }, [&] { actions.reportUser(id); }, [&] { actions.blockUser(id); },
             [&] { actions.unfriend(id); }, [&] { actions.deleteAvatar(id); }, [&] { actions.translateMessage(id, id); },
             [&] { actions.removeReminder(id); }, [&] { actions.removeLabel(1, id); }, [&] { actions.removeBankAccount(1, false); },
-            [&] { actions.upgradeGroup(id); }, [&] { actions.lockPoll(1); }, [&] { actions.leavePoll(&draft); },
+            [&] { actions.upgradeGroup(id); }, [&] { actions.disbandGroup(id); },
+            [&] { actions.transferGroupOwner(id, id, id); }, [&] { actions.removeGroupMember(id, id, id); },
+            [&] { actions.blockGroupMember(id, id, id); }, [&] { actions.deleteQuickMessage(1); }, [&] { actions.lockPoll(1); }, [&] { actions.leavePoll(&draft); },
             [&] { actions.deleteCatalog(id); }, [&] { actions.deleteProduct(id, id); }, [&] { actions.deleteSelectedProducts(); },
             [&] { actions.deleteAutoReply(1); }, [&] { actions.clearMediaArchive(); }};
         const Platform::ConfirmService* confirm = client.ui()->confirm();

@@ -13,7 +13,6 @@ struct AttachmentData {
     int catId{0};
     std::string action;
     std::string params;
-    std::string extInfo;
     std::string title;
     std::string href;
     std::string thumb;
@@ -42,8 +41,6 @@ struct QuoteData {
 
 struct BinNetMessage {
     std::string text;
-    std::string dataSource;
-    int quoteStatus{0};
     QuoteData quote;
     std::vector<AttachmentData> attachs;
     std::vector<MentionData> mentions;

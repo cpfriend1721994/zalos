@@ -11,32 +11,16 @@ Rectangle {
     readonly property bool compact: width < 620
     readonly property real listWidth: Math.max(Theme.dp(260), Math.min(Theme.sidebarWidth, Math.round((Window.window ? Window.window.width : 1000) * 0.34)))
     readonly property bool showSections: root.activeCategory !== "invites" && root.activeCategory !== "deleted"
-    property string invitesTab: "received"
+    property alias invitesTab: invites.current
     ContactPages { id: pages }
+    InviteTabs { id: invites }
     function openAddToGroups(uid: string, name: string): void {
         (addToGroupsLazy.ensure() as AddToGroupsPopup).openFor(uid, name);
     }
-    readonly property bool showingSentRequests: root.activeCategory === "invites" && root.invitesTab === "sent"
-    readonly property bool showingContacts: root.activeCategory !== "invites" || root.invitesTab === "received"
-    function subTabCount(k: string): int {
-        if (k === "received") return ZaloClient.contactModel.inviteCount;
-        if (k === "sent") return ZaloClient.friendRequests.sent.length;
-        if (k === "group_invites") return ZaloClient.friendRequests.groupInvites.length;
-        if (k === "recommended") return ZaloClient.friendRequests.recommendations.length;
-        return 0;
-    }
+    readonly property bool showingSentRequests: !root.showingContacts && invites.current === "sent"
+    readonly property bool showingContacts: root.activeCategory !== "invites" || invites.current === "received"
 
-    Connections {
-        target: ZaloClient
-        function onFriendRequestsOpened(): void {
-            root.invitesTab = "received";
-            ZaloClient.friendRequests.markSeen();
-        }
-    }
-
-    function markInvitesSeen(): void {
-        if (root.visible && root.activeCategory === "invites" && root.invitesTab === "received") ZaloClient.friendRequests.markSeen();
-    }
+    function markInvitesSeen(): void { if (root.visible) invites.markSeen(); }
     Component.onCompleted: root.markInvitesSeen()
     onVisibleChanged: root.markInvitesSeen()
 
@@ -136,30 +120,17 @@ Rectangle {
                         spacing: Theme.dp6
 
                         Repeater {
-                            model: ListModel {
-                                ListElement { k: "received"; vi: "Đã nhận"; en: "Received" }
-                                ListElement { k: "sent"; vi: "Đã gửi"; en: "Sent" }
-                                ListElement { k: "group_invites"; vi: "Lời mời nhóm"; en: "Group invites" }
-                                ListElement { k: "recommended"; vi: "Gợi ý kết bạn"; en: "Recommended" }
-                            }
+                            model: invites
                             ZButton {
                                 id: subTabChip
-                                objectName: "inviteSubTab_" + subTabChip.k
-                                required property string k
-                                required property string vi
-                                required property string en
+                                objectName: "inviteSubTab_" + subTabChip.key
+                                required property string key
+                                required property string label
+                                required property bool current
                                 variant: "chipFlat"
-                                active: root.invitesTab === subTabChip.k
-                                text: I18n.t(subTabChip.vi, subTabChip.en) + " (" + root.subTabCount(subTabChip.k) + ")"
-                                onClicked: {
-                                    root.invitesTab = subTabChip.k;
-                                    if (subTabChip.k === "received") {
-                                        ZaloClient.friendRequests.markSeen();
-                                        ZaloClient.friendRequests.refresh();
-                                    } else if (subTabChip.k === "sent") ZaloClient.friendRequests.refreshSent();
-                                    else if (subTabChip.k === "group_invites") ZaloClient.friendRequests.refreshGroupInvites();
-                                    else if (subTabChip.k === "recommended") ZaloClient.friendRequests.refreshRecommendations();
-                                }
+                                active: subTabChip.current
+                                text: subTabChip.label
+                                onClicked: invites.open(subTabChip.key)
                             }
                         }
                     }
@@ -251,48 +222,11 @@ Rectangle {
                         source: active ? Qt.resolvedUrl("FriendsTodayPane.qml") : ""
                     }
 
-                    ListView {
-                        id: sentList
-                        visible: root.showingSentRequests
+                    Loader {
                         anchors.fill: parent
-                        clip: true
-                        reuseItems: true
-                        spacing: 4
-                        model: root.showingSentRequests ? ZaloClient.social.sentRequests : null
-                        boundsBehavior: Flickable.StopAtBounds
-                        ZScroll.vertical: ZScrollBar {}
-                        delegate: SocialRow {
-                            id: sentRow
-                            required property SocialUserView modelData
-                            width: sentList.width
-                            uid: sentRow.modelData.uid
-                            avatarUrl: sentRow.modelData.avatar
-                            personName: sentRow.modelData.name
-                            detail: sentRow.modelData.message
-                            trailingWidth: cancelReqBtn.width
-                            ZButton {
-                                id: cancelReqBtn
-                                anchors.right: sentRow.right
-                                anchors.rightMargin: Theme.dp22
-                                anchors.verticalCenter: sentRow.verticalCenter
-                                variant: "danger"
-                                text: I18n.t("Thu hồi", "Cancel")
-                                onClicked: ZaloClient.friendRequests.cancelSent(sentRow.modelData.uid)
-                            }
-                        }
-                    }
-
-                    ZEmptyState {
-                        id: sentRequestsEmpty
-                        objectName: "sentRequestsEmptyState"
-                        anchors.centerIn: parent
-                        width: Math.min(sentList.width - 48, 360)
-                        visible: root.showingSentRequests && sentList.count === 0
-                        busy: ZaloClient.friendRequests.sentLoading
-                        iconName: "user_add"
-                        title: ZaloClient.friendRequests.sentLoading
-                               ? I18n.t("Đang tải lời mời đã gửi…", "Loading sent requests…")
-                               : I18n.t("Bạn chưa gửi lời mời kết bạn nào", "You haven't sent any friend requests")
+                        active: !root.showingContacts
+                        sourceComponent: invites.current === "sent" ? sentTab
+                                         : invites.current === "group_invites" ? groupInvitesTab : recommendedTab
                     }
 
                     ZKeyList {
@@ -494,110 +428,6 @@ Rectangle {
                         }
                     }
 
-                    ListView {
-                        id: groupInviteList
-                        ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
-                        anchors.fill: parent
-                        clip: true
-                        reuseItems: true
-                        visible: root.activeCategory === "invites" && root.invitesTab === "group_invites"
-                        model: groupInviteList.visible ? ZaloClient.social.groupInvites : null
-                        delegate: PersonRowItem {
-                            id: grpInvRow
-                            required property GroupInviteView modelData
-                            readonly property string grpId: grpInvRow.modelData.groupId
-                            readonly property string inviterName: grpInvRow.modelData.inviterName
-                            width: groupInviteList.width
-                            height: Theme.dp(68)
-                            passive: true
-                            avatarSize: 40
-                            leftInset: Theme.dp16
-                            rightInset: Theme.dp16
-                            itemSpacing: Theme.dp12
-                            avatarUrl: grpInvRow.modelData.avatar
-                            personName: grpInvRow.modelData.name !== "" ? grpInvRow.modelData.name : grpInvRow.grpId
-                            isGroup: true
-                            title: grpInvRow.personName
-                            titleBold: true
-                            detail: (grpInvRow.inviterName !== "" ? I18n.t("Người mời: ", "Invited by: ") + grpInvRow.inviterName + " · " : "")
-                                    + grpInvRow.modelData.memberCount + " " + I18n.t("thành viên", "members")
-                            detailPixelSize: Theme.fontCaption
-                            trailingWidth: grpInvButtons.width
-
-                            Accessible.role: Accessible.ListItem
-                            Accessible.name: grpInvRow.title
-
-                            Row {
-                                id: grpInvButtons
-                                anchors.right: grpInvRow.right
-                                anchors.rightMargin: Theme.dp16
-                                anchors.verticalCenter: grpInvRow.verticalCenter
-                                spacing: Theme.dp12
-                                ZButton {
-                                    variant: "primary"
-                                    text: I18n.t("Tham gia", "Join")
-                                    onClicked: ZaloClient.friendRequests.joinGroup(grpInvRow.grpId)
-                                }
-                                ZButton {
-                                    variant: "danger"
-                                    text: I18n.t("Xóa", "Delete")
-                                    onClicked: ZaloClient.friendRequests.deleteGroupInvite(grpInvRow.grpId, false)
-                                }
-                            }
-                        }
-                    }
-
-                    ListView {
-                        id: recommList
-                        objectName: "friendRecommendationList"
-                        highlightFollowsCurrentItem: false
-                        ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
-                        anchors.fill: parent
-                        clip: true
-                        reuseItems: true
-                        spacing: 4
-                        boundsBehavior: Flickable.StopAtBounds
-                        visible: root.activeCategory === "invites" && root.invitesTab === "recommended"
-                        model: recommList.visible ? ZaloClient.social.friendRecommendations : null
-                        delegate: SocialRow {
-                            id: recRow
-                            objectName: "friendRecommendationRow"
-                            required uid
-                            required property string name
-                            required property string avatar
-                            required property string subtitle
-                            required property bool isSent
-                            width: recommList.width
-                            avatarUrl: recRow.avatar
-                            personName: recRow.name
-                            detail: recRow.subtitle
-                            trailingWidth: recButtons.width
-                            Row {
-                                id: recButtons
-                                anchors.right: recRow.right
-                                anchors.rightMargin: Theme.dp22
-                                anchors.verticalCenter: recRow.verticalCenter
-                                spacing: Theme.dp6
-                                ZButton {
-                                    objectName: "friendRecommendationAdd"
-                                    anchors.verticalCenter: recButtons.verticalCenter
-                                    variant: "primary"
-                                    enabled: !recRow.isSent
-                                    text: recRow.isSent ? I18n.t("Đã gửi", "Sent") : I18n.t("Kết bạn", "Add friend")
-                                    onClicked: ZaloClient.people.sendFriendRequest(recRow.uid, I18n.t("Xin chào, kết bạn với mình nhé!", "Hi, let's connect on Zalo!"))
-                                }
-                                ZIconButton {
-                                    objectName: "friendRecommendationRemove"
-                                    anchors.verticalCenter: recButtons.verticalCenter
-                                    iconName: "close"
-                                    iconSize: 16
-                                    tooltip: I18n.t("Xóa gợi ý kết bạn", "Remove suggestion")
-                                    onClicked: ZaloClient.friendRequests.removeRecommendation(recRow.uid)
-                                }
-                            }
-                        }
-                    }
-
                     ZEmptyState {
                         objectName: "contactsEmptyState"
                         anchors.centerIn: parent
@@ -613,27 +443,153 @@ Rectangle {
                     }
 
                     ZEmptyState {
-                        id: inviteEmpty
                         objectName: "inviteListsEmptyState"
-                        readonly property bool groupTab: root.invitesTab === "group_invites"
-                        readonly property bool loadingNow: inviteEmpty.groupTab ? ZaloClient.friendRequests.groupInvitesLoading : ZaloClient.friendRequests.recommendationsLoading
                         anchors.centerIn: parent
-                        width: Math.min(contactsList.width - 48, 360)
-                        visible: root.activeCategory === "invites"
-                                 && ((inviteEmpty.groupTab && ZaloClient.friendRequests.groupInvites.length === 0)
-                                     || (root.invitesTab === "recommended" && ZaloClient.friendRequests.recommendations.length === 0))
-                        busy: inviteEmpty.loadingNow
-                        iconName: inviteEmpty.groupTab ? "group_add" : "user_add"
-                        title: inviteEmpty.loadingNow
-                               ? (inviteEmpty.groupTab ? I18n.t("Đang tải lời mời vào nhóm…", "Loading group invitations…")
-                                                       : I18n.t("Đang tải gợi ý kết bạn…", "Loading friend suggestions…"))
-                               : (inviteEmpty.groupTab ? I18n.t("Không có lời mời vào nhóm nào", "No group invitations")
-                                                       : I18n.t("Chưa có gợi ý kết bạn", "No friend suggestions yet"))
-                        actionText: !inviteEmpty.loadingNow && ZaloClient.isLoggedIn ? I18n.t("Tải lại", "Reload") : ""
-                        onActionTriggered: {
-                            if (inviteEmpty.groupTab) ZaloClient.friendRequests.refreshGroupInvites();
-                            else ZaloClient.friendRequests.refreshRecommendations();
-                        }
+                        width: Math.min(contactsArea.width - 48, 360)
+                        visible: !root.showingContacts && invites.vacant
+                        busy: invites.busy
+                        iconName: invites.emptyGlyph
+                        title: invites.emptyTitle
+                        actionText: invites.canReload ? I18n.t("Tải lại", "Reload") : ""
+                        onActionTriggered: invites.reload()
+                    }
+                }
+            }
+        }
+    }
+
+    Component {
+        id: sentTab
+        ListView {
+            id: sentList
+            clip: true
+            reuseItems: true
+            spacing: 4
+            model: ZaloClient.social.sentRequests
+            boundsBehavior: Flickable.StopAtBounds
+            ZScroll.vertical: ZScrollBar {}
+            delegate: SocialRow {
+                id: sentRow
+                required property SocialUserView modelData
+                width: sentList.width
+                uid: sentRow.modelData.uid
+                avatarUrl: sentRow.modelData.avatar
+                personName: sentRow.modelData.name
+                detail: sentRow.modelData.message
+                trailingWidth: cancelReqBtn.width
+                ZButton {
+                    id: cancelReqBtn
+                    anchors.right: sentRow.right
+                    anchors.rightMargin: Theme.dp22
+                    anchors.verticalCenter: sentRow.verticalCenter
+                    variant: "danger"
+                    text: I18n.t("Thu hồi", "Cancel")
+                    onClicked: ZaloClient.friendRequests.cancelSent(sentRow.modelData.uid)
+                }
+            }
+        }
+    }
+
+    Component {
+        id: groupInvitesTab
+        ListView {
+            id: groupInviteList
+            ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
+            clip: true
+            reuseItems: true
+            model: ZaloClient.social.groupInvites
+            delegate: PersonRowItem {
+                id: grpInvRow
+                required property GroupInviteView modelData
+                readonly property string grpId: grpInvRow.modelData.groupId
+                readonly property string inviterName: grpInvRow.modelData.inviterName
+                width: groupInviteList.width
+                height: Theme.dp(68)
+                passive: true
+                avatarSize: 40
+                leftInset: Theme.dp16
+                rightInset: Theme.dp16
+                itemSpacing: Theme.dp12
+                avatarUrl: grpInvRow.modelData.avatar
+                personName: grpInvRow.modelData.name !== "" ? grpInvRow.modelData.name : grpInvRow.grpId
+                isGroup: true
+                title: grpInvRow.personName
+                titleBold: true
+                detail: (grpInvRow.inviterName !== "" ? I18n.t("Người mời: ", "Invited by: ") + grpInvRow.inviterName + " · " : "")
+                        + grpInvRow.modelData.memberCount + " " + I18n.t("thành viên", "members")
+                detailPixelSize: Theme.fontCaption
+                trailingWidth: grpInvButtons.width
+
+                Accessible.role: Accessible.ListItem
+                Accessible.name: grpInvRow.title
+
+                Row {
+                    id: grpInvButtons
+                    anchors.right: grpInvRow.right
+                    anchors.rightMargin: Theme.dp16
+                    anchors.verticalCenter: grpInvRow.verticalCenter
+                    spacing: Theme.dp12
+                    ZButton {
+                        variant: "primary"
+                        text: I18n.t("Tham gia", "Join")
+                        onClicked: ZaloClient.friendRequests.joinGroup(grpInvRow.grpId)
+                    }
+                    ZButton {
+                        variant: "danger"
+                        text: I18n.t("Xóa", "Delete")
+                        onClicked: ZaloClient.friendRequests.deleteGroupInvite(grpInvRow.grpId, false)
+                    }
+                }
+            }
+        }
+    }
+
+    Component {
+        id: recommendedTab
+        ListView {
+            id: recommList
+            objectName: "friendRecommendationList"
+            highlightFollowsCurrentItem: false
+            ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
+            clip: true
+            reuseItems: true
+            spacing: 4
+            boundsBehavior: Flickable.StopAtBounds
+            model: ZaloClient.social.friendRecommendations
+            delegate: SocialRow {
+                id: recRow
+                objectName: "friendRecommendationRow"
+                required uid
+                required property string name
+                required property string avatar
+                required property string subtitle
+                required property bool isSent
+                width: recommList.width
+                avatarUrl: recRow.avatar
+                personName: recRow.name
+                detail: recRow.subtitle
+                trailingWidth: recButtons.width
+                Row {
+                    id: recButtons
+                    anchors.right: recRow.right
+                    anchors.rightMargin: Theme.dp22
+                    anchors.verticalCenter: recRow.verticalCenter
+                    spacing: Theme.dp6
+                    ZButton {
+                        objectName: "friendRecommendationAdd"
+                        anchors.verticalCenter: recButtons.verticalCenter
+                        variant: "primary"
+                        enabled: !recRow.isSent
+                        text: recRow.isSent ? I18n.t("Đã gửi", "Sent") : I18n.t("Kết bạn", "Add friend")
+                        onClicked: invites.addFriend(recRow.uid)
+                    }
+                    ZIconButton {
+                        objectName: "friendRecommendationRemove"
+                        anchors.verticalCenter: recButtons.verticalCenter
+                        iconName: "close"
+                        iconSize: 16
+                        tooltip: I18n.t("Xóa gợi ý kết bạn", "Remove suggestion")
+                        onClicked: ZaloClient.friendRequests.removeRecommendation(recRow.uid)
                     }
                 }
             }

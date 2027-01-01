@@ -2076,6 +2076,23 @@ Window {
         QCOMPARE(notices.count(), 1);
         QVERIFY(picks.selectionMode());
         QCOMPARE(api.count(undoPath), 2);
+
+        picks.exit();
+        Zalos::Core::Models::MessageItem bare;
+        bare.id = QStringLiteral("9700");
+        bare.cliMsgId = QStringLiteral("59700");
+        bare.senderId = owner;
+        bare.isMine = true;
+        bare.text = QStringLiteral("fixture without stored source");
+        bare.ts = now;
+        client.messageModel()->mergeMessages(peer, {bare});
+        picks.toggle(bare.id);
+        QVERIFY(picks.canRecall());
+        QVERIFY(!client.removal()->canRecall(bare.id));
+        notices.clear();
+        QVERIFY(!client.removal()->recallMessages(peer, picks.selectedIds()));
+        QCOMPARE(notices.count(), 1);
+        QCOMPARE(api.count(undoPath), 2);
         session->setApiPostObserverForTesting({});
     }
 

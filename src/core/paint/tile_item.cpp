@@ -20,7 +20,7 @@ QColor either(const QColor& own, const QColor& fallback) { return own.isValid() 
 TileItem::TileItem(QQuickItem* parent) : PressableItem(parent) {}
 
 void TileItem::setAvailable(bool available) {
-    if (!assign(m_available, available, &TileItem::availableChanged)) return;
+    if (!assignPaint(m_available, available, &TileItem::availableChanged)) return;
     setCursor(available ? Qt::PointingHandCursor : Qt::ForbiddenCursor);
 }
 
@@ -63,7 +63,7 @@ QFont TileItem::textFont(bool bold) const {
 }
 
 QFont TileItem::detailFont() const {
-    return ScenePaint::uiFont(m_detailFontPx > 0 ? m_detailFontPx : textFont(false).pixelSize());
+    return ScenePaint::uiFont(textFont(false).pixelSize());
 }
 
 void TileItem::stateChanged() {

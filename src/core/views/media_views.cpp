@@ -318,6 +318,16 @@ void ImageViewerState::show(const QVariant& list, int start) {
     showAt(start);
 }
 
+void ImageViewerState::showPicture(const QString& url, const QString& senderName) {
+    if (url.isEmpty()) return;
+    show(QVariantList{QVariantMap{
+             {QStringLiteral("url"), url},
+             {QStringLiteral("thumb"), url},
+             {QStringLiteral("senderName"), senderName},
+         }},
+         0);
+}
+
 void ImageViewerState::showDraft(const QString& url) {
     if (url.isEmpty()) return;
     show(QVariantList{QVariantMap{

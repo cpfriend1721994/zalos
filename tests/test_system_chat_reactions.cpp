@@ -537,6 +537,12 @@ Window {
         client.viewProfile(peer);
         client.profile()->setRelatedGroupsForTesting(groups);
         client.ui()->setShowUserProfileModal(false);
+        client.setUserForTesting(QStringLiteral("m1"), QStringLiteral("Fixture Member"), QString());
+        client.setUserForTesting(QStringLiteral("m2"), QStringLiteral("Fixture Other"), QString());
+        client.setUserForTesting(QStringLiteral("m3"), QStringLiteral("Fixture Third"), QString());
+        client.applyGroupInfoForTesting(QJsonObject{{"g-people-own", QJsonObject{
+            {"name", "Fixture Own Group"}, {"totalMember", 4}, {"creatorId", client.myUid()},
+            {"memVerList", QJsonArray{client.myUid() + QStringLiteral("_0"), "m1_0", "m2_0", "m3_0"}}}}});
 
         QQmlEngine engine;
         prepareEngine(engine);
@@ -553,7 +559,6 @@ Window {
     property var people: [{ uid: "-1", name: "All", hint: "Notify everyone" }, { uid: "a", name: "Fixture One" },
                           { uid: "b", name: "Fixture Two With A Name That Is Much Too Long For One Single Row", hint: "Nickname" }]
     property var quick: [{ keyword: "hello", preview: "Fixture quick message" }, { keyword: "bye", preview: "" }]
-    MemberRoster { id: roster; Component.onCompleted: { setAll([{ id: "m1", name: "Fixture Member" }, { id: "m2", name: "Fixture Other" }, { id: "m3", name: "Fixture Third" }]); showAll(); } }
     component Suggest: ChatSuggestPopup {
         composerFocused: host.shown === mode; composerY: 0; hostWidth: 400; areaHeight: 440; y: 10; index: 1
         onChosen: function(row: int): void { host.chosen = row; }
@@ -566,7 +571,7 @@ Window {
     }
     ConversationLeaveConfirmDialog {
         id: leave
-        confirmAction: "leave"; confirmTarget: ""; confirmName: ""; myRole: "owner"; leaveOwnerRoster: roster
+        groupId: "g-people-own"
     }
     UserProfileMutualGroups { visible: host.shown === "mutual"; x: 20; y: 20; width: 340 }
     function show(what: string): void {

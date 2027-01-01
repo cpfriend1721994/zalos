@@ -142,7 +142,6 @@ public:
     void recordMessage(const QString& convId, const QString& preview, const QString& senderPrefix, qint64 ts, bool incrementUnread, bool hasMention = false);
     void setPinned(const QString& convId, bool pinned);
     void setMuted(const QString& convId, bool muted);
-    void setTag(const QString& convId, const QString& tag, const QString& color);
     void setOnlineIds(const QSet<QString>& ids);
     void setOnline(const QString& convId, bool online);
     void setTyping(const QString& convId, bool typing, const QString& typingName = {});

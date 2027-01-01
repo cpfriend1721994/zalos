@@ -5,9 +5,11 @@
 #include "network/composer_suggestions.h"
 #include "network/friend_book.h"
 #include "network/friend_requests.h"
+#include "network/people_finder.h"
 #include "network/presence.h"
 #include "network/zalo_client.h"
 #include "platform/language.h"
+#include "views/friend_card.h"
 
 #include <QDateTime>
 
@@ -66,6 +68,25 @@ constexpr ContactPageSpec kPages[] = {
      .emptyIcon = "user_add", .count = &ContactModel::inviteCount},
 };
 
+struct InviteTabSpec {
+    const char* key;
+    const char* icon;
+    PhrasePair label;
+    PhrasePair loading{"", ""};
+    PhrasePair empty{"", ""};
+};
+
+constexpr InviteTabSpec kInviteTabs[] = {
+    {"received", "user_add", {"Đã nhận", "Received"}},
+    {"sent", "user_add", {"Đã gửi", "Sent"}, {"Đang tải lời mời đã gửi…", "Loading sent requests…"},
+     {"Bạn chưa gửi lời mời kết bạn nào", "You haven't sent any friend requests"}},
+    {"group_invites", "group_add", {"Lời mời nhóm", "Group invites"}, {"Đang tải lời mời vào nhóm…", "Loading group invitations…"},
+     {"Không có lời mời vào nhóm nào", "No group invitations"}},
+    {"recommended", "user_add", {"Gợi ý kết bạn", "Recommended"}, {"Đang tải gợi ý kết bạn…", "Loading friend suggestions…"},
+     {"Chưa có gợi ý kết bạn", "No friend suggestions yet"}},
+};
+
+constexpr int kInviteTabCount = int(std::size(kInviteTabs));
 constexpr int kFriendsPage = 1;
 
 constexpr QLatin1String kRecentSection("recent");
@@ -157,6 +178,115 @@ void ContactPages::open(const QString& key) {
     if (key != QLatin1String("invites")) return;
     m_client->friendRequests()->markSeen();
     m_client->friendRequests()->refresh();
+}
+
+InviteTabs::InviteTabs(QObject* parent) : RowListModel(parent), m_client(ZaloClient::s_instance) {
+    connect(&Platform::Language::instance(), &Platform::Language::changed, this, &InviteTabs::refresh);
+    if (m_client) {
+        const auto* requests = m_client->friendRequests();
+        connect(m_client->contactModel(), &ContactModel::countChanged, this, &InviteTabs::refresh);
+        connect(requests, &Network::FriendRequests::sentChanged, this, &InviteTabs::refresh);
+        connect(requests, &Network::FriendRequests::groupInvitesChanged, this, &InviteTabs::refresh);
+        connect(requests, &Network::FriendRequests::recommendationsChanged, this, &InviteTabs::refresh);
+        connect(m_client, &ZaloClient::loginStateChanged, this, &InviteTabs::changed);
+        connect(m_client, &ZaloClient::friendRequestsOpened, this, [this] { setCurrent(latin(kInviteTabs[Received].key)); });
+    }
+    refresh();
+}
+
+std::span<const Models::RowColumn> InviteTabs::columns() const {
+    static constexpr Models::RowColumn kColumns[] = {
+        Models::column<&Row::key>("key"),
+        Models::column<&Row::label>("label"),
+        Models::column<&Row::current>("current"),
+    };
+    return kColumns;
+}
+
+int InviteTabs::people(Tab tab) const {
+    if (!m_client) return 0;
+    const auto* requests = m_client->friendRequests();
+    switch (tab) {
+    case Received: return m_client->contactModel()->inviteCount();
+    case Sent: return int(requests->sent().size());
+    case GroupInvites: return int(requests->groupInvites().size());
+    case Recommended: return int(requests->recommendations().size());
+    }
+    return 0;
+}
+
+void InviteTabs::refresh() {
+    QList<Row> rows;
+    rows.reserve(kInviteTabCount);
+    for (int i = 0; i < kInviteTabCount; ++i) {
+        const QString key = latin(kInviteTabs[i].key);
+        rows.append({key, key, QStringLiteral("%1 (%2)").arg(kInviteTabs[i].label.now()).arg(people(Tab(i))), i == m_tab});
+    }
+    applyRows(m_rows, std::move(rows));
+    emit changed();
+}
+
+QString InviteTabs::current() const { return latin(kInviteTabs[m_tab].key); }
+
+void InviteTabs::setCurrent(const QString& key) {
+    for (int i = 0; i < kInviteTabCount; ++i) {
+        if (i == m_tab || key != latin(kInviteTabs[i].key)) continue;
+        m_tab = Tab(i);
+        refresh();
+        return;
+    }
+}
+
+bool InviteTabs::busy() const {
+    if (!m_client) return false;
+    const auto* requests = m_client->friendRequests();
+    switch (m_tab) {
+    case Received: return false;
+    case Sent: return requests->sentLoading();
+    case GroupInvites: return requests->groupInvitesLoading();
+    case Recommended: return requests->recommendationsLoading();
+    }
+    return false;
+}
+
+bool InviteTabs::vacant() const {
+    return m_tab != Received && people(m_tab) == 0;
+}
+
+bool InviteTabs::canReload() const {
+    return m_client && m_client->isLoggedIn() && m_tab != Sent && !busy();
+}
+
+QString InviteTabs::emptyTitle() const {
+    return (busy() ? kInviteTabs[m_tab].loading : kInviteTabs[m_tab].empty).now();
+}
+
+QString InviteTabs::emptyGlyph() const { return latin(kInviteTabs[m_tab].icon); }
+
+void InviteTabs::open(const QString& key) {
+    setCurrent(key);
+    markSeen();
+    reload();
+}
+
+void InviteTabs::reload() {
+    if (!m_client) return;
+    auto* requests = m_client->friendRequests();
+    switch (m_tab) {
+    case Received: requests->refresh(); break;
+    case Sent: requests->refreshSent(); break;
+    case GroupInvites: requests->refreshGroupInvites(); break;
+    case Recommended: requests->refreshRecommendations(); break;
+    }
+}
+
+void InviteTabs::addFriend(const QString& uid) const {
+    if (m_client) m_client->people()->sendFriendRequest(uid, FriendCard::greeting());
+}
+
+void InviteTabs::markSeen() {
+    if (m_client && m_tab == Received && m_client->contactModel()->activeCategory() == QLatin1String("invites"))
+        m_client->friendRequests()->markSeen();
 }
 
 FriendsToday::FriendsToday(QObject* parent) : QObject(parent), m_client(ZaloClient::s_instance) {

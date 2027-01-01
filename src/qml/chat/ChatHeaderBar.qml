@@ -17,8 +17,7 @@ Rectangle {
     }
     signal docsToggleRequested()
     function openAddToGroups(): void {
-        addToGroupsLoader.wanted = true;
-        if (addToGroupsLoader.item) (addToGroupsLoader.item as AddToGroupsPopup).openFor(ZaloClient.currentConversationId, ZaloClient.currentConversationName);
+        (addToGroupsLazy.ensure() as AddToGroupsPopup).openFor(ZaloClient.currentConversationId, ZaloClient.currentConversationName);
     }
     readonly property list<var> noMemberAvatars: []
     signal headerTargetRequested()
@@ -96,8 +95,7 @@ Rectangle {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 5
-                visible: !ZaloClient.currentConversationIsCloud && (ZaloClient.currentConversationIsGroup || ZaloClient.currentConversationIsOnline
-                         || ZaloClient.currentConversationStatus !== "" || ZaloClient.currentConversationHasPresence)
+                visible: ZaloClient.currentConversationSubtitle !== ""
 
                 ZIcon {
                     visible: !ZaloClient.currentConversationIsGroup && ZaloClient.currentConversationIsOnline
@@ -109,19 +107,7 @@ Rectangle {
                 ZText {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
-                    text: {
-                        if (ZaloClient.currentConversationIsCloud) return "";
-                        if (ZaloClient.currentConversationIsGroup) {
-                            return ZaloClient.currentConversationMemberCount > 0
-                                   ? (ZaloClient.currentConversationMemberCount + I18n.t(" thành viên", " members"))
-                                   : I18n.t("Nhóm", "Group");
-                        }
-                        if (ZaloClient.currentConversationIsOnline) {
-                            return I18n.t("Đang hoạt động", "Active now");
-                        }
-                        if (ZaloClient.currentConversationStatus !== "") return ZaloClient.currentConversationStatus;
-                        return ZaloClient.currentConversationHasPresence ? I18n.t("Truy cập gần đây", "Recently active") : "";
-                    }
+                    text: ZaloClient.currentConversationSubtitle
                     font.pixelSize: Theme.fontCaption
                     color: (!ZaloClient.currentConversationIsGroup && ZaloClient.currentConversationIsOnline)
                            ? Theme.onlineGreen
@@ -232,11 +218,9 @@ Rectangle {
         }
     }
 
-    Loader {
-        id: addToGroupsLoader
-        property bool wanted: false
-        active: wanted
-        source: active ? Qt.resolvedUrl("../modals/AddToGroupsPopup.qml") : ""
-        onLoaded: (item as AddToGroupsPopup).openFor(ZaloClient.currentConversationId, ZaloClient.currentConversationName)
+    LazyPopup {
+        id: addToGroupsLazy
+        source: Qt.resolvedUrl("../modals/AddToGroupsPopup.qml")
+        destroyOnClose: true
     }
 }

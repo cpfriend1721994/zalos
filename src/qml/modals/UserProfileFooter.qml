@@ -5,6 +5,7 @@ import Zalos
 
 RowLayout {
     id: profileFooter
+    required property FriendCard card
     signal reportRequested()
     signal blockRequested()
     signal unfriendRequested()
@@ -33,8 +34,7 @@ RowLayout {
 
     ProfileFooterButton {
         objectName: "profileReportAbuse"
-        visible: ZaloClient.isLoggedIn && !ZaloClient.profile.isSelf && !ZaloClient.profile.isOfficial
-                 && ZaloClient.profile.userId !== ZaloClient.myCloudId
+        visible: profileFooter.card.canReport
         iconName: "flag"
         text: I18n.t("Báo cáo", "Report")
         tooltip: I18n.t("Báo cáo vi phạm", "Report abuse")

@@ -2,9 +2,11 @@
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
+#include <QHoverEvent>
 #include <QImage>
 #include <QQmlContext>
 #include <QQmlEngine>
+#include <QQuickImageProvider>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSGNode>
@@ -20,6 +22,8 @@
 #include <vector>
 
 #include "core/paint/avatar_item.h"
+#include "core/paint/emoji_row_item.h"
+#include "core/paint/person_row_item.h"
 #include "core/paint/scene_paint.h"
 #include "core/platform/avatar_image_provider.h"
 #include "core/platform/icon_image_provider.h"
@@ -58,6 +62,73 @@ public:
     void complete() { componentComplete(); }
     void triggerReleaseResources() { releaseResources(); }
 };
+
+class CountingAvatarProvider : public QQuickImageProvider {
+public:
+    explicit CountingAvatarProvider(std::shared_ptr<QStringList> requests)
+        : QQuickImageProvider(QQuickImageProvider::Image), m_requests(std::move(requests)) {}
+
+    QImage requestImage(const QString& id, QSize* size, const QSize& requestedSize) override {
+        m_requests->append(id);
+        QImage image(requestedSize, QImage::Format_ARGB32_Premultiplied);
+        image.fill(QColor(0x22, 0x66, 0xCC));
+        if (size) *size = image.size();
+        return image;
+    }
+
+private:
+    std::shared_ptr<QStringList> m_requests;
+};
+
+class MeasuredPersonRow : public PersonRowItem {
+public:
+    using PersonRowItem::PersonRowItem;
+    void complete() { componentComplete(); }
+    int measures{0};
+
+protected:
+    void measure() override {
+        ++measures;
+        PersonRowItem::measure();
+    }
+};
+
+struct WatchedNode : QSGNode {
+    explicit WatchedNode(std::shared_ptr<int> deaths) : deaths(std::move(deaths)) {}
+    ~WatchedNode() override { ++*deaths; }
+    std::shared_ptr<int> deaths;
+};
+
+class WatchedEmojiRow : public EmojiRowItem {
+public:
+    using EmojiRowItem::EmojiRowItem;
+    void complete() { componentComplete(); }
+    std::shared_ptr<int> rebuilds{std::make_shared<int>(0)};
+    QSGNode* firstGlyph{nullptr};
+    int marks{0};
+    int paints{0};
+
+protected:
+    QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data) override {
+        const int before = *rebuilds;
+        QSGNode* root = EmojiRowItem::updatePaintNode(oldNode, data);
+        ++paints;
+        if (!root) return nullptr;
+        if (!oldNode || *rebuilds != before) root->appendChildNode(new WatchedNode(rebuilds));
+        firstGlyph = root->firstChild()->nextSibling();
+        marks = root->firstChild()->childCount();
+        return root;
+    }
+};
+
+QVariantList avatarMembers(const QString& prefix, int count) {
+    QVariantList members;
+    for (int i = 0; i < count; ++i) {
+        members.append(QVariantMap{{QStringLiteral("name"), QStringLiteral("Member %1").arg(i)},
+                                   {QStringLiteral("avatar"), QStringLiteral("https://example.invalid/%1-%2.png").arg(prefix).arg(i)}});
+    }
+    return members;
+}
 
 bool writePng(const QString& path, const QColor& color) {
     QImage image(64, 64, QImage::Format_ARGB32_Premultiplied);
@@ -238,6 +309,118 @@ private slots:
         delete group;
         QVERIFY(!win.grabWindow().isNull());
         QCOMPARE(ScenePaint::liveTextureCountForTesting(&win), 0);
+    }
+
+    void testRecycledGroupAvatarRequestsOnlyShownMembers() {
+        ThemeManager theme;
+        QQmlEngine engine;
+        const auto requests = std::make_shared<QStringList>();
+        engine.addImageProvider(QStringLiteral("avatar"), new CountingAvatarProvider(requests));
+
+        QQuickWindow win;
+        QQmlEngine::setContextForObject(win.contentItem(), engine.rootContext());
+        auto* group = new TestAvatarItem(win.contentItem());
+        group->setAvatarSize(48);
+        group->setPeople(QString(), true, 4, avatarMembers(QStringLiteral("first"), 4));
+        group->complete();
+        QCOMPARE(group->shownMembers(), 4);
+        QCOMPARE(group->readyMembers(), 4);
+
+        requests->clear();
+        group->setPeople(QString(), true, 6, avatarMembers(QStringLiteral("second"), 4));
+        QCOMPARE(group->shownMembers(), 3);
+        QCOMPARE(group->readyMembers(), 3);
+        QCOMPARE(requests->size(), 3);
+        for (const QString& id : std::as_const(*requests)) QVERIFY2(id.contains(QStringLiteral("second")), qPrintable(id));
+
+        requests->clear();
+        group->setPeople(QString(), true, 7, avatarMembers(QStringLiteral("second"), 4));
+        QCOMPARE(group->readyMembers(), 3);
+        QCOMPARE(requests->size(), 0);
+
+        group->setPeople(QString(), true, 4, avatarMembers(QStringLiteral("second"), 4));
+        QCOMPARE(group->readyMembers(), 4);
+        QCOMPARE(requests->size(), 1);
+
+        requests->clear();
+        group->setMemberCount(6);
+        QCOMPARE(group->readyMembers(), 3);
+        QCOMPARE(requests->size(), 0);
+
+        group->setPeople(QString(), true, 2, avatarMembers(QStringLiteral("second"), 2));
+        QCOMPARE(group->readyMembers(), 2);
+        QCOMPARE(requests->size(), 2);
+    }
+
+    void testPaintOnlySettersKeepPersonRowLayout() {
+        ThemeManager theme;
+        QQuickWindow win;
+        auto* row = new MeasuredPersonRow(win.contentItem());
+        row->setSize(QSizeF(320.0, 56.0));
+        row->setCheckable(true);
+        row->setTitle(QStringLiteral("Fixture Person"));
+        row->complete();
+
+        row->measures = 0;
+        row->setChecked(true);
+        row->setRadio(true);
+        row->setCheckEnabled(false);
+        row->setRadius(14.0);
+        row->setFillColor(QColor(1, 2, 3));
+        row->setTitleColor(QColor(4, 5, 6));
+        row->setDetailColor(QColor(7, 8, 9));
+        row->setSelectedFill(true);
+        row->setReusing(true);
+        row->setFadeDuration(77);
+        row->setAvatarOpens(!row->avatarOpens());
+        QCOMPARE(row->measures, 0);
+
+        QVERIFY(row->layoutParts().detail.isEmpty());
+        row->setDetail(QStringLiteral("Fixture detail"));
+        QVERIFY(row->measures > 0);
+        QVERIFY(!row->layoutParts().detail.isEmpty());
+    }
+
+    void testEmojiRowHoverKeepsGlyphNodes() {
+        ThemeManager theme;
+        QQuickWindow win;
+        win.resize(240, 80);
+        win.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&win));
+
+        auto* row = new WatchedEmojiRow(win.contentItem());
+        row->setPosition(QPointF(40.0, 20.0));
+        row->setSize(QSizeF(160.0, 40.0));
+        row->setCellSize(40.0);
+        row->setGlyphs({QStringLiteral("A"), QStringLiteral("B"), QStringLiteral("C")});
+        row->complete();
+        QVERIFY(!win.grabWindow().isNull());
+        QSGNode* const glyph = row->firstGlyph;
+        QVERIFY(glyph);
+        QCOMPARE(row->marks, 0);
+        QCOMPARE(*row->rebuilds, 0);
+
+        const int painted = row->paints;
+        QHoverEvent hover(QEvent::HoverMove, QPointF(60.0, 20.0), QPointF(60.0, 20.0), QPointF(10.0, 20.0));
+        QCoreApplication::sendEvent(row, &hover);
+        QCOMPARE(row->hoveredCol(), 1);
+        QVERIFY(!win.grabWindow().isNull());
+        QVERIFY(row->paints > painted);
+        QVERIFY(row->marks > 0);
+
+        row->setFocusCol(2);
+        QVERIFY(!win.grabWindow().isNull());
+        QVERIFY(row->marks > 1);
+        row->setFocusCol(-1);
+        row->clearHover();
+        QVERIFY(!win.grabWindow().isNull());
+        QCOMPARE(row->marks, 0);
+        QCOMPARE(*row->rebuilds, 0);
+        QCOMPARE(row->firstGlyph, glyph);
+
+        row->setGlyphs({QStringLiteral("D")});
+        QVERIFY(!win.grabWindow().isNull());
+        QCOMPARE(*row->rebuilds, 1);
     }
 
     void testDotCacheRespectsKiBBudget() {

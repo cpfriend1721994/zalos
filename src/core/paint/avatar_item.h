@@ -59,6 +59,7 @@ public:
     void setShowOfflineDot(bool show);
     QVariantList memberAvatars() const { return m_memberAvatars; }
     void setMemberAvatars(const QVariantList& members);
+    void setPeople(const QString& url, bool group, int count, const QVariantList& members);
     QString iconName() const { return m_iconName; }
     void setIconName(const QString& name);
 
@@ -119,6 +120,7 @@ private:
 
     void touch();
     void markContentDirty();
+    void changePicture(const QString& url);
     void rebuildMembers();
     void loadAll();
     void load(Picture& picture, int logicalSize);
@@ -154,6 +156,7 @@ private:
     int m_scaledSize{0};
     int m_memberCount{0};
     int m_shownMembers{0};
+    int m_loadedCellSize{0};
     int m_retryAttempt{0};
     bool m_online{false};
     bool m_verified{false};

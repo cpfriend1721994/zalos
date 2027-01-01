@@ -5,7 +5,6 @@
 #include "models/zalo_icon_emoticons.h"
 
 #include <QSet>
-#include <QVariantMap>
 
 #include <algorithm>
 #include <cctype>
@@ -18,32 +17,11 @@ namespace {
 
 using namespace EmojiData;
 
-int findCategoryPos(const QString& id) {
-    const int n = static_cast<int>(sizeof(kCategories) / sizeof(kCategories[0]));
-    for (int i = 0; i < n; ++i) {
-        if (id == QLatin1String(kCategories[i].id)) return i;
-    }
-    return 1;
-}
-
 QString iconForZaloCode(const QString& code) {
     for (const ZaloIconEmoticon& emoticon : kZaloIconEmoticons) {
         if (code == QLatin1StringView(emoticon.code)) return QString(emoticon.icon);
     }
     return QString();
-}
-
-QVariantMap makeItem(const EmojiDef& e) {
-    const QString glyph = QString::fromUtf8(e.glyph);
-    const QString code = QString::fromLatin1(e.code);
-    const bool zalo = e.cat == CatZalo && !code.isEmpty();
-    return QVariantMap{
-        {QStringLiteral("glyph"), glyph},
-        {QStringLiteral("code"), code},
-        {QStringLiteral("keywords"), QString::fromLatin1(e.keywords)},
-        {QStringLiteral("insert"), zalo ? code : glyph},
-        {QStringLiteral("icon"), zalo ? iconForZaloCode(code) : QString()},
-    };
 }
 
 QString displayKey(const EmojiDef& e) {
@@ -81,33 +59,6 @@ const QVector<QVector<quint16>>& categoryIndexCache() {
         return buckets;
     }();
     return cache;
-}
-
-QVariantList itemsFromIndices(const QVector<quint16>& indices) {
-    QVariantList out;
-    out.reserve(indices.size());
-    for (quint16 idx : indices) out.append(makeItem(kEmojis[idx]));
-    return out;
-}
-
-QVariantList buildRecentItems(const QStringList& recent) {
-    QVariantList out;
-    out.reserve(recent.size());
-    for (const QString& entry : recent) {
-        const int idx = findZaloIndexByCode(entry);
-        if (idx >= 0) {
-            out.append(makeItem(kEmojis[idx]));
-            continue;
-        }
-        out.append(QVariantMap{
-            {QStringLiteral("glyph"), entry},
-            {QStringLiteral("code"), QString()},
-            {QStringLiteral("keywords"), QString()},
-            {QStringLiteral("insert"), entry},
-            {QStringLiteral("icon"), QString()},
-        });
-    }
-    return out;
 }
 
 bool containsAsciiCaseInsensitive(std::string_view haystack, std::string_view needle) {
@@ -150,19 +101,6 @@ QVector<quint16> buildSearchIndices(const QString& rawQuery) {
     return out;
 }
 
-QVariantList buildSearchItems(const QString& rawQuery) {
-    return itemsFromIndices(buildSearchIndices(rawQuery));
-}
-
-QVariantMap makeSection(const char* id, const char* nameVi, const char* nameEn, const QVariantList& items) {
-    return QVariantMap{
-        {QStringLiteral("id"), QString::fromLatin1(id)},
-        {QStringLiteral("nameVi"), QString::fromUtf8(nameVi)},
-        {QStringLiteral("nameEn"), QString::fromUtf8(nameEn)},
-        {QStringLiteral("items"), items},
-    };
-}
-
 }
 
 EmojiCatalog::EmojiCatalog(QObject* parent) : QObject(parent) {}
@@ -177,20 +115,6 @@ int EmojiCatalog::categoryCount() {
     return static_cast<int>(sizeof(kCategories) / sizeof(kCategories[0]));
 }
 
-QVariantList EmojiCatalog::categories() const {
-    QVariantList out;
-    out.reserve(categoryCount());
-    for (const CategoryDef& c : kCategories) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), QString::fromLatin1(c.id)},
-            {QStringLiteral("glyph"), QString::fromUtf8(c.glyph)},
-            {QStringLiteral("nameVi"), QString::fromUtf8(c.nameVi)},
-            {QStringLiteral("nameEn"), QString::fromUtf8(c.nameEn)},
-        });
-    }
-    return out;
-}
-
 void EmojiCatalog::ensureRecentLoaded() const {
     if (m_recentLoaded) return;
     m_recentLoaded = true;
@@ -200,53 +124,6 @@ void EmojiCatalog::ensureRecentLoaded() const {
 
 void EmojiCatalog::saveRecent() const {
     if (m_store.save) m_store.save(m_recent);
-}
-
-QVariantList EmojiCatalog::items() const {
-    if (!m_searchQuery.trimmed().isEmpty()) return buildSearchItems(m_searchQuery);
-
-    if (m_currentCategory == QLatin1String("recent")) {
-        ensureRecentLoaded();
-        return buildRecentItems(m_recent);
-    }
-
-    const int pos = findCategoryPos(m_currentCategory);
-    if (pos <= 0) return {};
-    const auto& cached = categoryIndexCache();
-    return pos - 1 < cached.size() ? itemsFromIndices(cached.at(pos - 1)) : QVariantList{};
-}
-
-QVariantList EmojiCatalog::sections() const {
-    QVariantList out;
-    if (!m_searchQuery.trimmed().isEmpty()) {
-        const QVariantList matched = buildSearchItems(m_searchQuery);
-        if (!matched.isEmpty())
-            out.append(makeSection("search", "Kết quả tìm kiếm", "Search results", matched));
-        return out;
-    }
-
-    ensureRecentLoaded();
-    if (!m_recent.isEmpty())
-        out.append(makeSection(kCategories[0].id, kCategories[0].nameVi, kCategories[0].nameEn, buildRecentItems(m_recent)));
-
-    const auto& cached = categoryIndexCache();
-    const int catCount = categoryCount();
-    for (int i = 1; i < catCount; ++i) {
-        if (i - 1 >= cached.size()) continue;
-        const QVector<quint16>& indices = cached.at(i - 1);
-        if (!indices.isEmpty())
-            out.append(makeSection(kCategories[i].id, kCategories[i].nameVi, kCategories[i].nameEn, itemsFromIndices(indices)));
-    }
-    return out;
-}
-
-void EmojiCatalog::selectCategory(const QString& categoryId) {
-    const QString next = QString::fromLatin1(kCategories[findCategoryPos(categoryId)].id);
-    if (m_currentCategory == next && m_searchQuery.isEmpty()) return;
-    m_currentCategory = next;
-    m_searchQuery.clear();
-    ++m_revision;
-    emit itemsChanged();
 }
 
 void EmojiCatalog::search(const QString& query) {
@@ -363,37 +240,21 @@ QString EmojiRowModel::iconAt(int row, int col) const {
     return code.isEmpty() ? QString() : iconForZaloCode(code);
 }
 
-QStringList EmojiRowModel::glyphsAt(int row) const {
+QStringList EmojiRowModel::cellTexts(int row, QString (EmojiRowModel::*text)(int, int) const) const {
     const int n = cellCountAt(row);
     QStringList out;
     out.reserve(n);
-    for (int col = 0; col < n; ++col) out.append(glyphAt(row, col));
+    for (int col = 0; col < n; ++col) out.append((this->*text)(row, col));
     return out;
 }
 
-QStringList EmojiRowModel::codesAt(int row) const {
-    const int n = cellCountAt(row);
-    QStringList out;
-    out.reserve(n);
-    for (int col = 0; col < n; ++col) out.append(codeAt(row, col));
-    return out;
-}
+QStringList EmojiRowModel::glyphsAt(int row) const { return cellTexts(row, &EmojiRowModel::glyphAt); }
 
-QStringList EmojiRowModel::iconsAt(int row) const {
-    const int n = cellCountAt(row);
-    QStringList out;
-    out.reserve(n);
-    for (int col = 0; col < n; ++col) out.append(iconAt(row, col));
-    return out;
-}
+QStringList EmojiRowModel::codesAt(int row) const { return cellTexts(row, &EmojiRowModel::codeAt); }
 
-QStringList EmojiRowModel::insertsAt(int row) const {
-    const int n = cellCountAt(row);
-    QStringList out;
-    out.reserve(n);
-    for (int col = 0; col < n; ++col) out.append(insertTextAt(row, col));
-    return out;
-}
+QStringList EmojiRowModel::iconsAt(int row) const { return cellTexts(row, &EmojiRowModel::iconAt); }
+
+QStringList EmojiRowModel::insertsAt(int row) const { return cellTexts(row, &EmojiRowModel::insertTextAt); }
 
 int EmojiRowModel::nextContentRow(int start, int step) const {
     if (step == 0) return -1;

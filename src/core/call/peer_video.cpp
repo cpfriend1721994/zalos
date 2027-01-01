@@ -46,6 +46,7 @@ void PeerVideoDecoder::decode(bool isKey, const QString& codec, const QByteArray
 
 void PeerVideoDecoder::reset() {
     m_streams.clear();
+    Media::ZVideoFrame::releasePool();
     if (m_pendingCounter) m_pendingCounter->store(0, std::memory_order_relaxed);
 }
 

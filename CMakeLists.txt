@@ -288,6 +288,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/models/row_list_model.cpp
     src/core/models/selection_set.h
     src/core/models/selection_set.cpp
+    src/core/models/counted_proxy_model.h
+    src/core/models/counted_proxy_model.cpp
     src/core/models/conversation_shared_model.h
     src/core/models/conversation_shared_model.cpp
     src/core/models/emoji_catalog.h
@@ -334,8 +336,6 @@ set(ZALOS_COMMON_SOURCES
     src/core/views/map_reader.h
     src/core/views/map_views.h
     src/core/views/message_extra_views.cpp
-    src/core/views/chat_pin_views.h
-    src/core/views/chat_pin_views.cpp
     src/core/views/chat_suggest_views.h
     src/core/views/chat_suggest_views.cpp
     src/core/views/file_state_views.h
@@ -543,6 +543,8 @@ set(ZALOS_APP_SOURCES
     src/core/media/media_qml_types.h
     src/core/media/software_video_item.h
     src/core/media/software_video_item.cpp
+    src/core/network/batch_scope.h
+    src/core/network/local_echo.h
     src/core/network/service_hooks.h
     src/core/network/group_admin.h
     src/core/network/group_admin.cpp
@@ -702,6 +704,7 @@ set(ZALOS_APP_SOURCES
     src/core/views/chat_controller_views.cpp
     src/core/views/action_menu_model.h
     src/core/views/composer_tool_model.h
+    src/core/views/info_action_model.h
     src/core/views/conversation_menu_model.h
     src/core/views/edit_menu_model.h
     src/core/views/message_menu_model.h
@@ -710,6 +713,7 @@ set(ZALOS_APP_SOURCES
     src/core/views/confirm_actions.cpp
     src/core/views/action_menu_model.cpp
     src/core/views/composer_tool_model.cpp
+    src/core/views/info_action_model.cpp
     src/core/views/conversation_menu_model.cpp
     src/core/views/edit_menu_model.cpp
     src/core/views/message_menu_model.cpp
@@ -843,8 +847,20 @@ set(ZALOS_APP_SOURCES
     src/core/views/contact_pages.cpp
     src/core/views/welcome_slides.h
     src/core/views/welcome_slides.cpp
+    src/core/views/chat_pin_views.h
+    src/core/views/chat_pin_views.cpp
     src/core/views/friend_card.h
     src/core/views/friend_card.cpp
+    src/core/views/media_picker_state.h
+    src/core/views/media_picker_state.cpp
+    src/core/views/poll_texts.h
+    src/core/views/poll_texts.cpp
+    src/core/views/update_notice.h
+    src/core/views/update_notice.cpp
+    src/core/views/cloud_page.h
+    src/core/views/cloud_page.cpp
+    src/core/views/group_setting_rows.h
+    src/core/views/group_setting_rows.cpp
     src/core/views/annotation_canvas_item.h
     src/core/views/annotation_canvas_item.cpp
     src/core/views/chat_area_state.h

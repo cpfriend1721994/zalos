@@ -406,7 +406,7 @@ private slots:
         QCOMPARE(msgModel->data(msgModel->index(1), MessageModel::TextRole).toString(), QString("recalled"));
 
         convModel->setTyping("u-old", true);
-        convModel->setTag("g-pin", "Fixture Tag", "#2563EB");
+        convModel->applyLabels({{"g-pin", {{"id", 7}, {"text", "Fixture Tag"}, {"color", "#2563EB"}}}});
         convModel->setOnlineIds({"u-new"});
         QSignalSpy onlineSpy(convModel, &QAbstractItemModel::dataChanged);
         convModel->setOnline("u-new", true);

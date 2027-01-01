@@ -54,14 +54,14 @@ public:
     QString itemType() const { return m_itemType; }
     void setItemType(const QString& type) { assign(m_itemType, type, &TileRowItem::itemTypeChanged); }
     QString icon() const { return m_icon; }
-    void setIcon(const QString& name) { assign(m_icon, name, &TileRowItem::iconChanged); }
+    void setIcon(const QString& name) { assignPaint(m_icon, name, &TileRowItem::iconChanged); }
     QString fileExt() const { return m_fileExt; }
-    void setFileExt(const QString& ext) { assign(m_fileExt, ext, &TileRowItem::fileExtChanged); }
+    void setFileExt(const QString& ext) { assignPaint(m_fileExt, ext, &TileRowItem::fileExtChanged); }
     QColor fileColor() const;
     QString overline() const { return m_overline; }
-    void setOverline(const QString& text) { assign(m_overline, text, &TileRowItem::overlineChanged); }
+    void setOverline(const QString& text) { assignPaint(m_overline, text, &TileRowItem::overlineChanged); }
     QString headline() const { return m_headline; }
-    void setHeadline(const QString& text) { assign(m_headline, text, &TileRowItem::headlineChanged); }
+    void setHeadline(const QString& text) { assignPaint(m_headline, text, &TileRowItem::headlineChanged); }
     QString detail() const { return m_detail; }
     void setDetail(const QString& text) { assign(m_detail, text, &TileRowItem::detailChanged); }
     QString timeText() const { return m_timeText; }
@@ -69,11 +69,11 @@ public:
     bool seen() const { return m_seen; }
     void setSeen(bool seen) { assign(m_seen, seen, &TileRowItem::seenChanged); }
     bool picked() const { return m_picked; }
-    void setPicked(bool picked) { assign(m_picked, picked, &TileRowItem::pickedChanged); }
+    void setPicked(bool picked) { assignPaint(m_picked, picked, &TileRowItem::pickedChanged); }
     bool highlighted() const { return m_highlighted; }
-    void setHighlighted(bool highlighted) { assign(m_highlighted, highlighted, &TileRowItem::highlightedChanged); }
+    void setHighlighted(bool highlighted) { assignPaint(m_highlighted, highlighted, &TileRowItem::highlightedChanged); }
     bool pictureShown() const { return m_pictureShown; }
-    void setPictureShown(bool shown) { assign(m_pictureShown, shown, &TileRowItem::pictureShownChanged); }
+    void setPictureShown(bool shown) { assignPaint(m_pictureShown, shown, &TileRowItem::pictureShownChanged); }
 
 signals:
     void cardChanged();

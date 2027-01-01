@@ -2,11 +2,18 @@
 
 #include "video_frame_image.h"
 
+#include <algorithm>
+#include <atomic>
 #include <cstring>
+#include <mutex>
+#include <vector>
 
 namespace Zalos::Core::Media {
 
 namespace {
+
+constexpr size_t kMaxPooledBuffers = 8;
+constexpr quint64 kPooledBufferLifetime = 64;
 
 int alignEven(int v) { return (v + 1) & ~1; }
 
@@ -20,8 +27,69 @@ void copyRows(uchar* dst, int dstStride, const uchar* src, int srcStride, int ro
 
 }
 
+struct ZVideoFrame::Pool {
+    struct Entry {
+        std::shared_ptr<Buffer> buffer;
+        quint64 usedAt{0};
+    };
+
+    std::shared_ptr<Buffer> take(const QSize& size, PixelFormat format) {
+        const std::lock_guard lock(mutex);
+        ++clock;
+        std::erase_if(entries, [this](const Entry& entry) {
+            return clock - entry.usedAt > kPooledBufferLifetime && entry.buffer.use_count() == 1;
+        });
+        for (Entry& entry : entries) {
+            if (entry.buffer->size != size || entry.buffer->format != format || entry.buffer.use_count() != 1) continue;
+            std::atomic_thread_fence(std::memory_order_acquire);
+            entry.usedAt = clock;
+            return entry.buffer;
+        }
+        return {};
+    }
+
+    void add(const std::shared_ptr<Buffer>& buffer) {
+        const std::lock_guard lock(mutex);
+        if (entries.size() >= kMaxPooledBuffers) {
+            entries.erase(std::min_element(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) {
+                return a.usedAt < b.usedAt;
+            }));
+        }
+        entries.push_back({buffer, clock});
+    }
+
+    std::mutex mutex;
+    std::vector<Entry> entries;
+    quint64 clock{0};
+};
+
+ZVideoFrame::Pool& ZVideoFrame::pool() {
+    static Pool instance;
+    return instance;
+}
+
+void ZVideoFrame::releasePool() {
+    Pool& shared = pool();
+    std::vector<Pool::Entry> dropped;
+    const std::lock_guard lock(shared.mutex);
+    dropped.swap(shared.entries);
+}
+
+qsizetype ZVideoFrame::pooledBufferCount() {
+    Pool& shared = pool();
+    const std::lock_guard lock(shared.mutex);
+    return qsizetype(shared.entries.size());
+}
+
 ZVideoFrame::ZVideoFrame(const QSize& size, PixelFormat format, ColorSpace colorSpace, ColorRange colorRange) {
     if (size.isEmpty() || format == PixelFormat::Invalid) return;
+    const bool pooled = format != PixelFormat::RGB32 && format != PixelFormat::ARGB32;
+    if (pooled) m_buffer = pool().take(size, format);
+    if (m_buffer) {
+        m_buffer->colorSpace = colorSpace;
+        m_buffer->colorRange = colorRange;
+        return;
+    }
     auto buf = std::make_shared<Buffer>();
     buf->size = size;
     buf->format = format;
@@ -66,6 +134,7 @@ ZVideoFrame::ZVideoFrame(const QSize& size, PixelFormat format, ColorSpace color
     case PixelFormat::Invalid:
         return;
     }
+    if (pooled) pool().add(buf);
     m_buffer = std::move(buf);
 }
 

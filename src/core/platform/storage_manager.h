@@ -40,7 +40,6 @@ public:
     Q_INVOKABLE void clearAllCaches();
     Q_INVOKABLE bool openDownloadsFolder() const;
     Q_INVOKABLE QString formatBytes(qint64 bytes) const;
-    qint64 prune();
     void pruneAsync();
 
     void setAvatarMemoryCleaner(std::function<void()> cleaner) { m_avatarMemoryCleaner = std::move(cleaner); }
@@ -49,6 +48,7 @@ public:
     static QString privateTempDir();
 
     static QString directory(const QString& key);
+    static QStringList directories(const QString& key);
     static qint64 pruneDirectory(const QString& dir, qint64 limitBytes, qint64 maxAgeMs);
 
 signals:

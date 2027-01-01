@@ -13,6 +13,7 @@
 #include "views/chat_suggest_controller.h"
 #include "views/action_menu_model.h"
 #include "views/composer_tool_model.h"
+#include "views/info_action_model.h"
 #include "views/conversation_menu_model.h"
 #include "views/edit_menu_model.h"
 #include "views/message_menu_model.h"
@@ -276,13 +277,6 @@ struct ImageViewerEntryForeign {
     QML_UNCREATABLE("Read it from ImageViewerEntries.items")
 };
 
-struct PinImageViewForeign {
-    Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::PinImageView)
-    QML_NAMED_ELEMENT(PinImageView)
-    QML_UNCREATABLE("Read it from PinDetailView.images")
-};
-
 struct PinDetailViewForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::PinDetailView)
@@ -453,6 +447,12 @@ struct MapPickerMenuModelForeign {
     QML_NAMED_ELEMENT(MapPickerMenuModel)
 };
 
+struct PinMenuModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::PinMenuModel)
+    QML_NAMED_ELEMENT(PinMenuModel)
+};
+
 struct MessageMenuModelForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::MessageMenuModel)
@@ -493,6 +493,12 @@ struct ComposerToolModelForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::ComposerToolModel)
     QML_NAMED_ELEMENT(ComposerToolModel)
+};
+
+struct InfoActionModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::InfoActionModel)
+    QML_NAMED_ELEMENT(InfoActionModel)
 };
 
 struct ConversationInfoViewForeign {

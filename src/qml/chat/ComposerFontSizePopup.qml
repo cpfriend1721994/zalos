@@ -12,25 +12,15 @@ ZPopupMenu {
 
     contentItem: ColumnLayout {
         spacing: Theme.dp2
-        ListModel {
-            id: fontSizeModel
-            ListElement { vi: "Chữ nhỏ"; en: "Small text"; st: "f_13" }
-            ListElement { vi: "Chữ thường"; en: "Normal text"; st: "f_" }
-            ListElement { vi: "Chữ lớn"; en: "Large text"; st: "f_18" }
-            ListElement { vi: "Chữ rất lớn"; en: "Giant text"; st: "f_20" }
-        }
         Repeater {
-            model: fontSizeModel
+            model: PageList { name: "fontSizes" }
             ZMenuRow {
                 id: sizeRow
-                required property string vi
-                required property string en
-                required property string st
-                readonly property bool current: (ZaloClient.composer.active.size || "f_") === sizeRow.st
+                required property string key
+                required label
                 checkable: true
-                checked: sizeRow.current
-                label: I18n.t(sizeRow.vi, sizeRow.en)
-                onTriggered: fontSizePopup.styleChosen(sizeRow.st)
+                checked: (ZaloClient.composer.active.size || "f_") === sizeRow.key
+                onTriggered: fontSizePopup.styleChosen(sizeRow.key)
             }
         }
     }

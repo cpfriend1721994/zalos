@@ -84,22 +84,19 @@ QVariantMap GroupAdmin::settingsFor(const QString& groupId) const {
     return out;
 }
 
-bool GroupAdmin::canEditInfo(const QString& groupId) const {
-    if (groupId.isEmpty() || !m_hooks.myRole) return false;
-    const QString role = m_hooks.myRole(groupId);
-    if (role == QLatin1String("owner") || role == QLatin1String("admin")) return true;
-    if (role != QLatin1String("member")) return false;
+bool GroupAdmin::memberMay(const QString& groupId, const QString& blockedBy) const {
+    if (isAdminOf(groupId)) return true;
+    if (groupId.isEmpty() || !m_hooks.myRole || m_hooks.myRole(groupId) != QLatin1String("member")) return false;
     const QVariantMap st = settingsFor(groupId);
-    return st.contains(QStringLiteral("blockName")) && !st.value(QStringLiteral("blockName")).toBool();
+    return st.contains(blockedBy) && !st.value(blockedBy).toBool();
+}
+
+bool GroupAdmin::canEditInfo(const QString& groupId) const {
+    return memberMay(groupId, QStringLiteral("blockName"));
 }
 
 bool GroupAdmin::canAddMembers(const QString& groupId) const {
-    if (groupId.isEmpty() || !m_hooks.myRole) return false;
-    const QString role = m_hooks.myRole(groupId);
-    if (role == QLatin1String("owner") || role == QLatin1String("admin")) return true;
-    if (role != QLatin1String("member")) return false;
-    const QVariantMap st = settingsFor(groupId);
-    return st.contains(QStringLiteral("addMemberOnly")) && !st.value(QStringLiteral("addMemberOnly")).toBool();
+    return memberMay(groupId, QStringLiteral("addMemberOnly"));
 }
 
 bool GroupAdmin::isCommunityFor(const QString& groupId) const {
@@ -198,18 +195,15 @@ void GroupAdmin::refreshPendingCount(const QString& groupId) {
         return;
     }
     m_pendingCountFetches.insert(groupId, false);
-    const quint64 epoch = m_pendingEpoch;
-    QPointer<GroupAdmin> self(this);
-    s->fetchPendingMembers(groupId, [self, groupId, epoch](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!self || epoch != self->m_pendingEpoch) return;
-        const bool again = self->m_pendingCountFetches.take(groupId);
+    s->fetchPendingMembers(groupId, whileCurrent([this, groupId](bool ok, const QJsonValue& data, const QString&, int) {
+        const bool again = m_pendingCountFetches.take(groupId);
         if (ok) {
             const QJsonObject o = data.toObject();
-            self->setPendingCount(groupId, int(o.value("users").toArray().size()));
-            if (self->m_manageOpen && groupId == self->m_groupId) self->applyPending(o);
+            setPendingCount(groupId, int(o.value("users").toArray().size()));
+            if (m_manageOpen && groupId == m_groupId) applyPending(o);
         }
-        if (again) self->refreshPendingCount(groupId);
-    });
+        if (again) refreshPendingCount(groupId);
+    }));
 }
 
 void GroupAdmin::reset() {
@@ -217,7 +211,6 @@ void GroupAdmin::reset() {
     m_settings.clear();
     m_pendingCounts.clear();
     m_pendingCountFetches.clear();
-    ++m_pendingEpoch;
     emit pendingCountChanged(QString());
     m_confirmedSettings.clear();
     m_settingGen.clear();

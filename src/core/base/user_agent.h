@@ -4,6 +4,8 @@
 #include <QDate>
 #include <QString>
 
+class QNetworkRequest;
+
 namespace Zalos::Core::UserAgent {
 
 inline constexpr int kAnchorChromeMajor = 159;
@@ -19,5 +21,6 @@ QString chromeLinux(int major);
 QByteArray secChUa(int major);
 QString forDate(const QDate& today);
 QString current();
+void applyImageHeaders(QNetworkRequest& request);
 
 }

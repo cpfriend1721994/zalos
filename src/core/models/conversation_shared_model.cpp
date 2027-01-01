@@ -3,6 +3,7 @@
 #include "base/byte_format.h"
 #include "base/epoch_time.h"
 #include "base/text_fold.h"
+#include "list_diff.h"
 
 #include <QDateTime>
 #include <QLocale>
@@ -14,12 +15,6 @@
 namespace Zalos::Core::Models {
 
 namespace {
-
-
-struct DiffEntry {
-    QString id;
-    ConversationSharedItem item;
-};
 
 QString extractExtFromCandidate(const QString& candidate) {
     if (candidate.isEmpty()) return {};
@@ -35,60 +30,26 @@ QString extractExtFromCandidate(const QString& candidate) {
     return ext.toLower();
 }
 
-void setCategoryOnItem(ConversationSharedItem& item, const QString& normCat) {
-    const SharedCategory cat = ConversationSharedModel::categoryFromString(normCat);
-    item.category = cat;
-    if (cat == SharedCategory::None && !normCat.isEmpty()) {
-        item.ensureExtra().customCategory = normCat;
-    } else if (item.extra) {
-        item.extra->customCategory.clear();
+SharedMessageType defaultMessageType(const ConversationSharedItem& item) {
+    switch (item.category) {
+    case SharedCategory::Media: return item.isVideo() ? SharedMessageType::Video : SharedMessageType::Image;
+    case SharedCategory::Files: return SharedMessageType::File;
+    case SharedCategory::Links: return SharedMessageType::Link;
+    case SharedCategory::Reminders: return SharedMessageType::Reminder;
+    case SharedCategory::Members: return SharedMessageType::Member;
+    case SharedCategory::None: break;
     }
-}
-
-void setMessageTypeOnItem(ConversationSharedItem& item, const QString& normType) {
-    const SharedMessageType type = ConversationSharedModel::messageTypeFromString(normType);
-    item.messageType = type;
-    if (type == SharedMessageType::None && !normType.isEmpty()) {
-        item.ensureExtra().customMessageType = normType;
-    } else if (item.extra) {
-        item.extra->customMessageType.clear();
-    }
+    return SharedMessageType::None;
 }
 
 void finalizeItem(ConversationSharedItem& item, const QString& preFoldedName = QString()) {
-    const QString normCat = ConversationSharedModel::normalizeCategory(item.categoryName());
-    setCategoryOnItem(item, normCat);
-
     if (item.title.isEmpty() && item.category == SharedCategory::Links) item.title = item.url;
     if (item.category == SharedCategory::Members && item.roleText().isEmpty()) {
         item.ensureExtra().role = QStringLiteral("member");
     }
 
-    QString msgType = item.messageTypeName().trimmed().toLower();
-    if (msgType == QLatin1String("photo")) msgType = QStringLiteral("image");
-    item.setVideo(item.isVideo() || msgType == QLatin1String("video"));
-    if (msgType.isEmpty() || msgType == QLatin1String("media")) {
-        switch (item.category) {
-        case SharedCategory::Media:
-            msgType = item.isVideo() ? QStringLiteral("video") : QStringLiteral("image");
-            break;
-        case SharedCategory::Files:
-            msgType = QStringLiteral("file");
-            break;
-        case SharedCategory::Links:
-            msgType = QStringLiteral("link");
-            break;
-        case SharedCategory::Reminders:
-            msgType = QStringLiteral("reminder");
-            break;
-        case SharedCategory::Members:
-            msgType = QStringLiteral("member");
-            break;
-        case SharedCategory::None:
-            break;
-        }
-    }
-    setMessageTypeOnItem(item, msgType);
+    if (item.messageType == SharedMessageType::Video) item.setVideo(true);
+    if (item.messageType == SharedMessageType::None) item.messageType = defaultMessageType(item);
 
     if (item.extra) {
         const QString trimmedExt = item.extra.constData()->ext.trimmed().toLower();
@@ -124,44 +85,9 @@ void finalizeItem(ConversationSharedItem& item, const QString& preFoldedName = Q
     }
 }
 
-ConversationSharedItem buildFromMap(const QVariantMap& map, const QString& defaultCategory, bool forceCategory = false) {
+ConversationSharedItem buildFromMap(const QVariantMap& map, SharedCategory category) {
     ConversationSharedItem item;
-
-    QString cat = forceCategory
-        ? ConversationSharedModel::normalizeCategory(defaultCategory)
-        : ConversationSharedModel::normalizeCategory(map.value(QStringLiteral("category")).toString());
-    if (cat.isEmpty()) cat = ConversationSharedModel::normalizeCategory(map.value(QStringLiteral("tab")).toString());
-    if (cat.isEmpty() && !defaultCategory.isEmpty()) cat = ConversationSharedModel::normalizeCategory(defaultCategory);
-    if (cat.isEmpty()) {
-        const QString rawType = map.value(QStringLiteral("messageType")).toString().trimmed().toLower();
-        const QString itemType = rawType.isEmpty()
-            ? map.value(QStringLiteral("itemType")).toString().trimmed().toLower()
-            : rawType;
-        if (itemType == QLatin1String("image") || itemType == QLatin1String("video")
-            || itemType == QLatin1String("media") || itemType == QLatin1String("photo")) {
-            cat = QStringLiteral("media");
-        } else if (itemType == QLatin1String("file")) {
-            cat = QStringLiteral("files");
-        } else if (itemType == QLatin1String("link")) {
-            cat = QStringLiteral("links");
-        } else if (itemType == QLatin1String("reminder")) {
-            cat = QStringLiteral("reminders");
-        } else if (itemType == QLatin1String("member")) {
-            cat = QStringLiteral("members");
-        } else if (map.contains(QStringLiteral("startTime"))) {
-            cat = QStringLiteral("reminders");
-        } else if (map.contains(QStringLiteral("role")) || map.contains(QStringLiteral("isMe"))) {
-            cat = QStringLiteral("members");
-        } else if (map.contains(QStringLiteral("isVideo"))) {
-            cat = QStringLiteral("media");
-        } else if (map.contains(QStringLiteral("fileSize"))) {
-            cat = QStringLiteral("files");
-        } else if (map.contains(QStringLiteral("url")) || map.contains(QStringLiteral("href"))) {
-            cat = QStringLiteral("links");
-        }
-    }
-
-    setCategoryOnItem(item, cat);
+    item.category = category;
     item.id = map.value(QStringLiteral("id")).toString();
     if (item.id.isEmpty()) item.id = map.value(QStringLiteral("msgId")).toString();
     item.url = map.value(QStringLiteral("url")).toString();
@@ -188,7 +114,7 @@ ConversationSharedItem buildFromMap(const QVariantMap& map, const QString& defau
     item.setVideo(map.value(QStringLiteral("isVideo")).toBool());
     QString rawMsgType = map.value(QStringLiteral("messageType")).toString();
     if (rawMsgType.isEmpty()) rawMsgType = map.value(QStringLiteral("itemType")).toString();
-    setMessageTypeOnItem(item, rawMsgType.trimmed().toLower());
+    item.messageType = ConversationSharedModel::messageTypeFromString(rawMsgType);
 
     for (const QLatin1String key : {QLatin1String("timestamp"), QLatin1String("ts"), QLatin1String("startTime")}) {
         const QVariant val = map.value(key);
@@ -225,9 +151,7 @@ bool sameExtra(const ConversationSharedItem& a, const ConversationSharedItem& b)
         && a.creatorUidText() == b.creatorUidText()
         && a.extText() == b.extText()
         && a.timeTextValue() == b.timeTextValue()
-        && a.fileSizeTextValue() == b.fileSizeTextValue()
-        && a.categoryName() == b.categoryName()
-        && a.messageTypeName() == b.messageTypeName();
+        && a.fileSizeTextValue() == b.fileSizeTextValue();
 }
 
 bool sameItem(const ConversationSharedItem& a, const ConversationSharedItem& b) {
@@ -240,10 +164,8 @@ bool sameItem(const ConversationSharedItem& a, const ConversationSharedItem& b) 
 QVector<int> diffItemRoles(const ConversationSharedItem& a, const ConversationSharedItem& b) {
     QVector<int> roles;
     if (a.id != b.id) roles << ConversationSharedModel::IdRole << ConversationSharedModel::MsgIdRole;
-    if (a.category != b.category || a.categoryName() != b.categoryName()) roles << ConversationSharedModel::CategoryRole;
-    if (a.messageType != b.messageType || a.messageTypeName() != b.messageTypeName()) {
-        roles << ConversationSharedModel::MessageTypeRole;
-    }
+    if (a.category != b.category) roles << ConversationSharedModel::CategoryRole;
+    if (a.messageType != b.messageType) roles << ConversationSharedModel::MessageTypeRole;
     if (a.sender != b.sender) roles << ConversationSharedModel::SenderRole;
     if (a.title != b.title) roles << ConversationSharedModel::TitleRole << ConversationSharedModel::NameRole;
     if (a.url != b.url) roles << ConversationSharedModel::UrlRole;
@@ -271,25 +193,6 @@ QVector<int> diffItemRoles(const ConversationSharedItem& a, const ConversationSh
     return roles;
 }
 
-QVector<int> diffEntryRoles(const DiffEntry& a, const DiffEntry& b) {
-    return diffItemRoles(a.item, b.item);
-}
-
-QString compositeDiffKey(const ConversationSharedItem& item) {
-    if (item.id.isEmpty()) return {};
-    return item.categoryName() + QChar(0x1F) + item.id;
-}
-
-}
-
-QString ConversationSharedItem::categoryName() const {
-    if (category == SharedCategory::None && extra) return extra.constData()->customCategory;
-    return ConversationSharedModel::categoryToString(category);
-}
-
-QString ConversationSharedItem::messageTypeName() const {
-    if (messageType == SharedMessageType::None && extra) return extra.constData()->customMessageType;
-    return ConversationSharedModel::messageTypeToString(messageType);
 }
 
 QString ConversationSharedItem::avatarText() const {
@@ -341,9 +244,9 @@ QVariant ConversationSharedModel::data(const QModelIndex& index, int role) const
     case MsgIdRole:
         return item.id;
     case CategoryRole:
-        return item.categoryName();
+        return categoryToString(item.category);
     case MessageTypeRole:
-        return item.messageTypeName();
+        return messageTypeToString(item.messageType);
     case SenderRole:
         return item.sender;
     case TitleRole:
@@ -430,171 +333,68 @@ void ConversationSharedModel::setEnglish(bool english) {
 }
 
 void ConversationSharedModel::setCategoryItems(const QString& category, const QVariantList& items) {
-    const QString normCat = normalizeCategory(category);
+    const SharedCategory shown = categoryFromString(category);
+    if (shown == SharedCategory::None) return;
     QVector<ConversationSharedItem> next;
     next.reserve(items.size());
-    for (const QVariant& entry : items) {
-        next.append(buildFromMap(entry.toMap(), normCat, true));
+    for (const QVariant& entry : items) next.append(buildFromMap(entry.toMap(), shown));
+    replaceItems(std::move(next));
+}
+
+void ConversationSharedModel::setCategoryTypedItems(const QString& category, QVector<ConversationSharedItem> items) {
+    const SharedCategory shown = categoryFromString(category);
+    if (shown == SharedCategory::None) return;
+    for (ConversationSharedItem& item : items) {
+        item.category = shown;
+        finalizeItem(item);
     }
-    setCategoryTypedItems(normCat, std::move(next));
+    replaceItems(std::move(items));
 }
 
 void ConversationSharedModel::clear() {
     if (m_items.isEmpty()) return;
     beginResetModel();
     m_items.clear();
-    m_categoryCounts.fill(0);
-    m_customCategoryCounts.clear();
     endResetModel();
     emit countChanged();
-    if (m_hasLinkPreviews) {
-        m_hasLinkPreviews = false;
-        emit linkPreviewsChanged();
-    }
+    syncLinkPreviews();
 }
 
-int ConversationSharedModel::countForCategory(const QString& category) const {
-    const QString normCat = normalizeCategory(category);
-    if (normCat.isEmpty() || normCat == QLatin1String("all")) return int(m_items.size());
-    const SharedCategory cat = categoryFromString(normCat);
-    if (cat != SharedCategory::None) return m_categoryCounts[size_t(cat)];
-    return m_customCategoryCounts.value(normCat, 0);
-}
-
-template <typename Entry>
-ListDiffOps<Entry> ConversationSharedModel::mirrorOps(int start, const QVector<Entry>& cur) {
-    const int oldCount = int(cur.size());
-    ListDiffOps<Entry> ops;
-    ops.reset = [this, start, oldCount](QVector<Entry>&& value) {
-        if (start == 0 && oldCount == int(m_items.size())) {
-            beginResetModel();
+void ConversationSharedModel::replaceItems(QVector<ConversationSharedItem> next) {
+    if (std::equal(m_items.cbegin(), m_items.cend(), next.cbegin(), next.cend(), sameItem)) return;
+    const qsizetype before = m_items.size();
+    const SharedCategory shown = m_items.isEmpty() ? SharedCategory::None : m_items.constFirst().category;
+    ListDiffOps<ConversationSharedItem> ops;
+    ops.reset = [this](QVector<ConversationSharedItem>&& items) {
+        if (!m_items.isEmpty()) {
+            beginRemoveRows(QModelIndex(), 0, int(m_items.size()) - 1);
             m_items.clear();
-            m_items.reserve(value.size());
-            for (Entry& entry : value) m_items.append(std::move(entry.item));
-            updateCategoryCounts();
-            endResetModel();
-            return;
+            endRemoveRows();
         }
-        beginRemoveRows(QModelIndex(), start, start + oldCount - 1);
-        m_items.remove(start, oldCount);
-        updateCategoryCounts();
-        endRemoveRows();
-        if (!value.isEmpty()) {
-            beginInsertRows(QModelIndex(), start, start + int(value.size()) - 1);
-            m_items.insert(start, value.size(), ConversationSharedItem{});
-            for (qsizetype k = 0; k < value.size(); ++k) m_items[start + k] = std::move(value[k].item);
-            endInsertRows();
-        }
+        if (items.isEmpty()) return;
+        beginInsertRows(QModelIndex(), 0, int(items.size()) - 1);
+        m_items = std::move(items);
+        endInsertRows();
     };
-    ops.removeRows = [this, start](int first, int last, const std::function<void()>& mutate) {
-        beginRemoveRows(QModelIndex(), start + first, start + last);
+    ops.removeRows = [this](int first, int last, const std::function<void()>& mutate) {
+        beginRemoveRows(QModelIndex(), first, last);
         mutate();
-        m_items.remove(start + first, last - first + 1);
         endRemoveRows();
     };
-    ops.moveRow = [this, start](int from, int to, const std::function<void()>& mutate) {
-        beginMoveRows(QModelIndex(), start + from, start + from, QModelIndex(), start + to);
+    ops.moveRow = [this](int from, int to, const std::function<void()>& mutate) {
+        beginMoveRows(QModelIndex(), from, from, QModelIndex(), to);
         mutate();
-        m_items.move(start + from, start + to);
         endMoveRows();
     };
-    ops.insertRows = [this, start, &cur](int first, int last, const std::function<void()>& mutate) {
-        beginInsertRows(QModelIndex(), start + first, start + last);
+    ops.insertRows = [this](int first, int last, const std::function<void()>& mutate) {
+        beginInsertRows(QModelIndex(), first, last);
         mutate();
-        const int count = last - first + 1;
-        m_items.insert(start + first, count, ConversationSharedItem{});
-        for (int k = 0; k < count; ++k) m_items[start + first + k] = cur.at(first + k).item;
         endInsertRows();
     };
-    ops.changed = [this, start, &cur](int row, const QVector<int>& roles) {
-        m_items[start + row] = cur.at(row).item;
-        emit dataChanged(index(start + row), index(start + row), roles);
-    };
-    return ops;
-}
-
-void ConversationSharedModel::setCategoryTypedItems(const QString& category, QVector<ConversationSharedItem> items) {
-    const QString normCat = normalizeCategory(category);
-    if (normCat.isEmpty()) return;
-    const SharedCategory catEnum = categoryFromString(normCat);
-    for (ConversationSharedItem& item : items) {
-        setCategoryOnItem(item, normCat);
-        finalizeItem(item);
-    }
-
-    auto sameCategory = [&](const ConversationSharedItem& item) {
-        return catEnum != SharedCategory::None ? (item.category == catEnum) : (item.categoryName() == normCat);
-    };
-
-    int start = -1;
-    int oldCount = 0;
-    bool contiguous = true;
-    for (int i = 0; i < m_items.size(); ++i) {
-        if (sameCategory(m_items.at(i))) {
-            if (start < 0) start = i;
-            else if (i != start + oldCount) {
-                contiguous = false;
-                break;
-            }
-            ++oldCount;
-        }
-    }
-
-    if (!contiguous) {
-        QVector<ConversationSharedItem> nextAll;
-        nextAll.reserve(m_items.size() - oldCount + items.size());
-        for (const ConversationSharedItem& existing : std::as_const(m_items)) {
-            if (!sameCategory(existing)) nextAll.append(existing);
-        }
-        nextAll.append(items);
-        publishAll(std::move(nextAll));
-        return;
-    }
-
-    if (oldCount == items.size()) {
-        bool equal = true;
-        for (int i = 0; i < oldCount; ++i) {
-            if (!sameItem(m_items.at(start + i), items.at(i))) {
-                equal = false;
-                break;
-            }
-        }
-        if (equal) return;
-    }
-
-    const int prevTotal = int(m_items.size());
-
-    if (oldCount == 0 && !items.isEmpty()) {
-        const int insertAt = int(m_items.size());
-        beginInsertRows(QModelIndex(), insertAt, insertAt + int(items.size()) - 1);
-        m_items.append(items);
-        updateCategoryCounts();
-        endInsertRows();
-    } else if (items.isEmpty() && oldCount > 0) {
-        beginRemoveRows(QModelIndex(), start, start + oldCount - 1);
-        m_items.remove(start, oldCount);
-        updateCategoryCounts();
-        endRemoveRows();
-    } else {
-        QVector<DiffEntry> curSlice;
-        curSlice.reserve(oldCount);
-        for (int i = 0; i < oldCount; ++i) {
-            const ConversationSharedItem& item = m_items.at(start + i);
-            curSlice.append({item.id, item});
-        }
-        QVector<DiffEntry> nextSlice;
-        nextSlice.reserve(items.size());
-        for (ConversationSharedItem& item : items) {
-            QString key = item.id;
-            nextSlice.append({std::move(key), std::move(item)});
-        }
-
-        const ListDiffOps<DiffEntry> ops = mirrorOps(start, curSlice);
-        applyKeyedListDiff(curSlice, std::move(nextSlice), diffEntryRoles, ops);
-        updateCategoryCounts();
-    }
-
-    if (int(m_items.size()) != prevTotal) emit countChanged();
+    ops.changed = [this](int row, const QVector<int>& roles) { emit dataChanged(index(row), index(row), roles); };
+    applyKeyedListDiff(m_items, std::move(next), diffItemRoles, ops);
+    syncLinkPreviews();
+    if (m_items.size() != before || (!m_items.isEmpty() && m_items.constFirst().category != shown)) emit countChanged();
 }
 
 const ConversationSharedItem* ConversationSharedModel::itemAtRow(int row) const {
@@ -651,12 +451,6 @@ QString ConversationSharedModel::messageTypeToString(SharedMessageType type) {
     return {};
 }
 
-QString ConversationSharedModel::normalizeCategory(QStringView category) {
-    const SharedCategory cat = categoryFromString(category);
-    if (cat != SharedCategory::None) return categoryToString(cat);
-    return category.trimmed().toString().toLower();
-}
-
 QString ConversationSharedModel::formatFileSizeText(double bytes) {
     if (bytes <= 0.0) return {};
     return formatByteCount(bytes);
@@ -689,374 +483,75 @@ QString ConversationSharedModel::extractExtension(const QString& title, const QS
     return extractExtFromCandidate(QUrl(url).fileName());
 }
 
-void ConversationSharedModel::publishAll(QVector<ConversationSharedItem> next) {
-    if (m_items.size() == next.size()) {
-        bool equal = true;
-        for (int i = 0; i < m_items.size(); ++i) {
-            if (!sameItem(m_items.at(i), next.at(i))) {
-                equal = false;
-                break;
-            }
-        }
-        if (equal) return;
-    }
-
-    const int prevTotal = int(m_items.size());
-
-    if (m_items.isEmpty() || next.isEmpty()) {
-        beginResetModel();
-        m_items = std::move(next);
-        updateCategoryCounts();
-        endResetModel();
-    } else {
-        QVector<DiffEntry> curEntries;
-        curEntries.reserve(m_items.size());
-        for (const ConversationSharedItem& item : std::as_const(m_items)) {
-            curEntries.append({compositeDiffKey(item), item});
-        }
-        QVector<DiffEntry> nextEntries;
-        nextEntries.reserve(next.size());
-        for (ConversationSharedItem& item : next) {
-            QString key = compositeDiffKey(item);
-            nextEntries.append({std::move(key), std::move(item)});
-        }
-
-        ListDiffOps<DiffEntry> ops = mirrorOps(0, curEntries);
-        ops.removeRows = [this](int first, int last, const std::function<void()>& mutate) {
-            beginRemoveRows(QModelIndex(), first, last);
-            mutate();
-            m_items.remove(first, last - first + 1);
-            updateCategoryCounts();
-            endRemoveRows();
-        };
-        applyKeyedListDiff(curEntries, std::move(nextEntries), diffEntryRoles, ops);
-        updateCategoryCounts();
-    }
-
-    if (int(m_items.size()) != prevTotal) emit countChanged();
+void ConversationSharedModel::syncLinkPreviews() {
+    const bool previews = std::any_of(m_items.cbegin(), m_items.cend(), [](const ConversationSharedItem& item) {
+        return item.category == SharedCategory::Links && !item.thumb.isEmpty();
+    });
+    if (previews == m_hasLinkPreviews) return;
+    m_hasLinkPreviews = previews;
+    emit linkPreviewsChanged();
 }
 
-void ConversationSharedModel::updateCategoryCounts() {
-    m_categoryCounts.fill(0);
-    m_customCategoryCounts.clear();
-    bool previews = false;
-    for (const ConversationSharedItem& item : std::as_const(m_items)) {
-        if (item.category != SharedCategory::None) {
-            ++m_categoryCounts[size_t(item.category)];
-        } else {
-            const QString custom = item.categoryName();
-            if (!custom.isEmpty()) ++m_customCategoryCounts[custom];
-        }
-        if (!previews && item.category == SharedCategory::Links && !item.thumb.isEmpty()) previews = true;
-    }
-    if (previews != m_hasLinkPreviews) {
-        m_hasLinkPreviews = previews;
-        emit linkPreviewsChanged();
-    }
-}
-
-ConversationSharedFilterModel::ConversationSharedFilterModel(QObject* parent)
-    : QSortFilterProxyModel(parent) {
-    connect(this, &QAbstractItemModel::rowsInserted, this, &ConversationSharedFilterModel::syncCounts);
-    connect(this, &QAbstractItemModel::rowsRemoved, this, &ConversationSharedFilterModel::syncCounts);
-    connect(this, &QAbstractItemModel::rowsMoved, this, &ConversationSharedFilterModel::syncCounts);
-    connect(this, &QAbstractItemModel::modelReset, this, &ConversationSharedFilterModel::syncCounts);
-    connect(this, &QAbstractItemModel::layoutChanged, this, &ConversationSharedFilterModel::syncCounts);
-}
+ConversationSharedFilterModel::ConversationSharedFilterModel(QObject* parent) : CountedProxyModel(parent) {}
 
 void ConversationSharedFilterModel::setSource(ConversationSharedModel* source) {
-    if (m_sharedSource.data() == source && sourceModel() == source) return;
+    if (m_source == source) return;
+    if (m_source) disconnect(m_source, &ConversationSharedModel::countChanged, this, nullptr);
+    m_source = source;
+    if (source) connect(source, &ConversationSharedModel::countChanged, this, &ConversationSharedFilterModel::syncCount);
     setSourceModel(source);
-}
-
-void ConversationSharedFilterModel::setSourceModel(QAbstractItemModel* model) {
-    ConversationSharedModel* nextShared = qobject_cast<ConversationSharedModel*>(model);
-    if (sourceModel() == model && m_sharedSource.data() == nextShared) return;
-
-    for (const QMetaObject::Connection& conn : std::as_const(m_sourceConnections)) {
-        disconnect(conn);
-    }
-    m_sourceConnections.clear();
-
-    const bool sharedChanged = (m_sharedSource.data() != nextShared);
-    m_sharedSource = nextShared;
-    m_limitedRows = computeLimitedRowsFor(model, nextShared);
-
-    QSortFilterProxyModel::setSourceModel(model);
-
-    if (model) {
-        m_sourceConnections.append(connect(model, &QAbstractItemModel::rowsInserted,
-                                           this, &ConversationSharedFilterModel::onSourceStructureChanged));
-        m_sourceConnections.append(connect(model, &QAbstractItemModel::rowsRemoved,
-                                           this, &ConversationSharedFilterModel::onSourceStructureChanged));
-        m_sourceConnections.append(connect(model, &QAbstractItemModel::rowsMoved,
-                                           this, &ConversationSharedFilterModel::onSourceStructureChanged));
-        m_sourceConnections.append(connect(model, &QAbstractItemModel::modelReset,
-                                           this, &ConversationSharedFilterModel::onSourceStructureChanged));
-        m_sourceConnections.append(connect(model, &QAbstractItemModel::layoutChanged,
-                                           this, &ConversationSharedFilterModel::onSourceStructureChanged));
-        m_sourceConnections.append(connect(model, &QAbstractItemModel::dataChanged,
-                                           this, &ConversationSharedFilterModel::onSourceDataChanged));
-    }
-
-    syncCounts();
-    if (sharedChanged) emit sourceChanged();
+    emit sourceChanged();
 }
 
 void ConversationSharedFilterModel::setSearchQuery(const QString& query) {
     if (m_searchQuery == query) return;
-    const QString trimmed = query.trimmed();
-    const QString folded = foldForSearch(trimmed);
-    const QStringList terms = foldTerms(trimmed);
-    if (trimmed == m_trimmedQuery && folded == m_foldedQuery && terms == m_searchTerms) {
-        m_searchQuery = query;
-        emit filterChanged();
-        return;
+    m_searchQuery = query;
+    const QString folded = foldForSearch(query.trimmed());
+    if (folded != m_foldedQuery) {
+        changeFilter([&]() {
+            m_foldedQuery = folded;
+            m_searchTerms = foldTerms(query);
+        });
     }
-    applyFilterChange([&]() {
-        m_searchQuery = query;
-        m_trimmedQuery = trimmed;
-        m_foldedQuery = folded;
-        m_searchTerms = terms;
-    });
     emit filterChanged();
 }
 
 void ConversationSharedFilterModel::setCategory(const QString& category) {
-    const QString norm = ConversationSharedModel::normalizeCategory(category);
-    if (m_category == category && m_normCategory == norm) return;
-    if (m_normCategory == norm) {
-        m_category = category;
-        emit filterChanged();
-        return;
-    }
-    applyFilterChange([&]() {
-        m_category = category;
-        m_normCategory = norm;
-        m_categoryEnum = ConversationSharedModel::categoryFromString(norm);
-    });
-    emit filterChanged();
-}
-
-void ConversationSharedFilterModel::setTab(const QString& tab) {
-    const QString norm = tab.trimmed().toLower();
-    if (m_tab == tab && m_normTab == norm) return;
-    if (m_normTab == norm) {
-        m_tab = tab;
-        emit filterChanged();
-        return;
-    }
-    applyFilterChange([&]() {
-        m_tab = tab;
-        m_normTab = norm;
-    });
-    emit filterChanged();
-}
-
-void ConversationSharedFilterModel::setMaxCount(int maxCount) {
-    const int clamped = maxCount > 0 ? maxCount : 0;
-    if (m_maxCount == clamped) return;
-    applyFilterChange([&]() {
-        m_maxCount = clamped;
-    });
+    if (m_category == category) return;
+    m_category = category;
+    const SharedCategory shown = ConversationSharedModel::categoryFromString(category);
+    if (shown != m_categoryEnum) changeFilter([&]() { m_categoryEnum = shown; });
     emit filterChanged();
 }
 
 int ConversationSharedFilterModel::sourceCount() const {
-    return computeSourceCount();
+    const ConversationSharedItem* first = m_source ? m_source->itemAtRow(0) : nullptr;
+    return first && inCategory(*first) ? m_source->count() : 0;
 }
 
 bool ConversationSharedFilterModel::filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const {
-    if (sourceParent.isValid()) return false;
-    if (m_maxCount > 0) return m_limitedRows.contains(sourceRow);
-    return matchesRowFor(sourceModel(), m_sharedSource.data(), sourceRow);
+    const ConversationSharedItem* item = m_source && !sourceParent.isValid() ? m_source->itemAtRow(sourceRow) : nullptr;
+    return item && inCategory(*item) && matchesSearch(*item);
 }
 
-void ConversationSharedFilterModel::onSourceStructureChanged() {
-    if (m_maxCount > 0) {
-        applyFilterChange([]() {});
-    } else {
-        syncCounts();
-    }
+bool ConversationSharedFilterModel::inCategory(const ConversationSharedItem& item) const {
+    return m_categoryEnum == SharedCategory::None || item.category == m_categoryEnum;
 }
 
-void ConversationSharedFilterModel::onSourceDataChanged(const QModelIndex&, const QModelIndex&, const QList<int>&) {
-    if (m_maxCount > 0) {
-        QSet<int> next = computeLimitedRowsFor(sourceModel(), m_sharedSource.data());
-        if (next != m_limitedRows) {
-            applyFilterChange([&]() { m_limitedRows = std::move(next); });
-            return;
-        }
-    }
-    syncCounts();
+bool ConversationSharedFilterModel::matchesSearch(const ConversationSharedItem& item) const {
+    if (m_foldedQuery.isEmpty()) return true;
+    if (m_searchTerms.isEmpty() ? item.foldedSearch.contains(m_foldedQuery) : containsAllTerms(item.foldedSearch, m_searchTerms)) return true;
+    if (item.category != SharedCategory::Media) return false;
+    if (item.isVideo()) return m_foldedQuery == QLatin1String("video") || m_foldedQuery == QLatin1String("clip");
+    return m_foldedQuery == QLatin1String("anh") || m_foldedQuery == QLatin1String("photo") || m_foldedQuery == QLatin1String("image");
 }
 
-bool ConversationSharedFilterModel::matchesCategoryAndTabFor(const QAbstractItemModel* model,
-                                                             const ConversationSharedModel* shared,
-                                                             int sourceRow) const {
-    SharedCategory catEnum = SharedCategory::None;
-    SharedMessageType msgTypeEnum = SharedMessageType::None;
-    QString cat;
-    bool isVideo = false;
-    if (shared) {
-        const ConversationSharedItem* item = shared->itemAtRow(sourceRow);
-        if (!item) return false;
-        catEnum = item->category;
-        msgTypeEnum = item->messageType;
-        isVideo = item->isVideo();
-        if (catEnum == SharedCategory::None) cat = item->categoryName();
-    } else if (model) {
-        const QModelIndex idx = model->index(sourceRow, 0);
-        cat = ConversationSharedModel::normalizeCategory(
-            model->data(idx, ConversationSharedModel::CategoryRole).toString());
-        catEnum = ConversationSharedModel::categoryFromString(cat);
-        const QString msgType = model->data(idx, ConversationSharedModel::MessageTypeRole).toString().trimmed().toLower();
-        msgTypeEnum = ConversationSharedModel::messageTypeFromString(msgType);
-        isVideo = model->data(idx, ConversationSharedModel::IsVideoRole).toBool()
-            || msgTypeEnum == SharedMessageType::Video;
-    } else {
-        return false;
-    }
-
-    if (!m_normCategory.isEmpty() && m_normCategory != QLatin1String("all")) {
-        if (m_categoryEnum != SharedCategory::None) {
-            if (catEnum != m_categoryEnum) return false;
-        } else {
-            const QString actualCat = catEnum != SharedCategory::None
-                ? ConversationSharedModel::categoryToString(catEnum)
-                : cat;
-            if (actualCat != m_normCategory) return false;
-        }
-    }
-
-    if (!m_normTab.isEmpty() && m_normTab != QLatin1String("all")) {
-        if (m_normTab == QLatin1String("image") || m_normTab == QLatin1String("photo")) {
-            if (isVideo || (catEnum != SharedCategory::Media && msgTypeEnum != SharedMessageType::Image)) return false;
-        } else if (m_normTab == QLatin1String("video")) {
-            if (!isVideo && msgTypeEnum != SharedMessageType::Video) return false;
-        } else {
-            const SharedCategory tabCatEnum = ConversationSharedModel::categoryFromString(m_normTab);
-            if (tabCatEnum != SharedCategory::None) {
-                if (catEnum != tabCatEnum) return false;
-            } else {
-                const QString tabCat = ConversationSharedModel::normalizeCategory(m_normTab);
-                const QString actualCat = catEnum != SharedCategory::None
-                    ? ConversationSharedModel::categoryToString(catEnum)
-                    : cat;
-                if (actualCat != tabCat) return false;
-            }
-        }
-    }
-
-    return true;
-}
-
-bool ConversationSharedFilterModel::matchesRowFor(const QAbstractItemModel* model,
-                                                  const ConversationSharedModel* shared,
-                                                  int sourceRow) const {
-    if (!matchesCategoryAndTabFor(model, shared, sourceRow)) return false;
-    if (m_trimmedQuery.isEmpty()) return true;
-    if (m_searchTerms.isEmpty() && m_foldedQuery.isEmpty()) return true;
-
-    SharedCategory catEnum = SharedCategory::None;
-    bool isVideo = false;
-    QString folded;
-    if (shared) {
-        const ConversationSharedItem* item = shared->itemAtRow(sourceRow);
-        if (!item) return false;
-        catEnum = item->category;
-        isVideo = item->isVideo();
-        folded = item->foldedSearch;
-    } else if (model) {
-        const QModelIndex idx = model->index(sourceRow, 0);
-        catEnum = ConversationSharedModel::categoryFromString(
-            model->data(idx, ConversationSharedModel::CategoryRole).toString());
-        isVideo = model->data(idx, ConversationSharedModel::IsVideoRole).toBool();
-        const QString title = model->data(idx, ConversationSharedModel::TitleRole).toString();
-        const QString url = model->data(idx, ConversationSharedModel::UrlRole).toString();
-        const QString sender = model->data(idx, ConversationSharedModel::SenderRole).toString();
-        const QString id = model->data(idx, ConversationSharedModel::IdRole).toString();
-        const QString name = model->data(idx, ConversationSharedModel::NameRole).toString();
-        folded = foldForSearch(title + QLatin1Char(' ') + url + QLatin1Char(' ') + sender
-                               + QLatin1Char(' ') + id + QLatin1Char(' ') + name);
-    } else {
-        return false;
-    }
-
-    if (!m_searchTerms.isEmpty() && containsAllTerms(folded, m_searchTerms)) return true;
-    if (m_searchTerms.isEmpty() && folded.contains(m_foldedQuery)) return true;
-
-    if (catEnum == SharedCategory::Media) {
-        if (isVideo && (m_foldedQuery == QLatin1String("video") || m_foldedQuery == QLatin1String("clip"))) {
-            return true;
-        }
-        if (!isVideo && (m_foldedQuery == QLatin1String("anh") || m_foldedQuery == QLatin1String("photo")
-                         || m_foldedQuery == QLatin1String("image"))) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-QSet<int> ConversationSharedFilterModel::computeLimitedRowsFor(const QAbstractItemModel* model,
-                                                               const ConversationSharedModel* shared) const {
-    QSet<int> accepted;
-    if (m_maxCount <= 0 || !model) return accepted;
-    const int total = model->rowCount();
-    accepted.reserve(std::min(m_maxCount, total));
-    for (int row = 0; row < total; ++row) {
-        if (matchesRowFor(model, shared, row)) {
-            accepted.insert(row);
-            if (int(accepted.size()) >= m_maxCount) break;
-        }
-    }
-    return accepted;
-}
-
-int ConversationSharedFilterModel::computeSourceCount() const {
-    const QAbstractItemModel* model = sourceModel();
-    if (!model) return 0;
-    if (m_sharedSource && (m_normTab.isEmpty() || m_normTab == QLatin1String("all"))) {
-        if (m_normCategory.isEmpty() || m_normCategory == QLatin1String("all")) {
-            return m_sharedSource->count();
-        }
-        return m_sharedSource->countForCategory(m_normCategory);
-    }
-    const int total = model->rowCount();
-    int matched = 0;
-    for (int row = 0; row < total; ++row) {
-        if (matchesCategoryAndTabFor(model, m_sharedSource.data(), row)) ++matched;
-    }
-    return matched;
-}
-
-void ConversationSharedFilterModel::syncCounts() {
-    const int nextCount = rowCount();
-    if (nextCount != m_lastCount) {
-        m_lastCount = nextCount;
-        emit countChanged();
-    }
-    const int nextSource = computeSourceCount();
-    if (nextSource != m_lastSourceCount) {
-        m_lastSourceCount = nextSource;
-        emit sourceCountChanged();
-    }
-}
-
-template <typename Fn>
-void ConversationSharedFilterModel::applyFilterChange(Fn&& update) {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
-    beginFilterChange();
-    update();
-    m_limitedRows = computeLimitedRowsFor(sourceModel(), m_sharedSource.data());
-    endFilterChange(QSortFilterProxyModel::Direction::Rows);
-#else
-    update();
-    m_limitedRows = computeLimitedRowsFor(sourceModel(), m_sharedSource.data());
-    invalidateRowsFilter();
-#endif
-    syncCounts();
+void ConversationSharedFilterModel::syncCount() {
+    CountedProxyModel::syncCount();
+    const int current = sourceCount();
+    if (m_sourceCount == current) return;
+    m_sourceCount = current;
+    emit sourceCountChanged();
 }
 
 }

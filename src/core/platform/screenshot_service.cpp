@@ -116,7 +116,6 @@ ScreenshotService::~ScreenshotService() {
         m_activeProcess->deleteLater();
     }
     if (!m_pendingTempFile.isEmpty()) QFile::remove(m_pendingTempFile);
-    cleanupPreviewTempFiles();
 }
 
 QString ScreenshotService::L(const QString& vi, const QString& en) const {
@@ -165,17 +164,6 @@ void ScreenshotService::registerWindow(QQuickWindow* window) {
 
 void ScreenshotService::registerChatItem(QQuickItem* item) {
     m_chatItem = item;
-}
-
-QString ScreenshotService::previewPath() const {
-    if (m_renderedImage.isNull()) return {};
-    if (!m_previewPath.isEmpty() && QFile::exists(m_previewPath)) return m_previewPath;
-    const QString path = writeTempPng(m_renderedImage, QStringLiteral("zalos_shot_preview_%1").arg(m_previewSeq));
-    if (!path.isEmpty()) {
-        m_previewTempFiles.append(path);
-        m_previewPath = path;
-    }
-    return m_previewPath;
 }
 
 QString ScreenshotService::aspectRatioLabel() const {
@@ -489,14 +477,12 @@ void ScreenshotService::closePreview() {
     m_previewOpen = false;
     m_styledFrame = false;
     m_previewUrl.clear();
-    m_previewPath.clear();
     m_baseImage = QImage();
     m_renderedImage = QImage();
     m_contentNormRect = QRectF(0.0, 0.0, 1.0, 1.0);
     m_edits.clear();
     m_annotations->reset();
     ScreenshotPreviewProvider::clear();
-    cleanupPreviewTempFiles();
     if (wasOpen) emit previewChanged();
 }
 
@@ -512,20 +498,11 @@ void ScreenshotService::captureFromImageForTesting(const QImage& img, const QStr
     renderPreview();
 }
 
-void ScreenshotService::cleanupPreviewTempFiles() {
-    for (const QString& path : std::as_const(m_previewTempFiles)) {
-        if (!path.isEmpty()) QFile::remove(path);
-    }
-    m_previewTempFiles.clear();
-}
-
 void ScreenshotService::renderPreview() {
     if (m_baseImage.isNull()) {
         m_renderedImage = QImage();
-        m_previewPath.clear();
         m_previewUrl.clear();
         ScreenshotPreviewProvider::clear();
-        cleanupPreviewTempFiles();
         emit previewChanged();
         return;
     }
@@ -542,8 +519,6 @@ void ScreenshotService::renderPreview() {
         m_renderedImage = edited;
     }
     m_annotations->setPlacement(m_contentNormRect, contentInBase(), m_renderedImage.size());
-    cleanupPreviewTempFiles();
-    m_previewPath.clear();
     m_previewUrl = ScreenshotPreviewProvider::publish(m_renderedImage, ++m_previewSeq);
     emit previewChanged();
 }

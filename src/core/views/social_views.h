@@ -6,13 +6,13 @@
 #include <QList>
 #include <QObject>
 #include <QQmlListProperty>
-#include <QSortFilterProxyModel>
 #include <QString>
 #include <QStringList>
 #include <QVariant>
 #include <QVariantList>
 #include <QVariantMap>
 
+#include "models/counted_proxy_model.h"
 #include "models/row_list_model.h"
 
 namespace Zalos::Core::Views {
@@ -254,10 +254,9 @@ private:
     GroupSettingsView* m_groupSettings{nullptr};
 };
 
-class NameFilterProxyModel : public QSortFilterProxyModel {
+class NameFilterProxyModel : public Models::CountedProxyModel {
     Q_OBJECT
     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged FINAL)
-    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
 
 public:
     explicit NameFilterProxyModel(QObject* parent = nullptr);
@@ -265,18 +264,15 @@ public:
     QString query() const { return m_query; }
     void setQuery(const QString& query);
     void setMatchAllTerms(bool matchAll) { m_matchAllTerms = matchAll; }
-    int count() const { return rowCount(); }
 
 signals:
     void queryChanged();
-    void countChanged();
 
 protected:
     bool filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const override;
 
 private:
     void refreshRoleIds();
-    void syncCount();
 
     QString m_query;
     QString m_foldedQuery;
@@ -284,34 +280,28 @@ private:
     bool m_matchAllTerms{false};
     int m_foldedNameRole{-1};
     int m_nameRole{Qt::DisplayRole};
-    int m_count{0};
 };
 
-class RowLimitProxyModel : public QSortFilterProxyModel {
+class RowLimitProxyModel : public Models::CountedProxyModel {
     Q_OBJECT
     Q_PROPERTY(int maxRows READ maxRows WRITE setMaxRows NOTIFY maxRowsChanged FINAL)
-    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
 
 public:
     explicit RowLimitProxyModel(QObject* parent = nullptr);
 
     int maxRows() const { return m_maxRows; }
     void setMaxRows(int maxRows);
-    int count() const { return rowCount(); }
     void refilter();
 
 signals:
     void maxRowsChanged();
-    void countChanged();
 
 protected:
     bool filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const override;
 
 private:
-    void syncCount();
 
     int m_maxRows{0};
-    int m_count{0};
 };
 
 class FilteredRowModel : public Models::RowListModel {

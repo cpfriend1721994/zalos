@@ -13,7 +13,9 @@
 #include <QGuiApplication>
 #include "zalo_client_internal.h"
 #include "link_opener.h"
+#include "local_echo.h"
 #include "bank_directory.h"
+#include "batch_scope.h"
 #include "incoming_batch.h"
 #include "message_parser.h"
 #include "message_removal.h"
@@ -849,9 +851,7 @@ void ZaloClient::sendTextNow(const QString& convId, bool isGroup, const QString&
     auto done = [this, convId, localId, cliMsgId, isGroup, text, mentions, styles, next](
                     bool ok, const QJsonValue& data, const QString& error, int code) {
         if (ok) {
-            const QString serverId = idOf(data.toObject().value("msgId"));
-            m_messageModel->setStatus(convId, localId, QStringLiteral("sent"));
-            if (!serverId.isEmpty()) m_messageModel->confirmMessage(convId, localId, serverId);
+            const QString serverId = settleSentEcho(m_messageModel, convId, localId, data);
             if (!serverId.isEmpty() && !styles.isEmpty() && cacheUsable() && rawMessage(serverId).isEmpty()) {
                 const Models::MessageItem confirmed = m_messageModel->message(convId, serverId);
                 if (!confirmed.id.isEmpty()) {
@@ -1082,10 +1082,11 @@ void ZaloClient::applyAliases(const QHash<QString, QString>& complete) {
     }
     m_aliases = complete;
     if (touched.isEmpty()) return;
-    m_conversationModel->beginBatch();
-    for (const QString& uid : touched) applyProfileToConversation(uid);
-    refreshGroupSenderPrefixes(touched);
-    m_conversationModel->endBatch();
+    {
+        const ConversationBatch batch(m_conversationModel, m_offlineStore);
+        for (const QString& uid : touched) applyProfileToConversation(uid);
+        refreshGroupSenderPrefixes(touched);
+    }
     m_messageModel->refreshSenders();
     rebuildContacts();
 }

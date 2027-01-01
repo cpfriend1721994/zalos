@@ -368,6 +368,12 @@ private slots:
                          .arg(floor + 1));
         QVERIFY(!ua.contains(QLatin1String("Windows")));
         QVERIFY(UA::secChUa(floor).contains("v=\"" + QByteArray::number(floor) + "\""));
+
+        QNetworkRequest image;
+        UA::applyImageHeaders(image);
+        QCOMPARE(image.header(QNetworkRequest::UserAgentHeader).toString(), UA::current());
+        QCOMPARE(image.rawHeader("Referer"), QByteArray("https://chat.zalo.me/"));
+        QVERIFY(image.rawHeader("Accept").startsWith("image/"));
     }
 
     void userAgentReadsBrowserVersionFile() {

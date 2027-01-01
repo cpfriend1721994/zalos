@@ -57,6 +57,8 @@
 #include "core/network/business_tools.h"
 #include "views/business_views.h"
 #include "views/conversation_info_view.h"
+#include "views/info_action_model.h"
+#include "views/shell_menu_model.h"
 #include "views/forward_sender.h"
 #include "views/label_views.h"
 #include "views/scroll_reveal.h"
@@ -66,6 +68,9 @@
 #include "views/message_menu_model.h"
 #include "views/notification_center_views.h"
 #include "models/poll_view.h"
+#include "views/chat_pin_views.h"
+#include "views/media_picker_state.h"
+#include "views/poll_texts.h"
 
 namespace {
 
@@ -311,6 +316,162 @@ private slots:
         QVERIFY(ComposerSuggestions::stickerKeyword(QStringLiteral("a")).isEmpty());
         QVERIFY(ComposerSuggestions::stickerKeyword(QStringLiteral("hello\nworld")).isEmpty());
         QVERIFY(ComposerSuggestions::stickerKeyword(QString()).isEmpty());
+    }
+
+    void testPollTextsFollowThePollAndTheLanguage() {
+        ZaloClient client;
+        client.setAppLanguage(QStringLiteral("en"));
+        Zalos::Core::Models::PollView poll;
+        Zalos::Core::Views::PollTexts texts;
+        QCOMPARE(texts.actionText(), QStringLiteral("Vote"));
+        QVERIFY(texts.badge().isEmpty() && texts.voters().isEmpty() && texts.reason().isEmpty());
+        QSignalSpy changed(&texts, &Zalos::Core::Views::PollTexts::changed);
+        texts.setPoll(&poll);
+        QCOMPARE(changed.count(), 1);
+
+        QVariantMap state{{"loaded", true}, {"voter_count", 3}, {"can_view_voters", true}, {"action", "change"},
+                          {"settings_card_vi", "Fixture vi"}, {"settings_card_en", "Fixture en"}};
+        poll.apply(7, state);
+        QCOMPARE(changed.count(), 2);
+        QCOMPARE(texts.actionText(), QStringLiteral("Change vote"));
+        QVERIFY(texts.voters().startsWith(QStringLiteral("3 voters")) && texts.voters().endsWith(QChar(0x203A)));
+        QCOMPARE(texts.cardSettings(), QStringLiteral("Fixture en"));
+        QVERIFY(texts.badge().isEmpty() && texts.lockText().isEmpty());
+
+        state.insert(QStringLiteral("can_view_voters"), false);
+        state.insert(QStringLiteral("action"), QStringLiteral("view"));
+        state.insert(QStringLiteral("lock_reason"), QStringLiteral("closed"));
+        state.insert(QStringLiteral("is_hide_vote_preview"), true);
+        poll.apply(7, state);
+        QCOMPARE(texts.voters(), QStringLiteral("3 voters"));
+        QCOMPARE(texts.actionText(), QStringLiteral("View options"));
+        QCOMPARE(texts.badge(), QStringLiteral("Closed"));
+        QCOMPARE(texts.lockText(), QStringLiteral("Poll closed"));
+        QVERIFY(texts.reason().isEmpty());
+
+        state.insert(QStringLiteral("lock_reason"), QStringLiteral("expired"));
+        poll.apply(7, state);
+        QCOMPARE(texts.badge(), QStringLiteral("Ended"));
+        state.insert(QStringLiteral("lock_reason"), QString());
+        poll.apply(7, state);
+        QVERIFY(texts.reason().startsWith(QStringLiteral("You'll see the results")));
+        state.insert(QStringLiteral("lock_reason"), QStringLiteral("after_vote"));
+        poll.apply(7, state);
+        QCOMPARE(texts.reason(), QStringLiteral("You can't change your vote"));
+
+        changed.clear();
+        client.setAppLanguage(QStringLiteral("vi"));
+        QCOMPARE(changed.count(), 1);
+        QCOMPARE(texts.cardSettings(), QStringLiteral("Fixture vi"));
+        QCOMPARE(texts.reason(), QStringLiteral("Không thể thay đổi bình chọn"));
+    }
+
+    void testPinDetailNamesItsKindAndSkipsBrokenPictures() {
+        ZaloClient client;
+        client.setAppLanguage(QStringLiteral("en"));
+        Zalos::Core::Views::PinDetailView pin;
+        QStringList seen;
+        for (const int type : {0, 1, 3}) {
+            pin.apply(QVariantMap{{"id", "t-1"}, {"type", type}});
+            QVERIFY(!pin.hasImages() && pin.image().isEmpty());
+            seen << pin.title() + QLatin1Char('/') + pin.glyph();
+        }
+        seen.sort();
+        QCOMPARE(seen, QStringList({QStringLiteral("Pinned message/chat"), QStringLiteral("Pinned note/file"), QStringLiteral("Pinned poll/poll")}));
+
+        const QString first = QStringLiteral("https://images.example.invalid/pin-first.jpg");
+        const QString second = QStringLiteral("https://images.example.invalid/pin-second.jpg");
+        pin.apply(QVariantMap{{"id", "t-2"}, {"images", QStringList{first, second}}});
+        QCOMPARE(pin.image(), first);
+        QSignalSpy changed(&pin, &Zalos::Core::Views::PinDetailView::changed);
+        client.markMediaBroken(first);
+        QVERIFY(changed.count() >= 1);
+        QCOMPARE(pin.image(), second);
+        client.markMediaBroken(second);
+        QVERIFY(pin.hasImages() && pin.image().isEmpty());
+        pin.retryImages();
+        QCOMPARE(pin.image(), first);
+    }
+
+    void testMediaPickerTextsFollowLoginAndLanguage() {
+        ZaloClient client;
+        client.setAppLanguage(QStringLiteral("en"));
+        Zalos::Core::Views::MediaPickerState picker;
+        QVERIFY(picker.stickerEmpty().startsWith(QStringLiteral("Connect to Zalo")));
+        QVERIFY(picker.gifEmpty().startsWith(QStringLiteral("Connect to Zalo")));
+        QCOMPARE(picker.packText(), QStringLiteral("+ Save"));
+        QSignalSpy stickers(&picker, &Zalos::Core::Views::MediaPickerState::stickersChanged);
+        QSignalSpy gifs(&picker, &Zalos::Core::Views::MediaPickerState::gifsChanged);
+        client.setAppLanguage(QStringLiteral("vi"));
+        QCOMPARE(stickers.count(), 1);
+        QCOMPARE(gifs.count(), 1);
+        QCOMPARE(picker.packText(), QStringLiteral("+ Lưu bộ"));
+        client.setLoggedInForTesting(true);
+        QVERIFY(!picker.stickerEmpty().contains(QStringLiteral("kết nối")));
+        QCOMPARE(picker.gifEmpty(), QStringLiteral("Không tìm thấy ảnh GIF phù hợp."));
+    }
+
+    void testFriendCardOffersWhatFitsThePerson() {
+        ZaloClient client;
+        client.setAppLanguage(QStringLiteral("en"));
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setFriendsForTesting({QStringLiteral("u-card-friend")});
+        Zalos::Core::Views::FriendCard card;
+        QSignalSpy changed(&card, &Zalos::Core::Views::FriendCard::changed);
+
+        client.viewProfile(QStringLiteral("u-card-friend"));
+        QVERIFY(changed.count() >= 1);
+        QVERIFY(card.person() && card.canCall() && card.canReport() && !card.canAddFriend());
+        QCOMPARE(card.relation(), QStringLiteral("Friend"));
+
+        client.viewProfile(QStringLiteral("u-card-stranger"));
+        QVERIFY(card.person() && card.canAddFriend() && !card.canCall());
+        QCOMPARE(card.relation(), QStringLiteral("Stranger"));
+        QCOMPARE(card.requestText(), QStringLiteral("Add friend"));
+        QVERIFY(!card.requestPending());
+
+        client.viewProfile(QStringLiteral("u-me"));
+        QVERIFY(!card.person() && !card.canCall() && !card.canAddFriend() && !card.canReport());
+        QCOMPARE(card.relation(), QStringLiteral("You"));
+        client.setAppLanguage(QStringLiteral("vi"));
+        QCOMPARE(card.relation(), QStringLiteral("Bạn"));
+    }
+
+    void testInviteTabsCountPeopleAndReturnToReceived() {
+        ZaloClient client;
+        client.setAppLanguage(QStringLiteral("en"));
+        Zalos::Core::Views::InviteTabs tabs;
+        const auto value = [&tabs](int row, const char* role) { return tabs.index(row).data(tabs.roleNames().key(role)); };
+        QCOMPARE(tabs.rowCount(), 4);
+        QCOMPARE(tabs.current(), QStringLiteral("received"));
+        QCOMPARE(value(0, "label").toString(), QStringLiteral("Received (0)"));
+        QVERIFY(value(0, "current").toBool() && !tabs.vacant());
+
+        Zalos::Core::Models::ContactItem invite;
+        invite.id = QStringLiteral("u-invite");
+        invite.name = QStringLiteral("Fixture Inviter");
+        invite.category = QStringLiteral("invites");
+        client.contactModel()->setContacts({invite});
+        QCOMPARE(value(0, "label").toString(), QStringLiteral("Received (1)"));
+
+        QSignalSpy reset(&tabs, &QAbstractItemModel::modelReset);
+        tabs.setCurrent(QStringLiteral("recommended"));
+        QCOMPARE(tabs.current(), QStringLiteral("recommended"));
+        QVERIFY(!value(0, "current").toBool() && value(3, "current").toBool());
+        QVERIFY(tabs.vacant() && !tabs.canReload());
+        QCOMPARE(tabs.emptyTitle(), QStringLiteral("No friend suggestions yet"));
+        tabs.setCurrent(QStringLiteral("group_invites"));
+        QCOMPARE(tabs.emptyGlyph(), QStringLiteral("group_add"));
+        tabs.setCurrent(QStringLiteral("unknown"));
+        QCOMPARE(tabs.current(), QStringLiteral("group_invites"));
+
+        client.setAppLanguage(QStringLiteral("vi"));
+        QCOMPARE(value(1, "label").toString(), QStringLiteral("Đã gửi (0)"));
+        QCOMPARE(tabs.emptyTitle(), QStringLiteral("Không có lời mời vào nhóm nào"));
+        QCOMPARE(reset.count(), 0);
+        emit client.friendRequestsOpened();
+        QCOMPARE(tabs.current(), QStringLiteral("received"));
     }
 
     void testPollVoteAndCreateDrafts() {
@@ -863,16 +1024,29 @@ private slots:
         labels.applyServer(QJsonObject{{"labelData", QString::fromUtf8(QJsonDocument(server).toJson())}, {"version", 3}});
         QVERIFY(labels.loaded());
 
-        labels.setMembers(2, {QStringLiteral("101"), QStringLiteral("9002"), QStringLiteral("101")});
-        const QJsonArray next = labels.lastSubmittedForTesting();
-        QCOMPARE(next.size(), 2);
-        QCOMPARE(next.at(0).toObject().value("conversations").toArray(), QJsonArray{"g9001"});
-        QCOMPARE(next.at(1).toObject().value("conversations").toArray(), QJsonArray({"102", "101", "g9002"}));
+        const auto membersOf = [&labels](int row) {
+            return labels.lastSubmittedForTesting().at(row).toObject().value("conversations").toArray();
+        };
+        labels.setMembers(2, {QStringLiteral("101"), QStringLiteral("9002"), QStringLiteral("101"), QStringLiteral("102")}, {QStringLiteral("102")});
+        QCOMPARE(labels.lastSubmittedForTesting().size(), 2);
+        QCOMPARE(membersOf(0), QJsonArray{"g9001"});
+        QCOMPARE(membersOf(1), QJsonArray({"101", "g9002", "102"}));
         QCOMPARE(labels.labelOf("101"), 1);
 
-        labels.setMembers(1, {});
-        QCOMPARE(labels.lastSubmittedForTesting().at(0).toObject().value("conversations").toArray(), QJsonArray({"101", "g9001"}));
-        QCOMPARE(labels.lastSubmittedForTesting().at(1).toObject().value("conversations").toArray(), QJsonArray{"102"});
+        labels.setMembers(1, {}, {QStringLiteral("101"), QStringLiteral("9001")});
+        QCOMPARE(membersOf(0), QJsonArray{});
+        QCOMPARE(membersOf(1), QJsonArray{"102"});
+
+        labels.setMembers(1, {}, {QStringLiteral("101")});
+        QCOMPARE(membersOf(0), QJsonArray{"g9001"});
+
+        labels.setMembers(1, {QStringLiteral("101")}, {QStringLiteral("101"), QStringLiteral("102")});
+        QCOMPARE(membersOf(0), QJsonArray({"g9001", "101"}));
+        QCOMPARE(membersOf(1), QJsonArray{"102"});
+
+        const QJsonArray before = labels.lastSubmittedForTesting();
+        labels.setMembers(99, {QStringLiteral("101")}, {});
+        QCOMPARE(labels.lastSubmittedForTesting(), before);
     }
 
     void testStickerInfoLeavesMemoryAndComesBack() {
@@ -1895,6 +2069,23 @@ private slots:
         auto* session = client.apiClient()->session();
         emit session->typingReceived(QStringLiteral("u-peer-test"), QStringLiteral("u-peer-test"), false);
         QCOMPARE(client.currentConversationStatus(), QString("Đang soạn tin..."));
+        QCOMPARE(client.currentConversationSubtitle(), QString("Đang soạn tin..."));
+
+        client.applyGroupInfoForTesting(QJsonObject{{"g-subtitle", QJsonObject{{"name", "Fixture Group"}, {"totalMember", 7}}},
+                                                    {"g-subtitle-unknown", QJsonObject{{"name", "Fixture Group"}}}});
+        client.selectConversation("g-subtitle", "Fixture Group", "");
+        QCOMPARE(client.currentConversationSubtitle(), QString("7 thành viên"));
+        QSignalSpy subtitle(&client, &ZaloClient::conversationStatusChanged);
+        client.setAppLanguage("en");
+        QVERIFY(subtitle.count() > 0);
+        QCOMPARE(client.currentConversationSubtitle(), QString("7 members"));
+        client.setAppLanguage("vi");
+        emit session->typingReceived(QStringLiteral("g-subtitle"), QStringLiteral("u-peer-test"), true);
+        QCOMPARE(client.currentConversationSubtitle(), QString("7 thành viên"));
+        client.selectConversation("g-subtitle-unknown", "Fixture Group", "");
+        QCOMPARE(client.currentConversationSubtitle(), QString("Nhóm"));
+        client.openWelcomeScreen();
+        QVERIFY(client.currentConversationSubtitle().isEmpty());
 
         client.selectConversation("grp-test-99", "Nhóm Test", "");
         QCOMPARE(client.currentConversationIsOnline(), false);
@@ -1948,6 +2139,60 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 1, 5000);
         QCOMPARE(client.currentUserName(), QStringLiteral("Fixture Online"));
         QVERIFY(isSuccessNotice(notices.first()));
+    }
+
+    void testProfileReusesTheKnownFullAvatar() {
+        const QString peer = QStringLiteral("u-full-peer");
+        const QString other = QStringLiteral("u-full-other");
+        const QString avatarPath = QStringLiteral("/api/social/profile/avatar");
+        const QString full = QStringLiteral("https://example.com/s240/full-peer.jpg");
+        const QString newFull = QStringLiteral("https://example.com/s240/full-peer-new.jpg");
+        QString thumb = QStringLiteral("https://example.com/s120/full-peer.jpg");
+        QString reply = full;
+        TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(avatarPath))
+                return reply.isEmpty() ? TestSupport::jsonEnvelope(1) : TestSupport::jsonEnvelope(0, QJsonObject{{"full_avatar", reply}});
+            if (r.target.contains(QStringLiteral("/api/social/friend/getprofiles/v2")))
+                return TestSupport::jsonEnvelope(0, QJsonObject{{"changed_profiles", QJsonObject{{peer, QJsonObject{
+                    {"displayName", QStringLiteral("Fixture Peer")}, {"avatar", thumb}}}}}});
+            return TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        client.setUserForTesting(peer, QStringLiteral("Fixture Peer"), thumb);
+        UserProfile* profile = client.profile();
+
+        client.viewProfile(peer);
+        QVERIFY(profile->fullAvatar().isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(profile->fullAvatar(), full, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(!profile->loading(), 5000);
+        QCOMPARE(api.count(avatarPath), 1);
+
+        client.viewProfile(QStringLiteral("u-me"));
+        QVERIFY(profile->fullAvatar().isEmpty());
+        client.viewProfile(peer);
+        QCOMPARE(profile->fullAvatar(), full);
+        QTRY_VERIFY_WITH_TIMEOUT(!profile->loading(), 5000);
+        QCOMPARE(api.count(avatarPath), 1);
+
+        reply.clear();
+        client.viewProfile(other);
+        QVERIFY(profile->fullAvatar().isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(api.count(avatarPath), 2, 5000);
+        QTest::qWait(50);
+        QVERIFY(profile->fullAvatar().isEmpty());
+
+        reply = newFull;
+        thumb = QStringLiteral("https://example.com/s120/full-peer-new.jpg");
+        client.viewProfile(peer);
+        QTRY_COMPARE_WITH_TIMEOUT(profile->fullAvatar(), newFull, 5000);
+        QCOMPARE(api.count(avatarPath), 3);
+
+        client.logout();
+        QVERIFY(profile->fullAvatar().isEmpty());
+        QVERIFY(client.fullAvatarOf(peer).isEmpty());
     }
 
     void testShownProfileLoadsAndForgetsOnLogout() {
@@ -2109,6 +2354,79 @@ private slots:
         client.groupAdmin()->removeMemberFromGroup(QStringLiteral("g-kick-1"), QStringLiteral("u-peer"));
         QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/group/kickout")), 2, 3000);
         QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 2, 3000);
+    }
+
+    void testGroupConfirmsKeepTheirGroupWhenTheChatChanges() {
+        using Zalos::Core::Network::GroupAdmin;
+        using Zalos::Core::Views::ChatMenuModel;
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request& r) {
+            for (const char* path : {"/api/group/kickout", "/api/group/change-owner", "/api/group/leave"}) {
+                if (r.target.contains(QLatin1String(path))) return TestSupport::jsonEnvelope(0, QJsonObject{{"memberError", QJsonArray{}}});
+            }
+            return TestSupport::jsonEnvelope(1);
+        });
+        const QString asked = QStringLiteral("g-confirm-asked");
+        const QString other = QStringLiteral("g-confirm-other");
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        client.setUserForTesting(QStringLiteral("u-heir"), QStringLiteral("Fixture Heir"), QString());
+        client.setUserForTesting(QStringLiteral("u-peer"), QStringLiteral("Fixture Peer"), QString());
+        const auto group = [](const QString& owner, const QJsonArray& members) {
+            return QJsonObject{{"name", "Fixture Confirm Group"}, {"totalMember", members.size()}, {"creatorId", owner}, {"memVerList", members}};
+        };
+        client.applyGroupInfoForTesting(QJsonObject{{asked, group(QStringLiteral("u-me"), {"u-me_0", "u-heir_0", "u-peer_0"})},
+                                                    {other, group(QStringLiteral("u-peer"), {"u-me_0", "u-peer_0"})}});
+        client.selectConversation(asked, QStringLiteral("Fixture Confirm Group"), QString());
+
+        QQmlApplicationEngine engine;
+        auto* window = openMainWindow(engine, QSize(1280, 800));
+        QVERIFY(window != nullptr);
+        QSignalSpy stale(client.groupAdmin(), &GroupAdmin::groupInfoStale);
+        QSignalSpy owners(client.groupAdmin(), &GroupAdmin::groupOwnerChanged);
+        QSignalSpy left(client.groupAdmin(), &GroupAdmin::groupLeft);
+
+        ChatMenuModel menu;
+        menu.setTargetId(asked);
+        menu.setMemberId(QStringLiteral("u-peer"));
+        menu.setMemberName(QStringLiteral("Fixture Peer"));
+        menu.setMenu(ChatMenuModel::Member);
+        QCOMPARE(menu.rowCount(), 4);
+        menu.trigger(2);
+        QObject* confirm = nullptr;
+        QTRY_VERIFY((confirm = window->findChild<QObject*>(QStringLiteral("removeMemberConfirmDialog"))) != nullptr && confirm->property("opened").toBool());
+        QVERIFY(confirm->property("message").toString().contains(QStringLiteral("Fixture Peer")));
+        client.selectConversation(other, QStringLiteral("Fixture Confirm Group"), QString());
+        QCOMPARE(menu.rowCount(), 4);
+        QVERIFY(QMetaObject::invokeMethod(confirm, "accept"));
+        QTRY_COMPARE_WITH_TIMEOUT(stale.count(), 1, 5000);
+        QCOMPARE(stale.first().first().toString(), asked);
+
+        client.selectConversation(asked, QStringLiteral("Fixture Confirm Group"), QString());
+        if (!client.ui()->showConversationInfo()) client.ui()->toggleConversationInfo();
+        QQuickItem* action = nullptr;
+        QTRY_VERIFY((action = findVisible(window->contentItem(), QStringLiteral("infoLeaveGroupAction"))) != nullptr);
+        QVERIFY(QMetaObject::invokeMethod(findVisible(action, QStringLiteral("quickActionCircle")), "click"));
+        QObject* leave = nullptr;
+        QTRY_VERIFY((leave = window->findChild<QObject*>(QStringLiteral("leaveGroupDialog"))) != nullptr && leave->property("opened").toBool());
+        QCOMPARE(leave->property("groupId").toString(), asked);
+        QCOMPARE(leave->property("ownerMustPickSuccessor").toBool(), true);
+        QCOMPARE(leave->property("okEnabled").toBool(), false);
+        leave->setProperty("selectedNewOwnerId", QStringLiteral("u-heir"));
+        QCOMPARE(leave->property("okEnabled").toBool(), true);
+        client.selectConversation(other, QStringLiteral("Fixture Confirm Group"), QString());
+        QCOMPARE(client.currentConversationId(), other);
+        QCOMPARE(leave->property("ownerMustPickSuccessor").toBool(), true);
+        QVERIFY(QMetaObject::invokeMethod(leave, "accept"));
+        QTRY_COMPARE_WITH_TIMEOUT(left.count(), 1, 5000);
+        QCOMPARE(owners.count(), 1);
+        QCOMPARE(owners.first().at(0).toString(), asked);
+        QCOMPARE(owners.first().at(1).toString(), QStringLiteral("u-heir"));
+        QCOMPARE(left.first().first().toString(), asked);
+        client.ui()->toggleConversationInfo();
     }
 
     void testGroupAdminDropsPendingActionsOnLogout() {
@@ -2990,50 +3308,59 @@ private slots:
         Zalos::Core::Views::ConversationInfoView view;
         view.setClient(&client);
         view.setActive(true);
+        Zalos::Core::Views::InfoActionModel actions;
+        const auto cell = [&actions](int row, const char* role) { return actions.index(row).data(actions.roleNames().key(role)); };
+        const auto shown = [&] {
+            QStringList names;
+            for (int row = 0; row < actions.count(); ++row) names << cell(row, "name").toString();
+            return names;
+        };
         QCOMPARE(view.hasConversation(), false);
-        QCOMPARE(view.showAdd(), false);
-        QCOMPARE(view.showLeave(), false);
+        QCOMPARE(shown(), QStringList({"infoMuteAction", "infoPinAction"}));
+        QCOMPARE(cell(0, "usable").toBool(), false);
+        QCOMPARE(actions.gridColumns(), 2);
 
         client.selectConversation(QStringLiteral("u-peer"), QStringLiteral("Fixture Peer"), QString());
-        QTRY_COMPARE(view.showBlockReport(), true);
-        QCOMPARE(view.showHide(), true);
-        QCOMPARE(view.showDeleteHistory(), true);
-        QCOMPARE(view.showManage(), false);
-        QCOMPARE(view.showAdd(), false);
-        QCOMPARE(view.showDisband(), false);
-        QCOMPARE(view.showLeave(), false);
+        QTRY_COMPARE(shown(), QStringList({"infoMuteAction", "infoPinAction", "infoHideRow", "infoBlockAction",
+                                           "infoDeleteHistoryAction", "infoReportAction"}));
         QCOMPARE(view.canRename(), true);
-        QCOMPARE(view.actionCount(), 6);
-        QCOMPARE(view.actionColumns(), 3);
+        QCOMPARE(cell(0, "usable").toBool(), true);
+        QCOMPARE(actions.gridColumns(), 3);
+
+        QSignalSpy resets(&actions, &QAbstractItemModel::modelReset);
+        QSignalSpy changes(&actions, &QAbstractItemModel::dataChanged);
+        const QString blockCaption = cell(3, "caption").toString();
+        QVERIFY(client.blockList()->note(QStringLiteral("u-peer"), true));
+        emit client.blockList()->userChanged(QStringLiteral("u-peer"), true);
+        QCOMPARE(cell(3, "lit").toBool(), true);
+        QVERIFY(cell(3, "caption").toString() != blockCaption);
+        QCOMPARE(changes.count(), 1);
+        QCOMPARE(changes.first().first().toModelIndex().row(), 3);
+        const QString before = cell(0, "caption").toString();
+        client.setAppLanguage(client.appLanguage() == QLatin1String("vi") ? QStringLiteral("en") : QStringLiteral("vi"));
+        QVERIFY(cell(0, "caption").toString() != before);
 
         client.selectConversation(QStringLiteral("g-info-own"), QStringLiteral("Fixture Flag Group"), QString());
         QTRY_COMPARE(view.myRole(), QStringLiteral("owner"));
-        QCOMPARE(view.showManage(), true);
-        QCOMPARE(view.showAdd(), true);
-        QCOMPARE(view.showDisband(), true);
-        QCOMPARE(view.showLeave(), true);
-        QCOMPARE(view.showBlockReport(), false);
+        QCOMPARE(shown(), QStringList({"infoMuteAction", "infoPinAction", "infoHideRow", "infoAddMemberAction", "infoManageGroupAction",
+                                       "infoDeleteHistoryAction", "infoDisbandGroupAction", "infoLeaveGroupAction"}));
         QCOMPARE(view.canRename(), true);
-        QCOMPARE(view.actionCount(), 8);
-        QCOMPARE(view.actionColumns(), 3);
+        QCOMPARE(actions.gridColumns(), 3);
 
         client.selectConversation(QStringLiteral("g-info-adm"), QStringLiteral("Fixture Flag Group"), QString());
         QTRY_COMPARE(view.myRole(), QStringLiteral("admin"));
-        QCOMPARE(view.showManage(), true);
-        QCOMPARE(view.showDisband(), false);
-        QCOMPARE(view.actionCount(), 7);
+        QCOMPARE(shown(), QStringList({"infoMuteAction", "infoPinAction", "infoHideRow", "infoAddMemberAction", "infoManageGroupAction",
+                                       "infoDeleteHistoryAction", "infoLeaveGroupAction"}));
 
         client.selectConversation(QStringLiteral("g-info-mem"), QStringLiteral("Fixture Flag Group"), QString());
         QTRY_COMPARE(view.myRole(), QStringLiteral("member"));
-        QCOMPARE(view.showManage(), false);
-        QCOMPARE(view.showAdd(), false);
+        QCOMPARE(shown(), QStringList({"infoMuteAction", "infoPinAction", "infoHideRow", "infoDeleteHistoryAction", "infoLeaveGroupAction"}));
         QCOMPARE(view.canRename(), false);
-        QCOMPARE(view.actionCount(), 5);
         client.groupAdmin()->rememberSettings(QStringLiteral("g-info-mem"),
                                               QJsonObject{{"blockName", 0}, {"addMemberOnly", 0}});
-        QCOMPARE(view.showAdd(), true);
+        QCOMPARE(shown(), QStringList({"infoMuteAction", "infoPinAction", "infoHideRow", "infoAddMemberAction",
+                                       "infoDeleteHistoryAction", "infoLeaveGroupAction"}));
         QCOMPARE(view.canRename(), true);
-        QCOMPARE(view.actionCount(), 6);
 
         QSignalSpy ttl(&view, &Zalos::Core::Views::ConversationInfoView::ttlChanged);
         client.handleGroupControlForTesting(QStringLiteral("update_ttl"),
@@ -3041,11 +3368,13 @@ private slots:
         QCOMPARE(view.ttlIndex(), 2);
         QCOMPARE(ttl.count(), 1);
 
+        QCOMPARE(cell(2, "icon").toString(), QStringLiteral("eye_off"));
         client.setHiddenThreadsForTesting({QStringLiteral("g-info-mem")});
-        QCOMPARE(view.hiddenNow(), true);
-        QCOMPARE(view.showHide(), true);
+        QCOMPARE(cell(2, "name").toString(), QStringLiteral("infoHideRow"));
+        QCOMPARE(cell(2, "icon").toString(), QStringLiteral("eye"));
         client.setHiddenThreadsForTesting({});
-        QCOMPARE(view.hiddenNow(), false);
+        QCOMPARE(cell(2, "icon").toString(), QStringLiteral("eye_off"));
+        QCOMPARE(resets.count(), 0);
     }
 
     void testConversationInfoViewRefreshesOnlyWhileActive() {
@@ -3116,7 +3445,8 @@ private slots:
         auto* rows = view.detailModel();
         QCOMPARE(rows->count(), 0);
         client.ui()->openConversationInfoSection(QStringLiteral("media"));
-        QCOMPARE(rows->countForCategory(QStringLiteral("media")), 2);
+        QCOMPARE(rows->count(), 2);
+        QCOMPARE(rows->data(rows->index(0), Zalos::Core::Models::ConversationSharedModel::CategoryRole).toString(), QStringLiteral("media"));
         client.messageModel()->mergeMessages(conv, {image(QStringLiteral("81003"))});
         QTRY_COMPARE(rows->count(), 3);
         QCOMPARE(rows->data(rows->index(0), Zalos::Core::Models::ConversationSharedModel::MsgIdRole).toString(), QStringLiteral("81003"));
@@ -3124,7 +3454,7 @@ private slots:
                  QStringLiteral("https://media.example.invalid/81003.jpg"));
         view.setDetailSection(QStringLiteral("members"));
         QCOMPARE(rows->count(), 6);
-        QCOMPARE(rows->countForCategory(QStringLiteral("members")), 6);
+        QCOMPARE(rows->data(rows->index(0), Zalos::Core::Models::ConversationSharedModel::CategoryRole).toString(), QStringLiteral("members"));
         client.ui()->openConversationInfoSection(QStringLiteral("files"));
         QCOMPARE(view.detailSection(), QStringLiteral("files"));
         QCOMPARE(view.emptyIcon(), QStringLiteral("file"));
@@ -3134,7 +3464,6 @@ private slots:
         client.selectConversation(QStringLiteral("u-peer"), QStringLiteral("Fixture Peer"), QString());
         QTRY_VERIFY(view.detailSection().isEmpty());
         QCOMPARE(view.membersCount(), 0);
-        QCOMPARE(view.showLeave(), false);
         QVERIFY(view.groupDesc().isEmpty());
     }
 
@@ -3850,9 +4179,9 @@ Item {
         QVERIFY(!catBadge->isVisible());
         QVERIFY(catCount->isVisible());
         QCOMPARE(catCount->property("text").toString(), QStringLiteral("2"));
-        int subCount = -1;
-        QMetaObject::invokeMethod(viewItem, "subTabCount", Q_RETURN_ARG(int, subCount), Q_ARG(QString, QStringLiteral("received")));
-        QCOMPARE(subCount, 2);
+        auto* receivedTab = itemNamed(viewItem, QStringLiteral("inviteSubTab_received"));
+        QVERIFY(receivedTab != nullptr);
+        QVERIFY(receivedTab->property("text").toString().endsWith(QStringLiteral(" (2)")));
         QSettings().remove(QStringLiteral("friendRequests/seen/u-me"));
     }
 

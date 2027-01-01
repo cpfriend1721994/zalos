@@ -80,12 +80,14 @@ bool MessageRemoval::canRecallTogether(const QString& convId, const QStringList&
     return std::all_of(msgIds.cbegin(), msgIds.cend(), [&](const QString& msgId) {
         const Models::MessageItem item = model->message(convId, msgId);
         return !item.id.isEmpty() && item.isMine && !item.isRecalled && !item.isE2EE && !item.cliMsgId.isEmpty()
-               && item.type() != Models::MessageType::Call && item.ts > oldest && canRecall(msgId);
+               && item.type() != Models::MessageType::Call && item.ts > oldest && Models::MessageModel::isServerId(msgId)
+               && !m_recallingTogether.contains(msgId);
     });
 }
 
 bool MessageRemoval::recallMessages(const QString& convId, const QStringList& msgIds) {
-    if (msgIds.size() > kMaxRecallTogether || !canRecallTogether(convId, msgIds)) {
+    if (msgIds.size() > kMaxRecallTogether || !canRecallTogether(convId, msgIds)
+        || !std::ranges::all_of(msgIds, [this](const QString& msgId) { return canRecall(msgId); })) {
         notice(t("Có tin nhắn đã chọn không thu hồi được nữa.", "Some selected messages can no longer be recalled."));
         return false;
     }

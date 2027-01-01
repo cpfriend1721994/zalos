@@ -66,6 +66,7 @@ QSGImageNode* addImage(QSGNode* parent, QQuickWindow* window, const QImage& imag
 bool addCachedTexture(QSGNode* parent, QQuickWindow* window, qint64 imageCacheKey, const QSize& imageSize, const QRectF& rect);
 QSGNode* addFill(QSGNode* parent, QQuickWindow* window, const QRectF& rect, const QColor& color);
 void addBox(QSGNode* parent, QQuickWindow* window, const QRectF& rect, const BoxStyle& style, qreal dpr);
+void addFadedBox(QSGNode* parent, QQuickWindow* window, const QRectF& rect, const BoxStyle& style, qreal dpr, qreal opacity);
 void addIcon(QSGNode* parent, QQuickWindow* window, const QString& name, const QColor& color, const QRectF& rect, qreal dpr, bool filled = true);
 QSGTextNode* createTextNode(QQuickWindow* window, const QColor& color);
 void addText(QSGNode* parent, QQuickWindow* window, const TextLine& line, const QPointF& position, const QColor& color);

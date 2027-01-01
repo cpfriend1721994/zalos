@@ -1,30 +1,11 @@
 #pragma once
 
-#include "views/view_list_pool.h"
-
-#include <QList>
 #include <QObject>
-#include <QQmlListProperty>
 #include <QString>
+#include <QStringList>
 #include <QVariantMap>
 
 namespace Zalos::Core::Views {
-
-class PinImageView : public QObject {
-    Q_OBJECT
-    Q_PROPERTY(QString url READ url NOTIFY changed FINAL)
-
-public:
-    explicit PinImageView(QObject* parent = nullptr);
-    void apply(const QString& value);
-    QString url() const { return m_url; }
-
-signals:
-    void changed();
-
-private:
-    QString m_url;
-};
 
 class PinDetailView : public QObject {
     Q_OBJECT
@@ -37,7 +18,10 @@ class PinDetailView : public QObject {
     Q_PROPERTY(QString cliMsgId READ cliMsgId NOTIFY changed FINAL)
     Q_PROPERTY(QString href READ href NOTIFY changed FINAL)
     Q_PROPERTY(bool isLocal READ isLocal NOTIFY changed FINAL)
-    Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::PinImageView> images READ images NOTIFY changed FINAL)
+    Q_PROPERTY(bool hasImages READ hasImages NOTIFY changed FINAL)
+    Q_PROPERTY(QString image READ image NOTIFY changed FINAL)
+    Q_PROPERTY(QString title READ title NOTIFY changed FINAL)
+    Q_PROPERTY(QString glyph READ glyph NOTIFY changed FINAL)
 
 public:
     explicit PinDetailView(QObject* parent = nullptr);
@@ -51,7 +35,12 @@ public:
     QString cliMsgId() const { return m_cliMsgId; }
     QString href() const { return m_href; }
     bool isLocal() const { return m_isLocal; }
-    QQmlListProperty<PinImageView> images();
+    bool hasImages() const { return !m_images.isEmpty(); }
+    QString image() const;
+    QString title() const;
+    QString glyph() const;
+
+    Q_INVOKABLE void retryImages() const;
 
 signals:
     void changed();
@@ -66,7 +55,7 @@ private:
     QString m_cliMsgId;
     QString m_href;
     bool m_isLocal{false};
-    PooledList<PinImageView> m_images;
+    QStringList m_images;
 };
 
 class ReminderDetailView : public QObject {
@@ -77,6 +66,8 @@ class ReminderDetailView : public QObject {
     Q_PROPERTY(QString emoji READ emoji NOTIFY changed FINAL)
     Q_PROPERTY(double startTime READ startTime NOTIFY changed FINAL)
     Q_PROPERTY(int repeat READ repeat NOTIFY changed FINAL)
+    Q_PROPERTY(QStringList repeatNames READ repeatNames NOTIFY repeatTextsChanged FINAL)
+    Q_PROPERTY(QString repeatText READ repeatText NOTIFY repeatTextsChanged FINAL)
     Q_PROPERTY(bool isGroup READ isGroup NOTIFY changed FINAL)
     Q_PROPERTY(bool loading READ loading NOTIFY changed FINAL)
     Q_PROPERTY(int acceptCount READ acceptCount NOTIFY changed FINAL)
@@ -94,6 +85,8 @@ public:
     QString emoji() const { return m_emoji; }
     double startTime() const { return m_startTime; }
     int repeat() const { return m_repeat; }
+    QString repeatText() const;
+    QStringList repeatNames() const;
     bool isGroup() const { return m_isGroup; }
     bool loading() const { return m_loading; }
     int acceptCount() const { return m_acceptCount; }
@@ -104,6 +97,7 @@ public:
 
 signals:
     void changed();
+    void repeatTextsChanged();
 
 private:
     QString m_reminderId;

@@ -213,8 +213,8 @@ class ZaloClient : public QObject, private AccountState {
     Q_PROPERTY(QString myCloudId READ myCloudId NOTIFY userProfileChanged FINAL)
     Q_PROPERTY(QString myCloudAvatar READ myCloudAvatar NOTIFY userProfileChanged FINAL)
     Q_PROPERTY(QString currentConversationStatus READ currentConversationStatus NOTIFY conversationStatusChanged FINAL)
+    Q_PROPERTY(QString currentConversationSubtitle READ currentConversationSubtitle NOTIFY conversationStatusChanged FINAL)
     Q_PROPERTY(bool currentConversationIsTyping READ currentConversationIsTyping NOTIFY conversationStatusChanged FINAL)
-    Q_PROPERTY(bool currentConversationHasPresence READ currentConversationHasPresence NOTIFY conversationStatusChanged FINAL)
     Q_PROPERTY(bool isConnected READ isConnected NOTIFY connectionStateChanged FINAL)
     Q_PROPERTY(bool connectionPaused READ connectionPaused NOTIFY connectionPausedChanged FINAL)
     Q_PROPERTY(QStringList currentMentionIds READ currentMentionIds NOTIFY currentMentionsChanged FINAL)
@@ -310,6 +310,7 @@ public:
     QString myCloudId() const;
     QString myCloudAvatar() const;
     QString currentConversationStatus() const;
+    QString currentConversationSubtitle() const;
     bool currentConversationIsTyping() const;
     bool currentConversationHasPresence() const;
     Call::CallBridge* calls() const { return m_calls; }
@@ -560,7 +561,7 @@ public:
     }
 
     Q_INVOKABLE QVariantList groupMembers(const QString& groupId);
-    QString myGroupRole(const QString& groupId) const;
+    Q_INVOKABLE QString myGroupRole(const QString& groupId) const;
     Q_INVOKABLE void sendMessageWithMentions(const QString& text, const QVariantList& mentions);
     bool sendComposedMessage(const QString& text, const QVariantList& mentions, const QVariantList& styles);
     bool fitsPhotoCaption(const QString& text, const QVariantList& styles) const;
@@ -809,6 +810,7 @@ private:
     QString L(const QString& vi, const QString& en) const { return m_appLanguage == "en" ? en : vi; }
     QString searchHitText(const Offline::ZaloOfflineStore::SearchHit& hit) const;
     void noticeCallUnavailable(const QString& reason);
+    bool callsReady();
     void setLoginStatus(const QString& message, bool isError);
     QString friendlyError(const QString& error, int code = 0) const;
     void failNotice(const QString& vi, const QString& en, const QString& error, int code = 0);
@@ -876,6 +878,7 @@ private:
     void deleteLeftGroupChat(const QString& groupId);
     void restoreDeletedGroupChat(const QString& groupId);
     void purgeExpiredMessages();
+    void refreshStoredPreviews(const QSet<QString>& convIds, bool blankWhenEmpty);
     void migrateCachedParses();
     void noteAccountFlags(const QString& uid, const QJsonObject& profile);
     void queueUnknownSenders(int first, int last);
@@ -987,6 +990,7 @@ private:
     void resolveUnknownUsers();
     QSet<QString> ingestMiniProfiles(const QJsonValue& data);
     QSet<QString> ingestMemberProfiles(const QJsonObject& profiles, const QStringList& asked = {});
+    QSet<QString> ingestAndRefresh(const QJsonObject& profiles, const ProfileIngestOptions& options);
     void handleIncomingMessages(const QJsonArray& messages, bool isGroup, bool isOld, bool replayed = false);
     void ingestMessage(IncomingBatch& batch, const QJsonObject& msg);
     QString refuseIncoming(IncomingBatch& batch, const QString& threadId, Models::MessageItem* item, QString* preview);
@@ -1160,6 +1164,7 @@ private:
     QTimer* m_reconnectProbeTimer{nullptr};
     qint64 m_lastPreconnectMs{0};
     void resetHistoryLoading();
+    void setHistoryLoading(const QString& convId, bool loading);
     quint64 m_accountLoadGen{0};
     quint64 m_logoutGen{0};
     quint64 m_chatSearchGen{0};

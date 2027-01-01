@@ -111,10 +111,7 @@ void ConversationInfoView::setClient(Network::ZaloClient* client) {
     m_client = client;
 
     using Network::ZaloClient;
-    connect(client, &ZaloClient::conversationFlagsChanged, this, [this]() {
-        refreshTtl();
-        refreshHide();
-    });
+    connect(client, &ZaloClient::conversationFlagsChanged, this, &ConversationInfoView::refreshTtl);
     connect(client, &ZaloClient::currentConversationChanged, this, &ConversationInfoView::onCurrentConversationChanged);
     connect(client, &ZaloClient::currentConversationDetailsChanged, this, [this]() {
         refreshMembers();
@@ -149,7 +146,6 @@ void ConversationInfoView::setClient(Network::ZaloClient* client) {
     refreshShared();
     requestServerShared();
     refreshTtl();
-    refreshHide();
     refreshGroupDesc();
     consumeSectionRequest();
 }
@@ -281,7 +277,7 @@ void ConversationInfoView::upgradeShownAvatar(const QString& threadId) {
 void ConversationInfoView::onCurrentConversationChanged() {
     if (!m_client) return;
     refreshTtl();
-    refreshHide();
+    updateFlags();
     const QString cid = m_client->currentConversationId();
     const bool switched = cid != m_trackedConvId;
     m_trackedConvId = cid;
@@ -341,13 +337,6 @@ void ConversationInfoView::refreshTtl() {
     emit ttlChanged();
 }
 
-void ConversationInfoView::refreshHide() {
-    if (!m_client) return;
-    m_hidden = m_client->isConversationHidden(m_client->currentConversationId());
-    m_canHide = m_client->canHideConversation(m_client->currentConversationId());
-    updateFlags();
-}
-
 void ConversationInfoView::refreshGroupDesc() {
     if (!m_client) return;
     const QString desc = m_client->groupDescription(m_client->currentConversationId());
@@ -376,25 +365,12 @@ ConversationInfoView::Flags ConversationInfoView::computeFlags() const {
     const bool isGroup = m_client->currentConversationIsGroup();
     const bool isCloud = m_client->currentConversationIsCloud();
     const bool isOfficial = m_client->currentConversationIsOfficial();
-    const bool isOwner = m_myRole == QLatin1String("owner");
 
     Flags f;
     f.hasConversation = !cid.isEmpty();
-    f.hiddenNow = m_hidden;
-    f.showHide = f.hasConversation && !isCloud && (m_hidden || m_canHide);
-    f.showManage = isGroup && (isOwner || m_myRole == QLatin1String("admin"));
-    f.showAdd = m_client->currentConversationCanCreateGroup() && admin->canAddMembers(cid);
-    f.showDisband = isGroup && isOwner;
-    f.showLeave = isGroup;
-    f.showDeleteHistory = f.hasConversation && !isCloud;
-    f.showBlockReport = f.hasConversation && !isGroup && !isCloud && !isOfficial;
     f.canRename = f.hasConversation && !isCloud && !isOfficial && (!isGroup || admin->canEditInfo(cid))
                   && !m_client->currentConversationIsDeleted();
     f.isCommunity = isGroup && admin->isCommunityFor(cid);
-    f.actionCount = 2 + int(f.showHide) + int(f.showManage) + int(f.showAdd) + int(f.showDeleteHistory)
-                    + (f.showBlockReport ? 2 : 0) + int(f.showDisband) + int(f.showLeave);
-    const int rows = std::max(1, (f.actionCount + 2) / 3);
-    f.actionColumns = std::max(1, (f.actionCount + rows - 1) / rows);
     return f;
 }
 

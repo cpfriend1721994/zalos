@@ -11,7 +11,7 @@ ZModal {
            : I18n.t("Bình chọn", "Poll")
     headerIcon: root.votersPage ? "" : "poll"
     leadingVisible: root.votersPage
-    titleBadge: root.votersPage ? "" : root.statusBadge
+    titleBadge: root.votersPage ? "" : texts.badge
     contentMargins: 18
     closeLayoutSize: Theme.dp28
     headerDivider: true
@@ -45,6 +45,10 @@ ZModal {
         id: draft
         poll: root.poll
     }
+    PollTexts {
+        id: texts
+        poll: root.poll
+    }
     Connections {
         target: root.poll
         function onChanged(): void { root.rebuildVoters(); }
@@ -71,12 +75,6 @@ ZModal {
     function requestClose(): void {
         if (root.hasChange && root.poll.canVote) Confirm.leavePoll(draft);
         else ZaloClient.polls.closeDialog();
-    }
-    readonly property string statusBadge: root.poll.lockReason === "closed" ? I18n.t("Đã đóng", "Closed")
-        : (root.poll.lockReason === "expired" ? I18n.t("Đã hết hạn", "Ended") : "")
-    function reasonText(): string {
-        if (root.poll.lockReason === "after_vote") return I18n.t("Không thể thay đổi bình chọn", "You can't change your vote");
-        return "";
     }
 
     Component.onCompleted: {
@@ -133,15 +131,14 @@ ZModal {
 
                 ZHint {
                     Layout.fillWidth: true
-                    text: I18n.t(root.poll.settingsFullVi, root.poll.settingsFullEn)
+                    text: texts.fullSettings
                     elide: Text.ElideRight
                     wrapMode: Text.Wrap
                 }
 
                 ZLinkText {
-                    visible: root.poll.voterCount > 0
-                    text: I18n.t(root.poll.voterCount + " người bình chọn", root.poll.voterCount + " voters")
-                          + (root.canViewVoters ? "  ›" : "")
+                    visible: texts.voters !== ""
+                    text: texts.voters
                     interactive: root.canViewVoters
                     color: root.canViewVoters ? Theme.zaloBlue : ThemeManager.secondaryTextColor
                     onClicked: root.showVotersPage(true)
@@ -149,12 +146,7 @@ ZModal {
 
                 Rectangle {
                     id: reasonBox
-                    readonly property string message: root.reasonText().length > 0 ? root.reasonText()
-                        : (root.poll.isHideVotePreview && !root.poll.joined && root.statusBadge === ""
-                           ? I18n.t("Bạn chỉ thấy kết quả sau khi bình chọn và không thể thay đổi lựa chọn.",
-                                    "You'll see the results after voting, and you can't change your vote.")
-                           : "")
-                    visible: message.length > 0
+                    visible: texts.reason !== ""
                     Layout.fillWidth: true
                     implicitHeight: reasonLbl.implicitHeight + 16
                     radius: 8
@@ -165,7 +157,7 @@ ZModal {
                         anchors.right: reasonBox.right
                         anchors.verticalCenter: reasonBox.verticalCenter
                         anchors.margins: 10
-                        text: reasonBox.message
+                        text: texts.reason
                         wrapMode: Text.Wrap
                         font.pixelSize: Theme.fontSmall
                     }
@@ -310,21 +302,14 @@ ZModal {
                                     textSize: Theme.fontSmall
                                 }
                             }
-                            Rectangle {
-                                id: voterBar
+                            ZProgressBar {
                                 anchors.left: headerBox.left
                                 anchors.right: headerBox.right
                                 anchors.bottom: headerBox.bottom
                                 anchors.bottomMargin: Theme.dp6
                                 height: Theme.dp4
-                                radius: Theme.dp2
-                                color: ThemeManager.inputFillColor
-                                Rectangle {
-                                    width: voterBar.width * voterEntry.weight
-                                    height: voterBar.height
-                                    radius: Theme.dp2
-                                    color: Theme.zaloBlue
-                                }
+                                trackColor: ThemeManager.inputFillColor
+                                value: voterEntry.weight
                             }
                         }
                     }

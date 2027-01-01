@@ -6,6 +6,8 @@ import Zalos
 ColumnLayout {
     spacing: Theme.dp12
 
+    UpdateNotice { id: notice }
+
     component MetaRow: RowLayout {
         id: metaRow
         property string label: ""
@@ -94,12 +96,7 @@ ColumnLayout {
     }
 
     ColumnLayout {
-        visible: ZaloClient.updates.canInAppUpdate
-                 || ZaloClient.updates.updateInstalledRestartRequired
-                 || ZaloClient.updates.updatingApp
-                 || ZaloClient.updates.updateStatus !== ""
-                 || ZaloClient.updates.updateManagedByStore
-                 || (ZaloClient.updates.updateAvailable && (ZaloClient.updates.updateUrl !== "" || ZaloClient.updates.packageKind === "nix"))
+        visible: notice.hasDetails
         Layout.fillWidth: true
         spacing: Theme.dp10
 
@@ -112,11 +109,7 @@ ColumnLayout {
                 enabled: !ZaloClient.updates.updatingApp
                 variant: "tonal"
                 iconName: "download"
-                text: ZaloClient.updates.packageKind === "deb"
-                      ? I18n.t("Tải & cài đặt (.deb)", "Download & install (.deb)")
-                      : (ZaloClient.updates.packageKind === "rpm"
-                         ? I18n.t("Tải & cài đặt (.rpm)", "Download & install (.rpm)")
-                         : I18n.t("Tải & cập nhật", "Download & update"))
+                text: notice.installText
                 onClicked: ZaloClient.updates.installAvailableUpdate()
             }
 
@@ -139,22 +132,12 @@ ColumnLayout {
             }
         }
 
-        Rectangle {
-            id: updateProgressTrack
+        ZProgressBar {
             visible: ZaloClient.updates.updatingApp
             Layout.fillWidth: true
             Layout.preferredHeight: 6
-            radius: height / 2
-            color: ThemeManager.hoverColor
-
-            Rectangle {
-                anchors.left: updateProgressTrack.left
-                anchors.top: updateProgressTrack.top
-                anchors.bottom: updateProgressTrack.bottom
-                width: updateProgressTrack.width * Math.max(0.0, Math.min(1.0, ZaloClient.updates.updateProgress))
-                radius: height / 2
-                color: Theme.zaloBlue
-            }
+            trackColor: ThemeManager.hoverColor
+            value: ZaloClient.updates.updateProgress
         }
 
         ZText {

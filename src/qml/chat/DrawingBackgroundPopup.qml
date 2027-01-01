@@ -9,9 +9,7 @@ ZPopup {
     signal closedRequested()
     property string sourceUrl: ""
     property int mode: bgPopup.sourceUrl !== "" ? 1 : 0
-    property string pickedColor: "#FFFFFF"
-    property string pickedNameVi: "Trắng"
-    property string pickedNameEn: "White"
+    readonly property string pickedColor: swatches.currentKey
     readonly property bool hasPicture: bgPopup.sourceUrl !== ""
     readonly property bool pictureReady: cropImage.status === Image.Ready && cropImage.paintedWidth > 0
     readonly property real paintX: cropImage.x + (cropImage.width - cropImage.paintedWidth) / 2
@@ -58,14 +56,9 @@ ZPopup {
         radius: Theme.radiusMedium
     }
 
-    ListModel {
-        id: swatchModel
-        ListElement { swatch: "#FFFFFF"; nameVi: "Trắng"; nameEn: "White" }
-        ListElement { swatch: "#F2F2F2"; nameVi: "Xám nhạt"; nameEn: "Light grey" }
-        ListElement { swatch: "#FFF4C2"; nameVi: "Vàng kem"; nameEn: "Cream" }
-        ListElement { swatch: "#D9EEFF"; nameVi: "Xanh nhạt"; nameEn: "Light blue" }
-        ListElement { swatch: "#E4F5E1"; nameVi: "Xanh lá nhạt"; nameEn: "Light green" }
-        ListElement { swatch: "#2B2B2B"; nameVi: "Đen xám"; nameEn: "Dark grey" }
+    PageList {
+        id: swatches
+        name: "drawingColors"
     }
 
     ZFilePicker {
@@ -137,26 +130,21 @@ ZPopup {
                 spacing: Theme.dp10
 
                 Repeater {
-                    model: swatchModel
+                    model: swatches
                     delegate: ZTile {
                         id: swatchTile
-                        required property string swatch
-                        required property string nameVi
-                        required property string nameEn
+                        required property string key
+                        required property string label
                         Layout.preferredWidth: Theme.dp38
                         Layout.preferredHeight: Theme.dp38
                         radius: width / 2
-                        selected: bgPopup.pickedColor === swatchTile.swatch
-                        color: swatchTile.swatch
+                        selected: bgPopup.pickedColor === swatchTile.key
+                        color: swatchTile.key
                         borderWidth: 1
                         selectedBorderWidth: 3
                         selectedBorderColor: Theme.zaloBlue
-                        Accessible.name: I18n.t(swatchTile.nameVi, swatchTile.nameEn)
-                        onClicked: {
-                            bgPopup.pickedColor = swatchTile.swatch;
-                            bgPopup.pickedNameVi = swatchTile.nameVi;
-                            bgPopup.pickedNameEn = swatchTile.nameEn;
-                        }
+                        Accessible.name: swatchTile.label
+                        onClicked: swatches.openKey(swatchTile.key)
                     }
                 }
 
@@ -165,7 +153,7 @@ ZPopup {
 
             ZCaption {
                 Layout.fillWidth: true
-                text: I18n.t("Màu đang chọn: ", "Selected: ") + I18n.t(bgPopup.pickedNameVi, bgPopup.pickedNameEn)
+                text: I18n.t("Màu đang chọn: ", "Selected: ") + swatches.currentTitle
             }
 
             Rectangle {
