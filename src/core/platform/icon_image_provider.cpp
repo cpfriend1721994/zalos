@@ -36,8 +36,36 @@ QMutex& cacheMutex() {
     return mutex;
 }
 
-QCache<QString, QImage>& emoticonCache() {
-    static QCache<QString, QImage> cache(1024);
+struct GlyphKey {
+    QString name;
+    QRgb color{0};
+    int width{0};
+    int height{0};
+    bool filled{true};
+
+    bool operator==(const GlyphKey&) const = default;
+};
+
+size_t qHash(const GlyphKey& key, size_t seed = 0) {
+    return qHashMulti(seed, key.name, key.color, key.width, key.height, key.filled);
+}
+
+struct DotKey {
+    QRgb ring{0};
+    QRgb fill{0};
+    int permille{1000};
+    int width{0};
+    int height{0};
+
+    bool operator==(const DotKey&) const = default;
+};
+
+size_t qHash(const DotKey& key, size_t seed = 0) {
+    return qHashMulti(seed, key.ring, key.fill, key.permille, key.width, key.height);
+}
+
+QCache<GlyphKey, QImage>& emoticonCache() {
+    static QCache<GlyphKey, QImage> cache(1024);
     return cache;
 }
 
@@ -51,13 +79,13 @@ const QSet<QString>& emoticonNames() {
     return names;
 }
 
-QCache<QString, QImage>& dotCache() {
-    static QCache<QString, QImage> cache(64);
+QCache<DotKey, QImage>& dotCache() {
+    static QCache<DotKey, QImage> cache(64);
     return cache;
 }
 
-QCache<QString, QImage>& svgIconCache() {
-    static QCache<QString, QImage> cache(1024);
+QCache<GlyphKey, QImage>& svgIconCache() {
+    static QCache<GlyphKey, QImage> cache(1024);
     return cache;
 }
 
@@ -79,15 +107,13 @@ void paintSvg(QImage& image, QSvgRenderer& renderer) {
     });
 }
 
-template <typename Draw>
-QImage cachedRender(QCache<QString, QImage>& cache, const QString& name, const QSize& target, int maxKiB, Draw&& draw) {
-    const QString key = name + QLatin1Char('@') + QString::number(target.width()) + QLatin1Char('x')
-                        + QString::number(target.height());
+template <typename Key, typename Draw>
+QImage cachedRender(QCache<Key, QImage>& cache, const Key& key, int maxKiB, Draw&& draw) {
     {
         QMutexLocker lock(&cacheMutex());
         if (const QImage* cached = cache.object(key)) return *cached;
     }
-    QImage image = blankImage(target);
+    QImage image = blankImage(QSize(key.width, key.height));
     if (!draw(image)) return image;
     const int costKiB = qMax(1, int((image.sizeInBytes() + 1023) / 1024));
     if (costKiB <= maxKiB) {
@@ -138,7 +164,8 @@ QImage IconImageProvider::render(const QString& id, const QSize& requestedSize) 
         const QString name = id.left(nameEnd);
         const int logicalPx = qBound(8, id.mid(nameEnd + 1).toInt(), 128);
         const int phys = qMax(8, int(std::lround(logicalPx * activeDevicePixelRatio())));
-        return cachedRender(emoticonCache(), name, sizeOr(requestedSize, phys), 128, [&](QImage& image) {
+        const QSize target = sizeOr(requestedSize, phys);
+        return cachedRender(emoticonCache(), GlyphKey{.name = name, .width = target.width(), .height = target.height()}, 128, [&](QImage& image) {
             QSvgRenderer renderer(QStringLiteral(":/Zalos/assets/emoticons/%1.svg").arg(name));
             if (renderer.isValid()) paintSvg(image, renderer);
             return true;
@@ -149,26 +176,10 @@ QImage IconImageProvider::render(const QString& id, const QSize& requestedSize) 
         const QStringList parts = id.split(QLatin1Char('/'));
         const QColor ring = parts.size() > 1 ? QColor(QUrl::fromPercentEncoding(parts[1].toUtf8())) : QColor(Qt::transparent);
         const QColor fill = parts.size() > 2 ? QColor(QUrl::fromPercentEncoding(parts[2].toUtf8())) : QColor(Qt::green);
-        const int ratioPermille = parts.size() > 3 ? qBound(300, parts[3].toInt(), 1000) : 1000;
-        const qreal ratio = ratioPermille / 1000.0;
-        const qreal dpr = activeDevicePixelRatio();
-        const int defPx = qMax(6, int(std::lround(14 * dpr)));
-        return cachedRender(dotCache(), id, sizeOr(requestedSize, defPx), 64, [&](QImage& image) {
-            paintOnImage(image, [&](QPainter& painter) {
-                painter.setRenderHint(QPainter::Antialiasing, true);
-                painter.setPen(Qt::NoPen);
-                const QPointF center(image.width() / 2.0, image.height() / 2.0);
-                const qreal outerR = (qMin(image.width(), image.height()) - 1.0) / 2.0;
-                if (ring.isValid() && ring.alpha() > 0 && ratio < 0.999) {
-                    painter.setBrush(ring);
-                    painter.drawEllipse(center, outerR, outerR);
-                }
-                painter.setBrush(fill.isValid() ? fill : QColor(Qt::green));
-                const qreal innerR = outerR * ratio;
-                painter.drawEllipse(center, innerR, innerR);
-            });
-            return true;
-        });
+        const int permille = parts.size() > 3 ? parts[3].toInt() : 1000;
+        const int fallback = qMax(6, int(std::lround(14 * activeDevicePixelRatio())));
+        return renderDot(ring.isValid() ? ring : QColor(Qt::transparent), fill.isValid() ? fill : QColor(Qt::green), permille,
+                         sizeOr(requestedSize, fallback));
     }
 
     if (id == QLatin1String("hue")) {
@@ -190,13 +201,38 @@ QImage IconImageProvider::render(const QString& id, const QSize& requestedSize) 
     const int second = first < 0 ? -1 : id.indexOf('/', first + 1);
     const QSize target = sizeOr(requestedSize, 24);
     if (first < 0 || second < 0) return blankImage(target);
-    return cachedRender(svgIconCache(), id, target, 128, [&](QImage& image) {
-        const QString path = iconPath(QStringView(id).sliced(second + 1));
+    const QColor color(QUrl::fromPercentEncoding(id.mid(first + 1, second - first - 1).toUtf8()));
+    return renderIcon(id.sliced(second + 1), color, QStringView(id).left(first) != QLatin1String("s"), target);
+}
+
+QImage IconImageProvider::renderIcon(const QString& name, const QColor& color, bool filled, const QSize& size) {
+    const GlyphKey key{.name = name, .color = color.rgba(), .width = size.width(), .height = size.height(), .filled = filled};
+    return cachedRender(svgIconCache(), key, 128, [&](QImage& image) {
+        const QString path = iconPath(name);
         if (path.isEmpty()) return false;
-        const bool filled = id.left(first) != QLatin1String("s");
-        const QColor color(QUrl::fromPercentEncoding(id.mid(first + 1, second - first - 1).toUtf8()));
-        QSvgRenderer renderer(svgFor(filled, color.isValid() ? color : QColor(Qt::black), path));
+        QSvgRenderer renderer(svgFor(filled, QColor::fromRgba(key.color), path));
         paintSvg(image, renderer);
+        return true;
+    });
+}
+
+QImage IconImageProvider::renderDot(const QColor& ring, const QColor& fill, int innerPermille, const QSize& size) {
+    const DotKey key{.ring = ring.rgba(), .fill = fill.rgba(), .permille = qBound(300, innerPermille, 1000),
+                     .width = size.width(), .height = size.height()};
+    return cachedRender(dotCache(), key, 64, [&key](QImage& image) {
+        paintOnImage(image, [&](QPainter& painter) {
+            painter.setRenderHint(QPainter::Antialiasing, true);
+            painter.setPen(Qt::NoPen);
+            const QPointF center(image.width() / 2.0, image.height() / 2.0);
+            const qreal outer = (qMin(image.width(), image.height()) - 1.0) / 2.0;
+            if (qAlpha(key.ring) > 0 && key.permille < 999) {
+                painter.setBrush(QColor::fromRgba(key.ring));
+                painter.drawEllipse(center, outer, outer);
+            }
+            painter.setBrush(QColor::fromRgba(key.fill));
+            const qreal inner = outer * key.permille / 1000.0;
+            painter.drawEllipse(center, inner, inner);
+        });
         return true;
     });
 }

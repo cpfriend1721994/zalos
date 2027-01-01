@@ -423,6 +423,40 @@ private slots:
         QCOMPARE(*row->rebuilds, 1);
     }
 
+    void testBoxAndIconCacheKeysTellLooksApart() {
+        const ScenePaint::BoxStyle style{.fill = QColor(QStringLiteral("#0068ff")), .radius = 8.0};
+        const auto box = [](const QSizeF& size, const ScenePaint::BoxStyle& look, qreal dpr) {
+            return ScenePaint::boxImage(size, look, dpr).cacheKey();
+        };
+        const QSizeF size(40.0, 20.0);
+        const qint64 first = box(size, style, 1.25);
+        QCOMPARE(box(size, style, 1.25), first);
+        ScenePaint::BoxStyle other = style;
+        other.fill = QColor(QStringLiteral("#0068fe"));
+        QVERIFY(box(size, other, 1.25) != first);
+        other = style;
+        other.radius = 6.0;
+        QVERIFY(box(size, other, 1.25) != first);
+        other = style;
+        other.squareTop = true;
+        QVERIFY(box(size, other, 1.25) != first);
+        other = style;
+        other.border = Qt::black;
+        other.borderWidth = 1.0;
+        QVERIFY(box(size, other, 1.25) != first);
+        QVERIFY(box(size, style, 1.5) != first);
+        QVERIFY(box(QSizeF(20.0, 40.0), style, 1.25) != first);
+
+        const QColor ink(QStringLiteral("#80123456"));
+        const QImage icon = ScenePaint::iconImage(QStringLiteral("close"), ink, true, 20);
+        QCOMPARE(ScenePaint::iconImage(QStringLiteral("close"), ink, true, 20).cacheKey(), icon.cacheKey());
+        QCOMPARE(IconImageProvider::render(QStringLiteral("f/%2380123456/close"), QSize(20, 20)).cacheKey(), icon.cacheKey());
+        QVERIFY(ScenePaint::iconImage(QStringLiteral("close"), ink, false, 20).cacheKey() != icon.cacheKey());
+        QVERIFY(ScenePaint::iconImage(QStringLiteral("close"), Qt::red, true, 20).cacheKey() != icon.cacheKey());
+        QVERIFY(ScenePaint::iconImage(QStringLiteral("check"), ink, true, 20).cacheKey() != icon.cacheKey());
+        QVERIFY(ScenePaint::iconImage(QStringLiteral("close"), ink, true, 21).cacheKey() != icon.cacheKey());
+    }
+
     void testDotCacheRespectsKiBBudget() {
         IconImageProvider::clearCaches();
         const QImage small1 = IconImageProvider::render(QStringLiteral("dot/transparent/%23112233/1000"), QSize(16, 16));

@@ -20,7 +20,6 @@
 #include <QSGTextNode>
 #include <QSGTexture>
 #include <QTextOption>
-#include <QUrl>
 #include <QtMath>
 
 #include <algorithm>
@@ -113,13 +112,33 @@ QMutex& boxMutex() {
     return mutex;
 }
 
-QCache<QString, QImage>& boxCache() {
-    static QCache<QString, QImage> cache(kMaxBoxCacheKiB);
-    return cache;
+struct BoxKey {
+    int pixelWidth{0};
+    int pixelHeight{0};
+    qint64 width{0};
+    qint64 height{0};
+    qint64 dpr{0};
+    qint64 radius{0};
+    qint64 borderWidth{0};
+    QRgb fill{0};
+    QRgb border{0};
+    bool squareTop{false};
+
+    bool operator==(const BoxKey&) const = default;
+};
+
+size_t qHash(const BoxKey& key, size_t seed = 0) {
+    return qHashMulti(seed, key.pixelWidth, key.pixelHeight, key.width, key.height, key.dpr, key.radius, key.borderWidth,
+                      key.fill, key.border, key.squareTop);
 }
 
-QString encoded(const QColor& color) {
-    return QString::fromLatin1(QUrl::toPercentEncoding(color.name(color.alpha() == 255 ? QColor::HexRgb : QColor::HexArgb)));
+qint64 milli(qreal value) {
+    return qRound64(value * 1000.0);
+}
+
+QCache<BoxKey, QImage>& boxCache() {
+    static QCache<BoxKey, QImage> cache(kMaxBoxCacheKiB);
+    return cache;
 }
 
 qreal anchorHalf(qreal length) {
@@ -136,7 +155,7 @@ bool softwareRenderer(QQuickWindow* window) {
 }
 
 QImage solidPixelImage(const QColor& color) {
-    const QString key = QStringLiteral("px:%1").arg(color.rgba(), 0, 16);
+    const BoxKey key{.fill = color.rgba()};
     {
         QMutexLocker lock(&boxMutex());
         if (const QImage* cached = boxCache().object(key)) return *cached;
@@ -273,13 +292,11 @@ QColor blend(const QColor& from, const QColor& to, qreal progress) {
 
 QImage iconImage(const QString& name, const QColor& color, bool filled, int sizePx) {
     if (name == QLatin1String("dot")) return dotImage(QColor(Qt::transparent), color, 1000, sizePx);
-    return IconImageProvider::render((filled ? QLatin1String("f/") : QLatin1String("s/")) + encoded(color) + QLatin1Char('/') + name,
-                                     QSize(sizePx, sizePx));
+    return IconImageProvider::renderIcon(name, color, filled, QSize(sizePx, sizePx));
 }
 
 QImage dotImage(const QColor& ring, const QColor& fill, int innerPermille, int sizePx) {
-    return IconImageProvider::render(QStringLiteral("dot/%1/%2/%3").arg(encoded(ring), encoded(fill)).arg(innerPermille),
-                                     QSize(sizePx, sizePx));
+    return IconImageProvider::renderDot(ring, fill, innerPermille, QSize(sizePx, sizePx));
 }
 
 static QPainterPath boxPath(const QRectF& rect, qreal radius, bool squareTop) {
@@ -299,10 +316,10 @@ static QPainterPath boxPath(const QRectF& rect, qreal radius, bool squareTop) {
 
 QImage boxImage(const QSizeF& size, const BoxStyle& style, qreal dpr) {
     const QSize pixels(qMax(1, qCeil(size.width() * dpr)), qMax(1, qCeil(size.height() * dpr)));
-    const QString key = QStringLiteral("%1x%2:%3:%4:%5:%6:%7:%8:%9")
-                            .arg(size.width()).arg(size.height()).arg(dpr).arg(style.radius)
-                            .arg(style.fill.rgba(), 0, 16).arg(style.border.rgba(), 0, 16).arg(style.borderWidth)
-                            .arg(pixels.width()).arg(style.squareTop ? 1 : 0);
+    const BoxKey key{.pixelWidth = pixels.width(), .pixelHeight = pixels.height(), .width = milli(size.width()),
+                     .height = milli(size.height()), .dpr = milli(dpr), .radius = milli(style.radius),
+                     .borderWidth = milli(style.borderWidth), .fill = style.fill.rgba(), .border = style.border.rgba(),
+                     .squareTop = style.squareTop};
     {
         QMutexLocker lock(&boxMutex());
         if (const QImage* cached = boxCache().object(key)) return *cached;
