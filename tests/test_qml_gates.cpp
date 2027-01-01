@@ -581,7 +581,7 @@ void TestQmlGates::cppInvariants() {
     const QRegularExpression leakedCookieRe(QStringLiteral(R"re(\b(zpw_sek|zpsid)=[A-Za-z0-9._+/=-]{8,})re"));
     const QRegularExpression absHomeRe(QStringLiteral("/home/nnmt"));
     const QRegularExpression glibcxx20Re(QStringLiteral(R"re(#\s*include\s*<format>|\bstd::chrono::tzdb\b)re"));
-    const QRegularExpression handmadeFontRe(QStringLiteral(R"re(\bset(?:PixelSize|PointSizeF?|Bold|StyleName)\(|\buiFont\(\s*\d|\bscaledTextPx\(\s*\{|\btextPx\(\s*\{|\bQFont::Medium\b)re"));
+    const QRegularExpression handmadeFontRe(QStringLiteral(R"re(\bset(?:PixelSize|PointSizeF?|Bold|StyleName)\(|\buiFont\(\s*\d|\bscaledTextPx\(\s*\{|\btextPx\(\s*\{)re"));
     const QSet<QString> fontOwners{
         QStringLiteral("src/core/paint/scene_paint.cpp"), QStringLiteral("src/core/platform/theme_fonts.cpp"),
         QStringLiteral("src/core/platform/qr_image_provider.cpp"), QStringLiteral("src/core/platform/system_tray_icon.cpp"),

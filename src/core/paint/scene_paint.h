@@ -69,6 +69,8 @@ QFont textFont(Platform::TextRole role, QFont::Weight weight = QFont::Normal);
 void setFontProbeForTesting(std::function<void(const QFont&)> probe);
 qreal lineHeight(const QFont& font);
 qreal pixelRatio(const QQuickItem* item);
+QPointF snapPosition(const QPointF& position, qreal dpr);
+QPointF snapPosition(QQuickWindow* window, const QPointF& position);
 bool nativeText();
 QPointF centered(const QRectF& area, const QSizeF& size);
 QColor blend(const QColor& from, const QColor& to, qreal progress);

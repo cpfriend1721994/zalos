@@ -206,7 +206,7 @@ void PersonRowItem::paintFront(QSGNode* parent, qreal) const {
                             m_titleColor.isValid() ? m_titleColor : theme->textColor());
     }
     if (!m_note.isEmpty()) {
-        ScenePaint::addText(parent, window(), ScenePaint::TextLine(m_note, noteFont()), m_parts.note.topLeft(), theme->secondaryTextColor());
+        ScenePaint::addText(parent, window(), ScenePaint::TextLine(m_note, noteFont()), m_parts.note.topLeft(), theme->mutedTextColor());
     }
     if (!m_detail.isEmpty()) {
         const QColor ink = m_detailColor.isValid() ? m_detailColor : theme->secondaryTextColor();

@@ -196,7 +196,7 @@ MessageRowItem::Look MessageRowItem::look() const {
     }
     if (theme) {
         next.footer.statusColor = failed ? theme->dangerTextColor()
-                                  : m_data.status == QLatin1String("seen") ? theme->uiLinkColor() : theme->secondaryTextColor();
+                                  : m_data.status == QLatin1String("seen") ? theme->uiLinkColor() : theme->mutedTextColor();
     }
     next.footerHosted = (lastInGroup() || m_data.showStatus) && (next.footer.seenCount > 0 || next.resendShown || next.cancelShown);
     return next;
@@ -517,6 +517,7 @@ void MessageRowItem::prepareText() {
     const int bodyPx = !m_data.isRecalled && m_data.jumboEmojiSize > 0 ? m_data.jumboEmojiSize : ScenePaint::textPx(TextRole::Body);
     QFont font = ScenePaint::uiFont(bodyPx);
     font.setItalic(m_data.isRecalled);
+    m_body.setLineSpacingRatio(!m_data.isRecalled && m_data.jumboEmojiSize > 0 ? 1.0 : 1.08);
     if (!drawsText()) {
         m_body.clear();
     } else if (!m_data.isRecalled && m_data.hasRichMarkup) {
@@ -570,7 +571,7 @@ MessageRowItem::Parts MessageRowItem::arrange() {
     const qreal bubbleCap = maxBubble();
     if (!m_look.senderLabel.isEmpty()) {
         const qreal widest = qMin(bubbleCap, qMax<qreal>(ScenePaint::dp(120), width() * 0.7));
-        const ScenePaint::TextLine line(m_look.senderLabel, smallFont(), widest);
+        const ScenePaint::TextLine line(m_look.senderLabel, smallFont(QFont::DemiBold), widest);
         parts.sender = QRectF(columnLeft, y, line.width(), line.height());
         senderHeight = line.height() + kPartSpacing;
         y += senderHeight;
@@ -850,8 +851,9 @@ void MessageRowItem::paintDate(QSGNode* parent, qreal dpr) const {
 void MessageRowItem::paintContent(QSGNode* parent, qreal dpr) const {
     const auto* theme = ThemeManager::s_instance;
     if (!m_look.senderLabel.isEmpty()) {
-        ScenePaint::addText(parent, window(), ScenePaint::TextLine(m_look.senderLabel, smallFont(), m_parts.sender.width()),
-                            m_parts.sender.topLeft(), m_zone == Zone::Sender ? theme->uiLinkColor() : theme->secondaryTextColor());
+        const QString key = senderId().isEmpty() ? m_look.senderLabel : senderId();
+        ScenePaint::addText(parent, window(), ScenePaint::TextLine(m_look.senderLabel, smallFont(QFont::DemiBold), m_parts.sender.width()),
+                            m_parts.sender.topLeft(), m_zone == Zone::Sender ? theme->uiLinkColor() : theme->senderNameColor(key));
     }
     const bool jumbo = m_data.jumboEmojiSize > 0;
     const bool clear = jumbo || bareBody();
@@ -888,7 +890,7 @@ void MessageRowItem::paintContent(QSGNode* parent, qreal dpr) const {
         m_quote.paint(parent, window(), m_parts.quoteText.topLeft(), theme->secondaryTextColor(), theme->uiLinkColor());
     }
     if (!m_bodyHidden && drawsText()) {
-        m_body.paint(parent, window(), m_parts.text.topLeft(), m_data.isRecalled ? theme->secondaryTextColor() : theme->textColor(),
+        m_body.paint(parent, window(), m_parts.text.topLeft(), m_data.isRecalled ? theme->mutedTextColor() : theme->textColor(),
                      theme->uiLinkColor());
     }
     if (!m_look.footerHosted && !m_parts.footer.isEmpty())

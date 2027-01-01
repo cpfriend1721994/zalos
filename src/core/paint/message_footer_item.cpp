@@ -59,7 +59,7 @@ void MessageFooterItem::paint(QSGNode* parent, QQuickWindow* window, const Conte
         const ScenePaint::TextLine line(text, footerFont());
         ScenePaint::addText(parent, window, line, QPointF(box.x() + left, box.y() + qRound((box.height() - line.height()) / 2.0)), color);
     };
-    if (!content.timeText.isEmpty()) draw(content.timeText, 0.0, theme->secondaryTextColor());
+    if (!content.timeText.isEmpty()) draw(content.timeText, 0.0, theme->mutedTextColor());
     if (content.statusDrawn && !content.statusText.isEmpty()) draw(content.statusText, metrics.statusX, content.statusColor);
 }
 

@@ -187,7 +187,7 @@ void MenuRowItem::paintFront(QSGNode* parent, qreal dpr) const {
                             parts.label.topLeft(), m_danger ? theme->dangerTextColor() : plain);
     }
     if (!parts.shortcut.isEmpty()) {
-        ScenePaint::addText(parent, window(), ScenePaint::TextLine(m_shortcut, shortcutFont()), parts.shortcut.topLeft(), muted);
+        ScenePaint::addText(parent, window(), ScenePaint::TextLine(m_shortcut, shortcutFont()), parts.shortcut.topLeft(), theme->mutedTextColor());
     }
     if (m_checked && !parts.check.isEmpty()) {
         ScenePaint::addIcon(parent, window(), QStringLiteral("check"), theme->uiLinkColor(), parts.check, dpr);

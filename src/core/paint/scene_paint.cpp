@@ -296,6 +296,16 @@ qreal pixelRatio(const QQuickItem* item) {
     return ratio > 0.0 ? ratio : 1.0;
 }
 
+QPointF snapPosition(const QPointF& position, qreal dpr) {
+    const qreal ratio = dpr > 0.0 ? dpr : 1.0;
+    return {qRound(position.x() * ratio) / ratio, qRound(position.y() * ratio) / ratio};
+}
+
+QPointF snapPosition(QQuickWindow* window, const QPointF& position) {
+    const qreal ratio = window ? window->effectiveDevicePixelRatio() : (qApp ? qApp->devicePixelRatio() : 1.0);
+    return snapPosition(position, ratio);
+}
+
 QPointF centered(const QRectF& area, const QSizeF& size) {
     return {area.x() + anchorHalf(area.width()) - anchorHalf(size.width()),
             area.y() + anchorHalf(area.height()) - anchorHalf(size.height())};
@@ -483,7 +493,7 @@ QSGTextNode* createTextNode(QQuickWindow* window, const QColor& color) {
 
 void addText(QSGNode* parent, QQuickWindow* window, const TextLine& line, const QPointF& position, const QColor& color) {
     QSGTextNode* node = createTextNode(window, color);
-    node->addTextLayout(position, line.layout());
+    node->addTextLayout(snapPosition(window, position), line.layout());
     parent->appendChildNode(node);
 }
 

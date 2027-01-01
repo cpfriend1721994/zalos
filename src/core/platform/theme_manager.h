@@ -58,6 +58,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor cardBackgroundColor READ cardBackgroundColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor textColor READ textColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor secondaryTextColor READ secondaryTextColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor mutedTextColor READ mutedTextColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor borderColor READ borderColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor chatBubbleMine READ chatBubbleMine NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor chatBubbleTheir READ chatBubbleTheir NOTIFY themeColorsChanged FINAL)
@@ -252,6 +253,8 @@ public:
     QColor cardBackgroundColor() const;
     QColor textColor() const;
     QColor secondaryTextColor() const;
+    QColor mutedTextColor() const;
+    QColor senderNameColor(const QString& key) const;
     QColor borderColor() const;
     QColor chatBubbleMine() const;
     QColor chatBubbleTheir() const;
@@ -488,6 +491,7 @@ private:
     QColor m_dangerHoverColor;
     QColor m_popupBorderColor;
     QColor m_railDividerColor;
+    std::array<QColor, 8> m_senderNameColors{};
     QColor m_railActiveButtonColor;
     QColor m_railActiveHoverColor;
     QColor m_railButtonHoverColor;

@@ -3222,12 +3222,27 @@ Window {
         };
         const auto coloredTextReadable = [&tm]() {
             bool ok = true;
-            for (const QColor& bg : {tm.surfaceColor(), tm.cardBackgroundColor(), tm.selectedColor(), tm.chatBackgroundColor()}) {
-                for (const QColor& ink : {tm.uiLinkColor(), tm.dangerTextColor(), tm.successTextColor(), tm.secondaryTextColor()}) {
+            const bool highContrast = (tm.themeMode() == ThemeManager::ZaloLight && tm.lightVariant() == ThemeManager::LightHighContrast)
+                                      || (tm.themeMode() == ThemeManager::ZaloDark && tm.darkVariant() == ThemeManager::DarkHighContrast);
+            for (const QColor& bg : {tm.surfaceColor(), tm.cardBackgroundColor(), tm.selectedColor(), tm.chatBackgroundColor(), tm.chatBubbleMine()}) {
+                for (const QColor& ink : {tm.uiLinkColor(), tm.dangerTextColor(), tm.successTextColor(), tm.secondaryTextColor(), tm.mutedTextColor()}) {
                     const double ratio = ThemeManager::contrastRatio(ink, bg);
                     if (ratio < 4.5) qWarning("%s on %s %.2f", qPrintable(ink.name()), qPrintable(bg.name()), ratio);
                     ok &= ratio >= 4.5;
                 }
+            }
+            if (highContrast) {
+                for (const QColor& bg : {tm.surfaceColor(), tm.chatBackgroundColor()}) {
+                    ok &= ThemeManager::contrastRatio(tm.mutedTextColor(), bg) >= 8.0;
+                }
+            }
+            ok &= ThemeManager::contrastRatio(tm.secondaryTextColor(), tm.surfaceColor())
+                  > ThemeManager::contrastRatio(tm.mutedTextColor(), tm.surfaceColor());
+            const double senderFloor = highContrast ? 7.0 : 4.5;
+            for (int i = 0; i < 8; ++i) {
+                const QString key = QStringLiteral("sender-fixture-%1").arg(i);
+                const QColor c = tm.senderNameColor(key);
+                ok &= c == tm.senderNameColor(key) && ThemeManager::contrastRatio(c, tm.chatBackgroundColor()) >= senderFloor;
             }
             return ok;
         };
@@ -5829,7 +5844,7 @@ Window {
     id: window
     width: 400; height: 300; visible: false
     readonly property var tokens: [Theme.dp2, Theme.dp5, Theme.dp8, Theme.dp14, Theme.dp28, Theme.dp96, Theme.menuGap, Theme.fontCaption]
-    readonly property var computed: [Theme.dp(2), Theme.dp(5), Theme.dp(8), Theme.dp(14), Theme.dp(28), Theme.dp(96), Theme.dp(10), Math.max(9, Math.round(12 * Theme.uiScale))]
+    readonly property var computed: [Theme.dp(2), Theme.dp(5), Theme.dp(8), Theme.dp(14), Theme.dp(28), Theme.dp(96), Theme.dp(10), Math.max(11, Math.round(12 * Theme.uiScale))]
     readonly property bool showing: UiWindow.showing
     Component.onCompleted: UiWindow.window = window
 })", QUrl());

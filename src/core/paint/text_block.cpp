@@ -6,7 +6,9 @@
 #include <QQuickWindow>
 #include <QSGTextNode>
 #include <QTextBlock>
+#include <QTextBlockFormat>
 #include <QTextCharFormat>
+#include <QTextCursor>
 #include <QTextDocument>
 #include <QTextFormat>
 #include <QTextOption>
@@ -384,6 +386,22 @@ void TextBlock::clear() {
     m_rich = false;
 }
 
+void TextBlock::setLineSpacingRatio(qreal ratio) {
+    const qreal clamped = qMax<qreal>(1.0, ratio);
+    if (qFuzzyCompare(m_lineSpacingRatio + 1.0, clamped + 1.0)) return;
+    m_lineSpacingRatio = clamped;
+    m_width = -1.0;
+    if (m_document) {
+        QTextBlockFormat fmt;
+        fmt.setLineHeight(m_lineSpacingRatio > 1.0 ? m_lineSpacingRatio * 100.0 : 100.0, QTextBlockFormat::ProportionalHeight);
+        QTextCursor cursor(m_document.get());
+        cursor.select(QTextCursor::Document);
+        cursor.mergeBlockFormat(fmt);
+        m_document->setTextWidth(-1.0);
+        m_naturalWidth = qCeil(m_document->idealWidth());
+    }
+}
+
 void TextBlock::setPlain(const QString& text, const QFont& font, int maxLines) {
     if (!m_rich && !m_document && m_text == text && m_font == font && m_maxLines == maxLines && m_naturalWidth > 0.0) return;
     clear();
@@ -429,6 +447,13 @@ void TextBlock::setRich(const QString& html, const QFont& font, const QColor& li
     m_document->setDocumentMargin(0.0);
     m_document->setDefaultFont(font);
     m_document->setHtml(html);
+    if (m_lineSpacingRatio > 1.0) {
+        QTextBlockFormat fmt;
+        fmt.setLineHeight(m_lineSpacingRatio * 100.0, QTextBlockFormat::ProportionalHeight);
+        QTextCursor cursor(m_document.get());
+        cursor.select(QTextCursor::Document);
+        cursor.mergeBlockFormat(fmt);
+    }
     m_document->setDefaultTextOption(wrappingOption(m_document->toPlainText()));
     m_document->setTextWidth(-1.0);
     m_naturalWidth = qCeil(m_document->idealWidth());
@@ -465,9 +490,13 @@ void TextBlock::fitPlain(qreal width) {
     m_lineCount = 0;
     qreal top = 0.0;
     const QString text = m_layout.text();
+    const auto extraLead = [this](qreal lineHeight) {
+        return m_lineSpacingRatio > 1.0 ? qreal(qRound(lineHeight * (m_lineSpacingRatio - 1.0))) : 0.0;
+    };
     if (m_unwrapped && width >= m_naturalWidth && !text.isRightToLeft()) {
         for (int i = 0; i < m_layout.lineCount(); ++i) {
             QTextLine line = m_layout.lineAt(i);
+            if (i > 0) top += extraLead(line.height());
             line.setPosition(QPointF(line.position().x(), top));
             top += line.height();
         }
@@ -487,11 +516,13 @@ void TextBlock::fitPlain(qreal width) {
             QString rest = text.mid(line.textStart(), cutParagraph ? paragraphEnd - line.textStart() : -1);
             if (cutParagraph) rest += QChar(0x2026);
             m_elided.emplace(rest, m_font, width);
+            if (m_lineCount > 0) top += extraLead(m_elided->height());
             m_elidedTop = top;
             top += m_elided->height();
             ++m_lineCount;
             break;
         }
+        if (m_lineCount > 0) top += extraLead(line.height());
         line.setPosition(QPointF(line.position().x(), top));
         top += line.height();
         ++m_lineCount;
@@ -520,10 +551,11 @@ QString TextBlock::anchorAt(const QPointF& position) const {
 
 void TextBlock::paint(QSGNode* parent, QQuickWindow* window, const QPointF& position, const QColor& color, const QColor& linkColor) const {
     if (m_text.isEmpty()) return;
+    const QPointF snapped = ScenePaint::snapPosition(window, position);
     QSGTextNode* node = ScenePaint::createTextNode(window, color);
     if (m_document) {
         node->setLinkColor(linkColor);
-        node->addTextDocument(position, m_document.get());
+        node->addTextDocument(snapped, m_document.get());
     } else {
         if (!m_links.isEmpty() && linkColor.isValid() && linkColor != m_linkColor) {
             QList<QTextLayout::FormatRange> formats = m_layout.formats();
@@ -539,11 +571,14 @@ void TextBlock::paint(QSGNode* parent, QQuickWindow* window, const QPointF& posi
                 if (m_width >= 0.0) {
                     const qreal layoutWidth = m_unwrapped ? qreal(INT_MAX) : m_width;
                     qreal top = 0.0;
+                    int placed = 0;
                     m_layout.beginLayout();
                     for (QTextLine line = m_layout.createLine(); line.isValid(); line = m_layout.createLine()) {
                         line.setLineWidth(layoutWidth);
+                        if (placed > 0 && m_lineSpacingRatio > 1.0) top += qRound(line.height() * (m_lineSpacingRatio - 1.0));
                         line.setPosition(QPointF(line.position().x(), top));
                         top += line.height();
+                        ++placed;
                     }
                     m_layout.endLayout();
                 }
@@ -551,8 +586,8 @@ void TextBlock::paint(QSGNode* parent, QQuickWindow* window, const QPointF& posi
             m_linkColor = linkColor;
         }
         const int whole = m_lineCount - (m_elided ? 1 : 0);
-        if (whole > 0) node->addTextLayout(position, &m_layout, -1, -1, 0, whole);
-        if (m_elided) node->addTextLayout(position + QPointF(0.0, m_elidedTop), m_elided->layout());
+        if (whole > 0) node->addTextLayout(snapped, &m_layout, -1, -1, 0, whole);
+        if (m_elided) node->addTextLayout(snapped + QPointF(0.0, m_elidedTop), m_elided->layout());
     }
     parent->appendChildNode(node);
 }

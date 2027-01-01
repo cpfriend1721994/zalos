@@ -61,6 +61,7 @@ cp -a %{zalos_stage}/. %{buildroot}/
 /usr/share/zalos/fonts/TwemojiMozilla.ttf
 /usr/share/zalos/fonts/NotoSans-Regular.ttf
 /usr/share/zalos/fonts/NotoSans-Italic.ttf
+/usr/share/zalos/fonts/NotoSans-Medium.ttf
 /usr/share/zalos/fonts/NotoSans-SemiBold.ttf
 /usr/share/zalos/fonts/NotoSans-SemiBoldItalic.ttf
 /usr/share/zalos/fonts/NotoSans-Bold.ttf

@@ -3686,7 +3686,11 @@ Window {
                 reference->setProperty("font", font);
                 reference->setProperty("text", row->text());
                 reference->setWidth(qCeil(parts.text.width()));
-                expect(near(reference->implicitHeight(), parts.text.height()), "text height");
+                const int lines = qMax(1, reference->property("lineCount").toInt());
+                const qreal refHeight = reference->implicitHeight();
+                const qreal lineH = lines > 1 ? refHeight / lines : refHeight;
+                const qreal expectedHeight = lines > 1 ? refHeight + (lines - 1) * qRound(lineH * 0.08) : refHeight;
+                expect(near(expectedHeight, parts.text.height()), "text height");
             }
         };
         const auto checkAll = [&](const QString& scene, int expected) {

@@ -155,7 +155,7 @@ bool ThemeManager::isUsableUiFamily(const QString& family) {
 QString ThemeManager::fallbackUiFamily() {
     static QString family;
     if (!family.isEmpty()) return family;
-    for (const QLatin1String face : {QLatin1String("Regular"), QLatin1String("Italic"), QLatin1String("SemiBold"),
+    for (const QLatin1String face : {QLatin1String("Regular"), QLatin1String("Italic"), QLatin1String("Medium"), QLatin1String("SemiBold"),
                                      QLatin1String("SemiBoldItalic"), QLatin1String("Bold"), QLatin1String("BoldItalic")}) {
         const QString path = findBundledFontPath(QStringLiteral("NotoSans-%1.ttf").arg(face));
         const int id = path.isEmpty() ? -1 : QFontDatabase::addApplicationFont(path);

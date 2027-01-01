@@ -27,6 +27,7 @@ public:
 
     void setPlain(const QString& text, const QFont& font, int maxLines = 0);
     void setRich(const QString& html, const QFont& font, const QColor& linkColor = QColor());
+    void setLineSpacingRatio(qreal ratio);
     void clear();
 
     bool isEmpty() const { return m_text.isEmpty(); }
@@ -64,6 +65,7 @@ private:
     qreal m_width{-1.0};
     qreal m_height{0.0};
     qreal m_elidedTop{0.0};
+    qreal m_lineSpacingRatio{1.0};
     int m_maxLines{0};
     int m_lineCount{0};
     bool m_unwrapped{false};

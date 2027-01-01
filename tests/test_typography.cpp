@@ -24,6 +24,7 @@
 #include "core/network/zalo_session.h"
 #include "core/paint/conversation_row_item.h"
 #include "core/paint/scene_paint.h"
+#include "core/paint/text_block.h"
 #include "core/platform/render_settings.h"
 #include "core/platform/system_tray.h"
 #include "core/platform/theme_manager.h"
@@ -81,13 +82,20 @@ private slots:
         QCOMPARE(textSize(TextRole::Title).px, 16);
         QCOMPARE(textSize(TextRole::Headline).px, 20);
         QCOMPARE(textSize(TextRole::Display).px, 24);
-        for (const int percent : kScales) {
+        QCOMPARE(textSize(TextRole::Badge).least, 10);
+        QCOMPARE(textSize(TextRole::Caption).least, 11);
+        QCOMPARE(textSize(TextRole::Body).least, 12);
+        QCOMPARE(textSize(TextRole::Title).least, 13);
+        QCOMPARE(textSize(TextRole::Headline).least, 16);
+        QCOMPARE(textSize(TextRole::Display).least, 19);
+        QCOMPARE(scaledTextPx(TextRole::Headline, 1.5), 28);
+        QCOMPARE(scaledTextPx(TextRole::Display, 1.5), 33);
+        for (const int percent : {80, 90, 100, 110, 125, 150}) {
             int previous = 0;
             for (const TextRole role : kReadingRoles) {
                 const int px = scaledTextPx(role, percent / 100.0);
                 QVERIFY2(px >= textSize(role).least, qPrintable(QString::number(px)));
-                QVERIFY2(px >= previous, qPrintable(QStringLiteral("%1 after %2 at %3%").arg(px).arg(previous).arg(percent)));
-                if (percent >= 100) QVERIFY(px > previous);
+                QVERIFY2(px > previous, qPrintable(QStringLiteral("%1 after %2 at %3%").arg(px).arg(previous).arg(percent)));
                 previous = px;
             }
         }
@@ -118,7 +126,7 @@ private slots:
         ThemeManager theme;
         const QString sample = QStringLiteral("Tối nay mình họp lúc 8 giờ nhé");
         qreal previous = 0.0;
-        for (const QFont::Weight weight : {QFont::Normal, QFont::DemiBold, QFont::Bold}) {
+        for (const QFont::Weight weight : {QFont::Normal, QFont::Medium, QFont::DemiBold, QFont::Bold}) {
             const QFont font = ScenePaint::textFont(TextRole::Headline, weight);
             QCOMPARE(font.family(), theme.systemFontFamily());
             QVERIFY(drawnSmoothly(font));
@@ -131,19 +139,64 @@ private slots:
 
     void testBundledFontIsHinted() {
         ThemeManager theme;
+        const auto checkFace = [&theme](QFont::Weight weight, bool italic) {
+            QFont font = ScenePaint::textFont(TextRole::Body, weight);
+            font.setItalic(italic);
+            const QRawFont raw = QRawFont::fromFont(font);
+            QVERIFY(raw.isValid());
+            QCOMPARE(raw.familyName(), theme.defaultFontFamily());
+            for (const char* table : {"fpgm", "prep", "cvt ", "gasp"}) {
+                QVERIFY2(!raw.fontTable(table).isEmpty(),
+                         qPrintable(QStringLiteral("missing %1 for weight %2 italic %3").arg(QLatin1String(table)).arg(weight).arg(italic)));
+            }
+        };
         for (const QFont::Weight weight : {QFont::Normal, QFont::DemiBold, QFont::Bold}) {
-            for (const bool italic : {false, true}) {
-                QFont font = ScenePaint::textFont(TextRole::Body, weight);
-                font.setItalic(italic);
-                const QRawFont raw = QRawFont::fromFont(font);
-                QVERIFY(raw.isValid());
-                QCOMPARE(raw.familyName(), theme.defaultFontFamily());
-                for (const char* table : {"fpgm", "prep", "cvt ", "gasp"}) {
-                    QVERIFY2(!raw.fontTable(table).isEmpty(),
-                             qPrintable(QStringLiteral("missing %1 for weight %2 italic %3").arg(QLatin1String(table)).arg(weight).arg(italic)));
+            for (const bool italic : {false, true}) checkFace(weight, italic);
+        }
+        checkFace(QFont::Medium, false);
+    }
+
+    void testSnapPositionAlignsToPhysicalPixels() {
+        QCOMPARE(ScenePaint::snapPosition(QPointF(12.4, 36.5), 1.0), QPointF(12.0, 37.0));
+        const QPointF snapped = ScenePaint::snapPosition(QPointF(12.3, 36.5), 1.25);
+        QVERIFY(qFuzzyCompare(snapped.x() * 1.25 + 1.0, qRound(snapped.x() * 1.25) + 1.0));
+        QVERIFY(qFuzzyCompare(snapped.y() * 1.25 + 1.0, qRound(snapped.y() * 1.25) + 1.0));
+        QCOMPARE(snapped, QPointF(12.0, 36.8));
+    }
+
+    void testMultiLineSpacingOnlyGrowsWrappedBlocks() {
+        ThemeManager theme;
+        const QFont font = ScenePaint::textFont(TextRole::Body);
+        Zalos::Core::Paint::TextBlock singlePlain;
+        Zalos::Core::Paint::TextBlock singleSpaced;
+        singlePlain.setPlain(QStringLiteral("Xin chào"), font);
+        singleSpaced.setLineSpacingRatio(1.08);
+        singleSpaced.setPlain(QStringLiteral("Xin chào"), font);
+        singlePlain.fit(400.0);
+        singleSpaced.fit(400.0);
+        QCOMPARE(singleSpaced.lineCount(), 1);
+        QCOMPARE(singleSpaced.height(), singlePlain.height());
+
+        const QString wrappedHtml = QStringLiteral("Dòng một để xuống dòng tự nhiên <a href=\"https://example.invalid/test\">liên kết</a> kết thúc");
+        Zalos::Core::Paint::TextBlock multiPlain;
+        Zalos::Core::Paint::TextBlock multiSpaced;
+        multiPlain.setRich(wrappedHtml, font, theme.uiLinkColor());
+        multiSpaced.setLineSpacingRatio(1.08);
+        multiSpaced.setRich(wrappedHtml, font, theme.uiLinkColor());
+        multiPlain.fit(140.0);
+        multiSpaced.fit(140.0);
+        QVERIFY(multiSpaced.lineCount() >= 2);
+        QVERIFY(multiSpaced.height() > multiPlain.height());
+        QPointF hitPoint;
+        for (qreal y = singleSpaced.height() + 2.0; y < multiSpaced.height() && hitPoint.isNull(); y += 4.0) {
+            for (qreal x = 4.0; x < 140.0; x += 6.0) {
+                if (multiSpaced.anchorAt(QPointF(x, y)) == QLatin1String("https://example.invalid/test")) {
+                    hitPoint = QPointF(x, y);
+                    break;
                 }
             }
         }
+        QVERIFY2(!hitPoint.isNull(), "wrapped link anchor not found below line 1");
     }
 
     void testNativeTextNodeUsesLinearFiltering() {
@@ -243,7 +296,7 @@ private slots:
         add("settings row", "SettingsRowItem { title: 'Fixture'; subtitle: 'Detail' }", {reading, aside});
         add("text pair", "ZTextPair { title: 'Fixture'; detail: 'Detail' }", {strong, aside});
         add("unread chat", "ConversationRowItem { objectName: 'unread' }", {strong, reading, aside, strongAside});
-        add("read chat", "ConversationRowItem { objectName: 'read' }", {reading, aside});
+        add("read chat", "ConversationRowItem { objectName: 'read' }", {{TextRole::Body, QFont::Medium}, reading, aside});
         add("message footer", "MessageFooterItem { timeText: '10:00' }", {aside});
         add("reply bar", "ChatReplyBar { senderName: 'Fixture'; text: 'Quote' }", {aside, strongAside});
         add("file card", "FileCardItem { fileName: 'fixture.pdf'; fileSize: 2048; innerMax: 400 }", {strong, aside, badge});

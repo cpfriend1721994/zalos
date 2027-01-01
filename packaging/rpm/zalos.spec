@@ -94,6 +94,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %{_datadir}/%{name}/fonts/TwemojiMozilla.ttf
 %{_datadir}/%{name}/fonts/NotoSans-Regular.ttf
 %{_datadir}/%{name}/fonts/NotoSans-Italic.ttf
+%{_datadir}/%{name}/fonts/NotoSans-Medium.ttf
 %{_datadir}/%{name}/fonts/NotoSans-SemiBold.ttf
 %{_datadir}/%{name}/fonts/NotoSans-SemiBoldItalic.ttf
 %{_datadir}/%{name}/fonts/NotoSans-Bold.ttf

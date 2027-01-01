@@ -298,7 +298,7 @@ qreal ConversationRowItem::badgeScale() const {
 }
 
 QFont ConversationRowItem::titleFont() const {
-    return ScenePaint::textFont(TextRole::Body, m_data.unreadCount > 0 ? QFont::DemiBold : QFont::Normal);
+    return ScenePaint::textFont(TextRole::Body, m_data.unreadCount > 0 ? QFont::DemiBold : QFont::Medium);
 }
 
 QFont ConversationRowItem::timeFont() const {
@@ -385,7 +385,7 @@ void ConversationRowItem::paintContent(QSGNode* root, const Parts& parts, qreal 
                         parts.title.topLeft(), theme->textColor());
     if (!parts.time.isEmpty()) {
         ScenePaint::addText(root, window(), ScenePaint::TextLine(m_timeText, timeFont()), parts.time.topLeft(),
-                            m_data.unreadCount > 0 ? theme->uiLinkColor() : theme->secondaryTextColor());
+                            m_data.unreadCount > 0 ? theme->uiLinkColor() : theme->mutedTextColor());
     }
     ScenePaint::addText(root, window(), ScenePaint::TextLine(m_subtitle, subtitleFont(), parts.subtitle.width()),
                         parts.subtitle.topLeft(), m_subtitleColor);

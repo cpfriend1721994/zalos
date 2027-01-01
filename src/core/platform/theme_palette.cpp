@@ -18,7 +18,7 @@ namespace {
 constexpr ZaloPalette kLightStandard{
     .accent = 0xFF0068FF, .accentHover = 0xFF0045AD, .accentTonal = 0xFFE5F1FF, .accentTonalText = 0xFF0045AD,
     .rail = 0xFF005AE0, .chat = 0xFFE0E3E8, .surface = 0xFFF8F9FB, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFFFFFFF,
-    .text = 0xFF21252E, .secondaryText = 0xFF5F6571, .border = 0x1A000000, .bubbleMine = 0xFFF2F7FF,
+    .text = 0xFF21252E, .secondaryText = 0xFF545B68, .border = 0x1A000000, .bubbleMine = 0xFFF2F7FF,
     .bubbleTheir = 0xFFFFFFFF, .hover = 0x0F000000, .selected = 0xFFE3EFFF, .pinned = 0xFFF0F2F5,
     .inputFill = 0xFFEBEEF2, .inputFillHover = 0xFFE3E7EC, .controlFill = 0xFFF1F3F6, .controlFillHover = 0xFFE6E9EF,
     .controlBorder = 0x2E000000, .mediaPlaceholder = 0xFFC9CCD3, .divider = 0x18000000, .placeholder = 0xFF5F6571,
@@ -32,7 +32,7 @@ constexpr ZaloPalette kLightStandard{
 constexpr ZaloPalette kLightSoft{
     .accent = 0xFF0A64E8, .accentHover = 0xFF0047B0, .accentTonal = 0xFFE1EAF7, .accentTonalText = 0xFF0B4AA6,
     .rail = 0xFF1E5CC0, .chat = 0xFFECE6DB, .surface = 0xFFFFFDF9, .elevatedSurface = 0xFFFDFCF9, .card = 0xFFF7F3EC,
-    .text = 0xFF312C27, .secondaryText = 0xFF6C655B, .border = 0x1A3A2A10, .bubbleMine = 0xFFEAF2FE,
+    .text = 0xFF312C27, .secondaryText = 0xFF625A50, .border = 0x1A3A2A10, .bubbleMine = 0xFFEAF2FE,
     .bubbleTheir = 0xFFFBF9F5, .hover = 0x0F3A2A10, .selected = 0xFFE6EEF9, .pinned = 0xFFF5F1EA,
     .inputFill = 0xFFEFE9DF, .inputFillHover = 0xFFE8E0D4, .controlFill = 0xFFECE5DA, .controlFillHover = 0xFFE1D9CC,
     .controlBorder = 0x2E3A2A10, .mediaPlaceholder = 0xFFDFD7C8, .divider = 0x183A2A10, .placeholder = 0xFF6C655B,
@@ -46,7 +46,7 @@ constexpr ZaloPalette kLightSoft{
 constexpr ZaloPalette kLightHighContrast{
     .accent = 0xFF0050C8, .accentHover = 0xFF003A94, .accentTonal = 0xFFD6E6FF, .accentTonalText = 0xFF002A6B,
     .rail = 0xFF003C99, .chat = 0xFFD6D9DE, .surface = 0xFFF8F9FB, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFFFFFFF,
-    .text = 0xFF000000, .secondaryText = 0xFF202C39, .border = 0x73000000, .bubbleMine = 0xFFE8F1FF,
+    .text = 0xFF000000, .secondaryText = 0xFF1D2834, .border = 0x73000000, .bubbleMine = 0xFFE8F1FF,
     .bubbleTheir = 0xFFFFFFFF, .hover = 0xFFE2E5EA, .selected = 0xFFD6E6FF, .pinned = 0xFFDDE0E4,
     .inputFill = 0xFFD6D9DE, .inputFillHover = 0xFFCACED4, .controlFill = 0xFFEEF0F3, .controlFillHover = 0xFFE2E5EA,
     .controlBorder = 0x99000000, .mediaPlaceholder = 0xFFC3C8D0, .divider = 0x59000000, .placeholder = 0xFF303B48,
@@ -60,7 +60,7 @@ constexpr ZaloPalette kLightHighContrast{
 constexpr ZaloPalette kLightAtmosphere{
     .accent = 0xFF0068FF, .accentHover = 0xFF0045AD, .accentTonal = 0xFFE5F1FF, .accentTonalText = 0xFF0045AD,
     .rail = 0xFF005AE0, .chat = 0xFFDDE0E5, .surface = 0xFFF8F9FB, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFFFFFFF,
-    .text = 0xFF20252E, .secondaryText = 0xFF565D69, .border = 0x1A000000, .bubbleMine = 0xFFECF4FF,
+    .text = 0xFF20252E, .secondaryText = 0xFF515865, .border = 0x1A000000, .bubbleMine = 0xFFECF4FF,
     .bubbleTheir = 0xFFFFFFFF, .hover = 0x0F000000, .selected = 0xFFE3EFFF, .pinned = 0xFFF0F2F5,
     .inputFill = 0xFFEBEEF2, .inputFillHover = 0xFFE3E7EC, .controlFill = 0xFFEAEEF4, .controlFillHover = 0xFFDFE5EE,
     .controlBorder = 0x2E000000, .mediaPlaceholder = 0xFFC0C6CE, .divider = 0x18000000, .placeholder = 0xFF565D69,
@@ -74,7 +74,7 @@ constexpr ZaloPalette kLightAtmosphere{
 constexpr ZaloPalette kDarkStandard{
     .accent = 0xFF005AE0, .accentHover = 0xFF3384FF, .accentTonal = 0xFF00378A, .accentTonalText = 0xFF8FBFFF,
     .rail = 0xFF111317, .chat = 0xFF0E1115, .surface = 0xFF1F252C, .elevatedSurface = 0xFF2C323C, .card = 0xFF272D36,
-    .text = 0xFFE8ECEF, .secondaryText = 0xFF929CA7, .border = 0x1AFFFFFF, .bubbleMine = 0xFF1F344D,
+    .text = 0xFFE8ECEF, .secondaryText = 0xFF9BA5B0, .border = 0x1AFFFFFF, .bubbleMine = 0xFF1F344D,
     .bubbleTheir = 0xFF272D36, .hover = 0x14FFFFFF, .selected = 0xFF1F344D, .pinned = 0xFF1A1F25,
     .inputFill = 0xFF0E1115, .inputFillHover = 0xFF1E232A, .controlFill = 0xFF1A1E24, .controlFillHover = 0xFF2C323C,
     .controlBorder = 0x1AFFFFFF, .mediaPlaceholder = 0xFF242931, .divider = 0x1AFFFFFF, .placeholder = 0xFF929CA7,
@@ -88,7 +88,7 @@ constexpr ZaloPalette kDarkStandard{
 constexpr ZaloPalette kDarkBlack{
     .accent = 0xFF005AE0, .accentHover = 0xFF3384FF, .accentTonal = 0xFF002C6E, .accentTonalText = 0xFF8FBFFF,
     .rail = 0xFF000000, .chat = 0xFF000000, .surface = 0xFF0E1014, .elevatedSurface = 0xFF1C2027, .card = 0xFF1A1E25,
-    .text = 0xFFDEE1E4, .secondaryText = 0xFF88909B, .border = 0x1FFFFFFF, .bubbleMine = 0xFF10294A,
+    .text = 0xFFDEE1E4, .secondaryText = 0xFF969FA9, .border = 0x1FFFFFFF, .bubbleMine = 0xFF10294A,
     .bubbleTheir = 0xFF1A1E25, .hover = 0x14FFFFFF, .selected = 0xFF10294A, .pinned = 0xFF171A1F,
     .inputFill = 0xFF000000, .inputFillHover = 0xFF1C2027, .controlFill = 0xFF050607, .controlFillHover = 0xFF1C2027,
     .controlBorder = 0x1FFFFFFF, .mediaPlaceholder = 0xFF13161B, .divider = 0x1AFFFFFF, .placeholder = 0xFF88909B,
@@ -102,7 +102,7 @@ constexpr ZaloPalette kDarkBlack{
 constexpr ZaloPalette kDarkHighContrast{
     .accent = 0xFF0A5FE8, .accentHover = 0xFF3D85FF, .accentTonal = 0xFF0B3A80, .accentTonalText = 0xFFCFE2FF,
     .rail = 0xFF0A0B0D, .chat = 0xFF0A0C0F, .surface = 0xFF262A2F, .elevatedSurface = 0xFF3A4048, .card = 0xFF343940,
-    .text = 0xFFFFFFFF, .secondaryText = 0xFFE2E9F2, .border = 0x59FFFFFF, .bubbleMine = 0xFF173A66,
+    .text = 0xFFFFFFFF, .secondaryText = 0xFFE4EBF4, .border = 0x59FFFFFF, .bubbleMine = 0xFF173A66,
     .bubbleTheir = 0xFF2D3339, .hover = 0x1AFFFFFF, .selected = 0xFF173A66, .pinned = 0xFF313439,
     .inputFill = 0xFF0A0C0F, .inputFillHover = 0xFF2D333B, .controlFill = 0xFF191C21, .controlFillHover = 0xFF2D333B,
     .controlBorder = 0x80FFFFFF, .mediaPlaceholder = 0xFF2A2F35, .divider = 0x40FFFFFF, .placeholder = 0xFFD9E3EF,
@@ -116,7 +116,7 @@ constexpr ZaloPalette kDarkHighContrast{
 constexpr ZaloPalette kDarkMidnight{
     .accent = 0xFF2A6FE8, .accentHover = 0xFF5294FF, .accentTonal = 0xFF18365A, .accentTonalText = 0xFF9AC5FF,
     .rail = 0xFF0B121B, .chat = 0xFF0B1420, .surface = 0xFF1B2736, .elevatedSurface = 0xFF263340, .card = 0xFF233244,
-    .text = 0xFFEAEFF3, .secondaryText = 0xFF9DAABB, .border = 0x1AFFFFFF, .bubbleMine = 0xFF21405E,
+    .text = 0xFFEAEFF3, .secondaryText = 0xFF9FABBC, .border = 0x1AFFFFFF, .bubbleMine = 0xFF21405E,
     .bubbleTheir = 0xFF233244, .hover = 0x14FFFFFF, .selected = 0xFF21405E, .pinned = 0xFF172230,
     .inputFill = 0xFF0B1420, .inputFillHover = 0xFF131D2B, .controlFill = 0xFF161F29, .controlFillHover = 0xFF283644,
     .controlBorder = 0x1FFFFFFF, .mediaPlaceholder = 0xFF202B36, .divider = 0x1AFFFFFF, .placeholder = 0xFF9DAABB,
@@ -378,6 +378,16 @@ void ThemeManager::refreshThemeTokens() {
     const QColor rail = railBackgroundColor();
     m_railDividerColor = mixUntilContrast(rail, railForegroundColor(), {rail},
                                           highContrast ? kRailDividerContrastHigh : kRailDividerContrast);
+    static constexpr std::array<QRgb, 8> kLightSenderSeeds{
+        0xFF1D4ED8, 0xFF0F766E, 0xFF15803D, 0xFFB45309, 0xFFBE185D, 0xFF6D28D9, 0xFF4338CA, 0xFF0369A1};
+    static constexpr std::array<QRgb, 8> kDarkSenderSeeds{
+        0xFF60A5FA, 0xFF2DD4BF, 0xFF4ADE80, 0xFFFBBF24, 0xFFF472B6, 0xFFA78BFA, 0xFF818CF8, 0xFF38BDF8};
+    const auto& seeds = m_isDarkMode ? kDarkSenderSeeds : kLightSenderSeeds;
+    const QColor chatBg = chatBackgroundColor();
+    const double minRatio = highContrast ? 7.0 : 4.5;
+    for (size_t i = 0; i < m_senderNameColors.size(); ++i) {
+        m_senderNameColors[i] = ensureContrast(QColor::fromRgba(seeds[i]), chatBg, minRatio, m_isDarkMode);
+    }
 }
 
 QColor ThemeManager::mixUntilContrast(const QColor& base, const QColor& ink, std::initializer_list<QColor> regions,
@@ -727,9 +737,23 @@ QColor ThemeManager::computeSecondaryTextColor() const {
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->secondaryText);
     const QColor surf = surfaceColor();
     const QColor t = systemPaletteColor(QPalette::WindowText);
-    const QColor c = t.isValid() ? QColor(t.red(), t.green(), t.blue(), 190)
-                                 : (m_isDarkMode ? QColor("#929CA7") : QColor("#5F6571"));
+    const QColor c = t.isValid() ? QColor(t.red(), t.green(), t.blue(), 212)
+                                 : (m_isDarkMode ? QColor("#9BA5B0") : QColor("#545B68"));
     return ensureContrast(c, surf, 4.5, m_isDarkMode);
+}
+
+QColor ThemeManager::mutedTextColor() const {
+    return placeholderColor();
+}
+
+QColor ThemeManager::senderNameColor(const QString& key) const {
+    uint32_t hash = 2166136261u;
+    for (const QChar ch : key) {
+        hash ^= uint32_t(ch.unicode());
+        hash *= 16777619u;
+    }
+    const QColor color = m_senderNameColors[hash % m_senderNameColors.size()];
+    return color.isValid() ? color : secondaryTextColor();
 }
 
 QColor ThemeManager::borderColor() const {
@@ -882,17 +906,17 @@ QColor ThemeManager::readableLinkColor(const QColor& base) const {
     QColor out = base;
     for (const QColor& background : {surfaceColor(), cardBackgroundColor()}) out = ensureContrast(out, background, 4.5, m_isDarkMode);
     if (m_themeMode == SystemTheme) return out;
-    for (const QColor& background : {selectedColor(), chatBackgroundColor()}) out = ensureContrast(out, background, 4.5, m_isDarkMode);
+    for (const QColor& background : {selectedColor(), chatBackgroundColor(), chatBubbleMine()}) out = ensureContrast(out, background, 4.5, m_isDarkMode);
     return out;
 }
 
 QColor ThemeManager::readableAccentTint(int alpha, const QColor& background) const {
     QColor tint = accentColor();
-    const QColor faintInk = secondaryTextColor();
+    const QColor muted = mutedTextColor();
     for (int a = alpha; a > 12; a -= 4) {
         tint.setAlpha(a);
         const QColor fill = compositeOver(tint, background);
-        if (contrastRatio(faintInk, fill) >= 4.5) return fill;
+        if (contrastRatio(muted, fill) >= 4.5) return fill;
     }
     tint.setAlpha(12);
     return compositeOver(tint, background);
