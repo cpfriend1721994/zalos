@@ -190,11 +190,7 @@ Rectangle {
         padding: 1
         popupParent: bar
         closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutsideParent
-        background: ZSurface {
-            radius: Theme.dp8
-            color: ThemeManager.elevatedSurfaceColor
-            border.color: ThemeManager.popupBorderColor
-        }
+        fillColor: ThemeManager.elevatedSurfaceColor
         onOpened: searchResultsList.positionViewAtIndex(Math.max(0, bar.hits.length - 1 - bar.cursor),
                                                          ListView.Contain)
 

@@ -35,12 +35,8 @@ ZPopup {
            ? Math.min(ZOverlay.overlay.width - Theme.dp24, Math.max(Theme.dp(240), Theme.dp(root.maxWidth)))
            : Theme.dp(root.maxWidth)
     padding: Theme.spacingLarge
+    cornerRadius: Theme.dp12
     closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside
-
-    background: ZSurface {
-        border.color: ThemeManager.popupBorderColor
-        radius: Theme.dp12
-    }
 
     contentItem: ColumnLayout {
         spacing: Theme.spacingMedium

@@ -913,6 +913,93 @@ private slots:
         QVERIFY(label->property("contentHeight").toReal() <= label->height() + 0.5);
     }
 
+    void testQuickReactBarExistsOnlyWhileShown() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        QQmlEngine engine;
+        prepareEngine(engine);
+        QQmlComponent component(&engine);
+        component.setData(R"(import QtQuick
+import Zalos
+Window {
+    width: 500; height: 300; visible: true
+    Loader {
+        objectName: "holder"
+        x: 240; y: 200
+        sourceComponent: ChatQuickReactButton { msgId: "m-fixture" }
+    }
+})", QUrl());
+        QScopedPointer<QObject> root(component.create());
+        QVERIFY2(!root.isNull(), qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(root.data());
+        QVERIFY(window != nullptr && QTest::qWaitForWindowExposed(window));
+        auto* holder = window->findChild<QQuickItem*>(QStringLiteral("holder"));
+        QVERIFY(holder != nullptr);
+        QPointer<QQuickItem> button = holder->property("item").value<QQuickItem*>();
+        QVERIFY(button != nullptr);
+        QSignalSpy opened(button, SIGNAL(barOpened()));
+        QSignalSpy closed(button, SIGNAL(barClosed()));
+        const auto bar = [&button]() { return button->findChild<QQuickItem*>(QStringLiteral("quickReactBar")); };
+        const auto centre = [](const QQuickItem* item) {
+            return item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
+        };
+        const auto strip = [](const QQuickItem* popup) { return popup->property("contentItem").value<QQuickItem*>(); };
+        const QPoint away(5, 5);
+        QTest::mouseMove(window, away);
+        QVERIFY(bar() == nullptr);
+
+        QElapsedTimer hover;
+        hover.start();
+        QTest::mouseMove(window, centre(button));
+        QTest::qWait(150);
+        if (hover.elapsed() < 300) QVERIFY(bar() == nullptr);
+        QTest::mouseMove(window, away);
+        QTest::qWait(450);
+        QVERIFY(bar() == nullptr);
+        QCOMPARE(opened.count(), 0);
+
+        hover.restart();
+        QTest::mouseMove(window, centre(button));
+        QTRY_VERIFY(bar() != nullptr);
+        QVERIFY2(hover.elapsed() >= 300, qPrintable(QString::number(hover.elapsed())));
+        QPointer<QQuickItem> shown = bar();
+        QTRY_VERIFY(shown->property("opened").toBool());
+        QCOMPARE(opened.count(), 1);
+        QVERIFY(strip(shown) != nullptr && strip(shown)->width() > 0);
+        QCOMPARE(shown->property("cornerRadius").toReal(), shown->height() / 2);
+        QCOMPARE(shown->x(), std::round((button->width() - shown->width()) / 2));
+
+        QTest::mouseMove(window, centre(button) - QPoint(0, int(button->height() / 2) + 3));
+        QTest::qWait(60);
+        QTest::mouseMove(window, centre(strip(shown)));
+        QTest::qWait(500);
+        QVERIFY(!shown.isNull() && shown->property("opened").toBool());
+        QCOMPARE(closed.count(), 0);
+
+        QTest::mouseMove(window, away);
+        QTRY_VERIFY(shown.isNull());
+        QVERIFY(bar() == nullptr);
+        QCOMPARE(opened.count(), 1);
+        QCOMPARE(closed.count(), 1);
+
+        QTest::mouseMove(window, centre(button));
+        QTRY_COMPARE(opened.count(), 2);
+        shown = bar();
+        QVERIFY(!shown.isNull());
+        QTest::mouseMove(window, centre(strip(shown)));
+        QVERIFY(QMetaObject::invokeMethod(strip(shown), "picked"));
+        QTRY_VERIFY(shown.isNull());
+        QCOMPARE(closed.count(), 2);
+
+        QTest::mouseMove(window, away);
+        QTest::mouseMove(window, centre(button));
+        QTRY_COMPARE(opened.count(), 3);
+        shown = bar();
+        QVERIFY(!shown.isNull());
+        holder->setProperty("active", false);
+        QTRY_VERIFY(button.isNull() && shown.isNull());
+    }
+
     void testSettingsDialogKeepsItsSizeAcrossTabs() {
         ZaloClient client;
         client.setLoggedInForTesting(true);

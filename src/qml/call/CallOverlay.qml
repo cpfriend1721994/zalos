@@ -86,28 +86,15 @@ CallStageItem {
         }
     }
 
-    component CallStatusPill: Rectangle {
-        id: pill
-        property string text: ""
-        property color textColor: ThemeManager.textColor
-        property int fontSize: Theme.fontBody
-        property int fontWeight: Font.Normal
-        property int padX: Theme.dp20
-        property int pillHeight: Theme.dp26
-        implicitHeight: pill.pillHeight
-        implicitWidth: pillText.implicitWidth + pill.padX
-        radius: height / 2
+    component CallStatusPill: ZPill {
+        implicitHeight: Theme.dp26
+        sidePadding: Theme.dp20 / 2
         color: ThemeManager.surfaceColor
         border.width: 1
         border.color: ThemeManager.borderColor
-        ZText {
-            id: pillText
-            anchors.centerIn: pill
-            text: pill.text
-            color: pill.textColor
-            font.pixelSize: pill.fontSize
-            font.weight: pill.fontWeight
-        }
+        textColor: ThemeManager.textColor
+        textSize: Theme.fontBody
+        textWeight: Font.Normal
     }
 
     component MessageStrip: Rectangle {
@@ -287,23 +274,13 @@ CallStageItem {
                 spacing: Theme.dp6
                 visible: !root.minimized && root.phase === "connected"
 
-                Rectangle {
-                    id: callTimerPill
+                CallStatusPill {
                     objectName: "callTimerPill"
-                    height: Theme.dp34
-                    width: callTimerText.implicitWidth + Theme.dp24
-                    radius: height / 2
-                    color: ThemeManager.surfaceColor
-                    border.width: 1
-                    border.color: ThemeManager.borderColor
-
-                    ZText {
-                        id: callTimerText
-                        anchors.centerIn: callTimerPill
-                        text: callTexts.durationText
-                        color: Theme.onlineGreen
-                        font.weight: Font.DemiBold
-                    }
+                    implicitHeight: Theme.dp34
+                    sidePadding: Theme.dp24 / 2
+                    text: callTexts.durationText
+                    textColor: Theme.onlineGreen
+                    textWeight: Font.DemiBold
                 }
 
                 CallStatusPill {
@@ -312,9 +289,9 @@ CallStageItem {
                     visible: root.weakNetwork
                     text: I18n.t("Mạng yếu", "Weak connection")
                     textColor: Theme.warningColor
-                    fontSize: Theme.fontCaption
-                    fontWeight: Font.DemiBold
-                    padX: Theme.dp18
+                    textSize: Theme.fontCaption
+                    textWeight: Font.DemiBold
+                    sidePadding: Theme.dp18 / 2
                 }
             }
 
@@ -468,11 +445,11 @@ CallStageItem {
             anchors.horizontalCenter: stage.horizontalCenter
             anchors.top: stage.top
             anchors.topMargin: Theme.dp12
-            padX: Theme.dp24
+            sidePadding: Theme.dp24 / 2
             visible: !root.minimized && !!(ZaloClient.calls.peerSharing && root.phase === "connected")
             text: I18n.t("Người kia đang chia sẻ màn hình", "The other person is sharing their screen")
-            fontSize: Theme.fontCaption
-            fontWeight: Font.DemiBold
+            textSize: Theme.fontCaption
+            textWeight: Font.DemiBold
         }
 
         MessageStrip {

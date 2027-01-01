@@ -5,7 +5,6 @@ import Zalos
 ZPopup {
     id: menu
     readonly property bool sheet: InputActivity.touchActive && ZOverlay.overlay !== null && ZOverlay.overlay.width < Theme.dp(600)
-    property real cornerRadius: Theme.dp8
     property real minMenuWidth: Theme.dp(200)
     property real maxMenuWidth: Theme.dp(360)
     property real sideOffset: -1
@@ -30,20 +29,16 @@ ZPopup {
         if (menu.activeSubmenu !== null && menu.activeSubmenu !== next) menu.activeSubmenu.close();
         menu.activeSubmenu = next;
     }
-    background: ZSurface {
-        border.color: ThemeManager.popupBorderColor
-        Binding {
-            target: menu
-            property: "x"
-            when: menu.sheet && ZOverlay.overlay !== null
-            value: ZOverlay.overlay ? (ZOverlay.overlay.width - menu.width) / 2 : 0
-        }
-        Binding {
-            target: menu
-            property: "y"
-            when: menu.sheet && ZOverlay.overlay !== null
-            value: ZOverlay.overlay ? ZOverlay.overlay.height - menu.height - Theme.dp8 : 0
-        }
-        radius: menu.cornerRadius
+    Binding {
+        target: menu
+        property: "x"
+        when: menu.sheet && ZOverlay.overlay !== null
+        value: ZOverlay.overlay ? (ZOverlay.overlay.width - menu.width) / 2 : 0
+    }
+    Binding {
+        target: menu
+        property: "y"
+        when: menu.sheet && ZOverlay.overlay !== null
+        value: ZOverlay.overlay ? ZOverlay.overlay.height - menu.height - Theme.dp8 : 0
     }
 }

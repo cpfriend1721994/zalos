@@ -12,7 +12,6 @@ ZPopup {
     property real titlePixelSize: Theme.fontTitle
     property bool showClose: true
     property bool closeEnabled: true
-    property real cornerRadius: Theme.radiusLarge
     property real contentSpacing: Theme.dp14
     default property alias content: body.data
     property alias headerTrailing: trailingSlot.data
@@ -20,12 +19,8 @@ ZPopup {
     modal: true
     focus: true
     padding: Theme.dp22
+    cornerRadius: Theme.radiusLarge
     closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside
-
-    background: ZSurface {
-        border.color: ThemeManager.popupBorderColor
-        radius: root.cornerRadius
-    }
 
     contentItem: ColumnLayout {
         id: body

@@ -46,15 +46,11 @@ ZPopup {
     onClosed: bgPopup.closedRequested()
     margins: Theme.dp8
     width: Theme.dp(480)
+    cornerRadius: Theme.radiusMedium
     modal: true
     focus: true
     x: ZOverlay.overlay ? Math.round((ZOverlay.overlay.width - bgPopup.width) / 2) : 0
     y: ZOverlay.overlay ? Math.round((ZOverlay.overlay.height - bgPopup.height) / 2) : 0
-
-    background: ZSurface {
-        border.color: ThemeManager.popupBorderColor
-        radius: Theme.radiusMedium
-    }
 
     PageList {
         id: swatches

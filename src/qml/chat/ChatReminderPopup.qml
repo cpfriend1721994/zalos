@@ -18,10 +18,7 @@ ZPopup {
     modal: true
     focus: true
     anchors.centerIn: parent
-    background: ZSurface {
-        border.color: ThemeManager.popupBorderColor
-        radius: Theme.radiusMedium
-    }
+    cornerRadius: Theme.radiusMedium
 
     function schedule(atMs: real): void {
         if (ZaloClient.scheduleMessage(scheduleContentInput.text, atMs)) {

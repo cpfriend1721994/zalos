@@ -109,21 +109,9 @@ ColumnLayout {
                     Item {
                         Layout.fillWidth: true
                     }
-                    Rectangle {
-                        id: previewBinBadge
-                        visible: form.draft.bin > 0
+                    ZBinPill {
                         Layout.alignment: Qt.AlignVCenter
-                        radius: Theme.dp4
-                        color: ThemeManager.hoverColor
-                        implicitWidth: previewBinLbl.implicitWidth + Theme.dp8
-                        implicitHeight: previewBinLbl.implicitHeight + Theme.dp4
-                        ZText {
-                            id: previewBinLbl
-                            anchors.centerIn: previewBinBadge
-                            text: "BIN " + form.draft.bin
-                            font.pixelSize: Theme.fontBadge
-                            color: ThemeManager.secondaryTextColor
-                        }
+                        bin: form.draft.bin
                     }
                 }
                 ZText {

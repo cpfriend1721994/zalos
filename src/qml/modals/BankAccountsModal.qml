@@ -256,21 +256,9 @@ ZModal {
                         Item {
                             Layout.fillWidth: true
                         }
-                        Rectangle {
-                            id: popupBinBadge
-                            visible: root.qrBin > 0
+                        ZBinPill {
                             Layout.alignment: Qt.AlignVCenter
-                            radius: Theme.dp4
-                            color: ThemeManager.hoverColor
-                            implicitWidth: popupBinLbl.implicitWidth + Theme.dp8
-                            implicitHeight: popupBinLbl.implicitHeight + Theme.dp4
-                            ZText {
-                                id: popupBinLbl
-                                anchors.centerIn: popupBinBadge
-                                text: "BIN " + root.qrBin
-                                font.pixelSize: Theme.fontBadge
-                                color: ThemeManager.secondaryTextColor
-                            }
+                            bin: root.qrBin
                         }
                     }
                     RowLayout {

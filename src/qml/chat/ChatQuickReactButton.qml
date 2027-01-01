@@ -32,39 +32,37 @@ Rectangle {
         cursorShape: Qt.PointingHandCursor
         onClicked: {
             ZaloClient.reactionBoard.react(quickLikeButton.msgId, ZaloClient.settings.defaultReaction);
-            quickReactBar.close();
+            quickReactLazy.close();
         }
     }
     Timer {
         interval: 350
-        running: quickLikeMouse.containsMouse && !quickReactBar.visible
-        onTriggered: quickReactBar.open()
+        running: quickLikeMouse.containsMouse && !quickReactLazy.opened
+        onTriggered: quickReactLazy.open()
     }
-    Timer {
-        interval: 250
-        running: quickReactBar.visible && !quickLikeMouse.containsMouse && !quickReactBarHover.hovered
-        onTriggered: quickReactBar.close()
-    }
-    ZPopupMenu {
-        id: quickReactBar
-        objectName: "quickReactBar"
-        x: Math.round((quickLikeButton.width - width) / 2)
-        y: -height - Theme.dp6
-        minMenuWidth: 0
-        margins: Theme.dp4
-        padding: Theme.dp4
-        cornerRadius: height / 2
-        onOpened: quickLikeButton.barOpened()
-        onClosed: quickLikeButton.barClosed()
-        contentItem: Item {
-            implicitWidth: quickStrip.implicitWidth
-            implicitHeight: quickStrip.implicitHeight
-            HoverHandler { id: quickReactBarHover }
-            ChatReactionStrip {
-                id: quickStrip
-                anchors.fill: parent
+    LazyPopup {
+        id: quickReactLazy
+        destroyOnClose: true
+        ZPopupMenu {
+            id: quickReactBar
+            objectName: "quickReactBar"
+            x: Math.round((quickLikeButton.width - quickReactBar.width) / 2)
+            y: -quickReactBar.height - Theme.dp6
+            minMenuWidth: 0
+            margins: Theme.dp4
+            padding: Theme.dp4
+            cornerRadius: quickReactBar.height / 2
+            onOpened: quickLikeButton.barOpened()
+            onClosed: quickLikeButton.barClosed()
+            Timer {
+                interval: 250
+                running: quickReactBar.visible && !quickLikeMouse.containsMouse && !quickReactBarHover.hovered
+                onTriggered: quickReactBar.close()
+            }
+            contentItem: ChatReactionStrip {
                 msgId: quickLikeButton.msgId
                 onPicked: quickReactBar.close()
+                HoverHandler { id: quickReactBarHover }
             }
         }
     }

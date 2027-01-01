@@ -13,13 +13,9 @@ ZPopup {
     anchors.centerIn: parent
     modal: true
     padding: Theme.dp20
+    cornerRadius: Theme.dp16
     closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside
     Component.onCompleted: zoom.open()
-
-    background: ZSurface {
-        border.color: ThemeManager.popupBorderColor
-        radius: Theme.dp16
-    }
 
     contentItem: ColumnLayout {
         spacing: Theme.dp12

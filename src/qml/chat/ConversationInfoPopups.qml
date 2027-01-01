@@ -103,19 +103,12 @@ Item {
     LazyPopup {
         id: reportMenuLazy
         destroyOnClose: true
-        ZPopupMenu {
-            id: reportMenu
+        ZActionMenu {
             objectName: "reportAbuseMenu"
-            contentItem: ColumnLayout {
-                spacing: Theme.dp2
-                ZActionRows {
-                    owner: reportMenu
-                    actions: ChatMenuModel {
-                        menu: ChatMenuModel.ReportReasons
-                        targetId: popups.targetId
-                        onOtherReasonRequested: reportOtherLazy.open()
-                    }
-                }
+            actions: ChatMenuModel {
+                menu: ChatMenuModel.ReportReasons
+                targetId: popups.targetId
+                onOtherReasonRequested: reportOtherLazy.open()
             }
         }
     }
@@ -142,22 +135,15 @@ Item {
     LazyPopup {
         id: memberMenuLazy
         destroyOnClose: true
-        ZPopupMenu {
-            id: memberMenu
+        ZActionMenu {
             objectName: "memberMenu"
             parent: ZOverlay.overlay
-            contentItem: ColumnLayout {
-                spacing: Theme.dp2
-                ZActionRows {
-                    owner: memberMenu
-                    actions: ChatMenuModel {
-                        menu: ChatMenuModel.Member
-                        targetId: popups.targetId
-                        memberId: popups.menuMemberId
-                        memberName: popups.menuMemberName
-                        memberRole: popups.menuMemberRole
-                    }
-                }
+            actions: ChatMenuModel {
+                menu: ChatMenuModel.Member
+                targetId: popups.targetId
+                memberId: popups.menuMemberId
+                memberName: popups.menuMemberName
+                memberRole: popups.menuMemberRole
             }
         }
     }

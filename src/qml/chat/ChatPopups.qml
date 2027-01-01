@@ -51,15 +51,6 @@ Item {
         return popups.mapFromItem(item, x, y);
     }
 
-    function placePopup(menu: ZPopupBase, px: real, py: real): void {
-        const w = menu.width;
-        const h = Math.max(menu.height, menu.implicitHeight);
-        const x = px + w > popups.width - 8 ? px - w : px;
-        const y = py + h > popups.height - 8 ? py - h : py;
-        menu.x = Math.max(8, Math.min(x, popups.width - w - 8));
-        menu.y = Math.max(8, Math.min(y, popups.height - h - 8));
-    }
-
     function placeComposerMore(menu: ComposerMoreMenu, anchor: Item): void {
         if (!popups.toolsOnTop || !anchor || !anchor.visible) return;
         const h = Math.max(menu.height, menu.implicitHeight);
@@ -85,8 +76,7 @@ Item {
     function openHeaderMore(anchor: Item): void {
         const menu = headerMoreMenuLazy.ensure() as ZPopupMenu;
         const p = popups.mappedPoint(anchor, anchor.width, anchor.height);
-        const menuWidth = menu.width;
-        popups.placePopup(menu, p.x - menuWidth, p.y + 4);
+        PopupPlacement.placeAtPoint(menu, popups, p.x - menu.width, p.y + 4);
         menu.open();
     }
 
@@ -105,7 +95,7 @@ Item {
         popups.mapPickerFallbackHref = fallbackHref;
         const menu = mapPickerMenuLazy.ensure() as ZPopupMenu;
         const p = popups.mappedPoint(anchor, 0, anchor.height + Theme.dp4);
-        popups.placePopup(menu, p.x, p.y);
+        PopupPlacement.placeAtPoint(menu, popups, p.x, p.y);
         menu.open();
     }
 
@@ -155,10 +145,10 @@ Item {
     function openMessageMenu(item: Item, msg: var, mx: real, my: real): void {
         popups.menuMessage = null;
         popups.menuMessage = msg;
-        const menu = messageMenuLazy.ensure() as ChatMessageMenu;
+        const menu = messageMenuLazy.ensure() as ZActionMenu;
         if (menu.empty) return;
         const p = popups.mappedPoint(item, mx, my);
-        popups.placePopup(menu, p.x, p.y);
+        PopupPlacement.placeAtPoint(menu, popups, p.x, p.y);
         menu.open();
     }
 
@@ -179,28 +169,21 @@ Item {
         popups.pinMenuTopicIndex = index;
         const menu = pinItemMenuLazy.ensure() as ZPopupMenu;
         const p = popups.mappedPoint(anchorItem, anchorItem.width, anchorItem.height);
-        popups.placePopup(menu, p.x - menu.width, p.y + 4);
+        PopupPlacement.placeAtPoint(menu, popups, p.x - menu.width, p.y + 4);
         menu.open();
     }
 
     LazyPopup {
         id: headerMoreMenuLazy
         destroyOnClose: true
-        ZPopupMenu {
-            id: headerMoreMenu
+        ZActionMenu {
             objectName: "headerMoreMenu"
-            contentItem: ColumnLayout {
-                spacing: Theme.dp2
-                ZActionRows {
-                    owner: headerMoreMenu
-                    actions: ChatMenuModel {
-                        menu: ChatMenuModel.HeaderMore
-                        searchOverflow: popups.headerSearchOverflow
-                        canAddMembers: popups.canAddMembers
-                        onSearchRequested: popups.searchRequested()
-                        onAddToGroupsRequested: popups.addToGroupsRequested()
-                    }
-                }
+            actions: ChatMenuModel {
+                menu: ChatMenuModel.HeaderMore
+                searchOverflow: popups.headerSearchOverflow
+                canAddMembers: popups.canAddMembers
+                onSearchRequested: popups.searchRequested()
+                onAddToGroupsRequested: popups.addToGroupsRequested()
             }
         }
     }
@@ -237,20 +220,13 @@ Item {
     LazyPopup {
         id: pinItemMenuLazy
         destroyOnClose: true
-        ZPopupMenu {
-            id: pinItemMenu
+        ZActionMenu {
             objectName: "pinItemMenu"
-            contentItem: ColumnLayout {
-                spacing: Theme.dp2
-                ZActionRows {
-                    owner: pinItemMenu
-                    actions: PinMenuModel {
-                        topic: popups.pinMenuTopicValue
-                        topicIndex: popups.pinMenuTopicIndex
-                        onJumpRequested: function(msgId: string, cliMsgId: string): void {
-                            popups.jumpRequested(msgId, cliMsgId, ChatRevealFlow.CollapsePin);
-                        }
-                    }
+            actions: PinMenuModel {
+                topic: popups.pinMenuTopicValue
+                topicIndex: popups.pinMenuTopicIndex
+                onJumpRequested: function(msgId: string, cliMsgId: string): void {
+                    popups.jumpRequested(msgId, cliMsgId, ChatRevealFlow.CollapsePin);
                 }
             }
         }
@@ -281,19 +257,14 @@ Item {
     LazyPopup {
         id: mapPickerMenuLazy
         destroyOnClose: true
-        ZHoverMenu {
-            id: mapPickerMenu
+        ZActionMenu {
             objectName: "locationMapPickerMenu"
-            closeOnLeave: false
             minMenuWidth: Theme.dp(180)
-            ZActionRows {
-                owner: mapPickerMenu
-                actions: MapPickerMenuModel {
-                    lat: popups.mapPickerLat
-                    lng: popups.mapPickerLng
-                    label: popups.mapPickerLabel
-                    fallbackHref: popups.mapPickerFallbackHref
-                }
+            actions: MapPickerMenuModel {
+                lat: popups.mapPickerLat
+                lng: popups.mapPickerLng
+                label: popups.mapPickerLabel
+                fallbackHref: popups.mapPickerFallbackHref
             }
         }
     }
@@ -301,8 +272,7 @@ Item {
     LazyPopup {
         id: messageMenuLazy
         destroyOnClose: true
-        ChatMessageMenu {
-            id: messageMenu
+        ZActionMenu {
             actions: MessageMenuModel {
                 message: popups.menuMessage
                 onViewerRequested: function(msgId: string): void { popups.viewerRequested(msgId); }

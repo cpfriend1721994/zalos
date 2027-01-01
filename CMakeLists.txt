@@ -966,7 +966,6 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatQuickMessagePopup.qml
         src/qml/chat/DrawingBackgroundPopup.qml
         src/qml/chat/ChatReminderPopup.qml
-        src/qml/chat/ChatMessageMenu.qml
         src/qml/chat/ChatTranslationBlock.qml
         src/qml/chat/ChatTranscriptBlock.qml
         src/qml/chat/ChatNoteBlock.qml
@@ -1107,6 +1106,7 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZModal.qml
         src/qml/common/ZIconBadge.qml
         src/qml/common/ZPill.qml
+        src/qml/common/ZBinPill.qml
         src/qml/common/ZSearchField.qml
         src/qml/common/ZPickRow.qml
         src/qml/common/ZEmptyState.qml
@@ -1136,6 +1136,7 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZHoverCloseTimer.qml
         src/qml/common/ZHoverMenu.qml
         src/qml/common/ZSubMenu.qml
+        src/qml/common/ZActionMenu.qml
         src/qml/common/ZActionRows.qml
         src/qml/common/ZPopup.qml
         src/qml/common/ZDialog.qml

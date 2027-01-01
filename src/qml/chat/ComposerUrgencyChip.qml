@@ -14,21 +14,13 @@ Rectangle {
         anchors.leftMargin: 14
         anchors.rightMargin: 12
         spacing: 6
-        Rectangle {
-            id: urgencyBadge
-            implicitWidth: urgencyChipText.implicitWidth + 12
+        ZPill {
             implicitHeight: 20
-            radius: 10
+            sidePadding: 6
             color: urgencyChip.urgency === 2 ? Theme.badgeRed : Theme.warningColor
-            ZText {
-                id: urgencyChipText
-                anchors.centerIn: urgencyBadge
-                text: urgencyChip.urgency === 2 ? I18n.t("Tin nhắn Khẩn cấp", "Urgent message")
-                                                : I18n.t("Tin nhắn Quan trọng", "Important message")
-                font.pixelSize: Theme.fontCaption
-                font.weight: Font.DemiBold
-                color: urgencyChip.urgency === 2 ? Theme.textOnColor : Theme.textOnWarning
-            }
+            textColor: urgencyChip.urgency === 2 ? Theme.textOnColor : Theme.textOnWarning
+            text: urgencyChip.urgency === 2 ? I18n.t("Tin nhắn Khẩn cấp", "Urgent message")
+                                            : I18n.t("Tin nhắn Quan trọng", "Important message")
         }
         ZIconButton {
             iconName: "close"

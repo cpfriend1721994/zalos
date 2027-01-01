@@ -24,6 +24,8 @@ public:
     Q_INVOKABLE void mapItemToOverlay(QQuickItem* item, QQuickItem* overlay, qreal localX = 0, qreal localY = 0);
     qreal mappedX() const { return m_mappedX; }
     qreal mappedY() const { return m_mappedY; }
+    static QPointF pointInArea(const QPointF& at, const QSizeF& popup, const QSizeF& area);
+    Q_INVOKABLE void placeAtPoint(QQuickItem* popup, QQuickItem* area, qreal x, qreal y) const;
     Q_INVOKABLE void placeMenuAtItem(QObject* menu, QQuickItem* anchor, QQuickItem* overlay, qreal xOffset, qreal yOffset) const;
     Q_INVOKABLE void placeDropdownMenu(QObject* menu, QQuickItem* anchor, QQuickItem* overlay, bool alignRight, qreal gap) const;
     Q_INVOKABLE void placeSubMenuAt(QObject* subMenu, QQuickItem* parentMenu, QQuickItem* triggerItem, QQuickItem* overlay, qreal overlap) const;

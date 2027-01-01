@@ -103,22 +103,10 @@ ColumnLayout {
                 Item {
                     Layout.fillWidth: true
                 }
-                Rectangle {
-                    id: binBadge
+                ZBinPill {
                     objectName: "bankCardBin"
-                    visible: bankCardBox.binBank > 0
                     Layout.alignment: Qt.AlignVCenter
-                    radius: Theme.dp4
-                    color: ThemeManager.hoverColor
-                    implicitWidth: binLbl.implicitWidth + Theme.dp8
-                    implicitHeight: binLbl.implicitHeight + Theme.dp4
-                    ZText {
-                        id: binLbl
-                        anchors.centerIn: binBadge
-                        text: "BIN " + bankCardBox.binBank
-                        font.pixelSize: Theme.fontBadge
-                        color: ThemeManager.secondaryTextColor
-                    }
+                    bin: bankCardBox.binBank
                 }
                 HoverHandler {
                     id: bankNameHover

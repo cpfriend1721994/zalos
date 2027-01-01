@@ -4,6 +4,7 @@
 #include "test_system_support.h"
 #include "core/media/voice_playback.h"
 #include "core/media/video_frame_image.h"
+#include "core/platform/popup_placement.h"
 #include "core/platform/shortcut_map.h"
 #include "core/platform/sound_engine.h"
 #include "core/network/hidden_chats.h"
@@ -239,18 +240,19 @@ private slots:
         prepareEngine(engine);
         engine.addImageProvider(QStringLiteral("avatar"), new SlowAvatarProvider);
         QQmlComponent component(&engine);
-        component.setData(R"(import QtQuick
-import Zalos
-Window {
-    width: 500; height: 460; visible: true; color: "white"
-    PersonRowItem { objectName: "row"; x: 220; y: 200; width: 240; height: 40; personName: "Fixture"; title: "Fixture" }
-    PersonRowItem { objectName: "filled"; x: 220; y: 250; width: 240; height: 40; fillColor: "yellow"; personName: "Fixture"; title: "Fixture" }
-    ZButton { objectName: "button"; x: 220; y: 300; text: "Fixture" }
-    ZIconButton { objectName: "icon"; x: 340; y: 300; iconName: "check" }
-    ZSwitch { objectName: "switch"; x: 400; y: 300; onToggled: function(on: bool): void { checked = on; } }
-    ZAvatar { objectName: "avatar"; x: 220; y: 360; size: 48; name: "Fixture" }
-    ZMenuRow { objectName: "menu"; x: 220; y: 415; width: 240; label: "Fixture" }
-})", QUrl());
+        component.setData(
+            "import QtQuick\n"
+            "import Zalos\n"
+            "Window {\n"
+            "    width: 500; height: 460; visible: true; color: 'white'\n"
+            "    PersonRowItem { objectName: 'row'; x: 220; y: 200; width: 240; height: 40; personName: 'Fixture'; title: 'Fixture' }\n"
+            "    PersonRowItem { objectName: 'filled'; x: 220; y: 250; width: 240; height: 40; fillColor: 'yellow'; personName: 'Fixture'; title: 'Fixture' }\n"
+            "    ZButton { objectName: 'button'; x: 220; y: 300; text: 'Fixture' }\n"
+            "    ZIconButton { objectName: 'icon'; x: 340; y: 300; iconName: 'check' }\n"
+            "    ZSwitch { objectName: 'switch'; x: 400; y: 300; onToggled: function(on: bool): void { checked = on; } }\n"
+            "    ZAvatar { objectName: 'avatar'; x: 220; y: 360; size: 48; name: 'Fixture' }\n"
+            "    ZMenuRow { objectName: 'menu'; x: 220; y: 415; width: 240; label: 'Fixture' }\n"
+            "}\n", QUrl());
         QScopedPointer<QObject> root(component.create());
         QVERIFY2(root, qPrintable(component.errorString()));
         auto* window = qobject_cast<QQuickWindow*>(root.data());
@@ -4381,6 +4383,69 @@ Window {
         QCOMPARE(root->property("dismissals").toInt(), 0);
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, QPoint(120, 110));
         QCOMPARE(root->property("dismissals").toInt(), 1);
+    }
+
+    void testMenuAtAPointStaysInsideItsArea() {
+        const QSizeF area(400, 300);
+        const QSizeF menu(120, 90);
+        const auto at = [&](qreal x, qreal y) { return PopupPlacement::pointInArea({x, y}, menu, area); };
+        QCOMPARE(at(100, 80), QPointF(100, 80));
+        QCOMPARE(at(272, 202), QPointF(272, 202));
+        QCOMPARE(at(273, 203), QPointF(153, 113));
+        QCOMPARE(at(399, 299), QPointF(272, 202));
+        QCOMPARE(at(-40, -5), QPointF(8, 8));
+        QCOMPARE(at(3, 250), QPointF(8, 160));
+        QCOMPARE(at(390, 2), QPointF(270, 8));
+        QCOMPARE(PopupPlacement::pointInArea({200, 150}, {500, 400}, area), QPointF(8, 8));
+
+        QQuickItem host;
+        host.setSize(area);
+        QQuickItem popup(&host);
+        popup.setSize(QSizeF(120, 10));
+        popup.setImplicitHeight(90);
+        PopupPlacement placement;
+        placement.placeAtPoint(&popup, &host, 300, 250);
+        QCOMPARE(popup.position(), QPointF(180, 160));
+        placement.placeAtPoint(&popup, nullptr, 10, 10);
+        placement.placeAtPoint(nullptr, &host, 10, 10);
+        QCOMPARE(popup.position(), QPointF(180, 160));
+    }
+
+    void testPopupsShareOneFrame() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        QQmlEngine engine;
+        prepareEngine(engine);
+        QQmlComponent component(&engine);
+        component.setData(R"(import QtQuick
+import Zalos
+Window {
+    width: 400; height: 300; visible: true
+    ZPopup { objectName: "plain"; property real wanted: Theme.dp8 }
+    ZPopup { objectName: "tinted"; property real wanted: 21; cornerRadius: 21; fillColor: "teal" }
+    ZPopupMenu { objectName: "menu"; property real wanted: Theme.dp8 }
+    ZPopupMenu { objectName: "roundMenu"; property real wanted: 17; cornerRadius: 17 }
+    ZDialog { objectName: "dialog"; property real wanted: Theme.radiusLarge }
+    ZConfirmDialog { objectName: "confirm"; property real wanted: Theme.dp12 }
+})", QUrl());
+        QScopedPointer<QObject> window(component.create());
+        QVERIFY2(window, qPrintable(component.errorString()));
+        for (const char* name : {"plain", "tinted", "menu", "roundMenu", "dialog", "confirm"}) {
+            QObject* popup = window->findChild<QObject*>(QLatin1String(name));
+            QVERIFY2(popup != nullptr, name);
+            auto* frame = popup->property("background").value<QQuickItem*>();
+            QVERIFY2(frame != nullptr, name);
+            QCOMPARE(frame->property("radius").toReal(), popup->property("wanted").toReal());
+            const QColor fill = QLatin1String(name) == QLatin1String("tinted") ? QColor(QStringLiteral("teal")) : themeMgr.surfaceColor();
+            QCOMPARE(frame->property("color").value<QColor>(), fill);
+            auto* border = frame->property("border").value<QObject*>();
+            QVERIFY2(border != nullptr, name);
+            QCOMPARE(border->property("color").value<QColor>(), themeMgr.popupBorderColor());
+            QCOMPARE(border->property("width").toReal(), 1.0);
+        }
+        QObject* plain = window->findChild<QObject*>(QStringLiteral("plain"));
+        plain->setProperty("cornerRadius", 5.0);
+        QCOMPARE(plain->property("background").value<QQuickItem*>()->property("radius").toReal(), 5.0);
     }
 
     void testPopupEdgesSnapToDevicePixels() {

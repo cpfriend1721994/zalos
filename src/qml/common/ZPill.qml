@@ -8,6 +8,8 @@ Rectangle {
     property string text: ""
     property color textColor: Theme.zaloBlueTonalText
     property real textSize: Theme.fontCaption
+    property int textWeight: Font.DemiBold
+    readonly property real textHeight: label.implicitHeight
     property real sidePadding: Theme.dp8
 
     implicitWidth: label.implicitWidth + pill.sidePadding * 2
@@ -20,7 +22,7 @@ Rectangle {
         anchors.centerIn: pill
         text: pill.text
         font.pixelSize: pill.textSize
-        font.weight: Font.DemiBold
+        font.weight: pill.textWeight
         color: pill.textColor
     }
 }

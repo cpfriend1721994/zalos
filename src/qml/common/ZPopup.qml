@@ -4,6 +4,8 @@ import Zalos
 
 ZPopupBase {
     id: popup
+    property real cornerRadius: Theme.dp8
+    property color fillColor: ThemeManager.surfaceColor
     padding: Theme.dp12
     function snapEdges(): void {
         PopupPlacement.snapPopupBackground(popup);
@@ -20,7 +22,8 @@ ZPopupBase {
     onWidthChanged: if (popup.opened) popup.snapEdges()
     onHeightChanged: if (popup.opened) popup.snapEdges()
     background: ZSurface {
+        color: popup.fillColor
         border.color: ThemeManager.popupBorderColor
-        radius: Theme.dp8
+        radius: popup.cornerRadius
     }
 }

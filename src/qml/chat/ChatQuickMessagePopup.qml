@@ -29,10 +29,7 @@ ZPopup {
     modal: true
     focus: true
     anchors.centerIn: parent
-    background: ZSurface {
-        border.color: ThemeManager.popupBorderColor
-        radius: Theme.radiusMedium
-    }
+    cornerRadius: Theme.radiusMedium
 
     contentItem: Flickable {
         id: quickMsgFlick

@@ -102,6 +102,17 @@ void PopupPlacement::mapItemToOverlay(QQuickItem* item, QQuickItem* overlay, qre
     emit mappedChanged();
 }
 
+QPointF PopupPlacement::pointInArea(const QPointF& at, const QSizeF& popup, const QSizeF& area) {
+    const qreal x = at.x() + popup.width() > area.width() - kEdge ? at.x() - popup.width() : at.x();
+    const qreal y = at.y() + popup.height() > area.height() - kEdge ? at.y() - popup.height() : at.y();
+    return {clampCoord(x, popup.width(), area.width()), clampCoord(y, popup.height(), area.height())};
+}
+
+void PopupPlacement::placeAtPoint(QQuickItem* popup, QQuickItem* area, qreal x, qreal y) const {
+    if (popup == nullptr || area == nullptr) return;
+    popup->setPosition(pointInArea({x, y}, {popup->width(), std::max(popup->height(), popup->implicitHeight())}, area->size()));
+}
+
 void PopupPlacement::placeMenuAtItem(QObject* menu, QQuickItem* anchor, QQuickItem* overlay, qreal xOffset, qreal yOffset) const {
     if (menu == nullptr) return;
     const QPointF p = placeAtItemPoint(anchor, overlay, propertyReal(menu, "width"), propertyReal(menu, "height"), xOffset, yOffset, false);
