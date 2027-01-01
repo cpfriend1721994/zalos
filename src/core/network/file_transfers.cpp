@@ -189,7 +189,7 @@ void FileTransfers::checkAvailable(const QString& url, Origin origin, std::funct
     const auto check = std::make_shared<Check>();
     check->done = std::move(done);
     const QPointer<FileTransfers> self(this);
-    QTimer::singleShot(kAvailabilityWaitMs, this, [check]() {
+    QTimer::singleShot(m_availabilityWaitMs, this, [check]() {
         check->finish(QString());
         if (check->reply) check->reply->abort();
     });
@@ -722,7 +722,11 @@ void FileTransfers::resumeOrFail(const std::shared_ptr<Transfer>& job, const QSt
         return;
     }
     job->waiting = true;
-    QTimer::singleShot(DownloadResume::delayMs(job->resumes++), job->owner.data(), [job]() {
+    const int delay = job->owner && job->owner->m_resumeDelayOverrideMs >= 0
+                          ? job->owner->m_resumeDelayOverrideMs
+                          : DownloadResume::delayMs(job->resumes);
+    ++job->resumes;
+    QTimer::singleShot(delay, job->owner.data(), [job]() {
         job->waiting = false;
         if (job->cancelled) return;
         job->resuming = true;

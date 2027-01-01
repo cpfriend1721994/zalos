@@ -10,6 +10,7 @@
 #include <QScopeGuard>
 #include <functional>
 
+#include "test_isolated_home.h"
 #include "core/paint/drawn_item.h"
 #include "core/platform/theme_tokens.h"
 #include "core/network/zalo_client.h"
@@ -757,5 +758,10 @@ private slots:
     }
 };
 
-QTEST_MAIN(TestE2E)
+int main(int argc, char** argv) {
+    TestSupport::IsolatedHome home(QStringLiteral("e2e"));
+    QGuiApplication app(argc, argv);
+    TestE2E tc;
+    return QTest::qExec(&tc, argc, argv);
+}
 #include "test_e2e.moc"

@@ -28,6 +28,7 @@ const QString kShortcutInterface = QStringLiteral("org.freedesktop.portal.Global
 const QString kShortcutSessionInterface = QStringLiteral("org.freedesktop.portal.Session");
 constexpr int kShortcutSessionWaitMs = 30000;
 constexpr int kDesktopEntrySettleMs = 1000;
+std::atomic<int> g_desktopEntrySettleMs{kDesktopEntrySettleMs};
 std::atomic<quint64> g_shortcutSeq{0};
 
 QDBusMessage shortcutCall(const QString& path, const QString& interface, const QString& method) {
@@ -71,6 +72,10 @@ DbusShortcutPortal::~DbusShortcutPortal() {
     forget();
     m_watcher.reset();
     QDBusConnection::disconnectFromBus(m_busName);
+}
+
+void DbusShortcutPortal::setDesktopEntrySettleMsForTesting(int ms) {
+    g_desktopEntrySettleMs.store(ms, std::memory_order_relaxed);
 }
 
 void DbusShortcutPortal::registerTypes() {
@@ -154,7 +159,7 @@ void DbusShortcutPortal::bind(const ShortcutRequest& request) {
         return;
     }
     const DesktopIdentity identity = ensureDesktopIdentity(shortcutDesktopId());
-    QTimer::singleShot(identity.fresh ? kDesktopEntrySettleMs : 0, this, [this, attempt = m_attempt, id = identity.id]() {
+    QTimer::singleShot(identity.fresh ? g_desktopEntrySettleMs.load(std::memory_order_relaxed) : 0, this, [this, attempt = m_attempt, id = identity.id]() {
         if (attempt == m_attempt && m_binding) registerApplication(id);
     });
 }

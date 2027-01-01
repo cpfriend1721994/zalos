@@ -1817,6 +1817,11 @@ private slots:
     }
 };
 
-int runChatRenderTests(int argc, char** argv) { return runSuite<TestSystemChatRender>(argc, argv); }
+int runChatRenderTests(int argc, char** argv, int shard, int shards) {
+    static const QList<QByteArray> heavy{"testChatScrollbarDragIsNotPulledBack",
+                                         "testConversationSwitchKeepsNewestMessage",
+                                         "testSendingReturnsToNewestMessage"};
+    return runShardedSuite<TestSystemChatRender>(argc, argv, shard, shards, heavy);
+}
 
 #include "test_system_chat_render.moc"

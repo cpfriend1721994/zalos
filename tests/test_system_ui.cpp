@@ -7187,31 +7187,13 @@ Item {
 };
 
 int runUiTests(int argc, char** argv, int shard, int shards) {
-    TestSystemUi test;
-    if (!systemClassSelected(test.metaObject(), argc, argv)) return 0;
-    if (shards <= 1) return QTest::qExec(&test, argc, argv);
-    const QMetaObject* meta = test.metaObject();
-    const QList<QByteArray> heavy{"testTextFitsAcrossScalesAndDesktopSizes",
-                                  "testTextFitsAcrossScalesAndCompactSizes",
-                                  "testLayoutsStayInsideWithWideFont",
-                                  "testUiGalleryScreenshots"};
-    QList<QByteArray> selected;
-    int light = 0;
-    for (int i = meta->methodOffset(); i < meta->methodCount(); ++i) {
-        const QMetaMethod method = meta->method(i);
-        if (method.methodType() != QMetaMethod::Slot || method.parameterCount() != 0) continue;
-        const QByteArray name(method.name());
-        if (!name.startsWith("test")) continue;
-        const int pinned = heavy.indexOf(name);
-        const int owner = pinned >= 0 ? pinned % shards : light++ % shards;
-        if (owner == shard) selected.append(name);
-    }
-    if (selected.isEmpty()) return 0;
-    std::vector<char*> args;
-    args.push_back(argv[0]);
-    for (QByteArray& name : selected) args.push_back(name.data());
-    int count = static_cast<int>(args.size());
-    return QTest::qExec(&test, count, args.data());
+    static const QList<QByteArray> heavy{"testSmoothScrollCoversTheSameDistanceAtAnyPace",
+                                         "testLayoutsStayInsideWithWideFont",
+                                         "testUiGalleryScreenshots",
+                                         "testTextFitsAcrossScalesAndDesktopSizes",
+                                         "testTextFitsAcrossScalesAndCompactSizes",
+                                         "testFadedLayersStayInsideTheirItem"};
+    return runShardedSuite<TestSystemUi>(argc, argv, shard, shards, heavy);
 }
 
 #include "test_system_ui.moc"

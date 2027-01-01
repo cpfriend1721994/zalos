@@ -10,6 +10,7 @@
 #include <QJsonDocument>
 #include <QScopeGuard>
 #include <QtEndian>
+#include "test_isolated_home.h"
 #include "core/offline/pc_backup.h"
 #include "core/network/message_parser.h"
 #include "core/offline/offline_store.h"
@@ -1124,5 +1125,10 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(QDir(archive.accountDirectory()).entryList({".trash-*"}, QDir::Dirs | QDir::Hidden).isEmpty(), 5000);
     }
 };
-QTEST_GUILESS_MAIN(TestPcTransfer)
+int main(int argc, char** argv) {
+    TestSupport::IsolatedHome home(QStringLiteral("pc-transfer"));
+    QCoreApplication app(argc, argv);
+    TestPcTransfer tc;
+    return QTest::qExec(&tc, argc, argv);
+}
 #include "test_pc_transfer.moc"

@@ -4197,6 +4197,11 @@ Window {
     }
 };
 
-int runChatMessagesTests(int argc, char** argv) { return runSuite<TestSystemChatMessages>(argc, argv); }
+int runChatMessagesTests(int argc, char** argv, int shard, int shards) {
+    static const QList<QByteArray> heavy{"testRecallBarRecallsAtOnceOrUndoes",
+                                         "testWaitingConversationDeleteIsSentWhenTheAppQuits",
+                                         "testMessageFramesHoldEveryBody"};
+    return runShardedSuite<TestSystemChatMessages>(argc, argv, shard, shards, heavy);
+}
 
 #include "test_system_chat_messages.moc"

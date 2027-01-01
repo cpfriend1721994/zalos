@@ -166,6 +166,7 @@ private slots:
         QVERIFY2(QDBusConnection::sessionBus().isConnected(), "session bus is not available");
         QVERIFY(QDBusConnection::connectToBus(QDBusConnection::SessionBus, QStringLiteral("fixture_portal")).isConnected());
         DbusShortcutPortal::registerTypes();
+        DbusShortcutPortal::setDesktopEntrySettleMsForTesting(10);
     }
 
     void init() {
@@ -181,6 +182,7 @@ private slots:
 
     void cleanupTestCase() {
         QFile::remove(launcherPath());
+        DbusShortcutPortal::setDesktopEntrySettleMsForTesting(1000);
         QDBusConnection::disconnectFromBus(QStringLiteral("fixture_portal"));
     }
 

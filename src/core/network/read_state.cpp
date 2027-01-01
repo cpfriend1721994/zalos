@@ -65,14 +65,15 @@ void ReadState::resetPoints() {
 
 void ReadState::scheduleSync(int delayMs) {
     if (!session()) return;
-    if (m_syncTimer->isActive() && m_syncTimer->remainingTime() <= delayMs) return;
+    const int wait = delayMs < 0 ? m_defaultSyncDelayMs : delayMs;
+    if (m_syncTimer->isActive() && m_syncTimer->remainingTime() <= wait) return;
     if (!m_syncTimer->isActive()) m_syncFirstAsk.start();
-    m_syncTimer->start(delayMs);
+    m_syncTimer->start(wait);
 }
 
 void ReadState::deferSync() {
     if (!m_syncTimer->isActive()) return;
-    const qint64 untilDeadline = kReadPointMaxWaitMs - m_syncFirstAsk.elapsed();
+    const qint64 untilDeadline = m_readPointMaxWaitMs - m_syncFirstAsk.elapsed();
     if (untilDeadline > 0) m_syncTimer->start(static_cast<int>(qMin<qint64>(m_syncTimer->interval(), untilDeadline)));
 }
 

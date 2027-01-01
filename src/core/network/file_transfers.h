@@ -54,6 +54,10 @@ public:
     void endUpload(const QString& msgId);
     void reset();
     void dropUnusedStates();
+    void setTimingsForTesting(int resumeDelayMs, int availabilityWaitMs) {
+        m_resumeDelayOverrideMs = resumeDelayMs;
+        m_availabilityWaitMs = availabilityWaitMs;
+    }
 
     Q_INVOKABLE void open(const QString& url, const QString& fileName, bool folder = false);
     Q_INVOKABLE void save(const QString& url, const QString& fileName, bool folder = false);
@@ -111,6 +115,8 @@ private:
     QSet<QString> m_staleStates;
     mutable QHash<QString, QString> m_downloadIndex;
     mutable bool m_downloadIndexLoaded{false};
+    int m_resumeDelayOverrideMs{-1};
+    int m_availabilityWaitMs{kAvailabilityWaitMs};
 };
 
 }

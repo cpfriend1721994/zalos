@@ -8,6 +8,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QMetaMethod>
 #include <QPointer>
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
@@ -24,6 +25,7 @@
 #include <QTest>
 #include <QThreadPool>
 #include <QUrl>
+#include <cstring>
 #include <functional>
 #ifdef __GLIBC__
 #include <malloc.h>
@@ -102,11 +104,13 @@ inline void systemTestSetup() {
     settings.setValue("auth/userName", "");
     settings.setValue("auth/userPhone", "");
     settings.remove("settings/closeToTray");
+    settings.remove("settings/language");
     removeSystemTestDatabase();
     QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
 }
 
 inline void systemTestPerTest() {
+    QSettings().remove(QStringLiteral("settings/language"));
     removeSystemTestDatabase();
 }
 
@@ -116,6 +120,7 @@ inline void systemTestTeardown() {
     settings.setValue("auth/userName", "");
     settings.setValue("auth/userPhone", "");
     settings.remove("settings/closeToTray");
+    settings.remove("settings/language");
 }
 
 inline bool systemClassSelected(const QMetaObject* meta, int argc, char** argv) {
@@ -132,6 +137,50 @@ int runSuite(int argc, char** argv) {
     T test;
     if (!systemClassSelected(test.metaObject(), argc, argv)) return 0;
     return QTest::qExec(&test, argc, argv);
+}
+
+template <typename T>
+int runShardedSuite(int argc, char** argv, int shard, int shards, const QList<QByteArray>& heavy = {}) {
+    T test;
+    if (!systemClassSelected(test.metaObject(), argc, argv)) return 0;
+    bool hasFilter = false;
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "-o") == 0 && i + 1 < argc) {
+            ++i;
+            continue;
+        }
+        if (argv[i][0] != '-') {
+            hasFilter = true;
+            break;
+        }
+    }
+    if (hasFilter || shards <= 1 || shard < 0 || shard >= shards) return QTest::qExec(&test, argc, argv);
+    const QMetaObject* meta = test.metaObject();
+    QList<QByteArray> selected;
+    int light = 0;
+    for (int i = meta->methodOffset(); i < meta->methodCount(); ++i) {
+        const QMetaMethod method = meta->method(i);
+        if (method.methodType() != QMetaMethod::Slot || method.parameterCount() != 0) continue;
+        const QByteArray name(method.name());
+        if (!name.startsWith("test")) continue;
+        const int owner = heavy.indexOf(name);
+        const int slot = owner >= 0 ? owner % shards : light++ % shards;
+        if (slot == shard) selected.append(name);
+    }
+    if (selected.isEmpty()) return 0;
+    std::vector<char*> args;
+    args.push_back(argv[0]);
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "-o") == 0 && i + 1 < argc) {
+            args.push_back(argv[i]);
+            args.push_back(argv[++i]);
+        } else if (argv[i][0] == '-') {
+            args.push_back(argv[i]);
+        }
+    }
+    for (QByteArray& name : selected) args.push_back(name.data());
+    int count = static_cast<int>(args.size());
+    return QTest::qExec(&test, count, args.data());
 }
 
 inline QQuickItem* findVisible(QQuickItem* root, const QString& name) {

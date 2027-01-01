@@ -5124,6 +5124,7 @@ Item {
             return TestSupport::jsonEnvelope(1);
         });
         ZaloClient client;
+        client.setAppLanguage(QStringLiteral("vi"));
         client.setLoggedInForTesting(true);
         client.setMyUidForTesting(QStringLiteral("u-me"));
         client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
@@ -5178,6 +5179,7 @@ Item {
             return TestSupport::jsonEnvelope(1);
         });
         ZaloClient client;
+        client.setAppLanguage(QStringLiteral("vi"));
         client.setLoggedInForTesting(true);
         client.setMyUidForTesting(QStringLiteral("u-me"));
         client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
@@ -6108,6 +6110,7 @@ Item {
 
     void testProfileShowsSinceWhenYouChat() {
         ZaloClient client;
+        client.setAppLanguage(QStringLiteral("vi"));
         seedFriendsForToday(client);
         QQmlApplicationEngine engine;
         auto* window = openMainWindow(engine, QSize(1040, 760));
@@ -6300,6 +6303,11 @@ Item {
     }
 };
 
-int runSocialTests(int argc, char** argv) { return runSuite<TestSystemSocial>(argc, argv); }
+int runSocialTests(int argc, char** argv, int shard, int shards) {
+    static const QList<QByteArray> heavy{"testProfileNeverNeedsScrolling",
+                                         "testLogoutClearsComposerSuggestions",
+                                         "testCompositeLookupDebouncesAndCapsRetries"};
+    return runShardedSuite<TestSystemSocial>(argc, argv, shard, shards, heavy);
+}
 
 #include "test_system_social.moc"

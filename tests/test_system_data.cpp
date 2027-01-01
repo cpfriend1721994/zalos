@@ -165,11 +165,13 @@ const QByteArray kRangedV1 = QByteArrayLiteral("Accept-Ranges: bytes\r\nETag: \"
 
 class DownloadFixture {
 public:
-    DownloadFixture(bool throughCurl, TestSupport::LoopbackApi::Responder responder)
+    DownloadFixture(bool throughCurl, TestSupport::LoopbackApi::Responder responder,
+                    int resumeDelayMs = 30, int availabilityWaitMs = 150)
         : api(std::move(responder)),
           m_network(throughCurl ? std::make_unique<SafeNetworkAccessManager>() : std::make_unique<QNetworkAccessManager>()),
           m_session(m_network.get(), &m_cookies),
           m_files(hooks(), &m_archive) {
+        m_files.setTimingsForTesting(resumeDelayMs, availabilityWaitMs);
         QNetworkProxy::setApplicationProxy(QNetworkProxy(QNetworkProxy::HttpProxy, QStringLiteral("127.0.0.1"),
                                                          static_cast<quint16>(QUrl(api.baseUrl()).port())));
     }
@@ -5168,11 +5170,14 @@ private slots:
     }
 
     void testReadPointSyncRunsUnderSteadyTraffic() {
+        QCOMPARE(ReadState::kReadPointMaxWaitMs, qint64(15000));
+        QCOMPARE(ReadState::kDefaultSyncDelayMs, 4000);
         TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request& r) {
             if (r.target.contains(QStringLiteral("get-last-seen"))) return TestSupport::jsonEnvelope(0, QJsonObject{});
             return TestSupport::jsonEnvelope(1);
         });
         ZaloClient client;
+        client.readState()->setSyncTimingsForTesting(120, 400);
         client.setLoggedInForTesting(true);
         client.setMyUidForTesting(QStringLiteral("u-me"));
         client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
@@ -5183,13 +5188,14 @@ private slots:
         ZaloSession* session = client.apiClient()->session();
 
         emit session->realtimeStateChanged(true);
-        for (int i = 0; i < 40 && api.count(QStringLiteral("get-last-seen")) == 0; ++i) {
+        for (int i = 0; i < 30 && api.count(QStringLiteral("get-last-seen")) == 0; ++i) {
             emit session->messagesReceived(QJsonArray{QJsonObject{
                 {"msgId", QString::number(60000 + i)}, {"cliMsgId", QString::number(60000 + i)},
                 {"uidFrom", "u-rp-max"}, {"idTo", "u-me"}, {"msgType", "webchat"},
                 {"content", QStringLiteral("Fixture steady %1").arg(i)},
                 {"ts", QString::number(QDateTime::currentMSecsSinceEpoch())}}}, false, false);
-            QTest::qWait(500);
+            QTest::qWait(40);
+            if (i == 2) QCOMPARE(api.count(QStringLiteral("get-last-seen")), 0);
         }
         QVERIFY(api.count(QStringLiteral("get-last-seen")) > 0);
     }
@@ -6467,7 +6473,7 @@ private slots:
         }
         DownloadFixture silent(false, [](const auto&) { return QByteArray(); });
         silent.check();
-        QTRY_COMPARE_WITH_TIMEOUT(silent.finished, 1, FileTransfers::kAvailabilityWaitMs + 3000);
+        QTRY_COMPARE_WITH_TIMEOUT(silent.finished, 1, 3000);
         QCOMPARE(silent.error, QString());
         QTRY_COMPARE(silent.api.held(), 0);
         QCOMPARE(silent.finished, 1);
@@ -7419,6 +7425,10 @@ private slots:
     }
 
     void testDownloadContinuesAfterTheConnectionBreaks() {
+        QCOMPARE(DownloadResume::delayMs(0), 1000);
+        QCOMPARE(DownloadResume::delayMs(1), 2000);
+        QCOMPARE(DownloadResume::delayMs(2), 4000);
+        QCOMPARE(FileTransfers::kAvailabilityWaitMs, 4000);
         const QByteArray body = downloadFixture(60000, 1);
         for (const bool throughCurl : {false, true}) {
             QByteArray condition;
@@ -7535,10 +7545,10 @@ private slots:
         const QByteArray body = downloadFixture(60000, 1);
         DownloadFixture fixture(false, [&](const TestSupport::LoopbackApi::Request&) {
             return downloadAnswer("200 OK", kRangedV1, body.left(20000), body.size());
-        });
+        }, 250, 150);
         fixture.start();
         QTRY_COMPARE_WITH_TIMEOUT(fixture.api.total(), 1, 5000);
-        QTest::qWait(300);
+        QTest::qWait(80);
         QCOMPARE(fixture.finished, 0);
         QVERIFY(!QFile::exists(fixture.path()));
         QVERIFY(fixture.cancel);
@@ -7546,35 +7556,17 @@ private slots:
         QCOMPARE(fixture.finished, 1);
         QCOMPARE(fixture.error, QStringLiteral("cancelled"));
         QVERIFY(fixture.leftovers().isEmpty());
-        QTest::qWait(DownloadResume::delayMs(0) + 300);
+        QTest::qWait(350);
         QCOMPARE(fixture.api.total(), 1);
         QCOMPARE(fixture.finished, 1);
     }
 };
 
 int runDataTests(int argc, char** argv, int shard, int shards) {
-    TestSystemData test;
-    if (!systemClassSelected(test.metaObject(), argc, argv)) return 0;
-    if (shards <= 1 || shard < 0 || shard >= shards) return QTest::qExec(&test, argc, argv);
-    const QMetaObject* meta = test.metaObject();
-    const QList<QByteArray> heavy{"testReadPointSyncRunsUnderSteadyTraffic", "testHistoryImportMemoryFootprint"};
-    QList<QByteArray> selected;
-    int light = 0;
-    for (int i = meta->methodOffset(); i < meta->methodCount(); ++i) {
-        const QMetaMethod method = meta->method(i);
-        if (method.methodType() != QMetaMethod::Slot || method.parameterCount() != 0) continue;
-        const QByteArray name(method.name());
-        if (!name.startsWith("test")) continue;
-        const int owner = heavy.indexOf(name);
-        const int slot = owner >= 0 ? owner % shards : light++ % shards;
-        if (slot == shard) selected.append(name);
-    }
-    if (selected.isEmpty()) return 0;
-    std::vector<char*> args;
-    args.push_back(argv[0]);
-    for (QByteArray& name : selected) args.push_back(name.data());
-    int count = static_cast<int>(args.size());
-    return QTest::qExec(&test, count, args.data());
+    static const QList<QByteArray> heavy{"testHistoryImportMemoryFootprint",
+                                         "testMediaArchiveLifecycleAndPolicy",
+                                         "testMemoryBudgetBreakdown"};
+    return runShardedSuite<TestSystemData>(argc, argv, shard, shards, heavy);
 }
 
 #include "test_system_data.moc"

@@ -2893,6 +2893,11 @@ private slots:
 
 };
 
-int runCallTests(int argc, char** argv) { return runSuite<TestSystemCall>(argc, argv); }
+int runCallTests(int argc, char** argv, int shard, int shards) {
+    static const QList<QByteArray> heavy{"testChatStaysPutAfterAVideoCall",
+                                         "testCallSignalsBecomeTheRightRequests",
+                                         "testCallEndedStageIsUniform"};
+    return runShardedSuite<TestSystemCall>(argc, argv, shard, shards, heavy);
+}
 
 #include "test_system_call.moc"

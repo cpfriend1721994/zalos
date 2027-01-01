@@ -2960,6 +2960,7 @@ private slots:
         using namespace TestSupport::Ws;
         RawWsPeer peer([](RawWsPeer& p, const QByteArray& request) { p.write(acceptResponse(request)); });
         ZaloClient client;
+        client.setReconnectProbeTimingsForTesting(80, 250);
         client.setLoggedInForTesting(true);
         ZaloSession& session = *client.apiClient()->session();
         session.setLoginInfoForTesting(QJsonObject{
@@ -2977,7 +2978,7 @@ private slots:
 
         QVERIFY(notify(manager, QStringLiteral("WirelessEnabled")));
         QVERIFY(notify(QStringLiteral("org.example.Other"), QStringLiteral("ActiveConnections")));
-        QTest::qWait(2500);
+        QTest::qWait(220);
         QCOMPARE(peer.accepted(), 0);
 
         QVERIFY(notify(manager, QStringLiteral("ActiveConnections")));
@@ -4494,6 +4495,11 @@ private slots:
     }
 };
 
-int runPlatformTests(int argc, char** argv) { return runSuite<TestSystemPlatform>(argc, argv); }
+int runPlatformTests(int argc, char** argv, int shard, int shards) {
+    static const QList<QByteArray> heavy{"testShellCommandsFollowTheState",
+                                         "testExpiredMediaRunKeepsHoverActions",
+                                         "testIdleTrimRunsOncePerQuietSpell"};
+    return runShardedSuite<TestSystemPlatform>(argc, argv, shard, shards, heavy);
+}
 
 #include "test_system_platform.moc"

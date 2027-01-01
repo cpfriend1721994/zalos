@@ -50,6 +50,7 @@ public:
     ~DbusShortcutPortal() override;
 
     static void registerTypes();
+    static void setDesktopEntrySettleMsForTesting(int ms);
 
     void probe() override;
     void bind(const ShortcutRequest& request) override;

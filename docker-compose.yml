@@ -30,7 +30,9 @@ services:
           cmake -B /workspace/build -S /workspace -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON &&
           cmake --build /workspace/build --parallel $$(nproc)
         fi &&
-        ctest --output-on-failure
+        . /workspace/packaging/common/shell-lib.sh &&
+        zalos_ctest_jobs &&
+        ctest --output-on-failure -j"$${CTEST_JOBS}"
       "
 
   package-rpm:
@@ -214,9 +216,13 @@ services:
       - HOME=/tmp
     command: >
       bash -c "
-        cmake -B build-ubuntu -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON &&
-        cmake --build build-ubuntu --parallel $$(nproc) &&
-        cd build-ubuntu && ctest --output-on-failure
+        . /workspace/packaging/common/shell-lib.sh &&
+        zalos_unity_batch_size &&
+        zalos_build_jobs &&
+        cmake -B build-ubuntu -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON -DZALOS_UNITY_BATCH_SIZE="$${UNITY_BATCH_SIZE}" &&
+        cmake --build build-ubuntu --parallel "$${BUILD_JOBS}" &&
+        zalos_ctest_jobs &&
+        cd build-ubuntu && ctest --output-on-failure -j"$${CTEST_JOBS}"
       "
 
   build-musl:

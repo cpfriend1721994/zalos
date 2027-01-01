@@ -26,6 +26,7 @@ class QJSEngine;
 #include "models/message_model.h"
 #include "models/contact_model.h"
 #include "offline/offline_store.h"
+#include "base/timeouts.h"
 #include "network/zalo_account_state.h"
 
 Q_MOC_INCLUDE("call/call_bridge.h")
@@ -695,6 +696,10 @@ public:
     Q_INVOKABLE void retryScheduledMessage(const QString& id);
 
     void setTrayLossDelayForTesting(int ms) { m_trayLossDelayMs = ms; }
+    void setReconnectProbeTimingsForTesting(int debounceMs, int pongTimeoutMs) {
+        if (m_reconnectProbeTimer) m_reconnectProbeTimer->setInterval(debounceMs);
+        m_networkChangePongMs = pongTimeoutMs;
+    }
     void setTrayAvailableForTesting(int mode) { m_trayAvailableOverride = mode; emit trayAvailableChanged(); }
     void triggerNotificationActionForTesting(const QString& key, const QString& action, const QString& token = {}) {
         onNotificationAction(key, action, token);
@@ -1215,6 +1220,7 @@ private:
     int m_trayAvailableOverride{-1};
     QTimer* m_trayLossTimer{nullptr};
     int m_trayLossDelayMs{60000};
+    int m_networkChangePongMs{Timeouts::kNetworkChangePongMs};
     bool m_trayWasAvailable{false};
     bool m_trayLostNotified{false};
 

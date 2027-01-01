@@ -828,7 +828,7 @@ void ZaloClient::trimMessageCaches() {
 
 void ZaloClient::syncOfflineData() {
     m_offlineStore->startSyncRecovery();
-    if (m_isLoggedIn) m_apiClient->session()->probeRealtime(Timeouts::kNetworkChangePongMs);
+    if (m_isLoggedIn) m_apiClient->session()->probeRealtime(m_networkChangePongMs);
     else if (m_restoringSession && m_restoreRetryTimer->isActive()) m_restoreRetryTimer->start(0);
 }
 

@@ -125,7 +125,7 @@ private:
 class PhotoProvider : public QQuickAsyncImageProvider {
 public:
     QQuickImageResponse* requestImageResponse(const QString& id, const QSize& size) override {
-        return new LatePhoto(size, id.contains(QStringLiteral("late")) ? 200 : 0);
+        return new LatePhoto(size, id.contains(QStringLiteral("late")) ? 30 : 0);
     }
 };
 

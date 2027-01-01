@@ -42,7 +42,10 @@ public:
     qulonglong pointOf(const QString& convId);
     bool advancePoint(const QString& convId, const QString& msgId);
     void resetPoints();
-    void scheduleSync(int delayMs = 4000);
+    static constexpr int kDefaultSyncDelayMs = 4000;
+    static constexpr qint64 kReadPointMaxWaitMs = 15000;
+
+    void scheduleSync(int delayMs = -1);
     void deferSync();
     void fetchPoints(const QStringList& groups, const QStringList& users, std::function<void(bool ok)> done);
 
@@ -57,6 +60,10 @@ public:
     void loadMarks();
     void applyRemoteMarks(bool add, const QJsonObject& data);
 
+    void setSyncTimingsForTesting(int defaultDelayMs, qint64 maxWaitMs) {
+        m_defaultSyncDelayMs = defaultDelayMs;
+        m_readPointMaxWaitMs = maxWaitMs;
+    }
     int pendingSeenForTesting() const { return static_cast<int>(m_seenInFlight.size()); }
     qulonglong seenUpToForTesting(const QString& convId) const { return m_seenUpTo.value(convId); }
 
@@ -68,7 +75,6 @@ private:
     static constexpr int kSeenBatchRows = 50;
     static constexpr int kSeenBurst = 4;
     static constexpr int kSeenPaceMs = 250;
-    static constexpr qint64 kReadPointMaxWaitMs = 15000;
 
     struct PendingSeen {
         QString convId;
@@ -90,6 +96,8 @@ private:
     bool m_pointsLoaded{false};
     QTimer* m_syncTimer{nullptr};
     QElapsedTimer m_syncFirstAsk;
+    int m_defaultSyncDelayMs{kDefaultSyncDelayMs};
+    qint64 m_readPointMaxWaitMs{kReadPointMaxWaitMs};
     bool m_syncPending{false};
     int m_syncInFlight{0};
     int m_syncRetries{0};
