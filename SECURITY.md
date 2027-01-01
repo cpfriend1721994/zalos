@@ -6,8 +6,8 @@ Security updates are provided for the following versions:
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 1.5.x   | :white_check_mark: |
-| < 1.5.0 | :x:                |
+| 1.8.x   | :white_check_mark: |
+| < 1.8.0 | :x:                |
 
 ---
 
@@ -33,4 +33,4 @@ available.
 
 Zalos handles personal messages and local data. Issues that are in scope include memory-safety problems,
 mishandling of local credentials or message data, and anything that could expose a user's data to another party.
-Zalos has no servers of its own. Your session and local message database stay on your machine. The app connects to Zalo's servers, to GitHub to check for updates, and to OpenStreetMap for location previews.
+Zalos has no servers of its own. Your session and local message database stay on your machine. The app connects to Zalo's servers, to GitHub to check for updates, to OpenStreetMap for location previews, and to Google only when you agree to translate a message.

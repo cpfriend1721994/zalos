@@ -10,10 +10,11 @@ can find the right place for a change. Build and test steps are in [CONTRIBUTING
 | Path | Responsibility |
 | :--- | :--- |
 | `src/main.cpp` | Start-up: command-line options, QML engine, wiring between the core services and the interface. |
-| `src/app/` | Registration of the C++ types that QML uses. |
+| `src/app/` | Start-up steps (renderer choice, command-line tools, settings migration) and registration of the C++ types that QML uses. |
 | `src/core/base/` | Small shared helpers (settings, JSON, text folding, link checks) with no interface or network code. |
 | `src/core/network/` | `ZaloClient`, the facade the interface uses. Sign-in, REST and realtime connections, profile data, and persisted settings. |
 | `src/core/call/` | Call sessions. Bridges the UI to the call engine process; native Linux V4L2 camera capture, video decoding and screen sharing for calls. |
+| `src/core/db/` | Thin wrapper over SQLite used by the local database and backups. |
 | `src/core/crypto/` | Cryptographic helpers used by the network and storage layers. |
 | `src/core/fs/` | File helpers shared by downloads, uploads and backups. |
 | `src/core/media/` | `miniaudio` audio I/O, lazy-loaded FFmpeg 9.1 decode/encode, voice recording and playback, and the software video item. |
@@ -25,10 +26,10 @@ can find the right place for a change. Build and test steps are in [CONTRIBUTING
 | `src/core/views/` | View-model objects that QML binds to, including typed per-row views (`map_views.h`) that read one list row each. |
 | `src/qml/` | Interface: `auth`, `call`, `chat`, `sidebar`, `settings`, `modals`, and `common` (shared controls and the `I18n` helper). |
 | `engines/zcall-cpp/` | Call engine programs `zalos-call` (signalling and media transport) and `zalos-call-audio` (audio), their tests, and vendored Opus. |
-| `packaging/` | Per-format build scripts and images: AppImage, `.deb`, `.rpm`, Nix, Flatpak and Snap. |
+| `packaging/` | Per-format build scripts and images: AppImage, `.deb`, `.rpm`, Arch, Nix, Flatpak and Snap. |
 | `scripts/` | Release helpers, package test drivers and the version bump script. |
 | `tests/` | Qt Test suites for the app. `engines/zcall-cpp/tests/` holds the call engine tests. |
-| `docs/` | The project website and this document. |
+| `docs/` | The project website, this document and [PORTING.md](PORTING.md). |
 
 ## Design decisions
 
@@ -45,7 +46,8 @@ can find the right place for a change. Build and test steps are in [CONTRIBUTING
 - **Freedesktop integration.** Tray, notifications, file dialogs, screen capture and background start use the
   standard D-Bus interfaces and XDG portals, so the app follows the desktop's own look and sandbox rules.
 - **Local data only.** Zalos has no servers of its own. The session and the message database stay on the user's
-  computer. The app connects to Zalo, to GitHub for update checks, and to map providers for location previews.
+  computer. The app connects to Zalo, to GitHub for update checks, to map providers for location previews, and to
+  Google when the user agrees to translate a message.
 - **Honest features.** Features that cannot be verified against a live account are labelled as such in the interface
   and in the documentation.
 - **Containerised builds.** Builds and tests run inside Docker or Podman containers, so results do not depend on the
