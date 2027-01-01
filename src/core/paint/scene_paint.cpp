@@ -475,8 +475,9 @@ void addIcon(QSGNode* parent, QQuickWindow* window, const QString& name, const Q
 
 QSGTextNode* createTextNode(QQuickWindow* window, const QColor& color) {
     QSGTextNode* node = window->createTextNode();
-    node->setRenderType(nativeText() ? QSGTextNode::NativeRendering : QSGTextNode::QtRendering);
-    node->setFiltering(QSGTexture::Linear);
+    const bool native = nativeText();
+    node->setRenderType(native ? QSGTextNode::NativeRendering : QSGTextNode::QtRendering);
+    node->setFiltering(native ? QSGTexture::Nearest : QSGTexture::Linear);
     node->setColor(color);
     return node;
 }

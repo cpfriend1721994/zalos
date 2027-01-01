@@ -69,7 +69,7 @@ void ThemeManager::setSystemFontFamily(const QString& family) {
         if (!fallback.isEmpty() && fallback.compare(m_systemFontFamily, Qt::CaseInsensitive) != 0) families << fallback;
         QFont font(families);
         font.setPixelSize(textSize(TextRole::Body).px);
-        font.setHintingPreference(QFont::PreferNoHinting);
+        font.setHintingPreference(QFont::PreferFullHinting);
         font.setStyleStrategy(QFont::NoSubpixelAntialias);
         QGuiApplication::setFont(font);
         emit systemFontFamilyChanged(m_systemFontFamily);

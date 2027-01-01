@@ -1036,7 +1036,7 @@ Window {
             QCOMPARE(app.weight(), QFont::Normal);
             QVERIFY(!app.italic() && !app.underline() && !app.strikeOut());
             QCOMPARE(app.pixelSize(), Zalos::Core::Platform::textSize(Zalos::Core::Platform::TextRole::Body).px);
-            QCOMPARE(app.hintingPreference(), QFont::PreferNoHinting);
+            QCOMPARE(app.hintingPreference(), QFont::PreferFullHinting);
             QVERIFY(app.styleStrategy() & QFont::NoSubpixelAntialias);
 
             const QString sample = QStringLiteral("Tối nay mình họp lúc 8 giờ nhé");
@@ -6051,7 +6051,7 @@ private:
                             report << QStringLiteral("%1 [size] %2 is drawn at %3 px").arg(where, content.left(60)).arg(font.pixelSize());
                         if (font.weight() != QFont::Normal && font.weight() != QFont::DemiBold)
                             report << QStringLiteral("%1 [weight] %2 has weight %3").arg(where, content.left(60)).arg(font.weight());
-                        if (!(font.styleStrategy() & QFont::NoSubpixelAntialias) || font.hintingPreference() != QFont::PreferNoHinting)
+                        if (!(font.styleStrategy() & QFont::NoSubpixelAntialias) || font.hintingPreference() != QFont::PreferFullHinting)
                             report << QStringLiteral("%1 [smoothing] %2").arg(where, content.left(60));
                         if (font.family() != themeMgr.systemFontFamily() && font.family() != themeMgr.emojiFontFamily())
                             report << QStringLiteral("%1 [family] %2 uses %3").arg(where, content.left(60), font.family());

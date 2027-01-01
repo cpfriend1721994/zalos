@@ -1,5 +1,6 @@
 #include <QCoreApplication>
 #include <QFontMetricsF>
+#include <QRawFont>
 #include <QDir>
 #include <QGuiApplication>
 #include <QJsonArray>
@@ -8,6 +9,7 @@
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QSGTextNode>
 #include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QTest>
@@ -48,7 +50,7 @@ constexpr std::array kReadingRoles{TextRole::Badge, TextRole::Caption, TextRole:
 constexpr std::array kScales{80, 100, 125, 150};
 
 bool drawnSmoothly(const QFont& font) {
-    return (font.styleStrategy() & QFont::NoSubpixelAntialias) && font.hintingPreference() == QFont::PreferNoHinting;
+    return (font.styleStrategy() & QFont::NoSubpixelAntialias) && font.hintingPreference() == QFont::PreferFullHinting;
 }
 
 QString describe(const QSet<FontUse>& uses) {
@@ -125,20 +127,69 @@ private slots:
         }
     }
 
-    void testLettersKeepTheirProportionsAtEveryScale() {
+    void testBundledFontIsHinted() {
         ThemeManager theme;
-        const QString sample = QStringLiteral("Chào mừng đến với Zalos, hôm nay mình họp lúc 8 giờ");
-        for (const QFont::Weight weight : {QFont::Normal, QFont::DemiBold}) {
-            const auto perPixel = [&](int px) { return QFontMetricsF(ScenePaint::uiFont(px, weight)).horizontalAdvance(sample) / px; };
-            const qreal reference = perPixel(64);
-            for (const TextRole role : kReadingRoles) {
-                for (const int percent : kScales) {
-                    const int px = scaledTextPx(role, percent / 100.0);
-                    QVERIFY2(qAbs(perPixel(px) - reference) < reference * 0.01,
-                             qPrintable(QStringLiteral("%1 px: %2, expected %3").arg(px).arg(perPixel(px)).arg(reference)));
+        for (const QFont::Weight weight : {QFont::Normal, QFont::DemiBold, QFont::Bold}) {
+            for (const bool italic : {false, true}) {
+                QFont font = ScenePaint::textFont(TextRole::Body, weight);
+                font.setItalic(italic);
+                const QRawFont raw = QRawFont::fromFont(font);
+                QVERIFY(raw.isValid());
+                QCOMPARE(raw.familyName(), theme.defaultFontFamily());
+                for (const char* table : {"fpgm", "prep", "cvt ", "gasp"}) {
+                    QVERIFY2(!raw.fontTable(table).isEmpty(),
+                             qPrintable(QStringLiteral("missing %1 for weight %2 italic %3").arg(QLatin1String(table)).arg(weight).arg(italic)));
                 }
             }
         }
+    }
+
+    void testTextAlignsToPixelGrid() {
+        ThemeManager theme;
+        const QString sample = QStringLiteral("HnmTaeđư");
+        for (const QFont::Weight weight : {QFont::Normal, QFont::DemiBold}) {
+            for (const TextRole role : kReadingRoles) {
+                for (const int percent : kScales) {
+                    const int px = scaledTextPx(role, percent / 100.0);
+                    const QFontMetricsF metrics(ScenePaint::uiFont(px, weight));
+                    for (const QChar ch : sample) {
+                        const qreal adv = metrics.horizontalAdvance(ch);
+                        QVERIFY2(qFuzzyCompare(adv + 1.0, qRound(adv) + 1.0),
+                                 qPrintable(QStringLiteral("'%1' at %2 px weight %3: advance %4").arg(ch).arg(px).arg(weight).arg(adv)));
+                    }
+                }
+            }
+        }
+
+        const auto previousRenderType = QQuickWindow::textRenderType();
+        const auto restoreRenderType = qScopeGuard([previousRenderType] { QQuickWindow::setTextRenderType(previousRenderType); });
+        QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
+        class TextNodeProbe : public QQuickItem {
+        public:
+            QSGTextNode::RenderType renderType{QSGTextNode::QtRendering};
+            QSGTexture::Filtering filtering{QSGTexture::None};
+            bool checked{false};
+            TextNodeProbe() { setFlag(ItemHasContents, true); }
+            QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) override {
+                delete oldNode;
+                QSGTextNode* node = ScenePaint::createTextNode(window(), Qt::black);
+                renderType = node->renderType();
+                filtering = node->filtering();
+                checked = true;
+                return node;
+            }
+        };
+        QQuickWindow window;
+        window.resize(64, 64);
+        TextNodeProbe probe;
+        probe.setParentItem(window.contentItem());
+        probe.setSize(QSizeF(64, 64));
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QVERIFY(!window.grabWindow().isNull());
+        QVERIFY(probe.checked);
+        QCOMPARE(probe.renderType, QSGTextNode::NativeRendering);
+        QCOMPARE(probe.filtering, QSGTexture::Nearest);
     }
 
     void testTextComponentsUseTheirRole_data() {
